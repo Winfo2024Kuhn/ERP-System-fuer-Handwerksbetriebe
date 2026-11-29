@@ -1,7 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AlertCircle, ChevronDown, ChevronRight } from 'lucide-react';
 import { useToast } from '../../components/ui/toast';
-import { formatEuro, formatMenge, type DokumentPosition } from '../../components/zuordnung/positionen';
+import { formatMenge, type DokumentPosition } from '../../components/zuordnung/positionen';
+import { formatBetrag } from '../../lib/dezimalZahl';
 import {
     POSITIONEN_FEHLER_TEXT,
     abonnierePositionen,
@@ -58,7 +59,7 @@ function mengeMitEinheit(position: DokumentPosition): string {
 }
 
 function euro(wert: number | null | undefined): string {
-    const text = formatEuro(wert);
+    const text = formatBetrag(wert);
     return text === '–' ? text : `${text} €`;
 }
 

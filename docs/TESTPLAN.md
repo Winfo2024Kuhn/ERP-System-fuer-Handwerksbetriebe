@@ -271,24 +271,22 @@ Die Tabellen zeigen die im März 2026 geplanten Kernfälle. In Klammern steht di
 | 3.1.9 | Stundensatz-Anlage für fehlendes Jahr (GetOrCreate) | `aktualisiereEinzelnenStundensatz()` | Unit |
 | 3.1.10 | Wirft Exception bei unbekanntem Arbeitsgang für Stundensatz | `aktualisiereEinzelnenStundensatz()` | Unit |
 
-#### 3.2 `BwaService` (~115 Zeilen, heute 12 Tests)
+#### 3.2 BWA (`service/bwa/`, Stand 28.11.2026)
 
-**Testdatei:** `BwaServiceTest.java`
+**Testdateien:** `service/bwa/*Test.java`, `controller/BwaControllerTest.java`
 
-| # | Testfall | Methode | Typ |
+| # | Testfall | Klasse | Typ |
 |---|---|---|---|
-| 3.2.1 | Findet BWA-Uploads nach Jahr | `findByJahr()` | Unit |
-| 3.2.2 | Gibt leere Liste zurück bei unbekanntem Jahr | `findByJahr()` | Unit |
-| 3.2.3 | Findet BWA-Upload nach ID mit allen Feldern | `findById()` | Unit |
-| 3.2.4 | Mappt FreigegebenVon korrekt | `findById()` | Unit |
-| 3.2.5 | Mappt Steuerberater korrekt | `findById()` | Unit |
-| 3.2.6 | Mappt Positionen korrekt | `findById()` | Unit |
-| 3.2.7 | Gibt Optional.empty bei unbekannter ID | `findById()` | Unit |
-| 3.2.8 | Löscht Upload vollständig | `delete()` | Unit |
-| 3.2.9 | Gibt verfügbare Jahre sortiert und dedupliziert zurück | `findAvailableYears()` | Unit |
-| 3.2.10 | Gibt leere Liste bei keinen Uploads | `findAvailableYears()` | Unit |
-| 3.2.11 | Findet gespeicherten Dateinamen | `findStoredFilename()` | Unit |
-| 3.2.12 | Gibt Optional.empty bei unbekanntem Upload für Dateiname | `findStoredFilename()` | Unit |
+| 3.2.1 | Kontenbereiche SKR03/SKR04 je Kostengruppe mit Grenzen, „nie speichern“ für Lohn/Privat/Erlöse/Material | `KontenrahmenZuordnungTest` | Unit |
+| 3.2.2 | Saldenliste lesen: Spaltenkopf, Monat/kumuliert, S/H, Minus, Prozent in Bezeichnung, Kontenrahmen, Dokumentart, ReDoS-Probe | `SummenSaldenTextLeserTest` | Unit |
+| 3.2.3 | Spalten überstehen den Weg durch PDFBox (erzeugte PDF), kaputte/zu große/verschlüsselte PDF | `PdfLayoutTextTest` | Unit |
+| 3.2.4 | Lesereihenfolge LOKAL → KI (nur mit Zustimmung) → nicht gelesen, Handzeilen bleiben, keine Doppelkonten | `BwaLeseServiceTest` | Unit |
+| 3.2.5 | KI-Antwort tolerant auswerten, nur über `BWA_AUSLESEN` | `BwaKiLeserTest` | Unit |
+| 3.2.6 | Liste/Detail/Hand-BWA/Ändern/Löschen | `BwaServiceTest` | Unit |
+| 3.2.7 | Hochladen (nur PDF, 20 MB, Path-Traversal), neu lesen | `BwaHochladenServiceTest` | Unit |
+| 3.2.8 | Zeilen anlegen/ändern/löschen mit Prüfungen | `BwaPositionServiceTest` | Unit |
+| 3.2.9 | Altbestand lokal nachlesen, kein Endloslauf | `BwaAltbestandNachlesenTest` | Unit |
+| 3.2.10 | Nur Admins (401/403/CSRF), 404/400, SQL-/XSS-Strings | `BwaControllerTest` | WebMvc |
 
 #### 3.3 `MietobjektService` (~65 Zeilen, heute 13 Tests)
 

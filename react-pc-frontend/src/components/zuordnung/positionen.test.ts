@@ -10,7 +10,6 @@ import {
     istZuschlag,
     nebenkostenAufAlle,
     zielAusAblage,
-    formatEuro,
     formatMenge,
     formatProzent,
     istWare,
@@ -129,10 +128,7 @@ describe('positionen – Zuweisungen', () => {
 });
 
 describe('positionen – Formatierung', () => {
-    it('formatiert Euro, Menge und Prozent deutsch', () => {
-        expect(formatEuro(1234.5)).toBe('1.234,50');
-        expect(formatEuro(null)).toBe('–');
-        expect(formatEuro(Number.NaN)).toBe('–');
+    it('formatiert Menge und Prozent deutsch', () => {
         expect(formatMenge(2.5)).toBe('2,5');
         expect(formatMenge(1000)).toBe('1.000');
         expect(formatMenge(undefined)).toBe('–');

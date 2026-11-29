@@ -10,8 +10,7 @@ import java.math.BigDecimal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Tolerantes Lesen von Geldbeträgen aus KI-Antworten. Die fachlichen Schreibweisen
- * (Tausender, Dezimalzeichen) prüft zusätzlich {@code SteuerberaterBwaGemeinkostenTest}.
+ * Tolerantes Lesen von Geldbeträgen aus KI-Antworten (Tausender, Dezimalzeichen).
  */
 class KiGeldbetragTest {
 

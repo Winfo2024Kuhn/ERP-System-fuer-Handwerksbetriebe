@@ -18,8 +18,9 @@ import { BelegDetailModal } from '../components/kasse/BelegDetailModal';
 import { KpiTile } from '../components/kasse/KassenbuchJournal';
 import {
     KATEGORIE_FARBE, KATEGORIE_LABELS, KI_LABEL,
-    formatDate, formatEuro, isoDatum,
+    formatDate, isoDatum,
 } from '../components/kasse/belegFormat';
+import { formatBetrag } from '../lib/dezimalZahl';
 import type {
     Auswertung, AuswertungZeile, Beleg, Kassenbuch, Sachkonto, SachkontoTyp, Zahlungsart,
 } from '../types';
@@ -617,10 +618,10 @@ function BelegRow({ beleg, onClick }: { beleg: Beleg; onClick: () => void }) {
                 </div>
             </div>
             <div className="text-right flex-shrink-0">
-                <div className="font-semibold text-slate-900">{formatEuro(anzeigeBrutto)} €</div>
+                <div className="font-semibold text-slate-900">{formatBetrag(anzeigeBrutto)} €</div>
                 {teilweise ? (
                     <div className="text-xs text-rose-700">
-                        davon Firma · Gesamt {formatEuro(beleg.betragBrutto)} €
+                        davon Firma · Gesamt {formatBetrag(beleg.betragBrutto)} €
                     </div>
                 ) : beleg.mwstSatz != null && (
                     <div className="text-xs text-slate-400">MwSt {beleg.mwstSatz}%</div>
@@ -684,16 +685,16 @@ function AuswertungView({ auswertung, loading, von, bis, onVonChange, onBisChang
             ) : (
                 <>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                        <KpiTile label="Erträge" value={`${formatEuro(auswertung.summeErtrag)} €`} icon={<Banknote className="w-5 h-5 text-emerald-600" />} />
-                        <KpiTile label="Aufwand" value={`${formatEuro(auswertung.summeAufwand)} €`} icon={<CreditCard className="w-5 h-5 text-amber-600" />} />
-                        <KpiTile label="Privatentnahmen" value={`${formatEuro(auswertung.summePrivat)} €`} icon={<Wallet className="w-5 h-5 text-fuchsia-600" />} />
-                        <KpiTile label="Ergebnis" value={`${formatEuro(ergebnis)} €`} icon={<BarChart3 className={`w-5 h-5 ${ergebnis < 0 ? 'text-red-500' : 'text-emerald-600'}`} />} highlight />
+                        <KpiTile label="Erträge" value={`${formatBetrag(auswertung.summeErtrag)} €`} icon={<Banknote className="w-5 h-5 text-emerald-600" />} />
+                        <KpiTile label="Aufwand" value={`${formatBetrag(auswertung.summeAufwand)} €`} icon={<CreditCard className="w-5 h-5 text-amber-600" />} />
+                        <KpiTile label="Privatentnahmen" value={`${formatBetrag(auswertung.summePrivat)} €`} icon={<Wallet className="w-5 h-5 text-fuchsia-600" />} />
+                        <KpiTile label="Ergebnis" value={`${formatBetrag(ergebnis)} €`} icon={<BarChart3 className={`w-5 h-5 ${ergebnis < 0 ? 'text-red-500' : 'text-emerald-600'}`} />} highlight />
                     </div>
 
                     {auswertung.summeOhneKonto > 0 && (
                         <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800 inline-flex items-center gap-2">
                             <AlertCircle className="w-4 h-4" />
-                            {formatEuro(auswertung.summeOhneKonto)} € sind noch keinem Sachkonto zugeordnet.
+                            {formatBetrag(auswertung.summeOhneKonto)} € sind noch keinem Sachkonto zugeordnet.
                         </div>
                     )}
 
@@ -725,7 +726,7 @@ function AuswertungView({ auswertung, loading, von, bis, onVonChange, onBisChang
                                             )}
                                         </td>
                                         <td className="px-4 py-2 text-right tabular-nums">{z.anzahlBelege}</td>
-                                        <td className="px-4 py-2 text-right font-semibold tabular-nums">{formatEuro(z.summe)} €</td>
+                                        <td className="px-4 py-2 text-right font-semibold tabular-nums">{formatBetrag(z.summe)} €</td>
                                     </tr>
                                 ))}
                             </tbody>

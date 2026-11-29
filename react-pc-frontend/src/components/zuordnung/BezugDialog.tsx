@@ -4,7 +4,8 @@ import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogEbene, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { InfoAbschnitt, InfoButton } from '../ui/info-button';
 import { cn } from '../../lib/utils';
-import { formatEuro, istWare, type DokumentPosition } from './positionen';
+import { istWare, type DokumentPosition } from './positionen';
+import { formatBetrag } from '../../lib/dezimalZahl';
 
 /** Der Zuordnungsdialog liegt mit z-50 fest über der Seite – dieser Dialog muss darüber liegen. */
 const UEBER_ZUORDNUNG_Z_INDEX = 50;
@@ -93,7 +94,7 @@ export function BezugDialog({ zuschlag, positionen, bezug, onUebernehmen, onAbbr
                             <ZuschlagBezugInfo />
                         </div>
                         <DialogDescription>
-                            {art} „{name}“ · {formatEuro(zuschlag.gesamtpreisNetto)} €
+                            {art} „{name}“ · {formatBetrag(zuschlag.gesamtpreisNetto)} €
                         </DialogDescription>
                     </DialogHeader>
 
@@ -143,7 +144,7 @@ export function BezugDialog({ zuschlag, positionen, bezug, onUebernehmen, onAbbr
                                             <span className="min-w-0 flex-1 break-words text-slate-800">
                                                 {p.bezeichnung || '–'}
                                             </span>
-                                            <span className="shrink-0 tabular-nums text-slate-600">{formatEuro(p.gesamtpreisNetto)} €</span>
+                                            <span className="shrink-0 tabular-nums text-slate-600">{formatBetrag(p.gesamtpreisNetto)} €</span>
                                         </label>
                                     </li>
                                 ))}

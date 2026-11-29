@@ -84,6 +84,7 @@ const ITEM_ZU_KATEGORIE: Record<string, string> = {
     VERPASSTER_ANRUF: 'VERPASSTE_ANRUFE',
     SICHERUNG: 'SICHERUNG',
     UPDATE: 'UPDATE',
+    EHEGATTENGEHALT_FEHLT: 'EHEGATTENGEHALT_FEHLT',
 };
 
 /** Adresse der Seite mit allen Meldungen – Ziel der Glocke. */

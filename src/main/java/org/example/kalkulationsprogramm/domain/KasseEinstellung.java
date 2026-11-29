@@ -3,6 +3,8 @@ package org.example.kalkulationsprogramm.domain;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -14,7 +16,8 @@ import java.time.LocalDateTime;
  *   - Kassen-Mindestbestand: BelegService verhindert Buchungen, die den Saldo
  *     unter diesen Wert fallen lassen wuerden. Default 0 EUR.
  *   - Ehegattengehalt-Automatik: Monatlicher Scheduler bucht am konfigurierten
- *     Tag den Betrag als Kassenausgabe. Das Buchungskonto ist hart "4120 Loehne
+ *     Tag den Monatslohn der gewaehlten Person (ehegattengehaltMitarbeiter) als
+ *     Kassenausgabe, mit Lohnquittung als Belegdatei. Das Buchungskonto ist hart "4120 Loehne
  *     & Gehaelter" (siehe V307) — Ehegattengehalt ist rein buchhalterisch, der
  *     Handwerker soll kein Konto auswaehlen muessen. Keine Kostenstelle.
  *     Wenn der Bar-Saldo nicht reicht, wird vorher automatisch eine Privatein-
@@ -39,9 +42,6 @@ public class KasseEinstellung {
     @Column(name = "ehegattengehalt_aktiv", nullable = false)
     private boolean ehegattengehaltAktiv = false;
 
-    @Column(name = "ehegattengehalt_betrag", precision = 10, scale = 2)
-    private BigDecimal ehegattengehaltBetrag;
-
     /**
      * Tag des Monats (1-28). Max. 28, damit jeder Monat denselben Stichtag
      * haben kann.
@@ -49,8 +49,15 @@ public class KasseEinstellung {
     @Column(name = "ehegattengehalt_tag")
     private Integer ehegattengehaltTag;
 
-    @Column(name = "ehegattengehalt_empfaenger_name", length = 120)
-    private String ehegattengehaltEmpfaengerName;
+    /**
+     * Wer das Ehegattengehalt bekommt (V452). Der Betrag steht nicht hier, sondern am Mitarbeiter
+     * (Lohnart Monatslohn oder Minijob-Grenze) und wird zum Buchungszeitpunkt über
+     * {@code MitarbeiterMonatslohn} gelesen – einmal eingestellt, keine zweite Stelle.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "ehegattengehalt_mitarbeiter_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    private Mitarbeiter ehegattengehaltMitarbeiter;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "privateinlage_sachkonto_id")

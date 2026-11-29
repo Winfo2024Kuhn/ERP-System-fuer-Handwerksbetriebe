@@ -217,11 +217,6 @@ export function istBetragDa(wert: number | null | undefined): wert is number {
     return wert != null && Number.isFinite(wert) && Math.abs(wert) >= 0.005;
 }
 
-export const formatEuro = (value: number | null | undefined): string => {
-    if (value == null || !Number.isFinite(value)) return '–';
-    return value.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-};
-
 export const formatMenge = (value: number | null | undefined): string => {
     if (value == null || !Number.isFinite(value)) return '–';
     return value.toLocaleString('de-DE', { maximumFractionDigits: 3 });

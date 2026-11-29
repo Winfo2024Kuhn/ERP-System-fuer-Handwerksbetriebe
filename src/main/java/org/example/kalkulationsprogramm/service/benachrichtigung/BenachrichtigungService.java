@@ -101,7 +101,7 @@ public class BenachrichtigungService {
             "EMAILS_SPAM", "EMAILS_NEWSLETTER", "URLAUBSANTRAEGE", "BAUTAGEBUCH", "EINGANG_FAELLIG",
             "AUSGANG_UEBERFAELLIG", "RECHNUNGEN", "TERMINE", "LIEFERSCHEINE", "REKLAMATIONEN",
             "FREIGABEN_ANGENOMMEN", "ZEITEN_AUTO_BEENDET", "ZEITEN_UEBERSCHNEIDUNG", "MONATSABSCHLUSS", "SPRACHNACHRICHTEN",
-            "VERPASSTE_ANRUFE", "SICHERUNG", "UPDATE");
+            "VERPASSTE_ANRUFE", "SICHERUNG", "UPDATE", "EHEGATTENGEHALT_FEHLT");
 
     private static final String EMAIL_ART = "EMAIL";
 
@@ -126,6 +126,7 @@ public class BenachrichtigungService {
     private final EmailGelesenService emailGelesenService;
     private final ZeiterfassungEinstellungService zeiterfassungEinstellungService;
     private final ZeitenBenachrichtigungen zeitenBenachrichtigungen;
+    private final EhegattengehaltBenachrichtigungen ehegattengehaltBenachrichtigungen;
     private final FrontendUserProfileService frontendUserProfileService;
     private final BenachrichtigungErledigtService erledigtService;
     private final BetriebsstatusService betriebsstatusService;
@@ -399,6 +400,10 @@ public class BenachrichtigungService {
         quellen.add(new QuellenAufruf("EINGANG_FAELLIG", () -> eingangsrechnungenFaellig(heute)));
         quellen.add(new QuellenAufruf("AUSGANG_UEBERFAELLIG", () -> ausgangsrechnungenUeberfaellig(heute)));
         quellen.add(new QuellenAufruf("RECHNUNGEN", () -> neueLieferantenrechnungen(heute)));
+        // Ehegattengehalt (Lohn des Ehepartners) – Sache des Inhabers, nur für Admins.
+        if (betriebsstatusService.darfSehen(authentication)) {
+            quellen.add(new QuellenAufruf("EHEGATTENGEHALT_FEHLT", ehegattengehaltBenachrichtigungen::fehlendeBuchung));
+        }
         quellen.add(new QuellenAufruf("TERMINE", () -> termine(mitarbeiterId, heute)));
         quellen.add(new QuellenAufruf("LIEFERSCHEINE", this::lieferscheine));
         quellen.add(new QuellenAufruf("REKLAMATIONEN", this::reklamationen));

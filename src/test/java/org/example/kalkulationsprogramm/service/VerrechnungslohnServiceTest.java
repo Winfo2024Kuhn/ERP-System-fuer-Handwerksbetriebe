@@ -20,8 +20,7 @@ import org.example.kalkulationsprogramm.domain.SvSatzTyp;
 import org.example.kalkulationsprogramm.domain.ZeitkontoVersion;
 import org.example.kalkulationsprogramm.domain.MitarbeiterArt;
 import org.example.kalkulationsprogramm.dto.Verrechnungslohn.VerrechnungslohnErgebnisDto;
-import org.example.kalkulationsprogramm.dto.Verrechnungslohn.VerrechnungslohnUebernehmenRequest;
-import org.example.kalkulationsprogramm.repository.AbteilungRepository;
+import org.example.kalkulationsprogramm.dto.Verrechnungslohn.UebernahmeErgebnisDto;
 import org.example.kalkulationsprogramm.repository.AbwesenheitRepository;
 import org.example.kalkulationsprogramm.repository.ArbeitsgangRepository;
 import org.example.kalkulationsprogramm.repository.ArbeitsgangStundensatzRepository;
@@ -36,6 +35,15 @@ import org.example.kalkulationsprogramm.repository.MitarbeiterStundenlohnReposit
 import org.example.kalkulationsprogramm.repository.SvSatzRepository;
 import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
 import org.example.kalkulationsprogramm.repository.ZeitkontoVersionRepository;
+import org.example.kalkulationsprogramm.repository.KostenstelleRepository;
+import org.example.kalkulationsprogramm.service.verrechnungslohn.BwaGemeinkostenQuelle;
+import org.example.kalkulationsprogramm.service.verrechnungslohn.GemeinkostenZusammenstellung;
+import org.example.kalkulationsprogramm.service.verrechnungslohn.MitarbeiterJahrLader;
+import org.example.kalkulationsprogramm.service.verrechnungslohn.StundensatzEinstellungenService;
+import org.example.kalkulationsprogramm.service.verrechnungslohn.VerrechnungslohnGemeinkostenBlock;
+import org.example.kalkulationsprogramm.service.verrechnungslohn.VerrechnungslohnLohnBlock;
+import org.example.kalkulationsprogramm.service.verrechnungslohn.VerrechnungslohnStundenBlock;
+import org.springframework.web.server.ResponseStatusException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -45,6 +53,7 @@ import java.time.LocalDate;
 import java.time.Year;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -79,14 +88,22 @@ class VerrechnungslohnServiceTest {
     private SvSatzRepository svSatzRepository;
     private FirmeninformationRepository firmeninformationRepository;
     private LieferantDokumentProjektAnteilRepository anteilRepository;
-    private AbteilungRepository abteilungRepository;
     private ArbeitsgangRepository arbeitsgangRepository;
     private ArbeitsgangStundensatzRepository stundensatzRepository;
     private BelegRepository belegRepository;
     private BelegKostenstellenAnteilRepository belegKostenstellenAnteilRepository;
     private LangzeitkrankmeldungPhaseRepository phaseRepository;
+    private KostenstelleRepository kostenstelleRepository;
+    private BwaGemeinkostenQuelle bwaQuelle;
+    private StundensatzEinstellungenService einstellungen;
 
     private VerrechnungslohnService service;
+
+    /** Gespeicherte Einstellungen des Jahres: interne Quote in Prozent, sonst Standardwerte. */
+    private void stand(int interneQuoteProzent) {
+        when(einstellungen.lade(anyInt())).thenReturn(new StundensatzEinstellungenService.Stand(interneQuoteProzent,
+                new BigDecimal("20.00"), BigDecimal.ZERO, false, Map.of(), Map.of(), List.of()));
+    }
 
     @BeforeEach
     void setUp() {
@@ -100,7 +117,6 @@ class VerrechnungslohnServiceTest {
         svSatzRepository = mock(SvSatzRepository.class);
         firmeninformationRepository = mock(FirmeninformationRepository.class);
         anteilRepository = mock(LieferantDokumentProjektAnteilRepository.class);
-        abteilungRepository = mock(AbteilungRepository.class);
         arbeitsgangRepository = mock(ArbeitsgangRepository.class);
         stundensatzRepository = mock(ArbeitsgangStundensatzRepository.class);
         belegRepository = mock(BelegRepository.class);
@@ -110,29 +126,29 @@ class VerrechnungslohnServiceTest {
         when(belegKostenstellenAnteilRepository.findAll()).thenReturn(Collections.emptyList());
         phaseRepository = mock(LangzeitkrankmeldungPhaseRepository.class);
 
+        kostenstelleRepository = mock(KostenstelleRepository.class);
+        bwaQuelle = mock(BwaGemeinkostenQuelle.class);
+        when(bwaQuelle.fuerJahr(anyInt())).thenReturn(Optional.empty());
+        einstellungen = mock(StundensatzEinstellungenService.class);
+        stand(5);
+
         service = new VerrechnungslohnService(
-                mitarbeiterRepository,
-                stundenlohnRepository,
-                lohnabrechnungRepository,
-                zeitbuchungRepository,
-                zeitkontoVersionRepository,
-                abwesenheitRepository,
-                feiertagService,
-                svSatzRepository,
-                firmeninformationRepository,
-                anteilRepository,
-                abteilungRepository,
+                new MitarbeiterJahrLader(mitarbeiterRepository, zeitkontoVersionRepository, phaseRepository),
+                new VerrechnungslohnLohnBlock(stundenlohnRepository, lohnabrechnungRepository, svSatzRepository,
+                        firmeninformationRepository, new org.example.kalkulationsprogramm.service.lohn.MitarbeiterMonatslohn(
+                                mock(org.example.kalkulationsprogramm.service.lohn.MinijobGrenzeService.class),
+                                java.time.Clock.systemDefaultZone())),
+                new VerrechnungslohnStundenBlock(abwesenheitRepository, zeitbuchungRepository, feiertagService),
+                new GemeinkostenZusammenstellung(bwaQuelle, new VerrechnungslohnGemeinkostenBlock(anteilRepository,
+                        belegRepository, belegKostenstellenAnteilRepository, kostenstelleRepository)),
+                einstellungen,
                 arbeitsgangRepository,
-                stundensatzRepository,
-                belegRepository,
-                belegKostenstellenAnteilRepository,
-                phaseRepository
+                stundensatzRepository
         );
 
         // Defaults: keine Personen, keine Anteile, keine Feiertage, kein BG-Satz.
         when(mitarbeiterRepository.findByAktivTrue()).thenReturn(Collections.emptyList());
-        when(anteilRepository.findAll()).thenReturn(Collections.emptyList());
-        when(abteilungRepository.findAll()).thenReturn(Collections.emptyList());
+        when(anteilRepository.findAktiveFixkostenAnteileImJahr(anyInt())).thenReturn(Collections.emptyList());
         when(arbeitsgangRepository.findAll()).thenReturn(Collections.emptyList());
         when(feiertagService.getFeiertageForJahr(anyInt())).thenReturn(Collections.emptyList());
         when(firmeninformationRepository.findById(1L)).thenReturn(Optional.empty());
@@ -231,6 +247,13 @@ class VerrechnungslohnServiceTest {
         assertThat(dto.getDatenLuecken()).anyMatch(l -> l.getProblem().contains("Keine Lohnabrechnungen"));
         assertThat(dto.getDatenLuecken()).anyMatch(l -> l.getProblem().contains("Keine Zeitbuchungen"));
         assertThat(dto.getDatenLuecken()).anyMatch(l -> l.getProblem().contains("Keine Arbeitszeiten hinterlegt"));
+        // Die Art steuert den „Beheben“-Link der Oberfläche.
+        assertThat(dto.getDatenLuecken()).extracting(VerrechnungslohnErgebnisDto.DatenLuecke::getArt)
+                .containsExactly(VerrechnungslohnErgebnisDto.LueckenArt.LOHNABRECHNUNGEN_FEHLEN,
+                        VerrechnungslohnErgebnisDto.LueckenArt.ARBEITSZEITEN_FEHLEN,
+                        VerrechnungslohnErgebnisDto.LueckenArt.ZEITBUCHUNGEN_FEHLEN);
+        assertThat(dto.getDatenLuecken()).allMatch(l -> l.getMitarbeiterId().equals(3L)
+                && l.getMitarbeiterName().equals("Hans Beispiel"));
         // 25 EUR × 2080h = 52000
         assertThat(dto.getLohnzeilen().get(0).getBruttoJahr()).isEqualByComparingTo("52000.00");
         assertThat(dto.getLohnzeilen().get(0).getQuelle())
@@ -319,6 +342,22 @@ class VerrechnungslohnServiceTest {
 
     // ==================== uebernehmen() ====================
 
+    /** uebernehmen rechnet selbst (berechne); hier ist das Rechenergebnis vorgegeben. */
+    private VerrechnungslohnService mitErgebnis(String verkaufspreis, Map<Long, String> aufschlaege) {
+        VerrechnungslohnErgebnisDto ergebnis = new VerrechnungslohnErgebnisDto();
+        ergebnis.setJahr(2026);
+        ergebnis.setVerkaufspreisProStunde(new BigDecimal(verkaufspreis));
+        aufschlaege.forEach((id, euro) -> {
+            VerrechnungslohnErgebnisDto.AbteilungVorschlag v = new VerrechnungslohnErgebnisDto.AbteilungVorschlag();
+            v.setAbteilungId(id);
+            v.setAufschlagEuro(new BigDecimal(euro));
+            ergebnis.getAbteilungen().add(v);
+        });
+        VerrechnungslohnService spy = org.mockito.Mockito.spy(service);
+        org.mockito.Mockito.doReturn(ergebnis).when(spy).berechne(2026);
+        return spy;
+    }
+
     @Test
     void uebernehmenSetztSatzAufAlleArbeitsgaenge() {
         Abteilung abt = abteilung(10L, "Schweisserei");
@@ -331,13 +370,11 @@ class VerrechnungslohnServiceTest {
                 .thenReturn(Optional.empty());
         when(stundensatzRepository.save(any(ArbeitsgangStundensatz.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        VerrechnungslohnUebernehmenRequest req = new VerrechnungslohnUebernehmenRequest();
-        req.setJahr(2026);
-        req.setBasisSatz(new BigDecimal("75.00"));
+        UebernahmeErgebnisDto ergebnis = mitErgebnis("75.00", Map.of()).uebernehmen(2026);
 
-        int count = service.uebernehmen(req);
-
-        assertThat(count).isEqualTo(1);
+        assertThat(ergebnis.aktualisierteArbeitsgaenge()).isEqualTo(1);
+        assertThat(ergebnis.jahr()).isEqualTo(2026);
+        assertThat(ergebnis.satz()).isEqualByComparingTo("75.00");
         ArgumentCaptor<ArbeitsgangStundensatz> captor = ArgumentCaptor.forClass(ArbeitsgangStundensatz.class);
         verify(stundensatzRepository, times(1)).save(captor.capture());
         ArbeitsgangStundensatz saved = captor.getValue();
@@ -347,7 +384,7 @@ class VerrechnungslohnServiceTest {
     }
 
     @Test
-    void uebernehmenAddiertAbteilungsAufschlag() {
+    void uebernehmenAddiertGespeichertenAbteilungsAufschlag() {
         Abteilung schweiss = abteilung(10L, "Schweisserei");
         Abteilung schloss = abteilung(20L, "Schlosserei");
         Arbeitsgang ag1 = new Arbeitsgang();
@@ -363,28 +400,14 @@ class VerrechnungslohnServiceTest {
                 .thenReturn(Optional.empty());
         when(stundensatzRepository.save(any(ArbeitsgangStundensatz.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        VerrechnungslohnUebernehmenRequest req = new VerrechnungslohnUebernehmenRequest();
-        req.setJahr(2026);
-        req.setBasisSatz(new BigDecimal("75.00"));
-        VerrechnungslohnUebernehmenRequest.AbteilungAufschlag aufschlag = new VerrechnungslohnUebernehmenRequest.AbteilungAufschlag();
-        aufschlag.setAbteilungId(10L);
-        aufschlag.setAufschlagEuro(new BigDecimal("10.00"));
-        req.setAbteilungAufschlaege(List.of(aufschlag));
-
-        service.uebernehmen(req);
+        mitErgebnis("75.00", Map.of(10L, "10.00")).uebernehmen(2026);
 
         ArgumentCaptor<ArbeitsgangStundensatz> captor = ArgumentCaptor.forClass(ArbeitsgangStundensatz.class);
         verify(stundensatzRepository, times(2)).save(captor.capture());
         List<ArbeitsgangStundensatz> saved = captor.getAllValues();
-        // Schweisserei: 75 + 10 = 85
-        assertThat(saved.stream()
-                .filter(s -> s.getArbeitsgang().getId().equals(100L))
-                .findFirst().orElseThrow()
+        assertThat(saved.stream().filter(s -> s.getArbeitsgang().getId().equals(100L)).findFirst().orElseThrow()
                 .getSatz()).isEqualByComparingTo("85.00");
-        // Schlosserei: 75 + 0 = 75
-        assertThat(saved.stream()
-                .filter(s -> s.getArbeitsgang().getId().equals(200L))
-                .findFirst().orElseThrow()
+        assertThat(saved.stream().filter(s -> s.getArbeitsgang().getId().equals(200L)).findFirst().orElseThrow()
                 .getSatz()).isEqualByComparingTo("75.00");
     }
 
@@ -406,11 +429,7 @@ class VerrechnungslohnServiceTest {
                 .thenReturn(Optional.of(vorhanden));
         when(stundensatzRepository.save(any(ArbeitsgangStundensatz.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        VerrechnungslohnUebernehmenRequest req = new VerrechnungslohnUebernehmenRequest();
-        req.setJahr(2026);
-        req.setBasisSatz(new BigDecimal("80.00"));
-
-        service.uebernehmen(req);
+        mitErgebnis("80.00", Map.of()).uebernehmen(2026);
 
         ArgumentCaptor<ArbeitsgangStundensatz> captor = ArgumentCaptor.forClass(ArbeitsgangStundensatz.class);
         verify(stundensatzRepository).save(captor.capture());
@@ -418,6 +437,24 @@ class VerrechnungslohnServiceTest {
         // gleicher Eintrag (gleiche ID), neuer Wert
         assertThat(saved.getId()).isEqualTo(999L);
         assertThat(saved.getSatz()).isEqualByComparingTo("80.00");
+    }
+
+    @Test
+    void uebernehmenOhneVerkaufbareStundenWirdAbgelehnt() {
+        assertThatThrownBy(() -> mitErgebnis("0.00", Map.of()).uebernehmen(2026))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Es gibt noch keine verkaufbaren Stunden für 2026. Bitte zuerst Arbeitszeiten hinterlegen.");
+        verify(stundensatzRepository, never()).save(any(ArbeitsgangStundensatz.class));
+    }
+
+    @Test
+    void uebernehmenNurMitJahrZwischen2000Und2100() {
+        for (Integer jahr : new Integer[]{null, 1999, 2101}) {
+            assertThatThrownBy(() -> service.uebernehmen(jahr))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasMessageContaining("Bitte ein Jahr zwischen 2000 und 2100 angeben.");
+        }
+        verify(arbeitsgangRepository, never()).findAll();
     }
 
     // ==================== Regressionen: Stunden-Block ====================
@@ -466,9 +503,7 @@ class VerrechnungslohnServiceTest {
     }
 
     @Test
-    void internProzentAusDerOberflaecheSteuertDieInternenStunden() {
-        // Bug: die Oberflaeche schickte internProzent mit, der Service rechnete
-        // aber immer mit fest verdrahteten 5 %. Der Regler hatte keine Wirkung.
+    void gespeicherteInterneQuoteSteuertDieInternenStunden() {
         Mitarbeiter ma = mitarbeiter(9L, "Otto", "Mustermann");
         ma.setBeschaeftigungsart(Beschaeftigungsart.REGULAER);
         ZeitkontoVersion zk = zeitkontoFuer(ma);
@@ -476,10 +511,11 @@ class VerrechnungslohnServiceTest {
         when(zeitkontoVersionRepository.findImZeitraum(eq(9L), any(), any())).thenReturn(List.of(zk));
 
         VerrechnungslohnErgebnisDto standard = service.berechne(Year.now().getValue());
-        VerrechnungslohnErgebnisDto mitZwanzig = service.berechne(Year.now().getValue(), 20);
+        stand(20);
+        VerrechnungslohnErgebnisDto mitZwanzig = service.berechne(Year.now().getValue());
 
-        assertThat(standard.getInterneQuoteProzent()).isEqualTo(5);
-        assertThat(mitZwanzig.getInterneQuoteProzent()).isEqualTo(20);
+        assertThat(standard.getEinstellungen().getInterneQuoteProzent()).isEqualTo(5);
+        assertThat(mitZwanzig.getEinstellungen().getInterneQuoteProzent()).isEqualTo(20);
 
         BigDecimal soll = mitZwanzig.getStundenzeilen().get(0).getSollstunden();
         assertThat(mitZwanzig.getStundenzeilen().get(0).getInterneStunden())
@@ -487,15 +523,6 @@ class VerrechnungslohnServiceTest {
         // mehr interne Stunden => weniger verkaeufliche Stunden
         assertThat(mitZwanzig.getVerkaeuflicheStundenGesamt())
                 .isLessThan(standard.getVerkaeuflicheStundenGesamt());
-    }
-
-    @Test
-    void ungueltigeInterneQuoteFaelltAufDenStandardZurueck() {
-        VerrechnungslohnErgebnisDto zuHoch = service.berechne(Year.now().getValue(), 150);
-        VerrechnungslohnErgebnisDto negativ = service.berechne(Year.now().getValue(), -5);
-
-        assertThat(zuHoch.getInterneQuoteProzent()).isEqualTo(5);
-        assertThat(negativ.getInterneQuoteProzent()).isEqualTo(5);
     }
 
     // ==================== Regression: Gemeinkosten ====================
@@ -517,7 +544,7 @@ class VerrechnungslohnServiceTest {
         when(belegRepository.findValidierteFixkostenBelegeImZeitraum(any(), any()))
                 .thenReturn(List.of(beleg));
         // vollstaendig aufgeteilt: 1000 von 1000
-        when(belegKostenstellenAnteilRepository.summiereAufgeteilteBetraegeProBeleg())
+        when(belegKostenstellenAnteilRepository.summiereAufgeteilteBetraegeProBelegImZeitraum(any(), any()))
                 .thenReturn(List.<Object[]>of(new Object[]{500L, new BigDecimal("1000.00")}));
 
         VerrechnungslohnErgebnisDto dto = service.berechne(2024);
@@ -538,13 +565,13 @@ class VerrechnungslohnServiceTest {
 
         when(belegRepository.findValidierteFixkostenBelegeImZeitraum(any(), any()))
                 .thenReturn(List.of(beleg));
-        when(belegKostenstellenAnteilRepository.summiereAufgeteilteBetraegeProBeleg())
+        when(belegKostenstellenAnteilRepository.summiereAufgeteilteBetraegeProBelegImZeitraum(any(), any()))
                 .thenReturn(Collections.emptyList());
 
         VerrechnungslohnErgebnisDto dto = service.berechne(2024);
 
         assertThat(dto.getGemeinkostenGesamt()).isEqualByComparingTo("240.00");
-        assertThat(dto.getKostenstellen()).hasSize(1);
+        assertThat(dto.getGemeinkostenZeilen()).hasSize(1);
     }
 
     @Test
@@ -564,15 +591,15 @@ class VerrechnungslohnServiceTest {
         when(belegRepository.findValidierteFixkostenBelegeImZeitraum(any(), any()))
                 .thenReturn(List.of(beleg));
         // nur 600 von 1000 aufgeteilt
-        when(belegKostenstellenAnteilRepository.summiereAufgeteilteBetraegeProBeleg())
+        when(belegKostenstellenAnteilRepository.summiereAufgeteilteBetraegeProBelegImZeitraum(any(), any()))
                 .thenReturn(List.<Object[]>of(new Object[]{503L, new BigDecimal("600.00")}));
 
         VerrechnungslohnErgebnisDto dto = service.berechne(2024);
 
         // die restlichen 400 bleiben auf der direkten Kostenstelle
         assertThat(dto.getGemeinkostenGesamt()).isEqualByComparingTo("400.00");
-        assertThat(dto.getKostenstellen()).hasSize(1);
-        assertThat(dto.getKostenstellen().get(0).getJahresbetrag()).isEqualByComparingTo("400.00");
+        assertThat(dto.getGemeinkostenZeilen()).hasSize(1);
+        assertThat(dto.getGemeinkostenZeilen().get(0).getBetragAutomatisch()).isEqualByComparingTo("400.00");
     }
 
     @Test
@@ -589,7 +616,7 @@ class VerrechnungslohnServiceTest {
 
         when(belegRepository.findValidierteFixkostenBelegeImZeitraum(any(), any()))
                 .thenReturn(List.of(beleg));
-        when(belegKostenstellenAnteilRepository.summiereAufgeteilteBetraegeProBeleg())
+        when(belegKostenstellenAnteilRepository.summiereAufgeteilteBetraegeProBelegImZeitraum(any(), any()))
                 .thenReturn(List.<Object[]>of(new Object[]{504L, null}));
 
         VerrechnungslohnErgebnisDto dto = service.berechne(2024);
@@ -617,7 +644,7 @@ class VerrechnungslohnServiceTest {
         // Voll aufgeteilt, aber der Anteil wird von der Fixkosten-Jahres-Query
         // nicht geliefert (z.B. weil er auf einer Nicht-Fixkosten-Kostenstelle
         // liegt oder in ein anderes Streckungsjahr faellt).
-        when(belegKostenstellenAnteilRepository.summiereAufgeteilteBetraegeProBeleg())
+        when(belegKostenstellenAnteilRepository.summiereAufgeteilteBetraegeProBelegImZeitraum(any(), any()))
                 .thenReturn(List.<Object[]>of(new Object[]{502L, new BigDecimal("800.00")}));
         when(belegKostenstellenAnteilRepository.findAktiveFixkostenAnteileImJahr(2024))
                 .thenReturn(Collections.emptyList());
@@ -625,7 +652,7 @@ class VerrechnungslohnServiceTest {
         VerrechnungslohnErgebnisDto dto = service.berechne(2024);
 
         assertThat(dto.getGemeinkostenGesamt()).isEqualByComparingTo("0.00");
-        assertThat(dto.getKostenstellen()).isEmpty();
+        assertThat(dto.getGemeinkostenZeilen()).isEmpty();
     }
 
     @Test
@@ -703,7 +730,7 @@ class VerrechnungslohnServiceTest {
 
         when(belegRepository.findValidierteFixkostenBelegeImZeitraum(any(), any()))
                 .thenReturn(List.of(beleg));
-        when(belegKostenstellenAnteilRepository.summiereAufgeteilteBetraegeProBeleg())
+        when(belegKostenstellenAnteilRepository.summiereAufgeteilteBetraegeProBelegImZeitraum(any(), any()))
                 .thenReturn(List.<Object[]>of(new Object[]{507L, new BigDecimal("25.00")}));
         when(belegKostenstellenAnteilRepository.findAktiveFixkostenAnteileImJahr(2024))
                 .thenReturn(List.of(anteil));
@@ -711,31 +738,27 @@ class VerrechnungslohnServiceTest {
         VerrechnungslohnErgebnisDto dto = service.berechne(2024);
 
         assertThat(dto.getGemeinkostenGesamt()).isEqualByComparingTo("40.00");
-        assertThat(dto.getKostenstellen()).hasSize(2);
+        assertThat(dto.getGemeinkostenZeilen()).hasSize(2);
     }
 
     // ==================== Regression: uebernehmen ====================
 
-    @Test
-    void uebernehmenLehntAbschlagAbDerDenStundensatzNegativMacht() {
+    private Arbeitsgang schweissenInAbteilung10() {
         Abteilung abt = abteilung(10L, "Schweisserei");
         Arbeitsgang ag = new Arbeitsgang();
         ag.setId(100L);
         ag.setBeschreibung("Schweissen");
         ag.setAbteilung(abt);
         when(arbeitsgangRepository.findAll()).thenReturn(List.of(ag));
+        return ag;
+    }
 
-        VerrechnungslohnUebernehmenRequest req = new VerrechnungslohnUebernehmenRequest();
-        req.setJahr(2026);
-        req.setBasisSatz(new BigDecimal("50.00"));
-        VerrechnungslohnUebernehmenRequest.AbteilungAufschlag abschlag =
-                new VerrechnungslohnUebernehmenRequest.AbteilungAufschlag();
-        abschlag.setAbteilungId(10L);
-        abschlag.setAufschlagEuro(new BigDecimal("-60.00"));
-        req.setAbteilungAufschlaege(List.of(abschlag));
+    @Test
+    void uebernehmenLehntAbschlagAbDerDenStundensatzNegativMacht() {
+        schweissenInAbteilung10();
 
-        assertThatThrownBy(() -> service.uebernehmen(req))
-                .isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> mitErgebnis("50.00", Map.of(10L, "-60.00")).uebernehmen(2026))
+                .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Schweisserei");
         verify(stundensatzRepository, never()).save(any(ArbeitsgangStundensatz.class));
     }
@@ -743,65 +766,26 @@ class VerrechnungslohnServiceTest {
     @Test
     void uebernehmenLehntAbschlagAbDerGenauAufNullFuehrt() {
         // Ein 0-EUR-Stundensatz zerstoert die Kalkulation genauso still wie ein negativer.
-        Abteilung abt = abteilung(10L, "Schweisserei");
-        Arbeitsgang ag = new Arbeitsgang();
-        ag.setId(100L);
-        ag.setBeschreibung("Schweissen");
-        ag.setAbteilung(abt);
-        when(arbeitsgangRepository.findAll()).thenReturn(List.of(ag));
+        schweissenInAbteilung10();
 
-        VerrechnungslohnUebernehmenRequest req = new VerrechnungslohnUebernehmenRequest();
-        req.setJahr(2026);
-        req.setBasisSatz(new BigDecimal("50.00"));
-        VerrechnungslohnUebernehmenRequest.AbteilungAufschlag abschlag =
-                new VerrechnungslohnUebernehmenRequest.AbteilungAufschlag();
-        abschlag.setAbteilungId(10L);
-        abschlag.setAufschlagEuro(new BigDecimal("-50.00"));
-        req.setAbteilungAufschlaege(List.of(abschlag));
-
-        assertThatThrownBy(() -> service.uebernehmen(req))
-                .isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> mitErgebnis("50.00", Map.of(10L, "-50.00")).uebernehmen(2026))
+                .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Schweisserei");
         verify(stundensatzRepository, never()).save(any(ArbeitsgangStundensatz.class));
     }
 
     @Test
     void uebernehmenErlaubtAbschlagSolangeDerSatzPositivBleibt() {
-        Abteilung abt = abteilung(10L, "Schweisserei");
-        Arbeitsgang ag = new Arbeitsgang();
-        ag.setId(100L);
-        ag.setBeschreibung("Schweissen");
-        ag.setAbteilung(abt);
-        when(arbeitsgangRepository.findAll()).thenReturn(List.of(ag));
+        schweissenInAbteilung10();
         when(stundensatzRepository.findTopByArbeitsgangIdAndJahrOrderByIdDesc(100L, 2026))
                 .thenReturn(Optional.empty());
         when(stundensatzRepository.save(any(ArbeitsgangStundensatz.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        VerrechnungslohnUebernehmenRequest req = new VerrechnungslohnUebernehmenRequest();
-        req.setJahr(2026);
-        req.setBasisSatz(new BigDecimal("50.00"));
-        VerrechnungslohnUebernehmenRequest.AbteilungAufschlag abschlag =
-                new VerrechnungslohnUebernehmenRequest.AbteilungAufschlag();
-        abschlag.setAbteilungId(10L);
-        abschlag.setAufschlagEuro(new BigDecimal("-15.00"));
-        req.setAbteilungAufschlaege(List.of(abschlag));
-
-        service.uebernehmen(req);
+        mitErgebnis("50.00", Map.of(10L, "-15.00")).uebernehmen(2026);
 
         ArgumentCaptor<ArbeitsgangStundensatz> captor = ArgumentCaptor.forClass(ArbeitsgangStundensatz.class);
         verify(stundensatzRepository).save(captor.capture());
         assertThat(captor.getValue().getSatz()).isEqualByComparingTo("35.00");
-    }
-
-    @Test
-    void uebernehmenOhneBasisSatzWirftException() {
-        VerrechnungslohnUebernehmenRequest req = new VerrechnungslohnUebernehmenRequest();
-        req.setJahr(2026);
-        req.setBasisSatz(null);
-
-        assertThatThrownBy(() -> service.uebernehmen(req))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("basisSatz");
     }
 
     // ==================== Task 13: Krankheitsphasen im Verrechnungslohn ====================
@@ -1057,5 +1041,56 @@ class VerrechnungslohnServiceTest {
         s.setGueltigAb(LocalDate.of(2020, 1, 1));
         when(svSatzRepository.findFirstBySatzTypAndGueltigAbLessThanEqualOrderByGueltigAbDesc(eq(typ), any(LocalDate.class)))
                 .thenReturn(Optional.of(s));
+    }
+
+    // ==================== Stundensatz: Zusatzkosten, Wagnis, Gewinn ====================
+
+    @Test
+    void verkaufspreisAusSelbstkostenPlusWagnisUndGewinnMitZusatzkosten() {
+        Mitarbeiter ma = mitarbeiter(5L, "Otto", "Mustermann");
+        ma.setBeschaeftigungsart(Beschaeftigungsart.GF_SV_FREI);
+        ma.setIstGeschaeftsfuehrer(true);
+        ma.setKalkulatorischerLohnMonat(new BigDecimal("5000.00"));
+        when(mitarbeiterRepository.findByAktivTrue()).thenReturn(List.of(ma));
+        when(zeitkontoVersionRepository.findImZeitraum(eq(5L), any(), any())).thenReturn(List.of(zeitkontoFuer(ma)));
+        org.example.kalkulationsprogramm.domain.StundensatzZusatzkosten rundfunk =
+                new org.example.kalkulationsprogramm.domain.StundensatzZusatzkosten();
+        rundfunk.setId(1L);
+        rundfunk.setBezeichnung("Rundfunkbeitrag");
+        rundfunk.setBetragJahr(new BigDecimal("220.32"));
+        Abteilung montage = abteilung(2L, "Montage");
+        when(einstellungen.abteilungen()).thenReturn(List.of(montage));
+        when(einstellungen.lade(anyInt())).thenReturn(new StundensatzEinstellungenService.Stand(5,
+                new BigDecimal("20.00"), new BigDecimal("3.00"), true, Map.of(2L, new BigDecimal("4.50")),
+                Map.of(), List.of(rundfunk)));
+
+        VerrechnungslohnErgebnisDto dto = service.berechne(Year.now().getValue());
+
+        assertThat(dto.getZusatzkostenGesamt()).isEqualByComparingTo("220.32");
+        assertThat(dto.getZusatzkosten()).extracting(VerrechnungslohnErgebnisDto.Zusatzkosten::getBezeichnung)
+                .containsExactly("Rundfunkbeitrag");
+        BigDecimal selbst = dto.getLohnsummeGesamt().add(dto.getGemeinkostenGesamt()).add(dto.getZusatzkostenGesamt())
+                .divide(dto.getVerkaeuflicheStundenGesamt(), 2, java.math.RoundingMode.HALF_UP);
+        assertThat(dto.getSelbstkostenProStunde()).isEqualByComparingTo(selbst);
+        BigDecimal wagnis = selbst.multiply(new BigDecimal("0.03")).setScale(2, java.math.RoundingMode.HALF_UP);
+        BigDecimal gewinn = selbst.multiply(new BigDecimal("0.20")).setScale(2, java.math.RoundingMode.HALF_UP);
+        assertThat(dto.getWagnisEuroProStunde()).isEqualByComparingTo(wagnis);
+        assertThat(dto.getGewinnEuroProStunde()).isEqualByComparingTo(gewinn);
+        assertThat(dto.getVerkaufspreisProStunde()).isEqualByComparingTo(selbst.add(wagnis).add(gewinn));
+        assertThat(dto.getEinstellungen().isGespeichert()).isTrue();
+        assertThat(dto.getEinstellungen().getWagnisProzent()).isEqualByComparingTo("3.00");
+        assertThat(dto.getAbteilungen()).singleElement().satisfies(a -> {
+            assertThat(a.getName()).isEqualTo("Montage");
+            assertThat(a.getAufschlagEuro()).isEqualByComparingTo("4.50");
+        });
+        assertThat(dto.getGemeinkostenQuelle()).isEqualTo(VerrechnungslohnErgebnisDto.GemeinkostenQuelle.BELEGE);
+    }
+
+    @Test
+    void ohneStundenIstAllesNull() {
+        VerrechnungslohnErgebnisDto dto = service.berechne(2024);
+        assertThat(dto.getSelbstkostenProStunde()).isEqualByComparingTo("0");
+        assertThat(dto.getVerkaufspreisProStunde()).isEqualByComparingTo("0");
+        assertThat(dto.getEinstellungen().isGespeichert()).isFalse();
     }
 }

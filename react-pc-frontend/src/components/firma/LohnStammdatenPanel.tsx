@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, Trash2, Save, X, Edit2, HeartPulse, Percent, Hammer } from 'lucide-react';
+import { Plus, Trash2, Save, X, Edit2, HeartPulse, Percent, Hammer, Coins } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { DecimalInput } from '../ui/decimal-input';
@@ -12,8 +12,9 @@ import { useToast } from '../ui/toast';
 import { useConfirm } from '../ui/confirm-dialog';
 import { cn } from '../../lib/utils';
 import { leseFehlermeldung } from '../../lib/apiFehler';
+import { MinijobGrenzenKarte } from './MinijobGrenzenKarte';
 
-type SubTab = 'krankenkassen' | 'sv-saetze' | 'gewerke';
+type SubTab = 'krankenkassen' | 'sv-saetze' | 'minijob' | 'gewerke';
 
 interface KrankenkasseDto {
     id?: number;
@@ -230,6 +231,9 @@ export function LohnStammdatenPanel() {
                 <SubTabButton active={subTab === 'sv-saetze'} icon={<Percent className="w-4 h-4" />} onClick={() => setSubTab('sv-saetze')}>
                     SV-Sätze
                 </SubTabButton>
+                <SubTabButton active={subTab === 'minijob'} icon={<Coins className="w-4 h-4" />} onClick={() => setSubTab('minijob')}>
+                    Minijob-Grenze
+                </SubTabButton>
                 <SubTabButton active={subTab === 'gewerke'} icon={<Hammer className="w-4 h-4" />} onClick={() => setSubTab('gewerke')}>
                     Gewerke / BG
                 </SubTabButton>
@@ -322,6 +326,8 @@ export function LohnStammdatenPanel() {
                     </Card>
                 </div>
             )}
+
+            {subTab === 'minijob' && <MinijobGrenzenKarte />}
 
             {subTab === 'gewerke' && (
                 <div className="space-y-3">

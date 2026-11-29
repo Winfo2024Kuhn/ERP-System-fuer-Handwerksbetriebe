@@ -27,6 +27,9 @@ public interface KostenstelleRepository extends JpaRepository<Kostenstelle, Long
     /** Gelöschte (ausgeblendete) Kostenstellen, nach Name. */
     List<Kostenstelle> findByAktivFalseOrderByBezeichnungAsc();
 
+    /** Aktive Gemeinkosten-(Fixkosten-)Kostenstellen – die Zeilen des Stundensatz-Rechners ohne BWA. */
+    List<Kostenstelle> findByIstFixkostenTrueAndAktivTrue();
+
     /**
      * Findet alle Gemeinkosten-Kostenstellen.
      */

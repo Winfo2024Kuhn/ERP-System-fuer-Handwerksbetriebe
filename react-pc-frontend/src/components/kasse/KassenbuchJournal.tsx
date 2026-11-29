@@ -6,7 +6,8 @@ import { Input } from '../ui/input';
 import type { Kassenbuch } from '../../types';
 import type { SaldoInfo } from './NeueBuchungDialog';
 import { KassenbuchAbschlussLeiste } from './KassenbuchAbschlussLeiste';
-import { formatDate, formatEuro, isoDatum } from './belegFormat';
+import { formatDate, isoDatum } from './belegFormat';
+import { formatBetrag } from '../../lib/dezimalZahl';
 import { baueJournal, journalKategorieLabel, type JournalZeile } from './journalSaldo';
 
 export function KassenbuchJournal({ kassenbuch, saldo, loading, von, bis, onVonChange, onBisChange, search, onSearchChange, onSelectBeleg, onGeaendert }: {
@@ -44,9 +45,9 @@ export function KassenbuchJournal({ kassenbuch, saldo, loading, von, bis, onVonC
                 <div className="min-w-0 px-1">
                     <p className="text-sm font-medium text-slate-500">Kasse jetzt</p>
                     <p className={`text-3xl font-bold tabular-nums ${unterMindestbestand ? 'text-red-700' : 'text-slate-900'}`} data-testid="kasse-jetzt">
-                        {saldo == null ? '–' : `${formatEuro(saldo.saldo)} €`}
+                        {saldo == null ? '–' : `${formatBetrag(saldo.saldo)} €`}
                     </p>
-                    {saldo && <p className="mt-1 text-xs text-slate-500">Mindestbestand: {formatEuro(saldo.mindestbestand)} €</p>}
+                    {saldo && <p className="mt-1 text-xs text-slate-500">Mindestbestand: {formatBetrag(saldo.mindestbestand)} €</p>}
                     {unterMindestbestand && <p className="mt-2 inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-700">
                         <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden /> unter Mindestbestand
                     </p>}
@@ -84,13 +85,13 @@ export function KassenbuchJournal({ kassenbuch, saldo, loading, von, bis, onVonC
                 </div>
                 <dl className="grid grid-cols-2 gap-4 border-t border-slate-200 bg-slate-50 p-4 lg:grid-cols-4 rounded-b-lg">
                     <div className="min-w-0"><dt className="text-xs font-medium text-slate-500">Summe Einnahmen</dt>
-                        <dd className="mt-1 text-lg font-semibold tabular-nums text-emerald-700">{formatEuro(summeEinnahmen)} €</dd></div>
+                        <dd className="mt-1 text-lg font-semibold tabular-nums text-emerald-700">{formatBetrag(summeEinnahmen)} €</dd></div>
                     <div className="min-w-0"><dt className="text-xs font-medium text-slate-500">Summe Ausgaben</dt>
-                        <dd className="mt-1 text-lg font-semibold tabular-nums text-amber-700">{formatEuro(summeAusgaben)} €</dd></div>
+                        <dd className="mt-1 text-lg font-semibold tabular-nums text-amber-700">{formatBetrag(summeAusgaben)} €</dd></div>
                     <div className="min-w-0"><dt className="text-xs font-medium text-slate-500">Anfangsbestand</dt>
-                        <dd className="mt-1 text-lg font-semibold tabular-nums text-slate-700">{formatEuro(kassenbuch.saldoStart)} €</dd></div>
+                        <dd className="mt-1 text-lg font-semibold tabular-nums text-slate-700">{formatBetrag(kassenbuch.saldoStart)} €</dd></div>
                     <div className="min-w-0"><dt className="text-xs font-medium text-slate-500">Bestand am Ende</dt>
-                        <dd data-testid="bestand-am-ende" className="mt-1 text-lg font-bold tabular-nums text-slate-900">{formatEuro(kassenbuch.saldoEnde)} €</dd></div>
+                        <dd data-testid="bestand-am-ende" className="mt-1 text-lg font-bold tabular-nums text-slate-900">{formatBetrag(kassenbuch.saldoEnde)} €</dd></div>
                 </dl>
             </Card>
         </div>
@@ -118,9 +119,9 @@ function JournalBuchung({ zeile, onOeffnen }: { zeile: JournalZeile; onOeffnen: 
             </div>
         </td>
         <td className="px-3 py-3 align-top text-xs text-rose-700">Beleg #{zeile.belegId}</td>
-        <td className="px-3 py-3 align-top text-right tabular-nums text-emerald-700">{zeile.einnahme != null ? `${formatEuro(zeile.einnahme)} €` : '–'}</td>
-        <td className="px-3 py-3 align-top text-right tabular-nums text-amber-700">{zeile.ausgabe != null ? `${formatEuro(zeile.ausgabe)} €` : '–'}</td>
-        <td className="px-3 py-3 align-top text-right tabular-nums text-slate-700">{formatEuro(zeile.saldoNachher)} €</td>
+        <td className="px-3 py-3 align-top text-right tabular-nums text-emerald-700">{zeile.einnahme != null ? `${formatBetrag(zeile.einnahme)} €` : '–'}</td>
+        <td className="px-3 py-3 align-top text-right tabular-nums text-amber-700">{zeile.ausgabe != null ? `${formatBetrag(zeile.ausgabe)} €` : '–'}</td>
+        <td className="px-3 py-3 align-top text-right tabular-nums text-slate-700">{formatBetrag(zeile.saldoNachher)} €</td>
     </tr>;
 }
 

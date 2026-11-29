@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { formatDatum, heuteIso, isoDatum, parseDeutschesDatum } from './datum';
+import { aktuellesJahr, formatDatum, heuteIso, isoDatum, parseDeutschesDatum } from './datum';
 
 describe('Datumsumwandlung', () => {
     afterEach(() => { vi.useRealTimers(); });
@@ -17,6 +17,14 @@ describe('Datumsumwandlung', () => {
         expect(heuteIso()).toBe('2026-09-09');
         vi.setSystemTime(new Date(2026, 8, 10, 0, 5));
         expect(heuteIso()).toBe('2026-09-10');
+    });
+
+    it('nennt das laufende Jahr in lokaler Zeit, auch in der Silvesternacht', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 11, 31, 23, 59));
+        expect(aktuellesJahr()).toBe(2026);
+        vi.setSystemTime(new Date(2027, 0, 1, 0, 1));
+        expect(aktuellesJahr()).toBe(2027);
     });
 });
 

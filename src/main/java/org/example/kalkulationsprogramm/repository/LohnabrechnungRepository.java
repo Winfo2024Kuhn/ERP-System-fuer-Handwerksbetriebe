@@ -65,6 +65,15 @@ public interface LohnabrechnungRepository extends JpaRepository<Lohnabrechnung, 
             @Param("jahr") Integer jahr);
 
     /**
+     * Je Mitarbeiter eines Jahres: [mitarbeiterId (Long), Summe Brutto (BigDecimal), Anzahl
+     * verschiedener Monate mit Abrechnung (Long)] – eine Abfrage für alle (Stundensatz-Rechner,
+     * Hochrechnung im laufenden Jahr).
+     */
+    @Query("SELECT l.mitarbeiter.id, COALESCE(SUM(l.bruttolohn), 0), COUNT(DISTINCT l.monat) " +
+            "FROM Lohnabrechnung l WHERE l.jahr = :jahr GROUP BY l.mitarbeiter.id")
+    List<Object[]> summeUndMonateJeMitarbeiter(@Param("jahr") Integer jahr);
+
+    /**
      * Zaehlt Lohnabrechnungen eines Mitarbeiters fuer ein Jahr (max. 12).
      */
     long countByMitarbeiterIdAndJahr(Long mitarbeiterId, Integer jahr);

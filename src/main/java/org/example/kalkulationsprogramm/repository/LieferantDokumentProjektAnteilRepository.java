@@ -11,6 +11,21 @@ import java.util.List;
 public interface LieferantDokumentProjektAnteilRepository extends JpaRepository<LieferantDokumentProjektAnteil, Long> {
 
     /**
+     * Anteile auf Fixkosten-Kostenstellen, die im Jahr zählen – gleiche Regel wie
+     * {@link LieferantDokumentProjektAnteil#isStreckungAktivFuerJahr(int)}: ohne Startjahr in jedem
+     * Jahr, ohne Streckung nur im Startjahr, gestreckt vom Startjahr an so viele Jahre wie
+     * {@code streckungJahre}. Die Kostenstelle kommt gleich mit (keine Abfrage je Anteil).
+     */
+    @Query("SELECT pa FROM LieferantDokumentProjektAnteil pa "
+            + "JOIN FETCH pa.kostenstelle ks "
+            + "WHERE ks.istFixkosten = true "
+            + "AND (pa.streckungStartJahr IS NULL "
+            + "  OR ((pa.streckungJahre IS NULL OR pa.streckungJahre <= 1) AND pa.streckungStartJahr = :jahr) "
+            + "  OR (pa.streckungJahre > 1 AND :jahr >= pa.streckungStartJahr "
+            + "      AND :jahr < pa.streckungStartJahr + pa.streckungJahre))")
+    List<LieferantDokumentProjektAnteil> findAktiveFixkostenAnteileImJahr(@Param("jahr") int jahr);
+
+    /**
      * Findet alle Projekt-Anteile für ein bestimmtes Dokument.
      */
     List<LieferantDokumentProjektAnteil> findByDokumentId(Long dokumentId);

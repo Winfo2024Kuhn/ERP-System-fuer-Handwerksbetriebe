@@ -7,8 +7,10 @@ import lombok.Setter;
 import java.math.BigDecimal;
 
 /**
- * Einzelne Position aus einer BWA (z.B. Löhne, Sozialaufwendungen).
- * Wird durch KI-Analyse extrahiert und kann manuell korrigiert werden.
+ * Eine Kostenzeile einer BWA: Konto, Bezeichnung, Betrag des Monats und Betrag seit
+ * Jahresbeginn. Es gibt nur Zeilen der laufenden Kosten (siehe {@link BwaKostengruppe}).
+ * Gelesene Zeilen ({@link BwaLeseQuelle#LOKAL}/{@link BwaLeseQuelle#KI}) ersetzt „Neu lesen“;
+ * von Hand angelegte oder geänderte Zeilen ({@code manuellGeaendert}) bleiben immer stehen.
  */
 @Getter
 @Setter
@@ -24,73 +26,30 @@ public class BwaPosition {
     @JoinColumn(name = "bwa_upload_id", nullable = false)
     private BwaUpload bwaUpload;
 
-    /**
-     * SKR 03/04 Kontonummer (z.B. "4100", "4130").
-     */
+    /** SKR03/04-Kontonummer (z. B. "4360"), leer möglich bei Handeingabe. */
     @Column(length = 20)
     private String kontonummer;
 
-    /**
-     * Bezeichnung laut BWA (z.B. "Löhne und Gehälter").
-     */
     @Column(nullable = false)
     private String bezeichnung;
 
-    /**
-     * Betrag für den aktuellen Monat.
-     */
-    @Column(precision = 14, scale = 2, nullable = false)
+    /** Betrag des Monats; {@code null}, wenn die Datei ihn nicht ausweist. */
+    @Column(precision = 14, scale = 2)
     private BigDecimal betragMonat;
 
-    /**
-     * Kumulierter Jahresbetrag.
-     */
+    /** Betrag seit Jahresbeginn bis zum Monat der BWA; {@code null}, wenn unbekannt. */
     @Column(precision = 14, scale = 2)
     private BigDecimal betragKumuliert;
 
-    /**
-     * Kategorie für Gruppierung (PERSONALKOSTEN, RAUMKOSTEN, etc.).
-     */
-    @Column(length = 50)
-    private String kategorie;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "kostengruppe", length = 30, nullable = false)
+    private BwaKostengruppe kostengruppe;
 
-    /**
-     * Automatisch zugeordnete Kostenstelle basierend auf Kontonummer.
-     */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "kostenstelle_id")
-    private Kostenstelle kostenstelle;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "quelle", length = 10, nullable = false)
+    private BwaLeseQuelle quelle;
 
-    /**
-     * Ob diese Position bereits als Rechnung im System gefunden wurde.
-     * Bei true: Betrag kommt aus LieferantGeschaeftsdokument.
-     * Bei false: Betrag wird aus BWA importiert.
-     */
-    @Column(nullable = false)
-    private Boolean inRechnungenGefunden = false;
-
-    /**
-     * Summe der gefundenen Rechnungen für diese Kategorie.
-     */
-    @Column(precision = 14, scale = 2)
-    private BigDecimal rechnungssumme;
-
-    /**
-     * Differenz zwischen BWA-Betrag und Rechnungssumme.
-     * Positiv = mehr in BWA als Rechnungen (normal für Lohnkosten etc.)
-     */
-    @Column(precision = 14, scale = 2)
-    private BigDecimal differenz;
-
-    /**
-     * Ob User diese Position manuell korrigiert hat.
-     */
-    @Column(nullable = false)
-    private Boolean manuellKorrigiert = false;
-
-    /**
-     * Notiz vom User bei manueller Korrektur.
-     */
-    @Column(length = 500)
-    private String notiz;
+    /** Von Hand angelegt oder geändert: „Neu lesen“ lässt die Zeile stehen. */
+    @Column(name = "manuell_geaendert", nullable = false)
+    private boolean manuellGeaendert;
 }

@@ -5,7 +5,7 @@ import { DecimalInput } from "../../ui/decimal-input";
 import { Input } from "../../ui/input";
 import { useToast } from "../../ui/toast";
 import { cn } from "../../../lib/utils";
-import { parseDecimal } from "../../verrechnungslohnFormat";
+import { parseDecimal } from "../../../lib/dezimalZahl";
 import type { ArtikelLieferantEintrag } from "../../../types";
 import { formatCurrency, formatDate, formatZahl, zahlAlsEingabe } from "./format";
 import { speichereLieferantenpreis } from "./lieferantenpreis";

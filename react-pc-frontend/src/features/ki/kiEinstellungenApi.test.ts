@@ -17,6 +17,7 @@ import {
     speichereKiModelle,
     speichereKiSchluessel,
     speichereKiWahl,
+    speichereKiZustimmung,
     stufeText,
     testeKiAnbieter,
 } from './kiEinstellungenApi';
@@ -74,6 +75,11 @@ describe('kiEinstellungenApi – Anzeige-Texte', () => {
         expect(stand.anbieterListe[0].modelle).toEqual([]);
         expect(stand.funktionen[0].braucht).toEqual([]);
         expect(stand.funktionen[0].eigeneWahl).toBeNull();
+        // Ohne die Felder (ältere Server) braucht eine Funktion keine Zustimmung.
+        expect(stand.funktionen[0].brauchtZustimmung).toBe(false);
+        expect(stand.funktionen[0].zugestimmt).toBe(false);
+        const mitZustimmung = normalisiereKiEinstellungen({ funktionen: [{ funktion: 'BWA_AUSLESEN', brauchtZustimmung: true, zugestimmt: true }] });
+        expect(mitZustimmung.funktionen[0]).toMatchObject({ brauchtZustimmung: true, zugestimmt: true });
         const mitWahl = normalisiereKiEinstellungen({ funktionen: [
             { funktion: 'A', eigeneWahl: { anbieter: 'MISTRAL', modell: 'm-1' } },
             { funktion: 'B', eigeneWahl: { anbieter: 'MISTRAL', modell: '' } },
@@ -124,6 +130,14 @@ describe('kiEinstellungenApi – Server-Aufrufe', () => {
             ['/api/settings/ki/funktionen/DOKUMENT_ANALYSE', 'PUT', JSON.stringify({ anbieter: 'MISTRAL', modell: 'mistral-large-latest' })],
             ['/api/settings/ki/funktionen/DOKUMENT_ANALYSE', 'PUT', JSON.stringify({ anbieter: 'MISTRAL', modell: null })],
             ['/api/settings/ki/funktionen/DOKUMENT_ANALYSE', 'PUT', JSON.stringify({ anbieter: null, modell: null })],
+        ]);
+    });
+
+    it('speichert die Zustimmung einer Funktion', async () => {
+        const mock = stubbeFetch(() => antwort(kiEinstellungen()));
+        await speichereKiZustimmung('BWA_AUSLESEN', true);
+        expect(mock.mock.calls.map(([url, init]) => [String(url), init?.method, init?.body])).toEqual([
+            ['/api/settings/ki/funktionen/BWA_AUSLESEN/zustimmung', 'PUT', JSON.stringify({ zugestimmt: true })],
         ]);
     });
 

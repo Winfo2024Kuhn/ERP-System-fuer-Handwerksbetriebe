@@ -33,8 +33,10 @@ const LOHNABRECHNUNGEN = [{
 }];
 
 const BWA = [{
-    id: 5, typ: 'MONATLICH', jahr: JAHR, monat: 2, originalDateiname: 'bwa.pdf', pdfUrl: '/api/bwa/5/pdf', uploadDatum: `${JAHR}-03-10`,
-    aiConfidence: 0.9, analysiert: true, freigegeben: true, gesamtGemeinkosten: 12345.67, steuerberaterName: 'Kanzlei Mustermann',
+    id: 5, typ: 'MONATLICH', jahr: JAHR, monat: 2, dokumentArt: 'SUMMEN_SALDEN', zaehltFuerStundensatz: true,
+    leseStatus: 'GELESEN', leseQuelle: 'LOKAL', kontenrahmen: 'SKR03', originalDateiname: 'bwa.pdf', pdfUrl: '/api/bwa/5/pdf',
+    uploadDatum: `${JAHR}-03-10T08:00:00`, herkunft: 'EMAIL', steuerberaterName: 'Kanzlei Mustermann',
+    summeKosten: 12345.67, anzahlZeilen: 14, positionen: [],
 }];
 
 function json(route: Route, body: unknown, status = 200) {
@@ -79,7 +81,7 @@ test('Firma: alle Reiter, Steuerberater-Unterreiter und Dialog wie gewohnt', asy
     await designPruefung(page, testInfo, 'firma-reiter-lohnabrechnungen');
 
     await page.getByRole('button', { name: 'BWA / Auswertungen' }).click();
-    await expect(page.getByRole('heading', { name: `BWA 2/${JAHR}` })).toBeVisible();
+    await expect(page.getByRole('button', { name: new RegExp(`BWA Februar ${JAHR}`) })).toBeVisible();
     await designPruefung(page, testInfo, 'firma-reiter-bwa');
 
     await page.getByRole('button', { name: 'Kontakte' }).click();

@@ -4,10 +4,13 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.dto.GewerkDto;
 import org.example.kalkulationsprogramm.dto.KrankenkasseDto;
+import org.example.kalkulationsprogramm.dto.MinijobGrenzeDto;
 import org.example.kalkulationsprogramm.dto.SvSatzDto;
 import org.example.kalkulationsprogramm.service.GewerkService;
 import org.example.kalkulationsprogramm.service.KrankenkasseService;
 import org.example.kalkulationsprogramm.service.SvSatzService;
+import org.example.kalkulationsprogramm.service.lohn.MinijobGrenzeService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -19,8 +22,9 @@ import java.util.Map;
  *   - Krankenkassen (mit Zusatzbeitrag)
  *   - SV-Saetze (KV/PV/RV/AV/Minijob/Umlagen)
  *   - Gewerke + zugeordnete Berufsgenossenschaft (Unfallversicherung)
+ *   - Minijob-Grenzen (Euro je Monat ab Stichtag, fuer Lohnart "Minijob-Grenze")
  *
- * Alle drei sind im Frontend editierbar - die Migrationen liefern nur den
+ * Alle vier sind im Frontend editierbar - die Migrationen liefern nur den
  * Initial-Seed.
  */
 @RestController
@@ -31,6 +35,7 @@ public class LohnStammdatenController {
     private final KrankenkasseService krankenkasseService;
     private final SvSatzService svSatzService;
     private final GewerkService gewerkService;
+    private final MinijobGrenzeService minijobGrenzeService;
 
     // ==================== KRANKENKASSEN ====================
 
@@ -130,6 +135,32 @@ public class LohnStammdatenController {
     @DeleteMapping("/gewerke/{id}")
     public ResponseEntity<Void> loescheGewerk(@PathVariable Long id) {
         gewerkService.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    // ==================== MINIJOB-GRENZEN ====================
+    // Kleine Liste (ein Eintrag je Gesetzesaenderung) -- bewusst ohne Seiten.
+    // Pruefung und Meldungen (400/404) im MinijobGrenzeService.
+
+    @GetMapping("/minijob-grenzen")
+    public ResponseEntity<List<MinijobGrenzeDto>> getMinijobGrenzen() {
+        return ResponseEntity.ok(minijobGrenzeService.liste());
+    }
+
+    @PostMapping("/minijob-grenzen")
+    public ResponseEntity<MinijobGrenzeDto> erstelleMinijobGrenze(@RequestBody MinijobGrenzeDto dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(minijobGrenzeService.erstelle(dto));
+    }
+
+    @PutMapping("/minijob-grenzen/{id}")
+    public ResponseEntity<MinijobGrenzeDto> aktualisiereMinijobGrenze(@PathVariable Long id,
+                                                                       @RequestBody MinijobGrenzeDto dto) {
+        return ResponseEntity.ok(minijobGrenzeService.aendere(id, dto));
+    }
+
+    @DeleteMapping("/minijob-grenzen/{id}")
+    public ResponseEntity<Void> loescheMinijobGrenze(@PathVariable Long id) {
+        minijobGrenzeService.loesche(id);
         return ResponseEntity.noContent().build();
     }
 }

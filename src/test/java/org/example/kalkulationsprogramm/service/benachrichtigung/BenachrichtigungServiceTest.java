@@ -82,6 +82,7 @@ class BenachrichtigungServiceTest {
     @Mock BetriebsstatusService betriebsstatusService;
     @Mock org.example.kalkulationsprogramm.service.ZeitbuchungUeberschneidungService ueberschneidungService;
     @Mock ZeitenBenachrichtigungen zeitenBenachrichtigungen;
+    @Mock EhegattengehaltBenachrichtigungen ehegattengehaltBenachrichtigungen;
     @Mock org.springframework.transaction.PlatformTransactionManager transactionManager;
 
     @Mock org.example.kalkulationsprogramm.service.EmailGelesenService emailGelesenService;
@@ -107,6 +108,20 @@ class BenachrichtigungServiceTest {
         org.assertj.core.api.Assertions.assertThat(kategorien)
                 .doesNotContain("URLAUBSANTRAEGE", "ZEITEN_AUTO_BEENDET", "MONATSABSCHLUSS")
                 .contains("TERMINE");
+    }
+
+    @Test
+    void ehegattengehaltNurFuerAdmins() {
+        var admin = org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated("admin", null, List.of());
+        var nutzer = org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated("nutzer", null, List.of());
+        given(betriebsstatusService.darfSehen(admin)).willReturn(true);
+        given(betriebsstatusService.darfSehen(nutzer)).willReturn(false);
+
+        org.assertj.core.api.Assertions.assertThat(service.quellen(1L, admin).stream().map(q -> q.typ()).toList())
+                .contains("EHEGATTENGEHALT_FEHLT");
+        org.assertj.core.api.Assertions.assertThat(service.quellen(1L, nutzer).stream().map(q -> q.typ()).toList())
+                .doesNotContain("EHEGATTENGEHALT_FEHLT");
+        org.assertj.core.api.Assertions.assertThat(BenachrichtigungService.KATEGORIEN).contains("EHEGATTENGEHALT_FEHLT");
     }
 
     @Test

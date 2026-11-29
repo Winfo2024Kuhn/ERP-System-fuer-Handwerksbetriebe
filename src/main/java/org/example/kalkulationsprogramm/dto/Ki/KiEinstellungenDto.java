@@ -51,6 +51,8 @@ public record KiEinstellungenDto(
      * @param modell      {@code null} bei {@code AUS}
      * @param hinweis     bei {@code AKTIV} meist {@code null}; dort nur ein Zusatz wie „Läuft ohne Internet-Suche“
      * @param eigeneWahl  {@code null}, wenn die Funktion dem Standard-Anbieter folgt
+     * @param brauchtZustimmung die Funktion ist aus, bis ein Admin ausdrücklich zustimmt (z. B. BWA)
+     * @param zugestimmt  Zustimmung erteilt; bei Funktionen ohne Zustimmungspflicht immer {@code true}
      */
     public record Funktion(
             String funktion,
@@ -61,7 +63,9 @@ public record KiEinstellungenDto(
             String anbieterName,
             String modell,
             String hinweis,
-            EigeneWahl eigeneWahl) {
+            EigeneWahl eigeneWahl,
+            boolean brauchtZustimmung,
+            boolean zugestimmt) {
     }
 
     /** @param modell {@code null} = Standard-Modell des Anbieters */

@@ -26,6 +26,12 @@ import { useZeiterfassungSichtbarkeit } from '../features/zeiterfassung/useZeite
 import { StundenlohnHistorieList } from '../components/mitarbeiter/StundenlohnHistorieList';
 import { ResturlaubUebertrag } from '../components/mitarbeiter/ResturlaubUebertrag';
 import { BeschaeftigungsWizard, type Beschaeftigungsart } from '../components/mitarbeiter/BeschaeftigungsWizard';
+import { LohnartKarte } from '../features/mitarbeiter/LohnartKarte';
+import { GeschaeftsfuehrerKarte } from '../features/mitarbeiter/GeschaeftsfuehrerKarte';
+import { PRODUKTIVE_STUNDEN_FELD } from '../features/mitarbeiter/produktiveStunden';
+import { useMitarbeiterAusLink } from '../features/mitarbeiter/useMitarbeiterAusLink';
+import { lohnAnzeige, type Lohnart } from '../features/mitarbeiter/lohnartEntwurf';
+import { lohnWerteFuerSpeichern, ohneLohnFelder } from '../features/mitarbeiter/lohnSpeichern';
 import type { Arbeitszeit, Zeitkontenmodell, ZeitkontoStatus, ZeitkontoWechsel, ZeitkontoWechselErgebnis } from '../types/zeitkonto';
 
 // Interfaces
@@ -62,6 +68,13 @@ interface Mitarbeiter {
     kalkulatorischerLohnMonat?: number | null;
     geldwertVorteilMonat?: number | null;
     fuehrtZeitkonto?: boolean | null;
+    lohnart?: Lohnart | null;
+    festerMonatslohn?: number | null;
+    keineVerkaufbarenStunden?: boolean | null;
+    /** Nur beim Geschäftsführer: produktive Stunden pro Woche für den Stundensatz-Rechner. */
+    produktiveStundenProWoche?: number | null;
+    /** Nur in der Antwort: wirksamer Monatslohn im laufenden Monat. */
+    monatslohnAktuell?: number | null;
 }
 
 const QUALIFIKATIONEN = [
@@ -106,13 +119,15 @@ interface Lohnabrechnung {
 
 const BASE_API = '/api/mitarbeiter';
 const ZEITKONTO_API = '/api/zeitverwaltung/zeitkonten';
-type ZahlenFeld = 'jahresUrlaub' | 'stundenlohn' | 'kalkulatorischerLohnMonat' | 'geldwertVorteilMonat';
+type ZahlenFeld = 'jahresUrlaub' | 'stundenlohn' | 'kalkulatorischerLohnMonat' | 'geldwertVorteilMonat' | 'festerMonatslohn' | 'produktiveStundenProWoche';
 type MitarbeiterEntwurf = Partial<Omit<Mitarbeiter, ZahlenFeld> & Record<ZahlenFeld, string>>;
 const mitarbeiterEntwurf = (m: Partial<Mitarbeiter>): MitarbeiterEntwurf => ({ ...m,
     jahresUrlaub: m.jahresUrlaub == null ? '' : formatDecimalInput(m.jahresUrlaub),
     stundenlohn: m.stundenlohn == null ? '' : formatDecimalInput(m.stundenlohn),
     kalkulatorischerLohnMonat: m.kalkulatorischerLohnMonat == null ? '' : formatDecimalInput(m.kalkulatorischerLohnMonat),
     geldwertVorteilMonat: m.geldwertVorteilMonat == null ? '' : formatDecimalInput(m.geldwertVorteilMonat),
+    festerMonatslohn: m.festerMonatslohn == null ? '' : formatDecimalInput(m.festerMonatslohn),
+    produktiveStundenProWoche: m.produktiveStundenProWoche == null ? '' : formatDecimalInput(m.produktiveStundenProWoche),
 });
 
 const antwortFehler = async (res: Response, fallback: string) => {
@@ -414,6 +429,22 @@ export default function MitarbeiterEditor() {
         }
     };
 
+    const oeffneMitarbeiter = (m: Mitarbeiter) => {
+        setSelectedMitarbeiter(m);
+        loadDokumente(m.id);
+        loadNotizen(m.id);
+        setView('DETAIL');
+        setActiveTab('dokumente');
+    };
+    // Link aus dem Stundensatz-Rechner: Person öffnen, Bearbeiten-Dialog auf, Feld anspringen.
+    const [fokusFeld, setFokusFeld] = useState<string | null>(null);
+    useMitarbeiterAusLink(mitarbeiter, (m, feld) => {
+        oeffneMitarbeiter(m);
+        setFormData(mitarbeiterEntwurf(m));
+        setFokusFeld(feld);
+        setIsDialogOpen(true);
+    });
+
     // Promise-Kette: Zustand wird erst gesetzt, wenn die Antwort da ist.
     const loadLohnabrechnungen = useCallback((id: number) => fetch(`/api/lohnabrechnungen/mitarbeiter/${id}`)
         .then(async (res) => {
@@ -437,10 +468,10 @@ export default function MitarbeiterEditor() {
 
     // Load lohnabrechnungen when tab is activated
     useEffect(() => {
-        if (activeTab === 'lohnabrechnungen' && selectedMitarbeiter) {
+        if (activeTab === 'lohnabrechnungen' && isAdmin && selectedMitarbeiter) {
             void loadLohnabrechnungen(selectedMitarbeiter.id);
         }
-    }, [activeTab, selectedMitarbeiter, loadLohnabrechnungen]);
+    }, [activeTab, isAdmin, selectedMitarbeiter, loadLohnabrechnungen]);
 
     const handleCreateNotiz = async () => {
         if (!selectedMitarbeiter || !neueNotiz.trim()) return;
@@ -482,19 +513,13 @@ export default function MitarbeiterEditor() {
             const url = formData.id ? `${BASE_API}/${formData.id}` : BASE_API;
             // Bestehende Mitarbeiter duerfen das Flag nie ueber den Stamm-Endpoint aendern.
             // Die sichtbare Aktualisierung stammt vorher aus dem atomaren Zeitkonto-Workflow.
-            const { jahresUrlaub, stundenlohn, kalkulatorischerLohnMonat, geldwertVorteilMonat, ...rest } = formData;
-            const payload: Partial<Mitarbeiter> = { ...rest };
-            const fields: [ZahlenFeld, string | undefined, string, boolean, boolean][] = [
-                ['jahresUrlaub', jahresUrlaub, 'Jahresurlaub', true, true],
-                ['stundenlohn', stundenlohn, 'Stundenlohn', false, false],
-                ['kalkulatorischerLohnMonat', kalkulatorischerLohnMonat, 'Wunschlohn pro Monat', !!formData.istGeschaeftsfuehrer, false],
-                ['geldwertVorteilMonat', geldwertVorteilMonat, 'Privatanteile pro Monat', false, false],
-            ];
-            for (const [key, draft, label, required, integer] of fields) {
-                const parsed = validateDecimalInput(draft ?? '', { label, required, integer, min: 0 });
-                if (!parsed.valid) throw new Error(parsed.message);
-                payload[key] = parsed.value;
-            }
+            // Lohnfelder nur als Admin: Nicht-Admins sehen sie nicht und schicken sie nicht mit.
+            const { jahresUrlaub, ...rest } = ohneLohnFelder(formData);
+            const lohn = isAdmin ? lohnWerteFuerSpeichern(formData) : null;
+            if (lohn && !lohn.ok) throw new Error(lohn.meldung);
+            const urlaub = validateDecimalInput(jahresUrlaub ?? '', { label: 'Jahresurlaub', required: true, integer: true, min: 0 });
+            if (!urlaub.valid) throw new Error(urlaub.message);
+            const payload: Partial<Mitarbeiter> = { ...rest, ...(lohn?.werte ?? {}), jahresUrlaub: urlaub.value };
             if (formData.id) delete payload.fuehrtZeitkonto;
 
             const res = await fetch(url, {
@@ -761,6 +786,8 @@ export default function MitarbeiterEditor() {
     // Zeilen der Spalte angewandt, nicht nur auf E-Mail (Befund von Design- und
     // Code-Reviewer aus Abschnitt 5: Abteilung war schon vorher betroffen,
     // Telefon/Festnetz/Adresse tragen dieselbe latente Luecke).
+    const konditionLohn = lohnAnzeige(selectedMitarbeiter ?? { stundenlohn: null });
+
     const renderSideInfo = () => (
         <div className="space-y-6">
             <div>
@@ -843,17 +870,16 @@ export default function MitarbeiterEditor() {
             <div className="pt-6 border-t border-slate-100">
                 <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3">Konditionen</h3>
                 <div className="space-y-3">
-                    <div className="flex items-center gap-3">
-                        <Euro className="w-4 h-4 text-slate-400 shrink-0" />
-                        <div className="min-w-0 flex-1">
-                            <p className="text-xs text-slate-500">Stundenlohn</p>
-                            <p className="text-sm font-medium break-words">
-                                {selectedMitarbeiter?.stundenlohn ?
-                                    new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(selectedMitarbeiter.stundenlohn)
-                                    : '-'}
-                            </p>
+                    {isAdmin && (
+                        <div className="flex items-center gap-3">
+                            <Euro className="w-4 h-4 text-slate-400 shrink-0" />
+                            <div className="min-w-0 flex-1">
+                                <p className="text-xs text-slate-500">{konditionLohn.beschriftung}</p>
+                                <p className="text-sm font-medium break-words">{konditionLohn.wert}</p>
+                                {selectedMitarbeiter?.keineVerkaufbarenStunden && <p className="text-xs text-slate-500">Büro, keine verkaufbaren Stunden</p>}
+                            </div>
                         </div>
-                    </div>
+                    )}
                     <div className="flex items-center gap-3">
                         <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
                         <div className="min-w-0 flex-1">
@@ -1094,32 +1120,37 @@ export default function MitarbeiterEditor() {
                     <StickyNote className="w-4 h-4 inline-block mr-2" />
                     Notizen
                 </button>
-                <button
-                    onClick={() => setActiveTab('lohnabrechnungen')}
-                    className={`px-3 py-2 text-sm font-medium rounded-t-lg transition whitespace-nowrap ${activeTab === 'lohnabrechnungen'
-                        ? "bg-rose-50 text-rose-700 border-b-2 border-rose-600"
-                        : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
-                        }`}
-                >
-                    <Receipt className="w-4 h-4 inline-block mr-2" />
-                    Lohnabrechnungen
-                </button>
-                <button
-                    onClick={() => setActiveTab('stundenlohn')}
-                    className={`px-3 py-2 text-sm font-medium rounded-t-lg transition whitespace-nowrap ${activeTab === 'stundenlohn'
-                        ? "bg-rose-50 text-rose-700 border-b-2 border-rose-600"
-                        : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
-                        }`}
-                >
-                    <Euro className="w-4 h-4 inline-block mr-2" />
-                    Stundenlohn-Verlauf
-                </button>
+                {/* Lohnabrechnungen und Stundenlohn-Verlauf sind Lohndaten: nur für Admins (Server antwortet sonst 403). */}
+                {isAdmin && (
+                    <button
+                        onClick={() => setActiveTab('lohnabrechnungen')}
+                        className={`px-3 py-2 text-sm font-medium rounded-t-lg transition whitespace-nowrap ${activeTab === 'lohnabrechnungen'
+                            ? "bg-rose-50 text-rose-700 border-b-2 border-rose-600"
+                            : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
+                            }`}
+                    >
+                        <Receipt className="w-4 h-4 inline-block mr-2" />
+                        Lohnabrechnungen
+                    </button>
+                )}
+                {isAdmin && (
+                    <button
+                        onClick={() => setActiveTab('stundenlohn')}
+                        className={`px-3 py-2 text-sm font-medium rounded-t-lg transition whitespace-nowrap ${activeTab === 'stundenlohn'
+                            ? "bg-rose-50 text-rose-700 border-b-2 border-rose-600"
+                            : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
+                            }`}
+                    >
+                        <Euro className="w-4 h-4 inline-block mr-2" />
+                        Stundenlohn-Verlauf
+                    </button>
+                )}
             </div>
 
             {activeTab === 'dokumente' && renderDokumenteList()}
             {activeTab === 'notizen' && renderNotizenList()}
-            {activeTab === 'lohnabrechnungen' && renderLohnabrechnungenList()}
-            {activeTab === 'stundenlohn' && selectedMitarbeiter && (
+            {activeTab === 'lohnabrechnungen' && isAdmin && renderLohnabrechnungenList()}
+            {activeTab === 'stundenlohn' && isAdmin && selectedMitarbeiter && (
                 <StundenlohnHistorieList
                     mitarbeiterId={selectedMitarbeiter.id}
                     onChange={() => loadMitarbeiter()}
@@ -1321,32 +1352,6 @@ export default function MitarbeiterEditor() {
                                 </div>
                             </div>
 
-                            {/* Vergütung */}
-                            <div className="space-y-3">
-                                <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide flex items-center gap-2">
-                                    <Euro className="w-4 h-4" /> Vergütung
-                                </h3>
-                                <div className="space-y-1">
-                                    <Label htmlFor="stundenlohn" className="text-xs">
-                                        {formData.id ? 'Aktueller Stundenlohn (€)' : 'Stundenlohn (€) – startet ab Eintrittsdatum'}
-                                    </Label>
-                                    <DecimalInput
-                                        id="stundenlohn"
-                                        min={0}
-
-                                        value={formData.stundenlohn ?? ''}
-                                        onChange={value => setFormData({ ...formData, stundenlohn: value })}
-                                        placeholder="25,00"
-                                        disabled={!!formData.id}
-                                    />
-                                    {formData.id && (
-                                        <p className="text-xs text-slate-500">
-                                            Wird im Tab „Stundenlohn-Verlauf" gepflegt – auch rückwirkend für alte Zeitbuchungen.
-                                        </p>
-                                    )}
-                                </div>
-                            </div>
-
                             {/* Anstellungsart-Wizard (Beschäftigungsart, Krankenkasse, Kinder) */}
                             <BeschaeftigungsWizard
                                 value={{
@@ -1362,76 +1367,17 @@ export default function MitarbeiterEditor() {
                                 })}
                             />
 
-                            {/* Geschäftsführer-Lohn (für Verrechnungslohn-Rechner) */}
-                            <div className="space-y-3">
-                                <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide flex items-center gap-2">
-                                    <User className="w-4 h-4" /> Geschäftsführer
-                                </h3>
-                                <label className="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">
-                                    <input
-                                        type="checkbox"
-                                        checked={!!formData.istGeschaeftsfuehrer}
-                                        onChange={e => setFormData({
-                                            ...formData,
-                                            istGeschaeftsfuehrer: e.target.checked,
-                                            ...(e.target.checked ? {} : {
-                                                kalkulatorischerLohnMonat: '',
-                                                geldwertVorteilMonat: '',
-                                            }),
-                                        })}
-                                        className="mt-0.5 h-5 w-5 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+                            {isAdmin && (
+                                <>
+                                    <LohnartKarte formular={formData} onChange={teil => setFormData(f => ({ ...f, ...teil }))} />
+                                    <GeschaeftsfuehrerKarte
+                                        formular={formData}
+                                        onChange={teil => setFormData(f => ({ ...f, ...teil }))}
+                                        fokusProduktiveStunden={fokusFeld === PRODUKTIVE_STUNDEN_FELD}
+                                        onFokusGesetzt={() => setFokusFeld(null)}
                                     />
-                                    <div>
-                                        <span className="text-sm font-medium text-slate-700">Ist diese Person Geschäftsführer/in?</span>
-                                        <p className="text-xs text-slate-500 mt-1">
-                                            Dann nehmen wir statt einem echten Lohn den Wunschlohn unten für die Kalkulation des Stundensatzes.
-                                        </p>
-                                    </div>
-                                </label>
-
-                                {formData.istGeschaeftsfuehrer && (
-                                    <div className="space-y-3 pl-3 border-l-2 border-rose-200">
-                                        <div className="space-y-1">
-                                            <Label htmlFor="kalkulatorischerLohnMonat" className="text-xs">
-                                                Was möchtest du dir pro Monat als Lohn rechnen? (€)
-                                            </Label>
-                                            <DecimalInput
-                                                id="kalkulatorischerLohnMonat"
-                                                min={0}
-
-                                                value={formData.kalkulatorischerLohnMonat ?? ''}
-                                                onChange={value => setFormData({
-                                                    ...formData,
-                                                    kalkulatorischerLohnMonat: value,
-                                                })}
-                                                placeholder="5000,00"
-                                            />
-                                            <p className="text-xs text-slate-500">
-                                                Wunschlohn pro Monat – fließt 12× ins Jahr in den Stundensatz ein.
-                                            </p>
-                                        </div>
-                                        <div className="space-y-1">
-                                            <Label htmlFor="geldwertVorteilMonat" className="text-xs">
-                                                Auto/Telefon/Privatanteile pro Monat (€) – optional
-                                            </Label>
-                                            <DecimalInput
-                                                id="geldwertVorteilMonat"
-                                                min={0}
-
-                                                value={formData.geldwertVorteilMonat ?? ''}
-                                                onChange={value => setFormData({
-                                                    ...formData,
-                                                    geldwertVorteilMonat: value,
-                                                })}
-                                                placeholder="500,00"
-                                            />
-                                            <p className="text-xs text-slate-500">
-                                                Pauschal: was die Firma für dich privat trägt (z.B. Firmenwagen, Handy).
-                                            </p>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
+                                </>
+                            )}
 
                             {/* Status */}
                             <div className="space-y-3">
@@ -1827,13 +1773,7 @@ export default function MitarbeiterEditor() {
                             <Card
                                 key={m.id}
                                 className="p-6 cursor-pointer hover:border-rose-200 transition-all group"
-                                onClick={() => {
-                                    setSelectedMitarbeiter(m);
-                                    loadDokumente(m.id);
-                                    loadNotizen(m.id);
-                                    setView('DETAIL');
-                                    setActiveTab('dokumente');
-                                }}
+                                onClick={() => oeffneMitarbeiter(m)}
                             >
                                 <div className="flex items-start justify-between mb-4">
                                     <div className="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center text-rose-600 border border-rose-200 group-hover:bg-rose-600 group-hover:text-white transition-colors">

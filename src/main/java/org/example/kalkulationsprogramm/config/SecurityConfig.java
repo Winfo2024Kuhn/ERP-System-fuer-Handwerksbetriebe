@@ -350,9 +350,22 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/formulare/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/formulare/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/formulare/**").hasRole("ADMIN")
-                // Verrechnungslohn-Uebernahme schreibt Stundensaetze fuer alle Arbeitsgaenge
-                // eines Jahres - kalkulatorische Massenmutation, nur Admin.
-                .requestMatchers(HttpMethod.POST, "/api/verrechnungslohn/uebernehmen").hasRole("ADMIN")
+                // Stundensatz-Rechner und BWA nur fuer Admins - auch lesend: Die Rechnung zeigt
+                // Lohnkosten je Mitarbeiter, die BWA die Firmenzahlen. Uebernehmen schreibt
+                // Stundensaetze fuer alle Arbeitsgaenge eines Jahres.
+                .requestMatchers("/api/verrechnungslohn", "/api/verrechnungslohn/**", "/api/bwa", "/api/bwa/**")
+                        .hasRole("ADMIN")
+                // Lohn-Stammdaten (Krankenkassen, SV-Saetze, Gewerke, Minijob-Grenzen) aendern nur Admins;
+                // lesen duerfen alle Angemeldeten, weil der Mitarbeiter-Editor die Listen braucht.
+                .requestMatchers(HttpMethod.POST, "/api/lohn-stammdaten/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/lohn-stammdaten/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/lohn-stammdaten/**").hasRole("ADMIN")
+                // Stundenlohn-Verlauf eines Mitarbeiters: Lohndaten, nur fuer Admins (auch lesend).
+                .requestMatchers("/api/mitarbeiter/*/stundenlohn-historie", "/api/mitarbeiter/stundenlohn-historie/**")
+                        .hasRole("ADMIN")
+                // Lohnabrechnungen vom Steuerberater (Liste, PDF, Loeschen): Lohndaten, nur fuer Admins.
+                // Die Ablage aus Steuerberater-Mails laeuft serverseitig und braucht keinen Endpunkt.
+                .requestMatchers("/api/lohnabrechnungen", "/api/lohnabrechnungen/**").hasRole("ADMIN")
                 // Manueller Mahn-Lauf verschickt echte E-Mails an Kunden - nur Admin.
                 .requestMatchers(HttpMethod.POST, "/api/mahnwesen/lauf").hasRole("ADMIN")
                 // E-Mail-Admin-Backfills sind betriebsweite, schreibende Massenoperationen

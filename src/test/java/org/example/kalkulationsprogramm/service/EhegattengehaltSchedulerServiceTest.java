@@ -1,9 +1,11 @@
 package org.example.kalkulationsprogramm.service;
 
 import org.example.kalkulationsprogramm.domain.KasseEinstellung;
+import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.Sachkonto;
 import org.example.kalkulationsprogramm.repository.KasseEinstellungRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
+import org.example.kalkulationsprogramm.service.kasse.EhegattengehaltKonfiguration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,7 +33,9 @@ import static org.mockito.Mockito.verify;
  * Idempotenz pro YYYY-MM, Konfigurations-Validierung. Buchungskonto wird
  * hart als "4120" vom SachkontoRepository nachgeschlagen.
  *
- * DSGVO-Dummy: Empfaenger ist immer "Diana Mustermann".
+ * Der Betrag kommt vom Mitarbeiter (EhegattengehaltKonfiguration -> MitarbeiterMonatslohn).
+ *
+ * DSGVO-Dummy: Empfaengerin ist immer "Erika Musterfrau".
  */
 @ExtendWith(MockitoExtension.class)
 class EhegattengehaltSchedulerServiceTest {
@@ -39,19 +43,31 @@ class EhegattengehaltSchedulerServiceTest {
     @Mock private KasseEinstellungRepository kasseEinstellungRepository;
     @Mock private KasseShortcutService kasseShortcutService;
     @Mock private SachkontoRepository sachkontoRepository;
+    @Mock private EhegattengehaltKonfiguration konfiguration;
 
     private EhegattengehaltSchedulerService service;
 
     @BeforeEach
     void setUp() {
         service = new EhegattengehaltSchedulerService(
-                kasseEinstellungRepository, kasseShortcutService, sachkontoRepository);
+                kasseEinstellungRepository, kasseShortcutService, sachkontoRepository, konfiguration);
         // Default: Sachkonto 4120 ist da. Einzelne Tests koennen das ueberschreiben.
         Sachkonto lohn = new Sachkonto();
         lohn.setId(42L);
         lohn.setNummer("4120");
         lohn.setBezeichnung("Loehne & Gehaelter");
         lenient().when(sachkontoRepository.findByNummer(eq("4120"))).thenReturn(Optional.of(lohn));
+        // Default: Erika bekommt im Buchungsmonat 603 EUR (Minijob-Grenze).
+        lenient().when(konfiguration.pruefe(any(), any())).thenReturn(
+                new EhegattengehaltKonfiguration.Pruefung(null, erika(), new BigDecimal("603.00")));
+    }
+
+    private static Mitarbeiter erika() {
+        Mitarbeiter m = new Mitarbeiter();
+        m.setId(5L);
+        m.setVorname("Erika");
+        m.setNachname("Musterfrau");
+        return m;
     }
 
     @Test
@@ -62,7 +78,7 @@ class EhegattengehaltSchedulerServiceTest {
         given(kasseEinstellungRepository.findSingleton()).willReturn(Optional.of(k));
 
         assertThat(service.tryLohnBuchung(LocalDate.of(2026, 5, 13))).isFalse();
-        verify(kasseShortcutService, never()).lohnZahlung(any(), any(), any(), any(), any(), any());
+        verify(kasseShortcutService, never()).lohnZahlung(any(), any());
         verify(kasseEinstellungRepository, never()).save(any());
     }
 
@@ -74,7 +90,7 @@ class EhegattengehaltSchedulerServiceTest {
         given(kasseEinstellungRepository.findSingleton()).willReturn(Optional.of(k));
 
         assertThat(service.tryLohnBuchung(LocalDate.of(2026, 5, 13))).isFalse();
-        verify(kasseShortcutService, never()).lohnZahlung(any(), any(), any(), any(), any(), any());
+        verify(kasseShortcutService, never()).lohnZahlung(any(), any());
     }
 
     @Test
@@ -92,10 +108,15 @@ class EhegattengehaltSchedulerServiceTest {
         ArgumentCaptor<KasseEinstellung> savedCaptor = ArgumentCaptor.forClass(KasseEinstellung.class);
         verify(kasseEinstellungRepository).save(savedCaptor.capture());
         assertThat(savedCaptor.getValue().getLetzteBuchungJahrmonat()).isEqualTo("2026-05");
-        ArgumentCaptor<String> empfCaptor = ArgumentCaptor.forClass(String.class);
-        verify(kasseShortcutService).lohnZahlung(any(), any(), empfCaptor.capture(), any(), any(), any());
-        assertThat(empfCaptor.getValue()).startsWith("Auto:");
-        assertThat(empfCaptor.getValue()).contains("Diana Mustermann");
+        ArgumentCaptor<KasseShortcutService.LohnZahlungAuftrag> auftrag =
+                ArgumentCaptor.forClass(KasseShortcutService.LohnZahlungAuftrag.class);
+        verify(kasseShortcutService).lohnZahlung(auftrag.capture(), any());
+        assertThat(auftrag.getValue().automatisch()).isTrue();
+        assertThat(auftrag.getValue().empfaengerName()).isEqualTo("Erika Musterfrau");
+        assertThat(auftrag.getValue().betrag()).isEqualByComparingTo("603.00");
+        assertThat(auftrag.getValue().datum()).isEqualTo(LocalDate.of(2026, 5, 13));
+        assertThat(auftrag.getValue().sachkonto().getNummer()).isEqualTo("4120");
+        verify(konfiguration).pruefe(k, java.time.YearMonth.of(2026, 5));
     }
 
     @Test
@@ -107,30 +128,40 @@ class EhegattengehaltSchedulerServiceTest {
         given(kasseEinstellungRepository.findSingleton()).willReturn(Optional.of(k));
 
         assertThat(service.tryLohnBuchung(LocalDate.of(2026, 5, 13))).isFalse();
-        verify(kasseShortcutService, never()).lohnZahlung(any(), any(), any(), any(), any(), any());
+        verify(kasseShortcutService, never()).lohnZahlung(any(), any());
         verify(kasseEinstellungRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("Aktiv ohne Betrag -> nicht gebucht (Konfigurationsfehler)")
-    void aktivOhneBetrag_buchtNicht() {
-        KasseEinstellung k = einstellung();
-        k.setEhegattengehaltBetrag(null);
-        given(kasseEinstellungRepository.findSingleton()).willReturn(Optional.of(k));
+    @DisplayName("Kein Monatslohn, Person inaktiv oder fehlt, 4120 fehlt -> nicht gebucht, keine Sperre")
+    void hindernis_buchtNichtUndSperrtNicht() {
+        for (EhegattengehaltKonfiguration.Hindernis h : EhegattengehaltKonfiguration.Hindernis.values()) {
+            KasseEinstellung k = einstellung();
+            given(kasseEinstellungRepository.findSingleton()).willReturn(Optional.of(k));
+            given(konfiguration.pruefe(any(), any())).willReturn(new EhegattengehaltKonfiguration.Pruefung(h, erika(), null));
 
-        assertThat(service.tryLohnBuchung(LocalDate.of(2026, 5, 13))).isFalse();
-        verify(kasseShortcutService, never()).lohnZahlung(any(), any(), any(), any(), any(), any());
+            assertThat(service.tryLohnBuchung(LocalDate.of(2026, 5, 13))).as(h.name()).isFalse();
+        }
+        verify(kasseShortcutService, never()).lohnZahlung(any(), any());
+        verify(kasseEinstellungRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("Sachkonto 4120 fehlt im Repository -> nicht gebucht (Konfigurationsfehler)")
-    void aktivOhneSachkonto_buchtNicht() {
+    @DisplayName("Grenzwechsel: Betrag ist der Monatslohn des Buchungsmonats")
+    void betragDesBuchungsmonats() {
         KasseEinstellung k = einstellung();
+        k.setId(1L);
         given(kasseEinstellungRepository.findSingleton()).willReturn(Optional.of(k));
-        given(sachkontoRepository.findByNummer(eq("4120"))).willReturn(Optional.empty());
+        given(kasseEinstellungRepository.findById(anyLong())).willReturn(Optional.of(k));
+        given(konfiguration.pruefe(k, java.time.YearMonth.of(2027, 1))).willReturn(
+                new EhegattengehaltKonfiguration.Pruefung(null, erika(), new BigDecimal("633.00")));
 
-        assertThat(service.tryLohnBuchung(LocalDate.of(2026, 5, 13))).isFalse();
-        verify(kasseShortcutService, never()).lohnZahlung(any(), any(), any(), any(), any(), any());
+        assertThat(service.tryLohnBuchung(LocalDate.of(2027, 1, 2))).isTrue();
+
+        ArgumentCaptor<KasseShortcutService.LohnZahlungAuftrag> auftrag =
+                ArgumentCaptor.forClass(KasseShortcutService.LohnZahlungAuftrag.class);
+        verify(kasseShortcutService).lohnZahlung(auftrag.capture(), any());
+        assertThat(auftrag.getValue().betrag()).isEqualByComparingTo("633.00");
     }
 
     @Test
@@ -141,7 +172,7 @@ class EhegattengehaltSchedulerServiceTest {
         k.setEhegattengehaltTag(1);
         given(kasseEinstellungRepository.findSingleton()).willReturn(Optional.of(k));
         given(kasseEinstellungRepository.findById(anyLong())).willReturn(Optional.of(k));
-        org.mockito.Mockito.when(kasseShortcutService.lohnZahlung(any(), any(), any(), any(), any(), any()))
+        org.mockito.Mockito.when(kasseShortcutService.lohnZahlung(any(), any()))
                 .thenThrow(new RuntimeException("Buchung kaputt"));
 
         assertThatThrownBy(() -> service.tryLohnBuchung(LocalDate.of(2026, 5, 13)))
@@ -154,9 +185,8 @@ class EhegattengehaltSchedulerServiceTest {
     private static KasseEinstellung einstellung() {
         KasseEinstellung k = new KasseEinstellung();
         k.setEhegattengehaltAktiv(true);
-        k.setEhegattengehaltBetrag(new BigDecimal("500.00"));
         k.setEhegattengehaltTag(1);
-        k.setEhegattengehaltEmpfaengerName("Diana Mustermann");
+        k.setEhegattengehaltMitarbeiter(erika());
         return k;
     }
 }

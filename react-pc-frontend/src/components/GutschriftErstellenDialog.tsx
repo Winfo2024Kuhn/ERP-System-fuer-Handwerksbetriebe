@@ -7,7 +7,7 @@ import { Label } from './ui/label';
 import { InfoButton } from './ui/info-button';
 import { useToast } from './ui/toast';
 import { cn } from '../lib/utils';
-import { formatEur, parseDecimal } from './verrechnungslohnFormat';
+import { formatEur, parseDecimal } from '../lib/dezimalZahl';
 import { GUTSCHRIFT_GRUND_MAX, baueTeilGutschriftPositionen, heuteIso } from './gutschriftPositionen';
 import type { AusgangsGeschaeftsDokument, GutschriftRahmen } from '../types';
 

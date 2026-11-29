@@ -6,7 +6,7 @@ import { Input } from "../../ui/input";
 import { Label } from "../../ui/label";
 import { useToast } from "../../ui/toast";
 import { SupplierSelectModal } from "../../SupplierSelectModal";
-import { parseDecimal } from "../../verrechnungslohnFormat";
+import { parseDecimal } from "../../../lib/dezimalZahl";
 import type { ArtikelDetail } from "../../../types";
 import { LieferantenPreise } from "./LieferantenPreise";
 import { PreisAendernInfo } from "./PreisAendernInfo";

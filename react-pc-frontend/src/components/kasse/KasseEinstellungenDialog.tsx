@@ -7,6 +7,9 @@ import { DecimalInput } from '../ui/decimal-input';
 import { formatDecimalInput } from '../../lib/numberInput';
 import { validateNumberDrafts } from '../../lib/numberDrafts';
 import type { KasseEinstellung, Sachkonto } from '../../types';
+import { useAktiveMitarbeiter } from '../../features/mitarbeiter/aktiveMitarbeiter';
+import { EhegattengehaltAbschnitt } from './EhegattengehaltAbschnitt';
+import { pruefeEhegattengehalt } from './ehegattengehaltRegeln';
 import { modalInputCls } from './belegFormat';
 import { FieldRow, ModalFooter } from './NeueBuchungDialog';
 
@@ -18,20 +21,22 @@ export function KasseEinstellungenDialog({ sachkonten, onClose, onSaved, onError
     onPayOnce?: () => void;
 }) {
     const [einstellung, setEinstellung] = useState<KasseEinstellung | null>(null);
+    const [gespeichert, setGespeichert] = useState<KasseEinstellung | null>(null);
     const [saving, setSaving] = useState(false);
-    const [drafts, setDrafts] = useState({ minimum: '0', betrag: '', tag: '' });
+    const [drafts, setDrafts] = useState({ minimum: '0', tag: '' });
+    const personen = useAktiveMitarbeiter();
 
     useEffect(() => {
         fetch('/api/buchhaltung/kasse/einstellung')
             .then(r => r.ok ? r.json() : null)
             .then((e: KasseEinstellung | null) => {
-                const value = e ?? defaultEinstellung(); setEinstellung(value);
-                setDrafts({ minimum: formatDecimalInput(value.mindestbestand ?? 0), betrag: value.ehegattengehaltBetrag == null ? '' : formatDecimalInput(value.ehegattengehaltBetrag), tag: value.ehegattengehaltTag == null ? '' : String(value.ehegattengehaltTag) });
+                const value = e ?? defaultEinstellung(); setEinstellung(value); setGespeichert(value);
+                setDrafts({ minimum: formatDecimalInput(value.mindestbestand ?? 0), tag: value.ehegattengehaltTag == null ? '' : String(value.ehegattengehaltTag) });
             })
-            .catch(() => setEinstellung(defaultEinstellung()));
+            .catch(() => { setEinstellung(defaultEinstellung()); setGespeichert(defaultEinstellung()); });
     }, []);
 
-    if (!einstellung) {
+    if (!einstellung || !gespeichert) {
         return (
             <Dialog open onOpenChange={open => { if (!open) onClose(); }} aria-label="Kassen-Einstellungen" className="w-full max-w-xl h-[calc(100vh-2rem)] max-h-[calc(100vh-2rem)] overflow-hidden">
                 <DialogHeader><DialogTitle>Kassen-Einstellungen</DialogTitle></DialogHeader>
@@ -56,15 +61,15 @@ export function KasseEinstellungenDialog({ sachkonten, onClose, onSaved, onError
     const mandantennummerUngueltig = datevUngueltig(einstellung.datevMandantennummer, 5);
 
     const submit = async () => {
-        const activeDrafts = einstellung.ehegattengehaltAktiv ? drafts : { ...drafts, betrag: '', tag: '' };
+        const activeDrafts = einstellung.ehegattengehaltAktiv ? drafts : { ...drafts, tag: '' };
         const result = validateNumberDrafts(activeDrafts, {
             minimum: { label: 'Mindestbestand', required: true, min: 0, maxDecimalPlaces: 2 },
-            betrag: { label: 'Monatlicher Betrag', required: einstellung.ehegattengehaltAktiv, min: 0, maxDecimalPlaces: 2 },
             tag: { label: 'Tag des Monats', required: einstellung.ehegattengehaltAktiv, integer: true, min: 1, max: 28 },
         });
         if (!result.valid) { onError(result.message); return; }
-        if (einstellung.ehegattengehaltAktiv && result.values.betrag! <= 0) { onError('Bitte einen positiven monatlichen Betrag eingeben.'); return; }
         if (kassenkontoUngueltig || bankkontoUngueltig || beraternummerUngueltig || mandantennummerUngueltig) return;
+        const personFehler = pruefeEhegattengehalt({ aktiv: einstellung.ehegattengehaltAktiv, mitarbeiterId: einstellung.ehegattengehaltMitarbeiterId ?? null, mitarbeiter: personen.mitarbeiter });
+        if (personFehler) { onError(personFehler); return; }
         setSaving(true);
         try {
             const res = await fetch('/api/buchhaltung/kasse/einstellung', {
@@ -73,9 +78,8 @@ export function KasseEinstellungenDialog({ sachkonten, onClose, onSaved, onError
                 body: JSON.stringify({
                     mindestbestand: result.values.minimum,
                     ehegattengehaltAktiv: einstellung.ehegattengehaltAktiv,
-                    ehegattengehaltBetrag: einstellung.ehegattengehaltAktiv ? result.values.betrag : einstellung.ehegattengehaltBetrag ?? null,
                     ehegattengehaltTag: einstellung.ehegattengehaltAktiv ? result.values.tag : einstellung.ehegattengehaltTag ?? null,
-                    ehegattengehaltEmpfaengerName: einstellung.ehegattengehaltEmpfaengerName ?? null,
+                    ehegattengehaltMitarbeiterId: einstellung.ehegattengehaltMitarbeiterId ?? null,
                     privateinlageSachkontoId: einstellung.privateinlageSachkontoId ?? null,
                     datevBeraternummer: einstellung.datevBeraternummer ?? null,
                     datevMandantennummer: einstellung.datevMandantennummer ?? null,
@@ -153,31 +157,15 @@ export function KasseEinstellungenDialog({ sachkonten, onClose, onSaved, onError
             </div>
             <p className="text-xs text-slate-500 mb-4">Standard im SKR03. Nur ändern, wenn dein Steuerberater andere Nummern nutzt.</p>
 
-            <h3 className="font-semibold text-slate-900 mb-2 text-sm pt-2 border-t border-slate-200">Ehegattengehalt-Automatik</h3>
-            <p className="text-xs text-slate-500 mb-3">
-                Wird am Stichtag automatisch auf <strong>Löhne &amp; Gehälter</strong> gebucht — reine Buchhaltung, keine Kostenstelle.
-                Falls die Kasse danach unter den Mindestbestand fiele, wird vorher automatisch eine Privateinlage gebucht.
-            </p>
-            <label className="flex items-center gap-2 mb-3">
-                <input type="checkbox" checked={einstellung.ehegattengehaltAktiv}
-                    onChange={e => update('ehegattengehaltAktiv', e.target.checked)} />
-                <span className="text-sm">Jeden Monat automatisch buchen</span>
-            </label>
-            {einstellung.ehegattengehaltAktiv && (
-                <>
-                    <FieldRow label="Empfänger (Name)">
-                        <input type="text" value={einstellung.ehegattengehaltEmpfaengerName ?? ''}
-                            onChange={e => update('ehegattengehaltEmpfaengerName', e.target.value)}
-                            className={modalInputCls} placeholder="z.B. Diana Mustermann" />
-                    </FieldRow>
-                    <FieldRow label="Monatlicher Betrag (€)">
-                        <DecimalInput aria-label="Monatlicher Betrag (€)" value={drafts.betrag} onChange={value => setDrafts(d => ({ ...d, betrag: value }))} className={modalInputCls} />
-                    </FieldRow>
-                    <FieldRow label="Tag des Monats (1–28)">
-                        <DecimalInput aria-label="Tag des Monats (1–28)" value={drafts.tag} onChange={value => setDrafts(d => ({ ...d, tag: value }))} className={modalInputCls} />
-                    </FieldRow>
-                </>
-            )}
+            <EhegattengehaltAbschnitt
+                einstellung={einstellung}
+                gespeichert={gespeichert}
+                mitarbeiter={personen.mitarbeiter}
+                laedt={personen.laedt}
+                tag={drafts.tag}
+                onTag={tag => setDrafts(d => ({ ...d, tag }))}
+                onChange={teil => setEinstellung(e => e ? { ...e, ...teil } : e)}
+            />
             {onPayOnce && <Button type="button" variant="outline" size="sm" onClick={onPayOnce} className="mb-1 border-rose-300 text-rose-700 hover:bg-rose-50"><WalletCards className="mr-2 h-4 w-4" />Jetzt einmalig auszahlen</Button>}
                 </div>
 

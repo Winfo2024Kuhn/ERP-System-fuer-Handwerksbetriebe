@@ -1,87 +1,77 @@
-import { Download, RefreshCw } from 'lucide-react';
-import { Card } from '../../components/ui/card';
+import { useState } from 'react';
+import { FileText } from 'lucide-react';
+import { cn } from '../../lib/utils';
+import { BwaHochladenKnopf } from '../bwa/BwaHochladenKnopf';
+import { BwaZeilenDialog } from '../bwa/BwaZeilenDialog';
+import { bwaTitel, dokumentArtText, leseQuelleText } from '../bwa/bwaFormat';
+import { BwaListeInfo } from '../bwa/bwaInfos';
+import type { Bwa } from '../bwa/bwaTypen';
+import { formatEur } from '../../lib/dezimalZahl';
 import { UnterlagenFilter } from './UnterlagenFilter';
-import { formatiereBetrag, trefferText } from './firmaHilfen';
-import type { BwaUploadDto } from './firmaTypen';
+import { trefferText } from './firmaHilfen';
 import type { useSteuerberaterUnterlagen } from './useSteuerberaterUnterlagen';
 
 interface Props {
     unterlagen: ReturnType<typeof useSteuerberaterUnterlagen>;
 }
 
-/** Unterreiter „BWA / Auswertungen“. */
+/** Unterreiter „BWA / Auswertungen“: Dateien des Jahres, Hochladen, Zeilen ansehen und ändern. */
 export function BwaListe({ unterlagen }: Props) {
     const { bwaListe } = unterlagen;
+    const [offen, setOffen] = useState<number | null>(null);
+    const neuLaden = () => { unterlagen.ladeBwaNeu(); void unterlagen.ladeJahre(); };
     return (
         <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                    <h3 className="text-lg font-semibold text-slate-900">BWA und Auswertungen</h3>
+                    <BwaListeInfo />
+                </div>
+                <BwaHochladenKnopf jahr={unterlagen.jahr} onHochgeladen={bwa => { neuLaden(); setOffen(bwa.id); }} />
+            </div>
             <UnterlagenFilter
                 jahr={unterlagen.jahr}
                 verfuegbareJahre={unterlagen.verfuegbareJahre}
                 onJahr={unterlagen.setJahr}
-                anzahlText={trefferText(bwaListe.length, 'Auswertung', 'Auswertungen')}
+                anzahlText={trefferText(bwaListe.length, 'Datei', 'Dateien')}
             />
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {bwaListe.map(bwa => <BwaKarte key={bwa.id} bwa={bwa} />)}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {bwaListe.map(bwa => <BwaKarte key={bwa.id} bwa={bwa} onOeffnen={() => setOffen(bwa.id)} />)}
                 {bwaListe.length === 0 && (
-                    <div className="col-span-full text-center py-12 text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">
-                        Keine BWA-Dokumente für {unterlagen.jahr} gefunden
+                    <div className="col-span-full rounded-lg border border-dashed border-slate-200 bg-slate-50 py-12 text-center text-slate-500">
+                        Für {unterlagen.jahr} ist noch keine BWA abgelegt.
                     </div>
                 )}
             </div>
+            <BwaZeilenDialog bwaId={offen} onSchliessen={geaendert => { setOffen(null); if (geaendert) neuLaden(); }} />
         </div>
     );
 }
 
-function BwaKarte({ bwa }: { bwa: BwaUploadDto }) {
+function BwaKarte({ bwa, onOeffnen }: { bwa: Bwa; onOeffnen: () => void }) {
     return (
-        <Card className="p-4 flex flex-col gap-3 hover:border-rose-200 transition">
-            <div className="flex justify-between items-start">
-                <div>
-                    <h4 className="font-semibold text-slate-900">
-                        {bwa.typ === 'MONATLICH' ? `BWA ${bwa.monat}/${bwa.jahr}` : `Jahresabschluss ${bwa.jahr}`}
-                    </h4>
-                    <p className="text-xs text-slate-500">
-                        {bwa.steuerberaterName || 'Unbekannter Steuerberater'}
-                    </p>
-                </div>
-                <a
-                    href={bwa.pdfUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-rose-600 hover:bg-rose-50 p-1.5 rounded-full"
-                    title="PDF anzeigen"
-                >
-                    <Download className="w-4 h-4" />
-                </a>
-            </div>
-
-            <div className="space-y-1 text-sm border-t pt-2 mt-auto">
-                <div className="flex justify-between">
-                    <span className="text-slate-500">Gemeinkosten:</span>
-                    <span className="font-medium text-slate-900">
-                        {formatiereBetrag(bwa.gesamtGemeinkosten || 0)} €
-                    </span>
-                </div>
-            </div>
-
-            <div className="flex gap-2 text-xs pt-1">
-                {bwa.analysiert ? (
-                    <span className="bg-green-100 text-green-700 px-2 py-0.5 rounded flex items-center">
-                        <RefreshCw className="w-3 h-3 mr-1" />
-                        Analysiert
-                    </span>
-                ) : (
-                    <span className="bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded">
-                        Ausstehend
-                    </span>
-                )}
-                {bwa.freigegeben && (
-                    <span className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
-                        Freigegeben
-                    </span>
-                )}
-            </div>
-        </Card>
+        <button
+            type="button"
+            onClick={onOeffnen}
+            className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 text-left shadow-sm transition-colors hover:border-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+        >
+            <span className="flex w-full items-start justify-between gap-2">
+                <span className="min-w-0">
+                    <span className="block font-semibold text-slate-900">{bwaTitel(bwa)}</span>
+                    <span className="block text-xs text-slate-500">{bwa.steuerberaterName || (bwa.herkunft === 'HAND' ? 'von Hand angelegt' : 'hochgeladen')}</span>
+                </span>
+                <FileText aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" />
+            </span>
+            <span className={cn(
+                'w-fit rounded-full border px-2 py-0.5 text-xs font-medium',
+                bwa.zaehltFuerStundensatz ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-50 text-slate-700',
+            )}>
+                {dokumentArtText(bwa.dokumentArt)}
+            </span>
+            <span className="mt-auto flex w-full items-baseline justify-between gap-2 border-t border-slate-100 pt-2 text-sm">
+                <span className="text-slate-600">{leseQuelleText(bwa.leseQuelle)} · {bwa.anzahlZeilen} Kostenzeilen</span>
+                <span className="font-medium tabular-nums text-slate-900">{formatEur(bwa.summeKosten)}</span>
+            </span>
+        </button>
     );
 }

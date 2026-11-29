@@ -97,20 +97,5 @@ export interface LohnabrechnungDto {
     status: string;
 }
 
-export interface BwaUploadDto {
-    id: number;
-    typ: 'MONATLICH' | 'JAEHRLICH';
-    jahr: number;
-    monat: number | null;
-    originalDateiname: string;
-    pdfUrl: string;
-    uploadDatum: string;
-    aiConfidence: number | null;
-    analysiert: boolean;
-    freigegeben: boolean;
-    gesamtGemeinkosten: number | null;
-    steuerberaterName: string;
-}
-
 export type FirmaReiter = 'firma' | 'steuerberater' | 'steuerpruefung' | 'lohn-stammdaten' | 'unfallversicherung';
 export type SteuerberaterUnterreiter = 'kontakte' | 'lohnabrechnungen' | 'bwa';

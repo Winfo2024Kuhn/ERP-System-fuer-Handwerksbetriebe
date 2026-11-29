@@ -33,4 +33,12 @@ public class MitarbeiterErstellenDto {
     private Boolean istGeschaeftsfuehrer;
     private BigDecimal kalkulatorischerLohnMonat;
     private BigDecimal geldwertVorteilMonat;
+    /** STUNDENLOHN (Standard, auch wenn leer), MONATSLOHN oder MINIJOB_GRENZE. */
+    private String lohnart;
+    /** Nur bei MONATSLOHN, sonst wird leer gespeichert. */
+    private BigDecimal festerMonatslohn;
+    /** Fehlt: false. */
+    private Boolean keineVerkaufbarenStunden;
+    /** Nur beim Geschäftsführer, 0–80, leer = nicht angegeben; bei allen anderen wird leer gespeichert. */
+    private BigDecimal produktiveStundenProWoche;
 }

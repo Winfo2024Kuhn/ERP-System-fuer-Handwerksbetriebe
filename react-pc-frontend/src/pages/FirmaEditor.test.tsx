@@ -83,3 +83,10 @@ it('zeigt das Bundesland im Klartext mit Info-Knopf und speichert das Kürzel', 
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PUT' && JSON.parse(init.body).bundesland === 'NW')).toBe(true));
 });
+
+it('öffnet Reiter und Unterreiter aus der Adresse, z. B. aus dem Stundensatz-Rechner', async () => {
+    const fetcher = vi.fn().mockImplementation(async (url: string) => ({ ok: true, json: async () => url === '/api/firma' ? { id: 1, firmenname: 'Testbetrieb' } : [] }));
+    vi.stubGlobal('fetch', fetcher);
+    render(<MemoryRouter initialEntries={['/firma?reiter=steuerberater&unterreiter=lohnabrechnungen']}><ToastProvider><ConfirmProvider><FirmaEditor /></ConfirmProvider></ToastProvider></MemoryRouter>);
+    await waitFor(() => expect(fetcher.mock.calls.some(([url]) => String(url).startsWith('/api/lohnabrechnungen/jahr/'))).toBe(true));
+});

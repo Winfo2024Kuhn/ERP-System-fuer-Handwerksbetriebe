@@ -4,7 +4,7 @@ import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { useToast } from '../ui/toast';
 import type { Sachkonto } from '../../types';
-import { formatEuro } from './belegFormat';
+import { formatBetrag } from '../../lib/dezimalZahl';
 import { LohnZahlungModal, NeueBuchungDialog, type SaldoInfo } from './NeueBuchungDialog';
 import { KasseEinstellungenDialog } from './KasseEinstellungenDialog';
 
@@ -75,11 +75,11 @@ export function KasseShortcuts({ sachkonten, onChanged, saldo: gemeinsamerSaldo,
                         <div className="text-xs uppercase tracking-wide text-rose-700 font-semibold">Aktueller Kassenstand</div>
                         <div className="flex items-baseline gap-2">
                             <span className={`text-2xl font-bold ${saldoUnterMindestbestand ? 'text-red-700' : 'text-slate-900'}`}>
-                                {saldo ? `${formatEuro(saldo.saldo)} €` : '–'}
+                                {saldo ? `${formatBetrag(saldo.saldo)} €` : '–'}
                             </span>
                             {saldo && saldo.mindestbestand > 0 && (
                                 <span className="text-xs text-slate-500">
-                                    Mindestbestand: {formatEuro(saldo.mindestbestand)} €
+                                    Mindestbestand: {formatBetrag(saldo.mindestbestand)} €
                                 </span>
                             )}
                             {saldoUnterMindestbestand && (

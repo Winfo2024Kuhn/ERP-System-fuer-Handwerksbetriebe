@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
     Building2,
     Calculator,
@@ -19,8 +19,8 @@ import { Label } from '../components/ui/label';
 import { useToast } from '../components/ui/toast';
 import { useConfirm } from '../components/ui/confirm-dialog';
 import { StundensatzEditModal } from '../components/StundensatzEditModal';
-import { VerrechnungslohnRechnerDialog } from '../components/VerrechnungslohnRechnerDialog';
 import { PageLayout } from '../components/layout/PageLayout';
+import { aktuellesJahr } from '../lib/datum';
 import { cn } from '../lib/utils';
 import { type Abteilung, type Arbeitsgang } from '../types';
 
@@ -114,7 +114,7 @@ const ArbeitsgangList: React.FC<ArbeitsgangListProps> = ({
     onEditRate,
     onDelete
 }) => {
-    const currentYear = new Date().getFullYear();
+    const currentYear = aktuellesJahr();
 
     if (!arbeitsgaenge.length) {
         return (
@@ -199,9 +199,10 @@ export default function ArbeitsgangEditor() {
     const [newBeschreibung, setNewBeschreibung] = useState('');
     const [creatingArbeitsgang, setCreatingArbeitsgang] = useState(false);
 
+    const navigate = useNavigate();
+
     // Modal state
     const [editingArbeitsgang, setEditingArbeitsgang] = useState<Arbeitsgang | null>(null);
-    const [rechnerOpen, setRechnerOpen] = useState(false);
 
     // Search
     const [searchTerm, setSearchTerm] = useState('');
@@ -331,7 +332,7 @@ export default function ArbeitsgangEditor() {
                     <Button
                         size="sm"
                         className="bg-rose-600 text-white border border-rose-600 hover:bg-rose-700"
-                        onClick={() => setRechnerOpen(true)}
+                        onClick={() => navigate(`/stundensatz-rechner?jahr=${aktuellesJahr()}`)}
                     >
                         <Calculator className="w-4 h-4 mr-2" />
                         Was muss meine Stunde kosten?
@@ -481,13 +482,6 @@ export default function ArbeitsgangEditor() {
                     onSave={handleSaveStundensatz}
                 />
             )}
-
-            {/* Verrechnungslohn-Rechner */}
-            <VerrechnungslohnRechnerDialog
-                open={rechnerOpen}
-                onClose={() => setRechnerOpen(false)}
-                onApplied={() => loadData()}
-            />
         </PageLayout>
     );
 }

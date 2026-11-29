@@ -7,6 +7,7 @@ import { anbieterName, faehigkeitText } from '../../../../features/ki/kiEinstell
 import type { KiEinstellungen, KiFunktion, KiFunktionStatus } from '../../../../features/ki/kiEinstellungenApi';
 import type { KiModellListeZustand } from '../../../../features/ki/useKiModellListe';
 import { KiFunktionWahl } from './KiFunktionWahl';
+import { BwaKiZustimmungSchalter } from './BwaKiZustimmungSchalter';
 import { KiFunktionenListeInfo } from './kiInfos';
 
 interface StatusAnzeige {
@@ -177,6 +178,9 @@ function FunktionZeile({ funktion, einstellungen, modellListe, onAenderung, offe
                     Ändern
                 </Button>
             </div>
+            {funktion.brauchtZustimmung && (
+                <BwaKiZustimmungSchalter funktion={funktion} einstellungen={einstellungen} onAenderung={onAenderung} />
+            )}
             {hinweis && (
                 <p className={cn('text-sm sm:col-span-2', status === 'AUS' ? 'text-slate-700' : 'text-amber-800')}>
                     {hinweis}

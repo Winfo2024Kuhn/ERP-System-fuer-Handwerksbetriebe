@@ -6,26 +6,29 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface BwaPositionRepository extends JpaRepository<BwaPosition, Long> {
 
-    // Als @Query statt abgeleitet: nur so laesst sich festlegen, wohin leere Werte sortieren
-    // (wie bisher: aufsteigend zuerst, absteigend zuletzt) - siehe DatenbankKompatibilitaetSortierungTest
-    @Query("SELECT p FROM BwaPosition p WHERE p.bwaUpload.id = :bwaUploadId ORDER BY p.kontonummer ASC NULLS FIRST")
-    List<BwaPosition> findByBwaUploadIdOrderByKontonummerAsc(@Param("bwaUploadId") Long bwaUploadId);
-
-    List<BwaPosition> findByBwaUploadIdAndKategorie(Long bwaUploadId, String kategorie);
+    Optional<BwaPosition> findByIdAndBwaUploadId(Long id, Long bwaUploadId);
 
     /**
-     * Findet alle Positionen die nicht in Rechnungen gefunden wurden.
+     * Je BWA: Anzahl Zeilen und Summe der Kosten (kumuliert, sonst Monat) – für die Liste,
+     * ohne die Zeilen zu laden. Zeilen: [bwaId, anzahl, summe].
      */
-    List<BwaPosition> findByBwaUploadIdAndInRechnungenGefundenFalse(Long bwaUploadId);
+    @Query("SELECT p.bwaUpload.id, COUNT(p), SUM(COALESCE(p.betragKumuliert, p.betragMonat)) "
+            + "FROM BwaPosition p WHERE p.bwaUpload.id IN :ids GROUP BY p.bwaUpload.id")
+    List<Object[]> summenJeBwa(@Param("ids") Collection<Long> ids);
 
     /**
-     * Kategorisierte Summen für eine BWA.
+     * Die Werte aller Zeilen der angegebenen BWAs, ohne Entitäten zu laden – Grundlage des
+     * Jahreswerts im Stundensatz-Rechner (höchstens 12 Monate + Jahreswerte je Jahr).
+     * Zeilen: [bwaId, kostengruppe, betragMonat, betragKumuliert, quelle].
      */
-    @Query("SELECT p.kategorie, SUM(p.betragMonat) FROM BwaPosition p WHERE p.bwaUpload.id = :bwaId GROUP BY p.kategorie")
-    List<Object[]> summenNachKategorie(@Param("bwaId") Long bwaId);
+    @Query("SELECT p.bwaUpload.id, p.kostengruppe, p.betragMonat, p.betragKumuliert, p.quelle "
+            + "FROM BwaPosition p WHERE p.bwaUpload.id IN :ids")
+    List<Object[]> werteFuerRechner(@Param("ids") Collection<Long> ids);
 }

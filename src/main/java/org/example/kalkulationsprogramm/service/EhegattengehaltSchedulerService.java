@@ -6,6 +6,8 @@ import org.example.kalkulationsprogramm.domain.KasseEinstellung;
 import org.example.kalkulationsprogramm.domain.Sachkonto;
 import org.example.kalkulationsprogramm.repository.KasseEinstellungRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
+import org.example.kalkulationsprogramm.service.kasse.EhegattengehaltKonfiguration;
+import org.example.kalkulationsprogramm.service.kasse.EhegattengehaltKonfiguration.Hindernis;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -15,7 +17,9 @@ import java.time.format.DateTimeFormatter;
 
 /**
  * Monatlicher Scheduler: bucht das Ehegattengehalt automatisch, sobald der
- * konfigurierte Stichtag erreicht ist. Buchungskonto ist hart "4120 Loehne &
+ * konfigurierte Stichtag erreicht ist. Betrag ist der Monatslohn der gewaehlten
+ * Person im Buchungsmonat (Lohnart Monatslohn oder Minijob-Grenze am Mitarbeiter),
+ * der Lohnbeleg bekommt eine Lohnquittung. Buchungskonto ist hart "4120 Loehne &
  * Gehaelter" (siehe V307) — kein UI-Auswahlfeld; reine Buchhaltung, keine
  * Kostenstelle. Falls der Bar-Saldo nicht reicht, wird im
  * KasseShortcutService.lohnZahlung() vorher automatisch eine Privateinlage
@@ -34,13 +38,14 @@ import java.time.format.DateTimeFormatter;
 public class EhegattengehaltSchedulerService {
 
     /** Standard-Lohn-Sachkonto aus V307 (SKR Handwerker). */
-    public static final String LOHN_SACHKONTO_NUMMER = "4120";
+    public static final String LOHN_SACHKONTO_NUMMER = EhegattengehaltKonfiguration.LOHN_SACHKONTO_NUMMER;
 
     private static final DateTimeFormatter YEAR_MONTH = DateTimeFormatter.ofPattern("yyyy-MM");
 
     private final KasseEinstellungRepository kasseEinstellungRepository;
     private final KasseShortcutService kasseShortcutService;
     private final SachkontoRepository sachkontoRepository;
+    private final EhegattengehaltKonfiguration konfiguration;
 
     @Scheduled(cron = "0 30 6 * * *", zone = "Europe/Berlin")
     public void monatlicheLohnBuchung() {
@@ -75,53 +80,47 @@ public class EhegattengehaltSchedulerService {
         if (k == null || !k.isEhegattengehaltAktiv()) {
             return false;
         }
-        if (k.getEhegattengehaltBetrag() == null || k.getEhegattengehaltBetrag().signum() <= 0) {
-            log.warn("Ehegattengehalt aktiv aber kein gueltiger Betrag konfiguriert");
-            return false;
-        }
         if (k.getEhegattengehaltTag() == null) {
             log.warn("Ehegattengehalt aktiv aber kein Stichtag konfiguriert");
             return false;
         }
-        Sachkonto lohnKonto = sachkontoRepository.findByNummer(LOHN_SACHKONTO_NUMMER).orElse(null);
-        if (lohnKonto == null) {
-            // V307 legt 4120 als Standard an — fehlt nur, wenn der Operator es
-            // explizit geloescht hat. Nicht crashen, nur warnen + skippen.
-            log.warn("Ehegattengehalt: Sachkonto {} (Loehne & Gehaelter) nicht gefunden — bitte in Sachkonten anlegen",
-                    LOHN_SACHKONTO_NUMMER);
-            return false;
-        }
-
         if (heute.getDayOfMonth() < k.getEhegattengehaltTag()) {
             return false;
         }
 
-        String aktuellerJahrmonat = YearMonth.from(heute).format(YEAR_MONTH);
+        YearMonth monat = YearMonth.from(heute);
+        String aktuellerJahrmonat = monat.format(YEAR_MONTH);
         if (aktuellerJahrmonat.equals(k.getLetzteBuchungJahrmonat())) {
+            return false;
+        }
+
+        // Betrag = wirksamer Monatslohn der Person im Buchungsmonat (Minijob-Grenze waechst mit).
+        // Kann nicht gebucht werden (Person fehlt/inaktiv, kein Monatslohn, 4120 fehlt): nicht
+        // sperren, damit nach dem Beheben noch im selben Monat gebucht wird. Die Glocke meldet es.
+        EhegattengehaltKonfiguration.Pruefung pruefung = konfiguration.pruefe(k, monat);
+        Sachkonto lohnKonto = sachkontoRepository.findByNummer(LOHN_SACHKONTO_NUMMER).orElse(null);
+        if (!pruefung.kannBuchen() || lohnKonto == null) {
+            log.warn("Ehegattengehalt fuer {} nicht gebucht ({}), Einstellung {}, Mitarbeiter {}",
+                    aktuellerJahrmonat, pruefung.kannBuchen() ? Hindernis.LOHNKONTO_FEHLT : pruefung.hindernis(),
+                    k.getId(), pruefung.person() != null ? pruefung.person().getId() : null);
             return false;
         }
 
         // SCHRITT 1 (eigene Tx): Idempotenz-Sperre setzen und committen — bevor
         // der eigentliche Lohn fliesst. Wenn die nachfolgende Lohn-Buchung
         // failed, ist trotzdem fuer DIESEN Monat keine Doppel-Buchung mehr
-        // moeglich. Der Admin sieht den Fehler im Log und kann manuell nach-
-        // buchen — besser als doppeltes Gehalt.
+        // moeglich. Der Admin sieht den Fehler im Log (und in der Glocke) und kann
+        // manuell nachbuchen — besser als doppeltes Gehalt.
         markiereJahrmonatGebucht(k.getId(), aktuellerJahrmonat);
 
-        log.info("Ehegattengehalt-Scheduler: buche {} EUR fuer {} (Empfaenger: {})",
-                k.getEhegattengehaltBetrag(), aktuellerJahrmonat, k.getEhegattengehaltEmpfaengerName());
+        log.info("Ehegattengehalt-Scheduler: buche fuer {} (Einstellung {}, Mitarbeiter {})",
+                aktuellerJahrmonat, k.getId(), pruefung.person().getId());
 
-        // SCHRITT 2 (eigene Tx via kasseShortcutService): Belege anlegen.
+        // SCHRITT 2 (eigene Tx via kasseShortcutService): Belege + Lohnquittung anlegen.
         // Kostenstelle = null: Ehegattengehalt ist reine Buchhaltung.
-        kasseShortcutService.lohnZahlung(
-                k.getEhegattengehaltBetrag(),
-                heute,
-                k.getEhegattengehaltEmpfaengerName() != null
-                        ? "Auto: " + k.getEhegattengehaltEmpfaengerName()
-                        : "Auto: Ehegattengehalt",
-                lohnKonto,
-                null,
-                null);
+        kasseShortcutService.lohnZahlung(new KasseShortcutService.LohnZahlungAuftrag(
+                pruefung.betrag(), heute, EhegattengehaltKonfiguration.name(pruefung.person()), true,
+                lohnKonto, null), null);
         return true;
     }
 

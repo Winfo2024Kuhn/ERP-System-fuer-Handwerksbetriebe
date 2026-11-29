@@ -39,7 +39,7 @@ Unter **Einstellungen → Abteilungen & Rechte**, ganz oben die Karte „Abteilu
 - **Umbenennen:** Stift neben der Abteilung. Nur der Name ändert sich; Mitarbeiter, Arbeitsgänge und Rechte bleiben zugeordnet.
 - **Löschen:** Papierkorb. Das geht erst, wenn kein Mitarbeiter (auch kein ausgeschiedener) und kein Arbeitsgang mehr zur Abteilung gehört; sonst sagt das Programm, was noch zugeordnet ist. Mit der Abteilung verschwinden ihre Rechte und ihre Freigaben für E-Mail-Postfächer.
 
-Welcher Mitarbeiter zu welcher Abteilung gehört, legt man beim Mitarbeiter fest. Die Arbeitsgänge einer Abteilung pflegt der Admin unter **Vorlagen & Stammdaten → Arbeitsgänge**; diese Seite sehen nur Admins, und nur Admins dürfen Arbeitsgänge und Stundensätze anlegen, ändern oder löschen. Die Auswahl der Arbeitsgänge beim Stempeln und in der Zeiterfassung sehen weiterhin alle.
+Welcher Mitarbeiter zu welcher Abteilung gehört, legt man beim Mitarbeiter fest. Die Arbeitsgänge einer Abteilung pflegt der Admin unter **Vorlagen & Stammdaten → Arbeitsgänge**; diese Seite sehen nur Admins, und nur Admins dürfen Arbeitsgänge und Stundensätze anlegen, ändern oder löschen. Was eine Stunde kosten muss, rechnet dort der Knopf „Was muss meine Stunde kosten?“ aus, siehe [Stundensatz ausrechnen](stundensatz-rechner.md). Die Auswahl der Arbeitsgänge beim Stempeln und in der Zeiterfassung sehen weiterhin alle.
 
 ## Rechte pro Abteilung
 
@@ -75,6 +75,8 @@ Beim ersten Klick auf eine Datei fragt der Browser, ob er den Link öffnen darf 
 ## KI-Funktionen einschalten
 
 Unter **Einstellungen → KI-Funktionen** einen Schlüssel von Google Gemini eintragen, mit „Schlüssel testen“ prüfen und „Schlüssel speichern“. Die KI ist freiwillig. Ohne Schlüssel fehlen die KI-Hilfe in der Menüleiste, die Text-Verbesserung beim E-Mail-Schreiben, das automatische Auslesen von Belegen (E-Rechnungen liest das Programm trotzdem) und die Spracheingabe in der Handy-App. Mit Schlüssel gehen Belege, Texte und Sprachaufnahmen zur Verarbeitung an Google. „Schlüssel entfernen“ löscht den gespeicherten Schlüssel; danach sind alle KI-Funktionen aus, schon ausgelesene Daten bleiben erhalten.
+
+„Steuerberater-Auswertungen (BWA) auslesen“ ist die einzige KI-Funktion, die auch mit Schlüssel aus bleibt, bis man ihren Schalter „Einschalten“ umlegt (mit Rückfrage). Erst dann geht eine BWA, die der eigene Server nicht lesen konnte, als ganze PDF an den KI-Anbieter, auch mit Lohnkonten. Details: [Stundensatz ausrechnen](stundensatz-rechner.md#bwa-vom-steuerberater).
 
 Auf derselben Seite sortiert „Spaß-Anfragen automatisch aussortieren“ offensichtlichen Unsinn aus dem Anfrageformular der Webseite aus.
 
@@ -116,11 +118,11 @@ Unter **Vorlagen & Stammdaten → Firma**, Reiter „Firmendaten“: Firmenlogo 
 
 Die „Firmenfarbe“ färbt auf Rechnungen den Fortschrittsbalken im Abrechnungsstand und die kleinen Nettobeträge. In den PDF-Berichten erscheinen Überschriften, Tabellenköpfe und hervorgehobene Werte in dieser Farbe: Report Centre, Belege, Kassenbuch, Bestellungen, Projekt-Auswertung, Projektliste und Stückliste. Ohne eingetragene Farbe bleibt es beim bisherigen Rot.
 
-Weitere Reiter: „Lohn-Stammdaten“, „Unfallversicherung“, „Steuerberater“ (Kontakte für die Stundenübermittlung) und „Steuerprüfung“ (Prüfpaket für das Finanzamt).
+Weitere Reiter: „Lohn-Stammdaten“ (Krankenkassen, SV-Sätze, Minijob-Grenze, Gewerke; siehe [Lohn beim Mitarbeiter](mitarbeiter-lohn.md#minijob-grenze-pflegen)), „Unfallversicherung“, „Steuerberater“ (Kontakte für die Stundenübermittlung) und „Steuerprüfung“ (Prüfpaket für das Finanzamt).
 
 ### Steuerberater
 
-Im Reiter „Steuerberater“ legt „Neuer Steuerberater“ eine Kanzlei an (Name, Telefon, Haupt-E-Mail, weitere Adressen, Ansprechpartner, „Gültig ab“/„Gültig bis“). Pflicht sind Name und Haupt-E-Mail. Die Unterreiter „Lohnabrechnungen im System“ und „BWA / Auswertungen“ zeigen, was schon abgelegt ist, gefiltert nach Jahr bzw. Steuerberater.
+Im Reiter „Steuerberater“ legt „Neuer Steuerberater“ eine Kanzlei an (Name, Telefon, Haupt-E-Mail, weitere Adressen, Ansprechpartner, „Gültig ab“/„Gültig bis“). Pflicht sind Name und Haupt-E-Mail. Die Unterreiter „Lohnabrechnungen im System“ und „BWA / Auswertungen“ zeigen, was schon abgelegt ist, gefiltert nach Jahr bzw. Steuerberater. Unter „BWA / Auswertungen“ zeigt jede Karte Monat und Jahr, ob die Datei für den Stundensatz zählt (Summen- und Saldenliste) oder nur abgelegt ist (Auswertung), wer sie gelesen hat, die Zahl der Kostenzeilen und ihre Summe. Ein Klick öffnet die Zeilen zum Prüfen und Ändern, „BWA hochladen“ legt eine PDF von Hand ab. Mehr dazu unter [Stundensatz ausrechnen](stundensatz-rechner.md#bwa-vom-steuerberater).
 
 Was im Hintergrund passiert: Kommt eine E-Mail von der Haupt-E-Mail oder einer der eingetragenen weiteren Adressen eines Steuerberaters, liest das Programm die PDF-Anhänge und legt BWA und Lohnabrechnungen dort ab. Mit dem Haken „Auch andere E-Mail-Adressen der Kanzlei erkennen“ gilt das auch für andere Absender derselben Kanzlei (gleicher Teil nach dem @); auf der Karte steht dann „Ganze Kanzlei wird erkannt“. Ohne Haken zählen nur die Haupt-E-Mail und die weiteren Adressen. Liegt die Kanzlei bei einem allgemeinen Anbieter wie gmx.de, web.de, t-online.de oder gmail.com, erkennt das Programm auch mit Haken nur die Haupt-E-Mail und die eingetragenen weiteren Adressen, nicht alle Absender dieses Anbieters – sonst würde jede fremde Mail von dort als Post vom Steuerberater gelten.
 

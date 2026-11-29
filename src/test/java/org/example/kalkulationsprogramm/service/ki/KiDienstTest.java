@@ -42,6 +42,11 @@ class KiDienstTest {
         speicher.einstellungen.speichereSchluessel(gemini, GEMINI_SCHLUESSEL);
     }
 
+    /** Funktionen, die ohne ausdrückliche Zustimmung laufen dürfen. */
+    private static List<KiFunktion> ohneZustimmungspflicht() {
+        return java.util.Arrays.stream(KiFunktion.values()).filter(f -> !f.brauchtZustimmung()).toList();
+    }
+
     private KiAnfrage anfrage() {
         return KiAnfrage.mitAnweisung("System").nutzer(KiTeil.text("Hallo")).bauen();
     }
@@ -50,7 +55,7 @@ class KiDienstTest {
     void ohneEinstellungLaeuftAllesUeberGeminiWieBisher() {
         speicher.einstellungen.speichereSchluessel(gemini, GEMINI_SCHLUESSEL);
 
-        for (KiFunktion funktion : KiFunktion.values()) {
+        for (KiFunktion funktion : ohneZustimmungspflicht()) {
             KiZuordnung zuordnung = dienst.zuordnung(funktion);
             assertThat(zuordnung.status()).as(funktion.name()).isEqualTo(KiZuordnung.Status.AKTIV);
             assertThat(zuordnung.anbieter()).isSameAs(gemini);
@@ -72,7 +77,7 @@ class KiDienstTest {
         beideEingerichtet();
         speicher.einstellungen.speichereAuswahl(KiAnbieterTyp.MISTRAL, false);
 
-        for (KiFunktion funktion : KiFunktion.values()) {
+        for (KiFunktion funktion : ohneZustimmungspflicht()) {
             KiZuordnung zuordnung = dienst.zuordnung(funktion);
             assertThat(zuordnung.status()).as(funktion.name()).isEqualTo(KiZuordnung.Status.AKTIV);
             assertThat(zuordnung.anbieter()).as(funktion.name()).isSameAs(mistral);
@@ -263,10 +268,11 @@ class KiDienstTest {
                 // Ohne Ersatz fehlt, was der begrenzte Mistral nicht kann; die eigene Wahl läuft über Gemini.
                 .contains(KiFunktion.DOKUMENT_ANALYSE, KiFunktion.EMAIL_TEXT)
                 .doesNotContain(KiFunktion.SPRACHEINGABE, KiFunktion.PROGRAMM_HILFE, KiFunktion.KOSTENKONTO_VORSCHLAG);
-        // Auswahl, Ersatz-Schalter, je Anbieter der Schlüssel, je Funktion die eigene Wahl (eine mit Modell).
+        // Auswahl, Ersatz-Schalter, je Anbieter der Schlüssel, je Funktion die eigene Wahl (eine mit Modell);
+        // eine Funktion ohne Zustimmung liest nur ihre Zustimmung.
         assertThat(gemeinsameZugriffe)
                 .isLessThanOrEqualTo(2 + 2 + KiFunktion.values().length + 1)
-                .isLessThan(einzelZugriffe / 2);
+                .isLessThanOrEqualTo(einzelZugriffe / 2);
     }
 
     @Test
@@ -518,5 +524,138 @@ class KiDienstTest {
         public Instant instant() {
             return jetzt;
         }
+    }
+
+    // ==================== Zustimmungspflichtige Funktionen (BWA) ====================
+
+    @Test
+    void bwaAuslesenIstOhneZustimmungAusAuchWennEinAnbieterBereitsteht() {
+        beideEingerichtet();
+
+        KiZuordnung zuordnung = dienst.zuordnung(KiFunktion.BWA_AUSLESEN);
+
+        assertThat(KiFunktion.BWA_AUSLESEN.brauchtZustimmung()).isTrue();
+        assertThat(zuordnung.status()).isEqualTo(KiZuordnung.Status.AUS);
+        assertThat(zuordnung.anbieter()).isNull();
+        assertThat(zuordnung.hinweis()).isEqualTo("Ausgeschaltet. Die BWA enthält Firmenzahlen. "
+                + "Sie geht nur an eine KI, wenn Sie das hier einschalten.");
+        assertThat(dienst.verfuegbar(KiFunktion.BWA_AUSLESEN)).isFalse();
+        assertThat(dienst.verfuegbarkeit().funktionen()).doesNotContain(KiFunktion.BWA_AUSLESEN);
+        assertThatThrownBy(() -> dienst.sende(KiFunktion.BWA_AUSLESEN, anfrage()))
+                .isInstanceOf(KiNichtVerfuegbar.class);
+        assertThat(gemini.aufrufe).isEmpty();
+        assertThat(mistral.aufrufe).isEmpty();
+    }
+
+    @Test
+    void bwaAuslesenLaeuftNachZustimmungUeberDenGewaehltenAnbieter() {
+        beideEingerichtet();
+        dienst.stimmeZu(KiFunktion.BWA_AUSLESEN, true);
+
+        KiZuordnung zuordnung = dienst.zuordnung(KiFunktion.BWA_AUSLESEN);
+
+        assertThat(speicher.werte).containsEntry("ai.funktion.bwa_auslesen.zugestimmt", "GEMINI");
+        assertThat(zuordnung.status()).isEqualTo(KiZuordnung.Status.AKTIV);
+        assertThat(zuordnung.anbieter()).isSameAs(gemini);
+        dienst.sende(KiFunktion.BWA_AUSLESEN, anfrage());
+        assertThat(gemini.aufrufe).hasSize(1);
+    }
+
+    @Test
+    void zustimmungLaesstKeinenErsatzEinspringen() {
+        // Gewählt ist Mistral ohne Schlüssel; Gemini hätte einen und Ersatz ist erlaubt.
+        speicher.einstellungen.speichereSchluessel(gemini, GEMINI_SCHLUESSEL);
+        speicher.einstellungen.speichereAuswahl(KiAnbieterTyp.MISTRAL, true);
+        dienst.stimmeZu(KiFunktion.BWA_AUSLESEN, true);
+
+        KiZuordnung zuordnung = dienst.zuordnung(KiFunktion.BWA_AUSLESEN);
+
+        assertThat(zuordnung.status()).isEqualTo(KiZuordnung.Status.AUS);
+        assertThat(zuordnung.hinweis()).contains("Mistral").contains("kein anderer Anbieter");
+        // Andere Funktionen dürfen weiter auf Gemini ausweichen.
+        assertThat(dienst.zuordnung(KiFunktion.DOKUMENT_ANALYSE).status()).isEqualTo(KiZuordnung.Status.ERSATZ);
+    }
+
+    @Test
+    void zustimmungLaesstSichWiederEntziehen() {
+        beideEingerichtet();
+        dienst.stimmeZu(KiFunktion.BWA_AUSLESEN, true);
+        dienst.stimmeZu(KiFunktion.BWA_AUSLESEN, false);
+
+        assertThat(dienst.verfuegbar(KiFunktion.BWA_AUSLESEN)).isFalse();
+        assertThat(speicher.werte).containsEntry("ai.funktion.bwa_auslesen.zugestimmt", "false");
+    }
+
+    @Test
+    void zustimmungGiltNichtMehrNachWechselDesStandardAnbieters() {
+        beideEingerichtet();
+        dienst.stimmeZu(KiFunktion.BWA_AUSLESEN, true); // für Gemini
+
+        speicher.einstellungen.speichereAuswahl(KiAnbieterTyp.MISTRAL, true);
+        KiZuordnung zuordnung = dienst.zuordnung(KiFunktion.BWA_AUSLESEN);
+
+        assertThat(zuordnung.status()).isEqualTo(KiZuordnung.Status.AUS);
+        assertThat(zuordnung.hinweis()).contains("Gemini").contains("Mistral").contains("neu einschalten");
+        assertThat(dienst.verfuegbar(KiFunktion.BWA_AUSLESEN)).isFalse();
+        assertThatThrownBy(() -> dienst.sende(KiFunktion.BWA_AUSLESEN, anfrage()))
+                .isInstanceOf(KiNichtVerfuegbar.class);
+        assertThat(mistral.aufrufe).isEmpty();
+        assertThat(funktionDto("BWA_AUSLESEN").zugestimmt()).isFalse();
+    }
+
+    @Test
+    void zustimmungGiltNichtMehrNachEigenerWahlEinesAnderenAnbieters() {
+        beideEingerichtet();
+        dienst.stimmeZu(KiFunktion.BWA_AUSLESEN, true); // für Gemini
+
+        dienst.waehleFuerFunktion(KiFunktion.BWA_AUSLESEN, new KiFunktionsWahl(KiAnbieterTyp.MISTRAL, null));
+
+        assertThat(dienst.zuordnung(KiFunktion.BWA_AUSLESEN).status()).isEqualTo(KiZuordnung.Status.AUS);
+
+        dienst.stimmeZu(KiFunktion.BWA_AUSLESEN, true); // jetzt für Mistral
+        KiZuordnung zuordnung = dienst.zuordnung(KiFunktion.BWA_AUSLESEN);
+        assertThat(speicher.werte).containsEntry("ai.funktion.bwa_auslesen.zugestimmt", "MISTRAL");
+        assertThat(zuordnung.status()).isEqualTo(KiZuordnung.Status.AKTIV);
+        assertThat(zuordnung.anbieter()).isSameAs(mistral);
+        assertThat(funktionDto("BWA_AUSLESEN").zugestimmt()).isTrue();
+    }
+
+    @Test
+    void alteJaNeinZustimmungZaehltNicht() {
+        beideEingerichtet();
+        speicher.werte.put("ai.funktion.bwa_auslesen.zugestimmt", "true");
+
+        assertThat(dienst.zuordnung(KiFunktion.BWA_AUSLESEN).status()).isEqualTo(KiZuordnung.Status.AUS);
+    }
+
+    private KiEinstellungenDto.Funktion funktionDto(String name) {
+        return dienst.uebersicht().funktionen().stream()
+                .filter(f -> f.funktion().equals(name)).findFirst().orElseThrow();
+    }
+
+    @Test
+    void zustimmungNurFuerFunktionenMitZustimmungspflicht() {
+        assertThatThrownBy(() -> dienst.stimmeZu(KiFunktion.DOKUMENT_ANALYSE, true))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Diese KI-Funktion braucht keine Zustimmung.");
+        assertThat(speicher.einstellungen.zugestimmterAnbieter(KiFunktion.DOKUMENT_ANALYSE)).isEmpty();
+        assertThat(funktionDto("DOKUMENT_ANALYSE").zugestimmt()).isTrue();
+    }
+
+    @Test
+    void uebersichtZeigtZustimmungJeFunktion() {
+        beideEingerichtet();
+
+        KiEinstellungenDto.Funktion bwa = dienst.uebersicht().funktionen().stream()
+                .filter(f -> f.funktion().equals("BWA_AUSLESEN")).findFirst().orElseThrow();
+        KiEinstellungenDto.Funktion belege = dienst.uebersicht().funktionen().stream()
+                .filter(f -> f.funktion().equals("DOKUMENT_ANALYSE")).findFirst().orElseThrow();
+
+        assertThat(bwa.brauchtZustimmung()).isTrue();
+        assertThat(bwa.zugestimmt()).isFalse();
+        assertThat(bwa.status()).isEqualTo("AUS");
+        assertThat(bwa.braucht()).containsExactly("PDF");
+        assertThat(belege.brauchtZustimmung()).isFalse();
+        assertThat(belege.zugestimmt()).isTrue();
     }
 }

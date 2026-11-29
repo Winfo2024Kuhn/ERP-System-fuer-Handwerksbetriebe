@@ -1243,9 +1243,13 @@ export interface KasseEinstellung {
   id?: number | null;
   mindestbestand: number;
   ehegattengehaltAktiv: boolean;
+  /** Nur lesend: Monatslohn der Person im laufenden Monat (fester Monatslohn oder Minijob-Grenze). */
   ehegattengehaltBetrag?: number | null;
   ehegattengehaltTag?: number | null;
-  ehegattengehaltEmpfaengerName?: string | null;
+  /** Mitarbeiter, der das Ehegattengehalt bekommt; der Betrag kommt von ihm. */
+  ehegattengehaltMitarbeiterId?: number | null;
+  /** Nur lesend: „Vorname Nachname“ der Person. */
+  ehegattengehaltMitarbeiterName?: string | null;
   privateinlageSachkontoId?: number | null;
   datevBeraternummer?: string | null;
   datevMandantennummer?: string | null;

@@ -21,6 +21,7 @@ const LieferantenEditor = lazy(() => import('./pages/LieferantenEditor'));
 const ArtikelEditor = lazy(() => import('./pages/ArtikelEditor'));
 const ArtikelDetail = lazy(() => import('./pages/ArtikelDetail'));
 const ArbeitsgangEditor = lazy(() => import('./pages/ArbeitsgangEditor'));
+const StundensatzRechner = lazy(() => import('./pages/StundensatzRechner'));
 const ProjektEditor = lazy(() => import('./pages/ProjektEditor'));
 const AnfrageEditor = lazy(() => import('./pages/AnfrageEditor'));
 const BestellungenUebersicht = lazy(() => import('./pages/BestellungenUebersicht'));
@@ -88,6 +89,7 @@ const router = createBrowserRouter(createRoutesFromElements(
                 <Route path="/artikel" element={<Seite><ArtikelEditor /></Seite>} />
                 <Route path="/artikel/:id" element={<Seite><ArtikelDetail /></Seite>} />
                 <Route path="/arbeitsgaenge" element={<RequireAdmin><Seite><ArbeitsgangEditor /></Seite></RequireAdmin>} />
+                <Route path="/stundensatz-rechner" element={<RequireAdmin><Seite><StundensatzRechner /></Seite></RequireAdmin>} />
                 {/* Projekt-Kategorien sind die Ordner der Leistungen – eine gemeinsame Seite. */}
                 <Route path="/produktkategorien" element={<Navigate to="/leistungen" replace />} />
                 <Route path="/projekte" element={<Seite><ProjektEditor /></Seite>} />

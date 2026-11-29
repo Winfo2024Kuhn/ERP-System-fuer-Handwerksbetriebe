@@ -167,3 +167,16 @@ export function InfoAbschnitt({ titel, children }: { titel: string; children: Re
         </div>
     );
 }
+
+/**
+ * Info-Knopf in der üblichen Zweiteilung (Nutzervorgabe 10.10.2026):
+ * „Was passiert im Hintergrund?“ und „Was bewirkt das?“, je ein kurzer Absatz.
+ */
+export function HintergrundInfo({ titel, hintergrund, wirkung, className }: { titel: string; hintergrund: string; wirkung: string; className?: string }) {
+    return (
+        <InfoButton titel={titel} className={className}>
+            <InfoAbschnitt titel="Was passiert im Hintergrund?"><p>{hintergrund}</p></InfoAbschnitt>
+            <InfoAbschnitt titel="Was bewirkt das?"><p>{wirkung}</p></InfoAbschnitt>
+        </InfoButton>
+    );
+}

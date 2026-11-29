@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { RefreshCw } from 'lucide-react';
 import { Card } from '../components/ui/card';
 import { PageLayout } from '../components/layout/PageLayout';
@@ -13,12 +14,15 @@ import { useFirmaDaten } from '../features/firma/useFirmaDaten';
 import { useFirmenLogo } from '../features/firma/useFirmenLogo';
 import { useSteuerberaterKontakte } from '../features/firma/useSteuerberaterKontakte';
 import { useSteuerberaterUnterlagen } from '../features/firma/useSteuerberaterUnterlagen';
+import { leseFirmaReiter, leseUnterreiter } from '../features/firma/firmaHilfen';
 import type { FirmaReiter, SteuerberaterUnterreiter } from '../features/firma/firmaTypen';
 
 /** Seite „Firma“ (/firma): setzt Reiter, Daten-Hooks und Steuerberater-Dialog zusammen. */
 export default function FirmaEditor() {
-    const [reiter, setReiter] = useState<FirmaReiter>('firma');
-    const [unterreiter, setUnterreiter] = useState<SteuerberaterUnterreiter>('kontakte');
+    // Links von anderen Seiten (z. B. „Beheben“ im Stundensatz-Rechner) öffnen per ?reiter=&unterreiter= direkt den Reiter.
+    const [parameter] = useSearchParams();
+    const [reiter, setReiter] = useState<FirmaReiter>(() => leseFirmaReiter(parameter.get('reiter')));
+    const [unterreiter, setUnterreiter] = useState<SteuerberaterUnterreiter>(() => leseUnterreiter(parameter.get('unterreiter')));
     const [loading, setLoading] = useState(true);
 
     const daten = useFirmaDaten();

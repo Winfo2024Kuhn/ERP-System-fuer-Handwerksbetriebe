@@ -74,7 +74,7 @@ Die `SecurityConfig` hat fünf Filterketten, geprüft in dieser Reihenfolge:
 - `PUT /api/email/signatures/*/system-default`,
   `PUT` und `DELETE /api/email/signatures/*/firmen-vorlage`
 - `POST`, `PUT`, `DELETE /api/formulare/**` – außer `POST /api/formulare/dokumentnummer`
-- `POST /api/verrechnungslohn/uebernehmen`
+- `/api/verrechnungslohn/**` und `/api/bwa/**` – jede Methode, auch lesend (Lohnkosten je Mitarbeiter, Firmenzahlen; Vertrag in [`stundensatz-rechner-api.md`](stundensatz-rechner-api.md))
 - `POST /api/mahnwesen/lauf`
 - `POST /api/emails/admin/**`
 - Massenläufe ohne Knopf (`ADMIN_MASSENLAEUFE`, jede Methode): `/api/emails/import`,
@@ -829,12 +829,18 @@ Lesen dürfen alle Angemeldeten (auch die Handy-App), anlegen, ändern und lösc
 
 **Basis-URL:** `/api/verrechnungslohn`
 
-Rechner „Was muss meine Stunde kosten?“.
+Stundensatz-Rechner „Was muss meine Stunde kosten?“ (Seite `/stundensatz-rechner`). **Alles nur für Admins.**
+Vertrag, Felder und Fachregeln: [`stundensatz-rechner-api.md`](stundensatz-rechner-api.md).
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/` | Verrechnungslohn eines Jahres berechnen (`jahr`, optional `internProzent`) |
-| `POST` | `/uebernehmen` | Errechneten Satz auf alle Arbeitsgänge des Jahres schreiben *(nur Admin)* |
+| `GET` | `/?jahr=` | Stundensatz eines Jahres rechnen (Lohn, Stunden, laufende Kosten aus BWA oder Belegen, Zusatzkosten, gespeicherte Stellschrauben) |
+| `PUT` | `/{jahr}/einstellungen` | Interne Stunden, Gewinn, Wagnis und Abteilungs-Aufschläge des Jahres speichern |
+| `PUT` | `/{jahr}/gemeinkosten/{schluessel}` | Betrag einer Kostenzeile überschreiben (`BWA:<GRUPPE>` / `KS:<id>`), `null` = wieder automatisch |
+| `POST` | `/{jahr}/zusatzkosten` | Zusatzkosten anlegen |
+| `PUT` | `/{jahr}/zusatzkosten/{id}` | Zusatzkosten ändern |
+| `DELETE` | `/{jahr}/zusatzkosten/{id}` | Zusatzkosten löschen |
+| `POST` | `/uebernehmen` | Mit den gespeicherten Einstellungen gerechneten Satz (+ Abteilungs-Aufschlag) auf alle Arbeitsgänge des Jahres schreiben (Body `{ "jahr" }`) |
 
 ### LeistungController
 
@@ -1293,6 +1299,7 @@ Antwort von `/steuerberater`: `{ jahr, monat, stundenart, zeilen[], alleFestgesc
 **Basis-URL:** `/api/mitarbeiter`
 
 Den App-Anmeldecode (Login-Token) eines Mitarbeiters sehen nur Admins und der Mitarbeiter selbst.
+Lohnbeträge (`stundenlohn`, `festerMonatslohn`, `monatslohnAktuell`, `kalkulatorischerLohnMonat`, `geldwertVorteilMonat`, `produktiveStundenProWoche`) sind nur für Admins gefüllt (sonst `null`, auch in `by-token`); speichert ein Nicht-Admin, bleiben alle Lohnfelder (dazu Lohnart, „keine verkaufbaren Stunden“ und das Geschäftsführer-Kennzeichen) unverändert, und der Stundenlohn-Verlauf ist nur für Admins erreichbar (sonst 403). `produktiveStundenProWoche` (0–80, nur bei Geschäftsführern, sonst `null`; 400 „Die Stunden pro Woche müssen zwischen 0 und 80 liegen.“) siehe `docs/stundensatz-rechner-api.md`, Fachregel 11.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
@@ -1365,6 +1372,8 @@ Ohne Klassen-Mapping, daher volle Pfade.
 
 **Basis-URL:** `/api/lohn-stammdaten`
 
+Lesen dürfen alle Angemeldeten (der Mitarbeiter-Editor braucht die Listen), anlegen, ändern und löschen nur Admins (sonst 403).
+
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/krankenkassen` | Krankenkassen (optional nur aktive) |
@@ -1379,12 +1388,18 @@ Ohne Klassen-Mapping, daher volle Pfade.
 | `POST` | `/gewerke` | Gewerk anlegen |
 | `PUT` | `/gewerke/{id}` | Gewerk ändern |
 | `DELETE` | `/gewerke/{id}` | Gewerk löschen |
+| `GET` | `/minijob-grenzen` | Minijob-Grenzen (neueste zuerst) |
+| `POST` | `/minijob-grenzen` | Minijob-Grenze anlegen |
+| `PUT` | `/minijob-grenzen/{id}` | Minijob-Grenze ändern |
+| `DELETE` | `/minijob-grenzen/{id}` | Minijob-Grenze löschen |
 
 ### LohnabrechnungController
 
 **Basis-URL:** `/api/lohnabrechnungen`
 
 Lohnabrechnungen, die vom Steuerberater kommen.
+
+Alle Endpunkte nur für Admins (Lohndaten; sonst 401 bzw. 403); abgelegt werden die Abrechnungen serverseitig aus Steuerberater-Mails.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
@@ -1540,15 +1555,24 @@ Teilt sich die Basis-URL `/api/buchhaltung` mit dem `BelegController`.
 
 **Basis-URL:** `/api/bwa`
 
-BWA = Betriebswirtschaftliche Auswertung vom Steuerberater.
+BWA = Betriebswirtschaftliche Auswertung vom Steuerberater; für den Stundensatz zählt die Summen- und
+Saldenliste. Gelesen wird zuerst lokal auf dem eigenen Server, eine KI nur nach ausdrücklicher Zustimmung
+(`KiFunktion.BWA_AUSLESEN`). **Alles nur für Admins.** Vertrag: [`stundensatz-rechner-api.md`](stundensatz-rechner-api.md).
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/jahre` | Jahre mit BWA |
-| `GET` | `/jahr/{jahr}` | BWAs eines Jahres |
-| `GET` | `/{id}` | Einzelne BWA |
-| `GET` | `/{id}/pdf` | BWA als PDF |
-| `DELETE` | `/{id}` | BWA löschen |
+| `GET` | `/jahr/{jahr}` | BWAs eines Jahres (ohne Zeilen, mit Summe und Anzahl) |
+| `GET` | `/{id}` | Einzelne BWA mit Kostenzeilen |
+| `GET` | `/{id}/pdf` | BWA als PDF (`inline`, mit `?download=true` als Download) |
+| `POST` | `/hochladen` | PDF hochladen (multipart `datei`, optional `jahr`, `monat`), wird sofort gelesen |
+| `POST` | `/hand` | Leere BWA zum Eintippen anlegen |
+| `PUT` | `/{id}` | Jahr, Monat und Art ändern |
+| `POST` | `/{id}/neu-lesen` | Datei erneut lesen (Handzeilen bleiben) |
+| `POST` | `/{id}/positionen` | Kostenzeile anlegen |
+| `PUT` | `/{id}/positionen/{positionId}` | Kostenzeile ändern |
+| `DELETE` | `/{id}/positionen/{positionId}` | Kostenzeile löschen |
+| `DELETE` | `/{id}` | BWA löschen (mit Zeilen; hochgeladene Datei geht mit) |
 
 ---
 
@@ -1916,7 +1940,7 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 16 | `BelegController` | `/api/buchhaltung` | 18 | 14 |
 | 17 | `BestellungController` | `/api/bestellungen` | 4 | 7 |
 | 18 | `BestellungsUebersichtController` | `/api/bestellungen-uebersicht` | 21 | 7 |
-| 19 | `BwaController` | `/api/bwa` | 5 | 14 |
+| 19 | `BwaController` | `/api/bwa` | 12 | 13 |
 | 20 | `DateiController` | `/api/dokumente`, `/api/images` (ohne Klassen-Mapping) | 4 | 19 |
 | 21 | `DatensatzLockController` | `/api/datensatz-locks` | 3 | 1 |
 | 22 | `DatevExportController` | `/api/zeitverwaltung/monatsabschluesse/datev` | 2 | 11 |
@@ -1989,7 +2013,7 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 89 | `UrlaubsantragController` | `/api/langzeitkrankmeldungen`, `/api/urlaub` (ohne Klassen-Mapping) | 8 | 12 |
 | 90 | `UtilsController` | `/api/utils` | 1 | 8 |
 | 91 | `VendorInvoiceController` | `/api/admin/vendor-invoices` | 4 | 7 |
-| 92 | `VerrechnungslohnController` | `/api/verrechnungslohn` | 2 | 8 |
+| 92 | `VerrechnungslohnController` | `/api/verrechnungslohn` | 7 | 10 |
 | 93 | `WebsiteAnalyticsSnapshotController` | `/api/website-analytics` | 2 | 17 |
 | 94 | `ZahlungsartController` | `/api/buchhaltung` | 1 | 14 |
 | 95 | `ZeiterfassungApiController` | `/api/zeiterfassung` | 17 | 10 |
