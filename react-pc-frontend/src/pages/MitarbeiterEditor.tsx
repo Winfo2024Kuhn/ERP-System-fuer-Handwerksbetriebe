@@ -1354,6 +1354,7 @@ export default function MitarbeiterEditor() {
 
                             {/* Anstellungsart-Wizard (Beschäftigungsart, Krankenkasse, Kinder) */}
                             <BeschaeftigungsWizard
+                                grenzeZeigen={!(isAdmin && formData.lohnart === 'MINIJOB_GRENZE')}
                                 value={{
                                     beschaeftigungsart: formData.beschaeftigungsart ?? null,
                                     krankenkasseId: formData.krankenkasseId ?? null,

@@ -61,4 +61,11 @@ describe('stundensatzApi', () => {
         expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ jahr: 2026 });
         await expect(uebernehmeStundensatz(2026)).rejects.toThrow('Es gibt noch keine verkaufbaren Stunden für 2026.');
     });
+
+    it('schickt „nur erhöhen“ nur mit, wenn gewünscht', async () => {
+        const fetchMock = vi.fn().mockResolvedValue(antwort({ aktualisierteArbeitsgaenge: 3, jahr: 2026, satz: 79.13 }));
+        vi.stubGlobal('fetch', fetchMock);
+        await uebernehmeStundensatz(2026, true);
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ jahr: 2026, nurErhoehen: true });
+    });
 });

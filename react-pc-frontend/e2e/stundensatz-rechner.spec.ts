@@ -23,8 +23,8 @@ function grundstand() {
             { mitarbeiterId: 2, name: 'Erika Musterfrau', istGeschaeftsfuehrer: false, beschaeftigungsart: 'Vollzeit', bruttoJahr: 42000, agAnteilSv: 8400, bgBeitrag: 1260, geldwerterVorteilJahr: 0, gesamtkosten: 51660, quelle: 'LOHNABRECHNUNG_HOCHGERECHNET', bruttoIstDefault: false, lohnabrechnungenMonate: 8 },
         ],
         stundenzeilen: [
-            { mitarbeiterId: 1, name: 'Max Mustermann', istGeschaeftsfuehrer: true, sollstunden: 2080, urlaubsstunden: 240, krankheitsstunden: 40, interneStunden: 400, feiertagsstunden: 80, verkaeuflicheStunden: 1320, urlaubIstDefault: false, krankheitIstDefault: false, interneIstDefault: false, sollIstDefault: false, ausgeklammerteTage: 0, keineVerkaufbarenStunden: false, produktiveStundenProWoche: 30, stundenAusWochenangabe: true },
-            { mitarbeiterId: 2, name: 'Erika Musterfrau', istGeschaeftsfuehrer: false, sollstunden: 2080, urlaubsstunden: 240, krankheitsstunden: 80, interneStunden: 104, feiertagsstunden: 80, verkaeuflicheStunden: 1576, urlaubIstDefault: false, krankheitIstDefault: true, interneIstDefault: false, sollIstDefault: false, ausgeklammerteTage: 0, keineVerkaufbarenStunden: false, produktiveStundenProWoche: null, stundenAusWochenangabe: false },
+            { mitarbeiterId: 1, name: 'Max Mustermann', istGeschaeftsfuehrer: true, sollstunden: 2080, urlaubsstunden: 240, krankheitsstunden: 40, interneStunden: 0, feiertagsstunden: 80, verkaeuflicheStunden: 1320, urlaubIstDefault: false, krankheitIstDefault: false, interneIstDefault: false, sollIstDefault: false, ausgeklammerteTage: 0, keineVerkaufbarenStunden: false, produktiveStundenProWoche: 30, stundenAusWochenangabe: true, interneQuelle: 'KEINE', interneAnteilProzent: 0 },
+            { mitarbeiterId: 2, name: 'Erika Musterfrau', istGeschaeftsfuehrer: false, sollstunden: 2080, urlaubsstunden: 240, krankheitsstunden: 80, interneStunden: 104, feiertagsstunden: 80, verkaeuflicheStunden: 1576, urlaubIstDefault: false, krankheitIstDefault: true, interneIstDefault: false, sollIstDefault: false, ausgeklammerteTage: 0, keineVerkaufbarenStunden: false, produktiveStundenProWoche: null, stundenAusWochenangabe: false, interneQuelle: 'ZEITBUCHUNGEN', interneAnteilProzent: 5.9 },
         ],
         datenLuecken: [{ mitarbeiterId: 2, mitarbeiterName: 'Erika Musterfrau', problem: 'Für März fehlt die Lohnabrechnung.', art: 'LOHNABRECHNUNGEN_UNVOLLSTAENDIG' }],
         gemeinkostenQuelle: 'BWA',
@@ -44,6 +44,12 @@ function grundstand() {
         einstellungen: { interneQuoteProzent: 5, gewinnProzent: 20, wagnisProzent: 3, gespeichert: true },
         abteilungen: [{ abteilungId: 2, name: 'Montage', aufschlagEuro: 5 }, { abteilungId: 3, name: 'Werkstatt', aufschlagEuro: 0 }],
         wagnisEuroProStunde: 1.5, gewinnEuroProStunde: 9.97, verkaufspreisProStunde: 61.32,
+        satzVergleich: [
+            { arbeitsgangId: 4, bezeichnung: 'Geländer montieren', abteilungId: 2, abteilungName: 'Montage', aktuellerSatz: 58, satzAusJahr: JAHR - 1, vorschlag: 66.32, differenzEuro: 8.32, differenzProzent: 14.3, zuNiedrig: true },
+            { arbeitsgangId: 5, bezeichnung: 'Aufmaß', abteilungId: null, abteilungName: null, aktuellerSatz: null, satzAusJahr: null, vorschlag: 61.32, differenzEuro: null, differenzProzent: null, zuNiedrig: true },
+            { arbeitsgangId: 6, bezeichnung: 'Schweißen', abteilungId: 3, abteilungName: 'Werkstatt', aktuellerSatz: 70, satzAusJahr: JAHR, vorschlag: 61.32, differenzEuro: -8.68, differenzProzent: -12.4, zuNiedrig: false },
+        ],
+        anzahlZuNiedrig: 2,
     };
 }
 
@@ -102,6 +108,7 @@ test('Stundensatz-Rechner: Betrag überschreiben, Zusatzkosten anlegen, Satz üb
 
     // Schritt 1: Leute, Datenlücke mit „Beheben“.
     await expect(page.getByRole('heading', { name: 'Lohnkosten pro Jahr' })).toBeVisible();
+    await expect(page.getByRole('complementary', { name: 'Zusammenfassung' })).toContainText('2 Sätze zu niedrig');
     await expect(page.getByRole('link', { name: 'Beheben: Lohnabrechnungen ansehen' })).toBeVisible();
     await expect(page.getByRole('row', { name: /Erika Musterfrau/ })).toContainText('aus 8 Lohnabrechnungen hochgerechnet');
     await page.getByRole('button', { name: 'Mehr zu: Woher kommt der Lohn?' }).click();
@@ -177,6 +184,8 @@ test('Stundensatz-Rechner: Betrag überschreiben, Zusatzkosten anlegen, Satz üb
     await expect(chefZeile.getByRole('link', { name: 'Stunden pro Woche ändern für Max Mustermann' }))
         .toHaveAttribute('href', '/mitarbeiter?mitarbeiterId=1&feld=produktive-stunden');
     await expect(page.getByRole('row', { name: /Erika Musterfrau/ })).not.toContainText('Std./Woche');
+    await expect(page.getByRole('row', { name: /Erika Musterfrau/ })).toContainText('aus Zeitbuchungen: 5,9 %');
+    await expect(chefZeile).not.toContainText('aus Zeitbuchungen');
     await chefZeile.getByRole('button', { name: 'Mehr zu: Produktive Stunden pro Woche' }).click();
     await expect(page.getByRole('dialog', { name: 'Produktive Stunden pro Woche' })).toBeVisible();
     await designPruefung(page, testInfo, 'stundensatz-schritt-stunden-chef-info');
@@ -190,8 +199,21 @@ test('Stundensatz-Rechner: Betrag überschreiben, Zusatzkosten anlegen, Satz üb
     // Schritt 5: Ergebnis und Übernahme.
     await page.getByRole('button', { name: 'Schritt 5: Ergebnis' }).click();
     const uebernehmen = page.getByRole('button', { name: `Auf alle Arbeitsgänge für ${JAHR} übernehmen` });
+    const nurErhoehen = page.getByRole('button', { name: 'Nur zu niedrige Sätze erhöhen' });
     await expect(page.getByRole('list', { name: 'Rechenweg' })).toContainText('147.240,00');
-    await designPruefung(page, testInfo, 'stundensatz-schritt-ergebnis', { primaerAktion: uebernehmen });
+    await expect(page.getByText('2 Sätze liegen unter dem, was eine Stunde kosten muss.')).toBeVisible();
+    await expect(page.getByRole('row', { name: /Aufmaß/ })).toContainText('noch keiner');
+    await expect(page.getByRole('row', { name: /Geländer montieren/ })).toContainText(`aus ${JAHR - 1}`);
+    await expect(page.getByRole('row', { name: /Schweißen/ })).not.toContainText('zu niedrig');
+    await expect(page.getByRole('complementary', { name: 'Zusammenfassung' })).not.toContainText('zu niedrig');
+    await designPruefung(page, testInfo, 'stundensatz-schritt-ergebnis', { primaerAktion: nurErhoehen, ganzeSeite: true });
+    await page.getByRole('button', { name: 'Mehr zu: Ihre Sätze im Vergleich' }).click();
+    await expect(page.getByRole('dialog', { name: 'Ihre Sätze im Vergleich' })).toBeVisible();
+    await designPruefung(page, testInfo, 'stundensatz-schritt-ergebnis-vergleich-info');
+    await page.keyboard.press('Escape');
+    await nurErhoehen.click();
+    await expect(page.getByRole('dialog', { name: 'Zu niedrige Sätze erhöhen' })).toContainText('2 Arbeitsgänge bekommen');
+    await page.getByRole('button', { name: 'Abbrechen' }).click();
     await page.getByRole('button', { name: 'Mehr zu: Auf alle Arbeitsgänge übernehmen' }).click();
     await expect(page.getByRole('dialog', { name: 'Auf alle Arbeitsgänge übernehmen' })).toBeVisible();
     await designPruefung(page, testInfo, 'stundensatz-schritt-ergebnis-info');

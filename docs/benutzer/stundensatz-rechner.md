@@ -35,7 +35,7 @@ Jeder **Betrag pro Jahr** lässt sich überschreiben: Zahl eintippen, mit Enter 
 
 ## 3. Verkaufbare Stunden
 
-Sollstunden je Person minus Urlaub, Krankheit, Feiertage und interne Stunden. Mit ≈ markierte Werte sind geschätzt. Steht unter dem Namen „Büro, keine verkaufbaren Stunden“, zählt die Person mit 0 verkaufbaren Stunden; ihr Lohn bleibt in den Lohnkosten (Schalter beim Mitarbeiter). Beim **Geschäftsführer** steht unter dem Namen, woher seine Stunden kommen, etwa „aus Ihrer Angabe: 30 Std./Woche“. Fehlt die Angabe, steht dort ein gelber Hinweis; gerechnet wird dann mit 8 Std. pro Werktag. „Angeben“ bzw. „Ändern“ öffnet den Mitarbeiter direkt am Feld, eingetragen wird nur dort ([Lohn beim Mitarbeiter](mitarbeiter-lohn.md#produktive-stunden-des-geschäftsführers)). **Interne Stunden** (in Prozent) sind Zeit, die kein Kunde bezahlt: aufräumen, Angebote schreiben, Fortbildung. Der Wert gilt für das laufende Jahr; für vergangene Jahre zählen die echten Zeitbuchungen auf internen Projekten.
+Sollstunden je Person minus Urlaub, Krankheit, Feiertage und interne Stunden. Mit ≈ markierte Werte sind geschätzt. Steht unter dem Namen „Büro, keine verkaufbaren Stunden“, zählt die Person mit 0 verkaufbaren Stunden; ihr Lohn bleibt in den Lohnkosten (Schalter beim Mitarbeiter). Beim **Geschäftsführer** steht unter dem Namen, woher seine Stunden kommen, etwa „aus Ihrer Angabe: 30 Std./Woche“. Fehlt die Angabe, steht dort ein gelber Hinweis; gerechnet wird dann mit 8 Std. pro Werktag. „Angeben“ bzw. „Ändern“ öffnet den Mitarbeiter direkt am Feld, eingetragen wird nur dort ([Lohn beim Mitarbeiter](mitarbeiter-lohn.md#produktive-stunden-des-geschäftsführers)). **Interne Stunden** sind Zeit, die kein Kunde bezahlt: aufräumen, Angebote schreiben, Fortbildung. Hat ein Mitarbeiter im laufenden Jahr schon mindestens 20 Stunden gebucht, rechnet das Programm seinen eigenen Anteil aus den Zeitbuchungen (Stunden auf internen Projekten geteilt durch alle gebuchten Stunden); unter den internen Stunden steht dann „aus Zeitbuchungen: 62,4 %“. Der Prozentwert oben gilt nur für Mitarbeiter mit weniger Buchungen; bei ihnen steht „Standard 5 %“ mit ≈. Für vergangene Jahre zählen immer die echten Zeitbuchungen.
 
 ## 4. Gewinn & Wagnis
 
@@ -47,7 +47,11 @@ Alle Werte werden beim Verlassen des Feldes oder mit Enter gespeichert, nicht be
 
 ## 5. Ergebnis
 
-Der Rechenweg Schritt für Schritt bis zum Verkaufspreis pro Stunde, darunter der Satz je Abteilung. „Auf alle Arbeitsgänge für … übernehmen“ trägt nach einer Rückfrage den Verkaufspreis plus Auf- oder Abschlag der Abteilung bei allen Arbeitsgängen für das gewählte Jahr ein. Ein schon eingetragener Satz für dieses Jahr wird überschrieben. Neue Angebote und Rechnungen rechnen mit dem neuen Satz, schon gespeicherte bleiben, wie sie sind. Ohne verkaufbare Stunden ist der Knopf gesperrt, der Grund steht daneben.
+Der Rechenweg Schritt für Schritt bis zum Verkaufspreis pro Stunde, darunter der Satz je Abteilung.
+
+**Ihre Sätze im Vergleich:** Je Arbeitsgang stehen der eingetragene Satz für das Jahr (oder „noch keiner“), der Vorschlag (Verkaufspreis plus Auf- oder Abschlag der Abteilung) und der Unterschied in Euro und Prozent. Zu niedrige Sätze stehen oben und sind gelb mit „zu niedrig“ markiert. Die Liste ändert nichts. Wie viele Sätze zu niedrig sind, steht auch rechts im Kasten „Stand“, „Sätze ansehen“ springt hierher.
+
+„Nur zu niedrige Sätze erhöhen“ trägt nach einer Rückfrage den Vorschlag nur dort ein, wo noch kein Satz steht oder er darunter liegt; höhere Sätze bleiben stehen. „Auf alle Arbeitsgänge für … übernehmen“ trägt nach einer Rückfrage den Verkaufspreis plus Auf- oder Abschlag der Abteilung bei allen Arbeitsgängen für das gewählte Jahr ein. Ein schon eingetragener Satz für dieses Jahr wird überschrieben. Neue Angebote und Rechnungen rechnen mit dem neuen Satz, schon gespeicherte bleiben, wie sie sind. Ohne verkaufbare Stunden ist der Knopf gesperrt, der Grund steht daneben.
 
 ## BWA vom Steuerberater
 

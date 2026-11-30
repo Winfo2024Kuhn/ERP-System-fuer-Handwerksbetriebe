@@ -101,6 +101,32 @@ fehlt, 400 = Eingabe ungültig.
    Die interne Quote wirkt nur im Modus `HOCHRECHNUNG`; rückwirkend kommen die internen Stunden
    aus den Zeitbuchungen.
 10. **Logs:** keine Beträge, keine Kontenzeilen, keine Namen in Logs. Nur IDs und Zähler.
+12. **Interner Anteil aus den Zeitbuchungen** (Modus `HOCHRECHNUNG`). Hat ein Mitarbeiter im
+    Jahr bis heute mindestens 20 Stunden Arbeit gebucht (produktive + interne Projektarten wie in
+    `VerrechnungslohnStundenBlock`, nur `BuchungsTyp.ARBEIT`), gilt sein eigener Anteil:
+    `anteilIntern = interne Stunden / (produktive + interne Stunden)`. Dann
+    `interneStunden = (Soll − Urlaub − Krankheit) × anteilIntern` (nicht unter 0),
+    `verkaeuflicheStunden = Soll − Urlaub − Krankheit − interneStunden`. Unter 20 Stunden gilt
+    wie bisher die eingestellte interne Quote auf das Soll. Ausnahmen: Geschäftsführer mit
+    Wochenangabe (Regel 11, intern = 0) und „nur Büro“ (0 verkaufbar) bleiben unverändert.
+    Neue Felder je `stundenzeilen[]`-Eintrag: `interneQuelle` (`ZEITBUCHUNGEN` | `STANDARD` |
+    `KEINE`; `KEINE` bei GF mit Wochenangabe und bei „nur Büro“) und `interneAnteilProzent`
+    (0–100, eine Nachkommastelle; bei `STANDARD` die eingestellte Quote, bei `KEINE` 0).
+    `interneIstDefault` ist nur bei `STANDARD` true. Im Modus `RUECKWIRKEND` ändert sich nichts
+    (dort kommen intern und verkaufbar ohnehin aus den Buchungen); `interneQuelle` ist dort
+    `ZEITBUCHUNGEN`. Umsetzung: `service/verrechnungslohn/InternerAnteil`.
+13. **Stundensatz-Vorschläge.** Das Ergebnis vergleicht für jeden aktiven Arbeitsgang den Satz,
+    der für `jahr` gilt, mit dem Vorschlag. „Gilt“ heißt wie im übrigen Programm
+    (`ZeitverwaltungController`): Satz des Jahres (jüngste ID), sonst der Satz des jüngsten
+    früheren Jahres, sonst der des frühesten späteren Jahres. Das Jahr, aus dem der Satz stammt,
+    steht in `satzAusJahr` (null, wenn es gar keinen gibt); `nurErhoehen` vergleicht mit demselben
+    geltenden Satz und schreibt bei Bedarf einen Satz für `jahr`. Verglichen wird mit dem Vorschlag (`verkaufspreisProStunde` + Aufschlag seiner Abteilung, auf
+    Cent gerundet) und markiert zu niedrige (`zuNiedrig`: kein Satz oder Satz < Vorschlag).
+    Sortierung: zu niedrige zuerst, darin größte Differenz zuerst, dann Bezeichnung. Kein
+    Vergleich, solange `verkaufspreisProStunde` 0 ist (Liste leer). Nur Anzeige; geschrieben wird
+    erst über „Übernehmen“ (auf Wunsch nur Erhöhungen, `nurErhoehen`). Bei mehreren Einträgen
+    eines Arbeitsgangs im Jahr gilt der jüngste. Umsetzung: `service/verrechnungslohn/ArbeitsgangSaetze`
+    mit `GeltenderSatz` (alle Sätze in einer Abfrage, beim Vergleich und beim Übernehmen).
 11. **Produktive Stunden des Geschäftsführers.** Der Geschäftsführer (`istGeschaeftsfuehrer`)
     bekommt einen kalkulatorischen Unternehmerlohn und hat meist kein Zeitkonto. Er gibt deshalb
     **im Mitarbeiter-Editor** (nicht im Rechner, nicht in der Zeiterfassung) an, wie viele Stunden
@@ -194,7 +220,18 @@ fehlt, 400 = Eingabe ungültig.
   "abteilungen": [ { "abteilungId": 2, "name": "Montage", "aufschlagEuro": 0.00 } ],
   "wagnisEuroProStunde": 0.00,
   "gewinnEuroProStunde": 13.19,
-  "verkaufspreisProStunde": 79.13
+  "verkaufspreisProStunde": 79.13,
+  // Regel 13: aktuelle Sätze der Arbeitsgänge für `jahr` gegen den Vorschlag
+  "satzVergleich": [ {
+      "arbeitsgangId": 4, "bezeichnung": "Montage", "abteilungId": 2, "abteilungName": "Montage",
+      "aktuellerSatz": 72.00,        // für `jahr` geltender Satz (Regel 13), null = gar keiner
+      "satzAusJahr": 2025,           // Jahr, aus dem aktuellerSatz stammt, null = gar keiner
+      "vorschlag": 83.63,            // verkaufspreisProStunde + Aufschlag der Abteilung
+      "differenzEuro": 11.63,        // vorschlag − aktuellerSatz (null, wenn aktuellerSatz null)
+      "differenzProzent": 16.2,      // bezogen auf aktuellerSatz, 1 Nachkommastelle
+      "zuNiedrig": true              // aktuellerSatz null oder < vorschlag
+  } ],
+  "anzahlZuNiedrig": 1
 }
 ```
 
@@ -240,6 +277,10 @@ eintragen.“, „Die Bezeichnung darf höchstens 120 Zeichen lang sein.“, „
 0 € sein.“, „Der Betrag darf höchstens 10.000.000 € sein.“, „Höchstens 100 Zusatzkosten je Jahr.“
 
 ### `POST /api/verrechnungslohn/uebernehmen`
+
+Body optional mit `"nurErhoehen": true` (Regel 13): Dann werden nur Arbeitsgänge geschrieben,
+deren Satz für das Jahr fehlt oder unter dem Vorschlag liegt; höhere Sätze bleiben stehen.
+Ohne das Feld (oder `false`) wie bisher alle Arbeitsgänge.
 
 Body: `{ "jahr": 2026 }`. Der Server rechnet mit den **gespeicherten** Einstellungen und schreibt
 `verkaufspreisProStunde + Aufschlag der Abteilung` auf alle Arbeitsgänge für das Jahr.

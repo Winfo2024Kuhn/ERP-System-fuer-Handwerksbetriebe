@@ -1,4 +1,4 @@
-import type { StundensatzErgebnis } from './stundensatzTypen';
+import type { SatzVergleichZeile, StundensatzErgebnis } from './stundensatzTypen';
 
 /**
  * Ergebnis wie vom Server, nur für Tests. Dummy-Daten (DSGVO): Max Mustermann.
@@ -17,7 +17,7 @@ export function testErgebnis(teil: Partial<StundensatzErgebnis> = {}): Stundensa
             mitarbeiterId: 3, name: 'Max Mustermann', istGeschaeftsfuehrer: false, sollstunden: 2080, urlaubsstunden: 240,
             krankheitsstunden: 80, interneStunden: 104, feiertagsstunden: 80, verkaeuflicheStunden: 1576,
             urlaubIstDefault: false, krankheitIstDefault: true, interneIstDefault: false, sollIstDefault: false, ausgeklammerteTage: 0, keineVerkaufbarenStunden: false,
-            produktiveStundenProWoche: null, stundenAusWochenangabe: false,
+            produktiveStundenProWoche: null, stundenAusWochenangabe: false, interneQuelle: 'ZEITBUCHUNGEN', interneAnteilProzent: 5.9,
         }],
         datenLuecken: [],
         gemeinkostenQuelle: 'BWA',
@@ -39,6 +39,17 @@ export function testErgebnis(teil: Partial<StundensatzErgebnis> = {}): Stundensa
         wagnisEuroProStunde: 1.02,
         gewinnEuroProStunde: 6.8,
         verkaufspreisProStunde: 41.84,
+        satzVergleich: [],
+        anzahlZuNiedrig: 0,
+        ...teil,
+    };
+}
+
+/** Eine Zeile des Satz-Vergleichs, nur für Tests. */
+export function testSatz(teil: Partial<SatzVergleichZeile> = {}): SatzVergleichZeile {
+    return {
+        arbeitsgangId: 4, bezeichnung: 'Schweißen', abteilungId: 2, abteilungName: 'Werkstatt',
+        aktuellerSatz: 40, satzAusJahr: 2026, vorschlag: 46.34, differenzEuro: 6.34, differenzProzent: 15.9, zuNiedrig: true,
         ...teil,
     };
 }

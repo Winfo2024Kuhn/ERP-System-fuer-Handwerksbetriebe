@@ -25,7 +25,10 @@ test('Finanzen: Kommawerte, Zahlpflicht, eigene Picker und Kassenmeldungen', asy
         if (path === '/api/buchhaltung/kassenbuch')
             body = { saldoStart: 400, saldoEnde: 400, summeEinnahmen: 0, summeAusgaben: 0, summePrivatentnahmen: 0, summePrivateinlagen: 0, bewegungen: [], letzterAbschluss: null, offeneBewegungen: 1 };
         if (path === '/api/buchhaltung/kasse/einstellung')
-            body = { mindestbestand: 0, ehegattengehaltAktiv: true, ehegattengehaltBetrag: 12.5, ehegattengehaltTag: 1 };
+            // Ehegattengehalt nach heutigem Vertrag: Person verknüpft, Betrag kommt von ihr.
+            body = { mindestbestand: 0, ehegattengehaltAktiv: true, ehegattengehaltBetrag: 603, ehegattengehaltTag: 1, ehegattengehaltMitarbeiterId: 7, ehegattengehaltMitarbeiterName: 'Erika Musterfrau' };
+        if (path === '/api/mitarbeiter')
+            body = [{ id: 7, vorname: 'Erika', nachname: 'Musterfrau', aktiv: true, monatslohnAktuell: 603 }];
         if (path.includes('/zaehlungen'))
             body = { rechnerischerBestand: 400 };
         if (path === '/api/lieferanten')

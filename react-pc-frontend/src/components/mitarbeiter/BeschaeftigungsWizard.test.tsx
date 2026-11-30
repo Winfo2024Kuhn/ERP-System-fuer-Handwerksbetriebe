@@ -34,4 +34,12 @@ describe('BeschaeftigungsWizard', () => {
         expect(screen.getByText('Minijobs zahlen pauschal Sozialversicherung, der Mitarbeiter zahlt selbst nichts ein.')).toBeVisible();
         expect(screen.queryByRole('alert')).toBeNull();
     });
+
+    it('nennt den Betrag nicht doppelt, wenn die Lohnart ihn schon zeigt', async () => {
+        const { rerender } = render(<ToastProvider><BeschaeftigungsWizard value={{ beschaeftigungsart: 'MINIJOB' }} onChange={() => {}} /></ToastProvider>);
+        expect(await screen.findByText(/Zurzeit 603,00\s€ im Monat\./)).toBeVisible();
+        rerender(<ToastProvider><BeschaeftigungsWizard value={{ beschaeftigungsart: 'MINIJOB' }} onChange={() => {}} grenzeZeigen={false} /></ToastProvider>);
+        expect(screen.getByText('Minijobs zahlen pauschal Sozialversicherung, der Mitarbeiter zahlt selbst nichts ein.')).toBeVisible();
+        expect(screen.queryByText(/Zurzeit/)).toBeNull();
+    });
 });

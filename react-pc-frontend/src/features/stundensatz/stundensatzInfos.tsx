@@ -29,8 +29,8 @@ export const ZusatzkostenInfo = () => (
 export const InterneStundenInfo = () => (
     <Info
         titel="Interne Stunden"
-        hintergrund="Dieser Anteil der Arbeitszeit wird von den verkaufbaren Stunden abgezogen. Das gilt für das laufende Jahr. Für vergangene Jahre zählen die echten Zeitbuchungen auf internen Projekten, der Wert hier wirkt dort nicht."
-        wirkung="Weniger verkaufbare Stunden heißt: Jede Stunde muss mehr kosten, damit alle Kosten gedeckt sind."
+        hintergrund="Hat ein Mitarbeiter im laufenden Jahr schon mindestens 20 Stunden gebucht, rechnet das Programm seinen eigenen Anteil: Stunden auf internen Projekten geteilt durch alle gebuchten Stunden. Der Prozentwert hier gilt nur für Mitarbeiter mit weniger Buchungen. Für vergangene Jahre zählen immer die echten Zeitbuchungen, der Wert hier wirkt dort nicht."
+        wirkung="Weniger verkaufbare Stunden heißt: Jede Stunde muss mehr kosten, damit alle Kosten gedeckt sind. Beim Geschäftsführer mit eigener Wochenangabe und bei reinen Bürokräften zieht das Programm keine internen Stunden ab."
     />
 );
 
@@ -72,5 +72,13 @@ export const PrivatanteilInfo = ({ className }: { className?: string }) => (
         titel="Privatanteil"
         hintergrund="Der Steuerberater bucht die private Nutzung von Firmenwagen und Telefon als Einnahme. Der Rechner zieht diesen Betrag von den Fahrzeug- bzw. Telefonkosten ab."
         wirkung="Gerechnet wird nur, was der Betrieb wirklich trägt. Die privaten Fahrten treiben den Stundensatz nicht hoch."
+    />
+);
+
+export const SatzVergleichInfo = () => (
+    <Info
+        titel="Ihre Sätze im Vergleich"
+        hintergrund="Der Vorschlag je Arbeitsgang ist der Verkaufspreis pro Stunde plus Auf- oder Abschlag seiner Abteilung. Daneben steht der Satz, der für das Jahr gerade eingetragen ist. Zu niedrig heißt: Es ist noch keiner eingetragen oder er liegt unter dem Vorschlag."
+        wirkung="Die Liste ändert nichts. Erst „Nur zu niedrige Sätze erhöhen“ oder „Auf alle Arbeitsgänge übernehmen“ trägt Sätze ein. Schon gespeicherte Angebote und Rechnungen behalten ihre Preise."
     />
 );

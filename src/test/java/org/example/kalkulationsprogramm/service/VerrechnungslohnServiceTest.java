@@ -142,8 +142,8 @@ class VerrechnungslohnServiceTest {
                 new GemeinkostenZusammenstellung(bwaQuelle, new VerrechnungslohnGemeinkostenBlock(anteilRepository,
                         belegRepository, belegKostenstellenAnteilRepository, kostenstelleRepository)),
                 einstellungen,
-                arbeitsgangRepository,
-                stundensatzRepository
+                new org.example.kalkulationsprogramm.service.verrechnungslohn.ArbeitsgangSaetze(
+                        arbeitsgangRepository, stundensatzRepository)
         );
 
         // Defaults: keine Personen, keine Anteile, keine Feiertage, kein BG-Satz.
@@ -425,8 +425,7 @@ class VerrechnungslohnServiceTest {
         vorhanden.setSatz(new BigDecimal("60.00"));
 
         when(arbeitsgangRepository.findAll()).thenReturn(List.of(ag));
-        when(stundensatzRepository.findTopByArbeitsgangIdAndJahrOrderByIdDesc(100L, 2026))
-                .thenReturn(Optional.of(vorhanden));
+        when(stundensatzRepository.findAll()).thenReturn(List.of(vorhanden));
         when(stundensatzRepository.save(any(ArbeitsgangStundensatz.class))).thenAnswer(inv -> inv.getArgument(0));
 
         mitErgebnis("80.00", Map.of()).uebernehmen(2026);
@@ -437,6 +436,42 @@ class VerrechnungslohnServiceTest {
         // gleicher Eintrag (gleiche ID), neuer Wert
         assertThat(saved.getId()).isEqualTo(999L);
         assertThat(saved.getSatz()).isEqualByComparingTo("80.00");
+    }
+
+    @Test
+    void berechneVergleichtDieSaetzeDerArbeitsgaenge() {
+        Arbeitsgang ag = new Arbeitsgang();
+        ag.setId(100L);
+        ag.setBeschreibung("Schweissen");
+        when(arbeitsgangRepository.findAll()).thenReturn(List.of(ag));
+        Mitarbeiter gf = mitarbeiter(5L, "Otto", "Mustermann");
+        gf.setBeschaeftigungsart(Beschaeftigungsart.GF_SV_FREI);
+        gf.setIstGeschaeftsfuehrer(true);
+        gf.setKalkulatorischerLohnMonat(new BigDecimal("5000.00"));
+        when(mitarbeiterRepository.findByAktivTrue()).thenReturn(List.of(gf));
+
+        VerrechnungslohnErgebnisDto dto = service.berechne(Year.now().getValue());
+
+        assertThat(dto.getSatzVergleich()).singleElement().satisfies(v -> {
+            assertThat(v.getVorschlag()).isEqualByComparingTo(dto.getVerkaufspreisProStunde());
+            assertThat(v.isZuNiedrig()).isTrue();
+        });
+        assertThat(dto.getAnzahlZuNiedrig()).isEqualTo(1);
+    }
+
+    @Test
+    void uebernehmenNurErhoehungenLaesstHoehereSaetzeStehen() {
+        Arbeitsgang ag = schweissenInAbteilung10();
+        ArbeitsgangStundensatz hoeher = new ArbeitsgangStundensatz();
+        hoeher.setArbeitsgang(ag);
+        hoeher.setJahr(2026);
+        hoeher.setSatz(new BigDecimal("95.00"));
+        when(stundensatzRepository.findAll()).thenReturn(List.of(hoeher));
+
+        UebernahmeErgebnisDto ergebnis = mitErgebnis("80.00", Map.of()).uebernehmen(2026, true);
+
+        assertThat(ergebnis.aktualisierteArbeitsgaenge()).isZero();
+        verify(stundensatzRepository, never()).save(any());
     }
 
     @Test

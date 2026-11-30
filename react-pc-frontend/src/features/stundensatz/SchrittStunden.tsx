@@ -2,7 +2,7 @@ import { GeschaetztMarke, SchrittKarte, TABELLEN_KOPF, ZAHL_ZELLE, ZahlKopf } fr
 import { ProduktiveStundenHinweis } from './ProduktiveStundenHinweis';
 import { ZahlFeld } from './ZahlFeld';
 import { InterneStundenInfo } from './stundensatzInfos';
-import { formatStunden, pluralWort } from './stundensatzFormat';
+import { formatProzent, formatStunden, pluralWort } from './stundensatzFormat';
 import type { StundenZeile, StundensatzErgebnis } from './stundensatzTypen';
 import type { useEinstellungen } from './useEinstellungen';
 
@@ -20,7 +20,12 @@ export function SchrittStunden({ ergebnis, einstellungen }: SchrittStundenProps)
                 info={<InterneStundenInfo />}
                 beschreibung={ergebnis.modus === 'RUECKWIRKEND'
                     ? `Für ${ergebnis.jahr} zählen die echten Zeitbuchungen auf internen Projekten.`
-                    : 'Werkstatt aufräumen, Angebote schreiben, Fortbildung: Zeit, die kein Kunde bezahlt.'}
+                    : (
+                        <>
+                            <span className="block">Werkstatt aufräumen, Angebote schreiben, Fortbildung: Zeit, die kein Kunde bezahlt.</span>
+                            <span className="block">Gilt nur für Mitarbeiter ohne genug Zeitbuchungen. Wer schon bucht, bekommt seinen eigenen Anteil.</span>
+                        </>
+                    )}
                 aktionen={(
                     <ZahlFeld
                         startWert={einstellungen.entwuerfe.interne}
@@ -109,8 +114,22 @@ function StundenReihe({ zeile: z, mitAusgeklammert }: { zeile: StundenZeile; mit
             {mitAusgeklammert && (
                 <td className={ZAHL_ZELLE}>{z.ausgeklammerteTage > 0 ? `${z.ausgeklammerteTage} ${pluralWort(z.ausgeklammerteTage, 'Tag', 'Tage')}` : '–'}</td>
             )}
-            <td className={ZAHL_ZELLE}><Wert stunden={z.interneStunden} geschaetzt={z.interneIstDefault} /></td>
+            <td className={ZAHL_ZELLE}>
+                <Wert stunden={z.interneStunden} geschaetzt={z.interneIstDefault} />
+                <InternHerkunft zeile={z} />
+            </td>
             <td className={`${ZAHL_ZELLE} font-medium text-slate-900`}>{formatStunden(z.verkaeuflicheStunden)}</td>
         </tr>
     );
+}
+
+/** Kleine Zeile unter den internen Stunden: eigener Anteil aus Zeitbuchungen oder eingestellte Quote. */
+function InternHerkunft({ zeile: z }: { zeile: StundenZeile }) {
+    if (z.interneQuelle === 'ZEITBUCHUNGEN') {
+        return <div className="whitespace-nowrap text-xs text-slate-500">aus Zeitbuchungen: {formatProzent(z.interneAnteilProzent)}</div>;
+    }
+    if (z.interneQuelle === 'STANDARD') {
+        return <div className="whitespace-nowrap text-xs text-amber-700">Standard {formatProzent(z.interneAnteilProzent)}</div>;
+    }
+    return null;
 }

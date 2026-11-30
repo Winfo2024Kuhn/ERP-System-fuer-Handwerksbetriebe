@@ -24,7 +24,12 @@ export interface BeschaeftigungsState {
  * Wizard fuer SV-relevante Felder. Statt Fachbegriffen ("Beschaeftigungsart",
  * "PV-Kinderlos-Zuschlag") fragen wir mit einfachen Ja/Nein-Fragen.
  */
-export function BeschaeftigungsWizard({ value, onChange }: { value: BeschaeftigungsState; onChange: (v: BeschaeftigungsState) => void }) {
+export function BeschaeftigungsWizard({ value, onChange, grenzeZeigen = true }: {
+    value: BeschaeftigungsState;
+    onChange: (v: BeschaeftigungsState) => void;
+    /** `false`, wenn die Lohnart-Karte darunter die Grenze schon nennt: Betrag nicht doppelt zeigen. */
+    grenzeZeigen?: boolean;
+}) {
     const [krankenkassen, setKrankenkassen] = useState<KrankenkasseOption[]>([]);
     const { zustand: grenzen } = useMinijobGrenzen();
     const aktuelleGrenze = grenzen.art === 'fertig' ? gueltigeGrenze(grenzen.grenzen, heuteIso())?.betragMonat ?? null : null;
@@ -56,7 +61,7 @@ export function BeschaeftigungsWizard({ value, onChange }: { value: Beschaeftigu
             {/* Frage 1: Minijob? */}
             <YesNoCard
                 question="Ist das ein Minijob (bis zur Minijob-Grenze)?"
-                hint={minijobFrageHinweis(aktuelleGrenze)}
+                hint={minijobFrageHinweis(grenzeZeigen ? aktuelleGrenze : null)}
                 yes={isMinijob}
                 onYes={() => setBeschaeftigungsart('MINIJOB')}
                 onNo={() => setBeschaeftigungsart(istChef ? (value.beschaeftigungsart ?? 'REGULAER') : 'REGULAER')}

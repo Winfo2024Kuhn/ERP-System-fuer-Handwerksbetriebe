@@ -43,6 +43,7 @@ export function loescheZusatzkosten(jahr: number, id: number): Promise<Stundensa
     return apiJson(`${BASIS}/${jahr}/zusatzkosten/${id}`, { method: 'DELETE' }, 'Die Kosten konnten nicht gelöscht werden.');
 }
 
-export function uebernehmeStundensatz(jahr: number): Promise<UebernahmeErgebnis> {
-    return apiJson(`${BASIS}/uebernehmen`, json('POST', { jahr }), 'Der Stundensatz konnte nicht übernommen werden.');
+/** `nurErhoehen` = nur fehlende und zu niedrige Sätze schreiben, höhere bleiben stehen. */
+export function uebernehmeStundensatz(jahr: number, nurErhoehen = false): Promise<UebernahmeErgebnis> {
+    return apiJson(`${BASIS}/uebernehmen`, json('POST', nurErhoehen ? { jahr, nurErhoehen } : { jahr }), 'Der Stundensatz konnte nicht übernommen werden.');
 }

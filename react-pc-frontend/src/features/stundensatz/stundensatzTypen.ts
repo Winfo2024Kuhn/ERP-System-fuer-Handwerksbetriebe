@@ -58,7 +58,16 @@ export interface StundenZeile {
     produktiveStundenProWoche: number | null;
     /** `true` = verkaufbare Stunden kommen aus der Wochenangabe (Regel 11). */
     stundenAusWochenangabe: boolean;
+    /**
+     * Woher der interne Anteil kommt (Regel 12): eigene Zeitbuchungen (ab 20 Std.),
+     * eingestellte Quote, oder gar keiner (Geschäftsführer mit Wochenangabe, nur Büro).
+     */
+    interneQuelle: InterneQuelle;
+    /** Interner Anteil in Prozent, eine Nachkommastelle; bei `KEINE` 0. */
+    interneAnteilProzent: number;
 }
+
+export type InterneQuelle = 'ZEITBUCHUNGEN' | 'STANDARD' | 'KEINE';
 
 export type LueckenArt =
     | 'ARBEITSZEITEN_FEHLEN'
@@ -142,6 +151,27 @@ export interface StundensatzErgebnis {
     wagnisEuroProStunde: number;
     gewinnEuroProStunde: number;
     verkaufspreisProStunde: number;
+    /** Regel 13: aktuelle Sätze der Arbeitsgänge gegen den Vorschlag, zu niedrige zuerst (Server sortiert). */
+    satzVergleich: SatzVergleichZeile[];
+    anzahlZuNiedrig: number;
+}
+
+/** Ein Arbeitsgang im Vergleich „aktueller Satz gegen Vorschlag“ (Regel 13). */
+export interface SatzVergleichZeile {
+    arbeitsgangId: number;
+    bezeichnung: string;
+    abteilungId: number | null;
+    abteilungName: string | null;
+    /** Satz für das Jahr; `null` = noch keiner. */
+    aktuellerSatz: number | null;
+    /** Jahr, aus dem der geltende Satz stammt (früheres Jahr möglich); `null` = es gibt keinen. */
+    satzAusJahr: number | null;
+    /** Verkaufspreis plus Aufschlag der Abteilung. */
+    vorschlag: number;
+    /** Vorschlag minus aktueller Satz; `null` ohne aktuellen Satz. */
+    differenzEuro: number | null;
+    differenzProzent: number | null;
+    zuNiedrig: boolean;
 }
 
 /** Body von `PUT /api/verrechnungslohn/{jahr}/einstellungen`. */

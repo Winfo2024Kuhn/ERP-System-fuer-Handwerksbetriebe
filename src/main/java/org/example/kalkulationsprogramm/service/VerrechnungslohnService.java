@@ -3,8 +3,6 @@ package org.example.kalkulationsprogramm.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.Abteilung;
-import org.example.kalkulationsprogramm.domain.Arbeitsgang;
-import org.example.kalkulationsprogramm.domain.ArbeitsgangStundensatz;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.StundensatzZusatzkosten;
 import org.example.kalkulationsprogramm.dto.Verrechnungslohn.UebernahmeErgebnisDto;
@@ -15,8 +13,7 @@ import org.example.kalkulationsprogramm.dto.Verrechnungslohn.VerrechnungslohnErg
 import org.example.kalkulationsprogramm.dto.Verrechnungslohn.VerrechnungslohnErgebnisDto.MitarbeiterStundenZeile;
 import org.example.kalkulationsprogramm.dto.Verrechnungslohn.VerrechnungslohnErgebnisDto.Modus;
 import org.example.kalkulationsprogramm.dto.Verrechnungslohn.VerrechnungslohnErgebnisDto.Zusatzkosten;
-import org.example.kalkulationsprogramm.repository.ArbeitsgangRepository;
-import org.example.kalkulationsprogramm.repository.ArbeitsgangStundensatzRepository;
+import org.example.kalkulationsprogramm.service.verrechnungslohn.ArbeitsgangSaetze;
 import org.example.kalkulationsprogramm.service.verrechnungslohn.GemeinkostenZusammenstellung;
 import org.example.kalkulationsprogramm.service.verrechnungslohn.MitarbeiterJahr;
 import org.example.kalkulationsprogramm.service.verrechnungslohn.MitarbeiterJahrLader;
@@ -60,8 +57,7 @@ public class VerrechnungslohnService {
     private final VerrechnungslohnStundenBlock stundenBlock;
     private final GemeinkostenZusammenstellung gemeinkosten;
     private final StundensatzEinstellungenService einstellungen;
-    private final ArbeitsgangRepository arbeitsgangRepository;
-    private final ArbeitsgangStundensatzRepository stundensatzRepository;
+    private final ArbeitsgangSaetze arbeitsgangSaetze;
 
     @Transactional(readOnly = true)
     public VerrechnungslohnErgebnisDto berechne(int jahr) {
@@ -100,6 +96,8 @@ public class VerrechnungslohnService {
         dto.setZusatzkostenGesamt(zusatz.setScale(2, RoundingMode.HALF_UP));
         rechneStundensatz(dto, stand, stunden);
         uebernimmEinstellungen(dto, stand);
+        dto.setSatzVergleich(arbeitsgangSaetze.vergleiche(jahr, dto.getVerkaufspreisProStunde(), aufschlaege(dto)));
+        dto.setAnzahlZuNiedrig((int) dto.getSatzVergleich().stream().filter(v -> v.isZuNiedrig()).count());
         return dto;
     }
 
@@ -142,6 +140,17 @@ public class VerrechnungslohnService {
      */
     @Transactional
     public UebernahmeErgebnisDto uebernehmen(Integer jahr) {
+        return uebernehmen(jahr, false);
+    }
+
+    /**
+     * Wie {@link #uebernehmen(Integer)}.
+     *
+     * @param nurErhoehen nur Arbeitsgänge ohne Satz oder mit Satz unter dem Vorschlag (Fachregel 13);
+     *                    höhere Sätze bleiben stehen
+     */
+    @Transactional
+    public UebernahmeErgebnisDto uebernehmen(Integer jahr, boolean nurErhoehen) {
         if (jahr == null || jahr < 2000 || jahr > 2100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bitte ein Jahr zwischen 2000 und 2100 angeben.");
         }
@@ -151,34 +160,17 @@ public class VerrechnungslohnService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Es gibt noch keine verkaufbaren Stunden für "
                     + jahr + ". Bitte zuerst Arbeitszeiten hinterlegen.");
         }
+        int aktualisiert = arbeitsgangSaetze.uebernimm(jahr, satz, aufschlaege(ergebnis), nurErhoehen);
+        log.info("[Stundensatz] {} Arbeitsgänge für {} aktualisiert (nur Erhöhungen: {})", aktualisiert, jahr, nurErhoehen);
+        return new UebernahmeErgebnisDto(aktualisiert, jahr, satz);
+    }
+
+    /** Abteilung-ID → Aufschlag in Euro je Stunde, wie im Ergebnis angezeigt. */
+    private static Map<Long, BigDecimal> aufschlaege(VerrechnungslohnErgebnisDto ergebnis) {
         Map<Long, BigDecimal> aufschlaege = new HashMap<>();
         for (AbteilungVorschlag a : ergebnis.getAbteilungen()) {
             aufschlaege.put(a.getAbteilungId(), a.getAufschlagEuro());
         }
-        int aktualisiert = 0;
-        for (Arbeitsgang ag : arbeitsgangRepository.findAll()) {
-            BigDecimal aufschlag = ag.getAbteilung() != null && ag.getAbteilung().getId() != null
-                    ? aufschlaege.getOrDefault(ag.getAbteilung().getId(), BigDecimal.ZERO)
-                    : BigDecimal.ZERO;
-            BigDecimal agSatz = satz.add(aufschlag).setScale(2, RoundingMode.HALF_UP);
-            if (agSatz.signum() <= 0) {
-                // Ein zu großer Abschlag darf keinen Null- oder negativen Satz schreiben;
-                // @Transactional rollt bereits geschriebene Sätze zurück.
-                String abteilung = ag.getAbteilung() != null ? ag.getAbteilung().getName() : "ohne Abteilung";
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Der Abschlag für die Abteilung \""
-                        + abteilung + "\" ist zu groß und würde einen Stundensatz von " + agSatz
-                        + " € ergeben. Bitte den Abschlag verringern.");
-            }
-            ArbeitsgangStundensatz eintrag = stundensatzRepository
-                    .findTopByArbeitsgangIdAndJahrOrderByIdDesc(ag.getId(), jahr)
-                    .orElseGet(ArbeitsgangStundensatz::new);
-            eintrag.setArbeitsgang(ag);
-            eintrag.setJahr(jahr);
-            eintrag.setSatz(agSatz);
-            stundensatzRepository.save(eintrag);
-            aktualisiert++;
-        }
-        log.info("[Stundensatz] {} Arbeitsgänge für {} aktualisiert", aktualisiert, jahr);
-        return new UebernahmeErgebnisDto(aktualisiert, jahr, satz);
+        return aufschlaege;
     }
 }

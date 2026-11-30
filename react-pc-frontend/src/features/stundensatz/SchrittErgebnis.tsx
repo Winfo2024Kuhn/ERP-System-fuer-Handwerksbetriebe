@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { CheckCircle2, Loader2 } from 'lucide-react';
+import { ArrowUpCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/utils';
+import { SatzVergleichKarte } from './SatzVergleichKarte';
 import { SchrittKarte, TABELLEN_KOPF, ZAHL_ZELLE, ZahlKopf } from './SchrittKarte';
 import { rechenweg, uebernehmenSperrgrund } from './rechenweg';
 import { UebernehmenInfo } from './stundensatzInfos';
@@ -52,21 +53,35 @@ export function SchrittErgebnis({ ergebnis }: { ergebnis: StundensatzErgebnis })
                 </SchrittKarte>
             )}
 
+            <SatzVergleichKarte ergebnis={ergebnis} />
         </div>
     );
 }
 
-/** „Auf alle Arbeitsgänge übernehmen“ mit Info und Sperrgrund; sitzt in der Fußleiste von Schritt 5. */
-export function UebernehmenAktion({ ergebnis }: { ergebnis: StundensatzErgebnis }) {
+/**
+ * Übernahme in der Fußleiste von Schritt 5: „Nur zu niedrige Sätze erhöhen“ (primär, nur wenn welche
+ * zu niedrig sind) und „Auf alle Arbeitsgänge übernehmen“. `onUebernommen` lädt den Vergleich neu.
+ */
+export function UebernehmenAktion({ ergebnis, onUebernommen }: { ergebnis: StundensatzErgebnis; onUebernommen?: () => void }) {
     const sperrgrund = uebernehmenSperrgrund(ergebnis);
-    const { uebernehmen, laeuft } = useUebernehmen(ergebnis);
+    const { uebernehmen, laeuft } = useUebernehmen(ergebnis, onUebernommen);
+    const gesperrt = !!sperrgrund || laeuft;
+    const symbol = (Ruhe: typeof CheckCircle2) => laeuft
+        ? <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />
+        : <Ruhe aria-hidden="true" className="h-4 w-4" />;
     return (
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3">
             {sperrgrund && <p className="max-w-md text-right text-sm text-amber-800">{sperrgrund}</p>}
-            <Button onClick={() => void uebernehmen()} disabled={!!sperrgrund || laeuft} title={sperrgrund ?? undefined}>
-                {laeuft ? <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" /> : <CheckCircle2 aria-hidden="true" className="h-4 w-4" />}
+            <Button variant="outline" onClick={() => void uebernehmen(false)} disabled={gesperrt} title={sperrgrund ?? undefined}>
+                {symbol(CheckCircle2)}
                 Auf alle Arbeitsgänge für {ergebnis.jahr} übernehmen
             </Button>
+            {ergebnis.anzahlZuNiedrig > 0 && (
+                <Button onClick={() => void uebernehmen(true)} disabled={gesperrt} title={sperrgrund ?? undefined}>
+                    {symbol(ArrowUpCircle)}
+                    Nur zu niedrige Sätze erhöhen
+                </Button>
+            )}
             <UebernehmenInfo />
         </div>
     );

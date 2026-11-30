@@ -60,6 +60,16 @@ public class VerrechnungslohnErgebnisDto {
         PRODUKTIVE_STUNDEN_FEHLEN
     }
 
+    /** Woher die internen Stunden einer Person kommen (Fachregel 12). */
+    public enum InterneQuelle {
+        /** Eigener Anteil aus den Zeitbuchungen (laufendes Jahr ab 20 gebuchten Stunden, rückwirkend immer). */
+        ZEITBUCHUNGEN,
+        /** Eingestellte interne Quote. */
+        STANDARD,
+        /** Keine internen Stunden: Geschäftsführer mit Wochenangabe oder „nur Büro“. */
+        KEINE
+    }
+
     private int jahr;
     private Modus modus;
 
@@ -92,6 +102,9 @@ public class VerrechnungslohnErgebnisDto {
     private BigDecimal wagnisEuroProStunde = BigDecimal.ZERO;
     private BigDecimal gewinnEuroProStunde = BigDecimal.ZERO;
     private BigDecimal verkaufspreisProStunde = BigDecimal.ZERO;
+    /** Fachregel 13: Satz je Arbeitsgang für das Jahr gegen den Vorschlag; leer ohne Verkaufspreis. */
+    private List<SatzVergleich> satzVergleich = new ArrayList<>();
+    private int anzahlZuNiedrig;
 
     @Getter
     @Setter
@@ -157,6 +170,10 @@ public class VerrechnungslohnErgebnisDto {
         private BigDecimal produktiveStundenProWoche;
         /** {@code true}, wenn die verkaufbaren Stunden aus der Wochenangabe gerechnet wurden (Fachregel 11). */
         private boolean stundenAusWochenangabe;
+        /** Fachregel 12: Herkunft der internen Stunden. */
+        private InterneQuelle interneQuelle = InterneQuelle.STANDARD;
+        /** Interner Anteil in Prozent (0–100, eine Nachkommastelle); bei {@code KEINE} 0. */
+        private BigDecimal interneAnteilProzent = BigDecimal.ZERO;
     }
 
     /** Welche BWA die laufenden Kosten liefert und wie hochgerechnet wurde (Fachregel 2). */
@@ -215,6 +232,31 @@ public class VerrechnungslohnErgebnisDto {
         private Long abteilungId;
         private String name;
         private BigDecimal aufschlagEuro = BigDecimal.ZERO;
+    }
+
+    /** Satz eines Arbeitsgangs gegen den Vorschlag (Fachregel 13). */
+    @Getter
+    @Setter
+    public static class SatzVergleich {
+        private Long arbeitsgangId;
+        private String bezeichnung;
+        private Long abteilungId;
+        private String abteilungName;
+        /**
+         * Satz, der für das Jahr gilt (wie im übrigen Programm: Satz des Jahres, sonst jüngstes
+         * früheres Jahr, sonst frühestes späteres); {@code null} = gar keiner.
+         */
+        private BigDecimal aktuellerSatz;
+        /** Jahr, aus dem {@code aktuellerSatz} stammt; {@code null} ohne Satz. */
+        private Integer satzAusJahr;
+        /** Verkaufspreis je Stunde + Aufschlag der Abteilung, auf Cent gerundet. */
+        private BigDecimal vorschlag;
+        /** vorschlag − aktuellerSatz; {@code null} ohne aktuellen Satz. */
+        private BigDecimal differenzEuro;
+        /** Differenz bezogen auf den aktuellen Satz, eine Nachkommastelle; {@code null} ohne Satz. */
+        private BigDecimal differenzProzent;
+        /** Kein Satz oder Satz unter dem Vorschlag. */
+        private boolean zuNiedrig;
     }
 
     @Getter

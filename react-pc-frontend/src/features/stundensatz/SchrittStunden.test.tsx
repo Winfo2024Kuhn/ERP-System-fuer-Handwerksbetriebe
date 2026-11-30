@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -96,6 +96,37 @@ describe('SchrittStunden', () => {
             ] }));
             expect(screen.queryByText(/Std\.\/Woche|fehlt noch/)).toBeNull();
             expect(screen.queryByRole('link')).toBeNull();
+        });
+    });
+
+    describe('Herkunft der internen Stunden', () => {
+        const zeile = (teil: Partial<StundenZeile>) => testErgebnis({ stundenzeilen: [{ ...testErgebnis().stundenzeilen[0], ...teil }] });
+        const zelle = () => screen.getByRole('cell', { name: /104/ });
+
+        it('nennt den eigenen Anteil aus den Zeitbuchungen, ohne Schätz-Markierung', () => {
+            zeichne(zeile({ interneQuelle: 'ZEITBUCHUNGEN', interneAnteilProzent: 62.4, interneIstDefault: false, krankheitIstDefault: false }));
+            expect(zelle()).toHaveTextContent('aus Zeitbuchungen: 62,4 %');
+            expect(zelle()).not.toHaveTextContent('≈');
+            expect(screen.queryByText('(geschätzt)')).toBeNull();
+        });
+
+        it('markiert die eingestellte Quote als geschätzt und nennt sie', () => {
+            zeichne(zeile({ interneQuelle: 'STANDARD', interneAnteilProzent: 5, interneIstDefault: true, krankheitIstDefault: false }));
+            expect(zelle()).toHaveTextContent('≈');
+            expect(zelle()).toHaveTextContent('Standard 5 %');
+            expect(within(zelle()).getByText('(geschätzt)')).toBeInTheDocument();
+        });
+
+        it('zeigt ohne interne Stunden keine Herkunft', () => {
+            zeichne(zeile({ interneQuelle: 'KEINE', interneAnteilProzent: 0, interneStunden: 0, interneIstDefault: false }));
+            const reihe = screen.getByRole('row', { name: /Max Mustermann/ });
+            expect(reihe).not.toHaveTextContent('aus Zeitbuchungen');
+            expect(reihe).not.toHaveTextContent('Standard');
+        });
+
+        it('sagt unter dem Prozentfeld, dass es nur ohne genug Zeitbuchungen gilt', () => {
+            zeichne(testErgebnis());
+            expect(screen.getByText('Gilt nur für Mitarbeiter ohne genug Zeitbuchungen. Wer schon bucht, bekommt seinen eigenen Anteil.')).toBeVisible();
         });
     });
 });

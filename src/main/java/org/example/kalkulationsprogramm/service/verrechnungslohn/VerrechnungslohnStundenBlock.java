@@ -34,6 +34,8 @@ import java.util.Set;
  * die Person keine Hinweise zu Zeitbuchungen oder Arbeitszeiten; Soll, Urlaub und Krankheit bleiben.
  * Hat der Geschäftsführer seine produktiven Stunden pro Woche angegeben, rechnet der Block damit
  * statt mit dem Zeitkonto und ohne interne Quote (Fachregel 11, {@link KalkulatorischesTagessoll}).
+ * Im laufenden Jahr gilt ab 20 gebuchten Stunden der eigene interne Anteil aus den Zeitbuchungen
+ * statt der eingestellten Quote (Fachregel 12, {@link InternerAnteil}).
  */
 @Component
 @RequiredArgsConstructor
@@ -129,6 +131,7 @@ public class VerrechnungslohnStundenBlock {
         if (nurBuero) {
             zeile.setVerkaeuflicheStunden(BigDecimal.ZERO.setScale(2));
             zeile.setStundenAusWochenangabe(false);
+            uebernimm(zeile, InternerAnteil.KEINE);
         }
         return zeile;
     }
@@ -136,38 +139,45 @@ public class VerrechnungslohnStundenBlock {
     /**
      * @param sollUrlaubKrank  [Jahressoll, Urlaubs-, Krankheitsstunden]
      * @param mitWochenangabe  Geschäftsführer mit produktiven Stunden pro Woche (Fachregel 11): keine
-     *                         interne Quote; rückwirkend nur ohne jede Zeitbuchung aus der Wochenangabe
+     *                         internen Stunden; rückwirkend nur ohne jede Zeitbuchung aus der Wochenangabe
      */
     private void verkaeuflich(MitarbeiterJahr mj, MitarbeiterStundenZeile zeile, BigDecimal[] sollUrlaubKrank,
                               BigDecimal interneQuote, boolean mitWochenangabe, List<DatenLuecke> luecken) {
-        if (mj.modus() == Modus.RUECKWIRKEND) {
-            Long id = mj.mitarbeiter().getId();
-            BigDecimal produktiv = nz(zeitbuchungRepository.sumStundenByMitarbeiterAndProjektArtAndZeitraum(
-                    id, mj.jahresStart().atStartOfDay(), mj.jahresEnde().plusDays(1).atStartOfDay(), PRODUKTIVE_PROJEKTARTEN));
-            BigDecimal interne = nz(zeitbuchungRepository.sumStundenByMitarbeiterAndProjektArtAndZeitraum(
-                    id, mj.jahresStart().atStartOfDay(), mj.jahresEnde().plusDays(1).atStartOfDay(), UNPRODUKTIVE_PROJEKTARTEN));
-            boolean ohneBuchungen = produktiv.signum() == 0 && interne.signum() == 0;
-            if (!(ohneBuchungen && mitWochenangabe)) {
-                if (ohneBuchungen) {
-                    luecken.add(mj.luecke(LueckenArt.ZEITBUCHUNGEN_FEHLEN, "Keine Zeitbuchungen in " + mj.jahr()
-                            + " - Mitarbeiter wird mit 0 verkäuflichen Stunden gerechnet"));
-                }
-                zeile.setInterneStunden(interne);
-                zeile.setVerkaeuflicheStunden(produktiv.setScale(2, RoundingMode.HALF_UP));
-                return;
+        Long id = mj.mitarbeiter().getId();
+        BigDecimal produktiv = nz(zeitbuchungRepository.sumStundenByMitarbeiterAndProjektArtAndZeitraum(
+                id, mj.jahresStart().atStartOfDay(), mj.jahresEnde().plusDays(1).atStartOfDay(), PRODUKTIVE_PROJEKTARTEN));
+        BigDecimal gebuchtIntern = nz(zeitbuchungRepository.sumStundenByMitarbeiterAndProjektArtAndZeitraum(
+                id, mj.jahresStart().atStartOfDay(), mj.jahresEnde().plusDays(1).atStartOfDay(), UNPRODUKTIVE_PROJEKTARTEN));
+        boolean ohneBuchungen = produktiv.signum() == 0 && gebuchtIntern.signum() == 0;
+        if (mj.modus() == Modus.RUECKWIRKEND && !(ohneBuchungen && mitWochenangabe)) {
+            if (ohneBuchungen) {
+                luecken.add(mj.luecke(LueckenArt.ZEITBUCHUNGEN_FEHLEN, "Keine Zeitbuchungen in " + mj.jahr()
+                        + " - Mitarbeiter wird mit 0 verkäuflichen Stunden gerechnet"));
             }
+            uebernimm(zeile, InternerAnteil.rueckwirkend(produktiv, gebuchtIntern));
+            zeile.setInterneStunden(gebuchtIntern);
+            zeile.setVerkaeuflicheStunden(produktiv.setScale(2, RoundingMode.HALF_UP));
+            return;
         }
-        BigDecimal interne = BigDecimal.ZERO;
-        if (mitWochenangabe) {
-            zeile.setStundenAusWochenangabe(true);
-        } else {
-            interne = sollUrlaubKrank[0].multiply(interneQuote).setScale(2, RoundingMode.HALF_UP);
-            zeile.setInterneIstDefault(true);
-        }
-        BigDecimal verkaeuflich = sollUrlaubKrank[0].subtract(sollUrlaubKrank[1]).subtract(sollUrlaubKrank[2])
-                .subtract(interne).max(BigDecimal.ZERO);
+        BigDecimal ohneAbwesenheit = sollUrlaubKrank[0].subtract(sollUrlaubKrank[1]).subtract(sollUrlaubKrank[2])
+                .max(BigDecimal.ZERO);
+        InternerAnteil anteil = mitWochenangabe ? InternerAnteil.KEINE
+                : InternerAnteil.hochrechnung(produktiv, gebuchtIntern, interneQuote);
+        zeile.setStundenAusWochenangabe(mitWochenangabe);
+        uebernimm(zeile, anteil);
+        // Fachregel 12: der eigene Anteil wirkt auf die Stunden nach Urlaub und Krankheit, die
+        // eingestellte Quote wie bisher auf das ganze Soll.
+        BigDecimal basis = anteil.standard() ? sollUrlaubKrank[0] : ohneAbwesenheit;
+        BigDecimal interne = basis.multiply(anteil.anteil()).setScale(2, RoundingMode.HALF_UP);
         zeile.setInterneStunden(interne);
-        zeile.setVerkaeuflicheStunden(verkaeuflich.setScale(2, RoundingMode.HALF_UP));
+        zeile.setVerkaeuflicheStunden(ohneAbwesenheit.subtract(interne).max(BigDecimal.ZERO)
+                .setScale(2, RoundingMode.HALF_UP));
+    }
+
+    private static void uebernimm(MitarbeiterStundenZeile zeile, InternerAnteil anteil) {
+        zeile.setInterneQuelle(anteil.quelle());
+        zeile.setInterneAnteilProzent(anteil.prozent());
+        zeile.setInterneIstDefault(anteil.standard());
     }
 
     private static DatenLuecke arbeitszeitenFehlen(MitarbeiterJahr mj) {

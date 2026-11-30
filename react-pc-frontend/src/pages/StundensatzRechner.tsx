@@ -42,10 +42,14 @@ export default function StundensatzRechner() {
                 <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
                     <div className="min-w-0 space-y-6">
                         <SchrittInhalt schritt={schritt} ergebnis={ergebnis} speichere={daten.speichere} neuLaden={daten.neuLaden} />
-                        <SchrittFuss schritt={schritt} onWechsel={wechsle} abschluss={<UebernehmenAktion ergebnis={ergebnis} />} />
+                        <SchrittFuss schritt={schritt} onWechsel={wechsle} abschluss={<UebernehmenAktion ergebnis={ergebnis} onUebernommen={daten.neuLaden} />} />
                     </div>
                     <aside aria-label="Zusammenfassung" className="lg:sticky lg:top-4">
-                        <StundensatzZusammenfassung ergebnis={ergebnis} rechnet={daten.speichert || daten.laedt} />
+                        <StundensatzZusammenfassung
+                            ergebnis={ergebnis}
+                            rechnet={daten.speichert || daten.laedt}
+                            onSaetzeAnsehen={schritt === 'ergebnis' ? undefined : () => wechsle('ergebnis')}
+                        />
                     </aside>
                 </div>
             )}

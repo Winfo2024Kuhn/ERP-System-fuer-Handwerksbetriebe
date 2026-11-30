@@ -100,7 +100,7 @@ class VerrechnungslohnControllerTest {
     void ohneCsrf403() throws Exception {
         mvc.perform(post("/api/verrechnungslohn/uebernehmen").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"jahr\":2026}")).andExpect(status().isForbidden());
-        verify(verrechnungslohnService, never()).uebernehmen(anyInt());
+        verify(verrechnungslohnService, never()).uebernehmen(anyInt(), org.mockito.ArgumentMatchers.anyBoolean());
     }
 
     @Test
@@ -188,7 +188,7 @@ class VerrechnungslohnControllerTest {
     @Test
     @WithMockUser(roles = "ADMIN")
     void uebernehmen() throws Exception {
-        when(verrechnungslohnService.uebernehmen(2026)).thenReturn(new UebernahmeErgebnisDto(14, 2026,
+        when(verrechnungslohnService.uebernehmen(2026, false)).thenReturn(new UebernahmeErgebnisDto(14, 2026,
                 new BigDecimal("79.13")));
 
         mvc.perform(post("/api/verrechnungslohn/uebernehmen").with(csrf()).contentType(MediaType.APPLICATION_JSON)
@@ -201,21 +201,34 @@ class VerrechnungslohnControllerTest {
 
     @Test
     @WithMockUser(roles = "ADMIN")
+    void uebernehmenNurErhoehungen() throws Exception {
+        when(verrechnungslohnService.uebernehmen(2026, true)).thenReturn(new UebernahmeErgebnisDto(3, 2026,
+                new BigDecimal("79.13")));
+
+        mvc.perform(post("/api/verrechnungslohn/uebernehmen").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"jahr\":2026,\"nurErhoehen\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aktualisierteArbeitsgaenge").value(3));
+        verify(verrechnungslohnService).uebernehmen(2026, true);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
     void uebernehmenMitUngueltigemJahrOderOhneStunden() throws Exception {
         for (String body : List.of("{\"jahr\":\"abc\"}", "{kaputt")) {
             mvc.perform(post("/api/verrechnungslohn/uebernehmen").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                     .content(body)).andExpect(status().isBadRequest());
         }
-        when(verrechnungslohnService.uebernehmen(2026)).thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST,
+        when(verrechnungslohnService.uebernehmen(2026, false)).thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "Es gibt noch keine verkaufbaren Stunden für 2026. Bitte zuerst Arbeitszeiten hinterlegen."));
         mvc.perform(post("/api/verrechnungslohn/uebernehmen").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"jahr\":2026}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(
                         "Es gibt noch keine verkaufbaren Stunden für 2026. Bitte zuerst Arbeitszeiten hinterlegen."));
-        verify(verrechnungslohnService, never()).uebernehmen(1999);
+        verify(verrechnungslohnService, never()).uebernehmen(1999, false);
         // Das Jahr selbst prüft der Service (VerrechnungslohnServiceTest); hier kommt es nur durch.
-        when(verrechnungslohnService.uebernehmen(1999)).thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST,
+        when(verrechnungslohnService.uebernehmen(1999, false)).thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "Bitte ein Jahr zwischen 2000 und 2100 angeben."));
         mvc.perform(post("/api/verrechnungslohn/uebernehmen").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"jahr\":1999}"))

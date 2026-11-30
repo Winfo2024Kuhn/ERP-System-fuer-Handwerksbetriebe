@@ -85,6 +85,6 @@ public class VerrechnungslohnController {
     /** Schreibt den mit den gespeicherten Einstellungen gerechneten Satz auf alle Arbeitsgänge. */
     @PostMapping("/uebernehmen")
     public UebernahmeErgebnisDto uebernehmen(@RequestBody VerrechnungslohnUebernehmenRequest req) {
-        return verrechnungslohnService.uebernehmen(req == null ? null : req.jahr());
+        return verrechnungslohnService.uebernehmen(req == null ? null : req.jahr(), req != null && req.nurErhoehungen());
     }
 }
