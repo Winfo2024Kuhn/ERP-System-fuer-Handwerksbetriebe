@@ -9,7 +9,10 @@ import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.Sachkonto;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.repository.KasseEinstellungRepository;
+import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
+import org.example.kalkulationsprogramm.service.kasse.EhegattengehaltKonfiguration;
+import org.example.kalkulationsprogramm.service.lohn.MitarbeiterMonatslohn;
 import org.example.kalkulationsprogramm.service.BelegService;
 import org.example.kalkulationsprogramm.service.KasseSaldoService;
 import org.example.kalkulationsprogramm.service.KasseShortcutService;
@@ -42,10 +45,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * MockMvc-Tests fuer den KasseShortcutController. Pruft Happy-Path,
  * Berechtigung, 409-Unterdeckung und Pflichtfeld-Validierung.
  *
- * DSGVO-Dummy: Empfaenger ist "Diana Mustermann".
+ * Ehegattengehalt: echte EhegattengehaltKonfiguration (Meldungen), Mitarbeiter und
+ * Monatslohn gemockt.
+ *
+ * DSGVO-Dummy: Empfaengerin ist "Erika Musterfrau".
  */
 @WebMvcTest(KasseShortcutController.class)
 @AutoConfigureMockMvc(addFilters = false)
+@org.springframework.context.annotation.Import(EhegattengehaltKonfiguration.class)
 class KasseShortcutControllerTest {
 
     @Autowired private MockMvc mockMvc;
@@ -56,6 +63,8 @@ class KasseShortcutControllerTest {
     @MockitoBean private KasseSaldoService kasseSaldoService;
     @MockitoBean private KasseEinstellungRepository kasseEinstellungRepository;
     @MockitoBean private SachkontoRepository sachkontoRepository;
+    @MockitoBean private MitarbeiterRepository mitarbeiterRepository;
+    @MockitoBean private MitarbeiterMonatslohn mitarbeiterMonatslohn;
 
     @AfterEach
     void cleanup() {
@@ -227,7 +236,7 @@ class KasseShortcutControllerTest {
         given(sachkontoRepository.findByNummer("4120")).willReturn(Optional.empty());
 
         String body = "{\"betrag\":500.00,\"datum\":\"2026-05-13\","
-                + "\"empfaengerName\":\"Diana Mustermann\"}";
+                + "\"empfaengerName\":\"Erika Musterfrau\"}";
         mockMvc.perform(post("/api/buchhaltung/kasse/lohn-zahlung")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
@@ -261,10 +270,16 @@ class KasseShortcutControllerTest {
                 .andExpect(status().isForbidden());
     }
 
-    @Test
-    @DisplayName("PUT /einstellung mit aktiver Automatik + allen Pflichtfeldern -> 200")
-    void putEinstellung_aktivVollstaendig_200() throws Exception {
-        mockAuth(true, true);
+    private Mitarbeiter erika() {
+        Mitarbeiter m = new Mitarbeiter();
+        m.setId(5L);
+        m.setVorname("Erika");
+        m.setNachname("Musterfrau");
+        return m;
+    }
+
+    /** Singleton, 4120 und Privateinlage-Konto vorhanden; Erika bekommt 603 EUR. */
+    private KasseEinstellung vollstaendigeKasse(Mitarbeiter erika) {
         KasseEinstellung k = new KasseEinstellung();
         k.setId(1L);
         given(kasseEinstellungRepository.findSingleton()).willReturn(Optional.of(k));
@@ -279,19 +294,163 @@ class KasseShortcutControllerTest {
         einlage.setBezeichnung("Privateinlage-Konto");
         given(sachkontoRepository.findByNummer("4120")).willReturn(Optional.of(lohn));
         given(sachkontoRepository.findById(11L)).willReturn(Optional.of(einlage));
+        given(mitarbeiterRepository.findById(5L)).willReturn(Optional.of(erika));
+        given(mitarbeiterMonatslohn.fuer(any(), any())).willReturn(Optional.of(new BigDecimal("603.00")));
+        given(mitarbeiterMonatslohn.aktuell(any())).willReturn(Optional.of(new BigDecimal("603.00")));
+        return k;
+    }
 
-        // Body OHNE sachkontoId/kostenstelleId — wird hart auf 4120 gebucht,
-        // keine Kostenstelle.
-        String body = "{\"mindestbestand\":50,\"ehegattengehaltAktiv\":true,"
-                + "\"ehegattengehaltBetrag\":500.00,\"ehegattengehaltTag\":1,"
-                + "\"privateinlageSachkontoId\":11,"
-                + "\"ehegattengehaltEmpfaengerName\":\"Diana Mustermann\"}";
+    private static final String AKTIV_MIT_ERIKA = "{\"mindestbestand\":50,\"ehegattengehaltAktiv\":true,"
+            + "\"ehegattengehaltTag\":1,\"privateinlageSachkontoId\":11,\"ehegattengehaltMitarbeiterId\":5}";
+
+    @Test
+    @DisplayName("PUT /einstellung mit aktiver Automatik + Person -> 200, Betrag kommt vom Mitarbeiter")
+    void putEinstellung_aktivVollstaendig_200() throws Exception {
+        mockAuth(true, true);
+        KasseEinstellung k = vollstaendigeKasse(erika());
+
         mockMvc.perform(put("/api/buchhaltung/kasse/einstellung")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+                        .content(AKTIV_MIT_ERIKA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ehegattengehaltAktiv").value(true))
-                .andExpect(jsonPath("$.ehegattengehaltEmpfaengerName").value("Diana Mustermann"));
+                .andExpect(jsonPath("$.ehegattengehaltMitarbeiterId").value(5))
+                .andExpect(jsonPath("$.ehegattengehaltMitarbeiterName").value("Erika Musterfrau"))
+                .andExpect(jsonPath("$.ehegattengehaltBetrag").value(603.00))
+                .andExpect(jsonPath("$.ehegattengehaltEmpfaengerName").doesNotExist());
+        org.assertj.core.api.Assertions.assertThat(k.getEhegattengehaltMitarbeiter().getId()).isEqualTo(5L);
+    }
+
+    @Test
+    @DisplayName("PUT /einstellung: alter Betrag im Request wird ignoriert")
+    void putEinstellung_alterBetragWirdIgnoriert() throws Exception {
+        mockAuth(true, true);
+        vollstaendigeKasse(erika());
+
+        mockMvc.perform(put("/api/buchhaltung/kasse/einstellung")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(AKTIV_MIT_ERIKA.replace("}", ",\"ehegattengehaltBetrag\":9999,"
+                                + "\"ehegattengehaltEmpfaengerName\":\"<script>alert(1)</script>\"}")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ehegattengehaltBetrag").value(603.00));
+    }
+
+    @Test
+    @DisplayName("PUT /einstellung aktiv ohne Person -> 400 mit Handwerker-Text")
+    void putEinstellung_ohnePerson_400() throws Exception {
+        mockAuth(true, true);
+        vollstaendigeKasse(erika());
+
+        mockMvc.perform(put("/api/buchhaltung/kasse/einstellung")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(AKTIV_MIT_ERIKA.replace(",\"ehegattengehaltMitarbeiterId\":5", "")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Ehegattengehalt: Bitte die Person wählen, die das Gehalt bekommt."));
+    }
+
+    @Test
+    @DisplayName("PUT /einstellung mit unbekannter oder ungueltiger Person -> 400")
+    void putEinstellung_unbekanntePerson_400() throws Exception {
+        mockAuth(true, true);
+        vollstaendigeKasse(erika());
+        for (String id : List.of("0", "-1", String.valueOf(Long.MAX_VALUE))) {
+            mockMvc.perform(put("/api/buchhaltung/kasse/einstellung")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(AKTIV_MIT_ERIKA.replace(":5}", ":" + id + "}")))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("Ehegattengehalt: Diese Person ist nicht (mehr) aktiv."));
+        }
+    }
+
+    @Test
+    @DisplayName("PUT /einstellung: Person ohne festen Monatslohn -> 400 mit Name")
+    void putEinstellung_ohneMonatslohn_400() throws Exception {
+        mockAuth(true, true);
+        vollstaendigeKasse(erika());
+        given(mitarbeiterMonatslohn.fuer(any(), any())).willReturn(Optional.empty());
+
+        mockMvc.perform(put("/api/buchhaltung/kasse/einstellung")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(AKTIV_MIT_ERIKA))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Ehegattengehalt: Bei Erika Musterfrau ist kein fester "
+                        + "Monatslohn hinterlegt. Bitte unter Mitarbeiter → Lohn eintragen."));
+    }
+
+    @Test
+    @DisplayName("PUT /einstellung: inaktive Person -> 400")
+    void putEinstellung_inaktivePerson_400() throws Exception {
+        mockAuth(true, true);
+        Mitarbeiter erika = erika();
+        erika.setAktiv(false);
+        vollstaendigeKasse(erika);
+
+        mockMvc.perform(put("/api/buchhaltung/kasse/einstellung")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(AKTIV_MIT_ERIKA))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Ehegattengehalt: Diese Person ist nicht (mehr) aktiv."));
+    }
+
+    @Test
+    @DisplayName("PUT /einstellung ohne Scan-Recht -> 403")
+    void putEinstellung_ohneRecht_403() throws Exception {
+        mockAuth(false, true);
+
+        mockMvc.perform(put("/api/buchhaltung/kasse/einstellung")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(AKTIV_MIT_ERIKA))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("GET /einstellung nennt Person und aktuellen Monatslohn")
+    void getEinstellung_mitPerson() throws Exception {
+        mockAuth(true, true);
+        KasseEinstellung k = vollstaendigeKasse(erika());
+        k.setEhegattengehaltAktiv(true);
+        k.setEhegattengehaltMitarbeiter(erika());
+
+        mockMvc.perform(get("/api/buchhaltung/kasse/einstellung"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ehegattengehaltMitarbeiterId").value(5))
+                .andExpect(jsonPath("$.ehegattengehaltMitarbeiterName").value("Erika Musterfrau"))
+                .andExpect(jsonPath("$.ehegattengehaltBetrag").value(603.00));
+    }
+
+    @Test
+    @DisplayName("GET /einstellung ohne Singleton liefert leere Ehegattengehalt-Felder")
+    void getEinstellung_ohneSingleton() throws Exception {
+        mockAuth(true, true);
+        given(kasseEinstellungRepository.findSingleton()).willReturn(Optional.empty());
+
+        mockMvc.perform(get("/api/buchhaltung/kasse/einstellung"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ehegattengehaltMitarbeiterId").doesNotExist())
+                .andExpect(jsonPath("$.ehegattengehaltBetrag").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("POST /lohn-zahlung: Quittung auf die gewaehlte Person, nicht auf den Freitext")
+    void lohnZahlung_nimmtGewaehltePerson() throws Exception {
+        mockAuth(true, true);
+        KasseEinstellung k = vollstaendigeKasse(erika());
+        k.setEhegattengehaltMitarbeiter(erika());
+        Beleg lohn = dummyBeleg(BelegKategorie.KASSE_AUSGABE);
+        given(kasseShortcutService.lohnZahlung(any(), any()))
+                .willReturn(new KasseShortcutService.LohnZahlungResult(null, lohn, new BigDecimal("50.00")));
+        given(belegService.toDto(any(Beleg.class))).willReturn(BelegDto.Response.builder().id(1L).build());
+
+        mockMvc.perform(post("/api/buchhaltung/kasse/lohn-zahlung")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"betrag\":603.00,\"datum\":\"2026-11-02\",\"empfaengerName\":\"'; DROP TABLE beleg; --\"}"))
+                .andExpect(status().isOk());
+
+        org.mockito.ArgumentCaptor<KasseShortcutService.LohnZahlungAuftrag> auftrag =
+                org.mockito.ArgumentCaptor.forClass(KasseShortcutService.LohnZahlungAuftrag.class);
+        org.mockito.Mockito.verify(kasseShortcutService).lohnZahlung(auftrag.capture(), any());
+        org.assertj.core.api.Assertions.assertThat(auftrag.getValue().empfaengerName()).isEqualTo("Erika Musterfrau");
+        org.assertj.core.api.Assertions.assertThat(auftrag.getValue().automatisch()).isFalse();
     }
 
     @Test

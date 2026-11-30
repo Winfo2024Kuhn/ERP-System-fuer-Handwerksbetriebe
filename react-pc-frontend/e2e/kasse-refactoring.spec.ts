@@ -118,7 +118,8 @@ const KASSE_EINSTELLUNG = {
     ehegattengehaltAktiv: false,
     ehegattengehaltBetrag: null,
     ehegattengehaltTag: null,
-    ehegattengehaltEmpfaengerName: null,
+    ehegattengehaltMitarbeiterId: null,
+    ehegattengehaltMitarbeiterName: null,
     privateinlageSachkontoId: null,
 };
 

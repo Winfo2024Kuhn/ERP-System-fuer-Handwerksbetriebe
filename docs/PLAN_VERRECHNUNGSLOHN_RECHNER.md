@@ -2,7 +2,10 @@
 
 Stand: Oktober 2026 (ursprünglicher Plan vom 2026-05-08)
 Branch: main
-Status: **Umgesetzt.** Bauabschnitte 1–3 inklusive „Übernehmen“ mit Aufschlag pro Abteilung sind gebaut und getestet. Dieses Dokument beschreibt den Ist-Stand; Abweichungen vom ursprünglichen Plan stehen am Ende.
+Status: **Umgesetzt, im November 2026 abgelöst.** Seit dem 28.11.2026 ersetzt die Seite `/stundensatz-rechner` den Dialog;
+die laufenden Kosten kommen bevorzugt aus der BWA, Stellschrauben werden je Jahr gespeichert, der Server rechnet beim
+Übernehmen selbst. Gültiger Vertrag und Fachregeln: [`stundensatz-rechner-api.md`](stundensatz-rechner-api.md). Lohn- und
+Stunden-Block unten gelten unverändert; Gemeinkosten-Block, Formel und Backend-Abschnitt sind dort aktualisiert.
 
 ## Ziel
 
@@ -89,9 +92,14 @@ Gestreckte Beträge werden im Fenster mit „gestreckt“ markiert. Es wird nich
 ### Verrechnungslohn
 
 ```
-Selbstkosten   = (Lohn + Gemeinkosten) ÷ Verkäufliche Stunden
-Verkaufspreis  = Selbstkosten × (1 + Gewinn-%)
+Selbstkosten   = (Lohn + laufende Kosten + Zusatzkosten) ÷ Verkäufliche Stunden
+Wagnis         = Selbstkosten × Wagnis-%
+Gewinn         = Selbstkosten × Gewinn-%
+Verkaufspreis  = Selbstkosten + Wagnis + Gewinn
 ```
+
+Laufende Kosten: aus der BWA (Summen- und Saldenliste), wenn es für das Jahr eine gibt, sonst aus dem
+Gemeinkosten-Block oben (Fachregeln 1 und 2 in `stundensatz-rechner-api.md`).
 
 Pro Abteilung kann der User dann noch +/− € draufschlagen (z.B. Schweißerei teurer, Schlosserei günstiger).
 
@@ -144,20 +152,21 @@ Hier rechnen wir das Jahr **hoch**:
 
 ### 2. Backend Rechner-Service ✅
 
-- `service/VerrechnungslohnService.java`
-  - `berechne(int jahr, Integer interneQuoteProzent)` → liefert `VerrechnungslohnErgebnisDto`
-  - intern: `berechneLohnZeile()`, `berechneStundenZeile()`, `berechneGemeinkosten()`, `uebernehmen()`
-- `controller/VerrechnungslohnController.java`
-  - `GET /api/verrechnungslohn?jahr=2026&internProzent=5` → Vorschau-Daten (`jahr` 2000–2100, `internProzent` optional 0–100)
-  - `POST /api/verrechnungslohn/uebernehmen` (nur Admins) – Body `{ jahr, basisSatz, abteilungAufschlaege: [{ abteilungId, aufschlagEuro }] }` → setzt `ArbeitsgangStundensatz` für **alle** Arbeitsgänge des Jahres (Basissatz + Aufschlag der Abteilung). Ergibt ein Satz ≤ 0 €, wird alles abgelehnt (HTTP 400). Antwort: `{ aktualisierteArbeitsgaenge, jahr }`.
-- `dto/Verrechnungslohn/VerrechnungslohnErgebnisDto.java` + `VerrechnungslohnUebernehmenRequest.java`
-  - Modus (`RUECKWIRKEND` / `HOCHRECHNUNG`), Lohnzeilen und Stundenzeilen pro MA, Kostenstellen, Abteilungen (Aufschlag-Vorschlag immer 0), Datenlücken
-  - Lohnsumme, Verkäufliche Stunden, Gemeinkosten gesamt, Selbstkosten pro Stunde, interne Quote
+Stand 28.11.2026 (aufgeteilt, je Klasse eine Zuständigkeit):
+- `service/VerrechnungslohnService.java` – nur noch Orchestrator: `berechne(int jahr)` (mit den gespeicherten Einstellungen) und `uebernehmen(int jahr)`.
+- `service/verrechnungslohn/`: `MitarbeiterJahrLader` (aktive Menschen, Vertragsversionen, Krankengeld-Tage), `VerrechnungslohnLohnBlock`, `VerrechnungslohnStundenBlock`, `VerrechnungslohnGemeinkostenBlock` (Belege, Rechenlogik unverändert), `BwaGemeinkostenQuelle` (Jahreswert aus der BWA), `GemeinkostenZusammenstellung` (BWA oder Belege, eigene Beträge), `StundensatzEinstellungenService` und `StundensatzZusatzkostenService` (Speichern je Jahr).
+- `controller/VerrechnungslohnController.java` – Endpunkte siehe `stundensatz-rechner-api.md`. Alles nur für Admins, auch lesend.
+- `dto/Verrechnungslohn/VerrechnungslohnErgebnisDto.java` – das frühere Feld `kostenstellen` und der Parameter `internProzent` entfallen; dazu kamen `gemeinkostenQuelle`, `bwaStand`, `gemeinkostenZeilen`, `belegeVergleichSumme`, `zusatzkosten`, `einstellungen`, Wagnis/Gewinn/Verkaufspreis je Stunde und `DatenLuecke.art`.
   - Default-Flags pro Wert (`…IstDefault`, für UI-Anzeige „≈“) und Quelle des Bruttos (`LOHNABRECHNUNG`, `KALKULATORISCH`, `STUNDENLOHN_HOCHRECHNUNG`, `STAMMSTUNDENLOHN`)
 
-### 3. Frontend Rechner-Dialog ✅
+### 3. Frontend Rechner-Dialog ✅ (seit 28.11.2026 ersetzt)
 
-`components/VerrechnungslohnRechnerDialog.tsx`, geöffnet über den Knopf „Was muss meine Stunde kosten?“ auf der Seite Arbeitsgänge. Untertitel: „Lohnkosten + Gemeinkosten ÷ verkaufbare Stunden = dein Mindest-Stundensatz.“
+> **Abgelöst:** Den Dialog gibt es nicht mehr (Datei, Vitest-Test und E2E `verrechnungslohn-langzeitfall.spec.ts`
+> sind gelöscht). An seine Stelle tritt die Seite `/stundensatz-rechner` (`pages/StundensatzRechner.tsx`,
+> Teile in `features/stundensatz/`, Aufbau in `FRONTEND_UI.md` unter „Stundensatz-Rechner und BWA“). Werte werden
+> dort je Jahr gespeichert. Der Text unten beschreibt den früheren Stand.
+
+Früher: `components/VerrechnungslohnRechnerDialog.tsx`, geöffnet über den Knopf „Was muss meine Stunde kosten?“ auf der Seite Arbeitsgänge. Untertitel: „Lohnkosten + Gemeinkosten ÷ verkaufbare Stunden = dein Mindest-Stundensatz.“
 
 - **Oben:** „Welches Jahr?“, Modus-Anzeige, bei Schätzung das Feld „Interne Stunden?“ mit „Neu rechnen“, ggf. Hinweis auf fehlende Daten
 - **Block 1 – Meine Leute (Lohnkosten pro Jahr)** (aufklappbar, default zugeklappt): Tabelle pro MA mit Brutto/Jahr, AG-SV, BG, Sachbezug, Gesamtkosten → Gesamtkosten überschreibbar
@@ -167,7 +176,7 @@ Hier rechnen wir das Jahr **hoch**:
 - **Aufschlag/Abschlag pro Abteilung**: ein €-Feld je Abteilung (auch negativ) mit Endpreis
 - **Knopf** „Auf alle Arbeitsgänge für 2026 übernehmen“ → Rückfrage „Es werden alle Arbeitsgang-Stundensätze für 2026 überschrieben. Fortfahren?“ mit „Ja, überschreiben“
 
-Überschriebene Werte gelten nur im offenen Fenster und werden nicht gespeichert.
+Überschriebene Werte galten nur im offenen Fenster und wurden nicht gespeichert (heute je Jahr gespeichert).
 
 ## Status-Checkliste
 
@@ -177,7 +186,7 @@ Hier rechnen wir das Jahr **hoch**:
 - [x] Bauabschnitt 2 Backend (VerrechnungslohnService + Controller + DTO)
 - [x] Bauabschnitt 3 Frontend (Rechner-Dialog auf der Seite Arbeitsgänge)
 - [x] Globaler Übernehmen-Endpoint mit Per-Abteilung-Override
-- [x] Tests: `VerrechnungslohnServiceTest`, `VerrechnungslohnControllerTest`, `MitarbeiterServiceGeschaeftsfuehrerTest`, `VerrechnungslohnRechnerDialog.test.tsx`, E2E `e2e/verrechnungslohn-langzeitfall.spec.ts`
+- [x] Tests: `VerrechnungslohnServiceTest`, `VerrechnungslohnControllerTest`, `MitarbeiterServiceGeschaeftsfuehrerTest`; Oberfläche heute `pages/StundensatzRechner.test.tsx`, Tests in `features/stundensatz/` und E2E `e2e/stundensatz-rechner.spec.ts` (früher `VerrechnungslohnRechnerDialog.test.tsx`, `e2e/verrechnungslohn-langzeitfall.spec.ts`)
 - [x] Später ergänzt: Belege als Gemeinkosten, Langzeitkrankmeldung herausrechnen, historische Zeitkonto-Versionen
 
 ## Entscheidungen (früher „Offene Punkte“)
@@ -185,7 +194,7 @@ Hier rechnen wir das Jahr **hoch**:
 - Krankheitstage-Default: **8 Tage** – nur wenn keine Krankheitsstunden gebucht sind.
 - Interne-Stunden-Default: **5 %**, im Fenster änderbar (wirkt nur bei der Schätzung).
 - Bundesland Feiertage: fest **Bayern (BY)**; `Firmeninformation` hat kein Bundesland-Feld.
-- Pro-Abteilung-Aufschläge werden **nicht** gespeichert, sondern jedes Mal frisch eingegeben (kein Feld `Abteilung.verrechnungslohnAufschlag`).
+- Pro-Abteilung-Aufschläge wurden im Dialog **nicht** gespeichert. Seit 28.11.2026 speichert der Rechner sie je Jahr (`StundensatzAbteilungAufschlag`, siehe `stundensatz-rechner-api.md`).
 - „Übernehmen“ überschreibt bestehende Sätze für das Jahr – mit Bestätigungs-Dialog, nur für Admins, in einer Transaktion. Ein Backup/Audit-Eintrag wird **nicht** geschrieben.
 
 ## Abweichungen vom ursprünglichen Plan

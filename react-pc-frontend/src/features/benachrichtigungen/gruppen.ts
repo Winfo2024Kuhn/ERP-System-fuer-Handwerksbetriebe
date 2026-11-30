@@ -103,8 +103,10 @@ export const GRUPPEN: BenachrichtigungsGruppe[] = [
         icon: Wallet,
         accentText: 'text-orange-600',
         accentBg: 'bg-orange-50',
-        types: ['EINGANG_FAELLIG', 'AUSGANG_UEBERFAELLIG', 'RECHNUNGEN'],
-        recentTypes: ['EINGANG_FAELLIG', 'AUSGANG_UEBERFAELLIG', 'RECHNUNG'],
+        // EHEGATTENGEHALT_FEHLT: ein Monat ohne Ehegattengehalt-Buchung – das
+        // Finanzamt erkennt das Gehalt nur an, wenn es jeden Monat gezahlt wird.
+        types: ['EINGANG_FAELLIG', 'AUSGANG_UEBERFAELLIG', 'RECHNUNGEN', 'EHEGATTENGEHALT_FEHLT'],
+        recentTypes: ['EINGANG_FAELLIG', 'AUSGANG_UEBERFAELLIG', 'RECHNUNG', 'EHEGATTENGEHALT_FEHLT'],
     },
     {
         id: 'termine',
@@ -167,6 +169,7 @@ export const EINTRAG_FARBEN: Record<string, string> = {
     MONATSABSCHLUSS: 'text-rose-600',
     SPRACHNACHRICHT: 'text-amber-600',
     VERPASSTER_ANRUF: 'text-red-600',
+    EHEGATTENGEHALT_FEHLT: 'text-amber-600',
 };
 
 export const EINTRAG_ICONS: Record<string, IconKomponente> = {
@@ -188,6 +191,7 @@ export const EINTRAG_ICONS: Record<string, IconKomponente> = {
     MONATSABSCHLUSS: CalendarCheck,
     SPRACHNACHRICHT: Voicemail,
     VERPASSTER_ANRUF: PhoneMissed,
+    EHEGATTENGEHALT_FEHLT: Wallet,
 };
 
 /** Eine Kategorie, von der der Server mehr meldet, als er Einträge mitschickt. */

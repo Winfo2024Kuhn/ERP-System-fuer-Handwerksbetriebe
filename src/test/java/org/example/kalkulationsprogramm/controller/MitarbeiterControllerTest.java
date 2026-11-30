@@ -113,7 +113,7 @@ class MitarbeiterControllerTest {
         @DisplayName("Erstellt Mitarbeiter und gibt 200 zurück")
         void erstelltMitarbeiterErfolgreich() throws Exception {
             MitarbeiterDto result = buildMitarbeiterDto(1L, "Max", "Muster");
-            given(service.save(isNull(), any(MitarbeiterErstellenDto.class))).willReturn(result);
+            given(service.save(isNull(), any(MitarbeiterErstellenDto.class), anyBoolean())).willReturn(result);
 
             MitarbeiterErstellenDto dto = new MitarbeiterErstellenDto();
             dto.setVorname("Max");
@@ -132,7 +132,7 @@ class MitarbeiterControllerTest {
         void sqlInjectionImVornameWirdIgnoriert() throws Exception {
             String sqlInject = "'; DROP TABLE mitarbeiter; --";
             MitarbeiterDto result = buildMitarbeiterDto(1L, sqlInject, "Test");
-            given(service.save(isNull(), any(MitarbeiterErstellenDto.class))).willReturn(result);
+            given(service.save(isNull(), any(MitarbeiterErstellenDto.class), anyBoolean())).willReturn(result);
 
             MitarbeiterErstellenDto dto = new MitarbeiterErstellenDto();
             dto.setVorname(sqlInject);
@@ -149,7 +149,7 @@ class MitarbeiterControllerTest {
         void xssImNamenWirdIgnoriert() throws Exception {
             String xss = "<script>alert('XSS')</script>";
             MitarbeiterDto result = buildMitarbeiterDto(1L, xss, "Test");
-            given(service.save(isNull(), any(MitarbeiterErstellenDto.class))).willReturn(result);
+            given(service.save(isNull(), any(MitarbeiterErstellenDto.class), anyBoolean())).willReturn(result);
 
             MitarbeiterErstellenDto dto = new MitarbeiterErstellenDto();
             dto.setVorname(xss);
@@ -166,7 +166,7 @@ class MitarbeiterControllerTest {
         void ueberlangerVornameWirdAkzeptiert() throws Exception {
             String lang = "A".repeat(10001);
             MitarbeiterDto result = buildMitarbeiterDto(1L, lang, "Test");
-            given(service.save(isNull(), any(MitarbeiterErstellenDto.class))).willReturn(result);
+            given(service.save(isNull(), any(MitarbeiterErstellenDto.class), anyBoolean())).willReturn(result);
 
             MitarbeiterErstellenDto dto = new MitarbeiterErstellenDto();
             dto.setVorname(lang);
@@ -196,7 +196,7 @@ class MitarbeiterControllerTest {
         @DisplayName("Aktualisiert Mitarbeiter erfolgreich")
         void aktualisiertMitarbeiterErfolgreich() throws Exception {
             MitarbeiterDto result = buildMitarbeiterDto(1L, "Max", "Müller");
-            given(service.save(eq(1L), any(MitarbeiterErstellenDto.class))).willReturn(result);
+            given(service.save(eq(1L), any(MitarbeiterErstellenDto.class), anyBoolean())).willReturn(result);
 
             MitarbeiterErstellenDto dto = new MitarbeiterErstellenDto();
             dto.setVorname("Max");
@@ -402,6 +402,71 @@ class MitarbeiterControllerTest {
                     .andExpect(status().isOk());
             mockMvc.perform(get("/api/mitarbeiter/1/qr-code"))
                     .andExpect(status().isForbidden());
+        }
+    }
+
+    @Nested
+    @DisplayName("Lohndaten nur für Admins")
+    class Lohndaten {
+
+        private MitarbeiterDto mitLohn() {
+            MitarbeiterDto dto = buildMitarbeiterDto(1L, "Max", "Mustermann");
+            dto.setStundenlohn(new java.math.BigDecimal("18.50"));
+            dto.setFesterMonatslohn(new java.math.BigDecimal("603.00"));
+            dto.setMonatslohnAktuell(new java.math.BigDecimal("603.00"));
+            dto.setKalkulatorischerLohnMonat(new java.math.BigDecimal("5000.00"));
+            dto.setGeldwertVorteilMonat(new java.math.BigDecimal("300.00"));
+            dto.setProduktiveStundenProWoche(new java.math.BigDecimal("30.00"));
+            dto.setLohnart("MONATSLOHN");
+            return dto;
+        }
+
+        @Test
+        @DisplayName("Nicht-Admins bekommen keine Lohnbeträge (Liste, Einzelansicht, Speichern, Handy)")
+        void nichtAdminSiehtKeinenLohn() throws Exception {
+            var benutzer = anmeldung(false);
+            given(service.list()).willReturn(List.of(mitLohn()));
+            given(service.findById(1L)).willReturn(Optional.of(mitLohn()));
+            given(service.findByToken("abc123")).willReturn(Optional.of(mitLohn()));
+            given(service.save(eq(1L), any(MitarbeiterErstellenDto.class), anyBoolean())).willReturn(mitLohn());
+
+            for (var anfrage : List.of(get("/api/mitarbeiter").principal(benutzer),
+                    get("/api/mitarbeiter/1").principal(benutzer))) {
+                mockMvc.perform(anfrage).andExpect(status().isOk())
+                        .andExpect(jsonPath("$..stundenlohn").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.nullValue())))
+                        .andExpect(jsonPath("$..festerMonatslohn").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.nullValue())))
+                        .andExpect(jsonPath("$..monatslohnAktuell").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.nullValue())))
+                        .andExpect(jsonPath("$..kalkulatorischerLohnMonat").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.nullValue())))
+                        .andExpect(jsonPath("$..geldwertVorteilMonat").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.nullValue())))
+                        .andExpect(jsonPath("$..produktiveStundenProWoche").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.nullValue())))
+                        .andExpect(jsonPath("$..vorname").value(org.hamcrest.Matchers.hasItem("Max")));
+            }
+            mockMvc.perform(put("/api/mitarbeiter/1").principal(benutzer).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"vorname\":\"Max\",\"nachname\":\"Mustermann\",\"stundenlohn\":99}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.stundenlohn").doesNotExist());
+            org.mockito.Mockito.verify(service).save(eq(1L), any(MitarbeiterErstellenDto.class), eq(false));
+            mockMvc.perform(get("/api/mitarbeiter/by-token/abc123"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.stundenlohn").doesNotExist())
+                    .andExpect(jsonPath("$.monatslohnAktuell").doesNotExist());
+        }
+
+        @Test
+        @DisplayName("Admins sehen und speichern die Lohnfelder")
+        void adminSiehtLohn() throws Exception {
+            var admin = anmeldung(true);
+            given(service.findById(1L)).willReturn(Optional.of(mitLohn()));
+            given(service.save(eq(1L), any(MitarbeiterErstellenDto.class), anyBoolean())).willReturn(mitLohn());
+
+            mockMvc.perform(get("/api/mitarbeiter/1").principal(admin))
+                    .andExpect(jsonPath("$.stundenlohn").value(18.50))
+                    .andExpect(jsonPath("$.kalkulatorischerLohnMonat").value(5000.00))
+                    .andExpect(jsonPath("$.produktiveStundenProWoche").value(30.00));
+            mockMvc.perform(put("/api/mitarbeiter/1").principal(admin).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"vorname\":\"Max\",\"nachname\":\"Mustermann\"}"))
+                    .andExpect(status().isOk());
+            org.mockito.Mockito.verify(service).save(eq(1L), any(MitarbeiterErstellenDto.class), eq(true));
         }
     }
 

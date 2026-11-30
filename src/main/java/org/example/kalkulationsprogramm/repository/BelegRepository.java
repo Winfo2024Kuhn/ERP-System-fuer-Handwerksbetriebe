@@ -14,6 +14,10 @@ import java.util.List;
 
 public interface BelegRepository extends JpaRepository<Beleg, Long> {
 
+    /** Gibt es im Zeitraum einen Beleg dieser Kategorie auf dem Sachkonto (z. B. Lohn aus der Kasse)? */
+    boolean existsByBelegKategorieAndSachkonto_NummerAndBelegDatumBetween(BelegKategorie kategorie, String sachkontoNummer,
+            LocalDate von, LocalDate bis);
+
     List<Beleg> findByStatusOrderByUploadDatumDesc(BelegStatus status);
 
     @Query("SELECT b FROM Beleg b WHERE b.status = :status AND b.belegKategorie = :kategorie "

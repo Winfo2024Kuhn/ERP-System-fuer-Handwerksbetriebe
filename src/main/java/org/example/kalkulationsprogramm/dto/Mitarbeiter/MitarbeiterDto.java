@@ -42,4 +42,13 @@ public class MitarbeiterDto {
     private Boolean istGeschaeftsfuehrer;
     private BigDecimal kalkulatorischerLohnMonat;
     private BigDecimal geldwertVorteilMonat;
+
+    // Lohnart (V452). monatslohnAktuell nur in der Antwort: wirksamer Monatslohn im laufenden
+    // Monat (MONATSLOHN -> festerMonatslohn, MINIJOB_GRENZE -> Grenze des Monats, sonst null).
+    private String lohnart;
+    private BigDecimal festerMonatslohn;
+    private Boolean keineVerkaufbarenStunden;
+    private BigDecimal monatslohnAktuell;
+    /** Nur beim Geschäftsführer: produktive Stunden pro Woche (0–80), sonst null (V453). */
+    private BigDecimal produktiveStundenProWoche;
 }

@@ -12,7 +12,7 @@ import { SupplierSelectModal } from "./SupplierSelectModal";
 import { KategorieAuswahlFeld } from "./artikel/KategorieAuswahlFeld";
 import { useToast } from './ui/toast';
 import { InfoButton } from './ui/info-button';
-import { parseDecimal } from './verrechnungslohnFormat';
+import { parseDecimal } from '../lib/dezimalZahl';
 import { formatDecimalInput } from '../lib/numberInput';
 import { leseFehlermeldung } from '../lib/apiFehler';
 import { ARTIKEL_DOKUMENT_TYPEN, type Artikel, type ArtikelDokumentTyp } from '../types';

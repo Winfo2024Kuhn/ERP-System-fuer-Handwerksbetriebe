@@ -1,196 +1,85 @@
 package org.example.kalkulationsprogramm.service;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.kalkulationsprogramm.domain.BwaHerkunft;
 import org.example.kalkulationsprogramm.domain.BwaTyp;
 import org.example.kalkulationsprogramm.domain.BwaUpload;
 import org.example.kalkulationsprogramm.repository.BwaUploadRepository;
-import org.example.kalkulationsprogramm.util.KiGeldbetrag;
-import org.springframework.beans.factory.annotation.Value;
+import org.example.kalkulationsprogramm.service.bwa.BwaDateiZugriff;
+import org.example.kalkulationsprogramm.service.bwa.BwaLeseService;
 import org.springframework.stereotype.Service;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 /**
- * Legt eine BWA aus einer Steuerberater-Mail ab: Monat und Gemeinkosten per KI lesen
- * und als {@link BwaUpload} speichern. Die PDF bleibt der Mail-Anhang selbst.
+ * Legt eine BWA aus einer Steuerberater-Mail ab. Gelesen wird über {@link BwaLeseService}: erst
+ * lokal auf dem eigenen Server, eine KI nur mit ausdrücklicher Zustimmung
+ * ({@code KiFunktion.BWA_AUSLESEN}). Die PDF bleibt der Mail-Anhang selbst. Ins Log kommen nur
+ * IDs, keine Beträge.
  */
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class SteuerberaterBwaAblage {
 
-    private static final String BWA_PROMPT = """
-            Analysiere dieses PDF. Es handelt sich um eine BWA (Betriebswirtschaftliche Auswertung).
-            Extrahiere folgende Daten als JSON. Alle Betraege als reine Zahl in Euro,
-            Punkt als Dezimaltrenner, ohne Tausenderpunkte und ohne Waehrungszeichen.
-            Wenn ein Wert in der BWA nicht vorkommt, gib null zurueck (nicht 0).
-            {
-                "monat": 1-12,
-                "jahr": YYYY,
-                "gesamtkosten": Summe aller Kosten des Monats,
-                "gemeinkosten": Summe Gemeinkosten, nur falls die BWA sie explizit ausweist, sonst null,
-                "personalkosten": Summe Personalkosten (Loehne, Gehaelter, soziale Abgaben),
-                "wareneinsatz": Wareneinsatz / Materialaufwand / Roh-, Hilfs- und Betriebsstoffe,
-                "fremdleistungen": bezogene Leistungen von Subunternehmern
-            }
-            """;
-
     private final BwaUploadRepository bwaUploadRepository;
-    private final DokumentAnalyseService dokumentAnalyseService;
-    private final ObjectMapper objectMapper;
-    private final String mailAttachmentDir;
-
-    public SteuerberaterBwaAblage(BwaUploadRepository bwaUploadRepository,
-            DokumentAnalyseService dokumentAnalyseService,
-            ObjectMapper objectMapper,
-            @Value("${file.mail-attachment-dir}") String mailAttachmentDir) {
-        this.bwaUploadRepository = bwaUploadRepository;
-        this.dokumentAnalyseService = dokumentAnalyseService;
-        this.objectMapper = objectMapper;
-        this.mailAttachmentDir = mailAttachmentDir;
-    }
-
-    /** Was die KI aus der BWA gelesen hat; jedes Feld kann fehlen. */
-    private record BwaWerte(Integer jahr, Integer monat, BigDecimal gemeinkosten) {
-        static final BwaWerte LEER = new BwaWerte(null, null, null);
-    }
+    private final BwaDateiZugriff dateien;
+    private final BwaLeseService leseService;
 
     /**
-     * Liest die BWA per KI und legt sie an. Dieselbe Mail mit derselben Datei wird nur einmal
-     * angelegt (Backfill). Scheitert die KI, entsteht die BWA trotzdem – mit dem Monat aus dem
-     * Dateinamen und ohne Gemeinkosten.
+     * Liest die BWA und legt sie an. Dieselbe Mail mit derselben Datei wird nur einmal angelegt
+     * (Backfill). Monat und Jahr: aus dem Text der PDF, sonst aus dem Dateinamen, sonst Vormonat.
+     * Scheitert das Lesen, entsteht die BWA trotzdem – ohne Zeilen.
+     *
+     * @param kiErlaubt {@code true} nur für frisch eingetroffene Mails; ein Nachlauf über alte Mails
+     *                  (rückwirkender Scan) liest nur lokal und ruft nie eine KI auf
      */
-    public void legeAb(SteuerberaterAnhang quelle) {
-        log.info("[Steuerberater] Verarbeite BWA: {}", quelle.originalDateiname());
-
-        if (bwaUploadRepository.existsBySourceEmailIdAndOriginalDateiname(quelle.email().getId(),
-                quelle.originalDateiname())) {
-            log.info("[Steuerberater] BWA {} bereits importiert (Skipped)", quelle.originalDateiname());
+    public void legeAb(SteuerberaterAnhang quelle, boolean kiErlaubt) {
+        Long emailId = quelle.email().getId();
+        if (bwaUploadRepository.existsBySourceEmailIdAndOriginalDateiname(emailId, quelle.originalDateiname())) {
+            log.info("[Steuerberater] BWA-Anhang aus Mail {} bereits importiert (übersprungen)", emailId);
             return;
         }
-
+        BwaUpload bwa = neueBwa(quelle);
+        Optional<byte[]> inhalt = dateien.lies(bwa);
+        if (inhalt.isEmpty()) {
+            log.error("[Steuerberater] Datei des BWA-Anhangs aus Mail {} nicht gefunden", emailId);
+            return;
+        }
+        Integer jahr = null;
+        Integer monat = null;
         try {
-            Path pdfPath = Path.of(mailAttachmentDir, quelle.anhang().getStoredFilename());
-            if (!Files.exists(pdfPath)) {
-                log.error("Datei nicht gefunden: {}", pdfPath);
-                return;
-            }
-            byte[] fileBytes = Files.readAllBytes(pdfPath);
-            String aiResponse = dokumentAnalyseService.rufKiMitPrompt(fileBytes, "application/pdf", BWA_PROMPT, true);
-            speichereAnalysiert(quelle, aiResponse, leseWerte(aiResponse));
-        } catch (Exception e) {
-            log.error("[Steuerberater] Fehler bei BWA-Verarbeitung: {}", e.getMessage(), e);
-            // Rückfall ohne KI
-            SteuerberaterPeriode periode = SteuerberaterPeriode.ausDateiname(quelle.originalDateiname());
-            bwaUploadRepository.save(neueBwa(quelle, periode.jahr(), periode.monat()));
+            BwaLeseService.Kopfdaten kopf = leseService.lies(bwa, inhalt.get(), kiErlaubt);
+            jahr = kopf.jahr();
+            monat = kopf.monat();
+        } catch (RuntimeException e) {
+            log.error("[Steuerberater] BWA aus Mail {} ließ sich nicht lesen ({})", emailId,
+                    e.getClass().getSimpleName());
+            bwa.getPositionen().clear();
         }
-    }
-
-    /**
-     * Liest Monat, Jahr und Gemeinkosten aus der KI-Antwort (Markdown-Block erlaubt).
-     * Ungültiges JSON wirft – dann greift der Rückfall in {@link #legeAb}.
-     */
-    private BwaWerte leseWerte(String aiResponse) {
-        if (aiResponse == null) {
-            return BwaWerte.LEER;
-        }
-        String json = aiResponse.replaceAll("```json", "").replaceAll("```", "").trim();
-        if (!json.startsWith("{")) {
-            return BwaWerte.LEER;
-        }
-        JsonNode root = objectMapper.readTree(json);
-        return new BwaWerte(
-                root.hasNonNull("jahr") ? root.get("jahr").asInt(0) : null,
-                root.hasNonNull("monat") ? root.get("monat").asInt(0) : null,
-                ermittleGemeinkosten(root));
-    }
-
-    private void speichereAnalysiert(SteuerberaterAnhang quelle, String aiResponse, BwaWerte werte) {
-        Integer jahr = werte.jahr();
-        Integer monat = werte.monat();
         if (jahr == null || monat == null) {
             SteuerberaterPeriode periode = SteuerberaterPeriode.ausDateiname(quelle.originalDateiname());
-            if (jahr == null) jahr = periode.jahr();
-            if (monat == null) monat = periode.monat();
+            jahr = periode.jahr();
+            monat = periode.monat();
         }
-
-        BwaUpload bwa = neueBwa(quelle, jahr, monat);
-        // Gemeinkosten übertragen (für Dashboard und Stundensatz-Rechner).
-        // gesamtGemeinkosten ist das Feld, das die Oberfläche anzeigt --
-        // kostenAusBwa bleibt dem Rechnungs-Abgleich vorbehalten.
-        BigDecimal gemeinkosten = werte.gemeinkosten();
-        if (gemeinkosten != null) {
-            bwa.setGesamtGemeinkosten(gemeinkosten);
-            bwa.setAnalysiert(true);
-            bwa.setAnalyseDatum(LocalDateTime.now());
-        } else {
-            // Kein verwertbarer Betrag erkannt: NICHT als analysiert markieren,
-            // sonst zeigt die Karte gruen "Analysiert" neben 0,00 EUR an.
-            log.warn("[Steuerberater] BWA {} enthaelt keine erkennbaren Gemeinkosten - bleibt 'Ausstehend'",
-                    quelle.originalDateiname());
-        }
-        bwa.setAiRawJson(aiResponse);
-
-        bwaUploadRepository.save(bwa);
-        log.info("[Steuerberater] BWA für {}/{} erstellt (Gemeinkosten: {})", monat, jahr, gemeinkosten);
-    }
-
-    private static BwaUpload neueBwa(SteuerberaterAnhang quelle, Integer jahr, Integer monat) {
-        BwaUpload bwa = new BwaUpload();
-        bwa.setTyp(BwaTyp.MONATLICH);
         bwa.setJahr(jahr);
         bwa.setMonat(monat);
+        bwaUploadRepository.save(bwa);
+        log.info("[Steuerberater] BWA {} aus Mail {} angelegt ({} Zeilen)", bwa.getId(), emailId,
+                bwa.getPositionen().size());
+    }
+
+    private static BwaUpload neueBwa(SteuerberaterAnhang quelle) {
+        BwaUpload bwa = new BwaUpload();
+        bwa.setTyp(BwaTyp.MONATLICH);
+        bwa.setHerkunft(BwaHerkunft.EMAIL);
         bwa.setOriginalDateiname(quelle.originalDateiname());
         bwa.setGespeicherterDateiname(quelle.anhang().getStoredFilename());
         bwa.setUploadDatum(LocalDateTime.now());
         bwa.setSteuerberater(quelle.steuerberater());
         bwa.setSourceEmail(quelle.email());
         return bwa;
-    }
-
-    /**
-     * Ermittelt die Gemeinkosten aus der KI-Antwort zu einer BWA.
-     *
-     * Reihenfolge:
-     * 1. Feld "gemeinkosten", wenn die BWA es explizit ausweist.
-     * 2. Sonst "gesamtkosten" minus Personalkosten, Wareneinsatz und
-     *    Fremdleistungen -- in einer Standard-BWA (SKR 03/04) gibt es keine
-     *    Zeile "Gemeinkosten", wohl aber diese Summen. Abgezogen wird alles,
-     *    was einem Auftrag direkt zurechenbar ist: Loehne stecken im
-     *    Stundensatz-Rechner schon im Lohn-Block, Material und
-     *    Subunternehmer-Leistungen werden dem Projekt direkt berechnet.
-     *    Bleiben sie drin, faellt der Stundensatz systematisch zu hoch aus.
-     * 3. Sonst null -- die BWA gilt dann bewusst als nicht analysiert.
-     *
-     * @return Betrag &gt; 0 auf zwei Nachkommastellen oder null, nie 0
-     */
-    static BigDecimal ermittleGemeinkosten(JsonNode root) {
-        BigDecimal direkt = KiGeldbetrag.lese(root, "gemeinkosten");
-        if (direkt != null && direkt.signum() > 0) {
-            return skaliere(direkt);
-        }
-        BigDecimal gesamt = KiGeldbetrag.lese(root, "gesamtkosten");
-        if (gesamt == null || gesamt.signum() <= 0) {
-            return null;
-        }
-        BigDecimal rest = gesamt
-                .subtract(nz(KiGeldbetrag.lese(root, "personalkosten")))
-                .subtract(nz(KiGeldbetrag.lese(root, "wareneinsatz")))
-                .subtract(nz(KiGeldbetrag.lese(root, "fremdleistungen")));
-        return rest.signum() > 0 ? skaliere(rest) : null;
-    }
-
-    private static BigDecimal nz(BigDecimal v) {
-        return v == null ? BigDecimal.ZERO : v;
-    }
-
-    /** Auf die Genauigkeit der Spalte bringen, statt die DB still runden zu lassen. */
-    private static BigDecimal skaliere(BigDecimal v) {
-        return v.setScale(2, RoundingMode.HALF_UP);
     }
 }

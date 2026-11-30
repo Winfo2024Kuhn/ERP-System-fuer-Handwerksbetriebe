@@ -79,8 +79,32 @@ export function funktion(teil: Partial<KiFunktion> = {}): KiFunktion {
         modell: 'gemini-test-flash',
         hinweis: null,
         eigeneWahl: null,
+        brauchtZustimmung: false,
+        zugestimmt: false,
         ...teil,
     };
+}
+
+/**
+ * „Steuerberater-Auswertungen (BWA) auslesen“: braucht die Zustimmung des Admins.
+ * Ohne Zustimmung aus, mit Zustimmung über Mistral – wie der Server es meldet.
+ */
+export function bwaFunktion(teil: Partial<KiFunktion> = {}): KiFunktion {
+    const zugestimmt = teil.zugestimmt ?? false;
+    return funktion({
+        funktion: 'BWA_AUSLESEN',
+        name: 'Steuerberater-Auswertungen (BWA) auslesen',
+        braucht: ['PDF'],
+        brauchtZustimmung: true,
+        zugestimmt,
+        ...(zugestimmt
+            ? { status: 'AKTIV', anbieter: 'MISTRAL', anbieterName: 'Mistral', modell: 'mistral-medium-latest', hinweis: null }
+            : {
+                status: 'AUS', anbieter: null, anbieterName: null, modell: null,
+                hinweis: 'Ausgeschaltet. Die BWA enthält Firmenzahlen. Sie geht nur an eine KI, wenn Sie das hier einschalten.',
+            }),
+        ...teil,
+    });
 }
 
 /**

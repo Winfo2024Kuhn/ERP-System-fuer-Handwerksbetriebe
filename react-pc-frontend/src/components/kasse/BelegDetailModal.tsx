@@ -13,8 +13,9 @@ import { nettoAusBrutto, schluesseleAuf } from '../../lib/mwst';
 import type { Beleg, BelegKategorie, Sachkonto, Zahlungsart } from '../../types';
 import {
     buildSachkontoOptions, buildZahlungsartOptions,
-    formatDateTime, formatEuro, gesperrtCls, inputCls,
+    formatDateTime, gesperrtCls, inputCls,
 } from './belegFormat';
+import { formatBetrag } from '../../lib/dezimalZahl';
 import { VorschlagsChip } from './VorschlagsChip';
 import { Dialog } from '../ui/dialog';
 import { DecimalInput } from '../ui/decimal-input';
@@ -460,7 +461,7 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
                             })}
                             {berechneteMwst != null && berechnetesNetto != null && (
                                 <span className="text-xs text-slate-500 tabular-nums">
-                                    = {formatEuro(berechneteMwst)} € MwSt · {formatEuro(berechnetesNetto)} € netto
+                                    = {formatBetrag(berechneteMwst)} € MwSt · {formatBetrag(berechnetesNetto)} € netto
                                 </span>
                             )}
                         </div>
@@ -578,14 +579,14 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
                         {/* Live-Saldo-Vorschau + 409-Konflikt-Dialog */}
                         {saldoInfo && (
                             <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded p-2 space-y-0.5">
-                                <div>Kassenstand jetzt: <strong>{formatEuro(saldoInfo.saldo)} €</strong></div>
+                                <div>Kassenstand jetzt: <strong>{formatBetrag(saldoInfo.saldo)} €</strong></div>
                                 {projektion != null && (
                                     <div>
                                         Nach Validierung: <strong className={projektion < saldoInfo.mindestbestand ? 'text-red-700' : 'text-slate-700'}>
-                                            {formatEuro(projektion)} €
+                                            {formatBetrag(projektion)} €
                                         </strong>
                                         {saldoInfo.mindestbestand > 0 && (
-                                            <span className="text-slate-500"> (Mindestbestand: {formatEuro(saldoInfo.mindestbestand)} €)</span>
+                                            <span className="text-slate-500"> (Mindestbestand: {formatBetrag(saldoInfo.mindestbestand)} €)</span>
                                         )}
                                     </div>
                                 )}
@@ -596,11 +597,11 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
                                 <div className="flex items-start gap-2">
                                     <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
                                     <div className="flex-1">
-                                        <p className="font-medium">Kasse würde auf {formatEuro(konflikt.projizierterSaldo)} € rutschen.</p>
-                                        <p className="text-xs mt-1">Mindestbestand: {formatEuro(konflikt.mindestbestand)} €</p>
+                                        <p className="font-medium">Kasse würde auf {formatBetrag(konflikt.projizierterSaldo)} € rutschen.</p>
+                                        <p className="text-xs mt-1">Mindestbestand: {formatBetrag(konflikt.mindestbestand)} €</p>
                                         <Button size="sm" className="mt-2 bg-rose-600 text-white border border-rose-600 hover:bg-rose-700"
                                             onClick={loeseUnterdeckung} disabled={saving}>
-                                            Privateinlage in Höhe {formatEuro(Math.max(0, konflikt.mindestbestand - konflikt.projizierterSaldo))} € vorab buchen?
+                                            Privateinlage in Höhe {formatBetrag(Math.max(0, konflikt.mindestbestand - konflikt.projizierterSaldo))} € vorab buchen?
                                         </Button>
                                     </div>
                                 </div>
@@ -750,10 +751,10 @@ function AufteilungsSektion({ beleg }: { beleg: Beleg }) {
                                     : '–'}
                             </td>
                             <td className="px-2 py-1.5 text-right tabular-nums text-slate-600">
-                                {p.einzelpreis != null ? `${formatEuro(p.einzelpreis)} €` : '–'}
+                                {p.einzelpreis != null ? `${formatBetrag(p.einzelpreis)} €` : '–'}
                             </td>
                             <td className="px-2 py-1.5 text-right tabular-nums font-medium">
-                                {p.betragBrutto != null ? `${formatEuro(p.betragBrutto)} €` : '–'}
+                                {p.betragBrutto != null ? `${formatBetrag(p.betragBrutto)} €` : '–'}
                             </td>
                             <td className="px-2 py-1.5 text-right tabular-nums text-slate-500">
                                 {p.mwstSatz != null ? `${p.mwstSatz}%` : '–'}
@@ -767,10 +768,10 @@ function AufteilungsSektion({ beleg }: { beleg: Beleg }) {
                             Summe für Firma
                         </td>
                         <td className="px-2 py-1.5 text-right tabular-nums font-bold text-rose-700">
-                            {formatEuro(beleg.betragFirmaBrutto)} €
+                            {formatBetrag(beleg.betragFirmaBrutto)} €
                         </td>
                         <td className="px-2 py-1.5 text-right tabular-nums text-rose-700">
-                            {formatEuro(beleg.betragFirmaMwst)} €
+                            {formatBetrag(beleg.betragFirmaMwst)} €
                         </td>
                     </tr>
                     <tr>
@@ -778,7 +779,7 @@ function AufteilungsSektion({ beleg }: { beleg: Beleg }) {
                             Netto / MwSt davon
                         </td>
                         <td className="px-2 py-1.5 text-right tabular-nums text-slate-600">
-                            {formatEuro(beleg.betragFirmaNetto)} € netto
+                            {formatBetrag(beleg.betragFirmaNetto)} € netto
                         </td>
                         <td className="px-2 py-1.5"></td>
                     </tr>

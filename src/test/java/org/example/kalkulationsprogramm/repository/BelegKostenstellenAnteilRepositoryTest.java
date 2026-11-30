@@ -32,6 +32,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DataJpaTest
 class BelegKostenstellenAnteilRepositoryTest {
 
+    private static final LocalDate JAHR_VON = LocalDate.of(2024, 1, 1);
+    private static final LocalDate JAHR_BIS = LocalDate.of(2024, 12, 31);
+
     @Autowired private BelegKostenstellenAnteilRepository repo;
     @Autowired private BelegRepository belegRepository;
     @Autowired private KostenstelleRepository kostenstelleRepository;
@@ -99,7 +102,7 @@ class BelegKostenstellenAnteilRepositoryTest {
     }
 
     @Test
-    @DisplayName("summiereAufgeteilteBetraegeProBeleg summiert je Beleg, nicht je Anteil")
+    @DisplayName("summiereAufgeteilteBetraegeProBelegImZeitraum summiert je Beleg, nicht je Anteil")
     void summiereAufgeteilteBetraege() {
         Kostenstelle ks = saveKostenstelle("Werkstatt", true);
         Beleg mitZweiAnteilen = saveBeleg(BelegStatus.VALIDIERT);
@@ -109,7 +112,7 @@ class BelegKostenstellenAnteilRepositoryTest {
         saveAnteil(mitEinemAnteil, ks, 100, 1, 2024);
 
         Map<Long, BigDecimal> proBeleg = new HashMap<>();
-        for (Object[] zeile : repo.summiereAufgeteilteBetraegeProBeleg()) {
+        for (Object[] zeile : repo.summiereAufgeteilteBetraegeProBelegImZeitraum(JAHR_VON, JAHR_BIS)) {
             proBeleg.put((Long) zeile[0], (BigDecimal) zeile[1]);
         }
 
@@ -128,8 +131,20 @@ class BelegKostenstellenAnteilRepositoryTest {
         Beleg b = saveBeleg(BelegStatus.VALIDIERT);
         saveAnteil(b, ks, 60, 3, 2024);
 
-        Object[] zeile = repo.summiereAufgeteilteBetraegeProBeleg().get(0);
+        Object[] zeile = repo.summiereAufgeteilteBetraegeProBelegImZeitraum(JAHR_VON, JAHR_BIS).get(0);
         assertThat((BigDecimal) zeile[1]).isEqualByComparingTo("60.00");
+    }
+
+    @Test
+    @DisplayName("Belege außerhalb des Zeitraums fehlen in der Summen-Abfrage")
+    void summeNurImZeitraum() {
+        Kostenstelle ks = saveKostenstelle("Werkstatt", true);
+        Beleg b = saveBeleg(BelegStatus.VALIDIERT);
+        saveAnteil(b, ks, 50, 1, 2024);
+
+        assertThat(repo.summiereAufgeteilteBetraegeProBelegImZeitraum(
+                LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31))).isEmpty();
+        assertThat(repo.summiereAufgeteilteBetraegeProBelegImZeitraum(JAHR_VON, JAHR_BIS)).hasSize(1);
     }
 
     @Test
@@ -137,7 +152,7 @@ class BelegKostenstellenAnteilRepositoryTest {
     void belegOhneAnteileFehltInDerSumme() {
         saveBeleg(BelegStatus.VALIDIERT);
 
-        assertThat(repo.summiereAufgeteilteBetraegeProBeleg()).isEmpty();
+        assertThat(repo.summiereAufgeteilteBetraegeProBelegImZeitraum(JAHR_VON, JAHR_BIS)).isEmpty();
     }
 
     private Kostenstelle saveKostenstelle(String name, boolean istFixkosten) {

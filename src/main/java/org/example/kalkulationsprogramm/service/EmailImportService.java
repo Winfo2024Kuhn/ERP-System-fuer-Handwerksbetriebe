@@ -1192,7 +1192,8 @@ public class EmailImportService {
             // Der Service prüft Duplikate bzgl. Attachments selbst.
             
             try {
-                boolean result = steuerberaterEmailProcessingService.processSteuerberaterEmail(email);
+                // Nachlauf über alte Mails: BWAs nur lokal lesen, nie per KI.
+                boolean result = steuerberaterEmailProcessingService.processSteuerberaterEmail(email, false);
                 if (result) {
                     processed++;
                 }

@@ -91,6 +91,30 @@ public class Mitarbeiter {
     @Column(name = "geldwert_vorteil_monat", precision = 12, scale = 2)
     private BigDecimal geldwertVorteilMonat;
 
+    /** Wie die Person bezahlt wird (V452); Monatslohn nur über service.lohn.MitarbeiterMonatslohn. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lohnart", nullable = false, length = 20)
+    private Lohnart lohnart = Lohnart.STUNDENLOHN;
+
+    /** Fester Lohn je Monat, nur bei {@link Lohnart#MONATSLOHN}, sonst leer. */
+    @Column(name = "fester_monatslohn", precision = 10, scale = 2)
+    private BigDecimal festerMonatslohn;
+
+    /**
+     * Arbeitet nur im Büro: zählt im Stundensatz-Rechner mit 0 verkaufbaren Stunden und ohne
+     * Hinweise zu fehlenden Zeitbuchungen. Zeiterfassung und Zeitkonto bleiben unberührt.
+     */
+    @Column(name = "keine_verkaufbaren_stunden", nullable = false)
+    private Boolean keineVerkaufbarenStunden = false;
+
+    /**
+     * Nur beim Geschäftsführer (V453): Stunden pro Woche, die er selbst produktiv arbeitet
+     * (Baustelle, Werkstatt), 0–80. Der Stundensatz-Rechner rechnet damit statt mit dem Zeitkonto
+     * (Fachregel 11). Leer = nicht angegeben; bei allen anderen Personen immer leer.
+     */
+    @Column(name = "produktive_stunden_woche", precision = 5, scale = 2)
+    private BigDecimal produktiveStundenProWoche;
+
     @Column
     private Integer jahresUrlaub;
 

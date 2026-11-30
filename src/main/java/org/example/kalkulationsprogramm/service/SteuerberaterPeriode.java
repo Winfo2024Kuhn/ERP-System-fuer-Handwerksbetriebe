@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.service;
 
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -8,7 +9,7 @@ import java.util.regex.Pattern;
  * Abrechnungsmonat eines Steuerberater-Dokuments (Lohnabrechnung, BWA), wenn die KI
  * ihn nicht liefert: aus dem Dateinamen gelesen, sonst der Vormonat.
  */
-record SteuerberaterPeriode(int jahr, int monat) {
+public record SteuerberaterPeriode(int jahr, int monat) {
 
     /** 2025-01, 2025_01, 202501 */
     private static final Pattern JAHR_MONAT = Pattern.compile("(20\\d{2})[_-]?(0[1-9]|1[0-2])");
@@ -26,15 +27,27 @@ record SteuerberaterPeriode(int jahr, int monat) {
         if (filename == null) {
             return new SteuerberaterPeriode(heute.getYear(), heute.getMonthValue());
         }
+        return nurAusDateiname(filename).orElseGet(() -> {
+            LocalDate vormonat = heute.minusMonths(1);
+            return new SteuerberaterPeriode(vormonat.getYear(), vormonat.getMonthValue());
+        });
+    }
+
+    /** Jahr und Monat nur, wenn der Dateiname sie wirklich nennt – ohne geratenen Vormonat. */
+    public static Optional<SteuerberaterPeriode> nurAusDateiname(String filename) {
+        if (filename == null) {
+            return Optional.empty();
+        }
         Matcher jahrMonat = JAHR_MONAT.matcher(filename);
         if (jahrMonat.find()) {
-            return new SteuerberaterPeriode(Integer.parseInt(jahrMonat.group(1)), Integer.parseInt(jahrMonat.group(2)));
+            return Optional.of(new SteuerberaterPeriode(Integer.parseInt(jahrMonat.group(1)),
+                    Integer.parseInt(jahrMonat.group(2))));
         }
         Matcher monatJahr = MONAT_JAHR.matcher(filename);
         if (monatJahr.find()) {
-            return new SteuerberaterPeriode(Integer.parseInt(monatJahr.group(2)), Integer.parseInt(monatJahr.group(1)));
+            return Optional.of(new SteuerberaterPeriode(Integer.parseInt(monatJahr.group(2)),
+                    Integer.parseInt(monatJahr.group(1))));
         }
-        LocalDate vormonat = heute.minusMonths(1);
-        return new SteuerberaterPeriode(vormonat.getYear(), vormonat.getMonthValue());
+        return Optional.empty();
     }
 }

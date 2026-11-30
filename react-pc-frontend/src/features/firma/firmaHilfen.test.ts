@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatiereBetrag, jahreZusammenfuehren, lohnabrechnungenUrl, meldungAusFehlertext, trefferText } from './firmaHilfen';
+import { formatiereBetrag, jahreZusammenfuehren, leseFirmaReiter, leseUnterreiter, lohnabrechnungenUrl, meldungAusFehlertext, trefferText } from './firmaHilfen';
 
 describe('jahreZusammenfuehren', () => {
     it('nimmt das aktuelle Jahr immer mit und sortiert absteigend ohne Doppelte', () => {
@@ -53,5 +53,15 @@ describe('trefferText', () => {
     it('nimmt bei null und mehreren Treffern die Mehrzahl', () => {
         expect(trefferText(0, 'Dokument', 'Dokumente')).toBe('0 Dokumente gefunden');
         expect(trefferText(12, 'Auswertung', 'Auswertungen')).toBe('12 Auswertungen gefunden');
+    });
+});
+
+describe('leseFirmaReiter / leseUnterreiter', () => {
+    it('nimmt bekannte Reiter aus der Adresse und fällt sonst auf den ersten zurück', () => {
+        expect(leseFirmaReiter('steuerberater')).toBe('steuerberater');
+        expect(leseFirmaReiter('<script>')).toBe('firma');
+        expect(leseFirmaReiter(null)).toBe('firma');
+        expect(leseUnterreiter('bwa')).toBe('bwa');
+        expect(leseUnterreiter('quatsch')).toBe('kontakte');
     });
 });

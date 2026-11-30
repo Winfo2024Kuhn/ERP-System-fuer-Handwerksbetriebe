@@ -51,7 +51,8 @@ class MitarbeiterStundenlohnServiceTest {
                 mock(MitarbeiterNotizRepository.class),
                 mock(AbteilungRepository.class),
                 mock(KrankenkasseRepository.class),
-                stundenlohnRepository
+                stundenlohnRepository,
+                mock(org.example.kalkulationsprogramm.service.lohn.MitarbeiterMonatslohn.class)
         );
         mitarbeiter = new Mitarbeiter();
         mitarbeiter.setId(1L);

@@ -47,13 +47,14 @@ class KasseShortcutServiceTest {
     // KasseShortcutFestschreibungTest.
     @Mock private KassenbuchSchreibschutz schreibschutz;
     @Mock private BelegAuditService auditService;
+    @Mock private org.example.kalkulationsprogramm.service.kasse.LohnquittungAnhang lohnquittung;
 
     private KasseShortcutService service;
 
     @BeforeEach
     void setUp() {
         service = new KasseShortcutService(belegRepository, kasseEinstellungRepository,
-                kasseSaldoService, schreibschutz, auditService);
+                kasseSaldoService, schreibschutz, auditService, lohnquittung);
         // lenient: nicht jeder Test geht in den save-Pfad (Validierungs-Fehler bricht vorher ab).
         org.mockito.Mockito.lenient()
                 .when(belegRepository.save(any(Beleg.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -138,9 +139,9 @@ class KasseShortcutServiceTest {
         Sachkonto sk = new Sachkonto();
         sk.setId(42L);
 
-        KasseShortcutService.LohnZahlungResult result = service.lohnZahlung(
+        KasseShortcutService.LohnZahlungResult result = service.lohnZahlung(new KasseShortcutService.LohnZahlungAuftrag(
                 new BigDecimal("300.00"), LocalDate.of(2026, 5, 13),
-                "Diana Mustermann", sk, null, mitarbeiter());
+                "Diana Mustermann", false, sk, null), mitarbeiter());
 
         assertThat(result.privateinlage()).isNull();
         assertThat(result.lohnBeleg().getBelegKategorie()).isEqualTo(BelegKategorie.KASSE_AUSGABE);
@@ -161,9 +162,9 @@ class KasseShortcutServiceTest {
         Sachkonto sk = new Sachkonto();
         sk.setId(42L);
 
-        KasseShortcutService.LohnZahlungResult result = service.lohnZahlung(
+        KasseShortcutService.LohnZahlungResult result = service.lohnZahlung(new KasseShortcutService.LohnZahlungAuftrag(
                 new BigDecimal("300.00"), LocalDate.of(2026, 5, 13),
-                "Diana Mustermann", sk, null, mitarbeiter());
+                "Diana Mustermann", false, sk, null), mitarbeiter());
 
         // Erwartete Einlage = mindestbestand - (saldo - betrag) = 50 - (100 - 300) = 250.
         assertThat(result.privateinlage()).isNotNull();
@@ -180,11 +181,49 @@ class KasseShortcutServiceTest {
     @Test
     @DisplayName("lohnZahlung ohne Sachkonto -> IllegalArgumentException")
     void lohnZahlung_ohneSachkonto_wirftFehler() {
-        assertThatThrownBy(() -> service.lohnZahlung(
+        assertThatThrownBy(() -> service.lohnZahlung(new KasseShortcutService.LohnZahlungAuftrag(
                 new BigDecimal("200.00"), LocalDate.of(2026, 5, 13),
-                "Diana Mustermann", null, null, mitarbeiter()))
+                "Diana Mustermann", false, null, null), mitarbeiter()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Sachkonto");
+        verify(belegRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("lohnZahlung: Lohnquittung haengt am Lohnbeleg (vor dem Speichern), nicht an der Einlage")
+    void lohnZahlung_haengtLohnquittungAn() {
+        given(kasseSaldoService.getMindestbestand()).willReturn(new BigDecimal("50.00"));
+        given(kasseSaldoService.berechneAktuellenSaldo())
+                .willReturn(new BigDecimal("100.00"))
+                .willReturn(new BigDecimal("50.00"));
+        given(kasseEinstellungRepository.findSingleton()).willReturn(Optional.empty());
+        Sachkonto sk = new Sachkonto();
+        sk.setId(42L);
+        Mitarbeiter ersteller = mitarbeiter();
+
+        KasseShortcutService.LohnZahlungResult result = service.lohnZahlung(new KasseShortcutService.LohnZahlungAuftrag(
+                new BigDecimal("603.00"), LocalDate.of(2026, 11, 2), "Erika Musterfrau", true, sk, null), ersteller);
+
+        verify(lohnquittung).haengeAn(result.lohnBeleg(), "Erika Musterfrau", ersteller);
+        verify(lohnquittung, never()).haengeAn(org.mockito.ArgumentMatchers.eq(result.privateinlage()), any(), any());
+        assertThat(result.lohnBeleg().getBeschreibung()).isEqualTo("Lohn Auto: Erika Musterfrau");
+        org.mockito.InOrder reihenfolge = org.mockito.Mockito.inOrder(lohnquittung, belegRepository);
+        reihenfolge.verify(lohnquittung).haengeAn(any(), any(), any());
+        reihenfolge.verify(belegRepository).save(result.lohnBeleg());
+    }
+
+    @Test
+    @DisplayName("lohnZahlung in abgeschlossenen Monat: vor Einlage und Quittung abgelehnt")
+    void lohnZahlung_monatZu_keineQuittungKeineEinlage() {
+        LocalDate datum = LocalDate.of(2026, 5, 13);
+        org.mockito.Mockito.doThrow(new IllegalArgumentException("Monat abgeschlossen"))
+                .when(schreibschutz).assertMonatOffen(datum);
+        Sachkonto sk = new Sachkonto();
+
+        assertThatThrownBy(() -> service.lohnZahlung(new KasseShortcutService.LohnZahlungAuftrag(
+                new BigDecimal("603.00"), datum, "Erika Musterfrau", false, sk, null), mitarbeiter()))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(lohnquittung, never()).haengeAn(any(), any(), any());
         verify(belegRepository, never()).save(any());
     }
 

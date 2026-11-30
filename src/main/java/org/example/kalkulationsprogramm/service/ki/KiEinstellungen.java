@@ -89,6 +89,35 @@ public class KiEinstellungen {
                 wahl == null ? "Standard" : wahl.anbieter() + (modell.isEmpty() ? "" : " / " + modell));
     }
 
+    // ==================== Zustimmung ====================
+
+    /**
+     * Welchem Anbieter hat ein Admin die Funktion ausdrücklich freigegeben? Die Zustimmung gilt genau
+     * diesem Anbieter (DSGVO: ein anderer wäre ein neuer Empfänger der Daten). Gespeichert ist der
+     * Anbieter-Name, ohne Zustimmung {@code false}. Leer heißt „nicht zugestimmt“ – das ist der
+     * Standard, auch ohne gespeicherten Wert und bei Funktionen ohne Zustimmungspflicht.
+     */
+    public Optional<KiAnbieterTyp> zugestimmterAnbieter(KiFunktion funktion) {
+        if (!funktion.brauchtZustimmung()) {
+            return Optional.empty();
+        }
+        return KiAnbieterTyp.lies(settings.get(funktionEinstellung(funktion, "zugestimmt"), null));
+    }
+
+    /**
+     * @param anbieter der Anbieter, dem zugestimmt wird; {@code null} entzieht die Zustimmung
+     * @throws IllegalArgumentException wenn die Funktion keine Zustimmung braucht
+     */
+    @Transactional
+    public void speichereZustimmung(KiFunktion funktion, KiAnbieterTyp anbieter) {
+        if (!funktion.brauchtZustimmung()) {
+            throw new IllegalArgumentException("Diese KI-Funktion braucht keine Zustimmung.");
+        }
+        settings.save(funktionEinstellung(funktion, "zugestimmt"), anbieter == null ? "false" : anbieter.name(),
+                "Zustimmung zur KI für: " + funktion.bezeichnung());
+        log.info("KI-Zustimmung für {}: {}", funktion, anbieter == null ? "entzogen" : "erteilt für " + anbieter);
+    }
+
     // ==================== Schlüssel ====================
 
     /** Wie es um den Schlüssel eines Anbieters steht. */

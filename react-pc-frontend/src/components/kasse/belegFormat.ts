@@ -29,11 +29,6 @@ export const KATEGORIE_FARBE: Record<BelegKategorie, string> = {
     SONSTIGER_BELEG: 'bg-slate-100 text-slate-700',
 };
 
-export const formatEuro = (v: number | null | undefined): string =>
-    v == null || !Number.isFinite(v)
-        ? '–'
-        : new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
-
 /**
  * Formatiert ein Datum als YYYY-MM-DD in LOKALER Zeit.
  *

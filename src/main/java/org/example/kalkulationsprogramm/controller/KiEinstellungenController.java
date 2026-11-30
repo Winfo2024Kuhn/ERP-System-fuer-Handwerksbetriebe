@@ -6,6 +6,7 @@ import org.example.kalkulationsprogramm.dto.Ki.KiEinstellungenDto;
 import org.example.kalkulationsprogramm.dto.Ki.KiFunktionsWahlRequest;
 import org.example.kalkulationsprogramm.dto.Ki.KiModellListeDto;
 import org.example.kalkulationsprogramm.dto.Ki.KiSchluesselRequest;
+import org.example.kalkulationsprogramm.dto.Ki.KiZustimmungRequest;
 import org.example.kalkulationsprogramm.service.SystemSettingsService.TestResult;
 import org.example.kalkulationsprogramm.service.ki.KiAnbieter;
 import org.example.kalkulationsprogramm.service.ki.KiDienst;
@@ -98,6 +99,22 @@ public class KiEinstellungenController {
                     ? null
                     : new KiFunktionsWahl(kiDienst.anbieter(req.anbieter()).typ(), req.modell());
             kiDienst.waehleFuerFunktion(gesucht, wahl);
+            return kiDienst.uebersicht();
+        });
+    }
+
+    /**
+     * Schaltet eine zustimmungspflichtige Funktion (z. B. {@code BWA_AUSLESEN}) ein oder aus.
+     * 400 bei einer Funktion ohne Zustimmungspflicht.
+     */
+    @PutMapping("/funktionen/{funktion}/zustimmung")
+    public KiEinstellungenDto zustimmung(@PathVariable String funktion, @RequestBody KiZustimmungRequest req) {
+        return mitPruefung(() -> {
+            KiFunktion gesucht = funktion(funktion);
+            if (req == null || req.zugestimmt() == null) {
+                throw new IllegalArgumentException("Bitte angeben, ob die Funktion eingeschaltet sein soll.");
+            }
+            kiDienst.stimmeZu(gesucht, req.zugestimmt());
             return kiDienst.uebersicht();
         });
     }

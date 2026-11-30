@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
+import { Schrittleiste } from '../../components/ui/schrittleiste';
 import { useToast } from '../../components/ui/toast';
 import { cn } from '../../lib/utils';
 import type { GeladenesPdf } from './api';
@@ -20,26 +21,12 @@ export interface BerichtAssistentProps {
     definitionen?: BerichtDefinition[];
 }
 
-const SCHRITTE = ['Bericht wählen', 'Auswahl', 'Vorschau & Abschluss'] as const;
+const SCHRITTE = [
+    { id: '0', titel: 'Bericht wählen' },
+    { id: '1', titel: 'Auswahl' },
+    { id: '2', titel: 'Vorschau & Abschluss' },
+] as const;
 const FRAGEN = ['Was möchtest du machen?', 'Wofür soll der Bericht sein?', 'Vorschau & Abschluss'] as const;
-
-function Schrittanzeige({ schritt }: { schritt: number }) {
-    return (
-        <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" aria-label="Schritte">
-            {SCHRITTE.map((name, index) => (
-                <li key={name} aria-current={index === schritt ? 'step' : undefined}
-                    className={cn('flex items-center gap-1.5', index === schritt ? 'font-semibold text-rose-700' : 'text-slate-500')}>
-                    <span className={cn('flex h-5 w-5 items-center justify-center rounded-full text-[11px]',
-                        index < schritt ? 'bg-rose-600 text-white' : index === schritt ? 'bg-rose-100 text-rose-700 ring-1 ring-rose-300' : 'bg-slate-100 text-slate-500')}>
-                        {index < schritt ? <Check aria-hidden="true" className="h-3 w-3" /> : index + 1}
-                    </span>
-                    {name}
-                    {index < SCHRITTE.length - 1 && <span aria-hidden="true" className="ml-1 text-slate-300">›</span>}
-                </li>
-            ))}
-        </ol>
-    );
-}
 
 function Auswahlkarten({ definitionen, gewaehlt, onWaehle }: { definitionen: BerichtDefinition[]; gewaehlt: string | null; onWaehle: (id: string) => void }) {
     return (
@@ -108,7 +95,7 @@ export function BerichtAssistent({ offen, onClose, onPdfErstellt, heute, definit
             <DialogContent>
                 <DialogHeader className="pr-10">
                     <DialogTitle id="bericht-assistent-titel" className="text-slate-900">Neuer Bericht</DialogTitle>
-                    <Schrittanzeige schritt={schritt} />
+                    <Schrittleiste schritte={SCHRITTE} aktiv={String(schritt)} kompakt />
                     <DialogDescription className="pt-2 text-base font-medium text-slate-800">
                         {schritt === 1 && definition ? definition.titel : FRAGEN[schritt]}
                     </DialogDescription>

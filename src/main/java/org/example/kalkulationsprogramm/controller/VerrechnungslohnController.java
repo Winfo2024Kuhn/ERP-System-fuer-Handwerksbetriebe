@@ -1,33 +1,34 @@
 package org.example.kalkulationsprogramm.controller;
 
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import org.example.kalkulationsprogramm.dto.Verrechnungslohn.GemeinkostenEigenRequest;
+import org.example.kalkulationsprogramm.dto.Verrechnungslohn.StundensatzEinstellungenRequest;
+import org.example.kalkulationsprogramm.dto.Verrechnungslohn.UebernahmeErgebnisDto;
 import org.example.kalkulationsprogramm.dto.Verrechnungslohn.VerrechnungslohnErgebnisDto;
 import org.example.kalkulationsprogramm.dto.Verrechnungslohn.VerrechnungslohnUebernehmenRequest;
+import org.example.kalkulationsprogramm.dto.Verrechnungslohn.ZusatzkostenRequest;
 import org.example.kalkulationsprogramm.service.VerrechnungslohnService;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.example.kalkulationsprogramm.service.verrechnungslohn.StundensatzEinstellungenService;
+import org.example.kalkulationsprogramm.service.verrechnungslohn.StundensatzZusatzkostenService;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
-
-import java.util.Map;
 
 /**
- * Endpoints fuer den Verrechnungslohn-Rechner ("Was muss meine Stunde kosten?").
- *
- * GET /api/verrechnungslohn?jahr=2026   - liefert die Vorschau (Loehne, Stunden,
- *                                          Gemeinkosten, Selbstkosten/Stunde).
- * POST /api/verrechnungslohn/uebernehmen - schreibt den errechneten Satz auf alle
- *                                          Arbeitsgaenge fuer das Jahr.
- *                                          Nur fuer ADMIN (siehe SecurityConfig).
+ * Stundensatz-Rechner („Was muss meine Stunde kosten?“, Seite {@code /stundensatz-rechner}).
+ * Nur für Admins ({@code SecurityConfig}: {@code /api/verrechnungslohn/**}) – die Rechnung zeigt
+ * Lohnkosten je Mitarbeiter. Jede Änderung antwortet mit dem neu gerechneten Ergebnis.
+ * Vertrag: {@code docs/stundensatz-rechner-api.md}.
  */
 @RestController
 @RequestMapping("/api/verrechnungslohn")
@@ -36,28 +37,54 @@ import java.util.Map;
 public class VerrechnungslohnController {
 
     private final VerrechnungslohnService verrechnungslohnService;
+    private final StundensatzEinstellungenService einstellungenService;
+    private final StundensatzZusatzkostenService zusatzkostenService;
 
     @GetMapping
-    public ResponseEntity<VerrechnungslohnErgebnisDto> berechne(
-            @RequestParam @Min(2000) @Max(2100) int jahr,
-            @RequestParam(required = false) @Min(0) @Max(100) Integer internProzent) {
-        return ResponseEntity.ok(verrechnungslohnService.berechne(jahr, internProzent));
+    public VerrechnungslohnErgebnisDto berechne(@RequestParam @Min(2000) @Max(2100) int jahr) {
+        return verrechnungslohnService.berechne(jahr);
     }
 
+    @PutMapping("/{jahr}/einstellungen")
+    public VerrechnungslohnErgebnisDto einstellungen(@PathVariable @Min(2000) @Max(2100) int jahr,
+                                                     @RequestBody StundensatzEinstellungenRequest req) {
+        einstellungenService.speichere(jahr, req);
+        return verrechnungslohnService.berechne(jahr);
+    }
+
+    @PutMapping("/{jahr}/gemeinkosten/{schluessel}")
+    public VerrechnungslohnErgebnisDto eigenerBetrag(@PathVariable @Min(2000) @Max(2100) int jahr,
+                                                     @PathVariable String schluessel,
+                                                     @RequestBody GemeinkostenEigenRequest req) {
+        einstellungenService.setzeEigenenBetrag(jahr, schluessel, req == null ? null : req.betragJahr());
+        return verrechnungslohnService.berechne(jahr);
+    }
+
+    @PostMapping("/{jahr}/zusatzkosten")
+    public VerrechnungslohnErgebnisDto zusatzkostenAnlegen(@PathVariable @Min(2000) @Max(2100) int jahr,
+                                                           @RequestBody ZusatzkostenRequest req) {
+        zusatzkostenService.anlegen(jahr, req);
+        return verrechnungslohnService.berechne(jahr);
+    }
+
+    @PutMapping("/{jahr}/zusatzkosten/{id}")
+    public VerrechnungslohnErgebnisDto zusatzkostenAendern(@PathVariable @Min(2000) @Max(2100) int jahr,
+                                                           @PathVariable @Positive long id,
+                                                           @RequestBody ZusatzkostenRequest req) {
+        zusatzkostenService.aendern(jahr, id, req);
+        return verrechnungslohnService.berechne(jahr);
+    }
+
+    @DeleteMapping("/{jahr}/zusatzkosten/{id}")
+    public VerrechnungslohnErgebnisDto zusatzkostenLoeschen(@PathVariable @Min(2000) @Max(2100) int jahr,
+                                                            @PathVariable @Positive long id) {
+        zusatzkostenService.loeschen(jahr, id);
+        return verrechnungslohnService.berechne(jahr);
+    }
+
+    /** Schreibt den mit den gespeicherten Einstellungen gerechneten Satz auf alle Arbeitsgänge. */
     @PostMapping("/uebernehmen")
-    public ResponseEntity<Map<String, Object>> uebernehmen(
-            @Valid @RequestBody VerrechnungslohnUebernehmenRequest request) {
-        int aktualisiert;
-        try {
-            aktualisiert = verrechnungslohnService.uebernehmen(request);
-        } catch (IllegalArgumentException e) {
-            // Fachliche Ablehnung (z.B. Abschlag groesser als der Stundensatz).
-            // Ohne diese Uebersetzung liefe sie als HTTP 500 durch und die
-            // Oberflaeche koennte dem Nutzer nicht sagen, was zu tun ist.
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
-        }
-        return ResponseEntity.ok(Map.of(
-                "aktualisierteArbeitsgaenge", aktualisiert,
-                "jahr", request.getJahr()));
+    public UebernahmeErgebnisDto uebernehmen(@RequestBody VerrechnungslohnUebernehmenRequest req) {
+        return verrechnungslohnService.uebernehmen(req == null ? null : req.jahr(), req != null && req.nurErhoehungen());
     }
 }

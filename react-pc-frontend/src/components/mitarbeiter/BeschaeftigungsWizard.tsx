@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { Label } from '../ui/label';
 import { Select } from '../ui/select-custom';
 import { HeartPulse, Briefcase } from 'lucide-react';
+import { heuteIso } from '../../lib/datum';
+import { gueltigeGrenze, minijobFrageHinweis } from '../../features/mitarbeiter/minijobGrenzen';
+import { useMinijobGrenzen } from '../../features/mitarbeiter/useMinijobGrenzen';
 
 interface KrankenkasseOption {
     id: number;
@@ -21,8 +24,15 @@ export interface BeschaeftigungsState {
  * Wizard fuer SV-relevante Felder. Statt Fachbegriffen ("Beschaeftigungsart",
  * "PV-Kinderlos-Zuschlag") fragen wir mit einfachen Ja/Nein-Fragen.
  */
-export function BeschaeftigungsWizard({ value, onChange }: { value: BeschaeftigungsState; onChange: (v: BeschaeftigungsState) => void }) {
+export function BeschaeftigungsWizard({ value, onChange, grenzeZeigen = true }: {
+    value: BeschaeftigungsState;
+    onChange: (v: BeschaeftigungsState) => void;
+    /** `false`, wenn die Lohnart-Karte darunter die Grenze schon nennt: Betrag nicht doppelt zeigen. */
+    grenzeZeigen?: boolean;
+}) {
     const [krankenkassen, setKrankenkassen] = useState<KrankenkasseOption[]>([]);
+    const { zustand: grenzen } = useMinijobGrenzen();
+    const aktuelleGrenze = grenzen.art === 'fertig' ? gueltigeGrenze(grenzen.grenzen, heuteIso())?.betragMonat ?? null : null;
 
     useEffect(() => {
         fetch('/api/lohn-stammdaten/krankenkassen?nurAktive=true')
@@ -50,8 +60,8 @@ export function BeschaeftigungsWizard({ value, onChange }: { value: Beschaeftigu
 
             {/* Frage 1: Minijob? */}
             <YesNoCard
-                question="Ist das ein 520 €-Job (Minijob)?"
-                hint="Minijobs zahlen pauschal Sozialversicherung, der Mitarbeiter zahlt selbst nichts ein."
+                question="Ist das ein Minijob (bis zur Minijob-Grenze)?"
+                hint={minijobFrageHinweis(grenzeZeigen ? aktuelleGrenze : null)}
                 yes={isMinijob}
                 onYes={() => setBeschaeftigungsart('MINIJOB')}
                 onNo={() => setBeschaeftigungsart(istChef ? (value.beschaeftigungsart ?? 'REGULAER') : 'REGULAER')}

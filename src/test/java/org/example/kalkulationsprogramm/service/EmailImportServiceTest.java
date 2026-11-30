@@ -735,6 +735,19 @@ class EmailImportServiceTest {
                     () -> service.postProcessEmail(email));
         }
 
+        /** Rückwirkender Steuerberater-Scan über alte Mails: ohne KI (BACKEND_ARCH.md). */
+        @Test
+        void nachlaufSteuerberaterVerarbeitetAlteMailsOhneKi() {
+            Email email = erstelleEmail(1L, "<test@test.com>", "kanzlei@steuerkanzlei-test.example");
+            when(emailRepository.findAll()).thenReturn(java.util.List.of(email));
+            when(steuerberaterEmailProcessingService.processSteuerberaterEmail(email, false)).thenReturn(true);
+
+            assertThat(service.backfillSteuerberaterEmails()).isEqualTo(1);
+
+            verify(steuerberaterEmailProcessingService).processSteuerberaterEmail(email, false);
+            verify(steuerberaterEmailProcessingService, never()).processSteuerberaterEmail(email);
+        }
+
         @Test
         void postProcessEmailBehandeltAttachmentFehlerOhneAbbruch() {
             Email email = erstelleEmail(1L, "<test@test.com>", "test@lieferant.de");

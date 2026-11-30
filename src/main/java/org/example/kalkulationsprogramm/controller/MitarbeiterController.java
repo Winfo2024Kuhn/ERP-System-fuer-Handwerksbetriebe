@@ -10,6 +10,7 @@ import org.example.kalkulationsprogramm.domain.FrontendUserRole;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.service.BelegService;
 import org.example.kalkulationsprogramm.service.MitarbeiterService;
+import org.example.kalkulationsprogramm.service.lohn.MitarbeiterLohnfelder;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.http.MediaType;
@@ -31,7 +32,7 @@ public class MitarbeiterController {
     public ResponseEntity<List<MitarbeiterDto>> list(Authentication authentication) {
         Zugang zugang = zugang(authentication);
         List<MitarbeiterDto> liste = service.list();
-        liste.forEach(zugang::verbergeFremdenCode);
+        liste.forEach(zugang::verbergeFremdes);
         return ResponseEntity.ok(liste);
     }
 
@@ -39,36 +40,40 @@ public class MitarbeiterController {
     public ResponseEntity<MitarbeiterDto> get(@PathVariable Long id, Authentication authentication) {
         Zugang zugang = zugang(authentication);
         return service.findById(id)
-                .map(zugang::verbergeFremdenCode)
+                .map(zugang::verbergeFremdes)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping
     public ResponseEntity<MitarbeiterDto> create(@RequestBody MitarbeiterErstellenDto dto, Authentication authentication) {
-        return ResponseEntity.ok(zugang(authentication).verbergeFremdenCode(service.save(null, dto)));
+        Zugang zugang = zugang(authentication);
+        return ResponseEntity.ok(zugang.verbergeFremdes(service.save(null, dto, zugang.admin())));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<MitarbeiterDto> update(@PathVariable Long id, @RequestBody MitarbeiterErstellenDto dto,
             Authentication authentication) {
-        return ResponseEntity.ok(zugang(authentication).verbergeFremdenCode(service.save(id, dto)));
+        Zugang zugang = zugang(authentication);
+        return ResponseEntity.ok(zugang.verbergeFremdes(service.save(id, dto, zugang.admin())));
     }
 
     /**
      * Wer darf Anmelde-Codes (Login-Tokens) sehen? Mit einem Code meldet man sich in der Handy-App als
      * dieser Mitarbeiter an – auch von außerhalb. Deshalb nur Admins und der Mitarbeiter selbst.
+     * Lohnbeträge sehen nur Admins ({@link MitarbeiterLohnfelder}); ohne Admin-Recht bleiben sie beim
+     * Speichern unverändert.
      */
     private record Zugang(boolean admin, Long eigeneMitarbeiterId) {
         boolean darfCodeSehen(Long mitarbeiterId) {
             return admin || (eigeneMitarbeiterId != null && eigeneMitarbeiterId.equals(mitarbeiterId));
         }
 
-        MitarbeiterDto verbergeFremdenCode(MitarbeiterDto dto) {
+        MitarbeiterDto verbergeFremdes(MitarbeiterDto dto) {
             if (dto != null && !darfCodeSehen(dto.getId())) {
                 dto.setLoginToken(null);
             }
-            return dto;
+            return admin ? dto : MitarbeiterLohnfelder.verberge(dto);
         }
     }
 
@@ -136,7 +141,9 @@ public class MitarbeiterController {
 
     @GetMapping("/by-token/{token}")
     public ResponseEntity<MitarbeiterDto> getByToken(@PathVariable String token) {
+        // Handy-App: keine Lohnbeträge (nur Admins sehen sie).
         return service.findByToken(token)
+                .map(MitarbeiterLohnfelder::verberge)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }

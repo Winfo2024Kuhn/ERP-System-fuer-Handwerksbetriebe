@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.List;
 
 public interface BelegKostenstellenAnteilRepository extends JpaRepository<BelegKostenstellenAnteil, Long> {
@@ -42,11 +43,15 @@ public interface BelegKostenstellenAnteilRepository extends JpaRepository<BelegK
      * z.B. 60 % bleiben so die restlichen 40 % erhalten, statt ersatzlos zu
      * verschwinden.
      *
+     * Nur Belege mit Belegdatum im Zeitraum – mehr braucht der Rechner nicht, und die Tabelle wächst.
+     *
      * @return Zeilen mit [0] = Beleg-ID (Long), [1] = Summe (BigDecimal, kann null sein)
      */
     @Query("SELECT a.beleg.id, SUM(a.berechneterBetrag) FROM BelegKostenstellenAnteil a "
+            + "WHERE a.beleg.belegDatum BETWEEN :von AND :bis "
             + "GROUP BY a.beleg.id")
-    List<Object[]> summiereAufgeteilteBetraegeProBeleg();
+    List<Object[]> summiereAufgeteilteBetraegeProBelegImZeitraum(@Param("von") LocalDate von,
+                                                                 @Param("bis") LocalDate bis);
 
     /**
      * Alle Anteile auf einer bestimmten Kostenstelle, deren Streckungs-Zeitraum

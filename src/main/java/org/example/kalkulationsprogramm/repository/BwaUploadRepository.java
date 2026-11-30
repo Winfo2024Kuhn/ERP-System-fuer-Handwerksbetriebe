@@ -1,7 +1,8 @@
 package org.example.kalkulationsprogramm.repository;
 
-import org.example.kalkulationsprogramm.domain.BwaTyp;
+import org.example.kalkulationsprogramm.domain.BwaDokumentArt;
 import org.example.kalkulationsprogramm.domain.BwaUpload;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -13,45 +14,42 @@ import java.util.Optional;
 @Repository
 public interface BwaUploadRepository extends JpaRepository<BwaUpload, Long> {
 
-    // Als @Query statt abgeleitet: nur so laesst sich festlegen, wohin leere Werte sortieren
-    // (wie bisher: aufsteigend zuerst, absteigend zuletzt) - siehe DatenbankKompatibilitaetSortierungTest
-    @Query("SELECT b FROM BwaUpload b WHERE b.jahr = :jahr ORDER BY b.monat DESC NULLS LAST")
-    List<BwaUpload> findByJahrOrderByMonatDesc(@Param("jahr") Integer jahr);
-
-    @Query("SELECT b FROM BwaUpload b WHERE b.jahr = :jahr AND b.typ = :typ ORDER BY b.monat DESC NULLS LAST")
-    List<BwaUpload> findByJahrAndTypOrderByMonatDesc(@Param("jahr") Integer jahr, @Param("typ") BwaTyp typ);
-
-    Optional<BwaUpload> findByJahrAndMonat(Integer jahr, Integer monat);
-
-    @Query("SELECT b FROM BwaUpload b WHERE b.freigegeben = true ORDER BY b.jahr DESC, b.monat DESC NULLS LAST")
-    List<BwaUpload> findByFreigegebenTrueOrderByJahrDescMonatDesc();
+    @Query("SELECT DISTINCT b.jahr FROM BwaUpload b ORDER BY b.jahr DESC")
+    List<Integer> findJahre();
 
     /**
-     * Findet alle freigegebenen BWAs für ein Jahr.
+     * BWAs eines Jahres: neuester Monat zuerst (Jahreswerte ohne Monat zuletzt), je Monat die
+     * Summen- und Saldenliste vor der Auswertung, dann die neueste zuerst. Höchstens eine Handvoll
+     * je Jahr (2 Dateien × 12 Monate + Jahresabschluss), deshalb ohne Seitenschnitt.
      */
-    List<BwaUpload> findByJahrAndFreigegebenTrue(Integer jahr);
+    @Query("SELECT b FROM BwaUpload b LEFT JOIN FETCH b.steuerberater WHERE b.jahr = :jahr "
+            + "ORDER BY b.monat DESC NULLS LAST, "
+            + "CASE WHEN b.dokumentArt = org.example.kalkulationsprogramm.domain.BwaDokumentArt.SUMMEN_SALDEN "
+            + "THEN 0 ELSE 1 END, b.id DESC")
+    List<BwaUpload> findByJahrSortiert(@Param("jahr") Integer jahr);
 
-    /**
-     * Prüft ob für einen Monat bereits eine BWA existiert.
-     */
-    boolean existsByJahrAndMonat(Integer jahr, Integer monat);
+    @Query("SELECT b FROM BwaUpload b LEFT JOIN FETCH b.steuerberater LEFT JOIN FETCH b.positionen WHERE b.id = :id")
+    Optional<BwaUpload> findMitPositionen(@Param("id") Long id);
 
-    /**
-     * Findet alle noch nicht freigegebenen BWAs.
-     */
-    @Query("SELECT b FROM BwaUpload b WHERE b.freigegeben = false AND b.analysiert = true "
-            + "ORDER BY b.jahr DESC, b.monat DESC NULLS LAST")
-    List<BwaUpload> findByFreigegebenFalseAndAnalysiertTrueOrderByJahrDescMonatDesc();
+    /** Zählende BWAs (Summen- und Saldenliste mit mindestens einer Zeile) eines Jahres, neueste zuerst. */
+    @Query("SELECT b FROM BwaUpload b WHERE b.jahr = :jahr "
+            + "AND b.dokumentArt = org.example.kalkulationsprogramm.domain.BwaDokumentArt.SUMMEN_SALDEN "
+            + "AND EXISTS (SELECT 1 FROM BwaPosition p WHERE p.bwaUpload = b) "
+            + "ORDER BY b.id DESC")
+    List<BwaUpload> findZaehlendeMitZeilen(@Param("jahr") Integer jahr);
 
-    /**
-     * Berechnet die Summe der freigegebenen Gemeinkosten für ein Jahr.
-     *
-     * Summiert bewusst {@code gesamtGemeinkosten} -- das ist das Feld, das der
-     * BWA-Import befüllt und das die Oberfläche anzeigt. {@code kostenAusBwa}
-     * ist dem späteren Rechnungs-Abgleich vorbehalten und bleibt vorerst leer.
-     */
-    @Query("SELECT COALESCE(SUM(b.gesamtGemeinkosten), 0) FROM BwaUpload b WHERE b.jahr = :jahr AND b.freigegeben = true")
-    java.math.BigDecimal summeGemeinkostenAusBwa(@Param("jahr") Integer jahr);
+    boolean existsByJahrAndMonatAndDokumentArt(Integer jahr, Integer monat, BwaDokumentArt dokumentArt);
+
+    boolean existsByJahrAndMonatIsNullAndDokumentArt(Integer jahr, BwaDokumentArt dokumentArt);
+
+    boolean existsByJahrAndMonatAndDokumentArtAndIdNot(Integer jahr, Integer monat, BwaDokumentArt dokumentArt, Long id);
+
+    boolean existsByJahrAndMonatIsNullAndDokumentArtAndIdNot(Integer jahr, BwaDokumentArt dokumentArt, Long id);
 
     boolean existsBySourceEmailIdAndOriginalDateiname(Long emailId, String originalDateiname);
+
+    /** Altbestand: noch nie gelesene BWAs mit Datei (Nachlauf beim Start, nur lokal). */
+    @Query("SELECT b.id FROM BwaUpload b WHERE b.leseQuelle IS NULL AND b.analyseDatum IS NULL "
+            + "AND b.herkunft <> org.example.kalkulationsprogramm.domain.BwaHerkunft.HAND ORDER BY b.id ASC")
+    List<Long> findIdsZumNachlesen(Pageable seite);
 }

@@ -91,7 +91,8 @@ const KASSE_EINSTELLUNG = {
     ehegattengehaltAktiv: false,
     ehegattengehaltBetrag: null,
     ehegattengehaltTag: null,
-    ehegattengehaltEmpfaengerName: null,
+    ehegattengehaltMitarbeiterId: null,
+    ehegattengehaltMitarbeiterName: null,
     privateinlageSachkontoId: null,
 };
 
@@ -193,7 +194,7 @@ test('Erklärung bleibt ausgeblendet und kann wieder geöffnet werden; Mehr dazu
     const dialog = page.getByRole('dialog', { name: 'So funktioniert die Kasse' });
     await expect(dialog).toBeVisible();
     for (const titel of ['Was gehört ins Kassenbuch', 'Was passiert bei jeder Buchung', 'Wenn kein Beleg da ist',
-        'Die Kasse darf nie unter null', 'Kasse zählen und Monat abschließen', 'Falsch gebucht — was jetzt',
+        'Die Kasse darf nie unter null', 'Ehegattengehalt', 'Kasse zählen und Monat abschließen', 'Falsch gebucht — was jetzt',
         'Was der Steuerberater bekommt']) {
         await expect(dialog.getByRole('heading', { name: titel, exact: true })).toBeVisible();
     }

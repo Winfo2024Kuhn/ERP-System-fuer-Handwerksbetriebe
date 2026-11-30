@@ -2,7 +2,8 @@ import { useId } from 'react';
 import { useDndContext, useDroppable } from '@dnd-kit/core';
 import { Briefcase, CircleDashed, Package, Trash2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { ablageId, formatEuro, formatProzent, istBetragDa, type VorschauZiel, type ZielSchluessel } from './positionen';
+import { ablageId, formatProzent, istBetragDa, type VorschauZiel, type ZielSchluessel } from './positionen';
+import { formatBetrag } from '../../lib/dezimalZahl';
 import type { ZielFarbe } from './zielFarben';
 
 /** Wie viele Positionen gerade gezogen werden (0 = es wird nichts gezogen). */
@@ -78,12 +79,12 @@ export function PositionsZielZeile({
                     </p>
                     {!isOver && istBetragDa(mitBezug) && (
                         <p className="text-xs text-slate-500">
-                            inkl. {formatEuro(Math.abs(mitBezug))} € {mitBezug < 0 ? 'Rabatt' : 'Zuschläge'} für eigene Positionen
+                            inkl. {formatBetrag(Math.abs(mitBezug))} € {mitBezug < 0 ? 'Rabatt' : 'Zuschläge'} für eigene Positionen
                         </p>
                     )}
                 </div>
                 <div className="shrink-0 text-right">
-                    <p className="text-sm font-semibold tabular-nums text-slate-900">{betrag != null ? `${formatEuro(betrag)} €` : '–'}</p>
+                    <p className="text-sm font-semibold tabular-nums text-slate-900">{betrag != null ? `${formatBetrag(betrag)} €` : '–'}</p>
                     {betrag != null && <p className="text-xs text-slate-500">{istKostenstelle ? 'netto' : 'brutto'}</p>}
                 </div>
                 <input
@@ -122,7 +123,7 @@ export function PositionsZielZeile({
                     />
                     <span className="text-xs text-slate-600">{jahre === 1 ? 'Jahr' : 'Jahre'}</span>
                     {jahre > 1 && betrag != null && (
-                        <span className="ml-1 text-xs font-medium text-rose-600">≈ {formatEuro(betrag / jahre)} € / Jahr ab {rechnungsJahr}</span>
+                        <span className="ml-1 text-xs font-medium text-rose-600">≈ {formatBetrag(betrag / jahre)} € / Jahr ab {rechnungsJahr}</span>
                     )}
                 </div>
             )}

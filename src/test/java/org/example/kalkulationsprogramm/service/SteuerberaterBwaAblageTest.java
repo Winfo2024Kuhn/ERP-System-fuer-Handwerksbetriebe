@@ -1,57 +1,56 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.domain.BwaHerkunft;
 import org.example.kalkulationsprogramm.domain.BwaTyp;
 import org.example.kalkulationsprogramm.domain.BwaUpload;
 import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailAttachment;
 import org.example.kalkulationsprogramm.domain.SteuerberaterKontakt;
 import org.example.kalkulationsprogramm.repository.BwaUploadRepository;
+import org.example.kalkulationsprogramm.service.bwa.BwaDateiZugriff;
+import org.example.kalkulationsprogramm.service.bwa.BwaLeseService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
-import tools.jackson.databind.json.JsonMapper;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * Ablage einer BWA aus einer Steuerberater-Mail: KI-Werte übernehmen, Rückfälle, Idempotenz.
+ * Ablage einer BWA aus einer Steuerberater-Mail: lesen über {@link BwaLeseService} (lokal zuerst,
+ * KI nur mit Zustimmung), Monat aus dem Text oder dem Dateinamen, Idempotenz.
  */
 @ExtendWith(MockitoExtension.class)
 class SteuerberaterBwaAblageTest {
 
+    private static final byte[] PDF = "%PDF-1.7".getBytes();
+
     @Mock
     private BwaUploadRepository bwaUploadRepository;
     @Mock
-    private DokumentAnalyseService dokumentAnalyseService;
-
-    @TempDir
-    Path mailAttachmentDir;
+    private BwaDateiZugriff dateien;
+    @Mock
+    private BwaLeseService leseService;
 
     private SteuerberaterBwaAblage ablage;
     private SteuerberaterAnhang quelle;
     private SteuerberaterKontakt kanzlei;
 
     @BeforeEach
-    void setUp() throws Exception {
-        ablage = new SteuerberaterBwaAblage(bwaUploadRepository, dokumentAnalyseService,
-                JsonMapper.builderWithJackson2Defaults().build(), mailAttachmentDir.toString());
-
-        Files.write(mailAttachmentDir.resolve("stored-bwa.pdf"), new byte[]{1, 2, 3});
+    void setUp() {
+        ablage = new SteuerberaterBwaAblage(bwaUploadRepository, dateien, leseService);
         EmailAttachment anhang = new EmailAttachment();
         anhang.setOriginalFilename("BWA_2026-03.pdf");
         anhang.setStoredFilename("stored-bwa.pdf");
@@ -69,48 +68,45 @@ class SteuerberaterBwaAblageTest {
     }
 
     @Test
-    void uebernimmtMonatUndGemeinkostenAusDerKiAntwort() {
-        when(dokumentAnalyseService.rufKiMitPrompt(any(), anyString(), anyString(), anyBoolean()))
-                .thenReturn("```json\n{\"jahr\": 2026, \"monat\": 2, \"gesamtkosten\": 40000, \"personalkosten\": 25000}\n```");
+    void liestDieBwaUndNimmtMonatUndJahrAusDemText() {
+        when(dateien.lies(any())).thenReturn(Optional.of(PDF));
+        when(leseService.lies(any(), eq(PDF), eq(true))).thenReturn(new BwaLeseService.Kopfdaten(2026, 2));
 
-        ablage.legeAb(quelle);
+        ablage.legeAb(quelle, true);
 
         BwaUpload bwa = gespeichert();
         assertThat(bwa.getTyp()).isEqualTo(BwaTyp.MONATLICH);
+        assertThat(bwa.getHerkunft()).isEqualTo(BwaHerkunft.EMAIL);
         assertThat(bwa.getJahr()).isEqualTo(2026);
         assertThat(bwa.getMonat()).isEqualTo(2);
-        assertThat(bwa.getGesamtGemeinkosten()).isEqualByComparingTo("15000.00");
-        assertThat(bwa.getAnalysiert()).isTrue();
         assertThat(bwa.getGespeicherterDateiname()).isEqualTo("stored-bwa.pdf");
+        assertThat(bwa.getOriginalDateiname()).isEqualTo("BWA_2026-03.pdf");
         assertThat(bwa.getSteuerberater()).isSameAs(kanzlei);
-        assertThat(bwa.getAiRawJson()).contains("gesamtkosten");
+        assertThat(bwa.getSourceEmail().getId()).isEqualTo(42L);
     }
 
     @Test
-    void ohneGemeinkostenBleibtDieBwaAusstehendUndDerMonatKommtAusDemDateinamen() {
-        when(dokumentAnalyseService.rufKiMitPrompt(any(), anyString(), anyString(), anyBoolean()))
-                .thenReturn("{\"gesamtkosten\": null}");
+    void ohneMonatImTextKommtErAusDemDateinamen() {
+        when(dateien.lies(any())).thenReturn(Optional.of(PDF));
+        when(leseService.lies(any(), any(), anyBoolean())).thenReturn(new BwaLeseService.Kopfdaten(null, null));
 
-        ablage.legeAb(quelle);
+        ablage.legeAb(quelle, true);
 
         BwaUpload bwa = gespeichert();
         assertThat(bwa.getJahr()).isEqualTo(2026);
         assertThat(bwa.getMonat()).isEqualTo(3);
-        assertThat(bwa.getGesamtGemeinkosten()).isNull();
-        assertThat(bwa.getAnalysiert()).isNotEqualTo(Boolean.TRUE);
     }
 
     @Test
-    void kaputtesJsonFuehrtZumRueckfallOhneKiDaten() {
-        when(dokumentAnalyseService.rufKiMitPrompt(any(), anyString(), anyString(), anyBoolean()))
-                .thenReturn("{kaputt");
+    void fehlerBeimLesenLegtDieBwaTrotzdemAn() {
+        when(dateien.lies(any())).thenReturn(Optional.of(PDF));
+        when(leseService.lies(any(), any(), anyBoolean())).thenThrow(new IllegalStateException("kaputt"));
 
-        ablage.legeAb(quelle);
+        ablage.legeAb(quelle, true);
 
         BwaUpload bwa = gespeichert();
-        assertThat(bwa.getJahr()).isEqualTo(2026);
         assertThat(bwa.getMonat()).isEqualTo(3);
-        assertThat(bwa.getAiRawJson()).isNull();
+        assertThat(bwa.getPositionen()).isEmpty();
     }
 
     @Test
@@ -118,19 +114,30 @@ class SteuerberaterBwaAblageTest {
         when(bwaUploadRepository.existsBySourceEmailIdAndOriginalDateiname(42L, "BWA_2026-03.pdf"))
                 .thenReturn(true);
 
-        ablage.legeAb(quelle);
+        ablage.legeAb(quelle, true);
 
-        verifyNoInteractions(dokumentAnalyseService);
+        verifyNoInteractions(leseService, dateien);
         verify(bwaUploadRepository, never()).save(any());
     }
 
     @Test
-    void fehlendeDateiLegtNichtsAn() throws Exception {
-        Files.delete(mailAttachmentDir.resolve("stored-bwa.pdf"));
+    void fehlendeDateiLegtNichtsAn() {
+        when(dateien.lies(any())).thenReturn(Optional.empty());
 
-        ablage.legeAb(quelle);
+        ablage.legeAb(quelle, true);
 
-        verifyNoInteractions(dokumentAnalyseService);
+        verifyNoInteractions(leseService);
         verify(bwaUploadRepository, never()).save(any());
+    }
+
+    @Test
+    void nachlaufUeberAlteMailsLiestOhneKi() {
+        when(dateien.lies(any())).thenReturn(Optional.of(PDF));
+        when(leseService.lies(any(), eq(PDF), eq(false))).thenReturn(new BwaLeseService.Kopfdaten(2026, 2));
+
+        ablage.legeAb(quelle, false);
+
+        verify(leseService).lies(any(), eq(PDF), eq(false));
+        assertThat(gespeichert().getMonat()).isEqualTo(2);
     }
 }

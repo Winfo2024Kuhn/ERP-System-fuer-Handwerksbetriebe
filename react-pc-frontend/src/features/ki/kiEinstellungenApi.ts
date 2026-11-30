@@ -74,6 +74,10 @@ export interface KiFunktion {
     hinweis: string | null;
     /** `null` = folgt dem oben gewählten Standard-Anbieter. */
     eigeneWahl: KiEigeneWahl | null;
+    /** Die Funktion bleibt aus, bis ein Admin ausdrücklich zustimmt (z. B. BWA an die KI). */
+    brauchtZustimmung: boolean;
+    /** Hat der Admin zugestimmt? Nur bei `brauchtZustimmung` von Bedeutung. */
+    zugestimmt: boolean;
 }
 
 /** Ein Modell, wie es der Anbieter gerade anbietet (`GET /api/settings/ki/modelle`). */
@@ -152,6 +156,8 @@ export function normalisiereKiEinstellungen(daten: unknown): KiEinstellungen {
         funktionen: liste<KiFunktion>(d.funktionen).map((f) => ({
             ...f,
             braucht: liste<KiFaehigkeit>(f.braucht),
+            brauchtZustimmung: f.brauchtZustimmung === true,
+            zugestimmt: f.zugestimmt === true,
             eigeneWahl: f.eigeneWahl && typeof f.eigeneWahl === 'object' && typeof f.eigeneWahl.anbieter === 'string'
                 ? { anbieter: f.eigeneWahl.anbieter, modell: typeof f.eigeneWahl.modell === 'string' && f.eigeneWahl.modell ? f.eigeneWahl.modell : null }
                 : null,
@@ -192,6 +198,15 @@ export function speichereKiFunktion(funktion: string, anbieter: KiAnbieterTyp | 
         `${BASIS}/funktionen/${encodeURIComponent(funktion)}`,
         jsonAnfrage('PUT', { anbieter, modell: anbieter ? (modell?.trim() || null) : null }),
         'Die Auswahl für diese Funktion konnte nicht gespeichert werden.',
+    );
+}
+
+/** Schaltet eine Funktion mit `brauchtZustimmung` ein oder aus (z. B. die BWA an die KI). */
+export function speichereKiZustimmung(funktion: string, zugestimmt: boolean): Promise<KiEinstellungen> {
+    return stand(
+        `${BASIS}/funktionen/${encodeURIComponent(funktion)}/zustimmung`,
+        jsonAnfrage('PUT', { zugestimmt }),
+        'Die Einstellung konnte nicht gespeichert werden.',
     );
 }
 

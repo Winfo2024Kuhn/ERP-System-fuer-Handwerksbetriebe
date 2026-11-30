@@ -41,6 +41,7 @@ public class KiDienst {
     private final List<KiAnbieter> anbieterListe;
     private final KiEinstellungen einstellungen;
     private final Clock uhr;
+    private final KiZustimmung zustimmung;
     private final Map<KiAnbieterTyp, GemerkteModelle> modellListen = new ConcurrentHashMap<>();
 
     @Autowired
@@ -54,6 +55,7 @@ public class KiDienst {
                 .toList();
         this.einstellungen = einstellungen;
         this.uhr = uhr;
+        this.zustimmung = new KiZustimmung(this.anbieterListe, einstellungen);
     }
 
     // ==================== Anfragen ====================
@@ -169,9 +171,20 @@ public class KiDienst {
      * @param stand   die Einstellungen, auf denen die Entscheidung beruht
      */
     private KiZuordnung zuordnung(KiFunktion funktion, List<KiTeil.Datei> dateien, Stand stand) {
+        if (funktion.brauchtZustimmung() && stand.zugestimmterAnbieter(funktion).isEmpty()) {
+            // Ohne jede Zustimmung gleich aus, ohne die Anbieter-Wahl zu lesen.
+            return new KiZuordnung(funktion, KiZuordnung.Status.AUS, null, null, funktion.ohneZustimmungHinweis());
+        }
         Optional<KiFunktionsWahl> wahl = stand.funktionsWahl(funktion);
         KiAnbieter gewaehlt = anbieter(wahl.map(KiFunktionsWahl::anbieter)
                 .orElseGet(stand::gewaehlterAnbieter));
+        if (funktion.brauchtZustimmung()) {
+            Optional<String> ohneZustimmung = zustimmung.ohneZustimmung(funktion, gewaehlt,
+                    stand.zugestimmterAnbieter(funktion));
+            if (ohneZustimmung.isPresent()) {
+                return new KiZuordnung(funktion, KiZuordnung.Status.AUS, null, null, ohneZustimmung.get());
+            }
+        }
         Optional<String> hindernis = hindernis(gewaehlt, funktion, dateien);
         if (hindernis.isEmpty() && stand.hatSchluessel(gewaehlt)) {
             return new KiZuordnung(funktion, KiZuordnung.Status.AKTIV, gewaehlt,
@@ -188,6 +201,11 @@ public class KiDienst {
         }
 
         String grund = hindernis.orElseGet(() -> "Für " + gewaehlt.name() + " ist noch kein Schlüssel hinterlegt.");
+        if (funktion.brauchtZustimmung()) {
+            // Die Zustimmung gilt dem gewählten Anbieter: Die Daten gehen nie still an einen anderen.
+            return new KiZuordnung(funktion, KiZuordnung.Status.AUS, null, null,
+                    grund + " Für diese Funktion springt kein anderer Anbieter ein.");
+        }
 
         Optional<KiAnbieter> ersatz = anbieterListe.stream()
                 .filter(a -> a != gewaehlt)
@@ -219,6 +237,7 @@ public class KiDienst {
         private KiAnbieterTyp gewaehlterAnbieter;
         private Boolean ersatzErlaubt;
         private final Map<KiFunktion, Optional<KiFunktionsWahl>> wahlen = new EnumMap<>(KiFunktion.class);
+        private final Map<KiFunktion, Optional<KiAnbieterTyp>> zustimmungen = new EnumMap<>(KiFunktion.class);
         private final Map<KiAnbieterTyp, KiEinstellungen.SchluesselZustand> schluessel =
                 new EnumMap<>(KiAnbieterTyp.class);
 
@@ -240,6 +259,10 @@ public class KiDienst {
             return wahlen.computeIfAbsent(funktion, einstellungen::funktionsWahl);
         }
 
+        Optional<KiAnbieterTyp> zugestimmterAnbieter(KiFunktion funktion) {
+            return zustimmungen.computeIfAbsent(funktion, einstellungen::zugestimmterAnbieter);
+        }
+
         KiEinstellungen.SchluesselZustand schluesselZustand(KiAnbieter anbieter) {
             return schluessel.computeIfAbsent(anbieter.typ(), typ -> einstellungen.schluesselZustand(anbieter));
         }
@@ -251,6 +274,16 @@ public class KiDienst {
         boolean irgendeinAnbieterEingerichtet() {
             return anbieterListe.stream().anyMatch(this::hatSchluessel);
         }
+    }
+
+    /**
+     * Schaltet eine zustimmungspflichtige Funktion ein oder aus ({@link KiZustimmung}). Die Zustimmung
+     * gilt dem Anbieter, der jetzt für die Funktion gewählt ist (eigene Wahl, sonst der Standard-Anbieter).
+     *
+     * @throws IllegalArgumentException wenn die Funktion keine Zustimmung braucht
+     */
+    public void stimmeZu(KiFunktion funktion, boolean zugestimmt) {
+        zustimmung.stimmeZu(funktion, zugestimmt);
     }
 
     /**
@@ -449,7 +482,16 @@ public class KiDienst {
                 anbieter == null ? null : anbieter.name(),
                 anbieter == null ? null : modell(zuordnung, funktion.stufe()),
                 zuordnung.hinweis(),
-                eigeneWahl);
+                eigeneWahl,
+                funktion.brauchtZustimmung(),
+                !funktion.brauchtZustimmung() || zugestimmtFuerGewaehlten(funktion, stand));
+    }
+
+    /** Gilt die gespeicherte Zustimmung dem Anbieter, der jetzt für die Funktion gewählt ist? */
+    private boolean zugestimmtFuerGewaehlten(KiFunktion funktion, Stand stand) {
+        KiAnbieter gewaehlt = anbieter(stand.funktionsWahl(funktion).map(KiFunktionsWahl::anbieter)
+                .orElseGet(stand::gewaehlterAnbieter));
+        return zustimmung.giltFuer(funktion, gewaehlt, stand.zugestimmterAnbieter(funktion));
     }
 
     private static List<String> namen(Set<KiFaehigkeit> faehigkeiten) {

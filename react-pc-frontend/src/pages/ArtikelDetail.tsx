@@ -12,7 +12,7 @@ import { AngabenReiter } from "../components/artikel/detail/AngabenReiter";
 import { AngeboteReiter, type Angebotsfelder } from "../components/artikel/detail/AngeboteReiter";
 import { zahlAlsEingabe } from "../components/artikel/detail/format";
 import { stripHtmlTags } from "../lib/htmlSanitizer";
-import { parseDecimal } from "../components/verrechnungslohnFormat";
+import { parseDecimal } from "../lib/dezimalZahl";
 import { cn } from "../lib/utils";
 import type { Artikel, ArtikelDetail as ArtikelDetailData } from "../types";
 

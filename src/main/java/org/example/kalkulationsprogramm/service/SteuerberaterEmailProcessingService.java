@@ -85,11 +85,23 @@ public class SteuerberaterEmailProcessingService {
     }
 
     /**
-     * Verarbeitet eine E-Mail und prüft ob sie vom Steuerberater stammt.
+     * Verarbeitet eine frisch eingetroffene E-Mail und prüft, ob sie vom Steuerberater stammt.
+     * Eine BWA darf dabei (mit Zustimmung des Admins) per KI gelesen werden.
      * @return true wenn die E-Mail als Steuerberater-E-Mail verarbeitet wurde
      */
     @Transactional
     public boolean processSteuerberaterEmail(Email email) {
+        return processSteuerberaterEmail(email, true);
+    }
+
+    /**
+     * Wie {@link #processSteuerberaterEmail(Email)}.
+     *
+     * @param kiErlaubt {@code false} beim Nachlauf über alte Mails (rückwirkender Scan): BWAs werden
+     *                  dann nur lokal gelesen, nie per KI (BACKEND_ARCH.md, Zustimmungs-Funktionen)
+     */
+    @Transactional
+    public boolean processSteuerberaterEmail(Email email, boolean kiErlaubt) {
         if (email == null || email.getFromAddress() == null) {
             return false;
         }
@@ -107,7 +119,7 @@ public class SteuerberaterEmailProcessingService {
 
         if (email.getAttachments() != null && !email.getAttachments().isEmpty()) {
             for (EmailAttachment attachment : email.getAttachments()) {
-                processAttachment(new SteuerberaterAnhang(attachment, email, steuerberater));
+                processAttachment(new SteuerberaterAnhang(attachment, email, steuerberater), kiErlaubt);
             }
         }
 
@@ -117,7 +129,7 @@ public class SteuerberaterEmailProcessingService {
     /**
      * Verarbeitet einen einzelnen Anhang.
      */
-    private void processAttachment(SteuerberaterAnhang quelle) {
+    private void processAttachment(SteuerberaterAnhang quelle, boolean kiErlaubt) {
         String filename = quelle.originalDateiname();
         if (filename == null) {
             return;
@@ -131,15 +143,16 @@ public class SteuerberaterEmailProcessingService {
             return;
         }
 
-        // BWA per Dateinamen-Keyword (eindeutig genug, spart einen KI-Call)
+        // BWA per Dateinamen-Keyword (eindeutig genug, spart einen KI-Call – die BWA-Ablage liest
+        // lokal und schickt nur mit ausdrücklicher Zustimmung etwas an eine KI)
         if (isBwaFilename(filenameLower)) {
-            bwaAblage.legeAb(quelle);
+            bwaAblage.legeAb(quelle, kiErlaubt);
             return;
         }
 
         // Alle übrigen PDFs vom Steuerberater per KI klassifizieren –
         // Dateinamen sind nicht zuverlässig (z.B. "2026-05.pdf" ohne "lohn").
-        processSteuerberaterPdf(quelle);
+        processSteuerberaterPdf(quelle, kiErlaubt);
     }
 
     /**
@@ -160,6 +173,7 @@ public class SteuerberaterEmailProcessingService {
         return filename.contains("bwa") ||
                filename.contains("summen") ||
                filename.contains("salden") ||
+               filename.contains("vorjahresvergleich") ||
                filename.contains("betriebswirtschaftlich");
     }
 
@@ -169,7 +183,7 @@ public class SteuerberaterEmailProcessingService {
      * Die KI liefert pro Abrechnung den Seitenbereich, die Lohnabrechnungs-Ablage
      * splittet die PDF und weist jede Teil-PDF dem passenden Mitarbeiter zu.
      */
-    private void processSteuerberaterPdf(SteuerberaterAnhang quelle) {
+    private void processSteuerberaterPdf(SteuerberaterAnhang quelle, boolean kiErlaubt) {
         String dateiname = quelle.originalDateiname();
         log.info("[Steuerberater] Analysiere PDF: {}", dateiname);
 
@@ -195,7 +209,7 @@ public class SteuerberaterEmailProcessingService {
                     : "";
 
             if ("BWA".equalsIgnoreCase(dokumentTyp)) {
-                bwaAblage.legeAb(quelle);
+                bwaAblage.legeAb(quelle, kiErlaubt);
                 return;
             }
 

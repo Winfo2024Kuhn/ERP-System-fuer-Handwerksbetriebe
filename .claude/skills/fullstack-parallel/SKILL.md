@@ -221,7 +221,7 @@ auskommentiert, nicht „für später“ stehen gelassen, nicht mit `@Deprecated
 - **Wie prüfen:** vor dem Löschen greppen – Backend über `src/main/java` und `src/test/java`,
   Frontend über `react-pc-frontend/src`, `react-zeiterfassung/src` und `e2e/`; bei
   Endpoints zusätzlich nach dem Pfad suchen (auch Skripte, `deployment/`, `MobileApiPolicy`,
-  `LocalRagService.ROUTE_TO_FILE_KEYWORDS`). Bei breiter Wirkung `scripts/graphify affected "X"`.
+  `ProgrammHilfeSeitenKarte.ROUTE_TO_FILE_KEYWORDS`). Bei breiter Wirkung `scripts/graphify affected "X"`.
 - **Grenze:** nur, was durch die eigene Änderung tot wurde oder im angefassten Bereich
   offensichtlich tot ist. Größere Aufräumaktionen in fremdem Bestand dem Nutzer vorschlagen.
 - **Im Bericht/PR nennen**, was gelöscht wurde, damit der Reviewer es gegenprüfen kann.

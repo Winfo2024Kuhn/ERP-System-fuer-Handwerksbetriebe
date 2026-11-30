@@ -99,6 +99,7 @@ class NotificationSichtbarkeitTest {
     @MockitoBean private BetriebsstatusService betriebsstatusService;
     @MockitoBean private org.springframework.transaction.PlatformTransactionManager transactionManager;
     @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.ZeitenBenachrichtigungen zeitenBenachrichtigungen;
+    @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.EhegattengehaltBenachrichtigungen ehegattengehaltBenachrichtigungen;
 
     @org.junit.jupiter.api.BeforeEach
     void gelesenWieBisher() {

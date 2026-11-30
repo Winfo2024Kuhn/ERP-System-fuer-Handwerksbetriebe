@@ -96,7 +96,7 @@ Ablauf je Lauf:
 
 Für eine noch nicht zugeordnete eingehende Mail prüft das Programm der Reihe nach:
 
-1. **Steuerberater** – Absenderadresse oder Domain passt zu einem Steuerberater (`SteuerberaterEmailProcessingService`). PDFs mit BWA-ähnlichem Namen gehen zur BWA, andere PDFs werden (mit KI) eingeordnet, Lohnabrechnungs-Sammel-PDFs je Mitarbeiter aufgeteilt.
+1. **Steuerberater** – Absenderadresse oder Domain passt zu einem Steuerberater (`SteuerberaterEmailProcessingService`). PDFs mit BWA-ähnlichem Namen (auch „Vorjahresvergleich“) gehen zur BWA und werden dort auf dem eigenen Server gelesen (KI nur mit Zustimmung), andere PDFs werden (mit KI) eingeordnet, Lohnabrechnungs-Sammel-PDFs je Mitarbeiter aufgeteilt.
 2. **Lieferant** – die Absender-Domain gehört zu einem Lieferanten (`EmailAutoAssignmentService`).
 3. **Projekt oder Anfrage** – die Absenderadresse steht als Kundenadresse an einem Projekt oder einer Anfrage aus dem Zeitraum ±1 Monat. Ein Treffer wird direkt zugeordnet; bei mehreren entscheiden Stichworte aus Bauvorhaben/Kurzbeschreibung und, falls eingerichtet, die KI. Ohne Treffer im Zeitraum wird mit denselben Regeln über alle gesucht.
 4. **Spamfilter** (`SpamFilterService`, Regeln + Naive Bayes): ab 85 Punkten landet die Mail im Ordner „Spam“. Lieferanten-Mails werden nie als Spam oder Newsletter markiert.

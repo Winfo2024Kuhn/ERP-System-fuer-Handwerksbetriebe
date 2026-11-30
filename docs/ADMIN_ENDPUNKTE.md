@@ -137,6 +137,10 @@ await fetch('/api/emails/scan-inquiries',{method:'POST',headers:{'X-XSRF-TOKEN':
 ```
 
 ### Steuerberater-Mails (Lohnabrechnungen, BWA) nachträglich verarbeiten (nur Admin)
+BWAs (Dateiname mit „bwa“, „summen“, „salden“, „vorjahresvergleich“ …) werden dabei auf dem
+eigenen Server gelesen; an eine KI gehen sie nur, wenn unter Einstellungen → KI-Funktionen
+„Steuerberater-Auswertungen (BWA) auslesen“ eingeschaltet ist. Andere PDFs vom Steuerberater
+(z. B. Lohnabrechnungen) ordnet weiterhin die KI ein.
 ```js
 await fetch('/api/emails/scan-steuerberater',{method:'POST',headers:{'X-XSRF-TOKEN':document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1]}}).then(r=>r.json())
 ```
@@ -238,6 +242,12 @@ tägliche Lauf. Läuft schon einer, kommt `409`.
 ```js
 await fetch('/api/mahnwesen/lauf',{method:'POST',headers:{'X-XSRF-TOKEN':document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1]}}).then(r=>r.json())
 ```
+
+### Alte BWAs lokal nachlesen (läuft automatisch, kein Endpoint)
+`BwaAltbestandNachlesen` liest 90 Sekunden nach dem Start (danach alle 6 Stunden) jede BWA, die
+noch nie gelesen wurde, einmal auf dem eigenen Server – nie per KI. Jede BWA wird dabei nur einmal
+angefasst. Abschalten mit `bwa.nachlesen.aktiv=false`. Eine einzelne BWA liest der Knopf „Neu
+lesen“ im Stundensatz-Rechner erneut (`POST /api/bwa/{id}/neu-lesen`, nur Admin).
 
 ### Zeitkonten-Zwischenspeicher neu füllen (nur Admin)
 Rechnet die Monatssalden aller aktiven Mitarbeiter neu in den Cache.

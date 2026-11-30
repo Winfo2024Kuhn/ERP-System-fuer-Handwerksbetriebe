@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ConfirmProvider } from '../components/ui/confirm-dialog';
 import { ToastProvider } from '../components/ui/toast';
 import ArbeitsgangEditor from './ArbeitsgangEditor';
@@ -58,5 +59,21 @@ describe('ArbeitsgangEditor – Abteilungen nur noch zur Auswahl', () => {
         const leer = (await screen.findByText('Keine Abteilungen vorhanden')).parentElement!;
         expect(within(leer).getByRole('link', { name: 'Einstellungen → Abteilungen & Rechte' }))
             .toHaveAttribute('href', '/einstellungen#berechtigungen');
+    });
+
+    it('führt mit „Was muss meine Stunde kosten?“ zur Seite des Stundensatz-Rechners fürs aktuelle Jahr', async () => {
+        stubbe([{ id: 4, name: 'Montage' }]);
+        render(
+            <MemoryRouter initialEntries={['/arbeitsgaenge']}>
+                <ToastProvider><ConfirmProvider>
+                    <Routes>
+                        <Route path="/arbeitsgaenge" element={<ArbeitsgangEditor />} />
+                        <Route path="/stundensatz-rechner" element={<p>Rechner-Seite</p>} />
+                    </Routes>
+                </ConfirmProvider></ToastProvider>
+            </MemoryRouter>,
+        );
+        await userEvent.click(await screen.findByRole('button', { name: 'Was muss meine Stunde kosten?' }));
+        expect(await screen.findByText('Rechner-Seite')).toBeInTheDocument();
     });
 });

@@ -1,6 +1,8 @@
 package org.example.kalkulationsprogramm.service;
 
 import tools.jackson.databind.ObjectMapper;
+import org.example.kalkulationsprogramm.service.bwa.BwaDateiZugriff;
+import org.example.kalkulationsprogramm.service.bwa.BwaLeseService;
 import tools.jackson.databind.json.JsonMapper;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -44,6 +46,10 @@ class SteuerberaterEmailProcessingServiceTest {
     @Mock
     private BwaUploadRepository bwaUploadRepository;
     @Mock
+    private BwaDateiZugriff bwaDateien;
+    @Mock
+    private BwaLeseService bwaLeseService;
+    @Mock
     private EmailRepository emailRepository;
     @Mock
     private DokumentAnalyseService dokumentAnalyseService;
@@ -68,8 +74,7 @@ class SteuerberaterEmailProcessingServiceTest {
         // Ablagen echt verdrahtet, damit Split, Zuordnung und Speichern mitgeprüft werden
         SteuerberaterLohnabrechnungAblage lohnabrechnungAblage = new SteuerberaterLohnabrechnungAblage(
                 mitarbeiterRepository, lohnabrechnungRepository, lohnabrechnungDir.toString());
-        SteuerberaterBwaAblage bwaAblage = new SteuerberaterBwaAblage(
-                bwaUploadRepository, dokumentAnalyseService, objectMapper, mailAttachmentDir.toString());
+        SteuerberaterBwaAblage bwaAblage = new SteuerberaterBwaAblage(bwaUploadRepository, bwaDateien, bwaLeseService);
         service = new SteuerberaterEmailProcessingService(absenderErkennung, lohnabrechnungAblage, bwaAblage,
                 emailRepository, lohnabrechnungRepository, dokumentAnalyseService, objectMapper,
                 mailAttachmentDir.toString());
@@ -391,5 +396,52 @@ class SteuerberaterEmailProcessingServiceTest {
         assertThat(la.getMonat()).isEqualTo(4);
         assertThat(la.getBruttolohn()).isNull();
         assertThat(lohnabrechnungDir.resolve(la.getGespeicherterDateiname())).exists();
+    }
+
+    /**
+     * Der Vorjahresvergleich vom Steuerberater ist eine BWA-Auswertung: Er geht am Dateinamen
+     * direkt an die BWA-Ablage, ohne dass die Datei zur Klassifizierung an eine KI geht.
+     */
+    @Test
+    void vorjahresvergleichGehtOhneKiZurBwaAblage() {
+        mockSteuerberaterErkannt();
+        attachment.setOriginalFilename("1234_567_2026_Vorjahresvergleich.pdf");
+        when(bwaUploadRepository.existsBySourceEmailIdAndOriginalDateiname(42L, "1234_567_2026_Vorjahresvergleich.pdf"))
+                .thenReturn(true);
+
+        assertThat(service.processSteuerberaterEmail(email)).isTrue();
+
+        verifyNoInteractions(dokumentAnalyseService);
+    }
+
+    /**
+     * Rückwirkender Scan über alte Mails ({@code POST /api/emails/scan-steuerberater}): Eine BWA
+     * wird nur lokal gelesen, nie per KI (BACKEND_ARCH.md: Nachläufe über Altbestand ohne KI).
+     */
+    @Test
+    void nachlaufUeberAlteMailsLiestBwaOhneKi() {
+        mockSteuerberaterErkannt();
+        attachment.setOriginalFilename("BWA_2026-05.pdf");
+        when(bwaDateien.lies(any())).thenReturn(Optional.of(new byte[]{1}));
+        when(bwaLeseService.lies(any(), any(), org.mockito.ArgumentMatchers.anyBoolean()))
+                .thenReturn(new BwaLeseService.Kopfdaten(2026, 5));
+
+        assertThat(service.processSteuerberaterEmail(email, false)).isTrue();
+
+        verify(bwaLeseService).lies(any(), any(), org.mockito.ArgumentMatchers.eq(false));
+    }
+
+    /** Eine frisch eingetroffene Mail darf die BWA (mit Zustimmung) per KI lesen lassen. */
+    @Test
+    void frischeMailDarfBwaPerKiLesen() {
+        mockSteuerberaterErkannt();
+        attachment.setOriginalFilename("BWA_2026-05.pdf");
+        when(bwaDateien.lies(any())).thenReturn(Optional.of(new byte[]{1}));
+        when(bwaLeseService.lies(any(), any(), org.mockito.ArgumentMatchers.anyBoolean()))
+                .thenReturn(new BwaLeseService.Kopfdaten(2026, 5));
+
+        assertThat(service.processSteuerberaterEmail(email)).isTrue();
+
+        verify(bwaLeseService).lies(any(), any(), org.mockito.ArgumentMatchers.eq(true));
     }
 }

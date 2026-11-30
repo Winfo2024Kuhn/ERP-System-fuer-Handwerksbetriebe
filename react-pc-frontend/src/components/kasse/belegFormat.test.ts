@@ -1,27 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Sachkonto, Zahlungsart } from '../../types';
 import {
-    buildSachkontoOptions, buildZahlungsartOptions, formatEuro, isoDatum, sicherheitsText,
+    buildSachkontoOptions, buildZahlungsartOptions, isoDatum, sicherheitsText,
 } from './belegFormat';
-
-describe('formatEuro', () => {
-    it('zeigt einen Gedankenstrich fuer null/undefined', () => {
-        expect(formatEuro(null)).toBe('–');
-        expect(formatEuro(undefined)).toBe('–');
-    });
-
-    it('formatiert 0 mit zwei Nachkommastellen', () => {
-        expect(formatEuro(0)).toBe('0,00');
-    });
-
-    it('formatiert grosse Betraege mit Tausenderpunkt', () => {
-        expect(formatEuro(1234.5)).toBe('1.234,50');
-    });
-
-    it('formatiert negative Betraege mit Minus', () => {
-        expect(formatEuro(-50)).toBe('-50,00');
-    });
-});
 
 describe('isoDatum', () => {
     it('formatiert den 1. Januar in lokaler Zeit als YYYY-01-01 -- nicht den 31.12. des Vorjahres', () => {

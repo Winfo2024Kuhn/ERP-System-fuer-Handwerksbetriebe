@@ -87,6 +87,7 @@ class BenachrichtigungTransaktionTest {
     @MockitoBean private FrontendUserProfileService frontendUserProfileService;
     @MockitoBean private BetriebsstatusService betriebsstatusService;
     @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.ZeitenBenachrichtigungen zeitenBenachrichtigungen;
+    @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.EhegattengehaltBenachrichtigungen ehegattengehaltBenachrichtigungen;
 
     private final Authentication max = UsernamePasswordAuthenticationToken.authenticated("max", null, List.of());
 

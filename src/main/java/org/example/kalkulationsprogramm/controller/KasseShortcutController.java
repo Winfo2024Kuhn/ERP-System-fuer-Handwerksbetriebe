@@ -9,10 +9,10 @@ import org.example.kalkulationsprogramm.domain.Sachkonto;
 import org.example.kalkulationsprogramm.repository.KasseEinstellungRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
 import org.example.kalkulationsprogramm.service.BelegService;
-import org.example.kalkulationsprogramm.service.EhegattengehaltSchedulerService;
 import org.example.kalkulationsprogramm.service.KasseSaldoService;
 import org.example.kalkulationsprogramm.service.KasseShortcutService;
 import org.example.kalkulationsprogramm.service.KasseUnterdeckungException;
+import org.example.kalkulationsprogramm.service.kasse.EhegattengehaltKonfiguration;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -47,6 +48,7 @@ public class KasseShortcutController {
     private final KasseSaldoService kasseSaldoService;
     private final KasseEinstellungRepository kasseEinstellungRepository;
     private final SachkontoRepository sachkontoRepository;
+    private final EhegattengehaltKonfiguration ehegattengehalt;
 
     @PostMapping("/bank-abhebung")
     public ResponseEntity<?> bankAbhebung(
@@ -118,20 +120,25 @@ public class KasseShortcutController {
         // Buchungskonto ist hart "4120 Loehne & Gehaelter" — Ehegattengehalt
         // ist rein buchhalterisch, der Handwerker soll kein Konto auswaehlen
         // muessen. Keine Kostenstelle.
-        Sachkonto sk = sachkontoRepository.findByNummer(EhegattengehaltSchedulerService.LOHN_SACHKONTO_NUMMER)
+        Sachkonto sk = sachkontoRepository.findByNummer(EhegattengehaltKonfiguration.LOHN_SACHKONTO_NUMMER)
                 .orElse(null);
         if (sk == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
-                    "message", "Lohn-Sachkonto " + EhegattengehaltSchedulerService.LOHN_SACHKONTO_NUMMER
+                    "message", "Lohn-Sachkonto " + EhegattengehaltKonfiguration.LOHN_SACHKONTO_NUMMER
                             + " (Loehne & Gehaelter) fehlt — bitte in Sachkonten anlegen"));
         }
+        String empfaenger = ehegattengehalt.empfaengerName(req.empfaengerName());
         try {
             KasseShortcutService.LohnZahlungResult result = kasseShortcutService.lohnZahlung(
-                    req.betrag(), req.datum(), req.empfaengerName(), sk, null, caller);
-            return ResponseEntity.ok(Map.of(
-                    "privateinlage", result.privateinlage() != null ? belegService.toDto(result.privateinlage()) : null,
-                    "lohnBeleg", belegService.toDto(result.lohnBeleg()),
-                    "neuerSaldo", result.neuerSaldo()));
+                    new KasseShortcutService.LohnZahlungAuftrag(req.betrag(), req.datum(), empfaenger, false, sk, null),
+                    caller);
+            // Map.of verbietet null-Werte; ohne Privateinlage (Kasse reicht) ist das Feld aber leer.
+            Map<String, Object> antwort = new LinkedHashMap<>();
+            antwort.put("privateinlage",
+                    result.privateinlage() != null ? belegService.toDto(result.privateinlage()) : null);
+            antwort.put("lohnBeleg", belegService.toDto(result.lohnBeleg()));
+            antwort.put("neuerSaldo", result.neuerSaldo());
+            return ResponseEntity.ok(antwort);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
@@ -159,9 +166,9 @@ public class KasseShortcutController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         return ResponseEntity.ok(kasseEinstellungRepository.findSingleton()
-                .map(KasseShortcutController::toEinstellungDto)
+                .map(this::toEinstellungDto)
                 .orElseGet(() -> new EinstellungResponse(
-                        null, BigDecimal.ZERO, false, null, null, null, null,
+                        null, BigDecimal.ZERO, false, null, null, null, null, null,
                         null, null, 1, "1000", "1200")));
     }
 
@@ -182,15 +189,14 @@ public class KasseShortcutController {
                             "Kasse-Einstellung-Singleton fehlt — Migration V319 nicht ausgefuehrt?"));
             if (req.mindestbestand() != null) k.setMindestbestand(req.mindestbestand());
             k.setEhegattengehaltAktiv(Boolean.TRUE.equals(req.ehegattengehaltAktiv()));
-            k.setEhegattengehaltBetrag(req.ehegattengehaltBetrag());
             k.setEhegattengehaltTag(req.ehegattengehaltTag());
-            k.setEhegattengehaltEmpfaengerName(req.ehegattengehaltEmpfaengerName());
+            ehegattengehalt.waehlePerson(k, req.ehegattengehaltMitarbeiterId());
             if (req.privateinlageSachkontoId() != null) {
                 k.setPrivateinlageSachkonto(sachkontoRepository.findById(req.privateinlageSachkontoId()).orElse(null));
             } else {
                 k.setPrivateinlageSachkonto(null);
             }
-            validateEhegattengehaltKonfig(k);
+            ehegattengehalt.pruefeBeimSpeichern(k);
 
             // Angaben fuer den Steuerberater (DATEV-Export, Entscheidung 6 des Orchestrators).
             if (req.wirtschaftsjahrBeginnMonat() != null) {
@@ -229,28 +235,6 @@ public class KasseShortcutController {
         }
     }
 
-    private void validateEhegattengehaltKonfig(KasseEinstellung k) {
-        if (!k.isEhegattengehaltAktiv()) {
-            return;
-        }
-        if (k.getEhegattengehaltBetrag() == null || k.getEhegattengehaltBetrag().signum() <= 0) {
-            throw new IllegalArgumentException("Ehegattengehalt: Betrag muss positiv sein");
-        }
-        if (k.getEhegattengehaltTag() == null || k.getEhegattengehaltTag() < 1 || k.getEhegattengehaltTag() > 28) {
-            throw new IllegalArgumentException("Ehegattengehalt: Tag muss zwischen 1 und 28 liegen");
-        }
-        if (k.getPrivateinlageSachkonto() == null) {
-            throw new IllegalArgumentException("Ehegattengehalt: Privateinlage-Sachkonto fehlt (fuer Auto-Auffuellen)");
-        }
-        // Lohn-Sachkonto "4120" wird zum Buchungszeitpunkt nachgeschlagen.
-        // Fail-fast bei Speichern, damit der Operator den Konfig-Fehler frueh sieht.
-        if (sachkontoRepository.findByNummer(EhegattengehaltSchedulerService.LOHN_SACHKONTO_NUMMER).isEmpty()) {
-            throw new IllegalArgumentException("Ehegattengehalt: Sachkonto "
-                    + EhegattengehaltSchedulerService.LOHN_SACHKONTO_NUMMER
-                    + " (Loehne & Gehaelter) fehlt in den Sachkonten");
-        }
-    }
-
     private Map<String, Object> saldoFehler(KasseUnterdeckungException e) {
         return Map.of(
                 "message", e.getMessage(),
@@ -258,14 +242,16 @@ public class KasseShortcutController {
                 "mindestbestand", e.getMindestbestand());
     }
 
-    private static EinstellungResponse toEinstellungDto(KasseEinstellung k) {
+    private EinstellungResponse toEinstellungDto(KasseEinstellung k) {
+        EhegattengehaltKonfiguration.Ansicht person = ehegattengehalt.ansicht(k);
         return new EinstellungResponse(
                 k.getId(),
                 k.getMindestbestand(),
                 k.isEhegattengehaltAktiv(),
-                k.getEhegattengehaltBetrag(),
+                person.betrag(),
                 k.getEhegattengehaltTag(),
-                k.getEhegattengehaltEmpfaengerName(),
+                person.mitarbeiterId(),
+                person.name(),
                 k.getPrivateinlageSachkonto() != null ? k.getPrivateinlageSachkonto().getId() : null,
                 k.getDatevBeraternummer(),
                 k.getDatevMandantennummer(),
@@ -282,12 +268,12 @@ public class KasseShortcutController {
 
     public record LohnZahlungRequest(BigDecimal betrag, LocalDate datum, String empfaengerName) {}
 
+    /** Den Betrag gibt es hier nicht mehr: er steht am Mitarbeiter (Lohnart). */
     public record EinstellungRequest(
             BigDecimal mindestbestand,
             Boolean ehegattengehaltAktiv,
-            BigDecimal ehegattengehaltBetrag,
             Integer ehegattengehaltTag,
-            String ehegattengehaltEmpfaengerName,
+            Long ehegattengehaltMitarbeiterId,
             Long privateinlageSachkontoId,
             String datevBeraternummer,
             String datevMandantennummer,
@@ -295,13 +281,18 @@ public class KasseShortcutController {
             String kassenkontoNummer,
             String bankkontoNummer) {}
 
+    /**
+     * @param ehegattengehaltBetrag nur lesend: Monatslohn der gewaehlten Person im laufenden Monat
+     *                              (fuellt den Dialog "Ehegattengehalt zahlen" vor), sonst null
+     */
     public record EinstellungResponse(
             Long id,
             BigDecimal mindestbestand,
             boolean ehegattengehaltAktiv,
             BigDecimal ehegattengehaltBetrag,
             Integer ehegattengehaltTag,
-            String ehegattengehaltEmpfaengerName,
+            Long ehegattengehaltMitarbeiterId,
+            String ehegattengehaltMitarbeiterName,
             Long privateinlageSachkontoId,
             String datevBeraternummer,
             String datevMandantennummer,

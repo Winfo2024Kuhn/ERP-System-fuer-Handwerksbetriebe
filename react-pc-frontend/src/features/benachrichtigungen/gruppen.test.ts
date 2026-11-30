@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { kategorieFuerEintrag, type NotificationSummary, type RecentItemDto } from '../../components/layout/notification-helpers';
-import { EINTRAG_ICONS, GRUPPEN, gruppeZuId, gruppiere, themaAusAdresse } from './gruppen';
+import { EINTRAG_FARBEN, EINTRAG_ICONS, GRUPPEN, gruppeZuId, gruppiere, themaAusAdresse } from './gruppen';
 
 function eintrag(id: string, type: string, link = ''): RecentItemDto {
     return { id, type, title: id, subtitle: '', timestamp: '2026-10-11T02:00:17', link };
@@ -44,7 +44,7 @@ describe('GRUPPEN', () => {
         const alle = GRUPPEN.flatMap(g => g.types);
         expect(new Set(alle).size).toBe(alle.length);
         expect([...alle].sort()).toEqual([
-            'ANFRAGEN_WEBSEITE', 'AUSGANG_UEBERFAELLIG', 'BAUTAGEBUCH', 'EINGANG_FAELLIG', 'EMAILS', 'EMAILS_NEWSLETTER',
+            'ANFRAGEN_WEBSEITE', 'AUSGANG_UEBERFAELLIG', 'BAUTAGEBUCH', 'EHEGATTENGEHALT_FEHLT', 'EINGANG_FAELLIG', 'EMAILS', 'EMAILS_NEWSLETTER',
             'EMAILS_OFFERS', 'EMAILS_PROJECTS', 'EMAILS_SPAM', 'EMAILS_SUPPLIERS', 'FREIGABEN_ANGENOMMEN', 'LIEFERSCHEINE',
             'MONATSABSCHLUSS', 'RECHNUNGEN', 'REKLAMATIONEN', 'SICHERUNG', 'SPRACHNACHRICHTEN', 'TERMINE', 'UPDATE',
             'URLAUBSANTRAEGE', 'VERPASSTE_ANRUFE', 'ZEITEN_AUTO_BEENDET', 'ZEITEN_UEBERSCHNEIDUNG',
@@ -147,5 +147,21 @@ describe('Überschneidungen Handy/Büro', () => {
         expect(gruppen[0].eintraege.map(e => e.id)).toEqual(['ZEIT_UEBERSCHNEIDUNG:3']);
         expect(EINTRAG_ICONS.ZEIT_UEBERSCHNEIDUNG).toBeDefined();
         expect(kategorieFuerEintrag({ type: 'ZEIT_UEBERSCHNEIDUNG', link: '' })).toBe('ZEITEN_UEBERSCHNEIDUNG');
+    });
+});
+
+describe('Ehegattengehalt nicht gebucht', () => {
+    it('landet unter „Finanzen“ mit eigenem Symbol und gehört zu seiner Kategorie', () => {
+        const summary: NotificationSummary = {
+            totalCount: 1,
+            categories: [{ type: 'EHEGATTENGEHALT_FEHLT', label: 'Ehegattengehalt nicht gebucht', count: 1, icon: 'Wallet', link: '/buchhaltung' }],
+            recentItems: [eintrag('EHEGATTENGEHALT_FEHLT:2026-11', 'EHEGATTENGEHALT_FEHLT', '/buchhaltung')],
+        };
+        const gruppen = gruppiere(summary);
+        expect(gruppen.map(g => g.gruppe.id)).toEqual(['finanzen']);
+        expect(gruppen[0].eintraege.map(e => e.id)).toEqual(['EHEGATTENGEHALT_FEHLT:2026-11']);
+        expect(EINTRAG_ICONS.EHEGATTENGEHALT_FEHLT).toBeDefined();
+        expect(EINTRAG_FARBEN.EHEGATTENGEHALT_FEHLT).toBeDefined();
+        expect(kategorieFuerEintrag({ type: 'EHEGATTENGEHALT_FEHLT', link: '' })).toBe('EHEGATTENGEHALT_FEHLT');
     });
 });

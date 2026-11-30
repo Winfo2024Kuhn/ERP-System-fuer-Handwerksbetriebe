@@ -13,14 +13,12 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -242,34 +240,6 @@ class LocalRagServiceTest {
 
         for (int i = 0; i < 100 && !service.isReady(); i++) Thread.sleep(50);
         assertThat(service.isAvailable()).isTrue();
-    }
-
-    @Test
-    @DisplayName("Route -> Seite: genaue Treffer, IDs und Unterseiten")
-    void dateienZurRoute() {
-        assertThat(LocalRagService.dateienZurRoute("/projekte")).containsExactly("ProjektEditor");
-        assertThat(LocalRagService.dateienZurRoute("/projekte/42")).containsExactly("ProjektEditor");
-        assertThat(LocalRagService.dateienZurRoute("/projekte/")).containsExactly("ProjektEditor");
-        assertThat(LocalRagService.dateienZurRoute("/emails/inbox/17")).containsExactly("EmailCenter");
-        assertThat(LocalRagService.dateienZurRoute("/telefon/anrufe")).containsExactly("TelefonPage");
-        assertThat(LocalRagService.dateienZurRoute("/artikel")).containsExactly("ArtikelEditor");
-        assertThat(LocalRagService.dateienZurRoute("/artikel/5")).containsExactly("ArtikelDetail");
-        assertThat(LocalRagService.dateienZurRoute("/bestellungen/bedarf")).containsExactly("BestellungEditor");
-        assertThat(LocalRagService.dateienZurRoute("/unbekannt")).isEmpty();
-        assertThat(LocalRagService.dateienZurRoute("/")).isEmpty();
-        assertThat(LocalRagService.dateienZurRoute(" ")).isEmpty();
-        assertThat(LocalRagService.dateienZurRoute(null)).isEmpty();
-        assertThat(LocalRagService.dateienZurRoute("/projekte" + "/".repeat(150))).containsExactly("ProjektEditor");
-    }
-
-    @Test
-    @DisplayName("Route aus dem Chat-Request: ueberlange Eingaben kosten keine Rechenzeit (ReDoS)")
-    void langeRoute() {
-        String angriff = "/".repeat(100_000) + "x";
-
-        assertTimeoutPreemptively(Duration.ofMillis(500),
-                () -> assertThat(LocalRagService.dateienZurRoute(angriff)).isEmpty());
-        assertThat(LocalRagService.dateienZurRoute("/projekte/" + "1".repeat(300))).isEmpty();
     }
 
     // ── Hybrid-Suche ──

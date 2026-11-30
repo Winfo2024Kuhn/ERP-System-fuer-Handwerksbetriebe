@@ -24,9 +24,12 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.format.TextStyle;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import lombok.RequiredArgsConstructor;
@@ -132,6 +135,21 @@ public class BelegPdfService {
                 daten.ersteller(), daten.datum());
     }
 
+    /**
+     * Lohnquittung zu einer Bar-Lohnzahlung (Ehegattengehalt): Nachweis, dass der Lohn pünktlich
+     * gezahlt wurde. Mit Unterschriftszeile für die Empfängerin bzw. den Empfänger.
+     */
+    public ErzeugtesPdf erzeugeLohnquittung(LohnquittungDaten daten) {
+        List<String[]> zeilen = new ArrayList<>();
+        zeilen.add(new String[]{"Empfänger/in", nullToEmpty(daten.empfaenger())});
+        zeilen.add(new String[]{"Lohn für", daten.lohnFuer().getMonth().getDisplayName(TextStyle.FULL, Locale.GERMAN)
+                + " " + daten.lohnFuer().getYear()});
+        zeilen.add(new String[]{"Betrag", formatEuro(daten.betrag()) + " €"});
+        zeilen.add(new String[]{"bar erhalten am", daten.datum().format(DATE_FMT)});
+        return schreibeUndHashe("Lohnquittung", "Lohnquittung", zeilen,
+                "Den Betrag habe ich bar erhalten.", daten.ersteller(), daten.datum(), true);
+    }
+
     // ===================== Gemeinsames Layout =====================
 
     /**
@@ -140,8 +158,14 @@ public class BelegPdfService {
      */
     private ErzeugtesPdf schreibeUndHashe(String anzeigeTitel, String dateiTitel, List<String[]> zeilen,
                                            String fusstext, Mitarbeiter ersteller, LocalDate datum) {
+        return schreibeUndHashe(anzeigeTitel, dateiTitel, zeilen, fusstext, ersteller, datum, false);
+    }
+
+    private ErzeugtesPdf schreibeUndHashe(String anzeigeTitel, String dateiTitel, List<String[]> zeilen,
+                                           String fusstext, Mitarbeiter ersteller, LocalDate datum,
+                                           boolean mitUnterschrift) {
         try {
-            byte[] pdf = erzeugePdfBytes(anzeigeTitel, zeilen, fusstext, ersteller);
+            byte[] pdf = erzeugePdfBytes(anzeigeTitel, zeilen, fusstext, ersteller, mitUnterschrift);
 
             Path ordner = Path.of(uploadPath, "belege");
             Files.createDirectories(ordner);
@@ -158,8 +182,8 @@ public class BelegPdfService {
         }
     }
 
-    private byte[] erzeugePdfBytes(String titel, List<String[]> zeilen, String fusstext, Mitarbeiter ersteller)
-            throws DocumentException {
+    private byte[] erzeugePdfBytes(String titel, List<String[]> zeilen, String fusstext, Mitarbeiter ersteller,
+                                   boolean mitUnterschrift) throws DocumentException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         // A4 hochkant -- anders als das Kassenbuch-PDF (BelegeKasseExportPdfService), das quer liegt.
         Document doc = new Document(PageSize.A4, 36, 36, 36, 36);
@@ -172,6 +196,9 @@ public class BelegPdfService {
         addTitel(doc, titel, design);
         addWerteTabelle(doc, zeilen);
         addFusstext(doc, fusstext);
+        if (mitUnterschrift) {
+            addUnterschriftZeile(doc);
+        }
         addErstellerZeile(doc, ersteller);
 
         doc.close();
@@ -312,6 +339,15 @@ public class BelegPdfService {
         }
     }
 
+    /** Linie und Beschriftung für die handschriftliche Unterschrift der Empfängerin/des Empfängers. */
+    private void addUnterschriftZeile(Document doc) throws DocumentException {
+        Paragraph linie = new Paragraph("______________________________________",
+                FontFactory.getFont(FontFactory.HELVETICA, 10, TEXT_DARK));
+        linie.setSpacingBefore(40f);
+        doc.add(linie);
+        doc.add(new Paragraph("Unterschrift Empfänger/in", FontFactory.getFont(FontFactory.HELVETICA, 9, TEXT_MUTED)));
+    }
+
     /**
      * Ersetzt die handschriftliche Unterschrift: Ersteller und Zeitpunkt,
      * nachvollziehbar und unveraenderbar (GoBD, Entscheidung 3 des
@@ -399,6 +435,12 @@ public class BelegPdfService {
                                  String sachkontoLabel,    // "8400 Erlöse 19 %", darf null sein
                                  String rechnungsNummer,   // zugeordnete Ausgangsrechnung, darf null sein
                                  Mitarbeiter ersteller) {}
+
+    public record LohnquittungDaten(BigDecimal betrag,
+                                    LocalDate datum,       // Tag der Barzahlung
+                                    YearMonth lohnFuer,    // Monat, für den der Lohn ist
+                                    String empfaenger,     // "Vorname Nachname"
+                                    Mitarbeiter ersteller) {}
 
     public record EigenbelegDaten(BigDecimal bruttoBetrag,
                                    LocalDate datum,

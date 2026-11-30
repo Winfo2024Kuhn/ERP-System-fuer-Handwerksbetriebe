@@ -4,15 +4,18 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * BWA-Dokument (Betriebswirtschaftliche Auswertung) vom Steuerberater.
- * Enthält monatliche oder jährliche Auswertungen die durch KI analysiert werden.
- * Nach manueller Prüfung und Freigabe fließen die Daten in die Gemeinkostenberechnung.
+ * BWA-Datei vom Steuerberater (per Mail oder hochgeladen) oder eine von Hand angelegte BWA.
+ *
+ * <p>Die Zeilen ({@link BwaPosition}) liest {@code service.bwa.BwaLeseService} zuerst lokal aus
+ * der PDF, eine KI nur mit ausdrücklicher Zustimmung. Gespeichert werden nur Konten der
+ * laufenden Kosten (keine Löhne, kein Privat, keine Erlöse). Nur eine
+ * {@link BwaDokumentArt#SUMMEN_SALDEN} mit Zeilen zählt für den Stundensatz-Rechner;
+ * eine Freigabe gibt es nicht.</p>
  */
 @Getter
 @Setter
@@ -31,83 +34,61 @@ public class BwaUpload {
     @Column(nullable = false)
     private Integer jahr;
 
-    /**
-     * Monat (1-12), null bei JAEHRLICH.
-     */
+    /** Monat (1-12), {@code null} = Jahreswerte. */
     private Integer monat;
 
     private String originalDateiname;
+
+    /**
+     * Name der gespeicherten Datei: bei {@link BwaHerkunft#EMAIL} der Mail-Anhang im
+     * Anhang-Ordner, bei {@link BwaHerkunft#HOCHGELADEN} eine UUID in der BWA-Ablage,
+     * bei {@link BwaHerkunft#HAND} {@code null}.
+     */
     private String gespeicherterDateiname;
 
     @Column(nullable = false)
     private LocalDateTime uploadDatum;
 
+    /** Letzter Leseversuch (lokal oder KI); {@code null} = noch nie versucht. */
     private LocalDateTime analyseDatum;
 
-    /**
-     * Original JSON-Response der Gemini KI-Analyse.
-     */
-    @Column(columnDefinition = "TEXT")
-    private String aiRawJson;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "dokument_art", length = 20, nullable = false)
+    private BwaDokumentArt dokumentArt = BwaDokumentArt.UNBEKANNT;
 
-    /**
-     * Vertrauenswert der KI-Analyse (0.0 - 1.0).
-     */
-    private Double aiConfidence;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lese_status", length = 20, nullable = false)
+    private BwaLeseStatus leseStatus = BwaLeseStatus.NICHT_GELESEN;
 
-    /**
-     * Status: wurde bereits durch KI analysiert.
-     */
-    @Column(nullable = false)
-    private Boolean analysiert = false;
+    /** Quelle des letzten Lesens; {@code null} = noch nicht (erfolgreich) gelesen. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lese_quelle", length = 10)
+    private BwaLeseQuelle leseQuelle;
 
-    /**
-     * Status: wurde vom User geprüft und freigegeben.
-     * Erst nach Freigabe fließen Daten in die Berechnung.
-     */
-    @Column(nullable = false)
-    private Boolean freigegeben = false;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "kontenrahmen", length = 10, nullable = false)
+    private BwaKontenrahmen kontenrahmen = BwaKontenrahmen.UNBEKANNT;
 
-    private LocalDateTime freigegebenAm;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "herkunft", length = 15, nullable = false)
+    private BwaHerkunft herkunft = BwaHerkunft.EMAIL;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "freigegeben_von_id")
-    private Mitarbeiter freigegebenVon;
-
-    /**
-     * Summe Gemeinkosten laut BWA.
-     */
-    @Column(precision = 14, scale = 2)
-    private BigDecimal gesamtGemeinkosten;
-
-    /**
-     * Summe der Kosten die bereits als Rechnung im System sind.
-     */
-    @Column(precision = 14, scale = 2)
-    private BigDecimal kostenAusRechnungen;
-
-    /**
-     * Summe der Kosten die aus BWA importiert werden (nicht in Rechnungen).
-     */
-    @Column(precision = 14, scale = 2)
-    private BigDecimal kostenAusBwa;
-
-    /**
-     * Referenz zum Steuerberater von dem die BWA stammt.
-     */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "steuerberater_id")
     private SteuerberaterKontakt steuerberater;
 
-    /**
-     * Quellemail, aus der die BWA importiert wurde.
-     */
+    /** Quellmail, aus der die BWA importiert wurde. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "email_id")
     private Email sourceEmail;
 
     @OneToMany(mappedBy = "bwaUpload", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<BwaPosition> positionen = new ArrayList<>();
+
+    /** Zählt diese BWA für den Stundensatz-Rechner (sofern sie Zeilen hat)? */
+    public boolean zaehltFuerStundensatz() {
+        return dokumentArt == BwaDokumentArt.SUMMEN_SALDEN;
+    }
 
     @PrePersist
     protected void onCreate() {

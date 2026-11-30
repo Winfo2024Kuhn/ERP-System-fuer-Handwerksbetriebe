@@ -22,6 +22,11 @@ export function heuteIso(): string {
     return isoDatum(new Date());
 }
 
+/** Laufendes Jahr in lokaler Zeit; wie `heuteIso()` bei jedem Aufruf neu. */
+export function aktuellesJahr(): number {
+    return new Date().getFullYear();
+}
+
 /** `2026-03-10` → Date, oder null wenn das Datum nicht real existiert (31.02.). */
 export function parseIsoDatum(value: string): Date | null {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;

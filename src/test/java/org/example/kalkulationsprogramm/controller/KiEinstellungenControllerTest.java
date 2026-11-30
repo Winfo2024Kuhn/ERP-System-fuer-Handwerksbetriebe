@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -224,5 +225,51 @@ class KiEinstellungenControllerTest {
                 .andExpect(jsonPath("$.modelle[0].bilder").value(true))
                 .andExpect(jsonPath("$.modelle[0].ton").value(false))
                 .andExpect(jsonPath("$.hinweise[0]").exists());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void zustimmungEinUndAusschalten() throws Exception {
+        mvc.perform(put("/api/settings/ki/funktionen/BWA_AUSLESEN/zustimmung").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"zugestimmt\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.anbieter").value("MISTRAL"));
+        verify(kiDienst).stimmeZu(KiFunktion.BWA_AUSLESEN, true);
+
+        mvc.perform(put("/api/settings/ki/funktionen/BWA_AUSLESEN/zustimmung").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"zugestimmt\":false}"))
+                .andExpect(status().isOk());
+        verify(kiDienst).stimmeZu(KiFunktion.BWA_AUSLESEN, false);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void zustimmungMitUngueltigenAngaben() throws Exception {
+        doThrow(new IllegalArgumentException("Diese KI-Funktion braucht keine Zustimmung."))
+                .when(kiDienst).stimmeZu(eq(KiFunktion.DOKUMENT_ANALYSE), anyBoolean());
+        mvc.perform(put("/api/settings/ki/funktionen/DOKUMENT_ANALYSE/zustimmung").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"zugestimmt\":true}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Diese KI-Funktion braucht keine Zustimmung."));
+
+        mvc.perform(put("/api/settings/ki/funktionen/" + "GIBTS_NICHT" + "/zustimmung").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"zugestimmt\":true}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Diese KI-Funktion gibt es nicht."));
+
+        mvc.perform(put("/api/settings/ki/funktionen/BWA_AUSLESEN/zustimmung").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Bitte angeben, ob die Funktion eingeschaltet sein soll."));
+        verify(kiDienst, never()).stimmeZu(eq(KiFunktion.BWA_AUSLESEN), anyBoolean());
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void zustimmungNurFuerAdmins() throws Exception {
+        mvc.perform(put("/api/settings/ki/funktionen/BWA_AUSLESEN/zustimmung").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"zugestimmt\":true}"))
+                .andExpect(status().isForbidden());
+        verify(kiDienst, never()).stimmeZu(any(), anyBoolean());
     }
 }

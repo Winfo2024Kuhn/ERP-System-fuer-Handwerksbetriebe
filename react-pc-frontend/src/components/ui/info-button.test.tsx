@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { InfoAbschnitt, InfoButton } from './info-button';
+import { HintergrundInfo, InfoAbschnitt, InfoButton } from './info-button';
 
 function zeige() {
     return render(
@@ -116,5 +116,17 @@ describe('InfoButton', () => {
         const stil = screen.getByRole('dialog').style;
         expect(parseFloat(stil.left) + parseFloat(stil.width)).toBeLessThanOrEqual(fensterBreite - 8);
         expect(parseFloat(stil.left)).toBeGreaterThanOrEqual(8);
+    });
+});
+
+describe('HintergrundInfo', () => {
+    it('zeigt die beiden Teile „Was passiert im Hintergrund?“ und „Was bewirkt das?“', () => {
+        render(<HintergrundInfo titel="Lohn" hintergrund="Der Rechner nimmt den Lohn von hier." wirkung="Gebuchte Monate bleiben." />);
+        fireEvent.click(screen.getByRole('button', { name: 'Mehr zu: Lohn' }));
+        const dialog = screen.getByRole('dialog');
+        expect(dialog).toHaveTextContent('Was passiert im Hintergrund?');
+        expect(dialog).toHaveTextContent('Der Rechner nimmt den Lohn von hier.');
+        expect(dialog).toHaveTextContent('Was bewirkt das?');
+        expect(dialog).toHaveTextContent('Gebuchte Monate bleiben.');
     });
 });

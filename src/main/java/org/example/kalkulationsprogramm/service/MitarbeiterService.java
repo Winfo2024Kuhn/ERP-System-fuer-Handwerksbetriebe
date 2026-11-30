@@ -21,6 +21,8 @@ import org.example.kalkulationsprogramm.repository.KrankenkasseRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterDokumentRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterStundenlohnRepository;
+import org.example.kalkulationsprogramm.service.lohn.MitarbeiterLohnfelder;
+import org.example.kalkulationsprogramm.service.lohn.MitarbeiterMonatslohn;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,6 +59,7 @@ public class MitarbeiterService {
     private final AbteilungRepository abteilungRepository;
     private final KrankenkasseRepository krankenkasseRepository;
     private final MitarbeiterStundenlohnRepository stundenlohnRepository;
+    private final MitarbeiterMonatslohn mitarbeiterMonatslohn;
 
     @Value("${file.upload-dir:uploads}")
     private String uploadDir;
@@ -82,8 +85,12 @@ public class MitarbeiterService {
         return repository.findByLoginTokenAndAktivTrue(token).map(this::mapToDto);
     }
 
+    /**
+     * @param mitLohn {@code true} nur für Admins: überträgt die Lohnfelder ({@link MitarbeiterLohnfelder});
+     *                sonst bleiben sie unverändert (bei Neuanlage leer bzw. Standard)
+     */
     @Transactional
-    public MitarbeiterDto save(Long id, MitarbeiterErstellenDto dto) {
+    public MitarbeiterDto save(Long id, MitarbeiterErstellenDto dto, boolean mitLohn) {
         Mitarbeiter entity;
         if (id != null) {
             entity = repository.findById(id).orElseThrow(() -> new RuntimeException("Mitarbeiter nicht gefunden"));
@@ -113,7 +120,6 @@ public class MitarbeiterService {
         entity.setTelefon(dto.getTelefon());
         entity.setFestnetz(dto.getFestnetz());
         entity.setQualifikation(Qualifikation.fromString(dto.getQualifikation()));
-        entity.setStundenlohn(dto.getStundenlohn());
         entity.setGeburtstag(dto.getGeburtstag());
         entity.setEintrittsdatum(dto.getEintrittsdatum());
         entity.setJahresUrlaub(dto.getJahresUrlaub());
@@ -137,16 +143,10 @@ public class MitarbeiterService {
             entity.setKrankenkasse(null);
         }
         entity.setKinderlos(Boolean.TRUE.equals(dto.getKinderlos()));
-
-        // Geschaeftsfuehrer-Felder
-        entity.setIstGeschaeftsfuehrer(Boolean.TRUE.equals(dto.getIstGeschaeftsfuehrer()));
-        if (Boolean.TRUE.equals(dto.getIstGeschaeftsfuehrer())) {
-            validateGeschaeftsfuehrerFelder(dto);
-            entity.setKalkulatorischerLohnMonat(dto.getKalkulatorischerLohnMonat());
-            entity.setGeldwertVorteilMonat(dto.getGeldwertVorteilMonat());
-        } else {
-            entity.setKalkulatorischerLohnMonat(null);
-            entity.setGeldwertVorteilMonat(null);
+        // Lohnfelder nur mit Lohn-Recht (Admin); erst nach der Beschaeftigungsart, die Minijob-Grenze
+        // haengt davon ab.
+        if (mitLohn) {
+            MitarbeiterLohnfelder.uebernehme(dto, entity);
         }
 
         // Abteilungen zuweisen (N:M)
@@ -261,6 +261,12 @@ public class MitarbeiterService {
         dto.setIstGeschaeftsfuehrer(Boolean.TRUE.equals(m.getIstGeschaeftsfuehrer()));
         dto.setKalkulatorischerLohnMonat(m.getKalkulatorischerLohnMonat());
         dto.setGeldwertVorteilMonat(m.getGeldwertVorteilMonat());
+
+        dto.setLohnart(m.getLohnart() != null ? m.getLohnart().name() : null);
+        dto.setFesterMonatslohn(m.getFesterMonatslohn());
+        dto.setKeineVerkaufbarenStunden(Boolean.TRUE.equals(m.getKeineVerkaufbarenStunden()));
+        dto.setMonatslohnAktuell(mitarbeiterMonatslohn.aktuell(m).orElse(null));
+        dto.setProduktiveStundenProWoche(m.getProduktiveStundenProWoche());
 
         return dto;
     }
@@ -432,18 +438,6 @@ public class MitarbeiterService {
         }
         if (dto.getGueltigAb() == null) {
             throw new IllegalArgumentException("Gueltig-ab-Datum ist Pflicht.");
-        }
-    }
-
-    private static void validateGeschaeftsfuehrerFelder(MitarbeiterErstellenDto dto) {
-        if (dto.getKalkulatorischerLohnMonat() == null
-                || dto.getKalkulatorischerLohnMonat().signum() < 0) {
-            throw new IllegalArgumentException(
-                    "Kalkulatorischer Lohn pro Monat ist Pflicht und darf nicht negativ sein, wenn die Person als Geschaeftsfuehrer markiert ist.");
-        }
-        if (dto.getGeldwertVorteilMonat() != null
-                && dto.getGeldwertVorteilMonat().signum() < 0) {
-            throw new IllegalArgumentException("Geldwerte Vorteile pro Monat duerfen nicht negativ sein.");
         }
     }
 

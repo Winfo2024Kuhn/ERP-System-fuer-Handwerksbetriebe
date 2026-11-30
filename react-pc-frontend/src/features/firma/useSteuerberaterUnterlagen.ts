@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useToast } from '../../components/ui/toast';
 import { jahreZusammenfuehren, lohnabrechnungenUrl } from './firmaHilfen';
-import type { BwaUploadDto, LohnabrechnungDto, SteuerberaterUnterreiter } from './firmaTypen';
+import type { Bwa } from '../bwa/bwaTypen';
+import type { LohnabrechnungDto, SteuerberaterUnterreiter } from './firmaTypen';
 
 /**
  * Lohnabrechnungen und BWA des Steuerberater-Reiters: verfügbare Jahre, Filter
@@ -14,7 +15,9 @@ export function useSteuerberaterUnterlagen(sichtbar: boolean, unterreiter: Steue
     const [verfuegbareJahre, setVerfuegbareJahre] = useState<number[]>([new Date().getFullYear()]);
     const [steuerberaterFilter, setSteuerberaterFilter] = useState<string>('ALL');
     const [lohnabrechnungen, setLohnabrechnungen] = useState<LohnabrechnungDto[]>([]);
-    const [bwaListe, setBwaListe] = useState<BwaUploadDto[]>([]);
+    const [bwaListe, setBwaListe] = useState<Bwa[]>([]);
+    // Zählt hoch, wenn sich eine BWA geändert hat; löst das Neuladen der Liste aus.
+    const [bwaStand, setBwaStand] = useState(0);
 
     const ladeJahre = useCallback(() => Promise.all([
         fetch('/api/lohnabrechnungen/jahre'),
@@ -52,10 +55,12 @@ export function useSteuerberaterUnterlagen(sichtbar: boolean, unterreiter: Steue
                 showError(fehlertext);
             });
         return () => abbruch.abort();
-    }, [sichtbar, unterreiter, jahr, steuerberaterFilter, showError]);
+    }, [sichtbar, unterreiter, jahr, steuerberaterFilter, showError, bwaStand]);
+
+    const ladeBwaNeu = useCallback(() => setBwaStand(n => n + 1), []);
 
     return {
         jahr, setJahr, verfuegbareJahre, steuerberaterFilter, setSteuerberaterFilter,
-        lohnabrechnungen, bwaListe, ladeJahre,
+        lohnabrechnungen, bwaListe, ladeJahre, ladeBwaNeu,
     };
 }

@@ -29,12 +29,21 @@ public enum KiFunktion {
     PROGRAMM_HILFE("Programm-Hilfe (Fragen zum Programm)",
             KiModellStufe.STANDARD, EnumSet.of(KiFaehigkeit.WERKZEUGE), EnumSet.of(KiFaehigkeit.WEBSUCHE)),
     SPRACHEINGABE("Spracheingabe in der Handy-App",
-            KiModellStufe.STANDARD, EnumSet.of(KiFaehigkeit.AUDIO));
+            KiModellStufe.STANDARD, EnumSet.of(KiFaehigkeit.AUDIO)),
+    /**
+     * Liest Kostenzeilen aus BWA-PDFs, wenn das lokale Lesen auf dem eigenen Server nichts findet.
+     * Braucht die ausdrückliche Zustimmung des Admins: Die BWA enthält die Zahlen der Firma.
+     */
+    BWA_AUSLESEN("Steuerberater-Auswertungen (BWA) auslesen",
+            KiModellStufe.STANDARD, EnumSet.of(KiFaehigkeit.PDF), EnumSet.noneOf(KiFaehigkeit.class),
+            "Ausgeschaltet. Die BWA enthält Firmenzahlen. Sie geht nur an eine KI, wenn Sie das hier einschalten.");
 
     private final String bezeichnung;
     private final KiModellStufe stufe;
     private final Set<KiFaehigkeit> braucht;
     private final Set<KiFaehigkeit> nutztWennMoeglich;
+    /** Hinweis, solange die Zustimmung fehlt; {@code null} = Funktion braucht keine Zustimmung. */
+    private final String ohneZustimmungHinweis;
 
     KiFunktion(String bezeichnung, KiModellStufe stufe, Set<KiFaehigkeit> braucht) {
         this(bezeichnung, stufe, braucht, EnumSet.noneOf(KiFaehigkeit.class));
@@ -42,10 +51,30 @@ public enum KiFunktion {
 
     KiFunktion(String bezeichnung, KiModellStufe stufe, Set<KiFaehigkeit> braucht,
                Set<KiFaehigkeit> nutztWennMoeglich) {
+        this(bezeichnung, stufe, braucht, nutztWennMoeglich, null);
+    }
+
+    KiFunktion(String bezeichnung, KiModellStufe stufe, Set<KiFaehigkeit> braucht,
+               Set<KiFaehigkeit> nutztWennMoeglich, String ohneZustimmungHinweis) {
         this.bezeichnung = bezeichnung;
         this.stufe = stufe;
         this.braucht = braucht;
         this.nutztWennMoeglich = nutztWennMoeglich;
+        this.ohneZustimmungHinweis = ohneZustimmungHinweis;
+    }
+
+    /**
+     * Funktionen mit sensiblen Firmendaten sind aus, bis ein Admin sie ausdrücklich einschaltet
+     * ({@link KiEinstellungen#zugestimmterAnbieter(KiFunktion)}) – auch wenn ein Anbieter bereitsteht. Für sie
+     * springt nie ein Ersatz-Anbieter ein: Die Zustimmung gilt dem angezeigten Anbieter.
+     */
+    public boolean brauchtZustimmung() {
+        return ohneZustimmungHinweis != null;
+    }
+
+    /** Satz für die Einstellungsseite, solange die Zustimmung fehlt; {@code null} ohne Zustimmungspflicht. */
+    public String ohneZustimmungHinweis() {
+        return ohneZustimmungHinweis;
     }
 
     public String bezeichnung() {

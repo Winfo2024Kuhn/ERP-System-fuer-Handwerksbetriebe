@@ -18,7 +18,6 @@ import { useToast } from '../ui/toast';
 import { cn } from '../../lib/utils';
 import { KI_AUS_ERKLAERUNG, useKiFunktionAktiv } from '../../features/ki/useKiAktiv';
 import {
-    formatEuro,
     formatMenge,
     gezogenePositionen,
     gueltigFuerText,
@@ -30,6 +29,7 @@ import {
     type DokumentPosition,
     type ZielSchluessel,
 } from './positionen';
+import { formatBetrag } from '../../lib/dezimalZahl';
 import { NichtZugeordnetAblage } from './PositionsZielZeile';
 import { BezugDialog, ZuschlagBezugInfo } from './BezugDialog';
 import type { ZielFarbe } from './zielFarben';
@@ -208,7 +208,7 @@ export function PositionsAufteilung({ aufteilung, ziele, zielKarten, onProjektHi
         <div role="note" className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <p>
-                Die Positionen ergeben {formatEuro(uebersicht.summePositionen)} €, die Rechnung {formatEuro(uebersicht.betragNetto)} € netto
+                Die Positionen ergeben {formatBetrag(uebersicht.summePositionen)} €, die Rechnung {formatBetrag(uebersicht.betragNetto)} € netto
                 – die Differenz wird anteilig verteilt.
             </p>
         </div>
@@ -504,10 +504,10 @@ const PositionsZeile = memo(function PositionsZeile({
                 {formatMenge(position.menge)}{position.mengeneinheit ? ` ${position.mengeneinheit}` : ''}
             </span>
             <span className="text-right tabular-nums">
-                {position.einzelpreis != null ? `${formatEuro(position.einzelpreis)} €` : '–'}
+                {position.einzelpreis != null ? `${formatBetrag(position.einzelpreis)} €` : '–'}
                 {position.preiseinheit && <span className="block text-xs text-slate-400">je {position.preiseinheit}</span>}
             </span>
-            <span className="text-right font-medium tabular-nums">{formatEuro(position.gesamtpreisNetto)} €</span>
+            <span className="text-right font-medium tabular-nums">{formatBetrag(position.gesamtpreisNetto)} €</span>
             <span>
                 {ware ? (
                     // Lange Projektnamen dürfen gekürzt werden – der volle Name steht im Tooltip und in der Zielliste.
@@ -562,19 +562,19 @@ function VorschauZusammenfassung({ aufteilung }: { aufteilung: Aufteilung }) {
         >
             <div className="flex items-center justify-between">
                 <span>Ware</span>
-                <span className="tabular-nums">{formatEuro(vorschau?.warenwert)} €</span>
+                <span className="tabular-nums">{formatBetrag(vorschau?.warenwert)} €</span>
             </div>
             <div className="mt-1 flex items-center justify-between">
                 <span className="flex items-center gap-1">
                     <span>Nebenkosten und Rabatte <span className="text-slate-500">(anteilig auf alle verteilt)</span></span>
                     {hatZuschlaege && <ZuschlagBezugInfo />}
                 </span>
-                <span className="tabular-nums">{formatEuro(nebenkostenAufAlle(vorschau))} €</span>
+                <span className="tabular-nums">{formatBetrag(nebenkostenAufAlle(vorschau))} €</span>
             </div>
             {istBetragDa(mitBezug) && (
                 <div className="mt-1 flex items-center justify-between">
                     <span>Nebenkosten und Rabatte <span className="text-slate-500">(nur für bestimmte Positionen)</span></span>
-                    <span className="tabular-nums">{formatEuro(mitBezug)} €</span>
+                    <span className="tabular-nums">{formatBetrag(mitBezug)} €</span>
                 </div>
             )}
             <div className="mt-1 flex items-center justify-between font-semibold">
@@ -583,7 +583,7 @@ function VorschauZusammenfassung({ aufteilung }: { aufteilung: Aufteilung }) {
                     {vorschauLaeuft && <RefreshCw className="h-3.5 w-3.5 text-slate-400 motion-safe:animate-spin" aria-label="Wird berechnet" />}
                 </span>
                 <span className="tabular-nums">
-                    {formatEuro(verteilt)} € <span className="font-normal text-slate-500">von {formatEuro(uebersicht?.betragNetto)} €</span>
+                    {formatBetrag(verteilt)} € <span className="font-normal text-slate-500">von {formatBetrag(uebersicht?.betragNetto)} €</span>
                 </span>
             </div>
             {vorschau?.hinweis && !vorschauLaeuft && (

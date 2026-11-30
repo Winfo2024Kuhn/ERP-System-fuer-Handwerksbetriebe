@@ -87,6 +87,7 @@ Monatliche Auto-Buchung des Ehegattengehalts (siehe `EhegattengehaltSchedulerSer
 | Kostenstelle | bewusst **keine** – reine Buchhaltung |
 | Idempotenz | `KasseEinstellung.letzteBuchungJahrmonat` pro `YYYY-MM` |
 | Bar-Sicherung | Bei Saldo-Unterdeckung wird vorher automatisch eine Privateinlage gebucht |
+| Glocke | `EHEGATTENGEHALT_FEHLT` (`service/benachrichtigung/EhegattengehaltBenachrichtigungen`, nur Admins): Automatik an, Stichtag erreicht und im laufenden Monat noch keine Kassen-Ausgabe auf 4120 – Text nennt den Grund (Person fehlt/inaktiv, kein Monatslohn, Konto fehlt, Buchung gescheitert, noch nicht gebucht), ohne Betrag. Verschwindet, sobald gebucht ist (auch von Hand) |
 
 Konfiguriert wird der Scheduler im Reiter „Kassenbuch“ über das **Zahnrad** neben „Neue Buchung“ (Tooltip „Mindestbestand & Automatik einstellen“) → Fenster **„Kassen-Einstellungen“** → Abschnitt **„Ehegattengehalt-Automatik“**:
 

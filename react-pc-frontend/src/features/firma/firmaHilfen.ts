@@ -1,4 +1,5 @@
 // Kleine reine Hilfen der Seite „Firma“.
+import type { FirmaReiter, SteuerberaterUnterreiter } from './firmaTypen';
 
 /** Jahre für die Jahr-Auswahl: aktuelles Jahr plus Lohn- und BWA-Jahre, neueste zuerst. */
 export function jahreZusammenfuehren(aktuellesJahr: number, lohnJahre: unknown, bwaJahre: unknown): number[] {
@@ -33,3 +34,14 @@ export function meldungAusFehlertext(text: string, ersatz: string, beiKeinemJson
 /** Trefferzahl über einer Liste: „1 Dokument gefunden“, sonst „n Dokumente gefunden“. */
 export const trefferText = (anzahl: number, einzahl: string, mehrzahl: string): string =>
     `${anzahl} ${anzahl === 1 ? einzahl : mehrzahl} gefunden`;
+
+const FIRMA_REITER: readonly FirmaReiter[] = ['firma', 'steuerberater', 'steuerpruefung', 'lohn-stammdaten', 'unfallversicherung'];
+const UNTERREITER: readonly SteuerberaterUnterreiter[] = ['kontakte', 'lohnabrechnungen', 'bwa'];
+
+/** Reiter aus `?reiter=`; Unbekanntes fällt auf „Firma“ zurück. */
+export const leseFirmaReiter = (wert: string | null): FirmaReiter =>
+    FIRMA_REITER.find(r => r === wert) ?? 'firma';
+
+/** Unterreiter des Steuerberaters aus `?unterreiter=`; Unbekanntes fällt auf „Kontakte“ zurück. */
+export const leseUnterreiter = (wert: string | null): SteuerberaterUnterreiter =>
+    UNTERREITER.find(r => r === wert) ?? 'kontakte';
