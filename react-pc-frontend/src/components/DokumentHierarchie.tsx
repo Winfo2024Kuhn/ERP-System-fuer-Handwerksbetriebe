@@ -4,15 +4,12 @@ import {
     Check,
     ChevronDown,
     ChevronRight,
-    Clock,
     Edit2,
     FileText,
     GitBranch,
-    HandCoins,
     Lock,
     Mail,
     Plus,
-    Trash2,
     User,
     X,
 } from 'lucide-react';
@@ -21,7 +18,9 @@ import { GutschriftErstellenDialog } from './GutschriftErstellenDialog';
 import { DokumentVerlaufDrawer } from './dokument/DokumentVerlaufDrawer';
 import { useNeueRechnungAusStorno } from '../features/ausgangsdokumente/useNeueRechnungAusStorno';
 import { oeffneDokumentImEditor } from '../features/ausgangsdokumente/dokumentOeffnen';
-import { NeueRechnungMenueEintrag } from '../features/ausgangsdokumente/StornoMenueEintraege';
+import { DokumentAktionsMenue } from '../features/ausgangsdokumente/DokumentAktionsMenue';
+import { UmwandelnInRechnungEintrag } from '../features/ausgangsdokumente/UmwandelnInRechnungEintrag';
+import { loeschbarInAnfrage } from '../features/ausgangsdokumente/aktionsMenueRegeln';
 import { vorgaengerTypIn } from '../features/ausgangsdokumente/stornoRegeln';
 import { ErsatzHinweis } from '../features/ausgangsdokumente/ErsatzHinweis';
 import { Button } from './ui/button';
@@ -99,8 +98,8 @@ export function DokumentHierarchie({
     const createPayloadIds = projektId ? { projektId } : { anfrageId };
     const [actionMenuId, setActionMenuId] = useState<number | null>(null);
     // Hier wird nicht storniert, nur aus einer stornierten Rechnung eine neue angelegt.
-    const neueRechnung = useNeueRechnungAusStorno({ kontext: { projektId, anfrageId }, neuLaden: onRefresh });
-    const dokumentOeffnen = (id: number) => { oeffneDokumentImEditor(id, { projektId, anfrageId }); };
+    const editorKontext = { projektId, anfrageId };
+    const neueRechnung = useNeueRechnungAusStorno({ kontext: editorKontext, neuLaden: onRefresh });
     /** Rechnung, zu der gerade eine Gutschrift angelegt wird (Dialog offen). */
     const [gutschriftRechnung, setGutschriftRechnung] = useState<AusgangsGeschaeftsDokument | null>(null);
     const [collapsedIds, setCollapsedIds] = useState<Set<number>>(new Set());
@@ -514,124 +513,36 @@ export function DokumentHierarchie({
                         </div>
                     </div>
                     {/* Außerhalb des verblassten Inhalts: bleibt an stornierten Karten voll lesbar. */}
-                    <ErsatzHinweis dok={dok} onOeffnen={dokumentOeffnen} />
+                    <ErsatzHinweis dok={dok} onOeffnen={(id) => oeffneDokumentImEditor(id, editorKontext)} />
 
-                    {/* Aktionsmenü */}
+                    {/* Aktionsmenü. Kein "→ Auftragsbestätigung" hier: Diese Ansicht läuft im
+                        Anfrage-Kontext, und eine Auftragsbestätigung bestätigt einen Auftrag; den gibt
+                        es erst, wenn aus der Anfrage ein Projekt geworden ist. Die AB entsteht deshalb
+                        nur im Projekt-Editor oder automatisch bei digitaler Angebotsannahme.
+                        Stornieren gibt es hier ebenfalls nicht. */}
                     {actionMenuId === dok.id && (
-                        <div
-                            className="absolute right-4 top-4 bg-white rounded-lg shadow-xl border border-slate-200 py-2 z-20 min-w-[220px]"
-                            onClick={e => e.stopPropagation()}
-                        >
-                            <button
-                                className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-rose-50 hover:text-rose-700 flex items-center gap-2"
-                                onClick={() => {
-                                    window.open(`/dokument-editor?${editorParam}&dokumentId=${dok.id}`, '_blank');
-                                    setActionMenuId(null);
-                                }}
-                            >
-                                <FileText className="w-4 h-4" />
-                                Öffnen (neuer Tab)
-                            </button>
-
-                            {/* Rechnung erstellen.
-                                Kein "→ Auftragsbestätigung" hier: Diese Ansicht läuft im
-                                Anfrage-Kontext, und eine Auftragsbestätigung bestätigt einen
-                                Auftrag — den gibt es erst, wenn aus der Anfrage ein Projekt
-                                geworden ist. Die AB entsteht deshalb ausschließlich im
-                                Projekt-Editor oder automatisch bei digitaler Angebotsannahme. */}
-                            {(dok.typ === 'ANGEBOT' || dok.typ === 'NACHTRAGSANGEBOT' || dok.typ === 'AUFTRAGSBESTAETIGUNG')
+                        <DokumentAktionsMenue
+                            dok={dok}
+                            onSchliessen={() => setActionMenuId(null)}
+                            onOeffnen={() => oeffneDokumentImEditor(dok.id, editorKontext)}
+                            folgedokumente={(dok.typ === 'ANGEBOT' || dok.typ === 'NACHTRAGSANGEBOT' || dok.typ === 'AUFTRAGSBESTAETIGUNG')
                                 && !hideRechnungActions && (
-                                <>
-                                    <hr className="my-1 border-slate-100" />
-                                    <p className="px-4 py-1 text-xs text-slate-400 font-medium">Umwandeln in:</p>
-
-                                    {/* Hängt schon eine Auftragsbestätigung darunter, wird dort
-                                        abgerechnet — der Eintrag bleibt sichtbar, erklärt aber
-                                        den Weg, statt kommentarlos zu verschwinden. */}
-                                    <button
-                                        className={cn(
-                                            'w-full text-left px-4 py-2 text-sm flex flex-col items-start gap-0.5',
-                                            rechnungGesperrt
-                                                ? 'text-slate-400 cursor-not-allowed'
-                                                : 'text-slate-700 hover:bg-rose-50 hover:text-rose-700'
-                                        )}
-                                        disabled={rechnungGesperrt}
-                                        onClick={() => {
-                                            handleOpenRechnungDialog(dok);
-                                            setActionMenuId(null);
-                                        }}
-                                    >
-                                        <span>→ Rechnung erstellen</span>
-                                        {rechnungGesperrt && (
-                                            <span className="text-xs text-slate-400">
-                                                Rechnung bitte an der Auftragsbestätigung anlegen
-                                            </span>
-                                        )}
-                                    </button>
-                                </>
+                                <UmwandelnInRechnungEintrag
+                                    gesperrt={rechnungGesperrt}
+                                    onClick={() => { handleOpenRechnungDialog(dok); setActionMenuId(null); }}
+                                />
                             )}
-
-                            {/* Gutschrift — nur zu gebuchten, nicht stornierten Rechnungen */}
-                            {dok.gebucht && !dok.storniert
-                                && ['RECHNUNG', 'TEILRECHNUNG', 'ABSCHLAGSRECHNUNG', 'SCHLUSSRECHNUNG'].includes(dok.typ) && (
-                                <>
-                                    <hr className="my-1 border-slate-100" />
-                                    <button
-                                        className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-rose-50 hover:text-rose-700 flex items-center gap-2"
-                                        onClick={() => {
-                                            setActionMenuId(null);
-                                            setGutschriftRechnung(dok);
-                                        }}
-                                    >
-                                        <HandCoins className="w-4 h-4" />
-                                        Gutschrift erstellen
-                                    </button>
-                                </>
-                            )}
-
-                            <NeueRechnungMenueEintrag
-                                dok={dok}
-                                vorgaengerTyp={vorgaengerTypIn(dok, ausgangsDokumente)}
-                                laeuft={neueRechnung.laeuftFuer === dok.id}
-                                onAnlegen={(d) => { void neueRechnung.anlegen(d).then(() => setActionMenuId(null)); }}
-                                onOeffnen={(id) => { dokumentOeffnen(id); setActionMenuId(null); }}
-                            />
-
-                            {/* Verlauf — immer verfügbar (Steuerprüfung) */}
-                            <hr className="my-1 border-slate-100" />
-                            <button
-                                className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2"
-                                onClick={() => {
-                                    setVerlaufDokument(dok);
-                                    setShowVerlaufDrawer(true);
-                                    setActionMenuId(null);
-                                }}
-                            >
-                                <Clock className="w-4 h-4" />
-                                Verlauf anzeigen
-                            </button>
-
-                            {/* Löschen — mit GoBD-konformem Begründungs-Dialog (Dropdown + Freitext).
-                                Nur Entwürfe: nicht gebucht, nicht versandt, nicht digital angenommen, nicht storniert. */}
-                            {dok.typ !== 'RECHNUNG' && dok.typ !== 'GUTSCHRIFT' && dok.typ !== 'STORNO'
-                                && dok.typ !== 'TEILRECHNUNG' && dok.typ !== 'ABSCHLAGSRECHNUNG' && dok.typ !== 'SCHLUSSRECHNUNG'
-                                && !dok.gebucht && !dok.versandDatum && !dok.digitalAngenommen && !dok.storniert && (
-                                <>
-                                    <hr className="my-1 border-slate-100" />
-                                    <button
-                                        className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
-                                        onClick={() => {
-                                            setDeleteDokument(dok);
-                                            setShowDeleteDialog(true);
-                                            setActionMenuId(null);
-                                        }}
-                                    >
-                                        <Trash2 className="w-4 h-4" />
-                                        Löschen
-                                    </button>
-                                </>
-                            )}
-                        </div>
+                            onGutschrift={setGutschriftRechnung}
+                            neueRechnung={{
+                                vorgaengerTyp: vorgaengerTypIn(dok, ausgangsDokumente),
+                                laeuft: neueRechnung.laeuftFuer === dok.id,
+                                onAnlegen: neueRechnung.anlegen,
+                                onOeffnen: (id) => oeffneDokumentImEditor(id, editorKontext),
+                            }}
+                            onVerlauf={(d) => { setVerlaufDokument(d); setShowVerlaufDrawer(true); }}
+                            loeschbar={loeschbarInAnfrage(dok)}
+                            onLoeschen={(d) => { setDeleteDokument(d); setShowDeleteDialog(true); }}
+                        />
                     )}
                 </div>
 

@@ -39,6 +39,12 @@ import lombok.RequiredArgsConstructor;
  * zählt bei der Nummer des nächsten neuen Abschlags nicht mehr mit
  * ({@code AusgangsGeschaeftsDokumentRepository#countByVorgaengerIdAndTyp}).</p>
  *
+ * <p><b>Zwei Einträge im Prüfprotokoll:</b> {@code erstellen} schreibt „Initiale Erstellung“ (ERSTELLT)
+ * mit dem Zwischenstand, den es selbst anlegt (z. B. vorläufige Abschlagsnummer, bei der einfachen
+ * Rechnung noch ohne Betrag und mit den Positionen der AB). Danach übernimmt {@code verknuepfe} den
+ * endgültigen Inhalt der stornierten Rechnung; dieser Stand steht im zweiten Eintrag (GEAENDERT) mit
+ * dem Grund „Neu angelegt als Ersatz für &lt;Nummer&gt;“. So hält die Hash-Kette beide Stände fest.</p>
+ *
  * <p>Je stornierter Rechnung gibt es höchstens einen Ersatz ({@code ersatz_fuer_id}, eindeutiger
  * Index). Wird der Ersatz-Entwurf gelöscht, ist der Platz wieder frei; wird er selbst storniert,
  * dient er wieder als Vorlage (eigene Kette).</p>
@@ -165,8 +171,9 @@ public class StornoNeuauflageService {
 
     /**
      * Regeln aus {@code erstellen} ohne HTTP-Status (Restbetrag, Vorgang abgeschlossen,
-     * Abrechnungsbasis) werden zu 400 mit ihrer Meldung. Meldungen mit Status bleiben, wie sie
-     * sind; technische Fehler werden nicht als Meldung an den Nutzer weitergereicht.
+     * Abrechnungsbasis) werfen {@link IllegalStateException} und werden zu 400 mit ihrer Meldung.
+     * Meldungen mit Status bleiben, wie sie sind; andere Fehler werden nicht als Meldung an den
+     * Nutzer weitergereicht.
      */
     private AusgangsGeschaeftsDokument erstelle(AusgangsGeschaeftsDokumentErstellenDto dto, Long bearbeiterId,
             String ipAdresse) {
@@ -174,11 +181,6 @@ public class StornoNeuauflageService {
             return dokumentService.erstellen(dto, bearbeiterId, ipAdresse);
         } catch (IllegalStateException | IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
-        } catch (RuntimeException e) {
-            if (e.getClass() == RuntimeException.class) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
-            }
-            throw e;
         }
     }
 
@@ -186,7 +188,9 @@ public class StornoNeuauflageService {
      * Setzt den Ersatz-Bezug und holt zurück, was {@code erstellen} anders vergibt: Es entfernt beim
      * Anlegen an der AB die Standard-Textbausteine (Typwechsel AB → Rechnung), vergibt die nächste
      * Abschlagsnummer und bekommt bei der einfachen Rechnung weder Betrag noch Positionen. Der Ersatz
-     * übernimmt das alles unverändert von der stornierten Rechnung.
+     * übernimmt das alles unverändert von der stornierten Rechnung. Ausnahme Betrag der
+     * Schlussrechnung: Er bleibt der aktuelle Restbetrag aus {@code erstellen}, denn seit dem Storno
+     * kann sich der Vorgang geändert haben (z. B. ein weiterer Abschlag).
      */
     private void verknuepfe(AusgangsGeschaeftsDokument neu, AusgangsGeschaeftsDokument original) {
         neu.setErsatzFuer(original);
@@ -194,7 +198,7 @@ public class StornoNeuauflageService {
         if (original.getAbschlagsNummer() != null) {
             neu.setAbschlagsNummer(original.getAbschlagsNummer());
         }
-        if (original.getBetragNetto() != null) {
+        if (original.getBetragNetto() != null && original.getTyp() != AusgangsGeschaeftsDokumentTyp.SCHLUSSRECHNUNG) {
             neu.setBetragNetto(original.getBetragNetto());
             BigDecimal satz = neu.getMwstSatz() != null ? neu.getMwstSatz() : new BigDecimal("0.19");
             neu.setBetragBrutto(original.getBetragNetto().add(original.getBetragNetto().multiply(satz))

@@ -59,8 +59,10 @@ function json(route: Route, body: unknown, status = 200) {
     return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 }
 
-async function stubProjektApi(page: Page, mitStorno = false) {
+/** `nochNichtStorniert`: Die Rechnung ist anfangs nur gebucht und wird im Test erst storniert. */
+async function stubProjektApi(page: Page, mitStorno = false, nochNichtStorniert = false) {
     let angelegt = false;
+    let storniert = !nochNichtStorniert;
     const posts: string[] = [];
     await page.context().route('**/api/**', (route) => {
         const request = route.request();
@@ -87,10 +89,15 @@ async function stubProjektApi(page: Page, mitStorno = false) {
         if (pfad === `/api/ausgangs-dokumente/projekt/${PROJEKT_ID}`) {
             const ersatz = angelegt ? { ersetztDurchId: ENTWURF.id, ersetztDurchNummer: ENTWURF.dokumentNummer } : {};
             return json(route, [
-                { ...STORNIERT, ...ersatz },
-                ...(mitStorno ? [{ ...STORNORECHNUNG, ...ersatz }] : []),
+                { ...STORNIERT, storniert, ...ersatz },
+                ...(mitStorno || (nochNichtStorniert && storniert) ? [{ ...STORNORECHNUNG, ...ersatz }] : []),
                 ...(angelegt ? [ENTWURF] : []),
             ]);
+        }
+        if (pfad === `/api/ausgangs-dokumente/${STORNIERT.id}/storno` && methode === 'POST') {
+            posts.push(pfad);
+            storniert = true;
+            return json(route, { ...STORNORECHNUNG, hinweise: [] });
         }
         if (/^\/api\/ausgangs-dokumente\/\d+\/neu-aus-storno$/.test(pfad) && methode === 'POST') {
             posts.push(pfad);
@@ -179,4 +186,27 @@ test('auch an der Stornorechnung: neue Rechnung aus dem Storno anlegen, danach �
     }
     await page.getByRole('button', { name: 'Meldung schließen' }).click();
     await designPruefung(page, testInfo, 'storno-vorlage-liste-stornorechnung');
+});
+
+test('nach dem Stornieren: „Als neue Rechnung übernehmen“ in der Meldung legt den Entwurf an und öffnet ihn', async ({ page }) => {
+    const posts = await stubProjektApi(page, false, true);
+
+    await page.goto(`/projekte?projektId=${PROJEKT_ID}&tab=geschaeftsdokumente`);
+    await karte(page, STORNIERT.dokumentNummer).click();
+    await page.getByRole('button', { name: 'Stornieren' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Stornieren' }).click();
+
+    const meldung = page.getByRole('status').filter({ hasText: `Stornorechnung ${STORNORECHNUNG.dokumentNummer} wurde erstellt` });
+    await expect(meldung).toBeVisible();
+    const popupPromise = page.waitForEvent('popup');
+    await meldung.getByRole('button', { name: 'Als neue Rechnung übernehmen' }).click();
+    const editor = await popupPromise;
+    await expect.poll(() => editor.url()).toContain(`/dokument-editor?projektId=${PROJEKT_ID}&dokumentId=${ENTWURF.id}`);
+    await editor.close();
+
+    await expect(page.getByText('Neue Rechnung RE-2026-020 als Entwurf angelegt.')).toBeVisible();
+    expect(posts).toEqual([
+        `/api/ausgangs-dokumente/${STORNIERT.id}/storno`,
+        `/api/ausgangs-dokumente/${STORNIERT.id}/neu-aus-storno`,
+    ]);
 });

@@ -179,7 +179,7 @@ Der stornierte Betrag ist wieder frei. Am schnellsten geht es mit „Neue Rechnu
 
 Typischer Fall: Rechnung RE-2026-014 hatte einen Tippfehler und wurde storniert. Statt alles neu abzutippen:
 
-1. Direkt nach dem Stornieren in der Meldung „Stornorechnung … wurde erstellt“ auf **„Neue Rechnung daraus anlegen“** klicken. Oder später: im Projekt (Reiter „Geschäftsdokumente“) die stornierte Rechnung oder ihre Stornorechnung (Nummer mit ST) anklicken und im Menü **„Als neue Rechnung übernehmen“** wählen. Beide Wege führen zum selben Ergebnis.
+1. Direkt nach dem Stornieren in der Meldung „Stornorechnung … wurde erstellt“ auf **„Als neue Rechnung übernehmen“** klicken. Oder später: im Projekt (Reiter „Geschäftsdokumente“) die stornierte Rechnung oder ihre Stornorechnung (Nummer mit ST) anklicken und im Menü **„Als neue Rechnung übernehmen“** wählen. Beide Wege führen zum selben Ergebnis.
 2. Es entsteht ein Rechnungsentwurf mit eigener Nummer und dem heutigen Datum. Die Meldung „Neue Rechnung RE-… als Entwurf angelegt.“ erscheint, und der Entwurf öffnet sich im Dokument-Editor.
 3. Den Fehler korrigieren, dann wie gewohnt festschreiben und verschicken.
 

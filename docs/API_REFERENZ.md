@@ -356,12 +356,21 @@ Angebote, Auftragsbestätigungen, Rechnungen, Mahnungen usw. als Ausgangsdokumen
 | `POST` | `/{id}/email-versendet` | Nach dem Mail-Versand buchen und Versanddatum setzen |
 | `POST` | `/{id}/pdf-speichern` | Exportiertes PDF ablegen (jeder Export eine eigene Datei). Hält danach einen Stand fest, wenn sich der Inhalt seit dem letzten Stand geändert hat (siehe `AusgangsDokumentStandController`) |
 | `GET` | `/{id}/pdf` | Gespeicherte PDF (`404`, wenn keine da ist) |
-| `POST` | `/{id}/storno` | Gebuchte Rechnung stornieren, legt ein Storno-Gegendokument an (nicht für Stornorechnungen und Entwürfe). Antwort: die Felder der Stornorechnung plus `hinweise` (Liste aus `{art, text}`, `art` = `MITSTORNIERT` oder `ENTWURF_PRUEFEN`) zu betroffenen Schlussrechnungen |
-| `POST` | `/{id}/neu-aus-storno` | Neue Rechnung aus einer stornierten Rechnung, Teil-, Abschlags- oder Schlussrechnung; `{id}` darf auch deren Stornorechnung sein (kein Body): Entwurf gleichen Typs mit denselben Inhalten, neuer Nummer und heutigem Datum, am Vorgänger der stornierten Rechnung; holt gleich die Bearbeitungssperre. Antwort wie `GET /{id}`. `404` unbekannt, `400` `{message}` kein Rechnungstyp, nicht storniert oder Regel des Anlegens (Restbetrag, Vorgang abgeschlossen …), `409` `{message}` schon ersetzt (je Rechnung ein Ersatz) bzw. Kunde gesperrt. Einfache Rechnung ohne Restbetrags-Prüfung (wie im Dialog); Abschlagsrechnung behält ihre Nummer. Details: `RECHNUNGSWESEN.md` 4.5 |
 | `DELETE` | `/{id}` | Entwurf mit Begründung (`begruendung`) löschen, Eintrag im Prüfprotokoll (nicht wenn gebucht, versandt, digital angenommen oder storniert) |
 | `GET` | `/{id}/historie` | Änderungsverlauf (Prüfprotokoll) eines Dokuments |
 | `GET` | `/historie/nummer/{dokumentNummer}` | Verlauf über die Dokumentnummer, auch für gelöschte Dokumente |
 | `GET` | `/{id}/abrechnungsverlauf` | Bisherige Rechnungen und Restbetrag zu einem Basisdokument |
+
+### AusgangsDokumentStornoController
+
+**Basis-URL:** `/api/ausgangs-dokumente` (wie `AusgangsGeschaeftsDokumentController`; ausgelagert, Pfade und Antworten unverändert)
+
+Storno von Rechnungen und „Neue Rechnung aus Storno“.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `POST` | `/{id}/storno` | Gebuchte Rechnung stornieren, legt ein Storno-Gegendokument an (nicht für Stornorechnungen und Entwürfe). Antwort: die Felder der Stornorechnung plus `hinweise` (Liste aus `{art, text}`, `art` = `MITSTORNIERT` oder `ENTWURF_PRUEFEN`) zu betroffenen Schlussrechnungen |
+| `POST` | `/{id}/neu-aus-storno` | Neue Rechnung aus einer stornierten Rechnung, Teil-, Abschlags- oder Schlussrechnung; `{id}` darf auch deren Stornorechnung sein (kein Body): Entwurf gleichen Typs mit denselben Inhalten, neuer Nummer und heutigem Datum, am Vorgänger der stornierten Rechnung; holt gleich die Bearbeitungssperre. Antwort wie `GET /{id}`. `404` unbekannt, `400` `{message}` kein Rechnungstyp, nicht storniert oder Regel des Anlegens (Restbetrag, Vorgang abgeschlossen …), `409` `{message}` schon ersetzt (je Rechnung ein Ersatz) bzw. Kunde gesperrt. Einfache Rechnung ohne Restbetrags-Prüfung (wie im Dialog); Abschlagsrechnung behält ihre Nummer. Details: `RECHNUNGSWESEN.md` 4.5 |
 
 ### AusgangsDokumentStandController
 
@@ -1933,8 +1942,9 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 9 | `ArtikelController` | `/api/artikel` | 21 | 8 |
 | 10 | `ArtikelKategorieController` | `/api/artikel/kategorien` | 6 | 8 |
 | 11 | `AusgangsGeschaeftsDokumentAuditController` | `/api/ausgangs-dokumente/audit` | 4 | 5 |
-| 12 | `AusgangsGeschaeftsDokumentController` | `/api/ausgangs-dokumente` | 19 | 5 |
+| 12 | `AusgangsGeschaeftsDokumentController` | `/api/ausgangs-dokumente` | 23 | 5 |
 | 12a | `AusgangsDokumentStandController` | `/api/ausgangs-dokumente/{id}/staende` | 5 | 5 |
+| 12b | `AusgangsDokumentStornoController` | `/api/ausgangs-dokumente` | 2 | 5 |
 | 13 | `AuthController` | `/api/auth` | 4 | 1 |
 | 14 | `BeitraegeController` | `/api/beitraege` | 10 | 17 |
 | 15 | `BeitragKiController` | `/api/beitraege/ki` | 1 | 17 |

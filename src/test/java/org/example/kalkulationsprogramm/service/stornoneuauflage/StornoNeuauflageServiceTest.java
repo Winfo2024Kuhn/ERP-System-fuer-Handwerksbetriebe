@@ -173,7 +173,8 @@ class StornoNeuauflageServiceTest {
     @DisplayName("Schlussrechnung: Betrag wie beim normalen Anlegen = aktueller Restbetrag des Vorgangs")
     void schlussrechnungMitRestbetrag() {
         stornierteRechnung(AusgangsGeschaeftsDokumentTyp.SCHLUSSRECHNUNG);
-        neuerEntwurf(AusgangsGeschaeftsDokumentTyp.SCHLUSSRECHNUNG);
+        AusgangsGeschaeftsDokument neu = neuerEntwurf(AusgangsGeschaeftsDokumentTyp.SCHLUSSRECHNUNG);
+        neu.setBetragNetto(new BigDecimal("1800.00"));
         AbrechnungsverlaufDto verlauf = new AbrechnungsverlaufDto();
         verlauf.setRestbetrag(new BigDecimal("1800.00"));
         given(dokumentService.getAbrechnungsverlauf(5L)).willReturn(verlauf);
@@ -185,6 +186,7 @@ class StornoNeuauflageServiceTest {
         verify(dokumentService).erstellen(captor.capture(), anyLong(), any());
         assertThat(captor.getValue().getBetragNetto()).isEqualByComparingTo("1800.00");
         assertThat(captor.getValue().getPositionenJson()).isEqualTo(POSITIONEN);
+        assertThat(neu.getBetragNetto()).as("Betrag aus erstellen() (Restbetrag) bleibt").isEqualByComparingTo("1800.00");
     }
 
     @ParameterizedTest
@@ -255,7 +257,7 @@ class StornoNeuauflageServiceTest {
     void regelOhneStatusWird400() {
         stornierteRechnung(AusgangsGeschaeftsDokumentTyp.TEILRECHNUNG);
         given(dokumentService.erstellen(any(), anyLong(), any()))
-                .willThrow(new RuntimeException("Der Rechnungsbetrag (1000.00 €) übersteigt den verfügbaren Restbetrag (0.00 €)."));
+                .willThrow(new IllegalStateException("Der Rechnungsbetrag (1000.00 €) übersteigt den verfügbaren Restbetrag (0.00 €)."));
 
         erwarteStatus(() -> service.neuAusStorno(14L, 42L, null), HttpStatus.BAD_REQUEST,
                 "Der Rechnungsbetrag (1000.00 €) übersteigt den verfügbaren Restbetrag (0.00 €).");
@@ -280,6 +282,16 @@ class StornoNeuauflageServiceTest {
         given(dokumentService.erstellen(any(), anyLong(), any())).willThrow(gesperrt);
 
         assertThatThrownBy(() -> service.neuAusStorno(14L, 42L, null)).isSameAs(gesperrt);
+    }
+
+    @Test
+    @DisplayName("Allgemeine RuntimeException aus erstellen() ist kein fachlicher Fehler und bleibt (kein 400)")
+    void allgemeineRuntimeExceptionBleibt() {
+        stornierteRechnung(AusgangsGeschaeftsDokumentTyp.RECHNUNG);
+        RuntimeException technisch = new RuntimeException("intern");
+        given(dokumentService.erstellen(any(), anyLong(), any())).willThrow(technisch);
+
+        assertThatThrownBy(() -> service.neuAusStorno(14L, 42L, null)).isSameAs(technisch);
     }
 
     @Test

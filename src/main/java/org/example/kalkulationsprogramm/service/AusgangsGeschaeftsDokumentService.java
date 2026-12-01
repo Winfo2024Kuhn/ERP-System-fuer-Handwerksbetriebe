@@ -1707,7 +1707,8 @@ public class AusgangsGeschaeftsDokumentService {
     /**
      * Validiert, dass ein neuer Rechnungsbetrag den Restbetrag des Basisdokuments nicht übersteigt.
      *
-     * @throws RuntimeException wenn der Betrag den Restbetrag übersteigt
+     * @throws IllegalStateException wenn der Betrag den Restbetrag übersteigt (fachliche Regel wie
+     *                               die übrigen aus {@code erstellen}; die Controller machen daraus 400)
      */
     private void validateRechnungsbetrag(Long vorgaengerId, BigDecimal neuerBetrag) {
         AbrechnungsverlaufDto verlauf = getAbrechnungsverlauf(vorgaengerId);
@@ -1715,7 +1716,7 @@ public class AusgangsGeschaeftsDokumentService {
 
         // Toleranz von 0.01 für Rundungsdifferenzen
         if (neuerBetrag.compareTo(restbetrag.add(new BigDecimal("0.01"))) > 0) {
-            throw new RuntimeException(
+            throw new IllegalStateException(
                     String.format("Der Rechnungsbetrag (%.2f €) übersteigt den verfügbaren Restbetrag (%.2f €) " +
                                     "des Basisdokuments %s.",
                             neuerBetrag, restbetrag, verlauf.getBasisdokumentNummer())

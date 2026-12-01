@@ -252,6 +252,29 @@ class StornoNeuauflageIntegrationTest {
     }
 
     @Test
+    @DisplayName("Schlussrechnung storniert, danach ein weiterer Abschlag: Ersatz trägt den aktuellen Restbetrag, nicht den alten")
+    void schlussrechnungNachWeiteremAbschlag() {
+        Long projektId = projekt().getId();
+        AusgangsGeschaeftsDokument ab = auftragsbestaetigung(projektId);
+        AusgangsGeschaeftsDokument abschlag = anlegen(AusgangsGeschaeftsDokumentTyp.ABSCHLAGSRECHNUNG, projektId,
+                ab.getId(), new BigDecimal("300.00"), null);
+        dokumentService.buchen(abschlag.getId(), null, "127.0.0.1");
+        AusgangsGeschaeftsDokument schluss = anlegen(AusgangsGeschaeftsDokumentTyp.SCHLUSSRECHNUNG, projektId,
+                ab.getId(), new BigDecimal("700.00"), POSITIONEN);
+        buchenUndStornieren(schluss.getId());
+        AusgangsGeschaeftsDokument abschlag2 = anlegen(AusgangsGeschaeftsDokumentTyp.ABSCHLAGSRECHNUNG, projektId,
+                ab.getId(), new BigDecimal("200.00"), null);
+        dokumentService.buchen(abschlag2.getId(), null, "127.0.0.1");
+
+        AusgangsGeschaeftsDokument neu = neuauflage.neuAusStorno(schluss.getId(), null, "127.0.0.1");
+
+        AusgangsGeschaeftsDokument geladen = dokumentRepository.findById(neu.getId()).orElseThrow();
+        assertThat(geladen.getBetragNetto()).isEqualByComparingTo("500.00");
+        assertThat(geladen.getBetragBrutto()).isEqualByComparingTo("595.00");
+        assertThat(lies(neu.getId()).getBetragNetto()).isEqualByComparingTo("500.00");
+    }
+
+    @Test
     @DisplayName("Nicht stornierte Rechnung → 400, Gutschrift → 400, unbekannte ID → 404")
     void fehlerfaelle() {
         Long projektId = projekt().getId();

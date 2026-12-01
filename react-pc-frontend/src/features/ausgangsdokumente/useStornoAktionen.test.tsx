@@ -45,7 +45,7 @@ describe('useStornoAktionen', () => {
         act(() => { lauf = result.current.stornieren(RECHNUNG); });
         await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Stornieren' }));
         await act(() => lauf);
-        await userEvent.click(screen.getByRole('button', { name: 'Neue Rechnung daraus anlegen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Als neue Rechnung übernehmen' }));
 
         expect(await screen.findByText('Neue Rechnung RE-2026-020 als Entwurf angelegt.')).toBeInTheDocument();
         expect(fetchMock).toHaveBeenLastCalledWith('/api/ausgangs-dokumente/14/neu-aus-storno', { method: 'POST' });

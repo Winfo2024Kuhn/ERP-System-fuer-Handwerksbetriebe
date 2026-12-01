@@ -17,7 +17,6 @@ import {
     FolderOpen,
     Hammer,
     GitMerge,
-    HandCoins,
     Lock,
     Mail,
     MapPin,
@@ -64,7 +63,8 @@ import { onDokumentChanged } from '../lib/dokumentChannel';
 import { basisdokumentSperre } from '../lib/basisdokumente';
 import { appendBildToNotiz, removeBildFromNotiz } from '../lib/optimisticUploads';
 import { useStornoAktionen } from '../features/ausgangsdokumente/useStornoAktionen';
-import { NeueRechnungMenueEintrag, StornierenMenueEintrag } from '../features/ausgangsdokumente/StornoMenueEintraege';
+import { DokumentAktionsMenue } from '../features/ausgangsdokumente/DokumentAktionsMenue';
+import { loeschbarImProjekt } from '../features/ausgangsdokumente/aktionsMenueRegeln';
 import { vorgaengerTypIn } from '../features/ausgangsdokumente/stornoRegeln';
 import { ErsatzHinweis } from '../features/ausgangsdokumente/ErsatzHinweis';
 import { leseFehlermeldung } from '../lib/apiFehler';
@@ -1970,23 +1970,12 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                                                 {/* Aktionsmenü bei Klick — nicht für Mahn-Einträge,
                                                     weil deren ID virtuell ist und kein DocumentEditor existiert. */}
                                                 {actionMenuDokument?.id === dok.id && !istMahnDokument(dok) && (
-                                                    <div
-                                                        className="absolute right-4 top-4 bg-white rounded-lg shadow-xl border border-slate-200 py-2 z-20 min-w-[220px]"
-                                                        onClick={(e) => e.stopPropagation()}
-                                                    >
-                                                        <button
-                                                            className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-rose-50 hover:text-rose-700 flex items-center gap-2"
-                                                            onClick={() => {
-                                                                window.open(`/dokument-editor?projektId=${projekt.id}&dokumentId=${dok.id}`, '_blank');
-                                                                setActionMenuDokument(null);
-                                                            }}
-                                                        >
-                                                            <FileText className="w-4 h-4" />
-                                                            Öffnen (neuer Tab)
-                                                        </button>
-
-                                                        {/* Umwandeln - nur für bestimmte Typen */}
-                                                        {(dok.typ === 'ANGEBOT' || dok.typ === 'NACHTRAGSANGEBOT' || dok.typ === 'AUFTRAGSBESTAETIGUNG') && (
+                                                    <DokumentAktionsMenue
+                                                        dok={dok}
+                                                        onSchliessen={() => setActionMenuDokument(null)}
+                                                        onOeffnen={() => stornoAktionen.oeffnen(dok.id)}
+                                                        // Folgedokumente erstellen: nur an Angebot, Nachtrag und Auftragsbestätigung
+                                                        folgedokumente={(dok.typ === 'ANGEBOT' || dok.typ === 'NACHTRAGSANGEBOT' || dok.typ === 'AUFTRAGSBESTAETIGUNG') && (
                                                             <>
                                                                 <hr className="my-1 border-slate-100" />
                                                                 <p className="px-4 py-1 text-xs text-slate-400 font-medium">Folgedokument erstellen:</p>
@@ -2142,69 +2131,18 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                                                                 </button>
                                                             </>
                                                         )}
-
-                                                        {/* Gutschrift erstellen - nur zu gebuchten, nicht stornierten Rechnungen */}
-                                                        {dok.gebucht && !dok.storniert && ['RECHNUNG', 'TEILRECHNUNG', 'ABSCHLAGSRECHNUNG', 'SCHLUSSRECHNUNG'].includes(dok.typ) && (
-                                                            <>
-                                                                <hr className="my-1 border-slate-100" />
-                                                                <button
-                                                                    className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-rose-50 hover:text-rose-700 flex items-center gap-2"
-                                                                    onClick={() => {
-                                                                        setActionMenuDokument(null);
-                                                                        setGutschriftRechnung(dok);
-                                                                    }}
-                                                                >
-                                                                    <HandCoins className="w-4 h-4" />
-                                                                    Gutschrift erstellen
-                                                                </button>
-                                                            </>
-                                                        )}
-
-                                                        <NeueRechnungMenueEintrag
-                                                            dok={dok}
-                                                            vorgaengerTyp={vorgaengerTypIn(dok, ausgangsDokumente)}
-                                                            laeuft={stornoAktionen.neueRechnungLaeuftFuer === dok.id}
-                                                            onAnlegen={(d) => { void stornoAktionen.neueRechnungAnlegen(d).then(() => setActionMenuDokument(null)); }}
-                                                            onOeffnen={(id) => { stornoAktionen.oeffnen(id); setActionMenuDokument(null); }}
-                                                        />
-
-                                                        <StornierenMenueEintrag
-                                                            dok={dok}
-                                                            onStornieren={(d) => { setActionMenuDokument(null); void stornoAktionen.stornieren(d); }}
-                                                        />
-
-                                                        {/* Verlauf - immer verfügbar (für Steuerprüfung) */}
-                                                        <hr className="my-1 border-slate-100" />
-                                                        <button
-                                                            className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2"
-                                                            onClick={() => {
-                                                                setVerlaufDokument(dok);
-                                                                setShowVerlaufDrawer(true);
-                                                                setActionMenuDokument(null);
-                                                            }}
-                                                        >
-                                                            <Clock className="w-4 h-4" />
-                                                            Verlauf anzeigen
-                                                        </button>
-
-                                                        {/* Löschen - nur Entwürfe (GoBD: nicht gebucht, nicht versandt, nicht digital angenommen, nicht storniert, kein STORNO) */}
-                                                        {!dok.gebucht && !dok.versandDatum && !dok.digitalAngenommen && !dok.storniert && dok.typ !== 'STORNO' && (
-                                                            <>
-                                                                <hr className="my-1 border-slate-100" />
-                                                                <button
-                                                                    className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
-                                                                    onClick={() => {
-                                                                        setDeleteDokument(dok);
-                                                                        setShowDeleteDialog(true);
-                                                                        setActionMenuDokument(null);
-                                                                    }}
-                                                                >
-                                                                    <Trash2 className="w-4 h-4" />
-                                                                    Löschen
-                                                                </button>
-                                                            </>
-                                                        )}
-                                                    </div>
+                                                        onGutschrift={setGutschriftRechnung}
+                                                        neueRechnung={{
+                                                            vorgaengerTyp: vorgaengerTypIn(dok, ausgangsDokumente),
+                                                            laeuft: stornoAktionen.neueRechnungLaeuftFuer === dok.id,
+                                                            onAnlegen: stornoAktionen.neueRechnungAnlegen,
+                                                            onOeffnen: stornoAktionen.oeffnen,
+                                                        }}
+                                                        onStornieren={(d) => { void stornoAktionen.stornieren(d); }}
+                                                        onVerlauf={(d) => { setVerlaufDokument(d); setShowVerlaufDrawer(true); }}
+                                                        loeschbar={loeschbarImProjekt(dok)}
+                                                        onLoeschen={(d) => { setDeleteDokument(d); setShowDeleteDialog(true); }}
+                                                    />
                                                 )}
                                             </div>
                                         </div>

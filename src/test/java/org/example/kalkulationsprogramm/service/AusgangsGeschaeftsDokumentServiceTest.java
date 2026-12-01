@@ -876,6 +876,27 @@ class AusgangsGeschaeftsDokumentServiceTest {
         }
 
         @Test
+        void betragUeberRestbetragIstFachlicheRegelMitMeldung() {
+            AusgangsGeschaeftsDokument ab = new AusgangsGeschaeftsDokument();
+            ab.setId(104L);
+            ab.setTyp(AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG);
+            ab.setDokumentNummer("AB-2026-104");
+            ab.setBetragNetto(new BigDecimal("1000.00"));
+            when(dokumentRepository.findById(104L)).thenReturn(Optional.of(ab));
+
+            AusgangsGeschaeftsDokumentErstellenDto dto = new AusgangsGeschaeftsDokumentErstellenDto();
+            dto.setTyp(AusgangsGeschaeftsDokumentTyp.ABSCHLAGSRECHNUNG);
+            dto.setVorgaengerId(104L);
+            dto.setBetragNetto(new BigDecimal("1200.00"));
+
+            // Fachliche Regel ohne HTTP-Status: IllegalStateException wie die übrigen Regeln aus erstellen()
+            assertThatThrownBy(() -> service.erstellen(dto))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("übersteigt den verfügbaren Restbetrag")
+                    .hasMessageContaining("AB-2026-104");
+        }
+
+        @Test
         void setztErneuernFlagAuchBeiLegacyArrayFormatUndHebtInObjektFormat() {
             mockCounterForNummer();
             AusgangsGeschaeftsDokument vorgaenger = new AusgangsGeschaeftsDokument();

@@ -60,7 +60,7 @@ describe('useDokumentStornieren', () => {
         expect(screen.getByText('Stornorechnung ST-2026-001 wurde erstellt')).toBeInTheDocument();
         expect(neuLaden).toHaveBeenCalledTimes(1);
 
-        await userEvent.click(screen.getByRole('button', { name: 'Neue Rechnung daraus anlegen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Als neue Rechnung übernehmen' }));
         expect(neueRechnungAnlegen).toHaveBeenCalledWith(RECHNUNG);
     });
 
@@ -74,7 +74,7 @@ describe('useDokumentStornieren', () => {
         await act(() => lauf);
 
         expect(screen.getByText('Storno ST-2026-002 zur Gutschrift wurde erstellt')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Neue Rechnung daraus anlegen' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Als neue Rechnung übernehmen' })).not.toBeInTheDocument();
     });
 
     it('zeigt die Hinweise des Servers weiter als eigene Meldungen', async () => {

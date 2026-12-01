@@ -11,13 +11,13 @@ export const STORNO_MELDUNG_DAUER_MS = 10000;
 export interface DokumentStornierenOptionen {
     /** Dokumentliste neu holen, sobald das Storno durch ist. */
     neuLaden: () => void;
-    /** „Neue Rechnung daraus anlegen“ in der Erfolgsmeldung (siehe `useNeueRechnungAusStorno`). */
+    /** „Als neue Rechnung übernehmen“ in der Erfolgsmeldung (siehe `useNeueRechnungAusStorno`). */
     neueRechnungAnlegen: (storniert: AusgangsGeschaeftsDokument) => void | Promise<void>;
 }
 
 /**
  * Storniert eine gebuchte Rechnung oder Gutschrift: Rückfrage, `POST /api/ausgangs-dokumente/{id}/storno`,
- * Erfolgsmeldung (bei Rechnungen mit „Neue Rechnung daraus anlegen“), die Hinweise des Servers zu
+ * Erfolgsmeldung (bei Rechnungen mit „Als neue Rechnung übernehmen“), die Hinweise des Servers zu
  * betroffenen Schlussrechnungen als eigene Meldungen, danach Liste neu laden.
  */
 export function useDokumentStornieren(optionen: DokumentStornierenOptionen) {
@@ -41,7 +41,7 @@ export function useDokumentStornieren(optionen: DokumentStornierenOptionen) {
             toast.success(stornoErfolgText(istGutschrift, nummer), istRechnungsTyp(dok.typ)
                 ? {
                     dauerMs: STORNO_MELDUNG_DAUER_MS,
-                    aktion: { label: 'Neue Rechnung daraus anlegen', onClick: () => { void optionenRef.current.neueRechnungAnlegen(dok); } },
+                    aktion: { label: 'Als neue Rechnung übernehmen', onClick: () => { void optionenRef.current.neueRechnungAnlegen(dok); } },
                 }
                 : undefined);
             zeigeStornoHinweise(toast, stornoHinweiseAus(stornoDok));
