@@ -1198,9 +1198,7 @@ const AnfrageDetailView: React.FC<AnfrageDetailViewProps> = ({ anfrage, onBack, 
                     ausgangsDokumente={ausgangsDokumente}
                     anfrageId={anfrage.id}
                     allowedTypes={['ANGEBOT', 'AUFTRAGSBESTAETIGUNG']}
-                    hideRechnungActions={true}
                     onRefresh={loadAusgangsDokumente}
-                    toast={toast}
                 />
             )}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatiereStandZeit, formatiereNetto, standAnsichtText, standEditorUrl, standPdfUrl, wiederherstellenSperrgrund } from './standFormat';
+import { aktuellerStandUrl, formatiereStandZeit, formatiereNetto, standAnsichtText, standEditorUrl, standPdfUrl, wiederherstellenSperrgrund } from './standFormat';
 
 describe('formatiereStandZeit', () => {
     it('zeigt Datum und Uhrzeit wie im Betrieb üblich', () => {
@@ -28,6 +28,13 @@ describe('formatiereNetto', () => {
 describe('Adressen', () => {
     it('baut die Editor-Adresse eines Stands mit kodierten Parametern', () => {
         expect(standEditorUrl(12, 7)).toBe('/dokument-editor?dokumentId=12&stand=7');
+    });
+
+    it('baut die Editor-Adresse des aktuellen Inhalts, auf Wunsch mit Projekt oder Anfrage', () => {
+        expect(aktuellerStandUrl(12)).toBe('/dokument-editor?dokumentId=12');
+        expect(aktuellerStandUrl(12, { projektId: 7 })).toBe('/dokument-editor?projektId=7&dokumentId=12');
+        expect(aktuellerStandUrl(12, { anfrageId: 3 })).toBe('/dokument-editor?anfrageId=3&dokumentId=12');
+        expect(aktuellerStandUrl(12, { projektId: 7, anfrageId: 3 })).toBe('/dokument-editor?projektId=7&dokumentId=12');
     });
 
     it('baut die PDF-Adresse eines Stands', () => {

@@ -10,7 +10,6 @@ import org.example.kalkulationsprogramm.domain.SperrbarerTyp;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentErstellenDto;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentResponseDto;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentUpdateDto;
-import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.StornoHinweisDto;
 import org.example.kalkulationsprogramm.dto.DatensatzLockDto;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.example.kalkulationsprogramm.service.DokumentFreigabeService;
@@ -52,7 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(AusgangsGeschaeftsDokumentController.class)
 @AutoConfigureMockMvc(addFilters = false)
-@Import(ClientIpConfig.class)
+@Import({ ClientIpConfig.class, AusgangsDokumentAnfrageHilfe.class })
 class AusgangsGeschaeftsDokumentControllerTest {
 
     @Autowired
@@ -85,6 +84,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
     @MockitoBean
     private org.example.kalkulationsprogramm.service.dokumentstand.WiederherstellungsZaehlerPruefung zaehlerPruefung;
 
+
     /**
      * MockMvc-Tests laufen mit `addFilters = false`, daher wird der
      * `Authentication`-Parameter im Controller nicht aus dem SecurityContext
@@ -110,10 +110,6 @@ class AusgangsGeschaeftsDokumentControllerTest {
     @AfterEach
     void clearAuth() {
         SecurityContextHolder.clearContext();
-    }
-
-    private static AusgangsGeschaeftsDokumentService.StornoErgebnis ohneHinweise(AusgangsGeschaeftsDokument storno) {
-        return new AusgangsGeschaeftsDokumentService.StornoErgebnis(storno, List.of());
     }
 
     private AusgangsGeschaeftsDokumentResponseDto buildResponseDto(Long id, String nummer) {
@@ -679,22 +675,6 @@ class AusgangsGeschaeftsDokumentControllerTest {
         }
 
         @Test
-        @DisplayName("Storno: userId-Parameter wird ignoriert, Grund wird durchgereicht")
-        void stornoIgnoriertUserIdParameter() throws Exception {
-            AusgangsGeschaeftsDokument storno = new AusgangsGeschaeftsDokument();
-            storno.setId(2L);
-            given(service.stornierenMitHinweisen(eq(1L), any(), any(), any())).willReturn(ohneHinweise(storno));
-
-            mockMvc.perform(post("/api/ausgangs-dokumente/1/storno")
-                            .principal(testAuth())
-                            .param("userId", FREMDE_ID)
-                            .param("grund", "Falscher Betrag"))
-                    .andExpect(status().isOk());
-
-            verify(service).stornierenMitHinweisen(eq(1L), eq(42L), any(), eq("Falscher Betrag"));
-        }
-
-        @Test
         @DisplayName("Löschen: userId-Parameter wird ignoriert")
         void loeschenIgnoriertUserIdParameter() throws Exception {
             given(service.findById(1L)).willReturn(buildResponseDto(1L, "RE-2026-001"));
@@ -715,11 +695,8 @@ class AusgangsGeschaeftsDokumentControllerTest {
             AusgangsGeschaeftsDokument entity = new AusgangsGeschaeftsDokument();
             entity.setId(1L);
             given(service.buchen(eq(1L), any(), any())).willReturn(entity);
-            given(service.stornierenMitHinweisen(eq(1L), any(), any(), any())).willReturn(ohneHinweise(entity));
 
             mockMvc.perform(post("/api/ausgangs-dokumente/1/buchen").param("userId", FREMDE_ID))
-                    .andExpect(status().isOk());
-            mockMvc.perform(post("/api/ausgangs-dokumente/1/storno").param("userId", FREMDE_ID))
                     .andExpect(status().isOk());
             mockMvc.perform(delete("/api/ausgangs-dokumente/1")
                             .param("begruendung", "Tippfehler")
@@ -727,27 +704,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
                     .andExpect(status().isOk());
 
             verify(service).buchen(eq(1L), isNull(), any());
-            verify(service).stornierenMitHinweisen(eq(1L), isNull(), any(), any());
             verify(service).loeschen(eq(1L), eq("Tippfehler"), isNull(), any());
-        }
-
-        @Test
-        @DisplayName("IP im Audit: X-Forwarded-For von einem nicht freigegebenen Absender wird ignoriert")
-        void gefaelschtesXForwardedForWirdIgnoriert() throws Exception {
-            AusgangsGeschaeftsDokument storno = new AusgangsGeschaeftsDokument();
-            storno.setId(2L);
-            given(service.stornierenMitHinweisen(eq(1L), any(), any(), any())).willReturn(ohneHinweise(storno));
-
-            mockMvc.perform(post("/api/ausgangs-dokumente/1/storno")
-                            .principal(testAuth())
-                            .header("X-Forwarded-For", "198.51.100.66")
-                            .with(req -> {
-                                req.setRemoteAddr("203.0.113.8");
-                                return req;
-                            }))
-                    .andExpect(status().isOk());
-
-            verify(service).stornierenMitHinweisen(eq(1L), eq(42L), eq("203.0.113.8"), any());
         }
 
         @Test
@@ -770,41 +727,34 @@ class AusgangsGeschaeftsDokumentControllerTest {
         }
 
         @Test
-        @DisplayName("SQL-Injection und XSS in Begründung/Grund werden unverändert als Text durchgereicht")
+        @DisplayName("SQL-Injection und XSS in der Begründung werden unverändert als Text durchgereicht")
         void boesartigeTexteWerdenNurDurchgereicht() throws Exception {
             String sql = "'; DROP TABLE ausgangs_geschaefts_dokument; --";
             String xss = "<script>alert(1)</script>";
             given(service.findById(1L)).willReturn(buildResponseDto(1L, "RE-2026-001"));
-            AusgangsGeschaeftsDokument storno = new AusgangsGeschaeftsDokument();
-            storno.setId(1L);
-            given(service.stornierenMitHinweisen(eq(1L), any(), any(), any())).willReturn(ohneHinweise(storno));
 
             mockMvc.perform(delete("/api/ausgangs-dokumente/1")
                             .principal(testAuth())
                             .param("begruendung", sql))
                     .andExpect(status().isOk());
-            mockMvc.perform(post("/api/ausgangs-dokumente/1/storno")
+            mockMvc.perform(delete("/api/ausgangs-dokumente/1")
                             .principal(testAuth())
-                            .param("grund", xss))
+                            .param("begruendung", xss))
                     .andExpect(status().isOk());
 
             verify(service).loeschen(eq(1L), eq(sql), eq(42L), any());
-            verify(service).stornierenMitHinweisen(eq(1L), eq(42L), any(), eq(xss));
+            verify(service).loeschen(eq(1L), eq(xss), eq(42L), any());
         }
 
         @ParameterizedTest
         @ValueSource(longs = {0L, -1L, Long.MAX_VALUE})
-        @DisplayName("Ungültige IDs: Storno und Buchen melden 400, Löschen 404")
+        @DisplayName("Ungültige IDs: Buchen meldet 400, Löschen 404")
         void ungueltigeIds(long id) throws Exception {
             given(service.buchen(eq(id), any(), any()))
-                    .willThrow(new RuntimeException("Dokument nicht gefunden: " + id));
-            given(service.stornierenMitHinweisen(eq(id), any(), any(), any()))
                     .willThrow(new RuntimeException("Dokument nicht gefunden: " + id));
             given(service.findById(id)).willReturn(null);
 
             mockMvc.perform(post("/api/ausgangs-dokumente/" + id + "/buchen").principal(testAuth()))
-                    .andExpect(status().isBadRequest());
-            mockMvc.perform(post("/api/ausgangs-dokumente/" + id + "/storno").principal(testAuth()))
                     .andExpect(status().isBadRequest());
             mockMvc.perform(delete("/api/ausgangs-dokumente/" + id)
                             .principal(testAuth())
@@ -993,80 +943,6 @@ class AusgangsGeschaeftsDokumentControllerTest {
         void gibt404Zurueck() throws Exception {
             mockMvc.perform(get("/api/ausgangs-dokumente/1/pdf"))
                     .andExpect(status().isNotFound());
-        }
-    }
-
-    @Nested
-    @DisplayName("POST /api/ausgangs-dokumente/{id}/storno")
-    class Stornieren {
-
-        @Test
-        @DisplayName("Storniert Dokument erfolgreich")
-        void storniertDokumentErfolgreich() throws Exception {
-            AusgangsGeschaeftsDokument storno = new AusgangsGeschaeftsDokument();
-            storno.setId(2L);
-            given(service.stornierenMitHinweisen(eq(1L), any(), any(), any())).willReturn(ohneHinweise(storno));
-            given(service.findById(2L)).willReturn(buildResponseDto(2L, "ST-2026-001"));
-
-            mockMvc.perform(post("/api/ausgangs-dokumente/1/storno"))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.dokumentNummer").value("ST-2026-001"));
-        }
-
-        @Test
-        @DisplayName("Liefert Hinweise zu betroffenen Schlussrechnungen neben der Stornorechnung")
-        void liefertHinweiseZuSchlussrechnungen() throws Exception {
-            AusgangsGeschaeftsDokument storno = new AusgangsGeschaeftsDokument();
-            storno.setId(2L);
-            given(service.stornierenMitHinweisen(eq(1L), any(), any(), any()))
-                    .willReturn(new AusgangsGeschaeftsDokumentService.StornoErgebnis(storno, List.of(
-                            new StornoHinweisDto(StornoHinweisDto.Art.ENTWURF_PRUEFEN, "Schlussrechnung prüfen"))));
-            given(service.findById(2L)).willReturn(buildResponseDto(2L, "ST-2026-001"));
-
-            mockMvc.perform(post("/api/ausgangs-dokumente/1/storno"))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.dokumentNummer").value("ST-2026-001"))
-                    .andExpect(jsonPath("$.storno").doesNotExist())
-                    .andExpect(jsonPath("$.hinweise[0].art").value("ENTWURF_PRUEFEN"))
-                    .andExpect(jsonPath("$.hinweise[0].text").value("Schlussrechnung prüfen"));
-        }
-
-        @Test
-        @DisplayName("Ohne betroffene Schlussrechnung ist die Hinweisliste leer")
-        void ohneSchlussrechnungLeereHinweise() throws Exception {
-            AusgangsGeschaeftsDokument storno = new AusgangsGeschaeftsDokument();
-            storno.setId(2L);
-            given(service.stornierenMitHinweisen(eq(1L), any(), any(), any())).willReturn(ohneHinweise(storno));
-            given(service.findById(2L)).willReturn(buildResponseDto(2L, "ST-2026-001"));
-
-            mockMvc.perform(post("/api/ausgangs-dokumente/1/storno"))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.hinweise").isArray())
-                    .andExpect(jsonPath("$.hinweise").isEmpty());
-        }
-
-        @Test
-        @DisplayName("Stornierung eines bereits stornierten Dokuments gibt 400")
-        void doppelteStornierungGibt400() throws Exception {
-            given(service.stornierenMitHinweisen(eq(1L), any(), any(), any())).willThrow(new RuntimeException("Bereits storniert"));
-
-            mockMvc.perform(post("/api/ausgangs-dokumente/1/storno"))
-                    .andExpect(status().isBadRequest());
-        }
-
-        @Test
-        @DisplayName("Versionskonflikt beim Stornieren gibt 409 mit Handwerker-Meldung zurück")
-        void versionskonfliktBeimStornierenGibt409() throws Exception {
-            given(service.stornierenMitHinweisen(eq(1L), any(), any(), any()))
-                    .willThrow(new org.springframework.orm.ObjectOptimisticLockingFailureException(
-                            AusgangsGeschaeftsDokument.class, 1L));
-
-            mockMvc.perform(post("/api/ausgangs-dokumente/1/storno"))
-                    .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.message").value(
-                            "Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden."))
-                    .andExpect(content().string(org.hamcrest.Matchers.not(
-                            org.hamcrest.Matchers.containsString("ObjectOptimisticLockingFailureException"))));
         }
     }
 

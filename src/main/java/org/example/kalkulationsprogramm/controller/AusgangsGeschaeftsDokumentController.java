@@ -10,12 +10,10 @@ import org.example.kalkulationsprogramm.domain.SperrbarerTyp;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentErstellenDto;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentResponseDto;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentUpdateDto;
-import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.StornoAntwortDto;
 import org.example.kalkulationsprogramm.dto.Freigabe.AbzuloesendeFreigabeDto;
 import org.example.kalkulationsprogramm.dto.Freigabe.FreigabeAuditDto;
 import org.example.kalkulationsprogramm.dto.Freigabe.FreigabeStatusKurzDto;
 import org.example.kalkulationsprogramm.domain.Mahnstufe;
-import org.example.kalkulationsprogramm.config.ClientIpResolver;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentAuditService;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
@@ -48,12 +46,14 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * REST Controller für Ausgangs-Geschäftsdokumente.
- * Unterstützt: Erstellen, Aktualisieren, Buchen, Stornieren, Export.
+ * Unterstützt: Erstellen, Aktualisieren, Buchen, Löschen, Export.
  *
  * <p>Der Bearbeiter im GoBD-Audit (Erstellen, Buchen, Versand, Storno, Löschen)
  * kommt immer aus der Anmeldung ({@link FrontendUserPrincipal#idAus}), nie vom
  * Client — sonst könnte jeder einen fremden Namen ins Protokoll schreiben.
- * Die IP-Adresse liefert aus demselben Grund der {@link ClientIpResolver}.</p>
+ * Die IP-Adresse liefert aus demselben Grund der {@code ClientIpResolver} (über
+ * {@link AusgangsDokumentAnfrageHilfe}). Storno und „Neue Rechnung aus Storno“ liegen im
+ * {@link AusgangsDokumentStornoController}.</p>
  */
 @RestController
 @RequestMapping("/api/ausgangs-dokumente")
@@ -68,9 +68,9 @@ public class AusgangsGeschaeftsDokumentController {
     private final AusgangsGeschaeftsDokumentAuditService auditService;
     private final AutoMahnVersandService autoMahnVersandService;
     private final DatensatzLockService dokumentLockService;
-    private final ClientIpResolver clientIpResolver;
     private final DokumentStandService standService;
     private final WiederherstellungsZaehlerPruefung zaehlerPruefung;
+    private final AusgangsDokumentAnfrageHilfe hilfe;
 
     /**
      * Reine Vorschau: rendert die Mahn-PDF einer beliebigen Stufe ohne irgendetwas
@@ -202,33 +202,14 @@ public class AusgangsGeschaeftsDokumentController {
         AusgangsGeschaeftsDokument created;
         try {
             // Ersteller kommt aus der Anmeldung, nie aus dem Request (GoBD-Audit).
-            created = service.erstellen(dto, FrontendUserPrincipal.idAus(authentication), clientIp(request));
+            created = service.erstellen(dto, FrontendUserPrincipal.idAus(authentication), hilfe.clientIp(request));
         } catch (ResponseStatusException e) {
             // Fachliche Meldung mit Status (z. B. Gutschrift-Regeln): als JSON {message} über den RestExceptionHandler.
             throw e;
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
-        // Lock-Vergabe in eigenem try/catch: wenn das schiefgeht, bleibt das
-        // bereits persistierte Dokument trotzdem als 200 sichtbar — das naechste
-        // PUT scheitert dann sauber mit 409 statt einem irrefuehrenden 400.
-        FrontendUserPrincipal principal = FrontendUserPrincipal.aus(authentication);
-        if (principal != null) {
-            try {
-                var lockResult = dokumentLockService.acquire(
-                        SperrbarerTyp.AUSGANG,
-                        created.getId(),
-                        principal.getId(),
-                        principal.getDisplayName());
-                if (!org.example.kalkulationsprogramm.dto.DatensatzLockDto.ACQUIRED.equals(lockResult.status())) {
-                    log.warn("Lock-Vergabe nach Create fuer Dokument {} unerwartet: {}",
-                            created.getId(), lockResult.status());
-                }
-            } catch (RuntimeException lockEx) {
-                log.warn("Lock-Vergabe nach Create fuer Dokument {} fehlgeschlagen: {}",
-                        created.getId(), lockEx.getMessage());
-            }
-        }
+        hilfe.sperreFuerErsteller(created.getId(), authentication);
         return ResponseEntity.ok(service.findById(created.getId()));
     }
 
@@ -282,7 +263,7 @@ public class AusgangsGeschaeftsDokumentController {
                                     jakarta.servlet.http.HttpServletRequest request) {
         try {
             AusgangsGeschaeftsDokument result = service.buchen(
-                    id, FrontendUserPrincipal.idAus(authentication), clientIp(request));
+                    id, FrontendUserPrincipal.idAus(authentication), hilfe.clientIp(request));
             return ResponseEntity.ok(service.findById(result.getId()));
         } catch (ObjectOptimisticLockingFailureException e) {
             // Versionskonflikt: NICHT hier abfangen, sondern an den globalen
@@ -306,7 +287,7 @@ public class AusgangsGeschaeftsDokumentController {
                                             Authentication authentication,
                                             jakarta.servlet.http.HttpServletRequest request) {
         try {
-            service.buchenNachEmailVersand(id, FrontendUserPrincipal.idAus(authentication), clientIp(request));
+            service.buchenNachEmailVersand(id, FrontendUserPrincipal.idAus(authentication), hilfe.clientIp(request));
             return ResponseEntity.ok(service.findById(id));
         } catch (ObjectOptimisticLockingFailureException e) {
             // Versionskonflikt: NICHT hier abfangen, sondern an den globalen
@@ -386,35 +367,6 @@ public class AusgangsGeschaeftsDokumentController {
     }
 
     /**
-     * Dokument stornieren: nur gebuchte Rechnungen (keine Stornorechnungen, keine Entwürfe).
-     * Erstellt ein Storno-Gegendokument. Die Antwort enthält die Stornorechnung und
-     * Hinweise zu betroffenen Schlussrechnungen (mitstorniert oder als Entwurf zu prüfen).
-     */
-    @PostMapping("/{id}/storno")
-    public ResponseEntity<?> stornieren(@PathVariable Long id,
-                                        @RequestParam(required = false) String grund,
-                                        Authentication authentication,
-                                        jakarta.servlet.http.HttpServletRequest request) {
-        try {
-            AusgangsGeschaeftsDokumentService.StornoErgebnis ergebnis = service.stornierenMitHinweisen(
-                    id, FrontendUserPrincipal.idAus(authentication), clientIp(request), grund);
-            return ResponseEntity.ok(new StornoAntwortDto(
-                    service.findById(ergebnis.storno().getId()), ergebnis.hinweise()));
-        } catch (ObjectOptimisticLockingFailureException e) {
-            // Versionskonflikt: NICHT hier abfangen, sondern an den globalen
-            // RestExceptionHandler durchreichen -- der macht daraus sauber 409
-            // mit der Handwerker-Meldung statt 400 wie ein gewoehnlicher Fehler.
-            throw e;
-        } catch (ResponseStatusException e) {
-            // Fachliche Meldung mit Status (z. B. Gutschrift-Regeln): als JSON {message} über den RestExceptionHandler.
-            throw e;
-        } catch (RuntimeException e) {
-            log.error("Fehler beim Stornieren von Dokument {}: {}", id, e.getMessage(), e);
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
-    }
-
-    /**
      * Dokument löschen.
      * Nur Entwürfe (nicht gebucht, versandt, digital angenommen oder storniert) dürfen mit
      * einer Begründung gelöscht werden.
@@ -431,7 +383,7 @@ public class AusgangsGeschaeftsDokumentController {
                 return ResponseEntity.notFound().build();
             }
 
-            String ip = clientIp(request);
+            String ip = hilfe.clientIp(request);
             service.loeschen(id, begruendung, FrontendUserPrincipal.idAus(authentication), ip);
             return ResponseEntity.ok().build();
         } catch (ObjectOptimisticLockingFailureException e) {
@@ -466,14 +418,6 @@ public class AusgangsGeschaeftsDokumentController {
     public ResponseEntity<List<java.util.Map<String, Object>>> historieByNummer(
             @PathVariable String dokumentNummer) {
         return ResponseEntity.ok(auditService.getHistorieByNummer(dokumentNummer));
-    }
-
-    /**
-     * Absender-IP fürs GoBD-Audit. {@code X-Forwarded-For} zählt nur, wenn ein
-     * freigegebener Proxy ihn gesetzt hat — sonst könnte der Client die IP fälschen.
-     */
-    private String clientIp(jakarta.servlet.http.HttpServletRequest request) {
-        return request == null ? null : clientIpResolver.resolve(request);
     }
 
     // --- Kunden-Gutschrift ---

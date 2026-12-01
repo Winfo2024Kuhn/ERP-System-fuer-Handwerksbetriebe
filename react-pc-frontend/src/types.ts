@@ -990,6 +990,12 @@ export interface AusgangsGeschaeftsDokument {
   // Vorgänger
   vorgaengerId?: number;
   vorgaengerNummer?: string;
+  /** Am neuen Entwurf: stornierte Rechnung, aus der er übernommen wurde. */
+  ersatzFuerId?: number | null;
+  ersatzFuerNummer?: string | null;
+  /** An der stornierten Rechnung: neue Rechnung, die sie ersetzt. */
+  ersetztDurchId?: number | null;
+  ersetztDurchNummer?: string | null;
   positionenJson?: string;
   // Ersteller
   erstelltVonId?: number;

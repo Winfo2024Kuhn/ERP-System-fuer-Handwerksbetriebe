@@ -59,6 +59,14 @@ public class AusgangsGeschaeftsDokumentResponseDto {
     private Long vorgaengerId;
     private String vorgaengerNummer;
 
+    // Ersatz nach Storno („Neue Rechnung aus Storno“), sonst null
+    /** Am neuen Entwurf: die stornierte Rechnung, die er ersetzt. */
+    private Long ersatzFuerId;
+    private String ersatzFuerNummer;
+    /** An der stornierten Rechnung: die Rechnung, die sie ersetzt. */
+    private Long ersetztDurchId;
+    private String ersetztDurchNummer;
+
     // Ersteller
     private Long erstelltVonId;
     private String erstelltVonName;

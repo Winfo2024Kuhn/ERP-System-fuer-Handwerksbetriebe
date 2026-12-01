@@ -173,9 +173,21 @@ Beim Stornieren einer Teilrechnung passiert mit der Schlussrechnung nichts.
 
 ## Nach dem Storno neu abrechnen
 
-Der stornierte Betrag ist wieder frei. Im Projekt am Angebot bzw. an der Auftragsbestätigung erneut „Rechnung erstellen“ wählen. „Einfache Rechnung“ steht wieder zur Wahl, wenn alle bisherigen Rechnungen dort storniert sind.
+Der stornierte Betrag ist wieder frei. Am schnellsten geht es mit „Neue Rechnung aus stornierter Rechnung“ (nächster Abschnitt): Inhalt und Bezüge kommen dann aus der stornierten Rechnung. Alternativ im Projekt am Angebot bzw. an der Auftragsbestätigung erneut „Rechnung erstellen“ wählen. „Einfache Rechnung“ steht wieder zur Wahl, wenn alle bisherigen Rechnungen dort storniert sind.
 
-Wurde die stornierte Rechnung ohne Angebot direkt über „Dokument erstellen“ angelegt, lässt sich im selben Projekt keine neue Rechnung mehr anlegen.
+## Neue Rechnung aus stornierter Rechnung
+
+Typischer Fall: Rechnung RE-2026-014 hatte einen Tippfehler und wurde storniert. Statt alles neu abzutippen:
+
+1. Direkt nach dem Stornieren in der Meldung „Stornorechnung … wurde erstellt“ auf **„Als neue Rechnung übernehmen“** klicken. Oder später: im Projekt (Reiter „Geschäftsdokumente“) die stornierte Rechnung oder ihre Stornorechnung (Nummer mit ST) anklicken und im Menü **„Als neue Rechnung übernehmen“** wählen. Beide Wege führen zum selben Ergebnis.
+2. Es entsteht ein Rechnungsentwurf mit eigener Nummer und dem heutigen Datum. Die Meldung „Neue Rechnung RE-… als Entwurf angelegt.“ erscheint, und der Entwurf öffnet sich im Dokument-Editor.
+3. Den Fehler korrigieren, dann wie gewohnt festschreiben und verschicken.
+
+Übernommen werden alle Positionen mit Leistungen und Textbausteinen, Texte, Betreff, Rechnungsanschrift, Zahlungsziel und der Bezug zu Auftrag und Kunde. Das geht auch, wenn die stornierte Rechnung ohne Angebot oder Auftragsbestätigung davor direkt über „Dokument erstellen“ angelegt wurde. Die stornierte Rechnung und ihre Stornorechnung bleiben unverändert.
+
+In der Dokumentliste steht danach an der neuen Rechnung „Ersatz für RE-2026-014“ (mit (i) zur Erklärung) und an der stornierten Rechnung sowie an ihrer Stornorechnung „Ersetzt durch RE-…“. Ein Klick auf die Nummer öffnet das jeweilige Dokument. Zu jeder stornierten Rechnung gibt es höchstens eine neue Rechnung: Gibt es sie schon, heißt der Menüeintrag „Ersatz öffnen (RE-…)“. Wird der Entwurf gelöscht, lässt sich die stornierte Rechnung wieder als Vorlage nutzen.
+
+Für Gutschriften und das Storno einer Gutschrift gibt es diesen Weg nicht. Lehnt das Programm das Anlegen ab (zum Beispiel, weil der Auftrag schon abgeschlossen oder der Kunde gesperrt ist), nennt die Meldung den Grund.
 
 ## E-Rechnung (ZUGFeRD)
 
