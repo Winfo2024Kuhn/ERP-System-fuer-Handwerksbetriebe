@@ -2,7 +2,7 @@ package org.example.kalkulationsprogramm.config;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.kalkulationsprogramm.service.EmailImportService;
+import org.example.kalkulationsprogramm.service.EmailNachlaeufe;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.event.EventListener;
@@ -14,7 +14,7 @@ import org.springframework.core.annotation.Order;
  *
  * <p>Hintergrund: Die primäre Thread-Erkennung läuft über
  * {@code In-Reply-To}/{@code References}-Header während des Imports
- * ({@code EmailImportService.findParentEmail}). Wenn diese Header fehlen
+ * ({@code EmailThreadZuordnung}). Wenn diese Header fehlen
  * (manche Mailclients, ältere Importe vor Header-Persistierung) bleibt nur
  * Subject-Matching. Der Backfill stellt sicher, dass auch nachträgliche
  * Verbesserungen an der Subject-Normalisierung (z. B. Erkennung von
@@ -37,14 +37,14 @@ import org.springframework.core.annotation.Order;
 @RequiredArgsConstructor
 public class EmailThreadBackfillRunner {
 
-    private final EmailImportService emailImportService;
+    private final EmailNachlaeufe emailNachlaeufe;
 
     @EventListener(ApplicationReadyEvent.class)
     @Order(100) // nach kritischen Bootstrappern (Frontend-User, Schema-Fix)
     public void backfillEmailThreadsOnStartup() {
         try {
             log.info("[EmailThreadBackfill] Starte Subject-basierten Backfill für Thread-Erkennung...");
-            int verknuepft = emailImportService.backfillParentEmails();
+            int verknuepft = emailNachlaeufe.backfillParentEmails();
             if (verknuepft > 0) {
                 log.info("[EmailThreadBackfill] {} E-Mails nachträglich an Thread-Parent verknüpft.", verknuepft);
             } else {

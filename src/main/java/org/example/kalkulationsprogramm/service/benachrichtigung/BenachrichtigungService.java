@@ -3,7 +3,6 @@ package org.example.kalkulationsprogramm.service.benachrichtigung;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -13,47 +12,27 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
-import java.util.stream.Collectors;
 
 import org.example.kalkulationsprogramm.domain.Anfrage;
-import org.example.kalkulationsprogramm.domain.AnfrageGeschaeftsdokument;
-import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
-import org.example.kalkulationsprogramm.domain.DokumentFreigabe;
 import org.example.kalkulationsprogramm.domain.Email;
-import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
 import org.example.kalkulationsprogramm.domain.KalenderEintrag;
-import org.example.kalkulationsprogramm.domain.LieferantDokument;
-import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
-import org.example.kalkulationsprogramm.domain.LieferantReklamation;
-import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.ProjektNotiz;
-import org.example.kalkulationsprogramm.domain.ReklamationStatus;
 import org.example.kalkulationsprogramm.domain.Urlaubsantrag;
 import org.example.kalkulationsprogramm.dto.Benachrichtigung.BenachrichtigungEintragDto;
 import org.example.kalkulationsprogramm.dto.Benachrichtigung.BenachrichtigungKategorieDto;
 import org.example.kalkulationsprogramm.dto.Benachrichtigung.BenachrichtigungZusammenfassungDto;
-import org.example.kalkulationsprogramm.repository.AnfrageDokumentRepository;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
-import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
-import org.example.kalkulationsprogramm.repository.DokumentFreigabeRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
 import org.example.kalkulationsprogramm.repository.KalenderEintragRepository;
-import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
-import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
-import org.example.kalkulationsprogramm.repository.LieferantReklamationRepository;
 import org.example.kalkulationsprogramm.repository.MonatsSaldoRepository;
-import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektNotizRepository;
 import org.example.kalkulationsprogramm.repository.UrlaubsantragRepository;
 import org.example.kalkulationsprogramm.service.AnfrageFunnelService;
 import org.example.kalkulationsprogramm.service.EmailGelesenService;
-import org.example.kalkulationsprogramm.service.FreigabeArbeitsbeginn;
 import org.example.kalkulationsprogramm.service.FrontendUserProfileService;
-import org.example.kalkulationsprogramm.service.GelesenStand;
 import org.example.kalkulationsprogramm.service.MonatsabschlussBerechtigungService;
 import org.example.kalkulationsprogramm.service.ZeiterfassungSichtbarkeitService;
 import org.example.kalkulationsprogramm.service.PostfachSichtbarkeit;
@@ -85,6 +64,12 @@ import lombok.RequiredArgsConstructor;
  * <p>Jede Quelle läuft in einer eigenen Transaktion: Wirft eine (auch tief in einem anderen
  * transaktionalen Service), rollt nur sie zurück – eine gemeinsame Transaktion würde sonst als
  * "nur noch zurückrollen" markiert und die ganze Glocke mit 500 abbrechen.
+ *
+ * <p>Diese Klasse sammelt die Quellen (Reihenfolge, Rechte) und erledigt Einträge. Quellen mit
+ * eigener Logik liegen je Fachgebiet daneben: {@link MailBenachrichtigungen},
+ * {@link FinanzBenachrichtigungen}, {@link LieferantenBenachrichtigungen},
+ * {@link FreigabeBenachrichtigungen}, {@link ZeitenBenachrichtigungen},
+ * {@link EhegattengehaltBenachrichtigungen}.
  */
 @Service
 @RequiredArgsConstructor
@@ -103,28 +88,26 @@ public class BenachrichtigungService {
             "FREIGABEN_ANGENOMMEN", "ZEITEN_AUTO_BEENDET", "ZEITEN_UEBERSCHNEIDUNG", "MONATSABSCHLUSS", "SPRACHNACHRICHTEN",
             "VERPASSTE_ANRUFE", "SICHERUNG", "UPDATE", "EHEGATTENGEHALT_FEHLT");
 
-    private static final String EMAIL_ART = "EMAIL";
+    /** Art der Mail-Einträge; ihr Schlüssel ist {@code EMAIL:<id>}. */
+    static final String EMAIL_ART = "EMAIL";
 
-    private final EmailRepository emailRepository;
     private final UrlaubsantragRepository urlaubsantragRepository;
     private final ProjektNotizRepository projektNotizRepository;
-    private final LieferantGeschaeftsdokumentRepository lieferantGeschaeftsdokumentRepository;
-    private final ProjektDokumentRepository projektDokumentRepository;
     private final KalenderEintragRepository kalenderEintragRepository;
-    private final LieferantDokumentRepository lieferantDokumentRepository;
-    private final LieferantReklamationRepository lieferantReklamationRepository;
-    private final DokumentFreigabeRepository dokumentFreigabeRepository;
-    private final AusgangsGeschaeftsDokumentRepository ausgangsGeschaeftsDokumentRepository;
-    private final AnfrageDokumentRepository anfrageDokumentRepository;
     private final AnfrageRepository anfrageRepository;
     private final MonatsSaldoRepository monatsSaldoRepository;
     private final MonatsabschlussBerechtigungService monatsabschlussBerechtigungService;
     private final ZeiterfassungSichtbarkeitService zeiterfassungSichtbarkeitService;
     private final TelefonBerechtigungService telefonBerechtigungService;
     private final TelefonBenachrichtigungService telefonBenachrichtigungService;
+    private final EmailRepository emailRepository;
     private final PostfachSichtbarkeitService postfachSichtbarkeitService;
     private final EmailGelesenService emailGelesenService;
     private final ZeiterfassungEinstellungService zeiterfassungEinstellungService;
+    private final MailBenachrichtigungen mailBenachrichtigungen;
+    private final FinanzBenachrichtigungen finanzBenachrichtigungen;
+    private final LieferantenBenachrichtigungen lieferantenBenachrichtigungen;
+    private final FreigabeBenachrichtigungen freigabeBenachrichtigungen;
     private final ZeitenBenachrichtigungen zeitenBenachrichtigungen;
     private final EhegattengehaltBenachrichtigungen ehegattengehaltBenachrichtigungen;
     private final FrontendUserProfileService frontendUserProfileService;
@@ -374,22 +357,7 @@ public class BenachrichtigungService {
         quellen.add(new QuellenAufruf("ANFRAGEN_WEBSEITE", this::webseitenAnfragen));
 
         // Für diesen Benutzer ungelesene E-Mails – nur aus Postfächern, die er sieht (Admin: alle).
-        // Lässt sich das nicht ermitteln, gibt es keine Mail-Hinweise (lieber nichts zeigen als
-        // Betreff und Absender aus fremden Postfächern).
-        Predicate<Email> ungelesen = ungeleseneSichtbareMails(authentication);
-        if (ungelesen != null) {
-            quellen.add(new QuellenAufruf("EMAILS", () -> posteingang(ungelesen)));
-            quellen.add(new QuellenAufruf("EMAILS_PROJECTS", () -> mailOrdner(emailRepository.findProjectEmails(),
-                    ungelesen, "EMAILS_PROJECTS", "Ungelesene Projekt-E-Mails", "projects")));
-            quellen.add(new QuellenAufruf("EMAILS_OFFERS", () -> mailOrdner(emailRepository.findAnfrageEmails(),
-                    ungelesen, "EMAILS_OFFERS", "Ungelesene Angebots-E-Mails", "offers")));
-            quellen.add(new QuellenAufruf("EMAILS_SUPPLIERS", () -> mailOrdner(emailRepository.findLieferantEmails(),
-                    ungelesen, "EMAILS_SUPPLIERS", "Ungelesene Lieferanten-E-Mails", "suppliers")));
-            quellen.add(new QuellenAufruf("EMAILS_SPAM", () -> mailOrdner(emailRepository.findSpamOrdner(),
-                    ungelesen, "EMAILS_SPAM", "Ungelesene Spam-E-Mails", "spam")));
-            quellen.add(new QuellenAufruf("EMAILS_NEWSLETTER", () -> mailOrdner(emailRepository.findNewsletterOrdner(),
-                    ungelesen, "EMAILS_NEWSLETTER", "Ungelesene Newsletter", "newsletter")));
-        }
+        quellen.addAll(mailBenachrichtigungen.quellen(authentication));
 
         // Urlaubsanträge und automatisch beendete Zeiten gehören zur Zeiterfassung – nur mit deren Recht.
         boolean zeiterfassung = zeiterfassungSichtbarkeitService.darfZeiterfassungSehen(authentication);
@@ -397,17 +365,18 @@ public class BenachrichtigungService {
             quellen.add(new QuellenAufruf("URLAUBSANTRAEGE", this::urlaubsantraege));
         }
         quellen.add(new QuellenAufruf("BAUTAGEBUCH", this::bautagebuch));
-        quellen.add(new QuellenAufruf("EINGANG_FAELLIG", () -> eingangsrechnungenFaellig(heute)));
-        quellen.add(new QuellenAufruf("AUSGANG_UEBERFAELLIG", () -> ausgangsrechnungenUeberfaellig(heute)));
-        quellen.add(new QuellenAufruf("RECHNUNGEN", () -> neueLieferantenrechnungen(heute)));
+        quellen.add(new QuellenAufruf("EINGANG_FAELLIG", () -> finanzBenachrichtigungen.eingangsrechnungenFaellig(heute)));
+        quellen.add(new QuellenAufruf("AUSGANG_UEBERFAELLIG",
+                () -> finanzBenachrichtigungen.ausgangsrechnungenUeberfaellig(heute)));
+        quellen.add(new QuellenAufruf("RECHNUNGEN", () -> finanzBenachrichtigungen.neueLieferantenrechnungen(heute)));
         // Ehegattengehalt (Lohn des Ehepartners) – Sache des Inhabers, nur für Admins.
         if (betriebsstatusService.darfSehen(authentication)) {
             quellen.add(new QuellenAufruf("EHEGATTENGEHALT_FEHLT", ehegattengehaltBenachrichtigungen::fehlendeBuchung));
         }
         quellen.add(new QuellenAufruf("TERMINE", () -> termine(mitarbeiterId, heute)));
-        quellen.add(new QuellenAufruf("LIEFERSCHEINE", this::lieferscheine));
-        quellen.add(new QuellenAufruf("REKLAMATIONEN", this::reklamationen));
-        quellen.add(new QuellenAufruf("FREIGABEN_ANGENOMMEN", this::freigaben));
+        quellen.add(new QuellenAufruf("LIEFERSCHEINE", lieferantenBenachrichtigungen::lieferscheine));
+        quellen.add(new QuellenAufruf("REKLAMATIONEN", lieferantenBenachrichtigungen::reklamationen));
+        quellen.add(new QuellenAufruf("FREIGABEN_ANGENOMMEN", freigabeBenachrichtigungen::freigaben));
         if (zeiterfassung) {
             quellen.add(new QuellenAufruf("ZEITEN_AUTO_BEENDET", zeitenBenachrichtigungen::automatischBeendet));
             quellen.add(new QuellenAufruf("ZEITEN_UEBERSCHNEIDUNG", zeitenBenachrichtigungen::ueberschneidungen));
@@ -459,45 +428,6 @@ public class BenachrichtigungService {
                 }, 5);
     }
 
-    private Quelle<?> posteingang(Predicate<Email> ungelesen) {
-        Set<Long> nichtZugeordnet = emailRepository.findUnassigned().stream()
-                .map(Email::getId)
-                .collect(Collectors.toSet());
-        List<Email> offen = emailRepository.findInboxFiltered().stream()
-                .filter(e -> !nichtZugeordnet.contains(e.getId()))
-                .filter(ungelesen)
-                .sorted(Comparator.comparing(Email::getSentAt, Comparator.nullsLast(Comparator.reverseOrder())))
-                .toList();
-        return mailQuelle("EMAILS", "Ungelesene E-Mails", "inbox", offen);
-    }
-
-    /**
-     * Selbst gesendete E-Mails (OUT) tauchen in den Ordnern Projekte/Angebote/Lieferanten sowie
-     * Spam/Newsletter mit auf, weil die Repo-Queries dort nicht nach Direction filtern. Für die
-     * Glocke zählen nur eingehende, ungelesene Mails – sonst klingelt es bei jeder eigenen Antwort.
-     */
-    private Quelle<?> mailOrdner(List<Email> mails, Predicate<Email> ungelesen, String typ, String label,
-            String ordner) {
-        List<Email> offen = mails.stream()
-                .filter(e -> e.getDirection() == EmailDirection.IN)
-                .filter(e -> e.getDeletedAt() == null)
-                .filter(ungelesen)
-                .sorted(Comparator.comparing(Email::getSentAt, Comparator.nullsLast(Comparator.reverseOrder())))
-                .toList();
-        return mailQuelle(typ, label, ordner, offen);
-    }
-
-    private static Quelle<Email> mailQuelle(String typ, String label, String ordner, List<Email> ungelesen) {
-        return new Quelle<>(typ, label, "Mail", offen -> ordner.equals("inbox") ? "/emails" : "/emails/" + ordner,
-                ungelesen, e -> EMAIL_ART + ":" + e.getId(),
-                e -> new BenachrichtigungEintragDto(EMAIL_ART + ":" + e.getId(), EMAIL_ART,
-                        e.getSubject() != null ? e.getSubject() : "Kein Betreff",
-                        "Von: " + (e.getFromAddress() != null ? e.getFromAddress() : "Unbekannt"),
-                        e.getSentAt() != null ? e.getSentAt().toString() : "",
-                        "/emails/" + ordner + "/" + e.getId()),
-                3, e -> 1, true);
-    }
-
     private Quelle<?> urlaubsantraege() {
         return Quelle.von("URLAUBSANTRAEGE", "Offene Anträge", "Plane", "/urlaubsantraege",
                 urlaubsantragRepository.findByStatus(Urlaubsantrag.Status.OFFEN),
@@ -535,84 +465,6 @@ public class BenachrichtigungService {
                 }, 3);
     }
 
-    /** Eingangsrechnungen bald fällig (≤ 3 Tage). */
-    private Quelle<?> eingangsrechnungenFaellig(LocalDate heute) {
-        LocalDate dreiTageVoraus = heute.plusDays(3);
-        List<LieferantGeschaeftsdokument> baldFaellig = lieferantGeschaeftsdokumentRepository
-                .findAllOffeneEingangsrechnungen().stream()
-                .filter(gd -> gd.getZahlungsziel() != null)
-                .filter(gd -> !gd.getZahlungsziel().isAfter(dreiTageVoraus))
-                .toList();
-        return Quelle.von("EINGANG_FAELLIG", "Eingangsrechnungen bald fällig", "AlertTriangle",
-                "/offeneposten?tab=eingang", baldFaellig,
-                gd -> "EINGANG_FAELLIG:" + gd.getId(),
-                gd -> {
-                    long tage = ChronoUnit.DAYS.between(heute, gd.getZahlungsziel());
-                    String fristText = tage < 0 ? "Überfällig seit " + Math.abs(tage) + " Tagen"
-                            : tage == 0 ? "Heute fällig" : "In " + tage + " Tagen fällig";
-                    return new BenachrichtigungEintragDto("EINGANG_FAELLIG:" + gd.getId(), "EINGANG_FAELLIG",
-                            gd.getDokumentNummer() != null ? gd.getDokumentNummer() : "Rechnung",
-                            lieferantName(gd) + " – " + fristText, gd.getZahlungsziel().toString(),
-                            "/offeneposten?tab=eingang&dokumentId=" + gd.getId());
-                }, 3);
-    }
-
-    /** Ausgangsrechnungen überfällig (nur Rechnungen, keine Mahnungen). */
-    private Quelle<?> ausgangsrechnungenUeberfaellig(LocalDate heute) {
-        List<ProjektGeschaeftsdokument> ueberfaellig = projektDokumentRepository.findOffeneGeschaeftsdokumente()
-                .stream()
-                .filter(g -> g.getFaelligkeitsdatum() != null)
-                .filter(g -> g.getFaelligkeitsdatum().isBefore(heute))
-                .filter(g -> g.getMahnstufe() == null)
-                .toList();
-        return Quelle.von("AUSGANG_UEBERFAELLIG", "Ausgangsrechnungen überfällig", "AlertTriangle",
-                "/offeneposten?tab=ausgang", ueberfaellig,
-                g -> "AUSGANG_UEBERFAELLIG:" + g.getId(),
-                g -> {
-                    long tageUeber = ChronoUnit.DAYS.between(g.getFaelligkeitsdatum(), heute);
-                    String kundenName = "";
-                    try {
-                        if (g.getProjekt() != null && g.getProjekt().getKunde() != null) {
-                            kundenName = g.getProjekt().getKunde();
-                        }
-                    } catch (RuntimeException e) {
-                        /* lazy loading */
-                    }
-                    return new BenachrichtigungEintragDto("AUSGANG_UEBERFAELLIG:" + g.getId(), "AUSGANG_UEBERFAELLIG",
-                            g.getDokumentid() + " überfällig", kundenName + " – seit " + tageUeber + " Tagen",
-                            g.getFaelligkeitsdatum().toString(), "/offeneposten?tab=ausgang&dokumentId=" + g.getId());
-                }, 3);
-    }
-
-    /** Neue Lieferantenrechnungen (letzte 7 Tage). */
-    private Quelle<?> neueLieferantenrechnungen(LocalDate heute) {
-        LocalDate siebenTage = heute.minusDays(7);
-        List<LieferantGeschaeftsdokument> neue = lieferantGeschaeftsdokumentRepository
-                .findAllOffeneEingangsrechnungen().stream()
-                .filter(gd -> gd.getDokumentDatum() != null && gd.getDokumentDatum().isAfter(siebenTage))
-                .sorted(Comparator.comparing(LieferantGeschaeftsdokument::getDokumentDatum,
-                        Comparator.nullsLast(Comparator.reverseOrder())))
-                .toList();
-        return Quelle.von("RECHNUNGEN", "Neue Lieferantenrechnungen", "Truck", "/offeneposten?tab=eingang", neue,
-                gd -> "RECHNUNG:" + gd.getId(),
-                gd -> new BenachrichtigungEintragDto("RECHNUNG:" + gd.getId(), "RECHNUNG",
-                        gd.getDokumentNummer() != null ? gd.getDokumentNummer() : "Rechnung",
-                        lieferantName(gd), gd.getDokumentDatum() != null ? gd.getDokumentDatum().toString() : "",
-                        "/offeneposten?tab=eingang&dokumentId=" + gd.getId()),
-                3);
-    }
-
-    private static String lieferantName(LieferantGeschaeftsdokument gd) {
-        try {
-            if (gd.getDokument() != null && gd.getDokument().getLieferant() != null) {
-                return gd.getDokument().getLieferant().getLieferantenname();
-            }
-        } catch (RuntimeException e) {
-            /* lazy loading */
-        }
-        return "";
-    }
-
     /** Bevorstehende Termine (heute + morgen), heute nur, wenn sie nicht länger als eine Stunde vorbei sind. */
     private Quelle<?> termine(Long mitarbeiterId, LocalDate heute) {
         LocalDate morgen = heute.plusDays(1);
@@ -644,97 +496,6 @@ public class BenachrichtigungService {
                     : "Heute " + t.getStartZeit();
         }
         return "Morgen " + (t.getStartZeit() != null ? t.getStartZeit().toString() : "");
-    }
-
-    /** Neue Lieferscheine (letzte 48 Stunden – von Mitarbeitern per Mobil-App hochgeladen). */
-    private Quelle<?> lieferscheine() {
-        List<LieferantDokument> neue = lieferantDokumentRepository
-                .findRecentLieferscheine(LocalDateTime.now().minusHours(48));
-        return Quelle.von("LIEFERSCHEINE", "Neue Lieferscheine", "Truck", "/lieferanten", neue,
-                d -> "LIEFERSCHEIN:" + d.getId(),
-                this::lieferscheinEintrag, 3);
-    }
-
-    private BenachrichtigungEintragDto lieferscheinEintrag(LieferantDokument d) {
-        String lieferantName = "";
-        Long lieferantId = null;
-        String dokumentNr = "";
-        String uploader = "";
-        try {
-            if (d.getLieferant() != null) {
-                lieferantName = d.getLieferant().getLieferantenname();
-                lieferantId = d.getLieferant().getId();
-            }
-            if (d.getGeschaeftsdaten() != null && d.getGeschaeftsdaten().getDokumentNummer() != null) {
-                dokumentNr = d.getGeschaeftsdaten().getDokumentNummer();
-            }
-            if (d.getUploadedBy() != null) {
-                uploader = d.getUploadedBy().getVorname() + " " + d.getUploadedBy().getNachname();
-            }
-        } catch (RuntimeException e) {
-            /* lazy loading */
-        }
-        String titel = !dokumentNr.isBlank() ? dokumentNr
-                : d.getEffektiverDateiname() != null ? d.getEffektiverDateiname() : "Lieferschein";
-        return new BenachrichtigungEintragDto("LIEFERSCHEIN:" + d.getId(), "LIEFERSCHEIN", titel,
-                lieferantName + (uploader.isBlank() ? "" : " – von " + uploader),
-                d.getUploadDatum() != null ? d.getUploadDatum().toString() : "",
-                lieferantId != null ? "/lieferanten?lieferantId=" + lieferantId + "&tab=dokumente" : "/lieferanten");
-    }
-
-    /** Offene Reklamationen (von Mitarbeitern per Mobil-App erfasst). */
-    private Quelle<?> reklamationen() {
-        List<LieferantReklamation> offen = lieferantReklamationRepository
-                .findByStatusOrderByErstelltAmDesc(ReklamationStatus.OFFEN);
-        return Quelle.von("REKLAMATIONEN", "Offene Reklamationen", "AlertTriangle", "/lieferanten", offen,
-                r -> "REKLAMATION:" + r.getId(),
-                r -> {
-                    String lieferantName = "";
-                    Long lieferantId = null;
-                    try {
-                        if (r.getLieferant() != null) {
-                            lieferantName = r.getLieferant().getLieferantenname();
-                            lieferantId = r.getLieferant().getId();
-                        }
-                    } catch (RuntimeException e) {
-                        /* lazy loading */
-                    }
-                    String beschreibung = r.getBeschreibung() != null && !r.getBeschreibung().isBlank()
-                            ? (r.getBeschreibung().length() > 60 ? r.getBeschreibung().substring(0, 60) + "…"
-                                    : r.getBeschreibung())
-                            : "Keine Beschreibung";
-                    return new BenachrichtigungEintragDto("REKLAMATION:" + r.getId(), "REKLAMATION",
-                            "Reklamation: " + lieferantName, beschreibung,
-                            r.getErstelltAm() != null ? r.getErstelltAm().toString() : "",
-                            lieferantId != null ? "/lieferanten?lieferantId=" + lieferantId + "&tab=reklamationen"
-                                    : "/lieferanten");
-                }, 3);
-    }
-
-    /**
-     * Digital angenommene Angebote / Auftragsbestätigungen (letzte 30 Tage). Bewusst längeres
-     * Fenster als bei E-Mails/Bautagebuch: eine Angebots-Annahme ist ein wichtiges
-     * Geschäftsereignis, das man nicht nach einer Woche unsichtbar werden lassen will.
-     */
-    private Quelle<?> freigaben() {
-        List<DokumentFreigabe> akzeptiert = dokumentFreigabeRepository
-                .findKuerzlichAkzeptiert(LocalDateTime.now().minusDays(30));
-        return Quelle.von("FREIGABEN_ANGENOMMEN", "Digital angenommen", "FileText", "/anfragen?freigabe=accepted",
-                akzeptiert,
-                f -> "FREIGABE_ANGENOMMEN:" + f.getId(),
-                f -> {
-                    String kunde = f.getKundeName() == null || f.getKundeName().isBlank()
-                            ? (f.getKundeEmail() == null ? "Kunde" : f.getKundeEmail())
-                            : f.getKundeName();
-                    String art = f.getDokumentArt() == null ? "Dokument" : f.getDokumentArt();
-                    // Ob sofort begonnen werden darf, muss das Büro ohne Klick sehen.
-                    String beginn = FreigabeArbeitsbeginn.hinweisFuersBuero(f);
-                    return new BenachrichtigungEintragDto("FREIGABE_ANGENOMMEN:" + f.getId(), "FREIGABE_ANGENOMMEN",
-                            art + " " + (f.getDokumentNummer() == null ? "" : f.getDokumentNummer()) + " angenommen",
-                            "Von: " + kunde + (beginn == null ? "" : " · " + beginn),
-                            f.getAkzeptiertAm() != null ? f.getAkzeptiertAm().toString() : "",
-                            freigabeZuInstanzLink(f));
-                }, 5);
     }
 
     /** Offene Monatsabschlüsse; Monate vor dem Start der Zeiterfassung müssen nie abgeschlossen werden. */
@@ -774,79 +535,5 @@ public class BenachrichtigungService {
             kennung = Integer.toHexString(link.hashCode());
         }
         return t.typ() + ":" + kennung;
-    }
-
-    /**
-     * Löst aus einer Freigabe den Deep-Link auf die konkrete Anfrage- oder Projekt-Instanz auf.
-     * Fallback ist der bisherige Listen-Link, damit der Klick nie ins Leere geht.
-     */
-    private String freigabeZuInstanzLink(DokumentFreigabe f) {
-        if (f == null || f.getQuellTyp() == null) return "/anfragen";
-        try {
-            switch (f.getQuellTyp()) {
-                case AUSGANGS_DOKUMENT: {
-                    AusgangsGeschaeftsDokument dok = ausgangsGeschaeftsDokumentRepository
-                            .findById(f.getQuellDokumentId()).orElse(null);
-                    if (dok == null) return "/anfragen";
-                    // Mit der digitalen Annahme wandelt das System die Anfrage automatisch in ein
-                    // Projekt um (siehe DokumentFreigabeService). Daher zuerst auf das Projekt prüfen.
-                    if (dok.getProjekt() != null) {
-                        return "/projekte?projektId=" + dok.getProjekt().getId();
-                    }
-                    if (dok.getAnfrage() != null) {
-                        Long projektId = projektIdAusAnfrage(dok.getAnfrage().getId());
-                        return projektId != null ? "/projekte?projektId=" + projektId
-                                : "/anfragen?anfrageId=" + dok.getAnfrage().getId();
-                    }
-                    return "/anfragen";
-                }
-                case ANFRAGE:
-                    return anfrageDokumentRepository.findById(f.getQuellDokumentId())
-                            .filter(d -> d instanceof AnfrageGeschaeftsdokument)
-                            .map(d -> (AnfrageGeschaeftsdokument) d)
-                            .filter(g -> g.getAnfrage() != null)
-                            .map(g -> {
-                                Long projektId = projektIdAusAnfrage(g.getAnfrage().getId());
-                                return projektId != null ? "/projekte?projektId=" + projektId
-                                        : "/anfragen?anfrageId=" + g.getAnfrage().getId();
-                            })
-                            .orElse("/anfragen");
-                case PROJEKT:
-                    // Projekt-Detail wird nicht über Query-Param geroutet; Liste reicht.
-                    return "/projekte";
-                default:
-                    return "/anfragen";
-            }
-        } catch (RuntimeException ignored) {
-            return "/anfragen";
-        }
-    }
-
-    /** Projekt, in das eine Anfrage zwischenzeitlich umgewandelt wurde – oder {@code null}. */
-    private Long projektIdAusAnfrage(Long anfrageId) {
-        if (anfrageId == null) return null;
-        try {
-            return anfrageRepository.findById(anfrageId)
-                    .map(Anfrage::getProjekt)
-                    .map(p -> p.getId())
-                    .orElse(null);
-        } catch (RuntimeException ignored) {
-            return null;
-        }
-    }
-
-    /**
-     * Filter auf Mails, die der Benutzer sieht und selbst noch nicht gelesen hat; {@code null},
-     * wenn sich das nicht ermitteln lässt (dann keine Mail-Hinweise).
-     */
-    private Predicate<Email> ungeleseneSichtbareMails(Authentication authentication) {
-        try {
-            Set<Long> verborgen = postfachSichtbarkeitService
-                    .verborgeneEmailIds(postfachSichtbarkeitService.fuer(authentication));
-            GelesenStand gelesen = emailGelesenService.fuer(authentication);
-            return e -> !verborgen.contains(e.getId()) && gelesen.istUngelesen(e);
-        } catch (RuntimeException e) {
-            return null;
-        }
     }
 }

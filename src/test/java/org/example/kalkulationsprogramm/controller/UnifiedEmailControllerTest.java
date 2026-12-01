@@ -26,6 +26,8 @@ import org.example.kalkulationsprogramm.service.ContactService;
 import org.example.kalkulationsprogramm.service.DateiSpeicherService;
 import org.example.kalkulationsprogramm.service.EmailAutoAssignmentService;
 import org.example.kalkulationsprogramm.service.EmailImportService;
+import org.example.kalkulationsprogramm.service.EmailNachlaeufe;
+import org.example.kalkulationsprogramm.service.EmailServerLoeschung;
 import org.example.kalkulationsprogramm.service.EmailThreadService;
 import org.example.kalkulationsprogramm.service.InquiryDetectionService;
 import org.example.kalkulationsprogramm.service.SpamBayesService;
@@ -93,6 +95,8 @@ class UnifiedEmailControllerTest {
     @MockitoBean private KundeRepository kundeRepository;
     @MockitoBean private EmailAutoAssignmentService emailAutoAssignmentService;
     @MockitoBean private EmailImportService emailImportService;
+    @MockitoBean private EmailNachlaeufe emailNachlaeufe;
+    @MockitoBean private EmailServerLoeschung emailServerLoeschung;
     @MockitoBean private org.example.kalkulationsprogramm.service.EmailAttachmentProcessingService emailAttachmentProcessingService;
     @MockitoBean private SpamFilterService spamFilterService;
     @MockitoBean private InquiryDetectionService inquiryDetectionService;
@@ -347,7 +351,7 @@ class UnifiedEmailControllerTest {
                     .andExpect(content().string(org.hamcrest.Matchers.containsString("deleted")));
 
             verify(emailBlacklistRepository).save(any(EmailBlacklistEntry.class));
-            verify(emailImportService).deleteEmailFromServer(email);
+            verify(emailServerLoeschung).deleteEmailFromServer(email);
             verify(emailRepository).deleteAll(anyList());
             // Wichtig: KEIN Spam-Marking — würde sonst das Bayes-Modell verfälschen.
             verify(emailRepository, never()).saveAll(anyList());
@@ -429,7 +433,7 @@ class UnifiedEmailControllerTest {
 
             verify(emailRepository, never()).delete(any(Email.class));
             verify(emailRepository, never()).detachRepliesFromParent(any());
-            verifyNoInteractions(emailImportService);
+            verifyNoInteractions(emailServerLoeschung);
         }
 
         @Test
@@ -446,7 +450,7 @@ class UnifiedEmailControllerTest {
             // (kein Delete, kein Reply-Detach, kein Mailserver-Call).
             verify(emailRepository, never()).delete(any(Email.class));
             verify(emailRepository, never()).detachRepliesFromParent(any());
-            verifyNoInteractions(emailImportService);
+            verifyNoInteractions(emailServerLoeschung);
         }
     }
 
@@ -838,7 +842,7 @@ class UnifiedEmailControllerTest {
         @Test
         @DisplayName("Backfill verknüpft Emails und gibt Anzahl zurück")
         void backfillSuccess() throws Exception {
-            given(emailImportService.backfillParentEmails()).willReturn(42);
+            given(emailNachlaeufe.backfillParentEmails()).willReturn(42);
 
             mockMvc.perform(post("/api/emails/backfill-parents"))
                     .andExpect(status().isOk())
@@ -851,7 +855,7 @@ class UnifiedEmailControllerTest {
         @Test
         @DisplayName("Backfill ohne Treffer gibt 0 zurück")
         void backfillNoUpdates() throws Exception {
-            given(emailImportService.backfillParentEmails()).willReturn(0);
+            given(emailNachlaeufe.backfillParentEmails()).willReturn(0);
 
             mockMvc.perform(post("/api/emails/backfill-parents"))
                     .andExpect(status().isOk())

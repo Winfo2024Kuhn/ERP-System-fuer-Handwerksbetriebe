@@ -15,9 +15,7 @@ import java.util.Optional;
 import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailAbsender;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
-import org.example.kalkulationsprogramm.domain.EmailPostfachZuordnung;
 import org.example.kalkulationsprogramm.repository.EmailAbsenderRepository;
-import org.example.kalkulationsprogramm.repository.EmailPostfachZuordnungRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
 import org.example.kalkulationsprogramm.service.mail.PostfachZugang;
 import org.example.kalkulationsprogramm.service.mail.PostfachZugangService;
@@ -25,7 +23,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -35,7 +32,7 @@ import jakarta.mail.AuthenticationFailedException;
 import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
 
-/** Abruf über mehrere Postfächer: Schleife, Status, Dedupe, Löschen. Ohne echten Mail-Server. */
+/** Abruf über mehrere Postfächer: Schleife, Status, Dedupe. Ohne echten Mail-Server. */
 @ExtendWith(MockitoExtension.class)
 class EmailImportServicePostfachTest {
 
@@ -44,10 +41,9 @@ class EmailImportServicePostfachTest {
     @Mock private PostfachZugangService postfachZugangService;
     @Mock private PostfachService postfachService;
     @Mock private EmailAbsenderRepository emailAbsenderRepository;
-    @Mock private EmailPostfachZuordnungRepository emailPostfachZuordnungRepository;
     @Mock private OutOfOfficeResponder outOfOfficeResponder;
 
-    @InjectMocks private EmailImportService service;
+    private EmailImportService service;
 
     /** Port 1 auf localhost: Verbindung wird sofort abgewiesen, kein Netz nötig. */
     private static PostfachZugang unerreichbar(Long id, boolean haupt) {
@@ -55,8 +51,13 @@ class EmailImportServicePostfachTest {
                 "127.0.0.1", 1, "127.0.0.1", 1, haupt);
     }
 
+    /** Die Postfach-Ergänzung läuft echt auf den Mocks oben; was hier nicht gebraucht wird, bleibt leer. */
     @BeforeEach
     void selbst() {
+        service = new EmailImportService(emailRepository, null, null, null, null, systemSettingsService,
+                outOfOfficeResponder, null, null, postfachZugangService, postfachService, emailAbsenderRepository,
+                null, null, null,
+                new EmailPostfachErgaenzung(emailRepository, emailAbsenderRepository, outOfOfficeResponder));
         service.setSelf(service);
     }
 
@@ -112,13 +113,13 @@ class EmailImportServicePostfachTest {
 
         @Test
         void fehlerTexte() {
-            assertThat(EmailImportService.abrufFehlerText(new AuthenticationFailedException("535")))
+            assertThat(ImapAbrufFehler.abrufFehlerText(new AuthenticationFailedException("535")))
                     .startsWith("Anmeldung fehlgeschlagen");
-            assertThat(EmailImportService.abrufFehlerText(new MessagingException("x", new java.net.UnknownHostException("h"))))
+            assertThat(ImapAbrufFehler.abrufFehlerText(new MessagingException("x", new java.net.UnknownHostException("h"))))
                     .startsWith("Server nicht gefunden");
-            assertThat(EmailImportService.abrufFehlerText(new MessagingException("x", new java.net.SocketTimeoutException())))
+            assertThat(ImapAbrufFehler.abrufFehlerText(new MessagingException("x", new java.net.SocketTimeoutException())))
                     .startsWith("Server nicht erreichbar");
-            assertThat(EmailImportService.abrufFehlerText(new IllegalStateException("?")))
+            assertThat(ImapAbrufFehler.abrufFehlerText(new IllegalStateException("?")))
                     .isEqualTo("Abruf fehlgeschlagen – bitte die Verbindung testen.");
         }
     }
@@ -179,6 +180,17 @@ class EmailImportServicePostfachTest {
 
             verify(outOfOfficeResponder).handleIncomingEmail(org.mockito.ArgumentMatchers.argThat(m ->
                     Long.valueOf(5L).equals(m.postfachId()) && "kunde@kundenfirma.example".equals(m.fromAddress())));
+        }
+
+        @Test
+        void abwesenheitsnotizFehlerImZweitenPostfach_zuordnungBleibtUndKeinAbbruch() throws Exception {
+            org.mockito.Mockito.doThrow(new IllegalStateException("SMTP weg"))
+                    .when(outOfOfficeResponder).handleIncomingEmail(any());
+
+            Email vorhanden = zweitesPostfach(EmailDirection.IN, e -> { });
+
+            assertThat(vorhanden.getPostfachZuordnungen()).hasSize(1);
+            verify(emailRepository).save(vorhanden);
         }
 
         @Test
@@ -311,24 +323,24 @@ class EmailImportServicePostfachTest {
             when(roh.toString()).thenReturn("kunde@example.org");
             when(msg.getFrom()).thenReturn(new jakarta.mail.Address[] { roh });
 
-            assertThat(EmailImportService.passtZurGespeichertenMail(vorhanden, msg)).isTrue();
+            assertThat(EmailWiedererkennung.passtZurGespeichertenMail(vorhanden, msg)).isTrue();
 
             when(msg.getFrom()).thenReturn(new jakarta.mail.Address[] { null });
-            assertThat(EmailImportService.passtZurGespeichertenMail(vorhanden, msg)).isFalse();
+            assertThat(EmailWiedererkennung.passtZurGespeichertenMail(vorhanden, msg)).isFalse();
             when(msg.getFrom()).thenReturn(new jakarta.mail.Address[0]);
-            assertThat(EmailImportService.passtZurGespeichertenMail(vorhanden, msg)).isFalse();
+            assertThat(EmailWiedererkennung.passtZurGespeichertenMail(vorhanden, msg)).isFalse();
         }
 
         @Test
         void normalisierung() {
-            assertThat(EmailImportService.normalisierteAdresse(null)).isEmpty();
-            assertThat(EmailImportService.normalisierteAdresse(" Max Mustermann <Max@Example.com> ")).isEqualTo("max@example.com");
-            assertThat(EmailImportService.normalisierteAdresse("max@example.com>")).isEqualTo("max@example.com>");
-            assertThat(EmailImportService.normalisierteAdresse("> kaputt <")).isEqualTo("> kaputt <");
-            assertThat(EmailImportService.normalisierterBetreff(null)).isEmpty();
-            assertThat(EmailImportService.normalisierterBetreff(" AW:\t Angebot\r\n  Treppe ")).isEqualTo("aw: angebot treppe");
+            assertThat(EmailWiedererkennung.normalisierteAdresse(null)).isEmpty();
+            assertThat(EmailWiedererkennung.normalisierteAdresse(" Max Mustermann <Max@Example.com> ")).isEqualTo("max@example.com");
+            assertThat(EmailWiedererkennung.normalisierteAdresse("max@example.com>")).isEqualTo("max@example.com>");
+            assertThat(EmailWiedererkennung.normalisierteAdresse("> kaputt <")).isEqualTo("> kaputt <");
+            assertThat(EmailWiedererkennung.normalisierterBetreff(null)).isEmpty();
+            assertThat(EmailWiedererkennung.normalisierterBetreff(" AW:\t Angebot\r\n  Treppe ")).isEqualTo("aw: angebot treppe");
             // ReDoS-Probe: lange Leerzeichenfolge ist sofort durch.
-            assertThat(EmailImportService.normalisierterBetreff("a" + " ".repeat(50_000) + "b")).isEqualTo("a b");
+            assertThat(EmailWiedererkennung.normalisierterBetreff("a" + " ".repeat(50_000) + "b")).isEqualTo("a b");
         }
 
         @Test
@@ -339,77 +351,6 @@ class EmailImportServicePostfachTest {
 
             assertThat(service.importMessage(msg, mock(IMAPFolder.class), EmailDirection.IN, 5L)).isFalse();
             verify(emailRepository, never()).save(any());
-        }
-    }
-
-    @Nested
-    class Loeschen {
-
-        private Email mail() {
-            Email email = new Email();
-            email.setId(9L);
-            email.setMessageId("<loeschen@example.org>");
-            email.setImapFolder("INBOX");
-            email.setImapUid(3L);
-            return email;
-        }
-
-        @Test
-        void ohneMessageIdNichts() {
-            Email email = mail();
-            email.setMessageId(null);
-
-            service.deleteEmailFromServer(email);
-
-            verify(emailPostfachZuordnungRepository, never()).findByEmailId(any());
-        }
-
-        @Test
-        void alteMailOhnePostfachWieBisherImHauptkonto() {
-            when(emailPostfachZuordnungRepository.findByEmailId(9L)).thenReturn(List.of());
-            when(systemSettingsService.getStandardImapZugang())
-                    .thenReturn(new SystemSettingsService.ImapZugang("", 993, "", ""));
-
-            service.deleteEmailFromServer(mail());
-
-            verify(systemSettingsService).getStandardImapZugang();
-        }
-
-        @Test
-        void postfachOhneZugangWirdUebersprungenAndereVersucht() {
-            EmailAbsender ohne = new EmailAbsender();
-            ohne.setId(1L);
-            EmailAbsender mit = new EmailAbsender();
-            mit.setId(2L);
-            EmailPostfachZuordnung z1 = new EmailPostfachZuordnung();
-            z1.setPostfach(ohne);
-            EmailPostfachZuordnung z2 = new EmailPostfachZuordnung();
-            z2.setPostfach(mit);
-            z2.setImapOrdner("INBOX");
-            z2.setImapUid(4L);
-            when(emailPostfachZuordnungRepository.findByEmailId(9L)).thenReturn(List.of(z1, z2));
-            when(postfachZugangService.zugangVon(ohne)).thenReturn(new PostfachZugang(1L, "a@example.com", null,
-                    "a@example.com", null, null, 465, null, 993, true));
-            when(postfachZugangService.zugangVon(mit)).thenReturn(unerreichbar(2L, false));
-
-            service.deleteEmailFromServer(mail());
-
-            verify(postfachZugangService).zugangVon(mit);
-            verify(systemSettingsService, never()).getStandardImapZugang();
-        }
-
-        @Test
-        void zuordnungOhneOrdnerNimmtDenDerMail() {
-            EmailAbsender mit = new EmailAbsender();
-            mit.setId(2L);
-            EmailPostfachZuordnung z = new EmailPostfachZuordnung();
-            z.setPostfach(mit);
-            when(emailPostfachZuordnungRepository.findByEmailId(9L)).thenReturn(List.of(z));
-            when(postfachZugangService.zugangVon(mit)).thenReturn(unerreichbar(2L, true));
-
-            service.deleteEmailFromServer(mail());
-
-            verify(postfachZugangService).zugangVon(mit);
         }
     }
 }

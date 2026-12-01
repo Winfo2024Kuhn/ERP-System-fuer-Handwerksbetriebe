@@ -46,7 +46,8 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @DataJpaTest
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({ BenachrichtigungService.class, BenachrichtigungErledigtService.class, PostfachSichtbarkeitService.class,
+@Import({ BenachrichtigungService.class, MailBenachrichtigungen.class, FinanzBenachrichtigungen.class,
+        LieferantenBenachrichtigungen.class, FreigabeBenachrichtigungen.class, BenachrichtigungErledigtService.class, PostfachSichtbarkeitService.class,
         EmailGelesenService.class })
 class BenachrichtigungMailSichtbarkeitTest {
 

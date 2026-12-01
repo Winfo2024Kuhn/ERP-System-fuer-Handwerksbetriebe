@@ -61,7 +61,7 @@ test('Minijobberin auf Minijob-Grenze stellen, als Büro markieren und speichern
     const dialog = page.getByRole('dialog');
     const minijob = dialog.getByRole('radio', { name: 'Minijob-Grenze' });
     await minijob.click();
-    await expect(dialog.getByText(/Zurzeit 603,00\s€\s*im Monat/)).toBeVisible();
+    await expect(dialog.getByText(/Zurzeit 603,00\s€\s*im Monat, laut Firma/)).toBeVisible();
     await expect(dialog.getByRole('textbox', { name: /Stundenlohn/ })).toHaveCount(0);
     await dialog.getByRole('switch', { name: 'Keine verkaufbaren Stunden (z. B. Büro)' }).click();
 

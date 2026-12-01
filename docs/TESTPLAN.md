@@ -214,9 +214,9 @@ Die Tabellen zeigen die im März 2026 geplanten Kernfälle. In Klammern steht di
 | 2.2.7 | `findPossibleAssignments()` gibt alle Kandidaten zurück | `findPossibleAssignments()` | Unit |
 | 2.2.8 | Gibt `false` zurück wenn keine Zuordnung möglich | `tryAutoAssign()` | Unit |
 
-#### 2.3 `EmailImportService` (~1.600 Zeilen, heute 49 Tests)
+#### 2.3 `EmailImportService` (~570 Zeilen)
 
-**Testdatei:** `EmailImportServiceTest.java`
+**Testdateien:** `EmailImportServiceTest.java`, `EmailImportServicePostfachTest.java`, `EmailImportInhaltUndThreadTest.java` (MIME-Inhalt, Anhänge, Verlauf über den ganzen Import); ausgelagerte Teile: `EmailThreadZuordnungTest`, `EmailNachlaeufeTest`, `EmailServerLoeschungTest`, `ImapAbrufFehlerTest`
 
 | # | Testfall | Methode | Typ |
 |---|---|---|---|
