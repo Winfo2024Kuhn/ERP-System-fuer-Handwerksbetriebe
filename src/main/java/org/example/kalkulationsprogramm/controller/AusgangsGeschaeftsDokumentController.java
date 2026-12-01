@@ -25,6 +25,7 @@ import org.example.kalkulationsprogramm.service.FreigabeAbloesungService;
 import org.example.kalkulationsprogramm.service.DatensatzLockService;
 import org.example.kalkulationsprogramm.service.dokumentstand.DokumentStandService;
 import org.example.kalkulationsprogramm.service.dokumentstand.WiederherstellungsZaehlerPruefung;
+import org.example.kalkulationsprogramm.service.stornoneuauflage.StornoNeuauflageService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -48,7 +49,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * REST Controller für Ausgangs-Geschäftsdokumente.
- * Unterstützt: Erstellen, Aktualisieren, Buchen, Stornieren, Export.
+ * Unterstützt: Erstellen, Aktualisieren, Buchen, Stornieren, neue Rechnung aus Storno, Export.
  *
  * <p>Der Bearbeiter im GoBD-Audit (Erstellen, Buchen, Versand, Storno, Löschen)
  * kommt immer aus der Anmeldung ({@link FrontendUserPrincipal#idAus}), nie vom
@@ -71,6 +72,7 @@ public class AusgangsGeschaeftsDokumentController {
     private final ClientIpResolver clientIpResolver;
     private final DokumentStandService standService;
     private final WiederherstellungsZaehlerPruefung zaehlerPruefung;
+    private final StornoNeuauflageService stornoNeuauflageService;
 
     /**
      * Reine Vorschau: rendert die Mahn-PDF einer beliebigen Stufe ohne irgendetwas
@@ -209,27 +211,46 @@ public class AusgangsGeschaeftsDokumentController {
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
-        // Lock-Vergabe in eigenem try/catch: wenn das schiefgeht, bleibt das
-        // bereits persistierte Dokument trotzdem als 200 sichtbar — das naechste
-        // PUT scheitert dann sauber mit 409 statt einem irrefuehrenden 400.
-        FrontendUserPrincipal principal = FrontendUserPrincipal.aus(authentication);
-        if (principal != null) {
-            try {
-                var lockResult = dokumentLockService.acquire(
-                        SperrbarerTyp.AUSGANG,
-                        created.getId(),
-                        principal.getId(),
-                        principal.getDisplayName());
-                if (!org.example.kalkulationsprogramm.dto.DatensatzLockDto.ACQUIRED.equals(lockResult.status())) {
-                    log.warn("Lock-Vergabe nach Create fuer Dokument {} unerwartet: {}",
-                            created.getId(), lockResult.status());
-                }
-            } catch (RuntimeException lockEx) {
-                log.warn("Lock-Vergabe nach Create fuer Dokument {} fehlgeschlagen: {}",
-                        created.getId(), lockEx.getMessage());
-            }
-        }
+        sperreFuerErsteller(created.getId(), authentication);
         return ResponseEntity.ok(service.findById(created.getId()));
+    }
+
+    /**
+     * Neue Rechnung aus einer stornierten Rechnung ({@code id}): bearbeitbarer Entwurf mit denselben
+     * Inhalten, neuer Nummer und heutigem Datum, verknüpft über „Ersatz für“ / „Ersetzt durch“
+     * (Regeln in {@link StornoNeuauflageService}). Kein Body. Der Aufrufer bekommt wie beim
+     * Anlegen sofort das Bearbeiten-Lock. Fehler kommen als JSON {@code {message}}: 404 unbekannt,
+     * 400 kein Rechnungstyp/nicht storniert/Regel des Anlegens, 409 schon ersetzt.
+     */
+    @PostMapping("/{id}/neu-aus-storno")
+    public ResponseEntity<AusgangsGeschaeftsDokumentResponseDto> neuAusStorno(@PathVariable Long id,
+            Authentication authentication,
+            jakarta.servlet.http.HttpServletRequest request) {
+        AusgangsGeschaeftsDokument neu = stornoNeuauflageService.neuAusStorno(
+                id, FrontendUserPrincipal.idAus(authentication), clientIp(request));
+        sperreFuerErsteller(neu.getId(), authentication);
+        return ResponseEntity.ok(service.findById(neu.getId()));
+    }
+
+    /**
+     * Vergibt dem Ersteller eines neuen Dokuments direkt das Soft-Lock. Eigenes try/catch: Geht das
+     * schief, bleibt das bereits gespeicherte Dokument trotzdem als 200 sichtbar – das nächste PUT
+     * scheitert dann sauber mit 409 statt einem irreführenden 400.
+     */
+    private void sperreFuerErsteller(Long dokumentId, Authentication authentication) {
+        FrontendUserPrincipal principal = FrontendUserPrincipal.aus(authentication);
+        if (principal == null) {
+            return;
+        }
+        try {
+            var lockResult = dokumentLockService.acquire(
+                    SperrbarerTyp.AUSGANG, dokumentId, principal.getId(), principal.getDisplayName());
+            if (!org.example.kalkulationsprogramm.dto.DatensatzLockDto.ACQUIRED.equals(lockResult.status())) {
+                log.warn("Lock-Vergabe nach Anlegen fuer Dokument {} unerwartet: {}", dokumentId, lockResult.status());
+            }
+        } catch (RuntimeException lockEx) {
+            log.warn("Lock-Vergabe nach Anlegen fuer Dokument {} fehlgeschlagen: {}", dokumentId, lockEx.getMessage());
+        }
     }
 
     /**

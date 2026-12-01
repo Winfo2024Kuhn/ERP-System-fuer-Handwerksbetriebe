@@ -345,7 +345,7 @@ Angebote, Auftragsbestätigungen, Rechnungen, Mahnungen usw. als Ausgangsdokumen
 | `GET` | `/{id}/mahnung-vorschau` | Mahn-PDF einer Stufe als Vorschau (speichert und verschickt nichts) |
 | `GET` | `/freigabe-status` | Jüngste digitale Freigabe je Dokument (`ids`) |
 | `GET` | `/{id}/freigabe-audit` | Nachweis einer angenommenen Freigabe (E-Mail, IP, Zeit, Hash) |
-| `GET` | `/{id}` | Einzelnes Dokument |
+| `GET` | `/{id}` | Einzelnes Dokument. Wie alle Antworten mit diesem Dokument (auch die Listen) mit `ersatzFuerId`/`ersatzFuerNummer` bzw. `ersetztDurchId`/`ersetztDurchNummer` („Neue Rechnung aus Storno“; `ersetztDurch…` auch an der Stornorechnung; sonst `null`) |
 | `GET` | `/projekt/{projektId}` | Alle Dokumente eines Projekts |
 | `GET` | `/anfrage/{anfrageId}` | Alle Dokumente einer Anfrage |
 | `GET` | `/projekt/{projektId}/geerbte-rechnungsadresse` | Zuletzt bearbeitete Rechnungsanschrift im Projekt (zum Vorbelegen) |
@@ -357,6 +357,7 @@ Angebote, Auftragsbestätigungen, Rechnungen, Mahnungen usw. als Ausgangsdokumen
 | `POST` | `/{id}/pdf-speichern` | Exportiertes PDF ablegen (jeder Export eine eigene Datei). Hält danach einen Stand fest, wenn sich der Inhalt seit dem letzten Stand geändert hat (siehe `AusgangsDokumentStandController`) |
 | `GET` | `/{id}/pdf` | Gespeicherte PDF (`404`, wenn keine da ist) |
 | `POST` | `/{id}/storno` | Gebuchte Rechnung stornieren, legt ein Storno-Gegendokument an (nicht für Stornorechnungen und Entwürfe). Antwort: die Felder der Stornorechnung plus `hinweise` (Liste aus `{art, text}`, `art` = `MITSTORNIERT` oder `ENTWURF_PRUEFEN`) zu betroffenen Schlussrechnungen |
+| `POST` | `/{id}/neu-aus-storno` | Neue Rechnung aus einer stornierten Rechnung, Teil-, Abschlags- oder Schlussrechnung; `{id}` darf auch deren Stornorechnung sein (kein Body): Entwurf gleichen Typs mit denselben Inhalten, neuer Nummer und heutigem Datum, am Vorgänger der stornierten Rechnung; holt gleich die Bearbeitungssperre. Antwort wie `GET /{id}`. `404` unbekannt, `400` `{message}` kein Rechnungstyp, nicht storniert oder Regel des Anlegens (Restbetrag, Vorgang abgeschlossen …), `409` `{message}` schon ersetzt (je Rechnung ein Ersatz) bzw. Kunde gesperrt. Einfache Rechnung ohne Restbetrags-Prüfung (wie im Dialog); Abschlagsrechnung behält ihre Nummer. Details: `RECHNUNGSWESEN.md` 4.5 |
 | `DELETE` | `/{id}` | Entwurf mit Begründung (`begruendung`) löschen, Eintrag im Prüfprotokoll (nicht wenn gebucht, versandt, digital angenommen oder storniert) |
 | `GET` | `/{id}/historie` | Änderungsverlauf (Prüfprotokoll) eines Dokuments |
 | `GET` | `/historie/nummer/{dokumentNummer}` | Verlauf über die Dokumentnummer, auch für gelöschte Dokumente |

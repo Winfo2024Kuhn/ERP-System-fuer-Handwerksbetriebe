@@ -19,6 +19,11 @@ import {
 import { DokumentLoeschenDialog } from './dokument/DokumentLoeschenDialog';
 import { GutschriftErstellenDialog } from './GutschriftErstellenDialog';
 import { DokumentVerlaufDrawer } from './dokument/DokumentVerlaufDrawer';
+import { useNeueRechnungAusStorno } from '../features/ausgangsdokumente/useNeueRechnungAusStorno';
+import { oeffneDokumentImEditor } from '../features/ausgangsdokumente/dokumentOeffnen';
+import { NeueRechnungMenueEintrag } from '../features/ausgangsdokumente/StornoMenueEintraege';
+import { vorgaengerTypIn } from '../features/ausgangsdokumente/stornoRegeln';
+import { ErsatzHinweis } from '../features/ausgangsdokumente/ErsatzHinweis';
 import { Button } from './ui/button';
 import { cn } from '../lib/utils';
 import { istRechnungAmVorgaengerGesperrt, keineWeitereRechnungHinweis } from '../lib/abrechnungsverlauf';
@@ -93,6 +98,9 @@ export function DokumentHierarchie({
     // Payload-Felder für die Dokumenterstellung
     const createPayloadIds = projektId ? { projektId } : { anfrageId };
     const [actionMenuId, setActionMenuId] = useState<number | null>(null);
+    // Hier wird nicht storniert, nur aus einer stornierten Rechnung eine neue angelegt.
+    const neueRechnung = useNeueRechnungAusStorno({ kontext: { projektId, anfrageId }, neuLaden: onRefresh });
+    const dokumentOeffnen = (id: number) => { oeffneDokumentImEditor(id, { projektId, anfrageId }); };
     /** Rechnung, zu der gerade eine Gutschrift angelegt wird (Dialog offen). */
     const [gutschriftRechnung, setGutschriftRechnung] = useState<AusgangsGeschaeftsDokument | null>(null);
     const [collapsedIds, setCollapsedIds] = useState<Set<number>>(new Set());
@@ -345,8 +353,7 @@ export function DokumentHierarchie({
             <div key={dok.id}>
                 <div
                     className={cn(
-                        'bg-white rounded-xl border border-slate-200 p-4 hover:border-rose-300 hover:shadow-md transition-all cursor-pointer group relative',
-                        dok.storniert && 'opacity-60'
+                        'bg-white rounded-xl border border-slate-200 p-4 hover:border-rose-300 hover:shadow-md transition-all cursor-pointer group relative'
                     )}
                     style={{ marginLeft: depth * 28 }}
                     onClick={() => setActionMenuId(actionMenuId === dok.id ? null : dok.id)}
@@ -361,7 +368,8 @@ export function DokumentHierarchie({
                         />
                     )}
 
-                    <div className="flex items-start justify-between gap-4">
+                    {/* Storniert-Optik nur am Inhalt: das Aktionsmenü bleibt voll lesbar. */}
+                    <div className={cn('flex items-start justify-between gap-4', dok.storniert && 'opacity-60')}>
                         <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1">
                                 {/* Collapse button */}
@@ -505,6 +513,8 @@ export function DokumentHierarchie({
                             ) : null}
                         </div>
                     </div>
+                    {/* Außerhalb des verblassten Inhalts: bleibt an stornierten Karten voll lesbar. */}
+                    <ErsatzHinweis dok={dok} onOeffnen={dokumentOeffnen} />
 
                     {/* Aktionsmenü */}
                     {actionMenuId === dok.id && (
@@ -578,6 +588,14 @@ export function DokumentHierarchie({
                                     </button>
                                 </>
                             )}
+
+                            <NeueRechnungMenueEintrag
+                                dok={dok}
+                                vorgaengerTyp={vorgaengerTypIn(dok, ausgangsDokumente)}
+                                laeuft={neueRechnung.laeuftFuer === dok.id}
+                                onAnlegen={(d) => { void neueRechnung.anlegen(d).then(() => setActionMenuId(null)); }}
+                                onOeffnen={(id) => { dokumentOeffnen(id); setActionMenuId(null); }}
+                            />
 
                             {/* Verlauf — immer verfügbar (Steuerprüfung) */}
                             <hr className="my-1 border-slate-100" />

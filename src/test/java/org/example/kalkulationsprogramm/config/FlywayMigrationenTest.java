@@ -94,7 +94,8 @@ class FlywayMigrationenTest {
             Map.entry("V450__lieferant_ansprechpartner.sql", -1110724150),
             Map.entry("V451__stundensatz_rechner_bwa.sql", -1130862341),
             Map.entry("V452__lohnart_minijob_grenze_ehegattengehalt.sql", 1059532002),
-            Map.entry("V453__mitarbeiter_produktive_stunden_woche.sql", -1737930128));
+            Map.entry("V453__mitarbeiter_produktive_stunden_woche.sql", -1737930128),
+            Map.entry("V454__ausgangs_dokument_ersatz_fuer.sql", 502747803));
 
     private static final char BOM = 0xFEFF;
 

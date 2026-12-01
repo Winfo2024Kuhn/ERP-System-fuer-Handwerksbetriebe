@@ -126,6 +126,8 @@ ANGEBOT / NACHTRAGSANGEBOT / AUFTRAGSBESTAETIGUNG
                             →  RECHNUNG, TEILRECHNUNG, ABSCHLAGSRECHNUNG, SCHLUSSRECHNUNG   (nur im Projekt)
 RECHNUNG / TEILRECHNUNG / ABSCHLAGSRECHNUNG / SCHLUSSRECHNUNG
                             →  STORNO   (über „Stornieren“, nur gebuchte Rechnungen)
+stornierte RECHNUNG / TEILRECHNUNG / ABSCHLAGSRECHNUNG / SCHLUSSRECHNUNG
+                            →  neuer Entwurf desselben Typs   („Neue Rechnung aus Storno“, Abschnitt 4.5)
 ```
 
 ### 4.2 Dialog „Rechnung erstellen“
@@ -157,6 +159,19 @@ Wird eine Anfrage in ein Projekt überführt (`migrateFromAnfrageToProjekt()`):
 3. Projektkategorien werden aus den Dokumenten-Positionen automatisch abgeleitet
 
 Details: `ANFRAGEWESEN.md`.
+
+### 4.5 Neue Rechnung aus Storno
+
+`POST /api/ausgangs-dokumente/{id}/neu-aus-storno` (kein Body, `StornoNeuauflageService`). Aus einer **stornierten** Rechnung, Teil-, Abschlags- oder Schlussrechnung entsteht mit einem Klick ein bearbeitbarer Entwurf mit denselben Inhalten, damit nach einem Storno wegen eines Tippfehlers nichts neu abgetippt werden muss. Statt der stornierten Rechnung darf `{id}` auch ihre **Stornorechnung** sein; dann gilt deren Vorgänger als Vorlage (Ergebnis identisch). Ist dieser Vorgänger keine Rechnung (Storno einer Gutschrift) → `400`, fehlt er → `404`.
+
+- **Übernommen:** Typ, `positionenJson` (samt Vor-/Nachtexten, unverändert), `htmlInhalt`, `betreff`, `betragNetto`, `mwstSatz` (Brutto neu gerechnet), `zahlungszielTage`, `rechnungsadresseOverride`, Kunde, Projekt, Anfrage. Eine Abschlagsrechnung behält ihre **Abschlagsnummer** (Ersatz für Nr. 1 ist wieder „1. Abschlagsrechnung“).
+- **Neu:** Nummer, Datum heute, nicht gebucht, nicht versandt, nicht storniert.
+- **Abschlagsnummern danach:** Eine stornierte Abschlagsrechnung, die einen Ersatz hat, zählt bei der Nummer des nächsten neuen Abschlags nicht mit (`countByVorgaengerIdAndTyp`). Nach „Nr. 1 storniert + Ersatz Nr. 1“ wird der nächste neue Abschlag Nr. 2. Eine stornierte ohne Ersatz zählt wie bisher mit. Im Abrechnungsverlauf stehen die stornierte Nr. 1 (als storniert, ohne Betrag in der Summe) und der Ersatz Nr. 1 untereinander.
+- **Kette:** Vorgänger ist der Vorgänger der stornierten Rechnung (AB/Angebot). Eine eigenständige Rechnung ohne Vorgänger bekommt einen Ersatz ohne Vorgänger; die stornierte zählt dabei nicht als vorhandenes Basisdokument.
+- **Prüfungen wie beim Anlegen über den Dialog „Rechnung erstellen“**, damit ein Ersatz immer geht, wenn das Original ging: Vorgang abgeschlossen, Abrechnungsbasis, gesperrter/anonymisierter Kunde. Restbetrag: Teil- und Abschlagsrechnung mit ihrem Betrag (die stornierte zählt beim Restbetrag nicht mehr), Schlussrechnung mit dem aktuellen Restbetrag (ihren Betrag rechnen Editor und Listen ohnehin aus Positionen minus den übrigen Rechnungen), **einfache Rechnung ohne Restbetrags-Prüfung** (der Dialog legt sie ohne Betrag an; ein Betrag über dem Auftragswert, etwa durch Zusatzleistungen, ist also möglich).
+- **Ersatz-Bezug:** Spalte `ersatz_fuer_id` am Entwurf (V454, eindeutig): je stornierter Rechnung höchstens ein Ersatz, sonst `409` mit der Nummer des vorhandenen. Wird der Ersatz-Entwurf gelöscht, ist der Platz wieder frei; wird der Ersatz selbst storniert, dient er wieder als Vorlage. Antworten mit `AusgangsGeschaeftsDokumentResponseDto` tragen `ersatzFuerId`/`ersatzFuerNummer` (am Ersatz) bzw. `ersetztDurchId`/`ersetztDurchNummer` (an der stornierten Rechnung **und an ihrer Stornorechnung**), für ganze Listen aus einer Abfrage.
+- **Prüfprotokoll:** „Initiale Erstellung“ wie beim Anlegen, danach ein Eintrag „Neu angelegt als Ersatz für <Nummer>“ mit dem endgültigen Inhalt (Betrag, Positionen, Abschlagsnummer).
+- **Unverändert:** die stornierte Rechnung, ihre Stornorechnung und die Offenen Posten.
 
 ---
 
@@ -454,6 +469,7 @@ Ausgewählte Rechnungen (Eingang und/oder Ausgang) können als zusammengefügtes
 | `POST` | `/{id}/email-versendet` | Nach E-Mail-Versand buchen + Versanddatum |
 | `POST` | `/{id}/pdf-speichern` | Erzeugtes PDF archivieren und am Offenen Posten hinterlegen |
 | `POST` | `/{id}/storno?grund=…` | Gebuchte Rechnung stornieren (erstellt Stornorechnung; nicht für Stornorechnungen und Entwürfe) |
+| `POST` | `/{id}/neu-aus-storno` | Neue Rechnung aus einer stornierten Rechnung (Entwurf mit denselben Inhalten, Abschnitt 4.5); vergibt die Bearbeitungssperre. `404` unbekannt, `400` kein Rechnungstyp/nicht storniert/Regel des Anlegens, `409` schon ersetzt |
 | `DELETE` | `/{id}?begruendung=…` | Entwurf löschen (nicht wenn gebucht, versandt, digital angenommen oder storniert) |
 | `GET` | `/{id}/abrechnungsverlauf` | Abrechnungsverlauf abrufen |
 | `GET` | `/{id}/historie` | Audit-Verlauf des Dokuments („Verlauf anzeigen“) |
@@ -485,4 +501,6 @@ Ausgewählte Rechnungen (Eingang und/oder Ausgang) können als zusammengefügtes
 - `projektBauvorhaben`, `projektnummer` – Daten des verknüpften Projekts
 - `kundennummer`, `kundenName`, `rechnungsadresse` – Kundendaten
 - `vorgaengerNummer` – Dokumentnummer des Vorgängers
+- `ersatzFuerId`, `ersatzFuerNummer` – am Ersatz-Entwurf: die stornierte Rechnung, die er ersetzt (sonst `null`)
+- `ersetztDurchId`, `ersetztDurchNummer` – an der stornierten Rechnung: ihr Ersatz (sonst `null`)
 - `erstelltVonName` – Name des Erstellers

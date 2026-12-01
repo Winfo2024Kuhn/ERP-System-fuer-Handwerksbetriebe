@@ -271,3 +271,85 @@ describe('DokumentHierarchie – Rechnungs-Dialog bei abgeschlossenem Auftrag', 
         expect(screen.getByText('Rechnungstyp')).toBeInTheDocument();
     });
 });
+
+/** Neue Rechnung aus einer stornierten Rechnung, im Anfrage-Kontext (Dummy-Nummern). */
+describe('DokumentHierarchie – stornierte Rechnung als Vorlage', () => {
+    beforeEach(() => {
+        mockFetch.mockReset();
+        mockFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve({}) } as unknown as Response);
+    });
+
+    it('bietet an der stornierten Rechnung „Als neue Rechnung übernehmen“ an und öffnet den Entwurf mit Anfrage-Bezug', async () => {
+        const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
+        const storniert = { ...dok(14, 'RECHNUNG', 'RE-2026-014'), gebucht: true, storniert: true };
+        renderBaum([storniert], { anfrageId: 3 });
+        mockFetch.mockImplementation((url: string) => Promise.resolve(url.endsWith('/neu-aus-storno')
+            ? new Response(JSON.stringify({ id: 20, dokumentNummer: 'RE-2026-020', typ: 'RECHNUNG' }), { status: 200 })
+            : { ok: true, json: () => Promise.resolve({}) } as unknown as Response));
+
+        await oeffneAktionsmenue('RE-2026-014');
+        fireEvent.click(screen.getByRole('button', { name: 'Als neue Rechnung übernehmen' }));
+
+        await waitFor(() => expect(open).toHaveBeenCalledWith('/dokument-editor?anfrageId=3&dokumentId=20', '_blank'));
+        open.mockRestore();
+    });
+
+    it('zeigt „Ersetzt durch“ an der stornierten und „Ersatz für“ an der neuen Rechnung', () => {
+        renderBaum([
+            { ...dok(14, 'RECHNUNG', 'RE-2026-014'), gebucht: true, storniert: true, ersetztDurchId: 20, ersetztDurchNummer: 'RE-2026-020' },
+            { ...dok(20, 'RECHNUNG', 'RE-2026-020'), ersatzFuerId: 14, ersatzFuerNummer: 'RE-2026-014' },
+        ], { anfrageId: 3 });
+
+        expect(screen.getByText('Ersetzt durch')).toBeInTheDocument();
+        expect(screen.getByText('Ersatz für')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'RE-2026-020 im Editor öffnen' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'RE-2026-014 im Editor öffnen' })).toBeInTheDocument();
+    });
+
+    it('lässt „Ersetzt durch“ an der stornierten Karte voll deckend (nicht im verblassten Inhalt)', () => {
+        renderBaum([
+            { ...dok(14, 'RECHNUNG', 'RE-2026-014'), gebucht: true, storniert: true, ersetztDurchId: 20, ersetztDurchNummer: 'RE-2026-020' },
+        ], { anfrageId: 3 });
+
+        expect(screen.getByText('RE-2026-014').closest('[class*="opacity-"]')).not.toBeNull();
+        expect(screen.getByRole('button', { name: 'RE-2026-020 im Editor öffnen' }).closest('[class*="opacity-"]')).toBeNull();
+    });
+
+    it('bietet die neue Rechnung auch an der Stornorechnung an und schickt deren ID', async () => {
+        const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
+        const original = { ...dok(14, 'RECHNUNG', 'RE-2026-014'), gebucht: true, storniert: true };
+        const storno = { ...dok(15, 'STORNO', 'ST-2026-001', 14), gebucht: true };
+        renderBaum([original, storno], { anfrageId: 3 });
+        mockFetch.mockImplementation((url: string) => Promise.resolve(url.endsWith('/neu-aus-storno')
+            ? new Response(JSON.stringify({ id: 20, dokumentNummer: 'RE-2026-020', typ: 'RECHNUNG' }), { status: 200 })
+            : { ok: true, json: () => Promise.resolve({}) } as unknown as Response));
+
+        await oeffneAktionsmenue('ST-2026-001');
+        fireEvent.click(screen.getByRole('button', { name: 'Als neue Rechnung übernehmen' }));
+
+        await waitFor(() => expect(open).toHaveBeenCalledWith('/dokument-editor?anfrageId=3&dokumentId=20', '_blank'));
+        expect(mockFetch).toHaveBeenCalledWith('/api/ausgangs-dokumente/15/neu-aus-storno', { method: 'POST' });
+        open.mockRestore();
+    });
+
+    it('bietet am Storno einer Gutschrift keine neue Rechnung an', async () => {
+        renderBaum([
+            { ...dok(16, 'GUTSCHRIFT', 'GU-2026-002'), gebucht: true, storniert: true },
+            { ...dok(17, 'STORNO', 'ST-2026-002', 16), gebucht: true },
+        ], { anfrageId: 3 });
+
+        await oeffneAktionsmenue('ST-2026-002');
+        expect(screen.queryByRole('button', { name: 'Als neue Rechnung übernehmen' })).not.toBeInTheDocument();
+    });
+
+    it('zeigt „Ersetzt durch“ auch an der Stornorechnung', () => {
+        renderBaum([
+            { ...dok(14, 'RECHNUNG', 'RE-2026-014'), gebucht: true, storniert: true, ersetztDurchId: 20, ersetztDurchNummer: 'RE-2026-020' },
+            { ...dok(15, 'STORNO', 'ST-2026-001', 14), gebucht: true, ersetztDurchId: 20, ersetztDurchNummer: 'RE-2026-020' },
+        ], { anfrageId: 3 });
+
+        const knoepfe = screen.getAllByRole('button', { name: 'RE-2026-020 im Editor öffnen' });
+        expect(knoepfe).toHaveLength(2);
+        for (const knopf of knoepfe) expect(knopf.closest('[class*="opacity-"]')).toBeNull();
+    });
+});

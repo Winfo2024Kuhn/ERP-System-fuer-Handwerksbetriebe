@@ -67,9 +67,35 @@ public interface AusgangsGeschaeftsDokumentRepository extends JpaRepository<Ausg
     Optional<AusgangsGeschaeftsDokument> sperreZumFesthalten(@Param("id") Long id);
 
     /**
-     * Zählt Abschlagsrechnungen zu einem Vorgänger-Dokument (für Nummerierung)
+     * Sperrt die stornierte Rechnung, während ihr Ersatz angelegt wird: Ein Doppelklick wartet,
+     * bis der erste Ersatz steht, und bekommt dann 409 statt eines zweiten Entwurfs.
      */
-    @Query("SELECT COUNT(d) FROM AusgangsGeschaeftsDokument d WHERE d.vorgaenger.id = :vorgaengerId AND d.typ = :typ")
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT d FROM AusgangsGeschaeftsDokument d WHERE d.id = :id")
+    Optional<AusgangsGeschaeftsDokument> sperreZumErsetzen(@Param("id") Long id);
+
+    /** Der Entwurf, der die stornierte Rechnung {@code originalId} ersetzt (höchstens einer). */
+    Optional<AusgangsGeschaeftsDokument> findFirstByErsatzFuerId(Long originalId);
+
+    /**
+     * Ersatz-Bezüge für eine ganze Liste in einer Abfrage (kein N+1): alle Paare, in denen eines
+     * der Dokumente der Ersatz, die ersetzte, stornierte Rechnung oder deren Stornorechnung ist.
+     */
+    @Query("SELECT new org.example.kalkulationsprogramm.repository.ErsatzBezug("
+            + "d.id, d.dokumentNummer, o.id, o.dokumentNummer, s.id) "
+            + "FROM AusgangsGeschaeftsDokument d JOIN d.ersatzFuer o "
+            + "LEFT JOIN AusgangsGeschaeftsDokument s ON s.vorgaenger = o "
+            + "AND s.typ = org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp.STORNO "
+            + "WHERE d.id IN :ids OR o.id IN :ids OR s.id IN :ids")
+    List<ErsatzBezug> findeErsatzBezuege(@Param("ids") Collection<Long> ids);
+
+    /**
+     * Zählt Abschlagsrechnungen zu einem Vorgänger-Dokument (für Nummerierung). Eine stornierte
+     * Rechnung, die schon einen Ersatz hat, zählt nicht: Der Ersatz trägt ihre Nummer weiter
+     * („Neue Rechnung aus Storno“), sonst würde nach Nr. 1 + Ersatz Nr. 1 der nächste Abschlag Nr. 3.
+     */
+    @Query("SELECT COUNT(d) FROM AusgangsGeschaeftsDokument d WHERE d.vorgaenger.id = :vorgaengerId AND d.typ = :typ "
+            + "AND NOT EXISTS (SELECT e.id FROM AusgangsGeschaeftsDokument e WHERE e.ersatzFuer = d)")
     int countByVorgaengerIdAndTyp(Long vorgaengerId, AusgangsGeschaeftsDokumentTyp typ);
 
     /**

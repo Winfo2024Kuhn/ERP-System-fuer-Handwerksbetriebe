@@ -17,8 +17,18 @@ export function standEditorUrl(dokumentId: number, standId: number): string {
     return `/dokument-editor?dokumentId=${encodeURIComponent(dokumentId)}&stand=${encodeURIComponent(standId)}`;
 }
 
-export function aktuellerStandUrl(dokumentId: number): string {
-    return `/dokument-editor?dokumentId=${encodeURIComponent(dokumentId)}`;
+/** Wo das Dokument hängt: Der Editor zeigt damit Projekt bzw. Anfrage an. Projekt geht vor. */
+export interface EditorKontext {
+    projektId?: number | null;
+    anfrageId?: number | null;
+}
+
+/** Aktueller Inhalt im Dokumenteditor (eigener Tab), optional mit Projekt oder Anfrage. */
+export function aktuellerStandUrl(dokumentId: number, kontext: EditorKontext = {}): string {
+    const vorne = kontext.projektId != null
+        ? `projektId=${encodeURIComponent(kontext.projektId)}&`
+        : kontext.anfrageId != null ? `anfrageId=${encodeURIComponent(kontext.anfrageId)}&` : '';
+    return `/dokument-editor?${vorne}dokumentId=${encodeURIComponent(dokumentId)}`;
 }
 
 export function standPdfUrl(dokumentId: number, standId: number): string {

@@ -57,6 +57,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
+import org.example.kalkulationsprogramm.service.stornoneuauflage.ErsatzBezuege;
 import org.springframework.transaction.annotation.Transactional;
 
 import tools.jackson.databind.JsonNode;
@@ -1388,7 +1389,7 @@ public class AusgangsGeschaeftsDokumentService {
                 parentNummer = mDto.getDokumentNummer();
             }
         }
-        return result;
+        return mitErsatzBezuegen(result);
     }
 
     /**
@@ -1463,9 +1464,9 @@ public class AusgangsGeschaeftsDokumentService {
      * Findet alle Dokumente für ein Anfrage.
      */
     public List<AusgangsGeschaeftsDokumentResponseDto> findByAnfrage(Long anfrageId) {
-        return dokumentRepository.findByAnfrageIdOrderByDatumDesc(anfrageId).stream()
+        return mitErsatzBezuegen(dokumentRepository.findByAnfrageIdOrderByDatumDesc(anfrageId).stream()
                 .map(this::toResponseDto)
-                .collect(Collectors.toList());
+                .collect(Collectors.toList()));
     }
 
     /**
@@ -1473,9 +1474,14 @@ public class AusgangsGeschaeftsDokumentService {
      */
     @Transactional(readOnly = true)
     public List<AusgangsGeschaeftsDokumentResponseDto> findByKunde(Long kundeId) {
-        return dokumentRepository.findByKundeIdOrderByDatumDesc(kundeId).stream()
+        return mitErsatzBezuegen(dokumentRepository.findByKundeIdOrderByDatumDesc(kundeId).stream()
                 .map(this::toResponseDto)
-                .collect(Collectors.toList());
+                .collect(Collectors.toList()));
+    }
+
+    /** „Ersatz für“ / „Ersetzt durch“ (Neue Rechnung aus Storno) für die ganze Liste in einer Abfrage. */
+    private List<AusgangsGeschaeftsDokumentResponseDto> mitErsatzBezuegen(List<AusgangsGeschaeftsDokumentResponseDto> dtos) {
+        return ErsatzBezuege.ergaenze(dtos, dokumentRepository::findeErsatzBezuege);
     }
 
     /**
@@ -1503,9 +1509,9 @@ public class AusgangsGeschaeftsDokumentService {
      * Findet ein Dokument nach ID.
      */
     public AusgangsGeschaeftsDokumentResponseDto findById(Long id) {
-        return dokumentRepository.findById(id)
+        return ErsatzBezuege.ergaenze(dokumentRepository.findById(id)
                 .map(this::toResponseDto)
-                .orElse(null);
+                .orElse(null), dokumentRepository::findeErsatzBezuege);
     }
 
     /**

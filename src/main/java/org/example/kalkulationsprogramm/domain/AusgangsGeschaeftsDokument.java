@@ -170,6 +170,17 @@ public class AusgangsGeschaeftsDokument {
     @OneToMany(mappedBy = "vorgaenger")
     private List<AusgangsGeschaeftsDokument> nachfolger = new ArrayList<>();
 
+    /**
+     * Stornierte Rechnung, die dieser Entwurf ersetzt („Neue Rechnung aus Storno“,
+     * {@code StornoNeuauflageService}). Je stornierter Rechnung höchstens ein Ersatz
+     * (eindeutiger Index, V454). Unabhängig von {@link #vorgaenger}: Der Ersatz hängt in der
+     * Kette am Vorgänger der stornierten Rechnung (AB/Angebot).
+     */
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "ersatz_fuer_id", unique = true)
+    @org.hibernate.annotations.OnDelete(action = org.hibernate.annotations.OnDeleteAction.SET_NULL)
+    private AusgangsGeschaeftsDokument ersatzFuer;
+
     // --- Zahlungsverfolgung ---
 
     /**
