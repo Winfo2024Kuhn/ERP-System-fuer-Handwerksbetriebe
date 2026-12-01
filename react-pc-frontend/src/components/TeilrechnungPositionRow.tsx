@@ -106,24 +106,6 @@ function getAllServiceBlocks(blocks: DocBlock[]): DocBlock[] {
     return result;
 }
 
-/** Blocks filtern: nur ausgewählte SERVICE-Blocks behalten, Sections mit gefilterten Kindern */
-function filterBlocksBySelectedIds(blocks: DocBlock[], selectedIds: Set<string>): DocBlock[] {
-    const result: DocBlock[] = [];
-    for (const b of blocks) {
-        if (b.type === 'SECTION_HEADER') {
-            const filteredChildren = (b.children || []).filter(c => selectedIds.has(c.id));
-            if (filteredChildren.length > 0) {
-                result.push({ ...b, children: filteredChildren });
-            }
-        } else if (b.type === 'SERVICE') {
-            if (selectedIds.has(b.id)) result.push(b);
-        } else {
-            result.push(b);
-        }
-    }
-    return result;
-}
-
 /**
  * Alle Blocks beibehalten, aber bei nicht-ausgewählten SERVICE-Blocks
  * die Beträge auf 0 setzen ("noch nicht abgerechnet").
@@ -152,4 +134,4 @@ function zeroOutUnselectedBlocks(blocks: DocBlock[], selectedIds: Set<string>): 
     return result;
 }
 
-export { formatCurrencyValue as formatCurrency, getAllServiceBlocks, filterBlocksBySelectedIds, zeroOutUnselectedBlocks };
+export { formatCurrencyValue as formatCurrency, getAllServiceBlocks, zeroOutUnselectedBlocks };

@@ -104,13 +104,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     const Icon = icons[type];
                     return <div key={id} role={type === 'error' || type === 'warning' ? 'alert' : 'status'} className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg ${colors[type]}`}>
                         <Icon aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
-                        <p className="min-w-0 flex-1 break-words text-sm font-medium">{message}</p>
-                        {aktion && (
-                            <button type="button" onClick={() => { dismiss(id); aktion.onClick(); }}
-                                className="shrink-0 rounded-md border border-black/10 bg-white/70 px-2 py-0.5 text-sm font-semibold underline-offset-2 hover:bg-white hover:underline focus:outline-none focus:ring-2 focus:ring-rose-500">
-                                {aktion.label}
-                            </button>
-                        )}
+                        {/* Der Aktionsknopf steht unter dem Text, nicht daneben: Ein langer Knopf
+                            („Als neue Rechnung übernehmen“) drückte den Text sonst auf 0 px zusammen. */}
+                        <div className="min-w-0 flex-1">
+                            <p className="break-words text-sm font-medium">{message}</p>
+                            {aktion && (
+                                <button type="button" onClick={() => { dismiss(id); aktion.onClick(); }}
+                                    className="mt-2 rounded-md border border-black/10 bg-white/70 px-2 py-0.5 text-sm font-semibold underline-offset-2 hover:bg-white hover:underline focus:outline-none focus:ring-2 focus:ring-rose-500">
+                                    {aktion.label}
+                                </button>
+                            )}
+                        </div>
                         <button type="button" aria-label="Meldung schließen" onClick={() => dismiss(id)} className="shrink-0 rounded-md p-1 hover:bg-black/5 focus:outline-none focus:ring-2 focus:ring-rose-500">
                             <X aria-hidden="true" className="h-4 w-4" />
                         </button>

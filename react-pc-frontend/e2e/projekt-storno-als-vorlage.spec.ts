@@ -188,7 +188,7 @@ test('auch an der Stornorechnung: neue Rechnung aus dem Storno anlegen, danach �
     await designPruefung(page, testInfo, 'storno-vorlage-liste-stornorechnung');
 });
 
-test('nach dem Stornieren: „Als neue Rechnung übernehmen“ in der Meldung legt den Entwurf an und öffnet ihn', async ({ page }) => {
+test('nach dem Stornieren: „Als neue Rechnung übernehmen“ in der Meldung legt den Entwurf an und öffnet ihn', async ({ page }, testInfo) => {
     const posts = await stubProjektApi(page, false, true);
 
     await page.goto(`/projekte?projektId=${PROJEKT_ID}&tab=geschaeftsdokumente`);
@@ -198,6 +198,12 @@ test('nach dem Stornieren: „Als neue Rechnung übernehmen“ in der Meldung le
 
     const meldung = page.getByRole('status').filter({ hasText: `Stornorechnung ${STORNORECHNUNG.dokumentNummer} wurde erstellt` });
     await expect(meldung).toBeVisible();
+    // Der lange Knopf darf den Text nicht zusammendrücken (in der CI mit breiterer Schrift
+    // war der Text 0 px breit und damit unsichtbar).
+    const text = meldung.getByText(`Stornorechnung ${STORNORECHNUNG.dokumentNummer} wurde erstellt`);
+    await expect(text).toBeVisible();
+    expect((await text.boundingBox())?.width ?? 0).toBeGreaterThan(200);
+    await designPruefung(page, testInfo, 'storno-vorlage-toast-aktion');
     const popupPromise = page.waitForEvent('popup');
     await meldung.getByRole('button', { name: 'Als neue Rechnung übernehmen' }).click();
     const editor = await popupPromise;
