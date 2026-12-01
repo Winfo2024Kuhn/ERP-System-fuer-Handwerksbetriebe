@@ -25,6 +25,8 @@ import org.example.kalkulationsprogramm.service.ContactService;
 import org.example.kalkulationsprogramm.service.DateiSpeicherService;
 import org.example.kalkulationsprogramm.service.EmailAutoAssignmentService;
 import org.example.kalkulationsprogramm.service.EmailImportService;
+import org.example.kalkulationsprogramm.service.EmailNachlaeufe;
+import org.example.kalkulationsprogramm.service.EmailServerLoeschung;
 import org.example.kalkulationsprogramm.service.EmailThreadService;
 import org.example.kalkulationsprogramm.service.InquiryDetectionService;
 import org.example.kalkulationsprogramm.service.SpamBayesService;
@@ -74,6 +76,8 @@ class EmailThreadAdminSecurityTest {
     @MockitoBean private KundeRepository kundeRepository;
     @MockitoBean private EmailAutoAssignmentService emailAutoAssignmentService;
     @MockitoBean private EmailImportService emailImportService;
+    @MockitoBean private EmailNachlaeufe emailNachlaeufe;
+    @MockitoBean private EmailServerLoeschung emailServerLoeschung;
     @MockitoBean private org.example.kalkulationsprogramm.service.EmailAttachmentProcessingService emailAttachmentProcessingService;
     @MockitoBean private SpamFilterService spamFilterService;
     @MockitoBean private InquiryDetectionService inquiryDetectionService;
@@ -104,7 +108,7 @@ class EmailThreadAdminSecurityTest {
     void anonymWirdAbgewiesen() throws Exception {
         mockMvc.perform(post("/api/emails/admin/rebuild-threads").with(csrf()))
                 .andExpect(status().isUnauthorized());
-        verify(emailImportService, never()).bereinigeThreadVerknuepfungen(anyBoolean());
+        verify(emailNachlaeufe, never()).bereinigeThreadVerknuepfungen(anyBoolean());
     }
 
     @Test
@@ -113,33 +117,33 @@ class EmailThreadAdminSecurityTest {
     void normalerBenutzerWirdAbgewiesen() throws Exception {
         mockMvc.perform(post("/api/emails/admin/rebuild-threads").param("probelauf", "false").with(csrf()))
                 .andExpect(status().isForbidden());
-        verify(emailImportService, never()).bereinigeThreadVerknuepfungen(anyBoolean());
+        verify(emailNachlaeufe, never()).bereinigeThreadVerknuepfungen(anyBoolean());
     }
 
     @Test
     @WithMockUser(roles = "ADMIN")
     @DisplayName("Admin bekommt ohne Angabe einen Probelauf")
     void adminStandardIstProbelauf() throws Exception {
-        given(emailImportService.bereinigeThreadVerknuepfungen(true)).willReturn(new RebuildEmailThreadsResultDto(3215, 12, 33));
+        given(emailNachlaeufe.bereinigeThreadVerknuepfungen(true)).willReturn(new RebuildEmailThreadsResultDto(3215, 12, 33));
 
         mockMvc.perform(post("/api/emails/admin/rebuild-threads").with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.processed").value(3215))
                 .andExpect(jsonPath("$.relinked").value(12))
                 .andExpect(jsonPath("$.cleared").value(33));
-        verify(emailImportService, never()).bereinigeThreadVerknuepfungen(false);
+        verify(emailNachlaeufe, never()).bereinigeThreadVerknuepfungen(false);
     }
 
     @Test
     @WithMockUser(roles = "ADMIN")
     @DisplayName("Admin speichert nur mit probelauf=false")
     void adminSpeichertMitProbelaufFalse() throws Exception {
-        given(emailImportService.bereinigeThreadVerknuepfungen(false)).willReturn(new RebuildEmailThreadsResultDto(10, 1, 1));
+        given(emailNachlaeufe.bereinigeThreadVerknuepfungen(false)).willReturn(new RebuildEmailThreadsResultDto(10, 1, 1));
 
         mockMvc.perform(post("/api/emails/admin/rebuild-threads").param("probelauf", "false").with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cleared").value(1));
-        verify(emailImportService).bereinigeThreadVerknuepfungen(false);
+        verify(emailNachlaeufe).bereinigeThreadVerknuepfungen(false);
     }
 
     @Test
@@ -148,6 +152,6 @@ class EmailThreadAdminSecurityTest {
     void ungueltigerProbelaufWert() throws Exception {
         mockMvc.perform(post("/api/emails/admin/rebuild-threads").param("probelauf", "'; DROP TABLE email; --").with(csrf()))
                 .andExpect(status().isBadRequest());
-        verify(emailImportService, never()).bereinigeThreadVerknuepfungen(anyBoolean());
+        verify(emailNachlaeufe, never()).bereinigeThreadVerknuepfungen(anyBoolean());
     }
 }

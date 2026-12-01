@@ -11,8 +11,6 @@ import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.data.domain.Pageable;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import com.sun.mail.imap.IMAPFolder;
 import jakarta.mail.Address;
@@ -24,7 +22,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -41,14 +38,30 @@ class EmailImportServiceTest {
     @Mock private EmailBlacklistRepository emailBlacklistRepository;
     @Mock private BounceErkennungService bounceErkennungService;
     @Mock private SystemSettingsService systemSettingsService;
+    @Mock private SeenSenderDomainRepository seenSenderDomainRepository;
     @Mock private org.example.kalkulationsprogramm.repository.EmailAbsenderRepository emailAbsenderRepository;
-    @Mock private org.example.kalkulationsprogramm.repository.EmailPostfachZuordnungRepository emailPostfachZuordnungRepository;
     @Mock private org.example.kalkulationsprogramm.service.mail.PostfachZugangService postfachZugangService;
     @Mock private PostfachService postfachService;
     @Mock private OutOfOfficeResponder outOfOfficeResponder;
 
-    @InjectMocks
+    @org.junit.jupiter.api.io.TempDir java.nio.file.Path anhangOrdner;
+
     private EmailImportService service;
+
+    /** Thread-Zuordnung, Anhang-Ablage, Mail-Aufbau und Postfach-Ergänzung laufen echt auf den Mocks oben. */
+    @BeforeEach
+    void aufbauen() {
+        service = new EmailImportService(emailRepository, emailAutoAssignmentService,
+                emailAttachmentProcessingService, spamFilterService, steuerberaterEmailProcessingService,
+                systemSettingsService, outOfOfficeResponder,
+                bounceErkennungService, seenSenderDomainRepository, postfachZugangService, postfachService,
+                emailAbsenderRepository,
+                new EmailThreadZuordnung(emailRepository, lieferantenRepository, systemSettingsService,
+                        emailAbsenderRepository, 500),
+                new EmailAnhangSpeicher(attachmentRepository, anhangOrdner.toString()),
+                new EmailAusNachricht(emailBlacklistRepository, lieferantenRepository),
+                new EmailPostfachErgaenzung(emailRepository, emailAbsenderRepository, outOfOfficeResponder));
+    }
 
     private Email erstelleEmail(Long id, String messageId, String fromAddress) {
         Email email = new Email();
@@ -735,19 +748,6 @@ class EmailImportServiceTest {
                     () -> service.postProcessEmail(email));
         }
 
-        /** Rückwirkender Steuerberater-Scan über alte Mails: ohne KI (BACKEND_ARCH.md). */
-        @Test
-        void nachlaufSteuerberaterVerarbeitetAlteMailsOhneKi() {
-            Email email = erstelleEmail(1L, "<test@test.com>", "kanzlei@steuerkanzlei-test.example");
-            when(emailRepository.findAll()).thenReturn(java.util.List.of(email));
-            when(steuerberaterEmailProcessingService.processSteuerberaterEmail(email, false)).thenReturn(true);
-
-            assertThat(service.backfillSteuerberaterEmails()).isEqualTo(1);
-
-            verify(steuerberaterEmailProcessingService).processSteuerberaterEmail(email, false);
-            verify(steuerberaterEmailProcessingService, never()).processSteuerberaterEmail(email);
-        }
-
         @Test
         void postProcessEmailBehandeltAttachmentFehlerOhneAbbruch() {
             Email email = erstelleEmail(1L, "<test@test.com>", "test@lieferant.de");
@@ -770,317 +770,6 @@ class EmailImportServiceTest {
 
             // Verify the spam filter was still called before attachments
             verify(spamFilterService).analyzeAndMarkSpam(email);
-        }
-
-        @Test
-        void isFolderOrStoreClosedErkenntVerbindungsabbruch() {
-            jakarta.mail.Folder openFolder = mock(jakarta.mail.Folder.class);
-            when(openFolder.isOpen()).thenReturn(true);
-
-            jakarta.mail.Folder closedFolder = mock(jakarta.mail.Folder.class);
-            when(closedFolder.isOpen()).thenReturn(false);
-
-            // Folder ist geschlossen
-            assertThat(EmailImportService.isFolderOrStoreClosed(new RuntimeException("test"), closedFolder)).isTrue();
-
-            // FolderOpen, aber Exception ist FolderClosedException
-            jakarta.mail.FolderClosedException folderClosedEx = new jakarta.mail.FolderClosedException(openFolder, "closed");
-            assertThat(EmailImportService.isFolderOrStoreClosed(folderClosedEx, openFolder)).isTrue();
-
-            // Gewrappte Exception (z.B. RuntimeException mit Cause FolderClosedException)
-            RuntimeException wrapped = new RuntimeException("wrapped", folderClosedEx);
-            assertThat(EmailImportService.isFolderOrStoreClosed(wrapped, openFolder)).isTrue();
-
-            // Normale Exception bei offenem Folder
-            assertThat(EmailImportService.isFolderOrStoreClosed(new IllegalArgumentException("normale Exception"), openFolder)).isFalse();
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // Subject-Normalisierung & Reply-Erkennung
-    // (für Subject-basiertes Thread-Matching im Backfill, wenn
-    //  In-Reply-To/References-Header fehlen)
-    // ═══════════════════════════════════════════════════════════════
-
-    @Nested
-    class SubjectNormalisierung {
-
-        @Test
-        void erkenntKlassischesReplyAmAnfang() {
-            assertThat(service.isReplyOrForward("Re: Transfer")).isTrue();
-            assertThat(service.isReplyOrForward("RE: Transfer")).isTrue();
-            assertThat(service.isReplyOrForward("AW: Transfer")).isTrue();
-            assertThat(service.isReplyOrForward("Fwd: Transfer")).isTrue();
-            assertThat(service.isReplyOrForward("WG: Transfer")).isTrue();
-            // Manche Clients lassen das Leerzeichen weg ("AW:Angebot").
-            assertThat(service.isReplyOrForward("AW:Angebot AG-2026/06/00003")).isTrue();
-            assertThat(service.isReplyOrForward("AW:")).isFalse();
-        }
-
-        @Test
-        void erkenntReplyHinterKlammerTag() {
-            // Bisheriger Bug: "[Ticket#…] RE: …" wurde NICHT als Reply erkannt,
-            // weil isReplyOrForward nur am Stringanfang prüfte.
-            assertThat(service.isReplyOrForward("[Ticket#2026050503034259] RE: Transfer bauschlosserei-mustermann.de"))
-                    .isTrue();
-            assertThat(service.isReplyOrForward("[External] AW: Angebot")).isTrue();
-            assertThat(service.isReplyOrForward("[Bug 123] [SPAM] RE: Hinweis")).isTrue();
-        }
-
-        @Test
-        void erkenntReplyNichtBeiNormalemSubject() {
-            assertThat(service.isReplyOrForward("Transfer bauschlosserei-mustermann.de")).isFalse();
-            assertThat(service.isReplyOrForward("[Ticket#1] Erstmeldung")).isFalse();
-            assertThat(service.isReplyOrForward(null)).isFalse();
-            assertThat(service.isReplyOrForward("")).isFalse();
-        }
-
-        @Test
-        void normalizeEntferntReplyPrefixAmAnfang() {
-            assertThat(service.normalizeSubject("Re: Transfer")).isEqualTo("transfer");
-            assertThat(service.normalizeSubject("AW: Re: Fwd: Transfer")).isEqualTo("transfer");
-        }
-
-        @Test
-        void normalizeEntferntReplyPrefixNachKlammerTagUndBehaeltTag() {
-            // Beide Varianten ergeben dasselbe Normalisat -> matchen denselben Thread.
-            String a = service.normalizeSubject("[Ticket#1] Transfer");
-            String b = service.normalizeSubject("[Ticket#1] RE: Transfer");
-            String c = service.normalizeSubject("RE: [Ticket#1] Transfer");
-            String d = service.normalizeSubject("AW: [Ticket#1] Re: Transfer");
-            assertThat(a).isEqualTo("[ticket#1] transfer");
-            assertThat(b).isEqualTo(a);
-            assertThat(c).isEqualTo(a);
-            assertThat(d).isEqualTo(a);
-        }
-
-        @Test
-        void normalizeTrenntUnterschiedlicheTicketsKorrekt() {
-            // Klammer-Tag bleibt im Normalisat -> verschiedene Tickets bleiben getrennt.
-            String t1 = service.normalizeSubject("[Ticket#1] RE: Transfer");
-            String t2 = service.normalizeSubject("[Ticket#2] RE: Transfer");
-            assertThat(t1).isNotEqualTo(t2);
-        }
-
-        @Test
-        void normalizeHandhabtNullUndLeer() {
-            assertThat(service.normalizeSubject(null)).isEmpty();
-            assertThat(service.normalizeSubject("")).isEmpty();
-            assertThat(service.normalizeSubject("   ")).isEmpty();
-        }
-
-        @Test
-        void erkenntReplyAuchOhneSpaceNachDoppelpunkt() {
-            // Im echten Postfach kam "AW:Angebot …" vor und blieb unverknüpft.
-            // Falsche Treffer verhindert inzwischen die Teilnehmer-Prüfung.
-            assertThat(service.isReplyOrForward("WG:Foo")).isTrue();
-            assertThat(service.isReplyOrForward("FW:Bar")).isTrue();
-            assertThat(service.isReplyOrForward("Termin: Montag")).isFalse();
-        }
-
-        @Test
-        void normalizeNurReplyPrefixWirdLeer() {
-            // Subject = nur Reply-Prefix → leeres Normalisat. Backfill muss
-            // solche Mails skippen, damit sie nicht faelschlich gruppiert
-            // werden (siehe Backfill-isBlank-Check).
-            assertThat(service.normalizeSubject("RE: ")).isEmpty();
-            assertThat(service.normalizeSubject("AW: ")).isEmpty();
-            assertThat(service.normalizeSubject("Fwd: ")).isEmpty();
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // Subject-basiertes Fallback-Matching beim Live-Import
-    // (findParentBySubject – greift, wenn In-Reply-To/References-Header
-    //  beim Import keinen Parent liefern)
-    // ═══════════════════════════════════════════════════════════════
-
-    @Nested
-    class SubjectFallbackBeimImport {
-
-        @BeforeEach
-        void setupLookback() {
-            // @Value wird im Unit-Test nicht aufgelöst → manuell setzen.
-            ReflectionTestUtils.setField(service, "subjectFallbackLookback", 500);
-        }
-
-        private Email mailMitSubject(Long id, String subject, LocalDateTime sentAt) {
-            Email e = new Email();
-            e.setId(id);
-            e.setSubject(subject);
-            e.setSentAt(sentAt);
-            return e;
-        }
-
-        @Test
-        void rueckgabeNullWennSubjectKeinReply() {
-            Email reply = mailMitSubject(1L, "Angebot AG-2026/04/00005", LocalDateTime.now());
-
-            Email parent = service.findParentBySubject(reply);
-
-            assertThat(parent).isNull();
-            verify(emailRepository, never()).findRecentBefore(any(), any());
-        }
-
-        @Test
-        void rueckgabeNullWennNormalisatBlank() {
-            // "RE: " allein → normalisiert zu "" → DB darf nicht angefasst werden.
-            Email reply = mailMitSubject(1L, "RE: ", LocalDateTime.now());
-
-            Email parent = service.findParentBySubject(reply);
-
-            assertThat(parent).isNull();
-            verify(emailRepository, never()).findRecentBefore(any(), any());
-        }
-
-        @Test
-        void rueckgabeNullWennSentAtNull() {
-            Email reply = mailMitSubject(1L, "AW: Angebot AG-2026/04/00005", null);
-
-            Email parent = service.findParentBySubject(reply);
-
-            assertThat(parent).isNull();
-            verify(emailRepository, never()).findRecentBefore(any(), any());
-        }
-
-        @Test
-        void waehltJuengstenKandidatVorReplyAlsParent() {
-            LocalDateTime jetzt = LocalDateTime.now();
-            Email reply = mailMitSubject(99L, "AW: Angebot AG-2026/04/00005 - Balkongelaender", jetzt);
-            Email aelterer = mailMitSubject(1L, "Angebot AG-2026/04/00005 - Balkongelaender", jetzt.minusDays(3));
-            Email juengerer = mailMitSubject(2L, "Angebot AG-2026/04/00005 - Balkongelaender", jetzt.minusHours(2));
-            when(emailRepository.findRecentBefore(any(LocalDateTime.class), any(Pageable.class)))
-                    .thenReturn(List.of(juengerer, aelterer));
-
-            Email parent = service.findParentBySubject(reply);
-
-            assertThat(parent).isNotNull();
-            assertThat(parent.getId()).isEqualTo(2L);
-        }
-
-        @Test
-        void ignoriertKandidatenMitAbweichendemNormalisat() {
-            LocalDateTime jetzt = LocalDateTime.now();
-            Email reply = mailMitSubject(99L, "AW: Angebot AG-2026/04/00005", jetzt);
-            Email fremd = mailMitSubject(1L, "Rechnung RE-2026/04/00007", jetzt.minusHours(1));
-            when(emailRepository.findRecentBefore(any(LocalDateTime.class), any(Pageable.class)))
-                    .thenReturn(List.of(fremd));
-
-            Email parent = service.findParentBySubject(reply);
-
-            assertThat(parent).isNull();
-        }
-
-        @Test
-        void selfMatchWirdAusgeschlossen() {
-            // Re-Import: Mail liegt mit gleicher id schon im Lookback-Fenster und
-            // hat sentAt == reply.sentAt (Edge-Case: gleicher Zeitstempel im
-            // selben Sekundenraster). Darf NICHT zu sich selbst threaden.
-            LocalDateTime jetzt = LocalDateTime.now();
-            Email reply = mailMitSubject(42L, "AW: Angebot AG-2026/04/00005", jetzt);
-            Email selbst = mailMitSubject(42L, "AW: Angebot AG-2026/04/00005", jetzt.minusSeconds(1));
-            when(emailRepository.findRecentBefore(any(LocalDateTime.class), any(Pageable.class)))
-                    .thenReturn(List.of(selbst));
-
-            Email parent = service.findParentBySubject(reply);
-
-            assertThat(parent).isNull();
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // Teilnehmer-Prüfung beim Betreff-Threading und Backfill-Bereinigung
-    // ═══════════════════════════════════════════════════════════════
-
-    @Nested
-    class TeilnehmerPruefung {
-
-        private final LocalDateTime start = LocalDateTime.of(2026, 9, 1, 8, 0);
-
-        @BeforeEach
-        void setup() {
-            ReflectionTestUtils.setField(service, "subjectFallbackLookback", 500);
-            when(emailRepository.findDistinctFromAddressesByDirection(EmailDirection.OUT))
-                    .thenReturn(List.of("info@musterbetrieb.example"));
-        }
-
-        private Email mail(long id, EmailDirection richtung, String von, String an, String betreff, int stunden) {
-            Email e = new Email();
-            e.setId(id);
-            e.setDirection(richtung);
-            e.setFromAddress(von);
-            e.setRecipient(an);
-            e.setSubject(betreff);
-            e.setSentAt(start.plusHours(stunden));
-            e.setReplies(new ArrayList<>());
-            return e;
-        }
-
-        @Test
-        void importVerknuepftNichtMitDerAntwortEinesAnderenLieferanten() {
-            Email anfrage = mail(1, EmailDirection.OUT, "info@musterbetrieb.example",
-                    "angebot@lieferant-a.example, verkauf@lieferant-b.example", "Bitte um Angebot", 0);
-            Email antwortA = mail(2, EmailDirection.IN, "angebot@lieferant-a.example", "info@musterbetrieb.example", "AW: Bitte um Angebot", 1);
-            Email antwortB = mail(3, EmailDirection.IN, "verkauf@lieferant-b.example", "info@musterbetrieb.example", "AW: Bitte um Angebot", 2);
-            when(emailRepository.findRecentBefore(any(LocalDateTime.class), any(Pageable.class)))
-                    .thenReturn(List.of(antwortA, anfrage));
-
-            assertThat(service.findParentBySubject(antwortB)).isSameAs(anfrage);
-        }
-
-        @Test
-        void backfillLoestFalscheVerknuepfungUndHaengtAnDasOriginal() {
-            Email anfrage = mail(1, EmailDirection.OUT, "info@musterbetrieb.example",
-                    "angebot@lieferant-a.example, verkauf@lieferant-b.example", "Bitte um Angebot", 0);
-            Email antwortA = mail(2, EmailDirection.IN, "angebot@lieferant-a.example", "info@musterbetrieb.example", "AW: Bitte um Angebot", 1);
-            Email antwortB = mail(3, EmailDirection.IN, "verkauf@lieferant-b.example", "info@musterbetrieb.example", "AW: Bitte um Angebot", 2);
-            antwortA.setParentEmail(anfrage);
-            anfrage.getReplies().add(antwortA);
-            antwortB.setParentEmail(antwortA); // Altlast aus reinem Betreff-Vergleich
-            antwortA.getReplies().add(antwortB);
-            when(emailRepository.findAll()).thenReturn(List.of(anfrage, antwortA, antwortB));
-
-            // Der Start-Backfill löst nie etwas.
-            assertThat(service.backfillParentEmails()).isZero();
-            assertThat(antwortB.getParentEmail()).isSameAs(antwortA);
-
-            // Probelauf zählt, ändert aber nichts.
-            var probe = service.bereinigeThreadVerknuepfungen(true);
-            assertThat(probe.getCleared()).isEqualTo(1);
-            assertThat(probe.getRelinked()).isEqualTo(1);
-            assertThat(probe.getProcessed()).isEqualTo(3);
-            assertThat(antwortB.getParentEmail()).isSameAs(antwortA);
-            verify(emailRepository, never()).save(any());
-
-            var ergebnis = service.bereinigeThreadVerknuepfungen(false);
-
-            assertThat(ergebnis.getCleared()).isEqualTo(1);
-            assertThat(antwortB.getParentEmail()).isSameAs(anfrage);
-            assertThat(antwortA.getParentEmail()).isSameAs(anfrage);
-            assertThat(antwortA.getReplies()).doesNotContain(antwortB);
-            // Idempotent: zweiter Lauf ändert nichts mehr.
-            var zweiter = service.bereinigeThreadVerknuepfungen(false);
-            assertThat(zweiter.getCleared()).isZero();
-            assertThat(zweiter.getRelinked()).isZero();
-        }
-
-        @Test
-        void backfillLaesstVerknuepfungenMitAnderemBetreffUnangetastet() {
-            // Kam per In-Reply-To – der Betreff wurde geändert, die Verknüpfung ist echt.
-            Email original = mail(1, EmailDirection.IN, "max@example.com", "info@musterbetrieb.example", "Protokoll Nr. 33", 0);
-            Email folge = mail(2, EmailDirection.IN, "erika@example.org", "info@musterbetrieb.example", "Protokoll Nr. 34", 5);
-            folge.setParentEmail(original);
-            when(emailRepository.findAll()).thenReturn(List.of(original, folge));
-
-            service.bereinigeThreadVerknuepfungen(false);
-
-            assertThat(folge.getParentEmail()).isSameAs(original);
-        }
-
-        @Test
-        void eigeneAdressenUmfassenPostfachLogins() {
-            when(systemSettingsService.getImapUsername()).thenReturn("Postfach@Musterbetrieb.example");
-            assertThat(service.eigeneAdressen()).contains("info@musterbetrieb.example", "postfach@musterbetrieb.example");
         }
     }
 
@@ -1194,45 +883,6 @@ class EmailImportServiceTest {
             importiereMehrmals(5);
 
             verify(selbst, times(5)).importMessage(nachricht, ordner, EmailDirection.IN, 5L);
-        }
-    }
-
-    @Nested
-    class FehlerKurz {
-
-        @Test
-        void nenntNurDieErsteZeileDerUrsache() {
-            var fehler = new RuntimeException("außen", new IllegalStateException("Zeile eins\nDetail: Max Mustermann"));
-            assertThat(EmailImportService.fehlerKurz(fehler))
-                    .isEqualTo("RuntimeException / IllegalStateException: Zeile eins");
-        }
-
-        @Test
-        void ohneUrsacheUndOhneMeldungNurDieArt() {
-            assertThat(EmailImportService.fehlerKurz(new IllegalStateException())).isEqualTo("IllegalStateException");
-        }
-
-        @Test
-        void ungueltigeAdresseNurMitArt() {
-            var fehler = new RuntimeException(new jakarta.mail.internet.AddressException(
-                    "Illegal address in string ``max.mustermann@example''"));
-            assertThat(EmailImportService.fehlerKurz(fehler)).isEqualTo("RuntimeException / AddressException");
-        }
-
-        @Test
-        void erkenntVoruebergehendeStoerungenInDerUrsachenkette() {
-            assertThat(EmailImportService.istVoruebergehend(new RuntimeException(
-                    new java.sql.SQLTransientConnectionException("Verbindung weg")))).isTrue();
-            assertThat(EmailImportService.istVoruebergehend(
-                    new org.springframework.dao.QueryTimeoutException("zu langsam"))).isTrue();
-            assertThat(EmailImportService.istVoruebergehend(
-                    new org.springframework.dao.DataIntegrityViolationException("zu lang"))).isFalse();
-        }
-
-        @Test
-        void kuerztSehrLangeMeldungen() {
-            String text = EmailImportService.fehlerKurz(new IllegalStateException("x".repeat(500)));
-            assertThat(text).hasSize("IllegalStateException: ".length() + 201).endsWith("…");
         }
     }
 

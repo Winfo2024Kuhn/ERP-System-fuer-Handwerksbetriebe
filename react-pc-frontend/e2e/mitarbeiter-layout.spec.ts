@@ -43,7 +43,7 @@ import { erwarteteKartenspalten } from './hilfen/testdaten';
  * (heute 'auto') -- unabhaengig von jeder Fixture, weil sie den Stil direkt
  * prueft statt einen datenabhaengigen Ueberlauf.
  *
- * Kein Deep-Link: MitarbeiterEditor liest keinen Query-Parameter. Die Spec
+ * Kein Deep-Link: die Spec nutzt den Link ?mitarbeiterId=&feld= nicht. Sie
  * geht auf /mitarbeiter, wartet auf die Liste und klickt die Karte des
  * Dummy-Mitarbeiters.
  *
@@ -148,7 +148,7 @@ const DUMMY_LOHNABRECHNUNG = {
     originalDateiname: LOHNABRECHNUNG_DATEINAME_LANG,
     downloadUrl: '#',
     // bruttolohn/nettolohn bewusst null: nur dann rendert die Zeile den
-    // Dateinamen als Rueckfalltext (MitarbeiterEditor.tsx Z. 704) statt
+    // Dateinamen als Rueckfalltext (features/mitarbeiter/LohnabrechnungenReiter.tsx) statt
     // "Brutto: ... / Netto: ...".
     bruttolohn: null,
     nettolohn: null,
@@ -202,7 +202,7 @@ test.describe('Mitarbeiter-Detailseite: Reiterleiste (Task 7) + Kopfzeile (Regre
         // Task 12 (Abschnitt 8): die Mitarbeiter-Uebersicht hatte bisher gar
         // keine Zusicherung -- die Spec sprang bisher sofort in die
         // Detailansicht. Genau hier steht die "bekannte Stelle" aus dem
-        // Code-Review von Abschnitt 7 (MitarbeiterEditor.tsx, Uebersichtskarte):
+        // Code-Review von Abschnitt 7 (heute features/mitarbeiter/MitarbeiterUebersicht.tsx):
         // <h3> ohne break-words, darunter eine "flex items-center gap-1"-Zeile
         // mit dem Abteilungsnamen als anonymem Flex-Item ohne min-w-0 und
         // einem Icon ohne shrink-0 -- Zeichen fuer Zeichen das Muster, das
@@ -287,8 +287,8 @@ test.describe('Mitarbeiter-Detailseite: Reiterleiste (Task 7) + Kopfzeile (Regre
         await expect(ueberschrift).toBeVisible();
 
         // Task 11 (Abschnitt 7): "Dokumente" ist der default-aktive Reiter und
-        // wird beim Auswaehlen des Mitarbeiters sofort nachgeladen (loadDokumente
-        // in MitarbeiterEditor.tsx) -- vor der main-Ueberstand-Messung unten
+        // wird beim Auswaehlen des Mitarbeiters sofort nachgeladen (useMitarbeiterDokumente
+        // in features/mitarbeiter/useMitarbeiterAkte.ts) -- vor der main-Ueberstand-Messung unten
         // abwarten, sonst misst die erste Zusicherung moeglicherweise den Stand
         // vor dem Nachladen (Race).
         await expect(page.getByText(DOKUMENT_DATEINAME_LANG, { exact: true })).toBeVisible();
@@ -465,7 +465,7 @@ test.describe('Mitarbeiter-Detailseite: Reiterleiste (Task 7) + Kopfzeile (Regre
             if (name === 'Lohnabrechnungen') {
                 await expect(page.getByText(LOHNABRECHNUNG_DATEINAME_LANG, { exact: true })).toBeVisible();
                 // Task 11 (Abschnitt 7), Gruppe 4: {la.originalDateiname} als
-                // Rueckfalltext (MitarbeiterEditor.tsx Z. 704, bruttolohn/
+                // Rueckfalltext (features/mitarbeiter/LohnabrechnungenReiter.tsx, bruttolohn/
                 // nettolohn beide null) -- dieselbe Karten-Ueberstand-Pruefung
                 // wie bei den Dokumenten oben.
                 await pruefeDateinameBleibtInKarte(LOHNABRECHNUNG_DATEINAME_LANG);

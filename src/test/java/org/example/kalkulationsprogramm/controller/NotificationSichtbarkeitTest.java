@@ -59,7 +59,11 @@ import org.springframework.test.web.servlet.MockMvc;
  */
 @WebMvcTest(controllers = NotificationController.class)
 @Import({ SecurityConfig.class, NotificationSichtbarkeitTest.EchteFilterBeans.class, PostfachSichtbarkeitService.class,
-        BenachrichtigungService.class })
+        BenachrichtigungService.class,
+        org.example.kalkulationsprogramm.service.benachrichtigung.MailBenachrichtigungen.class,
+        org.example.kalkulationsprogramm.service.benachrichtigung.FinanzBenachrichtigungen.class,
+        org.example.kalkulationsprogramm.service.benachrichtigung.LieferantenBenachrichtigungen.class,
+        org.example.kalkulationsprogramm.service.benachrichtigung.FreigabeBenachrichtigungen.class })
 class NotificationSichtbarkeitTest {
 
     @org.springframework.boot.test.context.TestConfiguration

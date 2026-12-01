@@ -26,6 +26,8 @@ import org.example.kalkulationsprogramm.service.EmailAttachmentProcessingService
 import org.example.kalkulationsprogramm.service.EmailAutoAssignmentService;
 import org.example.kalkulationsprogramm.service.EmailDraftService;
 import org.example.kalkulationsprogramm.service.EmailImportService;
+import org.example.kalkulationsprogramm.service.EmailNachlaeufe;
+import org.example.kalkulationsprogramm.service.EmailServerLoeschung;
 import org.example.kalkulationsprogramm.service.EmailLieferantVerknuepfungService;
 import org.example.kalkulationsprogramm.service.EmailThreadService;
 import org.example.kalkulationsprogramm.service.FrontendUserProfileService;
@@ -76,6 +78,8 @@ class UnifiedEmailSichtbarkeitJpaTest {
     @MockitoBean private org.example.kalkulationsprogramm.service.FreigabeAbloesungService freigabeAbloesungService;
     @MockitoBean private EmailAutoAssignmentService emailAutoAssignmentService;
     @MockitoBean private EmailImportService emailImportService;
+    @MockitoBean private EmailNachlaeufe emailNachlaeufe;
+    @MockitoBean private EmailServerLoeschung emailServerLoeschung;
     @MockitoBean private EmailAttachmentProcessingService emailAttachmentProcessingService;
     @MockitoBean private SpamFilterService spamFilterService;
     @MockitoBean private InquiryDetectionService inquiryDetectionService;

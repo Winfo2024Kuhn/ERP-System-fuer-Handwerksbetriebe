@@ -210,7 +210,7 @@ Details: [MOBILE_TOKEN_SECURITY.md](MOBILE_TOKEN_SECURITY.md).
 
 - **Zweck:** Automatischer E-Mail-Import alle 60 Sekunden, nur mit `email.features.enabled=true` (Standard: aus)
 - **Postfächer:** beliebig viele, eingerichtet unter *System-Einstellungen → E-Mail*. Die Passwörter liegen verschlüsselt in der Datenbank (`MailSecretService`, Schlüssel `mail.credentials.encryption-key`)
-- **Service:** `EmailImportService`, `EmailService`
+- **Service:** `EmailImportService` (Abruf; Mail aus der Nachricht in `EmailAusNachricht`, Verlauf in `EmailThreadZuordnung`, Anhänge in `EmailAnhangSpeicher`, weiteres Postfach und Abwesenheitsnotiz in `EmailPostfachErgaenzung`, Wiedererkennung in `EmailWiedererkennung`), `EmailNachlaeufe`, `EmailServerLoeschung`, `EmailService`
 - **Features:**
   - Spam-Filter und Thread-Erkennung
   - Automatische Zuordnung zu Kunden/Lieferanten/Projekten

@@ -28,7 +28,6 @@ import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -87,11 +86,23 @@ class BenachrichtigungServiceTest {
 
     @Mock org.example.kalkulationsprogramm.service.EmailGelesenService emailGelesenService;
 
-    @InjectMocks
     private BenachrichtigungService service;
 
     @org.junit.jupiter.api.BeforeEach
     void gelesenWieBisher() {
+        // Die Quellen-Klassen laufen echt auf den Mocks oben; nur Zeiten und Ehegattengehalt sind gemockt.
+        service = new BenachrichtigungService(urlaubsantragRepository, projektNotizRepository,
+                kalenderEintragRepository, anfrageRepository, monatsSaldoRepository,
+                monatsabschlussBerechtigungService, zeiterfassungSichtbarkeitService, telefonBerechtigungService,
+                telefonBenachrichtigungService, emailRepository, postfachSichtbarkeitService, emailGelesenService,
+                zeiterfassungEinstellungService,
+                new MailBenachrichtigungen(emailRepository, postfachSichtbarkeitService, emailGelesenService),
+                new FinanzBenachrichtigungen(lieferantGeschaeftsdokumentRepository, projektDokumentRepository),
+                new LieferantenBenachrichtigungen(lieferantDokumentRepository, lieferantReklamationRepository),
+                new FreigabeBenachrichtigungen(dokumentFreigabeRepository, ausgangsGeschaeftsDokumentRepository,
+                        anfrageDokumentRepository, anfrageRepository),
+                zeitenBenachrichtigungen, ehegattengehaltBenachrichtigungen, frontendUserProfileService,
+                erledigtService, betriebsstatusService, transactionManager);
         org.example.kalkulationsprogramm.service.GelesenTestHilfe.wieGemeinsam(emailGelesenService);
         // Standard: Zugang darf die Zeiterfassung sehen (Urlaubsanträge in der Glocke wie bisher).
         given(zeiterfassungSichtbarkeitService.darfZeiterfassungSehen(org.mockito.ArgumentMatchers.any())).willReturn(true);
