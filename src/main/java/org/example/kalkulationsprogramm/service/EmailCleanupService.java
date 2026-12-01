@@ -21,7 +21,7 @@ public class EmailCleanupService {
     private boolean emailFeaturesEnabled;
 
     private final EmailRepository emailRepository;
-    private final EmailImportService emailImportService;
+    private final EmailServerLoeschung emailServerLoeschung;
     private final SpamBayesService spamBayesService;
 
     /**
@@ -147,7 +147,7 @@ public class EmailCleanupService {
     private boolean deleteEmail(Email email) {
         try {
             // 1. Vom Server löschen
-            emailImportService.deleteEmailFromServer(email);
+            emailServerLoeschung.deleteEmailFromServer(email);
 
             // 2. Kind-Emails (Replies) von diesem Parent lösen, um FK-Constraint zu vermeiden.
             //    Bulk-UPDATE statt managed Collection: vermeidet ObjectDeletedException, wenn

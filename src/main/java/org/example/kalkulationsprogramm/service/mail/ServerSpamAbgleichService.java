@@ -19,7 +19,8 @@ import org.example.kalkulationsprogramm.dto.Email.ServerSpamKandidat;
 import org.example.kalkulationsprogramm.dto.Postfach.PostfachServerOrdnerDto;
 import org.example.kalkulationsprogramm.repository.EmailAbsenderRepository;
 import org.example.kalkulationsprogramm.repository.EmailPostfachZuordnungRepository;
-import org.example.kalkulationsprogramm.service.EmailImportService;
+import org.example.kalkulationsprogramm.service.EmailWiedererkennung;
+import org.example.kalkulationsprogramm.service.ImapAbrufFehler;
 import org.example.kalkulationsprogramm.service.PostfachService;
 import org.example.kalkulationsprogramm.service.mail.SpamOrdnerRegeln.ServerOrdner;
 import org.springframework.beans.factory.annotation.Value;
@@ -124,7 +125,7 @@ public class ServerSpamAbgleichService {
             try {
                 gleichePostfachAb(zugang);
             } catch (MessagingException | RuntimeException e) {
-                log.warn("[SpamAbgleich] Postfach {}: {}", zugang.postfachId(), EmailImportService.fehlerKurz(e));
+                log.warn("[SpamAbgleich] Postfach {}: {}", zugang.postfachId(), ImapAbrufFehler.fehlerKurz(e));
             }
         }
     }
@@ -208,7 +209,7 @@ public class ServerSpamAbgleichService {
                     erkannt);
         } catch (MessagingException e) {
             log.warn("[SpamAbgleich] Ordnerliste von Postfach {} nicht lesbar: {}", postfachId,
-                    EmailImportService.fehlerKurz(e));
+                    ImapAbrufFehler.fehlerKurz(e));
             throw new IllegalArgumentException(VERBINDUNG_FEHLGESCHLAGEN);
         }
     }
@@ -322,7 +323,7 @@ public class ServerSpamAbgleichService {
                     fehlversuche.remove(k.zuordnungId());
                     verschoben++;
                 } catch (FolderClosedException | StoreClosedException e) {
-                    log.warn("[SpamAbgleich] Verbindung getrennt in Ordner '{}': {}", von, EmailImportService.fehlerKurz(e));
+                    log.warn("[SpamAbgleich] Verbindung getrennt in Ordner '{}': {}", von, ImapAbrufFehler.fehlerKurz(e));
                     break;
                 } catch (MessagingException e) {
                     fehlgeschlagen++;
@@ -347,10 +348,10 @@ public class ServerSpamAbgleichService {
             fehlversuche.remove(k.zuordnungId());
             zuordnungRepository.merkeServerSpamStatus(k.zuordnungId(), ServerSpamStatus.FEHLGESCHLAGEN);
             log.warn("[SpamAbgleich] Mail {} ließ sich {}-mal nicht von '{}' nach '{}' verschieben – "
-                    + "wird nicht mehr versucht: {}", k.zuordnungId(), versuche, von, nach, EmailImportService.fehlerKurz(e));
+                    + "wird nicht mehr versucht: {}", k.zuordnungId(), versuche, von, nach, ImapAbrufFehler.fehlerKurz(e));
         } else {
             log.warn("[SpamAbgleich] Mail {} ließ sich nicht von '{}' nach '{}' verschieben (Versuch {}): {}",
-                    k.zuordnungId(), von, nach, versuche, EmailImportService.fehlerKurz(e));
+                    k.zuordnungId(), von, nach, versuche, ImapAbrufFehler.fehlerKurz(e));
         }
     }
 
@@ -372,7 +373,7 @@ public class ServerSpamAbgleichService {
         for (Message msg : quelle.search(new HeaderTerm("Message-ID", messageId))) {
             // HeaderTerm sucht Teilstrings – erst der genaue Vergleich entscheidet.
             if (nochDa(msg) && gleicheMessageId(msg, messageId)
-                    && EmailImportService.passtZu(k.absender(), k.betreff(), msg)) {
+                    && EmailWiedererkennung.passtZu(k.absender(), k.betreff(), msg)) {
                 return msg;
             }
         }

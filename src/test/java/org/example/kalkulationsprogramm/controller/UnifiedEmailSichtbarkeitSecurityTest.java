@@ -54,6 +54,8 @@ import org.example.kalkulationsprogramm.service.EmailAttachmentProcessingService
 import org.example.kalkulationsprogramm.service.EmailAutoAssignmentService;
 import org.example.kalkulationsprogramm.service.EmailDraftService;
 import org.example.kalkulationsprogramm.service.EmailImportService;
+import org.example.kalkulationsprogramm.service.EmailNachlaeufe;
+import org.example.kalkulationsprogramm.service.EmailServerLoeschung;
 import org.example.kalkulationsprogramm.service.EmailLieferantVerknuepfungService;
 import org.example.kalkulationsprogramm.service.EmailThreadService;
 import org.example.kalkulationsprogramm.service.FrontendUserProfileService;
@@ -119,6 +121,8 @@ class UnifiedEmailSichtbarkeitSecurityTest {
     @MockitoBean private KundeRepository kundeRepository;
     @MockitoBean private EmailAutoAssignmentService emailAutoAssignmentService;
     @MockitoBean private EmailImportService emailImportService;
+    @MockitoBean private EmailNachlaeufe emailNachlaeufe;
+    @MockitoBean private EmailServerLoeschung emailServerLoeschung;
     @MockitoBean private EmailAttachmentProcessingService emailAttachmentProcessingService;
     @MockitoBean private SpamFilterService spamFilterService;
     @MockitoBean private InquiryDetectionService inquiryDetectionService;
@@ -155,7 +159,7 @@ class UnifiedEmailSichtbarkeitSecurityTest {
     void daten() {
         // Verschachtelte Testklassen teilen den Kontext – Mocks vor jedem Test leeren.
         Mockito.reset(emailRepository, postfachRepository, zuordnungRepository, postfachService, postfachVersandService,
-                ausgangsmailService, emailBlacklistRepository, emailImportService, frontendUserProfileService,
+                ausgangsmailService, emailBlacklistRepository, emailImportService, emailServerLoeschung, frontendUserProfileService,
                 projektRepository, emailDraftRepository, spamBayesService, emailAutoAssignmentService,
                 lieferantDokumentZugriffService, anfrageRepository, lieferantenRepository);
         // Entwürfe sind persönlich (Issue #271); hier geht es nur um die Mails selbst.
@@ -279,7 +283,7 @@ class UnifiedEmailSichtbarkeitSecurityTest {
             mockMvc.perform(delete("/api/emails/" + FREMDE_MAIL + "/permanent").with(csrf()))
                     .andExpect(status().isNotFound());
             verify(emailRepository, never()).delete(any());
-            verify(emailImportService, never()).deleteEmailFromServer(any());
+            verify(emailServerLoeschung, never()).deleteEmailFromServer(any());
         }
 
         @Test
@@ -819,7 +823,7 @@ class UnifiedEmailSichtbarkeitSecurityTest {
         void endgueltigLoeschenAuchWennServerNichtErreichbar() throws Exception {
             infoMail.setDeletedAt(LocalDateTime.of(2026, 11, 1, 9, 0));
             given(emailRepository.findByIdForUpdate(INFO_MAIL)).willReturn(Optional.of(infoMail));
-            Mockito.doThrow(new IllegalStateException("Server weg")).when(emailImportService).deleteEmailFromServer(infoMail);
+            Mockito.doThrow(new IllegalStateException("Server weg")).when(emailServerLoeschung).deleteEmailFromServer(infoMail);
 
             mockMvc.perform(delete("/api/emails/" + INFO_MAIL + "/permanent").with(csrf())).andExpect(status().isNoContent());
             verify(emailRepository).delete(infoMail);

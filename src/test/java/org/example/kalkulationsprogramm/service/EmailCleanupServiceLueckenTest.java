@@ -27,7 +27,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 class EmailCleanupServiceLueckenTest {
 
     @Mock EmailRepository emailRepository;
-    @Mock EmailImportService emailImportService;
+    @Mock EmailServerLoeschung emailServerLoeschung;
     @Mock SpamBayesService spamBayesService;
     @InjectMocks EmailCleanupService service;
 
@@ -47,7 +47,7 @@ class EmailCleanupServiceLueckenTest {
     void cleanupDeaktiviert() {
         ReflectionTestUtils.setField(service, "emailFeaturesEnabled", false);
         service.cleanupEmails();
-        verifyNoInteractions(emailRepository, emailImportService, spamBayesService);
+        verifyNoInteractions(emailRepository, emailServerLoeschung, spamBayesService);
     }
 
     @Test
@@ -63,12 +63,12 @@ class EmailCleanupServiceLueckenTest {
 
         service.cleanupEmails();
 
-        verify(emailImportService).deleteEmailFromServer(alt);
+        verify(emailServerLoeschung).deleteEmailFromServer(alt);
         verify(emailRepository).detachRepliesFromParent(1L);
         verify(emailRepository).flush();
         verify(emailRepository).delete(alt);
         verify(emailRepository, never()).delete(neu);
-        verify(emailImportService, never()).deleteEmailFromServer(neu);
+        verify(emailServerLoeschung, never()).deleteEmailFromServer(neu);
     }
 
     @Test
@@ -93,10 +93,10 @@ class EmailCleanupServiceLueckenTest {
         service.cleanupEmails();
 
         verify(emailRepository).delete(lose);
-        verify(emailImportService).deleteEmailFromServer(lose);
+        verify(emailServerLoeschung).deleteEmailFromServer(lose);
         for (Email bleibt : List.of(projektMail, anfrageMail, lieferantMail)) {
             verify(emailRepository, never()).delete(bleibt);
-            verify(emailImportService, never()).deleteEmailFromServer(bleibt);
+            verify(emailServerLoeschung, never()).deleteEmailFromServer(bleibt);
         }
     }
 
@@ -140,7 +140,7 @@ class EmailCleanupServiceLueckenTest {
         service.cleanupEmails();
 
         verify(emailRepository, never()).delete(any(Email.class));
-        verifyNoInteractions(emailImportService);
+        verifyNoInteractions(emailServerLoeschung);
     }
 
     @Test
@@ -175,7 +175,7 @@ class EmailCleanupServiceLueckenTest {
         when(emailRepository.findByDeletedAtIsNotNullOrderByDeletedAtDesc()).thenReturn(List.of());
         when(emailRepository.findSpam()).thenReturn(List.of(kaputt, ok));
         when(emailRepository.findNewsletter()).thenReturn(List.of());
-        doThrow(new RuntimeException("IMAP weg")).when(emailImportService).deleteEmailFromServer(kaputt);
+        doThrow(new RuntimeException("IMAP weg")).when(emailServerLoeschung).deleteEmailFromServer(kaputt);
 
         assertDoesNotThrow(() -> service.cleanupEmails());
 

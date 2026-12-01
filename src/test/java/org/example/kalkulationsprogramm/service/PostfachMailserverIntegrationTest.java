@@ -54,7 +54,8 @@ import jakarta.mail.internet.MimeMessage;
  */
 @DataJpaTest
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({ EmailImportService.class, PostfachService.class, PostfachZugangService.class, PostfachVersandService.class,
+@Import({ EmailImportService.class, EmailThreadZuordnung.class, EmailAnhangSpeicher.class, EmailAusNachricht.class,
+        EmailPostfachErgaenzung.class, EmailServerLoeschung.class, PostfachService.class, PostfachZugangService.class, PostfachVersandService.class,
         SystemSettingsService.class, MailSecretService.class, SentMailArchiver.class,
         org.example.kalkulationsprogramm.service.mail.ServerSpamAbgleichService.class })
 @TestPropertySource(properties = {
@@ -77,6 +78,7 @@ class PostfachMailserverIntegrationTest {
     @MockitoBean private SeenSenderDomainRepository seenSenderDomainRepository;
 
     @Autowired private EmailImportService emailImportService;
+    @Autowired private EmailServerLoeschung emailServerLoeschung;
     @Autowired private org.example.kalkulationsprogramm.service.mail.ServerSpamAbgleichService serverSpamAbgleichService;
     @Autowired private PostfachVersandService postfachVersandService;
     @Autowired private MailSecretService mailSecretService;
@@ -400,8 +402,8 @@ class PostfachMailserverIntegrationTest {
             junk.close(true);
         }
 
-        emailImportService.deleteEmailFromServer(emailRepository.findByMessageId("<spam-a@example.org>").orElseThrow());
-        emailImportService.deleteEmailFromServer(emailRepository.findByMessageId("<spam-b@example.org>").orElseThrow());
+        emailServerLoeschung.deleteEmailFromServer(emailRepository.findByMessageId("<spam-a@example.org>").orElseThrow());
+        emailServerLoeschung.deleteEmailFromServer(emailRepository.findByMessageId("<spam-b@example.org>").orElseThrow());
 
         try (Store store = imap("info@example.com", "pw-info")) {
             Folder junk = store.getFolder("Junk");

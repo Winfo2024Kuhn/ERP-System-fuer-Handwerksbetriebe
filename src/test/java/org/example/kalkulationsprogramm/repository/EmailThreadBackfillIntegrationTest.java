@@ -6,13 +6,9 @@ import java.time.LocalDateTime;
 
 import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
-import org.example.kalkulationsprogramm.service.BounceErkennungService;
-import org.example.kalkulationsprogramm.service.EmailAttachmentProcessingService;
-import org.example.kalkulationsprogramm.service.EmailAutoAssignmentService;
-import org.example.kalkulationsprogramm.service.EmailImportService;
+import org.example.kalkulationsprogramm.service.EmailNachlaeufe;
+import org.example.kalkulationsprogramm.service.EmailThreadZuordnung;
 import org.example.kalkulationsprogramm.service.EmailThreadService;
-import org.example.kalkulationsprogramm.service.OutOfOfficeResponder;
-import org.example.kalkulationsprogramm.service.SpamFilterService;
 import org.example.kalkulationsprogramm.service.SteuerberaterEmailProcessingService;
 import org.example.kalkulationsprogramm.service.SystemSettingsService;
 import org.junit.jupiter.api.Test;
@@ -28,23 +24,16 @@ import jakarta.persistence.EntityManager;
  * Alle Personen- und Firmendaten sind Dummy-Daten.
  */
 @DataJpaTest
-@Import({EmailImportService.class, EmailThreadService.class})
+@Import({EmailNachlaeufe.class, EmailThreadZuordnung.class, EmailThreadService.class})
 class EmailThreadBackfillIntegrationTest {
 
-    @Autowired private EmailImportService importService;
+    @Autowired private EmailNachlaeufe nachlaeufe;
     @Autowired private EmailThreadService threadService;
     @Autowired private EmailRepository emailRepository;
     @Autowired private EntityManager entityManager;
 
-    @MockitoBean private EmailAutoAssignmentService emailAutoAssignmentService;
-    @MockitoBean private EmailAttachmentProcessingService emailAttachmentProcessingService;
-    @MockitoBean private SpamFilterService spamFilterService;
     @MockitoBean private SteuerberaterEmailProcessingService steuerberaterEmailProcessingService;
     @MockitoBean private SystemSettingsService systemSettingsService;
-    @MockitoBean private OutOfOfficeResponder outOfOfficeResponder;
-    @MockitoBean private BounceErkennungService bounceErkennungService;
-    @MockitoBean private org.example.kalkulationsprogramm.service.mail.PostfachZugangService postfachZugangService;
-    @MockitoBean private org.example.kalkulationsprogramm.service.PostfachService postfachService;
 
     private final LocalDateTime start = LocalDateTime.of(2026, 9, 1, 8, 0);
     private int naechsteId;
@@ -77,13 +66,13 @@ class EmailThreadBackfillIntegrationTest {
         entityManager.clear();
 
         // Der Start-Backfill verknüpft nur, er löst nichts.
-        importService.backfillParentEmails();
+        nachlaeufe.backfillParentEmails();
         entityManager.flush();
         entityManager.clear();
         assertThat(emailRepository.findById(antwortB.getId()).orElseThrow().getParentEmail().getId())
                 .isEqualTo(antwortA.getId());
 
-        importService.bereinigeThreadVerknuepfungen(false);
+        nachlaeufe.bereinigeThreadVerknuepfungen(false);
         entityManager.flush();
         entityManager.clear();
 
@@ -93,7 +82,7 @@ class EmailThreadBackfillIntegrationTest {
         assertThat(nachtrag.getParentEmail().getId()).isEqualTo(antwortA.getId());
 
         // Ein zweiter Lauf ändert nichts mehr.
-        var zweiter = importService.bereinigeThreadVerknuepfungen(false);
+        var zweiter = nachlaeufe.bereinigeThreadVerknuepfungen(false);
         assertThat(zweiter.getCleared()).isZero();
         assertThat(zweiter.getRelinked()).isZero();
     }
@@ -141,7 +130,7 @@ class EmailThreadBackfillIntegrationTest {
         entityManager.flush();
         entityManager.clear();
 
-        importService.bereinigeThreadVerknuepfungen(false);
+        nachlaeufe.bereinigeThreadVerknuepfungen(false);
         entityManager.flush();
         entityManager.clear();
 

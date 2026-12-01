@@ -1,0 +1,225 @@
+package org.example.kalkulationsprogramm.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+
+import org.example.kalkulationsprogramm.domain.Email;
+import org.example.kalkulationsprogramm.domain.EmailDirection;
+import org.example.kalkulationsprogramm.repository.EmailBlacklistRepository;
+import org.example.kalkulationsprogramm.repository.LieferantenRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import com.sun.mail.imap.IMAPFolder;
+
+import jakarta.mail.Message;
+import jakarta.mail.Session;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeMessage;
+
+/** Aufbau der neuen Mail aus einer abgerufenen Nachricht, ohne Datenbank und Mail-Server. */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class EmailAusNachrichtTest {
+
+    private static final long SENDEDATUM = 1_790_000_000_000L;
+
+    @Mock private EmailBlacklistRepository emailBlacklistRepository;
+    @Mock private LieferantenRepository lieferantenRepository;
+
+    private EmailAusNachricht ausNachricht;
+    private final IMAPFolder ordner = mock(IMAPFolder.class);
+    private final Session session = Session.getInstance(new Properties());
+
+    @BeforeEach
+    void aufbauen() throws Exception {
+        ausNachricht = new EmailAusNachricht(emailBlacklistRepository, lieferantenRepository);
+        when(ordner.getFullName()).thenReturn("INBOX");
+        when(ordner.getUID(any())).thenReturn(7L);
+    }
+
+    @Nested
+    class Baue {
+
+        @Test
+        @DisplayName("Übernimmt Kennung, Ordner, Absender, Empfänger, Kopie, Antwort-an, Prüfergebnisse, Betreff und Datum")
+        void uebernimmtKopfzeilen() throws Exception {
+            Message msg = nachricht(Map.of(
+                    "Reply-To", List.of("antwort@kunde.example"),
+                    "Authentication-Results", List.of("mx1; spf=pass")));
+
+            Email email = ausNachricht.baue(msg, ordner, "<kopf@example.org>", false, EmailDirection.IN);
+
+            assertThat(email.getMessageId()).isEqualTo("<kopf@example.org>");
+            assertThat(email.getDirection()).isEqualTo(EmailDirection.IN);
+            assertThat(email.getImapFolder()).isEqualTo("INBOX");
+            assertThat(email.getImapUid()).isEqualTo(7L);
+            assertThat(email.getFromAddress()).isEqualTo("max.mustermann@kunde.example");
+            assertThat(email.getRecipient()).isEqualTo("info@musterbetrieb.example");
+            assertThat(email.getCc()).isEqualTo("buero@musterbetrieb.example");
+            assertThat(email.getReplyToAddress()).isEqualTo("antwort@kunde.example");
+            assertThat(email.getAuthenticationResults()).isEqualTo("mx1; spf=pass");
+            assertThat(email.getSubject()).isEqualTo("Anfrage Carport");
+            assertThat(email.getSentAt()).isEqualTo(
+                    LocalDateTime.ofInstant(Instant.ofEpochMilli(SENDEDATUM), ZoneId.systemDefault()));
+            assertThat(email.isRead()).isFalse();
+            assertThat(email.isNewsletter()).isFalse();
+            assertThat(email.getId()).isNull();
+        }
+
+        @Test
+        @DisplayName("Ohne Antwort-an-Kopfzeile bleibt das Feld leer (nicht der Absender), lange Prüfergebnisse werden gekürzt")
+        void ohneReplyToUndGekuerzteAuthResults() throws Exception {
+            Message msg = nachricht(Map.of("Authentication-Results", List.of("x".repeat(2500))));
+
+            Email email = ausNachricht.baue(msg, ordner, "<kopf@example.org>", false, EmailDirection.IN);
+
+            assertThat(email.getReplyToAddress()).isNull();
+            assertThat(email.getAuthenticationResults()).hasSize(2000);
+        }
+
+        @Test
+        @DisplayName("Gesendete Mails gelten als gelesen")
+        void gesendetIstGelesen() throws Exception {
+            Email email = ausNachricht.baue(nachricht(Map.of()), ordner, "<kopf@example.org>", false,
+                    EmailDirection.OUT);
+
+            assertThat(email.isRead()).isTrue();
+        }
+
+        @Test
+        @DisplayName("Gesperrter Absender im Eingang: null, Adresse klein geschrieben geprüft")
+        void gesperrterAbsenderImEingang() throws Exception {
+            when(emailBlacklistRepository.existsByEmailAddress("max.mustermann@kunde.example")).thenReturn(true);
+            Message msg = nachricht(Map.of());
+            msg.setFrom(new InternetAddress("Max.Mustermann@Kunde.example"));
+
+            assertThat(ausNachricht.baue(msg, ordner, "<kopf@example.org>", false, EmailDirection.IN)).isNull();
+        }
+
+        @Test
+        @DisplayName("Gesperrter Absender im Gesendet-Ordner wird nicht geprüft und nicht verworfen")
+        void gesperrterAbsenderImAusgang() throws Exception {
+            when(emailBlacklistRepository.existsByEmailAddress(any())).thenReturn(true);
+
+            Email email = ausNachricht.baue(nachricht(Map.of()), ordner, "<kopf@example.org>", false,
+                    EmailDirection.OUT);
+
+            assertThat(email).isNotNull();
+            verify(emailBlacklistRepository, never()).existsByEmailAddress(any());
+        }
+
+        @Test
+        @DisplayName("Fehlt der Absender, entsteht die Mail trotzdem, ohne Sperrprüfung")
+        void ohneAbsender() throws Exception {
+            Message msg = nachricht(Map.of());
+            msg.removeHeader("From");
+
+            Email email = ausNachricht.baue(msg, ordner, "<kopf@example.org>", true, EmailDirection.IN);
+
+            assertThat(email).isNotNull();
+            assertThat(email.getFromAddress()).isNull();
+            verify(emailBlacklistRepository, never()).existsByEmailAddress(any());
+        }
+    }
+
+    @Nested
+    class Newsletter {
+
+        @Test
+        @DisplayName("Ohne Abmelde-Kopfzeile: kein Newsletter, keine Lieferanten-Abfrage")
+        void ohneAbmeldung() throws Exception {
+            Email email = new Email();
+            email.setFromAddress("max.mustermann@kunde.example");
+
+            ausNachricht.markiereNewsletter(nachricht(Map.of()), email);
+
+            assertThat(email.isNewsletter()).isFalse();
+            verify(lieferantenRepository, never()).existsByEmailDomain(any());
+        }
+
+        @Test
+        @DisplayName("Abmelde-Kopfzeile von fremder Domain: Newsletter")
+        void abmeldungFremd() throws Exception {
+            Email email = new Email();
+            email.setFromAddress("max.mustermann@Kunde.example");
+
+            ausNachricht.markiereNewsletter(
+                    nachricht(Map.of("List-Unsubscribe", List.of("<mailto:ab@kunde.example>"))), email);
+
+            assertThat(email.isNewsletter()).isTrue();
+            verify(lieferantenRepository).existsByEmailDomain("kunde.example");
+        }
+
+        @Test
+        @DisplayName("Abmelde-Kopfzeile von Lieferanten-Domain: kein Newsletter")
+        void abmeldungLieferant() throws Exception {
+            when(lieferantenRepository.existsByEmailDomain("lieferant.example")).thenReturn(true);
+            Email email = new Email();
+            email.setFromAddress("max.mustermann@lieferant.example");
+
+            ausNachricht.markiereNewsletter(
+                    nachricht(Map.of("List-Unsubscribe", List.of("<mailto:ab@lieferant.example>"))), email);
+
+            assertThat(email.isNewsletter()).isFalse();
+        }
+
+        @Test
+        @DisplayName("Abmelde-Kopfzeile ohne Absender-Adresse: Newsletter")
+        void abmeldungOhneAbsender() throws Exception {
+            Email email = new Email();
+
+            ausNachricht.markiereNewsletter(
+                    nachricht(Map.of("List-Unsubscribe", List.of("<mailto:ab@kunde.example>"))), email);
+
+            assertThat(email.isNewsletter()).isTrue();
+            verify(lieferantenRepository, never()).existsByEmailDomain(any());
+        }
+    }
+
+    /** Nachricht wie vom Server: einmal geschrieben und wieder eingelesen. */
+    private Message nachricht(Map<String, List<String>> kopfzeilen) throws Exception {
+        MimeMessage entwurf = new MimeMessage(session) {
+            @Override
+            protected void updateMessageID() throws jakarta.mail.MessagingException {
+                setHeader("Message-ID", "<kopf@example.org>");
+            }
+        };
+        entwurf.setFrom(new InternetAddress("max.mustermann@kunde.example"));
+        entwurf.setRecipients(Message.RecipientType.TO, "info@musterbetrieb.example");
+        entwurf.setRecipients(Message.RecipientType.CC, "buero@musterbetrieb.example");
+        entwurf.setSubject("Anfrage Carport", "UTF-8");
+        entwurf.setSentDate(new Date(SENDEDATUM));
+        entwurf.setText("Hallo", "UTF-8");
+        for (Map.Entry<String, List<String>> kopf : kopfzeilen.entrySet()) {
+            for (String wert : kopf.getValue()) {
+                entwurf.addHeader(kopf.getKey(), wert);
+            }
+        }
+        entwurf.saveChanges();
+        ByteArrayOutputStream roh = new ByteArrayOutputStream();
+        entwurf.writeTo(roh);
+        return new MimeMessage(session, new ByteArrayInputStream(roh.toByteArray()));
+    }
+}

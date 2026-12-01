@@ -34,6 +34,8 @@ import org.example.kalkulationsprogramm.service.ContactService;
 import org.example.kalkulationsprogramm.service.DateiSpeicherService;
 import org.example.kalkulationsprogramm.service.EmailAutoAssignmentService;
 import org.example.kalkulationsprogramm.service.EmailImportService;
+import org.example.kalkulationsprogramm.service.EmailNachlaeufe;
+import org.example.kalkulationsprogramm.service.EmailServerLoeschung;
 import org.example.kalkulationsprogramm.service.EmailLieferantVerknuepfungService;
 import org.example.kalkulationsprogramm.service.EmailThreadService;
 import org.example.kalkulationsprogramm.service.InquiryDetectionService;
@@ -81,6 +83,8 @@ public class UnifiedEmailController {
     private final KundeRepository kundeRepository;
     private final EmailAutoAssignmentService emailAutoAssignmentService;
     private final EmailImportService emailImportService;
+    private final EmailNachlaeufe emailNachlaeufe;
+    private final EmailServerLoeschung emailServerLoeschung;
     private final org.example.kalkulationsprogramm.service.EmailAttachmentProcessingService emailAttachmentProcessingService;
     private final SpamFilterService spamFilterService;
     private final InquiryDetectionService inquiryDetectionService;
@@ -446,7 +450,7 @@ public class UnifiedEmailController {
         int deleted = 0;
         for (Email e : existingEmails) {
             try {
-                emailImportService.deleteEmailFromServer(e);
+                emailServerLoeschung.deleteEmailFromServer(e);
             } catch (Exception ex) {
                 log.warn("[BlockSender] Server-Löschung für Email {} fehlgeschlagen: {}",
                         e.getId(), ex.getMessage());
@@ -935,7 +939,7 @@ public class UnifiedEmailController {
     @PostMapping("/admin/backfill-attachment-filenames")
     public ResponseEntity<Map<String, Object>> backfillAttachmentFilenames() {
         log.info("Backfill attachment filenames gestartet");
-        int updated = emailImportService.backfillAttachmentFilenames();
+        int updated = emailNachlaeufe.backfillAttachmentFilenames();
         return ResponseEntity.ok(Map.of(
                 "status", "ok",
                 "updated", updated
@@ -1055,7 +1059,7 @@ public class UnifiedEmailController {
         // Hard delete
         // Optional: Löschen vom Mailserver hier triggern
         try {
-            emailImportService.deleteEmailFromServer(email);
+            emailServerLoeschung.deleteEmailFromServer(email);
         } catch (Exception e) {
             log.error("Fehler beim Löschen vom Mailserver: {}", e.getMessage());
             // Wir machen weiter mit DB-Löschung
@@ -1446,7 +1450,7 @@ public class UnifiedEmailController {
      */
     @PostMapping("/backfill-parents")
     public ResponseEntity<Map<String, Object>> backfillParentEmails() {
-        int updated = emailImportService.backfillParentEmails();
+        int updated = emailNachlaeufe.backfillParentEmails();
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "updatedCount", updated,
@@ -1462,7 +1466,7 @@ public class UnifiedEmailController {
     @PostMapping("/admin/rebuild-threads")
     public ResponseEntity<org.example.kalkulationsprogramm.dto.Email.RebuildEmailThreadsResultDto> rebuildThreads(
             @RequestParam(value = "probelauf", defaultValue = "true") boolean probelauf) {
-        return ResponseEntity.ok(emailImportService.bereinigeThreadVerknuepfungen(probelauf));
+        return ResponseEntity.ok(emailNachlaeufe.bereinigeThreadVerknuepfungen(probelauf));
     }
 
     /**
@@ -1470,7 +1474,7 @@ public class UnifiedEmailController {
      */
     @PostMapping("/scan-steuerberater")
     public ResponseEntity<Map<String, Object>> scanSteuerberaterRetroactive() {
-        int processed = emailImportService.backfillSteuerberaterEmails();
+        int processed = emailNachlaeufe.backfillSteuerberaterEmails();
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "processedCount", processed,
