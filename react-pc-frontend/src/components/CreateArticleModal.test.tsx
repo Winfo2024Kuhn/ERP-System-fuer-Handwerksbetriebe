@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CreateArticleModal, type ArtikelVorbelegung } from './CreateArticleModal';
 import { ToastProvider } from './ui/toast';
+import { naechstesBild } from '../test/naechstesBild';
 
 /** Dummy-Lieferant und -Werkstoff (DSGVO: keine echten Firmen). */
 const lieferanten = { lieferanten: [{ id: 5, lieferantenname: 'Muster Stahlhandel' }] };
@@ -114,6 +115,7 @@ describe('CreateArticleModal', () => {
         await screen.findByText('A-004143 · wird automatisch vergeben');
 
         await user.click(screen.getByRole('button', { name: 'Eigene Nummer' }));
+        await naechstesBild();
         const feld = screen.getByLabelText('Artikel-Nr.');
         expect(feld).toHaveValue('A-004143');
 

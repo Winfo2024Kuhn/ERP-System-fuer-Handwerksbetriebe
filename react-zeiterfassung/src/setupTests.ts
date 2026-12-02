@@ -1,5 +1,13 @@
 import '@testing-library/jest-dom/vitest';
 
+// jsdom berechnet seit Version 31 CSS-Animationen (animation-name), spielt sie
+// aber nie ab: `animationend` kommt nicht. Radix Presence (unter vaul) wartet
+// darauf, ein geschlossenes Bottom-Sheet bliebe für immer im DOM und die Seite
+// darunter aria-hidden. Im Browser laufen die Animationen normal.
+const ohneAnimationen = document.createElement('style');
+ohneAnimationen.textContent = '*, *::before, *::after { animation: none !important; transition: none !important; }';
+document.head.appendChild(ohneAnimationen);
+
 // Mock window.matchMedia
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
