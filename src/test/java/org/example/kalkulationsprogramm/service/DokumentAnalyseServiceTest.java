@@ -1749,16 +1749,20 @@ class DokumentAnalyseServiceTest {
         }
 
         @Test
-        @org.junit.jupiter.api.DisplayName("bindeAnDokument: KI erkennt Zahlung -> bereits gezahlt wird gesetzt")
-        void bindeAnDokumentUebernimmtErkannteZahlung() {
+        @org.junit.jupiter.api.DisplayName("bindeAnDokument: Haken von Hand raus, Neu-Analyse erkennt Zahlung -> Rechnung bleibt offen")
+        void bindeAnDokumentAendertZahlstatusNicht() {
             LieferantDokument dokument = musterDokument(614L);
             LieferantGeschaeftsdokument vorhanden = vorhandeneDaten(dokument);
+            vorhanden.setzeBezahltVonHand(false);
             LieferantGeschaeftsdokument neu = new LieferantGeschaeftsdokument();
             neu.setBereitsGezahlt(true);
+            neu.setBezahlt(true);
 
             DokumentAnalyseService.bindeAnDokument(dokument, neu);
 
-            assertThat(vorhanden.getBereitsGezahlt()).isTrue();
+            assertThat(vorhanden.getBezahlt()).isFalse();
+            assertThat(vorhanden.getBereitsGezahlt()).isFalse();
+            assertThat(vorhanden.getBezahltAm()).isNull();
         }
 
         @org.junit.jupiter.params.ParameterizedTest

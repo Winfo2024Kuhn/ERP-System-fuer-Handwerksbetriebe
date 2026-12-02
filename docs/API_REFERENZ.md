@@ -564,7 +564,7 @@ Löschen (jedes DELETE) nur für Admins.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `PUT` | `/{dokumentId}` | Dokument und Geschäftsdaten ändern (nur mit Bearbeitungssperre, sonst `409`) |
+| `PUT` | `/{dokumentId}` | Dokument und Geschäftsdaten ändern (nur mit Bearbeitungssperre, sonst `409`). Felder mit `null` bleiben unverändert. Mit `geschaeftsdaten.zahlungsangabenVollstaendig: true` werden `zahlungsziel`, `nettoTage`, `skontoTage`, `skontoProzent`, `zahlungsart`, `bezahltAm`, `tatsaechlichGezahlt`, `mitSkonto` und `mwstSatz` 1:1 übernommen – `null` bzw. leerer Text löscht sie (z. B. kein einheitlicher MwSt-Satz). `bezahlt: false` setzt auch `bereitsGezahlt` zurück; `bezahlt: true` ohne Datum → Bezahlt am = heute. |
 | `POST` | `/lieferant/{lieferantId}/reanalyze` | Alle Dokumente eines Lieferanten neu per KI lesen *(nur Admin)* |
 | `GET` | `/{dokumentId}` | Einzelnes Dokument mit Geschäftsdaten und Verknüpfungen |
 | `POST` | `/{dokumentId}/reanalyze` | Ein Dokument neu per KI lesen |
@@ -658,7 +658,7 @@ Belegketten (Bestellung, AB, Lieferschein, Rechnung), Kostenstellen und Projektz
 | `POST` | `/zuordnen` | Rechnung anteilig Projekten zuordnen |
 | `POST` | `/lagerbestellung/{dokId}` | Rechnung als Lagerbestellung markieren (keine Projektzuordnung nötig) |
 | `DELETE` | `/zuordnung/{dokId}` | Projektzuordnungen einer Rechnung aufheben |
-| `GET` | `/zuordnungen/{dokId}` | Zuordnungen eines Dokuments |
+| `GET` | `/zuordnungen/{dokId}` | Zuordnungen eines Dokuments (gleiche Felder wie die Kostenstellen-Liste, u. a. `streckungJahre`, `streckungStartJahr`) |
 | `GET` | `/zuordnungen/kostenstelle/{kostenstelleId}` | Alle Zuordnungen einer Kostenstelle |
 | `GET` | `/kostenstellen/auswertung` | Kostenstellen-Auswertung eines Jahres (optional Monat) mit Vorjahresvergleich |
 

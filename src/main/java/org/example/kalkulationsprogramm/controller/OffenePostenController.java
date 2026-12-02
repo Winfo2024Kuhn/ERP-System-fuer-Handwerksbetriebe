@@ -166,8 +166,8 @@ public class OffenePostenController {
             return ResponseEntity.notFound().build();
         }
 
-        Boolean bezahlt = body.getOrDefault("bezahlt", false);
-        gd.setBezahlt(bezahlt);
+        boolean bezahlt = Boolean.TRUE.equals(body.getOrDefault("bezahlt", false));
+        gd.setzeBezahltVonHand(bezahlt);
 
         if (bezahlt) {
             gd.setBezahltAm(LocalDate.now());

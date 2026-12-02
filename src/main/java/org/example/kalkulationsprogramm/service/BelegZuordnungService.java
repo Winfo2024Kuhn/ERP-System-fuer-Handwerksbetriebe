@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.Set;
@@ -189,8 +190,8 @@ public class BelegZuordnungService {
         if (typ != LieferantDokumentTyp.LIEFERSCHEIN) {
             // Zahlungsangaben nur für Rechnung/Gutschrift – ein Lieferschein ist nie "bezahlt".
             boolean gezahltLautZahlungsart = ZahlungsartMapper.giltAlsBezahlt(beleg.getKiZahlungsart());
-            lgd.setBereitsGezahlt((ergebnis != null && Boolean.TRUE.equals(ergebnis.getBereitsGezahlt()))
-                    || gezahltLautZahlungsart);
+            lgd.markiereAutomatischBezahltWenn((ergebnis != null && Boolean.TRUE.equals(ergebnis.getBereitsGezahlt()))
+                    || gezahltLautZahlungsart, LocalDate.now());
         }
         if (ergebnis != null) {
             lgd.setSkontoTage(ergebnis.getSkontoTage());

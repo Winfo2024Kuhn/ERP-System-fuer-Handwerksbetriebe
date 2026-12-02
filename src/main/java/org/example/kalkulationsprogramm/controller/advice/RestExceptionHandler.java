@@ -4,6 +4,7 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import org.example.kalkulationsprogramm.dto.ApiError;
 import org.example.kalkulationsprogramm.exception.FirmenstammdatenUnvollstaendigException;
+import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
 import org.example.kalkulationsprogramm.exception.MietabrechnungValidationException;
 import org.example.kalkulationsprogramm.util.ConstraintErrorDetail;
 import org.example.kalkulationsprogramm.util.ConstraintMessageResolver;
@@ -160,6 +161,19 @@ public class RestExceptionHandler {
                 ex.getDetail()
         );
         return ResponseEntity.status(ex.getStatus()).body(body);
+    }
+
+    /** Ungültige Eingabe (Datum, Textlänge …): 400 mit der deutschen Meldung der Ausnahme. */
+    @ExceptionHandler(UngueltigeEingabeException.class)
+    public ResponseEntity<ApiError> handleUngueltigeEingabe(UngueltigeEingabeException ex) {
+        ApiError body = new ApiError(
+                HttpStatus.BAD_REQUEST.value(),
+                ex.getMessage(),
+                null,
+                List.of(),
+                null
+        );
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
 
     /** Firmenstammdaten unvollständig (z. B. E-Rechnung): 422 mit lesbarer Meldung statt 500. */

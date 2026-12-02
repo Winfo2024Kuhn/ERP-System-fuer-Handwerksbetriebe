@@ -55,6 +55,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @WebMvcTest(LieferantDokumentController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -208,6 +214,245 @@ class LieferantDokumentControllerTest {
                     .andExpect(status().isOk());
 
             verify(analyseService, never()).performRelink(any());
+        }
+
+        @Test
+        @DisplayName("Haken 'Bereits bezahlt' raus: auch automatisch erkanntes 'bereits gezahlt' wird false")
+        void hakenRausSetztBeideFlagsZurueck() throws Exception {
+            LieferantDokument dokument = rechnungMitNummer("RE-001");
+            LieferantGeschaeftsdokument gd = dokument.getGeschaeftsdaten();
+            gd.setBezahlt(true);
+            gd.setBereitsGezahlt(true);
+
+            mockMvc.perform(put("/api/lieferant-dokumente/1")
+                            .principal(testAuth())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"geschaeftsdaten\": {\"dokumentNummer\": \"RE-001\", \"bezahlt\": false}}"))
+                    .andExpect(status().isOk());
+
+            assertThat(gd.getBezahlt()).isFalse();
+            assertThat(gd.getBereitsGezahlt()).isFalse();
+        }
+
+        @Test
+        @DisplayName("Haken 'Bereits bezahlt' rein: automatisch erkanntes 'bereits gezahlt' bleibt")
+        void hakenReinLaesstBereitsGezahltUnveraendert() throws Exception {
+            LieferantDokument dokument = rechnungMitNummer("RE-001");
+            LieferantGeschaeftsdokument gd = dokument.getGeschaeftsdaten();
+            gd.setBezahlt(true);
+            gd.setBereitsGezahlt(true);
+
+            mockMvc.perform(put("/api/lieferant-dokumente/1")
+                            .principal(testAuth())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"geschaeftsdaten\": {\"dokumentNummer\": \"RE-001\", \"bezahlt\": true}}"))
+                    .andExpect(status().isOk());
+
+            assertThat(gd.getBezahlt()).isTrue();
+            assertThat(gd.getBereitsGezahlt()).isTrue();
+        }
+
+        private LieferantGeschaeftsdokument mitZahlungsangaben() {
+            LieferantGeschaeftsdokument gd = rechnungMitNummer("RE-001").getGeschaeftsdaten();
+            gd.setZahlungsziel(LocalDate.of(2026, 12, 24));
+            gd.setNettoTage(30);
+            gd.setSkontoTage(8);
+            gd.setSkontoProzent(new BigDecimal("2.00"));
+            gd.setZahlungsart("UEBERWEISUNG");
+            gd.setBezahltAm(LocalDate.of(2026, 11, 30));
+            gd.setTatsaechlichGezahlt(new BigDecimal("116.62"));
+            gd.setMitSkonto(true);
+            gd.setMwstSatz(new BigDecimal("0.19"));
+            return gd;
+        }
+
+        @Test
+        @DisplayName("zahlungsangabenVollstaendig=true: leere Felder löschen die Zahlungsangaben")
+        void vollstaendigeZahlungsangabenLeerenFelder() throws Exception {
+            LieferantGeschaeftsdokument gd = mitZahlungsangaben();
+
+            String body = """
+                    {"geschaeftsdaten": {
+                        "dokumentNummer": "RE-001",
+                        "zahlungsangabenVollstaendig": true,
+                        "zahlungsziel": "",
+                        "nettoTage": null,
+                        "skontoTage": null,
+                        "skontoProzent": null,
+                        "zahlungsart": "",
+                        "bezahltAm": null,
+                        "tatsaechlichGezahlt": null,
+                        "mitSkonto": null,
+                        "mwstSatz": null
+                    }}
+                    """;
+            mockMvc.perform(put("/api/lieferant-dokumente/1")
+                            .principal(testAuth())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isOk());
+
+            assertThat(gd.getZahlungsziel()).isNull();
+            assertThat(gd.getNettoTage()).isNull();
+            assertThat(gd.getSkontoTage()).isNull();
+            assertThat(gd.getSkontoProzent()).isNull();
+            assertThat(gd.getZahlungsart()).isNull();
+            assertThat(gd.getBezahltAm()).isNull();
+            assertThat(gd.getTatsaechlichGezahlt()).isNull();
+            assertThat(gd.getMitSkonto()).isFalse();
+            // Gemischte Steuersätze: kein einheitlicher Satz
+            assertThat(gd.getMwstSatz()).isNull();
+        }
+
+        @Test
+        @DisplayName("zahlungsangabenVollstaendig=true: gesetzte Werte werden 1:1 übernommen")
+        void vollstaendigeZahlungsangabenUebernehmenWerte() throws Exception {
+            LieferantGeschaeftsdokument gd = mitZahlungsangaben();
+
+            String body = """
+                    {"geschaeftsdaten": {
+                        "zahlungsangabenVollstaendig": true,
+                        "zahlungsziel": "2027-01-15",
+                        "nettoTage": 14,
+                        "skontoTage": 7,
+                        "skontoProzent": 3.0,
+                        "zahlungsart": "SEPA_LASTSCHRIFT",
+                        "bezahlt": true,
+                        "bezahltAm": "2026-12-01",
+                        "tatsaechlichGezahlt": 100.5,
+                        "mitSkonto": false,
+                        "mwstSatz": 0.07
+                    }}
+                    """;
+            mockMvc.perform(put("/api/lieferant-dokumente/1")
+                            .principal(testAuth())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isOk());
+
+            assertThat(gd.getZahlungsziel()).isEqualTo(LocalDate.of(2027, 1, 15));
+            assertThat(gd.getNettoTage()).isEqualTo(14);
+            assertThat(gd.getSkontoTage()).isEqualTo(7);
+            assertThat(gd.getSkontoProzent()).isEqualByComparingTo("3.0");
+            assertThat(gd.getZahlungsart()).isEqualTo("SEPA_LASTSCHRIFT");
+            assertThat(gd.getBezahlt()).isTrue();
+            assertThat(gd.getBezahltAm()).isEqualTo(LocalDate.of(2026, 12, 1));
+            assertThat(gd.getTatsaechlichGezahlt()).isEqualByComparingTo("100.5");
+            assertThat(gd.getMitSkonto()).isFalse();
+            assertThat(gd.getMwstSatz()).isEqualByComparingTo("0.07");
+        }
+
+        @Test
+        @DisplayName("zahlungsangabenVollstaendig=true + bezahlt ohne Datum: bezahltAm = heute")
+        void vollstaendigBezahltOhneDatumNimmtHeute() throws Exception {
+            LieferantGeschaeftsdokument gd = rechnungMitNummer("RE-001").getGeschaeftsdaten();
+
+            mockMvc.perform(put("/api/lieferant-dokumente/1")
+                            .principal(testAuth())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"geschaeftsdaten\": {\"zahlungsangabenVollstaendig\": true, \"bezahlt\": true, \"bezahltAm\": null}}"))
+                    .andExpect(status().isOk());
+
+            assertThat(gd.getBezahlt()).isTrue();
+            assertThat(gd.getBezahltAm()).isEqualTo(LocalDate.now());
+        }
+
+        @Test
+        @DisplayName("Ohne zahlungsangabenVollstaendig: null lässt die Zahlungsangaben unverändert")
+        void ohneFlagBleibenZahlungsangabenStehen() throws Exception {
+            LieferantGeschaeftsdokument gd = mitZahlungsangaben();
+
+            String body = """
+                    {"geschaeftsdaten": {
+                        "dokumentNummer": "RE-001",
+                        "zahlungsziel": "",
+                        "nettoTage": null,
+                        "skontoTage": null,
+                        "skontoProzent": null,
+                        "zahlungsart": null,
+                        "bezahltAm": "",
+                        "tatsaechlichGezahlt": null,
+                        "mitSkonto": null,
+                        "mwstSatz": null
+                    }}
+                    """;
+            mockMvc.perform(put("/api/lieferant-dokumente/1")
+                            .principal(testAuth())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isOk());
+
+            assertThat(gd.getZahlungsziel()).isEqualTo(LocalDate.of(2026, 12, 24));
+            assertThat(gd.getNettoTage()).isEqualTo(30);
+            assertThat(gd.getSkontoTage()).isEqualTo(8);
+            assertThat(gd.getSkontoProzent()).isEqualByComparingTo("2.00");
+            assertThat(gd.getZahlungsart()).isEqualTo("UEBERWEISUNG");
+            assertThat(gd.getBezahltAm()).isEqualTo(LocalDate.of(2026, 11, 30));
+            assertThat(gd.getTatsaechlichGezahlt()).isEqualByComparingTo("116.62");
+            assertThat(gd.getMitSkonto()).isTrue();
+            assertThat(gd.getMwstSatz()).isEqualByComparingTo("0.19");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"zahlungsziel", "bezahltAm", "dokumentDatum", "liefertermin"})
+        @DisplayName("Ungültiges Datum gibt 400 mit deutscher Meldung statt 500")
+        void ungueltigesDatumGibt400(String feld) throws Exception {
+            rechnungMitNummer("RE-001");
+
+            mockMvc.perform(put("/api/lieferant-dokumente/1")
+                            .principal(testAuth())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"geschaeftsdaten\": {\"" + feld + "\": \"kaputt\", \"zahlungsangabenVollstaendig\": true}}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value(containsString("kein gültiges Datum")));
+
+            verify(geschaeftsdokumentRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Zahlungsart über 50 Zeichen gibt 400")
+        void zuLangeZahlungsartGibt400() throws Exception {
+            rechnungMitNummer("RE-001");
+
+            mockMvc.perform(put("/api/lieferant-dokumente/1")
+                            .principal(testAuth())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"geschaeftsdaten\": {\"zahlungsart\": \"" + "X".repeat(51) + "\"}}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value(containsString("höchstens 50 Zeichen")));
+        }
+
+        @Test
+        @DisplayName("Überlange Eingabe (> 10.000 Zeichen) gibt 400")
+        void ueberlangeEingabeGibt400() throws Exception {
+            rechnungMitNummer("RE-001");
+
+            mockMvc.perform(put("/api/lieferant-dokumente/1")
+                            .principal(testAuth())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"geschaeftsdaten\": {\"zahlungsangabenVollstaendig\": true, \"dokumentNummer\": \""
+                                    + "A".repeat(10_001) + "\"}}"))
+                    .andExpect(status().isBadRequest());
+
+            verify(geschaeftsdokumentRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("XSS- und SQL-Text in der Zahlungsart wird nur als Text gespeichert")
+        void xssUndSqlInZahlungsartBleibtText() throws Exception {
+            LieferantGeschaeftsdokument gd = rechnungMitNummer("RE-001").getGeschaeftsdaten();
+
+            mockMvc.perform(put("/api/lieferant-dokumente/1")
+                            .principal(testAuth())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"geschaeftsdaten\": {\"zahlungsangabenVollstaendig\": true, "
+                                    + "\"zahlungsart\": \"<script>alert(1)</script>\", "
+                                    + "\"referenzNummer\": \"'; DROP TABLE x; --\"}}"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
+
+            assertThat(gd.getZahlungsart()).isEqualTo("<script>alert(1)</script>");
+            assertThat(gd.getReferenzNummer()).isEqualTo("'; DROP TABLE x; --");
         }
 
         @Test

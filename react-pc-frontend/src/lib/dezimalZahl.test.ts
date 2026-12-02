@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBetrag, formatEur, parseDecimal } from './dezimalZahl';
+import { formatBetrag, formatEur, parseDecimal, rundeAufCent } from './dezimalZahl';
 
 /**
  * Tests fuer das tolerante Lesen getippter Zahlen und die Euro-Anzeige.
@@ -78,5 +78,14 @@ describe('formatBetrag', () => {
         expect(formatBetrag(0)).toBe('0,00');
         expect(formatBetrag(1234.5)).toBe('1.234,50');
         expect(formatBetrag(-50)).toBe('-50,00');
+    });
+});
+
+describe('rundeAufCent', () => {
+    it('rundet kaufmännisch auf Cent, auch negative Beträge symmetrisch', () => {
+        expect(rundeAufCent(1.005)).toBe(1.01);
+        expect(rundeAufCent(6.385)).toBe(6.39);
+        expect(rundeAufCent(-2.345)).toBe(-2.35);
+        expect(rundeAufCent(29.51)).toBe(29.51);
     });
 });

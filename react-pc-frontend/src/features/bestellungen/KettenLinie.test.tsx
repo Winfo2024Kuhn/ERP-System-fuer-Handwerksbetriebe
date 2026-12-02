@@ -275,4 +275,19 @@ describe('KettenLinie', () => {
             expect(screen.queryByRole('button', { name: /Positionen von Sonstiges/ })).not.toBeInTheDocument();
         });
     });
+
+    it('zeigt mit onBearbeiten je Beleg einen Stift, der nur dieses Dokument öffnet', async () => {
+        const onBearbeiten = vi.fn();
+        const { onOpenPdf } = zeige({ onBearbeiten });
+
+        await userEvent.click(screen.getByRole('button', { name: 'Lieferschein LS-2 bearbeiten' }));
+
+        expect(onBearbeiten).toHaveBeenCalledWith(expect.objectContaining({ id: 3 }));
+        expect(onOpenPdf).not.toHaveBeenCalled();
+    });
+
+    it('zeigt ohne onBearbeiten keinen Stift', () => {
+        zeige();
+        expect(screen.queryByRole('button', { name: /bearbeiten$/ })).not.toBeInTheDocument();
+    });
 });

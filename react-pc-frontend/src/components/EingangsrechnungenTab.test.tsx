@@ -164,3 +164,36 @@ describe('EingangsrechnungenTab – Fehler beim Speichern und Laden', () => {
         expect(listenAbrufe(fetchMock)).toBe(2);
     });
 });
+
+describe('EingangsrechnungenTab – automatisch erkannt bezahlt', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('zeigt die Zahlungsart auch dann, wenn die Rechnung schon als bezahlt gilt', async () => {
+        // Seit der Vereinheitlichung ist bei bereitsGezahlt immer auch bezahlt gesetzt.
+        const automatischBezahlt = { ...rechnung, bezahlt: true, bereitsGezahlt: true, zahlungsart: 'SEPA_LASTSCHRIFT' };
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([automatischBezahlt]))));
+        renderTab();
+
+        const badge = await screen.findByText('SEPA-Lastschrift');
+        expect(badge).toHaveAttribute('title', 'Beim Eingang als bezahlt markiert');
+    });
+
+    it('zeigt „Automatisch bezahlt“, wenn keine Zahlungsart erkannt wurde', async () => {
+        const ohneArt = { ...rechnung, bezahlt: true, bereitsGezahlt: true, zahlungsart: null };
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([ohneArt]))));
+        renderTab();
+
+        expect(await screen.findByText('Automatisch bezahlt')).toBeInTheDocument();
+    });
+
+    it('zeigt kein Zahlungsart-Schild bei von Hand bezahlten Rechnungen', async () => {
+        const vonHand = { ...rechnung, bezahlt: true, bereitsGezahlt: false, zahlungsart: 'UEBERWEISUNG' };
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([vonHand]))));
+        renderTab();
+
+        expect(await screen.findByText('RE-1001')).toBeInTheDocument();
+        expect(screen.queryByText('Überweisung')).not.toBeInTheDocument();
+    });
+});

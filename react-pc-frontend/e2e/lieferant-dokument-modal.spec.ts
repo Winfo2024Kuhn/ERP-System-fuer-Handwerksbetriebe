@@ -1,6 +1,7 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
+import { stubbeDokumentZuordnung } from './hilfen/api';
 
 /**
  * End-to-End-Test fuer LieferantDokumentModal auf dem neuen, verallgemeinerten
@@ -92,6 +93,8 @@ async function stubbeLieferantApi(page: Page, acquireVerhalten: AcquireVerhalten
         }
         return route.fulfill({ status: 404, body: '' });
     });
+
+    await stubbeDokumentZuordnung(page, DOKUMENT_ID);
 
     await page.route(`**/api/datensatz-locks/EINGANG/${DOKUMENT_ID}/acquire`, route => {
         if (acquireVerhalten === 'frei') return json(route, lockDto());
@@ -255,7 +258,7 @@ test.describe('LieferantDokumentModal - Sperr-Fundament', () => {
         await expect(speichern).toBeEnabled();
         await speichern.click();
 
-        await expect(page.getByTestId('toast-container')).toContainText('Speichern fehlgeschlagen');
+        await expect(page.getByTestId('toast-container')).toContainText('Das Dokument konnte nicht gespeichert werden.');
 
         const abbrechen = dialog(page).getByRole('button', { name: 'Abbrechen' });
         await erwarteTreffer(page, abbrechen, 'Abbrechen');
@@ -265,69 +268,98 @@ test.describe('LieferantDokumentModal - Sperr-Fundament', () => {
     });
 });
 
-// Issue #266 Punkt 2: „Zuordnen“ im Warnband „Kein Projekt zugeordnet“ war ohne Funktion.
-test.describe('LieferantDokumentModal - Zuordnen', () => {
-    test('öffnet die Projekt-Zuordnung, speichert und blendet das Warnband aus', async ({ page }, testInfo) => {
+// Nutzerwunsch 02.12.2026: Stift an jeder Karte, jede Angabe genau einmal, Zuordnung im selben Dialog.
+test.describe('LieferantDokumentModal - Bearbeiten mit dem Stift', () => {
+    test('Stift → Satz → ein Betrag → Tage → Kostenstelle → ein Speichern schickt Angaben und Zuordnung', async ({ page }, testInfo) => {
         await stubbeLieferantApi(page, 'frei');
         const zuordnungen: unknown[] = [];
         await page.route('**/api/bestellungen-uebersicht/**', route => {
             const request = route.request();
             const pfad = new URL(request.url()).pathname;
-            if (pfad === `/api/bestellungen-uebersicht/geschaeftsdaten/${DOKUMENT_ID}`) {
-                return json(route, {
-                    id: DOKUMENT_ID, dokumentNummer: 'RE-2026-100', dokumentDatum: '2026-08-01',
-                    betragNetto: 100, betragBrutto: 119, mwstSatz: 0.19, lieferantName: 'Musterbedarf Baustoffe GmbH',
-                });
-            }
             if (pfad === '/api/bestellungen-uebersicht/zuordnen' && request.method() === 'POST') {
                 zuordnungen.push(request.postDataJSON());
-                return json(route, { success: true, message: 'Erfolgreich 1 Zuordnung(en) gespeichert', zuordnungen: 1 });
+                return json(route, { success: true });
             }
             if (pfad === `/api/bestellungen-uebersicht/zuordnungen/${DOKUMENT_ID}`) return json(route, []);
-            if (pfad === `/api/bestellungen-uebersicht/positionen/${DOKUMENT_ID}`) {
-                return json(route, {
-                    geschaeftsdokumentId: DOKUMENT_ID, dokumentTyp: 'RECHNUNG', auslesbar: true, betragNetto: 100, betragBrutto: 119,
-                    summePositionen: 0, abweichung: 0, abweichungAuffaellig: false, nachPositionenAufgeteilt: false, positionen: [],
-                });
+            if (pfad === '/api/bestellungen-uebersicht/kostenstellen') {
+                return json(route, [{ id: 3, bezeichnung: 'Fuhrpark', typ: 'GEMEINKOSTEN', aktiv: true }]);
             }
             return route.fulfill({ status: 404, body: '' });
         });
-        await page.route('**/api/projekte/simple**', route => json(route, [
-            { id: 30, bauvorhaben: 'Garage Musterweg', auftragsnummer: 'A-2026-030', kunde: 'Max Mustermann', abgeschlossen: false },
-        ]));
-        // Nach dem Zuordnen lädt der Reiter seine Liste still neu (ohne das Fenster zu schließen).
+        const gespeichert: Array<{ geschaeftsdaten: Record<string, unknown> }> = [];
+        await page.route(`**/api/lieferant-dokumente/${DOKUMENT_ID}`, route => {
+            if (route.request().method() !== 'PUT') return route.fulfill({ status: 404, body: '' });
+            gespeichert.push(route.request().postDataJSON());
+            return json(route, DUMMY_DOKUMENT);
+        });
         let listeNeuGeladen = 0;
         await page.route(`**/api/lieferanten/${LIEFERANT_ID}/dokumente`, route => {
             listeNeuGeladen++;
-            return json(route, [{ ...DUMMY_DOKUMENT, projektAnteile: [{ id: 1, projektId: 30, projektName: 'Garage Musterweg', prozent: 100 }] }]);
+            return json(route, [{ ...DUMMY_DOKUMENT, projektAnteile: [{ id: 1, kostenstelleId: 3, kostenstelleName: 'Fuhrpark', prozent: 100, berechneterBetrag: 30.17 }] }]);
         });
+
+        await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente`);
+        await page.getByRole('button', { name: 'Rechnung RE-2026-100 bearbeiten' }).click();
+        await expect(dialog(page)).toBeVisible();
+        await expect(dialog(page).getByRole('button', { name: 'Fertig' })).toBeVisible();
+
+        await dialog(page).getByRole('radio', { name: '19 %' }).click();
+        const betrag = dialog(page).getByRole('textbox', { name: 'Betrag brutto' });
+        await betrag.fill('35,90');
+        await expect(dialog(page).getByText('= 30,17 € netto · 5,73 € MwSt')).toBeVisible();
+        await dialog(page).getByRole('textbox', { name: 'Zahlbar in Tagen' }).fill('30');
+        await expect(dialog(page).getByText('bis 31.08.2026')).toBeVisible();
+
+        await dialog(page).getByRole('button', { name: 'Kostenstelle' }).click();
+        await page.getByRole('button', { name: /Fuhrpark/ }).click();
+        await expect(dialog(page).getByText('100 % · 30,17 €')).toBeVisible();
+        await dialog(page).getByRole('heading', { name: 'Zuordnung' }).scrollIntoViewIfNeeded();
+        await designPruefung(page, testInfo, 'lieferant-modal-bearbeiten-formular', {
+            primaerAktion: dialog(page).getByRole('button', { name: 'Speichern' }),
+        });
+
+        await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+
+        await expect(dialog(page)).toBeHidden();
+        expect(gespeichert).toHaveLength(1);
+        expect(gespeichert[0].geschaeftsdaten).toMatchObject({
+            betragNetto: 30.17, betragBrutto: 35.9, mwstSatz: 0.19, nettoTage: 30, zahlungsziel: '2026-08-31', zahlungsangabenVollstaendig: true,
+        });
+        expect(zuordnungen).toEqual([{ geschaeftsdokumentId: DOKUMENT_ID, projektAnteile: [expect.objectContaining({ kostenstelleId: 3, prozentanteil: 100 })] }]);
+        await expect.poll(() => listeNeuGeladen).toBeGreaterThan(0);
+        await expect(page.getByText('100 % · 30,17 €')).toBeVisible();
+        await designPruefung(page, testInfo, 'lieferant-karte-mit-stift');
+    });
+});
+
+test.describe('LieferantDokumentModal - Bezahlt', () => {
+    test('automatisch bezahlt: Hinweis mit Zahlungsart, Info erklärt die Offenen Posten, Haken raus blendet den Hinweis aus', async ({ page }, testInfo) => {
+        await stubbeLieferantApi(page, 'frei');
+        const bezahltesDokument = {
+            ...DUMMY_DOKUMENT,
+            geschaeftsdaten: { ...DUMMY_DOKUMENT.geschaeftsdaten, bezahlt: true, bereitsGezahlt: true, zahlungsart: 'SEPA_LASTSCHRIFT' },
+        };
+        await page.route(url => url.pathname === `/api/lieferanten/${LIEFERANT_ID}`,
+            route => json(route, { ...DUMMY_LIEFERANT, dokumente: [bezahltesDokument] }));
+        await page.route(url => url.pathname === `/api/lieferanten/${LIEFERANT_ID}/dokumente`,
+            route => json(route, [bezahltesDokument]));
         await oeffneDokumentModal(page);
 
-        await expect(dialog(page).getByText('Kein Projekt zugeordnet')).toBeVisible();
-        await dialog(page).getByRole('button', { name: 'Zuordnen' }).click();
+        const hinweis = dialog(page).getByText('Beim Eingang als bezahlt markiert (Zahlungsart: SEPA-Lastschrift)');
+        await expect(hinweis).toBeVisible();
+        await hinweis.scrollIntoViewIfNeeded();
 
-        const zuordnung = page.getByRole('dialog', { name: 'Rechnung RE-2026-100' });
-        await expect(zuordnung).toBeVisible();
-        // Der Zuordnungs-Dialog liegt sichtbar ÜBER dem Bearbeiten-Fenster: Die Mitte seines
-        // Kopfes gehört zu ihm und nicht zum Fenster darunter.
-        const kopf = (await zuordnung.getByRole('heading', { name: 'Rechnung RE-2026-100' }).boundingBox())!;
-        const obenAuf = await page.evaluate(
-            ({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="dialog"]')?.getAttribute('aria-labelledby') ?? null,
-            { x: kopf.x + kopf.width / 2, y: kopf.y + kopf.height / 2 },
-        );
-        expect(obenAuf).toBe(await zuordnung.getAttribute('aria-labelledby'));
-        await designPruefung(page, testInfo, 'lieferant-modal-zuordnen-offen');
+        await dialog(page).getByRole('button', { name: 'Mehr zu: Bereits bezahlt' }).click();
+        const info = page.getByRole('dialog', { name: 'Bereits bezahlt' });
+        await expect(info).toContainText('erscheint die Rechnung wieder in den Offenen Posten');
+        await designPruefung(page, testInfo, 'lieferant-modal-bezahlt-info');
 
-        await zuordnung.getByRole('button', { name: /Projekt hinzufügen/ }).click();
-        await page.getByRole('button', { name: /Garage Musterweg/ }).click();
-        await zuordnung.getByRole('button', { name: /Zuordnen & Abschließen/ }).click();
-
-        await expect(zuordnung).toBeHidden();
-        await expect(dialog(page).getByText('Kein Projekt zugeordnet')).toBeHidden();
-        // Das Bearbeiten-Fenster bleibt offen, die Liste dahinter ist aktualisiert.
+        await page.keyboard.press('Escape');
+        await expect(info).toBeHidden();
         await expect(dialog(page)).toBeVisible();
-        await expect.poll(() => listeNeuGeladen).toBeGreaterThan(0);
-        expect(zuordnungen).toHaveLength(1);
-        expect(zuordnungen[0]).toMatchObject({ geschaeftsdokumentId: DOKUMENT_ID, projektAnteile: [{ projektId: 30 }] });
+        await designPruefung(page, testInfo, 'lieferant-modal-bezahlt-hinweis');
+
+        await dialog(page).getByRole('checkbox', { name: 'Bereits bezahlt' }).uncheck();
+        await expect(hinweis).toBeHidden();
     });
 });

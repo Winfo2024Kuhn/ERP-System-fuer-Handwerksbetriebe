@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import LieferantDokumenteTab, { POSITIONSSUCHE_FEHLER_TEXT } from './LieferantDokumenteTab';
+import LieferantDokumenteTab from './LieferantDokumenteTab';
+import { POSITIONSSUCHE_FEHLER_TEXT } from '../features/lieferanten/dokumente/usePositionssuche';
 import { ToastProvider } from './ui/toast';
 import { ConfirmProvider } from './ui/confirm-dialog';
 import type { LieferantDokument, LieferantDokumentTyp } from '../types';
@@ -348,7 +349,7 @@ describe('LieferantDokumenteTab – Kette als gerade Linie', () => {
         expect(within(liste).getByText('Ref: REF-77')).toBeInTheDocument();
         expect(within(liste).getByText('Max Mustermann')).toBeInTheDocument();
 
-        await userEvent.click(within(liste).getByRole('button', { name: /^Lieferschein LS-2/ }));
+        await userEvent.click(within(liste).getByRole('button', { name: /^Lieferschein LS-2 \d/ }));
         expect(await screen.findByRole('dialog', { name: 'Dokument bearbeiten' })).toBeInTheDocument();
     });
 });
@@ -406,5 +407,46 @@ describe('LieferantDokumenteTab – Beleg löschen und Ausgeblendet', () => {
         expect(screen.getAllByText('Ausgeblendet')).toHaveLength(1);
         await user.click(screen.getByRole('button', { name: /Ausgeblendet/ }));
         expect(await screen.findByText(/als erledigt ausgeblendet/)).toBeInTheDocument();
+    });
+});
+
+describe('LieferantDokumenteTab – Stift „Bearbeiten“ und Zuordnung auf der Karte', () => {
+    beforeEach(() => {
+        globalThis.fetch = vi.fn(() => Promise.resolve(antwort([]))) as unknown as typeof fetch;
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    const zugeordnet = (): LieferantDokument => ({
+        ...dokument(8, 'RECHNUNG', '0008882419'),
+        geschaeftsdaten: { dokumentNummer: '0008882419', dokumentDatum: '2026-09-02', betragNetto: 29.51, betragBrutto: 35.9 },
+        projektAnteile: [{ id: 1, kostenstelleId: 3, kostenstelleName: 'Fuhrpark', prozent: 100, berechneterBetrag: 29.51 }] as unknown as LieferantDokument['projektAnteile'],
+    });
+
+    it('öffnet über den Stift den Dialog „Dokument bearbeiten“', async () => {
+        const user = userEvent.setup();
+        rendere([zugeordnet()]);
+
+        await user.click(screen.getByRole('button', { name: 'Rechnung 0008882419 bearbeiten' }));
+
+        expect(await screen.findByRole('dialog', { name: 'Dokument bearbeiten' })).toBeInTheDocument();
+    });
+
+    it('zeigt die Zuordnung nur an, ohne eigenen Bearbeiten-Link', () => {
+        rendere([zugeordnet()]);
+
+        expect(screen.getByText('Fuhrpark')).toBeInTheDocument();
+        expect(screen.getByText('100 % · 29,51 €')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Bearbeiten' })).not.toBeInTheDocument();
+    });
+
+    it('bietet den Stift auch an jedem Beleg einer Dokumentenkette', async () => {
+        const user = userEvent.setup();
+        const ls = { ...dokument(20, 'LIEFERSCHEIN', 'LS-20') };
+        const re = { ...dokument(21, 'RECHNUNG', 'RE-21'), verknuepfteDokumente: [{ id: 20, typ: 'LIEFERSCHEIN' as const }] };
+        rendere([ls, re]);
+
+        await user.click(screen.getByRole('button', { name: 'Lieferschein LS-20 bearbeiten' }));
+
+        expect(await screen.findByRole('dialog', { name: 'Dokument bearbeiten' })).toBeInTheDocument();
     });
 });
