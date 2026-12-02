@@ -64,11 +64,13 @@ export interface BerichtAbschlussProps {
     alleGewaehlt: boolean;
     /**
      * Ein PDF wurde erzeugt – kommt in „Zuletzt erstellt“. Liefert die Adresse
-     * (`blob:`), über die es heruntergeladen wird; die Seite gibt sie später frei.
+     * (`blob:`), unter der der PDF-Betrachter es zeigt; die Seite gibt sie später frei.
      */
     onPdfErstellt: (pdf: GeladenesPdf, titel: string) => string;
     /** Der „Zurück“-Knopf, damit jeder Abschluss ihn in seine Fußleiste setzt. */
     zurueck: ReactNode;
+    /** Heute als ISO-Datum in lokaler Zeit (einmal im Assistenten ermittelt). */
+    heute: string;
 }
 
 export interface BerichtDefinition {
@@ -82,9 +84,9 @@ export interface BerichtDefinition {
      * Adresse des PDFs zu den Werten und den gewählten Mitarbeitern – für Berichte mit
      * `PdfAbschluss`. Ein eigener Abschluss (z. B. Steuerberater) baut die Adresse selbst.
      */
-    pdfUrl?: (werte: FilterWerte, mitarbeiterIds: number[]) => string;
-    /** Dateiname, falls der Server keinen nennt. */
-    ersatzDateiname: (werte: FilterWerte) => string;
+    pdfUrl?: (werte: FilterWerte, mitarbeiterIds: number[], heute: string) => string;
+    /** Dateiname, falls der Server keinen nennt; `heute` als ISO-Datum in lokaler Zeit. */
+    ersatzDateiname: (werte: FilterWerte, heute: string) => string;
     /** Inhalt des letzten Schritts (Vorschau, Knöpfe). */
     Abschluss: ComponentType<BerichtAbschlussProps>;
 }

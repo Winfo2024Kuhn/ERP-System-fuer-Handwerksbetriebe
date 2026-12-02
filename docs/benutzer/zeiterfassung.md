@@ -92,7 +92,7 @@ Unter **Zeiterfassung → Report Centre**:
 1. „Neuer Bericht“, dann „An Steuerberater schicken“ und „Weiter“.
 2. Monat wählen und die Mitarbeiter anhaken. Mit „Stundenkonto zeigen“ und „Resturlaub zeigen“ kommen diese Spalten dazu. „Weiter“.
 3. Die Vorschau prüfen: je Mitarbeiter eine Zeile mit Tagessoll, Arbeitsstunden, Urlaub, Feiertagen, Krankheit, Fortbildung, auf Wunsch Stundenkonto und Resturlaub (Tage) und ob der Monat abgeschlossen ist. Alle Werte in Stunden, der Resturlaub in Tagen.
-4. „PDF herunterladen“ oder „An Steuerberater senden“. Beim Senden Empfänger und Text prüfen und „Senden“; die Stundenaufstellung hängt als PDF an.
+4. „PDF ansehen“ oder „An Steuerberater senden“. „PDF ansehen“ öffnet die Stundenaufstellung im PDF-Betrachter; dort gibt es „Herunterladen“, „Neuer Tab“ und Drucken. Beim Senden Empfänger und Text prüfen und „Senden“; die Stundenaufstellung hängt als PDF an.
 
 Gesamtstunden stehen absichtlich nicht drin: Es gibt keine Spalte mit den Sollstunden des Monats und keine Summenzeile, weder in der Vorschau noch im PDF. So rechnet das Steuerbüro mit den Stunden je Mitarbeiter und nicht mit einer Gesamtsumme. Vorschau und PDF zeigen dieselben Werte; das PDF hat zusätzlich eine laufende Nummer.
 
@@ -101,3 +101,40 @@ Ob Soll- oder Iststunden übermittelt werden, legt ein Admin unter **Einstellung
 **Anrede in der Mail:** Die Nachricht beginnt mit der Anrede des gewählten Ansprechpartners, z. B. „Sehr geehrte Frau Musterfrau,“. Wer unter „Empfänger“ eine andere Adresse wählt oder eintippt, bekommt die Anrede dazu: Gehört die Adresse einem Ansprechpartner des Steuerberaters, springt die Auswahl „Ansprechpartner“ auf ihn und die Anrede wird persönlich. Gehört sie keinem (z. B. die Haupt-E-Mail der Kanzlei), steht „Sehr geehrte Damen und Herren,“ da. Getauscht wird nur die Anredezeile; was im übrigen Text schon geändert wurde, bleibt stehen. Wurde die Anrede von Hand umgeschrieben oder gelöscht, ändert das Programm sie nicht mehr.
 
 Den Steuerberater mit Ansprechpartnern legt ein Admin unter **Vorlagen & Stammdaten → Firma**, Reiter „Steuerberater“ an. Wer mit DATEV arbeitet, nutzt stattdessen den [DATEV-Export](datev-lodas-export.md).
+
+## Bericht für Mitarbeiter
+
+Unter **Zeiterfassung → Report Centre**:
+
+1. „Neuer Bericht“, dann „Bericht für Mitarbeiter“ und „Weiter“.
+2. Mitarbeiter anhaken (höchstens 50 auf einmal) und den Zeitraum wählen: „Monat“, „Ganzes Jahr“ oder „Von–bis“ (höchstens 366 Tage). Mit „Tagesliste“ und „Unterschriftszeile“ festlegen, was im Bericht steht. „Weiter“.
+3. Die Zusammenfassung prüfen und „PDF erstellen“. Der Bericht öffnet sich im PDF-Betrachter; dort gibt es „Herunterladen“, „Neuer Tab“ und Drucken.
+
+Alle in dieser Sitzung erstellten Berichte stehen unter „Zuletzt erstellt“. „Ansehen“ öffnet sie wieder im Betrachter. Beim Verlassen der Seite ist die Liste leer, gespeichert wird dort nichts.
+
+Für den laufenden Monat fehlen noch Stunden. Sie würden sonst als Minusstunden erscheinen. Darum gilt je nach Zeitraum:
+
+- **Monat:** Nur vergangene Monate. Den laufenden oder einen späteren Monat lehnt das Formular ab: „Dieser Monat ist noch nicht vorbei. Bitte einen vergangenen Monat wählen.“
+- **Ganzes Jahr:** Nur vergangene Monate. Im laufenden Jahr endet der Bericht mit dem Vormonat. Das Formular sagt das vorher an, zum Beispiel am 02.12.2026 beim ganzen Jahr 2026: „Der Bericht endet am 30.11.2026 (Ende des Vormonats).“ Die Datei heißt dann `Zeitbericht_2026-01-01_bis_2026-11-30.pdf`. Ist im gewählten Jahr noch kein Monat vorbei (etwa im Januar), kommt: „In diesem Jahr ist noch kein Monat vorbei. Bitte ein früheres Jahr wählen.“
+- **Von–bis:** Für einen Zwischenstand. Der Bericht endet spätestens gestern, das Formular nennt das Ende vorher. Ein Zeitraum, der erst heute oder später beginnt, lässt sich nicht wählen.
+
+Zeiten stehen im Bericht in Stunden mit zwei Nachkommastellen. Urlaub, Krankheit, Fortbildung und Feiertage stehen oben in Tagen (halbe Tage als 0,5).
+
+### Was im PDF steht
+
+Jeder Mitarbeiter beginnt auf einer neuen Seite. Die erste Seite ist die **Gesamtübersicht**, von oben nach unten:
+
+- **Kacheln:** Soll, Arbeit, Ist und „Plus/Minus im Zeitraum“ in Stunden, Urlaub, Krank, Fortbildung und Feiertage in Tagen.
+- **Erklärzeile** darunter, zum Beispiel: „Im Zeitraum 0,14 Std. über dem Soll. Mit dem Stand vom 31.12.2025 (+72,07) ergibt das ein Stundenkonto von +72,21 Std.“
+- **Stundenkonto** als Rechnung: Stand vorher + Plus/Minus + Korrekturen = Stand am Ende des Zeitraums.
+- **Urlaub** des Jahres in Tagen: Anspruch, Übertrag Vorjahr, Korrektur, Verfallen, Genommen, Geplant und Rest.
+- **Monat für Monat:** erscheint ab zwei Monaten. Je Monat stehen die Stunden, der Stand des Stundenkontos und der Resturlaub am Monatsende.
+- **Korrekturen im Zeitraum:** von Hand im Büro nachgetragene Stunden oder Urlaubstage mit Datum und Grund. Gibt es keine, fehlt der Teil. Bei mehr als sechs Korrekturen stehen sie auf einer eigenen Seite.
+- **So wird gerechnet:** ein kurzer Kasten erklärt die Rechnung. Ist = Arbeit + Gutschrift für Urlaub, Krankheit, Fortbildung und Feiertage. Plus/Minus = Ist minus Soll.
+- **Unterschriftszeile** (Schalter „Unterschriftszeile“): Datum und Unterschrift von Mitarbeiter und Betrieb.
+
+Mit dem Schalter „Tagesliste“ folgt danach **je Monat genau eine Seite**: oben der Monat mit Soll, Ist, Plus/Minus, Urlaub und Stundenkonto am Monatsende, darunter Tag für Tag Datum, Soll, Arbeit, Abwesenheit mit ihrer Gutschrift, Plus/Minus und ein kurzer Hinweis. Nach jeder Woche folgt eine farbige Wochenzeile mit den Summen. Geht der Bericht nur über einen Monat, steht die Tagesliste gleich unter der Übersicht.
+
+Plus/Minus steht immer mit Vorzeichen, zum Beispiel „+1,50“ oder „-2,00“. Ein Tag mit Zeitausgleich schreibt keine Stunden gut. Er steht mit minus Soll in der Tagesliste und baut so Überstunden ab.
+
+Geschäftsführer führen kein Stundenkonto. In ihrem Bericht fehlt der Teil zum Stundenkonto, dort steht stattdessen ein kurzer Hinweis.

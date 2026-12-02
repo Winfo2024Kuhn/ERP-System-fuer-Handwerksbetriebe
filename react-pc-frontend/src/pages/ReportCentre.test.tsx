@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../components/ui/toast';
 import ReportCentre from './ReportCentre';
 
-const starteDownload = vi.hoisted(() => vi.fn());
-vi.mock('../lib/herunterladen', () => ({ starteDownload }));
+vi.mock('../components/ui/PdfCanvasViewer', () => ({
+    PdfCanvasViewer: ({ url }: { url: string }) => <div data-testid="pdf">{url}</div>,
+}));
 
 const ZEITKONTEN = [
     { mitarbeiterId: 1, mitarbeiterName: 'Max Mustermann', fuehrtZeitkonto: true, istGeschaeftsfuehrer: false, aktuell: {} },
@@ -52,19 +53,20 @@ describe('ReportCentre', () => {
         fireEvent.click(screen.getByRole('button', { name: 'PDF erstellen' }));
 
         const name = 'Zeitbericht_2026-10-01_bis_2026-10-31.pdf';
-        await waitFor(() => expect(starteDownload).toHaveBeenCalledWith('blob:zeitbericht', name));
+        const betrachter = await screen.findByRole('dialog', { name });
+        fireEvent.click(within(betrachter).getByRole('button', { name: 'Vorschau schließen' }));
         fireEvent.keyDown(screen.getByRole('dialog', { name: 'Neuer Bericht' }), { key: 'Escape' });
 
         expect(screen.queryByText('Noch kein Bericht erstellt')).not.toBeInTheDocument();
         expect(screen.getByText(name)).toBeInTheDocument();
         expect(screen.getByText(/Bericht für Mitarbeiter · 1 KB/)).toBeInTheDocument();
 
-        const oeffnen = vi.spyOn(window, 'open').mockReturnValue(null);
-        fireEvent.click(screen.getByRole('button', { name: `${name} öffnen` }));
-        expect(oeffnen).toHaveBeenCalledWith('blob:zeitbericht', '_blank', 'noopener');
-        starteDownload.mockClear();
-        fireEvent.click(screen.getByRole('button', { name: `${name} herunterladen` }));
-        expect(starteDownload).toHaveBeenCalledWith('blob:zeitbericht', name);
+        // „Ansehen“ öffnet denselben Betrachter wieder; Herunterladen und neuer Tab gibt es dort.
+        fireEvent.click(screen.getByRole('button', { name: `${name} ansehen` }));
+        const wieder = screen.getByRole('dialog', { name });
+        expect(within(wieder).getByTestId('pdf')).toHaveTextContent('blob:zeitbericht');
+        fireEvent.click(within(wieder).getByRole('button', { name: 'Vorschau schließen' }));
+        expect(screen.queryByRole('dialog', { name })).not.toBeInTheDocument();
 
         unmount();
         expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:zeitbericht');

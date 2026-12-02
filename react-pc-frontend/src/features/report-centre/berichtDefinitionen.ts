@@ -1,10 +1,11 @@
 import { ClipboardList, Send } from 'lucide-react';
 import { mitarbeiterPdfUrl } from './api';
 import type { BerichtDefinition } from './berichtTypen';
-import { grundwerte, zeitraumAus } from './berichtWerte';
+import { gesendeterZeitraum, grundwerte } from './berichtWerte';
 import { INFO_RESTURLAUB, INFO_STUNDENKONTO, INFO_UNTERSCHRIFT } from './infoTexte';
 import { PdfAbschluss } from './PdfAbschluss';
 import { SteuerberaterAbschluss } from './SteuerberaterAbschluss';
+import { berichtsEnde } from './zeitraum';
 
 /** Höchstzahl Mitarbeiter je Auswahl (so prüft es auch der Server); beim Steuerberater gilt „alle“ immer. */
 export const MAX_MITARBEITER_JE_BERICHT = 50;
@@ -44,15 +45,16 @@ export const BERICHT_DEFINITIONEN: BerichtDefinition[] = [
             { typ: 'schalter', schluessel: 'mitUnterschrift', beschriftung: 'Unterschriftszeile', info: INFO_UNTERSCHRIFT },
         ],
         standardwerte: heute => grundwerte(heute, { mitTagesliste: true, mitUnterschrift: true }),
-        pdfUrl: (werte, mitarbeiterIds) => mitarbeiterPdfUrl({
+        pdfUrl: (werte, mitarbeiterIds, heute) => mitarbeiterPdfUrl({
             mitarbeiterIds,
-            ...zeitraumAus(werte),
+            ...gesendeterZeitraum(werte, heute),
             mitTagesliste: !!werte.schalter.mitTagesliste,
             mitUnterschrift: !!werte.schalter.mitUnterschrift,
         }),
-        ersatzDateiname: (werte) => {
-            const { von, bis } = zeitraumAus(werte);
-            return `Zeitbericht_${von}_bis_${bis}.pdf`;
+        // Wie der Server: Das Ende ist höchstens gestern (beim ganzen Jahr das Ende des Vormonats).
+        ersatzDateiname: (werte, heute) => {
+            const { von, bis } = gesendeterZeitraum(werte, heute);
+            return `Zeitbericht_${von}_bis_${berichtsEnde(bis, heute)}.pdf`;
         },
         Abschluss: PdfAbschluss,
     },

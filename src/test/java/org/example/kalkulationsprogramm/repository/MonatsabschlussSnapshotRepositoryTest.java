@@ -128,6 +128,22 @@ class MonatsabschlussSnapshotRepositoryTest {
                 .singleElement().satisfies(zeile -> assertThat(zeile.getStunden()).isEqualByComparingTo(stunden));
     }
 
+    @Test
+    void istGutschriftZaehltAlleAbwesenheitenAusserZeitausgleich() {
+        Mitarbeiter mitarbeiter = mitarbeiter();
+        abwesenheit(mitarbeiter, VON, AbwesenheitsTyp.URLAUB, "8.00", null);
+        abwesenheit(mitarbeiter, VON.plusDays(1), AbwesenheitsTyp.KRANKHEIT, "4.25", null);
+        abwesenheit(mitarbeiter, VON.plusDays(2), AbwesenheitsTyp.FORTBILDUNG, "7.00", null);
+        abwesenheit(mitarbeiter, VON.plusDays(3), AbwesenheitsTyp.ZEITAUSGLEICH, "6.00", null);
+        abwesenheit(mitarbeiter, BIS.plusDays(1), AbwesenheitsTyp.URLAUB, "99.00", null);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(repository.sumIstGutschriftStunden(mitarbeiter.getId(), VON, BIS)).isEqualByComparingTo("19.25");
+        assertThat(repository.sumIstGutschriftStunden(mitarbeiter.getId(), BIS.plusDays(2), BIS.plusDays(3)))
+                .isEqualByComparingTo("0");
+    }
+
     private Mitarbeiter mitarbeiter() {
         Mitarbeiter mitarbeiter = new Mitarbeiter();
         mitarbeiter.setVorname("Max");

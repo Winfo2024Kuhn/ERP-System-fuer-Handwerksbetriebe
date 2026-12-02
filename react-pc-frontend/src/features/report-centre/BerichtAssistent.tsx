@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { Schrittleiste } from '../../components/ui/schrittleiste';
 import { useToast } from '../../components/ui/toast';
+import { isoDatum } from '../../lib/datum';
 import { cn } from '../../lib/utils';
 import type { GeladenesPdf } from './api';
 import { BERICHT_DEFINITIONEN } from './berichtDefinitionen';
@@ -26,6 +27,8 @@ const SCHRITTE = [
     { id: '1', titel: 'Auswahl' },
     { id: '2', titel: 'Vorschau & Abschluss' },
 ] as const;
+/** Schlüssel des Prüf-Toasts: Er schließt, sobald die Meldung im Formular wegfällt. */
+const PRUEF_TOAST = 'bericht-assistent-pruefung';
 const FRAGEN = ['Was möchtest du machen?', 'Wofür soll der Bericht sein?', 'Vorschau & Abschluss'] as const;
 
 function Auswahlkarten({ definitionen, gewaehlt, onWaehle }: { definitionen: BerichtDefinition[]; gewaehlt: string | null; onWaehle: (id: string) => void }) {
@@ -68,12 +71,21 @@ export function BerichtAssistent({ offen, onClose, onPdfErstellt, heute, definit
     const { mitarbeiter, laedt, fehler } = useBerichtMitarbeiter(offen);
     const definition = definitionen.find(d => d.id === definitionId) ?? null;
     const heuteJetzt = heute ?? new Date();
+    // Einzige Stelle für „heute“ im Bericht: lokales Datum, nie toISOString() (UTC).
+    const heuteTag = isoDatum(heuteJetzt);
+
+    /** Prüffehler am Formular (role=alert) und als Fehler-Toast; `null` hebt beides auf. */
+    const zeigeMeldung = (problem: string | null) => {
+        setMeldung(problem);
+        toast.schliessen(PRUEF_TOAST);
+        if (problem) toast.error(problem, { schluessel: PRUEF_TOAST });
+    };
 
     const waehle = (id: string) => {
         if (id === definitionId) return;
         setDefinitionId(id);
         setWerte(definitionen.find(d => d.id === id)!.standardwerte(heuteJetzt));
-        setMeldung(null);
+        zeigeMeldung(null);
     };
 
     const ids = definition && werte ? gewaehlteIds(mitarbeiterFeld(definition.filterFelder), werte, mitarbeiter) : [];
@@ -81,17 +93,17 @@ export function BerichtAssistent({ offen, onClose, onPdfErstellt, heute, definit
 
     const weiter = () => {
         if (schritt === 1 && definition && werte) {
-            const problem = laedt ? 'Die Mitarbeiter werden noch geladen.' : pruefeWerte(definition.filterFelder, werte, ids.length, mitarbeiter.length);
-            setMeldung(problem);
-            if (problem) { toast.error(problem); return; }
+            const problem = laedt ? 'Die Mitarbeiter werden noch geladen.' : pruefeWerte(definition.filterFelder, werte, ids.length, mitarbeiter.length, heuteTag);
+            zeigeMeldung(problem);
+            if (problem) return;
         }
         setSchritt(s => s + 1);
     };
-    const zurueck = () => { setMeldung(null); setSchritt(s => s - 1); };
+    const zurueck = () => { zeigeMeldung(null); setSchritt(s => s - 1); };
     const zurueckKnopf = <Button variant="outline" onClick={zurueck}><ArrowLeft aria-hidden="true" className="h-4 w-4" />Zurück</Button>;
 
     return (
-        <Dialog open={offen} onOpenChange={o => { if (!o) onClose(); }} aria-labelledby="bericht-assistent-titel" className="w-full max-w-6xl">
+        <Dialog open={offen} onOpenChange={o => { if (!o) { toast.schliessen(PRUEF_TOAST); onClose(); } }} aria-labelledby="bericht-assistent-titel" className="w-full max-w-6xl">
             <DialogContent>
                 <DialogHeader className="pr-10">
                     <DialogTitle id="bericht-assistent-titel" className="text-slate-900">Neuer Bericht</DialogTitle>
@@ -105,15 +117,15 @@ export function BerichtAssistent({ offen, onClose, onPdfErstellt, heute, definit
 
                 {schritt === 1 && definition && werte && (
                     <div className="min-h-0 flex-1 overflow-y-auto">
-                        <BerichtFilter felder={definition.filterFelder} werte={werte} onChange={w => { setWerte(w); setMeldung(null); }}
-                            mitarbeiter={mitarbeiter} mitarbeiterLaden={laedt} mitarbeiterFehler={fehler} aktuellesJahr={heuteJetzt.getFullYear()} />
+                        <BerichtFilter felder={definition.filterFelder} werte={werte} onChange={w => { setWerte(w); if (meldung) zeigeMeldung(null); }}
+                            mitarbeiter={mitarbeiter} mitarbeiterLaden={laedt} mitarbeiterFehler={fehler} aktuellesJahr={heuteJetzt.getFullYear()} heute={heuteTag} />
                         {meldung && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{meldung}</p>}
                     </div>
                 )}
 
                 {schritt === 2 && definition && werte && (
                     <definition.Abschluss definition={definition} werte={werte} mitarbeiter={gewaehlteMitarbeiter(ids, mitarbeiter)}
-                        alleGewaehlt={alleGewaehlt} onPdfErstellt={onPdfErstellt} zurueck={zurueckKnopf} />
+                        alleGewaehlt={alleGewaehlt} onPdfErstellt={onPdfErstellt} zurueck={zurueckKnopf} heute={heuteTag} />
                 )}
 
                 {schritt < 2 && (

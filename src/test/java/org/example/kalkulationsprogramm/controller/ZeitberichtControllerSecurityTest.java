@@ -8,6 +8,7 @@ import org.example.kalkulationsprogramm.dto.zeitbericht.SteuerberaterBerichtDto;
 import org.example.kalkulationsprogramm.service.ZeiterfassungSichtbarkeitService;
 import org.example.kalkulationsprogramm.service.zeitbericht.MitarbeiterBerichtPdfService;
 import org.example.kalkulationsprogramm.service.zeitbericht.MitarbeiterBerichtService;
+import org.example.kalkulationsprogramm.service.zeitbericht.MitarbeiterBerichte;
 import org.example.kalkulationsprogramm.service.zeitbericht.SteuerberaterBerichtPdfService;
 import org.example.kalkulationsprogramm.service.zeitbericht.SteuerberaterBerichtService;
 import org.example.kalkulationsprogramm.testsupport.SitzungsRechteImTest;
@@ -136,7 +137,7 @@ class ZeitberichtControllerSecurityTest {
     void mitarbeiterPdfReichtFilterDurch() throws Exception {
         LocalDate von = LocalDate.of(2026, 10, 1);
         LocalDate bis = LocalDate.of(2026, 10, 31);
-        when(mitarbeiterService.erstelle(List.of(1L, 2L), von, bis)).thenReturn(List.of());
+        when(mitarbeiterService.erstelle(List.of(1L, 2L), von, bis)).thenReturn(new MitarbeiterBerichte(von, bis, List.of()));
         when(mitarbeiterPdf.erzeuge(List.of(), true, false)).thenReturn("%PDF".getBytes());
 
         mvc.perform(get(BASIS + "/mitarbeiter/pdf").with(user(principal)).param("mitarbeiterIds", "1,2")
@@ -145,6 +146,34 @@ class ZeitberichtControllerSecurityTest {
                 .andExpect(header().string("Content-Disposition",
                         "attachment; filename=\"Zeitbericht_2026-10-01_bis_2026-10-31.pdf\""));
         verify(mitarbeiterPdf).erzeuge(List.of(), true, false);
+    }
+
+    @Test
+    void mitarbeiterPdfHeisstNachDemEffektivenEnde() throws Exception {
+        LocalDate von = LocalDate.of(2026, 1, 1);
+        // Der Service kürzt das gewählte Ende (31.12.) auf gestern (30.11.); der Dateiname folgt ihm.
+        when(mitarbeiterService.erstelle(List.of(1L), von, LocalDate.of(2026, 12, 31)))
+                .thenReturn(new MitarbeiterBerichte(von, LocalDate.of(2026, 11, 30), List.of()));
+        when(mitarbeiterPdf.erzeuge(List.of(), true, true)).thenReturn("%PDF".getBytes());
+
+        mvc.perform(get(BASIS + "/mitarbeiter/pdf").with(user(principal)).param("mitarbeiterIds", "1")
+                        .param("von", "2026-01-01").param("bis", "2026-12-31"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition",
+                        "attachment; filename=\"Zeitbericht_2026-01-01_bis_2026-11-30.pdf\""));
+    }
+
+    @Test
+    void mitarbeiterPdfOhneVergangeneTageIst400MitMeldung() throws Exception {
+        String meldung = "Für diesen Zeitraum gibt es noch keine Stunden. Bitte einen Zeitraum bis gestern wählen.";
+        when(mitarbeiterService.erstelle(any(), any(), any()))
+                .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, meldung));
+
+        mvc.perform(get(BASIS + "/mitarbeiter/pdf").with(user(principal)).param("mitarbeiterIds", "1")
+                        .param("von", "2026-12-01").param("bis", "2026-12-31"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(meldung));
+        verifyNoInteractions(mitarbeiterPdf);
     }
 
     @Test

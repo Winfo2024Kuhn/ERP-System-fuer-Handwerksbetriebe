@@ -118,7 +118,10 @@ public class MonatsabschlussUebersichtService {
         } else {
             urlaub=live.getOrDefault(AbwesenheitsTyp.URLAUB,BigDecimal.ZERO); krankheit=live.getOrDefault(AbwesenheitsTyp.KRANKHEIT,BigDecimal.ZERO); zeitausgleich=live.getOrDefault(AbwesenheitsTyp.ZEITAUSGLEICH,BigDecimal.ZERO);
         }
-        BigDecimal sonstige=wert(s.getAbwesenheitsStunden()).subtract(urlaub).subtract(krankheit).subtract(zeitausgleich);
+        // Zeitausgleich gehört nicht zur Abwesenheitssumme (Ist-Gutschrift) und wird nur eigens ausgewiesen.
+        // Steckt er in alten Abschlüssen noch in der Summe, landet er unter Sonstige: Urlaub + Krankheit + Sonstige
+        // ergibt immer die Abwesenheitssumme.
+        BigDecimal sonstige=wert(s.getAbwesenheitsStunden()).subtract(urlaub).subtract(krankheit);
         return new Kennzahlen(s.getIstStunden(),s.getSollStunden(),s.getAbwesenheitsStunden(),s.getFeiertagsStunden(),s.getKorrekturStunden(),s.getGesamtIst(),s.getDifferenz(),urlaub,krankheit,zeitausgleich,sonstige);
     }
     private static BigDecimal wert(BigDecimal b) { return b==null?BigDecimal.ZERO:b; }

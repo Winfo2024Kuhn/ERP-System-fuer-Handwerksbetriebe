@@ -1238,8 +1238,8 @@ public class ZeiterfassungApiService {
                 .map(Zeitbuchung::getAnzahlInStunden)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        // Abwesenheitsstunden
-        BigDecimal abwesenheitsStunden = abwesenheitRepository.sumStundenByMitarbeiterIdAndDatumBetween(
+        // Ist-Gutschrift aus Abwesenheiten (ohne Zeitausgleich, wie MonatsSaldoService)
+        BigDecimal abwesenheitsStunden = abwesenheitRepository.sumIstGutschriftStunden(
                 mitarbeiterId, von, bis);
         if (abwesenheitsStunden == null) abwesenheitsStunden = BigDecimal.ZERO;
 

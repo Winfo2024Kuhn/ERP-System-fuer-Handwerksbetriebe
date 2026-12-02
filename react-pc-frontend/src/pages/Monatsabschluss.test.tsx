@@ -8,7 +8,7 @@ vi.mock('../components/ui/confirm-dialog', () => ({ useConfirm: () => confirm })
 vi.mock('react-chartjs-2', () => ({ Line: () => <div data-testid="line-chart" /> }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ isAdmin: true }) }));
 const fetchMock = vi.fn();
-const kennzahlen = { istStunden: 120.5, sollStunden: 160, abwesenheitsStunden: 16, feiertagsStunden: 8, korrekturStunden: 1, gesamtIst: 145.5, differenz: -14.5, urlaubStunden: 8, krankheitStunden: 6, zeitausgleichStunden: 2, sonstigeAbwesenheitStunden: 0 };
+const kennzahlen = { istStunden: 120.5, sollStunden: 160, abwesenheitsStunden: 16, feiertagsStunden: 8, korrekturStunden: 1, gesamtIst: 143.5, differenz: -16.5, urlaubStunden: 8, krankheitStunden: 6, zeitausgleichStunden: 2, sonstigeAbwesenheitStunden: 0 };
 let sonstige = 0;
 let allowed: boolean;
 let calls: string[];
@@ -30,19 +30,32 @@ beforeEach(() => {
  return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
  }); vi.stubGlobal('fetch', fetchMock);
 });
-it('teilt Abwesenheiten in Urlaub, Krankheit und Zeitausgleich auf und erklärt die Korrektur', async () => {
+it('teilt Abwesenheiten in Urlaub, Krankheit und Zeitausgleich auf und erklärt Korrektur und Zeitausgleich', async () => {
  mount(); const tabelle = await screen.findByRole('table');
  const koepfe = Array.from(tabelle.querySelectorAll('thead th')).map(th => th.textContent?.replace('\u00AD', ''));
  expect(koepfe).toEqual(['', 'Mitarbeiter', 'Arbeit', 'Urlaub', 'Krankheit', 'Zeitausgleich', 'Feiertage', 'Korrektur', 'Gesamt', 'Soll', 'Differenz', 'Stand', 'Details']);
- expect(screen.getByText(/Gesamt = Arbeit \+ Urlaub \+ Krankheit \+ Zeitausgleich \+ Feiertage \+ Korrektur\./)).toBeVisible();
+ expect(screen.getByText(/Gesamt = Arbeit \+ Urlaub \+ Krankheit \+ Feiertage \+ Korrektur\./)).toBeVisible();
+ expect(screen.getByText(/Zeitausgleich baut Überstunden ab und zählt nicht zu Gesamt\./)).toBeVisible();
  expect(screen.getByText(/Korrektur: von Hand im Büro nachgetragene Stunden/)).toBeVisible();
  const zeile = screen.getByText('Max Mustermann 1', { selector: 'th' }).closest('tr')!;
  expect(Array.from(zeile.querySelectorAll('td')).slice(1, 5).map(td => td.textContent)).toEqual(['120,50', '8,00', '6,00', '2,00']);
+});
+it('zählt Zeitausgleich nicht ins Gesamt: die Bestandteile der Legende ergeben genau Gesamt', async () => {
+ sonstige = 0; mount(); const tabelle = await screen.findByRole('table');
+ const koepfe = Array.from(tabelle.querySelectorAll('thead th')).map(th => th.textContent?.replace('\u00AD', '') ?? '');
+ const legende = screen.getByText(/Gesamt = /).textContent!.match(/Gesamt = ([^.]+)\./)![1].split(' + ');
+ expect(legende).not.toContain('Zeitausgleich');
+ const zeile = screen.getByText('Max Mustermann 1', { selector: 'th' }).closest('tr')!;
+ // Zellen der Zeile: Auswahl, dann je Spalte ein Wert (ab Index 1); Köpfe: Auswahl, Mitarbeiter, Spalten (ab Index 2).
+ const wert = (kopf: string) => Number(zeile.querySelectorAll('td')[koepfe.indexOf(kopf) - 1].textContent!.replace('.', '').replace(',', '.'));
+ const summe = legende.reduce((s, kopf) => s + wert(kopf), 0);
+ expect(summe).toBeCloseTo(wert('Gesamt'));
 });
 it('zeigt Sonstige nur, wenn es dort Stunden gibt', async () => {
  sonstige = 4; mount(); await screen.findByRole('table');
  expect(screen.getByRole('columnheader', { name: 'Sonstige' })).toBeVisible();
  expect(screen.getByText(/Sonstige sind Fortbildungen/)).toBeVisible();
+ expect(screen.getByText(/bei älteren abgeschlossenen Monaten auch der damalige Zeitausgleich/)).toBeVisible();
 });
 it('ruft ohne Abschlussrecht keine Mitarbeiter oder Monatsdaten ab', async () => { allowed = false; mount(); await screen.findByText(/Keine Berechtigung/); expect(calls).toHaveLength(1); });
 it('wählt alle 500 über Seiten hinweg und behält nach Teilerfolg nur Fehler', async () => {

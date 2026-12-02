@@ -341,7 +341,7 @@ Heute gearbeitet = Server-Minuten (abgeschlossene Buchungen, GET /api/zeiterfass
 
 | Kachel / Knopf | Route | Inhalt |
 |----------------|-------|--------|
-| „Abwesenheit beantragen“ | `/urlaub` (auch `/abwesenheit`, `/zeitausgleich` → `/urlaub?typ=ZEITAUSGLEICH`) | Antrag für Urlaub, Krankheit, Fortbildung oder Zeitausgleich (`POST /api/urlaub/antraege`); Zeitausgleich ist für Geschäftsführer nicht wählbar. Bemerkung kann per Mikrofon diktiert werden (Spracheingabe). |
+| „Abwesenheit beantragen“ | `/urlaub` (auch `/abwesenheit`, `/zeitausgleich` → `/urlaub?typ=ZEITAUSGLEICH`) | Antrag für Urlaub, Krankheit, Fortbildung oder Zeitausgleich (`POST /api/urlaub/antraege`); Zeitausgleich ist für Geschäftsführer nicht wählbar. Ein genehmigter Zeitausgleich schreibt keine Stunden gut: Der Tag zählt mit dem Soll als Minus und baut so Überstunden ab (Stundenkonto, Kalender, Mitarbeiter-Bericht; Details `MONATS_SALDO_CACHING.md` 3.3). Bemerkung kann per Mikrofon diktiert werden (Spracheingabe). |
 | – (keine Kachel, nur direkt aufrufbar) | `/abwesenheiten` | „Meine Abwesenheiten“ mit Status Offen / Genehmigt / Abgelehnt / Storniert |
 | „Saldenauswertung“ | `/salden` | Urlaubstage, Monatssaldo, Gesamtsaldo, Feiertage (`GET /api/zeiterfassung/saldo/{token}`) |
 | „Heute gearbeitet“ | `/tagesbuchungen` | Buchungen eines Tages (online + offline) |

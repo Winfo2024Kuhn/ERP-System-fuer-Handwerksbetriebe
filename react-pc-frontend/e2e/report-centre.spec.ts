@@ -28,6 +28,8 @@ const pdf = (route: Route, dateiname: string) => route.fulfill({
     headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${dateiname}"` },
 });
 
+const GESTERN = '2026-11-04';
+
 interface Mitschrift { vorschau: URL[]; pdf: URL[] }
 
 async function stubbeApi(page: Page, stundenart: 'SOLL' | 'IST' = 'SOLL'): Promise<Mitschrift> {
@@ -52,7 +54,12 @@ async function stubbeApi(page: Page, stundenart: 'SOLL' | 'IST' = 'SOLL'): Promi
             });
         }
         if (pfad === '/api/zeitverwaltung/berichte/steuerberater/pdf') { mitschrift.pdf.push(url); return pdf(route, 'Stundenaufstellung_2026-10.pdf'); }
-        if (pfad === '/api/zeitverwaltung/berichte/mitarbeiter/pdf') { mitschrift.pdf.push(url); return pdf(route, 'Zeitbericht_2026-10-01_bis_2026-10-31.pdf'); }
+        if (pfad === '/api/zeitverwaltung/berichte/mitarbeiter/pdf') {
+            mitschrift.pdf.push(url);
+            // Wie der Server: Das Ende ist höchstens gestern (die Uhr steht auf dem 05.11.2026).
+            const bis = url.searchParams.get('bis')! < GESTERN ? url.searchParams.get('bis') : GESTERN;
+            return pdf(route, `Zeitbericht_${url.searchParams.get('von')}_bis_${bis}.pdf`);
+        }
         if (pfad === '/api/firma/steuerberater') {
             return route.fulfill({
                 json: [{
@@ -181,16 +188,30 @@ test('Report Centre: Mitarbeiter-Bericht prüft die Auswahl und landet in „Zul
     await assistent.getByRole('button', { name: 'Weiter' }).click();
 
     await expect(assistent.getByText('Oktober 2026')).toBeVisible();
-    const download = page.waitForEvent('download');
+    const name = 'Zeitbericht_2026-10-01_bis_2026-10-31.pdf';
     await assistent.getByRole('button', { name: 'PDF erstellen' }).click();
-    expect((await download).suggestedFilename()).toBe('Zeitbericht_2026-10-01_bis_2026-10-31.pdf');
+    // Das PDF öffnet im Betrachter über dem Assistenten. Ein Download-Ereignis lässt sich hier nicht
+    // ausschließen: Ohne pdf.js (fremde Hosts gesperrt) zeigt der Betrachter ein iframe, das headless
+    // Chromium als Download behandelt. „Kein Download“ prüft der Vitest-Test.
+    const betrachter = page.getByRole('dialog', { name });
+    await expect(betrachter).toBeVisible();
+    await expect(betrachter.getByRole('button', { name: 'Herunterladen' })).toBeVisible();
+    await designPruefung(page, info, 'report-centre-pdf-betrachter', { primaerAktion: betrachter.getByRole('button', { name: 'Vorschau schließen' }) });
     expect(Object.fromEntries(mitschrift.pdf.at(-1)!.searchParams)).toEqual({
         mitarbeiterIds: '10', von: '2026-10-01', bis: '2026-10-31', mitTagesliste: 'true', mitUnterschrift: 'true',
     });
 
+    // Escape schließt erst den Betrachter, dann den Assistenten.
+    await page.keyboard.press('Escape');
+    await expect(betrachter).toHaveCount(0);
+    await expect(assistent).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(assistent).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'Zuletzt erstellt' }).getByText('Zeitbericht_2026-10-01_bis_2026-10-31.pdf', { exact: true })).toBeVisible();
+    const zuletzt = page.getByRole('region', { name: 'Zuletzt erstellt' });
+    await expect(zuletzt.getByText(name, { exact: true })).toBeVisible();
+    await zuletzt.getByRole('button', { name: `${name} ansehen` }).click();
+    await expect(page.getByRole('dialog', { name })).toBeVisible();
+    await page.keyboard.press('Escape');
     await designPruefung(page, info, 'report-centre-zuletzt-erstellt');
 });
 
@@ -206,8 +227,57 @@ test('Report Centre: Steuerberater mit Iststunden – Vorschau und PDF zeigen di
 
     await expect(assistent.getByText('Übermittelt werden: Iststunden')).toBeVisible();
     await expect(assistent.getByRole('columnheader', { name: /Arbeitsstunden \(Ist\)/ })).toBeVisible();
-    const download = page.waitForEvent('download');
-    await assistent.getByRole('button', { name: 'PDF herunterladen' }).click();
-    expect((await download).suggestedFilename()).toBe('Stundenaufstellung_2026-10.pdf');
+    await assistent.getByRole('button', { name: 'PDF ansehen' }).click();
+    await expect(page.getByRole('dialog', { name: 'Stundenaufstellung_2026-10.pdf' })).toBeVisible();
     expect(mitschrift.pdf.at(-1)?.searchParams.get('stundenart')).toBe('IST');
+});
+
+test('Report Centre: Mitarbeiter-Bericht nimmt beim ganzen Jahr nur vergangene Monate', async ({ page }, info) => {
+    const mitschrift = await stubbeApi(page);
+    await page.goto('/report-centre');
+    await page.getByRole('button', { name: 'Neuer Bericht' }).click();
+    const assistent = page.getByRole('dialog', { name: 'Neuer Bericht' });
+    await assistent.getByRole('button', { name: /Bericht für Mitarbeiter/ }).click();
+    await assistent.getByRole('button', { name: 'Weiter' }).click();
+    await assistent.getByRole('checkbox', { name: 'Max Mustermann' }).check();
+
+    // Der laufende Monat lässt sich noch nicht drucken; Meldung und Toast verschwinden mit der Korrektur.
+    const monatOffen = 'Dieser Monat ist noch nicht vorbei. Bitte einen vergangenen Monat wählen.';
+    await assistent.getByRole('combobox', { name: 'Monat' }).click();
+    await page.getByRole('option', { name: 'November' }).click();
+    await assistent.getByRole('button', { name: 'Weiter' }).click();
+    await expect(assistent.getByRole('alert')).toHaveText(monatOffen);
+    await expect(page.getByRole('region', { name: 'Meldungen' })).toContainText(monatOffen);
+
+    const hinweis = assistent.getByText('Der Bericht endet am 31.10.2026 (Ende des Vormonats).');
+    await expect(hinweis).toHaveCount(0);
+    await assistent.getByRole('radio', { name: 'Ganzes Jahr' }).click();
+    await expect(hinweis).toBeVisible();
+    await expect(assistent.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByText(monatOffen)).toHaveCount(0);
+    await designPruefung(page, info, 'report-centre-mitarbeiter-ganzes-jahr-hinweis', {
+        primaerAktion: assistent.getByRole('button', { name: 'Weiter' }),
+    });
+    await assistent.getByRole('button', { name: 'Mehr zu: Zeitraum' }).click();
+    await expect(page.getByRole('dialog', { name: 'Zeitraum' }).getByText(/halbe Tage als 0,5/)).toBeVisible();
+    await designPruefung(page, info, 'report-centre-mitarbeiter-ganzes-jahr', {
+        primaerAktion: assistent.getByRole('button', { name: 'Weiter' }),
+    });
+    await page.keyboard.press('Escape');
+
+    // Ein Jahr ohne vergangenen Monat wird vorab abgelehnt.
+    await assistent.getByRole('combobox', { name: 'Jahr' }).click();
+    await page.getByRole('option', { name: '2027' }).click();
+    await expect(hinweis).toHaveCount(0);
+    await assistent.getByRole('button', { name: 'Weiter' }).click();
+    await expect(assistent.getByRole('alert')).toHaveText('In diesem Jahr ist noch kein Monat vorbei. Bitte ein früheres Jahr wählen.');
+    await assistent.getByRole('combobox', { name: 'Jahr' }).click();
+    await page.getByRole('option', { name: '2026' }).click();
+    await assistent.getByRole('button', { name: 'Weiter' }).click();
+
+    await expect(assistent.getByText('Ganzes Jahr 2026 (bis 31.10.2026)')).toBeVisible();
+    await assistent.getByRole('button', { name: 'PDF erstellen' }).click();
+    await expect(page.getByRole('dialog', { name: 'Zeitbericht_2026-01-01_bis_2026-10-31.pdf' })).toBeVisible();
+    expect(mitschrift.pdf.at(-1)!.searchParams.get('von')).toBe('2026-01-01');
+    expect(mitschrift.pdf.at(-1)!.searchParams.get('bis')).toBe('2026-10-31');
 });

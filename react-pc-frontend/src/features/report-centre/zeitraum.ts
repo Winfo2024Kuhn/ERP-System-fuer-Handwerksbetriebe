@@ -79,15 +79,40 @@ export function tageImZeitraum(von: string, bis: string): number | null {
     return ende - start + 1;
 }
 
+/** Meldung, wenn ein Zeitraum erst heute oder später beginnt (gleicher Text wie beim Server). */
+export const MELDUNG_NOCH_KEINE_STUNDEN = 'Für diesen Zeitraum gibt es noch keine Stunden. Bitte einen Zeitraum bis gestern wählen.';
+
+/** Der Tag vor einem ISO-Datum, auch über Monats- und Jahresgrenzen. */
+export function gestern(datum: string): string {
+    const teile = ISO_DATUM.exec(datum);
+    if (!teile) return datum;
+    const vortag = new Date(Date.UTC(Number(teile[1]), Number(teile[2]) - 1, Number(teile[3]) - 1));
+    return iso(vortag.getUTCFullYear(), vortag.getUTCMonth() + 1, vortag.getUTCDate());
+}
+
+/** Letzter Tag des Vormonats von `heute`: Bis hierhin sind die Monate vorbei. */
+export function letzterTagDesVormonats(heute: string): string {
+    return gestern(`${heute.slice(0, 8)}01`);
+}
+
+/**
+ * Tatsächliches Ende eines Berichts: Tage ab heute haben noch keine Stunden
+ * und würden als Minusstunden erscheinen. Darum endet er spätestens gestern.
+ */
+export function berichtsEnde(bis: string, heute: string): string {
+    return bis >= heute ? gestern(heute) : bis;
+}
+
 /**
  * Prüft einen frei gewählten Zeitraum und liefert eine Meldung in einfacher
- * Sprache – oder `null`, wenn alles passt.
+ * Sprache – oder `null`, wenn alles passt. `heute` als ISO-Datum in lokaler Zeit.
  */
-export function pruefeZeitraum(von: string, bis: string): string | null {
+export function pruefeZeitraum(von: string, bis: string, heute: string): string | null {
     if (!von || !bis) return 'Bitte Anfang und Ende des Zeitraums wählen.';
     const tage = tageImZeitraum(von, bis);
     if (tage === null) return 'Bitte ein gültiges Datum wählen.';
     if (tage < 1) return 'Das Ende darf nicht vor dem Anfang liegen.';
+    if (von >= heute) return MELDUNG_NOCH_KEINE_STUNDEN;
     if (tage > MAX_TAGE_ZEITRAUM) return `Der Zeitraum darf höchstens ${MAX_TAGE_ZEITRAUM} Tage lang sein.`;
     return null;
 }

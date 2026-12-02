@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/ui/toast';
 import { BerichtAssistent } from './BerichtAssistent';
 
-const starteDownload = vi.hoisted(() => vi.fn());
-vi.mock('../../lib/herunterladen', () => ({ starteDownload }));
+vi.mock('../../components/ui/PdfCanvasViewer', () => ({
+    PdfCanvasViewer: ({ url }: { url: string }) => <div data-testid="pdf">{url}</div>,
+}));
 
 const ARBEITSZEIT = { montagStunden: 8 };
 const ZEITKONTEN = [
@@ -54,7 +55,6 @@ beforeEach(() => {
     stundenart = 'SOLL';
     zeitkonten = ZEITKONTEN;
     fetchMock.mockClear();
-    starteDownload.mockClear();
     global.fetch = fetchMock as unknown as typeof fetch;
 });
 afterEach(() => vi.clearAllMocks());
@@ -110,7 +110,7 @@ describe('BerichtAssistent', () => {
             expect(screen.getByRole('button', { name: `Mehr zu: ${titel}` })).toBeInTheDocument();
         }
         expect(screen.getByRole('button', { name: 'An Steuerberater senden' })).toBeEnabled();
-        expect(screen.getByRole('button', { name: 'PDF herunterladen' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'PDF ansehen' })).toBeEnabled();
     });
 
     it('zeigt bei Iststunden die passende Spalte und Erklärung', async () => {
@@ -127,8 +127,10 @@ describe('BerichtAssistent', () => {
         expect(screen.getByRole('dialog', { name: 'Arbeitsstunden (Ist)' })).toHaveTextContent('wirklich gebuchte Arbeitszeit');
 
         // Das PDF nimmt genau die Stundenart der Vorschau.
-        fireEvent.click(screen.getByRole('button', { name: 'PDF herunterladen' }));
-        await waitFor(() => expect(starteDownload).toHaveBeenCalledWith('blob:bericht', 'Stundenaufstellung_2026-10.pdf'));
+        fireEvent.click(screen.getByRole('button', { name: 'PDF ansehen' }));
+        // Das PDF öffnet im Betrachter des Programms, nicht als Download.
+        const betrachter = await screen.findByRole('dialog', { name: 'Stundenaufstellung_2026-10.pdf' });
+        expect(within(betrachter).getByTestId('pdf')).toHaveTextContent('blob:bericht');
         const pdfUrl = new URL(fetchMock.mock.calls.map(([url]) => url).find(url => url.includes('/steuerberater/pdf'))!, 'http://x');
         expect(pdfUrl.searchParams.get('stundenart')).toBe('IST');
         expect(pdfUrl.searchParams.has('mitarbeiterIds')).toBe(false);
@@ -145,10 +147,12 @@ describe('BerichtAssistent', () => {
         weiter();
         expect(within(screen.getByRole('dialog', { name: 'Neuer Bericht' })).getByRole('alert'))
             .toHaveTextContent('Bitte höchstens 50 Mitarbeiter auswählen oder alle.');
+        expect(document.querySelector('[data-pc-toasts]')?.textContent).toContain('Bitte höchstens 50 Mitarbeiter');
         fireEvent.click(screen.getByRole('button', { name: 'Alle' }));
         weiter();
         await screen.findByRole('table');
         expect(fetchMock).toHaveBeenCalledWith('/api/zeitverwaltung/berichte/steuerberater?jahr=2026&monat=10', expect.anything());
+        expect(document.querySelector('[data-pc-toasts]')?.textContent ?? '').not.toContain('Bitte höchstens 50');
     });
 
     it('schickt beim Steuerberater nur bei Teilauswahl die IDs mit', async () => {
@@ -195,9 +199,15 @@ describe('BerichtAssistent', () => {
         weiter();
         expect(within(screen.getByRole('dialog', { name: 'Neuer Bericht' })).getByRole('alert'))
             .toHaveTextContent('Bitte mindestens einen Mitarbeiter wählen.');
+        // Prüffehler stehen im Formular und als Fehler-Toast (Toast-Pflicht).
+        const toasts = () => document.querySelector('[data-pc-toasts]')?.textContent ?? '';
+        expect(toasts()).toContain('Bitte mindestens einen Mitarbeiter wählen.');
         expect(screen.queryByRole('button', { name: 'PDF erstellen' })).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('checkbox', { name: 'Max Mustermann' }));
+        // Mit der Korrektur verschwinden Meldung und Toast.
+        expect(screen.queryByText('Bitte mindestens einen Mitarbeiter wählen.')).not.toBeInTheDocument();
+        expect(toasts()).not.toContain('Mitarbeiter wählen');
         weiter();
         expect(screen.getByText('Oktober 2026')).toBeInTheDocument();
         expect(screen.getByText('Max Mustermann')).toBeInTheDocument();
@@ -209,7 +219,16 @@ describe('BerichtAssistent', () => {
             mitarbeiterIds: '1', von: '2026-10-01', bis: '2026-10-31', mitTagesliste: 'true', mitUnterschrift: 'true',
         });
         expect(onPdfErstellt).toHaveBeenCalledWith(expect.objectContaining({ dateiname: 'Zeitbericht_2026-10-01_bis_2026-10-31.pdf' }), 'Bericht für Mitarbeiter');
-        expect(starteDownload).toHaveBeenCalledWith('blob:bericht', 'Zeitbericht_2026-10-01_bis_2026-10-31.pdf');
+        const betrachter = await screen.findByRole('dialog', { name: 'Zeitbericht_2026-10-01_bis_2026-10-31.pdf' });
+        expect(within(betrachter).getByTestId('pdf')).toHaveTextContent('blob:bericht');
+        // Im Betrachter liegt kein Prüf-Toast mehr.
+        expect(toasts()).toBe('');
+        expect(within(betrachter).getByRole('button', { name: 'Herunterladen' })).toBeInTheDocument();
+
+        // Schließen führt zurück in den Assistenten.
+        fireEvent.click(within(betrachter).getByRole('button', { name: 'Vorschau schließen' }));
+        expect(screen.queryByRole('dialog', { name: 'Zeitbericht_2026-10-01_bis_2026-10-31.pdf' })).not.toBeInTheDocument();
+        expect(screen.getByRole('dialog', { name: 'Neuer Bericht' })).toBeInTheDocument();
     });
 
     it('geht mit „Zurück“ einen Schritt zurück und behält die Wahl', async () => {

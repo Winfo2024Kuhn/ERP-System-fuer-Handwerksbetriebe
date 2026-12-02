@@ -18,6 +18,9 @@ public final class BerichtEingaben {
     static final int MAX_TAGE = 366;
     private static final int ERSTES_JAHR = 2000;
     private static final int LETZTES_JAHR = 2100;
+    /** Dieselbe Meldung prüft das Frontend vorab – nur gemeinsam ändern. */
+    static final String NOCH_KEINE_STUNDEN =
+            "Für diesen Zeitraum gibt es noch keine Stunden. Bitte einen Zeitraum bis gestern wählen.";
 
     private BerichtEingaben() {
     }
@@ -54,6 +57,20 @@ public final class BerichtEingaben {
         if (ChronoUnit.DAYS.between(von, bis) + 1 > MAX_TAGE) {
             throw fehler("Ein Bericht kann höchstens ein Jahr umfassen.");
         }
+    }
+
+    /**
+     * Prüft den gewählten Zeitraum und liefert das effektive Ende: das gewählte Ende, höchstens aber gestern.
+     * Für heute und spätere Tage fehlen die Stunden noch – sie stünden sonst als Minusstunden im Bericht.
+     * Jahresgrenze und Reihenfolge gelten für den gewählten Zeitraum.
+     */
+    public static LocalDate berichtsEnde(LocalDate von, LocalDate bis, LocalDate heute) {
+        pruefeZeitraum(von, bis);
+        if (!von.isBefore(heute)) {
+            throw fehler(NOCH_KEINE_STUNDEN);
+        }
+        LocalDate gestern = heute.minusDays(1);
+        return bis.isAfter(gestern) ? gestern : bis;
     }
 
     private static ResponseStatusException fehler(String meldung) {

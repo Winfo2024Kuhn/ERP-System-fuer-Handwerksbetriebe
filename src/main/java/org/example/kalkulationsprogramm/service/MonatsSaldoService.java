@@ -155,7 +155,7 @@ public class MonatsSaldoService {
                         .map(Zeitbuchung::getAnzahlInStunden)
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-                BigDecimal abwesenheitsStunden = abwesenheitRepository.sumStundenByMitarbeiterIdAndDatumBetween(
+                BigDecimal abwesenheitsStunden = abwesenheitRepository.sumIstGutschriftStunden(
                         mitarbeiterId, monatVon, monatBis);
                 if (abwesenheitsStunden == null) abwesenheitsStunden = BigDecimal.ZERO;
 
@@ -330,8 +330,8 @@ public class MonatsSaldoService {
                 }
             }
         }
-        BigDecimal summe = urlaub.add(krankheit).add(fortbildung).add(zeitausgleich)
-                .add(krankengeld).add(wiedereingliederung);
+        // Zeitausgleich wird eigens gespeichert, steckt aber nicht in der Ist-Gutschrift abwesenheitsStunden.
+        BigDecimal summe = urlaub.add(krankheit).add(fortbildung).add(krankengeld).add(wiedereingliederung);
         if (summe.compareTo(saldo.getAbwesenheitsStunden()) != 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Die Abwesenheitsdetails stimmen nicht mit den Monatsstunden überein. Bitte den Monat neu laden.");
@@ -368,8 +368,8 @@ public class MonatsSaldoService {
         // 2. Soll-Stunden aus Zeitkonto
         BigDecimal sollStunden = zeitkontoService.berechneSollstundenFuerMonat(mitarbeiterId, jahr, monat);
 
-        // 3. Abwesenheitsstunden
-        BigDecimal abwesenheitsStunden = abwesenheitRepository.sumStundenByMitarbeiterIdAndDatumBetween(
+        // 3. Ist-Gutschrift aus Abwesenheiten (ohne Zeitausgleich – der baut Überstunden ab)
+        BigDecimal abwesenheitsStunden = abwesenheitRepository.sumIstGutschriftStunden(
                 mitarbeiterId, ersterTag, letzterTag);
         if (abwesenheitsStunden == null) abwesenheitsStunden = BigDecimal.ZERO;
 

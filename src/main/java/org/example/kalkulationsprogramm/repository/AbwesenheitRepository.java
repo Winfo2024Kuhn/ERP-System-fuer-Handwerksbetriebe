@@ -63,11 +63,19 @@ public interface AbwesenheitRepository extends JpaRepository<Abwesenheit, Long> 
                         @Param("jahr") int jahr);
 
         /**
-         * Summiert Stunden für Abwesenheiten eines Mitarbeiters in einem Zeitraum.
+         * Ist-Gutschrift aus Abwesenheiten eines Mitarbeiters im Zeitraum: alle Typen mit
+         * {@link AbwesenheitsTyp#zaehltInsIst()} (also ohne Zeitausgleich).
+         * Zeitausgleich baut Überstunden ab und schreibt deshalb nichts gut (Stundenkonto, Mitarbeiter-Bericht).
          */
-        @Query("SELECT COALESCE(SUM(a.stunden), 0) FROM Abwesenheit a WHERE a.mitarbeiter.id = :mitarbeiterId AND a.datum >= :von AND a.datum <= :bis")
-        java.math.BigDecimal sumStundenByMitarbeiterIdAndDatumBetween(
+        default java.math.BigDecimal sumIstGutschriftStunden(Long mitarbeiterId, LocalDate von, LocalDate bis) {
+                return sumStundenDerTypen(mitarbeiterId, AbwesenheitsTyp.mitIstGutschrift(), von, bis);
+        }
+
+        @Query("SELECT COALESCE(SUM(a.stunden), 0) FROM Abwesenheit a WHERE a.mitarbeiter.id = :mitarbeiterId "
+                        + "AND a.typ IN :typen AND a.datum >= :von AND a.datum <= :bis")
+        java.math.BigDecimal sumStundenDerTypen(
                         @Param("mitarbeiterId") Long mitarbeiterId,
+                        @Param("typen") Collection<AbwesenheitsTyp> typen,
                         @Param("von") LocalDate von,
                         @Param("bis") LocalDate bis);
 

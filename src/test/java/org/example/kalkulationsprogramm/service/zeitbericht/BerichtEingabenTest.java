@@ -74,4 +74,42 @@ class BerichtEingabenTest {
         assertThatThrownBy(() -> BerichtEingaben.pruefeZeitraum(LocalDate.of(1999, 12, 31), LocalDate.of(2000, 1, 2)))
                 .isInstanceOf(ResponseStatusException.class);
     }
+    @Test
+    void berichtEndetGesternWennDasEndeHeuteOderSpaeterLiegt() {
+        LocalDate heute = LocalDate.of(2026, 12, 1);
+
+        assertThat(BerichtEingaben.berichtsEnde(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), heute))
+                .isEqualTo(LocalDate.of(2026, 11, 30));
+        assertThat(BerichtEingaben.berichtsEnde(LocalDate.of(2026, 11, 1), heute, heute))
+                .isEqualTo(LocalDate.of(2026, 11, 30));
+        assertThat(BerichtEingaben.berichtsEnde(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31), heute))
+                .isEqualTo(LocalDate.of(2026, 10, 31));
+        assertThat(BerichtEingaben.berichtsEnde(LocalDate.of(2026, 11, 30), LocalDate.of(2026, 11, 30), heute))
+                .isEqualTo(LocalDate.of(2026, 11, 30));
+    }
+
+    @Test
+    void beginnAbHeuteIst400MitFesterMeldung() {
+        LocalDate heute = LocalDate.of(2026, 12, 1);
+        String meldung = "Für diesen Zeitraum gibt es noch keine Stunden. Bitte einen Zeitraum bis gestern wählen.";
+
+        assertThatThrownBy(() -> BerichtEingaben.berichtsEnde(heute, LocalDate.of(2026, 12, 31), heute))
+                .isInstanceOfSatisfying(ResponseStatusException.class, e -> {
+                    assertThat(e.getStatusCode().value()).isEqualTo(400);
+                    assertThat(e.getReason()).isEqualTo(meldung);
+                });
+        assertThatThrownBy(() -> BerichtEingaben.berichtsEnde(LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 31),
+                heute)).isInstanceOf(ResponseStatusException.class).hasMessageContaining(meldung);
+    }
+
+    @Test
+    void jahresgrenzeUndReihenfolgePruefenDenGewaehltenZeitraum() {
+        LocalDate heute = LocalDate.of(2026, 12, 1);
+
+        // Gewählt sind mehr als 366 Tage – auch wenn das effektive Ende (30.11.) den Zeitraum verkürzen würde.
+        assertThatThrownBy(() -> BerichtEingaben.berichtsEnde(LocalDate.of(2025, 11, 1), LocalDate.of(2026, 12, 31),
+                heute)).isInstanceOf(ResponseStatusException.class).hasMessageContaining("ein Jahr");
+        assertThatThrownBy(() -> BerichtEingaben.berichtsEnde(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 1),
+                heute)).isInstanceOf(ResponseStatusException.class).hasMessageContaining("vor dem Ende");
+    }
 }

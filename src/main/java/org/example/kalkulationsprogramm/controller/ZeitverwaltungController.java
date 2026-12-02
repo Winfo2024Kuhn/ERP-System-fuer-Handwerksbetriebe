@@ -509,6 +509,13 @@ public class ZeitverwaltungController {
             }
         }
 
+        Map<LocalDate, BigDecimal> abwesenheitsGutschriftJeTag = new HashMap<>();
+        for (Abwesenheit a : abwesenheiten) {
+            if (a.getTyp() != null && a.getTyp().zaehltInsIst() && a.getStunden() != null) {
+                abwesenheitsGutschriftJeTag.merge(a.getDatum(), a.getStunden(), BigDecimal::add);
+            }
+        }
+
         // Abwesenheiten als virtuelle Buchungen hinzufügen
         for (Abwesenheit a : abwesenheiten) {
             Map<String, Object> abwesenheitBuchung = new LinkedHashMap<>();
@@ -576,11 +583,13 @@ public class ZeitverwaltungController {
             // halben Feiertagen die halbe Stundenzahl (und 0 an Nicht-Feiertagen).
             istStunden = istStunden.add(feiertagsGutschriftJeTag.get(currentTag));
 
-            // Normale Buchungen dazuzählen (PAUSE ausschließen)
+            // Abwesenheiten mit Ist-Gutschrift (AbwesenheitsTyp.zaehltInsIst: ohne Zeitausgleich, wie MonatsSaldoService)
+            istStunden = istStunden.add(abwesenheitsGutschriftJeTag.getOrDefault(currentTag, BigDecimal.ZERO));
+
+            // Normale Buchungen dazuzählen (PAUSE und die virtuellen Abwesenheits-Einträge ausschließen)
             for (Map<String, Object> buchung : buchungenProTag.getOrDefault(currentTag, Collections.emptyList())) {
-                // PAUSE-Buchungen nicht zur Arbeitszeit zählen
                 Object typObj = buchung.get("typ");
-                if (typObj != null && "PAUSE".equals(typObj.toString())) {
+                if (buchung.containsKey("abwesenheitId") || (typObj != null && "PAUSE".equals(typObj.toString()))) {
                     continue;
                 }
                 if (buchung.get("dauerMinuten") != null) {
