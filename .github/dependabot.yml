@@ -40,11 +40,13 @@ updates:
       backend-gross:
         update-types: [major]
     ignore:
-      # 2.1.15 liefert ein Test-Zertifikat ohne Hostnamen (SAN): die
-      # IMAPS/SMTPS-Integrationstests scheitern an der Hostpruefung.
-      # Die naechste Version wird wieder vorgeschlagen.
+      # GreenMail 2.1 bringt Eclipse Angus Mail (Jakarta Mail 2.1) in den
+      # Test-Klassenpfad, neben unserem com.sun.mail 2.0. Angus prueft den
+      # Hostnamen im Zertifikat, GreenMails Test-Zertifikat hat keinen: die
+      # IMAPS/SMTPS-Integrationstests scheitern. Erst zusammen mit der
+      # Umstellung des Mail-Versands auf Angus Mail anheben.
       - dependency-name: "com.icegreen:greenmail-junit5"
-        versions: ["2.1.15"]
+        versions: [">=2.1"]
 
   - package-ecosystem: npm
     directories:
