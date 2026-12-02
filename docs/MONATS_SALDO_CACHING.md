@@ -17,7 +17,7 @@ Seit dem Monatsabschluss hat die Tabelle `monats_saldo` eine zweite Aufgabe: Ein
 Die Berechnung monatlicher Zeitkonto-Salden erfordert die Aggregation mehrerer Datenquellen:
 - Zeitbuchungen (Ist-Stunden)
 - Zeitkonto-Versionen (Soll-Stunden je Wochentag, zeitlich versioniert)
-- Abwesenheiten (Urlaub, Krankheit, Fortbildung, Zeitausgleich)
+- Abwesenheiten (Urlaub, Krankheit, Fortbildung; Zeitausgleich schreibt nichts gut, siehe 3.3)
 - Phasen einer Langzeitkrankmeldung (Wiedereingliederung senkt das Soll)
 - Feiertage
 - Korrekturen
@@ -45,7 +45,7 @@ Ein **Performance-Cache** speichert berechnete Saldenwerte für vergangene Monat
 | `monat` | `Integer` | Monat (1–12) |
 | `istStunden` | `BigDecimal` | Tatsächlich geleistete Stunden (aus Zeitbuchungen, ohne PAUSE) |
 | `sollStunden` | `BigDecimal` | Soll-Stunden (aus den Zeitkonto-Versionen, siehe 3.2) |
-| `abwesenheitsStunden` | `BigDecimal` | Stunden durch Abwesenheit (Urlaub, Krankheit, Fortbildung, Zeitausgleich) |
+| `abwesenheitsStunden` | `BigDecimal` | Ist-Gutschrift durch Abwesenheit (Urlaub, Krankheit, Fortbildung) – **ohne Zeitausgleich** (seit 12/2026; ältere abgeschlossene Monate enthalten ihn noch, siehe 3.3) |
 | `urlaubStunden`, `krankheitStunden`, `fortbildungStunden`, `zeitausgleichStunden`, `krankengeldStunden`, `wiedereingliederungStunden` | `BigDecimal` (nullable) | Aufteilung der Abwesenheit; wird **nur beim Abschluss** gespeichert. `null` bei Abschlüssen vor Einführung der Aufteilung |
 | `feiertagsStunden` | `BigDecimal` | Bezahlte Feiertags-Stunden (50 % für halbe Feiertage) |
 | `korrekturStunden` | `BigDecimal` | Manuelle Stunden-Korrekturen (aus ZeitkontoKorrektur) |
@@ -88,10 +88,12 @@ BigDecimal getDifferenz()
 
 ### 3.3 Abwesenheits-Stunden
 
-- Quelle: `Abwesenheit`-Entity (`AbwesenheitRepository.sumStundenByMitarbeiterIdAndDatumBetween`)
-- Typen: Urlaub, Krankheit, Fortbildung, Zeitausgleich
+- Quelle: `Abwesenheit`-Entity (`AbwesenheitRepository.sumIstGutschriftStunden`)
+- Typen: Urlaub, Krankheit, Fortbildung. **Zeitausgleich zählt nicht ins Ist** (seit 12/2026): Er baut Überstunden ab, der Tag geht mit −Soll ins Plus/Minus. Vorher wurde er wie gearbeitet gutgeschrieben und baute nie etwas ab, obwohl `AbwesenheitService` vorher prüft, ob genug Überstunden da sind. Dieselbe Regel gilt im Kalender (`ZeitverwaltungController`, Tages-Ist), in der Handy-App (`ZeiterfassungApiService`, anteiliger Monat) und im Mitarbeiter-Bericht.
+- Die Regel steht an einer Stelle: `AbwesenheitsTyp.zaehltInsIst()`. Offene, schon gecachte Monate setzt die Migration `V455__monats_saldo_zeitausgleich_neu_rechnen.sql` auf `gueltig = false`, damit sie neu gerechnet werden.
+- Abgeschlossene Monate von vorher bleiben unverändert (sie werden nie neu gerechnet, siehe 4.). Enthält ein solcher Monat Zeitausgleich, ergeben die Tage im Kalender dort nicht mehr die eingefrorene Monatssumme (der Kalender rechnet nach der neuen Regel). Soll der Kontostand angepasst werden, geht das über eine Korrekturbuchung im Zeitkonto, nicht durch Ändern des Abschlusses. In der Monatsübersicht steht der Zeitausgleich solcher Monate unter „Sonstige“. Der DATEV-Export liest Stände beider Arten und nutzt dafür `MonatsSaldo.zeitausgleichAusserhalbAbwesenheit()`: Ergibt die gespeicherte Aufteilung inklusive Zeitausgleich genau `abwesenheitsStunden`, ist es ein alter Stand (0), sonst der ganze Zeitausgleich.
 - Berechnung: Summe der Stunden aller gebuchten Abwesenheiten im Monat. Abwesenheiten entstehen beim Genehmigen eines Antrags oder durch manuelles Buchen am PC; ein stornierter Antrag löscht seine Abwesenheiten wieder. Eine Langzeitkrankmeldung legt keine Abwesenheiten an, sondern ordnet vorhandene Krankheitstage ihren Phasen (Krankengeld, Wiedereingliederung) zu.
-- Beim Abschluss wird die Summe zusätzlich nach Urlaub, Krankheit, Fortbildung, Zeitausgleich, Krankengeld und Wiedereingliederung aufgeteilt gespeichert (`sichereAbwesenheitsDetails`). Passt die Aufteilung nicht zur Summe, wird der Abschluss mit `409` abgelehnt.
+- Beim Abschluss wird die Summe zusätzlich nach Urlaub, Krankheit, Fortbildung, Zeitausgleich, Krankengeld und Wiedereingliederung aufgeteilt gespeichert (`sichereAbwesenheitsDetails`). Die Aufteilung **ohne Zeitausgleich** muss die Summe ergeben, sonst wird der Abschluss mit `409` abgelehnt; der Zeitausgleich steht nur in `zeitausgleichStunden` (für DATEV als eigene Lohnart).
 
 ### 3.4 Feiertags-Stunden
 
@@ -255,7 +257,7 @@ Input: mitarbeiterId, jahr, monat
      (Wiedereingliederung ersetzt das Tages-Soll; Feiertage – auch halbe – lassen das Soll voll stehen)
 
 3. Abwesenheits-Stunden berechnen:
-   → Summe(Abwesenheit.stunden) im Monat
+   → Summe(Abwesenheit.stunden) im Monat, ohne Zeitausgleich
 
 4. Feiertags-Stunden berechnen:
    → TagesSollService.feiertagsGutschriftSumme(mitarbeiterId, erster, letzter Tag)

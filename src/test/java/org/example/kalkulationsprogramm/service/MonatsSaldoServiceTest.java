@@ -147,7 +147,7 @@ class MonatsSaldoServiceTest {
         lenient().when(zeitkontoService.berechneSollstundenFuerMonat(MITARBEITER_ID, jahr, monat))
                 .thenReturn(new BigDecimal("168.00"));
 
-        lenient().when(abwesenheitRepository.sumStundenByMitarbeiterIdAndDatumBetween(
+        lenient().when(abwesenheitRepository.sumIstGutschriftStunden(
                 eq(MITARBEITER_ID), eq(ersterTag), eq(letzterTag)))
                 .thenReturn(BigDecimal.ZERO);
 
@@ -287,7 +287,7 @@ class MonatsSaldoServiceTest {
 
             when(zeitkontoService.berechneSollstundenFuerMonat(MITARBEITER_ID, jahr, monat))
                     .thenReturn(new BigDecimal("168.00"));
-            when(abwesenheitRepository.sumStundenByMitarbeiterIdAndDatumBetween(
+            when(abwesenheitRepository.sumIstGutschriftStunden(
                     eq(MITARBEITER_ID), eq(ersterTag), eq(letzterTag)))
                     .thenReturn(BigDecimal.ZERO);
             when(tagesSollService.feiertagsGutschriftSumme(
@@ -316,7 +316,7 @@ class MonatsSaldoServiceTest {
                     .thenReturn(Collections.emptyList());
             when(zeitkontoService.berechneSollstundenFuerMonat(MITARBEITER_ID, jahr, monat))
                     .thenReturn(new BigDecimal("168.00"));
-            when(abwesenheitRepository.sumStundenByMitarbeiterIdAndDatumBetween(
+            when(abwesenheitRepository.sumIstGutschriftStunden(
                     eq(MITARBEITER_ID), eq(ersterTag), eq(letzterTag)))
                     .thenReturn(new BigDecimal("40.00")); // 5 Urlaubstage
             when(tagesSollService.feiertagsGutschriftSumme(
@@ -356,7 +356,7 @@ class MonatsSaldoServiceTest {
                     .thenReturn(Collections.emptyList());
             when(zeitkontoService.berechneSollstundenFuerMonat(MITARBEITER_ID, jahr, monat))
                     .thenReturn(new BigDecimal("168.00"));
-            when(abwesenheitRepository.sumStundenByMitarbeiterIdAndDatumBetween(
+            when(abwesenheitRepository.sumIstGutschriftStunden(
                     eq(MITARBEITER_ID), any(), any()))
                     .thenReturn(BigDecimal.ZERO);
             when(tagesSollService.feiertagsGutschriftSumme(
@@ -385,7 +385,7 @@ class MonatsSaldoServiceTest {
                     .thenReturn(Collections.emptyList());
             when(zeitkontoService.berechneSollstundenFuerMonat(MITARBEITER_ID, jahr, monat))
                     .thenReturn(new BigDecimal("168.00"));
-            when(abwesenheitRepository.sumStundenByMitarbeiterIdAndDatumBetween(
+            when(abwesenheitRepository.sumIstGutschriftStunden(
                     eq(MITARBEITER_ID), any(), any()))
                     .thenReturn(BigDecimal.ZERO);
             when(tagesSollService.feiertagsGutschriftSumme(
@@ -415,7 +415,7 @@ class MonatsSaldoServiceTest {
                     .thenReturn(Collections.emptyList());
             when(zeitkontoService.berechneSollstundenFuerMonat(MITARBEITER_ID, jahr, monat))
                     .thenReturn(new BigDecimal("168.00"));
-            when(abwesenheitRepository.sumStundenByMitarbeiterIdAndDatumBetween(
+            when(abwesenheitRepository.sumIstGutschriftStunden(
                     eq(MITARBEITER_ID), any(), any()))
                     .thenReturn(BigDecimal.ZERO);
             when(tagesSollService.feiertagsGutschriftSumme(
@@ -445,7 +445,7 @@ class MonatsSaldoServiceTest {
                     .thenReturn(Collections.emptyList());
             when(zeitkontoService.berechneSollstundenFuerMonat(MITARBEITER_ID, jahr, monat))
                     .thenReturn(new BigDecimal("168.00"));
-            when(abwesenheitRepository.sumStundenByMitarbeiterIdAndDatumBetween(
+            when(abwesenheitRepository.sumIstGutschriftStunden(
                     eq(MITARBEITER_ID), any(), any()))
                     .thenReturn(BigDecimal.ZERO);
             // Samstag ist Feiertag, aber Sollstunden = 0 → TagesSollService liefert 0 Gutschrift
@@ -484,7 +484,7 @@ class MonatsSaldoServiceTest {
             when(zeitkontoService.berechneSollstundenFuerMonat(MITARBEITER_ID, jahr, monat))
                     .thenReturn(new BigDecimal("168.00"));
             // 16h Abwesenheit
-            when(abwesenheitRepository.sumStundenByMitarbeiterIdAndDatumBetween(
+            when(abwesenheitRepository.sumIstGutschriftStunden(
                     eq(MITARBEITER_ID), eq(ersterTag), eq(letzterTag)))
                     .thenReturn(new BigDecimal("16.00"));
             when(tagesSollService.feiertagsGutschriftSumme(
@@ -519,7 +519,7 @@ class MonatsSaldoServiceTest {
             when(zeitkontoService.berechneSollstundenFuerMonat(MITARBEITER_ID, jahr, monat))
                     .thenReturn(new BigDecimal("168.00"));
             // Repository gibt null zurück (kein SUM-Ergebnis)
-            when(abwesenheitRepository.sumStundenByMitarbeiterIdAndDatumBetween(
+            when(abwesenheitRepository.sumIstGutschriftStunden(
                     eq(MITARBEITER_ID), eq(ersterTag), eq(letzterTag)))
                     .thenReturn(null);
             when(tagesSollService.feiertagsGutschriftSumme(
@@ -554,7 +554,7 @@ class MonatsSaldoServiceTest {
                     .thenReturn(List.of(mitStunden, ohneStunden));
             when(zeitkontoService.berechneSollstundenFuerMonat(eq(MITARBEITER_ID), anyInt(), anyInt()))
                     .thenReturn(new BigDecimal("168.00"));
-            when(abwesenheitRepository.sumStundenByMitarbeiterIdAndDatumBetween(
+            when(abwesenheitRepository.sumIstGutschriftStunden(
                     eq(MITARBEITER_ID), any(), any()))
                     .thenReturn(BigDecimal.ZERO);
             when(tagesSollService.feiertagsGutschriftSumme(
@@ -588,7 +588,7 @@ class MonatsSaldoServiceTest {
                     .thenReturn(Collections.emptyList());
             when(zeitkontoService.berechneSollstundenFuerMonat(MITARBEITER_ID, jahr, monat))
                     .thenReturn(new BigDecimal("168.00"));
-            when(abwesenheitRepository.sumStundenByMitarbeiterIdAndDatumBetween(
+            when(abwesenheitRepository.sumIstGutschriftStunden(
                     eq(MITARBEITER_ID), any(), any()))
                     .thenReturn(BigDecimal.ZERO);
             when(tagesSollService.feiertagsGutschriftSumme(
@@ -620,7 +620,7 @@ class MonatsSaldoServiceTest {
                     .thenReturn(Collections.emptyList());
             when(zeitkontoService.berechneSollstundenFuerMonat(MITARBEITER_ID, jahr, monat))
                     .thenReturn(new BigDecimal("168.00"));
-            when(abwesenheitRepository.sumStundenByMitarbeiterIdAndDatumBetween(
+            when(abwesenheitRepository.sumIstGutschriftStunden(
                     eq(MITARBEITER_ID), any(), any()))
                     .thenReturn(BigDecimal.ZERO);
             when(tagesSollService.feiertagsGutschriftSumme(
@@ -858,7 +858,7 @@ class MonatsSaldoServiceTest {
                     .thenReturn(Collections.emptyList());
             when(zeitkontoService.berechneSollstundenFuerMonat(MITARBEITER_ID, jahr, monat))
                     .thenReturn(new BigDecimal("168.00"));
-            when(abwesenheitRepository.sumStundenByMitarbeiterIdAndDatumBetween(
+            when(abwesenheitRepository.sumIstGutschriftStunden(
                     eq(MITARBEITER_ID), any(), any()))
                     .thenReturn(BigDecimal.ZERO);
             when(tagesSollService.feiertagsGutschriftSumme(

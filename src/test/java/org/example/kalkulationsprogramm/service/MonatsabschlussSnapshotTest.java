@@ -58,7 +58,7 @@ class MonatsabschlussSnapshotTest {
             gespeichert.set(i.getArgument(0));
             return gespeichert.get();
         }).when(monatsSaldoRepository).save(any());
-        when(abwesenheitRepository.sumStundenByMitarbeiterIdAndDatumBetween(1L, monat.atDay(1), monat.atEndOfMonth()))
+        when(abwesenheitRepository.sumIstGutschriftStunden(1L, monat.atDay(1), monat.atEndOfMonth()))
                 .thenReturn(new BigDecimal(summe));
         when(abwesenheitRepository.sumStundenNachTypUndPhase(1L, monat.atDay(1), monat.atEndOfMonth()))
                 .thenReturn(details);
@@ -74,7 +74,8 @@ class MonatsabschlussSnapshotTest {
     }
 
     @Test void speichertAlleTypenUndKrankheitsphasenMitExakterGesamtsumme() {
-        berechnung("35.75", List.of(
+        // Zeitausgleich wird als Detail gespeichert, zählt aber nicht in die Ist-Gutschrift (35,75 − 6,00).
+        berechnung("29.75", List.of(
                 detail(AbwesenheitsTyp.URLAUB, null, "8.25"),
                 detail(AbwesenheitsTyp.KRANKHEIT, null, "2.50"),
                 detail(AbwesenheitsTyp.KRANKHEIT, LangzeitkrankmeldungPhaseTyp.LOHNFORTZAHLUNG, "5.00"),
@@ -90,7 +91,8 @@ class MonatsabschlussSnapshotTest {
         assertThat(saldo.getWiedereingliederungStunden()).isEqualByComparingTo("3");
         assertThat(saldo.getFortbildungStunden()).isEqualByComparingTo("7");
         assertThat(saldo.getZeitausgleichStunden()).isEqualByComparingTo("6");
-        assertThat(saldo.getAbwesenheitsStunden()).isEqualByComparingTo("35.75");
+        assertThat(saldo.getAbwesenheitsStunden()).isEqualByComparingTo("29.75");
+        assertThat(saldo.zeitausgleichAusserhalbAbwesenheit()).isEqualByComparingTo("6");
         assertThat(dto.festgeschrieben()).isTrue();
         assertThat(dto.audit()).isEmpty();
         verify(auditRepository).save(any());

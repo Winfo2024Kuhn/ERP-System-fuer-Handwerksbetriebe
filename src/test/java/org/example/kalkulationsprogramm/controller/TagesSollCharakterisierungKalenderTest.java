@@ -167,6 +167,41 @@ class TagesSollCharakterisierungKalenderTest {
                 .andExpect(jsonPath("$.tage[23].istStunden").value(4.00));
     }
 
+    @Test
+    void zeitausgleichSchreibtImKalenderNichtsGutUrlaubSchon() throws Exception {
+        given(feiertagService.getFeiertageZwischen(any(), any())).willReturn(List.of());
+        given(zeitbuchungRepository.findByMitarbeiterIdAndStartZeitAfter(anyLong(), any())).willReturn(List.of());
+        given(abwesenheitRepository.findByMitarbeiterIdAndDatumBetween(anyLong(), any(), any())).willReturn(List.of(
+                abwesenheit(1L, LocalDate.of(2026, 12, 1), org.example.kalkulationsprogramm.domain.AbwesenheitsTyp.ZEITAUSGLEICH),
+                abwesenheit(2L, LocalDate.of(2026, 12, 2), org.example.kalkulationsprogramm.domain.AbwesenheitsTyp.URLAUB)));
+        given(tagesSollService.arbeitsSollJeTag(anyLong(), any(), any()))
+                .willAnswer(inv -> arbeitsSollJeTagFuer(inv.getArgument(1), inv.getArgument(2)));
+        given(tagesSollService.feiertagsGutschriftJeTag(anyLong(), any(), any()))
+                .willAnswer(inv -> feiertagsGutschriftJeTagFuer(inv.getArgument(1), inv.getArgument(2)));
+        org.example.kalkulationsprogramm.domain.MonatsSaldo dezember =
+                new org.example.kalkulationsprogramm.domain.MonatsSaldo();
+        dezember.setJahr(2026);
+        dezember.setMonat(12);
+        given(monatsSaldoService.berechneOhneSpeichern(1L, 2026, 12)).willReturn(dezember);
+
+        mockMvc.perform(get("/api/zeitverwaltung/kalender")
+                        .param("mitarbeiterId", "1").param("jahr", "2026").param("monat", "12"))
+                .andExpect(status().isOk())
+                // Zeitausgleich baut Überstunden ab: kein Ist, der Tag geht mit −Soll ins Plus/Minus.
+                .andExpect(jsonPath("$.tage[0].istStunden").value(0))
+                .andExpect(jsonPath("$.tage[1].istStunden").value(8.00));
+    }
+
+    private static org.example.kalkulationsprogramm.domain.Abwesenheit abwesenheit(long id, LocalDate datum,
+            org.example.kalkulationsprogramm.domain.AbwesenheitsTyp typ) {
+        var a = new org.example.kalkulationsprogramm.domain.Abwesenheit();
+        a.setId(id);
+        a.setDatum(datum);
+        a.setTyp(typ);
+        a.setStunden(new BigDecimal("8.00"));
+        return a;
+    }
+
     /** Siehe Kommentar am Stub oben (Nachbesserung Abschnitt 4, Befund 2). */
     private static Map<LocalDate, BigDecimal> arbeitsSollJeTagFuer(LocalDate von, LocalDate bis) {
         Map<LocalDate, BigDecimal> ergebnis = new LinkedHashMap<>();

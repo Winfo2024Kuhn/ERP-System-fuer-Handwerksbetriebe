@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { CalendarClock } from 'lucide-react';
 import { DatePicker } from '../../components/ui/datepicker';
 import { Label } from '../../components/ui/label';
 import { Schalter } from '../../components/ui/schalter';
@@ -7,7 +8,8 @@ import { Select } from '../../components/ui/select-custom';
 import type { BerichtMitarbeiter } from './api';
 import { BerichtInfo } from './BerichtInfo';
 import type { FilterFeld, FilterWerte, SchalterFeld, ZeitraumArt } from './berichtTypen';
-import { gewaehlteIds } from './berichtWerte';
+import { gewaehlteIds, zeitraumHinweis } from './berichtWerte';
+import { INFO_ZEITRAUM } from './infoTexte';
 import { MitarbeiterAuswahl } from './MitarbeiterAuswahl';
 import { MONATSNAMEN, waehlbareJahre } from './zeitraum';
 
@@ -20,6 +22,8 @@ export interface BerichtFilterProps {
     mitarbeiterFehler: string | null;
     /** Aktuelles Jahr für die Jahresauswahl. */
     aktuellesJahr: number;
+    /** Heute als ISO-Datum in lokaler Zeit: Der Bericht endet spätestens gestern. */
+    heute: string;
 }
 
 const MONAT_OPTIONEN = MONATSNAMEN.map((name, index) => ({ value: String(index + 1), label: name }));
@@ -56,12 +60,16 @@ function MonatJahr({ werte, setze, aktuellesJahr, mitMonat }: FeldProps & { mitM
 }
 
 function ZeitraumFeld(props: FeldProps) {
-    const { werte, setze } = props;
+    const { werte, setze, heute } = props;
     const id = useId();
+    const hinweis = zeitraumHinweis(werte, heute);
     return (
         <div className="space-y-3">
             <div className="space-y-1.5">
-                <p className="text-sm font-medium text-slate-700">Zeitraum</p>
+                <div className="flex items-center gap-1">
+                    <p className="text-sm font-medium text-slate-700">Zeitraum</p>
+                    <BerichtInfo info={INFO_ZEITRAUM} />
+                </div>
                 <SegmentAuswahl beschriftung="Zeitraum" optionen={ZEITRAUM_OPTIONEN} wert={werte.zeitraumArt}
                     onChange={wert => setze({ zeitraumArt: wert as ZeitraumArt })} />
             </div>
@@ -80,6 +88,12 @@ function ZeitraumFeld(props: FeldProps) {
                 </div>
             ) : (
                 <MonatJahr {...props} mitMonat={werte.zeitraumArt === 'monat'} />
+            )}
+            {hinweis && (
+                <p className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+                    <CalendarClock aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+                    {hinweis}
+                </p>
             )}
         </div>
     );

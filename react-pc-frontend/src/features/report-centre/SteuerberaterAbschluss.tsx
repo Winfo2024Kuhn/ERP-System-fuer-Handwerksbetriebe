@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { AlertTriangle, FileDown, Loader2, Mail, RotateCcw } from 'lucide-react';
+import { AlertTriangle, FileText, Loader2, Mail, RotateCcw } from 'lucide-react';
+import DocumentPreviewModal from '../../components/DocumentPreviewModal';
 import { SteuerberaterEmailModal } from '../../components/SteuerberaterEmailModal';
 import { Button } from '../../components/ui/button';
 import { DialogFooter } from '../../components/ui/dialog';
@@ -37,7 +38,7 @@ export function SteuerberaterAbschluss(props: BerichtAbschlussProps) {
     const pdfUrl = stundenart
         ? steuerberaterPdfUrl({ jahr: werte.jahr, monat: werte.monat, mitarbeiterIds: ids, mitResturlaub, mitStundenkonto, stundenart })
         : null;
-    const { erstellen, laedt } = usePdfErstellen(props, pdfUrl);
+    const { erstellen, laedt, vorschau, schliesseVorschau } = usePdfErstellen(props, pdfUrl);
     const [mailOffen, setMailOffen] = useState(false);
     const fertig = stand.art === 'fertig';
     const gesperrtGrund = fertig ? undefined : 'Erst wenn die Vorschau geladen ist.';
@@ -75,8 +76,8 @@ export function SteuerberaterAbschluss(props: BerichtAbschlussProps) {
                 {zurueck}
                 <div className="flex flex-col-reverse gap-2 sm:flex-row">
                     <Button variant="outline" onClick={erstellen} disabled={!fertig || laedt} title={gesperrtGrund}>
-                        {laedt ? <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" /> : <FileDown aria-hidden="true" className="h-4 w-4" />}
-                        PDF herunterladen
+                        {laedt ? <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" /> : <FileText aria-hidden="true" className="h-4 w-4" />}
+                        PDF ansehen
                     </Button>
                     <Button onClick={() => setMailOffen(true)} disabled={!fertig} title={gesperrtGrund}>
                         <Mail aria-hidden="true" className="h-4 w-4" />
@@ -95,6 +96,7 @@ export function SteuerberaterAbschluss(props: BerichtAbschlussProps) {
                 anzahlMitarbeiter={fertig ? stand.vorschau.zeilen.length : mitarbeiter.length}
                 stundenart={stundenart ?? 'SOLL'}
             />
+            {vorschau && <DocumentPreviewModal doc={vorschau} onClose={schliesseVorschau} isPdf />}
         </>
     );
 }

@@ -81,7 +81,11 @@ public class MonatsSaldo {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal sollStunden = BigDecimal.ZERO;
 
-    /** Summe der Abwesenheitsstunden (Urlaub, Krankheit, Fortbildung, Zeitausgleich) */
+    /**
+     * Ist-Gutschrift aus Abwesenheiten (Urlaub, Krankheit, Fortbildung). Zeitausgleich zählt seit 12/2026 nicht
+     * mehr dazu – er baut Überstunden ab und steht nur in {@link #zeitausgleichStunden}. Ältere festgeschriebene
+     * Monate enthalten ihn noch (eingefroren, siehe {@link #zeitausgleichAusserhalbAbwesenheit()}).
+     */
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal abwesenheitsStunden = BigDecimal.ZERO;
 
@@ -134,6 +138,23 @@ public class MonatsSaldo {
      */
     public BigDecimal getGesamtIst() {
         return istStunden.add(abwesenheitsStunden).add(feiertagsStunden).add(korrekturStunden);
+    }
+
+    /**
+     * Zeitausgleich-Stunden, die <em>nicht</em> in {@link #abwesenheitsStunden} stecken. Bei neuen Ständen ist das
+     * der ganze Zeitausgleich; bei Abschlüssen von vor 12/2026 (Aufschlüsselung inklusive Zeitausgleich ergibt
+     * genau die Abwesenheitssumme) oder ohne Aufschlüsselung 0. Für Auswertungen, die beide Stände lesen
+     * (DATEV-Export).
+     */
+    public BigDecimal zeitausgleichAusserhalbAbwesenheit() {
+        if (zeitausgleichStunden == null || zeitausgleichStunden.signum() == 0 || abwesenheitsStunden == null) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal alleDetails = java.util.stream.Stream.of(urlaubStunden, krankheitStunden, fortbildungStunden,
+                        zeitausgleichStunden, krankengeldStunden, wiedereingliederungStunden)
+                .map(w -> w == null ? BigDecimal.ZERO : w)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return alleDetails.compareTo(abwesenheitsStunden) == 0 ? BigDecimal.ZERO : zeitausgleichStunden;
     }
 
     /**

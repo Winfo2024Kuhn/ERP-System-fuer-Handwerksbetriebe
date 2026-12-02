@@ -26,7 +26,8 @@ import java.util.List;
  * {@code /api/zeitverwaltung/**} und ist damit nur mit dem Recht „Zeiterfassung sehen“ erreichbar
  * ({@code ZeiterfassungZugriffInterceptor}). Ohne {@code stundenart} gilt die Admin-Einstellung
  * (Einstellungen → Zeiterfassung); das Frontend schickt beim PDF die Art der Vorschau mit, damit
- * beide übereinstimmen.
+ * beide übereinstimmen. Der Mitarbeiter-Bericht endet spätestens gestern; der Dateiname nennt dieses
+ * effektive Ende.
  */
 @RestController
 @RequestMapping("/api/zeitverwaltung/berichte")
@@ -63,8 +64,8 @@ public class ZeitberichtController {
             @RequestParam(defaultValue = "true") boolean mitTagesliste,
             @RequestParam(defaultValue = "true") boolean mitUnterschrift) {
         var berichte = mitarbeiterBerichtService.erstelle(mitarbeiterIds, von, bis);
-        byte[] pdf = mitarbeiterBerichtPdfService.erzeuge(berichte, mitTagesliste, mitUnterschrift);
-        return pdf("Zeitbericht_%s_bis_%s.pdf".formatted(von, bis), pdf);
+        byte[] pdf = mitarbeiterBerichtPdfService.erzeuge(berichte.daten(), mitTagesliste, mitUnterschrift);
+        return pdf(berichte.dateiname(), pdf);
     }
 
     private static ResponseEntity<byte[]> pdf(String dateiname, byte[] inhalt) {

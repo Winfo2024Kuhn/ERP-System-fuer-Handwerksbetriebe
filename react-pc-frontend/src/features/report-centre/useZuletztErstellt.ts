@@ -6,7 +6,7 @@ export interface ErstellterBericht {
     titel: string;
     dateiname: string;
     groesse: number;
-    /** `blob:`-Adresse zum Öffnen und Herunterladen. */
+    /** `blob:`-Adresse für den PDF-Betrachter. */
     url: string;
     erstelltUm: Date;
 }

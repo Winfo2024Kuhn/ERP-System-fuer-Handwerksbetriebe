@@ -1,0 +1,14 @@
+-- Offene Monatssalden neu rechnen lassen: Zeitausgleich zählt nicht mehr ins Ist.
+--
+-- WARUM
+--   Seit 12/2026 ist monats_saldo.abwesenheits_stunden die Ist-Gutschrift OHNE Zeitausgleich
+--   (Zeitausgleich baut Überstunden ab, MonatsSaldoService / AbwesenheitRepository.sumIstGutschriftStunden).
+--   Gecachte Zeilen offener Monate (gueltig = true) wurden noch mit der alten Regel gerechnet und
+--   enthielten den Zeitausgleich. Sie werden hier ungültig gesetzt; der nächste Abruf rechnet sie neu.
+--
+-- WAS
+--   monats_saldo.gueltig = false für alle NICHT festgeschriebenen Monate.
+--   Abgeschlossene Monate (festgeschrieben = true) bleiben unberührt – ihr Stand ist eingefroren.
+--
+-- Idempotent: ein zweiter Lauf setzt nur erneut false (der Cache füllt sich beim nächsten Abruf neu).
+UPDATE monats_saldo SET gueltig = false WHERE COALESCE(festgeschrieben, false) = false AND gueltig = true;

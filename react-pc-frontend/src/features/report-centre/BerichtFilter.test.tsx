@@ -19,7 +19,7 @@ function Testrahmen({ definition, beobachter, laedt = false, fehler = null, mita
     const [werte, setWerte] = useState(definition.standardwerte(HEUTE));
     return (
         <BerichtFilter felder={definition.filterFelder} werte={werte} onChange={w => { setWerte(w); beobachter?.(w); }}
-            mitarbeiter={mitarbeiter} mitarbeiterLaden={laedt} mitarbeiterFehler={fehler} aktuellesJahr={2026} />
+            mitarbeiter={mitarbeiter} mitarbeiterLaden={laedt} mitarbeiterFehler={fehler} aktuellesJahr={2026} heute="2026-11-05" />
     );
 }
 
@@ -95,6 +95,33 @@ describe('BerichtFilter: Mitarbeiter-Bericht', () => {
         expect(screen.getByText('Höchstens 366 Tage, also etwa ein Jahr.')).toBeInTheDocument();
         expect(screen.getByLabelText('Von')).toBeInTheDocument();
         expect(screen.getByLabelText('Bis')).toBeInTheDocument();
+    });
+
+    it('sagt beim ganzen Jahr, dass der Bericht mit dem Vormonat endet, und erklärt das per Info-Knopf', () => {
+        render(<Testrahmen definition={MITARBEITER_BERICHT} />);
+        const hinweis = 'Der Bericht endet am 31.10.2026 (Ende des Vormonats).';
+        expect(screen.queryByText(hinweis)).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('radio', { name: 'Ganzes Jahr' }));
+        expect(screen.getByText(hinweis)).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Mehr zu: Zeitraum' }));
+        const info = screen.getByRole('dialog', { name: 'Zeitraum' });
+        expect(within(info).getByText(/nur vergangene Monate/)).toBeInTheDocument();
+        expect(within(info).getByText(/Mit „Von–Bis“ geht ein Zwischenstand bis gestern/)).toBeInTheDocument();
+        expect(within(info).getByText(/halbe Tage als 0,5/)).toBeInTheDocument();
+    });
+
+    it('zeigt keinen Ende-Hinweis, wenn das Jahr schon vorbei ist', () => {
+        render(<Testrahmen definition={MITARBEITER_BERICHT} />);
+        fireEvent.click(screen.getByRole('radio', { name: 'Ganzes Jahr' }));
+        fireEvent.click(screen.getByRole('combobox', { name: 'Jahr' }));
+        fireEvent.click(screen.getByRole('option', { name: '2025' }));
+        expect(screen.queryByText(/Der Bericht endet am/)).not.toBeInTheDocument();
+    });
+
+    it('zeigt den Info-Knopf zum Zeitraum nur beim Mitarbeiter-Bericht', () => {
+        render(<Testrahmen definition={STEUERBERATER} />);
+        expect(screen.queryByRole('button', { name: 'Mehr zu: Zeitraum' })).not.toBeInTheDocument();
     });
 
     it('zeigt Laden, Fehler und leere Liste unterschiedlich', () => {

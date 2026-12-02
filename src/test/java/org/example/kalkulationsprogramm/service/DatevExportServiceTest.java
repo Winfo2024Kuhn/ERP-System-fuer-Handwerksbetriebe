@@ -122,6 +122,17 @@ class DatevExportServiceTest {
   assertThat(new String(service.exportieren(request,null).inhalt(),java.nio.charset.StandardCharsets.US_ASCII))
    .contains(";152,00;01;200;14;").doesNotContain(";100,00;").doesNotContain(";160,00;");
  }
+ @Test void zeitausgleichStehtAusserhalbDerIstGutschriftUndZaehltBeiSollNichtAlsArbeit() throws Exception {
+  // Neuer Abschluss: Abwesenheitssumme 8 (Urlaub) ohne den Zeitausgleich von 4 Std., der eigens gespeichert ist.
+  mapping(true);config.setStundenart("SOLL");saldo.setSollStunden(new BigDecimal("160.00"));
+  saldo.setAbwesenheitsStunden(new BigDecimal("8"));saldo.setUrlaubStunden(new BigDecimal("8"));
+  saldo.setKrankheitStunden(BigDecimal.ZERO);saldo.setFortbildungStunden(BigDecimal.ZERO);saldo.setZeitausgleichStunden(new BigDecimal("4"));
+  saldo.setKrankengeldStunden(BigDecimal.ZERO);saldo.setWiedereingliederungStunden(BigDecimal.ZERO);
+  assertThat(service.pruefen(request,null).fehler()).extracting(Hinweis::kategorie).doesNotContain("ABWESENHEIT");
+  // ARBEIT 160 − 8 − 4 = 148, dazu URLAUB 8 auf derselben Lohnart → 156; Zeitausgleich ist hier ausgeschlossen.
+  assertThat(new String(service.exportieren(request,null).inhalt(),java.nio.charset.StandardCharsets.US_ASCII))
+   .contains(";156,00;01;200;14;").doesNotContain(";160,00;");
+ }
  @Test void gemischterBetriebZaehltUrlaubBeiSollNichtDoppelt() throws Exception {
   // Company IST with vacation exported, this employee SOLL: 168 h Soll, 8 h holiday, 16 h vacation.
   mapping(true);repo.personalnummern(Set.of(1L)).getFirst().setStundenart("SOLL");

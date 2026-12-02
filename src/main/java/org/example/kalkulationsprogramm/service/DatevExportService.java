@@ -120,7 +120,8 @@ public class DatevExportService {
    boolean soll="SOLL".equals(stundenarten.getOrDefault(ref.mitarbeiterId(),config.stundenart()));
    BigDecimal arbeit=s.getIstStunden();
    if(soll) {
-    arbeit=s.getSollStunden().subtract(s.getFeiertagsStunden()).subtract(s.getAbwesenheitsStunden());
+    // Zeitausgleich geht unter eigener Lohnart hinaus; seit 12/2026 steckt er nicht mehr in der Abwesenheitssumme.
+    arbeit=s.getSollStunden().subtract(s.getFeiertagsStunden()).subtract(s.getAbwesenheitsStunden()).subtract(s.zeitausgleichAusserhalbAbwesenheit());
     if(arbeit.signum()<0) {
      hinweis(fehler,ref,"ARBEIT",arbeit,s.getSollStunden().signum()==0
       ?"Kein Soll hinterlegt, aber Feiertage oder Abwesenheiten. Für diesen Mitarbeiter in den Einstellungen Ist-Stunden wählen."
@@ -138,7 +139,7 @@ public class DatevExportService {
     hinweis(alleAus?ausgeschlossen:fehler,ref,"ABWESENHEIT_UNGEGLIEDERT",s.getAbwesenheitsStunden(),
      alleAus?"Abwesenheiten ohne historische Aufschlüsselung werden nicht exportiert.":"Historische Abwesenheitsdetails fehlen. Alle Abwesenheitskategorien ausdrücklich ausschließen oder diesen Monat nicht exportieren.");
    } else {
-    if(details.stream().reduce(BigDecimal.ZERO,BigDecimal::add).compareTo(s.getAbwesenheitsStunden())!=0)
+    if(details.stream().reduce(BigDecimal.ZERO,BigDecimal::add).compareTo(s.getAbwesenheitsStunden().add(s.zeitausgleichAusserhalbAbwesenheit()))!=0)
      hinweis(fehler,ref,"ABWESENHEIT",s.getAbwesenheitsStunden(),"Die gespeicherten Abwesenheitsdetails stimmen nicht mit der Gesamtsumme überein.");
     for(int i=0;i<ABWESENHEIT.size();i++) werte.put(ABWESENHEIT.get(i),details.get(i));
    }

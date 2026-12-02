@@ -129,7 +129,7 @@ class TagesSollCharakterisierungMonatsSaldoTest {
                 eq(MITARBEITER_ID), any(), any())).thenReturn(Collections.emptyList());
         lenient().when(zeitkontoService.berechneSollstundenFuerMonat(MITARBEITER_ID, jahr, monat))
                 .thenReturn(new BigDecimal("168.00"));
-        lenient().when(abwesenheitRepository.sumStundenByMitarbeiterIdAndDatumBetween(
+        lenient().when(abwesenheitRepository.sumIstGutschriftStunden(
                 eq(MITARBEITER_ID), eq(ersterTag), eq(letzterTag))).thenReturn(BigDecimal.ZERO);
         lenient().when(tagesSollService.feiertagsGutschriftSumme(
                 eq(MITARBEITER_ID), eq(ersterTag), eq(letzterTag)))
