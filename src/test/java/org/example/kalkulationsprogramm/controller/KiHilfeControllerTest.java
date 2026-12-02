@@ -113,8 +113,8 @@ class KiHilfeControllerTest {
 
         assertThat(stream)
                 .containsSubsequence(
-                        "event:schritt", "data:{\"text\":\"Passende Stellen im Programm gesucht\"}",
-                        "event:schritt", "data:{\"text\":\"Schaut nach: Wie man eine Rechnung storniert\"}",
+                        "event:schritt", "data: {\"text\":\"Passende Stellen im Programm gesucht\"}",
+                        "event:schritt", "data: {\"text\":\"Schaut nach: Wie man eine Rechnung storniert\"}",
                         "event:antwort")
                 .contains("\"reply\":\"Klicke auf **Stornieren**.\"", "\"url\":\"https://example.org/din\"",
                         "\"schritte\":[\"Passende Stellen im Programm gesucht\"")

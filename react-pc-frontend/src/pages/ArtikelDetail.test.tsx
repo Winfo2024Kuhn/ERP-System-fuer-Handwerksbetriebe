@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ArtikelDetail from './ArtikelDetail';
 import { ToastProvider } from '../components/ui/toast';
 import { ConfirmProvider } from '../components/ui/confirm-dialog';
+import { naechstesBild } from '../test/naechstesBild';
 
 // Der echte Tiptap-Editor braucht Browser-APIs, die jsdom nicht bereitstellt
 // (z. B. document.createRange). Fuer diese Seite reicht ein steuerbarer Stub -
@@ -684,6 +685,7 @@ describe('ArtikelDetail', () => {
 
             await user.click(await screen.findByRole('button', { name: /Preis von weiterem Lieferanten eintragen/ }));
             await user.click(await screen.findByText('Muster Blechhandel'));
+            await naechstesBild();
             expect(screen.getByRole('button', { name: 'Lieferant' })).toHaveTextContent('Muster Blechhandel');
             await user.type(screen.getByLabelText('Dessen Artikelnummer'), 'MB-77');
             await user.type(screen.getByLabelText('Preis in Euro'), '9,90');
