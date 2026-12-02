@@ -101,9 +101,29 @@ class BelegServiceZahlungsstatusTest {
         LieferantDokument dokument = new LieferantDokument();
         dokument.setGeschaeftsdaten(rechnung);
         when(dokumentRepository.findByBelegId(1L)).thenReturn(Optional.of(dokument));
+        rechnung.markiereAutomatischBezahlt(LocalDate.of(2026, 9, 12));
+        assertThat(service.toDto(beleg, true).getEingangsrechnungBezahlt()).isTrue();
+    }
+
+    @Test
+    void nurBezahltZaehltImPruefDialog() {
+        // Altbestand vor V456: nur der KI-Hinweis, kein Haken -> gilt als offen.
+        LieferantDokument dokument = new LieferantDokument();
+        dokument.setGeschaeftsdaten(rechnung);
+        when(dokumentRepository.findByBelegId(1L)).thenReturn(Optional.of(dokument));
         rechnung.setBereitsGezahlt(true);
         rechnung.setBezahlt(false);
-        assertThat(service.toDto(beleg, true).getEingangsrechnungBezahlt()).isTrue();
+        assertThat(service.toDto(beleg, true).getEingangsrechnungBezahlt()).isFalse();
+    }
+
+    @Test
+    void bezahltImPruefDialogLaesstKiHinweisStehen() {
+        verknuepfteRechnung();
+        rechnung.markiereAutomatischBezahlt(LocalDate.of(2026, 9, 10));
+        service.updateBeleg(1L, zahlung("BEZAHLT", LocalDate.of(2026, 9, 12)), pruefer);
+        assertThat(rechnung.getBezahlt()).isTrue();
+        assertThat(rechnung.getBereitsGezahlt()).isTrue();
+        assertThat(rechnung.getBezahltAm()).isEqualTo(LocalDate.of(2026, 9, 12));
     }
 
     @Test

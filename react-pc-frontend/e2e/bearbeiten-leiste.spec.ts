@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { stubbeDokumentZuordnung } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
@@ -109,6 +110,7 @@ async function stubbeLieferantApi(
         return route.fulfill({ status: 404, body: '' });
     });
 
+    await stubbeDokumentZuordnung(page, DOKUMENT_ID);
     await page.route(`**/api/datensatz-locks/EINGANG/${DOKUMENT_ID}/acquire`, route => {
         if (optionen.acquire === 'frei') return json(route, lockDto());
         return route.fulfill({ status: 500, body: '' });

@@ -131,7 +131,7 @@ Dokumenttyp, Dokumentnummer, Datum, Beträge (netto/brutto), MwSt-Satz, Bestelln
 - Verarbeitet werden nur **eingehende** E-Mails, die einem Lieferanten zugeordnet sind, und nur PDF- und XML-Anhänge.
 - Hat ein Anhang denselben Inhalt wie ein schon bekannter Anhang desselben Lieferanten (z. B. AGB, die jeder Mail beiliegen), wird er nicht noch einmal ausgelesen.
 - Gibt es beim Lieferanten schon ein Dokument mit derselben Dokumentnummer, wird kein zweites angelegt.
-- Nach dem Speichern sucht `BelegZuordnungService` die passende Kette (Abschnitt 8). Ist beim Lieferanten eine Standard-Kostenstelle hinterlegt, wird eine Rechnung automatisch zu 100 % dorthin gebucht. Ist der Lieferant auf **„Zahlung im Voraus“** gestellt, gilt die Rechnung sofort als bezahlt (`bereitsGezahlt`, Zahlungsart „VORAUSKASSE“) und steht nicht unter Offene Posten.
+- Nach dem Speichern sucht `BelegZuordnungService` die passende Kette (Abschnitt 8). Ist beim Lieferanten eine Standard-Kostenstelle hinterlegt, wird eine Rechnung automatisch zu 100 % dorthin gebucht. Ist der Lieferant auf **„Zahlung im Voraus“** gestellt, gilt die Rechnung sofort als bezahlt (Haken „Bereits bezahlt“ gesetzt, `bezahlt` + `bezahltAm` = Rechnungsdatum, zusätzlich `bereitsGezahlt` als Hinweis, Zahlungsart „VORAUSKASSE“) und steht nicht unter Offene Posten. Wer den Haken herausnimmt, holt sie zurück in die Offenen Posten. Schaltet man „Zahlung im Voraus“ am Lieferanten wieder ab, ändert das bereits eingegangene Rechnungen nicht.
 
 ---
 
@@ -175,11 +175,11 @@ Die Geschäftsdaten teilen sich den Primärschlüssel mit dem Dokument (`@MapsId
 
 | Feld | Typ | Beschreibung |
 |---|---|---|
-| `bezahlt` | `Boolean` | Vollständig bezahlt |
+| `bezahlt` | `Boolean` | Vollständig bezahlt – die einzige Wahrheit für den Zahlstatus; `false` = steht unter Offene Posten |
 | `bezahltAm` | `LocalDate` | Datum der Zahlung |
 | `tatsaechlichGezahlt` | `BigDecimal` | Gezahlter Betrag (nach Skonto) |
 | `mitSkonto` | `Boolean` | Skonto genutzt |
-| `bereitsGezahlt` | `Boolean` | Schon beim Eingang bezahlt (z. B. Vorkasse, Kreditkarte, Lieferant mit „Zahlung im Voraus“) |
+| `bereitsGezahlt` | `Boolean` | Nur Hinweis: automatisch als bezahlt erkannt (z. B. Vorkasse, Kreditkarte, Lieferant mit „Zahlung im Voraus“). Ist es `true`, ist auch `bezahlt` `true` (`LieferantGeschaeftsdokument.markiereAutomatischBezahlt`, wirkt nur beim erstmaligen Anlegen der Geschäftsdaten – eine Neu-Analyse oder ein zweiter Vorauskasse-Lauf ändert den Zahlstatus nicht); Haken „bezahlt“ von Hand raus setzt beide auf `false` (`setzeBezahltVonHand`). Entscheidet allein nichts. |
 | `zahlungsziel` | `LocalDate` | Fälligkeitsdatum |
 | `skontoTage` | `Integer` | Tage für Skonto-Abzug |
 | `skontoProzent` | `BigDecimal` | Skonto-Prozentsatz |
@@ -353,7 +353,7 @@ In Offene Posten › Eingangsrechnungen zeigen die Spalten „Fällig“, „Sko
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/{dokumentId}` | Ein Dokument laden |
-| `PUT` | `/{dokumentId}` | Typ und Geschäftsdaten ändern (inkl. bezahlt/Skonto; nicht Genehmigung). Braucht die Bearbeitungssperre, sonst 409. |
+| `PUT` | `/{dokumentId}` | Typ und Geschäftsdaten ändern (inkl. bezahlt/Skonto; nicht Genehmigung). Braucht die Bearbeitungssperre, sonst 409. `null` = unverändert; mit `geschaeftsdaten.zahlungsangabenVollstaendig: true` (Dialog „Dokument bearbeiten“) löschen `null`/leerer Text die Zahlungsangaben (Zahlungsziel, Netto-/Skonto-Tage, Skonto-Prozent, Zahlungsart, Bezahlt am, tatsächlich gezahlt, mit Skonto, MwSt-Satz). |
 | `DELETE` | `/{dokumentId}` | Dokument löschen (nur Admin). Rechnungen und Gutschriften sind aus GoBD-Gründen gesperrt (422) – vorher den Typ auf „Sonstiges“ ändern. |
 | `GET` | `/{dokumentId}/download` | Dokument herunterladen |
 | `POST` | `/{dokumentId}/reanalyze` | Ein Dokument neu auslesen |

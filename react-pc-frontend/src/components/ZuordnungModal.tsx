@@ -11,6 +11,7 @@ import { usePositionsAufteilung } from './zuordnung/usePositionsAufteilung';
 import { zieleAusPositionen, zielSchluessel } from './zuordnung/positionen';
 import { PositionsZielZeile } from './zuordnung/PositionsZielZeile';
 import { freierFarbIndex, zielFarbe } from './zuordnung/zielFarben';
+import { aktualisiereAnteil, anteileAusZuordnungen, anteileFuerSpeichern, neuesZiel, restAnteil, type ProjektAnteil, type ZuordnungsZiel } from './zuordnung/zuordnungAnteile';
 
 // ========== Types ==========
 interface GeschaeftsdatenDto {
@@ -26,19 +27,6 @@ interface GeschaeftsdatenDto {
     lieferantName: string | null;
 }
 
-interface ProjektAnteil {
-    projektId?: number;
-    projektName?: string;
-    kostenstelleId?: number;
-    kostenstelleName?: string;
-    betrag: number;
-    prozentanteil: number | null;
-    beschreibung: string;
-    // Über wie viele Jahre die Kosten verteilt werden (nur Kostenstellen). 1 = keine Aufteilung.
-    streckungJahre?: number;
-    // Fest vergebene Kennfarbe im Modus „Nach Positionen“ (siehe zuordnung/zielFarben.ts).
-    farbIndex?: number;
-}
 
 // ========== Helpers ==========
 const formatDate = (isoText: string | null): string => {
@@ -124,31 +112,9 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
                     nettoFuerBerechnung = gd.betragNetto ?? 0;
                 }
                 if (zuordRes.ok) {
-                    const zuordnungen = await zuordRes.json();
-                    const enthaeltAbsoluteZuordnung = zuordnungen.some((z: { prozentanteil?: number | null }) => z.prozentanteil == null);
-                    if (enthaeltAbsoluteZuordnung) {
-                        setModus('absolut');
-                    }
-                    geladeneAnteile = zuordnungen.map((z: { projektId?: number; projektName?: string; kostenstelleId?: number; kostenstelleName?: string; betrag?: number; prozentanteil?: number | null; beschreibung?: string; streckungJahre?: number }) => {
-                        const hatProzent = z.prozentanteil != null;
-                        const pct: number | null = hatProzent
-                            ? (z.prozentanteil ?? 0)
-                            : (nettoFuerBerechnung > 0 ? Number((((z.betrag || 0) / nettoFuerBerechnung) * 100).toFixed(2)) : null);
-                        // Prozentuale Altdaten aus netto normieren; absolute Anteile behalten ihren Betrag.
-                        const betrag = hatProzent && nettoFuerBerechnung > 0
-                            ? Number((nettoFuerBerechnung * (pct ?? 0) / 100).toFixed(2))
-                            : (z.betrag || 0);
-                        return {
-                            projektId: z.projektId,
-                            projektName: z.projektName,
-                            kostenstelleId: z.kostenstelleId,
-                            kostenstelleName: z.kostenstelleName,
-                            betrag,
-                            prozentanteil: pct,
-                            beschreibung: z.beschreibung || '',
-                            streckungJahre: z.streckungJahre && z.streckungJahre > 1 ? z.streckungJahre : 1,
-                        };
-                    });
+                    const geladen = anteileAusZuordnungen(await zuordRes.json(), nettoFuerBerechnung);
+                    if (geladen.absolut) setModus('absolut');
+                    geladeneAnteile = geladen.anteile;
                 }
                 // Gespeicherte Aufteilung nach Positionen: direkt im Positionsmodus starten
                 // und jedes Ziel der Positionen auch als Ziel in der Liste zeigen.
@@ -178,75 +144,27 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
         ? new Date(geschaeftsdaten.dokumentDatum).getFullYear()
         : new Date().getFullYear();
 
-    // Projekt hinzufügen (vom Modal aufgerufen)
-    const addProjekt = (p: { id: number; bauvorhaben: string }) => {
-        if (anteile.find(a => a.projektId === p.id)) {
-            setShowProjectModal(false);
-            return;
+    /** Projekt oder Kostenstelle anhängen; im Positionsmodus bekommt das erste Ziel alle offenen Positionen. */
+    const zielHinzufuegen = (ziel: ZuordnungsZiel) => {
+        const neu = neuesZiel(anteile, ziel, modus === 'absolut' ? 'absolut' : 'prozent', betragNetto);
+        if (neu) {
+            if (nachPositionen && anteile.length === 0) positionsAufteilung.weiseOffeneZu(zielSchluessel(ziel));
+            const farbIndex = freierFarbIndex(anteile.map(a => a.farbIndex));
+            setAnteile(neu.map((a, i) => (i === neu.length - 1 ? { ...a, farbIndex } : a)));
         }
-        const defaultAnteil = anteile.length === 0 ? 100 : 0;
-        if (nachPositionen && anteile.length === 0) positionsAufteilung.weiseOffeneZu(zielSchluessel({ projektId: p.id }));
-        setAnteile([...anteile, {
-            farbIndex: freierFarbIndex(anteile.map(a => a.farbIndex)),
-            projektId: p.id,
-            projektName: p.bauvorhaben,
-            prozentanteil: defaultAnteil,
-            betrag: modus === 'prozent' ? (betragNetto * defaultAnteil / 100) : 0,
-            beschreibung: ''
-        }]);
         setShowProjectModal(false);
-    };
-
-    // Kostenstelle hinzufügen (vom Modal aufgerufen)
-    const addKostenstelle = (k: { id: number; bezeichnung: string }) => {
-        if (anteile.find(a => a.kostenstelleId === k.id)) {
-            setShowKostenstelleModal(false);
-            return;
-        }
-        const defaultAnteil = anteile.length === 0 ? 100 : 0;
-        if (nachPositionen && anteile.length === 0) positionsAufteilung.weiseOffeneZu(zielSchluessel({ kostenstelleId: k.id }));
-        setAnteile([...anteile, {
-            farbIndex: freierFarbIndex(anteile.map(a => a.farbIndex)),
-            kostenstelleId: k.id,
-            kostenstelleName: k.bezeichnung,
-            prozentanteil: defaultAnteil,
-            betrag: modus === 'prozent' ? (betragNetto * defaultAnteil / 100) : 0,
-            beschreibung: '',
-            streckungJahre: 1
-        }]);
         setShowKostenstelleModal(false);
     };
+    const addProjekt = (p: { id: number; bauvorhaben: string }) => zielHinzufuegen({ projektId: p.id, projektName: p.bauvorhaben });
+    const addKostenstelle = (k: { id: number; bezeichnung: string }) => zielHinzufuegen({ kostenstelleId: k.id, kostenstelleName: k.bezeichnung });
 
     // Anteil aktualisieren (nur für nicht-letzte Einträge)
     const updateAnteil = (idx: number, field: keyof ProjektAnteil, value: number | string) => {
-        setAnteile(prev => prev.map((a, i) => {
-            if (i !== idx) return a;
-            const newA = { ...a, [field]: value };
-            if (modus === 'prozent' && field === 'prozentanteil') {
-                newA.betrag = Number(((betragNetto * Number(value)) / 100).toFixed(2));
-            } else if (modus === 'absolut' && field === 'betrag') {
-                newA.prozentanteil = betragNetto > 0 ? Number(((Number(value) / betragNetto) * 100).toFixed(2)) : 0;
-            }
-            return newA;
-        }));
+        setAnteile(prev => prev.map((a, i) => (i === idx ? aktualisiereAnteil(a, field, value, modus === 'absolut' ? 'absolut' : 'prozent', betragNetto) : a)));
     };
 
-    // Berechne die Werte für den letzten Eintrag (Differenz zu 100% bzw. Gesamtbetrag)
-    const berechneLetzenAnteil = () => {
-        if (anteile.length < 2) return null;
-        const lastIdx = anteile.length - 1;
-
-        // Summe aller Einträge AUSSER dem letzten
-        const sumProzentOhneLetzen = anteile.slice(0, lastIdx).reduce((s, a) => s + (a.prozentanteil || 0), 0);
-        const sumBetragOhneLetzen = anteile.slice(0, lastIdx).reduce((s, a) => s + a.betrag, 0);
-
-        const restProzent = Number((100 - sumProzentOhneLetzen).toFixed(2));
-        const restBetrag = Number((betragNetto - sumBetragOhneLetzen).toFixed(2));
-
-        return { restProzent, restBetrag };
-    };
-
-    const letzterAnteilBerechnet = berechneLetzenAnteil();
+    // Werte für den letzten Eintrag (Differenz zu 100 % bzw. zum Netto)
+    const letzterAnteilBerechnet = restAnteil(anteile, betragNetto);
 
     // Entfernen
     const removeAnteil = (idx: number) => {
@@ -337,21 +255,7 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
         }
         setSaving(true);
         try {
-            // Für den letzten Eintrag die berechneten Werte verwenden
-            const anteileZumSpeichern = anteile.map((a, idx) => {
-                const isLast = idx === anteile.length - 1 && anteile.length >= 2;
-                const betrag = isLast && letzterAnteilBerechnet ? letzterAnteilBerechnet.restBetrag : a.betrag;
-                const prozentanteil = isLast && letzterAnteilBerechnet ? letzterAnteilBerechnet.restProzent : a.prozentanteil;
-                return {
-                    projektId: a.projektId,
-                    kostenstelleId: a.kostenstelleId,
-                    betrag: modus === 'absolut' ? betrag : null,
-                    prozentanteil: modus === 'absolut' ? null : prozentanteil,
-                    beschreibung: a.beschreibung,
-                    // Streckung nur bei Kostenstellen mitschicken (Projekte bleiben einmalig)
-                    streckungJahre: a.kostenstelleId != null ? (a.streckungJahre && a.streckungJahre > 1 ? a.streckungJahre : 1) : undefined
-                };
-            });
+            const anteileZumSpeichern = anteileFuerSpeichern(anteile, modus === 'absolut' ? 'absolut' : 'prozent', betragNetto);
 
             const res = await fetch(isBelegZuordnung
                 ? '/api/bestellungen-uebersicht/beleg-zuordnen'

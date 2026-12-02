@@ -1,0 +1,192 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatDecimalInput, validateDecimalInput } from '../../../lib/numberInput';
+import { nachPositionenAufteilbar, type PositionsUebersicht } from '../../../components/zuordnung/positionen';
+import {
+    aktualisiereAnteil,
+    anteileAusZuordnungen,
+    anteileFuerSpeichern,
+    aufNettoAnpassen,
+    mitRest,
+    neuesZiel,
+    zuordnungsSumme,
+    type ProjektAnteil,
+    type VerteilModus,
+    type ZuordnungsZiel,
+} from '../../../components/zuordnung/zuordnungAnteile';
+
+const BASIS = '/api/bestellungen-uebersicht';
+
+/** Eintrag mit dem getippten Wert (Prozent bzw. Euro), damit halbe Eingaben wie „12,“ stehen bleiben. */
+export interface ZuordnungsEintrag extends ProjektAnteil {
+    eingabe: string;
+}
+
+export interface DokumentZuordnung {
+    status: 'laden' | 'fertig' | 'fehler';
+    neuLaden: () => void;
+    /** Einträge zur Anzeige: Beträge zum aktuellen Netto, der letzte mit dem Rest. */
+    eintraege: ZuordnungsEintrag[];
+    modus: VerteilModus;
+    setModus: (modus: VerteilModus) => void;
+    /** Gespeichert „nach Positionen“ – nur im großen Zuordnungsfenster änderbar. */
+    nachPositionen: boolean;
+    positionenMoeglich: boolean;
+    hinzufuegen: (ziel: ZuordnungsZiel) => void;
+    entfernen: (index: number) => void;
+    aendereWert: (index: number, eingabe: string) => void;
+    aendereNotiz: (index: number, text: string) => void;
+    aendereStreckung: (index: number, jahre: number) => void;
+    summe: { betrag: number; prozent: number; rest: number };
+    geaendert: boolean;
+    /** Eine gespeicherte Zuordnung wurde ganz geleert – Speichern entfernt sie (mit Rückfrage). */
+    wirdEntfernt: boolean;
+    /** Namen der Ziele, die beim Öffnen zugeordnet waren (für die Rückfrage). */
+    gespeicherteZiele: string[];
+    /** Grund, warum nicht gespeichert werden kann, sonst `null`. */
+    pruefe: () => string | null;
+    /** Sendet die Zuordnung, wenn sie sich geändert hat; `true` = gesendet. Wirft bei Fehler. */
+    speichern: () => Promise<boolean>;
+}
+
+interface Optionen {
+    dokumentId: number;
+    /** Netto aus dem Formular – Prozentanteile rechnen live damit. */
+    netto: number;
+    aktiv: boolean;
+    /** Ändert er sich (z. B. neue Zuordnung von außen), wird neu geladen. */
+    neuLadenSchluessel: string;
+}
+
+const alsEingabe = (a: ProjektAnteil, modus: VerteilModus) =>
+    formatDecimalInput(modus === 'prozent' ? (a.prozentanteil ?? 0) : a.betrag);
+
+async function fehlerText(res: Response, ersatz: string): Promise<string> {
+    const body = await res.json().catch(() => null);
+    return body && typeof body.error === 'string' && body.error.trim() ? body.error : ersatz;
+}
+
+/** Zuordnung einer Lieferantenrechnung zu Projekten und Kostenstellen im Dialog „Dokument bearbeiten“. */
+export function useDokumentZuordnung({ dokumentId, netto, aktiv, neuLadenSchluessel }: Optionen): DokumentZuordnung {
+    const [status, setStatus] = useState<'laden' | 'fertig' | 'fehler'>('laden');
+    const [roh, setRoh] = useState<ZuordnungsEintrag[]>([]);
+    const [modus, setModusRoh] = useState<VerteilModus>('prozent');
+    const [ausgangsStand, setAusgangsStand] = useState('[]');
+    const [gespeicherteZiele, setGespeicherteZiele] = useState<string[]>([]);
+    const [nachPositionen, setNachPositionen] = useState(false);
+    const [positionenMoeglich, setPositionenMoeglich] = useState(false);
+    const [ladeZaehler, setLadeZaehler] = useState(0);
+
+    const ladeFuer = `${aktiv}|${dokumentId}|${neuLadenSchluessel}|${ladeZaehler}`;
+    const [geladenFuer, setGeladenFuer] = useState(ladeFuer);
+    if (geladenFuer !== ladeFuer) {
+        setGeladenFuer(ladeFuer);
+        setStatus('laden');
+    }
+
+    useEffect(() => {
+        if (!aktiv) return;
+        const controller = new AbortController();
+        const positionen = fetch(`${BASIS}/positionen/${dokumentId}`, { signal: controller.signal })
+            .then(res => (res.ok ? res.json() as Promise<PositionsUebersicht> : null))
+            .catch(() => null);
+        Promise.all([fetch(`${BASIS}/zuordnungen/${dokumentId}`, { signal: controller.signal }), positionen])
+            .then(async ([res, uebersicht]) => {
+                if (!res.ok) throw new Error('laden');
+                const geladen = anteileAusZuordnungen(await res.json(), netto);
+                const neuerModus: VerteilModus = geladen.absolut ? 'absolut' : 'prozent';
+                if (controller.signal.aborted) return;
+                setModusRoh(neuerModus);
+                setRoh(geladen.anteile.map(a => ({ ...a, eingabe: alsEingabe(a, neuerModus) })));
+                setAusgangsStand(JSON.stringify(anteileFuerSpeichern(geladen.anteile, neuerModus, netto)));
+                setGespeicherteZiele(geladen.anteile.map(a => a.projektName || a.kostenstelleName || '–'));
+                setNachPositionen(uebersicht?.nachPositionenAufgeteilt === true);
+                setPositionenMoeglich(nachPositionenAufteilbar(uebersicht));
+                setStatus('fertig');
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) setStatus('fehler');
+            });
+        return () => controller.abort();
+        // Netto nur beim Laden für Altdaten; danach rechnen die Einträge live.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [aktiv, dokumentId, neuLadenSchluessel, ladeZaehler]);
+
+    const eintraege = useMemo(() => {
+        const angepasst = aufNettoAnpassen(roh, modus, netto);
+        return mitRest(angepasst, netto).map((a, i) => ({ ...a, eingabe: roh[i]?.eingabe ?? '' }));
+    }, [roh, modus, netto]);
+
+    const summe = useMemo(() => zuordnungsSumme(eintraege, netto), [eintraege, netto]);
+    const zuSenden = JSON.stringify(anteileFuerSpeichern(roh, modus, netto));
+    const geaendert = status === 'fertig' && !nachPositionen && zuSenden !== ausgangsStand;
+
+    const setModus = useCallback((neu: VerteilModus) => {
+        setModusRoh(neu);
+        setRoh(prev => aufNettoAnpassen(prev, neu, netto).map(a => ({ ...a, eingabe: alsEingabe(a, neu) })));
+    }, [netto]);
+
+    const aendere = (index: number, aenderung: (a: ZuordnungsEintrag) => ZuordnungsEintrag) =>
+        setRoh(prev => prev.map((a, i) => (i === index ? aenderung(a) : a)));
+
+    const hinzufuegen = (ziel: ZuordnungsZiel) => setRoh(prev => {
+        const neu = neuesZiel(prev, ziel, modus, netto);
+        if (!neu) return prev;
+        const letzter = neu[neu.length - 1];
+        return [...prev, { ...letzter, eingabe: alsEingabe(letzter, modus) }];
+    });
+
+    const aendereWert = (index: number, eingabe: string) => aendere(index, a => {
+        const ergebnis = validateDecimalInput(eingabe, { label: 'Anteil' });
+        const wert = ergebnis.valid && ergebnis.value != null ? ergebnis.value : null;
+        const feld = modus === 'prozent' ? 'prozentanteil' : 'betrag';
+        return wert == null ? { ...a, eingabe } : { ...aktualisiereAnteil(a, feld, wert, modus, netto), eingabe };
+    });
+
+    const pruefe = () => {
+        if (!geaendert) return null;
+        const unfertig = roh.slice(0, -1).find(a => !validateDecimalInput(a.eingabe, { label: 'Anteil', required: true }).valid);
+        if (roh.length > 1 && unfertig) return `Bitte den Anteil für „${unfertig.projektName || unfertig.kostenstelleName}“ als Zahl eintragen.`;
+        if (modus === 'prozent' && summe.prozent > 100.001) return 'Die Anteile ergeben zusammen mehr als 100 %.';
+        const letzter = eintraege[eintraege.length - 1];
+        if (letzter && (letzter.betrag < 0 || (letzter.prozentanteil ?? 0) < 0)) {
+            return modus === 'prozent' ? 'Die Anteile ergeben zusammen mehr als 100 %.' : 'Die Beträge ergeben zusammen mehr als das Netto.';
+        }
+        return null;
+    };
+
+    const speichern = async () => {
+        if (!geaendert) return false;
+        const res = roh.length === 0
+            ? await fetch(`${BASIS}/zuordnung/${dokumentId}`, { method: 'DELETE' })
+            : await fetch(`${BASIS}/zuordnen`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ geschaeftsdokumentId: dokumentId, projektAnteile: JSON.parse(zuSenden) }),
+            });
+        if (!res.ok) throw new Error(await fehlerText(res, 'Die Zuordnung konnte nicht gespeichert werden.'));
+        setAusgangsStand(zuSenden);
+        setGespeicherteZiele(roh.map(a => a.projektName || a.kostenstelleName || '–'));
+        return true;
+    };
+
+    return {
+        status,
+        neuLaden: () => setLadeZaehler(z => z + 1),
+        eintraege,
+        modus,
+        setModus,
+        nachPositionen,
+        positionenMoeglich,
+        hinzufuegen,
+        entfernen: index => setRoh(prev => prev.filter((_, i) => i !== index)),
+        aendereWert,
+        aendereNotiz: (index, text) => aendere(index, a => ({ ...a, beschreibung: text })),
+        aendereStreckung: (index, jahre) => aendere(index, a => ({ ...a, streckungJahre: Math.max(1, Math.min(20, jahre)) })),
+        summe,
+        geaendert,
+        wirdEntfernt: geaendert && roh.length === 0,
+        gespeicherteZiele,
+        pruefe,
+        speichern,
+    };
+}

@@ -438,11 +438,12 @@ public class BelegService {
                                 : null;
                         merke(aenderungen, "Bezahlt", rechnung.getBezahlt(), bezahlt);
                         merke(aenderungen, "Bezahlt am", rechnung.getBezahltAm(), bezahltAm);
-                        // Die Offene-Posten-Abfrage berücksichtigt auch dieses
-                        // KI-Flag. Nach manueller Entscheidung zählt nur bezahlt.
-                        merke(aenderungen, "Bereits gezahlt (KI)", rechnung.getBereitsGezahlt(), false);
-                        rechnung.setBereitsGezahlt(false);
-                        rechnung.setBezahlt(bezahlt);
+                        // Haken raus setzt auch den Hinweis "bereits gezahlt" (KI/Vorauskasse)
+                        // zurueck, Haken rein laesst ihn stehen (setzeBezahltVonHand).
+                        if (!bezahlt) {
+                            merke(aenderungen, "Bereits gezahlt (KI)", rechnung.getBereitsGezahlt(), false);
+                        }
+                        rechnung.setzeBezahltVonHand(bezahlt);
                         rechnung.setBezahltAm(bezahltAm);
                         // Beide Entitaeten sind in dieser Transaktion verwaltet;
                         // JPA schreibt auch die Geschaeftsdaten beim Commit.
@@ -1194,8 +1195,7 @@ public class BelegService {
                 .notiz(b.getNotiz())
                 .eingangsrechnungId(eingangsrechnung != null ? eingangsrechnung.getId() : null)
                 .eingangsrechnungBezahlt(eingangsrechnung != null
-                        ? Boolean.TRUE.equals(eingangsrechnung.getBezahlt())
-                            || Boolean.TRUE.equals(eingangsrechnung.getBereitsGezahlt()) : null)
+                        ? Boolean.TRUE.equals(eingangsrechnung.getBezahlt()) : null)
                 .eingangsrechnungBezahltAm(eingangsrechnung != null ? eingangsrechnung.getBezahltAm() : null)
                 .aufteilungsModus(b.getAufteilungsModus() != null ? b.getAufteilungsModus().name() : null)
                 .betragFirmaNetto(b.getBetragFirmaNetto())

@@ -6,6 +6,7 @@ import { PhoneInput } from "../../components/PhoneInput";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
+import { HintergrundInfo } from "../../components/ui/info-button";
 import { useToast } from "../../components/ui/toast";
 import { ohneReineVorwahl } from "../../lib/phoneUtils";
 import { cn } from "../../lib/utils";
@@ -156,8 +157,8 @@ export function LieferantModal({ lieferant, onClose, onSave }: { lieferant: Lief
                         </div>
                     </div>
 
-                    <div className="border-t border-slate-100 pt-4">
-                        <label className="flex items-start gap-3 cursor-pointer p-3 rounded-lg hover:bg-slate-50 transition-colors">
+                    <div className="border-t border-slate-100 pt-4 flex items-start gap-1">
+                        <label className="flex flex-1 items-start gap-3 cursor-pointer p-3 rounded-lg hover:bg-slate-50 transition-colors">
                             <input
                                 type="checkbox"
                                 checked={!!formData.vorauskasse}
@@ -171,12 +172,17 @@ export function LieferantModal({ lieferant, onClose, onSave }: { lieferant: Lief
                                 </span>
                                 <p className="text-xs text-slate-500 mt-1">
                                     Anhaken, wenn hier per Vorkasse, Lastschrift oder Kreditkarte gezahlt wird.
-                                    Rechnungen dieser Firma sind dann schon beglichen, wenn sie per E-Mail
-                                    ankommen — sie werden automatisch als bezahlt eingetragen und stehen nicht
-                                    unter „Offene Posten“. So wird nichts versehentlich doppelt überwiesen.
+                                    Neue Rechnungen dieser Firma werden dann beim Eingang als bezahlt eingetragen
+                                    und stehen nicht unter „Offene Posten“. So wird nichts versehentlich doppelt überwiesen.
                                 </p>
                             </div>
                         </label>
+                        <HintergrundInfo
+                            titel="Vorauskasse"
+                            hintergrund="Rechnungen dieses Lieferanten werden beim Eingang automatisch als bezahlt markiert und erscheinen nicht in den Offenen Posten."
+                            wirkung="Gilt nur für neue Rechnungen. Bereits eingegangene ändern sich nicht. Dort den Haken „Bereits bezahlt“ im Dokument selbst entfernen."
+                            className="mt-3"
+                        />
                     </div>
 
                     <AddressAutocomplete

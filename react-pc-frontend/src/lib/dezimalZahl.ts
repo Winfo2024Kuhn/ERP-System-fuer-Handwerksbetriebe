@@ -22,6 +22,12 @@ export const formatEur = (v: number): string => eur.format(Number.isFinite(v) ? 
 export const formatBetrag = (v: number | null | undefined): string =>
     v == null || !Number.isFinite(v) ? '–' : betrag.format(v);
 
+/** Kaufmännisch auf Cent runden, auch bei negativen Beträgen (Gutschrift) symmetrisch; ohne Binärfehler (1,005 → 1,01). */
+export function rundeAufCent(wert: number): number {
+    const vorzeichen = wert < 0 ? -1 : 1;
+    return vorzeichen * Math.round(Number((Math.abs(wert) * 100).toFixed(6))) / 100;
+}
+
 /** "1.234" bzw. "1.234.567" – Punkte als Tausendertrenner, ohne Nachkommastelle. */
 const NUR_TAUSENDERPUNKTE = /^-?\d{1,3}(\.\d{3})+$/;
 

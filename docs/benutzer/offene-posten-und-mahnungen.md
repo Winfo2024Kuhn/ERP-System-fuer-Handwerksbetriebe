@@ -73,6 +73,8 @@ Unter **Projektmanagement → Dokumente**, Reiter „Ausgang“, hat jede Rechnu
 
 **Zurücknehmen:** „Bezahlte anzeigen“ anhaken und das Häkchen wieder entfernen.
 
+**Automatisch bezahlt:** Bei Lieferanten mit „Vorauskasse“ und bei Rechnungen, auf denen Lastschrift, Kreditkarte, PayPal o. Ä. steht, setzt das Programm das Häkchen beim Eingang selbst. Diese Rechnungen stehen deshalb nicht in der Liste. Mit „Bezahlte anzeigen“ erscheinen sie, neben der Nummer steht die erkannte Zahlungsart (z. B. „SEPA-Lastschrift“). Häkchen entfernen, und die Rechnung ist wieder offen. „Vorauskasse“ beim Lieferanten abzuschalten ändert nur neue Rechnungen.
+
 Gutschriften von Lieferanten stehen eingerückt unter der Rechnung, zu der sie gehören. Überfällige Lieferantenrechnungen sind rot markiert; die Glocke meldet sie ab drei Tagen vor Fälligkeit.
 
 ## Lieferantenrechnungen genehmigen und wer was sieht

@@ -71,12 +71,25 @@ public class LieferantGeschaeftsdokument {
     // Zahlungsstatus für Offene Posten
     private LocalDate zahlungsziel; // Fälligkeitsdatum
 
+    /**
+     * Die einzige Wahrheit für den Zahlstatus: {@code false} = steht in den
+     * Offenen Posten. Entspricht dem Haken „Bereits bezahlt“ im Metadaten-Dialog
+     * und „Bezahlt“ in den Offenen Posten. Ändern über
+     * {@link #markiereAutomatischBezahlt(LocalDate)} bzw.
+     * {@link #setzeBezahltVonHand(boolean)}, damit beide Flags zusammenpassen.
+     */
     @Column(nullable = false)
-    private Boolean bezahlt = false; // true = bezahlt
+    private Boolean bezahlt = false;
 
     private LocalDate bezahltAm; // Wann wurde bezahlt
 
-    private Boolean bereitsGezahlt = false; // Von KI erkannt (z. B. Vorauskasse oder Lastschrift)
+    /**
+     * Nur ein Hinweis: Das Programm hat die Zahlung selbst erkannt (Lieferant mit
+     * „Zahlung im Voraus“, KI/ZUGFeRD erkennt Lastschrift, Kreditkarte, Amazon …).
+     * Entscheidet nichts allein – ist es {@code true}, ist auch {@link #bezahlt}
+     * {@code true}. Nimmt jemand den Haken „bezahlt“ heraus, wird es {@code false}.
+     */
+    private Boolean bereitsGezahlt = false;
 
     @Column(length = 50)
     private String zahlungsart; // Z. B. VORAUSKASSE, SEPA_LASTSCHRIFT, KREDITKARTE
@@ -125,4 +138,79 @@ public class LieferantGeschaeftsdokument {
      */
     @Transient
     private java.util.List<AusgelesenePosition> ausgelesenePositionen;
+
+    /**
+     * {@code true}, sobald JPA den Datensatz aus der Datenbank geladen hat. Neu
+     * angelegte Geschäftsdaten (auch nach dem Speichern in derselben Transaktion)
+     * bleiben {@code false}.
+     */
+    @Transient
+    @Getter(lombok.AccessLevel.NONE)
+    @Setter(lombok.AccessLevel.NONE)
+    private boolean ausDatenbankGeladen;
+
+    @jakarta.persistence.PostLoad
+    void beimLadenMerken() {
+        this.ausDatenbankGeladen = true;
+    }
+
+    /**
+     * Wurden diese Geschäftsdaten in diesem Vorgang neu angelegt (nicht aus der
+     * Datenbank geladen)? Nur dann darf eine Automatik den Zahlstatus setzen.
+     *
+     * <p><b>Achtung:</b> Nach {@code persist}/{@code saveAndFlush} bleibt das Objekt
+     * im ganzen Persistenzkontext (derselben Transaktion) „neu angelegt“ – auch ein
+     * {@code findById} liefert dort dasselbe Objekt. Erst nach dem Neuladen (andere
+     * Transaktion, {@code clear()}) ist es {@code false}. Deshalb nie
+     * {@code new LieferantGeschaeftsdokument()} für eine bestehende ID bauen und
+     * per {@code merge} speichern: Dieses Objekt gälte als neu, und die Automatik
+     * könnte einen von Hand entfernten Haken „bezahlt“ wieder setzen.
+     */
+    public boolean istNeuAngelegt() {
+        return !ausDatenbankGeladen;
+    }
+
+    /**
+     * Das Programm hat die Zahlung selbst erkannt: setzt {@code bereitsGezahlt}
+     * und {@code bezahlt}. {@code bezahltAm} bleibt, wenn schon gesetzt; sonst
+     * gilt das Rechnungsdatum (bei Vorauskasse/Lastschrift wird zum
+     * Rechnungsdatum gezahlt), ohne Rechnungsdatum {@code heute}.
+     * <p>Wirkt nur bei neu angelegten Geschäftsdaten ({@link #istNeuAngelegt()}):
+     * Eine Neu-Analyse oder ein zweiter Vorauskasse-Lauf auf einem gespeicherten
+     * Datensatz ändert den Zahlstatus nicht – sonst käme ein von Hand
+     * herausgenommener Haken zurück.
+     */
+    public void markiereAutomatischBezahlt(LocalDate heute) {
+        if (!istNeuAngelegt()) {
+            return;
+        }
+        this.bereitsGezahlt = true;
+        this.bezahlt = true;
+        if (this.bezahltAm == null) {
+            this.bezahltAm = this.dokumentDatum != null ? this.dokumentDatum : heute;
+        }
+    }
+
+    /**
+     * Übernimmt ein Analyse- oder Import-Ergebnis „bereits gezahlt“: nur
+     * {@code true} wirkt, {@code false}/{@code null} lassen alles, wie es ist.
+     */
+    public void markiereAutomatischBezahltWenn(Boolean erkannt, LocalDate heute) {
+        if (Boolean.TRUE.equals(erkannt)) {
+            markiereAutomatischBezahlt(heute);
+        }
+    }
+
+    /**
+     * Haken „bezahlt“ von Hand. Wird er herausgenommen, gilt auch die
+     * automatische Erkennung nicht mehr – sonst bliebe die Rechnung als
+     * „bereits gezahlt“ markiert, obwohl sie wieder in den Offenen Posten steht.
+     * Das Bezahldatum regelt der Aufrufer.
+     */
+    public void setzeBezahltVonHand(boolean bezahlt) {
+        this.bezahlt = bezahlt;
+        if (!bezahlt) {
+            this.bereitsGezahlt = false;
+        }
+    }
 }

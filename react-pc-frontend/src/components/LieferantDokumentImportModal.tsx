@@ -12,6 +12,7 @@ import { Input } from './ui/input';
 import { Select } from './ui/select-custom';
 import { DatePicker } from './ui/datepicker';
 import type { LieferantDokument } from '../types';
+import { ZAHLUNGSARTEN } from '../lib/zahlungsart';
 import { KI_AUS_ERKLAERUNG, useKiFunktionAktiv } from '../features/ki/useKiAktiv';
 
 interface LieferantDokumentImportModalProps {
@@ -59,17 +60,7 @@ const DOKUMENT_TYP_OPTIONS = [
     { value: 'SONSTIG', label: 'Sonstiges' },
 ];
 
-const ZAHLUNGSART_OPTIONS = [
-    { value: '', label: 'Nicht erkannt' },
-    { value: 'VORAUSKASSE', label: 'Vorauskasse' },
-    { value: 'SEPA_LASTSCHRIFT', label: 'SEPA-Lastschrift' },
-    { value: 'KREDITKARTE', label: 'Kreditkarte' },
-    { value: 'PAYPAL', label: 'PayPal' },
-    { value: 'AMAZON_PAY', label: 'Amazon Pay' },
-    { value: 'UEBERWEISUNG', label: 'Überweisung' },
-    { value: 'BAR', label: 'Bar' },
-    { value: 'SONSTIGE', label: 'Sonstige' },
-];
+const ZAHLUNGSART_OPTIONS = [{ value: '', label: 'Nicht erkannt' }, ...ZAHLUNGSARTEN];
 
 export function LieferantDokumentImportModal({
     isOpen,

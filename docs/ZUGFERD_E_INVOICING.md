@@ -269,7 +269,7 @@ Der Dateiname wird nur genutzt, um den Dokumenttyp zu erraten – er ist keine e
 | Cash Discount Percent | `skontoProzent` |
 | Cash Discount Days | `skontoTage` |
 | (Fälligkeit − Rechnungsdatum) | `nettoTage` |
-| Total Prepaid Amount ≥ Brutto | `bereitsGezahlt = true`, `bezahlt = true`, `bezahltAm = Rechnungsdatum` |
+| Total Prepaid Amount ≥ Brutto | `bereitsGezahlt = true`, `bezahlt = true`, `bezahltAm` = Rechnungsdatum, falls noch leer |
 | TypeCode | erkannter Dokumenttyp |
 | Line Items | ausgelesene Positionen |
 

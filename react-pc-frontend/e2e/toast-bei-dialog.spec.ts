@@ -1,5 +1,6 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { stubbeDokumentZuordnung } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /** Floating top-right notifications must not move application or dialog layouts. */
@@ -99,6 +100,7 @@ async function stubbeLieferantApi(page: Page, acquireVerhalten: AcquireVerhalten
         return route.fulfill({ status: 404, body: '' });
     });
 
+    await stubbeDokumentZuordnung(page, DOKUMENT_ID);
     await page.route(`**/api/datensatz-locks/EINGANG/${DOKUMENT_ID}/acquire`, route => {
         if (acquireVerhalten === 'frei') return json(route, lockDto());
         return route.fulfill({ status: 500, body: '' });
@@ -357,7 +359,7 @@ test.describe('Schwebende Meldungen bei offenem Dialog', () => {
         await speichernKnopf.click();
 
         const toastContainer = page.getByTestId('toast-container');
-        await expect(toastContainer).toContainText('Speichern fehlgeschlagen');
+        await expect(toastContainer).toContainText('Das Dokument konnte nicht gespeichert werden.');
         await erwarteSchwebendeMeldung(page, toastContainer);
 
         // Zweiter Versuch, noch waehrend der erste Toast sichtbar ist (5s-Timer
@@ -365,7 +367,7 @@ test.describe('Schwebende Meldungen bei offenem Dialog', () => {
         await speichernKnopf.click();
         const konfliktDialog = page.getByRole('dialog', { name: 'Nicht gespeichert' });
         await expect(konfliktDialog).toBeVisible();
-        await expect(toastContainer).toContainText('Speichern fehlgeschlagen');
+        await expect(toastContainer).toContainText('Das Dokument konnte nicht gespeichert werden.');
 
         await page.screenshot({ path: testInfo.outputPath('toast-ueber-confirm-backdrop.png'), animations: 'disabled' });
         await expect(konfliktDialog.getByRole('button', { name: 'Neu laden' })).toBeInViewport();

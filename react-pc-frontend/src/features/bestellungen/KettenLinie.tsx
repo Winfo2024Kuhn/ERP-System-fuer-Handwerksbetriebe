@@ -1,5 +1,5 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
-import { Clock, File, FileBadge, FileCheck, FileSearch, FileText, Receipt, RefreshCw, Truck, Unlink, type LucideIcon } from 'lucide-react';
+import { Clock, File, FileBadge, FileCheck, FileSearch, FileText, Pencil, Receipt, RefreshCw, Truck, Unlink, type LucideIcon } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { useConfirm } from '../../components/ui/confirm-dialog';
 import { useToast } from '../../components/ui/toast';
@@ -36,6 +36,8 @@ export interface KettenLinieProps {
     abhaengbar?: boolean;
     /** Nach Abhängen oder Hochladen – die Seite lädt neu. */
     onGeaendert?: () => void;
+    /** Zeigt je Beleg einen Stift „bearbeiten“ (z. B. Dialog „Dokument bearbeiten“). */
+    onBearbeiten?: (dok: KettenLinienDokument) => void;
     /** Zusätzliche Textzeile je Beleg (steht im Klickbereich, daher nur Text, keine Knöpfe). */
     zeilenZusatz?: (dok: KettenLinienDokument) => ReactNode;
     /** Aktive Suche: passende Artikelpositionen werden im aufgeklappten Bereich hervorgehoben. */
@@ -167,6 +169,7 @@ export function KettenLinie({
     abhaengbar = false,
     onGeaendert,
     zeilenZusatz,
+    onBearbeiten,
     suchbegriff,
     listenName = 'Belege der Kette',
 }: KettenLinieProps) {
@@ -280,6 +283,17 @@ export function KettenLinie({
                                     bereichId={bereichId}
                                     className="mt-1"
                                 />
+                            )}
+                            {onBearbeiten && (
+                                <button
+                                    type="button"
+                                    onClick={() => onBearbeiten(dok)}
+                                    aria-label={`${titelVon(dok)} bearbeiten`}
+                                    title="Bearbeiten"
+                                    className="mt-1 flex-shrink-0 rounded p-1.5 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                                >
+                                    <Pencil className="h-4 w-4" aria-hidden="true" />
+                                </button>
                             )}
                             {abhaengbar && verbunden.has(dok.id) && (
                                 <AbhaengenKnopf

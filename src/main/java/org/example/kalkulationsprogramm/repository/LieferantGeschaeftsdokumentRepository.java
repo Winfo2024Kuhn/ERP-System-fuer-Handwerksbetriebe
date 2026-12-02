@@ -44,7 +44,8 @@ public interface LieferantGeschaeftsdokumentRepository extends JpaRepository<Lie
                         @Param("betragBrutto") java.math.BigDecimal betragBrutto);
 
         /**
-         * Findet alle Eingangsrechnungen die noch nicht bezahlt sind.
+         * Findet alle Eingangsrechnungen die noch nicht bezahlt sind. Entscheidend
+         * ist allein {@code bezahlt}; {@code bereitsGezahlt} ist nur ein Hinweis.
          * Inkludiert RECHNUNG und EINGANGSRECHNUNG Typen.
          */
         @Query("SELECT gd FROM LieferantGeschaeftsdokument gd " +
@@ -52,7 +53,6 @@ public interface LieferantGeschaeftsdokumentRepository extends JpaRepository<Lie
                         "WHERE d.typ IN (org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.RECHNUNG, org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.GUTSCHRIFT) "
                         +
                         "AND gd.bezahlt = false " +
-                        "AND (gd.bereitsGezahlt IS NULL OR gd.bereitsGezahlt = false) " +
                         "ORDER BY gd.zahlungsziel ASC NULLS LAST, gd.dokumentDatum ASC NULLS FIRST")
         List<LieferantGeschaeftsdokument> findAllOffeneEingangsrechnungen();
 
@@ -65,7 +65,6 @@ public interface LieferantGeschaeftsdokumentRepository extends JpaRepository<Lie
                         "WHERE d.typ IN (org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.RECHNUNG, org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.GUTSCHRIFT) "
                         +
                         "AND gd.bezahlt = false " +
-                        "AND (gd.bereitsGezahlt IS NULL OR gd.bereitsGezahlt = false) " +
                         "AND gd.genehmigt = true " +
                         "ORDER BY gd.zahlungsziel ASC NULLS LAST, gd.dokumentDatum ASC NULLS FIRST")
         List<LieferantGeschaeftsdokument> findAllOffeneGenehmigte();

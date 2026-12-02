@@ -276,7 +276,7 @@ public class LieferantDokumentService {
                                 gd.setSkontoTage(analyzeResult.getSkontoTage());
                                 gd.setSkontoProzent(analyzeResult.getSkontoProzent());
                                 gd.setNettoTage(analyzeResult.getNettoTage());
-                                gd.setBereitsGezahlt(analyzeResult.getBereitsGezahlt());
+                                gd.markiereAutomatischBezahltWenn(analyzeResult.getBereitsGezahlt(), java.time.LocalDate.now());
                                 gd.setZahlungsart(analyzeResult.getZahlungsart());
                                 gd.setAiConfidence(analyzeResult.getAiConfidence());
                                 gd.setAiRawJson(analyzeResult.getAiRawJson());
