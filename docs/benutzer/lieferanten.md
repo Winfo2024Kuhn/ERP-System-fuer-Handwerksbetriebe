@@ -15,7 +15,7 @@ In **Vorlagen & Stammdaten → Lieferanten** wird beim Tippen sofort gefiltert: 
    - „Rollen“: was der Lieferant liefert, z. B. „Stahlhandel“ oder „Beschichtung / Verzinkerei“. Danach schlägt das Programm ihn beim Preiseintragen für passende Artikel vor.
    - „Eigene Kundennummer (beim Lieferanten)“.
    - „Standard-Kostenstelle“: neue Rechnungen dieses Lieferanten werden automatisch ganz auf diese Kostenstelle gebucht.
-   - „Wird immer im Voraus bezahlt“: Rechnungen, die per E-Mail kommen, gelten sofort als bezahlt und stehen nicht in den Offenen Posten.
+   - „Wird immer im Voraus bezahlt“: Neue Rechnungen dieses Lieferanten (per E-Mail oder hochgeladen) gelten beim Eingang sofort als bezahlt und stehen nicht in den Offenen Posten. Abschalten ändert nur neue Rechnungen; bei schon eingegangenen den Haken „Bereits bezahlt“ im Beleg entfernen.
    - Adresse, Telefon, Mobil.
    - „E-Mail-Adressen“: Adresse eintragen und „Hinzufügen“. Das Programm ergänzt die info@-Adresse derselben Firma; sie lässt sich wieder entfernen.
 4. „Speichern“.
@@ -70,11 +70,21 @@ In der Lieferantenansicht, Reiter „Dokumente“ → „Dokument importieren“
 2. Angaben prüfen: „Dokumenttyp“, „Dokumentnummer“ (Pflicht), „Dokumentdatum“, Beträge, „Zahlungsziel“, „Bestellnummer“, „Zahlungsart“, „Referenznummer“, Skonto und „Bereits bezahlt“.
 3. „Importieren & Speichern“.
 
-Eine Dokumentnummer, die es bei diesem Lieferanten schon gibt, lehnt das Programm ab. Bei Lieferanten mit Zahlung im Voraus beim Hochladen „Bereits bezahlt“ selbst anhaken.
+Eine Dokumentnummer, die es bei diesem Lieferanten schon gibt, lehnt das Programm ab. Bei Lieferanten mit „Wird immer im Voraus bezahlt“ setzt das Programm „Bereits bezahlt“ beim Hochladen selbst. Wer den Haken im Import von Hand setzt, bekommt als Zahltag das Rechnungsdatum (ohne Datum: heute).
 
 ## Beleg prüfen und korrigieren
 
-In der Lieferantenansicht, Reiter „Dokumente“, auf die Nummer eines Belegs (oder auf eine Zeile in einer Kette) klicken. Im Fenster „Dokument bearbeiten“ steht links das PDF, rechts die Angaben: Typ, Nummer, Datum, Liefertermin, Beträge, Bestell- und Referenznummer, bei Rechnungen die „Zahlungsbedingungen“ (Zahlungsziel, Skonto, „Bereits bezahlt“, „Mit Skonto bezahlt“), bei Werkstoffzeugnissen Werkstoff, Charge und Abmessung. „Speichern“ sichert die Änderungen.
+In der Lieferantenansicht, Reiter „Dokumente“, auf den Stift oben rechts an einem Beleg klicken (oder auf die Nummer, in einer Kette auf die Zeile oder ihren Stift). Im Fenster „Dokument bearbeiten“ steht links das PDF, rechts jede Angabe genau einmal:
+- **Oben:** Dokumenttyp, Nummer, Rechnungs- bzw. Dokumentdatum, bei Auftragsbestätigung und Lieferschein der Liefertermin, Bestell- und Referenznummer.
+- **Betrag:** den Steuersatz wählen (19 %, 7 %, 0 %) und einen Betrag eintragen, wahlweise brutto oder netto. Den anderen Betrag und die MwSt rechnet das Programm und zeigt sie darunter. Stehen mehrere Steuersätze auf der Rechnung (z. B. eine Vignette mit 22 % und 19 %), „Gemischt“ wählen und Netto und Brutto von der Rechnung abschreiben.
+- **Zahlung** (nur Rechnungen und Gutschriften): „Zahlbar in … Tagen“, das Datum dahinter rechnet das Programm ab dem Rechnungsdatum. Skonto in einer Zeile: Prozent und Tage, Betrag und letzter Tag stehen dahinter.
+- **Bereits bezahlt:** Haken setzen, dann „Bezahlt am“ (vorbelegt mit heute) und die Zahlungsart wählen. Der gezahlte Betrag ist das Brutto, mit „Mit Skonto bezahlt“ abzüglich Skonto. Nur wenn wirklich etwas anderes überwiesen wurde, über „Betrag weicht ab“ den Betrag eintragen.
+- **Zuordnung:** über „Projekt“ oder „Kostenstelle“ die Ziele wählen. Ein Ziel bekommt 100 %, bei mehreren werden Prozent oder Euro eingetragen, das letzte bekommt den Rest. Bei Kostenstellen lassen sich die Kosten über mehrere Jahre verteilen. War die Rechnung nach Positionen aufgeteilt, steht das dort mit „Aufteilung ändern“; mit „Nach Positionen …“ lässt sich jede Position einem Projekt zuordnen.
+- Bei Werkstoffzeugnissen stehen statt Betrag und Zuordnung Werkstoff, Charge und Abmessung.
+
+„Speichern“ sichert alle Angaben und die Zuordnung zusammen; eine Meldung bestätigt das. Was nicht angefasst wurde, bleibt genau so gespeichert, z. B. ein Zahlungsziel ohne Rechnungsdatum oder krumme Beträge. Wird eine bestehende Zuordnung ganz entfernt, steht das im Abschnitt, und beim Speichern fragt das Programm nach. Geht nur die Zuordnung schief, sagt eine Meldung das, die übrigen Angaben sind dann schon gespeichert. An der Karte steht die Zuordnung danach als „Fuhrpark 100 % · 29,51 €“.
+
+Wurde die Rechnung beim Eingang als bezahlt markiert (Lieferant mit „Vorauskasse“, Lastschrift, Kreditkarte, PayPal o. Ä. oder Haken beim Import), steht unter „Bereits bezahlt“ der Hinweis „Beim Eingang als bezahlt markiert (Zahlungsart: …)“. Haken rausnehmen und speichern, dann steht die Rechnung wieder in den Offenen Posten. Das bleibt so, auch wenn die Rechnung später neu ausgelesen wird. Das (i) neben dem Haken erklärt das.
 
 Es kann immer nur eine Person einen Beleg bearbeiten. Arbeitet gerade jemand daran, steht dort sein Name, und die Felder sind gesperrt.
 
@@ -88,9 +98,7 @@ Lösen lässt sich eine falsche Verbindung unter **Projektmanagement → Bestell
 
 ## Lieferantenrechnung einem Projekt zuordnen
 
-Ist eine Rechnung schon zugeordnet, steht in der Lieferantenansicht (Reiter „Dokumente“) beim Beleg „Zuordnungen“ mit „Bearbeiten“. Im Fenster lässt sich die Rechnung prozentual, mit festen Beträgen oder nach Positionen auf Projekte („Projekt hinzufügen...“) und Kostenstellen („Kostenstelle...“) verteilen, dann „Zuordnen & Abschließen“.
-
-Eine Rechnung zum ersten Mal einem Projekt zuordnen geht unter **Projektmanagement → Bestellungen**. Rechnungen von Lieferanten mit „Standard-Kostenstelle“ ordnet das Programm selbst zu.
+Im Fenster „Dokument bearbeiten“ (Stift am Beleg) im Abschnitt „Zuordnung“, siehe oben. Auch unter **Projektmanagement → Bestellungen** lassen sich Rechnungen zuordnen. Rechnungen von Lieferanten mit „Standard-Kostenstelle“ ordnet das Programm selbst zu.
 
 ## Reklamation an einen Lieferanten
 

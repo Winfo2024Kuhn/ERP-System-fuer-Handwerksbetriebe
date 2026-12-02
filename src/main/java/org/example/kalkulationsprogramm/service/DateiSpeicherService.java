@@ -799,15 +799,13 @@ public class DateiSpeicherService {
         List<org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument> liefRechnungenDiesesJahr = lieferantGeschaeftsdokumentRepository != null
                 ? lieferantGeschaeftsdokumentRepository.findRechnungenByDatumBetween(startDiesesJahr, endDiesesJahr)
                         .stream()
-                        .filter(gd -> Boolean.TRUE.equals(gd.getBezahlt())
-                                || Boolean.TRUE.equals(gd.getBereitsGezahlt()))
+                        .filter(gd -> Boolean.TRUE.equals(gd.getBezahlt()))
                         .toList()
                 : java.util.Collections.emptyList();
         List<org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument> liefRechnungenLetztesJahr = lieferantGeschaeftsdokumentRepository != null
                 ? lieferantGeschaeftsdokumentRepository.findRechnungenByDatumBetween(startLetztesJahr, endLetztesJahr)
                         .stream()
-                        .filter(gd -> Boolean.TRUE.equals(gd.getBezahlt())
-                                || Boolean.TRUE.equals(gd.getBereitsGezahlt()))
+                        .filter(gd -> Boolean.TRUE.equals(gd.getBezahlt()))
                         .toList()
                 : java.util.Collections.emptyList();
 

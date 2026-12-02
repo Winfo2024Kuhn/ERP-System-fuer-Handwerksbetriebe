@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ComponentProps } from 'react';
@@ -60,6 +60,10 @@ interface FetchSzenario {
     /** aufrufNummer beginnt bei 1 -- so kann ein Test den 1. (Mount) vom 2. (Retry-Klick) Acquire unterscheiden. */
     acquire?: (aufrufNummer: number) => Response | Promise<Response>;
     put?: () => Response | Promise<Response>;
+    /** Gespeicherte Zuordnungen (GET …/zuordnungen/{id}); Standard: keine. */
+    zuordnungen?: unknown[];
+    /** Antwort auf POST …/zuordnen; Standard: 200. */
+    zuordnen?: () => Response | Promise<Response>;
 }
 
 function buildFetchMock(szenario: FetchSzenario = {}) {
@@ -80,6 +84,15 @@ function buildFetchMock(szenario: FetchSzenario = {}) {
         }
         if (typeof url === 'string' && url.includes('/api/datensatz-locks/') && methode === 'DELETE') {
             return Promise.resolve(new Response(null, { status: 204 }));
+        }
+        if (typeof url === 'string' && url.startsWith('/api/bestellungen-uebersicht/zuordnungen/')) {
+            return Promise.resolve(new Response(JSON.stringify(szenario.zuordnungen ?? [])));
+        }
+        if (typeof url === 'string' && url.startsWith('/api/bestellungen-uebersicht/zuordnung/') && methode === 'DELETE') {
+            return Promise.resolve(new Response('{}', { status: 200 }));
+        }
+        if (typeof url === 'string' && url === '/api/bestellungen-uebersicht/zuordnen' && methode === 'POST') {
+            return Promise.resolve(szenario.zuordnen ? szenario.zuordnen() : new Response('{}', { status: 200 }));
         }
         if (typeof url === 'string' && url.startsWith('/api/lieferant-dokumente/') && methode === 'PUT') {
             return Promise.resolve(
@@ -434,6 +447,19 @@ describe('LieferantDokumentModal', () => {
             expect(onSave).not.toHaveBeenCalled();
         });
 
+        it('zeigt bei 400 die Meldung des Servers in Toast und Dialog', async () => {
+            const user = userEvent.setup();
+            const fetchMock = buildFetchMock({ put: () => new Response(JSON.stringify({ message: 'Das Rechnungsdatum liegt in der Zukunft.' }), { status: 400 }) });
+            global.fetch = fetchMock as unknown as typeof fetch;
+
+            const { onClose } = renderModal();
+            await screen.findByRole('button', { name: 'Fertig' });
+            await user.click(screen.getByRole('button', { name: 'Speichern' }));
+
+            expect((await screen.findAllByText('Das Rechnungsdatum liegt in der Zukunft.')).length).toBe(2);
+            expect(onClose).not.toHaveBeenCalled();
+        });
+
         it('zeigt bei einem gewoehnlichen Speicherfehler (500) einen Toast und laesst das Modal offen', async () => {
             const user = userEvent.setup();
             const fetchMock = buildFetchMock({ put: () => new Response(null, { status: 500 }) });
@@ -444,7 +470,7 @@ describe('LieferantDokumentModal', () => {
 
             await user.click(screen.getByRole('button', { name: 'Speichern' }));
 
-            const treffer = await screen.findAllByText('Speichern fehlgeschlagen');
+            const treffer = await screen.findAllByText('Das Dokument konnte nicht gespeichert werden.');
             expect(treffer.length).toBeGreaterThanOrEqual(1);
             expect(onSave).not.toHaveBeenCalled();
             expect(onClose).not.toHaveBeenCalled();
@@ -521,7 +547,7 @@ describe('LieferantDokumentModal', () => {
             expect(screen.getByText('S235JR')).toBeInTheDocument();
             expect(screen.getByText('123456')).toBeInTheDocument();
             expect(screen.getByText('12 Stück')).toBeInTheDocument();
-            expect(screen.queryByText('Beträge')).toBeNull();
+            expect(screen.queryByRole('heading', { name: 'Betrag' })).toBeNull();
         });
 
         it('lädt bei anderen Dokumenttypen keine Zeugnis-Positionen', async () => {
@@ -531,49 +557,148 @@ describe('LieferantDokumentModal', () => {
             renderModal();
 
             await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-            expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/bestellungen-uebersicht/positionen/'))).toBe(false);
-            expect(screen.getByText('Beträge')).toBeInTheDocument();
+            // Die Positionen fragt bei Rechnungen nur der Abschnitt „Zuordnung“ ab (Aufteilung nach Positionen?);
+            // die Zeugnis-Tabelle erscheint nicht.
+            expect(screen.queryByText('Inhalt des Werkstoffzeugnisses')).toBeNull();
+            expect(screen.getByRole('heading', { name: 'Betrag' })).toBeInTheDocument();
         });
     });
 
     // Issue #266 Punkt 2: Der Knopf „Zuordnen“ im Warnband war ohne Funktion.
-    describe('Zuordnen (Kein Projekt zugeordnet)', () => {
-        it('reicht das Dokument an den Aufrufer weiter, der die Projekt-Zuordnung öffnet', async () => {
-            global.fetch = buildFetchMock() as unknown as typeof fetch;
-            const onZuordnen = vi.fn();
+    describe('Beträge', () => {
+        it('rechnet aus dem einen Bruttobetrag Netto und schickt den Satz als Bruchteil', async () => {
+            const fetchMock = buildFetchMock();
+            global.fetch = fetchMock as unknown as typeof fetch;
             const user = userEvent.setup();
-
-            renderModal({ onZuordnen });
-
-            expect(screen.getByText('Kein Projekt zugeordnet')).toBeInTheDocument();
-            await user.click(screen.getByRole('button', { name: 'Zuordnen' }));
-
-            expect(onZuordnen).toHaveBeenCalledWith(DUMMY_DOKUMENT);
-        });
-
-        it('zeigt ohne Rechnungsdaten einen Hinweis statt des Knopfs', () => {
-            global.fetch = buildFetchMock() as unknown as typeof fetch;
-
-            renderModal({ dokument: { ...DUMMY_DOKUMENT, geschaeftsdaten: undefined }, onZuordnen: vi.fn() });
-
-            expect(screen.getByText('Kein Projekt zugeordnet')).toBeInTheDocument();
-            expect(screen.queryByRole('button', { name: 'Zuordnen' })).toBeNull();
-            expect(screen.getByText('Erst die Rechnungsdaten eintragen und speichern, dann zuordnen.')).toBeInTheDocument();
-        });
-
-        it('zeigt ohne Zuordnungs-Möglichkeit beim Aufrufer keinen Knopf', () => {
-            global.fetch = buildFetchMock() as unknown as typeof fetch;
-
             renderModal();
 
-            expect(screen.getByText('Kein Projekt zugeordnet')).toBeInTheDocument();
-            expect(screen.queryByRole('button', { name: 'Zuordnen' })).toBeNull();
+            const betrag = await screen.findByRole('textbox', { name: 'Betrag brutto' });
+            await waitFor(() => expect(betrag).toBeEnabled());
+            expect(betrag).toHaveValue('119');
+            await user.clear(betrag);
+            await user.type(betrag, '35,90');
+            expect(screen.getByText('= 30,17 € netto · 5,73 € MwSt')).toBeInTheDocument();
+            await user.click(screen.getByRole('button', { name: 'Speichern' }));
+
+            await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(true));
+            const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT');
+            expect(JSON.parse(String(put?.[1]?.body)).geschaeftsdaten).toMatchObject({ betragNetto: 30.17, betragBrutto: 35.9, mwstSatz: 0.19 });
         });
 
-        it('blendet das Warnband aus, sobald der Aufrufer das zugeordnete Dokument hereinreicht, ohne Eingaben zu verwerfen', async () => {
+        it('speichert halbfertige Beträge nicht und sagt am Feld, was fehlt', async () => {
+            const fetchMock = buildFetchMock();
+            global.fetch = fetchMock as unknown as typeof fetch;
+            const user = userEvent.setup();
+            const { onSave } = renderModal();
+
+            const betrag = await screen.findByRole('textbox', { name: 'Betrag brutto' });
+            await waitFor(() => expect(betrag).toBeEnabled());
+            await user.clear(betrag);
+            await user.type(betrag, '35,');
+            await user.click(screen.getByRole('button', { name: 'Speichern' }));
+
+            expect((await screen.findAllByText(/Bitte Betrag als vollständige Zahl/)).length).toBeGreaterThanOrEqual(1);
+            expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+            expect(onSave).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('Zuordnung im Dialog', () => {
+        const GARAGE = { projektId: 30, projektName: 'Garage Musterweg', prozentanteil: 60, betrag: 60 };
+        const FUHRPARK = { kostenstelleId: 3, kostenstelleName: 'Fuhrpark', prozentanteil: 40, betrag: 40 };
+
+        it('zeigt den Abschnitt „Zuordnung“ statt eines Warnbands', async () => {
+            global.fetch = buildFetchMock() as unknown as typeof fetch;
+            renderModal();
+
+            expect(await screen.findByText(/Noch nicht zugeordnet/)).toBeInTheDocument();
+            expect(screen.queryByText('Kein Projekt zugeordnet')).toBeNull();
+            expect(screen.getByRole('button', { name: 'Mehr zu: Zuordnung' })).toBeInTheDocument();
+        });
+
+        it('speichert Angaben und geänderte Zuordnung mit einem Klick', async () => {
+            const fetchMock = buildFetchMock({ zuordnungen: [GARAGE, FUHRPARK] });
+            global.fetch = fetchMock as unknown as typeof fetch;
+            const user = userEvent.setup();
+            const { onSave, onClose } = renderModal();
+
+            const feld = await screen.findByRole('textbox', { name: 'Anteil Garage Musterweg in Prozent' });
+            await waitFor(() => expect(feld).toBeEnabled());
+            await user.clear(feld);
+            await user.type(feld, '75');
+            await user.click(screen.getByRole('button', { name: 'Speichern' }));
+
+            await waitFor(() => expect(onClose).toHaveBeenCalled());
+            const methoden = fetchMock.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${url}`);
+            expect(methoden.indexOf(`PUT /api/lieferant-dokumente/${DOKUMENT_ID}`))
+                .toBeLessThan(methoden.indexOf('POST /api/bestellungen-uebersicht/zuordnen'));
+            expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: DOKUMENT_ID }), { zuordnungGeaendert: true });
+            expect(await screen.findByText('Dokument und Zuordnung gespeichert.')).toBeInTheDocument();
+        });
+
+        it('fragt vor dem Entfernen der ganzen Zuordnung nach und nennt, was entfernt wird', async () => {
+            const fetchMock = buildFetchMock({ zuordnungen: [{ ...FUHRPARK, prozentanteil: 100 }] });
+            global.fetch = fetchMock as unknown as typeof fetch;
+            const user = userEvent.setup();
+            const { onClose } = renderModal();
+
+            const entfernen = await screen.findByRole('button', { name: 'Fuhrpark entfernen' });
+            await waitFor(() => expect(entfernen).toBeEnabled());
+            await user.click(entfernen);
+            expect(screen.getByText('Die Zuordnung wird beim Speichern entfernt.')).toBeInTheDocument();
+
+            await user.click(screen.getByRole('button', { name: 'Speichern' }));
+            const frage = await screen.findByRole('dialog', { name: 'Zuordnung entfernen?' });
+            expect(frage).toHaveTextContent('Fuhrpark');
+            await user.click(within(frage).getByRole('button', { name: 'Abbrechen' }));
+            expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+
+            await user.click(screen.getByRole('button', { name: 'Speichern' }));
+            await user.click(within(await screen.findByRole('dialog', { name: 'Zuordnung entfernen?' })).getByRole('button', { name: 'Zuordnung entfernen' }));
+
+            await waitFor(() => expect(onClose).toHaveBeenCalled());
+            expect(fetchMock.mock.calls.some(([url, init]) => url === `/api/bestellungen-uebersicht/zuordnung/${DOKUMENT_ID}` && init?.method === 'DELETE')).toBe(true);
+        });
+
+        it('schickt eine unveränderte Zuordnung nicht noch einmal', async () => {
+            const fetchMock = buildFetchMock({ zuordnungen: [GARAGE, FUHRPARK] });
+            global.fetch = fetchMock as unknown as typeof fetch;
+            const user = userEvent.setup();
+            const { onSave } = renderModal();
+
+            await screen.findByRole('textbox', { name: 'Anteil Garage Musterweg in Prozent' });
+            await screen.findByRole('button', { name: 'Fertig' });
+            await user.click(screen.getByRole('button', { name: 'Speichern' }));
+
+            await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.anything(), { zuordnungGeaendert: false }));
+            expect(await screen.findByText('Dokument gespeichert.')).toBeInTheDocument();
+            expect(fetchMock.mock.calls.some(([url]) => url === '/api/bestellungen-uebersicht/zuordnen')).toBe(false);
+        });
+
+        it('meldet einen Fehler der Zuordnung, behält die gespeicherten Angaben und lässt den Dialog offen', async () => {
+            const fetchMock = buildFetchMock({
+                zuordnungen: [GARAGE, FUHRPARK],
+                zuordnen: () => new Response(JSON.stringify({ error: 'Projekt ist gesperrt.' }), { status: 400 }),
+            });
+            global.fetch = fetchMock as unknown as typeof fetch;
+            const user = userEvent.setup();
+            const { onSave, onClose } = renderModal();
+
+            const feld = await screen.findByRole('textbox', { name: 'Anteil Garage Musterweg in Prozent' });
+            await waitFor(() => expect(feld).toBeEnabled());
+            await user.clear(feld);
+            await user.type(feld, '75');
+            await user.click(screen.getByRole('button', { name: 'Speichern' }));
+
+            expect((await screen.findAllByText('Angaben gespeichert, Zuordnung nicht: Projekt ist gesperrt.')).length).toBeGreaterThanOrEqual(1);
+            expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: DOKUMENT_ID }), { zuordnungGeaendert: false });
+            expect(onClose).not.toHaveBeenCalled();
+        });
+
+        it('behält Eingaben, wenn der Aufrufer dasselbe Dokument neu hereinreicht', async () => {
             global.fetch = buildFetchMock() as unknown as typeof fetch;
             const user = userEvent.setup();
-            const props = { isOpen: true, onClose: vi.fn(), lieferantId: LIEFERANT_ID, onZuordnen: vi.fn() };
+            const props = { isOpen: true, onClose: vi.fn(), lieferantId: LIEFERANT_ID };
             const { rerender } = render(
                 <ToastProvider><ConfirmProvider>
                     <LieferantDokumentModal {...props} dokument={DUMMY_DOKUMENT} />
@@ -584,17 +709,12 @@ describe('LieferantDokumentModal', () => {
             await user.clear(nummer);
             await user.type(nummer, 'RE-2026-999');
 
-            const zugeordnet: LieferantDokument = {
-                ...DUMMY_DOKUMENT,
-                projektAnteile: [{ id: 1, projektId: 3, projektName: 'Musterbau Gartentor', prozent: 100 }] as unknown as LieferantDokument['projektAnteile'],
-            };
             rerender(
                 <ToastProvider><ConfirmProvider>
-                    <LieferantDokumentModal {...props} dokument={zugeordnet} />
+                    <LieferantDokumentModal {...props} dokument={{ ...DUMMY_DOKUMENT }} />
                 </ConfirmProvider></ToastProvider>
             );
 
-            expect(screen.queryByText('Kein Projekt zugeordnet')).toBeNull();
             expect(screen.getByPlaceholderText('RE-2024-001')).toHaveValue('RE-2026-999');
         });
     });
@@ -621,6 +741,27 @@ describe('LieferantDokumentModal', () => {
             renderModal();
 
             expect(await screen.findByTitle('PDF Vorschau')).toBeInTheDocument();
+        });
+    });
+
+    describe('Haken „Bereits bezahlt“', () => {
+        it('zeigt bei automatisch erkannter Zahlung die Zahlungsart und verschwindet, wenn der Haken rausgenommen wird', async () => {
+            global.fetch = buildFetchMock() as unknown as typeof fetch;
+            const user = userEvent.setup();
+            renderModal({
+                dokument: {
+                    ...DUMMY_DOKUMENT,
+                    geschaeftsdaten: { ...DUMMY_DOKUMENT.geschaeftsdaten, bezahlt: true, bereitsGezahlt: true, zahlungsart: 'SEPA_LASTSCHRIFT' },
+                },
+            });
+
+            expect(await screen.findByText('Beim Eingang als bezahlt markiert (Zahlungsart: SEPA-Lastschrift)')).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'Mehr zu: Bereits bezahlt' })).toBeInTheDocument();
+
+            await screen.findByRole('button', { name: 'Fertig' });
+            await user.click(screen.getByRole('checkbox', { name: 'Bereits bezahlt' }));
+
+            expect(screen.queryByText(/Beim Eingang als bezahlt markiert/)).not.toBeInTheDocument();
         });
     });
 });

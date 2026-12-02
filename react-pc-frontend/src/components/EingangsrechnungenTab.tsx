@@ -8,6 +8,7 @@ import LieferantDokumentModal from './LieferantDokumentModal';
 import type { LieferantDokument } from '../types';
 import { useHakenSpeichern } from '../hooks/useHakenSpeichern';
 import { cn } from '../lib/utils';
+import { zahlungsartLabel } from '../lib/zahlungsart';
 
 // API Types
 interface Eingangsrechnung {
@@ -79,29 +80,6 @@ const formatDate = (isoText: string | undefined | null): string => {
 const formatEuro = (value: number | undefined | null): string => {
     if (value == null || !Number.isFinite(value)) return '–';
     return new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
-};
-
-const formatZahlungsartLabel = (zahlungsart: string | null | undefined): string => {
-    switch (zahlungsart) {
-        case 'VORAUSKASSE':
-            return 'Vorauskasse';
-        case 'SEPA_LASTSCHRIFT':
-            return 'SEPA-Lastschrift';
-        case 'KREDITKARTE':
-            return 'Kreditkarte';
-        case 'PAYPAL':
-            return 'PayPal';
-        case 'AMAZON_PAY':
-            return 'Amazon Pay';
-        case 'UEBERWEISUNG':
-            return 'Überweisung';
-        case 'BAR':
-            return 'Bar';
-        case 'SONSTIGE':
-            return 'Sonstige Zahlungsart';
-        default:
-            return 'Bereits bezahlt';
-    }
 };
 
 interface EingangsrechnungenTabProps {
@@ -328,9 +306,12 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
             <td className="px-4 py-3 text-sm text-slate-900">
                 <div className="flex items-center gap-2">
                     <span>{item.dokumentNummer || '–'}</span>
-                    {item.bereitsGezahlt && !item.bezahlt && (
-                        <span className="inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-xs font-medium text-rose-700">
-                            {formatZahlungsartLabel(item.zahlungsart)}
+                    {item.bereitsGezahlt && (
+                        <span
+                            title="Beim Eingang als bezahlt markiert"
+                            className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                        >
+                            {zahlungsartLabel(item.zahlungsart) ?? 'Automatisch bezahlt'}
                         </span>
                     )}
                     {item.ueberfaellig && !item.bezahlt && (

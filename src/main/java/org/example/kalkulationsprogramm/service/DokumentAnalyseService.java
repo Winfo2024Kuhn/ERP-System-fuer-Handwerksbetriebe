@@ -1209,8 +1209,9 @@ public class DokumentAnalyseService {
      * Objekt mit derselben ID anzulegen:
      * <ul>
      * <li>Datenfelder, die die KI diesmal nicht liefert, behalten ihren alten Wert.</li>
-     * <li>Zahlungs- und Freigabestand bleibt; „bereits gezahlt“ kann die KI nur setzen,
-     * nie zurücknehmen. {@code verifiziert} bleibt (die KI verifiziert nie).</li>
+     * <li>Zahlungs- und Freigabestand bleibt unverändert – auch wenn die KI diesmal
+     * „bereits gezahlt“ erkennt (ein von Hand entfernter Haken bleibt draußen).
+     * {@code verifiziert} bleibt (die KI verifiziert nie).</li>
      * <li>Die Prüfmarke folgt dem neuen Ergebnis: vollständig erkannt → keine Prüfung.</li>
      * <li>Ein fehlgeschlagener KI-Aufruf und Daten aus ZUGFeRD/XML lassen den Bestand
      * samt Positionen unverändert.</li>
@@ -1237,9 +1238,6 @@ public class DokumentAnalyseService {
         uebernimmWennGesetzt(neu.getBestellnummer(), bestehendes::setBestellnummer);
         uebernimmWennGesetzt(neu.getReferenzNummer(), bestehendes::setReferenzNummer);
         uebernimmWennGesetzt(neu.getZahlungsziel(), bestehendes::setZahlungsziel);
-        if (Boolean.TRUE.equals(neu.getBereitsGezahlt())) {
-            bestehendes.setBereitsGezahlt(true);
-        }
         uebernimmWennGesetzt(neu.getZahlungsart(), bestehendes::setZahlungsart);
         uebernimmWennGesetzt(neu.getSkontoTage(), bestehendes::setSkontoTage);
         uebernimmWennGesetzt(neu.getSkontoProzent(), bestehendes::setSkontoProzent);
@@ -1407,15 +1405,8 @@ public class DokumentAnalyseService {
             }
 
             // Bereits bezahlt (z.B. Amazon, Vorauskasse): nicht mehr in Offene Posten zeigen
-            if (Boolean.TRUE.equals(zugferd.getBereitsGezahlt())) {
-                gd.setBereitsGezahlt(true);
-                gd.setBezahlt(true); // Wenn bereits gezahlt, setze auch bezahlt-Flag
-                // Das echte Zahldatum liefert die ZUGFeRD-Rechnung nicht; bei Vorauskasse/Amazon
-                // ist die Zahlung zum Rechnungsdatum erfolgt -> als Bezahldatum übernehmen.
-                if (zugferd.getRechnungsdatum() != null) {
-                    gd.setBezahltAm(zugferd.getRechnungsdatum());
-                }
-            }
+            // Das echte Zahldatum liefert die ZUGFeRD-Rechnung nicht; bezahltAm = Rechnungsdatum.
+            gd.markiereAutomatischBezahltWenn(zugferd.getBereitsGezahlt(), LocalDate.now());
 
             // Dokumenttyp aus ZUGFeRD-Daten
             if (zugferd.getGeschaeftsdokumentart() != null) {
@@ -2637,9 +2628,10 @@ public class DokumentAnalyseService {
             // Bereits gezahlt (Vorauskasse etc.)
             if (json.has("bereitsGezahlt") && !json.get("bereitsGezahlt").isNull()) {
                 boolean bereitsGezahlt = json.get("bereitsGezahlt").asBoolean(false);
-                gd.setBereitsGezahlt(bereitsGezahlt);
                 if (bereitsGezahlt) {
-                    gd.setBezahlt(true); // Wenn bereits gezahlt, setze auch bezahlt-Flag
+                    gd.markiereAutomatischBezahlt(LocalDate.now());
+                } else {
+                    gd.setBereitsGezahlt(false);
                 }
             }
             if (json.has("zahlungsart") && !json.get("zahlungsart").isNull()) {

@@ -268,3 +268,12 @@ export async function oeffneNeuigkeiten(page: Page) {
 export async function stubbeZeiterfassungSichtbarkeit(page: Page, darf = true): Promise<void> {
     await page.route('**/api/zeitverwaltung/sichtbarkeit', route => json(route, { darfZeiterfassungSehen: darf }));
 }
+
+/**
+ * Abschnitt „Zuordnung“ im Dialog „Dokument bearbeiten“: lädt die gespeicherte Zuordnung
+ * und fragt, ob nach Positionen aufgeteilt ist. Standard: noch nichts zugeordnet.
+ */
+export async function stubbeDokumentZuordnung(page: Page, dokumentId: number, zuordnungen: unknown[] = []): Promise<void> {
+    await page.route(`**/api/bestellungen-uebersicht/zuordnungen/${dokumentId}`, route => json(route, zuordnungen));
+    await page.route(`**/api/bestellungen-uebersicht/positionen/${dokumentId}`, route => route.fulfill({ status: 404, body: '' }));
+}

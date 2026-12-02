@@ -154,7 +154,7 @@ test.describe('Lieferant – Dokument einer Kette zuordnen', () => {
         await linie.scrollIntoViewIfNeeded();
         await designPruefung(page, testInfo, 'lieferant-dokumente-kette-linie');
 
-        await linie.getByRole('button', { name: /^Lieferschein LS-2/ }).click();
+        await linie.getByRole('button', { name: /^Lieferschein LS-2 \d/ }).click();
         await expect(page.getByRole('dialog', { name: 'Dokument bearbeiten' })).toBeVisible();
     });
 });

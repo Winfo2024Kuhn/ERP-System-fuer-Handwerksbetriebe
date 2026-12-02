@@ -16,6 +16,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.spy;
+import java.time.LocalDate;
 
 @ExtendWith(MockitoExtension.class)
 class LieferantVorauskasseAutoAssignerTest {
@@ -49,9 +52,15 @@ class LieferantVorauskasseAutoAssignerTest {
 
     @Test
     void markiertRechnungVonVorauskasseLieferantAlsBereitsGezahlt() {
+        geschaeftsdaten.setDokumentDatum(LocalDate.of(2026, 11, 24));
+
         autoAssigner.applyIfApplicable(dokument);
 
         assertThat(geschaeftsdaten.getBereitsGezahlt()).isTrue();
+        // bezahlt ist die einzige Wahrheit: der Haken "Bereits bezahlt" muss sichtbar sein,
+        // sonst fehlt die Rechnung in den Offenen Posten ohne erkennbaren Grund.
+        assertThat(geschaeftsdaten.getBezahlt()).isTrue();
+        assertThat(geschaeftsdaten.getBezahltAm()).isEqualTo(LocalDate.of(2026, 11, 24));
         assertThat(geschaeftsdaten.getZahlungsart()).isEqualTo("VORAUSKASSE");
         verify(geschaeftsdokumentRepository).save(geschaeftsdaten);
     }
@@ -73,6 +82,7 @@ class LieferantVorauskasseAutoAssignerTest {
         autoAssigner.applyIfApplicable(dokument);
 
         assertThat(geschaeftsdaten.getBereitsGezahlt()).isFalse();
+        assertThat(geschaeftsdaten.getBezahlt()).isFalse();
         verify(geschaeftsdokumentRepository, never()).save(any());
     }
 
@@ -92,6 +102,21 @@ class LieferantVorauskasseAutoAssignerTest {
 
         autoAssigner.applyIfApplicable(dokument);
 
+        verify(geschaeftsdokumentRepository, never()).save(any());
+    }
+
+    @Test
+    void erneuterLaufAufGespeichertemDatensatzAendertNichts() {
+        // Haken wurde von Hand herausgenommen; die Geschaeftsdaten kommen aus der Datenbank.
+        LieferantGeschaeftsdokument gespeichert = spy(geschaeftsdaten);
+        doReturn(false).when(gespeichert).istNeuAngelegt();
+        dokument.setGeschaeftsdaten(gespeichert);
+
+        autoAssigner.applyIfApplicable(dokument);
+
+        assertThat(gespeichert.getBezahlt()).isFalse();
+        assertThat(gespeichert.getBereitsGezahlt()).isFalse();
+        assertThat(gespeichert.getZahlungsart()).isNull();
         verify(geschaeftsdokumentRepository, never()).save(any());
     }
 

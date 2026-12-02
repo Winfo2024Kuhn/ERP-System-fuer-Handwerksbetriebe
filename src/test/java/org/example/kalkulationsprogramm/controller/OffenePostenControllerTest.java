@@ -33,6 +33,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -204,6 +205,28 @@ class OffenePostenControllerTest {
                             .content("{\"bezahlt\": true}"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.id").value(1));
+        }
+
+        @Test
+        @DisplayName("Haken raus setzt auch das automatisch erkannte 'bereits gezahlt' zurück")
+        void hakenRausSetztBeideFlagsZurueck() throws Exception {
+            LieferantGeschaeftsdokument gd = buildGeschaeftsdokument(1L);
+            gd.setBezahlt(true);
+            gd.setBereitsGezahlt(true);
+            gd.setBezahltAm(LocalDate.of(2024, 1, 15));
+            given(geschaeftsdokumentRepository.findById(1L)).willReturn(Optional.of(gd));
+            given(geschaeftsdokumentRepository.save(any())).willReturn(gd);
+
+            mockMvc.perform(put("/api/offene-posten/eingang/1/bezahlt")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"bezahlt\": false}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.bezahlt").value(false))
+                    .andExpect(jsonPath("$.bereitsGezahlt").value(false));
+
+            assertThat(gd.getBezahlt()).isFalse();
+            assertThat(gd.getBereitsGezahlt()).isFalse();
+            assertThat(gd.getBezahltAm()).isNull();
         }
 
         @Test

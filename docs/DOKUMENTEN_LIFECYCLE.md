@@ -367,7 +367,7 @@ Lieferantenrechnungen (`LieferantGeschaeftsdokument`) verwalten den Zahlungsstat
 | `bezahltAm` | Datum der Zahlung |
 | `tatsaechlichGezahlt` | Gezahlter Betrag (nach Skonto-Abzug) |
 | `mitSkonto` | `true` wenn Skonto genutzt wurde |
-| `bereitsGezahlt` | Laut Rechnung bereits bezahlt (von KI oder ZUGFeRD erkannt, z. B. Vorauskasse) |
+| `bereitsGezahlt` | Nur Hinweis: automatisch als bezahlt erkannt (KI, ZUGFeRD, Vorauskasse-Lieferant); `bezahlt` wird dabei immer mitgesetzt und bleibt die einzige Wahrheit. Nur beim erstmaligen Anlegen der Geschäftsdaten; eine Neu-Analyse ändert den Zahlstatus nicht. Altbestand (V456): „Bezahlt am“ = Rechnungsdatum, so auch im Steuerberater-Export |
 | `zahlungsart` | Z. B. Vorauskasse, SEPA-Lastschrift, Kreditkarte |
 
 ### 5.3 Zahlungsbedingungen

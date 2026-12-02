@@ -99,7 +99,7 @@ Lieferantenrechnungen (`LieferantGeschaeftsdokument`) verwalten den Zahlungsstat
 | `bezahltAm` | Datum der Zahlung |
 | `tatsaechlichGezahlt` | Gezahlter Betrag (nach Skonto-Abzug) |
 | `mitSkonto` | `true` wenn Skonto genutzt wurde |
-| `bereitsGezahlt` | Laut Rechnung bereits bezahlt (von KI oder ZUGFeRD erkannt, z. B. Vorauskasse) – bei ZUGFeRD-Rechnungen wird die Rechnung dann direkt als bezahlt übernommen |
+| `bereitsGezahlt` | Nur Hinweis: automatisch als bezahlt erkannt (KI, ZUGFeRD, Lieferant mit „Zahlung im Voraus“). Dabei wird immer auch `bezahlt` gesetzt (`bezahltAm` = Rechnungsdatum, falls leer). Haken „Bezahlt“ von Hand raus setzt beide zurück. Ob eine Rechnung in den Offenen Posten steht, entscheidet nur `bezahlt`. Altbestand (Migration V456): Rechnungen, die vorher nur automatisch als „bereits gezahlt“ erkannt waren, haben jetzt den Haken; ihr „Bezahlt am“ ist das Rechnungsdatum (so auch im Steuerberater-Export). Eine Neu-Analyse oder ein erneuter Vorauskasse-Lauf ändert den Zahlstatus eines bestehenden Dokuments nicht |
 | `zahlungsart` | Z. B. Vorauskasse, SEPA-Lastschrift, Kreditkarte, PayPal, Überweisung |
 | `genehmigt` | Freigabe durch eine berechtigte Abteilung |
 

@@ -1,7 +1,6 @@
 package org.example.kalkulationsprogramm.controller;
 
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,6 +20,7 @@ import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.SperrbarerTyp;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
+import org.example.kalkulationsprogramm.dto.LieferantGeschaeftsdatenAenderung;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
@@ -28,6 +28,7 @@ import org.example.kalkulationsprogramm.service.DatensatzLockService;
 import org.example.kalkulationsprogramm.service.EmailAttachmentProcessingService;
 import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
+import org.example.kalkulationsprogramm.service.LieferantGeschaeftsdatenUebernahme;
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import jakarta.persistence.EntityNotFoundException;
@@ -136,73 +137,8 @@ public class LieferantDokumentController {
         }
 
         if (request.geschaeftsdaten != null) {
-            var gdReq = request.geschaeftsdaten;
-
-            // Grunddaten
-            if (gdReq.dokumentNummer != null) {
-                gd.setDokumentNummer(gdReq.dokumentNummer);
-            }
-            if (gdReq.dokumentDatum != null && !gdReq.dokumentDatum.isEmpty()) {
-                gd.setDokumentDatum(LocalDate.parse(gdReq.dokumentDatum));
-            }
-            if (gdReq.liefertermin != null && !gdReq.liefertermin.isEmpty()) {
-                gd.setLiefertermin(LocalDate.parse(gdReq.liefertermin));
-            }
-
-            // Beträge
-            if (gdReq.betragNetto != null) {
-                gd.setBetragNetto(BigDecimal.valueOf(gdReq.betragNetto));
-            }
-            if (gdReq.betragBrutto != null) {
-                gd.setBetragBrutto(BigDecimal.valueOf(gdReq.betragBrutto));
-            }
-            if (gdReq.mwstSatz != null) {
-                gd.setMwstSatz(BigDecimal.valueOf(gdReq.mwstSatz));
-            }
-
-            // Referenzen
-            if (gdReq.referenzNummer != null) {
-                gd.setReferenzNummer(gdReq.referenzNummer);
-            }
-            if (gdReq.bestellnummer != null) {
-                gd.setBestellnummer(gdReq.bestellnummer);
-            }
-            if (gdReq.zahlungsart != null) {
-                gd.setZahlungsart(gdReq.zahlungsart);
-            }
-
-            // Zahlungsziel
-            if (gdReq.zahlungsziel != null && !gdReq.zahlungsziel.isEmpty()) {
-                gd.setZahlungsziel(LocalDate.parse(gdReq.zahlungsziel));
-            }
-
-            // Skonto-Konditionen
-            if (gdReq.skontoTage != null) {
-                gd.setSkontoTage(gdReq.skontoTage);
-            }
-            if (gdReq.skontoProzent != null) {
-                gd.setSkontoProzent(BigDecimal.valueOf(gdReq.skontoProzent));
-            }
-            if (gdReq.nettoTage != null) {
-                gd.setNettoTage(gdReq.nettoTage);
-            }
-
-            // Zahlungsstatus
-            if (gdReq.bezahlt != null) {
-                gd.setBezahlt(gdReq.bezahlt);
-                if (gdReq.bezahlt && gd.getBezahltAm() == null) {
-                    gd.setBezahltAm(LocalDate.now());
-                }
-            }
-            if (gdReq.bezahltAm != null && !gdReq.bezahltAm.isEmpty()) {
-                gd.setBezahltAm(LocalDate.parse(gdReq.bezahltAm));
-            }
-            if (gdReq.tatsaechlichGezahlt != null) {
-                gd.setTatsaechlichGezahlt(BigDecimal.valueOf(gdReq.tatsaechlichGezahlt));
-            }
-            if (gdReq.mitSkonto != null) {
-                gd.setMitSkonto(gdReq.mitSkonto);
-            }
+            // Prüft Datum und Textlängen (sonst 400) und übernimmt die Felder
+            LieferantGeschaeftsdatenUebernahme.uebernimm(request.geschaeftsdaten, gd, LocalDate.now());
         }
 
         // Speichern
@@ -246,39 +182,9 @@ public class LieferantDokumentController {
      */
     public static class UpdateDokumentRequest {
         public String typ;
-        public GeschaeftsdatenRequest geschaeftsdaten;
+        public LieferantGeschaeftsdatenAenderung geschaeftsdaten;
     }
 
-    public static class GeschaeftsdatenRequest {
-        // Grunddaten
-        public String dokumentNummer;
-        public String dokumentDatum;
-        public String liefertermin;
-
-        // Beträge
-        public Double betragNetto;
-        public Double betragBrutto;
-        public Double mwstSatz;
-
-        // Referenzen
-        public String referenzNummer;
-        public String bestellnummer;
-        public String zahlungsart;
-
-        // Zahlungsziel
-        public String zahlungsziel;
-
-        // Skonto-Konditionen
-        public Integer skontoTage;
-        public Double skontoProzent;
-        public Integer nettoTage;
-
-        // Zahlungsstatus
-        public Boolean bezahlt;
-        public String bezahltAm;
-        public Double tatsaechlichGezahlt;
-        public Boolean mitSkonto;
-    }
 
     // ==================== RE-ANALYSE ENDPOINTS ====================
 

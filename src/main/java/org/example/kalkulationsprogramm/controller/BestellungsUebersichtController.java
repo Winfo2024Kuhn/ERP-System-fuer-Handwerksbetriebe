@@ -697,25 +697,8 @@ public class BestellungsUebersichtController {
 
         List<LieferantDokumentProjektAnteil> anteile = projektAnteilRepository.findByDokumentId(gd.getDokument().getId());
 
-        List<ZuordnungDto> dtos = anteile.stream().map(a -> {
-            ZuordnungDto dto = new ZuordnungDto();
-            dto.id = a.getId();
-            if (a.getProjekt() != null) {
-                dto.projektId = a.getProjekt().getId();
-                dto.projektName = a.getProjekt().getBauvorhaben();
-            } else if (a.getKostenstelle() != null) {
-                dto.kostenstelleId = a.getKostenstelle().getId();
-                dto.kostenstelleName = a.getKostenstelle().getBezeichnung();
-            }
-            dto.betrag = a.getBerechneterBetrag();
-            dto.prozentanteil = a.getProzent() != null ? BigDecimal.valueOf(a.getProzent()) : null;
-            dto.beschreibung = a.getBeschreibung();
-            dto.zugeordnetAm = a.getZugeordnetAm();
-            if (a.getZugeordnetVon() != null) {
-                dto.zugeordnetVonName = a.getZugeordnetVon().getDisplayName();
-            }
-            return dto;
-        }).collect(Collectors.toList());
+        // Gleiche Abbildung wie in den Listen, damit u. a. die Streckung beim Speichern erhalten bleibt.
+        List<ZuordnungDto> dtos = anteile.stream().map(this::toZuordnungDto).toList();
 
         return ResponseEntity.ok(dtos);
     }

@@ -748,7 +748,7 @@ public class LieferantenController {
             geschaeftsdaten.setSkontoTage(request.getSkontoTage());
             geschaeftsdaten.setSkontoProzent(request.getSkontoProzent());
             geschaeftsdaten.setNettoTage(request.getNettoTage());
-            geschaeftsdaten.setBereitsGezahlt(request.getBereitsGezahlt());
+            geschaeftsdaten.markiereAutomatischBezahltWenn(request.getBereitsGezahlt(), java.time.LocalDate.now());
             geschaeftsdaten.setZahlungsart(request.getZahlungsart());
             geschaeftsdaten.setAiConfidence(1.0); // Benutzer-verifiziert = 100%
             geschaeftsdaten.setAnalysiertAm(java.time.LocalDateTime.now());

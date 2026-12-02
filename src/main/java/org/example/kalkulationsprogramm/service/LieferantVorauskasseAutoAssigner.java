@@ -13,7 +13,8 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Markiert eingehende Rechnungen von Vorauskasse-Lieferanten automatisch als
- * "bereits gezahlt".
+ * bezahlt (Haken "bezahlt" plus Hinweis "bereits gezahlt", siehe
+ * {@link LieferantGeschaeftsdokument#markiereAutomatischBezahlt}).
  *
  * Bei manchen Lieferanten wird grundsaetzlich im Voraus bezahlt (Vorkasse,
  * Lastschrift, Kreditkarte im Shop). Deren Rechnungen sind beim Eintreffen
@@ -21,7 +22,13 @@ import lombok.extern.slf4j.Slf4j;
  * koennten versehentlich ein zweites Mal ueberwiesen werden.
  *
  * Wird aus den automatischen Import-Pfaden aufgerufen (E-Mail-Anhang-Analyse,
- * Upload mit KI-Analyse). Beim manuellen Import entscheidet der Nutzer selbst
+ * Upload mit KI-Analyse).
+ *
+ * <p><b>Achtung:</b> Muss in derselben Transaktion laufen, in der die
+ * Geschaeftsdaten angelegt werden – mit genau diesem Objekt. Nicht {@code @Async}
+ * oder in {@code REQUIRES_NEW} mit neu geladenen Daten aufrufen: Dann gelten sie
+ * als gespeichert ({@link LieferantGeschaeftsdokument#istNeuAngelegt()} ist
+ * {@code false}), und die Automatik markiert nichts. Beim manuellen Import entscheidet der Nutzer selbst
  * ueber das Haekchen "bereits gezahlt" - dort greift die Automatik bewusst
  * nicht ein.
  */
@@ -33,8 +40,12 @@ public class LieferantVorauskasseAutoAssigner {
     private final LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository;
 
     /**
-     * Setzt bei Rechnungen eines Vorauskasse-Lieferanten {@code bereitsGezahlt}.
-     * Idempotent: ist das Flag bereits gesetzt, passiert nichts.
+     * Setzt bei Rechnungen eines Vorauskasse-Lieferanten {@code bezahlt} und
+     * {@code bereitsGezahlt}. Wer den Haken spaeter herausnimmt, holt die
+     * Rechnung zurueck in die Offenen Posten. Abschalten von "Vorauskasse" am
+     * Lieferanten aendert bereits eingegangene Rechnungen nicht.
+     * Idempotent: ist das Flag bereits gesetzt oder stammen die Geschaeftsdaten
+     * aus der Datenbank (erneuter Lauf), passiert nichts.
      */
     @Transactional
     public void applyIfApplicable(LieferantDokument dokument) {
@@ -46,11 +57,12 @@ public class LieferantVorauskasseAutoAssigner {
             return;
         }
         LieferantGeschaeftsdokument gd = dokument.getGeschaeftsdaten();
-        if (gd == null || Boolean.TRUE.equals(gd.getBereitsGezahlt())) {
+        // Nur beim erstmaligen Anlegen: ein von Hand entfernter Haken bleibt draussen.
+        if (gd == null || !gd.istNeuAngelegt() || Boolean.TRUE.equals(gd.getBereitsGezahlt())) {
             return;
         }
 
-        gd.setBereitsGezahlt(true);
+        gd.markiereAutomatischBezahlt(java.time.LocalDate.now());
         // Die Zahlungsart nur ergaenzen, wenn die KI keine konkretere erkannt hat
         // (z. B. SEPA_LASTSCHRIFT) - sonst wuerden wir Wissen ueberschreiben.
         if (gd.getZahlungsart() == null || gd.getZahlungsart().isBlank()) {
@@ -58,7 +70,6 @@ public class LieferantVorauskasseAutoAssigner {
         }
         geschaeftsdokumentRepository.save(gd);
 
-        log.info("Vorauskasse: Dokument {} von Lieferant {} als bereits gezahlt markiert - "
-                + "erscheint nicht in den Offenen Posten", dokument.getId(), lieferant.getId());
+        log.info("Vorauskasse: Dokument {} von Lieferant {} als bezahlt markiert", dokument.getId(), lieferant.getId());
     }
 }
