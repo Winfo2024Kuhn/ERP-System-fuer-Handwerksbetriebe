@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { useToast } from '../../../components/ui/toast';
 import { sanitizeHtml } from '../../../lib/htmlSanitizer';
 import { aktuellesFrontendProfil } from '../../../lib/frontendProfil';
-import { formuliereMitKi, ladeStandardSignatur, setzeEditorHtml, type KiStil } from '../mailEditorHtml';
+import { formuliereMitKi, hatSignaturRahmen, ladeStandardSignatur, setzeEditorHtml, type KiStil } from '../mailEditorHtml';
 
 const KI_FEHLER = 'Formulierung fehlgeschlagen. Bitte erneut versuchen.';
 
@@ -28,7 +28,9 @@ export function useNachricht({
 }: NachrichtOptionen) {
     // Bringt der Startinhalt seine Signatur schon mit (z. B. aus dem Dokument-Editor),
     // steht der bereinigte Text sofort fest; sonst ergänzt der Mount-Effekt die Signatur.
-    const startTextMitSignatur = !initialDraftId && !replyQuote && !!initialBody && /email-signature/i.test(initialBody);
+    // Einmal beim Öffnen prüfen, nicht bei jedem Tastendruck (die Prüfung parst das HTML).
+    const [startHatSignatur] = useState(() => hatSignaturRahmen(initialBody));
+    const startTextMitSignatur = !initialDraftId && !replyQuote && startHatSignatur;
     const [body, setBody] = useState<string>(() => (startTextMitSignatur ? sanitizeHtml(initialBody) : initialBody || ''));
     const [signature, setSignature] = useState('');
     const [beautifying, setBeautifying] = useState(false);
@@ -57,7 +59,7 @@ export function useNachricht({
             });
         } else if (!initialBody) {
             loadSignature().then(sig => setBody(setzeEditorHtml(editorRef.current, `<p><br></p>${sig}`)));
-        } else if (/email-signature/i.test(initialBody)) {
+        } else if (startHatSignatur) {
             // Signatur steckt schon drin (z. B. Entwurf); body steht seit dem ersten Rendern fest.
             setzeEditorHtml(editorRef.current, initialBody);
         } else {
