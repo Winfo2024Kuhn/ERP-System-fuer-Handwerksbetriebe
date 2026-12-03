@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     formuliereMitKi,
+    hatSignaturRahmen,
     hatZitiertenVerlauf,
     KEIN_VERLAUF_MELDUNG,
     htmlFuerVersand,
@@ -18,6 +19,10 @@ import {
 
 const BOESE = '<img src="x" onerror="alert(1)"><script>alert(2)</script>';
 const SIGNATUR = '<div class="email-signature"><p>Max Mustermann</p></div>';
+/** Signatur aus einem Signatur-Generator: das Wort steckt nur in der Bild-Adresse, nicht in einer Klasse. */
+const GENERATOR_SIGNATUR = '<table><tbody><tr><td>'
+    + '<img src="https://cdn.example.com/tools/email-signature-generator/icons/phone-icon-dark.png" alt="Telefon">'
+    + ' 0123 456789</td></tr><tr><td>Max Mustermann</td></tr></tbody></table>';
 
 let fetchMock: ReturnType<typeof vi.fn>;
 
@@ -35,6 +40,27 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
+describe('hatSignaturRahmen', () => {
+    it('erkennt den Rahmen nur an der Klasse email-signature', () => {
+        expect(hatSignaturRahmen(SIGNATUR)).toBe(true);
+        expect(hatSignaturRahmen('<p>Hallo</p><div class="mail email-signature"><p>Max</p></div>')).toBe(true);
+    });
+
+    it('wertet das Wort in Adressen, Text oder anderen Attributen nicht als Rahmen', () => {
+        expect(hatSignaturRahmen(GENERATOR_SIGNATUR)).toBe(false);
+        expect(hatSignaturRahmen('<p>Thema: email-signature</p>')).toBe(false);
+        expect(hatSignaturRahmen('<div id="email-signature" class="email-signature-alt">Max</div>')).toBe(false);
+        expect(hatSignaturRahmen('')).toBe(false);
+    });
+
+    it('führt beim Prüfen keinen Code aus', () => {
+        const alarm = vi.fn();
+        vi.stubGlobal('alert', alarm);
+        expect(hatSignaturRahmen(BOESE)).toBe(false);
+        expect(alarm).not.toHaveBeenCalled();
+    });
+});
+
 describe('signaturAlsEditorHtml', () => {
     it('bereinigt und rahmt eine Signatur ein', () => {
         const html = signaturAlsEditorHtml(`<p>Max Mustermann</p>${BOESE}`);
@@ -45,6 +71,18 @@ describe('signaturAlsEditorHtml', () => {
 
     it('rahmt eine schon eingerahmte Signatur nicht doppelt ein', () => {
         expect(signaturAlsEditorHtml(SIGNATUR)).toBe(SIGNATUR);
+    });
+
+    it('rahmt eine Generator-Signatur ein, auch wenn eine Bild-Adresse email-signature enthält', () => {
+        const html = signaturAlsEditorHtml(GENERATOR_SIGNATUR);
+        const dom = new DOMParser().parseFromString(html, 'text/html');
+        expect(dom.querySelectorAll('.email-signature')).toHaveLength(1);
+        expect(dom.querySelector('.email-signature > table')).not.toBeNull();
+    });
+
+    it('rahmt eine gerahmte Generator-Signatur genau einmal', () => {
+        const einmal = signaturAlsEditorHtml(GENERATOR_SIGNATUR);
+        expect(signaturAlsEditorHtml(einmal)).toBe(einmal);
     });
 
     it('behaelt eingebettete Logos (data:image)', () => {
@@ -189,6 +227,22 @@ describe('formuliereMitKi', () => {
         const ergebnis = await formuliereMitKi('<p>alt</p>', { kontext: 'Bestellung', ersatzSignaturHtml: SIGNATUR });
         expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body)).context).toBe('Bestellung');
         expect(ergebnis).toEqual({ status: 'ok', html: `<p>Neu.</p>${SIGNATUR}` });
+    });
+
+    it('hängt bei einer Generator-Signatur genau eine Signatur an und schickt sie nicht an die KI', async () => {
+        fetchMock.mockReturnValue(antwort({ body: '<p>Guten Tag Herr Mustermann,</p><p>vielen Dank.</p>' }));
+        const signatur = signaturAlsEditorHtml(GENERATOR_SIGNATUR);
+        const editor = `<p>hallo herr mustermann danke</p>${signatur}<br><div class="email-quote">Alte Nachricht</div>`;
+
+        const ergebnis = await formuliereMitKi(editor, { ersatzSignaturHtml: signatur, stil: 'FOERMLICH' });
+
+        const gesendet = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body)).body as string;
+        expect(gesendet).toBe('<p>hallo herr mustermann danke</p>');
+        expect(ergebnis.status).toBe('ok');
+        const html = ergebnis.status === 'ok' ? ergebnis.html : '';
+        const dom = new DOMParser().parseFromString(html, 'text/html');
+        expect(dom.querySelectorAll('.email-signature')).toHaveLength(1);
+        expect(dom.querySelectorAll('img[alt="Telefon"]')).toHaveLength(1);
     });
 
     it('uebernimmt HTML-Vorschlaege nur bereinigt', async () => {
