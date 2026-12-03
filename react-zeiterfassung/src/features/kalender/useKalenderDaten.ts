@@ -61,9 +61,13 @@ function ohne(menge: Set<string>, key: string): Set<string> {
  * Lädt Termine, Team-Abwesenheiten und Feiertage für den sichtbaren Bereich und
  * hält sie monatsweise im Speicher, damit Zurückblättern sofort reagiert.
  *
- * - Laufende Anfragen stehen in einem Set, damit jede Antwort (die den Speicher
- *   ändert und den Effekt erneut anstößt) keine zweite Anfrage für einen noch
- *   offenen Monat auslöst.
+ * - Angefragte Monate/Jahre stehen in einem Set, damit jede Antwort (die den
+ *   Speicher ändert und den Effekt erneut anstößt) keine zweite Anfrage für einen
+ *   noch offenen Monat auslöst. Der Eintrag bleibt nach der Antwort stehen: Ihr
+ *   Ergebnis (auch ein Fehlschlag als leere Liste) liegt danach im Speicher, aber
+ *   React zeigt es erst beim nächsten Rendern. Würde der Eintrag vorher gelöscht,
+ *   könnte ein Rendern dazwischen den Monat ein zweites Mal anfragen. Erst
+ *   `neuLaden` leert Set und Speicher gemeinsam.
  * - `neuLaden` zählt eine Epoche hoch; Antworten aus einer alten Epoche werden
  *   verworfen, damit „Aktualisieren“ während des Ladens wirklich frische Daten bringt.
  * - Fehlschläge werden je Monat/Jahr gemerkt: `fehler` gilt nur, wenn der gerade
@@ -74,7 +78,7 @@ function ohne(menge: Set<string>, key: string): Set<string> {
 export function useKalenderDaten(token: string | null, bereich: Bereich): KalenderDaten {
     const { von, bis } = bereich
     const [speicher, setSpeicher] = useState<Zwischenspeicher>(leererSpeicher)
-    const laufend = useRef(new Set<string>())
+    const angefragt = useRef(new Set<string>())
     const epoche = useRef(0)
 
     const monate = useMemo(() => monateImBereich({ von, bis }), [von, bis])
@@ -98,8 +102,8 @@ export function useKalenderDaten(token: string | null, bereich: Bereich): Kalend
 
     useEffect(() => {
         if (!token) return
-        const monateZuLaden = fehlendeMonateKey === '' ? [] : fehlendeMonateKey.split(',').filter(key => !laufend.current.has(key))
-        const jahreZuLaden = fehlendeJahreKey === '' ? [] : fehlendeJahreKey.split(',').map(Number).filter(jahr => !laufend.current.has(jahrKey(jahr)))
+        const monateZuLaden = fehlendeMonateKey === '' ? [] : fehlendeMonateKey.split(',').filter(key => !angefragt.current.has(key))
+        const jahreZuLaden = fehlendeJahreKey === '' ? [] : fehlendeJahreKey.split(',').map(Number).filter(jahr => !angefragt.current.has(jahrKey(jahr)))
         if (monateZuLaden.length === 0 && jahreZuLaden.length === 0) return
 
         const meineEpoche = epoche.current
@@ -107,7 +111,7 @@ export function useKalenderDaten(token: string | null, bereich: Bereich): Kalend
         const tokenParam = encodeURIComponent(token)
 
         const ladeMonat = async (key: string) => {
-            laufend.current.add(key)
+            angefragt.current.add(key)
             try {
                 const m = monatAusKey(key)
                 const grenzen = monatsGrenzen(m)
@@ -130,14 +134,12 @@ export function useKalenderDaten(token: string | null, bereich: Bereich): Kalend
                     fehlgeschlagen: new Set(alt.fehlgeschlagen).add(key),
                 }))
                 throw err
-            } finally {
-                if (nochAktuell()) laufend.current.delete(key)
             }
         }
 
         const ladeJahr = async (jahr: number) => {
             const key = jahrKey(jahr)
-            laufend.current.add(key)
+            angefragt.current.add(key)
             try {
                 const feiertage = await ladeJson(`/api/zeiterfassung/feiertage?jahr=${encodeURIComponent(jahr)}`)
                 if (!nochAktuell()) return
@@ -151,8 +153,6 @@ export function useKalenderDaten(token: string | null, bereich: Bereich): Kalend
                     fehlgeschlagen: new Set(alt.fehlgeschlagen).add(key),
                 }))
                 throw err
-            } finally {
-                if (nochAktuell()) laufend.current.delete(key)
             }
         }
 
@@ -165,7 +165,7 @@ export function useKalenderDaten(token: string | null, bereich: Bereich): Kalend
 
     const neuLaden = useCallback(() => {
         epoche.current += 1
-        laufend.current.clear()
+        angefragt.current.clear()
         setSpeicher(leererSpeicher())
     }, [])
 
