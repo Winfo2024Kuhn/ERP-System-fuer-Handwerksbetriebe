@@ -73,6 +73,29 @@ test('Empfänger per Suche und Plus-Knopf: Rundmail schaltet sich ab dem zweiten
     });
 });
 
+test('Vorschläge nennen Mitarbeiter mit Kennzeichen und ohne leere Zusatzzeile', async ({ page }, info) => {
+    await stubbeEmailCenter(page);
+    await page.route('**/api/emails/contacts**', route => json(route, [
+        { id: 'KUNDE_1', name: 'Erika Musterfrau', email: 'erika.musterfrau@example.org', type: 'KUNDE', context: 'K-001' },
+        { id: 'MITARBEITER_7', name: 'Max Mustermann', email: 'max.mustermann@example.org', type: 'MITARBEITER', context: null },
+    ]));
+    await page.goto('/emails/inbox');
+    await page.getByRole('button', { name: 'Neue E-Mail' }).click();
+    const anFeld = page.getByRole('textbox', { name: 'Empfänger' });
+    await anFeld.fill('muster');
+
+    const liste = page.locator('.email-recipient-dropdown');
+    const mitarbeiter = liste.locator('li').filter({ hasText: 'Max Mustermann' });
+    await expect(mitarbeiter.getByText('Mitarbeiter', { exact: true })).toBeVisible();
+    await expect(mitarbeiter.getByText('max.mustermann@example.org')).toBeVisible();
+    await expect(mitarbeiter).toHaveText('Max MustermannMitarbeitermax.mustermann@example.org');
+    await expect(liste.getByText(/Steuerberatern & Mitarbeitern/)).toBeVisible();
+    await designPruefung(page, info, 'vorschlag-mitarbeiter');
+
+    await mitarbeiter.click();
+    await expect(page.getByTestId('empfaenger-kaertchen')).toHaveText([/^Max Mustermann/]);
+});
+
 test('30 Empfänger einzeln: CC weg, Teilfehler werden mit Grund gemeldet', async ({ page }, info) => {
     const stub = await stubbeEmailCenter(page, {
         sendeAntwort: {
