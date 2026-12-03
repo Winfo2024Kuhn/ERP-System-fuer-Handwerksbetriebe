@@ -45,6 +45,9 @@ class ContactServiceTest {
     @Mock
     private SteuerberaterKontaktRepository steuerberaterKontaktRepository;
 
+    @Mock
+    private MitarbeiterKontakte mitarbeiterKontakte;
+
     private ContactService contactService;
 
     @BeforeEach
@@ -54,7 +57,8 @@ class ContactServiceTest {
                 lieferantenRepository,
                 projektRepository,
                 anfrageRepository,
-                steuerberaterKontaktRepository);
+                steuerberaterKontaktRepository,
+                mitarbeiterKontakte);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -141,6 +145,55 @@ class ContactServiceTest {
                             "erika@steuerkanzlei.de");
             assertThat(result).extracting(ContactDto::getType)
                     .containsOnly("STEUERBERATER");
+        }
+    }
+
+    @Nested
+    @DisplayName("Mitarbeiter")
+    class MitarbeiterSuche {
+
+        private ContactDto mitarbeiter(long id, String email) {
+            return ContactDto.builder().id("MITARBEITER_" + id).name("Max Mustermann")
+                    .email(email).type("MITARBEITER").build();
+        }
+
+        @Test
+        @DisplayName("Mitarbeiter stehen vor Kunden und rutschen nicht hinter die 30er-Grenze")
+        void mitarbeiterZuerstAuchBeiVielenKunden() {
+            List<Kunde> viele = new ArrayList<>();
+            for (int i = 0; i < 40; i++) {
+                viele.add(createKunde((long) i, "Muster " + i, null, "K-" + i,
+                        List.of("kunde" + i + "@beispiel.de")));
+            }
+            stubEmptyRepositories();
+            when(kundeRepository.searchByNameOrAnsprechpartnerOrEmail("muster")).thenReturn(viele);
+            when(mitarbeiterKontakte.suche("muster")).thenReturn(List.of(mitarbeiter(7L, "max@beispiel.de")));
+
+            List<ContactDto> result = contactService.searchContacts("muster");
+
+            assertThat(result).hasSize(30);
+            assertThat(result.get(0).getType()).isEqualTo("MITARBEITER");
+            assertThat(result.get(0).getEmail()).isEqualTo("max@beispiel.de");
+        }
+
+        @Test
+        @DisplayName("Gleiche Adresse bei Mitarbeiter und Kunde erscheint nur einmal, als Mitarbeiter")
+        void dedupliziertGegenKunden() {
+            stubEmptyRepositories();
+            when(kundeRepository.searchByNameOrAnsprechpartnerOrEmail("muster")).thenReturn(List.of(
+                    createKunde(1L, "Max Mustermann", null, "K-1", List.of("max@beispiel.de"))));
+            when(mitarbeiterKontakte.suche("muster")).thenReturn(List.of(mitarbeiter(7L, "max@beispiel.de")));
+
+            List<ContactDto> result = contactService.searchContacts("muster");
+
+            assertThat(result).singleElement().extracting(ContactDto::getType).isEqualTo("MITARBEITER");
+        }
+
+        @Test
+        @DisplayName("Unter 2 Zeichen wird auch nicht nach Mitarbeitern gesucht")
+        void kurzeEingabeFragtKeineMitarbeiterAb() {
+            assertThat(contactService.searchContacts("M")).isEmpty();
+            org.mockito.Mockito.verifyNoInteractions(mitarbeiterKontakte);
         }
     }
 

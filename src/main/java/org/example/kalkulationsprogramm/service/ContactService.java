@@ -17,6 +17,12 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+/**
+ * Empfänger-Vorschläge für „An“/„CC“ im E-Mail-Center ({@code GET /api/emails/contacts}).
+ * Reihenfolge: Mitarbeiter, Kunden, Lieferanten, Projekte, Anfragen, Steuerberater; je Adresse
+ * nur der erste Treffer, höchstens 30. Mitarbeiter stehen vorn, damit sie bei vielen
+ * Kundentreffern nicht hinter die Grenze rutschen.
+ */
 @Service
 @RequiredArgsConstructor
 public class ContactService {
@@ -26,6 +32,7 @@ public class ContactService {
     private final ProjektRepository projektRepository;
     private final AnfrageRepository anfrageRepository;
     private final SteuerberaterKontaktRepository steuerberaterKontaktRepository;
+    private final MitarbeiterKontakte mitarbeiterKontakte;
 
     @Transactional(readOnly = true)
     public List<ContactDto> searchContacts(String query) {
@@ -33,7 +40,8 @@ public class ContactService {
             return java.util.Collections.emptyList();
         }
 
-        List<ContactDto> results = new java.util.ArrayList<>();
+        // 0. Mitarbeiter zuerst (nur aktive Menschen mit E-Mail, nur Name und Adresse)
+        List<ContactDto> results = new java.util.ArrayList<>(mitarbeiterKontakte.suche(query));
 
         // 1. Kunden (direkt) - Name, Ansprechpartner, Kundennummer, E-Mail
         kundeRepository.searchByNameOrAnsprechpartnerOrEmail(query).forEach(k -> {

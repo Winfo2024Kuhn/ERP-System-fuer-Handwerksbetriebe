@@ -1,4 +1,4 @@
-import { render, screen, waitFor, act, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, act, fireEvent, within } from '@testing-library/react';
 import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -425,6 +425,35 @@ describe('EmailRecipientInput', () => {
             expect(screen.getByText('Projekt')).toBeInTheDocument();
             expect(screen.getByText('Anfrage')).toBeInTheDocument();
         });
+    });
+
+    it('zeigt Mitarbeiter mit Kennzeichen und Adresse, ohne leere Kontextzeile, und übernimmt ihn', async () => {
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+        const onChange = vi.fn();
+        mockFetch.mockResolvedValueOnce({
+            ok: true,
+            json: async () => [
+                { id: 'MITARBEITER_7', name: 'Max Mustermann', email: 'max.mustermann@example.com', type: 'MITARBEITER', context: null },
+            ],
+        });
+
+        render(<EmailRecipientInput value="muster" onChange={onChange} />);
+
+        const input = screen.getByPlaceholderText('E-Mail eingeben...');
+        await act(async () => { input.focus(); });
+        await act(async () => { vi.advanceTimersByTime(300); });
+
+        const name = await screen.findByText('Max Mustermann');
+        const eintrag = name.closest('li');
+        expect(eintrag).not.toBeNull();
+        expect(within(eintrag!).getByText('Mitarbeiter')).toHaveClass('text-slate-700');
+        expect(within(eintrag!).getByText('max.mustermann@example.com')).toBeInTheDocument();
+        expect(eintrag!.textContent).toBe('Max MustermannMitarbeitermax.mustermann@example.com');
+        expect(eintrag!.querySelectorAll('p')).toHaveLength(1);
+        expect(screen.getByText(/Mitarbeitern/)).toBeInTheDocument();
+
+        await user.click(name);
+        expect(onChange).toHaveBeenCalledWith('max.mustermann@example.com');
     });
 
     it('zeigt Kontext-Information (z.B. Bauvorhaben)', async () => {
