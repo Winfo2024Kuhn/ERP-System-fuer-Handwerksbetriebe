@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.repository;
 
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -59,4 +60,19 @@ public interface MitarbeiterRepository extends JpaRepository<Mitarbeiter, Long> 
             + "WHERE m.aktiv = true AND m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH "
             + "AND ((m.telefon IS NOT NULL AND m.telefon <> '') OR (m.festnetz IS NOT NULL AND m.festnetz <> ''))")
     List<Object[]> findeFuerTelefonbuch();
+
+    /**
+     * Empfänger-Vorschläge im E-Mail-Center: aktive Menschen mit E-Mail, deren Vorname, Nachname,
+     * „Vorname Nachname“ oder E-Mail das Muster enthält. {@code muster} kommt aus
+     * {@code LikeMuster.enthaelt(…)}; Sortierung Nachname, Vorname, ID, Anzahl über {@code seite}.
+     */
+    @Query("SELECT new org.example.kalkulationsprogramm.repository.MitarbeiterKontaktTreffer("
+            + "m.id, m.vorname, m.nachname, m.email) FROM Mitarbeiter m "
+            + "WHERE m.aktiv = true AND m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH "
+            + "AND m.email IS NOT NULL AND trim(m.email) <> '' "
+            + "AND (lower(m.vorname) LIKE :muster ESCAPE '\\' OR lower(m.nachname) LIKE :muster ESCAPE '\\' "
+            + "OR lower(concat(m.vorname, ' ', m.nachname)) LIKE :muster ESCAPE '\\' "
+            + "OR lower(m.email) LIKE :muster ESCAPE '\\') "
+            + "ORDER BY lower(m.nachname), lower(m.vorname), m.id")
+    List<MitarbeiterKontaktTreffer> sucheKontakte(@Param("muster") String muster, Pageable seite);
 }
