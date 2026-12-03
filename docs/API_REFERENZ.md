@@ -944,7 +944,7 @@ Gemeinsames Postfach. Jeder sieht nur Mails aus Postfächern, die für ihn freig
 | `POST` | `/scan-spam` | Spam-Prüfung für noch nicht geprüfte Mails *(nur Admin)* |
 | `POST` | `/scan-inquiries` | Anfrage-Erkennung für noch nicht geprüfte Mails *(nur Admin)* |
 | `POST` | `/scan-assignments` | Spam neu prüfen und nicht zugeordnete Mails automatisch zuordnen *(nur Admin)* |
-| `GET` | `/contacts` | Kontakte für die Empfänger-Auswahl (`q`) |
+| `GET` | `/contacts` | Kontakte für die Empfänger-Auswahl (`q`, ab 2 Zeichen): `ContactDto[]` (`id`, `name`, `email`, `type`, `context`), höchstens 30, je Adresse einmal. `type`: `MITARBEITER` (aktive Mitarbeiter mit E-Mail, Treffer in Vorname, Nachname oder E-Mail; `id` `MITARBEITER_<id>`, `context` leer; stehen vorn), `KUNDE`, `LIEFERANT`, `PROJEKT`, `ANFRAGE`, `STEUERBERATER` |
 | `GET` | `/{id}/possible-assignments` | Mögliche Zuordnungen einer Mail |
 | `POST` | `/backfill-parents` | Antworten nachträglich mit ihrer Ursprungsmail verknüpfen *(nur Admin)* |
 | `POST` | `/admin/rebuild-threads` | Verläufe bereinigen (Standard Probelauf, `probelauf=false` speichert) *(nur Admin)* |

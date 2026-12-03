@@ -43,7 +43,7 @@ Automatisch ordnet das Programm so zu: Antworten folgen der vorigen E-Mail. E-Ma
 ## Neue E-Mail schreiben
 
 1. **Kommunikation → E-Mail Center** → „Neue E-Mail“.
-2. „An“ (Name, Firma oder Adresse), bei Bedarf „+ CC“.
+2. „An“ (Name, Firma oder Adresse), bei Bedarf „+ CC“. Ab zwei Buchstaben schlägt das Programm passende Adressen vor: zuerst Mitarbeiter (nur aktive, mit hinterlegter E-Mail), dann Kunden, Lieferanten, Projekte, Anfragen und Steuerberater. Das Kennzeichen hinter dem Namen sagt, was es ist (z. B. „Mitarbeiter“).
 3. „Von“: das Postfach, über das die E-Mail rausgeht. Voreingestellt ist das eigene Postfach, sonst das Hauptpostfach.
 4. „Betreff“ und „Nachricht“. Die eigene Standard-Signatur steht schon darunter.
 5. „Gehört zu“: Projekt oder Anfrage wählen. Dann schlägt das Programm die Adressen des Kunden vor, und „Dateien aus Projekt hinzufügen“ hängt Dateien aus dem Vorgang an.

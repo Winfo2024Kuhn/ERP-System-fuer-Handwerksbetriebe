@@ -3,7 +3,7 @@ import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } fr
 import { createPortal } from 'react-dom';
 import { Input } from './ui/input';
 import { cn } from '../lib/utils';
-import { X, Search, Building2, User, Briefcase, FileText, Mail, Loader2, Calculator, Plus, AlertTriangle } from 'lucide-react';
+import { X, Search, Building2, User, Briefcase, FileText, Mail, Loader2, Calculator, Plus, AlertTriangle, HardHat } from 'lucide-react';
 import { Button } from './ui/button';
 import { formatRecipient } from '../lib/emailAddress';
 import {
@@ -14,8 +14,8 @@ interface ContactDto {
     id: string;
     name: string;
     email: string;
-    type: string; // KUNDE, LIEFERANT, PROJEKT, ANFRAGE
-    context?: string;
+    type: string; // KUNDE, LIEFERANT, PROJEKT, ANFRAGE, STEUERBERATER, MITARBEITER
+    context?: string | null;
 }
 
 export interface EmailRecipientInputProps {
@@ -49,6 +49,8 @@ const TYPE_CONFIG: Record<string, { label: string; icon: typeof User; color: str
     PROJEKT: { label: 'Projekt', icon: Briefcase, color: 'text-rose-700', bg: 'bg-rose-50 border-rose-200' },
     ANFRAGE: { label: 'Anfrage', icon: FileText, color: 'text-amber-700', bg: 'bg-amber-50 border-amber-200' },
     STEUERBERATER: { label: 'Steuerberater', icon: Calculator, color: 'text-violet-700', bg: 'bg-violet-50 border-violet-200' },
+    // Eigene Leute: neutral in Slate, keine weitere Fremdfarbe.
+    MITARBEITER: { label: 'Mitarbeiter', icon: HardHat, color: 'text-slate-700', bg: 'bg-slate-50 border-slate-200' },
 };
 
 export function EmailRecipientInput({
@@ -570,7 +572,7 @@ export function EmailRecipientInput({
                     {suchtext && suchtext.length >= 2 && (
                         <div className="px-3 py-2 border-t border-slate-100 bg-slate-50/50">
                             <p className="text-[11px] text-slate-400">
-                                {displayItems.length} Treffer · Suche in Kunden, Lieferanten, Projekten, Anfragen & Steuerberatern
+                                {displayItems.length} Treffer · Suche in Kunden, Lieferanten, Projekten, Anfragen, Steuerberatern & Mitarbeitern
                             </p>
                         </div>
                     )}
