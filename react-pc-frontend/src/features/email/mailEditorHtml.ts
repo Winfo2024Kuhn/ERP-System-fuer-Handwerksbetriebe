@@ -13,11 +13,22 @@ import { verlinkeAdressen } from '../../lib/linkErkennungDom';
 
 const SIGNATUR_RAHMEN_STYLE = 'margin-top: 20px; padding-top: 10px; border-top: 1px solid #ddd;';
 
+/**
+ * Steckt im HTML schon ein Signatur-Rahmen (ein Element mit der Klasse `email-signature`)?
+ * Geprüft wird nur die genaue Klasse am Element, kein Text und keine Adresse: Signaturen
+ * aus Generatoren tragen das Wort oft in Bild-Adressen, das ist kein Rahmen. Das Backend
+ * (`EmailSignatureService.SIGNATURE_CLASS_PATTERN`) prüft das `class`-Attribut etwas
+ * großzügiger auf den Teilstring; für den dort erzeugten Rahmen ist das Ergebnis gleich.
+ */
+export function hatSignaturRahmen(html: string): boolean {
+    return !!html && parseHtmlInert(html).querySelector('.email-signature') !== null;
+}
+
 /** Bereinigt eine Signatur und legt sie, falls nötig, in den einheitlichen `email-signature`-Rahmen. */
 export function signaturAlsEditorHtml(rawHtml?: string | null): string {
     const sauber = sanitizeHtml(rawHtml).trim();
     if (!sauber) return '';
-    if (/email-signature/i.test(sauber)) return sauber;
+    if (hatSignaturRahmen(sauber)) return sauber;
     return `<div class="email-signature" style="${SIGNATUR_RAHMEN_STYLE}">${sauber}</div>`;
 }
 

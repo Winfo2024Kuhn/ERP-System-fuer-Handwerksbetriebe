@@ -91,3 +91,31 @@ test('Neue Mail: ohne Verlauf nur drei Stile, Info-Knopf erklärt, Ablehnung ers
     await expect(page.getByRole('textbox', { name: 'Nachricht' })).toContainText('hallo, termin passt');
     expect(anfragen).toEqual([{ body: '<p>hallo, termin passt</p>', context: null, stil: 'LOCKER' }]);
 });
+
+test('Antworten mit Generator-Signatur: KI-Stil hängt die Signatur genau einmal an und schickt sie nicht an die KI', async ({ page }) => {
+    await stubbeEmailCenter(page);
+    // Signatur aus einem Signatur-Generator: „email-signature“ steckt nur in der Bild-Adresse.
+    await page.route('**/api/email/signatures/default**', route => json(route, {
+        html: '<table><tbody><tr><td>'
+            + '<img src="https://cdn.example.com/tools/email-signature-generator/icons/phone.png" alt="Telefon"> 0123 456789'
+            + '</td></tr><tr><td>Max Mustermann</td></tr></tbody></table>',
+    }));
+    const anfragen = await stubbeKi(page, { status: 200, body: { body: '<p>Sehr geehrte Damen und Herren, gern erstellen wir ein Angebot.</p>' } });
+    await page.goto('/emails/inbox/701');
+    await page.getByRole('button', { name: 'Antworten', exact: true }).first().click();
+    const editor = page.getByRole('textbox', { name: 'Nachricht' });
+    await expect(editor.locator('.email-signature')).toHaveCount(1);
+    await eigenenTextVoranstellen(page, 'ja machen wir');
+
+    await page.getByRole('button', { name: 'KI-Optimierung' }).click();
+    await page.getByRole('menu').getByRole('menuitem', { name: /Förmlicher/ }).click();
+
+    await expect(editor).toContainText('gern erstellen wir ein Angebot.');
+    await expect(editor.locator('.email-signature')).toHaveCount(1);
+    await expect(editor.locator('img[alt="Telefon"]')).toHaveCount(1);
+    await expect(editor).toContainText('Können Sie uns ein Angebot machen?');
+    expect(anfragen).toHaveLength(1);
+    expect(anfragen[0]).toMatchObject({ body: '<p>ja machen wir</p>', stil: 'FOERMLICH' });
+    expect(anfragen[0].body).not.toContain('Max Mustermann');
+    expect(anfragen[0].body).not.toContain('email-signature-generator');
+});
