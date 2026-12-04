@@ -1,11 +1,12 @@
 import { Search, FileText, X, Plus, Star, Eye } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AUSGANGS_GESCHAEFTSDOKUMENT_TYPEN } from '../../types';
 import type { AusgangsGeschaeftsDokumentTyp } from '../../types';
 import { htmlZuEinzeiler, stripHtmlTags, unescapeHtmlEntities } from '../../lib/htmlSanitizer';
 import { EinfuegenFuss } from '../einfuegen/EinfuegenFuss';
 import { EingefuegtMarke } from '../einfuegen/EingefuegtMarke';
 import { istErsterKlick, type MehrfachEinfuegenStand } from '../einfuegen/useMehrfachEinfuegen';
+import { useEscapeSchliessen } from '../einfuegen/useEscapeSchliessen';
 
 /** Minimal-Form eines Textbausteins, wie ihn der Picker braucht. */
 export interface TextbausteinPickerItem {
@@ -77,11 +78,7 @@ export function TextbausteinPickerModal<T extends TextbausteinPickerItem>({
 }: TextbausteinPickerModalProps<T>) {
     const [search, setSearch] = useState('');
 
-    useEffect(() => {
-        const beiTaste = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-        window.addEventListener('keydown', beiTaste);
-        return () => window.removeEventListener('keydown', beiTaste);
-    }, [onClose]);
+    useEscapeSchliessen(onClose);
 
     const dokumentTypLabel = dokumentTyp
         ? AUSGANGS_GESCHAEFTSDOKUMENT_TYPEN.find(t => t.value === dokumentTyp)?.label || dokumentTyp

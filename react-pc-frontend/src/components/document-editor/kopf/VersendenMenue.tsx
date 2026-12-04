@@ -16,7 +16,7 @@ export function VersendenMenue({ emailLoading, onSendEmail, onExport }: Versende
             <DropdownMenuTrigger asChild>
                 <Button size="sm" className="h-7 px-3 text-[11px] gap-1 bg-rose-600 hover:bg-rose-700 text-white shadow-sm">
                     {emailLoading
-                        ? <span className="w-3 h-3 border-2 border-rose-200 border-t-white rounded-full animate-spin" aria-hidden="true" />
+                        ? <span className="w-3 h-3 border-2 border-rose-200 border-t-white rounded-full motion-safe:animate-spin" aria-hidden="true" />
                         : <Send className="w-3 h-3" aria-hidden="true" />}
                     Versenden
                     <ChevronDown className="w-3 h-3" aria-hidden="true" />

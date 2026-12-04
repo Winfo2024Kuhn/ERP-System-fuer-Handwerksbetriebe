@@ -15,7 +15,7 @@ export function SpeicherStand({ saving, hasUnsavedChanges, onSave }: SpeicherSta
     if (saving) {
         return (
             <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500" role="status">
-                <span className="w-3 h-3 border-2 border-slate-300 border-t-rose-500 rounded-full animate-spin" aria-hidden="true" />
+                <span className="w-3 h-3 border-2 border-slate-300 border-t-rose-500 rounded-full motion-safe:animate-spin" aria-hidden="true" />
                 Speichert …
             </span>
         );

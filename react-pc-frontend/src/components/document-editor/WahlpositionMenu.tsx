@@ -41,14 +41,17 @@ const KURZER_GRUPPENNAME = 16;
 /** Der Knopf zeigt die aktuelle Art der Position, nicht die Frage dahinter. */
 function knopfBeschriftung(block: DocBlock, modus: Wahlmodus): { text: string; ariaLabel: string; Icon: typeof Plus | null } {
     if (modus === 'fest') {
-        return { text: 'Fest beauftragt', ariaLabel: 'Art der Position: Fest beauftragt – ändern', Icon: null };
+        return { text: 'Fest beauftragt', ariaLabel: 'Art der Position: Fest beauftragt, ändern', Icon: null };
     }
     if (modus === 'optional') {
-        return { text: 'Optional', ariaLabel: 'Art der Position: Optional – ändern', Icon: Plus };
+        return { text: 'Optional', ariaLabel: 'Art der Position: Optional, ändern', Icon: Plus };
     }
     const gruppe = block.alternativGruppe?.trim() ?? '';
     const text = gruppe && gruppe.length <= KURZER_GRUPPENNAME ? `Alternativ: ${gruppe}` : 'Alternativ';
-    const ariaLabel = gruppe ? `Art der Position: Alternativ (${gruppe}) – ändern` : 'Art der Position: Alternativ – ändern';
+    // Sichtbarer Text vorne im Namen (Sprachsteuerung), ein gekürzter Gruppenname dahinter.
+    const ariaLabel = gruppe && text === 'Alternativ'
+        ? `Art der Position: Alternativ (${gruppe}), ändern`
+        : `Art der Position: ${text}, ändern`;
     return { text, ariaLabel, Icon: Diamond };
 }
 

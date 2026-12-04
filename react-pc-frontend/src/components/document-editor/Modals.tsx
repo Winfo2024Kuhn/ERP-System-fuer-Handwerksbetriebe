@@ -8,6 +8,7 @@ import { htmlZuEinzeiler, stripHtmlTags, unescapeHtmlEntities } from '../../lib/
 import { EinfuegenFuss } from '../einfuegen/EinfuegenFuss';
 import { EingefuegtMarke } from '../einfuegen/EingefuegtMarke';
 import { istErsterKlick, type MehrfachEinfuegenStand } from '../einfuegen/useMehrfachEinfuegen';
+import { useEscapeSchliessen } from '../einfuegen/useEscapeSchliessen';
 
 // Re-export des ausgelagerten TextbausteinPickerModal fuer Rueckwaertskompatibilitaet
 export { TextbausteinPickerModal } from '../textbaustein/TextbausteinPickerModal';
@@ -215,11 +216,7 @@ function PickerModal({
     /** Fußleiste, z. B. „3 eingefügt“ und „Fertig“. */
     fuss?: React.ReactNode;
 }) {
-    useEffect(() => {
-        const beiTaste = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-        window.addEventListener('keydown', beiTaste);
-        return () => window.removeEventListener('keydown', beiTaste);
-    }, [onClose]);
+    useEscapeSchliessen(onClose);
     return (
         <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm flex items-center justify-center">
             <div
@@ -454,12 +451,7 @@ export function LeistungPickerModal({
     const [selectedKategorieId, setSelectedKategorieId] = useState<number | null>(null);
     const [ladeKategorien, setLadeKategorien] = useState(true);
 
-    // Escape zum Schließen
-    useEffect(() => {
-        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [onClose]);
+    useEscapeSchliessen(onClose);
 
     // Root-Kategorien laden
     useEffect(() => {

@@ -29,7 +29,7 @@ export function EinfuegenMenue({
                 <Button
                     variant="outline"
                     size="sm"
-                    title={isLocked ? 'Das Dokument ist gesperrt – Einfügen ist nicht möglich' : undefined}
+                    title={isLocked ? 'Das Dokument ist gesperrt. Einfügen geht nicht.' : undefined}
                     className={cn(KOPF_KNOPF, 'border-slate-200')}
                 >
                     <Plus className="w-3.5 h-3.5" aria-hidden="true" />

@@ -36,7 +36,7 @@ export function WeitereAktionenMenue({ onGaebImport, onPrint, onSendDraft, email
                 {onPrint && <MenueEintrag Icon={Printer} label="Drucken" beschreibung="Dokument ausdrucken" onSelect={onPrint} />}
                 {onSendDraft && (
                     <MenueEintrag Icon={FileEdit} label="Entwurf senden"
-                        beschreibung="Entwurf mit Wasserzeichen senden – Dokument bleibt offen und änderbar"
+                        beschreibung="Entwurf mit Wasserzeichen senden. Das Dokument bleibt offen und änderbar."
                         onSelect={onSendDraft} disabled={emailLoading} />
                 )}
             </DropdownMenuContent>

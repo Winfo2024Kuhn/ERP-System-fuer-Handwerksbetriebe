@@ -87,7 +87,7 @@ describe('DocumentEditorHeader Verlauf-Integration', () => {
         expect(screen.queryByRole('button', { name: /Rabatt/ })).not.toBeInTheDocument();
         const einfuegen = screen.getByRole('button', { name: /Einfügen/ });
         expect(einfuegen).toBeDisabled();
-        expect(einfuegen).toHaveAttribute('title', 'Das Dokument ist gesperrt – Einfügen ist nicht möglich');
+        expect(einfuegen).toHaveAttribute('title', 'Das Dokument ist gesperrt. Einfügen geht nicht.');
     });
 });
 

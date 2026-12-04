@@ -147,26 +147,26 @@ describe('WahlpositionMenu Zustand', () => {
 describe('WahlpositionMenu Knopf zeigt die Art der Position', () => {
     it('zeigt bei einer festen Position "Fest beauftragt" statt "Kunde wählt"', () => {
         render(<WahlpositionMenu {...props} />);
-        const knopf = screen.getByRole('button', { name: 'Art der Position: Fest beauftragt – ändern' });
+        const knopf = screen.getByRole('button', { name: 'Art der Position: Fest beauftragt, ändern' });
         expect(knopf).toHaveTextContent('Fest beauftragt');
         expect(screen.queryByText(/Kunde wählt/)).not.toBeInTheDocument();
     });
 
     it('zeigt "Optional" bei einer gruppenlosen Wahlposition', () => {
         render(<WahlpositionMenu {...props} block={{ ...block, optional: true }} />);
-        expect(screen.getByRole('button', { name: 'Art der Position: Optional – ändern' })).toHaveTextContent('Optional');
+        expect(screen.getByRole('button', { name: 'Art der Position: Optional, ändern' })).toHaveTextContent('Optional');
     });
 
     it('zeigt "Alternativ" mit kurzem Gruppennamen', () => {
         render(<WahlpositionMenu {...props} block={{ ...block, optional: true, alternativGruppe: 'Bodenbelag' }} />);
-        expect(screen.getByRole('button', { name: 'Art der Position: Alternativ (Bodenbelag) – ändern' }))
+        expect(screen.getByRole('button', { name: 'Art der Position: Alternativ: Bodenbelag, ändern' }))
             .toHaveTextContent('Alternativ: Bodenbelag');
     });
 
     it('laesst einen langen Gruppennamen im Knopf weg, nennt ihn aber im aria-label', () => {
         const lang = 'Bodenbelag Erdgeschoss und Obergeschoss';
         render(<WahlpositionMenu {...props} block={{ ...block, optional: true, alternativGruppe: lang }} />);
-        const knopf = screen.getByRole('button', { name: `Art der Position: Alternativ (${lang}) – ändern` });
+        const knopf = screen.getByRole('button', { name: `Art der Position: Alternativ (${lang}), ändern` });
         expect(knopf.textContent).toBe('Alternativ');
     });
 
