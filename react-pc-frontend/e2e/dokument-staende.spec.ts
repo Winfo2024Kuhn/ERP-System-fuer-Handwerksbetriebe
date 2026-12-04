@@ -2,6 +2,7 @@ import type { BrowserContext, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 import { stubbeDokumentEditorApi, oeffneDokumentEditor } from './hilfen/dokument-editor';
+import {  } from './hilfen/kopfleiste';
 
 /**
  * Stände eines Dokuments („Versionskontrolle“): Verlauf im Editor öffnen, Stände
@@ -72,9 +73,9 @@ test.describe('Dokument – Stände', () => {
 
         // 1. Verlauf aus dem Editor
         await designPruefung(page, testInfo, 'staende-editor-kopf', {
-            primaerAktion: page.getByRole('button', { name: 'PDF', exact: true }),
+            primaerAktion: page.getByRole('button', { name: 'Versenden', exact: true }),
         });
-        await page.getByRole('button', { name: 'Verlauf' }).click();
+        await page.getByRole('button', { name: 'Verlauf und Stände' }).click();
         const dialog = page.getByRole('dialog', { name: /Verlauf/ });
         await expect(dialog.getByRole('article', { name: 'Stand 3' })).toBeVisible();
         await expect(dialog.getByRole('tab', { name: 'Stände' })).toHaveAttribute('aria-selected', 'true');
@@ -120,7 +121,7 @@ test.describe('Dokument – Stände', () => {
 
         await expect(ansicht).toHaveURL(/\/dokument-editor\?dokumentId=1$/);
         await expect(ansicht.getByText('Stand 3 wurde wiederhergestellt. Das Dokument ist neu geladen.')).toBeVisible();
-        await expect(ansicht.getByRole('button', { name: 'PDF', exact: true })).toBeVisible();
+        await expect(ansicht.getByRole('button', { name: 'Versenden', exact: true })).toBeVisible();
         expect(mitschrift.wiederherstellen).toBe(1);
 
         // 4. Der erste Tab lädt das Dokument neu

@@ -40,16 +40,13 @@ export function EditorVerlaufKnopf({ dokument, vorOeffnen }: Props) {
                 size="sm"
                 onClick={() => void oeffnen()}
                 disabled={speichert}
-                aria-label="Verlauf"
-                title="Verlauf: Stände bei jedem Export und Protokoll"
-                // Stil wie „Drucken“: unter 1536 px nur Symbol mit schmalem Rand, damit die Dokumentnummer bei 14 Zoll ganz passt.
-                className="h-7 px-1 2xl:px-1.5 text-[11px] gap-1 rounded-md text-slate-500 hover:text-slate-700"
+                aria-label="Verlauf und Stände"
+                title="Verlauf und Stände: ein Stand bei jedem Export, dazu das Protokoll"
+                className="h-7 w-7 p-0 rounded-md text-slate-500 hover:text-slate-900"
             >
                 {speichert
-                    ? <Loader2 className="w-3 h-3 motion-safe:animate-spin" aria-hidden="true" />
-                    : <History className="w-3 h-3" aria-hidden="true" />}
-                {/* Unter 1536 px nur das Symbol, wie bei „Drucken“. */}
-                <span className="hidden 2xl:inline">Verlauf</span>
+                    ? <Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin" aria-hidden="true" />
+                    : <History className="w-3.5 h-3.5" aria-hidden="true" />}
             </Button>
             <DokumentVerlaufDrawer
                 open={offen}

@@ -1,4 +1,4 @@
-import { useCallback, useId, useState } from 'react';
+import { useCallback, useId, useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/core';
 import { Save, Trash2 } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -24,8 +24,17 @@ interface TextbausteinBearbeitenDialogProps {
     katalog: readonly Platzhalter[];
     gruppen: readonly DokumenttypGruppe[];
     onSpeichern: (id: number | null, daten: TextbausteinSpeichernDaten) => Promise<TextbausteinDto>;
-    onLoeschen: (id: number) => Promise<boolean>;
+    /** Ohne: kein Löschen-Knopf (z. B. aus dem Dokumenteditor). */
+    onLoeschen?: (id: number) => Promise<boolean>;
     onSchliessen: () => void;
+    /** Eigener Titel statt „Neuer Textbaustein“ / „Textbaustein bearbeiten“. */
+    titel?: string;
+    /** Über dem Namen, z. B. die Wahl „ändern / neu“; `gesperrt` während des Speicherns. */
+    kopfZusatz?: (gesperrt: boolean) => ReactNode;
+    /** Direkt über dem Text, z. B. ein Hinweis zu ersetzten Platzhaltern. */
+    hinweis?: ReactNode;
+    /** Vor dem Speichern gefragt; `false` bricht ohne Meldung ab (der Dialog bleibt offen). */
+    vorDemSpeichern?: () => Promise<boolean>;
 }
 
 /**
@@ -33,7 +42,9 @@ interface TextbausteinBearbeitenDialogProps {
  * Text (Platzhalter als Chips mit Beispiel), rechts die Platzhalter-Leiste.
  * Schließen mit ungespeicherten Änderungen fragt nach.
  */
-export function TextbausteinBearbeitenDialog({ entwurf, katalog, gruppen, onSpeichern, onLoeschen, onSchliessen }: TextbausteinBearbeitenDialogProps) {
+export function TextbausteinBearbeitenDialog({
+    entwurf, katalog, gruppen, onSpeichern, onLoeschen, onSchliessen, titel, kopfZusatz, hinweis, vorDemSpeichern,
+}: TextbausteinBearbeitenDialogProps) {
     const confirm = useConfirm();
     const toast = useToast();
     const titelId = useId();
@@ -48,6 +59,16 @@ export function TextbausteinBearbeitenDialog({ entwurf, katalog, gruppen, onSpei
     const [editor, setEditor] = useState<Editor | null>(null);
     const istNeu = entwurf.id === null;
     const beschaeftigt = aktion !== null;
+
+    // Neuer Entwurf von außen (Wahl „ändern / neu“): Name und Dokumentarten
+    // übernehmen, der Text im Editor bleibt, wie er gerade ist.
+    const [bekannterEntwurf, setBekannterEntwurf] = useState(entwurf);
+    if (bekannterEntwurf !== entwurf) {
+        setBekannterEntwurf(entwurf);
+        setName(entwurf.name);
+        setDokumenttypen(entwurf.dokumenttypen);
+        setNameFehler('');
+    }
 
     // Vergleichsstand für „ungespeicherte Änderungen“: sobald der Editor bereit ist, sein
     // normalisiertes HTML – sonst zählte schon Tiptaps Umformatierung (Tippen + Rückgängig) als Änderung.
@@ -83,6 +104,8 @@ export function TextbausteinBearbeitenDialog({ entwurf, katalog, gruppen, onSpei
             toast.warning('Bitte geben Sie dem Textbaustein einen Namen.');
             return;
         }
+        // Rückfrage des Aufrufers (z. B. „Trotzdem überschreiben?“); Abbrechen lässt alles offen.
+        if (vorDemSpeichern && !(await vorDemSpeichern())) return;
         setAktion('speichern');
         try {
             await onSpeichern(entwurf.id, speichernDaten(entwurf, { name, dokumenttypen, chipHtml }));
@@ -95,7 +118,7 @@ export function TextbausteinBearbeitenDialog({ entwurf, katalog, gruppen, onSpei
     };
 
     const loeschen = async () => {
-        if (entwurf.id === null) return;
+        if (entwurf.id === null || !onLoeschen) return;
         // Die Datenbank entfernt den Textbaustein auch aus den Standard-Texten der Formularvorlagen
         // (ON DELETE CASCADE); erstellte Dokumente speichern ihren Text selbst.
         const bestaetigt = await confirm({
@@ -124,11 +147,12 @@ export function TextbausteinBearbeitenDialog({ entwurf, katalog, gruppen, onSpei
         >
             <DialogContent className="gap-0">
                 <DialogHeader className="border-b border-slate-200 px-6 py-4 pr-16">
-                    <DialogTitle id={titelId} className="text-xl text-slate-900">{istNeu ? 'Neuer Textbaustein' : 'Textbaustein bearbeiten'}</DialogTitle>
+                    <DialogTitle id={titelId} className="text-xl text-slate-900">{titel ?? (istNeu ? 'Neuer Textbaustein' : 'Textbaustein bearbeiten')}</DialogTitle>
                     <DialogDescription>Schreiben Sie den Text wie im fertigen Dokument. Platzhalter fügen Sie rechts per Klick ein.</DialogDescription>
                 </DialogHeader>
                 <div className="flex min-h-0 flex-1">
                     <div className="min-w-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
+                        {kopfZusatz?.(beschaeftigt)}
                         <div className="max-w-xl">
                             <Label htmlFor="textbaustein-name">Name <span className="text-rose-600" aria-hidden="true">*</span></Label>
                             <Input
@@ -147,6 +171,7 @@ export function TextbausteinBearbeitenDialog({ entwurf, katalog, gruppen, onSpei
                         {/* Mindesthöhe ca. 10 Zeilen: der Text ist die Hauptsache und steht deshalb vor „Verwendet in“. */}
                         <div className="[&_.tiptap-editor-content]:min-h-[15rem]">
                             <p className="mb-1.5 text-sm font-semibold text-slate-800">Text</p>
+                            {hinweis}
                             <TiptapEditor
                                 value={chipHtml}
                                 onChange={(html) => setChipHtml(html)}
@@ -162,7 +187,7 @@ export function TextbausteinBearbeitenDialog({ entwurf, katalog, gruppen, onSpei
                 </div>
                 <DialogFooter className="gap-2 border-t border-slate-200 px-6 py-4 sm:justify-between sm:space-x-0">
                     <div>
-                        {!istNeu && (
+                        {!istNeu && onLoeschen && (
                             <Button variant="ghost" size="sm" onClick={loeschen} disabled={beschaeftigt} className="text-red-600 hover:bg-red-50 hover:text-red-700">
                                 <Trash2 className="h-4 w-4" aria-hidden="true" /> Löschen
                             </Button>

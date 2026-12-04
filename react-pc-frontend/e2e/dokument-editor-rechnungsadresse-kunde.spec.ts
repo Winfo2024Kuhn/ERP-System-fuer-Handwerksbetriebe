@@ -45,7 +45,7 @@ test('Dokument nur am Kunden zeigt die gespeicherte Rechnungsadresse und speiche
     await expect(adressBlock).not.toContainText('Keine Adresse verfügbar');
 
     await designPruefung(page, testInfo, 'dokument-editor-rechnungsadresse-kunde', {
-        primaerAktion: page.getByRole('button', { name: /Speichern/i }),
+        primaerAktion: page.getByRole('button', { name: 'Versenden', exact: true }),
     });
 
     // Eine andere Änderung als die Adresse: Zahlungsziel 14 → 7 Tage (bis 8 Tage ohne Rückfrage).
@@ -54,7 +54,7 @@ test('Dokument nur am Kunden zeigt die gespeicherte Rechnungsadresse und speiche
     await zahlungsziel.fill('7');
     await zahlungsziel.press('Enter');
     await expect(page.getByText('Ungespeichert', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: /Speichern/i }).click();
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click();
 
     await expect.poll(() => mitschrift.speicherAufrufe.at(-1)?.zahlungszielTage).toBe(7);
     expect(mitschrift.speicherAufrufe.at(-1)?.rechnungsadresseOverride).toBe(GESPEICHERTE_ADRESSE);

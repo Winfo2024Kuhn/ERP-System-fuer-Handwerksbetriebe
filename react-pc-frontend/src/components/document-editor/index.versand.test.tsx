@@ -8,6 +8,7 @@ import { ConfirmProvider } from '../ui/confirm-dialog';
 import DocumentEditor from './index';
 import type { EmailComposeModal } from '../EmailComposeModal';
 import { heuteIso } from '../../lib/datum';
+import { kopfAktion } from './kopfleisteTestHilfe';
 
 /**
  * Dialogfolge vor PDF-Export und E-Mail-Versand (Issue #261 + Online-Annahme):
@@ -128,19 +129,19 @@ function starte(einstellungen: Einstellungen = {}) {
 }
 
 async function warteAufEditor() {
-    await screen.findByTitle('Dokument per E-Mail senden');
+    await screen.findByRole('button', { name: 'Versenden' });
     await waitFor(() => expect(aufrufeAn('/api/ausgangs-dokumente/1').length).toBeGreaterThan(0));
 }
 
 async function pdfExportStarten(user: ReturnType<typeof userEvent.setup>) {
     await warteAufEditor();
-    await user.click(screen.getByRole('button', { name: 'PDF', exact: true }));
+    await kopfAktion(user, 'Versenden', /PDF herunterladen/);
     await user.click(await screen.findByText('Standard PDF-Datei herunterladen'));
 }
 
 async function emailStarten(user: ReturnType<typeof userEvent.setup>) {
     await warteAufEditor();
-    await user.click(screen.getByTitle('Dokument per E-Mail senden'));
+    await kopfAktion(user, 'Versenden', /Per E-Mail senden/);
     await user.click(await screen.findByText('PDF-Datei als E-Mail-Anhang versenden'));
 }
 
@@ -444,7 +445,7 @@ describe('Buchen einer einfachen Rechnung, die den Auftrag abschliesst', () => {
     async function exportierenUndBuchen(user: ReturnType<typeof userEvent.setup>) {
         await warteAufEditor();
         await waitFor(() => expect(aufrufeAn('/api/ausgangs-dokumente/10/abrechnungsverlauf').length).toBeGreaterThan(0));
-        await user.click(screen.getByRole('button', { name: 'PDF', exact: true }));
+        await kopfAktion(user, 'Versenden', /PDF herunterladen/);
         await user.click(await screen.findByText('Standard PDF-Datei herunterladen'));
         const warnung = await screen.findByRole('dialog', { name: 'Dokument exportieren?' });
         await user.click(within(warnung).getByRole('button', { name: 'Exportieren & Buchen' }));

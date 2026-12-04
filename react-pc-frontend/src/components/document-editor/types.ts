@@ -134,9 +134,11 @@ export interface TextbausteinApiDto {
     id: number;
     name: string;
     typ: string;
-    beschreibung?: string;
-    html?: string;
+    beschreibung?: string | null;
+    html?: string | null;
     dokumenttypen?: string[];
+    /** Reihenfolge in der Auswahl; geht beim Ändern aus dem Editor unverändert zurück. */
+    sortOrder?: number | null;
 }
 
 export interface LeistungApiDto {

@@ -29,12 +29,12 @@ function loeschKnopf(page: import('@playwright/test').Page, blockId: string) {
 }
 
 test.describe('Dokument-Editor – Rückgängig & Wiederholen', () => {
-    test('Knöpfe stehen links neben "Textbaustein", ohne Überlappung', async ({ page }, testInfo) => {
+    test('Knöpfe stehen links neben "Einfügen", ohne Überlappung', async ({ page }, testInfo) => {
         await stubbeDokumentEditorApi(page, { dokument: { positionenJson: DREI_POSITIONEN } });
         await oeffneDokumentEditor(page);
 
         const rueckgaengig = page.getByRole('button', { name: 'Rückgängig' });
-        const textbaustein = page.getByRole('button', { name: 'Textbaustein' });
+        const textbaustein = page.getByRole('button', { name: 'Einfügen', exact: true });
         await expect(rueckgaengig).toBeVisible();
         await expect(textbaustein).toBeVisible();
 
@@ -43,7 +43,7 @@ test.describe('Dokument-Editor – Rückgängig & Wiederholen', () => {
         if (!rGBox || !tbBox) throw new Error('Kein Bounding-Box gefunden');
 
         // Rechte Kante des Rückgängig-Knopfs (samt Pfeil/Wiederholen dazwischen)
-        // liegt links von "Textbaustein", beide in derselben Zeile.
+        // liegt links von "Einfügen", beide in derselben Zeile.
         expect(rGBox.x).toBeLessThan(tbBox.x);
         const mitteRG = rGBox.y + rGBox.height / 2;
         const mitteTB = tbBox.y + tbBox.height / 2;

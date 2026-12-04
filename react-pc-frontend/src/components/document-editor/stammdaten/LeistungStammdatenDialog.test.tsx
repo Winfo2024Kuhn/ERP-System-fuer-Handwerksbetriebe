@@ -1,5 +1,5 @@
 /**
- * Vitest-Suite fuer den Dialog „Als neue Leistung speichern“.
+ * Vitest-Suite fuer den Dialog „In Stammdaten speichern“ (Leistung).
  *
  * Ordnerbaum (gemockter fetch):
  *   Geländer (1)  ─┬─ Edelstahl (12, unterste Ebene)  ← Ordner der Ursprungs-Leistung
@@ -10,9 +10,9 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { ToastProvider } from '../ui/toast';
-import { LeistungNeuSpeichernDialog } from './LeistungNeuSpeichernDialog';
-import type { DocBlock, LeistungApiDto } from './types';
+import { ToastProvider } from '../../ui/toast';
+import { LeistungStammdatenDialog } from './LeistungStammdatenDialog';
+import type { DocBlock, LeistungApiDto } from '../types';
 
 const ursprung: LeistungApiDto = {
     id: 7,
@@ -50,10 +50,11 @@ function antwort(body: unknown, status = 200): Response {
 
 type PostAntwort = () => Response | Promise<Response>;
 
-function stubFetch(postAntwort: PostAntwort, kategorien = KATEGORIEN) {
+function stubFetch(postAntwort: PostAntwort, kategorien = KATEGORIEN, putAntwort: PostAntwort = postAntwort) {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
         if (url === '/api/leistungen' && init?.method === 'POST') return postAntwort();
+        if (url === '/api/leistungen/7' && init?.method === 'PUT') return putAntwort();
         if (url.startsWith('/api/produktkategorien/haupt')) {
             return antwort(Object.values(kategorien).filter(k => k.parentId == null));
         }
@@ -71,12 +72,12 @@ function stubFetch(postAntwort: PostAntwort, kategorien = KATEGORIEN) {
     return fetchMock;
 }
 
-function zeige(props: Partial<React.ComponentProps<typeof LeistungNeuSpeichernDialog>> = {}) {
+function zeige(props: Partial<React.ComponentProps<typeof LeistungStammdatenDialog>> = {}) {
     const onGespeichert = vi.fn();
     const onClose = vi.fn();
     render(
         <ToastProvider>
-            <LeistungNeuSpeichernDialog
+            <LeistungStammdatenDialog
                 block={block}
                 ursprungsLeistung={ursprung}
                 onGespeichert={onGespeichert}
@@ -90,15 +91,16 @@ function zeige(props: Partial<React.ComponentProps<typeof LeistungNeuSpeichernDi
 
 const speichernKnopf = () => screen.getByRole('button', { name: /^Speichern$/ });
 
-/** Wartet, bis der Ursprungsordner aufgeklappt und vorausgewaehlt ist. */
+/** Schaltet auf „Als neue Leistung speichern“ und wartet, bis der Ursprungsordner vorausgewaehlt ist. */
 async function warteAufVorauswahl() {
+    fireEvent.click(screen.getByRole('radio', { name: 'Als neue Leistung speichern' }));
     await waitFor(() => expect(screen.getByTestId('speicherziel')).toHaveTextContent('Wird gespeichert in: Geländer › Edelstahl'));
     // Die Unterordner kommen ueber eine eigene Anfrage – erst dann ist der Baum bedienbar.
     await screen.findByRole('button', { name: /Edelstahl/ });
 }
 
 /** Fehlerzeile im Dialog (der Toast traegt ebenfalls role="alert"). */
-const dialogFehler = () => within(screen.getByRole('dialog', { name: 'Als neue Leistung speichern' })).findByRole('alert');
+const dialogFehler = () => within(screen.getByRole('dialog', { name: 'In Stammdaten speichern' })).findByRole('alert');
 
 beforeEach(() => {
     Element.prototype.scrollIntoView = vi.fn();
@@ -108,7 +110,47 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-describe('LeistungNeuSpeichernDialog', () => {
+describe('LeistungStammdatenDialog – gespeicherte Leistung ändern', () => {
+    it('ist vorbelegt mit „ändern“ und zeigt statt der Ordnerwahl den bisherigen Ordner', () => {
+        stubFetch(() => antwort({}));
+        zeige();
+        expect(screen.getByRole('dialog', { name: 'In Stammdaten speichern' })).toBeInTheDocument();
+        expect(screen.getByRole('radio', { name: 'Gespeicherte Leistung ändern' })).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByText(/Bleibt im Ordner/)).toHaveTextContent('Geländer > Edelstahl');
+        expect(screen.queryByRole('group', { name: 'Ordner wählen' })).not.toBeInTheDocument();
+    });
+
+    it('überschreibt die Ursprungs-Leistung per PUT und behält ihren Ordner', async () => {
+        const geaendert: LeistungApiDto = { ...ursprung, name: 'Geländer montieren, Edelstahl V4A', price: 135.5 };
+        const fetchMock = stubFetch(() => antwort({}), KATEGORIEN, () => antwort(geaendert));
+        const { onGespeichert } = zeige();
+
+        fireEvent.click(speichernKnopf());
+
+        await waitFor(() => expect(onGespeichert).toHaveBeenCalledWith(geaendert, { modus: 'aendern' }));
+        const put = fetchMock.mock.calls.find(([url, init]) => url === '/api/leistungen/7' && init?.method === 'PUT');
+        expect(JSON.parse(String(put![1]!.body))).toEqual({
+            name: 'Geländer montieren, Edelstahl V4A',
+            description: block.description,
+            price: 135.5,
+            unit: 'LAUFENDE_METER',
+            folderId: 12,
+        });
+        expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+    });
+
+    it('zeigt die Meldung des Servers, wenn das Ändern scheitert', async () => {
+        stubFetch(() => antwort({}), KATEGORIEN, () => antwort({ message: 'Diese Leistung gibt es nicht mehr.' }, 404));
+        const { onGespeichert } = zeige();
+
+        fireEvent.click(speichernKnopf());
+
+        expect(await dialogFehler()).toHaveTextContent('Diese Leistung gibt es nicht mehr.');
+        expect(onGespeichert).not.toHaveBeenCalled();
+    });
+});
+
+describe('LeistungStammdatenDialog – als neue Leistung speichern', () => {
     it('klappt den Ordner der Ursprungs-Leistung auf, waehlt ihn vor und holt ihn ins Bild', async () => {
         stubFetch(() => antwort({}));
         zeige();
@@ -132,7 +174,7 @@ describe('LeistungNeuSpeichernDialog', () => {
 
         fireEvent.click(speichernKnopf());
 
-        await waitFor(() => expect(onGespeichert).toHaveBeenCalledWith(neu, { id: 12, pfad: 'Geländer › Edelstahl' }));
+        await waitFor(() => expect(onGespeichert).toHaveBeenCalledWith(neu, { modus: 'neu', ordner: { id: 12, pfad: 'Geländer › Edelstahl' } }));
         const post = fetchMock.mock.calls.find(([url, init]) => url === '/api/leistungen' && init?.method === 'POST');
         expect(JSON.parse(String(post![1]!.body))).toEqual({
             name: 'Geländer montieren, Edelstahl V4A',
@@ -213,6 +255,7 @@ describe('LeistungNeuSpeichernDialog', () => {
         // Altdaten: Leistung haengt direkt am Ordner "Geländer", der Unterordner hat.
         stubFetch(() => antwort({}));
         zeige({ ursprungsLeistung: { ...ursprung, folderId: 1 } });
+        fireEvent.click(screen.getByRole('radio', { name: 'Als neue Leistung speichern' }));
 
         expect(await screen.findByText('Edelstahl')).toBeInTheDocument();
         expect(screen.getByTestId('speicherziel')).toHaveTextContent('Bitte wählen Sie einen Ordner der untersten Ebene.');
@@ -222,6 +265,20 @@ describe('LeistungNeuSpeichernDialog', () => {
         fireEvent.click(screen.getByRole('button', { name: /^Geländer$/ }));
         expect(screen.queryByText('Edelstahl')).not.toBeInTheDocument();
         expect(speichernKnopf()).toBeDisabled();
+    });
+
+    it('meldet, wenn die Ordner nicht geladen werden konnten (anders als „keine Ordner“)', async () => {
+        const fetchMock = stubFetch(() => antwort({}));
+        fetchMock.mockImplementation(async (input: RequestInfo | URL) =>
+            String(input).startsWith('/api/produktkategorien/haupt') ? antwort({ message: 'kaputt' }, 500) : antwort({}, 404));
+        zeige();
+        fireEvent.click(screen.getByRole('radio', { name: 'Als neue Leistung speichern' }));
+
+        const meldung = 'Ordner konnten nicht geladen werden. Bitte Fenster schließen und neu öffnen.';
+        const ordner = screen.getByRole('group', { name: 'Ordner wählen' });
+        expect(await within(ordner).findByText(meldung)).toBeInTheDocument();
+        expect(within(ordner).queryByText('Keine Ordner vorhanden.')).toBeNull();
+        expect(await screen.findAllByText(meldung)).toHaveLength(2);
     });
 
     it('schliesst mit Escape', async () => {

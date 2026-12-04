@@ -24,7 +24,7 @@ const props = {
     onAlternativOeffnen: vi.fn(),
 };
 
-const oeffne = () => fireEvent.click(screen.getByRole('button', { name: /Kunde wählt/ }));
+const oeffne = () => fireEvent.click(screen.getByRole('button', { name: /Art der Position: Fest beauftragt/ }));
 const punkte = () => screen.getAllByRole('menuitemradio');
 
 beforeEach(() => vi.clearAllMocks());
@@ -129,17 +129,50 @@ describe('WahlpositionMenu Zustand', () => {
     it('markiert bei einem Gruppenmitglied "Alternativ" als aktiv', () => {
         render(<WahlpositionMenu {...props}
             block={{ ...block, optional: true, alternativGruppe: 'Bodenbelag' }} />);
-        fireEvent.click(screen.getByRole('button', { name: /Alternative/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Art der Position: Alternativ/ }));
 
         expect(screen.getByRole('menuitemradio', { name: /Alternativ/ })).toBeChecked();
     });
 
     it('gibt den Fokus nach der Wahl an den Trigger zurueck', () => {
         render(<WahlpositionMenu {...props} />);
-        const trigger = screen.getByRole('button', { name: /Kunde wählt/ });
+        const trigger = screen.getByRole('button', { name: /Art der Position: Fest beauftragt/ });
         fireEvent.click(trigger);
         fireEvent.click(screen.getByRole('menuitemradio', { name: /Optional/ }));
 
         expect(document.activeElement).toBe(trigger);
+    });
+});
+
+describe('WahlpositionMenu Knopf zeigt die Art der Position', () => {
+    it('zeigt bei einer festen Position "Fest beauftragt" statt "Kunde wählt"', () => {
+        render(<WahlpositionMenu {...props} />);
+        const knopf = screen.getByRole('button', { name: 'Art der Position: Fest beauftragt – ändern' });
+        expect(knopf).toHaveTextContent('Fest beauftragt');
+        expect(screen.queryByText(/Kunde wählt/)).not.toBeInTheDocument();
+    });
+
+    it('zeigt "Optional" bei einer gruppenlosen Wahlposition', () => {
+        render(<WahlpositionMenu {...props} block={{ ...block, optional: true }} />);
+        expect(screen.getByRole('button', { name: 'Art der Position: Optional – ändern' })).toHaveTextContent('Optional');
+    });
+
+    it('zeigt "Alternativ" mit kurzem Gruppennamen', () => {
+        render(<WahlpositionMenu {...props} block={{ ...block, optional: true, alternativGruppe: 'Bodenbelag' }} />);
+        expect(screen.getByRole('button', { name: 'Art der Position: Alternativ (Bodenbelag) – ändern' }))
+            .toHaveTextContent('Alternativ: Bodenbelag');
+    });
+
+    it('laesst einen langen Gruppennamen im Knopf weg, nennt ihn aber im aria-label', () => {
+        const lang = 'Bodenbelag Erdgeschoss und Obergeschoss';
+        render(<WahlpositionMenu {...props} block={{ ...block, optional: true, alternativGruppe: lang }} />);
+        const knopf = screen.getByRole('button', { name: `Art der Position: Alternativ (${lang}) – ändern` });
+        expect(knopf.textContent).toBe('Alternativ');
+    });
+
+    it('hat keinen Tooltip, der das offene Menue verdecken koennte', () => {
+        render(<WahlpositionMenu {...props} />);
+        oeffne();
+        expect(screen.getByRole('button', { name: /Art der Position/ })).not.toHaveAttribute('title');
     });
 });

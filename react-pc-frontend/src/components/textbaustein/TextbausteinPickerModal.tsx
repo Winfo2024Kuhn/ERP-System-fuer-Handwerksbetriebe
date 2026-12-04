@@ -1,16 +1,19 @@
 import { Search, FileText, X, Plus, Star, Eye } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AUSGANGS_GESCHAEFTSDOKUMENT_TYPEN } from '../../types';
 import type { AusgangsGeschaeftsDokumentTyp } from '../../types';
 import { htmlZuEinzeiler, stripHtmlTags, unescapeHtmlEntities } from '../../lib/htmlSanitizer';
+import { EinfuegenFuss } from '../einfuegen/EinfuegenFuss';
+import { EingefuegtMarke } from '../einfuegen/EingefuegtMarke';
+import { istErsterKlick, type MehrfachEinfuegenStand } from '../einfuegen/useMehrfachEinfuegen';
 
 /** Minimal-Form eines Textbausteins, wie ihn der Picker braucht. */
 export interface TextbausteinPickerItem {
     id: number;
     name: string;
     typ?: string;
-    beschreibung?: string;
-    html?: string;
+    beschreibung?: string | null;
+    html?: string | null;
     dokumenttypen?: string[];
 }
 
@@ -55,6 +58,8 @@ export interface TextbausteinPickerModalProps<T extends TextbausteinPickerItem> 
     title?: string;
     /** Optional: vorhandene IDs ausblenden (wenn der Picker zum Hinzufuegen einer Liste dient). */
     hideIds?: ReadonlySet<number>;
+    /** Gesetzt: das Fenster bleibt nach dem Einfügen offen, zählt mit und hat „Fertig“. */
+    mehrfach?: MehrfachEinfuegenStand;
 }
 
 /**
@@ -68,8 +73,15 @@ export function TextbausteinPickerModal<T extends TextbausteinPickerItem>({
     dokumentTyp,
     title,
     hideIds,
+    mehrfach,
 }: TextbausteinPickerModalProps<T>) {
     const [search, setSearch] = useState('');
+
+    useEffect(() => {
+        const beiTaste = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+        window.addEventListener('keydown', beiTaste);
+        return () => window.removeEventListener('keydown', beiTaste);
+    }, [onClose]);
 
     const dokumentTypLabel = dokumentTyp
         ? AUSGANGS_GESCHAEFTSDOKUMENT_TYPEN.find(t => t.value === dokumentTyp)?.label || dokumentTyp
@@ -112,7 +124,7 @@ export function TextbausteinPickerModal<T extends TextbausteinPickerItem>({
         <button
             key={tb.id}
             type="button"
-            onClick={() => onSelect(tb)}
+            onClick={(e) => { if (mehrfach && !istErsterKlick(e)) return; onSelect(tb); }}
             onMouseEnter={(e) => setHoveredTb({ id: tb.id, rect: e.currentTarget.getBoundingClientRect() })}
             onMouseLeave={() => setHoveredTb(null)}
             className={`w-full group p-3 text-left rounded-xl transition-all duration-150 cursor-pointer ${
@@ -145,6 +157,7 @@ export function TextbausteinPickerModal<T extends TextbausteinPickerItem>({
                         </span>
                     )}
                 </div>
+                {mehrfach && <EingefuegtMarke anzahl={mehrfach.anzahlVon(String(tb.id))} />}
                 <Plus className="w-4 h-4 text-slate-300 group-hover:text-rose-400 flex-shrink-0 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
         </button>
@@ -223,6 +236,7 @@ export function TextbausteinPickerModal<T extends TextbausteinPickerItem>({
                         </>
                     )}
                 </div>
+                {mehrfach && <EinfuegenFuss anzahl={mehrfach.gesamt} ansage={mehrfach.ansage} onFertig={mehrfach.onFertig} />}
                 <HoverPreview text={hoveredTbText} visible={hoveredTb !== null} anchorRect={hoveredTb?.rect ?? null} />
             </div>
         </div>

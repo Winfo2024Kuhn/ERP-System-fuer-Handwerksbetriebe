@@ -100,8 +100,8 @@ export function ClosureBlock({ summary, dokumentTyp, abschlagBetragNetto, abschl
                             className="flex items-center justify-between px-3 py-2 bg-white rounded-lg border border-slate-100"
                         >
                             <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="w-7 h-7 bg-slate-800 rounded-md flex items-center justify-center flex-shrink-0">
-                                    <FolderOpen className="w-3.5 h-3.5 text-white" />
+                                <div className="w-7 h-7 bg-rose-50 rounded-md flex items-center justify-center flex-shrink-0">
+                                    <FolderOpen className="w-3.5 h-3.5 text-rose-500" aria-hidden="true" />
                                 </div>
                                 <div className="min-w-0">
                                     <span className="text-[9px] font-semibold text-slate-400 uppercase tracking-wider">

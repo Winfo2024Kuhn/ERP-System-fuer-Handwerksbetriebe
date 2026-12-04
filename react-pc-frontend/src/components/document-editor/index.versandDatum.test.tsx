@@ -8,6 +8,7 @@ import { ConfirmProvider } from '../ui/confirm-dialog';
 import DocumentEditor from './index';
 import type { EmailComposeModal } from '../EmailComposeModal';
 import { formatDatum, heuteIso, isoDatum } from '../../lib/datum';
+import { kopfAktion } from './kopfleisteTestHilfe';
 
 /**
  * „Datum oben auf dem Dokument“: Beim endgültigen Drucken, Herunterladen und
@@ -116,7 +117,7 @@ async function starte(abweichung: Record<string, unknown> = {}, besonderheiten: 
             </ConfirmProvider>
         </MemoryRouter>,
     );
-    await screen.findByTitle('Dokument per E-Mail senden');
+    await screen.findByRole('button', { name: 'Versenden' });
     await waitFor(() => expect(fetchMock.mock.calls.some(c => c[0] === '/api/ausgangs-dokumente/1')).toBe(true));
 }
 
@@ -132,7 +133,7 @@ describe('Beim Laden', () => {
         const user = userEvent.setup();
         await starte();
         // Stünde das Datum schon auf heute, gäbe es nichts zu fragen.
-        await user.click(screen.getByRole('button', { name: 'PDF', exact: true }));
+        await kopfAktion(user, 'Versenden', /PDF herunterladen/);
         expect(screen.getByRole('radio', { name: `Bisheriges Datum behalten (${formatDatum(VOR_ZWEI_WOCHEN)})` }))
             .toBeInTheDocument();
         expect(gespeicherteDaten()).toEqual([]);
@@ -143,7 +144,7 @@ describe('PDF herunterladen', () => {
     it('schlägt heute vor und schreibt es in Dokument und PDF', async () => {
         const user = userEvent.setup();
         await starte();
-        await user.click(screen.getByRole('button', { name: 'PDF', exact: true }));
+        await kopfAktion(user, 'Versenden', /PDF herunterladen/);
         expect(within(datumWahl()!).getByRole('radio', { name: `Heute (${formatDatum(HEUTE)})` }))
             .toHaveAttribute('aria-checked', 'true');
         await user.click(screen.getByText('Standard PDF-Datei herunterladen'));
@@ -156,7 +157,7 @@ describe('PDF herunterladen', () => {
     it('behält auf Wunsch das bisherige Datum', async () => {
         const user = userEvent.setup();
         await starte();
-        await user.click(screen.getByRole('button', { name: 'PDF', exact: true }));
+        await kopfAktion(user, 'Versenden', /PDF herunterladen/);
         await user.click(screen.getByRole('radio', { name: `Bisheriges Datum behalten (${formatDatum(VOR_ZWEI_WOCHEN)})` }));
         await user.click(screen.getByText('Standard PDF-Datei herunterladen'));
 
@@ -168,7 +169,7 @@ describe('PDF herunterladen', () => {
     it('fragt nicht, wenn das Dokument schon das heutige Datum trägt', async () => {
         const user = userEvent.setup();
         await starte({ datum: HEUTE });
-        await user.click(screen.getByRole('button', { name: 'PDF', exact: true }));
+        await kopfAktion(user, 'Versenden', /PDF herunterladen/);
         await screen.findByText('Standard PDF-Datei herunterladen');
         expect(datumWahl()).not.toBeInTheDocument();
     });
@@ -176,7 +177,7 @@ describe('PDF herunterladen', () => {
     it('nennt in der Buchungswarnung das gewählte Datum', async () => {
         const user = userEvent.setup();
         await starte({ typ: 'RECHNUNG', dokumentNummer: 'RE-2026-0001' });
-        await user.click(screen.getByRole('button', { name: 'PDF', exact: true }));
+        await kopfAktion(user, 'Versenden', /PDF herunterladen/);
         await user.click(screen.getByRole('radio', { name: /Bisheriges Datum behalten/ }));
         await user.click(screen.getByText('Standard PDF-Datei herunterladen'));
 
@@ -187,7 +188,7 @@ describe('PDF herunterladen', () => {
     it('sperrt bei einer Rechnung „Anderes Datum“, solange keins gewählt ist', async () => {
         const user = userEvent.setup();
         await starte({ typ: 'RECHNUNG', dokumentNummer: 'RE-2026-0001' });
-        await user.click(screen.getByRole('button', { name: 'PDF', exact: true }));
+        await kopfAktion(user, 'Versenden', /PDF herunterladen/);
         await user.click(screen.getByRole('radio', { name: 'Anderes Datum …' }));
 
         expect(screen.getByText('Bitte ein Datum auswählen.')).toBeInTheDocument();
@@ -199,7 +200,7 @@ describe('E-Mail senden', () => {
     it('übernimmt das bisherige Datum in Dokument, PDF und E-Mail-Text', async () => {
         const user = userEvent.setup();
         await starte();
-        await user.click(screen.getByTitle('Dokument per E-Mail senden'));
+        await kopfAktion(user, 'Versenden', /Per E-Mail senden/);
         await user.click(screen.getByRole('radio', { name: /Bisheriges Datum behalten/ }));
         await user.click(screen.getByText('PDF-Datei als E-Mail-Anhang versenden'));
         const wahl = await screen.findByRole('dialog', { name: /online annehmen können/ });
@@ -214,7 +215,7 @@ describe('E-Mail senden', () => {
     it('ein anderes Datum per Eingabe landet im Dokument', async () => {
         const user = userEvent.setup();
         await starte();
-        await user.click(screen.getByTitle('Dokument per E-Mail senden'));
+        await kopfAktion(user, 'Versenden', /Per E-Mail senden/);
         await user.click(screen.getByRole('radio', { name: 'Anderes Datum …' }));
         await user.click(screen.getByRole('button', { name: 'Anderes Datum' }));
         await user.type(await screen.findByLabelText('Datum eingeben'), '01.10.2026{Enter}');
@@ -231,7 +232,7 @@ describe('E-Mail senden', () => {
         const user = userEvent.setup();
         vi.spyOn(console, 'warn').mockImplementation(() => { });
         await starte({}, { pdfAblageOhneJson: true });
-        await user.click(screen.getByTitle('Dokument per E-Mail senden'));
+        await kopfAktion(user, 'Versenden', /Per E-Mail senden/);
         await user.click(screen.getByText('PDF-Datei als E-Mail-Anhang versenden'));
         const wahl = await screen.findByRole('dialog', { name: /online annehmen können/ });
         await user.click(within(wahl).getByRole('button', { name: /Nein, nur das PDF schicken/ }));
@@ -243,7 +244,7 @@ describe('E-Mail senden', () => {
     it('Entwurf mit Wasserzeichen fragt nicht und ändert das Datum nicht', async () => {
         const user = userEvent.setup();
         await starte();
-        await user.click(screen.getByTitle(/Entwurf mit Wasserzeichen senden/));
+        await kopfAktion(user, 'Weitere Aktionen', /Entwurf senden/);
         await screen.findByText('PDF-Datei als E-Mail-Anhang versenden');
         expect(datumWahl()).not.toBeInTheDocument();
         await user.click(screen.getByText('PDF-Datei als E-Mail-Anhang versenden'));
@@ -258,7 +259,7 @@ describe('Drucken', () => {
     it('Rechnung: das gewählte Datum wird vor dem Buchen gespeichert und gedruckt', async () => {
         const user = userEvent.setup();
         await starte({ typ: 'RECHNUNG', dokumentNummer: 'RE-2026-0001' });
-        await user.click(screen.getByRole('button', { name: 'Drucken' }));
+        await kopfAktion(user, 'Weitere Aktionen', /Drucken/);
         await user.click(screen.getByRole('radio', { name: /Bisheriges Datum behalten/ }));
         await user.click(screen.getByRole('button', { name: /Drucken & Buchen/ }));
 
@@ -271,7 +272,7 @@ describe('Drucken', () => {
     it('Angebot: Druck mit Wasserzeichen fragt nicht nach dem Datum', async () => {
         const user = userEvent.setup();
         await starte();
-        await user.click(screen.getByRole('button', { name: 'Drucken' }));
+        await kopfAktion(user, 'Weitere Aktionen', /Drucken/);
         await screen.findByText('Druckoptionen');
         expect(datumWahl()).not.toBeInTheDocument();
     });

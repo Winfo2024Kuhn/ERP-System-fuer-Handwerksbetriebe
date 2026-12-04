@@ -36,20 +36,27 @@ Tipp: Die gewünschte Karte immer bewusst anklicken, bevor man bestätigt.
 
 ## Rechnung im Editor ausfüllen
 
-Im Dokument-Editor (öffnet sich aus dem Projekt) stehen oben die Knöpfe zum Einfügen: „Textbaustein“, „Leistung“, „Stundensätze“, „Material“ (aus dem Artikelstamm oder – wenn eingerichtet – aus dem Lieferanten-Shop, siehe unten), „Bauabschnitt“ (Überschrift für eine Gruppe von Positionen), „Trennlinie“ und „Rabatt“. Das Plus an jeder Position fügt direkt darunter eine Leistung, einen Stundensatz oder einen Textbaustein ein.
+Im Dokument-Editor (öffnet sich aus dem Projekt) steht oben links **„+ Einfügen“**. Das Menü enthält „Leistung“, „Textbaustein“, „Stundensatz“, „Material“ (aus dem Artikelstamm oder – wenn eingerichtet – aus dem Lieferanten-Shop, siehe unten), „Bauabschnitt“ (Überschrift für eine Gruppe von Positionen) und „Trennlinie“. Daneben steht „Rabatt“. Das Plus an jeder Position fügt direkt darunter eine Leistung, einen Stundensatz oder einen Textbaustein ein.
+
+Rechts in der Leiste: der Speicherstand („Gespeichert“ oder „Ungespeichert“ mit dem Knopf „Speichern“), „Verlauf und Stände“ (Uhr mit Pfeil), „⋯ Weitere Aktionen“ (GAEB importieren, Drucken, Entwurf senden) und der rosa Knopf **„Versenden“** mit „Per E-Mail senden“ und „PDF herunterladen“.
+
+**Mehrere Einträge hintereinander einfügen:** Die Fenster für Leistung, Textbaustein und Stundensatz bleiben nach dem Einfügen offen. Jeder Klick fügt einen Eintrag ein; am Eintrag steht danach z. B. „2× eingefügt“, unten „3 eingefügt“. Die Einträge landen in der Reihenfolge der Klicks an der gewählten Stelle. Ein Doppelklick fügt nur einmal ein. „Fertig“, das X oder Escape schließen das Fenster. Strg + Z nimmt nach dem Schließen das zuletzt Eingefügte zurück.
 
 - Bei einer Leistung lassen sich „Titel / Kurztext“, „Menge“, „Einheit“ und „Einzelpreis“ ändern.
 - Kopf- und Schlusstext kommen automatisch aus den Vorlagen und lassen sich im Dokument ändern.
+- **Reihenfolge ändern:** Mit der Maus über eine Karte fahren, links erscheint der Griff. Daran ziehen: Eine rote Linie zeigt, wo die Karte landet. Leistungen und eigene Textbausteine lassen sich so auch in einen Bauabschnitt hinein, darin verschieben oder wieder herausziehen. Bei einem zugeklappten Bauabschnitt die Karte auf den Kopf mit dem Namen ziehen (er färbt sich rosa, „Hier ablegen“), sie landet dann am Ende des Abschnitts. Ohne Maus: Griff mit Tab anwählen, Leertaste, Pfeiltasten, Leertaste. Entweder-Oder-Varianten wandern immer zusammen. Strg + Z macht das Verschieben rückgängig.
+- **Textbausteine im Bauabschnitt** lassen sich wie alle anderen bearbeiten und löschen. „Aus Bauabschnitt entfernen“ holt sie wieder auf die oberste Ebene, direkt hinter den Abschnitt; eine Entweder-Oder-Variante bringt ihre ganze Gruppe mit.
+- **In Stammdaten speichern:** Weicht eine eingefügte Leistung von der gespeicherten ab, erscheint an der Karte „In Stammdaten speichern“. Auch jeder Textbaustein hat diesen Knopf in seiner Aktionsleiste oben rechts. Im Fenster wählen: „Gespeicherte Leistung ändern“ bzw. „Gespeicherten Textbaustein ändern“ überschreibt den Eintrag in den Stammdaten (die Leistung bleibt in ihrem Ordner); „Als neue Leistung speichern“ bzw. „Als neuen Textbaustein speichern“ legt einen zusätzlichen Eintrag an, bei Leistungen mit Wahl des Ordners. Angebote und Rechnungen, die es schon gibt, bleiben unverändert, auch das offene Dokument. Standen im gespeicherten Textbaustein Platzhalter (z. B. Kundenname), die im Dokument schon durch echte Werte ersetzt sind, weist ein gelber Hinweis darauf hin; vorgeschlagen ist dann „Als neuen Textbaustein speichern“, und wer trotzdem „ändern“ wählt, wird vor dem Überschreiben noch einmal gefragt.
 - **Zahlungsziel:** unten in der Summenzeile „Zahlungsziel: … Tage = fällig …“. Erlaubt sind 1 bis 365 Tage; bei mehr als 8 Tagen fragt das Programm nach („Langes Zahlungsziel“).
 - **Mehrwertsteuer:** fest 19 %. Unten stehen „Netto:“, „MwSt:“ und „Brutto:“.
-- **Rabatt:** Knopf „Rabatt“ – für einzelne Positionen oder als Pauschalrabatt auf das ganze Dokument.
+- **Rabatt:** Knopf „Rabatt“ (neben „Einfügen“) – für einzelne Positionen oder als Pauschalrabatt auf das ganze Dokument.
 - **Andere Rechnungsadresse:** über „Rechnungsadresse bearbeiten“.
-- Gespeichert wird alle 10 Sekunden automatisch, zusätzlich über „Speichern“.
+- Gespeichert wird alle 10 Sekunden automatisch. Oben rechts steht dann „Gespeichert“. Gibt es Änderungen, steht dort „Ungespeichert“ und der Knopf „Speichern“; Strg + S speichert immer.
 - Rechts steht die „Vorschau“. Solange die Rechnung nicht festgeschrieben ist, trägt sie den Aufdruck „VORSCHAU / ENTWURF“.
 
 ## Material aus dem Lieferanten-Shop einfügen
 
-Für Material, das aus dem Lager genommen wurde (z. B. Kartuschen Silikon, Injektionsmörtel, Schrauben), muss der Artikel nicht erst im Artikelstamm gepflegt sein. Im Dokument-Editor (Angebot, Auftragsbestätigung, Rechnung) öffnet der Knopf **„Material“** ein kleines Menü: **„Aus Artikelstamm“** (Artikel, die schon im Programm gepflegt sind) oder **„Aus Lieferanten-Shop“** (z. B. Würth – holt die Artikel mit deinen aktuellen Einkaufspreisen direkt aus dem Online-Shop). Den Eintrag „Aus Lieferanten-Shop“ gibt es nur, wenn ein Admin die Shop-Anbindung eingerichtet hat (siehe [Einstellungen](einstellungen.md#lieferanten-shops-ids-anbinden)); sonst öffnet „Material“ direkt den Artikelstamm.
+Für Material, das aus dem Lager genommen wurde (z. B. Kartuschen Silikon, Injektionsmörtel, Schrauben), muss der Artikel nicht erst im Artikelstamm gepflegt sein. Im Dokument-Editor (Angebot, Auftragsbestätigung, Rechnung) stehen unter **„+ Einfügen“** zwei Einträge: **„Material aus Artikelstamm“** (Artikel, die schon im Programm gepflegt sind) und **„Material aus Lieferanten-Shop“** (z. B. Würth – holt die Artikel mit deinen aktuellen Einkaufspreisen direkt aus dem Online-Shop). Den Shop-Eintrag gibt es nur, wenn ein Admin die Shop-Anbindung eingerichtet hat (siehe [Einstellungen](einstellungen.md#lieferanten-shops-ids-anbinden)); sonst heißt der Eintrag nur „Material“ und öffnet den Artikelstamm.
 
 1. **Shop wählen** und „Shop öffnen“. Der Shop öffnet sich in einem neuen Tab, du bist dort schon angemeldet. Ist für den Shop kein Passwort gespeichert, warnt das Programm vorher – der Shop würde die Anmeldung ablehnen („Login failed“).
 2. Im Shop den Warenkorb zusammenstellen und **„Warenkorb übernehmen“** bzw. die Übergabe an die Software klicken. Im Shop wird dabei **nichts bestellt**. Der Shop-Tab zeigt danach „Warenkorb übernommen“ und kann geschlossen werden; der Editor springt von selbst weiter. Ein Shop-Besuch gilt 60 Minuten.
@@ -69,21 +76,21 @@ Meldet der Shop, dass der Warenkorb dort schon **bestellt** wurde, weist das Pro
 
 Eine Rechnung wird **gebucht** (festgeschrieben), sobald sie das Haus verlässt. Danach lässt sie sich nicht mehr ändern – so verlangt es das Finanzamt. Im Dokument-Editor passiert das bei:
 
-- **„Drucken“** → „Drucken & Buchen“. Das Fenster warnt vorher: „Das Dokument wird beim Drucken automatisch gebucht und gesperrt.“
-- **„PDF“** → „Standard PDF“ oder „ZUGFeRD PDF“. Das Fenster „Dokument exportieren?“ warnt vorher, „Exportieren & Buchen“ bucht.
-- **„E-Mail“** → Format wählen. Gebucht wird erst beim Klick auf „E-Mail senden“. Wer das E-Mail-Fenster ohne Senden schließt, hat nichts gebucht.
+- **„⋯ Weitere Aktionen“ → „Drucken“** → „Drucken & Buchen“. Das Fenster warnt vorher: „Das Dokument wird beim Drucken automatisch gebucht und gesperrt.“
+- **„Versenden“ → „PDF herunterladen“** → „Standard PDF“ oder „ZUGFeRD PDF“. Das Fenster „Dokument exportieren?“ warnt vorher, „Exportieren & Buchen“ bucht.
+- **„Versenden“ → „Per E-Mail senden“** → Format wählen. Gebucht wird erst beim Klick auf „E-Mail senden“. Wer das E-Mail-Fenster ohne Senden schließt, hat nichts gebucht.
 
 **Datum oben auf der Rechnung:** Trägt die Rechnung ein anderes Datum als heute, fragt das erste Fenster (Druckoptionen bzw. Formatwahl) unter „Datum oben auf dem Dokument“ nach. „Heute“ ist vorausgewählt, daneben gibt es „Bisheriges Datum behalten“ und „Anderes Datum …“. Darunter steht „Zahlbar bis …“. Ein Datum in der Zukunft geht bei Rechnungen nicht, ein älteres schon. Das gewählte Datum steht oben im PDF, und das Zahlungsziel zählt ab diesem Tag. Beim Öffnen im Editor bleibt das gespeicherte Datum stehen.
 
 Nach dem Buchen trägt die Rechnung das Zeichen „Gebucht“, die Bearbeiten-Knöpfe verschwinden, und sie erscheint unter **Finanzen & Controlling → Offene Posten**. Drucken, PDF und E-Mail gehen weiterhin.
 
-**Erst zur Ansicht schicken:** „Entwurf“ verschickt die Rechnung per E-Mail mit dem Aufdruck „ENTWURF“. Sie bleibt offen und änderbar.
+**Erst zur Ansicht schicken:** „⋯ Weitere Aktionen“ → „Entwurf senden“ verschickt die Rechnung per E-Mail mit dem Aufdruck „ENTWURF“. Sie bleibt offen und änderbar.
 
 ## Stände und Verlauf (wie eine Versionsgeschichte)
 
 Für jedes Angebot, jede Auftragsbestätigung und jede Rechnung hält das Programm bei jedem Export einen **Stand** fest: beim Drucken, beim Speichern als PDF und beim Verschicken per E-Mail. Festgehalten werden alle Positionen, Preise, Rabatte und Texte, dazu Uhrzeit und Name. Das automatische Speichern zwischendurch zählt nicht, der „Entwurf“ per E-Mail und das Herunterladen aus der „Vorschau“ auch nicht. Hat sich seit dem letzten Export nichts geändert, entsteht kein neuer Stand.
 
-**Verlauf öffnen:** im Dokument-Editor oben der Knopf „Verlauf“ (Uhr mit Pfeil; auf kleineren Bildschirmen nur das Symbol). Ungespeicherte Änderungen speichert das Programm vorher. Ebenso vor dem Drucken, damit der Stand dem Gedruckten entspricht. Im Projekt geht es auch über das Menü an der Dokumentkarte → „Verlauf anzeigen“. Der Verlauf hat zwei Reiter:
+**Verlauf öffnen:** im Dokument-Editor oben rechts der Knopf „Verlauf und Stände“ (Uhr mit Pfeil). Ungespeicherte Änderungen speichert das Programm vorher. Ebenso vor dem Drucken, damit der Stand dem Gedruckten entspricht. Im Projekt geht es auch über das Menü an der Dokumentkarte → „Verlauf anzeigen“. Der Verlauf hat zwei Reiter:
 
 - **„Stände“** (Standard): oben der Kasten „Seit dem letzten Export geändert“ mit dem, was noch nicht gedruckt oder verschickt ist. Darunter je Stand eine Karte, der neueste zuerst: „Stand 3“, Datum und Uhrzeit, „exportiert von …“, „bearbeitet von …“ (wer dazwischen geändert hat) und der Nettobetrag. Die Karte zeigt nur, was sich gegenüber dem vorigen Export geändert hat, z. B. „Pos. 3 „Geländer Edelstahl“ gelöscht“ oder „Rabatt 5 % gegeben“. Bei vielen Änderungen stehen erst fünf da, der Rest über „Alle … Änderungen anzeigen“. „aktueller Inhalt“ heißt: Das Dokument sieht gerade genau so aus. Weitere Stände kommen über „Mehr laden“.
 - **„Protokoll“**: das lückenlose Protokoll aller Aktionen für die Steuerprüfung (wie bisher).

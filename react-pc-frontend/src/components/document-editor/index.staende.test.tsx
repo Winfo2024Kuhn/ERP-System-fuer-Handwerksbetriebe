@@ -7,6 +7,7 @@ import { ToastProvider } from '../ui/toast';
 import { ConfirmProvider } from '../ui/confirm-dialog';
 import DocumentEditor from './index';
 import type { StandDetail } from '../dokument/staende/staendeTypen';
+import { kopfAktion } from './kopfleisteTestHilfe';
 
 /**
  * Stände im Dokumenteditor: Knopf „Verlauf“ (speichert vorher) und die
@@ -132,7 +133,7 @@ describe('DocumentEditor – Knopf „Verlauf“', () => {
         await user.click(screen.getByRole('button', { name: /Übernehmen/i }));
         expect(putAufrufe(fetchMock)).toHaveLength(0);
 
-        await user.click(screen.getByRole('button', { name: 'Verlauf' }));
+        await user.click(screen.getByRole('button', { name: 'Verlauf und Stände' }));
 
         const dialog = await screen.findByRole('dialog', { name: /Verlauf/ });
         expect(putAufrufe(fetchMock)).toHaveLength(1);
@@ -147,7 +148,7 @@ describe('DocumentEditor – Ansicht eines Stands', () => {
 
         expect(await screen.findByText(/Alter Weg 3/, {}, { timeout: 3000 })).toBeInTheDocument();
         expect(screen.queryByText(/Musterweg 1/)).not.toBeInTheDocument();
-        for (const name of ['PDF', 'E-Mail', 'Entwurf', 'Drucken', 'Verlauf']) {
+        for (const name of ['Versenden', 'Weitere Aktionen', 'Verlauf und Stände']) {
             expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
         }
     });
@@ -177,7 +178,7 @@ describe('DocumentEditor – Export hält einen Stand fest', () => {
         renderEditor();
         await waitFor(() => expect(screen.getByText(/Musterweg 1/)).toBeInTheDocument(), { timeout: 3000 });
 
-        await user.click(screen.getByRole('button', { name: 'PDF', exact: true }));
+        await kopfAktion(user, 'Versenden', /PDF herunterladen/);
         await user.click(await screen.findByText('Standard PDF-Datei herunterladen'));
 
         await waitFor(() => expect(aufrufe(fetchMock, '/staende/festhalten')).toHaveLength(1));
@@ -190,7 +191,7 @@ describe('DocumentEditor – Export hält einen Stand fest', () => {
         renderEditor();
         await waitFor(() => expect(screen.getByText(/Musterweg 1/)).toBeInTheDocument(), { timeout: 3000 });
 
-        await user.click(screen.getByRole('button', { name: 'Drucken' }));
+        await kopfAktion(user, 'Weitere Aktionen', /Drucken/);
         const knoepfe = await screen.findAllByRole('button', { name: 'Drucken' });
         await user.click(knoepfe.at(-1)!);
 
@@ -206,7 +207,7 @@ describe('DocumentEditor – Export hält einen Stand fest', () => {
         await waitFor(() => expect(screen.getByText(/Musterweg 1/)).toBeInTheDocument(), { timeout: 3000 });
         const vorher = vi.mocked(global.URL.createObjectURL).mock.calls.length;
 
-        await user.click(screen.getByRole('button', { name: 'PDF', exact: true }));
+        await kopfAktion(user, 'Versenden', /PDF herunterladen/);
         await user.click(await screen.findByText('Standard PDF-Datei herunterladen'));
 
         expect(await screen.findByText('Der Stand für den Verlauf konnte nicht festgehalten werden.')).toBeInTheDocument();
@@ -234,7 +235,7 @@ describe('DocumentEditor – Zähler der Wiederherstellungen', () => {
         await waitFor(() => expect(screen.getByText(/Musterweg 1/)).toBeInTheDocument(), { timeout: 3000 });
 
         await adresseAendern(user);
-        await user.click(screen.getByRole('button', { name: /Speichern/i }));
+        await user.click(screen.getByRole('button', { name: /^Speichern/i }));
 
         await waitFor(() => expect(putBodies(fetchMock)).toHaveLength(1));
         expect(putBodies(fetchMock)[0].wiederherstellungsZaehler).toBe(2);
@@ -246,7 +247,7 @@ describe('DocumentEditor – Zähler der Wiederherstellungen', () => {
         await waitFor(() => expect(screen.getByText(/Musterweg 1/)).toBeInTheDocument(), { timeout: 3000 });
 
         await adresseAendern(user);
-        await user.click(screen.getByRole('button', { name: /Speichern/i }));
+        await user.click(screen.getByRole('button', { name: /^Speichern/i }));
 
         await waitFor(() => expect(putBodies(fetchMock)).toHaveLength(1));
         expect('wiederherstellungsZaehler' in putBodies(fetchMock)[0]).toBe(false);
@@ -262,7 +263,7 @@ describe('DocumentEditor – Zähler der Wiederherstellungen', () => {
             await waitFor(() => expect(screen.getByText(/Musterweg 1/)).toBeInTheDocument(), { timeout: 3000 });
 
             await adresseAendern(user);
-            await user.click(screen.getByRole('button', { name: /Speichern/i }));
+            await user.click(screen.getByRole('button', { name: /^Speichern/i }));
 
             const meldung = await screen.findByText(RESET_MELDUNG);
             await user.click(within(meldung.closest('[role="dialog"]') as HTMLElement).getByRole('button', { name: 'Abbrechen' }));
@@ -285,7 +286,7 @@ describe('DocumentEditor – erst speichern, dann Stand festhalten', () => {
         await waitFor(() => expect(screen.getByText(/Musterweg 1/)).toBeInTheDocument(), { timeout: 3000 });
         await adresseAendern(user);
 
-        await user.click(screen.getByRole('button', { name: 'PDF', exact: true }));
+        await kopfAktion(user, 'Versenden', /PDF herunterladen/);
         await user.click(await screen.findByText('Standard PDF-Datei herunterladen'));
 
         await waitFor(() => expect(aufrufe(fetchMock, '/staende/festhalten')).toHaveLength(1));
@@ -301,7 +302,7 @@ describe('DocumentEditor – erst speichern, dann Stand festhalten', () => {
         await waitFor(() => expect(screen.getByText(/Musterweg 1/)).toBeInTheDocument(), { timeout: 3000 });
         await adresseAendern(user);
 
-        await user.click(screen.getByRole('button', { name: 'Drucken' }));
+        await kopfAktion(user, 'Weitere Aktionen', /Drucken/);
         await user.click((await screen.findAllByRole('button', { name: 'Drucken' })).at(-1)!);
 
         await waitFor(() => expect(aufrufe(fetchMock, '/staende/festhalten')).toHaveLength(1));
