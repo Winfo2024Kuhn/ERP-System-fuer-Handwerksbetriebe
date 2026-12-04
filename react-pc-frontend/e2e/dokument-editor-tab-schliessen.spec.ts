@@ -7,6 +7,7 @@ import {
     windowCloseAufrufe,
     oeffneDokumentEditor,
 } from './hilfen/dokument-editor';
+import {  } from './hilfen/kopfleiste';
 
 /**
  * End-to-End-Tests fuer den X-Button-Ablauf im Dokument-Editor (Issue #82,
@@ -66,7 +67,7 @@ test.describe('Dokument-Editor – Tab schließen', () => {
         await oeffneDokumentEditor(page);
 
         await designPruefung(page, testInfo, 'dokument-editor-vor-schliessen', {
-            primaerAktion: page.getByRole('button', { name: 'PDF' }),
+            primaerAktion: page.getByRole('button', { name: 'Versenden', exact: true }),
         });
 
         await adresseAendern(page, 'Max Mustermann\nNeue Gasse 7\n54321 Beispielstadt');
@@ -98,7 +99,7 @@ test.describe('Dokument-Editor – Tab schließen', () => {
         await expect.poll(async () => {
             try {
                 const geschlossen = await windowCloseAufrufe(page);
-                const editorWeg = await page.getByRole('button', { name: 'PDF' }).isHidden();
+                const editorWeg = await page.getByRole('button', { name: 'Versenden', exact: true }).isHidden();
                 return geschlossen > 0 || editorWeg;
             } catch {
                 // navigate(-1) reisst die Ausfuehrungsumgebung mitten in der

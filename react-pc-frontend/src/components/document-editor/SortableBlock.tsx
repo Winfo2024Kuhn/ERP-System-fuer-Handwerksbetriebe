@@ -1,80 +1,87 @@
 import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import { GripVertical } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { useZiehZustand } from './ziehZustand';
+import { griffBeschriftung } from './ziehAnsagen';
 import type { DocBlock } from './types';
 
 interface SortableBlockProps {
     block: DocBlock;
     children: React.ReactNode;
     isLocked: boolean;
-    isDragOverlay?: boolean;
+    /**
+     * `aussen`: Griff links neben der Karte (oberste Ebene).
+     * `innen`: Griff im Rand des Bauabschnitts (Karten im Abschnitt).
+     */
+    griff?: 'aussen' | 'innen';
 }
 
-export function SortableBlock({ block, children, isLocked, isDragOverlay }: SortableBlockProps) {
-    const {
-        attributes,
-        listeners,
-        setNodeRef,
-        setActivatorNodeRef,
-        transform,
-        transition,
-        isDragging,
-        isSorting,
-    } = useSortable({ id: block.id, disabled: isLocked });
+/**
+ * Hülle einer ziehbaren Karte im Dokumenteditor: Griff links (sichtbar bei
+ * Hover/Fokus), rose Einfügelinie, wenn die gezogene Karte hier landen würde,
+ * und ein ruhiger Platzhalter am Ursprung. Die Karten selbst verschieben sich
+ * beim Ziehen nicht – die Linie zeigt, wo es landet.
+ */
+export function SortableBlock({ block, children, isLocked, griff = 'aussen' }: SortableBlockProps) {
+    const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useSortable({
+        id: block.id,
+        disabled: isLocked,
+    });
+    const zieh = useZiehZustand();
 
-    const style = {
-        transform: CSS.Transform.toString(transform ? { ...transform, scaleX: 1, scaleY: 1 } : null),
-        transition: isSorting ? transition : undefined,
-        zIndex: isDragging ? 50 : 1,
-        position: 'relative' as const,
-    };
-
-    // When this item is being dragged, show a subtle placeholder
-    if (isDragging && !isDragOverlay) {
-        return (
-            <div
-                ref={setNodeRef}
-                style={style}
-                className="rounded-xl border-2 border-dashed border-rose-300 bg-rose-50/50 min-h-[60px] transition-all duration-200"
-            />
-        );
-    }
-
-    // Overlay mode: elevated card look
-    if (isDragOverlay) {
-        return (
-            <div className="rounded-xl shadow-2xl ring-2 ring-rose-400/40 bg-white/95 backdrop-blur-sm opacity-95 rotate-[0.5deg] scale-[1.02] pointer-events-none">
-                {children}
-            </div>
-        );
-    }
+    const linie = zieh.aktivId !== null && zieh.aktivId !== block.id && zieh.ueberId === block.id
+        ? (zieh.danach ? 'nach' : 'vor')
+        : null;
+    const innen = griff === 'innen';
 
     return (
         <div
             ref={setNodeRef}
-            style={style}
-            className={cn("group relative transition-all duration-150")}
+            className={cn('relative', innen ? 'group/kind' : 'group/zieh')}
             data-block-id={block.id}
         >
-            {/* Drag Handle */}
+            {linie && <Einfuegelinie seite={linie} />}
             {!isLocked && (
-                <div
+                <button
+                    type="button"
                     ref={setActivatorNodeRef}
                     {...attributes}
                     {...listeners}
+                    aria-label={griffBeschriftung(block)}
+                    title={`${griffBeschriftung(block)} (ziehen oder Leertaste, dann Pfeiltasten)`}
                     className={cn(
-                        "absolute left-[-32px] top-1/2 -translate-y-1/2 flex items-center justify-center",
-                        "w-6 h-10 cursor-grab rounded-md transition-all duration-200",
-                        "text-slate-300 opacity-40 group-hover:opacity-100",
-                        "hover:text-rose-500 hover:bg-rose-50 active:cursor-grabbing active:text-rose-600 active:bg-rose-100 active:scale-110"
+                        'absolute top-3 z-10 flex h-8 w-6 items-center justify-center rounded-md text-slate-400',
+                        'cursor-grab active:cursor-grabbing touch-none transition-colors',
+                        'hover:bg-rose-50 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40 focus-visible:opacity-100',
+                        innen
+                            ? '-left-7 opacity-0 group-hover/kind:opacity-100'
+                            : '-left-8 opacity-0 group-hover/zieh:opacity-100',
+                        isDragging && 'opacity-100',
                     )}
-                    title="Verschieben"
                 >
-                    <GripVertical className="w-4 h-4" />
-                </div>
+                    <GripVertical className="h-4 w-4" aria-hidden="true" />
+                </button>
             )}
-            {children}
+            {/* Immer dieselben Hüllen, damit Editoren beim Ziehen nicht neu entstehen.
+                Ursprung beim Ziehen: gleiche Höhe, Inhalt unsichtbar, ruhiger gestrichelter Rahmen. */}
+            <div className={cn(isDragging && 'rounded-lg bg-slate-50 outline-2 outline-dashed outline-slate-300')}>
+                <div className={cn(isDragging && 'invisible')} aria-hidden={isDragging || undefined}>{children}</div>
+            </div>
+        </div>
+    );
+}
+
+function Einfuegelinie({ seite }: { seite: 'vor' | 'nach' }) {
+    return (
+        <div
+            data-testid="einfuegelinie"
+            aria-hidden="true"
+            className={cn(
+                'pointer-events-none absolute inset-x-0 z-20 h-0.5 rounded-full bg-rose-500',
+                seite === 'vor' ? '-top-1.5' : '-bottom-1.5',
+            )}
+        >
+            <span className="absolute -left-1 -top-[3px] h-2 w-2 rounded-full bg-rose-500" />
         </div>
     );
 }

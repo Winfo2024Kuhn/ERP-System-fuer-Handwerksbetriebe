@@ -35,6 +35,26 @@ const EINTRAEGE: {
 
 const MENU_BREITE = 240;
 
+/** Gruppennamen bis zu dieser Länge passen noch in den Knopf. */
+const KURZER_GRUPPENNAME = 16;
+
+/** Der Knopf zeigt die aktuelle Art der Position, nicht die Frage dahinter. */
+function knopfBeschriftung(block: DocBlock, modus: Wahlmodus): { text: string; ariaLabel: string; Icon: typeof Plus | null } {
+    if (modus === 'fest') {
+        return { text: 'Fest beauftragt', ariaLabel: 'Art der Position: Fest beauftragt, ändern', Icon: null };
+    }
+    if (modus === 'optional') {
+        return { text: 'Optional', ariaLabel: 'Art der Position: Optional, ändern', Icon: Plus };
+    }
+    const gruppe = block.alternativGruppe?.trim() ?? '';
+    const text = gruppe && gruppe.length <= KURZER_GRUPPENNAME ? `Alternativ: ${gruppe}` : 'Alternativ';
+    // Sichtbarer Text vorne im Namen (Sprachsteuerung), ein gekürzter Gruppenname dahinter.
+    const ariaLabel = gruppe && text === 'Alternativ'
+        ? `Art der Position: Alternativ (${gruppe}), ändern`
+        : `Art der Position: ${text}, ändern`;
+    return { text, ariaLabel, Icon: Diamond };
+}
+
 /**
  * Ein Knopf pro Leistung, der bestimmt, was der Kunde damit tun darf.
  *
@@ -143,9 +163,7 @@ export function WahlpositionMenu({
         else onModusWechsel(block.id, ziel);
     };
 
-    const knopfText = modus === 'alternativ' ? 'Alternative'
-        : modus === 'optional' ? 'Optional'
-        : 'Kunde wählt';
+    const knopf = knopfBeschriftung(block, modus);
 
     const menu = (
         <div
@@ -198,11 +216,7 @@ export function WahlpositionMenu({
                 disabled={isLocked}
                 aria-haspopup="menu"
                 aria-expanded={offen}
-                title={modus === 'alternativ'
-                    ? `Variante der Auswahl „${block.alternativGruppe}“ — der Kunde wählt genau eine`
-                    : modus === 'optional'
-                        ? 'Optional: der Kunde kann diese Position dazubuchen (zählt nicht in die Summe)'
-                        : 'Festlegen, ob der Kunde diese Leistung wählen darf'}
+                aria-label={knopf.ariaLabel}
                 className={cn(
                     "h-7 pl-2 pr-1.5 inline-flex items-center gap-1 text-[11px] font-medium rounded-md transition-colors",
                     "focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40 disabled:opacity-50 disabled:cursor-not-allowed",
@@ -211,8 +225,9 @@ export function WahlpositionMenu({
                         : "text-amber-600 bg-amber-50 hover:bg-amber-100"
                 )}
             >
-                {knopfText}
-                <ChevronDown className={cn("w-3 h-3 transition-transform duration-200", offen && "rotate-180")} />
+                {knopf.Icon && <knopf.Icon className="w-3 h-3 flex-shrink-0" aria-hidden="true" />}
+                <span className="truncate max-w-[11rem]">{knopf.text}</span>
+                <ChevronDown className={cn("w-3 h-3 transition-transform duration-200", offen && "rotate-180")} aria-hidden="true" />
             </button>
             {offen && !isLocked && createPortal(menu, document.body)}
         </>

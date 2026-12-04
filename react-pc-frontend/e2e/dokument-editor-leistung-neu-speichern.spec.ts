@@ -2,11 +2,13 @@ import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 import { stubbeDokumentEditorApi, oeffneDokumentEditor } from './hilfen/dokument-editor';
+import { einfuegenUndFertig } from './hilfen/kopfleiste';
 
 /**
- * End-to-End-Spec „Als neue Leistung speichern“ im Dokumenteditor:
+ * End-to-End-Spec „In Stammdaten speichern“ (Leistung) im Dokumenteditor:
  * gespeicherte Leistung einfuegen → Kurztext aendern → Knopf an der Karte →
- * Dialog mit vorausgewaehltem Ursprungsordner → Speichern → Knopf weg.
+ * Dialog (vorbelegt „ändern“) → „Als neue Leistung speichern“ waehlen →
+ * vorausgewaehlter Ursprungsordner → Speichern → Knopf weg.
  *
  * Vorbild: dokument-editor-rueckgaengig.spec.ts. /api wird vollstaendig
  * gestubbt (kein Backend). DSGVO: nur Dummy-Daten.
@@ -67,20 +69,19 @@ async function stubbeLeistungenUndOrdner(page: Page): Promise<Record<string, unk
     return posts;
 }
 
-test.describe('Dokument-Editor – Als neue Leistung speichern', () => {
+test.describe('Dokument-Editor – Leistung in Stammdaten speichern', () => {
     test('geänderte Position landet als neue Leistung im Ursprungsordner', async ({ page }, testInfo) => {
         await stubbeDokumentEditorApi(page);
         const posts = await stubbeLeistungenUndOrdner(page);
         await oeffneDokumentEditor(page);
 
         // Leistung einfuegen
-        await page.getByRole('button', { name: 'Leistung', exact: true }).click();
-        await page.getByRole('button', { name: /Geländer montieren/ }).click();
+        await einfuegenUndFertig(page, 'Leistung', /Geländer montieren/);
         const titel = page.getByPlaceholder('Titel / Kurztext');
         await expect(titel).toHaveValue('Geländer montieren');
 
         // Unveraendert: kein Knopf
-        const knopf = page.getByRole('button', { name: 'Als neue Leistung speichern' });
+        const knopf = page.getByRole('button', { name: 'In Stammdaten speichern' });
         await expect(knopf).toHaveCount(0);
 
         // Kurztext aendern → Knopf erscheint (auch zugeklappt)
@@ -89,8 +90,12 @@ test.describe('Dokument-Editor – Als neue Leistung speichern', () => {
         await knopf.click();
 
         // Dialog: Ursprungsordner aufgeklappt und vorausgewaehlt
-        const dialog = page.getByRole('dialog', { name: 'Als neue Leistung speichern' });
+        const dialog = page.getByRole('dialog', { name: 'In Stammdaten speichern' });
         await expect(dialog).toBeVisible();
+        // Vorbelegt: gespeicherte Leistung ändern, Ordner bleibt
+        await expect(dialog.getByRole('radio', { name: 'Gespeicherte Leistung ändern' })).toHaveAttribute('aria-checked', 'true');
+        await expect(dialog.getByText('Bleibt im Ordner:')).toBeVisible();
+        await dialog.getByRole('radio', { name: 'Als neue Leistung speichern' }).click();
         await expect(dialog.getByTestId('speicherziel')).toContainText('Geländer › Edelstahl');
         await expect(dialog.getByRole('button', { name: 'Edelstahl' })).toHaveAttribute('aria-pressed', 'true');
         await expect(dialog.getByRole('textbox', { name: /Name der Leistung/ })).toHaveValue(NEUER_NAME);
@@ -99,8 +104,8 @@ test.describe('Dokument-Editor – Als neue Leistung speichern', () => {
         await designPruefung(page, testInfo, 'dokument-editor-leistung-neu-speichern-dialog', { primaerAktion: speichern });
 
         // Info-Button oeffnet die Erklaerung
-        await dialog.getByRole('button', { name: 'Mehr zu: Als neue Leistung speichern' }).click();
-        await expect(page.getByText('Die ursprüngliche Leistung bleibt unverändert.', { exact: false })).toBeVisible();
+        await dialog.getByRole('button', { name: 'Mehr zu: Was heißt „in Stammdaten speichern“?' }).click();
+        await expect(page.getByText('Beim nächsten Einfügen erscheint der neue Stand.', { exact: false })).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(dialog).toBeVisible();
 

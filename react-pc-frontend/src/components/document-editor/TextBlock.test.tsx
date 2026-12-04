@@ -146,3 +146,29 @@ describe('TextBlock Zahlungsziel-Chip', () => {
         expect(onZahlungszielChipClick).not.toHaveBeenCalled();
     });
 });
+
+describe('TextBlock Aktionsleiste', () => {
+    it('öffnet „In Stammdaten speichern“, löscht und holt aus dem Bauabschnitt', () => {
+        const onInStammdatenSpeichern = vi.fn();
+        const onRemove = vi.fn();
+        const onAuswerfen = vi.fn();
+        const onFocus = vi.fn();
+        render(<TextBlock {...props} onFocus={onFocus} onRemove={onRemove} onAuswerfen={onAuswerfen} onInStammdatenSpeichern={onInStammdatenSpeichern} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'In Stammdaten speichern' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Aus Bauabschnitt entfernen' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Textbaustein löschen' }));
+
+        expect(onInStammdatenSpeichern).toHaveBeenCalledWith('t1');
+        expect(onAuswerfen).toHaveBeenCalledTimes(1);
+        expect(onRemove).toHaveBeenCalledWith('t1');
+        expect(onFocus).not.toHaveBeenCalled();
+    });
+
+    it('zeigt bei gesperrtem Dokument keine Aktionen', () => {
+        render(<TextBlock {...props} isLocked onAuswerfen={vi.fn()} onInStammdatenSpeichern={vi.fn()} />);
+        expect(screen.queryByRole('button', { name: 'In Stammdaten speichern' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Textbaustein löschen' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Aus Bauabschnitt entfernen' })).not.toBeInTheDocument();
+    });
+});

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 import { stubbeDokumentEditorApi, oeffneDokumentEditor, BEISPIEL_DOKUMENT } from './hilfen/dokument-editor';
+import { kopfAktion } from './hilfen/kopfleiste';
 
 /**
  * Rückfragen vor Export und Versand im Dokument-Editor:
@@ -27,7 +28,7 @@ test.describe('Dokument-Editor – Rückfragen vor Export und Versand', () => {
         const buchungen = await zaehleBuchungen(page);
         await oeffneDokumentEditor(page);
 
-        await page.getByRole('button', { name: 'PDF', exact: true }).click();
+        await kopfAktion(page, 'Versenden', /PDF herunterladen/);
         await page.getByText('Standard PDF-Datei herunterladen').click();
 
         const warnung = page.getByRole('dialog', { name: 'Dokument exportieren?' });
@@ -48,7 +49,7 @@ test.describe('Dokument-Editor – Rückfragen vor Export und Versand', () => {
         }));
         await oeffneDokumentEditor(page);
 
-        await page.getByTitle('Dokument per E-Mail senden').click();
+        await kopfAktion(page, 'Versenden', /Per E-Mail senden/);
         await page.getByText('PDF-Datei als E-Mail-Anhang versenden').click();
 
         const rueckfrage = page.getByRole('dialog', { name: 'Alter Online-Link wird ungültig' });
@@ -96,7 +97,7 @@ test.describe('Dokument-Editor – Rückfragen vor Export und Versand', () => {
         await oeffneDokumentEditor(page);
 
         // 1. Mailfenster öffnen und ohne Senden schließen: nichts gebucht.
-        await page.getByTitle('Dokument per E-Mail senden').click();
+        await kopfAktion(page, 'Versenden', /Per E-Mail senden/);
         await page.getByText('PDF-Datei als E-Mail-Anhang versenden').click();
         await expect(page.getByTestId('anhang-vorschau-gesperrt')).toBeVisible();
         await expect(page.getByRole('button', { name: /PDF-Vorschau öffnen/ })).toHaveCount(0);
@@ -108,7 +109,7 @@ test.describe('Dokument-Editor – Rückfragen vor Export und Versand', () => {
         expect(ablauf).toEqual([]);
 
         // 2. Erneut öffnen und senden: erst buchen, dann PDF ablegen, dann senden.
-        await page.getByTitle('Dokument per E-Mail senden').click();
+        await kopfAktion(page, 'Versenden', /Per E-Mail senden/);
         await page.getByText('PDF-Datei als E-Mail-Anhang versenden').click();
         await page.getByPlaceholder('Name, Firma oder E-Mail eingeben').fill('max.mustermann@example.com');
         await page.getByPlaceholder('Name, Firma oder E-Mail eingeben').press('Enter');

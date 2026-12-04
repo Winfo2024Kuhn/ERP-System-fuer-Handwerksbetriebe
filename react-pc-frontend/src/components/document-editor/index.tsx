@@ -17,78 +17,23 @@ import {
     type FormBlockType
 } from '../../types';
 import { notifyDokumentChanged } from '../../lib/dokumentChannel';
-import { parseHtmlInert, sanitizeHtml } from '../../lib/htmlSanitizer';
-import {
-    DndContext,
-    DragOverlay,
-    closestCenter,
-    pointerWithin,
-    KeyboardSensor,
-    PointerSensor,
-    useSensor,
-    useSensors,
-} from '@dnd-kit/core';
-import type { DragEndEvent, DragStartEvent, CollisionDetection } from '@dnd-kit/core';
-import {
-    arrayMove,
-    SortableContext,
-    sortableKeyboardCoordinates,
-    verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
+import { parseHtmlInert } from '../../lib/htmlSanitizer';
+import { DndContext, DragOverlay } from '@dnd-kit/core';
+import { SortableContext } from '@dnd-kit/sortable';
 
+import { applyInsert, DEFAULT_ANCHOR, folgeAnker, type InsertAnchor } from './einfuegeAnker';
+import { useMehrfachEinfuegen } from '../einfuegen/useMehrfachEinfuegen';
 import type { DocBlock, DocumentEditorProps, DocumentEditorHandle, KontextDaten, TextbausteinApiDto, LeistungApiDto, ArbeitszeitartApiDto, EditorInstance } from './types';
 import {
     CLOSURE_BLOCK_ID,
     syncClosureBlock,
-    insertAtAnchor,
-    insertBeforeNachtexte,
-    insertIntoSection,
     insertBlocksBeforeClosure,
-    validateRootReorder,
     gruppiereAlsAlternativen,
     gruppenNameVergeben,
     loeseAlternativGruppeAuf,
     normalisiereAlternativGruppen,
     ohneAlternativGruppe,
 } from './blockOps';
-
-/**
- * Zielposition fuer das Einfuegen eines neuen Blocks. Wird vor dem Oeffnen
- * eines Pickers gesetzt; nach dem Insert auf den Default zurueckgesetzt.
- *  - 'between-nach': zwischen Vor- und Nachtexte (Standard fuer Header-Icons)
- *  - 'after':        direkt unterhalb des angegebenen Anker-Blocks
- *  - 'in-section':   als letztes Kind im angegebenen Bauabschnitt
- */
-type InsertAnchor =
-    | { kind: 'between-nach' }
-    | { kind: 'after'; id: string }
-    | { kind: 'in-section'; sectionId: string };
-
-const DEFAULT_ANCHOR: InsertAnchor = { kind: 'between-nach' };
-
-function applyInsert(prev: DocBlock[], block: DocBlock, anchor: InsertAnchor): DocBlock[] {
-    switch (anchor.kind) {
-        case 'between-nach':
-            return insertBeforeNachtexte(prev, block);
-        case 'after':
-            return insertAtAnchor(prev, block, anchor.id);
-        case 'in-section':
-            return insertIntoSection(prev, block, anchor.sectionId);
-    }
-}
-
-/** Anzeigename fuer den Verlauf: "Position/Textbaustein/Bauabschnitt/Trennlinie/Abschluss". */
-function blockName(block: DocBlock | undefined): string {
-    switch (block?.type) {
-        case 'TEXT': return 'Textbaustein';
-        case 'SECTION_HEADER': return 'Bauabschnitt';
-        case 'SEPARATOR': return 'Trennlinie';
-        case 'CLOSURE': return 'Abschluss';
-        case 'SERVICE':
-        default:
-            return 'Position';
-    }
-}
 
 /** Welches Feld von `DocBlock` diese Aktualisierung betrifft -- die Block-Komponenten
  *  schicken pro Aufruf immer genau eines (Task-2-Vertrag). */
@@ -137,7 +82,7 @@ import '@fontsource/open-sans/latin-400-italic.css';
 import '@fontsource/open-sans/latin-700.css';
 import '@fontsource/open-sans/latin-700-italic.css';
 import '@fontsource/montserrat/latin-600.css';
-import { blocksToHtml, calculateNetto, calculateNettoNachRabatt, extractBoldFromHtml, getAllServiceBlocks, findBlockContainer, flattenBlocksForPdf, buildPositionMap, gruppiereFuerAnzeige, computeClosureSummary, zahlungszielPlaceholderToChipHtml, chipHtmlToZahlungszielPlaceholder, berechneZahlungszielDatum, DEFAULT_ZAHLUNGSZIEL_TAGE, MIN_ZAHLUNGSZIEL_TAGE, MAX_ZAHLUNGSZIEL_TAGE, ZAHLUNGSZIEL_NACHFRAGE_AB_TAGEN, defaultsLabelKandidaten, mussAufBezugsdokumentWarten, mussAufKontextWarten, repariereLeeresBezugsdatumInStandardtext, parseBlocksAusPositionenJson, baueDokumentSignatur, weichtVonLeistungAb, anzeigeEinheitDerLeistung } from './helpers';
+import { blocksToHtml, calculateNetto, calculateNettoNachRabatt, extractBoldFromHtml, getAllServiceBlocks, flattenBlocksForPdf, buildPositionMap, gruppiereFuerAnzeige, computeClosureSummary, zahlungszielPlaceholderToChipHtml, chipHtmlToZahlungszielPlaceholder, berechneZahlungszielDatum, DEFAULT_ZAHLUNGSZIEL_TAGE, MIN_ZAHLUNGSZIEL_TAGE, MAX_ZAHLUNGSZIEL_TAGE, ZAHLUNGSZIEL_NACHFRAGE_AB_TAGEN, defaultsLabelKandidaten, mussAufBezugsdokumentWarten, mussAufKontextWarten, repariereLeeresBezugsdatumInStandardtext, parseBlocksAusPositionenJson, baueDokumentSignatur, anzeigeEinheitDerLeistung } from './helpers';
 import { schliesstEinfacheRechnungAuftragAb } from '../../lib/abrechnungsverlauf';
 import { AlternativGruppeBox } from './AlternativGruppeBox';
 import { AlternativGruppeDialog } from './AlternativGruppeDialog';
@@ -160,7 +105,14 @@ import { SummenFooter } from './SummenFooter';
 import { ZahlungszielTageEingabe } from './ZahlungszielTageEingabe';
 import { LivePreviewPanel } from './LivePreviewPanel';
 import { UnsavedChangesModal, TextbausteinPickerModal, LeistungPickerModal, StundensatzPickerModal, AddTypeDialog } from './Modals';
-import { LeistungNeuSpeichernDialog, type GewaehlterOrdner } from './LeistungNeuSpeichernDialog';
+import { LeistungStammdatenDialog } from './stammdaten/LeistungStammdatenDialog';
+import { TextbausteinStammdatenDialog } from './stammdaten/TextbausteinStammdatenDialog';
+import { useStammdatenSpeichern } from './stammdaten/useStammdatenSpeichern';
+import { ausBauabschnittHolen, blockName } from './blockVerschieben';
+import { useBlockZiehen } from './useBlockZiehen';
+import { KEINE_VERSCHIEBUNG } from './keineVerschiebung';
+import { ZiehZustandContext } from './ziehZustand';
+import { ZiehVorschau } from './ZiehVorschau';
 import { RabattDialog } from './RabattDialog';
 import { KategorieBestaetigenDialog } from './KategorieBestaetigenDialog';
 import { loesePlatzhalterAuf } from './platzhalterAufloesen';
@@ -350,8 +302,6 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     const [dokument, setDokument] = useState<AusgangsGeschaeftsDokument | null>(null);
     const [showUnsavedWarning, setShowUnsavedWarning] = useState(false);
     const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-    const [saveSuccess, setSaveSuccess] = useState(false);
-    const saveSuccessTimer = useEinmalTimer();
     // Setzt nach dem Laden den gespeicherten Stand zurueck (siehe Lade-Effekt).
     const geladenTimer = useEinmalTimer();
     const lastSavedStateRef = useRef<string>('');
@@ -409,8 +359,6 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // Picker Modal State
     const [showTextbausteinPicker, setShowTextbausteinPicker] = useState(false);
     const [showLeistungPicker, setShowLeistungPicker] = useState(false);
-    // Block-id der Position, die gerade als neue Leistung gespeichert wird (Dialog offen).
-    const [neueLeistungBlockId, setNeueLeistungBlockId] = useState<string | null>(null);
     const [showStundensatzPicker, setShowStundensatzPicker] = useState(false);
     // Vollbild-Auswahlfenster fuer Material aus den Artikel-Stammdaten.
     // Wird UNCONDITIONAL gemountet (siehe Rendering weiter unten) - der Dialog
@@ -427,6 +375,16 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // (Karte/Section) den Picker bzw. AddTypeDialog oeffnet. Header-Icons
     // resetten bewusst auf 'between-nach'.
     const pendingAnchorRef = useRef<InsertAnchor>(DEFAULT_ANCHOR);
+    const einfuegen = useMehrfachEinfuegen();
+    /** Schließt ein Auswahlfenster: Anker auf Standard, Zähler leeren. */
+    const schliesseAuswahl = (setzeOffen: (offen: boolean) => void) => {
+        pendingAnchorRef.current = DEFAULT_ANCHOR;
+        einfuegen.zuruecksetzen();
+        setzeOffen(false);
+    };
+    const schliesseTextbausteinPicker = () => schliesseAuswahl(setShowTextbausteinPicker);
+    const schliesseLeistungPicker = () => schliesseAuswahl(setShowLeistungPicker);
+    const schliesseStundensatzPicker = () => schliesseAuswahl(setShowStundensatzPicker);
 
     // Global Toolbar State
     const [activeEditor, setActiveEditor] = useState<ReturnType<typeof useEditor> | null>(null);
@@ -970,17 +928,22 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     // Reset saved-state ref so loaded data doesn't count as "unsaved".
                     // CLOSURE-Marker ausschliessen, da er per useEffect zur Laufzeit
                     // eingefuegt wird und nicht Teil der persistierten Daten ist.
+                    // Sofort setzen (vor dem Commit der geladenen States), sonst
+                    // zaehlt die Aenderungserkennung den geladenen Stand kurz als
+                    // ungespeichert. Der Nachlauf bleibt fuer State, der erst nach
+                    // dem Laden per Effekt angeglichen wird.
+                    const geladeneSignatur = baueDokumentSignatur({
+                        blocks: loadedBlocks.filter(b => b.id !== CLOSURE_BLOCK_ID && b.type !== 'CLOSURE'),
+                        datum: data.datum,
+                        betreff: data.betreff || '',
+                        dokumentTyp: data.typ,
+                        globalRabatt: loadedGlobalRabatt,
+                        balkenAnzeigen: geladenerBalken,
+                        abschlussZeilen: geladeneAbschlussZeilen,
+                    });
+                    lastSavedStateRef.current = geladeneSignatur;
                     geladenTimer.starte(() => {
-                        const persistedLoaded = loadedBlocks.filter(b => b.id !== CLOSURE_BLOCK_ID && b.type !== 'CLOSURE');
-                        lastSavedStateRef.current = baueDokumentSignatur({
-                            blocks: persistedLoaded,
-                            datum: data.datum,
-                            betreff: data.betreff || '',
-                            dokumentTyp: data.typ,
-                            globalRabatt: loadedGlobalRabatt,
-                            balkenAnzeigen: geladenerBalken,
-                            abschlussZeilen: geladeneAbschlussZeilen,
-                        });
+                        lastSavedStateRef.current = geladeneSignatur;
                         setHasUnsavedChanges(false);
                     }, 0);
 
@@ -1405,8 +1368,6 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     // Gespeicherten Stand spiegeln: wird direkt danach gebucht, stimmt
                     // der Nachdruck im gesperrten Zustand ohne Neuladen.
                     setGespeichertSchliesstAuftragAb(schliesstAuftragAbSpeichern);
-                    setSaveSuccess(true);
-                    saveSuccessTimer.starte(() => setSaveSuccess(false), 2000);
                     if (adresseUnveraendert()) setAdresseGeaendert(false);
                     // Bezugswert auf den tatsaechlich persistierten Wert setzen --
                     // auch wenn der Nutzer waehrend des Roundtrips erneut geaendert
@@ -1469,8 +1430,6 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     // Gespeicherten Stand spiegeln: wird direkt danach gebucht, stimmt
                     // der Nachdruck im gesperrten Zustand ohne Neuladen.
                     setGespeichertSchliesstAuftragAb(schliesstAuftragAbSpeichern);
-                    setSaveSuccess(true);
-                    saveSuccessTimer.starte(() => setSaveSuccess(false), 2000);
                     if (adresseUnveraendert()) setAdresseGeaendert(false);
                     // Bezugswert auf den tatsaechlich persistierten Wert setzen --
                     // auch wenn der Nutzer waehrend des Roundtrips erneut geaendert
@@ -1632,7 +1591,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
             setShowLeistungPicker(false);
             setShowStundensatzPicker(false);
             setShowAddTypeDialog(false);
-            setNeueLeistungBlockId(null);
+            einfuegen.zuruecksetzen();
         }
     }
 
@@ -1673,41 +1632,20 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // eigene [aria-modal]-Suche (die deckt nur AddTypeDialog,
     // AlternativGruppeDialog, ArtikelAuswahlDialog und den globalen
     // Bestaetigungsdialog ab).
-    // --- Als neue Leistung speichern ---
-    const leistungenNachId = useMemo(() => new Map(leistungen.map(l => [l.id, l])), [leistungen]);
-
-    /** Knopf nur, wenn die Position aus einer (noch vorhandenen) Leistung stammt und davon abweicht. */
-    const kannAlsNeueLeistungSpeichern = useCallback((b: DocBlock): boolean => {
-        if (isLocked || b.leistungId == null) return false;
-        return weichtVonLeistungAb(b, leistungenNachId.get(b.leistungId));
-    }, [isLocked, leistungenNachId]);
-
-    /** Sucht eine Position auf oberster Ebene oder in einem Bauabschnitt. */
-    const findePosition = (id: string): { block: DocBlock; sectionId?: string } | null => {
-        for (const b of blocks) {
-            if (b.id === id) return { block: b };
-            const kind = b.type === 'SECTION_HEADER' ? b.children?.find(c => c.id === id) : undefined;
-            if (kind) return { block: kind, sectionId: b.id };
-        }
-        return null;
-    };
-
-    const neueLeistungPosition = neueLeistungBlockId ? findePosition(neueLeistungBlockId) : null;
-    const neueLeistungUrsprung = neueLeistungPosition?.block.leistungId != null
-        ? leistungenNachId.get(neueLeistungPosition.block.leistungId)
-        : undefined;
-    /** Tatsaechliche Render-Bedingung des Dialogs – Grundlage fuer einDialogOffen. */
-    const neueLeistungDialogOffen = !!neueLeistungPosition && !!neueLeistungUrsprung && !isLocked;
-
-    // Verschwindet die Position (Rueckgaengig, Loeschen) oder die Ursprungs-
-    // Leistung, waehrend die Id gesetzt ist, die Id verwerfen. Sonst bliebe ein
-    // unsichtbarer "offener Dialog" haengen und spaeteres Wiederauftauchen
-    // oeffnete das Fenster ungefragt. (Zustand beim Rendern anpassen.)
-    if (neueLeistungBlockId !== null && !neueLeistungDialogOffen) setNeueLeistungBlockId(null);
-
+    // --- In Stammdaten speichern (Leistung, Textbaustein) ---
+    const stammdaten = useStammdatenSpeichern({
+        blocks, isLocked, leistungen, setLeistungen, textbausteine, setTextbausteine, aendern: verlauf.aendern,
+    });
+    // Textbausteine in Bauabschnitten nutzen dieselbe Editor-Anbindung wie auf oberster Ebene.
+    const textAnbindung = useMemo(() => ({
+        prepareContent: prepareEditorContent,
+        serializeContent: serializeEditorContent,
+        onZahlungszielChipClick: handleZahlungszielChipClick,
+        onInStammdatenSpeichern: isLocked ? undefined : stammdaten.oeffneTextbaustein,
+    }), [prepareEditorContent, serializeEditorContent, handleZahlungszielChipClick, isLocked, stammdaten.oeffneTextbaustein]);
 
     const einDialogOffenOhneVersand = showUnsavedWarning || showAddTypeDialog || showTextbausteinPicker
-        || showLeistungPicker || showStundensatzPicker || showRabattDialog || neueLeistungDialogOffen
+        || showLeistungPicker || showStundensatzPicker || showRabattDialog || stammdaten.dialogOffen
         || alternativDialogAnker !== null || pendingLeistungInsert !== null
         || materialDialogOffen || shopDialogOffen;
 
@@ -1789,214 +1727,19 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
         openAddTypeDialogAt({ kind: 'in-section', sectionId });
     }, [openAddTypeDialogAt]);
 
-    // --- DnD ---
-    const [activeDragId, setActiveDragId] = useState<string | null>(null);
-    const activeDragBlock = activeDragId ? blocks.find(b => b.id === activeDragId) ?? null : null;
-
-    const sensors = useSensors(
-        useSensor(PointerSensor, {
-            activationConstraint: {
-                distance: 8,
-            },
-        }),
-        useSensor(KeyboardSensor, {
-            coordinateGetter: sortableKeyboardCoordinates,
-        })
-    );
-
-    function handleDragStart(event: DragStartEvent) {
-        setActiveDragId(String(event.active.id));
-    }
-
-    function handleDragCancel() {
-        setActiveDragId(null);
-    }
-
-    // Custom collision detection: prioritize section drop zones over sortable items
-    const sectionAwareCollision: CollisionDetection = useCallback((args) => {
-        // First check if pointer is within a section drop zone
-        const pointerCollisions = pointerWithin(args);
-        const sectionDrops = pointerCollisions.filter(c =>
-            String(c.id).startsWith('section-drop-')
-        );
-        if (sectionDrops.length > 0) {
-            // Only allow SERVICE blocks to be dropped into sections
-            const activeId = String(args.active.id);
-            const activeBlock = blocks.find(b => b.id === activeId);
-            if (activeBlock?.type === 'SERVICE') {
-                return sectionDrops;
-            }
-        }
-        // Otherwise use closestCenter for normal reordering
-        return closestCenter(args);
-    }, [blocks]);
-
-    function handleDragEnd(event: DragEndEvent) {
-        if (isLocked) return;
-        const { active, over } = event;
-        if (!over) return;
-
-        const activeId = String(active.id);
-        const overId = String(over.id);
-
-        // CASE 1: Dropped on a section drop zone → move SERVICE into section
-        if (overId.startsWith('section-drop-')) {
-            const targetSectionId = overId.replace('section-drop-', '');
-            moveServiceToSection(activeId, targetSectionId);
-            return;
-        }
-
-        // CASE 2: Same item, no-op
-        if (activeId === overId) return;
-
-        // CASE 3: Find containers for both items
-        const activeContainer = findBlockContainer(blocks, activeId);
-        const overContainer = findBlockContainer(blocks, overId);
-
-        if (!activeContainer || !overContainer) return;
-        if (activeContainer !== overContainer) return; // Cross-container drag handled by drop zones, not by sorting overlap
-
-        // Verschieben ist eine Nutzeraktion: Stand ref-first lesen, Ergebnis
-        // (inkl. Validierung) VOR dem Schreiben ausrechnen. Ungueltig ⇒ nur
-        // Toast, kein Schritt ("Aktion, die den Stand nicht veraendert").
-        // toast.warning() bewusst AUSSERHALB eines State-Updaters (StrictMode
-        // wuerde ihn sonst doppelt zeigen).
-        const aktuelleBlocks = blocksRef.current;
-
-        if (activeContainer === 'root') {
-            // Root-level reorder mit CLOSURE-Constraint:
-            //  - Leistungen (SERVICE) und Bauabschnitte (SECTION_HEADER) muessen
-            //    vor dem CLOSURE-Block bleiben.
-            //  - CLOSURE selbst darf nicht vor die letzte Leistung/Bauabschnitt wandern.
-            //  - Textbausteine, Separatoren etc. duerfen frei umsortiert werden.
-            // Validation in blockOps.validateRootReorder (testabar mit Vitest).
-            const oldIndex = aktuelleBlocks.findIndex((item) => item.id === activeId);
-            const newIndex = aktuelleBlocks.findIndex((item) => item.id === overId);
-            if (oldIndex === -1 || newIndex === -1) return;
-            const newOrder = arrayMove(aktuelleBlocks, oldIndex, newIndex);
-
-            const validation = validateRootReorder(newOrder, activeId);
-            if (!validation.ok) {
-                if (validation.reason === 'SERVICE_AFTER_CLOSURE') {
-                    toast.warning('Leistungen und Bauabschnitte müssen vor dem Abschluss bleiben.');
-                } else {
-                    toast.warning('Der Abschluss muss nach allen Leistungen und Bauabschnitten stehen.');
-                }
-                return;
-            }
-            const bewegterBlock = aktuelleBlocks.find(b => b.id === activeId);
-            // Varianten einer Auswahl muessen nebeneinander bleiben — wurde
-            // etwas dazwischen gezogen, ruecken sie wieder zusammen.
-            const naechsteBlocks = normalisiereAlternativGruppen(newOrder);
-            verlauf.aendern({
-                bezeichnung: `${blockName(bewegterBlock)} verschoben`,
-                berechne: () => ({ blocks: naechsteBlocks }),
-                buendelSchluessel: null,
-                ziel: { blockId: activeId },
-            });
-        } else {
-            // Within a section: reorder children
-            const section = aktuelleBlocks.find(b => b.id === activeContainer);
-            const bewegterBlock = section?.children?.find(c => c.id === activeId);
-            if (!section?.children) return;
-            const oldIndex = section.children.findIndex(c => c.id === activeId);
-            const newIndex = section.children.findIndex(c => c.id === overId);
-            if (oldIndex === -1 || newIndex === -1) return;
-            const naechsteBlocks = normalisiereAlternativGruppen(aktuelleBlocks.map(b => (
-                b.id === activeContainer && b.children
-                    ? { ...b, children: arrayMove(b.children, oldIndex, newIndex) }
-                    : b
-            )));
-            verlauf.aendern({
-                bezeichnung: `${blockName(bewegterBlock)} verschoben`,
-                berechne: () => ({ blocks: naechsteBlocks }),
-                buendelSchluessel: null,
-                ziel: { blockId: activeId, sectionId: activeContainer },
-            });
-        }
-    }
-
-    /** Move a SERVICE block from wherever it is into a target section */
-    const moveServiceToSection = useCallback((serviceId: string, sectionId: string) => {
-        // Find the service block (fuer die Bezeichnung und um fruehzeitig
-        // auszusteigen, wenn es ihn gar nicht mehr gibt).
-        const aktuelleBlocks = blocksRef.current;
-        let serviceBlock: DocBlock | null = null;
-        const rootItem = aktuelleBlocks.find(b => b.id === serviceId);
-        if (rootItem && rootItem.type === 'SERVICE') {
-            serviceBlock = rootItem;
-        }
-        if (!serviceBlock) {
-            for (const b of aktuelleBlocks) {
-                if (b.type === 'SECTION_HEADER' && b.children) {
-                    const child = b.children.find(c => c.id === serviceId);
-                    if (child) {
-                        serviceBlock = child;
-                        break;
-                    }
-                }
-            }
-        }
-        if (!serviceBlock) return;
-
-        verlauf.aendern({
-            bezeichnung: 'Position in Bauabschnitt verschoben',
-            berechne: stand => {
-                // Remove from current location
-                let newBlocks = stand.blocks
-                    .filter(b => b.id !== serviceId)
-                    .map(b => {
-                        if (b.type === 'SECTION_HEADER' && b.children) {
-                            return { ...b, children: b.children.filter(c => c.id !== serviceId) };
-                        }
-                        return b;
-                    });
-
-                // Add to target section's children
-                newBlocks = newBlocks.map(b => {
-                    if (b.id === sectionId && b.type === 'SECTION_HEADER') {
-                        return { ...b, children: [...(b.children || []), serviceBlock!] };
-                    }
-                    return b;
-                });
-
-                // Container-Wechsel: die Variante verlaesst ihre Gruppe, im Ziel steht
-                // sie zunaechst allein. Beides regelt die Invariante.
-                return { blocks: normalisiereAlternativGruppen(newBlocks) };
-            },
-            buendelSchluessel: null,
-            ziel: { blockId: serviceId, sectionId },
-        });
-    }, [verlauf]);
+    // --- Ziehen und Ablegen (oberste Ebene und Bauabschnitte) ---
+    const ziehen = useBlockZiehen({ blocks, blocksRef, isLocked, aendern: verlauf.aendern, warnen: toast.warning });
 
     /** Remove a SERVICE from a section back to root level (placed right after the section) */
     const ejectChildFromSection = useCallback((sectionId: string, childId: string) => {
-        const section = blocksRef.current.find(b => b.id === sectionId);
-        const child = section?.children?.find(c => c.id === childId);
-        if (!child) return;
-
+        const child = blocksRef.current.find(b => b.id === sectionId)?.children?.find(c => c.id === childId);
+        // Gleiche Regeln wie beim Ziehen: eine Entweder-Oder-Variante bringt ihre Gruppe mit.
+        if (!child || !ausBauabschnittHolen(blocksRef.current, childId).ok) return;
         verlauf.aendern({
             bezeichnung: `${blockName(child)} aus Bauabschnitt geholt`,
             berechne: stand => {
-                // Remove from section
-                const newBlocks = stand.blocks.map(b => {
-                    if (b.id === sectionId && b.children) {
-                        return { ...b, children: b.children.filter(c => c.id !== childId) };
-                    }
-                    return b;
-                });
-
-                // Insert right after the section
-                const sectionIndex = newBlocks.findIndex(b => b.id === sectionId);
-                if (sectionIndex !== -1) {
-                    newBlocks.splice(sectionIndex + 1, 0, child);
-                } else {
-                    newBlocks.push(child);
-                }
-
-                // Die herausgeworfene Variante wechselt den Container: im Bauabschnitt
-                // bleibt evtl. nur eine zurueck, auf Root-Ebene steht sie allein.
-                return { blocks: normalisiereAlternativGruppen(newBlocks) };
+                const ergebnis = ausBauabschnittHolen(stand.blocks, childId);
+                return { blocks: ergebnis.ok ? ergebnis.blocks : stand.blocks };
             },
             buendelSchluessel: null,
             ziel: { blockId: childId },
@@ -2034,8 +1777,8 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
 
     // --- Block Actions ---
     /** Default-Bezeichnung je Typ (Wortliste) -- `bezeichnung` ueberschreibt sie (Stundensatz vs. Leistung, beide type SERVICE). */
-    const addBlock = (type: DocBlock['type'], payload?: Partial<DocBlock>, bezeichnung?: string) => {
-        if (isLocked) return;
+    const addBlock = (type: DocBlock['type'], payload?: Partial<DocBlock>, bezeichnung?: string): { id: string; anchor: InsertAnchor } | null => {
+        if (isLocked) return null;
 
         const allServices = getAllServiceBlocks(blocks);
         // Build the block – spread payload LAST so caller values win,
@@ -2080,7 +1823,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                 kategoriePfad: leistung?.kategoriePfad || `Kategorie #${newBlock.kategorieId}`,
                 anchor,
             });
-            return;
+            return { id: newBlock.id, anchor };
         }
 
         // SUBTOTAL/CLOSURE entstehen nie ueber addBlock (synthetisch bzw.
@@ -2094,6 +1837,17 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                 ? { blockId: newBlock.id, sectionId: anchor.sectionId }
                 : { blockId: newBlock.id },
         });
+        return { id: newBlock.id, anchor };
+    };
+
+    /**
+     * Nach dem Einfügen aus einem offenen Auswahlfenster: Anker weiterrücken
+     * (Klick-Reihenfolge) und am Eintrag mitzählen. Das Fenster bleibt offen.
+     */
+    const mehrfachEingefuegt = (ergebnis: { id: string; anchor: InsertAnchor } | null, schluessel: string, ansage: string) => {
+        if (!ergebnis) return;
+        pendingAnchorRef.current = folgeAnker(ergebnis.anchor, ergebnis.id);
+        einfuegen.melde(schluessel, ansage);
     };
 
     /**
@@ -2264,8 +2018,9 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     /** Remove a child from a section (delete it entirely) */
     const removeSectionChild = (sectionId: string, childId: string) => {
         if (isLocked) return;
+        const child = blocksRef.current.find(b => b.id === sectionId)?.children?.find(c => c.id === childId);
         verlauf.aendern({
-            bezeichnung: 'Position gelöscht',
+            bezeichnung: `${blockName(child)} gelöscht`,
             berechne: stand => ({
                 blocks: normalisiereAlternativGruppen(stand.blocks.map(b => (b.id === sectionId && b.children)
                     ? { ...b, children: b.children.filter(c => c.id !== childId) }
@@ -2364,35 +2119,6 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
             buendelSchluessel: null,
             ziel: null,
         });
-    };
-
-    /**
-     * Nach erfolgreichem Anlegen: neue Leistung in die Liste, Position mit ihr
-     * verknuepfen. Damit weicht nichts mehr ab und der Knopf verschwindet.
-     */
-    const alsNeueLeistungGespeichert = (neu: LeistungApiDto, ordner: GewaehlterOrdner) => {
-        const id = neueLeistungBlockId;
-        setNeueLeistungBlockId(null);
-        setLeistungen(prev => [...prev.filter(l => l.id !== neu.id), neu]);
-        if (id && !isLocked) {
-            const sectionId = findePosition(id)?.sectionId;
-            const updates: Partial<DocBlock> = { leistungId: neu.id, kategorieId: ordner.id };
-            verlauf.aendern({
-                bezeichnung: 'Als neue Leistung gespeichert',
-                berechne: stand => ({
-                    blocks: stand.blocks.map(b => {
-                        if (b.id === id) return { ...b, ...updates };
-                        if (b.type === 'SECTION_HEADER' && b.children?.some(c => c.id === id)) {
-                            return { ...b, children: b.children.map(c => c.id === id ? { ...c, ...updates } : c) };
-                        }
-                        return b;
-                    }),
-                }),
-                buendelSchluessel: null,
-                ziel: sectionId ? { blockId: id, sectionId } : { blockId: id },
-            });
-        }
-        toast.success(`Neue Leistung „${neu.name}“ im Ordner „${ordner.pfad}“ gespeichert`);
     };
 
     /** Dokument buchen und State sofort aktualisieren (GoBD); liefert den gebuchten Stand oder null bei Fehler. */
@@ -2918,8 +2644,9 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     onGruppeUmbenennen={gruppeUmbenennen}
                     onGruppeAufloesen={gruppeAufloesen}
                     verlaufsModus
-                    kannAlsNeueLeistungSpeichern={kannAlsNeueLeistungSpeichern}
-                    onAlsNeueLeistungSpeichern={setNeueLeistungBlockId}
+                    kannLeistungInStammdatenSpeichern={stammdaten.kannLeistungSpeichern}
+                    onLeistungInStammdatenSpeichern={stammdaten.oeffneLeistung}
+                    textAnbindung={textAnbindung}
                 />
             )}
             {block.type === 'TEXT' && (
@@ -2937,6 +2664,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     serializeContent={serializeEditorContent}
                     onZahlungszielChipClick={handleZahlungszielChipClick}
                     onAddBelow={handleAddBelow}
+                    onInStammdatenSpeichern={isLocked ? undefined : stammdaten.oeffneTextbaustein}
                     verlaufsModus
                 />
             )}
@@ -2956,8 +2684,8 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     onEditorFocus={markiereEditorFokussiert}
                     onAddBelow={handleAddBelow}
                     verlaufsModus
-                    kannAlsNeueLeistungSpeichern={kannAlsNeueLeistungSpeichern(block)}
-                    onAlsNeueLeistungSpeichern={setNeueLeistungBlockId}
+                    kannInStammdatenSpeichern={stammdaten.kannLeistungSpeichern(block)}
+                    onInStammdatenSpeichern={stammdaten.oeffneLeistung}
                 />
             )}
             {block.type === 'CLOSURE' && closureSummary.gesamtNetto > 0 && (
@@ -3094,9 +2822,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                 isLocked={isLocked}
                 istGebucht={istGebuchteRechnung}
                 saving={saving}
-                saveSuccess={saveSuccess}
                 hasUnsavedChanges={hasUnsavedChanges}
-                previewLoading={previewLoading}
                 dokument={dokument}
                 emailLoading={versand.email.laedt}
                 onClose={handleClose}
@@ -3159,7 +2885,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
 
                     {/* Content Editor - scrollable */}
                     <div className="flex-1 overflow-y-auto">
-                        <div className="mx-auto px-4 py-4 space-y-2.5 max-w-4xl">
+                        <div className="mx-auto pl-10 pr-4 py-4 space-y-2.5 max-w-4xl">{/* links Platz für die Griffe zum Verschieben */}
                             {/* Rechnungsadresse – editierbar pro Dokument */}
                             <RechnungsadresseBlock
                                 value={kontextDaten.rechnungsadresse || ''}
@@ -3181,16 +2907,16 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                             />
 
                             {/* Blocks */}
+                            <ZiehZustandContext.Provider value={ziehen.zustand}>
                             <DndContext
-                                sensors={sensors}
-                                collisionDetection={sectionAwareCollision}
-                                onDragStart={handleDragStart}
-                                onDragEnd={(event) => { handleDragEnd(event); setActiveDragId(null); }}
-                                onDragCancel={handleDragCancel}
+                                sensors={ziehen.sensors}
+                                collisionDetection={ziehen.kollision}
+                                accessibility={ziehen.accessibility}
+                                {...ziehen.handler}
                             >
                                 <SortableContext
                                     items={blocks.map(b => b.id)}
-                                    strategy={verticalListSortingStrategy}
+                                    strategy={KEINE_VERSCHIEBUNG}
                                 >
                                     {gruppiereFuerAnzeige(blocks).map(eintrag => (
                                         eintrag.art === 'gruppe' ? (
@@ -3206,53 +2932,11 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                                         ) : renderRootBlock(eintrag.block)
                                     ))}
                                 </SortableContext>
-                                <DragOverlay dropAnimation={{
-                                    duration: 200,
-                                    easing: 'cubic-bezier(0.25, 1, 0.5, 1)',
-                                }}>
-                                    {activeDragBlock ? (
-                                        <SortableBlock block={activeDragBlock} isLocked={isLocked} isDragOverlay>
-                                            {activeDragBlock.type === 'SEPARATOR' && (
-                                                <SeparatorBlock
-                                                    blockId={activeDragBlock.id}
-                                                    isLocked={true}
-                                                    onRemove={() => {}}
-                                                />
-                                            )}
-                                            {activeDragBlock.type === 'SECTION_HEADER' && (
-                                                <div className="bg-slate-800 px-4 py-3 rounded-lg">
-                                                    <span className="text-white text-sm font-bold">
-                                                        Bauabschnitt: {activeDragBlock.sectionLabel || 'Ohne Bezeichnung'}
-                                                    </span>
-                                                    {activeDragBlock.children && activeDragBlock.children.length > 0 && (
-                                                        <span className="text-slate-400 text-xs ml-2">
-                                                            ({activeDragBlock.children.length} Pos.)
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            )}
-                                            {activeDragBlock.type === 'TEXT' && (
-                                                <div className="bg-white rounded-lg border border-slate-200 p-3">
-                                                    <div className="text-[10px] font-semibold text-rose-400 uppercase tracking-wider mb-1">Textbaustein</div>
-                                                    <div className="text-xs text-slate-600 line-clamp-2 rich-text-einheitlich" dangerouslySetInnerHTML={{ __html: sanitizeHtml(activeDragBlock.content) }} />
-                                                </div>
-                                            )}
-                                            {activeDragBlock.type === 'SERVICE' && (
-                                                <div className="bg-white rounded-lg border border-slate-200 p-3">
-                                                    <div className="text-[10px] font-semibold text-emerald-500 uppercase tracking-wider mb-1">Leistung</div>
-                                                    <div className="text-sm font-medium text-slate-800 line-clamp-1">{activeDragBlock.title || 'Ohne Titel'}</div>
-                                                </div>
-                                            )}
-                                            {activeDragBlock.type === 'CLOSURE' && (
-                                                <div className="bg-slate-50 rounded-lg border border-slate-200 p-3">
-                                                    <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Abschluss</div>
-                                                    <div className="text-sm font-medium text-slate-800 line-clamp-1">Zwischensumme &amp; Schluss</div>
-                                                </div>
-                                            )}
-                                        </SortableBlock>
-                                    ) : null}
+                                <DragOverlay dropAnimation={null}>
+                                    {ziehen.aktivBlock ? <ZiehVorschau block={ziehen.aktivBlock} /> : null}
                                 </DragOverlay>
                             </DndContext>
+                            </ZiehZustandContext.Provider>
 
                             {/* CLOSURE wird inline im map oben gerendert (Block-Type 'CLOSURE'),
                                 eingefuegt durch den CLOSURE-Sync useEffect. */}
@@ -3264,7 +2948,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                                         <Plus className="w-7 h-7 text-slate-300" />
                                     </div>
                                     <p className="text-sm font-medium text-slate-500">
-                                        Nutzen Sie die Buttons oben um Textbausteine, Leistungen oder Stundensätze hinzuzufügen
+                                        Über „Einfügen“ oben Leistungen, Textbausteine oder Stundensätze hinzufügen
                                     </p>
                                     <p className="text-xs text-slate-400 mt-1">
                                         oder importieren Sie Positionen über GAEB
@@ -3380,17 +3064,15 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                         const htmlContent = tb.html || tb.beschreibung || '';
                         // Zahlungsziel-Platzhalter bleiben erhalten → geschuetzter Chip im Editor.
                         const resolvedContent = replacePlaceholders(htmlContent, true, true);
-                        addBlock('TEXT', {
+                        mehrfachEingefuegt(addBlock('TEXT', {
                             content: resolvedContent,
                             fett: extractBoldFromHtml(resolvedContent) || extractBoldFromHtml(htmlContent),
-                        });
-                        setShowTextbausteinPicker(false);
-                        toast.success(`Textbaustein „${tb.name}“ eingefügt`);
+                            // Verknüpfung für „In Stammdaten speichern“ (ändern statt nur neu anlegen).
+                            textbausteinId: tb.id,
+                        }), String(tb.id), `Textbaustein „${tb.name}“ eingefügt`);
                     }}
-                    onClose={() => {
-                        pendingAnchorRef.current = DEFAULT_ANCHOR;
-                        setShowTextbausteinPicker(false);
-                    }}
+                    onClose={schliesseTextbausteinPicker}
+                    mehrfach={{ ...einfuegen, onFertig: schliesseTextbausteinPicker }}
                 />
             )}
             {showLeistungPicker && (
@@ -3398,8 +3080,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     leistungen={leistungen}
                     onSelect={(l) => {
                         const descHtml = l.description || '';
-                        const hasKategorie = l.folderId != null && projektId != null;
-                        addBlock('SERVICE', {
+                        mehrfachEingefuegt(addBlock('SERVICE', {
                             title: l.name,
                             description: descHtml,
                             quantity: 1,
@@ -3408,24 +3089,24 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                             fett: extractBoldFromHtml(descHtml),
                             leistungId: l.id,
                             kategorieId: l.folderId ?? undefined,
-                        }, 'Leistung eingefügt');
-                        setShowLeistungPicker(false);
-                        if (!hasKategorie) {
-                            toast.success(`Leistung „${l.name}“ eingefügt`);
-                        }
+                        }, 'Leistung eingefügt'), String(l.id), `Leistung „${l.name}“ eingefügt`);
                     }}
-                    onClose={() => {
-                        pendingAnchorRef.current = DEFAULT_ANCHOR;
-                        setShowLeistungPicker(false);
-                    }}
+                    onClose={schliesseLeistungPicker}
+                    mehrfach={{ ...einfuegen, onFertig: schliesseLeistungPicker }}
                 />
             )}
-            {neueLeistungDialogOffen && neueLeistungPosition && neueLeistungUrsprung && (
-                <LeistungNeuSpeichernDialog
-                    block={neueLeistungPosition.block}
-                    ursprungsLeistung={neueLeistungUrsprung}
-                    onGespeichert={alsNeueLeistungGespeichert}
-                    onClose={() => setNeueLeistungBlockId(null)}
+            {stammdaten.leistungDialog && (
+                <LeistungStammdatenDialog
+                    block={stammdaten.leistungDialog.block}
+                    ursprungsLeistung={stammdaten.leistungDialog.ursprung}
+                    onGespeichert={stammdaten.leistungDialog.onGespeichert}
+                    onClose={stammdaten.leistungDialog.onClose}
+                />
+            )}
+            {stammdaten.textbausteinDialog && (
+                <TextbausteinStammdatenDialog
+                    {...stammdaten.textbausteinDialog}
+                    dokumentart={dokumentTypLabel}
                 />
             )}
             {showStundensatzPicker && (
@@ -3433,21 +3114,17 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     arbeitszeitarten={arbeitszeitarten}
                     onSelect={(az) => {
                         const descHtml = az.beschreibung || '';
-                        addBlock('SERVICE', {
+                        mehrfachEingefuegt(addBlock('SERVICE', {
                             title: az.bezeichnung,
                             description: descHtml,
                             quantity: 1,
                             unit: 'h',
                             price: az.stundensatz,
                             fett: extractBoldFromHtml(descHtml),
-                        }, 'Stundensatz eingefügt');
-                        setShowStundensatzPicker(false);
-                        toast.success(`Stundensatz „${az.bezeichnung}“ eingefügt`);
+                        }, 'Stundensatz eingefügt'), String(az.id), `Stundensatz „${az.bezeichnung}“ eingefügt`);
                     }}
-                    onClose={() => {
-                        pendingAnchorRef.current = DEFAULT_ANCHOR;
-                        setShowStundensatzPicker(false);
-                    }}
+                    onClose={schliesseStundensatzPicker}
+                    mehrfach={{ ...einfuegen, onFertig: schliesseStundensatzPicker }}
                 />
             )}
             {showRabattDialog && (
