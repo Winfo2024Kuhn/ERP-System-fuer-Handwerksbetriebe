@@ -11,6 +11,8 @@ export interface ConfirmOptions {
     confirmLabel?: string;
     cancelLabel?: string;
     variant?: ConfirmVariant;
+    /** Welcher Knopf beim Öffnen den Fokus hat. „abbrechen“ für Rückfragen, bei denen Enter nichts überschreiben soll. */
+    standardFokus?: 'bestaetigen' | 'abbrechen';
 }
 
 interface ConfirmDialogState extends ConfirmOptions {
@@ -133,7 +135,8 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                         onClick={handleCancel}
                     />
                     {/* Dialog */}
-                    <div className="fixed inset-0 z-[10001] flex items-center justify-center p-4">
+                    {/* z-index zusätzlich inline: die Fokusführung der Dialoge (obersteModaleEbene) liest ihn per getComputedStyle. */}
+                    <div className="fixed inset-0 z-[10001] flex items-center justify-center p-4" style={{ zIndex: 10001 }}>
                         <div
                             role="dialog"
                             aria-modal="true"
@@ -158,13 +161,14 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                                 <div className="flex gap-3 w-full mt-2">
                                     <button
                                         onClick={handleCancel}
+                                        autoFocus={dialog.standardFokus === 'abbrechen'}
                                         className="flex-1 px-4 py-2.5 text-sm font-medium rounded-xl border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-300"
                                     >
                                         {dialog.cancelLabel || 'Abbrechen'}
                                     </button>
                                     <button
                                         onClick={handleConfirm}
-                                        autoFocus
+                                        autoFocus={dialog.standardFokus !== 'abbrechen'}
                                         className={`flex-1 px-4 py-2.5 text-sm font-medium rounded-xl transition-colors focus:outline-none focus:ring-2 ${confirmBtnMap[variant]}`}
                                     >
                                         {dialog.confirmLabel || 'Bestätigen'}

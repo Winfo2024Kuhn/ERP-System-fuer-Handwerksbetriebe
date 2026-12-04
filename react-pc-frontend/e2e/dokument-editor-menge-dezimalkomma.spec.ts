@@ -2,6 +2,7 @@ import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 import { stubbeDokumentEditorApi, oeffneDokumentEditor } from './hilfen/dokument-editor';
+import { einfuegenUndFertig } from './hilfen/kopfleiste';
 
 /**
  * End-to-End-Spec: Menge und Einzelpreis einer Position nehmen Werte unter 1
@@ -37,8 +38,7 @@ test.describe('Dokument-Editor – Menge und Einzelpreis mit Dezimalkomma', () =
         await stubbeLeistungen(page);
         await oeffneDokumentEditor(page);
 
-        await page.getByRole('button', { name: 'Leistung', exact: true }).click();
-        await page.getByRole('button', { name: /Geländer montieren/ }).click();
+        await einfuegenUndFertig(page, 'Leistung', /Geländer montieren/);
         await page.getByRole('button', { name: 'Aufklappen' }).click();
 
         const menge = page.getByRole('textbox', { name: 'Menge' });

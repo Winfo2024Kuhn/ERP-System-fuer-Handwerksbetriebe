@@ -87,6 +87,19 @@ describe('ConfirmDialog', () => {
         expect(document.getElementById('result')!.textContent).toBe('confirmed');
     });
 
+    it('standardFokus „abbrechen“: der sichere Weg hat den Fokus, Enter bricht ab', async () => {
+        const user = userEvent.setup();
+        render(
+            <ConfirmProvider>
+                <TestComponentMitOptionen optionen={{ message: 'Überschreiben?', confirmLabel: 'Trotzdem überschreiben', variant: 'warning', standardFokus: 'abbrechen' }} />
+            </ConfirmProvider>
+        );
+        await user.click(screen.getByText('Auslösen'));
+        expect(screen.getByRole('button', { name: 'Abbrechen' })).toHaveFocus();
+        await user.keyboard('{Enter}');
+        expect(document.getElementById('result')!.textContent).toBe('cancelled');
+    });
+
     it('gibt false zurück bei Abbrechen', async () => {
         const user = userEvent.setup();
         render(

@@ -23,14 +23,14 @@ describe('EditorVerlaufKnopf', () => {
     it('speichert vorher und öffnet dann den Verlauf', async () => {
         const vorOeffnen = vi.fn().mockResolvedValue(undefined);
         zeige(vorOeffnen);
-        await userEvent.click(screen.getByRole('button', { name: 'Verlauf' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Verlauf und Stände' }));
         expect(vorOeffnen).toHaveBeenCalled();
         expect(await screen.findByRole('dialog', { name: /Verlauf/ })).toBeInTheDocument();
     });
 
     it('meldet, wenn das Speichern vorher scheitert, und öffnet den Verlauf trotzdem', async () => {
         zeige(vi.fn().mockRejectedValue(new Error('weg')));
-        await userEvent.click(screen.getByRole('button', { name: 'Verlauf' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Verlauf und Stände' }));
         expect(await screen.findByText('Ihre letzten Änderungen konnten nicht gespeichert werden. Der Verlauf zeigt den zuletzt gespeicherten Inhalt.')).toBeInTheDocument();
         expect(await screen.findByRole('dialog', { name: /Verlauf/ })).toBeInTheDocument();
     });

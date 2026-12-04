@@ -5,6 +5,10 @@ import type { LeistungApiDto, ArbeitszeitartApiDto } from './types';
 import type { ProduktkategorieDto } from '../../types';
 import { cn } from '../../lib/utils';
 import { htmlZuEinzeiler, stripHtmlTags, unescapeHtmlEntities } from '../../lib/htmlSanitizer';
+import { EinfuegenFuss } from '../einfuegen/EinfuegenFuss';
+import { EingefuegtMarke } from '../einfuegen/EingefuegtMarke';
+import { istErsterKlick, type MehrfachEinfuegenStand } from '../einfuegen/useMehrfachEinfuegen';
+import { useEscapeSchliessen } from '../einfuegen/useEscapeSchliessen';
 
 // Re-export des ausgelagerten TextbausteinPickerModal fuer Rueckwaertskompatibilitaet
 export { TextbausteinPickerModal } from '../textbaustein/TextbausteinPickerModal';
@@ -203,12 +207,16 @@ function PickerModal({
     icon,
     children,
     onClose,
+    fuss,
 }: {
     title: string;
     icon: React.ReactNode;
     children: React.ReactNode;
     onClose: () => void;
+    /** Fußleiste, z. B. „3 eingefügt“ und „Fertig“. */
+    fuss?: React.ReactNode;
 }) {
+    useEscapeSchliessen(onClose);
     return (
         <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm flex items-center justify-center">
             <div
@@ -224,6 +232,8 @@ function PickerModal({
                         <h3 className="text-base font-bold text-slate-900">{title}</h3>
                     </div>
                     <button
+                        type="button"
+                        aria-label="Schließen"
                         onClick={onClose}
                         className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors"
                     >
@@ -232,12 +242,13 @@ function PickerModal({
                 </div>
                 {/* Content */}
                 {children}
+                {fuss}
             </div>
         </div>
     );
 }
 
-// ─── Kategorie-Baum (Leistungspicker + "Als neue Leistung speichern") ──────
+// ─── Kategorie-Baum (Leistungspicker + "In Stammdaten speichern") ──────────
 
 export interface KategorieNode {
     id: number;
@@ -426,10 +437,13 @@ export function LeistungPickerModal({
     leistungen,
     onSelect,
     onClose,
+    mehrfach,
 }: {
     leistungen: LeistungApiDto[];
     onSelect: (l: LeistungApiDto) => void;
     onClose: () => void;
+    /** Gesetzt: das Fenster bleibt nach dem Einfügen offen, zählt mit und hat „Fertig“. */
+    mehrfach?: MehrfachEinfuegenStand;
 }) {
     const [search, setSearch] = useState('');
     const [rootKategorien, setRootKategorien] = useState<KategorieNode[]>([]);
@@ -437,12 +451,7 @@ export function LeistungPickerModal({
     const [selectedKategorieId, setSelectedKategorieId] = useState<number | null>(null);
     const [ladeKategorien, setLadeKategorien] = useState(true);
 
-    // Escape zum Schließen
-    useEffect(() => {
-        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [onClose]);
+    useEscapeSchliessen(onClose);
 
     // Root-Kategorien laden
     useEffect(() => {
@@ -657,7 +666,7 @@ export function LeistungPickerModal({
                             <button
                                 key={l.id}
                                 type="button"
-                                onClick={() => onSelect(l)}
+                                onClick={(e) => { if (mehrfach && !istErsterKlick(e)) return; onSelect(l); }}
                                 onMouseEnter={(e) => setHoveredLeistung({ id: l.id, rect: e.currentTarget.getBoundingClientRect() })}
                                 onMouseLeave={() => setHoveredLeistung(null)}
                                 className="w-full group p-3 text-left bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 rounded-xl transition-all duration-150"
@@ -676,6 +685,7 @@ export function LeistungPickerModal({
                                             <span className="text-[10px] text-rose-400 block mt-0.5">{l.kategoriePfad}</span>
                                         )}
                                     </div>
+                                    {mehrfach && <EingefuegtMarke anzahl={mehrfach.anzahlVon(String(l.id))} />}
                                     <span className="text-xs font-semibold text-slate-500 bg-slate-100 group-hover:bg-rose-100 group-hover:text-rose-600 px-2 py-1 rounded-lg flex-shrink-0 transition-colors whitespace-nowrap">
                                         {l.price?.toFixed(2)} €
                                     </span>
@@ -684,6 +694,7 @@ export function LeistungPickerModal({
                         ))}
                     </div>
                 </div>
+                {mehrfach && <EinfuegenFuss anzahl={mehrfach.gesamt} ansage={mehrfach.ansage} onFertig={mehrfach.onFertig} />}
                 <HoverPreview text={hoveredLeistungText} visible={hoveredLeistung !== null} anchorRect={hoveredLeistung?.rect ?? null} />
             </div>
         </div>
@@ -695,10 +706,13 @@ export function StundensatzPickerModal({
     arbeitszeitarten,
     onSelect,
     onClose,
+    mehrfach,
 }: {
     arbeitszeitarten: ArbeitszeitartApiDto[];
     onSelect: (az: ArbeitszeitartApiDto) => void;
     onClose: () => void;
+    /** Gesetzt: das Fenster bleibt nach dem Einfügen offen, zählt mit und hat „Fertig“. */
+    mehrfach?: MehrfachEinfuegenStand;
 }) {
     const [search, setSearch] = useState('');
 
@@ -711,7 +725,12 @@ export function StundensatzPickerModal({
     }, [arbeitszeitarten, search]);
 
     return (
-        <PickerModal title="Stundensatz einfügen" icon={<Clock className="w-4 h-4 text-rose-600" />} onClose={onClose}>
+        <PickerModal
+            title="Stundensatz einfügen"
+            icon={<Clock className="w-4 h-4 text-rose-600" />}
+            onClose={onClose}
+            fuss={mehrfach && <EinfuegenFuss anzahl={mehrfach.gesamt} ansage={mehrfach.ansage} onFertig={mehrfach.onFertig} />}
+        >
             {/* Search */}
             <div className="px-5 pt-3 pb-2 flex-shrink-0">
                 <div className="relative">
@@ -736,7 +755,8 @@ export function StundensatzPickerModal({
                 ) : filtered.map(az => (
                     <button
                         key={az.id}
-                        onClick={() => onSelect(az)}
+                        type="button"
+                        onClick={(e) => { if (mehrfach && !istErsterKlick(e)) return; onSelect(az); }}
                         className="w-full group p-3 text-left bg-white hover:bg-rose-50 border border-slate-150 hover:border-rose-200 rounded-xl transition-all duration-150"
                     >
                         <div className="flex items-center justify-between gap-3">
@@ -750,6 +770,7 @@ export function StundensatzPickerModal({
                                     </span>
                                 )}
                             </div>
+                            {mehrfach && <EingefuegtMarke anzahl={mehrfach.anzahlVon(String(az.id))} />}
                             <span className="text-xs font-semibold text-slate-500 bg-slate-100 group-hover:bg-rose-100 group-hover:text-rose-600 px-2 py-1 rounded-lg flex-shrink-0 transition-colors">
                                 {az.stundensatz?.toFixed(2)} €/h
                             </span>

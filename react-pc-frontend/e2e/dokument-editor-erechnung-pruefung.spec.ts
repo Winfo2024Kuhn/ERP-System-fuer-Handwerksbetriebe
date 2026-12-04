@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 import { stubbeDokumentEditorApi, oeffneDokumentEditor, BEISPIEL_DOKUMENT } from './hilfen/dokument-editor';
+import { kopfAktion } from './hilfen/kopfleiste';
 
 /**
  * End-to-End-Probe fuer die Firmendaten-Pruefung vor dem E-Rechnung-Export.
@@ -55,7 +56,7 @@ async function stubbeERechnungExport(page: Page, pruefung: 'ok' | 'unvollstaendi
 }
 
 async function waehleERechnungImExport(page: Page) {
-    await page.getByRole('button', { name: 'PDF', exact: true }).click();
+    await kopfAktion(page, 'Versenden', /PDF herunterladen/);
     await page.getByRole('button', { name: /ZUGFeRD PDF/ }).click();
     // Die Rechnung wird beim Export gebucht: erst nach der Warnung geht es weiter.
     await page.getByRole('dialog', { name: 'Dokument exportieren?' })

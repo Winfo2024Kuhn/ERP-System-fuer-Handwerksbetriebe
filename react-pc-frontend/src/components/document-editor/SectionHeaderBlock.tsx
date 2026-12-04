@@ -1,14 +1,28 @@
 import { useState } from 'react';
-import { Trash2, FolderOpen, ChevronDown, ChevronUp, ArrowUpFromLine, FileText, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useDroppable } from '@dnd-kit/core';
-import { Button } from '../ui/button';
+import { SortableContext } from '@dnd-kit/sortable';
 import { cn } from '../../lib/utils';
-import { sanitizeHtml } from '../../lib/htmlSanitizer';
 import { ServiceBlock } from './ServiceBlock';
+import { TextBlock } from './TextBlock';
+import { SortableBlock } from './SortableBlock';
 import { AlternativGruppeBox } from './AlternativGruppeBox';
+import { BauabschnittKopf } from './BauabschnittKopf';
+import { inhaltKurz } from './bauabschnittInhalt';
+import { abschnittsAbwurfId } from './blockVerschieben';
+import { KEINE_VERSCHIEBUNG } from './keineVerschiebung';
+import { useZiehZustand } from './ziehZustand';
 import { calculateSectionSubtotal, formatCurrency, gruppiereFuerAnzeige } from './helpers';
 import type { TiptapAenderungsArt } from '../tiptapVerlauf';
 import type { DocBlock, EditorInstance } from './types';
+
+/** Was ein Textbaustein im Bauabschnitt vom Editor braucht (wie auf oberster Ebene). */
+export interface TextAnbindung {
+    prepareContent: (text: string) => string;
+    serializeContent: (html: string) => string;
+    onZahlungszielChipClick?: (anchor: DOMRect) => void;
+    onInStammdatenSpeichern?: (id: string) => void;
+}
 
 interface SectionHeaderBlockProps {
     block: DocBlock;
@@ -39,10 +53,12 @@ interface SectionHeaderBlockProps {
     onGruppeAufloesen?: (name: string) => void;
     /** Standard false. Siehe TiptapEditorProps.verlaufsModus. */
     verlaufsModus?: boolean;
-    /** Ob eine Leistung des Bauabschnitts als neue Leistung gespeichert werden kann (siehe ServiceBlock). */
-    kannAlsNeueLeistungSpeichern?: (child: DocBlock) => boolean;
-    /** Oeffnet den Dialog „Als neue Leistung speichern“ fuer eine Leistung des Bauabschnitts. */
-    onAlsNeueLeistungSpeichern?: (childId: string) => void;
+    /** Ob eine Leistung des Bauabschnitts in die Stammdaten gespeichert werden kann (siehe ServiceBlock). */
+    kannLeistungInStammdatenSpeichern?: (child: DocBlock) => boolean;
+    /** Oeffnet den Dialog „In Stammdaten speichern“ fuer eine Leistung des Bauabschnitts. */
+    onLeistungInStammdatenSpeichern?: (childId: string) => void;
+    /** Textbausteine im Bauabschnitt: ohne diese Angabe nur lesbar. */
+    textAnbindung?: TextAnbindung;
 }
 
 export function SectionHeaderBlock({
@@ -67,203 +83,113 @@ export function SectionHeaderBlock({
     onGruppeUmbenennen,
     onGruppeAufloesen,
     verlaufsModus,
-    kannAlsNeueLeistungSpeichern,
-    onAlsNeueLeistungSpeichern,
+    kannLeistungInStammdatenSpeichern,
+    onLeistungInStammdatenSpeichern,
+    textAnbindung,
 }: SectionHeaderBlockProps) {
-    const [editing, setEditing] = useState(false);
-    const [localLabel, setLocalLabel] = useState(block.sectionLabel || '');
     // Beim Oeffnen ist jeder Bauabschnitt zu — bei 20 Positionen ist die
     // Uebersicht sonst weg. Reine Ansichtssache, wird nicht persistiert.
     const [collapsed, setCollapsed] = useState(true);
 
-    const { setNodeRef, isOver } = useDroppable({
-        id: `section-drop-${block.id}`,
-    });
+    const { setNodeRef } = useDroppable({ id: abschnittsAbwurfId(block.id) });
+    const zieh = useZiehZustand();
+    // Hervorheben, wenn die gezogene Karte in diesem Abschnitt landen würde.
+    const isOver = zieh.aktivId !== null && zieh.zielBehaelter === block.id;
 
     const children = block.children || [];
     const subtotal = calculateSectionSubtotal(block);
 
-    const handleBlur = () => {
-        setEditing(false);
-        if (localLabel !== block.sectionLabel) {
-            onUpdate(block.id, { sectionLabel: localLabel });
-        }
-    };
-
-    const handleKeyDown = (e: React.KeyboardEvent) => {
-        if (e.key === 'Enter') {
-            (e.target as HTMLInputElement).blur();
-        }
-    };
-
     /**
-     * Rendert ein Kind des Bauabschnitts. Ausgelagert, weil eine Leistung
-     * entweder direkt in der Liste steht oder — als Variante einer Auswahl —
-     * innerhalb der AlternativGruppeBox.
+     * Rendert ein Kind des Bauabschnitts (Leistung oder Textbaustein) mit
+     * eigenem Griff. Ausgelagert, weil eine Leistung entweder direkt in der
+     * Liste steht oder — als Variante einer Auswahl — in der AlternativGruppeBox.
      */
-    const renderChild = (child: DocBlock) => (
-        <div key={child.id} className="relative group/child group/card" data-block-id={child.id}>
-            {child.type === 'TEXT' ? (
-                /* Inline TEXT (Remark) block within section */
-                <>
-                <div className="bg-white rounded-lg border border-slate-200 p-3">
-                    <div className="flex items-center gap-2 mb-1">
-                        <FileText className="w-3 h-3 text-slate-400" />
-                        <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Hinweis</span>
-                    </div>
-                    <div
-                        className="text-xs text-slate-600 leading-relaxed prose prose-xs max-w-none rich-text-einheitlich"
-                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(child.content) }}
+    const renderChild = (child: DocBlock) => {
+        const auswerfen = isLocked ? undefined : () => onEjectChild(block.id, child.id);
+        return (
+            <SortableBlock key={child.id} block={child} isLocked={isLocked} griff="innen">
+                {child.type === 'TEXT' ? (
+                    <TextBlock
+                        block={child}
+                        isLocked={isLocked || !textAnbindung}
+                        isActive={activeEditorId === child.id}
+                        editorRefs={editorRefs}
+                        onEditorReady={(key, editor) => { editorRefs.current[key] = editor; }}
+                        onUpdate={(id, updates, art) => onUpdateChild(block.id, id, updates, art)}
+                        onRemove={(id) => onRemoveChild(block.id, id)}
+                        onFocus={onFocus}
+                        onEditorFocus={onEditorFocus}
+                        prepareContent={textAnbindung?.prepareContent ?? (t => t)}
+                        serializeContent={textAnbindung?.serializeContent ?? (h => h)}
+                        onZahlungszielChipClick={textAnbindung?.onZahlungszielChipClick}
+                        onAddBelow={onAddBelow}
+                        verlaufsModus={verlaufsModus}
+                        onInStammdatenSpeichern={textAnbindung?.onInStammdatenSpeichern}
+                        onAuswerfen={auswerfen}
                     />
-                </div>
-                {!isLocked && onAddBelow && (
-                    <div className="flex justify-center -mt-1 mb-1 opacity-0 group-hover/card:opacity-100 transition-opacity">
-                        <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); onAddBelow(child.id); }}
-                            title="Direkt darunter einfügen"
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-dashed border-rose-300 bg-white text-rose-600 text-[11px] font-medium hover:bg-rose-50 hover:border-rose-500 hover:shadow-sm transition-all"
-                        >
-                            <Plus className="w-3 h-3" />
-                            Hier einfügen
-                        </button>
-                    </div>
+                ) : (
+                    <ServiceBlock
+                        block={child}
+                        positionNumber={getPositionString(child)}
+                        isLocked={isLocked}
+                        isActive={activeEditorId === child.id}
+                        editorRefs={editorRefs}
+                        onEditorReady={(key, editor) => { editorRefs.current[key] = editor; }}
+                        onUpdate={(id, updates, art) => onUpdateChild(block.id, id, updates, art)}
+                        onRemove={(id) => onRemoveChild(block.id, id)}
+                        onModusWechsel={(id, modus) => onChildModusWechsel(block.id, id, modus)}
+                        onAlternativOeffnen={onAlternativOeffnen}
+                        onFocus={onFocus}
+                        onEditorFocus={onEditorFocus}
+                        onAddBelow={onAddBelow}
+                        verlaufsModus={verlaufsModus}
+                        kannInStammdatenSpeichern={kannLeistungInStammdatenSpeichern?.(child) ?? false}
+                        onInStammdatenSpeichern={onLeistungInStammdatenSpeichern}
+                        onAuswerfen={auswerfen}
+                    />
                 )}
-                </>
-            ) : (
-                <ServiceBlock
-                    block={child}
-                    positionNumber={getPositionString(child)}
-                    isLocked={isLocked}
-                    isActive={activeEditorId === child.id}
-                    editorRefs={editorRefs}
-                    onEditorReady={(key, editor) => { editorRefs.current[key] = editor; }}
-                    onUpdate={(id, updates, art) => onUpdateChild(block.id, id, updates, art)}
-                    onRemove={(id) => onRemoveChild(block.id, id)}
-                    onModusWechsel={(id, modus) => onChildModusWechsel(block.id, id, modus)}
-                    onAlternativOeffnen={onAlternativOeffnen}
-                    onFocus={onFocus}
-                    onEditorFocus={onEditorFocus}
-                    onAddBelow={onAddBelow}
-                    verlaufsModus={verlaufsModus}
-                    kannAlsNeueLeistungSpeichern={kannAlsNeueLeistungSpeichern?.(child) ?? false}
-                    onAlsNeueLeistungSpeichern={onAlsNeueLeistungSpeichern}
-                />
-            )}
-            {/* Eject button */}
-            {!isLocked && (
-                <button
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        onEjectChild(block.id, child.id);
-                    }}
-                    className="absolute -right-2 top-2 opacity-0 group-hover/child:opacity-100 transition-opacity z-10 w-6 h-6 rounded-full bg-white border border-slate-200 shadow-sm flex items-center justify-center hover:bg-rose-50 hover:border-rose-300"
-                    title="Aus Bauabschnitt entfernen"
-                    aria-label="Aus Bauabschnitt entfernen"
-                >
-                    <ArrowUpFromLine className="w-3 h-3 text-slate-400 hover:text-rose-500" />
-                </button>
-            )}
-        </div>
-    );
+            </SortableBlock>
+        );
+    };
 
     return (
         <div
             className={cn(
-                "rounded-xl border-2 overflow-hidden transition-all duration-200",
+                "bg-white rounded-lg border border-l-[3px] shadow-sm motion-safe:transition-[border-color,box-shadow]",
                 isOver
-                    ? "border-rose-400 ring-2 ring-rose-400/30"
+                    ? "border-rose-400 border-l-rose-500 ring-2 ring-rose-400/30"
                     : isActive
-                        ? "border-rose-300 ring-1 ring-rose-500/20 shadow-md"
-                        : "border-slate-200 hover:border-slate-300 hover:shadow-sm"
+                        ? "border-rose-200 border-l-rose-500 ring-2 ring-rose-500/30"
+                        : "border-slate-200 border-l-rose-300 hover:border-slate-300 hover:border-l-rose-300"
             )}
-            onClick={() => onFocus(block.id)}
+            onClick={(e) => {
+                // Klick in eine Karte des Abschnitts: die Karte wird aktiv, nicht der Abschnitt.
+                const karte = (e.target as HTMLElement).closest('[data-block-id]');
+                if (karte && karte.getAttribute('data-block-id') !== block.id && e.currentTarget.contains(karte)) return;
+                onFocus(block.id);
+            }}
         >
-            {/* Section Header Bar */}
-            <div className="bg-slate-800 px-4 py-2.5 flex items-center justify-between">
-                <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <div className="w-8 h-8 bg-rose-600 rounded-lg flex items-center justify-center flex-shrink-0">
-                        <FolderOpen className="w-4 h-4 text-white" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                        <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">
-                            Bauabschnitt {sectionPosition}
-                        </div>
-                        {editing && !isLocked ? (
-                            <input
-                                type="text"
-                                value={localLabel}
-                                onChange={(e) => setLocalLabel(e.target.value)}
-                                onBlur={handleBlur}
-                                onKeyDown={handleKeyDown}
-                                autoFocus
-                                placeholder="z.B. Rohbauarbeiten, Stahlkonstruktion..."
-                                data-verlauf-feld="sectionLabel"
-                                data-eigenes-rueckgaengig="true"
-                                className="w-full bg-transparent text-white text-sm font-bold border-b border-rose-400 focus:outline-none placeholder:text-slate-500"
-                            />
-                        ) : (
-                            <div
-                                className="text-white text-sm font-bold truncate cursor-text hover:text-rose-200 transition-colors"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    if (!isLocked) {
-                                        setLocalLabel(block.sectionLabel || '');
-                                        setEditing(true);
-                                    }
-                                }}
-                            >
-                                {block.sectionLabel || 'Klicken zum Benennen...'}
-                            </div>
-                        )}
-                    </div>
-                </div>
-                <div className="flex items-center gap-1 flex-shrink-0">
-                    {children.length > 0 && (
-                        <span className="text-[10px] font-medium text-slate-400 mr-1">
-                            {children.length} Pos.
-                        </span>
-                    )}
-                    {!isLocked && onAddIntoSection && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={(e) => { e.stopPropagation(); onAddIntoSection(block.id); }}
-                            className="h-7 w-7 p-0 text-slate-300 hover:text-rose-300 hover:bg-slate-700 rounded-md"
-                            title="In diesen Bauabschnitt einfügen (Leistung, Stundensatz oder Textbaustein)"
-                        >
-                            <Plus className="w-3.5 h-3.5" />
-                        </Button>
-                    )}
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={(e) => { e.stopPropagation(); setCollapsed(!collapsed); }}
-                        aria-label={collapsed ? 'Aufklappen' : 'Zuklappen'}
-                        aria-expanded={!collapsed}
-                        className="h-7 w-7 p-0 text-slate-400 hover:text-white hover:bg-slate-700 rounded-md"
-                    >
-                        {collapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={(e) => { e.stopPropagation(); onRemove(block.id); }}
-                        disabled={isLocked}
-                        className="h-7 w-7 p-0 text-slate-400 hover:text-rose-400 hover:bg-slate-700 rounded-md"
-                    >
-                        <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
-                </div>
-            </div>
+            <BauabschnittKopf
+                block={block}
+                sectionPosition={sectionPosition}
+                isLocked={isLocked}
+                collapsed={collapsed}
+                onCollapsedChange={setCollapsed}
+                isOver={isOver}
+                ablageRef={setNodeRef}
+                anzahlKinder={children.length}
+                onUpdate={onUpdate}
+                onRemove={onRemove}
+                onAddIntoSection={onAddIntoSection}
+            />
 
             {/* Collapsed Summary */}
             {collapsed && children.length > 0 && (
-                <div className="px-4 py-2 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+                <div className="px-4 py-2 bg-slate-50/60 border-t border-slate-200 flex items-center justify-between rounded-b-lg">
                     <span className="text-xs text-slate-500">
-                        {children.length} Leistung{children.length !== 1 ? 'en' : ''}
+                        {inhaltKurz(children)}
                     </span>
-                    <span className="text-xs font-bold text-slate-700">
+                    <span className="text-xs font-semibold text-slate-900 tabular-nums">
                         {formatCurrency(subtotal)} €
                     </span>
                 </div>
@@ -271,10 +197,11 @@ export function SectionHeaderBlock({
 
             {/* Children + Drop Zone (when expanded) */}
             {!collapsed && (
-                <div ref={setNodeRef} className="bg-slate-50/50 min-h-[1px]">
-                    {/* Children */}
+                <div ref={collapsed ? undefined : setNodeRef} className="bg-slate-50/60 border-t border-slate-200 min-h-[1px] rounded-b-lg">
+                    {/* Children: eigener Sortierbereich, links Platz für die Griffe */}
                     {children.length > 0 && (
-                        <div className="px-3 pt-3 space-y-2">
+                        <SortableContext items={children.map(c => c.id)} strategy={KEINE_VERSCHIEBUNG}>
+                        <div className="pl-9 pr-3 pt-3 space-y-2.5">
                             {gruppiereFuerAnzeige(children).map(eintrag => (
                                 eintrag.art === 'gruppe' ? (
                                     <AlternativGruppeBox
@@ -289,12 +216,13 @@ export function SectionHeaderBlock({
                                 ) : renderChild(eintrag.block)
                             ))}
                         </div>
+                        </SortableContext>
                     )}
 
                     {/* Drop Zone + "+"-Button */}
                     {!isLocked && (
                         <div className={cn(
-                            "mx-3 my-3 py-3 border-2 border-dashed rounded-lg flex items-center justify-center gap-3 transition-all duration-200",
+                            "mx-3 my-3 py-3 border-2 border-dashed rounded-lg flex items-center justify-center gap-3 transition-colors",
                             isOver
                                 ? "border-rose-400 bg-rose-50 text-rose-600"
                                 : children.length === 0
@@ -302,7 +230,7 @@ export function SectionHeaderBlock({
                                     : "border-slate-200 text-slate-400 hover:border-slate-300"
                         )}>
                             {isOver ? (
-                                <p className="text-xs font-medium">↓ Hier ablegen</p>
+                                <p className="text-xs font-medium">Hier ablegen</p>
                             ) : (
                                 <>
                                     <p className="text-xs">
@@ -332,7 +260,7 @@ export function SectionHeaderBlock({
                                 <span className="text-xs font-semibold text-rose-700 uppercase tracking-wide">
                                     Zwischensumme {block.sectionLabel || ''}
                                 </span>
-                                <span className="text-sm font-bold text-slate-900">
+                                <span className="text-sm font-bold text-slate-900 tabular-nums">
                                     {formatCurrency(subtotal)} €
                                 </span>
                             </div>

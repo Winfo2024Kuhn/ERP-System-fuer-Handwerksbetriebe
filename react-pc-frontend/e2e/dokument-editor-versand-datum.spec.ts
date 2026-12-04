@@ -2,6 +2,7 @@ import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 import { stubbeDokumentEditorApi, oeffneDokumentEditor } from './hilfen/dokument-editor';
 import { formatDatum, isoDatum } from '../src/lib/datum';
+import { kopfAktion } from './hilfen/kopfleiste';
 
 /**
  * „Datum oben auf dem Dokument“: Beim endgültigen Drucken, Herunterladen und
@@ -34,7 +35,7 @@ test.describe('Dokument-Editor – Datum beim Versand', () => {
         }));
         await oeffneDokumentEditor(page);
 
-        await page.getByTitle('Dokument per E-Mail senden').click();
+        await kopfAktion(page, 'Versenden', /Per E-Mail senden/);
         const dialog = page.getByRole('dialog', { name: 'Dokument per E-Mail senden' });
         const wahl = dialog.getByRole('radiogroup', { name: 'Datum oben auf dem Dokument' });
         await expect(wahl.getByRole('radio', { name: /^Heute/ })).toHaveAttribute('aria-checked', 'true');
@@ -63,7 +64,7 @@ test.describe('Dokument-Editor – Datum beim Versand', () => {
         await stubbeDokumentEditorApi(page, { dokument: { datum: VOR_ZWEI_WOCHEN } });
         await oeffneDokumentEditor(page);
 
-        await page.getByRole('button', { name: 'PDF', exact: true }).click();
+        await kopfAktion(page, 'Versenden', /PDF herunterladen/);
         const pdfDialog = page.getByRole('dialog', { name: 'PDF exportieren' });
         await expect(pdfDialog.getByText(/^Zahlbar bis /)).toBeVisible();
         await designPruefung(page, testInfo, 'versand-datum-pdf', {
@@ -71,7 +72,7 @@ test.describe('Dokument-Editor – Datum beim Versand', () => {
         });
         await pdfDialog.getByRole('button', { name: 'Abbrechen' }).click();
 
-        await page.getByRole('button', { name: 'Drucken' }).click();
+        await kopfAktion(page, 'Weitere Aktionen', /Drucken/);
         const druck = page.getByRole('dialog', { name: 'Druckoptionen' });
         await druck.getByRole('radio', { name: 'Anderes Datum …' }).click();
         await expect(druck.getByText('Bitte ein Datum auswählen.')).toBeVisible();
