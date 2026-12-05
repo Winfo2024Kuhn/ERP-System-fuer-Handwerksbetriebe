@@ -22,5 +22,10 @@ public enum LohnabrechnungStatus {
     /**
      * Fehler bei der Analyse.
      */
-    FEHLER
+    FEHLER,
+
+    /**
+     * Von Hand nachgetragen (Bruttolohn eingetippt, PDF freiwillig), nicht aus einer E-Mail.
+     */
+    VON_HAND
 }

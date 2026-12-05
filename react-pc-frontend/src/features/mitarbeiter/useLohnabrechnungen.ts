@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useToast } from '../../components/ui/toast';
 import { ALLE } from './lohnabrechnungListe';
 import type { Lohnabrechnung } from './mitarbeiterTypen';
@@ -7,17 +7,19 @@ const FEHLER = 'Lohnabrechnungen konnten nicht geladen werden.';
 
 /**
  * Lohnabrechnungen eines Mitarbeiters samt Jahr-/Monatsfilter. Geladen wird nur,
- * wenn der Reiter offen ist, ein Mitarbeiter gewählt ist und ein Admin schaut
- * (der Server antwortet anderen mit 403). Ein Wechsel bricht die alte Anfrage ab,
+ * wenn der Reiter offen ist, ein Mitarbeiter gewählt ist und der Benutzer Löhne
+ * sehen darf (Admin oder Geschäftsführer; der Server antwortet anderen mit 403).
+ * `neuLaden` holt die Liste erneut, z. B. nach dem Nachtragen. Ein Wechsel bricht die alte Anfrage ab,
  * damit ihre späte Antwort die neuere Liste nicht überschreibt.
  */
-export function useLohnabrechnungen(reiterOffen: boolean, isAdmin: boolean, mitarbeiter: { id: number } | null) {
+export function useLohnabrechnungen(reiterOffen: boolean, darfLohnSehen: boolean, mitarbeiter: { id: number } | null) {
     const toast = useToast();
     const showError = toast.error;
     const [lohnabrechnungen, setLohnabrechnungen] = useState<Lohnabrechnung[]>([]);
     const [laedt, setLaedt] = useState(reiterOffen && mitarbeiter != null);
     const [filterJahr, setFilterJahr] = useState(ALLE);
     const [filterMonat, setFilterMonat] = useState(ALLE);
+    const [stand, setStand] = useState(0);
 
     // Reiter geöffnet oder anderer Mitarbeiter: Ladeanzeige an, bevor der Effekt lädt.
     const [anlass, setAnlass] = useState({ reiterOffen, mitarbeiter });
@@ -27,7 +29,7 @@ export function useLohnabrechnungen(reiterOffen: boolean, isAdmin: boolean, mita
     }
 
     useEffect(() => {
-        if (!reiterOffen || !isAdmin || !mitarbeiter) return;
+        if (!reiterOffen || !darfLohnSehen || !mitarbeiter) return;
         const abbruch = new AbortController();
         fetch(`/api/lohnabrechnungen/mitarbeiter/${mitarbeiter.id}`, { signal: abbruch.signal })
             .then(async (res) => {
@@ -44,9 +46,11 @@ export function useLohnabrechnungen(reiterOffen: boolean, isAdmin: boolean, mita
                 if (!abbruch.signal.aborted) setLaedt(false);
             });
         return () => abbruch.abort();
-    }, [reiterOffen, isAdmin, mitarbeiter, showError]);
+    }, [reiterOffen, darfLohnSehen, mitarbeiter, showError, stand]);
 
-    return { lohnabrechnungen, laedt, filterJahr, setFilterJahr, filterMonat, setFilterMonat };
+    const neuLaden = useCallback(() => setStand(s => s + 1), []);
+
+    return { lohnabrechnungen, laedt, filterJahr, setFilterJahr, filterMonat, setFilterMonat, neuLaden };
 }
 
 export type LohnabrechnungenDaten = ReturnType<typeof useLohnabrechnungen>;

@@ -1,8 +1,8 @@
+import { MONATSNAMEN, monatsName } from '../../lib/datum';
 import type { Lohnabrechnung } from './mitarbeiterTypen';
 
 /** Reine Regeln für den Reiter „Lohnabrechnungen“ am Mitarbeiter. Ohne React, einzeln getestet. */
 
-const MONATSNAMEN = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
 export const ALLE = 'alle';
 
@@ -12,7 +12,7 @@ export const MONAT_OPTIONEN = [
 ];
 
 /** „März 2026“ */
-export const lohnabrechnungTitel = (la: Pick<Lohnabrechnung, 'jahr' | 'monat'>) => `${MONATSNAMEN[la.monat - 1]} ${la.jahr}`;
+export const lohnabrechnungTitel = (la: Pick<Lohnabrechnung, 'jahr' | 'monat'>) => `${monatsName(la.monat)} ${la.jahr}`;
 
 export const filtereLohnabrechnungen = (liste: Lohnabrechnung[], jahr: string, monat: string) => liste.filter(la =>
     (jahr === ALLE || la.jahr === Number(jahr)) &&

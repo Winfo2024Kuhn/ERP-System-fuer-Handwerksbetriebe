@@ -154,6 +154,7 @@ const DUMMY_LOHNABRECHNUNG = {
     nettolohn: null,
     importDatum: '2026-01-05T00:00:00Z',
     status: 'IMPORTIERT',
+    hatPdf: true,
 };
 
 /** Stubbt alle /api-Routen der Mitarbeiter-Uebersicht + Detailseite. */
@@ -176,6 +177,7 @@ async function stubMitarbeiterApi(page: Page) {
         if (pfad === '/api/abteilungen') return json(route, [{ id: 1, name: ABTEILUNG }]);
         if (pfad === `/api/mitarbeiter/${MITARBEITER_ID}/dokumente`) return json(route, [DUMMY_DOKUMENT]);
         if (pfad === `/api/mitarbeiter/${MITARBEITER_ID}/notizen`) return json(route, []);
+        if (pfad === '/api/lohnabrechnungen/berechtigung') return json(route, { darfLohnSehen: true });
         if (pfad === `/api/lohnabrechnungen/mitarbeiter/${MITARBEITER_ID}`) return json(route, [DUMMY_LOHNABRECHNUNG]);
         if (pfad === '/api/urlaub/uebertrag') {
             return json(route, { jahr: 2026, tage: 2.5, berechnet: 2.5, manuell: false, verfallsdatum: '2026-03-31' });

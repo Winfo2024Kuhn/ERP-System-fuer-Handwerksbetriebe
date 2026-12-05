@@ -7,17 +7,21 @@ import type { Mitarbeiter, MitarbeiterReiterId } from './mitarbeiterTypen';
 import type { MitarbeiterDokumenteDaten, MitarbeiterNotizenDaten } from './useMitarbeiterAkte';
 import type { LohnabrechnungenDaten } from './useLohnabrechnungen';
 
-// Lohnabrechnungen und Stundenlohn-Verlauf sind Lohndaten: nur für Admins (Server antwortet sonst 403).
-const REITER: { id: MitarbeiterReiterId; titel: string; Symbol: LucideIcon; nurAdmin: boolean }[] = [
-    { id: 'dokumente', titel: 'Dokumente', Symbol: FileText, nurAdmin: false },
-    { id: 'notizen', titel: 'Notizen', Symbol: StickyNote, nurAdmin: false },
-    { id: 'lohnabrechnungen', titel: 'Lohnabrechnungen', Symbol: Receipt, nurAdmin: true },
-    { id: 'stundenlohn', titel: 'Stundenlohn-Verlauf', Symbol: Euro, nurAdmin: true },
+// Lohndaten: Lohnabrechnungen sehen Admins und Geschäftsführer (`darfLohnSehen`),
+// den Stundenlohn-Verlauf nur Admins. Der Server antwortet anderen mit 403.
+type Recht = 'alle' | 'lohn' | 'admin';
+const REITER: { id: MitarbeiterReiterId; titel: string; Symbol: LucideIcon; recht: Recht }[] = [
+    { id: 'dokumente', titel: 'Dokumente', Symbol: FileText, recht: 'alle' },
+    { id: 'notizen', titel: 'Notizen', Symbol: StickyNote, recht: 'alle' },
+    { id: 'lohnabrechnungen', titel: 'Lohnabrechnungen', Symbol: Receipt, recht: 'lohn' },
+    { id: 'stundenlohn', titel: 'Stundenlohn-Verlauf', Symbol: Euro, recht: 'admin' },
 ];
 
 interface Props {
     mitarbeiter: Mitarbeiter;
     isAdmin: boolean;
+    /** Admin oder Geschäftsführer (`GET /api/lohnabrechnungen/berechtigung`). */
+    darfLohnSehen: boolean;
     aktiv: MitarbeiterReiterId;
     onAktiv: (reiter: MitarbeiterReiterId) => void;
     dokumente: MitarbeiterDokumenteDaten;
@@ -28,7 +32,8 @@ interface Props {
 }
 
 /** Reiterleiste und Inhalt der Mitarbeiter-Detailansicht. */
-export function MitarbeiterReiter({ mitarbeiter, isAdmin, aktiv, onAktiv, dokumente, notizen, lohnabrechnungen, onStundenlohnGeaendert }: Props) {
+export function MitarbeiterReiter({ mitarbeiter, isAdmin, darfLohnSehen, aktiv, onAktiv, dokumente, notizen, lohnabrechnungen, onStundenlohnGeaendert }: Props) {
+    const erlaubt = (recht: Recht) => recht === 'alle' || (recht === 'lohn' ? darfLohnSehen : isAdmin);
     return (
         <>
             {/*
@@ -40,7 +45,7 @@ export function MitarbeiterReiter({ mitarbeiter, isAdmin, aktiv, onAktiv, dokume
               Klassen traf in anderen Specs auch fremde "border-b"-Knoepfe).
             */}
             <div data-testid="mitarbeiter-reiterleiste" className="flex flex-wrap min-w-0 gap-2 mb-6 border-b border-slate-200 pb-2">
-                {REITER.filter(r => isAdmin || !r.nurAdmin).map(({ id, titel, Symbol }) => (
+                {REITER.filter(r => erlaubt(r.recht)).map(({ id, titel, Symbol }) => (
                     <button
                         key={id}
                         onClick={() => onAktiv(id)}
@@ -59,7 +64,9 @@ export function MitarbeiterReiter({ mitarbeiter, isAdmin, aktiv, onAktiv, dokume
                 <DokumenteReiter dokumente={dokumente.dokumente} onHochladen={datei => void dokumente.hochladen(mitarbeiter.id, datei)} />
             )}
             {aktiv === 'notizen' && <NotizenReiter mitarbeiterId={mitarbeiter.id} daten={notizen} />}
-            {aktiv === 'lohnabrechnungen' && isAdmin && <LohnabrechnungenReiter daten={lohnabrechnungen} />}
+            {aktiv === 'lohnabrechnungen' && darfLohnSehen && (
+                <LohnabrechnungenReiter daten={lohnabrechnungen} mitarbeiter={{ id: mitarbeiter.id, name: `${mitarbeiter.vorname} ${mitarbeiter.nachname}`.trim() }} />
+            )}
             {aktiv === 'stundenlohn' && isAdmin && (
                 <StundenlohnHistorieList mitarbeiterId={mitarbeiter.id} onChange={onStundenlohnGeaendert} />
             )}

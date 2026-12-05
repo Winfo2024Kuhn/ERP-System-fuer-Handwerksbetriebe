@@ -134,8 +134,10 @@ class VerrechnungslohnServiceTest {
 
         service = new VerrechnungslohnService(
                 new MitarbeiterJahrLader(mitarbeiterRepository, zeitkontoVersionRepository, phaseRepository),
-                new VerrechnungslohnLohnBlock(stundenlohnRepository, lohnabrechnungRepository, svSatzRepository,
-                        firmeninformationRepository, new org.example.kalkulationsprogramm.service.lohn.MitarbeiterMonatslohn(
+                new VerrechnungslohnLohnBlock(stundenlohnRepository, lohnabrechnungRepository,
+                        new org.example.kalkulationsprogramm.service.lohn.LohnnebenkostenSaetzeLader(svSatzRepository,
+                                firmeninformationRepository),
+                        new org.example.kalkulationsprogramm.service.lohn.MitarbeiterMonatslohn(
                                 mock(org.example.kalkulationsprogramm.service.lohn.MinijobGrenzeService.class),
                                 java.time.Clock.systemDefaultZone())),
                 new VerrechnungslohnStundenBlock(abwesenheitRepository, zeitbuchungRepository, feiertagService),

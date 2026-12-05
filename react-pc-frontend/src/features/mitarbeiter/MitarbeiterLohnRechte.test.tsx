@@ -8,7 +8,7 @@ import { MitarbeiterSeitenInfo } from './MitarbeiterSeitenInfo';
 import type { Mitarbeiter } from './mitarbeiterTypen';
 
 // Lohndaten (Lohn in „Konditionen“, Reiter „Lohnabrechnungen“ und „Stundenlohn-Verlauf“)
-// sieht nur ein Admin; der Server antwortet anderen mit 403 bzw. leeren Feldern.
+// sieht nur ein Admin; Lohnabrechnungen zusätzlich der Geschäftsführer (darfLohnSehen).
 
 const MAX: Mitarbeiter = {
     id: 4, vorname: 'Max', nachname: 'Mustermann', strasse: null, plz: null, ort: null, email: null, telefon: null, festnetz: null,
@@ -26,11 +26,11 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const leer = { lohnabrechnungen: [], laedt: false, filterJahr: 'alle', setFilterJahr: vi.fn(), filterMonat: 'alle', setFilterMonat: vi.fn() };
-const zeichneReiter = (isAdmin: boolean, aktiv: 'dokumente' | 'lohnabrechnungen' | 'stundenlohn' = 'dokumente') => render(
+const leer = { lohnabrechnungen: [], laedt: false, filterJahr: 'alle', setFilterJahr: vi.fn(), filterMonat: 'alle', setFilterMonat: vi.fn(), neuLaden: vi.fn() };
+const zeichneReiter = (isAdmin: boolean, aktiv: 'dokumente' | 'lohnabrechnungen' | 'stundenlohn' = 'dokumente', darfLohnSehen = isAdmin) => render(
     <ToastProvider><ConfirmProvider>
         <MitarbeiterReiter
-            mitarbeiter={MAX} isAdmin={isAdmin} aktiv={aktiv} onAktiv={vi.fn()}
+            mitarbeiter={MAX} isAdmin={isAdmin} darfLohnSehen={darfLohnSehen} aktiv={aktiv} onAktiv={vi.fn()}
             dokumente={{ dokumente: [], laden: vi.fn(), hochladen: vi.fn() }}
             notizen={{ notizen: [], entwurf: '', setEntwurf: vi.fn(), laden: vi.fn(), anlegen: vi.fn(), loeschen: vi.fn() }}
             lohnabrechnungen={leer}
@@ -61,7 +61,7 @@ describe('MitarbeiterReiter – Lohn-Reiter nur für Admins', () => {
         render(
             <ToastProvider><ConfirmProvider>
                 <MitarbeiterReiter
-                    mitarbeiter={MAX} isAdmin aktiv="dokumente" onAktiv={onAktiv}
+                    mitarbeiter={MAX} isAdmin darfLohnSehen aktiv="dokumente" onAktiv={onAktiv}
                     dokumente={{ dokumente: [], laden: vi.fn(), hochladen: vi.fn() }}
                     notizen={{ notizen: [], entwurf: '', setEntwurf: vi.fn(), laden: vi.fn(), anlegen: vi.fn(), loeschen: vi.fn() }}
                     lohnabrechnungen={leer}
@@ -79,6 +79,13 @@ describe('MitarbeiterReiter – Lohn-Reiter nur für Admins', () => {
     it('zeigt Admins den Inhalt des Reiters „Lohnabrechnungen“', () => {
         zeichneReiter(true, 'lohnabrechnungen');
         expect(screen.getByText('Keine Lohnabrechnungen vorhanden')).toBeVisible();
+    });
+
+    it('zeigt Geschäftsführern die Lohnabrechnungen, den Stundenlohn-Verlauf aber nicht', () => {
+        zeichneReiter(false, 'lohnabrechnungen', true);
+        const leiste = screen.getByTestId('mitarbeiter-reiterleiste');
+        expect(within(leiste).getAllByRole('button').map(b => b.textContent)).toEqual(['Dokumente', 'Notizen', 'Lohnabrechnungen']);
+        expect(screen.getByRole('button', { name: 'Lohnabrechnung nachtragen' })).toBeVisible();
     });
 });
 
