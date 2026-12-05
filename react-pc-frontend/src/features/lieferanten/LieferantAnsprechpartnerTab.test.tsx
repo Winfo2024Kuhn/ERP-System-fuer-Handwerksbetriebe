@@ -53,7 +53,7 @@ describe('LieferantAnsprechpartnerTab', () => {
         expect(screen.getByText('Ansprechpartner werden geladen…')).toBeInTheDocument();
         expect(await screen.findByText('Noch keine Ansprechpartner.')).toBeInTheDocument();
         expect(screen.getAllByRole('button', { name: 'Ansprechpartner hinzufügen' })).toHaveLength(1);
-        expect(onAnzahl).toHaveBeenLastCalledWith(0);
+        await waitFor(() => expect(onAnzahl).toHaveBeenLastCalledWith(0));
     });
 
     it('zeigt Name, Aufgabe, Nummern, E-Mail und Notiz je Person', async () => {
@@ -90,7 +90,7 @@ describe('LieferantAnsprechpartnerTab', () => {
         const fetchMock = stubbe([MAX]);
         const onAnzahl = zeige();
         await screen.findByRole('listitem', { name: 'Herr Max Mustermann' });
-        expect(onAnzahl).toHaveBeenLastCalledWith(1);
+        await waitFor(() => expect(onAnzahl).toHaveBeenLastCalledWith(1));
 
         await user.click(screen.getByRole('button', { name: 'Ansprechpartner hinzufügen' }));
         const dialog = screen.getByRole('dialog', { name: 'Ansprechpartner hinzufügen' });
@@ -100,7 +100,7 @@ describe('LieferantAnsprechpartnerTab', () => {
         expect(await screen.findByRole('listitem', { name: 'Musterfrau' })).toBeInTheDocument();
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true);
-        expect(onAnzahl).toHaveBeenLastCalledWith(2);
+        await waitFor(() => expect(onAnzahl).toHaveBeenLastCalledWith(2));
     });
 
     it('löscht nach Rückfrage und zählt herunter', async () => {
@@ -111,7 +111,7 @@ describe('LieferantAnsprechpartnerTab', () => {
         await user.click(await screen.findByRole('button', { name: 'Ansprechpartner löschen' }));
 
         expect(await screen.findByText('Noch keine Ansprechpartner.')).toBeInTheDocument();
-        expect(onAnzahl).toHaveBeenLastCalledWith(0);
+        await waitFor(() => expect(onAnzahl).toHaveBeenLastCalledWith(0));
     });
 
     it('zeigt beim Ladefehler einen eigenen Zustand mit „Erneut laden“', async () => {
