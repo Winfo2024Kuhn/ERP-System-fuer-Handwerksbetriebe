@@ -25,7 +25,7 @@ const NOTIZEN = [{ id: 9, inhalt: 'Schlüssel für Halle 2 bekommen', erstelltAm
 const ABRECHNUNG = (id: number, jahr: number, monat: number, brutto: number | null, netto: number | null) => ({
     id, mitarbeiterId: 4, mitarbeiterName: 'Max Mustermann', steuerberaterId: null, steuerberaterName: null, jahr, monat,
     originalDateiname: `Lohn_${jahr}_${monat}.pdf`, downloadUrl: `/api/lohnabrechnungen/${id}/download`, bruttolohn: brutto,
-    nettolohn: netto, importDatum: '2026-04-01', status: 'IMPORTIERT',
+    nettolohn: netto, importDatum: '2026-04-01', status: 'IMPORTIERT', hatPdf: true,
 });
 
 type Antwort = { ok: boolean; status?: number; json?: () => Promise<unknown>; text?: () => Promise<string> };
@@ -50,6 +50,7 @@ beforeEach(() => {
         if (url === '/api/mitarbeiter/4/notizen') return json(methode === 'POST' ? {} : NOTIZEN);
         if (url === '/api/mitarbeiter/notizen/9') return json({});
         if (url === '/api/mitarbeiter/4' && methode === 'DELETE') return json({});
+        if (url === '/api/lohnabrechnungen/berechtigung') return json({ darfLohnSehen: true });
         if (url === '/api/lohnabrechnungen/mitarbeiter/4') return lohnAntwort();
         return json([]);
     }) as unknown as typeof fetch;
@@ -159,7 +160,7 @@ describe('MitarbeiterEditor – Reiter Lohnabrechnungen', () => {
         let aufloesen: (a: Antwort) => void = () => {};
         lohnAntwort = () => new Promise(resolve => { aufloesen = resolve; });
         await oeffneMax();
-        await userEvent.click(screen.getByRole('button', { name: /Lohnabrechnungen/ }));
+        await userEvent.click(await screen.findByRole('button', { name: /Lohnabrechnungen/ }));
         expect(screen.getByText('Lade Lohnabrechnungen...')).toBeVisible();
         aufloesen({ ok: true, json: () => Promise.resolve([ABRECHNUNG(1, 2026, 3, 3000, 2000), ABRECHNUNG(2, 2025, 12, null, null)]) });
         expect(await screen.findByText('März 2026')).toBeVisible();
@@ -181,7 +182,7 @@ describe('MitarbeiterEditor – Reiter Lohnabrechnungen', () => {
 
     it('öffnet die PDF-Vorschau mit Monat und Jahr im Titel', async () => {
         await oeffneMax();
-        await userEvent.click(screen.getByRole('button', { name: /Lohnabrechnungen/ }));
+        await userEvent.click(await screen.findByRole('button', { name: /Lohnabrechnungen/ }));
         await screen.findByText('März 2026');
         await userEvent.click(screen.getAllByTitle('PDF ansehen')[0]);
         expect(await screen.findByRole('dialog', { name: 'Lohnabrechnung März 2026' })).toBeVisible();
@@ -190,15 +191,15 @@ describe('MitarbeiterEditor – Reiter Lohnabrechnungen', () => {
     it('zeigt den Leer-Zustand mit Hinweis auf den automatischen Import', async () => {
         lohnAntwort = () => json([]);
         await oeffneMax();
-        await userEvent.click(screen.getByRole('button', { name: /Lohnabrechnungen/ }));
+        await userEvent.click(await screen.findByRole('button', { name: /Lohnabrechnungen/ }));
         expect(await screen.findByText('Keine Lohnabrechnungen vorhanden')).toBeVisible();
-        expect(screen.getByText('Lohnabrechnungen werden automatisch aus Steuerberater-E-Mails importiert')).toBeVisible();
+        expect(screen.getByText('Lohnabrechnungen kommen automatisch aus den E-Mails des Steuerberaters. Fehlt eine, können Sie sie hier nachtragen.')).toBeVisible();
     });
 
     it('meldet einen Ladefehler als Toast', async () => {
         lohnAntwort = () => json({}, false);
         await oeffneMax();
-        await userEvent.click(screen.getByRole('button', { name: /Lohnabrechnungen/ }));
+        await userEvent.click(await screen.findByRole('button', { name: /Lohnabrechnungen/ }));
         expect(await screen.findByText('Lohnabrechnungen konnten nicht geladen werden.')).toBeVisible();
     });
 });

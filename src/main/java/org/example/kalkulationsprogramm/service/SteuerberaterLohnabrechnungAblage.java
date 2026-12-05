@@ -8,19 +8,16 @@ import org.example.kalkulationsprogramm.domain.LohnabrechnungStatus;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.repository.LohnabrechnungRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
+import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungDateiablage;
 import org.example.kalkulationsprogramm.util.KiGeldbetrag;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -38,14 +35,13 @@ public class SteuerberaterLohnabrechnungAblage {
 
     private final MitarbeiterRepository mitarbeiterRepository;
     private final LohnabrechnungRepository lohnabrechnungRepository;
-    private final String lohnabrechnungDir;
+    private final LohnabrechnungDateiablage dateiablage;
 
     public SteuerberaterLohnabrechnungAblage(MitarbeiterRepository mitarbeiterRepository,
-            LohnabrechnungRepository lohnabrechnungRepository,
-            @Value("${file.lohnabrechnung-dir:uploads/lohnabrechnungen}") String lohnabrechnungDir) {
+            LohnabrechnungRepository lohnabrechnungRepository, LohnabrechnungDateiablage dateiablage) {
         this.mitarbeiterRepository = mitarbeiterRepository;
         this.lohnabrechnungRepository = lohnabrechnungRepository;
-        this.lohnabrechnungDir = lohnabrechnungDir;
+        this.dateiablage = dateiablage;
     }
 
     /** Was in eine Lohnabrechnung geschrieben wird. */
@@ -79,7 +75,7 @@ public class SteuerberaterLohnabrechnungAblage {
 
                 String seiten = node.has("seiten") ? node.get("seiten").asString("") : "";
                 byte[] teilPdf = extrahiereSeiten(originalDoc, seiten, totalPages);
-                String gespeicherterName = speicherePdf(teilPdf);
+                String gespeicherterName = dateiablage.speichere(teilPdf);
 
                 SteuerberaterPeriode periode = periodeAus(node, quelle.originalDateiname());
                 speichere(new Abrechnung(mitarbeiter, periode.jahr(), periode.monat(),
@@ -107,7 +103,7 @@ public class SteuerberaterLohnabrechnungAblage {
         }
 
         SteuerberaterPeriode periode = SteuerberaterPeriode.ausDateiname(quelle.originalDateiname());
-        String gespeicherterName = speicherePdf(fileBytes);
+        String gespeicherterName = dateiablage.speichere(fileBytes);
         speichere(new Abrechnung(mitarbeiter, periode.jahr(), periode.monat(), null, null),
                 gespeicherterName, aiResponse, quelle);
     }
@@ -141,7 +137,7 @@ public class SteuerberaterLohnabrechnungAblage {
 
         boolean ersetzt = la.getId() != null;
         if (ersetzt) {
-            loescheAlteSplitDatei(la.getGespeicherterDateiname());
+            dateiablage.loesche(la.getGespeicherterDateiname());
         }
 
         la.setMitarbeiter(mitarbeiter);
@@ -161,36 +157,6 @@ public class SteuerberaterLohnabrechnungAblage {
         log.info("[Steuerberater] Lohnabrechnung für {} ({}/{}) {}",
                 mitarbeiter.getNachname(), abrechnung.monat(), abrechnung.jahr(),
                 ersetzt ? "aktualisiert (Korrektur)" : "erstellt");
-    }
-
-    /**
-     * Löscht die alte gesplittete Teil-PDF einer ersetzten Lohnabrechnung.
-     * Original-Mail-Anhänge (mail-attachment-dir) werden nie angefasst.
-     */
-    private void loescheAlteSplitDatei(String gespeicherterDateiname) {
-        if (gespeicherterDateiname == null || gespeicherterDateiname.isBlank()) {
-            return;
-        }
-        try {
-            Path basis = Path.of(lohnabrechnungDir).toAbsolutePath().normalize();
-            Path datei = basis.resolve(gespeicherterDateiname).normalize();
-            if (datei.startsWith(basis)) {
-                Files.deleteIfExists(datei);
-            }
-        } catch (IOException e) {
-            log.warn("[Steuerberater] Alte Lohnabrechnungs-PDF konnte nicht gelöscht werden: {}", e.getMessage());
-        }
-    }
-
-    /**
-     * Speichert eine (Teil-)PDF im Lohnabrechnungs-Verzeichnis unter UUID-Namen.
-     */
-    private String speicherePdf(byte[] pdfBytes) throws IOException {
-        Path dir = Path.of(lohnabrechnungDir);
-        Files.createDirectories(dir);
-        String dateiname = UUID.randomUUID() + ".pdf";
-        Files.write(dir.resolve(dateiname), pdfBytes);
-        return dateiname;
     }
 
     /**

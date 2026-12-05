@@ -36,6 +36,14 @@ public interface LohnabrechnungRepository extends JpaRepository<Lohnabrechnung, 
             Long mitarbeiterId, Integer jahr, Integer monat);
 
     /**
+     * Alle Lohnabrechnungen eines Mitarbeiters im Monat, die jüngste zuerst. Für das Nachtragen von
+     * Hand: Alte Daten können Dubletten enthalten (kein eindeutiger Index), dann wirft
+     * {@link #findByMitarbeiterIdAndJahrAndMonat} statt eine zu liefern.
+     */
+    List<Lohnabrechnung> findByMitarbeiterIdAndJahrAndMonatOrderByIdDesc(
+            Long mitarbeiterId, Integer jahr, Integer monat);
+
+    /**
      * Zählt Lohnabrechnungen pro Jahr.
      */
     @Query("SELECT l.jahr, COUNT(l) FROM Lohnabrechnung l GROUP BY l.jahr ORDER BY l.jahr DESC")
@@ -72,6 +80,27 @@ public interface LohnabrechnungRepository extends JpaRepository<Lohnabrechnung, 
     @Query("SELECT l.mitarbeiter.id, COALESCE(SUM(l.bruttolohn), 0), COUNT(DISTINCT l.monat) " +
             "FROM Lohnabrechnung l WHERE l.jahr = :jahr GROUP BY l.mitarbeiter.id")
     List<Object[]> summeUndMonateJeMitarbeiter(@Param("jahr") Integer jahr);
+
+    /**
+     * Summe Brutto je Monat eines Jahres, gruppiert nach dem, wovon der Arbeitgeberanteil
+     * Sozialversicherung abhängt (Beschäftigungsart, Zusatzbeitrag der Krankenkasse). Nur
+     * Abrechnungen mit Bruttolohn. Eine Abfrage für die ganze Erfolgsanalyse eines Jahres.
+     */
+    @Query("SELECT new org.example.kalkulationsprogramm.repository.LohnsummeJeMonat("
+            + "l.monat, m.beschaeftigungsart, k.zusatzbeitragProzent, SUM(l.bruttolohn)) "
+            + "FROM Lohnabrechnung l JOIN l.mitarbeiter m LEFT JOIN m.krankenkasse k "
+            + "WHERE l.jahr = :jahr AND l.bruttolohn IS NOT NULL "
+            + "GROUP BY l.monat, m.beschaeftigungsart, k.zusatzbeitragProzent")
+    List<LohnsummeJeMonat> summeBruttoJeMonatUndSvGruppe(@Param("jahr") Integer jahr);
+
+    /**
+     * Je Mitarbeiter die Monate eines Jahres, für die es eine Abrechnung mit Bruttolohn gibt
+     * (ohne Doppelte). Eine Abfrage für die Lückenprüfung der Erfolgsanalyse.
+     */
+    @Query("SELECT DISTINCT new org.example.kalkulationsprogramm.repository.MitarbeiterMonat("
+            + "l.mitarbeiter.id, l.monat) FROM Lohnabrechnung l "
+            + "WHERE l.jahr = :jahr AND l.bruttolohn IS NOT NULL")
+    List<MitarbeiterMonat> mitarbeiterMonateMitBrutto(@Param("jahr") Integer jahr);
 
     /**
      * Zaehlt Lohnabrechnungen eines Mitarbeiters fuer ein Jahr (max. 12).

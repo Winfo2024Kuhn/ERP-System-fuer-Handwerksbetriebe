@@ -38,7 +38,7 @@ public class LohnabrechnungService {
     public List<LohnabrechnungDto> findByMitarbeiterId(Long mitarbeiterId) {
         return lohnabrechnungRepository.findByMitarbeiterIdOrderByJahrDescMonatDesc(mitarbeiterId)
                 .stream()
-                .map(this::toDto)
+                .map(LohnabrechnungDto::aus)
                 .collect(Collectors.toList());
     }
 
@@ -49,7 +49,7 @@ public class LohnabrechnungService {
     public List<LohnabrechnungDto> findByJahr(Integer jahr) {
         return lohnabrechnungRepository.findByJahrOrderByMonatDescMitarbeiterNachnameAsc(jahr)
                 .stream()
-                .map(this::toDto)
+                .map(LohnabrechnungDto::aus)
                 .collect(Collectors.toList());
     }
 
@@ -61,7 +61,7 @@ public class LohnabrechnungService {
         return lohnabrechnungRepository
                 .findBySteuerberaterIdAndJahrOrderByMonatDescMitarbeiterNachnameAsc(steuerberaterId, jahr)
                 .stream()
-                .map(this::toDto)
+                .map(LohnabrechnungDto::aus)
                 .collect(Collectors.toList());
     }
 
@@ -79,7 +79,7 @@ public class LohnabrechnungService {
     @Transactional(readOnly = true)
     public LohnabrechnungDto findById(Long id) {
         return lohnabrechnungRepository.findById(id)
-                .map(this::toDto)
+                .map(LohnabrechnungDto::aus)
                 .orElse(null);
     }
 
@@ -137,31 +137,5 @@ public class LohnabrechnungService {
     @Transactional
     public void delete(Long id) {
         lohnabrechnungRepository.deleteById(id);
-    }
-
-    /**
-     * Konvertiert Entity zu DTO.
-     */
-    private LohnabrechnungDto toDto(Lohnabrechnung la) {
-        LohnabrechnungDto dto = new LohnabrechnungDto();
-        dto.setId(la.getId());
-        dto.setMitarbeiterId(la.getMitarbeiter().getId());
-        dto.setMitarbeiterName(la.getMitarbeiter().getVorname() + " " + la.getMitarbeiter().getNachname());
-        
-        if (la.getSteuerberater() != null) {
-            dto.setSteuerberaterId(la.getSteuerberater().getId());
-            dto.setSteuerberaterName(la.getSteuerberater().getName());
-        }
-        
-        dto.setJahr(la.getJahr());
-        dto.setMonat(la.getMonat());
-        dto.setOriginalDateiname(la.getOriginalDateiname());
-        dto.setDownloadUrl("/api/lohnabrechnungen/" + la.getId() + "/download");
-        dto.setBruttolohn(la.getBruttolohn());
-        dto.setNettolohn(la.getNettolohn());
-        dto.setImportDatum(la.getImportDatum());
-        dto.setStatus(la.getStatus().name());
-        
-        return dto;
     }
 }

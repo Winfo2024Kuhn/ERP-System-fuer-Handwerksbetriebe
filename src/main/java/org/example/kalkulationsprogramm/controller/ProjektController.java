@@ -60,6 +60,7 @@ import org.example.kalkulationsprogramm.service.DokumentFreigabeService;
 import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentKette;
 import org.example.kalkulationsprogramm.service.PdfAiExtractorService;
+import org.example.kalkulationsprogramm.service.lohn.LohnZugriff;
 import org.example.kalkulationsprogramm.service.ProjektManagementService;
 import org.example.kalkulationsprogramm.service.ProjektListenPdfService;
 import org.example.kalkulationsprogramm.service.StuecklistePdfService;
@@ -121,6 +122,7 @@ public class ProjektController {
     private final ProjektRepository projektRepository;
     private final ZeitbuchungRepository zeitbuchungRepository;
     private final DokumentFreigabeService dokumentFreigabeService;
+    private final LohnZugriff lohnZugriff;
 
     /**
      * Liefert pro angefragter Projekt-ID die jüngste relevante digitale Freigabe
@@ -845,23 +847,18 @@ public class ProjektController {
         return ResponseEntity.ok(dtos);
     }
 
-    @GetMapping("/umsatz")
-    public ResponseEntity<List<ProjektDokumentResponseDto>> umsatzAuswertung(@RequestParam int jahr,
-            @RequestParam(required = false) Integer monat,
-            @RequestParam(required = false) String rechnungsnummer,
-            @RequestParam(required = false) String auftragsnummer,
-            @RequestParam(required = false) String kunde,
-            @RequestParam(required = false) Long kategorieId) {
-        List<ProjektGeschaeftsdokument> docs = dateiSpeicherService.holeGeschaeftsdokumenteNachJahrUndFilter(jahr,
-                monat, rechnungsnummer, auftragsnummer, kunde, kategorieId);
-        List<ProjektDokumentResponseDto> dtos = docs.stream().map(this::mappeDokumentZuDto).toList();
-        return ResponseEntity.ok(dtos);
-    }
-
+    /**
+     * Zahlen der Erfolgsanalyse. Lohnkosten (tatsächlich gezahlte Löhne) und fehlende Lohnabrechnungen
+     * sind Lohndaten und kommen nur für Admins und die Geschäftsführung mit ({@link LohnZugriff});
+     * alle anderen bekommen {@code lohnkosten}, {@code fehlendeLohnabrechnungen} und
+     * {@code keineLohnabrechnungenImJahr} als {@code null}.
+     */
     @GetMapping("/umsatz/statistiken")
     public ResponseEntity<UmsatzStatistikDto> umsatzStatistiken(@RequestParam int jahr,
-            @RequestParam(required = false) Integer monat) {
-        UmsatzStatistikDto dto = dateiSpeicherService.holeUmsatzStatistiken(jahr, monat);
+            @RequestParam(required = false) Integer monat,
+            Authentication authentication) {
+        boolean mitLohn = lohnZugriff.darfLohnSehen(authentication);
+        UmsatzStatistikDto dto = dateiSpeicherService.holeUmsatzStatistiken(jahr, monat, mitLohn);
         return ResponseEntity.ok(dto);
     }
 
@@ -1012,11 +1009,6 @@ public class ProjektController {
                 dto.setAnrede(Briefanrede.briefanrede(
                         kundeEntity.getAnrede(), kundeEntity.getAnsprechspartner()));
             }
-            double arbeits = dateiSpeicherService.berechneProjektArbeitskosten(dokument.getProjekt());
-            double material = dateiSpeicherService.berechneProjektMaterialkosten(dokument.getProjekt());
-            dto.setProjektArbeitskosten(java.math.BigDecimal.valueOf(arbeits));
-            dto.setProjektMaterialkosten(java.math.BigDecimal.valueOf(material));
-            dto.setProjektKosten(java.math.BigDecimal.valueOf(arbeits + material));
             if (dokument.getProjekt().getProjektProduktkategorien() != null
                     && !dokument.getProjekt().getProjektProduktkategorien().isEmpty()) {
                 String katText = dokument.getProjekt().getProjektProduktkategorien().stream()

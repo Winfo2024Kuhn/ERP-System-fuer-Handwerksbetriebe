@@ -17,5 +17,9 @@ public class TopKundeDto {
     /** Summe der Rechnungsbeträge ohne Umsatzsteuer. */
     private double umsatzNetto;
     private long projektAnzahl;
-    private double gewinn;
+    /**
+     * Ergebnis wie in der Nachkalkulation: Umsatz netto der Projekte (Auftragspreis) minus
+     * Stunden × Arbeitsgang-Stundensatz minus Material. Kalkulatorisch, kein abgeflossenes Geld.
+     */
+    private double ergebnisNachkalkulation;
 }

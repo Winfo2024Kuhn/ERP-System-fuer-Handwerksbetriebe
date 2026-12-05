@@ -29,6 +29,8 @@ beforeEach(() => {
     global.fetch = vi.fn((url: string, init?: RequestInit) => {
         anfragen.push({ url, init });
         if (url === '/api/mitarbeiter' && !init?.method) return antwort([CHEF]);
+        // Das Lohnrecht kommt vom Server (Admin oder Geschäftsführer), hier wie die Admin-Rolle.
+        if (url === '/api/lohnabrechnungen/berechtigung') return antwort({ darfLohnSehen: rolle.isAdmin });
         if (url.startsWith('/api/mitarbeiter/') && init?.method === 'PUT') return antwort({ ...CHEF, ...JSON.parse(String(init.body)) });
         return antwort([]);
     }) as unknown as typeof fetch;
@@ -45,7 +47,8 @@ describe('MitarbeiterEditor – Lohndaten und Lohnabrechnungen nur für Admins',
         expect(screen.getByText('Jahresurlaub')).toBeVisible();
         expect(screen.queryByRole('button', { name: /Stundenlohn-Verlauf/ })).toBeNull();
         expect(screen.queryByRole('button', { name: /Lohnabrechnungen/ })).toBeNull();
-        expect(anfragen.some(a => a.url.includes('lohnabrechnungen') || a.url.includes('stundenlohn-historie'))).toBe(false);
+        expect(anfragen.filter(a => a.url !== '/api/lohnabrechnungen/berechtigung')
+            .some(a => a.url.includes('lohnabrechnungen') || a.url.includes('stundenlohn-historie'))).toBe(false);
         expect(screen.queryByText('Stundenlohn', { exact: true })).toBeNull();
         await userEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
         const dialog = await screen.findByRole('dialog');
@@ -72,7 +75,7 @@ describe('MitarbeiterEditor – Lohndaten und Lohnabrechnungen nur für Admins',
         zeichne();
         await userEvent.click(await screen.findByText('Mustermann', { exact: true }));
         expect(screen.getByRole('button', { name: /Stundenlohn-Verlauf/ })).toBeVisible();
-        await userEvent.click(screen.getByRole('button', { name: /Lohnabrechnungen/ }));
+        await userEvent.click(await screen.findByRole('button', { name: /Lohnabrechnungen/ }));
         await waitFor(() => expect(anfragen.some(a => a.url === '/api/lohnabrechnungen/mitarbeiter/4')).toBe(true));
         expect(screen.getByText('Stundenlohn', { exact: true })).toBeVisible();
         await userEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));

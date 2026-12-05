@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.service;
 
 import tools.jackson.databind.ObjectMapper;
+import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungDateiablage;
 import org.example.kalkulationsprogramm.service.bwa.BwaDateiZugriff;
 import org.example.kalkulationsprogramm.service.bwa.BwaLeseService;
 import tools.jackson.databind.json.JsonMapper;
@@ -73,7 +74,8 @@ class SteuerberaterEmailProcessingServiceTest {
     void setUp() throws Exception {
         // Ablagen echt verdrahtet, damit Split, Zuordnung und Speichern mitgeprüft werden
         SteuerberaterLohnabrechnungAblage lohnabrechnungAblage = new SteuerberaterLohnabrechnungAblage(
-                mitarbeiterRepository, lohnabrechnungRepository, lohnabrechnungDir.toString());
+                mitarbeiterRepository, lohnabrechnungRepository,
+                new LohnabrechnungDateiablage(lohnabrechnungDir.toString()));
         SteuerberaterBwaAblage bwaAblage = new SteuerberaterBwaAblage(bwaUploadRepository, bwaDateien, bwaLeseService);
         service = new SteuerberaterEmailProcessingService(absenderErkennung, lohnabrechnungAblage, bwaAblage,
                 emailRepository, lohnabrechnungRepository, dokumentAnalyseService, objectMapper,

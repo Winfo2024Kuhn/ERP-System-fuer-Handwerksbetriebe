@@ -3,6 +3,7 @@ import { Label } from '../../components/ui/label';
 import { Select } from '../../components/ui/select-custom';
 import { UnterlagenFilter } from './UnterlagenFilter';
 import { formatiereBetrag, trefferText } from './firmaHilfen';
+import { VonHandMarke } from '../mitarbeiter/VonHandMarke';
 import type { LohnabrechnungDto, SteuerberaterKontakt } from './firmaTypen';
 import type { useSteuerberaterUnterlagen } from './useSteuerberaterUnterlagen';
 
@@ -56,16 +57,19 @@ function LohnabrechnungZeile({ la }: { la: LohnabrechnungDto }) {
                     <FileText className="w-5 h-5" />
                 </div>
                 <div>
-                    <p className="font-medium text-slate-900">{la.mitarbeiterName}</p>
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-slate-900">
+                        {la.mitarbeiterName}
+                        <VonHandMarke status={la.status} />
+                    </p>
                     <div className="flex gap-2 text-xs text-slate-500">
                         <span className="flex items-center">
                             <Calendar className="w-3 h-3 mr-1" />
                             {la.monat}/{la.jahr}
                         </span>
-                        {la.bruttolohn && (
+                        {la.bruttolohn != null && (
                             <span>• Brutto: {formatiereBetrag(la.bruttolohn)} €</span>
                         )}
-                        {la.nettolohn && (
+                        {la.nettolohn != null && (
                             <span>• Netto: {formatiereBetrag(la.nettolohn)} €</span>
                         )}
                     </div>
@@ -73,17 +77,18 @@ function LohnabrechnungZeile({ la }: { la: LohnabrechnungDto }) {
             </div>
             <div className="flex items-center gap-4">
                 {la.status === 'NEU' && (
-                    <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded">Neu</span>
+                    <span className="text-xs bg-rose-50 text-rose-700 px-2 py-0.5 rounded">Neu</span>
                 )}
-                <a
+                {la.hatPdf && la.downloadUrl && <a
                     href={la.downloadUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 p-2 rounded-full transition"
                     title="PDF öffnen"
+                    aria-label="PDF öffnen"
                 >
-                    <Download className="w-4 h-4" />
-                </a>
+                    <Download aria-hidden className="w-4 h-4" />
+                </a>}
             </div>
         </div>
     );

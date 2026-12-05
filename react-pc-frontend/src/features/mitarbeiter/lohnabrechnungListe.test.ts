@@ -5,7 +5,7 @@ import type { Lohnabrechnung } from './mitarbeiterTypen';
 const la = (id: number, jahr: number, monat: number): Lohnabrechnung => ({
     id, mitarbeiterId: 1, mitarbeiterName: 'Max Mustermann', steuerberaterId: null, steuerberaterName: null, jahr, monat,
     originalDateiname: `Lohn_${id}.pdf`, downloadUrl: `/api/lohnabrechnungen/${id}/download`, bruttolohn: null, nettolohn: null,
-    importDatum: '2026-01-01', status: 'IMPORTIERT',
+    importDatum: '2026-01-01', status: 'IMPORTIERT', hatPdf: true,
 });
 const LISTE = [la(1, 2025, 3), la(2, 2026, 1), la(3, 2025, 11), la(4, 2026, 3)];
 
