@@ -12,6 +12,7 @@ import DocumentEditor from './index';
 import { scrolleMittigInDenBlick } from '../../lib/scrollInDenBlick';
 import type { DocumentEditorHandle } from './types';
 import { heuteIso } from '../../lib/datum';
+import { kopfAktion } from './kopfleisteTestHilfe';
 
 // Die Scroll-Rechnung selbst ist in lib/scrollInDenBlick.test.ts geprüft.
 vi.mock('../../lib/scrollInDenBlick', () => ({ scrolleMittigInDenBlick: vi.fn() }));
@@ -343,7 +344,7 @@ describe('DocumentEditor – Rechnungsadresse', () => {
         await waitFor(() => expect(screen.getByText(/Musterweg 1/)).toBeInTheDocument(), { timeout: 3000 });
 
         await adresseAendern(user, NEUE_ADRESSE);
-        await user.click(screen.getByRole('button', { name: /Speichern/i }));
+        await user.click(screen.getByRole('button', { name: /^Speichern/i }));
 
         await waitFor(() => expect(speicherAufrufe(fetchMock).length).toBeGreaterThan(0));
         const letzterBody = speicherAufrufe(fetchMock).at(-1)!;
@@ -362,7 +363,7 @@ describe('DocumentEditor – Rechnungsadresse', () => {
         const vorDemSpeichern = vorschauAufrufe(fetchMock);
 
         await adresseAendern(user, NEUE_ADRESSE);
-        await user.click(screen.getByRole('button', { name: /Speichern/i }));
+        await user.click(screen.getByRole('button', { name: /^Speichern/i }));
 
         await waitFor(() => expect(vorschauAufrufe(fetchMock)).toBeGreaterThan(vorDemSpeichern));
     });
@@ -487,7 +488,7 @@ describe('DocumentEditor – Zahlungsziel', () => {
         // zeigt die 30 schon beim Tippen, uebernommen ist sie erst danach.
         expect(await screen.findByText(/^Ungespeichert$/)).toBeInTheDocument();
 
-        await user.click(screen.getByRole('button', { name: /Speichern/i }));
+        await user.click(screen.getByRole('button', { name: /^Speichern/i }));
 
         await waitFor(() => expect(speicherAufrufe(fetchMock).length).toBeGreaterThan(0));
         expect(speicherAufrufe(fetchMock).at(-1)!.zahlungszielTage).toBe(30);
@@ -560,7 +561,7 @@ describe('DocumentEditor – Zahlungsziel', () => {
         // Anker auf den Editor-Zustand (siehe PUT-Test oben).
         expect(await screen.findByText(/^Ungespeichert$/)).toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole('button', { name: /Speichern/i }));
+        fireEvent.click(screen.getByRole('button', { name: /^Speichern/i }));
 
         await waitFor(() => expect(anlageAufrufe(neuFetch)).toHaveLength(1));
         expect(anlageAufrufe(neuFetch)[0].zahlungszielTage).toBe(21);
@@ -610,7 +611,7 @@ describe('DocumentEditor – Zahlungsziel', () => {
         expect(kontextAntwortGelesen).toBe(true);
         expect(zahlungszielFeld()).toHaveValue('21');
 
-        fireEvent.click(screen.getByRole('button', { name: /Speichern/i }));
+        fireEvent.click(screen.getByRole('button', { name: /^Speichern/i }));
         await waitFor(() => expect(anlageAufrufe(neuFetch)).toHaveLength(1));
         expect(anlageAufrufe(neuFetch)[0].zahlungszielTage).toBe(21);
     });
@@ -624,7 +625,8 @@ describe('DocumentEditor – Zahlungsziel', () => {
         global.fetch = neuFetch as unknown as typeof fetch;
         renderNeuesDokumentMitSeitenLock();
 
-        fireEvent.click(await screen.findByRole('button', { name: /Speichern/i }));
+        // Unverändert gibt es keinen Speichern-Knopf; Strg+S speichert trotzdem.
+        fireEvent.keyDown(window, { key: 's', ctrlKey: true });
 
         await waitFor(() => expect(anlageAufrufe(neuFetch)).toHaveLength(1));
         expect(anlageAufrufe(neuFetch)[0]).not.toHaveProperty('zahlungszielTage');
@@ -689,7 +691,7 @@ describe('DocumentEditor – Zahlungsziel', () => {
         await warteMitFakeTimern(() => expect(zahlungszielFeld()).toHaveValue('14'));
 
         zahlungszielEingeben('5');
-        fireEvent.click(screen.getByRole('button', { name: /Speichern/i }));
+        fireEvent.click(screen.getByRole('button', { name: /^Speichern/i }));
         await warteMitFakeTimern(() => expect(speicherAufrufe(fetchMock)).toHaveLength(1));
         // Der erste PUT haengt noch: jetzt erneut aendern.
         zahlungszielEingeben('3');
@@ -729,7 +731,7 @@ describe('DocumentEditor – Zahlungsziel', () => {
         await warteMitFakeTimern(() => expect(zahlungszielFeld()).toHaveValue('5'));
 
         zahlungszielEingeben('3');
-        fireEvent.click(screen.getByRole('button', { name: /Speichern/i }));
+        fireEvent.click(screen.getByRole('button', { name: /^Speichern/i }));
         await warteMitFakeTimern(() => expect(speicherAufrufe(fetchMock)).toHaveLength(1));
         zahlungszielEingeben('2');
         await act(async () => { erstenPutFreigeben(); });
@@ -829,7 +831,8 @@ describe('DocumentEditor – Zahlungsziel', () => {
         expect(kontextAntwortGelesen).toBe(true);
         expect(zahlungszielFeld()).toHaveValue('14');
 
-        await user.click(screen.getByRole('button', { name: /Speichern/i }));
+        // Unverändert gibt es keinen Speichern-Knopf; Strg+S speichert trotzdem.
+        await user.keyboard('{Control>}s{/Control}');
         await waitFor(() => expect(speicherAufrufe(fetchMock).length).toBeGreaterThan(0));
         expect(speicherAufrufe(fetchMock).at(-1)!.zahlungszielTage).toBe(14);
     });
@@ -852,7 +855,8 @@ describe('DocumentEditor – Material einfügen', () => {
 
     /** Oeffnet das Material-Auswahlfenster ueber den Knopf in der Kopfzeile. */
     async function materialFensterOeffnen(user: ReturnType<typeof userEvent.setup>) {
-        await user.click(await screen.findByRole('button', { name: 'Material' }));
+        await screen.findByRole('button', { name: 'Einfügen' });
+        await kopfAktion(user, 'Einfügen', 'Material');
     }
 
     it('öffnet über den Material-Knopf das Auswahlfenster', async () => {
@@ -877,7 +881,7 @@ describe('DocumentEditor – Material einfügen', () => {
         await user.type(screen.getByLabelText('Menge für T-Stahl'), '12');
         await user.click(screen.getByRole('button', { name: /Übernehmen/i }));
 
-        await user.click(screen.getByRole('button', { name: /Speichern/i }));
+        await user.click(screen.getByRole('button', { name: /^Speichern/i }));
 
         await waitFor(() => expect(speicherAufrufe(fetchMock).length).toBeGreaterThan(0));
         const gespeichert = speicherAufrufe(fetchMock).at(-1)!;
@@ -908,7 +912,7 @@ describe('DocumentEditor – Material einfügen', () => {
         await user.click(await screen.findByLabelText('Vierkantrohr auswählen'));
         await user.click(screen.getByRole('button', { name: /Übernehmen/i }));
 
-        await user.click(screen.getByRole('button', { name: /Speichern/i }));
+        await user.click(screen.getByRole('button', { name: /^Speichern/i }));
 
         await waitFor(() => expect(speicherAufrufe(fetchMock).length).toBeGreaterThan(0));
         const gespeichert = speicherAufrufe(fetchMock).at(-1)!;
@@ -944,7 +948,7 @@ describe('DocumentEditor – Material einfügen', () => {
         await user.click(screen.getByLabelText('Vierkantrohr auswählen'));
         await user.click(screen.getByRole('button', { name: /Übernehmen/i }));
 
-        await user.click(screen.getByRole('button', { name: /Speichern/i }));
+        await user.click(screen.getByRole('button', { name: /^Speichern/i }));
 
         await waitFor(() => expect(speicherAufrufe(fetchMock).length).toBeGreaterThan(0));
         const gespeichert = speicherAufrufe(fetchMock).at(-1)!;
@@ -1031,7 +1035,7 @@ describe('DocumentEditor – readOnly-Prop', () => {
 
         await waitFor(() => expect(screen.getByText(/Musterweg 1/)).toBeInTheDocument(), { timeout: 3000 });
         expect(screen.queryByRole('button', { name: 'Material' })).not.toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Speichern/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Speichern/i })).not.toBeInTheDocument();
     });
 });
 
@@ -1250,7 +1254,8 @@ describe('DocumentEditor – 409 beim Speichern: zwei verschiedene Ursachen', ()
 
         renderEditor();
         await waitFor(() => expect(screen.getByText(/Musterweg 1/)).toBeInTheDocument(), { timeout: 3000 });
-        await user.click(screen.getByRole('button', { name: /Speichern/i }));
+        // Unverändert gibt es keinen Speichern-Knopf; Strg+S speichert trotzdem.
+        await user.keyboard('{Control>}s{/Control}');
 
         expect(await screen.findByText('Nicht gespeichert')).toBeInTheDocument();
         expect(screen.getByText(/Jemand anders hat diese Daten gerade gespeichert/)).toBeInTheDocument();
@@ -1276,7 +1281,8 @@ describe('DocumentEditor – 409 beim Speichern: zwei verschiedene Ursachen', ()
 
         renderEditor();
         await waitFor(() => expect(screen.getByText(/Musterweg 1/)).toBeInTheDocument(), { timeout: 3000 });
-        await user.click(screen.getByRole('button', { name: /Speichern/i }));
+        // Unverändert gibt es keinen Speichern-Knopf; Strg+S speichert trotzdem.
+        await user.keyboard('{Control>}s{/Control}');
 
         expect(await screen.findByText(/wird gerade von einem anderen Benutzer bearbeitet/)).toBeInTheDocument();
         expect(screen.queryByText('Nicht gespeichert')).not.toBeInTheDocument();
@@ -1306,8 +1312,8 @@ describe('DocumentEditor – Sperre nach Neuanlage bleibt am Leben', () => {
         renderNeuesDokumentMitSeitenLock();
         await act(async () => { await vi.advanceTimersByTimeAsync(0); });
 
-        // Neues Dokument: kein Ladevorgang, der Speichern-Knopf ist sofort da.
-        fireEvent.click(screen.getByRole('button', { name: /Speichern/i }));
+        // Neues Dokument: kein Ladevorgang, Strg+S legt es sofort an.
+        fireEvent.keyDown(window, { key: 's', ctrlKey: true });
         // Mehrfach in kleinen Schritten flushen: das Anlegen stoesst eine
         // ganze Kette an (POST -> setSearchParams -> Seite re-rendert ->
         // Lock-Hook-Effekt -> Acquire-Fetch) ueber mehrere React-Commits
@@ -1333,10 +1339,13 @@ describe('DocumentEditor – Sperre nach Neuanlage bleibt am Leben', () => {
         // 30s) muss das Lock in der Zwischenzeit am Leben gehalten haben.
         await act(async () => { await vi.advanceTimersByTimeAsync(91_000); });
 
-        fireEvent.click(screen.getByRole('button', { name: /Speichern/i }));
+        const speichernVorher = fetchMock.mock.calls.filter(call => (call[1] as RequestInit)?.method === 'PUT').length;
+        fireEvent.keyDown(window, { key: 's', ctrlKey: true });
         await act(async () => { await vi.advanceTimersByTimeAsync(0); });
 
-        expect(screen.getByRole('button', { name: 'Gespeichert' })).toBeInTheDocument();
+        expect(fetchMock.mock.calls.filter(call => (call[1] as RequestInit)?.method === 'PUT').length).toBeGreaterThan(speichernVorher);
+        expect(screen.getByText('Gespeichert')).toBeInTheDocument();
+        expect(screen.queryByText(/wird gerade von einem anderen Benutzer bearbeitet/)).not.toBeInTheDocument();
     });
 });
 
@@ -1487,7 +1496,7 @@ describe('DocumentEditor – Rückgängig & Wiederholen', () => {
         renderEditor();
         await ladenAbwarten();
 
-        await user.click(screen.getByRole('button', { name: 'Leistung' }));
+        await kopfAktion(user, 'Einfügen', 'Leistung');
         await user.click(await screen.findByText('Dachrinne inspizieren'));
 
         expect(rueckgaengigKnopf()).toHaveAttribute('title', 'Rückgängig: Leistung eingefügt (Strg+Z)');
@@ -1624,7 +1633,7 @@ describe('DocumentEditor – Rückgängig & Wiederholen', () => {
         expect(await screen.findByText(/^Ungespeichert$/)).toBeInTheDocument();
 
         // Erst speichern -- der Server kennt jetzt 10 %.
-        await user.click(screen.getByRole('button', { name: /Speichern/i }));
+        await user.click(screen.getByRole('button', { name: /^Speichern/i }));
         await waitFor(() => expect(speicherAufrufe(fetchMock).length).toBeGreaterThan(0));
         expect(speicherAufrufe(fetchMock).at(-1)!.positionenJson).toContain('"globalRabatt":10');
         await waitFor(() => expect(screen.queryByText(/^Ungespeichert$/)).not.toBeInTheDocument());
@@ -1732,7 +1741,7 @@ describe('DocumentEditor – Rückgängig & Wiederholen', () => {
         fireEvent.click(muelleimer(container, 's1'));
         await waitFor(() => expect(container.querySelector('[data-block-id="s1"]')).not.toBeInTheDocument());
 
-        await user.click(screen.getByRole('button', { name: 'Textbaustein' }));
+        await kopfAktion(user, 'Einfügen', 'Textbaustein');
         await screen.findByPlaceholderText('Textbaustein suchen…');
 
         strgZ();
@@ -1748,7 +1757,7 @@ describe('DocumentEditor – Rückgängig & Wiederholen', () => {
         fireEvent.click(muelleimer(container, 's1'));
         await waitFor(() => expect(container.querySelector('[data-block-id="s1"]')).not.toBeInTheDocument());
 
-        await user.click(screen.getByRole('button', { name: /Speichern/i }));
+        await user.click(screen.getByRole('button', { name: /^Speichern/i }));
         await waitFor(() => expect(speicherAufrufe(fetchMock).length).toBeGreaterThan(0));
 
         expect(rueckgaengigKnopf()).not.toBeDisabled();
@@ -1776,7 +1785,7 @@ describe('DocumentEditor – Rückgängig & Wiederholen', () => {
         await waitFor(() => expect(container.querySelector('[data-block-id="s1"]')).not.toBeInTheDocument());
         expect(rueckgaengigKnopf()).not.toBeDisabled();
 
-        await user.click(screen.getByRole('button', { name: 'PDF' }));
+        await kopfAktion(user, 'Versenden', /PDF herunterladen/);
         await user.click(await screen.findByText('Standard PDF-Datei herunterladen'));
         // Offene Rechnung: Der Export bucht – erst nach der Warnung (Issue #261).
         await user.click(await screen.findByRole('button', { name: 'Exportieren & Buchen' }));
@@ -1875,7 +1884,7 @@ describe('DocumentEditor – data-block-id-Vertrag (SortableBlock)', () => {
     });
 });
 
-describe('DocumentEditor – Als neue Leistung speichern', () => {
+describe('DocumentEditor – Leistung in Stammdaten speichern', () => {
     // DSGVO: Dummy-Daten. Position stammt aus Leistung 7, Kurztext wurde geaendert.
     const URSPRUNG = {
         id: 7, name: 'Geländer montieren', description: '<p>Montage inkl. Befestigung</p>', price: 120,
@@ -1903,6 +1912,10 @@ describe('DocumentEditor – Als neue Leistung speichern', () => {
                 const body = JSON.parse(init.body as string);
                 return jsonAntwort({ ...URSPRUNG, ...body, id: 99, unit: { name: body.unit, anzeigename: 'Laufende Meter' } });
             }
+            if (url === '/api/leistungen/7' && init?.method === 'PUT') {
+                const body = JSON.parse(init.body as string);
+                return jsonAntwort({ ...URSPRUNG, ...body, id: 7, unit: URSPRUNG.unit });
+            }
             if (url === '/api/leistungen') return jsonAntwort([URSPRUNG]);
             if (url in ORDNER) return jsonAntwort(ORDNER[url]);
             return basis(url, init);
@@ -1917,7 +1930,25 @@ describe('DocumentEditor – Als neue Leistung speichern', () => {
         vi.restoreAllMocks();
     });
 
-    const knopf = () => screen.queryByRole('button', { name: 'Als neue Leistung speichern' });
+    const knopf = () => screen.queryByRole('button', { name: 'In Stammdaten speichern' });
+    const DIALOG = 'In Stammdaten speichern';
+
+    it('ändert die gespeicherte Leistung; danach weicht die Position nicht mehr ab', async () => {
+        const user = userEvent.setup();
+        renderEditor();
+
+        await waitFor(() => expect(knopf()).toBeInTheDocument(), { timeout: 3000 });
+        await user.click(knopf()!);
+        const dialog = await screen.findByRole('dialog', { name: DIALOG });
+        await user.click(within(dialog).getByRole('button', { name: /^Speichern$/ }));
+
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: DIALOG })).not.toBeInTheDocument());
+        expect(knopf()).not.toBeInTheDocument();
+        expect(await screen.findByText('Leistung „Geländer montieren, V4A“ in den Stammdaten geändert.')).toBeInTheDocument();
+        const put = fetchMock.mock.calls.find(([url, init]) => url === '/api/leistungen/7' && (init as RequestInit | undefined)?.method === 'PUT');
+        expect(JSON.parse((put![1] as RequestInit).body as string)).toMatchObject({ name: 'Geländer montieren, V4A', folderId: 12 });
+        expect(fetchMock.mock.calls.some(([url, init]) => url === '/api/leistungen' && (init as RequestInit | undefined)?.method === 'POST')).toBe(false);
+    });
 
     it('verknuepft die Position nach dem Speichern mit der neuen Leistung; Rückgängig holt den Knopf zurück', async () => {
         const user = userEvent.setup();
@@ -1925,11 +1956,12 @@ describe('DocumentEditor – Als neue Leistung speichern', () => {
 
         await waitFor(() => expect(knopf()).toBeInTheDocument(), { timeout: 3000 });
         await user.click(knopf()!);
-        const dialog = await screen.findByRole('dialog', { name: 'Als neue Leistung speichern' });
+        const dialog = await screen.findByRole('dialog', { name: DIALOG });
+        await user.click(within(dialog).getByRole('radio', { name: 'Als neue Leistung speichern' }));
         await waitFor(() => expect(within(dialog).getByTestId('speicherziel')).toHaveTextContent('Geländer › Edelstahl'));
         await user.click(within(dialog).getByRole('button', { name: /^Speichern$/ }));
 
-        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Als neue Leistung speichern' })).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: DIALOG })).not.toBeInTheDocument());
         expect(knopf()).not.toBeInTheDocument();
         expect(await screen.findByText(/Neue Leistung „Geländer montieren, V4A“ im Ordner „Geländer › Edelstahl“ gespeichert/)).toBeInTheDocument();
 
@@ -1940,7 +1972,7 @@ describe('DocumentEditor – Als neue Leistung speichern', () => {
         await user.click(rueckgaengig);
         await waitFor(() => expect(knopf()).toBeInTheDocument());
         // Der Dialog oeffnet sich dabei nicht von selbst wieder.
-        expect(screen.queryByRole('dialog', { name: 'Als neue Leistung speichern' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('dialog', { name: DIALOG })).not.toBeInTheDocument();
     });
 
     it('schliesst den Dialog bei Sperre und oeffnet ihn danach nicht von selbst wieder', async () => {
@@ -1949,7 +1981,7 @@ describe('DocumentEditor – Als neue Leistung speichern', () => {
 
         await waitFor(() => expect(knopf()).toBeInTheDocument(), { timeout: 3000 });
         await user.click(knopf()!);
-        expect(await screen.findByRole('dialog', { name: 'Als neue Leistung speichern' })).toBeInTheDocument();
+        expect(await screen.findByRole('dialog', { name: DIALOG })).toBeInTheDocument();
 
         const mitProps = (readOnly: boolean) => (
             <MemoryRouter initialEntries={['/dokumente/1']}>
@@ -1961,10 +1993,41 @@ describe('DocumentEditor – Als neue Leistung speichern', () => {
             </MemoryRouter>
         );
         rerender(mitProps(true));
-        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Als neue Leistung speichern' })).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: DIALOG })).not.toBeInTheDocument());
         rerender(mitProps(false));
         await waitFor(() => expect(knopf()).toBeInTheDocument());
-        expect(screen.queryByRole('dialog', { name: 'Als neue Leistung speichern' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('dialog', { name: DIALOG })).not.toBeInTheDocument();
+    });
+});
+
+describe('DocumentEditor – Textbaustein aus der Auswahl', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it('merkt sich, aus welchem gespeicherten Textbaustein der Text stammt', async () => {
+        const user = userEvent.setup();
+        const basis = mockFetch();
+        const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+            if (url === '/api/textbausteine') {
+                return jsonAntwort([{ id: 4, name: 'Statik', typ: 'FREITEXT', html: '<p>Die Typenstatik liegt zugrunde.</p>', dokumenttypen: [] }]);
+            }
+            return basis(url, init);
+        });
+        global.fetch = fetchMock as unknown as typeof fetch;
+        global.URL.createObjectURL = vi.fn(() => `blob:vorschau-${Math.random()}`);
+        global.URL.revokeObjectURL = vi.fn();
+        renderEditor();
+        await waitFor(() => expect(screen.getByText(/Musterweg 1/)).toBeInTheDocument(), { timeout: 3000 });
+
+        await kopfAktion(user, 'Einfügen', 'Textbaustein');
+        await user.click(await screen.findByRole('button', { name: /Statik/ }));
+        await user.click(screen.getByRole('button', { name: /^Speichern/i }));
+
+        await waitFor(() => expect(speicherAufrufe(fetchMock as unknown as ReturnType<typeof mockFetch>).length).toBeGreaterThan(0));
+        const bloecke = JSON.parse(speicherAufrufe(fetchMock as unknown as ReturnType<typeof mockFetch>).at(-1)!.positionenJson as string).blocks;
+        expect(bloecke.find((b: Record<string, unknown>) => b.type === 'TEXT')).toMatchObject({ textbausteinId: 4 });
+        expect(bloecke.find((b: Record<string, unknown>) => b.type === 'TEXT').textbausteinRolle).toBeUndefined();
     });
 });
 
@@ -2118,7 +2181,7 @@ describe('DocumentEditor – einfache Rechnung schliesst den Auftrag ab', () => 
         await waitFor(() => expect(fetchMock.mock.calls.some(c => c[0] === `/api/ausgangs-dokumente/${ANGEBOT_ID}/abrechnungsverlauf`)).toBe(true));
 
         fireEvent.click(muelleimer(container, 's3'));
-        await user.click(screen.getByRole('button', { name: /Speichern/i }));
+        await user.click(screen.getByRole('button', { name: /^Speichern/i }));
 
         await waitFor(() => expect(speicherAufrufe(fetchMock as unknown as ReturnType<typeof mockFetch>).length).toBeGreaterThan(0));
         const gespeichert = JSON.parse(speicherAufrufe(fetchMock as unknown as ReturnType<typeof mockFetch>).at(-1)!.positionenJson as string);
@@ -2136,7 +2199,7 @@ describe('DocumentEditor – einfache Rechnung schliesst den Auftrag ab', () => 
         await waitFor(() => expect(fetchMock.mock.calls.some(c => c[0] === `/api/ausgangs-dokumente/${ANGEBOT_ID}/abrechnungsverlauf`)).toBe(true));
 
         fireEvent.click(muelleimer(container, 's3'));
-        await user.click(screen.getByRole('button', { name: /Speichern/i }));
+        await user.click(screen.getByRole('button', { name: /^Speichern/i }));
 
         await waitFor(() => expect(speicherAufrufe(fetchMock as unknown as ReturnType<typeof mockFetch>).length).toBeGreaterThan(0));
         const gespeichert = JSON.parse(speicherAufrufe(fetchMock as unknown as ReturnType<typeof mockFetch>).at(-1)!.positionenJson as string);
@@ -2210,7 +2273,7 @@ describe('DocumentEditor – eigene Zeilen im Abrechnungsstand', () => {
         await waitFor(() => expect(letzterVerlauf(fetchMock)?.differenzZeile)
             .toEqual({ bezeichnung: null, unterzeile: null, ausblenden: true }), { timeout: 5000 });
 
-        await user.click(screen.getByRole('button', { name: /Speichern/i }));
+        await user.click(screen.getByRole('button', { name: /^Speichern/i }));
         await waitFor(() => expect(speicherAufrufe(fetchMock as unknown as ReturnType<typeof mockFetch>).length).toBeGreaterThan(0));
         const gespeichert = JSON.parse(speicherAufrufe(fetchMock as unknown as ReturnType<typeof mockFetch>).at(-1)!.positionenJson as string);
         expect(gespeichert.abschlussZeilen).toEqual({ differenz: { ausgeblendet: true } });
@@ -2280,7 +2343,7 @@ describe('DocumentEditor – Timer nach dem Schließen', () => {
         vi.restoreAllMocks();
     });
 
-    it('lässt nach dem Schließen keinen „Gespeichert“-Timer zurück', async () => {
+    it('lässt nach dem Speichern und Schließen keinen Timer zurück', async () => {
         vi.useFakeTimers();
         const { unmount } = renderEditor();
         await warteMitFakeTimern(() => expect(zahlungszielFeld()).toHaveValue('14'));
@@ -2288,7 +2351,7 @@ describe('DocumentEditor – Timer nach dem Schließen', () => {
         zahlungszielEingeben('5');
         // Auto-Save prueft alle 10 s.
         await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
-        await warteMitFakeTimern(() => expect(screen.getByRole('button', { name: /Gespeichert/ })).toBeInTheDocument());
+        await warteMitFakeTimern(() => expect(screen.getByText('Gespeichert')).toBeInTheDocument());
 
         // Schließen, bevor die 2 s um sind.
         unmount();

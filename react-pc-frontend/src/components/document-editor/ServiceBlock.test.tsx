@@ -65,27 +65,27 @@ describe('ServiceBlock WYSIWYG-Metriken', () => {
 });
 
 describe('ServiceBlock Wahlpositions-Menue', () => {
-    it('laedt eine feste Position mit "Kunde waehlt" zum Umschalten ein', () => {
+    it('zeigt bei einer festen Position die Art "Fest beauftragt"', () => {
         render(<ServiceBlock {...props} />);
-        expect(screen.getByRole('button', { name: /Kunde wählt/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Art der Position: Fest beauftragt/ })).toBeInTheDocument();
     });
 
     it('nennt eine gruppenlose Wahlposition "Optional"', () => {
         render(<ServiceBlock {...props} block={{ ...block, optional: true }} />);
-        expect(screen.getByRole('button', { name: /Optional/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Art der Position: Optional/ })).toBeInTheDocument();
     });
 
-    it('nennt ein Gruppenmitglied "Alternative"', () => {
+    it('nennt ein Gruppenmitglied "Alternativ"', () => {
         render(<ServiceBlock {...props}
             block={{ ...block, optional: true, alternativGruppe: 'Geländer' }} />);
-        expect(screen.getByRole('button', { name: /Alternative/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Art der Position: Alternativ/ })).toBeInTheDocument();
     });
 
     it('schaltet ueber den Menuepunkt "Optional" auf optional um', () => {
         const onModusWechsel = vi.fn();
         render(<ServiceBlock {...props} onModusWechsel={onModusWechsel} />);
 
-        fireEvent.click(screen.getByRole('button', { name: /Kunde wählt/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Art der Position: Fest beauftragt/ }));
         fireEvent.click(screen.getByRole('menuitemradio', { name: /Optional/ }));
 
         expect(onModusWechsel).toHaveBeenCalledWith('b1', 'optional');
@@ -97,7 +97,7 @@ describe('ServiceBlock Wahlpositions-Menue', () => {
         render(<ServiceBlock {...props}
             onModusWechsel={onModusWechsel} onAlternativOeffnen={onAlternativOeffnen} />);
 
-        fireEvent.click(screen.getByRole('button', { name: /Kunde wählt/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Art der Position: Fest beauftragt/ }));
         fireEvent.click(screen.getByRole('menuitemradio', { name: /Alternativ/ }));
 
         expect(onAlternativOeffnen).toHaveBeenCalledWith('b1');
@@ -109,7 +109,7 @@ describe('ServiceBlock Wahlpositions-Menue', () => {
         render(<ServiceBlock {...props}
             block={{ ...block, optional: true }} onModusWechsel={onModusWechsel} />);
 
-        fireEvent.click(screen.getByRole('button', { name: /Optional/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Art der Position: Optional/ }));
         fireEvent.click(screen.getByRole('menuitemradio', { name: /Fest beauftragt/ }));
 
         expect(onModusWechsel).toHaveBeenCalledWith('b1', 'fest');
@@ -118,7 +118,7 @@ describe('ServiceBlock Wahlpositions-Menue', () => {
     it('oeffnet im gesperrten Dokument kein Menue', () => {
         render(<ServiceBlock {...props} isLocked />);
 
-        fireEvent.click(screen.getByRole('button', { name: /Kunde wählt/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Art der Position: Fest beauftragt/ }));
 
         expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     });
@@ -194,28 +194,49 @@ describe('ServiceBlock Verlaufsmodus (DOM-Vertraege fuer "Stelle zeigen")', () =
     });
 });
 
-describe('ServiceBlock Knopf "Als neue Leistung speichern"', () => {
-    const knopf = () => screen.queryByRole('button', { name: 'Als neue Leistung speichern' });
+describe('ServiceBlock Knopf "In Stammdaten speichern"', () => {
+    const knopf = () => screen.queryByRole('button', { name: 'In Stammdaten speichern' });
 
     it('zeigt den Knopf schon zugeklappt, wenn die Position abweicht', () => {
-        const onAlsNeueLeistungSpeichern = vi.fn();
-        render(<ServiceBlock {...props} kannAlsNeueLeistungSpeichern onAlsNeueLeistungSpeichern={onAlsNeueLeistungSpeichern} />);
+        const onInStammdatenSpeichern = vi.fn();
+        render(<ServiceBlock {...props} kannInStammdatenSpeichern onInStammdatenSpeichern={onInStammdatenSpeichern} />);
 
         expect(screen.queryByLabelText('Menge')).not.toBeInTheDocument();
+        expect(knopf()).toHaveTextContent('In Stammdaten speichern');
         fireEvent.click(knopf()!);
-        expect(onAlsNeueLeistungSpeichern).toHaveBeenCalledWith('b1');
+        expect(onInStammdatenSpeichern).toHaveBeenCalledWith('b1');
         // Klick faellt nicht auf die Karte durch.
         expect(props.onFocus).not.toHaveBeenCalledWith('b1');
     });
 
     it('zeigt keinen Knopf, wenn nichts abweicht', () => {
-        render(<ServiceBlock {...props} kannAlsNeueLeistungSpeichern={false} onAlsNeueLeistungSpeichern={vi.fn()} />);
+        render(<ServiceBlock {...props} kannInStammdatenSpeichern={false} onInStammdatenSpeichern={vi.fn()} />);
         expect(knopf()).not.toBeInTheDocument();
     });
 
     it('zeigt keinen Knopf, wenn das Dokument gesperrt ist', () => {
-        render(<ServiceBlock {...props} isLocked kannAlsNeueLeistungSpeichern onAlsNeueLeistungSpeichern={vi.fn()} />);
+        render(<ServiceBlock {...props} isLocked kannInStammdatenSpeichern onInStammdatenSpeichern={vi.fn()} />);
         expect(knopf()).not.toBeInTheDocument();
+    });
+});
+
+describe('ServiceBlock Aktionsleiste', () => {
+    it('löscht und holt aus dem Bauabschnitt über die Leiste', () => {
+        const onRemove = vi.fn();
+        const onAuswerfen = vi.fn();
+        render(<ServiceBlock {...props} onRemove={onRemove} onAuswerfen={onAuswerfen} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Aus Bauabschnitt entfernen' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Leistung löschen' }));
+
+        expect(onAuswerfen).toHaveBeenCalledTimes(1);
+        expect(onRemove).toHaveBeenCalledWith('b1');
+    });
+
+    it('zeigt bei gesperrtem Dokument weder Löschen noch Herausholen', () => {
+        render(<ServiceBlock {...props} isLocked onAuswerfen={vi.fn()} />);
+        expect(screen.queryByRole('button', { name: 'Leistung löschen' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Aus Bauabschnitt entfernen' })).not.toBeInTheDocument();
     });
 });
 

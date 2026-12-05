@@ -1,4 +1,4 @@
-import { Trash2, Clock, BarChart3, ChevronRight, AlertTriangle, BookmarkPlus } from 'lucide-react';
+import { Trash2, Clock, BarChart3, ChevronRight, AlertTriangle, BookmarkPlus, ArrowUpFromLine } from 'lucide-react';
 import { Button } from '../ui/button';
 import { TiptapEditor } from '../TiptapEditor';
 import { hatKundentext } from '../artikel/kundentext';
@@ -11,6 +11,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { KategorieAnalyseModal } from '../KategorieAnalyseModal';
 import { AddBelowButton } from './TextBlock';
+import { KartenAktion, KartenAktionsLeiste } from './KartenAktionen';
 import { WahlpositionMenu } from './WahlpositionMenu';
 import { DecimalInput } from '../ui/decimal-input';
 import { formatDecimalInput, validateDecimalInput } from '../../lib/numberInput';
@@ -92,11 +93,13 @@ interface ServiceBlockProps {
     /**
      * true, wenn die Position aus einer gespeicherten Leistung stammt und
      * inzwischen davon abweicht (Name, Text, Preis oder Einheit). Dann zeigt die
-     * Karte den Knopf „Als neue Leistung speichern“ – auch zugeklappt.
+     * Karte den Knopf „In Stammdaten speichern“ – auch zugeklappt.
      */
-    kannAlsNeueLeistungSpeichern?: boolean;
-    /** Oeffnet den Dialog „Als neue Leistung speichern“ fuer diese Position. */
-    onAlsNeueLeistungSpeichern?: (id: string) => void;
+    kannInStammdatenSpeichern?: boolean;
+    /** Oeffnet den Dialog „In Stammdaten speichern“ fuer diese Position. */
+    onInStammdatenSpeichern?: (id: string) => void;
+    /** Nur im Bauabschnitt: holt die Leistung auf die oberste Ebene. */
+    onAuswerfen?: () => void;
 }
 
 export function ServiceBlock({
@@ -115,8 +118,9 @@ export function ServiceBlock({
     onAddBelow,
     defaultCollapsed = true,
     verlaufsModus,
-    kannAlsNeueLeistungSpeichern = false,
-    onAlsNeueLeistungSpeichern,
+    kannInStammdatenSpeichern = false,
+    onInStammdatenSpeichern,
+    onAuswerfen,
 }: ServiceBlockProps) {
     const total = serviceLineTotal(block);
     const hasDiscount = (block.discount ?? 0) > 0;
@@ -188,10 +192,10 @@ export function ServiceBlock({
         )}
         <div
             className={cn(
-                "bg-white rounded-xl border transition-all duration-200",
+                "bg-white rounded-lg border shadow-sm motion-safe:transition-[border-color,box-shadow]",
                 isActive
-                    ? "ring-2 ring-rose-500/50 border-rose-200 shadow-md shadow-rose-50"
-                    : "border-slate-200 hover:border-slate-300 hover:shadow-sm",
+                    ? "ring-2 ring-rose-500/30 border-rose-200"
+                    : "border-slate-200 hover:border-slate-300",
                 block.optional && "bg-slate-50/50"
             )}
             onClick={() => onFocus(block.id)}
@@ -260,17 +264,17 @@ export function ServiceBlock({
                 <div className="flex items-center gap-1 flex-shrink-0">
                     {/* In der Kopfzeile statt im aufgeklappten Teil: Karten starten
                         zugeklappt, der Hinweis "weicht ab" muss trotzdem sichtbar sein. */}
-                    {kannAlsNeueLeistungSpeichern && !isLocked && onAlsNeueLeistungSpeichern && (
+                    {kannInStammdatenSpeichern && !isLocked && onInStammdatenSpeichern && (
                         <Button
                             variant="ghost"
                             size="sm"
-                            onClick={(e) => { e.stopPropagation(); onAlsNeueLeistungSpeichern(block.id); }}
-                            aria-label="Als neue Leistung speichern"
-                            title="Geändert gegenüber der gespeicherten Leistung – als neue Leistung speichern"
+                            onClick={(e) => { e.stopPropagation(); onInStammdatenSpeichern(block.id); }}
+                            aria-label="In Stammdaten speichern"
+                            title="Weicht von der gespeicherten Leistung ab – in den Stammdaten ändern oder neu anlegen"
                             className="h-7 px-2 gap-1 text-xs font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-md"
                         >
                             <BookmarkPlus className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Neue Leistung</span>
+                            <span>In Stammdaten speichern</span>
                         </Button>
                     )}
                     <WahlpositionMenu
@@ -279,15 +283,14 @@ export function ServiceBlock({
                         onModusWechsel={onModusWechsel}
                         onAlternativOeffnen={onAlternativOeffnen}
                     />
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={(e) => { e.stopPropagation(); onRemove(block.id); }}
-                        disabled={isLocked}
-                        className="h-7 w-7 p-0 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-md"
-                    >
-                        <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
+                    {!isLocked && (
+                        <KartenAktionsLeiste aktiv={isActive} art="Leistung">
+                            {onAuswerfen && (
+                                <KartenAktion symbol={ArrowUpFromLine} beschriftung="Aus Bauabschnitt entfernen" onClick={onAuswerfen} />
+                            )}
+                            <KartenAktion symbol={Trash2} beschriftung="Leistung löschen" onClick={() => onRemove(block.id)} gefahr />
+                        </KartenAktionsLeiste>
+                    )}
                 </div>
             </div>
 
@@ -328,7 +331,7 @@ export function ServiceBlock({
                                 onBlur={menge.verlassen}
                                 disabled={isLocked}
                                 data-verlauf-feld="quantity"
-                                className="w-16 text-center text-sm font-semibold bg-white border border-slate-200 rounded-md px-2 py-1.5 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-300 disabled:bg-slate-100 disabled:text-slate-400 transition-all"
+                                className="w-16 text-center text-sm font-semibold bg-white border border-slate-200 rounded-md px-2 py-1.5 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-300 disabled:bg-slate-100 disabled:text-slate-400 transition-colors"
                             />
                         </div>
                         <div>
@@ -339,7 +342,7 @@ export function ServiceBlock({
                                 onChange={(e) => onUpdate(block.id, { unit: e.target.value })}
                                 disabled={isLocked}
                                 data-verlauf-feld="unit"
-                                className="w-14 text-center text-xs text-slate-600 bg-white border border-slate-200 rounded-md px-1.5 py-1.5 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-300 disabled:bg-slate-100 transition-all"
+                                className="w-14 text-center text-xs text-slate-600 bg-white border border-slate-200 rounded-md px-1.5 py-1.5 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-300 disabled:bg-slate-100 transition-colors"
                             />
                         </div>
                     </div>
@@ -358,7 +361,7 @@ export function ServiceBlock({
                                 onBlur={preis.verlassen}
                                 disabled={isLocked}
                                 data-verlauf-feld="price"
-                                className="w-24 text-right text-sm font-semibold bg-white border border-slate-200 rounded-md pl-2 pr-6 py-1.5 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-300 disabled:bg-slate-100 disabled:text-slate-400 transition-all"
+                                className="w-24 text-right text-sm font-semibold bg-white border border-slate-200 rounded-md pl-2 pr-6 py-1.5 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-300 disabled:bg-slate-100 disabled:text-slate-400 transition-colors"
                             />
                             <span className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs">€</span>
                         </div>

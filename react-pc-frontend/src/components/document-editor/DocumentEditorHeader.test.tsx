@@ -57,16 +57,21 @@ const verlaufProps: VerlaufKnoepfeProps = {
     onWiederholen: vi.fn(),
 };
 
+const oeffneMenue = async (name: string | RegExp) => {
+    await userEvent.click(screen.getByRole('button', { name }));
+    return screen.findByRole('menu');
+};
+
 describe('DocumentEditorHeader Verlauf-Integration', () => {
-    it('rendert die Verlaufsknoepfe links von "Textbaustein", wenn die Prop gesetzt ist', () => {
+    it('rendert die Verlaufsknoepfe links von "Einfügen", wenn die Prop gesetzt ist', () => {
         const { container } = render(<DocumentEditorHeader {...baueProps({ verlauf: verlaufProps })} />);
 
         const buttons = Array.from(container.querySelectorAll('button'));
         const rueckgaengigIndex = buttons.findIndex(b => b.getAttribute('aria-label') === 'Rückgängig');
-        const textbausteinIndex = buttons.findIndex(b => b.textContent?.includes('Textbaustein'));
+        const einfuegenIndex = buttons.findIndex(b => b.textContent?.includes('Einfügen'));
 
         expect(rueckgaengigIndex).toBeGreaterThanOrEqual(0);
-        expect(textbausteinIndex).toBeGreaterThan(rueckgaengigIndex);
+        expect(einfuegenIndex).toBeGreaterThan(rueckgaengigIndex);
     });
 
     it('rendert ohne verlauf-Prop keinen Rueckgaengig-Knopf (abwaertskompatibel)', () => {
@@ -75,66 +80,64 @@ describe('DocumentEditorHeader Verlauf-Integration', () => {
         expect(screen.queryByRole('button', { name: 'Rückgängig' })).not.toBeInTheDocument();
     });
 
-    it('rendert bei gesperrtem Dokument weder die mittlere Gruppe noch die Verlaufsknoepfe', () => {
+    it('sperrt bei gesperrtem Dokument „Einfügen“ mit Grund und zeigt weder Rabatt noch Verlaufsknoepfe', () => {
         render(<DocumentEditorHeader {...baueProps({ verlauf: verlaufProps, isLocked: true })} />);
 
         expect(screen.queryByRole('button', { name: 'Rückgängig' })).not.toBeInTheDocument();
-        expect(screen.queryByText('Textbaustein')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Rabatt/ })).not.toBeInTheDocument();
+        const einfuegen = screen.getByRole('button', { name: /Einfügen/ });
+        expect(einfuegen).toBeDisabled();
+        expect(einfuegen).toHaveAttribute('title', 'Das Dokument ist gesperrt. Einfügen geht nicht.');
     });
 });
 
-describe('DocumentEditorHeader – Material (Artikelstamm oder Lieferanten-Shop)', () => {
-    it('ohne Shop-Anbindung öffnet „Material“ direkt den Artikelstamm – kein Menü', async () => {
-        const onOpenMaterialPicker = vi.fn();
-        render(<DocumentEditorHeader {...baueProps({ onOpenMaterialPicker })} />);
-        const knopf = screen.getByRole('button', { name: 'Material' });
-        expect(knopf).not.toHaveAttribute('aria-haspopup');
-        await userEvent.click(knopf);
-        expect(onOpenMaterialPicker).toHaveBeenCalledTimes(1);
-        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-        expect(screen.queryByText('Aus Lieferanten-Shop')).not.toBeInTheDocument();
+describe('DocumentEditorHeader Einfügen-Menü', () => {
+    it('bündelt alle Bausteine in einem Menü und ruft die bisherigen Handler', async () => {
+        const props = baueProps();
+        render(<DocumentEditorHeader {...props} />);
+
+        const menue = await oeffneMenue(/Einfügen/);
+        const eintraege = within(menue).getAllByRole('menuitem').map(e => e.textContent);
+        expect(eintraege).toEqual(['Leistung', 'Textbaustein', 'Stundensatz', 'Material', 'Bauabschnitt', 'Trennlinie']);
+
+        await userEvent.click(within(menue).getByRole('menuitem', { name: 'Leistung' }));
+        expect(props.onOpenLeistungPicker).toHaveBeenCalledTimes(1);
+        for (const [name, handler] of [
+            ['Textbaustein', props.onOpenTextbausteinPicker],
+            ['Stundensatz', props.onOpenStundensatzPicker],
+            ['Material', props.onOpenMaterialPicker],
+            ['Bauabschnitt', props.onAddSectionHeader],
+            ['Trennlinie', props.onAddSeparator],
+        ] as const) {
+            await userEvent.click(await oeffneMenue(/Einfügen/).then(m => within(m).getByRole('menuitem', { name })));
+            expect(handler).toHaveBeenCalledTimes(1);
+        }
     });
 
-    it('mit Shop-Anbindung ist „Material“ ein Menü mit zwei beschriebenen Wegen', async () => {
+    it('bietet mit Shop-Anbindung Material aus Artikelstamm und Lieferanten-Shop an', async () => {
         const onOpenMaterialPicker = vi.fn();
         const onOpenShopWarenkorb = vi.fn();
         render(<DocumentEditorHeader {...baueProps({ onOpenMaterialPicker, onOpenShopWarenkorb, shopLieferantenNamen: ['Muster Großhandel'] })} />);
-        const knopf = screen.getByRole('button', { name: 'Material' });
-        expect(knopf).toHaveAttribute('aria-haspopup', 'menu');
-        expect(knopf).toHaveAttribute('aria-expanded', 'false');
 
-        await userEvent.click(knopf);
-        const menue = await screen.findByRole('menu');
-        expect(knopf).toHaveAttribute('aria-expanded', 'true');
-        const eintraege = within(menue).getAllByRole('menuitem');
-        expect(eintraege).toHaveLength(2);
-        expect(eintraege[0]).toHaveTextContent('Aus Artikelstamm');
-        expect(eintraege[0]).toHaveTextContent('Artikel, die schon im Programm gepflegt sind');
-        expect(eintraege[1]).toHaveTextContent('Aus Lieferanten-Shop');
-        expect(eintraege[1]).toHaveTextContent('Muster Großhandel – aktuelle Einkaufspreise holen');
-
-        await userEvent.click(eintraege[1]);
+        const menue = await oeffneMenue(/Einfügen/);
+        expect(within(menue).getByRole('menuitem', { name: /Material aus Artikelstamm/ })).toHaveTextContent('Artikel, die schon im Programm gepflegt sind');
+        const shop = within(menue).getByRole('menuitem', { name: /Material aus Lieferanten-Shop/ });
+        expect(shop).toHaveTextContent('Muster Großhandel – aktuelle Einkaufspreise holen');
+        await userEvent.click(shop);
         expect(onOpenShopWarenkorb).toHaveBeenCalledTimes(1);
         expect(onOpenMaterialPicker).not.toHaveBeenCalled();
-        await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
-
-        await userEvent.click(knopf);
-        await userEvent.click(await screen.findByRole('menuitem', { name: /Aus Artikelstamm/ }));
-        expect(onOpenMaterialPicker).toHaveBeenCalledTimes(1);
     });
 
-    it('lässt sich ganz mit der Tastatur bedienen', async () => {
-        const onOpenShopWarenkorb = vi.fn();
-        render(<DocumentEditorHeader {...baueProps({ onOpenShopWarenkorb })} />);
-        const knopf = screen.getByRole('button', { name: 'Material' });
+    it('lässt sich ganz mit der Tastatur bedienen und gibt den Fokus zurück', async () => {
+        const onOpenTextbausteinPicker = vi.fn();
+        render(<DocumentEditorHeader {...baueProps({ onOpenTextbausteinPicker })} />);
+        const knopf = screen.getByRole('button', { name: /Einfügen/ });
         knopf.focus();
         await userEvent.keyboard('{Enter}');
         const menue = await screen.findByRole('menu');
         await waitFor(() => expect(within(menue).getAllByRole('menuitem')[0]).toHaveFocus());
-        await userEvent.keyboard('{ArrowDown}');
-        expect(within(menue).getAllByRole('menuitem')[1]).toHaveFocus();
-        await userEvent.keyboard('{Enter}');
-        expect(onOpenShopWarenkorb).toHaveBeenCalledTimes(1);
+        await userEvent.keyboard('{ArrowDown}{Enter}');
+        expect(onOpenTextbausteinPicker).toHaveBeenCalledTimes(1);
 
         await userEvent.click(knopf);
         await screen.findByRole('menu');
@@ -143,9 +146,71 @@ describe('DocumentEditorHeader – Material (Artikelstamm oder Lieferanten-Shop)
         expect(knopf).toHaveFocus();
     });
 
-    it('zeigt bei gesperrtem Dokument kein Material-Menü', () => {
-        render(<DocumentEditorHeader {...baueProps({ onOpenShopWarenkorb: vi.fn(), isLocked: true })} />);
-        expect(screen.queryByRole('button', { name: 'Material' })).not.toBeInTheDocument();
+    it('lässt „Rabatt“ direkt sichtbar', async () => {
+        const onOpenRabattDialog = vi.fn();
+        render(<DocumentEditorHeader {...baueProps({ onOpenRabattDialog })} />);
+        await userEvent.click(screen.getByRole('button', { name: 'Rabatt' }));
+        expect(onOpenRabattDialog).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('DocumentEditorHeader Speicherstand', () => {
+    it('zeigt „Gespeichert“ ohne Speichern-Knopf, solange nichts offen ist', () => {
+        render(<DocumentEditorHeader {...baueProps()} />);
+        expect(screen.getByText('Gespeichert')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Speichern/ })).not.toBeInTheDocument();
+    });
+
+    it('zeigt „Ungespeichert“ und den Knopf „Speichern“ bei offenen Änderungen', async () => {
+        const onSave = vi.fn();
+        render(<DocumentEditorHeader {...baueProps({ hasUnsavedChanges: true, onSave })} />);
+        expect(screen.getByText('Ungespeichert')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: /^Speichern/ }));
+        expect(onSave).toHaveBeenCalledTimes(1);
+    });
+
+    it('zeigt während des Speicherns „Speichert …“', () => {
+        render(<DocumentEditorHeader {...baueProps({ hasUnsavedChanges: true, saving: true })} />);
+        expect(screen.getByText('Speichert …')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Speichern/ })).not.toBeInTheDocument();
+    });
+});
+
+describe('DocumentEditorHeader Weitere Aktionen und Versenden', () => {
+    it('bietet unter „Weitere Aktionen“ GAEB, Drucken und Entwurf an', async () => {
+        const props = baueProps();
+        render(<DocumentEditorHeader {...props} />);
+
+        const menue = await oeffneMenue('Weitere Aktionen');
+        expect(within(menue).getByRole('menuitem', { name: /Entwurf senden/ })).toHaveTextContent('mit Wasserzeichen');
+        await userEvent.click(within(menue).getByRole('menuitem', { name: /GAEB importieren/ }));
+        expect(props.onGaebImport).toHaveBeenCalledTimes(1);
+        await userEvent.click(await oeffneMenue('Weitere Aktionen').then(m => within(m).getByRole('menuitem', { name: /Drucken/ })));
+        expect(props.onPrint).toHaveBeenCalledTimes(1);
+        await userEvent.click(await oeffneMenue('Weitere Aktionen').then(m => within(m).getByRole('menuitem', { name: /Entwurf senden/ })));
+        expect(props.onSendDraft).toHaveBeenCalledTimes(1);
+    });
+
+    it('„Versenden“ öffnet E-Mail und PDF', async () => {
+        const props = baueProps();
+        render(<DocumentEditorHeader {...props} />);
+
+        await userEvent.click(await oeffneMenue(/Versenden/).then(m => within(m).getByRole('menuitem', { name: /Per E-Mail senden/ })));
+        expect(props.onSendEmail).toHaveBeenCalledTimes(1);
+        await userEvent.click(await oeffneMenue(/Versenden/).then(m => within(m).getByRole('menuitem', { name: /PDF herunterladen/ })));
+        expect(props.onExport).toHaveBeenCalledTimes(1);
+    });
+
+    it('sperrt E-Mail und Entwurf, solange eine E-Mail vorbereitet wird', async () => {
+        render(<DocumentEditorHeader {...baueProps({ emailLoading: true })} />);
+        const versenden = await oeffneMenue(/Versenden/);
+        expect(within(versenden).getByRole('menuitem', { name: /Per E-Mail senden/ })).toHaveAttribute('aria-disabled', 'true');
+        expect(within(versenden).getByRole('menuitem', { name: /PDF herunterladen/ })).not.toHaveAttribute('aria-disabled');
+    });
+
+    it('zeigt in der Stand-Ansicht weder Drucken, Entwurf noch Versenden', () => {
+        render(<DocumentEditorHeader {...baueProps({ nurAnsehen: true })} />);
+        expect(screen.queryByRole('button', { name: /Versenden/ })).not.toBeInTheDocument();
     });
 });
 

@@ -71,7 +71,7 @@ Standard-Vor- und Nachtexte für den Dokumenttyp werden automatisch eingesetzt.
 
 ### 2.3 Wahlpositionen (optional / alternativ)
 
-Jede Leistung hat einen Knopf **„Kunde wählt“** mit drei Möglichkeiten:
+Jede Leistung hat rechts einen Knopf, der ihre **Art** zeigt („Fest beauftragt“, „Optional“ oder „Alternativ“, bei kurzem Gruppennamen „Alternativ: Name“). Ein Klick öffnet das Menü mit drei Möglichkeiten:
 
 | Auswahl | Bedeutung |
 |---|---|

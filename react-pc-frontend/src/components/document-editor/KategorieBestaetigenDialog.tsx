@@ -61,7 +61,7 @@ export function KategorieBestaetigenDialog({
 
     return (
         <div className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-100">
+            <div role="dialog" aria-modal="true" aria-label="Kategorie dem Projekt zuordnen" className="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-100">
                 {ansicht === 'bestaetigen' ? (
                     <div className="p-6">
                         <div className="flex items-start gap-4 mb-5">

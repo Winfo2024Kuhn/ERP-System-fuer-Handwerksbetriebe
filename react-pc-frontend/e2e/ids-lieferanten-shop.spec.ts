@@ -2,6 +2,7 @@ import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 import { oeffneDokumentEditor, stubbeDokumentEditorApi } from './hilfen/dokument-editor';
+import { kopfAktion } from './hilfen/kopfleiste';
 
 /**
  * Lieferanten-Shops (IDS): Einrichtung in den System-Einstellungen und der
@@ -158,8 +159,7 @@ async function stubbeShop(
 
 /** Einstieg im Editor: „Material“ → „Aus Lieferanten-Shop“. */
 async function oeffneShopUeberMaterial(page: Page): Promise<void> {
-    await page.getByRole('button', { name: 'Material' }).click();
-    await page.getByRole('menuitem', { name: /Aus Lieferanten-Shop/ }).click();
+    await kopfAktion(page, 'Einfügen', /Material aus Lieferanten-Shop/);
 }
 
 test.describe('Lieferanten-Shops – Dokumenteditor', () => {
@@ -168,12 +168,12 @@ test.describe('Lieferanten-Shops – Dokumenteditor', () => {
         const stub = await stubbeShop(page, { aktiv: true, lieferanten: [{ lieferantId: 9, lieferantName: 'Muster Großhandel GmbH', passwortGesetzt: true }] });
         await oeffneDokumentEditor(page);
 
-        await page.getByRole('button', { name: 'Material' }).click();
+        await page.getByRole('button', { name: 'Einfügen', exact: true }).click();
         const menue = page.getByRole('menu');
-        await expect(menue.getByRole('menuitem', { name: /Aus Artikelstamm/ })).toContainText('Artikel, die schon im Programm gepflegt sind');
-        await expect(menue.getByRole('menuitem', { name: /Aus Lieferanten-Shop/ })).toContainText('Muster Großhandel GmbH – aktuelle Einkaufspreise holen');
+        await expect(menue.getByRole('menuitem', { name: /Material aus Artikelstamm/ })).toContainText('Artikel, die schon im Programm gepflegt sind');
+        await expect(menue.getByRole('menuitem', { name: /Material aus Lieferanten-Shop/ })).toContainText('Muster Großhandel GmbH – aktuelle Einkaufspreise holen');
         await designPruefung(page, info, 'ids-material-menue');
-        await menue.getByRole('menuitem', { name: /Aus Lieferanten-Shop/ }).click();
+        await menue.getByRole('menuitem', { name: /Material aus Lieferanten-Shop/ }).click();
         const dialog = page.getByRole('dialog', { name: /Aus Lieferanten-Shop übernehmen/ });
         await expect(dialog.getByRole('radio', { name: /Muster Großhandel GmbH/ })).toHaveAttribute('aria-checked', 'true');
         await designPruefung(page, info, 'ids-dialog-shop-waehlen', { primaerAktion: dialog.getByRole('button', { name: 'Shop öffnen' }) });
@@ -380,9 +380,8 @@ test.describe('Lieferanten-Shops – Dokumenteditor', () => {
         const verfuegbar = page.waitForResponse('**/api/ids/verfuegbar');
         await oeffneDokumentEditor(page);
         await verfuegbar;
-        const material = page.getByRole('button', { name: 'Material' });
-        await expect(material).not.toHaveAttribute('aria-haspopup', 'menu');
-        await material.click();
+        await page.getByRole('button', { name: 'Einfügen', exact: true }).click();
+        await page.getByRole('menu').getByRole('menuitem', { name: 'Material', exact: true }).click();
         await expect(page.getByRole('menu')).toHaveCount(0);
         await expect(page.getByRole('dialog')).toBeVisible();
         await expect(page.getByText('Aus Lieferanten-Shop')).toHaveCount(0);
@@ -394,11 +393,11 @@ test.describe('Lieferanten-Shops – Dokumenteditor', () => {
         await oeffneDokumentEditor(page);
         const titel = page.getByRole('heading', { name: /^RE-2026\/10\/00031/ });
         await expect(titel).toHaveAttribute('title', /^RE-2026\/10\/00031-NACHTRAG-BAUABSCHNITT-NORD-HALLE-2/);
-        await expect(page.getByRole('button', { name: 'Material' })).toHaveAttribute('aria-haspopup', 'menu');
-        // Titel endet links vor der ersten Knopfgruppe (Rückgängig bzw. Textbaustein).
+        await expect(page.getByRole('button', { name: 'Einfügen', exact: true })).toHaveAttribute('aria-haspopup', 'menu');
+        // Titel endet links vor der ersten Knopfgruppe (Rückgängig bzw. Einfügen).
         const titelBox = await titel.boundingBox();
         const ersterKnopf = page.getByRole('button', { name: 'Rückgängig' });
-        const knopfBox = await ((await ersterKnopf.count()) > 0 ? ersterKnopf : page.getByRole('button', { name: 'Textbaustein' })).boundingBox();
+        const knopfBox = await ((await ersterKnopf.count()) > 0 ? ersterKnopf : page.getByRole('button', { name: 'Einfügen', exact: true })).boundingBox();
         expect(titelBox && knopfBox && titelBox.x + titelBox.width < knopfBox.x).toBe(true);
         await designPruefung(page, info, 'ids-kopfleiste-lange-nummer');
     });

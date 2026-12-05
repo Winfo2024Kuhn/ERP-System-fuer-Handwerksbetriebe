@@ -95,7 +95,7 @@ test.describe('Dokument-Editor – Zahlungsziel', () => {
         await designPruefung(page, testInfo, 'zahlungsziel-rueckfrage', { primaerAktion: rueckfrage });
         await rueckfrage.click();
 
-        const speichern = page.getByRole('button', { name: /Speichern/i });
+        const speichern = page.getByRole('button', { name: 'Speichern', exact: true });
         await expect(page.getByText('Ungespeichert', { exact: true })).toBeVisible();
         await designPruefung(page, testInfo, 'zahlungsziel-geaendert', { primaerAktion: speichern });
 
@@ -104,7 +104,7 @@ test.describe('Dokument-Editor – Zahlungsziel', () => {
         await expect.poll(() => mitschrift.speicherAufrufe.at(-1)?.zahlungszielTage).toBe(30);
         await expect(page.getByText('Ungespeichert', { exact: true })).toBeHidden();
         await expect(zahlungszielFeld(page)).toHaveValue('30');
-        await designPruefung(page, testInfo, 'zahlungsziel-gespeichert', { primaerAktion: speichern });
+        await designPruefung(page, testInfo, 'zahlungsziel-gespeichert', { primaerAktion: page.getByRole('button', { name: 'Versenden', exact: true }) });
     });
 
     test('weist ein Zahlungsziel außerhalb der Grenzen mit einer Meldung ab', async ({ page }, testInfo) => {
@@ -116,7 +116,7 @@ test.describe('Dokument-Editor – Zahlungsziel', () => {
 
         await expect(page.getByText(/zwischen 1 und 365 Tagen/i)).toBeVisible();
         await designPruefung(page, testInfo, 'zahlungsziel-abgewiesen', {
-            primaerAktion: page.getByRole('button', { name: /Speichern/i }),
+            primaerAktion: page.getByRole('button', { name: 'Versenden', exact: true }),
         });
         // Der geltende Wert bleibt stehen, gespeichert wird nichts.
         await expect(zahlungszielFeld(page)).toHaveValue('14');
@@ -156,7 +156,7 @@ test.describe('Dokument-Editor – Zahlungsziel', () => {
         await page.getByText('Rechnungsadresse').click();
 
         await expect(page.getByText('Ungespeichert', { exact: true })).toBeVisible();
-        await page.getByRole('button', { name: /Speichern/i }).click();
+        await page.getByRole('button', { name: 'Speichern', exact: true }).click();
         await expect.poll(() => mitschrift.speicherAufrufe.at(-1)?.zahlungszielTage).toBe(5);
     });
 
@@ -195,7 +195,7 @@ test.describe('Dokument-Editor – Zahlungsziel', () => {
         await expect(tageChip).toHaveText('30');
         await expect(datumChip).toHaveText(faelligkeitInDreissigTagen());
         await expect(zahlungszielFeld(page)).toHaveValue('30');
-        await page.getByRole('button', { name: /Speichern/i }).click();
+        await page.getByRole('button', { name: 'Speichern', exact: true }).click();
         await expect.poll(() => mitschrift.speicherAufrufe.at(-1)?.zahlungszielTage).toBe(30);
     });
 

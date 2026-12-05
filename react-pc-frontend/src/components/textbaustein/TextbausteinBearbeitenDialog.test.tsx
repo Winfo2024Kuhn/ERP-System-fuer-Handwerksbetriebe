@@ -190,4 +190,64 @@ describe('TextbausteinBearbeitenDialog', () => {
         await waitFor(() => expect(onSchliessen).toHaveBeenCalledTimes(1));
         expect(screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' })).toBeNull();
     });
+
+    describe('aus dem Dokumenteditor (In Stammdaten speichern)', () => {
+        function zeigeMitZusatz(entwurf: TextbausteinEntwurf) {
+            const onSpeichern = vi.fn().mockResolvedValue(VORHANDEN);
+            const kopfZusatz = vi.fn((gesperrt: boolean) => <p>Wahl {gesperrt ? 'gesperrt' : 'frei'}</p>);
+            const props = {
+                katalog: TEST_KATALOG,
+                gruppen: TEST_GRUPPEN,
+                onSpeichern,
+                onSchliessen: vi.fn(),
+                titel: 'In Stammdaten speichern',
+                kopfZusatz,
+                hinweis: <p>Bitte Platzhalter prüfen</p>,
+            };
+            const ansicht = render(
+                <ToastProvider>
+                    <ConfirmProvider>
+                        <TextbausteinBearbeitenDialog entwurf={entwurf} {...props} />
+                    </ConfirmProvider>
+                </ToastProvider>,
+            );
+            const neuZeigen = (neu: TextbausteinEntwurf) => ansicht.rerender(
+                <ToastProvider>
+                    <ConfirmProvider>
+                        <TextbausteinBearbeitenDialog entwurf={neu} {...props} />
+                    </ConfirmProvider>
+                </ToastProvider>,
+            );
+            return { onSpeichern, neuZeigen };
+        }
+
+        it('zeigt eigenen Titel, Zusatz und Hinweis und kein Löschen', () => {
+            zeigeMitZusatz(entwurfAus(VORHANDEN));
+            const fenster = screen.getByRole('dialog', { name: 'In Stammdaten speichern' });
+            expect(within(fenster).getByText('Wahl frei')).toBeInTheDocument();
+            expect(within(fenster).getByText('Bitte Platzhalter prüfen')).toBeInTheDocument();
+            expect(within(fenster).queryByRole('button', { name: /Löschen/ })).toBeNull();
+        });
+
+        it('übernimmt Name und Dokumentarten eines neuen Entwurfs, behält aber den Text', async () => {
+            const { onSpeichern, neuZeigen } = zeigeMitZusatz(entwurfAus(VORHANDEN));
+            const fenster = () => screen.getByRole('dialog', { name: 'In Stammdaten speichern' });
+            const prosemirror = await waitFor(() => {
+                const element = fenster().querySelector<HTMLElement & { editor?: Editor }>('.ProseMirror');
+                expect(element?.editor).toBeTruthy();
+                return element!;
+            });
+            act(() => { prosemirror.editor!.commands.insertContentAt(1, 'X'); });
+
+            neuZeigen({ ...entwurfAus(VORHANDEN), id: null, name: 'Anschreiben (Kopie)', dokumenttypen: ['Rechnung'] });
+
+            expect(screen.getByLabelText(/Name/)).toHaveValue('Anschreiben (Kopie)');
+            fireEvent.click(within(fenster()).getByRole('button', { name: 'Speichern' }));
+            await waitFor(() => expect(onSpeichern).toHaveBeenCalledTimes(1));
+            const [id, daten] = onSpeichern.mock.calls[0];
+            expect(id).toBeNull();
+            expect(daten.dokumenttypen).toEqual(['Rechnung']);
+            expect(daten.html).toContain('X');
+        });
+    });
 });

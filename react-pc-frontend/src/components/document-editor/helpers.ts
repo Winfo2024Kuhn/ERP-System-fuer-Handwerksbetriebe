@@ -52,7 +52,7 @@ function centWert(preis: number | null | undefined): number {
 
 /**
  * Prueft, ob eine Leistungsposition von der gespeicherten Leistung abweicht,
- * aus der sie eingefuegt wurde – also ob es sich lohnt, sie als neue Leistung
+ * aus der sie eingefuegt wurde – also ob es sich lohnt, sie in den Stammdaten
  * zu speichern.
  *
  * Der Text wird bewusst als Klartext verglichen (Tags weg, Entities entpackt,
@@ -717,19 +717,6 @@ export function flattenBlocksForPdf(blocks: DocBlock[]): DocBlock[] {
         }
     }
     return flat;
-}
-
-/**
- * Finds which container (root or section ID) a block belongs to.
- */
-export function findBlockContainer(blocks: DocBlock[], itemId: string): string | null {
-    for (const b of blocks) {
-        if (b.id === itemId) return 'root';
-        if (b.type === 'SECTION_HEADER' && b.children) {
-            if (b.children.some(c => c.id === itemId)) return b.id;
-        }
-    }
-    return null;
 }
 
 /**

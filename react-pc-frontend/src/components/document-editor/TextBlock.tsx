@@ -1,6 +1,6 @@
-import { FileText, Trash2, Plus } from 'lucide-react';
-import { Button } from '../ui/button';
+import { ArrowUpFromLine, BookmarkPlus, FileText, Trash2, Plus } from 'lucide-react';
 import { TiptapEditor } from '../TiptapEditor';
+import { KartenAktion, KartenAktionsLeiste } from './KartenAktionen';
 import { cn } from '../../lib/utils';
 import type { TiptapAenderungsArt } from '../tiptapVerlauf';
 import type { DocBlock, EditorInstance } from './types';
@@ -25,6 +25,10 @@ interface TextBlockProps {
     onAddBelow?: (anchorId: string) => void;
     /** Standard false. Siehe TiptapEditorProps.verlaufsModus. */
     verlaufsModus?: boolean;
+    /** Oeffnet „In Stammdaten speichern“ fuer diesen Textbaustein. */
+    onInStammdatenSpeichern?: (id: string) => void;
+    /** Nur im Bauabschnitt: holt den Textbaustein auf die oberste Ebene. */
+    onAuswerfen?: () => void;
 }
 
 export function TextBlock({
@@ -42,15 +46,17 @@ export function TextBlock({
     onZahlungszielChipClick,
     onAddBelow,
     verlaufsModus,
+    onInStammdatenSpeichern,
+    onAuswerfen,
 }: TextBlockProps) {
     return (
         <div className="group/card">
         <div
             className={cn(
-                "bg-white rounded-xl border-l-[3px] border transition-all duration-200",
+                "bg-white rounded-lg border shadow-sm motion-safe:transition-[border-color,box-shadow]",
                 isActive
-                    ? "border-l-rose-500 border-rose-200 ring-2 ring-rose-500/30 shadow-md shadow-rose-50"
-                    : "border-l-rose-300 border-slate-200 hover:border-slate-300 hover:shadow-sm"
+                    ? "border-rose-200 ring-2 ring-rose-500/30"
+                    : "border-slate-200 hover:border-slate-300"
             )}
             onMouseDown={(e) => {
                 // Auf mousedown statt click: der erste Klick in einen noch nicht
@@ -75,7 +81,7 @@ export function TextBlock({
         >
             <div className="p-4">
                 {/* Header */}
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center justify-between mb-2 min-h-8">
                     <div className="flex items-center gap-2">
                         <div className="p-1 bg-rose-50 rounded">
                             <FileText className="w-3.5 h-3.5 text-rose-400" />
@@ -84,15 +90,17 @@ export function TextBlock({
                             Textbaustein
                         </span>
                     </div>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={(e) => { e.stopPropagation(); onRemove(block.id); }}
-                        disabled={isLocked}
-                        className="h-7 w-7 p-0 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-md"
-                    >
-                        <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
+                    {!isLocked && (
+                        <KartenAktionsLeiste aktiv={isActive} art="Textbaustein">
+                            {onInStammdatenSpeichern && (
+                                <KartenAktion symbol={BookmarkPlus} beschriftung="In Stammdaten speichern" onClick={() => onInStammdatenSpeichern(block.id)} />
+                            )}
+                            {onAuswerfen && (
+                                <KartenAktion symbol={ArrowUpFromLine} beschriftung="Aus Bauabschnitt entfernen" onClick={onAuswerfen} />
+                            )}
+                            <KartenAktion symbol={Trash2} beschriftung="Textbaustein löschen" onClick={() => onRemove(block.id)} gefahr />
+                        </KartenAktionsLeiste>
+                    )}
                 </div>
 
                 {/* Editor */}
@@ -133,7 +141,7 @@ export function AddBelowButton({ onClick }: { onClick: () => void }) {
                 type="button"
                 onClick={(e) => { e.stopPropagation(); onClick(); }}
                 title="Direkt darunter Leistung, Stundensatz oder Textbaustein einfügen"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-dashed border-rose-300 bg-white text-rose-600 text-[11px] font-medium hover:bg-rose-50 hover:border-rose-500 hover:shadow-sm transition-all"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-dashed border-rose-300 bg-white text-rose-600 text-[11px] font-medium hover:bg-rose-50 hover:border-rose-500 transition-colors"
             >
                 <Plus className="w-3 h-3" />
                 Hier einfügen

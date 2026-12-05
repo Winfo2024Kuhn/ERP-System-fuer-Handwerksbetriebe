@@ -237,7 +237,7 @@ Die Positionen werden als JSON im Feld `positionenJson` (Text-Spalte) gespeicher
 | `SECTION_HEADER` | Bauabschnitt | Abschnitts-Überschrift, kann Leistungen enthalten |
 | `SUBTOTAL` | – | Zwischensumme |
 
-Leistungen können als **optional** oder **alternativ** markiert sein (Knopf „Kunde wählt“); solche Positionen zählen nicht zur Nettosumme, bis sie beauftragt sind (siehe `ANGEBOTSWESEN.md`).
+Leistungen können als **optional** oder **alternativ** markiert sein (Knopf mit der Art der Position: „Fest beauftragt“, „Optional“ oder „Alternativ“); solche Positionen zählen nicht zur Nettosumme, bis sie beauftragt sind (siehe `ANGEBOTSWESEN.md`).
 
 ### 7.2 Netto-Berechnung aus Positionen
 

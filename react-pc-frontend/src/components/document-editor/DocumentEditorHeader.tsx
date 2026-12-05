@@ -1,10 +1,13 @@
-import { X, Save, Upload, Download, FileText, Wrench, Clock, Printer, Minus, FolderOpen, Percent, Mail, FileEdit, Lock } from 'lucide-react';
+import { X, Percent, Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '../ui/button';
-import { cn } from '../../lib/utils';
 import type { AusgangsGeschaeftsDokument } from './types';
 import { VerlaufKnoepfe, type VerlaufKnoepfeProps } from './VerlaufKnoepfe';
-import { MaterialKnopf } from './MaterialKnopf';
+import { EinfuegenMenue } from './kopf/EinfuegenMenue';
+import { KOPF_KNOPF } from './kopf/MenueEintrag';
+import { SpeicherStand } from './kopf/SpeicherStand';
+import { VersendenMenue } from './kopf/VersendenMenue';
+import { WeitereAktionenMenue } from './kopf/WeitereAktionenMenue';
 
 interface DocumentEditorHeaderProps {
     dokumentNummer: string;
@@ -18,9 +21,7 @@ interface DocumentEditorHeaderProps {
      */
     istGebucht: boolean;
     saving: boolean;
-    saveSuccess: boolean;
     hasUnsavedChanges: boolean;
-    previewLoading: boolean;
     dokument: AusgangsGeschaeftsDokument | null;
     emailLoading: boolean;
     onClose: () => void;
@@ -54,7 +55,7 @@ interface DocumentEditorHeaderProps {
      * Dokumenteditor selbst.
      */
     verlauf?: VerlaufKnoepfeProps;
-    /** Knopf „Verlauf“ (Stände und Protokoll); steht vor „Drucken“. */
+    /** Knopf „Verlauf“ (Stände und Protokoll); steht rechts neben dem Speicherstand. */
     verlaufKnopf?: ReactNode;
     /**
      * Ansicht eines eingefrorenen Stands: keine Druck-, Versand- und Exportknöpfe,
@@ -69,7 +70,6 @@ export function DocumentEditorHeader({
     isLocked,
     istGebucht,
     saving,
-    saveSuccess,
     hasUnsavedChanges,
     dokument,
     emailLoading,
@@ -127,12 +127,6 @@ export function DocumentEditorHeader({
                         Storniert
                     </span>
                 )}
-                {hasUnsavedChanges && !isLocked && (
-                    <span className="flex items-center gap-1 text-[10px] text-slate-400 flex-shrink-0">
-                        <span className="w-1.5 h-1.5 bg-amber-400 rounded-full animate-pulse" />
-                        Ungespeichert
-                    </span>
-                )}
                 {/* Kunde/Bauvorhaben nur bei breitem Bildschirm (sonst im Tooltip der Nummer) und
                     zuerst gekürzt (shrink-[100]) – die Dokumentnummer erst, wenn hier nichts mehr übrig ist. */}
                 <span
@@ -144,85 +138,32 @@ export function DocumentEditorHeader({
                 </span>
             </div>
 
-            {/* Center: action buttons */}
-            {!isLocked && (
-                <div className="flex items-center gap-0.5 flex-shrink-0">
-                    {verlauf && (<>
-                        <VerlaufKnoepfe {...verlauf} />
-                        <div className="w-px h-5 bg-slate-200 mx-0.5" />
-                    </>)}
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={onOpenTextbausteinPicker}
-                        disabled={isLocked}
-                        className="h-7 px-1.5 text-[11px] gap-1 rounded-md text-slate-500 hover:text-slate-700"
-                    >
-                        <FileText className="w-3 h-3" />
-                        Textbaustein
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={onOpenLeistungPicker}
-                        disabled={isLocked}
-                        className="h-7 px-1.5 text-[11px] gap-1 rounded-md text-slate-500 hover:text-slate-700"
-                    >
-                        <Wrench className="w-3 h-3" />
-                        Leistung
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={onOpenStundensatzPicker}
-                        disabled={isLocked}
-                        className="h-7 px-1.5 text-[11px] gap-1 rounded-md text-slate-500 hover:text-slate-700"
-                    >
-                        <Clock className="w-3 h-3" />
-                        Stundensätze
-                    </Button>
-                    <MaterialKnopf
-                        onArtikelstamm={onOpenMaterialPicker}
-                        onShop={onOpenShopWarenkorb}
-                        shopLieferantenNamen={shopLieferantenNamen}
-                        disabled={isLocked}
-                    />
+            {/* Mitte: Einfügen und Rabatt */}
+            <div className="flex items-center gap-1 flex-shrink-0">
+                {verlauf && !isLocked && (<>
+                    <VerlaufKnoepfe {...verlauf} />
                     <div className="w-px h-5 bg-slate-200 mx-0.5" />
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={onAddSectionHeader}
-                        disabled={isLocked}
-                        className="h-7 px-1.5 text-[11px] gap-1 rounded-md text-slate-500 hover:text-slate-700"
-                    >
-                        <FolderOpen className="w-3 h-3" />
-                        Bauabschnitt
+                </>)}
+                <EinfuegenMenue
+                    isLocked={isLocked}
+                    onOpenLeistungPicker={onOpenLeistungPicker}
+                    onOpenTextbausteinPicker={onOpenTextbausteinPicker}
+                    onOpenStundensatzPicker={onOpenStundensatzPicker}
+                    onOpenMaterialPicker={onOpenMaterialPicker}
+                    onOpenShopWarenkorb={onOpenShopWarenkorb}
+                    shopLieferantenNamen={shopLieferantenNamen}
+                    onAddSectionHeader={onAddSectionHeader}
+                    onAddSeparator={onAddSeparator}
+                />
+                {!isLocked && (
+                    <Button variant="ghost" size="sm" onClick={onOpenRabattDialog} aria-label="Rabatt" title="Rabatt auf das ganze Dokument" className={KOPF_KNOPF}>
+                        <Percent className="w-3 h-3" aria-hidden="true" />
+                        <span className="hidden xl:inline">Rabatt</span>
                     </Button>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={onAddSeparator}
-                        disabled={isLocked}
-                        className="h-7 px-1.5 text-[11px] gap-1 rounded-md text-slate-500 hover:text-slate-700"
-                    >
-                        <Minus className="w-3 h-3" />
-                        Trennlinie
-                    </Button>
-                    <div className="w-px h-5 bg-slate-200 mx-0.5" />
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={onOpenRabattDialog}
-                        disabled={isLocked}
-                        className="h-7 px-1.5 text-[11px] gap-1 rounded-md text-slate-500 hover:text-slate-700"
-                    >
-                        <Percent className="w-3 h-3" />
-                        Rabatt
-                    </Button>
-                </div>
-            )}
+                )}
+            </div>
 
-            {/* Right: actions */}
+            {/* Rechts: Speicherstand, Verlauf, Weitere, Versenden */}
             <div className="flex items-center gap-1 flex-shrink-0">
                 <input
                     type="file"
@@ -231,99 +172,15 @@ export function DocumentEditorHeader({
                     className="hidden"
                     accept=".xml,.x83,.gaeb"
                 />
-                {!isLocked && (
-                    <>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={onGaebImport}
-                            disabled={isLocked}
-                            className="h-7 px-1.5 text-[11px] text-slate-500 gap-1 hover:text-slate-700"
-                        >
-                            <Upload className="w-3 h-3" />
-                            GAEB
-                        </Button>
-                        <div className="w-px h-5 bg-slate-200" />
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={onSave}
-                            disabled={saving || isLocked}
-                            className={cn(
-                                "h-7 px-1.5 text-[11px] gap-1 rounded-md transition-all duration-300",
-                                saveSuccess
-                                    ? "text-emerald-600 bg-emerald-50"
-                                    : "text-slate-500 hover:text-slate-700"
-                            )}
-                        >
-                            {saving ? (
-                                <div className="w-3 h-3 border-2 border-slate-300 border-t-rose-500 rounded-full animate-spin" />
-                            ) : saveSuccess ? (
-                                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                                </svg>
-                            ) : (
-                                <Save className="w-3 h-3" />
-                            )}
-                            {saveSuccess ? 'Gespeichert' : saving ? '…' : 'Speichern'}
-                        </Button>
-                    </>
-                )}
+                {!isLocked && <SpeicherStand saving={saving} hasUnsavedChanges={hasUnsavedChanges} onSave={onSave} />}
                 {verlaufKnopf}
-                {!nurAnsehen && (<>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={onPrint}
-                        aria-label="Drucken"
-                        title="Drucken"
-                        // Unter 1536 px nur Symbol mit schmalerem Rand: Platz für die Dokumentnummer (14 Zoll).
-                        className="h-7 px-1 2xl:px-1.5 text-[11px] gap-1 rounded-md text-slate-500 hover:text-slate-700"
-                    >
-                        <Printer className="w-3 h-3" />
-                        {/* Unter 1536 px nur das Drucker-Symbol: schafft Platz, damit die
-                            Dokumentnummer auch neben „Ungespeichert“ ganz lesbar bleibt. */}
-                        <span className="hidden 2xl:inline">Drucken</span>
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={onSendDraft}
-                        disabled={emailLoading}
-                        className="h-7 px-1.5 text-[11px] gap-1 rounded-md text-slate-500 hover:text-rose-600"
-                        title="Entwurf mit Wasserzeichen senden – Dokument bleibt offen und änderbar"
-                    >
-                        {emailLoading ? (
-                            <div className="w-3 h-3 border-2 border-slate-300 border-t-rose-500 rounded-full animate-spin" />
-                        ) : (
-                            <FileEdit className="w-3 h-3" />
-                        )}
-                        Entwurf
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={onSendEmail}
-                        disabled={emailLoading}
-                        className="h-7 px-1.5 text-[11px] gap-1 rounded-md text-slate-500 hover:text-rose-600"
-                        title="Dokument per E-Mail senden"
-                    >
-                        {emailLoading ? (
-                            <div className="w-3 h-3 border-2 border-slate-300 border-t-rose-500 rounded-full animate-spin" />
-                        ) : (
-                            <Mail className="w-3 h-3" />
-                        )}
-                        E-Mail
-                    </Button>
-                    <Button
-                        size="sm"
-                        onClick={onExport}
-                        className="h-7 px-3 text-[11px] bg-rose-600 hover:bg-rose-700 text-white gap-1 shadow-sm"
-                    >
-                        <Download className="w-3 h-3" />
-                        PDF
-                    </Button>
-                </>)}
+                <WeitereAktionenMenue
+                    onGaebImport={isLocked ? undefined : onGaebImport}
+                    onPrint={nurAnsehen ? undefined : onPrint}
+                    onSendDraft={nurAnsehen ? undefined : onSendDraft}
+                    emailLoading={emailLoading}
+                />
+                {!nurAnsehen && <VersendenMenue emailLoading={emailLoading} onSendEmail={onSendEmail} onExport={onExport} />}
             </div>
         </div>
     );
