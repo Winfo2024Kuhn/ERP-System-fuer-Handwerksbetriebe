@@ -17,17 +17,6 @@ public interface BelegKostenstellenAnteilRepository extends JpaRepository<BelegK
     @Query("SELECT a FROM BelegKostenstellenAnteil a JOIN FETCH a.beleg LEFT JOIN FETCH a.kostenstelle WHERE a.beleg.id IN :belegIds ORDER BY a.id ASC")
     List<BelegKostenstellenAnteil> findByBelegIds(@Param("belegIds") List<Long> belegIds);
 
-    @Query("SELECT a FROM BelegKostenstellenAnteil a "
-            + "JOIN FETCH a.beleg b "
-            + "JOIN FETCH a.kostenstelle ks "
-            + "LEFT JOIN FETCH a.zugeordnetVon "
-            + "WHERE ks.id = :kostenstelleId "
-            + "AND b.status <> org.example.kalkulationsprogramm.domain.BelegStatus.VERWORFEN "
-            + "AND NOT EXISTS (SELECT d.id FROM LieferantDokument d WHERE d.beleg = b "
-           + "    AND d.typ <> org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.LIEFERSCHEIN) "
-            + "ORDER BY b.belegDatum DESC NULLS LAST, b.uploadDatum DESC, a.id DESC")
-    List<BelegKostenstellenAnteil> findByKostenstelleIdEager(@Param("kostenstelleId") Long kostenstelleId);
-
     @Modifying
     @Query("DELETE FROM BelegKostenstellenAnteil a WHERE a.beleg.id = :belegId")
     void deleteByBelegId(@Param("belegId") Long belegId);

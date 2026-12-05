@@ -287,6 +287,8 @@ Für periodische Kosten (z. B. Zertifizierung alle 4 Jahre) unterstützt die Ent
 - `isStreckungAktivFuerJahr(2027)` → `true`
 - `isStreckungAktivFuerJahr(2030)` → `false`
 
+Die Seiten „Kostenstellen“ und „Kostenstelle“ rechnen dieselbe Regel in der Datenbank (`KostenstellenBuchungSql`): Fehlt `streckungStartJahr`, gilt das Jahr des Dokumentdatums; mit Monatsfilter zählt der Monat des Dokumentdatums. Details: `API_REFERENZ.md`, Abschnitt `KostenstellenAuswertungController`.
+
 ### 3.4 Lagerbestellung-Flag
 
 Dokumente können als `lagerbestellung = true` markiert werden. In diesem Fall ist **keine Projekt-Zuordnung erforderlich**.

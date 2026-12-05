@@ -289,8 +289,9 @@ Welche Dokumentarten jemand in der Übersicht sieht, richtet sich nach den Recht
 | `POST` | `/zuordnen` | Rechnung anteilig Projekten und Kostenstellen zuordnen |
 | `POST` | `/lagerbestellung/{dokId}` | Rechnung als Lagerbestellung markieren |
 | `DELETE` | `/zuordnung/{dokId}` | Zuordnung einer Rechnung aufheben |
-| `GET` | `/zuordnungen/{dokId}`, `/zuordnungen/kostenstelle/{id}` | Bestehende Zuordnungen |
-| `GET` | `/kostenstellen`, `/kostenstellen/auswertung` | Aktive Kostenstellen, Jahresauswertung mit Vorjahresvergleich |
+| `GET` | `/zuordnungen/{dokId}` | Bestehende Zuordnungen eines Dokuments |
+| `GET` | `/kostenstellen` | Aktive Kostenstellen |
+| `GET` | `/kostenstellen/auswertung` | Jahresauswertung aller Kostenstellen mit Vorjahresvergleich (liegt im `KostenstellenAuswertungController`; Buchungen einer Kostenstelle: `/api/kostenstellen-auswertung/{id}/…`, siehe `API_REFERENZ.md`) |
 | `GET` | `/belege-offen`, `/belegdaten/{belegId}`, `/beleg-zuordnungen/{belegId}` | Belege für „Belegkosten zuordnen“ |
 | `POST` | `/beleg-zuordnen` | Beleg-Kosten zuordnen |
 | `GET` | `/positionen/{geschaeftsdokumentId}` | Ausgelesene Positionen eines Dokuments |

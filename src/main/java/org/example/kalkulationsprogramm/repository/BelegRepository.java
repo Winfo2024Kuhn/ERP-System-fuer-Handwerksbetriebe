@@ -42,17 +42,6 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
            + "ORDER BY b.belegDatum DESC NULLS LAST, b.uploadDatum DESC")
     List<Beleg> findNichtEmailImportierteOhneKostenstellenZuordnung();
 
-    @Query("SELECT b FROM Beleg b "
-           + "LEFT JOIN FETCH b.lieferant "
-           + "LEFT JOIN FETCH b.kostenstelle "
-           + "WHERE b.kostenstelle.id = :kostenstelleId "
-           + "  AND b.status <> org.example.kalkulationsprogramm.domain.BelegStatus.VERWORFEN "
-           + "  AND NOT EXISTS (SELECT a.id FROM BelegKostenstellenAnteil a WHERE a.beleg = b) "
-           + "  AND NOT EXISTS (SELECT d.id FROM LieferantDokument d WHERE d.beleg = b "
-           + "    AND d.typ <> org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.LIEFERSCHEIN) "
-           + "ORDER BY b.belegDatum DESC NULLS LAST, b.uploadDatum DESC")
-    List<Beleg> findDirektZugeordneteByKostenstelleOhneSplits(@Param("kostenstelleId") Long kostenstelleId);
-
     /**
      * Liefert die zuletzt vom angegebenen Mitarbeiter hochgeladenen Belege.
      * Wird vom Mobile-Endpoint {@code GET /api/buchhaltung/mobile/belege}
@@ -93,7 +82,7 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
      * ausgenommen: die laufen bereits ueber {@code LieferantDokumentProjektAnteil}
      * in die Gemeinkosten und wuerden sonst doppelt zaehlen (gescannter Beleg
      * + Lieferantenrechnung derselben Ausgabe). Gleiche Bedingung wie in
-     * {@code BelegKostenstellenAnteilRepository#findByKostenstelleIdEager}.
+     * {@code KostenstellenBuchungSql} (Buchungen einer Kostenstelle).
      */
     @Query("SELECT b FROM Beleg b JOIN FETCH b.kostenstelle ks LEFT JOIN b.sachkonto sk " +
            "WHERE b.status = org.example.kalkulationsprogramm.domain.BelegStatus.VALIDIERT " +

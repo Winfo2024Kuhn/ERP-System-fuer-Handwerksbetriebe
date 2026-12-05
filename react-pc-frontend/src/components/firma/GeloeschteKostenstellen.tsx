@@ -24,7 +24,7 @@ export function GeloeschteKostenstellen({ kostenstellen, wiederherstellendeId, o
 
     const Pfeil = offen ? ChevronDown : ChevronRight;
     return (
-        <Card className="p-4 border-0 shadow-sm rounded-xl" data-testid="geloeschte-kostenstellen">
+        <Card className="p-4" data-testid="geloeschte-kostenstellen">
             <div className="flex items-center gap-1">
                 <button
                     type="button"
@@ -48,9 +48,9 @@ export function GeloeschteKostenstellen({ kostenstellen, wiederherstellendeId, o
                     </InfoAbschnitt>
                     <InfoAbschnitt titel="Was bewirkt das?">
                         <p>
-                            Bisherige Buchungen bleiben ihr zugeordnet. Mit ‚Wiederherstellen‘ ist sie sofort wieder überall
-                            da – samt alten Buchungen. Legst du eine neue Kostenstelle mit dem Namen einer gelöschten an, wird
-                            automatisch die alte zurückgeholt.
+                            Bisherige Buchungen bleiben ihr zugeordnet. Mit „Wiederherstellen“ ist sie sofort wieder überall
+                            da, samt alten Buchungen. Wird eine neue Kostenstelle mit dem Namen einer gelöschten angelegt,
+                            wird automatisch die alte wiederhergestellt.
                         </p>
                     </InfoAbschnitt>
                 </InfoButton>

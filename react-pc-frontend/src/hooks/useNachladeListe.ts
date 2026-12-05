@@ -20,6 +20,17 @@ interface Stand<T> {
     fehler: string | null;
 }
 
+/** Was {@link useNachladeListe} zurückgibt. */
+export interface NachladeListe<T> {
+    eintraege: T[];
+    gesamt: number;
+    laedt: boolean;
+    laedtMehr: boolean;
+    fehler: string | null;
+    mehrLaden: () => void;
+    neuLaden: () => void;
+}
+
 const leer = <T,>(schluessel: string | null): Stand<T> => ({
     schluessel, eintraege: [], gesamt: 0, seite: 0, laedt: schluessel !== null, laedtMehr: false, fehler: null,
 });
@@ -32,15 +43,23 @@ const leer = <T,>(schluessel: string | null): Stand<T> => ({
  * Fehler gehen an `meldeFehler` (Toast); beim ersten Laden steht der Text
  * zusätzlich in `fehler`, damit die Liste einen Fehler-Zustand zeigen kann.
  */
-export function useNachladeListe<T extends { id: number }>(schluessel: string | null, lader: SeitenLader<T>, meldeFehler: (text: string) => void) {
+export function useNachladeListe<T extends { id: number }>(schluessel: string | null, lader: SeitenLader<T>, meldeFehler: (text: string) => void): NachladeListe<T>;
+/** Für Einträge ohne `id`: `eintragSchluessel` sagt, woran ein Eintrag wiederzuerkennen ist (Doppelte beim Nachladen). */
+export function useNachladeListe<T>(schluessel: string | null, lader: SeitenLader<T>, meldeFehler: (text: string) => void, eintragSchluessel: (eintrag: T) => string | number): NachladeListe<T>;
+export function useNachladeListe<T>(
+    schluessel: string | null, lader: SeitenLader<T>, meldeFehler: (text: string) => void,
+    eintragSchluessel: (eintrag: T) => string | number = (eintrag) => (eintrag as { id: number }).id,
+): NachladeListe<T> {
     const [stand, setStand] = useState<Stand<T>>(() => leer(schluessel));
     const [version, setVersion] = useState(0);
     const laderRef = useRef(lader);
     const meldeRef = useRef(meldeFehler);
+    const schluesselRef = useRef(eintragSchluessel);
     const mehrAbbruchRef = useRef<AbortController | null>(null);
     useLayoutEffect(() => {
         laderRef.current = lader;
         meldeRef.current = meldeFehler;
+        schluesselRef.current = eintragSchluessel;
     });
 
     if (stand.schluessel !== schluessel) setStand(leer(schluessel));
@@ -73,8 +92,8 @@ export function useNachladeListe<T extends { id: number }>(schluessel: string | 
             .then((seite) => {
                 if (abbruch.signal.aborted) return;
                 setStand((s) => {
-                    const bekannt = new Set(s.eintraege.map((e) => e.id));
-                    const neu = seite.eintraege.filter((e) => !bekannt.has(e.id));
+                    const bekannt = new Set(s.eintraege.map(schluesselRef.current));
+                    const neu = seite.eintraege.filter((e) => !bekannt.has(schluesselRef.current(e)));
                     return { ...s, eintraege: [...s.eintraege, ...neu], gesamt: seite.gesamt, seite: naechste, laedtMehr: false };
                 });
             })

@@ -21,6 +21,13 @@ class ProgrammHilfeSeitenKarteTest {
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/artikel")).containsExactly("ArtikelEditor");
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/artikel/5")).containsExactly("ArtikelDetail");
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/bestellungen/bedarf")).containsExactly("BestellungEditor");
+        assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/kostenstellen")).containsExactly(
+                "KostenstellenControllingEditor", "KostenstellenListe", "KostenstelleKarte",
+                "KostenstellenFilterLeiste", "KostenstellenKennzahlen");
+        // Schlüsselwörter sind Teile des Dateipfads: "KostenstelleDetail" trifft Seite und Bausteine der Detailseite
+        assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/kostenstellen/12")).containsExactly(
+                "KostenstelleDetail", "MonatsDiagramm", "GroessteLieferanten", "BuchungenBereich", "BuchungZeile",
+                "BuchungenListe");
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/stundensatz-rechner")).contains("StundensatzRechner");
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/unbekannt")).isEmpty();
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/")).isEmpty();
