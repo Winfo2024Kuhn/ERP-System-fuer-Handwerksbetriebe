@@ -13,6 +13,19 @@ export interface Kostenstelle {
     sortierung: number | null;
 }
 
+/** Eine Kostenstelle mit ihren Kosten im Zeitraum, wie `/api/bestellungen-uebersicht/kostenstellen/auswertung` sie liefert. */
+export interface KostenstelleAuswertung {
+    id: number;
+    bezeichnung: string;
+    typ: KostenstellenTyp;
+    beschreibung: string | null;
+    istFixkosten: boolean;
+    istInvestition: boolean;
+    summeDiesesJahr: number;
+    summeVorjahr: number;
+    anzahlDiesesJahr: number;
+}
+
 export const KOSTENSTELLEN_TYP_OPTIONS: { value: KostenstellenTyp; label: string }[] = [
     { value: 'LAGER', label: 'Lager (Investitionen)' },
     { value: 'GEMEINKOSTEN', label: 'Gemeinkosten (Fixkosten)' },
@@ -22,6 +35,11 @@ export const KOSTENSTELLEN_TYP_OPTIONS: { value: KostenstellenTyp; label: string
 
 export const getTypLabel = (typ: string) =>
     KOSTENSTELLEN_TYP_OPTIONS.find(o => o.value === typ)?.label || typ;
+
+const TYP_KURZ: Record<string, string> = { LAGER: 'Lager', GEMEINKOSTEN: 'Gemeinkosten', PROJEKT: 'Projekt', SONSTIG: 'Sonstige' };
+
+/** Kurzer Name der Art für Filter-Chips: „Gemeinkosten“ statt „Gemeinkosten (Fixkosten)“. */
+export const getTypKurz = (typ: string) => TYP_KURZ[typ] ?? typ;
 
 export const getTypColor = (typ: string) => {
     switch (typ) {

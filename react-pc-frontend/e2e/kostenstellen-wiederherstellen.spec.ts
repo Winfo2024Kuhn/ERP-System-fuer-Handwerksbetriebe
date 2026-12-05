@@ -32,7 +32,7 @@ async function stubApi(page: Page, darfAendern: boolean) {
             })));
         }
         if (pfad === '/api/firma/kostenstellen/geloescht') {
-            if (!darfAendern) return json(route, { status: 403, message: 'Du darfst Kostenstellen nicht verwalten.' }, 403);
+            if (!darfAendern) return json(route, { status: 403, message: 'Kostenstellen verwalten ist für diesen Benutzer nicht freigegeben.' }, 403);
             return json(route, kostenstellen.filter(k => !k.aktiv));
         }
         if (pfad.startsWith('/api/firma/kostenstellen') && methode !== 'GET') schreibend.push(`${methode} ${pfad}`);
@@ -60,8 +60,9 @@ test('Kostenstellen: löschen und wiederherstellen', async ({ page }, testInfo) 
     await page.getByRole('button', { name: 'Musterlager löschen' }).click();
     const rueckfrage = page.getByRole('dialog', { name: 'Kostenstelle löschen' });
     await expect(rueckfrage.getByText(/Bisherige Buchungen bleiben erhalten/)).toBeVisible();
-    await rueckfrage.getByRole('button', { name: 'Löschen' }).click();
-    await expect(page.getByText('Kostenstelle gelöscht')).toBeVisible();
+    await expect(rueckfrage.getByText('Die Kostenstelle „Musterlager“ wird ausgeblendet.', { exact: false })).toBeVisible();
+    await rueckfrage.getByRole('button', { name: 'Kostenstelle löschen' }).click();
+    await expect(page.getByText('Kostenstelle „Musterlager“ gelöscht.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Musterlager löschen' })).toHaveCount(0);
 
     // Bereich „Gelöschte Kostenstellen“: zugeklappt mit Anzahl, aufgeklappt mit Zeile
@@ -74,14 +75,14 @@ test('Kostenstellen: löschen und wiederherstellen', async ({ page }, testInfo) 
     await expect(bereich.getByText('Lager (Investitionen)')).toBeVisible();
 
     await bereich.getByRole('button', { name: 'Mehr zu: Gelöschte Kostenstellen' }).click();
-    await expect(page.getByText(/wird automatisch die alte zurückgeholt/)).toBeVisible();
+    await expect(page.getByText(/wird automatisch die alte wiederhergestellt/)).toBeVisible();
     await designPruefung(page, testInfo, 'kostenstellen-geloeschte-info', { ganzeSeite: true });
     await page.keyboard.press('Escape');
     await designPruefung(page, testInfo, 'kostenstellen-geloeschte', { ganzeSeite: true });
 
     // Wiederherstellen: Kachel ist wieder da, Bereich verschwindet
     await bereich.getByRole('button', { name: 'Musterlager wiederherstellen' }).click();
-    await expect(page.getByText('Kostenstelle wiederhergestellt')).toBeVisible();
+    await expect(page.getByText('Kostenstelle „Musterlager“ wiederhergestellt.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Musterlager löschen' })).toBeVisible();
     await expect(bereich).toHaveCount(0);
     expect(schreibend).toEqual(['DELETE /api/firma/kostenstellen/7', 'POST /api/firma/kostenstellen/7/wiederherstellen']);
@@ -93,8 +94,8 @@ test('Kostenstellen: ohne Recht nur ansehen, keine Knöpfe zum Ändern', async (
     await page.goto('/kostenstellen');
     await recht;
 
-    await expect(page.getByText('Musterlager')).toBeVisible();
-    await expect(page.getByText('Werkstatt')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Musterlager' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Werkstatt' })).toBeVisible();
     await expect(page.getByRole('button', { name: /Neue Kostenstelle/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /bearbeiten$/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /löschen$/ })).toHaveCount(0);

@@ -73,9 +73,4 @@ public interface LieferantDokumentProjektAnteilRepository extends JpaRepository<
     List<LieferantDokumentProjektAnteil> findByProjektIdAndDokumentTyp(
             @Param("projektId") Long projektId,
             @Param("typ") org.example.kalkulationsprogramm.domain.LieferantDokumentTyp typ);
-
-    /**
-     * Findet alle Anteile für eine bestimmte Kostenstelle.
-     */
-    List<LieferantDokumentProjektAnteil> findByKostenstelleId(Long kostenstelleId);
 }
