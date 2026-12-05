@@ -65,7 +65,8 @@ class VerrechnungslohnFesterMonatslohnTest {
         FirmeninformationRepository firma = mock(FirmeninformationRepository.class);
         when(firma.findById(anyLong())).thenReturn(Optional.empty());
         lohnBlock = new VerrechnungslohnLohnBlock(mock(MitarbeiterStundenlohnRepository.class), lohnabrechnungen,
-                svSaetze, firma, new MitarbeiterMonatslohn(grenzen, Clock.systemDefaultZone()));
+                new org.example.kalkulationsprogramm.service.lohn.LohnnebenkostenSaetzeLader(svSaetze, firma),
+                new MitarbeiterMonatslohn(grenzen, Clock.systemDefaultZone()));
         kontext = lohnBlock.kontext(2026);
 
         AbwesenheitRepository abwesenheiten = mock(AbwesenheitRepository.class);

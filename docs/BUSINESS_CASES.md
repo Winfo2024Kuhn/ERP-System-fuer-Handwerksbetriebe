@@ -20,11 +20,14 @@ Handwerksbetriebe kämpfen mit dezentralen Papierprozessen, fehlender Projektkos
 
 ## 2. Erfolgsanalyse & Controlling-Dashboard
 
-**Was:** Kennzahlen je Geschäftsjahr mit Gewinn, Brutto/Netto, Material- und Arbeitskosten (Finanzen & Controlling › Auswertung › Erfolgsanalyse)
+**Was:** Kennzahlen je Geschäftsjahr oder Monat aus echtem Geld (Finanzen & Controlling › Auswertung › Erfolgsanalyse): Brutto, Netto, MwSt, Einkauf (Eingangsrechnungen), Löhne (laut Lohnabrechnung, mit Arbeitgeberanteil und BG-Beitrag), Ausgaben und Gewinn = bezahlte Kundenrechnungen netto − Eingangsrechnungen − gezahlte Löhne. Stunden × Stundensatz zählt hier nicht als Kosten; das bleibt Sache der Nachkalkulation je Projekt.
 
 **Features:**
-- Top-10-Kunden nach Umsatz und Gewinn (sortierbar)
-- Entwicklung von Umsatz und Gewinn je Monat
+- Löhne, Ausgaben und Gewinn sehen nur Admins und die Geschäftsführung (Benutzer ist einem aktiven Mitarbeiter mit Haken „Geschäftsführer“ zugeordnet); alle anderen sehen sie nicht
+- Fehlende Lohnabrechnungen mit Namen und Monat (der Gewinn wäre sonst zu hoch): Für jeden aktiven Mitarbeiter (außer sozialversicherungsfreien Geschäftsführern und dem Inhaber: Haken „Geschäftsführer“ zählt nur mit Beschäftigungsart „Geschäftsführer sozialversicherungspflichtig“) wird ab dem Eintrittsmonat für jeden vergangenen Monat eine Abrechnung mit Bruttolohn erwartet. Hat ein vergangenes Jahr gar keine Abrechnung, kommt nur ein Hinweis statt einer langen Liste
+- Lücke schließen: Lohn von Hand nachtragen (Bruttolohn, PDF freiwillig; Herkunft „von Hand“) oder „Kein Lohn in diesem Monat“ vermerken (z. B. unbezahlter Urlaub, Elternzeit; bis zum laufenden Monat). Nachtragen löscht den Vermerk; eine vorhandene Abrechnung mit Bruttolohn wird nie überschrieben
+- Top-10-Kunden nach Umsatz und „Ergebnis laut Nachkalkulation“ (sortierbar)
+- Entwicklung von Umsatz, Gewinn und Einkauf je Monat
 - Kategorie-Performance
 - Lieferantenkosten mit Historie und Vorjahreswert
 - Konversionsrate: wie viele Anfragen zu Projekten werden

@@ -2,23 +2,19 @@ package org.example.kalkulationsprogramm.service.verrechnungslohn;
 
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.Beschaeftigungsart;
-import org.example.kalkulationsprogramm.domain.Firmeninformation;
-import org.example.kalkulationsprogramm.domain.Krankenkasse;
 import org.example.kalkulationsprogramm.domain.Lohnart;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.MitarbeiterStundenlohn;
-import org.example.kalkulationsprogramm.domain.SvSatz;
-import org.example.kalkulationsprogramm.domain.SvSatzTyp;
 import org.example.kalkulationsprogramm.domain.ZeitkontoVersion;
 import org.example.kalkulationsprogramm.dto.Verrechnungslohn.VerrechnungslohnErgebnisDto.DatenLuecke;
 import org.example.kalkulationsprogramm.dto.Verrechnungslohn.VerrechnungslohnErgebnisDto.LohnQuelle;
 import org.example.kalkulationsprogramm.dto.Verrechnungslohn.VerrechnungslohnErgebnisDto.LueckenArt;
 import org.example.kalkulationsprogramm.dto.Verrechnungslohn.VerrechnungslohnErgebnisDto.MitarbeiterLohnZeile;
 import org.example.kalkulationsprogramm.dto.Verrechnungslohn.VerrechnungslohnErgebnisDto.Modus;
-import org.example.kalkulationsprogramm.repository.FirmeninformationRepository;
 import org.example.kalkulationsprogramm.repository.LohnabrechnungRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterStundenlohnRepository;
-import org.example.kalkulationsprogramm.repository.SvSatzRepository;
+import org.example.kalkulationsprogramm.service.lohn.LohnnebenkostenSaetze;
+import org.example.kalkulationsprogramm.service.lohn.LohnnebenkostenSaetzeLader;
 import org.example.kalkulationsprogramm.service.lohn.MitarbeiterMonatslohn;
 import org.springframework.stereotype.Component;
 
@@ -38,7 +34,8 @@ import java.util.Optional;
  * ({@link LohnabrechnungenJahr}, eine Abfrage für alle Personen im {@link LohnKontext}), ohne
  * Abrechnungen aus Stammstundenlohn × Sollstunden. Bei Lohnart Monatslohn oder Minijob-Grenze ist
  * das Brutto die Summe der zwölf Monatslöhne aus {@link MitarbeiterMonatslohn} (nur, wenn es keine
- * Lohnabrechnungen gibt).
+ * Lohnabrechnungen gibt). AG-Anteil Sozialversicherung und BG-Beitrag rechnet
+ * {@link LohnnebenkostenSaetze} (dieselben Regeln wie die Erfolgsanalyse).
  */
 @Component
 @RequiredArgsConstructor
@@ -46,8 +43,7 @@ public class VerrechnungslohnLohnBlock {
 
     private final MitarbeiterStundenlohnRepository stundenlohnRepository;
     private final LohnabrechnungRepository lohnabrechnungRepository;
-    private final SvSatzRepository svSatzRepository;
-    private final FirmeninformationRepository firmeninformationRepository;
+    private final LohnnebenkostenSaetzeLader lohnnebenkostenSaetzeLader;
     private final MitarbeiterMonatslohn mitarbeiterMonatslohn;
 
     /**
@@ -55,13 +51,11 @@ public class VerrechnungslohnLohnBlock {
      *
      * @param abrechnungen Lohnabrechnungen des Jahres je Mitarbeiter-ID (eine Aggregat-Abfrage)
      */
-    public record LohnKontext(SvKontext sv, BigDecimal bgSatz, Map<Long, LohnabrechnungenJahr> abrechnungen) {
+    public record LohnKontext(LohnnebenkostenSaetze saetze, Map<Long, LohnabrechnungenJahr> abrechnungen) {
     }
 
     public LohnKontext kontext(int jahr) {
-        Firmeninformation firma = firmeninformationRepository.findById(1L).orElse(null);
-        return new LohnKontext(ladeSvKontext(LocalDate.of(jahr, 1, 1)), ermittleBgSatz(firma),
-                ladeAbrechnungen(jahr));
+        return new LohnKontext(lohnnebenkostenSaetzeLader.fuerJahr(jahr), ladeAbrechnungen(jahr));
     }
 
     private Map<Long, LohnabrechnungenJahr> ladeAbrechnungen(int jahr) {
@@ -98,8 +92,8 @@ public class VerrechnungslohnLohnBlock {
 
         BigDecimal brutto = ermittleBrutto(mj, zeile, kontext, luecken);
         zeile.setBruttoJahr(brutto);
-        BigDecimal agSv = berechneAgAnteilSv(brutto, ma, kontext.sv());
-        BigDecimal bg = berechneBg(brutto, kontext.bgSatz());
+        BigDecimal agSv = kontext.saetze().agAnteilSv(brutto, ma);
+        BigDecimal bg = kontext.saetze().bgBeitrag(brutto);
         zeile.setAgAnteilSv(agSv);
         zeile.setBgBeitrag(bg);
         BigDecimal summeVorFaktor = brutto.add(agSv).add(bg);
@@ -128,8 +122,8 @@ public class VerrechnungslohnLohnBlock {
         // (Firmenwagen etc. sind in DE i.d.R. SV-pflichtig).
         if (ma.getBeschaeftigungsart() == Beschaeftigungsart.GF_SV_PFLICHTIG) {
             BigDecimal svBasis = kalk.add(vorteil);
-            BigDecimal agSv = berechneAgAnteilSv(svBasis, ma, kontext.sv());
-            BigDecimal bg = berechneBg(svBasis, kontext.bgSatz());
+            BigDecimal agSv = kontext.saetze().agAnteilSv(svBasis, ma);
+            BigDecimal bg = kontext.saetze().bgBeitrag(svBasis);
             zeile.setAgAnteilSv(agSv);
             zeile.setBgBeitrag(bg);
             gesamt = gesamt.add(agSv).add(bg);
@@ -212,93 +206,7 @@ public class VerrechnungslohnLohnBlock {
                 .divide(BigDecimal.valueOf(Year.of(jahr).length()), 8, RoundingMode.HALF_UP);
     }
 
-    private BigDecimal berechneAgAnteilSv(BigDecimal brutto, Mitarbeiter ma, SvKontext sv) {
-        if (brutto == null || brutto.compareTo(BigDecimal.ZERO) <= 0) return BigDecimal.ZERO;
-        Beschaeftigungsart art = ma.getBeschaeftigungsart() != null ? ma.getBeschaeftigungsart() : Beschaeftigungsart.REGULAER;
-        if (art == Beschaeftigungsart.GF_SV_FREI) {
-            return BigDecimal.ZERO;
-        }
-        if (art == Beschaeftigungsart.MINIJOB) {
-            BigDecimal gesamtProzent = sv.minijobAgKv.add(sv.minijobAgRv).add(sv.minijobAgPauschal)
-                    .add(sv.u1).add(sv.u2).add(sv.insolvenzgeldUmlage);
-            return prozentVon(brutto, gesamtProzent);
-        }
-        BigDecimal kvAg = sv.kvGesamt.divide(BigDecimal.valueOf(2), 4, RoundingMode.HALF_UP);
-        BigDecimal pvAg = sv.pvGesamt.divide(BigDecimal.valueOf(2), 4, RoundingMode.HALF_UP);
-        BigDecimal rvAg = sv.rvGesamt.divide(BigDecimal.valueOf(2), 4, RoundingMode.HALF_UP);
-        BigDecimal avAg = sv.avGesamt.divide(BigDecimal.valueOf(2), 4, RoundingMode.HALF_UP);
-        BigDecimal kkZusatzAg = ermittleKkZusatzAgAnteil(ma);
-        BigDecimal gesamtProzent = kvAg.add(pvAg).add(rvAg).add(avAg).add(kkZusatzAg)
-                .add(sv.u1).add(sv.u2).add(sv.insolvenzgeldUmlage);
-        return prozentVon(brutto, gesamtProzent);
-    }
-
-    private static BigDecimal ermittleKkZusatzAgAnteil(Mitarbeiter ma) {
-        Krankenkasse kk = ma.getKrankenkasse();
-        if (kk == null || kk.getZusatzbeitragProzent() == null) {
-            return BigDecimal.ZERO;
-        }
-        return kk.getZusatzbeitragProzent().divide(BigDecimal.valueOf(2), 4, RoundingMode.HALF_UP);
-    }
-
-    private static BigDecimal berechneBg(BigDecimal brutto, BigDecimal bgProzent) {
-        if (brutto == null || brutto.compareTo(BigDecimal.ZERO) <= 0 || bgProzent == null) return BigDecimal.ZERO;
-        return prozentVon(brutto, bgProzent);
-    }
-
-    private static BigDecimal ermittleBgSatz(Firmeninformation firma) {
-        if (firma == null) return BigDecimal.ZERO;
-        if (firma.getBgSatzOverride() != null) {
-            return firma.getBgSatzOverride();
-        }
-        if (firma.getGewerk() != null && firma.getGewerk().getBgSatzProzent() != null) {
-            return firma.getGewerk().getBgSatzProzent();
-        }
-        return BigDecimal.ZERO;
-    }
-
-    private SvKontext ladeSvKontext(LocalDate stichtag) {
-        SvKontext k = new SvKontext();
-        k.kvGesamt = lookupSvProzent(SvSatzTyp.KV_GESAMT, stichtag);
-        k.pvGesamt = lookupSvProzent(SvSatzTyp.PV_GESAMT, stichtag);
-        k.rvGesamt = lookupSvProzent(SvSatzTyp.RV_GESAMT, stichtag);
-        k.avGesamt = lookupSvProzent(SvSatzTyp.AV_GESAMT, stichtag);
-        k.minijobAgKv = lookupSvProzent(SvSatzTyp.MINIJOB_AG_KV, stichtag);
-        k.minijobAgRv = lookupSvProzent(SvSatzTyp.MINIJOB_AG_RV, stichtag);
-        k.minijobAgPauschal = lookupSvProzent(SvSatzTyp.MINIJOB_AG_PAUSCHALSTEUER, stichtag);
-        k.u1 = lookupSvProzent(SvSatzTyp.U1_UMLAGE, stichtag);
-        k.u2 = lookupSvProzent(SvSatzTyp.U2_UMLAGE, stichtag);
-        k.insolvenzgeldUmlage = lookupSvProzent(SvSatzTyp.INSOLVENZGELDUMLAGE, stichtag);
-        return k;
-    }
-
-    private BigDecimal lookupSvProzent(SvSatzTyp typ, LocalDate stichtag) {
-        return svSatzRepository
-                .findFirstBySatzTypAndGueltigAbLessThanEqualOrderByGueltigAbDesc(typ, stichtag)
-                .map(SvSatz::getProzent)
-                .orElse(BigDecimal.ZERO);
-    }
-
     private static BigDecimal nz(BigDecimal v) {
         return v == null ? BigDecimal.ZERO : v;
-    }
-
-    private static BigDecimal prozentVon(BigDecimal basis, BigDecimal prozent) {
-        if (basis == null || prozent == null) return BigDecimal.ZERO;
-        return basis.multiply(prozent).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-    }
-
-    /** Sozialversicherungs-Sätze zum Jahresbeginn (Prozent). */
-    public static final class SvKontext {
-        BigDecimal kvGesamt = BigDecimal.ZERO;
-        BigDecimal pvGesamt = BigDecimal.ZERO;
-        BigDecimal rvGesamt = BigDecimal.ZERO;
-        BigDecimal avGesamt = BigDecimal.ZERO;
-        BigDecimal minijobAgKv = BigDecimal.ZERO;
-        BigDecimal minijobAgRv = BigDecimal.ZERO;
-        BigDecimal minijobAgPauschal = BigDecimal.ZERO;
-        BigDecimal u1 = BigDecimal.ZERO;
-        BigDecimal u2 = BigDecimal.ZERO;
-        BigDecimal insolvenzgeldUmlage = BigDecimal.ZERO;
     }
 }

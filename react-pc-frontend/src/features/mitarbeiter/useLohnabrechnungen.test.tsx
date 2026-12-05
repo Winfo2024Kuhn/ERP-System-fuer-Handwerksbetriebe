@@ -26,7 +26,7 @@ const ERIKA = { id: 5 };
 const liste = (id: number) => [{ id, jahr: 2026, monat: 3 }];
 
 describe('useLohnabrechnungen', () => {
-    it('lädt nichts, solange der Reiter zu ist, kein Admin schaut oder niemand gewählt ist', () => {
+    it('lädt nichts, solange der Reiter zu ist, der Benutzer keine Löhne sehen darf oder niemand gewählt ist', () => {
         renderHook(() => useLohnabrechnungen(false, true, MAX), { wrapper });
         renderHook(() => useLohnabrechnungen(true, false, MAX), { wrapper });
         renderHook(() => useLohnabrechnungen(true, true, null), { wrapper });
@@ -65,5 +65,17 @@ describe('useLohnabrechnungen', () => {
         expect([result.current.filterJahr, result.current.filterMonat]).toEqual(['alle', 'alle']);
         act(() => { result.current.setFilterJahr('2026'); result.current.setFilterMonat('3'); });
         expect([result.current.filterJahr, result.current.filterMonat]).toEqual(['2026', '3']);
+    });
+
+    it('lädt nach neuLaden erneut, ohne die Liste vorher zu leeren', async () => {
+        const { result } = renderHook(() => useLohnabrechnungen(true, true, MAX), { wrapper });
+        await act(async () => offen['/api/lohnabrechnungen/mitarbeiter/4']({ ok: true, json: () => Promise.resolve(liste(1)) }));
+        await waitFor(() => expect(result.current.laedt).toBe(false));
+
+        act(() => result.current.neuLaden());
+        expect(urls).toEqual(['/api/lohnabrechnungen/mitarbeiter/4', '/api/lohnabrechnungen/mitarbeiter/4']);
+        expect(result.current.lohnabrechnungen).toEqual(liste(1));
+        await act(async () => offen['/api/lohnabrechnungen/mitarbeiter/4']({ ok: true, json: () => Promise.resolve(liste(2)) }));
+        await waitFor(() => expect(result.current.lohnabrechnungen).toEqual(liste(2)));
     });
 });

@@ -1,16 +1,29 @@
 import { useState } from 'react';
-import { Download, Eye, File, Loader2, Receipt } from 'lucide-react';
+import { Download, Eye, File, Loader2, Plus, Receipt } from 'lucide-react';
 import DocumentPreviewModal from '../../components/DocumentPreviewModal';
+import { Button } from '../../components/ui/button';
 import { Select } from '../../components/ui/select-custom';
 import { formatEur } from '../../lib/dezimalZahl';
 import { filtereLohnabrechnungen, jahrOptionen, lohnabrechnungTitel, MONAT_OPTIONEN, nachJahrGruppiert } from './lohnabrechnungListe';
 import type { Lohnabrechnung } from './mitarbeiterTypen';
 import type { LohnabrechnungenDaten } from './useLohnabrechnungen';
+import { LohnabrechnungNachtragenDialog } from './LohnabrechnungNachtragenDialog';
+import { vormonat } from './lohnNachtragen';
+import { VonHandMarke } from './VonHandMarke';
 
-/** Reiter „Lohnabrechnungen“ am Mitarbeiter (nur Admins): Filter, Liste nach Jahren, PDF-Vorschau. */
-export function LohnabrechnungenReiter({ daten }: { daten: LohnabrechnungenDaten }) {
-    const { lohnabrechnungen, laedt, filterJahr, setFilterJahr, filterMonat, setFilterMonat } = daten;
+interface Props {
+    daten: LohnabrechnungenDaten;
+    mitarbeiter: { id: number; name: string };
+}
+
+/**
+ * Reiter „Lohnabrechnungen“ am Mitarbeiter (Admins und Geschäftsführer): Filter,
+ * Liste nach Jahren, PDF-Vorschau und „Lohnabrechnung nachtragen“.
+ */
+export function LohnabrechnungenReiter({ daten, mitarbeiter }: Props) {
+    const { lohnabrechnungen, laedt, filterJahr, setFilterJahr, filterMonat, setFilterMonat, neuLaden } = daten;
     const [vorschau, setVorschau] = useState<Lohnabrechnung | null>(null);
+    const [nachtragenOffen, setNachtragenOffen] = useState(false);
     const gefiltert = filtereLohnabrechnungen(lohnabrechnungen, filterJahr, filterMonat);
 
     return (
@@ -20,14 +33,20 @@ export function LohnabrechnungenReiter({ daten }: { daten: LohnabrechnungenDaten
                     <Receipt className="w-5 h-5 text-rose-600" />
                     Lohnabrechnungen
                 </h3>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" size="sm" className="h-10" onClick={() => setNachtragenOffen(true)}>
+                        <Plus aria-hidden className="w-4 h-4" />
+                        Lohnabrechnung nachtragen
+                    </Button>
                     <Select
+                        aria-label="Monat filtern"
                         options={MONAT_OPTIONEN}
                         value={filterMonat}
                         onChange={setFilterMonat}
                         className="w-40"
                     />
                     <Select
+                        aria-label="Jahr filtern"
                         options={jahrOptionen(lohnabrechnungen)}
                         value={filterJahr}
                         onChange={setFilterJahr}
@@ -46,7 +65,7 @@ export function LohnabrechnungenReiter({ daten }: { daten: LohnabrechnungenDaten
                     <Receipt className="w-12 h-12 mx-auto mb-3 text-slate-300" />
                     <p>{lohnabrechnungen.length === 0 ? 'Keine Lohnabrechnungen vorhanden' : 'Keine Lohnabrechnungen für diesen Filter'}</p>
                     {lohnabrechnungen.length === 0 && (
-                        <p className="text-xs mt-1">Lohnabrechnungen werden automatisch aus Steuerberater-E-Mails importiert</p>
+                        <p className="text-sm mt-1">Lohnabrechnungen kommen automatisch aus den E-Mails des Steuerberaters. Fehlt eine, können Sie sie hier nachtragen.</p>
                     )}
                 </div>
             ) : (
@@ -64,7 +83,16 @@ export function LohnabrechnungenReiter({ daten }: { daten: LohnabrechnungenDaten
                 </div>
             )}
 
-            {vorschau && (
+            {nachtragenOffen && (
+                <LohnabrechnungNachtragenDialog
+                    mitarbeiter={mitarbeiter}
+                    vorgabe={vormonat(new Date())}
+                    onGespeichert={neuLaden}
+                    onSchliessen={() => setNachtragenOffen(false)}
+                />
+            )}
+
+            {vorschau?.hatPdf && vorschau.downloadUrl && (
                 <DocumentPreviewModal
                     doc={{ url: vorschau.downloadUrl, title: `Lohnabrechnung ${lohnabrechnungTitel(vorschau)}` }}
                     isPdf={true}
@@ -87,8 +115,9 @@ function LohnabrechnungZeile({ la, onVorschau }: { la: Lohnabrechnung; onVorscha
                     <File className="w-5 h-5" />
                 </div>
                 <div className="min-w-0 flex-1">
-                    <p className="font-medium text-slate-900 break-words">
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-slate-900 break-words">
                         {lohnabrechnungTitel(la)}
+                        <VonHandMarke status={la.status} />
                     </p>
                     <p className="text-xs text-slate-500 break-words">
                         {la.bruttolohn != null && (
@@ -101,28 +130,32 @@ function LohnabrechnungZeile({ la, onVorschau }: { la: Lohnabrechnung; onVorscha
                                 {la.bruttolohn != null && ' • '}Netto: {formatEur(la.nettolohn)}
                             </span>
                         )}
-                        {la.bruttolohn == null && la.nettolohn == null && la.originalDateiname}
+                        {la.bruttolohn == null && la.nettolohn == null && (la.originalDateiname ?? 'Ohne Betrag')}
                     </p>
                 </div>
             </div>
-            <div className="flex gap-2 shrink-0">
-                <button
-                    onClick={onVorschau}
-                    className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors"
-                    title="PDF ansehen"
-                >
-                    <Eye className="w-4 h-4" />
-                </button>
-                <a
-                    href={la.downloadUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors"
-                    title="PDF herunterladen"
-                >
-                    <Download className="w-4 h-4" />
-                </a>
-            </div>
+            {la.hatPdf && la.downloadUrl && (
+                <div className="flex gap-2 shrink-0">
+                    <button
+                        onClick={onVorschau}
+                        className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors"
+                        title="PDF ansehen"
+                        aria-label="PDF ansehen"
+                    >
+                        <Eye aria-hidden className="w-4 h-4" />
+                    </button>
+                    <a
+                        href={la.downloadUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors"
+                        title="PDF herunterladen"
+                        aria-label="PDF herunterladen"
+                    >
+                        <Download aria-hidden className="w-4 h-4" />
+                    </a>
+                </div>
+            )}
         </div>
     );
 }

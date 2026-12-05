@@ -85,16 +85,21 @@ export interface LohnabrechnungDto {
     id: number;
     mitarbeiterId: number;
     mitarbeiterName: string;
-    steuerberaterId: number;
-    steuerberaterName: string;
+    /** `null` bei von Hand nachgetragenen Abrechnungen. */
+    steuerberaterId: number | null;
+    steuerberaterName: string | null;
     jahr: number;
     monat: number;
-    originalDateiname: string;
-    downloadUrl: string;
-    bruttolohn: number;
-    nettolohn: number;
+    /** `null`, wenn keine PDF dazugelegt wurde. */
+    originalDateiname: string | null;
+    downloadUrl: string | null;
+    bruttolohn: number | null;
+    nettolohn: number | null;
     importDatum: string;
+    /** z. B. `NEU`, `IMPORTIERT`; `VON_HAND` = von Hand nachgetragen. */
     status: string;
+    /** `false` ohne PDF; dann ist auch `downloadUrl` null. */
+    hatPdf: boolean;
 }
 
 export type FirmaReiter = 'firma' | 'steuerberater' | 'steuerpruefung' | 'lohn-stammdaten' | 'unfallversicherung';

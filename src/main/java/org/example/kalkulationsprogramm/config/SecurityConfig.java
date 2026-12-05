@@ -5,6 +5,7 @@ import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
+import org.example.kalkulationsprogramm.service.lohn.LohnZugriff;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
@@ -281,7 +282,8 @@ public class SecurityConfig {
      */
     @Bean
     @Order(3)
-    public SecurityFilterChain apiFilterChain(HttpSecurity http, ApiCorsConfigurationSource apiCors) throws Exception {
+    public SecurityFilterChain apiFilterChain(HttpSecurity http, ApiCorsConfigurationSource apiCors,
+            ObjectProvider<LohnZugriff> lohnZugriff) throws Exception {
         http
                 .securityMatcher("/api/**")
                 .cors(cors -> cors.configurationSource(apiCors))
@@ -363,9 +365,13 @@ public class SecurityConfig {
                 // Stundenlohn-Verlauf eines Mitarbeiters: Lohndaten, nur fuer Admins (auch lesend).
                 .requestMatchers("/api/mitarbeiter/*/stundenlohn-historie", "/api/mitarbeiter/stundenlohn-historie/**")
                         .hasRole("ADMIN")
-                // Lohnabrechnungen vom Steuerberater (Liste, PDF, Loeschen): Lohndaten, nur fuer Admins.
-                // Die Ablage aus Steuerberater-Mails laeuft serverseitig und braucht keinen Endpunkt.
-                .requestMatchers("/api/lohnabrechnungen", "/api/lohnabrechnungen/**").hasRole("ADMIN")
+                // Darf ich Lohndaten sehen? Jeder Angemeldete darf fragen (Antwort ja/nein, nie 403).
+                .requestMatchers(HttpMethod.GET, "/api/lohnabrechnungen/berechtigung").authenticated()
+                // Lohnabrechnungen (Liste, PDF, Loeschen, Nachtragen, "Kein Lohn"): Lohndaten, nur fuer
+                // Admins und die Geschaeftsfuehrung (LohnZugriff). Die Ablage aus Steuerberater-Mails
+                // laeuft serverseitig und braucht keinen Endpunkt.
+                .requestMatchers("/api/lohnabrechnungen", "/api/lohnabrechnungen/**")
+                        .access(new LohnZugriffRegel(lohnZugriff))
                 // Manueller Mahn-Lauf verschickt echte E-Mails an Kunden - nur Admin.
                 .requestMatchers(HttpMethod.POST, "/api/mahnwesen/lauf").hasRole("ADMIN")
                 // E-Mail-Admin-Backfills sind betriebsweite, schreibende Massenoperationen

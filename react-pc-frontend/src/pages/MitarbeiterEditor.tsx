@@ -9,6 +9,7 @@ import { ArbeitszeitDialog } from '../features/mitarbeiter/ArbeitszeitDialog';
 import { MitarbeiterBearbeitenDialog } from '../features/mitarbeiter/MitarbeiterBearbeitenDialog';
 import { MitarbeiterDetailKopf } from '../features/mitarbeiter/MitarbeiterDetailKopf';
 import { MitarbeiterReiter } from '../features/mitarbeiter/MitarbeiterReiter';
+import { useDarfLohnSehen } from '../features/mitarbeiter/useDarfLohnSehen';
 import { MitarbeiterSeitenInfo } from '../features/mitarbeiter/MitarbeiterSeitenInfo';
 import { MitarbeiterUebersicht } from '../features/mitarbeiter/MitarbeiterUebersicht';
 import { QrCodeDialog } from '../features/mitarbeiter/QrCodeDialog';
@@ -43,7 +44,8 @@ export default function MitarbeiterEditor() {
     const [fokusFeld, setFokusFeld] = useState<string | null>(null);
     const dokumente = useMitarbeiterDokumente();
     const notizen = useMitarbeiterNotizen();
-    const lohnabrechnungen = useLohnabrechnungen(activeTab === 'lohnabrechnungen', isAdmin, selectedMitarbeiter);
+    const darfLohnSehen = useDarfLohnSehen() === true;
+    const lohnabrechnungen = useLohnabrechnungen(activeTab === 'lohnabrechnungen', darfLohnSehen, selectedMitarbeiter);
     // Mit dem Anmelde-Code meldet man sich in der Handy-App als dieser Mitarbeiter an:
     // nur Admins und der Mitarbeiter selbst sehen QR-Code und Code.
     const darfAnmeldeCodeSehen = !!selectedMitarbeiter
@@ -173,6 +175,7 @@ export default function MitarbeiterEditor() {
                         <MitarbeiterReiter
                             mitarbeiter={selectedMitarbeiter}
                             isAdmin={isAdmin}
+                            darfLohnSehen={darfLohnSehen}
                             aktiv={activeTab}
                             onAktiv={setActiveTab}
                             dokumente={dokumente}

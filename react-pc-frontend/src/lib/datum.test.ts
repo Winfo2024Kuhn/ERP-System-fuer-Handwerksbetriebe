@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { aktuellesJahr, formatDatum, heuteIso, isoDatum, parseDeutschesDatum } from './datum';
+import { MONATSNAMEN, aktuellesJahr, formatDatum, heuteIso, isoDatum, monatsName, parseDeutschesDatum } from './datum';
 
 describe('Datumsumwandlung', () => {
     afterEach(() => { vi.useRealTimers(); });
@@ -50,5 +50,14 @@ describe('formatDatum', () => {
         expect(formatDatum(null)).toBe('');
         expect(formatDatum(undefined)).toBe('');
         expect(formatDatum('gestern')).toBe('');
+    });
+});
+
+describe('monatsName', () => {
+    it('liefert den deutschen Monatsnamen zu 1–12', () => {
+        expect(MONATSNAMEN).toHaveLength(12);
+        expect(monatsName(3)).toBe('März');
+        expect(monatsName(12)).toBe('Dezember');
+        expect(monatsName(13)).toBe('Monat 13');
     });
 });

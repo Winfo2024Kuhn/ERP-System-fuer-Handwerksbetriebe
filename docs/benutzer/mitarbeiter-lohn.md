@@ -2,7 +2,13 @@
 
 Der Lohn einer Person wird an genau einer Stelle eingestellt: beim Mitarbeiter unter **Vorlagen & Stammdaten → Mitarbeiter**, „Bearbeiten“, Bereich **Lohn**. Der [Stundensatz-Rechner](stundensatz-rechner.md) und die Ehegattengehalt-Automatik im Kassenbuch nehmen den Betrag von dort.
 
-**Wer sieht den Lohn?** Lohnbeträge und den Stundenlohn-Verlauf sieht und ändert nur ein Admin, ebenso die Lohn-Stammdaten unter Firma. Andere Benutzer sehen die Mitarbeiter ohne Beträge; speichern sie einen Mitarbeiter, bleibt der Lohn so, wie der Admin ihn eingetragen hat. Auch die Lohnabrechnungen vom Steuerberater (Firma → Steuerberater → Lohnabrechnungen) sieht, lädt herunter und löscht nur ein Admin.
+**Wer sieht den Lohn?** Lohnbeträge und den Stundenlohn-Verlauf sieht und ändert nur ein Admin, ebenso die Lohn-Stammdaten unter Firma. Andere Benutzer sehen die Mitarbeiter ohne Beträge; speichern sie einen Mitarbeiter, bleibt der Lohn so, wie der Admin ihn eingetragen hat. Die Lohnabrechnungen eines Mitarbeiters (Reiter „Lohnabrechnungen“) und die Löhne in der Erfolgsanalyse sehen Admins und Geschäftsführer.
+
+## Lohnabrechnung von Hand nachtragen
+
+Lohnabrechnungen kommen normalerweise automatisch aus den E-Mails des Steuerberaters. Fehlt eine, trägt man sie beim Mitarbeiter im Reiter **Lohnabrechnungen** mit „Lohnabrechnung nachtragen“ nach: Monat und Jahr wählen (vorbelegt ist der Vormonat, künftige Monate gehen nicht), den Bruttolohn von der Abrechnung abschreiben, die PDF kann man dazulegen. Arbeitgeberanteil und Berufsgenossenschaft rechnet das Programm selbst dazu. Der Lohn zählt danach sofort in der Erfolgsanalyse und im Stundensatz-Rechner mit.
+
+Die Erfolgsanalyse (Finanzen & Controlling → Erfolgsanalyse) listet unter den Kennzahlen, welche Lohnabrechnungen fehlen, mit Monat und Namen. „Nachtragen“ öffnet dasselbe Fenster mit Mitarbeiter und Monat schon eingetragen. „Kein Lohn in diesem Monat“ nimmt den Eintrag aus der Liste, zum Beispiel bei unbezahltem Urlaub; mit „Rückgängig“ in der Meldung kommt er zurück. Hat ein vergangenes Jahr gar keine Lohnabrechnung, steht dort nur ein Satz und der Knopf „Lohnabrechnung nachtragen“.
 
 ## Produktive Stunden des Geschäftsführers
 

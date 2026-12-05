@@ -4,8 +4,8 @@ import { stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
- * Mitarbeiter-Detailansicht nach dem Aufteilen der Seite: Lohn unter „Konditionen“
- * und die Reiter „Lohnabrechnungen“ und „Stundenlohn-Verlauf“ sieht nur ein Admin.
+ * Mitarbeiter-Detailansicht: Lohn unter „Konditionen“ und „Stundenlohn-Verlauf“ sieht nur ein Admin,
+ * den Reiter „Lohnabrechnungen“ jeder mit Lohnrecht (Admin, Geschäftsführer; laut /api/lohnabrechnungen/berechtigung).
  * Kein Backend: alle /api-Routen gestubbt. Nur Dummy-Daten (Max Mustermann).
  */
 
@@ -21,20 +21,30 @@ const MAX = {
 };
 const ABRECHNUNG = {
     id: 1, mitarbeiterId: 4, mitarbeiterName: 'Max Mustermann', steuerberaterId: null, steuerberaterName: null, jahr: 2026, monat: 3,
-    originalDateiname: 'Lohn_2026_03.pdf', downloadUrl: '#', bruttolohn: 3000, nettolohn: 2000, importDatum: '2026-04-01', status: 'IMPORTIERT',
+    originalDateiname: 'Lohn_2026_03.pdf', downloadUrl: '#', bruttolohn: 3000, nettolohn: 2000, importDatum: '2026-04-01', status: 'IMPORTIERT', hatPdf: true,
 };
 
-async function stubbe(page: Page, admin: boolean) {
+/** Von Hand nachgetragen: ohne PDF und ohne Nettolohn. */
+const NACHGETRAGEN = { ...ABRECHNUNG, id: 2, monat: 2, bruttolohn: 2879.8, nettolohn: null, originalDateiname: null, downloadUrl: null,
+    hatPdf: false, status: 'VON_HAND' };
+
+async function stubbe(page: Page, admin: boolean, darfLohnSehen = admin) {
     const geladen: string[] = [];
+    const abrechnungen: object[] = [ABRECHNUNG];
     await page.route('**/api/**', async (route) => {
         const pfad = new URL(route.request().url()).pathname;
         geladen.push(pfad);
+        if (pfad === '/api/lohnabrechnungen/berechtigung') return json(route, { darfLohnSehen });
+        if (pfad === '/api/lohnabrechnungen' && route.request().method() === 'POST') {
+            abrechnungen.unshift(NACHGETRAGEN);
+            return json(route, { id: 2 }, 201);
+        }
         if (pfad === '/api/auth/me') {
             return json(route, { id: 1, displayName: 'Max Mustermann', username: 'max', active: true, roles: [admin ? 'ADMIN' : 'USER'], admin, requiresInitialSetup: false });
         }
         if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
         if (pfad === '/api/mitarbeiter') return json(route, [admin ? MAX : { ...MAX, stundenlohn: null, lohnart: null }]);
-        if (pfad === '/api/lohnabrechnungen/mitarbeiter/4') return admin ? json(route, [ABRECHNUNG]) : json(route, {}, 403);
+        if (pfad === '/api/lohnabrechnungen/mitarbeiter/4') return darfLohnSehen ? json(route, abrechnungen) : json(route, {}, 403);
         return json(route, []);
     });
     await stubbeZeiterfassungSichtbarkeit(page, false);
@@ -68,6 +78,41 @@ test('Nicht-Admin sieht weder Lohn noch Lohn-Reiter und lädt keine Lohnabrechnu
     await expect(page.getByText('Jahresurlaub')).toBeVisible();
     await expect(page.getByText('Stundenlohn', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Keine Dokumente vorhanden')).toBeVisible();
-    expect(geladen.some(p => p.includes('lohnabrechnungen') || p.includes('stundenlohn-historie'))).toBe(false);
+    expect(geladen.filter(p => p !== '/api/lohnabrechnungen/berechtigung')
+        .some(p => p.includes('lohnabrechnungen') || p.includes('stundenlohn-historie'))).toBe(false);
     await designPruefung(page, info, 'mitarbeiter-detail-ohne-lohn', { primaerAktion: page.getByRole('button', { name: 'Bearbeiten' }) });
+});
+
+test('Geschäftsführer sieht Lohnabrechnungen, aber keinen Stundenlohn-Verlauf', async ({ page }) => {
+    await stubbe(page, false, true);
+    await oeffneMax(page);
+    const leiste = page.getByTestId('mitarbeiter-reiterleiste');
+    await expect(leiste.getByRole('button')).toHaveText(['Dokumente', 'Notizen', 'Lohnabrechnungen']);
+    await leiste.getByRole('button', { name: 'Lohnabrechnungen' }).click();
+    await expect(page.getByText(/Brutto: 3\.000,00\s€/)).toBeVisible();
+});
+
+test('Lohnabrechnung am Mitarbeiter von Hand nachtragen, Zeile ohne PDF', async ({ page }, info) => {
+    await stubbe(page, true);
+    await oeffneMax(page);
+    await page.getByTestId('mitarbeiter-reiterleiste').getByRole('button', { name: 'Lohnabrechnungen' }).click();
+
+    await page.getByRole('button', { name: 'Lohnabrechnung nachtragen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Lohnabrechnung nachtragen' });
+    await expect(dialog.getByRole('combobox', { name: 'Mitarbeiter' })).toHaveText(/Max Mustermann/);
+    await expect(dialog.getByRole('combobox', { name: 'Mitarbeiter' })).toBeDisabled();
+    await expect(dialog.getByRole('combobox', { name: 'Monat' })).toBeEnabled();
+    await dialog.getByRole('combobox', { name: 'Monat' }).click();
+    await page.getByRole('option', { name: 'Februar' }).click();
+    await dialog.getByRole('combobox', { name: 'Jahr' }).click();
+    await page.getByRole('option', { name: '2026' }).click();
+    await dialog.getByRole('textbox', { name: 'Bruttolohn in €' }).fill('2.879,80');
+    await dialog.getByRole('button', { name: 'Lohnabrechnung speichern' }).click();
+
+    await expect(page.getByText('Lohnabrechnung für Max Mustermann, Februar 2026 gespeichert.')).toBeVisible();
+    await expect(page.getByText(/Brutto: 2\.879,80\s€/)).toBeVisible();
+    await expect(page.getByText('Von Hand nachgetragen')).toHaveCount(1);
+    await designPruefung(page, info, 'mitarbeiter-lohnabrechnung-nachgetragen', {
+        primaerAktion: page.getByRole('button', { name: 'Bearbeiten' }),
+    });
 });

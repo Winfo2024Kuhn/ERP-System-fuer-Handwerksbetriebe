@@ -7,8 +7,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
-import java.time.YearMonth;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -34,7 +32,6 @@ import org.example.kalkulationsprogramm.domain.ProjektProduktkategorie;
 import org.example.kalkulationsprogramm.domain.Zeitbuchung;
 import org.example.kalkulationsprogramm.dto.Projekt.ConversionRateDto;
 import org.example.kalkulationsprogramm.dto.Projekt.KategorieUmsatzVergleichDto;
-import org.example.kalkulationsprogramm.dto.Projekt.MonatsumsatzDto;
 import org.example.kalkulationsprogramm.dto.Projekt.OrtHeatmapDto;
 import org.example.kalkulationsprogramm.dto.Projekt.UmsatzStatistikDto;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
@@ -47,6 +44,7 @@ import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.ProduktkategorieRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
+import org.example.kalkulationsprogramm.service.erfolgsanalyse.ErfolgsanalyseMonate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -82,6 +80,8 @@ public class DateiSpeicherService {
     private final SystemSettingsService systemSettingsService;
     /** Leitet Auftragspreis und Bezahlt-Status aus den Dokumenten ab. */
     private final AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
+    /** Monatswerte der Erfolgsanalyse (Umsatz, Eingangsrechnungen, Löhne). */
+    private final ErfolgsanalyseMonate erfolgsanalyseMonate;
     /** Cache der Datei-Ordner-Auflösung; invalidiert sich, wenn der Einstellungs-String wechselt. */
     private volatile String zuletztAufgeloesterDateiOrdner;
     private volatile Path dateiOrdnerCache;
@@ -93,10 +93,6 @@ public class DateiSpeicherService {
     // sehr groß ist
     @Setter(onMethod_ = @org.springframework.beans.factory.annotation.Autowired)
     private org.example.kalkulationsprogramm.repository.MitarbeiterDokumentRepository mitarbeiterDokumentRepository;
-
-    // Für Lieferantenkosten in Erfolgsanalyse
-    @Setter(onMethod_ = @org.springframework.beans.factory.annotation.Autowired)
-    private org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository lieferantGeschaeftsdokumentRepository;
 
     // Für Bestellungskosten-Zuordnungen zu Projekten
     @Setter(onMethod_ = @org.springframework.beans.factory.annotation.Autowired)
@@ -117,8 +113,10 @@ public class DateiSpeicherService {
             ZugferdExtractorService zugferdExtractorService,
             ProduktkategorieMapper produktkategorieMapper,
             SystemSettingsService systemSettingsService,
-            AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService) {
+            AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService,
+            ErfolgsanalyseMonate erfolgsanalyseMonate) {
         this.ausgangsGeschaeftsDokumentService = ausgangsGeschaeftsDokumentService;
+        this.erfolgsanalyseMonate = erfolgsanalyseMonate;
         this.dokumentRepository = projektDokumentRepository;
         this.projektRepository = projektRepository;
         this.anfrageDokumentRepository = anfrageDokumentRepository;
@@ -654,41 +652,7 @@ public class DateiSpeicherService {
         return dokumentRepository.findRechnungenByProjektId(projektId);
     }
 
-    @Transactional
-    public List<ProjektGeschaeftsdokument> holeGeschaeftsdokumenteNachJahrUndFilter(int jahr,
-            Integer monat,
-            String rechnungsnummer,
-            String auftragsnummer,
-            String kunde,
-            Long kategorieId) {
-        var start = java.time.LocalDate.of(jahr, 1, 1);
-        var end = java.time.LocalDate.of(jahr, 12, 31);
-        List<ProjektGeschaeftsdokument> docs = dokumentRepository.findGeschaeftsdokumenteByRechnungsdatumBetween(start,
-                end);
-        return docs.stream()
-                .filter(ProjektGeschaeftsdokument::isBezahlt)
-                .filter(d -> monat == null
-                        || (d.getRechnungsdatum() != null && d.getRechnungsdatum().getMonthValue() == monat))
-                .filter(d -> rechnungsnummer == null || rechnungsnummer.isBlank() ||
-                        (d.getDokumentid() != null
-                                && d.getDokumentid().toLowerCase().contains(rechnungsnummer.toLowerCase())))
-                .filter(d -> auftragsnummer == null || auftragsnummer.isBlank() ||
-                        (d.getProjekt() != null && d.getProjekt().getAuftragsnummer() != null &&
-                                d.getProjekt().getAuftragsnummer().toLowerCase()
-                                        .contains(auftragsnummer.toLowerCase())))
-                .filter(d -> kunde == null || kunde.isBlank() ||
-                        (d.getProjekt() != null && d.getProjekt().getKunde() != null &&
-                                d.getProjekt().getKunde().toLowerCase(java.util.Locale.ROOT)
-                                        .contains(kunde.toLowerCase(java.util.Locale.ROOT))))
-                .filter(d -> kategorieId == null ||
-                        (d.getProjekt() != null && d.getProjekt().getProjektProduktkategorien() != null &&
-                                d.getProjekt().getProjektProduktkategorien().stream()
-                                        .anyMatch(ppk -> ppk.getProduktkategorie() != null
-                                                && kategorieId.equals(ppk.getProduktkategorie().getId()))))
-                .collect(java.util.stream.Collectors.toList());
-    }
-
-    public double berechneProjektArbeitskosten(Projekt projekt) {
+    private double berechneProjektArbeitskosten(Projekt projekt) {
         if (projekt == null || projekt.getId() == null) {
             return 0d;
         }
@@ -707,11 +671,7 @@ public class DateiSpeicherService {
                 }).sum() : 0d;
     }
 
-    public double berechneProjektMaterialkosten(Projekt projekt) {
-        return berechneProjektMaterialkosten(projekt, null);
-    }
-
-    public double berechneProjektMaterialkosten(Projekt projekt, Integer monat) {
+    private double berechneProjektMaterialkosten(Projekt projekt) {
         if (projekt == null || projekt.getId() == null) {
             return 0d;
         }
@@ -721,7 +681,6 @@ public class DateiSpeicherService {
         }
         // Manuelle Materialkosten
         double material = voller.getMaterialkosten() != null ? voller.getMaterialkosten().stream()
-                .filter(m -> monat == null || (m.getMonat() != null && m.getMonat().equals(monat)))
                 .mapToDouble(m -> m.getBetrag() != null ? m.getBetrag().doubleValue() : 0d).sum() : 0d;
 
         // Artikel im Projekt
@@ -736,8 +695,6 @@ public class DateiSpeicherService {
         if (lieferantDokumentProjektAnteilRepository != null) {
             var zuordnungen = lieferantDokumentProjektAnteilRepository.findByProjektId(projekt.getId());
             bestellungen = zuordnungen.stream()
-                    .filter(z -> monat == null || (z.getZugeordnetAm() != null &&
-                            z.getZugeordnetAm().getMonthValue() == monat))
                     .mapToDouble(z -> z.getBerechneterBetrag() != null ? z.getBerechneterBetrag().doubleValue() : 0d)
                     .sum();
         }
@@ -749,36 +706,14 @@ public class DateiSpeicherService {
         return berechneProjektArbeitskosten(projekt) + berechneProjektMaterialkosten(projekt);
     }
 
-    private double anteiligeArbeitskosten(Projekt projekt, int jahr, int monat) {
-        if (projekt == null) {
-            return 0d;
-        }
-        double gesamt = berechneProjektArbeitskosten(projekt);
-        LocalDate start = projekt.getAnlegedatum();
-        if (start == null) {
-            return 0d;
-        }
-        LocalDate ende = projekt.getAbschlussdatum();
-        if (ende == null) {
-            ende = LocalDate.now();
-        }
-        if (ende.isBefore(start)) {
-            ende = start;
-        }
-        YearMonth startYm = YearMonth.from(start);
-        YearMonth endYm = YearMonth.from(ende);
-        long monate = ChronoUnit.MONTHS.between(startYm, endYm) + 1;
-        if (monate <= 0) {
-            monate = 1;
-        }
-        YearMonth ziel = YearMonth.of(jahr, monat);
-        if (ziel.isBefore(startYm) || ziel.isAfter(endYm)) {
-            return 0d;
-        }
-        return gesamt / monate;
-    }
-
-    public UmsatzStatistikDto holeUmsatzStatistiken(int jahr, Integer monat) {
+    /**
+     * Zahlen der Erfolgsanalyse. Die Monatswerte (Umsatz, Eingangsrechnungen, Löhne) liefert
+     * {@link ErfolgsanalyseMonate}; Top-Kunden und Kategorien rechnen wie die Nachkalkulation.
+     *
+     * @param mitLohn Aufrufer darf Lohn sehen (Admin oder Geschäftsführung) – nur dann kommen Lohnkosten
+     *                und fehlende Lohnabrechnungen mit
+     */
+    public UmsatzStatistikDto holeUmsatzStatistiken(int jahr, Integer monat, boolean mitLohn) {
         var startDiesesJahr = java.time.LocalDate.of(jahr, 1, 1);
         var endDiesesJahr = java.time.LocalDate.of(jahr, 12, 31);
         var startLetztesJahr = startDiesesJahr.minusYears(1);
@@ -792,22 +727,6 @@ public class DateiSpeicherService {
                 .findGeschaeftsdokumenteByRechnungsdatumBetween(startLetztesJahr, endLetztesJahr).stream()
                 .filter(ProjektGeschaeftsdokument::isBezahlt)
                 .toList();
-
-        // Lieferantenrechnungen für Erfolgsanalyse (nach Rechnungsdatum für steuerliche
-        // Korrektheit!)
-        // Für die Vorsteuer ist das Rechnungsdatum maßgebend, nicht das Bezahlt-Datum
-        List<org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument> liefRechnungenDiesesJahr = lieferantGeschaeftsdokumentRepository != null
-                ? lieferantGeschaeftsdokumentRepository.findRechnungenByDatumBetween(startDiesesJahr, endDiesesJahr)
-                        .stream()
-                        .filter(gd -> Boolean.TRUE.equals(gd.getBezahlt()))
-                        .toList()
-                : java.util.Collections.emptyList();
-        List<org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument> liefRechnungenLetztesJahr = lieferantGeschaeftsdokumentRepository != null
-                ? lieferantGeschaeftsdokumentRepository.findRechnungenByDatumBetween(startLetztesJahr, endLetztesJahr)
-                        .stream()
-                        .filter(gd -> Boolean.TRUE.equals(gd.getBezahlt()))
-                        .toList()
-                : java.util.Collections.emptyList();
 
         List<ProjektGeschaeftsdokument> docsDiesesJahrKategorie = docsDiesesJahr;
         List<ProjektGeschaeftsdokument> docsLetztesJahrKategorie = docsLetztesJahr;
@@ -873,122 +792,9 @@ public class DateiSpeicherService {
             return dto;
         }).toList();
 
-        int limit = monat != null ? monat : 12;
-        java.util.List<MonatsumsatzDto> monats = new java.util.ArrayList<>();
-        java.util.Collection<Projekt> projAlleDieses = docsDiesesJahr.stream()
-                .map(ProjektGeschaeftsdokument::getProjekt)
-                .filter(java.util.Objects::nonNull)
-                .collect(java.util.stream.Collectors.toMap(Projekt::getId, p -> p, (a, b) -> a))
-                .values();
-        java.util.Collection<Projekt> projAlleVorjahr = docsLetztesJahr.stream()
-                .map(ProjektGeschaeftsdokument::getProjekt)
-                .filter(java.util.Objects::nonNull)
-                .collect(java.util.stream.Collectors.toMap(Projekt::getId, p -> p, (a, b) -> a))
-                .values();
-        java.util.Set<Long> bereitsBerechneteMaterialProjekte = new java.util.HashSet<>();
-        java.util.Set<Long> bereitsBerechneteMaterialProjekteVorjahr = new java.util.HashSet<>();
-        for (int m = 1; m <= limit; m++) {
-            int finalM = m;
-            double sumDieses = docsDiesesJahr.stream()
-                    .filter(d -> d.getRechnungsdatum() != null && d.getRechnungsdatum().getMonthValue() == finalM)
-                    .mapToDouble(d -> d.getBruttoBetrag() != null ? d.getBruttoBetrag().doubleValue() : 0d)
-                    .sum();
-            int finalM1 = m;
-            double sumLetztes = docsLetztesJahr.stream()
-                    .filter(d -> d.getRechnungsdatum() != null && d.getRechnungsdatum().getMonthValue() == finalM1)
-                    .mapToDouble(d -> d.getBruttoBetrag() != null ? d.getBruttoBetrag().doubleValue() : 0d)
-                    .sum();
-
-            java.util.Set<Long> projektIds = docsDiesesJahr.stream()
-                    .filter(d -> d.getRechnungsdatum() != null && d.getRechnungsdatum().getMonthValue() == finalM)
-                    .map(d -> d.getProjekt() != null ? d.getProjekt().getId() : null)
-                    .filter(java.util.Objects::nonNull)
-                    .collect(java.util.stream.Collectors.toSet());
-            java.util.Set<Long> projektIdsVorjahr = docsLetztesJahr.stream()
-                    .filter(d -> d.getRechnungsdatum() != null && d.getRechnungsdatum().getMonthValue() == finalM)
-                    .map(d -> d.getProjekt() != null ? d.getProjekt().getId() : null)
-                    .filter(java.util.Objects::nonNull)
-                    .collect(java.util.stream.Collectors.toSet());
-
-            java.util.Set<Long> neueMaterialProjekte = projektIds.stream()
-                    .filter(id -> !bereitsBerechneteMaterialProjekte.contains(id))
-                    .collect(java.util.stream.Collectors.toSet());
-            java.util.Set<Long> neueMaterialProjekteVorjahr = projektIdsVorjahr.stream()
-                    .filter(id -> !bereitsBerechneteMaterialProjekteVorjahr.contains(id))
-                    .collect(java.util.stream.Collectors.toSet());
-
-            int finalM2 = m;
-            double arbeitskosten = projAlleDieses.stream()
-                    .mapToDouble(p -> anteiligeArbeitskosten(p, jahr, finalM2))
-                    .sum();
-            double materialkosten = neueMaterialProjekte.stream()
-                    .map(id -> {
-                        Projekt p = new Projekt();
-                        p.setId(id);
-                        return berechneProjektMaterialkosten(p);
-                    }).mapToDouble(Double::doubleValue)
-                    .sum();
-            int finalM3 = m;
-            double arbeitskostenVorjahr = projAlleVorjahr.stream()
-                    .mapToDouble(p -> anteiligeArbeitskosten(p, jahr - 1, finalM3))
-                    .sum();
-            double materialkostenVorjahr = neueMaterialProjekteVorjahr.stream()
-                    .map(id -> {
-                        Projekt p = new Projekt();
-                        p.setId(id);
-                        return berechneProjektMaterialkosten(p);
-                    }).mapToDouble(Double::doubleValue)
-                    .sum();
-
-            bereitsBerechneteMaterialProjekte.addAll(neueMaterialProjekte);
-            bereitsBerechneteMaterialProjekteVorjahr.addAll(neueMaterialProjekteVorjahr);
-
-            double kosten = arbeitskosten + materialkosten;
-            double kostenVorjahr = arbeitskostenVorjahr + materialkostenVorjahr;
-
-            // Lieferantenkosten (Eingangsrechnungen Netto) für diesen Monat - basierend auf
-            // Rechnungsdatum!
-            int finalMonat = m;
-            double lieferantenkosten = liefRechnungenDiesesJahr.stream()
-                    .filter(gd -> gd.getDokumentDatum() != null && gd.getDokumentDatum().getMonthValue() == finalMonat)
-                    .mapToDouble(gd -> {
-                        // Wenn Skonto genutzt: tatsächlich gezahlten Brutto in Netto umrechnen
-                        if (Boolean.TRUE.equals(gd.getMitSkonto()) && gd.getTatsaechlichGezahlt() != null) {
-                            double mwst = gd.getMwstSatz() != null ? gd.getMwstSatz().doubleValue() : 0.19;
-                            return gd.getTatsaechlichGezahlt().doubleValue() / (1 + mwst);
-                        }
-                        return gd.getBetragNetto() != null ? gd.getBetragNetto().doubleValue() : 0d;
-                    })
-                    .sum();
-            double lieferantenkostenVorjahr = liefRechnungenLetztesJahr.stream()
-                    .filter(gd -> gd.getDokumentDatum() != null && gd.getDokumentDatum().getMonthValue() == finalMonat)
-                    .mapToDouble(gd -> {
-                        if (Boolean.TRUE.equals(gd.getMitSkonto()) && gd.getTatsaechlichGezahlt() != null) {
-                            double mwst = gd.getMwstSatz() != null ? gd.getMwstSatz().doubleValue() : 0.19;
-                            return gd.getTatsaechlichGezahlt().doubleValue() / (1 + mwst);
-                        }
-                        return gd.getBetragNetto() != null ? gd.getBetragNetto().doubleValue() : 0d;
-                    })
-                    .sum();
-
-            MonatsumsatzDto dto = new MonatsumsatzDto();
-            dto.setMonat(m);
-            dto.setLetztesJahr(sumLetztes);
-            dto.setDiesesJahr(sumDieses);
-            dto.setArbeitskosten(arbeitskosten);
-            dto.setMaterialkosten(materialkosten);
-            dto.setKosten(kosten);
-            dto.setArbeitskostenVorjahr(arbeitskostenVorjahr);
-            dto.setMaterialkostenVorjahr(materialkostenVorjahr);
-            dto.setKostenVorjahr(kostenVorjahr);
-            dto.setLieferantenkosten(lieferantenkosten);
-            dto.setLieferantenkostenVorjahr(lieferantenkostenVorjahr);
-            monats.add(dto);
-        }
-
         UmsatzStatistikDto statistikDto = new UmsatzStatistikDto();
         statistikDto.setKategorien(katResult);
-        statistikDto.setMonatsUmsaetze(monats);
+        erfolgsanalyseMonate.fuelle(statistikDto, jahr, monat, docsDiesesJahr, docsLetztesJahr, mitLohn);
         statistikDto.setKonversion(berechneKonversion(jahr));
         statistikDto.setOrtHeatmap(berechneOrtHeatmap(docsDiesesJahr, monat));
         statistikDto.setKategoriePerformance(berechneKategoriePerformance(docsDiesesJahr, docsLetztesJahr, monat));
@@ -1305,7 +1111,7 @@ public class DateiSpeicherService {
             Long projektId = projekt.getId();
             if (projektId != null && aggregation.projektIds.add(projektId)) {
                 aggregation.projektAnzahl++;
-                aggregation.gewinn += berechneProjektGewinn(projekt);
+                aggregation.ergebnisNachkalkulation += berechneProjektGewinn(projekt);
             }
         }
 
@@ -1320,7 +1126,7 @@ public class DateiSpeicherService {
                     dto.setUmsatzBrutto(c.umsatzBrutto);
                     dto.setUmsatzNetto(rechneBruttoZuNetto(c.umsatzBrutto));
                     dto.setProjektAnzahl(c.projektAnzahl);
-                    dto.setGewinn(c.gewinn);
+                    dto.setErgebnisNachkalkulation(c.ergebnisNachkalkulation);
                     return dto;
                 })
                 .toList();
@@ -1345,7 +1151,7 @@ public class DateiSpeicherService {
         private final String kundenName;
         private double umsatzBrutto;
         private long projektAnzahl;
-        private double gewinn;
+        private double ergebnisNachkalkulation;
         private final java.util.Set<Long> projektIds = new java.util.HashSet<>();
 
         private CustomerAggregation(Long kundenId, String kundenName) {

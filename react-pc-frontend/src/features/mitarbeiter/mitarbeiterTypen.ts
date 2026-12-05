@@ -69,12 +69,16 @@ export interface Lohnabrechnung {
     steuerberaterName: string | null;
     jahr: number;
     monat: number;
-    originalDateiname: string;
-    downloadUrl: string;
+    /** `null` bei von Hand nachgetragenen Abrechnungen ohne PDF. */
+    originalDateiname: string | null;
+    downloadUrl: string | null;
     bruttolohn: number | null;
     nettolohn: number | null;
     importDatum: string;
+    /** z. B. `NEU`, `IMPORTIERT`; `VON_HAND` = von Hand nachgetragen. */
     status: string;
+    /** `false` ohne PDF; dann ist auch `downloadUrl` null. */
+    hatPdf: boolean;
 }
 
 export type MitarbeiterReiterId = 'dokumente' | 'notizen' | 'lohnabrechnungen' | 'stundenlohn';
