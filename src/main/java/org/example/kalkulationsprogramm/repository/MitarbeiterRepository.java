@@ -75,4 +75,19 @@ public interface MitarbeiterRepository extends JpaRepository<Mitarbeiter, Long> 
             + "OR lower(m.email) LIKE :muster ESCAPE '\\') "
             + "ORDER BY lower(m.nachname), lower(m.vorname), m.id")
     List<MitarbeiterKontaktTreffer> sucheKontakte(@Param("muster") String muster, Pageable seite);
+
+    /**
+     * Wer jeden Monat eine Lohnabrechnung bekommen muss: aktive Menschen außer
+     * sozialversicherungsfreien Geschäftsführern. Ein Mitarbeiter mit Haken „Geschäftsführer“ zählt
+     * nur mit Beschäftigungsart „Geschäftsführer sozialversicherungspflichtig“ – der Inhaber eines
+     * Einzelunternehmens (Haken gesetzt, Beschäftigungsart oft noch „regulär“) bekommt keine
+     * Abrechnung. Eine Abfrage für die Lückenprüfung der Erfolgsanalyse.
+     */
+    @Query("SELECT new org.example.kalkulationsprogramm.repository.LohnpflichtigePerson("
+            + "m.id, m.vorname, m.nachname, m.eintrittsdatum) FROM Mitarbeiter m "
+            + "WHERE m.aktiv = true AND m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH "
+            + "AND m.beschaeftigungsart <> org.example.kalkulationsprogramm.domain.Beschaeftigungsart.GF_SV_FREI "
+            + "AND (m.istGeschaeftsfuehrer IS NULL OR m.istGeschaeftsfuehrer = false "
+            + "OR m.beschaeftigungsart = org.example.kalkulationsprogramm.domain.Beschaeftigungsart.GF_SV_PFLICHTIG)")
+    List<LohnpflichtigePerson> findLohnpflichtige();
 }

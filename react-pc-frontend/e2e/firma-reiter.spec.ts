@@ -29,7 +29,7 @@ const STEUERBERATER = [{
 const LOHNABRECHNUNGEN = [{
     id: 9, mitarbeiterId: 1, mitarbeiterName: 'Max Mustermann', steuerberaterId: 3, steuerberaterName: 'Kanzlei Mustermann',
     jahr: JAHR, monat: 3, originalDateiname: 'lohn.pdf', downloadUrl: '/api/lohnabrechnungen/9/download',
-    bruttolohn: 3200, nettolohn: 2100.5, importDatum: `${JAHR}-04-02`, status: 'NEU',
+    bruttolohn: 3200, nettolohn: 2100.5, importDatum: `${JAHR}-04-02`, status: 'NEU', hatPdf: true,
 }];
 
 const BWA = [{

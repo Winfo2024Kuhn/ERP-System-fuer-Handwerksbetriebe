@@ -53,3 +53,13 @@ export function formatDatum(iso: string | null | undefined): string {
     const treffer = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
     return treffer ? `${treffer[3]}.${treffer[2]}.${treffer[1]}` : '';
 }
+
+export const MONATSNAMEN = [
+    'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
+    'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',
+] as const;
+
+/** Deutscher Monatsname zu 1–12, sonst „Monat 13“. */
+export function monatsName(monat: number): string {
+    return MONATSNAMEN[monat - 1] ?? `Monat ${monat}`;
+}

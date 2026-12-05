@@ -2,31 +2,57 @@ package org.example.kalkulationsprogramm.controller;
 
 import org.example.kalkulationsprogramm.config.CloudflareAccessJwtFilter;
 import org.example.kalkulationsprogramm.config.FrontendUserDetailsService;
+import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
+import org.example.kalkulationsprogramm.config.MobilePrincipal;
 import org.example.kalkulationsprogramm.config.SecurityConfig;
+import org.example.kalkulationsprogramm.domain.FrontendUserRole;
+import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
+import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
 import org.example.kalkulationsprogramm.service.LohnabrechnungService;
+import org.example.kalkulationsprogramm.service.lohn.KeinLohnVermerk;
+import org.example.kalkulationsprogramm.service.lohn.LohnZugriff;
+import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungNachtrag;
+import org.example.kalkulationsprogramm.testsupport.SitzungsRechteImTest;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Lohnabrechnungen vom Steuerberater sind Lohndaten: alle Endpunkte nur für Admins. */
+/**
+ * Lohnabrechnungen sind Lohndaten: alle Endpunkte nur für Admins und die Geschäftsführung
+ * ({@link LohnZugriff}, hier echt). Nur „Darf ich Lohn sehen?“ beantwortet der Server jedem Angemeldeten.
+ */
 @WebMvcTest(LohnabrechnungController.class)
-@Import({SecurityConfig.class, LohnabrechnungSecurityTest.Filters.class})
+@Import({SecurityConfig.class, LohnZugriff.class, LohnabrechnungSecurityTest.Filters.class})
 class LohnabrechnungSecurityTest {
 
     @TestConfiguration
@@ -41,16 +67,50 @@ class LohnabrechnungSecurityTest {
     @MockitoBean private FrontendUserDetailsService users;
     @MockitoBean private FrontendUserProfileRepository profiles;
     @MockitoBean private LohnabrechnungService service;
+    @MockitoBean private LohnabrechnungNachtrag nachtrag;
+    @MockitoBean private KeinLohnVermerk keinLohn;
+    @MockitoBean private AngemeldeterMitarbeiterService angemeldeter;
+
+    @BeforeEach
+    void sitzungBleibt() {
+        SitzungsRechteImTest.rechteUnveraendert(users);
+    }
 
     private static List<RequestBuilder> alleEndpunkte() {
+        return alleEndpunkte(anfrage -> anfrage);
+    }
+
+    /** Alle Lohn-Endpunkte, jeweils mit {@code anmeldung} (z. B. ein echter PC-Benutzer). */
+    private static List<RequestBuilder> alleEndpunkte(RequestPostProcessor anmeldung) {
         return List.of(
-                get("/api/lohnabrechnungen/mitarbeiter/1"),
-                get("/api/lohnabrechnungen/jahr/2026"),
-                get("/api/lohnabrechnungen/steuerberater/1/jahr/2026"),
-                get("/api/lohnabrechnungen/jahre"),
-                get("/api/lohnabrechnungen/1"),
-                get("/api/lohnabrechnungen/1/download"),
-                delete("/api/lohnabrechnungen/1").with(csrf()));
+                get("/api/lohnabrechnungen/mitarbeiter/1").with(anmeldung),
+                get("/api/lohnabrechnungen/jahr/2026").with(anmeldung),
+                get("/api/lohnabrechnungen/steuerberater/1/jahr/2026").with(anmeldung),
+                get("/api/lohnabrechnungen/jahre").with(anmeldung),
+                get("/api/lohnabrechnungen/1").with(anmeldung),
+                get("/api/lohnabrechnungen/1/download").with(anmeldung),
+                delete("/api/lohnabrechnungen/1").with(csrf()).with(anmeldung),
+                multipart("/api/lohnabrechnungen").param("mitarbeiterId", "1").param("jahr", "2026")
+                        .param("monat", "3").param("bruttolohn", "3000").with(csrf()).with(anmeldung),
+                put("/api/lohnabrechnungen/kein-lohn").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"mitarbeiterId\":1,\"jahr\":2026,\"monat\":3}").with(csrf()).with(anmeldung),
+                delete("/api/lohnabrechnungen/kein-lohn").param("mitarbeiterId", "1").param("jahr", "2026")
+                        .param("monat", "3").with(csrf()).with(anmeldung));
+    }
+
+    private static Authentication pc(FrontendUserRole rolle) {
+        FrontendUserPrincipal p = new FrontendUserPrincipal(7L, "max", "Max Mustermann", "x", true, Set.of(rolle));
+        return new UsernamePasswordAuthenticationToken(p, null, p.getAuthorities());
+    }
+
+    private void istMitarbeiter(boolean geschaeftsfuehrer) {
+        Mitarbeiter max = new Mitarbeiter();
+        max.setId(3L);
+        max.setVorname("Max");
+        max.setNachname("Mustermann");
+        max.setIstGeschaeftsfuehrer(geschaeftsfuehrer);
+        max.setAktiv(true);
+        when(angemeldeter.handelnderMitarbeiter(any())).thenReturn(Optional.of(max));
     }
 
     @Test
@@ -58,7 +118,8 @@ class LohnabrechnungSecurityTest {
         for (RequestBuilder anfrage : alleEndpunkte()) {
             mvc.perform(anfrage).andExpect(status().isUnauthorized());
         }
-        verifyNoInteractions(service);
+        mvc.perform(get("/api/lohnabrechnungen/berechtigung")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(service, nachtrag, keinLohn);
     }
 
     @Test
@@ -67,7 +128,16 @@ class LohnabrechnungSecurityTest {
         for (RequestBuilder anfrage : alleEndpunkte()) {
             mvc.perform(anfrage).andExpect(status().isForbidden());
         }
-        verifyNoInteractions(service);
+        verifyNoInteractions(service, nachtrag, keinLohn);
+    }
+
+    @Test
+    void normalerBenutzerMitMitarbeiter403() throws Exception {
+        istMitarbeiter(false);
+        for (RequestBuilder anfrage : alleEndpunkte(authentication(pc(FrontendUserRole.USER)))) {
+            mvc.perform(anfrage).andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(service, nachtrag, keinLohn);
     }
 
     @Test
@@ -75,5 +145,63 @@ class LohnabrechnungSecurityTest {
     void adminDarf() throws Exception {
         mvc.perform(get("/api/lohnabrechnungen/jahre")).andExpect(status().isOk());
         mvc.perform(get("/api/lohnabrechnungen/jahr/2026")).andExpect(status().isOk());
+    }
+
+    @Test
+    void geschaeftsfuehrerDarf() throws Exception {
+        istMitarbeiter(true);
+        Authentication gf = pc(FrontendUserRole.USER);
+
+        mvc.perform(get("/api/lohnabrechnungen/jahre").with(authentication(gf))).andExpect(status().isOk());
+        mvc.perform(put("/api/lohnabrechnungen/kein-lohn").with(authentication(gf)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"mitarbeiterId\":1,\"jahr\":2026,\"monat\":3}"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void schreibenOhneCsrf403() throws Exception {
+        mvc.perform(put("/api/lohnabrechnungen/kein-lohn").with(authentication(pc(FrontendUserRole.ADMIN)))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"mitarbeiterId\":1,\"jahr\":2026,\"monat\":3}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(multipart("/api/lohnabrechnungen").with(authentication(pc(FrontendUserRole.ADMIN)))
+                .param("mitarbeiterId", "1").param("jahr", "2026").param("monat", "3").param("bruttolohn", "3000"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(nachtrag, keinLohn);
+    }
+
+    @Test
+    @WithMockUser
+    void berechtigungBekommtJederAngemeldeteOhne403() throws Exception {
+        mvc.perform(get("/api/lohnabrechnungen/berechtigung"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.darfLohnSehen").value(false));
+    }
+
+    @Test
+    void berechtigungFuerGeschaeftsfuehrerUndAdmin() throws Exception {
+        istMitarbeiter(true);
+        mvc.perform(get("/api/lohnabrechnungen/berechtigung").with(authentication(pc(FrontendUserRole.USER))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.darfLohnSehen").value(true));
+        mvc.perform(get("/api/lohnabrechnungen/berechtigung").with(authentication(pc(FrontendUserRole.ADMIN))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.darfLohnSehen").value(true));
+    }
+
+    @Test
+    void handyAnmeldungKommtNieAnLohnabrechnungen() throws Exception {
+        // So meldet MobileTokenAuthenticationFilter die Handy-App an: MobilePrincipal mit ROLE_MOBILE.
+        Authentication handy = new UsernamePasswordAuthenticationToken(new MobilePrincipal(3L), null,
+                List.of(new SimpleGrantedAuthority("ROLE_MOBILE")));
+
+        mvc.perform(get("/api/lohnabrechnungen/jahre").with(authentication(handy))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/lohnabrechnungen/1/download").with(authentication(handy)))
+                .andExpect(status().isForbidden());
+        // Nur das Handy-Token im Header: Die API-Kette kennt es nicht, also nicht angemeldet.
+        mvc.perform(get("/api/lohnabrechnungen/jahre").header("X-Auth-Token", "token-max"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/lohnabrechnungen/1/download").header("X-Auth-Token", "token-max"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(service, angemeldeter);
     }
 }

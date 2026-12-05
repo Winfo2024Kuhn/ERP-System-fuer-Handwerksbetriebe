@@ -1,9 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import ReactDOM from 'react-dom';
 import {
-    ArrowDown,
-    ArrowUp,
-    ArrowUpDown,
     BarChart3,
     Calendar,
     ChevronDown,
@@ -30,6 +27,14 @@ import { Card } from '../components/ui/card';
 import { Select } from '../components/ui/select-custom';
 import { PageLayout } from '../components/layout/PageLayout';
 import { LieferantenDetailsModal } from '../components/LieferantenDetailsModal';
+import { useToast } from '../components/ui/toast';
+import { ErfolgsKennzahlen } from '../features/erfolgsanalyse/ErfolgsKennzahlen';
+import { FehlendeLohnabrechnungen } from '../features/erfolgsanalyse/FehlendeLohnabrechnungen';
+import { TopKundenTabelle } from '../features/erfolgsanalyse/TopKundenTabelle';
+import { berechneErfolg } from '../features/erfolgsanalyse/erfolgsRechnung';
+import { MONATSNAMEN } from '../lib/datum';
+import { baueVerlaufDaten } from '../features/erfolgsanalyse/verlaufDiagramm';
+import type { FehlendeLohnabrechnung, MonatsumsatzDto, TopKundeDto } from '../features/erfolgsanalyse/erfolgsanalyseTypen';
 import {
     Chart as ChartJS,
     CategoryScale,
@@ -60,22 +65,6 @@ ChartJS.register(
 );
 
 // Types
-interface UmsatzDokument {
-    id: number;
-    typ: string;
-    geschaeftsdokumentart?: string;
-    projektAuftragsnummer?: string;
-    projektKunde?: string;
-    rechnungsbetrag?: number;
-    projektArbeitskosten?: number;
-    projektMaterialkosten?: number;
-    projektKosten?: number;
-    dateiname?: string;
-    rechnungsdatum?: string;
-    projektId?: number;
-    bezahlt?: boolean;
-    projektKategorie?: string;
-}
 interface KategorieUmsatzVergleich {
     kategorie: string;
     letztesJahr: number;
@@ -92,17 +81,6 @@ interface KostenstelleVergleich {
     anzahlDiesesJahr: number;
 }
 
-interface MonatsumsatzDto {
-    monat: number;
-    letztesJahr: number;
-    diesesJahr: number;
-    arbeitskosten: number;
-    materialkosten: number;
-    kosten: number;
-    lieferantenkosten: number;
-    lieferantenkostenVorjahr: number;
-}
-
 interface ConversionRateDto {
     jahr: number;
     anfragenGesamt: number;
@@ -116,17 +94,6 @@ interface OrtHeatmapDto {
     projekte: number;
     umsatz: number;
     anteil: number;
-}
-
-interface TopKundeDto {
-    kundenName: string;
-    kundennummer?: string;
-    /** Rechnungssumme inkl. Umsatzsteuer, nur aus fertigen Projekten. */
-    umsatzBrutto: number;
-    /** Rechnungssumme ohne Umsatzsteuer, nur aus fertigen Projekten. */
-    umsatzNetto: number;
-    projektAnzahl: number;
-    gewinn: number;
 }
 
 interface LieferantenkostenJahr {
@@ -147,6 +114,9 @@ interface UmsatzStatistiken {
     konversion: ConversionRateDto;
     ortHeatmap: OrtHeatmapDto[];
     topKunden: TopKundeDto[];
+    /** `null`: der Benutzer darf keine Löhne sehen. */
+    fehlendeLohnabrechnungen?: FehlendeLohnabrechnung[] | null;
+    keineLohnabrechnungenImJahr?: boolean | null;
 }
 
 interface WebsiteAnalyticsSnapshotDto {
@@ -173,18 +143,7 @@ interface WebsiteAnalyticsSnapshotDto {
 
 const MONATE = [
     { value: '', label: 'Alle Monate' },
-    { value: '1', label: 'Januar' },
-    { value: '2', label: 'Februar' },
-    { value: '3', label: 'März' },
-    { value: '4', label: 'April' },
-    { value: '5', label: 'Mai' },
-    { value: '6', label: 'Juni' },
-    { value: '7', label: 'Juli' },
-    { value: '8', label: 'August' },
-    { value: '9', label: 'September' },
-    { value: '10', label: 'Oktober' },
-    { value: '11', label: 'November' },
-    { value: '12', label: 'Dezember' },
+    ...MONATSNAMEN.map((label, i) => ({ value: String(i + 1), label })),
 ];
 
 // Farben im rose-Schema
@@ -395,28 +354,15 @@ function YearPicker({ value, onChange, minYear = 2015, maxYear = new Date().getF
     );
 }
 
-type KundenSortField = 'kundenName' | 'umsatzBrutto' | 'umsatzNetto' | 'projektAnzahl' | 'gewinn';
-type SortDirection = 'asc' | 'desc';
-
-function SortIcon({ field, aktivesFeld, richtung }: { field: KundenSortField; aktivesFeld: KundenSortField; richtung: SortDirection }) {
-    if (aktivesFeld !== field) return <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />;
-    return richtung === 'asc'
-        ? <ArrowUp className="w-3.5 h-3.5 text-rose-600" />
-        : <ArrowDown className="w-3.5 h-3.5 text-rose-600" />;
-}
-
 export default function ErfolgsanalyseEditor() {
+    const toast = useToast();
+
     // Filter State
     const [jahr, setJahr] = useState(new Date().getFullYear());
     const [monat, setMonat] = useState('');
 
-    // Sorting State for Top 10 Kunden
-    const [kundenSortField, setKundenSortField] = useState<KundenSortField>('umsatzBrutto');
-    const [kundenSortDir, setKundenSortDir] = useState<SortDirection>('desc');
-
     // Data State
     const [loading, setLoading] = useState(true);
-    const [dokumente, setDokumente] = useState<UmsatzDokument[]>([]);
     const [statistiken, setStatistiken] = useState<UmsatzStatistiken | null>(null);
     const [lieferantenkostenJahre, setLieferantenkostenJahre] = useState<LieferantenkostenJahr[]>([]);
     const [lieferantPerformance, setLieferantPerformance] = useState<LieferantPerformance[]>([]);
@@ -444,24 +390,22 @@ export default function ErfolgsanalyseEditor() {
     const loadData = useCallback(() => {
         const params = new URLSearchParams({ jahr: jahr.toString() });
         if (monat) params.append('monat', monat);
+        const zeitraum = params.toString();
 
         return Promise.all([
-            fetch(`/api/projekte/umsatz?${params.toString()}`),
-            fetch(`/api/projekte/umsatz/statistiken?jahr=${jahr}${monat ? `&monat=${monat}` : ''}`),
+            fetch(`/api/projekte/umsatz/statistiken?${zeitraum}`),
             fetch('/api/projekte/umsatz/lieferantenkosten-jahresuebersicht'),
-            fetch(`/api/projekte/umsatz/lieferanten-performance?jahr=${jahr}${monat ? `&monat=${monat}` : ''}`),
+            fetch(`/api/projekte/umsatz/lieferanten-performance?${zeitraum}`),
             fetch('/api/website-analytics/latest'),
-            fetch(`/api/bestellungen-uebersicht/kostenstellen/auswertung?jahr=${jahr}${monat ? `&monat=${monat}` : ''}`),
+            fetch(`/api/bestellungen-uebersicht/kostenstellen/auswertung?${zeitraum}`),
         ])
-            .then(async ([docsRes, statsRes, liefkostenRes, liefPerfRes, websiteRes, kostenstellenRes]) => {
-                if (docsRes.ok) {
-                    const docs = await docsRes.json();
-                    setDokumente(Array.isArray(docs) ? docs : []);
-                }
-
+            .then(async ([statsRes, liefkostenRes, liefPerfRes, websiteRes, kostenstellenRes]) => {
                 if (statsRes.ok) {
                     const stats = await statsRes.json();
                     setStatistiken(stats);
+                } else {
+                    setStatistiken(null);
+                    toast.error('Die Zahlen für Umsatz und Gewinn konnten nicht geladen werden. Bitte „Aktualisieren“ klicken.');
                 }
 
                 if (liefkostenRes.ok) {
@@ -493,67 +437,25 @@ export default function ErfolgsanalyseEditor() {
                     setKostenstellenVergleich([]);
                 }
             })
-            .catch((err) => {
-                console.error('Fehler beim Laden:', err);
+            .catch(() => {
+                setStatistiken(null);
+                toast.error('Die Erfolgsanalyse konnte nicht geladen werden. Bitte Verbindung prüfen und „Aktualisieren“ klicken.');
             })
             .finally(() => {
                 setLoading(false);
             });
-    }, [jahr, monat]);
+    }, [jahr, monat, toast]);
 
     // Initial laden
     useEffect(() => {
         void loadData();
     }, [loadData]);
 
-    // Berechnete Summen (Kosten nur einmal pro Projekt zählen!)
-    // Berechnete Summen
-    const summary = useMemo(() => {
-        let brutto = 0, netto = 0, mwst = 0, material = 0, arbeit = 0, kosten = 0, gewinn: number;
-
-        dokumente.forEach(d => {
-            const bruttoVal = d.rechnungsbetrag || 0;
-            brutto += bruttoVal;
-            const nettoVal = bruttoVal / 1.19;
-            netto += nettoVal;
-            mwst += bruttoVal - nettoVal;
-        });
-
-        if (statistiken?.monatsUmsaetze) {
-            const relevantMonths = monat
-                ? statistiken.monatsUmsaetze.filter(m => m.monat === parseInt(monat))
-                : statistiken.monatsUmsaetze;
-
-            // Material entspricht hier den Lieferantenkosten (Eingangsrechnungen)
-            material = relevantMonths.reduce((sum, m) => sum + (m.lieferantenkosten || 0), 0);
-
-            // Arbeit aus Statistik übernehmen
-            arbeit = relevantMonths.reduce((sum, m) => sum + (m.arbeitskosten || 0), 0);
-
-            // Gesamtkosten = Projektkosten (Arbeit+Material) + Lieferantenkosten
-            // m.kosten enthält bereits Arbeit + Projektmaterial. 
-            // m.lieferantenkosten sind separat (Eingangsrechnungen, die nicht zwingend Projektmaterial sind)
-            const statKosten = relevantMonths.reduce((sum, m) => sum + (m.kosten || 0) + (m.lieferantenkosten || 0), 0);
-
-            kosten = statKosten;
-            gewinn = netto - kosten;
-        } else {
-            // Fallback falls Statistik noch nicht geladen, nutzen wir Projekt-Summen (weniger genau)
-            const seenProjekte = new Set<number>();
-            dokumente.forEach(d => {
-                if (d.projektId && !seenProjekte.has(d.projektId)) {
-                    seenProjekte.add(d.projektId);
-                    // Dies ist die alte Logik, nur als Fallback
-                    material += d.projektMaterialkosten || 0;
-                    arbeit += d.projektArbeitskosten || 0;
-                    kosten += d.projektKosten || 0;
-                }
-            });
-            gewinn = netto - kosten;
-        }
-
-        return { brutto, netto, mwst, material, arbeit, kosten, gewinn };
-    }, [dokumente, statistiken, monat]);
+    // Kennzahlen aus echtem Geld (Einnahmen − Eingangsrechnungen − gezahlte Löhne)
+    const erfolg = useMemo(
+        () => (statistiken?.monatsUmsaetze ? berechneErfolg(statistiken.monatsUmsaetze, monat ? Number(monat) : null) : null),
+        [statistiken, monat],
+    );
 
     // Kategorien Chart Data
     const kategorieChartData = useMemo(() => {
@@ -614,63 +516,11 @@ export default function ErfolgsanalyseEditor() {
         };
     }, [kostenstellenVergleich]);
 
-    // Monatlicher Verlauf Chart Data (mit Lieferantenkosten und Gewinn)
-    const verlaufChartData = useMemo(() => {
-        if (!statistiken?.monatsUmsaetze || statistiken.monatsUmsaetze.length === 0) return null;
-
-        // Ensure data is sorted by month and unique
-        const sortedMonats = [...statistiken.monatsUmsaetze].sort((a, b) => a.monat - b.monat);
-        const labels = sortedMonats.map(m => MONATE.find(mo => mo.value === m.monat.toString())?.label || `Monat ${m.monat}`);
-
-        // Gewinn berechnen: Netto (Brutto/1.19) - Kosten - Lieferantenkosten
-        const gewinnData = sortedMonats.map(m => {
-            const netto = (m.diesesJahr || 0) / 1.19;
-            const kosten = m.kosten || 0;
-            const lieferantenkosten = m.lieferantenkosten || 0;
-            return netto - kosten - lieferantenkosten;
-        });
-
-        return {
-            labels,
-            datasets: [
-                {
-                    label: 'Umsatz dieses Jahr',
-                    data: sortedMonats.map(m => m.diesesJahr || 0),
-                    borderColor: 'rgba(225, 29, 72, 1)',
-                    backgroundColor: 'rgba(225, 29, 72, 0.1)',
-                    fill: true,
-                    tension: 0.3,
-                },
-                {
-                    label: 'Umsatz letztes Jahr',
-                    data: sortedMonats.map(m => m.letztesJahr || 0),
-                    borderColor: 'rgba(148, 163, 184, 1)',
-                    backgroundColor: 'rgba(148, 163, 184, 0.1)',
-                    fill: true,
-                    tension: 0.3,
-                },
-                {
-                    label: 'Gewinn',
-                    data: gewinnData,
-                    borderColor: 'rgba(34, 197, 94, 1)',
-                    backgroundColor: 'rgba(34, 197, 94, 0.1)',
-                    fill: false,
-                    tension: 0.3,
-                    borderWidth: 3,
-                },
-                {
-                    label: 'Lieferantenkosten',
-                    data: sortedMonats.map(m => m.lieferantenkosten || 0),
-                    borderColor: 'rgba(245, 158, 11, 1)',
-                    backgroundColor: 'rgba(245, 158, 11, 0.1)',
-                    fill: false,
-                    tension: 0.3,
-                    borderDash: [5, 5],
-                },
-            ],
-        };
-    }, [statistiken]);
-
+    // Monatlicher Verlauf: Umsatz, Gewinn (nur mit sichtbaren Löhnen) und Einkauf
+    const verlaufChartData = useMemo(
+        () => baueVerlaufDaten(statistiken?.monatsUmsaetze ?? []),
+        [statistiken],
+    );
 
     // Ort Heatmap Chart Data
     const ortChartData = useMemo(() => {
@@ -835,35 +685,6 @@ export default function ErfolgsanalyseEditor() {
         };
     }, [websiteAnalytics]);
 
-    // Sortierte Top-Kunden
-    const sortedTopKunden = useMemo(() => {
-        if (!statistiken?.topKunden) return [];
-        const sorted = [...statistiken.topKunden].sort((a, b) => {
-            let valA: number | string = 0;
-            let valB: number | string = 0;
-            switch (kundenSortField) {
-                case 'kundenName': valA = a.kundenName.toLowerCase(); valB = b.kundenName.toLowerCase(); break;
-                case 'umsatzBrutto': valA = a.umsatzBrutto; valB = b.umsatzBrutto; break;
-                case 'umsatzNetto': valA = a.umsatzNetto; valB = b.umsatzNetto; break;
-                case 'projektAnzahl': valA = a.projektAnzahl; valB = b.projektAnzahl; break;
-                case 'gewinn': valA = a.gewinn; valB = b.gewinn; break;
-            }
-            if (valA < valB) return kundenSortDir === 'asc' ? -1 : 1;
-            if (valA > valB) return kundenSortDir === 'asc' ? 1 : -1;
-            return 0;
-        });
-        return sorted.slice(0, 10);
-    }, [statistiken, kundenSortField, kundenSortDir]);
-
-    const toggleKundenSort = (field: KundenSortField) => {
-        if (kundenSortField === field) {
-            setKundenSortDir(prev => prev === 'asc' ? 'desc' : 'asc');
-        } else {
-            setKundenSortField(field);
-            setKundenSortDir('desc');
-        }
-    };
-
     const neuLaden = () => {
         setLoading(true);
         setHervorgehobenerRang(null);
@@ -961,58 +782,17 @@ export default function ErfolgsanalyseEditor() {
                 </div>
             </Card>
 
-            {/* KPI Summary Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-                <Card className={`p-4 border-0 shadow-sm rounded-xl ${summary.gewinn >= 0 ? 'bg-emerald-50' : 'bg-red-50'}`}>
-                    <div className="flex items-center gap-2 mb-1">
-                        <TrendingUp className={`w-4 h-4 ${summary.gewinn >= 0 ? 'text-emerald-600' : 'text-red-600'}`} />
-                        <p className={`text-xs font-semibold uppercase ${summary.gewinn >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>Gewinn</p>
-                    </div>
-                    <p className={`text-lg font-bold ${summary.gewinn >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>{formatCurrency(summary.gewinn)}</p>
-                </Card>
-                <Card className="p-4 border-0 shadow-sm rounded-xl">
-                    <div className="flex items-center gap-2 mb-1">
-                        <Wallet className="w-4 h-4 text-emerald-600" />
-                        <p className="text-xs text-slate-500 font-semibold uppercase">Brutto</p>
-                    </div>
-                    <p className="text-lg font-bold text-slate-900">{formatCurrency(summary.brutto)}</p>
-                </Card>
-                <Card className="p-4 border-0 shadow-sm rounded-xl">
-                    <div className="flex items-center gap-2 mb-1">
-                        <BarChart3 className="w-4 h-4 text-blue-600" />
-                        <p className="text-xs text-slate-500 font-semibold uppercase">Netto</p>
-                    </div>
-                    <p className="text-lg font-bold text-slate-900">{formatCurrency(summary.netto)}</p>
-                </Card>
-                <Card className="p-4 border-0 shadow-sm rounded-xl">
-                    <div className="flex items-center gap-2 mb-1">
-                        <BarChart3 className="w-4 h-4 text-violet-600" />
-                        <p className="text-xs text-slate-500 font-semibold uppercase">MwSt</p>
-                    </div>
-                    <p className="text-lg font-bold text-slate-900">{formatCurrency(summary.mwst)}</p>
-                </Card>
-                <Card className="p-4 border-0 shadow-sm rounded-xl">
-                    <div className="flex items-center gap-2 mb-1">
-                        <Package className="w-4 h-4 text-amber-600" />
-                        <p className="text-xs text-slate-500 font-semibold uppercase">Material</p>
-                    </div>
-                    <p className="text-lg font-bold text-slate-900">{formatCurrency(summary.material)}</p>
-                </Card>
-                <Card className="p-4 border-0 shadow-sm rounded-xl">
-                    <div className="flex items-center gap-2 mb-1">
-                        <Users className="w-4 h-4 text-cyan-600" />
-                        <p className="text-xs text-slate-500 font-semibold uppercase">Arbeit</p>
-                    </div>
-                    <p className="text-lg font-bold text-slate-900">{formatCurrency(summary.arbeit)}</p>
-                </Card>
-                <Card className="p-4 border-0 shadow-sm rounded-xl">
-                    <div className="flex items-center gap-2 mb-1">
-                        <Wallet className="w-4 h-4 text-red-500" />
-                        <p className="text-xs text-slate-500 font-semibold uppercase">Kosten</p>
-                    </div>
-                    <p className="text-lg font-bold text-red-600">{formatCurrency(summary.kosten)}</p>
-                </Card>
-            </div>
+            <ErfolgsKennzahlen erfolg={erfolg} laedt={loading} />
+
+            {!loading && statistiken && (
+                <FehlendeLohnabrechnungen
+                    key={zeitraumSchluessel}
+                    eintraege={statistiken.fehlendeLohnabrechnungen}
+                    keineImJahr={statistiken.keineLohnabrechnungenImJahr}
+                    jahr={jahr}
+                    onGeaendert={() => void loadData()}
+                />
+            )}
 
             {/* Loading Indicator */}
             {loading && (
@@ -1025,80 +805,7 @@ export default function ErfolgsanalyseEditor() {
                 <>
                     <div className="flex flex-col gap-6">
 
-                        {/* 1. Top 10 Kunden */}
-                        {sortedTopKunden.length > 0 && (
-                            <Card className="p-6 border-0 shadow-sm rounded-xl overflow-hidden">
-                                <div className="mb-4 pb-3 border-b border-slate-100">
-                                    <div className="flex items-center gap-3">
-                                        <Users className="w-5 h-5 text-rose-600" />
-                                        <h3 className="text-lg font-bold text-slate-900">Top 10 Kunden ({zeitraumLabel})</h3>
-                                    </div>
-                                    <p className="text-sm text-slate-500 mt-1 ml-8">
-                                        Zusammengerechnet aus fertigen Projekten – laufende Projekte zählen erst mit, wenn sie beendet sind.
-                                    </p>
-                                </div>
-                                <div className="overflow-x-auto">
-                                    <table className="w-full">
-                                        <thead>
-                                            <tr className="border-b border-slate-200">
-                                                <th className="text-left py-3 px-4 text-xs font-semibold text-slate-600 uppercase w-16">#</th>
-                                                <th
-                                                    className="text-left py-3 px-4 text-xs font-semibold text-slate-600 uppercase cursor-pointer select-none hover:text-rose-600 transition-colors"
-                                                    onClick={() => toggleKundenSort('kundenName')}
-                                                >
-                                                    <span className="inline-flex items-center gap-1">Kunde <SortIcon field="kundenName" aktivesFeld={kundenSortField} richtung={kundenSortDir} /></span>
-                                                </th>
-                                                <th
-                                                    className="text-right py-3 px-4 text-xs font-semibold text-slate-600 uppercase cursor-pointer select-none hover:text-rose-600 transition-colors"
-                                                    onClick={() => toggleKundenSort('umsatzBrutto')}
-                                                >
-                                                    <span className="inline-flex items-center gap-1 justify-end">Brutto <SortIcon field="umsatzBrutto" aktivesFeld={kundenSortField} richtung={kundenSortDir} /></span>
-                                                </th>
-                                                <th
-                                                    className="text-right py-3 px-4 text-xs font-semibold text-slate-600 uppercase cursor-pointer select-none hover:text-rose-600 transition-colors"
-                                                    onClick={() => toggleKundenSort('umsatzNetto')}
-                                                >
-                                                    <span className="inline-flex items-center gap-1 justify-end">Netto <SortIcon field="umsatzNetto" aktivesFeld={kundenSortField} richtung={kundenSortDir} /></span>
-                                                </th>
-                                                <th
-                                                    className="text-right py-3 px-4 text-xs font-semibold text-slate-600 uppercase cursor-pointer select-none hover:text-rose-600 transition-colors"
-                                                    onClick={() => toggleKundenSort('projektAnzahl')}
-                                                >
-                                                    <span className="inline-flex items-center gap-1 justify-end">Projekte <SortIcon field="projektAnzahl" aktivesFeld={kundenSortField} richtung={kundenSortDir} /></span>
-                                                </th>
-                                                <th
-                                                    className="text-right py-3 px-4 text-xs font-semibold text-slate-600 uppercase cursor-pointer select-none hover:text-rose-600 transition-colors"
-                                                    onClick={() => toggleKundenSort('gewinn')}
-                                                >
-                                                    <span className="inline-flex items-center gap-1 justify-end">Gewinn <SortIcon field="gewinn" aktivesFeld={kundenSortField} richtung={kundenSortDir} /></span>
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {sortedTopKunden.map((kunde, idx) => (
-                                                <tr key={`${kunde.kundenName}-${idx}`} className="border-b border-slate-50 hover:bg-slate-50 transition-colors">
-                                                    <td className="py-3 px-4">
-                                                        <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold ${
-                                                            idx === 0 ? 'bg-amber-100 text-amber-700' :
-                                                            idx === 1 ? 'bg-slate-200 text-slate-700' :
-                                                            idx === 2 ? 'bg-orange-100 text-orange-700' :
-                                                            'bg-slate-100 text-slate-600'
-                                                        }`}>
-                                                            {idx + 1}
-                                                        </span>
-                                                    </td>
-                                                    <td className="py-3 px-4 font-medium text-slate-900">{kunde.kundenName}</td>
-                                                    <td className="py-3 px-4 text-right text-slate-700 tabular-nums">{formatCurrency(kunde.umsatzBrutto)}</td>
-                                                    <td className="py-3 px-4 text-right text-slate-700 tabular-nums">{formatCurrency(kunde.umsatzNetto)}</td>
-                                                    <td className="py-3 px-4 text-right text-slate-600 tabular-nums">{kunde.projektAnzahl}</td>
-                                                    <td className={`py-3 px-4 text-right font-semibold ${kunde.gewinn >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>{formatCurrency(kunde.gewinn)}</td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </Card>
-                        )}
+                        <TopKundenTabelle kunden={statistiken?.topKunden ?? []} zeitraum={zeitraumLabel} />
 
                         {/* 2. Trends & Geographie */}
                         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
@@ -1106,7 +813,7 @@ export default function ErfolgsanalyseEditor() {
                             <Card className="p-6 border-0 shadow-sm rounded-xl xl:col-span-2">
                                 <div className="flex items-center gap-3 mb-4 pb-3 border-b border-slate-100">
                                     <TrendingUp className="w-5 h-5 text-rose-600" />
-                                    <h2 className="text-lg font-bold text-slate-900">Entwicklung: Umsatz & Gewinn</h2>
+                                    <h2 className="text-lg font-bold text-slate-900">{verlaufChartData?.mitGewinn ? 'Entwicklung: Umsatz & Gewinn' : 'Entwicklung: Umsatz'}</h2>
                                 </div>
                                 <div className="h-[400px] w-full relative">
                                     {verlaufChartData ? (

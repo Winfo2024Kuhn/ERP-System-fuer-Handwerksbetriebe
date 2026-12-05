@@ -10,7 +10,8 @@ import java.time.LocalDateTime;
 
 /**
  * Lohnabrechnung eines Mitarbeiters.
- * Wird automatisch aus Steuerberater-E-Mails importiert.
+ * Wird automatisch aus Steuerberater-E-Mails importiert oder von Hand nachgetragen
+ * (Status {@link LohnabrechnungStatus#VON_HAND}, PDF freiwillig).
  */
 @Entity
 @Table(name = "lohnabrechnung", indexes = {
@@ -60,9 +61,9 @@ public class Lohnabrechnung {
     private String originalDateiname;
 
     /**
-     * Gespeicherter Dateiname auf dem Server.
+     * Gespeicherter Dateiname auf dem Server. Leer bei von Hand nachgetragenem Lohn ohne PDF.
      */
-    @Column(length = 255, nullable = false)
+    @Column(length = 255)
     private String gespeicherterDateiname;
 
     /**

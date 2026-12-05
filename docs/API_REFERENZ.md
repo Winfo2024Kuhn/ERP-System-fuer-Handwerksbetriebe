@@ -276,8 +276,7 @@ Den früheren `AngebotController` unter `/api/angebote` gibt es nicht mehr; Ange
 | `GET` | `/{projektID}/eingangsrechnungen` | Zugeordnete Lieferanten-Rechnungen (Nachkalkulation „Materialkosten“) |
 | `GET` | `/{projektID}/email-dokumente` | Versendbare Dokumente für den Mail-Dialog |
 | `GET` | `/offene-posten` | Offene Geschäftsdokumente aller Projekte |
-| `GET` | `/umsatz` | Umsatzauswertung (Jahr, Monat, Rechnungs-/Auftragsnummer, Kunde, Kategorie) |
-| `GET` | `/umsatz/statistiken` | Umsatzstatistik für Jahr/Monat |
+| `GET` | `/umsatz/statistiken` | Erfolgsanalyse für Jahr/Monat (`jahr`, optional `monat`). `monatsUmsaetze[]`: `diesesJahr`/`letztesJahr` (Umsatz brutto), `lieferantenkosten`/`…Vorjahr` (bezahlte Eingangsrechnungen netto, je einmal), `lohnkosten`/`lohnkostenVorjahr` (Brutto laut Lohnabrechnungen + AG-Anteil SV + BG). `fehlendeLohnabrechnungen[]` = `{mitarbeiterId, mitarbeiterName, jahr, monat}`, sortiert nach Monat, dann Name; nur das angefragte Jahr, mit `monat` nur Januar bis dahin. Fehlt = Monat vorbei, Mitarbeiter aktiv, Mensch, nicht „Geschäftsführer sozialversicherungsfrei“, mit Haken „Geschäftsführer“ nur bei „Geschäftsführer sozialversicherungspflichtig“ (Inhaber zählt nicht), zu Monatsende eingetreten, keine Abrechnung mit Bruttolohn, kein Vermerk „Kein Lohn“. `keineLohnabrechnungenImJahr` = vergangenes Jahr ohne eine einzige Abrechnung mit Bruttolohn (Liste dann leer). Ohne Lohnrecht (nur Admin und Geschäftsführung, `LohnZugriff`) sind `lohnkosten*`, `fehlendeLohnabrechnungen` und `keineLohnabrechnungenImJahr` `null`. `topKunden[].ergebnisNachkalkulation` = Netto − Stunden × Satz − Material (kalkulatorisch) |
 | `GET` | `/umsatz/lieferantenkosten-jahresuebersicht` | Lieferantenkosten je Jahr (Erfolgsanalyse) |
 | `GET` | `/umsatz/lieferanten-performance` | Lieferanten-Auswertung (optional Jahr/Monat) |
 | `PATCH` | `/dokumente/{dokumentID}/bezahlt` | Geschäftsdokument als bezahlt/unbezahlt markieren |
@@ -1409,12 +1408,18 @@ Lesen dürfen alle Angemeldeten (der Mitarbeiter-Editor braucht die Listen), anl
 
 **Basis-URL:** `/api/lohnabrechnungen`
 
-Lohnabrechnungen, die vom Steuerberater kommen.
+Lohnabrechnungen, die vom Steuerberater kommen oder von Hand nachgetragen werden.
 
-Alle Endpunkte nur für Admins (Lohndaten; sonst 401 bzw. 403); abgelegt werden die Abrechnungen serverseitig aus Steuerberater-Mails.
+Alle Endpunkte nur für Admins und die Geschäftsführung (Lohndaten; sonst 401 bzw. 403). Geschäftsführung = der angemeldete Benutzer ist einem aktiven Mitarbeiter mit Haken „Geschäftsführer“ zugeordnet (`LohnZugriff`). Ausnahme: `GET /berechtigung` für jeden Angemeldeten. Abgelegt werden die Abrechnungen sonst serverseitig aus Steuerberater-Mails.
+
+`LohnabrechnungDto` enthält `hatPdf` (`false` bei von Hand nachgetragenem Lohn ohne PDF; dann ist `downloadUrl` `null` und `/{id}/download` antwortet 404) und `status` (`VON_HAND` für von Hand nachgetragen, sonst `IMPORTIERT`, `ANALYSIERT` …).
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
+| `GET` | `/berechtigung` | `{darfLohnSehen: true\|false}` – für jeden Angemeldeten, nie 403 |
+| `POST` | `/` | Lohn von Hand nachtragen (multipart: `mitarbeiterId`, `jahr`, `monat`, `bruttolohn` > 0, höchstens 1.000.000 und zwei Nachkommastellen, `datei` optional, nur PDF bis 10 MB, am Inhalt geprüft). 201 mit `LohnabrechnungDto`. Gibt es im Monat schon eine Abrechnung **mit** Bruttolohn: 409 „Für Max Mustermann gibt es im März 2026 schon eine Lohnabrechnung.“; eine **ohne** Bruttolohn wird ergänzt (PDF nur, wenn noch keine da ist; Status bleibt; bei alten Dubletten die jüngste). Wird die Speicherung zurückgerollt, wird die gerade abgelegte PDF gelöscht. Entfernt einen Vermerk „Kein Lohn“ desselben Monats. 400 (`message`): Bruttolohn (> 0, Nachkommastellen, zu hoch), Monat 1–12, gültiges Jahr, Monat in der Zukunft, keine PDF, Datei zu groß; 404 unbekannter Mitarbeiter |
+| `PUT` | `/kein-lohn` | Vermerk „Kein Lohn in diesem Monat“ setzen, JSON `{mitarbeiterId, jahr, monat}`. 204, idempotent; 400 bei ungültigem Monat/Jahr oder künftigem Monat (laufender erlaubt), 404 bei unbekanntem Mitarbeiter |
+| `DELETE` | `/kein-lohn?mitarbeiterId=&jahr=&monat=` | Vermerk entfernen. 204, idempotent |
 | `GET` | `/mitarbeiter/{mitarbeiterId}` | Lohnabrechnungen eines Mitarbeiters |
 | `GET` | `/jahr/{jahr}` | Lohnabrechnungen eines Jahres |
 | `GET` | `/steuerberater/{steuerberaterId}/jahr/{jahr}` | Lohnabrechnungen eines Steuerberaters im Jahr |
@@ -1993,7 +1998,7 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 56 | `LieferantenController` | `/api/lieferanten` | 29 | 7 |
 | 57 | `LieferantReklamationController` | `/api/reklamationen` | 7 | 7 |
 | 58 | `LieferantWartungController` | `/api/admin/lieferanten` | 1 | 7 |
-| 59 | `LohnabrechnungController` | `/api/lohnabrechnungen` | 7 | 12 |
+| 59 | `LohnabrechnungController` | `/api/lohnabrechnungen` | 11 | 12 |
 | 60 | `LohnStammdatenController` | `/api/lohn-stammdaten` | 12 | 12 |
 | 61 | `MahnwesenController` | `/api/mahnwesen` | 1 | 5 |
 | 62 | `MietabrechnungController` | `/api/miete/mietobjekte/{mietobjektId}/jahresabrechnung` | 2 | 15 |

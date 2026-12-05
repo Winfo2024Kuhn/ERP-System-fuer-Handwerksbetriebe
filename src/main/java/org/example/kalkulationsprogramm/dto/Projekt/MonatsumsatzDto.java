@@ -3,18 +3,27 @@ package org.example.kalkulationsprogramm.dto.Projekt;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * Ein Monat der Erfolgsanalyse: nur echtes Geld. Gewinn = Umsatz netto − {@link #lieferantenkosten}
+ * − {@link #lohnkosten} (rechnet das Frontend). Arbeitsstunden × Stundensatz zählen hier nicht – die
+ * stehen in der Nachkalkulation je Projekt.
+ */
 @Getter
 @Setter
 public class MonatsumsatzDto {
     private int monat;
+    /** Umsatz brutto (bezahlte Ausgangsrechnungen nach Rechnungsdatum) im Vorjahr. */
     private double letztesJahr;
+    /** Umsatz brutto (bezahlte Ausgangsrechnungen nach Rechnungsdatum). */
     private double diesesJahr;
-    private double arbeitskosten;
-    private double materialkosten;
-    private double kosten;
-    private double arbeitskostenVorjahr;
-    private double materialkostenVorjahr;
-    private double kostenVorjahr;
-    private double lieferantenkosten; // Eingangsrechnungen von Lieferanten (Netto)
+    /** Bezahlte Eingangsrechnungen und Gutschriften netto, mit Skonto der gezahlte Betrag. */
+    private double lieferantenkosten;
     private double lieferantenkostenVorjahr;
+    /**
+     * Tatsächlich gezahlte Löhne: Brutto aller Lohnabrechnungen des Monats plus Arbeitgeberanteil
+     * Sozialversicherung plus BG-Beitrag. Ohne Abrechnung 0. {@code null} für alle, die kein Admin sind.
+     */
+    private Double lohnkosten;
+    /** Wie {@link #lohnkosten}, für denselben Monat im Vorjahr. */
+    private Double lohnkostenVorjahr;
 }

@@ -39,9 +39,6 @@ public class ProjektDokumentResponseDto {
     private String projektAuftragsnummer;
     private String projektKunde;
     private String projektKategorie;
-    private BigDecimal projektArbeitskosten;
-    private BigDecimal projektMaterialkosten;
-    private BigDecimal projektKosten;
     
     // Lieferant Zuordnung
     private Long lieferantId;
