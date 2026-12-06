@@ -10,7 +10,8 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface KostenstelleRepository extends JpaRepository<Kostenstelle, Long> {
+public interface KostenstelleRepository
+        extends JpaRepository<Kostenstelle, Long>, KostenstellenBuchungRepositoryErweiterung {
 
     // Als @Query statt abgeleitet: nur so laesst sich festlegen, wohin leere Werte sortieren
     // (wie bisher: aufsteigend zuerst, absteigend zuletzt) - siehe DatenbankKompatibilitaetSortierungTest

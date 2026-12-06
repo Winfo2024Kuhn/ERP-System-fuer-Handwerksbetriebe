@@ -85,18 +85,6 @@ class BestellungsUebersichtControllerBelegZuordnungTest {
     }
 
     @Test
-    void kostenstellenZuordnungenLeakenOhneBelegBerechtigungKeineBelegdaten() {
-        when(belegService.findCaller(isNull(), isNull())).thenReturn(null);
-        when(projektAnteilRepository.findByKostenstelleId(7L)).thenReturn(List.of());
-
-        var response = controller.getZuordnungenForKostenstelle(7L, null, null);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).isEmpty();
-        verifyNoInteractions(belegKostenstellenAnteilRepository, belegRepository);
-    }
-
-    @Test
     void lieferantenDokumentBelegWirdNichtUeberschrieben() {
         autorisiereBearbeitung();
         Beleg beleg = beleg(11L);

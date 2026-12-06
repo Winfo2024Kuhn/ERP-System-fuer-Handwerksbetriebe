@@ -125,3 +125,18 @@ describe('useNachladeListe', () => {
         expect(offen[3].seite).toBe(1);
     });
 });
+
+describe('useNachladeListe mit eigenem Eintrag-Schlüssel', () => {
+    type Zeile = { schluessel: string };
+    const zeilen = (namen: string[], gesamt: number): ListenSeite<Zeile> => ({ eintraege: namen.map((schluessel) => ({ schluessel })), gesamt });
+
+    it('erkennt Doppelte beim Nachladen am übergebenen Schlüssel statt an der id', async () => {
+        const offen: ((s: ListenSeite<Zeile>) => void)[] = [];
+        const lader: SeitenLader<Zeile> = () => new Promise((loesen) => { offen.push(loesen); });
+        const { result } = renderHook(() => useNachladeListe('a', lader, vi.fn(), (z) => z.schluessel));
+        await act(async () => { offen[0](zeilen(['BELEG-1', 'DOKUMENT-1'], 3)); });
+        act(() => result.current.mehrLaden());
+        await act(async () => { offen[1](zeilen(['DOKUMENT-1', 'DOKUMENT-2'], 3)); });
+        expect(result.current.eintraege.map((z) => z.schluessel)).toEqual(['BELEG-1', 'DOKUMENT-1', 'DOKUMENT-2']);
+    });
+});

@@ -33,7 +33,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * REST-Endpoints der Bestellungs-Übersicht: Dokumenten-Ketten, Rechnungs-Vorschläge,
@@ -703,123 +702,6 @@ public class BestellungsUebersichtController {
         return ResponseEntity.ok(dtos);
     }
 
-    /**
-     * Gibt alle Zuordnungen für eine Kostenstelle zurück (aus beiden Quellen).
-     */
-    @GetMapping("/zuordnungen/kostenstelle/{kostenstelleId}")
-    public ResponseEntity<List<ZuordnungDto>> getZuordnungenForKostenstelle(
-            @PathVariable Long kostenstelleId,
-            @RequestParam(value = "token", required = false) String token,
-            Authentication auth) {
-
-        var sichtbareTypen = zugriffService.sichtbareTypen(token, auth);
-        if (sichtbareTypen.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        List<ZuordnungDto> dtos = ladeZuordnungenForKostenstelle(kostenstelleId, darfBelegeSehen(token, auth),
-                sichtbareTypen.get());
-
-        dtos.sort(Comparator
-                .comparing((ZuordnungDto z) -> z.dokumentDatum, Comparator.nullsLast(Comparator.reverseOrder()))
-                .thenComparing(z -> z.zugeordnetAm, Comparator.nullsLast(Comparator.reverseOrder())));
-
-        return ResponseEntity.ok(dtos);
-    }
-
-    /**
-     * Lädt alle Zuordnungen einer Kostenstelle aus den drei Quellen
-     * (Lieferanten-Dokument-Anteile, Beleg-Splits, direkt zugeordnete Belege).
-     * Beleg-Quellen nur, wenn der Aufrufer Belege sehen darf.
-     */
-    private List<ZuordnungDto> ladeZuordnungenForKostenstelle(Long kostenstelleId, boolean darfBelegeSehen,
-            Set<LieferantDokumentTyp> sichtbareTypen) {
-        // Quelle: LieferantDokumentProjektAnteil (Dokumentenverwaltung), nur sichtbare Dokumenttypen
-        List<ZuordnungDto> dtos = projektAnteilRepository.findByKostenstelleId(kostenstelleId).stream()
-                .filter(a -> a.getDokument() != null && sichtbareTypen.contains(a.getDokument().getTyp()))
-                .map(this::toZuordnungDto)
-                .collect(Collectors.toList());
-
-        if (darfBelegeSehen) {
-            belegKostenstellenAnteilRepository.findByKostenstelleIdEager(kostenstelleId).stream()
-                    .map(this::toZuordnungDto)
-                    .forEach(dtos::add);
-
-            belegRepository.findDirektZugeordneteByKostenstelleOhneSplits(kostenstelleId).stream()
-                    .map(this::toDirekteBelegZuordnungDto)
-                    .forEach(dtos::add);
-        }
-
-        return dtos;
-    }
-
-    /**
-     * Auswertung aller aktiven Kostenstellen für ein Geschäftsjahr inklusive
-     * Vorjahresvergleich. Optional auf einen einzelnen Monat eingrenzbar.
-     * Speist sowohl die Kostenstellen-Übersicht als auch das
-     * Vorjahresvergleichs-Diagramm der Erfolgsanalyse.
-     */
-    @GetMapping("/kostenstellen/auswertung")
-    @Transactional(readOnly = true)
-    public ResponseEntity<List<KostenstelleAuswertungDto>> getKostenstellenAuswertung(
-            @RequestParam int jahr,
-            @RequestParam(value = "monat", required = false) Integer monat,
-            @RequestParam(value = "token", required = false) String token,
-            Authentication auth) {
-
-        var sichtbareTypen = zugriffService.sichtbareTypen(token, auth);
-        if (sichtbareTypen.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        boolean darfBelegeSehen = darfBelegeSehen(token, auth);
-
-        List<KostenstelleAuswertungDto> result = new ArrayList<>();
-        for (Kostenstelle ks : kostenstelleRepository.findByAktivTrueOrderBySortierungAsc()) {
-            BigDecimal summeDiesesJahr = BigDecimal.ZERO;
-            BigDecimal summeVorjahr = BigDecimal.ZERO;
-            long anzahlDiesesJahr = 0;
-
-            for (ZuordnungDto z : ladeZuordnungenForKostenstelle(ks.getId(), darfBelegeSehen, sichtbareTypen.get())) {
-                if (z.dokumentDatum == null || z.betrag == null) {
-                    continue;
-                }
-                if (monat != null && z.dokumentDatum.getMonthValue() != monat) {
-                    continue;
-                }
-                // Kostenstreckung: Kosten werden über mehrere Jahre verteilt (z.B.
-                // Zertifizierung alle 3 Jahre). Pro Jahr zählt nur der Jahresanteil,
-                // und das für jedes Jahr im Streckungsfenster. Ohne Streckung
-                // (streckungJahre = 1) bleibt das Verhalten identisch zum Rechnungsjahr.
-                int streckungJahre = (z.streckungJahre != null && z.streckungJahre >= 1) ? z.streckungJahre : 1;
-                int startJahr = z.streckungStartJahr != null ? z.streckungStartJahr : z.dokumentDatum.getYear();
-                BigDecimal jahresBetrag = z.jahresanteil != null
-                        ? z.jahresanteil
-                        : z.betrag.divide(BigDecimal.valueOf(streckungJahre), 2, java.math.RoundingMode.HALF_UP);
-
-                if (jahr >= startJahr && jahr < startJahr + streckungJahre) {
-                    summeDiesesJahr = summeDiesesJahr.add(jahresBetrag);
-                    anzahlDiesesJahr++;
-                }
-                int vorjahr = jahr - 1;
-                if (vorjahr >= startJahr && vorjahr < startJahr + streckungJahre) {
-                    summeVorjahr = summeVorjahr.add(jahresBetrag);
-                }
-            }
-
-            result.add(new KostenstelleAuswertungDto(
-                    ks.getId(),
-                    ks.getBezeichnung(),
-                    ks.getTyp().name(),
-                    ks.getBeschreibung(),
-                    ks.isIstFixkosten(),
-                    ks.isIstInvestition(),
-                    summeDiesesJahr,
-                    summeVorjahr,
-                    anzahlDiesesJahr));
-        }
-
-        return ResponseEntity.ok(result);
-    }
-
     private ZuordnungDto toZuordnungDto(LieferantDokumentProjektAnteil a) {
         ZuordnungDto dto = new ZuordnungDto();
         dto.id = a.getId();
@@ -1052,19 +934,4 @@ public class BestellungsUebersichtController {
     }
 
     public record KostenstelleDto(Long id, String bezeichnung, String typ, String beschreibung) {}
-
-    /**
-     * Kostenstelle mit aggregierten Kosten für ein Jahr inkl. Vorjahresvergleich.
-     */
-    public record KostenstelleAuswertungDto(
-            Long id,
-            String bezeichnung,
-            String typ,
-            String beschreibung,
-            boolean istFixkosten,
-            boolean istInvestition,
-            BigDecimal summeDiesesJahr,
-            BigDecimal summeVorjahr,
-            long anzahlDiesesJahr) {
-    }
 }

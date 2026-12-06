@@ -27,6 +27,7 @@ const AnfrageEditor = lazy(() => import('./pages/AnfrageEditor'));
 const BestellungenUebersicht = lazy(() => import('./pages/BestellungenUebersicht'));
 const ErfolgsanalyseEditor = lazy(() => import('./pages/ErfolgsanalyseEditor'));
 const KostenstellenControllingEditor = lazy(() => import('./pages/KostenstellenControllingEditor'));
+const KostenstelleDetailSeite = lazy(() => import('./pages/KostenstelleDetailSeite'));
 const FormularwesenEditor = lazy(() => import('./pages/FormularwesenEditor'));
 const OffenePostenEditor = lazy(() => import('./pages/OffenePostenEditor'));
 const EmailCenter = lazy(() => import('./pages/EmailCenter'));
@@ -101,6 +102,7 @@ const router = createBrowserRouter(createRoutesFromElements(
                 <Route path="/kalender" element={<Seite><TerminKalender /></Seite>} />
                 <Route path="/analyse" element={<Seite><ErfolgsanalyseEditor /></Seite>} />
                 <Route path="/kostenstellen" element={<Seite><KostenstellenControllingEditor /></Seite>} />
+                <Route path="/kostenstellen/:id" element={<Seite><KostenstelleDetailSeite /></Seite>} />
                 <Route path="/website" element={<RequireAdmin><Seite><WebsiteEditor /></Seite></RequireAdmin>} />
                 <Route path="/formulare" element={<RequireAdmin><Seite><FormularwesenEditor /></Seite></RequireAdmin>} />
                 <Route path="/offeneposten" element={<Seite><OffenePostenEditor /></Seite>} />

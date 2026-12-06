@@ -657,9 +657,81 @@ Belegketten (Bestellung, AB, Lieferschein, Rechnung), Kostenstellen und Projektz
 | `POST` | `/zuordnen` | Rechnung anteilig Projekten zuordnen |
 | `POST` | `/lagerbestellung/{dokId}` | Rechnung als Lagerbestellung markieren (keine Projektzuordnung nötig) |
 | `DELETE` | `/zuordnung/{dokId}` | Projektzuordnungen einer Rechnung aufheben |
-| `GET` | `/zuordnungen/{dokId}` | Zuordnungen eines Dokuments (gleiche Felder wie die Kostenstellen-Liste, u. a. `streckungJahre`, `streckungStartJahr`) |
-| `GET` | `/zuordnungen/kostenstelle/{kostenstelleId}` | Alle Zuordnungen einer Kostenstelle |
-| `GET` | `/kostenstellen/auswertung` | Kostenstellen-Auswertung eines Jahres (optional Monat) mit Vorjahresvergleich |
+| `GET` | `/zuordnungen/{dokId}` | Zuordnungen eines Dokuments (u. a. `streckungJahre`, `streckungStartJahr`) |
+
+Die Auswertung der Kostenstellen (`/kostenstellen/auswertung`) und die Buchungen einer Kostenstelle stehen im nächsten Abschnitt. Den früheren Endpunkt `GET /zuordnungen/kostenstelle/{kostenstelleId}` (alle Zuordnungen aller Jahre auf einmal) gibt es nicht mehr; ihn ersetzt `GET /api/kostenstellen-auswertung/{kostenstelleId}/buchungen`.
+
+### KostenstellenAuswertungController
+
+**Basis-URL:** `/api/kostenstellen-auswertung` (die Übersicht liegt aus historischen Gründen unter `/api/bestellungen-uebersicht/kostenstellen/auswertung`)
+
+Kosten je Kostenstelle für die Seiten „Kostenstellen“ (`/kostenstellen`) und „Kostenstelle“ (`/kostenstellen/:id`). Nur lesend, nur am PC (Session). Logik: `service/kostenstellen/KostenstellenAuswertungService`, Abfragen: `repository/KostenstellenBuchungRepositoryErweiterung` (natives SQL über drei Quellen in `KostenstellenBuchungSql`).
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/api/bestellungen-uebersicht/kostenstellen/auswertung?jahr=&monat=` | Alle aktiven Kostenstellen mit `summeDiesesJahr`, `summeVorjahr`, `anzahlDiesesJahr` (JSON unverändert; nutzen die Kostenstellen-Seite und die Erfolgsanalyse). `monat` außerhalb 1–12 → 400 „Bitte einen Monat von 1 bis 12 wählen.“; `jahr` ist hier nicht auf 2000–2100 begrenzt |
+| `GET` | `/{kostenstelleId}/kennzahlen?jahr=&monat=` | Kennzahlen einer Kostenstelle: Summe, Vorjahr, Anzahl, zwölf Monate mit Vorjahr, die fünf größten Lieferanten |
+| `GET` | `/{kostenstelleId}/buchungen?jahr=&monat=&suche=&lieferantId=&quelle=&sortierung=&page=&size=` | Buchungen seitenweise, mit Anzahl und Summe aller Treffer |
+| `GET` | `/{kostenstelleId}/buchungen/export?…` | Dieselben Treffer (gleiche Filter, ohne `page`/`size`) als CSV für Excel |
+
+**Woher die Buchungen kommen (drei Quellen):** Anteile von Lieferanten-Dokumenten (`quelle: LIEFERANT_DOKUMENT`), aufgeteilte Belege (`BELEG_SPLIT`) und direkt zugeordnete Belege (`BELEG_DIREKT`). Verworfene Belege zählen nicht. Ein Beleg, der schon als Lieferanten-Dokument geführt wird (außer als Lieferschein), zählt nur dort. Ein Beleg mit Aufteilung zählt nur über seine Anteile. Beträge sind netto; bei Belegen mit Privatanteil zählt der Firmenanteil.
+
+**Rechte:** Ohne Anmeldung 401. Lieferanten-Dokumente nur in den Arten, die der Angemeldete sehen darf; Belege nur mit dem Recht „Belege sehen“. Was jemand nicht sehen darf, fehlt in Liste, Summen, Diagramm und Export. Kein Admin-Zwang. Unbekannte Kostenstelle: 404 `{message: "Diese Kostenstelle gibt es nicht mehr."}`. Gelöschte (ausgeblendete) Kostenstellen bleiben lesbar (`kostenstelle.aktiv = false`).
+
+**Zeitraum-Regel (Übersicht und Detail rechnen gleich):** Eine Buchung zählt im Jahr J, wenn J im Fenster `[startJahr, startJahr + streckungJahre)` liegt. `startJahr` ist das gespeicherte `streckungStartJahr`, sonst das Jahr des Dokumentdatums; `streckungJahre` ist mindestens 1. Gezählt wird der Jahresanteil (Betrag / `streckungJahre`, kaufmännisch auf Cent gerundet). Mit `monat` zählt die Buchung nur, wenn der Monat ihres Dokumentdatums passt, auch in den Folgejahren einer Verteilung. Buchungen ohne Datum oder ohne Betrag zählen in keinem Jahr.
+
+**Parameter:** `jahr` 2000–2100, `monat` 1–12 (nur zusammen mit `jahr`). 400 mit `message`: „Bitte ein Jahr zwischen 2000 und 2100 wählen.“, „Bitte einen Monat von 1 bis 12 wählen.“, „Bitte zum Monat auch ein Jahr wählen.“
+
+**Kennzahlen** (`jahr` optional):
+
+```json
+{
+  "kostenstelle": {"id": 12, "bezeichnung": "Fuhrpark", "typ": "GEMEINKOSTEN", "beschreibung": "…", "aktiv": true},
+  "jahr": 2026, "monat": 3,
+  "summe": 1234.50, "summeVorjahr": 980.00, "anzahl": 14,
+  "anzahlOhneDatum": 2,
+  "monate": [{"monat": 1, "summe": 100.00, "summeVorjahr": 80.00}],
+  "lieferanten": [{"lieferantId": 5, "name": "Muster GmbH", "summe": 800.00, "anzahl": 6}]
+}
+```
+
+- `summeVorjahr`: derselbe Zeitraum (Jahr bzw. Monat) im Vorjahr. `monate`: immer zwölf Einträge für das ganze Jahr, unabhängig von `monat`. `lieferanten`: höchstens fünf im gewählten Zeitraum, größte zuerst; Buchungen ohne Lieferant sind ein Eintrag mit `lieferantId: null`, `name: null`.
+- `anzahlOhneDatum`: Buchungen dieser Kostenstelle ohne Dokumentdatum (alle Jahre) – sie tauchen in keiner Jahressumme auf.
+- **Ohne `jahr`:** `jahr`, `monat`, `summe`, `summeVorjahr`, `anzahl` sind `null`, `monate` und `lieferanten` leer; `kostenstelle` und `anzahlOhneDatum` sind gefüllt.
+
+**Buchungen:**
+
+| Parameter | Bedeutung |
+|---|---|
+| `jahr`, `monat` | Fehlt `jahr`, kommen alle Jahre samt Buchungen ohne Datum |
+| `suche` | Getrimmt; unter 2 Zeichen ignoriert, über 200 → 400 „Der Suchbegriff ist zu lang.“ Sucht ohne Rücksicht auf Groß-/Kleinschreibung in Lieferantenname, Nummer und Beschreibung |
+| `lieferantId` | Zahl > 0, sonst 400 „Diesen Lieferanten gibt es nicht.“ Ein unbekannter Lieferant ist kein Fehler (leere Liste) |
+| `quelle` | `LIEFERANTENRECHNUNG` (Lieferanten-Dokumente) oder `BELEG` (aufgeteilte und direkte Belege); sonst 400 „Diese Auswahl gibt es nicht.“ |
+| `sortierung` | `DATUM_AB` (Standard, ohne Datum zuletzt), `DATUM_AUF` (ohne Datum zuerst), `BETRAG_AB`, `BETRAG_AUF` (nach `betragImZeitraum`); sonst 400 „Diese Auswahl gibt es nicht.“ |
+| `page`, `size` | `page` begrenzt auf 0–1.000.000 (jenseits der letzten Seite: leere Liste); `size` Standard 25, begrenzt auf 1–100 |
+
+```json
+{
+  "eintraege": [{
+    "schluessel": "LIEFERANT_DOKUMENT-812", "quelle": "LIEFERANT_DOKUMENT",
+    "datum": "2026-03-14", "lieferantId": 5, "lieferantName": "Muster GmbH",
+    "nummer": "RE-4711", "beschreibung": "…",
+    "betrag": 300.00, "betragImZeitraum": 100.00, "prozent": 50.0,
+    "streckungJahre": 3, "streckungStartJahr": 2025,
+    "dokumentTyp": "RECHNUNG", "dokumentId": 812, "belegId": null,
+    "dateiUrl": "/api/lieferant-dokumente/812/download", "dateiName": "rechnung.pdf", "mimeType": "application/pdf"
+  }],
+  "gesamt": 140, "summe": 12345.67, "seite": 0, "seitenGroesse": 25, "lieferantName": "Muster GmbH"
+}
+```
+
+- `gesamt` und `summe` (Summe von `betragImZeitraum`) gelten für alle Treffer des Filters, nicht nur für die Seite. `lieferantName` (oberste Ebene): Name des Lieferanten aus `lieferantId`, sonst `null`.
+- `schluessel`: Quelle + Id des Anteils (bei `BELEG_DIREKT` die Beleg-Id). `betrag`: der ganze dieser Kostenstelle zugeordnete Nettobetrag (ohne Betrag: 0). `betragImZeitraum`: mit `jahr` der Jahresanteil, ohne `jahr` der ganze Betrag. `prozent`: `null` = fester Betrag; direkt zugeordnete Belege 100.
+- `streckungJahre`/`streckungStartJahr`: beide `null`, wenn die Kosten nicht über mehrere Jahre verteilt sind.
+- `nummer`: bei Lieferanten-Dokumenten die Dokumentnummer, sonst die Bestellnummer; bei Belegen die Belegnummer. `datum`: Dokument- bzw. Belegdatum.
+- `dokumentTyp` nur bei Lieferanten-Dokumenten. `dateiUrl`: `/api/lieferant-dokumente/{dokumentId}/download` bzw. `/api/buchhaltung/belege/{belegId}/datei`; `null`, wenn keine Datei abgelegt ist. `mimeType` aus dem gespeicherten Typ, sonst aus der Dateiendung (PDF, PNG, JPEG, WebP, HEIC), sonst `null`.
+
+**Export:** `text/csv; charset=UTF-8` mit BOM, Trennzeichen `;`, Zeilenende CRLF, Dezimalkomma ohne Tausenderpunkt, Datum `TT.MM.JJJJ`, höchstens 10.000 Zeilen, Sortierung wie gewählt. Spalten: Datum; Lieferant; Nummer; Beschreibung; Art (Lieferantenrechnung / Beleg & Kasse); Betrag netto; Betrag im Zeitraum; Anteil %; Verteilt über Jahre. Kopfzeile `Content-Disposition: attachment; filename="Kostenstelle-<Name>-<Jahr|alle>.csv"` – der Name enthält nur `A–Z a–z 0–9 _ -` (Umlaute umgeschrieben, Name auf 50 Zeichen gekürzt). Alle Zellen stehen in Anführungszeichen; Textzellen, die mit `=`, `+`, `-`, `@` (auch hinter führendem Leerraum), Tab oder Wagenrücklauf beginnen, bekommen ein Hochkomma davor (Schutz vor Formeln in Excel). Aufbau: `service/kostenstellen/KostenstellenBuchungenCsv`.
 
 ### VendorInvoiceController
 
