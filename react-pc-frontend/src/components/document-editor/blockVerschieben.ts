@@ -70,9 +70,19 @@ export function darfInBauabschnitt(block: DocBlock): boolean {
     return block.type === 'TEXT' && block.textbausteinRolle == null;
 }
 
+/** Warum eine Karte an einer Stelle nicht liegen darf. */
+export type VerbotsGrund = 'NICHT_IM_BAUABSCHNITT' | 'SERVICE_AFTER_CLOSURE' | 'CLOSURE_BEFORE_LAST_SERVICE';
+
+/** Meldung je Grund: als Toast beim Ablegen und in der Ansage beim Verschieben per Tastatur. */
+export const VERBOTS_MELDUNGEN: Record<VerbotsGrund, string> = {
+    NICHT_IM_BAUABSCHNITT: 'In einen Bauabschnitt passen nur Leistungen und eigene Textbausteine.',
+    SERVICE_AFTER_CLOSURE: 'Leistungen und Bauabschnitte müssen vor dem Abschluss bleiben.',
+    CLOSURE_BEFORE_LAST_SERVICE: 'Der Abschluss muss nach allen Leistungen und Bauabschnitten stehen.',
+};
+
 export type VerschiebeErgebnis =
     | { ok: true; blocks: DocBlock[] }
-    | { ok: false; grund: 'UNVERAENDERT' | 'NICHT_IM_BAUABSCHNITT' | 'SERVICE_AFTER_CLOSURE' | 'CLOSURE_BEFORE_LAST_SERVICE' };
+    | { ok: false; grund: 'UNVERAENDERT' | VerbotsGrund };
 
 function listeVon(blocks: readonly DocBlock[], behaelter: string): readonly DocBlock[] {
     if (behaelter === 'root') return blocks;
@@ -91,7 +101,8 @@ function wanderndeBloecke(quelle: readonly DocBlock[], aktiv: DocBlock, bereichW
     return quelle.filter(b => b.type === 'SERVICE' && b.optional && b.alternativGruppe === gruppe);
 }
 
-function reihenfolge(blocks: readonly DocBlock[]): string {
+/** Reihenfolge aller Karten als Text, um zwei Stände zu vergleichen. */
+export function reihenfolgeSchluessel(blocks: readonly DocBlock[]): string {
     return blocks.map(b => b.type === 'SECTION_HEADER' ? `${b.id}[${(b.children ?? []).map(c => c.id).join(',')}]` : b.id).join('|');
 }
 
@@ -133,7 +144,7 @@ export function verschiebeBlock(
         if (!pruefung.ok) return { ok: false, grund: pruefung.reason };
     }
     const normalisiert = normalisiereAlternativGruppen(neu);
-    if (reihenfolge(normalisiert) === reihenfolge(blocks)) return unveraendert;
+    if (reihenfolgeSchluessel(normalisiert) === reihenfolgeSchluessel(blocks)) return unveraendert;
     return { ok: true, blocks: normalisiert };
 }
 

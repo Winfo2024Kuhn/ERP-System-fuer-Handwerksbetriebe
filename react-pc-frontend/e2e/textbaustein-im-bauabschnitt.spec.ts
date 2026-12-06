@@ -184,22 +184,57 @@ test.describe('Dokument-Editor – Textbaustein im Bauabschnitt', () => {
         expect(await gespeicherteKinder(page, mitschrift)).toEqual(['pos-1', 'text-1', 'text-oben']);
 
         // Tastatur: Leistung mit Leertaste aufnehmen, Pfeil runter, Leertaste ablegen.
+        // Die Leistung ist niedriger als die Textbausteine: Ein Pfeil muss trotzdem genau einen Platz weit gehen.
         await page.getByRole('button', { name: 'Aufklappen' }).click();
-        await page.getByRole('button', { name: 'Leistung „Mauerwerk erstellen“ verschieben' }).focus();
-        // Jeder Schritt wartet auf die Ansage: dnd-kit hängt seinen Tasten-Horcher erst nach dem Aufnehmen an.
-        // „aufgenommen.“ wird sofort von „… über …“ überschrieben, daher auf die Über-Ansage warten.
+        const leistungGriff = page.getByRole('button', { name: 'Leistung „Mauerwerk erstellen“ verschieben' });
         const ansage = page.getByRole('status').filter({ hasText: 'Mauerwerk erstellen' });
-        await page.keyboard.press('Space');
-        await expect(ansage).toContainText('über');
-        // Den Tasten-Horcher hängt dnd-kit erst per setTimeout(0) nach dem Aufnehmen an.
-        await dndKitTimerAbwarten(page, 0);
+        const linie = page.getByTestId('einfuegelinie');
+        const kinder = () => page.locator('[data-block-id="abschnitt-1"] [data-block-id]')
+            .evaluateAll(els => els.map(e => e.getAttribute('data-block-id')));
+        /** Aufnehmen und warten, bis dnd-kit auf Pfeiltasten hört (Tasten-Horcher per setTimeout(0)). */
+        const aufnehmen = async () => {
+            await leistungGriff.focus();
+            await page.keyboard.press('Space');
+            await expect(ansage).toHaveText('Leistung „Mauerwerk erstellen“ aufgenommen.');
+            await expect(linie).toHaveCount(0);
+            await dndKitTimerAbwarten(page, 0);
+        };
+
+        // Jeder Schritt wartet auf seine eindeutige Ansage (Ziel mit Textanfang) und die Lage der Einfügelinie.
+        await aufnehmen();
         await page.keyboard.press('ArrowDown');
-        await expect(ansage).toContainText('über Textbaustein.');
-        await expect(page.getByTestId('einfuegelinie')).toBeVisible();
+        await expect(ansage).toHaveText('Leistung „Mauerwerk erstellen“ hinter Textbaustein „Die Statik stellt der Bauherr“.');
+        await expect(karte(page, 'text-1').getByTestId('einfuegelinie')).toBeVisible();
+        await expect(linie).toHaveCount(1);
         await page.keyboard.press('Space');
-        await expect(ansage).toContainText('losgelassen.');
-        await expect.poll(() => page.locator('[data-block-id="abschnitt-1"] [data-block-id]')
-            .evaluateAll(els => els.map(e => e.getAttribute('data-block-id')))).toEqual(['text-1', 'pos-1', 'text-oben']);
+        await expect(ansage).toHaveText('Leistung „Mauerwerk erstellen“ hinter Textbaustein „Die Statik stellt der Bauherr“ losgelassen.');
+        await expect.poll(kinder).toEqual(['text-1', 'pos-1', 'text-oben']);
         expect(await gespeicherteKinder(page, mitschrift)).toEqual(['text-1', 'pos-1', 'text-oben']);
+
+        // Escape bricht ab: Linie weg, Reihenfolge wie vorher.
+        await aufnehmen();
+        await page.keyboard.press('ArrowDown');
+        await expect(karte(page, 'text-oben').getByTestId('einfuegelinie')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('status').filter({ hasText: 'Verschieben abgebrochen.' })).toBeVisible();
+        await expect(linie).toHaveCount(0);
+        expect(await kinder()).toEqual(['text-1', 'pos-1', 'text-oben']);
+
+        // Pfeil runter und hoch nehmen sich zurück, zwei Pfeile hoch sind ein Platz über dem alten.
+        await aufnehmen();
+        await page.keyboard.press('ArrowDown');
+        await expect(ansage).toHaveText('Leistung „Mauerwerk erstellen“ hinter Textbaustein „Anfahrt nach Aufwand“.');
+        await expect(karte(page, 'text-oben').getByTestId('einfuegelinie')).toBeVisible();
+        await page.keyboard.press('ArrowUp');
+        await expect(ansage).toHaveText('Leistung „Mauerwerk erstellen“ wieder am alten Platz.');
+        await expect(linie).toHaveCount(0);
+        await page.keyboard.press('ArrowUp');
+        await expect(ansage).toHaveText('Leistung „Mauerwerk erstellen“ vor Textbaustein „Die Statik stellt der Bauherr“.');
+        await expect(karte(page, 'text-1').getByTestId('einfuegelinie')).toBeVisible();
+        await designPruefung(page, testInfo, 'bauabschnitt-tastatur-verschieben');
+        await page.keyboard.press('Space');
+        await expect(ansage).toHaveText('Leistung „Mauerwerk erstellen“ vor Textbaustein „Die Statik stellt der Bauherr“ losgelassen.');
+        await expect.poll(kinder).toEqual(['pos-1', 'text-1', 'text-oben']);
+        expect(await gespeicherteKinder(page, mitschrift)).toEqual(['pos-1', 'text-1', 'text-oben']);
     });
 });
