@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
-import { stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
+import { mitarbeiterSeite, stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
 import { designPruefung, keinTextLaeuftUeber } from './hilfen/design';
 import { erwarteteKartenspalten } from './hilfen/testdaten';
 
@@ -173,6 +173,7 @@ async function stubMitarbeiterApi(page: Page) {
         if (pfad === '/api/notifications/summary') {
             return json(route, { totalCount: 0, categories: [], recentItems: [] });
         }
+        if (pfad === '/api/mitarbeiter/seite') return json(route, mitarbeiterSeite([DUMMY_MITARBEITER]));
         if (pfad === '/api/mitarbeiter') return json(route, [DUMMY_MITARBEITER]);
         if (pfad === '/api/abteilungen') return json(route, [{ id: 1, name: ABTEILUNG }]);
         if (pfad === `/api/mitarbeiter/${MITARBEITER_ID}/dokumente`) return json(route, [DUMMY_DOKUMENT]);
@@ -524,6 +525,7 @@ test.describe('Mitarbeiter-Uebersicht: Kartenraster (Design-Review-Nachbesserung
                 });
             }
             if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
+            if (pfad === '/api/mitarbeiter/seite') return json(route, mitarbeiterSeite(MITARBEITER_MIX));
             if (pfad === '/api/mitarbeiter') return json(route, MITARBEITER_MIX);
             if (pfad === '/api/abteilungen') return json(route, []);
             return json(route, []);

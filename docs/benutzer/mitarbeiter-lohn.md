@@ -2,11 +2,41 @@
 
 Der Lohn einer Person wird an genau einer Stelle eingestellt: beim Mitarbeiter unter **Vorlagen & Stammdaten → Mitarbeiter**, „Bearbeiten“, Bereich **Lohn**. Der [Stundensatz-Rechner](stundensatz-rechner.md) und die Ehegattengehalt-Automatik im Kassenbuch nehmen den Betrag von dort.
 
+**Mitarbeiter finden:** Die Übersicht zeigt 24 Mitarbeiter je Seite, sortiert nach Nachname. Darunter steht zum Beispiel „Seite 2 von 3 · 57 Mitarbeiter“, mit „Zurück“ und „Weiter“ blättert man. Das Suchfeld neben „Neu“ sucht nach Name oder E-Mail über alle Mitarbeiter. Seite und Suche stehen in der Adresse, ein Lesezeichen führt also genau dorthin.
+
 **Wer sieht den Lohn?** Lohnbeträge und den Stundenlohn-Verlauf sieht und ändert nur ein Admin, ebenso die Lohn-Stammdaten unter Firma. Andere Benutzer sehen die Mitarbeiter ohne Beträge; speichern sie einen Mitarbeiter, bleibt der Lohn so, wie der Admin ihn eingetragen hat. Die Lohnabrechnungen eines Mitarbeiters (Reiter „Lohnabrechnungen“) und die Löhne in der Erfolgsanalyse sehen Admins und Geschäftsführer.
 
 ## Lohnabrechnung von Hand nachtragen
 
-Lohnabrechnungen kommen normalerweise automatisch aus den E-Mails des Steuerberaters. Fehlt eine, trägt man sie beim Mitarbeiter im Reiter **Lohnabrechnungen** mit „Lohnabrechnung nachtragen“ nach: Monat und Jahr wählen (vorbelegt ist der Vormonat, künftige Monate gehen nicht), den Bruttolohn von der Abrechnung abschreiben, die PDF kann man dazulegen. Arbeitgeberanteil und Berufsgenossenschaft rechnet das Programm selbst dazu. Der Lohn zählt danach sofort in der Erfolgsanalyse und im Stundensatz-Rechner mit.
+Lohnabrechnungen kommen normalerweise automatisch aus den E-Mails des Steuerberaters. Fehlt eine, trägt man sie beim Mitarbeiter im Reiter **Lohnabrechnungen** mit „Lohnabrechnung nachtragen“ nach. Links stehen Mitarbeiter, Monat und Jahr (vorbelegt ist der Vormonat, künftige Monate gehen nicht) und der Bruttolohn, rechts liegt die PDF.
+
+**PDF ablegen:** Die PDF einfach irgendwo auf das Fenster ziehen oder „PDF auswählen“ drücken. Das darf auch die Sammel-PDF vom Steuerberater mit allen Mitarbeitern sein, bis 20 MB. Zum Auslesen geht die PDF an die KI (siehe unten). Die PDF ist freiwillig; ohne PDF schreibt man den Bruttolohn von Hand ab.
+
+**Vorschlag der KI:** Ist unter Einstellungen → KI-Funktionen ein Schlüssel eingetragen, liest die KI die abgelegte PDF („KI liest die PDF …“, das kann bis zu anderthalb Minuten dauern). Sie sucht die Seiten des gewählten Mitarbeiters und seinen Bruttolohn und trägt beides ein, wenn man die Felder noch nicht selbst ausgefüllt hat. Steht in der PDF ein anderer Monat, schlägt sie auch den vor, außer Monat und Jahr sind fest vorgegeben. Alles, was von der KI kommt, ist mit „Vorschlag der KI – bitte prüfen“ markiert. Die Vorschau rechts springt auf die erste vorgeschlagene Seite, damit man vergleichen kann. Solange die KI liest, lässt sich nicht speichern. Findet sie nichts oder klappt das Auslesen nicht, sagt das Programm das, und man trägt die Werte selbst ein. Gespeichert wird erst mit „Lohnabrechnung speichern“.
+
+**Seiten für diesen Mitarbeiter:** Bei einer Sammel-PDF legt das Programm nur diese Seiten beim Mitarbeiter ab, zum Beispiel `3` oder `3-4` oder `1,3`. Daneben steht, wie viele Seiten die PDF hat. Hat die PDF mehr als eine Seite, müssen die Seiten eingetragen sein, sonst lässt sich nicht speichern. Bei einer einseitigen PDF darf das Feld leer bleiben. Für alle Mitarbeiter auf einmal gibt es „Sammel-PDF zuordnen“ (nächster Abschnitt).
+
+Arbeitgeberanteil und Berufsgenossenschaft rechnet das Programm selbst dazu. Der Lohn zählt danach sofort in der Erfolgsanalyse und im Stundensatz-Rechner mit.
+
+## Lohnabrechnung korrigieren
+
+Jede Zeile im Reiter **Lohnabrechnungen** hat einen Stift, auch Zeilen ohne PDF. Er öffnet dasselbe Fenster unter „Lohnabrechnung bearbeiten“. Ändern lassen sich nur der Bruttolohn und die PDF; Mitarbeiter, Monat und Jahr bleiben gleich. Ist eine Abrechnung beim falschen Mitarbeiter oder im falschen Monat gelandet, legt man sie dort neu an. Löschen geht hier nicht.
+
+Die bisherige PDF steht rechts. „PDF ersetzen“ öffnet die Ablage für eine neue PDF; sie wird wie beim Nachtragen von der KI gelesen, die Seiten lassen sich wählen. Gelöscht wird dabei nichts: Die bisherige PDF und der bisherige Bruttolohn bleiben als frühere Fassung gespeichert. Ändert sich der Bruttolohn, ist der Nettolohn danach leer, der alte steht in der früheren Fassung. „Bisherige PDF behalten“ bricht das Ersetzen ab. Solange nichts geändert ist, bleibt „Lohnabrechnung speichern“ gesperrt.
+
+**Frühere Fassungen:** Wurde eine Abrechnung schon einmal geändert, steht in der Liste zum Beispiel „2 frühere Fassungen“. Im Fenster „Lohnabrechnung bearbeiten“ klappt „Frühere Fassungen“ unter dem Bruttolohn die Liste auf: wann geändert, von wem, welcher Bruttolohn galt. „PDF ansehen“ zeigt die alte PDF rechts, „Zur aktuellen PDF“ wechselt zurück.
+
+## Sammel-PDF zuordnen (alle Mitarbeiter auf einmal)
+
+Schickt der Steuerberater eine PDF mit den Abrechnungen aller Mitarbeiter, geht es schneller unter **Vorlagen & Stammdaten → Firma → Steuerberater → Lohnabrechnungen im System** mit „Sammel-PDF zuordnen“.
+
+1. Die PDF auf das Fenster ziehen. Die KI liest sie („KI liest die PDF …“) und trägt Monat und Jahr ein, wenn sie in der PDF stehen.
+2. Links steht je gefundener Abrechnung eine Zeile mit Mitarbeiter, Seiten und Bruttolohn, markiert mit „Vorschlag der KI. Bitte prüfen.“ Ein Klick in eine Zeile zeigt rechts ihre erste Seite.
+3. Unter jeder Auswahl steht, welcher Name in der PDF steht, zum Beispiel „In der PDF: Max Mustermann“. Bitte vergleichen: Eine falsch zugeordnete Lohnabrechnung landet sonst in der Akte eines anderen. Findet die KI einen Namen nicht bei den Mitarbeitern, steht dort gelb „In der PDF: Erika Musterfrau. Bitte Mitarbeiter wählen.“ Ausgeschiedene Mitarbeiter stehen in der Auswahl unten unter „Ausgeschieden“, etwa für die letzte Abrechnung nach dem Austritt. Hat jemand für den Monat schon eine Lohnabrechnung, wird seine Zeile nicht mitgespeichert; das steht in der Zeile.
+4. Zeilen lassen sich entfernen, mit „Zeile hinzufügen“ trägt man fehlende selbst ein. Jeder Mitarbeiter darf nur einmal vorkommen, jede Seite nur bei einem.
+5. „5 Lohnabrechnungen speichern“ legt alle zusammen ab oder keine. Jeder Mitarbeiter bekommt nur seine Seiten in seine Akte.
+
+Ohne KI-Schlüssel kommt nur eine leere Zeile; dann trägt man alles selbst ein.
 
 Die Erfolgsanalyse (Finanzen & Controlling → Erfolgsanalyse) listet unter den Kennzahlen, welche Lohnabrechnungen fehlen, mit Monat und Namen. „Nachtragen“ öffnet dasselbe Fenster mit Mitarbeiter und Monat schon eingetragen. „Kein Lohn in diesem Monat“ nimmt den Eintrag aus der Liste, zum Beispiel bei unbezahltem Urlaub; mit „Rückgängig“ in der Meldung kommt er zurück. Hat ein vergangenes Jahr gar keine Lohnabrechnung, steht dort nur ein Satz und der Knopf „Lohnabrechnung nachtragen“.
 

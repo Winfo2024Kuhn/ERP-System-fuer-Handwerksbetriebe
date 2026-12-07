@@ -1,16 +1,26 @@
-import { Building2, Calendar, Plus, User } from 'lucide-react';
+import { AlertCircle, Building2, Calendar, Plus, User, Users } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
+import { SeitenLeiste } from '../../components/ui/seiten-leiste';
+import { SuchFeld } from '../../components/ui/such-feld';
+import { cn } from '../../lib/utils';
+import { MITARBEITER_JE_SEITE } from './mitarbeiterSeite';
 import type { Mitarbeiter } from './mitarbeiterTypen';
+import type { MitarbeiterSeiteStand } from './useMitarbeiterSeite';
 
 interface Props {
-    mitarbeiter: Mitarbeiter[];
+    liste: MitarbeiterSeiteStand;
     onNeu: () => void;
     onOeffnen: (m: Mitarbeiter) => void;
 }
 
-/** Übersicht aller Mitarbeiter als Karten mit Seitenkopf und „Neu“. */
-export function MitarbeiterUebersicht({ mitarbeiter, onNeu, onOeffnen }: Props) {
+const RASTER = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-6';
+
+/**
+ * Übersicht der Mitarbeiter als Karten, seitenweise (24 je Seite) mit Suche beim Server.
+ * Laden, Fehler und „nichts gefunden“ sehen verschieden aus; beim Blättern bleibt die alte Seite gedimmt stehen.
+ */
+export function MitarbeiterUebersicht({ liste, onNeu, onOeffnen }: Props) {
     return (
         <div className="space-y-6">
             <div className="flex flex-col md:flex-row justify-between gap-4 md:items-end mb-8">
@@ -25,24 +35,69 @@ export function MitarbeiterUebersicht({ mitarbeiter, onNeu, onOeffnen }: Props) 
                         Verwaltung der Mitarbeiter und Dokumente
                     </p>
                 </div>
-                <div className="flex gap-2">
-                    <Button
-                        className="bg-rose-600 text-white hover:bg-rose-700"
-                        onClick={onNeu}
-                    >
-                        <Plus className="w-4 h-4 mr-2" /> Neu
+                <div className="flex flex-wrap items-center gap-2">
+                    <SuchFeld wert={liste.suche} onSuche={liste.setzeSuche} beschriftung="Mitarbeiter suchen"
+                        platzhalter="Name oder E-Mail" className="w-72" />
+                    <Button onClick={onNeu}>
+                        <Plus aria-hidden className="w-4 h-4" /> Neu
                     </Button>
                 </div>
             </div>
+            <UebersichtInhalt liste={liste} onNeu={onNeu} onOeffnen={onOeffnen} />
+        </div>
+    );
+}
 
-            {/* 2xl:grid-cols-4 nachgezogen (Design-Review-Nachbesserung 1,
-                Abschnitt 10): die Mitarbeiter-Uebersicht war die einzige der
-                fuenf Uebersichten, die bei 1536/1920 bei drei Karten blieb,
-                waehrend Projekt/Anfrage/Kunde/Lieferant auf vier gehen --
-                dieselbe Rezeptur wie dort. */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-6">
-                {mitarbeiter.map((m) => <MitarbeiterKarte key={m.id} m={m} onOeffnen={() => onOeffnen(m)} />)}
+function UebersichtInhalt({ liste, onNeu, onOeffnen }: Props) {
+    if (liste.eintraege.length === 0) {
+        if (liste.laedt) return <PlatzhalterKarten />;
+        if (liste.fehler) return <LadeFehler text={liste.fehler} onNochmal={liste.neuLaden} />;
+        return <Leer suche={liste.suche} onSucheLeeren={() => liste.setzeSuche('')} onNeu={onNeu} />;
+    }
+    return (
+        <>
+            <div className={cn(RASTER, liste.veraltet && 'opacity-60')} aria-busy={liste.laedt}>
+                {liste.eintraege.map((m) => <MitarbeiterKarte key={m.id} m={m} onOeffnen={() => onOeffnen(m)} />)}
             </div>
+            <SeitenLeiste seite={liste.seite} seitenGroesse={MITARBEITER_JE_SEITE} gesamt={liste.gesamt} einheit="Mitarbeiter"
+                laedt={liste.laedt} onSeite={liste.setzeSeite} />
+        </>
+    );
+}
+
+function PlatzhalterKarten() {
+    return (
+        <div role="status" aria-label="Mitarbeiter werden geladen" className={RASTER}>
+            {Array.from({ length: 8 }, (_, i) => (
+                <div key={i} className="h-40 rounded-lg border border-slate-200 bg-slate-100 motion-safe:animate-pulse" />
+            ))}
+        </div>
+    );
+}
+
+function LadeFehler({ text, onNochmal }: { text: string; onNochmal: () => void }) {
+    return (
+        <div role="alert" className="flex flex-col items-center gap-3 rounded-lg border border-slate-200 bg-white py-12 text-center">
+            <AlertCircle aria-hidden className="h-8 w-8 text-red-600" />
+            <p className="text-slate-800">{text}</p>
+            <Button variant="outline" size="sm" onClick={onNochmal}>Erneut versuchen</Button>
+        </div>
+    );
+}
+
+function Leer({ suche, onSucheLeeren, onNeu }: { suche: string; onSucheLeeren: () => void; onNeu: () => void }) {
+    return (
+        <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-slate-200 bg-slate-50 py-12 text-center">
+            <Users aria-hidden className="h-10 w-10 text-slate-300" />
+            <p className="font-medium text-slate-800">{suche ? 'Keine Mitarbeiter gefunden' : 'Noch keine Mitarbeiter'}</p>
+            {suche ? (
+                <>
+                    <p className="text-sm text-slate-600">Zu „{suche}“ passt kein Mitarbeiter.</p>
+                    <Button variant="outline" size="sm" onClick={onSucheLeeren}>Suche leeren</Button>
+                </>
+            ) : (
+                <Button variant="outline" size="sm" onClick={onNeu}><Plus aria-hidden className="h-4 w-4" />Mitarbeiter anlegen</Button>
+            )}
         </div>
     );
 }
@@ -58,30 +113,7 @@ function MitarbeiterKarte({ m, onOeffnen }: { m: Mitarbeiter; onOeffnen: () => v
                     <User className="w-5 h-5" />
                 </div>
             </div>
-            {/* Task 12 (Bekannte Stelle, Code-Review Abschnitt 7):
-                Zeichen fuer Zeichen das Muster, das Task 11 in der
-                Kundenkarte repariert hat -- <h3> ohne break-words,
-                darunter ein anonymes Flex-Item ohne min-w-0 und ein
-                Icon ohne shrink-0. */}
-            {/* Zwei bewusste Zeilen statt "Nachname, Vorname" (Nacharbeit
-                Abschnitt 9, Design-Review Abschnitt 8, Hinweis 2): bei einem
-                39-Zeichen-Nachnamen passte "Nachname," gerade noch in eine
-                Zeile, das Komma aber nicht mehr -- break-words brach direkt
-                davor, die zweite Zeile begann mit ", Bernhardine". Mit zwei
-                festen Zeilen haengt das Komma immer am Nachnamen, unabhaengig
-                von der Laenge.
-                Komma ganz gestrichen (Abschnitt 10, Design-Review Abschnitt 9,
-                Hinweis 2): blieb es im selben Span wie der Nachname, konnte es bei
-                einem die Zeile exakt ausfuellenden Nachnamen immer noch allein in
-                eine eigene Zeile rutschen (gemessen: zweiter Zeilenkasten 5px
-                breit, 28px tiefer) -- der Fix hatte das Problem nur verschoben.
-                Zwei bewusste Zeilen ohne Trennzeichen brauchen kein Komma.
-                Leerzeichen-Trennzeichen (JSX-Ausdruck) zwischen den Spans
-                ergaenzt (Design-Review-Nachbesserung 1, Abschnitt 10): sichtbar
-                aendert sich nichts (der Leerraum zwischen zwei block-Elementen
-                erzeugt keine eigene Zeile), aber textContent liest sich jetzt
-                als "Nachname Vorname" statt "NachnameVorname" -- wichtig fuers
-                Vorlesen per Screenreader und fuers Kopieren des Namens. */}
+            {/* Nachname und Vorname als zwei Zeilen; das Leerzeichen dazwischen hält den Namen für Vorleser zusammen. */}
             <h3 className="text-lg font-bold text-slate-900 mb-1 break-words">
                 <span className="block">{m.nachname}</span>{' '}
                 <span className="block">{m.vorname}</span>

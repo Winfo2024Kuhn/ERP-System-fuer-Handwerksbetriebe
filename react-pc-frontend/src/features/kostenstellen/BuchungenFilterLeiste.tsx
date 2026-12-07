@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { SegmentAuswahl } from '../../components/ui/segment-auswahl';
 import { Select } from '../../components/ui/select-custom';
-import { SuchFeld } from './SuchFeld';
+import { SuchFeld } from '../../components/ui/such-feld';
 import { SUCHE_MIN_ZEICHEN } from './auswertungApi';
 import { BUCHUNGEN_FILTER_LEER, hatBuchungenFilter, type BuchungSortierung, type DetailFilter, type QuelleFilter } from './adresse';
 

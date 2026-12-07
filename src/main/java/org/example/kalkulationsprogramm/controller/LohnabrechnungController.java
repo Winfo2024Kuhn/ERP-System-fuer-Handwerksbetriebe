@@ -1,13 +1,21 @@
 package org.example.kalkulationsprogramm.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import org.example.kalkulationsprogramm.dto.LohnabrechnungDto;
+import org.example.kalkulationsprogramm.dto.LohnabrechnungFassungDto;
+import org.example.kalkulationsprogramm.dto.LohnabrechnungVorschlagDto;
 import org.example.kalkulationsprogramm.service.LohnabrechnungService;
+import org.example.kalkulationsprogramm.service.LohnabrechnungService.PdfDatei;
 import org.example.kalkulationsprogramm.service.lohn.KeinLohnVermerk;
 import org.example.kalkulationsprogramm.service.lohn.LohnZugriff;
+import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungBearbeiten;
+import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungFassungen;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungNachtrag;
+import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungVorschlag;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -16,8 +24,11 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
+import java.net.MalformedURLException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * REST Controller für Lohnabrechnungen. Alle Endpunkte nur für Admins und die Geschäftsführung
@@ -30,6 +41,9 @@ public class LohnabrechnungController {
 
     private final LohnabrechnungService lohnabrechnungService;
     private final LohnabrechnungNachtrag lohnabrechnungNachtrag;
+    private final LohnabrechnungBearbeiten lohnabrechnungBearbeiten;
+    private final LohnabrechnungFassungen lohnabrechnungFassungen;
+    private final LohnabrechnungVorschlag lohnabrechnungVorschlag;
     private final KeinLohnVermerk keinLohnVermerk;
     private final LohnZugriff lohnZugriff;
 
@@ -52,7 +66,8 @@ public class LohnabrechnungController {
 
     /**
      * Lohn von Hand nachtragen (multipart/form-data). Pflichtfelder prüft der Service, damit die
-     * Meldungen in Handwerker-Sprache kommen. 201 mit der Abrechnung, 400/404/409 mit {@code message}.
+     * Meldungen in Handwerker-Sprache kommen. Mit {@code seiten} (z. B. {@code "3-4"}) werden aus einer
+     * Sammel-PDF nur diese Seiten abgelegt. 201 mit der Abrechnung, 400/404/409 mit {@code message}.
      */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<LohnabrechnungDto> nachtragen(
@@ -60,9 +75,62 @@ public class LohnabrechnungController {
             @RequestParam(required = false) Integer jahr,
             @RequestParam(required = false) Integer monat,
             @RequestParam(required = false) BigDecimal bruttolohn,
-            @RequestPart(name = "datei", required = false) MultipartFile datei) {
-        LohnabrechnungDto dto = lohnabrechnungNachtrag.nachtragen(mitarbeiterId, jahr, monat, bruttolohn, datei);
+            @RequestPart(name = "datei", required = false) MultipartFile datei,
+            @RequestParam(required = false) String seiten) {
+        LohnabrechnungDto dto = lohnabrechnungNachtrag.nachtragen(mitarbeiterId, jahr, monat, bruttolohn, datei,
+                seiten);
         return ResponseEntity.created(URI.create("/api/lohnabrechnungen/" + dto.getId())).body(dto);
+    }
+
+    /**
+     * Vorschlag der KI aus einer (Sammel-)PDF: Seiten und Bruttolohn einer Person (multipart/form-data).
+     * Speichert nichts. 200 auch ohne KI oder bei KI-Fehlern (dann mit {@code hinweis}); 400/404 mit
+     * {@code message}.
+     */
+    @PostMapping(value = "/vorschlag", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public LohnabrechnungVorschlagDto vorschlag(
+            @RequestPart(name = "datei", required = false) MultipartFile datei,
+            @RequestParam(required = false) Long mitarbeiterId,
+            @RequestParam(required = false) Integer jahr,
+            @RequestParam(required = false) Integer monat) {
+        return lohnabrechnungVorschlag.vorschlag(datei, mitarbeiterId, jahr, monat);
+    }
+
+    /**
+     * Bruttolohn und PDF einer Lohnabrechnung korrigieren (multipart/form-data); Mitarbeiter, Monat, Jahr
+     * und Herkunft bleiben. Ohne {@code datei} bleibt die PDF. Der bisherige Stand wird als Fassung
+     * gesichert (mit dem angemeldeten Benutzer), nichts wird gelöscht. 200 mit der Abrechnung, 400/404 mit
+     * {@code message}.
+     */
+    @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public LohnabrechnungDto bearbeiten(
+            @PathVariable Long id,
+            @RequestParam(required = false) BigDecimal bruttolohn,
+            @RequestPart(name = "datei", required = false) MultipartFile datei,
+            @RequestParam(required = false) String seiten,
+            Authentication authentication) {
+        return lohnabrechnungBearbeiten.bearbeiten(id, bruttolohn, datei, seiten, bearbeiter(authentication));
+    }
+
+    /** Frühere Fassungen einer Lohnabrechnung, die neueste zuerst. 404 bei unbekannter Abrechnung. */
+    @GetMapping("/{id}/fassungen")
+    public List<LohnabrechnungFassungDto> fassungen(@PathVariable Long id) {
+        return lohnabrechnungFassungen.liste(id);
+    }
+
+    /** PDF einer früheren Fassung (inline). 404, wenn es die Fassung oder ihre Datei nicht gibt. */
+    @GetMapping("/fassungen/{fassungId}/download")
+    public ResponseEntity<Resource> fassungHerunterladen(@PathVariable Long fassungId) {
+        return pdfAntwort(lohnabrechnungFassungen.pdf(fassungId));
+    }
+
+    /** Anzeigename des angemeldeten PC-Benutzers, sonst sein Login-Name; für „geändert von“. */
+    private static String bearbeiter(Authentication authentication) {
+        FrontendUserPrincipal benutzer = FrontendUserPrincipal.aus(authentication);
+        if (benutzer != null && benutzer.getDisplayName() != null && !benutzer.getDisplayName().isBlank()) {
+            return benutzer.getDisplayName();
+        }
+        return authentication != null ? authentication.getName() : null;
     }
 
     /** Vermerk „Kein Lohn in diesem Monat“ setzen (idempotent). */
@@ -130,22 +198,24 @@ public class LohnabrechnungController {
      */
     @GetMapping("/{id}/download")
     public ResponseEntity<Resource> downloadPdf(@PathVariable Long id) {
+        return pdfAntwort(lohnabrechnungService.findPdf(id));
+    }
+
+    /** PDF inline mit Dateinamen (RFC 6266, auch mit Umlauten); 404 ohne Datei. */
+    private static ResponseEntity<Resource> pdfAntwort(Optional<PdfDatei> pdf) {
+        if (pdf.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
         try {
-            return lohnabrechnungService.findPdf(id)
-                    .map(pdf -> {
-                        try {
-                            Resource resource = new UrlResource(pdf.pfad().toUri());
-                            return ResponseEntity.ok()
-                                    .contentType(MediaType.APPLICATION_PDF)
-                                    .header(HttpHeaders.CONTENT_DISPOSITION,
-                                            "inline; filename=\"" + pdf.anzeigeName() + "\"")
-                                    .body(resource);
-                        } catch (Exception e) {
-                            return ResponseEntity.internalServerError().<Resource>build();
-                        }
-                    })
-                    .orElse(ResponseEntity.notFound().build());
-        } catch (Exception e) {
+            Resource resource = new UrlResource(pdf.get().pfad().toUri());
+            ContentDisposition inline = ContentDisposition.inline()
+                    .filename(pdf.get().anzeigeName(), StandardCharsets.UTF_8)
+                    .build();
+            return ResponseEntity.ok()
+                    .contentType(MediaType.APPLICATION_PDF)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, inline.toString())
+                    .body(resource);
+        } catch (MalformedURLException e) {
             return ResponseEntity.internalServerError().build();
         }
     }

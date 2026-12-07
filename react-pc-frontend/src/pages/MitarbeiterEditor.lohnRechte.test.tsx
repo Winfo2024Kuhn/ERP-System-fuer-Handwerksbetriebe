@@ -28,7 +28,7 @@ beforeEach(() => {
     anfragen.length = 0;
     global.fetch = vi.fn((url: string, init?: RequestInit) => {
         anfragen.push({ url, init });
-        if (url === '/api/mitarbeiter' && !init?.method) return antwort([CHEF]);
+        if (url.startsWith('/api/mitarbeiter/seite?')) return antwort({ eintraege: [CHEF], gesamt: 1, seite: 0, seitenGroesse: 24 });
         // Das Lohnrecht kommt vom Server (Admin oder Geschäftsführer), hier wie die Admin-Rolle.
         if (url === '/api/lohnabrechnungen/berechtigung') return antwort({ darfLohnSehen: rolle.isAdmin });
         if (url.startsWith('/api/mitarbeiter/') && init?.method === 'PUT') return antwort({ ...CHEF, ...JSON.parse(String(init.body)) });

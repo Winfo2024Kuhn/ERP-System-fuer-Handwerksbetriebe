@@ -5,10 +5,12 @@ import org.example.kalkulationsprogramm.domain.DokumentGruppe;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterDokumentResponseDto;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterDto;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterErstellenDto;
+import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterSeiteDto;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import org.example.kalkulationsprogramm.domain.FrontendUserRole;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.MitarbeiterSeiten;
 import org.example.kalkulationsprogramm.service.MitarbeiterService;
 import org.example.kalkulationsprogramm.service.lohn.MitarbeiterLohnfelder;
 import org.springframework.http.HttpStatus;
@@ -27,13 +29,30 @@ public class MitarbeiterController {
 
     private final MitarbeiterService service;
     private final BelegService belegService;
+    private final MitarbeiterSeiten mitarbeiterSeiten;
 
+    /** Alle Mitarbeiter auf einmal – für Auswahllisten. Die Seite „Mitarbeiter“ nutzt {@code /seite}. */
     @GetMapping
     public ResponseEntity<List<MitarbeiterDto>> list(Authentication authentication) {
         Zugang zugang = zugang(authentication);
         List<MitarbeiterDto> liste = service.list();
         liste.forEach(zugang::verbergeFremdes);
         return ResponseEntity.ok(liste);
+    }
+
+    /**
+     * Mitarbeiter-Übersicht in Seiten ({@link MitarbeiterSeiten}: Grenzen, Suche, Reihenfolge). Lohnfelder
+     * und fremde Anmelde-Codes werden wie bei der Liste verborgen.
+     */
+    @GetMapping("/seite")
+    public MitarbeiterSeiteDto seite(@RequestParam(name = "page", required = false) Integer page,
+            @RequestParam(name = "size", required = false) Integer size,
+            @RequestParam(name = "suche", required = false) String suche,
+            Authentication authentication) {
+        Zugang zugang = zugang(authentication);
+        MitarbeiterSeiteDto seite = mitarbeiterSeiten.seite(page, size, suche);
+        seite.eintraege().forEach(zugang::verbergeFremdes);
+        return seite;
     }
 
     @GetMapping("/{id}")

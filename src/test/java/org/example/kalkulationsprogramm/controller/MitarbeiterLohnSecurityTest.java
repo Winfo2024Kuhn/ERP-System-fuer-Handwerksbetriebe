@@ -3,8 +3,10 @@ package org.example.kalkulationsprogramm.controller;
 import org.example.kalkulationsprogramm.config.CloudflareAccessJwtFilter;
 import org.example.kalkulationsprogramm.config.FrontendUserDetailsService;
 import org.example.kalkulationsprogramm.config.SecurityConfig;
+import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterSeiteDto;
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
 import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.MitarbeiterSeiten;
 import org.example.kalkulationsprogramm.service.MitarbeiterService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -49,6 +52,7 @@ class MitarbeiterLohnSecurityTest {
     @MockitoBean private FrontendUserProfileRepository profiles;
     @MockitoBean private MitarbeiterService service;
     @MockitoBean private BelegService belegService;
+    @MockitoBean private MitarbeiterSeiten mitarbeiterSeiten;
 
     @Test
     @WithMockUser
@@ -74,5 +78,19 @@ class MitarbeiterLohnSecurityTest {
     void mitarbeiterListeBleibtFuerAlleAngemeldeten() throws Exception {
         given(service.list()).willReturn(List.of());
         mvc.perform(get("/api/mitarbeiter")).andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser
+    void mitarbeiterSeiteWieDieListeFuerAlleAngemeldeten() throws Exception {
+        given(mitarbeiterSeiten.seite(any(), any(), any()))
+                .willReturn(new MitarbeiterSeiteDto(List.of(), 0, 0, 24));
+        mvc.perform(get("/api/mitarbeiter/seite")).andExpect(status().isOk());
+    }
+
+    @Test
+    void mitarbeiterSeiteOhneAnmeldung401() throws Exception {
+        mvc.perform(get("/api/mitarbeiter/seite")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(mitarbeiterSeiten);
     }
 }

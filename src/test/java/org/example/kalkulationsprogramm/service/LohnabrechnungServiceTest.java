@@ -7,10 +7,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
+import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungAnzeige;
+import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungDateiablage;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,7 +29,9 @@ class LohnabrechnungServiceTest {
     @Mock
     private LohnabrechnungRepository lohnabrechnungRepository;
 
-    @InjectMocks
+    @Mock
+    private LohnabrechnungAnzeige anzeige;
+
     private LohnabrechnungService service;
 
     @TempDir
@@ -42,8 +44,8 @@ class LohnabrechnungServiceTest {
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(service, "lohnabrechnungDir", lohnabrechnungDir.toString());
-        ReflectionTestUtils.setField(service, "mailAttachmentDir", mailAttachmentDir.toString());
+        service = new LohnabrechnungService(lohnabrechnungRepository, anzeige,
+                new LohnabrechnungDateiablage(lohnabrechnungDir.toString(), mailAttachmentDir.toString()));
 
         Mitarbeiter mitarbeiter = new Mitarbeiter();
         mitarbeiter.setVorname("Max");

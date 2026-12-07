@@ -12,7 +12,12 @@ import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
 import org.example.kalkulationsprogramm.service.LohnabrechnungService;
 import org.example.kalkulationsprogramm.service.lohn.KeinLohnVermerk;
 import org.example.kalkulationsprogramm.service.lohn.LohnZugriff;
+import org.example.kalkulationsprogramm.service.lohn.LohnSammelAblage;
+import org.example.kalkulationsprogramm.service.lohn.LohnSammelVorschlag;
+import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungBearbeiten;
+import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungFassungen;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungNachtrag;
+import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungVorschlag;
 import org.example.kalkulationsprogramm.testsupport.SitzungsRechteImTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,7 +26,9 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -36,6 +43,8 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
@@ -51,7 +60,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Lohnabrechnungen sind Lohndaten: alle Endpunkte nur für Admins und die Geschäftsführung
  * ({@link LohnZugriff}, hier echt). Nur „Darf ich Lohn sehen?“ beantwortet der Server jedem Angemeldeten.
  */
-@WebMvcTest(LohnabrechnungController.class)
+@WebMvcTest({LohnabrechnungController.class, LohnSammelController.class})
 @Import({SecurityConfig.class, LohnZugriff.class, LohnabrechnungSecurityTest.Filters.class})
 class LohnabrechnungSecurityTest {
 
@@ -68,6 +77,11 @@ class LohnabrechnungSecurityTest {
     @MockitoBean private FrontendUserProfileRepository profiles;
     @MockitoBean private LohnabrechnungService service;
     @MockitoBean private LohnabrechnungNachtrag nachtrag;
+    @MockitoBean private LohnabrechnungBearbeiten bearbeiten;
+    @MockitoBean private LohnabrechnungVorschlag vorschlag;
+    @MockitoBean private LohnabrechnungFassungen fassungen;
+    @MockitoBean private LohnSammelVorschlag sammelVorschlag;
+    @MockitoBean private LohnSammelAblage sammelAblage;
     @MockitoBean private KeinLohnVermerk keinLohn;
     @MockitoBean private AngemeldeterMitarbeiterService angemeldeter;
 
@@ -95,8 +109,20 @@ class LohnabrechnungSecurityTest {
                 put("/api/lohnabrechnungen/kein-lohn").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"mitarbeiterId\":1,\"jahr\":2026,\"monat\":3}").with(csrf()).with(anmeldung),
                 delete("/api/lohnabrechnungen/kein-lohn").param("mitarbeiterId", "1").param("jahr", "2026")
-                        .param("monat", "3").with(csrf()).with(anmeldung));
+                        .param("monat", "3").with(csrf()).with(anmeldung),
+                multipart(HttpMethod.PUT, "/api/lohnabrechnungen/1").param("bruttolohn", "3000")
+                        .with(csrf()).with(anmeldung),
+                multipart("/api/lohnabrechnungen/vorschlag").file(PDF).param("mitarbeiterId", "1")
+                        .with(csrf()).with(anmeldung),
+                get("/api/lohnabrechnungen/1/fassungen").with(anmeldung),
+                get("/api/lohnabrechnungen/fassungen/1/download").with(anmeldung),
+                multipart("/api/lohnabrechnungen/sammel/vorschlag").file(PDF).with(csrf()).with(anmeldung),
+                multipart("/api/lohnabrechnungen/sammel").file(PDF).param("jahr", "2026").param("monat", "3")
+                        .param("zuordnungen", "[]").with(csrf()).with(anmeldung));
     }
+
+    private static final MockMultipartFile PDF =
+            new MockMultipartFile("datei", "sammel.pdf", "application/pdf", "%PDF-1.7".getBytes());
 
     private static Authentication pc(FrontendUserRole rolle) {
         FrontendUserPrincipal p = new FrontendUserPrincipal(7L, "max", "Max Mustermann", "x", true, Set.of(rolle));
@@ -119,7 +145,8 @@ class LohnabrechnungSecurityTest {
             mvc.perform(anfrage).andExpect(status().isUnauthorized());
         }
         mvc.perform(get("/api/lohnabrechnungen/berechtigung")).andExpect(status().isUnauthorized());
-        verifyNoInteractions(service, nachtrag, keinLohn);
+        verifyNoInteractions(service, nachtrag, bearbeiten, vorschlag, keinLohn, fassungen, sammelVorschlag,
+                sammelAblage);
     }
 
     @Test
@@ -128,7 +155,8 @@ class LohnabrechnungSecurityTest {
         for (RequestBuilder anfrage : alleEndpunkte()) {
             mvc.perform(anfrage).andExpect(status().isForbidden());
         }
-        verifyNoInteractions(service, nachtrag, keinLohn);
+        verifyNoInteractions(service, nachtrag, bearbeiten, vorschlag, keinLohn, fassungen, sammelVorschlag,
+                sammelAblage);
     }
 
     @Test
@@ -137,7 +165,8 @@ class LohnabrechnungSecurityTest {
         for (RequestBuilder anfrage : alleEndpunkte(authentication(pc(FrontendUserRole.USER)))) {
             mvc.perform(anfrage).andExpect(status().isForbidden());
         }
-        verifyNoInteractions(service, nachtrag, keinLohn);
+        verifyNoInteractions(service, nachtrag, bearbeiten, vorschlag, keinLohn, fassungen, sammelVorschlag,
+                sammelAblage);
     }
 
     @Test
@@ -153,9 +182,28 @@ class LohnabrechnungSecurityTest {
         Authentication gf = pc(FrontendUserRole.USER);
 
         mvc.perform(get("/api/lohnabrechnungen/jahre").with(authentication(gf))).andExpect(status().isOk());
+        mvc.perform(multipart(HttpMethod.PUT, "/api/lohnabrechnungen/1").param("bruttolohn", "3000")
+                .with(authentication(gf)).with(csrf())).andExpect(status().isOk());
+        mvc.perform(multipart("/api/lohnabrechnungen/vorschlag").file(PDF).param("mitarbeiterId", "1")
+                .with(authentication(gf)).with(csrf())).andExpect(status().isOk());
         mvc.perform(put("/api/lohnabrechnungen/kein-lohn").with(authentication(gf)).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"mitarbeiterId\":1,\"jahr\":2026,\"monat\":3}"))
                 .andExpect(status().isNoContent());
+        mvc.perform(get("/api/lohnabrechnungen/1/fassungen").with(authentication(gf))).andExpect(status().isOk());
+        mvc.perform(multipart("/api/lohnabrechnungen/sammel/vorschlag").file(PDF)
+                .with(authentication(gf)).with(csrf())).andExpect(status().isOk());
+        mvc.perform(multipart("/api/lohnabrechnungen/sammel").file(PDF).param("jahr", "2026").param("monat", "3")
+                .param("zuordnungen", "[]").with(authentication(gf)).with(csrf())).andExpect(status().isCreated());
+    }
+
+    @Test
+    void geaendertVonIstDerAnzeigenameDesAngemeldeten() throws Exception {
+        istMitarbeiter(true);
+
+        mvc.perform(multipart(HttpMethod.PUT, "/api/lohnabrechnungen/1").param("bruttolohn", "3000")
+                .with(authentication(pc(FrontendUserRole.USER))).with(csrf())).andExpect(status().isOk());
+
+        verify(bearbeiten).bearbeiten(eq(1L), any(), any(), any(), eq("Max Mustermann"));
     }
 
     @Test
@@ -166,7 +214,19 @@ class LohnabrechnungSecurityTest {
         mvc.perform(multipart("/api/lohnabrechnungen").with(authentication(pc(FrontendUserRole.ADMIN)))
                 .param("mitarbeiterId", "1").param("jahr", "2026").param("monat", "3").param("bruttolohn", "3000"))
                 .andExpect(status().isForbidden());
-        verifyNoInteractions(nachtrag, keinLohn);
+        mvc.perform(multipart(HttpMethod.PUT, "/api/lohnabrechnungen/1").with(authentication(pc(FrontendUserRole.ADMIN)))
+                .param("bruttolohn", "3000"))
+                .andExpect(status().isForbidden());
+        mvc.perform(multipart("/api/lohnabrechnungen/vorschlag").file(PDF)
+                .with(authentication(pc(FrontendUserRole.ADMIN))).param("mitarbeiterId", "1"))
+                .andExpect(status().isForbidden());
+        mvc.perform(multipart("/api/lohnabrechnungen/sammel/vorschlag").file(PDF)
+                .with(authentication(pc(FrontendUserRole.ADMIN))))
+                .andExpect(status().isForbidden());
+        mvc.perform(multipart("/api/lohnabrechnungen/sammel").file(PDF).param("jahr", "2026").param("monat", "3")
+                .param("zuordnungen", "[]").with(authentication(pc(FrontendUserRole.ADMIN))))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(nachtrag, bearbeiten, vorschlag, keinLohn, sammelVorschlag, sammelAblage);
     }
 
     @Test

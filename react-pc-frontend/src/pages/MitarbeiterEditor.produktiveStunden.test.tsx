@@ -25,7 +25,8 @@ beforeEach(() => {
     anfragen.length = 0;
     global.fetch = vi.fn((url: string, init?: RequestInit) => {
         anfragen.push({ url, init });
-        if (url === '/api/mitarbeiter' && !init?.method) return antwort([CHEF, GESELLE]);
+        if (url.startsWith('/api/mitarbeiter/seite?')) return antwort({ eintraege: [CHEF, GESELLE], gesamt: 2, seite: 0, seitenGroesse: 24 });
+        if (url === '/api/mitarbeiter/4' && !init?.method) return antwort(CHEF);
         if (url.startsWith('/api/mitarbeiter/') && init?.method === 'PUT') return antwort({ ...CHEF, ...JSON.parse(String(init.body)) });
         if (url === '/api/lohn-stammdaten/minijob-grenzen') return antwort([]);
         return antwort([]);

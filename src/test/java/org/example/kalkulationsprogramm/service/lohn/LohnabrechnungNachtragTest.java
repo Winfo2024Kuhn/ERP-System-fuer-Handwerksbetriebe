@@ -22,8 +22,10 @@ import java.util.Optional;
 import org.example.kalkulationsprogramm.domain.Lohnabrechnung;
 import org.example.kalkulationsprogramm.domain.LohnabrechnungStatus;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
+import org.example.kalkulationsprogramm.domain.MitarbeiterArt;
 import org.example.kalkulationsprogramm.dto.LohnabrechnungDto;
 import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
+import org.example.kalkulationsprogramm.repository.LohnabrechnungFassungRepository;
 import org.example.kalkulationsprogramm.repository.LohnabrechnungKeinLohnRepository;
 import org.example.kalkulationsprogramm.repository.LohnabrechnungRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
@@ -40,7 +42,7 @@ import org.springframework.web.server.ResponseStatusException;
 /** Lohn von Hand nachtragen. „Heute“ ist der 15.05.2026. Dummy-Daten: Max Mustermann. */
 class LohnabrechnungNachtragTest {
 
-    private static final byte[] PDF = "%PDF-1.7\nLohnabrechnung Max Mustermann".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] PDF = TestPdfs.mitSeiten(1);
 
     @TempDir Path ordner;
 
@@ -57,7 +59,8 @@ class LohnabrechnungNachtragTest {
         keinLohnRepository = mock(LohnabrechnungKeinLohnRepository.class);
         Clock clock = Clock.fixed(Instant.parse("2026-05-15T08:00:00Z"), ZoneId.of("Europe/Berlin"));
         nachtrag = new LohnabrechnungNachtrag(mitarbeiterRepository, lohnabrechnungRepository, keinLohnRepository,
-                new LohnabrechnungDateiablage(ordner.toString()), clock);
+                new LohnabrechnungDateiablage(ordner.toString(), ordner.toString()),
+                new LohnabrechnungAnzeige(mock(LohnabrechnungFassungRepository.class)), clock);
 
         max = new Mitarbeiter();
         max.setId(3L);
@@ -87,7 +90,7 @@ class LohnabrechnungNachtragTest {
 
     @Test
     void ohneDateiNeueAbrechnungVonHandOhnePdf() {
-        LohnabrechnungDto dto = nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3100.50"), null);
+        LohnabrechnungDto dto = nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3100.50"), null, null);
 
         Lohnabrechnung l = gespeichert();
         assertThat(l.getStatus()).isEqualTo(LohnabrechnungStatus.VON_HAND);
@@ -109,7 +112,7 @@ class LohnabrechnungNachtragTest {
     @Test
     void mitPdfWirdDieDateiAbgelegtUndDerNameBereinigt() throws Exception {
         LohnabrechnungDto dto = nachtrag.nachtragen(3L, 2026, 4, new BigDecimal("3000"),
-                datei("../../boese.pdf", PDF));
+                datei("../../boese.pdf", PDF), null);
 
         Lohnabrechnung l = gespeichert();
         assertThat(l.getOriginalDateiname()).isEqualTo("boese.pdf");
@@ -121,7 +124,7 @@ class LohnabrechnungNachtragTest {
 
     @Test
     void laufenderMonatDarfNachgetragenWerden() {
-        nachtrag.nachtragen(3L, 2026, 5, new BigDecimal("3000"), null);
+        nachtrag.nachtragen(3L, 2026, 5, new BigDecimal("3000"), null, null);
 
         assertThat(gespeichert().getMonat()).isEqualTo(5);
     }
@@ -133,7 +136,7 @@ class LohnabrechnungNachtragTest {
         when(lohnabrechnungRepository.findByMitarbeiterIdAndJahrAndMonatOrderByIdDesc(3L, 2026, 3))
                 .thenReturn(List.of(vorhanden));
 
-        assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"), null))
+        assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"), null, null))
                 .isInstanceOfSatisfying(ResponseStatusException.class, e -> {
                     assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
                     assertThat(e.getReason())
@@ -156,7 +159,7 @@ class LohnabrechnungNachtragTest {
         when(lohnabrechnungRepository.findByMitarbeiterIdAndJahrAndMonatOrderByIdDesc(3L, 2026, 2))
                 .thenReturn(List.of(vorhanden));
 
-        LohnabrechnungDto dto = nachtrag.nachtragen(3L, 2026, 2, new BigDecimal("2800"), datei("neu.pdf", PDF));
+        LohnabrechnungDto dto = nachtrag.nachtragen(3L, 2026, 2, new BigDecimal("2800"), datei("neu.pdf", PDF), null);
 
         Lohnabrechnung l = gespeichert();
         assertThat(l).isSameAs(vorhanden);
@@ -181,7 +184,7 @@ class LohnabrechnungNachtragTest {
         when(lohnabrechnungRepository.findByMitarbeiterIdAndJahrAndMonatOrderByIdDesc(3L, 2026, 1))
                 .thenReturn(List.of(vorhanden));
 
-        nachtrag.nachtragen(3L, 2026, 1, new BigDecimal("2800"), datei("januar.pdf", PDF));
+        nachtrag.nachtragen(3L, 2026, 1, new BigDecimal("2800"), datei("januar.pdf", PDF), null);
 
         Lohnabrechnung l = gespeichert();
         assertThat(l.getGespeicherterDateiname()).endsWith(".pdf");
@@ -192,15 +195,34 @@ class LohnabrechnungNachtragTest {
     void unbekannterMitarbeiterGibt404() {
         when(mitarbeiterRepository.findById(99L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> nachtrag.nachtragen(99L, 2026, 3, new BigDecimal("3000"), null))
+        assertThatThrownBy(() -> nachtrag.nachtragen(99L, 2026, 3, new BigDecimal("3000"), null, null))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
     }
 
     @Test
+    void systemMitarbeiterGibt404AusgeschiedenerMenschNicht() {
+        Mitarbeiter system = new Mitarbeiter();
+        system.setId(98L);
+        system.setVorname("Max");
+        system.setNachname("Mustermann");
+        system.setArt(MitarbeiterArt.SYSTEM);
+        when(mitarbeiterRepository.findById(98L)).thenReturn(Optional.of(system));
+        max.setAktiv(false);
+
+        assertThatThrownBy(() -> nachtrag.nachtragen(98L, 2026, 3, new BigDecimal("3000"), null, null))
+                .isInstanceOfSatisfying(ResponseStatusException.class, e -> {
+                    assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+                    assertThat(e.getReason()).isEqualTo("Mitarbeiter nicht gefunden.");
+                });
+        verify(lohnabrechnungRepository, never()).save(any());
+        assertThat(nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"), null, null)).isNotNull();
+    }
+
+    @Test
     void bruttoMussGroesserNullSein() {
         for (BigDecimal brutto : Arrays.asList(null, BigDecimal.ZERO, new BigDecimal("-1"))) {
-            assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, 3, brutto, null))
+            assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, 3, brutto, null, null))
                     .isInstanceOf(UngueltigeEingabeException.class)
                     .hasMessage("Bitte einen Bruttolohn größer als 0 eintragen.");
         }
@@ -209,7 +231,7 @@ class LohnabrechnungNachtragTest {
     @Test
     void monatMussZwischenEinsUndZwoelfLiegen() {
         for (Integer monat : Arrays.asList(null, 0, 13)) {
-            assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, monat, new BigDecimal("3000"), null))
+            assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, monat, new BigDecimal("3000"), null, null))
                     .isInstanceOf(UngueltigeEingabeException.class)
                     .hasMessage("Bitte einen Monat von 1 bis 12 wählen.");
         }
@@ -218,7 +240,7 @@ class LohnabrechnungNachtragTest {
     @Test
     void jahrMussGueltigSein() {
         for (Integer jahr : Arrays.asList(null, 1999, 10000)) {
-            assertThatThrownBy(() -> nachtrag.nachtragen(3L, jahr, 3, new BigDecimal("3000"), null))
+            assertThatThrownBy(() -> nachtrag.nachtragen(3L, jahr, 3, new BigDecimal("3000"), null, null))
                     .isInstanceOf(UngueltigeEingabeException.class)
                     .hasMessage("Bitte ein gültiges Jahr wählen.");
         }
@@ -226,17 +248,17 @@ class LohnabrechnungNachtragTest {
 
     @Test
     void zukuenftigerMonatGeht400() {
-        assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, 6, new BigDecimal("3000"), null))
+        assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, 6, new BigDecimal("3000"), null, null))
                 .isInstanceOf(UngueltigeEingabeException.class)
                 .hasMessage("Der Monat liegt in der Zukunft.");
-        assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2027, 1, new BigDecimal("3000"), null))
+        assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2027, 1, new BigDecimal("3000"), null, null))
                 .hasMessage("Der Monat liegt in der Zukunft.");
     }
 
     @Test
     void keinPdfInhaltGibt400AuchMitPdfEndung() {
         assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"),
-                datei("lohn.pdf", "<html><script>alert(1)</script>".getBytes(StandardCharsets.UTF_8))))
+                datei("lohn.pdf", "<html><script>alert(1)</script>".getBytes(StandardCharsets.UTF_8)), null))
                 .isInstanceOf(UngueltigeEingabeException.class)
                 .hasMessage("Bitte eine PDF-Datei auswählen.");
         verify(lohnabrechnungRepository, never()).save(any());
@@ -244,36 +266,36 @@ class LohnabrechnungNachtragTest {
 
     @Test
     void zuGrosseDateiGibt400() {
-        byte[] gross = new byte[10 * 1024 * 1024 + 1];
+        byte[] gross = new byte[20 * 1024 * 1024 + 1];
         System.arraycopy(PDF, 0, gross, 0, PDF.length);
 
-        assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"), datei("gross.pdf", gross)))
+        assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"), datei("gross.pdf", gross), null))
                 .isInstanceOf(UngueltigeEingabeException.class)
-                .hasMessage("Die Datei ist zu groß (höchstens 10 MB).");
+                .hasMessage("Die Datei ist zu groß (höchstens 20 MB).");
     }
 
     @Test
     void leereDateiZaehltWieKeineDatei() {
-        nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"), datei("", new byte[0]));
+        nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"), datei("", new byte[0]), null);
 
         assertThat(gespeichert().getGespeicherterDateiname()).isNull();
     }
 
     @Test
     void mehrAlsZweiNachkommastellenGeht400() {
-        assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000.555"), null))
+        assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000.555"), null, null))
                 .isInstanceOf(UngueltigeEingabeException.class)
                 .hasMessage("Bitte den Bruttolohn mit höchstens zwei Nachkommastellen eintragen.");
-        nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000.500"), null);
+        nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000.500"), null, null);
         assertThat(gespeichert().getBruttolohn()).isEqualByComparingTo("3000.50");
     }
 
     @Test
     void bruttoUeberEinerMillionGeht400() {
-        assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("1000000.01"), null))
+        assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("1000000.01"), null, null))
                 .isInstanceOf(UngueltigeEingabeException.class)
                 .hasMessage("Der Bruttolohn ist zu hoch. Bitte den Betrag prüfen.");
-        nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("1000000"), null);
+        nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("1000000"), null, null);
         assertThat(gespeichert().getBruttolohn()).isEqualByComparingTo("1000000");
     }
 
@@ -287,7 +309,7 @@ class LohnabrechnungNachtragTest {
         when(lohnabrechnungRepository.findByMitarbeiterIdAndJahrAndMonatOrderByIdDesc(3L, 2026, 3))
                 .thenReturn(List.of(ohne, mit));
 
-        assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"), null))
+        assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"), null, null))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
         verify(lohnabrechnungRepository, never()).save(any());
@@ -306,7 +328,7 @@ class LohnabrechnungNachtragTest {
         when(lohnabrechnungRepository.findByMitarbeiterIdAndJahrAndMonatOrderByIdDesc(3L, 2026, 3))
                 .thenReturn(List.of(juengste, aeltere));
 
-        LohnabrechnungDto dto = nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"), null);
+        LohnabrechnungDto dto = nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"), null, null);
 
         assertThat(gespeichert()).isSameAs(juengste);
         assertThat(dto.getId()).isEqualTo(9L);
@@ -317,7 +339,7 @@ class LohnabrechnungNachtragTest {
     void beiRollbackWirdDieAbgelegtePdfWiederGeloescht() throws Exception {
         TransactionSynchronizationManager.initSynchronization();
         try {
-            nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"), datei("lohn.pdf", PDF));
+            nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"), datei("lohn.pdf", PDF), null);
             Path abgelegt = ordner.resolve(gespeichert().getGespeicherterDateiname());
             assertThat(abgelegt).exists();
 
@@ -335,7 +357,7 @@ class LohnabrechnungNachtragTest {
     void beiCommitBleibtDiePdf() throws Exception {
         TransactionSynchronizationManager.initSynchronization();
         try {
-            nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"), datei("lohn.pdf", PDF));
+            nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"), datei("lohn.pdf", PDF), null);
             Path abgelegt = ordner.resolve(gespeichert().getGespeicherterDateiname());
 
             for (TransactionSynchronization s : TransactionSynchronizationManager.getSynchronizations()) {
@@ -352,9 +374,57 @@ class LohnabrechnungNachtragTest {
     void scheitertDasSpeichernWirdDiePdfSofortGeloescht() throws Exception {
         when(lohnabrechnungRepository.save(any(Lohnabrechnung.class))).thenThrow(new IllegalStateException("DB weg"));
 
-        assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"), datei("lohn.pdf", PDF)))
+        assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"), datei("lohn.pdf", PDF), null))
                 .isInstanceOf(IllegalStateException.class);
 
+        try (var dateien = Files.list(ordner)) {
+            assertThat(dateien).isEmpty();
+        }
+    }
+    @Test
+    void mitSeitenWirdNurDieseSeiteAbgelegt() throws Exception {
+        nachtrag.nachtragen(3L, 2026, 4, new BigDecimal("2879.80"),
+                datei("Sammel November.pdf", TestPdfs.mitSeiten(12)), "3-4");
+
+        Lohnabrechnung l = gespeichert();
+        byte[] abgelegt = Files.readAllBytes(ordner.resolve(l.getGespeicherterDateiname()));
+        assertThat(TestPdfs.seitenNummern(abgelegt)).containsExactly(3, 4);
+        assertThat(l.getOriginalDateiname()).isEqualTo("Sammel November.pdf");
+    }
+
+    @Test
+    void seitenOhneDateiWerdenIgnoriert() {
+        nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"), null, "99");
+
+        assertThat(gespeichert().getGespeicherterDateiname()).isNull();
+    }
+
+    @Test
+    void seiteAusserhalbGibt400UndNichtsWirdAbgelegt() throws Exception {
+        assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"),
+                datei("sammel.pdf", TestPdfs.mitSeiten(2)), "5"))
+                .isInstanceOf(UngueltigeEingabeException.class)
+                .hasMessage("Seite 5 gibt es in der PDF nicht. Sie hat 2 Seiten.");
+        verify(lohnabrechnungRepository, never()).save(any());
+        try (var dateien = Files.list(ordner)) {
+            assertThat(dateien).isEmpty();
+        }
+    }
+    @Test
+    void langerDateinameWirdFuerDieSpalteGekuerzt() {
+        String lang = "z".repeat(300) + ".pdf";
+
+        nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"), datei(lang, TestPdfs.mitSeiten(1)), null);
+        assertThat(gespeichert().getOriginalDateiname()).hasSize(255).endsWith(".pdf");
+    }
+
+    @Test
+    void mehrseitigePdfOhneSeitenGibt400UndNichtsWirdAbgelegt() throws Exception {
+        assertThatThrownBy(() -> nachtrag.nachtragen(3L, 2026, 3, new BigDecimal("3000"),
+                datei("sammel.pdf", TestPdfs.mitSeiten(5)), null))
+                .isInstanceOf(UngueltigeEingabeException.class)
+                .hasMessage("Die PDF hat 5 Seiten. Bitte die Seiten für Max Mustermann angeben.");
+        verify(lohnabrechnungRepository, never()).save(any());
         try (var dateien = Files.list(ordner)) {
             assertThat(dateien).isEmpty();
         }

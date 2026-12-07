@@ -53,7 +53,7 @@ describe('MitarbeiterEditor Task 8 – atomare Arbeitszeit', () => {
         alteVorschauAufloesen = null;
         fetchMock = vi.fn((url: string, init?: RequestInit) => {
             requests.push({ url, init });
-            if (url === '/api/mitarbeiter') return response([MITARBEITER]);
+            if (url.startsWith('/api/mitarbeiter/seite?')) return response({ eintraege: [MITARBEITER], gesamt: 1, seite: 0, seitenGroesse: 24 });
             if (url === '/api/abteilungen') return response([]);
             if (url.includes('/dokumente') || url.includes('/notizen') || url.includes('/lohnabrechnungen')) return response([]);
             if (url === '/api/zeitverwaltung/zeitkonten/42') {
@@ -197,7 +197,7 @@ describe('MitarbeiterEditor Task 8 – atomare Arbeitszeit', () => {
             hinweis: 'Geschäftsführung: Arbeitszeit kann optional hinterlegt werden, ist für die Zeiterfassung jedoch nicht erforderlich.',
         };
         fetchMock.mockImplementation((url: string) => {
-            if (url === '/api/mitarbeiter') return response([gf]);
+            if (url.startsWith('/api/mitarbeiter/seite?')) return response({ eintraege: [gf], gesamt: 1, seite: 0, seitenGroesse: 24 });
             if (url === '/api/zeitverwaltung/zeitkonten/43') return response(gfStatus);
             if (url === '/api/abteilungen') return response([]);
             return response([]);

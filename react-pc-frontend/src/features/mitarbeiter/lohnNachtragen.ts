@@ -1,12 +1,16 @@
 /**
- * Reine Regeln für „Lohnabrechnung nachtragen“: Vorbelegung, wählbare Monate,
+ * Reine Regeln für „Lohnabrechnung nachtragen“ und „bearbeiten“: Vorbelegung, wählbare Monate,
  * Prüfung von Bruttolohn und PDF. Ohne React, einzeln getestet.
  */
-import { parseDecimal } from '../../lib/dezimalZahl';
+import { formatBetrag, parseDecimal } from '../../lib/dezimalZahl';
 import { MONATSNAMEN } from '../../lib/datum';
 
-export const MAX_PDF_BYTES = 10 * 1024 * 1024;
+/** Sammel-PDF aller Mitarbeiter vom Steuerberater: höchstens 20 MB (gleiche Grenze wie der Server). */
+export const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const VORJAHRE = 5;
+
+/** Grund für den gesperrten Speichern-Knopf, solange die KI die PDF liest. */
+export const KI_LIEST_NOCH = 'Die KI liest die PDF noch. Bitte kurz warten.';
 
 export interface NachtragFelder {
     mitarbeiterId: string;
@@ -53,11 +57,14 @@ export function pruefeBruttolohn(entwurf: string): { ok: true; wert: number } | 
 /** Für die Schnittstelle: Punkt als Dezimalzeichen, zwei Nachkommastellen („2879.80“). */
 export const bruttolohnFuerApi = (wert: number) => wert.toFixed(2);
 
+/** Gespeicherter Betrag als Eingabe zum Bearbeiten („2.879,80“); ohne Betrag leer. */
+export const bruttolohnEntwurf = (wert: number | null) => (wert == null ? '' : formatBetrag(wert));
+
 /** Fehlermeldung zur gewählten Datei oder `null`, wenn sie passt. */
 export function pruefePdf(datei: File): string | null {
     const istPdf = datei.type === 'application/pdf' || datei.name.toLowerCase().endsWith('.pdf');
     if (!istPdf) return 'Bitte eine PDF-Datei auswählen.';
-    if (datei.size > MAX_PDF_BYTES) return 'Die PDF ist größer als 10 MB.';
+    if (datei.size > MAX_PDF_BYTES) return 'Die Datei ist zu groß (höchstens 20 MB).';
     return null;
 }
 

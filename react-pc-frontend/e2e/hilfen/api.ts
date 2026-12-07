@@ -277,3 +277,11 @@ export async function stubbeDokumentZuordnung(page: Page, dokumentId: number, zu
     await page.route(`**/api/bestellungen-uebersicht/zuordnungen/${dokumentId}`, route => json(route, zuordnungen));
     await page.route(`**/api/bestellungen-uebersicht/positionen/${dokumentId}`, route => route.fulfill({ status: 404, body: '' }));
 }
+
+/**
+ * Antwort von `GET /api/mitarbeiter/seite` (Mitarbeiter-Übersicht, 24 je Seite) für eine kleine Liste:
+ * alles auf der ersten Seite. Wer blättern will, baut die Antwort selbst.
+ */
+export function mitarbeiterSeite<T>(eintraege: T[], gesamt = eintraege.length, seite = 0) {
+    return { eintraege, gesamt, seite, seitenGroesse: 24 };
+}

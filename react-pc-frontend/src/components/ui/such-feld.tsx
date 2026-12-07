@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
-import { Input } from '../../components/ui/input';
+import { Input } from './input';
 
 /** So lange wartet die Suche nach dem letzten Tastendruck, bevor sie den Server fragt. */
 export const SUCHE_ENTPRELLT_MS = 400;

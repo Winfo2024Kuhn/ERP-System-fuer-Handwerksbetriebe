@@ -98,7 +98,8 @@ class FlywayMigrationenTest {
             Map.entry("V454__ausgangs_dokument_ersatz_fuer.sql", 502747803),
             Map.entry("V455__monats_saldo_zeitausgleich_neu_rechnen.sql", -824605899),
             Map.entry("V456__lieferant_bezahlt_einheitlich.sql", 183990484),
-            Map.entry("V457__lohnabrechnung_kein_lohn_und_von_hand.sql", 1171078234));
+            Map.entry("V457__lohnabrechnung_kein_lohn_und_von_hand.sql", 1171078234),
+            Map.entry("V458__lohnabrechnung_fassung.sql", -1756930379));
 
     private static final char BOM = 0xFEFF;
 

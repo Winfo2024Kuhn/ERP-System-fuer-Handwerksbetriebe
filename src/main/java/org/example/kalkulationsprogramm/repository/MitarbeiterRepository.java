@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.repository;
 
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -10,11 +11,22 @@ import org.springframework.stereotype.Repository;
 
 import jakarta.persistence.LockModeType;
 
+import java.util.Collection;
 import java.util.Optional;
 import java.util.List;
 
 @Repository
 public interface MitarbeiterRepository extends JpaRepository<Mitarbeiter, Long> {
+
+    /** Reihenfolge der Mitarbeiter-Übersicht: Nachname, Vorname ohne Groß-/Kleinschreibung, dann ID (stabil). */
+    String SORTIERUNG_MENSCH = "ORDER BY lower(m.nachname) ASC NULLS LAST, lower(m.vorname) ASC NULLS LAST, m.id ASC";
+
+    /** Suchbedingung der Mitarbeiter-Übersicht ({@code :muster} aus {@code LikeMuster.enthaelt}). */
+    String SUCHE_MENSCH = "AND (lower(m.vorname) LIKE :muster ESCAPE '\\' "
+            + "OR lower(m.nachname) LIKE :muster ESCAPE '\\' "
+            + "OR lower(concat(m.vorname, ' ', m.nachname)) LIKE :muster ESCAPE '\\' "
+            + "OR lower(m.email) LIKE :muster ESCAPE '\\') ";
+
     Optional<Mitarbeiter> findByLoginToken(String loginToken);
 
     /** Wie viele Mitarbeiter (auch ausgeschiedene) gehören zu dieser Abteilung? Solange es welche gibt, darf sie nicht gelöscht werden. */
@@ -30,6 +42,29 @@ public interface MitarbeiterRepository extends JpaRepository<Mitarbeiter, Long> 
 
     @Query("SELECT m FROM Mitarbeiter m WHERE m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH AND m.aktiv = true")
     List<Mitarbeiter> findAktiveMenschen();
+
+    /** IDs einer Seite der Mitarbeiter-Übersicht: dieselben Personen wie {@link #findMenschen()}, sortiert nach Nachname, Vorname. */
+    @Query(value = "SELECT m.id FROM Mitarbeiter m "
+            + "WHERE m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH " + SORTIERUNG_MENSCH,
+            countQuery = "SELECT count(m) FROM Mitarbeiter m "
+                    + "WHERE m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH")
+    Page<Long> findMenschenIds(Pageable seite);
+
+    /**
+     * Wie {@link #findMenschenIds}, aber nur Treffer, deren Vorname, Nachname, „Vorname Nachname“ oder
+     * E-Mail das Muster enthält ({@code LikeMuster.enthaelt(…)}, klein geschrieben).
+     */
+    @Query(value = "SELECT m.id FROM Mitarbeiter m "
+            + "WHERE m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH " + SUCHE_MENSCH
+            + SORTIERUNG_MENSCH,
+            countQuery = "SELECT count(m) FROM Mitarbeiter m "
+                    + "WHERE m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH " + SUCHE_MENSCH)
+    Page<Long> sucheMenschenIds(@Param("muster") String muster, Pageable seite);
+
+    /** Die Personen einer Seite samt Abteilungen und Krankenkasse in einer Abfrage (ohne Reihenfolge). */
+    @Query("SELECT DISTINCT m FROM Mitarbeiter m LEFT JOIN FETCH m.abteilungen LEFT JOIN FETCH m.krankenkasse "
+            + "WHERE m.id IN :ids")
+    List<Mitarbeiter> findMitDetailsByIdIn(@Param("ids") Collection<Long> ids);
 
     /** Heutige Kontoführung; nicht für historische Auswertungen verwenden. */
     @Query("SELECT m FROM Mitarbeiter m WHERE m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH AND m.aktiv = true AND m.fuehrtZeitkonto = true")
