@@ -14,6 +14,9 @@ import { DatePicker } from './ui/datepicker';
 import type { LieferantDokument } from '../types';
 import { ZAHLUNGSARTEN } from '../lib/zahlungsart';
 import { KI_AUS_ERKLAERUNG, useKiFunktionAktiv } from '../features/ki/useKiAktiv';
+import { istXmlDatei } from '../features/lieferanten/dokumente/erechnungRegeln';
+import { useLesefassungVorschau } from '../features/lieferanten/dokumente/useLesefassungVorschau';
+import { LesefassungVorschau } from '../features/lieferanten/dokumente/LesefassungVorschau';
 
 interface LieferantDokumentImportModalProps {
     isOpen: boolean;
@@ -100,6 +103,8 @@ export function LieferantDokumentImportModal({
     // PDF Preview State
     const [showPdfPreview, setShowPdfPreview] = useState(false);
     const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+    // XML ohne PDF: Der Server erzeugt eine Lesefassung zum Prüfen vor dem Speichern.
+    const lesefassung = useLesefassungVorschau(lieferantId, isOpen ? file : null);
 
     // Beim Öffnen alles auf Anfang setzen.
     const [warOffen, setWarOffen] = useState(false);
@@ -151,6 +156,8 @@ export function LieferantDokumentImportModal({
             } else {
                 setPdfUrl(null);
             }
+            // Die Lesefassung einer XML gleich zeigen: Ohne sie ist die Datei nicht lesbar.
+            if (istXmlDatei(selectedFile)) setShowPdfPreview(true);
 
             // Auto-advance to extract
             await extractMetadata(selectedFile);
@@ -390,6 +397,8 @@ export function LieferantDokumentImportModal({
                         </div>
                     )}
 
+                    {showPdfPreview && lesefassung.aktiv && <LesefassungVorschau stand={lesefassung} className="h-[60vh] w-1/2" />}
+
                     {/* Main Content */}
                     <div className={showPdfPreview ? "w-1/2 overflow-y-auto max-h-[60vh]" : ""}>
 
@@ -466,7 +475,7 @@ export function LieferantDokumentImportModal({
                                         <Button variant="ghost" size="sm" onClick={() => setStep('upload')}>
                                             Ändern
                                         </Button>
-                                        {pdfUrl && (
+                                        {(pdfUrl || lesefassung.aktiv) && (
                                             <Button
                                                 variant="ghost"
                                                 size="sm"

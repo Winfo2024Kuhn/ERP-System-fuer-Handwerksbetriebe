@@ -59,7 +59,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(LieferantenController.class)
 // Echter BildVorschauService statt Mock: Die Vorschau-Tests unten pruefen die
 // tatsaechlich erzeugten Bilddaten – mit einem Mock wuerden sie nichts messen.
-@Import(BildVorschauService.class)
+// Echte ERechnungBelegDateien: die Import-Tests pruefen, welche Dateien wirklich entstehen.
+@Import({ BildVorschauService.class, org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien.class })
 @AutoConfigureMockMvc(addFilters = false)
 class LieferantenControllerTest {
 
@@ -116,6 +117,8 @@ class LieferantenControllerTest {
   private LieferantDokumentDateiService dokumentDateiService;
   @MockitoBean
   private LieferantDateiablage dateiablage;
+  @MockitoBean
+  private org.example.kalkulationsprogramm.service.erechnung.ERechnungLesefassung lesefassung;
 
   /** Echte Dateisuche hinter dem Mock; die Ordner liegen unter {@code uploadDir} wie im Standard-Setup. */
   private void dateisucheUnter(Path uploadDir) {
@@ -129,6 +132,10 @@ class LieferantenControllerTest {
   void alleDokumenttypenSichtbar() {
     when(lieferantDokumentZugriffService.sichtbareTypen(any(), any()))
         .thenReturn(Optional.of(java.util.EnumSet.allOf(org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.class)));
+    // Die echte Pruefung (Typ + Lieferant) hinter dem Mock, gespeist aus dem gemockten Dokument-Service.
+    var echt = new org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService(null, lieferantDokumentService);
+    when(lieferantDokumentZugriffService.sichtbaresDokument(any(), any(), any())).thenAnswer(aufruf ->
+        echt.sichtbaresDokument(aufruf.getArgument(0), aufruf.getArgument(1), aufruf.getArgument(2)));
   }
 
   @Test
@@ -722,6 +729,156 @@ class LieferantenControllerTest {
   }
 
   @Test
+  @DisplayName("Dokument-Import einer XML-E-Rechnung: XML bleibt Original, Anzeige ist die Lesefassung, Daten gelten als XML")
+  void dokumentImportXmlErzeugtLesefassung() throws Exception {
+    when(lieferantenRepository.findById(TEST_LIEFERANT_ID)).thenReturn(Optional.of(lieferant(TEST_LIEFERANT_ID)));
+    when(lieferantDokumentRepository.save(any())).thenAnswer(aufruf -> aufruf.getArgument(0));
+    when(lieferantGeschaeftsdokumentRepository.saveAndFlush(any())).thenAnswer(aufruf -> aufruf.getArgument(0));
+    when(lesefassung.erzeuge(any(Path.class))).thenReturn("%PDF-1.7 Lesefassung".getBytes());
+    var datei = new MockMultipartFile("datei", "../../etc/xrechnung.xml", "text/xml",
+        "<Invoice>Musterlieferant GmbH</Invoice>".getBytes());
+    var metadata = new MockMultipartFile("metadata", "", MediaType.APPLICATION_JSON_VALUE,
+        "{\"dokumentTyp\":\"RECHNUNG\",\"dokumentNummer\":\"RE-2026-0814\"}".getBytes());
+
+    mockMvc.perform(multipart("/api/lieferanten/" + TEST_LIEFERANT_ID + "/dokumente/import").file(datei).file(metadata))
+        .andExpect(status().isOk());
+
+    var gespeichert = ArgumentCaptor.forClass(LieferantDokument.class);
+    verify(lieferantDokumentRepository, org.mockito.Mockito.atLeastOnce()).save(gespeichert.capture());
+    LieferantDokument dokument = gespeichert.getValue();
+    org.assertj.core.api.Assertions.assertThat(dokument.isLesefassung()).isTrue();
+    org.assertj.core.api.Assertions.assertThat(dokument.getOriginalDateiname()).isEqualTo("xrechnung.pdf");
+    org.assertj.core.api.Assertions.assertThat(
+        lieferantOrdner(TEST_LIEFERANT_ID).resolve(dokument.getGespeicherterDateiname()))
+        .hasContent("%PDF-1.7 Lesefassung");
+    org.assertj.core.api.Assertions.assertThat(
+        lieferantOrdner(TEST_LIEFERANT_ID).resolve(dokument.getOriginalXmlDateiname()))
+        .hasContent("<Invoice>Musterlieferant GmbH</Invoice>");
+    var daten = ArgumentCaptor.forClass(org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument.class);
+    verify(lieferantGeschaeftsdokumentRepository).saveAndFlush(daten.capture());
+    org.assertj.core.api.Assertions.assertThat(daten.getValue().getDatenquelle()).isEqualTo("XML");
+    org.assertj.core.api.Assertions.assertThat(daten.getValue().getVerifiziert()).isTrue();
+  }
+
+  @Test
+  @DisplayName("Dokument-Import XML, Umwandlung scheitert: Beleg entsteht trotzdem mit der XML als Datei")
+  void dokumentImportXmlOhneLesefassung() throws Exception {
+    when(lieferantenRepository.findById(TEST_LIEFERANT_ID)).thenReturn(Optional.of(lieferant(TEST_LIEFERANT_ID)));
+    when(lieferantDokumentRepository.save(any())).thenAnswer(aufruf -> aufruf.getArgument(0));
+    when(lieferantGeschaeftsdokumentRepository.saveAndFlush(any())).thenAnswer(aufruf -> aufruf.getArgument(0));
+    when(lesefassung.erzeuge(any(Path.class))).thenThrow(new IllegalStateException("FOP"));
+    var datei = new MockMultipartFile("datei", "xrechnung.xml", "text/xml", "<Invoice/>".getBytes());
+    var metadata = new MockMultipartFile("metadata", "", MediaType.APPLICATION_JSON_VALUE,
+        "{\"dokumentTyp\":\"RECHNUNG\"}".getBytes());
+
+    mockMvc.perform(multipart("/api/lieferanten/" + TEST_LIEFERANT_ID + "/dokumente/import").file(datei).file(metadata))
+        .andExpect(status().isOk());
+
+    var gespeichert = ArgumentCaptor.forClass(LieferantDokument.class);
+    verify(lieferantDokumentRepository, org.mockito.Mockito.atLeastOnce()).save(gespeichert.capture());
+    LieferantDokument dokument = gespeichert.getValue();
+    org.assertj.core.api.Assertions.assertThat(dokument.isLesefassung()).isFalse();
+    org.assertj.core.api.Assertions.assertThat(dokument.getGespeicherterDateiname()).endsWith("_xrechnung.xml");
+    org.assertj.core.api.Assertions.assertThat(dokument.getOriginalXmlDateiname())
+        .isEqualTo(dokument.getGespeicherterDateiname());
+    // Nicht als E-Rechnung lesbar: die Daten gelten nicht als "aus der XML" und nicht als geprueft.
+    var daten = ArgumentCaptor.forClass(org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument.class);
+    verify(lieferantGeschaeftsdokumentRepository).saveAndFlush(daten.capture());
+    org.assertj.core.api.Assertions.assertThat(daten.getValue().getDatenquelle()).isNotEqualTo("XML");
+    org.assertj.core.api.Assertions.assertThat(daten.getValue().getVerifiziert()).isNotEqualTo(Boolean.TRUE);
+  }
+
+  @Test
+  @DisplayName("Dokument-Import: Fehler nach dem Speichern verlaesst die Methode als Ausnahme (Rollback) - Dateien raeumt der Rollback weg, nicht der Controller")
+  void dokumentImportFehlerRolltZurueck() throws Exception {
+    when(lieferantenRepository.findById(TEST_LIEFERANT_ID)).thenReturn(Optional.of(lieferant(TEST_LIEFERANT_ID)));
+    when(lieferantDokumentRepository.save(any())).thenAnswer(aufruf -> aufruf.getArgument(0));
+    when(lieferantGeschaeftsdokumentRepository.saveAndFlush(any())).thenThrow(new IllegalStateException("Datenbank"));
+    var datei = new MockMultipartFile("datei", "Rechnung.pdf", "application/pdf", "%PDF-1.4 Muster".getBytes());
+    var metadata = new MockMultipartFile("metadata", "", MediaType.APPLICATION_JSON_VALUE,
+        "{\"dokumentTyp\":\"RECHNUNG\",\"dokumentNummer\":\"RE-1\"}".getBytes());
+
+    org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
+    try {
+      var ergebnis = mockMvc.perform(multipart("/api/lieferanten/" + TEST_LIEFERANT_ID + "/dokumente/import").file(datei).file(metadata))
+          .andExpect(status().isInternalServerError())
+          .andReturn();
+      // Die Ausnahme verlaesst die @Transactional-Methode: Spring rollt zurueck, die Dokument-Zeile bleibt nicht stehen.
+      org.assertj.core.api.Assertions.assertThat(ergebnis.getResolvedException())
+          .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+      org.assertj.core.api.Assertions.assertThat(ergebnis.getResponse().getContentAsString()).doesNotContain("Datenbank");
+      try (var dateien = java.nio.file.Files.list(lieferantOrdner(TEST_LIEFERANT_ID))) {
+        org.assertj.core.api.Assertions.assertThat(dateien).as("bis zum Rollback liegt die Datei da").hasSize(1);
+      }
+      org.springframework.transaction.support.TransactionSynchronizationUtils.invokeAfterCompletion(
+          org.springframework.transaction.support.TransactionSynchronizationManager.getSynchronizations(),
+          org.springframework.transaction.support.TransactionSynchronization.STATUS_ROLLED_BACK);
+    } finally {
+      org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization();
+    }
+
+    try (var dateien = java.nio.file.Files.list(lieferantOrdner(TEST_LIEFERANT_ID))) {
+      org.assertj.core.api.Assertions.assertThat(dateien).isEmpty();
+    }
+  }
+
+  @Test
+  @DisplayName("PDF kommt spaeter von Hand: ersetzt die Lesefassung des vorhandenen Belegs statt 409")
+  void dokumentImportPdfErsetztLesefassung() throws Exception {
+    var lieferant = lieferant(TEST_LIEFERANT_ID);
+    when(lieferantenRepository.findById(TEST_LIEFERANT_ID)).thenReturn(Optional.of(lieferant));
+    var beleg = new LieferantDokument();
+    beleg.setId(77L);
+    beleg.setLieferant(lieferant);
+    beleg.setTyp(org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.RECHNUNG);
+    beleg.setGespeicherterDateiname("uuid_xrechnung.pdf");
+    beleg.setOriginalXmlDateiname("uuid_xrechnung.xml");
+    beleg.setLesefassung(true);
+    var daten = new org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument();
+    daten.setDokument(beleg);
+    daten.setDokumentNummer("RE-2026-0814");
+    daten.setDatenquelle("XML");
+    java.nio.file.Files.createDirectories(lieferantOrdner(TEST_LIEFERANT_ID));
+    java.nio.file.Files.writeString(lieferantOrdner(TEST_LIEFERANT_ID).resolve("uuid_xrechnung.pdf"), "%PDF-1.7 Lesefassung");
+    java.nio.file.Files.writeString(lieferantOrdner(TEST_LIEFERANT_ID).resolve("uuid_xrechnung.xml"), "<Invoice/>");
+    when(lieferantGeschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(TEST_LIEFERANT_ID, "RE-2026-0814"))
+        .thenReturn(true);
+    when(lieferantGeschaeftsdokumentRepository.findByLieferantIdAndDokumentNummer(TEST_LIEFERANT_ID, "RE-2026-0814"))
+        .thenReturn(java.util.List.of(daten));
+    when(lieferantDokumentRepository.save(any())).thenAnswer(aufruf -> aufruf.getArgument(0));
+    var datei = new MockMultipartFile("datei", "Rechnung.pdf", "application/pdf", "%PDF-1.4 vom Lieferanten".getBytes());
+    var metadata = new MockMultipartFile("metadata", "", MediaType.APPLICATION_JSON_VALUE,
+        "{\"dokumentTyp\":\"RECHNUNG\",\"dokumentNummer\":\"RE-2026-0814\"}".getBytes());
+
+    mockMvc.perform(multipart("/api/lieferanten/" + TEST_LIEFERANT_ID + "/dokumente/import").file(datei).file(metadata))
+        .andExpect(status().isOk());
+
+    org.assertj.core.api.Assertions.assertThat(beleg.isLesefassung()).isFalse();
+    org.assertj.core.api.Assertions.assertThat(beleg.getOriginalDateiname()).isEqualTo("Rechnung.pdf");
+    org.assertj.core.api.Assertions.assertThat(
+        lieferantOrdner(TEST_LIEFERANT_ID).resolve(beleg.getGespeicherterDateiname())).hasContent("%PDF-1.4 vom Lieferanten");
+    org.assertj.core.api.Assertions.assertThat(lieferantOrdner(TEST_LIEFERANT_ID).resolve("uuid_xrechnung.xml")).exists();
+    org.assertj.core.api.Assertions.assertThat(daten.getDatenquelle()).isEqualTo("XML");
+    verify(lieferantGeschaeftsdokumentRepository, org.mockito.Mockito.never()).saveAndFlush(any());
+  }
+
+  @Test
+  @DisplayName("Gleiche Nummer und der Beleg hat schon ein PDF: weiterhin 409, nichts gespeichert")
+  void dokumentImportDuplikatBleibt409() throws Exception {
+    when(lieferantenRepository.findById(TEST_LIEFERANT_ID)).thenReturn(Optional.of(lieferant(TEST_LIEFERANT_ID)));
+    when(lieferantGeschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(TEST_LIEFERANT_ID, "RE-2026-0814"))
+        .thenReturn(true);
+    var datei = new MockMultipartFile("datei", "Rechnung.pdf", "application/pdf", "%PDF-1.4 Muster".getBytes());
+    var metadata = new MockMultipartFile("metadata", "", MediaType.APPLICATION_JSON_VALUE,
+        "{\"dokumentTyp\":\"RECHNUNG\",\"dokumentNummer\":\"RE-2026-0814\"}".getBytes());
+
+    mockMvc.perform(multipart("/api/lieferanten/" + TEST_LIEFERANT_ID + "/dokumente/import").file(datei).file(metadata))
+        .andExpect(status().isConflict());
+
+    org.assertj.core.api.Assertions.assertThat(lieferantOrdner(TEST_LIEFERANT_ID)).doesNotExist();
+  }
+
+  @Test
   @DisplayName("Dokument-Import fuer unbekannten Lieferanten: 404, nichts gespeichert")
   void dokumentImportUnbekannterLieferant() throws Exception {
     when(lieferantenRepository.findById(any())).thenReturn(Optional.empty());
@@ -823,6 +980,93 @@ class LieferantenControllerTest {
       mockMvc.perform(get("/api/lieferanten/5/dokumente/positionssuche").principal(angemeldet()))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$").isEmpty());
+    }
+  }
+
+  private LieferantDokument pdfBelegOhneXml(String originalXml) throws Exception {
+    var lieferant = lieferant(TEST_LIEFERANT_ID);
+    when(lieferantenRepository.findById(TEST_LIEFERANT_ID)).thenReturn(Optional.of(lieferant));
+    var beleg = new LieferantDokument();
+    beleg.setId(78L);
+    beleg.setLieferant(lieferant);
+    beleg.setTyp(org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.RECHNUNG);
+    beleg.setOriginalDateiname("Rechnung.pdf");
+    beleg.setGespeicherterDateiname("uuid_Rechnung.pdf");
+    beleg.setOriginalXmlDateiname(originalXml);
+    var daten = new org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument();
+    daten.setDokument(beleg);
+    daten.setDokumentNummer("RE-2026-0814");
+    daten.setDatenquelle("AI");
+    daten.setBetragBrutto(new java.math.BigDecimal("111.11"));
+    beleg.setGeschaeftsdaten(daten);
+    java.nio.file.Files.createDirectories(lieferantOrdner(TEST_LIEFERANT_ID));
+    when(lieferantGeschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(TEST_LIEFERANT_ID, "RE-2026-0814"))
+        .thenReturn(true);
+    org.mockito.Mockito.lenient().when(lieferantGeschaeftsdokumentRepository
+        .findByLieferantIdAndDokumentNummer(TEST_LIEFERANT_ID, "RE-2026-0814")).thenReturn(java.util.List.of(daten));
+    org.mockito.Mockito.lenient().when(lieferantDokumentRepository.save(any())).thenAnswer(aufruf -> aufruf.getArgument(0));
+    return beleg;
+  }
+
+  private static MockMultipartFile importMetadaten(String nummer) {
+    return new MockMultipartFile("metadata", "", MediaType.APPLICATION_JSON_VALUE,
+        ("{\"dokumentTyp\":\"RECHNUNG\",\"dokumentNummer\":\"" + nummer + "\",\"betragBrutto\":357.00}").getBytes());
+  }
+
+  private static MockMultipartFile musterXml() throws Exception {
+    return new MockMultipartFile("datei", "xrechnung.xml", "application/xml",
+        java.nio.file.Files.readAllBytes(Path.of("src/test/resources/erechnung/xrechnung-cii.xml")));
+  }
+
+  @Test
+  @DisplayName("Erst PDF, spaeter XML von Hand: die XML wird am vorhandenen Beleg vermerkt (200), Daten und PDF bleiben")
+  void dokumentImportSpaetereXmlWirdVermerkt() throws Exception {
+    var beleg = pdfBelegOhneXml(null);
+
+    mockMvc.perform(multipart("/api/lieferanten/" + TEST_LIEFERANT_ID + "/dokumente/import")
+            .file(musterXml()).file(importMetadaten("RE-2026-0814")))
+        .andExpect(status().isOk());
+
+    org.assertj.core.api.Assertions.assertThat(beleg.getOriginalXmlDateiname()).endsWith("xrechnung.xml");
+    org.assertj.core.api.Assertions.assertThat(lieferantOrdner(TEST_LIEFERANT_ID).resolve(beleg.getOriginalXmlDateiname()))
+        .hasSameBinaryContentAs(Path.of("src/test/resources/erechnung/xrechnung-cii.xml"));
+    org.assertj.core.api.Assertions.assertThat(beleg.getGespeicherterDateiname()).isEqualTo("uuid_Rechnung.pdf");
+    org.assertj.core.api.Assertions.assertThat(beleg.isLesefassung()).isFalse();
+    org.assertj.core.api.Assertions.assertThat(beleg.getGeschaeftsdaten().getBetragBrutto()).isEqualByComparingTo("111.11");
+    org.assertj.core.api.Assertions.assertThat(beleg.getGeschaeftsdaten().getDatenquelle()).isEqualTo("AI");
+    verify(lieferantGeschaeftsdokumentRepository, org.mockito.Mockito.never()).saveAndFlush(any());
+    verify(lesefassung, org.mockito.Mockito.never()).erzeuge(any(Path.class));
+  }
+
+  @Test
+  @DisplayName("XML von Hand zu einem Beleg, der schon eine XML hat: weiterhin 409, nichts gespeichert")
+  void dokumentImportZweiteXmlBleibt409() throws Exception {
+    var beleg = pdfBelegOhneXml("uuid_erste.xml");
+
+    mockMvc.perform(multipart("/api/lieferanten/" + TEST_LIEFERANT_ID + "/dokumente/import")
+            .file(musterXml()).file(importMetadaten("RE-2026-0814")))
+        .andExpect(status().isConflict());
+
+    org.assertj.core.api.Assertions.assertThat(beleg.getOriginalXmlDateiname()).isEqualTo("uuid_erste.xml");
+    try (var dateien = java.nio.file.Files.list(lieferantOrdner(TEST_LIEFERANT_ID))) {
+      org.assertj.core.api.Assertions.assertThat(dateien).isEmpty();
+    }
+  }
+
+  @Test
+  @DisplayName("XML von Hand, deren Rechnungsnummer nicht zur angegebenen passt: 409, nichts wird vermerkt oder gespeichert")
+  void dokumentImportFremdeXmlWirdNichtVermerkt() throws Exception {
+    var beleg = pdfBelegOhneXml(null);
+    var fremd = new MockMultipartFile("datei", "andere.xml", "application/xml",
+        java.nio.file.Files.readAllBytes(Path.of("src/test/resources/erechnung/xrechnung-ubl.xml")));
+
+    mockMvc.perform(multipart("/api/lieferanten/" + TEST_LIEFERANT_ID + "/dokumente/import")
+            .file(fremd).file(importMetadaten("RE-2026-0814")))
+        .andExpect(status().isConflict());
+
+    org.assertj.core.api.Assertions.assertThat(beleg.getOriginalXmlDateiname()).isNull();
+    try (var dateien = java.nio.file.Files.list(lieferantOrdner(TEST_LIEFERANT_ID))) {
+      org.assertj.core.api.Assertions.assertThat(dateien).isEmpty();
     }
   }
 }

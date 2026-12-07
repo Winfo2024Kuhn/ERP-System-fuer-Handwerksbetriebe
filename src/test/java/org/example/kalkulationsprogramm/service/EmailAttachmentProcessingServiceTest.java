@@ -41,6 +41,8 @@ class EmailAttachmentProcessingServiceTest {
     @Mock private LieferantVorauskasseAutoAssigner vorauskasseAutoAssigner;
     @Mock private BelegZuordnungService belegZuordnungService;
     @Mock private LieferantDokumentPositionService positionService;
+    @Mock private org.example.kalkulationsprogramm.service.erechnung.ERechnungLesefassung lesefassung;
+    @Mock private org.example.kalkulationsprogramm.service.erechnung.ERechnungNachlauf eRechnungNachlauf;
 
     @TempDir
     Path tempDir;
@@ -53,7 +55,11 @@ class EmailAttachmentProcessingServiceTest {
                 emailRepository, emailAttachmentRepository, lieferantDokumentRepository,
                 lieferantenRepository, lieferantGeschaeftsdokumentRepository, dokumentAnalyseService,
                 standardKostenstelleAutoAssigner, vorauskasseAutoAssigner, belegZuordnungService,
-                positionService);
+                positionService,
+                new org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien(lesefassung,
+                        new LieferantDateiablage(tempDir.resolve("uploads").toString()),
+                        lieferantGeschaeftsdokumentRepository),
+                eRechnungNachlauf);
         ReflectionTestUtils.setField(service, "attachmentDir", tempDir.toString());
     }
 
@@ -624,178 +630,12 @@ class EmailAttachmentProcessingServiceTest {
     @Nested
     class BackfillXmlAufPdf {
 
+        /** Die Regeln des Nachlaufs prüft {@code ERechnungNachlaufTest}; hier nur die Übergabe. */
         @Test
-        void stelltXmlDokumentAufPdfDerselbenMailUm() throws IOException {
-            Lieferanten lieferant = erstelleLieferant(10L);
-            Email email = erstelleEmailMitLieferant(1L, lieferant);
+        void reichtAnDenNachlaufWeiter() {
+            when(eRechnungNachlauf.stelleAltbestandUm(any())).thenReturn(4);
 
-            EmailAttachment pdfAtt = new EmailAttachment();
-            pdfAtt.setId(1L);
-            pdfAtt.setOriginalFilename("ReNr. 2026-0814.pdf");
-            pdfAtt.setStoredFilename("uuid_pdf.pdf");
-            pdfAtt.setInlineAttachment(false);
-            pdfAtt.setEmail(email);
-            // PDF muss physisch existieren, sonst gilt sie nicht als Backfill-Kandidat
-            Files.write(tempDir.resolve(pdfAtt.getStoredFilename()), new byte[]{0x25, 0x50, 0x44, 0x46});
-
-            EmailAttachment xmlAtt = new EmailAttachment();
-            xmlAtt.setId(2L);
-            xmlAtt.setOriginalFilename("Rechnung2026-0814.xml");
-            xmlAtt.setStoredFilename("uuid_xml.xml");
-            xmlAtt.setInlineAttachment(false);
-            xmlAtt.setEmail(email);
-
-            email.getAttachments().add(pdfAtt);
-            email.getAttachments().add(xmlAtt);
-
-            // Bestehendes (falsch importiertes) Dokument zeigt auf die XML
-            LieferantGeschaeftsdokument gd = new LieferantGeschaeftsdokument();
-            gd.setDokumentNummer("2026-0814");
-            LieferantDokument doc = new LieferantDokument();
-            doc.setId(100L);
-            doc.setLieferant(lieferant);
-            doc.setOriginalDateiname("Rechnung2026-0814.xml");
-            doc.setGespeicherterDateiname("uuid_xml.xml");
-            doc.setGeschaeftsdaten(gd);
-            xmlAtt.setLieferantDokument(doc);
-
-            when(lieferantDokumentRepository.findMitXmlAnzeigedatei()).thenReturn(List.of(doc));
-            when(emailAttachmentRepository.findByLieferantDokumentId(100L)).thenReturn(List.of(xmlAtt));
-
-            int result = service.backfillXmlDokumenteAufPdf();
-
-            assertThat(result).isEqualTo(1);
-            // Dokument referenziert jetzt die PDF
-            assertThat(doc.getGespeicherterDateiname()).isEqualTo("uuid_pdf.pdf");
-            assertThat(doc.getOriginalDateiname()).isEqualTo("ReNr. 2026-0814.pdf");
-            verify(lieferantDokumentRepository).save(doc);
-            // PDF-Attachment wurde nachträglich verknüpft
-            assertThat(pdfAtt.getLieferantDokument()).isEqualTo(doc);
-            assertThat(pdfAtt.getAiProcessed()).isTrue();
-        }
-
-        @Test
-        void laesstDokumentUnberuehrtWennKeinePdfInMail() {
-            Lieferanten lieferant = erstelleLieferant(10L);
-            Email email = erstelleEmailMitLieferant(1L, lieferant);
-
-            EmailAttachment xmlAtt = new EmailAttachment();
-            xmlAtt.setId(2L);
-            xmlAtt.setOriginalFilename("Rechnung.xml");
-            xmlAtt.setStoredFilename("uuid_xml.xml");
-            xmlAtt.setInlineAttachment(false);
-            xmlAtt.setEmail(email);
-            email.getAttachments().add(xmlAtt);
-
-            LieferantGeschaeftsdokument gd = new LieferantGeschaeftsdokument();
-            gd.setDokumentNummer("RE-1");
-            LieferantDokument doc = new LieferantDokument();
-            doc.setId(100L);
-            doc.setGespeicherterDateiname("uuid_xml.xml");
-            doc.setGeschaeftsdaten(gd);
-            xmlAtt.setLieferantDokument(doc);
-
-            when(lieferantDokumentRepository.findMitXmlAnzeigedatei()).thenReturn(List.of(doc));
-            when(emailAttachmentRepository.findByLieferantDokumentId(100L)).thenReturn(List.of(xmlAtt));
-
-            int result = service.backfillXmlDokumenteAufPdf();
-
-            assertThat(result).isEqualTo(0);
-            assertThat(doc.getGespeicherterDateiname()).isEqualTo("uuid_xml.xml"); // unverändert
-            verify(lieferantDokumentRepository, never()).save(any(LieferantDokument.class));
-        }
-
-        /**
-         * Sicherheit: Eine PDF, die bereits zu einem ANDEREN Dokument gehört, darf
-         * der Backfill nicht "hijacken". Das XML-Dokument bleibt unverändert.
-         */
-        @Test
-        void hijacktKeinePdfDieBereitsEinemAnderenDokumentGehoert() {
-            Lieferanten lieferant = erstelleLieferant(10L);
-            Email email = erstelleEmailMitLieferant(1L, lieferant);
-
-            EmailAttachment pdfAtt = new EmailAttachment();
-            pdfAtt.setId(1L);
-            pdfAtt.setOriginalFilename("ReNr. 2026-0814.pdf");
-            pdfAtt.setStoredFilename("uuid_pdf.pdf");
-            pdfAtt.setInlineAttachment(false);
-            pdfAtt.setEmail(email);
-
-            EmailAttachment xmlAtt = new EmailAttachment();
-            xmlAtt.setId(2L);
-            xmlAtt.setOriginalFilename("Rechnung2026-0814.xml");
-            xmlAtt.setStoredFilename("uuid_xml.xml");
-            xmlAtt.setInlineAttachment(false);
-            xmlAtt.setEmail(email);
-
-            email.getAttachments().add(pdfAtt);
-            email.getAttachments().add(xmlAtt);
-
-            // PDF gehört bereits einem ANDEREN Dokument (id 200)
-            LieferantDokument fremdesDoc = new LieferantDokument();
-            fremdesDoc.setId(200L);
-            pdfAtt.setLieferantDokument(fremdesDoc);
-
-            LieferantGeschaeftsdokument gd = new LieferantGeschaeftsdokument();
-            gd.setDokumentNummer("2026-0814");
-            LieferantDokument doc = new LieferantDokument();
-            doc.setId(100L);
-            doc.setGespeicherterDateiname("uuid_xml.xml");
-            doc.setGeschaeftsdaten(gd);
-            xmlAtt.setLieferantDokument(doc);
-
-            when(lieferantDokumentRepository.findMitXmlAnzeigedatei()).thenReturn(List.of(doc));
-            when(emailAttachmentRepository.findByLieferantDokumentId(100L)).thenReturn(List.of(xmlAtt));
-
-            int result = service.backfillXmlDokumenteAufPdf();
-
-            assertThat(result).isEqualTo(0);
-            assertThat(doc.getGespeicherterDateiname()).isEqualTo("uuid_xml.xml"); // unverändert
-            verify(lieferantDokumentRepository, never()).save(any(LieferantDokument.class));
-        }
-
-        /**
-         * Robustheit: Existiert die PDF-Datei nicht auf der Platte, darf der Backfill
-         * ein noch anzeigbares XML-Dokument NICHT auf die fehlende PDF umbiegen.
-         */
-        @Test
-        void laesstDokumentUnberuehrtWennPdfDateiFehlt() {
-            Lieferanten lieferant = erstelleLieferant(10L);
-            Email email = erstelleEmailMitLieferant(1L, lieferant);
-
-            EmailAttachment pdfAtt = new EmailAttachment();
-            pdfAtt.setId(1L);
-            pdfAtt.setOriginalFilename("ReNr. 2026-0814.pdf");
-            pdfAtt.setStoredFilename("uuid_pdf_fehlt.pdf"); // Datei wird NICHT angelegt
-            pdfAtt.setInlineAttachment(false);
-            pdfAtt.setEmail(email);
-
-            EmailAttachment xmlAtt = new EmailAttachment();
-            xmlAtt.setId(2L);
-            xmlAtt.setOriginalFilename("Rechnung2026-0814.xml");
-            xmlAtt.setStoredFilename("uuid_xml.xml");
-            xmlAtt.setInlineAttachment(false);
-            xmlAtt.setEmail(email);
-
-            email.getAttachments().add(pdfAtt);
-            email.getAttachments().add(xmlAtt);
-
-            LieferantGeschaeftsdokument gd = new LieferantGeschaeftsdokument();
-            gd.setDokumentNummer("2026-0814");
-            LieferantDokument doc = new LieferantDokument();
-            doc.setId(100L);
-            doc.setGespeicherterDateiname("uuid_xml.xml");
-            doc.setGeschaeftsdaten(gd);
-            xmlAtt.setLieferantDokument(doc);
-
-            when(lieferantDokumentRepository.findMitXmlAnzeigedatei()).thenReturn(List.of(doc));
-            when(emailAttachmentRepository.findByLieferantDokumentId(100L)).thenReturn(List.of(xmlAtt));
-
-            int result = service.backfillXmlDokumenteAufPdf();
-
-            assertThat(result).isEqualTo(0);
-            assertThat(doc.getGespeicherterDateiname()).isEqualTo("uuid_xml.xml"); // unverändert
-            verify(lieferantDokumentRepository, never()).save(any(LieferantDokument.class));
+            assertThat(service.backfillXmlDokumenteAufPdf()).isEqualTo(4);
         }
     }
 

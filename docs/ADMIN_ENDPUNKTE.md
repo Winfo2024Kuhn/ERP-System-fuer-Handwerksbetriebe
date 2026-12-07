@@ -99,9 +99,12 @@ Wiederholbar.
 await fetch('/api/emails/admin/backfill-attachment-filenames',{method:'POST',headers:{'X-XSRF-TOKEN':document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1]}}).then(r=>r.json())
 ```
 
-### Lieferanten-Dokumente: XML durch PDF ersetzen (nur Admin)
-Dokumente, die wegen eines alten Fehlers die XML statt der PDF anzeigen,
-bekommen die PDF aus derselben Mail. Wiederholbar.
+### Lieferanten-Dokumente: E-Rechnungen nachziehen (nur Admin)
+Belege, die noch die XML statt eines PDFs anzeigen, bekommen die PDF aus derselben Mail –
+oder, wenn es keine gibt, eine Lesefassung (aus der XML erzeugtes PDF). Bei alten
+PDF+XML-Paaren wird die XML als Original vermerkt, damit sie sich herunterladen lässt.
+Läuft in Blöcken von 50, ändert keine Geschäftsdaten, liest nichts neu aus (keine KI) und ist
+beliebig oft wiederholbar. Die Antwort nennt, wie viele Belege jetzt ein PDF zeigen.
 ```js
 await fetch('/api/emails/admin/backfill-xml-to-pdf',{method:'POST',headers:{'X-XSRF-TOKEN':document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1]}}).then(r=>r.json())
 ```

@@ -44,6 +44,22 @@ public interface EmailAttachmentRepository extends JpaRepository<EmailAttachment
   List<EmailAttachment> findByLieferantDokumentId(Long lieferantDokumentId);
 
   /**
+   * IDs der XML-Anhänge, die an einem Lieferanten-Dokument hängen, bei dem die Original-XML noch
+   * nicht vermerkt ist – aufsteigend ab {@code nachId}, blockweise. Für den Nachlauf über alte
+   * PDF+XML-Paare ({@code service/erechnung/ERechnungNachlauf}).
+   */
+  @Query("""
+      SELECT a.id FROM EmailAttachment a
+      WHERE a.id > :nachId
+        AND a.lieferantDokument IS NOT NULL
+        AND a.lieferantDokument.originalXmlDateiname IS NULL
+        AND LOWER(a.originalFilename) LIKE '%.xml'
+      ORDER BY a.id
+      """)
+  List<Long> findIdsXmlAnhaengeOhneVermerk(@Param("nachId") Long nachId,
+      org.springframework.data.domain.Pageable block);
+
+  /**
    * Schon verarbeitete Anhänge eines Lieferanten mit genau dieser Dateigröße – Kandidaten
    * für „derselbe Inhalt kam schon einmal“ (z. B. die Widerrufsbelehrung in jeder Mail).
    * Ob der Inhalt wirklich gleich ist, prüft der Aufrufer Byte für Byte.

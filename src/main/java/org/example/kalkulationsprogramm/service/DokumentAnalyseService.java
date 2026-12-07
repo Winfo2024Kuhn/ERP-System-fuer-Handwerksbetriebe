@@ -799,7 +799,12 @@ public class DokumentAnalyseService {
                 return null;
             }
 
-            String dokumentNummer = extractXmlValue(xmlContent, "ID", "InvoiceNumber", "ram:ID");
+            // Wie beim Speichern: gezielt lesen – in CII ist die erste "ID" die Profilkennung.
+            String dokumentNummer = org.example.kalkulationsprogramm.service.erechnung.AnhangPaarung
+                    .rechnungsnummerAusInhalt(xmlContent);
+            if (dokumentNummer == null) {
+                dokumentNummer = extractXmlValue(xmlContent, "ID", "InvoiceNumber", "ram:ID");
+            }
             java.math.BigDecimal betragBrutto = null;
             String betragStr = extractXmlValue(xmlContent, "GrandTotalAmount", "PayableAmount", "ram:GrandTotalAmount");
             if (betragStr != null) {
@@ -826,11 +831,16 @@ public class DokumentAnalyseService {
                 return null;
             }
 
+            var skonto = org.example.kalkulationsprogramm.service.erechnung.ERechnungSkonto.ausXml(xmlContent);
             return org.example.kalkulationsprogramm.dto.LieferantDokumentDto.AnalyzeResponse.builder()
                     .dokumentTyp(LieferantDokumentTyp.RECHNUNG)
                     .dokumentNummer(dokumentNummer)
                     .dokumentDatum(dokumentDatum)
                     .betragBrutto(betragBrutto)
+                    .skontoTage(skonto.map(org.example.kalkulationsprogramm.service.erechnung.ERechnungSkonto::tage)
+                            .orElse(null))
+                    .skontoProzent(skonto
+                            .map(org.example.kalkulationsprogramm.service.erechnung.ERechnungSkonto::prozent).orElse(null))
                     .aiConfidence(1.0)
                     .analyseQuelle("XML")
                     .build();
@@ -1059,7 +1069,17 @@ public class DokumentAnalyseService {
                 return null;
             }
 
+            // E-Rechnung: Ausgelesen wird immer die Original-XML. Die daraus erzeugte Lesefassung
+            // ist nur die Anzeige und geht nie in die Analyse (kein ZUGFeRD-Versuch, keine KI).
+            Path originalXml = explicitPath != null ? null
+                    : dokumentDateiService.findeOriginalXml(freshDokument).orElse(null);
+            if (explicitPath == null && originalXml == null && freshDokument.isLesefassung()) {
+                log.warn("Original-XML fehlt für Dokument {} – die Lesefassung wird nicht ausgelesen",
+                        freshDokument.getId());
+                return null;
+            }
             Path dateiPfad = explicitPath != null ? explicitPath
+                    : originalXml != null ? originalXml
                     : dokumentDateiService.findeDatei(freshDokument).orElse(null);
             if (dateiPfad == null) {
                 log.warn("Konnte Datei nicht finden für Dokument {}", freshDokument.getId());
@@ -1067,7 +1087,7 @@ public class DokumentAnalyseService {
             }
             dateiPfad = validiereAnalyseDateiPfad(dateiPfad, explicitPath != null);
 
-            String dateiname = freshDokument.getEffektiverDateiname();
+            String dateiname = originalXml != null ? "e-rechnung.xml" : freshDokument.getEffektiverDateiname();
             LieferantGeschaeftsdokument geschaeftsdaten = null;
 
             // 1. Prüfe auf ZUGFeRD-PDF oder XML
@@ -1482,7 +1502,13 @@ public class DokumentAnalyseService {
             gd.setAnalysiertAm(LocalDateTime.now());
 
             // Dokumentnummer extrahieren
-            gd.setDokumentNummer(extractXmlValue(xmlContent, "ID", "InvoiceNumber", "ram:ID"));
+            // Die Nummer steht in CII unter ExchangedDocument, in UBL direkt unter der Wurzel. Die
+            // erste "ID" der Datei ist in CII die Profil-/Prozesskennung – deshalb gezielt lesen und
+            // nur bei nicht sauber lesbarer XML auf die einfache Suche zurückfallen.
+            String xmlNummer = org.example.kalkulationsprogramm.service.erechnung.AnhangPaarung
+                    .rechnungsnummerAusInhalt(xmlContent);
+            gd.setDokumentNummer(xmlNummer != null ? xmlNummer
+                    : extractXmlValue(xmlContent, "ID", "InvoiceNumber", "ram:ID"));
 
             // Bruttobetrag (Gesamtsumme inkl. MwSt).
             // UBL: TaxInclusiveAmount/PayableAmount, CII: GrandTotalAmount.
@@ -1528,6 +1554,14 @@ public class DokumentAnalyseService {
             if (faelligkeit != null) {
                 gd.setZahlungsziel(faelligkeit);
             }
+
+            // Skonto: erkennt service/erechnung (dieselbe Erkennung wie die Lesefassung).
+            final LieferantGeschaeftsdokument ziel = gd;
+            org.example.kalkulationsprogramm.service.erechnung.ERechnungSkonto.ausXml(xmlContent)
+                    .ifPresent(skonto -> {
+                        ziel.setSkontoTage(skonto.tage());
+                        ziel.setSkontoProzent(skonto.prozent());
+                    });
 
             // Dokumenttyp aus XML-Inhalt bestimmen (TypeCode per extractXmlValue, unterstützt Namespace-Prefixe)
             LieferantDokumentTyp xmlTyp = LieferantDokumentTyp.RECHNUNG;

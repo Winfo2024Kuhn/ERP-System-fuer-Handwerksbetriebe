@@ -143,6 +143,8 @@ class LieferantDokumentRechteSecurityTest {
     private LieferantDokumentDateiService dokumentDateiService;
     @MockitoBean
     private org.example.kalkulationsprogramm.service.LieferantDateiablage dateiablage;
+    @MockitoBean
+    private org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien belegDateien;
 
     // ---------------------------------------------------------------- Helfer
 

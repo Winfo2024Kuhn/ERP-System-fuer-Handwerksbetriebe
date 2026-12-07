@@ -369,6 +369,30 @@ class LieferantDokumentZugriffServiceTest {
     }
 
     @Test
+    @DisplayName("Sichtbares Dokument: nur mit erlaubtem Typ und nur unter dem eigenen Lieferanten")
+    void sichtbaresDokument() {
+        var lieferant = new org.example.kalkulationsprogramm.domain.Lieferanten();
+        lieferant.setId(7L);
+        var rechnung = new org.example.kalkulationsprogramm.domain.LieferantDokument();
+        rechnung.setTyp(LieferantDokumentTyp.RECHNUNG);
+        rechnung.setLieferant(lieferant);
+        var ohneLieferant = new org.example.kalkulationsprogramm.domain.LieferantDokument();
+        ohneLieferant.setTyp(LieferantDokumentTyp.RECHNUNG);
+        given(dokumentService.findById(1L)).willReturn(rechnung);
+        given(dokumentService.findById(2L)).willReturn(null);
+        given(dokumentService.findById(3L)).willReturn(ohneLieferant);
+        var alle = EnumSet.allOf(LieferantDokumentTyp.class);
+
+        assertThat(service.sichtbaresDokument(7L, 1L, EnumSet.of(LieferantDokumentTyp.RECHNUNG))).containsSame(rechnung);
+        assertThat(service.sichtbaresDokument(7L, 1L, EnumSet.of(LieferantDokumentTyp.LIEFERSCHEIN))).isEmpty();
+        assertThat(service.sichtbaresDokument(8L, 1L, alle)).isEmpty();
+        assertThat(service.sichtbaresDokument(7L, 2L, alle)).isEmpty();
+        assertThat(service.sichtbaresDokument(7L, 3L, alle)).isEmpty();
+        assertThat(service.sichtbaresDokument(7L, null, alle)).isEmpty();
+        assertThat(service.sichtbaresDokument(null, 1L, alle)).isEmpty();
+    }
+
+    @Test
     @DisplayName("Mail-Anhang per ID: gesperrt, wenn er als Dokument eines nicht sichtbaren Typs abgelegt ist")
     void istAnhangSichtbarPerId() {
         given(dokumentService.findAnhangIdsMitTyp(anyCollection(), anySet())).willReturn(Set.of(11L));

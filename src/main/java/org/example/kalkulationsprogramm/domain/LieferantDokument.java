@@ -52,7 +52,27 @@ public class LieferantDokument {
 
     // Fallback für manuell hochgeladene Dokumente ohne Email-Anhang
     private String originalDateiname;
+    /**
+     * Die Anzeige-Datei. Nach Möglichkeit immer ein PDF: das PDF des Lieferanten oder – bei einer
+     * reinen XML-E-Rechnung – die vom Programm erzeugte Lesefassung (siehe {@link #lesefassung}).
+     */
     private String gespeicherterDateiname;
+
+    /**
+     * Gespeicherter Name der Original-XML einer E-Rechnung, die neben der Anzeige-Datei liegt
+     * ({@code null} = Beleg ohne XML). Maßgeblich ist immer diese XML; sie wird nie verändert
+     * und nie automatisch gelöscht – nur wenn ein Admin den Beleg selbst löscht.
+     */
+    @Column(name = "original_xml_dateiname")
+    private String originalXmlDateiname;
+
+    /**
+     * {@code true} nur, wenn das Anzeige-PDF vom Programm aus der XML erzeugt wurde
+     * ({@code service/erechnung/ERechnungLesefassung}). Kommt später das echte PDF des
+     * Lieferanten, ersetzt es die Lesefassung und das Feld ist wieder {@code false}.
+     */
+    @Column(nullable = false)
+    private boolean lesefassung = false;
 
     @Column(nullable = false)
     private LocalDateTime uploadDatum;

@@ -422,17 +422,15 @@ Menü: Finanzen & Controlling → Buchhaltung → **„Rechnungen“** (`/rechnu
 
 Als **Ausgangsrechnungen** erscheinen nur Rechnungen, Teil-, Abschlags- und Schlussrechnungen, Gutschriften und Stornorechnungen, die **gebucht, versendet oder storniert** sind – Entwürfe nicht. **Eingangsrechnungen** zeigen die Lieferantenrechnungen, die der angemeldete Benutzer laut Abteilungsrechten sehen darf.
 
-Über „Rechnung/Gutschrift manuell importieren“ können Eingangsrechnungen (PDF, XML-E-Rechnung, JPG, PNG; max. 25 MB) hochgeladen und per KI ausgelesen werden.
+Einen eigenen Upload hat diese Seite nicht: Eingangsrechnungen kommen per E-Mail, über Lieferanten → Dokumente oder über „Belege & Kasse“. Bei einer XML-E-Rechnung zeigt die Zeile das PDF (PDF des Lieferanten oder die erzeugte Lesefassung) und bietet die Original-XML zum Herunterladen an.
 
 ### 11.2 API-Endpoints
 
 | Endpoint | Beschreibung |
 |---|---|
 | `GET /api/rechnungsuebersicht/ausgang` | Ausgangsrechnungen (Parameter `year`, `month`, `search`) |
-| `GET /api/rechnungsuebersicht/eingang` | Eingangsrechnungen (Parameter `year`, `month`, `search`) |
-| `POST /api/rechnungsuebersicht/merge-pdf` | Sammel-PDF aus ausgewählten Rechnungen erstellen. Nimmt nur echte PDFs auf; Eingangsrechnungen ohne PDF-Datei (Foto, XML, Datei fehlt) bleiben draußen, ihre IDs stehen im Antwort-Header `X-Nicht-Enthalten` |
-| `POST /api/rechnungsuebersicht/analyze-upload` | Eingangsrechnung per KI analysieren (derzeit ohne Oberfläche – Rechnungen kommen über „Belege & Kasse“) |
-| `POST /api/rechnungsuebersicht/import-upload` | Analysierte Eingangsrechnung importieren (derzeit ohne Oberfläche) |
+| `GET /api/rechnungsuebersicht/eingang` | Eingangsrechnungen (Parameter `year`, `month`, `search`). Jede Zeile nennt `originalXmlUrl` (Download der Original-XML einer E-Rechnung, sonst `null`) und `lesefassung` (`true`: `pdfUrl` zeigt die aus der XML erzeugte Lesefassung) |
+| `POST /api/rechnungsuebersicht/merge-pdf` | Sammel-PDF aus ausgewählten Rechnungen erstellen. Nimmt nur echte PDFs auf; Eingangsrechnungen ohne PDF-Datei (Foto, Datei fehlt) bleiben draußen; eine XML-E-Rechnung geht mit ihrer Lesefassung ins Sammel-PDF, ihre IDs stehen im Antwort-Header `X-Nicht-Enthalten` |
 
 ### 11.3 Filter
 

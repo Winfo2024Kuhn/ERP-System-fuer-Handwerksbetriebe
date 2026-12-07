@@ -66,11 +66,24 @@ In der Lieferantenansicht, Reiter „Dokumente“:
 ## Beleg von Hand hochladen
 
 In der Lieferantenansicht, Reiter „Dokumente“ → „Dokument importieren“:
-1. Ein PDF oder XML wählen. Mit eingerichteter KI liest das Programm die Angaben selbst aus. Ohne KI liest es nur E-Rechnungen; bei anderen Dateien die Angaben von Hand eintragen.
+1. Ein PDF oder XML wählen. Mit eingerichteter KI liest das Programm die Angaben selbst aus. Ohne KI liest es nur E-Rechnungen; bei anderen Dateien die Angaben von Hand eintragen. Bei einer XML erscheint links gleich die Lesefassung, damit die Rechnung vor dem Speichern lesbar ist (siehe „E-Rechnung vom Lieferanten“ unten). Gespeichert ist zu diesem Zeitpunkt noch nichts.
 2. Angaben prüfen: „Dokumenttyp“, „Dokumentnummer“ (Pflicht), „Dokumentdatum“, Beträge, „Zahlungsziel“, „Bestellnummer“, „Zahlungsart“, „Referenznummer“, Skonto und „Bereits bezahlt“.
 3. „Importieren & Speichern“.
 
 Eine Dokumentnummer, die es bei diesem Lieferanten schon gibt, lehnt das Programm ab. Bei Lieferanten mit „Wird immer im Voraus bezahlt“ setzt das Programm „Bereits bezahlt“ beim Hochladen selbst. Wer den Haken im Import von Hand setzt, bekommt als Zahltag das Rechnungsdatum (ohne Datum: heute).
+
+## E-Rechnung vom Lieferanten: Lesefassung und Original-XML
+
+Manche Lieferanten schicken ihre Rechnung als E-Rechnung. Das ist eine XML-Datei, die für Programme gedacht ist und sich nicht wie ein PDF lesen lässt.
+
+- **Nur XML, kein PDF:** Das Programm erzeugt aus der Datei ein PDF zum Ansehen und Drucken, die „Lesefassung“. Der Beleg trägt das Kennzeichen „E-Rechnung · Lesefassung“. Beträge und Positionen stammen direkt aus der Datei des Lieferanten. Maßgeblich bleibt die XML-Datei, sie wird unverändert aufbewahrt.
+- **XML und PDF zusammen:** Beides wird ein Beleg mit dem Kennzeichen „E-Rechnung“. Angezeigt wird das PDF des Lieferanten, Rechnungsnummer, Beträge und Positionen kommen aus der XML-Datei.
+- **Original-XML herunterladen:** Der Knopf mit dem Pfeil nach unten neben dem Kennzeichen lädt die XML-Datei herunter, zum Beispiel für den Steuerberater. Es gibt ihn an der Belegkarte im Reiter „Dokumente“, im Fenster „Dokument bearbeiten“ über dem PDF und unter **Finanzen & Controlling → Rechnungen → Eingangsrechnungen** bei der Rechnungsnummer.
+- Das (i) neben dem Kennzeichen erklärt an Ort und Stelle, was eine Lesefassung ist.
+
+Schickt der Lieferant zu einer Rechnung mit Lesefassung später noch ein PDF, zeigt das Programm dieses PDF an. Umgekehrt gilt dasselbe: Ist die Rechnung schon als PDF da und die XML-Datei kommt später, wird sie am vorhandenen Beleg abgelegt. Die schon erfassten Rechnungsdaten bleiben dabei unverändert, es entsteht kein zweiter Beleg.
+
+Steht in der XML-Datei ein Skonto (zum Beispiel 2 % bei 7 Tagen), übernimmt das Programm es in die Rechnungsdaten.
 
 ## Beleg prüfen und korrigieren
 

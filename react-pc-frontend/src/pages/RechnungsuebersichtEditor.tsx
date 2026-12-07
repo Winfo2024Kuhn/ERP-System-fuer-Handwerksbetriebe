@@ -7,6 +7,7 @@ import { PageLayout } from '../components/layout/PageLayout';
 import { RefreshCw, FileText, ArrowUpRight, Building2, Check, Printer, Search, Wallet, Clock, CheckCircle2 } from 'lucide-react';
 import { useToast } from '../components/ui/toast';
 import DocumentPreviewModal, { type PreviewDoc } from '../components/DocumentPreviewModal';
+import { ERechnungHinweis } from '../features/lieferanten/dokumente/ERechnungHinweis';
 
 // API Types
 interface AusgangsrechnungDto {
@@ -40,6 +41,10 @@ interface EingangsrechnungDto {
     zahlungsart: string | null;
     originalDateiname: string | null;
     pdfUrl: string | null;
+    /** Download-Adresse der Original-XML einer E-Rechnung; fehlt oder `null` = keine XML gespeichert. */
+    originalXmlUrl?: string | null;
+    /** `true` = `pdfUrl` zeigt auf die vom Programm erzeugte Lesefassung. */
+    lesefassung?: boolean;
 }
 
 // Utility functions
@@ -247,8 +252,9 @@ export default function RechnungsuebersichtEditor() {
             document.body.removeChild(link);
             URL.revokeObjectURL(url);
 
-            // Eingangsrechnungen ohne PDF-Datei (Foto, XML-E-Rechnung, Datei fehlt) lässt das
-            // Backend weg und meldet ihre IDs – sonst fehlten sie unbemerkt beim Steuerberater.
+            // Eingangsrechnungen ohne PDF-Datei (Foto, Datei fehlt, E-Rechnung ohne Lesefassung)
+            // lässt das Backend weg und meldet ihre IDs – sonst fehlten sie unbemerkt beim
+            // Steuerberater. XML-E-Rechnungen mit Lesefassung sind enthalten.
             const fehlendeIds = (response.headers.get('X-Nicht-Enthalten') ?? '')
                 .split(',')
                 .map(Number)
@@ -624,6 +630,13 @@ export default function RechnungsuebersichtEditor() {
                                                 </td>
                                                 <td className="px-4 py-3 text-sm text-slate-600">
                                                     {r.dokumentNummer || '–'}
+                                                    <ERechnungHinweis
+                                                        originalXmlUrl={r.originalXmlUrl}
+                                                        lesefassung={r.lesefassung}
+                                                        dateiname={r.originalDateiname}
+                                                        belegName={`Rechnung ${r.dokumentNummer || r.id}`}
+                                                        className="mt-1"
+                                                    />
                                                 </td>
                                                 <td className="px-4 py-3 text-sm text-slate-600 whitespace-nowrap">
                                                     {formatDate(r.dokumentDatum)}

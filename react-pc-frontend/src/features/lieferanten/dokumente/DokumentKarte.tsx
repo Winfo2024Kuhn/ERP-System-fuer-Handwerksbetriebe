@@ -11,6 +11,7 @@ import { formatDatum } from '../../../lib/datum';
 import { getConfig } from './dokumentTypConfig';
 import { AusgeblendetBadge, AusgeblendetInfo } from './Ausgeblendet';
 import { ZuordnungsAnzeige } from './ZuordnungsAnzeige';
+import { ERechnungHinweis } from './ERechnungHinweis';
 
 interface Props {
     dokument: LieferantDokument;
@@ -89,6 +90,13 @@ export function DokumentKarte({ dokument, onBearbeiten, onNavigate, onZuKetteZuo
                 <h4 className="truncate font-semibold text-slate-900">{gd?.dokumentNummer || 'Keine Nummer'}</h4>
                 <p className="truncate text-xs text-slate-500">{dokument.originalDateiname}</p>
             </button>
+            <ERechnungHinweis
+                originalXmlUrl={dokument.originalXmlUrl}
+                lesefassung={dokument.lesefassung}
+                dateiname={dokument.originalDateiname}
+                belegName={name}
+                className="mt-2"
+            />
             {treffer && (
                 <PositionsTrefferZeile trefferText={treffer.trefferText} weitereTreffer={treffer.weitereTreffer} suchbegriff={suchbegriff} className="mt-2" />
             )}

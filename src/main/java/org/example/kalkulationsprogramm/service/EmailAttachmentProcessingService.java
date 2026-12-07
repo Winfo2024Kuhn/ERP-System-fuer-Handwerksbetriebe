@@ -5,15 +5,15 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.repository.*;
+import org.example.kalkulationsprogramm.service.erechnung.AnhangPaarung;
+import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
+import org.example.kalkulationsprogramm.service.erechnung.ERechnungNachlauf;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -21,18 +21,21 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Service zur Verarbeitung von Email-Attachments für Lieferanten.
  * 
  * Workflow:
  * 1. Email ist Lieferanten-Email mit Anhängen
- * 2. Für jeden PDF/XML Anhang → LieferantDokument erstellen (eigene
- * Transaktion!)
+ * 2. Für jeden PDF/XML Anhang → LieferantDokument erstellen (alle Anhänge einer
+ * Mail in EINER Transaktion: scheitert einer, rollt die ganze Mail zurück)
  * 3. DokumentAnalyseService aufrufen (handhabt ZUGFeRD, XML und KI)
  * 4. Wenn kein Geschäftsdokument erkannt → LieferantDokument löschen
+ *
+ * E-Rechnung: Welche PDF zu welcher XML gehört, entscheidet {@link AnhangPaarung}; welche Datei
+ * der Beleg anzeigt (PDF des Lieferanten oder Lesefassung) und was passiert, wenn das PDF
+ * später kommt, regelt {@link ERechnungBelegDateien}. Geschäftsdaten kommen bei einer XML immer
+ * aus der XML – die Lesefassung wird nie ausgelesen.
  */
 @Slf4j
 @Service
@@ -49,6 +52,8 @@ public class EmailAttachmentProcessingService {
     private final LieferantVorauskasseAutoAssigner vorauskasseAutoAssigner;
     private final BelegZuordnungService belegZuordnungService;
     private final LieferantDokumentPositionService positionService;
+    private final ERechnungBelegDateien belegDateien;
+    private final ERechnungNachlauf eRechnungNachlauf;
 
     // Self-injection für transactional proxy calls auf eigene Methoden
     // Setter-Injection um zirkuläre Abhängigkeit zu vermeiden
@@ -61,7 +66,8 @@ public class EmailAttachmentProcessingService {
     /**
      * Verarbeitet alle Anhänge einer Lieferanten-Email.
      * Erstellt LieferantDokumente und analysiert sie.
-     * Jedes Attachment wird in eigener Transaktion verarbeitet.
+     * Ein Lauf ist eine Transaktion über alle Anhänge der Mail; Dateien, die dabei schon
+     * abgelegt wurden, räumt {@link ERechnungBelegDateien} bei einem Rollback wieder weg.
      * 
      * @param email Die Email (muss eingehend sein und Lieferant-Zuordnung haben)
      * @return Anzahl erstellter Geschäftsdokumente
@@ -101,7 +107,6 @@ public class EmailAttachmentProcessingService {
             }
         }
 
-        long pdfCount = toProcess.stream().filter(this::isPdf).count();
         long xmlCount = toProcess.stream().filter(this::isXml).count();
         Set<Long> consumed = new HashSet<>();
 
@@ -113,229 +118,81 @@ public class EmailAttachmentProcessingService {
             if (!isXml(xml) || consumed.contains(xml.getId())) {
                 continue;
             }
-            EmailAttachment pdf = findMatchingPdf(xml, toProcess, consumed, pdfCount, xmlCount);
+            EmailAttachment pdf = findMatchingPdf(xml, toProcess, consumed, xmlCount);
             if (pdf == null) {
                 continue;
             }
             try {
-                log.info("Paare PDF '{}' (Anzeige) mit XML '{}' (Metadaten), Email-ID: {}",
-                        pdf.getOriginalFilename(), xml.getOriginalFilename(), email.getId());
+                log.info("Paare PDF-Anhang {} (Anzeige) mit XML-Anhang {} (Metadaten), Email-ID: {}",
+                        pdf.getId(), xml.getId(), email.getId());
                 if (processAttachment(pdf, xml, lieferant.getId())) {
                     geschaeftsdokumenteErstellt++;
                 }
             } catch (Exception e) {
                 log.error("Fehler beim Paaren von PDF {} mit XML {}: {}",
-                        pdf.getId(), xml.getId(), e.getMessage());
+                        pdf.getId(), xml.getId(), e.getClass().getSimpleName());
             }
             consumed.add(xml.getId());
             consumed.add(pdf.getId());
         }
 
-        // Durchgang 2: verbleibende Einzel-Anhänge (PDF-only oder XML-only).
-        for (EmailAttachment attachment : toProcess) {
-            if (consumed.contains(attachment.getId())) {
-                continue;
-            }
+        // Durchgang 2: verbleibende Einzel-Anhänge – zuerst die XML (sie ist maßgeblich und
+        // bekommt die Lesefassung), dann die PDFs. Gehört eine der PDFs doch zu einer dieser
+        // XML (Nummer stand weder im Dateinamen noch eindeutig im Text), ersetzt sie über die
+        // Dokumentnummer die Lesefassung, statt als Duplikat verworfen zu werden.
+        List<EmailAttachment> einzeln = new ArrayList<>();
+        toProcess.stream().filter(a -> !consumed.contains(a.getId()) && isXml(a)).forEach(einzeln::add);
+        toProcess.stream().filter(a -> !consumed.contains(a.getId()) && !isXml(a)).forEach(einzeln::add);
+        for (EmailAttachment attachment : einzeln) {
             try {
-                log.info("Starte Dokumentanalyse für Attachment: {} (Email-ID: {})",
-                        attachment.getOriginalFilename(), email.getId());
-                boolean success = processAttachment(attachment, attachment, lieferant.getId());
-                log.info("Dokumentanalyse abgeschlossen für {}: Erfolg={}",
-                        attachment.getOriginalFilename(), success);
-                if (success) {
+                log.info("Starte Dokumentanalyse für Attachment {} (Email-ID: {})",
+                        attachment.getId(), email.getId());
+                if (processAttachment(attachment, attachment, lieferant.getId())) {
                     geschaeftsdokumenteErstellt++;
                 }
             } catch (Exception e) {
                 log.error("Fehler bei Verarbeitung von Attachment {}: {}",
-                        attachment.getId(), e.getMessage());
+                        attachment.getId(), e.getClass().getSimpleName());
             }
-            consumed.add(attachment.getId());
         }
 
         return geschaeftsdokumenteErstellt;
     }
 
     /**
-     * Einmaliger Backfill für bereits importierte Dokumente: Findet alle
-     * Lieferanten-Dokumente, deren Anzeige-Datei eine XML ist (alter Bug: die XML
-     * landete im PDF-Viewer), und stellt sie auf die zugehörige PDF aus derselben
-     * Mail um. Die Metadaten bleiben unverändert (kamen bereits aus der XML).
-     * <p>
-     * Idempotent: Dokumente ohne passende PDF bleiben unangetastet; ein erneuter
-     * Lauf findet bereits umgestellte Dokumente nicht mehr (referenzieren dann PDF).
+     * Nachlauf über den Altbestand ({@link ERechnungNachlauf}): Lieferanten-Dokumente, deren
+     * Anzeige-Datei noch eine XML ist, zeigen danach die PDF aus derselben Mail oder – wenn es
+     * keine gibt – die Lesefassung. Idempotent, in Blöcken, je Beleg eine eigene Transaktion.
      *
      * @return Anzahl der umgestellten Dokumente
      */
-    @Transactional
     public int backfillXmlDokumenteAufPdf() {
-        List<LieferantDokument> xmlDocs = lieferantDokumentRepository.findMitXmlAnzeigedatei();
-        int umgestellt = 0;
-
-        for (LieferantDokument doc : xmlDocs) {
-            try {
-                List<EmailAttachment> verknuepft = emailAttachmentRepository.findByLieferantDokumentId(doc.getId());
-                EmailAttachment xmlAtt = verknuepft.stream().filter(this::isXml).findFirst().orElse(null);
-                if (xmlAtt == null || xmlAtt.getEmail() == null) {
-                    log.info("Backfill XML->PDF: kein XML-Attachment/Email für Dokument {}", doc.getId());
-                    continue;
-                }
-
-                EmailAttachment pdf = findePdfImSelbenEmail(xmlAtt, doc);
-                if (pdf == null) {
-                    log.info("Backfill XML->PDF: kein passendes PDF für Dokument {} (XML '{}')",
-                            doc.getId(), xmlAtt.getOriginalFilename());
-                    continue;
-                }
-
-                // Dokument auf die PDF umstellen (Viewer zeigt jetzt PDF statt XML-Rohtext)
-                doc.setGespeicherterDateiname(pdf.getStoredFilename());
-                doc.setOriginalDateiname(pdf.getOriginalFilename());
-                lieferantDokumentRepository.save(doc);
-
-                // PDF-Attachment nachträglich verknüpfen, falls noch verwaist
-                if (pdf.getLieferantDokument() == null) {
-                    markProcessed(pdf, doc);
-                }
-
-                umgestellt++;
-                log.info("Backfill XML->PDF: Dokument {} von '{}' auf '{}' umgestellt",
-                        doc.getId(), xmlAtt.getOriginalFilename(), pdf.getOriginalFilename());
-            } catch (Exception e) {
-                log.error("Backfill XML->PDF fehlgeschlagen für Dokument {}: {}", doc.getId(), e.getMessage());
-            }
-        }
-
-        log.info("Backfill XML->PDF abgeschlossen: {} von {} Dokumenten umgestellt", umgestellt, xmlDocs.size());
-        return umgestellt;
+        return eRechnungNachlauf.stelleAltbestandUm(this::resolveAttachmentPath);
     }
 
-    /**
-     * Sucht im selben Mail-Anhang die zur XML passende PDF (für den Backfill).
-     * Nutzt die bereits extrahierte Rechnungsnummer aus den Geschäftsdaten,
-     * sonst die XML-Datei selbst; Fallback bei genau 1 PDF + 1 XML.
-     */
-    private EmailAttachment findePdfImSelbenEmail(EmailAttachment xmlAtt, LieferantDokument doc) {
-        List<EmailAttachment> atts = xmlAtt.getEmail().getAttachments();
-        if (atts == null || atts.isEmpty()) {
-            return null;
-        }
-        List<EmailAttachment> pdfs = new ArrayList<>();
-        long xmlCount = 0;
-        for (EmailAttachment a : atts) {
-            if (Boolean.TRUE.equals(a.getInlineAttachment())) {
-                continue;
-            }
-            if (isPdf(a)) {
-                // Keine PDF hijacken, die bereits zu einem ANDEREN Dokument gehört.
-                // Nur verwaiste PDFs (dup-skip-Fall) oder solche, die ohnehin schon
-                // zu DIESEM Dokument verlinkt sind, sind gültige Anzeige-Kandidaten.
-                LieferantDokument vorhanden = a.getLieferantDokument();
-                boolean freiOderEigen = vorhanden == null || java.util.Objects.equals(vorhanden.getId(), doc.getId());
-                // Die PDF muss auch physisch existieren – sonst würde der Backfill ein
-                // noch anzeigbares XML-Dokument auf eine fehlende Datei umbiegen.
-                Path pdfPath = resolveAttachmentPath(a);
-                boolean existiert = pdfPath != null && Files.exists(pdfPath);
-                if (freiOderEigen && existiert) {
-                    pdfs.add(a);
-                }
-            } else if (isXml(a)) {
-                xmlCount++;
-            }
-        }
-        if (pdfs.isEmpty()) {
-            return null;
-        }
-
-        // a) Nummern-Abgleich (bevorzugt aus bereits gespeicherten Geschäftsdaten)
-        String nummer = doc.getGeschaeftsdaten() != null ? doc.getGeschaeftsdaten().getDokumentNummer() : null;
-        if (nummer == null || nummer.isBlank()) {
-            nummer = extractInvoiceNumberFromXml(resolveAttachmentPath(xmlAtt));
-        }
-        String needle = normalizeForMatch(nummer);
-        if (!needle.isEmpty()) {
-            for (EmailAttachment pdf : pdfs) {
-                if (normalizeForMatch(pdf.getOriginalFilename()).contains(needle)) {
-                    return pdf;
-                }
-            }
-        }
-
-        // b) Fallback: genau 1 PDF + 1 XML in der Mail
-        if (pdfs.size() == 1 && xmlCount == 1) {
-            return pdfs.get(0);
-        }
-        return null;
-    }
-
-    /**
-     * Sucht zu einer E-Rechnungs-XML die zugehörige PDF im selben Mail-Anhang.
-     * <p>
-     * Strategie (siehe Bugfix PDF+XML-Import):
-     * <ol>
-     * <li><b>Nummern-Abgleich:</b> Steht die Rechnungsnummer aus der XML im
-     * PDF-Dateinamen (z.B. XML "2026-0814" ↔ "ReNr. 2026-0814.pdf")?</li>
-     * <li><b>Fallback:</b> Enthält die Mail genau eine PDF und genau eine XML,
-     * werden sie als Paar behandelt.</li>
-     * </ol>
-     *
-     * @return die passende PDF oder {@code null}, wenn kein eindeutiges Paar
-     */
+    /** Die PDF derselben Mail, die zur XML gehört ({@link AnhangPaarung}) – sonst {@code null}. */
     private EmailAttachment findMatchingPdf(EmailAttachment xml, List<EmailAttachment> candidates,
-            Set<Long> consumed, long pdfCount, long xmlCount) {
+            Set<Long> consumed, long xmlCount) {
         List<EmailAttachment> freePdfs = new ArrayList<>();
+        List<AnhangPaarung.Anhang> kandidaten = new ArrayList<>();
         for (EmailAttachment candidate : candidates) {
             if (isPdf(candidate) && !consumed.contains(candidate.getId())) {
                 freePdfs.add(candidate);
+                kandidaten.add(alsAnhang(candidate));
             }
         }
-        if (freePdfs.isEmpty()) {
-            return null;
-        }
-
-        // a) Nummern-Abgleich
-        String invoiceNr = extractInvoiceNumberFromXml(resolveAttachmentPath(xml));
-        String needle = normalizeForMatch(invoiceNr);
-        if (!needle.isEmpty()) {
-            for (EmailAttachment pdf : freePdfs) {
-                if (normalizeForMatch(pdf.getOriginalFilename()).contains(needle)) {
-                    return pdf;
-                }
-            }
-        }
-
-        // b) Fallback: genau 1 PDF + 1 XML in der Mail
-        if (pdfCount == 1 && xmlCount == 1) {
-            return freePdfs.get(0);
-        }
-        return null;
+        AnhangPaarung.Anhang treffer = AnhangPaarung.findePdf(alsAnhang(xml), kandidaten, xmlCount);
+        return treffer == null ? null : freePdfs.get(kandidaten.indexOf(treffer));
     }
 
-    /** Liest die Rechnungsnummer (Invoice-ID) lightweight per Regex aus der XML. */
-    private String extractInvoiceNumberFromXml(Path xmlPath) {
-        if (xmlPath == null || !Files.exists(xmlPath)) {
-            return null;
-        }
-        try {
-            String xml = new String(Files.readAllBytes(xmlPath), StandardCharsets.UTF_8);
-            // <cbc:ID>, <ram:ID> oder <ID> bzw. <InvoiceNumber>, ohne Customization-/ProfileID zu treffen.
-            Matcher m = Pattern.compile(
-                    "<(?:[^:>]+:)?(?:ID|InvoiceNumber)(?:\\s[^>]*)?>([^<]+)</",
-                    Pattern.CASE_INSENSITIVE).matcher(xml);
-            if (m.find()) {
-                return m.group(1).trim();
-            }
-        } catch (Exception e) {
-            log.debug("Konnte Rechnungsnummer nicht aus XML lesen ({}): {}", xmlPath, e.getMessage());
-        }
-        return null;
+    private AnhangPaarung.Anhang alsAnhang(EmailAttachment attachment) {
+        return new AnhangPaarung.Anhang(attachment.getId(), attachment.getOriginalFilename(),
+                resolveAttachmentPath(attachment));
     }
 
-    /** Normalisiert einen String für den Datei-/Nummern-Abgleich (nur a-z0-9). */
-    private String normalizeForMatch(String value) {
-        if (value == null) {
-            return "";
-        }
-        return value.toLowerCase().replaceAll("[^a-z0-9]", "");
+    private ERechnungBelegDateien.Datei alsDatei(EmailAttachment attachment) {
+        return new ERechnungBelegDateien.Datei(attachment.getStoredFilename(), attachment.getOriginalFilename(),
+                resolveAttachmentPath(attachment));
     }
 
     private boolean isPdf(EmailAttachment attachment) {
@@ -437,11 +294,29 @@ public class EmailAttachmentProcessingService {
             boolean duplikat = lieferantGeschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(
                     lieferantId, geschaeftsdaten.getDokumentNummer());
             if (duplikat) {
-                log.info("Duplikat erkannt: Dokumentnummer {} existiert bereits bei Lieferant {}. Überspringe.",
-                        geschaeftsdaten.getDokumentNummer(), lieferantId);
+                // PDF kommt später: Zeigt der vorhandene Beleg nur die Lesefassung der XML,
+                // wird dieses PDF seine Anzeige-Datei. Sonst ist es ein Duplikat.
+                LieferantDokument mitLesefassung = isPdf(effektiveAnzeige)
+                        ? belegDateien.ersetzeLesefassung(lieferantId, geschaeftsdaten.getDokumentNummer(),
+                                geschaeftsdaten.getDetectedTyp(), effektiveAnzeige.getStoredFilename(),
+                                anzeigeFilename).orElse(null)
+                        : null;
+                // XML kommt später: Hat der vorhandene Beleg noch keine Original-XML, wird sie
+                // dort vermerkt – Anzeige und Geschäftsdaten bleiben.
+                if (mitLesefassung == null && isXml(metaAttachment)) {
+                    mitLesefassung = belegDateien.vermerkeSpaetereXml(lieferantId,
+                            geschaeftsdaten.getDokumentNummer(), geschaeftsdaten.getDetectedTyp(),
+                            metaAttachment.getStoredFilename()).orElse(null);
+                }
+                if (mitLesefassung != null) {
+                    lieferantDokumentRepository.save(mitLesefassung);
+                } else {
+                    log.info("Duplikat erkannt: Dokumentnummer existiert bereits bei Lieferant {}. Überspringe.",
+                            lieferantId);
+                }
                 // Beide Attachments als verarbeitet markieren, aber kein neues Dokument erstellen
-                markProcessed(effektiveAnzeige, null);
-                markProcessed(metaAttachment, null);
+                markProcessed(effektiveAnzeige, mitLesefassung);
+                markProcessed(metaAttachment, mitLesefassung);
                 return false;
             }
         }
@@ -449,8 +324,9 @@ public class EmailAttachmentProcessingService {
         // 3. Dokument erstellen (Atomic Save) – referenziert die Anzeige-Datei (PDF bei einem Paar)
         LieferantDokument dokument = new LieferantDokument();
         dokument.setLieferant(lieferant);
-        dokument.setOriginalDateiname(anzeigeFilename);
-        dokument.setGespeicherterDateiname(effektiveAnzeige.getStoredFilename()); // Korrekter Setter
+        // Anzeige-Datei: PDF des Lieferanten, bei einer reinen XML die Lesefassung.
+        belegDateien.setzeDateien(dokument, lieferantId, alsDatei(effektiveAnzeige),
+                isXml(metaAttachment) ? alsDatei(metaAttachment) : null);
         dokument.setUploadDatum(LocalDateTime.now());
 
         // Typ setzen basierend auf KI-Analyse, Nummer oder Default
@@ -610,6 +486,8 @@ public class EmailAttachmentProcessingService {
         }
         return lieferantDokumentRepository
                 .findFirstByLieferantIdAndGespeicherterDateinameOrderByIdAsc(lieferantId, anhang.getStoredFilename())
+                .or(() -> lieferantDokumentRepository.findFirstByLieferantIdAndOriginalXmlDateinameOrderByIdAsc(
+                        lieferantId, anhang.getStoredFilename()))
                 .orElse(null);
     }
 

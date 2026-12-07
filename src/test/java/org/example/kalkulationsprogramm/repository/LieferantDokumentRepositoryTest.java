@@ -9,6 +9,7 @@ import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -16,13 +17,13 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Belegt die Backfill-Query {@link LieferantDokumentRepository#findMitXmlAnzeigedatei()}.
+ * Belegt u. a. die Nachlauf-Queries für E-Rechnungen
+ * ({@link LieferantDokumentRepository#findIdsMitXmlAnzeigedatei} und
+ * {@link EmailAttachmentRepository#findIdsXmlAnhaengeOhneVermerk}).
  * <p>
  * Hintergrund: Mail-Import-Dokumente setzen NICHT {@code LieferantDokument.attachment}
  * (FK attachment_id bleibt null) – sie sind nur über {@code EmailAttachment.lieferantDokument}
- * (Rück-FK) verknüpft und tragen die Datei in {@code gespeicherterDateiname}. Die Query
- * {@code WHERE d.attachment IS NULL AND gespeicherterDateiname LIKE '%.xml'} trifft also
- * genau diese (durch den PDF+XML-Bug falsch angelegten) Dokumente.
+ * (Rück-FK) verknüpft und tragen die Datei in {@code gespeicherterDateiname}.
  */
 @DataJpaTest
 class LieferantDokumentRepositoryTest {
@@ -40,44 +41,93 @@ class LieferantDokumentRepositoryTest {
     private EmailAttachmentRepository emailAttachmentRepository;
 
     @Test
-    void findMitXmlAnzeigedatei_findetNurMailImportXmlDokumente() {
+    void findIdsMitXmlAnzeigedatei_findetNurBelegeDieNochDieXmlAnzeigen() {
         Lieferanten lieferant = new Lieferanten();
-        lieferant.setLieferantenname("Test Lieferant GmbH");
+        lieferant.setLieferantenname("Musterlieferant GmbH");
         lieferant = lieferantenRepository.saveAndFlush(lieferant);
 
-        // (1) Mail-Import-Dokument: attachment == null, Anzeige-Datei = .xml -> GEFUNDEN
+        // (1) Anzeige-Datei = .xml -> GEFUNDEN (auch großgeschrieben)
         LieferantDokument xmlDoc = neuesDokument(lieferant, "Rechnung2026-0814.xml");
-
-        // (2) attachment == null, aber .pdf -> NICHT gefunden (kein XML)
+        LieferantDokument xmlGross = neuesDokument(lieferant, "RECHNUNG2026-0815.XML");
+        // (2) .pdf -> NICHT gefunden
         LieferantDokument pdfDoc = neuesDokument(lieferant, "ReNr. 2026-0814.pdf");
-
-        // (3) attachment == null, gespeicherterDateiname == null -> NICHT gefunden
+        // (3) ohne Datei -> NICHT gefunden
         LieferantDokument ohneDatei = neuesDokument(lieferant, null);
+        // (4) Umwandlung schon versucht und als Lesefassung markiert -> NICHT gefunden
+        LieferantDokument schonLesefassung = neuesDokument(lieferant, "merkwuerdig.xml");
+        schonLesefassung.setLesefassung(true);
+        lieferantDokumentRepository.saveAllAndFlush(List.of(xmlDoc, xmlGross, pdfDoc, ohneDatei, schonLesefassung));
 
-        lieferantDokumentRepository.saveAll(List.of(xmlDoc, pdfDoc, ohneDatei));
-        lieferantDokumentRepository.flush();
-
-        // (4) .xml ABER mit gesetztem LieferantDokument.attachment -> NICHT gefunden
+        // (5) .xml ABER mit gesetztem LieferantDokument.attachment -> NICHT gefunden
         Email email = new Email();
         email.setMessageId("msg-1@example.com");
         email.setDirection(EmailDirection.IN);
         email = emailRepository.saveAndFlush(email);
-
-        EmailAttachment att = new EmailAttachment();
-        att.setEmail(email);
-        att.setOriginalFilename("beleg.xml");
-        att.setStoredFilename("uuid_beleg.xml");
-        att = emailAttachmentRepository.saveAndFlush(att);
-
         LieferantDokument mitAttachment = neuesDokument(lieferant, "mit_attachment.xml");
-        mitAttachment.setAttachment(att);
+        mitAttachment.setAttachment(anhang(email, "beleg.xml"));
         lieferantDokumentRepository.saveAndFlush(mitAttachment);
 
-        List<LieferantDokument> gefunden = lieferantDokumentRepository.findMitXmlAnzeigedatei();
+        assertThat(lieferantDokumentRepository.findIdsMitXmlAnzeigedatei(0L, PageRequest.of(0, 50)))
+                .containsExactly(xmlDoc.getId(), xmlGross.getId());
+        // Blockweise: Seitengröße und „nach dieser ID“ greifen
+        assertThat(lieferantDokumentRepository.findIdsMitXmlAnzeigedatei(0L, PageRequest.of(0, 1)))
+                .containsExactly(xmlDoc.getId());
+        assertThat(lieferantDokumentRepository.findIdsMitXmlAnzeigedatei(xmlDoc.getId(), PageRequest.of(0, 50)))
+                .containsExactly(xmlGross.getId());
+        assertThat(lieferantDokumentRepository.findIdsMitXmlAnzeigedatei(Long.MAX_VALUE, PageRequest.of(0, 50)))
+                .isEmpty();
+    }
 
-        assertThat(gefunden)
-                .extracting(LieferantDokument::getGespeicherterDateiname)
-                .containsExactly("Rechnung2026-0814.xml");
+    @Test
+    void findIdsXmlAnhaengeOhneVermerk_findetNurXmlAnhaengeAnBelegenOhneOriginalXml() {
+        Lieferanten lieferant = new Lieferanten();
+        lieferant.setLieferantenname("Musterlieferant GmbH");
+        lieferant = lieferantenRepository.saveAndFlush(lieferant);
+        Email email = new Email();
+        email.setMessageId("msg-paar@example.com");
+        email.setDirection(EmailDirection.IN);
+        email = emailRepository.saveAndFlush(email);
+
+        // (1) altes PDF+XML-Paar: XML hängt am Beleg, ist aber nicht vermerkt -> GEFUNDEN
+        LieferantDokument altesPaar = lieferantDokumentRepository.saveAndFlush(neuesDokument(lieferant, "uuid_re.pdf"));
+        EmailAttachment xmlOhneVermerk = anhangAn(email, "re.xml", altesPaar);
+        // die PDF desselben Belegs -> NICHT gefunden
+        anhangAn(email, "re.pdf", altesPaar);
+        // (2) XML schon vermerkt -> NICHT gefunden
+        LieferantDokument vermerkt = neuesDokument(lieferant, "uuid_re2.pdf");
+        vermerkt.setOriginalXmlDateiname("uuid_re2.xml");
+        vermerkt = lieferantDokumentRepository.saveAndFlush(vermerkt);
+        anhangAn(email, "re2.xml", vermerkt);
+        // (3) XML ohne Beleg -> NICHT gefunden
+        anhang(email, "lose.xml");
+
+        assertThat(emailAttachmentRepository.findIdsXmlAnhaengeOhneVermerk(0L, PageRequest.of(0, 50)))
+                .containsExactly(xmlOhneVermerk.getId());
+        assertThat(emailAttachmentRepository.findIdsXmlAnhaengeOhneVermerk(xmlOhneVermerk.getId(),
+                PageRequest.of(0, 50))).isEmpty();
+    }
+
+    @Test
+    void findetBelegUeberDenNamenSeinerOriginalXml() {
+        Lieferanten lieferant = new Lieferanten();
+        lieferant.setLieferantenname("Musterlieferant GmbH");
+        lieferant = lieferantenRepository.saveAndFlush(lieferant);
+        LieferantDokument beleg = neuesDokument(lieferant, "uuid_re.pdf");
+        beleg.setOriginalXmlDateiname("uuid_re.xml");
+        beleg = lieferantDokumentRepository.saveAndFlush(beleg);
+
+        assertThat(lieferantDokumentRepository
+                .findFirstByLieferantIdAndOriginalXmlDateinameOrderByIdAsc(lieferant.getId(), "uuid_re.xml"))
+                .map(LieferantDokument::getId).contains(beleg.getId());
+        assertThat(lieferantDokumentRepository
+                .findFirstByLieferantIdAndOriginalXmlDateinameOrderByIdAsc(lieferant.getId() + 1, "uuid_re.xml"))
+                .isEmpty();
+    }
+
+    private EmailAttachment anhangAn(Email email, String dateiname, LieferantDokument dokument) {
+        EmailAttachment att = anhang(email, dateiname);
+        att.setLieferantDokument(dokument);
+        return emailAttachmentRepository.saveAndFlush(att);
     }
 
     private LieferantDokument neuesDokument(Lieferanten lieferant, String gespeicherterDateiname) {

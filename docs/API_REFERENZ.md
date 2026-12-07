@@ -475,10 +475,8 @@ Briefpapier und Dokumentvorlagen. Schreiben (POST/PUT/DELETE) nur Admins, außer
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/ausgang` | Ausgangsrechnungen (`year`, `month`, `search`) |
-| `GET` | `/eingang` | Eingangsrechnungen (`year`, `month`, `search`) |
-| `POST` | `/merge-pdf` | Ausgewählte Rechnungen zu einer PDF zusammenfügen; nur echte PDFs, fehlende Eingangsrechnungen als IDs im Header `X-Nicht-Enthalten` |
-| `POST` | `/analyze-upload` | Hochgeladenes Dokument ohne Lieferant per KI auslesen (derzeit ohne Oberfläche) |
-| `POST` | `/import-upload` | Hochgeladenes Dokument speichern, optional einem Lieferanten zuordnen (derzeit ohne Oberfläche) |
+| `GET` | `/eingang` | Eingangsrechnungen (`year`, `month`, `search`); je Zeile `pdfUrl`, `originalXmlUrl` (String oder `null`) und `lesefassung` (boolean) |
+| `POST` | `/merge-pdf` | Ausgewählte Rechnungen zu einer PDF zusammenfügen; nur echte PDFs (eine XML-E-Rechnung mit ihrer Lesefassung), fehlende Eingangsrechnungen als IDs im Header `X-Nicht-Enthalten` |
 
 ### DokumentUebersichtController
 
@@ -529,12 +527,13 @@ Dokumente und Statistiken nur für die Dokumenttypen, die die Abteilung sehen da
 | `POST` | `/{id}/emails` | E-Mail-Adresse zum Lieferanten hinzufügen (JSON) |
 | `GET` | `/{id}/dokumente` | Dokumente des Lieferanten (optional `typ`) |
 | `GET` | `/{id}/dokumente/positionssuche` | Dokumente über ihre Positionen suchen (Material, Charge, Abmessung …) |
-| `POST` | `/{id}/dokumente` | Dokument hochladen |
 | `POST` | `/{id}/dokumente/analyze` | Dokument per KI auslesen, ohne zu speichern (Import Schritt 1) |
-| `POST` | `/{id}/dokumente/import` | Dokument mit geprüften Daten speichern (Import Schritt 2) |
+| `POST` | `/{id}/dokumente/import` | Dokument mit geprüften Daten speichern (Import Schritt 2). `.xml`: XML bleibt Original, Anzeige ist die Lesefassung; `datenquelle = "XML"` und `verifiziert = true` nur, wenn die Datei als E-Rechnung lesbar war. PDF zu einer Nummer, deren Beleg nur eine Lesefassung zeigt: das PDF ersetzt die Lesefassung (200 mit dem vorhandenen Beleg statt 409). XML zu einer Nummer, deren Beleg noch keine Original-XML hat: die XML wird dort vermerkt, PDF und Geschäftsdaten bleiben (200 mit dem vorhandenen Beleg). Beides nur am PC; Mobil-Scans und alle anderen Fälle bei vorhandener Nummer: 409. Scheitert das Speichern, antwortet der Weg mit 500 und rollt vollständig zurück (kein Beleg, keine Datei) |
+| `POST` | `/{id}/dokumente/lesefassung` | Vorschau: multipart-Feld `datei` (nur `.xml`, höchstens 10 MB) → `application/pdf` inline, `Cache-Control: no-store`; speichert nichts. 400 `{message}`: „Bitte eine XML-Datei auswählen.“, „Die Datei ist zu groß (höchstens 10 MB).“, „Die Datei ist keine lesbare E-Rechnung.“; 404 unbekannter Lieferant. Nur PC |
 | `POST` | `/{lieferantId}/dokumente/{dokumentId}/verknuepfen` | Dokument mit anderen Dokumenten verknüpfen (Belegkette) |
 | `GET` | `/berechtigungen` | Rechte eines Mitarbeiters für Lieferanten-Dokumente (`token`) |
-| `GET` | `/{lieferantId}/dokumente/{dokumentId}/download` | Lieferanten-Dokument herunterladen |
+| `GET` | `/{lieferantId}/dokumente/{dokumentId}/download` | Lieferanten-Dokument herunterladen (bei einer XML-E-Rechnung das PDF: Lieferanten-PDF oder Lesefassung) |
+| `GET` | `/{lieferantId}/dokumente/{dokumentId}/original-xml` | Original-XML der E-Rechnung, unverändert: `application/xml`, immer `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-cache, private`. 404, wenn Lieferant oder Dokument fehlt, das Dokument nicht zum Lieferanten gehört, nicht sichtbar ist oder keine XML hat. Nur PC |
 | `GET` | `/{id}/notizen` | Notizen (optional Suche `q`) |
 | `POST` | `/{id}/notizen` | Notiz anlegen |
 | `DELETE` | `/{id}/notizen/{notizId}` | Notiz löschen |
@@ -1006,7 +1005,7 @@ Gemeinsames Postfach. Jeder sieht nur Mails aus Postfächern, die für ihn freig
 | `GET` | `/{id:[0-9]+}` | Einzelne Mail |
 | `GET` | `/{emailId}/thread` | Ganzer Verlauf zu einer Mail |
 | `POST` | `/admin/backfill-attachment-filenames` | Kodierte Anhang-Dateinamen reparieren *(nur Admin)* |
-| `POST` | `/admin/backfill-xml-to-pdf` | Lieferanten-Dokumente von XML auf die PDF aus derselben Mail umstellen *(nur Admin)* |
+| `POST` | `/admin/backfill-xml-to-pdf` | Nachlauf E-Rechnung: Belege, die noch die XML anzeigen, bekommen die PDF aus derselben Mail oder eine Lesefassung; bei alten PDF+XML-Paaren wird die XML als Original vermerkt. Blockweise, wiederholbar *(nur Admin)* |
 | `POST` | `/{id}/assign/projekt/{projektId}` | Mail einem Projekt zuordnen |
 | `POST` | `/{id}/assign/anfrage/{anfrageId}` | Mail einer Anfrage zuordnen |
 | `POST` | `/{id}/assign/lieferant/{lieferantId}` | Mail einem Lieferanten zuordnen |

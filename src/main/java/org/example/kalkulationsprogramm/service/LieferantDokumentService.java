@@ -2,7 +2,6 @@ package org.example.kalkulationsprogramm.service;
 
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.HashSet;
@@ -24,9 +23,9 @@ import org.example.kalkulationsprogramm.repository.AbteilungDokumentBerechtigung
 import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
-import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
+import org.example.kalkulationsprogramm.service.erechnung.ERechnungLinks;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,17 +41,12 @@ public class LieferantDokumentService {
 
         private final LieferantDokumentRepository dokumentRepository;
         private final AbteilungDokumentBerechtigungRepository berechtigungRepository;
-        private final LieferantenRepository lieferantenRepository;
         private final ProjektRepository projektRepository;
         private final MitarbeiterRepository mitarbeiterRepository;
         private final LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository;
         private final EmailAttachmentRepository emailAttachmentRepository;
         @Lazy
-        private final DokumentAnalyseService dokumentAnalyseService;
-        @Lazy
         private final BelegZuordnungService belegZuordnungService;
-        private final LieferantStandardKostenstelleAutoAssigner standardKostenstelleAutoAssigner;
-        private final LieferantVorauskasseAutoAssigner vorauskasseAutoAssigner;
         private final LieferantDateiablage dateiablage;
 
         /**
@@ -198,117 +192,6 @@ public class LieferantDokumentService {
                         dokumente = dokumentRepository.findByLieferantIdOrderByUploadDatumDesc(lieferantId);
                 }
                 return dokumente.stream().map(this::toDto).collect(Collectors.toList());
-        }
-
-        /**
-         * Speichert ein neues Lieferanten-Dokument (manueller Upload).
-         * Führt SYNCHRON die AI-Analyse durch und speichert Dokument + Geschäftsdaten
-         * zusammen.
-         */
-        @Transactional
-        public LieferantDokumentDto.Response uploadDokument(
-                        Long lieferantId,
-                        MultipartFile datei,
-                        LieferantDokumentDto.UploadRequest request,
-                        Long mitarbeiterId,
-                        boolean useProModel) throws IOException {
-
-                // Berechtigungsprüfung
-                LieferantDokumentDto.BerechtigungenResponse berechtigungen = getBerechtigungen(mitarbeiterId);
-                if (!berechtigungen.getScanbarTypen().contains(request.getTyp())) {
-                        throw new RuntimeException("Keine Berechtigung zum Hochladen von " + request.getTyp());
-                }
-
-                Lieferanten lieferant = lieferantenRepository.findById(lieferantId)
-                                .orElseThrow(() -> new RuntimeException("Lieferant nicht gefunden"));
-
-                Mitarbeiter uploadedBy = mitarbeiterRepository.findById(mitarbeiterId).orElse(null);
-
-                // Datei speichern
-                var gespeichert = dateiablage.speichereDokument(lieferantId, datei);
-                String originalFilename = gespeichert.originalDateiname();
-                String storedFilename = gespeichert.gespeicherterDateiname();
-                Path targetPath = gespeichert.pfad();
-                // Rollt die Transaktion zurück, darf keine verwaiste Datei bleiben.
-                loescheDateiBeiRollback(lieferantId, storedFilename);
-
-                // Entity erstellen
-                LieferantDokument dokument = new LieferantDokument();
-                dokument.setLieferant(lieferant);
-                dokument.setTyp(request.getTyp());
-                dokument.setOriginalDateiname(originalFilename);
-                dokument.setGespeicherterDateiname(storedFilename);
-                dokument.setUploadDatum(LocalDateTime.now());
-                dokument.setUploadedBy(uploadedBy);
-
-                // Verknüpfte Dokumente
-                if (request.getVerknuepfteIds() != null && !request.getVerknuepfteIds().isEmpty()) {
-                        Set<LieferantDokument> verknuepfte = new HashSet<>(
-                                        dokumentRepository.findAllById(request.getVerknuepfteIds()));
-                        dokument.setVerknuepfteDokumente(verknuepfte);
-                }
-
-                // Dokument ERST speichern um ID zu bekommen
-                dokument = dokumentRepository.saveAndFlush(dokument);
-
-                // SYNCHRONE AI-Analyse durchführen
-                try {
-                        log.info("Starte synchrone Analyse für Dokument {}", dokument.getId());
-                        var analyzeResult = dokumentAnalyseService.analyzeFile(targetPath, originalFilename, useProModel);
-
-                        if (analyzeResult != null) {
-                                log.info("Analyse erfolgreich: Typ={}, Nummer={}, Betrag={}",
-                                                analyzeResult.getDokumentTyp(),
-                                                analyzeResult.getDokumentNummer(),
-                                                analyzeResult.getBetragBrutto());
-
-                                // Geschäftsdaten erstellen und verknüpfen
-                                LieferantGeschaeftsdokument gd = new LieferantGeschaeftsdokument();
-                                gd.setDokument(dokument);
-                                gd.setDokumentNummer(analyzeResult.getDokumentNummer());
-                                gd.setDokumentDatum(analyzeResult.getDokumentDatum());
-                                gd.setBetragNetto(analyzeResult.getBetragNetto());
-                                gd.setBetragBrutto(analyzeResult.getBetragBrutto());
-                                gd.setMwstSatz(analyzeResult.getMwstSatz());
-                                gd.setZahlungsziel(analyzeResult.getZahlungsziel());
-                                gd.setBestellnummer(analyzeResult.getBestellnummer());
-                                gd.setReferenzNummer(analyzeResult.getReferenzNummer());
-                                gd.setSkontoTage(analyzeResult.getSkontoTage());
-                                gd.setSkontoProzent(analyzeResult.getSkontoProzent());
-                                gd.setNettoTage(analyzeResult.getNettoTage());
-                                gd.markiereAutomatischBezahltWenn(analyzeResult.getBereitsGezahlt(), java.time.LocalDate.now());
-                                gd.setZahlungsart(analyzeResult.getZahlungsart());
-                                gd.setAiConfidence(analyzeResult.getAiConfidence());
-                                gd.setAiRawJson(analyzeResult.getAiRawJson());
-                                gd.setAnalysiertAm(LocalDateTime.now());
-
-                                // Dokumenttyp aus Analyse übernehmen, falls erkannt
-                                if (analyzeResult.getDokumentTyp() != null) {
-                                        dokument.setTyp(analyzeResult.getDokumentTyp());
-                                }
-
-                                // Geschäftsdaten speichern und verknüpfen
-                                gd = geschaeftsdokumentRepository.saveAndFlush(gd);
-                                dokument.setGeschaeftsdaten(gd);
-                                dokument = dokumentRepository.saveAndFlush(dokument);
-
-                                standardKostenstelleAutoAssigner.applyIfApplicable(dokument);
-                                // Vorauskasse-Lieferant? Dann ist die Rechnung schon bezahlt und
-                                // darf nicht in den Offenen Posten stehen.
-                                vorauskasseAutoAssigner.applyIfApplicable(dokument);
-                                // Wie beim E-Mail-Import: Vorgänger und Nachfolger in der
-                                // Dokumentenkette (Angebot ↔ AB ↔ Lieferschein ↔ Rechnung) suchen.
-                                belegZuordnungService.ordneEin(dokument);
-                        } else {
-                                log.warn("Analyse ergab keine Ergebnisse für Dokument {}", dokument.getId());
-                        }
-                } catch (Exception e) {
-                        log.error("Fehler bei synchroner Analyse für Dokument {}: {}", dokument.getId(), e.getMessage(),
-                                        e);
-                        // Dokument trotzdem speichern, nur ohne Geschäftsdaten
-                }
-
-                return toDto(dokument);
         }
 
         /** Größte erlaubte Papierrechnung – wie beim Belegscanner. */
@@ -541,6 +424,8 @@ public class LieferantDokumentService {
                                 .uploadDatum(dok.getUploadDatum())
                                 .url(url)
                                 .ausgeblendet(dok.isAusgeblendet())
+                                .originalXmlUrl(ERechnungLinks.originalXmlUrl(dok))
+                                .lesefassung(dok.isLesefassung())
                                 .uploadedByName(dok.getUploadedBy() != null
                                                 ? dok.getUploadedBy().getVorname() + " "
                                                                 + dok.getUploadedBy().getNachname()
@@ -650,6 +535,12 @@ public class LieferantDokumentService {
                                 && dokument.getLieferant() != null) {
                         dateiablage.loescheDokument(dokument.getLieferant().getId(),
                                         dokument.getGespeicherterDateiname());
+                }
+                // Von Hand hochgeladene Original-XML liegt im selben Ordner und geht mit; die XML aus
+                // einer Mail liegt im Mail-Anhang-Ordner und bleibt dort (loescheDokument findet sie nicht).
+                if (dokument.getOriginalXmlDateiname() != null && dokument.getLieferant() != null) {
+                        dateiablage.loescheDokument(dokument.getLieferant().getId(),
+                                        dokument.getOriginalXmlDateiname());
                 }
 
                 // Kettenverknüpfungen lösen

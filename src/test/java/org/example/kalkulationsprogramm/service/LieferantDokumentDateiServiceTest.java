@@ -383,4 +383,53 @@ class LieferantDokumentDateiServiceTest {
             assertThat(standard.liegtInAblage(tmp.resolve("a.pdf"))).isFalse();
         }
     }
+
+    @Nested
+    @DisplayName("Original-XML der E-Rechnung")
+    class OriginalXml {
+
+        private static final String XML = "1c2d-uuid_xrechnung.xml";
+
+        @Test
+        @DisplayName("Hand-Upload: XML liegt neben der Lesefassung im Lieferanten-Ordner")
+        void imLieferantenOrdner() throws Exception {
+            var dokument = dokument(NAME);
+            dokument.setOriginalXmlDateiname(XML);
+            Path xml = datei(uploadPath.resolve("lieferanten").resolve("7").resolve(XML), "<Invoice/>");
+
+            assertThat(service.findeOriginalXml(dokument)).contains(xml);
+        }
+
+        @Test
+        @DisplayName("Mail: XML liegt im Mail-Anhang-Ordner")
+        void imMailOrdner() throws Exception {
+            var dokument = dokument(NAME);
+            dokument.setOriginalXmlDateiname(XML);
+            Path xml = datei(mailAnhangDir.resolve(XML), "<Invoice/>");
+
+            assertThat(service.findeOriginalXml(dokument)).contains(xml);
+        }
+
+        @Test
+        @DisplayName("ohne XML-Namen oder ohne Datei: leer")
+        void ohneXml() throws Exception {
+            assertThat(service.findeOriginalXml(dokument(NAME))).isEmpty();
+            assertThat(service.findeOriginalXml(null)).isEmpty();
+            var dokument = dokument(NAME);
+            dokument.setOriginalXmlDateiname(" ");
+            assertThat(service.findeOriginalXml(dokument)).isEmpty();
+            dokument.setOriginalXmlDateiname(XML);
+            assertThat(service.findeOriginalXml(dokument)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("Path Traversal im gespeicherten XML-Namen führt nicht aus der Ablage")
+        void traversal() throws Exception {
+            datei(tmp.resolve("geheim.xml"), "<geheim/>");
+            var dokument = dokument(NAME);
+            dokument.setOriginalXmlDateiname("../geheim.xml");
+
+            assertThat(service.findeOriginalXml(dokument)).isEmpty();
+        }
+    }
 }

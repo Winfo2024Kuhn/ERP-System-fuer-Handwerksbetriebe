@@ -168,6 +168,10 @@ export interface LieferantDokument {
   uploadedByName?: string;
   /** Auf der Seite Bestellungen als erledigt ausgeblendet – der Beleg bleibt erhalten. */
   ausgeblendet?: boolean;
+  /** Download-Adresse der Original-XML einer E-Rechnung; fehlt oder `null` = keine XML gespeichert. */
+  originalXmlUrl?: string | null;
+  /** `true` = das angezeigte PDF hat das Programm aus der XML erzeugt (Lesefassung). */
+  lesefassung?: boolean;
 }
 
 // Dokumentenkette (gruppierte verknüpfte Dokumente)
