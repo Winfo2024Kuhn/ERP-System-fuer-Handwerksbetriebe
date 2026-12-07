@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { listenSeite } from './hilfen/api';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 
@@ -113,7 +114,7 @@ async function stub(page: Page, saldo = { saldo: 777, mindestbestand: 50 }) {
             return json(route, { totalCount: 0, categories: [], recentItems: [] });
         }
         if (path === '/api/buchhaltung/belege' && method === 'GET') {
-            return json(route, [BELEG]);
+            return json(route, listenSeite([BELEG], route.request().url()));
         }
         if (path === `/api/buchhaltung/belege/${BELEG_ID}`) {
             return json(route, BELEG);
@@ -152,7 +153,7 @@ async function stub(page: Page, saldo = { saldo: 777, mindestbestand: 50 }) {
 async function oeffneKassenbuch(page: Page, saldo?: { saldo: number; mindestbestand: number }) {
     const anfragen = await stub(page, saldo);
     await page.goto('/belege-kasse');
-    await page.getByRole('button', { name: 'Kassenbuch', exact: true }).click();
+    await page.getByRole('tab', { name: 'Kassenbuch', exact: true }).click();
     return anfragen;
 }
 
@@ -213,7 +214,7 @@ test('Erklärung bleibt ausgeblendet und kann wieder geöffnet werden; Mehr dazu
     expect(await toggle.evaluate(el => document.getElementById(el.getAttribute('aria-controls')!)?.hidden)).toBe(true);
     await designPruefung(page, info, 'kassenbuch-journal-erklaerung-zu');
     await page.reload();
-    await page.getByRole('button', { name: 'Kassenbuch', exact: true }).click();
+    await page.getByRole('tab', { name: 'Kassenbuch', exact: true }).click();
     await expect(ersterSatz).not.toBeVisible();
     await expect(page.getByRole('button', { name: 'So funktioniert die Kasse', exact: true })).toHaveAttribute('aria-expanded', 'false');
     await page.getByRole('button', { name: 'So funktioniert die Kasse', exact: true }).click();
@@ -280,9 +281,9 @@ test('ein gemeinsamer Kassenstand warnt und aktualisiert sich nach einer Bank-Ab
 
 test('gewählter Lieferant ist auch ohne KI-Lesung der Belegtitel', async ({ page }, info) => {
     await stub(page);
-    await page.route('**/api/buchhaltung/belege', route => json(route, [{
+    await page.route('**/api/buchhaltung/belege?**', route => json(route, listenSeite([{
         ...BELEG, lieferantId: 7, lieferantName: 'Musterbaustoffe GmbH', kiVorgeschlagenerLieferant: null,
-    }]));
+    }], route.request().url())));
     await page.goto('/belege-kasse');
     const beleg = page.getByRole('button', { name: /Musterbaustoffe GmbH.*Zu prüfen/ });
     await expect(beleg.locator('span.font-semibold').first()).toHaveText('Musterbaustoffe GmbH');

@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
-import { mitarbeiterSeite, stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
+import { listenSeite, stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
@@ -33,7 +33,7 @@ async function stubbe(page: Page, zusatz: Partial<Stand> = {}) {
             return json(route, { id: 1, displayName: 'Max Mustermann', username: 'max', active: true, roles: ['ADMIN'], admin: true, requiresInitialSetup: false });
         }
         if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
-        if (pfad === '/api/mitarbeiter/seite') return json(route, mitarbeiterSeite([MAX]));
+        if (pfad === '/api/mitarbeiter/seite') return json(route, listenSeite([MAX], anfrage.url()));
         if (pfad === '/api/mitarbeiter') return json(route, [MAX]);
         if (pfad === '/api/urlaub/uebertrag') {
             if (anfrage.method() === 'PUT') {

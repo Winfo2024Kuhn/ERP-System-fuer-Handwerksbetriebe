@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { listenSeite } from './hilfen/api';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 
@@ -139,7 +140,7 @@ async function stub(page: Page) {
             return json(route, { totalCount: 0, categories: [], recentItems: [] });
         }
         if (path === '/api/buchhaltung/belege' && method === 'GET') {
-            return json(route, [BELEG]);
+            return json(route, listenSeite([BELEG], route.request().url()));
         }
         if (path === `/api/buchhaltung/belege/${BELEG_ID}`) {
             return json(route, BELEG);
@@ -173,10 +174,10 @@ test('Belege & Kasse: vier Tabs, Journal, Pruefen-Dialog und Shortcuts bleiben b
     await expect(page.getByRole('heading', { name: 'BELEGE & KASSE' })).toBeVisible();
 
     // Die vier Tabs sind da -- gleiche Beschriftung wie vor der Verschiebung.
-    const tabEingang = page.getByRole('button', { name: /Eingang \(Validierung\)/ });
-    const tabAlle = page.getByRole('button', { name: 'Alle Belege', exact: true });
-    const tabKasse = page.getByRole('button', { name: 'Kassenbuch', exact: true });
-    const tabAuswertung = page.getByRole('button', { name: 'Auswertung', exact: true });
+    const tabEingang = page.getByRole('tab', { name: /Eingang \(Validierung\)/ });
+    const tabAlle = page.getByRole('tab', { name: 'Alle Belege', exact: true });
+    const tabKasse = page.getByRole('tab', { name: 'Kassenbuch', exact: true });
+    const tabAuswertung = page.getByRole('tab', { name: 'Auswertung', exact: true });
     await expect(tabEingang).toBeVisible();
     await expect(tabAlle).toBeVisible();
     await expect(tabKasse).toBeVisible();

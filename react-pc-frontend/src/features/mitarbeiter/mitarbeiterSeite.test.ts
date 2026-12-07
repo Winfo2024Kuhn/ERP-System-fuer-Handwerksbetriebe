@@ -28,16 +28,21 @@ describe('Adresse der Mitarbeiter-Übersicht', () => {
 describe('Server-Aufrufe', () => {
     it('baut die Adresse der Seite mit 24 Einträgen', () => {
         expect(MITARBEITER_JE_SEITE).toBe(24);
-        expect(mitarbeiterSeiteUrl({ seite: 0, suche: '' })).toBe('/api/mitarbeiter/seite?page=0&size=24');
-        expect(mitarbeiterSeiteUrl({ seite: 2, suche: 'Müller & Co' })).toBe('/api/mitarbeiter/seite?page=2&size=24&suche=M%C3%BCller+%26+Co');
+        expect(mitarbeiterSeiteUrl({ seite: 0, suche: '' })).toBe('/api/mitarbeiter/seite?seite=0&groesse=24');
+        expect(mitarbeiterSeiteUrl({ seite: 2, suche: 'Müller & Co' })).toBe('/api/mitarbeiter/seite?suche=M%C3%BCller+%26+Co&seite=2&groesse=24');
     });
 
     it('lädt eine Seite', async () => {
         const seite = { eintraege: [{ id: 4 }], gesamt: 57, seite: 1, seitenGroesse: 24 };
         global.fetch = vi.fn(() => Promise.resolve(new Response(JSON.stringify(seite), { status: 200 }))) as unknown as typeof fetch;
         const abbruch = new AbortController();
-        await expect(ladeMitarbeiterSeite({ seite: 1, suche: '' }, abbruch.signal)).resolves.toEqual(seite);
-        expect(global.fetch).toHaveBeenCalledWith('/api/mitarbeiter/seite?page=1&size=24', { signal: abbruch.signal });
+        await expect(ladeMitarbeiterSeite({ seite: 1, suche: '' }, abbruch.signal)).resolves.toEqual({ eintraege: [{ id: 4 }], gesamt: 57 });
+        expect(global.fetch).toHaveBeenCalledWith('/api/mitarbeiter/seite?seite=1&groesse=24', { signal: abbruch.signal });
+    });
+
+    it('meldet eine Antwort ohne Seitenform als Fehler statt leerer Liste', async () => {
+        global.fetch = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ content: [] }), { status: 200 }))) as unknown as typeof fetch;
+        await expect(ladeMitarbeiterSeite({ seite: 0, suche: '' })).rejects.toThrow('Mitarbeiter konnten nicht geladen werden.');
     });
 
     it('lädt einen einzelnen Mitarbeiter und meldet „gibt es nicht mehr“ bei 404', async () => {

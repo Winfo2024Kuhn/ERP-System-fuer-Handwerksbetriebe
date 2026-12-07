@@ -1,4 +1,5 @@
 import type { Page, Route } from "@playwright/test";
+import { listenSeite } from "./hilfen/api";
 import { test, expect } from "./hilfen/test";
 import { designPruefung } from "./hilfen/design";
 
@@ -27,7 +28,7 @@ async function stub(
       });
     if (url.pathname === "/api/notifications/summary")
       return json(route, { totalCount: 0, categories: [], recentItems: [] });
-    if (url.pathname === "/api/buchhaltung/belege") return json(route, belege);
+    if (url.pathname === "/api/buchhaltung/belege") return json(route, listenSeite(belege, url));
     if (
       url.pathname === "/api/buchhaltung/sachkonten" ||
       url.pathname === "/api/buchhaltung/zahlungsarten"

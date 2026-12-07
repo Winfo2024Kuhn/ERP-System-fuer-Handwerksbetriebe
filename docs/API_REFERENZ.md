@@ -8,8 +8,8 @@ Unterpaket `miete`) und der `SecurityConfig`.
 
 - **Port:** `8080` (`server.port` in `application.properties`, im Docker-Image
   ebenso). Lokal also `http://localhost:8080`.
-- **Umfang:** 98 Controller mit zusammen 737 Endpunkt-Methoden
-  (733 verschiedene Kombinationen aus HTTP-Methode und Pfad; einige
+- **Umfang:** 99 Controller mit zusammen 738 Endpunkt-Methoden
+  (734 verschiedene Kombinationen aus HTTP-Methode und Pfad; einige
   Pfade gibt es zweimal, getrennt nach JSON oder multipart bzw. nach
   Query-Parameter). Dazu kommt `RestExceptionHandler` (`@ControllerAdvice`,
   wandelt Fehler in Antworten um, keine eigenen Endpunkte).
@@ -26,6 +26,12 @@ Unterpaket `miete`) und der `SecurityConfig`.
 - *(nur Admin)*: in der `SecurityConfig` auf die Rolle `ADMIN` beschränkt,
   andere bekommen `403`.
 - „multipart“ heißt Upload als `multipart/form-data`.
+- **Seitenweise Listen (Standard):** Parameter `seite` (ab 0) und `groesse`
+  (der Server begrenzt sie, meist auf 100; negative `seite` → 0). Antwort `Seite`:
+  `{"eintraege": […], "gesamt": 123, "seite": 0, "seitenGroesse": 50}`
+  (`gesamt` = alle Treffer über alle Seiten). Gilt für alle neuen Listen;
+  ältere Listen mit `page`/`size` und eigenen Antwortformen werden nach und
+  nach umgestellt.
 - Wartungs-Endpunkte ohne Knopf im Frontend und wie man sie aufruft:
   [`ADMIN_ENDPUNKTE.md`](ADMIN_ENDPUNKTE.md).
 
@@ -1387,7 +1393,7 @@ Lohnbeträge (`stundenlohn`, `festerMonatslohn`, `monatslohnAktuell`, `kalkulato
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/` | Alle Mitarbeiter auf einmal (Auswahllisten; Reihenfolge nicht festgelegt) |
-| `GET` | `/seite?page=0&size=24&suche=` | Mitarbeiter-Übersicht in Seiten: `{eintraege, gesamt, seite, seitenGroesse}`. Dieselben Personen wie `GET /` (alle Menschen, auch ausgeschiedene), sortiert nach Nachname, Vorname (ohne Groß-/Kleinschreibung), dann `id`. `page` ab 0 (negativ → 0), `size` Standard 24, 1–48; `suche` getrimmt, höchstens 100 Zeichen (länger wird gekürzt), ohne Groß-/Kleinschreibung über Vorname, Nachname, „Vorname Nachname“ und E-Mail, leer = alle. Suche, Sortierung und Seitenschnitt in der Datenbank. Lohnfelder und fremde Anmelde-Codes wie bei `GET /` verborgen. Für jeden Angemeldeten; 400 bei nicht-numerischem `page`/`size` |
+| `GET` | `/seite?seite=0&groesse=24&suche=` | Mitarbeiter-Übersicht in Seiten, Antwort `Seite` (siehe Legende). Dieselben Personen wie `GET /` (alle Menschen, auch ausgeschiedene), sortiert nach Nachname, Vorname (ohne Groß-/Kleinschreibung), dann `id`. `seite` ab 0 (negativ → 0), `groesse` Standard 24, 1–48 (Grenzen über `SeitenAnfrage`); `suche` getrimmt, höchstens 100 Zeichen (länger wird gekürzt), ohne Groß-/Kleinschreibung über Vorname, Nachname, „Vorname Nachname“ und E-Mail, leer = alle. Suche, Sortierung und Seitenschnitt in der Datenbank. Lohnfelder und fremde Anmelde-Codes wie bei `GET /` verborgen. Für jeden Angemeldeten; 400 bei nicht-numerischem `seite`/`groesse` |
 | `GET` | `/{id}` | Einzelner Mitarbeiter |
 | `POST` | `/` | Mitarbeiter anlegen |
 | `PUT` | `/{id}` | Mitarbeiter ändern |
@@ -1568,13 +1574,23 @@ Belege und Kasse. Was jemand darf, regeln die Beleg-Rechte der Abteilung (sehen,
 | `POST` | `/mwst-rechner` | MwSt-Rechner: aus zwei von Netto, Brutto und Satz den Rest rechnen |
 | `POST` | `/mobile/mwst-rechner` | Dasselbe für die Handy-App |
 | `POST` | `/umbuchungen` | Buchung ohne Beleg (Privatentnahme, Privat an Firma, Kasse an Bank) |
-| `GET` | `/belege` | Belege (Filter `status`, `kategorie`) |
 | `GET` | `/belege/{id}` | Einzelner Beleg |
 | `GET` | `/belege/{id}/datei` | Belegdatei herunterladen |
 | `PUT` | `/belege/{id}` | Beleg ändern |
 | `DELETE` | `/belege/{id}` | Beleg verwerfen, nur solange sein Monat offen ist |
 | `GET` | `/steuerberater-export` | Geprüfte Belege eines Zeitraums als Liste für den Steuerberater |
 | `GET` | `/kassenbuch` | Kassenbuch eines Zeitraums |
+
+### BelegListeController
+
+**Basis-URL:** `/api/buchhaltung`
+
+Belegliste der Seite „Belege & Kasse“. Teilt sich die Basis-URL mit dem `BelegController` und prüft dieselben Rechte (`BelegZugriff`: Aufrufer per Token oder Sitzung, Recht „Belege sehen“). Ohne Recht 403 `{message: "Für Belege fehlt die Berechtigung."}`.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/belege` | Belege seitenweise, neueste zuerst (`ansicht` = `eingang` (neu) \| `alle` (ohne verworfene), Standard `alle`, sonst 400 `{message: "Unbekannte Ansicht. Erlaubt sind eingang und alle."}`; `suche` über Belegnummer, Beschreibung, Lieferant, KI-Lieferant und Dateiname, höchstens 100 Zeichen, sonst 400; `seite`, `groesse` Standard 50, höchstens 100); Antwort `Seite` (siehe Legende) |
+| `GET` | `/belege/anzahl-eingang` | Anzahl der Belege im Eingang (Status `NEU`): `{"anzahl": n}` |
 
 ### KassenbuchController
 
@@ -1757,10 +1773,10 @@ Anrufe und Anrufbeantworter der FRITZ!Box. Die meisten Aufrufe verlangen das Abt
 | `GET` | `/berechtigung` | Darf der Benutzer Telefondaten sehen? |
 | `GET` | `/live` | Live-Strom für das Anruf-Fenster (Server-Sent Events) |
 | `GET` | `/status` | Verbindungsstatus, letzte Abholung, Zahl neuer Nachrichten |
-| `GET` | `/anrufe` | Anrufliste mit Filtern (seitenweise) |
+| `GET` | `/anrufe` | Anrufliste mit Filtern, seitenweise (`seite`, `groesse` Standard 50, höchstens 100; auch mit `nurOffen`); Antwort `Seite` |
 | `POST` | `/anrufe/{id}/zuordnung` | Anruf von Hand zuordnen |
 | `DELETE` | `/anrufe/{id}/zuordnung` | Zuordnung eines Anrufs aufheben |
-| `GET` | `/sprachnachrichten` | Sprachnachrichten (Filter) |
+| `GET` | `/sprachnachrichten` | Anrufbeantworter seitenweise, neueste zuerst (Filter `nurNeue`, `anrufbeantworter`, `tag`, `kundeId`, `lieferantId`; `seite`, `groesse` Standard 25, höchstens 100); Antwort `Seite` |
 | `GET` | `/sprachnachrichten/anzahl-neu` | Anzahl neuer Sprachnachrichten |
 | `GET` | `/sprachnachrichten/{id}/audio` | Aufnahme als WAV |
 | `PATCH` | `/sprachnachrichten/{id}` | Als abgehört markieren |
@@ -2038,7 +2054,8 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 13 | `AuthController` | `/api/auth` | 4 | 1 |
 | 14 | `BeitraegeController` | `/api/beitraege` | 10 | 17 |
 | 15 | `BeitragKiController` | `/api/beitraege/ki` | 1 | 17 |
-| 16 | `BelegController` | `/api/buchhaltung` | 18 | 14 |
+| 16 | `BelegController` | `/api/buchhaltung` | 17 | 14 |
+| 16a | `BelegListeController` | `/api/buchhaltung` | 2 | 14 |
 | 17 | `BestellungController` | `/api/bestellungen` | 4 | 7 |
 | 18 | `BestellungsUebersichtController` | `/api/bestellungen-uebersicht` | 21 | 7 |
 | 19 | `BwaController` | `/api/bwa` | 12 | 13 |

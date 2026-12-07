@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { listenSeite } from './api';
 
 /**
  * Gestubbte API fuer die Telefon-Anbindung (Anrufliste, Anrufbeantworter,
@@ -69,8 +70,8 @@ function gestern(uhrzeit: string): string {
     return `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}T${uhrzeit}:00`;
 }
 
-type Anruf = Record<string, unknown> & { id: number; art: string; kontakt: unknown; nummer: string };
-type Nachricht = Record<string, unknown> & { id: number; neu: boolean; anrufbeantworter: number };
+export type Anruf = Record<string, unknown> & { id: number; art: string; kontakt: unknown; nummer: string };
+export type Nachricht = Record<string, unknown> & { id: number; neu: boolean; anrufbeantworter: number };
 
 function beispielAnrufe(): Anruf[] {
     return [
@@ -123,6 +124,8 @@ export async function stubbeTelefonApi(page: Page, optionen: {
     eingerichtet?: boolean;
     /** Weitere Anrufe zusätzlich zu den Beispielanrufen (z. B. vom Steuerberater). */
     zusatzAnrufe?: Anruf[];
+    /** Weitere Nachrichten hinter den Beispielnachrichten (z. B. für „Mehr laden“). */
+    zusatzNachrichten?: Nachricht[];
     /** Telefone der FRITZ!Box für „Telefon an diesem Rechner" (Standard: zwei Beispiel-Telefone). */
     telefone?: { name: string }[];
     /** Antwort auf POST /anrufen – Standard 204. Wird bei jedem Aufruf neu gefragt. */
@@ -131,7 +134,7 @@ export async function stubbeTelefonApi(page: Page, optionen: {
     const darf = optionen.darf ?? true;
     const admin = optionen.admin ?? true;
     const anrufe = [...beispielAnrufe(), ...(optionen.zusatzAnrufe ?? [])];
-    const nachrichten = beispielNachrichten();
+    const nachrichten = [...beispielNachrichten(), ...(optionen.zusatzNachrichten ?? [])];
     const mitschrift: TelefonStub['mitschrift'] = [];
     const wartendeLive: ((body: string) => void)[] = [];
     let einstellungen = {
@@ -231,7 +234,7 @@ export async function stubbeTelefonApi(page: Page, optionen: {
             if (tag) liste = liste.filter((a) => String(a.zeitpunkt).startsWith(tag));
             const kontaktart = url.searchParams.get('kontaktart');
             if (kontaktart) liste = liste.filter((a) => (a.kontakt as { typ?: string } | null)?.typ === kontaktart);
-            return json(route, { content: liste, totalElements: liste.length, totalPages: 1, number: 0, size: 50 });
+            return json(route, listenSeite(liste, url));
         }
         const zuordnungAnruf = /^\/api\/telefon\/anrufe\/(\d+)\/zuordnung$/.exec(pfad);
         if (zuordnungAnruf) {
@@ -251,9 +254,9 @@ export async function stubbeTelefonApi(page: Page, optionen: {
         if (pfad === '/api/telefon/sprachnachrichten') {
             const ab = url.searchParams.get('anrufbeantworter');
             const tag = url.searchParams.get('tag');
-            return json(route, nachrichten
+            return json(route, listenSeite(nachrichten
                 .filter((n) => ab === null || n.anrufbeantworter === Number(ab))
-                .filter((n) => !tag || String(n.zeitpunkt).startsWith(tag)));
+                .filter((n) => !tag || String(n.zeitpunkt).startsWith(tag)), url));
         }
         const audio = /^\/api\/telefon\/sprachnachrichten\/(\d+)\/audio$/.exec(pfad);
         if (audio) return route.fulfill({ status: 200, contentType: 'audio/wav', body: stilleWav() });

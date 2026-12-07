@@ -2,7 +2,9 @@
  * Mitarbeiter-Übersicht in Seiten: Adresse (`?seite=&suche=`) als reine Funktionen und die Server-Aufrufe.
  * Die Seite steht in der Adresse ab 1, intern und beim Server ab 0.
  */
-import { apiJson, KEINE_VERBINDUNG, leseFehlermeldung } from '../../lib/apiFehler';
+import type { ListenSeite } from '../../hooks/useNachladeListe';
+import { KEINE_VERBINDUNG, leseFehlermeldung } from '../../lib/apiFehler';
+import { holeSeite, seitenAdresse } from '../../lib/holeSeite';
 import { MITARBEITER_API, type Mitarbeiter } from './mitarbeiterTypen';
 
 export const MITARBEITER_JE_SEITE = 24;
@@ -11,13 +13,6 @@ export interface UebersichtStand {
     /** Ab 0. */
     seite: number;
     suche: string;
-}
-
-export interface MitarbeiterSeite {
-    eintraege: Mitarbeiter[];
-    gesamt: number;
-    seite: number;
-    seitenGroesse: number;
 }
 
 export function leseUebersichtAdresse(params: URLSearchParams): UebersichtStand {
@@ -36,14 +31,13 @@ export function uebersichtParameter(alt: URLSearchParams, stand: UebersichtStand
     return neu;
 }
 
+/** Adresse einer Seite in der gemeinsamen Form (`seite` ab 0, `groesse`), siehe `lib/holeSeite.ts`. */
 export function mitarbeiterSeiteUrl({ seite, suche }: UebersichtStand): string {
-    const parameter = new URLSearchParams({ page: String(seite), size: String(MITARBEITER_JE_SEITE) });
-    if (suche.trim()) parameter.set('suche', suche.trim());
-    return `${MITARBEITER_API}/seite?${parameter}`;
+    return seitenAdresse(`${MITARBEITER_API}/seite`, { suche }, seite, MITARBEITER_JE_SEITE);
 }
 
-export function ladeMitarbeiterSeite(stand: UebersichtStand, signal?: AbortSignal): Promise<MitarbeiterSeite> {
-    return apiJson<MitarbeiterSeite>(mitarbeiterSeiteUrl(stand), { signal }, 'Mitarbeiter konnten nicht geladen werden.');
+export function ladeMitarbeiterSeite(stand: UebersichtStand, signal?: AbortSignal): Promise<ListenSeite<Mitarbeiter>> {
+    return holeSeite<Mitarbeiter>(mitarbeiterSeiteUrl(stand), 'Mitarbeiter konnten nicht geladen werden.', signal);
 }
 
 /** Ein Mitarbeiter per ID, z. B. aus einem Link, auch wenn er nicht auf der aktuellen Seite steht. */

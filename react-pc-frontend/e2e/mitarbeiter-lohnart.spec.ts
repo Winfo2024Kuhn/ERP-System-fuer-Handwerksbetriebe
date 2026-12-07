@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
-import { mitarbeiterSeite, stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
+import { listenSeite, stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
@@ -30,7 +30,7 @@ async function stubbe(page: Page) {
         if (methode !== 'GET') schreibvorgaenge.push({ methode, pfad, body: (anfrage.postDataJSON() ?? {}) as Record<string, unknown> });
         if (pfad === '/api/auth/me') return json(route, ADMIN);
         if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
-        if (pfad === '/api/mitarbeiter/seite') return json(route, mitarbeiterSeite([erika]));
+        if (pfad === '/api/mitarbeiter/seite') return json(route, listenSeite([erika], anfrage.url()));
         if (pfad === '/api/mitarbeiter') return json(route, [erika]);
         if (pfad === '/api/mitarbeiter/7' && methode === 'PUT') {
             const body = anfrage.postDataJSON() as Record<string, unknown>;

@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
-import { PIXEL_PNG, mitarbeiterSeite, stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
+import { PIXEL_PNG, listenSeite, stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
@@ -29,12 +29,12 @@ async function stubMitarbeiterApi(page: Page) {
         }
         if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
         if (pfad === '/api/mitarbeiter/seite') {
-            return json(route, mitarbeiterSeite([{
+            return json(route, listenSeite([{
                 id: MITARBEITER_ID, vorname: 'Max', nachname: 'Mustermann', strasse: null, plz: null, ort: null,
                 email: null, telefon: null, festnetz: null, qualifikation: null, stundenlohn: null,
                 geburtstag: null, eintrittsdatum: null, aktiv: true, abteilungIds: [], abteilungNames: null,
                 loginToken: ANMELDE_CODE, jahresUrlaub: 30,
-            }]));
+            }], route.request().url()));
         }
         if (pfad === `/api/mitarbeiter/${MITARBEITER_ID}/qr-code`) {
             return route.fulfill({ status: 200, contentType: 'image/png', body: pixel });

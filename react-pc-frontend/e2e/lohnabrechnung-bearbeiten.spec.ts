@@ -1,6 +1,6 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
-import { mitarbeiterSeite, stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
+import { listenSeite, stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
@@ -56,7 +56,7 @@ async function stubbe(page: Page, stand: Stand) {
             return json(route, { id: 1, displayName: 'Max Mustermann', username: 'max', active: true, roles: ['ADMIN'], admin: true, requiresInitialSetup: false });
         }
         if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
-        if (pfad === '/api/mitarbeiter/seite') return json(route, mitarbeiterSeite([MAX]));
+        if (pfad === '/api/mitarbeiter/seite') return json(route, listenSeite([MAX], anfrage.url()));
         if (pfad === '/api/lohnabrechnungen/berechtigung') return json(route, { darfLohnSehen: true });
         if (pfad === '/api/lohnabrechnungen/mitarbeiter/4') return json(route, stand.abrechnungen);
         if (pfad === '/api/lohnabrechnungen/1/fassungen') return json(route, FASSUNGEN);
@@ -201,10 +201,9 @@ test('Mitarbeiter-Übersicht blättert und sucht beim Server', async ({ page }, 
         }
         if (url.pathname === '/api/mitarbeiter/seite') {
             abfragen.push(url.search);
-            const seite = Number(url.searchParams.get('page'));
             const suche = (url.searchParams.get('suche') ?? '').toLowerCase();
             const treffer = alle.filter(m => `${m.vorname} ${m.nachname}`.toLowerCase().includes(suche));
-            return json(route, mitarbeiterSeite(treffer.slice(seite * 24, seite * 24 + 24), treffer.length, seite));
+            return json(route, listenSeite(treffer, url));
         }
         return json(route, []);
     });
@@ -224,7 +223,7 @@ test('Mitarbeiter-Übersicht blättert und sucht beim Server', async ({ page }, 
     await page.getByRole('searchbox', { name: 'Mitarbeiter suchen' }).fill('Mustermann 0');
     await expect(page).toHaveURL(/\/mitarbeiter\?suche=Mustermann\+0$/);
     await expect(page.getByText('Seite 1 von 1 · 9 Mitarbeiter')).toBeVisible();
-    expect(abfragen.at(-1)).toBe('?page=0&size=24&suche=Mustermann+0');
+    expect(abfragen.at(-1)).toBe('?suche=Mustermann+0&seite=0&groesse=24');
 
     await page.getByRole('searchbox', { name: 'Mitarbeiter suchen' }).fill('Niemand');
     await expect(page.getByText('Keine Mitarbeiter gefunden')).toBeVisible();

@@ -13,7 +13,7 @@ beforeEach(() => {
     gesamt = 57;
     global.fetch = vi.fn((url: string) => {
         geladen.push(url);
-        const seite = Number(new URL(url, 'http://localhost').searchParams.get('page'));
+        const seite = Number(new URL(url, 'http://localhost').searchParams.get('seite'));
         return Promise.resolve(new Response(JSON.stringify({
             eintraege: [{ id: seite + 1, vorname: 'Max', nachname: `Mustermann ${seite}` }], gesamt, seite, seitenGroesse: 24,
         }), { status: 200 }));
@@ -35,7 +35,7 @@ describe('useMitarbeiterSeite', () => {
         const { result } = zeichne('/mitarbeiter?seite=2&suche=Max');
         expect(result.current.laedt).toBe(true);
         await waitFor(() => expect(result.current.laedt).toBe(false));
-        expect(geladen).toEqual(['/api/mitarbeiter/seite?page=1&size=24&suche=Max']);
+        expect(geladen).toEqual(['/api/mitarbeiter/seite?suche=Max&seite=1&groesse=24']);
         expect(result.current).toMatchObject({ seite: 1, suche: 'Max', gesamt: 57, fehler: null });
         expect(result.current.eintraege.map(m => m.id)).toEqual([2]);
     });
@@ -49,7 +49,7 @@ describe('useMitarbeiterSeite', () => {
 
         act(() => result.current.setzeSuche('Muster'));
         await waitFor(() => expect(ort.aktuell).toBe('?suche=Muster'));
-        await waitFor(() => expect(geladen.at(-1)).toBe('/api/mitarbeiter/seite?page=0&size=24&suche=Muster'));
+        await waitFor(() => expect(geladen.at(-1)).toBe('/api/mitarbeiter/seite?suche=Muster&seite=0&groesse=24'));
     });
 
     it('springt auf die letzte vorhandene Seite, wenn die gewählte nicht mehr existiert', async () => {

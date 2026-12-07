@@ -6,7 +6,7 @@ import { ConfirmProvider } from '../components/ui/confirm-dialog';
 import { ToastProvider } from '../components/ui/toast';
 import { Kundeneditor } from './Kundeneditor';
 import LieferantenEditor from './LieferantenEditor';
-import { anruf, antwort, KUNDE_MAX, LIEFERANT_GMBH, STATUS, stubbeFetch } from '../features/telefon/telefonTestdaten';
+import { anruf, antwort, KUNDE_MAX, LIEFERANT_GMBH, seitenAntwort, STATUS, stubbeFetch } from '../features/telefon/telefonTestdaten';
 import { setzeTelefonBerechtigungZurueck } from '../features/telefon/useTelefonBerechtigung';
 
 /**
@@ -37,9 +37,11 @@ function stubbe(darf: boolean) {
         (url) => {
             if (url.pathname !== '/api/telefon/anrufe') return undefined;
             const kontakt = url.searchParams.get('kundeId') ? KUNDE_MAX : LIEFERANT_GMBH;
-            return antwort({ content: [anruf({ id: 1, kontakt }), anruf({ id: 2, kontakt })], totalElements: 2, totalPages: 1 });
+            // Die Akte fragt für den Zähler nur eine Ein-Eintrag-Seite ab und liest die Gesamtzahl.
+            const alle = [anruf({ id: 1, kontakt }), anruf({ id: 2, kontakt })];
+            return seitenAntwort(alle.slice(0, Number(url.searchParams.get('groesse'))), alle.length);
         },
-        (url) => (url.pathname === '/api/telefon/sprachnachrichten' ? antwort([]) : undefined),
+        (url) => (url.pathname === '/api/telefon/sprachnachrichten' ? seitenAntwort([]) : undefined),
         (url) => (url.pathname === '/api/telefon/status' ? antwort(STATUS) : undefined),
         () => antwort([]),
     );

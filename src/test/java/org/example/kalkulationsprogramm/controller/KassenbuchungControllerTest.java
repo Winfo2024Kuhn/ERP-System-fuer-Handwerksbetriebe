@@ -26,6 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest({KassenbuchungController.class, BelegController.class})
+@org.springframework.context.annotation.Import(org.example.kalkulationsprogramm.service.beleg.BelegZugriff.class)
 @AutoConfigureMockMvc(addFilters = false)
 class KassenbuchungControllerTest {
     @Autowired MockMvc mvc;

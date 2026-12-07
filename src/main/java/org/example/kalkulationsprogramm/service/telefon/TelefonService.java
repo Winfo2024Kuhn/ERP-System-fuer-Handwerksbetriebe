@@ -9,6 +9,7 @@ import org.example.kalkulationsprogramm.domain.TelefonAnruf;
 import org.example.kalkulationsprogramm.domain.TelefonAnrufArt;
 import org.example.kalkulationsprogramm.domain.TelefonKontaktZuordenbar;
 import org.example.kalkulationsprogramm.domain.TelefonZuordnung;
+import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.dto.Telefon.KontaktKurzDto;
 import org.example.kalkulationsprogramm.dto.Telefon.KontaktRufnummerDto;
 import org.example.kalkulationsprogramm.dto.Telefon.SprachnachrichtDto;
@@ -19,8 +20,9 @@ import org.example.kalkulationsprogramm.repository.KontaktRufnummerRepository;
 import org.example.kalkulationsprogramm.repository.SprachnachrichtRepository;
 import org.example.kalkulationsprogramm.repository.SteuerberaterKontaktRepository;
 import org.example.kalkulationsprogramm.repository.TelefonAnrufRepository;
+import org.example.kalkulationsprogramm.util.SeitenAnfrage;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,8 +45,6 @@ import java.util.NoSuchElementException;
 @RequiredArgsConstructor
 public class TelefonService {
 
-    static final int MAX_SEITENGROESSE = 100;
-
     private final TelefonAnrufRepository anrufRepository;
     private final SprachnachrichtRepository nachrichtRepository;
     private final KontaktRufnummerRepository kontaktRufnummerRepository;
@@ -58,9 +58,9 @@ public class TelefonService {
      * @param kontaktart KUNDE, LIEFERANT oder STEUERBERATER; null = alle
      */
     @Transactional(readOnly = true)
-    public Page<TelefonAnrufDto> anrufe(TelefonAnrufArt art, boolean nurUnbekannt, String suche, LocalDate tag,
-                                        String kontaktart, Long kundeId, Long lieferantId, int seite, int groesse) {
-        PageRequest seitenAnfrage = PageRequest.of(Math.max(0, seite), Math.clamp(groesse, 1, MAX_SEITENGROESSE),
+    public Seite<TelefonAnrufDto> anrufe(TelefonAnrufArt art, boolean nurUnbekannt, String suche, LocalDate tag,
+                                         String kontaktart, Long kundeId, Long lieferantId, int seite, int groesse) {
+        Pageable seitenAnfrage = SeitenAnfrage.von(seite, groesse, SeitenAnfrage.MAX_GROESSE,
                 Sort.by(Sort.Order.desc("zeitpunkt"), Sort.Order.desc("id")));
         return zuDtos(anrufRepository.findAll(
                 AnrufSuche.filter(art, nurUnbekannt, kundeId, lieferantId, suche, tag, kontaktart), seitenAnfrage));
@@ -71,13 +71,13 @@ public class TelefonService {
      * bzw. seitdem nicht wieder angenommen, aus den letzten Tagen.
      */
     @Transactional(readOnly = true)
-    public Page<TelefonAnrufDto> offeneVerpassteAnrufe(int seite, int groesse) {
+    public Seite<TelefonAnrufDto> offeneVerpassteAnrufe(int seite, int groesse) {
         LocalDateTime seit = LocalDateTime.now(clock).minusDays(TelefonBenachrichtigungService.VERPASSTE_TAGE);
-        PageRequest seitenAnfrage = PageRequest.of(Math.max(0, seite), Math.clamp(groesse, 1, MAX_SEITENGROESSE));
+        Pageable seitenAnfrage = SeitenAnfrage.von(seite, groesse, SeitenAnfrage.MAX_GROESSE, Sort.unsorted());
         return zuDtos(anrufRepository.findeOffeneVerpasste(seit, seitenAnfrage));
     }
 
-    private Page<TelefonAnrufDto> zuDtos(Page<TelefonAnruf> treffer) {
+    private Seite<TelefonAnrufDto> zuDtos(Page<TelefonAnruf> treffer) {
         List<Long> ids = treffer.getContent().stream().map(TelefonAnruf::getId).toList();
         Map<Long, Long> nachrichtZuAnruf = new HashMap<>();
         if (!ids.isEmpty()) {
@@ -86,7 +86,7 @@ public class TelefonService {
             }
         }
         RufnummernZuordnungService.Verzeichnis verzeichnis = zuordnung.verzeichnis();
-        return treffer.map(a -> toDto(a, nachrichtZuAnruf.get(a.getId()), verzeichnis));
+        return Seite.aus(treffer, a -> toDto(a, nachrichtZuAnruf.get(a.getId()), verzeichnis));
     }
 
     private TelefonAnrufDto toDto(TelefonAnruf a, Long nachrichtId, RufnummernZuordnungService.Verzeichnis verzeichnis) {
@@ -108,16 +108,21 @@ public class TelefonService {
         return art == TelefonAnrufArt.ANRUFBEANTWORTER && !mitNachricht ? TelefonAnrufArt.VERPASST : art;
     }
 
-    /** @param tag nur Nachrichten dieses Tages; null = alle Tage */
+    /**
+     * Eine Seite des Anrufbeantworters, neueste zuerst. Filter laufen in der Abfrage,
+     * das Rufnummern-Verzeichnis wird einmal je Seite geholt.
+     *
+     * @param tag nur Nachrichten dieses Tages; null = alle Tage
+     */
     @Transactional(readOnly = true)
-    public List<SprachnachrichtDto> sprachnachrichten(boolean nurNeue, Integer anrufbeantworter, LocalDate tag,
-                                                      Long kundeId, Long lieferantId) {
+    public Seite<SprachnachrichtDto> sprachnachrichten(boolean nurNeue, Integer anrufbeantworter, LocalDate tag,
+                                                       Long kundeId, Long lieferantId, int seite, int groesse) {
+        Pageable seitenAnfrage = SeitenAnfrage.von(seite, groesse, SeitenAnfrage.MAX_GROESSE, Sort.unsorted());
+        Page<Sprachnachricht> treffer = nachrichtRepository.suche(nurNeue, anrufbeantworter, kundeId, lieferantId,
+                tag == null ? null : tag.atStartOfDay(),
+                tag == null ? null : tag.plusDays(1).atStartOfDay(), seitenAnfrage);
         RufnummernZuordnungService.Verzeichnis verzeichnis = zuordnung.verzeichnis();
-        return nachrichtRepository.suche(nurNeue, anrufbeantworter, kundeId, lieferantId,
-                        tag == null ? null : tag.atStartOfDay(),
-                        tag == null ? null : tag.plusDays(1).atStartOfDay()).stream()
-                .map(s -> toDto(s, verzeichnis))
-                .toList();
+        return Seite.aus(treffer, s -> toDto(s, verzeichnis));
     }
 
     @Transactional(readOnly = true)

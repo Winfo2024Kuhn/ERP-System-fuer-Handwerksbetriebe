@@ -279,9 +279,13 @@ export async function stubbeDokumentZuordnung(page: Page, dokumentId: number, zu
 }
 
 /**
- * Antwort von `GET /api/mitarbeiter/seite` (Mitarbeiter-Übersicht, 24 je Seite) für eine kleine Liste:
- * alles auf der ersten Seite. Wer blättern will, baut die Antwort selbst.
+ * Antwort einer seitenweisen Liste in der einheitlichen Form des Servers
+ * (`{ eintraege, gesamt, seite, seitenGroesse }`). Schneidet `alle` nach den
+ * Parametern `seite` und `groesse` der Anfrage zu, wie es der Server tut.
  */
-export function mitarbeiterSeite<T>(eintraege: T[], gesamt = eintraege.length, seite = 0) {
-    return { eintraege, gesamt, seite, seitenGroesse: 24 };
+export function listenSeite<T>(alle: T[], url: URL | string): { eintraege: T[]; gesamt: number; seite: number; seitenGroesse: number } {
+    const adresse = typeof url === 'string' ? new URL(url) : url;
+    const seite = Math.max(0, Number(adresse.searchParams.get('seite') ?? 0));
+    const seitenGroesse = Math.min(100, Math.max(1, Number(adresse.searchParams.get('groesse') ?? 50)));
+    return { eintraege: alle.slice(seite * seitenGroesse, (seite + 1) * seitenGroesse), gesamt: alle.length, seite, seitenGroesse };
 }

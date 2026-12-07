@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
-import { mitarbeiterSeite, stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
+import { listenSeite, stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
@@ -43,7 +43,7 @@ async function stubbe(page: Page, admin: boolean, darfLohnSehen = admin) {
             return json(route, { id: 1, displayName: 'Max Mustermann', username: 'max', active: true, roles: [admin ? 'ADMIN' : 'USER'], admin, requiresInitialSetup: false });
         }
         if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
-        if (pfad === '/api/mitarbeiter/seite') return json(route, mitarbeiterSeite([admin ? MAX : { ...MAX, stundenlohn: null, lohnart: null }]));
+        if (pfad === '/api/mitarbeiter/seite') return json(route, listenSeite([admin ? MAX : { ...MAX, stundenlohn: null, lohnart: null }], route.request().url()));
         if (pfad === '/api/mitarbeiter') return json(route, [admin ? MAX : { ...MAX, stundenlohn: null, lohnart: null }]);
         if (pfad === '/api/lohnabrechnungen/mitarbeiter/4') return darfLohnSehen ? json(route, abrechnungen) : json(route, {}, 403);
         return json(route, []);

@@ -1,4 +1,5 @@
 import { test, expect } from './hilfen/test';
+import { listenSeite } from './hilfen/api';
 import { designPruefung, uebergaengeAusklingenLassen } from './hilfen/design';
 test('Finanzen: Kommawerte, Zahlpflicht, eigene Picker und Kassenmeldungen', async ({ page }, info) => {
     await page.clock.install({ time: new Date('2026-10-09T09:00:00Z') });
@@ -15,7 +16,7 @@ test('Finanzen: Kommawerte, Zahlpflicht, eigene Picker und Kassenmeldungen', asy
         if (path === '/api/auth/me')
             body = { id: 1, username: 'test', email: 'test@example.com', vorname: 'Max', nachname: 'Mustermann', admin: true, roles: ['ADMIN'], requiresInitialSetup: false };
         if (path === '/api/buchhaltung/belege')
-            body = [beleg];
+            body = listenSeite([beleg], route.request().url());
         if (path === '/api/buchhaltung/belege/1')
             body = beleg;
         if (path === '/api/bestellungen-uebersicht/kostenstellen')
@@ -84,7 +85,7 @@ test('Finanzen: Kommawerte, Zahlpflicht, eigene Picker und Kassenmeldungen', asy
     // Kassenmeldungen bleiben während Layout-, Fokus- und Schließen-Prüfungen
     // stabil. Sonst kann ihr Ablauf zwischen dem Zählen und dem Klick liegen.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-    await page.getByRole('button', { name: 'Kassenbuch', exact: true }).click();
+    await page.getByRole('tab', { name: 'Kassenbuch', exact: true }).click();
     await page.getByRole('button', { name: 'Neue Buchung', exact: true }).click();
     await page.getByRole('button', { name: /Eigenes Geld eingelegt/ }).click();
     const cash = page.getByRole('textbox', { name: 'Betrag (€)', exact: true });

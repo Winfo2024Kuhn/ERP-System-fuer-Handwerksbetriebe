@@ -8,11 +8,14 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
-import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterSeiteDto;
+import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterDto;
+import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.util.LikeMuster;
+import org.example.kalkulationsprogramm.util.SeitenAnfrage;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,7 +31,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class MitarbeiterSeiten {
 
-    static final int STANDARD_GROESSE = 24;
+    /** Standard-Seitengröße als Text für {@code @RequestParam(defaultValue = …)}. */
+    public static final String STANDARD_GROESSE_TEXT = "24";
     static final int MAX_GROESSE = 48;
     static final int MAX_SUCHE = 100;
 
@@ -36,22 +40,20 @@ public class MitarbeiterSeiten {
     private final MitarbeiterService mitarbeiterService;
 
     /**
-     * @param seite  ab 0, negativ → 0
-     * @param groesse Standard {@value #STANDARD_GROESSE}, zwischen 1 und {@value #MAX_GROESSE}
-     * @param suche  ohne Groß-/Kleinschreibung über Vorname, Nachname, „Vorname Nachname“ und E-Mail;
-     *               getrimmt, höchstens {@value #MAX_SUCHE} Zeichen, leer = alle
+     * @param seite   ab 0; Grenzen setzt {@link SeitenAnfrage} (negativ → 0)
+     * @param groesse zwischen 1 und {@value #MAX_GROESSE} (Standard am Endpunkt {@value #STANDARD_GROESSE_TEXT})
+     * @param suche   ohne Groß-/Kleinschreibung über Vorname, Nachname, „Vorname Nachname“ und E-Mail;
+     *                getrimmt, höchstens {@value #MAX_SUCHE} Zeichen (Längeres wird gekürzt), leer = alle
      */
     @Transactional(readOnly = true)
-    public MitarbeiterSeiteDto seite(Integer seite, Integer groesse, String suche) {
-        int nummer = Math.max(seite == null ? 0 : seite, 0);
-        int anzahl = Math.min(Math.max(groesse == null ? STANDARD_GROESSE : groesse, 1), MAX_GROESSE);
-        PageRequest anfrage = PageRequest.of(nummer, anzahl);
+    public Seite<MitarbeiterDto> seite(int seite, int groesse, String suche) {
+        Pageable anfrage = SeitenAnfrage.von(seite, groesse, MAX_GROESSE, Sort.unsorted());
         String begriff = begriff(suche);
         Page<Long> ids = begriff == null
                 ? repository.findMenschenIds(anfrage)
                 : repository.sucheMenschenIds(LikeMuster.enthaelt(begriff), anfrage);
-        return new MitarbeiterSeiteDto(laden(ids.getContent()).stream().map(mitarbeiterService::mapToDto).toList(),
-                ids.getTotalElements(), nummer, anzahl);
+        List<MitarbeiterDto> eintraege = laden(ids.getContent()).stream().map(mitarbeiterService::mapToDto).toList();
+        return new Seite<>(eintraege, ids.getTotalElements(), anfrage.getPageNumber(), anfrage.getPageSize());
     }
 
     /** Die Personen in der Reihenfolge der IDs (die Detail-Abfrage sortiert nicht). */

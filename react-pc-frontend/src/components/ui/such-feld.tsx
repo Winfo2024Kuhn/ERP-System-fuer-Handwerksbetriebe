@@ -12,14 +12,16 @@ interface Props {
     onSuche: (text: string) => void;
     beschriftung: string;
     platzhalter?: string;
+    /** Längste erlaubte Eingabe (z. B. die Grenze des Servers). */
+    maxLaenge?: number;
     className?: string;
 }
 
 /**
- * Suchfeld für serverseitige Suche: zeigt sofort, was getippt wird, meldet den Begriff aber entprellt.
+ * Suchfeld für serverseitige Suche (Kostenstellen-Buchungen, Belege & Kasse): zeigt sofort, was getippt wird, meldet den Begriff aber entprellt.
  * Ändert sich `wert` von außen (z. B. „Filter zurücksetzen“), übernimmt das Feld ihn.
  */
-export function SuchFeld({ wert, onSuche, beschriftung, platzhalter, className }: Props) {
+export function SuchFeld({ wert, onSuche, beschriftung, platzhalter, maxLaenge, className }: Props) {
     const [text, setText] = useState(wert);
     const [gemeldet, setGemeldet] = useState(wert);
     const [gesehen, setGesehen] = useState(wert);
@@ -59,6 +61,7 @@ export function SuchFeld({ wert, onSuche, beschriftung, platzhalter, className }
                     onChange={e => tippen(e.target.value)}
                     aria-label={beschriftung}
                     placeholder={platzhalter}
+                    maxLength={maxLaenge}
                     className="pl-9"
                 />
             </div>

@@ -12,7 +12,7 @@ export function useKontaktAnrufAnzahl(typ: AktenTyp, kontaktId: number | null | 
     useEffect(() => {
         if (!aktiv || !kontaktId) return;
         const abbruch = new AbortController();
-        ladeAnrufe(typ === 'KUNDE' ? { kundeId: kontaktId, groesse: 1 } : { lieferantId: kontaktId, groesse: 1 }, abbruch.signal)
+        ladeAnrufe(typ === 'KUNDE' ? { kundeId: kontaktId } : { lieferantId: kontaktId }, 0, 1, abbruch.signal)
             .then((seite) => {
                 if (!abbruch.signal.aborted) setAnzahl(seite.gesamt);
             })

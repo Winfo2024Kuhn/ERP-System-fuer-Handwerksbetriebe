@@ -2,6 +2,8 @@ package org.example.kalkulationsprogramm.repository;
 
 import org.example.kalkulationsprogramm.domain.Sprachnachricht;
 import org.example.kalkulationsprogramm.domain.TelefonZuordnung;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -14,8 +16,13 @@ public interface SprachnachrichtRepository extends JpaRepository<Sprachnachricht
 
     boolean existsByAnrufbeantworterAndZeitpunktAndNummerRoh(int anrufbeantworter, LocalDateTime zeitpunkt, String nummerRoh);
 
-    /** Kontakt, Anruf und "abgehört von" werden gleich mitgeladen (keine Abfrage pro Zeile). */
-    @Query("""
+    /**
+     * Eine Seite des Anrufbeantworters, neueste zuerst ({@code zeitpunkt DESC, id DESC}, stabil über Seiten).
+     * Kontakt, Anruf und "abgehört von" werden gleich mitgeladen (keine Abfrage pro Zeile); das geht mit
+     * Seitenschnitt in der Datenbank, weil alle FETCH-Joins To-one sind. Die Zählabfrage kommt ohne FETCH aus.
+     * Die Sortierung steht in der Abfrage, das {@link Pageable} bleibt unsortiert.
+     */
+    @Query(value = """
             SELECT s FROM Sprachnachricht s
             LEFT JOIN FETCH s.kunde k
             LEFT JOIN FETCH s.lieferant l
@@ -29,13 +36,25 @@ public interface SprachnachrichtRepository extends JpaRepository<Sprachnachricht
               AND (CAST(:von AS LocalDateTime) IS NULL OR s.zeitpunkt >= :von)
               AND (CAST(:bis AS LocalDateTime) IS NULL OR s.zeitpunkt < :bis)
             ORDER BY s.zeitpunkt DESC, s.id DESC
+            """,
+            countQuery = """
+            SELECT count(s) FROM Sprachnachricht s
+            LEFT JOIN s.kunde k
+            LEFT JOIN s.lieferant l
+            WHERE (:nurNeue = false OR s.abgehoertAm IS NULL)
+              AND (:anrufbeantworter IS NULL OR s.anrufbeantworter = :anrufbeantworter)
+              AND (:kundeId IS NULL OR k.id = :kundeId)
+              AND (:lieferantId IS NULL OR l.id = :lieferantId)
+              AND (CAST(:von AS LocalDateTime) IS NULL OR s.zeitpunkt >= :von)
+              AND (CAST(:bis AS LocalDateTime) IS NULL OR s.zeitpunkt < :bis)
             """)
-    List<Sprachnachricht> suche(@Param("nurNeue") boolean nurNeue,
+    Page<Sprachnachricht> suche(@Param("nurNeue") boolean nurNeue,
                                 @Param("anrufbeantworter") Integer anrufbeantworter,
                                 @Param("kundeId") Long kundeId,
                                 @Param("lieferantId") Long lieferantId,
                                 @Param("von") LocalDateTime von,
-                                @Param("bis") LocalDateTime bis);
+                                @Param("bis") LocalDateTime bis,
+                                Pageable seite);
 
     long countByAbgehoertAmIsNull();
 

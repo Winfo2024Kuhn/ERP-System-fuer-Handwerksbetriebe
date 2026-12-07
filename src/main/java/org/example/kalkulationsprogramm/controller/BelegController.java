@@ -4,12 +4,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegAufteilungsModus;
-import org.example.kalkulationsprogramm.domain.BelegKategorie;
-import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.service.BelegService;
 import org.example.kalkulationsprogramm.service.MwstRechnerService;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -47,21 +46,19 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class BelegController {
 
+    /** Meldung, wenn das Hochladen unerwartet scheitert (am PC und am Handy). */
+    static final String UPLOAD_FEHLER = "Der Beleg konnte nicht hochgeladen werden. Bitte noch einmal versuchen.";
+
     private final BelegService belegService;
     private final MwstRechnerService mwstRechnerService;
+    private final BelegZugriff belegZugriff;
     private final org.example.kalkulationsprogramm.service.KassenbuchungService kassenbuchungService;
 
     // ===================== Helpers =====================
 
-    /**
-     * Delegiert das Mapping {@code (token, auth)} → {@link Mitarbeiter} an den
-     * {@link BelegService}, damit Token-Login (Mobile) und Session-Login (PC)
-     * an einer einzigen Stelle aufgelöst werden. Wichtig: am PC läuft die
-     * Auflösung primär über die direkte FK {@code FrontendUserProfile.mitarbeiter}
-     * und nicht über E-Mail-Match.
-     */
+    /** Aufrufer aus Token (Handy) oder Sitzung (PC), gemeinsam mit {@link BelegListeController} über {@link BelegZugriff}. */
     private Mitarbeiter resolveCaller(String token, Authentication auth) {
-        return belegService.findCaller(token, auth);
+        return belegZugriff.aufrufer(token, auth);
     }
 
     private ResponseEntity<Map<String, String>> forbidden(String msg) {
@@ -127,7 +124,7 @@ public class BelegController {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         } catch (Exception e) {
             log.error("Beleg-Upload fehlgeschlagen", e);
-            return ResponseEntity.internalServerError().body(Map.of("message", "Upload fehlgeschlagen"));
+            return ResponseEntity.internalServerError().body(Map.of("message", UPLOAD_FEHLER));
         }
     }
 
@@ -182,13 +179,13 @@ public class BelegController {
      * Wiederfindungs-Use-Case auf dem Handy: nach App-Wechsel/Reload/TEILWEISE-
      * Navigation will der Buchhalter sehen, dass seine Scans angekommen sind.
      * Bewusst auf den Aufrufer gefiltert — die volle Firmen-Liste gibt es nur
-     * unter dem session-authentifizierten {@link #listBelege} am PC.
+     * unter dem session-authentifizierten {@link BelegListeController#belege} am PC.
      */
     @GetMapping("/mobile/belege")
     public ResponseEntity<List<BelegDto.Response>> listBelegeMobile(
             @RequestParam(value = "token", required = false) String token) {
         Mitarbeiter caller = resolveCaller(token, null);
-        if (caller == null || !belegService.darfSehen(caller)) {
+        if (!belegZugriff.darfSehen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         return ResponseEntity.ok(belegService.listBelegeFuerMobile(caller));
@@ -210,7 +207,7 @@ public class BelegController {
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
         Mitarbeiter caller = resolveCaller(token, auth);
-        if (caller == null || !belegService.darfSehen(caller)) {
+        if (!belegZugriff.darfSehen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         if (req == null) {
@@ -281,28 +278,13 @@ public class BelegController {
 
     // ===================== Liste / Detail =====================
 
-    @GetMapping("/belege")
-    public ResponseEntity<List<BelegDto.Response>> listBelege(
-            @RequestParam(value = "status", required = false) String status,
-            @RequestParam(value = "kategorie", required = false) String kategorie,
-            @RequestParam(value = "token", required = false) String token,
-            Authentication auth) {
-        Mitarbeiter caller = resolveCaller(token, auth);
-        if (caller == null || !belegService.darfSehen(caller)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-        BelegStatus st = parseEnum(BelegStatus.class, status);
-        BelegKategorie kat = parseEnum(BelegKategorie.class, kategorie);
-        return ResponseEntity.ok(belegService.listBelege(st, kat));
-    }
-
     @GetMapping("/belege/{id}")
     public ResponseEntity<BelegDto.Response> getBeleg(
             @PathVariable Long id,
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
         Mitarbeiter caller = resolveCaller(token, auth);
-        if (caller == null || !belegService.darfSehen(caller)) {
+        if (!belegZugriff.darfSehen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         BelegDto.Response r = belegService.getBeleg(id);
@@ -315,7 +297,7 @@ public class BelegController {
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
         Mitarbeiter caller = resolveCaller(token, auth);
-        if (caller == null || !belegService.darfSehen(caller)) {
+        if (!belegZugriff.darfSehen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         Beleg beleg = belegService.getRawBeleg(id);
@@ -449,7 +431,7 @@ public class BelegController {
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
         Mitarbeiter caller = resolveCaller(token, auth);
-        if (caller == null || !belegService.darfSehen(caller)) {
+        if (!belegZugriff.darfSehen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         // Strenge Validierung: ein nicht-leerer, aber unparsebarer String darf
@@ -479,7 +461,7 @@ public class BelegController {
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
         Mitarbeiter caller = resolveCaller(token, auth);
-        if (caller == null || !belegService.darfSehen(caller)) {
+        if (!belegZugriff.darfSehen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         LocalDate vonDate = parseDate(von);

@@ -1,4 +1,5 @@
 import { expect, test } from './hilfen/test';
+import { listenSeite } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 import type { Page, Route } from '@playwright/test';
 
@@ -14,7 +15,7 @@ async function stub(page: Page) {
         if (route.request().method() === 'PUT' && path === `/api/buchhaltung/belege/${ID}`) { putBody = route.request().postDataJSON() as Record<string, unknown>; return json(route, { ...beleg, ...putBody }); }
         if (path === '/api/auth/me') return json(route, { id: 1, username: 'max.mustermann', displayName: 'Max Mustermann', active: true, roles: ['ADMIN'], admin: true });
         if (path === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
-        if (path === '/api/buchhaltung/belege') return json(route, [beleg]);
+        if (path === '/api/buchhaltung/belege') return json(route, listenSeite([beleg], route.request().url()));
         if (path === `/api/buchhaltung/belege/${ID}`) return json(route, beleg);
         if (path === '/api/buchhaltung/sachkonten') return json(route, sachkonten);
         if (path === '/api/buchhaltung/zahlungsarten') return json(route, [{ id: 1, bezeichnung: 'Bar', aktiv: true, sortierung: 1 }, { id: 2, bezeichnung: 'Überweisung', aktiv: true, sortierung: 2 }]);

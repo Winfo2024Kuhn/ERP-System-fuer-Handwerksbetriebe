@@ -5,7 +5,7 @@ import org.example.kalkulationsprogramm.domain.DokumentGruppe;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterDokumentResponseDto;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterDto;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterErstellenDto;
-import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterSeiteDto;
+import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import org.example.kalkulationsprogramm.domain.FrontendUserRole;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
@@ -41,18 +41,18 @@ public class MitarbeiterController {
     }
 
     /**
-     * Mitarbeiter-Übersicht in Seiten ({@link MitarbeiterSeiten}: Grenzen, Suche, Reihenfolge). Lohnfelder
-     * und fremde Anmelde-Codes werden wie bei der Liste verborgen.
+     * Mitarbeiter-Übersicht in Seiten ({@link MitarbeiterSeiten}: Grenzen, Suche, Reihenfolge), im gemeinsamen
+     * Seiten-Format {@link Seite}. Lohnfelder und fremde Anmelde-Codes werden wie bei der Liste verborgen.
      */
     @GetMapping("/seite")
-    public MitarbeiterSeiteDto seite(@RequestParam(name = "page", required = false) Integer page,
-            @RequestParam(name = "size", required = false) Integer size,
+    public Seite<MitarbeiterDto> seite(@RequestParam(name = "seite", defaultValue = "0") int seite,
+            @RequestParam(name = "groesse", defaultValue = MitarbeiterSeiten.STANDARD_GROESSE_TEXT) int groesse,
             @RequestParam(name = "suche", required = false) String suche,
             Authentication authentication) {
         Zugang zugang = zugang(authentication);
-        MitarbeiterSeiteDto seite = mitarbeiterSeiten.seite(page, size, suche);
-        seite.eintraege().forEach(zugang::verbergeFremdes);
-        return seite;
+        Seite<MitarbeiterDto> ergebnis = mitarbeiterSeiten.seite(seite, groesse, suche);
+        ergebnis.eintraege().forEach(zugang::verbergeFremdes);
+        return ergebnis;
     }
 
     @GetMapping("/{id}")

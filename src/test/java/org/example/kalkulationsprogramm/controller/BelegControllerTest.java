@@ -7,6 +7,8 @@ import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.service.BelegService;
 import org.example.kalkulationsprogramm.service.MwstRechnerService;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
+import org.springframework.context.annotation.Import;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -40,6 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * aufloesen kann.
  */
 @WebMvcTest(BelegController.class)
+@Import(BelegZugriff.class)
 @AutoConfigureMockMvc(addFilters = false)
 class BelegControllerTest {
 
@@ -269,6 +272,31 @@ class BelegControllerTest {
             mockMvc.perform(get("/api/buchhaltung/mobile/belege")
                             .param("token", "mob-token"))
                     .andExpect(status().isForbidden());
+        }
+    }
+
+    @Nested
+    @DisplayName("POST /api/buchhaltung/belege und /mobile/belege (Hochladen)")
+    class Hochladen {
+
+        @Test
+        @DisplayName("Unerwarteter Fehler → 500 mit verständlicher Meldung, am PC und am Handy")
+        void fehlerMeldung() throws Exception {
+            Mitarbeiter caller = new Mitarbeiter();
+            caller.setId(42L);
+            given(belegService.findCaller(any(), any())).willReturn(caller);
+            given(belegService.darfScannen(caller)).willReturn(true);
+            given(belegService.uploadBeleg(any(), any(), any(), any())).willThrow(new IllegalStateException("Platte voll"));
+            org.springframework.mock.web.MockMultipartFile datei = new org.springframework.mock.web.MockMultipartFile(
+                    "datei", "quittung.pdf", "application/pdf", new byte[] {1, 2, 3});
+
+            for (String pfad : new String[] {"/api/buchhaltung/belege", "/api/buchhaltung/mobile/belege"}) {
+                mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(pfad)
+                                .file(datei).param("token", "abc").principal(testAuth()))
+                        .andExpect(status().isInternalServerError())
+                        .andExpect(jsonPath("$.message")
+                                .value("Der Beleg konnte nicht hochgeladen werden. Bitte noch einmal versuchen."));
+            }
         }
     }
 }

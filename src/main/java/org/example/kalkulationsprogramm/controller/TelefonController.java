@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
 import org.example.kalkulationsprogramm.domain.TelefonAnrufArt;
+import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.dto.Telefon.AbgehoertDto;
 import org.example.kalkulationsprogramm.dto.Telefon.AbholErgebnisDto;
 import org.example.kalkulationsprogramm.dto.Telefon.AnrufKontaktUeberblickDto;
@@ -26,7 +27,6 @@ import org.example.kalkulationsprogramm.service.telefon.TelefonService;
 import org.example.kalkulationsprogramm.service.telefon.TelefonWaehlService;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
-import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -89,8 +89,12 @@ public class TelefonController {
                 telefonService.anzahlNeueSprachnachrichten());
     }
 
+    /**
+     * Anrufliste seitenweise ({@code seite} ab 0, {@code groesse} Standard 50, höchstens 100).
+     * {@code nurOffen} liefert genau die offenen verpassten Anrufe aus der Glocke.
+     */
     @GetMapping("/anrufe")
-    public Page<TelefonAnrufDto> anrufe(@RequestParam(required = false) TelefonAnrufArt art,
+    public Seite<TelefonAnrufDto> anrufe(@RequestParam(required = false) TelefonAnrufArt art,
                                         @RequestParam(defaultValue = "false") boolean nurUnbekannt,
                                         @RequestParam(defaultValue = "false") boolean nurOffen,
                                         @RequestParam(required = false) String suche,
@@ -126,15 +130,18 @@ public class TelefonController {
         return telefonService.hebeAnrufZuordnungAuf(id);
     }
 
+    /** Anrufbeantworter seitenweise, neueste zuerst ({@code groesse} Standard 25, höchstens 100). */
     @GetMapping("/sprachnachrichten")
-    public List<SprachnachrichtDto> sprachnachrichten(@RequestParam(defaultValue = "false") boolean nurNeue,
-                                                      @RequestParam(required = false) Integer anrufbeantworter,
-                                                      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate tag,
-                                                      @RequestParam(required = false) Long kundeId,
-                                                      @RequestParam(required = false) Long lieferantId,
-                                                      Authentication authentication) {
+    public Seite<SprachnachrichtDto> sprachnachrichten(@RequestParam(defaultValue = "false") boolean nurNeue,
+                                                       @RequestParam(required = false) Integer anrufbeantworter,
+                                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate tag,
+                                                       @RequestParam(required = false) Long kundeId,
+                                                       @RequestParam(required = false) Long lieferantId,
+                                                       @RequestParam(defaultValue = "0") int seite,
+                                                       @RequestParam(defaultValue = "25") int groesse,
+                                                       Authentication authentication) {
         berechtigung.verlange(authentication);
-        return telefonService.sprachnachrichten(nurNeue, anrufbeantworter, tag, kundeId, lieferantId);
+        return telefonService.sprachnachrichten(nurNeue, anrufbeantworter, tag, kundeId, lieferantId, seite, groesse);
     }
 
     @GetMapping("/sprachnachrichten/anzahl-neu")

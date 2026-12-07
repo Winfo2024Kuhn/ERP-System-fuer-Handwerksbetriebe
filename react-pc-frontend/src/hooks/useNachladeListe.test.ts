@@ -124,6 +124,18 @@ describe('useNachladeListe', () => {
         act(() => result.current.mehrLaden());
         expect(offen[3].seite).toBe(1);
     });
+
+    it('ersetzt einen geänderten Eintrag an seiner Stelle, ohne neu zu laden', async () => {
+        const { lader, offen } = steuerbarerLader();
+        const { result } = renderHook(() => useNachladeListe('a', lader, vi.fn()));
+        await act(async () => { offen[0].loesen(seite([1, 2, 3], 3)); });
+        act(() => result.current.ersetze({ id: 2, name: 'geändert' }));
+        expect(result.current.eintraege.map((e) => e.name)).toEqual(['E1', 'geändert', 'E3']);
+        // Unbekannter Eintrag (z. B. inzwischen weggeladen): nichts passiert.
+        act(() => result.current.ersetze({ id: 9, name: 'fremd' }));
+        expect(result.current.eintraege.map((e) => e.id)).toEqual([1, 2, 3]);
+        expect(offen).toHaveLength(1);
+    });
 });
 
 describe('useNachladeListe mit eigenem Eintrag-Schlüssel', () => {
