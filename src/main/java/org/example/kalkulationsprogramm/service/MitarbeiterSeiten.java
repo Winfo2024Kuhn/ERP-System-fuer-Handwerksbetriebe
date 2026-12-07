@@ -22,9 +22,10 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Mitarbeiter-Übersicht in Seiten: dieselben Personen wie {@link MitarbeiterService#list()} (alle
- * Menschen, auch ausgeschiedene), sortiert nach Nachname, Vorname. Suche, Sortierung und Seitenschnitt laufen in der
- * Datenbank; erst die IDs der Seite, dann die Personen dieser Seite samt Abteilungen und Krankenkasse
+ * Mitarbeiter-Übersicht in Seiten: ohne Filter dieselben Personen wie {@link MitarbeiterService#list()} (alle
+ * Menschen, auch ausgeschiedene), sortiert nach Nachname, Vorname. Suche, Filter ({@link MitarbeiterFilter}: Abteilung,
+ * Aktiv), Zählung, Sortierung und Seitenschnitt laufen in einer Abfrage in der Datenbank; erst die IDs der Seite,
+ * dann die Personen dieser Seite samt Abteilungen und Krankenkasse
  * in einer Abfrage (kein Fetch-Join mit Paging, keine Abfrage je Person für die Abteilungen).
  */
 @Service
@@ -42,16 +43,16 @@ public class MitarbeiterSeiten {
     /**
      * @param seite   ab 0; Grenzen setzt {@link SeitenAnfrage} (negativ → 0)
      * @param groesse zwischen 1 und {@value #MAX_GROESSE} (Standard am Endpunkt {@value #STANDARD_GROESSE_TEXT})
-     * @param suche   ohne Groß-/Kleinschreibung über Vorname, Nachname, „Vorname Nachname“ und E-Mail;
-     *                getrimmt, höchstens {@value #MAX_SUCHE} Zeichen (Längeres wird gekürzt), leer = alle
+     * @param filter  Suche ohne Groß-/Kleinschreibung über Vorname, Nachname, „Vorname Nachname“ und E-Mail
+     *                (getrimmt, höchstens {@value #MAX_SUCHE} Zeichen, Längeres wird gekürzt, leer = alle), dazu
+     *                optional Abteilung und Aktiv; {@link MitarbeiterFilter#ALLE} = alle Menschen
      */
     @Transactional(readOnly = true)
-    public Seite<MitarbeiterDto> seite(int seite, int groesse, String suche) {
+    public Seite<MitarbeiterDto> seite(int seite, int groesse, MitarbeiterFilter filter) {
         Pageable anfrage = SeitenAnfrage.von(seite, groesse, MAX_GROESSE, Sort.unsorted());
-        String begriff = begriff(suche);
-        Page<Long> ids = begriff == null
-                ? repository.findMenschenIds(anfrage)
-                : repository.sucheMenschenIds(LikeMuster.enthaelt(begriff), anfrage);
+        String begriff = begriff(filter.suche());
+        Page<Long> ids = repository.filtereMenschenIds(begriff == null ? null : LikeMuster.enthaelt(begriff),
+                filter.abteilungId(), filter.aktiv(), anfrage);
         List<MitarbeiterDto> eintraege = laden(ids.getContent()).stream().map(mitarbeiterService::mapToDto).toList();
         return new Seite<>(eintraege, ids.getTotalElements(), anfrage.getPageNumber(), anfrage.getPageSize());
     }

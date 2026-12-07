@@ -66,6 +66,7 @@ const anfragen = [
 const kunden = [
     { id: 21, name: LANGER_NAME, kundennummer: 'K-1001', strasse: 'Musterweg 1', plz: '97070', ort: LANGER_ORT, telefon: '0931 ' },
     { id: 22, name: 'Max Mustermann', kundennummer: 'K-1002', ort: 'Würzburg', telefon: '0931 123456' },
+    { id: 23, name: 'Erika Musterfrau', kundennummer: 'K-1003', ort: 'Würzburg', telefon: '0931 223344', mobiltelefon: '0171 9988776' },
 ]
 
 const lieferanten = [
@@ -140,6 +141,11 @@ async function nichtsRagtUeberDenRand(page: Page) {
     expect(zuBreit, 'Kein Element darf breiter als der Bildschirm sein.').toEqual([])
 }
 
+/** Anruf-Knopf (zwei Nummern) oder Anruf-Link (eine Nummer). */
+function keinAnruf(page: Page) {
+    return page.getByRole('link', { name: /Anrufen/ }).or(page.getByRole('button', { name: /Anrufen/ }))
+}
+
 async function pruefeBildschirmbreite(page: Page) {
     await keinHorizontalerUeberlauf(page)
     await nichtsRagtUeberDenRand(page)
@@ -158,8 +164,9 @@ test.describe('Lange Namen: kein seitliches Scrollen auf dem Handy', () => {
         await expect(page.getByRole('heading', { level: 1, name: LANGES_BV })).toBeVisible()
         await pruefeBildschirmbreite(page)
         // Festnetz ist nur die Vorwahl: Die Handynummer wird direkt angeboten, keine Auswahl „2 Nummern“.
-        const anrufen = page.getByRole('button', { name: /Anrufen/ })
+        const anrufen = page.getByRole('link', { name: /Anrufen/ })
         await expect(anrufen).toContainText('0151 12345678')
+        await expect(anrufen).toHaveAttribute('href', 'tel:0151 12345678')
         await expect(page.getByText('2 Nummern verfügbar')).toHaveCount(0)
         await designPruefung(page, testInfo, 'projekte-detail-lange-bv')
 
@@ -167,7 +174,7 @@ test.describe('Lange Namen: kein seitliches Scrollen auf dem Handy', () => {
         await expect(page.getByRole('heading', { level: 1, name: LANGES_WORT_BV })).toBeVisible()
         await pruefeBildschirmbreite(page)
         await expect(page.getByText('Keine Telefonnummer hinterlegt')).toBeVisible()
-        await expect(page.getByRole('button', { name: /Anrufen/ })).toHaveCount(0)
+        await expect(keinAnruf(page)).toHaveCount(0)
         await designPruefung(page, testInfo, 'projekte-detail-langes-wort')
     })
 
@@ -181,7 +188,7 @@ test.describe('Lange Namen: kein seitliches Scrollen auf dem Handy', () => {
         await page.goto('anfragen?id=11')
         await expect(page.getByRole('heading', { level: 1, name: LANGES_BV })).toBeVisible()
         await pruefeBildschirmbreite(page)
-        await expect(page.getByRole('button', { name: /Anrufen/ })).toContainText('0151 12345678')
+        await expect(page.getByRole('link', { name: /Anrufen/ })).toHaveAttribute('href', 'tel:0151 12345678')
         await expect(page.getByText('2 Nummern verfügbar')).toHaveCount(0)
         await designPruefung(page, testInfo, 'anfragen-detail-lange-bv')
 
@@ -189,7 +196,7 @@ test.describe('Lange Namen: kein seitliches Scrollen auf dem Handy', () => {
         await expect(page.getByRole('heading', { level: 1, name: LANGES_WORT_BV })).toBeVisible()
         await pruefeBildschirmbreite(page)
         await expect(page.getByText('Keine Telefonnummer hinterlegt')).toBeVisible()
-        await expect(page.getByRole('button', { name: /Anrufen/ })).toHaveCount(0)
+        await expect(keinAnruf(page)).toHaveCount(0)
         await designPruefung(page, testInfo, 'anfragen-detail-langes-wort')
     })
 
@@ -207,7 +214,7 @@ test.describe('Lange Namen: kein seitliches Scrollen auf dem Handy', () => {
         await expect(page.getByRole('heading', { level: 1, name: LANGER_NAME })).toBeVisible()
         await pruefeBildschirmbreite(page)
         await expect(page.getByText('Keine Telefonnummer hinterlegt')).toBeVisible()
-        await expect(page.getByRole('button', { name: /Anrufen/ })).toHaveCount(0)
+        await expect(keinAnruf(page)).toHaveCount(0)
         await designPruefung(page, testInfo, 'kunden-detail-langer-name')
     })
 
@@ -224,7 +231,7 @@ test.describe('Lange Namen: kein seitliches Scrollen auf dem Handy', () => {
         await expect(page.getByRole('heading', { level: 1, name: LANGER_NAME })).toBeVisible()
         await pruefeBildschirmbreite(page)
         await expect(page.getByText('Keine Telefonnummer hinterlegt')).toBeVisible()
-        await expect(page.getByRole('button', { name: /Anrufen/ })).toHaveCount(0)
+        await expect(keinAnruf(page)).toHaveCount(0)
         await designPruefung(page, testInfo, 'lieferanten-detail-langer-name')
     })
 
@@ -241,4 +248,22 @@ test.describe('Lange Namen: kein seitliches Scrollen auf dem Handy', () => {
         await pruefeBildschirmbreite(page)
         await designPruefung(page, testInfo, 'zeiterfassung-kategorie-lange-bv')
     })
+})
+
+test('Kunden: zwei Nummern öffnen die Nummernauswahl', async ({ page }, testInfo) => {
+    await richteAppEin(page)
+    await page.goto('kunden?id=23')
+    await expect(page.getByRole('heading', { level: 1, name: 'Erika Musterfrau' })).toBeVisible()
+
+    await page.getByRole('button', { name: /2 Nummern verfügbar/ }).click()
+    const sheet = page.getByRole('dialog', { name: 'Nummer wählen' })
+    await expect(sheet.getByRole('link', { name: /Festnetz.*0931 223344/ })).toHaveAttribute('href', 'tel:0931 223344')
+    const mobil = sheet.getByRole('link', { name: /Mobil.*0171 9988776/ })
+    await expect(mobil).toHaveAttribute('href', 'tel:0171 9988776')
+    expect((await mobil.boundingBox())?.height ?? 0, 'Tippfläche mindestens 44 px').toBeGreaterThanOrEqual(44)
+    await designPruefung(page, testInfo, 'kunden-nummer-waehlen-handy')
+
+    await sheet.getByRole('button', { name: 'Abbrechen' }).click()
+    await expect(sheet).toBeHidden()
+    await expect(page.getByRole('button', { name: /2 Nummern verfügbar/ })).toBeVisible()
 })

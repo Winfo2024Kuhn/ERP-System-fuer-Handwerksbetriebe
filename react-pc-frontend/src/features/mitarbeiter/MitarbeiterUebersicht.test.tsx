@@ -5,18 +5,21 @@ import { MitarbeiterUebersicht } from './MitarbeiterUebersicht';
 import type { Mitarbeiter } from './mitarbeiterTypen';
 import type { MitarbeiterSeiteStand } from './useMitarbeiterSeite';
 
-const max = { id: 4, vorname: 'Max', nachname: 'Mustermann', abteilungNames: 'Werkstatt' } as Mitarbeiter;
+const max = { id: 4, vorname: 'Max', nachname: 'Mustermann', abteilungNames: 'Werkstatt', aktiv: true } as Mitarbeiter;
+const erika = { id: 5, vorname: 'Erika', nachname: 'Musterfrau', abteilungNames: 'Büro', aktiv: false } as Mitarbeiter;
+const abteilungen = [{ id: 2, name: 'Werkstatt' }, { id: 3, name: 'Büro' }];
 
 const stand = (teil: Partial<MitarbeiterSeiteStand> = {}): MitarbeiterSeiteStand => ({
-    eintraege: [max], gesamt: 57, seite: 1, suche: '', laedt: false, veraltet: false, fehler: null,
-    setzeSeite: vi.fn(), setzeSuche: vi.fn(), neuLaden: vi.fn(), ...teil,
+    eintraege: [max], gesamt: 57, seite: 1, suche: '', abteilungId: null, status: 'aktiv', filterGesetzt: false, nurNichtAktive: false, prueftNichtAktive: false,
+    laedt: false, veraltet: false, fehler: null,
+    setzeSeite: vi.fn(), setzeSuche: vi.fn(), setzeFilter: vi.fn(), filterZuruecksetzen: vi.fn(), neuLaden: vi.fn(), ...teil,
 });
 
 function zeichne(s: MitarbeiterSeiteStand) {
     const onOeffnen = vi.fn();
     const onNeu = vi.fn();
-    render(<MitarbeiterUebersicht liste={s} onNeu={onNeu} onOeffnen={onOeffnen} />);
-    return { onOeffnen, onNeu };
+    const ergebnis = render(<MitarbeiterUebersicht liste={s} abteilungen={abteilungen} onNeu={onNeu} onOeffnen={onOeffnen} />);
+    return { onOeffnen, onNeu, ...ergebnis };
 }
 
 describe('MitarbeiterUebersicht', () => {
@@ -38,22 +41,79 @@ describe('MitarbeiterUebersicht', () => {
         expect(s.setzeSuche).toHaveBeenCalledTimes(1);
     });
 
-    it('unterscheidet Laden, Fehler und leere Suche', async () => {
-        const { unmount } = render(<MitarbeiterUebersicht liste={stand({ eintraege: [], laedt: true, gesamt: 0 })} onNeu={vi.fn()} onOeffnen={vi.fn()} />);
+    it('unterscheidet Laden und Fehler', async () => {
+        const { unmount } = zeichne(stand({ eintraege: [], laedt: true, gesamt: 0 }));
         expect(screen.getByRole('status', { name: 'Mitarbeiter werden geladen' })).toBeVisible();
         unmount();
 
-        const fehler = stand({ eintraege: [], gesamt: 0, fehler: 'Mitarbeiter konnten nicht geladen werden.' });
-        const { unmount: weg } = render(<MitarbeiterUebersicht liste={fehler} onNeu={vi.fn()} onOeffnen={vi.fn()} />);
-        expect(screen.getByText('Mitarbeiter konnten nicht geladen werden.')).toBeVisible();
+        const fehler = stand({ eintraege: [], gesamt: 0, fehler: 'Ungültige Abteilung.', abteilungId: 99, filterGesetzt: true });
+        zeichne(fehler);
+        expect(screen.getByText('Ungültige Abteilung.')).toBeVisible();
         await userEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
         expect(fehler.neuLaden).toHaveBeenCalled();
-        weg();
+        await userEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+        expect(fehler.filterZuruecksetzen).toHaveBeenCalled();
+    });
 
-        const leer = stand({ eintraege: [], gesamt: 0, seite: 0, suche: 'Zzz' });
-        render(<MitarbeiterUebersicht liste={leer} onNeu={vi.fn()} onOeffnen={vi.fn()} />);
+    it('filtert nach Abteilung und Status', async () => {
+        const s = stand();
+        zeichne(s);
+        await userEvent.click(screen.getByRole('combobox', { name: 'Abteilung' }));
+        await userEvent.click(screen.getByRole('option', { name: 'Werkstatt' }));
+        expect(s.setzeFilter).toHaveBeenCalledWith({ abteilungId: 2 });
+
+        expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Aktiv');
+        await userEvent.click(screen.getByRole('combobox', { name: 'Status' }));
+        await userEvent.click(screen.getByRole('option', { name: 'Nicht aktiv' }));
+        expect(s.setzeFilter).toHaveBeenCalledWith({ status: 'nicht-aktiv' });
+        expect(screen.getByRole('button', { name: /Aktiv und nicht aktiv/ })).toBeVisible();
+    });
+
+    it('stellt „Alle Abteilungen“ wieder ein', async () => {
+        const s = stand({ abteilungId: 2, filterGesetzt: true });
+        zeichne(s);
+        expect(screen.getByRole('combobox', { name: 'Abteilung' })).toHaveTextContent('Werkstatt');
+        await userEvent.click(screen.getByRole('combobox', { name: 'Abteilung' }));
+        await userEvent.click(screen.getByRole('option', { name: 'Alle Abteilungen' }));
+        expect(s.setzeFilter).toHaveBeenCalledWith({ abteilungId: null });
+    });
+
+    it('kennzeichnet nicht aktive Mitarbeiter mit Text, aktive nicht', () => {
+        zeichne(stand({ eintraege: [max, erika], status: 'alle', filterGesetzt: true }));
+        const karten = screen.getAllByRole('button', { name: /Mustermann|Musterfrau/ });
+        expect(karten).toHaveLength(2);
+        expect(karten[0]).not.toHaveTextContent('Nicht aktiv');
+        expect(karten[1]).toHaveTextContent('Nicht aktiv');
+    });
+
+    it('zeigt bei Filter ohne Treffer, was gefiltert ist, und setzt alles zurück', async () => {
+        const s = stand({ eintraege: [], gesamt: 0, seite: 0, suche: 'must', abteilungId: 2, filterGesetzt: true });
+        zeichne(s);
         expect(screen.getByText('Keine Mitarbeiter gefunden')).toBeVisible();
-        await userEvent.click(screen.getByRole('button', { name: 'Suche leeren' }));
-        expect(leer.setzeSuche).toHaveBeenCalledWith('');
+        expect(screen.getByText('Gefiltert nach: Abteilung „Werkstatt“, nur aktive, Suche „must“.')).toBeVisible();
+        expect(screen.queryByRole('button', { name: 'Mitarbeiter anlegen' })).toBeNull();
+        await userEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+        expect(s.filterZuruecksetzen).toHaveBeenCalled();
+    });
+
+    it('bietet ohne aktive, aber mit nicht aktiven Mitarbeitern „Nicht aktive anzeigen“ an', async () => {
+        const s = stand({ eintraege: [], gesamt: 0, seite: 0, nurNichtAktive: true });
+        zeichne(s);
+        expect(screen.getByText('Keine aktiven Mitarbeiter')).toBeVisible();
+        await userEvent.click(screen.getByRole('button', { name: 'Nicht aktive anzeigen' }));
+        expect(s.setzeFilter).toHaveBeenCalledWith({ status: 'nicht-aktiv' });
+    });
+
+    it('zeigt Platzhalter statt „Noch keine Mitarbeiter“, solange die Prüfung auf nicht aktive läuft', () => {
+        zeichne(stand({ eintraege: [], gesamt: 0, seite: 0, prueftNichtAktive: true }));
+        expect(screen.getByRole('status', { name: 'Mitarbeiter werden geladen' })).toBeVisible();
+        expect(screen.queryByText('Noch keine Mitarbeiter')).toBeNull();
+    });
+
+    it('zeigt ohne jeden Mitarbeiter „Noch keine Mitarbeiter“ mit „Mitarbeiter anlegen“', async () => {
+        const { onNeu } = zeichne(stand({ eintraege: [], gesamt: 0, seite: 0 }));
+        expect(screen.getByText('Noch keine Mitarbeiter')).toBeVisible();
+        await userEvent.click(screen.getByRole('button', { name: 'Mitarbeiter anlegen' }));
+        expect(onNeu).toHaveBeenCalled();
     });
 });

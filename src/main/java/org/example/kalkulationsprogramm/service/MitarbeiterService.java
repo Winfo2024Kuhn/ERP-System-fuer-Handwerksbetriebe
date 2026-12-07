@@ -233,7 +233,7 @@ public class MitarbeiterService {
         dto.setGeburtstag(m.getGeburtstag());
         dto.setEintrittsdatum(m.getEintrittsdatum());
         dto.setJahresUrlaub(m.getJahresUrlaub());
-        dto.setAktiv(m.getAktiv());
+        dto.setAktiv(!Boolean.FALSE.equals(m.getAktiv())); // leer zählt als aktiv
         dto.setArt(m.getArt());
         dto.setFuehrtZeitkonto(m.getFuehrtZeitkonto());
         dto.setLoginToken(m.getLoginToken());

@@ -21,6 +21,18 @@ const lieferanten = [
             { id: 3, name: LANGER_NAME, aufgabe: 'Buchhaltung und Mahnwesen für alle Niederlassungen', telefon: '0931 ', mobiltelefon: null, email: 'buchhaltung.niederlassungen@muster-stahl.example' },
         ],
     },
+    {
+        id: 32,
+        lieferantenname: 'Musterbau Beschläge GmbH',
+        aliasName: 'Beschlag-Muster',
+        strasse: 'Musterstraße 1',
+        plz: '97070',
+        ort: 'Würzburg',
+        telefon: '0931 123456',
+        mobiltelefon: '0171 7654321',
+        eigeneKundennummer: 'K-4711',
+        ansprechpartner: [],
+    },
 ]
 
 async function richteAppEin(page: Page) {
@@ -29,8 +41,12 @@ async function richteAppEin(page: Page) {
         localStorage.setItem('zeiterfassung_mitarbeiter', JSON.stringify({ id: 1, name: 'Max Mustermann' }))
     })
     await page.route('**/api/**', route => {
-        const pathname = new URL(route.request().url()).pathname
-        if (pathname === '/api/zeiterfassung/lieferanten') return route.fulfill({ json: lieferanten })
+        const url = new URL(route.request().url())
+        if (url.pathname === '/api/zeiterfassung/lieferanten') {
+            const suche = url.searchParams.get('search')?.toLowerCase()
+            const treffer = suche ? lieferanten.filter(l => l.lieferantenname.toLowerCase().includes(suche)) : lieferanten
+            return route.fulfill({ json: treffer })
+        }
         return route.fulfill({ json: [] })
     })
 }
@@ -53,4 +69,41 @@ test('Lieferant zeigt Ansprechpartner mit Anruf- und Mail-Knöpfen', async ({ pa
 
     await karte.scrollIntoViewIfNeeded()
     await designPruefung(page, testInfo, 'lieferant-ansprechpartner-handy')
+})
+
+test('Lieferant suchen, öffnen und Nummer wählen', async ({ page }, testInfo) => {
+    await richteAppEin(page)
+    await page.goto('lieferanten')
+
+    const eintrag = page.getByRole('button', { name: /Musterbau Beschläge GmbH/ })
+    await expect(eintrag).toBeVisible()
+    await expect(page.getByRole('button', { name: /Muster Stahlhandel/ })).toBeVisible()
+    await designPruefung(page, testInfo, 'lieferanten-liste-handy')
+
+    await page.getByPlaceholder('Name oder zweiter Name...').fill('Beschl')
+    await expect(page.getByRole('button', { name: /Muster Stahlhandel/ })).toBeHidden()
+
+    await eintrag.click()
+    await expect(page).toHaveURL(/lieferanten\?id=32/)
+    await expect(page.getByRole('heading', { name: 'Musterbau Beschläge GmbH' })).toBeVisible()
+    await expect(page.getByText('Kd.-Nr. K-4711')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Lieferscheine/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Navigation' })).toBeVisible()
+    await expect(page.getByText('Musterstraße 1')).toBeVisible()
+    await designPruefung(page, testInfo, 'lieferant-detail-handy')
+
+    // Zwei Nummern: erst auswählen, dann anrufen.
+    await page.getByRole('button', { name: /2 Nummern verfügbar/ }).click()
+    const sheet = page.getByRole('dialog', { name: 'Nummer wählen' })
+    await expect(sheet.getByRole('link', { name: /Festnetz.*0931 123456/ })).toHaveAttribute('href', 'tel:0931 123456')
+    const mobil = sheet.getByRole('link', { name: /Mobil.*0171 7654321/ })
+    await expect(mobil).toHaveAttribute('href', 'tel:0171 7654321')
+    expect((await mobil.boundingBox())?.height ?? 0, 'Tippfläche mindestens 44 px').toBeGreaterThanOrEqual(44)
+    await designPruefung(page, testInfo, 'lieferant-nummer-waehlen-handy')
+
+    await sheet.getByRole('button', { name: 'Abbrechen' }).click()
+    await expect(sheet).toBeHidden()
+
+    await page.getByRole('button', { name: 'Zurück' }).click()
+    await expect(eintrag).toBeVisible()
 })

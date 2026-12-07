@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -20,7 +21,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
-/** Mitarbeiter-Übersicht in Seiten: Grenzen, Suche und Reihenfolge. Dummy-Daten: Max Mustermann. */
+/** Mitarbeiter-Übersicht in Seiten: Grenzen, Suche, Filter und Reihenfolge. Dummy-Daten: Max Mustermann. */
 class MitarbeiterSeitenTest {
 
     private MitarbeiterRepository repository;
@@ -51,13 +52,13 @@ class MitarbeiterSeitenTest {
 
     @Test
     void ohneSucheAlleMenschenInDerReihenfolgeDerIds() {
-        when(repository.findMenschenIds(PageRequest.of(1, 2)))
+        when(repository.filtereMenschenIds(null, null, null, PageRequest.of(1, 2)))
                 .thenReturn(new PageImpl<>(List.of(5L, 3L), PageRequest.of(1, 2), 5));
         // Die Detail-Abfrage liefert ungeordnet; die Seite behält die Reihenfolge der IDs.
         when(repository.findMitDetailsByIdIn(List.of(5L, 3L)))
                 .thenReturn(List.of(person(3L, "Erika"), person(5L, "Max")));
 
-        Seite<MitarbeiterDto> seite = seiten.seite(1, 2, null);
+        Seite<MitarbeiterDto> seite = seiten.seite(1, 2, MitarbeiterFilter.ALLE);
 
         assertThat(seite.eintraege()).extracting(MitarbeiterDto::getId).containsExactly(5L, 3L);
         assertThat(seite.gesamt()).isEqualTo(5);
@@ -67,41 +68,60 @@ class MitarbeiterSeitenTest {
 
     @Test
     void grenzenWerdenErzwungen() {
-        when(repository.findMenschenIds(any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+        when(repository.filtereMenschenIds(any(), any(), any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
 
-        assertThat(seiten.seite(-1, 100_000, "  ")).satisfies(s -> {
+        assertThat(seiten.seite(-1, 100_000, filter("  "))).satisfies(s -> {
             assertThat(s.seite()).isZero();
             assertThat(s.seitenGroesse()).isEqualTo(48);
         });
-        verify(repository).findMenschenIds(PageRequest.of(0, 48));
+        verify(repository).filtereMenschenIds(null, null, null, PageRequest.of(0, 48));
 
-        assertThat(seiten.seite(0, 0, null).seitenGroesse()).isEqualTo(1);
+        assertThat(seiten.seite(0, 0, MitarbeiterFilter.ALLE).seitenGroesse()).isEqualTo(1);
         // Riesige Seitennummer: über SeitenAnfrage gekappt, kein Überlauf beim Versatz.
-        assertThat(seiten.seite(Integer.MAX_VALUE, 48, null).seite()).isEqualTo(Integer.MAX_VALUE / 48);
-        verify(repository, never()).sucheMenschenIds(anyString(), any());
+        assertThat(seiten.seite(Integer.MAX_VALUE, 48, MitarbeiterFilter.ALLE).seite())
+                .isEqualTo(Integer.MAX_VALUE / 48);
+        verify(repository, never()).filtereMenschenIds(anyString(), any(), any(), any());
     }
 
     @Test
     void sucheGetrimmtKleinMaskiertUndAuf100ZeichenGekuerzt() {
-        when(repository.sucheMenschenIds(anyString(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+        when(repository.filtereMenschenIds(anyString(), isNull(), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
 
-        seiten.seite(0, 24, "  Max MUSTER%_ ");
-        verify(repository).sucheMenschenIds("%max muster\\%\\_%", PageRequest.of(0, 24));
+        seiten.seite(0, 24, filter("  Max MUSTER%_ "));
+        verify(repository).filtereMenschenIds("%max muster\\%\\_%", null, null, PageRequest.of(0, 24));
 
         String lang = "a".repeat(150);
-        seiten.seite(0, 24, lang);
-        verify(repository).sucheMenschenIds("%" + "a".repeat(100) + "%", PageRequest.of(0, 24));
+        seiten.seite(0, 24, filter(lang));
+        verify(repository).filtereMenschenIds("%" + "a".repeat(100) + "%", null, null, PageRequest.of(0, 24));
     }
 
     @Test
     void leereSeiteOhneDetailAbfrage() {
-        when(repository.findMenschenIds(any(Pageable.class)))
+        when(repository.filtereMenschenIds(any(), any(), any(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(9, 24), 3));
 
-        Seite<MitarbeiterDto> seite = seiten.seite(9, 24, null);
+        Seite<MitarbeiterDto> seite = seiten.seite(9, 24, MitarbeiterFilter.ALLE);
 
         assertThat(seite.eintraege()).isEmpty();
         assertThat(seite.gesamt()).isEqualTo(3);
         verify(repository, never()).findMitDetailsByIdIn(any());
+    }
+
+    @Test
+    void abteilungUndAktivGehenZusammenMitDerSucheInDieAbfrage() {
+        when(repository.filtereMenschenIds(any(), any(), any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        seiten.seite(0, 24, new MitarbeiterFilter("must", 7L, true));
+        verify(repository).filtereMenschenIds("%must%", 7L, true, PageRequest.of(0, 24));
+
+        seiten.seite(0, 24, new MitarbeiterFilter(null, null, false));
+        verify(repository).filtereMenschenIds(null, null, false, PageRequest.of(0, 24));
+    }
+
+    private static MitarbeiterFilter filter(String suche) {
+        return new MitarbeiterFilter(suche, null, null);
     }
 }

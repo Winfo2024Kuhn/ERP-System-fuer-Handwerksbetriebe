@@ -10,6 +10,7 @@ import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import org.example.kalkulationsprogramm.domain.FrontendUserRole;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.MitarbeiterFilter;
 import org.example.kalkulationsprogramm.service.MitarbeiterSeiten;
 import org.example.kalkulationsprogramm.service.MitarbeiterService;
 import org.example.kalkulationsprogramm.service.lohn.MitarbeiterLohnfelder;
@@ -42,15 +43,20 @@ public class MitarbeiterController {
 
     /**
      * Mitarbeiter-Übersicht in Seiten ({@link MitarbeiterSeiten}: Grenzen, Suche, Reihenfolge), im gemeinsamen
-     * Seiten-Format {@link Seite}. Lohnfelder und fremde Anmelde-Codes werden wie bei der Liste verborgen.
+     * Seiten-Format {@link Seite}. Optional gefiltert nach Abteilung ({@code abteilungId}, ≤ 0 → 400 „Ungültige
+     * Abteilung.“) und Aktiv ({@code aktiv=true}/{@code false}, fehlt = alle), kombinierbar mit der Suche.
+     * Lohnfelder und fremde Anmelde-Codes werden wie bei der Liste verborgen.
      */
     @GetMapping("/seite")
     public Seite<MitarbeiterDto> seite(@RequestParam(name = "seite", defaultValue = "0") int seite,
             @RequestParam(name = "groesse", defaultValue = MitarbeiterSeiten.STANDARD_GROESSE_TEXT) int groesse,
             @RequestParam(name = "suche", required = false) String suche,
+            @RequestParam(name = "abteilungId", required = false) Long abteilungId,
+            @RequestParam(name = "aktiv", required = false) Boolean aktiv,
             Authentication authentication) {
         Zugang zugang = zugang(authentication);
-        Seite<MitarbeiterDto> ergebnis = mitarbeiterSeiten.seite(seite, groesse, suche);
+        MitarbeiterFilter filter = new MitarbeiterFilter(suche, abteilungId, aktiv);
+        Seite<MitarbeiterDto> ergebnis = mitarbeiterSeiten.seite(seite, groesse, filter);
         ergebnis.eintraege().forEach(zugang::verbergeFremdes);
         return ergebnis;
     }

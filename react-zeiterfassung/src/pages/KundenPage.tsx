@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Search, Users, MapPin, Phone, Mail, Loader2, Navigation, ChevronRight, Building2, Smartphone, RefreshCw } from 'lucide-react'
+import { ArrowLeft, Search, Users, MapPin, Phone, Mail, Loader2, Navigation, ChevronRight, Building2, RefreshCw } from 'lucide-react'
 import { OfflineService } from '../services/OfflineService'
 import { anrufbareNummer } from '../lib/telefon'
+import { adresseZeile, openExternalMap } from '../lib/karte'
+import { AnrufKnopf } from '../components/AnrufKnopf'
 
 interface Kunde {
     id: number
@@ -29,7 +31,6 @@ export default function KundenPage({ syncStatus, onSync }: KundenPageProps) {
     const [loading, setLoading] = useState(true)
     const [searchTerm, setSearchTerm] = useState('')
     const [selectedKunde, setSelectedKunde] = useState<Kunde | null>(null)
-    const [showPhoneModal, setShowPhoneModal] = useState(false)
 
     // URL-based Selection Sync
     useEffect(() => {
@@ -95,56 +96,14 @@ export default function KundenPage({ syncStatus, onSync }: KundenPageProps) {
         return () => clearTimeout(delayDebounceFn);
     }, [searchTerm]);
 
-    const openExternalMap = (address: string, navigation: boolean) => {
-        const encoded = encodeURIComponent(address)
-        const ua = navigator.userAgent || ''
-        const isIOS = /iPad|iPhone|iPod/.test(ua) && !(window as unknown as { MSStream?: unknown }).MSStream
-        const isAndroid = /Android/.test(ua)
-        if (isIOS) {
-            const gmaps = navigation ? `comgooglemaps://?daddr=${encoded}` : `comgooglemaps://?q=${encoded}`
-            const apple = navigation ? `maps://?daddr=${encoded}` : `maps://?q=${encoded}`
-            let didHide = false
-            const onVis = () => { if (document.hidden) didHide = true }
-            document.addEventListener('visibilitychange', onVis)
-            window.location.href = gmaps
-            window.setTimeout(() => {
-                document.removeEventListener('visibilitychange', onVis)
-                if (!didHide) window.location.href = apple
-            }, 1200)
-            return
-        }
-        if (isAndroid) {
-            window.location.href = `geo:0,0?q=${encoded}`
-            return
-        }
-        window.open(
-            navigation
-                ? `https://www.google.com/maps/dir/?api=1&destination=${encoded}`
-                : `https://www.google.com/maps/search/?api=1&query=${encoded}`,
-            '_blank'
-        )
-    }
-
     const openMaps = () => {
         if (!selectedKunde) return
-        const address = `${selectedKunde.strasse || ''} ${selectedKunde.plz || ''} ${selectedKunde.ort || ''}`.trim()
-        if (!address) return
-        openExternalMap(address, false)
+        openExternalMap(adresseZeile(selectedKunde.strasse, selectedKunde.plz, selectedKunde.ort), false)
     }
 
     const openNavigation = () => {
         if (!selectedKunde) return
-        const address = `${selectedKunde.strasse || ''} ${selectedKunde.plz || ''} ${selectedKunde.ort || ''}`.trim()
-        if (!address) return
-        openExternalMap(address, true)
-    }
-
-    // Eine reine Ortsvorwahl (vom Büro beim Adresse-Eingeben vorgeschlagen) ist keine Nummer.
-    const festnetz = anrufbareNummer(selectedKunde?.telefon)
-    const mobil = anrufbareNummer(selectedKunde?.mobiltelefon)
-
-    const callPhone = (telefon: string) => {
-        window.location.href = `tel:${telefon}`
+        openExternalMap(adresseZeile(selectedKunde.strasse, selectedKunde.plz, selectedKunde.ort), true)
     }
 
     const sendEmail = (email: string) => {
@@ -247,65 +206,23 @@ export default function KundenPage({ syncStatus, onSync }: KundenPageProps) {
                             </div>
 
                             <div className="space-y-4">
-                                {/* Telefon - Flat Row Style */}
-                                {(festnetz || mobil) ? (
-                                    <>
-                                        {festnetz && mobil ? (
-                                            /* Both phone numbers - show button that opens modal */
-                                            <button
-                                                onClick={() => setShowPhoneModal(true)}
-                                                className="w-full flex items-center gap-3 p-3 bg-slate-50 hover:bg-green-50 border border-slate-200 hover:border-green-200 rounded-xl transition-all"
-                                            >
-                                                <div className="w-10 h-10 flex-shrink-0 bg-green-100 rounded-lg flex items-center justify-center">
-                                                    <Phone className="w-5 h-5 text-green-600" />
-                                                </div>
-                                                <div className="min-w-0 flex-1 text-left">
-                                                    <p className="text-xs text-slate-500">Telefon</p>
-                                                    <p className="text-slate-900 font-medium">2 Nummern verfügbar</p>
-                                                </div>
-                                                <span className="text-green-600 text-sm font-medium">Anrufen</span>
-                                            </button>
-                                        ) : (
-                                            /* Single phone number - direct call */
-                                            <button
-                                                onClick={() => callPhone(festnetz || mobil || '')}
-                                                className="w-full flex items-center gap-3 p-3 bg-slate-50 hover:bg-green-50 border border-slate-200 hover:border-green-200 rounded-xl transition-all"
-                                            >
-                                                <div className="w-10 h-10 flex-shrink-0 bg-green-100 rounded-lg flex items-center justify-center">
-                                                    {mobil ? (
-                                                        <Smartphone className="w-5 h-5 text-green-600" />
-                                                    ) : (
-                                                        <Phone className="w-5 h-5 text-green-600" />
-                                                    )}
-                                                </div>
-                                                <div className="min-w-0 flex-1 text-left">
-                                                    <p className="text-xs text-slate-500">{festnetz ? 'Telefon' : 'Mobil'}</p>
-                                                    <p className="text-slate-900 font-medium">{festnetz || mobil}</p>
-                                                </div>
-                                                <span className="text-green-600 text-sm font-medium">Anrufen</span>
-                                            </button>
-                                        )}
-                                    </>
-                                ) : (
-                                    <p className="text-center text-slate-400 text-sm py-2">
-                                        Keine Telefonnummer hinterlegt
-                                    </p>
-                                )}
+                                <AnrufKnopf festnetz={selectedKunde.telefon} mobil={selectedKunde.mobiltelefon} />
 
                                 {/* E-Mail */}
                                 {selectedKunde.email && (
                                     <button
+                                        type="button"
                                         onClick={() => sendEmail(selectedKunde.email!)}
-                                        className="w-full flex items-center gap-3 p-3 bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 rounded-xl transition-all"
+                                        className="w-full flex items-center gap-3 p-3 bg-slate-50 hover:bg-rose-50 active:bg-rose-50 border border-slate-200 hover:border-rose-200 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
                                     >
-                                        <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-                                            <Mail className="w-5 h-5 text-blue-600" />
+                                        <div className="w-10 h-10 flex-shrink-0 bg-rose-50 rounded-lg flex items-center justify-center">
+                                            <Mail aria-hidden="true" className="w-5 h-5 text-rose-600" />
                                         </div>
                                         <div className="flex-1 text-left min-w-0">
                                             <p className="text-xs text-slate-500">E-Mail</p>
                                             <p className="text-slate-900 font-medium truncate">{selectedKunde.email}</p>
                                         </div>
-                                        <span className="text-blue-600 text-sm font-medium">Schreiben</span>
+                                        <span className="text-rose-600 text-sm font-medium">Schreiben</span>
                                     </button>
                                 )}
                             </div>
@@ -392,65 +309,6 @@ export default function KundenPage({ syncStatus, onSync }: KundenPageProps) {
                 )}
             </div>
 
-            {/* Phone Selection Modal */}
-            {showPhoneModal && selectedKunde && (
-                <div
-                    className="fixed inset-0 bg-black/50 z-50 flex items-end justify-center"
-                    onClick={() => setShowPhoneModal(false)}
-                >
-                    <div
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label="Nummer wählen"
-                        className="bg-white rounded-t-2xl w-full max-w-lg p-6"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <h3 className="text-lg font-bold text-slate-900 mb-4 text-center">Nummer wählen</h3>
-                        <div className="space-y-3">
-                            {festnetz && (
-                                <button
-                                    onClick={() => {
-                                        callPhone(festnetz)
-                                        setShowPhoneModal(false)
-                                    }}
-                                    className="w-full flex items-center gap-3 p-4 bg-slate-50 hover:bg-green-50 border border-slate-200 hover:border-green-200 rounded-xl transition-all"
-                                >
-                                    <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                                        <Phone className="w-6 h-6 text-green-600" />
-                                    </div>
-                                    <div className="flex-1 text-left">
-                                        <p className="text-sm text-slate-500">Festnetz</p>
-                                        <p className="text-slate-900 font-medium">{festnetz}</p>
-                                    </div>
-                                </button>
-                            )}
-                            {mobil && (
-                                <button
-                                    onClick={() => {
-                                        callPhone(mobil)
-                                        setShowPhoneModal(false)
-                                    }}
-                                    className="w-full flex items-center gap-3 p-4 bg-slate-50 hover:bg-green-50 border border-slate-200 hover:border-green-200 rounded-xl transition-all"
-                                >
-                                    <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                                        <Smartphone className="w-6 h-6 text-green-600" />
-                                    </div>
-                                    <div className="flex-1 text-left">
-                                        <p className="text-sm text-slate-500">Mobil</p>
-                                        <p className="text-slate-900 font-medium">{mobil}</p>
-                                    </div>
-                                </button>
-                            )}
-                        </div>
-                        <button
-                            onClick={() => setShowPhoneModal(false)}
-                            className="w-full mt-4 py-3 text-slate-500 font-medium"
-                        >
-                            Abbrechen
-                        </button>
-                    </div>
-                </div>
-            )}
         </div>
     )
 }
