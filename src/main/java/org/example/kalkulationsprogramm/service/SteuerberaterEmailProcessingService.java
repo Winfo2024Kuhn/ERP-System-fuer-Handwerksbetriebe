@@ -139,7 +139,7 @@ public class SteuerberaterEmailProcessingService {
 
         // Nur PDFs verarbeiten
         if (!filenameLower.endsWith(".pdf")) {
-            log.debug("[Steuerberater] Überspringe Nicht-PDF: {}", filename);
+            log.debug("[Steuerberater] Überspringe Nicht-PDF: Anhang {}", quelle.anhang().getId());
             return;
         }
 
@@ -185,17 +185,19 @@ public class SteuerberaterEmailProcessingService {
      */
     private void processSteuerberaterPdf(SteuerberaterAnhang quelle, boolean kiErlaubt) {
         String dateiname = quelle.originalDateiname();
-        log.info("[Steuerberater] Analysiere PDF: {}", dateiname);
+        // Nur die Anhang-ID ins Log: Steuerberater-Dateinamen enthalten oft Nachnamen (Personendaten).
+        Long anhangId = quelle.anhang().getId();
+        log.info("[Steuerberater] Analysiere PDF: Anhang {}", anhangId);
 
         try {
             Path pdfPath = Path.of(mailAttachmentDir, quelle.anhang().getStoredFilename());
             if (!Files.exists(pdfPath)) {
-                log.error("Datei nicht gefunden: {}", pdfPath);
+                log.error("[Steuerberater] Datei zu Anhang {} nicht gefunden", anhangId);
                 return;
             }
             // Idempotenz: dieselbe E-Mail + Datei nie doppelt verarbeiten (Backfill)
             if (lohnabrechnungRepository.existsBySourceEmailIdAndOriginalDateiname(quelle.email().getId(), dateiname)) {
-                log.info("[Steuerberater] Anhang {} bereits importiert (Skipped)", dateiname);
+                log.info("[Steuerberater] Anhang {} bereits importiert (Skipped)", anhangId);
                 return;
             }
 
@@ -223,14 +225,14 @@ public class SteuerberaterEmailProcessingService {
             // KI hat nicht geliefert: Dateinamen-Heuristik als letzte Rettung,
             // damit eine erkennbare Lohnabrechnung nicht verloren geht.
             if (isLohnabrechnungFilename(dateiname.toLowerCase())) {
-                log.warn("[Steuerberater] KI-Klassifikation fehlgeschlagen, Dateiname deutet auf Lohnabrechnung: {}",
-                        dateiname);
+                log.warn("[Steuerberater] KI-Klassifikation fehlgeschlagen, Dateiname von Anhang {} deutet auf Lohnabrechnung",
+                        anhangId);
                 lohnabrechnungAblage.legeNachDateinamenAb(aiResponse, fileBytes, quelle);
                 return;
             }
 
-            log.info("[Steuerberater] PDF als '{}' klassifiziert, keine Verarbeitung: {}",
-                    dokumentTyp.isBlank() ? "unbekannt" : dokumentTyp, dateiname);
+            log.info("[Steuerberater] PDF als '{}' klassifiziert, keine Verarbeitung: Anhang {}",
+                    dokumentTyp.isBlank() ? "unbekannt" : dokumentTyp, anhangId);
 
         } catch (Exception e) {
             log.error("[Steuerberater] Fehler bei PDF-Verarbeitung: {}", e.getMessage(), e);

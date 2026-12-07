@@ -178,6 +178,85 @@ class SteuerberaterLohnabrechnungAblageTest {
                 .containsOnly(tuple(2026, 5));
     }
 
+    @Test
+    void laedtAktiveMitarbeiterNurEinmalJePdf() throws IOException {
+        when(mitarbeiterRepository.findAktiveMenschen()).thenReturn(List.of(max, erika, juergen));
+        when(dateiablage.speichere(any())).thenReturn("a.pdf", "b.pdf", "c.pdf");
+        ArrayNode abrechnungen = json.createArrayNode();
+        abrechnungen.addObject().put("mitarbeiterName", "Max Mustermann").put("seiten", "1");
+        abrechnungen.addObject().put("mitarbeiterName", "Erika Musterfrau").put("seiten", "2");
+        abrechnungen.addObject().put("mitarbeiterName", "Jürgen Müller-Lüdenscheidt").put("seiten", "2");
+
+        ablage.legeSammelPdfAb(abrechnungen, "{}", pdfMitSeiten(2), quelle);
+
+        verify(mitarbeiterRepository, times(1)).findAktiveMenschen();
+        verify(lohnabrechnungRepository, times(3)).save(any());
+    }
+
+    // --- Rückfall ohne KI-Antwort: Mitarbeiter aus dem Dateinamen (LohnNamensAbgleich.findeImDateinamen) ---
+
+    @Test
+    void dateinameMitEindeutigemNachnamenWirdGespeichert() throws IOException {
+        when(mitarbeiterRepository.findAktiveMenschen()).thenReturn(List.of(max, erika, juergen));
+        when(dateiablage.speichere(any())).thenReturn("gespeichert.pdf");
+
+        ablage.legeNachDateinamenAb("{}", pdfMitSeiten(1), mitDateiname("Lohnabrechnung_Mustermann_2026_05.pdf"));
+
+        Lohnabrechnung la = gespeicherteAbrechnung();
+        assertThat(la.getMitarbeiter()).isSameAs(max);
+        assertThat(la.getJahr()).isEqualTo(2026);
+        assertThat(la.getMonat()).isEqualTo(5);
+        assertThat(la.getGespeicherterDateiname()).isEqualTo("gespeichert.pdf");
+    }
+
+    @Test
+    void dateinameMehrdeutigWirdNichtAbgelegt() throws IOException {
+        Mitarbeiter moritz = person(5L, "Moritz", "Mustermann");
+        when(mitarbeiterRepository.findAktiveMenschen()).thenReturn(List.of(max, moritz, erika));
+
+        ablage.legeNachDateinamenAb("{}", pdfMitSeiten(1), mitDateiname("Lohnabrechnung_Mustermann_2026_05.pdf"));
+
+        verify(lohnabrechnungRepository, never()).save(any());
+        verify(dateiablage, never()).speichere(any());
+    }
+
+    @Test
+    void dateinameMehrdeutigMitVornameTrifftDenRichtigen() throws IOException {
+        Mitarbeiter moritz = person(5L, "Moritz", "Mustermann");
+        when(mitarbeiterRepository.findAktiveMenschen()).thenReturn(List.of(max, moritz, erika));
+        when(dateiablage.speichere(any())).thenReturn("gespeichert.pdf");
+
+        ablage.legeNachDateinamenAb("{}", pdfMitSeiten(1),
+                mitDateiname("Lohnabrechnung_Moritz_Mustermann_2026_05.pdf"));
+
+        assertThat(gespeicherteAbrechnung().getMitarbeiter()).isSameAs(moritz);
+    }
+
+    @Test
+    void dateinameNurMitTeilwortWirdNichtAbgelegt() throws IOException {
+        when(mitarbeiterRepository.findAktiveMenschen()).thenReturn(List.of(max, erika, juergen));
+
+        ablage.legeNachDateinamenAb("{}", pdfMitSeiten(1), mitDateiname("Mustermannsen_2026_05.pdf"));
+
+        verify(lohnabrechnungRepository, never()).save(any());
+        verify(dateiablage, never()).speichere(any());
+    }
+
+    @Test
+    void dateinameInUmlautSchreibweiseTrifft() throws IOException {
+        when(mitarbeiterRepository.findAktiveMenschen()).thenReturn(List.of(max, erika, juergen));
+        when(dateiablage.speichere(any())).thenReturn("gespeichert.pdf");
+
+        ablage.legeNachDateinamenAb("{}", pdfMitSeiten(1), mitDateiname("Mueller-Luedenscheidt_05_2026.pdf"));
+
+        assertThat(gespeicherteAbrechnung().getMitarbeiter()).isSameAs(juergen);
+    }
+
+    private SteuerberaterAnhang mitDateiname(String dateiname) {
+        quelle.anhang().setOriginalFilename(dateiname);
+        return quelle;
+    }
+
     private JsonNode abrechnung(String name) {
         ArrayNode abrechnungen = json.createArrayNode();
         abrechnungen.addObject().put("mitarbeiterName", name).put("seiten", "1-2").put("monat", 5)
