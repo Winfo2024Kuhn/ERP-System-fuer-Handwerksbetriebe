@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aktiveMitarbeiterAuswahl } from './aktiveMitarbeiter';
+import { aktiveMitarbeiterAuswahl, ausgeschiedeneMitarbeiterAuswahl } from './aktiveMitarbeiter';
 
 describe('aktiveMitarbeiterAuswahl', () => {
     it('nimmt nur aktive Mitarbeiter, sortiert nach Nachname, mit Monatslohn', () => {
@@ -17,5 +17,14 @@ describe('aktiveMitarbeiterAuswahl', () => {
 
     it('verträgt eine kaputte Antwort', () => {
         expect(aktiveMitarbeiterAuswahl(null)).toEqual([]);
+    });
+
+    it('liefert die ausgeschiedenen getrennt, ebenfalls nach Nachname', () => {
+        expect(ausgeschiedeneMitarbeiterAuswahl([
+            { id: 1, vorname: 'Max', nachname: 'Mustermann', aktiv: true },
+            { id: 2, vorname: 'Moritz', nachname: 'Muster', aktiv: false },
+            { id: 3, vorname: 'Erika', nachname: 'Alt', aktiv: false },
+        ]).map(m => m.name)).toEqual(['Erika Alt', 'Moritz Muster']);
+        expect(ausgeschiedeneMitarbeiterAuswahl(null)).toEqual([]);
     });
 });

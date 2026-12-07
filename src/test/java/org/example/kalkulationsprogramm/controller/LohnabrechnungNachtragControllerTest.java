@@ -22,7 +22,10 @@ import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
 import org.example.kalkulationsprogramm.service.LohnabrechnungService;
 import org.example.kalkulationsprogramm.service.lohn.KeinLohnVermerk;
 import org.example.kalkulationsprogramm.service.lohn.LohnZugriff;
+import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungBearbeiten;
+import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungFassungen;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungNachtrag;
+import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungVorschlag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -47,6 +50,9 @@ class LohnabrechnungNachtragControllerTest {
     @MockitoBean private LohnabrechnungNachtrag nachtrag;
     @MockitoBean private KeinLohnVermerk keinLohn;
     @MockitoBean private LohnZugriff lohnZugriff;
+    @MockitoBean private LohnabrechnungBearbeiten bearbeiten;
+    @MockitoBean private LohnabrechnungVorschlag vorschlag;
+    @MockitoBean private LohnabrechnungFassungen fassungen;
 
     private static LohnabrechnungDto dto() {
         LohnabrechnungDto dto = new LohnabrechnungDto();
@@ -62,7 +68,7 @@ class LohnabrechnungNachtragControllerTest {
 
     @Test
     void nachtragenOhneDatei201() throws Exception {
-        when(nachtrag.nachtragen(eq(3L), eq(2026), eq(3), any(), isNull())).thenReturn(dto());
+        when(nachtrag.nachtragen(eq(3L), eq(2026), eq(3), any(), isNull(), isNull())).thenReturn(dto());
 
         mvc.perform(multipart("/api/lohnabrechnungen").param("mitarbeiterId", "3").param("jahr", "2026")
                         .param("monat", "3").param("bruttolohn", "3100.50"))
@@ -72,7 +78,7 @@ class LohnabrechnungNachtragControllerTest {
                 .andExpect(jsonPath("$.hatPdf").value(false))
                 .andExpect(jsonPath("$.status").value("VON_HAND"));
         verify(nachtrag).nachtragen(eq(3L), eq(2026), eq(3),
-                argThat(b -> b.compareTo(new BigDecimal("3100.50")) == 0), isNull());
+                argThat(b -> b.compareTo(new BigDecimal("3100.50")) == 0), isNull(), isNull());
     }
 
     @Test
@@ -81,20 +87,21 @@ class LohnabrechnungNachtragControllerTest {
         LohnabrechnungDto mitPdf = dto();
         mitPdf.setHatPdf(true);
         mitPdf.setDownloadUrl("/api/lohnabrechnungen/42/download");
-        when(nachtrag.nachtragen(eq(3L), eq(2026), eq(3), any(), any())).thenReturn(mitPdf);
+        when(nachtrag.nachtragen(eq(3L), eq(2026), eq(3), any(), any(), any())).thenReturn(mitPdf);
 
         mvc.perform(multipart("/api/lohnabrechnungen").file(pdf).param("mitarbeiterId", "3")
-                        .param("jahr", "2026").param("monat", "3").param("bruttolohn", "3100.50"))
+                        .param("jahr", "2026").param("monat", "3").param("bruttolohn", "3100.50")
+                        .param("seiten", "3-4"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.hatPdf").value(true))
                 .andExpect(jsonPath("$.downloadUrl").value("/api/lohnabrechnungen/42/download"));
         verify(nachtrag).nachtragen(eq(3L), eq(2026), eq(3), any(),
-                argThat(d -> d != null && "lohn.pdf".equals(d.getOriginalFilename())));
+                argThat(d -> d != null && "lohn.pdf".equals(d.getOriginalFilename())), eq("3-4"));
     }
 
     @Test
     void fachlicheFehlerKommenAlsMessage() throws Exception {
-        when(nachtrag.nachtragen(any(), any(), any(), any(), any()))
+        when(nachtrag.nachtragen(any(), any(), any(), any(), any(), any()))
                 .thenThrow(new UngueltigeEingabeException("Der Monat liegt in der Zukunft."))
                 .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT,
                         "Für Max Mustermann gibt es im März 2026 schon eine Lohnabrechnung."))
@@ -116,7 +123,7 @@ class LohnabrechnungNachtragControllerTest {
 
     @Test
     void fehlendeFelderGehenAnDenServiceFuerDeutscheMeldung() throws Exception {
-        when(nachtrag.nachtragen(any(), any(), any(), isNull(), any()))
+        when(nachtrag.nachtragen(any(), any(), any(), isNull(), any(), any()))
                 .thenThrow(new UngueltigeEingabeException("Bitte einen Bruttolohn größer als 0 eintragen."));
 
         mvc.perform(multipart("/api/lohnabrechnungen").param("mitarbeiterId", "3").param("jahr", "2026")

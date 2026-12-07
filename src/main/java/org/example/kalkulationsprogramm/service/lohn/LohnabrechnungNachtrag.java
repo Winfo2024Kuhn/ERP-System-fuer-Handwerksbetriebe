@@ -1,9 +1,6 @@
 package org.example.kalkulationsprogramm.service.lohn;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -11,16 +8,15 @@ import java.util.List;
 import org.example.kalkulationsprogramm.domain.Lohnabrechnung;
 import org.example.kalkulationsprogramm.domain.LohnabrechnungStatus;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
+import org.example.kalkulationsprogramm.domain.MitarbeiterArt;
 import org.example.kalkulationsprogramm.dto.LohnabrechnungDto;
-import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
 import org.example.kalkulationsprogramm.repository.LohnabrechnungKeinLohnRepository;
 import org.example.kalkulationsprogramm.repository.LohnabrechnungRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
+import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungEingaben.LohnPdf;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -37,39 +33,66 @@ import lombok.RequiredArgsConstructor;
  *   <li>Abrechnung mit Bruttolohn: 409, nichts wird überschrieben. Bei alten Dubletten im Monat
  *       reicht eine mit Bruttolohn; sonst wird die jüngste ergänzt.</li>
  * </ul>
- * Bruttolohn: größer 0, höchstens 1.000.000, höchstens zwei Nachkommastellen. Scheitert das Speichern
- * oder wird die Transaktion zurückgerollt, wird eine gerade abgelegte PDF wieder gelöscht.
+ * Bruttolohn und PDF prüft {@link LohnabrechnungEingaben} (gleiche Regeln wie beim Bearbeiten). Mit
+ * Seitenangabe (z. B. {@code "3-4"} aus einer Sammel-PDF) werden nur diese Seiten abgelegt; hat die PDF
+ * mehr als eine Seite, ist die Seitenangabe Pflicht. Scheitert das
+ * Speichern oder wird die Transaktion zurückgerollt, wird eine gerade abgelegte PDF wieder gelöscht.
+ * Eine Abrechnung mit Bruttolohn korrigiert {@link LohnabrechnungBearbeiten}.
  * Ein Vermerk „Kein Lohn in diesem Monat“ für denselben Monat wird entfernt.
  */
 @Service
 @RequiredArgsConstructor
 public class LohnabrechnungNachtrag {
 
-    static final long MAX_DATEIGROESSE = 10L * 1024 * 1024;
-    static final BigDecimal MAX_BRUTTO = new BigDecimal("1000000");
+    static final String MITARBEITER_FEHLT = "Mitarbeiter nicht gefunden.";
 
     private final MitarbeiterRepository mitarbeiterRepository;
     private final LohnabrechnungRepository lohnabrechnungRepository;
     private final LohnabrechnungKeinLohnRepository keinLohnRepository;
     private final LohnabrechnungDateiablage dateiablage;
+    private final LohnabrechnungAnzeige anzeige;
     private final Clock clock;
+
+    /** Ergebnis von {@link #trageEin}: die gespeicherte Abrechnung und, falls neu abgelegt, ihre Datei. */
+    public record Eingetragen(Lohnabrechnung abrechnung, String neueDatei) {
+    }
 
     @Transactional
     public LohnabrechnungDto nachtragen(Long mitarbeiterId, Integer jahr, Integer monat, BigDecimal bruttolohn,
-            MultipartFile datei) {
+            MultipartFile datei, String seiten) {
         LohnMonatEingabe.pruefe(mitarbeiterId, jahr, monat);
-        BigDecimal brutto = gueltigerBrutto(bruttolohn);
+        BigDecimal brutto = LohnabrechnungEingaben.gueltigerBrutto(bruttolohn);
         LohnMonatEingabe.nichtInDerZukunft(jahr, monat, clock);
-        byte[] pdf = pdfAus(datei);
         Mitarbeiter mitarbeiter = mitarbeiterRepository.findById(mitarbeiterId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Mitarbeiter nicht gefunden."));
+                .filter(LohnabrechnungNachtrag::kannLohnHaben)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MITARBEITER_FEHLT));
+        LohnPdf pdf = LohnabrechnungEingaben.pdfFuerPerson(datei, seiten, LohnMonatEingabe.personName(mitarbeiter));
+        return anzeige.dto(trageEin(mitarbeiter, jahr, monat, brutto, pdf).abrechnung());
+    }
 
+    /**
+     * Lohn bekommen nur Menschen ({@link MitarbeiterArt#MENSCH}), auch ausgeschiedene; System-Mitarbeiter
+     * (z. B. Maschinen) nie. Gilt für Nachtragen und Sammel-Ablage; sonst 404 {@value #MITARBEITER_FEHLT}.
+     */
+    static boolean kannLohnHaben(Mitarbeiter mitarbeiter) {
+        return mitarbeiter.getArt() == MitarbeiterArt.MENSCH;
+    }
+
+    /**
+     * Trägt den geprüften Lohn eines Monats ein – gemeinsam für Nachtragen und Sammel-Ablage
+     * ({@link LohnSammelAblage}). Läuft in der Transaktion des Aufrufers.
+     *
+     * @param brutto schon geprüft ({@link LohnabrechnungEingaben#gueltigerBrutto})
+     * @param pdf    schon geprüft und zugeschnitten, oder {@code null}
+     * @throws ResponseStatusException 409, wenn es im Monat schon eine Abrechnung mit Bruttolohn gibt
+     */
+    public Eingetragen trageEin(Mitarbeiter mitarbeiter, int jahr, int monat, BigDecimal brutto, LohnPdf pdf) {
         // Alte Daten können mehrere Abrechnungen im Monat haben (kein eindeutiger Index).
         List<Lohnabrechnung> vorhandene = lohnabrechnungRepository
-                .findByMitarbeiterIdAndJahrAndMonatOrderByIdDesc(mitarbeiterId, jahr, monat);
+                .findByMitarbeiterIdAndJahrAndMonatOrderByIdDesc(mitarbeiter.getId(), jahr, monat);
         if (vorhandene.stream().anyMatch(l -> l.getBruttolohn() != null)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Für " + name(mitarbeiter) + " gibt es im "
-                    + LohnMonatEingabe.monatJahr(jahr, monat) + " schon eine Lohnabrechnung.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Für " + LohnMonatEingabe.personName(mitarbeiter)
+                    + " gibt es im " + LohnMonatEingabe.monatJahr(jahr, monat) + " schon eine Lohnabrechnung.");
         }
         Lohnabrechnung abrechnung = vorhandene.isEmpty() ? neu(mitarbeiter, jahr, monat) : vorhandene.get(0);
         abrechnung.setBruttolohn(brutto);
@@ -77,51 +100,18 @@ public class LohnabrechnungNachtrag {
         boolean hatSchonPdf = abrechnung.getGespeicherterDateiname() != null
                 && !abrechnung.getGespeicherterDateiname().isBlank();
         if (pdf != null && !hatSchonPdf) {
-            abgelegt = legeAb(pdf);
+            abgelegt = dateiablage.speichereBisZumRollback(pdf.inhalt());
             abrechnung.setGespeicherterDateiname(abgelegt);
-            abrechnung.setOriginalDateiname(LohnabrechnungDateiablage.bereinigterName(datei.getOriginalFilename()));
+            abrechnung.setOriginalDateiname(pdf.anzeigeName());
         }
         try {
             Lohnabrechnung gespeichert = lohnabrechnungRepository.save(abrechnung);
-            keinLohnRepository.deleteByMitarbeiterIdAndJahrAndMonat(mitarbeiterId, jahr, monat);
-            return LohnabrechnungDto.aus(gespeichert);
+            keinLohnRepository.deleteByMitarbeiterIdAndJahrAndMonat(mitarbeiter.getId(), jahr, monat);
+            return new Eingetragen(gespeichert, abgelegt);
         } catch (RuntimeException e) {
             dateiablage.loesche(abgelegt);
             throw e;
         }
-    }
-
-    /**
-     * Legt die PDF ab und sorgt dafür, dass sie bei einem Rollback wieder verschwindet – eine
-     * Lohnabrechnung ist Personendatei und darf nicht unauffindbar im Ordner liegen bleiben.
-     */
-    private String legeAb(byte[] pdf) {
-        String name = dateiablage.speichereOderWirf(pdf);
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCompletion(int status) {
-                    if (status == STATUS_ROLLED_BACK) {
-                        dateiablage.loesche(name);
-                    }
-                }
-            });
-        }
-        return name;
-    }
-
-    /** Größer 0, höchstens 1.000.000 und höchstens zwei Nachkommastellen (Spalte numeric(10,2)). */
-    private static BigDecimal gueltigerBrutto(BigDecimal bruttolohn) {
-        if (bruttolohn == null || bruttolohn.signum() <= 0) {
-            throw new UngueltigeEingabeException("Bitte einen Bruttolohn größer als 0 eintragen.");
-        }
-        if (bruttolohn.stripTrailingZeros().scale() > 2) {
-            throw new UngueltigeEingabeException("Bitte den Bruttolohn mit höchstens zwei Nachkommastellen eintragen.");
-        }
-        if (bruttolohn.compareTo(MAX_BRUTTO) > 0) {
-            throw new UngueltigeEingabeException("Der Bruttolohn ist zu hoch. Bitte den Betrag prüfen.");
-        }
-        return bruttolohn.setScale(2, RoundingMode.UNNECESSARY);
     }
 
     private Lohnabrechnung neu(Mitarbeiter mitarbeiter, int jahr, int monat) {
@@ -132,31 +122,5 @@ public class LohnabrechnungNachtrag {
         l.setStatus(LohnabrechnungStatus.VON_HAND);
         l.setImportDatum(LocalDateTime.now(clock));
         return l;
-    }
-
-    /** Inhalt der hochgeladenen PDF oder {@code null} ohne Datei. */
-    private static byte[] pdfAus(MultipartFile datei) {
-        if (datei == null || datei.isEmpty()) {
-            return null;
-        }
-        if (datei.getSize() > MAX_DATEIGROESSE) {
-            throw new UngueltigeEingabeException("Die Datei ist zu groß (höchstens 10 MB).");
-        }
-        byte[] inhalt;
-        try {
-            inhalt = datei.getBytes();
-        } catch (IOException e) {
-            throw new UncheckedIOException("Hochgeladene Datei nicht lesbar", e);
-        }
-        if (!LohnabrechnungDateiablage.istPdf(inhalt)) {
-            throw new UngueltigeEingabeException("Bitte eine PDF-Datei auswählen.");
-        }
-        return inhalt;
-    }
-
-    private static String name(Mitarbeiter m) {
-        String vorname = m.getVorname() == null ? "" : m.getVorname().trim();
-        String nachname = m.getNachname() == null ? "" : m.getNachname().trim();
-        return (vorname + " " + nachname).trim();
     }
 }

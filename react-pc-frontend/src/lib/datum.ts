@@ -54,6 +54,13 @@ export function formatDatum(iso: string | null | undefined): string {
     return treffer ? `${treffer[3]}.${treffer[2]}.${treffer[1]}` : '';
 }
 
+/** Zeitpunkt (`2026-12-01T10:15:00`) als „01.12.2026, 10:15 Uhr“; ohne Uhrzeit nur das Datum, leer bei kaputtem Wert. */
+export function formatDatumUhrzeit(iso: string | null | undefined): string {
+    const datum = formatDatum(iso);
+    const zeit = /T(\d{2}):(\d{2})/.exec(iso ?? '');
+    return datum && zeit ? `${datum}, ${zeit[1]}:${zeit[2]} Uhr` : datum;
+}
+
 export const MONATSNAMEN = [
     'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
     'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',

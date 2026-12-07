@@ -216,7 +216,8 @@ public class MitarbeiterService {
                 .collect(Collectors.toList());
     }
 
-    private MitarbeiterDto mapToDto(Mitarbeiter m) {
+    /** Antwort-DTO eines Mitarbeiters; auch für die Übersicht in Seiten ({@link MitarbeiterSeiten}). */
+    MitarbeiterDto mapToDto(Mitarbeiter m) {
         MitarbeiterDto dto = new MitarbeiterDto();
         dto.setId(m.getId());
         dto.setVorname(m.getVorname());

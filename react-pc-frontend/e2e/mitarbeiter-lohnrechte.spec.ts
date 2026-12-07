@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
-import { stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
+import { mitarbeiterSeite, stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
@@ -43,6 +43,7 @@ async function stubbe(page: Page, admin: boolean, darfLohnSehen = admin) {
             return json(route, { id: 1, displayName: 'Max Mustermann', username: 'max', active: true, roles: [admin ? 'ADMIN' : 'USER'], admin, requiresInitialSetup: false });
         }
         if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
+        if (pfad === '/api/mitarbeiter/seite') return json(route, mitarbeiterSeite([admin ? MAX : { ...MAX, stundenlohn: null, lohnart: null }]));
         if (pfad === '/api/mitarbeiter') return json(route, [admin ? MAX : { ...MAX, stundenlohn: null, lohnart: null }]);
         if (pfad === '/api/lohnabrechnungen/mitarbeiter/4') return darfLohnSehen ? json(route, abrechnungen) : json(route, {}, 403);
         return json(route, []);
@@ -67,7 +68,7 @@ test('Admin sieht Lohn, Lohnabrechnungen und Stundenlohn-Verlauf', async ({ page
     await leiste.getByRole('button', { name: 'Lohnabrechnungen' }).click();
     await expect(page.getByText('März 2026')).toBeVisible();
     await expect(page.getByText(/Brutto: 3\.000,00\s€/)).toBeVisible();
-    await designPruefung(page, info, 'mitarbeiter-lohnabrechnungen-admin', { primaerAktion: page.getByRole('button', { name: 'Bearbeiten' }) });
+    await designPruefung(page, info, 'mitarbeiter-lohnabrechnungen-admin', { primaerAktion: page.getByRole('button', { name: 'Bearbeiten', exact: true }) });
 });
 
 test('Nicht-Admin sieht weder Lohn noch Lohn-Reiter und lädt keine Lohnabrechnungen', async ({ page }, info) => {
@@ -80,7 +81,7 @@ test('Nicht-Admin sieht weder Lohn noch Lohn-Reiter und lädt keine Lohnabrechnu
     await expect(page.getByText('Keine Dokumente vorhanden')).toBeVisible();
     expect(geladen.filter(p => p !== '/api/lohnabrechnungen/berechtigung')
         .some(p => p.includes('lohnabrechnungen') || p.includes('stundenlohn-historie'))).toBe(false);
-    await designPruefung(page, info, 'mitarbeiter-detail-ohne-lohn', { primaerAktion: page.getByRole('button', { name: 'Bearbeiten' }) });
+    await designPruefung(page, info, 'mitarbeiter-detail-ohne-lohn', { primaerAktion: page.getByRole('button', { name: 'Bearbeiten', exact: true }) });
 });
 
 test('Geschäftsführer sieht Lohnabrechnungen, aber keinen Stundenlohn-Verlauf', async ({ page }) => {
@@ -113,6 +114,6 @@ test('Lohnabrechnung am Mitarbeiter von Hand nachtragen, Zeile ohne PDF', async 
     await expect(page.getByText(/Brutto: 2\.879,80\s€/)).toBeVisible();
     await expect(page.getByText('Von Hand nachgetragen')).toHaveCount(1);
     await designPruefung(page, info, 'mitarbeiter-lohnabrechnung-nachgetragen', {
-        primaerAktion: page.getByRole('button', { name: 'Bearbeiten' }),
+        primaerAktion: page.getByRole('button', { name: 'Bearbeiten', exact: true }),
     });
 });

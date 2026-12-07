@@ -1,4 +1,6 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ToastProvider } from '../../components/ui/toast';
 import { describe, expect, it, vi } from 'vitest';
 import { LohnabrechnungenListe } from './LohnabrechnungenListe';
 import type { LohnabrechnungDto } from './firmaTypen';
@@ -12,7 +14,7 @@ const abrechnung = (teil: Partial<LohnabrechnungDto>): LohnabrechnungDto => ({
 
 const unterlagen = (liste: LohnabrechnungDto[]) => ({
     lohnabrechnungen: liste, jahr: 2026, verfuegbareJahre: [2026], setJahr: vi.fn(),
-    steuerberaterFilter: 'ALL', setSteuerberaterFilter: vi.fn(),
+    steuerberaterFilter: 'ALL', setSteuerberaterFilter: vi.fn(), ladeLohnabrechnungenNeu: vi.fn(), ladeJahre: vi.fn(),
 }) as unknown as ReturnType<typeof useSteuerberaterUnterlagen>;
 
 describe('LohnabrechnungenListe', () => {
@@ -30,5 +32,14 @@ describe('LohnabrechnungenListe', () => {
         render(<LohnabrechnungenListe steuerberater={[]} unterlagen={unterlagen([abrechnung({ status: 'NEU' })])} />);
         expect(screen.getByText('Neu').className).not.toMatch(/blue/);
         expect(screen.getByText('Neu').className).toMatch(/rose/);
+    });
+
+    it('öffnet „Sammel-PDF zuordnen“ aus der Filterleiste', async () => {
+        global.fetch = vi.fn(() => Promise.resolve(new Response('[]', { status: 200 }))) as unknown as typeof fetch;
+        render(<ToastProvider><LohnabrechnungenListe steuerberater={[]} unterlagen={unterlagen([])} /></ToastProvider>);
+        await userEvent.click(screen.getByRole('button', { name: 'Sammel-PDF zuordnen' }));
+        expect(screen.getByRole('dialog', { name: 'Sammel-PDF zuordnen' })).toBeVisible();
+        await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+        expect(screen.queryByRole('dialog', { name: 'Sammel-PDF zuordnen' })).toBeNull();
     });
 });

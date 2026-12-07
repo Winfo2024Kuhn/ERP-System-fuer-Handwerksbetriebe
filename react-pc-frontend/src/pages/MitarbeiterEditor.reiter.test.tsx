@@ -42,7 +42,7 @@ beforeEach(() => {
     global.fetch = vi.fn((url: string, init?: RequestInit) => {
         anfragen.push({ url, init });
         const methode = init?.method ?? 'GET';
-        if (url === '/api/mitarbeiter' && methode === 'GET') return json([MAX]);
+        if (url.startsWith('/api/mitarbeiter/seite?')) return json({ eintraege: [MAX], gesamt: 1, seite: 0, seitenGroesse: 24 });
         if (url === '/api/mitarbeiter' && methode === 'POST') return json({ ...MAX, ...JSON.parse(String(init!.body)), id: 5 });
         if (url === '/api/abteilungen') return json([{ id: 1, name: 'Werkstatt' }]);
         if (url === '/api/mitarbeiter/4/dokumente' && methode === 'POST') return json({}, uploadOk);

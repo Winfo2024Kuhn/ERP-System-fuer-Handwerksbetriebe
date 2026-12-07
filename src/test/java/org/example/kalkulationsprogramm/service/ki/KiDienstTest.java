@@ -526,6 +526,22 @@ class KiDienstTest {
         }
     }
 
+    @Test
+    void lohnAuslesenBrauchtNurPdfKeineZustimmungUndNimmtErsatzWieDieBelegAnalyse() {
+        assertThat(KiFunktion.LOHN_AUSLESEN.bezeichnung()).isEqualTo("Lohnabrechnungen auslesen");
+        assertThat(KiFunktion.LOHN_AUSLESEN.stufe()).isEqualTo(KiModellStufe.STANDARD);
+        assertThat(KiFunktion.LOHN_AUSLESEN.braucht()).containsExactly(KiFaehigkeit.PDF);
+        assertThat(KiFunktion.LOHN_AUSLESEN.brauchtZustimmung()).isFalse();
+
+        speicher.einstellungen.speichereSchluessel(gemini, GEMINI_SCHLUESSEL);
+        speicher.einstellungen.speichereAuswahl(KiAnbieterTyp.MISTRAL, true);
+
+        assertThat(dienst.zuordnung(KiFunktion.LOHN_AUSLESEN).status())
+                .isEqualTo(dienst.zuordnung(KiFunktion.DOKUMENT_ANALYSE).status())
+                .isEqualTo(KiZuordnung.Status.ERSATZ);
+        assertThat(dienst.verfuegbar(KiFunktion.LOHN_AUSLESEN)).isTrue();
+    }
+
     // ==================== Zustimmungspflichtige Funktionen (BWA) ====================
 
     @Test

@@ -45,6 +45,9 @@ class MitarbeiterControllerTest {
     @MockitoBean
     private org.example.kalkulationsprogramm.service.BelegService belegService;
 
+    @MockitoBean
+    private org.example.kalkulationsprogramm.service.MitarbeiterSeiten mitarbeiterSeiten;
+
     private MitarbeiterDto buildMitarbeiterDto(Long id, String vorname, String nachname) {
         MitarbeiterDto dto = new MitarbeiterDto();
         dto.setId(id);
@@ -69,6 +72,73 @@ class MitarbeiterControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[0].vorname").value("Max"))
                     .andExpect(jsonPath("$[1].vorname").value("Anna"));
+        }
+    }
+
+    @Nested
+    @DisplayName("GET /api/mitarbeiter/seite")
+    class Seite {
+
+        private org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterSeiteDto seite(MitarbeiterDto... eintraege) {
+            return new org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterSeiteDto(
+                    List.of(eintraege), 57, 1, 24);
+        }
+
+        @Test
+        @DisplayName("Gibt Einträge, Gesamtzahl, Seite und Seitengröße zurück und reicht die Parameter durch")
+        void gibtSeiteZurueck() throws Exception {
+            given(mitarbeiterSeiten.seite(1, 24, "max")).willReturn(seite(buildMitarbeiterDto(1L, "Max", "Mustermann")));
+
+            mockMvc.perform(get("/api/mitarbeiter/seite").param("page", "1").param("size", "24").param("suche", "max"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.eintraege[0].vorname").value("Max"))
+                    .andExpect(jsonPath("$.gesamt").value(57))
+                    .andExpect(jsonPath("$.seite").value(1))
+                    .andExpect(jsonPath("$.seitenGroesse").value(24));
+            org.mockito.Mockito.verify(service, org.mockito.Mockito.never()).findById(any());
+        }
+
+        @Test
+        @DisplayName("Ohne Parameter: Standardwerte macht der Service")
+        void ohneParameter() throws Exception {
+            given(mitarbeiterSeiten.seite(isNull(), isNull(), isNull())).willReturn(seite());
+
+            mockMvc.perform(get("/api/mitarbeiter/seite"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.eintraege").isEmpty());
+        }
+
+        @Test
+        @DisplayName("Nicht-Admins bekommen keine Lohnbeträge, keine fremden Anmelde-Codes")
+        void nichtAdminOhneLohn() throws Exception {
+            MitarbeiterDto max = buildMitarbeiterDto(1L, "Max", "Mustermann");
+            max.setStundenlohn(new java.math.BigDecimal("18.50"));
+            max.setFesterMonatslohn(new java.math.BigDecimal("603.00"));
+            max.setLoginToken("geheimer-code");
+            given(mitarbeiterSeiten.seite(any(), any(), any())).willReturn(seite(max));
+
+            mockMvc.perform(get("/api/mitarbeiter/seite").principal(anmeldung(false)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.eintraege[0].vorname").value("Max"))
+                    .andExpect(jsonPath("$.eintraege[0].stundenlohn").doesNotExist())
+                    .andExpect(jsonPath("$.eintraege[0].festerMonatslohn").doesNotExist())
+                    .andExpect(jsonPath("$.eintraege[0].loginToken").doesNotExist());
+        }
+
+        @Test
+        @DisplayName("SQL-Injection und XSS in der Suche gehen nur als Parameter weiter; Unsinn bei page/size 400")
+        void boeseEingaben() throws Exception {
+            given(mitarbeiterSeiten.seite(any(), any(), any())).willReturn(seite());
+
+            mockMvc.perform(get("/api/mitarbeiter/seite").param("suche", "'; DROP TABLE mitarbeiter; --"))
+                    .andExpect(status().isOk());
+            mockMvc.perform(get("/api/mitarbeiter/seite").param("suche", "<script>alert(1)</script>"))
+                    .andExpect(status().isOk());
+            org.mockito.Mockito.verify(mitarbeiterSeiten).seite(null, null, "'; DROP TABLE mitarbeiter; --");
+            mockMvc.perform(get("/api/mitarbeiter/seite").param("page", "abc"))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(get("/api/mitarbeiter/seite").param("size", "<script>"))
+                    .andExpect(status().isBadRequest());
         }
     }
 

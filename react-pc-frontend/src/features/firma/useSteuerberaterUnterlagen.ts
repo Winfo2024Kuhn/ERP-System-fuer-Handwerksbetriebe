@@ -16,8 +16,8 @@ export function useSteuerberaterUnterlagen(sichtbar: boolean, unterreiter: Steue
     const [steuerberaterFilter, setSteuerberaterFilter] = useState<string>('ALL');
     const [lohnabrechnungen, setLohnabrechnungen] = useState<LohnabrechnungDto[]>([]);
     const [bwaListe, setBwaListe] = useState<Bwa[]>([]);
-    // Zählt hoch, wenn sich eine BWA geändert hat; löst das Neuladen der Liste aus.
-    const [bwaStand, setBwaStand] = useState(0);
+    // Zählt hoch, wenn sich eine BWA oder Lohnabrechnung geändert hat; löst das Neuladen der Liste aus.
+    const [listenStand, setListenStand] = useState(0);
 
     const ladeJahre = useCallback(() => Promise.all([
         fetch('/api/lohnabrechnungen/jahre'),
@@ -55,12 +55,13 @@ export function useSteuerberaterUnterlagen(sichtbar: boolean, unterreiter: Steue
                 showError(fehlertext);
             });
         return () => abbruch.abort();
-    }, [sichtbar, unterreiter, jahr, steuerberaterFilter, showError, bwaStand]);
+    }, [sichtbar, unterreiter, jahr, steuerberaterFilter, showError, listenStand]);
 
-    const ladeBwaNeu = useCallback(() => setBwaStand(n => n + 1), []);
+    // Lädt die Liste des offenen Unterreiters neu (BWA bzw. Lohnabrechnungen).
+    const ladeListeNeu = useCallback(() => setListenStand(n => n + 1), []);
 
     return {
         jahr, setJahr, verfuegbareJahre, steuerberaterFilter, setSteuerberaterFilter,
-        lohnabrechnungen, bwaListe, ladeJahre, ladeBwaNeu,
+        lohnabrechnungen, bwaListe, ladeJahre, ladeBwaNeu: ladeListeNeu, ladeLohnabrechnungenNeu: ladeListeNeu,
     };
 }

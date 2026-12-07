@@ -23,7 +23,7 @@ describe('MitarbeiterEditor – QR-Code neu erstellen', () => {
         requests.length = 0;
         global.fetch = vi.fn((url: string, init?: RequestInit) => {
             requests.push({ url, init });
-            if (url === '/api/mitarbeiter') return Promise.resolve({ ok: true, json: () => Promise.resolve([MITARBEITER]) });
+            if (url.startsWith('/api/mitarbeiter/seite?')) return Promise.resolve({ ok: true, json: () => Promise.resolve({ eintraege: [MITARBEITER], gesamt: 1, seite: 0, seitenGroesse: 24 }) });
             if (url.endsWith('/regenerate-token')) return Promise.resolve({ ok: true, text: () => Promise.resolve('neuer-code') });
             return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
         }) as unknown as typeof fetch;
