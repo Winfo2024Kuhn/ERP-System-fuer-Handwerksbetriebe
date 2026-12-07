@@ -1,314 +1,58 @@
-import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Search, Users, MapPin, Phone, Mail, Loader2, Navigation, ChevronRight, Building2, RefreshCw } from 'lucide-react'
-import { OfflineService } from '../services/OfflineService'
-import { anrufbareNummer } from '../lib/telefon'
-import { adresseZeile, openExternalMap } from '../lib/karte'
-import { AnrufKnopf } from '../components/AnrufKnopf'
-
-interface Kunde {
-    id: number
-    name: string
-    kundennummer?: string
-    ansprechspartner?: string
-    strasse?: string
-    plz?: string
-    ort?: string
-    telefon?: string
-    mobiltelefon?: string
-    email?: string
-}
+import { Users } from 'lucide-react'
+import { LadeKreis } from '../components/ListenKarte'
+import { ListenKopf } from '../components/ListenKopf'
+import { SuchFeld } from '../components/SuchFeld'
+import { KundeDetail } from '../features/kunden/KundeDetail'
+import { KundenListe } from '../features/kunden/KundenListe'
+import { ladeKunden } from '../features/kunden/kundenApi'
+import { useSuchListe } from '../hooks/useSuchListe'
 
 interface KundenPageProps {
     syncStatus?: 'syncing' | 'done' | 'error'
     onSync?: () => void
 }
 
+/**
+ * Kunden in der Handy-App: Liste mit Suche, ein Tipp öffnet die Detailansicht
+ * (`?id=…` in der Adresse, Zurück führt zur Liste).
+ */
 export default function KundenPage({ syncStatus, onSync }: KundenPageProps) {
     const navigate = useNavigate()
     const [searchParams, setSearchParams] = useSearchParams()
-    const [kunden, setKunden] = useState<Kunde[]>([])
-    const [loading, setLoading] = useState(true)
-    const [searchTerm, setSearchTerm] = useState('')
-    const [selectedKunde, setSelectedKunde] = useState<Kunde | null>(null)
+    const liste = useSuchListe(ladeKunden, 'Kunden konnten nicht geladen werden. Bitte Verbindung prüfen und erneut öffnen.')
 
-    // URL-based Selection Sync
-    useEffect(() => {
-        const idParam = searchParams.get('id')
-        if (idParam && kunden.length > 0) {
-            const kundeId = parseInt(idParam, 10)
-            const found = kunden.find(k => k.id === kundeId)
-            if (found && found.id !== selectedKunde?.id) {
-                const timeoutId = window.setTimeout(() => {
-                    setSelectedKunde(found)
-                }, 0)
-
-                return () => window.clearTimeout(timeoutId)
-            }
-        } else if (!idParam && selectedKunde) {
-            const timeoutId = window.setTimeout(() => {
-                setSelectedKunde(null)
-            }, 0)
-
-            return () => window.clearTimeout(timeoutId)
-        }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [searchParams, kunden])
-
-    async function loadKunden() {
-        setLoading(true)
-        try {
-            const data = await OfflineService.getKunden() as Kunde[]
-            setKunden(data)
-        } catch (err) {
-            console.error('Fehler beim Laden:', err)
-        }
-        setLoading(false)
-    }
-
-    useEffect(() => {
-        const timeoutId = window.setTimeout(() => {
-            void loadKunden()
-        }, 0)
-
-        return () => window.clearTimeout(timeoutId)
-    }, [])
-
-    // Server-side search logic
-    useEffect(() => {
-        if (!searchTerm) {
-            const timeoutId = window.setTimeout(() => {
-                void loadKunden()
-            }, 0)
-
-            return () => window.clearTimeout(timeoutId)
-        }
-
-        const delayDebounceFn = setTimeout(async () => {
-            if (searchTerm.length >= 2) {
-                setLoading(true);
-                const results = await OfflineService.searchKunden(searchTerm);
-                setKunden(results);
-                setLoading(false);
-            }
-        }, 500);
-
-        return () => clearTimeout(delayDebounceFn);
-    }, [searchTerm]);
-
-    const openMaps = () => {
-        if (!selectedKunde) return
-        openExternalMap(adresseZeile(selectedKunde.strasse, selectedKunde.plz, selectedKunde.ort), false)
-    }
-
-    const openNavigation = () => {
-        if (!selectedKunde) return
-        openExternalMap(adresseZeile(selectedKunde.strasse, selectedKunde.plz, selectedKunde.ort), true)
-    }
-
-    const sendEmail = (email: string) => {
-        window.location.href = `mailto:${email}`
-    }
+    const idParam = searchParams.get('id')
+    const kunde = idParam ? liste.eintraege.find(k => k.id === Number(idParam)) ?? null : null
 
     return (
         <div className="h-full flex flex-col bg-slate-50">
-            {/* Header */}
-            <header className="bg-white border-b border-slate-200 px-4 py-4 safe-area-top">
-                {/* min-w-0 + break-words: Ein langer Kundenname bricht im Kopf um, statt ihn
-                    breiter als den Bildschirm zu machen (sonst liess sich die Seite seitlich schieben). */}
-                <div className="flex items-center gap-3">
-                    <button
-                        onClick={() => selectedKunde ? setSearchParams({}) : navigate('/')}
-                        aria-label="Zurück"
-                        className="flex-shrink-0 p-2 hover:bg-slate-100 rounded-lg transition-all active:scale-95"
-                    >
-                        <ArrowLeft className="w-5 h-5 text-slate-600" />
-                    </button>
-                    <div className="flex min-w-0 items-center gap-3">
-                        <div className="w-10 h-10 flex-shrink-0 bg-rose-50 rounded-lg flex items-center justify-center">
-                            <Users className="w-5 h-5 text-rose-600" />
-                        </div>
-                        <div className="min-w-0">
-                            <h1 className="font-bold text-slate-900 break-words">
-                                {selectedKunde ? selectedKunde.name : 'Kunden'}
-                            </h1>
-                            {selectedKunde?.kundennummer && (
-                                <p className="text-sm text-slate-500 break-words">Nr. {selectedKunde.kundennummer}</p>
-                            )}
-                        </div>
-                    </div>
-                    {!selectedKunde && (
-                        <button
-                            onClick={() => onSync && onSync()}
-                            aria-label="Kunden aktualisieren"
-                            className="ml-auto flex-shrink-0 p-2 hover:bg-slate-100 rounded-lg transition-all active:scale-95"
-                        >
-                            <RefreshCw className={`w-5 h-5 ${loading || syncStatus === 'syncing' ? 'animate-sync-spin text-rose-600' : 'text-slate-500'}`} />
-                        </button>
-                    )}
-                </div>
-            </header>
+            <ListenKopf
+                icon={Users}
+                titel={kunde ? kunde.name : 'Kunden'}
+                untertitel={kunde?.kundennummer ? `Nr. ${kunde.kundennummer}` : null}
+                onZurueck={() => kunde ? setSearchParams({}) : navigate('/')}
+                aktualisieren={kunde ? undefined : {
+                    label: 'Kunden aktualisieren',
+                    onClick: () => onSync?.(),
+                    dreht: liste.laedt || syncStatus === 'syncing',
+                }}
+            />
 
-            {/* Search (nur in Liste) */}
-            {!selectedKunde && (
-                <div className="p-4 bg-white border-b border-slate-100">
-                    <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
-                        <input
-                            type="text"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            placeholder="Kunde suchen..."
-                            className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500"
-                        />
-                    </div>
-                </div>
+            {!kunde && (
+                <SuchFeld wert={liste.suche} onAendern={liste.setSuche} platzhalter="Kunde suchen..." label="Kunde suchen" />
             )}
 
-            {/* Content – break-words: lange Woerter brechen um, statt seitlich ueberzustehen */}
+            {/* break-words: lange Woerter brechen um, statt seitlich ueberzustehen */}
             <div className="flex-1 overflow-y-auto overflow-x-hidden break-words">
-                {loading ? (
-                    <div className="flex justify-center py-12">
-                        <Loader2 className="w-8 h-8 animate-spin text-rose-600" />
-                    </div>
-                ) : selectedKunde ? (
-                    /* Customer Detail View */
-                    <div className="p-4 space-y-4">
-                        {/* Kundeninformationen Card */}
-                        {(selectedKunde.kundennummer || selectedKunde.ansprechspartner) && (
-                            <div className="bg-white rounded-2xl p-4 border border-slate-200">
-                                <div className="flex items-center gap-2 mb-4">
-                                    <Users className="w-4 h-4 text-rose-600" />
-                                    <span className="font-medium text-slate-700">Kundeninformationen</span>
-                                </div>
-                                <div className="space-y-3">
-                                    {selectedKunde.kundennummer && (
-                                        <div>
-                                            <p className="text-xs text-slate-500">Kundennummer</p>
-                                            <p className="text-slate-900 font-medium">{selectedKunde.kundennummer}</p>
-                                        </div>
-                                    )}
-                                    {selectedKunde.ansprechspartner && (
-                                        <div>
-                                            <p className="text-xs text-slate-500">Ansprechpartner</p>
-                                            <p className="text-slate-900 font-medium">{selectedKunde.ansprechspartner}</p>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Kontakt Card */}
-                        <div className="bg-white rounded-2xl p-4 border border-slate-200">
-                            <div className="flex items-center gap-2 mb-4">
-                                <Building2 className="w-4 h-4 text-rose-600" />
-                                <span className="font-medium text-slate-700">Kontaktdaten</span>
-                            </div>
-
-                            <div className="space-y-4">
-                                <AnrufKnopf festnetz={selectedKunde.telefon} mobil={selectedKunde.mobiltelefon} />
-
-                                {/* E-Mail */}
-                                {selectedKunde.email && (
-                                    <button
-                                        type="button"
-                                        onClick={() => sendEmail(selectedKunde.email!)}
-                                        className="w-full flex items-center gap-3 p-3 bg-slate-50 hover:bg-rose-50 active:bg-rose-50 border border-slate-200 hover:border-rose-200 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
-                                    >
-                                        <div className="w-10 h-10 flex-shrink-0 bg-rose-50 rounded-lg flex items-center justify-center">
-                                            <Mail aria-hidden="true" className="w-5 h-5 text-rose-600" />
-                                        </div>
-                                        <div className="flex-1 text-left min-w-0">
-                                            <p className="text-xs text-slate-500">E-Mail</p>
-                                            <p className="text-slate-900 font-medium truncate">{selectedKunde.email}</p>
-                                        </div>
-                                        <span className="text-rose-600 text-sm font-medium">Schreiben</span>
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Adresse Card */}
-                        {(selectedKunde.strasse || selectedKunde.ort) && (
-                            <div className="bg-white rounded-2xl p-4 border border-slate-200">
-                                <div className="flex items-center gap-2 mb-4">
-                                    <MapPin className="w-4 h-4 text-rose-600" />
-                                    <span className="font-medium text-slate-700">Adresse</span>
-                                </div>
-
-                                <div className="space-y-2 mb-4">
-                                    <p className="text-slate-900 font-medium">{selectedKunde.strasse}</p>
-                                    <p className="text-slate-600">{selectedKunde.plz} {selectedKunde.ort}</p>
-                                </div>
-
-                                {/* Maps Buttons */}
-                                <div className="grid grid-cols-2 gap-3">
-                                    <button
-                                        onClick={openMaps}
-                                        className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium py-3 rounded-xl flex items-center justify-center gap-2 transition-colors"
-                                    >
-                                        <MapPin className="w-4 h-4" />
-                                        Karte
-                                    </button>
-                                    <button
-                                        onClick={openNavigation}
-                                        className="bg-rose-600 hover:bg-rose-700 text-white font-medium py-3 rounded-xl flex items-center justify-center gap-2 transition-colors"
-                                    >
-                                        <Navigation className="w-4 h-4" />
-                                        Navigation
-                                    </button>
-                                </div>
-                            </div>
-                        )}
-                    </div>
+                {liste.laedt ? (
+                    <LadeKreis label="Kunden werden geladen" />
+                ) : kunde ? (
+                    <KundeDetail kunde={kunde} />
                 ) : (
-                    /* Customer List */
-                    <div className="p-4 space-y-2">
-                        {kunden.map(kunde => {
-                            // Festnetz zuerst, sonst Handy – eine reine Vorwahl zählt nicht als Nummer.
-                            const nummer = anrufbareNummer(kunde.telefon) ?? anrufbareNummer(kunde.mobiltelefon)
-                            return (
-                                <button
-                                    key={kunde.id}
-                                    onClick={() => setSearchParams({ id: kunde.id.toString() })}
-                                    className="w-full bg-white border border-slate-200 rounded-xl p-4 text-left transition-all hover:border-rose-200 hover:shadow-sm"
-                                >
-                                    <div className="flex items-center gap-3">
-                                        <div className="w-12 h-12 bg-rose-50 rounded-xl flex items-center justify-center flex-shrink-0">
-                                            <Users className="w-5 h-5 text-rose-600" />
-                                        </div>
-                                        {/* Kürzung gewollt: die Detailseite zeigt den vollen Text. */}
-                                        <div className="flex-1 min-w-0" data-kuerzung-erlaubt>
-                                            <p className="text-slate-900 font-medium truncate">{kunde.name}</p>
-                                            {kunde.ort && (
-                                                <p className="text-slate-500 text-sm flex items-center gap-1">
-                                                    <MapPin className="w-3 h-3 flex-shrink-0" />
-                                                    <span className="truncate">{kunde.ort}</span>
-                                                </p>
-                                            )}
-                                            {nummer && (
-                                                <p className="text-slate-400 text-xs flex items-center gap-1 mt-1">
-                                                    <Phone className="w-3 h-3 flex-shrink-0" />
-                                                    <span className="truncate">{nummer}</span>
-                                                </p>
-                                            )}
-                                        </div>
-                                        <ChevronRight className="w-4 h-4 flex-shrink-0 text-slate-400" />
-                                    </div>
-                                </button>
-                            )
-                        })}
-
-                        {kunden.length === 0 && (
-                            <div className="text-center py-12 text-slate-500">
-                                <Users className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                                <p>Keine Kunden gefunden</p>
-                            </div>
-                        )}
-                    </div>
+                    <KundenListe kunden={liste.eintraege} onWaehle={id => setSearchParams({ id: String(id) })} />
                 )}
             </div>
-
         </div>
     )
 }

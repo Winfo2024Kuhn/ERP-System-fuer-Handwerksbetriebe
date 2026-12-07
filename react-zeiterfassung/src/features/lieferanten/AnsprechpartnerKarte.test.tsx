@@ -34,6 +34,12 @@ describe('AnsprechpartnerKarte (Handy)', () => {
         expect(screen.queryByRole('link')).toBeNull()
     })
 
+    it('zeigt eine Adresse mit Kopfzeilen-Anhängsel nur als Text, ohne Mail-Link', () => {
+        render(<AnsprechpartnerKarte ansprechpartner={[{ ...MAX, mobiltelefon: null, email: 'x@y.de?bcc=fremd@z.de' }]} />)
+        expect(screen.queryByRole('link')).toBeNull()
+        expect(screen.getByText('x@y.de?bcc=fremd@z.de')).toBeInTheDocument()
+    })
+
     it('zeigt ohne Ansprechpartner nichts', () => {
         const { container } = render(<AnsprechpartnerKarte ansprechpartner={[]} />)
         expect(container).toBeEmptyDOMElement()

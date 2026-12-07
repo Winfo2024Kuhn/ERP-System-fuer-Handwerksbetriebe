@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { Mail, Phone, Smartphone, Users, type LucideIcon } from 'lucide-react'
+import { mailtoAdresse } from '../../lib/email'
 import { anrufbareNummer } from '../../lib/telefon'
 import type { LieferantAnsprechpartnerKurz } from './ansprechpartner'
 
@@ -33,6 +34,7 @@ function Person({ ap }: { ap: LieferantAnsprechpartnerKurz }) {
     // Eine reine Ortsvorwahl ist keine wählbare Nummer.
     const telefon = anrufbareNummer(ap.telefon)
     const handy = anrufbareNummer(ap.mobiltelefon)
+    const mailLink = mailtoAdresse(ap.email)
     return (
         <li aria-labelledby={nameId} className="py-3 first:pt-0 last:pb-0">
             <p id={nameId} className="font-semibold text-slate-900 break-words">{ap.name}</p>
@@ -40,7 +42,9 @@ function Person({ ap }: { ap: LieferantAnsprechpartnerKurz }) {
             <div className="mt-2 flex flex-col gap-2">
                 {handy && <Kontakt href={`tel:${handy}`} symbol={Smartphone} text={handy} label={`${ap.name} anrufen: Handy ${handy}`} />}
                 {telefon && <Kontakt href={`tel:${telefon}`} symbol={Phone} text={telefon} label={`${ap.name} anrufen: Telefon ${telefon}`} />}
-                {ap.email && <Kontakt href={`mailto:${encodeURI(ap.email)}`} symbol={Mail} text={ap.email} label={`E-Mail an ${ap.name}: ${ap.email}`} />}
+                {ap.email && mailLink && <Kontakt href={mailLink} symbol={Mail} text={ap.email} label={`E-Mail an ${ap.name}: ${ap.email}`} />}
+                {/* Adressen ohne einfache Form (z. B. mit „?bcc=“) nur als Text, ohne Link. */}
+                {ap.email && !mailLink && <p className="break-all text-sm text-slate-700">{ap.email}</p>}
             </div>
         </li>
     )
