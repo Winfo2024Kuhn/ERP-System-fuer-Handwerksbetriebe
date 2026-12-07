@@ -2,14 +2,13 @@ import { useState } from 'react'
 import { Phone, Smartphone, type LucideIcon } from 'lucide-react'
 import { anrufbareNummer } from '../lib/telefon'
 import { NummerWaehlenSheet } from './NummerWaehlenSheet'
+import { KONTAKT_KNOPF as KNOPF, KONTAKT_LEER } from './kontaktKnopf'
 
 interface Props {
     /** Rohwerte genügen: eine reine Ortsvorwahl oder ein leeres Feld zählt nicht als Nummer. */
     festnetz?: string | null
     mobil?: string | null
 }
-
-const KNOPF = 'w-full flex items-center gap-3 p-3 bg-slate-50 hover:bg-rose-50 active:bg-rose-50 border border-slate-200 hover:border-rose-200 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2'
 
 /**
  * „Anrufen“ in Kontaktkarten der Handy-App (Lieferant, Kunde, Projekt, Anfrage):
@@ -39,7 +38,7 @@ export function AnrufKnopf({ festnetz: festnetzRoh, mobil: mobilRoh }: Props) {
             </a>
         )
     }
-    return <p className="text-center text-slate-400 text-sm py-2">Keine Telefonnummer hinterlegt</p>
+    return <p className={KONTAKT_LEER}>Keine Telefonnummer hinterlegt</p>
 }
 
 function AnrufInhalt({ icon: Icon, art, text }: { icon: LucideIcon; art: string; text: string }) {

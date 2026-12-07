@@ -3,6 +3,7 @@ import { useCallback, useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Search, Play, Loader2, ChevronRight, Briefcase, Layers, Wrench, RefreshCw, WifiOff } from 'lucide-react'
 import { InfoAbschnitt, InfoButton } from '../components/ui/info-button'
+import { ProjektArtChip } from '../components/ProjektArtChip'
 import { createOperationId, OfflineService, sendeBuchung, startZeitAusErgebnis } from '../services/OfflineService'
 import { zeitkontoHinweis } from '../types/zeitkonto'
 import { useZeitkontoStatus } from '../hooks/useZeitkontoStatus'
@@ -393,17 +394,7 @@ export default function ZeiterfassungPage(props: ZeiterfassungPageProps) {
                                         <div className="min-w-0 flex-1">
                                             <div className="flex items-center gap-2">
                                                 <p className="min-w-0 font-medium text-slate-900">{projekt.name}</p>
-                                                {projekt.projektArt && (
-                                                    <span className={`inline-flex flex-shrink-0 items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                                                        projekt.projektArt === 'PAUSCHAL' ? 'bg-blue-100 text-blue-700' :
-                                                        projekt.projektArt === 'REGIE' ? 'bg-emerald-100 text-emerald-700' :
-                                                        projekt.projektArt === 'INTERN' ? 'bg-slate-100 text-slate-600' :
-                                                        projekt.projektArt === 'GARANTIE' ? 'bg-amber-100 text-amber-700' :
-                                                        'bg-slate-100 text-slate-600'
-                                                    }`}>
-                                                        {projekt.projektArtDisplayName || projekt.projektArt}
-                                                    </span>
-                                                )}
+                                                <ProjektArtChip art={projekt.projektArt} anzeigeName={projekt.projektArtDisplayName} form="rund" />
                                             </div>
                                             <p className="text-sm text-slate-500">{projekt.kundenName}</p>
                                             {projekt.projektNummer && (

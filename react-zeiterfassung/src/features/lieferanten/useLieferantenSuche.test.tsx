@@ -67,6 +67,6 @@ describe('useLieferantenSuche', () => {
         const { result } = renderHook(() => useLieferantenSuche(), { wrapper })
         await waitFor(() => expect(result.current.laedt).toBe(false))
         expect(result.current.lieferanten).toEqual([])
-        expect(document.body).toHaveTextContent('Lieferanten konnten nicht geladen werden.')
+        expect(document.body).toHaveTextContent('Lieferanten konnten nicht geladen werden. Bitte Verbindung prüfen und erneut öffnen.')
     })
 })
