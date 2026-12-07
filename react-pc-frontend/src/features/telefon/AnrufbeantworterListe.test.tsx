@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AnrufbeantworterListe } from './AnrufbeantworterListe';
-import { antwort, nachricht, seitenAntwort, STATUS, stubbeFetch } from './telefonTestdaten';
+import { antwort, aufrufe, nachricht, seitenAntwort, STATUS, stubbeFetch } from './telefonTestdaten';
 import { abfrageParameter, zeigeTelefonListe } from './telefonListenTest';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -56,5 +56,47 @@ describe('AnrufbeantworterListe', () => {
         await screen.findByRole('list', { name: 'Nachrichten auf dem Anrufbeantworter' });
         rerender(<AnrufbeantworterListe anrufbeantworter={[]} aktualisierung={1} />);
         await waitFor(() => expect(fetchMock.mock.calls.length).toBe(2));
+    });
+
+    describe('Hervorhebung aus der Glocke (?nachricht=)', () => {
+        const ersteSeite = (url: URL) => (url.pathname === '/api/telefon/sprachnachrichten'
+            ? seitenAntwort(nachrichten(101, 25), 60, 0, 25) : undefined);
+        const eintraege = (liste: HTMLElement) => Array.from(liste.querySelectorAll(':scope > li'));
+
+        it('holt nichts einzeln, wenn die Nachricht auf der ersten Seite steht', async () => {
+            const fetchMock = stubbeFetch(ersteSeite);
+            zeigeTelefonListe(<AnrufbeantworterListe anrufbeantworter={STATUS.anrufbeantworter} aktualisierung={0} />, '/telefon/anrufbeantworter?nachricht=105');
+
+            const liste = await screen.findByRole('list', { name: 'Nachrichten auf dem Anrufbeantworter' });
+            expect(eintraege(liste)).toHaveLength(25);
+            expect(liste.querySelector('[data-hervorgehoben]')).not.toBeNull();
+            expect(aufrufe(fetchMock, /^\/api\/telefon\/sprachnachrichten\/\d+$/)).toHaveLength(0);
+        });
+
+        it('holt eine ältere Nachricht einzeln und zeigt sie oben hervorgehoben', async () => {
+            const fetchMock = stubbeFetch(
+                (url) => (url.pathname === '/api/telefon/sprachnachrichten/7' ? antwort(nachricht({ id: 7 })) : undefined),
+                ersteSeite,
+            );
+            zeigeTelefonListe(<AnrufbeantworterListe anrufbeantworter={STATUS.anrufbeantworter} aktualisierung={0} />, '/telefon/anrufbeantworter?nachricht=7');
+
+            const liste = await screen.findByRole('list', { name: 'Nachrichten auf dem Anrufbeantworter' });
+            await waitFor(() => expect(eintraege(liste)).toHaveLength(26));
+            expect(eintraege(liste)[0]).toHaveAttribute('data-hervorgehoben');
+            expect(aufrufe(fetchMock, '/api/telefon/sprachnachrichten/7')).toHaveLength(1);
+        });
+
+        it('meldet eine gelöschte Nachricht als Toast und zeigt die Liste normal', async () => {
+            stubbeFetch(
+                (url) => (url.pathname === '/api/telefon/sprachnachrichten/7' ? antwort({ message: 'Die Nachricht wurde nicht gefunden.' }, 404) : undefined),
+                ersteSeite,
+            );
+            zeigeTelefonListe(<AnrufbeantworterListe anrufbeantworter={STATUS.anrufbeantworter} aktualisierung={0} />, '/telefon/anrufbeantworter?nachricht=7');
+
+            expect(await screen.findByText('Die Nachricht wurde nicht gefunden.')).toBeInTheDocument();
+            const liste = screen.getByRole('list', { name: 'Nachrichten auf dem Anrufbeantworter' });
+            expect(eintraege(liste)).toHaveLength(25);
+            expect(liste.querySelector('[data-hervorgehoben]')).toBeNull();
+        });
     });
 });

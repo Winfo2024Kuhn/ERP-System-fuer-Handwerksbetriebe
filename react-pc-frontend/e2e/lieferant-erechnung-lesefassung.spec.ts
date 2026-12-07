@@ -32,6 +32,13 @@ const MIT_PDF = beleg(42, 'RE-2026-042', 'RE-2026-042.pdf', { originalXmlUrl: XM
 /** Gewöhnliche PDF-Rechnung, Antwort ohne die neuen Felder. */
 const NUR_PDF = beleg(43, 'RE-2026-043', 'RE-2026-043.pdf');
 const DOKUMENTE = [LESEFASSUNG, MIT_PDF, NUR_PDF];
+/** Lieferschein, der mit der Lesefassung eine Kette bildet (nur in der Ketten-Prüfung). */
+const LIEFERSCHEIN = {
+    ...beleg(40, 'LS-2026-040', 'LS-2026-040.pdf'),
+    typ: 'LIEFERSCHEIN',
+    geschaeftsdaten: { dokumentNummer: 'LS-2026-040', dokumentDatum: '2026-10-30' },
+    verknuepfteDokumente: [{ id: 41, typ: 'RECHNUNG', dokumentNummer: 'RE-2026-041' }],
+};
 
 const LIEFERANT = {
     id: LIEFERANT_ID,
@@ -61,6 +68,8 @@ interface Stub {
     lesefassungFreigeben?: Promise<void>;
     /** Antwort der Lesefassungs-Vorschau: PDF oder Fehlermeldung des Servers. */
     lesefassungFehler?: string;
+    /** Lesefassung hängt in einer Kette mit einem Lieferschein. */
+    mitKette?: boolean;
 }
 
 /** Stubbt alles unter /api; was die Spec nicht kennt, bekommt eine leere Liste. */
@@ -97,8 +106,19 @@ async function stubbeApi(page: Page, stub: Stub) {
                 },
             }]);
         }
-        if (pfad === `/api/lieferanten/${LIEFERANT_ID}/dokumente`) return json(route, DOKUMENTE);
-        if (pfad === `/api/lieferanten/${LIEFERANT_ID}`) return json(route, LIEFERANT);
+        if (pfad === `/api/lieferanten/${LIEFERANT_ID}/dokumente`) return json(route, stub.mitKette ? [LIEFERSCHEIN, ...DOKUMENTE] : DOKUMENTE);
+        if (pfad === '/api/offene-posten/eingang') {
+            return json(route, DOKUMENTE.map(d => ({
+                id: d.id, dokumentId: d.id, lieferantId: LIEFERANT_ID, lieferantName: 'Musterlieferant GmbH',
+                dokumentNummer: d.geschaeftsdaten.dokumentNummer, dokumentDatum: '2026-11-01', zahlungsziel: '2026-12-01',
+                betragNetto: 100, betragBrutto: 119, bezahlt: false, bezahltAm: null, bereitsGezahlt: false, zahlungsart: null,
+                dateiname: d.originalDateiname, pdfUrl: d.url, ueberfaellig: false, genehmigt: true, darfGenehmigen: true,
+                skontoTage: null, skontoProzent: null, nettoTage: 30, skontoFrist: null, skontoVerbleibendeTage: null,
+                skontoAbgelaufen: false, tatsaechlichGezahlt: null, mitSkonto: false,
+                originalXmlUrl: d.originalXmlUrl ?? null, lesefassung: d.lesefassung ?? false,
+            })));
+        }
+        if (pfad === `/api/lieferanten/${LIEFERANT_ID}`) return json(route, stub.mitKette ? { ...LIEFERANT, dokumente: [LIEFERSCHEIN, ...DOKUMENTE] } : LIEFERANT);
         if (pfad === '/api/lieferanten') return json(route, { lieferanten: [], gesamt: 0 });
         if (/^\/api\/datensatz-locks\//.test(pfad)) {
             if (methode === 'DELETE') return route.fulfill({ status: 204, body: '' });
@@ -232,5 +252,31 @@ test.describe('E-Rechnung vom Lieferanten', () => {
         await expect(dialog.getByTitle('PDF Vorschau')).toHaveCount(0);
         await expect(dialog.getByText('E-Rechnung · Lesefassung')).toHaveCount(0);
         await designPruefung(page, testInfo, 'erechnung-import-fehler', { strengePruefungen: false });
+    });
+
+    test('Offene Posten und Dokumentkette zeigen das Kennzeichen direkt in der Zeile', async ({ page }, testInfo) => {
+        await stubbeApi(page, { xmlVorhanden: true, mitKette: true });
+        await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente`);
+
+        const kette = page.getByRole('list', { name: 'Belege der Kette RE-2026-041' });
+        await expect(kette.getByText('E-Rechnung · Lesefassung')).toBeVisible();
+        await expect(kette.getByText(/E-Rechnung/)).toHaveCount(1);
+        const kettenKnopf = kette.getByRole('button', { name: 'Original-XML zu Rechnung RE-2026-041 herunterladen' });
+        const [kettenDownload] = await Promise.all([page.waitForEvent('download'), kettenKnopf.click()]);
+        expect(kettenDownload.suggestedFilename()).toBe('RE-2026-041.xml');
+        // Der Download öffnet nicht nebenbei den Dialog der Zeile.
+        await expect(page.getByRole('dialog', { name: 'Dokument bearbeiten' })).toHaveCount(0);
+        await designPruefung(page, testInfo, 'erechnung-dokumentkette', { primaerAktion: kettenKnopf });
+
+        await page.goto('/offeneposten');
+        await page.getByRole('button', { name: 'Eingangsrechnungen', exact: true }).click();
+        const zeile = page.getByRole('row').filter({ hasText: 'RE-2026-041' });
+        await expect(zeile.getByText('E-Rechnung · Lesefassung')).toBeVisible();
+        await expect(page.getByRole('row').filter({ hasText: 'RE-2026-042' }).getByText('E-Rechnung', { exact: true })).toBeVisible();
+        await expect(page.getByRole('row').filter({ hasText: 'RE-2026-043' }).getByRole('button', { name: /Original-XML/ })).toHaveCount(0);
+        const opKnopf = zeile.getByRole('button', { name: 'Original-XML zu Rechnung RE-2026-041 herunterladen' });
+        const [opDownload] = await Promise.all([page.waitForEvent('download'), opKnopf.click()]);
+        expect(opDownload.suggestedFilename()).toBe('RE-2026-041.xml');
+        await designPruefung(page, testInfo, 'erechnung-offene-posten', { primaerAktion: opKnopf });
     });
 });

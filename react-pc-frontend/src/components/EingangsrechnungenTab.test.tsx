@@ -197,3 +197,38 @@ describe('EingangsrechnungenTab – automatisch erkannt bezahlt', () => {
         expect(screen.queryByText('Überweisung')).not.toBeInTheDocument();
     });
 });
+
+describe('EingangsrechnungenTab – E-Rechnung-Kennzeichen', () => {
+    const XML_URL = '/api/lieferanten/20/dokumente/10/original-xml';
+
+    const zeigeMit = (eintraege: object[]) => {
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(eintraege), { status: 200 })));
+        renderTab();
+    };
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('zeigt an einer E-Rechnung Kennzeichen und XML-Download in der Zeile', async () => {
+        zeigeMit([{ ...rechnung, originalXmlUrl: XML_URL, lesefassung: true }]);
+
+        expect(await screen.findByText('E-Rechnung · Lesefassung')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Original-XML zu Rechnung RE-1001 herunterladen' })).toBeInTheDocument();
+    });
+
+    it('nennt eine E-Rechnung mit PDF ohne das Wort Lesefassung', async () => {
+        zeigeMit([{ ...rechnung, originalXmlUrl: XML_URL, lesefassung: false }]);
+
+        expect(await screen.findByText('E-Rechnung')).toBeInTheDocument();
+        expect(screen.queryByText(/Lesefassung/)).not.toBeInTheDocument();
+    });
+
+    it('zeigt ohne XML kein Kennzeichen', async () => {
+        zeigeMit([{ ...rechnung, originalXmlUrl: null, lesefassung: false }]);
+
+        expect(await screen.findByText('RE-1001')).toBeInTheDocument();
+        expect(screen.queryByText(/E-Rechnung/)).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Original-XML/ })).not.toBeInTheDocument();
+    });
+});

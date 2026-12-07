@@ -29,7 +29,8 @@ import static org.mockito.ArgumentMatchers.*;
 @DataJpaTest(showSql = false, properties = {"spring.jpa.hibernate.ddl-auto=create-drop", "spring.flyway.enabled=false",
         "spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect", "spring.jpa.show-sql=false"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({MonatsSaldoService.class, MonatsabschlussSammelService.class})
+@Import({MonatsSaldoService.class, MonatsabschlussService.class, MonatsSaldoSperre.class, MonatsSaldoBerechnung.class,
+        MonatsabschlussSammelService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @EnabledIfSystemProperty(named = "zeitkonto.pg.url", matches = "jdbc:postgresql:.*")
 class MonatsabschlussSammelPostgresTest {
@@ -39,6 +40,7 @@ class MonatsabschlussSammelPostgresTest {
         r.add("spring.datasource.username", () -> System.getProperty("kompat.db.user", "kompat")); r.add("spring.datasource.password", () -> System.getProperty("kompat.db.pass", "kompat"));
     }
     @Autowired MonatsSaldoService service;
+    @Autowired MonatsabschlussService abschluss;
     @Autowired MonatsSaldoRepository salden;
     @Autowired EntityManager em;
     @Autowired PlatformTransactionManager tm;
@@ -82,7 +84,7 @@ class MonatsabschlussSammelPostgresTest {
         var ref=new org.example.kalkulationsprogramm.dto.MonatsabschlussUebersichtDto.Referenz(person.getId(),month.getYear(),month.getMonthValue());
         var failure=new org.example.kalkulationsprogramm.dto.MonatsabschlussUebersichtDto.Referenz(other,month.getYear(),month.getMonthValue());
         try(var pool=Executors.newFixedThreadPool(2)) {
-            var single=pool.submit(()->service.abschliessen(person.getId(),month.getYear(),month.getMonthValue(),null));await(locked);
+            var single=pool.submit(()->abschluss.abschliessen(person.getId(),month.getYear(),month.getMonthValue(),null));await(locked);
             var batch=pool.submit(()->sammel.abschliessen(new org.example.kalkulationsprogramm.dto.MonatsabschlussUebersichtDto.SammelRequest(java.util.List.of(ref,failure)),null));
             try {assertThatThrownBy(()->batch.get(250,TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);} finally {release.countDown();}
             single.get(10,TimeUnit.SECONDS);assertThat(batch.get(10,TimeUnit.SECONDS).ergebnisse()).extracting(x->x.status()).containsExactly("BEREITS_ABGESCHLOSSEN","FEHLGESCHLAGEN");

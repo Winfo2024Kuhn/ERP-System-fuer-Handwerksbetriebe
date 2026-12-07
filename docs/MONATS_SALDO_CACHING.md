@@ -153,7 +153,7 @@ Daneben gibt es `berechneOhneSpeichern()` – eine schreibfreie Vorschau (abgesc
 
 - `ZeiterfassungApiService` – Saldo für die Mobile-App (`GET /api/zeiterfassung/saldo/{token}`)
 - `MonatsabschlussUebersichtService` – Monatsübersicht im Monatsabschluss
-- `MonatsSaldoService.berechneGesamtsaldo()` – Gesamtsaldo bis zu einem Stichtag (ab Eintrittsdatum bzw. erster Buchung; angebrochene erste/letzte Monate werden live gerechnet; Geschäftsführer → 0)
+- `GesamtsaldoRechner.berechneGesamtsaldo()` – Gesamtsaldo bis zu einem Stichtag (ab Eintrittsdatum bzw. erster Buchung; angebrochene erste/letzte Monate werden live gerechnet, außer sie sind festgeschrieben; Geschäftsführer → 0). Liest den Cache nur, schreibt nie hinein. Aufrufer: `AbwesenheitService` (aktueller Saldo), Steuerberater-Bericht, Mitarbeiter-Bericht (`MitarbeiterBerichtStundenkonto`).
 - `MonatsSaldoWarmupService` – Vorberechnung beim Start
 
 ---
@@ -178,7 +178,7 @@ Wenn sich Quelldaten ändern, wird der zugehörige Cache als ungültig markiert 
 | Langzeitkrankmeldung angelegt / geändert / beendet / abgebrochen, Phase geändert | `LangzeitkrankmeldungService` | Alle Monate von Beginn bis Ende |
 | ZeitkontoKorrektur erstellt / geändert / storniert | `ZeitkontoKorrekturService` | Monat der Korrektur |
 | Neue Arbeitszeit (Zeitkonto-Version) / Zeitkonto ausgeschaltet | `ZeitkontoService` | Alle nicht abgeschlossenen Monate des Mitarbeiters |
-| Monat wieder geöffnet | `MonatsSaldoService.oeffnen()` | Dieser Monat (sofort neu berechnet) |
+| Monat wieder geöffnet | `MonatsabschlussService.oeffnen()` | Dieser Monat (sofort neu berechnet) |
 
 Eine neue Zeitkonto-Version darf nicht in einem bereits abgeschlossenen Monat beginnen (`ZeitkontoService.pruefeOffeneMonate`).
 
@@ -192,12 +192,13 @@ Eine neue Zeitkonto-Version darf nicht in einem bereits abgeschlossenen Monat be
 | `invalidiereFuerDatum(mitarbeiterId, datum)` | Monat basierend auf einem Datum invalidieren |
 | `invalidiereFuerDateTime(mitarbeiterId, dateTime)` | Monat basierend auf einem DateTime invalidieren |
 
-Alle Methoden sperren vorher den Mitarbeiter. `ZeitkontoService` ruft direkt `MonatsSaldoRepository.invalidiereAlle()` auf.
+Alle Methoden sperren vorher den Mitarbeiter (`MonatsSaldoSperre`, dieselbe Sperre wie beim Abschluss). `ZeitkontoService` ruft direkt `MonatsSaldoRepository.invalidiereAlle()` auf.
 
 ### 5.4 Transaktions-Handling
 
 - `getOrBerechne()` läuft in einer **eigenen `REQUIRES_NEW`-Transaktion** und darf nicht aufgerufen werden, während der Aufrufer schon die Mitarbeitersperre hält.
-- `saveMonatsSaldoCache()` läuft **in der Transaktion des Aufrufers** und sperrt Mitarbeiter und Saldo-Zeile (`PESSIMISTIC_WRITE`). So werden das erste Anlegen eines Eintrags und ein gleichzeitiger Monatsabschluss serialisiert; ein bereits abgeschlossener Monat wird nie überschrieben.
+- `ladeOderBerechne()` ist dieselbe Logik wie `getOrBerechne()`, aber in der Transaktion des Aufrufers (nur für `MonatsabschlussService.status()`, damit der Status keine zweite Verbindung belegt).
+- `saveMonatsSaldoCache()` und `berechneUndSpeichere()` laufen **in der Transaktion des Aufrufers** und sperren Mitarbeiter und Saldo-Zeile (`PESSIMISTIC_WRITE`, über `MonatsSaldoSperre`). So werden das erste Anlegen eines Eintrags und ein gleichzeitiger Monatsabschluss serialisiert; ein bereits abgeschlossener Monat wird nie überschrieben.
 - Monatsabschluss und Wiedereröffnung rechnen und speichern unter derselben Mitarbeitersperre (ohne `REQUIRES_NEW`).
 
 ---
@@ -243,7 +244,9 @@ Der Warmup-Service protokolliert:
 
 ## 7. Saldo-Berechnung im Detail
 
-### 7.1 Methode `berechneMonatsSaldo()`
+### 7.1 Methode `MonatsSaldoBerechnung.berechne()`
+
+Die Rechnung liegt allein in `MonatsSaldoBerechnung` (liest nur, speichert nichts). Cache (`MonatsSaldoService`), Gesamtsaldo (`GesamtsaldoRechner`, für angebrochene Monate `istImZeitraum()` + `TagesSollService.periodenSollSumme()`) und Monatsabschluss (`MonatsabschlussService`) nutzen sie gemeinsam.
 
 ```
 Input: mitarbeiterId, jahr, monat
@@ -290,6 +293,8 @@ Differenz  = Gesamt-Ist − Soll-Stunden
 
 ## 8. Monatsabschluss (Festschreiben)
 
+Alle Methoden liegen in `MonatsabschlussService` (Controller `MonatsabschlussController`, Sammelabschluss `MonatsabschlussSammelService`). Sie sperren den Mitarbeiter über dieselbe `MonatsSaldoSperre` wie Cache-Schreiben und Invalidierung und schreiben den frisch gerechneten Stand über `MonatsSaldoService.berechneUndSpeichere()`.
+
 | Methode | Wirkung |
 |---|---|
 | `abschliessen()` / `abschliessenOhneVerlauf()` | Nur vergangene Monate. Abgelehnt (`409`) für System-Mitarbeiter, Geschäftsführer, Mitarbeiter ohne Zeiterfassung und bereits abgeschlossene Monate. Rechnet frisch, speichert die Abwesenheits-Aufteilung, setzt `festgeschrieben`, `festgeschriebenAm`, `festgeschriebenVon` und schreibt `MonatsabschlussAudit` (`ABSCHLIESSEN`). |
@@ -305,7 +310,11 @@ Abschließen und Wiederöffnen darf nur, wessen Mitarbeiter in einer Abteilung m
 | Entity / Service | Zweck |
 |---|---|
 | `MonatsSaldo` | Cache-Entity für berechnete Monatssalden und festgehaltene Monatsstände |
-| `MonatsSaldoService` | Caching-Logik, Berechnung, Invalidierung, Abschluss/Wiedereröffnung |
+| `MonatsSaldoService` | Cache lesen (`getOrBerechne`, `berechneOhneSpeichern`, `isMonatFestgeschrieben`), speichern und invalidieren |
+| `MonatsSaldoBerechnung` | Rechnung eines Monats bzw. Zeitraums aus den Quelldaten (liest nur) |
+| `MonatsSaldoSperre` | Gemeinsame Sperre je Mitarbeiter (`PESSIMISTIC_WRITE`) und gesperrtes Lesen der Saldo-Zeile |
+| `GesamtsaldoRechner` | Stand des Stundenkontos an einem Stichtag |
+| `MonatsabschlussService` | Abschließen, Wiederöffnen, Status mit Verlauf, Abwesenheits-Aufteilung beim Abschluss |
 | `MonatsSaldoWarmupService` | Vorberechnung beim Anwendungsstart |
 | `MonatsSaldoRepository` | Datenbankzugriff mit Invalidierungs-Methoden (ohne abgeschlossene Monate) |
 | `TagesSollService` | Tages-Soll, Feiertagsgutschrift, Wiedereingliederung |

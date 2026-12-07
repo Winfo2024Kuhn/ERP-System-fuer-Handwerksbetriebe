@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.example.kalkulationsprogramm.domain.Abteilung;
+import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
@@ -165,6 +166,32 @@ class OffenePostenControllerTest {
                             .header("X-Auth-Token", "invalid"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$").isEmpty());
+        }
+
+        @Test
+        @DisplayName("E-Rechnung: Link zur Original-XML und Lesefassung-Kennzeichen wie auf der Belegkarte")
+        void eRechnungLiefertXmlLinkUndLesefassung() throws Exception {
+            Mitarbeiter m = buildMitarbeiter(true, true);
+            given(mitarbeiterRepository.findByLoginTokenAndAktivTrue("buero-token")).willReturn(Optional.of(m));
+
+            Lieferanten lieferant = new Lieferanten();
+            lieferant.setId(7L);
+            LieferantGeschaeftsdokument eRechnung = buildGeschaeftsdokument(1L);
+            eRechnung.getDokument().setLieferant(lieferant);
+            eRechnung.getDokument().setOriginalXmlDateiname("abc_rechnung.xml");
+            eRechnung.getDokument().setLesefassung(true);
+            LieferantGeschaeftsdokument pdfRechnung = buildGeschaeftsdokument(2L);
+            pdfRechnung.getDokument().setLieferant(lieferant);
+            given(geschaeftsdokumentRepository.findAllOffeneEingangsrechnungen())
+                    .willReturn(List.of(eRechnung, pdfRechnung));
+
+            mockMvc.perform(get("/api/offene-posten/eingang")
+                            .header("X-Auth-Token", "buero-token"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].originalXmlUrl").value("/api/lieferanten/7/dokumente/1/original-xml"))
+                    .andExpect(jsonPath("$[0].lesefassung").value(true))
+                    .andExpect(jsonPath("$[1].originalXmlUrl").doesNotExist())
+                    .andExpect(jsonPath("$[1].lesefassung").value(false));
         }
     }
 

@@ -1,4 +1,5 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { PhoneOff, RefreshCw } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { MehrLadenLeiste } from '../../components/ui/mehr-laden-leiste';
@@ -9,6 +10,9 @@ import type { AktenTyp, Sprachnachricht, TelefonAnruf, ZuordnenZiel } from './ty
 import { useKontaktTelefonVerlauf } from './useKontaktTelefonVerlauf';
 import { useZuordnen } from './useZuordnen';
 import { ZuordnungsMenue } from './WerAnzeige';
+import { anrufAusAdresse, ohneAnruf } from './anrufLink';
+import { cn } from '../../lib/utils';
+import { scrolleMittigInDenBlick } from '../../lib/scrollInDenBlick';
 
 /**
  * Reiter „Anrufe" in der Kunden- bzw. Lieferantenakte: Anrufe und
@@ -18,6 +22,10 @@ import { ZuordnungsMenue } from './WerAnzeige';
  * <p>Gehört ein Anruf zu einer Nachricht, steht die Nachricht direkt unter
  * dem Anruf statt doppelt in der Liste. Anrufe und Nachrichten kommen je
  * seitenweise, „Mehr laden“ holt von beiden die nächste Seite.</p>
+ *
+ * <p>`?anruf=90` in der Adresse der Akte hebt einen Anruf hervor und scrollt zu ihm; steht er
+ * nicht auf der ersten Seite, wird er einzeln geholt und oben gezeigt, wenn er zu diesem
+ * Kontakt gehört. Gehört er zu einem anderen, fällt die Hervorhebung still aus der Adresse.</p>
  */
 
 interface KontaktAnrufeTabProps {
@@ -26,11 +34,29 @@ interface KontaktAnrufeTabProps {
 }
 
 export function KontaktAnrufeTab({ typ, kontaktId }: KontaktAnrufeTabProps) {
-    const verlauf = useKontaktTelefonVerlauf(typ, kontaktId);
+    const [params, setParams] = useSearchParams();
+    const hervorgehobenId = anrufAusAdresse(params);
+    const entferneHervorhebung = useCallback(() => setParams((vorher) => ohneAnruf(vorher), { replace: true }), [setParams]);
+    const verlauf = useKontaktTelefonVerlauf(typ, kontaktId, hervorgehobenId, entferneHervorhebung);
     const { zeilen, anrufbeantworter, laedt, fehler, neuLaden, ersetzeNachricht } = verlauf;
 
+    // Hervorgehobenen Anruf einmal in den Blick holen.
+    const gescrollt = useRef<number | null>(null);
+    const zeilenRef = useRef(new Map<number, HTMLLIElement>());
+    useEffect(() => {
+        if (!hervorgehobenId || gescrollt.current === hervorgehobenId) return;
+        const zeile = zeilenRef.current.get(hervorgehobenId);
+        if (!zeile) return;
+        gescrollt.current = hervorgehobenId;
+        scrolleMittigInDenBlick(zeile);
+    }, [zeilen, hervorgehobenId]);
+
     // Wer hier die Zuordnung aufhebt oder ändert, nimmt den Eintrag aus dieser Akte – also neu laden.
-    const zuordnenAnruf = useZuordnen<TelefonAnruf>(useCallback(() => neuLaden(), [neuLaden]));
+    // Betrifft das den verlinkten Anruf, gilt auch die Hervorhebung nicht mehr.
+    const zuordnenAnruf = useZuordnen<TelefonAnruf>(useCallback((ziel: ZuordnenZiel) => {
+        if (ziel.id === hervorgehobenId) entferneHervorhebung();
+        neuLaden();
+    }, [neuLaden, hervorgehobenId, entferneHervorhebung]));
     const zuordnenNachricht = useZuordnen<Sprachnachricht>(useCallback(() => neuLaden(), [neuLaden]));
 
     if (fehler) {
@@ -80,8 +106,17 @@ export function KontaktAnrufeTab({ typ, kontaktId }: KontaktAnrufeTabProps) {
                     }
                     const { anruf, nachricht } = zeile;
                     const ziel: ZuordnenZiel = { art: 'anruf', id: anruf.id };
+                    const hervorgehoben = anruf.id === hervorgehobenId;
                     return (
-                        <li key={`a-${anruf.id}`} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                        <li
+                            key={`a-${anruf.id}`}
+                            ref={(el) => {
+                                if (el) zeilenRef.current.set(anruf.id, el);
+                                else zeilenRef.current.delete(anruf.id);
+                            }}
+                            data-hervorgehoben={hervorgehoben || undefined}
+                            className={cn('rounded-lg border border-slate-200 bg-white p-4 shadow-sm', hervorgehoben && 'border-rose-200 bg-rose-50')}
+                        >
                             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
                                 <div className="min-w-[10rem] flex-1">
                                     <ArtSymbol

@@ -75,6 +75,8 @@ Unter **Projektmanagement → Dokumente**, Reiter „Ausgang“, hat jede Rechnu
 
 **Automatisch bezahlt:** Bei Lieferanten mit „Vorauskasse“ und bei Rechnungen, auf denen Lastschrift, Kreditkarte, PayPal o. Ä. steht, setzt das Programm das Häkchen beim Eingang selbst. Diese Rechnungen stehen deshalb nicht in der Liste. Mit „Bezahlte anzeigen“ erscheinen sie, neben der Nummer steht die erkannte Zahlungsart (z. B. „SEPA-Lastschrift“). Häkchen entfernen, und die Rechnung ist wieder offen. „Vorauskasse“ beim Lieferanten abzuschalten ändert nur neue Rechnungen.
 
+**E-Rechnung:** Hat der Lieferant eine E-Rechnung (XML-Datei) geschickt, steht unter der Rechnungsnummer „E-Rechnung“ oder „E-Rechnung · Lesefassung“. Das (i) daneben erklärt den Unterschied, der Pfeil nach unten lädt die Original-XML herunter, zum Beispiel für den Steuerberater. Mehr dazu in der Anleitung „Lieferanten“, Abschnitt „E-Rechnung vom Lieferanten: Lesefassung und Original-XML“.
+
 Gutschriften von Lieferanten stehen eingerückt unter der Rechnung, zu der sie gehören. Überfällige Lieferantenrechnungen sind rot markiert; die Glocke meldet sie ab drei Tagen vor Fälligkeit.
 
 ## Lieferantenrechnungen genehmigen und wer was sieht

@@ -9,9 +9,11 @@ import type { LieferantDokument } from '../types';
 import { useHakenSpeichern } from '../hooks/useHakenSpeichern';
 import { cn } from '../lib/utils';
 import { zahlungsartLabel } from '../lib/zahlungsart';
+import { ERechnungHinweis } from '../features/lieferanten/dokumente/ERechnungHinweis';
+import type { ERechnungAngaben } from '../features/lieferanten/dokumente/erechnungRegeln';
 
 // API Types
-interface Eingangsrechnung {
+interface Eingangsrechnung extends ERechnungAngaben {
     id: number;
     dokumentId: number;
     lieferantId: number;
@@ -321,6 +323,13 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
                         </span>
                     )}
                 </div>
+                <ERechnungHinweis
+                    originalXmlUrl={item.originalXmlUrl}
+                    lesefassung={item.lesefassung}
+                    dateiname={item.dateiname}
+                    belegName={`Rechnung ${item.dokumentNummer || item.id}`}
+                    className="mt-1"
+                />
             </td>
             {/* Datum */}
             <td className="px-4 py-3 text-sm text-slate-600 whitespace-nowrap">

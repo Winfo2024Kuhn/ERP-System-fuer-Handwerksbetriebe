@@ -40,6 +40,8 @@ export interface KettenLinieProps {
     onBearbeiten?: (dok: KettenLinienDokument) => void;
     /** Zusätzliche Textzeile je Beleg (steht im Klickbereich, daher nur Text, keine Knöpfe). */
     zeilenZusatz?: (dok: KettenLinienDokument) => ReactNode;
+    /** Zeile unter dem Beleg außerhalb des Klickbereichs; darf Knöpfe enthalten (z. B. Kennzeichen „E-Rechnung“ mit Download). */
+    zeilenFuss?: (dok: KettenLinienDokument) => ReactNode;
     /** Aktive Suche: passende Artikelpositionen werden im aufgeklappten Bereich hervorgehoben. */
     suchbegriff?: string;
     /** Name der Liste für Screenreader */
@@ -169,6 +171,7 @@ export function KettenLinie({
     abhaengbar = false,
     onGeaendert,
     zeilenZusatz,
+    zeilenFuss,
     onBearbeiten,
     suchbegriff,
     listenName = 'Belege der Kette',
@@ -200,6 +203,7 @@ export function KettenLinie({
                 const letzte = i === zeilen.length - 1;
                 const klickbar = Boolean(onZeileKlick) || Boolean(dok.pdfUrl && onOpenPdf);
                 const zusatz = zeilenZusatz?.(dok);
+                const fuss = zeilenFuss?.(dok);
                 const oeffnen = () => {
                     if (onZeileKlick) onZeileKlick(dok);
                     else if (dok.pdfUrl) onOpenPdf?.(dok.pdfUrl, dok.dokumentNummer || dok.dateiname || label);
@@ -304,6 +308,7 @@ export function KettenLinie({
                                 />
                             )}
                         </div>
+                        {fuss != null && fuss !== false && <div className="ml-7 mr-1 mb-1">{fuss}</div>}
                         {/* Eingerückt unter der Zeile; die senkrechte Linie läuft links daneben weiter */}
                         {offen && (
                             <DokumentPositionenListe

@@ -17,11 +17,11 @@ import java.util.*;
 public class MonatsabschlussSammelService {
     private static final Logger log=LoggerFactory.getLogger(MonatsabschlussSammelService.class);
     private final MonatsabschlussBerechtigungService berechtigung;
-    private final MonatsSaldoService service;
+    private final MonatsabschlussService service;
     private final MonatsSaldoRepository repository;
     private final EntityManager em;
     private final TransactionTemplate tx;
-    public MonatsabschlussSammelService(MonatsabschlussBerechtigungService berechtigung,MonatsSaldoService service,MonatsSaldoRepository repository,EntityManager em,PlatformTransactionManager tm) {
+    public MonatsabschlussSammelService(MonatsabschlussBerechtigungService berechtigung,MonatsabschlussService service,MonatsSaldoRepository repository,EntityManager em,PlatformTransactionManager tm) {
         this.berechtigung=berechtigung;this.service=service;this.repository=repository;this.em=em;this.tx=new TransactionTemplate(tm);tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
     public SammelResponse abschliessen(SammelRequest request,Authentication auth) {

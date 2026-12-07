@@ -6,7 +6,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -54,7 +53,6 @@ class MonatsSaldoServiceTest {
     @Mock
     private jakarta.persistence.EntityManager entityManager;
 
-    @InjectMocks
     private MonatsSaldoService monatsSaldoService;
 
     private Mitarbeiter testMitarbeiter;
@@ -64,6 +62,8 @@ class MonatsSaldoServiceTest {
 
     @BeforeEach
     void setUp() {
+        monatsSaldoService = MonatsSaldoTestAufbau.aus(monatsSaldoRepository, zeitbuchungRepository,
+                abwesenheitRepository, korrekturRepository, zeitkontoService, tagesSollService, entityManager).saldoService();
 
 
         testMitarbeiter = new Mitarbeiter();
@@ -893,6 +893,64 @@ class MonatsSaldoServiceTest {
             // Bestätigen dass kein neuer Mitarbeiter gesucht wurde (bestehender Eintrag wird aktualisiert)
             verify(mitarbeiterRepository, never()).findById(anyLong());
             assertTrue(result.getGueltig());
+        }
+    }
+
+    /**
+     * Festgeschriebene Monate (Monatsabschluss) rechnet der Cache nie neu und überschreibt sie nie.
+     * Aus MonatsabschlussServiceTest hierher verschoben, seit Abschluss und Cache getrennte Klassen sind (#453).
+     */
+    @Nested
+    class FestgeschriebeneMonate {
+
+        private final YearMonth ym = YearMonth.now().minusMonths(1);
+
+        private MonatsSaldo festgeschrieben(int jahr, int monat) {
+            MonatsSaldo s = new MonatsSaldo();
+            s.setMitarbeiter(testMitarbeiter);
+            s.setJahr(jahr);
+            s.setMonat(monat);
+            s.setIstStunden(new BigDecimal("123.45"));
+            s.setFestgeschrieben(true);
+            s.setGueltig(false);
+            when(monatsSaldoRepository.findGesperrt(MITARBEITER_ID, jahr, monat)).thenReturn(Optional.of(s));
+            return s;
+        }
+
+        @Test
+        void festgeschriebenGewinntVorLiveWeicheUndGueltig() {
+            for (YearMonth monat : List.of(ym, YearMonth.now(), YearMonth.now().plusMonths(1))) {
+                MonatsSaldo s = festgeschrieben(monat.getYear(), monat.getMonthValue());
+                assertSame(s, monatsSaldoService.getOrBerechne(MITARBEITER_ID, monat.getYear(), monat.getMonthValue()));
+            }
+            verifyNoInteractions(zeitkontoService, zeitbuchungRepository);
+        }
+
+        @Test
+        void direkterCacheWriteKannFestgeschriebenNichtUeberschreiben() {
+            MonatsSaldo s = festgeschrieben(ym.getYear(), ym.getMonthValue());
+            assertSame(s, monatsSaldoService.saveMonatsSaldoCache(MITARBEITER_ID, ym.getYear(), ym.getMonthValue(),
+                    new MonatsSaldo()));
+            assertEquals(0, s.getIstStunden().compareTo(new BigDecimal("123.45")));
+            verify(monatsSaldoRepository, never()).save(any());
+            var order = inOrder(entityManager, monatsSaldoRepository);
+            order.verify(entityManager).find(Mitarbeiter.class, MITARBEITER_ID,
+                    jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+            order.verify(monatsSaldoRepository).findGesperrt(MITARBEITER_ID, ym.getYear(), ym.getMonthValue());
+            order.verify(entityManager).refresh(s, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        }
+
+        @Test
+        void normalerCacheErzeugtKeinenAbschluss() {
+            when(zeitkontoService.berechneSollstundenFuerMonat(MITARBEITER_ID, ym.getYear(), ym.getMonthValue()))
+                    .thenReturn(BigDecimal.TEN);
+            when(tagesSollService.feiertagsGutschriftSumme(eq(MITARBEITER_ID), any(), any())).thenReturn(BigDecimal.ZERO);
+            when(monatsSaldoRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+            MonatsSaldo s = monatsSaldoService.getOrBerechne(MITARBEITER_ID, ym.getYear(), ym.getMonthValue());
+
+            assertFalse(s.getFestgeschrieben());
+            assertNull(s.getFestgeschriebenAm());
         }
     }
 }

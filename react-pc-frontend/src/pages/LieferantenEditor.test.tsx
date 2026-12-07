@@ -371,6 +371,17 @@ describe('LieferantenEditor – Reiter in der Adresszeile', () => {
         expect(screen.getByRole('tab', { selected: true })).toHaveTextContent(/Notizen/);
     });
 
+    it('nimmt einen verlinkten Anruf beim Wechsel in einen anderen Reiter aus der Adresszeile', async () => {
+        const user = userEvent.setup();
+        renderMitAdresse(['/lieferanten?lieferantId=7&tab=emails&anruf=90']);
+
+        await screen.findByRole('tab', { selected: true });
+        await user.click(screen.getByRole('tab', { name: /Notizen/ }));
+
+        await waitFor(() => expect(screen.getByTestId('adresse')).toHaveTextContent('tab=notizen'));
+        expect(screen.getByTestId('adresse')).not.toHaveTextContent('anruf=');
+    });
+
     it('schließt die Detailansicht, wenn der Browser-Zurück-Knopf die Kennung entfernt', async () => {
         const user = userEvent.setup();
         // Zustand wie nach einem Klick aus der Liste heraus: Liste im Rücken,

@@ -3,7 +3,7 @@ package org.example.kalkulationsprogramm.service.zeitbericht;
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.ZeitkontoKorrektur;
 import org.example.kalkulationsprogramm.repository.ZeitkontoKorrekturRepository;
-import org.example.kalkulationsprogramm.service.MonatsSaldoService;
+import org.example.kalkulationsprogramm.service.GesamtsaldoRechner;
 import org.example.kalkulationsprogramm.service.zeitbericht.MitarbeiterBerichtDaten.Korrektur;
 import org.springframework.stereotype.Component;
 
@@ -16,19 +16,19 @@ import static org.example.kalkulationsprogramm.service.zeitbericht.BerichtStunde
 
 /**
  * Lädt, was der Mitarbeiter-Bericht neben den Tagen für Stundenkonto und Urlaub braucht: den Stand des
- * Stundenkontos am Vortag des Zeitraums (gleiche Rechnung wie in der Zeiterfassung, {@link MonatsSaldoService})
+ * Stundenkontos am Vortag des Zeitraums (gleiche Rechnung wie in der Zeiterfassung, {@link GesamtsaldoRechner})
  * und die nicht stornierten Zeitkonto-Korrekturen.
  */
 @Component
 @RequiredArgsConstructor
 public class MitarbeiterBerichtStundenkonto {
 
-    private final MonatsSaldoService monatsSaldoService;
+    private final GesamtsaldoRechner gesamtsaldoRechner;
     private final ZeitkontoKorrekturRepository korrekturRepository;
 
     /** Plus-/Minusstunden seit Eintritt bis zum Vortag von {@code von}, auf Hundertstel. */
     public BigDecimal standVorher(Long mitarbeiterId, LocalDate von) {
-        return hundertstel(monatsSaldoService.berechneGesamtsaldo(mitarbeiterId, von.minusDays(1)));
+        return hundertstel(gesamtsaldoRechner.berechneGesamtsaldo(mitarbeiterId, von.minusDays(1)));
     }
 
     /** Nicht stornierte Korrekturen (Stunden und Urlaub) im Zeitraum, nach Datum sortiert. */

@@ -37,6 +37,8 @@ class AbwesenheitServiceTest {
     @Mock
     private MonatsSaldoService monatsSaldoService;
     @Mock
+    private GesamtsaldoRechner gesamtsaldoRechner;
+    @Mock
     private ZeitbuchungRepository zeitbuchungRepository;
     @Mock
     private TagesSollService tagesSollService;
@@ -249,7 +251,7 @@ class AbwesenheitServiceTest {
         TagesSollService realesSoll = new TagesSollService(feiertagService,
                 mock(LangzeitkrankmeldungPhaseRepository.class), versionRepository);
         AbwesenheitService service = new AbwesenheitService(abwesenheitRepository, mitarbeiterRepository,
-                zeitkontoService, feiertagService, monatsSaldoService, zeitbuchungRepository, realesSoll);
+                zeitkontoService, feiertagService, monatsSaldoService, gesamtsaldoRechner, zeitbuchungRepository, realesSoll);
         when(mitarbeiterRepository.findById(MITARBEITER_ID)).thenReturn(Optional.of(testMitarbeiter));
         when(zeitkontoService.versionAm(MITARBEITER_ID, MONTAG)).thenReturn(Optional.of(testZeitkonto));
         when(abwesenheitRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -327,14 +329,14 @@ class AbwesenheitServiceTest {
         when(monatsSaldoService.isMonatFestgeschrieben(any(), anyInt(), anyInt())).thenReturn(false);
         when(zeitkontoService.versionAm(MITARBEITER_ID, MONTAG)).thenReturn(Optional.of(testZeitkonto));
         when(tagesSollService.arbeitsSoll(MITARBEITER_ID, MONTAG)).thenReturn(new BigDecimal("8.00"));
-        when(monatsSaldoService.berechneGesamtsaldo(eq(MITARBEITER_ID), any())).thenReturn(new BigDecimal("10.00"));
+        when(gesamtsaldoRechner.berechneGesamtsaldo(eq(MITARBEITER_ID), any())).thenReturn(new BigDecimal("10.00"));
         when(abwesenheitRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         Abwesenheit gespeichert = abwesenheitService.bucheAbwesenheit(MITARBEITER_ID, MONTAG, AbwesenheitsTyp.ZEITAUSGLEICH, false);
 
         assertNotNull(gespeichert);
         assertEquals(new BigDecimal("8.00"), gespeichert.getStunden());
-        verify(monatsSaldoService).berechneGesamtsaldo(eq(MITARBEITER_ID), any());
+        verify(gesamtsaldoRechner).berechneGesamtsaldo(eq(MITARBEITER_ID), any());
     }
 
     @Test
@@ -343,7 +345,7 @@ class AbwesenheitServiceTest {
         when(monatsSaldoService.isMonatFestgeschrieben(any(), anyInt(), anyInt())).thenReturn(false);
         when(zeitkontoService.versionAm(MITARBEITER_ID, MONTAG)).thenReturn(Optional.of(testZeitkonto));
         when(tagesSollService.arbeitsSoll(MITARBEITER_ID, MONTAG)).thenReturn(new BigDecimal("8.00"));
-        when(monatsSaldoService.berechneGesamtsaldo(eq(MITARBEITER_ID), any())).thenReturn(new BigDecimal("5.00"));
+        when(gesamtsaldoRechner.berechneGesamtsaldo(eq(MITARBEITER_ID), any())).thenReturn(new BigDecimal("5.00"));
 
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> abwesenheitService.bucheAbwesenheit(MITARBEITER_ID, MONTAG, AbwesenheitsTyp.ZEITAUSGLEICH, false));
@@ -360,7 +362,7 @@ class AbwesenheitServiceTest {
         when(monatsSaldoService.isMonatFestgeschrieben(any(), anyInt(), anyInt())).thenReturn(false);
         when(zeitkontoService.versionAm(MITARBEITER_ID, MONTAG)).thenReturn(Optional.of(testZeitkonto));
         when(tagesSollService.arbeitsSoll(MITARBEITER_ID, MONTAG)).thenReturn(new BigDecimal("8.00"));
-        when(monatsSaldoService.berechneGesamtsaldo(eq(MITARBEITER_ID), any())).thenReturn(new BigDecimal("10.00"));
+        when(gesamtsaldoRechner.berechneGesamtsaldo(eq(MITARBEITER_ID), any())).thenReturn(new BigDecimal("10.00"));
         when(abwesenheitRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         Abwesenheit gespeichert = abwesenheitService.bucheAbwesenheit(MITARBEITER_ID, MONTAG, AbwesenheitsTyp.ZEITAUSGLEICH, false, new BigDecimal("2.5"));

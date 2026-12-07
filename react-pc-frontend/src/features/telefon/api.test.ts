@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ladeAnrufe, ladeSprachnachrichten } from './api';
+import { ladeAnruf, ladeAnrufe, ladeSprachnachricht, ladeSprachnachrichten } from './api';
 import { anruf, antwort, nachricht, seitenAntwort, stubbeFetch } from './telefonTestdaten';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -44,5 +44,24 @@ describe('ladeAnrufe', () => {
         expect(p.get('seite')).toBe('1');
         expect(p.get('groesse')).toBe('50');
         expect(p.has('nurOffen')).toBe(false);
+    });
+});
+
+describe('ladeAnruf und ladeSprachnachricht', () => {
+    it('holen genau einen Eintrag über seine ID', async () => {
+        const fetchMock = stubbeFetch((url) => {
+            if (url.pathname === '/api/telefon/anrufe/90') return antwort(anruf({ id: 90 }));
+            if (url.pathname === '/api/telefon/sprachnachrichten/91') return antwort(nachricht({ id: 91 }));
+            return undefined;
+        });
+        expect((await ladeAnruf(90)).id).toBe(90);
+        expect((await ladeSprachnachricht(91)).id).toBe(91);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('geben die Meldung des Servers weiter, wenn es den Eintrag nicht gibt', async () => {
+        stubbeFetch((url) => antwort({ message: url.pathname.includes('anrufe') ? 'Der Anruf wurde nicht gefunden.' : 'Die Nachricht wurde nicht gefunden.' }, 404));
+        await expect(ladeAnruf(5)).rejects.toThrow('Der Anruf wurde nicht gefunden.');
+        await expect(ladeSprachnachricht(5)).rejects.toThrow('Die Nachricht wurde nicht gefunden.');
     });
 });

@@ -24,6 +24,7 @@ public class AbwesenheitService {
     private final ZeitkontoService zeitkontoService;
     private final FeiertagService feiertagService;
     private final MonatsSaldoService monatsSaldoService;
+    private final GesamtsaldoRechner gesamtsaldoRechner;
     private final ZeitbuchungRepository zeitbuchungRepository;
     private final TagesSollService tagesSollService;
 
@@ -174,7 +175,7 @@ public class AbwesenheitService {
      * Positiv = Überstunden, Negativ = Fehlstunden.
      */
     private BigDecimal berechneAktuellenSaldo(Long mitarbeiterId) {
-        return monatsSaldoService.berechneGesamtsaldo(mitarbeiterId, LocalDate.now());
+        return gesamtsaldoRechner.berechneGesamtsaldo(mitarbeiterId, LocalDate.now());
     }
 
     /**

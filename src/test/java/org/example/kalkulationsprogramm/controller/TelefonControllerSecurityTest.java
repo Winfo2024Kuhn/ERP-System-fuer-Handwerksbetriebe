@@ -316,6 +316,51 @@ class TelefonControllerSecurityTest {
     }
 
     @Test
+    @DisplayName("Einzelabruf (Link aus der Glocke): ohne Anmeldung 401, ohne Recht 403, nichts wird geladen")
+    void einzelabrufRechte() throws Exception {
+        mvc.perform(get("/api/telefon/anrufe/1")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/telefon/sprachnachrichten/3")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/telefon/anrufe/1").with(ohneRecht())).andExpect(status().isForbidden());
+        mvc.perform(get("/api/telefon/sprachnachrichten/3").with(ohneRecht())).andExpect(status().isForbidden());
+        verifyNoInteractions(telefonService);
+    }
+
+    @Test
+    @DisplayName("Einzelabruf mit Recht: Anruf und Nachricht wie in der Liste, unbekannte/ungültige IDs 404, Text 400")
+    void einzelabruf() throws Exception {
+        when(telefonService.anrufEinzeln(1L)).thenReturn(anruf());
+        when(telefonService.sprachnachrichtEinzeln(3L)).thenReturn(nachricht());
+        mvc.perform(get("/api/telefon/anrufe/1").with(mitRecht()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.art").value("VERPASST"))
+                .andExpect(jsonPath("$.kontakt.name").value("Mustermann GmbH"));
+        mvc.perform(get("/api/telefon/sprachnachrichten/3").with(mitRecht()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(3))
+                .andExpect(jsonPath("$.dauerSekunden").value(42));
+
+        for (long id : new long[] {0L, -1L, Long.MAX_VALUE}) {
+            when(telefonService.anrufEinzeln(id)).thenThrow(new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "Der Anruf wurde nicht gefunden."));
+            when(telefonService.sprachnachrichtEinzeln(id)).thenThrow(new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "Die Nachricht wurde nicht gefunden."));
+            mvc.perform(get("/api/telefon/anrufe/" + id).with(mitRecht()))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.message").value("Der Anruf wurde nicht gefunden."));
+            mvc.perform(get("/api/telefon/sprachnachrichten/" + id).with(mitRecht()))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.message").value("Die Nachricht wurde nicht gefunden."));
+        }
+        mvc.perform(get("/api/telefon/anrufe/abc").with(mitRecht())).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/telefon/anrufe/{id}", "'; DROP TABLE telefon_anruf; --").with(mitRecht()))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/telefon/sprachnachrichten/{id}", "<script>alert(1)</script>").with(mitRecht()))
+                .andExpect(status().is4xxClientError());
+        verify(telefonService, never()).anrufEinzeln(isNull());
+    }
+
+    @Test
     @DisplayName("Mit Recht: nurOffen liefert die offenen verpassten Anrufe aus der Glocke")
     void offeneVerpasste() throws Exception {
         when(telefonService.offeneVerpassteAnrufe(0, 50)).thenReturn(seite(anruf()));
