@@ -21,8 +21,12 @@ import org.example.kalkulationsprogramm.util.suche.EmailSuchNormalisierung;
  * passen (ganzer Vorname oder Kürzel aus 1–2 Buchstaben wie „M.“) oder Anreden sind; „Anna Mustermann“
  * ist also nie „Max Mustermann“, und „Max Mustermann“ nie „Maximilian Mustermann“.
  * Mehrdeutig heißt kein Treffer: Lieber ordnet der Nutzer selbst zu als falsch.</p>
+ *
+ * <p>Genutzt von beiden Wegen, auf denen Sammel-PDFs zugeordnet werden: „Sammel-PDF zuordnen“ von Hand
+ * ({@link LohnSammelVorschlag}) und der automatische Import aus Steuerberater-Mails
+ * ({@code SteuerberaterLohnabrechnungAblage}). So gilt überall dieselbe Regel.</p>
  */
-final class LohnNamensAbgleich {
+public final class LohnNamensAbgleich {
 
     /** Längere Namen sind keine Namen; schützt vor riesigen KI-Antworten. */
     static final int MAX_LAENGE = 200;
@@ -34,7 +38,11 @@ final class LohnNamensAbgleich {
     private LohnNamensAbgleich() {
     }
 
-    static Optional<Mitarbeiter> finde(String name, List<Mitarbeiter> aktive) {
+    /**
+     * Der eine passende Mitarbeiter aus {@code aktive}, sonst leer (kein Name, länger als
+     * {@value #MAX_LAENGE} Zeichen, kein Treffer oder mehrdeutig).
+     */
+    public static Optional<Mitarbeiter> finde(String name, List<Mitarbeiter> aktive) {
         if (name == null || name.isBlank() || name.length() > MAX_LAENGE) {
             return Optional.empty();
         }

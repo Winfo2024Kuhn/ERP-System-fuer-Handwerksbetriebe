@@ -10,6 +10,7 @@ import org.example.kalkulationsprogramm.repository.LohnabrechnungRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungDateiablage;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungFassungen;
+import org.example.kalkulationsprogramm.service.lohn.LohnNamensAbgleich;
 import org.example.kalkulationsprogramm.service.lohn.PdfSeitenAuswahl;
 import org.example.kalkulationsprogramm.util.KiGeldbetrag;
 import org.springframework.stereotype.Service;
@@ -18,11 +19,13 @@ import tools.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * Legt Lohnabrechnungen aus Steuerberater-PDFs ab: Sammel-PDF nach den Seitenbereichen
  * der KI aufteilen, jede Teil-PDF dem passenden Mitarbeiter zuweisen und speichern.
+ * Den Namen je Abschnitt ordnet {@link LohnNamensAbgleich} einem aktiven Mitarbeiter zu – dieselbe
+ * strenge Regel wie beim Zuordnen von Hand; mehrdeutige oder unpassende Namen bleiben liegen.
+ * Nur der Rückfall ohne KI-Antwort sucht den Nachnamen im Dateinamen.
  * Korrektur-Läufe für denselben Monat aktualisieren den bestehenden Eintrag; der bisherige Stand (auch
  * eine von Hand korrigierte Abrechnung) wird vorher über {@link LohnabrechnungFassungen} als Fassung
  * gesichert, in derselben Transaktion. Keine Datei wird gelöscht.
@@ -54,7 +57,8 @@ public class SteuerberaterLohnabrechnungAblage {
 
     /**
      * Splittet die Sammel-PDF anhand der KI-Seitenbereiche und legt pro Mitarbeiter eine
-     * Lohnabrechnung an. Abrechnungen ohne erkennbaren Mitarbeiter werden übersprungen.
+     * Lohnabrechnung an. Abrechnungen ohne eindeutig erkennbaren Mitarbeiter (Name fehlt, passt zu
+     * niemandem oder zu mehreren) werden übersprungen.
      *
      * @param abrechnungen Array {@code abrechnungen} aus der KI-Antwort
      * @param aiResponse   rohe KI-Antwort, wird an der Lohnabrechnung gespeichert
@@ -72,8 +76,9 @@ public class SteuerberaterLohnabrechnungAblage {
                 Mitarbeiter mitarbeiter = mitarbeiterName != null ? findMitarbeiterByName(mitarbeiterName) : null;
                 if (mitarbeiter == null) {
                     nichtZugeordnet++;
-                    log.warn("[Steuerberater] Kein Mitarbeiter gefunden für Abrechnung '{}' in {} – Segment übersprungen",
-                            mitarbeiterName, quelle.originalDateiname());
+                    // Kein Name im Log (Personendaten); zuordnen kann der Nutzer über „Sammel-PDF zuordnen“.
+                    log.warn("[Steuerberater] Kein Mitarbeiter gefunden für Abrechnung Nr. {} in {} – Segment übersprungen",
+                            erstellt + nichtZugeordnet, quelle.originalDateiname());
                     continue;
                 }
 
@@ -165,31 +170,11 @@ public class SteuerberaterLohnabrechnungAblage {
     }
 
     /**
-     * Findet Mitarbeiter anhand des von der KI extrahierten Namens.
-     * Erst Vor- und Nachname, dann eindeutiger Nachname-Match.
+     * Ordnet den von der KI gelesenen Namen einem aktiven Mitarbeiter zu – über denselben strengen
+     * {@link LohnNamensAbgleich} wie „Sammel-PDF zuordnen“ von Hand. Mehrdeutig oder unpassend: {@code null}.
      */
     private Mitarbeiter findMitarbeiterByName(String name) {
-        String cleanName = name.toLowerCase();
-        List<Mitarbeiter> aktive = mitarbeiterRepository.findAktiveMenschen();
-
-        for (Mitarbeiter m : aktive) {
-            if (cleanName.contains(m.getNachname().toLowerCase())
-                    && cleanName.contains(m.getVorname().toLowerCase())) {
-                return m;
-            }
-        }
-
-        // Nachname allein reicht, wenn er eindeutig ist (KI kürzt Vornamen manchmal ab)
-        Mitarbeiter einziger = null;
-        for (Mitarbeiter m : aktive) {
-            if (cleanName.contains(m.getNachname().toLowerCase())) {
-                if (einziger != null) {
-                    return null; // mehrdeutig
-                }
-                einziger = m;
-            }
-        }
-        return einziger;
+        return LohnNamensAbgleich.finde(name, mitarbeiterRepository.findAktiveMenschen()).orElse(null);
     }
 
     /**

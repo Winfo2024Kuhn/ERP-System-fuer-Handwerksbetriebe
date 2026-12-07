@@ -1489,7 +1489,7 @@ Lesen dürfen alle Angemeldeten (der Mitarbeiter-Editor braucht die Listen), anl
 
 Lohnabrechnungen, die vom Steuerberater kommen oder von Hand nachgetragen werden.
 
-Alle Endpunkte nur für Admins und die Geschäftsführung (Lohndaten; sonst 401 bzw. 403). Geschäftsführung = der angemeldete Benutzer ist einem aktiven Mitarbeiter mit Haken „Geschäftsführer“ zugeordnet (`LohnZugriff`). Ausnahme: `GET /berechtigung` für jeden Angemeldeten. Abgelegt werden die Abrechnungen sonst serverseitig aus Steuerberater-Mails.
+Alle Endpunkte nur für Admins und die Geschäftsführung (Lohndaten; sonst 401 bzw. 403). Geschäftsführung = der angemeldete Benutzer ist einem aktiven Mitarbeiter mit Haken „Geschäftsführer“ zugeordnet (`LohnZugriff`). Ausnahme: `GET /berechtigung` für jeden Angemeldeten. Abgelegt werden die Abrechnungen sonst serverseitig aus Steuerberater-Mails: Die KI liest je Abschnitt der Sammel-PDF einen Namen, und `LohnNamensAbgleich` ordnet ihn einem aktiven Mitarbeiter zu – dieselbe Regel wie bei `POST /sammel/vorschlag` (siehe dort). Passt der Name zu niemandem oder zu mehreren, wird der Abschnitt nicht abgelegt. Nur wenn die KI gar keine brauchbare Antwort liefert, wird die ganze PDF über den Nachnamen im Dateinamen zugeordnet.
 
 `LohnabrechnungDto` enthält `hatPdf` (`false` bei von Hand nachgetragenem Lohn ohne PDF; dann ist `downloadUrl` `null` und `/{id}/download` antwortet 404) und `status` (`VON_HAND` für von Hand nachgetragen, sonst `IMPORTIERT`, `ANALYSIERT` …) und `anzahlFassungen` (wie oft die Abrechnung schon geändert wurde, siehe `GET /{id}/fassungen`).
 

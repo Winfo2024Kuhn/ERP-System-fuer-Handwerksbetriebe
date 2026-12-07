@@ -140,7 +140,10 @@ await fetch('/api/emails/scan-inquiries',{method:'POST',headers:{'X-XSRF-TOKEN':
 BWAs (Dateiname mit „bwa“, „summen“, „salden“, „vorjahresvergleich“ …) werden dabei auf dem
 eigenen Server gelesen; an eine KI gehen sie nur, wenn unter Einstellungen → KI-Funktionen
 „Steuerberater-Auswertungen (BWA) auslesen“ eingeschaltet ist. Andere PDFs vom Steuerberater
-(z. B. Lohnabrechnungen) ordnet weiterhin die KI ein.
+(z. B. Lohnabrechnungen) ordnet weiterhin die KI ein. Bei Lohnabrechnungen liest sie je Abschnitt
+einen Namen; zugeordnet wird er wie bei „Sammel-PDF zuordnen“ über `LohnNamensAbgleich` (ganze Wörter,
+Umlaut-Schreibweisen egal, mehrdeutig = keine Zuordnung). Nicht zugeordnete Abschnitte bleiben liegen
+und lassen sich über „Sammel-PDF zuordnen“ von Hand ablegen.
 ```js
 await fetch('/api/emails/scan-steuerberater',{method:'POST',headers:{'X-XSRF-TOKEN':document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1]}}).then(r=>r.json())
 ```
