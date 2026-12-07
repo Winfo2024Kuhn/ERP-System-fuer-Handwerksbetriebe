@@ -66,4 +66,6 @@ In der Kundenansicht Reiter „Notizen“ → „Neue Notiz“, Text eingeben, �
 
 Wer das Recht „Anrufe & Anrufbeantworter“ hat (vergibt ein Admin je Abteilung unter **Einstellungen → Abteilungen & Rechte**), sieht in der Kundenansicht den Reiter „Anrufe“: angenommene, verpasste und ausgehende Anrufe sowie Nachrichten auf dem Anrufbeantworter, die sich direkt abspielen lassen, die neuesten zuerst. Angezeigt werden zuerst 50 Anrufe und 50 Nachrichten, „Mehr laden“ holt die nächsten (darunter steht z. B. „50 von 140 Anrufen“). Über „…“ lässt sich ein Anruf einem anderen Kontakt zuordnen.
 
+Ein Link der Form `/kunden?kundeId=7&anruf=90` (z. B. per E-Mail an einen Kollegen geschickt) öffnet die Kundenansicht gleich im Reiter „Anrufe“ und hinterlegt diesen Anruf rosa. Ist er älter und steht nicht unter den ersten 50, holt das Programm ihn dazu und zeigt ihn ganz oben. Gehört der Anruf inzwischen zu einem anderen Kontakt, zeigt der Reiter einfach die Anrufe dieses Kunden. Wechselt man den Reiter, fällt die Hervorhebung weg. Die Glocke selbst führt weiterhin in die Anrufliste unter **Kommunikation → Anrufe**.
+
 Nummern, die beim Zuordnen eines Anrufs gemerkt wurden, stehen bei den Kontaktdaten unter „Weitere Rufnummern“. Entfernen darf sie nur, wer das Telefon-Recht hat.

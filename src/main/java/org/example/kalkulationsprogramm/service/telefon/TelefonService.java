@@ -24,6 +24,8 @@ import org.example.kalkulationsprogramm.util.SeitenAnfrage;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -123,6 +125,25 @@ public class TelefonService {
                 tag == null ? null : tag.plusDays(1).atStartOfDay(), seitenAnfrage);
         RufnummernZuordnungService.Verzeichnis verzeichnis = zuordnung.verzeichnis();
         return Seite.aus(treffer, s -> toDto(s, verzeichnis));
+    }
+
+    /**
+     * Ein einzelner Anruf, genauso abgebildet wie in der Liste – für den Link aus der Glocke,
+     * wenn der Eintrag nicht auf der geladenen Seite steht. Unbekannte ID → 404.
+     */
+    @Transactional(readOnly = true)
+    public TelefonAnrufDto anrufEinzeln(Long id) {
+        return anrufRepository.findById(id)
+                .map(this::einzelnerAnruf)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Der Anruf wurde nicht gefunden."));
+    }
+
+    /** Eine einzelne Sprachnachricht, genauso abgebildet wie in der Liste. Unbekannte ID → 404. */
+    @Transactional(readOnly = true)
+    public SprachnachrichtDto sprachnachrichtEinzeln(Long id) {
+        return nachrichtRepository.findById(id)
+                .map(s -> toDto(s, zuordnung.verzeichnis()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Die Nachricht wurde nicht gefunden."));
     }
 
     @Transactional(readOnly = true)

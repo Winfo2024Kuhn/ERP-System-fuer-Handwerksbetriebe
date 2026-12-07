@@ -12,6 +12,8 @@ import { getConfig } from './dokumentTypConfig';
 import { alsLinienDokument, kettenVerbindungen } from './dokumentGruppen';
 import { AusgeblendetBadge, AusgeblendetInfo } from './Ausgeblendet';
 import { ZuordnungsAnzeige } from './ZuordnungsAnzeige';
+import { ERechnungHinweis } from './ERechnungHinweis';
+import { erechnungArt } from './erechnungRegeln';
 
 interface Props {
     kette: LieferantDokumentenKette;
@@ -87,6 +89,19 @@ export function DokumentenKette({ kette, onBearbeiten, onNavigate, onDokumentHin
                                 </span>
                             )}
                         </span>
+                    );
+                }}
+                zeilenFuss={linie => {
+                    // Ohne E-Rechnung keine leere Zeile unter dem Beleg
+                    const dok = nachId.get(linie.id);
+                    if (!dok || !erechnungArt(dok)) return null;
+                    return (
+                        <ERechnungHinweis
+                            originalXmlUrl={dok.originalXmlUrl}
+                            lesefassung={dok.lesefassung}
+                            dateiname={dok.originalDateiname}
+                            belegName={`${getConfig(dok.typ).label} ${dok.geschaeftsdaten?.dokumentNummer || dok.id}`}
+                        />
                     );
                 }}
                 suchbegriff={suchbegriff}

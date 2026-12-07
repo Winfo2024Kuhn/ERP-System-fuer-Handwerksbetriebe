@@ -29,7 +29,7 @@ class MonatsabschlussSecurityTest {
     @Autowired MockMvc mvc;
     @MockitoBean FrontendUserDetailsService frontendUserDetailsService;
     @MockitoBean FrontendUserProfileRepository profiles;
-    @MockitoBean MonatsSaldoService saldo;
+    @MockitoBean MonatsabschlussService saldo;
     @MockitoBean AbteilungRepository abteilungen;
     @MockitoBean AbteilungDokumentBerechtigungRepository dokumentRechte;
     static final String BASE = "/api/zeitverwaltung/monatsabschluesse";

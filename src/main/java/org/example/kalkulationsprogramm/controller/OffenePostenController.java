@@ -25,6 +25,7 @@ import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRe
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
+import org.example.kalkulationsprogramm.service.erechnung.ERechnungLinks;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.example.kalkulationsprogramm.service.DateiSpeicherService;
 import org.example.kalkulationsprogramm.service.FrontendUserProfileService;
@@ -475,6 +476,8 @@ public class OffenePostenController {
         if (gd.getDokument() != null) {
             dto.dokumentId = gd.getDokument().getId();
             dto.dateiname = gd.getDokument().getEffektiverDateiname();
+            dto.originalXmlUrl = ERechnungLinks.originalXmlUrl(gd.getDokument());
+            dto.lesefassung = gd.getDokument().isLesefassung();
 
             if (gd.getDokument().getLieferant() != null) {
                 dto.lieferantId = gd.getDokument().getLieferant().getId();
@@ -529,6 +532,13 @@ public class OffenePostenController {
         public String zahlungsart;
         public String dateiname;
         public String pdfUrl;
+        /**
+         * Download der Original-XML einer E-Rechnung (wie {@code LieferantDokumentDto.Response}) –
+         * {@code null}, wenn zum Beleg keine XML gespeichert ist.
+         */
+        public String originalXmlUrl;
+        /** {@code true}: Das angezeigte PDF hat das Programm aus der XML erzeugt (Lesefassung). */
+        public boolean lesefassung;
         public boolean ueberfaellig;
         public boolean genehmigt;
         public boolean darfGenehmigen; // true wenn Abteilung das Flag darfRechnungenGenehmigen hat

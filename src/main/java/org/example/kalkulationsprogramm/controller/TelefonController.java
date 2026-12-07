@@ -112,6 +112,13 @@ public class TelefonController {
         return telefonService.anrufe(art, nurUnbekannt, suche, tag, kontaktart, kundeId, lieferantId, seite, groesse);
     }
 
+    /** Ein Anruf wie in der Liste – für {@code ?anruf=<id>} aus der Glocke, wenn er nicht auf der ersten Seite steht. */
+    @GetMapping("/anrufe/{id}")
+    public TelefonAnrufDto anruf(@PathVariable Long id, Authentication authentication) {
+        berechtigung.verlange(authentication);
+        return telefonService.anrufEinzeln(id);
+    }
+
     /**
      * Anruf von Hand zuordnen. Mit Steuerberater + Ansprechpartner + „Nummer merken"
      * füllt das ein leeres Telefonfeld des Ansprechpartners (bewusste, eng begrenzte
@@ -142,6 +149,13 @@ public class TelefonController {
                                                        Authentication authentication) {
         berechtigung.verlange(authentication);
         return telefonService.sprachnachrichten(nurNeue, anrufbeantworter, tag, kundeId, lieferantId, seite, groesse);
+    }
+
+    /** Eine Sprachnachricht wie in der Liste – für {@code ?nachricht=<id>} aus der Glocke. */
+    @GetMapping("/sprachnachrichten/{id}")
+    public SprachnachrichtDto sprachnachricht(@PathVariable Long id, Authentication authentication) {
+        berechtigung.verlange(authentication);
+        return telefonService.sprachnachrichtEinzeln(id);
     }
 
     @GetMapping("/sprachnachrichten/anzahl-neu")

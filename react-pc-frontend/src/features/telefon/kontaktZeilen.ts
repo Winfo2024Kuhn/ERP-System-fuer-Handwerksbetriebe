@@ -41,3 +41,20 @@ export function kontaktZeilen(anrufe: TelefonAnruf[], nachrichten: Sprachnachric
         .forEach((nachricht) => zeilen.push({ art: 'nachricht', zeitpunkt: nachricht.zeitpunkt, nachricht }));
     return zeilen.sort((a, b) => b.zeitpunkt.localeCompare(a.zeitpunkt));
 }
+
+/**
+ * Verlinkten Anruf, der einzeln nachgeladen wurde, an den Anfang der Zeitleiste stellen.
+ * Steht er schon darin (z. B. nach „Mehr laden“), erscheint er nur oben; seine Nachricht
+ * kommt mit, auch wenn sie bisher als eigene Zeile stand. Steht sie nicht in der Zeitleiste,
+ * hängt `geholteNachricht` an (einzeln nachgeladen), sofern es seine Nachricht ist.
+ */
+export function mitAnrufOben(zeilen: KontaktZeile[], anruf: TelefonAnruf | null, geholteNachricht: Sprachnachricht | null = null): KontaktZeile[] {
+    if (!anruf) return zeilen;
+    const gehoertDazu = (z: KontaktZeile) => (z.art === 'anruf'
+        ? z.anruf.id === anruf.id
+        : anruf.sprachnachrichtId !== null && z.nachricht.id === anruf.sprachnachrichtId);
+    const eigene = zeilen.filter(gehoertDazu);
+    const passendGeholt = geholteNachricht && geholteNachricht.id === anruf.sprachnachrichtId ? geholteNachricht : null;
+    const nachricht = eigene.map((z) => z.nachricht).find((n): n is Sprachnachricht => n !== null) ?? passendGeholt;
+    return [{ art: 'anruf', zeitpunkt: anruf.zeitpunkt, anruf, nachricht }, ...zeilen.filter((z) => !gehoertDazu(z))];
+}

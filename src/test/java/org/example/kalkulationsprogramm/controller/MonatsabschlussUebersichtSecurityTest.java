@@ -32,6 +32,7 @@ class MonatsabschlussUebersichtSecurityTest {
     @MockitoBean FrontendUserProfileRepository profiles;
     @MockitoBean MonatsabschlussUebersichtRepository repo;
     @MockitoBean MonatsSaldoService saldo;
+    @MockitoBean MonatsabschlussService abschluss;
     @MockitoBean MonatsSaldoRepository salden;
     @MockitoBean AbwesenheitRepository abwesenheiten;
     @MockitoBean EntityManager em;

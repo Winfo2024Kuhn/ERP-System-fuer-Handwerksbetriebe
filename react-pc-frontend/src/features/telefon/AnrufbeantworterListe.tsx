@@ -3,13 +3,15 @@ import { useSearchParams } from 'react-router-dom';
 import { RefreshCw, Voicemail } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { MehrLadenLeiste } from '../../components/ui/mehr-laden-leiste';
-import { ladeSprachnachrichten, NACHRICHTEN_SEITENGROESSE } from './api';
+import { ladeSprachnachricht, ladeSprachnachrichten, NACHRICHTEN_SEITENGROESSE } from './api';
 import { FilterChips } from './FilterChips';
 import { TagFilter } from './TagFilter';
 import { anrufbeantworterName, tagAnzeige, tagAusAdresse } from './format';
 import { SprachnachrichtEintrag } from './SprachnachrichtEintrag';
 import type { Anrufbeantworter, Sprachnachricht, ZuordnenZiel } from './types';
 import { useTelefonListe } from './useTelefonListe';
+import { useHervorgehobenerEintrag } from './useHervorgehobenerEintrag';
+import { nachrichtAusAdresse } from './anrufLink';
 import { useZuordnen } from './useZuordnen';
 import { scrolleMittigInDenBlick } from '../../lib/scrollInDenBlick';
 
@@ -20,7 +22,8 @@ import { scrolleMittigInDenBlick } from '../../lib/scrollInDenBlick';
  * <p>Ein Chip pro Anrufbeantworter mit dessen Namen aus der FRITZ!Box
  * (z. B. „AB Tag", „AB Nacht"), dazu ein Tagesfilter (`?tag=2026-09-29`).
  * `?nachricht=12` hebt eine Nachricht hervor
- * und scrollt zu ihr – so landet ein Klick in der Glocke oder in der
+ * und scrollt zu ihr (steht sie nicht auf der ersten Seite, wird sie einzeln
+ * geholt und oben gezeigt) – so landet ein Klick in der Glocke oder in der
  * Anrufliste direkt beim Abspieler.</p>
  */
 
@@ -33,7 +36,7 @@ export function AnrufbeantworterListe({ anrufbeantworter, aktualisierung }: Anru
     const [params, setParams] = useSearchParams();
     const abParam = params.get('ab');
     const abFilter = abParam !== null && abParam !== '' && Number.isInteger(Number(abParam)) ? Number(abParam) : null;
-    const hervorgehobenId = Number(params.get('nachricht')) || null;
+    const hervorgehobenId = nachrichtAusAdresse(params);
     const tag = tagAusAdresse(params);
 
     const gescrollt = useRef<number | null>(null);
@@ -45,7 +48,9 @@ export function AnrufbeantworterListe({ anrufbeantworter, aktualisierung }: Anru
         [abFilter, tag],
     );
     const liste = useTelefonListe(JSON.stringify([abFilter, tag]), lader, aktualisierung);
-    const { eintraege: nachrichten, laedt, fehler, ersetze } = liste;
+    const { laedt, fehler } = liste;
+    // Ältere Nachricht aus der Glocke: einzeln holen und oben zeigen.
+    const { eintraege: nachrichten, ersetze } = useHervorgehobenerEintrag(hervorgehobenId, liste, ladeSprachnachricht);
 
     useEffect(() => {
         if (!hervorgehobenId || gescrollt.current === hervorgehobenId) return;

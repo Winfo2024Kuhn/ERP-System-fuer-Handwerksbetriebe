@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 class MonatsabschlussSammelServiceTest {
-    final MonatsSaldoService saldo=mock(MonatsSaldoService.class);final MonatsSaldoRepository repo=mock(MonatsSaldoRepository.class);final EntityManager em=mock(EntityManager.class);final PlatformTransactionManager tm=mock(PlatformTransactionManager.class);final MonatsabschlussBerechtigungService recht=mock(MonatsabschlussBerechtigungService.class);
+    final MonatsabschlussService saldo=mock(MonatsabschlussService.class);final MonatsSaldoRepository repo=mock(MonatsSaldoRepository.class);final EntityManager em=mock(EntityManager.class);final PlatformTransactionManager tm=mock(PlatformTransactionManager.class);final MonatsabschlussBerechtigungService recht=mock(MonatsabschlussBerechtigungService.class);
     final MonatsabschlussSammelService service=new MonatsabschlussSammelService(recht,saldo,repo,em,tm);
     @Test void teilergebnisseMitRollbackUndFortsetzung() {
         when(tm.getTransaction(any())).thenAnswer(i->{assertThat(((TransactionDefinition)i.getArgument(0)).getPropagationBehavior()).isEqualTo(TransactionDefinition.PROPAGATION_REQUIRES_NEW);return mock(TransactionStatus.class);});

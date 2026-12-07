@@ -7,7 +7,6 @@ import org.example.kalkulationsprogramm.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.server.ResponseStatusException;
@@ -33,7 +32,8 @@ class MonatsabschlussSnapshotTest {
     @Mock EntityManager entityManager;
     @Mock MonatsabschlussAuditRepository auditRepository;
     @Mock MonatsabschlussBerechtigungService berechtigungService;
-    @InjectMocks MonatsSaldoService service;
+    MonatsSaldoService saldoService;
+    MonatsabschlussService service;
     final YearMonth monat = YearMonth.now().minusMonths(1);
     final AtomicReference<MonatsSaldo> gespeichert = new AtomicReference<>();
     Mitarbeiter mitarbeiter;
@@ -47,6 +47,11 @@ class MonatsabschlussSnapshotTest {
         when(entityManager.find(Mitarbeiter.class, 1L, LockModeType.PESSIMISTIC_WRITE)).thenReturn(mitarbeiter);
         when(monatsSaldoRepository.findGesperrt(1L, monat.getYear(), monat.getMonthValue()))
                 .thenAnswer(i -> Optional.ofNullable(gespeichert.get()));
+        var aufbau = MonatsSaldoTestAufbau.aus(monatsSaldoRepository, zeitbuchungRepository, abwesenheitRepository,
+                korrekturRepository, zeitkontoService, tagesSollService, entityManager);
+        saldoService = aufbau.saldoService();
+        service = new MonatsabschlussService(saldoService, aufbau.sperre(), monatsSaldoRepository,
+                abwesenheitRepository, mitarbeiterRepository, auditRepository, berechtigungService);
     }
 
     void berechnung(String summe, List<AbwesenheitRepository.StundenNachTypUndPhase> details) {
@@ -124,8 +129,8 @@ class MonatsabschlussSnapshotTest {
         alt.setFestgeschrieben(true);
         alt.setAbwesenheitsStunden(new BigDecimal("8"));
         gespeichert.set(alt);
-        assertThat(service.getOrBerechne(1L, monat.getYear(), monat.getMonthValue())).isSameAs(alt);
-        assertThat(service.saveMonatsSaldoCache(1L, monat.getYear(), monat.getMonthValue(), new MonatsSaldo())).isSameAs(alt);
+        assertThat(saldoService.getOrBerechne(1L, monat.getYear(), monat.getMonthValue())).isSameAs(alt);
+        assertThat(saldoService.saveMonatsSaldoCache(1L, monat.getYear(), monat.getMonthValue(), new MonatsSaldo())).isSameAs(alt);
         assertThat(alt.getUrlaubStunden()).isNull();
         assertThat(alt.getKrankheitStunden()).isNull();
         assertThat(alt.getFortbildungStunden()).isNull();
@@ -139,7 +144,7 @@ class MonatsabschlussSnapshotTest {
         berechnung("8", List.of(detail(AbwesenheitsTyp.URLAUB, null, "8")));
         service.abschliessenOhneVerlauf(1L, monat.getYear(), monat.getMonthValue(), null);
         var saldo = gespeichert.get();
-        service.saveMonatsSaldoCache(1L, monat.getYear(), monat.getMonthValue(), new MonatsSaldo());
+        saldoService.saveMonatsSaldoCache(1L, monat.getYear(), monat.getMonthValue(), new MonatsSaldo());
         assertThat(saldo.getUrlaubStunden()).isEqualByComparingTo("8");
         assertThat(service.oeffnen(1L, monat.getYear(), monat.getMonthValue(), null).festgeschrieben()).isFalse();
         berechnung("3.25", List.of(detail(AbwesenheitsTyp.KRANKHEIT, LangzeitkrankmeldungPhaseTyp.KRANKENGELD, "3.25")));
