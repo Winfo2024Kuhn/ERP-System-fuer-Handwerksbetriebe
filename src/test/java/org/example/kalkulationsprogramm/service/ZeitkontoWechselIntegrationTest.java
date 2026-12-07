@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @DataJpaTest(showSql = false)
 @Import({ZeitkontoWechselService.class, ZeitkontoService.class, MonatsSaldoService.class,
+        MonatsSaldoBerechnung.class, MonatsSaldoSperre.class,
         TagesSollService.class, ZeitkontoWechselIntegrationTest.ValidationConfig.class})
 class ZeitkontoWechselIntegrationTest {
     @Autowired ZeitkontoWechselService wechsel;
@@ -31,7 +32,6 @@ class ZeitkontoWechselIntegrationTest {
     @Autowired AbwesenheitRepository abwesenheiten;
     @Autowired EntityManager em;
     @MockitoBean FeiertagService feiertage;
-    @MockitoBean MonatsabschlussBerechtigungService rechte;
     @TestConfiguration static class ValidationConfig {
         @Bean Validator validator() { return new LocalValidatorFactoryBean(); }
     }

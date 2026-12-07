@@ -43,6 +43,7 @@ import { PageLayout } from '../components/layout/PageLayout';
 import { KundeDuplikatHinweis, type KundeDuplikatTreffer } from '../components/KundeDuplikatHinweis';
 import { KundeDuplikatBestaetigungModal } from '../components/KundeDuplikatBestaetigungModal';
 import { KontaktAnrufeTab } from '../features/telefon/KontaktAnrufeTab';
+import { anrufAusAdresse, ohneAnruf } from '../features/telefon/anrufLink';
 import { WeitereRufnummern } from '../features/telefon/WeitereRufnummern';
 import { useKontaktAnrufAnzahl } from '../features/telefon/useKontaktAnrufAnzahl';
 import { useTelefonBerechtigung } from '../features/telefon/useTelefonBerechtigung';
@@ -267,7 +268,21 @@ const KundenDetailView: React.FC<KundenDetailViewProps> = ({ kunde, onBack, onEd
     // Gesperrt (Datenschutz): nur noch lesen, nichts Neues am Kunden anlegen.
     const gesperrt = kunde.gesperrt === true;
     const initials = kunde.name.slice(0, 2).toUpperCase();
-    const [gewaehlterTab, setActiveTab] = useState<KundeDetailTab>('emails');
+    const [searchParams, setSearchParams] = useSearchParams();
+    // Ein verlinkter Anruf (`/kunden?kundeId=7&anruf=90`) öffnet gleich den Reiter „Anrufe“.
+    const [gewaehlterTab, setGewaehlterTab] = useState<KundeDetailTab>(() => (anrufAusAdresse(searchParams) !== null ? 'anrufe' : 'emails'));
+    // Kommt bei schon offener Akte ein neuer Link mit `anruf` (gleicher oder anderer Kunde), in die Anrufe wechseln.
+    const verlinkterAnruf = anrufAusAdresse(searchParams);
+    const [gesehenerAnruf, setGesehenerAnruf] = useState(verlinkterAnruf);
+    if (gesehenerAnruf !== verlinkterAnruf) {
+        setGesehenerAnruf(verlinkterAnruf);
+        if (verlinkterAnruf !== null) setGewaehlterTab('anrufe');
+    }
+    const setActiveTab = (tab: KundeDetailTab) => {
+        setGewaehlterTab(tab);
+        // Die Hervorhebung gilt nur im Reiter „Anrufe“.
+        if (tab !== 'anrufe' && anrufAusAdresse(searchParams) !== null) setSearchParams(ohneAnruf(searchParams), { replace: true });
+    };
     // Reiter "Anrufe" nur mit dem Abteilungs-Recht "Anrufe & Anrufbeantworter".
     const darfTelefon = useTelefonBerechtigung() === true;
     // Bei gesperrten Kunden sind Anrufe vom Kunden gelöst und Notizen gelöscht --

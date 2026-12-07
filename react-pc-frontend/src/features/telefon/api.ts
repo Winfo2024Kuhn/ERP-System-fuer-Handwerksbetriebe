@@ -131,6 +131,11 @@ export function ladeAnrufe(filter: AnrufFilter, seite: number, groesse: number, 
     return telefonSeite<TelefonAnruf>(url, 'Die Anrufe konnten nicht geladen werden.', signal);
 }
 
+/** Ein einzelner Anruf, z. B. für den Link aus der Glocke, wenn er nicht auf der ersten Seite steht. */
+export function ladeAnruf(id: number, signal?: AbortSignal): Promise<TelefonAnruf> {
+    return holeJson<TelefonAnruf>(`${BASIS}/anrufe/${encodeURIComponent(String(id))}`, 'Der Anruf konnte nicht geladen werden.', { signal });
+}
+
 export interface NachrichtenFilter {
     nurNeue?: boolean;
     anrufbeantworter?: number | null;
@@ -149,6 +154,11 @@ export function ladeSprachnachrichten(filter: NachrichtenFilter, seite: number, 
         lieferantId: filter.lieferantId,
     }, seite, groesse);
     return telefonSeite<Sprachnachricht>(url, 'Die Nachrichten auf dem Anrufbeantworter konnten nicht geladen werden.', signal);
+}
+
+/** Eine einzelne Nachricht, z. B. für den Link aus der Glocke, wenn sie nicht auf der ersten Seite steht. */
+export function ladeSprachnachricht(id: number, signal?: AbortSignal): Promise<Sprachnachricht> {
+    return holeJson<Sprachnachricht>(`${BASIS}/sprachnachrichten/${encodeURIComponent(String(id))}`, 'Die Nachricht konnte nicht geladen werden.', { signal });
 }
 
 export async function ladeAnzahlNeueNachrichten(signal?: AbortSignal): Promise<number> {

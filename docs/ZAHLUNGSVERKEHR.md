@@ -118,6 +118,8 @@ Lieferantenrechnungen (`LieferantGeschaeftsdokument`) verwalten den Zahlungsstat
 | `PUT` | `/api/offene-posten/eingang/{id}/bezahlt` | Eingangsrechnung bezahlt/unbezahlt (mit Skonto-Berechnung) |
 | `PATCH` | `/api/offene-posten/eingang/{id}/genehmigen` | Eingangsrechnung genehmigen (nur mit Recht „Rechnungen genehmigen“) |
 
+Alle vier Eingangs-Endpunkte liefern je Rechnung zusätzlich das E-Rechnungs-Kennzeichen, gleich benannt wie auf der Belegkarte beim Lieferanten (`LieferantDokumentDto.Response`) und in der Rechnungsübersicht: `originalXmlUrl` (Download der Original-XML, `null` ohne E-Rechnung; gebaut nur über `ERechnungLinks`) und `lesefassung` (`true`, wenn das angezeigte PDF aus der XML erzeugt wurde). Die Felder stehen am Beleg selbst und kosten keine weitere Abfrage.
+
 ---
 
 ## 4. Abteilungs-Berechtigungen

@@ -13,7 +13,7 @@ import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
 import org.example.kalkulationsprogramm.repository.ZeitkontoKorrekturRepository;
 import org.example.kalkulationsprogramm.service.FeiertagService;
-import org.example.kalkulationsprogramm.service.MonatsSaldoService;
+import org.example.kalkulationsprogramm.service.GesamtsaldoRechner;
 import org.example.kalkulationsprogramm.service.TagesSollService;
 import org.example.kalkulationsprogramm.service.Urlaubskonto;
 import org.example.kalkulationsprogramm.service.UrlaubskontoService;
@@ -56,7 +56,7 @@ class MitarbeiterBerichtServiceTest {
     @Mock AbwesenheitRepository abwesenheitRepository;
     @Mock FeiertagService feiertagService;
     @Mock TagesSollService tagesSollService;
-    @Mock MonatsSaldoService monatsSaldoService;
+    @Mock GesamtsaldoRechner gesamtsaldoRechner;
     @Mock ZeitkontoKorrekturRepository korrekturRepository;
     @Mock UrlaubskontoService urlaubskontoService;
     MitarbeiterBerichtService service;
@@ -89,7 +89,7 @@ class MitarbeiterBerichtServiceTest {
         when(abwesenheitRepository.findByMitarbeiterIdAndDatumBetween(1L, MO, MI))
                 .thenReturn(List.of(abwesenheit(DI, AbwesenheitsTyp.URLAUB, "8")));
         when(tagesSollService.arbeitsSollJeTag(1L, DI, DI)).thenReturn(Map.of(DI, d("8")));
-        when(monatsSaldoService.berechneGesamtsaldo(1L, MO.minusDays(1))).thenReturn(d("2.5"));
+        when(gesamtsaldoRechner.berechneGesamtsaldo(1L, MO.minusDays(1))).thenReturn(d("2.5"));
         Urlaubskonto konto = new Urlaubskonto(2026, d("30"), d("2"), false, null, d("0"), d("0"), d("10"), d("3"),
                 d("0"), d("19"));
         when(urlaubskontoService.berechne(max, 2026)).thenReturn(konto);
@@ -192,7 +192,7 @@ class MitarbeiterBerichtServiceTest {
         when(zeitbuchungRepository.findByMitarbeiterIdAndStartZeitBetween(any(), any(), any())).thenReturn(List.of(
                 buchung(MO, 7, 0, 16, 57, BuchungsTyp.ARBEIT)));
         when(abwesenheitRepository.findByMitarbeiterIdAndDatumBetween(1L, MO, DI)).thenReturn(List.of());
-        when(monatsSaldoService.berechneGesamtsaldo(1L, MO.minusDays(1))).thenReturn(d("66.254"));
+        when(gesamtsaldoRechner.berechneGesamtsaldo(1L, MO.minusDays(1))).thenReturn(d("66.254"));
         when(korrekturRepository.findByMitarbeiterIdAndDatumBetween(1L, MO, DI)).thenReturn(List.of(
                 korrektur(DI, KorrekturTyp.STUNDEN, "1.5", false, "Musterfahrt"),
                 korrektur(DI, KorrekturTyp.STUNDEN, "100", true, "storniert"),
@@ -257,7 +257,7 @@ class MitarbeiterBerichtServiceTest {
         var bericht = service.erstelle(List.of(1L), MO, MO).daten().get(0);
 
         assertThat(bericht.ohneStundenkonto()).isTrue();
-        verifyNoInteractions(monatsSaldoService);
+        verifyNoInteractions(gesamtsaldoRechner);
     }
 
     @Test
@@ -271,7 +271,7 @@ class MitarbeiterBerichtServiceTest {
         when(tagesSollService.feiertagsGutschriftJeTag(1L, von, gestern)).thenReturn(Map.of());
         when(zeitbuchungRepository.findByMitarbeiterIdAndStartZeitBetween(any(), any(), any())).thenReturn(List.of());
         when(abwesenheitRepository.findByMitarbeiterIdAndDatumBetween(1L, von, gestern)).thenReturn(List.of());
-        when(monatsSaldoService.berechneGesamtsaldo(1L, von.minusDays(1))).thenReturn(d("2"));
+        when(gesamtsaldoRechner.berechneGesamtsaldo(1L, von.minusDays(1))).thenReturn(d("2"));
 
         MitarbeiterBerichte ergebnis = service.erstelle(List.of(1L), von, LocalDate.of(2026, 12, 31));
 
@@ -303,7 +303,7 @@ class MitarbeiterBerichtServiceTest {
         service.erstelle(List.of(1L), von, LocalDate.of(2027, 1, 31));
 
         verify(urlaubskontoService).berechne(max, 2026);
-        verify(monatsSaldoService).berechneGesamtsaldo(1L, von.minusDays(1));
+        verify(gesamtsaldoRechner).berechneGesamtsaldo(1L, von.minusDays(1));
     }
 
     @Test
@@ -379,7 +379,7 @@ class MitarbeiterBerichtServiceTest {
     private MitarbeiterBerichtService mitUhr(Clock clock) {
         var tage = new MitarbeiterBerichtTage(zeitbuchungRepository, abwesenheitRepository, tagesSollService,
                 new UrlaubstageRechner());
-        var stundenkonto = new MitarbeiterBerichtStundenkonto(monatsSaldoService, korrekturRepository);
+        var stundenkonto = new MitarbeiterBerichtStundenkonto(gesamtsaldoRechner, korrekturRepository);
         return new MitarbeiterBerichtService(mitarbeiterRepository, feiertagService, tage, stundenkonto,
                 urlaubskontoService, clock);
     }

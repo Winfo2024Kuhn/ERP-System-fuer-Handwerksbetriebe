@@ -11,7 +11,6 @@ import org.example.kalkulationsprogramm.repository.ZeitkontoKorrekturRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -57,6 +56,10 @@ import static org.mockito.Mockito.lenient;
  * {@code lenient()} - er wird nur konsultiert, wenn der jeweilige Monat zum
  * Testzeitpunkt tatsaechlich in der Vergangenheit liegt.
  *
+ * Seit der Aufteilung des MonatsSaldoService (Issue #453) rechnet
+ * {@link MonatsSaldoBerechnung}; die Tests verkabeln Cache, Rechnung und Sperre
+ * ueber {@link MonatsSaldoTestAufbau} statt {@code @InjectMocks}.
+ *
  * Dummy-Daten (DSGVO): Max Mustermann, ID 1.
  */
 @ExtendWith(MockitoExtension.class)
@@ -80,7 +83,6 @@ class TagesSollCharakterisierungMonatsSaldoTest {
     @Mock
     private jakarta.persistence.EntityManager entityManager;
 
-    @InjectMocks
     private MonatsSaldoService monatsSaldoService;
 
     private static final Long MITARBEITER_ID = 1L;
@@ -90,6 +92,8 @@ class TagesSollCharakterisierungMonatsSaldoTest {
 
     @BeforeEach
     void setUp() {
+        monatsSaldoService = MonatsSaldoTestAufbau.aus(monatsSaldoRepository, zeitbuchungRepository,
+                abwesenheitRepository, korrekturRepository, zeitkontoService, tagesSollService, entityManager).saldoService();
         // self-injection fuer den @Lazy @Autowired self-Proxy simulieren
         // (Vorbild: MonatsSaldoServiceTest.setUp()).
 

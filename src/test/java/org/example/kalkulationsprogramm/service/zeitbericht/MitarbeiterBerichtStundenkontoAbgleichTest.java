@@ -1,6 +1,5 @@
 package org.example.kalkulationsprogramm.service.zeitbericht;
 
-import jakarta.persistence.EntityManager;
 import org.example.kalkulationsprogramm.domain.Abwesenheit;
 import org.example.kalkulationsprogramm.domain.AbwesenheitsTyp;
 import org.example.kalkulationsprogramm.domain.BuchungsTyp;
@@ -11,12 +10,11 @@ import org.example.kalkulationsprogramm.domain.ZeitkontoKorrektur;
 import org.example.kalkulationsprogramm.repository.AbwesenheitRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.MonatsSaldoRepository;
-import org.example.kalkulationsprogramm.repository.MonatsabschlussAuditRepository;
 import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
 import org.example.kalkulationsprogramm.repository.ZeitkontoKorrekturRepository;
 import org.example.kalkulationsprogramm.service.FeiertagService;
-import org.example.kalkulationsprogramm.service.MonatsSaldoService;
-import org.example.kalkulationsprogramm.service.MonatsabschlussBerechtigungService;
+import org.example.kalkulationsprogramm.service.GesamtsaldoRechner;
+import org.example.kalkulationsprogramm.service.MonatsSaldoBerechnung;
 import org.example.kalkulationsprogramm.service.TagesSollService;
 import org.example.kalkulationsprogramm.service.UrlaubskontoService;
 import org.example.kalkulationsprogramm.service.UrlaubstageRechner;
@@ -43,7 +41,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * Bericht und Stundenkonto der Zeiterfassung rechnen über dieselben Daten: Bei offenen Monaten ist „Stand am
- * Ende“ des Berichts exakt {@link MonatsSaldoService#berechneGesamtsaldo} am letzten Tag, „Stand am Vortag“ exakt
+ * Ende“ des Berichts exakt {@link GesamtsaldoRechner#berechneGesamtsaldo} am letzten Tag, „Stand am Vortag“ exakt
  * der Gesamtsaldo am Vortag – auch mit Zeitausgleich, Urlaub, Korrektur und Soll mit krummen Werten.
  */
 class MitarbeiterBerichtStundenkontoAbgleichTest {
@@ -75,9 +73,9 @@ class MitarbeiterBerichtStundenkontoAbgleichTest {
     @Test
     void standAmEndeIstExaktDerGesamtsaldoDerZeiterfassung() {
         stubDaten();
-        MonatsSaldoService saldo = new MonatsSaldoService(saldoRepository, buchungen, abwesenheiten, korrekturen,
-                mitarbeiterRepository, mock(ZeitkontoService.class), tagesSoll, mock(EntityManager.class),
-                mock(MonatsabschlussAuditRepository.class), mock(MonatsabschlussBerechtigungService.class));
+        GesamtsaldoRechner saldo = new GesamtsaldoRechner(mitarbeiterRepository, buchungen, saldoRepository,
+                new MonatsSaldoBerechnung(buchungen, abwesenheiten, korrekturen, mock(ZeitkontoService.class), tagesSoll),
+                tagesSoll);
         var bericht = new MitarbeiterBerichtService(mitarbeiterRepository, feiertage,
                 new MitarbeiterBerichtTage(buchungen, abwesenheiten, tagesSoll, new UrlaubstageRechner()),
                 new MitarbeiterBerichtStundenkonto(saldo, korrekturen), mock(UrlaubskontoService.class),

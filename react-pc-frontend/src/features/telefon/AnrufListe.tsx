@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/button';
 import { MehrLadenLeiste } from '../../components/ui/mehr-laden-leiste';
 import { Select } from '../../components/ui/select-custom';
 import { cn } from '../../lib/utils';
-import { ANRUFE_SEITENGROESSE, ladeAnrufe } from './api';
+import { ANRUFE_SEITENGROESSE, ladeAnruf, ladeAnrufe } from './api';
 import { useEntprellterWert } from '../../hooks/useEntprellterWert';
 import { ArtSymbol } from './ArtSymbol';
 import { FilterChips } from './FilterChips';
@@ -13,6 +13,8 @@ import { TagFilter } from './TagFilter';
 import { anrufbeantworterName, formatDauerMinuten, formatWann, tagAnzeige, tagAusAdresse } from './format';
 import type { Anrufbeantworter, KontaktTyp, TelefonAnruf, ZuordnenZiel } from './types';
 import { useTelefonListe } from './useTelefonListe';
+import { useHervorgehobenerEintrag } from './useHervorgehobenerEintrag';
+import { anrufAusAdresse } from './anrufLink';
 import { useZuordnen } from './useZuordnen';
 import { WerAnzeige, ZuordnungsMenue } from './WerAnzeige';
 import { ZurueckrufenKnopf } from './ZurueckrufenKnopf';
@@ -25,7 +27,8 @@ import { scrolleMittigInDenBlick } from '../../lib/scrollInDenBlick';
  * `?tag=2026-09-29`, `?kontakt=STEUERBERATER`),
  * damit der Link aus der Glocke direkt die offenen Rückrufe zeigt – genau die
  * Anrufe, die sie zählt. `?anruf=12` hebt einen
- * Anruf hervor und scrollt zu ihm. Es werden 50 Anrufe auf einmal geladen,
+ * Anruf hervor und scrollt zu ihm; steht er nicht auf der ersten Seite, wird er
+ * einzeln geholt und oben gezeigt. Es werden 50 Anrufe auf einmal geladen,
  * weitere per „Mehr laden“ (gemeinsamer Baustein `useNachladeListe`).</p>
  */
 
@@ -83,7 +86,7 @@ export function AnrufListe({ anrufbeantworter, aktualisierung }: AnrufListeProps
     const kontaktartGesperrt = filter === 'offen' || filter === 'unbekannt';
     const kontaktart = kontaktartGesperrt ? null : kontaktartAusAdresse(params);
     const kontaktartGrundId = useId();
-    const hervorgehobenId = Number(params.get('anruf')) || null;
+    const hervorgehobenId = anrufAusAdresse(params);
     const sucheGrundId = useId();
 
     const [sucheEingabe, setSucheEingabe] = useState('');
@@ -106,7 +109,9 @@ export function AnrufListe({ anrufbeantworter, aktualisierung }: AnrufListeProps
     );
     // Filter- oder Suchwechsel = neuer Schlüssel: Liste beginnt bei Seite 1, späte Antworten verfallen.
     const liste = useTelefonListe(JSON.stringify(abfrage), lader, aktualisierung);
-    const { eintraege: anrufe, laedt, fehler, ersetze } = liste;
+    const { laedt, fehler } = liste;
+    // Älterer Anruf aus der Glocke: einzeln holen und oben zeigen.
+    const { eintraege: anrufe, ersetze } = useHervorgehobenerEintrag(hervorgehobenId, liste, ladeAnruf);
 
     // Hervorgehobenen Anruf einmal in den Blick holen.
     useEffect(() => {

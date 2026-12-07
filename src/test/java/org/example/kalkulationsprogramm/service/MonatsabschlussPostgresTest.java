@@ -30,7 +30,7 @@ import static org.mockito.ArgumentMatchers.*;
 @DataJpaTest(showSql = false, properties = {"spring.jpa.hibernate.ddl-auto=create-drop", "spring.flyway.enabled=false",
         "spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect", "spring.jpa.show-sql=false"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import(MonatsSaldoService.class)
+@Import({MonatsSaldoService.class, MonatsabschlussService.class, MonatsSaldoSperre.class, MonatsSaldoBerechnung.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @EnabledIfSystemProperty(named = "zeitkonto.pg.url", matches = "jdbc:postgresql:.*")
 class MonatsabschlussPostgresTest {
@@ -40,6 +40,7 @@ class MonatsabschlussPostgresTest {
         r.add("spring.datasource.username", () -> System.getProperty("kompat.db.user", "kompat")); r.add("spring.datasource.password", () -> System.getProperty("kompat.db.pass", "kompat"));
     }
     @Autowired MonatsSaldoService service;
+    @Autowired MonatsabschlussService abschluss;
     @Autowired MonatsSaldoRepository salden;
     @Autowired EntityManager em;
     @Autowired PlatformTransactionManager tm;
@@ -81,7 +82,7 @@ class MonatsabschlussPostgresTest {
             locked.countDown(); await(release); return new BigDecimal("80");
         });
         try (var pool = Executors.newFixedThreadPool(2)) {
-            var close = pool.submit(() -> service.abschliessen(person.getId(), month.getYear(), month.getMonthValue(), null));
+            var close = pool.submit(() -> abschluss.abschliessen(person.getId(), month.getYear(), month.getMonthValue(), null));
             await(locked);
             var started = new CountDownLatch(1);
             var write = pool.submit(() -> { started.countDown(); return service.saveMonatsSaldoCache(person.getId(), month.getYear(), month.getMonthValue(), cache("999")); });
@@ -104,7 +105,7 @@ class MonatsabschlussPostgresTest {
                 locked.countDown(); await(release); return true;
             }));
             await(locked);
-            var close = pool.submit(() -> service.abschliessen(person.getId(), month.getYear(), month.getMonthValue(), null));
+            var close = pool.submit(() -> abschluss.abschliessen(person.getId(), month.getYear(), month.getMonthValue(), null));
             try { assertThatThrownBy(() -> close.get(250, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class); }
             finally { release.countDown(); }
             write.get(10, TimeUnit.SECONDS);
@@ -114,10 +115,10 @@ class MonatsabschlussPostgresTest {
         assertThat(salden.count()).isEqualTo(1);
     }
     @Test void alleInvalidierungenSchuetzenAbschlussUndErhoehenOffeneVersion() {
-        service.abschliessen(person.getId(), month.getYear(), month.getMonthValue(), null);
+        abschluss.abschliessen(person.getId(), month.getYear(), month.getMonthValue(), null);
         var older = month.minusMonths(1);
         service.saveMonatsSaldoCache(person.getId(), older.getYear(), older.getMonthValue(), cache("10"));
-        long closedVersion = service.status(person.getId(), month.getYear(), month.getMonthValue()).version();
+        long closedVersion = abschluss.status(person.getId(), month.getYear(), month.getMonthValue()).version();
         long before = salden.findByMitarbeiterIdAndJahrAndMonat(person.getId(), older.getYear(), older.getMonthValue()).orElseThrow().getVersion();
         service.invalidiereMonat(person.getId(), month.getYear(), month.getMonthValue());
         service.invalidiereJahr(person.getId(), month.getYear()); service.invalidiereAlle(person.getId());
@@ -134,12 +135,12 @@ class MonatsabschlussPostgresTest {
         })).isInstanceOf(OptimisticLockException.class);
     }
     @Test void statusSchliesstNichtImplizitUndReopenErhaeltAuditUndNeueSummen() {
-        assertThat(service.status(person.getId(), month.getYear(), month.getMonthValue()).festgeschrieben()).isFalse();
+        assertThat(abschluss.status(person.getId(), month.getYear(), month.getMonthValue()).festgeschrieben()).isFalse();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM monatsabschluss_audit", Integer.class)).isZero();
-        var fixed = service.abschliessen(person.getId(), month.getYear(), month.getMonthValue(), null);
+        var fixed = abschluss.abschliessen(person.getId(), month.getYear(), month.getMonthValue(), null);
         when(zeitkontoService.berechneSollstundenFuerMonat(anyLong(), anyInt(), anyInt())).thenReturn(new BigDecimal("100"));
-        assertThat(service.status(person.getId(), month.getYear(), month.getMonthValue()).sollStunden()).isEqualByComparingTo("80");
-        var open = service.oeffnen(person.getId(), month.getYear(), month.getMonthValue(), null);
+        assertThat(abschluss.status(person.getId(), month.getYear(), month.getMonthValue()).sollStunden()).isEqualByComparingTo("80");
+        var open = abschluss.oeffnen(person.getId(), month.getYear(), month.getMonthValue(), null);
         assertThat(open.sollStunden()).isEqualByComparingTo("100"); assertThat(open.version()).isGreaterThan(fixed.version());
         assertThat(open.audit()).extracting(a -> a.aktion()).containsExactly("ABSCHLIESSEN", "OEFFNEN");
         assertThat(open.audit()).allSatisfy(a -> assertThat(a.akteurMitarbeiterId()).isEqualTo(person.getId()));
@@ -158,7 +159,7 @@ class MonatsabschlussPostgresTest {
         var result = salden.findOffeneAbschlussMonate(YearMonth.now().atDay(1), null);
         assertThat(result).hasSize(2); assertThat(result).allSatisfy(r -> assertThat(r.getAnzahl()).isEqualTo(1));
         assertThat(result.getFirst().getMonat()).isEqualTo(from.getMonthValue());
-        service.abschliessen(person.getId(), from.getYear(), from.getMonthValue(), null);
+        abschluss.abschliessen(person.getId(), from.getYear(), from.getMonthValue(), null);
         assertThat(salden.findOffeneAbschlussMonate(YearMonth.now().atDay(1), null)).hasSize(1);
         service.saveMonatsSaldoCache(fallback, month.getYear(), month.getMonthValue(), cache("5"));
         assertThat(salden.findOffeneAbschlussMonate(YearMonth.now().atDay(1), null)).hasSize(2);

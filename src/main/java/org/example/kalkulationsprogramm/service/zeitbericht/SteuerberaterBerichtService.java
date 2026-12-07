@@ -11,6 +11,7 @@ import org.example.kalkulationsprogramm.dto.zeitbericht.SteuerberaterBerichtDto;
 import org.example.kalkulationsprogramm.dto.zeitbericht.SteuerberaterBerichtDto.Stundenart;
 import org.example.kalkulationsprogramm.dto.zeitbericht.SteuerberaterBerichtDto.Zeile;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
+import org.example.kalkulationsprogramm.service.GesamtsaldoRechner;
 import org.example.kalkulationsprogramm.service.MonatsSaldoService;
 import org.example.kalkulationsprogramm.service.UrlaubskontoService;
 import org.example.kalkulationsprogramm.service.ZeitkontoWechselService;
@@ -39,6 +40,7 @@ public class SteuerberaterBerichtService {
 
     private final ZeitkontoWechselService zeitkontoWechselService;
     private final MonatsSaldoService monatsSaldoService;
+    private final GesamtsaldoRechner gesamtsaldoRechner;
     private final UrlaubskontoService urlaubskontoService;
     private final MitarbeiterRepository mitarbeiterRepository;
     private final AbwesenheitRepository abwesenheitRepository;
@@ -102,7 +104,7 @@ public class SteuerberaterBerichtService {
                 ? summe(saldo.getKrankheitStunden(), saldo.getKrankengeldStunden(), saldo.getWiedereingliederungStunden())
                 : abwesenheit.get(AbwesenheitsTyp.KRANKHEIT);
         BigDecimal fortbildung = fest ? saldo.getFortbildungStunden() : abwesenheit.get(AbwesenheitsTyp.FORTBILDUNG);
-        BigDecimal stand = monatsSaldoService.berechneGesamtsaldo(id, ym.atEndOfMonth());
+        BigDecimal stand = gesamtsaldoRechner.berechneGesamtsaldo(id, ym.atEndOfMonth());
         BigDecimal resturlaub = mitarbeiter == null ? BigDecimal.ZERO
                 : urlaubskontoService.berechne(mitarbeiter, ym.getYear()).verbleibend();
         BigDecimal arbeit = stundenart == Stundenart.IST ? saldo.getIstStunden()

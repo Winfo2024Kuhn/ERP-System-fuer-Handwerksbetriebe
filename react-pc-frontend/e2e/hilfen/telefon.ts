@@ -236,6 +236,11 @@ export async function stubbeTelefonApi(page: Page, optionen: {
             if (kontaktart) liste = liste.filter((a) => (a.kontakt as { typ?: string } | null)?.typ === kontaktart);
             return json(route, listenSeite(liste, url));
         }
+        const einzelAnruf = /^\/api\/telefon\/anrufe\/(\d+)$/.exec(pfad);
+        if (einzelAnruf && methode === 'GET') {
+            const eintrag = anrufe.find((a) => a.id === Number(einzelAnruf[1]));
+            return eintrag ? json(route, eintrag) : json(route, { message: 'Der Anruf wurde nicht gefunden.' }, 404);
+        }
         const zuordnungAnruf = /^\/api\/telefon\/anrufe\/(\d+)\/zuordnung$/.exec(pfad);
         if (zuordnungAnruf) {
             const eintrag = anrufe.find((a) => a.id === Number(zuordnungAnruf[1]))!;
@@ -261,6 +266,10 @@ export async function stubbeTelefonApi(page: Page, optionen: {
         const audio = /^\/api\/telefon\/sprachnachrichten\/(\d+)\/audio$/.exec(pfad);
         if (audio) return route.fulfill({ status: 200, contentType: 'audio/wav', body: stilleWav() });
         const nachricht = /^\/api\/telefon\/sprachnachrichten\/(\d+)$/.exec(pfad);
+        if (nachricht && methode === 'GET') {
+            const eintrag = nachrichten.find((n) => n.id === Number(nachricht[1]));
+            return eintrag ? json(route, eintrag) : json(route, { message: 'Die Nachricht wurde nicht gefunden.' }, 404);
+        }
         if (nachricht && methode === 'PATCH') {
             const eintrag = nachrichten.find((n) => n.id === Number(nachricht[1]))!;
             const { abgehoert } = anfrage.postDataJSON() as { abgehoert: boolean };

@@ -10,7 +10,7 @@ import { LieferantCard } from "../features/lieferanten/LieferantCard";
 import { LieferantDetailView } from "../features/lieferanten/LieferantDetailView";
 import { LieferantenFilterLeiste } from "../features/lieferanten/LieferantenFilterLeiste";
 import { LieferantModal } from "../features/lieferanten/LieferantModal";
-import { istGueltigerTab, type LieferantTab } from "../features/lieferanten/lieferantHilfen";
+import { lieferantReiterAusAdresse, type LieferantTab } from "../features/lieferanten/lieferantHilfen";
 import { useLieferantenListe } from "../features/lieferanten/useLieferantenListe";
 
 /**
@@ -35,8 +35,8 @@ export default function LieferantenEditor() {
     // Welcher Reiter offen ist, steht in der Adresszeile. Ein unbekannter oder
     // fehlender Wert fällt auf den E-Mail-Verlauf zurück — eine kaputte URL
     // soll die Seite nicht leer lassen.
-    const tabParam = searchParams.get('tab');
-    const activeTab: LieferantTab = istGueltigerTab(tabParam) ? tabParam : 'emails';
+    // Ohne Reiter öffnet ein verlinkter Anruf (`?anruf=90`) die Anrufe.
+    const activeTab: LieferantTab = lieferantReiterAusAdresse(searchParams);
 
     /**
      * Reiterwechsel bewusst mit `replace` statt `push`: Sonst müsste man den
@@ -48,6 +48,8 @@ export default function LieferantenEditor() {
         setSearchParams((vorherige) => {
             const naechste = new URLSearchParams(vorherige);
             naechste.set('tab', tab);
+            // Ein verlinkter Anruf gilt nur im Reiter „Anrufe“.
+            if (tab !== 'anrufe') naechste.delete('anruf');
             return naechste;
         }, { replace: true });
     }, [setSearchParams]);

@@ -10,6 +10,7 @@ import org.example.kalkulationsprogramm.dto.zeitbericht.SteuerberaterBerichtDto.
 import org.example.kalkulationsprogramm.domain.AbwesenheitsTyp;
 import org.example.kalkulationsprogramm.repository.AbwesenheitRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
+import org.example.kalkulationsprogramm.service.GesamtsaldoRechner;
 import org.example.kalkulationsprogramm.service.MonatsSaldoService;
 import org.example.kalkulationsprogramm.service.Urlaubskonto;
 import org.example.kalkulationsprogramm.service.UrlaubskontoService;
@@ -40,6 +41,7 @@ class SteuerberaterBerichtServiceTest {
 
     @Mock ZeitkontoWechselService zeitkontoWechselService;
     @Mock MonatsSaldoService monatsSaldoService;
+    @Mock GesamtsaldoRechner gesamtsaldoRechner;
     @Mock UrlaubskontoService urlaubskontoService;
     @Mock MitarbeiterRepository mitarbeiterRepository;
     @Mock AbwesenheitRepository abwesenheitRepository;
@@ -59,8 +61,8 @@ class SteuerberaterBerichtServiceTest {
         when(mitarbeiterRepository.findAllById(List.of(1L, 2L))).thenReturn(List.of(max, erika));
         when(monatsSaldoService.berechneOhneSpeichern(1L, 2026, 10)).thenReturn(saldo("176", "16", "8", "4", "0", true));
         when(monatsSaldoService.berechneOhneSpeichern(2L, 2026, 10)).thenReturn(saldo("88", null, "4", null, "2", false));
-        when(monatsSaldoService.berechneGesamtsaldo(1L, LocalDate.of(2026, 10, 31))).thenReturn(new BigDecimal("12.46"));
-        when(monatsSaldoService.berechneGesamtsaldo(2L, LocalDate.of(2026, 10, 31))).thenReturn(new BigDecimal("-3.5"));
+        when(gesamtsaldoRechner.berechneGesamtsaldo(1L, LocalDate.of(2026, 10, 31))).thenReturn(new BigDecimal("12.46"));
+        when(gesamtsaldoRechner.berechneGesamtsaldo(2L, LocalDate.of(2026, 10, 31))).thenReturn(new BigDecimal("-3.5"));
         when(urlaubskontoService.berechne(max, 2026)).thenReturn(urlaub("7.5"));
         when(urlaubskontoService.berechne(erika, 2026)).thenReturn(urlaub("12"));
         // Offener Monat: Urlaub/Krankheit/Fortbildung kommen aus den Abwesenheiten, nicht aus dem Saldo
@@ -102,7 +104,7 @@ class SteuerberaterBerichtServiceTest {
         Mitarbeiter erika = mitarbeiter(2L);
         when(mitarbeiterRepository.findAllById(List.of(2L))).thenReturn(List.of(erika));
         when(monatsSaldoService.berechneOhneSpeichern(2L, 2026, 10)).thenReturn(saldo("88", "0", "0", "0", "0", true));
-        when(monatsSaldoService.berechneGesamtsaldo(any(), any())).thenReturn(BigDecimal.ZERO);
+        when(gesamtsaldoRechner.berechneGesamtsaldo(any(), any())).thenReturn(BigDecimal.ZERO);
         when(urlaubskontoService.berechne(erika, 2026)).thenReturn(urlaub("3"));
         when(abwesenheitRepository.sumStundenNachMonatUndTyp(any(), any(), any())).thenReturn(List.of());
 
@@ -117,7 +119,7 @@ class SteuerberaterBerichtServiceTest {
         when(zeitkontoWechselService.alle()).thenReturn(List.of(konto(1L, "Max Mustermann", true, false, true)));
         when(mitarbeiterRepository.findAllById(anyList())).thenReturn(List.of());
         when(monatsSaldoService.berechneOhneSpeichern(1L, 2026, 10)).thenReturn(saldo("8", "0", "0", "0", "0", false));
-        when(monatsSaldoService.berechneGesamtsaldo(any(), any())).thenReturn(null);
+        when(gesamtsaldoRechner.berechneGesamtsaldo(any(), any())).thenReturn(null);
         when(abwesenheitRepository.sumStundenNachMonatUndTyp(any(), any(), any())).thenReturn(List.of());
 
         var zeile = service.erstelle(2026, 10, List.of(), Stundenart.SOLL).zeilen().get(0);
@@ -130,7 +132,7 @@ class SteuerberaterBerichtServiceTest {
     @Test
     void ungueltigerMonatWirdAbgewiesenBevorEtwasGeladenWird() {
         assertThatThrownBy(() -> service.erstelle(2026, 13, null, Stundenart.SOLL)).isInstanceOf(ResponseStatusException.class);
-        verifyNoInteractions(zeitkontoWechselService, monatsSaldoService);
+        verifyNoInteractions(zeitkontoWechselService, monatsSaldoService, gesamtsaldoRechner);
     }
 
     private static ZeitkontoStatusDto konto(Long id, String name, boolean fuehrt, boolean gf, boolean eingerichtet) {
@@ -147,7 +149,7 @@ class SteuerberaterBerichtServiceTest {
         MonatsSaldo saldo = saldo("176", "16", "8", "0", "0", true);
         saldo.setIstStunden(new BigDecimal("161.25"));
         when(monatsSaldoService.berechneOhneSpeichern(1L, 2026, 10)).thenReturn(saldo);
-        when(monatsSaldoService.berechneGesamtsaldo(any(), any())).thenReturn(BigDecimal.ZERO);
+        when(gesamtsaldoRechner.berechneGesamtsaldo(any(), any())).thenReturn(BigDecimal.ZERO);
         when(abwesenheitRepository.sumStundenNachMonatUndTyp(any(), any(), any())).thenReturn(List.of());
 
         var bericht = service.erstelle(2026, 10, null, Stundenart.IST);
