@@ -19,13 +19,16 @@ import tools.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * Legt Lohnabrechnungen aus Steuerberater-PDFs ab: Sammel-PDF nach den Seitenbereichen
  * der KI aufteilen, jede Teil-PDF dem passenden Mitarbeiter zuweisen und speichern.
  * Den Namen je Abschnitt ordnet {@link LohnNamensAbgleich} einem aktiven Mitarbeiter zu – dieselbe
  * strenge Regel wie beim Zuordnen von Hand; mehrdeutige oder unpassende Namen bleiben liegen.
- * Nur der Rückfall ohne KI-Antwort sucht den Nachnamen im Dateinamen.
+ * Der Rückfall ohne KI-Antwort sucht den Mitarbeiter im Dateinamen – ebenfalls streng über
+ * {@link LohnNamensAbgleich#findeImDateinamen}: Nachname als ganzes Wort, bei mehreren Treffern entscheidet
+ * der Vorname, sonst bleibt die PDF liegen. Logs nennen nie Namen oder Dateinamen, nur die Anhang-ID.
  * Korrektur-Läufe für denselben Monat aktualisieren den bestehenden Eintrag; der bisherige Stand (auch
  * eine von Hand korrigierte Abrechnung) wird vorher über {@link LohnabrechnungFassungen} als Fassung
  * gesichert, in derselben Transaktion. Keine Datei wird gelöscht.
@@ -68,17 +71,27 @@ public class SteuerberaterLohnabrechnungAblage {
         int erstellt = 0;
         int nichtZugeordnet = 0;
 
+        List<Mitarbeiter> aktive = null;
+
         try (PDDocument originalDoc = Loader.loadPDF(fileBytes)) {
             int totalPages = originalDoc.getNumberOfPages();
 
             for (JsonNode node : abrechnungen) {
                 String mitarbeiterName = node.has("mitarbeiterName") ? node.get("mitarbeiterName").asString(null) : null;
-                Mitarbeiter mitarbeiter = mitarbeiterName != null ? findMitarbeiterByName(mitarbeiterName) : null;
+                Mitarbeiter mitarbeiter = null;
+                if (mitarbeiterName != null) {
+                    // Erst beim ersten Abschnitt mit Namen laden, dann für die ganze PDF wiederverwenden.
+                    if (aktive == null) {
+                        aktive = mitarbeiterRepository.findAktiveMenschen();
+                    }
+                    mitarbeiter = LohnNamensAbgleich.finde(mitarbeiterName, aktive).orElse(null);
+                }
                 if (mitarbeiter == null) {
                     nichtZugeordnet++;
-                    // Kein Name im Log (Personendaten); zuordnen kann der Nutzer über „Sammel-PDF zuordnen“.
-                    log.warn("[Steuerberater] Kein Mitarbeiter gefunden für Abrechnung Nr. {} in {} – Segment übersprungen",
-                            erstellt + nichtZugeordnet, quelle.originalDateiname());
+                    // Kein Name, kein Dateiname im Log (Personendaten); zuordnen kann der Nutzer über
+                    // „Sammel-PDF zuordnen“.
+                    log.warn("[Steuerberater] Kein Mitarbeiter gefunden für Abrechnung Nr. {} in Anhang {} – Segment übersprungen",
+                            erstellt + nichtZugeordnet, quelle.anhang().getId());
                     continue;
                 }
 
@@ -95,20 +108,23 @@ public class SteuerberaterLohnabrechnungAblage {
             }
         }
 
-        log.info("[Steuerberater] Sammel-PDF {} verarbeitet: {} Lohnabrechnung(en) erstellt, {} nicht zuordenbar",
-                quelle.originalDateiname(), erstellt, nichtZugeordnet);
+        log.info("[Steuerberater] Sammel-PDF aus Anhang {} verarbeitet: {} Lohnabrechnung(en) erstellt, {} nicht zuordenbar",
+                quelle.anhang().getId(), erstellt, nichtZugeordnet);
     }
 
     /**
-     * Rückfall ohne brauchbare KI-Antwort: ganze PDF als eine Abrechnung,
-     * Mitarbeiter und Periode aus dem Dateinamen.
+     * Rückfall ohne brauchbare KI-Antwort: ganze PDF als eine Abrechnung, Mitarbeiter und Periode aus
+     * dem Dateinamen. Den Mitarbeiter findet {@link LohnNamensAbgleich#findeImDateinamen} (ganze Wörter,
+     * mehrdeutig = nichts abgelegt).
      */
     public void legeNachDateinamenAb(String aiResponse, byte[] fileBytes, SteuerberaterAnhang quelle)
             throws IOException {
-        Mitarbeiter mitarbeiter = findMitarbeiterFromFilename(quelle.originalDateiname());
+        Mitarbeiter mitarbeiter = LohnNamensAbgleich
+                .findeImDateinamen(quelle.originalDateiname(), mitarbeiterRepository.findAktiveMenschen())
+                .orElse(null);
         if (mitarbeiter == null) {
-            log.warn("[Steuerberater] Auch im Dateinamen kein Mitarbeiter erkennbar: {} – manuell prüfen!",
-                    quelle.originalDateiname());
+            log.warn("[Steuerberater] Auch im Dateinamen von Anhang {} kein eindeutiger Mitarbeiter erkennbar – manuell prüfen!",
+                    quelle.anhang().getId());
             return;
         }
 
@@ -167,32 +183,5 @@ public class SteuerberaterLohnabrechnungAblage {
         log.info("[Steuerberater] Lohnabrechnung {} ({}/{}) {}",
                 la.getId(), abrechnung.monat(), abrechnung.jahr(),
                 ersetzt ? "aktualisiert (Korrektur, alter Stand als Fassung)" : "erstellt");
-    }
-
-    /**
-     * Ordnet den von der KI gelesenen Namen einem aktiven Mitarbeiter zu – über denselben strengen
-     * {@link LohnNamensAbgleich} wie „Sammel-PDF zuordnen“ von Hand. Mehrdeutig oder unpassend: {@code null}.
-     */
-    private Mitarbeiter findMitarbeiterByName(String name) {
-        return LohnNamensAbgleich.finde(name, mitarbeiterRepository.findAktiveMenschen()).orElse(null);
-    }
-
-    /**
-     * Findet Mitarbeiter anhand des Nachnamens im Dateinamen.
-     */
-    private Mitarbeiter findMitarbeiterFromFilename(String filename) {
-        if (filename == null) {
-            return null;
-        }
-        String cleanFilename = filename.toLowerCase()
-                .replaceAll("[_\\-.]", " ")
-                .replaceAll("\\s+", " ");
-
-        for (Mitarbeiter ma : mitarbeiterRepository.findAktiveMenschen()) {
-            if (cleanFilename.contains(ma.getNachname().toLowerCase())) {
-                return ma;
-            }
-        }
-        return null;
     }
 }

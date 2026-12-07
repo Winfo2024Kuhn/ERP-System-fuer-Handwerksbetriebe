@@ -90,4 +90,79 @@ class LohnNamensAbgleichTest {
         assertThat(LohnNamensAbgleich.finde("<script>alert(1)</script>", AKTIVE)).isEmpty();
         assertThat(LohnNamensAbgleich.finde("a".repeat(50_000) + "!", AKTIVE)).isEmpty();
     }
+
+    // --- Dateinamen (Rückfall des Steuerberater-Imports ohne KI-Antwort) ---
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Lohnabrechnung_Mustermann_2026_05.pdf", "Mustermann2026-05.pdf",
+            "2026.05 MUSTERMANN.PDF", "Lohn-Mustermann-Max.pdf"})
+    void dateinameMitEindeutigemNachnamen(String dateiname) {
+        assertThat(LohnNamensAbgleich.findeImDateinamen(dateiname, AKTIVE)).containsSame(MAX);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Mueller-Luedenscheidt_05_2026.pdf", "Müller_Lüdenscheidt_2026.pdf",
+            "muller-ludenscheidt.pdf"})
+    void dateinameMitUmlautSchreibweise(String dateiname) {
+        assertThat(LohnNamensAbgleich.findeImDateinamen(dateiname, AKTIVE)).containsSame(JUERGEN);
+    }
+
+    @Test
+    void dateinameMitTeilwortIstKeinTreffer() {
+        assertThat(LohnNamensAbgleich.findeImDateinamen("Mustermannsen_2026_05.pdf", AKTIVE)).isEmpty();
+        assertThat(LohnNamensAbgleich.findeImDateinamen("Muster_2026_05.pdf", AKTIVE)).isEmpty();
+        assertThat(LohnNamensAbgleich.findeImDateinamen("Mueller_2026_05.pdf", AKTIVE)).isEmpty();
+    }
+
+    @Test
+    void dateinameMehrdeutigNurMitVornameEindeutig() {
+        Mitarbeiter moritz = person(5L, "Moritz", "Mustermann");
+        List<Mitarbeiter> aktive = List.of(MAX, moritz, ERIKA);
+
+        assertThat(LohnNamensAbgleich.findeImDateinamen("Lohn_Mustermann_2026_05.pdf", aktive)).isEmpty();
+        assertThat(LohnNamensAbgleich.findeImDateinamen("Lohn_Mustermann_Moritz_2026_05.pdf", aktive))
+                .containsSame(moritz);
+        assertThat(LohnNamensAbgleich.findeImDateinamen("Lohn_Max_Moritz_Mustermann.pdf", aktive)).isEmpty();
+    }
+
+    @Test
+    void dateinameMitZweiGleichenPersonenIstKeinTreffer() {
+        Mitarbeiter maxZwei = person(4L, "Max", "Mustermann");
+        assertThat(LohnNamensAbgleich.findeImDateinamen("Mustermann_Max_2026.pdf", List.of(MAX, maxZwei)))
+                .isEmpty();
+    }
+
+    @Test
+    void dateinameMitZweiVerschiedenenNachnamenIstKeinTreffer() {
+        assertThat(LohnNamensAbgleich.findeImDateinamen("Mustermann_Musterfrau_2026.pdf", AKTIVE)).isEmpty();
+    }
+
+    @Test
+    void dateinameLeerFehlendOderZuLang() {
+        assertThat(LohnNamensAbgleich.findeImDateinamen(null, AKTIVE)).isEmpty();
+        assertThat(LohnNamensAbgleich.findeImDateinamen("  ", AKTIVE)).isEmpty();
+        assertThat(LohnNamensAbgleich.findeImDateinamen("2026-05.pdf", AKTIVE)).isEmpty();
+        assertThat(LohnNamensAbgleich.findeImDateinamen("Mustermann.pdf", List.of())).isEmpty();
+        assertThat(LohnNamensAbgleich.findeImDateinamen("Mustermann.pdf", List.of(person(6L, "Max", null))))
+                .isEmpty();
+        String zuLang = "Mustermann_" + "x".repeat(LohnNamensAbgleich.MAX_DATEINAME_LAENGE) + ".pdf";
+        assertThat(LohnNamensAbgleich.findeImDateinamen(zuLang, AKTIVE)).isEmpty();
+    }
+
+    @Test
+    void dateinameGenauAnDerGrenzeZaehltNochEinZeichenMehrNicht() {
+        String basis = "Mustermann_";
+        String genau = basis + "x".repeat(LohnNamensAbgleich.MAX_DATEINAME_LAENGE - basis.length());
+        assertThat(genau).hasSize(LohnNamensAbgleich.MAX_DATEINAME_LAENGE);
+        assertThat(LohnNamensAbgleich.findeImDateinamen(genau, AKTIVE)).isPresent();
+        assertThat(LohnNamensAbgleich.findeImDateinamen(genau + "x", AKTIVE)).isEmpty();
+    }
+
+    @Test
+    void dateinameBoesartigFindetNichtsUndHaengtNicht() {
+        assertThat(LohnNamensAbgleich.findeImDateinamen("'; DROP TABLE mitarbeiter; --.pdf", AKTIVE)).isEmpty();
+        assertThat(LohnNamensAbgleich.findeImDateinamen("<script>alert(1)</script>.pdf", AKTIVE)).isEmpty();
+        assertThat(LohnNamensAbgleich.findeImDateinamen("../../etc/passwd", AKTIVE)).isEmpty();
+        assertThat(LohnNamensAbgleich.findeImDateinamen("a1".repeat(50_000), AKTIVE)).isEmpty();
+    }
 }
