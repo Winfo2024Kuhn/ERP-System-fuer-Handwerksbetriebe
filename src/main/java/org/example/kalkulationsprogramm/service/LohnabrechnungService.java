@@ -4,11 +4,16 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.Lohnabrechnung;
 import org.example.kalkulationsprogramm.dto.LohnabrechnungDto;
+import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.repository.LohnabrechnungRepository;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungAnzeige;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungDateiablage;
+import org.example.kalkulationsprogramm.util.SeitenAnfrage;
+import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -37,20 +42,19 @@ public class LohnabrechnungService {
     }
 
     /**
-     * Findet alle Lohnabrechnungen eines Jahres.
+     * Liste „Lohnabrechnungen im System“: ein Jahr, wahlweise ein Monat (1 … 12) und ein Steuerberater
+     * ({@code null} = alle), seitenweise aus der Datenbank.
      */
     @Transactional(readOnly = true)
-    public List<LohnabrechnungDto> findByJahr(Integer jahr) {
-        return anzeige.dtos(lohnabrechnungRepository.findByJahrOrderByMonatDescMitarbeiterNachnameAsc(jahr));
-    }
-
-    /**
-     * Findet alle Lohnabrechnungen eines Steuerberaters in einem Jahr.
-     */
-    @Transactional(readOnly = true)
-    public List<LohnabrechnungDto> findBySteuerberaterAndJahr(Long steuerberaterId, Integer jahr) {
-        return anzeige.dtos(lohnabrechnungRepository
-                .findBySteuerberaterIdAndJahrOrderByMonatDescMitarbeiterNachnameAsc(steuerberaterId, jahr));
+    public Seite<LohnabrechnungDto> suche(int jahr, Integer monat, Long steuerberaterId, int seite,
+            int groesse) {
+        if (monat != null && (monat < 1 || monat > 12)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bitte einen Monat zwischen 1 und 12 angeben.");
+        }
+        Page<Lohnabrechnung> treffer = lohnabrechnungRepository.suche(jahr, monat, steuerberaterId,
+                SeitenAnfrage.von(seite, groesse, SeitenAnfrage.MAX_GROESSE, null));
+        return new Seite<>(anzeige.dtos(treffer.getContent()), treffer.getTotalElements(), treffer.getNumber(),
+                treffer.getSize());
     }
 
     /**

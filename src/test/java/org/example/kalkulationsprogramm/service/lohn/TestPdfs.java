@@ -21,13 +21,13 @@ import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
  * Echte kleine PDFs für Tests. Seite {@code i} (1-basiert) ist {@code 100 + i} Punkte breit – so
  * lässt sich an einer zugeschnittenen PDF ablesen, welche Seiten darin stehen.
  */
-final class TestPdfs {
+public final class TestPdfs {
 
     private TestPdfs() {
     }
 
     /** PDF mit {@code seiten} leeren Seiten. */
-    static byte[] mitSeiten(int seiten) {
+    public static byte[] mitSeiten(int seiten) {
         try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             for (int i = 1; i <= seiten; i++) {
                 doc.addPage(new PDPage(new PDRectangle(100 + i, 200)));
@@ -43,7 +43,7 @@ final class TestPdfs {
      * Zweiseitige PDF, deren Seitenbaum keine Seiten mehr nennt ({@code /Kids} umbenannt): PDFBox öffnet
      * sie und zählt zwei Seiten, wirft beim Zugriff auf eine Seite aber eine {@link IllegalStateException}.
      */
-    static byte[] mitKaputtemSeitenbaum() {
+    public static byte[] mitKaputtemSeitenbaum() {
         try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             doc.addPage(new PDPage(new PDRectangle(101, 200)));
             doc.addPage(new PDPage(new PDRectangle(102, 200)));
@@ -64,7 +64,7 @@ final class TestPdfs {
      * Gültige einseitige PDF von mindestens {@code bytes} Größe (unkomprimierter Füll-Stream), für
      * Größengrenzen.
      */
-    static byte[] mitMindestgroesse(int bytes) {
+    public static byte[] mitMindestgroesse(int bytes) {
         try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             PDPage seite = new PDPage(new PDRectangle(101, 200));
             seite.setMetadata(new PDMetadata(doc, new ByteArrayInputStream(new byte[bytes])));
@@ -77,7 +77,7 @@ final class TestPdfs {
     }
 
     /** PDF, die sich nur mit Passwort öffnen lässt. */
-    static byte[] mitPasswort() {
+    public static byte[] mitPasswort() {
         try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             doc.addPage(new PDPage());
             StandardProtectionPolicy schutz = new StandardProtectionPolicy("geheim-besitzer", "geheim",

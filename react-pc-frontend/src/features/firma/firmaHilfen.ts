@@ -1,4 +1,5 @@
 // Kleine reine Hilfen der Seite „Firma“.
+import { seitenAdresse } from '../../lib/holeSeite';
 import type { FirmaReiter, SteuerberaterUnterreiter } from './firmaTypen';
 
 /** Jahre für die Jahr-Auswahl: aktuelles Jahr plus Lohn- und BWA-Jahre, neueste zuerst. */
@@ -9,10 +10,19 @@ export function jahreZusammenfuehren(aktuellesJahr: number, lohnJahre: unknown, 
     return Array.from(jahre).sort((a, b) => b - a);
 }
 
-/** `filter` ist 'ALL' oder die id eines Steuerberaters. */
-export const lohnabrechnungenUrl = (filter: string, jahr: number): string => filter !== 'ALL'
-    ? `/api/lohnabrechnungen/steuerberater/${filter}/jahr/${jahr}`
-    : `/api/lohnabrechnungen/jahr/${jahr}`;
+/** Lohnabrechnungen je Seite in der Liste „Lohnabrechnungen im System“. */
+export const LOHNABRECHNUNGEN_JE_SEITE = 25;
+
+/**
+ * Adresse einer Seite der Liste „Lohnabrechnungen im System“.
+ * `steuerberater` ist 'ALL' oder die id eines Steuerberaters, `monat` 'alle' oder 1 … 12.
+ */
+export const lohnabrechnungenAdresse = (steuerberater: string, jahr: number, monat: string, seite: number): string =>
+    seitenAdresse('/api/lohnabrechnungen/suche', {
+        jahr,
+        monat: monat === 'alle' ? null : monat,
+        steuerberaterId: steuerberater === 'ALL' ? null : steuerberater,
+    }, seite, LOHNABRECHNUNGEN_JE_SEITE);
 
 /** Betrag mit zwei Nachkommastellen, ohne Währungszeichen (z. B. „12.345,60“). */
 export const formatiereBetrag = (betrag: number): string =>

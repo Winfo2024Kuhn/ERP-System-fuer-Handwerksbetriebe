@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBetrag, formatEur, parseDecimal, rundeAufCent } from './dezimalZahl';
+import { formatBetrag, formatEur, formatProzent, parseDecimal, rundeAufCent } from './dezimalZahl';
 
 /**
  * Tests fuer das tolerante Lesen getippter Zahlen und die Euro-Anzeige.
@@ -87,5 +87,14 @@ describe('rundeAufCent', () => {
         expect(rundeAufCent(6.385)).toBe(6.39);
         expect(rundeAufCent(-2.345)).toBe(-2.35);
         expect(rundeAufCent(29.51)).toBe(29.51);
+    });
+});
+
+describe('formatProzent', () => {
+    it('schreibt Prozent mit Dezimalkomma, höchstens zwei Stellen, ohne überflüssige Nullen', () => {
+        expect(formatProzent(20)).toBe('20\u00a0%');
+        expect(formatProzent(2.5)).toBe('2,5\u00a0%');
+        expect(formatProzent(2.1402)).toBe('2,14\u00a0%');
+        expect(formatProzent(Number.NaN)).toBe('0\u00a0%');
     });
 });

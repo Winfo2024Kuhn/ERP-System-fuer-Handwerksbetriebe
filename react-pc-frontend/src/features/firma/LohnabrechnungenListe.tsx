@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { Calendar, Download, FileStack, FileText } from 'lucide-react';
+import { Calendar, Eye, FileStack, FileText } from 'lucide-react';
+import DocumentPreviewModal from '../../components/DocumentPreviewModal';
 import { Button } from '../../components/ui/button';
 import { Label } from '../../components/ui/label';
 import { Select } from '../../components/ui/select-custom';
+import { SeitenLeiste } from '../../components/ui/seiten-leiste';
 import { UnterlagenFilter } from './UnterlagenFilter';
-import { formatiereBetrag, trefferText } from './firmaHilfen';
+import { formatiereBetrag, LOHNABRECHNUNGEN_JE_SEITE, trefferText } from './firmaHilfen';
 import { SammelZuordnenDialog } from '../lohnSammel/SammelZuordnenDialog';
 import { VonHandMarke } from '../mitarbeiter/VonHandMarke';
+import { lohnabrechnungTitel, MONAT_OPTIONEN } from '../mitarbeiter/lohnabrechnungListe';
 import type { LohnabrechnungDto, SteuerberaterKontakt } from './firmaTypen';
 import type { useSteuerberaterUnterlagen } from './useSteuerberaterUnterlagen';
 
@@ -17,16 +20,26 @@ interface Props {
 
 /** Unterreiter „Lohnabrechnungen im System“. */
 export function LohnabrechnungenListe({ unterlagen, steuerberater }: Props) {
-    const { lohnabrechnungen } = unterlagen;
+    const { lohnabrechnungen, lohnGesamt, lohnLaedt, lohnFehler } = unterlagen;
     const [sammelOffen, setSammelOffen] = useState(false);
+    const [vorschau, setVorschau] = useState<LohnabrechnungDto | null>(null);
     return (
         <div className="space-y-4">
             <UnterlagenFilter
                 jahr={unterlagen.jahr}
                 verfuegbareJahre={unterlagen.verfuegbareJahre}
                 onJahr={unterlagen.setJahr}
-                anzahlText={trefferText(lohnabrechnungen.length, 'Dokument', 'Dokumente')}
+                anzahlText={trefferText(lohnGesamt, 'Lohnabrechnung', 'Lohnabrechnungen')}
             >
+                <div className="w-48">
+                    <Label htmlFor="lohnabrechnungen-monat">Monat</Label>
+                    <Select
+                        id="lohnabrechnungen-monat"
+                        value={unterlagen.monat}
+                        onChange={unterlagen.setMonat}
+                        options={MONAT_OPTIONEN}
+                    />
+                </div>
                 <div className="w-64">
                     <Label htmlFor="lohnabrechnungen-steuerberater">Steuerberater</Label>
                     <Select
@@ -54,21 +67,76 @@ export function LohnabrechnungenListe({ unterlagen, steuerberater }: Props) {
                 />
             )}
 
-            <div className="grid grid-cols-1 gap-2">
-                {lohnabrechnungen.map(la => <LohnabrechnungZeile key={la.id} la={la} />)}
-                {lohnabrechnungen.length === 0 && (
-                    <div className="text-center py-12 text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">
-                        Keine Lohnabrechnungen für diesen Zeitraum gefunden
-                    </div>
-                )}
-            </div>
+            <LohnabrechnungenInhalt
+                lohnabrechnungen={lohnabrechnungen}
+                laedt={lohnLaedt}
+                fehler={lohnFehler}
+                onNeuLaden={unterlagen.ladeLohnabrechnungenNeu}
+                onVorschau={setVorschau}
+            />
+            {lohnGesamt > 0 && (
+                <SeitenLeiste
+                    seite={unterlagen.lohnSeite}
+                    seitenGroesse={LOHNABRECHNUNGEN_JE_SEITE}
+                    gesamt={lohnGesamt}
+                    einheit={lohnGesamt === 1 ? 'Lohnabrechnung' : 'Lohnabrechnungen'}
+                    laedt={lohnLaedt}
+                    onSeite={unterlagen.setLohnSeite}
+                />
+            )}
+            {vorschau?.hatPdf && vorschau.downloadUrl && (
+                <DocumentPreviewModal
+                    doc={{ url: vorschau.downloadUrl, title: `Lohnabrechnung ${vorschau.mitarbeiterName} ${lohnabrechnungTitel(vorschau)}` }}
+                    isPdf={true}
+                    onClose={() => setVorschau(null)}
+                />
+            )}
         </div>
     );
 }
 
-function LohnabrechnungZeile({ la }: { la: LohnabrechnungDto }) {
+interface InhaltProps {
+    lohnabrechnungen: LohnabrechnungDto[];
+    laedt: boolean;
+    fehler: boolean;
+    onNeuLaden: () => void;
+    onVorschau: (la: LohnabrechnungDto) => void;
+}
+
+/** Laden, Fehler, leer und Liste getrennt; beim Blättern bleibt die alte Seite abgeblendet stehen. */
+function LohnabrechnungenInhalt({ lohnabrechnungen, laedt, fehler, onNeuLaden, onVorschau }: InhaltProps) {
+    if (laedt && lohnabrechnungen.length === 0) {
+        return (
+            <div className="grid grid-cols-1 gap-2" aria-busy="true" aria-label="Lohnabrechnungen werden geladen">
+                {[0, 1, 2].map(i => <div key={i} className="h-16 rounded-lg bg-slate-100 motion-safe:animate-pulse" />)}
+            </div>
+        );
+    }
+    if (fehler && !laedt) {
+        return (
+            <div className="flex flex-col items-center gap-3 py-12 text-sm text-slate-600 bg-slate-50 rounded-lg border border-dashed border-slate-200">
+                Lohnabrechnungen konnten nicht geladen werden.
+                <Button variant="outline" size="sm" onClick={onNeuLaden}>Erneut versuchen</Button>
+            </div>
+        );
+    }
+    if (lohnabrechnungen.length === 0) {
+        return (
+            <div className="text-center py-12 text-slate-500 bg-slate-50 rounded-lg border border-dashed border-slate-200">
+                Keine Lohnabrechnungen für diesen Zeitraum gefunden
+            </div>
+        );
+    }
     return (
-        <div className="flex items-center justify-between p-3 bg-white border border-slate-100 rounded-lg hover:border-rose-200 transition shadow-sm">
+        <div className={`grid grid-cols-1 gap-2${laedt ? ' opacity-60' : ''}`} aria-busy={laedt}>
+            {lohnabrechnungen.map(la => <LohnabrechnungZeile key={la.id} la={la} onVorschau={() => onVorschau(la)} />)}
+        </div>
+    );
+}
+
+function LohnabrechnungZeile({ la, onVorschau }: { la: LohnabrechnungDto; onVorschau: () => void }) {
+    return (
+        <div className="flex items-center justify-between p-3 bg-white border border-slate-100 rounded-lg hover:border-rose-200 transition-colors shadow-sm">
             <div className="flex items-center gap-4">
                 <div className="h-10 w-10 bg-rose-50 rounded-full flex items-center justify-center text-rose-600">
                     <FileText className="w-5 h-5" />
@@ -96,16 +164,17 @@ function LohnabrechnungZeile({ la }: { la: LohnabrechnungDto }) {
                 {la.status === 'NEU' && (
                     <span className="text-xs bg-rose-50 text-rose-700 px-2 py-0.5 rounded">Neu</span>
                 )}
-                {la.hatPdf && la.downloadUrl && <a
-                    href={la.downloadUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 p-2 rounded-full transition"
-                    title="PDF öffnen"
-                    aria-label="PDF öffnen"
-                >
-                    <Download aria-hidden className="w-4 h-4" />
-                </a>}
+                {la.hatPdf && la.downloadUrl && (
+                    <button
+                        type="button"
+                        onClick={onVorschau}
+                        className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 p-2 rounded-full transition-colors"
+                        title="PDF ansehen"
+                        aria-label={`PDF ansehen: ${la.mitarbeiterName} ${lohnabrechnungTitel(la)}`}
+                    >
+                        <Eye aria-hidden className="w-4 h-4" />
+                    </button>
+                )}
             </div>
         </div>
     );

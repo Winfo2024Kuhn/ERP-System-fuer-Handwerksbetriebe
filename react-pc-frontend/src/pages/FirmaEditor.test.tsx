@@ -8,7 +8,10 @@ import { MemoryRouter } from 'react-router-dom';
 it('erhält leere Tagesentwürfe und prüft ganze Tage sowie Komma-Prozente vor dem Speichern', async () => {
     const user = userEvent.setup();
     const firma = { id: 1, firmenname: 'Testbetrieb', firmenfarbe: '#500010', mahnverfahrenAktiv: true, tageBisZahlungserinnerung: 7, tageBisErsteMahnung: 7, tageBisZweiteMahnung: 7, mahnverfahrenNeuesZahlungszielTage: 7, bgSatzOverride: 0 };
-    const fetcher = vi.fn().mockImplementation(async (url, init) => ({ ok: true, json: async () => url === '/api/firma' ? init ? JSON.parse(init.body) : firma : [] }));
+    const bgOhneBescheid = { eintraege: [], gesamt: 0, seite: 0, seitenGroesse: 10 };
+    const bgSatz = { prozent: 0, quelle: 'KEINER', bescheidJahr: null, gewerkName: null };
+    const fetcher = vi.fn().mockImplementation(async (url, init) => ({ ok: true, json: async () => url === '/api/firma' ? init ? JSON.parse(init.body) : firma
+        : url === '/api/firma/bg-satz' ? bgSatz : String(url).startsWith('/api/firma/bg-beitraege') ? bgOhneBescheid : [] }));
     vi.stubGlobal('fetch', fetcher);
     render(<MemoryRouter><ToastProvider><ConfirmProvider><FirmaEditor /></ConfirmProvider></ToastProvider></MemoryRouter>);
     const days = await screen.findByRole('textbox', { name: 'Tage nach Fälligkeit' });
@@ -26,7 +29,7 @@ it('erhält leere Tagesentwürfe und prüft ganze Tage sowie Komma-Prozente vor 
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PUT' && JSON.parse(init.body).tageBisZahlungserinnerung === 8)).toBe(true));
     await user.click(screen.getByRole('button', { name: /Unfallversicherung/ }));
-    const bg = screen.getByRole('textbox', { name: 'Tatsächlicher BG-Satz (aus Bescheid)' });
+    const bg = await screen.findByRole('textbox', { name: 'Eigener Satz, solange kein Bescheid vorliegt' });
     await user.click(bg); expect(bg).toHaveValue('');
     await user.type(bg, '8,');
     const before = fetcher.mock.calls.filter(([, init]) => init?.method === 'PUT').length;
@@ -88,5 +91,5 @@ it('öffnet Reiter und Unterreiter aus der Adresse, z. B. aus dem Stundensatz-Re
     const fetcher = vi.fn().mockImplementation(async (url: string) => ({ ok: true, json: async () => url === '/api/firma' ? { id: 1, firmenname: 'Testbetrieb' } : [] }));
     vi.stubGlobal('fetch', fetcher);
     render(<MemoryRouter initialEntries={['/firma?reiter=steuerberater&unterreiter=lohnabrechnungen']}><ToastProvider><ConfirmProvider><FirmaEditor /></ConfirmProvider></ToastProvider></MemoryRouter>);
-    await waitFor(() => expect(fetcher.mock.calls.some(([url]) => String(url).startsWith('/api/lohnabrechnungen/jahr/'))).toBe(true));
+    await waitFor(() => expect(fetcher.mock.calls.some(([url]) => String(url).startsWith('/api/lohnabrechnungen/suche?'))).toBe(true));
 });

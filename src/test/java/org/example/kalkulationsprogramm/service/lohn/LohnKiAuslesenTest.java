@@ -109,4 +109,20 @@ class LohnKiAuslesenTest {
                     null, "Die KI konnte die PDF gerade nicht auslesen. Bitte Seiten und Bruttolohn selbst eintragen."));
         }
     }
+
+    @Test
+    void eigeneHinweiseFuerAndereDokumente() {
+        LohnKiAuslesen.Hinweise bescheid = new LohnKiAuslesen.Hinweise("ohne KI", "KI-Fehler", "zu groß");
+
+        when(kiDienst.verfuegbar(KiFunktion.LOHN_AUSLESEN)).thenReturn(false);
+        assertThat(auslesen.frage(PDF, "A", "T", bescheid).hinweis()).isEqualTo("ohne KI");
+        when(kiDienst.verfuegbar(KiFunktion.LOHN_AUSLESEN)).thenReturn(true);
+        assertThat(auslesen.frage(new byte[LohnKiAuslesen.MAX_KI_GROESSE], "A", "T", bescheid).hinweis())
+                .isEqualTo("zu groß");
+        kiAntwortet("kein JSON");
+        assertThat(auslesen.frage(PDF, "A", "T", bescheid).hinweis()).isEqualTo("KI-Fehler");
+        when(kiDienst.sende(eq(KiFunktion.LOHN_AUSLESEN), any(KiAnfrage.class)))
+                .thenThrow(new KiNichtVerfuegbar(KiFunktion.LOHN_AUSLESEN, "aus"));
+        assertThat(auslesen.frage(PDF, "A", "T", bescheid).hinweis()).isEqualTo("ohne KI");
+    }
 }

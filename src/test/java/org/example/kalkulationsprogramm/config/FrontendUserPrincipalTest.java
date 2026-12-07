@@ -34,4 +34,25 @@ class FrontendUserPrincipalTest {
         assertThat(FrontendUserPrincipal.aus(auth)).isNull();
         assertThat(FrontendUserPrincipal.idAus(auth)).isNull();
     }
+
+    @Test
+    void anzeigenameFuerGeaendertVon() {
+        assertThat(FrontendUserPrincipal.anzeigenameAus(
+                new UsernamePasswordAuthenticationToken(MAX, null, MAX.getAuthorities()))).isEqualTo("Max Mustermann");
+        FrontendUserPrincipal ohneAnzeigename = new FrontendUserPrincipal(
+                43L, "erika.musterfrau", " ", "hash", true, Set.of(FrontendUserRole.ADMIN));
+        assertThat(FrontendUserPrincipal.anzeigenameAus(new UsernamePasswordAuthenticationToken(ohneAnzeigename, null)))
+                .isEqualTo("erika.musterfrau");
+        assertThat(FrontendUserPrincipal.anzeigenameAus(new UsernamePasswordAuthenticationToken("max.mustermann", null)))
+                .isEqualTo("max.mustermann");
+        assertThat(FrontendUserPrincipal.anzeigenameAus(null)).isNull();
+    }
+
+    @Test
+    void bereinigterNameOhneSteuerzeichenUndHoechstens200Zeichen() {
+        assertThat(FrontendUserPrincipal.bereinigterName(" Max\nMustermann\u0000 ")).isEqualTo("Max Mustermann");
+        assertThat(FrontendUserPrincipal.bereinigterName("x".repeat(250))).hasSize(200);
+        assertThat(FrontendUserPrincipal.bereinigterName("   ")).isNull();
+        assertThat(FrontendUserPrincipal.bereinigterName(null)).isNull();
+    }
 }

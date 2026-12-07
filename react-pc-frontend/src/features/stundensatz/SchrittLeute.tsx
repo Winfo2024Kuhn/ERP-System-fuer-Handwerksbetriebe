@@ -5,6 +5,7 @@ import { GeschaetztMarke, HINWEIS_KNOPF, SchrittKarte, TABELLEN_KOPF, ZAHL_ZELLE
 import { LohnHerkunftInfo } from './stundensatzInfos';
 import { lohnQuelleText } from './stundensatzFormat';
 import { formatEur } from '../../lib/dezimalZahl';
+import { bgSatzZeile, type BgSatzInfo } from '../../lib/bgSatz';
 import { NIE_GESCHAETZTE_LOHN_QUELLEN, type DatenLuecke, type StundensatzErgebnis } from './stundensatzTypen';
 
 /** Schritt 1 „Meine Leute“: Lohnkosten je Person und fehlende Daten. */
@@ -20,6 +21,7 @@ export function SchrittLeute({ ergebnis }: { ergebnis: StundensatzErgebnis }) {
                 {ergebnis.lohnzeilen.length === 0
                     ? <p className="rounded-lg border border-dashed border-slate-200 p-4 text-sm text-slate-600">Für {ergebnis.jahr} sind keine Mitarbeiter hinterlegt.</p>
                     : <LohnTabelle ergebnis={ergebnis} />}
+                {ergebnis.bgSatz && <BgSatzHinweis satz={ergebnis.bgSatz} />}
             </SchrittKarte>
         </div>
     );
@@ -70,6 +72,20 @@ function LohnTabelle({ ergebnis }: { ergebnis: StundensatzErgebnis }) {
                 </tfoot>
             </table>
         </div>
+    );
+}
+
+/** „BG-Satz 2,14 % aus Ihrem Bescheid für 2025 · ändern“ unter der Tabelle (Spalte „BG“). */
+function BgSatzHinweis({ satz }: { satz: BgSatzInfo }) {
+    return (
+        <p className="mt-3 text-sm text-slate-600">
+            {bgSatzZeile(satz)}
+            {' · '}
+            <Link to="/firma?reiter=unfallversicherung" aria-label="BG-Satz ändern"
+                className="font-medium text-rose-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded">
+                ändern
+            </Link>
+        </p>
     );
 }
 

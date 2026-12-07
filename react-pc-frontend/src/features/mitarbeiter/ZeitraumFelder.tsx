@@ -1,6 +1,6 @@
 import { Label } from '../../components/ui/label';
 import { Select } from '../../components/ui/select-custom';
-import { KiVorschlagMarke } from './KiAnzeigen';
+import { KiVorschlagMarke } from '../../components/pdfDialog/KiAnzeigen';
 
 export interface ZeitraumWahl {
     wert: string;

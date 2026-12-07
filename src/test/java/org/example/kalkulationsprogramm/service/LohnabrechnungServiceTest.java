@@ -2,21 +2,29 @@ package org.example.kalkulationsprogramm.service;
 
 import org.example.kalkulationsprogramm.domain.Lohnabrechnung;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
+import org.example.kalkulationsprogramm.dto.LohnabrechnungDto;
+import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.repository.LohnabrechnungRepository;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungAnzeige;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungDateiablage;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 /**
@@ -111,5 +119,33 @@ class LohnabrechnungServiceTest {
         when(lohnabrechnungRepository.findById(2L)).thenReturn(Optional.of(lohnabrechnung));
 
         assertThat(service.findPdf(2L)).isEmpty();
+    }
+
+    @Test
+    void sucheLiefertEineSeiteMitBegrenzterGroesse() {
+        lohnabrechnung.setId(4L);
+        Pageable erwartet = PageRequest.of(2, 100);
+        when(lohnabrechnungRepository.suche(2026, 5, 9L, erwartet)).thenReturn(
+                new PageImpl<>(List.of(lohnabrechnung), erwartet, 201));
+        LohnabrechnungDto dto = new LohnabrechnungDto();
+        when(anzeige.dtos(List.of(lohnabrechnung))).thenReturn(List.of(dto));
+
+        Seite<org.example.kalkulationsprogramm.dto.LohnabrechnungDto> seite =
+                service.suche(2026, 5, 9L, 2, 5000);
+
+        assertThat(seite.eintraege()).containsExactly(dto);
+        assertThat(seite.gesamt()).isEqualTo(201);
+        assertThat(seite.seite()).isEqualTo(2);
+        assertThat(seite.seitenGroesse()).isEqualTo(100);
+    }
+
+    @Test
+    void sucheLehntFalschenMonatAb() {
+        assertThatThrownBy(() -> service.suche(2026, 13, null, 0, 25))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Monat");
+        assertThatThrownBy(() -> service.suche(2026, 0, null, 0, 25))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Monat");
     }
 }

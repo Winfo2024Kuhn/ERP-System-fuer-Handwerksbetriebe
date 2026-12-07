@@ -16,7 +16,7 @@ const ZAHLEN_LABELS: Record<FirmenZahlenFeld, string> = {
     tageBisErsteMahnung: 'Tage nach der Zahlungserinnerung',
     tageBisZweiteMahnung: 'Tage nach der 1. Mahnung',
     mahnverfahrenNeuesZahlungszielTage: 'Neues Zahlungsziel',
-    bgSatzOverride: 'Tatsächlicher BG-Satz',
+    bgSatzOverride: 'Eigener BG-Satz',
 };
 
 const FIRMENFARBE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -28,7 +28,7 @@ export type FirmenPruefung =
 /**
  * Prüft den Entwurf vollständig vor dem Speichern (erst die Zahlenfelder, dann
  * die Firmenfarbe) und baut daraus die Daten für `PUT /api/firma`.
- * Mahntage: Pflicht, ganze Zahl ab 1. BG-Satz: optional, 0 bis 100, leer = null.
+ * Mahntage: Pflicht, ganze Zahl ab 1. Eigener BG-Satz (solange kein Bescheid eingetragen ist): optional, 0 bis 100, leer = null.
  */
 export function pruefeFirmenEntwurf(entwurf: FirmenEntwurf): FirmenPruefung {
     const { tageBisZahlungserinnerung, tageBisErsteMahnung, tageBisZweiteMahnung, mahnverfahrenNeuesZahlungszielTage, bgSatzOverride, ...rest } = entwurf;

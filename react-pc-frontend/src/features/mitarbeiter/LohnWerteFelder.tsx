@@ -3,7 +3,7 @@ import { DecimalInput } from '../../components/ui/decimal-input';
 import { HintergrundInfo } from '../../components/ui/info-button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
-import { KiHinweis, KiLiestAnzeige, KiVorschlagMarke } from './KiAnzeigen';
+import { KiHinweis, KiLiestAnzeige, KiVorschlagMarke } from '../../components/pdfDialog/KiAnzeigen';
 import type { LohnPdfFelder } from './useLohnPdfFelder';
 
 /** „KI liest die PDF …“, danach „Vorschlag der KI“ mit Erklärung, dazu ein Hinweis der KI (amber). */

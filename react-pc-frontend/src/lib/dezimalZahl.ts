@@ -22,6 +22,11 @@ export const formatEur = (v: number): string => eur.format(Number.isFinite(v) ? 
 export const formatBetrag = (v: number | null | undefined): string =>
     v == null || !Number.isFinite(v) ? '–' : betrag.format(v);
 
+const prozent = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+/** Prozent mit Dezimalkomma, höchstens zwei Stellen, geschütztes Leerzeichen vor „%“: „2,14 %“, „20 %“. */
+export const formatProzent = (v: number): string => `${prozent.format(Number.isFinite(v) ? v : 0)}\u00a0%`;
+
 /** Kaufmännisch auf Cent runden, auch bei negativen Beträgen (Gutschrift) symmetrisch; ohne Binärfehler (1,005 → 1,01). */
 export function rundeAufCent(wert: number): number {
     const vorzeichen = wert < 0 ? -1 : 1;

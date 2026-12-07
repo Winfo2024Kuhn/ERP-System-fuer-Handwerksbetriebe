@@ -36,6 +36,7 @@ describe('ErfolgsKennzahlen', () => {
         expect(await screen.findByText(/Ihre eigenen Stunden und die Stundensätze aus der Kalkulation werden hier nicht abgezogen\. Ausgaben, die nur im Kassenbuch stehen, sind noch nicht enthalten\./)).toBeVisible();
         await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Woher kommen die Löhne?' }));
         expect(await screen.findByText(/nach den hinterlegten Sätzen dazugerechnet, nicht aus der Abrechnung abgelesen/)).toBeVisible();
+        expect(screen.getByText(/Für Jahre mit eingetragenem BG-Bescheid zählt genau der Beitrag laut Bescheid, verteilt nach den Löhnen der Monate\. Für die anderen Jahre gilt der Satz für die Kalkulation/)).toBeVisible();
         expect(screen.getByText(/zusätzlich als Eingangsrechnung, zählen diese Beträge doppelt/)).toBeVisible();
     });
 

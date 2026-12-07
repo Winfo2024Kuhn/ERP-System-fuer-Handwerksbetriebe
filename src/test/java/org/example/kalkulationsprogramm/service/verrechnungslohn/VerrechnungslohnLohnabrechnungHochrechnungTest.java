@@ -64,7 +64,9 @@ class VerrechnungslohnLohnabrechnungHochrechnungTest {
         MinijobGrenzeService grenzen = mock(MinijobGrenzeService.class);
         when(grenzen.betragAm(any())).thenReturn(Optional.of(new BigDecimal("603.00")));
         lohnBlock = new VerrechnungslohnLohnBlock(mock(MitarbeiterStundenlohnRepository.class), lohnabrechnungen,
-                new org.example.kalkulationsprogramm.service.lohn.LohnnebenkostenSaetzeLader(svSaetze, firma),
+                new org.example.kalkulationsprogramm.service.lohn.LohnnebenkostenSaetzeLader(svSaetze,
+                        new org.example.kalkulationsprogramm.service.bgbescheid.BgSatzRegelLader(
+                                mock(org.example.kalkulationsprogramm.repository.BgBeitragsbescheidRepository.class), firma)),
                 new MitarbeiterMonatslohn(grenzen, Clock.systemDefaultZone()));
     }
 

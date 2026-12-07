@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { useToast } from '../../components/ui/toast';
 import type { LohnVorschlag } from './lohnabrechnungApi';
-import { pruefeBruttolohn, pruefePdf } from './lohnNachtragen';
+import { pruefePdf } from '../../components/pdfDialog/pruefePdf';
+import { pruefeBruttolohn } from './lohnNachtragen';
 import { ersteSeite, pruefeSeiten, seitenFehlen } from './lohnSeiten';
 import { werteAusVorschlag, type VorschlagFeld } from './lohnVorschlag';
 import { useLohnVorschlag } from './useLohnVorschlag';

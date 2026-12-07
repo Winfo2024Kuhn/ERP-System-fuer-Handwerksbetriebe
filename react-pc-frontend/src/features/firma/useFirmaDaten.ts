@@ -37,10 +37,11 @@ export function useFirmaDaten() {
         [],
     );
 
-    const speichern = async () => {
-        if (!firma) return;
+    /** Prüft und speichert; `true`, wenn der Server gespeichert hat. */
+    const speichern = async (): Promise<boolean> => {
+        if (!firma) return false;
         const pruefung = pruefeFirmenEntwurf(firma);
-        if (!pruefung.ok) { toast.error(pruefung.meldung); return; }
+        if (!pruefung.ok) { toast.error(pruefung.meldung); return false; }
         setSpeichert(true);
         try {
             const res = await fetch('/api/firma', {
@@ -51,12 +52,14 @@ export function useFirmaDaten() {
             if (res.ok) {
                 setFirma(firmenEntwurf(await res.json()));
                 toast.success('Firmendaten gespeichert.');
-            } else {
-                toast.error('Firmendaten konnten nicht gespeichert werden.');
+                return true;
             }
+            toast.error('Firmendaten konnten nicht gespeichert werden.');
+            return false;
         } catch (e) {
             console.error('Fehler beim Speichern', e);
             toast.error('Firmendaten konnten nicht gespeichert werden.');
+            return false;
         } finally {
             setSpeichert(false);
         }

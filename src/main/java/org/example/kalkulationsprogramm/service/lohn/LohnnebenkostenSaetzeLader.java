@@ -5,24 +5,25 @@ import java.time.LocalDate;
 
 import org.example.kalkulationsprogramm.domain.SvSatz;
 import org.example.kalkulationsprogramm.domain.SvSatzTyp;
-import org.example.kalkulationsprogramm.repository.FirmeninformationRepository;
 import org.example.kalkulationsprogramm.repository.SvSatzRepository;
+import org.example.kalkulationsprogramm.service.bgbescheid.BgSatzRegel;
+import org.example.kalkulationsprogramm.service.bgbescheid.BgSatzRegelLader;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
 
 /**
  * Lädt die {@link LohnnebenkostenSaetze} eines Jahres: Sozialversicherungs-Sätze zum 1. Januar
- * (fehlt ein Satz, gilt 0 %) und den BG-Satz der Firma. Einmal je Jahr aufrufen, nicht je Person.
+ * (fehlt ein Satz, gilt 0 %) und den BG-Satz des Jahres nach {@code BgSatzRegel} (Beitragsbescheide,
+ * eigener Satz, Gewerk) samt Beitrag laut Bescheid des Jahres – eine Abfrage der Bescheide. Einmal je
+ * Jahr aufrufen, nicht je Person.
  */
 @Component
 @RequiredArgsConstructor
 public class LohnnebenkostenSaetzeLader {
 
-    private static final long FIRMA_ID = 1L;
-
     private final SvSatzRepository svSatzRepository;
-    private final FirmeninformationRepository firmeninformationRepository;
+    private final BgSatzRegelLader bgSatzRegelLader;
 
     public LohnnebenkostenSaetze fuerJahr(int jahr) {
         LocalDate stichtag = LocalDate.of(jahr, 1, 1);
@@ -37,8 +38,8 @@ public class LohnnebenkostenSaetzeLader {
                 prozent(SvSatzTyp.U1_UMLAGE, stichtag),
                 prozent(SvSatzTyp.U2_UMLAGE, stichtag),
                 prozent(SvSatzTyp.INSOLVENZGELDUMLAGE, stichtag));
-        BigDecimal bg = LohnnebenkostenSaetze.bgSatz(firmeninformationRepository.findById(FIRMA_ID).orElse(null));
-        return new LohnnebenkostenSaetze(sv, bg);
+        BgSatzRegel bg = bgSatzRegelLader.lade();
+        return new LohnnebenkostenSaetze(sv, bg.fuerJahr(jahr), bg.beitragLautBescheid(jahr));
     }
 
     private BigDecimal prozent(SvSatzTyp typ, LocalDate stichtag) {
