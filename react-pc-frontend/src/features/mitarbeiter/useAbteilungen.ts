@@ -5,7 +5,7 @@ import type { Abteilung } from './mitarbeiterTypen';
 
 const FEHLER = 'Abteilungen konnten nicht geladen werden.';
 
-/** Abteilungen für den Bearbeiten-Dialog der Seite „Mitarbeiter“; lädt einmal beim Öffnen der Seite. */
+/** Abteilungen der Seite „Mitarbeiter“ (Filter der Übersicht und Bearbeiten-Dialog); lädt einmal beim Öffnen der Seite. */
 export function useAbteilungen(): Abteilung[] {
     const zeigeFehler = useToast().error;
     const [abteilungen, setAbteilungen] = useState<Abteilung[]>([]);

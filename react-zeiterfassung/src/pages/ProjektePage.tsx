@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Search, Briefcase, MapPin, User, Loader2, Image, ChevronRight, Navigation, Phone, X, Camera, Plus, Smartphone, FolderOpen, RefreshCw, MessageCircle } from 'lucide-react'
+import { ArrowLeft, Search, Briefcase, MapPin, User, Loader2, Image, ChevronRight, Navigation, X, Camera, Plus, FolderOpen, RefreshCw, MessageCircle } from 'lucide-react'
 import { OfflineService } from '../services/OfflineService'
 import { ImageViewer } from '../components/ui/image-viewer'
 import { useToast } from '../components/ui/toast'
 import { fotoFehlerText, ladeFotosEinzelnHoch, sendeFoto, fotoErgebnisMeldung, fortschrittText } from '../lib/fotoUpload'
-import { anrufbareNummer } from '../lib/telefon'
+import { adresseZeile, openExternalMap } from '../lib/karte'
+import { AnrufKnopf } from '../components/AnrufKnopf'
 
 interface Projekt {
     id: number
@@ -68,7 +69,6 @@ export default function ProjektePage({ mitarbeiter, syncStatus, onSync }: Projek
     const [bilder, setBilder] = useState<Bild[]>([])
     const [viewerIndex, setViewerIndex] = useState<number | null>(null)
     const [uploading, setUploading] = useState(false)
-    const [showPhoneModal, setShowPhoneModal] = useState(false)
     const [showUploadModal, setShowUploadModal] = useState(false)
     const [pendingPhotos, setPendingPhotos] = useState<PendingPhoto[]>([])
     const pendingPhotosRef = useRef<PendingPhoto[]>([])
@@ -220,50 +220,12 @@ export default function ProjektePage({ mitarbeiter, syncStatus, onSync }: Projek
         const strasse = selectedProjekt?.projektStrasse || selectedProjekt?.kundenStrasse
         const plz = selectedProjekt?.projektPlz || selectedProjekt?.kundenPlz
         const ort = selectedProjekt?.projektOrt || selectedProjekt?.kundenOrt
-        return `${strasse || ''} ${plz || ''} ${ort || ''}`
+        return adresseZeile(strasse, plz, ort)
     }
 
-    const openExternalMap = (address: string, navigation: boolean) => {
-        const encoded = encodeURIComponent(address)
-        const ua = navigator.userAgent || ''
-        const isIOS = /iPad|iPhone|iPod/.test(ua) && !(window as unknown as { MSStream?: unknown }).MSStream
-        const isAndroid = /Android/.test(ua)
-        if (isIOS) {
-            const gmaps = navigation ? `comgooglemaps://?daddr=${encoded}` : `comgooglemaps://?q=${encoded}`
-            const apple = navigation ? `maps://?daddr=${encoded}` : `maps://?q=${encoded}`
-            let didHide = false
-            const onVis = () => { if (document.hidden) didHide = true }
-            document.addEventListener('visibilitychange', onVis)
-            window.location.href = gmaps
-            window.setTimeout(() => {
-                document.removeEventListener('visibilitychange', onVis)
-                if (!didHide) window.location.href = apple
-            }, 1200)
-            return
-        }
-        if (isAndroid) {
-            window.location.href = `geo:0,0?q=${encoded}`
-            return
-        }
-        window.open(
-            navigation
-                ? `https://www.google.com/maps/dir/?api=1&destination=${encoded}`
-                : `https://www.google.com/maps/search/?api=1&query=${encoded}`,
-            '_blank'
-        )
-    }
+    const openMaps = () => openExternalMap(getAddress(), false)
 
-    const openMaps = () => {
-        const address = getAddress().trim()
-        if (!address) return
-        openExternalMap(address, false)
-    }
-
-    const openNavigation = () => {
-        const address = getAddress().trim()
-        if (!address) return
-        openExternalMap(address, true)
-    }
+    const openNavigation = () => openExternalMap(getAddress(), true)
 
     const openViewer = (idx: number) => {
         setViewerIndex(idx)
@@ -271,24 +233,6 @@ export default function ProjektePage({ mitarbeiter, syncStatus, onSync }: Projek
 
     const closeViewer = () => {
         setViewerIndex(null)
-    }
-
-    // Eine reine Ortsvorwahl (vom Büro beim Adresse-Eingeben vorgeschlagen) ist keine Nummer.
-    const festnetz = anrufbareNummer(selectedProjekt?.kundenTelefon)
-    const mobil = anrufbareNummer(selectedProjekt?.kundenMobil)
-
-    const handleCall = (number: string) => {
-        window.location.href = `tel:${number}`
-        setShowPhoneModal(false)
-    }
-
-    const openPhoneModal = () => {
-        if (festnetz && mobil) {
-            setShowPhoneModal(true)
-            return
-        }
-        const nummer = festnetz || mobil
-        if (nummer) handleCall(nummer)
     }
 
 
@@ -361,7 +305,6 @@ export default function ProjektePage({ mitarbeiter, syncStatus, onSync }: Projek
         }
     }
 
-    const hasPhoneNumber = Boolean(festnetz || mobil)
 
     return (
         <div className="h-full flex flex-col bg-slate-50">
@@ -598,30 +541,7 @@ export default function ProjektePage({ mitarbeiter, syncStatus, onSync }: Projek
                                     <p className="text-lg font-semibold text-slate-900 mb-3">
                                         {selectedProjekt.kundenName}
                                     </p>
-                                    {hasPhoneNumber && (
-                                        <button
-                                            onClick={openPhoneModal}
-                                            className="w-full flex items-center gap-3 p-3 bg-slate-50 hover:bg-green-50 border border-slate-200 hover:border-green-200 rounded-xl transition-all"
-                                        >
-                                            <div className="w-10 h-10 flex-shrink-0 bg-green-100 rounded-lg flex items-center justify-center">
-                                                <Phone className="w-5 h-5 text-green-600" />
-                                            </div>
-                                            <div className="min-w-0 flex-1 text-left">
-                                                <p className="text-xs text-slate-500">Telefon</p>
-                                                <p className="text-slate-900 font-medium">
-                                                    {festnetz && mobil
-                                                        ? '2 Nummern verfügbar'
-                                                        : (festnetz || mobil)}
-                                                </p>
-                                            </div>
-                                            <span className="text-green-600 text-sm font-medium">Anrufen</span>
-                                        </button>
-                                    )}
-                                    {!hasPhoneNumber && (
-                                        <p className="text-center text-slate-400 text-sm py-2">
-                                            Keine Telefonnummer hinterlegt
-                                        </p>
-                                    )}
+                                    <AnrufKnopf festnetz={selectedProjekt.kundenTelefon} mobil={selectedProjekt.kundenMobil} />
                                 </div>
                             </>
                         )}
@@ -805,58 +725,6 @@ export default function ProjektePage({ mitarbeiter, syncStatus, onSync }: Projek
                 </div>
             )}
 
-            {showPhoneModal && selectedProjekt && (
-                <div role="dialog" aria-modal="true" aria-label="Nummer wählen" className="fixed inset-0 bg-black/50 z-50 flex items-end justify-center">
-                    <div className="bg-white w-full max-w-md rounded-t-2xl p-6 pb-8 animate-slide-up">
-                        <div className="flex items-center justify-between mb-6">
-                            <h3 className="text-lg font-bold text-slate-900">Nummer wählen</h3>
-                            <button
-                                onClick={() => setShowPhoneModal(false)}
-                                aria-label="Schließen"
-                                className="p-2 hover:bg-slate-100 rounded-full"
-                            >
-                                <X className="w-5 h-5 text-slate-500" />
-                            </button>
-                        </div>
-                        <div className="space-y-3">
-                            {festnetz && (
-                                <button
-                                    onClick={() => handleCall(festnetz)}
-                                    className="w-full bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl p-4 flex items-center gap-4 transition-colors"
-                                >
-                                    <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
-                                        <Phone className="w-6 h-6 text-blue-600" />
-                                    </div>
-                                    <div className="flex-1 text-left">
-                                        <p className="font-medium text-slate-900">Festnetz</p>
-                                        <p className="text-slate-500">{festnetz}</p>
-                                    </div>
-                                </button>
-                            )}
-                            {mobil && (
-                                <button
-                                    onClick={() => handleCall(mobil)}
-                                    className="w-full bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl p-4 flex items-center gap-4 transition-colors"
-                                >
-                                    <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
-                                        <Smartphone className="w-6 h-6 text-green-600" />
-                                    </div>
-                                    <div className="flex-1 text-left">
-                                        <p className="font-medium text-slate-900">Mobil</p>
-                                        <p className="text-slate-500">{mobil}</p>
-                                    </div>
-                                </button>
-                            )}
-                        </div>
-                        <button
-                            onClick={() => setShowPhoneModal(false)}
-                            className="w-full mt-4 py-3 text-slate-500 font-medium"
-                        >
-                            Abbrechen
-                        </button>
-                    </div>
-                </div>
-            )}
 
             {viewerIndex !== null && (
                 <ImageViewer

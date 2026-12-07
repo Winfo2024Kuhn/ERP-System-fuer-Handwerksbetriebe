@@ -2,7 +2,11 @@
 
 Der Lohn einer Person wird an genau einer Stelle eingestellt: beim Mitarbeiter unter **Vorlagen & Stammdaten → Mitarbeiter**, „Bearbeiten“, Bereich **Lohn**. Der [Stundensatz-Rechner](stundensatz-rechner.md) und die Ehegattengehalt-Automatik im Kassenbuch nehmen den Betrag von dort.
 
-**Mitarbeiter finden:** Die Übersicht zeigt 24 Mitarbeiter je Seite, sortiert nach Nachname. Darunter steht zum Beispiel „Seite 2 von 3 · 57 Mitarbeiter“, mit „Zurück“ und „Weiter“ blättert man. Das Suchfeld neben „Neu“ sucht nach Name oder E-Mail über alle Mitarbeiter. Seite und Suche stehen in der Adresse, ein Lesezeichen führt also genau dorthin.
+**Mitarbeiter finden:** Die Übersicht zeigt 24 Mitarbeiter je Seite, sortiert nach Nachname. Darunter steht zum Beispiel „Seite 2 von 3 · 57 Mitarbeiter“, mit „Zurück“ und „Weiter“ blättert man. Das Suchfeld sucht nach Name oder E-Mail über alle Mitarbeiter.
+
+**Nach Abteilung und Status filtern:** Neben dem Suchfeld stehen zwei Auswahlfelder. „Abteilung“ zeigt nur die Mitarbeiter einer Abteilung (zum Beispiel Werkstatt), Standard ist „Alle Abteilungen“. „Status“ steht zuerst auf „Aktiv“, also ohne ausgeschiedene Mitarbeiter; „Nicht aktiv“ zeigt nur die ausgeschiedenen, „Alle“ beide. Suche und Filter lassen sich kombinieren, jeder Wechsel springt auf Seite 1, und die Zahl unten zählt nur die gefilterten. Nicht aktive Mitarbeiter tragen auf der Karte das Kennzeichen „Nicht aktiv“ und sind grau statt rot. Findet ein Filter niemanden, nennt die Seite, wonach gefiltert ist, und „Filter zurücksetzen“ stellt alles wieder auf Standard. Ob jemand aktiv ist, stellt man im Mitarbeiter unter „Bearbeiten“ im Bereich „Status“ ein; ausgeschiedene Mitarbeiter werden nicht gelöscht, ihre Zeiten, Lohnabrechnungen und Dokumente bleiben gespeichert.
+
+Seite, Suche und Filter stehen in der Adresse, ein Lesezeichen oder der Zurück-Knopf führt also genau dorthin.
 
 **Wer sieht den Lohn?** Lohnbeträge und den Stundenlohn-Verlauf sieht und ändert nur ein Admin, ebenso die Lohn-Stammdaten unter Firma. Andere Benutzer sehen die Mitarbeiter ohne Beträge; speichern sie einen Mitarbeiter, bleibt der Lohn so, wie der Admin ihn eingetragen hat. Die Lohnabrechnungen eines Mitarbeiters (Reiter „Lohnabrechnungen“) und die Löhne in der Erfolgsanalyse sehen Admins und Geschäftsführer.
 

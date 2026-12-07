@@ -5,6 +5,7 @@ import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterDokumentRespo
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterDto;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterErstellenDto;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterNotizDto;
+import org.example.kalkulationsprogramm.service.MitarbeiterFilter;
 import org.example.kalkulationsprogramm.service.MitarbeiterService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -17,7 +18,6 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -86,7 +86,7 @@ class MitarbeiterControllerTest {
         @Test
         @DisplayName("Gibt Einträge, Gesamtzahl, Seite und Seitengröße zurück und reicht die Parameter durch")
         void gibtSeiteZurueck() throws Exception {
-            given(mitarbeiterSeiten.seite(1, 24, "max")).willReturn(seite(buildMitarbeiterDto(1L, "Max", "Mustermann")));
+            given(mitarbeiterSeiten.seite(1, 24, new MitarbeiterFilter("max", null, null))).willReturn(seite(buildMitarbeiterDto(1L, "Max", "Mustermann")));
 
             mockMvc.perform(get("/api/mitarbeiter/seite").param("seite", "1").param("groesse", "24").param("suche", "max"))
                     .andExpect(status().isOk())
@@ -98,9 +98,9 @@ class MitarbeiterControllerTest {
         }
 
         @Test
-        @DisplayName("Ohne Parameter: Seite 0 zu 24 Personen, ohne Suche")
+        @DisplayName("Ohne Parameter: Seite 0 zu 24 Personen, ohne Suche und ohne Filter")
         void ohneParameter() throws Exception {
-            given(mitarbeiterSeiten.seite(0, 24, null)).willReturn(seite());
+            given(mitarbeiterSeiten.seite(0, 24, MitarbeiterFilter.ALLE)).willReturn(seite());
 
             mockMvc.perform(get("/api/mitarbeiter/seite"))
                     .andExpect(status().isOk())
@@ -133,11 +133,42 @@ class MitarbeiterControllerTest {
                     .andExpect(status().isOk());
             mockMvc.perform(get("/api/mitarbeiter/seite").param("suche", "<script>alert(1)</script>"))
                     .andExpect(status().isOk());
-            org.mockito.Mockito.verify(mitarbeiterSeiten).seite(0, 24, "'; DROP TABLE mitarbeiter; --");
+            org.mockito.Mockito.verify(mitarbeiterSeiten).seite(0, 24,
+                    new MitarbeiterFilter("'; DROP TABLE mitarbeiter; --", null, null));
             mockMvc.perform(get("/api/mitarbeiter/seite").param("seite", "abc"))
                     .andExpect(status().isBadRequest());
             mockMvc.perform(get("/api/mitarbeiter/seite").param("groesse", "<script>"))
                     .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        @DisplayName("Abteilung und Aktiv werden zusammen mit der Suche durchgereicht")
+        void filterWerdenDurchgereicht() throws Exception {
+            given(mitarbeiterSeiten.seite(anyInt(), anyInt(), any())).willReturn(seite());
+
+            mockMvc.perform(get("/api/mitarbeiter/seite").param("suche", "must").param("abteilungId", "7")
+                    .param("aktiv", "true"))
+                    .andExpect(status().isOk());
+            mockMvc.perform(get("/api/mitarbeiter/seite").param("aktiv", "false"))
+                    .andExpect(status().isOk());
+
+            org.mockito.Mockito.verify(mitarbeiterSeiten).seite(0, 24, new MitarbeiterFilter("must", 7L, true));
+            org.mockito.Mockito.verify(mitarbeiterSeiten).seite(0, 24, new MitarbeiterFilter(null, null, false));
+        }
+
+        @Test
+        @DisplayName("Abteilung 0, negativ oder kein Zahlwert: 400 mit verständlicher Meldung, keine Abfrage")
+        void ungueltigeAbteilung() throws Exception {
+            for (String id : List.of("0", "-1")) {
+                mockMvc.perform(get("/api/mitarbeiter/seite").param("abteilungId", id))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.message").value("Ungültige Abteilung."));
+            }
+            mockMvc.perform(get("/api/mitarbeiter/seite").param("abteilungId", "'; DROP TABLE abteilung; --"))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(get("/api/mitarbeiter/seite").param("aktiv", "<script>alert(1)</script>"))
+                    .andExpect(status().isBadRequest());
+            org.mockito.Mockito.verifyNoInteractions(mitarbeiterSeiten);
         }
     }
 

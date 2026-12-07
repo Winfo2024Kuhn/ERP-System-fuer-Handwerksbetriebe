@@ -21,11 +21,17 @@ public interface MitarbeiterRepository extends JpaRepository<Mitarbeiter, Long> 
     /** Reihenfolge der Mitarbeiter-Übersicht: Nachname, Vorname ohne Groß-/Kleinschreibung, dann ID (stabil). */
     String SORTIERUNG_MENSCH = "ORDER BY lower(m.nachname) ASC NULLS LAST, lower(m.vorname) ASC NULLS LAST, m.id ASC";
 
-    /** Suchbedingung der Mitarbeiter-Übersicht ({@code :muster} aus {@code LikeMuster.enthaelt}). */
-    String SUCHE_MENSCH = "AND (lower(m.vorname) LIKE :muster ESCAPE '\\' "
+    /**
+     * Bedingungen der Mitarbeiter-Übersicht ({@link #filtereMenschenIds}): nur Menschen, dazu optional Suche
+     * ({@code :muster} aus {@code LikeMuster.enthaelt}), Abteilung und Aktiv – in Abfrage und Zählung gleich.
+     */
+    String FILTER_MENSCH = "m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH "
+            + "AND (:muster IS NULL OR lower(m.vorname) LIKE :muster ESCAPE '\\' "
             + "OR lower(m.nachname) LIKE :muster ESCAPE '\\' "
             + "OR lower(concat(m.vorname, ' ', m.nachname)) LIKE :muster ESCAPE '\\' "
-            + "OR lower(m.email) LIKE :muster ESCAPE '\\') ";
+            + "OR lower(m.email) LIKE :muster ESCAPE '\\') "
+            + "AND (:abteilungId IS NULL OR EXISTS (SELECT a FROM m.abteilungen a WHERE a.id = :abteilungId)) "
+            + "AND (:aktiv IS NULL OR COALESCE(m.aktiv, true) = :aktiv) ";
 
     Optional<Mitarbeiter> findByLoginToken(String loginToken);
 
@@ -43,23 +49,21 @@ public interface MitarbeiterRepository extends JpaRepository<Mitarbeiter, Long> 
     @Query("SELECT m FROM Mitarbeiter m WHERE m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH AND m.aktiv = true")
     List<Mitarbeiter> findAktiveMenschen();
 
-    /** IDs einer Seite der Mitarbeiter-Übersicht: dieselben Personen wie {@link #findMenschen()}, sortiert nach Nachname, Vorname. */
-    @Query(value = "SELECT m.id FROM Mitarbeiter m "
-            + "WHERE m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH " + SORTIERUNG_MENSCH,
-            countQuery = "SELECT count(m) FROM Mitarbeiter m "
-                    + "WHERE m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH")
-    Page<Long> findMenschenIds(Pageable seite);
-
     /**
-     * Wie {@link #findMenschenIds}, aber nur Treffer, deren Vorname, Nachname, „Vorname Nachname“ oder
-     * E-Mail das Muster enthält ({@code LikeMuster.enthaelt(…)}, klein geschrieben).
+     * IDs einer Seite der Mitarbeiter-Übersicht: Menschen (wie {@link #findMenschen()}), sortiert nach Nachname,
+     * Vorname; Gesamtzahl über dieselben Bedingungen. Jeder Filter ist optional ({@code null} = ohne diesen Filter):
+     * <ul>
+     *   <li>{@code muster}: Vorname, Nachname, „Vorname Nachname“ oder E-Mail enthält es
+     *       ({@code LikeMuster.enthaelt(…)}, klein geschrieben)</li>
+     *   <li>{@code abteilungId}: Person gehört (u. a.) dieser Abteilung an – per {@code EXISTS}, damit Personen
+     *       mit mehreren Abteilungen nie doppelt erscheinen und die Zählung stimmt</li>
+     *   <li>{@code aktiv}: {@code true} = aktiv (ein leerer Wert zählt als aktiv), {@code false} = nicht aktiv</li>
+     * </ul>
      */
-    @Query(value = "SELECT m.id FROM Mitarbeiter m "
-            + "WHERE m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH " + SUCHE_MENSCH
-            + SORTIERUNG_MENSCH,
-            countQuery = "SELECT count(m) FROM Mitarbeiter m "
-                    + "WHERE m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH " + SUCHE_MENSCH)
-    Page<Long> sucheMenschenIds(@Param("muster") String muster, Pageable seite);
+    @Query(value = "SELECT m.id FROM Mitarbeiter m WHERE " + FILTER_MENSCH + SORTIERUNG_MENSCH,
+            countQuery = "SELECT count(m) FROM Mitarbeiter m WHERE " + FILTER_MENSCH)
+    Page<Long> filtereMenschenIds(@Param("muster") String muster, @Param("abteilungId") Long abteilungId,
+            @Param("aktiv") Boolean aktiv, Pageable seite);
 
     /** Die Personen einer Seite samt Abteilungen und Krankenkasse in einer Abfrage (ohne Reihenfolge). */
     @Query("SELECT DISTINCT m FROM Mitarbeiter m LEFT JOIN FETCH m.abteilungen LEFT JOIN FETCH m.krankenkasse "

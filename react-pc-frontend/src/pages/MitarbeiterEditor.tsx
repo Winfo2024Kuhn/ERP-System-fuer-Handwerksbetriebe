@@ -156,7 +156,7 @@ export default function MitarbeiterEditor() {
             <QrCodeDialog offen={isQrModalOpen} onOffen={setIsQrModalOpen} mitarbeiter={selectedMitarbeiter} code={anmeldeCode} />
 
             {view === 'LIST' || !selectedMitarbeiter ? (
-                <MitarbeiterUebersicht liste={liste} onNeu={() => oeffneDialog({})} onOeffnen={oeffneMitarbeiter} />
+                <MitarbeiterUebersicht liste={liste} abteilungen={abteilungen} onNeu={() => oeffneDialog({})} onOeffnen={oeffneMitarbeiter} />
             ) : (
                 <DetailLayout
                     header={
