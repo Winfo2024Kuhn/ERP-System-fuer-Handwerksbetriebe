@@ -29,6 +29,8 @@ export interface NachladeListe<T> {
     fehler: string | null;
     mehrLaden: () => void;
     neuLaden: () => void;
+    /** Einen geänderten Eintrag an seiner Stelle austauschen (z. B. nach Zuordnen), ohne neu zu laden. */
+    ersetze: (eintrag: T) => void;
 }
 
 const leer = <T,>(schluessel: string | null): Stand<T> => ({
@@ -110,6 +112,13 @@ export function useNachladeListe<T>(
         setVersion((v) => v + 1);
     }, []);
 
+    const ersetze = useCallback((eintrag: T) => {
+        const gesucht = schluesselRef.current(eintrag);
+        setStand((s) => (s.eintraege.some((e) => schluesselRef.current(e) === gesucht)
+            ? { ...s, eintraege: s.eintraege.map((e) => (schluesselRef.current(e) === gesucht ? eintrag : e)) }
+            : s));
+    }, []);
+
     return {
         eintraege: stand.eintraege,
         gesamt: stand.gesamt,
@@ -118,5 +127,6 @@ export function useNachladeListe<T>(
         fehler: stand.fehler,
         mehrLaden,
         neuLaden,
+        ersetze,
     };
 }

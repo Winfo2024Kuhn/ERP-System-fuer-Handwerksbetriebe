@@ -220,12 +220,5 @@ export interface WaehlTelefon {
     name: string;
 }
 
-/** Seite einer Spring-Page, auf das Nötige reduziert. */
-export interface Seite<T> {
-    inhalt: T[];
-    gesamt: number;
-    seiten: number;
-}
-
 /** Wohin ein Zuordnen-Aufruf geht. */
 export type ZuordnenZiel = { art: 'anruf'; id: number } | { art: 'sprachnachricht'; id: number };

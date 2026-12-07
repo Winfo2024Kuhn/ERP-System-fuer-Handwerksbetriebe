@@ -1,18 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { RefreshCw, Voicemail } from 'lucide-react';
 import { Button } from '../../components/ui/button';
-import { ladeSprachnachrichten } from './api';
+import { MehrLadenLeiste } from '../../components/ui/mehr-laden-leiste';
+import { ladeSprachnachrichten, NACHRICHTEN_SEITENGROESSE } from './api';
 import { FilterChips } from './FilterChips';
 import { TagFilter } from './TagFilter';
 import { anrufbeantworterName, tagAnzeige, tagAusAdresse } from './format';
 import { SprachnachrichtEintrag } from './SprachnachrichtEintrag';
 import type { Anrufbeantworter, Sprachnachricht, ZuordnenZiel } from './types';
+import { useTelefonListe } from './useTelefonListe';
 import { useZuordnen } from './useZuordnen';
 import { scrolleMittigInDenBlick } from '../../lib/scrollInDenBlick';
 
 /**
- * Reiter „Anrufbeantworter": alle Nachrichten, neueste zuerst.
+ * Reiter „Anrufbeantworter": Nachrichten, neueste zuerst, 25 je Seite, weitere
+ * per „Mehr laden“ (Filter und Seiten macht der Server).
  *
  * <p>Ein Chip pro Anrufbeantworter mit dessen Namen aus der FRITZ!Box
  * (z. B. „AB Tag", „AB Nacht"), dazu ein Tagesfilter (`?tag=2026-09-29`).
@@ -33,44 +36,16 @@ export function AnrufbeantworterListe({ anrufbeantworter, aktualisierung }: Anru
     const hervorgehobenId = Number(params.get('nachricht')) || null;
     const tag = tagAusAdresse(params);
 
-    const [nachrichten, setNachrichten] = useState<Sprachnachricht[]>([]);
-    const [laedt, setLaedt] = useState(true);
-    const [fehler, setFehler] = useState<string | null>(null);
-    const [neuLaden, setNeuLaden] = useState(0);
     const gescrollt = useRef<number | null>(null);
     const eintraegeRef = useRef(new Map<number, HTMLLIElement>());
 
-    // Ergebnisse erst in den Promise-Callbacks übernehmen, nicht synchron im Effekt.
-    const anfrageRef = useRef(0);
-    const lade = useCallback(() => {
-        const nummer = ++anfrageRef.current;
-        return ladeSprachnachrichten({ anrufbeantworter: abFilter, tag: tag || undefined })
-            .then((liste) => {
-                if (nummer === anfrageRef.current) setNachrichten(liste);
-            })
-            .catch((e: unknown) => {
-                if (nummer === anfrageRef.current) {
-                    setFehler(e instanceof Error ? e.message : 'Die Nachrichten konnten nicht geladen werden.');
-                }
-            })
-            .finally(() => {
-                if (nummer === anfrageRef.current) setLaedt(false);
-            });
-    }, [abFilter, tag]);
-
-    // Andere Filter, „Jetzt abholen“ oder „Erneut laden“: sofort als „lädt“
-    // zeigen, bevor der Effekt unten neu holt.
-    const ladeAnlass = JSON.stringify([abFilter, tag, aktualisierung, neuLaden]);
-    const [letzterLadeAnlass, setLetzterLadeAnlass] = useState(ladeAnlass);
-    if (letzterLadeAnlass !== ladeAnlass) {
-        setLetzterLadeAnlass(ladeAnlass);
-        setLaedt(true);
-        setFehler(null);
-    }
-
-    useEffect(() => {
-        void lade();
-    }, [lade, aktualisierung, neuLaden]);
+    const lader = useCallback(
+        (seite: number, signal: AbortSignal) =>
+            ladeSprachnachrichten({ anrufbeantworter: abFilter, tag: tag || undefined }, seite, NACHRICHTEN_SEITENGROESSE, signal),
+        [abFilter, tag],
+    );
+    const liste = useTelefonListe(JSON.stringify([abFilter, tag]), lader, aktualisierung);
+    const { eintraege: nachrichten, laedt, fehler, ersetze } = liste;
 
     useEffect(() => {
         if (!hervorgehobenId || gescrollt.current === hervorgehobenId) return;
@@ -94,9 +69,6 @@ export function AnrufbeantworterListe({ anrufbeantworter, aktualisierung }: Anru
         setParams(naechste, { replace: true });
     };
 
-    const ersetze = useCallback((neu: Sprachnachricht) => {
-        setNachrichten((alt) => alt.map((n) => (n.id === neu.id ? neu : n)));
-    }, []);
     const zuordnen = useZuordnen<Sprachnachricht>(useCallback((_ziel: ZuordnenZiel, neu: Sprachnachricht) => ersetze(neu), [ersetze]));
 
     const chips = [
@@ -116,7 +88,7 @@ export function AnrufbeantworterListe({ anrufbeantworter, aktualisierung }: Anru
             {fehler ? (
                 <div role="alert" className="flex flex-col items-center gap-3 rounded-lg border border-slate-200 bg-white p-10 text-center shadow-sm">
                     <p className="text-rose-800">{fehler}</p>
-                    <Button variant="outline" size="sm" onClick={() => setNeuLaden((n) => n + 1)}>
+                    <Button variant="outline" size="sm" onClick={liste.neuLaden}>
                         <RefreshCw aria-hidden="true" className="h-4 w-4" />
                         Erneut laden
                     </Button>
@@ -154,6 +126,10 @@ export function AnrufbeantworterListe({ anrufbeantworter, aktualisierung }: Anru
                         />
                     ))}
                 </ul>
+            )}
+
+            {!fehler && nachrichten.length > 0 && (
+                <MehrLadenLeiste angezeigt={nachrichten.length} gesamt={liste.gesamt} laedtMehr={liste.laedtMehr} onMehrLaden={liste.mehrLaden} />
             )}
 
             {zuordnen.dialogElement}

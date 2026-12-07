@@ -4,6 +4,8 @@ import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegKategorie;
 import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -20,12 +22,41 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
 
     List<Beleg> findByStatusOrderByUploadDatumDesc(BelegStatus status);
 
-    @Query("SELECT b FROM Beleg b WHERE b.status = :status AND b.belegKategorie = :kategorie "
-            + "ORDER BY b.belegDatum DESC NULLS LAST")
-    List<Beleg> findByStatusAndBelegKategorieOrderByBelegDatumDesc(@Param("status") BelegStatus status,
-            @Param("kategorie") BelegKategorie kategorie);
+    /**
+     * Eine Seite der Liste „Belege &amp; Kasse“ ({@code service/beleg/BelegListe}), neueste Uploads zuerst,
+     * bei gleicher Zeit nach ID (stabil über Seiten). Schalter je Ansicht: {@code nurNeue} (Eingang),
+     * {@code ohneVerworfene} (Alle).
+     * {@code muster} ist {@code null} (keine Suche) oder ein {@code LikeMuster.enthaelt}-Muster in
+     * Kleinbuchstaben; gesucht wird in Belegnummer, Beschreibung, Lieferantenname, KI-Lieferant und
+     * Dateiname. Alle FETCH-Joins sind To-one, deshalb schneidet die Datenbank die Seite; die
+     * Zählabfrage kommt ohne FETCH aus. Sortierung steht hier, das {@link Pageable} bleibt unsortiert.
+     */
+    @Query(value = "SELECT b FROM Beleg b "
+            + "LEFT JOIN FETCH b.lieferant l "
+            + "LEFT JOIN FETCH b.sachkonto "
+            + "LEFT JOIN FETCH b.kostenstelle "
+            + "LEFT JOIN FETCH b.uploadedBy "
+            + "LEFT JOIN FETCH b.validiertVon "
+            + LISTEN_FILTER
+            + "ORDER BY b.uploadDatum DESC, b.id DESC",
+            countQuery = "SELECT count(b) FROM Beleg b LEFT JOIN b.lieferant l " + LISTEN_FILTER)
+    Page<Beleg> findeListe(@Param("nurNeue") boolean nurNeue,
+                           @Param("ohneVerworfene") boolean ohneVerworfene,
+                           @Param("muster") String muster,
+                           Pageable seite);
 
-    List<Beleg> findAllByOrderByUploadDatumDesc();
+    /** Bedingungen von {@link #findeListe}, gemeinsam für Liste und Zählabfrage. */
+    String LISTEN_FILTER = "WHERE (:nurNeue = false OR b.status = org.example.kalkulationsprogramm.domain.BelegStatus.NEU) "
+            + "AND (:ohneVerworfene = false OR b.status <> org.example.kalkulationsprogramm.domain.BelegStatus.VERWORFEN) "
+            + "AND (:muster IS NULL "
+            + "     OR lower(b.belegNummer) LIKE :muster ESCAPE '\\' "
+            + "     OR lower(b.beschreibung) LIKE :muster ESCAPE '\\' "
+            + "     OR lower(l.lieferantenname) LIKE :muster ESCAPE '\\' "
+            + "     OR lower(b.kiVorgeschlagenerLieferant) LIKE :muster ESCAPE '\\' "
+            + "     OR lower(b.originalDateiname) LIKE :muster ESCAPE '\\') ";
+
+    /** Zähler für Reiter (z. B. „Eingang“ = {@code NEU}). */
+    long countByStatus(BelegStatus status);
 
     @Query("SELECT b FROM Beleg b "
            + "LEFT JOIN FETCH b.lieferant "

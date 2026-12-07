@@ -8,6 +8,7 @@ import org.example.kalkulationsprogramm.domain.Abteilung;
 import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.TelefonAnrufArt;
+import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.dto.Telefon.AbholErgebnisDto;
 import org.example.kalkulationsprogramm.dto.Telefon.AnrufKontaktUeberblickDto;
 import org.example.kalkulationsprogramm.dto.Telefon.AnrufbeantworterDto;
@@ -40,7 +41,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -142,6 +142,11 @@ class TelefonControllerSecurityTest {
                 null, "AUTOMATISCH", new KontaktKurzDto("KUNDE", 5L, "Mustermann GmbH", "K-1", "Würzburg"), List.of(), null);
     }
 
+    @SafeVarargs
+    private static <T> Seite<T> seite(T... eintraege) {
+        return new Seite<>(List.of(eintraege), eintraege.length, 0, 50);
+    }
+
     private static SprachnachrichtDto nachricht() {
         return new SprachnachrichtDto(3L, 1, LocalDateTime.of(2026, 9, 29, 8, 14), "09311234567", 42, false,
                 LocalDateTime.of(2026, 9, 29, 12, 4), "Max Mustermann", "KEINE", null, List.of(), null);
@@ -209,12 +214,12 @@ class TelefonControllerSecurityTest {
     @DisplayName("Mit Recht: Anrufliste mit Filtern")
     void anrufliste() throws Exception {
         when(telefonService.anrufe(eq(TelefonAnrufArt.VERPASST), eq(true), eq("muster"), isNull(), isNull(), isNull(), isNull(), eq(0), eq(50)))
-                .thenReturn(new PageImpl<>(List.of(anruf())));
+                .thenReturn(seite(anruf()));
         mvc.perform(get("/api/telefon/anrufe").with(mitRecht())
                         .param("art", "VERPASST").param("nurUnbekannt", "true").param("suche", "muster"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].kontakt.name").value("Mustermann GmbH"))
-                .andExpect(jsonPath("$.content[0].art").value("VERPASST"));
+                .andExpect(jsonPath("$.eintraege[0].kontakt.name").value("Mustermann GmbH"))
+                .andExpect(jsonPath("$.eintraege[0].art").value("VERPASST"));
     }
 
     @Test
@@ -222,12 +227,13 @@ class TelefonControllerSecurityTest {
     void tagesfilter() throws Exception {
         LocalDate tag = LocalDate.of(2026, 9, 29);
         when(telefonService.anrufe(isNull(), eq(false), isNull(), eq(tag), isNull(), isNull(), isNull(), eq(0), eq(50)))
-                .thenReturn(new PageImpl<>(List.of(anruf())));
-        when(telefonService.sprachnachrichten(false, null, tag, null, null)).thenReturn(List.of(nachricht()));
+                .thenReturn(seite(anruf()));
+        when(telefonService.sprachnachrichten(false, null, tag, null, null, 0, 25)).thenReturn(seite(nachricht()));
         mvc.perform(get("/api/telefon/anrufe").with(mitRecht()).param("tag", "2026-09-29"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].id").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.eintraege[0].id").value(1));
         mvc.perform(get("/api/telefon/sprachnachrichten").with(mitRecht()).param("tag", "2026-09-29"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(3));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.eintraege[0].id").value(3))
+                .andExpect(jsonPath("$.gesamt").value(1));
         mvc.perform(get("/api/telefon/anrufe").with(mitRecht()).param("tag", "29.09.2026")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/telefon/sprachnachrichten").with(mitRecht()).param("tag", "'; DROP TABLE x; --"))
                 .andExpect(status().isBadRequest());
@@ -238,9 +244,9 @@ class TelefonControllerSecurityTest {
     @DisplayName("Mit Recht: Kontaktart-Filter, Kanzlei-Auswahl und Überblick zum Steuerberater")
     void steuerberater() throws Exception {
         when(telefonService.anrufe(isNull(), eq(false), isNull(), isNull(), eq("STEUERBERATER"), isNull(), isNull(), eq(0), eq(50)))
-                .thenReturn(new PageImpl<>(List.of(anruf())));
+                .thenReturn(seite(anruf()));
         mvc.perform(get("/api/telefon/anrufe").with(mitRecht()).param("kontaktart", "STEUERBERATER"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].id").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.eintraege[0].id").value(1));
         when(telefonService.anrufe(isNull(), eq(false), isNull(), isNull(), eq("PRIVAT"), isNull(), isNull(), eq(0), eq(50)))
                 .thenThrow(new IllegalArgumentException("Unbekannte Kontaktart."));
         mvc.perform(get("/api/telefon/anrufe").with(mitRecht()).param("kontaktart", "PRIVAT"))
@@ -312,11 +318,44 @@ class TelefonControllerSecurityTest {
     @Test
     @DisplayName("Mit Recht: nurOffen liefert die offenen verpassten Anrufe aus der Glocke")
     void offeneVerpasste() throws Exception {
-        when(telefonService.offeneVerpassteAnrufe(0, 50)).thenReturn(new PageImpl<>(List.of(anruf())));
+        when(telefonService.offeneVerpassteAnrufe(0, 50)).thenReturn(seite(anruf()));
         mvc.perform(get("/api/telefon/anrufe").with(mitRecht()).param("nurOffen", "true"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].art").value("VERPASST"));
+                .andExpect(jsonPath("$.eintraege[0].art").value("VERPASST"));
         verify(telefonService, never()).anrufe(any(), anyBoolean(), any(), any(), any(), any(), any(), anyInt(), anyInt());
+    }
+
+    @Test
+    @DisplayName("Seiten-Parameter: seite/groesse werden durchgereicht, Antwort hat eintraege/gesamt/seite/seitenGroesse")
+    void seitenParameter() throws Exception {
+        when(telefonService.sprachnachrichten(false, null, null, null, null, 0, 25)).thenReturn(seite(nachricht()));
+        mvc.perform(get("/api/telefon/sprachnachrichten").with(mitRecht()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.eintraege[0].id").value(3))
+                .andExpect(jsonPath("$.gesamt").value(1))
+                .andExpect(jsonPath("$.seite").value(0))
+                .andExpect(jsonPath("$.seitenGroesse").exists());
+
+        when(telefonService.sprachnachrichten(true, 1, null, 5L, null, -1, 100_000))
+                .thenReturn(new Seite<>(List.of(), 0, 0, 100));
+        mvc.perform(get("/api/telefon/sprachnachrichten").with(mitRecht()).param("nurNeue", "true")
+                        .param("anrufbeantworter", "1").param("kundeId", "5").param("seite", "-1").param("groesse", "100000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.seitenGroesse").value(100))
+                .andExpect(jsonPath("$.seite").value(0));
+
+        when(telefonService.offeneVerpassteAnrufe(2, 10)).thenReturn(new Seite<>(List.of(anruf()), 21, 2, 10));
+        mvc.perform(get("/api/telefon/anrufe").with(mitRecht()).param("nurOffen", "true")
+                        .param("seite", "2").param("groesse", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.gesamt").value(21))
+                .andExpect(jsonPath("$.seite").value(2))
+                .andExpect(jsonPath("$.content").doesNotExist());
+
+        mvc.perform(get("/api/telefon/sprachnachrichten").with(mitRecht()).param("seite", "'; DROP TABLE x; --"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/telefon/sprachnachrichten").with(ohneRecht()).param("seite", "1"))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -334,7 +373,7 @@ class TelefonControllerSecurityTest {
                 .andExpect(status().isBadRequest());
         String boese = "'; DROP TABLE telefon_anruf; --";
         when(telefonService.anrufe(isNull(), anyBoolean(), eq(boese), isNull(), isNull(), isNull(), isNull(), anyInt(), anyInt()))
-                .thenReturn(new PageImpl<>(List.of()));
+                .thenReturn(seite());
         mvc.perform(get("/api/telefon/anrufe").with(mitRecht()).param("suche", boese)).andExpect(status().isOk());
     }
 

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { listenSeite } from './hilfen/api';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 import { spacelosesWort } from './hilfen/testdaten';
@@ -74,7 +75,7 @@ async function stub(page: Page, sachkonten: typeof SACHKONTEN) {
         if (path === `/api/buchhaltung/belege/${BELEG.id}/datei`) {
             return route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL_PNG_BYTES });
         }
-        if (path === '/api/buchhaltung/belege') return json([BELEG]);
+        if (path === '/api/buchhaltung/belege') return json(listenSeite([BELEG], route.request().url()));
         if (path === '/api/buchhaltung/sachkonten') return json(sachkonten);
         if (path === '/api/buchhaltung/zahlungsarten') return json([]);
         if (path === '/api/buchhaltung/kasse/saldo') return json({ saldo: 0, mindestbestand: 0 });

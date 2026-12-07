@@ -51,6 +51,7 @@ class MobileBelegSecurityTest {
     @MockitoBean private BelegSplitService split;
     @MockitoBean private MwstRechnerService mwst;
     @MockitoBean private KassenbuchungService kasse;
+    @MockitoBean private org.example.kalkulationsprogramm.service.beleg.BelegListe belegListe;
     @MockitoBean(answers = Answers.CALLS_REAL_METHODS) private BelegService service;
     private Mitarbeiter caller;
 

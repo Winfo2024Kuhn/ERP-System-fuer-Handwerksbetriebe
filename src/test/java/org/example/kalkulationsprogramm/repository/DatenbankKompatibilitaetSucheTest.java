@@ -1,5 +1,13 @@
 package org.example.kalkulationsprogramm.repository;
 
+import org.example.kalkulationsprogramm.domain.Beleg;
+import org.example.kalkulationsprogramm.domain.BelegKategorie;
+import org.example.kalkulationsprogramm.domain.BelegStatus;
+import org.example.kalkulationsprogramm.dto.BelegDto;
+import org.example.kalkulationsprogramm.dto.Seite;
+import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.beleg.BelegListe;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -465,12 +473,77 @@ class DatenbankKompatibilitaetSucheTest {
                 when(zuordnung.verzeichnis()).thenReturn(new RufnummernZuordnungService.Verzeichnis());
                 TelefonService telefon = bauen(TelefonService.class, zuordnung);
                 List<Long> treffer = telefon.anrufe(null, false, "WÜRZBURG " + gross, LocalDate.of(2026, 3, 15),
-                        kontaktart, null, null, 0, 50).getContent().stream()
+                        kontaktart, null, null, 0, 50).eintraege().stream()
                         .map(org.example.kalkulationsprogramm.dto.Telefon.TelefonAnrufDto::id).toList();
                 return treffer.equals(List.of(anruf.getId())) ? null : "gefunden " + treffer;
             });
         }
         assertThat(fehler).as("Anrufsuchen, die auf dieser Datenbank scheitern oder anderes finden").isEmpty();
+    }
+
+    // ------------------------------------------------------------------
+    // Belege & Kasse (GET /api/buchhaltung/belege?ansicht=eingang|alle&suche=&seite=&groesse=)
+    // ------------------------------------------------------------------
+
+    @Test
+    @DisplayName("Belege: Ansichten eingang/alle, Suche ueber alle Felder ohne Gross-/Kleinschreibung, %/_ woertlich, seitenweise")
+    void belegListe() {
+        List<String> fehler = new ArrayList<>();
+        String gross = kennung.toUpperCase(Locale.ROOT);
+        String[][] faelle = {
+                {"eingang", null}, {"alle", null}, {"eingang", "RE-" + gross},
+                {"alle", "RE-" + gross}, {"alle", "BESCHREIBUNG " + gross}, {"alle", "STAHL " + gross},
+                {"alle", "KI " + gross}, {"alle", "DATEI_" + gross}, {"alle", "50% " + gross}};
+        for (String[] fall : faelle) {
+            pruefen(fehler, "Belege ansicht=" + fall[0] + " suche=" + fall[1], () -> {
+                Lieferanten lieferant = new Lieferanten();
+                lieferant.setLieferantenname("Stahl " + kennung);
+                em.persist(lieferant);
+                Beleg treffer = new Beleg();
+                treffer.setBelegNummer("re-" + kennung);
+                treffer.setBeschreibung("Beschreibung " + kennung + " 50% " + kennung);
+                treffer.setKiVorgeschlagenerLieferant("Ki " + kennung);
+                treffer.setOriginalDateiname("datei_" + kennung + ".pdf");
+                treffer.setLieferant(lieferant);
+                treffer.setGespeicherterDateiname("kompat-treffer.pdf");
+                treffer.setStatus(BelegStatus.NEU);
+                treffer.setBelegKategorie(BelegKategorie.KASSE_AUSGABE);
+                treffer.setUploadDatum(LocalDateTime.of(2026, 3, 15, 9, 0));
+                em.persist(treffer);
+                Beleg verworfen = new Beleg();
+                verworfen.setBelegNummer("re-" + kennung + "-verworfen");
+                verworfen.setStatus(BelegStatus.VERWORFEN);
+                verworfen.setGespeicherterDateiname("kompat-verworfen.pdf");
+                verworfen.setBelegKategorie(BelegKategorie.KASSE_AUSGABE);
+                verworfen.setUploadDatum(LocalDateTime.of(2026, 3, 15, 10, 0));
+                em.persist(verworfen);
+                Beleg dateiAnders = new Beleg();
+                dateiAnders.setOriginalDateiname("dateiX" + kennung + ".pdf");
+                dateiAnders.setStatus(BelegStatus.VALIDIERT);
+                dateiAnders.setGespeicherterDateiname("kompat-anders.pdf");
+                dateiAnders.setUploadDatum(LocalDateTime.of(2026, 3, 15, 8, 0));
+                em.persist(dateiAnders);
+                em.flush();
+                em.clear();
+                BelegService belegService = mock(BelegService.class);
+                when(belegService.toListenDto(org.mockito.ArgumentMatchers.any(Beleg.class), org.mockito.ArgumentMatchers.anyMap()))
+                        .thenAnswer(i -> BelegDto.Response.builder().id(i.getArgument(0, Beleg.class).getId()).build());
+                BelegListe liste = bauen(BelegListe.class, belegService);
+                Seite<BelegDto.Response> seite = liste.seite(fall[0], fall[1], 0, 1);
+                List<Long> ids = seite.eintraege().stream().map(BelegDto.Response::getId).toList();
+                if (fall[1] == null) {
+                    // ohne Suche: es zaehlen auch fremde Belege der Datenbank mit; nur Form pruefen
+                    return seite.seitenGroesse() == 1 && ids.size() <= 1 ? null : "Seite " + seite;
+                }
+                return ids.equals(List.of(treffer.getId())) && seite.gesamt() == 1 ? null
+                        : "gefunden " + ids + " gesamt " + seite.gesamt();
+            });
+        }
+        pruefen(fehler, "Belege anzahlEingang", () -> {
+            BelegListe liste = bauen(BelegListe.class, mock(BelegService.class));
+            return liste.anzahlEingang() >= 0 ? null : "negativ";
+        });
+        assertThat(fehler).as("Belegsuchen, die auf dieser Datenbank scheitern oder anderes finden").isEmpty();
     }
 
     // ------------------------------------------------------------------

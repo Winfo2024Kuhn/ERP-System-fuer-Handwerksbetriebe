@@ -4,12 +4,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegAufteilungsModus;
-import org.example.kalkulationsprogramm.domain.BelegKategorie;
-import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.service.BelegService;
 import org.example.kalkulationsprogramm.service.MwstRechnerService;
+import org.example.kalkulationsprogramm.service.beleg.BelegListe;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -49,6 +48,7 @@ public class BelegController {
 
     private final BelegService belegService;
     private final MwstRechnerService mwstRechnerService;
+    private final BelegListe belegListe;
     private final org.example.kalkulationsprogramm.service.KassenbuchungService kassenbuchungService;
 
     // ===================== Helpers =====================
@@ -281,19 +281,41 @@ public class BelegController {
 
     // ===================== Liste / Detail =====================
 
+    /**
+     * Belege &amp; Kasse seitenweise. {@code ansicht}: {@code eingang} (neu) oder {@code alle}
+     * (ohne verworfene); {@code suche} durchsucht Belegnummer,
+     * Beschreibung, Lieferant, KI-Lieferant und Dateinamen. Filter, Suche und
+     * Seitenschnitt laufen in der Datenbank ({@link BelegListe}).
+     */
     @GetMapping("/belege")
-    public ResponseEntity<List<BelegDto.Response>> listBelege(
-            @RequestParam(value = "status", required = false) String status,
-            @RequestParam(value = "kategorie", required = false) String kategorie,
+    public ResponseEntity<?> listBelege(
+            @RequestParam(value = "ansicht", defaultValue = "alle") String ansicht,
+            @RequestParam(value = "suche", required = false) String suche,
+            @RequestParam(value = "seite", defaultValue = "0") int seite,
+            @RequestParam(value = "groesse", defaultValue = "50") int groesse,
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
         Mitarbeiter caller = resolveCaller(token, auth);
         if (caller == null || !belegService.darfSehen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
-        BelegStatus st = parseEnum(BelegStatus.class, status);
-        BelegKategorie kat = parseEnum(BelegKategorie.class, kategorie);
-        return ResponseEntity.ok(belegService.listBelege(st, kat));
+        try {
+            return ResponseEntity.ok(belegListe.seite(ansicht, suche, seite, groesse));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    /** Zahl für den Reiter „Eingang“: Belege mit Status NEU, als Zählabfrage. */
+    @GetMapping("/belege/anzahl-eingang")
+    public ResponseEntity<Map<String, Long>> anzahlEingang(
+            @RequestParam(value = "token", required = false) String token,
+            Authentication auth) {
+        Mitarbeiter caller = resolveCaller(token, auth);
+        if (caller == null || !belegService.darfSehen(caller)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        return ResponseEntity.ok(Map.of("anzahl", belegListe.anzahlEingang()));
     }
 
     @GetMapping("/belege/{id}")

@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PhoneOff, RefreshCw, Search, Voicemail, X } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { MehrLadenLeiste } from '../../components/ui/mehr-laden-leiste';
 import { Select } from '../../components/ui/select-custom';
 import { cn } from '../../lib/utils';
-import { ladeAnrufe } from './api';
+import { ANRUFE_SEITENGROESSE, ladeAnrufe } from './api';
+import { useEntprellterWert } from '../../hooks/useEntprellterWert';
 import { ArtSymbol } from './ArtSymbol';
 import { FilterChips } from './FilterChips';
 import { TagFilter } from './TagFilter';
 import { anrufbeantworterName, formatDauerMinuten, formatWann, tagAnzeige, tagAusAdresse } from './format';
 import type { Anrufbeantworter, KontaktTyp, TelefonAnruf, ZuordnenZiel } from './types';
+import { useTelefonListe } from './useTelefonListe';
 import { useZuordnen } from './useZuordnen';
 import { WerAnzeige, ZuordnungsMenue } from './WerAnzeige';
 import { ZurueckrufenKnopf } from './ZurueckrufenKnopf';
@@ -24,12 +26,10 @@ import { scrolleMittigInDenBlick } from '../../lib/scrollInDenBlick';
  * damit der Link aus der Glocke direkt die offenen Rückrufe zeigt – genau die
  * Anrufe, die sie zählt. `?anruf=12` hebt einen
  * Anruf hervor und scrollt zu ihm. Es werden 50 Anrufe auf einmal geladen,
- * weitere per Knopf.</p>
+ * weitere per „Mehr laden“ (gemeinsamer Baustein `useNachladeListe`).</p>
  */
 
 type Filter = 'alle' | 'verpasst' | 'offen' | 'unbekannt';
-
-const SEITENGROESSE = 50;
 
 const KONTAKTARTEN: { value: 'alle' | KontaktTyp; label: string }[] = [
     { value: 'alle', label: 'Alle Kontakte' },
@@ -87,78 +87,26 @@ export function AnrufListe({ anrufbeantworter, aktualisierung }: AnrufListeProps
     const sucheGrundId = useId();
 
     const [sucheEingabe, setSucheEingabe] = useState('');
-    const [suche, setSuche] = useState('');
-    const [anrufe, setAnrufe] = useState<TelefonAnruf[]>([]);
-    const [gesamt, setGesamt] = useState(0);
-    const [seiten, setSeiten] = useState(0);
-    const [seite, setSeite] = useState(0);
-    const [laedt, setLaedt] = useState(true);
-    const [laedtMehr, setLaedtMehr] = useState(false);
-    const [fehler, setFehler] = useState<string | null>(null);
-    const [neuLaden, setNeuLaden] = useState(0);
-    const anfrageRef = useRef(0);
+    // Suche erst nach einer kurzen Tipp-Pause abschicken.
+    const suche = useEntprellterWert(sucheEingabe.trim(), 300);
     const gescrollt = useRef<number | null>(null);
     const zeilenRef = useRef(new Map<number, HTMLTableRowElement>());
 
-    // Suche erst nach einer kurzen Tipp-Pause abschicken.
-    useEffect(() => {
-        const timer = window.setTimeout(() => setSuche(sucheEingabe.trim()), 300);
-        return () => window.clearTimeout(timer);
-    }, [sucheEingabe]);
-
-    // Start-Zustände (Spinner an, alter Fehler weg) setzt der Auslöser: beim
-    // Neuladen die Render-Anpassung unten, bei „Weitere laden“ der Knopf.
-    // Ergebnisse erst in den Promise-Callbacks übernehmen.
-    const lade = useCallback((zielSeite: number, anhaengen: boolean) => {
-        const nummer = ++anfrageRef.current;
-        return ladeAnrufe({
-            art: filter === 'verpasst' ? 'VERPASST' : undefined,
-            nurUnbekannt: filter === 'unbekannt',
-            nurOffen: filter === 'offen',
-            suche: filter === 'offen' ? undefined : suche,
-            tag: tag || undefined,
-            kontaktart: kontaktart ?? undefined,
-            seite: zielSeite,
-            groesse: SEITENGROESSE,
-        })
-            .then((ergebnis) => {
-                if (nummer !== anfrageRef.current) return;
-                setAnrufe((alt) => (anhaengen ? [...alt, ...ergebnis.inhalt] : ergebnis.inhalt));
-                setGesamt(ergebnis.gesamt);
-                setSeiten(ergebnis.seiten);
-                setSeite(zielSeite);
-            })
-            .catch((e: unknown) => {
-                if (nummer !== anfrageRef.current) return;
-                setFehler(e instanceof Error ? e.message : 'Die Anrufe konnten nicht geladen werden.');
-            })
-            .finally(() => {
-                if (nummer === anfrageRef.current) {
-                    setLaedt(false);
-                    setLaedtMehr(false);
-                }
-            });
-    }, [filter, suche, tag, kontaktart]);
-
-    // Andere Filter, Suche, „Jetzt abholen“ oder „Erneut versuchen“: sofort als
-    // „lädt“ zeigen, bevor der Effekt unten die erste Seite neu holt.
-    const ladeAnlass = JSON.stringify([filter, suche, tag, kontaktart, aktualisierung, neuLaden]);
-    const [letzterLadeAnlass, setLetzterLadeAnlass] = useState(ladeAnlass);
-    if (letzterLadeAnlass !== ladeAnlass) {
-        setLetzterLadeAnlass(ladeAnlass);
-        setLaedt(true);
-        setFehler(null);
-    }
-
-    useEffect(() => {
-        void lade(0, false);
-    }, [lade, aktualisierung, neuLaden]);
-
-    const ladeWeitere = () => {
-        setLaedtMehr(true);
-        setFehler(null);
-        void lade(seite + 1, true);
-    };
+    const abfrage = useMemo(() => ({
+        art: filter === 'verpasst' ? 'VERPASST' : undefined,
+        nurUnbekannt: filter === 'unbekannt',
+        nurOffen: filter === 'offen',
+        suche: filter === 'offen' ? undefined : suche,
+        tag: tag || undefined,
+        kontaktart: kontaktart ?? undefined,
+    }), [filter, suche, tag, kontaktart]);
+    const lader = useCallback(
+        (seite: number, signal: AbortSignal) => ladeAnrufe(abfrage, seite, ANRUFE_SEITENGROESSE, signal),
+        [abfrage],
+    );
+    // Filter- oder Suchwechsel = neuer Schlüssel: Liste beginnt bei Seite 1, späte Antworten verfallen.
+    const liste = useTelefonListe(JSON.stringify(abfrage), lader, aktualisierung);
+    const { eintraege: anrufe, laedt, fehler, ersetze } = liste;
 
     // Hervorgehobenen Anruf einmal in den Blick holen.
     useEffect(() => {
@@ -195,10 +143,7 @@ export function AnrufListe({ anrufbeantworter, aktualisierung }: AnrufListeProps
         setParams(naechste, { replace: true });
     };
 
-    const ersetze = useCallback((ziel: ZuordnenZiel, neu: TelefonAnruf) => {
-        setAnrufe((alt) => alt.map((a) => (a.id === ziel.id ? neu : a)));
-    }, []);
-    const zuordnen = useZuordnen<TelefonAnruf>(ersetze);
+    const zuordnen = useZuordnen<TelefonAnruf>(useCallback((_ziel: ZuordnenZiel, neu: TelefonAnruf) => ersetze(neu), [ersetze]));
 
     const amTag = tag ? ` am ${tagAnzeige(tag)}` : '';
     const vonArt = kontaktart ? ` ${VON_KONTAKTART[kontaktart]}` : '';
@@ -265,7 +210,7 @@ export function AnrufListe({ anrufbeantworter, aktualisierung }: AnrufListeProps
                 {fehler ? (
                     <div role="alert" className="flex flex-col items-center gap-3 p-10 text-center">
                         <p className="text-rose-800">{fehler}</p>
-                        <Button variant="outline" size="sm" onClick={() => setNeuLaden((n) => n + 1)}>
+                        <Button variant="outline" size="sm" onClick={liste.neuLaden}>
                             <RefreshCw aria-hidden="true" className="h-4 w-4" />
                             Erneut laden
                         </Button>
@@ -371,11 +316,7 @@ export function AnrufListe({ anrufbeantworter, aktualisierung }: AnrufListeProps
             </div>
 
             {!fehler && anrufe.length > 0 && (
-                <MehrLadenLeiste
-                    angezeigt={anrufe.length} gesamt={gesamt} hatMehr={seite + 1 < seiten}
-                    laedtMehr={laedtMehr} onMehrLaden={ladeWeitere}
-                    zaehlerText={`${anrufe.length} von ${gesamt} Anrufen`} knopfText="Weitere Anrufe laden"
-                />
+                <MehrLadenLeiste angezeigt={anrufe.length} gesamt={liste.gesamt} laedtMehr={liste.laedtMehr} onMehrLaden={liste.mehrLaden} />
             )}
 
             {zuordnen.dialogElement}

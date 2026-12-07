@@ -263,22 +263,10 @@ public class BelegService {
 
     // ===================== Read =====================
 
-    @Transactional(readOnly = true)
-    public List<BelegDto.Response> listBelege(BelegStatus statusFilter, BelegKategorie kategorieFilter) {
-        List<Beleg> list;
-        if (statusFilter != null && kategorieFilter != null) {
-            list = belegRepository.findByStatusAndBelegKategorieOrderByBelegDatumDesc(statusFilter, kategorieFilter);
-        } else if (statusFilter != null) {
-            list = belegRepository.findByStatusOrderByUploadDatumDesc(statusFilter);
-        } else {
-            list = belegRepository.findAllByOrderByUploadDatumDesc();
-        }
-        return list.stream().map(b -> toDto(b, false)).toList();
-    }
-
     /**
      * Mobile-Sicht auf die zuletzt vom Aufrufer hochgeladenen Belege.
-     * Bewusst auf den Aufrufer eingeschraenkt (anders als {@link #listBelege}),
+     * Bewusst auf den Aufrufer eingeschraenkt (anders als die PC-Liste in
+     * {@link org.example.kalkulationsprogramm.service.beleg.BelegListe}),
      * weil das Handy nur den Wiederfindungs-Use-Case bedient: "ich habe gerade
      * etwas gescannt, ist es angekommen". Der Buchhalter sieht am PC die volle
      * Firmen-Liste.
@@ -1114,21 +1102,33 @@ public class BelegService {
         return toDto(b, true);
     }
 
+    /**
+     * Listen-Sicht ohne Abfrage je Zeile ({@code service/beleg/BelegListe}): ohne Positionen,
+     * Splits und Vorschläge; die Eingangsrechnungen der ganzen Seite hat der Aufrufer vorher
+     * in einer Abfrage geladen (Schlüssel = Beleg-ID).
+     */
+    public BelegDto.Response toListenDto(Beleg b, java.util.Map<Long, LieferantGeschaeftsdokument> eingangsrechnungen) {
+        return toDto(b, false, istEingangsrechnung(b) ? eingangsrechnungen.get(b.getId()) : null);
+    }
+
     public BelegDto.Response toDto(Beleg b, boolean mitPositionen) {
-        // Sub-Query auf lieferant_dokument(beleg_id) — wird nur fuer Belege benoetigt,
-        // die als RECHNUNG/GUTSCHRIFT klassifiziert wurden. Spart eine Spalte am Beleg,
-        // ist aber bei Listings ein N+1. Bei groesseren Datenmengen sollte das Repository
-        // alle eingangsrechnungIds in einer Query nachladen — vorerst akzeptabel, weil
-        // Belege seitenweise + chronologisch gefiltert werden (Eingang/Alle/Privat etc.).
-        LieferantGeschaeftsdokument eingangsrechnung = null;
-        if (b.getDokumentTyp() == LieferantDokumentTyp.RECHNUNG
-                || b.getDokumentTyp() == LieferantDokumentTyp.GUTSCHRIFT) {
-            eingangsrechnung = lieferantDokumentRepository.findByBelegId(b.getId())
-                    .map(d -> d.getGeschaeftsdaten())
-                    .orElse(null);
-        }
+        // Einzel-Sicht: verknuepfte Eingangsrechnung per Sub-Query auf lieferant_dokument(beleg_id).
+        // Listen laden sie je Seite gesammelt und rufen toListenDto.
+        LieferantGeschaeftsdokument eingangsrechnung = istEingangsrechnung(b)
+                ? lieferantDokumentRepository.findByBelegId(b.getId()).map(d -> d.getGeschaeftsdaten()).orElse(null)
+                : null;
+        return toDto(b, mitPositionen, eingangsrechnung);
+    }
+
+    /** Nur als Rechnung/Gutschrift erkannte Belege haben eine verknüpfte Eingangsrechnung. */
+    private static boolean istEingangsrechnung(Beleg b) {
+        return b.getDokumentTyp() == LieferantDokumentTyp.RECHNUNG
+                || b.getDokumentTyp() == LieferantDokumentTyp.GUTSCHRIFT;
+    }
+
+    private BelegDto.Response toDto(Beleg b, boolean mitPositionen, LieferantGeschaeftsdokument eingangsrechnung) {
         // Vorschlaege nur in der Detail-Sicht ermitteln: Lieferanten-Historie
-        // und Stammdaten-Lookups wuerden sonst N+1-Queries in listBelege erzeugen.
+        // und Stammdaten-Lookups wuerden sonst N+1-Queries in Listen (BelegListe) erzeugen.
         BelegVorschlagService.Vorschlaege vorschlaege = mitPositionen
                 ? vorschlagService.ermittle(b) : new BelegVorschlagService.Vorschlaege(null, null);
         return BelegDto.Response.builder()

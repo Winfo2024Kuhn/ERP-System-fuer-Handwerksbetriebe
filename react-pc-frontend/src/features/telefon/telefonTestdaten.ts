@@ -76,6 +76,11 @@ export const STATUS: TelefonStatus = {
     neueSprachnachrichten: 1,
 };
 
+/** Eine Seite in der einheitlichen Listenform des Servers (`{ eintraege, gesamt, seite, seitenGroesse }`). */
+export function seitenAntwort<T>(eintraege: T[], gesamt = eintraege.length, seite = 0, seitenGroesse = 50): Response {
+    return antwort({ eintraege, gesamt, seite, seitenGroesse });
+}
+
 export function antwort(body: unknown, status = 200): Response {
     return new Response(body === undefined ? null : JSON.stringify(body), {
         status,

@@ -380,10 +380,10 @@ nach demselben Muster wie `darfMonatAbschliessen`:
 
 | Methode | Pfad | Zweck |
 |---|---|---|
-| GET | `/api/telefon/anrufe?art=&nur=unbekannt&suche=&kundeId=&lieferantId=&seite=&groesse=` | Anrufliste, neueste zuerst, seitenweise |
+| GET | `/api/telefon/anrufe?art=&nur=unbekannt&suche=&kundeId=&lieferantId=&seite=&groesse=` | Anrufliste, neueste zuerst, seitenweise (`Seite`, Standard 50, höchstens 100) |
 | POST | `/api/telefon/anrufe/{id}/zuordnung` | `{kundeId \| lieferantId, nummerMerken}` |
 | DELETE | `/api/telefon/anrufe/{id}/zuordnung` | Zuordnung aufheben |
-| GET | `/api/telefon/sprachnachrichten?nurNeue=&kundeId=&lieferantId=` | Liste |
+| GET | `/api/telefon/sprachnachrichten?nurNeue=&anrufbeantworter=&tag=&kundeId=&lieferantId=&seite=&groesse=` | Liste seitenweise (`Seite`: `eintraege`, `gesamt`, `seite`, `seitenGroesse`; Standard 25, höchstens 100) |
 | GET | `/api/telefon/sprachnachrichten/anzahl-neu` | Zähler fürs Menü |
 | GET | `/api/telefon/sprachnachrichten/{id}/audio` | WAV, `Range` unterstützt (Spulen) |
 | PATCH | `/api/telefon/sprachnachrichten/{id}` | `{abgehoert: true \| false}` |

@@ -7,7 +7,7 @@ import { ConfirmProvider } from '../components/ui/confirm-dialog';
 import { ToastProvider } from '../components/ui/toast';
 import TelefonPage from './TelefonPage';
 import {
-    anruf, antwort, aufrufe, KANZLEI_BEISPIEL, KUNDE_ERIKA, KUNDE_MAX, nachricht, STATUS, stubbeFetch,
+    anruf, antwort, aufrufe, KANZLEI_BEISPIEL, KUNDE_ERIKA, KUNDE_MAX, nachricht, seitenAntwort, STATUS, stubbeFetch,
 } from '../features/telefon/telefonTestdaten';
 import { setzeTelefonBerechtigungZurueck } from '../features/telefon/useTelefonBerechtigung';
 import { heuteIso } from '../lib/datum';
@@ -31,9 +31,9 @@ function stubbeTelefon(stand: Stand = {}) {
         (url) => (url.pathname === '/api/telefon/status' ? antwort(stand.status ?? STATUS) : undefined),
         (url) => (url.pathname === '/api/telefon/sprachnachrichten/anzahl-neu' ? antwort({ anzahl: 1 }) : undefined),
         (url) => (url.pathname === '/api/telefon/anrufe'
-            ? antwort({ content: stand.anrufe ?? [anruf()], totalElements: (stand.anrufe ?? [anruf()]).length, totalPages: 1, number: 0, size: 50 })
+            ? seitenAntwort(stand.anrufe ?? [anruf()])
             : undefined),
-        (url) => (url.pathname === '/api/telefon/sprachnachrichten' ? antwort(nachrichten) : undefined),
+        (url) => (url.pathname === '/api/telefon/sprachnachrichten' ? seitenAntwort(nachrichten, nachrichten.length, 0, 25) : undefined),
         (url) => (url.pathname === '/api/telefon/telefone' ? antwort([{ name: 'LAN: PC Büro' }, { name: 'DECT: Mobilteil Büro' }]) : undefined),
         (url, init) => {
             const treffer = /^\/api\/telefon\/sprachnachrichten\/(\d+)$/.exec(url.pathname);

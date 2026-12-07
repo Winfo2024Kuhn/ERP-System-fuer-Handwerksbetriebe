@@ -598,4 +598,42 @@ class BelegServiceTest {
     private void unused() {
         lenient().when(belegRepository.findById(any())).thenReturn(java.util.Optional.empty());
     }
+
+    // ===================== Listen-DTO (Seiten in BelegListe) =====================
+
+    @Test
+    @DisplayName("toListenDto: Eingangsrechnung aus der vorgeladenen Zuordnung, keine Abfrage je Zeile")
+    void toListenDto_nutztVorgeladeneEingangsrechnung() {
+        Beleg rechnung = new Beleg();
+        rechnung.setId(5L);
+        rechnung.setDokumentTyp(org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.RECHNUNG);
+        org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument g =
+                new org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument();
+        g.setId(77L);
+        g.setBezahlt(true);
+
+        BelegDto.Response r = service.toListenDto(rechnung, java.util.Map.of(5L, g));
+
+        assertThat(r.getEingangsrechnungId()).isEqualTo(77L);
+        assertThat(r.getEingangsrechnungBezahlt()).isTrue();
+        assertThat(r.getPositionen()).isEmpty();
+        assertThat(r.getKostenstellenSplits()).isEmpty();
+        verify(lieferantDokumentRepository, never()).findByBelegId(any());
+        verify(belegKostenstellenAnteilRepository, never()).findByBelegId(any());
+    }
+
+    @Test
+    @DisplayName("toListenDto: ohne Rechnungs-Typ keine Eingangsrechnung, auch wenn eine vorgeladen ist")
+    void toListenDto_ohneRechnungsTyp() {
+        Beleg quittung = new Beleg();
+        quittung.setId(6L);
+        org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument g =
+                new org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument();
+        g.setId(78L);
+
+        BelegDto.Response r = service.toListenDto(quittung, java.util.Map.of(6L, g));
+
+        assertThat(r.getEingangsrechnungId()).isNull();
+        verify(lieferantDokumentRepository, never()).findByBelegId(any());
+    }
 }

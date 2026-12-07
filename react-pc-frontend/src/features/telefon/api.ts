@@ -4,7 +4,6 @@ import type {
     AktenTyp,
     KontaktTyp,
     KontaktUeberblick,
-    Seite,
     Sprachnachricht,
     SteuerberaterAuswahl,
     TelefonAnruf,
@@ -16,6 +15,8 @@ import type {
     ZuordnenZiel,
 } from './types';
 import { lieferantPfad } from '../../lib/navigationPfade';
+import { holeSeite, SeitenFehler, seitenAdresse } from '../../lib/holeSeite';
+import type { ListenSeite } from '../../hooks/useNachladeListe';
 
 /**
  * Alle Aufrufe der Telefon-Schnittstelle an einer Stelle.
@@ -27,8 +28,10 @@ import { lieferantPfad } from '../../lib/navigationPfade';
 
 const BASIS = '/api/telefon';
 
+const RECHT_FEHLT = 'Dafür fehlt Ihnen das Recht „Anrufe & Anrufbeantworter“.';
+
 async function meldungAus(res: Response, ersatz: string): Promise<string> {
-    if (res.status === 403) return 'Dafür fehlt Ihnen das Recht „Anrufe & Anrufbeantworter“.';
+    if (res.status === 403) return RECHT_FEHLT;
     try {
         const text = await res.text();
         const daten = JSON.parse(text);
@@ -86,6 +89,21 @@ export function ladeStatus(): Promise<TelefonStatus> {
     return holeJson<TelefonStatus>(`${BASIS}/status`, 'Der Telefon-Stand konnte nicht geladen werden.');
 }
 
+/** Seitengrößen der Telefon-Listen – nur hier festgelegt. */
+export const ANRUFE_SEITENGROESSE = 50;
+export const NACHRICHTEN_SEITENGROESSE = 25;
+/** Reiter „Anrufe“ in der Kunden- bzw. Lieferantenakte: Anrufe und Nachrichten je 50. */
+export const KONTAKT_SEITENGROESSE = 50;
+
+
+/** Eine Seite über den gemeinsamen Lader; fehlendes Recht wie bei den übrigen Telefon-Aufrufen. */
+function telefonSeite<T>(url: string, ersatz: string, signal?: AbortSignal): Promise<ListenSeite<T>> {
+    return holeSeite<T>(url, ersatz, signal).catch((err: unknown) => {
+        if (err instanceof SeitenFehler && err.status === 403) throw new SeitenFehler(RECHT_FEHLT, 403);
+        throw err;
+    });
+}
+
 export interface AnrufFilter {
     art?: string;
     nurUnbekannt?: boolean;
@@ -98,38 +116,20 @@ export interface AnrufFilter {
     kontaktart?: KontaktTyp;
     kundeId?: number;
     lieferantId?: number;
-    seite?: number;
-    groesse?: number;
 }
 
-interface SpringPage<T> {
-    content?: T[];
-    totalElements?: number;
-    totalPages?: number;
-    page?: { totalElements?: number; totalPages?: number };
-}
-
-export async function ladeAnrufe(filter: AnrufFilter, signal?: AbortSignal): Promise<Seite<TelefonAnruf>> {
-    const params = new URLSearchParams();
-    if (filter.art) params.set('art', filter.art);
-    if (filter.nurUnbekannt) params.set('nurUnbekannt', 'true');
-    if (filter.nurOffen) params.set('nurOffen', 'true');
-    if (filter.suche?.trim()) params.set('suche', filter.suche.trim());
-    if (filter.tag) params.set('tag', filter.tag);
-    if (filter.kontaktart) params.set('kontaktart', filter.kontaktart);
-    if (filter.kundeId) params.set('kundeId', String(filter.kundeId));
-    if (filter.lieferantId) params.set('lieferantId', String(filter.lieferantId));
-    params.set('seite', String(filter.seite ?? 0));
-    params.set('groesse', String(filter.groesse ?? 50));
-    const daten = await holeJson<SpringPage<TelefonAnruf>>(
-        `${BASIS}/anrufe?${params}`, 'Die Anrufe konnten nicht geladen werden.', { signal });
-    // Spring liefert die Seitenangaben je nach Einstellung flach oder unter "page".
-    const inhalt = daten.content ?? [];
-    return {
-        inhalt,
-        gesamt: daten.totalElements ?? daten.page?.totalElements ?? inhalt.length,
-        seiten: daten.totalPages ?? daten.page?.totalPages ?? 1,
-    };
+export function ladeAnrufe(filter: AnrufFilter, seite: number, groesse: number, signal?: AbortSignal): Promise<ListenSeite<TelefonAnruf>> {
+    const url = seitenAdresse(`${BASIS}/anrufe`, {
+        art: filter.art,
+        nurUnbekannt: filter.nurUnbekannt,
+        nurOffen: filter.nurOffen,
+        suche: filter.suche,
+        tag: filter.tag,
+        kontaktart: filter.kontaktart,
+        kundeId: filter.kundeId,
+        lieferantId: filter.lieferantId,
+    }, seite, groesse);
+    return telefonSeite<TelefonAnruf>(url, 'Die Anrufe konnten nicht geladen werden.', signal);
 }
 
 export interface NachrichtenFilter {
@@ -141,20 +141,15 @@ export interface NachrichtenFilter {
     lieferantId?: number;
 }
 
-export function ladeSprachnachrichten(filter: NachrichtenFilter, signal?: AbortSignal): Promise<Sprachnachricht[]> {
-    const params = new URLSearchParams();
-    if (filter.nurNeue) params.set('nurNeue', 'true');
-    if (filter.anrufbeantworter !== undefined && filter.anrufbeantworter !== null) {
-        params.set('anrufbeantworter', String(filter.anrufbeantworter));
-    }
-    if (filter.tag) params.set('tag', filter.tag);
-    if (filter.kundeId) params.set('kundeId', String(filter.kundeId));
-    if (filter.lieferantId) params.set('lieferantId', String(filter.lieferantId));
-    const query = params.toString();
-    return holeJson<Sprachnachricht[]>(
-        `${BASIS}/sprachnachrichten${query ? `?${query}` : ''}`,
-        'Die Nachrichten auf dem Anrufbeantworter konnten nicht geladen werden.',
-        { signal });
+export function ladeSprachnachrichten(filter: NachrichtenFilter, seite: number, groesse: number, signal?: AbortSignal): Promise<ListenSeite<Sprachnachricht>> {
+    const url = seitenAdresse(`${BASIS}/sprachnachrichten`, {
+        nurNeue: filter.nurNeue,
+        anrufbeantworter: filter.anrufbeantworter,
+        tag: filter.tag,
+        kundeId: filter.kundeId,
+        lieferantId: filter.lieferantId,
+    }, seite, groesse);
+    return telefonSeite<Sprachnachricht>(url, 'Die Nachrichten auf dem Anrufbeantworter konnten nicht geladen werden.', signal);
 }
 
 export async function ladeAnzahlNeueNachrichten(signal?: AbortSignal): Promise<number> {

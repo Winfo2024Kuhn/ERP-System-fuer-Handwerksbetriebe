@@ -1,31 +1,24 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback } from 'react';
 import { PhoneOff, RefreshCw } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { MehrLadenLeiste } from '../../components/ui/mehr-laden-leiste';
-import { useToast } from '../../components/ui/toast';
-import { ladeAnrufe, ladeSprachnachrichten, ladeStatus } from './api';
 import { ArtSymbol } from './ArtSymbol';
 import { anrufbeantworterName, formatDauerMinuten, formatWann } from './format';
 import { SprachnachrichtEintrag } from './SprachnachrichtEintrag';
-import type { Anrufbeantworter, AktenTyp, Sprachnachricht, TelefonAnruf, ZuordnenZiel } from './types';
+import type { AktenTyp, Sprachnachricht, TelefonAnruf, ZuordnenZiel } from './types';
+import { useKontaktTelefonVerlauf } from './useKontaktTelefonVerlauf';
 import { useZuordnen } from './useZuordnen';
 import { ZuordnungsMenue } from './WerAnzeige';
 
 /**
- * Reiter „Anrufe" in der Kunden- bzw. Lieferantenakte: alle Anrufe und
+ * Reiter „Anrufe" in der Kunden- bzw. Lieferantenakte: Anrufe und
  * Anrufbeantworter-Nachrichten dieses Kontakts, neueste zuerst. Nachrichten
  * lassen sich direkt hier abspielen.
  *
  * <p>Gehört ein Anruf zu einer Nachricht, steht die Nachricht direkt unter
- * dem Anruf statt doppelt in der Liste. Anrufe kommen seitenweise (höchstens
- * 100 auf einmal, mehr liefert der Server nicht), weitere per Knopf.</p>
+ * dem Anruf statt doppelt in der Liste. Anrufe und Nachrichten kommen je
+ * seitenweise, „Mehr laden“ holt von beiden die nächste Seite.</p>
  */
-
-const SEITENGROESSE = 100;
-
-type Zeile =
-    | { art: 'anruf'; zeitpunkt: string; anruf: TelefonAnruf; nachricht: Sprachnachricht | null }
-    | { art: 'nachricht'; zeitpunkt: string; nachricht: Sprachnachricht };
 
 interface KontaktAnrufeTabProps {
     typ: AktenTyp;
@@ -33,119 +26,18 @@ interface KontaktAnrufeTabProps {
 }
 
 export function KontaktAnrufeTab({ typ, kontaktId }: KontaktAnrufeTabProps) {
-    const [anrufe, setAnrufe] = useState<TelefonAnruf[]>([]);
-    const [nachrichten, setNachrichten] = useState<Sprachnachricht[]>([]);
-    const [anrufbeantworter, setAnrufbeantworter] = useState<Anrufbeantworter[]>([]);
-    const [gesamt, setGesamt] = useState(0);
-    const [seiten, setSeiten] = useState(0);
-    const [seite, setSeite] = useState(0);
-    const [laedt, setLaedt] = useState(true);
-    const [laedtMehr, setLaedtMehr] = useState(false);
-    const [fehler, setFehler] = useState<string | null>(null);
-    const anfrageRef = useRef(0);
-    const toast = useToast();
-
-    const kontaktFilter = useMemo(
-        () => (typ === 'KUNDE' ? { kundeId: kontaktId } : { lieferantId: kontaktId }),
-        [typ, kontaktId],
-    );
-
-    // Ergebnisse erst in den Promise-Callbacks übernehmen, nicht synchron im Effekt.
-    const ladeDaten = useCallback(() => {
-        const nummer = ++anfrageRef.current;
-        return Promise.all([
-            ladeAnrufe({ ...kontaktFilter, seite: 0, groesse: SEITENGROESSE }),
-            ladeSprachnachrichten(kontaktFilter),
-            // Nur für die Namen der Anrufbeantworter – ohne geht es auch.
-            ladeStatus().catch(() => null),
-        ])
-            .then(([ersteSeite, liste, status]) => {
-                if (nummer !== anfrageRef.current) return;
-                setAnrufe(ersteSeite.inhalt);
-                setGesamt(ersteSeite.gesamt);
-                setSeiten(ersteSeite.seiten);
-                setSeite(0);
-                setNachrichten(liste);
-                setAnrufbeantworter(status?.anrufbeantworter ?? []);
-            })
-            .catch((e: unknown) => {
-                if (nummer === anfrageRef.current) setFehler(e instanceof Error ? e.message : 'Die Anrufe konnten nicht geladen werden.');
-            })
-            .finally(() => {
-                if (nummer === anfrageRef.current) setLaedt(false);
-            });
-    }, [kontaktFilter]);
-
-    /** Neu laden auf Knopfdruck bzw. nach einer Zuordnung – mit Ladeanzeige. */
-    const lade = useCallback(() => {
-        setLaedt(true);
-        setFehler(null);
-        return ladeDaten();
-    }, [ladeDaten]);
-
-    const ladeMehr = useCallback(async () => {
-        const nummer = anfrageRef.current;
-        setLaedtMehr(true);
-        try {
-            const naechste = await ladeAnrufe({ ...kontaktFilter, seite: seite + 1, groesse: SEITENGROESSE });
-            if (nummer !== anfrageRef.current) return;
-            setAnrufe((alt) => [...alt, ...naechste.inhalt]);
-            setGesamt(naechste.gesamt);
-            setSeiten(naechste.seiten);
-            setSeite(seite + 1);
-        } catch (e) {
-            toast.error(e instanceof Error ? e.message : 'Weitere Anrufe konnten nicht geladen werden.');
-        } finally {
-            if (nummer === anfrageRef.current) setLaedtMehr(false);
-        }
-    }, [kontaktFilter, seite, toast]);
-
-    const weitereSeiten = seite + 1 < seiten;
-
-    // Anderer Kontakt: sofort als „lädt“ zeigen, bevor der Effekt neu holt.
-    const kontaktSchluessel = `${typ}:${kontaktId}`;
-    const [geladenFuer, setGeladenFuer] = useState(kontaktSchluessel);
-    if (geladenFuer !== kontaktSchluessel) {
-        setGeladenFuer(kontaktSchluessel);
-        setLaedt(true);
-        setFehler(null);
-    }
-
-    useEffect(() => {
-        void ladeDaten();
-    }, [ladeDaten]);
-
-    const zeilen = useMemo<Zeile[]>(() => {
-        const nachrichtNachId = new Map(nachrichten.map((n) => [n.id, n]));
-        const verbraucht = new Set<number>();
-        const liste: Zeile[] = anrufe.map((anruf) => {
-            const nachricht = anruf.sprachnachrichtId ? nachrichtNachId.get(anruf.sprachnachrichtId) ?? null : null;
-            if (nachricht) verbraucht.add(nachricht.id);
-            return { art: 'anruf', zeitpunkt: anruf.zeitpunkt, anruf, nachricht };
-        });
-        // Solange ältere Anrufe noch nicht geladen sind, auch keine älteren
-        // Einzelnachrichten zeigen – sonst stünden sie scheinbar lückenlos da.
-        const aeltesterAnruf = weitereSeiten && anrufe.length > 0 ? anrufe[anrufe.length - 1].zeitpunkt : null;
-        nachrichten.filter((n) => !verbraucht.has(n.id))
-            .filter((n) => aeltesterAnruf === null || n.zeitpunkt.localeCompare(aeltesterAnruf) >= 0)
-            .forEach((nachricht) => liste.push({ art: 'nachricht', zeitpunkt: nachricht.zeitpunkt, nachricht }));
-        // ISO-Zeitpunkte lassen sich als Text sortieren.
-        return liste.sort((a, b) => b.zeitpunkt.localeCompare(a.zeitpunkt));
-    }, [anrufe, nachrichten, weitereSeiten]);
-
-    const ersetzeNachricht = useCallback((neu: Sprachnachricht) => {
-        setNachrichten((alt) => alt.map((n) => (n.id === neu.id ? neu : n)));
-    }, []);
+    const verlauf = useKontaktTelefonVerlauf(typ, kontaktId);
+    const { zeilen, anrufbeantworter, laedt, fehler, neuLaden, ersetzeNachricht } = verlauf;
 
     // Wer hier die Zuordnung aufhebt oder ändert, nimmt den Eintrag aus dieser Akte – also neu laden.
-    const zuordnenAnruf = useZuordnen<TelefonAnruf>(useCallback(() => { void lade(); }, [lade]));
-    const zuordnenNachricht = useZuordnen<Sprachnachricht>(useCallback(() => { void lade(); }, [lade]));
+    const zuordnenAnruf = useZuordnen<TelefonAnruf>(useCallback(() => neuLaden(), [neuLaden]));
+    const zuordnenNachricht = useZuordnen<Sprachnachricht>(useCallback(() => neuLaden(), [neuLaden]));
 
     if (fehler) {
         return (
             <div role="alert" className="flex flex-col items-center gap-3 rounded-lg border border-slate-200 bg-white p-10 text-center">
                 <p className="text-rose-800">{fehler}</p>
-                <Button variant="outline" size="sm" onClick={() => void lade()}>
+                <Button variant="outline" size="sm" onClick={neuLaden}>
                     <RefreshCw aria-hidden="true" className="h-4 w-4" />
                     Erneut laden
                 </Button>
@@ -224,11 +116,11 @@ export function KontaktAnrufeTab({ typ, kontaktId }: KontaktAnrufeTabProps) {
                     );
                 })}
             </ul>
-            {weitereSeiten && (
+            {(verlauf.hatMehr || verlauf.anrufeGesamt > 0) && (
                 <MehrLadenLeiste
-                    className="pt-3" angezeigt={anrufe.length} gesamt={gesamt} hatMehr
-                    laedtMehr={laedtMehr} onMehrLaden={() => void ladeMehr()}
-                    zaehlerText={`${anrufe.length} von ${gesamt} Anrufen`} knopfText="Weitere Anrufe laden"
+                    className="pt-3" angezeigt={verlauf.anrufeAngezeigt} gesamt={verlauf.anrufeGesamt} hatMehr={verlauf.hatMehr}
+                    laedtMehr={verlauf.laedtMehr} onMehrLaden={verlauf.mehrLaden}
+                    zaehlerText={`${verlauf.anrufeAngezeigt} von ${verlauf.anrufeGesamt} Anrufen`}
                 />
             )}
             {zuordnenAnruf.dialogElement}

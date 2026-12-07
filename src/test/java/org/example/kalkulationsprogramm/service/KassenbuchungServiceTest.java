@@ -453,7 +453,7 @@ class KassenbuchungServiceTest {
         });
         var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(
                 new org.example.kalkulationsprogramm.controller.KassenbuchungController(belegService, service),
-                new org.example.kalkulationsprogramm.controller.BelegController(belegService, mock(MwstRechnerService.class), service)).build();
+                new org.example.kalkulationsprogramm.controller.BelegController(belegService, mock(MwstRechnerService.class), mock(org.example.kalkulationsprogramm.service.beleg.BelegListe.class), service)).build();
         when(konten.findByNummer("1200")).thenReturn(Optional.of(konto("1200")));
         when(konten.findById(1890L)).thenReturn(Optional.of(konto("1890")));
         when(pdf.erzeugeEigenbeleg(any())).thenReturn(pdfDatei());

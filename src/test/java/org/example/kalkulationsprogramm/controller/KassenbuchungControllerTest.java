@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class KassenbuchungControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean BelegService belege;
+    @MockitoBean org.example.kalkulationsprogramm.service.beleg.BelegListe belegListe;
     @MockitoBean KassenbuchungService buchungen;
     @MockitoBean MwstRechnerService mwst;
 

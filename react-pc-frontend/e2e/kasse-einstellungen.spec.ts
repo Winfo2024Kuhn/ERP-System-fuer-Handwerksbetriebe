@@ -1,4 +1,5 @@
 import { test, expect } from './hilfen/test';
+import { listenSeite } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 import type { Page, Route } from '@playwright/test';
 
@@ -39,6 +40,7 @@ async function stub(page: Page, writes: Record<string, unknown>[]) {
         if (path === '/api/buchhaltung/kasse/saldo') return json(route, { saldo: 250, mindestbestand: 50 });
         if (path === '/api/buchhaltung/kassenbuch') return json(route, { saldoStart: 250, saldoEnde: 250, summeEinnahmen: 0, summeAusgaben: 0, summePrivatentnahmen: 0, summePrivateinlagen: 0, bewegungen: [], letzterAbschluss: null, offeneBewegungen: 0 });
         if (path === '/api/buchhaltung/sachkonten') return json(route, []);
+        if (path === '/api/buchhaltung/belege') return json(route, listenSeite([], request.url()));
         if (path === '/api/mitarbeiter') return json(route, MITARBEITER);
         if (path === '/api/buchhaltung/kasse/lohn-zahlung') { writes.push(request.postDataJSON() as Record<string, unknown>); return json(route, {}); }
         return json(route, []);
@@ -50,7 +52,7 @@ test('Kassen-Einstellungen: Person fürs Ehegattengehalt wählen, Betrag kommt v
     const writes: Record<string, unknown>[] = [];
     const stand = await stub(page, writes);
     await page.goto('/belege-kasse');
-    await page.getByRole('button', { name: 'Kassenbuch', exact: true }).click();
+    await page.getByRole('tab', { name: 'Kassenbuch', exact: true }).click();
     await page.getByTitle('Mindestbestand & Automatik einstellen').click();
 
     await expect(page.getByRole('heading', { name: 'Kassen-Einstellungen' })).toBeVisible();

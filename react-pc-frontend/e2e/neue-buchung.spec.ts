@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { listenSeite } from './hilfen/api';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 
@@ -20,7 +21,7 @@ async function stub(page: Page, konflikt = false) {
         const method = route.request().method();
         if (path === '/api/auth/me') return json(route, { id: 1, username: 'max.mustermann', displayName: 'Max Mustermann', active: true, roles: ['ADMIN'], admin: true, requiresInitialSetup: false });
         if (path === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
-        if (path === '/api/buchhaltung/belege') return json(route, []);
+        if (path === '/api/buchhaltung/belege') return json(route, listenSeite([], route.request().url()));
         if (path === '/api/buchhaltung/sachkonten') return json(route, sachkonten);
         if (path === '/api/buchhaltung/zahlungsarten') return json(route, []);
         if (path === '/api/buchhaltung/kassenbuch') return json(route, kassenbuch);
@@ -43,7 +44,7 @@ async function stub(page: Page, konflikt = false) {
 
 async function oeffne(page: Page) {
     await page.goto('/belege-kasse');
-    await page.getByRole('button', { name: 'Kassenbuch', exact: true }).click();
+    await page.getByRole('tab', { name: 'Kassenbuch', exact: true }).click();
     await page.getByRole('button', { name: 'Neue Buchung', exact: true }).click();
 }
 

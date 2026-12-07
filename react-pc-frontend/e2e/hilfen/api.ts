@@ -277,3 +277,15 @@ export async function stubbeDokumentZuordnung(page: Page, dokumentId: number, zu
     await page.route(`**/api/bestellungen-uebersicht/zuordnungen/${dokumentId}`, route => json(route, zuordnungen));
     await page.route(`**/api/bestellungen-uebersicht/positionen/${dokumentId}`, route => route.fulfill({ status: 404, body: '' }));
 }
+
+/**
+ * Antwort einer seitenweisen Liste in der einheitlichen Form des Servers
+ * (`{ eintraege, gesamt, seite, seitenGroesse }`). Schneidet `alle` nach den
+ * Parametern `seite` und `groesse` der Anfrage zu, wie es der Server tut.
+ */
+export function listenSeite<T>(alle: T[], url: URL | string): { eintraege: T[]; gesamt: number; seite: number; seitenGroesse: number } {
+    const adresse = typeof url === 'string' ? new URL(url) : url;
+    const seite = Math.max(0, Number(adresse.searchParams.get('seite') ?? 0));
+    const seitenGroesse = Math.min(100, Math.max(1, Number(adresse.searchParams.get('groesse') ?? 50)));
+    return { eintraege: alle.slice(seite * seitenGroesse, (seite + 1) * seitenGroesse), gesamt: alle.length, seite, seitenGroesse };
+}

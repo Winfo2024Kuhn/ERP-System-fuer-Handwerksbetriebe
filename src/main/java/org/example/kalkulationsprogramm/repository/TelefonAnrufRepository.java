@@ -39,7 +39,8 @@ public interface TelefonAnrufRepository extends JpaRepository<TelefonAnruf, Long
     /**
      * Verpasste Anrufe, um die sich noch keiner gekümmert hat: verpasst oder vom
      * Anrufbeantworter angenommen ohne Nachricht – und seitdem weder zurückgerufen
-     * noch ein angenommener Anruf derselben Nummer.
+     * noch ein angenommener Anruf derselben Nummer. Neueste zuerst, bei gleicher
+     * Zeit nach ID – stabil über Seiten.
      */
     @Query(value = """
             SELECT a FROM TelefonAnruf a
@@ -56,7 +57,7 @@ public interface TelefonAnrufRepository extends JpaRepository<TelefonAnruf, Long
                      AND b.zeitpunkt > a.zeitpunkt
                      AND b.art IN (org.example.kalkulationsprogramm.domain.TelefonAnrufArt.ANGENOMMEN,
                                    org.example.kalkulationsprogramm.domain.TelefonAnrufArt.AUSGEHEND))
-            ORDER BY a.zeitpunkt DESC
+            ORDER BY a.zeitpunkt DESC, a.id DESC
             """, countQuery = """
             SELECT COUNT(a) FROM TelefonAnruf a
             WHERE a.zeitpunkt >= :seit
