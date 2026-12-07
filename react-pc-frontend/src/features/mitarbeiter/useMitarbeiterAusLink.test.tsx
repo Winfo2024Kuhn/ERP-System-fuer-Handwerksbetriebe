@@ -1,64 +1,59 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/ui/toast';
+import type { Mitarbeiter } from './mitarbeiterTypen';
 import { useMitarbeiterAusLink } from './useMitarbeiterAusLink';
 
-interface Person { id: number; name: string }
-
-function Probe({ liste, oeffne }: { liste: Person[]; oeffne: (m: Person, feld: string | null) => void }) {
-    useMitarbeiterAusLink(liste, oeffne);
+function Probe({ oeffne }: { oeffne: (m: Mitarbeiter, feld: string | null) => void }) {
+    useMitarbeiterAusLink(oeffne);
     const ort = useLocation();
     return <p data-testid="suche">{ort.search}</p>;
 }
 
-function zeichne(adresse: string, liste: Person[], oeffne = vi.fn()) {
+function zeichne(adresse: string, oeffne = vi.fn()) {
     const ergebnis = render(
         <ToastProvider>
-            <MemoryRouter initialEntries={[adresse]}><Probe liste={liste} oeffne={oeffne} /></MemoryRouter>
+            <MemoryRouter initialEntries={[adresse]}><Probe oeffne={oeffne} /></MemoryRouter>
         </ToastProvider>,
     );
     return { oeffne, ...ergebnis };
 }
 
-const max = { id: 3, name: 'Max Mustermann' };
+const max = { id: 3, vorname: 'Max', nachname: 'Mustermann' };
+let geladen: string[];
+
+beforeEach(() => {
+    geladen = [];
+    global.fetch = vi.fn((url: string) => {
+        geladen.push(url);
+        return Promise.resolve(url === '/api/mitarbeiter/3'
+            ? new Response(JSON.stringify(max), { status: 200 })
+            : new Response(null, { status: 404 }));
+    }) as unknown as typeof fetch;
+});
+afterEach(() => vi.restoreAllMocks());
 
 describe('useMitarbeiterAusLink', () => {
-    it('öffnet die Person aus dem Link genau einmal und nennt das Feld', () => {
-        const { oeffne, rerender } = zeichne('/mitarbeiter?mitarbeiterId=3&feld=produktive-stunden', [max]);
-        expect(oeffne).toHaveBeenCalledTimes(1);
+    it('lädt die Person aus dem Link einzeln (auch wenn sie nicht auf der aktuellen Seite steht) und nennt das Feld', async () => {
+        const { oeffne } = zeichne('/mitarbeiter?mitarbeiterId=3&feld=produktive-stunden&seite=2');
+        await waitFor(() => expect(oeffne).toHaveBeenCalledTimes(1));
         expect(oeffne).toHaveBeenCalledWith(max, 'produktive-stunden');
-        expect(screen.getByTestId('suche')).toHaveTextContent(/^$/);
-        rerender(
-            <ToastProvider>
-                <MemoryRouter initialEntries={['/mitarbeiter']}><Probe liste={[max]} oeffne={oeffne} /></MemoryRouter>
-            </ToastProvider>,
-        );
-        expect(oeffne).toHaveBeenCalledTimes(1);
-    });
-
-    it('wartet, bis die Liste geladen ist', () => {
-        const oeffne = vi.fn();
-        const { rerender } = zeichne('/mitarbeiter?mitarbeiterId=3', [], oeffne);
-        expect(oeffne).not.toHaveBeenCalled();
-        rerender(
-            <ToastProvider>
-                <MemoryRouter initialEntries={['/mitarbeiter?mitarbeiterId=3']}><Probe liste={[max]} oeffne={oeffne} /></MemoryRouter>
-            </ToastProvider>,
-        );
-        expect(oeffne).toHaveBeenCalledWith(max, null);
+        expect(geladen).toEqual(['/api/mitarbeiter/3']);
+        // Nur der Link fällt weg, die Seite der Übersicht bleibt.
+        await waitFor(() => expect(screen.getByTestId('suche')).toHaveTextContent(/^\?seite=2$/));
     });
 
     it('meldet eine unbekannte Person und nimmt den Link aus der Adresse', async () => {
-        const { oeffne } = zeichne('/mitarbeiter?mitarbeiterId=99&feld=produktive-stunden', [max]);
-        expect(oeffne).not.toHaveBeenCalled();
+        const { oeffne } = zeichne('/mitarbeiter?mitarbeiterId=99&feld=produktive-stunden');
         expect(await screen.findByText('Diesen Mitarbeiter gibt es nicht mehr.')).toBeVisible();
-        expect(screen.getByTestId('suche')).toHaveTextContent(/^$/);
+        expect(oeffne).not.toHaveBeenCalled();
+        await waitFor(() => expect(screen.getByTestId('suche')).toHaveTextContent(/^$/));
     });
 
     it('tut ohne Link nichts', () => {
-        const { oeffne } = zeichne('/mitarbeiter', [max]);
+        const { oeffne } = zeichne('/mitarbeiter');
         expect(oeffne).not.toHaveBeenCalled();
-        expect(screen.getByTestId('suche')).toHaveTextContent(/^$/);
+        expect(geladen).toEqual([]);
     });
 });

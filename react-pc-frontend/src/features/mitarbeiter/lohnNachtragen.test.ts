@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    MAX_PDF_BYTES, bruttolohnFuerApi, jahrOptionenNachtrag, monatOptionenNachtrag, nachtragVollstaendig,
+    MAX_PDF_BYTES, bruttolohnEntwurf, bruttolohnFuerApi, jahrOptionenNachtrag, monatOptionenNachtrag, nachtragVollstaendig,
     pruefeBruttolohn, pruefePdf, vormonat,
 } from './lohnNachtragen';
 
@@ -62,12 +62,13 @@ describe('bruttolohnFuerApi', () => {
 });
 
 describe('pruefePdf', () => {
-    it('nimmt eine PDF bis 10 MB an', () => {
+    it('nimmt eine PDF bis 20 MB an (Sammel-PDF aller Mitarbeiter)', () => {
+        expect(MAX_PDF_BYTES).toBe(20 * 1024 * 1024);
         expect(pruefePdf(pdf('lohn.PDF', MAX_PDF_BYTES))).toBeNull();
     });
     it('lehnt andere Dateien und zu große ab', () => {
         expect(pruefePdf(pdf('lohn.jpg', 1000, 'image/jpeg'))).toBe('Bitte eine PDF-Datei auswählen.');
-        expect(pruefePdf(pdf('lohn.pdf', MAX_PDF_BYTES + 1))).toBe('Die PDF ist größer als 10 MB.');
+        expect(pruefePdf(pdf('lohn.pdf', MAX_PDF_BYTES + 1))).toBe('Die Datei ist zu groß (höchstens 20 MB).');
     });
 });
 
@@ -78,5 +79,15 @@ describe('nachtragVollstaendig', () => {
         expect(nachtragVollstaendig({ ...voll, mitarbeiterId: '' })).toBe(false);
         expect(nachtragVollstaendig({ ...voll, monat: '' })).toBe(false);
         expect(nachtragVollstaendig({ ...voll, bruttolohn: '  ' })).toBe(false);
+    });
+});
+
+describe('bruttolohnEntwurf', () => {
+    it('zeigt einen gespeicherten Betrag im deutschen Format zum Bearbeiten', () => {
+        expect(bruttolohnEntwurf(2879.8)).toBe('2.879,80');
+        expect(bruttolohnEntwurf(100)).toBe('100,00');
+    });
+    it('lässt das Feld leer, wenn kein Betrag gespeichert ist', () => {
+        expect(bruttolohnEntwurf(null)).toBe('');
     });
 });

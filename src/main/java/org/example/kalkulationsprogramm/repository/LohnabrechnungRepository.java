@@ -7,6 +7,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -106,4 +107,13 @@ public interface LohnabrechnungRepository extends JpaRepository<Lohnabrechnung, 
      * Zaehlt Lohnabrechnungen eines Mitarbeiters fuer ein Jahr (max. 12).
      */
     long countByMitarbeiterIdAndJahr(Long mitarbeiterId, Integer jahr);
+
+    /**
+     * Welche dieser Mitarbeiter haben im Monat schon eine Abrechnung mit Bruttolohn? Eine Abfrage für
+     * die ganze Sammel-PDF (Hinweis „schon vorhanden“, 409 beim Ablegen).
+     */
+    @Query("SELECT DISTINCT l.mitarbeiter.id FROM Lohnabrechnung l WHERE l.jahr = :jahr AND l.monat = :monat "
+            + "AND l.bruttolohn IS NOT NULL AND l.mitarbeiter.id IN :mitarbeiterIds")
+    List<Long> mitarbeiterIdsMitBrutto(@Param("jahr") Integer jahr, @Param("monat") Integer monat,
+            @Param("mitarbeiterIds") Collection<Long> mitarbeiterIds);
 }

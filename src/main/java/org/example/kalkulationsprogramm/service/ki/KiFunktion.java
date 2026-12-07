@@ -31,6 +31,16 @@ public enum KiFunktion {
     SPRACHEINGABE("Spracheingabe in der Handy-App",
             KiModellStufe.STANDARD, EnumSet.of(KiFaehigkeit.AUDIO)),
     /**
+     * Liest Seiten und Bruttolohn aus Lohnabrechnungs-PDFs vom Steuerberater. Die PDF geht sofort an die
+     * KI, sobald sie in einem der Dialoge „Lohnabrechnung nachtragen“, „Lohnabrechnung bearbeiten“ oder
+     * „Sammel-PDF zuordnen“ abgelegt wird (kein eigener Knopf, nie ohne Dialog im Hintergrund). Eine
+     * Sammel-PDF enthält Namen und Lohndaten aller darin genannten Mitarbeiter; die gehen dann alle an den
+     * KI-Anbieter. PDFs ab 14 MB gehen nicht an die KI. Gespeichert wird aus der Antwort nichts, bis der
+     * Nutzer selbst speichert. Ohne Zustimmungspflicht; Ersatz-Anbieter wie bei {@link #DOKUMENT_ANALYSE}.
+     */
+    LOHN_AUSLESEN("Lohnabrechnungen auslesen",
+            KiModellStufe.STANDARD, EnumSet.of(KiFaehigkeit.PDF)),
+    /**
      * Liest Kostenzeilen aus BWA-PDFs, wenn das lokale Lesen auf dem eigenen Server nichts findet.
      * Braucht die ausdrückliche Zustimmung des Admins: Die BWA enthält die Zahlen der Firma.
      */

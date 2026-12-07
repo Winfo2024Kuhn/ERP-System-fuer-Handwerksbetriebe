@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { MONATSNAMEN, aktuellesJahr, formatDatum, heuteIso, isoDatum, monatsName, parseDeutschesDatum } from './datum';
+import { MONATSNAMEN, aktuellesJahr, formatDatum, formatDatumUhrzeit, heuteIso, isoDatum, monatsName, parseDeutschesDatum } from './datum';
 
 describe('Datumsumwandlung', () => {
     afterEach(() => { vi.useRealTimers(); });
@@ -50,6 +50,14 @@ describe('formatDatum', () => {
         expect(formatDatum(null)).toBe('');
         expect(formatDatum(undefined)).toBe('');
         expect(formatDatum('gestern')).toBe('');
+    });
+});
+
+describe('formatDatumUhrzeit', () => {
+    it('zeigt einen Zeitpunkt mit Uhrzeit, ohne Zeit nur das Datum, leer bei kaputtem Wert', () => {
+        expect(formatDatumUhrzeit('2026-12-01T10:15:42')).toBe('01.12.2026, 10:15 Uhr');
+        expect(formatDatumUhrzeit('2026-12-01')).toBe('01.12.2026');
+        expect(formatDatumUhrzeit(null)).toBe('');
     });
 });
 

@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.service;
 
 import tools.jackson.databind.ObjectMapper;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungDateiablage;
+import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungFassungen;
 import org.example.kalkulationsprogramm.service.bwa.BwaDateiZugriff;
 import org.example.kalkulationsprogramm.service.bwa.BwaLeseService;
 import tools.jackson.databind.json.JsonMapper;
@@ -20,6 +21,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.ByteArrayOutputStream;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -54,6 +59,8 @@ class SteuerberaterEmailProcessingServiceTest {
     private EmailRepository emailRepository;
     @Mock
     private DokumentAnalyseService dokumentAnalyseService;
+    @Mock
+    private LohnabrechnungFassungRepository fassungRepository;
     private final ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().build();
 
     private SteuerberaterEmailProcessingService service;
@@ -73,9 +80,12 @@ class SteuerberaterEmailProcessingServiceTest {
     @BeforeEach
     void setUp() throws Exception {
         // Ablagen echt verdrahtet, damit Split, Zuordnung und Speichern mitgeprüft werden
+        LohnabrechnungDateiablage dateiablage =
+                new LohnabrechnungDateiablage(lohnabrechnungDir.toString(), lohnabrechnungDir.toString());
+        LohnabrechnungFassungen fassungen = new LohnabrechnungFassungen(fassungRepository, lohnabrechnungRepository,
+                dateiablage, Clock.fixed(Instant.parse("2026-06-10T08:00:00Z"), ZoneId.of("Europe/Berlin")));
         SteuerberaterLohnabrechnungAblage lohnabrechnungAblage = new SteuerberaterLohnabrechnungAblage(
-                mitarbeiterRepository, lohnabrechnungRepository,
-                new LohnabrechnungDateiablage(lohnabrechnungDir.toString()));
+                mitarbeiterRepository, lohnabrechnungRepository, dateiablage, fassungen);
         SteuerberaterBwaAblage bwaAblage = new SteuerberaterBwaAblage(bwaUploadRepository, bwaDateien, bwaLeseService);
         service = new SteuerberaterEmailProcessingService(absenderErkennung, lohnabrechnungAblage, bwaAblage,
                 emailRepository, lohnabrechnungRepository, dokumentAnalyseService, objectMapper,
@@ -219,7 +229,8 @@ class SteuerberaterEmailProcessingServiceTest {
 
     /**
      * Korrektur-Mail: Der Steuerberater schickt eine geänderte Abrechnung für
-     * denselben Monat – der alte Eintrag wird aktualisiert, nicht dupliziert.
+     * denselben Monat – der alte Eintrag wird aktualisiert, nicht dupliziert. Der bisherige Stand (auch
+     * eine von Hand korrigierte Abrechnung) bleibt als Fassung erhalten; keine Datei wird gelöscht.
      */
     @Test
     void korrekturMailErsetztBestehendeAbrechnungDesselbenMonats() throws Exception {
@@ -236,6 +247,11 @@ class SteuerberaterEmailProcessingServiceTest {
         bestehend.setJahr(2026);
         bestehend.setMonat(5);
         bestehend.setGespeicherterDateiname("alte-version.pdf");
+        bestehend.setOriginalDateiname("korrigiert.pdf");
+        bestehend.setStatus(LohnabrechnungStatus.VON_HAND);
+        bestehend.setBruttolohn(new BigDecimal("2500.00"));
+        bestehend.setNettolohn(new BigDecimal("1800.00"));
+        when(fassungRepository.save(any(LohnabrechnungFassung.class))).thenAnswer(a -> a.getArgument(0));
         when(lohnabrechnungRepository.findByMitarbeiterIdAndJahrAndMonat(1L, 2026, 5))
                 .thenReturn(Optional.of(bestehend));
 
@@ -259,8 +275,16 @@ class SteuerberaterEmailProcessingServiceTest {
         assertThat(aktualisiert.getId()).isEqualTo(7L); // gleiche Entity, kein Duplikat
         assertThat(aktualisiert.getBruttolohn()).isEqualByComparingTo("2600.00");
         assertThat(aktualisiert.getGespeicherterDateiname()).isNotEqualTo("alte-version.pdf");
-        // Alte Split-Datei wurde aufgeräumt
-        assertThat(lohnabrechnungDir.resolve("alte-version.pdf")).doesNotExist();
+        // Alter Stand als Fassung gesichert, alte Datei bleibt liegen
+        ArgumentCaptor<LohnabrechnungFassung> fassung = ArgumentCaptor.forClass(LohnabrechnungFassung.class);
+        verify(fassungRepository).save(fassung.capture());
+        assertThat(fassung.getValue().getLohnabrechnung()).isSameAs(bestehend);
+        assertThat(fassung.getValue().getGespeicherterDateiname()).isEqualTo("alte-version.pdf");
+        assertThat(fassung.getValue().getOriginalDateiname()).isEqualTo("korrigiert.pdf");
+        assertThat(fassung.getValue().getBruttolohn()).isEqualByComparingTo("2500.00");
+        assertThat(fassung.getValue().getNettolohn()).isEqualByComparingTo("1800.00");
+        assertThat(fassung.getValue().getErsetztVon()).isEqualTo("Steuerberater");
+        assertThat(lohnabrechnungDir.resolve("alte-version.pdf")).exists();
     }
 
     /**

@@ -1,8 +1,11 @@
-import { Calendar, Download, FileText } from 'lucide-react';
+import { useState } from 'react';
+import { Calendar, Download, FileStack, FileText } from 'lucide-react';
+import { Button } from '../../components/ui/button';
 import { Label } from '../../components/ui/label';
 import { Select } from '../../components/ui/select-custom';
 import { UnterlagenFilter } from './UnterlagenFilter';
 import { formatiereBetrag, trefferText } from './firmaHilfen';
+import { SammelZuordnenDialog } from '../lohnSammel/SammelZuordnenDialog';
 import { VonHandMarke } from '../mitarbeiter/VonHandMarke';
 import type { LohnabrechnungDto, SteuerberaterKontakt } from './firmaTypen';
 import type { useSteuerberaterUnterlagen } from './useSteuerberaterUnterlagen';
@@ -15,6 +18,7 @@ interface Props {
 /** Unterreiter „Lohnabrechnungen im System“. */
 export function LohnabrechnungenListe({ unterlagen, steuerberater }: Props) {
     const { lohnabrechnungen } = unterlagen;
+    const [sammelOffen, setSammelOffen] = useState(false);
     return (
         <div className="space-y-4">
             <UnterlagenFilter
@@ -35,7 +39,20 @@ export function LohnabrechnungenListe({ unterlagen, steuerberater }: Props) {
                         ]}
                     />
                 </div>
+                <Button variant="outline" onClick={() => setSammelOffen(true)}>
+                    <FileStack aria-hidden className="h-4 w-4" />
+                    Sammel-PDF zuordnen
+                </Button>
             </UnterlagenFilter>
+            {sammelOffen && (
+                <SammelZuordnenDialog
+                    onGespeichert={() => {
+                        unterlagen.ladeLohnabrechnungenNeu();
+                        void unterlagen.ladeJahre();
+                    }}
+                    onSchliessen={() => setSammelOffen(false)}
+                />
+            )}
 
             <div className="grid grid-cols-1 gap-2">
                 {lohnabrechnungen.map(la => <LohnabrechnungZeile key={la.id} la={la} />)}

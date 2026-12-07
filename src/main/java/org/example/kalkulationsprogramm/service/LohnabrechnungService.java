@@ -5,18 +5,19 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.Lohnabrechnung;
 import org.example.kalkulationsprogramm.dto.LohnabrechnungDto;
 import org.example.kalkulationsprogramm.repository.LohnabrechnungRepository;
-import org.springframework.beans.factory.annotation.Value;
+import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungAnzeige;
+import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungDateiablage;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 /**
- * Service für Lohnabrechnungs-Verwaltung.
+ * Service für Lohnabrechnungs-Verwaltung. Listen tragen die Zahl der früheren Fassungen
+ * ({@link LohnabrechnungAnzeige}). Löschen entfernt die Abrechnung samt Fassungen (ON DELETE CASCADE),
+ * die PDF-Dateien bleiben im Ordner.
  */
 @Slf4j
 @Service
@@ -24,22 +25,15 @@ import java.util.stream.Collectors;
 public class LohnabrechnungService {
 
     private final LohnabrechnungRepository lohnabrechnungRepository;
-
-    @Value("${file.lohnabrechnung-dir:uploads/lohnabrechnungen}")
-    private String lohnabrechnungDir;
-
-    @Value("${file.mail-attachment-dir}")
-    private String mailAttachmentDir;
+    private final LohnabrechnungAnzeige anzeige;
+    private final LohnabrechnungDateiablage dateiablage;
 
     /**
      * Findet alle Lohnabrechnungen eines Mitarbeiters.
      */
     @Transactional(readOnly = true)
     public List<LohnabrechnungDto> findByMitarbeiterId(Long mitarbeiterId) {
-        return lohnabrechnungRepository.findByMitarbeiterIdOrderByJahrDescMonatDesc(mitarbeiterId)
-                .stream()
-                .map(LohnabrechnungDto::aus)
-                .collect(Collectors.toList());
+        return anzeige.dtos(lohnabrechnungRepository.findByMitarbeiterIdOrderByJahrDescMonatDesc(mitarbeiterId));
     }
 
     /**
@@ -47,10 +41,7 @@ public class LohnabrechnungService {
      */
     @Transactional(readOnly = true)
     public List<LohnabrechnungDto> findByJahr(Integer jahr) {
-        return lohnabrechnungRepository.findByJahrOrderByMonatDescMitarbeiterNachnameAsc(jahr)
-                .stream()
-                .map(LohnabrechnungDto::aus)
-                .collect(Collectors.toList());
+        return anzeige.dtos(lohnabrechnungRepository.findByJahrOrderByMonatDescMitarbeiterNachnameAsc(jahr));
     }
 
     /**
@@ -58,11 +49,8 @@ public class LohnabrechnungService {
      */
     @Transactional(readOnly = true)
     public List<LohnabrechnungDto> findBySteuerberaterAndJahr(Long steuerberaterId, Integer jahr) {
-        return lohnabrechnungRepository
-                .findBySteuerberaterIdAndJahrOrderByMonatDescMitarbeiterNachnameAsc(steuerberaterId, jahr)
-                .stream()
-                .map(LohnabrechnungDto::aus)
-                .collect(Collectors.toList());
+        return anzeige.dtos(lohnabrechnungRepository
+                .findBySteuerberaterIdAndJahrOrderByMonatDescMitarbeiterNachnameAsc(steuerberaterId, jahr));
     }
 
     /**
@@ -79,7 +67,7 @@ public class LohnabrechnungService {
     @Transactional(readOnly = true)
     public LohnabrechnungDto findById(Long id) {
         return lohnabrechnungRepository.findById(id)
-                .map(LohnabrechnungDto::aus)
+                .map(anzeige::dto)
                 .orElse(null);
     }
 
@@ -97,37 +85,19 @@ public class LohnabrechnungService {
     public record PdfDatei(Path pfad, String anzeigeName) {}
 
     /**
-     * Löst die PDF-Datei einer Lohnabrechnung auf.
-     * Gesplittete Sammel-PDFs liegen im Lohnabrechnungs-Verzeichnis,
-     * ältere Importe referenzieren noch direkt den E-Mail-Anhang.
+     * Löst die PDF-Datei einer Lohnabrechnung auf ({@link LohnabrechnungDateiablage#finde}: Lohnabrechnungs-
+     * Ordner, ältere Importe noch im E-Mail-Anhang-Ordner). Leer ohne Datei.
      */
     @Transactional(readOnly = true)
     public Optional<PdfDatei> findPdf(Long id) {
         return lohnabrechnungRepository.findById(id).flatMap(la -> {
             String gespeichert = la.getGespeicherterDateiname();
-            if (gespeichert == null || gespeichert.isBlank()) {
-                return Optional.empty();
+            Optional<Path> datei = dateiablage.finde(gespeichert);
+            if (datei.isEmpty() && gespeichert != null && !gespeichert.isBlank()) {
+                log.warn("[Lohnabrechnung] PDF-Datei nicht gefunden für ID {}", id);
             }
-
-            String anzeigeName = la.getOriginalDateiname() != null
-                    ? la.getOriginalDateiname()
-                    : "lohnabrechnung.pdf";
-
-            for (String dir : List.of(lohnabrechnungDir, mailAttachmentDir)) {
-                Path basis = Path.of(dir).toAbsolutePath().normalize();
-                Path datei = basis.resolve(gespeichert).normalize();
-                // Schutz gegen Path-Traversal über manipulierte Dateinamen
-                if (!datei.startsWith(basis)) {
-                    log.warn("[Lohnabrechnung] Ungültiger Dateipfad für ID {}: {}", id, gespeichert);
-                    return Optional.empty();
-                }
-                if (Files.exists(datei)) {
-                    return Optional.of(new PdfDatei(datei, anzeigeName));
-                }
-            }
-
-            log.warn("[Lohnabrechnung] PDF-Datei nicht gefunden für ID {} ({})", id, gespeichert);
-            return Optional.empty();
+            return datei.map(pfad -> new PdfDatei(pfad,
+                    la.getOriginalDateiname() != null ? la.getOriginalDateiname() : "lohnabrechnung.pdf"));
         });
     }
 

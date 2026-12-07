@@ -9,39 +9,43 @@ import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.repository.LohnabrechnungRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungDateiablage;
+import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungFassungen;
+import org.example.kalkulationsprogramm.service.lohn.PdfSeitenAuswahl;
 import org.example.kalkulationsprogramm.util.KiGeldbetrag;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Legt Lohnabrechnungen aus Steuerberater-PDFs ab: Sammel-PDF nach den Seitenbereichen
  * der KI aufteilen, jede Teil-PDF dem passenden Mitarbeiter zuweisen und speichern.
- * Korrektur-Läufe für denselben Monat ersetzen den alten Eintrag samt Teil-PDF.
+ * Korrektur-Läufe für denselben Monat aktualisieren den bestehenden Eintrag; der bisherige Stand (auch
+ * eine von Hand korrigierte Abrechnung) wird vorher über {@link LohnabrechnungFassungen} als Fassung
+ * gesichert, in derselben Transaktion. Keine Datei wird gelöscht.
  */
 @Slf4j
 @Service
 public class SteuerberaterLohnabrechnungAblage {
 
-    /** "3" oder "1-2" (1-basiert). */
-    private static final Pattern SEITENBEREICH = Pattern.compile("(\\d+)\\s*(?:-\\s*(\\d+))?");
+    /** Steht bei Korrektur-Mails als „geändert von“ an der Fassung. */
+    static final String KORREKTUR_VON = "Steuerberater";
 
     private final MitarbeiterRepository mitarbeiterRepository;
     private final LohnabrechnungRepository lohnabrechnungRepository;
     private final LohnabrechnungDateiablage dateiablage;
+    private final LohnabrechnungFassungen fassungen;
 
     public SteuerberaterLohnabrechnungAblage(MitarbeiterRepository mitarbeiterRepository,
-            LohnabrechnungRepository lohnabrechnungRepository, LohnabrechnungDateiablage dateiablage) {
+            LohnabrechnungRepository lohnabrechnungRepository, LohnabrechnungDateiablage dateiablage,
+            LohnabrechnungFassungen fassungen) {
         this.mitarbeiterRepository = mitarbeiterRepository;
         this.lohnabrechnungRepository = lohnabrechnungRepository;
         this.dateiablage = dateiablage;
+        this.fassungen = fassungen;
     }
 
     /** Was in eine Lohnabrechnung geschrieben wird. */
@@ -74,7 +78,8 @@ public class SteuerberaterLohnabrechnungAblage {
                 }
 
                 String seiten = node.has("seiten") ? node.get("seiten").asString("") : "";
-                byte[] teilPdf = extrahiereSeiten(originalDoc, seiten, totalPages);
+                byte[] teilPdf = PdfSeitenAuswahl.schneide(originalDoc,
+                        PdfSeitenAuswahl.liesTolerant(seiten, totalPages));
                 String gespeicherterName = dateiablage.speichere(teilPdf);
 
                 SteuerberaterPeriode periode = periodeAus(node, quelle.originalDateiname());
@@ -125,8 +130,8 @@ public class SteuerberaterLohnabrechnungAblage {
     }
 
     /**
-     * Legt eine Lohnabrechnung an oder ersetzt die bestehende desselben
-     * Mitarbeiters für denselben Monat (Korrektur-Mail vom Steuerberater).
+     * Legt eine Lohnabrechnung an oder aktualisiert die bestehende desselben Mitarbeiters für denselben
+     * Monat (Korrektur-Mail vom Steuerberater); deren alter Stand wird vorher als Fassung gesichert.
      */
     private void speichere(Abrechnung abrechnung, String gespeicherterDateiname, String aiResponse,
             SteuerberaterAnhang quelle) {
@@ -137,7 +142,7 @@ public class SteuerberaterLohnabrechnungAblage {
 
         boolean ersetzt = la.getId() != null;
         if (ersetzt) {
-            dateiablage.loesche(la.getGespeicherterDateiname());
+            fassungen.sichere(la, KORREKTUR_VON);
         }
 
         la.setMitarbeiter(mitarbeiter);
@@ -154,36 +159,9 @@ public class SteuerberaterLohnabrechnungAblage {
         la.setImportDatum(LocalDateTime.now());
 
         lohnabrechnungRepository.save(la);
-        log.info("[Steuerberater] Lohnabrechnung für {} ({}/{}) {}",
-                mitarbeiter.getNachname(), abrechnung.monat(), abrechnung.jahr(),
-                ersetzt ? "aktualisiert (Korrektur)" : "erstellt");
-    }
-
-    /**
-     * Extrahiert einen 1-basierten Seitenbereich ("3" oder "1-2") als neue PDF.
-     * Ungültige Angaben liefern das gesamte Dokument.
-     */
-    private static byte[] extrahiereSeiten(PDDocument original, String seitenRange, int totalPages) throws IOException {
-        int von = 1;
-        int bis = totalPages;
-
-        if (seitenRange != null && !seitenRange.isBlank()) {
-            Matcher m = SEITENBEREICH.matcher(seitenRange.trim());
-            if (m.matches()) {
-                von = Integer.parseInt(m.group(1));
-                bis = m.group(2) != null ? Integer.parseInt(m.group(2)) : von;
-            }
-        }
-        von = Math.max(1, Math.min(von, totalPages));
-        bis = Math.max(von, Math.min(bis, totalPages));
-
-        try (PDDocument teil = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            for (int i = von - 1; i < bis; i++) {
-                teil.addPage(original.getPage(i));
-            }
-            teil.save(out);
-            return out.toByteArray();
-        }
+        log.info("[Steuerberater] Lohnabrechnung {} ({}/{}) {}",
+                la.getId(), abrechnung.monat(), abrechnung.jahr(),
+                ersetzt ? "aktualisiert (Korrektur, alter Stand als Fassung)" : "erstellt");
     }
 
     /**

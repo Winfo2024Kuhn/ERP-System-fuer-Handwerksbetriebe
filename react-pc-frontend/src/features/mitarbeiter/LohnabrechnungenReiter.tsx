@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import { Download, Eye, File, Loader2, Plus, Receipt } from 'lucide-react';
+import { Loader2, Plus, Receipt } from 'lucide-react';
 import DocumentPreviewModal from '../../components/DocumentPreviewModal';
 import { Button } from '../../components/ui/button';
 import { Select } from '../../components/ui/select-custom';
-import { formatEur } from '../../lib/dezimalZahl';
 import { filtereLohnabrechnungen, jahrOptionen, lohnabrechnungTitel, MONAT_OPTIONEN, nachJahrGruppiert } from './lohnabrechnungListe';
 import type { Lohnabrechnung } from './mitarbeiterTypen';
 import type { LohnabrechnungenDaten } from './useLohnabrechnungen';
+import { LohnabrechnungBearbeitenDialog } from './LohnabrechnungBearbeitenDialog';
 import { LohnabrechnungNachtragenDialog } from './LohnabrechnungNachtragenDialog';
+import { LohnabrechnungZeile } from './LohnabrechnungZeile';
 import { vormonat } from './lohnNachtragen';
-import { VonHandMarke } from './VonHandMarke';
 
 interface Props {
     daten: LohnabrechnungenDaten;
@@ -18,12 +18,13 @@ interface Props {
 
 /**
  * Reiter „Lohnabrechnungen“ am Mitarbeiter (Admins und Geschäftsführer): Filter,
- * Liste nach Jahren, PDF-Vorschau und „Lohnabrechnung nachtragen“.
+ * Liste nach Jahren, PDF-Vorschau, „Lohnabrechnung nachtragen“ und „bearbeiten“ (Stift je Zeile).
  */
 export function LohnabrechnungenReiter({ daten, mitarbeiter }: Props) {
     const { lohnabrechnungen, laedt, filterJahr, setFilterJahr, filterMonat, setFilterMonat, neuLaden } = daten;
     const [vorschau, setVorschau] = useState<Lohnabrechnung | null>(null);
     const [nachtragenOffen, setNachtragenOffen] = useState(false);
+    const [bearbeiten, setBearbeiten] = useState<Lohnabrechnung | null>(null);
     const gefiltert = filtereLohnabrechnungen(lohnabrechnungen, filterJahr, filterMonat);
 
     return (
@@ -76,7 +77,9 @@ export function LohnabrechnungenReiter({ daten, mitarbeiter }: Props) {
                                 {jahr}
                             </h4>
                             <div className="grid gap-2">
-                                {eintraege.map(la => <LohnabrechnungZeile key={la.id} la={la} onVorschau={() => setVorschau(la)} />)}
+                                {eintraege.map(la => (
+                                    <LohnabrechnungZeile key={la.id} la={la} onVorschau={() => setVorschau(la)} onBearbeiten={() => setBearbeiten(la)} />
+                                ))}
                             </div>
                         </div>
                     ))}
@@ -92,69 +95,20 @@ export function LohnabrechnungenReiter({ daten, mitarbeiter }: Props) {
                 />
             )}
 
+            {bearbeiten && (
+                <LohnabrechnungBearbeitenDialog
+                    lohnabrechnung={bearbeiten}
+                    onGespeichert={neuLaden}
+                    onSchliessen={() => setBearbeiten(null)}
+                />
+            )}
+
             {vorschau?.hatPdf && vorschau.downloadUrl && (
                 <DocumentPreviewModal
                     doc={{ url: vorschau.downloadUrl, title: `Lohnabrechnung ${lohnabrechnungTitel(vorschau)}` }}
                     isPdf={true}
                     onClose={() => setVorschau(null)}
                 />
-            )}
-        </div>
-    );
-}
-
-function LohnabrechnungZeile({ la, onVorschau }: { la: Lohnabrechnung; onVorschau: () => void }) {
-    return (
-        // Task 11 (Abschnitt 7): {la.originalDateiname} erscheint als Rückfalltext,
-        // wenn weder Brutto- noch Nettolohn bekannt sind, und ist ein unteilbares Wort.
-        // min-w-0 auch auf diesem äußeren <div> nötig: Grid-Item von "grid gap-2"
-        // (siehe Kommentar in DokumenteReiter).
-        <div className="flex items-center justify-between p-3 bg-white border border-slate-100 rounded-lg hover:border-rose-100 hover:shadow-sm transition-colors group min-w-0">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
-                <div className="p-2 bg-slate-100 rounded text-slate-500 group-hover:text-rose-600 group-hover:bg-rose-50 transition-colors shrink-0">
-                    <File className="w-5 h-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-slate-900 break-words">
-                        {lohnabrechnungTitel(la)}
-                        <VonHandMarke status={la.status} />
-                    </p>
-                    <p className="text-xs text-slate-500 break-words">
-                        {la.bruttolohn != null && (
-                            <span className="font-medium text-slate-700">
-                                Brutto: {formatEur(la.bruttolohn)}
-                            </span>
-                        )}
-                        {la.nettolohn != null && (
-                            <span className="font-medium text-slate-700">
-                                {la.bruttolohn != null && ' • '}Netto: {formatEur(la.nettolohn)}
-                            </span>
-                        )}
-                        {la.bruttolohn == null && la.nettolohn == null && (la.originalDateiname ?? 'Ohne Betrag')}
-                    </p>
-                </div>
-            </div>
-            {la.hatPdf && la.downloadUrl && (
-                <div className="flex gap-2 shrink-0">
-                    <button
-                        onClick={onVorschau}
-                        className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors"
-                        title="PDF ansehen"
-                        aria-label="PDF ansehen"
-                    >
-                        <Eye aria-hidden className="w-4 h-4" />
-                    </button>
-                    <a
-                        href={la.downloadUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors"
-                        title="PDF herunterladen"
-                        aria-label="PDF herunterladen"
-                    >
-                        <Download aria-hidden className="w-4 h-4" />
-                    </a>
-                </div>
             )}
         </div>
     );

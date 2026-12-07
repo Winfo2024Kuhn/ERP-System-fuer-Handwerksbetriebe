@@ -40,6 +40,35 @@ describe('LohnabrechnungenReiter', () => {
         expect(screen.getAllByText('Von Hand nachgetragen')).toHaveLength(1);
     });
 
+    it('nennt frühere Fassungen an der Zeile', () => {
+        zeichne(daten([abrechnung({ id: 1, anzahlFassungen: 2 }), abrechnung({ id: 2, monat: 2, anzahlFassungen: 1 }), abrechnung({ id: 3, monat: 1 })]));
+        expect(screen.getByText('2 frühere Fassungen')).toBeVisible();
+        expect(screen.getByText('1 frühere Fassung')).toBeVisible();
+        expect(screen.getAllByText(/frühere Fassung/)).toHaveLength(2);
+    });
+
+    it('bietet an jeder Zeile „Lohnabrechnung bearbeiten“, auch ohne PDF, und lädt nach dem Ändern neu', async () => {
+        const d = daten([
+            abrechnung({ id: 1, monat: 3 }),
+            abrechnung({ id: 2, monat: 2, downloadUrl: null, originalDateiname: null, hatPdf: false, status: 'VON_HAND', bruttolohn: 2879.8 }),
+        ]);
+        zeichne(d);
+        const stifte = screen.getAllByRole('button', { name: 'Lohnabrechnung bearbeiten' });
+        expect(stifte).toHaveLength(2);
+
+        await userEvent.click(stifte[1]);
+        const dialog = screen.getByRole('dialog', { name: 'Lohnabrechnung bearbeiten' });
+        expect(dialog).toBeVisible();
+        expect(screen.getByRole('combobox', { name: 'Monat' })).toHaveTextContent('Februar');
+        await userEvent.clear(screen.getByRole('textbox', { name: 'Bruttolohn in €' }));
+        await userEvent.type(screen.getByRole('textbox', { name: 'Bruttolohn in €' }), '2.900');
+        await userEvent.click(screen.getByRole('button', { name: 'Lohnabrechnung speichern' }));
+
+        expect(await screen.findByText('Lohnabrechnung für Max Mustermann, Februar 2026 geändert.')).toBeVisible();
+        expect(d.neuLaden).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('dialog', { name: 'Lohnabrechnung bearbeiten' })).toBeNull();
+    });
+
     it('trägt mit festem Mitarbeiter nach, vorbelegt mit dem Vormonat, und lädt danach neu', async () => {
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date(2026, 2, 15));

@@ -10,8 +10,9 @@ import java.util.regex.Pattern;
  * Liest Geldbeträge tolerant aus einer KI-Antwort (JSON). Die KI liefert mal Zahlen,
  * mal Text wie „1.234,56“, „1,234.56“ oder „1234.56 EUR“.
  *
- * <p>Genutzt von der Steuerberater-Ablage für Lohnabrechnungen (Brutto/Netto) und vom
- * KI-Lesen der BWA-Zeilen ({@code BwaKiLeser}, Vorzeichen setzt der Aufrufer).</p>
+ * <p>Genutzt von der Steuerberater-Ablage für Lohnabrechnungen (Brutto/Netto), vom KI-Vorschlag
+ * beim Nachtragen einer Lohnabrechnung ({@code LohnKiAntwort}) und vom KI-Lesen der BWA-Zeilen
+ * ({@code BwaKiLeser}, Vorzeichen setzt der Aufrufer).</p>
  */
 @Slf4j
 public final class KiGeldbetrag {

@@ -1,14 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useToast } from '../../components/ui/toast';
+import { fehlerText } from '../../lib/apiFehler';
+import { ladeEinenMitarbeiter } from './mitarbeiterSeite';
+import type { Mitarbeiter } from './mitarbeiterTypen';
 
 /**
- * Öffnet eine Person aus einem Link (`/mitarbeiter?mitarbeiterId=3&feld=…`)
- * genau einmal, sobald die Liste geladen ist, und nimmt die Parameter danach
- * per `replace` aus der Adresse. `oeffne` bekommt das Feld, das den Fokus
- * bekommen soll (`null`, wenn der Link keines nennt).
+ * Öffnet eine Person aus einem Link (`/mitarbeiter?mitarbeiterId=3&feld=…`). Sie wird einzeln geladen,
+ * weil die Übersicht nur eine Seite kennt. Danach fallen `mitarbeiterId` und `feld` per `replace` aus der
+ * Adresse (Seite und Suche der Übersicht bleiben). `oeffne` bekommt das Feld, das den Fokus bekommen soll.
  */
-export function useMitarbeiterAusLink<T extends { id: number }>(liste: T[], oeffne: (mitarbeiter: T, feld: string | null) => void): void {
+export function useMitarbeiterAusLink(oeffne: (mitarbeiter: Mitarbeiter, feld: string | null) => void): void {
     const [parameter, setParameter] = useSearchParams();
     const zeigeFehler = useToast().error;
     const oeffneRef = useRef(oeffne);
@@ -17,18 +19,25 @@ export function useMitarbeiterAusLink<T extends { id: number }>(liste: T[], oeff
     const zielFeld = parameter.get('feld');
 
     useEffect(() => {
-        if (!id || liste.length === 0) return;
-        const person = liste.find(m => String(m.id) === id);
-        if (person) {
-            oeffneRef.current(person, zielFeld);
-        } else {
-            zeigeFehler('Diesen Mitarbeiter gibt es nicht mehr.');
-        }
-        setParameter(alt => {
+        if (!id) return;
+        const abbruch = new AbortController();
+        const linkEntfernen = () => setParameter(alt => {
             const neu = new URLSearchParams(alt);
             neu.delete('mitarbeiterId');
             neu.delete('feld');
             return neu;
         }, { replace: true });
-    }, [id, zielFeld, liste, setParameter, zeigeFehler]);
+        ladeEinenMitarbeiter(id, abbruch.signal)
+            .then(person => {
+                if (abbruch.signal.aborted) return;
+                oeffneRef.current(person, zielFeld);
+                linkEntfernen();
+            })
+            .catch((err: unknown) => {
+                if (abbruch.signal.aborted) return;
+                zeigeFehler(fehlerText(err, 'Der Mitarbeiter konnte nicht geladen werden.'));
+                linkEntfernen();
+            });
+        return () => abbruch.abort();
+    }, [id, zielFeld, setParameter, zeigeFehler]);
 }

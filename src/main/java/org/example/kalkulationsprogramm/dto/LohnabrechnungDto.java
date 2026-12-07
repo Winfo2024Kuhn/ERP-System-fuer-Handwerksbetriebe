@@ -12,7 +12,9 @@ import java.time.LocalDateTime;
  *
  * <p>{@code hatPdf} ist {@code false} bei von Hand nachgetragenem Lohn ohne PDF; dann ist auch
  * {@code downloadUrl} leer. {@code status} ist {@code VON_HAND} für von Hand nachgetragene
- * Abrechnungen, sonst der Stand des Imports ({@code IMPORTIERT}, {@code ANALYSIERT} …).</p>
+ * Abrechnungen, sonst der Stand des Imports ({@code IMPORTIERT}, {@code ANALYSIERT} …).
+ * {@code anzahlFassungen} zählt die früheren Fassungen (0 ohne); {@link #aus} setzt sie nicht, das macht
+ * {@code LohnabrechnungAnzeige} mit einer Abfrage für die ganze Liste.</p>
  */
 @Getter
 @Setter
@@ -31,6 +33,7 @@ public class LohnabrechnungDto {
     private BigDecimal nettolohn;
     private LocalDateTime importDatum;
     private String status;
+    private int anzahlFassungen;
 
     /** Baut das DTO aus der Entity (Mitarbeiter und Steuerberater werden gelesen: in einer Transaktion aufrufen). */
     public static LohnabrechnungDto aus(Lohnabrechnung la) {

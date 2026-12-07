@@ -79,6 +79,20 @@ export interface Lohnabrechnung {
     status: string;
     /** `false` ohne PDF; dann ist auch `downloadUrl` null. */
     hatPdf: boolean;
+    /** Wie oft Bruttolohn oder PDF schon geändert wurden (frühere Fassungen); fehlt bei älteren Antworten. */
+    anzahlFassungen?: number;
+}
+
+/** Ein früherer Stand einer Lohnabrechnung, gespeichert beim Ändern (`GET /api/lohnabrechnungen/{id}/fassungen`). */
+export interface LohnFassung {
+    id: number;
+    ersetztAm: string;
+    ersetztVon: string | null;
+    bruttolohn: number | null;
+    nettolohn: number | null;
+    originalDateiname: string | null;
+    hatPdf: boolean;
+    downloadUrl: string | null;
 }
 
 export type MitarbeiterReiterId = 'dokumente' | 'notizen' | 'lohnabrechnungen' | 'stundenlohn';

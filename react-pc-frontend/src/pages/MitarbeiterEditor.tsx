@@ -19,7 +19,8 @@ import { useAnmeldeCode } from '../features/mitarbeiter/useAnmeldeCode';
 import { useLohnabrechnungen } from '../features/mitarbeiter/useLohnabrechnungen';
 import { useMitarbeiterAusLink } from '../features/mitarbeiter/useMitarbeiterAusLink';
 import { useMitarbeiterDokumente, useMitarbeiterNotizen } from '../features/mitarbeiter/useMitarbeiterAkte';
-import { useMitarbeiterListe } from '../features/mitarbeiter/useMitarbeiterListe';
+import { useAbteilungen } from '../features/mitarbeiter/useAbteilungen';
+import { useMitarbeiterSeite } from '../features/mitarbeiter/useMitarbeiterSeite';
 import { useZeitkonto } from '../features/mitarbeiter/useZeitkonto';
 import type { ZeitkontoStatus } from '../types/zeitkonto';
 
@@ -33,7 +34,9 @@ export default function MitarbeiterEditor() {
     const { isAdmin, user } = useAuth();
     // Arbeitszeit und Zeitkonto gehören zur Zeiterfassung: ohne Recht wird nichts geladen oder angezeigt (null = wird geprüft).
     const darfZeiterfassung = useZeiterfassungSichtbarkeit();
-    const { mitarbeiter, setMitarbeiter, abteilungen, ladeMitarbeiter } = useMitarbeiterListe();
+    // Übersicht seitenweise (Seite und Suche in der Adresse); die Detailansicht hält ihren Mitarbeiter selbst.
+    const liste = useMitarbeiterSeite();
+    const abteilungen = useAbteilungen();
     const [view, setView] = useState<'LIST' | 'DETAIL'>('LIST');
     const [selectedMitarbeiter, setSelectedMitarbeiter] = useState<Mitarbeiter | null>(null);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -53,7 +56,6 @@ export default function MitarbeiterEditor() {
 
     const aendereMitarbeiter = (id: number, teil: Partial<Mitarbeiter>) => {
         setSelectedMitarbeiter(prev => prev?.id === id ? { ...prev, ...teil } : prev);
-        setMitarbeiter(prev => prev.map(m => m.id === id ? { ...m, ...teil } : m));
     };
 
     const zeitkonto = useZeitkonto({
@@ -67,10 +69,7 @@ export default function MitarbeiterEditor() {
         },
     });
 
-    const anmeldeCode = useAnmeldeCode(selectedMitarbeiter, (m, code) => {
-        setSelectedMitarbeiter({ ...m, loginToken: code });
-        setMitarbeiter(prev => prev.map(x => x.id === m.id ? { ...x, loginToken: code } : x));
-    });
+    const anmeldeCode = useAnmeldeCode(selectedMitarbeiter, (m, code) => setSelectedMitarbeiter({ ...m, loginToken: code }));
 
     const oeffneMitarbeiter = (m: Mitarbeiter) => {
         setSelectedMitarbeiter(m);
@@ -86,7 +85,7 @@ export default function MitarbeiterEditor() {
     };
 
     // Link aus dem Stundensatz-Rechner: Person öffnen, Bearbeiten-Dialog auf, Feld anspringen.
-    useMitarbeiterAusLink(mitarbeiter, (m, feld) => {
+    useMitarbeiterAusLink((m, feld) => {
         oeffneMitarbeiter(m);
         setFokusFeld(feld);
         oeffneDialog(mitarbeiterEntwurf(m));
@@ -114,7 +113,7 @@ export default function MitarbeiterEditor() {
             } else {
                 toast.success('Mitarbeiter gespeichert.');
             }
-            void ladeMitarbeiter();
+            liste.neuLaden();
             setIsDialogOpen(false);
             setFormData({});
         } catch (error) {
@@ -127,7 +126,7 @@ export default function MitarbeiterEditor() {
         try {
             const res = await fetch(`${MITARBEITER_API}/${id}`, { method: 'DELETE' });
             if (!res.ok) throw new Error('Mitarbeiter konnte nicht gelöscht werden.');
-            void ladeMitarbeiter();
+            liste.neuLaden();
             if (selectedMitarbeiter?.id === id) {
                 setView('LIST');
                 setSelectedMitarbeiter(null);
@@ -157,7 +156,7 @@ export default function MitarbeiterEditor() {
             <QrCodeDialog offen={isQrModalOpen} onOffen={setIsQrModalOpen} mitarbeiter={selectedMitarbeiter} code={anmeldeCode} />
 
             {view === 'LIST' || !selectedMitarbeiter ? (
-                <MitarbeiterUebersicht mitarbeiter={mitarbeiter} onNeu={() => oeffneDialog({})} onOeffnen={oeffneMitarbeiter} />
+                <MitarbeiterUebersicht liste={liste} onNeu={() => oeffneDialog({})} onOeffnen={oeffneMitarbeiter} />
             ) : (
                 <DetailLayout
                     header={
@@ -181,7 +180,7 @@ export default function MitarbeiterEditor() {
                             dokumente={dokumente}
                             notizen={notizen}
                             lohnabrechnungen={lohnabrechnungen}
-                            onStundenlohnGeaendert={() => void ladeMitarbeiter()}
+                            onStundenlohnGeaendert={liste.neuLaden}
                         />
                     }
                     sideContent={
