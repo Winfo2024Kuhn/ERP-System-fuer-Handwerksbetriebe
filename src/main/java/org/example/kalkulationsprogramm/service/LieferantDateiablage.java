@@ -79,6 +79,22 @@ public class LieferantDateiablage {
         return speichere(lieferantOrdner(lieferantId), datei, original, UUID.randomUUID() + "_" + original);
     }
 
+    /**
+     * Speichert ein vom Programm erzeugtes Dokument (z. B. die Lesefassung einer E-Rechnung) als
+     * {@code lieferanten/<lieferantId>/<UUID>_<Name>}. Der Name wird wie bei einem Upload bereinigt.
+     */
+    public GespeicherteDatei speichereInhalt(Long lieferantId, byte[] inhalt, String originalDateiname)
+            throws IOException {
+        String original = bereinigterDateiname(originalDateiname, ERSATZNAME_DOKUMENT);
+        String gespeichert = UUID.randomUUID() + "_" + original;
+        Path ordner = lieferantOrdner(lieferantId);
+        Path ziel = direktImOrdner(ordner, gespeichert)
+                .orElseThrow(() -> new IOException("Ungültiger Dateiname"));
+        Files.createDirectories(ordner);
+        Files.write(ziel, inhalt);
+        return new GespeicherteDatei(original, gespeichert, ziel);
+    }
+
     /** Speichert ein Bild als {@code lieferanten/<lieferantId>/bilder/<UUID>_<Name>}. */
     public GespeicherteDatei speichereBild(Long lieferantId, MultipartFile datei) throws IOException {
         return speichereBild(lieferantId, datei, "");

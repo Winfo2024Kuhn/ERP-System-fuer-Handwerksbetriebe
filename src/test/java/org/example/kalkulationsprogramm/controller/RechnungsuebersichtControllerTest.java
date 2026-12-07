@@ -2,7 +2,6 @@ package org.example.kalkulationsprogramm.controller;
 
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.repository.*;
-import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.junit.jupiter.api.Test;
@@ -20,10 +19,6 @@ class RechnungsuebersichtControllerTest {
     @Mock ProjektDokumentRepository projektDokumentRepository;
     @Mock AusgangsGeschaeftsDokumentRepository ausgangsRepository;
     @Mock LieferantGeschaeftsdokumentRepository lieferantGeschaeftsdokumentRepository;
-    @Mock MitarbeiterRepository mitarbeiterRepository;
-    @Mock LieferantenRepository lieferantenRepository;
-    @Mock DokumentAnalyseService dokumentAnalyseService;
-    @Mock LieferantDokumentRepository lieferantDokumentRepository;
     @Mock LieferantDokumentZugriffService zugriffService;
     @org.junit.jupiter.api.io.TempDir java.nio.file.Path uploads;
     RechnungsuebersichtController controller;
@@ -42,9 +37,7 @@ class RechnungsuebersichtControllerTest {
                 ablage.resolve("attachments").toString(), ablage.resolve("attachments").resolve("lieferanten").toString());
         return new RechnungsuebersichtController(
                 new org.example.kalkulationsprogramm.service.RechnungsuebersichtService(ausgangsRepository, projektDokumentRepository, uploads.toString()),
-                lieferantGeschaeftsdokumentRepository, mitarbeiterRepository, lieferantenRepository, dokumentAnalyseService,
-                lieferantDokumentRepository, zugriffService, dateiService,
-                new org.example.kalkulationsprogramm.service.LieferantDateiablage(ablage.toString()));
+                lieferantGeschaeftsdokumentRepository, zugriffService, dateiService);
     }
 
     @Test
@@ -285,7 +278,7 @@ class RechnungsuebersichtControllerTest {
         var rechnung = eingang(1L, LieferantDokumentTyp.RECHNUNG);
         rechnung.getDokument().setLieferant(lieferant);
         rechnung.getDokument().setGespeicherterDateiname("0b6f-uuid_Rechnung_Muster.pdf");
-        // Liegt nur dort, wo import-upload und der Lieferanten-Import speichern.
+        // Liegt nur dort, wo der Lieferanten-Import speichert.
         leeresPdf(uploads.resolve("lieferanten").resolve("7").resolve("0b6f-uuid_Rechnung_Muster.pdf"));
         when(lieferantGeschaeftsdokumentRepository.findById(1L)).thenReturn(java.util.Optional.of(rechnung));
 
@@ -391,6 +384,24 @@ class RechnungsuebersichtControllerTest {
     }
 
     @Test
+    void mergeNimmtDieLesefassungEinerXmlRechnungMitUndMeldetSieNichtAlsFehlend() throws Exception {
+        var rechnung = rechnungVonLieferant7(1L, "0b6f-uuid_e-rechnung.pdf");
+        rechnung.getDokument().setLesefassung(true);
+        rechnung.getDokument().setOriginalXmlDateiname("0b6f-uuid_e-rechnung.xml");
+        var ordner = uploads.resolve("lieferanten").resolve("7");
+        java.nio.file.Files.createDirectories(ordner);
+        java.nio.file.Files.writeString(ordner.resolve("0b6f-uuid_e-rechnung.xml"), "<?xml version=\"1.0\"?><Invoice/>");
+        leeresPdf(ordner.resolve("0b6f-uuid_e-rechnung.pdf"));
+
+        var result = controller.mergePdfs(
+                new RechnungsuebersichtController.MergePdfRequest(List.of(), List.of(1L)), null);
+
+        assertThat(result.getStatusCode().value()).isEqualTo(200);
+        assertThat(seitenzahl(result)).isEqualTo(1);
+        assertThat(result.getHeaders().containsHeader(RechnungsuebersichtController.HEADER_NICHT_ENTHALTEN)).isFalse();
+    }
+
+    @Test
     void mergeOhneEinzigePdfGibt400MitVerstaendlicherMeldung() throws Exception {
         rechnungVonLieferant7(1L, "e-rechnung.xml");
         var xml = uploads.resolve("lieferanten").resolve("7").resolve("e-rechnung.xml");
@@ -456,6 +467,35 @@ class RechnungsuebersichtControllerTest {
                 new RechnungsuebersichtController.MergePdfRequest(List.of(), List.of(2L)), null);
 
         assertThat(result.getStatusCode().value()).isEqualTo(400);
+    }
+
+    @Test
+    void eingangslisteNenntOriginalXmlUndLesefassung() {
+        var mitXml = rechnungOhneStub(1L, "0b6f-uuid_e-rechnung.pdf");
+        mitXml.getDokument().setLesefassung(true);
+        mitXml.getDokument().setOriginalXmlDateiname("0b6f-uuid_e-rechnung.xml");
+        var nurPdf = rechnungOhneStub(2L, "rechnung.pdf");
+        when(lieferantGeschaeftsdokumentRepository.findAllEingangsrechnungen())
+                .thenReturn(new java.util.ArrayList<>(List.of(mitXml, nurPdf)));
+
+        var liste = controller.getEingangsrechnungen(null, null, null, null).getBody();
+
+        var xmlZeile = liste.stream().filter(d -> d.id == 1L).findFirst().orElseThrow();
+        assertThat(xmlZeile.originalXmlUrl).isEqualTo("/api/lieferanten/7/dokumente/1/original-xml");
+        assertThat(xmlZeile.lesefassung).isTrue();
+        assertThat(xmlZeile.pdfUrl).isEqualTo("/api/lieferanten/7/dokumente/1/download");
+        var pdfZeile = liste.stream().filter(d -> d.id == 2L).findFirst().orElseThrow();
+        assertThat(pdfZeile.originalXmlUrl).isNull();
+        assertThat(pdfZeile.lesefassung).isFalse();
+    }
+
+    private LieferantGeschaeftsdokument rechnungOhneStub(long id, String gespeicherterName) {
+        var lieferant = new Lieferanten();
+        lieferant.setId(7L);
+        var rechnung = eingang(id, LieferantDokumentTyp.RECHNUNG);
+        rechnung.getDokument().setLieferant(lieferant);
+        rechnung.getDokument().setGespeicherterDateiname(gespeicherterName);
+        return rechnung;
     }
 
     @Test

@@ -67,3 +67,22 @@ it('bezeichnet fehlenden Zahlungsstatus als unbekannt statt als offene Forderung
     expect(screen.getByText('Unbekannt')).toBeInTheDocument();
     expect(screen.queryByText('Offen', { selector: 'span' })).not.toBeInTheDocument();
 });
+
+it('kennzeichnet im Eingang E-Rechnungen und bietet die Original-XML an, alte Zeilen bleiben ohne Kennzeichen', async () => {
+    const eingang = [
+        { id: 21, dokumentNummer: 'ER-21', lieferantName: 'Musterlieferant GmbH', bezahlt: false, originalDateiname: 'ER-21.xml',
+            pdfUrl: '/api/lieferanten/7/dokumente/21/download', originalXmlUrl: '/api/lieferanten/7/dokumente/21/original-xml', lesefassung: true },
+        { id: 22, dokumentNummer: 'ER-22', lieferantName: 'Musterlieferant GmbH', bezahlt: false, originalDateiname: 'ER-22.pdf',
+            pdfUrl: '/api/lieferanten/7/dokumente/22/download', originalXmlUrl: '/api/lieferanten/7/dokumente/22/original-xml', lesefassung: false },
+        { id: 23, dokumentNummer: 'ER-23', lieferantName: 'Musterlieferant GmbH', bezahlt: false, pdfUrl: '/api/lieferanten/7/dokumente/23/download' },
+    ];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, json: async () => url.includes('/eingang') ? eingang : [] })));
+    render(<ToastProvider><RechnungsuebersichtEditor /></ToastProvider>);
+    fireEvent.click(screen.getByRole('button', { name: /Eingangsrechnungen/ }));
+    await screen.findByText('ER-23');
+    expect(screen.getByText('E-Rechnung · Lesefassung')).toBeInTheDocument();
+    expect(screen.getByText('E-Rechnung')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Original-XML zu Rechnung ER-21 herunterladen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Original-XML zu Rechnung ER-22 herunterladen' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Original-XML/ })).toHaveLength(2);
+});

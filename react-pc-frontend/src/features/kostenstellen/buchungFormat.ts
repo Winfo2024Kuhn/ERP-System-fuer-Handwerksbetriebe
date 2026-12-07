@@ -54,20 +54,6 @@ export function buchungenZaehlerText(gesamt: number, summe: number): string {
     return `${gesamt} ${gesamt === 1 ? 'Buchung' : 'Buchungen'} · ${formatEur(summe)}`;
 }
 
-/** Dateiname aus dem Kopf `Content-Disposition` einer Download-Antwort; fehlt er, der Ersatzname. */
-export function dateinameAusKopf(kopf: string | null, ersatz: string): string {
-    if (!kopf) return ersatz;
-    const kodiert = /filename\*=UTF-8''([^;]+)/i.exec(kopf);
-    if (kodiert) {
-        try {
-            return decodeURIComponent(kodiert[1].trim());
-        } catch {
-            return ersatz;
-        }
-    }
-    return /filename="([^"]+)"/i.exec(kopf)?.[1] ?? ersatz;
-}
-
 /** So viele Zeilen schreibt der Server höchstens in die Datei für Excel. Muss zum Backend passen (`EXPORT_MAX`). */
 export const EXPORT_HOECHSTENS = 10_000;
 

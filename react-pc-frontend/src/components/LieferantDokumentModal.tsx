@@ -111,7 +111,7 @@ export default function LieferantDokumentModal({ isOpen, onClose, dokument, lief
                     <DokumentSperrLeiste sperre={sperre} />
 
                     <div className="flex min-h-0 flex-1 overflow-hidden">
-                        {vorschau.showPdf && <DokumentVorschau pdfBlobUrl={vorschau.pdfBlobUrl} pdfFehler={vorschau.pdfFehler} />}
+                        {vorschau.showPdf && <DokumentVorschau pdfBlobUrl={vorschau.pdfBlobUrl} pdfFehler={vorschau.pdfFehler} dokument={dokument} />}
 
                         <div className={cn("flex flex-col bg-white", vorschau.showPdf ? "w-[440px] shrink-0 border-l border-slate-200" : "min-h-0 flex-1")}>
                             <div className="flex-1 space-y-5 divide-y divide-slate-100 overflow-y-auto p-6 [&>*+*]:pt-5">

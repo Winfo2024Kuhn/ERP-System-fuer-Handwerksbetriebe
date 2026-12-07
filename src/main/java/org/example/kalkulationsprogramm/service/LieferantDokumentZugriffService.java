@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import org.example.kalkulationsprogramm.config.MobilePrincipal;
 import org.example.kalkulationsprogramm.domain.FrontendUserRole;
+import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
@@ -124,6 +125,25 @@ public class LieferantDokumentZugriffService {
         }
         var dokument = dokumentService.findById(dokumentId);
         return dokument != null && sichtbar.contains(dokument.getTyp());
+    }
+
+    /**
+     * Das Dokument, wenn der Aufrufer es öffnen darf: Der Typ ist sichtbar und es gehört zu genau
+     * diesem Lieferanten. Ohne die Lieferanten-Prüfung ließe sich jedes Dokument über eine beliebige
+     * Lieferanten-ID abrufen, denn die Dateisuche schaut auch in gemeinsame Ordner. Leer heißt für
+     * den Controller 404 – so verrät die Antwort nicht, ob es die ID gibt.
+     */
+    public Optional<LieferantDokument> sichtbaresDokument(Long lieferantId, Long dokumentId,
+            Set<LieferantDokumentTyp> sichtbar) {
+        if (lieferantId == null || dokumentId == null) {
+            return Optional.empty();
+        }
+        LieferantDokument dokument = dokumentService.findById(dokumentId);
+        if (dokument == null || !sichtbar.contains(dokument.getTyp()) || dokument.getLieferant() == null
+                || !lieferantId.equals(dokument.getLieferant().getId())) {
+            return Optional.empty();
+        }
+        return Optional.of(dokument);
     }
 
     /**

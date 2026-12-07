@@ -91,6 +91,24 @@ public class LieferantDokumentDateiService {
     }
 
     /**
+     * Die Original-XML einer E-Rechnung ({@link LieferantDokument#getOriginalXmlDateiname()}) –
+     * gesucht an denselben Orten wie die Anzeige-Datei: Bei Hand-Uploads liegt sie im
+     * Lieferanten-Ordner, bei Mails im Mail-Anhang-Ordner. Leer, wenn der Beleg keine XML hat
+     * oder die Datei fehlt.
+     */
+    public Optional<Path> findeOriginalXml(LieferantDokument dokument) {
+        if (dokument == null || !hatText(dokument.getOriginalXmlDateiname())) {
+            return Optional.empty();
+        }
+        String name = dokument.getOriginalXmlDateiname();
+        return suchordner(dokument).stream()
+                .map(ordner -> imOrdner(ordner, name))
+                .flatMap(Optional::stream)
+                .filter(Files::isRegularFile)
+                .findFirst();
+    }
+
+    /**
      * {@code true}, wenn der Pfad in einem der Ablage-Ordner liegt, in denen dieser Service
      * sucht. Für Aufrufer, die einen gefundenen Pfad vor dem Lesen nochmals absichern.
      */

@@ -418,4 +418,29 @@ class LieferantDateiablageTest {
             assertThat(ergebnis.pfad()).exists();
         }
     }
+
+    @Nested
+    @DisplayName("Dokument aus Bytes (vom Programm erzeugt, z. B. Lesefassung)")
+    class DokumentAusBytes {
+
+        @Test
+        @DisplayName("landet als <UUID>_<Name> im Lieferanten-Ordner")
+        void speichertBytes() throws Exception {
+            var gespeichert = ablage.speichereInhalt(LIEFERANT_ID, INHALT, "Rechnung Müller.pdf");
+
+            assertThat(gespeichert.originalDateiname()).isEqualTo("Rechnung Müller.pdf");
+            assertThat(gespeichert.gespeicherterDateiname()).matches(UUID_PRAEFIX + "Rechnung Müller\\.pdf");
+            assertThat(gespeichert.pfad().getParent()).isEqualTo(lieferantOrdner());
+            assertThat(Files.readAllBytes(gespeichert.pfad())).isEqualTo(INHALT);
+        }
+
+        @Test
+        @DisplayName("Path Traversal im Namen bleibt im Lieferanten-Ordner")
+        void traversal() throws Exception {
+            var gespeichert = ablage.speichereInhalt(LIEFERANT_ID, INHALT, "../../etc/passwd");
+
+            assertThat(gespeichert.originalDateiname()).isEqualTo("passwd");
+            assertThat(gespeichert.pfad().getParent()).isEqualTo(lieferantOrdner());
+        }
+    }
 }

@@ -6,7 +6,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Set;
 
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 
@@ -36,6 +35,14 @@ public class LieferantDokumentDto {
         private GeschaeftsdatenRef geschaeftsdaten;
         /** Auf der Seite Bestellungen als erledigt ausgeblendet; der Beleg bleibt vollständig erhalten. */
         private boolean ausgeblendet;
+        /**
+         * Download der Original-XML einer E-Rechnung
+         * ({@code /api/lieferanten/{lieferantId}/dokumente/{dokumentId}/original-xml}) –
+         * {@code null}, wenn zum Beleg keine XML gespeichert ist.
+         */
+        private String originalXmlUrl;
+        /** {@code true}: Das angezeigte PDF hat das Programm aus der XML erzeugt (Lesefassung). */
+        private boolean lesefassung;
     }
 
     @Data
@@ -95,14 +102,6 @@ public class LieferantDokumentDto {
         private LieferantDokumentTyp typ;
         private String originalDateiname;
         private LocalDateTime uploadDatum;
-    }
-
-    @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class UploadRequest {
-        private LieferantDokumentTyp typ;
-        private Set<Long> verknuepfteIds; // Optional: IDs vorhandener Dokumente zum Verknüpfen
     }
 
     @Data

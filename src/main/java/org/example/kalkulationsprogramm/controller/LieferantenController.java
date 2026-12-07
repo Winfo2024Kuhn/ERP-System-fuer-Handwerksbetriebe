@@ -96,6 +96,7 @@ public class LieferantenController {
     private final org.example.kalkulationsprogramm.service.LieferantDokumentSucheService dokumentSucheService;
     private final org.example.kalkulationsprogramm.service.LieferantDokumentDateiService dokumentDateiService;
     private final org.example.kalkulationsprogramm.service.LieferantDateiablage dateiablage;
+    private final org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien belegDateien;
     private final org.example.kalkulationsprogramm.repository.LieferantDokumentRepository lieferantDokumentRepository;
     private final org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository;
     private final org.example.kalkulationsprogramm.service.DokumentAnalyseService dokumentAnalyseService;
@@ -582,29 +583,6 @@ public class LieferantenController {
                 dokumentSucheService.suchePositionen(q, id, sichtbareTypen.get(), null, null).values()));
     }
 
-    /**
-     * Lädt ein neues Dokument hoch.
-     */
-    @PostMapping(value = "/{id}/dokumente", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<LieferantDokumentDto.Response> uploadDokument(
-            @PathVariable Long id,
-            @RequestPart("datei") MultipartFile datei,
-            @RequestPart("dto") LieferantDokumentDto.UploadRequest request,
-            @RequestParam("token") String token,
-            @RequestParam(value = "useProModel", defaultValue = "false") boolean useProModel) throws IOException {
-        var mitarbeiter = mitarbeiterByToken(token);
-        if (mitarbeiter == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        try {
-            // Die Analyse erfolgt jetzt SYNCHRON im Service
-            var result = dokumentService.uploadDokument(id, datei, request, mitarbeiter.getId(), useProModel);
-            return ResponseEntity.ok(result);
-        } catch (RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-    }
-
     // ==================== MANUELLER DOKUMENT-IMPORTER ====================
 
     /**
@@ -704,23 +682,28 @@ public class LieferantenController {
             boolean exists = geschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(
                     id, request.getDokumentNummer());
             if (exists) {
+                // PDF oder XML kommt später: gehört die Datei zum vorhandenen Beleg, ist sie kein Doppel.
+                var ergaenzt = ordneVorhandenemBelegZu(id, request.getDokumentNummer(), requestedType, datei,
+                        mobile != null);
+                if (ergaenzt.isPresent()) {
+                    return ResponseEntity.ok(dokumentService.getDokumentById(ergaenzt.get().getId()));
+                }
                 return ResponseEntity.status(HttpStatus.CONFLICT)
                         .body(Map.of("message", "Ein Dokument mit der Nummer '" +
                                 request.getDokumentNummer() + "' existiert bereits für diesen Lieferanten."));
             }
         }
 
+        org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien.Upload gespeichert = null;
         try {
-            // 1. Datei speichern
-            var gespeichert = dateiablage.speichereDokument(id, datei);
+            // 1. Datei speichern – bei einer XML-E-Rechnung zusätzlich die Lesefassung als Anzeige
+            gespeichert = belegDateien.speichereUpload(id, datei);
 
             // 2. LieferantDokument erstellen
             var dokument = new org.example.kalkulationsprogramm.domain.LieferantDokument();
             dokument.setLieferant(lieferant);
-            dokument.setTyp(
-                    request.getDokumentTyp() != null ? request.getDokumentTyp() : LieferantDokumentTyp.RECHNUNG);
-            dokument.setOriginalDateiname(gespeichert.originalDateiname());
-            dokument.setGespeicherterDateiname(gespeichert.gespeicherterDateiname());
+            dokument.setTyp(requestedType);
+            gespeichert.uebertrageAuf(dokument);
             dokument.setUploadDatum(java.time.LocalDateTime.now());
 
             // Uploader setzen falls Token vorhanden
@@ -752,6 +735,11 @@ public class LieferantenController {
             geschaeftsdaten.setZahlungsart(request.getZahlungsart());
             geschaeftsdaten.setAiConfidence(1.0); // Benutzer-verifiziert = 100%
             geschaeftsdaten.setAnalysiertAm(java.time.LocalDateTime.now());
+            if (gespeichert.istXml() && gespeichert.lesefassung()) {
+                // Als E-Rechnung gelesen: Die Werte stammen aus der XML (strukturiert), nicht aus einer KI-Auswertung.
+                geschaeftsdaten.setDatenquelle("XML");
+                geschaeftsdaten.setVerifiziert(true);
+            }
 
             // Geschäftsdaten speichern (mit @MapsId muss zuerst das Child gespeichert
             // werden)
@@ -775,7 +763,19 @@ public class LieferantenController {
         } catch (Exception e) {
             // Nur die Fehlerart: Die Meldung kann Pfad und Originalnamen vom Gerät enthalten (DSGVO).
             log.warn("Import des Lieferanten-Dokuments fehlgeschlagen: {}", e.getClass().getSimpleName());
-            return ResponseEntity.internalServerError().build();
+            // Ausnahme statt fertiger Antwort: Nur so rollt die Transaktion zurück. Die schon
+            // abgelegten Dateien räumt ERechnungBelegDateien beim Rollback weg.
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    private Optional<org.example.kalkulationsprogramm.domain.LieferantDokument> ordneVorhandenemBelegZu(Long id,
+            String dokumentNummer, LieferantDokumentTyp typ, MultipartFile datei, boolean mobil) {
+        try {
+            return belegDateien.ordneUploadVorhandenemBelegZu(id, dokumentNummer, typ, datei, mobil);
+        } catch (java.io.UncheckedIOException e) {
+            log.warn("Datei zum vorhandenen Beleg konnte nicht gespeichert werden: {}", e.getClass().getSimpleName());
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
@@ -857,16 +857,9 @@ public class LieferantenController {
         if (sichtbareTypen.isEmpty()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        var dokument = dokumentService.findById(dokumentId);
-        if (dokument == null || !sichtbareTypen.get().contains(dokument.getTyp())) {
-            return ResponseEntity.notFound().build();
-        }
-        // Das Dokument muss zu genau diesem Lieferanten gehoeren. Ohne die Pruefung
-        // liesse sich jedes Lieferanten-Dokument ueber eine beliebige Lieferanten-ID
-        // abrufen: Die Dateisuche schaut auch in gemeinsame Ordner und ignoriert die
-        // uebergebene ID.
-        if (dokument.getLieferant() == null
-                || !dokument.getLieferant().getId().equals(lieferantId)) {
+        var dokument = dokumentZugriffService.sichtbaresDokument(lieferantId, dokumentId, sichtbareTypen.get())
+                .orElse(null);
+        if (dokument == null) {
             return ResponseEntity.notFound().build();
         }
 

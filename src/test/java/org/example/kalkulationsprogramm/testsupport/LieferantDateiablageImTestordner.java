@@ -28,6 +28,7 @@ public final class LieferantDateiablageImTestordner {
         Answer<?> weiter = AdditionalAnswers.delegatesTo(echt);
         lenient().doAnswer(weiter).when(mock).speichereDokument(any(), any());
         lenient().doAnswer(weiter).when(mock).speichereDokument(any(), any(), any());
+        lenient().doAnswer(weiter).when(mock).speichereInhalt(any(), any(), any());
         lenient().doAnswer(weiter).when(mock).speichereBild(any(), any());
         lenient().doAnswer(weiter).when(mock).speichereBild(any(), any(), any());
         lenient().doAnswer(weiter).when(mock).loescheDokument(any(), any());

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider, useAuth } from '../auth/AuthContext';
+import { ToastProvider } from './ui/toast';
 import { LieferantDokumentImportModal } from './LieferantDokumentImportModal';
 import { KI_AUS_ERKLAERUNG } from '../features/ki/useKiAktiv';
 import { antwort, stubbeFetch } from '../features/telefon/telefonTestdaten';
@@ -29,10 +30,12 @@ async function zeige(kiAktiv: boolean) {
         (url) => (url.pathname === '/api/lieferanten/1/dokumente/analyze' ? antwort(NICHTS_GELESEN) : undefined),
     );
     render(
-        <AuthProvider>
-            <Angemeldet />
-            <LieferantDokumentImportModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} lieferantId={1} />
-        </AuthProvider>,
+        <ToastProvider>
+            <AuthProvider>
+                <Angemeldet />
+                <LieferantDokumentImportModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} lieferantId={1} />
+            </AuthProvider>
+        </ToastProvider>,
     );
     await screen.findByText('Max Mustermann');
 }

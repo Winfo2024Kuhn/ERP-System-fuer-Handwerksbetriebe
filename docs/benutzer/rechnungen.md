@@ -203,3 +203,13 @@ Bei „PDF“ und „E-Mail“ im Dokument-Editor „ZUGFeRD PDF“ wählen („
 ## Wo sehe ich alle Rechnungen?
 
 Unter **Finanzen & Controlling → Rechnungen** stehen alle gebuchten und stornierten Rechnungen, nach „Jahr:“ und „Monat:“ gefiltert, mit Suche („Suchen nach Nr, Betrag, Name...“). Reiter „Ausgangsrechnungen“ (an Kunden) und „Eingangsrechnungen“ (von Lieferanten). Oben stehen „Gesamtsumme“, „Rechnungen“, „Offen“ und „Bezahlt“. Mehrere Rechnungen anhaken und mit „Gesamt-PDF“ in eine Datei packen. Entwürfe stehen hier nicht. Anlegen und stornieren geht nur im Projekt.
+
+### E-Rechnung vom Lieferanten: Lesefassung und Original-XML
+
+Im Reiter „Eingangsrechnungen“ steht bei manchen Rechnungen unter der Nummer „E-Rechnung“ oder „E-Rechnung · Lesefassung“. Der Lieferant hat dann eine XML-Datei für Programme geschickt.
+
+- „E-Rechnung · Lesefassung“: Es kam nur die XML-Datei. Das PDF hinter dem Dokument-Knopf hat das Programm daraus erzeugt, zum Ansehen und Drucken. Maßgeblich bleibt die XML-Datei.
+- „E-Rechnung“: Es kamen PDF und XML-Datei. Angezeigt wird das PDF des Lieferanten.
+- Der Knopf mit dem Pfeil nach unten daneben lädt die Original-XML herunter, zum Beispiel für den Steuerberater. Das (i) erklärt die Lesefassung.
+
+Mehr dazu in der Anleitung „Lieferanten“, Abschnitt „E-Rechnung vom Lieferanten: Lesefassung und Original-XML“.

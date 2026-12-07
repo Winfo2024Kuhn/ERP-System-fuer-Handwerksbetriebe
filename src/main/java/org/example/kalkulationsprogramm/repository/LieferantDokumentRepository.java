@@ -122,15 +122,23 @@ public interface LieferantDokumentRepository extends JpaRepository<LieferantDoku
         List<LieferantDokument> findByBelegIds(@Param("belegIds") List<Long> belegIds);
 
         /**
-         * Findet Dokumente, deren Anzeige-Datei (Fallback-Feld) eine XML ist und die
-         * KEIN verknüpftes Attachment haben (= aus dem Mail-Import erzeugt).
-         * Basis für den Backfill, der die XML-Anzeige durch die zugehörige PDF ersetzt.
+         * IDs der Dokumente, deren Anzeige-Datei noch eine XML ist – aufsteigend ab {@code nachId},
+         * blockweise. Basis für den Nachlauf, der sie auf die PDF aus derselben Mail oder auf die
+         * Lesefassung umstellt ({@code service/erechnung/ERechnungNachlauf}). Dokumente mit
+         * gesetztem {@code attachment} zeigen ihre Datei über den Mail-Anhang und bleiben draußen.
          */
-        @Query("SELECT d FROM LieferantDokument d " +
-                        "LEFT JOIN FETCH d.geschaeftsdaten " +
-                        "WHERE d.attachment IS NULL " +
-                        "AND LOWER(d.gespeicherterDateiname) LIKE '%.xml'")
-        List<LieferantDokument> findMitXmlAnzeigedatei();
+        @Query("SELECT d.id FROM LieferantDokument d " +
+                        "WHERE d.id > :nachId " +
+                        "AND d.attachment IS NULL " +
+                        "AND d.lesefassung = false " +
+                        "AND LOWER(d.gespeicherterDateiname) LIKE '%.xml' " +
+                        "ORDER BY d.id")
+        List<Long> findIdsMitXmlAnzeigedatei(@Param("nachId") Long nachId,
+                        org.springframework.data.domain.Pageable block);
+
+        /** Das (älteste) Dokument eines Lieferanten, zu dem diese XML als Original-E-Rechnung gehört. */
+        Optional<LieferantDokument> findFirstByLieferantIdAndOriginalXmlDateinameOrderByIdAsc(
+                        Long lieferantId, String originalXmlDateiname);
 
         /**
          * Dokumente eines Typs, denen noch Daten fehlen: keine Geschäftsdaten, keine

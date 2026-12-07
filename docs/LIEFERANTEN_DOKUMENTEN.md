@@ -38,6 +38,29 @@ Lieferanten-Dokumente können aus drei Quellen stammen:
 | **Upload am PC / Handy** | Datei wird unter `uploads/lieferanten/{lieferantId}/{UUID}_{Originalname}` gespeichert. Auf dem Handy lassen sich Lieferscheine über die Lieferanten-Seite der Zeiterfassungs-App hochladen. |
 | **Beleg-Scan** | Ein Beleg aus „Belege & Kasse“ (Handy-Scanner) kann über `LieferantDokument.beleg` ein Lieferanten-Dokument bekommen, damit eine Rechnung auch in den Rechnungsübersichten erscheint. |
 
+### 1.1a E-Rechnung: Original-XML und Lesefassung
+
+Eine XML-E-Rechnung (XRechnung, CII oder UBL) ist immer das maßgebliche Original. Sie wird nie verändert und nie automatisch gelöscht – nur zusammen mit dem Beleg, wenn ein Admin ihn löscht (Rechnungen und Gutschriften lassen sich nicht löschen).
+
+| Fall | Anzeige-Datei (`gespeicherterDateiname`) | `originalXmlDateiname` | `lesefassung` |
+|---|---|---|---|
+| Nur XML (Mail oder Upload) | Lesefassung: aus der XML erzeugtes PDF unter `uploads/lieferanten/{lieferantId}/` | Dateiname der XML | `true` |
+| XML + PDF in einer Mail | PDF des Lieferanten | Dateiname der XML | `false` |
+| Umwandlung gescheitert | die XML selbst | Dateiname der XML | `false` |
+| Kein XML | Datei wie bisher | `null` | `false` |
+
+- Jede Seite der Lesefassung trägt in der Fußzeile den Vermerk „Lesefassung, erzeugt aus der E-Rechnung. Maßgeblich ist die XML-Datei.“ und „Seite x von y“. Sie ist zum Drucken und Abheften gedacht (A4, Heftrand links).
+- **XML + PDF = ein Beleg.** Welche PDF zur XML gehört, entscheidet `AnhangPaarung`: Rechnungsnummer im PDF-Dateinamen, sonst Rechnungsnummer im Text der ersten drei PDF-Seiten (nur wenn genau eine PDF passt), sonst genau eine PDF und eine XML in der Mail.
+- **PDF kommt später** (weitere Mail oder Upload im Import-Fenster) zu einem Beleg desselben Lieferanten mit derselben Dokumentnummer und `lesefassung = true`: Das PDF wird die Anzeige-Datei, `lesefassung` wird `false`, die erzeugte Lesefassungs-Datei wird gelöscht. XML und Geschäftsdaten bleiben.
+- **XML kommt später** (weitere Mail oder Upload im Import-Fenster) zu einem Beleg desselben Lieferanten mit derselben Dokumentnummer, der noch keine Original-XML hat: Die XML wird am vorhandenen Beleg als Original vermerkt (`originalXmlDateiname`) und ist herunterladbar. Das angezeigte PDF bleibt, `lesefassung` bleibt `false`, die Geschäftsdaten werden **nicht** überschrieben (sie können schon bearbeitet sein), es entsteht kein zweiter Beleg. Im Import-Fenster gilt das nur am PC und nur, wenn die XML wirklich die E-Rechnung mit dieser Nummer ist; ein Mobil-Scan bekommt bei vorhandener Nummer immer 409. Hat der Beleg schon eine XML, bleibt es ein Doppel.
+- **Skonto** steht in der XML als `#SKONTO#TAGE=7#PROZENT=2.00#` in den Zahlungsbedingungen (UBL `PaymentTerms/Note`, CII `SpecifiedTradePaymentTerms/Description`) oder in CII strukturiert (`ApplicableTradePaymentDiscountTerms`). `ERechnungSkonto` erkennt es – für die Lesefassung und für `skontoTage`/`skontoProzent` der Geschäftsdaten. 0 Tage oder 0 Prozent ist kein Skonto: nichts wird gedruckt, die Felder bleiben leer. Bei mehreren Stufen zählt die mit der kürzesten Frist.
+- **Keine verwaisten Dateien:** Rollt die Transaktion zurück oder wird der Beleg nach dem Erzeugen der Lesefassung doch nicht gespeichert, löscht `ERechnungBelegDateien` die erzeugte Datei wieder (`TransactionSynchronization`).
+- Die Geschäftsdaten kommen immer aus der XML (`datenquelle = "XML"`). Im Import-Fenster gilt eine hochgeladene `.xml` nur dann als E-Rechnung (`datenquelle = "XML"`, `verifiziert = true`), wenn aus ihr eine Lesefassung entstanden ist – eine beliebige andere XML-Datei nicht. Die Lesefassung wird nie ausgelesen – weder beim Import noch bei „neu auslesen“.
+- Die Original-XML gibt es über `GET /api/lieferanten/{lieferantId}/dokumente/{dokumentId}/original-xml` (immer als Download). `LieferantDokumentDto.Response` und die Eingangsrechnungs-Zeilen nennen den Link in `originalXmlUrl` (`null` ohne XML) und das Kennzeichen `lesefassung`.
+- Altbestand: `POST /api/emails/admin/backfill-xml-to-pdf` (siehe [ADMIN_ENDPUNKTE.md](ADMIN_ENDPUNKTE.md)). Bei alten PDF+XML-Paaren erscheint `originalXmlUrl` erst nach diesem Lauf.
+
+Klassen: `service/erechnung/` – `ERechnungLesefassung` (XML → PDF; liest mit `ERechnungLeser` und zeichnet mit `ERechnungLesefassungLayout` ein kompaktes, druckbares A4-Blatt, siehe [ZUGFERD_E_INVOICING.md](ZUGFERD_E_INVOICING.md) Abschnitt 2.2a), `AnhangPaarung` (welche PDF gehört zur XML), `ERechnungBelegDateien` (Dateien am Beleg setzen und ersetzen, später eintreffende XML vermerken), `ERechnungSkonto` (Skonto aus der XML), `ERechnungNachlauf` (Altbestand), `ERechnungLinks` (Download-Link und -Name).
+
 ### 1.2 Effektiver Dateiname
 
 `getEffektiverDateiname()` liefert:
@@ -56,7 +79,9 @@ Für den Speicherort gibt es analog `getEffektiverGespeicherterDateiname()`. Das
 | `attachment` | `EmailAttachment` (FK) | Alt-Verweis auf einen E-Mail-Anhang (siehe 1.2) |
 | `typ` | `LieferantDokumentTyp` (Enum) | Art des Dokuments |
 | `originalDateiname` | `String` | Originaler Dateiname |
-| `gespeicherterDateiname` | `String` | Dateiname im Speicher (bei Uploads mit UUID-Präfix) |
+| `gespeicherterDateiname` | `String` | Dateiname im Speicher (bei Uploads mit UUID-Präfix); bei einer E-Rechnung das PDF (Lieferanten-PDF oder Lesefassung) |
+| `originalXmlDateiname` | `String` | Gespeicherter Dateiname der Original-XML einer E-Rechnung, sonst `null` (V460) |
+| `lesefassung` | `boolean` | `true`: die Anzeige-Datei ist die aus der XML erzeugte Lesefassung (V460) |
 | `uploadDatum` | `LocalDateTime` | Zeitpunkt des Imports |
 | `ausgeblendet` | `boolean` | In der Bestellübersicht ausgeblendet |
 | `uploadedBy` | `Mitarbeiter` (FK) | Hochladender Mitarbeiter |
@@ -130,7 +155,8 @@ Dokumenttyp, Dokumentnummer, Datum, Beträge (netto/brutto), MwSt-Satz, Bestelln
 
 - Verarbeitet werden nur **eingehende** E-Mails, die einem Lieferanten zugeordnet sind, und nur PDF- und XML-Anhänge.
 - Hat ein Anhang denselben Inhalt wie ein schon bekannter Anhang desselben Lieferanten (z. B. AGB, die jeder Mail beiliegen), wird er nicht noch einmal ausgelesen.
-- Gibt es beim Lieferanten schon ein Dokument mit derselben Dokumentnummer, wird kein zweites angelegt.
+- XML-E-Rechnung und PDF aus derselben Mail werden ein Beleg; eine XML ohne PDF bekommt eine Lesefassung (Abschnitt 1.1a). XML-Anhänge werden vor den übrigen PDFs verarbeitet.
+- Gibt es beim Lieferanten schon ein Dokument mit derselben Dokumentnummer, wird kein zweites angelegt. Ausnahmen: Zeigt das vorhandene Dokument nur eine Lesefassung und kommt jetzt ein PDF, ersetzt das PDF die Lesefassung. Hat das vorhandene Dokument noch keine Original-XML und kommt jetzt die XML, wird sie dort vermerkt (Abschnitt 1.1a).
 - Nach dem Speichern sucht `BelegZuordnungService` die passende Kette (Abschnitt 8). Ist beim Lieferanten eine Standard-Kostenstelle hinterlegt, wird eine Rechnung automatisch zu 100 % dorthin gebucht. Ist der Lieferant auf **„Zahlung im Voraus“** gestellt, gilt die Rechnung sofort als bezahlt (Haken „Bereits bezahlt“ gesetzt, `bezahlt` + `bezahltAm` = Rechnungsdatum, zusätzlich `bereitsGezahlt` als Hinweis, Zahlungsart „VORAUSKASSE“) und steht nicht unter Offene Posten. Wer den Haken herausnimmt, holt sie zurück in die Offenen Posten. Schaltet man „Zahlung im Voraus“ am Lieferanten wieder ab, ändert das bereits eingegangene Rechnungen nicht.
 
 ---
@@ -372,7 +398,9 @@ In Offene Posten › Eingangsrechnungen zeigen die Spalten „Fällig“, „Sko
 | `GET` | `/api/lieferanten/{id}/dokumente` | Dokumente eines Lieferanten |
 | `GET` | `/api/lieferanten/{id}/dokumente/positionssuche` | „Intelligente Suche“ in Nummern, Material, Charge, Kommission |
 | `POST` | `/api/lieferanten/{id}/dokumente/analyze` | Datei vorab auslesen (Import-Fenster, erkennt auch mehrere Rechnungen in einer Datei) |
-| `POST` | `/api/lieferanten/{id}/dokumente/import` | Geprüftes Dokument speichern |
+| `POST` | `/api/lieferanten/{id}/dokumente/import` | Geprüftes Dokument speichern (XML-E-Rechnung: mit Lesefassung, `datenquelle = "XML"`) |
+| `POST` | `/api/lieferanten/{id}/dokumente/lesefassung` | Vorschau der Lesefassung zu einer XML, ohne zu speichern |
+| `GET` | `/api/lieferanten/{lid}/dokumente/{did}/original-xml` | Original-XML einer E-Rechnung herunterladen |
 | `POST` | `/api/lieferanten/{lid}/dokumente/{did}/verknuepfen` | Dokumente von Hand verknüpfen |
 | `GET` | `/api/lieferanten/berechtigungen` | Rechte des Angemeldeten je Dokumentart |
 | `GET` | `/api/offene-posten/eingang`, `/api/offene-posten/eingang/alle` | Offene bzw. alle Eingangsrechnungen (nach Rechten gefiltert) |
@@ -398,6 +426,7 @@ Die Endpunkte der Bestellübersicht (`/api/bestellungen-uebersicht/...`) stehen 
 | `DokumentAnalyseService` | Auslesen: ZUGFeRD → XML → KI |
 | `ZugferdExtractorService` | ZUGFeRD-Daten aus PDFs |
 | `EmailAttachmentProcessingService` | E-Mail-Anhänge zu Lieferanten-Dokumenten machen |
+| `service/erechnung/*` | E-Rechnung im Eingang: Lesefassung, Paarung XML ↔ PDF, Dateien am Beleg, Nachlauf (Abschnitt 1.1a) |
 | `LieferantDokumentService` | Upload, Rechte je Abteilung, Löschen (GoBD) |
 | `LieferantDokumentZugriffService` | Welche Dokumentarten jemand sehen darf |
 | `BelegZuordnungService`, `LieferantDokumentAbgleich` | Neues Dokument in die Kette einordnen |

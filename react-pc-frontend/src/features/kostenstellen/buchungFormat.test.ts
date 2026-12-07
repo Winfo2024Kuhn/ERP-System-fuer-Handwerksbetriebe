@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anteilText, buchungenZaehlerText, dateinameAusKopf, quelleText, streckungText, ursprungLink, vorschauArt } from './buchungFormat';
+import { anteilText, buchungenZaehlerText, quelleText, streckungText, ursprungLink, vorschauArt } from './buchungFormat';
 import type { Buchung } from './auswertungApi';
 
 const buchung = (teil: Partial<Buchung>): Buchung => ({
@@ -88,18 +88,5 @@ describe('buchungenZaehlerText', () => {
     it('nennt Anzahl und Summe', () => {
         expect(buchungenZaehlerText(140, 12345.67)).toBe('140 Buchungen · 12.345,67 €');
         expect(buchungenZaehlerText(1, 5)).toBe('1 Buchung · 5,00 €');
-    });
-});
-
-describe('dateinameAusKopf', () => {
-    it('liest den Namen aus Content-Disposition', () => {
-        expect(dateinameAusKopf('attachment; filename="Kostenstelle-Fuhrpark-2026.csv"', 'x.csv')).toBe('Kostenstelle-Fuhrpark-2026.csv');
-        expect(dateinameAusKopf("attachment; filename*=UTF-8''Kostenstelle-B%C3%BCro-alle.csv", 'x.csv')).toBe('Kostenstelle-Büro-alle.csv');
-    });
-
-    it('nimmt den Ersatznamen, wenn der Kopf fehlt oder kaputt ist', () => {
-        expect(dateinameAusKopf(null, 'x.csv')).toBe('x.csv');
-        expect(dateinameAusKopf('attachment', 'x.csv')).toBe('x.csv');
-        expect(dateinameAusKopf("attachment; filename*=UTF-8''%E0%A4%A", 'x.csv')).toBe('x.csv');
     });
 });
