@@ -20,7 +20,9 @@ function grenze(liste: { zeitpunkt: string }[], mehr: boolean): string | null {
  * Zeitleiste zusammen. Gehört eine Nachricht zu einem Anruf, steht sie unter ihm statt doppelt.
  * Hat eine Liste noch weitere Seiten, bleibt alles zurück, was älter ist als ihr ältester geladener
  * Eintrag – sonst sähe die Zeitleiste lückenlos aus, obwohl dazwischen noch etwas fehlt.
- * ISO-Zeitpunkte lassen sich als Text vergleichen.
+ * Verglichen wird als Text: Das geht nur, weil der Server alle Zeitpunkte gleich als lokale
+ * ISO-Zeit mit Sekunden liefert (`2026-12-07T08:05:00`). Fehlen Sekunden oder kommt eine Zeitzone
+ * dazu, stimmt die Reihenfolge nicht mehr – dann vorher in Zahlen umwandeln.
  */
 export function kontaktZeilen(anrufe: TelefonAnruf[], nachrichten: Sprachnachricht[], mehr: WeitereSeiten): KontaktZeile[] {
     const grenzen = [grenze(anrufe, mehr.anrufeMehr), grenze(nachrichten, mehr.nachrichtenMehr)].filter((g): g is string => g !== null);

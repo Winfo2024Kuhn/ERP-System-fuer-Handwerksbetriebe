@@ -41,7 +41,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Produktive Filter, Controller und Service-Objektprüfung; Persistenz und DTO-Anreicherung sind isoliert. */
 @WebMvcTest(controllers = BelegController.class,
         excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = ZeiterfassungSecurityFilter.class))
-@Import({SecurityConfig.class, MobileBelegSecurityTest.FilterBeans.class})
+@Import({SecurityConfig.class, MobileBelegSecurityTest.FilterBeans.class,
+        org.example.kalkulationsprogramm.service.beleg.BelegZugriff.class})
 class MobileBelegSecurityTest {
     private static final String TOKEN = "12345678-1234-4234-8234-123456789abc";
     @Autowired private MockMvc mvc;
@@ -51,7 +52,6 @@ class MobileBelegSecurityTest {
     @MockitoBean private BelegSplitService split;
     @MockitoBean private MwstRechnerService mwst;
     @MockitoBean private KassenbuchungService kasse;
-    @MockitoBean private org.example.kalkulationsprogramm.service.beleg.BelegListe belegListe;
     @MockitoBean(answers = Answers.CALLS_REAL_METHODS) private BelegService service;
     private Mitarbeiter caller;
 

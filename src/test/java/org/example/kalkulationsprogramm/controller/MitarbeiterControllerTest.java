@@ -79,9 +79,8 @@ class MitarbeiterControllerTest {
     @DisplayName("GET /api/mitarbeiter/seite")
     class Seite {
 
-        private org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterSeiteDto seite(MitarbeiterDto... eintraege) {
-            return new org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterSeiteDto(
-                    List.of(eintraege), 57, 1, 24);
+        private org.example.kalkulationsprogramm.dto.Seite<MitarbeiterDto> seite(MitarbeiterDto... eintraege) {
+            return new org.example.kalkulationsprogramm.dto.Seite<>(List.of(eintraege), 57, 1, 24);
         }
 
         @Test
@@ -89,7 +88,7 @@ class MitarbeiterControllerTest {
         void gibtSeiteZurueck() throws Exception {
             given(mitarbeiterSeiten.seite(1, 24, "max")).willReturn(seite(buildMitarbeiterDto(1L, "Max", "Mustermann")));
 
-            mockMvc.perform(get("/api/mitarbeiter/seite").param("page", "1").param("size", "24").param("suche", "max"))
+            mockMvc.perform(get("/api/mitarbeiter/seite").param("seite", "1").param("groesse", "24").param("suche", "max"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.eintraege[0].vorname").value("Max"))
                     .andExpect(jsonPath("$.gesamt").value(57))
@@ -99,9 +98,9 @@ class MitarbeiterControllerTest {
         }
 
         @Test
-        @DisplayName("Ohne Parameter: Standardwerte macht der Service")
+        @DisplayName("Ohne Parameter: Seite 0 zu 24 Personen, ohne Suche")
         void ohneParameter() throws Exception {
-            given(mitarbeiterSeiten.seite(isNull(), isNull(), isNull())).willReturn(seite());
+            given(mitarbeiterSeiten.seite(0, 24, null)).willReturn(seite());
 
             mockMvc.perform(get("/api/mitarbeiter/seite"))
                     .andExpect(status().isOk())
@@ -115,7 +114,7 @@ class MitarbeiterControllerTest {
             max.setStundenlohn(new java.math.BigDecimal("18.50"));
             max.setFesterMonatslohn(new java.math.BigDecimal("603.00"));
             max.setLoginToken("geheimer-code");
-            given(mitarbeiterSeiten.seite(any(), any(), any())).willReturn(seite(max));
+            given(mitarbeiterSeiten.seite(anyInt(), anyInt(), any())).willReturn(seite(max));
 
             mockMvc.perform(get("/api/mitarbeiter/seite").principal(anmeldung(false)))
                     .andExpect(status().isOk())
@@ -126,18 +125,18 @@ class MitarbeiterControllerTest {
         }
 
         @Test
-        @DisplayName("SQL-Injection und XSS in der Suche gehen nur als Parameter weiter; Unsinn bei page/size 400")
+        @DisplayName("SQL-Injection und XSS in der Suche gehen nur als Parameter weiter; Unsinn bei seite/groesse 400")
         void boeseEingaben() throws Exception {
-            given(mitarbeiterSeiten.seite(any(), any(), any())).willReturn(seite());
+            given(mitarbeiterSeiten.seite(anyInt(), anyInt(), any())).willReturn(seite());
 
             mockMvc.perform(get("/api/mitarbeiter/seite").param("suche", "'; DROP TABLE mitarbeiter; --"))
                     .andExpect(status().isOk());
             mockMvc.perform(get("/api/mitarbeiter/seite").param("suche", "<script>alert(1)</script>"))
                     .andExpect(status().isOk());
-            org.mockito.Mockito.verify(mitarbeiterSeiten).seite(null, null, "'; DROP TABLE mitarbeiter; --");
-            mockMvc.perform(get("/api/mitarbeiter/seite").param("page", "abc"))
+            org.mockito.Mockito.verify(mitarbeiterSeiten).seite(0, 24, "'; DROP TABLE mitarbeiter; --");
+            mockMvc.perform(get("/api/mitarbeiter/seite").param("seite", "abc"))
                     .andExpect(status().isBadRequest());
-            mockMvc.perform(get("/api/mitarbeiter/seite").param("size", "<script>"))
+            mockMvc.perform(get("/api/mitarbeiter/seite").param("groesse", "<script>"))
                     .andExpect(status().isBadRequest());
         }
     }

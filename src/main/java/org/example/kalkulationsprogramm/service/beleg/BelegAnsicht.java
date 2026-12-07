@@ -1,5 +1,7 @@
 package org.example.kalkulationsprogramm.service.beleg;
 
+import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
+
 import java.util.Locale;
 
 /**
@@ -23,7 +25,7 @@ public enum BelegAnsicht {
         this.ohneVerworfene = ohneVerworfene;
     }
 
-    /** Groß-/Kleinschreibung egal, leer = {@link #ALLE}; Unbekanntes → {@link IllegalArgumentException}. */
+    /** Groß-/Kleinschreibung egal, leer = {@link #ALLE}; Unbekanntes → {@link UngueltigeEingabeException} (HTTP 400). */
     static BelegAnsicht aus(String text) {
         if (text == null || text.isBlank()) {
             return ALLE;
@@ -31,7 +33,7 @@ public enum BelegAnsicht {
         return switch (text.trim().toLowerCase(Locale.ROOT)) {
             case "eingang" -> EINGANG;
             case "alle" -> ALLE;
-            default -> throw new IllegalArgumentException(UNBEKANNT);
+            default -> throw new UngueltigeEingabeException(UNBEKANNT);
         };
     }
 

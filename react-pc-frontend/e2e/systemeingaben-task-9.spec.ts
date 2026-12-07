@@ -1,6 +1,6 @@
 import { type Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
-import { mitarbeiterSeite, stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
+import { listenSeite, stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 const ARBEITSZEIT = {
@@ -31,7 +31,7 @@ test('Systemeingaben Task9: Arbeitszeit mit Kommawerten und eigener Zeitauswahl'
         };
         if (pfad === '/api/auth/me') return json(route, { id: 1, username: 'anna.buero', displayName: 'Anna Büro', active: true, roles: ['USER'], admin: false, requiresInitialSetup: false });
         if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
-        if (pfad === '/api/mitarbeiter/seite') return json(route, mitarbeiterSeite([mitarbeiter]));
+        if (pfad === '/api/mitarbeiter/seite') return json(route, listenSeite([mitarbeiter], route.request().url()));
         if (pfad === '/api/mitarbeiter') return json(route, [mitarbeiter]);
         if (pfad === '/api/abteilungen') return json(route, []);
         if (pfad === '/api/zeitverwaltung/zeitkonten/42') return json(route, zeitkonto);

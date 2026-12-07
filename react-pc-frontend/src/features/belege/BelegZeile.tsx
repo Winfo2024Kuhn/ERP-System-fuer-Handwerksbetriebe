@@ -19,7 +19,7 @@ export function BelegZeile({ beleg, onClick }: { beleg: Beleg; onClick: () => vo
             className="w-full text-left bg-white border border-slate-200 rounded-xl p-4 hover:border-rose-200 hover:shadow-sm transition-[border-color,box-shadow] flex items-center gap-4"
         >
             <div className="w-12 h-12 rounded-lg bg-rose-50 flex items-center justify-center flex-shrink-0">
-                <Receipt className="w-6 h-6 text-rose-600" />
+                <Receipt className="w-6 h-6 text-rose-600" aria-hidden="true" />
             </div>
             <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1 flex-wrap">
@@ -37,23 +37,23 @@ export function BelegZeile({ beleg, onClick }: { beleg: Beleg; onClick: () => vo
                     )}
                     {beleg.status === 'NEU' && (
                         <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 inline-flex items-center gap-1">
-                            <AlertCircle className="w-3 h-3" /> Zu prüfen
+                            <AlertCircle className="w-3 h-3" aria-hidden="true" /> Zu prüfen
                         </span>
                     )}
                     {beleg.status === 'VALIDIERT' && (
                         <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 inline-flex items-center gap-1">
-                            <CheckCircle2 className="w-3 h-3" /> Validiert
+                            <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> Validiert
                         </span>
                     )}
                     {beleg.istUmbuchung && (
                         <span className="text-xs px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 inline-flex items-center gap-1">
-                            <ArrowRightLeft className="w-3 h-3" /> Umbuchung
+                            <ArrowRightLeft className="w-3 h-3" aria-hidden="true" /> Umbuchung
                         </span>
                     )}
                     {beleg.eingangsrechnungId != null && (
                         <span className="text-xs px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 inline-flex items-center gap-1"
                               title="Auch unter Eingangsrechnungen sichtbar">
-                            <FileText className="w-3 h-3" /> Eingangsrechnung
+                            <FileText className="w-3 h-3" aria-hidden="true" /> Eingangsrechnung
                         </span>
                     )}
                     {!beleg.istUmbuchung && (
@@ -62,10 +62,10 @@ export function BelegZeile({ beleg, onClick }: { beleg: Beleg; onClick: () => vo
                 </div>
                 <div className="text-sm text-slate-500 flex items-center gap-4 flex-wrap">
                     <span>{formatDate(beleg.belegDatum)}</span>
-                    {beleg.lieferantName && <span className="inline-flex items-center gap-1"><Truck className="w-3 h-3" />{beleg.lieferantName}</span>}
+                    {beleg.lieferantName && <span className="inline-flex items-center gap-1"><Truck className="w-3 h-3" aria-hidden="true" />{beleg.lieferantName}</span>}
                     {beleg.sachkontoBezeichnung && (
                         <span className="inline-flex items-center gap-1 text-slate-600">
-                            <BookOpen className="w-3 h-3" />
+                            <BookOpen className="w-3 h-3" aria-hidden="true" />
                             {beleg.sachkontoNummer ? `${beleg.sachkontoNummer} ` : ''}{beleg.sachkontoBezeichnung}
                         </span>
                     )}

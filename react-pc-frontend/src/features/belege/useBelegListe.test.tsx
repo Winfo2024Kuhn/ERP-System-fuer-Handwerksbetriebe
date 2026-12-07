@@ -1,4 +1,4 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/ui/toast';
@@ -64,12 +64,53 @@ describe('useBelegListe', () => {
         expect(result.current.laedt).toBe(false);
     });
 
-    it('meldet fehlendes Recht als eigenen Zustand', async () => {
-        stubbeBelege({ liste: () => new Response('', { status: 403 }) });
-        const { result } = renderHook(() => useBelegListe('alle', ''), { wrapper: huelle });
-        await waitFor(() => expect(result.current.keinRecht).toBe(true));
-        expect(result.current.fehler).not.toBeNull();
+    it('meldet fehlendes Recht als eigenen Zustand, ohne zusätzlichen Fehler-Toast', async () => {
+        stubbeBelege({ liste: () => new Response(JSON.stringify({ message: 'Keine Berechtigung für Belege' }), { status: 403, headers: { 'Content-Type': 'application/json' } }) });
+        function Probe() {
+            const liste = useBelegListe('alle', '');
+            return <span>{liste.keinRecht ? 'kein Recht' : 'lädt'}</span>;
+        }
+        render(<ToastProvider><Probe /></ToastProvider>);
+        expect(await screen.findByText('kein Recht')).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        expect(screen.queryByText('Keine Berechtigung für Belege')).not.toBeInTheDocument();
     });
+
+    it('meldet andere Ladefehler weiter als Toast', async () => {
+        stubbeBelege({ liste: () => new Response(JSON.stringify({ message: 'Suche ist zu lang.' }), { status: 400, headers: { 'Content-Type': 'application/json' } }) });
+        function Probe() {
+            useBelegListe('alle', 'x');
+            return null;
+        }
+        render(<ToastProvider><Probe /></ToastProvider>);
+        expect(await screen.findByText('Suche ist zu lang.')).toBeInTheDocument();
+    });
+
+    it('holt bei laufender KI höchstens 10 Belege je Takt, reihum von oben', async () => {
+        const liste = Array.from({ length: 25 }, (_, i) => beleg({ id: i + 1, kiAnalyseStatus: 'LAEUFT' }));
+        const aufrufe: { id: number; zeit: number }[] = [];
+        const fetchMock = stubbeBelege({
+            liste: () => belegSeite(liste, 25),
+            sonst: (url) => {
+                const treffer = /^\/api\/buchhaltung\/belege\/(\d+)$/.exec(url.pathname);
+                if (!treffer) return undefined;
+                aufrufe.push({ id: Number(treffer[1]), zeit: Date.now() });
+                return new Response(JSON.stringify(beleg({ id: Number(treffer[1]), kiAnalyseStatus: 'LAEUFT' })), { status: 200, headers: { 'Content-Type': 'application/json' } });
+            },
+        });
+        renderHook(() => useBelegListe('eingang', ''), { wrapper: huelle });
+        await waitFor(() => expect(aufrufe.length).toBeGreaterThanOrEqual(30), { timeout: 18000 });
+        // Takte trennen: zwischen zwei Takten liegen rund 4 s, innerhalb eines Takts kaum Zeit.
+        const takte: number[][] = [];
+        aufrufe.forEach((a, i) => {
+            if (i === 0 || a.zeit - aufrufe[i - 1].zeit > 1000) takte.push([]);
+            takte[takte.length - 1].push(a.id);
+        });
+        expect(takte[0]).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+        expect(takte[1]).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+        expect(takte[2]).toEqual([21, 22, 23, 24, 25, 1, 2, 3, 4, 5]);
+        expect(listenAbfragen(fetchMock)).toHaveLength(1);
+    }, 25000);
 
     it('lädt nach „aktualisieren“ die erste Seite und die Eingang-Zahl neu', async () => {
         let eingang = 3;

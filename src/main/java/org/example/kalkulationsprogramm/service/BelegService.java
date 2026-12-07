@@ -18,6 +18,7 @@ import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.MitarbeiterArt;
 import org.example.kalkulationsprogramm.domain.Sachkonto;
 import org.example.kalkulationsprogramm.dto.BelegDto;
+import org.example.kalkulationsprogramm.service.beleg.BelegListenZusatz;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import org.example.kalkulationsprogramm.config.MobilePrincipal;
 import org.example.kalkulationsprogramm.repository.AbteilungDokumentBerechtigungRepository;
@@ -1104,11 +1105,18 @@ public class BelegService {
 
     /**
      * Listen-Sicht ohne Abfrage je Zeile ({@code service/beleg/BelegListe}): ohne Positionen,
-     * Splits und Vorschläge; die Eingangsrechnungen der ganzen Seite hat der Aufrufer vorher
-     * in einer Abfrage geladen (Schlüssel = Beleg-ID).
+     * Splits und Vorschläge; Eingangsrechnungen und Bezeichnungen der KI-Vorschläge der ganzen
+     * Seite hat der Aufrufer vorher gesammelt geladen.
      */
-    public BelegDto.Response toListenDto(Beleg b, java.util.Map<Long, LieferantGeschaeftsdokument> eingangsrechnungen) {
-        return toDto(b, false, istEingangsrechnung(b) ? eingangsrechnungen.get(b.getId()) : null);
+    public BelegDto.Response toListenDto(Beleg b, BelegListenZusatz zusatz) {
+        return toDto(b, false,
+                istEingangsrechnung(b) ? zusatz.eingangsrechnungen().get(b.getId()) : null,
+                bezeichnung(zusatz.kostenstellen(), b.getKiVorgeschlagenerKostenstelleId()),
+                bezeichnung(zusatz.sachkonten(), b.getKiVorgeschlagenerSachkontoId()));
+    }
+
+    private static String bezeichnung(java.util.Map<Long, String> bezeichnungen, Long id) {
+        return id != null ? bezeichnungen.get(id) : null;
     }
 
     public BelegDto.Response toDto(Beleg b, boolean mitPositionen) {
@@ -1117,7 +1125,15 @@ public class BelegService {
         LieferantGeschaeftsdokument eingangsrechnung = istEingangsrechnung(b)
                 ? lieferantDokumentRepository.findByBelegId(b.getId()).map(d -> d.getGeschaeftsdaten()).orElse(null)
                 : null;
-        return toDto(b, mitPositionen, eingangsrechnung);
+        String kiKostenstelle = b.getKiVorgeschlagenerKostenstelleId() != null
+                ? kostenstelleRepository.findById(b.getKiVorgeschlagenerKostenstelleId())
+                        .map(Kostenstelle::getBezeichnung).orElse(null)
+                : null;
+        String kiSachkonto = b.getKiVorgeschlagenerSachkontoId() != null
+                ? sachkontoRepository.findById(b.getKiVorgeschlagenerSachkontoId())
+                        .map(Sachkonto::getBezeichnung).orElse(null)
+                : null;
+        return toDto(b, mitPositionen, eingangsrechnung, kiKostenstelle, kiSachkonto);
     }
 
     /** Nur als Rechnung/Gutschrift erkannte Belege haben eine verknüpfte Eingangsrechnung. */
@@ -1126,7 +1142,8 @@ public class BelegService {
                 || b.getDokumentTyp() == LieferantDokumentTyp.GUTSCHRIFT;
     }
 
-    private BelegDto.Response toDto(Beleg b, boolean mitPositionen, LieferantGeschaeftsdokument eingangsrechnung) {
+    private BelegDto.Response toDto(Beleg b, boolean mitPositionen, LieferantGeschaeftsdokument eingangsrechnung,
+            String kiKostenstelle, String kiSachkonto) {
         // Vorschlaege nur in der Detail-Sicht ermitteln: Lieferanten-Historie
         // und Stammdaten-Lookups wuerden sonst N+1-Queries in Listen (BelegListe) erzeugen.
         BelegVorschlagService.Vorschlaege vorschlaege = mitPositionen
@@ -1170,17 +1187,9 @@ public class BelegService {
                 .kiVorgeschlagenerLieferant(b.getKiVorgeschlagenerLieferant())
                 .kiConfidence(b.getKiConfidence())
                 .kiVorgeschlagenerKostenstelleId(b.getKiVorgeschlagenerKostenstelleId())
-                .kiVorgeschlagenerKostenstelleBezeichnung(
-                        b.getKiVorgeschlagenerKostenstelleId() != null
-                                ? kostenstelleRepository.findById(b.getKiVorgeschlagenerKostenstelleId())
-                                        .map(Kostenstelle::getBezeichnung).orElse(null)
-                                : null)
+                .kiVorgeschlagenerKostenstelleBezeichnung(kiKostenstelle)
                 .kiVorgeschlagenerSachkontoId(b.getKiVorgeschlagenerSachkontoId())
-                .kiVorgeschlagenerSachkontoBezeichnung(
-                        b.getKiVorgeschlagenerSachkontoId() != null
-                                ? sachkontoRepository.findById(b.getKiVorgeschlagenerSachkontoId())
-                                        .map(Sachkonto::getBezeichnung).orElse(null)
-                                : null)
+                .kiVorgeschlagenerSachkontoBezeichnung(kiSachkonto)
                 .kiKostenkontoConfidence(b.getKiKostenkontoConfidence())
                 .kiKostenkontoBegruendung(b.getKiKostenkontoBegruendung())
                 .kiFehlerText(b.getKiFehlerText())

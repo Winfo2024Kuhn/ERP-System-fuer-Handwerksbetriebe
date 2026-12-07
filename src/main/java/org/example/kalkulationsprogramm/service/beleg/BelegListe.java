@@ -4,9 +4,12 @@ import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
+import org.example.kalkulationsprogramm.domain.Kostenstelle;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
+import org.example.kalkulationsprogramm.domain.Sachkonto;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.dto.Seite;
+import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.KostenstelleRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
@@ -23,13 +26,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Belegliste der Seite „Belege &amp; Kasse“: Ansicht (Reiter Eingang/Alle), Suche und Seitenschnitt laufen
  * in einer Datenbankabfrage, dazu der Zähler für den Reiter „Eingang“. Die Umwandlung
  * ins DTO übernimmt {@link BelegService#toListenDto}; alles, was sie je Zeile bräuchte
- * (Eingangsrechnungen, KI-Vorschläge für Kostenstelle/Sachkonto), wird je Seite einmal
- * vorgeladen – keine Abfrage je Beleg.
+ * (Eingangsrechnungen, Bezeichnungen der KI-Vorschläge für Kostenstelle/Sachkonto), wird je
+ * Seite einmal geladen und als {@link BelegListenZusatz} übergeben – keine Abfrage je Beleg.
  */
 @Service
 @RequiredArgsConstructor
@@ -47,7 +52,7 @@ public class BelegListe {
     /**
      * @param ansicht {@code eingang} oder {@code alle} (Groß-/Kleinschreibung egal, leer = alle)
      * @param suche   Teil von Belegnummer, Beschreibung, Lieferant, KI-Lieferant oder Dateiname; leer = alle
-     * @throws IllegalArgumentException bei unbekannter Ansicht oder zu langem Suchbegriff (Meldung für Nutzer)
+     * @throws UngueltigeEingabeException bei unbekannter Ansicht oder zu langem Suchbegriff (Meldung für Nutzer)
      */
     @Transactional(readOnly = true)
     public Seite<BelegDto.Response> seite(String ansicht, String suche, int seite, int groesse) {
@@ -55,9 +60,13 @@ public class BelegListe {
         String muster = suchmuster(suche);
         Page<Beleg> treffer = belegRepository.findeListe(a.nurNeue(), a.ohneVerworfene(), muster,
                 SeitenAnfrage.von(seite, groesse, SeitenAnfrage.MAX_GROESSE, Sort.unsorted()));
-        Map<Long, LieferantGeschaeftsdokument> eingangsrechnungen = eingangsrechnungen(treffer.getContent());
-        kiVorschlaegeVorladen(treffer.getContent());
-        return Seite.aus(treffer, b -> belegService.toListenDto(b, eingangsrechnungen));
+        List<Beleg> zeilen = treffer.getContent();
+        BelegListenZusatz zusatz = new BelegListenZusatz(eingangsrechnungen(zeilen),
+                bezeichnungen(zeilen, Beleg::getKiVorgeschlagenerKostenstelleId, kostenstelleRepository::findAllById,
+                        Kostenstelle::getId, Kostenstelle::getBezeichnung),
+                bezeichnungen(zeilen, Beleg::getKiVorgeschlagenerSachkontoId, sachkontoRepository::findAllById,
+                        Sachkonto::getId, Sachkonto::getBezeichnung));
+        return Seite.aus(treffer, b -> belegService.toListenDto(b, zusatz));
     }
 
     /** Belege mit Status NEU – Zahl am Reiter „Eingang“. */
@@ -72,7 +81,7 @@ public class BelegListe {
         }
         String begriff = suche.trim();
         if (begriff.length() > MAX_SUCHE) {
-            throw new IllegalArgumentException("Der Suchbegriff ist zu lang (höchstens 100 Zeichen).");
+            throw new UngueltigeEingabeException("Der Suchbegriff ist zu lang (höchstens 100 Zeichen).");
         }
         return LikeMuster.enthaelt(begriff);
     }
@@ -91,21 +100,14 @@ public class BelegListe {
         return ergebnis;
     }
 
-    /**
-     * Die Umwandlung liest die Bezeichnung der KI-Vorschläge über {@code findById}. Einmal
-     * gesammelt geladen, liegen sie im Persistenzkontext dieser Transaktion, und
-     * {@code findById} fragt nicht mehr je Zeile.
-     */
-    private void kiVorschlaegeVorladen(List<Beleg> belege) {
-        List<Long> kostenstellen = belege.stream().map(Beleg::getKiVorgeschlagenerKostenstelleId)
-                .filter(Objects::nonNull).distinct().toList();
-        List<Long> sachkonten = belege.stream().map(Beleg::getKiVorgeschlagenerSachkontoId)
-                .filter(Objects::nonNull).distinct().toList();
-        if (!kostenstellen.isEmpty()) {
-            kostenstelleRepository.findAllById(kostenstellen);
+    /** Bezeichnungen der KI-vorgeschlagenen Kostenstellen bzw. Sachkonten der Seite, eine Abfrage. */
+    private static <E> Map<Long, String> bezeichnungen(List<Beleg> belege, Function<Beleg, Long> vorschlag,
+            Function<List<Long>, List<E>> laden, Function<E, Long> id, Function<E, String> bezeichnung) {
+        List<Long> ids = belege.stream().map(vorschlag).filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return Map.of();
         }
-        if (!sachkonten.isEmpty()) {
-            sachkontoRepository.findAllById(sachkonten);
-        }
+        return laden.apply(ids).stream().filter(e -> bezeichnung.apply(e) != null)
+                .collect(Collectors.toMap(id, bezeichnung, (a, b) -> a));
     }
 }

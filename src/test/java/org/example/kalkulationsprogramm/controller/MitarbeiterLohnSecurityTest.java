@@ -3,7 +3,7 @@ package org.example.kalkulationsprogramm.controller;
 import org.example.kalkulationsprogramm.config.CloudflareAccessJwtFilter;
 import org.example.kalkulationsprogramm.config.FrontendUserDetailsService;
 import org.example.kalkulationsprogramm.config.SecurityConfig;
-import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterSeiteDto;
+import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
 import org.example.kalkulationsprogramm.service.BelegService;
 import org.example.kalkulationsprogramm.service.MitarbeiterSeiten;
@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -83,8 +84,8 @@ class MitarbeiterLohnSecurityTest {
     @Test
     @WithMockUser
     void mitarbeiterSeiteWieDieListeFuerAlleAngemeldeten() throws Exception {
-        given(mitarbeiterSeiten.seite(any(), any(), any()))
-                .willReturn(new MitarbeiterSeiteDto(List.of(), 0, 0, 24));
+        given(mitarbeiterSeiten.seite(anyInt(), anyInt(), any()))
+                .willReturn(new Seite<>(List.of(), 0, 0, 24));
         mvc.perform(get("/api/mitarbeiter/seite")).andExpect(status().isOk());
     }
 

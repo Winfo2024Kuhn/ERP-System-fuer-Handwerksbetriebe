@@ -526,7 +526,8 @@ class DatenbankKompatibilitaetSucheTest {
                 em.flush();
                 em.clear();
                 BelegService belegService = mock(BelegService.class);
-                when(belegService.toListenDto(org.mockito.ArgumentMatchers.any(Beleg.class), org.mockito.ArgumentMatchers.anyMap()))
+                when(belegService.toListenDto(org.mockito.ArgumentMatchers.any(Beleg.class),
+                        org.mockito.ArgumentMatchers.any(org.example.kalkulationsprogramm.service.beleg.BelegListenZusatz.class)))
                         .thenAnswer(i -> BelegDto.Response.builder().id(i.getArgument(0, Beleg.class).getId()).build());
                 BelegListe liste = bauen(BelegListe.class, belegService);
                 Seite<BelegDto.Response> seite = liste.seite(fall[0], fall[1], 0, 1);

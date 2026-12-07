@@ -57,6 +57,7 @@ class BelegServiceTest {
     @Mock private MitarbeiterRepository mitarbeiterRepository;
     @Mock private AbteilungDokumentBerechtigungRepository berechtigungRepository;
     @Mock private SachkontoRepository sachkontoRepository;
+    @Mock private org.example.kalkulationsprogramm.repository.KostenstelleRepository kostenstelleRepository;
     @Mock private BelegKiAnalyseService kiAnalyseService;
     @Mock private BelegZuordnungService zuordnungService;
     @Mock private LieferantDokumentRepository lieferantDokumentRepository;
@@ -612,7 +613,8 @@ class BelegServiceTest {
         g.setId(77L);
         g.setBezahlt(true);
 
-        BelegDto.Response r = service.toListenDto(rechnung, java.util.Map.of(5L, g));
+        BelegDto.Response r = service.toListenDto(rechnung,
+                new org.example.kalkulationsprogramm.service.beleg.BelegListenZusatz(java.util.Map.of(5L, g), java.util.Map.of(), java.util.Map.of()));
 
         assertThat(r.getEingangsrechnungId()).isEqualTo(77L);
         assertThat(r.getEingangsrechnungBezahlt()).isTrue();
@@ -631,9 +633,35 @@ class BelegServiceTest {
                 new org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument();
         g.setId(78L);
 
-        BelegDto.Response r = service.toListenDto(quittung, java.util.Map.of(6L, g));
+        BelegDto.Response r = service.toListenDto(quittung,
+                new org.example.kalkulationsprogramm.service.beleg.BelegListenZusatz(java.util.Map.of(6L, g), java.util.Map.of(), java.util.Map.of()));
 
         assertThat(r.getEingangsrechnungId()).isNull();
         verify(lieferantDokumentRepository, never()).findByBelegId(any());
+    }
+
+    @Test
+    @DisplayName("toListenDto: Bezeichnungen der KI-Vorschläge aus der vorgeladenen Zuordnung, kein findById je Zeile")
+    void toListenDto_kiVorschlaegeAusZuordnung() {
+        Beleg beleg = new Beleg();
+        beleg.setId(8L);
+        beleg.setKiVorgeschlagenerKostenstelleId(3L);
+        beleg.setKiVorgeschlagenerSachkontoId(4L);
+        Beleg unbekannt = new Beleg();
+        unbekannt.setId(9L);
+        unbekannt.setKiVorgeschlagenerKostenstelleId(30L);
+        var zusatz = new org.example.kalkulationsprogramm.service.beleg.BelegListenZusatz(
+                java.util.Map.of(), java.util.Map.of(3L, "Werkstatt"), java.util.Map.of(4L, "Material"));
+
+        BelegDto.Response r = service.toListenDto(beleg, zusatz);
+        BelegDto.Response ohne = service.toListenDto(unbekannt, zusatz);
+
+        assertThat(r.getKiVorgeschlagenerKostenstelleBezeichnung()).isEqualTo("Werkstatt");
+        assertThat(r.getKiVorgeschlagenerSachkontoBezeichnung()).isEqualTo("Material");
+        assertThat(ohne.getKiVorgeschlagenerKostenstelleId()).isEqualTo(30L);
+        assertThat(ohne.getKiVorgeschlagenerKostenstelleBezeichnung()).isNull();
+        assertThat(ohne.getKiVorgeschlagenerSachkontoBezeichnung()).isNull();
+        verify(kostenstelleRepository, never()).findById(any());
+        verify(sachkontoRepository, never()).findById(any());
     }
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '../../components/ui/toast';
 import { useNachladeListe } from '../../hooks/useNachladeListe';
 import { SeitenFehler } from '../../lib/holeSeite';
@@ -8,6 +8,19 @@ import { ladeBeleg, ladeBelegSeite, ladeEingangAnzahl, type BelegAnsicht } from 
 /** So lange wartet die Liste, bevor sie bei laufender KI-Erkennung neu fragt. */
 export const KI_NACHFRAGE_MS = 4000;
 
+/** So viele Belege fragt ein Takt höchstens einzeln nach; der Rest kommt reihum in den nächsten Takten. */
+export const KI_NACHFRAGE_JE_TAKT = 10;
+
+/**
+ * Welche Belege ein Takt nachfragt: höchstens `max`, beginnend bei Takt × `max` in der Reihenfolge
+ * der Liste (oben zuerst) und am Ende wieder von vorn, damit jeder laufende Beleg drankommt.
+ */
+export function kiNachfrageAuswahl<T>(ids: T[], takt: number, max = KI_NACHFRAGE_JE_TAKT): T[] {
+    if (ids.length <= max) return ids;
+    const start = (takt * max) % ids.length;
+    return Array.from({ length: max }, (_, i) => ids[(start + i) % ids.length]);
+}
+
 const kiLaeuft = (beleg: Beleg) => beleg.kiAnalyseStatus === 'PENDING' || beleg.kiAnalyseStatus === 'LAEUFT';
 
 /**
@@ -15,13 +28,18 @@ const kiLaeuft = (beleg: Beleg) => beleg.kiAnalyseStatus === 'PENDING' || beleg.
  * Reiter (`ansicht`) und Suche gehen an den Server; jede Änderung beginnt bei Seite 1, späte
  * Antworten verfallen. `ansicht = null` (Kassenbuch, Auswertung) lädt keine Liste.
  * Die Zahl am Reiter „Eingang“ kommt als eigene Zahl vom Server. Solange die KI noch
- * Belege liest, holt die Liste alle 4 s genau diese Belege einzeln nach und tauscht sie an Ort
+ * Belege liest, holt die Liste alle 4 s diese Belege einzeln nach (höchstens 10 je Takt, reihum) und tauscht sie an Ort
  * und Stelle (`ersetze`): angehängte Seiten bleiben, die Länge der Liste ändert sich nicht
  * (außer `pausiert`, z. B. bei offenem Beleg).
  */
 export function useBelegListe(ansicht: BelegAnsicht | null, suche: string, pausiert = false) {
     const toast = useToast();
-    const meldeFehler = useCallback((text: string) => toast.error(text), [toast]);
+    /** Bei 403 zeigt die Liste die Karte „Keine Berechtigung“; ein Toast dazu wäre doppelt. */
+    const ohneToast = useRef(false);
+    const meldeFehler = useCallback((text: string) => {
+        if (ohneToast.current) { ohneToast.current = false; return; }
+        toast.error(text);
+    }, [toast]);
     const schluessel = ansicht === null ? null : JSON.stringify([ansicht, suche]);
     const [verboten, setVerboten] = useState<string | null>(null);
 
@@ -30,7 +48,10 @@ export function useBelegListe(ansicht: BelegAnsicht | null, suche: string, pausi
         return ladeBelegSeite(ansicht, suche, seite, signal).then(
             (antwort) => { setVerboten(null); return antwort; },
             (err: unknown) => {
-                if (err instanceof SeitenFehler && err.status === 403 && !signal.aborted) setVerboten(schluessel);
+                if (err instanceof SeitenFehler && err.status === 403 && !signal.aborted) {
+                    setVerboten(schluessel);
+                    ohneToast.current = true;
+                }
                 throw err;
             },
         );
@@ -64,7 +85,7 @@ export function useBelegListe(ansicht: BelegAnsicht | null, suche: string, pausi
         if (!kiIds || pausiert || liste.laedt) return;
         const abbruch = new AbortController();
         const timer = setTimeout(() => {
-            Promise.all(kiIds.split(',').map((id) => ladeBeleg(Number(id), abbruch.signal)
+            Promise.all(kiNachfrageAuswahl(kiIds.split(','), takt).map((id) => ladeBeleg(Number(id), abbruch.signal)
                 .then((neu) => { if (!abbruch.signal.aborted) ersetze(neu); })
                 // Nachfragen im Hintergrund: ein Fehlschlag wartet auf den nächsten Takt, kein Toast alle 4 s.
                 .catch(() => undefined)))

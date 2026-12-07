@@ -95,7 +95,6 @@ export const NACHRICHTEN_SEITENGROESSE = 25;
 /** Reiter „Anrufe“ in der Kunden- bzw. Lieferantenakte: Anrufe und Nachrichten je 50. */
 export const KONTAKT_SEITENGROESSE = 50;
 
-
 /** Eine Seite über den gemeinsamen Lader; fehlendes Recht wie bei den übrigen Telefon-Aufrufen. */
 function telefonSeite<T>(url: string, ersatz: string, signal?: AbortSignal): Promise<ListenSeite<T>> {
     return holeSeite<T>(url, ersatz, signal).catch((err: unknown) => {

@@ -46,11 +46,11 @@ export function MonatsExportDialog({ offen, onClose }: { offen: boolean; onClose
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                         <Feld label="Monat">
-                            <Select value={String(monat)} onChange={(v) => setMonat(Number(v))}
+                            <Select aria-label="Monat" value={String(monat)} onChange={(v) => setMonat(Number(v))}
                                 options={MONATE.map((label, i) => ({ value: String(i + 1), label }))} />
                         </Feld>
                         <Feld label="Jahr">
-                            <Select value={String(jahr)} onChange={(v) => setJahr(Number(v))}
+                            <Select aria-label="Jahr" value={String(jahr)} onChange={(v) => setJahr(Number(v))}
                                 options={jahre.map((j) => ({ value: String(j), label: String(j) }))} />
                         </Feld>
                     </div>

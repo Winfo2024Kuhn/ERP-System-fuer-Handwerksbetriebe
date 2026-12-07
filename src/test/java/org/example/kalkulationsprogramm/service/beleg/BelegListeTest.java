@@ -9,6 +9,13 @@ import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.dto.Seite;
+import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
+import org.example.kalkulationsprogramm.repository.KostenstelleRepository;
+import org.example.kalkulationsprogramm.repository.SachkontoRepository;
+import org.example.kalkulationsprogramm.domain.Kostenstelle;
+import org.example.kalkulationsprogramm.domain.KostenstellenTyp;
+import org.example.kalkulationsprogramm.domain.Sachkonto;
+import org.example.kalkulationsprogramm.domain.SachkontoTyp;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
@@ -23,19 +30,17 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.Mockito.when;
 
 /**
  * Belege & Kasse seitenweise auf H2: Ansichten (Eingang, Alle), Suche über alle bisher im Browser
  * durchsuchten Felder, Seitenschnitt, Obergrenze und Eingangs-Zähler. Das Umwandeln
  * ins DTO ist hier eine Attrappe (geprüft in {@code BelegServiceTest}); geprüft wird,
- * dass die Eingangsrechnungen der ganzen Seite in einem Rutsch übergeben werden.
+ * dass Eingangsrechnungen und Bezeichnungen der KI-Vorschläge der ganzen Seite in einem Rutsch übergeben werden.
  */
 @DataJpaTest
 @Import(BelegListe.class)
@@ -45,6 +50,8 @@ class BelegListeTest {
     @Autowired BelegRepository belege;
     @Autowired LieferantenRepository lieferanten;
     @Autowired LieferantDokumentRepository lieferantDokumente;
+    @Autowired KostenstelleRepository kostenstellen;
+    @Autowired SachkontoRepository sachkonten;
     @MockitoBean BelegService belegService;
 
     private Lieferanten stahl;
@@ -52,14 +59,18 @@ class BelegListeTest {
 
     @BeforeEach
     void setUp() {
-        when(belegService.toListenDto(any(Beleg.class), anyMap())).thenAnswer(i -> {
+        when(belegService.toListenDto(any(Beleg.class), any(BelegListenZusatz.class))).thenAnswer(i -> {
             Beleg b = i.getArgument(0);
-            Map<Long, LieferantGeschaeftsdokument> rechnungen = i.getArgument(1);
-            LieferantGeschaeftsdokument r = rechnungen.get(b.getId());
+            BelegListenZusatz zusatz = i.getArgument(1);
+            LieferantGeschaeftsdokument r = zusatz.eingangsrechnungen().get(b.getId());
             return BelegDto.Response.builder().id(b.getId()).belegNummer(b.getBelegNummer())
                     .status(b.getStatus().name())
                     .lieferantName(b.getLieferant() != null ? b.getLieferant().getLieferantenname() : null)
                     .eingangsrechnungId(r != null ? r.getId() : null)
+                    .kiVorgeschlagenerKostenstelleBezeichnung(b.getKiVorgeschlagenerKostenstelleId() != null
+                            ? zusatz.kostenstellen().get(b.getKiVorgeschlagenerKostenstelleId()) : null)
+                    .kiVorgeschlagenerSachkontoBezeichnung(b.getKiVorgeschlagenerSachkontoId() != null
+                            ? zusatz.sachkonten().get(b.getKiVorgeschlagenerSachkontoId()) : null)
                     .build();
         });
         Lieferanten l = new Lieferanten();
@@ -104,7 +115,7 @@ class BelegListeTest {
     void unbekannteAnsicht() {
         for (String ansicht : new String[] {"kasse", "'; DROP TABLE beleg; --", "<script>alert(1)</script>"}) {
             assertThatThrownBy(() -> liste.seite(ansicht, null, 0, 50))
-                    .isInstanceOf(IllegalArgumentException.class)
+                    .isInstanceOf(UngueltigeEingabeException.class)
                     .hasMessage("Unbekannte Ansicht. Erlaubt sind eingang und alle.");
         }
     }
@@ -154,7 +165,7 @@ class BelegListeTest {
     @DisplayName("Suchbegriff über 100 Zeichen → verständliche Meldung, genau 100 geht")
     void sucheZuLang() {
         assertThatThrownBy(() -> liste.seite("alle", "x".repeat(101), 0, 50))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(UngueltigeEingabeException.class)
                 .hasMessage("Der Suchbegriff ist zu lang (höchstens 100 Zeichen).");
         assertThat(liste.seite("alle", "x".repeat(100), 0, 50).gesamt()).isZero();
         assertThat(liste.seite("alle", " ".repeat(150), 0, 50).gesamt()).isZero();
@@ -212,5 +223,31 @@ class BelegListeTest {
 
         BelegDto.Response r = liste.seite("alle", null, 0, 50).eintraege().getFirst();
         assertThat(r.getEingangsrechnungId()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("Bezeichnungen der KI-Vorschläge (Kostenstelle, Sachkonto) kommen gesammelt an die Umwandlung")
+    void kiVorschlaegeGesammelt() {
+        Kostenstelle k = new Kostenstelle();
+        k.setBezeichnung("Werkstatt Mustermann");
+        k.setTyp(KostenstellenTyp.GEMEINKOSTEN);
+        k = kostenstellen.save(k);
+        Sachkonto s = new Sachkonto();
+        s.setBezeichnung("Material Mustermann");
+        s.setKontoTyp(SachkontoTyp.AUFWAND);
+        s = sachkonten.save(s);
+        Beleg mitVorschlag = beleg("K1", BelegStatus.NEU, BelegKategorie.UNZUGEORDNET);
+        mitVorschlag.setKiVorgeschlagenerKostenstelleId(k.getId());
+        mitVorschlag.setKiVorgeschlagenerSachkontoId(s.getId());
+        Beleg geloescht = beleg("K2", BelegStatus.NEU, BelegKategorie.UNZUGEORDNET);
+        geloescht.setKiVorgeschlagenerKostenstelleId(999_999L);
+        belege.saveAll(List.of(mitVorschlag, geloescht));
+
+        List<BelegDto.Response> zeilen = liste.seite("alle", null, 0, 50).eintraege();
+
+        assertThat(zeilen).extracting(BelegDto.Response::getBelegNummer).containsExactly("K2", "K1");
+        assertThat(zeilen.get(1).getKiVorgeschlagenerKostenstelleBezeichnung()).isEqualTo("Werkstatt Mustermann");
+        assertThat(zeilen.get(1).getKiVorgeschlagenerSachkontoBezeichnung()).isEqualTo("Material Mustermann");
+        assertThat(zeilen.get(0).getKiVorgeschlagenerKostenstelleBezeichnung()).isNull();
     }
 }

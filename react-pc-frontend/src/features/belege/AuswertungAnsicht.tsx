@@ -40,28 +40,28 @@ export function AuswertungAnsicht({ auswertung, loading, von, bis, onVonChange, 
                 <Feld label="Bis">
                     <DatePicker aria-label="Bis" value={bis} onChange={onBisChange} />
                 </Feld>
-                <Button onClick={onReload} disabled={loading}>
-                    {loading ? <Loader2 className="w-4 h-4 mr-2 motion-safe:animate-spin" /> : <RefreshCw className="w-4 h-4 mr-2" />}
+                <Button variant="outline" onClick={onReload} disabled={loading}>
+                    {loading ? <Loader2 className="w-4 h-4 mr-2 motion-safe:animate-spin" aria-hidden="true" /> : <RefreshCw className="w-4 h-4 mr-2" aria-hidden="true" />}
                     Aktualisieren
                 </Button>
             </Card>
 
             {loading ? (
-                <div className="flex justify-center py-16"><Loader2 className="w-8 h-8 motion-safe:animate-spin text-rose-500" /></div>
+                <div className="flex justify-center py-16"><Loader2 className="w-8 h-8 motion-safe:animate-spin text-rose-500" aria-hidden="true" /></div>
             ) : !auswertung ? (
-                <Card className="p-12 text-center text-slate-500"><BarChart3 className="w-12 h-12 mx-auto mb-3 opacity-30" /><p>Noch keine Auswertung geladen.</p></Card>
+                <Card className="p-12 text-center text-slate-500"><BarChart3 className="w-12 h-12 mx-auto mb-3 opacity-30" aria-hidden="true" /><p>Noch keine Auswertung geladen.</p></Card>
             ) : (
                 <>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                        <KpiTile label="Erträge" value={`${formatBetrag(auswertung.summeErtrag)} €`} icon={<Banknote className="w-5 h-5 text-emerald-600" />} />
-                        <KpiTile label="Aufwand" value={`${formatBetrag(auswertung.summeAufwand)} €`} icon={<CreditCard className="w-5 h-5 text-amber-600" />} />
-                        <KpiTile label="Privatentnahmen" value={`${formatBetrag(auswertung.summePrivat)} €`} icon={<Wallet className="w-5 h-5 text-fuchsia-600" />} />
-                        <KpiTile label="Ergebnis" value={`${formatBetrag(ergebnis)} €`} icon={<BarChart3 className={`w-5 h-5 ${ergebnis < 0 ? 'text-red-500' : 'text-emerald-600'}`} />} highlight />
+                        <KpiTile label="Erträge" value={`${formatBetrag(auswertung.summeErtrag)} €`} icon={<Banknote className="w-5 h-5 text-emerald-600" aria-hidden="true" />} />
+                        <KpiTile label="Aufwand" value={`${formatBetrag(auswertung.summeAufwand)} €`} icon={<CreditCard className="w-5 h-5 text-amber-600" aria-hidden="true" />} />
+                        <KpiTile label="Privatentnahmen" value={`${formatBetrag(auswertung.summePrivat)} €`} icon={<Wallet className="w-5 h-5 text-fuchsia-600" aria-hidden="true" />} />
+                        <KpiTile label="Ergebnis" value={`${formatBetrag(ergebnis)} €`} icon={<BarChart3 className={`w-5 h-5 ${ergebnis < 0 ? 'text-red-500' : 'text-emerald-600'}`} aria-hidden="true" />} highlight />
                     </div>
 
                     {auswertung.summeOhneKonto > 0 && (
                         <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800 inline-flex items-center gap-2">
-                            <AlertCircle className="w-4 h-4" />
+                            <AlertCircle className="w-4 h-4" aria-hidden="true" />
                             {formatBetrag(auswertung.summeOhneKonto)} € sind noch keinem Sachkonto zugeordnet.
                         </div>
                     )}

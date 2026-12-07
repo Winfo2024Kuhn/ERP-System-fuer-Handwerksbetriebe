@@ -12,7 +12,7 @@ import java.util.List;
 
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterDto;
-import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterSeiteDto;
+import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,7 +57,7 @@ class MitarbeiterSeitenTest {
         when(repository.findMitDetailsByIdIn(List.of(5L, 3L)))
                 .thenReturn(List.of(person(3L, "Erika"), person(5L, "Max")));
 
-        MitarbeiterSeiteDto seite = seiten.seite(1, 2, null);
+        Seite<MitarbeiterDto> seite = seiten.seite(1, 2, null);
 
         assertThat(seite.eintraege()).extracting(MitarbeiterDto::getId).containsExactly(5L, 3L);
         assertThat(seite.gesamt()).isEqualTo(5);
@@ -76,7 +76,8 @@ class MitarbeiterSeitenTest {
         verify(repository).findMenschenIds(PageRequest.of(0, 48));
 
         assertThat(seiten.seite(0, 0, null).seitenGroesse()).isEqualTo(1);
-        assertThat(seiten.seite(null, null, null).seitenGroesse()).isEqualTo(24);
+        // Riesige Seitennummer: über SeitenAnfrage gekappt, kein Überlauf beim Versatz.
+        assertThat(seiten.seite(Integer.MAX_VALUE, 48, null).seite()).isEqualTo(Integer.MAX_VALUE / 48);
         verify(repository, never()).sucheMenschenIds(anyString(), any());
     }
 
@@ -97,7 +98,7 @@ class MitarbeiterSeitenTest {
         when(repository.findMenschenIds(any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(9, 24), 3));
 
-        MitarbeiterSeiteDto seite = seiten.seite(9, 24, null);
+        Seite<MitarbeiterDto> seite = seiten.seite(9, 24, null);
 
         assertThat(seite.eintraege()).isEmpty();
         assertThat(seite.gesamt()).isEqualTo(3);

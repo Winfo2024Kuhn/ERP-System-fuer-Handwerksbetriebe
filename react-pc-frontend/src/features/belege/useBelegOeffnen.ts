@@ -30,7 +30,11 @@ export function useBelegOeffnen() {
     useEffect(() => {
         const id = belegIdAusAdresse();
         if (id === null) return;
-        window.history.replaceState(null, '', window.location.pathname);
+        // Nur belegId entfernen: andere Parameter, Anker und der Verlaufsstand des Routers bleiben.
+        const params = new URLSearchParams(window.location.search);
+        params.delete('belegId');
+        const rest = params.toString();
+        window.history.replaceState(window.history.state, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
         oeffne(id);
     }, [oeffne]);
 
