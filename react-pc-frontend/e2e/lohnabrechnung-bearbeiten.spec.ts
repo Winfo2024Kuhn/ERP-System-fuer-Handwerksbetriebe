@@ -223,9 +223,9 @@ test('Mitarbeiter-Übersicht blättert und sucht beim Server', async ({ page }, 
     await page.getByRole('searchbox', { name: 'Mitarbeiter suchen' }).fill('Mustermann 0');
     await expect(page).toHaveURL(/\/mitarbeiter\?suche=Mustermann\+0$/);
     await expect(page.getByText('Seite 1 von 1 · 9 Mitarbeiter')).toBeVisible();
-    expect(abfragen.at(-1)).toBe('?suche=Mustermann+0&seite=0&groesse=24');
+    expect(abfragen.at(-1)).toBe('?suche=Mustermann+0&aktiv=true&seite=0&groesse=24');
 
     await page.getByRole('searchbox', { name: 'Mitarbeiter suchen' }).fill('Niemand');
     await expect(page.getByText('Keine Mitarbeiter gefunden')).toBeVisible();
-    await designPruefung(page, info, 'mitarbeiter-uebersicht-nichts-gefunden', { primaerAktion: page.getByRole('button', { name: 'Suche leeren' }) });
+    await designPruefung(page, info, 'mitarbeiter-uebersicht-nichts-gefunden', { primaerAktion: page.getByRole('button', { name: 'Filter zurücksetzen' }) });
 });
