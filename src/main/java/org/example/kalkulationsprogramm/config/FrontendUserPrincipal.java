@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.config;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.example.kalkulationsprogramm.domain.FrontendUserRole;
 import org.springframework.security.core.Authentication;
@@ -11,6 +12,10 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 public class FrontendUserPrincipal implements UserDetails {
+
+    /** Länge der Spalten „geändert von“ / „ersetzt von“. */
+    public static final int MAX_NAME = 200;
+    private static final Pattern STEUERZEICHEN = Pattern.compile("\\p{Cntrl}");
 
     private final Long id;
     private final String username;
@@ -52,6 +57,33 @@ public class FrontendUserPrincipal implements UserDetails {
     public static Long idAus(Authentication authentication) {
         FrontendUserPrincipal p = aus(authentication);
         return p != null ? p.getId() : null;
+    }
+
+    /**
+     * Anzeigename des angemeldeten PC-Benutzers, sonst sein Login-Name – für „geändert von“ bzw. „ersetzt von“.
+     * Bereinigt wie {@link #bereinigterName}; ohne Anmeldung {@code null}.
+     */
+    public static String anzeigenameAus(Authentication authentication) {
+        FrontendUserPrincipal p = aus(authentication);
+        if (p != null && p.getDisplayName() != null && !p.getDisplayName().isBlank()) {
+            return bereinigterName(p.getDisplayName());
+        }
+        return authentication != null ? bereinigterName(authentication.getName()) : null;
+    }
+
+    /**
+     * Name für eine Spalte „geändert von“ (VARCHAR 200): Steuerzeichen werden Leerzeichen, außen getrimmt,
+     * höchstens {@value #MAX_NAME} Zeichen; leer = {@code null}.
+     */
+    public static String bereinigterName(String name) {
+        if (name == null) {
+            return null;
+        }
+        String ohneSteuerzeichen = STEUERZEICHEN.matcher(name).replaceAll(" ").strip();
+        if (ohneSteuerzeichen.isEmpty()) {
+            return null;
+        }
+        return ohneSteuerzeichen.length() > MAX_NAME ? ohneSteuerzeichen.substring(0, MAX_NAME) : ohneSteuerzeichen;
     }
 
     private Set<GrantedAuthority> mapAuthorities(Set<FrontendUserRole> roles) {

@@ -33,7 +33,7 @@ Sprache: Handwerker-freundlich, kein Buchhalter-Jargon.
 | Stundenlöhne (zeitlich gestaffelt, für Schätzung und fehlende Abrechnungen) | `MitarbeiterStundenlohn` (gueltigAb), sonst `Mitarbeiter.stundenlohn` |
 | AG-Anteile SV (KV/PV/RV/AV, U1, U2, Insolvenzgeldumlage, Minijob-Sätze) | `SvSatz` (gültig am 1. Januar des Jahres) + `Mitarbeiter.beschaeftigungsart` |
 | Zusatzbeitrag Krankenkasse | `Krankenkasse.zusatzbeitragProzent` (AG-Hälfte) |
-| BG-Beitrag (Unfallversicherung) | `Firmeninformation.bgSatzOverride`, sonst `Gewerk.bgSatzProzent` des Betriebs |
+| BG-Beitrag (Unfallversicherung) | Satz nach `BgSatzRegel`: BG-Beitragsbescheid des Jahres (Beitrag ÷ Lohnsumme laut Bescheid), sonst neuester früherer, sonst ältester späterer Bescheid, sonst `Firmeninformation.bgSatzOverride`, sonst `Gewerk.bgSatzProzent` des Betriebs (Bescheide: Firma → Firmeninformationen → Unfallversicherung, `bg_beitragsbescheid`, V459) |
 | Kalkulatorischer Unternehmerlohn (GF) | `Mitarbeiter.kalkulatorischerLohnMonat` |
 | Geldwerte Vorteile (Auto/Telefon GF) | `Mitarbeiter.geldwertVorteilMonat` |
 | Soll-Stunden | `ZeitkontoVersion` (je Tag die gültige Version) |

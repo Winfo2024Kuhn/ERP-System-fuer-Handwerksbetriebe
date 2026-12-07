@@ -3,7 +3,6 @@ import type { LohnQuelle } from './stundensatzTypen';
 /** Anzeige-Formate des Stundensatz-Rechners. Ohne React, einzeln getestet. */
 
 const stunden = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 1 });
-const prozent = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const satz = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const endlich = (v: number) => (Number.isFinite(v) ? v : 0);
@@ -15,8 +14,6 @@ export const formatSatz = (v: number): string => satz.format(endlich(v));
 const NBSP = '\u00a0';
 
 export const formatStunden = (v: number): string => `${stunden.format(endlich(v))}${NBSP}Std.`;
-
-export const formatProzent = (v: number): string => `${prozent.format(endlich(v))}${NBSP}%`;
 
 /** Einzahl nur bei genau 1 („1 Tag“, „3 Tage“, „0 Tage“). */
 export const pluralWort = (anzahl: number, einzahl: string, mehrzahl: string): string => (anzahl === 1 ? einzahl : mehrzahl);

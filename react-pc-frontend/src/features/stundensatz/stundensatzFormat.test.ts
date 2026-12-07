@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatProzent, formatStunden, lohnQuelleText, pluralWort } from './stundensatzFormat';
+import { formatStunden, lohnQuelleText, pluralWort } from './stundensatzFormat';
 
 describe('formatStunden', () => {
     it('hängt „Std.“ an und rundet auf eine Stelle', () => {
@@ -9,13 +9,6 @@ describe('formatStunden', () => {
 
     it('zeigt 0 Std. statt „NaN“', () => {
         expect(formatStunden(Number.NaN)).toBe('0 Std.');
-    });
-});
-
-describe('formatProzent', () => {
-    it('schreibt Prozent mit Dezimalkomma ohne überflüssige Nullen', () => {
-        expect(formatProzent(20)).toBe('20 %');
-        expect(formatProzent(2.5)).toBe('2,5 %');
     });
 });
 

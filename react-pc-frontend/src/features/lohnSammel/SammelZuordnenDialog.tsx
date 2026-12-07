@@ -1,10 +1,10 @@
 import { X } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { useDateiAblage } from '../../hooks/useDateiAblage';
-import { KiHinweis, KiLiestAnzeige } from '../mitarbeiter/KiAnzeigen';
-import { LohnabrechnungDialogRahmen } from '../mitarbeiter/LohnabrechnungDialogRahmen';
+import { KiHinweis, KiLiestAnzeige } from '../../components/pdfDialog/KiAnzeigen';
+import { PdfDialogRahmen } from '../../components/pdfDialog/PdfDialogRahmen';
 import { jahrOptionenNachtrag, monatOptionenNachtrag } from '../mitarbeiter/lohnNachtragen';
-import { LohnPdfSpalte } from '../mitarbeiter/LohnPdfSpalte';
+import { PdfSpalte } from '../../components/pdfDialog/PdfSpalte';
 import { ZeitraumFelder } from '../mitarbeiter/ZeitraumFelder';
 import { SammelZeilen } from './SammelZeilen';
 import { speichernText } from './sammelZuordnung';
@@ -28,7 +28,7 @@ export function SammelZuordnenDialog({ heute = new Date(), onGespeichert, onSchl
     const { drueber } = useDateiAblage({ aktiv: true, gesperrt: s.sendet, onDatei: s.waehleDatei });
 
     return (
-        <LohnabrechnungDialogRahmen
+        <PdfDialogRahmen
             titel="Sammel-PDF zuordnen"
             beschreibung="Alle Lohnabrechnungen eines Monats auf einmal ablegen. Jeder Mitarbeiter bekommt nur seine Seiten."
             sendet={s.sendet}
@@ -48,7 +48,8 @@ export function SammelZuordnenDialog({ heute = new Date(), onGespeichert, onSchl
                 </>
             )}
             pdfSpalte={
-                <LohnPdfSpalte
+                <PdfSpalte
+                    ersatzName="Sammel-PDF.pdf"
                     quelle={s.datei}
                     dateiname={s.datei?.name ?? null}
                     sprungSeite={s.sprungSeite}

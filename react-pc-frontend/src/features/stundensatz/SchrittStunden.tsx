@@ -2,7 +2,8 @@ import { GeschaetztMarke, SchrittKarte, TABELLEN_KOPF, ZAHL_ZELLE, ZahlKopf } fr
 import { ProduktiveStundenHinweis } from './ProduktiveStundenHinweis';
 import { ZahlFeld } from './ZahlFeld';
 import { InterneStundenInfo } from './stundensatzInfos';
-import { formatProzent, formatStunden, pluralWort } from './stundensatzFormat';
+import { formatStunden, pluralWort } from './stundensatzFormat';
+import { formatProzent } from '../../lib/dezimalZahl';
 import type { StundenZeile, StundensatzErgebnis } from './stundensatzTypen';
 import type { useEinstellungen } from './useEinstellungen';
 

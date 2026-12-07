@@ -5,11 +5,12 @@ import { HintergrundInfo } from '../../components/ui/info-button';
 import { useDateiAblage } from '../../hooks/useDateiAblage';
 import { formatDatumUhrzeit, monatsName } from '../../lib/datum';
 import { FruehereFassungen } from './FruehereFassungen';
-import { LohnabrechnungDialogRahmen } from './LohnabrechnungDialogRahmen';
+import { PdfDialogRahmen } from '../../components/pdfDialog/PdfDialogRahmen';
 import { LohnKopfFelder } from './LohnKopfFelder';
-import { LohnPdfSpalte } from './LohnPdfSpalte';
+import { PdfSpalte } from '../../components/pdfDialog/PdfSpalte';
 import { LohnWerteFelder } from './LohnWerteFelder';
 import type { LohnFassung, Lohnabrechnung } from './mitarbeiterTypen';
+import { LOHN_PDF_SPALTE } from './lohnNachtragen';
 import { useLohnBearbeiten } from './useLohnBearbeiten';
 
 interface Props {
@@ -53,7 +54,8 @@ export function LohnabrechnungBearbeitenDialog({ lohnabrechnung: la, onGespeiche
     };
 
     return (
-        <LohnabrechnungDialogRahmen
+        <PdfDialogRahmen
+            speichernText="Lohnabrechnung speichern"
             titel="Lohnabrechnung bearbeiten"
             beschreibung="Bruttolohn korrigieren oder die PDF ersetzen. Mitarbeiter, Monat und Jahr bleiben gleich."
             sendet={b.sendet}
@@ -75,7 +77,8 @@ export function LohnabrechnungBearbeitenDialog({ lohnabrechnung: la, onGespeiche
                 </>
             )}
             pdfSpalte={
-                <LohnPdfSpalte
+                <PdfSpalte
+                    {...LOHN_PDF_SPALTE}
                     quelle={quelle}
                     dateiname={dateiname}
                     sprungSeite={b.pdf.sprungSeite}

@@ -64,7 +64,7 @@ const GEWINN_INFO = (
 const LOEHNE_INFO = (
     <HintergrundInfo
         titel="Woher kommen die Löhne?"
-        hintergrund="Zu jeder Lohnabrechnung des Monats wird der Bruttolohn genommen. Arbeitgeberanteil zur Sozialversicherung und Beitrag zur Berufsgenossenschaft werden nach den hinterlegten Sätzen dazugerechnet, nicht aus der Abrechnung abgelesen."
+        hintergrund="Zu jeder Lohnabrechnung des Monats wird der Bruttolohn genommen. Arbeitgeberanteil zur Sozialversicherung und Beitrag zur Berufsgenossenschaft werden nach den hinterlegten Sätzen dazugerechnet, nicht aus der Abrechnung abgelesen. Für Jahre mit eingetragenem BG-Bescheid zählt genau der Beitrag laut Bescheid, verteilt nach den Löhnen der Monate. Für die anderen Jahre gilt der Satz für die Kalkulation (Firma → Unfallversicherung)."
         wirkung="Fehlt für einen Monat die Lohnabrechnung, fehlen diese Löhne in der Rechnung und der Gewinn sieht zu hoch aus. Die Seite weist dann darauf hin. Erfassen Sie Bescheide der Berufsgenossenschaft oder der Krankenkasse zusätzlich als Eingangsrechnung, zählen diese Beträge doppelt."
     />
 );

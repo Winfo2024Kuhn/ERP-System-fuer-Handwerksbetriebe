@@ -16,7 +16,7 @@ Lohnabrechnungen kommen normalerweise automatisch aus den E-Mails des Steuerbera
 
 **Seiten für diesen Mitarbeiter:** Bei einer Sammel-PDF legt das Programm nur diese Seiten beim Mitarbeiter ab, zum Beispiel `3` oder `3-4` oder `1,3`. Daneben steht, wie viele Seiten die PDF hat. Hat die PDF mehr als eine Seite, müssen die Seiten eingetragen sein, sonst lässt sich nicht speichern. Bei einer einseitigen PDF darf das Feld leer bleiben. Für alle Mitarbeiter auf einmal gibt es „Sammel-PDF zuordnen“ (nächster Abschnitt).
 
-Arbeitgeberanteil und Berufsgenossenschaft rechnet das Programm selbst dazu. Der Lohn zählt danach sofort in der Erfolgsanalyse und im Stundensatz-Rechner mit.
+Arbeitgeberanteil und Berufsgenossenschaft rechnet das Programm selbst dazu. Der Lohn zählt danach sofort in der Erfolgsanalyse und im Stundensatz-Rechner mit. Für Jahre mit eingetragenem BG-Bescheid zählt die Erfolgsanalyse genau den Beitrag laut Bescheid, verteilt nach den Löhnen der Monate; für die anderen Jahre gilt der Satz für die Kalkulation (siehe [Unfallversicherung](einstellungen.md#unfallversicherung-bg-beitrag)).
 
 ## Lohnabrechnung korrigieren
 

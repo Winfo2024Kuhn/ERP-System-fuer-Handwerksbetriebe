@@ -45,17 +45,27 @@ function json(route: Route, body: unknown, status = 200) {
 
 test('Firma: alle Reiter, Steuerberater-Unterreiter und Dialog wie gewohnt', async ({ page }, testInfo) => {
     const aufrufe: string[] = [];
+    const lohnSuchen: string[] = [];
     await page.route('**/api/**', route => {
-        const pfad = new URL(route.request().url()).pathname;
+        const adresse = new URL(route.request().url());
+        const pfad = adresse.pathname;
         aufrufe.push(`${route.request().method()} ${pfad}`);
         if (pfad === '/api/auth/me') return json(route, { id: 1, username: 'test', displayName: 'Test Büro', active: true, roles: ['ADMIN'], admin: true, requiresInitialSetup: false });
         if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
         if (pfad === '/api/firma') return json(route, FIRMA);
         if (pfad === '/api/firma/steuerberater' && route.request().method() === 'POST') return json(route, { ...STEUERBERATER[0], id: 4, name: 'Kanzlei Musterfrau' });
         if (pfad === '/api/firma/steuerberater') return json(route, STEUERBERATER);
+        if (pfad === '/api/firma/bg-satz') return json(route, { prozent: 3.6, quelle: 'GEWERK', bescheidJahr: null, gewerkName: 'Metallbau' });
+        if (pfad === '/api/firma/bg-beitraege') {
+            return json(route, { gesamt: 2, seite: 0, seitenGroesse: 10,
+                eintraege: [JAHR, JAHR - 1].map(jahr => ({ jahr, lohnsummeErp: 38400, hochgerechnetProzent: 3.6, hochgerechnetBeitrag: 1382.4, bescheid: null })) });
+        }
         if (pfad === '/api/lohn-stammdaten/gewerke') return json(route, [{ id: 4, name: 'Metallbau', bgName: 'BGHM', bgSatzProzent: 3.6, aktiv: true }]);
         if (pfad === '/api/lohnabrechnungen/jahre' || pfad === '/api/bwa/jahre') return json(route, [JAHR]);
-        if (pfad === `/api/lohnabrechnungen/jahr/${JAHR}`) return json(route, LOHNABRECHNUNGEN);
+        if (pfad === '/api/lohnabrechnungen/suche') {
+            lohnSuchen.push(adresse.search);
+            return json(route, { eintraege: LOHNABRECHNUNGEN, gesamt: LOHNABRECHNUNGEN.length, seite: 0, seitenGroesse: 25 });
+        }
         if (pfad === `/api/bwa/jahr/${JAHR}`) return json(route, BWA);
         return json(route, []);
     });
@@ -69,7 +79,8 @@ test('Firma: alle Reiter, Steuerberater-Unterreiter und Dialog wie gewohnt', asy
 
     await page.getByRole('button', { name: /Unfallversicherung/ }).click();
     await expect(page.getByRole('heading', { name: 'Gewerk & Unfallversicherung' })).toBeVisible();
-    await designPruefung(page, testInfo, 'firma-reiter-unfallversicherung', { primaerAktion: speichern });
+    await expect(page.getByText('Standard für Metallbau, noch kein Bescheid eingetragen')).toBeVisible();
+    await designPruefung(page, testInfo, 'firma-reiter-unfallversicherung', { primaerAktion: page.getByRole('button', { name: 'Bescheid eintragen', exact: true }) });
 
     await page.getByRole('button', { name: 'Steuerberater (1)' }).click();
     await expect(page.getByRole('heading', { name: 'Kanzlei Mustermann' })).toBeVisible();
@@ -77,8 +88,15 @@ test('Firma: alle Reiter, Steuerberater-Unterreiter und Dialog wie gewohnt', asy
 
     await page.getByRole('button', { name: 'Lohnabrechnungen im System' }).click();
     await expect(page.getByText('Max Mustermann')).toBeVisible();
-    await expect(page.getByText('1 Dokument gefunden')).toBeVisible();
+    await expect(page.getByText('1 Lohnabrechnung gefunden')).toBeVisible();
     await designPruefung(page, testInfo, 'firma-reiter-lohnabrechnungen');
+    expect(lohnSuchen).toContain(`?jahr=${JAHR}&seite=0&groesse=25`);
+    await page.getByLabel('Monat').click();
+    await page.getByRole('option', { name: 'März' }).click();
+    await expect.poll(() => lohnSuchen).toContain(`?jahr=${JAHR}&monat=3&seite=0&groesse=25`);
+    await page.getByRole('button', { name: /^PDF ansehen/ }).click();
+    await expect(page.getByRole('dialog', { name: /^Lohnabrechnung Max Mustermann/ })).toBeVisible();
+    await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'BWA / Auswertungen' }).click();
     await expect(page.getByRole('button', { name: new RegExp(`BWA Februar ${JAHR}`) })).toBeVisible();
@@ -126,7 +144,7 @@ test('Firma: alle Reiter, Steuerberater-Unterreiter und Dialog wie gewohnt', asy
     await expect(page.getByText('Steuerberater gespeichert.')).toBeVisible();
     await expect(dialog).toBeHidden();
 
-    expect(aufrufe).toContain(`GET /api/lohnabrechnungen/jahr/${JAHR}`);
+    expect(aufrufe).toContain('GET /api/lohnabrechnungen/suche');
     expect(aufrufe).toContain(`GET /api/bwa/jahr/${JAHR}`);
     expect(aufrufe.filter(a => a === 'POST /api/firma/steuerberater')).toHaveLength(1);
     expect(aufrufe.filter(a => a.startsWith('PUT /api/firma/steuerberater'))).toHaveLength(0);

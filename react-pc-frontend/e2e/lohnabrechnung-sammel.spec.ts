@@ -58,7 +58,7 @@ async function stubbe(page: Page, stand: Stand) {
         if (pfad === '/api/firma/steuerberater') return json(route, STEUERBERATER);
         if (pfad === '/api/mitarbeiter') return json(route, MITARBEITER);
         if (pfad === '/api/lohnabrechnungen/jahre' || pfad === '/api/bwa/jahre') return json(route, [JAHR]);
-        if (pfad === `/api/lohnabrechnungen/jahr/${JAHR}`) return json(route, stand.liste);
+        if (pfad === '/api/lohnabrechnungen/suche') return json(route, { eintraege: stand.liste, gesamt: stand.liste.length, seite: 0, seitenGroesse: 25 });
         if (pfad === '/api/lohnabrechnungen/sammel/vorschlag') {
             await stand.vorschlagFrei;
             return json(route, VORSCHLAG);

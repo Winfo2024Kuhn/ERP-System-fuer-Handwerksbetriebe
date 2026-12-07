@@ -65,16 +65,16 @@ describe('pruefeFirmenEntwurf', () => {
 
     it('lehnt unvollständige Dezimalzahlen ab und nimmt führende Nullen an', () => {
         expect(pruefeFirmenEntwurf(entwurf({ bgSatzOverride: '8,' })))
-            .toEqual({ ok: false, meldung: 'Bitte Tatsächlicher BG-Satz als vollständige Zahl mit Dezimalkomma eingeben (z. B. 12,5).' });
+            .toEqual({ ok: false, meldung: 'Bitte Eigener BG-Satz als vollständige Zahl mit Dezimalkomma eingeben (z. B. 12,5).' });
         const ergebnis = pruefeFirmenEntwurf(entwurf({ tageBisZahlungserinnerung: '007' }));
         expect(ergebnis.ok && ergebnis.payload.tageBisZahlungserinnerung).toBe(7);
     });
 
     it('begrenzt den BG-Satz auf 0 bis 100', () => {
         expect(pruefeFirmenEntwurf(entwurf({ bgSatzOverride: '100,5' })))
-            .toEqual({ ok: false, meldung: 'Tatsächlicher BG-Satz darf höchstens 100 sein.' });
+            .toEqual({ ok: false, meldung: 'Eigener BG-Satz darf höchstens 100 sein.' });
         expect(pruefeFirmenEntwurf(entwurf({ bgSatzOverride: '-1' })))
-            .toEqual({ ok: false, meldung: 'Tatsächlicher BG-Satz muss mindestens 0 sein.' });
+            .toEqual({ ok: false, meldung: 'Eigener BG-Satz muss mindestens 0 sein.' });
     });
 
     it('prüft die Firmenfarbe als Hex-Wert mit 3 oder 6 Stellen, leer ist erlaubt', () => {

@@ -353,11 +353,6 @@ public class FirmeninformationService {
             dto.setBgSatzVorschlag(g.getBgSatzProzent());
         }
         dto.setBgSatzOverride(fi.getBgSatzOverride());
-        if (fi.getBgSatzOverride() != null) {
-            dto.setBgSatzEffektiv(fi.getBgSatzOverride());
-        } else if (fi.getGewerk() != null) {
-            dto.setBgSatzEffektiv(fi.getGewerk().getBgSatzProzent());
-        }
         return dto;
     }
 }

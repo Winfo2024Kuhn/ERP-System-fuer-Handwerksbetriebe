@@ -4,9 +4,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 import org.example.kalkulationsprogramm.domain.Beschaeftigungsart;
-import org.example.kalkulationsprogramm.domain.Firmeninformation;
 import org.example.kalkulationsprogramm.domain.Krankenkasse;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
+import org.example.kalkulationsprogramm.dto.bgbescheid.BgSatzHerkunft;
+import org.example.kalkulationsprogramm.service.bgbescheid.BgSatzRegel;
 
 /**
  * Was der Arbeitgeber zusätzlich zum Brutto zahlt: Arbeitgeberanteil Sozialversicherung und
@@ -20,14 +21,23 @@ import org.example.kalkulationsprogramm.domain.Mitarbeiter;
  *       Insolvenzgeldumlage.</li>
  *   <li>Minijob: Pauschalen KV, RV und Pauschalsteuer, dazu U1, U2 und Insolvenzgeldumlage.</li>
  *   <li>Sozialversicherungsfreier Geschäftsführer: kein Arbeitgeberanteil.</li>
- *   <li>BG: eigener Satz der Firma, sonst der Satz des Gewerks, sonst 0 %.</li>
+ *   <li>BG: Satz des Jahres nach {@link BgSatzRegel} (Bescheid des Jahres, sonst nächstliegender Bescheid,
+ *       sonst eigener Satz der Firma, sonst Satz des Gewerks, sonst 0 %). Die Erfolgsanalyse setzt bei
+ *       einem Bescheid des Jahres stattdessen genau dessen Beitrag an ({@code LohnkostenJahr}).</li>
  * </ul>
  * Beitragsbemessungsgrenzen werden nicht berücksichtigt.
  *
- * @param sv        Sozialversicherungs-Sätze zum Stichtag
- * @param bgProzent BG-Satz in Prozent ({@code null} = keiner)
+ * @param sv Sozialversicherungs-Sätze zum Stichtag
+ * @param bg                    BG-Satz des Jahres samt Herkunft ({@code null} = keiner)
+ * @param bgBeitragLautBescheid Beitrag laut Bescheid genau dieses Jahres, sonst {@code null} – kommt mit den
+ *                              Sätzen, damit die Erfolgsanalyse die Bescheide nur einmal liest
  */
-public record LohnnebenkostenSaetze(SvSaetze sv, BigDecimal bgProzent) {
+public record LohnnebenkostenSaetze(SvSaetze sv, BgSatzHerkunft bg, BigDecimal bgBeitragLautBescheid) {
+
+    /** Ohne Bescheid des Jahres (Stundensatz-Rechner braucht nur den Satz). */
+    public LohnnebenkostenSaetze(SvSaetze sv, BgSatzHerkunft bg) {
+        this(sv, bg, null);
+    }
 
     private static final BigDecimal ZWEI = BigDecimal.valueOf(2);
     private static final BigDecimal HUNDERT = BigDecimal.valueOf(100);
@@ -63,26 +73,18 @@ public record LohnnebenkostenSaetze(SvSaetze sv, BigDecimal bgProzent) {
         return prozentVon(brutto, gesamtProzent);
     }
 
-    /** BG-Beitrag auf das Brutto. */
-    public BigDecimal bgBeitrag(BigDecimal brutto) {
-        if (brutto == null || brutto.signum() <= 0 || bgProzent == null) {
-            return BigDecimal.ZERO;
-        }
-        return prozentVon(brutto, bgProzent);
+    /** BG-Satz in Prozent; {@code null} ohne Satz. */
+    public BigDecimal bgProzent() {
+        return bg != null ? bg.prozent() : null;
     }
 
-    /** BG-Satz der Firma: eigener Wert vor dem Satz des Gewerks, sonst 0 %. */
-    public static BigDecimal bgSatz(Firmeninformation firma) {
-        if (firma == null) {
+    /** BG-Beitrag auf das Brutto. */
+    public BigDecimal bgBeitrag(BigDecimal brutto) {
+        BigDecimal prozent = bgProzent();
+        if (brutto == null || brutto.signum() <= 0 || prozent == null) {
             return BigDecimal.ZERO;
         }
-        if (firma.getBgSatzOverride() != null) {
-            return firma.getBgSatzOverride();
-        }
-        if (firma.getGewerk() != null && firma.getGewerk().getBgSatzProzent() != null) {
-            return firma.getGewerk().getBgSatzProzent();
-        }
-        return BigDecimal.ZERO;
+        return prozentVon(brutto, prozent);
     }
 
     private static BigDecimal haelfte(BigDecimal prozent) {

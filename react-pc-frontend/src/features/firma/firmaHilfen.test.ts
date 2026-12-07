@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatiereBetrag, jahreZusammenfuehren, leseFirmaReiter, leseUnterreiter, lohnabrechnungenUrl, meldungAusFehlertext, trefferText } from './firmaHilfen';
+import { formatiereBetrag, jahreZusammenfuehren, leseFirmaReiter, leseUnterreiter, lohnabrechnungenAdresse, meldungAusFehlertext, trefferText } from './firmaHilfen';
 
 describe('jahreZusammenfuehren', () => {
     it('nimmt das aktuelle Jahr immer mit und sortiert absteigend ohne Doppelte', () => {
@@ -11,13 +11,14 @@ describe('jahreZusammenfuehren', () => {
     });
 });
 
-describe('lohnabrechnungenUrl', () => {
-    it('fragt ohne Filter alle Abrechnungen des Jahres ab', () => {
-        expect(lohnabrechnungenUrl('ALL', 2026)).toBe('/api/lohnabrechnungen/jahr/2026');
+describe('lohnabrechnungenAdresse', () => {
+    it('fragt ohne Filter alle Abrechnungen des Jahres seitenweise ab', () => {
+        expect(lohnabrechnungenAdresse('ALL', 2026, 'alle', 0)).toBe('/api/lohnabrechnungen/suche?jahr=2026&seite=0&groesse=25');
     });
 
-    it('fragt mit Filter nur den gewählten Steuerberater ab', () => {
-        expect(lohnabrechnungenUrl('3', 2026)).toBe('/api/lohnabrechnungen/steuerberater/3/jahr/2026');
+    it('schickt Monat, Steuerberater und Seite mit', () => {
+        expect(lohnabrechnungenAdresse('3', 2026, '5', 2))
+            .toBe('/api/lohnabrechnungen/suche?jahr=2026&monat=5&steuerberaterId=3&seite=2&groesse=25');
     });
 });
 

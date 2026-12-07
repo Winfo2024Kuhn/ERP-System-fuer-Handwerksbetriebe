@@ -1,10 +1,10 @@
 import { X } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { useDateiAblage } from '../../hooks/useDateiAblage';
-import { LohnabrechnungDialogRahmen } from './LohnabrechnungDialogRahmen';
+import { PdfDialogRahmen } from '../../components/pdfDialog/PdfDialogRahmen';
 import { LohnKopfFelder } from './LohnKopfFelder';
-import { jahrOptionenNachtrag, monatOptionenNachtrag, type MonatJahr } from './lohnNachtragen';
-import { LohnPdfSpalte } from './LohnPdfSpalte';
+import { jahrOptionenNachtrag, LOHN_PDF_SPALTE, monatOptionenNachtrag, type MonatJahr } from './lohnNachtragen';
+import { PdfSpalte } from '../../components/pdfDialog/PdfSpalte';
 import { LohnWerteFelder } from './LohnWerteFelder';
 import { useLohnNachtragen } from './useLohnNachtragen';
 
@@ -32,7 +32,8 @@ export function LohnabrechnungNachtragenDialog({ mitarbeiter, vorgabe, zeitraumF
     const { drueber } = useDateiAblage({ aktiv: true, gesperrt: n.sendet, onDatei: n.pdf.waehleDatei });
 
     return (
-        <LohnabrechnungDialogRahmen
+        <PdfDialogRahmen
+            speichernText="Lohnabrechnung speichern"
             titel="Lohnabrechnung nachtragen"
             beschreibung="Bruttolohn von der Lohnabrechnung eintragen. Legen Sie die PDF rechts ab, schlägt die KI Seiten und Bruttolohn vor."
             sendet={n.sendet}
@@ -54,7 +55,8 @@ export function LohnabrechnungNachtragenDialog({ mitarbeiter, vorgabe, zeitraumF
                 </>
             )}
             pdfSpalte={
-                <LohnPdfSpalte
+                <PdfSpalte
+                    {...LOHN_PDF_SPALTE}
                     quelle={n.pdf.datei}
                     dateiname={n.pdf.datei?.name ?? null}
                     sprungSeite={n.pdf.sprungSeite}

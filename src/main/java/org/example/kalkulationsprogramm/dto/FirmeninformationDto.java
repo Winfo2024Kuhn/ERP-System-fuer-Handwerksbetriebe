@@ -43,6 +43,9 @@ public class FirmeninformationDto {
     private String gewerkName;
     private String bgName;
     private BigDecimal bgSatzVorschlag;   // Default vom Gewerk
-    private BigDecimal bgSatzOverride;    // Manuelle Ueberschreibung aus dem Beitragsbescheid
-    private BigDecimal bgSatzEffektiv;    // override > vorschlag (was die Berechnung tatsaechlich nutzt)
+    /**
+     * Eigener Satz der Firma. Gilt nur, solange kein BG-Beitragsbescheid eingetragen ist; welcher Satz
+     * tatsächlich rechnet, liefert {@code GET /api/firma/bg-satz}.
+     */
+    private BigDecimal bgSatzOverride;
 }

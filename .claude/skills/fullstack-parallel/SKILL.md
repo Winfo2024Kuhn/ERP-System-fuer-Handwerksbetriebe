@@ -72,6 +72,12 @@ zwischen beiden Hälften:
 - Methode + Pfad, Query-/Body-Parameter mit Typen und Pflichtfeldern
 - Antwort-JSON Feld für Feld (Namen exakt, `null`-Fälle)
 - Bei Listen: `page`/`size`, Standard- und Höchstgröße, Sortierung, `gesamt` bzw. `hatMehr`
+- **Seiten als Standard (Nutzervorgabe 07.12.2026, Datenbank schonen):** Jede Liste, in der
+  sich über die Jahre Einträge sammeln (auch „nur eine Zeile je Jahr“, Fassungen, Verläufe,
+  Belege), bekommt Seiten, so gut es geht. Gebildet, sortiert und geschnitten wird in der
+  Datenbank, nie alles laden und im Speicher oder im Browser schneiden. Ohne Seiten nur, wo
+  die Menge fachlich fest begrenzt ist (z. B. zwölf Monate, feste Auswahllisten); das steht dann
+  begründet im Vertrag.
 - Statuscodes: 200, 400 (mit `{message}` in Handwerker-Sprache), 401, 403, 404
 - Welche alten Endpoints bleiben (die das Frontend weiter nutzt)
 

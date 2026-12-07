@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import org.example.kalkulationsprogramm.domain.Lohnabrechnung;
 import org.example.kalkulationsprogramm.domain.LohnabrechnungFassung;
 import org.example.kalkulationsprogramm.dto.LohnabrechnungFassungDto;
@@ -28,7 +29,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class LohnabrechnungFassungen {
 
-    static final int MAX_BENUTZER = 200;
     private static final String NICHT_GEFUNDEN = "Lohnabrechnung nicht gefunden.";
 
     private final LohnabrechnungFassungRepository fassungRepository;
@@ -50,7 +50,7 @@ public class LohnabrechnungFassungen {
         fassung.setBruttolohn(abrechnung.getBruttolohn());
         fassung.setNettolohn(abrechnung.getNettolohn());
         fassung.setErsetztAm(LocalDateTime.now(clock));
-        fassung.setErsetztVon(benutzer(ersetztVon));
+        fassung.setErsetztVon(FrontendUserPrincipal.bereinigterName(ersetztVon));
         return fassungRepository.save(fassung);
     }
 
@@ -83,12 +83,4 @@ public class LohnabrechnungFassungen {
                 hatPdf ? "/api/lohnabrechnungen/fassungen/" + f.getId() + "/download" : null);
     }
 
-    private static String benutzer(String name) {
-        if (name == null || name.isBlank()) {
-            return null;
-        }
-        String ohneSteuerzeichen = name.replaceAll("\\p{Cntrl}", " ").strip();
-        return ohneSteuerzeichen.length() > MAX_BENUTZER ? ohneSteuerzeichen.substring(0, MAX_BENUTZER)
-                : ohneSteuerzeichen;
-    }
 }

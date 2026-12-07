@@ -97,6 +97,8 @@ class VerrechnungslohnServiceTest {
     private BwaGemeinkostenQuelle bwaQuelle;
     private StundensatzEinstellungenService einstellungen;
 
+    private org.example.kalkulationsprogramm.repository.BgBeitragsbescheidRepository bgBescheidRepository;
+
     private VerrechnungslohnService service;
 
     /** Gespeicherte Einstellungen des Jahres: interne Quote in Prozent, sonst Standardwerte. */
@@ -116,6 +118,7 @@ class VerrechnungslohnServiceTest {
         feiertagService = mock(FeiertagService.class);
         svSatzRepository = mock(SvSatzRepository.class);
         firmeninformationRepository = mock(FirmeninformationRepository.class);
+        bgBescheidRepository = mock(org.example.kalkulationsprogramm.repository.BgBeitragsbescheidRepository.class);
         anteilRepository = mock(LieferantDokumentProjektAnteilRepository.class);
         arbeitsgangRepository = mock(ArbeitsgangRepository.class);
         stundensatzRepository = mock(ArbeitsgangStundensatzRepository.class);
@@ -136,7 +139,8 @@ class VerrechnungslohnServiceTest {
                 new MitarbeiterJahrLader(mitarbeiterRepository, zeitkontoVersionRepository, phaseRepository),
                 new VerrechnungslohnLohnBlock(stundenlohnRepository, lohnabrechnungRepository,
                         new org.example.kalkulationsprogramm.service.lohn.LohnnebenkostenSaetzeLader(svSatzRepository,
-                                firmeninformationRepository),
+                                new org.example.kalkulationsprogramm.service.bgbescheid.BgSatzRegelLader(
+                                        bgBescheidRepository, firmeninformationRepository)),
                         new org.example.kalkulationsprogramm.service.lohn.MitarbeiterMonatslohn(
                                 mock(org.example.kalkulationsprogramm.service.lohn.MinijobGrenzeService.class),
                                 java.time.Clock.systemDefaultZone())),
@@ -340,6 +344,35 @@ class VerrechnungslohnServiceTest {
 
         // 10.000 × 3.5% = 350 (Override schlaegt Gewerk)
         assertThat(dto.getLohnzeilen().get(0).getBgBeitrag()).isEqualByComparingTo("350.00");
+        assertThat(dto.getBgSatz().quelle())
+                .isEqualTo(org.example.kalkulationsprogramm.dto.bgbescheid.BgSatzQuelle.EIGENER_SATZ);
+        assertThat(dto.getBgSatz().prozent()).isEqualByComparingTo("3.50");
+    }
+
+    @Test
+    void bgSatzKommtAusDemBescheidDesVorjahresVorEigenemSatz() {
+        Firmeninformation firma = new Firmeninformation();
+        firma.setBgSatzOverride(new BigDecimal("3.50"));
+        when(firmeninformationRepository.findById(1L)).thenReturn(Optional.of(firma));
+        when(bgBescheidRepository.alleWerte()).thenReturn(List.of(
+                new org.example.kalkulationsprogramm.repository.BgBescheidWerte(2023,
+                        new BigDecimal("200.00"), new BigDecimal("10000.00"))));
+
+        Mitarbeiter ma = mitarbeiter(6L, "Lisa", "Mustermann");
+        ma.setBeschaeftigungsart(Beschaeftigungsart.REGULAER);
+        when(mitarbeiterRepository.findByAktivTrue()).thenReturn(List.of(ma));
+        when(lohnabrechnungRepository.sumBruttolohnByMitarbeiterIdAndJahr(6L, 2024))
+                .thenReturn(new BigDecimal("10000.00"));
+        when(lohnabrechnungRepository.countByMitarbeiterIdAndJahr(6L, 2024)).thenReturn(12L);
+
+        VerrechnungslohnErgebnisDto dto = service.berechne(2024);
+
+        // Bescheid 2023: 200 / 10.000 = 2 % → 10.000 × 2 % = 200
+        assertThat(dto.getLohnzeilen().get(0).getBgBeitrag()).isEqualByComparingTo("200.00");
+        assertThat(dto.getBgSatz().quelle())
+                .isEqualTo(org.example.kalkulationsprogramm.dto.bgbescheid.BgSatzQuelle.BESCHEID);
+        assertThat(dto.getBgSatz().bescheidJahr()).isEqualTo(2023);
+        assertThat(dto.getBgSatz().prozent()).isEqualByComparingTo("2.0000");
     }
 
     // ==================== uebernehmen() ====================

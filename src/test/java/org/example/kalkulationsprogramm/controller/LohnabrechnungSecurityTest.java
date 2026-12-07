@@ -7,6 +7,7 @@ import org.example.kalkulationsprogramm.config.MobilePrincipal;
 import org.example.kalkulationsprogramm.config.SecurityConfig;
 import org.example.kalkulationsprogramm.domain.FrontendUserRole;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
+import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
 import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
 import org.example.kalkulationsprogramm.service.LohnabrechnungService;
@@ -27,6 +28,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -37,12 +39,14 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -98,8 +102,8 @@ class LohnabrechnungSecurityTest {
     private static List<RequestBuilder> alleEndpunkte(RequestPostProcessor anmeldung) {
         return List.of(
                 get("/api/lohnabrechnungen/mitarbeiter/1").with(anmeldung),
-                get("/api/lohnabrechnungen/jahr/2026").with(anmeldung),
-                get("/api/lohnabrechnungen/steuerberater/1/jahr/2026").with(anmeldung),
+                get("/api/lohnabrechnungen/suche").param("jahr", "2026").param("monat", "3")
+                        .param("steuerberaterId", "1").with(anmeldung),
                 get("/api/lohnabrechnungen/jahre").with(anmeldung),
                 get("/api/lohnabrechnungen/1").with(anmeldung),
                 get("/api/lohnabrechnungen/1/download").with(anmeldung),
@@ -173,7 +177,38 @@ class LohnabrechnungSecurityTest {
     @WithMockUser(roles = "ADMIN")
     void adminDarf() throws Exception {
         mvc.perform(get("/api/lohnabrechnungen/jahre")).andExpect(status().isOk());
-        mvc.perform(get("/api/lohnabrechnungen/jahr/2026")).andExpect(status().isOk());
+        mvc.perform(get("/api/lohnabrechnungen/suche").param("jahr", "2026").param("monat", "3"))
+                .andExpect(status().isOk());
+        verify(service).suche(2026, 3, null, 0, 25);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void sucheLehntFalscheEingabenMit400Ab() throws Exception {
+        mvc.perform(get("/api/lohnabrechnungen/suche")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/lohnabrechnungen/suche").param("jahr", "'; DROP TABLE x; --"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/lohnabrechnungen/suche").param("jahr", "2026").param("monat", "abc"))
+                .andExpect(status().isBadRequest());
+        when(service.suche(eq(2026), eq(13), any(), anyInt(), anyInt())).thenThrow(
+                new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bitte einen Monat zwischen 1 und 12 angeben."));
+        mvc.perform(get("/api/lohnabrechnungen/suche").param("jahr", "2026").param("monat", "13"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Bitte einen Monat zwischen 1 und 12 angeben."));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void sucheReichtSteuerberaterUndSeiteUnveraendertDurch() throws Exception {
+        when(service.suche(anyInt(), any(), any(), anyInt(), anyInt())).thenReturn(new Seite<>(List.of(), 0, 0, 100));
+        mvc.perform(get("/api/lohnabrechnungen/suche").param("jahr", "2026")
+                .param("steuerberaterId", String.valueOf(Long.MAX_VALUE)).param("groesse", "100000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.eintraege").isEmpty())
+                .andExpect(jsonPath("$.seitenGroesse").value(100));
+        verify(service).suche(2026, null, Long.MAX_VALUE, 0, 100000);
+        mvc.perform(get("/api/lohnabrechnungen/suche").param("jahr", "2026").param("steuerberaterId", "-1"))
+                .andExpect(status().isOk());
     }
 
     @Test

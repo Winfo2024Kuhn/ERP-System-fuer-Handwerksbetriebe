@@ -14,8 +14,9 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Gemeinsamer KI-Aufruf für „Lohnabrechnungen auslesen“ ({@link KiFunktion#LOHN_AUSLESEN}) – für den
- * Vorschlag einer Person ({@link LohnabrechnungVorschlag}) und den einer ganzen Sammel-PDF
- * ({@link LohnSammelVorschlag}).
+ * Vorschlag einer Person ({@link LohnabrechnungVorschlag}), den einer ganzen Sammel-PDF
+ * ({@link LohnSammelVorschlag}) und den eines BG-Beitragsbescheids ({@code BgBescheidVorschlag}, mit
+ * eigenen {@link Hinweise}n).
  *
  * <p>Gibt nie einen Fehler weiter, sondern eine {@link Antwort} mit Hinweis: KI aus, PDF zu groß für
  * die KI (ab {@value #MAX_KI_GROESSE} Bytes geht sie gar nicht erst raus – als Base64 läge sie über der
@@ -28,6 +29,17 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class LohnKiAuslesen {
 
+    /**
+     * Sätze für den Nutzer, wenn die KI nicht hilft – je Dokumentart, damit sie sagen, was selbst
+     * einzutragen ist.
+     *
+     * @param ohneKi   keine KI eingerichtet bzw. gerade aus
+     * @param kiFehler Anbieterfehler, Zeitüberschreitung oder unbrauchbare Antwort
+     * @param zuGross  PDF ab {@value #MAX_KI_GROESSE} Bytes
+     */
+    public record Hinweise(String ohneKi, String kiFehler, String zuGross) {
+    }
+
     /** 14 MB: größere PDFs gehen nicht an die KI. */
     static final int MAX_KI_GROESSE = 14 * 1024 * 1024;
 
@@ -37,6 +49,9 @@ public class LohnKiAuslesen {
             "Die KI konnte die PDF gerade nicht auslesen. Bitte Seiten und Bruttolohn selbst eintragen.";
     static final String ZU_GROSS_FUER_KI =
             "Die PDF ist zu groß zum Auslesen durch die KI. Bitte Seiten und Bruttolohn selbst eintragen.";
+
+    /** Hinweise für Lohnabrechnungen. */
+    static final Hinweise LOHN = new Hinweise(OHNE_KI, KI_FEHLER, ZU_GROSS_FUER_KI);
 
     private final KiDienst kiDienst;
     private final ObjectMapper objectMapper;
@@ -48,7 +63,7 @@ public class LohnKiAuslesen {
      * @param json         das JSON-Objekt der KI; {@code null}, wenn es einen Hinweis gibt
      * @param hinweis      Satz für den Nutzer oder {@code null}
      */
-    record Antwort(boolean kiVerfuegbar, JsonNode json, String hinweis) {
+    public record Antwort(boolean kiVerfuegbar, JsonNode json, String hinweis) {
     }
 
     /**
@@ -56,11 +71,16 @@ public class LohnKiAuslesen {
      * Ohne Transaktion aufrufen, damit während des KI-Aufrufs keine Datenbankverbindung belegt ist.
      */
     Antwort frage(byte[] pdf, String anweisung, String text) {
+        return frage(pdf, anweisung, text, LOHN);
+    }
+
+    /** Wie {@link #frage(byte[], String, String)}, mit eigenen Hinweisen für andere Dokumente. */
+    public Antwort frage(byte[] pdf, String anweisung, String text, Hinweise hinweise) {
         if (!kiDienst.verfuegbar(KiFunktion.LOHN_AUSLESEN)) {
-            return new Antwort(false, null, OHNE_KI);
+            return new Antwort(false, null, hinweise.ohneKi());
         }
         if (pdf.length >= MAX_KI_GROESSE) {
-            return new Antwort(true, null, ZU_GROSS_FUER_KI);
+            return new Antwort(true, null, hinweise.zuGross());
         }
         try {
             KiAnfrage anfrage = KiAnfrage.mitAnweisung(anweisung)
@@ -71,10 +91,10 @@ public class LohnKiAuslesen {
             JsonNode json = jsonObjekt(kiDienst.sende(KiFunktion.LOHN_AUSLESEN, anfrage).text());
             return new Antwort(true, json, null);
         } catch (KiNichtVerfuegbar e) {
-            return new Antwort(false, null, OHNE_KI);
+            return new Antwort(false, null, hinweise.ohneKi());
         } catch (RuntimeException e) {
-            log.warn("[Lohnabrechnung] KI-Auslesen fehlgeschlagen ({})", e.getClass().getSimpleName());
-            return new Antwort(true, null, KI_FEHLER);
+            log.warn("[KI-Auslesen] fehlgeschlagen ({})", e.getClass().getSimpleName());
+            return new Antwort(true, null, hinweise.kiFehler());
         }
     }
 

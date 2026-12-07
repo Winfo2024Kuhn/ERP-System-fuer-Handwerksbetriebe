@@ -91,6 +91,8 @@ test('Systemeingaben Task9: Firmenfarbe und ganze Mahntage', async ({ page }, te
             if (route.request().method() === 'PUT') { saves.push(route.request().postDataJSON()); return json(route, saves.at(-1)); }
             return json(route, firma);
         }
+        if (path === '/api/firma/bg-satz') return json(route, { prozent: 0, quelle: 'KEINER', bescheidJahr: null, gewerkName: null });
+        if (path === '/api/firma/bg-beitraege') return json(route, { eintraege: [], gesamt: 0, seite: 0, seitenGroesse: 10 });
         return json(route, []);
     });
     await page.goto('/firma');
@@ -107,7 +109,7 @@ test('Systemeingaben Task9: Firmenfarbe und ganze Mahntage', async ({ page }, te
     await page.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect.poll(() => saves.length).toBe(1); expect(saves[0]).toMatchObject({ tageBisZahlungserinnerung: 8, firmenfarbe: '#e11d48' });
     await page.getByRole('button', { name: /Unfallversicherung/ }).click();
-    const percent = page.getByRole('textbox', { name: 'Tatsächlicher BG-Satz (aus Bescheid)' });
+    const percent = page.getByRole('textbox', { name: 'Eigener Satz, solange kein Bescheid vorliegt' });
     await percent.click(); await expect(percent).toHaveValue(''); await percent.fill('8,5');
     await expect(page.locator('input[type="number"],input[type="color"],select')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath('unfallversicherung.png') });

@@ -20,6 +20,7 @@ import org.example.kalkulationsprogramm.dto.Projekt.MonatsumsatzDto;
 import org.example.kalkulationsprogramm.dto.Projekt.UmsatzStatistikDto;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.repository.LohnsummeJeMonat;
+import org.example.kalkulationsprogramm.dto.bgbescheid.BgSatzHerkunft;
 import org.example.kalkulationsprogramm.service.lohn.LohnnebenkostenSaetze;
 import org.example.kalkulationsprogramm.service.lohn.SvSaetze;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,7 +43,7 @@ class ErfolgsanalyseMonateTest {
         when(luecken.fuer(anyInt(), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new FehlendeLohnabrechnungen.Ergebnis(List.of(), false));
         when(lohnkosten.fuerJahr(anyInt())).thenAnswer(inv -> LohnkostenJahr.aus(inv.getArgument(0), List.of(),
-                ohneNebenkosten()));
+                ohneNebenkosten(), null));
     }
 
     private UmsatzStatistikDto fuelle(int jahr, Integer monat, List<ProjektGeschaeftsdokument> rechnungen,
@@ -58,7 +59,7 @@ class ErfolgsanalyseMonateTest {
     }
 
     private static LohnnebenkostenSaetze ohneNebenkosten() {
-        return new LohnnebenkostenSaetze(SvSaetze.leer(), BigDecimal.ZERO);
+        return new LohnnebenkostenSaetze(SvSaetze.leer(), BgSatzHerkunft.keiner());
     }
 
     private static ProjektGeschaeftsdokument ausgangsrechnung(int jahr, int monat, String brutto) {
@@ -83,7 +84,7 @@ class ErfolgsanalyseMonateTest {
     }
 
     private void loehneImJahr(int jahr, LohnsummeJeMonat... zeilen) {
-        when(lohnkosten.fuerJahr(jahr)).thenReturn(LohnkostenJahr.aus(jahr, List.of(zeilen), ohneNebenkosten()));
+        when(lohnkosten.fuerJahr(jahr)).thenReturn(LohnkostenJahr.aus(jahr, List.of(zeilen), ohneNebenkosten(), null));
     }
 
     private static LohnsummeJeMonat lohn(int monat, String brutto) {
