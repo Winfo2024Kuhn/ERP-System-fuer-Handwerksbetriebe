@@ -183,7 +183,8 @@ describe('useSteuerberaterKontakte', () => {
 describe('useSteuerberaterUnterlagen', () => {
     it('lädt Listen erst, wenn der Reiter sichtbar ist, und beachtet den Filter', async () => {
         const jahr = new Date().getFullYear();
-        const fetchMock = vi.fn().mockResolvedValue(antwort([]));
+        const fetchMock = vi.fn().mockImplementation((url: string) => Promise.resolve(
+            antwort(url.startsWith('/api/lohnabrechnungen') ? { eintraege: [], gesamt: 0, seite: 0, seitenGroesse: 25 } : [])));
         vi.stubGlobal('fetch', fetchMock);
         const { result, rerender } = renderHook(
             ({ sichtbar, unterreiter }: { sichtbar: boolean; unterreiter: SteuerberaterUnterreiter }) => useSteuerberaterUnterlagen(sichtbar, unterreiter),
@@ -192,9 +193,11 @@ describe('useSteuerberaterUnterlagen', () => {
         expect(fetchMock).not.toHaveBeenCalled();
 
         rerender({ sichtbar: true, unterreiter: 'lohnabrechnungen' });
-        await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`/api/lohnabrechnungen/jahr/${jahr}`, expect.anything()));
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`/api/lohnabrechnungen/suche?jahr=${jahr}&seite=0&groesse=25`, expect.anything()));
         act(() => result.current.setSteuerberaterFilter('3'));
-        await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`/api/lohnabrechnungen/steuerberater/3/jahr/${jahr}`, expect.anything()));
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`/api/lohnabrechnungen/suche?jahr=${jahr}&steuerberaterId=3&seite=0&groesse=25`, expect.anything()));
+        act(() => result.current.setMonat('5'));
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`/api/lohnabrechnungen/suche?jahr=${jahr}&monat=5&steuerberaterId=3&seite=0&groesse=25`, expect.anything()));
 
         rerender({ sichtbar: true, unterreiter: 'bwa' });
         await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`/api/bwa/jahr/${jahr}`, expect.anything()));
@@ -232,15 +235,41 @@ describe('useSteuerberaterUnterlagen', () => {
 
     it('verwirft auch bei Lohnabrechnungen die späte Antwort des alten Filters', async () => {
         const jahr = new Date().getFullYear();
+        const alle = `/api/lohnabrechnungen/suche?jahr=${jahr}&seite=0&groesse=25`;
+        const gefiltert = `/api/lohnabrechnungen/suche?jahr=${jahr}&steuerberaterId=3&seite=0&groesse=25`;
         const offen = new Map<string, (r: Response) => void>();
         vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => new Promise<Response>(resolve => { offen.set(url, resolve); })));
         const { result } = renderHook(() => useSteuerberaterUnterlagen(true, 'lohnabrechnungen'), { wrapper });
-        await waitFor(() => expect(offen.has(`/api/lohnabrechnungen/jahr/${jahr}`)).toBe(true));
+        await waitFor(() => expect(offen.has(alle)).toBe(true));
         act(() => result.current.setSteuerberaterFilter('3'));
-        await waitFor(() => expect(offen.has(`/api/lohnabrechnungen/steuerberater/3/jahr/${jahr}`)).toBe(true));
+        await waitFor(() => expect(offen.has(gefiltert)).toBe(true));
 
-        await act(async () => { offen.get(`/api/lohnabrechnungen/steuerberater/3/jahr/${jahr}`)?.(antwort([{ id: 7 }])); });
-        await act(async () => { offen.get(`/api/lohnabrechnungen/jahr/${jahr}`)?.(antwort([{ id: 6 }, { id: 7 }])); });
+        await act(async () => { offen.get(gefiltert)?.(antwort({ eintraege: [{ id: 7 }], gesamt: 1 })); });
+        await act(async () => { offen.get(alle)?.(antwort({ eintraege: [{ id: 6 }, { id: 7 }], gesamt: 2 })); });
         expect(result.current.lohnabrechnungen).toEqual([{ id: 7 }]);
+        expect(result.current.lohnGesamt).toBe(1);
+        expect(result.current.lohnLaedt).toBe(false);
+    });
+
+    it('meldet beim Laden und nach einem Fehler den Zustand der Lohnliste', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(antwort({ message: 'Server weg' }, false)));
+        const { result } = renderHook(() => useSteuerberaterUnterlagen(true, 'lohnabrechnungen'), { wrapper });
+        expect(result.current.lohnLaedt).toBe(true);
+        await waitFor(() => expect(result.current.lohnFehler).toBe(true));
+        expect(result.current.lohnLaedt).toBe(false);
+    });
+
+    it('blättert seitenweise und springt bei einem neuen Filter auf die erste Seite', async () => {
+        const jahr = new Date().getFullYear();
+        const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(antwort({ eintraege: [], gesamt: 60 })));
+        vi.stubGlobal('fetch', fetchMock);
+        const { result } = renderHook(() => useSteuerberaterUnterlagen(true, 'lohnabrechnungen'), { wrapper });
+        await waitFor(() => expect(result.current.lohnGesamt).toBe(60));
+
+        act(() => result.current.setLohnSeite(2));
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`/api/lohnabrechnungen/suche?jahr=${jahr}&seite=2&groesse=25`, expect.anything()));
+        act(() => result.current.setMonat('3'));
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`/api/lohnabrechnungen/suche?jahr=${jahr}&monat=3&seite=0&groesse=25`, expect.anything()));
+        expect(result.current.lohnSeite).toBe(0);
     });
 });

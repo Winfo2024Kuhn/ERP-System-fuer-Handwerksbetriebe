@@ -35,7 +35,6 @@ export interface Firmeninformation {
     bgName?: string | null;
     bgSatzVorschlag?: number | null;
     bgSatzOverride?: number | null;
-    bgSatzEffektiv?: number | null;
 }
 
 /** Zahlenfelder, die im Formular als Text (Dezimalkomma) bearbeitet werden. */

@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.controller;
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import org.example.kalkulationsprogramm.dto.LohnabrechnungDto;
+import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.dto.LohnabrechnungFassungDto;
 import org.example.kalkulationsprogramm.dto.LohnabrechnungVorschlagDto;
 import org.example.kalkulationsprogramm.service.LohnabrechnungService;
@@ -14,9 +15,6 @@ import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungFassungen;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungNachtrag;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungVorschlag;
 import org.springframework.core.io.Resource;
-import org.springframework.core.io.UrlResource;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -24,9 +22,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
-import java.net.MalformedURLException;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 
@@ -109,7 +105,8 @@ public class LohnabrechnungController {
             @RequestPart(name = "datei", required = false) MultipartFile datei,
             @RequestParam(required = false) String seiten,
             Authentication authentication) {
-        return lohnabrechnungBearbeiten.bearbeiten(id, bruttolohn, datei, seiten, bearbeiter(authentication));
+        return lohnabrechnungBearbeiten.bearbeiten(id, bruttolohn, datei, seiten,
+                FrontendUserPrincipal.anzeigenameAus(authentication));
     }
 
     /** Frühere Fassungen einer Lohnabrechnung, die neueste zuerst. 404 bei unbekannter Abrechnung. */
@@ -124,14 +121,6 @@ public class LohnabrechnungController {
         return pdfAntwort(lohnabrechnungFassungen.pdf(fassungId));
     }
 
-    /** Anzeigename des angemeldeten PC-Benutzers, sonst sein Login-Name; für „geändert von“. */
-    private static String bearbeiter(Authentication authentication) {
-        FrontendUserPrincipal benutzer = FrontendUserPrincipal.aus(authentication);
-        if (benutzer != null && benutzer.getDisplayName() != null && !benutzer.getDisplayName().isBlank()) {
-            return benutzer.getDisplayName();
-        }
-        return authentication != null ? authentication.getName() : null;
-    }
 
     /** Vermerk „Kein Lohn in diesem Monat“ setzen (idempotent). */
     @PutMapping("/kein-lohn")
@@ -157,20 +146,16 @@ public class LohnabrechnungController {
     }
 
     /**
-     * Findet alle Lohnabrechnungen eines Jahres.
+     * Liste „Lohnabrechnungen im System“: Jahr, optional Monat und Steuerberater, seitenweise
+     * ({@code seite} ab 0, {@code groesse} Standard 25, höchstens 100).
      */
-    @GetMapping("/jahr/{jahr}")
-    public ResponseEntity<List<LohnabrechnungDto>> getByJahr(@PathVariable Integer jahr) {
-        return ResponseEntity.ok(lohnabrechnungService.findByJahr(jahr));
-    }
-
-    /**
-     * Findet alle Lohnabrechnungen eines Steuerberaters in einem Jahr.
-     */
-    @GetMapping("/steuerberater/{steuerberaterId}/jahr/{jahr}")
-    public ResponseEntity<List<LohnabrechnungDto>> getBySteuerberaterAndJahr(
-            @PathVariable Long steuerberaterId, @PathVariable Integer jahr) {
-        return ResponseEntity.ok(lohnabrechnungService.findBySteuerberaterAndJahr(steuerberaterId, jahr));
+    @GetMapping("/suche")
+    public ResponseEntity<Seite<LohnabrechnungDto>> suche(@RequestParam int jahr,
+            @RequestParam(required = false) Integer monat,
+            @RequestParam(required = false) Long steuerberaterId,
+            @RequestParam(defaultValue = "0") int seite,
+            @RequestParam(defaultValue = "25") int groesse) {
+        return ResponseEntity.ok(lohnabrechnungService.suche(jahr, monat, steuerberaterId, seite, groesse));
     }
 
     /**
@@ -201,23 +186,10 @@ public class LohnabrechnungController {
         return pdfAntwort(lohnabrechnungService.findPdf(id));
     }
 
-    /** PDF inline mit Dateinamen (RFC 6266, auch mit Umlauten); 404 ohne Datei. */
+    /** PDF inline mit Dateinamen (RFC 6266, auch mit Umlauten), ohne Zwischenspeicher; 404 ohne Datei. */
     private static ResponseEntity<Resource> pdfAntwort(Optional<PdfDatei> pdf) {
-        if (pdf.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-        try {
-            Resource resource = new UrlResource(pdf.get().pfad().toUri());
-            ContentDisposition inline = ContentDisposition.inline()
-                    .filename(pdf.get().anzeigeName(), StandardCharsets.UTF_8)
-                    .build();
-            return ResponseEntity.ok()
-                    .contentType(MediaType.APPLICATION_PDF)
-                    .header(HttpHeaders.CONTENT_DISPOSITION, inline.toString())
-                    .body(resource);
-        } catch (MalformedURLException e) {
-            return ResponseEntity.internalServerError().build();
-        }
+        return pdf.map(p -> PdfInlineAntwort.aus(p.pfad(), p.anzeigeName()))
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     /**

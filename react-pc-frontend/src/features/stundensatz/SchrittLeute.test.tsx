@@ -45,4 +45,17 @@ describe('SchrittLeute', () => {
         expect(screen.getByRole('link', { name: /Beheben: Stunden pro Woche angeben/ }))
             .toHaveAttribute('href', '/mitarbeiter?mitarbeiterId=4&feld=produktive-stunden');
     });
+
+    it('nennt den BG-Satz mit Herkunft und verlinkt zur Unfallversicherung', () => {
+        render(<MemoryRouter><SchrittLeute ergebnis={testErgebnis({
+            bgSatz: { prozent: 2.14, quelle: 'BESCHEID', bescheidJahr: 2025, gewerkName: null },
+        })} /></MemoryRouter>);
+        expect(screen.getByText(/^BG-Satz 2,14\s%/)).toHaveTextContent('aus Ihrem Bescheid für 2025');
+        expect(screen.getByRole('link', { name: 'BG-Satz ändern' })).toHaveAttribute('href', '/firma?reiter=unfallversicherung');
+    });
+
+    it('zeigt ohne BG-Satz-Angabe keine Zeile', () => {
+        render(<MemoryRouter><SchrittLeute ergebnis={testErgebnis({ bgSatz: null })} /></MemoryRouter>);
+        expect(screen.queryByText(/BG-Satz/)).toBeNull();
+    });
 });

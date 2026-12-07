@@ -1510,8 +1510,7 @@ Alle Endpunkte nur für Admins und die Geschäftsführung (Lohndaten; sonst 401 
 | `PUT` | `/kein-lohn` | Vermerk „Kein Lohn in diesem Monat“ setzen, JSON `{mitarbeiterId, jahr, monat}`. 204, idempotent; 400 bei ungültigem Monat/Jahr oder künftigem Monat (laufender erlaubt), 404 bei unbekanntem Mitarbeiter |
 | `DELETE` | `/kein-lohn?mitarbeiterId=&jahr=&monat=` | Vermerk entfernen. 204, idempotent |
 | `GET` | `/mitarbeiter/{mitarbeiterId}` | Lohnabrechnungen eines Mitarbeiters |
-| `GET` | `/jahr/{jahr}` | Lohnabrechnungen eines Jahres |
-| `GET` | `/steuerberater/{steuerberaterId}/jahr/{jahr}` | Lohnabrechnungen eines Steuerberaters im Jahr |
+| `GET` | `/suche` | Liste „Lohnabrechnungen im System“ (Firma → Steuerberater), seitenweise: `jahr` Pflicht, `monat` (1 … 12) und `steuerberaterId` optional, `seite` ab 0, `groesse` Standard 25, höchstens 100. Antwort `Seite<LohnabrechnungDto>` = `{eintraege, gesamt, seite, seitenGroesse}`, Monat absteigend, dann Nachname und Vorname. 400 bei falschem Monat. Ersetzt die früheren `/jahr/{jahr}` und `/steuerberater/{id}/jahr/{jahr}`. |
 | `GET` | `/jahre` | Verfügbare Jahre |
 | `GET` | `/{id}` | Einzelne Lohnabrechnung |
 | `GET` | `/{id}/download` | PDF herunterladen |
@@ -1873,6 +1872,28 @@ Bereich „Aktuelles“ der Firmen-Website; ganzer Pfad nur für Admins. Ganze B
 | `PUT` | `/steuerberater/{id}` | Steuerberater ändern *(nur Admin)* |
 | `DELETE` | `/steuerberater/{id}` | Steuerberater löschen *(nur Admin)* |
 
+`FirmeninformationDto` hat kein `bgSatzEffektiv` mehr: Welcher BG-Satz tatsächlich rechnet, liefert `GET /api/firma/bg-satz`. `bgSatzOverride` (eigener Satz) gilt nur, solange kein Bescheid eingetragen ist.
+
+### BgBescheidController (BG-Beitrag laut Bescheid)
+
+**Basis-URL:** `/api/firma` – alle Endpunkte *(nur Admin)* über die Zeile `/api/firma/**`. Firma → Firmeninformationen → Reiter „Unfallversicherung“.
+
+Regeln: höchstens ein Bescheid je Jahr; Satz eines Bescheids = Beitrag ÷ Lohnsumme × 100 (4 Stellen, HALF_UP). Satz für Jahr X (`BgSatzRegel`): Bescheid von X, sonst neuester Bescheid vor X, sonst ältester nach X, sonst eigener Satz der Firma, sonst Gewerk, sonst 0. Erfolgsanalyse: Mit Bescheid ist der BG-Anteil des Jahres genau der Beitrag laut Bescheid, verteilt nach dem Bruttolohn der Monate (Rest-Cent in den letzten Monat mit Brutto). Jede Änderung und jeder Korrekturbescheid sichert vorher den alten Stand als Fassung; nichts wird gelöscht.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/bg-beitraege?seite=0&groesse=10` | Jahre seitenweise, neueste zuerst, als Standard-`Seite` (`SeitenAnfrage`, `groesse` 1–30, `seite` < 0 → 0; hinter der letzten Seite leere `eintraege`, auch bei sehr großen Zahlen): `{eintraege: [{jahr, lohnsummeErp, hochgerechnetProzent, hochgerechnetBeitrag, bescheid}], gesamt, seite, seitenGroesse}`. Jahre = Lohnabrechnungen mit Brutto > 0 ∪ Bescheide ∪ Vorjahr ∪ laufendes Jahr (in der Datenbank vereinigt, sortiert, geschnitten). `hochgerechnetProzent` = Satz ohne den Bescheid des Jahres selbst |
+| `GET` | `/bg-satz` | BG-Satz, mit dem im laufenden Jahr gerechnet wird (Stundensatz-Rechner, Kalkulation): `{prozent, quelle, bescheidJahr, gewerkName}`; `quelle`: `BESCHEID`, `EIGENER_SATZ`, `GEWERK`, `KEINER` |
+| `GET` | `/bg-beitraege/{jahr}` | Genau ein Jahr, dieselbe Form wie ein Eintrag der Jahresliste (`{jahr, lohnsummeErp, hochgerechnetProzent, hochgerechnetBeitrag, bescheid}`) – für den Dialog bei Jahren außerhalb der geladenen Seite. Nur Abfragen für dieses Jahr. Ohne Lohnabrechnungen und ohne Bescheid trotzdem 200 mit `lohnsummeErp` 0 und `bescheid: null`. Jahr außerhalb 2000 … laufendes Jahr + 1 (auch kein Jahr) → 400 „Bitte ein Jahr zwischen 2000 und {X} angeben.“ |
+| `POST` | `/bg-bescheide` | Multipart `jahr`, `beitrag`, `lohnsumme` (Text, Dezimalpunkt), `datei` (PDF, Pflicht) → 201 `{id, jahr, beitrag, lohnsumme, satzProzent, pdfName, eingetragenAm, geaendertAm, geaendertVon, anzahlFassungen}` (`geaendertVon` = Anzeigename des angemeldeten Benutzers, sonst Login-Name). Hat das Jahr schon einen Bescheid: Korrekturbescheid (alter Stand wird Fassung). Tragen zwei Benutzer gleichzeitig dasselbe neue Jahr ein, bekommt der zweite 400 „Für {jahr} ist schon ein Bescheid eingetragen. Bitte dort korrigieren.“ |
+| `PUT` | `/bg-bescheide/{id}` | Multipart wie oben, `datei` optional (ohne bleibt die PDF). Alter Stand wird Fassung. Jahr schon belegt → 400 „Für {jahr} ist schon ein Bescheid eingetragen. Bitte dort korrigieren.“; 404 ohne Bescheid |
+| `GET` | `/bg-bescheide/{id}/pdf` | PDF inline, `Cache-Control: no-cache, private`; 404 ohne Bescheid oder Datei |
+| `GET` | `/bg-bescheide/{id}/fassungen?seite=0&groesse=10` | Frühere Stände, neueste zuerst (Standard-`Seite`, `groesse` 1–50 über `SeitenAnfrage`): `{eintraege: [{id, jahr, beitrag, lohnsumme, satzProzent, pdfName, ersetztAm, ersetztVon}], gesamt, seite, seitenGroesse}` (`ersetztVon` = wer diesen Stand ersetzt hat, `null` = unbekannt); 404 ohne Bescheid |
+| `GET` | `/bg-bescheide/fassungen/{fassungId}/pdf` | PDF einer Fassung inline; 404 ohne Fassung oder Datei |
+| `POST` | `/bg-bescheide/vorschlag` | Multipart `datei`: KI (`LOHN_AUSLESEN`) liest Jahr, Beitrag, Lohnsumme; speichert nichts, immer 200 `{kiVerfuegbar, jahr, beitrag, lohnsumme, hinweis}` (fehlende/unplausible Werte `null`); kaputte/Passwort-PDF → 400 |
+
+Fehler 400 `{message}`: „Bitte ein Jahr zwischen 2000 und {laufendes Jahr + 1} angeben.“, „Bitte den Beitrag laut Bescheid eintragen (größer als 0 €).“ (bis 9.999.999,99), „Bitte die Lohnsumme laut Bescheid eintragen (größer als 0 €).“ (bis 999.999.999,99), „Bitte den Bescheid als PDF anhängen.“, PDF-Meldungen wie bei Lohnabrechnungen (20 MB, Inhalt statt Endung, Passwort).
+
 ### SystemSettingsController
 
 **Basis-URL:** `/api/settings`
@@ -2077,6 +2098,7 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 35 | `EntityLastAccessedController` | `/api/last-accessed` | 2 | 1 |
 | 36 | `FaviconController` | `/favicon.ico` (ohne Klassen-Mapping) | 1 | 19 |
 | 37 | `FirmaController` | `/api/firma` | 17 | 18 |
+| 37a | `BgBescheidController` | `/api/firma` (`/bg-beitraege/**`, `/bg-satz`, `/bg-bescheide/**`) | 9 | 18 |
 | 38 | `FormularTemplateController` | `/api/formulare` (ohne Klassen-Mapping) | 17 | 5 |
 | 39 | `FreigabeInternalController` | `/api/internal/freigabe` | 5 | 20 |
 | 40 | `FrontendUserController` | `/api/frontend-users` | 3 | 1 |
@@ -2098,7 +2120,7 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 56 | `LieferantenController` | `/api/lieferanten` | 29 | 7 |
 | 57 | `LieferantReklamationController` | `/api/reklamationen` | 7 | 7 |
 | 58 | `LieferantWartungController` | `/api/admin/lieferanten` | 1 | 7 |
-| 59 | `LohnabrechnungController` | `/api/lohnabrechnungen` | 15 | 12 |
+| 59 | `LohnabrechnungController` | `/api/lohnabrechnungen` | 14 | 12 |
 | 59a | `LohnSammelController` | `/api/lohnabrechnungen/sammel` | 2 | 12 |
 | 60 | `LohnStammdatenController` | `/api/lohn-stammdaten` | 12 | 12 |
 | 61 | `MahnwesenController` | `/api/mahnwesen` | 1 | 5 |

@@ -69,6 +69,7 @@ public class VerrechnungslohnService {
 
         BigDecimal interneQuote = BigDecimal.valueOf(stand.interneQuoteProzent()).divide(HUNDERT, 4, RoundingMode.HALF_UP);
         VerrechnungslohnLohnBlock.LohnKontext lohnKontext = lohnBlock.kontext(jahr);
+        dto.setBgSatz(lohnKontext.saetze().bg());
         Set<LocalDate> feiertage = stundenBlock.feiertage(jahr);
         BigDecimal lohnsumme = BigDecimal.ZERO;
         BigDecimal stunden = BigDecimal.ZERO;

@@ -1,6 +1,8 @@
 package org.example.kalkulationsprogramm.repository;
 
 import org.example.kalkulationsprogramm.domain.Lohnabrechnung;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -20,15 +22,18 @@ public interface LohnabrechnungRepository extends JpaRepository<Lohnabrechnung, 
     List<Lohnabrechnung> findByMitarbeiterIdOrderByJahrDescMonatDesc(Long mitarbeiterId);
 
     /**
-     * Findet alle Lohnabrechnungen eines Jahres.
+     * Liste „Lohnabrechnungen im System“: ein Jahr, wahlweise nur ein Monat und/oder ein Steuerberater
+     * ({@code null} = alle). Monat absteigend, dann Name; seitenweise in der Datenbank.
      */
-    List<Lohnabrechnung> findByJahrOrderByMonatDescMitarbeiterNachnameAsc(Integer jahr);
-
-    /**
-     * Findet alle Lohnabrechnungen eines Steuerberaters in einem Jahr.
-     */
-    List<Lohnabrechnung> findBySteuerberaterIdAndJahrOrderByMonatDescMitarbeiterNachnameAsc(
-            Long steuerberaterId, Integer jahr);
+    @Query(value = "SELECT l FROM Lohnabrechnung l JOIN FETCH l.mitarbeiter m LEFT JOIN FETCH l.steuerberater s "
+            + "WHERE l.jahr = :jahr AND (:monat IS NULL OR l.monat = :monat) "
+            + "AND (:steuerberaterId IS NULL OR s.id = :steuerberaterId) "
+            + "ORDER BY l.monat DESC, m.nachname ASC, m.vorname ASC, l.id DESC",
+            countQuery = "SELECT COUNT(l) FROM Lohnabrechnung l LEFT JOIN l.steuerberater s "
+            + "WHERE l.jahr = :jahr AND (:monat IS NULL OR l.monat = :monat) "
+            + "AND (:steuerberaterId IS NULL OR s.id = :steuerberaterId)")
+    Page<Lohnabrechnung> suche(@Param("jahr") Integer jahr, @Param("monat") Integer monat,
+            @Param("steuerberaterId") Long steuerberaterId, Pageable seite);
 
     /**
      * Findet Lohnabrechnung für Mitarbeiter in einem bestimmten Monat/Jahr.
@@ -116,4 +121,12 @@ public interface LohnabrechnungRepository extends JpaRepository<Lohnabrechnung, 
             + "AND l.bruttolohn IS NOT NULL AND l.mitarbeiter.id IN :mitarbeiterIds")
     List<Long> mitarbeiterIdsMitBrutto(@Param("jahr") Integer jahr, @Param("monat") Integer monat,
             @Param("mitarbeiterIds") Collection<Long> mitarbeiterIds);
+
+    /**
+     * Summe Bruttolohn je Jahr für diese Jahre – eine Aggregat-Abfrage für eine ganze Seite der Übersicht
+     * „Unfallversicherung“. Jahre ohne Abrechnung fehlen im Ergebnis.
+     */
+    @Query("SELECT new org.example.kalkulationsprogramm.repository.LohnsummeJeJahr(l.jahr, SUM(l.bruttolohn)) "
+            + "FROM Lohnabrechnung l WHERE l.jahr IN :jahre AND l.bruttolohn IS NOT NULL GROUP BY l.jahr")
+    List<LohnsummeJeJahr> bruttoSummeJeJahr(@Param("jahre") List<Integer> jahre);
 }

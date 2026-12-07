@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.dto.Verrechnungslohn;
 import lombok.Getter;
 import lombok.Setter;
 import org.example.kalkulationsprogramm.domain.BwaLeseQuelle;
+import org.example.kalkulationsprogramm.dto.bgbescheid.BgSatzHerkunft;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -72,6 +73,12 @@ public class VerrechnungslohnErgebnisDto {
 
     private int jahr;
     private Modus modus;
+
+    /**
+     * BG-Satz, mit dem der BG-Beitrag dieses Jahres gerechnet wurde, samt Herkunft (Bescheid, eigener Satz,
+     * Gewerk, keiner) – Regel in {@code BgSatzRegel}.
+     */
+    private BgSatzHerkunft bgSatz;
 
     private List<MitarbeiterLohnZeile> lohnzeilen = new ArrayList<>();
     private List<MitarbeiterStundenZeile> stundenzeilen = new ArrayList<>();

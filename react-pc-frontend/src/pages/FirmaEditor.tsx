@@ -83,7 +83,7 @@ export default function FirmaEditor() {
                             gewerke={daten.gewerke}
                             aendern={aendern}
                             speichert={daten.speichert}
-                            onSpeichern={() => void daten.speichern()}
+                            onSpeichern={daten.speichern}
                         />
                     )}
                 </>

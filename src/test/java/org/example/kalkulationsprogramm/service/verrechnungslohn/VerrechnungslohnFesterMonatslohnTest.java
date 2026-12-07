@@ -65,7 +65,9 @@ class VerrechnungslohnFesterMonatslohnTest {
         FirmeninformationRepository firma = mock(FirmeninformationRepository.class);
         when(firma.findById(anyLong())).thenReturn(Optional.empty());
         lohnBlock = new VerrechnungslohnLohnBlock(mock(MitarbeiterStundenlohnRepository.class), lohnabrechnungen,
-                new org.example.kalkulationsprogramm.service.lohn.LohnnebenkostenSaetzeLader(svSaetze, firma),
+                new org.example.kalkulationsprogramm.service.lohn.LohnnebenkostenSaetzeLader(svSaetze,
+                        new org.example.kalkulationsprogramm.service.bgbescheid.BgSatzRegelLader(
+                                mock(org.example.kalkulationsprogramm.repository.BgBeitragsbescheidRepository.class), firma)),
                 new MitarbeiterMonatslohn(grenzen, Clock.systemDefaultZone()));
         kontext = lohnBlock.kontext(2026);
 

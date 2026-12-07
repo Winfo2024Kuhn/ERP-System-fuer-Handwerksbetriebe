@@ -3,6 +3,8 @@
  * Der Server rechnet alles; die Seite zeigt nur an und schickt Eingaben zurück.
  */
 
+import type { BgSatzInfo } from '../../lib/bgSatz';
+
 export type Modus = 'RUECKWIRKEND' | 'HOCHRECHNUNG';
 
 export type LohnQuelle =
@@ -154,6 +156,8 @@ export interface StundensatzErgebnis {
     /** Regel 13: aktuelle Sätze der Arbeitsgänge gegen den Vorschlag, zu niedrige zuerst (Server sortiert). */
     satzVergleich: SatzVergleichZeile[];
     anzahlZuNiedrig: number;
+    /** BG-Satz des gerechneten Jahres mit Herkunft (Bescheid, eigener Satz, Gewerk); fehlt bei älteren Servern. */
+    bgSatz?: BgSatzInfo | null;
 }
 
 /** Ein Arbeitsgang im Vergleich „aktueller Satz gegen Vorschlag“ (Regel 13). */

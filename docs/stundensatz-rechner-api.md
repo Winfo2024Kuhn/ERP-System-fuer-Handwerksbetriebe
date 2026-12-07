@@ -162,6 +162,11 @@ fehlt, 400 = Eingabe ungültig.
 {
   "jahr": 2026,
   "modus": "HOCHRECHNUNG",            // RUECKWIRKEND | HOCHRECHNUNG (wie bisher)
+  "bgSatz": { "prozent": 2.1402, "quelle": "BESCHEID", "bescheidJahr": 2025, "gewerkName": null },
+      // BG-Satz, mit dem bgBeitrag gerechnet wurde. quelle: BESCHEID | EIGENER_SATZ | GEWERK | KEINER.
+      // Regel (BgSatzRegel): Bescheid des Jahres, sonst neuester früherer, sonst ältester späterer
+      // Bescheid (Beitrag ÷ Lohnsumme × 100, 4 Stellen), sonst eigener Satz, sonst Gewerk, sonst 0.
+      // bescheidJahr nur bei BESCHEID, gewerkName nur bei GEWERK.
   "lohnzeilen": [ {
       "mitarbeiterId": 2, "name": "Max Mustermann", "istGeschaeftsfuehrer": false,
       "beschaeftigungsart": "REGULAER",

@@ -6,12 +6,15 @@ interface Props {
     onSpeichern: () => void;
     /** 'spinner': Drehsymbol statt Diskette; 'text': „Speichert …“ statt „Speichern“. */
     ladeAnzeige: 'spinner' | 'text';
+    /** 'outline', wenn auf dem Reiter eine andere Aktion die Hauptaktion ist (Unfallversicherung: „Bescheid eintragen“). */
+    variante?: 'default' | 'outline';
 }
 
 /** Speichern-Knopf der Firmendaten, rechtsbündig unter dem Formular. */
-export function FirmaSpeichernKnopf({ speichert, onSpeichern, ladeAnzeige }: Props) {
+export function FirmaSpeichernKnopf({ speichert, onSpeichern, ladeAnzeige, variante = 'default' }: Props) {
     return (
         <Button
+            variant={variante}
             onClick={onSpeichern}
             disabled={speichert}
         >

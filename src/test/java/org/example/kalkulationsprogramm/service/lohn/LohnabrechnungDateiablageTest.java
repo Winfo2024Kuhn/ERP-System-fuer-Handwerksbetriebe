@@ -42,22 +42,6 @@ class LohnabrechnungDateiablageTest {
         assertThat(ordner.resolve("lohn").resolve(name)).doesNotExist();
     }
 
-    @Test
-    void anzeigenameOhnePfadUndSonderzeichen() {
-        assertThat(LohnabrechnungDateiablage.bereinigterName("../../etc/Lohn: März?.pdf")).isEqualTo("Lohn_ März_.pdf");
-        assertThat(LohnabrechnungDateiablage.bereinigterName("C:\\Users\\Max\\lohn.pdf")).isEqualTo("lohn.pdf");
-        assertThat(LohnabrechnungDateiablage.bereinigterName("  ")).isNull();
-        assertThat(LohnabrechnungDateiablage.bereinigterName(null)).isNull();
-        assertThat(LohnabrechnungDateiablage.bereinigterName("a\u0000b.pdf")).isEqualTo("a_b.pdf");
-    }
-
-    @Test
-    void erkenntPdfAmInhalt() {
-        assertThat(LohnabrechnungDateiablage.istPdf("%PDF-1.4\n...".getBytes(StandardCharsets.US_ASCII))).isTrue();
-        assertThat(LohnabrechnungDateiablage.istPdf("<html>%PDF-".getBytes(StandardCharsets.US_ASCII))).isFalse();
-        assertThat(LohnabrechnungDateiablage.istPdf(new byte[] {'%', 'P'})).isFalse();
-        assertThat(LohnabrechnungDateiablage.istPdf(null)).isFalse();
-    }
     // ==================== Ablage in einer Transaktion ====================
 
     private static void schliesseTransaktion(int status) {

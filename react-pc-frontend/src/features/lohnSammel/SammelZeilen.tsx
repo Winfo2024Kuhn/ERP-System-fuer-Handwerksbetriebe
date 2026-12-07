@@ -7,7 +7,7 @@ import { Label } from '../../components/ui/label';
 import { Select } from '../../components/ui/select-custom';
 import { monatsName } from '../../lib/datum';
 import { cn } from '../../lib/utils';
-import { KiVorschlagMarke } from '../mitarbeiter/KiAnzeigen';
+import { KiVorschlagMarke } from '../../components/pdfDialog/KiAnzeigen';
 import type { SammelZeile, ZeilenPruefung } from './sammelZuordnung';
 import type { SammelZuordnen } from './useSammelZuordnen';
 

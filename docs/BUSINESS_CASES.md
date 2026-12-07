@@ -20,7 +20,7 @@ Handwerksbetriebe kämpfen mit dezentralen Papierprozessen, fehlender Projektkos
 
 ## 2. Erfolgsanalyse & Controlling-Dashboard
 
-**Was:** Kennzahlen je Geschäftsjahr oder Monat aus echtem Geld (Finanzen & Controlling › Auswertung › Erfolgsanalyse): Brutto, Netto, MwSt, Einkauf (Eingangsrechnungen), Löhne (laut Lohnabrechnung, mit Arbeitgeberanteil und BG-Beitrag), Ausgaben und Gewinn = bezahlte Kundenrechnungen netto − Eingangsrechnungen − gezahlte Löhne. Stunden × Stundensatz zählt hier nicht als Kosten; das bleibt Sache der Nachkalkulation je Projekt.
+**Was:** Kennzahlen je Geschäftsjahr oder Monat aus echtem Geld (Finanzen & Controlling › Auswertung › Erfolgsanalyse): Brutto, Netto, MwSt, Einkauf (Eingangsrechnungen), Löhne (laut Lohnabrechnung, mit Arbeitgeberanteil und BG-Beitrag; ist für das Jahr ein BG-Beitragsbescheid eingetragen, zählt genau dessen Beitrag, verteilt nach dem Bruttolohn der Monate, sonst Satz × Brutto), Ausgaben und Gewinn = bezahlte Kundenrechnungen netto − Eingangsrechnungen − gezahlte Löhne. Stunden × Stundensatz zählt hier nicht als Kosten; das bleibt Sache der Nachkalkulation je Projekt.
 
 **Features:**
 - Löhne, Ausgaben und Gewinn sehen nur Admins und die Geschäftsführung (Benutzer ist einem aktiven Mitarbeiter mit Haken „Geschäftsführer“ zugeordnet); alle anderen sehen sie nicht

@@ -6,8 +6,8 @@ import { SatzVergleichKarte } from './SatzVergleichKarte';
 import { SchrittKarte, TABELLEN_KOPF, ZAHL_ZELLE, ZahlKopf } from './SchrittKarte';
 import { rechenweg, uebernehmenSperrgrund } from './rechenweg';
 import { UebernehmenInfo } from './stundensatzInfos';
-import { formatProzent, formatStunden } from './stundensatzFormat';
-import { formatEur } from '../../lib/dezimalZahl';
+import { formatStunden } from './stundensatzFormat';
+import { formatEur, formatProzent } from '../../lib/dezimalZahl';
 import type { StundensatzErgebnis } from './stundensatzTypen';
 import { useUebernehmen } from './useUebernehmen';
 

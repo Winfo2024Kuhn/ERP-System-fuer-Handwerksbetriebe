@@ -1,5 +1,5 @@
-import { formatEur } from '../../lib/dezimalZahl';
-import { formatProzent, pluralWort } from './stundensatzFormat';
+import { formatEur, formatProzent } from '../../lib/dezimalZahl';
+import { pluralWort } from './stundensatzFormat';
 import type { SatzVergleichZeile } from './stundensatzTypen';
 
 /** Texte des Satz-Vergleichs (Regel 13). Ohne React, einzeln getestet. */

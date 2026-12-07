@@ -13,7 +13,8 @@ const abrechnung = (teil: Partial<LohnabrechnungDto>): LohnabrechnungDto => ({
 });
 
 const unterlagen = (liste: LohnabrechnungDto[]) => ({
-    lohnabrechnungen: liste, jahr: 2026, verfuegbareJahre: [2026], setJahr: vi.fn(),
+    lohnabrechnungen: liste, lohnGesamt: liste.length, lohnLaedt: false, lohnFehler: false, lohnSeite: 0, setLohnSeite: vi.fn(),
+    jahr: 2026, verfuegbareJahre: [2026], setJahr: vi.fn(), monat: 'alle', setMonat: vi.fn(),
     steuerberaterFilter: 'ALL', setSteuerberaterFilter: vi.fn(), ladeLohnabrechnungenNeu: vi.fn(), ladeJahre: vi.fn(),
 }) as unknown as ReturnType<typeof useSteuerberaterUnterlagen>;
 
@@ -24,8 +25,47 @@ describe('LohnabrechnungenListe', () => {
             abrechnung({ id: 2, monat: 2, downloadUrl: null, originalDateiname: null, steuerberaterId: null, steuerberaterName: null, nettolohn: null, hatPdf: false, status: 'VON_HAND' }),
         ])} />);
         expect(screen.getAllByText('Max Mustermann')).toHaveLength(2);
-        expect(screen.getAllByRole('link', { name: 'PDF öffnen' })).toHaveLength(1);
+        expect(screen.getAllByRole('button', { name: /^PDF ansehen/ })).toHaveLength(1);
         expect(screen.getAllByText('Von Hand nachgetragen')).toHaveLength(1);
+    });
+
+    it('öffnet die PDF als Vorschau im Browser statt als Download', async () => {
+        global.fetch = vi.fn(() => Promise.resolve(new Response('', { status: 404 }))) as unknown as typeof fetch;
+        render(<LohnabrechnungenListe steuerberater={[]} unterlagen={unterlagen([abrechnung({})])} />);
+        expect(screen.queryByRole('link', { name: /PDF/ })).toBeNull();
+        await userEvent.click(screen.getByRole('button', { name: 'PDF ansehen: Max Mustermann März 2026' }));
+        expect(screen.getByRole('dialog', { name: 'Lohnabrechnung Max Mustermann März 2026' })).toBeVisible();
+    });
+
+    it('zeigt die Gesamtzahl vom Server und blättert über die Seitenleiste', async () => {
+        const u = { ...unterlagen([abrechnung({})]), lohnGesamt: 60 } as ReturnType<typeof useSteuerberaterUnterlagen>;
+        render(<LohnabrechnungenListe steuerberater={[]} unterlagen={u} />);
+        expect(screen.getByText('60 Lohnabrechnungen gefunden')).toBeVisible();
+        expect(screen.getByText('Seite 1 von 3 · 60 Lohnabrechnungen')).toBeVisible();
+        await userEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+        expect(u.setLohnSeite).toHaveBeenCalledWith(1);
+    });
+
+    it('unterscheidet Laden, Fehler und leer', async () => {
+        const { rerender } = render(<LohnabrechnungenListe steuerberater={[]} unterlagen={{ ...unterlagen([]), lohnLaedt: true } as ReturnType<typeof useSteuerberaterUnterlagen>} />);
+        expect(screen.getByLabelText('Lohnabrechnungen werden geladen')).toBeVisible();
+        expect(screen.queryByText('Keine Lohnabrechnungen für diesen Zeitraum gefunden')).toBeNull();
+
+        const mitFehler = { ...unterlagen([]), lohnFehler: true } as ReturnType<typeof useSteuerberaterUnterlagen>;
+        rerender(<LohnabrechnungenListe steuerberater={[]} unterlagen={mitFehler} />);
+        await userEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+        expect(mitFehler.ladeLohnabrechnungenNeu).toHaveBeenCalled();
+
+        rerender(<LohnabrechnungenListe steuerberater={[]} unterlagen={unterlagen([])} />);
+        expect(screen.getByText('Keine Lohnabrechnungen für diesen Zeitraum gefunden')).toBeVisible();
+    });
+
+    it('filtert nach Monat', async () => {
+        const u = unterlagen([]);
+        render(<LohnabrechnungenListe steuerberater={[]} unterlagen={u} />);
+        await userEvent.click(screen.getByLabelText('Monat'));
+        await userEvent.click(await screen.findByRole('option', { name: 'Mai' }));
+        expect(u.setMonat).toHaveBeenCalledWith('5');
     });
 
     it('zeigt „Neu“ in den Farben des Design-Systems', () => {
