@@ -17,7 +17,6 @@ import org.example.kalkulationsprogramm.config.CloudflareAccessJwtFilter;
 import org.example.kalkulationsprogramm.config.FrontendUserDetailsService;
 import org.example.kalkulationsprogramm.config.SecurityConfig;
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
-import org.example.kalkulationsprogramm.service.BelegService;
 import org.example.kalkulationsprogramm.service.EmailAbsenderService;
 import org.example.kalkulationsprogramm.service.GewerkService;
 import org.example.kalkulationsprogramm.service.KrankenkasseService;
@@ -62,7 +61,6 @@ class LohnRechtAbteilungSecurityTest {
     @MockitoBean private FrontendUserDetailsService users;
     @MockitoBean private FrontendUserProfileRepository profiles;
     @MockitoBean private MitarbeiterService service;
-    @MockitoBean private BelegService belegService;
     @MockitoBean private MitarbeiterSeiten mitarbeiterSeiten;
     @MockitoBean private KrankenkasseService krankenkasseService;
     @MockitoBean private SvSatzService svSatzService;
