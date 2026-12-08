@@ -255,3 +255,46 @@ test('Ordnerbild wählen und speichern, danach wieder entfernen', async ({ page 
     expect(stand.mitschrift.ordnerGeaendert[1].felder.bild).toBeUndefined();
     await expect(page.getByRole('img', { name: 'Bild von „Holzbau“' })).toHaveCount(0);
 });
+
+test('„Änderungen verwerfen?“ kommt nur bei echten Änderungen – nicht nach Öffnen, Wechseln oder Speichern', async ({ page }) => {
+    const bestand = grundbestand();
+    // Beschreibung als Klartext (Altbestand): Der Editor macht daraus <p>…</p>, das ist keine Änderung.
+    bestand.leistungen = bestand.leistungen.map((l) => (l.id === 11 ? { ...l, description: 'Flachstahl, feuerverzinkt' } : l));
+    const stand = await stubbeLeistungenApi(page, bestand);
+    await page.goto('/leistungen?ordner=2');
+
+    const baum = page.getByRole('tree', { name: 'Ordner' });
+    const liste = page.getByRole('list', { name: 'Leistungen' });
+    const formular = page.getByRole('region', { name: 'Leistung bearbeiten' });
+    const rueckfrage = page.getByRole('dialog', { name: 'Änderungen verwerfen?' });
+
+    await liste.getByRole('button', { name: /^Geländer verzinkt/ }).click();
+    await expect(formular.getByText('Flachstahl, feuerverzinkt')).toBeVisible();
+    await liste.getByRole('button', { name: /^Glasbrüstung/ }).click();
+    await expect(formular.getByLabel('Name *')).toHaveValue('Glasbrüstung');
+    await liste.getByRole('button', { name: /^Geländer verzinkt/ }).click();
+    await expect(formular.getByText('Nicht gespeichert')).toHaveCount(0);
+    await baum.getByRole('treeitem', { name: /^Holzbau/ }).click();
+    await expect(page).toHaveURL(/ordner=4/);
+    await expect(rueckfrage).toHaveCount(0);
+
+    // Echte Änderung: Rückfrage beim Wechsel, „Weiter bearbeiten“ bleibt im Ordner.
+    await baum.getByRole('treeitem', { name: /^Geländer/ }).first().click();
+    await liste.getByRole('button', { name: /^Geländer verzinkt/ }).click();
+    await formular.locator('.tiptap-editor-content').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' und pulverbeschichtet');
+    await expect(formular.getByText('Nicht gespeichert')).toBeVisible();
+    await baum.getByRole('treeitem', { name: /^Holzbau/ }).click();
+    await expect(rueckfrage).toBeVisible();
+    await rueckfrage.getByRole('button', { name: 'Weiter bearbeiten' }).click();
+    await expect(page).toHaveURL(/ordner=2/);
+
+    // Nach dem Speichern geht der Wechsel ohne Rückfrage.
+    await formular.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByText('Leistung gespeichert.')).toBeVisible();
+    expect(stand.mitschrift.leistungGeaendert[0]?.description).toContain('pulverbeschichtet');
+    await baum.getByRole('treeitem', { name: /^Holzbau/ }).click();
+    await expect(page).toHaveURL(/ordner=4/);
+    await expect(rueckfrage).toHaveCount(0);
+});

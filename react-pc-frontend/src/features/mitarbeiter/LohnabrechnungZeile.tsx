@@ -1,5 +1,6 @@
 import { Download, Eye, File, Pencil } from 'lucide-react';
 import { formatEur } from '../../lib/dezimalZahl';
+import { FassungenMarke } from './FassungenMarke';
 import { lohnabrechnungTitel } from './lohnabrechnungListe';
 import type { Lohnabrechnung } from './mitarbeiterTypen';
 import { VonHandMarke } from './VonHandMarke';
@@ -19,11 +20,7 @@ export function LohnabrechnungZeile({ la, onVorschau, onBearbeiten }: { la: Lohn
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-slate-900 break-words">
                         {lohnabrechnungTitel(la)}
                         <VonHandMarke status={la.status} />
-                        {!!la.anzahlFassungen && (
-                            <span className="text-xs font-normal text-slate-500">
-                                {la.anzahlFassungen} {la.anzahlFassungen === 1 ? 'frühere Fassung' : 'frühere Fassungen'}
-                            </span>
-                        )}
+                        <FassungenMarke anzahl={la.anzahlFassungen} />
                     </p>
                     <p className="text-xs text-slate-500 break-words">
                         {la.bruttolohn != null && (

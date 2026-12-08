@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Briefcase, Loader2, Save, Undo2 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -6,6 +6,7 @@ import { Label } from '../../components/ui/label';
 import { Select } from '../../components/ui/select-custom';
 import { TiptapEditor } from '../../components/TiptapEditor';
 import { useToast } from '../../components/ui/toast';
+import { useEditorAusgangsstand } from '../../hooks/useEditorAusgangsstand';
 import { VERRECHNUNGSEINHEITEN } from '../../types';
 import { BildFeld } from './BildFeld';
 import { InfoBeschreibung, InfoEinheit } from './InfoTexte';
@@ -44,6 +45,14 @@ export function OrdnerReiter({ ordner, onSpeichern, onUngespeichert }: OrdnerRei
     const [fehler, setFehler] = useState<string | null>(null);
     const [sendet, setSendet] = useState(false);
 
+    // Die Beschreibung so vergleichen, wie der Editor sie hält – sonst zählte schon das Laden als Änderung.
+    const beschreibungUebernehmen = useCallback((html: string) => {
+        const beschreibung = beschreibungAusEditor(html);
+        setEntwurf((alt) => ({ ...alt, beschreibung }));
+        setAusgang((alt) => ({ ...alt, beschreibung }));
+    }, []);
+    const beschreibungsEditor = useEditorAusgangsstand(beschreibungUebernehmen);
+
     const ungespeichert = JSON.stringify(entwurf) !== JSON.stringify(ausgang) || bild !== null || bildEntfernen;
 
     // Ändert sich der Ordner von außen (z. B. Umbenennen im Baum, Bild abgelegt) und hier ist nichts offen: übernehmen.
@@ -55,6 +64,7 @@ export function OrdnerReiter({ ordner, onSpeichern, onUngespeichert }: OrdnerRei
             const neu = entwurfAus(ordner);
             setEntwurf(neu);
             setAusgang(neu);
+            beschreibungsEditor.neuLaden();
         }
     }
 
@@ -65,6 +75,7 @@ export function OrdnerReiter({ ordner, onSpeichern, onUngespeichert }: OrdnerRei
         const neu = entwurfAus(ordner);
         setEntwurf(neu);
         setAusgang(neu);
+        beschreibungsEditor.neuLaden();
         setBild(null);
         setBildEntfernen(false);
         setFehler(null);
@@ -151,7 +162,9 @@ export function OrdnerReiter({ ordner, onSpeichern, onUngespeichert }: OrdnerRei
                     <Label>Beschreibung</Label>
                     <InfoBeschreibung />
                 </div>
-                <TiptapEditor value={entwurf.beschreibung} onChange={(v) => setEntwurf((alt) => ({ ...alt, beschreibung: beschreibungAusEditor(v) }))} />
+                <TiptapEditor key={beschreibungsEditor.editorKey} value={entwurf.beschreibung}
+                    onChange={(v) => setEntwurf((alt) => ({ ...alt, beschreibung: beschreibungAusEditor(v) }))}
+                    onEditorReady={beschreibungsEditor.editorBereit} />
             </div>
 
         </div>

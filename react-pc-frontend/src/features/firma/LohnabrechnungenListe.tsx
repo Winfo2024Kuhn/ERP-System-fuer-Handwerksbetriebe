@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Calendar, Eye, FileStack, FileText } from 'lucide-react';
+import { Calendar, Eye, FileStack, FileText, Pencil } from 'lucide-react';
 import DocumentPreviewModal from '../../components/DocumentPreviewModal';
 import { Button } from '../../components/ui/button';
 import { Label } from '../../components/ui/label';
@@ -8,9 +8,12 @@ import { SeitenLeiste } from '../../components/ui/seiten-leiste';
 import { UnterlagenFilter } from './UnterlagenFilter';
 import { formatiereBetrag, LOHNABRECHNUNGEN_JE_SEITE, trefferText } from './firmaHilfen';
 import { SammelZuordnenDialog } from '../lohnSammel/SammelZuordnenDialog';
+import { FassungenMarke } from '../mitarbeiter/FassungenMarke';
+import { LohnabrechnungBearbeitenDialog } from '../mitarbeiter/LohnabrechnungBearbeitenDialog';
 import { VonHandMarke } from '../mitarbeiter/VonHandMarke';
 import { lohnabrechnungTitel, MONAT_OPTIONEN } from '../mitarbeiter/lohnabrechnungListe';
-import type { LohnabrechnungDto, SteuerberaterKontakt } from './firmaTypen';
+import type { Lohnabrechnung } from '../mitarbeiter/mitarbeiterTypen';
+import type { SteuerberaterKontakt } from './firmaTypen';
 import type { useSteuerberaterUnterlagen } from './useSteuerberaterUnterlagen';
 
 interface Props {
@@ -18,11 +21,12 @@ interface Props {
     steuerberater: SteuerberaterKontakt[];
 }
 
-/** Unterreiter „Lohnabrechnungen im System“. */
+/** Unterreiter „Lohnabrechnungen im System“: Filter, Seiten, PDF ansehen und jede Abrechnung direkt bearbeiten. */
 export function LohnabrechnungenListe({ unterlagen, steuerberater }: Props) {
     const { lohnabrechnungen, lohnGesamt, lohnLaedt, lohnFehler } = unterlagen;
     const [sammelOffen, setSammelOffen] = useState(false);
-    const [vorschau, setVorschau] = useState<LohnabrechnungDto | null>(null);
+    const [vorschau, setVorschau] = useState<Lohnabrechnung | null>(null);
+    const [bearbeiten, setBearbeiten] = useState<Lohnabrechnung | null>(null);
     return (
         <div className="space-y-4">
             <UnterlagenFilter
@@ -73,6 +77,7 @@ export function LohnabrechnungenListe({ unterlagen, steuerberater }: Props) {
                 fehler={lohnFehler}
                 onNeuLaden={unterlagen.ladeLohnabrechnungenNeu}
                 onVorschau={setVorschau}
+                onBearbeiten={setBearbeiten}
             />
             {lohnGesamt > 0 && (
                 <SeitenLeiste
@@ -82,6 +87,14 @@ export function LohnabrechnungenListe({ unterlagen, steuerberater }: Props) {
                     einheit={lohnGesamt === 1 ? 'Lohnabrechnung' : 'Lohnabrechnungen'}
                     laedt={lohnLaedt}
                     onSeite={unterlagen.setLohnSeite}
+                />
+            )}
+            {bearbeiten && (
+                // Neu laden hält Jahr, Monat, Steuerberater und Seite: nur der Listenstand zählt hoch.
+                <LohnabrechnungBearbeitenDialog
+                    lohnabrechnung={bearbeiten}
+                    onGespeichert={unterlagen.ladeLohnabrechnungenNeu}
+                    onSchliessen={() => setBearbeiten(null)}
                 />
             )}
             {vorschau?.hatPdf && vorschau.downloadUrl && (
@@ -96,15 +109,16 @@ export function LohnabrechnungenListe({ unterlagen, steuerberater }: Props) {
 }
 
 interface InhaltProps {
-    lohnabrechnungen: LohnabrechnungDto[];
+    lohnabrechnungen: Lohnabrechnung[];
     laedt: boolean;
     fehler: boolean;
     onNeuLaden: () => void;
-    onVorschau: (la: LohnabrechnungDto) => void;
+    onVorschau: (la: Lohnabrechnung) => void;
+    onBearbeiten: (la: Lohnabrechnung) => void;
 }
 
 /** Laden, Fehler, leer und Liste getrennt; beim Blättern bleibt die alte Seite abgeblendet stehen. */
-function LohnabrechnungenInhalt({ lohnabrechnungen, laedt, fehler, onNeuLaden, onVorschau }: InhaltProps) {
+function LohnabrechnungenInhalt({ lohnabrechnungen, laedt, fehler, onNeuLaden, onVorschau, onBearbeiten }: InhaltProps) {
     if (laedt && lohnabrechnungen.length === 0) {
         return (
             <div className="grid grid-cols-1 gap-2" aria-busy="true" aria-label="Lohnabrechnungen werden geladen">
@@ -129,12 +143,23 @@ function LohnabrechnungenInhalt({ lohnabrechnungen, laedt, fehler, onNeuLaden, o
     }
     return (
         <div className={`grid grid-cols-1 gap-2${laedt ? ' opacity-60' : ''}`} aria-busy={laedt}>
-            {lohnabrechnungen.map(la => <LohnabrechnungZeile key={la.id} la={la} onVorschau={() => onVorschau(la)} />)}
+            {lohnabrechnungen.map(la => (
+                <ListenZeile key={la.id} la={la} onVorschau={() => onVorschau(la)} onBearbeiten={() => onBearbeiten(la)} />
+            ))}
         </div>
     );
 }
 
-function LohnabrechnungZeile({ la, onVorschau }: { la: LohnabrechnungDto; onVorschau: () => void }) {
+const RUNDER_KNOPF = 'text-rose-600 hover:text-rose-700 hover:bg-rose-50 p-2 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500';
+
+interface ZeileProps {
+    la: Lohnabrechnung;
+    onVorschau: () => void;
+    onBearbeiten: () => void;
+}
+
+function ListenZeile({ la, onVorschau, onBearbeiten }: ZeileProps) {
+    const name = `${la.mitarbeiterName} ${lohnabrechnungTitel(la)}`;
     return (
         <div className="flex items-center justify-between p-3 bg-white border border-slate-100 rounded-lg hover:border-rose-200 transition-colors shadow-sm">
             <div className="flex items-center gap-4">
@@ -145,6 +170,7 @@ function LohnabrechnungZeile({ la, onVorschau }: { la: LohnabrechnungDto; onVors
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-slate-900">
                         {la.mitarbeiterName}
                         <VonHandMarke status={la.status} />
+                        <FassungenMarke anzahl={la.anzahlFassungen} />
                     </p>
                     <div className="flex gap-2 text-xs text-slate-500">
                         <span className="flex items-center">
@@ -160,17 +186,26 @@ function LohnabrechnungZeile({ la, onVorschau }: { la: LohnabrechnungDto; onVors
                     </div>
                 </div>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2">
                 {la.status === 'NEU' && (
-                    <span className="text-xs bg-rose-50 text-rose-700 px-2 py-0.5 rounded">Neu</span>
+                    <span className="mr-2 text-xs bg-rose-50 text-rose-700 px-2 py-0.5 rounded">Neu</span>
                 )}
+                <button
+                    type="button"
+                    onClick={onBearbeiten}
+                    className={RUNDER_KNOPF}
+                    title="Lohnabrechnung bearbeiten"
+                    aria-label={`Lohnabrechnung ${name} bearbeiten`}
+                >
+                    <Pencil aria-hidden className="w-4 h-4" />
+                </button>
                 {la.hatPdf && la.downloadUrl && (
                     <button
                         type="button"
                         onClick={onVorschau}
-                        className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 p-2 rounded-full transition-colors"
+                        className={RUNDER_KNOPF}
                         title="PDF ansehen"
-                        aria-label={`PDF ansehen: ${la.mitarbeiterName} ${lohnabrechnungTitel(la)}`}
+                        aria-label={`PDF ansehen: ${name}`}
                     >
                         <Eye aria-hidden className="w-4 h-4" />
                     </button>

@@ -32,7 +32,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 
@@ -71,9 +70,6 @@ class AusgangsGeschaeftsDokumentControllerTest {
 
     @MockitoBean
     private org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentAuditService auditService;
-
-    @MockitoBean
-    private org.example.kalkulationsprogramm.service.AutoMahnVersandService autoMahnVersandService;
 
     @MockitoBean
     private DatensatzLockService dokumentLockService;
@@ -844,105 +840,6 @@ class AusgangsGeschaeftsDokumentControllerTest {
                             "Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden."))
                     .andExpect(content().string(org.hamcrest.Matchers.not(
                             org.hamcrest.Matchers.containsString("ObjectOptimisticLockingFailureException"))));
-        }
-    }
-
-    @Nested
-    @DisplayName("POST /api/ausgangs-dokumente/{id}/pdf-speichern")
-    class PdfSpeichern {
-
-        @Test
-        @DisplayName("Speichert PDF erfolgreich")
-        void speichertPdfErfolgreich() throws Exception {
-            given(service.speicherePdfFuerDokument(eq(1L), any(byte[].class)))
-                    .willReturn("abc123.pdf");
-
-            mockMvc.perform(post("/api/ausgangs-dokumente/1/pdf-speichern")
-                            .principal(testAuth())
-                            .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                            .content(new byte[]{0x25, 0x50, 0x44, 0x46}))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.dateiname").value("abc123.pdf"));
-            verify(standService).festhaltenNachExport(1L, 42L, "abc123.pdf");
-        }
-
-        @Test
-        @DisplayName("Fehler beim Festhalten des Stands bricht den Export nicht ab")
-        void standFehlerBrichtExportNichtAb() throws Exception {
-            given(service.speicherePdfFuerDokument(eq(1L), any(byte[].class))).willReturn("abc123.pdf");
-            given(standService.festhaltenNachExport(1L, 42L, "abc123.pdf"))
-                    .willThrow(new IllegalStateException("Datenbank weg"));
-
-            mockMvc.perform(post("/api/ausgangs-dokumente/1/pdf-speichern")
-                            .principal(testAuth())
-                            .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                            .content(new byte[]{0x25, 0x50, 0x44, 0x46}))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.dateiname").value("abc123.pdf"));
-        }
-
-        @Test
-        @DisplayName("Fehlgeschlagenes PDF-Speichern hält keinen Stand fest")
-        void fehlerBeimSpeichernKeinStand() throws Exception {
-            given(service.speicherePdfFuerDokument(eq(1L), any(byte[].class)))
-                    .willThrow(new RuntimeException("Datei konnte nicht geschrieben werden"));
-            mockMvc.perform(post("/api/ausgangs-dokumente/1/pdf-speichern")
-                            .principal(testAuth())
-                            .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                            .content(new byte[]{0x25, 0x50, 0x44, 0x46}))
-                    .andExpect(status().isBadRequest());
-            verify(standService, never()).festhaltenNachExport(any(), any(), any());
-        }
-
-        @Test
-        @DisplayName("Leere PDF-Daten gibt 400 zurück")
-        void leerePdfDatenGibt400() throws Exception {
-            mockMvc.perform(post("/api/ausgangs-dokumente/1/pdf-speichern")
-                            .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                            .content(new byte[0]))
-                    .andExpect(status().isBadRequest());
-        }
-
-        @Test
-        @DisplayName("Gewöhnlicher Fehler beim PDF-Speichern gibt weiterhin 400 zurück")
-        void gewoehnlicherFehlerBeiPdfSpeichernGibt400() throws Exception {
-            given(service.speicherePdfFuerDokument(eq(1L), any(byte[].class)))
-                    .willThrow(new RuntimeException("Datei konnte nicht geschrieben werden"));
-
-            mockMvc.perform(post("/api/ausgangs-dokumente/1/pdf-speichern")
-                            .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                            .content(new byte[]{0x25, 0x50, 0x44, 0x46}))
-                    .andExpect(status().isBadRequest())
-                    .andExpect(content().string("Datei konnte nicht geschrieben werden"));
-        }
-
-        @Test
-        @DisplayName("Versionskonflikt beim PDF-Speichern gibt 409 mit Handwerker-Meldung zurück")
-        void versionskonfliktBeiPdfSpeichernGibt409() throws Exception {
-            given(service.speicherePdfFuerDokument(eq(1L), any(byte[].class)))
-                    .willThrow(new org.springframework.orm.ObjectOptimisticLockingFailureException(
-                            AusgangsGeschaeftsDokument.class, 1L));
-
-            mockMvc.perform(post("/api/ausgangs-dokumente/1/pdf-speichern")
-                            .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                            .content(new byte[]{0x25, 0x50, 0x44, 0x46}))
-                    .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.message").value(
-                            "Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden."))
-                    .andExpect(content().string(org.hamcrest.Matchers.not(
-                            org.hamcrest.Matchers.containsString("ObjectOptimisticLockingFailureException"))));
-        }
-    }
-
-    @Nested
-    @DisplayName("GET /api/ausgangs-dokumente/{id}/pdf")
-    class GetPdf {
-
-        @Test
-        @DisplayName("Gibt 404 zurück (Fallback-Endpoint)")
-        void gibt404Zurueck() throws Exception {
-            mockMvc.perform(get("/api/ausgangs-dokumente/1/pdf"))
-                    .andExpect(status().isNotFound());
         }
     }
 

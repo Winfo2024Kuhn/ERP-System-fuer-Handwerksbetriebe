@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FilePlus, FileText, FolderInput, Info, Loader2, Plus, Save, Trash2, X } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { DecimalInput } from '../../components/ui/decimal-input';
@@ -7,6 +7,7 @@ import { Label } from '../../components/ui/label';
 import { Select } from '../../components/ui/select-custom';
 import { TiptapEditor } from '../../components/TiptapEditor';
 import { useToast } from '../../components/ui/toast';
+import { useEditorAusgangsstand } from '../../hooks/useEditorAusgangsstand';
 import { htmlZuEinzeiler } from '../../lib/htmlSanitizer';
 import { formatDecimalInput, validateDecimalInput } from '../../lib/numberInput';
 import { cn } from '../../lib/utils';
@@ -73,6 +74,12 @@ export function LeistungenReiter(props: LeistungenReiterProps) {
     const [fehler, setFehler] = useState<string | null>(null);
     const [preisFehler, setPreisFehler] = useState<string | undefined>(undefined);
     const [sendet, setSendet] = useState(false);
+    // Die Beschreibung so vergleichen, wie der Editor sie hält – sonst zählte schon das Öffnen als Änderung.
+    const beschreibungUebernehmen = useCallback((beschreibung: string) => {
+        setEntwurf((alt) => (alt ? { ...alt, beschreibung } : alt));
+        setAusgang((alt) => (alt ? { ...alt, beschreibung } : alt));
+    }, []);
+    const beschreibungsEditor = useEditorAusgangsstand(beschreibungUebernehmen);
 
     const istBlatt = !hatUnterordner(baum, ordner.id);
     const alle = useMemo(() => leistungenImOrdner(baum, leistungen, ordner.id), [baum, leistungen, ordner.id]);
@@ -94,6 +101,7 @@ export function LeistungenReiter(props: LeistungenReiterProps) {
         const neu = entwurfAus(leistung);
         setEntwurf(neu);
         setAusgang(neu);
+        beschreibungsEditor.neuLaden();
         setFehler(null);
         setPreisFehler(undefined);
     };
@@ -121,6 +129,7 @@ export function LeistungenReiter(props: LeistungenReiterProps) {
         };
         setEntwurf(neu);
         setAusgang(neu);
+        beschreibungsEditor.neuLaden();
         setFehler(null);
         setPreisFehler(undefined);
     };
@@ -307,7 +316,9 @@ export function LeistungenReiter(props: LeistungenReiterProps) {
 
                         <div className="space-y-1">
                             <Label>Beschreibung * <span className="font-normal text-slate-500">– steht so im Angebot</span></Label>
-                            <TiptapEditor value={sichtbarerEntwurf.beschreibung} onChange={(v) => setze({ beschreibung: v })} />
+                            <TiptapEditor key={beschreibungsEditor.editorKey} value={sichtbarerEntwurf.beschreibung}
+                                onChange={(v) => setze({ beschreibung: v })}
+                                onEditorReady={beschreibungsEditor.editorBereit} />
                         </div>
 
                         {sichtbarerEntwurf.id !== undefined && (
