@@ -26,6 +26,8 @@ async function stub(
         roles: ["ADMIN"],
         admin: true,
       });
+    if (url.pathname === "/api/finanzen/sichtbarkeit")
+      return json(route, { darfFinanzenSehen: true });
     if (url.pathname === "/api/notifications/summary")
       return json(route, { totalCount: 0, categories: [], recentItems: [] });
     if (url.pathname === "/api/buchhaltung/belege") return json(route, listenSeite(belege, url));

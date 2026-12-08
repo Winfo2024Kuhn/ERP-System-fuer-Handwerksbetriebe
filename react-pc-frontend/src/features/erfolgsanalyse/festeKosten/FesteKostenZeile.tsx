@@ -9,7 +9,7 @@ import type { FesteKostenEntwurf, Rhythmus } from './festeKostenTypen';
 import type { FesteKostenZeile as Zeile } from './useFesteKostenZeilen';
 
 /** Spalten der Zeilen und der Kopfzeile darüber (gleiches Raster). */
-export const ZEILEN_RASTER = 'grid grid-cols-2 gap-2 lg:grid-cols-[minmax(0,1fr)_8.5rem_9.5rem_9.5rem_9.5rem_7.5rem]';
+export const ZEILEN_RASTER = 'grid grid-cols-2 gap-2 lg:grid-cols-[minmax(0,1fr)_8.5rem_9.5rem_9.5rem_9.5rem_9rem]';
 
 const LAEUFT_WEITER = 'laeuft-weiter';
 
