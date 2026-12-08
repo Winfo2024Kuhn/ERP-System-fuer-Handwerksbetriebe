@@ -60,7 +60,8 @@ describe('useSuchListe', () => {
 
         act(() => result.current.setSuche('Mu'))
         await waitFor(() => expect(laden).toHaveBeenCalledWith('Mu'), { timeout: 1500 })
-        expect(result.current.laedt).toBe(true)
+        // setLaedt(true) läuft im selben Timer wie laden(); das Neurendern kann einen Takt später kommen.
+        await waitFor(() => expect(result.current.laedt).toBe(true))
         act(() => result.current.setSuche('M'))
         await waitFor(() => expect(result.current.laedt).toBe(false))
         expect(result.current.eintraege).toEqual([{ id: 1 }])
