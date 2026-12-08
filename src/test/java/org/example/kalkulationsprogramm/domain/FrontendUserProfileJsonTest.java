@@ -22,7 +22,8 @@ class FrontendUserProfileJsonTest {
         mitarbeiter.setId(7L);
         mitarbeiter.setVorname("Max");
         mitarbeiter.setNachname("Mustermann");
-        mitarbeiter.setLoginToken("dummy-login-token");
+        mitarbeiter.setAnmeldeCodeHash("hash-dummy-login-token");
+        mitarbeiter.setAnmeldeCodeVerschluesselt("v1:dummy-login-token");
         mitarbeiter.setKrankenkasse(kasse);
         var profil = new FrontendUserProfile();
         profil.setId(1L);
@@ -38,6 +39,7 @@ class FrontendUserProfileJsonTest {
         assertThat(json.get("nachname").asString("")).isEqualTo("Mustermann");
         assertThat(json.size()).as("nur id, vorname, nachname").isEqualTo(3);
         assertThat(json.has("krankenkasse")).isFalse();
-        assertThat(json.has("loginToken")).isFalse();
+        assertThat(json.has("anmeldeCodeHash")).isFalse();
+        assertThat(json.has("anmeldeCodeVerschluesselt")).isFalse();
     }
 }

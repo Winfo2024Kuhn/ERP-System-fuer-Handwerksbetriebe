@@ -105,7 +105,7 @@ export function ZeiterfassungSection({ onSaved }: { onSaved?: () => void }) {
                         </ol>
                         <p className="text-xs text-amber-700 mt-2 font-medium">
                             ⚠ Server ist direkt im Internet erreichbar – API-Endpunkte sind über Login und Rollen
-                            geschützt, die Zeiterfassung nutzt Token-Auth
+                            geschützt, die Zeiterfassung nutzt den persönlichen Anmelde-Code
                         </p>
                     </Card>
 
@@ -148,11 +148,11 @@ export function ZeiterfassungSection({ onSaved }: { onSaved?: () => void }) {
                 title="QR-Codes für Mitarbeiter"
                 description={
                     <p>
-                        Jeder Mitarbeiter hat einen individuellen Zugangs-Token. Den QR-Code finden
+                        Jeder Mitarbeiter meldet sich mit einem persönlichen Code an. Den QR-Code finden
                         Sie unter <strong>Mitarbeiter</strong> → Mitarbeiter öffnen → Knopf „QR-Code“ oben
-                        rechts. Hat ein Mitarbeiter noch keinen Zugang, steht dort „Token erstellen“ –
-                        danach erscheint „QR-Code“. Der QR-Code enthält den direkten Link zur Zeiterfassung
-                        mit dem persönlichen Token.
+                        rechts. Hat ein Mitarbeiter noch keinen Code, steht dort „Code erstellen“.
+                        Ist ein Handy verloren, im selben Dialog „Neuen Code erstellen“: Der alte Code gilt
+                        dann sofort nicht mehr.
                     </p>
                 }
             >

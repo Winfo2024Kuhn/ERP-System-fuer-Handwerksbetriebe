@@ -22,7 +22,6 @@ import org.example.kalkulationsprogramm.domain.ProjektDokument;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
-import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungLinks;
@@ -31,6 +30,7 @@ import org.example.kalkulationsprogramm.service.DateiSpeicherService;
 import org.example.kalkulationsprogramm.service.FrontendUserProfileService;
 import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
+import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -66,7 +66,7 @@ import lombok.extern.slf4j.Slf4j;
 public class OffenePostenController {
 
     private final LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository;
-    private final MitarbeiterRepository mitarbeiterRepository;
+    private final AnmeldeCodes anmeldeCodes;
     private final FrontendUserProfileService frontendUserProfileService;
     private final DokumentAnalyseService dokumentAnalyseService;
     private final ProjektRepository projektRepository;
@@ -415,7 +415,7 @@ public class OffenePostenController {
         // 1. Versuch: Legacy-Token
         if (StringUtils.hasText(token)) {
             // Nur aktive Mitarbeiter: deaktivierte verlieren mit altem Token sofort den Zugriff.
-            Mitarbeiter m = mitarbeiterRepository.findByLoginTokenAndAktivTrue(token).orElse(null);
+            Mitarbeiter m = anmeldeCodes.findeAktiven(token).orElse(null);
             if (m != null) return m;
         }
 

@@ -69,7 +69,7 @@ async function vorbereiten(page: Page, art: 'projekte' | 'anfragen', aufbau: Auf
             })
         }
         if (pfad.endsWith('/notizen')) return route.fulfill({ json: [notiz] })
-        if (pfad.includes('/by-token/')) return route.fulfill({ json: { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' } })
+        if (pfad.includes('/mein/profil')) return route.fulfill({ json: { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' } })
         return route.fulfill({ json: [] })
     })
 

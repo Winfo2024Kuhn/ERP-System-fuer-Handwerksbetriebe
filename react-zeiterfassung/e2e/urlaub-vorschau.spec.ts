@@ -25,14 +25,14 @@ async function vorbereiten(page: Page, vorschau: Vorschau) {
     await page.route('**/api/**', async route => {
         const url = new URL(route.request().url())
         const path = url.pathname
-        if (path.includes('/by-token/')) return route.fulfill({ json: { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' } })
+        if (path.includes('/mein/profil')) return route.fulfill({ json: { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' } })
         if (path.includes('buchungszeitfenster')) return route.fulfill({ json: { fuehrtZeitkonto: true, eingerichtet: true, hinweis: null } })
         if (path.endsWith('/resturlaub')) return route.fulfill({ json: { verbleibend: vorschau.verbleibend ?? 0 } })
         if (path.endsWith('/urlaub/vorschau')) {
             vorschauAufrufe.push(url.search)
             return route.fulfill({ json: vorschau })
         }
-        if (path.includes('/aktiv/')) return route.fulfill({ json: { aktiv: false } })
+        if (path.includes('/mein/aktiv')) return route.fulfill({ json: { aktiv: false } })
         return route.fulfill({ json: [] })
     })
     return vorschauAufrufe

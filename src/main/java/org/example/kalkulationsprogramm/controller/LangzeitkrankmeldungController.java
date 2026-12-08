@@ -31,7 +31,7 @@ import java.util.Objects;
  * <p>Langzeitkrankmeldungen werden ausschliesslich am PC gepflegt (Vorgabe
  * des Projektinhabers vom 08.09.2026) - deshalb liegt hier der komplette
  * Schreibzugriff. Die Handy-App bekommt in Task 6 genau einen lesenden
- * Endpunkt unter {@code /api/zeiterfassung/langzeitkrankmeldung/{token}};
+ * Endpunkt unter {@code /api/zeiterfassung/mein/langzeitkrankmeldung} (Übergang: {@code …/langzeitkrankmeldung/{token}});
  * unter {@code /api/zeiterfassung/**} gibt es fuer dieses Feature keine
  * schreibenden Endpunkte.
  *

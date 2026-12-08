@@ -30,11 +30,11 @@ test('Überschneidung erscheint in der Glocke und lässt sich als gelesen markie
             return route.fulfill({ status: 204 })
         }
         if (url.includes('/api/zeiterfassung/ueberschneidungen')) return route.fulfill({ json: ueberschneidungen })
-        if (url.includes('/api/zeiterfassung/buchungszeitfenster/')) {
+        if (url.includes('/api/zeiterfassung/mein/buchungszeitfenster')) {
             return route.fulfill({ json: { fuehrtZeitkonto: true, eingerichtet: true, hinweis: null } })
         }
-        if (url.includes('/api/zeiterfassung/aktiv/')) return route.fulfill({ json: { aktiv: false } })
-        if (url.includes('/api/zeiterfassung/heute/')) return route.fulfill({ json: { stunden: 0, minuten: 0 } })
+        if (url.includes('/api/zeiterfassung/mein/aktiv')) return route.fulfill({ json: { aktiv: false } })
+        if (url.includes('/api/zeiterfassung/mein/heute')) return route.fulfill({ json: { stunden: 0, minuten: 0 } })
         if (url.includes('/api/urlaub/antraege/neue-entscheidungen')) return route.fulfill({ json: [] })
         if (/\/api\/zeiterfassung\/(projekte|kategorien|arbeitsgaenge)/.test(url)) return route.fulfill({ json: [] })
         return route.fulfill({ json: {} })

@@ -118,7 +118,7 @@ public interface AnfrageRepository extends JpaRepository<Anfrage, Long> {
                JOIN n.mitarbeiter m
                WHERE a.projekt IS NULL
                  AND a.abgeschlossen = false
-                 AND m.loginToken = :token
+                 AND m.systemKennung = :kennung
                  AND NOT EXISTS (
                      SELECT 1 FROM Email e
                      WHERE e.anfrage = a
@@ -131,7 +131,7 @@ public interface AnfrageRepository extends JpaRepository<Anfrage, Long> {
                        AND d.versandDatum IS NOT NULL)
                ORDER BY a.createdAt DESC
                """)
-     List<Anfrage> findUnbeantworteteFunnelAnfragen(@org.springframework.data.repository.query.Param("token") String token);
+     List<Anfrage> findUnbeantworteteFunnelAnfragen(@org.springframework.data.repository.query.Param("kennung") String systemKennung);
 
      /**
       * IDs aller Anfragen, die über den Webseiten-Funnel hereingekommen sind –
@@ -142,9 +142,9 @@ public interface AnfrageRepository extends JpaRepository<Anfrage, Long> {
                SELECT DISTINCT a.id FROM Anfrage a
                JOIN a.notizen n
                JOIN n.mitarbeiter m
-               WHERE m.loginToken = :token
+               WHERE m.systemKennung = :kennung
                """)
-     List<Long> findFunnelAnfrageIds(@org.springframework.data.repository.query.Param("token") String token);
+     List<Long> findFunnelAnfrageIds(@org.springframework.data.repository.query.Param("kennung") String systemKennung);
 
      @Query("""
                SELECT DISTINCT a FROM Anfrage a

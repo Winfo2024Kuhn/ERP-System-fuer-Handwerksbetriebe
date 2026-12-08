@@ -103,7 +103,6 @@ class MitarbeiterMenschenServiceTest {
         dto.setFuehrtZeitkonto(true);
         assertThatThrownBy(() -> service.save(1L, dto, true)).isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(() -> service.delete(1L)).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(() -> service.generateLoginToken(1L)).isInstanceOf(ResponseStatusException.class);
         assertThat(service.findById(1L)).isEmpty();
         assertThat(system.getArt()).isEqualTo(MitarbeiterArt.SYSTEM);
         assertThat(system.getAktiv()).isFalse();

@@ -74,6 +74,21 @@ describe('EingangsrechnungenTab – Genehmigen ohne Recht', () => {
         expect(meldung).toHaveTextContent('Einstellungen → Abteilungen & Rechte');
         expect(meldung).not.toHaveTextContent(/Abteilung Büro/);
     });
+
+    it('schickt keinen Anmelde-Code der Handy-App mit, auch wenn noch einer gespeichert ist', async () => {
+        localStorage.setItem('frontendUserSelection', JSON.stringify({ id: 1, loginToken: 'alt' }));
+        const user = userEvent.setup();
+        renderTab();
+        await user.click(await screen.findByRole('checkbox', { name: 'Rechnung genehmigen' }));
+        await screen.findByRole('alert');
+
+        const aufrufe = vi.mocked(fetch).mock.calls;
+        expect(aufrufe.length).toBeGreaterThan(0);
+        for (const [, init] of aufrufe) {
+            expect(new Headers(init?.headers).has('X-Auth-Token')).toBe(false);
+        }
+        localStorage.removeItem('frontendUserSelection');
+    });
 });
 
 describe('EingangsrechnungenTab – Fehler beim Speichern und Laden', () => {

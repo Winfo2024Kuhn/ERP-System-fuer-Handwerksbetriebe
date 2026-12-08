@@ -167,7 +167,10 @@ EMAIL_FEATURES_ENABLED='true'
 
 KI-Schlüssel in der `app.env` sind nur der Rückfall – normal werden sie unter *System-Einstellungen →
 KI-Funktionen* eingetragen (Mistral verschlüsselt mit `MAIL_CREDENTIALS_ENCRYPTIONKEY`; ändert sich der,
-muss der Mistral-Schlüssel neu eingetragen werden, bis dahin ist Mistral aus). Die früheren
+muss der Mistral-Schlüssel neu eingetragen werden, bis dahin ist Mistral aus). Mit demselben
+Schlüssel sind auch die Anmelde-Codes der Handy-App verschlüsselt abgelegt: Fehlt er oder ändert er sich,
+bleiben die Handys angemeldet, das Büro kann Code und QR-Code aber erst wieder anzeigen, nachdem es beim
+Mitarbeiter einen neuen Code erzeugt hat. Die früheren
 Modell-Schalter `AI_EMAIL_MODEL`, `AI_KIHILFE_MODEL`, `AI_GEMINI_MODEL_SPRACHEINGABE`, `…_SCANNER` und
 `…_PDFEXTRACTOR` gibt es nicht mehr; Modelle je Stufe (`AI_GEMINI_MODEL_SCHNELL|STANDARD|GRUENDLICH`,
 `AI_MISTRAL_MODEL_…`) und je Funktion stellt man in der Oberfläche ein.
@@ -664,6 +667,13 @@ wenn sich `updater/Dockerfile` geändert hat, und die Netzsperre, deren Skript `
 Image steckt. Außerdem bindet es geänderte Ordner ein. Danach den Updater einmal neu starten
 (`docker compose restart updater`), damit er den Container
 [`erp-jetzt-aktualisieren`](#update-per-klick-docker-desktop) anlegt bzw. erneuert.
+
+**Update mit der neuen Handy-Anmeldung (Anmelde-Code nur noch als Hash, V461):** Die Handys bleiben
+angemeldet. Jeder Mitarbeiter öffnet die Handy-App danach einmal neu (ganz schließen und wieder
+öffnen), damit die neue App-Fassung geladen ist und neue QR-Codes (`…/zeiterfassung/#token=…`)
+erkennt. Läuft zusätzlich das öffentliche Handy-Gateway aus `deployment/mobile-public`, dessen
+`mobile-routes.conf` und `nginx.conf.template` mitziehen und nginx neu laden – Details in
+[MOBILE_TOKEN_SECURITY.md](../../docs/MOBILE_TOKEN_SECURITY.md#anmelde-code-speicherung-anzeige-neuer-code).
 
 ## Offene Punkte
 

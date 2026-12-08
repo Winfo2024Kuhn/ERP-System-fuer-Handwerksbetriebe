@@ -111,10 +111,16 @@ Administratoren immer; `FirmendokumentZugriff`).
 
 **Mit Handy-Token erlaubt** (`MobileApiPolicy`, abschließende Liste):
 
-- `GET /api/mitarbeiter/by-token/{token}`
+- `GET /api/zeiterfassung/mein/profil|arbeitsgaenge|aktiv|heute|saldo|buchungen|urlaubsverfall|buchungszeitfenster|langzeitkrankmeldung`
+  – eigene Daten, Code nur im Header `X-Auth-Token` (GET auch Cookie `ze_token`), Mitarbeiter aus der
+  geprüften Anmeldung; gleiche Query-Parameter und Antworten wie die Übergangs-Adressen darunter. Ohne
+  Handy-Anmeldung `403 {message: "Nur in der Handy-App verfügbar."}`, ohne/mit falschem Code `401`.
 - `GET /api/zeiterfassung/…`: `projekte`, `kategorien`, `lieferanten`,
-  `feiertage`, `projekte/{id}`, `kategorien/{id}`, `projekte/{id}/bilder`,
-  `arbeitsgaenge|aktiv|heute|saldo|buchungen|urlaubsverfall|buchungszeitfenster|langzeitkrankmeldung/{token}`
+  `feiertage`, `projekte/{id}`, `kategorien/{id}`, `projekte/{id}/bilder`
+- **Übergang, entfällt später** (alte App-Fassung, alte QR-Codes, Offline-Warteschlange):
+  `GET /api/mitarbeiter/by-token/{token}` und
+  `GET /api/zeiterfassung/arbeitsgaenge|aktiv|heute|saldo|buchungen|urlaubsverfall|buchungszeitfenster|langzeitkrankmeldung/{token}`
+  sowie `?token=` als Query-Parameter
 - `POST /api/zeiterfassung/start|stop|pause`
 - `GET /api/urlaub/antraege|resturlaub|typen`, `POST /api/urlaub/antraege`
 - `GET /api/kalender/mobile`, `GET /api/kalender/mobile/tag`
@@ -1213,35 +1219,38 @@ Ganzer Pfad nur für Admins.
 
 **Basis-URL:** `/api/zeiterfassung`
 
-Für die Handy-App; angemeldet wird mit dem Mitarbeiter-Token (siehe Absicherung).
+Für die Handy-App; angemeldet wird mit dem Anmelde-Code im Header `X-Auth-Token` (siehe Absicherung).
+Eigene Daten über `/mein/…`: Der Mitarbeiter kommt aus der geprüften Anmeldung, nie aus der Adresse.
+Die Adressen mit `/{token}` sind **Übergang, entfällt später** (alte App-Fassungen) und liefern dasselbe.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/projekte` | Offene Projekte (`limit`, `search`) |
 | `GET` | `/kategorien` | Alle Kategorien mit Pfad |
 | `GET` | `/kategorien/{projektId}` | Kategorien eines Projekts |
-| `GET` | `/arbeitsgaenge/{token}` | Arbeitsgänge der Abteilung des Mitarbeiters |
+| `GET` | `/mein/profil` | Eigener Mitarbeiter (`MitarbeiterDto`, Lohnfelder leer) |
+| `GET` | `/mein/arbeitsgaenge` | Arbeitsgänge der Abteilung des Mitarbeiters (Übergang: `/arbeitsgaenge/{token}`) |
 | `GET` | `/lieferanten` | Aktive Lieferanten nach Name, mit `search` auch inaktive Treffer (Name, zweiter Name, E-Mail, Ansprechpartner); `limit` Standard 15, höchstens 50; je Lieferant `ansprechpartner`: Liste aus `{id, name, aufgabe, telefon, mobiltelefon, email}` (`name` = „Vorname Nachname“) |
 | `POST` | `/start` | Zeitbuchung starten |
 | `POST` | `/stop` | Laufende Buchung beenden |
 | `POST` | `/pause` | Pause starten |
-| `GET` | `/aktiv/{token}` | Laufende Buchung |
-| `GET` | `/heute/{token}` | Heute gearbeitete Stunden |
+| `GET` | `/mein/aktiv` | Laufende Buchung (Übergang: `/aktiv/{token}`) |
+| `GET` | `/mein/heute` | Heute gearbeitete Stunden (Übergang: `/heute/{token}`) |
 | `GET` | `/projekte/{projektId}` | Einzelnes Projekt (auch beendete) |
 | `GET` | `/projekte/{projektId}/bilder` | Bilder eines Projekts |
-| `GET` | `/buchungszeitfenster/{token}` | Erlaubtes Buchungszeitfenster |
-| `GET` | `/saldo/{token}` | Saldo: Urlaub, Monatsstunden, Gesamtsaldo |
-| `GET` | `/buchungen/{token}` | Buchungen eines Tages (`datum`, sonst heute) |
+| `GET` | `/mein/buchungszeitfenster` | Erlaubtes Buchungszeitfenster (Übergang: `/buchungszeitfenster/{token}`) |
+| `GET` | `/mein/saldo` | Saldo: Urlaub, Monatsstunden, Gesamtsaldo (Übergang: `/saldo/{token}`) |
+| `GET` | `/mein/buchungen` | Buchungen eines Tages (`datum`, sonst heute; Übergang: `/buchungen/{token}`) |
 | `GET` | `/feiertage` | Feiertage eines Jahres |
-| `GET` | `/urlaubsverfall/{token}` | Hinweis, wenn Resturlaub verfällt |
+| `GET` | `/mein/urlaubsverfall` | Hinweis, wenn Resturlaub verfällt (Übergang: `/urlaubsverfall/{token}`) |
 
 ### LangzeitkrankmeldungMobileController
 
-**Basis-URL:** `/api/zeiterfassung/langzeitkrankmeldung`
+**Basis-URL:** `/api/zeiterfassung`
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/{token}` | Laufende Langzeitkrankmeldung des Mitarbeiters (leer, wenn keine) |
+| `GET` | `/mein/langzeitkrankmeldung` | Laufende Langzeitkrankmeldung des Mitarbeiters (leer, wenn keine; Übergang: `/langzeitkrankmeldung/{token}`) |
 
 ### PushSubscriptionController
 
@@ -1430,22 +1439,22 @@ Antwort von `/steuerberater`: `{ jahr, monat, stundenart, zeilen[], alleFestgesc
 
 **Basis-URL:** `/api/mitarbeiter`
 
-Den App-Anmeldecode (Login-Token) eines Mitarbeiters sehen nur Admins und der Mitarbeiter selbst.
-Lohnbeträge (`stundenlohn`, `festerMonatslohn`, `monatslohnAktuell`, `kalkulatorischerLohnMonat`, `geldwertVorteilMonat`, `produktiveStundenProWoche`) sind nur für Admins gefüllt (sonst `null`, auch in `by-token`); speichert ein Nicht-Admin, bleiben alle Lohnfelder (dazu Lohnart, „keine verkaufbaren Stunden“ und das Geschäftsführer-Kennzeichen) unverändert, und der Stundenlohn-Verlauf ist nur für Admins erreichbar (sonst 403). `produktiveStundenProWoche` (0–80, nur bei Geschäftsführern, sonst `null`; 400 „Die Stunden pro Woche müssen zwischen 0 und 80 liegen.“) siehe `docs/stundensatz-rechner-api.md`, Fachregel 11.
+Den App-Anmeldecode eines Mitarbeiters sehen und erneuern nur Admins und der Mitarbeiter selbst (`/{id}/anmelde-code`, `/{id}/qr-code`). Im `MitarbeiterDto` steht er nie, nur `hatAnmeldeCode` (`true`, wenn ein gültiger Code existiert). Gespeichert ist er nur als Hash plus verschlüsselte Fassung (siehe `docs/MOBILE_TOKEN_SECURITY.md`, „Anmelde-Code“).
+Lohnbeträge (`stundenlohn`, `festerMonatslohn`, `monatslohnAktuell`, `kalkulatorischerLohnMonat`, `geldwertVorteilMonat`, `produktiveStundenProWoche`) sind nur für Admins gefüllt (sonst `null`, auch im Handy-Profil `/api/zeiterfassung/mein/profil`); speichert ein Nicht-Admin, bleiben alle Lohnfelder (dazu Lohnart, „keine verkaufbaren Stunden“ und das Geschäftsführer-Kennzeichen) unverändert, und der Stundenlohn-Verlauf ist nur für Admins erreichbar (sonst 403). `produktiveStundenProWoche` (0–80, nur bei Geschäftsführern, sonst `null`; 400 „Die Stunden pro Woche müssen zwischen 0 und 80 liegen.“) siehe `docs/stundensatz-rechner-api.md`, Fachregel 11.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/` | Alle Mitarbeiter auf einmal (Auswahllisten; Reihenfolge nicht festgelegt) |
-| `GET` | `/seite?seite=0&groesse=24&suche=&abteilungId=&aktiv=` | Mitarbeiter-Übersicht in Seiten, Antwort `Seite` (siehe Legende). Ohne Filter dieselben Personen wie `GET /` (alle Menschen, auch ausgeschiedene), sortiert nach Nachname, Vorname (ohne Groß-/Kleinschreibung), dann `id`. `seite` ab 0 (negativ → 0), `groesse` Standard 24, 1–48 (Grenzen über `SeitenAnfrage`); `suche` getrimmt, höchstens 100 Zeichen (länger wird gekürzt), ohne Groß-/Kleinschreibung über Vorname, Nachname, „Vorname Nachname“ und E-Mail, leer = alle. `abteilungId` (optional): nur Personen, die (u. a.) dieser Abteilung angehören – wer mehreren Abteilungen angehört, erscheint bei jeder, aber nie doppelt; unbekannte ID → leere Seite (`gesamt` 0), `abteilungId` ≤ 0 → 400 `{message: "Ungültige Abteilung."}`. `aktiv` (optional): `true` = nur aktive, `false` = nur nicht aktive (ausgeschiedene), fehlt = alle; `MitarbeiterDto.aktiv` ist immer gefüllt. Alle Filter mit `suche` kombinierbar. Suche, Filter, Zählung (`gesamt`), Sortierung und Seitenschnitt in der Datenbank. Lohnfelder und fremde Anmelde-Codes wie bei `GET /` verborgen. Für jeden Angemeldeten; 400 bei nicht-numerischem `seite`/`groesse`/`abteilungId` und bei `aktiv` ungleich `true`/`false` |
+| `GET` | `/seite?seite=0&groesse=24&suche=&abteilungId=&aktiv=` | Mitarbeiter-Übersicht in Seiten, Antwort `Seite` (siehe Legende). Ohne Filter dieselben Personen wie `GET /` (alle Menschen, auch ausgeschiedene), sortiert nach Nachname, Vorname (ohne Groß-/Kleinschreibung), dann `id`. `seite` ab 0 (negativ → 0), `groesse` Standard 24, 1–48 (Grenzen über `SeitenAnfrage`); `suche` getrimmt, höchstens 100 Zeichen (länger wird gekürzt), ohne Groß-/Kleinschreibung über Vorname, Nachname, „Vorname Nachname“ und E-Mail, leer = alle. `abteilungId` (optional): nur Personen, die (u. a.) dieser Abteilung angehören – wer mehreren Abteilungen angehört, erscheint bei jeder, aber nie doppelt; unbekannte ID → leere Seite (`gesamt` 0), `abteilungId` ≤ 0 → 400 `{message: "Ungültige Abteilung."}`. `aktiv` (optional): `true` = nur aktive, `false` = nur nicht aktive (ausgeschiedene), fehlt = alle; `MitarbeiterDto.aktiv` ist immer gefüllt. Alle Filter mit `suche` kombinierbar. Suche, Filter, Zählung (`gesamt`), Sortierung und Seitenschnitt in der Datenbank. Lohnfelder wie bei `GET /` verborgen. Für jeden Angemeldeten; 400 bei nicht-numerischem `seite`/`groesse`/`abteilungId` und bei `aktiv` ungleich `true`/`false` |
 | `GET` | `/{id}` | Einzelner Mitarbeiter |
 | `POST` | `/` | Mitarbeiter anlegen |
 | `PUT` | `/{id}` | Mitarbeiter ändern |
 | `DELETE` | `/{id}` | Mitarbeiter löschen |
 | `POST` | `/{id}/dokumente` | Dokument hochladen |
 | `GET` | `/{id}/dokumente` | Dokumente des Mitarbeiters |
-| `GET` | `/{id}/qr-code` | QR-Code zum Anmelden in der Handy-App |
-| `POST` | `/{id}/regenerate-token` | Neuen App-Anmeldecode erzeugen |
-| `GET` | `/by-token/{token}` | Mitarbeiter zum App-Anmeldecode (Handy-App) |
+| `GET` | `/{id}/anmelde-code` | App-Anmeldecode anzeigen: `{vorhanden, anzeigbar, code}` (`code` nur, wenn anzeigbar), `Cache-Control: no-store`. Kein Code: `{false, false, null}`; Code da, aber ohne/mit anderem Schlüssel nicht lesbar: `{true, false, null}`. Nur Admin oder der Mitarbeiter selbst (sonst 403 `{message}`), unbekannte ID oder System-Mitarbeiter 404 |
+| `POST` | `/{id}/anmelde-code` | Neuen App-Anmeldecode erzeugen; der alte meldet sofort niemanden mehr an (401). Antwort wie `GET` mit dem neuen Code; ohne Schlüssel einmalig `code` gefüllt bei `anzeigbar: false`. Rechte wie `GET` |
+| `GET` | `/{id}/qr-code?width=&height=` | QR-Code (PNG, `no-store`, Kante 100–1000 px) mit `<zeiterfassung.base-url>/zeiterfassung/#token=<code>` (Code im Fragment, geht beim Öffnen nicht an den Server). 404 ohne anzeigbaren Code, 403 ohne Recht |
 | `GET` | `/{id}/notizen` | Notizen |
 | `POST` | `/{id}/notizen` | Notiz anlegen |
 | `DELETE` | `/notizen/{notizId}` | Notiz löschen |

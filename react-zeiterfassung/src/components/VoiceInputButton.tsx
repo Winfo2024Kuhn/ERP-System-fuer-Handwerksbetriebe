@@ -179,7 +179,7 @@ export default function VoiceInputButton({
             const abbruch = new AbortController()
             abbruchRef.current = abbruch
             try {
-                const text = await transkribiere(aufnahme, token, abbruch.signal)
+                const text = await transkribiere(aufnahme, abbruch.signal)
                 // Anhaengen statt ersetzen. Der vorhandene Text bleibt unangetastet.
                 const alt = wert.trimEnd()
                 onErgebnis(alt ? `${alt}\n\n${text}` : text)

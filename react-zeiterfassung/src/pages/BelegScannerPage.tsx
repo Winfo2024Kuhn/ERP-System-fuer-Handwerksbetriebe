@@ -126,7 +126,7 @@ export default function BelegScannerPage() {
 
     useEffect(() => {
         if (!token) return
-        fetch(`/api/buchhaltung/mobile/me/permissions?token=${token}`)
+        fetch(`/api/buchhaltung/mobile/me/permissions`)
             .then(res => res.ok ? res.json() : { darfScannen: false, darfSehen: false })
             .then(setPermission)
             .catch(() => setPermission({ darfScannen: false, darfSehen: false }))
@@ -140,7 +140,7 @@ export default function BelegScannerPage() {
     // weiterlaeuft.
     const reloadServerBelege = useCallback(async () => {
         if (!token) return
-        await fetch(`/api/buchhaltung/mobile/belege?token=${encodeURIComponent(token)}`)
+        await fetch(`/api/buchhaltung/mobile/belege`)
             .then(async res => {
                 if (res.ok) setServerBelege((await res.json()) as ServerBeleg[])
             })

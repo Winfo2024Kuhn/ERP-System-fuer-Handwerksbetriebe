@@ -88,6 +88,7 @@ class BelegscannerZuordnungIntegrationTest {
     @MockitoBean private BelegKiKostenkontoService kostenkontoService;
     @MockitoBean private BelegSplitService belegSplitService;
     @MockitoBean private KasseSaldoService kasseSaldoService;
+    @MockitoBean private org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @MockitoBean private BelegAuditService auditService;
     @MockitoBean private KassenbuchSchreibschutz schreibschutz;
     @MockitoBean private BelegVorschlagService vorschlagService;

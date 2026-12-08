@@ -33,13 +33,15 @@ const psql = (sql) =>
     execFileSync('docker', ['compose', '-p', projekt, 'exec', '-T', 'postgres', 'sh', '-c',
         'psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB"'], { cwd: root, input: sql }).toString().trim();
 
-// Nur Demo-Daten: der Anmelde-Code von Jonas Beispiel aus scripts/demo/demo-daten.sql
-const token = psql("SELECT login_token FROM mitarbeiter WHERE vorname = 'Jonas' AND nachname = 'Beispiel';");
-if (!token) throw new Error('Kein Demo-Mitarbeiter "Jonas Beispiel" gefunden. Läuft die Demo?');
+// Nur Demo-Daten: der feste Anmelde-Code von Jonas Beispiel aus scripts/demo/demo-daten.sql
+// (die Datenbank kennt ihn nur als Hash)
+const token = 'de300000-0000-4000-8000-000000000001';
+const jonas = "SELECT id FROM mitarbeiter WHERE vorname = 'Jonas' AND nachname = 'Beispiel'";
+if (!psql(`${jonas};`)) throw new Error('Kein Demo-Mitarbeiter "Jonas Beispiel" gefunden. Läuft die Demo?');
 // Offene Buchungen von Jonas (etwa aus einem abgebrochenen Lauf) entfernen, sonst startet der
 // Rundgang nicht auf der leeren Startseite
 const offeneLoeschen = () => psql(`DELETE FROM zeitbuchung WHERE ende_zeit IS NULL
-    AND mitarbeiter_id = (SELECT id FROM mitarbeiter WHERE login_token = '${token}');`);
+    AND mitarbeiter_id = (${jonas});`);
 offeneLoeschen();
 
 // CHROMIUM=/pfad/zu/chrome nimmt einen schon installierten Chromium statt des Playwright-eigenen
@@ -61,7 +63,7 @@ page.setDefaultTimeout(180_000); // ein ausgelasteter Rechner darf langsam sein
 const pause = (ms) => page.waitForTimeout(ms);
 
 // Anmelden und einmal komplett laden, bevor die Aufnahme beginnt
-await page.goto(`${basis}/zeiterfassung/?token=${encodeURIComponent(token)}`);
+await page.goto(`${basis}/zeiterfassung/#token=${encodeURIComponent(token)}`);
 await page.getByText('Zeit erfassen', { exact: true }).waitFor();
 await page.reload();
 await page.getByText('Zeit erfassen', { exact: true }).waitFor();

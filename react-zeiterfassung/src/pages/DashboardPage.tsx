@@ -8,6 +8,7 @@ import { zeitkontoHinweis } from '../types/zeitkonto'
 import { useZeitkontoStatus } from '../hooks/useZeitkontoStatus'
 import { NachrichtenGlocke } from '../features/nachrichten/NachrichtenGlocke'
 import { useToast } from '../components/ui/toast'
+import { meinAdresse } from '../auth/meinApi'
 
 interface Session {
     projektId: number | null
@@ -178,7 +179,7 @@ export default function DashboardPage({ mitarbeiter, syncStatus, abgleichNummer 
     useEffect(() => {
         const token = localStorage.getItem('zeiterfassung_token')
         if (!token) return
-        fetch(`/api/buchhaltung/mobile/me/permissions?token=${token}`)
+        fetch(`/api/buchhaltung/mobile/me/permissions`)
             .then(res => res.ok ? res.json() : null)
             .then(data => { if (data?.darfScannen) setDarfBelegeScannen(true) })
             .catch(() => { /* offline -> Kachel bleibt versteckt, kein Drama */ })
@@ -198,7 +199,7 @@ export default function DashboardPage({ mitarbeiter, syncStatus, abgleichNummer 
         const token = localStorage.getItem('zeiterfassung_token')
         if (!token) return
 
-        const heuteData = await OfflineService.getHeuteGearbeitet(token)
+        const heuteData = await OfflineService.getHeuteGearbeitet()
         const serverMinuten = (heuteData.stunden || 0) * 60 + (heuteData.minuten || 0)
 
         // Laufende Session ermitteln. Quelle: lokale Session zuerst, dann
@@ -313,7 +314,7 @@ export default function DashboardPage({ mitarbeiter, syncStatus, abgleichNummer 
             const controller = new AbortController()
             const timeoutId = setTimeout(() => controller.abort(), 2000)
 
-            const res = await fetch(`/api/zeiterfassung/aktiv/${token}`, {
+            const res = await fetch(meinAdresse('aktiv'), {
                 signal: controller.signal
             })
             clearTimeout(timeoutId)
@@ -380,7 +381,7 @@ export default function DashboardPage({ mitarbeiter, syncStatus, abgleichNummer 
         const token = localStorage.getItem('zeiterfassung_token')
         if (!token) return
         try {
-            const res = await fetch(`/api/zeiterfassung/langzeitkrankmeldung/${token}`)
+            const res = await fetch(meinAdresse('langzeitkrankmeldung'))
             if (res.ok) {
                 const data = await res.json()
                 if (data && data.phase) {
@@ -642,13 +643,13 @@ export default function DashboardPage({ mitarbeiter, syncStatus, abgleichNummer 
     // Open Arbeitsgang switch modal
     // Ohne Netz kommen Tätigkeiten und Projekte vom letzten Abgleich (Handy-Speicher).
     const handleOpenArbeitsgangSwitch = async () => {
-        const token = localStorage.getItem('zeiterfassung_token') || undefined
+        const angemeldet = !!localStorage.getItem('zeiterfassung_token')
         let agData: Arbeitsgang[]
         let projData: ProjektSummary[]
         try {
             // Gleichzeitig laden: Bei schwachem Netz wartet man sonst zweimal aufs Zeitlimit.
             ;[agData, projData] = await Promise.all([
-                OfflineService.getArbeitsgaenge(token) as Promise<Arbeitsgang[]>,
+                (angemeldet ? OfflineService.getEigeneArbeitsgaenge() : OfflineService.getArbeitsgaenge()) as Promise<Arbeitsgang[]>,
                 OfflineService.getProjekte() as Promise<ProjektSummary[]>,
             ])
         } catch {

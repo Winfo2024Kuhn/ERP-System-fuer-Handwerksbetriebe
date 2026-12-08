@@ -95,7 +95,7 @@ public class AuthController {
 
         MitarbeiterInfo mitarbeiter = null;
         if (profile.getMitarbeiter() != null) {
-            mitarbeiter = new MitarbeiterInfo(profile.getMitarbeiter().getId(), profile.getMitarbeiter().getLoginToken());
+            mitarbeiter = new MitarbeiterInfo(profile.getMitarbeiter().getId());
         }
 
         return ResponseEntity.ok(new MeResponse(
@@ -155,7 +155,8 @@ public class AuthController {
     public record BootstrapStatusResponse(boolean hasLoginUsers, boolean setupRequired) {
     }
 
-    public record MitarbeiterInfo(Long id, String loginToken) {
+    /** Verknüpfter Mitarbeiter; bewusst ohne Anmelde-Code (das PC-Programm braucht ihn nicht). */
+    public record MitarbeiterInfo(Long id) {
     }
 
     public record MeResponse(

@@ -11,6 +11,7 @@ vi.mock('../services/OfflineService', () => ({
         getPendingEntries: vi.fn(),
         getProjekte: vi.fn(),
         getArbeitsgaenge: vi.fn(),
+        getEigeneArbeitsgaenge: vi.fn(),
     },
 }))
 
@@ -75,6 +76,9 @@ describe('TagesbuchungenPage', () => {
             { id: 11, beschreibung: 'Montage' },
             { id: 12, beschreibung: 'Service' },
         ])
+        mockedOfflineService.getEigeneArbeitsgaenge.mockResolvedValue([
+            { id: 11, beschreibung: 'Montage' },
+        ])
         mockedOfflineService.getPendingEntries.mockResolvedValue([])
         mockedOfflineService.getTagesbuchungen.mockResolvedValue({ buchungen: [], fromCache: false })
     })
@@ -92,7 +96,7 @@ describe('TagesbuchungenPage', () => {
         previousDay.setDate(previousDay.getDate() - 1)
         const previousDayKey = toDateKey(previousDay)
 
-        mockedOfflineService.getTagesbuchungen.mockImplementation(async (_token, datum) => {
+        mockedOfflineService.getTagesbuchungen.mockImplementation(async (datum) => {
             if (datum === previousDayKey) {
                 return {
                     buchungen: [

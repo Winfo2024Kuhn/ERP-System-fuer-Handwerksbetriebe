@@ -75,6 +75,8 @@ describe('OfflineService', () => {
         await _resetForTesting()
 
         localStorage.clear()
+        // Gemerkte Stände hängen an der Mitarbeiter-ID, nicht am Code.
+        localStorage.setItem('zeiterfassung_mitarbeiter', JSON.stringify({ id: 1, name: 'Max Mustermann' }))
 
         // Default: online
         Object.defineProperty(navigator, 'onLine', { writable: true, value: true })
@@ -447,7 +449,7 @@ describe('OfflineService', () => {
             localStorage.setItem('zeiterfassung_token', 'tok-max')
             vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
                 const u = String(url)
-                const body = u.includes('/buchungszeitfenster/') ? { fuehrtZeitkonto: true, eingerichtet: true, hinweis: null } : []
+                const body = u.includes('/buchungszeitfenster') ? { fuehrtZeitkonto: true, eingerichtet: true, hinweis: null } : []
                 return { ok: true, status: 200, json: () => Promise.resolve(body) } as Response
             })
 
@@ -455,7 +457,7 @@ describe('OfflineService', () => {
 
             vi.restoreAllMocks()
             vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
-            expect(await OfflineService.getZeitkontoStatus('tok-max')).toEqual({
+            expect(await OfflineService.getZeitkontoStatus()).toEqual({
                 status: { fuehrtZeitkonto: true, eingerichtet: true, hinweis: null },
                 ausCache: true,
             })
@@ -567,7 +569,7 @@ describe('OfflineService', () => {
 
         it('wartet bei schwachem Netz höchstens 3 Sekunden und nimmt dann den Speicher', async () => {
             vi.spyOn(globalThis, 'fetch').mockImplementation(() => ok([{ id: 7, beschreibung: 'Montage' }]))
-            await OfflineService.getArbeitsgaenge('tok-max')
+            await OfflineService.getEigeneArbeitsgaenge()
             vi.restoreAllMocks()
             // Nur setTimeout vortäuschen – der Handy-Speicher (fake-indexeddb) braucht echte Zeitgeber.
             vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -576,7 +578,7 @@ describe('OfflineService', () => {
                 const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => new Promise((_resolve, reject) => {
                     init?.signal?.addEventListener('abort', () => reject(new DOMException('abgebrochen', 'AbortError')))
                 }))
-                const ergebnis = OfflineService.getArbeitsgaenge('tok-max')
+                const ergebnis = OfflineService.getEigeneArbeitsgaenge()
                 await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalled())
                 await vi.advanceTimersByTimeAsync(2999)
                 let fertig = false
@@ -611,57 +613,58 @@ describe('OfflineService', () => {
 
         it('liefert online die Server-Antwort und merkt sie sich', async () => {
             const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => ok(eingerichtet))
-            expect(await OfflineService.getZeitkontoStatus('tok-max')).toEqual({ status: eingerichtet, ausCache: false })
-            expect(String(fetchSpy.mock.calls[0][0])).toBe('/api/zeiterfassung/buchungszeitfenster/tok-max')
+            expect(await OfflineService.getZeitkontoStatus()).toEqual({ status: eingerichtet, ausCache: false })
+            expect(String(fetchSpy.mock.calls[0][0])).toBe('/api/zeiterfassung/mein/buchungszeitfenster')
 
             vi.restoreAllMocks()
             vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
-            expect(await OfflineService.getZeitkontoStatus('tok-max')).toEqual({ status: eingerichtet, ausCache: true })
+            expect(await OfflineService.getZeitkontoStatus()).toEqual({ status: eingerichtet, ausCache: true })
         })
 
         it('liefert offline ohne gemerkten Stand null (unbekannt), nicht „nicht eingerichtet“', async () => {
             vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
-            expect(await OfflineService.getZeitkontoStatus('tok-max')).toEqual({ status: null, ausCache: true })
+            expect(await OfflineService.getZeitkontoStatus()).toEqual({ status: null, ausCache: true })
         })
 
         it('nimmt bei Serverfehler (5xx) den gemerkten Stand', async () => {
             vi.spyOn(globalThis, 'fetch').mockImplementation(() => ok(eingerichtet))
-            await OfflineService.getZeitkontoStatus('tok-max')
+            await OfflineService.getZeitkontoStatus()
             vi.restoreAllMocks()
             vi.spyOn(globalThis, 'fetch').mockImplementation(() => serverError(503))
-            expect(await OfflineService.getZeitkontoStatus('tok-max')).toEqual({ status: eingerichtet, ausCache: true })
+            expect(await OfflineService.getZeitkontoStatus()).toEqual({ status: eingerichtet, ausCache: true })
         })
 
         it('eine echte Server-Antwort ersetzt den gemerkten Stand – auch „nicht eingerichtet“', async () => {
             vi.spyOn(globalThis, 'fetch').mockImplementation(() => ok(eingerichtet))
-            await OfflineService.getZeitkontoStatus('tok-max')
+            await OfflineService.getZeitkontoStatus()
             vi.restoreAllMocks()
             vi.spyOn(globalThis, 'fetch').mockImplementation(() => ok(nichtEingerichtet))
-            expect(await OfflineService.getZeitkontoStatus('tok-max')).toEqual({ status: nichtEingerichtet, ausCache: false })
+            expect(await OfflineService.getZeitkontoStatus()).toEqual({ status: nichtEingerichtet, ausCache: false })
             vi.restoreAllMocks()
             vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
-            expect((await OfflineService.getZeitkontoStatus('tok-max')).status).toEqual(nichtEingerichtet)
+            expect((await OfflineService.getZeitkontoStatus()).status).toEqual(nichtEingerichtet)
         })
 
         it('merkt sich eine unvollständige Antwort nicht', async () => {
             vi.spyOn(globalThis, 'fetch').mockImplementation(() => ok({ hinweis: null }))
-            expect(await OfflineService.getZeitkontoStatus('tok-max')).toEqual({ status: null, ausCache: true })
+            expect(await OfflineService.getZeitkontoStatus()).toEqual({ status: null, ausCache: true })
         })
 
         it('urteilt bei echter Ablehnung (403) nicht über die Arbeitszeit', async () => {
             vi.spyOn(globalThis, 'fetch').mockImplementation(() => ok(nichtEingerichtet))
-            await OfflineService.getZeitkontoStatus('tok-max')
+            await OfflineService.getZeitkontoStatus()
             vi.restoreAllMocks()
             vi.spyOn(globalThis, 'fetch').mockImplementation(() => clientError(403))
-            expect(await OfflineService.getZeitkontoStatus('tok-max')).toEqual({ status: null, ausCache: false })
+            expect(await OfflineService.getZeitkontoStatus()).toEqual({ status: null, ausCache: false })
         })
 
-        it('hält gemerkte Stände je Mitarbeiter-Token getrennt', async () => {
+        it('hält gemerkte Stände je Mitarbeiter getrennt', async () => {
             vi.spyOn(globalThis, 'fetch').mockImplementation(() => ok(eingerichtet))
-            await OfflineService.getZeitkontoStatus('tok-max')
+            await OfflineService.getZeitkontoStatus()
             vi.restoreAllMocks()
             vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
-            expect((await OfflineService.getZeitkontoStatus('tok-erika')).status).toBeNull()
+            localStorage.setItem('zeiterfassung_mitarbeiter', JSON.stringify({ id: 2, name: 'Erika Musterfrau' }))
+            expect((await OfflineService.getZeitkontoStatus()).status).toBeNull()
         })
     })
 
@@ -669,7 +672,7 @@ describe('OfflineService', () => {
     describe('getHeuteGearbeitet', () => {
         it('sollte Server-Daten zurückgeben wenn online', async () => {
             vi.spyOn(globalThis, 'fetch').mockImplementation(() => ok({ stunden: 3, minuten: 45 }))
-            const r = await OfflineService.getHeuteGearbeitet('tok')
+            const r = await OfflineService.getHeuteGearbeitet()
             expect(r).toEqual({ stunden: 3, minuten: 45, fromCache: false, aktiveBuchungStartZeit: null })
         })
 
@@ -677,7 +680,7 @@ describe('OfflineService', () => {
             vi.spyOn(globalThis, 'fetch').mockImplementation(() => ok({
                 stunden: 1, minuten: 30, aktiveBuchungStartZeit: '2024-06-15T08:00:00',
             }))
-            const r = await OfflineService.getHeuteGearbeitet('tok')
+            const r = await OfflineService.getHeuteGearbeitet()
             expect(r).toEqual({
                 stunden: 1, minuten: 30, fromCache: false,
                 aktiveBuchungStartZeit: '2024-06-15T08:00:00',
@@ -686,19 +689,63 @@ describe('OfflineService', () => {
 
         it('sollte {0,0} wenn kein Cache und offline', async () => {
             vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
-            const r = await OfflineService.getHeuteGearbeitet('tok')
+            const r = await OfflineService.getHeuteGearbeitet()
             expect(r).toEqual({ stunden: 0, minuten: 0, fromCache: true, aktiveBuchungStartZeit: null })
         })
 
         it('sollte gecachte Werte mit fromCache=true zurückgeben wenn offline', async () => {
             vi.spyOn(globalThis, 'fetch').mockImplementationOnce(() => ok({ stunden: 2, minuten: 15 }))
-            await OfflineService.getHeuteGearbeitet('tok')
+            await OfflineService.getHeuteGearbeitet()
 
             vi.restoreAllMocks()
             vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
 
-            const r = await OfflineService.getHeuteGearbeitet('tok')
+            const r = await OfflineService.getHeuteGearbeitet()
             expect(r).toEqual({ stunden: 2, minuten: 15, fromCache: true, aktiveBuchungStartZeit: null })
+        })
+    })
+
+    // ==================== CODE NIE IN ADRESSE ODER SPEICHER-SCHLÜSSEL ====================
+    describe('Anmelde-Code in Adressen und Speicher-Schlüsseln', () => {
+        const CODE = '00000000-0000-4000-8000-00000000c0de'
+
+        it('holt die eigenen Daten über /mein/ und merkt sie unter der Mitarbeiter-ID', async () => {
+            localStorage.setItem('zeiterfassung_token', CODE)
+            const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => ok({ stunden: 1, minuten: 0, fuehrtZeitkonto: true, eingerichtet: true, hinweis: null }))
+            await OfflineService.getHeuteGearbeitet()
+            await OfflineService.getTagesbuchungen('2026-12-08')
+            await OfflineService.getZeitkontoStatus()
+            await OfflineService.getEigeneArbeitsgaenge()
+
+            expect(fetchSpy.mock.calls.map(([url]) => String(url))).toEqual([
+                '/api/zeiterfassung/mein/heute',
+                '/api/zeiterfassung/mein/buchungen?datum=2026-12-08',
+                '/api/zeiterfassung/mein/buchungszeitfenster',
+                '/api/zeiterfassung/mein/arbeitsgaenge',
+            ])
+            const db = await openDB('zeiterfassung-db', 2)
+            const schluessel = (await db.getAllKeys('master_data')).map(String)
+            db.close()
+            expect(schluessel.some(k => k.includes(CODE))).toBe(false)
+            expect(schluessel).toEqual(expect.arrayContaining(['heute_gearbeitet@1', 'tagesbuchungen@1@2026-12-08', 'zeitkonto_status@1']))
+        })
+
+        it('entfernt alte Speicher-Schlüssel mit Code und lässt alles andere stehen', async () => {
+            const db = await openDB('zeiterfassung-db', 2)
+            await db.put('master_data', { key: `heute_gearbeitet_${CODE}`, value: {} })
+            await db.put('master_data', { key: `tagesbuchungen_${CODE}_2026-12-08`, value: [] })
+            await db.put('master_data', { key: `zeitkonto_status_${CODE}`, value: {} })
+            await db.put('master_data', { key: 'heute_gearbeitet@1', value: {} })
+            await db.put('master_data', { key: 'projekte', value: [] })
+            await db.put('pending', { id: 'op-1', type: 'stop', data: { token: CODE }, timestamp: '', originalTime: '', status: 'pending', attemptCount: 0 })
+            db.close()
+
+            await OfflineService.alteCodeSchluesselEntfernen()
+
+            const nachher = await openDB('zeiterfassung-db', 2)
+            expect((await nachher.getAllKeys('master_data')).map(String).sort()).toEqual(['heute_gearbeitet@1', 'projekte'])
+            expect(await nachher.count('pending')).toBe(1)
+            nachher.close()
         })
     })
 
@@ -707,7 +754,7 @@ describe('OfflineService', () => {
             const data = [{ id: 1, startMinuten: 480, endeMinuten: 540 }]
             vi.spyOn(globalThis, 'fetch').mockImplementation(() => ok(data))
 
-            const result = await OfflineService.getTagesbuchungen('tok', '2024-06-15')
+            const result = await OfflineService.getTagesbuchungen('2024-06-15')
 
             expect(result).toEqual({ buchungen: data, fromCache: false })
         })
@@ -715,12 +762,12 @@ describe('OfflineService', () => {
         it('sollte gecachte Tagesbuchungen zurückgeben wenn offline', async () => {
             const data = [{ id: 7, startMinuten: 600, endeMinuten: 660 }]
             vi.spyOn(globalThis, 'fetch').mockImplementationOnce(() => ok(data))
-            await OfflineService.getTagesbuchungen('tok', '2024-06-15')
+            await OfflineService.getTagesbuchungen('2024-06-15')
 
             vi.restoreAllMocks()
             vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
 
-            const result = await OfflineService.getTagesbuchungen('tok', '2024-06-15')
+            const result = await OfflineService.getTagesbuchungen('2024-06-15')
 
             expect(result).toEqual({ buchungen: data, fromCache: true })
         })
@@ -728,7 +775,7 @@ describe('OfflineService', () => {
         it('sollte leere Tagesbuchungen aus Cache-Fallback liefern wenn kein Cache existiert', async () => {
             vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
 
-            const result = await OfflineService.getTagesbuchungen('tok', '2024-06-15')
+            const result = await OfflineService.getTagesbuchungen('2024-06-15')
 
             expect(result).toEqual({ buchungen: [], fromCache: true })
         })

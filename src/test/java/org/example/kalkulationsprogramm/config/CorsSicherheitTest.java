@@ -62,7 +62,7 @@ class CorsSicherheitTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean FrontendUserDetailsService users;
-    @MockitoBean MitarbeiterRepository mitarbeiter;
+        @MockitoBean org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
 
     @Test
     void eingetrageneWebseiteDarfMitAnmeldungLesen() throws Exception {
@@ -144,7 +144,7 @@ class CorsSicherheitTest {
         Mitarbeiter mitarbeiterIn = new Mitarbeiter();
         mitarbeiterIn.setId(7L);
         mitarbeiterIn.setAktiv(true);
-        when(mitarbeiter.findByLoginTokenAndAktivTrue(TOKEN)).thenReturn(Optional.of(mitarbeiterIn));
+        when(anmeldeCodes.findeAktiven(TOKEN)).thenReturn(Optional.of(mitarbeiterIn));
         mvc.perform(get("/api/zeiterfassung/projekte").header("Origin", FREMD).header("X-Auth-Token", TOKEN))
                 .andExpect(header().doesNotExist(ACAO));
     }

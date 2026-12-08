@@ -39,19 +39,19 @@ async function vorbereiten(page: Page): Promise<Mitschnitt> {
             serverBuchungLaeuft = false
             return route.fulfill({ json: { id: 400, stunden: 2, status: 'gestoppt' } })
         }
-        if (url.includes('/api/zeiterfassung/aktiv/')) {
+        if (url.includes('/api/zeiterfassung/mein/aktiv')) {
             return route.fulfill({
                 json: serverBuchungLaeuft
                     ? { id: 400, projektId: 77, projektName: 'Bauvorhaben Mustermann', arbeitsgangId: 11, arbeitsgangName: 'Montage', startZeit: start, typ: 'ARBEIT' }
                     : { aktiv: false },
             })
         }
-        if (url.includes('/api/zeiterfassung/buchungszeitfenster/')) {
+        if (url.includes('/api/zeiterfassung/mein/buchungszeitfenster')) {
             return route.fulfill({ json: { fuehrtZeitkonto: true, eingerichtet: true, hinweis: null } })
         }
         if (url.includes('/api/zeiterfassung/projekte')) return route.fulfill({ json: [] })
-        if (url.includes('/api/zeiterfassung/heute/')) return route.fulfill({ json: { stunden: 0, minuten: 0 } })
-        if (url.includes('/api/mitarbeiter/by-token/')) return route.fulfill({ json: { id: 1, vorname: 'Max', nachname: 'Mustermann', aktiv: true } })
+        if (url.includes('/api/zeiterfassung/mein/heute')) return route.fulfill({ json: { stunden: 0, minuten: 0 } })
+        if (url.includes('/api/zeiterfassung/mein/profil')) return route.fulfill({ json: { id: 1, vorname: 'Max', nachname: 'Mustermann', aktiv: true } })
         return route.fulfill({ json: [] })
     })
     return mitschnitt

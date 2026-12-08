@@ -20,7 +20,7 @@ function json(route: Route, body: unknown, status = 200) {
 
 const MAX = {
     id: 7, vorname: 'Max', nachname: 'Mustermann', aktiv: true, abteilungIds: [], abteilungNames: '',
-    jahresUrlaub: 30, stundenlohn: null, loginToken: null, istGeschaeftsfuehrer: false,
+    jahresUrlaub: 30, stundenlohn: null, hatAnmeldeCode: false, istGeschaeftsfuehrer: false,
 };
 
 async function stubbe(page: Page, zusatz: Partial<Stand> = {}) {

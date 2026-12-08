@@ -18,6 +18,7 @@ vi.mock('../services/OfflineService', async importOriginal => ({
   getLastSyncTime: vi.fn(async () => null),
   getKategorien: vi.fn(async () => [{ id: 1, name: 'Testkategorie' }]),
   getArbeitsgaenge: vi.fn(async () => [{ id: 1, beschreibung: 'Montage' }]),
+  getEigeneArbeitsgaenge: vi.fn(async () => [{ id: 1, beschreibung: 'Montage' }]),
   addPendingEntryWithOperationId: vi.fn(),
  },
 }))

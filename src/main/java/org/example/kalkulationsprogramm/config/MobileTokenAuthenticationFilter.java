@@ -32,9 +32,22 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.core.JacksonException;
 
-/** Authentifiziert mobile Aufrufe vor CSRF und vor jedem Fach-Controller. */
+/**
+ * Authentifiziert mobile Aufrufe vor CSRF und vor jedem Fach-Controller.
+ *
+ * <p>Ausweis ist der Anmelde-Code der Handy-App: im Header {@code X-Auth-Token}, bei GET/HEAD auch im Cookie
+ * {@code ze_token}. Gesucht wird nur über den Hash ({@code AnmeldeCodes}), mit Fehlversuchssperre
+ * ({@link TokenAttemptLimiter}).
+ *
+ * <p><b>Übergang, entfällt später:</b> Der Code im Pfad ({@link #TOKEN_PATH}, z. B.
+ * {@code /api/zeiterfassung/heute/{code}}) und im Query-Parameter {@code ?token=} wird weiter angenommen –
+ * für Handys mit alter App-Fassung im Cache, alte ausgedruckte QR-Codes und die Offline-Warteschlange. Neue
+ * Aufrufe nutzen {@code /api/zeiterfassung/mein/*} ohne Code in der Adresse.
+ */
 public final class MobileTokenAuthenticationFilter extends OncePerRequestFilter {
     static final String EXPLICIT_TOKEN = MobileTokenAuthenticationFilter.class.getName() + ".explicit";
+    /** Request-Attribut mit dem geprüften Code; nur {@link HandyAnmeldung} liest es. */
+    static final String GEPRUEFTER_CODE = MobileTokenAuthenticationFilter.class.getName() + ".code";
     private static final Pattern TOKEN = Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
     private static final Pattern TOKEN_PATH = Pattern.compile("/api/(?:mitarbeiter/by-token|zeiterfassung/(?:arbeitsgaenge|aktiv|heute|saldo|buchungen|urlaubsverfall|buchungszeitfenster|langzeitkrankmeldung))/([^/]+)");
     private static final int MAX_JSON_BYTES = 1_048_576;
@@ -121,6 +134,7 @@ public final class MobileTokenAuthenticationFilter extends OncePerRequestFilter 
             }
         }
         request.setAttribute(EXPLICIT_TOKEN, explicit);
+        request.setAttribute(GEPRUEFTER_CODE, credential);
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(new UsernamePasswordAuthenticationToken(new MobilePrincipal(employee.getId()), null,
                 List.of(new SimpleGrantedAuthority("ROLE_MOBILE"))));

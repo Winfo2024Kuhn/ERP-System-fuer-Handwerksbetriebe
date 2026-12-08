@@ -47,7 +47,7 @@ export default function MwstRechnerPage() {
         setLoading(true)
         try {
             const url = token
-                ? `/api/buchhaltung/mobile/mwst-rechner?token=${encodeURIComponent(token)}`
+                ? `/api/buchhaltung/mobile/mwst-rechner`
                 : '/api/buchhaltung/mobile/mwst-rechner'
             const res = await fetch(url, {
                 method: 'POST',

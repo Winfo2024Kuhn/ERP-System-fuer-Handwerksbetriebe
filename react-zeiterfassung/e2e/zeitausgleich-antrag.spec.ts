@@ -22,13 +22,13 @@ test.beforeEach(async ({ page }) => {
         const url = new URL(route.request().url())
         const path = url.pathname
 
-        if (path.includes('/by-token/')) {
+        if (path.includes('/mein/profil')) {
             return route.fulfill({ json: { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' } })
         }
         if (path.includes('buchungszeitfenster')) {
             return route.fulfill({ json: { fuehrtZeitkonto: true, eingerichtet: true, hinweis: null } })
         }
-        if (path.includes('/saldo/')) {
+        if (path.includes('/mein/saldo')) {
             return route.fulfill({
                 json: {
                     jahr: 2026,

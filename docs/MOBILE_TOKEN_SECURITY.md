@@ -6,7 +6,8 @@ Diese Anleitung beschreibt Token- und Objektberechtigungen der mobilen Zeiterfas
 
 Die mobile Oberfläche unter `/zeiterfassung` bleibt ohne Anmeldung ladbar. Die API-Bereiche der mobilen Spring-Security-Filterkette verlangen einen Token eines aktiven Mitarbeiters oder eine bestehende Desktop-Anmeldung.
 
-- Die PWA sendet ihren gespeicherten Token im Header `X-Auth-Token` an API-Aufrufe derselben Herkunft. Der Anmeldeaufruf verwendet weiterhin den Token im Pfad. Unterstützte bisherige Pfad- und `token`-Parameter bleiben verwendbar; widersprüchliche Token-Angaben werden zurückgewiesen.
+- Die PWA sendet ihren gespeicherten Token (Anmelde-Code) im Header `X-Auth-Token` an API-Aufrufe derselben Herkunft. Eigene Daten holt sie über `/api/zeiterfassung/mein/*` (Profil, Arbeitsgänge, laufende Buchung, heute, Saldo, Buchungen, Urlaubsverfall, Buchungszeitfenster, Langzeitkrankmeldung); der Code steht dort in keiner Adresse und landet so in keinem Proxy- oder Zugriffs-Log. Ohne Handy-Anmeldung (reine Büro-Sitzung) antworten diese Adressen mit `403` „Nur in der Handy-App verfügbar.“
+- **Übergang, entfällt später:** Die bisherigen Adressen mit dem Code im Pfad (`/api/mitarbeiter/by-token/{code}`, `/api/zeiterfassung/heute/{code}` usw.) und der Query-Parameter `?token=` funktionieren unverändert weiter – für Handys mit alter App-Fassung im Cache, alte ausgedruckte QR-Codes (`?token=` in der Adresse) und Buchungen in der Offline-Warteschlange. Der Code im JSON-Body von `POST /api/zeiterfassung/(start|stop|pause)` bleibt erlaubt. Widersprüchliche Code-Angaben werden zurückgewiesen.
 - Ein gültiger mobiler Token erlaubt nur die in `MobileApiPolicy` ausdrücklich aufgeführten Kombinationen aus HTTP-Methode und Route. `HEAD` wird dabei wie `GET` geprüft. Eine erlaubte Route gewährt keine pauschalen Verwaltungsrechte auf alle Pfade darunter.
 - Die Mitarbeiteridentität wird aus dem geprüften Token abgeleitet. Abweichende Mitarbeiterangaben in den geprüften Headern, Parametern und JSON-Feldern sowie ein `X-User-Profile-Id`-Header werden abgewiesen.
 - Das Cookie `ze_token` kann ausschließlich lesende `GET`-/`HEAD`-Aufrufe authentifizieren, etwa Bilder und Vorschauen. Für mobile Schreibzugriffe ist ein expliziter Token nötig. Geprüfte explizite Token-Aufrufe sind von CSRF ausgenommen; Desktop-Sitzungen behalten ihren CSRF-Schutz.
@@ -24,7 +25,30 @@ Die mobile Oberfläche unter `/zeiterfassung` bleibt ohne Anmeldung ladbar. Die 
 
 Diese Regeln bilden die vorhandene mobile Fachberechtigung ab: Projekt-/Anfrage-Bilder sind teamweit vorgesehen; eine bisher nicht vorhandene Mitarbeiter-Projekt-Zuordnung wird nicht erfunden. Neue Routen benötigen weiterhin passende Objektprüfungen.
 
-Nach dem Update die PWA neu laden, damit der neue Token-Transport und Service Worker aktiv sind. Der Worker entfernt die bisherigen pauschalen API-/Bilder-Caches und lädt geschützte API-Antworten nur über das Netz. Private Bilder und Dokumente benötigen damit eine Verbindung zur aktuellen Berechtigungsprüfung. Die explizite Offline-Zeiterfassung bleibt erhalten; schon heruntergeladene, exportierte oder anderweitig kopierte Daten können nicht rückwirkend entzogen werden. Bestehende QR-Codes und Tokens werden durch dieses Update nicht ersetzt. Es führt weder ein neues Ablaufdatum noch eine einmalige QR-Aktivierung ein. Ein entwendeter gültiger Token bleibt ein Zugangsmittel, solange er nicht ersetzt oder der Mitarbeiter deaktiviert wird. Browser und Offline-Abläufe verwenden weiterhin den vorhandenen Token; ein geänderter oder deaktivierter Token kann später keine ausstehenden Buchungen mehr authentifizieren.
+## Anmelde-Code: Speicherung, Anzeige, neuer Code
+
+Der persönliche Anmelde-Code (zufällige UUID) steht **nicht im Klartext** in der Datenbank. Je Mitarbeiter (nur `MitarbeiterArt.MENSCH`) gibt es zwei Spalten (Migration V461):
+
+| Spalte | Inhalt | Zweck |
+| --- | --- | --- |
+| `anmelde_code_hash` | SHA-256 (64 Hex-Zeichen) über den getrimmten, klein geschriebenen Code, eindeutig | Anmeldung: gesucht wird nur über den Hash |
+| `anmelde_code_verschluesselt` | Code, verschlüsselt mit `mail.credentials.encryption-key` (AES-GCM, `MailSecretService`) | Büro kann Code und QR-Code wieder anzeigen |
+
+Ein Datenbank-Dump allein enthält damit keine funktionierenden Codes; zum Entschlüsseln braucht es zusätzlich den Schlüssel, der außerhalb der Datenbank liegt (`app.env` bzw. `application-local.properties`). Abtippen in Großbuchstaben funktioniert, weil vor dem Hashen klein geschrieben wird. Alles rund um den Code läuft über `service/anmeldecode/` (`AnmeldeCodes`, `AnmeldeCodeHash`, `AnmeldeCodeQrCode`, `AnmeldeCodeZugriff`, `AnmeldeCodeUmstellung`).
+
+- **Anzeigen:** `GET /api/mitarbeiter/{id}/anmelde-code` (nur Admins und der Mitarbeiter selbst, `Cache-Control: no-store`). Ohne Schlüssel oder mit einem anderen Schlüssel ist der Code „nicht anzeigbar“ – er gilt trotzdem weiter.
+- **QR-Code:** `GET /api/mitarbeiter/{id}/qr-code` enthält `<zeiterfassung.base-url>/zeiterfassung/#token=<code>`. Der Code steht im Fragment (`#`), das der Browser beim Öffnen nicht an den Server schickt.
+- **Neuer Code („Handy verloren“):** `POST /api/mitarbeiter/{id}/anmelde-code` ersetzt Hash und verschlüsselte Fassung. Der alte Code meldet **sofort** niemanden mehr an (`401`); das alte Handy ist beim nächsten Abgleich abgemeldet, noch nicht übertragene Buchungen dieses Handys werden mit dem alten Code nicht mehr angenommen. Ohne Schlüssel zeigt nur diese eine Antwort den neuen Code.
+- **Kein Ablaufdatum:** Ein Code gilt, bis ein neuer erzeugt oder der Mitarbeiter deaktiviert wird.
+- **System-Mitarbeiter** (z. B. „Webseite“ des Anfrage-Funnels) haben keinen Anmelde-Code. Ihre feste Kennung (`__SYSTEM_FUNNEL__`) steht in `system_kennung` und meldet niemanden an.
+
+**Umstellung bestehender Codes (ohne Zutun, alle Handys bleiben angemeldet):** Die Migration V461 legt die Spalten an und füllt den Hash direkt in SQL aus dem bisherigen Klartext (`login_token`), sodass die Anmeldung ab der ersten Sekunde über den Hash läuft. Beim Start schreibt `AnmeldeCodeUmstellung` die verschlüsselte Fassung und löscht den Klartext (idempotent, jeder Start prüft erneut). Ist kein Schlüssel eingerichtet, wird der Klartext trotzdem gelöscht; die Handys bleiben angemeldet, die Codes lassen sich im Büro aber nicht mehr anzeigen (Warnung mit der Anzahl im Log, nie ein Code) – dann bei Bedarf einen neuen Code erzeugen. Die leere Altspalte `login_token` entfernt ein späteres Update. Codes, die sich nur in Groß-/Kleinschreibung unterscheiden (praktisch nie), gelten danach beide nicht; Verschlüsseln, das am Schlüssel scheitert, wird wie „ohne Schlüssel“ behandelt.
+
+**Beim Update mitziehen:**
+- **Öffentliches Handy-Gateway** (`deployment/mobile-public`): `mobile-routes.conf` (aus `sync_routes.py`) und `nginx.conf.template` aus derselben Version übernehmen und nginx neu laden bzw. das Gateway über `Start-MobilePublic.ps1` neu starten. Sonst lässt das Gateway die neuen Adressen `/api/zeiterfassung/mein/*` nicht durch; der Startskript-Preflight prüft jetzt `/api/zeiterfassung/mein/profil`.
+- **Handy-App einmal neu öffnen** (ganz schließen und wieder starten), damit die neue App-Fassung und ihr Service Worker aktiv sind. Erst sie erkennt neue QR-Codes mit `#token=`; bis dahin funktionieren die bisherigen Adressen als Übergang weiter.
+
+Nach dem Update die PWA neu laden, damit der neue Token-Transport und Service Worker aktiv sind. Der Worker entfernt die bisherigen pauschalen API-/Bilder-Caches und lädt geschützte API-Antworten nur über das Netz. Private Bilder und Dokumente benötigen damit eine Verbindung zur aktuellen Berechtigungsprüfung. Die explizite Offline-Zeiterfassung bleibt erhalten; schon heruntergeladene, exportierte oder anderweitig kopierte Daten können nicht rückwirkend entzogen werden. Bestehende QR-Codes und Codes bleiben gültig. Es gibt weder ein Ablaufdatum noch eine einmalige QR-Aktivierung. Ein entwendeter gültiger Token bleibt ein Zugangsmittel, solange er nicht ersetzt oder der Mitarbeiter deaktiviert wird. Browser und Offline-Abläufe verwenden weiterhin den vorhandenen Token; ein geänderter oder deaktivierter Token kann später keine ausstehenden Buchungen mehr authentifizieren.
 
 ## Fehlversuche und Wartezeiten
 
@@ -109,7 +133,7 @@ HTTPS über einen Reverse Proxy oder Tunnel ist Teil des späteren Betriebs. Ein
 4. **Routenliste prüfen:** `MobileApiPolicy` ist die einzige Liste dessen, was von außen erreichbar ist. Netzgrenze, Token-Prüfung und Gateway (`mobile-routes.conf`, erzeugt mit `sync_routes.py`) richten sich danach. Neue mobile Funktionen müssen dort eingetragen werden, sonst sind sie von außen gesperrt. Die Property `zeiterfassung.security.enabled=false` deaktiviert nur diese Netzgrenze, nicht die Spring-Security-Anmeldung; sie ist keine Lösung für ungeprüfte öffentliche Freigaben.
 5. **Fachliche Freigaben kontrollieren:** Die implementierten Objektprüfungen mit mehreren Testmitarbeitern über den tatsächlichen öffentlichen Eingang prüfen. Vorhandene Abteilungsrechte, BILDER-Gruppen und mobile Notizfreigaben bestimmen, welche Inhalte öffentlich angemeldete Mitarbeiter sehen dürfen.
 6. **Proxy und Limits prüfen:** Vertrauenswürdige Proxys eng konfigurieren, gefälschte `X-Forwarded-For`-Header testen und beobachten, ob unterschiedliche externe Geräte korrekt unterschieden werden. Bei mehreren Instanzen einen gemeinsamen oder vorgeschalteten Limiter einrichten.
-7. **Uploads und Betrieb absichern:** Netzgrenze und mitgeliefertes Gateway begrenzen öffentliche Upload-Anfragen auf 25 MiB. Mit den benötigten Bild-/Belegformaten testen. Das bestehende globale Multipart-Limit von 15 GB gilt damit nur im lokalen Netz; der 1-MB-JSON-Deckel im Token-Filter begrenzt Multipart-Dateien nicht. Updates, Backups und Wiederherstellung vorsehen. Tokens aus Proxy-/Anwendungslogs, Fehlerberichten und Analysewerkzeugen fernhalten beziehungsweise redigieren; insbesondere bisherige Token-Pfade und Query-Parameter können sonst in Zugriffslogs landen. Gültige Tokens nicht in öffentliche Tickets oder Screenshots übernehmen.
+7. **Uploads und Betrieb absichern:** Netzgrenze und mitgeliefertes Gateway begrenzen öffentliche Upload-Anfragen auf 25 MiB. Mit den benötigten Bild-/Belegformaten testen. Das bestehende globale Multipart-Limit von 15 GB gilt damit nur im lokalen Netz; der 1-MB-JSON-Deckel im Token-Filter begrenzt Multipart-Dateien nicht. Updates, Backups und Wiederherstellung vorsehen. Tokens aus Proxy-/Anwendungslogs, Fehlerberichten und Analysewerkzeugen fernhalten beziehungsweise redigieren; insbesondere die Übergangs-Adressen mit dem Code im Pfad oder in `?token=` können sonst in Zugriffslogs landen (die neuen Adressen unter `/api/zeiterfassung/mein/*` tragen ihn nur im Header). Gültige Tokens nicht in öffentliche Tickets oder Screenshots übernehmen.
 
 ## Funktionsprüfung und Fehlersuche
 
@@ -153,7 +177,7 @@ Würde das ERP vor der Website umgestellt, bekäme die Website bis zu deren Umst
 ## Quellen im Repository
 
 - [Entwurf und vereinbarter Umfang](superpowers/specs/2026-10-09-mobile-token-security-design.md), [Umsetzungsplan](superpowers/plans/2026-10-09-mobile-token-security.md)
-- [Token-Prüfung](../src/main/java/org/example/kalkulationsprogramm/config/MobileTokenAuthenticationFilter.java)
+- [Token-Prüfung](../src/main/java/org/example/kalkulationsprogramm/config/MobileTokenAuthenticationFilter.java) und [Anmelde-Codes (Hash, Verschlüsselung, neuer Code, Umstellung)](../src/main/java/org/example/kalkulationsprogramm/service/anmeldecode/)
 - [Erlaubte mobile Methoden und Routen](../src/main/java/org/example/kalkulationsprogramm/config/MobileApiPolicy.java)
 - [Wartezeiten und Speicherkapazität](../src/main/java/org/example/kalkulationsprogramm/config/TokenAttemptLimiter.java)
 - [Client-IP-Ermittlung](../src/main/java/org/example/kalkulationsprogramm/config/ClientIpResolver.java)

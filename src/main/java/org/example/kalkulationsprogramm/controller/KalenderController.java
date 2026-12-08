@@ -3,8 +3,8 @@ package org.example.kalkulationsprogramm.controller;
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.KalenderEintrag;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
-import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.service.KalenderService;
+import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
 public class KalenderController {
 
     private final KalenderService kalenderService;
-    private final MitarbeiterRepository mitarbeiterRepository;
+    private final AnmeldeCodes anmeldeCodes;
 
     /**
      * DTO für Teilnehmer.
@@ -125,7 +125,7 @@ public class KalenderController {
             @RequestParam String token,
             @RequestParam int jahr,
             @RequestParam int monat) {
-        Mitarbeiter mitarbeiter = mitarbeiterRepository.findByLoginToken(token).orElse(null);
+        Mitarbeiter mitarbeiter = anmeldeCodes.findeAktiven(token).orElse(null);
         if (mitarbeiter == null || !Boolean.TRUE.equals(mitarbeiter.getAktiv())) {
             return ResponseEntity.status(401).build();
         }
@@ -141,7 +141,7 @@ public class KalenderController {
     public ResponseEntity<List<KalenderEintragDto>> getEintraegeForTag(
             @RequestParam String token,
             @RequestParam String datum) {
-        Mitarbeiter mitarbeiter = mitarbeiterRepository.findByLoginToken(token).orElse(null);
+        Mitarbeiter mitarbeiter = anmeldeCodes.findeAktiven(token).orElse(null);
         if (mitarbeiter == null || !Boolean.TRUE.equals(mitarbeiter.getAktiv())) {
             return ResponseEntity.status(401).build();
         }

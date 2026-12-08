@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { vergissDokumentPositionen } from '../features/bestellungen/dokumentPositionen';
+import { entferneAltenAnmeldeCode } from '../lib/frontendProfil';
 
 export interface AuthUser {
     id: number;
@@ -21,9 +22,9 @@ export interface AuthUser {
      * die Liste (älterer Server), gilt `kiAktiv` für alle Funktionen.
      */
     kiFunktionen?: string[];
+    /** Verknüpfter Mitarbeiter; den Anmelde-Code der Handy-App liefert der Server hier nicht. */
     mitarbeiter?: {
         id: number;
-        loginToken?: string;
     } | null;
 }
 
@@ -78,7 +79,6 @@ function syncFrontendUserSelection(user: AuthUser | null) {
             JSON.stringify({
                 id: user.id,
                 displayName: user.displayName,
-                loginToken: user.mitarbeiter?.loginToken || null,
                 mitarbeiterId: user.mitarbeiter?.id || null,
                 roles: user.roles || [],
             })
@@ -155,6 +155,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     );
 
     useEffect(() => {
+        entferneAltenAnmeldeCode();
         frageAnmeldungAb()
             .then(uebernehmeAnmeldung)
             .finally(() => setLoading(false));

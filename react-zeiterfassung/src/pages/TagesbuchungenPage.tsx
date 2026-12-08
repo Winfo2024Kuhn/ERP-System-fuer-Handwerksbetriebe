@@ -99,7 +99,7 @@ export default function TagesbuchungenPage({ syncStatus, onSync }: Tagesbuchunge
         const datum = toDateKey(selectedDate)
         const today = toDateKey(new Date())
         
-        const serverResult = await OfflineService.getTagesbuchungen(token, datum)
+        const serverResult = await OfflineService.getTagesbuchungen(datum)
         const serverBuchungen = serverResult.buchungen as unknown as Buchung[]
         const offlineMode = serverResult.fromCache
 
@@ -158,7 +158,7 @@ export default function TagesbuchungenPage({ syncStatus, onSync }: Tagesbuchunge
         const buchungen: Buchung[] = []
         const [projekte, tokenArbeitsgaenge, globaleArbeitsgaenge] = await Promise.all([
             OfflineService.getProjekte() as Promise<Projekt[]>,
-            OfflineService.getArbeitsgaenge(token) as Promise<Arbeitsgang[]>,
+            (token ? OfflineService.getEigeneArbeitsgaenge() : OfflineService.getArbeitsgaenge()) as Promise<Arbeitsgang[]>,
             OfflineService.getArbeitsgaenge() as Promise<Arbeitsgang[]>,
         ])
         const arbeitsgaenge = tokenArbeitsgaenge.length > 0 ? tokenArbeitsgaenge : globaleArbeitsgaenge

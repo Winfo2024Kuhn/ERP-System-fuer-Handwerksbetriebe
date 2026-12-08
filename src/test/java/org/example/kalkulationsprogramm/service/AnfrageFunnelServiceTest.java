@@ -75,7 +75,7 @@ class AnfrageFunnelServiceTest {
         systemMitarbeiter.setVorname("System");
         systemMitarbeiter.setNachname("Webseite");
 
-        given(mitarbeiterRepository.findByLoginToken(AnfrageFunnelService.SYSTEM_MITARBEITER_TOKEN))
+        given(mitarbeiterRepository.findBySystemKennung(AnfrageFunnelService.SYSTEM_MITARBEITER_KENNUNG))
                 .willReturn(Optional.of(systemMitarbeiter));
         given(anfrageRepository.save(any(Anfrage.class)))
                 .willAnswer(inv -> {
@@ -372,7 +372,7 @@ class AnfrageFunnelServiceTest {
 
     @Test
     void verlangtSystemMitarbeiterAusMigration() {
-        given(mitarbeiterRepository.findByLoginToken(AnfrageFunnelService.SYSTEM_MITARBEITER_TOKEN))
+        given(mitarbeiterRepository.findBySystemKennung(AnfrageFunnelService.SYSTEM_MITARBEITER_KENNUNG))
                 .willReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.verarbeiteFunnelAnfrage(baseDto(), List.of()))

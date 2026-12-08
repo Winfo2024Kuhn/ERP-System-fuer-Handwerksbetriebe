@@ -42,7 +42,6 @@ export default function MitarbeiterEditor() {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [formData, setFormData] = useState<MitarbeiterEntwurf>({});
     const [activeTab, setActiveTab] = useState<MitarbeiterReiterId>('dokumente');
-    const [isQrModalOpen, setIsQrModalOpen] = useState(false);
     // Link aus dem Stundensatz-Rechner: Feld, das im Bearbeiten-Dialog den Fokus bekommt.
     const [fokusFeld, setFokusFeld] = useState<string | null>(null);
     const dokumente = useMitarbeiterDokumente();
@@ -69,7 +68,10 @@ export default function MitarbeiterEditor() {
         },
     });
 
-    const anmeldeCode = useAnmeldeCode(selectedMitarbeiter, (m, code) => setSelectedMitarbeiter({ ...m, loginToken: code }));
+    const anmeldeCode = useAnmeldeCode(selectedMitarbeiter, id => {
+        aendereMitarbeiter(id, { hatAnmeldeCode: true });
+        liste.neuLaden();
+    });
 
     const oeffneMitarbeiter = (m: Mitarbeiter) => {
         setSelectedMitarbeiter(m);
@@ -153,7 +155,7 @@ export default function MitarbeiterEditor() {
                 onFokusGesetzt={() => setFokusFeld(null)}
             />
             <ArbeitszeitDialog zeitkonto={zeitkonto} />
-            <QrCodeDialog offen={isQrModalOpen} onOffen={setIsQrModalOpen} mitarbeiter={selectedMitarbeiter} code={anmeldeCode} />
+            <QrCodeDialog mitarbeiter={selectedMitarbeiter} code={anmeldeCode} />
 
             {view === 'LIST' || !selectedMitarbeiter ? (
                 <MitarbeiterUebersicht liste={liste} abteilungen={abteilungen} onNeu={() => oeffneDialog({})} onOeffnen={oeffneMitarbeiter} />
@@ -163,8 +165,8 @@ export default function MitarbeiterEditor() {
                         <MitarbeiterDetailKopf
                             mitarbeiter={selectedMitarbeiter}
                             darfAnmeldeCodeSehen={darfAnmeldeCodeSehen}
-                            codeWirdErstellt={anmeldeCode.erneuert}
-                            onQrCode={() => setIsQrModalOpen(true)}
+                            codeWirdErstellt={anmeldeCode.erstellt}
+                            onQrCode={() => anmeldeCode.setOffen(true)}
                             onCodeErstellen={() => void anmeldeCode.erstellen()}
                             onZurueck={() => setView('LIST')}
                             onBearbeiten={() => oeffneDialog(mitarbeiterEntwurf(selectedMitarbeiter))}

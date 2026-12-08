@@ -36,7 +36,7 @@ class LieferantReklamationErstellerTest {
     @Mock private LieferantReklamationRepository reklamationRepository;
     @Mock private LieferantenRepository lieferantenRepository;
     @Mock private LieferantDokumentRepository dokumentRepository;
-    @Mock private MitarbeiterRepository mitarbeiterRepository;
+        @Mock org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @Mock private LieferantBildRepository bildRepository;
     @Mock private LieferantDateiablage dateiablage;
     @Mock private AngemeldeterMitarbeiterService angemeldeterMitarbeiter;
@@ -80,13 +80,13 @@ class LieferantReklamationErstellerTest {
         controller.create(3L, anfrage(), null, anmeldung);
 
         assertThat(gespeicherterErsteller()).isSameAs(max);
-        verify(mitarbeiterRepository, never()).findByLoginTokenAndAktivTrue(any());
+        verify(anmeldeCodes, never()).findeAktiven(any());
     }
 
     @Test
     void handyAppNutztWeiterDasToken() {
         Mitarbeiter erika = mitarbeiter("Erika");
-        given(mitarbeiterRepository.findByLoginTokenAndAktivTrue("token-123")).willReturn(Optional.of(erika));
+        given(anmeldeCodes.findeAktiven("token-123")).willReturn(Optional.of(erika));
 
         controller.create(3L, anfrage(), "token-123", anmeldung);
 

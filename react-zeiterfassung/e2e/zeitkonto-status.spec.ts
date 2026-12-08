@@ -9,10 +9,10 @@ async function vorbereiten(page: import('@playwright/test').Page, status = confi
     })
     await page.route('**/api/**', route => {
         const url = route.request().url()
-        if (url.includes('/api/zeiterfassung/buchungszeitfenster/')) return route.fulfill({ json: status })
-        if (url.includes('/api/zeiterfassung/aktiv/')) return route.fulfill({ json: { aktiv: false } })
-        if (url.includes('/api/zeiterfassung/heute/')) return route.fulfill({ json: { stunden: 0, minuten: 0 } })
-        if (url.includes('/api/zeiterfassung/saldo/')) return route.fulfill({ json: saldoData || {
+        if (url.includes('/api/zeiterfassung/mein/buchungszeitfenster')) return route.fulfill({ json: status })
+        if (url.includes('/api/zeiterfassung/mein/aktiv')) return route.fulfill({ json: { aktiv: false } })
+        if (url.includes('/api/zeiterfassung/mein/heute')) return route.fulfill({ json: { stunden: 0, minuten: 0 } })
+        if (url.includes('/api/zeiterfassung/mein/saldo')) return route.fulfill({ json: saldoData || {
             urlaub: { jahresanspruch: 30, genommen: 10, geplant: 0, verbleibend: 20, krankheitsTage: 0, fortbildungsTage: 0 },
             monat: { name: 'August', monatNummer: 8, sollStunden: 160, istStunden: 168, differenz: 8 },
             gesamt: { istStunden: 168, sollStunden: 160, saldo: 8 },

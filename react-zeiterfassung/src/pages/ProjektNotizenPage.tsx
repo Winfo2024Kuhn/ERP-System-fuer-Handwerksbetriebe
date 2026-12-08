@@ -65,8 +65,7 @@ export default function ProjektNotizenPage() {
     const loadNotizen = async () => {
         setLoading(true)
         try {
-            const token = localStorage.getItem('zeiterfassung_token')
-            const res = await fetch(`/api/projekte/${projektId}/notizen?token=${token}`)
+            const res = await fetch(`/api/projekte/${projektId}/notizen`)
             if (!res.ok) throw new Error('Notizen konnten nicht geladen werden.')
             if (res.ok) {
                 const data = await res.json()
@@ -103,10 +102,9 @@ export default function ProjektNotizenPage() {
         if (!neueNotiz.trim()) return
         setSaving(true)
         try {
-            const token = localStorage.getItem('zeiterfassung_token')
             const url = editingNotiz
-                ? `/api/projekte/${projektId}/notizen/${editingNotiz.id}?token=${token}`
-                : `/api/projekte/${projektId}/notizen?token=${token}`
+                ? `/api/projekte/${projektId}/notizen/${editingNotiz.id}`
+                : `/api/projekte/${projektId}/notizen`
 
             const method = editingNotiz ? 'PATCH' : 'POST'
 
@@ -138,8 +136,7 @@ export default function ProjektNotizenPage() {
     const handleDelete = async (notizId: number) => {
         if (!await confirm({ title: 'Notiz löschen', message: 'Notiz wirklich löschen?', confirmLabel: 'Löschen', variant: 'danger' })) return
         try {
-            const token = localStorage.getItem('zeiterfassung_token')
-            const res = await fetch(`/api/projekte/${projektId}/notizen/${notizId}?token=${token}`, {
+            const res = await fetch(`/api/projekte/${projektId}/notizen/${notizId}`, {
                 method: 'DELETE'
             })
             if (res.ok) {
@@ -156,8 +153,7 @@ export default function ProjektNotizenPage() {
     const handleDeleteImage = async (notizId: number, bildId: number) => {
         if (!await confirm({ title: 'Bild löschen', message: 'Bild wirklich löschen?', confirmLabel: 'Löschen', variant: 'danger' })) return
         try {
-            const token = localStorage.getItem('zeiterfassung_token')
-            const res = await fetch(`/api/projekte/${projektId}/notizen/${notizId}/bilder/${bildId}?token=${token}`, {
+            const res = await fetch(`/api/projekte/${projektId}/notizen/${notizId}/bilder/${bildId}`, {
                 method: 'DELETE'
             })
             if (res.ok) {
@@ -202,14 +198,13 @@ export default function ProjektNotizenPage() {
 
     const uploadPendingPhotos = async (notizId: number) => {
         if (uploadingBildNotizId !== null || pendingPhotos.length === 0 || pendingForNotizId !== notizId) return
-        const token = encodeURIComponent(localStorage.getItem('zeiterfassung_token') ?? '')
         // Jedes Foto geht einzeln raus: Mehrere Fotos in einer Anfrage sprengen von außen schnell die 25-MB-Grenze.
         // Verlässt der Nutzer die Seite, läuft der Upload zu Ende, damit keine Fotos verloren gehen.
         setUploadingBildNotizId(notizId)
         setPendingPhotos(prev => prev.map(p => ({ ...p, fehler: undefined })))
         try {
             const ergebnis = await ladeFotosEinzelnHoch(pendingPhotos, {
-                senden: p => sendeFoto(`/api/projekte/${projektId}/notizen/${notizId}/bilder?token=${token}`, p.file),
+                senden: p => sendeFoto(`/api/projekte/${projektId}/notizen/${notizId}/bilder`, p.file),
                 beiStart: (nummer, gesamt) => setUploadFortschritt({ nummer, gesamt }),
                 // Gesendete Fotos sofort aus der Auswahl nehmen, damit sie nie doppelt hochgeladen werden.
                 beiErfolg: p => {

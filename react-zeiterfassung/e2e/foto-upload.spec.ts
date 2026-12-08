@@ -31,7 +31,7 @@ async function vorbereiten(page: Page, art: 'projekte' | 'anfragen', aufbau: Auf
     await page.route('**/api/**', async (route: Route) => {
         const anfrage = route.request()
         const pfad = new URL(anfrage.url()).pathname
-        if (pfad.includes('/by-token/')) return route.fulfill({ json: { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' } })
+        if (pfad.includes('/mein/profil')) return route.fulfill({ json: { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' } })
         if (anfrage.method() === 'POST' && pfad === `/api/${art}/7/dokumente`) {
             const name = /filename="([^"]+)"/.exec(anfrage.postDataBuffer()?.toString('latin1') ?? '')?.[1] ?? '?'
             gesendet.push(name)
@@ -158,7 +158,7 @@ async function notizenVorbereiten(page: Page, art: 'projekte' | 'anfragen', aufb
     await page.route('**/api/**', async (route: Route) => {
         const anfrage = route.request()
         const pfad = new URL(anfrage.url()).pathname
-        if (pfad.includes('/by-token/')) return route.fulfill({ json: { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' } })
+        if (pfad.includes('/mein/profil')) return route.fulfill({ json: { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' } })
         if (anfrage.method() === 'POST' && pfad === `/api/${art}/7/notizen/1/bilder`) {
             const name = /filename="([^"]+)"/.exec(anfrage.postDataBuffer()?.toString('latin1') ?? '')?.[1] ?? '?'
             gesendet.push(name)

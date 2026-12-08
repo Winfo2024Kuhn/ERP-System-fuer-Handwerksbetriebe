@@ -21,9 +21,9 @@ vi.mock('../services/OfflineService', async () => {
         OfflineService: {
             // Standard: wie der echte Dienst online – fragt den (gestubbten) Server.
             // Ohne Antwort „unbekannt“ wie offline ohne gemerkten Stand.
-            getZeitkontoStatus: vi.fn(async (token: string) => {
+            getZeitkontoStatus: vi.fn(async () => {
                 try {
-                    const res = await fetch(`/api/zeiterfassung/buchungszeitfenster/${encodeURIComponent(token)}`)
+                    const res = await fetch('/api/zeiterfassung/mein/buchungszeitfenster')
                     const data = res.ok ? await res.json() : null
                     if (data && typeof data.fuehrtZeitkonto === 'boolean' && typeof data.eingerichtet === 'boolean') {
                         return { status: data, ausCache: false }
@@ -39,6 +39,7 @@ vi.mock('../services/OfflineService', async () => {
             getProjekte: vi.fn(),
             getKategorien: vi.fn(),
             getArbeitsgaenge: vi.fn(),
+            getEigeneArbeitsgaenge: vi.fn(),
             addPendingEntryWithOperationId: vi.fn(),
         },
     }
@@ -58,7 +59,7 @@ const configuredZeitkonto = { fuehrtZeitkonto: true, eingerichtet: true, hinweis
 
 const antwortMitZeitkontoStatus = (input: RequestInfo | URL, fallback: unknown = {}) => {
     const url = typeof input === 'string' ? input : input.toString()
-    return new Response(JSON.stringify(url.includes('/buchungszeitfenster/') ? configuredZeitkonto : fallback), {
+    return new Response(JSON.stringify(url.includes('/buchungszeitfenster') ? configuredZeitkonto : fallback), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
     })
@@ -265,7 +266,7 @@ describe('DashboardPage – Zeitkonto-Status', () => {
     it('blendet Zeitkonto-Navigation bei ausgeschalteter Zeiterfassung aus und lässt Projekte erreichbar', async () => {
         vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
             const url = typeof input === 'string' ? input : input.toString()
-            if (url.includes('/buchungszeitfenster/')) {
+            if (url.includes('/buchungszeitfenster')) {
                 return new Response(JSON.stringify({ fuehrtZeitkonto: false, eingerichtet: false, hinweis: 'Die Zeiterfassung ist ausgeschaltet.' }))
             }
             return new Response('{}', { status: 200 })
@@ -348,7 +349,7 @@ describe('DashboardPage – ohne Verbindung', () => {
     it('öffnet den Tätigkeitswechsel mit Tätigkeiten und Projekten vom Handy', async () => {
         localStorage.setItem('zeiterfassung_active_session', JSON.stringify(buildActiveWorkSession()))
         mockedOfflineService.getZeitkontoStatus.mockResolvedValueOnce({ status: configuredZeitkonto, ausCache: true })
-        mockedOfflineService.getArbeitsgaenge.mockResolvedValueOnce([{ id: 12, beschreibung: 'Schweißen' }])
+        mockedOfflineService.getEigeneArbeitsgaenge.mockResolvedValueOnce([{ id: 12, beschreibung: 'Schweißen' }])
         mockedOfflineService.getProjekte.mockResolvedValueOnce([{ id: 77, name: 'Bauvorhaben Mustermann', projektNummer: 'A-1', kundenName: 'Max Mustermann' }])
         const user = userEvent.setup()
 
@@ -356,13 +357,13 @@ describe('DashboardPage – ohne Verbindung', () => {
         await user.click(await screen.findByRole('button', { name: 'Tätigkeit' }))
 
         expect(await screen.findByRole('button', { name: 'Schweißen' })).toBeInTheDocument()
-        expect(mockedOfflineService.getArbeitsgaenge).toHaveBeenCalledWith('tok-test')
+        expect(mockedOfflineService.getEigeneArbeitsgaenge).toHaveBeenCalled()
     })
 
     it('meldet per Toast, wenn die Tätigkeiten nicht einmal vom Handy gelesen werden können', async () => {
         localStorage.setItem('zeiterfassung_active_session', JSON.stringify(buildActiveWorkSession()))
         mockedOfflineService.getZeitkontoStatus.mockResolvedValueOnce({ status: configuredZeitkonto, ausCache: true })
-        mockedOfflineService.getArbeitsgaenge.mockRejectedValueOnce(new Error('IndexedDB nicht verfügbar'))
+        mockedOfflineService.getEigeneArbeitsgaenge.mockRejectedValueOnce(new Error('IndexedDB nicht verfügbar'))
         mockedOfflineService.getProjekte.mockResolvedValueOnce([])
         const user = userEvent.setup()
 
@@ -432,7 +433,7 @@ describe('DashboardPage – loadActiveSession Frisch-Guard', () => {
         await waitFor(() => {
             const aktivCall = fetchMock.mock.calls.some(([input]) => {
                 const url = typeof input === 'string' ? input : input?.toString() ?? ''
-                return url.includes('/api/zeiterfassung/aktiv/')
+                return url.includes('/api/zeiterfassung/mein/aktiv')
             })
             expect(aktivCall).toBe(true)
         })
@@ -665,7 +666,7 @@ describe('DashboardPage – Langzeitkrankmeldung-Karte', () => {
     it('zeigt die Karte mit Stundentext, solange eine Wiedereingliederung läuft', async () => {
         const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
             const url = typeof input === 'string' ? input : input.toString()
-            if (url.includes('/api/zeiterfassung/langzeitkrankmeldung/')) {
+            if (url.includes('/api/zeiterfassung/mein/langzeitkrankmeldung')) {
                 return new Response(
                     JSON.stringify({
                         phase: 'WIEDEREINGLIEDERUNG',
@@ -691,7 +692,7 @@ describe('DashboardPage – Langzeitkrankmeldung-Karte', () => {
     it('zeigt keine Karte, wenn der Endpunkt {} liefert (Normalfall)', async () => {
         const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
             const url = typeof input === 'string' ? input : input.toString()
-            if (url.includes('/api/zeiterfassung/langzeitkrankmeldung/')) {
+            if (url.includes('/api/zeiterfassung/mein/langzeitkrankmeldung')) {
                 return new Response('{}', { status: 200 })
             }
             return antwortMitZeitkontoStatus(input)
@@ -714,7 +715,7 @@ describe('DashboardPage – Langzeitkrankmeldung-Karte', () => {
         // nicht kaputtgehen (kein weißer Screen) - die Karte bleibt einfach weg.
         const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
             const url = typeof input === 'string' ? input : input.toString()
-            if (url.includes('/api/zeiterfassung/langzeitkrankmeldung/')) {
+            if (url.includes('/api/zeiterfassung/mein/langzeitkrankmeldung')) {
                 throw new TypeError('Failed to fetch')
             }
             return antwortMitZeitkontoStatus(input)
@@ -734,7 +735,7 @@ describe('DashboardPage – Langzeitkrankmeldung-Karte', () => {
     it('nutzt die Nachbarkarten-Optik (weiße Karte, indigo Icon-Kachel) statt teal', async () => {
         const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
             const url = typeof input === 'string' ? input : input.toString()
-            if (url.includes('/api/zeiterfassung/langzeitkrankmeldung/')) {
+            if (url.includes('/api/zeiterfassung/mein/langzeitkrankmeldung')) {
                 return new Response(
                     JSON.stringify({
                         phase: 'WIEDEREINGLIEDERUNG',
@@ -815,7 +816,7 @@ describe('DashboardPage – Tätigkeit wählen mit Projektwechsel', () => {
         mockedOfflineService.getPendingCount.mockResolvedValue(1)
         mockedOfflineService.getUnsyncedStopMinutes.mockResolvedValue(0)
         mockedOfflineService.getProjekte.mockResolvedValue(projekte)
-        mockedOfflineService.getArbeitsgaenge.mockResolvedValue([
+        mockedOfflineService.getEigeneArbeitsgaenge.mockResolvedValue([
             { id: 11, beschreibung: 'Montage' },
             { id: 12, beschreibung: 'Schweißen' },
         ])
@@ -974,7 +975,7 @@ describe('DashboardPage – Nachrichten-Glocke (#270)', () => {
             if (url.includes('/api/urlaub/antraege/neue-entscheidungen')) {
                 return new Response(JSON.stringify(opts.entscheidungen ?? ENTSCHEIDUNGEN), { status: 200, headers: { 'Content-Type': 'application/json' } })
             }
-            if (url.includes('/api/zeiterfassung/urlaubsverfall/')) {
+            if (url.includes('/api/zeiterfassung/mein/urlaubsverfall')) {
                 return new Response(JSON.stringify(opts.verfall ?? {}), { status: 200, headers: { 'Content-Type': 'application/json' } })
             }
             return antwortMitZeitkontoStatus(input)
@@ -1094,7 +1095,7 @@ describe('DashboardPage – Nachrichten-Glocke (#270)', () => {
         // Gleiche Warnung → bleibt gelesen.
         renderDashboard()
         await screen.findByText('Zeit erfassen')
-        await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalledWith(expect.stringContaining('/api/zeiterfassung/urlaubsverfall/')))
+        await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalledWith(expect.stringContaining('/api/zeiterfassung/mein/urlaubsverfall')))
         expect(screen.queryByTestId('nachrichten-zaehler')).not.toBeInTheDocument()
         cleanup()
 
@@ -1207,7 +1208,7 @@ describe('DashboardPage – Neuladen nach Abgleich', () => {
         vi.unstubAllGlobals()
     })
 
-    const aktivAbrufe = () => vi.mocked(fetch).mock.calls.filter(([input]) => String(input).includes('/api/zeiterfassung/aktiv/')).length
+    const aktivAbrufe = () => vi.mocked(fetch).mock.calls.filter(([input]) => String(input).includes('/api/zeiterfassung/mein/aktiv')).length
 
     it('lädt nach jedem erfolgreichen Abgleich neu – auch zweimal hintereinander', async () => {
         const { rerender } = renderDashboard(3)

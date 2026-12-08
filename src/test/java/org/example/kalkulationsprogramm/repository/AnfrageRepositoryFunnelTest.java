@@ -22,7 +22,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 @DataJpaTest
 class AnfrageRepositoryFunnelTest {
 
-    private static final String SYSTEM_TOKEN = "webseite-system";
+    private static final String SYSTEM_KENNUNG = "webseite-system";
 
     @Autowired private AnfrageRepository anfrageRepository;
     @Autowired private MitarbeiterRepository mitarbeiterRepository;
@@ -34,8 +34,8 @@ class AnfrageRepositoryFunnelTest {
 
     @BeforeEach
     void mitarbeiter() {
-        system = mitarbeiter(SYSTEM_TOKEN);
-        mensch = mitarbeiter("max-mustermann");
+        system = mitarbeiter(SYSTEM_KENNUNG);
+        mensch = mitarbeiter(null);
     }
 
     @Test
@@ -60,18 +60,21 @@ class AnfrageRepositoryFunnelTest {
         anfrage("Von Hand angelegt", mensch);
         anfrageRepository.flush();
 
-        assertThat(anfrageRepository.findUnbeantworteteFunnelAnfragen(SYSTEM_TOKEN))
+        assertThat(anfrageRepository.findUnbeantworteteFunnelAnfragen(SYSTEM_KENNUNG))
                 .extracting(Anfrage::getBauvorhaben)
                 .containsExactlyInAnyOrder("Ohne Antwort", "Nur Eingangsbestätigung",
                         "Kunde schrieb nach", "Angebot nur angelegt", "Antwort unzustellbar");
         assertThat(anfrageRepository.findUnbeantworteteFunnelAnfragen("'; DROP TABLE anfrage; --")).isEmpty();
     }
 
-    private Mitarbeiter mitarbeiter(String token) {
+    /** {@code systemKennung == null} = Mensch, sonst System-Mitarbeiter mit dieser Kennung. */
+    private Mitarbeiter mitarbeiter(String systemKennung) {
         Mitarbeiter m = new Mitarbeiter();
         m.setVorname("Max");
         m.setNachname("Mustermann");
-        m.setLoginToken(token);
+        m.setSystemKennung(systemKennung);
+        m.setArt(systemKennung == null ? org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH
+                : org.example.kalkulationsprogramm.domain.MitarbeiterArt.SYSTEM);
         return mitarbeiterRepository.saveAndFlush(m);
     }
 

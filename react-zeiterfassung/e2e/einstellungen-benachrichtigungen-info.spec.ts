@@ -15,8 +15,8 @@ test('Info zu Benachrichtigungen erklärt Pausen- und Feierabend-Hinweise', asyn
     })
     await page.route('**/api/**', async route => {
         const path = new URL(route.request().url()).pathname
-        if (path.includes('/by-token/')) return route.fulfill({ json: { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' } })
-        if (path.includes('/aktiv/')) return route.fulfill({ json: { aktiv: false } })
+        if (path.includes('/mein/profil')) return route.fulfill({ json: { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' } })
+        if (path.includes('/mein/aktiv')) return route.fulfill({ json: { aktiv: false } })
         return route.fulfill({ json: [] })
     })
 

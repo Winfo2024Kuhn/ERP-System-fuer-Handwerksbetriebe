@@ -61,13 +61,14 @@ afterEach(() => {
 })
 
 describe('Service-Worker-Anmeldung für Kalenderprüfungen', () => {
-    it('kodiert den Querytoken und sendet den eigenen Header ohne automatische Weiterleitungen', async () => {
+    it('sendet den Code nur im eigenen Header, nie in der Adresse, und ohne automatische Weiterleitungen', async () => {
         const token = 'test-token&monat=99 #?'
         await dispatch('message', { type: 'CHECK_NOTIFICATIONS', token })
         expect(send).toHaveBeenCalledTimes(2)
         for (const [url, init] of send.mock.calls) {
             const request = new Request(new URL(String(url), 'https://erp.example'), init)
-            expect(new URL(request.url).searchParams.get('token')).toBe(token)
+            expect(new URL(request.url).searchParams.has('token')).toBe(false)
+            expect(request.url).not.toContain('test-token')
             expect(new URL(request.url).searchParams.getAll('monat')).toHaveLength(1)
             expect(request.headers.get('X-Auth-Token')).toBe(token)
             expect(request.redirect).toBe('error')
@@ -178,8 +179,8 @@ describe('Private API-Antworten werden nicht vom Service Worker zwischengespeich
         '/api/images/test.jpg/anzeige',
         '/api/dokumente/test.pdf',
         '/api/buchhaltung/mobile/belege/40',
-        '/api/mitarbeiter/by-token/test-token',
-        '/api/kalender/mobile?token=test-token',
+        '/api/zeiterfassung/mein/profil',
+        '/api/kalender/mobile?jahr=2026&monat=12',
     ])('holt %s immer vom Server und umgeht auch den Browsercache', async path => {
         const { registerRoute } = await import('workbox-routing')
         const { NetworkOnly } = await import('workbox-strategies')

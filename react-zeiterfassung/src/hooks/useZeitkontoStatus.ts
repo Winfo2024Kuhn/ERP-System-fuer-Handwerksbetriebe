@@ -39,7 +39,7 @@ export function useZeitkontoStatus(neuLadenAusloeser?: unknown): ZeitkontoStatus
         const nummer = ++laufendePruefung.current
         const token = localStorage.getItem('zeiterfassung_token')
         const ergebnis = token
-            ? OfflineService.getZeitkontoStatus(token)
+            ? OfflineService.getZeitkontoStatus()
             : Promise.resolve({ status: null, ausCache: false })
         return ergebnis
             .catch(() => ({ status: null, ausCache: false })) // Speicher nicht lesbar: unbekannt, nicht sperren

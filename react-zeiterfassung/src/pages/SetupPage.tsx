@@ -1,14 +1,17 @@
 import { useState, useEffect, useRef } from 'react'
-import { QrCode, Smartphone, AlertCircle, Keyboard, Camera, X, Eye, EyeOff } from 'lucide-react'
+import { QrCode, Smartphone, AlertCircle, Keyboard, Camera, X, Eye, EyeOff, LogOut } from 'lucide-react'
 import { Html5Qrcode } from 'html5-qrcode'
+import { codeAusScan } from '../auth/codeAusAdresse'
 
 interface SetupPageProps {
     error?: string | null
     retryAt?: number
+    /** Der Server hat den gespeicherten Code abgelehnt (im Büro ersetzt oder Mitarbeiter deaktiviert). */
+    abgemeldet?: boolean
     onTokenScanned?: (token: string) => void
 }
 
-export default function SetupPage({ error, retryAt = 0, onTokenScanned }: SetupPageProps) {
+export default function SetupPage({ error, retryAt = 0, abgemeldet = false, onTokenScanned }: SetupPageProps) {
     const [now, setNow] = useState(Date.now)
     const secondsRemaining = Math.max(0, Math.ceil((retryAt - now) / 1000))
     useEffect(() => {
@@ -65,13 +68,8 @@ export default function SetupPage({ error, retryAt = 0, onTokenScanned }: SetupP
                 { facingMode: 'environment' },
                 { fps: 10, qrbox: { width: 250, height: 250 } },
                 (decodedText) => {
-                    // Extract token from URL or use raw value
-                    let token = decodedText.trim()
-                    try {
-                        const url = new URL(decodedText)
-                        const urlToken = url.searchParams.get('token')
-                        if (urlToken) token = urlToken
-                    } catch { /* not a URL, use as-is */ }
+                    // Code aus dem Link (#token=…, alte QR-Codes ?token=…) oder der Text selbst.
+                    const token = codeAusScan(decodedText)
 
                     stopScanner().then(() => {
                         setScanning(false)
@@ -84,7 +82,7 @@ export default function SetupPage({ error, retryAt = 0, onTokenScanned }: SetupP
         } catch (err) {
             console.error('Camera error:', err)
             setScanning(false)
-            setScanError('Kamera konnte nicht geöffnet werden. Bitte Kamera-Berechtigung erteilen oder Token manuell eingeben.')
+            setScanError('Kamera konnte nicht geöffnet werden. Bitte Kamera-Berechtigung erteilen oder den Code von Hand eingeben.')
         }
     }
 
@@ -143,6 +141,15 @@ export default function SetupPage({ error, retryAt = 0, onTokenScanned }: SetupP
 
             <h1 className="text-2xl font-bold text-slate-900 mb-2">Zeiterfassung</h1>
 
+            {abgemeldet && (
+                <div role="status" className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 max-w-sm w-full flex items-start gap-3">
+                    <LogOut className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" aria-hidden />
+                    <p className="text-amber-900 text-sm text-left">
+                        Dieses Handy ist abgemeldet. Bitte im Büro einen neuen QR-Code holen und scannen.
+                    </p>
+                </div>
+            )}
+
             {/* Error Message */}
             {(error || scanError) && (
                 <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 mb-6 max-w-sm w-full flex items-start gap-3">
@@ -152,7 +159,7 @@ export default function SetupPage({ error, retryAt = 0, onTokenScanned }: SetupP
             )}
 
             <p className="text-slate-500 mb-8 max-w-xs">
-                Scanne deinen persönlichen QR-Code oder gib das Token manuell ein.
+                Scanne deinen persönlichen QR-Code oder gib den Code von Hand ein.
             </p>
 
             {secondsRemaining > 0 && (
@@ -179,7 +186,7 @@ export default function SetupPage({ error, retryAt = 0, onTokenScanned }: SetupP
                 className="text-slate-500 hover:text-rose-600 text-sm flex items-center gap-2 mb-4 transition-colors"
             >
                 <Keyboard className="w-4 h-4" />
-                Token manuell eingeben
+                Code von Hand eingeben
             </button>
 
             {showManualInput && (
@@ -192,17 +199,17 @@ export default function SetupPage({ error, retryAt = 0, onTokenScanned }: SetupP
                             autoCapitalize="off"
                             autoCorrect="off"
                             spellCheck={false}
-                            aria-label="Persönlicher Anmelde-Token"
+                            aria-label="Persönlicher Anmelde-Code"
                             value={manualToken}
                             onChange={(e) => setManualToken(e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && handleManualSubmit()}
-                            placeholder="Token eingeben..."
+                            placeholder="Code eingeben …"
                             className="w-full pl-4 pr-12 py-3 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500"
                         />
                         <button
                             type="button"
                             onClick={() => setTokenSichtbar(sichtbar => !sichtbar)}
-                            aria-label={tokenSichtbar ? 'Token verbergen' : 'Token anzeigen'}
+                            aria-label={tokenSichtbar ? 'Code verbergen' : 'Code anzeigen'}
                             aria-pressed={tokenSichtbar}
                             className="absolute inset-y-0 right-0 w-12 flex items-center justify-center rounded-r-xl text-slate-500 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rose-500"
                         >
@@ -240,7 +247,7 @@ export default function SetupPage({ error, retryAt = 0, onTokenScanned }: SetupP
                             2
                         </div>
                         <div className="text-left">
-                            <p className="text-slate-900 font-medium text-sm">Klicke auf "QR-Code anzeigen"</p>
+                            <p className="text-slate-900 font-medium text-sm">Klicke auf „QR-Code“</p>
                             <p className="text-slate-500 text-xs">Der QR-Code wird am Bildschirm angezeigt</p>
                         </div>
                     </div>

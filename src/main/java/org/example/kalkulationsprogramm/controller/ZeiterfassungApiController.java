@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
+import org.example.kalkulationsprogramm.config.HandyAnmeldung;
 import org.example.kalkulationsprogramm.dto.Arbeitsgang.ArbeitsgangResponseDto;
 import org.example.kalkulationsprogramm.dto.Lieferant.ZeiterfassungLieferantDto;
 import org.example.kalkulationsprogramm.service.ZeiterfassungApiService;
@@ -22,6 +23,11 @@ import lombok.RequiredArgsConstructor;
 /**
  * REST API Controller für die Zeiterfassungs-PWA.
  * Liefert gefilterte Daten und verarbeitet Zeitbuchungen.
+ *
+ * <p>Eigene Daten des angemeldeten Mitarbeiters liefern die Adressen unter {@code /mein/*}: Ausweis nur der
+ * Header {@code X-Auth-Token} (GET auch Cookie {@code ze_token}), der Code steht in keiner Adresse. Die
+ * Adressen mit dem Code im Pfad ({@code /heute/{token}} usw.) sind <b>Übergang, entfällt später</b> – für
+ * Handys mit alter App-Fassung und die Offline-Warteschlange; beide liefern dieselbe Antwort.
  */
 @RestController
 @RequestMapping("/api/zeiterfassung")
@@ -309,5 +315,46 @@ public class ZeiterfassungApiController {
     @GetMapping("/urlaubsverfall/{token}")
     public ResponseEntity<Map<String, Object>> getUrlaubsverfallWarnung(@PathVariable String token) {
         return ResponseEntity.ok(service.getUrlaubsverfallWarnung(token));
+    }
+
+    // ==================== Eigene Daten ohne Code in der Adresse ====================
+    // Mitarbeiter aus der geprüften Handy-Anmeldung; ohne Handy-Anmeldung 403 (HandyAnmeldung).
+
+    @GetMapping("/mein/arbeitsgaenge")
+    public ResponseEntity<List<ArbeitsgangResponseDto>> getMeineArbeitsgaenge() {
+        return getArbeitsgaengeForMitarbeiter(HandyAnmeldung.gepruefterCode());
+    }
+
+    @GetMapping("/mein/aktiv")
+    public ResponseEntity<?> getMeineAktiveBuchung() {
+        return getAktiveBuchung(HandyAnmeldung.gepruefterCode());
+    }
+
+    @GetMapping("/mein/heute")
+    public ResponseEntity<Map<String, Object>> getMeinHeute() {
+        return getHeuteGearbeitet(HandyAnmeldung.gepruefterCode());
+    }
+
+    @GetMapping("/mein/buchungszeitfenster")
+    public ResponseEntity<?> getMeinBuchungszeitfenster() {
+        return getBuchungszeitfenster(HandyAnmeldung.gepruefterCode());
+    }
+
+    @GetMapping("/mein/saldo")
+    public ResponseEntity<Map<String, Object>> getMeinSaldo(
+            @RequestParam(required = false) Integer jahr,
+            @RequestParam(required = false) Integer monat,
+            @RequestParam(required = false) Boolean gesamtBisHeute) {
+        return getSaldo(HandyAnmeldung.gepruefterCode(), jahr, monat, gesamtBisHeute);
+    }
+
+    @GetMapping("/mein/buchungen")
+    public ResponseEntity<List<Map<String, Object>>> getMeineBuchungen(@RequestParam(required = false) String datum) {
+        return getBuchungen(HandyAnmeldung.gepruefterCode(), datum);
+    }
+
+    @GetMapping("/mein/urlaubsverfall")
+    public ResponseEntity<Map<String, Object>> getMeinUrlaubsverfall() {
+        return getUrlaubsverfallWarnung(HandyAnmeldung.gepruefterCode());
     }
 }

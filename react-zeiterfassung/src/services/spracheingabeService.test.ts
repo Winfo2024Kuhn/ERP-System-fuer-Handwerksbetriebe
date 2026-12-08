@@ -32,39 +32,30 @@ describe('spracheingabeService', () => {
     })
 
     describe('transkribiere() - Erfolg', () => {
-        it('schickt den Blob als rohen Body an die kodierte Token-URL und liefert den Text', async () => {
+        it('schickt den Blob als rohen Body ohne Code in der Adresse und liefert den Text', async () => {
             const fetchMock = vi.fn().mockResolvedValue(macheAntwort(200, { text: 'Heute Gelaender montiert.' }))
             vi.stubGlobal('fetch', fetchMock)
             const aufnahme = macheAufnahme()
 
-            const text = await transkribiere(aufnahme, 'mein-token')
+            const text = await transkribiere(aufnahme)
 
             expect(text).toBe('Heute Gelaender montiert.')
             expect(fetchMock).toHaveBeenCalledTimes(1)
             const [url, init] = fetchMock.mock.calls[0]
-            expect(url).toBe('/api/spracheingabe/transkribieren?token=mein-token')
+            expect(url).toBe('/api/spracheingabe/transkribieren')
             expect(init.method).toBe('POST')
             // Kein FormData/Multipart (Abweichung A): der Blob selbst ist der Body.
             expect(init.body).toBe(aufnahme)
             expect(init.headers['Content-Type']).toBe('audio/webm;codecs=opus')
         })
 
-        it('kodiert Sonderzeichen im Token', async () => {
-            const fetchMock = vi.fn().mockResolvedValue(macheAntwort(200, { text: 'ok' }))
-            vi.stubGlobal('fetch', fetchMock)
-
-            await transkribiere(macheAufnahme(), 'a b&c')
-
-            const [url] = fetchMock.mock.calls[0]
-            expect(url).toBe('/api/spracheingabe/transkribieren?token=a%20b%26c')
-        })
 
         it('faellt auf "audio/webm" zurueck, wenn der Blob keinen Typ hat', async () => {
             const fetchMock = vi.fn().mockResolvedValue(macheAntwort(200, { text: 'ok' }))
             vi.stubGlobal('fetch', fetchMock)
             const aufnahmeOhneTyp = new Blob([new Uint8Array([1])])
 
-            await transkribiere(aufnahmeOhneTyp, 'token')
+            await transkribiere(aufnahmeOhneTyp)
 
             const [, init] = fetchMock.mock.calls[0]
             expect(init.headers['Content-Type']).toBe('audio/webm')
@@ -75,7 +66,7 @@ describe('spracheingabeService', () => {
             vi.stubGlobal('fetch', fetchMock)
             const controller = new AbortController()
 
-            await transkribiere(macheAufnahme(), 'token', controller.signal)
+            await transkribiere(macheAufnahme(), controller.signal)
 
             const [, init] = fetchMock.mock.calls[0]
             expect(init.signal).toBe(controller.signal)
@@ -86,7 +77,7 @@ describe('spracheingabeService', () => {
         it('leerer Text in einer 200er-Antwort ist ein Fehler, kein leerer String', async () => {
             vi.stubGlobal('fetch', vi.fn().mockResolvedValue(macheAntwort(200, { text: '' })))
 
-            await expect(transkribiere(macheAufnahme(), 'token')).rejects.toMatchObject({
+            await expect(transkribiere(macheAufnahme())).rejects.toMatchObject({
                 message: 'Es wurde nichts verstanden. Bitte noch einmal diktieren.',
             })
         })
@@ -94,7 +85,7 @@ describe('spracheingabeService', () => {
         it('fehlendes text-Feld in einer 200er-Antwort ist ein Fehler', async () => {
             vi.stubGlobal('fetch', vi.fn().mockResolvedValue(macheAntwort(200, {})))
 
-            await expect(transkribiere(macheAufnahme(), 'token')).rejects.toBeInstanceOf(SpracheingabeFehler)
+            await expect(transkribiere(macheAufnahme())).rejects.toBeInstanceOf(SpracheingabeFehler)
         })
     })
 
@@ -102,7 +93,7 @@ describe('spracheingabeService', () => {
         it('401 -> Anmeldung abgelaufen', async () => {
             vi.stubGlobal('fetch', vi.fn().mockResolvedValue(macheAntwort(401, null)))
 
-            await expect(transkribiere(macheAufnahme(), 'token')).rejects.toMatchObject({
+            await expect(transkribiere(macheAufnahme())).rejects.toMatchObject({
                 message: 'Die Anmeldung ist abgelaufen. Bitte den QR-Code neu scannen.',
                 status: 401,
             })
@@ -113,7 +104,7 @@ describe('spracheingabeService', () => {
                 macheAntwort(413, { success: false, message: 'Die Aufnahme ist zu lang. Bitte kuerzer diktieren.' }),
             ))
 
-            await expect(transkribiere(macheAufnahme(), 'token')).rejects.toMatchObject({
+            await expect(transkribiere(macheAufnahme())).rejects.toMatchObject({
                 message: 'Die Aufnahme ist zu lang. Bitte kuerzer diktieren.',
                 status: 413,
             })
@@ -124,7 +115,7 @@ describe('spracheingabeService', () => {
                 macheAntwort(400, { success: false, message: 'Die Aufnahme ist leer.' }),
             ))
 
-            await expect(transkribiere(macheAufnahme(), 'token')).rejects.toMatchObject({
+            await expect(transkribiere(macheAufnahme())).rejects.toMatchObject({
                 message: 'Dieses Aufnahmeformat versteht das Programm nicht.',
                 status: 400,
             })
@@ -133,7 +124,7 @@ describe('spracheingabeService', () => {
         it('415 -> dieselbe Meldung wie 400', async () => {
             vi.stubGlobal('fetch', vi.fn().mockResolvedValue(macheAntwort(415, null)))
 
-            await expect(transkribiere(macheAufnahme(), 'token')).rejects.toMatchObject({
+            await expect(transkribiere(macheAufnahme())).rejects.toMatchObject({
                 message: 'Dieses Aufnahmeformat versteht das Programm nicht.',
                 status: 415,
             })
@@ -144,7 +135,7 @@ describe('spracheingabeService', () => {
                 macheAntwort(502, { success: false, message: 'Die Spracherkennung ist gerade nicht erreichbar.' }),
             ))
 
-            await expect(transkribiere(macheAufnahme(), 'token')).rejects.toMatchObject({
+            await expect(transkribiere(macheAufnahme())).rejects.toMatchObject({
                 message: 'Die Spracherkennung ist gerade nicht erreichbar.',
                 status: 502,
             })
@@ -155,7 +146,7 @@ describe('spracheingabeService', () => {
                 macheAntwort(503, { success: false, message: 'Die Spracheingabe ist aus, weil kein KI-Schlüssel hinterlegt ist.' }),
             ))
 
-            await expect(transkribiere(macheAufnahme(), 'token')).rejects.toMatchObject({
+            await expect(transkribiere(macheAufnahme())).rejects.toMatchObject({
                 message: 'Die Spracheingabe ist aus, weil kein KI-Schlüssel hinterlegt ist.',
                 status: 503,
             })
@@ -164,7 +155,7 @@ describe('spracheingabeService', () => {
         it('502 ohne Servermeldung faellt auf den Standardtext zurueck', async () => {
             vi.stubGlobal('fetch', vi.fn().mockResolvedValue(macheAntwort(502, {})))
 
-            await expect(transkribiere(macheAufnahme(), 'token')).rejects.toMatchObject({
+            await expect(transkribiere(macheAufnahme())).rejects.toMatchObject({
                 message: 'Das Diktat konnte nicht umgewandelt werden. Bitte noch einmal versuchen.',
                 status: 502,
             })
@@ -173,7 +164,7 @@ describe('spracheingabeService', () => {
         it('eine leere/nur-Leerzeichen Servermeldung zaehlt als "nicht vorhanden"', async () => {
             vi.stubGlobal('fetch', vi.fn().mockResolvedValue(macheAntwort(502, { message: '   ' })))
 
-            await expect(transkribiere(macheAufnahme(), 'token')).rejects.toMatchObject({
+            await expect(transkribiere(macheAufnahme())).rejects.toMatchObject({
                 message: 'Das Diktat konnte nicht umgewandelt werden. Bitte noch einmal versuchen.',
             })
         })
@@ -185,7 +176,7 @@ describe('spracheingabeService', () => {
                 json: async () => { throw new SyntaxError('Unexpected end of JSON input') },
             }))
 
-            await expect(transkribiere(macheAufnahme(), 'token')).rejects.toMatchObject({
+            await expect(transkribiere(macheAufnahme())).rejects.toMatchObject({
                 message: 'Das Diktat konnte nicht umgewandelt werden. Bitte noch einmal versuchen.',
                 status: 503,
             })
@@ -198,7 +189,7 @@ describe('spracheingabeService', () => {
                 json: async () => { throw new SyntaxError('Unexpected end of JSON input') },
             }))
 
-            await expect(transkribiere(macheAufnahme(), 'token')).rejects.toMatchObject({
+            await expect(transkribiere(macheAufnahme())).rejects.toMatchObject({
                 message: 'Die Anmeldung ist abgelaufen. Bitte den QR-Code neu scannen.',
                 status: 401,
             })
@@ -210,7 +201,7 @@ describe('spracheingabeService', () => {
             const abortError = new DOMException('The operation was aborted.', 'AbortError')
             vi.stubGlobal('fetch', vi.fn().mockRejectedValue(abortError))
 
-            await expect(transkribiere(macheAufnahme(), 'token')).rejects.toMatchObject({
+            await expect(transkribiere(macheAufnahme())).rejects.toMatchObject({
                 message: 'Das Diktat hat zu lange gedauert. Bitte noch einmal versuchen.',
             })
         })
@@ -218,7 +209,7 @@ describe('spracheingabeService', () => {
         it('Netzwerkfehler (TypeError aus fetch) -> Offline-Meldung', async () => {
             vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
 
-            await expect(transkribiere(macheAufnahme(), 'token')).rejects.toMatchObject({
+            await expect(transkribiere(macheAufnahme())).rejects.toMatchObject({
                 message: 'Keine Verbindung. Spracheingabe braucht Internet.',
             })
         })
@@ -233,12 +224,12 @@ describe('spracheingabeService', () => {
             vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
                 macheAntwort(200, { text: 'Geheimnisvoller Text von Max Mustermann' }),
             ))
-            await transkribiere(macheAufnahme(), 'token')
+            await transkribiere(macheAufnahme())
 
             vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
                 macheAntwort(502, { message: 'Geheime Servermeldung' }),
             ))
-            await transkribiere(macheAufnahme(), 'token').catch(() => { /* erwartet */ })
+            await transkribiere(macheAufnahme()).catch(() => { /* erwartet */ })
 
             const alles = [...logSpy.mock.calls, ...warnSpy.mock.calls, ...errorSpy.mock.calls]
                 .flat()
@@ -260,7 +251,7 @@ describe('spracheingabeService', () => {
             vi.useRealTimers()
         })
 
-        it('fragt mit kodiertem Token und merkt sich ein ausdrueckliches "aus"', async () => {
+        it('fragt ohne Code in der Adresse und merkt sich ein ausdrueckliches "aus"', async () => {
             const fetchMock = vi.fn().mockResolvedValue(macheAntwort(200, { verfuegbar: false }))
             vi.stubGlobal('fetch', fetchMock)
 
@@ -268,7 +259,7 @@ describe('spracheingabeService', () => {
             await expect(pruefeSpracheingabeVerfuegbar('a b&c')).resolves.toBe(false)
 
             expect(fetchMock).toHaveBeenCalledWith(
-                '/api/spracheingabe/verfuegbar?token=a%20b%26c',
+                '/api/spracheingabe/verfuegbar',
                 expect.objectContaining({ signal: expect.any(AbortSignal) }),
             )
             expect(bekannteSpracheingabeVerfuegbarkeit('a b&c')).toBe(false)

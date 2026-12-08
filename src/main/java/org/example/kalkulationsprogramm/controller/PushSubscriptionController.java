@@ -2,8 +2,8 @@ package org.example.kalkulationsprogramm.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
-import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.service.WebPushService;
+import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,14 +15,14 @@ import java.util.Map;
 public class PushSubscriptionController {
 
     private final WebPushService webPushService;
-    private final MitarbeiterRepository mitarbeiterRepository;
+    private final AnmeldeCodes anmeldeCodes;
 
     /**
      * Returns the VAPID public key needed for PushManager.subscribe() in the frontend.
      */
     @GetMapping("/vapid-key")
     public ResponseEntity<Map<String, String>> getVapidPublicKey(@RequestParam String token) {
-        Mitarbeiter mitarbeiter = mitarbeiterRepository.findByLoginToken(token).orElse(null);
+        Mitarbeiter mitarbeiter = anmeldeCodes.findeAktiven(token).orElse(null);
         if (mitarbeiter == null || !Boolean.TRUE.equals(mitarbeiter.getAktiv())) {
             return ResponseEntity.status(401).build();
         }
@@ -50,7 +50,7 @@ public class PushSubscriptionController {
     public ResponseEntity<Map<String, Boolean>> subscribe(
             @RequestParam String token,
             @RequestBody PushSubscribeRequest request) {
-        Mitarbeiter mitarbeiter = mitarbeiterRepository.findByLoginToken(token).orElse(null);
+        Mitarbeiter mitarbeiter = anmeldeCodes.findeAktiven(token).orElse(null);
         if (mitarbeiter == null || !Boolean.TRUE.equals(mitarbeiter.getAktiv())) {
             return ResponseEntity.status(401).build();
         }
@@ -76,7 +76,7 @@ public class PushSubscriptionController {
     public ResponseEntity<Map<String, Boolean>> unsubscribe(
             @RequestParam String token,
             @RequestBody Map<String, String> body) {
-        Mitarbeiter mitarbeiter = mitarbeiterRepository.findByLoginToken(token).orElse(null);
+        Mitarbeiter mitarbeiter = anmeldeCodes.findeAktiven(token).orElse(null);
         if (mitarbeiter == null || !Boolean.TRUE.equals(mitarbeiter.getAktiv())) {
             return ResponseEntity.status(401).build();
         }

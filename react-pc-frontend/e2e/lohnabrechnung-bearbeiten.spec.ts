@@ -29,7 +29,7 @@ const MAX = {
     id: 4, vorname: 'Max', nachname: 'Mustermann', strasse: 'Musterstraße 1', plz: '12345', ort: 'Musterstadt',
     email: 'max@example.invalid', telefon: null, festnetz: null, qualifikation: 'Facharbeiter', stundenlohn: 21.5,
     geburtstag: null, eintrittsdatum: '2024-01-01', aktiv: true, fuehrtZeitkonto: false, abteilungIds: [], abteilungNames: 'Werkstatt',
-    loginToken: null, jahresUrlaub: 30, lohnart: 'STUNDENLOHN', keineVerkaufbarenStunden: false,
+    hatAnmeldeCode: false, jahresUrlaub: 30, lohnart: 'STUNDENLOHN', keineVerkaufbarenStunden: false,
 };
 const NOVEMBER = {
     id: 1, mitarbeiterId: 4, mitarbeiterName: 'Max Mustermann', steuerberaterId: 2, steuerberaterName: 'Steuerbüro Muster', jahr: 2026, monat: 11,

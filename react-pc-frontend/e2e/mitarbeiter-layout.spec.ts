@@ -124,7 +124,7 @@ const DUMMY_MITARBEITER = {
     aktiv: true,
     abteilungIds: [1],
     abteilungNames: ABTEILUNG,
-    loginToken: null, // null -> Knopf "Token erstellen" wird gerendert (dritter Kopf-Knopf)
+    hatAnmeldeCode: false, // false -> Knopf "Code erstellen" wird gerendert (dritter Kopf-Knopf)
     jahresUrlaub: 30,
 };
 
@@ -163,7 +163,7 @@ async function stubMitarbeiterApi(page: Page) {
         const pfad = new URL(route.request().url()).pathname;
 
         if (pfad === '/api/auth/me') {
-            // Admin: Nur Admins (und der Mitarbeiter selbst) sehen den Knopf "Token erstellen",
+            // Admin: Nur Admins (und der Mitarbeiter selbst) sehen den Knopf "Code erstellen",
             // den die Kopfzeilen-Zusicherung unten als dritten Kopf-Knopf braucht.
             return json(route, {
                 id: 1, username: 'anna.buero', displayName: 'Anna Büro',
@@ -402,12 +402,12 @@ test.describe('Mitarbeiter-Detailseite: Reiterleiste (Task 7) + Kopfzeile (Regre
 
         // Kopfzeile: die drei Knoepfe muessen vollstaendig sichtbar UND
         // rechts von der Bildschirmmitte liegen -- nicht nur "irgendwo in
-        // main". "Token erstellen" erscheint, weil loginToken null ist.
+        // main". "Code erstellen" erscheint, weil hatAnmeldeCode false ist.
         // Siehe Kommentar oben: auf dem heutigen Stand nicht rot (die Seite
         // hat keine Kennzahlen-Reihe, die dem Titelblock Platz wegnimmt) --
         // bleibt trotzdem als Regressionswaechter stehen, falls spaeter eine
         // Kennzahlen-Reihe oder ein weiterer Knopf dazukommt.
-        const tokenErstellen = page.getByRole('button', { name: 'Token erstellen' });
+        const tokenErstellen = page.getByRole('button', { name: 'Code erstellen' });
         const zurueck = page.getByRole('button', { name: 'Zurück' });
         const bearbeiten = page.getByRole('button', { name: 'Bearbeiten' });
         for (const knopf of [tokenErstellen, zurueck, bearbeiten]) {
@@ -416,7 +416,7 @@ test.describe('Mitarbeiter-Detailseite: Reiterleiste (Task 7) + Kopfzeile (Regre
         }
         const viewportBreite = page.viewportSize()!.width;
         for (const [name, knopf] of [
-            ['Token erstellen', tokenErstellen],
+            ['Code erstellen', tokenErstellen],
             ['Zurück', zurueck],
             ['Bearbeiten', bearbeiten],
         ] as const) {
@@ -511,7 +511,7 @@ const MITARBEITER_MIX = [
     strasse: null, plz: null, ort: null, email: null, telefon: null, festnetz: null,
     qualifikation: null, stundenlohn: null, geburtstag: null, eintrittsdatum: null,
     aktiv: true, abteilungIds: null as number[] | null, abteilungNames: null as string | null,
-    loginToken: null, jahresUrlaub: null,
+    hatAnmeldeCode: false, jahresUrlaub: null,
 }));
 
 test.describe('Mitarbeiter-Uebersicht: Kartenraster (Design-Review-Nachbesserung 1, Abschnitt 10)', () => {

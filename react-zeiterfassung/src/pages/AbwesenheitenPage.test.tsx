@@ -45,7 +45,7 @@ function buildFetchMock({ antraege = [], langzeit = {}, langzeitError = false }:
                 headers: { 'Content-Type': 'application/json' },
             })
         }
-        if (url.includes('/api/zeiterfassung/langzeitkrankmeldung/')) {
+        if (url.includes('/api/zeiterfassung/mein/langzeitkrankmeldung')) {
             if (langzeitError) {
                 throw new Error('Netzwerkfehler')
             }

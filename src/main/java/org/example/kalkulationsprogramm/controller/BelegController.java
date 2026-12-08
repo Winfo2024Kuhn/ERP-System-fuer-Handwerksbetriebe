@@ -29,7 +29,7 @@ import java.util.Map;
  * REST-Endpoints für das Beleg-Modul (Buchhaltung).
  *
  * Auth-Strategie:
- * - Mobile (react-zeiterfassung) authentifiziert per ?token=… (loginToken auf
+ * - Mobile (react-zeiterfassung) authentifiziert per ?token=… (Anmelde-Code auf
  *   Mitarbeiter), wie bei LieferantenDokumente / Zeiterfassung.
  * - PC (react-pc-frontend) authentifiziert per Session-Cookie über Spring
  *   Security; der eingeloggte FrontendUserPrincipal wird auf einen
@@ -81,7 +81,7 @@ public class BelegController {
 
     // === Mobile-Spiegel: dieselben Endpoints, aber unter /mobile/ ===
     // Spring Security routet /api/buchhaltung/mobile/** in die mobile Chain: Der
-    // MobileTokenAuthenticationFilter prüft den loginToken (MobileApiPolicy), anders als
+    // MobileTokenAuthenticationFilter prüft den Anmelde-Code (MobileApiPolicy), anders als
     // /api/buchhaltung/**, das Session-Auth braucht. Die Mobile-PWA hat keine Session.
 
     @GetMapping("/mobile/me/permissions")

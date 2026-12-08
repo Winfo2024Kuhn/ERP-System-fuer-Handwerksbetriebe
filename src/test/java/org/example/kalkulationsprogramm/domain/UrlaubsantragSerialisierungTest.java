@@ -42,7 +42,8 @@ class UrlaubsantragSerialisierungTest {
         // Sensible Daten, die niemals in der Urlaubs-API landen dürfen:
         mitarbeiter.setStundenlohn(new BigDecimal("25.50"));
         mitarbeiter.setGeburtstag(LocalDate.of(1990, 1, 1));
-        mitarbeiter.setLoginToken("geheimer-token");
+        mitarbeiter.setAnmeldeCodeHash("hash-geheimer-token");
+        mitarbeiter.setAnmeldeCodeVerschluesselt("v1:geheimer-token");
         mitarbeiter.setKrankenkasse(new Krankenkasse());
         mitarbeiter.getNotizen().add(new MitarbeiterNotiz());
 
@@ -74,7 +75,8 @@ class UrlaubsantragSerialisierungTest {
                 .isFalse();
         assertThat(mitarbeiterJson.has("stundenlohn")).as("DSGVO: kein Lohn in der Urlaubs-API").isFalse();
         assertThat(mitarbeiterJson.has("geburtstag")).as("DSGVO: kein Geburtstag in der Urlaubs-API").isFalse();
-        assertThat(mitarbeiterJson.has("loginToken")).as("Security: kein Login-Token im JSON").isFalse();
+        assertThat(mitarbeiterJson.has("anmeldeCodeHash")).as("Security: kein Anmelde-Code im JSON").isFalse();
+        assertThat(mitarbeiterJson.has("anmeldeCodeVerschluesselt")).as("Security: kein Anmelde-Code im JSON").isFalse();
         assertThat(mitarbeiterJson.has("notizen")).as("DSGVO: keine Personalnotizen in der Urlaubs-API").isFalse();
         assertThat(mitarbeiterJson.has("lohnabrechnungen")).as("DSGVO: keine Lohnabrechnungen in der Urlaubs-API").isFalse();
     }

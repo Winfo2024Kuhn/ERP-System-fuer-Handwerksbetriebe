@@ -40,12 +40,12 @@ import org.example.kalkulationsprogramm.mapper.LieferantMapper;
 import org.example.kalkulationsprogramm.repository.LieferantNotizRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenSuche;
-import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.service.BildVorschauService;
 import org.example.kalkulationsprogramm.service.LieferantArtikelpreisService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.LieferantEmailResolver;
 import org.example.kalkulationsprogramm.service.LieferantenDetailService;
+import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.example.kalkulationsprogramm.service.mail.SentMailArchiver;
 import org.example.kalkulationsprogramm.util.Telefonnummer;
 import org.springframework.data.domain.Page;
@@ -84,7 +84,7 @@ public class LieferantenController {
     private final LieferantenRepository lieferantenRepository;
     private final BildVorschauService bildVorschauService;
     private final SentMailArchiver sentMailArchiver;
-    private final MitarbeiterRepository mitarbeiterRepository;
+    private final AnmeldeCodes anmeldeCodes;
     private final org.example.kalkulationsprogramm.repository.KostenstelleRepository kostenstelleRepository;
     private final org.example.kalkulationsprogramm.service.LieferantStandardKostenstelleAutoAssigner standardKostenstelleAutoAssigner;
     private final LieferantMapper lieferantMapper;
@@ -838,7 +838,7 @@ public class LieferantenController {
         }
         // Nur aktive Mitarbeiter: deaktivierte verlieren mit altem Token sofort den Zugriff
         // (wie BelegService.findByToken und die Zeiterfassung).
-        return mitarbeiterRepository.findByLoginTokenAndAktivTrue(token).orElse(null);
+        return anmeldeCodes.findeAktiven(token).orElse(null);
     }
 
     /**

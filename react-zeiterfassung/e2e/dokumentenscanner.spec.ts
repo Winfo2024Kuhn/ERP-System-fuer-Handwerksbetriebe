@@ -41,7 +41,7 @@ async function vorbereiten(page: Page): Promise<Request[]> {
     await page.route('**/api/**', route => {
         const anfrage = route.request()
         const pfad = new URL(anfrage.url()).pathname
-        if (pfad.includes('/by-token/')) return route.fulfill({ json: { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' } })
+        if (pfad.includes('/mein/profil')) return route.fulfill({ json: { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' } })
         if (pfad === '/api/lieferanten/3') return route.fulfill({ json: { id: 3, lieferantenname: 'Musterbaustoffe GmbH' } })
         if (pfad === '/api/lieferanten/3/dokumente/analyze' && anfrage.method() === 'POST') {
             analysen.push(anfrage)

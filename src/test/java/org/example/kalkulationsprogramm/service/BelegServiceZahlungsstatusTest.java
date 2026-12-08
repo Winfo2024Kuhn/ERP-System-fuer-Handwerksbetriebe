@@ -31,7 +31,8 @@ class BelegServiceZahlungsstatusTest {
     @BeforeEach
     void setUp() {
         service = new BelegService(belegRepository, mock(LieferantenRepository.class),
-                mock(MitarbeiterRepository.class), mock(AbteilungDokumentBerechtigungRepository.class),
+                mock(MitarbeiterRepository.class), mock(org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes.class),
+                mock(AbteilungDokumentBerechtigungRepository.class),
                 sachkontoRepository, kostenstelleRepository,
                 mock(BelegKiAnalyseService.class), mock(BelegZuordnungService.class), dokumentRepository, mock(FrontendUserProfileRepository.class),
                 mock(BelegSplitService.class), mock(BelegPositionRepository.class), mock(KasseSaldoService.class),

@@ -108,7 +108,6 @@ export function useKalenderDaten(token: string | null, bereich: Bereich): Kalend
 
         const meineEpoche = epoche.current
         const nochAktuell = () => meineEpoche === epoche.current
-        const tokenParam = encodeURIComponent(token)
 
         const ladeMonat = async (key: string) => {
             angefragt.current.add(key)
@@ -116,7 +115,7 @@ export function useKalenderDaten(token: string | null, bereich: Bereich): Kalend
                 const m = monatAusKey(key)
                 const grenzen = monatsGrenzen(m)
                 const [eintraege, abwesenheiten] = await Promise.all([
-                    ladeJson(`/api/kalender/mobile?token=${tokenParam}&jahr=${encodeURIComponent(m.jahr)}&monat=${encodeURIComponent(m.monat)}`),
+                    ladeJson(`/api/kalender/mobile?jahr=${encodeURIComponent(m.jahr)}&monat=${encodeURIComponent(m.monat)}`),
                     ladeJson(`/api/abwesenheit/team?von=${encodeURIComponent(grenzen.von)}&bis=${encodeURIComponent(grenzen.bis)}`),
                 ])
                 if (!nochAktuell()) return

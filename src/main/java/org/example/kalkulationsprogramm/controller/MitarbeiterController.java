@@ -8,13 +8,10 @@ import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterErstellenDto;
 import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import org.example.kalkulationsprogramm.domain.FrontendUserRole;
-import org.example.kalkulationsprogramm.domain.Mitarbeiter;
-import org.example.kalkulationsprogramm.service.BelegService;
 import org.example.kalkulationsprogramm.service.MitarbeiterFilter;
 import org.example.kalkulationsprogramm.service.MitarbeiterSeiten;
 import org.example.kalkulationsprogramm.service.MitarbeiterService;
 import org.example.kalkulationsprogramm.service.lohn.MitarbeiterLohnfelder;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -29,7 +26,6 @@ import java.util.List;
 public class MitarbeiterController {
 
     private final MitarbeiterService service;
-    private final BelegService belegService;
     private final MitarbeiterSeiten mitarbeiterSeiten;
 
     /** Alle Mitarbeiter auf einmal – für Auswahllisten. Die Seite „Mitarbeiter“ nutzt {@code /seite}. */
@@ -45,7 +41,7 @@ public class MitarbeiterController {
      * Mitarbeiter-Übersicht in Seiten ({@link MitarbeiterSeiten}: Grenzen, Suche, Reihenfolge), im gemeinsamen
      * Seiten-Format {@link Seite}. Optional gefiltert nach Abteilung ({@code abteilungId}, ≤ 0 → 400 „Ungültige
      * Abteilung.“) und Aktiv ({@code aktiv=true}/{@code false}, fehlt = alle), kombinierbar mit der Suche.
-     * Lohnfelder und fremde Anmelde-Codes werden wie bei der Liste verborgen.
+     * Lohnfelder werden wie bei der Liste verborgen.
      */
     @GetMapping("/seite")
     public Seite<MitarbeiterDto> seite(@RequestParam(name = "seite", defaultValue = "0") int seite,
@@ -84,29 +80,19 @@ public class MitarbeiterController {
     }
 
     /**
-     * Wer darf Anmelde-Codes (Login-Tokens) sehen? Mit einem Code meldet man sich in der Handy-App als
-     * dieser Mitarbeiter an – auch von außerhalb. Deshalb nur Admins und der Mitarbeiter selbst.
      * Lohnbeträge sehen nur Admins ({@link MitarbeiterLohnfelder}); ohne Admin-Recht bleiben sie beim
-     * Speichern unverändert.
+     * Speichern unverändert. Den Anmelde-Code enthält das DTO nie (nur {@code hatAnmeldeCode}); anzeigen und
+     * erneuern läuft über {@link MitarbeiterAnmeldeCodeController}.
      */
-    private record Zugang(boolean admin, Long eigeneMitarbeiterId) {
-        boolean darfCodeSehen(Long mitarbeiterId) {
-            return admin || (eigeneMitarbeiterId != null && eigeneMitarbeiterId.equals(mitarbeiterId));
-        }
-
+    private record Zugang(boolean admin) {
         MitarbeiterDto verbergeFremdes(MitarbeiterDto dto) {
-            if (dto != null && !darfCodeSehen(dto.getId())) {
-                dto.setLoginToken(null);
-            }
             return admin ? dto : MitarbeiterLohnfelder.verberge(dto);
         }
     }
 
     private Zugang zugang(Authentication authentication) {
-        boolean admin = authentication != null && authentication.getPrincipal() instanceof FrontendUserPrincipal p
-                && p.hasRole(FrontendUserRole.ADMIN);
-        Mitarbeiter eigener = admin ? null : belegService.findCaller(null, authentication);
-        return new Zugang(admin, eigener != null ? eigener.getId() : null);
+        return new Zugang(authentication != null && authentication.getPrincipal() instanceof FrontendUserPrincipal p
+                && p.hasRole(FrontendUserRole.ADMIN));
     }
 
     @DeleteMapping("/{id}")
@@ -129,48 +115,6 @@ public class MitarbeiterController {
     @GetMapping("/{id}/dokumente")
     public ResponseEntity<List<MitarbeiterDokumentResponseDto>> listDokumente(@PathVariable Long id) {
         return ResponseEntity.ok(service.listDokumente(id));
-    }
-
-    // ==================== QR-CODE ENDPOINTS ====================
-
-    @GetMapping(value = "/{id}/qr-code", produces = MediaType.IMAGE_PNG_VALUE)
-    public ResponseEntity<byte[]> getQrCode(@PathVariable Long id,
-            @RequestParam(defaultValue = "300") int width,
-            @RequestParam(defaultValue = "300") int height,
-            Authentication authentication) {
-        if (!zugang(authentication).darfCodeSehen(id)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-        try {
-            byte[] qrCode = service.generateQrCode(id, width, height);
-            return ResponseEntity.ok()
-                    .contentType(MediaType.IMAGE_PNG)
-                    .body(qrCode);
-        } catch (RuntimeException e) {
-            return ResponseEntity.notFound().build();
-        }
-    }
-
-    @PostMapping("/{id}/regenerate-token")
-    public ResponseEntity<String> regenerateToken(@PathVariable Long id, Authentication authentication) {
-        if (!zugang(authentication).darfCodeSehen(id)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-        try {
-            String newToken = service.generateLoginToken(id);
-            return ResponseEntity.ok(newToken);
-        } catch (RuntimeException e) {
-            return ResponseEntity.notFound().build();
-        }
-    }
-
-    @GetMapping("/by-token/{token}")
-    public ResponseEntity<MitarbeiterDto> getByToken(@PathVariable String token) {
-        // Handy-App: keine Lohnbeträge (nur Admins sehen sie).
-        return service.findByToken(token)
-                .map(MitarbeiterLohnfelder::verberge)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
     }
 
     // ==================== NOTIZEN ENDPOINTS ====================

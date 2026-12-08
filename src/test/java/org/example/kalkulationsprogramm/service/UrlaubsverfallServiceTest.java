@@ -31,6 +31,7 @@ class UrlaubsverfallServiceTest {
     private static final String TOKEN = "token-max-mustermann";
 
     @Mock MitarbeiterRepository mitarbeiterRepository;
+    @Mock org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @Mock UrlaubskontoService urlaubskontoService;
     @Mock UrlaubsverfallEinstellungService einstellungen;
 
@@ -42,13 +43,13 @@ class UrlaubsverfallServiceTest {
         max.setId(1L);
         max.setVorname("Max");
         max.setNachname("Mustermann");
-        lenient().when(mitarbeiterRepository.findByLoginTokenAndAktivTrue(TOKEN)).thenReturn(Optional.of(max));
+        lenient().when(anmeldeCodes.findeAktiven(TOKEN)).thenReturn(Optional.of(max));
         lenient().when(mitarbeiterRepository.findById(1L)).thenReturn(Optional.of(max));
     }
 
     private UrlaubsverfallService service(LocalDate heute) {
         Clock clock = Clock.fixed(heute.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
-        return new UrlaubsverfallService(mitarbeiterRepository, urlaubskontoService, einstellungen, clock);
+        return new UrlaubsverfallService(mitarbeiterRepository, anmeldeCodes, urlaubskontoService, einstellungen, clock);
     }
 
     private static Urlaubskonto konto(int jahr, String offen, LocalDate verfall) {
@@ -111,7 +112,7 @@ class UrlaubsverfallServiceTest {
     void geschaeftsfuehrungUndUnbekannteBekommenNichts() {
         max.setIstGeschaeftsfuehrer(true);
         assertThat(service(LocalDate.of(2027, 3, 1)).pruefeVerfallWarnung(1L)).isEmpty();
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrue("unbekannt")).thenReturn(Optional.empty());
+        when(anmeldeCodes.findeAktiven("unbekannt")).thenReturn(Optional.empty());
         assertThat(service(LocalDate.of(2027, 3, 1)).pruefeVerfallWarnungByToken("unbekannt")).isEmpty();
         verifyNoInteractions(einstellungen);
         org.mockito.Mockito.verify(urlaubskontoService, org.mockito.Mockito.never()).berechne(any(), anyInt());

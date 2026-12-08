@@ -50,6 +50,7 @@ class MobileUrlaubsantragSecurityTest {
     @Autowired private MockMvc mvc;
     @MockitoBean private FrontendUserDetailsService users;
     @MockitoBean private MitarbeiterRepository mitarbeiter;
+    @MockitoBean org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @MockitoBean private UrlaubsantragService service;
 
     @TestConfiguration
@@ -62,7 +63,7 @@ class MobileUrlaubsantragSecurityTest {
         Mitarbeiter employee = new Mitarbeiter();
         employee.setId(7L);
         employee.setAktiv(true);
-        when(mitarbeiter.findByLoginTokenAndAktivTrue(TOKEN)).thenReturn(Optional.of(employee));
+        when(anmeldeCodes.findeAktiven(TOKEN)).thenReturn(Optional.of(employee));
     }
 
     private Urlaubsantrag antrag(long employeeId) {
@@ -70,7 +71,8 @@ class MobileUrlaubsantragSecurityTest {
         employee.setId(employeeId);
         employee.setVorname("Max");
         employee.setNachname("Mustermann");
-        employee.setLoginToken("vertraulicher-test-token");
+        employee.setAnmeldeCodeHash("hash-vertraulicher-test-token");
+        employee.setAnmeldeCodeVerschluesselt("v1:vertraulicher-test-token");
         Urlaubsantrag antrag = new Urlaubsantrag();
         antrag.setId(employeeId * 10);
         antrag.setMitarbeiter(employee);
@@ -93,7 +95,8 @@ class MobileUrlaubsantragSecurityTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].mitarbeiter.id").value(7))
-                .andExpect(jsonPath("$[0].mitarbeiter.loginToken").doesNotExist());
+                .andExpect(jsonPath("$[0].mitarbeiter.anmeldeCodeHash").doesNotExist())
+                .andExpect(jsonPath("$[0].mitarbeiter.anmeldeCodeVerschluesselt").doesNotExist());
     }
 
     @ParameterizedTest
@@ -107,7 +110,8 @@ class MobileUrlaubsantragSecurityTest {
                         .content("{" + employeeField + "\"von\":\"2026-10-12\",\"bis\":\"2026-10-13\",\"bemerkung\":\"Testurlaub\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mitarbeiter.id").value(7))
-                .andExpect(jsonPath("$.mitarbeiter.loginToken").doesNotExist());
+                .andExpect(jsonPath("$.mitarbeiter.anmeldeCodeHash").doesNotExist())
+                .andExpect(jsonPath("$.mitarbeiter.anmeldeCodeVerschluesselt").doesNotExist());
     }
 
     @Test
@@ -158,7 +162,7 @@ class MobileUrlaubsantragSecurityTest {
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/urlaub/typen").header("X-Auth-Token", TOKEN)).andExpect(status().isOk());
         // Derselbe Token ist nach Widerruf/Deaktivierung nicht mehr im aktiven Bestand.
-        when(mitarbeiter.findByLoginTokenAndAktivTrue(TOKEN)).thenReturn(Optional.empty());
+        when(anmeldeCodes.findeAktiven(TOKEN)).thenReturn(Optional.empty());
         mvc.perform(get("/api/urlaub/antraege").header("X-Auth-Token", TOKEN)
                         .with(r -> { r.setRemoteAddr("192.0.2.11"); return r; }))
                 .andExpect(status().isUnauthorized());

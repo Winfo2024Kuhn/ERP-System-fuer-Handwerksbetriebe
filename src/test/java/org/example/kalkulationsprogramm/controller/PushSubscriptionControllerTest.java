@@ -41,8 +41,7 @@ class PushSubscriptionControllerTest {
     @MockitoBean
     private WebPushService webPushService;
 
-    @MockitoBean
-    private MitarbeiterRepository mitarbeiterRepository;
+        @MockitoBean org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
 
     private Mitarbeiter createActiveMitarbeiter(Long id) {
         Mitarbeiter m = new Mitarbeiter();
@@ -50,7 +49,6 @@ class PushSubscriptionControllerTest {
         m.setVorname("Max");
         m.setNachname("Mustermann");
         m.setAktiv(true);
-        m.setLoginToken("valid-token");
         return m;
     }
 
@@ -62,7 +60,7 @@ class PushSubscriptionControllerTest {
         @DisplayName("Gibt 200 mit VAPID Key zurück bei gültigem Token")
         void gibtVapidKeyZurueck() throws Exception {
             Mitarbeiter m = createActiveMitarbeiter(1L);
-            given(mitarbeiterRepository.findByLoginToken("valid-token")).willReturn(Optional.of(m));
+            given(anmeldeCodes.findeAktiven("valid-token")).willReturn(Optional.of(m));
             given(webPushService.isEnabled()).willReturn(true);
             given(webPushService.getVapidPublicKey()).willReturn("test-public-key-123");
 
@@ -75,7 +73,7 @@ class PushSubscriptionControllerTest {
         @Test
         @DisplayName("Gibt 401 zurück bei ungültigem Token")
         void gibt401BeiUngueltigemToken() throws Exception {
-            given(mitarbeiterRepository.findByLoginToken("invalid-token")).willReturn(Optional.empty());
+            given(anmeldeCodes.findeAktiven("invalid-token")).willReturn(Optional.empty());
 
             mockMvc.perform(get("/api/push/vapid-key").param("token", "invalid-token"))
                     .andExpect(status().isUnauthorized());
@@ -86,7 +84,7 @@ class PushSubscriptionControllerTest {
         void gibt401BeiInaktivemMitarbeiter() throws Exception {
             Mitarbeiter m = createActiveMitarbeiter(1L);
             m.setAktiv(false);
-            given(mitarbeiterRepository.findByLoginToken("inactive-token")).willReturn(Optional.of(m));
+            given(anmeldeCodes.findeAktiven("inactive-token")).willReturn(Optional.of(m));
 
             mockMvc.perform(get("/api/push/vapid-key").param("token", "inactive-token"))
                     .andExpect(status().isUnauthorized());
@@ -96,7 +94,7 @@ class PushSubscriptionControllerTest {
         @DisplayName("Gibt enabled=false zurück wenn Push deaktiviert")
         void gibtDisabledZurueck() throws Exception {
             Mitarbeiter m = createActiveMitarbeiter(1L);
-            given(mitarbeiterRepository.findByLoginToken("valid-token")).willReturn(Optional.of(m));
+            given(anmeldeCodes.findeAktiven("valid-token")).willReturn(Optional.of(m));
             given(webPushService.isEnabled()).willReturn(false);
 
             mockMvc.perform(get("/api/push/vapid-key").param("token", "valid-token"))
@@ -114,7 +112,7 @@ class PushSubscriptionControllerTest {
         @DisplayName("Gibt 200 mit subscribed=true bei gültigem Request")
         void subscribedErfolgreich() throws Exception {
             Mitarbeiter m = createActiveMitarbeiter(1L);
-            given(mitarbeiterRepository.findByLoginToken("valid-token")).willReturn(Optional.of(m));
+            given(anmeldeCodes.findeAktiven("valid-token")).willReturn(Optional.of(m));
             given(webPushService.isEnabled()).willReturn(true);
 
             String body = objectMapper.writeValueAsString(Map.of(
@@ -137,7 +135,7 @@ class PushSubscriptionControllerTest {
         @Test
         @DisplayName("Gibt 401 zurück bei ungültigem Token")
         void gibt401BeiUngueltigemToken() throws Exception {
-            given(mitarbeiterRepository.findByLoginToken("bad-token")).willReturn(Optional.empty());
+            given(anmeldeCodes.findeAktiven("bad-token")).willReturn(Optional.empty());
 
             mockMvc.perform(post("/api/push/subscribe")
                             .param("token", "bad-token")
@@ -152,7 +150,7 @@ class PushSubscriptionControllerTest {
         @DisplayName("Gibt subscribed=false zurück wenn Push deaktiviert")
         void gibtFalseWennDeaktiviert() throws Exception {
             Mitarbeiter m = createActiveMitarbeiter(1L);
-            given(mitarbeiterRepository.findByLoginToken("valid-token")).willReturn(Optional.of(m));
+            given(anmeldeCodes.findeAktiven("valid-token")).willReturn(Optional.of(m));
             given(webPushService.isEnabled()).willReturn(false);
 
             mockMvc.perform(post("/api/push/subscribe")
@@ -172,7 +170,7 @@ class PushSubscriptionControllerTest {
         @DisplayName("Gibt 200 mit unsubscribed=true bei gültigem Request")
         void unsubscribedErfolgreich() throws Exception {
             Mitarbeiter m = createActiveMitarbeiter(1L);
-            given(mitarbeiterRepository.findByLoginToken("valid-token")).willReturn(Optional.of(m));
+            given(anmeldeCodes.findeAktiven("valid-token")).willReturn(Optional.of(m));
 
             mockMvc.perform(post("/api/push/unsubscribe")
                             .param("token", "valid-token")
@@ -187,7 +185,7 @@ class PushSubscriptionControllerTest {
         @Test
         @DisplayName("Gibt 401 zurück bei ungültigem Token")
         void gibt401BeiUngueltigemToken() throws Exception {
-            given(mitarbeiterRepository.findByLoginToken("bad-token")).willReturn(Optional.empty());
+            given(anmeldeCodes.findeAktiven("bad-token")).willReturn(Optional.empty());
 
             mockMvc.perform(post("/api/push/unsubscribe")
                             .param("token", "bad-token")
@@ -200,7 +198,7 @@ class PushSubscriptionControllerTest {
         @DisplayName("Ignoriert leeren Endpoint ohne Fehler")
         void ignoriertLeerenEndpoint() throws Exception {
             Mitarbeiter m = createActiveMitarbeiter(1L);
-            given(mitarbeiterRepository.findByLoginToken("valid-token")).willReturn(Optional.of(m));
+            given(anmeldeCodes.findeAktiven("valid-token")).willReturn(Optional.of(m));
 
             mockMvc.perform(post("/api/push/unsubscribe")
                             .param("token", "valid-token")

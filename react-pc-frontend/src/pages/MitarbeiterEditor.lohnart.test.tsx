@@ -12,7 +12,7 @@ vi.mock('../features/zeiterfassung/useZeiterfassungSichtbarkeit', () => ({ useZe
 const MINIJOBBERIN = {
     id: 7, vorname: 'Erika', nachname: 'Musterfrau', strasse: null, plz: null, ort: null, email: null, telefon: null, festnetz: null,
     qualifikation: null, stundenlohn: 12, geburtstag: null, eintrittsdatum: '2026-01-01', aktiv: true, fuehrtZeitkonto: false,
-    abteilungIds: [], abteilungNames: null, loginToken: null, jahresUrlaub: 20, beschaeftigungsart: 'MINIJOB',
+    abteilungIds: [], abteilungNames: null, hatAnmeldeCode: false, jahresUrlaub: 20, beschaeftigungsart: 'MINIJOB',
     lohnart: 'MINIJOB_GRENZE', festerMonatslohn: null, keineVerkaufbarenStunden: true, monatslohnAktuell: 603,
 };
 

@@ -83,10 +83,10 @@ jobs:
           -c "CREATE DATABASE kompat_leer OWNER kompat"
 
       # Alle DatenbankKompatibilitaet*Test-Klassen (Abfragen + Fehler aus dem Betrieb)
-      # sowie service-Tests, die diese Datenbank mitnutzen (KundeDatenschutzPostgresTest, ProduktkategorieLoeschenPostgresTest, ZeitbuchungUeberschneidungPostgresTest, FirmendokumentPostgresTest)
+      # sowie service-Tests, die diese Datenbank mitnutzen (KundeDatenschutzPostgresTest, ProduktkategorieLoeschenPostgresTest, ZeitbuchungUeberschneidungPostgresTest, FirmendokumentPostgresTest, AnmeldeCodeUmstellungPostgresTest)
       - name: Alle Abfragen gegen PostgreSQL
         run: >-
-          ./mvnw -B test "-Dtest=DatenbankKompatibilitaet*Test,KundeDatenschutzPostgresTest,ProduktkategorieLoeschenPostgresTest,ZeitbuchungUeberschneidungPostgresTest,FirmendokumentPostgresTest"
+          ./mvnw -B test "-Dtest=DatenbankKompatibilitaet*Test,KundeDatenschutzPostgresTest,ProduktkategorieLoeschenPostgresTest,ZeitbuchungUeberschneidungPostgresTest,FirmendokumentPostgresTest,AnmeldeCodeUmstellungPostgresTest"
           "-Dkompat.db.url=jdbc:postgresql://127.0.0.1:5432/kompat" -Dkompat.db.user=kompat -Dkompat.db.pass=kompat
 
       # Gleichzeitiges Abschliessen/Exportieren (Zeilensperren) - eigene leere
@@ -102,14 +102,16 @@ jobs:
 
       # Die Tests sind an System-Properties gebunden. Kommt eine nicht an, waeren
       # alle Tests "uebersprungen" - und der Job trotzdem gruen. Geprueft wird jede
-      # DatenbankKompatibilitaet*Test- und service/*PostgresTest-Klasse, auch kuenftige.
+      # DatenbankKompatibilitaet*Test- und service/*PostgresTest-Klasse, auch kuenftige
+      # und solche in Unterpaketen von service (z. B. service/anmeldecode).
       - name: Pruefen, dass die Tests wirklich liefen
         shell: bash
         run: |
           for quelle in src/test/java/org/example/kalkulationsprogramm/repository/DatenbankKompatibilitaet*Test.java \
-                        src/test/java/org/example/kalkulationsprogramm/service/*PostgresTest.java; do
+                        src/test/java/org/example/kalkulationsprogramm/service/*PostgresTest.java \
+                        src/test/java/org/example/kalkulationsprogramm/service/*/*PostgresTest.java; do
             klasse="$(basename "$quelle" .java)"
-            paket="$(basename "$(dirname "$quelle")")"
+            paket="$(dirname "${quelle#src/test/java/org/example/kalkulationsprogramm/}" | tr / .)"
             bericht="target/surefire-reports/TEST-org.example.kalkulationsprogramm.$paket.$klasse.xml"
             kopf="$(grep -o '<testsuite [^>]*' "$bericht" || true)"
             if [[ -z "$kopf" || "$kopf" != *' skipped="0"'* || "$kopf" == *' tests="0"'* ]]; then
