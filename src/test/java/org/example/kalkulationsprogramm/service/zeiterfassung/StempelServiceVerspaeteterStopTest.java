@@ -1,4 +1,4 @@
-package org.example.kalkulationsprogramm.service;
+package org.example.kalkulationsprogramm.service.zeiterfassung;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -16,14 +16,11 @@ import java.util.Optional;
 import org.example.kalkulationsprogramm.domain.ErfassungsQuelle;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.Zeitbuchung;
-import org.example.kalkulationsprogramm.mapper.ArbeitsgangMapper;
-import org.example.kalkulationsprogramm.repository.AbwesenheitRepository;
 import org.example.kalkulationsprogramm.repository.ArbeitsgangRepository;
 import org.example.kalkulationsprogramm.repository.ArbeitsgangStundensatzRepository;
-import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
-import org.example.kalkulationsprogramm.repository.ProduktkategorieRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
+import org.example.kalkulationsprogramm.service.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,31 +39,21 @@ import org.mockito.junit.jupiter.MockitoExtension;
  * Dummy-Daten gemaess DSGVO: "Max Mustermann".
  */
 @ExtendWith(MockitoExtension.class)
-class ZeiterfassungApiServiceVerspaeteterStopTest {
+class StempelServiceVerspaeteterStopTest {
 
     @Mock private ProjektRepository projektRepository;
-    @Mock private MitarbeiterRepository mitarbeiterRepository;
     @Mock org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @Mock private ArbeitsgangRepository arbeitsgangRepository;
     @Mock private ZeitbuchungRepository zeitbuchungRepository;
-    @Mock private AbwesenheitRepository abwesenheitRepository;
-    @Mock private ProduktkategorieRepository produktkategorieRepository;
     @Mock private ArbeitsgangStundensatzRepository arbeitsgangStundensatzRepository;
-    @Mock private ArbeitsgangMapper arbeitsgangMapper;
-    @Mock private DateiSpeicherService dateiSpeicherService;
-    @Mock private FeiertagService feiertagService;
     @Mock private ZeitbuchungAuditService auditService;
-    @Mock private TagesSollService tagesSollService;
     @Mock private MonatsSaldoService monatsSaldoService;
 
     @Mock private ZeitkontoService zeitkontoService;
 
-    @Mock private UrlaubsverfallService urlaubsverfallService;
-
-    @Mock private ZeitkontoKorrekturService zeitkontoKorrekturService;
     @Mock private ZeitbuchungUeberschneidungService ueberschneidungService;
 
-    private ZeiterfassungApiService service;
+    private StempelService service;
 
     private static final String TOKEN = "test-token-max-mustermann";
     private static final Long MITARBEITER_ID = 42L;
@@ -78,13 +65,9 @@ class ZeiterfassungApiServiceVerspaeteterStopTest {
 
     @BeforeEach
     void setUp() {
-        service = new ZeiterfassungApiService(
-                projektRepository, mitarbeiterRepository, anmeldeCodes, arbeitsgangRepository,
-                zeitbuchungRepository, abwesenheitRepository, produktkategorieRepository,
-                arbeitsgangStundensatzRepository, arbeitsgangMapper, dateiSpeicherService,
-                feiertagService, auditService, tagesSollService,
-                zeitkontoService, urlaubsverfallService, zeitkontoKorrekturService, monatsSaldoService,
-                org.mockito.Mockito.mock(UrlaubskontoService.class), ueberschneidungService);
+        service = ZeiterfassungDienste.stempel(anmeldeCodes, projektRepository, arbeitsgangRepository,
+                arbeitsgangStundensatzRepository, zeitbuchungRepository, auditService, monatsSaldoService,
+                ueberschneidungService, zeitkontoService);
     }
 
     private Mitarbeiter dummyMitarbeiter() {

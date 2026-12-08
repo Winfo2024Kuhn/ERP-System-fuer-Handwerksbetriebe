@@ -45,8 +45,13 @@ import lombok.extern.slf4j.Slf4j;
 public class BelegZuordnungService {
 
     /** Diese Belegarten des Scanners gehören in eine Bestellkette. */
-    static final Set<LieferantDokumentTyp> SCANNER_TYPEN = Set.of(
+    private static final Set<LieferantDokumentTyp> SCANNER_TYPEN = Set.of(
             LieferantDokumentTyp.RECHNUNG, LieferantDokumentTyp.GUTSCHRIFT, LieferantDokumentTyp.LIEFERSCHEIN);
+
+    /** Gehört ein Scanner-Beleg dieser Art in eine Bestellkette (Rechnung, Gutschrift, Lieferschein)? */
+    public static boolean istScannerTyp(LieferantDokumentTyp typ) {
+        return typ != null && SCANNER_TYPEN.contains(typ);
+    }
 
     private final DokumentAnalyseService analyseService;
     private final LieferantDokumentRepository lieferantDokumentRepository;

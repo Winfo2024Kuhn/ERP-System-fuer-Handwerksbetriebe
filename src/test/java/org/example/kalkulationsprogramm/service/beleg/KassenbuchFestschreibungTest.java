@@ -1,4 +1,4 @@
-package org.example.kalkulationsprogramm.service;
+package org.example.kalkulationsprogramm.service.beleg;
 
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegKategorie;
@@ -7,22 +7,19 @@ import org.example.kalkulationsprogramm.domain.Kostenstelle;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.Sachkonto;
 import org.example.kalkulationsprogramm.dto.BelegDto;
-import org.example.kalkulationsprogramm.repository.AbteilungDokumentBerechtigungRepository;
+import org.example.kalkulationsprogramm.mapper.BelegMapper;
+import org.example.kalkulationsprogramm.service.*;
 import org.example.kalkulationsprogramm.repository.BelegKostenstellenAnteilRepository;
 import org.example.kalkulationsprogramm.repository.BelegPositionRepository;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
-import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
-import org.example.kalkulationsprogramm.repository.KassenbuchMonatsabschlussRepository;
 import org.example.kalkulationsprogramm.repository.KostenstelleRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
-import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -42,7 +39,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * Tests fuer die Festschreibung in {@code BelegService}.
+ * Tests fuer die Festschreibung in {@code BelegBearbeitung} und {@code BelegUmbuchung}.
  *
  * <p>Das ist der Kern von § 146 Abs. 4 AO: Was einmal festgeschrieben ist,
  * darf nicht mehr still veraendert werden. Geprueft wird beides -- dass die
@@ -57,30 +54,33 @@ class KassenbuchFestschreibungTest {
 
     @Mock private BelegRepository belegRepository;
     @Mock private LieferantenRepository lieferantenRepository;
-    @Mock private MitarbeiterRepository mitarbeiterRepository;
-    @Mock private AbteilungDokumentBerechtigungRepository berechtigungRepository;
     @Mock private SachkontoRepository sachkontoRepository;
     @Mock private KostenstelleRepository kostenstelleRepository;
-    @Mock private BelegKiAnalyseService kiAnalyseService;
     @Mock private BelegZuordnungService zuordnungService;
     @Mock private LieferantDokumentRepository lieferantDokumentRepository;
-    @Mock private FrontendUserProfileRepository frontendUserProfileRepository;
     @Mock private BelegSplitService belegSplitService;
     @Mock private BelegPositionRepository belegPositionRepository;
     @Mock private KasseSaldoService kasseSaldoService;
     @Mock private BelegKostenstellenAnteilRepository belegKostenstellenAnteilRepository;
     @Mock private BelegAuditService auditService;
     @Mock private KassenbuchSchreibschutz schreibschutz;
-    @Mock private KassenbuchMonatsabschlussRepository monatsabschlussRepository;
 
-    @InjectMocks private BelegService service;
+    private BelegBearbeitung bearbeitung;
+    private BelegUmbuchung umbuchung;
 
     private Mitarbeiter maxMustermann;
 
     @BeforeEach
     void setUp() {
-        org.springframework.test.util.ReflectionTestUtils.setField(service, "vorschlagService",
+        BelegMapper mapper = new BelegMapper(lieferantDokumentRepository, kostenstelleRepository, sachkontoRepository,
+                belegPositionRepository, belegKostenstellenAnteilRepository,
                 new BelegVorschlagService(belegRepository, sachkontoRepository, kostenstelleRepository));
+        bearbeitung = new BelegBearbeitung(belegRepository, lieferantenRepository, sachkontoRepository,
+                kostenstelleRepository, lieferantDokumentRepository, zuordnungService, belegSplitService,
+                kasseSaldoService, auditService, schreibschutz,
+                new BelegKostenstellenAufteilung(belegKostenstellenAnteilRepository, kostenstelleRepository),
+                null, mapper);
+        umbuchung = new BelegUmbuchung(belegRepository, sachkontoRepository, kasseSaldoService, auditService, schreibschutz);
 
         maxMustermann = new Mitarbeiter();
         maxMustermann.setId(1L);
@@ -102,7 +102,7 @@ class KassenbuchFestschreibungTest {
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setBetragBrutto(new BigDecimal("999.00"));
 
-        assertThatThrownBy(() -> service.updateBeleg(1L, req, maxMustermann))
+        assertThatThrownBy(() -> bearbeitung.aendern(1L, req, maxMustermann))
                 .isInstanceOf(KassenbuchGesperrtException.class)
                 .hasMessageContaining("Brutto-Betrag");
 
@@ -131,7 +131,7 @@ class KassenbuchFestschreibungTest {
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setBetragBrutto(new BigDecimal("50.00"));
 
-        assertThatThrownBy(() -> service.updateBeleg(1L, req, maxMustermann))
+        assertThatThrownBy(() -> bearbeitung.aendern(1L, req, maxMustermann))
                 .isInstanceOf(KassenbuchGesperrtException.class)
                 .satisfies(e -> assertThat(((KassenbuchGesperrtException) e).getLoesungshinweis())
                         .contains("Storniere"));
@@ -149,7 +149,7 @@ class KassenbuchFestschreibungTest {
         req.setBeschreibung(beleg.getBeschreibung());
         req.setStatus("VALIDIERT");
 
-        assertThatCode(() -> service.updateBeleg(1L, req, maxMustermann)).doesNotThrowAnyException();
+        assertThatCode(() -> bearbeitung.aendern(1L, req, maxMustermann)).doesNotThrowAnyException();
     }
 
     @Test
@@ -161,7 +161,7 @@ class KassenbuchFestschreibungTest {
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setBetragBrutto(new BigDecimal("19.9900"));
 
-        assertThatCode(() -> service.updateBeleg(1L, req, maxMustermann)).doesNotThrowAnyException();
+        assertThatCode(() -> bearbeitung.aendern(1L, req, maxMustermann)).doesNotThrowAnyException();
     }
 
     // ===================== Offene Kontierung =====================
@@ -187,7 +187,7 @@ class KassenbuchFestschreibungTest {
         req.setKostenstelleId(3L);
         req.setNotiz("Vom Steuerberater umkontiert");
 
-        service.updateBeleg(1L, req, maxMustermann);
+        bearbeitung.aendern(1L, req, maxMustermann);
 
         assertThat(beleg.getSachkonto()).isSameAs(neuesKonto);
         assertThat(beleg.getKostenstelle()).isSameAs(werkstatt);
@@ -208,7 +208,7 @@ class KassenbuchFestschreibungTest {
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setKostenstelleId(3L);
 
-        service.updateBeleg(1L, req, maxMustermann);
+        bearbeitung.aendern(1L, req, maxMustermann);
 
         org.mockito.ArgumentCaptor<String> grund = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(auditService).protokolliereAenderung(any(), any(), grund.capture(), any());
@@ -221,7 +221,7 @@ class KassenbuchFestschreibungTest {
         Beleg beleg = festgeschriebenerBeleg();
         given(belegRepository.findById(1L)).willReturn(Optional.of(beleg));
 
-        service.updateBeleg(1L, new BelegDto.UpdateRequest(), maxMustermann);
+        bearbeitung.aendern(1L, new BelegDto.UpdateRequest(), maxMustermann);
 
         verify(auditService, never()).protokolliereAenderung(any(), any(), anyString(), any());
     }
@@ -238,7 +238,7 @@ class KassenbuchFestschreibungTest {
         req.setBetragBrutto(new BigDecimal("25.00"));
         req.setBeschreibung("Korrigiert");
 
-        service.updateBeleg(1L, req, maxMustermann);
+        bearbeitung.aendern(1L, req, maxMustermann);
 
         assertThat(beleg.getBetragBrutto()).isEqualByComparingTo("25.00");
         assertThat(beleg.getBeschreibung()).isEqualTo("Korrigiert");
@@ -254,7 +254,7 @@ class KassenbuchFestschreibungTest {
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setStatus("VALIDIERT");
 
-        service.updateBeleg(1L, req, maxMustermann);
+        bearbeitung.aendern(1L, req, maxMustermann);
 
         verify(auditService).protokolliereValidierung(any(), any(), any());
         assertThat(beleg.getValidiertVon()).isSameAs(maxMustermann);
@@ -269,7 +269,7 @@ class KassenbuchFestschreibungTest {
         Beleg beleg = festgeschriebenerBeleg();
         given(belegRepository.findById(1L)).willReturn(Optional.of(beleg));
 
-        assertThatThrownBy(() -> service.deleteBeleg(1L, "Passt nicht", maxMustermann))
+        assertThatThrownBy(() -> bearbeitung.verwerfen(1L, "Passt nicht", maxMustermann))
                 .isInstanceOf(KassenbuchGesperrtException.class)
                 .hasMessageContaining("festgeschrieben");
 
@@ -282,7 +282,7 @@ class KassenbuchFestschreibungTest {
         Beleg beleg = offenerBeleg();
         given(belegRepository.findById(1L)).willReturn(Optional.of(beleg));
 
-        boolean ok = service.deleteBeleg(1L, "Doppelt gescannt", maxMustermann);
+        boolean ok = bearbeitung.verwerfen(1L, "Doppelt gescannt", maxMustermann);
 
         assertThat(ok).isTrue();
         assertThat(beleg.getStatus()).isEqualTo(BelegStatus.VERWORFEN);
@@ -296,7 +296,7 @@ class KassenbuchFestschreibungTest {
         beleg.setStatus(BelegStatus.VERWORFEN);
         given(belegRepository.findById(1L)).willReturn(Optional.of(beleg));
 
-        assertThat(service.deleteBeleg(1L, "Nochmal", maxMustermann)).isTrue();
+        assertThat(bearbeitung.verwerfen(1L, "Nochmal", maxMustermann)).isTrue();
         verify(auditService, never()).protokolliereVerwerfen(any(), any(), anyString(), any());
     }
 
@@ -314,7 +314,7 @@ class KassenbuchFestschreibungTest {
         req.setBetragBrutto(new BigDecimal("100.00"));
         req.setBelegDatum(LocalDate.of(2026, 1, 15));
 
-        assertThatThrownBy(() -> service.createUmbuchung(req, maxMustermann))
+        assertThatThrownBy(() -> umbuchung.anlegen(req, maxMustermann))
                 .isInstanceOf(KassenbuchGesperrtException.class)
                 .hasMessageContaining("bereits abgeschlossen");
 
@@ -331,7 +331,7 @@ class KassenbuchFestschreibungTest {
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         aenderung.accept(req);
 
-        assertThatThrownBy(() -> service.updateBeleg(1L, req, maxMustermann))
+        assertThatThrownBy(() -> bearbeitung.aendern(1L, req, maxMustermann))
                 .isInstanceOf(KassenbuchGesperrtException.class)
                 .hasMessageContaining(erwartetesFeld);
     }

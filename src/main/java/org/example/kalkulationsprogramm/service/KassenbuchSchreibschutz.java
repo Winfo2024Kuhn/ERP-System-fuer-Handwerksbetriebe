@@ -12,7 +12,7 @@ import java.time.LocalDate;
  * Die eine Stelle, an der geprüft wird, ob eine Kassenbuch-Buchung überhaupt
  * noch geschrieben werden darf.
  *
- * <p>Vorher lag diese Prüfung nur in {@code BelegService.updateBeleg}. Das
+ * <p>Vorher lag diese Prüfung nur in {@code BelegBearbeitung.aendern}. Das
  * reichte nicht: Es gibt mehrere Wege, auf denen ein Beleg entsteht oder sich
  * ändert — die Kassen-Schnellbuchungen (Bank-Abhebung, Privateinlage,
  * Privatentnahme, Lohn), die Positions-Auswahl vom Handy, der
@@ -58,7 +58,7 @@ public class KassenbuchSchreibschutz {
      * <p>Für Schreibpfade, die keine feinere Unterscheidung treffen können als
      * "darf ich diesen Beleg überhaupt anfassen". Der Prüf-Dialog geht einen
      * genaueren Weg und erlaubt die Kontierung weiterhin — siehe
-     * {@code BelegService.assertNurKontierungGeaendert}.</p>
+     * {@code FestgeschriebenerBeleg.pruefeNurKontierungGeaendert}.</p>
      *
      * @param was Klartext dessen, was geändert werden sollte; steht in der
      *            Meldung, die der Nutzer zu sehen bekommt

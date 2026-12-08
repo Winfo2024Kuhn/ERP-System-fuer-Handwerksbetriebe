@@ -12,7 +12,7 @@ import org.example.kalkulationsprogramm.repository.KostenstelleRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentProjektAnteilRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,7 +40,7 @@ class BestellungsUebersichtControllerBelegZuordnungTest {
     private KostenstelleRepository kostenstelleRepository;
     private BelegRepository belegRepository;
     private BelegKostenstellenAnteilRepository belegKostenstellenAnteilRepository;
-    private BelegService belegService;
+    private BelegZugriff belegService;
     private LieferantDokumentZugriffService zugriffService;
     private BestellungsUebersichtController controller;
 
@@ -51,7 +51,7 @@ class BestellungsUebersichtControllerBelegZuordnungTest {
         kostenstelleRepository = mock(KostenstelleRepository.class);
         belegRepository = mock(BelegRepository.class);
         belegKostenstellenAnteilRepository = mock(BelegKostenstellenAnteilRepository.class);
-        belegService = mock(BelegService.class);
+        belegService = mock(BelegZugriff.class);
         zugriffService = mock(LieferantDokumentZugriffService.class);
         when(zugriffService.sichtbareTypen(any(), any()))
                 .thenReturn(Optional.of(EnumSet.allOf(LieferantDokumentTyp.class)));
@@ -76,7 +76,7 @@ class BestellungsUebersichtControllerBelegZuordnungTest {
 
     @Test
     void offeneBelegeSindOhneBelegBerechtigungGesperrt() {
-        when(belegService.findCaller(isNull(), isNull())).thenReturn(null);
+        when(belegService.aufrufer(isNull(), isNull())).thenReturn(null);
 
         var response = controller.getOffeneBelegeZurKostenstellenZuordnung(null, null);
 
@@ -199,7 +199,7 @@ class BestellungsUebersichtControllerBelegZuordnungTest {
 
     private void autorisiereBearbeitung() {
         Mitarbeiter caller = new Mitarbeiter();
-        when(belegService.findCaller(isNull(), isNull())).thenReturn(caller);
+        when(belegService.aufrufer(isNull(), isNull())).thenReturn(caller);
         when(belegService.darfScannen(caller)).thenReturn(true);
     }
 

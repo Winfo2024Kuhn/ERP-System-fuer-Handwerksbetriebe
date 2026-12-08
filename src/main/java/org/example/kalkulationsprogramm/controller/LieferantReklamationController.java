@@ -230,7 +230,7 @@ public class LieferantReklamationController {
             return null;
         }
         // Nur aktive Mitarbeiter: deaktivierte verlieren mit altem Token sofort den Zugriff
-        // (wie BelegService.findByToken und die Zeiterfassung).
+        // (wie BelegZugriff.mitarbeiterZumCode und die Zeiterfassung).
         return anmeldeCodes.findeAktiven(token).orElse(null);
     }
 

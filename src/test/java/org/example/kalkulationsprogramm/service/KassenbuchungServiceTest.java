@@ -442,19 +442,23 @@ class KassenbuchungServiceTest {
     }
 
     @Test void httpAltUndNeuVerwendenEchteBuchungsregeln() throws Exception {
-        BelegService belegService = mock(BelegService.class);
-        when(belegService.findCaller(any(), any())).thenReturn(ersteller);
-        when(belegService.darfScannen(ersteller)).thenReturn(true);
-        when(belegService.toDto(any())).thenAnswer(inv -> {
+        var zugriff = mock(org.example.kalkulationsprogramm.service.beleg.BelegZugriff.class, org.mockito.Answers.CALLS_REAL_METHODS);
+        org.mockito.Mockito.doReturn(ersteller).when(zugriff).aufrufer(any(), any());
+        org.mockito.Mockito.doReturn(true).when(zugriff).darfScannen(ersteller);
+        var belegMapper = mock(org.example.kalkulationsprogramm.mapper.BelegMapper.class);
+        when(belegMapper.toDto(any(Beleg.class))).thenAnswer(inv -> {
             Beleg b = inv.getArgument(0);
             return org.example.kalkulationsprogramm.dto.BelegDto.Response.builder().id(b.getId())
                     .betragBrutto(b.getBetragBrutto()).zahlungsart(b.getZahlungsart())
                     .beschreibung(b.getBeschreibung()).build();
         });
         var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(
-                new org.example.kalkulationsprogramm.controller.KassenbuchungController(belegService, service),
-                new org.example.kalkulationsprogramm.controller.BelegController(belegService, mock(MwstRechnerService.class),
-                        new org.example.kalkulationsprogramm.service.beleg.BelegZugriff(belegService), service)).build();
+                new org.example.kalkulationsprogramm.controller.KassenbuchungController(zugriff, belegMapper, service),
+                new org.example.kalkulationsprogramm.controller.BelegBuchhaltungController(zugriff, belegMapper,
+                        mock(org.example.kalkulationsprogramm.service.beleg.BelegKassenbuch.class),
+                        mock(org.example.kalkulationsprogramm.service.beleg.BelegSteuerberaterExport.class),
+                        mock(org.example.kalkulationsprogramm.service.beleg.BelegUmbuchung.class),
+                        service, mock(MwstRechnerService.class))).build();
         when(konten.findByNummer("1200")).thenReturn(Optional.of(konto("1200")));
         when(konten.findById(1890L)).thenReturn(Optional.of(konto("1890")));
         when(pdf.erzeugeEigenbeleg(any())).thenReturn(pdfDatei());

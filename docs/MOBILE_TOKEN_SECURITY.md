@@ -21,7 +21,7 @@ Die mobile Oberfläche unter `/zeiterfassung` bleibt ohne Anmeldung ladbar. Die 
 - Uploads aus der App: Projekt-/Anfrage- und Reklamationsbilder nur als JPEG, PNG, GIF, WebP oder HEIC/HEIF, Lieferschein-Scans zusätzlich als PDF. Die Dateiendung der Reklamationsbilder kommt aus dem geprüften Typ.
 - Auslieferung (auch am Desktop): Nur Fotos und PDFs werden im Browser angezeigt. HTML, SVG, XML und JavaScript kommen als Download mit neutralem Typ und `nosniff` – eine hochgeladene Datei kann so kein Skript im Ursprung des ERP ausführen.
 - Lieferanten-Details liefert der Mobile-Token nur als Stammdaten (Name), ohne Preise, E-Mails und Notizen.
-- Die mobile Belegerfassung erlaubt Lesen und Positionsänderungen nur an eigenen Uploads, zusätzlich zu den vorhandenen BELEG-Rechten. Nicht zugeordnete oder fremde Belege werden abgewiesen. Freigegebene Lieferantendokumente unterliegen weiterhin ihren gesonderten Abteilungsrechten.
+- Die mobile Belegerfassung erlaubt Lesen und Positionsänderungen nur an eigenen Uploads, zusätzlich zu den vorhandenen BELEG-Rechten. Geprüft wird das an einer Stelle, `BelegZugriff.pruefeHandyEigentum` (seit #483; fremde und fehlende Belege antworten gleich mit 404). Nicht zugeordnete oder fremde Belege werden abgewiesen. Freigegebene Lieferantendokumente unterliegen weiterhin ihren gesonderten Abteilungsrechten.
 
 Diese Regeln bilden die vorhandene mobile Fachberechtigung ab: Projekt-/Anfrage-Bilder sind teamweit vorgesehen; eine bisher nicht vorhandene Mitarbeiter-Projekt-Zuordnung wird nicht erfunden. Neue Routen benötigen weiterhin passende Objektprüfungen.
 

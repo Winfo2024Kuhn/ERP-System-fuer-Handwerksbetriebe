@@ -5,7 +5,7 @@ import org.example.kalkulationsprogramm.domain.BelegKategorie;
 import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.dto.Seite;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.mapper.BelegMapper;
 import org.example.kalkulationsprogramm.service.beleg.BelegListe;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -525,7 +525,7 @@ class DatenbankKompatibilitaetSucheTest {
                 em.persist(dateiAnders);
                 em.flush();
                 em.clear();
-                BelegService belegService = mock(BelegService.class);
+                BelegMapper belegService = mock(BelegMapper.class);
                 when(belegService.toListenDto(org.mockito.ArgumentMatchers.any(Beleg.class),
                         org.mockito.ArgumentMatchers.any(org.example.kalkulationsprogramm.service.beleg.BelegListenZusatz.class)))
                         .thenAnswer(i -> BelegDto.Response.builder().id(i.getArgument(0, Beleg.class).getId()).build());
@@ -541,7 +541,7 @@ class DatenbankKompatibilitaetSucheTest {
             });
         }
         pruefen(fehler, "Belege anzahlEingang", () -> {
-            BelegListe liste = bauen(BelegListe.class, mock(BelegService.class));
+            BelegListe liste = bauen(BelegListe.class, mock(BelegMapper.class));
             return liste.anzahlEingang() >= 0 ? null : "negativ";
         });
         assertThat(fehler).as("Belegsuchen, die auf dieser Datenbank scheitern oder anderes finden").isEmpty();

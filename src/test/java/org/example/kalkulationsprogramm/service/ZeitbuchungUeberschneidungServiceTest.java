@@ -469,7 +469,7 @@ class ZeitbuchungUeberschneidungServiceTest {
     /**
      * Echter Fall (Dummy-Daten): Das Büro trägt den Tag von Hand ein, am Folgetag schickt das
      * Handy gepuffert Arbeit 11:27–12:00, Pause 12:00–13:34, Arbeit 13:35–17:57 – so, wie
-     * {@code ZeiterfassungApiService} die Schritte aufruft. Jede Meldung nennt genau die
+     * {@code StempelService} die Schritte aufruft. Jede Meldung nennt genau die
      * Handy-Zeiten, die ihren Büro-Eintrag verdrängt haben, keine zusammengezogene Spanne.
      */
     @Test
@@ -548,7 +548,7 @@ class ZeitbuchungUeberschneidungServiceTest {
 
     /**
      * Tageswechsel: Ein Offline-Anstempeln vom Vortag kommt erst heute an. Der heute im Büro
-     * gestartete, noch laufende Eintrag bleibt stehen (ZeiterfassungApiService lehnt die
+     * gestartete, noch laufende Eintrag bleibt stehen (StempelService lehnt die
      * verspätete Buchung dann mit 409 ab), statt still storniert zu werden.
      */
     @Test

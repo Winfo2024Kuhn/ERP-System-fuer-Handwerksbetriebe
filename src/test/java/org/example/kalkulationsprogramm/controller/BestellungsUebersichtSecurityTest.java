@@ -29,7 +29,7 @@ import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRe
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.service.BelegAuditService;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.BestellungsUebersichtService;
 import org.example.kalkulationsprogramm.service.KettenVorschlagService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
@@ -73,7 +73,7 @@ class BestellungsUebersichtSecurityTest {
     @MockitoBean private FrontendUserProfileRepository frontendUserProfileRepository;
     @MockitoBean private BelegRepository belegRepository;
     @MockitoBean private BelegKostenstellenAnteilRepository belegKostenstellenAnteilRepository;
-    @MockitoBean private BelegService belegService;
+    @MockitoBean private BelegZugriff belegService;
     @MockitoBean private BelegAuditService belegAuditService;
     @MockitoBean private RechnungsVorschlagService rechnungsVorschlagService;
     @MockitoBean private KettenVorschlagService kettenVorschlagService;

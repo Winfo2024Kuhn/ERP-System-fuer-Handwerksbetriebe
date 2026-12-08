@@ -6,7 +6,7 @@ import org.example.kalkulationsprogramm.dto.KassenbuchAbschlussDto;
 import org.example.kalkulationsprogramm.dto.KassenzaehlungDto;
 import org.example.kalkulationsprogramm.service.BelegAuditChainVerifier;
 import org.example.kalkulationsprogramm.service.BelegAuditService;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.KassenbuchAbschlussService;
 import org.example.kalkulationsprogramm.service.KassenbuchGesperrtException;
 import org.example.kalkulationsprogramm.service.KassenzaehlungService;
@@ -57,7 +57,8 @@ class KassenbuchControllerTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
 
-    @MockitoBean private BelegService belegService;
+    @MockitoBean private BelegZugriff belegService;
+    @MockitoBean private org.example.kalkulationsprogramm.mapper.BelegMapper belegMapper;
     @MockitoBean private KassenbuchAbschlussService abschlussService;
     @MockitoBean private KassenzaehlungService zaehlungService;
     @MockitoBean private BelegAuditService auditService;
@@ -76,20 +77,20 @@ class KassenbuchControllerTest {
 
     /** Aufrufer darf alles -- der Normalfall des Buchhalters am PC. */
     private void alsBuchhalter() {
-        given(belegService.findCaller(any(), any())).willReturn(maxMustermann);
+        given(belegService.aufrufer(any(), any())).willReturn(maxMustermann);
         given(belegService.darfScannen(maxMustermann)).willReturn(true);
         given(belegService.darfSehen(maxMustermann)).willReturn(true);
     }
 
     /** Aufrufer darf nur lesen -- z.B. ein Steuerberater-Zugang. */
     private void alsNurLeser() {
-        given(belegService.findCaller(any(), any())).willReturn(maxMustermann);
+        given(belegService.aufrufer(any(), any())).willReturn(maxMustermann);
         given(belegService.darfScannen(maxMustermann)).willReturn(false);
         given(belegService.darfSehen(maxMustermann)).willReturn(true);
     }
 
     private void alsFremder() {
-        given(belegService.findCaller(any(), any())).willReturn(null);
+        given(belegService.aufrufer(any(), any())).willReturn(null);
     }
 
     // ===================== Monatsabschluss =====================

@@ -4,7 +4,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.KassenbuchungDto;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.mapper.BelegMapper;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.KassenbuchungService;
 import org.example.kalkulationsprogramm.service.KassenbuchGesperrtException;
 import org.example.kalkulationsprogramm.service.KasseUnterdeckungException;
@@ -28,7 +29,8 @@ import java.util.Map;
 @RequestMapping("/api/buchhaltung/kassenbuch")
 @RequiredArgsConstructor
 public class KassenbuchungController {
-    private final BelegService belegService;
+    private final BelegZugriff belegZugriff;
+    private final BelegMapper belegMapper;
     private final KassenbuchungService kassenbuchungService;
 
     @PostMapping(value = "/buchungen", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -37,12 +39,12 @@ public class KassenbuchungController {
             @RequestPart(value = "datei", required = false) MultipartFile datei,
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
-        Mitarbeiter caller = belegService.findCaller(token, auth);
-        if (caller == null || !belegService.darfScannen(caller)) {
+        Mitarbeiter caller = belegZugriff.aufrufer(token, auth);
+        if (caller == null || !belegZugriff.darfScannen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         try {
-            return ResponseEntity.ok(belegService.toDto(kassenbuchungService.buche(req, datei, caller)));
+            return ResponseEntity.ok(belegMapper.toDto(kassenbuchungService.buche(req, datei, caller)));
         } catch (KassenbuchGesperrtException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
                     "message", e.getMessage(), "hinweis", e.getLoesungshinweis() == null ? "" : e.getLoesungshinweis()));
@@ -64,8 +66,8 @@ public class KassenbuchungController {
     public ResponseEntity<?> offeneAusgangsrechnungen(
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
-        Mitarbeiter caller = belegService.findCaller(token, auth);
-        if (caller == null || !belegService.darfScannen(caller)) {
+        Mitarbeiter caller = belegZugriff.aufrufer(token, auth);
+        if (caller == null || !belegZugriff.darfScannen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         try {

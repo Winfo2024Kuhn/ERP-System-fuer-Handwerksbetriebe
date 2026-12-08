@@ -19,7 +19,7 @@ import org.example.kalkulationsprogramm.domain.SachkontoTyp;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.mapper.BelegMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,7 +39,7 @@ import static org.mockito.Mockito.when;
 /**
  * Belege & Kasse seitenweise auf H2: Ansichten (Eingang, Alle), Suche über alle bisher im Browser
  * durchsuchten Felder, Seitenschnitt, Obergrenze und Eingangs-Zähler. Das Umwandeln
- * ins DTO ist hier eine Attrappe (geprüft in {@code BelegServiceTest}); geprüft wird,
+ * ins DTO ist hier eine Attrappe (geprüft in {@code BelegMapperTest}); geprüft wird,
  * dass Eingangsrechnungen und Bezeichnungen der KI-Vorschläge der ganzen Seite in einem Rutsch übergeben werden.
  */
 @DataJpaTest
@@ -52,14 +52,14 @@ class BelegListeTest {
     @Autowired LieferantDokumentRepository lieferantDokumente;
     @Autowired KostenstelleRepository kostenstellen;
     @Autowired SachkontoRepository sachkonten;
-    @MockitoBean BelegService belegService;
+    @MockitoBean BelegMapper mapper;
 
     private Lieferanten stahl;
     private int minute;
 
     @BeforeEach
     void setUp() {
-        when(belegService.toListenDto(any(Beleg.class), any(BelegListenZusatz.class))).thenAnswer(i -> {
+        when(mapper.toListenDto(any(Beleg.class), any(BelegListenZusatz.class))).thenAnswer(i -> {
             Beleg b = i.getArgument(0);
             BelegListenZusatz zusatz = i.getArgument(1);
             LieferantGeschaeftsdokument r = zusatz.eingangsrechnungen().get(b.getId());

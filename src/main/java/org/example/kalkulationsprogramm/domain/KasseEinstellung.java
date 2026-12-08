@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
  * Singleton-Konfiguration des Kassenbuchs (max. 1 Zeile).
  *
  * Steuert:
- *   - Kassen-Mindestbestand: BelegService verhindert Buchungen, die den Saldo
+ *   - Kassen-Mindestbestand: KasseSaldoService verhindert Buchungen, die den Saldo
  *     unter diesen Wert fallen lassen wuerden. Default 0 EUR.
  *   - Ehegattengehalt-Automatik: Monatlicher Scheduler bucht am konfigurierten
  *     Tag den Monatslohn der gewaehlten Person (ehegattengehaltMitarbeiter) als

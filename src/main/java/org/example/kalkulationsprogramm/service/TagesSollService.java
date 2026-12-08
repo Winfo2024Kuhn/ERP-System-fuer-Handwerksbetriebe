@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
  * Buendelt die Tagessoll-Berechnung, die heute an drei Stellen dupliziert
  * ist ({@code ZeitkontoService.berechneSollstundenFuerZeitraum},
  * {@code MonatsSaldoBerechnung.berechne} (Feiertagsgutschrift),
- * {@code ZeiterfassungApiService.berechneFeiertagsStunden}) - mit
+ * {@code service/zeiterfassung/HandyGesamtsaldo} (angebrochener Monat)) - mit
  * unterschiedlicher Feiertagsbehandlung, die ein naives "einer fuer alles"
  * zerstoeren wuerde (siehe E2 im Plan "Langzeitkrankmeldung"). Deshalb drei
  * benannte Groessen statt einer:

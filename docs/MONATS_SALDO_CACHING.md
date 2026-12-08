@@ -89,7 +89,7 @@ BigDecimal getDifferenz()
 ### 3.3 Abwesenheits-Stunden
 
 - Quelle: `Abwesenheit`-Entity (`AbwesenheitRepository.sumIstGutschriftStunden`)
-- Typen: Urlaub, Krankheit, Fortbildung. **Zeitausgleich zählt nicht ins Ist** (seit 12/2026): Er baut Überstunden ab, der Tag geht mit −Soll ins Plus/Minus. Vorher wurde er wie gearbeitet gutgeschrieben und baute nie etwas ab, obwohl `AbwesenheitService` vorher prüft, ob genug Überstunden da sind. Dieselbe Regel gilt im Kalender (`service/kalender/KalenderTage`, Tages-Ist), in der Handy-App (`ZeiterfassungApiService`, anteiliger Monat) und im Mitarbeiter-Bericht.
+- Typen: Urlaub, Krankheit, Fortbildung. **Zeitausgleich zählt nicht ins Ist** (seit 12/2026): Er baut Überstunden ab, der Tag geht mit −Soll ins Plus/Minus. Vorher wurde er wie gearbeitet gutgeschrieben und baute nie etwas ab, obwohl `AbwesenheitService` vorher prüft, ob genug Überstunden da sind. Dieselbe Regel gilt im Kalender (`service/kalender/KalenderTage`, Tages-Ist), in der Handy-App (`HandyGesamtsaldo`, anteiliger Monat) und im Mitarbeiter-Bericht.
 - Die Regel steht an einer Stelle: `AbwesenheitsTyp.zaehltInsIst()`. Offene, schon gecachte Monate setzt die Migration `V455__monats_saldo_zeitausgleich_neu_rechnen.sql` auf `gueltig = false`, damit sie neu gerechnet werden.
 - Abgeschlossene Monate von vorher bleiben unverändert (sie werden nie neu gerechnet, siehe 4.). Enthält ein solcher Monat Zeitausgleich, ergeben die Tage im Kalender dort nicht mehr die eingefrorene Monatssumme (der Kalender rechnet nach der neuen Regel). Soll der Kontostand angepasst werden, geht das über eine Korrekturbuchung im Zeitkonto, nicht durch Ändern des Abschlusses. In der Monatsübersicht steht der Zeitausgleich solcher Monate unter „Sonstige“. Der DATEV-Export liest Stände beider Arten und nutzt dafür `MonatsSaldo.zeitausgleichAusserhalbAbwesenheit()`: Ergibt die gespeicherte Aufteilung inklusive Zeitausgleich genau `abwesenheitsStunden`, ist es ein alter Stand (0), sonst der ganze Zeitausgleich.
 - Berechnung: Summe der Stunden aller gebuchten Abwesenheiten im Monat. Abwesenheiten entstehen beim Genehmigen eines Antrags oder durch manuelles Buchen am PC; ein stornierter Antrag löscht seine Abwesenheiten wieder. Eine Langzeitkrankmeldung legt keine Abwesenheiten an, sondern ordnet vorhandene Krankheitstage ihren Phasen (Krankengeld, Wiedereingliederung) zu.
@@ -151,7 +151,7 @@ Daneben gibt es `berechneOhneSpeichern()` – eine schreibfreie Vorschau (abgesc
 
 ### 4.3 Wer liest den Cache?
 
-- `ZeiterfassungApiService` – Saldo für die Mobile-App (`GET /api/zeiterfassung/saldo/{token}`)
+- `ZeiterfassungSaldoService` (mit `HandyGesamtsaldo`) – Saldo für die Mobile-App (`GET /api/zeiterfassung/saldo/{token}`)
 - `MonatsabschlussUebersichtService` – Monatsübersicht im Monatsabschluss
 - `GesamtsaldoRechner.berechneGesamtsaldo()` – Gesamtsaldo bis zu einem Stichtag (ab Eintrittsdatum bzw. erster Buchung; angebrochene erste/letzte Monate werden live gerechnet, außer sie sind festgeschrieben; Geschäftsführer → 0). Liest den Cache nur, schreibt nie hinein. Aufrufer: `AbwesenheitService` (aktueller Saldo), Steuerberater-Bericht, Mitarbeiter-Bericht (`MitarbeiterBerichtStundenkonto`).
 - `MonatsSaldoWarmupService` – Vorberechnung beim Start
@@ -170,7 +170,7 @@ Wenn sich Quelldaten ändern, wird der zugehörige Cache als ungültig markiert 
 
 | Änderung | Wo | Invalidierte Einträge |
 |---|---|---|
-| Zeitbuchung am Handy gestartet / gestoppt / Pause / Nachtrag | `ZeiterfassungApiService` | Monat der Buchung (Startzeit) |
+| Zeitbuchung am Handy gestartet / gestoppt / Pause / Nachtrag | `HandyAnstechen`, `HandyBuchungBeenden` (über `StempelService`) | Monat der Buchung (Startzeit) |
 | Zeitbuchung automatisch beendet | `ZeitbuchungAutoStopService` | Monat der Buchung |
 | Zeitbuchung am PC erstellt / geändert / storniert | `ZeitbuchungController` | Monat der Buchung |
 | Abwesenheit manuell gebucht / gelöscht | `AbwesenheitService` | Monat der Abwesenheit |

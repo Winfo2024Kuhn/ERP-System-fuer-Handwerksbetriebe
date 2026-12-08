@@ -7,8 +7,12 @@ import java.util.Map;
 import org.example.kalkulationsprogramm.config.HandyAnmeldung;
 import org.example.kalkulationsprogramm.dto.Arbeitsgang.ArbeitsgangResponseDto;
 import org.example.kalkulationsprogramm.dto.Lieferant.ZeiterfassungLieferantDto;
-import org.example.kalkulationsprogramm.service.ZeiterfassungApiService;
 import org.example.kalkulationsprogramm.service.ZeiterfassungLieferantenService;
+import org.example.kalkulationsprogramm.service.zeiterfassung.Buchungszeitfenster;
+import org.example.kalkulationsprogramm.service.zeiterfassung.HandyBuchungenAnzeige;
+import org.example.kalkulationsprogramm.service.zeiterfassung.StempelService;
+import org.example.kalkulationsprogramm.service.zeiterfassung.ZeiterfassungAuswahlService;
+import org.example.kalkulationsprogramm.service.zeiterfassung.ZeiterfassungSaldoService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,7 +38,11 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ZeiterfassungApiController {
 
-    private final ZeiterfassungApiService service;
+    private final ZeiterfassungAuswahlService auswahlService;
+    private final StempelService stempelService;
+    private final HandyBuchungenAnzeige buchungenAnzeige;
+    private final Buchungszeitfenster buchungszeitfenster;
+    private final ZeiterfassungSaldoService saldoService;
     private final ZeiterfassungLieferantenService lieferantenService;
 
     // ==================== Daten abrufen ====================
@@ -46,7 +54,7 @@ public class ZeiterfassungApiController {
     public ResponseEntity<List<Map<String, Object>>> getOpenProjekte(
             @RequestParam(required = false) Integer limit,
             @RequestParam(required = false) String search) {
-        return ResponseEntity.ok(service.getOpenProjekte(limit, search));
+        return ResponseEntity.ok(auswahlService.getOpenProjekte(limit, search));
     }
 
     /**
@@ -54,7 +62,7 @@ public class ZeiterfassungApiController {
      */
     @GetMapping("/kategorien")
     public ResponseEntity<List<Map<String, Object>>> getKategorienMitPfad() {
-        return ResponseEntity.ok(service.getKategorienMitPfad());
+        return ResponseEntity.ok(auswahlService.getKategorienMitPfad());
     }
 
     /**
@@ -63,7 +71,7 @@ public class ZeiterfassungApiController {
      */
     @GetMapping("/kategorien/{projektId}")
     public ResponseEntity<List<Map<String, Object>>> getKategorienByProjekt(@PathVariable Long projektId) {
-        return ResponseEntity.ok(service.getKategorienByProjektId(projektId));
+        return ResponseEntity.ok(auswahlService.getKategorienByProjektId(projektId));
     }
 
     /**
@@ -71,7 +79,7 @@ public class ZeiterfassungApiController {
      */
     @GetMapping("/arbeitsgaenge/{token}")
     public ResponseEntity<List<ArbeitsgangResponseDto>> getArbeitsgaengeForMitarbeiter(@PathVariable String token) {
-        return service.getArbeitsgaengeByMitarbeiterToken(token)
+        return auswahlService.getArbeitsgaengeByMitarbeiterToken(token)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -112,7 +120,7 @@ public class ZeiterfassungApiController {
                     ? body.get("idempotencyKey").toString()
                     : null;
 
-            Map<String, Object> result = service.startZeiterfassung(token, projektId, arbeitsgangId,
+            Map<String, Object> result = stempelService.startZeiterfassung(token, projektId, arbeitsgangId,
                     produktkategorieId, originalZeit, idempotencyKey);
             return ResponseEntity.ok(result);
         } catch (org.springframework.web.server.ResponseStatusException e) {
@@ -138,7 +146,7 @@ public class ZeiterfassungApiController {
                     ? body.get("idempotencyKey").toString()
                     : null;
 
-            Map<String, Object> result = service.stopZeiterfassung(token, originalZeit, idempotencyKey);
+            Map<String, Object> result = stempelService.stopZeiterfassung(token, originalZeit, idempotencyKey);
             return ResponseEntity.ok(result);
         } catch (org.springframework.web.server.ResponseStatusException e) {
             throw e;
@@ -163,7 +171,7 @@ public class ZeiterfassungApiController {
                     ? body.get("idempotencyKey").toString()
                     : null;
 
-            Map<String, Object> result = service.startPause(token, originalZeit, idempotencyKey);
+            Map<String, Object> result = stempelService.startPause(token, originalZeit, idempotencyKey);
             return ResponseEntity.ok(result);
         } catch (org.springframework.web.server.ResponseStatusException e) {
             throw e;
@@ -208,7 +216,7 @@ public class ZeiterfassungApiController {
      */
     @GetMapping("/aktiv/{token}")
     public ResponseEntity<?> getAktiveBuchung(@PathVariable String token) {
-        return service.getAktiveBuchung(token)
+        return buchungenAnzeige.getAktiveBuchung(token)
                 .map(buchung -> ResponseEntity.ok((Object) buchung))
                 .orElse(ResponseEntity.ok(Map.of("aktiv", false)));
     }
@@ -218,7 +226,7 @@ public class ZeiterfassungApiController {
      */
     @GetMapping("/heute/{token}")
     public ResponseEntity<Map<String, Object>> getHeuteGearbeitet(@PathVariable String token) {
-        return ResponseEntity.ok(service.getHeuteGearbeitet(token));
+        return ResponseEntity.ok(buchungenAnzeige.getHeuteGearbeitet(token));
     }
 
     /**
@@ -227,7 +235,7 @@ public class ZeiterfassungApiController {
      */
     @GetMapping("/projekte/{projektId}")
     public ResponseEntity<Map<String, Object>> getProjekt(@PathVariable Long projektId) {
-        return service.getProjektById(projektId)
+        return auswahlService.getProjektById(projektId)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -237,7 +245,7 @@ public class ZeiterfassungApiController {
      */
     @GetMapping("/projekte/{projektId}/bilder")
     public ResponseEntity<List<Map<String, Object>>> getProjektBilder(@PathVariable Long projektId) {
-        return ResponseEntity.ok(service.getProjektBilder(projektId));
+        return ResponseEntity.ok(auswahlService.getProjektBilder(projektId));
     }
 
     /**
@@ -247,7 +255,7 @@ public class ZeiterfassungApiController {
     @GetMapping("/buchungszeitfenster/{token}")
     public ResponseEntity<?> getBuchungszeitfenster(@PathVariable String token) {
         try {
-            return ResponseEntity.ok(service.getBuchungszeitfenster(token));
+            return ResponseEntity.ok(buchungszeitfenster.getBuchungszeitfenster(token));
         } catch (org.springframework.web.server.ResponseStatusException e) {
             throw e;
         } catch (RuntimeException e) {
@@ -274,7 +282,7 @@ public class ZeiterfassungApiController {
             @RequestParam(required = false) Integer jahr,
             @RequestParam(required = false) Integer monat,
             @RequestParam(required = false) Boolean gesamtBisHeute) {
-        return ResponseEntity.ok(service.getSaldo(token, jahr, monat, gesamtBisHeute));
+        return ResponseEntity.ok(saldoService.getSaldo(token, jahr, monat, gesamtBisHeute));
     }
 
     /**
@@ -288,7 +296,7 @@ public class ZeiterfassungApiController {
         java.time.LocalDate date = datum != null
                 ? java.time.LocalDate.parse(datum)
                 : java.time.LocalDate.now();
-        return ResponseEntity.ok(service.getBuchungenByDatum(token, date));
+        return ResponseEntity.ok(buchungenAnzeige.getBuchungenByDatum(token, date));
     }
 
     /**
@@ -296,7 +304,7 @@ public class ZeiterfassungApiController {
      */
     @GetMapping("/feiertage")
     public ResponseEntity<List<Map<String, Object>>> getFeiertage(@RequestParam int jahr) {
-        return ResponseEntity.ok(service.getFeiertage(jahr));
+        return ResponseEntity.ok(auswahlService.getFeiertage(jahr));
     }
 
     /**
@@ -314,7 +322,7 @@ public class ZeiterfassungApiController {
      */
     @GetMapping("/urlaubsverfall/{token}")
     public ResponseEntity<Map<String, Object>> getUrlaubsverfallWarnung(@PathVariable String token) {
-        return ResponseEntity.ok(service.getUrlaubsverfallWarnung(token));
+        return ResponseEntity.ok(saldoService.getUrlaubsverfallWarnung(token));
     }
 
     // ==================== Eigene Daten ohne Code in der Adresse ====================

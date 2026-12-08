@@ -18,7 +18,7 @@ import org.example.kalkulationsprogramm.config.SecurityConfig;
 import org.example.kalkulationsprogramm.config.ZeiterfassungSecurityFilter;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
-import org.example.kalkulationsprogramm.service.ZeiterfassungApiService;
+import org.example.kalkulationsprogramm.service.zeiterfassung.ZeiterfassungSaldoService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -45,7 +45,7 @@ class MitarbeiterSaldoControllerTest {
     }
 
     @Autowired MockMvc mvc;
-    @MockitoBean ZeiterfassungApiService service;
+    @MockitoBean ZeiterfassungSaldoService service;
     @MockitoBean FrontendUserDetailsService users;
     @MockitoBean MitarbeiterRepository mitarbeiter;
     @MockitoBean org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;

@@ -93,7 +93,7 @@ class RechnungLieferscheinZuordnungIntegrationTest {
     @MockitoBean private BelegKiKostenkontoService kostenkontoService;
     @MockitoBean private BelegSplitService belegSplitService;
     @MockitoBean private BelegAuditService belegAuditService;
-    @MockitoBean private BelegService belegService;
+    @MockitoBean private org.example.kalkulationsprogramm.service.beleg.BelegZugriff belegZugriff;
     @MockitoBean private LieferantDokumentZugriffService zugriffService;
     @MockitoBean private LieferantDokumentService lieferantDokumentService;
 

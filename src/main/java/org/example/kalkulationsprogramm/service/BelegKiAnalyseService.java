@@ -25,7 +25,7 @@ import java.util.List;
 /**
  * Asynchrone Belegextraktion via DokumentAnalyseService.
  *
- * Wird vom BelegService nach erfolgreichem Upload aufgerufen. Befüllt
+ * Wird von BelegUpload nach erfolgreichem Upload aufgerufen. Befüllt
  * Geschäftsdaten + KI-Vorschlag-Felder am Beleg. Der Mitarbeiter am Handy
  * scannt währenddessen schon den nächsten Beleg — diese Methode darf den
  * Upload-Request nicht blockieren.

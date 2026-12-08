@@ -8,7 +8,8 @@ import org.example.kalkulationsprogramm.dto.KassenbuchAbschlussDto;
 import org.example.kalkulationsprogramm.dto.KassenzaehlungDto;
 import org.example.kalkulationsprogramm.service.BelegAuditChainVerifier;
 import org.example.kalkulationsprogramm.service.BelegAuditService;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.mapper.BelegMapper;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.KassenbuchAbschlussService;
 import org.example.kalkulationsprogramm.service.KassenbuchGesperrtException;
 import org.example.kalkulationsprogramm.service.KasseUnterdeckungException;
@@ -47,7 +48,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class KassenbuchController {
 
-    private final BelegService belegService;
+    private final BelegZugriff belegZugriff;
+    private final BelegMapper belegMapper;
     private final KassenbuchAbschlussService abschlussService;
     private final KassenzaehlungService zaehlungService;
     private final BelegAuditService auditService;
@@ -122,7 +124,7 @@ public class KassenbuchController {
         try {
             Beleg storno = abschlussService.storniere(
                     id, req != null ? req.getGrund() : null, caller, null);
-            return ResponseEntity.ok(belegService.toDto(storno));
+            return ResponseEntity.ok(belegMapper.toDto(storno));
         } catch (KassenbuchGesperrtException e) {
             return gesperrt(e);
         } catch (KasseUnterdeckungException e) {
@@ -267,14 +269,14 @@ public class KassenbuchController {
 
     /** Aufrufer, der Belege aendern darf. */
     private Mitarbeiter schreiber(String token, Authentication auth) {
-        Mitarbeiter m = belegService.findCaller(token, auth);
-        return (m != null && belegService.darfScannen(m)) ? m : null;
+        Mitarbeiter m = belegZugriff.aufrufer(token, auth);
+        return (m != null && belegZugriff.darfScannen(m)) ? m : null;
     }
 
     /** Aufrufer, der Belege sehen darf -- reicht fuer Verlauf und Pruefung. */
     private Mitarbeiter leser(String token, Authentication auth) {
-        Mitarbeiter m = belegService.findCaller(token, auth);
-        return (m != null && belegService.darfSehen(m)) ? m : null;
+        Mitarbeiter m = belegZugriff.aufrufer(token, auth);
+        return (m != null && belegZugriff.darfSehen(m)) ? m : null;
     }
 
     private ResponseEntity<Map<String, String>> verboten() {

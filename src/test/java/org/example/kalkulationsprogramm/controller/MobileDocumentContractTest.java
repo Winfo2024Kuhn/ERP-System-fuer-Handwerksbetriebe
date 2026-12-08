@@ -5,6 +5,7 @@ import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.*;
 import org.example.kalkulationsprogramm.service.*;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -28,7 +29,7 @@ class MobileDocumentContractTest {
     @Mock LieferantDokumentService documents;
     @Mock LieferantBildRepository pictures;
     @Mock BildVorschauService thumbnails;
-    @Mock BelegService belege;
+    @Mock BelegZugriff belege;
     @Mock AnfrageService anfragen;
     @Mock LieferantenDetailService lieferantenDetails;
     @InjectMocks ProjektController projects;
@@ -136,7 +137,7 @@ class MobileDocumentContractTest {
         when(documents.findById(2L)).thenReturn(doc);
         when(documents.getBerechtigungen(7L)).thenReturn(LieferantDokumentDto.BerechtigungenResponse.builder()
             .sichtbareTypen(List.of(LieferantDokumentTyp.LIEFERSCHEIN)).scanbarTypen(List.of()).build());
-        when(belege.findCaller(null, auth())).thenReturn(employee(7L));
+        when(belege.aufrufer(null, auth())).thenReturn(employee(7L));
         assertThat(suppliers.downloadDokument(1L,2L,null,auth()).getStatusCode().value()).isEqualTo(404);
         verify(documents).getBerechtigungen(7L);
     }
@@ -155,7 +156,7 @@ class MobileDocumentContractTest {
         when(documents.findById(2L)).thenReturn(doc);
         when(documents.getBerechtigungen(7L)).thenReturn(LieferantDokumentDto.BerechtigungenResponse.builder()
             .sichtbareTypen(List.of(LieferantDokumentTyp.LIEFERSCHEIN)).scanbarTypen(List.of()).build());
-        when(belege.findCaller(null, auth())).thenReturn(employee(7L));
+        when(belege.aufrufer(null, auth())).thenReturn(employee(7L));
         assertThat(suppliers.downloadDokument(1L,2L,null,auth()).getStatusCode().value()).isEqualTo(200);
     }
     @Test void eigeneNotizDarfNichtUeberFremdenElternpfadGeloeschtWerden() {
