@@ -30,12 +30,16 @@ public class WebConfig implements WebMvcConfigurer {
     static final CacheControl ASSETS_CACHE = CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable();
 
     private final ZeiterfassungZugriffInterceptor zeiterfassungZugriffInterceptor;
+    private final FinanzenZugriffInterceptor finanzenZugriffInterceptor;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(zeiterfassungZugriffInterceptor)
                 .addPathPatterns(ZeiterfassungZugriffInterceptor.GESPERRTE_PFADE)
                 .excludePathPatterns(ZeiterfassungZugriffInterceptor.FREIE_PFADE);
+        registry.addInterceptor(finanzenZugriffInterceptor)
+                .addPathPatterns(FinanzenZugriffInterceptor.GESPERRTE_PFADE)
+                .excludePathPatterns(FinanzenZugriffInterceptor.FREIE_PFADE);
     }
 
     @Override

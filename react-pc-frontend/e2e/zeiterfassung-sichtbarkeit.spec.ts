@@ -83,9 +83,9 @@ test('ohne Recht: kein Reiter „Zeiterfassung“, Direktaufruf zeigt freundlich
     await expect(page.getByRole('button', { name: 'Zeiterfassung', exact: true })).toHaveCount(0);
 
     await page.goto('/monatsabschluss');
-    const hinweis = inhalt(page).getByRole('heading', { name: 'Die Zeiterfassung ist für deinen Zugang ausgeblendet.' });
+    const hinweis = inhalt(page).getByRole('heading', { name: 'Die Zeiterfassung ist für Ihren Zugang ausgeblendet.' });
     await expect(hinweis).toBeVisible();
-    await expect(inhalt(page).getByText('Frag im Büro nach, wenn du sie brauchst.')).toBeVisible();
+    await expect(inhalt(page).getByText('Fragen Sie im Büro nach, wenn Sie sie brauchen.')).toBeVisible();
     await expect(page.getByRole('heading', { name: /MONATSABSCHLUSS/i })).toHaveCount(0);
     await designPruefung(page, info, 'zeiterfassung-sichtbarkeit-hinweis');
 });

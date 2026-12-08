@@ -191,6 +191,28 @@ public interface ProjektDokumentRepository extends JpaRepository<ProjektDokument
       """)
   List<ProjektGeschaeftsdokument> findRechnungenFuerPreisberechnung(@Param("projektId") Long projektId);
 
+  /**
+   * Alle derzeit nicht bezahlten Kundenrechnungen in einer Abfrage (Erfolgsanalyse): ohne
+   * Mahnungen (sie wiederholen nur die Forderung) und ohne stornierte Rechnungen; je Rechnung
+   * zählt der Betrag abzüglich Gutschriften, nie unter 0.
+   */
+  @Query("""
+      SELECT new org.example.kalkulationsprogramm.dto.erfolgsanalyse.OffeneKundenrechnungenDto(
+               COUNT(g),
+               COALESCE(SUM(CASE WHEN COALESCE(g.bruttoBetrag, 0) - COALESCE(g.gutgeschrieben, 0) > 0
+                                 THEN COALESCE(g.bruttoBetrag, 0) - COALESCE(g.gutgeschrieben, 0)
+                                 ELSE 0 END), 0))
+      FROM ProjektGeschaeftsdokument g
+      WHERE g.bezahlt = false
+        AND g.mahnstufe IS NULL
+        AND LOWER(g.geschaeftsdokumentart) LIKE '%rechnung%'
+        AND NOT EXISTS (
+              SELECT a.id FROM AusgangsGeschaeftsDokument a
+              WHERE a.dokumentNummer = g.dokumentid AND a.storniert = true
+        )
+      """)
+  org.example.kalkulationsprogramm.dto.erfolgsanalyse.OffeneKundenrechnungenDto offeneKundenrechnungen();
+
   Optional<ProjektDokument> findByGespeicherterDateiname(String gespeicherterDateiname);
 
   Optional<ProjektDokument> findByGespeicherterDateinameIgnoreCase(String gespeicherterDateiname);

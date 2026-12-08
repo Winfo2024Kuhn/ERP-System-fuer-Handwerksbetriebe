@@ -357,19 +357,20 @@ public class SecurityConfig {
                 // Stundensaetze fuer alle Arbeitsgaenge eines Jahres.
                 .requestMatchers("/api/verrechnungslohn", "/api/verrechnungslohn/**", "/api/bwa", "/api/bwa/**")
                         .hasRole("ADMIN")
-                // Lohn-Stammdaten (Krankenkassen, SV-Saetze, Gewerke, Minijob-Grenzen) aendern nur Admins;
+                // Lohn-Stammdaten (Krankenkassen, SV-Saetze, Gewerke, Minijob-Grenzen) aendern nur Admins
+                // (Seite unter Firma, auch mit Lohnrecht der Abteilung nicht);
                 // lesen duerfen alle Angemeldeten, weil der Mitarbeiter-Editor die Listen braucht.
                 .requestMatchers(HttpMethod.POST, "/api/lohn-stammdaten/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/lohn-stammdaten/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/lohn-stammdaten/**").hasRole("ADMIN")
-                // Stundenlohn-Verlauf eines Mitarbeiters: Lohndaten, nur fuer Admins (auch lesend).
+                // Stundenlohn-Verlauf eines Mitarbeiters: Lohndaten, lesen und aendern nur mit Lohnrecht.
                 .requestMatchers("/api/mitarbeiter/*/stundenlohn-historie", "/api/mitarbeiter/stundenlohn-historie/**")
-                        .hasRole("ADMIN")
+                        .access(new LohnZugriffRegel(lohnZugriff))
                 // Darf ich Lohndaten sehen? Jeder Angemeldete darf fragen (Antwort ja/nein, nie 403).
                 .requestMatchers(HttpMethod.GET, "/api/lohnabrechnungen/berechtigung").authenticated()
                 // Lohnabrechnungen (Liste, PDF, Loeschen, Nachtragen, "Kein Lohn"): Lohndaten, nur fuer
-                // Admins und die Geschaeftsfuehrung (LohnZugriff). Die Ablage aus Steuerberater-Mails
-                // laeuft serverseitig und braucht keinen Endpunkt.
+                // Admins, die Geschaeftsfuehrung und Abteilungen mit "Loehne sehen"
+                // (LohnZugriff). Die Ablage aus Steuerberater-Mails laeuft serverseitig und braucht keinen Endpunkt.
                 .requestMatchers("/api/lohnabrechnungen", "/api/lohnabrechnungen/**")
                         .access(new LohnZugriffRegel(lohnZugriff))
                 // Manueller Mahn-Lauf verschickt echte E-Mails an Kunden - nur Admin.

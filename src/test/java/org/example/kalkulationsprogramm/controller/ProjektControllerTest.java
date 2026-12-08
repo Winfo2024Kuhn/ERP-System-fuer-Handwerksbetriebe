@@ -121,7 +121,7 @@ class ProjektControllerTest {
         private LieferantDokumentZugriffService lieferantDokumentZugriffService;
 
         @MockitoBean
-        private org.example.kalkulationsprogramm.service.lohn.LohnZugriff lohnZugriff;
+        private org.example.kalkulationsprogramm.service.erfolgsanalyse.ErfolgsanalyseAbfrage erfolgsanalyseAbfrage;
 
         @BeforeEach
         void alleDokumenttypenSichtbar() {
@@ -1239,63 +1239,48 @@ class ProjektControllerTest {
         }
 
         @Test
-        void umsatzStatistiken_AdminBekommtLohnkosten() throws Exception {
-                when(lohnZugriff.darfLohnSehen(org.mockito.ArgumentMatchers.any())).thenReturn(true);
-                when(dateiSpeicherService.holeUmsatzStatistiken(2026, null, true)).thenReturn(statistik());
+        void umsatzStatistiken_ReichtAnmeldungAnDieAbfrageWeiterUndLiefertNurEchteGeldwerte() throws Exception {
+                var auth = pcAnmeldung();
+                var dto = statistik();
+                dto.getMonatsUmsaetze().getFirst().setFesteKosten(3336.36);
+                dto.setOffeneKundenrechnungen(new org.example.kalkulationsprogramm.dto.erfolgsanalyse.OffeneKundenrechnungenDto(
+                                4, new java.math.BigDecimal("12500.00")));
+                dto.setBwaAbgleich(new org.example.kalkulationsprogramm.dto.erfolgsanalyse.BwaAbgleichDto(
+                                2026, 11, new java.math.BigDecimal("91463.19")));
+                when(erfolgsanalyseAbfrage.statistiken(org.mockito.ArgumentMatchers.eq(2026),
+                                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.any()))
+                                .thenReturn(dto);
 
-                mockMvc.perform(get("/api/projekte/umsatz/statistiken").param("jahr", "2026")
-                                .principal(pcAnmeldung()))
+                mockMvc.perform(get("/api/projekte/umsatz/statistiken").param("jahr", "2026").principal(auth))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.monatsUmsaetze[0].lohnkosten").value(3568.0))
+                                .andExpect(jsonPath("$.monatsUmsaetze[0].festeKosten").value(3336.36))
                                 .andExpect(jsonPath("$.monatsUmsaetze[0].lohnabrechnungFehlt").doesNotExist())
                                 .andExpect(jsonPath("$.monatsUmsaetze[0].arbeitskosten").doesNotExist())
                                 .andExpect(jsonPath("$.monatsUmsaetze[0].materialkosten").doesNotExist())
                                 .andExpect(jsonPath("$.monatsUmsaetze[0].kosten").doesNotExist())
+                                .andExpect(jsonPath("$.offeneKundenrechnungen.anzahl").value(4))
+                                .andExpect(jsonPath("$.offeneKundenrechnungen.summeBrutto").value(12500.00))
+                                .andExpect(jsonPath("$.bwaAbgleich.jahr").value(2026))
+                                .andExpect(jsonPath("$.bwaAbgleich.bisMonat").value(11))
+                                .andExpect(jsonPath("$.bwaAbgleich.ergebnisVorSteuern").value(91463.19))
                                 .andExpect(jsonPath("$.topKunden[0].ergebnisNachkalkulation").value(1234.5))
                                 .andExpect(jsonPath("$.topKunden[0].gewinn").doesNotExist());
-                verify(dateiSpeicherService).holeUmsatzStatistiken(2026, null, true);
+                verify(erfolgsanalyseAbfrage).statistiken(org.mockito.ArgumentMatchers.eq(2026),
+                                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.notNull());
         }
 
         @Test
-        void umsatzStatistiken_GeschaeftsfuehrerBekommtFehlendeLohnabrechnungen() throws Exception {
-                var auth = anmeldung(org.example.kalkulationsprogramm.domain.FrontendUserRole.USER);
-                when(lohnZugriff.darfLohnSehen(auth)).thenReturn(true);
-                var dto = statistik();
-                dto.setFehlendeLohnabrechnungen(List.of(
-                                new org.example.kalkulationsprogramm.dto.Projekt.FehlendeLohnabrechnungDto(
-                                                3L, "Max Mustermann", 2026, 2)));
-                dto.setKeineLohnabrechnungenImJahr(false);
-                when(dateiSpeicherService.holeUmsatzStatistiken(2026, null, true)).thenReturn(dto);
-
-                mockMvc.perform(get("/api/projekte/umsatz/statistiken").param("jahr", "2026").principal(auth))
-                                .andExpect(status().isOk())
-                                .andExpect(jsonPath("$.fehlendeLohnabrechnungen[0].mitarbeiterId").value(3))
-                                .andExpect(jsonPath("$.fehlendeLohnabrechnungen[0].mitarbeiterName").value("Max Mustermann"))
-                                .andExpect(jsonPath("$.fehlendeLohnabrechnungen[0].jahr").value(2026))
-                                .andExpect(jsonPath("$.fehlendeLohnabrechnungen[0].monat").value(2))
-                                .andExpect(jsonPath("$.keineLohnabrechnungenImJahr").value(false));
-                verify(dateiSpeicherService).holeUmsatzStatistiken(2026, null, true);
-        }
-
-        @Test
-        void umsatzStatistiken_OhneAdminRechtKeineLohnkosten() throws Exception {
-                when(dateiSpeicherService.holeUmsatzStatistiken(2026, 4, false))
+        void umsatzStatistiken_MonatWirdDurchgereicht() throws Exception {
+                when(erfolgsanalyseAbfrage.statistiken(org.mockito.ArgumentMatchers.eq(2026),
+                                org.mockito.ArgumentMatchers.eq(4), org.mockito.ArgumentMatchers.any()))
                                 .thenReturn(new org.example.kalkulationsprogramm.dto.Projekt.UmsatzStatistikDto());
 
                 mockMvc.perform(get("/api/projekte/umsatz/statistiken").param("jahr", "2026").param("monat", "4")
                                 .principal(anmeldung(org.example.kalkulationsprogramm.domain.FrontendUserRole.USER)))
-                                .andExpect(status().isOk());
-                verify(dateiSpeicherService).holeUmsatzStatistiken(2026, 4, false);
-        }
-
-        @Test
-        void umsatzStatistiken_OhneAnmeldungKeineLohnkosten() throws Exception {
-                when(dateiSpeicherService.holeUmsatzStatistiken(2026, null, false))
-                                .thenReturn(new org.example.kalkulationsprogramm.dto.Projekt.UmsatzStatistikDto());
-
-                mockMvc.perform(get("/api/projekte/umsatz/statistiken").param("jahr", "2026"))
-                                .andExpect(status().isOk());
-                verify(dateiSpeicherService).holeUmsatzStatistiken(2026, null, false);
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.offeneKundenrechnungen").doesNotExist())
+                                .andExpect(jsonPath("$.bwaAbgleich").doesNotExist());
         }
 
         @Test
@@ -1305,6 +1290,6 @@ class ProjektControllerTest {
                 mockMvc.perform(get("/api/projekte/umsatz/statistiken").param("jahr", "2026")
                                 .param("monat", "<script>alert(1)</script>"))
                                 .andExpect(status().isBadRequest());
-                org.mockito.Mockito.verifyNoInteractions(dateiSpeicherService);
+                org.mockito.Mockito.verifyNoInteractions(dateiSpeicherService, erfolgsanalyseAbfrage);
         }
 }

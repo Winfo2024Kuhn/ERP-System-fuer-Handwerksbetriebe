@@ -2,8 +2,6 @@ package org.example.kalkulationsprogramm.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.lang.annotation.Annotation;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -23,9 +21,7 @@ import org.example.kalkulationsprogramm.controller.ZeitKalenderController;
 import org.example.kalkulationsprogramm.controller.ZeitbuchungController;
 import org.example.kalkulationsprogramm.controller.ZeitkontoController;
 import org.junit.jupiter.api.Test;
-import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.util.AntPathMatcher;
-import org.springframework.web.bind.annotation.RequestMapping;
 
 /**
  * Wächter gegen Lücken in der Zeiterfassungs-Sperre: Jeder Endpunkt der
@@ -52,7 +48,7 @@ class ZeiterfassungSperreAbdeckungTest {
         List<String> ungeschuetzt = new ArrayList<>();
         for (Class<?> controller : ZEITERFASSUNGS_CONTROLLER) {
             for (String pfad : pfade(controller)) {
-                String beispiel = pfad.replaceAll("\\{[^}]+}", "1");
+                String beispiel = ControllerPfade.beispiel(pfad);
                 boolean gesperrt = ZeiterfassungZugriffInterceptor.GESPERRTE_PFADE.stream()
                         .anyMatch(m -> matcher.match(m, beispiel));
                 boolean frei = ZeiterfassungZugriffInterceptor.FREIE_PFADE.stream()
@@ -72,24 +68,6 @@ class ZeiterfassungSperreAbdeckungTest {
     }
 
     private static List<String> pfade(Class<?> controller) {
-        RequestMapping klasse = AnnotatedElementUtils.findMergedAnnotation(controller, RequestMapping.class);
-        String[] basen = klasse == null || pfadeAus(klasse).length == 0 ? new String[] { "" } : pfadeAus(klasse);
-        List<String> ergebnis = new ArrayList<>();
-        for (Method methode : controller.getDeclaredMethods()) {
-            RequestMapping mapping = AnnotatedElementUtils.findMergedAnnotation(methode, RequestMapping.class);
-            if (mapping == null) continue;
-            String[] teile = pfadeAus(mapping).length == 0 ? new String[] { "" } : pfadeAus(mapping);
-            for (String basis : basen) {
-                for (String teil : teile) {
-                    ergebnis.add(basis + teil);
-                }
-            }
-        }
-        return ergebnis;
-    }
-
-    private static String[] pfadeAus(Annotation mapping) {
-        RequestMapping m = (RequestMapping) mapping;
-        return m.path().length > 0 ? m.path() : m.value();
+        return ControllerPfade.von(controller);
     }
 }

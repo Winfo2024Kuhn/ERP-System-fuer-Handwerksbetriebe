@@ -1,4 +1,5 @@
 import { test, expect } from './hilfen/test';
+import { stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
@@ -20,6 +21,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('Rechnungsübersicht bietet kein Hochladen mehr an', async ({ page }, testInfo) => {
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/rechnungsuebersicht');
     await expect(page.getByRole('button', { name: 'Aktualisieren' })).toBeVisible();
     await expect(page.getByRole('button', { name: /hochladen/i })).toHaveCount(0);
@@ -27,6 +29,7 @@ test('Rechnungsübersicht bietet kein Hochladen mehr an', async ({ page }, testI
 });
 
 test('Offene Posten bieten kein manuelles Erfassen mehr an', async ({ page }, testInfo) => {
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/offeneposten');
     await expect(page.getByRole('button', { name: 'Aktualisieren' })).toBeVisible();
     await expect(page.getByRole('button', { name: /manuell erfassen/i })).toHaveCount(0);
@@ -44,6 +47,7 @@ test('Gesamt-PDF nennt Eingangsrechnungen ohne PDF-Datei', async ({ page }, test
         headers: { 'X-Nicht-Enthalten': '12' },
         body: '%PDF-1.7\n%%EOF',
     }));
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/rechnungsuebersicht');
     await page.getByRole('button', { name: /Eingangsrechnungen/ }).click();
     await expect(page.getByText('ER-12')).toBeVisible();

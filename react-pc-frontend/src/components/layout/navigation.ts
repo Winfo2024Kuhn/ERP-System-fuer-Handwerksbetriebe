@@ -170,20 +170,41 @@ export const NAVIGATION: NavCategory[] = [
     }
 ];
 
-/** Name der Menü-Gruppe, die nur mit dem Abteilungs-Recht „Zeiterfassung im Menü sehen“ erscheint. */
-export const ZEITERFASSUNG_KATEGORIE = 'Zeiterfassung';
+/** Alle Seiten einer Menü-Gruppe – direkt aus dem Menü abgeleitet, damit Menü und Seitenschutz nie auseinanderlaufen. */
+function pfadeDerKategorie(name: string): ReadonlySet<string> {
+    return new Set(
+        NAVIGATION
+            .filter((kategorie) => kategorie.category === name)
+            .flatMap((kategorie) => kategorie.subgroups.flatMap((untergruppe) => untergruppe.items.map((eintrag) => eintrag.href))),
+    );
+}
 
-/** Alle Seiten dieser Gruppe – direkt aus dem Menü abgeleitet, damit Menü und Seitenschutz nie auseinanderlaufen. */
-export const ZEITERFASSUNG_PFADE: ReadonlySet<string> = new Set(
-    NAVIGATION
-        .filter((kategorie) => kategorie.category === ZEITERFASSUNG_KATEGORIE)
-        .flatMap((kategorie) => kategorie.subgroups.flatMap((untergruppe) => untergruppe.items.map((eintrag) => eintrag.href))),
-);
-
-/** Gehört dieser Pfad (oder eine Unterseite davon) zur Zeiterfassung? */
-export function istZeiterfassungPfad(pfad: string): boolean {
-    for (const seite of ZEITERFASSUNG_PFADE) {
+/** Gehört `pfad` (oder eine Unterseite davon) zu einer der `seiten`? */
+function liegtIn(seiten: ReadonlySet<string>, pfad: string): boolean {
+    for (const seite of seiten) {
         if (pfad === seite || pfad.startsWith(`${seite}/`)) return true;
     }
     return false;
+}
+
+/** Name der Menü-Gruppe, die nur mit dem Abteilungs-Recht „Zeiterfassung im Menü sehen“ erscheint. */
+export const ZEITERFASSUNG_KATEGORIE = 'Zeiterfassung';
+
+/** Alle Seiten dieser Gruppe. */
+export const ZEITERFASSUNG_PFADE = pfadeDerKategorie(ZEITERFASSUNG_KATEGORIE);
+
+/** Gehört dieser Pfad (oder eine Unterseite davon) zur Zeiterfassung? */
+export function istZeiterfassungPfad(pfad: string): boolean {
+    return liegtIn(ZEITERFASSUNG_PFADE, pfad);
+}
+
+/** Name der Menü-Gruppe, die nur mit dem Abteilungs-Recht „Darf „Finanzen & Controlling“ sehen“ erscheint. */
+export const FINANZEN_KATEGORIE = 'Finanzen & Controlling';
+
+/** Alle Seiten dieser Gruppe (Offene Posten, Rechnungen, Belege & Kasse, Mietabrechnung, Erfolgsanalyse, Kostenstellen). */
+export const FINANZEN_PFADE = pfadeDerKategorie(FINANZEN_KATEGORIE);
+
+/** Gehört dieser Pfad (oder eine Unterseite davon) zu „Finanzen & Controlling“? */
+export function istFinanzenPfad(pfad: string): boolean {
+    return liegtIn(FINANZEN_PFADE, pfad);
 }

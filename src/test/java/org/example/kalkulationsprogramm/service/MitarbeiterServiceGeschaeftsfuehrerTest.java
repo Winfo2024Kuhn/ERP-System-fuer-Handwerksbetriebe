@@ -49,6 +49,7 @@ class MitarbeiterServiceGeschaeftsfuehrerTest {
 
     private MitarbeiterErstellenDto basisDto() {
         MitarbeiterErstellenDto dto = new MitarbeiterErstellenDto();
+        dto.setMitLohnfeldern(true);
         dto.setVorname("Max");
         dto.setNachname("Mustermann");
         return dto;
@@ -60,7 +61,7 @@ class MitarbeiterServiceGeschaeftsfuehrerTest {
         dto.setIstGeschaeftsfuehrer(true);
         // kalkulatorischerLohnMonat fehlt absichtlich
 
-        assertThatThrownBy(() -> service.save(null, dto, true))
+        assertThatThrownBy(() -> service.save(null, dto, MitarbeiterService.Rechte.ADMIN))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Kalkulatorischer Lohn");
     }
@@ -71,7 +72,7 @@ class MitarbeiterServiceGeschaeftsfuehrerTest {
         dto.setIstGeschaeftsfuehrer(true);
         dto.setKalkulatorischerLohnMonat(new BigDecimal("-100.00"));
 
-        assertThatThrownBy(() -> service.save(null, dto, true))
+        assertThatThrownBy(() -> service.save(null, dto, MitarbeiterService.Rechte.ADMIN))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("nicht negativ");
     }
@@ -83,7 +84,7 @@ class MitarbeiterServiceGeschaeftsfuehrerTest {
         dto.setKalkulatorischerLohnMonat(new BigDecimal("5000.00"));
         dto.setGeldwertVorteilMonat(new BigDecimal("-50.00"));
 
-        assertThatThrownBy(() -> service.save(null, dto, true))
+        assertThatThrownBy(() -> service.save(null, dto, MitarbeiterService.Rechte.ADMIN))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Geldwerte Vorteile");
     }
@@ -95,7 +96,7 @@ class MitarbeiterServiceGeschaeftsfuehrerTest {
         dto.setKalkulatorischerLohnMonat(new BigDecimal("5000.00"));
         dto.setGeldwertVorteilMonat(new BigDecimal("500.00"));
 
-        MitarbeiterDto result = service.save(null, dto, true);
+        MitarbeiterDto result = service.save(null, dto, MitarbeiterService.Rechte.ADMIN);
 
         assertThat(result.getIstGeschaeftsfuehrer()).isTrue();
         assertThat(result.getKalkulatorischerLohnMonat()).isEqualByComparingTo("5000.00");
@@ -117,7 +118,7 @@ class MitarbeiterServiceGeschaeftsfuehrerTest {
         dto.setKalkulatorischerLohnMonat(new BigDecimal("4000.00")); // wird ignoriert
         dto.setGeldwertVorteilMonat(new BigDecimal("300.00"));       // wird ignoriert
 
-        MitarbeiterDto result = service.save(1L, dto, true);
+        MitarbeiterDto result = service.save(1L, dto, MitarbeiterService.Rechte.ADMIN);
 
         assertThat(result.getIstGeschaeftsfuehrer()).isFalse();
         assertThat(result.getKalkulatorischerLohnMonat()).isNull();
@@ -130,7 +131,7 @@ class MitarbeiterServiceGeschaeftsfuehrerTest {
         // istGeschaeftsfuehrer = null → wie false, keine Validierung
         dto.setKalkulatorischerLohnMonat(null);
 
-        MitarbeiterDto result = service.save(null, dto, true);
+        MitarbeiterDto result = service.save(null, dto, MitarbeiterService.Rechte.ADMIN);
 
         assertThat(result.getIstGeschaeftsfuehrer()).isFalse();
         assertThat(result.getKalkulatorischerLohnMonat()).isNull();
@@ -148,14 +149,14 @@ class MitarbeiterServiceGeschaeftsfuehrerTest {
 
     @Test
     void gfSpeichertProduktiveStundenProWoche() {
-        MitarbeiterDto result = service.save(null, gfDto("30.5"), true);
+        MitarbeiterDto result = service.save(null, gfDto("30.5"), MitarbeiterService.Rechte.ADMIN);
 
         assertThat(result.getProduktiveStundenProWoche()).isEqualByComparingTo("30.50");
     }
 
     @Test
     void gfOhneAngabeBleibtLeer() {
-        MitarbeiterDto result = service.save(null, gfDto(null), true);
+        MitarbeiterDto result = service.save(null, gfDto(null), MitarbeiterService.Rechte.ADMIN);
 
         assertThat(result.getProduktiveStundenProWoche()).isNull();
     }
@@ -163,12 +164,12 @@ class MitarbeiterServiceGeschaeftsfuehrerTest {
     @Test
     void gfMitStundenAusserhalbVon0Bis80WirdAbgewiesen() {
         for (String wert : java.util.List.of("-1", "80.01", "1000000")) {
-            assertThatThrownBy(() -> service.save(null, gfDto(wert), true))
+            assertThatThrownBy(() -> service.save(null, gfDto(wert), MitarbeiterService.Rechte.ADMIN))
                     .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
                     .hasMessageContaining("Die Stunden pro Woche müssen zwischen 0 und 80 liegen.");
         }
-        assertThat(service.save(null, gfDto("0"), true).getProduktiveStundenProWoche()).isEqualByComparingTo("0");
-        assertThat(service.save(null, gfDto("80"), true).getProduktiveStundenProWoche()).isEqualByComparingTo("80");
+        assertThat(service.save(null, gfDto("0"), MitarbeiterService.Rechte.ADMIN).getProduktiveStundenProWoche()).isEqualByComparingTo("0");
+        assertThat(service.save(null, gfDto("80"), MitarbeiterService.Rechte.ADMIN).getProduktiveStundenProWoche()).isEqualByComparingTo("80");
     }
 
     @Test
@@ -183,7 +184,7 @@ class MitarbeiterServiceGeschaeftsfuehrerTest {
         dto.setIstGeschaeftsfuehrer(false);
         dto.setProduktiveStundenProWoche(new BigDecimal("999")); // wird ignoriert, auch ungültig
 
-        MitarbeiterDto result = service.save(1L, dto, true);
+        MitarbeiterDto result = service.save(1L, dto, MitarbeiterService.Rechte.ADMIN);
 
         assertThat(result.getProduktiveStundenProWoche()).isNull();
         assertThat(bestand.getProduktiveStundenProWoche()).isNull();
@@ -209,7 +210,7 @@ class MitarbeiterServiceGeschaeftsfuehrerTest {
         MitarbeiterErstellenDto dto = basisDto();
         dto.setNachname("Mustermann-Neu");
 
-        service.save(1L, dto, false);
+        service.save(1L, dto, MitarbeiterService.Rechte.KEINE);
 
         assertThat(bestand.getNachname()).isEqualTo("Mustermann-Neu");
         assertThat(bestand.getStundenlohn()).isEqualByComparingTo("18.50");
@@ -227,7 +228,7 @@ class MitarbeiterServiceGeschaeftsfuehrerTest {
         MitarbeiterErstellenDto dto = gfDto("30");
         dto.setStundenlohn(new BigDecimal("99.00"));
 
-        MitarbeiterDto result = service.save(null, dto, false);
+        MitarbeiterDto result = service.save(null, dto, MitarbeiterService.Rechte.KEINE);
 
         assertThat(result.getIstGeschaeftsfuehrer()).isFalse();
         assertThat(result.getStundenlohn()).isNull();

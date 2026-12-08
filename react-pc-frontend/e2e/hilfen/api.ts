@@ -270,6 +270,16 @@ export async function stubbeZeiterfassungSichtbarkeit(page: Page, darf = true): 
 }
 
 /**
+ * Stubbt, ob der Menü-Bereich „Finanzen & Controlling“ sichtbar ist
+ * (GET /api/finanzen/sichtbarkeit). Standard: sichtbar. Ohne diesen Aufruf sind die Seiten
+ * des Bereichs gesperrt, weil ein Auffangnetz das Feld nicht liefert. Wie
+ * {@link stubbeZeiterfassungSichtbarkeit} NACH dem Auffangnetz aufrufen.
+ */
+export async function stubbeFinanzenSichtbarkeit(page: Page, darf = true): Promise<void> {
+    await page.route('**/api/finanzen/sichtbarkeit', route => json(route, { darfFinanzenSehen: darf }));
+}
+
+/**
  * Abschnitt „Zuordnung“ im Dialog „Dokument bearbeiten“: lädt die gespeicherte Zuordnung
  * und fragt, ob nach Positionen aufgeteilt ist. Standard: noch nichts zugeordnet.
  */

@@ -5,7 +5,7 @@ import lombok.Setter;
 
 /**
  * Ein Monat der Erfolgsanalyse: nur echtes Geld. Gewinn = Umsatz netto − {@link #lieferantenkosten}
- * − {@link #lohnkosten} (rechnet das Frontend). Arbeitsstunden × Stundensatz zählen hier nicht – die
+ * − {@link #lohnkosten} − {@link #festeKosten} (rechnet das Frontend). Arbeitsstunden × Stundensatz zählen hier nicht – die
  * stehen in der Nachkalkulation je Projekt.
  */
 @Getter
@@ -26,4 +26,11 @@ public class MonatsumsatzDto {
     private Double lohnkosten;
     /** Wie {@link #lohnkosten}, für denselben Monat im Vorjahr. */
     private Double lohnkostenVorjahr;
+    /**
+     * Feste Kosten ohne Rechnung (Miete, Versicherungen …), gleichmäßig auf den Monat verteilt
+     * ({@code service.festekosten.FesteKostenJeMonat}), 2 Stellen. {@code null} ohne Finanzen-Recht.
+     */
+    private Double festeKosten;
+    /** Wie {@link #festeKosten}, für denselben Monat im Vorjahr. */
+    private Double festeKostenVorjahr;
 }

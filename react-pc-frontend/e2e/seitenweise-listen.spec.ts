@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
-import { listenSeite } from './hilfen/api';
+import { listenSeite, stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 import { inhalt } from './hilfen/seite';
 import { isoTag, stubbeTelefonApi, type Anruf, type Nachricht } from './hilfen/telefon';
@@ -97,6 +97,7 @@ async function stubbeBelege(page: Page) {
 test.describe('Belege & Kasse – seitenweise', () => {
     test('Eingang zeigt 50 Belege, „Mehr laden“ hängt an, Suche fragt den Server ab Seite 1', async ({ page }, info) => {
         const abfragen = await stubbeBelege(page);
+        await stubbeFinanzenSichtbarkeit(page);
         await page.goto('/belege-kasse');
         const liste = inhalt(page).getByRole('list', { name: 'Belege' });
         await expect(liste.getByRole('listitem')).toHaveCount(50);

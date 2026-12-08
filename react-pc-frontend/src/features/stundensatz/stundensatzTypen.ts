@@ -105,8 +105,8 @@ export interface GemeinkostenZeile {
     betragAutomatisch: number;
     betragEigen: number | null;
     betrag: number;
-    /** `BWA_VORJAHR`: Abschreibung aus dem Jahresabschluss des Vorjahres übernommen. */
-    quelle: 'BWA' | 'BWA_VORJAHR' | 'BELEGE' | 'EIGEN';
+    /** `BWA_VORJAHR`: Abschreibung aus dem Jahresabschluss des Vorjahres übernommen; `FESTE_KOSTEN`: weder BWA noch eigener Wert, Jahressumme der festen Kosten. */
+    quelle: 'BWA' | 'BWA_VORJAHR' | 'BELEGE' | 'EIGEN' | 'FESTE_KOSTEN';
     gestreckt: boolean;
     fehltVermutlich: boolean;
 }

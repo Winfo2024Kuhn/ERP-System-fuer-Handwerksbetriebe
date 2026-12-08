@@ -20,12 +20,15 @@ export interface VerlaufDaten {
     mitGewinn: boolean;
 }
 
-/** Daten für „Entwicklung: Umsatz & Gewinn“ (Chart.js-Linien), nach Monat sortiert. */
-export function baueVerlaufDaten(monatsUmsaetze: MonatsumsatzDto[]): VerlaufDaten | null {
+/**
+ * Daten für „Entwicklung: Umsatz & Gewinn“ (Chart.js-Linien), nach Monat sortiert.
+ * Monate nach `letzterMonat` (im laufenden Jahr noch nicht gelaufen) bekommen keinen Gewinn.
+ */
+export function baueVerlaufDaten(monatsUmsaetze: MonatsumsatzDto[], letzterMonat = 12): VerlaufDaten | null {
     if (monatsUmsaetze.length === 0) return null;
 
     const monate = [...monatsUmsaetze].sort((a, b) => a.monat - b.monat);
-    const gewinne = gewinnJeMonat(monate);
+    const gewinne = gewinnJeMonat(monate, letzterMonat);
     const mitGewinn = gewinne.some(g => g !== null);
 
     const datasets: VerlaufLinie[] = [

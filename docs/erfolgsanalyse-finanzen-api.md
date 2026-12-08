@@ -1,0 +1,119 @@
+# Finanzen & Controlling, feste Kosten und Erfolgsanalyse – API
+
+Stand: 08.12.2026 (Migration V462). Ergänzt `docs/stundensatz-rechner-api.md` (BWA, Stundensatz) und
+`docs/API_REFERENZ.md`.
+
+## Warum
+
+Die Erfolgsanalyse rechnet Gewinn = bezahlte Ausgangsrechnungen netto − bezahlte Eingangsrechnungen − Löhne
+− feste Kosten. Bis V462 fehlten die Kosten, die ohne Eingangsrechnung vom Konto gehen (Miete, Versicherungen,
+Kfz-Steuer, Grundsteuer, Bankgebühren …) – der Gewinn lag deutlich über dem „Ergebnis vor Steuern“ der BWA. Diese Kosten trägt
+der Inhaber jetzt einmal als **feste Kosten** ein. BWA-Kosten werden **nie pauschal addiert**: Strom, Tanken,
+Telefon, Software kommen meist schon als Eingangsrechnung ins Programm (Doppelzählung).
+
+## Recht „Finanzen & Controlling“
+
+- Spalte `abteilung.darf_finanzen_sehen` (V462; Startwert einmalig `TRUE` für alle Abteilungen mit
+  `darf_rechnungen_sehen`). Gepflegt über `AbteilungBerechtigungDto.darfFinanzenSehen`.
+- Regel (`FinanzenSichtbarkeitService.darfFinanzenSehen`): Admin → ja; PC-Benutzer eines aktiven
+  Geschäftsführers → ja; PC-Benutzer, dessen Mitarbeiter (aktiv, Mensch) in mindestens einer Abteilung mit
+  dem Recht ist → ja; Handy-App, anonym, sonst → nein.
+- `GET /api/finanzen/sichtbarkeit` → `200 {"darfFinanzenSehen": boolean}` für jeden Angemeldeten.
+- Serverschutz `FinanzenZugriffInterceptor`: ohne Recht
+  `403 {"message":"Sie haben keinen Zugriff auf Finanzen & Controlling. Fragen Sie Ihren Administrator."}`.
+
+| Gesperrt (nur Finanzen-Seiten) | Ausnahme (bleibt frei) |
+|---|---|
+| `/api/feste-kosten/**` | |
+| `/api/offene-posten/**` | |
+| `/api/projekte/offene-posten/**`, `/api/projekte/dokumente/*/bezahlt` | |
+| `/api/projekte/umsatz/**` (Erfolgsanalyse) | |
+| `/api/rechnungsuebersicht/**` | |
+| `/api/buchhaltung/**` (Belege & Kasse, Sachkonten, Steuerberater-Paket) | `/api/buchhaltung/mobile/**` (Handy), `/api/buchhaltung/belege/*/datei` (Link aus der Bestellübersicht), `/api/buchhaltung/me/permissions`, `/api/buchhaltung/mwst-rechner` |
+| `/api/miete/**` | |
+| `/api/firma/kostenstellen/**`, `/api/kostenstellen-auswertung/**`, `/api/bestellungen-uebersicht/kostenstellen/auswertung` | `/api/bestellungen-uebersicht/kostenstellen` (Kostenstellen-Auswahl in anderen Seiten) |
+
+Offen bleiben alles, was auch Projekt-Editor, Dokumente, Glocke, Handy-App oder Stundensatz-Rechner nutzen.
+`/api/bwa/**` und `/api/verrechnungslohn/**` sind ohnehin nur für Admins. Wächter:
+`FinanzenSperreAbdeckungTest` (jeder Endpunkt der Finanzen-Controller ist gesperrt oder ausdrücklich frei).
+
+## Recht „Löhne & Lohnabrechnungen“
+
+Spalte `abteilung.darf_lohn_sehen` (V462, Startwert `FALSE`). `LohnZugriff.darfLohnSehen` gilt damit auch für
+PC-Benutzer, deren Mitarbeiter (aktiv, Mensch) in einer Abteilung mit dem Recht ist. Es öffnet:
+
+- `/api/lohnabrechnungen/**` (lesen, nachtragen, korrigieren, löschen, Sammel-PDF, „Kein Lohn“, Fassungen)
+  und `GET /api/lohnabrechnungen/berechtigung` (`true`),
+- die Lohnfelder in `GET /api/mitarbeiter`, `/api/mitarbeiter/seite`, `/api/mitarbeiter/{id}` und das
+  Speichern dieser Felder über `POST`/`PUT /api/mitarbeiter` – nur wenn der Request `mitLohnfeldern: true`
+  trägt, sonst bleiben sie unverändert (Schutz, falls das Formular sie nicht geladen hat),
+- `/api/mitarbeiter/*/stundenlohn-historie` und `/api/mitarbeiter/stundenlohn-historie/**` (lesen und schreiben),
+- die Lohnkosten und fehlenden Lohnabrechnungen in `GET /api/projekte/umsatz/statistiken`.
+
+Nicht geöffnet (nur Admins): der Geschäftsführer-Haken und die Abteilungen eines Mitarbeiters (`abteilungIds`;
+ohne Admin bleiben beide beim Speichern unverändert, bei Neuanlage leer – sonst könnte man sich selbst Rechte
+geben), schreibende `/api/lohn-stammdaten/**` (Krankenkassen, SV-Sätze, Gewerke,
+Minijob-Grenzen; lesen dürfen alle Angemeldeten), BG-Beitragsbescheide unter `/api/firma/**`; Anmelde-Codes (nur Admin und der
+Mitarbeiter selbst). Die Handy-App (Profil `/api/zeiterfassung/mein/profil`) bekommt nie Lohnfelder.
+
+## Feste Kosten
+
+Tabelle `feste_kosten`: `bezeichnung` (≤ 120), `betrag` (> 0, je Zahlung), `rhythmus` (`MONATLICH`,
+`VIERTELJAEHRLICH`, `JAEHRLICH`), `kostengruppe` (`BwaKostengruppe`), `ab_monat`, `bis_monat` (je der 1.,
+`bis_monat` leer = läuft weiter), `bwa_kontonummer` (Herkunft aus einem Vorschlag), `version`.
+
+**Monatsbetrag** (gleichmäßig verteilt, 2 Stellen, `FesteKostenVerteilung`): monatlich = Betrag,
+vierteljährlich = Betrag ÷ 3, jährlich = Betrag ÷ 12 – in jedem Monat von `ab_monat` bis `bis_monat`.
+Es zählt nicht, in welchem Monat tatsächlich abgebucht wird.
+
+| Methode | Pfad | Antwort |
+|---|---|---|
+| `GET` | `/api/feste-kosten?seite=0&groesse=50` | `Seite<FesteKostenDto>`; Standard 50, max 100; laufende (ohne Ende oder Ende ≥ aktueller Monat) zuerst, dann nach Bezeichnung |
+| `GET` | `/api/feste-kosten/summe` | `{"jeMonatAktuell": number}` |
+| `POST` | `/api/feste-kosten` | `201 FesteKostenDto` |
+| `PUT` | `/api/feste-kosten/{id}` | `200 FesteKostenDto`; 404 unbekannt; 409 Versionskonflikt; 400 ohne `version` („Bitte laden Sie die Seite neu und versuchen Sie es noch einmal.“) |
+| `DELETE` | `/api/feste-kosten/{id}` | `204`; 404 unbekannt |
+| `GET` | `/api/feste-kosten/vorschlaege` | siehe unten |
+
+`FesteKostenEingabe`: `bezeichnung, betrag, rhythmus, kostengruppe, abMonat ("YYYY-MM"), bisMonat
+("YYYY-MM" | null), bwaKontonummer (≤ 20 Ziffern), version`. Text wird getrimmt, HTML-Tags entfernt.
+400-Meldungen (`{message}`): „Bitte geben Sie an, wofür die Kosten sind.“, „Die Bezeichnung darf höchstens 120
+Zeichen lang sein.“, „Der Betrag muss größer als 0 sein.“, „Der Betrag darf höchstens 9.999.999,99 € sein.“,
+„Bitte wählen Sie, wie oft die Kosten anfallen.“, „Bitte wählen Sie eine Kostengruppe.“, „Bitte gib an, ab welchem
+Monat die Kosten anfallen.“, „Bitte geben Sie das Ende als Monat an.“, „Das Ende darf nicht vor dem Beginn liegen.“,
+„Die Kontonummer darf höchstens 20 Ziffern haben.“ IDs ≤ 0 → 400.
+
+`FesteKostenDto`: `id, bezeichnung, betrag, rhythmus, kostengruppe, kostengruppeName, abMonat, bisMonat,
+bwaKontonummer, betragJeMonat, version`.
+
+**Vorschläge** (`FesteKostenVorschlaege`, speichert nichts): aus der neuesten Summen- und Saldenliste mit
+Zeilen des aktuellen Jahres, sonst des Vorjahres (höchster Monat, Jahreswerte = 12). Nur Konten mit Betrag
+seit Jahresbeginn > 0, ohne 89xx-Konten (Gutschrift/Privatanteil), ohne Konten, die schon als
+`bwa_kontonummer` übernommen sind; sortiert nach Kontonummer. Antwort
+`{"quelle": {"jahr", "bisMonat"} | null, "vorschlaege": [{kontonummer, bezeichnung, kostengruppe,
+betragBisher, monate, betragJeMonat, meistMitRechnung}]}`. Lesbare Namen und `meistMitRechnung`
+(SKR03 4240, 4250, 4530, 4540, 4600, 4805, 4806, 4920, 4925, 4930, 4985) liefert `BwaKontoNamen`.
+Aus der BWA kommen nur Konten mit Kostengruppe (siehe Stundensatz-Doku, Regel 3).
+
+## Erfolgsanalyse (`GET /api/projekte/umsatz/statistiken`)
+
+`ErfolgsanalyseAbfrage` ergänzt die Zahlen aus `DateiSpeicherService`, nur mit Finanzen-Recht (sonst `null`):
+
+- `monatsUmsaetze[].festeKosten` / `festeKostenVorjahr`: Summe der Monatsbeträge im Monat (Jahr bzw. Vorjahr).
+- `offeneKundenrechnungen {anzahl, summeBrutto}`: alle derzeit nicht bezahlten Kundenrechnungen, unabhängig
+  vom Jahr; ohne Mahnungen und Stornos, Betrag abzüglich `gutgeschrieben` (nie unter 0). Eine
+  Aggregat-Abfrage (`ProjektDokumentRepository.offeneKundenrechnungen`).
+- `bwaAbgleich {jahr, bisMonat, ergebnisVorSteuern} | null`: neueste BWA-Auswertung des Jahres mit gelesenem
+  Ergebnis (höchster Monat, Jahreswerte = 12).
+
+Den Gewinn rechnet das Frontend: netto − Einkauf − Löhne − feste Kosten. Nichts wird gespeichert.
+
+## BWA-Ergebnis
+
+`bwa_upload.ergebnis_vor_steuern_kumuliert` (V462). Beim Lesen einer Auswertung (`BwaLeseService`) sucht
+`BwaErgebnisLeser` die Zeile „Ergebnis vor Steuern“ (Rückfall „Vorläufiges Ergebnis“) und nimmt den Wert seit
+Jahresbeginn – nur wenn die Zahlen in sich stimmen (Monat − Vorjahresmonat = Veränderung, Prozentspalten
+dürfen fehlen, Minus vorn oder hinten), sonst `null`. Beispiel Vorjahresvergleich November:
+`Ergebnis vor Steuern 19.991,30 8.480,63 11.510,67 135,73 91.463,19 92.533,90 -1.070,71 -1,16` → 91.463,19.
+Bereits hochgeladene Auswertungen liest `BwaAltbestandNachlesen` nach dem Start einmal nach (V462 setzt dafür
+`analyse_datum` zurück), nur lokal, nie per KI.

@@ -11,8 +11,13 @@ export interface GeschaeftsfuehrerFormular {
     produktiveStundenProWoche?: string;
 }
 
+/** Tooltip an Feldern, die nur Admins ändern dürfen (der Server übernimmt sie von anderen nicht). */
+export const NUR_ADMINS = 'Nur Administratoren können das ändern.';
+
 interface Props {
     formular: GeschaeftsfuehrerFormular;
+    /** Nur Admins dürfen das Kennzeichen setzen; andere sehen es gesperrt. */
+    istAdmin: boolean;
     onChange: (teil: Partial<GeschaeftsfuehrerFormular>) => void;
     /** Über einen Link geöffnet: das Feld „Produktive Stunden pro Woche“ anspringen. */
     fokusProduktiveStunden?: boolean;
@@ -20,18 +25,22 @@ interface Props {
 }
 
 /**
- * Bereich „Geschäftsführer“ im Mitarbeiter-Formular (nur für Admins): Wunschlohn,
+ * Bereich „Geschäftsführer“ im Mitarbeiter-Formular (nur mit Lohn-Recht): Wunschlohn,
  * produktive Stunden pro Woche und Privatanteile für den Stundensatz-Rechner.
  */
-export function GeschaeftsfuehrerKarte({ formular, onChange, fokusProduktiveStunden, onFokusGesetzt }: Props) {
+export function GeschaeftsfuehrerKarte({ formular, istAdmin, onChange, fokusProduktiveStunden, onFokusGesetzt }: Props) {
     return (
         <div className="space-y-3">
             <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-500">
                 <User aria-hidden="true" className="h-4 w-4" /> Geschäftsführer
             </h3>
-            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-3 transition-colors hover:bg-slate-50">
+            <label
+                title={istAdmin ? undefined : NUR_ADMINS}
+                className={`flex items-start gap-3 rounded-lg border border-slate-200 p-3 transition-colors ${istAdmin ? 'cursor-pointer hover:bg-slate-50' : 'cursor-not-allowed bg-slate-50'}`}
+            >
                 <input
                     type="checkbox"
+                    disabled={!istAdmin}
                     checked={!!formular.istGeschaeftsfuehrer}
                     onChange={e => onChange(e.target.checked
                         ? { istGeschaeftsfuehrer: true }

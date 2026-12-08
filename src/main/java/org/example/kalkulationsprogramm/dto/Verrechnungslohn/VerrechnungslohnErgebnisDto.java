@@ -48,7 +48,9 @@ public class VerrechnungslohnErgebnisDto {
         /** Abschreibungen aus der Dezember- bzw. Jahres-BWA des Vorjahres (unterm Jahr noch nicht gebucht). */
         BWA_VORJAHR,
         BELEGE,
-        EIGEN
+        EIGEN,
+        /** Jahressumme der festen Kosten dieser Kostengruppe (weder BWA-Wert noch eigener Betrag). */
+        FESTE_KOSTEN
     }
 
     /** Was fehlt – das Frontend baut daraus den „Beheben“-Link. */

@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { listenSeite } from './hilfen/api';
+import { listenSeite, stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 
@@ -43,6 +43,7 @@ async function stub(page: Page, konflikt = false) {
 }
 
 async function oeffne(page: Page) {
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/belege-kasse');
     await page.getByRole('tab', { name: 'Kassenbuch', exact: true }).click();
     await page.getByRole('button', { name: 'Neue Buchung', exact: true }).click();

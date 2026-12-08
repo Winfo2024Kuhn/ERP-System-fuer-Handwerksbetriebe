@@ -1,4 +1,5 @@
 import { test, expect } from './hilfen/test';
+import { stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import { BEISPIEL_DOKUMENT } from './hilfen/dokument-editor';
 
 const rechnungen = [
@@ -32,6 +33,7 @@ test('zeigt Stornos, verrechnet die Monatssumme und exportiert die Ausgangsdokum
         }
         return json([]);
     });
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/rechnungsuebersicht');
     const storno = page.getByRole('row').filter({ hasText: 'ST-2026/09/00001' });
     await expect(storno).toContainText('-119,00 €');
@@ -76,6 +78,7 @@ test('zeigt unbekannten Zahlungsstatus und nennt ein fehlendes PDF ohne Teildown
         if (path === '/api/rechnungsuebersicht/merge-pdf') return json({ message: 'PDF für RE-2026/09/00001 fehlt. Bitte das Dokument im Dokumenteditor exportieren.' }, 400);
         return json([]);
     });
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/rechnungsuebersicht');
     await expect(page.getByText('Unbekannt', { exact: true })).toBeVisible();
     await page.getByRole('row').filter({ hasText: 'RE-2026/09/00001' }).getByRole('checkbox').check();

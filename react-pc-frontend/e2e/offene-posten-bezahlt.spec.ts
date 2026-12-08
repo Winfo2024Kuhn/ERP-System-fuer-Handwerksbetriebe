@@ -1,4 +1,5 @@
 import { test, expect } from './hilfen/test';
+import { stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import type { Page } from '@playwright/test';
 import { designPruefung } from './hilfen/design';
 
@@ -48,6 +49,7 @@ async function stubbeApi(page: Page, bezahltAntwort: { status: number; body?: un
 test('zeigt bei einem Konflikt die Meldung und lässt den Haken offen', async ({ page }, testInfo) => {
     const meldung = 'Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden.';
     await stubbeApi(page, { status: 409, body: { status: 409, message: meldung, fields: [] } });
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/offeneposten');
 
     const haken = page.getByRole('checkbox', { name: 'Bezahlt', exact: true });
@@ -61,6 +63,7 @@ test('zeigt bei einem Konflikt die Meldung und lässt den Haken offen', async ({
 
 test('nimmt die Rechnung aus der Liste, wenn das Speichern klappt', async ({ page }) => {
     await stubbeApi(page, { status: 204 });
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/offeneposten');
 
     await page.getByRole('checkbox', { name: 'Bezahlt', exact: true }).click();
@@ -73,6 +76,7 @@ test('nimmt die Rechnung aus der Liste, wenn das Speichern klappt', async ({ pag
 
 test('Bezahlte anzeigen: ein versehentlicher Haken lässt sich zurücknehmen', async ({ page }, testInfo) => {
     await stubbeApi(page, { status: 204 }, true);
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/offeneposten');
     await expect(page.getByText('Alle Rechnungen wurden bezahlt.')).toBeVisible();
 
@@ -103,6 +107,7 @@ test('Bezahlte anzeigen: ein versehentlicher Haken lässt sich zurücknehmen', a
 
 test('erklärt am Status, was der Haken im Hintergrund auslöst', async ({ page }, testInfo) => {
     await stubbeApi(page, { status: 204 });
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/offeneposten');
 
     await page.getByRole('button', { name: /Haken „Bezahlt“/ }).click();
@@ -127,6 +132,7 @@ test('Eingangsrechnungen: zeigt bei einem Konflikt die Meldung und lässt den Ha
     await page.route('**/api/offene-posten/eingang**', route => route.request().method() === 'PUT'
         ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ status: 409, message: meldung, fields: [] }) })
         : route.fulfill({ contentType: 'application/json', body: JSON.stringify([lieferantenRechnung]) }));
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/offeneposten?tab=eingang');
 
     const haken = page.getByRole('checkbox', { name: 'Offen' });

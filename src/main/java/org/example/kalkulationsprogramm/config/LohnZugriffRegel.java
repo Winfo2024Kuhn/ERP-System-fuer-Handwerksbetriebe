@@ -14,7 +14,7 @@ import org.springframework.security.web.access.intercept.RequestAuthorizationCon
 
 /**
  * Zugriffsregel für Lohn-Endpunkte in der {@link SecurityConfig}: erlaubt, wen
- * {@link LohnZugriff#darfLohnSehen} durchlässt (Admin oder Geschäftsführung).
+ * {@link LohnZugriff#darfLohnSehen} durchlässt (Admin, Geschäftsführung, Abteilung mit „Löhne sehen“).
  *
  * <p>{@link LohnZugriff} kommt über einen {@link ObjectProvider}, damit die vielen
  * {@code @WebMvcTest}-Slices, die die SecurityConfig importieren, ohne diesen Dienst starten.

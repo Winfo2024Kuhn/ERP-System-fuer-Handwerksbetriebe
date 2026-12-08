@@ -41,14 +41,15 @@ function Abschnitt({ titel, erster, children }: { titel: string; erster?: boolea
 
 interface Props {
     mitarbeiter: Mitarbeiter;
-    isAdmin: boolean;
+    /** Lohn-Recht (Admin, Geschäftsführer oder Abteilung mit „Darf Löhne & Lohnabrechnungen sehen“). */
+    darfLohnSehen: boolean;
     /** Recht „Zeiterfassung sehen“ (null = wird geprüft). */
     darfZeiterfassung: boolean | null;
     onLoeschen: () => void;
 }
 
 /** Rechte Spalte der Detailansicht: Persönliches, Kontakt, Qualifikation, Konditionen, Löschen. */
-export function MitarbeiterSeitenInfo({ mitarbeiter: m, isAdmin, darfZeiterfassung, onLoeschen }: Props) {
+export function MitarbeiterSeitenInfo({ mitarbeiter: m, darfLohnSehen, darfZeiterfassung, onLoeschen }: Props) {
     const konditionLohn = lohnAnzeige(m);
     return (
         <div className="space-y-6">
@@ -78,8 +79,8 @@ export function MitarbeiterSeitenInfo({ mitarbeiter: m, isAdmin, darfZeiterfassu
 
             <Abschnitt titel="Konditionen">
                 <div className="space-y-3">
-                    {/* Lohn ist nur für Admins sichtbar; der Server liefert ihn anderen leer. */}
-                    {isAdmin && (
+                    {/* Lohn nur mit Lohn-Recht; der Server liefert ihn anderen leer. */}
+                    {darfLohnSehen && (
                         <InfoZeile
                             symbol={Euro}
                             beschriftung={konditionLohn.beschriftung}

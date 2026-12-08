@@ -50,10 +50,15 @@ Unter **Einstellungen → Abteilungen & Rechte**, Karte „Rechte pro Abteilung�
 - **„Zeiterfassung, Monatsabschluss & Telefon“:** „Zeiterfassung im Menü sehen“, „Monate abschließen und wieder öffnen“ sowie „Anrufe & Anrufbeantworter“.
 - **„Preise“:** „Aufschläge ändern“. Wer das Recht hat (die Abteilung angehakt oder Admin), sieht in der Artikelübersicht den Knopf „Aufschläge“. Alle anderen sehen den Knopf nicht. Der Aufschlag direkt am Artikel („Angebotsfelder“) bleibt davon unberührt und kann weiterhin jeder ändern. Neue Abteilungen haben das Recht zunächst nicht.
 - **„Push-Nachrichten aufs Handy“:** „Kunde hat angenommen“ und „Neue Anfrage über Webseite“.
+- **„Finanzen & Controlling“:** „Darf „Finanzen & Controlling“ sehen“ und „Darf Löhne & Lohnabrechnungen sehen“ (siehe unten).
 
 Die Rechte wirken über den Mitarbeiter, mit dem ein Benutzer verknüpft ist. Ein Benutzer ohne verknüpften Mitarbeiter bekommt diese Rechte nicht – auch ein Admin braucht für Monatsabschluss und Telefon ein solches Abteilungsrecht.
 
 „Zeiterfassung im Menü sehen“ steuert, wer am PC den Bereich **Zeiterfassung** bekommt: Ohne Haken verschwindet er aus dem Menü, und das Programm gibt Zeiten, Abwesenheiten, Urlaubsanträge, Lange Krankheit und Monatsabschlüsse anderer Mitarbeiter an diesen Zugang nicht mehr heraus. Auch die Arbeitszeit im Mitarbeiter-Stammblatt und die offenen Urlaubsanträge in der Glocke sieht er dann nicht. Im Termin-Kalender sieht er kranke Kollegen nur als „Abwesend“. Administratoren und die Geschäftsführung sehen die Zeiterfassung immer. Nach dem Update ist der Haken bei allen Abteilungen aus: Zunächst sehen nur Administratoren und die Geschäftsführung die Zeiterfassung und die Krankheit anderer. Hake danach die Abteilungen an, die die Zeiterfassung brauchen (meist das Büro). Ebenfalls ohne Zugang sind Zugänge ohne verknüpften Mitarbeiter (außer Admin), Mitarbeiter ohne Abteilung und inaktive Mitarbeiter. Wer „Monate abschließen“ soll, braucht zusätzlich diesen Haken. Die Handy-App (Stempeln, Urlaub beantragen) ist davon nicht betroffen. Abteilungen legt man oben im selben Reiter an (siehe „Abteilungen anlegen, umbenennen, löschen“) und weist sie beim Mitarbeiter zu.
+
+„Darf „Finanzen & Controlling“ sehen“ steuert, wer den Bereich **Finanzen & Controlling** bekommt (Offene Posten, Rechnungen, Belege & Kasse, Mietabrechnung, Erfolgsanalyse, Kostenstellen): Ohne Haken verschwindet er am PC und in der Handy-Ansicht aus dem Menü, und ruft jemand eine dieser Seiten direkt auf, steht dort „Finanzen & Controlling ist für Ihren Zugang ausgeblendet.“ Admins und der Geschäftsführer sehen den Bereich immer. Lohnbeträge sieht man damit noch nicht.
+
+„Darf Löhne & Lohnabrechnungen sehen“ gibt einer Abteilung die Löhne frei: Lohnabrechnungen, Stundenlöhne und Monatslöhne in den Mitarbeiter-Stammdaten, den Stundenlohn-Verlauf und die Lohnkosten in der Erfolgsanalyse. Wer den Haken hat, kann Löhne auch ändern. Admins und der Geschäftsführer sehen Löhne immer; in der Handy-App sind Löhne nie sichtbar. Mehr dazu unter [Mitarbeiter & Lohn](mitarbeiter-lohn.md).
 
 ## Ablageort für Zeichnungen und Tabellen
 

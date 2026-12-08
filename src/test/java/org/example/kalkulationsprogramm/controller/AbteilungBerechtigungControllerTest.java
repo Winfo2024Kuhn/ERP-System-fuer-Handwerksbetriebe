@@ -203,4 +203,43 @@ class AbteilungBerechtigungControllerTest {
     void neueAbteilungSiehtZeiterfassungNicht() {
         org.assertj.core.api.Assertions.assertThat(new Abteilung().getDarfZeiterfassungSehen()).isFalse();
     }
+
+    @Test
+    @DisplayName("Finanzen- und Lohn-Häkchen: Liste liefert sie, Speichern übernimmt sie, fehlend bleibt unverändert")
+    void finanzenUndLohnHaekchen() throws Exception {
+        Abteilung buchhaltung = abteilung(false, false);
+        buchhaltung.setDarfFinanzenSehen(true);
+        buchhaltung.setDarfLohnSehen(true);
+        when(abteilungRepository.findAll()).thenReturn(List.of(buchhaltung));
+        when(abteilungRepository.findById(3L)).thenReturn(Optional.of(buchhaltung));
+        when(abteilungRepository.save(any(Abteilung.class))).thenAnswer(aufruf -> aufruf.getArgument(0));
+        when(berechtigungRepository.findByAbteilungId(3L)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/abteilungen/berechtigungen"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].darfFinanzenSehen").value(true))
+            .andExpect(jsonPath("$[0].darfLohnSehen").value(true));
+
+        mockMvc.perform(put("/api/abteilungen/3/berechtigungen")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"berechtigungen\":[],\"darfFinanzenSehen\":false,\"darfLohnSehen\":false}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.darfFinanzenSehen").value(false))
+            .andExpect(jsonPath("$.darfLohnSehen").value(false));
+
+        buchhaltung.setDarfFinanzenSehen(true);
+        mockMvc.perform(put("/api/abteilungen/3/berechtigungen")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"berechtigungen\":[],\"darfLohnSehen\":true}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.darfFinanzenSehen").value(true))
+            .andExpect(jsonPath("$.darfLohnSehen").value(true));
+    }
+
+    @Test
+    @DisplayName("Neue Abteilung: Finanzen und Löhne standardmäßig ausgeblendet")
+    void neueAbteilungSiehtFinanzenUndLoehneNicht() {
+        org.assertj.core.api.Assertions.assertThat(new Abteilung().getDarfFinanzenSehen()).isFalse();
+        org.assertj.core.api.Assertions.assertThat(new Abteilung().getDarfLohnSehen()).isFalse();
+    }
 }

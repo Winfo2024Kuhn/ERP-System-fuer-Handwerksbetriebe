@@ -29,7 +29,7 @@ class MitarbeiterMenschenServiceTest {
     @Test
     void neuerMenschHatDefaultTrueOhneAutomatischeKontoanlage() {
         when(repository.save(any())).thenAnswer(i -> i.getArgument(0));
-        var result = service.save(null, dto(), true);
+        var result = service.save(null, dto(), MitarbeiterService.Rechte.ADMIN);
         assertThat(result.getArt()).isEqualTo(MitarbeiterArt.MENSCH);
         assertThat(result.getFuehrtZeitkonto()).isTrue();
         verify(repository).save(any(Mitarbeiter.class));
@@ -41,7 +41,7 @@ class MitarbeiterMenschenServiceTest {
         when(repository.save(any())).thenAnswer(i -> i.getArgument(0));
         var dto = dto();
         dto.setFuehrtZeitkonto(false);
-        assertThat(service.save(null, dto, true).getFuehrtZeitkonto()).isFalse();
+        assertThat(service.save(null, dto, MitarbeiterService.Rechte.ADMIN).getFuehrtZeitkonto()).isFalse();
     }
 
     @ParameterizedTest
@@ -52,7 +52,7 @@ class MitarbeiterMenschenServiceTest {
         when(repository.findById(1L)).thenReturn(Optional.of(m));
         var dto = dto();
         dto.setFuehrtZeitkonto(!bisher);
-        assertThatThrownBy(() -> service.save(1L, dto, true))
+        assertThatThrownBy(() -> service.save(1L, dto, MitarbeiterService.Rechte.ADMIN))
                 .isInstanceOfSatisfying(ResponseStatusException.class, ex -> {
                     assertThat(ex.getStatusCode().value()).isEqualTo(409);
                     assertThat(ex.getReason()).contains("Arbeitszeit-Historie");
@@ -71,9 +71,9 @@ class MitarbeiterMenschenServiceTest {
         when(repository.save(any())).thenAnswer(i -> i.getArgument(0));
         var dto = dto();
         assertThat(dto.getFuehrtZeitkonto()).isNull();
-        assertThat(service.save(1L, dto, true).getFuehrtZeitkonto()).isEqualTo(bisher);
+        assertThat(service.save(1L, dto, MitarbeiterService.Rechte.ADMIN).getFuehrtZeitkonto()).isEqualTo(bisher);
         dto.setFuehrtZeitkonto(bisher);
-        assertThat(service.save(1L, dto, true).getFuehrtZeitkonto()).isEqualTo(bisher);
+        assertThat(service.save(1L, dto, MitarbeiterService.Rechte.ADMIN).getFuehrtZeitkonto()).isEqualTo(bisher);
     }
 
     @Test
@@ -101,7 +101,7 @@ class MitarbeiterMenschenServiceTest {
         dto.setArt(MitarbeiterArt.MENSCH);
         dto.setAktiv(true);
         dto.setFuehrtZeitkonto(true);
-        assertThatThrownBy(() -> service.save(1L, dto, true)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.save(1L, dto, MitarbeiterService.Rechte.ADMIN)).isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(() -> service.delete(1L)).isInstanceOf(ResponseStatusException.class);
         assertThat(service.findById(1L)).isEmpty();
         assertThat(system.getArt()).isEqualTo(MitarbeiterArt.SYSTEM);
@@ -115,7 +115,7 @@ class MitarbeiterMenschenServiceTest {
     void menschenstammErzeugtKeineSystemeintraege() {
         var dto = dto();
         dto.setArt(MitarbeiterArt.SYSTEM);
-        assertThatThrownBy(() -> service.save(null, dto, true)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.save(null, dto, MitarbeiterService.Rechte.ADMIN)).isInstanceOf(ResponseStatusException.class);
         verifyNoInteractions(repository);
     }
 
@@ -129,6 +129,7 @@ class MitarbeiterMenschenServiceTest {
 
     private MitarbeiterErstellenDto dto() {
         var dto = new MitarbeiterErstellenDto();
+        dto.setMitLohnfeldern(true);
         dto.setVorname("Max");
         dto.setNachname("Mustermann");
         return dto;

@@ -49,7 +49,7 @@ public class ZeiterfassungZugriffInterceptor implements HandlerInterceptor {
             "/api/zeitverwaltung/feiertage/zwischen",
             "/api/abwesenheit/team");
 
-    static final String MELDUNG = "Die Zeiterfassung ist für deinen Zugang ausgeblendet. Frag im Büro nach, wenn du sie brauchst.";
+    static final String MELDUNG = "Die Zeiterfassung ist für Ihren Zugang ausgeblendet. Fragen Sie im Büro nach, wenn Sie sie brauchen.";
 
     /**
      * Über {@link ObjectProvider}, weil {@code @WebMvcTest}-Schnitte den Interceptor

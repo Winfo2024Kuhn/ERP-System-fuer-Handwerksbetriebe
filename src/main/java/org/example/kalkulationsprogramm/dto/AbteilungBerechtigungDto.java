@@ -21,6 +21,10 @@ public class AbteilungBerechtigungDto {
         private Boolean darfMonatAbschliessen;
         private Boolean darfTelefonSehen;
         private Boolean darfZeiterfassungSehen;
+        /** Reiter „Finanzen & Controlling“ sehen ({@code FinanzenSichtbarkeitService}). */
+        private Boolean darfFinanzenSehen;
+        /** Löhne & Lohnabrechnungen sehen und ändern ({@code LohnZugriff}). */
+        private Boolean darfLohnSehen;
         private Boolean darfRechnungenGenehmigen;
         private Boolean darfRechnungenSehen;
         private Boolean darfFreigabeAnnahmePushen;
@@ -47,6 +51,10 @@ public class AbteilungBerechtigungDto {
         private Boolean darfMonatAbschliessen;
         private Boolean darfTelefonSehen;
         private Boolean darfZeiterfassungSehen;
+        /** Reiter „Finanzen & Controlling“ sehen ({@code FinanzenSichtbarkeitService}). */
+        private Boolean darfFinanzenSehen;
+        /** Löhne & Lohnabrechnungen sehen und ändern ({@code LohnZugriff}). */
+        private Boolean darfLohnSehen;
         private Boolean darfRechnungenGenehmigen;
         private Boolean darfRechnungenSehen;
         private Boolean darfFreigabeAnnahmePushen;

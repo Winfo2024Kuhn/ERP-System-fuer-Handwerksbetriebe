@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
@@ -194,6 +195,7 @@ test.describe('E-Rechnung vom Lieferanten', () => {
         expect(download.suggestedFilename()).toBe('RE-2026-041.xml');
         await designPruefung(page, testInfo, 'erechnung-dialog-bearbeiten', { primaerAktion: xmlKnopf });
 
+        await stubbeFinanzenSichtbarkeit(page);
         await page.goto('/rechnungsuebersicht');
         await page.getByRole('button', { name: 'Eingangsrechnungen', exact: true }).click();
         const zeile = page.getByRole('row').filter({ hasText: 'RE-2026-041' });
@@ -268,6 +270,7 @@ test.describe('E-Rechnung vom Lieferanten', () => {
         await expect(page.getByRole('dialog', { name: 'Dokument bearbeiten' })).toHaveCount(0);
         await designPruefung(page, testInfo, 'erechnung-dokumentkette', { primaerAktion: kettenKnopf });
 
+        await stubbeFinanzenSichtbarkeit(page);
         await page.goto('/offeneposten');
         await page.getByRole('button', { name: 'Eingangsrechnungen', exact: true }).click();
         const zeile = page.getByRole('row').filter({ hasText: 'RE-2026-041' });

@@ -1,11 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ErfolgsKennzahlen } from './ErfolgsKennzahlen';
 import type { ErfolgsSumme } from './erfolgsRechnung';
 
 const admin: ErfolgsSumme = {
-    brutto: 23_800, netto: 20_000, mwst: 3_800, einkauf: 6_000, loehne: 4_000, ausgaben: 10_000, gewinn: 10_000,
+    brutto: 23_800, netto: 20_000, mwst: 3_800, einkauf: 6_000, loehne: 4_000, festeKosten: 1_000, ausgaben: 11_000, gewinn: 9_000,
 };
 
 const karte = (name: string) => screen.getByRole('group', { name });
@@ -14,17 +14,18 @@ describe('ErfolgsKennzahlen', () => {
     it('zeigt alle Karten mit echtem Geld', () => {
         render(<ErfolgsKennzahlen erfolg={admin} laedt={false} />);
 
-        expect(karte('Gewinn')).toHaveTextContent('10.000,00 €');
+        expect(karte('Gewinn')).toHaveTextContent('9.000,00 €');
         expect(karte('Brutto')).toHaveTextContent('23.800,00 €');
         expect(karte('Netto')).toHaveTextContent('20.000,00 €');
         expect(karte('MwSt')).toHaveTextContent('3.800,00 €');
         expect(karte('Einkauf')).toHaveTextContent('6.000,00 €');
         expect(karte('Einkauf')).toHaveTextContent('Bezahlte Eingangsrechnungen');
         expect(karte('Löhne')).toHaveTextContent('Laut Lohnabrechnung');
-        expect(karte('Ausgaben')).toHaveTextContent('Einkauf und Löhne');
+        expect(karte('Ausgaben')).toHaveTextContent('Einkauf, Löhne und feste Kosten');
+        expect(karte('Feste Kosten')).toHaveTextContent(/1\.000,00\s€.*Miete, Versicherung & Co\./);
         expect(karte('Löhne')).toHaveTextContent('4.000,00 €');
-        expect(karte('Ausgaben')).toHaveTextContent('10.000,00 €');
-        expect(screen.queryByText(/Material|Arbeit|Kosten/)).toBeNull();
+        expect(karte('Ausgaben')).toHaveTextContent('11.000,00 €');
+        expect(screen.queryByText(/Material|Arbeit|Gemeinkosten/)).toBeNull();
         expect(screen.queryByRole('status')).toBeNull();
     });
 
@@ -32,19 +33,19 @@ describe('ErfolgsKennzahlen', () => {
         render(<ErfolgsKennzahlen erfolg={admin} laedt={false} />);
 
         await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: So wird der Gewinn gerechnet' }));
-        expect(await screen.findByText(/werden die bezahlten Eingangsrechnungen und die gezahlten Löhne abgezogen/)).toBeVisible();
+        expect(await screen.findByText(/werden die bezahlten Eingangsrechnungen, die gezahlten Löhne und die festen Kosten abgezogen/)).toBeVisible();
         expect(await screen.findByText(/Ihre eigenen Stunden und die Stundensätze aus der Kalkulation werden hier nicht abgezogen\. Ausgaben, die nur im Kassenbuch stehen, sind noch nicht enthalten\./)).toBeVisible();
         await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Woher kommen die Löhne?' }));
         expect(await screen.findByText(/nach den hinterlegten Sätzen dazugerechnet, nicht aus der Abrechnung abgelesen/)).toBeVisible();
         expect(screen.getByText(/Für Jahre mit eingetragenem BG-Bescheid zählt genau der Beitrag laut Bescheid, verteilt nach den Löhnen der Monate\. Für die anderen Jahre gilt der Satz für die Kalkulation/)).toBeVisible();
-        expect(screen.getByText(/zusätzlich als Eingangsrechnung, zählen diese Beträge doppelt/)).toBeVisible();
+        expect(screen.getByText(/Erfassen Sie Bescheide der Berufsgenossenschaft oder der Krankenkasse zusätzlich als Eingangsrechnung, zählen diese Beträge doppelt/)).toBeVisible();
     });
 
     it('zeigt ohne Lohnrecht statt Lohn, Ausgaben und Gewinn einen neutralen Hinweis', () => {
         render(<ErfolgsKennzahlen erfolg={{ ...admin, loehne: null, ausgaben: null, gewinn: null }} laedt={false} />);
 
         for (const name of ['Gewinn', 'Löhne', 'Ausgaben']) {
-            expect(karte(name)).toHaveTextContent('Nur für Admins und Geschäftsführer sichtbar');
+            expect(karte(name)).toHaveTextContent('Nur mit Recht auf Löhne sichtbar');
             expect(karte(name)).not.toHaveTextContent('€');
         }
         expect(karte('Einkauf')).toHaveTextContent('6.000,00 €');
@@ -62,5 +63,42 @@ describe('ErfolgsKennzahlen', () => {
 
         expect(karte('Brutto')).toHaveTextContent('–');
         expect(karte('Gewinn')).toHaveTextContent('–');
+    });
+
+    it('öffnet über die Kachel „Feste Kosten“ den Dialog und erklärt sie', async () => {
+        const onFesteKosten = vi.fn();
+        render(<ErfolgsKennzahlen erfolg={admin} laedt={false} onFesteKosten={onFesteKosten} />);
+
+        // Der sichtbare Betrag ist der Name des Knopfs, was er tut, steht in der Beschreibung.
+        const knopf = within(karte('Feste Kosten')).getByRole('button', { description: 'Feste Kosten eintragen' });
+        expect(knopf).toHaveAccessibleName(/€/);
+        expect(knopf).not.toHaveAccessibleName(/eintragen/);
+        await userEvent.click(knopf);
+        expect(onFesteKosten).toHaveBeenCalledTimes(1);
+
+        await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Feste Kosten' }));
+        expect(await screen.findByText(/Jährliche Beträge verteilt das Programm gleichmäßig auf 12 Monate, vierteljährliche auf 3 Monate\./)).toBeVisible();
+        expect(screen.getByText(/Bereits eingetragene Rechnungen ändern sich nicht\./)).toBeVisible();
+    });
+
+    it('warnt unter den Kacheln und an der Gewinn-Kachel, solange keine festen Kosten eingetragen sind', async () => {
+        const onFesteKosten = vi.fn();
+        const { rerender } = render(<ErfolgsKennzahlen erfolg={admin} laedt={false} onFesteKosten={onFesteKosten} festeKostenFehlen />);
+
+        const hinweis = screen.getByRole('status');
+        expect(hinweis).toHaveTextContent('Feste Kosten fehlen noch. Der Gewinn ist dadurch zu hoch.');
+        expect(karte('Gewinn')).toHaveAccessibleDescription('Feste Kosten fehlen noch. Der Gewinn ist dadurch zu hoch.');
+        await userEvent.click(within(hinweis).getByRole('button', { name: 'Jetzt eintragen' }));
+        expect(onFesteKosten).toHaveBeenCalledTimes(1);
+
+        rerender(<ErfolgsKennzahlen erfolg={admin} laedt={false} onFesteKosten={onFesteKosten} festeKostenFehlen={false} />);
+        expect(screen.queryByRole('status')).toBeNull();
+        expect(karte('Gewinn')).not.toHaveAccessibleDescription();
+    });
+
+    it('zeigt ohne Finanzen-Recht bei den festen Kosten einen Hinweis', () => {
+        render(<ErfolgsKennzahlen erfolg={{ ...admin, festeKosten: null }} laedt={false} />);
+
+        expect(karte('Feste Kosten')).toHaveTextContent('Nicht sichtbar');
     });
 });

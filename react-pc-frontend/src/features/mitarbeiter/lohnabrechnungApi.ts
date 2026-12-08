@@ -87,7 +87,7 @@ export async function nimmKeinLohnZurueck(m: LohnMonat): Promise<void> {
         'Der Vermerk „Kein Lohn“ konnte nicht zurückgenommen werden.');
 }
 
-/** Darf der angemeldete Benutzer Löhne sehen (Admin oder Geschäftsführer)? */
+/** Darf der angemeldete Benutzer Löhne sehen (Admin, Geschäftsführer oder Abteilung mit Lohn-Recht)? */
 export async function ladeDarfLohnSehen(signal?: AbortSignal): Promise<boolean> {
     const antwort = await apiJson<{ darfLohnSehen?: unknown }>(`${BASIS}/berechtigung`, { signal },
         'Das Recht für Lohndaten konnte nicht geprüft werden.');

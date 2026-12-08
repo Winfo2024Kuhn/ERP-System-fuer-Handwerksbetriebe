@@ -11,7 +11,8 @@ import {
 import { useAuth } from '../../auth/AuthContext';
 import { useTelefonBerechtigung } from '../../features/telefon/useTelefonBerechtigung';
 import { useZeiterfassungSichtbarkeit } from '../../features/zeiterfassung/useZeiterfassungSichtbarkeit';
-import { istZeiterfassungPfad } from './navigation';
+import { useFinanzenSichtbarkeit } from '../../features/finanzen/useFinanzenSichtbarkeit';
+import { istFinanzenPfad, istZeiterfassungPfad } from './navigation';
 
 interface NavItem {
     name: string;
@@ -96,12 +97,14 @@ interface Rechte {
     isAdmin: boolean;
     darfTelefon: boolean;
     darfZeiterfassung: boolean;
+    darfFinanzen: boolean;
 }
 
-function istSichtbar(href: string, { isAdmin, darfTelefon, darfZeiterfassung }: Rechte): boolean {
+function istSichtbar(href: string, { isAdmin, darfTelefon, darfZeiterfassung, darfFinanzen }: Rechte): boolean {
     return (isAdmin || !ADMIN_ONLY_PATHS.has(href))
         && (darfTelefon || !TELEFON_PATHS.has(href))
-        && (darfZeiterfassung || !istZeiterfassungPfad(href));
+        && (darfZeiterfassung || !istZeiterfassungPfad(href))
+        && (darfFinanzen || !istFinanzenPfad(href));
 }
 
 export function MobileBottomNav() {
@@ -110,7 +113,11 @@ export function MobileBottomNav() {
     const darfTelefon = useTelefonBerechtigung() === true;
     // Während der Prüfung (null) bleibt die Zeiterfassung verborgen – wie im Menü am PC.
     const darfZeiterfassung = useZeiterfassungSichtbarkeit() === true;
-    const rechte = useMemo<Rechte>(() => ({ isAdmin, darfTelefon, darfZeiterfassung }), [isAdmin, darfTelefon, darfZeiterfassung]);
+    const darfFinanzen = useFinanzenSichtbarkeit() === true;
+    const rechte = useMemo<Rechte>(
+        () => ({ isAdmin, darfTelefon, darfZeiterfassung, darfFinanzen }),
+        [isAdmin, darfTelefon, darfZeiterfassung, darfFinanzen],
+    );
     const sichtbareTabs = useMemo(() => PRIMARY_TABS.filter(tab => istSichtbar(tab.href, rechte)), [rechte]);
     const [showMoreSheet, setShowMoreSheet] = useState(false);
     const [activeSubmenu, setActiveSubmenu] = useState<string | null>(null);

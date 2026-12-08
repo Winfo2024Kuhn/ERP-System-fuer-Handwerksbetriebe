@@ -38,6 +38,16 @@ public interface BwaUploadRepository extends JpaRepository<BwaUpload, Long> {
             + "ORDER BY b.id DESC")
     List<BwaUpload> findZaehlendeMitZeilen(@Param("jahr") Integer jahr);
 
+    /**
+     * Neueste Auswertung eines Jahres mit gelesenem Ergebnis vor Steuern: höchster Monat
+     * (Jahreswerte ohne Monat zählen als Dezember), dann die neueste. Aufruf mit {@code PageRequest.of(0, 1)}.
+     */
+    @Query("SELECT b FROM BwaUpload b WHERE b.jahr = :jahr "
+            + "AND b.dokumentArt = org.example.kalkulationsprogramm.domain.BwaDokumentArt.AUSWERTUNG "
+            + "AND b.ergebnisVorSteuernKumuliert IS NOT NULL "
+            + "ORDER BY COALESCE(b.monat, 12) DESC, b.id DESC")
+    List<BwaUpload> findNeuesteAuswertungMitErgebnis(@Param("jahr") Integer jahr, Pageable seite);
+
     boolean existsByJahrAndMonatAndDokumentArt(Integer jahr, Integer monat, BwaDokumentArt dokumentArt);
 
     boolean existsByJahrAndMonatIsNullAndDokumentArt(Integer jahr, BwaDokumentArt dokumentArt);
@@ -48,8 +58,15 @@ public interface BwaUploadRepository extends JpaRepository<BwaUpload, Long> {
 
     boolean existsBySourceEmailIdAndOriginalDateiname(Long emailId, String originalDateiname);
 
-    /** Altbestand: noch nie gelesene BWAs mit Datei (Nachlauf beim Start, nur lokal). */
-    @Query("SELECT b.id FROM BwaUpload b WHERE b.leseQuelle IS NULL AND b.analyseDatum IS NULL "
-            + "AND b.herkunft <> org.example.kalkulationsprogramm.domain.BwaHerkunft.HAND ORDER BY b.id ASC")
+    /**
+     * Altbestand: noch nie gelesene BWAs mit Datei (Nachlauf beim Start, nur lokal). Auswertungen
+     * gehören auch dazu, wenn sie schon gelesen sind, aber {@code analyseDatum} zurückgesetzt wurde
+     * (V462: Ergebnis vor Steuern einmal nachlesen).
+     */
+    @Query("SELECT b.id FROM BwaUpload b WHERE b.analyseDatum IS NULL "
+            + "AND b.herkunft <> org.example.kalkulationsprogramm.domain.BwaHerkunft.HAND "
+            + "AND (b.leseQuelle IS NULL "
+            + "OR b.dokumentArt = org.example.kalkulationsprogramm.domain.BwaDokumentArt.AUSWERTUNG) "
+            + "ORDER BY b.id ASC")
     List<Long> findIdsZumNachlesen(Pageable seite);
 }

@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.service.verrechnungslohn;
 import org.example.kalkulationsprogramm.domain.BwaKostengruppe;
 import org.example.kalkulationsprogramm.domain.BwaLeseQuelle;
 import org.example.kalkulationsprogramm.dto.Verrechnungslohn.VerrechnungslohnErgebnisDto;
+import org.example.kalkulationsprogramm.service.festekosten.FesteKostenJeMonat;
 import org.example.kalkulationsprogramm.dto.Verrechnungslohn.VerrechnungslohnErgebnisDto.GemeinkostenQuelle;
 import org.example.kalkulationsprogramm.dto.Verrechnungslohn.VerrechnungslohnErgebnisDto.GemeinkostenZeile;
 import org.example.kalkulationsprogramm.dto.Verrechnungslohn.VerrechnungslohnErgebnisDto.ZeilenQuelle;
@@ -26,12 +27,14 @@ class GemeinkostenZusammenstellungTest {
     private BwaGemeinkostenQuelle bwaQuelle;
     private VerrechnungslohnGemeinkostenBlock belegBlock;
     private GemeinkostenZusammenstellung zusammenstellung;
+    private FesteKostenJeMonat festeKosten;
 
     @BeforeEach
     void setUp() {
         bwaQuelle = mock(BwaGemeinkostenQuelle.class);
         belegBlock = mock(VerrechnungslohnGemeinkostenBlock.class);
-        zusammenstellung = new GemeinkostenZusammenstellung(bwaQuelle, belegBlock);
+        festeKosten = mock(FesteKostenJeMonat.class);
+        zusammenstellung = new GemeinkostenZusammenstellung(bwaQuelle, belegBlock, festeKosten);
         when(belegBlock.berechne(2026)).thenReturn(new VerrechnungslohnGemeinkostenBlock.Ergebnis(List.of(
                 new Posten(4L, "Fuhrpark", new BigDecimal("3000.00"), true),
                 new Posten(5L, "Versicherungen & Beiträge", BigDecimal.ZERO.setScale(2), false)),
@@ -193,5 +196,46 @@ class GemeinkostenZusammenstellungTest {
         zusammenstellung.fuelle(dto, 2026, Map.of());
 
         assertThat(dto.isAbschreibungFehlt()).isFalse();
+    }
+
+    @Test
+    void festeKostenFuellenNurGruppenOhneBwaWertUndOhneEigenenWert() {
+        when(bwaQuelle.fuerJahr(2026)).thenReturn(Optional.of(jahreswert(7L, 11, 11,
+                Map.of(BwaKostengruppe.VERSICHERUNG_BEITRAG, new BigDecimal("4200.00")))));
+        when(festeKosten.jahressummeJeGruppe(2026)).thenReturn(Map.of(
+                BwaKostengruppe.RAUM, new BigDecimal("12000.00"),
+                BwaKostengruppe.VERSICHERUNG_BEITRAG, new BigDecimal("999.00"),
+                BwaKostengruppe.ZINSEN_BANK, new BigDecimal("240.00")));
+        VerrechnungslohnErgebnisDto dto = new VerrechnungslohnErgebnisDto();
+
+        zusammenstellung.fuelle(dto, 2026, Map.of("BWA:ZINSEN_BANK", new BigDecimal("300.00")));
+
+        GemeinkostenZeile raum = zeile(dto, "BWA:RAUM");
+        assertThat(raum.getQuelle()).isEqualTo(ZeilenQuelle.FESTE_KOSTEN);
+        assertThat(raum.getBetrag()).isEqualByComparingTo("12000.00");
+        assertThat(raum.isFehltVermutlich()).isFalse();
+        GemeinkostenZeile versicherung = zeile(dto, "BWA:VERSICHERUNG_BEITRAG");
+        assertThat(versicherung.getQuelle()).isEqualTo(ZeilenQuelle.BWA);
+        assertThat(versicherung.getBetrag()).isEqualByComparingTo("4200.00");
+        GemeinkostenZeile bank = zeile(dto, "BWA:ZINSEN_BANK");
+        assertThat(bank.getQuelle()).isEqualTo(ZeilenQuelle.EIGEN);
+        assertThat(bank.getBetrag()).isEqualByComparingTo("300.00");
+        assertThat(dto.getGemeinkostenGesamt()).isEqualByComparingTo("16500.00");
+    }
+
+    @Test
+    void ohneBwaKommenFesteKostenAlsEigeneZeilenZuDenBelegen() {
+        when(bwaQuelle.fuerJahr(2026)).thenReturn(Optional.empty());
+        when(festeKosten.jahressummeJeGruppe(2026)).thenReturn(Map.of(BwaKostengruppe.RAUM, new BigDecimal("12000.00")));
+        VerrechnungslohnErgebnisDto dto = new VerrechnungslohnErgebnisDto();
+
+        zusammenstellung.fuelle(dto, 2026, Map.of());
+
+        assertThat(dto.getGemeinkostenQuelle()).isEqualTo(GemeinkostenQuelle.BELEGE);
+        GemeinkostenZeile raum = zeile(dto, "BWA:RAUM");
+        assertThat(raum.getQuelle()).isEqualTo(ZeilenQuelle.FESTE_KOSTEN);
+        assertThat(raum.getBezeichnung()).isEqualTo("Miete, Strom & Werkstatt");
+        assertThat(dto.getGemeinkostenZeilen()).hasSize(3);
+        assertThat(dto.getGemeinkostenGesamt()).isEqualByComparingTo("15000.00");
     }
 }

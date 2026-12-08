@@ -178,7 +178,7 @@ Ganzer Pfad nur für Admins.
 
 **Basis-URL:** `/api/abteilungen`
 
-Rechte je Abteilung (welche Dokumenttypen sie sehen, ob sie Rechnungen genehmigen darf usw.).
+Rechte je Abteilung (welche Dokumenttypen sie sehen, ob sie Rechnungen genehmigen darf usw.). Seit V462 zusätzlich `darfFinanzenSehen` (Bereich „Finanzen & Controlling“) und `darfLohnSehen` (Löhne, Lohnabrechnungen und Lohnfelder der Mitarbeiter, siehe `LohnZugriff`).
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
@@ -288,7 +288,7 @@ Den früheren `AngebotController` unter `/api/angebote` gibt es nicht mehr; Ange
 | `GET` | `/{projektID}/eingangsrechnungen` | Zugeordnete Lieferanten-Rechnungen (Nachkalkulation „Materialkosten“) |
 | `GET` | `/{projektID}/email-dokumente` | Versendbare Dokumente für den Mail-Dialog |
 | `GET` | `/offene-posten` | Offene Geschäftsdokumente aller Projekte |
-| `GET` | `/umsatz/statistiken` | Erfolgsanalyse für Jahr/Monat (`jahr`, optional `monat`). `monatsUmsaetze[]`: `diesesJahr`/`letztesJahr` (Umsatz brutto), `lieferantenkosten`/`…Vorjahr` (bezahlte Eingangsrechnungen netto, je einmal), `lohnkosten`/`lohnkostenVorjahr` (Brutto laut Lohnabrechnungen + AG-Anteil SV + BG). `fehlendeLohnabrechnungen[]` = `{mitarbeiterId, mitarbeiterName, jahr, monat}`, sortiert nach Monat, dann Name; nur das angefragte Jahr, mit `monat` nur Januar bis dahin. Fehlt = Monat vorbei, Mitarbeiter aktiv, Mensch, nicht „Geschäftsführer sozialversicherungsfrei“, mit Haken „Geschäftsführer“ nur bei „Geschäftsführer sozialversicherungspflichtig“ (Inhaber zählt nicht), zu Monatsende eingetreten, keine Abrechnung mit Bruttolohn, kein Vermerk „Kein Lohn“. `keineLohnabrechnungenImJahr` = vergangenes Jahr ohne eine einzige Abrechnung mit Bruttolohn (Liste dann leer). Ohne Lohnrecht (nur Admin und Geschäftsführung, `LohnZugriff`) sind `lohnkosten*`, `fehlendeLohnabrechnungen` und `keineLohnabrechnungenImJahr` `null`. `topKunden[].ergebnisNachkalkulation` = Netto − Stunden × Satz − Material (kalkulatorisch) |
+| `GET` | `/umsatz/statistiken` | Erfolgsanalyse für Jahr/Monat (`jahr`, optional `monat`). `monatsUmsaetze[]`: `diesesJahr`/`letztesJahr` (Umsatz brutto), `lieferantenkosten`/`…Vorjahr` (bezahlte Eingangsrechnungen netto, je einmal), `lohnkosten`/`lohnkostenVorjahr` (Brutto laut Lohnabrechnungen + AG-Anteil SV + BG). `fehlendeLohnabrechnungen[]` = `{mitarbeiterId, mitarbeiterName, jahr, monat}`, sortiert nach Monat, dann Name; nur das angefragte Jahr, mit `monat` nur Januar bis dahin. Fehlt = Monat vorbei, Mitarbeiter aktiv, Mensch, nicht „Geschäftsführer sozialversicherungsfrei“, mit Haken „Geschäftsführer“ nur bei „Geschäftsführer sozialversicherungspflichtig“ (Inhaber zählt nicht), zu Monatsende eingetreten, keine Abrechnung mit Bruttolohn, kein Vermerk „Kein Lohn“. `keineLohnabrechnungenImJahr` = vergangenes Jahr ohne eine einzige Abrechnung mit Bruttolohn (Liste dann leer). Ohne Lohnrecht (Admin, Geschäftsführung oder Abteilung mit „Löhne sehen“, `LohnZugriff`) sind `lohnkosten*`, `fehlendeLohnabrechnungen` und `keineLohnabrechnungenImJahr` `null`. Nur mit Finanzen-Recht: `monatsUmsaetze[].festeKosten`/`festeKostenVorjahr` (feste Kosten gleichmäßig je Monat), `offeneKundenrechnungen {anzahl, summeBrutto}` und `bwaAbgleich {jahr, bisMonat, ergebnisVorSteuern} \| null`, sonst `null` – Details in `docs/erfolgsanalyse-finanzen-api.md`. `topKunden[].ergebnisNachkalkulation` = Netto − Stunden × Satz − Material (kalkulatorisch) |
 | `GET` | `/umsatz/lieferantenkosten-jahresuebersicht` | Lieferantenkosten je Jahr (Erfolgsanalyse) |
 | `GET` | `/umsatz/lieferanten-performance` | Lieferanten-Auswertung (optional Jahr/Monat) |
 | `PATCH` | `/dokumente/{dokumentID}/bezahlt` | Geschäftsdokument als bezahlt/unbezahlt markieren |
@@ -516,6 +516,25 @@ Was jemand sieht, regeln die Abteilungsrechte `darfRechnungenSehen` und `darfRec
 | `PATCH` | `/eingang/{id}/genehmigen` | Eingangsrechnung genehmigen (nur mit `darfRechnungenGenehmigen`) |
 | `POST` | `/ausgang/analyze` | Ausgangsrechnung per KI auslesen (nur Vorschau; derzeit ohne Oberfläche) |
 | `POST` | `/ausgang/import` | Ausgangsrechnung als offenen Posten zu einem Projekt anlegen (derzeit ohne Oberfläche) |
+
+### FinanzenSichtbarkeitController
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/api/finanzen/sichtbarkeit` | `{darfFinanzenSehen}` für den Angemeldeten (nie 403). Alle Pfade der Finanzen-Seiten sperrt `FinanzenZugriffInterceptor` ohne dieses Recht mit 403 – Liste in `docs/erfolgsanalyse-finanzen-api.md` |
+
+### FesteKostenController
+
+**Basis-URL:** `/api/feste-kosten` – nur mit Finanzen-Recht, sonst 403. Details: `docs/erfolgsanalyse-finanzen-api.md`.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/` | `Seite<FesteKostenDto>` (`seite`, `groesse` Standard 50, max 100); laufende zuerst, dann nach Bezeichnung |
+| `GET` | `/summe` | `{jeMonatAktuell}` – Summe der Monatsbeträge im aktuellen Monat |
+| `GET` | `/vorschlaege` | Vorschläge aus der neuesten Summen- und Saldenliste (`{quelle, vorschlaege[]}`), speichert nichts |
+| `POST` | `/` | Anlegen → 201 |
+| `PUT` | `/{id}` | Ändern mit `version` → 200; 404 unbekannt; 409 Versionskonflikt |
+| `DELETE` | `/{id}` | Löschen → 204; 404 unbekannt |
 
 ---
 
@@ -1440,7 +1459,7 @@ Antwort von `/steuerberater`: `{ jahr, monat, stundenart, zeilen[], alleFestgesc
 **Basis-URL:** `/api/mitarbeiter`
 
 Den App-Anmeldecode eines Mitarbeiters sehen und erneuern nur Admins und der Mitarbeiter selbst (`/{id}/anmelde-code`, `/{id}/qr-code`). Im `MitarbeiterDto` steht er nie, nur `hatAnmeldeCode` (`true`, wenn ein gültiger Code existiert). Gespeichert ist er nur als Hash plus verschlüsselte Fassung (siehe `docs/MOBILE_TOKEN_SECURITY.md`, „Anmelde-Code“).
-Lohnbeträge (`stundenlohn`, `festerMonatslohn`, `monatslohnAktuell`, `kalkulatorischerLohnMonat`, `geldwertVorteilMonat`, `produktiveStundenProWoche`) sind nur für Admins gefüllt (sonst `null`, auch im Handy-Profil `/api/zeiterfassung/mein/profil`); speichert ein Nicht-Admin, bleiben alle Lohnfelder (dazu Lohnart, „keine verkaufbaren Stunden“ und das Geschäftsführer-Kennzeichen) unverändert, und der Stundenlohn-Verlauf ist nur für Admins erreichbar (sonst 403). `produktiveStundenProWoche` (0–80, nur bei Geschäftsführern, sonst `null`; 400 „Die Stunden pro Woche müssen zwischen 0 und 80 liegen.“) siehe `docs/stundensatz-rechner-api.md`, Fachregel 11.
+Lohnbeträge (`stundenlohn`, `festerMonatslohn`, `monatslohnAktuell`, `kalkulatorischerLohnMonat`, `geldwertVorteilMonat`, `produktiveStundenProWoche`) sind nur mit Lohnrecht gefüllt (`LohnZugriff`: Admin, Geschäftsführung, Abteilung mit „Löhne sehen“; sonst `null`, im Handy-Profil `/api/zeiterfassung/mein/profil` immer `null`). Gespeichert werden Lohnfelder (dazu Lohnart und „keine verkaufbaren Stunden“) nur mit Lohnrecht **und** `mitLohnfeldern: true` im Request – sonst bleiben sie unverändert. Geschäftsführer-Kennzeichen und `abteilungIds` ändern nur Admins; bei allen anderen bleiben sie unverändert (bei Neuanlage: kein Geschäftsführer, keine Abteilung), ohne Fehlermeldung. Der Stundenlohn-Verlauf ist nur mit Lohnrecht erreichbar (sonst 403). `produktiveStundenProWoche` (0–80, nur bei Geschäftsführern, sonst `null`; 400 „Die Stunden pro Woche müssen zwischen 0 und 80 liegen.“) siehe `docs/stundensatz-rechner-api.md`, Fachregel 11.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|

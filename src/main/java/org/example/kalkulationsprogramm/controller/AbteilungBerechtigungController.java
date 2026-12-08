@@ -77,6 +77,8 @@ public class AbteilungBerechtigungController {
             .darfMonatAbschliessen(Boolean.TRUE.equals(abteilung.getDarfMonatAbschliessen()))
             .darfTelefonSehen(Boolean.TRUE.equals(abteilung.getDarfTelefonSehen()))
             .darfZeiterfassungSehen(Boolean.TRUE.equals(abteilung.getDarfZeiterfassungSehen()))
+            .darfFinanzenSehen(Boolean.TRUE.equals(abteilung.getDarfFinanzenSehen()))
+            .darfLohnSehen(Boolean.TRUE.equals(abteilung.getDarfLohnSehen()))
             .berechtigungen(typBerechtigungen)
             .darfRechnungenGenehmigen(Boolean.TRUE.equals(abteilung.getDarfRechnungenGenehmigen()))
             .darfRechnungenSehen(Boolean.TRUE.equals(abteilung.getDarfRechnungenSehen()))
@@ -149,6 +151,12 @@ public class AbteilungBerechtigungController {
         }
         if (request.getDarfZeiterfassungSehen() != null) {
             abteilung.setDarfZeiterfassungSehen(request.getDarfZeiterfassungSehen());
+        }
+        if (request.getDarfFinanzenSehen() != null) {
+            abteilung.setDarfFinanzenSehen(request.getDarfFinanzenSehen());
+        }
+        if (request.getDarfLohnSehen() != null) {
+            abteilung.setDarfLohnSehen(request.getDarfLohnSehen());
         }
         if (request.getDarfAufschlaegeAendern() != null) {
             abteilung.setDarfAufschlaegeAendern(request.getDarfAufschlaegeAendern());

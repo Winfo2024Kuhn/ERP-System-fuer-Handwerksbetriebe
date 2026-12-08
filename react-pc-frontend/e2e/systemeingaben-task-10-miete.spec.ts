@@ -1,4 +1,5 @@
 import { test, expect } from './hilfen/test';
+import { stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 test('Miete: eigene Dialoge, Kommazahlen und optionale Verbrauchsberechnung', async ({ page }, info) => {
@@ -21,6 +22,7 @@ test('Miete: eigene Dialoge, Kommazahlen und optionale Verbrauchsberechnung', as
         }
         await route.fulfill({ json: data });
     });
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/miete');
     await page.getByRole('button', { name: 'Neues Objekt', exact: true }).click();
     await page.getByRole('button', { name: 'Anlegen', exact: true }).click();

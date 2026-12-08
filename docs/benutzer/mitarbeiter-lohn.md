@@ -8,7 +8,7 @@ Der Lohn einer Person wird an genau einer Stelle eingestellt: beim Mitarbeiter u
 
 Seite, Suche und Filter stehen in der Adresse, ein Lesezeichen oder der Zurück-Knopf führt also genau dorthin.
 
-**Wer sieht den Lohn?** Lohnbeträge und den Stundenlohn-Verlauf sieht und ändert nur ein Admin, ebenso die Lohn-Stammdaten unter Firma. Andere Benutzer sehen die Mitarbeiter ohne Beträge; speichern sie einen Mitarbeiter, bleibt der Lohn so, wie der Admin ihn eingetragen hat. Die Lohnabrechnungen eines Mitarbeiters (Reiter „Lohnabrechnungen“) und die Löhne in der Erfolgsanalyse sehen Admins und Geschäftsführer.
+**Wer sieht den Lohn?** Für alle Lohndaten gilt eine Regel: Admins, Geschäftsführer und Mitarbeiter einer Abteilung mit dem Häkchen „Löhne & Lohnabrechnungen sehen“ (Einstellungen → Abteilungen & Rechte, Standard aus). Sie sehen und ändern Lohnbeträge und den Stundenlohn-Verlauf und sehen die Lohnabrechnungen eines Mitarbeiters (Reiter „Lohnabrechnungen“) und die Löhne in der Erfolgsanalyse. Andere Benutzer sehen die Mitarbeiter ohne Beträge; speichern sie einen Mitarbeiter, bleibt der Lohn unverändert. Die Lohn-Stammdaten unter Firma (Krankenkassen, SV-Sätze, Gewerke, Minijob-Grenzen), den Haken „Geschäftsführer“ und die Abteilungen eines Mitarbeiters ändern nur Admins. Alle anderen sehen beides im Fenster „Bearbeiten“ nur gesperrt; beim Darüberfahren steht „Nur Administratoren können das ändern.“ Solange das Programm beim Öffnen noch prüft, ob jemand Löhne sehen darf, ist „Speichern“ kurz gesperrt. Die Handy-App zeigt nie Lohnbeträge.
 
 ## Lohnabrechnung von Hand nachtragen
 

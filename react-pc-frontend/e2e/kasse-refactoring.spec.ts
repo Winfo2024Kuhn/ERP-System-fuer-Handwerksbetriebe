@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { listenSeite } from './hilfen/api';
+import { listenSeite, stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 
@@ -166,6 +166,7 @@ async function stub(page: Page) {
 
 test('Belege & Kasse: vier Tabs, Journal, Pruefen-Dialog und Shortcuts bleiben bedienbar', async ({ page }, info) => {
     await stub(page);
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/belege-kasse');
 
     // PageLayout stellt den Titel per CSS (uppercase) dar -- Chromium

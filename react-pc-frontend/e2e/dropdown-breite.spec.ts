@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { listenSeite } from './hilfen/api';
+import { listenSeite, stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 import { spacelosesWort } from './hilfen/testdaten';
@@ -86,6 +86,7 @@ async function stub(page: Page, sachkonten: typeof SACHKONTEN) {
 /** Oeffnet den Beleg und liefert den (noch nicht geklickten) Konto-Ausloeser. */
 async function oeffneBelegUndFindeKontoAusloeser(page: Page, sachkonten: typeof SACHKONTEN) {
     await stub(page, sachkonten);
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/belege-kasse');
     await page.getByText(BELEG.belegNummer, { exact: true }).click();
     // Der Select zeigt hier die erste Option ("– kein Konto –") statt des

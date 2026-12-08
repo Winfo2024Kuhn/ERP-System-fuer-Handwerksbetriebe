@@ -5,6 +5,7 @@ import { KiHilfeChat } from '../KiHilfeChat';
 import { AnrufFensterHost } from '../../features/telefon/AnrufFensterHost';
 import { useBerechtigungenJeBenutzer } from '../../hooks/useBerechtigungenJeBenutzer';
 import { ZeiterfassungSchutz } from '../../features/zeiterfassung/ZeiterfassungSchutz';
+import { FinanzenSchutz } from '../../features/finanzen/FinanzenSchutz';
 import { useKiFunktionAktiv } from '../../features/ki/useKiAktiv';
 
 export function MainLayout() {
@@ -32,7 +33,9 @@ export function MainLayout() {
         ? "flex-1 min-h-0 w-full overflow-hidden relative"
         : "flex-1 w-full px-4 md:px-8 pt-4 md:pt-8 pb-20 md:pb-8 overflow-y-auto overflow-x-auto relative"}>
         <ZeiterfassungSchutz>
-          <Outlet />
+          <FinanzenSchutz>
+            <Outlet />
+          </FinanzenSchutz>
         </ZeiterfassungSchutz>
       </main>
 

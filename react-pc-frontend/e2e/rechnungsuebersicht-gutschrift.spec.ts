@@ -1,4 +1,5 @@
 import { test, expect } from './hilfen/test';
+import { stubbeFinanzenSichtbarkeit } from './hilfen/api';
 
 // Die Backend-Tests sichern die Normalisierung vor dem Speichern ab.
 // Hier wird geprüft, wie die gespeicherten Werte im Benutzerablauf wirken.
@@ -19,6 +20,7 @@ test('Lieferantengutschrift zeigt negatives Netto und Brutto und mindert die Ges
         return json([]);
     });
 
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/rechnungsuebersicht');
     await page.getByRole('button', { name: 'Eingangsrechnungen', exact: true }).click();
     const gutschrift = page.getByRole('row').filter({ hasText: 'GS-2026-001' });

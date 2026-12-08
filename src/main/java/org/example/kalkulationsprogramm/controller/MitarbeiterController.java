@@ -11,6 +11,7 @@ import org.example.kalkulationsprogramm.domain.FrontendUserRole;
 import org.example.kalkulationsprogramm.service.MitarbeiterFilter;
 import org.example.kalkulationsprogramm.service.MitarbeiterSeiten;
 import org.example.kalkulationsprogramm.service.MitarbeiterService;
+import org.example.kalkulationsprogramm.service.lohn.LohnZugriff;
 import org.example.kalkulationsprogramm.service.lohn.MitarbeiterLohnfelder;
 import org.springframework.security.core.Authentication;
 import org.springframework.http.MediaType;
@@ -27,6 +28,7 @@ public class MitarbeiterController {
 
     private final MitarbeiterService service;
     private final MitarbeiterSeiten mitarbeiterSeiten;
+    private final LohnZugriff lohnZugriff;
 
     /** Alle Mitarbeiter auf einmal – für Auswahllisten. Die Seite „Mitarbeiter“ nutzt {@code /seite}. */
     @GetMapping
@@ -69,30 +71,37 @@ public class MitarbeiterController {
     @PostMapping
     public ResponseEntity<MitarbeiterDto> create(@RequestBody MitarbeiterErstellenDto dto, Authentication authentication) {
         Zugang zugang = zugang(authentication);
-        return ResponseEntity.ok(zugang.verbergeFremdes(service.save(null, dto, zugang.admin())));
+        return ResponseEntity.ok(zugang.verbergeFremdes(service.save(null, dto, zugang.speicherRechte())));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<MitarbeiterDto> update(@PathVariable Long id, @RequestBody MitarbeiterErstellenDto dto,
             Authentication authentication) {
         Zugang zugang = zugang(authentication);
-        return ResponseEntity.ok(zugang.verbergeFremdes(service.save(id, dto, zugang.admin())));
+        return ResponseEntity.ok(zugang.verbergeFremdes(service.save(id, dto, zugang.speicherRechte())));
     }
 
     /**
-     * Lohnbeträge sehen nur Admins ({@link MitarbeiterLohnfelder}); ohne Admin-Recht bleiben sie beim
-     * Speichern unverändert. Den Anmelde-Code enthält das DTO nie (nur {@code hatAnmeldeCode}); anzeigen und
-     * erneuern läuft über {@link MitarbeiterAnmeldeCodeController}.
+     * Lohnbeträge ({@link MitarbeiterLohnfelder}) sieht und ändert nur, wen {@link LohnZugriff} durchlässt
+     * (Admin, Geschäftsführung, Abteilung mit „Löhne sehen“); ohne dieses Recht bleiben sie beim
+     * Speichern unverändert. Geschäftsführer-Haken und Abteilungen ändern nur Admins. Den Anmelde-Code
+     * enthält das DTO nie (nur {@code hatAnmeldeCode}); anzeigen und erneuern läuft über
+     * {@link MitarbeiterAnmeldeCodeController}.
      */
-    private record Zugang(boolean admin) {
+    private record Zugang(boolean admin, boolean mitLohn) {
+        MitarbeiterService.Rechte speicherRechte() {
+            return new MitarbeiterService.Rechte(admin, mitLohn);
+        }
+
         MitarbeiterDto verbergeFremdes(MitarbeiterDto dto) {
-            return admin ? dto : MitarbeiterLohnfelder.verberge(dto);
+            return mitLohn ? dto : MitarbeiterLohnfelder.verberge(dto);
         }
     }
 
     private Zugang zugang(Authentication authentication) {
-        return new Zugang(authentication != null && authentication.getPrincipal() instanceof FrontendUserPrincipal p
-                && p.hasRole(FrontendUserRole.ADMIN));
+        boolean admin = authentication != null && authentication.getPrincipal() instanceof FrontendUserPrincipal p
+                && p.hasRole(FrontendUserRole.ADMIN);
+        return new Zugang(admin, lohnZugriff.darfLohnSehen(authentication));
     }
 
     @DeleteMapping("/{id}")

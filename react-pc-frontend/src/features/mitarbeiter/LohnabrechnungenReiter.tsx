@@ -17,7 +17,7 @@ interface Props {
 }
 
 /**
- * Reiter „Lohnabrechnungen“ am Mitarbeiter (Admins und Geschäftsführer): Filter,
+ * Reiter „Lohnabrechnungen“ am Mitarbeiter (nur mit Lohn-Recht): Filter,
  * Liste nach Jahren, PDF-Vorschau, „Lohnabrechnung nachtragen“ und „bearbeiten“ (Stift je Zeile).
  */
 export function LohnabrechnungenReiter({ daten, mitarbeiter }: Props) {

@@ -25,6 +25,7 @@ beforeEach(() => {
         anfragen.push({ url, init });
         if (url.startsWith('/api/mitarbeiter/seite?')) return antwort({ eintraege: [MINIJOBBERIN], gesamt: 1, seite: 0, seitenGroesse: 24 });
         if (url === '/api/mitarbeiter/7' && init?.method === 'PUT') return antwort({ ...MINIJOBBERIN, ...JSON.parse(String(init.body)), monatslohnAktuell: 2500 });
+        if (url === '/api/lohnabrechnungen/berechtigung') return antwort({ darfLohnSehen: true });
         if (url === '/api/lohn-stammdaten/minijob-grenzen') return antwort([{ id: 1, gueltigAb: '2026-01-01', betragMonat: 603 }]);
         if (url === '/api/zeitverwaltung/zeitkonten/7') return antwort({ mitarbeiterId: 7, fuehrtZeitkonto: false, eingerichtet: false, aktuell: null, letzteVersion: null, historie: [] });
         return antwort([]);
