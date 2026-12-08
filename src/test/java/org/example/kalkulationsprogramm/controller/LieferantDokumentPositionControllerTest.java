@@ -24,7 +24,7 @@ import org.example.kalkulationsprogramm.config.CloudflareAccessJwtFilter;
 import org.example.kalkulationsprogramm.config.FrontendUserDetailsService;
 import org.example.kalkulationsprogramm.config.SecurityConfig;
 import org.example.kalkulationsprogramm.dto.Bestellung.DokumentPositionenDto;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZuordnungService;
@@ -64,7 +64,7 @@ class LieferantDokumentPositionControllerTest {
 
     @MockitoBean private LieferantDokumentZuordnungService zuordnungService;
     @MockitoBean private DokumentAnalyseService analyseService;
-    @MockitoBean private BelegService belegService;
+    @MockitoBean private BelegZugriff belegService;
     @MockitoBean private LieferantDokumentZugriffService zugriffService;
     @MockitoBean private FrontendUserDetailsService frontendUserDetailsService;
 

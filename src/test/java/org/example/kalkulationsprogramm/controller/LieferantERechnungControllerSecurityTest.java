@@ -32,7 +32,7 @@ import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
@@ -86,7 +86,7 @@ class LieferantERechnungControllerSecurityTest {
     Path ablage;
 
     @MockitoBean
-    private BelegService belegService;
+    private BelegZugriff belegService;
     @MockitoBean
     private LieferantDokumentService dokumentService;
     @MockitoBean
@@ -117,7 +117,7 @@ class LieferantERechnungControllerSecurityTest {
     private void benutzerDarfSehen(LieferantDokumentTyp... typen) {
         Mitarbeiter mitarbeiter = new Mitarbeiter();
         mitarbeiter.setId(5L);
-        given(belegService.findCaller(any(), any())).willReturn(mitarbeiter);
+        given(belegService.aufrufer(any(), any())).willReturn(mitarbeiter);
         given(dokumentService.getBerechtigungen(5L)).willReturn(
                 LieferantDokumentDto.BerechtigungenResponse.builder()
                         .sichtbareTypen(List.of(typen)).scanbarTypen(List.of()).build());

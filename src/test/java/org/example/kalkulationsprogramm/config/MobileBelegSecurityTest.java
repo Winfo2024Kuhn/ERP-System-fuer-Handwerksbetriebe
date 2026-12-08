@@ -7,10 +7,21 @@ import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.mapper.BelegMapper;
+import org.example.kalkulationsprogramm.repository.KostenstelleRepository;
+import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
+import org.example.kalkulationsprogramm.repository.LieferantenRepository;
+import org.example.kalkulationsprogramm.repository.SachkontoRepository;
+import org.example.kalkulationsprogramm.service.BelegAuditService;
 import org.example.kalkulationsprogramm.service.BelegSplitService;
-import org.example.kalkulationsprogramm.service.KassenbuchungService;
-import org.example.kalkulationsprogramm.service.MwstRechnerService;
+import org.example.kalkulationsprogramm.service.BelegZuordnungService;
+import org.example.kalkulationsprogramm.service.KasseSaldoService;
+import org.example.kalkulationsprogramm.service.KassenbuchSchreibschutz;
+import org.example.kalkulationsprogramm.service.beleg.BelegAbfrage;
+import org.example.kalkulationsprogramm.service.beleg.BelegBearbeitung;
+import org.example.kalkulationsprogramm.service.beleg.BelegKostenstellenAufteilung;
+import org.example.kalkulationsprogramm.service.beleg.BelegUpload;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -27,7 +38,6 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
@@ -38,11 +48,10 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** Produktive Filter, Controller und Service-Objektprüfung; Persistenz und DTO-Anreicherung sind isoliert. */
+/** Produktive Filter, Controller und Objektprüfung (BelegAbfrage, BelegBearbeitung, BelegZugriff); Persistenz und DTO sind isoliert. */
 @WebMvcTest(controllers = BelegController.class,
         excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = ZeiterfassungSecurityFilter.class))
-@Import({SecurityConfig.class, MobileBelegSecurityTest.FilterBeans.class,
-        org.example.kalkulationsprogramm.service.beleg.BelegZugriff.class})
+@Import({SecurityConfig.class, MobileBelegSecurityTest.FilterBeans.class, BelegAbfrage.class, BelegBearbeitung.class})
 class MobileBelegSecurityTest {
     private static final String TOKEN = "12345678-1234-4234-8234-123456789abc";
     @Autowired private MockMvc mvc;
@@ -50,9 +59,19 @@ class MobileBelegSecurityTest {
         @MockitoBean org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @MockitoBean private BelegRepository belege;
     @MockitoBean private BelegSplitService split;
-    @MockitoBean private MwstRechnerService mwst;
-    @MockitoBean private KassenbuchungService kasse;
-    @MockitoBean(answers = Answers.CALLS_REAL_METHODS) private BelegService service;
+    @MockitoBean private BelegUpload upload;
+    @MockitoBean private BelegMapper mapper;
+    @MockitoBean private LieferantenRepository lieferanten;
+    @MockitoBean private SachkontoRepository sachkonten;
+    @MockitoBean private KostenstelleRepository kostenstellen;
+    @MockitoBean private LieferantDokumentRepository lieferantDokumente;
+    @MockitoBean private BelegZuordnungService zuordnung;
+    @MockitoBean private KasseSaldoService kasseSaldo;
+    @MockitoBean private BelegAuditService audit;
+    @MockitoBean private KassenbuchSchreibschutz schreibschutz;
+    @MockitoBean private BelegKostenstellenAufteilung kostenstellenAufteilung;
+    // Echte Prüfmethoden (Handy-Eigentum, 403); nur Aufrufer und Rechte sind festgelegt.
+    @MockitoBean(answers = Answers.CALLS_REAL_METHODS) private BelegZugriff service;
     private Mitarbeiter caller;
 
     @TestConfiguration
@@ -66,19 +85,19 @@ class MobileBelegSecurityTest {
         caller.setId(7L);
         caller.setAktiv(true);
         when(anmeldeCodes.findeAktiven(TOKEN)).thenReturn(Optional.of(caller));
-        ReflectionTestUtils.setField(service, "belegRepository", belege);
-        ReflectionTestUtils.setField(service, "belegSplitService", split);
-        doReturn(caller).when(service).findCaller(eq(TOKEN), any());
-        doReturn(caller).when(service).findCaller(isNull(), any());
+        doReturn(caller).when(service).aufrufer(eq(TOKEN), any());
+        doReturn(caller).when(service).aufrufer(isNull(), any());
         doReturn(true).when(service).darfSehen(caller);
         doReturn(true).when(service).darfScannen(caller);
         doReturn(BelegDto.PermissionResponse.builder().darfSehen(true).darfScannen(true).build())
-                .when(service).getPermissions(caller);
-        doAnswer(invocation -> {
+                .when(service).rechte(caller);
+        org.mockito.stubbing.Answer<BelegDto.Response> dto = invocation -> {
             Beleg beleg = invocation.getArgument(0);
             return BelegDto.Response.builder().id(beleg.getId())
                     .uploadedById(beleg.getUploadedBy() == null ? null : beleg.getUploadedBy().getId()).build();
-        }).when(service).toDto(any(Beleg.class), anyBoolean());
+        };
+        doAnswer(dto).when(mapper).toDto(any(Beleg.class), anyBoolean());
+        doAnswer(dto).when(mapper).toDto(any(Beleg.class));
         when(belege.findById(40L)).thenReturn(Optional.of(beleg(40L, 7L)));
         when(belege.findById(41L)).thenReturn(Optional.of(beleg(41L, 8L)));
         when(belege.findById(42L)).thenReturn(Optional.of(beleg(42L, null)));
@@ -152,7 +171,7 @@ class MobileBelegSecurityTest {
     @Test
     void uploadUndListeNutzenDenTokenInhaber() throws Exception {
         when(belege.findTop20ByUploadedByOrderByUploadDatumDesc(caller)).thenReturn(List.of(beleg(40L, 7L)));
-        doReturn(beleg(40L, 7L)).when(service).uploadBeleg(any(), isNull(), eq(BelegAufteilungsModus.VOLLSTAENDIG), eq(caller));
+        doReturn(beleg(40L, 7L)).when(upload).hochladen(any(), isNull(), eq(BelegAufteilungsModus.VOLLSTAENDIG), eq(caller));
         mvc.perform(multipart("/api/buchhaltung/mobile/belege")
                         .file(new MockMultipartFile("datei", "test.pdf", "application/pdf", new byte[]{1, 2}))
                         .param("uploadedById", "8").header("X-Auth-Token", TOKEN))
@@ -160,7 +179,7 @@ class MobileBelegSecurityTest {
         mvc.perform(get("/api/buchhaltung/mobile/belege").header("X-Auth-Token", TOKEN))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].uploadedById").value(7));
-        verify(service).uploadBeleg(any(), isNull(), eq(BelegAufteilungsModus.VOLLSTAENDIG), eq(caller));
+        verify(upload).hochladen(any(), isNull(), eq(BelegAufteilungsModus.VOLLSTAENDIG), eq(caller));
         verify(belege).findTop20ByUploadedByOrderByUploadDatumDesc(caller);
     }
 

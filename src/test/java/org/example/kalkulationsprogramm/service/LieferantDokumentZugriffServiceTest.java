@@ -27,6 +27,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
 
@@ -34,7 +35,7 @@ import org.springframework.security.core.authority.AuthorityUtils;
 class LieferantDokumentZugriffServiceTest {
 
     @Mock
-    private BelegService belegService;
+    private BelegZugriff belegService;
     @Mock
     private LieferantDokumentService dokumentService;
 
@@ -72,7 +73,7 @@ class LieferantDokumentZugriffServiceTest {
     @DisplayName("Normaler Benutzer sieht nur die Typen seiner Abteilungen")
     void benutzerSiehtNurAbteilungsTypen() {
         var auth = session(FrontendUserRole.USER);
-        given(belegService.findCaller(null, auth)).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(null, auth)).willReturn(mitarbeiter(5L));
         berechtigt(5L, LieferantDokumentTyp.RECHNUNG, LieferantDokumentTyp.LIEFERSCHEIN);
 
         var typen = service.sichtbareTypen(null, auth);
@@ -84,7 +85,7 @@ class LieferantDokumentZugriffServiceTest {
     @DisplayName("Angemeldeter Benutzer ohne verknüpften Mitarbeiter sieht nichts (kein 401)")
     void benutzerOhneMitarbeiterSiehtNichts() {
         var auth = session(FrontendUserRole.USER);
-        given(belegService.findCaller(null, auth)).willReturn(null);
+        given(belegService.aufrufer(null, auth)).willReturn(null);
 
         var typen = service.sichtbareTypen(null, auth);
 
@@ -97,7 +98,7 @@ class LieferantDokumentZugriffServiceTest {
     @DisplayName("Mitarbeiter ohne Abteilung bzw. ohne Rechte sieht nichts")
     void mitarbeiterOhneRechteSiehtNichts() {
         var auth = session(FrontendUserRole.USER);
-        given(belegService.findCaller(null, auth)).willReturn(mitarbeiter(6L));
+        given(belegService.aufrufer(null, auth)).willReturn(mitarbeiter(6L));
         berechtigt(6L);
 
         assertThat(service.sichtbareTypen(null, auth)).get().satisfies(t -> assertThat(t).isEmpty());
@@ -106,7 +107,7 @@ class LieferantDokumentZugriffServiceTest {
     @Test
     @DisplayName("Gültiges Mobile-Token gewinnt vor der Session")
     void tokenGewinntVorSession() {
-        given(belegService.findByToken("tok")).willReturn(mitarbeiter(8L));
+        given(belegService.mitarbeiterZumCode("tok")).willReturn(mitarbeiter(8L));
         berechtigt(8L, LieferantDokumentTyp.LIEFERSCHEIN);
 
         var typen = service.sichtbareTypen("tok", session(FrontendUserRole.ADMIN));
@@ -118,7 +119,7 @@ class LieferantDokumentZugriffServiceTest {
     @DisplayName("Header-Token (MobilePrincipal) bekommt die Typen seines Mitarbeiters, nie Admin-Rechte")
     void mobilePrincipalSiehtNurTypenDesMitarbeiters() {
         Authentication mobile = new UsernamePasswordAuthenticationToken(new MobilePrincipal(9L), null, List.of());
-        given(belegService.findCaller(null, mobile)).willReturn(mitarbeiter(9L));
+        given(belegService.aufrufer(null, mobile)).willReturn(mitarbeiter(9L));
         berechtigt(9L, LieferantDokumentTyp.LIEFERSCHEIN);
 
         assertThat(service.sichtbareTypen(null, mobile)).contains(EnumSet.of(LieferantDokumentTyp.LIEFERSCHEIN));
@@ -128,7 +129,7 @@ class LieferantDokumentZugriffServiceTest {
     @DisplayName("MobilePrincipal ohne aktiven Mitarbeiter sieht nichts (angemeldet, aber leer)")
     void mobilePrincipalOhneMitarbeiterSiehtNichts() {
         Authentication mobile = new UsernamePasswordAuthenticationToken(new MobilePrincipal(9L), null, List.of());
-        given(belegService.findCaller(null, mobile)).willReturn(null);
+        given(belegService.aufrufer(null, mobile)).willReturn(null);
 
         assertThat(service.sichtbareTypen(null, mobile)).get().satisfies(t -> assertThat(t).isEmpty());
         verifyNoInteractions(dokumentService);
@@ -137,7 +138,7 @@ class LieferantDokumentZugriffServiceTest {
     @Test
     @DisplayName("Ungültiges Token ohne Session ist nicht angemeldet")
     void ungueltigesTokenOhneSession() {
-        given(belegService.findByToken("'; DROP TABLE x; --")).willReturn(null);
+        given(belegService.mitarbeiterZumCode("'; DROP TABLE x; --")).willReturn(null);
 
         assertThat(service.sichtbareTypen("'; DROP TABLE x; --", null)).isEmpty();
     }
@@ -156,7 +157,7 @@ class LieferantDokumentZugriffServiceTest {
     @DisplayName("Detailantwort: nicht sichtbare Dokumente und ihr Zähler werden entfernt")
     void beschraenkeDokumenteFiltertListeUndZaehler() {
         var auth = session(FrontendUserRole.USER);
-        given(belegService.findCaller(null, auth)).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(null, auth)).willReturn(mitarbeiter(5L));
         berechtigt(5L, LieferantDokumentTyp.RECHNUNG);
         var detail = new LieferantDetailDto();
         detail.setDokumente(List.of(
@@ -187,7 +188,7 @@ class LieferantDokumentZugriffServiceTest {
     @DisplayName("Detailantwort ohne Dokumentliste (nurStammdaten): Zähler zählt nur sichtbare Typen")
     void beschraenkeDokumenteOhneListeZaehltNurSichtbare() {
         var auth = session(FrontendUserRole.USER);
-        given(belegService.findCaller(null, auth)).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(null, auth)).willReturn(mitarbeiter(5L));
         berechtigt(5L, LieferantDokumentTyp.RECHNUNG);
         given(dokumentService.zaehleDokumente(7L, EnumSet.of(LieferantDokumentTyp.RECHNUNG))).willReturn(3L);
         var detail = new LieferantDetailDto();
@@ -216,7 +217,7 @@ class LieferantDokumentZugriffServiceTest {
     @Test
     @DisplayName("Ungültiges Token, aber gültige PC-Session: die Session zählt")
     void ungueltigesTokenMitSessionNutztSession() {
-        given(belegService.findByToken("abgelaufen")).willReturn(null);
+        given(belegService.mitarbeiterZumCode("abgelaufen")).willReturn(null);
 
         var typen = service.sichtbareTypen("abgelaufen", session(FrontendUserRole.ADMIN));
 
@@ -311,7 +312,7 @@ class LieferantDokumentZugriffServiceTest {
     @DisplayName("Detailantwort: Kennzahlen werden nach den sichtbaren Typen beschränkt")
     void beschraenkeDokumenteBeschraenktStatistik() {
         var auth = session(FrontendUserRole.USER);
-        given(belegService.findCaller(null, auth)).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(null, auth)).willReturn(mitarbeiter(5L));
         berechtigt(5L, LieferantDokumentTyp.LIEFERSCHEIN);
         var detail = new LieferantDetailDto();
         var statistik = new LieferantStatistikDto();

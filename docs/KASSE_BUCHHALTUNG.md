@@ -57,9 +57,9 @@ Weitere Regeln aus `KassenbuchungService`:
 
 Die Spalte `quelle` (`beleg.quelle`) hält fest, wie der Beleg entstanden ist: `SCAN` = fotografiert oder hochgeladen, `QUITTUNG` = vom Programm erzeugte Kundenquittung, `EIGENBELEG` = vom Programm erzeugter Ersatzbeleg, `TRANSFER` = Bank↔Kasse oder privat, ohne Fremdbeleg. Jede Kachel legt sofort einen validierten Beleg mit Belegdatei an — auch eine Buchung ohne Fremdbeleg bekommt so ihre eigene Datei und einen Fingerabdruck (SHA-256, `dateiHash`).
 
-Der Endpoint `POST /api/buchhaltung/umbuchungen` (`BelegController.createUmbuchung`) bleibt erhalten, ist für die vier Kassenbewegungen (Bank↔Kasse, Privateinlage, Privatentnahme) aber nur noch ein **Alias**: Er übersetzt seine Anfrage in einen Aufruf von `KassenbuchungService.buche` und ändert an Statuscodes oder Antwortform nichts. Bank- und Kreditkartenbuchungen (keine Kassenbewegungen) laufen weiterhin über den ursprünglichen Pfad in `BelegService`.
+Der Endpoint `POST /api/buchhaltung/umbuchungen` (`BelegBuchhaltungController.createUmbuchung`) bleibt erhalten, ist für die vier Kassenbewegungen (Bank↔Kasse, Privateinlage, Privatentnahme) aber nur noch ein **Alias**: Er übersetzt seine Anfrage in einen Aufruf von `KassenbuchungService.buche` und ändert an Statuscodes oder Antwortform nichts. Bank- und Kreditkartenbuchungen (keine Kassenbewegungen) laufen weiterhin über `BelegUmbuchung`.
 
-Auth: Session-Cookie (PC-Frontend) oder `?token=…` (Mobile) – delegiert an `BelegService.findCaller()`.
+Auth: Session-Cookie (PC-Frontend) oder `?token=…` (Mobile) – delegiert an `BelegZugriff.aufrufer()`.
 
 ### Shortcuts (weiterhin bestehend)
 
@@ -127,7 +127,7 @@ Der DATEV-Writer (`KasseDatevExportService`, unabhängig vom Lohn-Export `DatevE
 
 ### Kostenstellen-Splits
 
-Aufwands-Belege können auf mehrere Kostenstellen aufgeteilt werden (`BelegKostenstellenAnteil`). Beispiel: ein Tankbeleg über 120 € wird zu 60 % auf „Baustelle Müller“ und zu 40 % auf „Werkstatt“ gebucht. Je Anteil gilt entweder ein Prozentsatz oder ein fester Betrag. Das Backend (`BelegService`) prüft: Die Prozent-Anteile dürfen zusammen 100 % nicht überschreiten, die festen Beträge nicht den zu buchenden Nettobetrag. Kassen-Umbuchungen bekommen keine Kostenstelle.
+Aufwands-Belege können auf mehrere Kostenstellen aufgeteilt werden (`BelegKostenstellenAnteil`). Beispiel: ein Tankbeleg über 120 € wird zu 60 % auf „Baustelle Müller“ und zu 40 % auf „Werkstatt“ gebucht. Je Anteil gilt entweder ein Prozentsatz oder ein fester Betrag. Das Backend (`BelegKostenstellenAufteilung`, aufgerufen aus `BelegBearbeitung`) prüft: Die Prozent-Anteile dürfen zusammen 100 % nicht überschreiten, die festen Beträge nicht den zu buchenden Nettobetrag. Kassen-Umbuchungen bekommen keine Kostenstelle.
 
 Mischbelege („Mischbeleg – nur ein Teil ist betrieblich“, z. B. privater Einkauf und Büro-Kaffee auf einem Bon) lassen sich positionsweise aufteilen (`BelegAufteilungsModus.TEILWEISE`). Das Kassenbuch rechnet trotzdem mit dem vollen Betrag, weil das ganze Bargeld abgeflossen ist.
 

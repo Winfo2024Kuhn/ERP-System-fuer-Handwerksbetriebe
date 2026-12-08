@@ -10,7 +10,7 @@ import org.example.kalkulationsprogramm.domain.SachkontoTyp;
 import org.example.kalkulationsprogramm.dto.SachkontoDto;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.BelegeKasseExportPdfService;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpHeaders;
@@ -43,11 +43,11 @@ public class SachkontoController {
 
     private final SachkontoRepository sachkontoRepository;
     private final BelegRepository belegRepository;
-    private final BelegService belegService;
+    private final BelegZugriff belegZugriff;
     private final BelegeKasseExportPdfService belegeKasseExportPdfService;
 
     private Mitarbeiter resolveCaller(String token, Authentication auth) {
-        return belegService.findCaller(token, auth);
+        return belegZugriff.aufrufer(token, auth);
     }
 
     @GetMapping("/sachkonten")
@@ -56,7 +56,7 @@ public class SachkontoController {
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
         Mitarbeiter caller = resolveCaller(token, auth);
-        if (caller == null || !belegService.darfSehen(caller)) {
+        if (caller == null || !belegZugriff.darfSehen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         List<Sachkonto> konten = nurAktive
@@ -71,7 +71,7 @@ public class SachkontoController {
         Mitarbeiter caller = resolveCaller(null, auth);
         // Anlegen veraendert den Kontenrahmen (GoBD-relevant) — nur Validatoren (darfScannen),
         // nicht read-only Konten.
-        if (caller == null || !belegService.darfScannen(caller)) {
+        if (caller == null || !belegZugriff.darfScannen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         if (req.getBezeichnung() == null || req.getBezeichnung().isBlank()) {
@@ -90,7 +90,7 @@ public class SachkontoController {
                                     Authentication auth) {
         Mitarbeiter caller = resolveCaller(null, auth);
         // Umbenennen/Deaktivieren veraendert die Auswertungen rueckwirkend — siehe create().
-        if (caller == null || !belegService.darfScannen(caller)) {
+        if (caller == null || !belegZugriff.darfScannen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         Sachkonto sk = sachkontoRepository.findById(id).orElse(null);
@@ -107,7 +107,7 @@ public class SachkontoController {
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
         Mitarbeiter caller = resolveCaller(token, auth);
-        if (caller == null || !belegService.darfSehen(caller)) {
+        if (caller == null || !belegZugriff.darfSehen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         LocalDate vonDate = parseDate(von);
@@ -194,7 +194,7 @@ public class SachkontoController {
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
         Mitarbeiter caller = resolveCaller(token, auth);
-        if (caller == null || !belegService.darfSehen(caller)) {
+        if (caller == null || !belegZugriff.darfSehen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         if (monat < 1 || monat > 12 || jahr < 2000 || jahr > 2999) {

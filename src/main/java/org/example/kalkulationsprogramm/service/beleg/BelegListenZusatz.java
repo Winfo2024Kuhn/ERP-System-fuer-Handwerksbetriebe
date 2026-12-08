@@ -5,7 +5,7 @@ import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import java.util.Map;
 
 /**
- * Was die Umwandlung einer Listenzeile ({@code BelegService.toListenDto}) außer dem Beleg braucht,
+ * Was die Umwandlung einer Listenzeile ({@code BelegMapper.toListenDto}) außer dem Beleg braucht,
  * für eine ganze Seite auf einmal geladen ({@link BelegListe}) – keine Abfrage je Zeile.
  *
  * @param eingangsrechnungen verknüpfte Eingangsrechnung je Beleg-ID

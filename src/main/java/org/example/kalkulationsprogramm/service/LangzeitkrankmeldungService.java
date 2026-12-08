@@ -347,7 +347,7 @@ public class LangzeitkrankmeldungService {
      * {@code /api/zeiterfassung/langzeitkrankmeldung/{token}} und ist damit
      * schon in der Mobile-Whitelist (SecurityConfig.java) - keine
      * SecurityConfig-Aenderung noetig. Analog zu
-     * {@code ZeiterfassungApiService.getUrlaubsverfallWarnung}: unbekanntes
+     * {@code ZeiterfassungSaldoService.getUrlaubsverfallWarnung}: unbekanntes
      * Token oder keine laufende Phase liefert ein leeres Objekt.
      *
      * <p><b>Nachbesserung Abschnitt 4, Befund 3:</b> nutzt bewusst
@@ -356,7 +356,7 @@ public class LangzeitkrankmeldungService {
      * geloescht, ein ausgeschiedener Mitarbeiter wuerde sonst weiter
      * Lesezugriff auf seinen Krankenstand behalten. Jeder andere
      * unauthentifizierte Mobile-Lesepfad im Projekt (siehe
-     * {@code BelegService}) haelt sich an dieselbe Regel.
+     * {@code BelegZugriff}) haelt sich an dieselbe Regel.
      */
     public Map<String, Object> getMobileStand(String anmeldeCode, LocalDate stichtag) {
         Optional<Mitarbeiter> mitarbeiter = anmeldeCodes.findeAktiven(anmeldeCode);

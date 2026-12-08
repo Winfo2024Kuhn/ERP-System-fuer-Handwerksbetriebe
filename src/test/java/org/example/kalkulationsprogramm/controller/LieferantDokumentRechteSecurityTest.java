@@ -36,7 +36,7 @@ import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
@@ -88,7 +88,7 @@ class LieferantDokumentRechteSecurityTest {
     Path uploadVerzeichnis;
 
     @MockitoBean
-    private BelegService belegService;
+    private BelegZugriff belegService;
     @MockitoBean
     private LieferantDokumentService dokumentService;
     @MockitoBean
@@ -249,7 +249,7 @@ class LieferantDokumentRechteSecurityTest {
     @DisplayName("Dokumentliste filtert auch Verknüpfungen nach Rechten; Admin behält alle")
     void listeFiltertVerknuepfteDokumente(FrontendUserRole rolle) throws Exception {
         given(lieferantenRepository.existsById(7L)).willReturn(true);
-        given(belegService.findCaller(any(), any())).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(any(), any())).willReturn(mitarbeiter(5L));
         mitarbeiterDarfSehen(5L, LieferantDokumentTyp.LIEFERSCHEIN);
         given(dokumentService.getDokumenteFiltered(eq(7L), any(), eq(LieferantDokumentTyp.LIEFERSCHEIN)))
                 .willReturn(List.of(dokumentMitVerknuepfungen()));
@@ -264,7 +264,7 @@ class LieferantDokumentRechteSecurityTest {
     @ValueSource(booleans = { false, true })
     @DisplayName("Lieferanten-Detail beim Laden und Speichern enthält keine verbotenen Verknüpfungen")
     void detailFiltertVerknuepfteDokumente(boolean speichern) throws Exception {
-        given(belegService.findCaller(any(), any())).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(any(), any())).willReturn(mitarbeiter(5L));
         mitarbeiterDarfSehen(5L, LieferantDokumentTyp.LIEFERSCHEIN);
         var detail = new LieferantDetailDto();
         detail.setId(7L);
@@ -301,7 +301,7 @@ class LieferantDokumentRechteSecurityTest {
     @DisplayName("Benutzer-Session ohne Token: nur Typen der Abteilung, Liste kommt gefiltert zurück")
     void listeBenutzerBekommtNurErlaubteTypen() throws Exception {
         given(lieferantenRepository.existsById(7L)).willReturn(true);
-        given(belegService.findCaller(any(), any())).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(any(), any())).willReturn(mitarbeiter(5L));
         mitarbeiterDarfSehen(5L, LieferantDokumentTyp.RECHNUNG);
         given(dokumentService.getDokumenteFiltered(eq(7L), any(), any())).willReturn(List.of(
                 LieferantDokumentDto.Response.builder().id(1L).typ(LieferantDokumentTyp.RECHNUNG).build()));
@@ -318,7 +318,7 @@ class LieferantDokumentRechteSecurityTest {
     @DisplayName("Benutzer fragt verbotenen Typ an: Typ-Filter wird mit den erlaubten Typen weitergereicht")
     void listeVerbotenerTypWirdMitErlaubtenTypenGeprueft() throws Exception {
         given(lieferantenRepository.existsById(7L)).willReturn(true);
-        given(belegService.findCaller(any(), any())).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(any(), any())).willReturn(mitarbeiter(5L));
         mitarbeiterDarfSehen(5L, LieferantDokumentTyp.RECHNUNG);
         given(dokumentService.getDokumenteFiltered(eq(7L), any(), eq(LieferantDokumentTyp.ANGEBOT)))
                 .willReturn(List.of());
@@ -336,7 +336,7 @@ class LieferantDokumentRechteSecurityTest {
     @DisplayName("Benutzer ohne verknüpften Mitarbeiter: leere Liste, kein Fehler")
     void listeBenutzerOhneMitarbeiterBekommtNichts() throws Exception {
         given(lieferantenRepository.existsById(7L)).willReturn(true);
-        given(belegService.findCaller(any(), any())).willReturn(null);
+        given(belegService.aufrufer(any(), any())).willReturn(null);
 
         mockMvc.perform(get("/api/lieferanten/7/dokumente").with(sessionAls(FrontendUserRole.USER)))
                 .andExpect(status().isOk());
@@ -349,7 +349,7 @@ class LieferantDokumentRechteSecurityTest {
     void listeMobileTokenNutztMitarbeiterRechte() throws Exception {
         given(lieferantenRepository.existsById(7L)).willReturn(true);
         tokenGueltigFuer(TOKEN_MAX, 8L);
-        given(belegService.findByToken(TOKEN_MAX)).willReturn(mitarbeiter(8L));
+        given(belegService.mitarbeiterZumCode(TOKEN_MAX)).willReturn(mitarbeiter(8L));
         mitarbeiterDarfSehen(8L, LieferantDokumentTyp.LIEFERSCHEIN);
 
         mockMvc.perform(get("/api/lieferanten/7/dokumente")
@@ -394,7 +394,7 @@ class LieferantDokumentRechteSecurityTest {
     @DisplayName("Positionssuche nutzt auch ohne Token die Rechte der PC-Sitzung")
     void positionssucheNutztSessionRechte(FrontendUserRole rolle) throws Exception {
         given(lieferantenRepository.existsById(7L)).willReturn(true);
-        given(belegService.findCaller(any(), any())).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(any(), any())).willReturn(mitarbeiter(5L));
         mitarbeiterDarfSehen(5L, LieferantDokumentTyp.WERKSTOFFZEUGNIS);
         Set<LieferantDokumentTyp> erlaubt = rolle == FrontendUserRole.ADMIN
                 ? EnumSet.allOf(LieferantDokumentTyp.class) : EnumSet.of(LieferantDokumentTyp.WERKSTOFFZEUGNIS);
@@ -448,7 +448,7 @@ class LieferantDokumentRechteSecurityTest {
     @ValueSource(strings = { "", "WERKSTOFFZEUGNIS", "RECHNUNG" })
     @DisplayName("Eingangssuche schneidet Typfilter mit den Dokumentrechten vor der Positionsabfrage")
     void eingangssucheBegrenztPositionenAufRechte(String typ) throws Exception {
-        given(belegService.findCaller(any(), any())).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(any(), any())).willReturn(mitarbeiter(5L));
         mitarbeiterDarfSehen(5L, LieferantDokumentTyp.WERKSTOFFZEUGNIS);
         given(lieferantGdRepo.findAllSortedByDatum()).willReturn(new java.util.ArrayList<>(List.of(
                 eingang(1L, LieferantDokumentTyp.WERKSTOFFZEUGNIS), eingang(2L, LieferantDokumentTyp.RECHNUNG))));
@@ -472,7 +472,7 @@ class LieferantDokumentRechteSecurityTest {
     @Test
     @DisplayName("Lieferanten-Detail: Dokumente und Zähler werden auf sichtbare Typen beschränkt")
     void detailFiltertDokumente() throws Exception {
-        given(belegService.findCaller(any(), any())).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(any(), any())).willReturn(mitarbeiter(5L));
         mitarbeiterDarfSehen(5L, LieferantDokumentTyp.RECHNUNG);
         var detail = new LieferantDetailDto();
         detail.setId(7L);
@@ -502,7 +502,7 @@ class LieferantDokumentRechteSecurityTest {
     @Test
     @DisplayName("Lieferanten-Detail nurStammdaten: Zähler zählt nur sichtbare Typen")
     void detailNurStammdatenZaehlerGefiltert() throws Exception {
-        given(belegService.findCaller(any(), any())).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(any(), any())).willReturn(mitarbeiter(5L));
         mitarbeiterDarfSehen(5L, LieferantDokumentTyp.RECHNUNG);
         var detail = new LieferantDetailDto();
         detail.setId(7L);
@@ -540,7 +540,7 @@ class LieferantDokumentRechteSecurityTest {
     @Test
     @DisplayName("Download eines nicht erlaubten Dokumenttyps: 404 statt Datei")
     void downloadVerbotenerTyp() throws Exception {
-        given(belegService.findCaller(any(), any())).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(any(), any())).willReturn(mitarbeiter(5L));
         mitarbeiterDarfSehen(5L, LieferantDokumentTyp.RECHNUNG);
         given(dokumentService.findById(9L)).willReturn(dokumentVon(9L, 7L, LieferantDokumentTyp.ANGEBOT));
 
@@ -552,7 +552,7 @@ class LieferantDokumentRechteSecurityTest {
     @DisplayName("Download mit Mobile-Token liefert die Datei eines erlaubten Typs")
     void downloadErlaubterTypPassiertPruefung() throws Exception {
         tokenGueltigFuer(TOKEN_MAX, 8L);
-        given(belegService.findByToken(TOKEN_MAX)).willReturn(mitarbeiter(8L));
+        given(belegService.mitarbeiterZumCode(TOKEN_MAX)).willReturn(mitarbeiter(8L));
         mitarbeiterDarfSehen(8L, LieferantDokumentTyp.LIEFERSCHEIN);
         byte[] datei = downloadDatei(LieferantDokumentTyp.LIEFERSCHEIN);
 
@@ -598,7 +598,7 @@ class LieferantDokumentRechteSecurityTest {
     @Test
     @DisplayName("Dokumentübersicht Eingang: Benutzer sieht nur erlaubte Typen")
     void eingangBenutzerSiehtNurErlaubte() throws Exception {
-        given(belegService.findCaller(any(), any())).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(any(), any())).willReturn(mitarbeiter(5L));
         mitarbeiterDarfSehen(5L, LieferantDokumentTyp.RECHNUNG);
         given(lieferantGdRepo.findAllSortedByDatum()).willReturn(new java.util.ArrayList<>(List.of(
                 eingang(1L, LieferantDokumentTyp.RECHNUNG), eingang(2L, LieferantDokumentTyp.ANGEBOT))));
@@ -612,7 +612,7 @@ class LieferantDokumentRechteSecurityTest {
     @Test
     @DisplayName("Dokumentübersicht Eingang: verbotener Typ-Filter liefert nichts")
     void eingangVerbotenerTypFilter() throws Exception {
-        given(belegService.findCaller(any(), any())).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(any(), any())).willReturn(mitarbeiter(5L));
         mitarbeiterDarfSehen(5L, LieferantDokumentTyp.RECHNUNG);
         given(lieferantGdRepo.findAllSortedByDatum()).willReturn(new java.util.ArrayList<>(List.of(
                 eingang(1L, LieferantDokumentTyp.RECHNUNG), eingang(2L, LieferantDokumentTyp.ANGEBOT))));
@@ -626,7 +626,7 @@ class LieferantDokumentRechteSecurityTest {
     @Test
     @DisplayName("Dokumentübersicht Eingang: Benutzer ohne Mitarbeiter bekommt nichts")
     void eingangBenutzerOhneMitarbeiter() throws Exception {
-        given(belegService.findCaller(any(), any())).willReturn(null);
+        given(belegService.aufrufer(any(), any())).willReturn(null);
         given(lieferantGdRepo.findAllSortedByDatum()).willReturn(new java.util.ArrayList<>(List.of(
                 eingang(1L, LieferantDokumentTyp.RECHNUNG))));
 
@@ -667,7 +667,7 @@ class LieferantDokumentRechteSecurityTest {
     @Test
     @DisplayName("Statistik: ohne Rechnungs- und AB-Recht fehlen Gesamtkosten, Bestellungen und Lieferzeit")
     void statistikBlendetKennzahlenOhneRechtAus() throws Exception {
-        given(belegService.findCaller(any(), any())).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(any(), any())).willReturn(mitarbeiter(5L));
         mitarbeiterDarfSehen(5L, LieferantDokumentTyp.LIEFERSCHEIN);
         given(lieferantenDetailService.loadStatistik(7L)).willReturn(statistik());
 
@@ -682,7 +682,7 @@ class LieferantDokumentRechteSecurityTest {
     @Test
     @DisplayName("Statistik: mit Rechnungs- und AB-Recht (und als Admin) bleiben die Kennzahlen")
     void statistikBehaeltKennzahlenMitRecht() throws Exception {
-        given(belegService.findCaller(any(), any())).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(any(), any())).willReturn(mitarbeiter(5L));
         mitarbeiterDarfSehen(5L, LieferantDokumentTyp.RECHNUNG, LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG);
         given(lieferantenDetailService.loadStatistik(7L)).willAnswer(aufruf -> statistik());
 
@@ -707,7 +707,7 @@ class LieferantDokumentRechteSecurityTest {
     @Test
     @DisplayName("Detailantwort: Kennzahlen aus gesperrten Typen entfallen; Mails gibt es nur noch über den E-Mail-Reiter")
     void detailBlendetKennzahlenAusUndEnthaeltKeineMails() throws Exception {
-        given(belegService.findCaller(any(), any())).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(any(), any())).willReturn(mitarbeiter(5L));
         mitarbeiterDarfSehen(5L, LieferantDokumentTyp.LIEFERSCHEIN);
         var detail = new LieferantDetailDto();
         detail.setId(7L);
@@ -776,7 +776,7 @@ class LieferantDokumentRechteSecurityTest {
     @Test
     @DisplayName("Verknüpfen: Quelldokument eines nicht sichtbaren Typs -> 404")
     void verknuepfenQuelleNichtSichtbar() throws Exception {
-        given(belegService.findCaller(any(), any())).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(any(), any())).willReturn(mitarbeiter(5L));
         mitarbeiterDarfSehen(5L, LieferantDokumentTyp.LIEFERSCHEIN);
         given(lieferantDokumentRepository.findById(1L)).willReturn(
                 java.util.Optional.of(dokumentFuerVerknuepfung(1L, LieferantDokumentTyp.RECHNUNG, 7L)));
@@ -791,7 +791,7 @@ class LieferantDokumentRechteSecurityTest {
     @Test
     @DisplayName("Verknüpfen: Zieldokument nicht sichtbar oder unbekannt -> 404, nichts wird verknüpft")
     void verknuepfenZielNichtSichtbar() throws Exception {
-        given(belegService.findCaller(any(), any())).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(any(), any())).willReturn(mitarbeiter(5L));
         mitarbeiterDarfSehen(5L, LieferantDokumentTyp.LIEFERSCHEIN);
         given(lieferantDokumentRepository.findById(1L)).willReturn(
                 java.util.Optional.of(dokumentFuerVerknuepfung(1L, LieferantDokumentTyp.LIEFERSCHEIN, 7L)));
@@ -827,7 +827,7 @@ class LieferantDokumentRechteSecurityTest {
     @Test
     @DisplayName("Verknüpfen: mit Recht klappt es, Antwort ohne Verknüpfungen nicht sichtbarer Typen")
     void verknuepfenMitRecht() throws Exception {
-        given(belegService.findCaller(any(), any())).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(any(), any())).willReturn(mitarbeiter(5L));
         mitarbeiterDarfSehen(5L, LieferantDokumentTyp.LIEFERSCHEIN);
         given(lieferantDokumentRepository.findById(1L)).willReturn(
                 java.util.Optional.of(dokumentFuerVerknuepfung(1L, LieferantDokumentTyp.LIEFERSCHEIN, 7L)));

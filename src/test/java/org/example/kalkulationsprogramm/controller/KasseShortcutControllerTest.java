@@ -13,7 +13,7 @@ import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
 import org.example.kalkulationsprogramm.service.kasse.EhegattengehaltKonfiguration;
 import org.example.kalkulationsprogramm.service.lohn.MitarbeiterMonatslohn;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.KasseSaldoService;
 import org.example.kalkulationsprogramm.service.KasseShortcutService;
 import org.example.kalkulationsprogramm.service.KasseUnterdeckungException;
@@ -58,7 +58,8 @@ class KasseShortcutControllerTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
 
-    @MockitoBean private BelegService belegService;
+    @MockitoBean private BelegZugriff belegService;
+    @MockitoBean private org.example.kalkulationsprogramm.mapper.BelegMapper belegMapper;
     @MockitoBean private KasseShortcutService kasseShortcutService;
     @MockitoBean private KasseSaldoService kasseSaldoService;
     @MockitoBean private KasseEinstellungRepository kasseEinstellungRepository;
@@ -81,7 +82,7 @@ class KasseShortcutControllerTest {
 
     private void mockAuth(boolean darfScannen, boolean darfSehen) {
         Mitarbeiter c = caller();
-        given(belegService.findCaller(any(), any())).willReturn(c);
+        given(belegService.aufrufer(any(), any())).willReturn(c);
         given(belegService.darfScannen(c)).willReturn(darfScannen);
         given(belegService.darfSehen(c)).willReturn(darfSehen);
     }
@@ -101,7 +102,7 @@ class KasseShortcutControllerTest {
         mockAuth(true, true);
         given(kasseShortcutService.bankAbhebung(any(), any(), any(), any(), any()))
                 .willReturn(dummyBeleg(BelegKategorie.KASSE_EINNAHME));
-        given(belegService.toDto(any(Beleg.class)))
+        given(belegMapper.toDto(any(Beleg.class)))
                 .willReturn(BelegDto.Response.builder().id(1L).build());
 
         String body = "{\"betrag\":500.00,\"datum\":\"2026-05-13\",\"belegNr\":\"EC-1\",\"beschreibung\":\"x\"}";
@@ -201,7 +202,7 @@ class KasseShortcutControllerTest {
         mockAuth(true, true);
         given(kasseShortcutService.bankAbhebung(any(), any(), any(), any(), any()))
                 .willReturn(dummyBeleg(BelegKategorie.KASSE_EINNAHME));
-        given(belegService.toDto(any(Beleg.class)))
+        given(belegMapper.toDto(any(Beleg.class)))
                 .willReturn(BelegDto.Response.builder().id(1L).build());
 
         String body = "{\"betrag\":500.00,\"datum\":\"2026-05-13\",\"belegNr\":\"EC-1\","
@@ -218,7 +219,7 @@ class KasseShortcutControllerTest {
         mockAuth(true, true);
         given(kasseShortcutService.privatEntnahme(any(), any(), any(), any()))
                 .willReturn(dummyBeleg(BelegKategorie.PRIVATENTNAHME));
-        given(belegService.toDto(any(Beleg.class)))
+        given(belegMapper.toDto(any(Beleg.class)))
                 .willReturn(BelegDto.Response.builder().id(1L).build());
 
         String body = "{\"betrag\":50.00,\"datum\":\"2026-05-13\","
@@ -439,7 +440,7 @@ class KasseShortcutControllerTest {
         Beleg lohn = dummyBeleg(BelegKategorie.KASSE_AUSGABE);
         given(kasseShortcutService.lohnZahlung(any(), any()))
                 .willReturn(new KasseShortcutService.LohnZahlungResult(null, lohn, new BigDecimal("50.00")));
-        given(belegService.toDto(any(Beleg.class))).willReturn(BelegDto.Response.builder().id(1L).build());
+        given(belegMapper.toDto(any(Beleg.class))).willReturn(BelegDto.Response.builder().id(1L).build());
 
         mockMvc.perform(post("/api/buchhaltung/kasse/lohn-zahlung")
                         .contentType(MediaType.APPLICATION_JSON)

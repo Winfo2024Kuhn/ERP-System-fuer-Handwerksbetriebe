@@ -23,7 +23,11 @@ import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterDto;
 import org.example.kalkulationsprogramm.service.LangzeitkrankmeldungService;
 import org.example.kalkulationsprogramm.service.MitarbeiterService;
-import org.example.kalkulationsprogramm.service.ZeiterfassungApiService;
+import org.example.kalkulationsprogramm.service.zeiterfassung.Buchungszeitfenster;
+import org.example.kalkulationsprogramm.service.zeiterfassung.HandyBuchungenAnzeige;
+import org.example.kalkulationsprogramm.service.zeiterfassung.StempelService;
+import org.example.kalkulationsprogramm.service.zeiterfassung.ZeiterfassungAuswahlService;
+import org.example.kalkulationsprogramm.service.zeiterfassung.ZeiterfassungSaldoService;
 import org.example.kalkulationsprogramm.service.ZeiterfassungLieferantenService;
 import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.junit.jupiter.api.BeforeEach;
@@ -68,7 +72,15 @@ class ZeiterfassungMeinSecurityTest {
     @MockitoBean
     AnmeldeCodes anmeldeCodes;
     @MockitoBean
-    ZeiterfassungApiService service;
+    ZeiterfassungAuswahlService auswahl;
+    @MockitoBean
+    StempelService stempel;
+    @MockitoBean
+    HandyBuchungenAnzeige anzeige;
+    @MockitoBean
+    Buchungszeitfenster buchungszeitfenster;
+    @MockitoBean
+    ZeiterfassungSaldoService saldo;
     @MockitoBean
     ZeiterfassungLieferantenService lieferanten;
     @MockitoBean
@@ -87,7 +99,7 @@ class ZeiterfassungMeinSecurityTest {
 
     @Test
     void heuteKommtMitDemGepruefterCodeAusDemHeader() throws Exception {
-        given(service.getHeuteGearbeitet(CODE)).willReturn(Map.of("stunden", 3.5));
+        given(anzeige.getHeuteGearbeitet(CODE)).willReturn(Map.of("stunden", 3.5));
 
         mvc.perform(get("/api/zeiterfassung/mein/heute").header("X-Auth-Token", CODE))
                 .andExpect(status().isOk())
@@ -96,12 +108,12 @@ class ZeiterfassungMeinSecurityTest {
 
     @Test
     void alleNeuenAdressenLiefernDieselbenAntwortenWieDieAlten() throws Exception {
-        given(service.getArbeitsgaengeByMitarbeiterToken(CODE)).willReturn(Optional.of(List.of()));
-        given(service.getAktiveBuchung(CODE)).willReturn(Optional.empty());
-        given(service.getSaldo(CODE, 2026, 11, true)).willReturn(Map.of("jahr", 2026));
-        given(service.getBuchungenByDatum(CODE, LocalDate.of(2026, 11, 3))).willReturn(List.of(Map.of("id", 1)));
-        given(service.getUrlaubsverfallWarnung(CODE)).willReturn(Map.of());
-        given(service.getBuchungszeitfenster(CODE)).willReturn(Map.of("von", "06:00"));
+        given(auswahl.getArbeitsgaengeByMitarbeiterToken(CODE)).willReturn(Optional.of(List.of()));
+        given(anzeige.getAktiveBuchung(CODE)).willReturn(Optional.empty());
+        given(saldo.getSaldo(CODE, 2026, 11, true)).willReturn(Map.of("jahr", 2026));
+        given(anzeige.getBuchungenByDatum(CODE, LocalDate.of(2026, 11, 3))).willReturn(List.of(Map.of("id", 1)));
+        given(saldo.getUrlaubsverfallWarnung(CODE)).willReturn(Map.of());
+        given(buchungszeitfenster.getBuchungszeitfenster(CODE)).willReturn(Map.of("von", "06:00"));
         given(langzeitkrank.getMobileStand(eq(CODE), any())).willReturn(Map.of());
 
         String[][] paare = {
@@ -125,7 +137,7 @@ class ZeiterfassungMeinSecurityTest {
 
     @Test
     void ohneArbeitsgaengeAuchNeu404() throws Exception {
-        given(service.getArbeitsgaengeByMitarbeiterToken(CODE)).willReturn(Optional.empty());
+        given(auswahl.getArbeitsgaengeByMitarbeiterToken(CODE)).willReturn(Optional.empty());
 
         mvc.perform(get("/api/zeiterfassung/mein/arbeitsgaenge").header("X-Auth-Token", CODE))
                 .andExpect(status().isNotFound());
@@ -133,7 +145,7 @@ class ZeiterfassungMeinSecurityTest {
 
     @Test
     void altePfadeMitCodeFunktionierenWeiter() throws Exception {
-        given(service.getHeuteGearbeitet(CODE)).willReturn(Map.of("stunden", 1));
+        given(anzeige.getHeuteGearbeitet(CODE)).willReturn(Map.of("stunden", 1));
 
         mvc.perform(get("/api/zeiterfassung/heute/" + CODE)).andExpect(status().isOk());
         mvc.perform(get("/api/zeiterfassung/heute/" + CODE).param("token", CODE)).andExpect(status().isOk());
@@ -141,7 +153,7 @@ class ZeiterfassungMeinSecurityTest {
 
     @Test
     void cookieReichtFuerGet() throws Exception {
-        given(service.getHeuteGearbeitet(CODE)).willReturn(Map.of("stunden", 2));
+        given(anzeige.getHeuteGearbeitet(CODE)).willReturn(Map.of("stunden", 2));
 
         mvc.perform(get("/api/zeiterfassung/mein/heute").cookie(new Cookie("ze_token", CODE)))
                 .andExpect(status().isOk());
@@ -192,14 +204,14 @@ class ZeiterfassungMeinSecurityTest {
         mvc.perform(get("/api/zeiterfassung/mein/profil").header("X-Auth-Token", "<script>alert(1)</script>")
                 .with(r -> { r.setRemoteAddr("203.0.113.72"); return r; }))
                 .andExpect(status().isUnauthorized());
-        verify(service, never()).getHeuteGearbeitet(anyString());
+        verify(anzeige, never()).getHeuteGearbeitet(anyString());
     }
 
     @Test
     void fremderCodeInDerQueryWirdAbgewiesen() throws Exception {
         mvc.perform(get("/api/zeiterfassung/mein/heute").header("X-Auth-Token", CODE).param("token", FREMDER_CODE))
                 .andExpect(status().isUnauthorized());
-        verify(service, never()).getHeuteGearbeitet(anyString());
+        verify(anzeige, never()).getHeuteGearbeitet(anyString());
     }
 
     @Test
@@ -210,7 +222,7 @@ class ZeiterfassungMeinSecurityTest {
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.message").value("Nur in der Handy-App verfügbar."));
         }
-        verify(service, never()).getHeuteGearbeitet(anyString());
+        verify(anzeige, never()).getHeuteGearbeitet(anyString());
         verify(mitarbeiterService, never()).findById(any());
     }
 }

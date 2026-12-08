@@ -1,4 +1,4 @@
-package org.example.kalkulationsprogramm.service;
+package org.example.kalkulationsprogramm.service.beleg;
 
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegKategorie;
@@ -6,21 +6,19 @@ import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.domain.Kostenstelle;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.BelegDto;
-import org.example.kalkulationsprogramm.repository.AbteilungDokumentBerechtigungRepository;
+import org.example.kalkulationsprogramm.mapper.BelegMapper;
+import org.example.kalkulationsprogramm.service.*;
 import org.example.kalkulationsprogramm.repository.BelegKostenstellenAnteilRepository;
 import org.example.kalkulationsprogramm.repository.BelegPositionRepository;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
-import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
 import org.example.kalkulationsprogramm.repository.KostenstelleRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
-import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -37,26 +35,22 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * Tests fuer die Bar-Saldo-Validierung in {@code BelegService.updateBeleg} und
- * {@code BelegService.createUmbuchung}: wenn der Beleg validiert wird und eine
+ * Tests fuer die Bar-Saldo-Validierung in {@code BelegBearbeitung.aendern} und
+ * {@code BelegUmbuchung.anlegen}: wenn der Beleg validiert wird und eine
  * Bar-Kategorie hat, darf der projizierte Saldo nicht unter den Mindestbestand
  * fallen — sonst HTTP 409.
  *
  * DSGVO-Dummy: nur "Max Mustermann".
  */
 @ExtendWith(MockitoExtension.class)
-class BelegServiceKasseValidationTest {
+class BelegKasseMindestbestandTest {
 
     @Mock private BelegRepository belegRepository;
     @Mock private LieferantenRepository lieferantenRepository;
-    @Mock private MitarbeiterRepository mitarbeiterRepository;
-    @Mock private AbteilungDokumentBerechtigungRepository berechtigungRepository;
     @Mock private SachkontoRepository sachkontoRepository;
     @Mock private KostenstelleRepository kostenstelleRepository;
-    @Mock private BelegKiAnalyseService kiAnalyseService;
     @Mock private BelegZuordnungService zuordnungService;
     @Mock private LieferantDokumentRepository lieferantDokumentRepository;
-    @Mock private FrontendUserProfileRepository frontendUserProfileRepository;
     @Mock private BelegSplitService belegSplitService;
     @Mock private BelegPositionRepository belegPositionRepository;
     @Mock private KasseSaldoService kasseSaldoService;
@@ -66,15 +60,21 @@ class BelegServiceKasseValidationTest {
     // getestet wird es in KassenbuchFestschreibungTest.
     @Mock private BelegAuditService auditService;
     @Mock private KassenbuchSchreibschutz schreibschutz;
-    @Mock private org.example.kalkulationsprogramm.repository.KassenbuchMonatsabschlussRepository monatsabschlussRepository;
 
-    @InjectMocks
-    private BelegService service;
+    private BelegBearbeitung bearbeitung;
+    private BelegUmbuchung umbuchung;
 
     @BeforeEach
     void setUp() {
-        org.springframework.test.util.ReflectionTestUtils.setField(service, "vorschlagService",
+        BelegMapper mapper = new BelegMapper(lieferantDokumentRepository, kostenstelleRepository, sachkontoRepository,
+                belegPositionRepository, belegKostenstellenAnteilRepository,
                 new BelegVorschlagService(belegRepository, sachkontoRepository, kostenstelleRepository));
+        bearbeitung = new BelegBearbeitung(belegRepository, lieferantenRepository, sachkontoRepository,
+                kostenstelleRepository, lieferantDokumentRepository, zuordnungService, belegSplitService,
+                kasseSaldoService, auditService, schreibschutz,
+                new BelegKostenstellenAufteilung(belegKostenstellenAnteilRepository, kostenstelleRepository),
+                null, mapper);
+        umbuchung = new BelegUmbuchung(belegRepository, sachkontoRepository, kasseSaldoService, auditService, schreibschutz);
 
         org.mockito.Mockito.lenient()
                 .when(belegRepository.save(any(Beleg.class)))
@@ -95,7 +95,7 @@ class BelegServiceKasseValidationTest {
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setStatus("VALIDIERT");
 
-        assertThatThrownBy(() -> service.updateBeleg(1L, req, mitarbeiter()))
+        assertThatThrownBy(() -> bearbeitung.aendern(1L, req, mitarbeiter()))
                 .isInstanceOf(KasseUnterdeckungException.class);
         verify(belegRepository, never()).save(any());
     }
@@ -110,7 +110,7 @@ class BelegServiceKasseValidationTest {
         req.setBeschreibung("neuer Text");
         // Status NICHT auf VALIDIERT setzen -> keine Pruefung
 
-        service.updateBeleg(1L, req, mitarbeiter());
+        bearbeitung.aendern(1L, req, mitarbeiter());
 
         verify(kasseSaldoService, never()).assertSaldoMindestensMindestbestand(any());
         verify(belegRepository).save(any(Beleg.class));
@@ -126,7 +126,7 @@ class BelegServiceKasseValidationTest {
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setKostenstelleId(7L);
 
-        assertThatThrownBy(() -> service.updateBeleg(1L, req, mitarbeiter()))
+        assertThatThrownBy(() -> bearbeitung.aendern(1L, req, mitarbeiter()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("keiner Kostenstelle");
         verify(belegRepository, never()).save(any());
@@ -143,7 +143,7 @@ class BelegServiceKasseValidationTest {
         req.setStatus("VALIDIERT");
         req.setBelegKategorie("BANK");
 
-        service.updateBeleg(1L, req, mitarbeiter());
+        bearbeitung.aendern(1L, req, mitarbeiter());
 
         verify(kasseSaldoService, never()).assertSaldoMindestensMindestbestand(any());
     }
@@ -160,7 +160,7 @@ class BelegServiceKasseValidationTest {
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setStatus("VALIDIERT");
 
-        BelegDto.Response result = service.updateBeleg(1L, req, mitarbeiter());
+        BelegDto.Response result = bearbeitung.aendern(1L, req, mitarbeiter());
 
         assertThat(result).isNotNull();
         verify(belegRepository).save(any(Beleg.class));
@@ -177,7 +177,7 @@ class BelegServiceKasseValidationTest {
         req.setBelegDatum(LocalDate.of(2026, 5, 13));
         req.setBetragBrutto(new BigDecimal("100.00"));
 
-        service.createUmbuchung(req, mitarbeiter());
+        umbuchung.anlegen(req, mitarbeiter());
 
         verify(belegRepository).save(any(Beleg.class));
     }
@@ -190,7 +190,7 @@ class BelegServiceKasseValidationTest {
         req.setBelegDatum(LocalDate.of(2026, 5, 13));
         req.setBetragBrutto(new BigDecimal("100.00"));
 
-        service.createUmbuchung(req, mitarbeiter());
+        umbuchung.anlegen(req, mitarbeiter());
 
         verify(kasseSaldoService, never()).assertSaldoMindestensMindestbestand(any());
         verify(belegRepository).save(any(Beleg.class));
@@ -210,7 +210,7 @@ class BelegServiceKasseValidationTest {
         req.setBelegDatum(LocalDate.of(2026, 5, 13));
         req.setBetragBrutto(new BigDecimal("500.00"));
 
-        assertThatThrownBy(() -> service.createUmbuchung(req, mitarbeiter()))
+        assertThatThrownBy(() -> umbuchung.anlegen(req, mitarbeiter()))
                 .isInstanceOf(KasseUnterdeckungException.class);
         verify(belegRepository, never()).save(any());
     }
@@ -223,7 +223,7 @@ class BelegServiceKasseValidationTest {
         req.setBelegDatum(LocalDate.of(2026, 5, 13));
         req.setBetragBrutto(new BigDecimal("100.00"));
 
-        assertThatThrownBy(() -> service.createUmbuchung(req, mitarbeiter()))
+        assertThatThrownBy(() -> umbuchung.anlegen(req, mitarbeiter()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -240,7 +240,7 @@ class BelegServiceKasseValidationTest {
                 split(7L, 60, null),
                 split(8L, 50, null)));
 
-        assertThatThrownBy(() -> service.updateBeleg(1L, req, mitarbeiter()))
+        assertThatThrownBy(() -> bearbeitung.aendern(1L, req, mitarbeiter()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("100%");
         verify(belegKostenstellenAnteilRepository, never()).save(any());
@@ -255,7 +255,7 @@ class BelegServiceKasseValidationTest {
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setKostenstellenSplits(java.util.List.of(split(7L, 50, new BigDecimal("10.00"))));
 
-        assertThatThrownBy(() -> service.updateBeleg(1L, req, mitarbeiter()))
+        assertThatThrownBy(() -> bearbeitung.aendern(1L, req, mitarbeiter()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("prozent ODER absoluterBetrag");
         verify(belegKostenstellenAnteilRepository, never()).save(any());
@@ -270,7 +270,7 @@ class BelegServiceKasseValidationTest {
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setKostenstellenSplits(java.util.List.of(split(7L, null, null)));
 
-        assertThatThrownBy(() -> service.updateBeleg(1L, req, mitarbeiter()))
+        assertThatThrownBy(() -> bearbeitung.aendern(1L, req, mitarbeiter()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("prozent ODER absoluterBetrag");
     }
@@ -286,7 +286,7 @@ class BelegServiceKasseValidationTest {
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setKostenstellenSplits(java.util.List.of(split(999L, 100, null)));
 
-        assertThatThrownBy(() -> service.updateBeleg(1L, req, mitarbeiter()))
+        assertThatThrownBy(() -> bearbeitung.aendern(1L, req, mitarbeiter()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("existiert nicht");
     }
@@ -300,7 +300,7 @@ class BelegServiceKasseValidationTest {
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setKostenstellenSplits(java.util.List.of(split(null, 100, null)));
 
-        assertThatThrownBy(() -> service.updateBeleg(1L, req, mitarbeiter()))
+        assertThatThrownBy(() -> bearbeitung.aendern(1L, req, mitarbeiter()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Kostenstelle pro Split-Eintrag");
     }
@@ -320,7 +320,7 @@ class BelegServiceKasseValidationTest {
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setKostenstellenSplits(java.util.List.of(split(7L, 60, null)));
 
-        service.updateBeleg(1L, req, mitarbeiter());
+        bearbeitung.aendern(1L, req, mitarbeiter());
 
         verify(belegKostenstellenAnteilRepository).deleteByBelegId(eq(1L));
         verify(belegKostenstellenAnteilRepository).save(org.mockito.ArgumentMatchers.argThat(a ->
@@ -344,7 +344,7 @@ class BelegServiceKasseValidationTest {
         req.setBeschreibung("nur Beschreibung aendern");
         // kostenstellenSplits = null -> Splits unveraendert lassen
 
-        service.updateBeleg(1L, req, mitarbeiter());
+        bearbeitung.aendern(1L, req, mitarbeiter());
 
         verify(belegKostenstellenAnteilRepository, never()).deleteByBelegId(any());
         verify(belegKostenstellenAnteilRepository, never()).save(any());

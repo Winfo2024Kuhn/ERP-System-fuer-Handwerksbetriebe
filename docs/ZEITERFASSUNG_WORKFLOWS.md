@@ -2,7 +2,7 @@
 
 > **Zuletzt aktualisiert:** 12.10.2026 (Stand Oktober 2026)  
 > **Anwendung:** react-zeiterfassung (Mobile App / PWA)  
-> **Backend:** `ZeiterfassungApiController` + `ZeiterfassungApiService` (`/api/zeiterfassung/*`)
+> **Backend:** `ZeiterfassungApiController` (`/api/zeiterfassung/*`) mit den Diensten in `service/zeiterfassung/`: `StempelService` (Start, Stop, Pause; dahinter `HandyAnstechen`, `PlatzFuerHandyBuchung`, `HandyBuchungBeenden`, `HandyFeierabend`), `ZeiterfassungSaldoService` (Saldo, Urlaubsverfall; Gesamtsaldo in `HandyGesamtsaldo`), `HandyBuchungenAnzeige` (aktive Buchung, heute gearbeitet, Buchungen eines Tages), `ZeiterfassungAuswahlService` (Projekte, Arbeitsgänge, Kategorien) und `Buchungszeitfenster`. Bis Issue #452 war das alles ein `ZeiterfassungApiService`.
 
 Diese Dokumentation beschreibt alle Workflows der Zeiterfassung-App für die Fehleranalyse.
 
@@ -82,7 +82,7 @@ OfflineService.addPendingEntryWithOperationId('start', {
 ```
 → Lokale Session mit `id: 'offline-' + Date.now()` erstellen → Dashboard
 
-### Backend (`ZeiterfassungApiService.startZeiterfassung`)
+### Backend (`StempelService.startZeiterfassung` → `HandyAnstechen`)
 - Idempotenz: gleicher `idempotencyKey` → vorhandene Buchung wird zurückgegeben, keine zweite angelegt.
 - Pessimistische Sperre auf den Mitarbeiter (`findByLoginTokenAndAktivTrueForUpdate`), danach Prüfung „läuft schon eine Buchung?“.
 - Startzeit = `originalZeit` (falls mitgeschickt), sonst jetzt.
@@ -391,4 +391,5 @@ Auf dem Dashboard erscheinen außerdem nur lesend:
 | 12.10.2026 | Doku an den Code angeglichen: `originalZeit` + `idempotencyKey`, Reparatur-Liste statt stillem Löschen bei 4xx, Erreichbarkeitsprüfung, Stop-/Start-Cooldown und Frisch-Guard, „Arbeit fortsetzen“, Auftragswechsel erst beim Bestätigen, Zeitkonto-Prüfung, `X-Auth-Token`, Auto-Stop mit Nachtrag, weitere Seiten. |
 | 12.10.2026 | Fix Frontend: Tätigkeitswechsel nutzt das über „Ändern“ gewählte Projekt (Online und Offline), Kategorie fällt beim Projektwechsel weg. |
 | 12.10.2026 | Fix Frontend: Neue Buchung wird bei jedem Netzwerkfehler von `fetch` offline gespeichert, nicht nur bei Timeout oder `navigator.onLine = false`. |
+| 08.12.2026 | Umbau ohne Verhaltensänderung (Issue #452): `ZeiterfassungApiService` aufgeteilt in `StempelService`, `ZeiterfassungSaldoService`, `HandyBuchungenAnzeige`, `ZeiterfassungAuswahlService`, `Buchungszeitfenster` und Helfer (siehe Kopf). Idempotenz, Zeilensperre, Transaktionen und Audit unverändert. Ältere Einträge nennen noch den alten Klassennamen. |
 | 22.11.2026 | Handy gewinnt (Abschnitt 11): Meldungen nennen jede Handy-Buchung einzeln, Glocke verlinkt auf den Tag mit markierten Buchungen, verspätete Buchung vom Vortag storniert keinen heute laufenden Büro-Eintrag mehr (409). Auto-Stop-Meldung nennt Überschneidungen (Abschnitt 10). |

@@ -4,7 +4,9 @@ import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.dto.KassenbuchungDto;
+import org.example.kalkulationsprogramm.mapper.BelegMapper;
 import org.example.kalkulationsprogramm.service.*;
+import org.example.kalkulationsprogramm.service.beleg.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -25,19 +27,25 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest({KassenbuchungController.class, BelegController.class})
-@org.springframework.context.annotation.Import(org.example.kalkulationsprogramm.service.beleg.BelegZugriff.class)
+@WebMvcTest({KassenbuchungController.class, BelegController.class, BelegBuchhaltungController.class})
 @AutoConfigureMockMvc(addFilters = false)
 class KassenbuchungControllerTest {
     @Autowired MockMvc mvc;
-    @MockitoBean BelegService belege;
+    @MockitoBean(answers = org.mockito.Answers.CALLS_REAL_METHODS) BelegZugriff belege;
+    @MockitoBean BelegMapper belegMapper;
+    @MockitoBean BelegUpload upload;
+    @MockitoBean BelegAbfrage abfrage;
+    @MockitoBean BelegBearbeitung bearbeitung;
+    @MockitoBean BelegKassenbuch kassenbuch;
+    @MockitoBean BelegSteuerberaterExport steuerberaterExport;
+    @MockitoBean BelegUmbuchung umbuchung;
     @MockitoBean KassenbuchungService buchungen;
     @MockitoBean MwstRechnerService mwst;
 
     private void auth() {
         var caller = new Mitarbeiter(); caller.setId(42L);
-        when(belege.findCaller(any(), any())).thenReturn(caller);
-        when(belege.darfScannen(caller)).thenReturn(true);
+        doReturn(caller).when(belege).aufrufer(any(), any());
+        doReturn(true).when(belege).darfScannen(caller);
     }
     private MockMultipartFile daten(String json) {
         return new MockMultipartFile("daten", "", "application/json", json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -89,7 +97,7 @@ class KassenbuchungControllerTest {
         auth();
         Beleg beleg = new Beleg(); beleg.setId(1L);
         when(buchungen.buche(any(), any(), any())).thenReturn(beleg);
-        when(belege.toDto(beleg)).thenReturn(BelegDto.Response.builder().id(1L).build());
+        when(belegMapper.toDto(beleg)).thenReturn(BelegDto.Response.builder().id(1L).build());
         mvc.perform(multipart("/api/buchhaltung/kassenbuch/buchungen")
                         .file(daten(request())).file(new MockMultipartFile("datei", "beleg.pdf", "application/pdf", new byte[]{1})))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(1));
@@ -117,20 +125,20 @@ class KassenbuchungControllerTest {
         auth();
         Beleg b = new Beleg(); b.setId(1L);
         when(buchungen.bucheUmbuchung(any(), any())).thenReturn(b);
-        when(belege.toDto(b)).thenReturn(BelegDto.Response.builder().id(1L).build());
+        when(belegMapper.toDto(b)).thenReturn(BelegDto.Response.builder().id(1L).build());
         mvc.perform(post("/api/buchhaltung/umbuchungen").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"belegKategorie\":\"" + kategorie + "\",\"belegDatum\":\"2026-09-14\",\"betragBrutto\":119,\"sachkontoId\":1200,\"beschreibung\":\"Muster\",\"notiz\":\"Testnotiz\",\"zahlungsart\":\"Bar\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(1));
         verify(buchungen).bucheUmbuchung(argThat(r -> kategorie.equals(r.getBelegKategorie()) && r.getBetragBrutto().compareTo(new BigDecimal("119")) == 0
                 && r.getSachkontoId().equals(1200L) && "Muster".equals(r.getBeschreibung()) && "Testnotiz".equals(r.getNotiz()) && "Bar".equals(r.getZahlungsart())), any());
-        verify(belege, never()).createUmbuchung(any(), any());
+        verify(umbuchung, never()).anlegen(any(), any());
     }
 
     @Test void bankBuchungBleibtAufAltemPfad() throws Exception {
         auth();
         Beleg b = new Beleg();
-        when(belege.createUmbuchung(any(), any())).thenReturn(b);
-        when(belege.toDto(b)).thenReturn(BelegDto.Response.builder().id(2L).build());
+        when(umbuchung.anlegen(any(), any())).thenReturn(b);
+        when(belegMapper.toDto(b)).thenReturn(BelegDto.Response.builder().id(2L).build());
         mvc.perform(post("/api/buchhaltung/umbuchungen").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"belegKategorie\":\"BANK\",\"betragBrutto\":119}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(2));
