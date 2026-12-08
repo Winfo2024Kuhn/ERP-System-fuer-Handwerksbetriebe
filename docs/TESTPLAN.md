@@ -43,7 +43,7 @@ Gezählt wurden Testdateien und Testmethoden (`@Test` + `@ParameterizedTest`, je
 
 ### Bereits getestete Module ✅ (Auswahl)
 
-**Controller:** AnfrageController, ArtikelController, AusgangsGeschaeftsDokumentController, DateiController, EmailController, FormularTemplateController, KostenVerteilungController, KundeController, LeistungController, LieferantDokumentController, LieferantenController, MietabrechnungController, MietobjektController, MitarbeiterController, OffenePostenController, ProjektController, ZeitverwaltungController, UrlaubsantragController, LangzeitkrankmeldungController, VerrechnungslohnController
+**Controller:** AnfrageController, ArtikelController, AusgangsGeschaeftsDokumentController, AusgangsDokumentPdfController, DateiController, EmailController, FormularTemplateController, KostenVerteilungController, KundeController, LeistungController, LieferantDokumentController, LieferantenController, MietabrechnungController, MietobjektController, MitarbeiterController, OffenePostenController, ProjektController, ZeitbuchungController, ZeitKalenderController, FeiertagController, ZeitkontoController, ProjektZeitauswertungController, UrlaubsantragController, LangzeitkrankmeldungController, VerrechnungslohnController
 
 **Service:** AnfrageService, BestellungService (+ Mapping + PDF), ArtikelImportService, ArtikelMatchingService, FeiertagService, DateiSpeicherService, MonatsSaldoService (+ Warmup), InquiryDetectionService, OfferPriceService, OutOfOfficeResponder, RechnungPdfService, StuecklistePdfService, ProjektManagementService, ZeitkontoService, MietabrechnungService, AusgangsGeschaeftsDokumentService, ZugferdExtractorService, ZugferdErstellService, KostenVerteilungService, ZeitkontoKorrekturService, ZeitbuchungAutoStopService, SpamFilterService, EmailAutoAssignmentService, EmailImportService, EmailAttachmentProcessingService, VendorInvoiceIntegrationService, ArbeitsgangManagementService, BwaService, MietobjektService, ZeiterfassungApiService (Zeitkonto, Nebenläufigkeit, verspäteter Stop), TagesSollService, UrlaubsantragService, LangzeitkrankmeldungService, Monatsabschluss-Services, DatevExportService, LodasDateiWriter, VerrechnungslohnService
 
@@ -435,7 +435,8 @@ Für jeden Controller sind sowohl Happy-Path- als auch Sicherheitstests erforder
 | Controller | Testdatei | Kernmethoden | Tests heute |
 |---|---|---|---|
 | **EmailController** | `EmailControllerTest.java` | GET /api/email/from-addresses, POST /api/email/preview, POST /api/email/send | 13 |
-| **AusgangsGeschaeftsDokumentController** | `AusgangsGeschaeftsDokumentControllerTest.java` | Erstellen, Buchen, Aktualisieren | 45 |
+| **AusgangsGeschaeftsDokumentController** | `AusgangsGeschaeftsDokumentControllerTest.java` | Erstellen, Buchen, Aktualisieren | 59 Läufe (57 Testmethoden, eine davon mit 3 ungültigen IDs) |
+| **AusgangsDokumentPdfController** | `AusgangsDokumentPdfControllerTest.java` | PDF speichern (Stand), Rückfall-PDF, Mahn-Vorschau | 11 |
 | **MietabrechnungController** | `controller/miete/MietabrechnungControllerTest.java` | Abrechnung erstellen/exportieren | 3 |
 | **MietobjektController** | `controller/miete/MietobjektControllerTest.java` | CRUD Mietobjekte + Parteien | 12 |
 | **KostenVerteilungController** | `controller/miete/KostenVerteilungControllerTest.java` | CRUD + Vorjahres-Kopie | 17 |
@@ -445,7 +446,7 @@ Für jeden Controller sind sowohl Happy-Path- als auch Sicherheitstests erforder
 | **OffenePostenController** | `OffenePostenControllerTest.java` | Offene Posten Übersicht | 23 |
 | **LieferantDokumentController** | `LieferantDokumentControllerTest.java` | Dokument-Upload/-Download | 29 |
 
-Hinweis: Der ursprünglich geplante `ZeiterfassungControllerTest` (POST /api/zeitbuchungen, GET /api/zeitkonto) wurde nie angelegt – diese Endpoints gibt es nicht. `ZeiterfassungController` leitet nur die Seite `/zeiterfassung` an die Mobile-App weiter. Zeitbuchungen und Zeitkonten am PC laufen über `ZeitverwaltungController` (`/api/zeitverwaltung/*`), getestet in `ZeitverwaltungControllerTest` (seit Juni 2026, 8 Tests). Die Handy-API (`/api/zeiterfassung/*`, `ZeiterfassungApiController`) hat keinen eigenen Controller-Test; sie ist über `ZeiterfassungApiService*Test` sowie `MobileApiAuthenticationTest`/`MobileApiPolicyTest` abgedeckt.
+Hinweis: Der ursprünglich geplante `ZeiterfassungControllerTest` (POST /api/zeitbuchungen, GET /api/zeitkonto) wurde nie angelegt – diese Endpoints gibt es nicht. `ZeiterfassungController` leitet nur die Seite `/zeiterfassung` an die Mobile-App weiter. Zeitbuchungen und Zeitkonten am PC laufen über `/api/zeitverwaltung/*`, seit Issue #451 aufgeteilt auf `ZeitbuchungController` (`ZeitbuchungControllerTest`, 16 Läufe; Fachlogik in `ZeitbuchungBearbeitungTest` 17: Monatssperre, Stundensatz-Reihenfolge, Stunden-Rundung, Verlauf bei Ändern und Stornieren; Anzeige in `ZeitbuchungAnzeigeTest` 3), `ZeitKalenderController` (`ZeitKalenderControllerTest` 4, `TagesSollCharakterisierungKalenderTest` 2; Tagesrechnung in `KalenderTageTest` 6), `FeiertagController` (`FeiertageSecurityTest` 9), `ZeitkontoController` und `ProjektZeitauswertungController` (`ProjektZeitauswertungControllerTest` 1; Gruppierung, Minutensummen und Sortierung in `ProjektZeitauswertungTest` 5). Die Handy-API (`/api/zeiterfassung/*`, `ZeiterfassungApiController`) hat keinen eigenen Controller-Test; sie ist über `ZeiterfassungApiService*Test` sowie `MobileApiAuthenticationTest`/`MobileApiPolicyTest` abgedeckt.
 
 #### 4.2 Controller-Testschema (pro Controller)
 

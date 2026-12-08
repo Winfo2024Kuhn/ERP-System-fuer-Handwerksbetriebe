@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -43,7 +44,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * Dummy-Daten (DSGVO): Max Mustermann, ID 1.
  */
-@WebMvcTest(ZeitverwaltungController.class)
+@WebMvcTest(ZeitKalenderController.class)
+@Import(org.example.kalkulationsprogramm.service.kalender.KalenderTage.class)
 @AutoConfigureMockMvc(addFilters = false)
 class TagesSollCharakterisierungKalenderTest {
 
@@ -55,29 +57,11 @@ class TagesSollCharakterisierungKalenderTest {
     @MockitoBean
     private org.example.kalkulationsprogramm.repository.AbwesenheitRepository abwesenheitRepository;
     @MockitoBean
-    private org.example.kalkulationsprogramm.repository.MitarbeiterRepository mitarbeiterRepository;
-    @MockitoBean
     private org.example.kalkulationsprogramm.service.FeiertagService feiertagService;
     @MockitoBean
     private org.example.kalkulationsprogramm.service.ZeitkontoService zeitkontoService;
     @MockitoBean
-    private org.example.kalkulationsprogramm.service.ZeitkontoWechselService zeitkontoWechselService;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.service.ProjektAuswertungPdfService projektAuswertungPdfService;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.repository.ProjektRepository projektRepository;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.repository.ArbeitsgangStundensatzRepository arbeitsgangStundensatzRepository;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.repository.ArbeitsgangRepository arbeitsgangRepository;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.service.ZeitbuchungAuditService auditService;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService angemeldeterMitarbeiter;
-    @MockitoBean
     private org.example.kalkulationsprogramm.service.MonatsSaldoService monatsSaldoService;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.service.MonatsSaldoWarmupService monatsSaldoWarmupService;
     @MockitoBean
     private org.example.kalkulationsprogramm.service.TagesSollService tagesSollService;
 
@@ -116,7 +100,8 @@ class TagesSollCharakterisierungKalenderTest {
         // Zeitraum, den der Controller an TagesSollService uebergibt - die
         // Tage im Kalender kaemen trotzdem aus der (zufaellig passenden)
         // festen Map. Mutationsprobe (siehe Report): Zeitraum in
-        // ZeitverwaltungController.getKalender testweise um sechs Monate
+        // die Kalender-Tagesrechnung (damals ZeitverwaltungController.getKalender,
+        // heute KalenderTage) testweise um sechs Monate
         // verschoben - mit der alten festen Rueckgabe blieb der Test gruen,
         // mit dieser Auswertung wird er rot.
         given(tagesSollService.arbeitsSollJeTag(anyLong(), any(), any()))

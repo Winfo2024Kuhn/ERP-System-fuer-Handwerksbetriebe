@@ -116,9 +116,10 @@ fehlt, 400 = Eingabe ungültig.
     (dort kommen intern und verkaufbar ohnehin aus den Buchungen); `interneQuelle` ist dort
     `ZEITBUCHUNGEN`. Umsetzung: `service/verrechnungslohn/InternerAnteil`.
 13. **Stundensatz-Vorschläge.** Das Ergebnis vergleicht für jeden aktiven Arbeitsgang den Satz,
-    der für `jahr` gilt, mit dem Vorschlag. „Gilt“ heißt wie im übrigen Programm
-    (`ZeitverwaltungController`): Satz des Jahres (jüngste ID), sonst der Satz des jüngsten
-    früheren Jahres, sonst der des frühesten späteren Jahres. Das Jahr, aus dem der Satz stammt,
+    der für `jahr` gilt, mit dem Vorschlag. „Gilt“ heißt hier (`GeltenderSatz`): Satz des Jahres
+    (jüngste ID), sonst der Satz des jüngsten früheren Jahres, sonst der des frühesten späteren
+    Jahres. Das weicht vom Buchen von Zeiten ab (`ZeitbuchungBearbeitung`: Satz des
+    Buchungsjahres, sonst der nächste spätere, sonst der neueste überhaupt); ein fachlicher Grund dafür ist nicht festgehalten. Das Jahr, aus dem der Satz stammt,
     steht in `satzAusJahr` (null, wenn es gar keinen gibt); `nurErhoehen` vergleicht mit demselben
     geltenden Satz und schreibt bei Bedarf einen Satz für `jahr`. Verglichen wird mit dem Vorschlag (`verkaufspreisProStunde` + Aufschlag seiner Abteilung, auf
     Cent gerundet) und markiert zu niedrige (`zuNiedrig`: kein Satz oder Satz < Vorschlag).

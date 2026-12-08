@@ -10,14 +10,18 @@ import java.util.List;
 import org.example.kalkulationsprogramm.controller.AbwesenheitController;
 import org.example.kalkulationsprogramm.controller.DatevExportController;
 import org.example.kalkulationsprogramm.controller.DatevKonfigurationController;
+import org.example.kalkulationsprogramm.controller.FeiertagController;
 import org.example.kalkulationsprogramm.controller.LangzeitkrankmeldungController;
 import org.example.kalkulationsprogramm.controller.MitarbeiterSaldoController;
 import org.example.kalkulationsprogramm.controller.MonatsabschlussController;
 import org.example.kalkulationsprogramm.controller.MonatsabschlussUebersichtController;
+import org.example.kalkulationsprogramm.controller.ProjektZeitauswertungController;
 import org.example.kalkulationsprogramm.controller.UrlaubsantragController;
 import org.example.kalkulationsprogramm.controller.ZeitkontenmodellController;
 import org.example.kalkulationsprogramm.controller.ZeitkontoKorrekturController;
-import org.example.kalkulationsprogramm.controller.ZeitverwaltungController;
+import org.example.kalkulationsprogramm.controller.ZeitKalenderController;
+import org.example.kalkulationsprogramm.controller.ZeitbuchungController;
+import org.example.kalkulationsprogramm.controller.ZeitkontoController;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.util.AntPathMatcher;
@@ -35,7 +39,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 class ZeiterfassungSperreAbdeckungTest {
 
     private static final List<Class<?>> ZEITERFASSUNGS_CONTROLLER = List.of(
-            ZeitverwaltungController.class, MitarbeiterSaldoController.class, MonatsabschlussController.class,
+            ZeitbuchungController.class, ZeitKalenderController.class, FeiertagController.class,
+            ZeitkontoController.class, ProjektZeitauswertungController.class, MitarbeiterSaldoController.class, MonatsabschlussController.class,
             MonatsabschlussUebersichtController.class, DatevExportController.class, DatevKonfigurationController.class,
             ZeitkontenmodellController.class, ZeitkontoKorrekturController.class, UrlaubsantragController.class,
             AbwesenheitController.class, LangzeitkrankmeldungController.class);

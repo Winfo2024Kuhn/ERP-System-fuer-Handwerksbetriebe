@@ -30,6 +30,8 @@ Die bisherige PDF steht rechts. „PDF ersetzen“ öffnet die Ablage für eine 
 
 **Frühere Fassungen:** Wurde eine Abrechnung schon einmal geändert, steht in der Liste zum Beispiel „2 frühere Fassungen“. Im Fenster „Lohnabrechnung bearbeiten“ klappt „Frühere Fassungen“ unter dem Bruttolohn die Liste auf: wann geändert, von wem, welcher Bruttolohn galt. „PDF ansehen“ zeigt die alte PDF rechts, „Zur aktuellen PDF“ wechselt zurück.
 
+**Bearbeiten direkt in der Liste:** Wer die Abrechnungen vom Steuerberater monatlich durchgeht, muss dafür nicht zum Mitarbeiter wechseln. Unter **Vorlagen & Stammdaten → Firma → Steuerberater → Lohnabrechnungen im System** hat jede Zeile denselben Stift neben dem Auge. Er öffnet dasselbe Fenster „Lohnabrechnung bearbeiten“. Nach dem Speichern zeigt die Zeile den neuen Bruttolohn und zum Beispiel „1 frühere Fassung“; Jahr, Monat, Steuerberater und Seite bleiben eingestellt.
+
 ## Sammel-PDF zuordnen (alle Mitarbeiter auf einmal)
 
 Schickt der Steuerberater eine PDF mit den Abrechnungen aller Mitarbeiter, geht es schneller unter **Vorlagen & Stammdaten → Firma → Steuerberater → Lohnabrechnungen im System** mit „Sammel-PDF zuordnen“.

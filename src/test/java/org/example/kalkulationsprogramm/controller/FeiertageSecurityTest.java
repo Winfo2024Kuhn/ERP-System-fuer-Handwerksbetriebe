@@ -43,7 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Feiertage pflegen (Issue #222): Anlegen, Anpassen und Löschen wirkt auf Soll und Lohn
  * aller Mitarbeiter und ist deshalb Admins vorbehalten. Lesen darf jeder Angemeldete.
  */
-@WebMvcTest(controllers = ZeitverwaltungController.class)
+@WebMvcTest(controllers = FeiertagController.class)
 @Import({ SecurityConfig.class, FeiertageSecurityTest.EchteFilterBeans.class })
 class FeiertageSecurityTest {
 
@@ -63,20 +63,6 @@ class FeiertageSecurityTest {
     @MockitoBean private FeiertagService feiertagService;
     @MockitoBean private EmailAbsenderService emailAbsenderService;
     @MockitoBean private FrontendUserDetailsService frontendUserDetailsService;
-    @MockitoBean private org.example.kalkulationsprogramm.repository.ZeitbuchungRepository zeitbuchungRepository;
-    @MockitoBean private org.example.kalkulationsprogramm.repository.AbwesenheitRepository abwesenheitRepository;
-    @MockitoBean private org.example.kalkulationsprogramm.repository.MitarbeiterRepository mitarbeiterRepository;
-    @MockitoBean private org.example.kalkulationsprogramm.service.ZeitkontoService zeitkontoService;
-    @MockitoBean private org.example.kalkulationsprogramm.service.ZeitkontoWechselService zeitkontoWechselService;
-    @MockitoBean private org.example.kalkulationsprogramm.service.ProjektAuswertungPdfService projektAuswertungPdfService;
-    @MockitoBean private org.example.kalkulationsprogramm.repository.ProjektRepository projektRepository;
-    @MockitoBean private org.example.kalkulationsprogramm.repository.ArbeitsgangStundensatzRepository arbeitsgangStundensatzRepository;
-    @MockitoBean private org.example.kalkulationsprogramm.repository.ArbeitsgangRepository arbeitsgangRepository;
-    @MockitoBean private org.example.kalkulationsprogramm.service.ZeitbuchungAuditService auditService;
-    @MockitoBean private org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService angemeldeterMitarbeiter;
-    @MockitoBean private org.example.kalkulationsprogramm.service.MonatsSaldoService monatsSaldoService;
-    @MockitoBean private org.example.kalkulationsprogramm.service.MonatsSaldoWarmupService monatsSaldoWarmupService;
-    @MockitoBean private org.example.kalkulationsprogramm.service.TagesSollService tagesSollService;
 
     private static Feiertag feiertag(long id, boolean eigener) {
         Feiertag f = new Feiertag(LocalDate.of(2026, 12, 24), "Heiligabend", "BY", true);

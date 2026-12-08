@@ -15,7 +15,7 @@ import java.util.stream.Stream;
 
 import org.example.kalkulationsprogramm.controller.LieferantDokumentController;
 import org.example.kalkulationsprogramm.controller.UnifiedEmailController;
-import org.example.kalkulationsprogramm.controller.ZeitverwaltungController;
+import org.example.kalkulationsprogramm.controller.ZeitkontoController;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -125,7 +125,7 @@ class AdminMassenlaeufeSecurityTest {
     private static Set<String> echtePostPfade() {
         Set<String> echtePostPfade = new HashSet<>();
         for (Class<?> controller : new Class<?>[] {
-                UnifiedEmailController.class, LieferantDokumentController.class, ZeitverwaltungController.class}) {
+                UnifiedEmailController.class, LieferantDokumentController.class, ZeitkontoController.class}) {
             String basis = AnnotatedElementUtils.findMergedAnnotation(controller, RequestMapping.class).value()[0];
             for (Method methode : controller.getDeclaredMethods()) {
                 PostMapping mapping = AnnotatedElementUtils.findMergedAnnotation(methode, PostMapping.class);

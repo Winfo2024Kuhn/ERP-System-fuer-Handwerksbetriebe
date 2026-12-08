@@ -3,11 +3,12 @@ import { useToast } from '../../components/ui/toast';
 import { holeSeite } from '../../lib/holeSeite';
 import { jahreZusammenfuehren, lohnabrechnungenAdresse } from './firmaHilfen';
 import type { Bwa } from '../bwa/bwaTypen';
-import type { LohnabrechnungDto, SteuerberaterUnterreiter } from './firmaTypen';
+import type { SteuerberaterUnterreiter } from './firmaTypen';
+import type { Lohnabrechnung } from '../mitarbeiter/mitarbeiterTypen';
 
 interface LohnStand {
     schluessel: string;
-    eintraege: LohnabrechnungDto[];
+    eintraege: Lohnabrechnung[];
     gesamt: number;
     fehler: boolean;
 }
@@ -65,7 +66,7 @@ export function useSteuerberaterUnterlagen(sichtbar: boolean, unterreiter: Steue
         };
         if (unterreiter === 'lohnabrechnungen') {
             const fehlertext = 'Lohnabrechnungen konnten nicht geladen werden.';
-            holeSeite<LohnabrechnungDto>(lohnAdresse, fehlertext, abbruch.signal)
+            holeSeite<Lohnabrechnung>(lohnAdresse, fehlertext, abbruch.signal)
                 .then((seite) => {
                     if (!abbruch.signal.aborted) setLohnStand({ schluessel: lohnSchluessel, eintraege: seite.eintraege, gesamt: seite.gesamt, fehler: false });
                 })

@@ -347,7 +347,6 @@ Angebote, Auftragsbestätigungen, Rechnungen, Mahnungen usw. als Ausgangsdokumen
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/{id}/mahnung-vorschau` | Mahn-PDF einer Stufe als Vorschau (speichert und verschickt nichts) |
 | `GET` | `/freigabe-status` | Jüngste digitale Freigabe je Dokument (`ids`) |
 | `GET` | `/{id}/freigabe-audit` | Nachweis einer angenommenen Freigabe (E-Mail, IP, Zeit, Hash) |
 | `GET` | `/{id}` | Einzelnes Dokument. Wie alle Antworten mit diesem Dokument (auch die Listen) mit `ersatzFuerId`/`ersatzFuerNummer` bzw. `ersetztDurchId`/`ersetztDurchNummer` („Neue Rechnung aus Storno“; `ersetztDurch…` auch an der Stornorechnung; sonst `null`) |
@@ -359,12 +358,22 @@ Angebote, Auftragsbestätigungen, Rechnungen, Mahnungen usw. als Ausgangsdokumen
 | `PUT` | `/{id}` | Dokument ändern (nur ungebucht und mit Bearbeitungssperre, sonst `409`). Erzeugt keinen Stand, merkt sich nur den Bearbeiter für den nächsten Stand. Optional `wiederherstellungsZaehler` (Wert aus `GET /{id}`): weicht er ab, wurde das Dokument inzwischen auf einen älteren Stand zurückgesetzt → `409` `{message}`, nichts gespeichert. Antwort und `GET /{id}` liefern `wiederherstellungsZaehler` |
 | `POST` | `/{id}/buchen` | Dokument buchen, danach ist es gesperrt |
 | `POST` | `/{id}/email-versendet` | Nach dem Mail-Versand buchen und Versanddatum setzen |
-| `POST` | `/{id}/pdf-speichern` | Exportiertes PDF ablegen (jeder Export eine eigene Datei). Hält danach einen Stand fest, wenn sich der Inhalt seit dem letzten Stand geändert hat (siehe `AusgangsDokumentStandController`) |
-| `GET` | `/{id}/pdf` | Gespeicherte PDF (`404`, wenn keine da ist) |
 | `DELETE` | `/{id}` | Entwurf mit Begründung (`begruendung`) löschen, Eintrag im Prüfprotokoll (nicht wenn gebucht, versandt, digital angenommen oder storniert) |
 | `GET` | `/{id}/historie` | Änderungsverlauf (Prüfprotokoll) eines Dokuments |
 | `GET` | `/historie/nummer/{dokumentNummer}` | Verlauf über die Dokumentnummer, auch für gelöschte Dokumente |
 | `GET` | `/{id}/abrechnungsverlauf` | Bisherige Rechnungen und Restbetrag zu einem Basisdokument |
+
+### AusgangsDokumentPdfController
+
+**Basis-URL:** `/api/ausgangs-dokumente` (wie `AusgangsGeschaeftsDokumentController`; ausgelagert in Issue #438, Pfade und Antworten unverändert)
+
+PDF-Ablage und PDF-Vorschauen der Ausgangsdokumente.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `POST` | `/{id}/pdf-speichern` | Exportiertes PDF ablegen (jeder Export eine eigene Datei, Body = PDF-Bytes). Hält danach einen Stand fest, wenn sich der Inhalt seit dem letzten Stand geändert hat (siehe `AusgangsDokumentStandController`); scheitert das, bleibt der Export trotzdem gültig. Antwort `{dateiname}`; `400` bei leerem Body oder Fehler beim Ablegen, `409` bei Versionskonflikt |
+| `GET` | `/{id}/pdf` | Rückfall-Link für alte Projekt-Dokumente ohne gespeicherte PDF (`ProjektController` setzt ihn bei `ausgangs-dok-…`-Einträgen): antwortet immer `404` „PDF nicht verfügbar. Bitte exportieren Sie das Dokument erneut.“ Gespeicherte PDFs kommen über den Offenen Posten bzw. `GET /{id}/staende/{standId}/pdf` |
+| `GET` | `/{id}/mahnung-vorschau?stufe=…` | Mahn-PDF einer Stufe (`ZAHLUNGSERINNERUNG`, `ERSTE_MAHNUNG`, `ZWEITE_MAHNUNG`) als Vorschau, inline; speichert und verschickt nichts. `404`, wenn das Dokument fehlt, `400` bei unbekannter Stufe |
 
 ### AusgangsDokumentStornoController
 
@@ -1259,31 +1268,66 @@ Liefert die Handy-App (PWA) aus, kein JSON. Ohne Anmeldung erreichbar.
 
 ## 11. Zeitverwaltung (Büro)
 
-### ZeitverwaltungController
+Die Büro-Endpunkte unter `/api/zeitverwaltung` liegen seit Issue #451 in fünf Controllern (vorher ein `ZeitverwaltungController`); Pfade, Rechte und Antworten sind unverändert. Alle hängen an der Zeiterfassungs-Sperre (`ZeiterfassungZugriffInterceptor`), außer `/feiertage/zwischen`.
+
+### ZeitbuchungController
+
+**Basis-URL:** `/api/zeitverwaltung`
+
+Die Fachlogik für Nachtragen, Ändern und Stornieren (GoBD-Verlauf: erst Version erhöhen, dann protokollieren; Monatssperre; Stundensatz des Buchungsjahres, sonst des nächsten späteren, sonst der neueste; Stunden auf zwei Stellen kaufmännisch gerundet) liegt in `service/zeitbuchung/ZeitbuchungBearbeitung`. Der Controller liest nur die Eingabe, holt den Bearbeiter aus der Anmeldung und übersetzt den gesperrten Monat in `409 {error}`.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/buchungen` | Zeitbuchungen eines Mitarbeiters im Monat (`mitarbeiterId`, `jahr`, `monat`) |
+| `POST` | `/buchungen` | Buchung nachtragen (Erfasser aus der Anmeldung, Version 1 im Verlauf). `400` Ende nicht nach Beginn, `403` Benutzer ohne Mitarbeiter, `409` Monat festgeschrieben |
+| `PUT` | `/buchungen/{id}` | Buchung ändern (Änderungsgrund Pflicht, Bearbeiter aus der Anmeldung, Verlauf bleibt). `400` ohne Grund oder Ende nicht nach Beginn, `404` unbekannt, `409` Monat festgeschrieben |
+| `DELETE` | `/buchungen/{id}` | Buchung stornieren (`grund` optional; Storno im Verlauf). `409` Monat festgeschrieben |
+| `GET` | `/buchungen/{id}/historie` | Änderungsverlauf einer Buchung |
+| `GET` | `/aenderungsgruende` | Auswahlliste der Änderungsgründe |
+
+### ZeitKalenderController
 
 **Basis-URL:** `/api/zeitverwaltung`
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/buchungen` | Zeitbuchungen eines Mitarbeiters im Monat |
-| `PUT` | `/buchungen/{id}` | Buchung ändern (mit Bearbeiter und Änderungsgrund, Verlauf bleibt) |
-| `DELETE` | `/buchungen/{id}` | Buchung stornieren (kein echtes Löschen) |
-| `GET` | `/buchungen/{id}/historie` | Änderungsverlauf einer Buchung |
-| `GET` | `/aenderungsgruende` | Auswahlliste der Änderungsgründe |
-| `POST` | `/buchungen` | Buchung nachtragen |
-| `GET` | `/kalender` | Monatskalender mit Buchungen, Feiertagen und Sollstunden |
-| `GET` | `/feiertage` | Feiertage eines Jahres |
-| `GET` | `/feiertage/zwischen` | Feiertage in einem Zeitraum (auch für die Handy-App) |
-| `POST` | `/feiertage/regenerieren` | Feiertage für einen Jahresbereich neu erzeugen |
+| `GET` | `/kalender` | Monatskalender (`mitarbeiterId`, `jahr`, `monat`): `tage[]` je Kalendertag mit `datum, wochentag, istFeiertag, feiertagName, sollStunden, feiertagsStunden, buchungen[], istStunden` (Tagesrechnung in `service/kalender/KalenderTage`; Abwesenheiten als Einträge mit negativer `id` und echter `abwesenheitId`), dazu `sollStundenMonat, istStundenMonat, korrekturStundenMonat, festgeschrieben, differenz` aus dem MonatsSaldo und `feiertage[]` |
+
+### FeiertagController
+
+**Basis-URL:** `/api/zeitverwaltung`
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/feiertage?jahr=` | Feiertage eines Jahres, auch abgeschaltete |
+| `GET` | `/feiertage/zwischen?von=&bis=` | Aktive Feiertage in einem Zeitraum (auch für die Handy-App, ohne Zeiterfassungs-Sperre) |
+| `POST` | `/feiertage/regenerieren?vonJahr=&bisJahr=` | Gesetzliche Feiertage neu laden; eigene und angepasste bleiben *(nur Admin)*. `400` bei ungültigem Zeitraum |
+| `POST` | `/feiertage` | Eigenen Feiertag anlegen *(nur Admin)* |
+| `PUT` | `/feiertage/{id}` | Halber Tag / abgeschaltet setzen *(nur Admin)*; `404` bei ungültiger ID |
+| `DELETE` | `/feiertage/{id}` | Eigenen Feiertag löschen *(nur Admin)*; `404` bei ungültiger ID |
+
+### ZeitkontoController
+
+**Basis-URL:** `/api/zeitverwaltung`
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
 | `GET` | `/zeitkonten` | Zeitkonto-Stand aller Mitarbeiter |
 | `GET` | `/zeitkonten/{mitarbeiterId}` | Zeitkonto-Stand eines Mitarbeiters |
 | `POST` | `/zeitkonten/{mitarbeiterId}/vorschau` | Vorschau eines Zeitkonto-Wechsels |
 | `PUT` | `/zeitkonten/{mitarbeiterId}` | Zeitkonto-Wechsel übernehmen |
 | `POST` | `/zeitkonten/uebernehmen` | Zeitkonto-Wechsel für mehrere Mitarbeiter |
 | `POST` | `/zeitkonten/{mitarbeiterId}/ausschalten` | Zeitkonto ausschalten |
-| `GET` | `/auswertung/projekt/{projektId}/pdf` | Projektauswertung als PDF |
-| `GET` | `/auswertung/projekt/{projektId}` | Projektauswertung nach Tätigkeiten/Arbeitsgängen |
 | `POST` | `/saldo-cache/warmup` | Monatssalden aller aktiven Mitarbeiter neu in den Zwischenspeicher rechnen *(nur Admin)* |
+
+### ProjektZeitauswertungController
+
+**Basis-URL:** `/api/zeitverwaltung`
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/auswertung/projekt/{projektId}` | Projektauswertung nach Arbeitsgängen (`von`, `bis`, `mitarbeiterId` optional; Grenzen einschließlich). Gruppierung, Minutensummen und Sortierung (absteigend nach Stunden) in `service/zeitbuchung/ProjektZeitauswertung` |
+| `GET` | `/auswertung/projekt/{projektId}/pdf` | Projektauswertung als PDF (Regiebericht, inline; zusätzlich `sortField`, `sortDir`, `groupBy`) |
 
 ### ZeitkontoKorrekturController
 
@@ -2068,9 +2112,10 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 9 | `ArtikelController` | `/api/artikel` | 21 | 8 |
 | 10 | `ArtikelKategorieController` | `/api/artikel/kategorien` | 6 | 8 |
 | 11 | `AusgangsGeschaeftsDokumentAuditController` | `/api/ausgangs-dokumente/audit` | 4 | 5 |
-| 12 | `AusgangsGeschaeftsDokumentController` | `/api/ausgangs-dokumente` | 23 | 5 |
+| 12 | `AusgangsGeschaeftsDokumentController` | `/api/ausgangs-dokumente` | 20 | 5 |
 | 12a | `AusgangsDokumentStandController` | `/api/ausgangs-dokumente/{id}/staende` | 5 | 5 |
 | 12b | `AusgangsDokumentStornoController` | `/api/ausgangs-dokumente` | 2 | 5 |
+| 12c | `AusgangsDokumentPdfController` | `/api/ausgangs-dokumente` | 3 | 5 |
 | 13 | `AuthController` | `/api/auth` | 4 | 1 |
 | 14 | `BeitraegeController` | `/api/beitraege` | 10 | 17 |
 | 15 | `BeitragKiController` | `/api/beitraege/ki` | 1 | 17 |
@@ -2162,4 +2207,8 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 98 | `ZeiterfassungZugangController` | `/api/settings/zeiterfassung-zugang` | 2 | 18 |
 | 99 | `ZeitkontenmodellController` | `/api/zeitverwaltung/zeitkontenmodelle` | 4 | 11 |
 | 100 | `ZeitkontoKorrekturController` | `/api/zeitkonto/korrekturen` | 6 | 11 |
-| 101 | `ZeitverwaltungController` | `/api/zeitverwaltung` | 19 | 11 |
+| 101 | `ZeitbuchungController` | `/api/zeitverwaltung` | 6 | 11 |
+| 101a | `ZeitKalenderController` | `/api/zeitverwaltung` | 1 | 11 |
+| 101b | `FeiertagController` | `/api/zeitverwaltung` | 6 | 11 |
+| 101c | `ZeitkontoController` | `/api/zeitverwaltung` | 7 | 11 |
+| 101d | `ProjektZeitauswertungController` | `/api/zeitverwaltung` | 2 | 11 |

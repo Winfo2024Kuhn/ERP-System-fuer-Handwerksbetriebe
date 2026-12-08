@@ -1,18 +1,18 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '../../components/ui/toast';
 import { describe, expect, it, vi } from 'vitest';
 import { LohnabrechnungenListe } from './LohnabrechnungenListe';
-import type { LohnabrechnungDto } from './firmaTypen';
+import type { Lohnabrechnung } from '../mitarbeiter/mitarbeiterTypen';
 import type { useSteuerberaterUnterlagen } from './useSteuerberaterUnterlagen';
 
-const abrechnung = (teil: Partial<LohnabrechnungDto>): LohnabrechnungDto => ({
+const abrechnung = (teil: Partial<Lohnabrechnung>): Lohnabrechnung => ({
     id: 1, mitarbeiterId: 4, mitarbeiterName: 'Max Mustermann', steuerberaterId: 2, steuerberaterName: 'Steuerbüro Muster',
     jahr: 2026, monat: 3, originalDateiname: 'lohn.pdf', downloadUrl: '/api/lohnabrechnungen/1/download',
-    bruttolohn: 3000, nettolohn: 2000, importDatum: '2026-04-01', status: 'IMPORTIERT', hatPdf: true, ...teil,
+    bruttolohn: 3000, nettolohn: 2000, importDatum: '2026-04-01', status: 'IMPORTIERT', hatPdf: true, anzahlFassungen: 0, ...teil,
 });
 
-const unterlagen = (liste: LohnabrechnungDto[]) => ({
+const unterlagen = (liste: Lohnabrechnung[]) => ({
     lohnabrechnungen: liste, lohnGesamt: liste.length, lohnLaedt: false, lohnFehler: false, lohnSeite: 0, setLohnSeite: vi.fn(),
     jahr: 2026, verfuegbareJahre: [2026], setJahr: vi.fn(), monat: 'alle', setMonat: vi.fn(),
     steuerberaterFilter: 'ALL', setSteuerberaterFilter: vi.fn(), ladeLohnabrechnungenNeu: vi.fn(), ladeJahre: vi.fn(),
@@ -81,5 +81,54 @@ describe('LohnabrechnungenListe', () => {
         expect(screen.getByRole('dialog', { name: 'Sammel-PDF zuordnen' })).toBeVisible();
         await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
         expect(screen.queryByRole('dialog', { name: 'Sammel-PDF zuordnen' })).toBeNull();
+    });
+    it('bietet in jeder Zeile „Bearbeiten“ an, auch ohne PDF', () => {
+        render(<LohnabrechnungenListe steuerberater={[]} unterlagen={unterlagen([
+            abrechnung({ id: 1 }),
+            abrechnung({ id: 2, monat: 2, downloadUrl: null, originalDateiname: null, hatPdf: false, status: 'VON_HAND' }),
+        ])} />);
+        expect(screen.getByRole('button', { name: 'Lohnabrechnung Max Mustermann März 2026 bearbeiten' })).toBeVisible();
+        expect(screen.getByRole('button', { name: 'Lohnabrechnung Max Mustermann Februar 2026 bearbeiten' })).toBeVisible();
+    });
+
+    it('zeigt frühere Fassungen wie am Mitarbeiter an', () => {
+        render(<LohnabrechnungenListe steuerberater={[]} unterlagen={unterlagen([
+            abrechnung({ id: 1, anzahlFassungen: 0 }),
+            abrechnung({ id: 2, monat: 2, anzahlFassungen: 1 }),
+            abrechnung({ id: 3, monat: 1, anzahlFassungen: 3 }),
+        ])} />);
+        expect(screen.getByText('1 frühere Fassung')).toBeVisible();
+        expect(screen.getByText('3 frühere Fassungen')).toBeVisible();
+        expect(screen.queryByText(/0 frühere/)).toBeNull();
+    });
+
+    it('öffnet den Bearbeiten-Dialog und lädt nach dem Speichern neu, ohne Filter oder Seite zu ändern', async () => {
+        URL.createObjectURL = vi.fn(() => 'blob:http://localhost/pdf-1');
+        URL.revokeObjectURL = vi.fn();
+        const aufrufe: { url: string; methode?: string }[] = [];
+        global.fetch = vi.fn((url: string, init?: RequestInit) => {
+            aufrufe.push({ url, methode: init?.method });
+            if (url.endsWith('/download')) return Promise.resolve({ ok: true, status: 200, blob: () => Promise.resolve(new Blob(['%PDF'])) });
+            if (url.endsWith('/fassungen')) return Promise.resolve(new Response('[]', { status: 200 }));
+            return Promise.resolve(new Response(JSON.stringify({ id: 1 }), { status: 200 }));
+        }) as unknown as typeof fetch;
+        const u = { ...unterlagen([abrechnung({})]), lohnSeite: 1, lohnGesamt: 60 } as ReturnType<typeof useSteuerberaterUnterlagen>;
+        render(<ToastProvider><LohnabrechnungenListe steuerberater={[]} unterlagen={u} /></ToastProvider>);
+
+        await userEvent.click(screen.getByRole('button', { name: 'Lohnabrechnung Max Mustermann März 2026 bearbeiten' }));
+        const dialog = screen.getByRole('dialog', { name: 'Lohnabrechnung bearbeiten' });
+        expect(dialog).toBeVisible();
+        const brutto = screen.getByRole('textbox', { name: 'Bruttolohn in €' });
+        await userEvent.clear(brutto);
+        await userEvent.type(brutto, '3100');
+        await userEvent.click(screen.getByRole('button', { name: 'Lohnabrechnung speichern' }));
+
+        await waitFor(() => expect(u.ladeLohnabrechnungenNeu).toHaveBeenCalledTimes(1));
+        expect(aufrufe.filter(a => a.methode === 'PUT').map(a => a.url)).toEqual(['/api/lohnabrechnungen/1']);
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Lohnabrechnung bearbeiten' })).toBeNull());
+        expect(u.setLohnSeite).not.toHaveBeenCalled();
+        expect(u.setJahr).not.toHaveBeenCalled();
+        expect(u.setMonat).not.toHaveBeenCalled();
+        expect(u.setSteuerberaterFilter).not.toHaveBeenCalled();
     });
 });
