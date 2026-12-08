@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmProvider } from '../../components/ui/confirm-dialog';
 import { ToastProvider } from '../../components/ui/toast';
+import { htmlZuEinzeiler } from '../../lib/htmlSanitizer';
 import LeistungenUndKategorien from './LeistungenUndKategorien';
 
 vi.mock('chart.js', () => {
@@ -18,7 +19,7 @@ const ORDNER = [
     { id: 4, bezeichnung: 'Holzbau', parentId: null, verrechnungseinheit: 'QUADRATMETER', beschreibung: '', bildUrl: null, projektAnzahl: 0, leaf: true },
 ];
 const LEISTUNGEN = [
-    { id: 10, name: 'Geländer verzinkt', description: '<p>Flachstahl</p>', price: 149, unit: 'LAUFENDE_METER', folderId: 2 },
+    { id: 10, name: 'Geländer verzinkt', description: 'Flachstahl, feuerverzinkt', price: 149, unit: 'LAUFENDE_METER', folderId: 2 },
     { id: 11, name: 'Glasbrüstung', description: '<p>VSG</p>', price: 420, unit: 'LAUFENDE_METER', folderId: 2 },
 ];
 const AUSWERTUNG = [
@@ -48,6 +49,11 @@ function fetchStub(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
     if (/\/api\/produktkategorien\/\d+$/.test(url) && methode === 'PUT') {
         const form = init?.body as FormData;
         return antwort({ ...ORDNER[1], bezeichnung: form.get('bezeichnung') });
+    }
+    if (/^\/api\/leistungen\/\d+$/.test(url) && methode === 'PUT') {
+        // Wie ein Server, der die Beschreibung anders formatiert zurückgibt, als der Editor sie schickt.
+        const dto = JSON.parse(String(init?.body)) as { description: string };
+        return antwort({ ...dto, id: Number(url.split('/').pop()), description: htmlZuEinzeiler(dto.description) });
     }
     if (/verschieben$/.test(url)) return antwort(ORDNER[2]);
     if (methode === 'DELETE') return Promise.resolve({ ok: true, status: 204, json: () => Promise.resolve({}) } as Response);
@@ -116,6 +122,31 @@ describe('Seite „Leistungen & Kategorien“', () => {
         // Nach dem Speichern geht der Wechsel ohne Rückfrage
         await userEvent.click(within(baum()).getByRole('treeitem', { name: /^Holzbau/ }));
         await waitFor(() => expect(router.state.location.search).toBe('?ordner=4&reiter=ordner'));
+    });
+
+    it('Leistungen-Reiter: Rückfrage nur bei echten Änderungen, nicht nach Öffnen oder Speichern', async () => {
+        const router = zeigeSeite('/leistungen?ordner=2');
+        // Beschreibung als Klartext – der Editor macht daraus <p>…</p>, das ist keine Änderung.
+        await userEvent.click(await screen.findByRole('button', { name: /^Geländer verzinkt/ }));
+        expect(await screen.findByText('Flachstahl, feuerverzinkt')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: /^Glasbrüstung/ }));
+        await userEvent.click(screen.getByRole('button', { name: /^Geländer verzinkt/ }));
+        await userEvent.click(within(baum()).getByRole('treeitem', { name: /^Holzbau/ }));
+        await waitFor(() => expect(router.state.location.search).toBe('?ordner=4'));
+        expect(screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' })).not.toBeInTheDocument();
+
+        await userEvent.click(within(baum()).getByRole('treeitem', { name: /^Geländer/ }));
+        await userEvent.click(await screen.findByRole('button', { name: /^Geländer verzinkt/ }));
+        await userEvent.type(within(screen.getByRole('region', { name: 'Leistung bearbeiten' })).getByLabelText('Name *'), ' feuerverzinkt');
+        await userEvent.click(within(baum()).getByRole('treeitem', { name: /^Holzbau/ }));
+        expect(await screen.findByRole('dialog', { name: 'Änderungen verwerfen?' })).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Weiter bearbeiten' }));
+
+        await userEvent.click(within(screen.getByRole('region', { name: 'Leistung bearbeiten' })).getByRole('button', { name: 'Speichern' }));
+        expect(await screen.findByText('Leistung gespeichert.')).toBeInTheDocument();
+        await userEvent.click(within(baum()).getByRole('treeitem', { name: /^Holzbau/ }));
+        await waitFor(() => expect(router.state.location.search).toBe('?ordner=4'));
+        expect(screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' })).not.toBeInTheDocument();
     });
 
     it('legt einen Unterordner in einem Ordner mit Leistungen an – die Leistungen wandern mit', async () => {
