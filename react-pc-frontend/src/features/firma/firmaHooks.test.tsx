@@ -272,4 +272,23 @@ describe('useSteuerberaterUnterlagen', () => {
         await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`/api/lohnabrechnungen/suche?jahr=${jahr}&monat=3&seite=0&groesse=25`, expect.anything()));
         expect(result.current.lohnSeite).toBe(0);
     });
+
+    it('lädt nach dem Bearbeiten dieselbe Seite mit denselben Filtern neu', async () => {
+        const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(antwort({ eintraege: [], gesamt: 60 })));
+        vi.stubGlobal('fetch', fetchMock);
+        const { result } = renderHook(() => useSteuerberaterUnterlagen(true, 'lohnabrechnungen'), { wrapper });
+        await waitFor(() => expect(result.current.lohnGesamt).toBe(60));
+        act(() => { result.current.setJahr(2026); result.current.setMonat('3'); result.current.setSteuerberaterFilter('2'); });
+        act(() => result.current.setLohnSeite(1));
+        const adresse = '/api/lohnabrechnungen/suche?jahr=2026&monat=3&steuerberaterId=2&seite=1&groesse=25';
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(adresse, expect.anything()));
+        await waitFor(() => expect(result.current.lohnLaedt).toBe(false));
+        const vorher = fetchMock.mock.calls.filter(([url]) => url === adresse).length;
+
+        act(() => result.current.ladeLohnabrechnungenNeu());
+        await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url === adresse)).toHaveLength(vorher + 1));
+        expect(result.current.lohnSeite).toBe(1);
+        expect(result.current.monat).toBe('3');
+        expect(result.current.steuerberaterFilter).toBe('2');
+    });
 });

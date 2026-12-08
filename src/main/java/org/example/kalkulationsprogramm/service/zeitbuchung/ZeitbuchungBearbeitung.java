@@ -1,0 +1,304 @@
+package org.example.kalkulationsprogramm.service.zeitbuchung;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.Optional;
+
+import org.example.kalkulationsprogramm.domain.ArbeitsgangStundensatz;
+import org.example.kalkulationsprogramm.domain.BuchungsTyp;
+import org.example.kalkulationsprogramm.domain.ErfassungsQuelle;
+import org.example.kalkulationsprogramm.domain.Mitarbeiter;
+import org.example.kalkulationsprogramm.domain.Projekt;
+import org.example.kalkulationsprogramm.domain.ProjektProduktkategorie;
+import org.example.kalkulationsprogramm.domain.Zeitbuchung;
+import org.example.kalkulationsprogramm.repository.ArbeitsgangRepository;
+import org.example.kalkulationsprogramm.repository.ArbeitsgangStundensatzRepository;
+import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
+import org.example.kalkulationsprogramm.repository.ProjektRepository;
+import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
+import org.example.kalkulationsprogramm.service.MonatsSaldoService;
+import org.example.kalkulationsprogramm.service.ZeitbuchungAuditService;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * Nachtragen, Ändern und Stornieren von Zeitbuchungen am PC, GoBD-konform: jede Änderung erhöht erst
+ * die Version und schreibt dann den Verlauf ({@link ZeitbuchungAuditService}), Buchung und Protokoll
+ * in einer Transaktion. Ein festgeschriebener Monat ist gesperrt ({@link MonatFestgeschrieben}).
+ * Danach wird der MonatsSaldo-Zwischenspeicher des Monats verworfen.
+ *
+ * <p>Stundensatz einer Buchung: Satz des Buchungsjahres (jüngste ID), sonst der Satz des nächsten
+ * späteren Jahres, sonst der neueste überhaupt. (Der Stundensatz-Rechner nutzt mit
+ * {@code service/verrechnungslohn/GeltenderSatz} bewusst eine andere Reihenfolge.)</p>
+ *
+ * <p>Den Bearbeiter (angemeldeter Benutzer) und die Antwort bestimmt der
+ * {@code ZeitbuchungController}; aus dem früheren {@code ZeitverwaltungController} ausgelagert
+ * (Issue #451), Verhalten unverändert.</p>
+ */
+@Service
+@RequiredArgsConstructor
+public class ZeitbuchungBearbeitung {
+
+    public static final String ENDE_VOR_BEGINN = "Das Ende der Buchung muss nach dem Beginn liegen. "
+            + "Buchungen über Mitternacht bitte auf zwei Tage aufteilen.";
+    public static final String MONAT_FESTGESCHRIEBEN =
+            "Dieser Monat ist bereits festgeschrieben. Bitte setzen Sie zuerst den Monatsabschluss zurück.";
+    static final String STANDARD_STORNOGRUND = "Manuelle Löschung im Büro";
+
+    /** Der Monat der Buchung ist festgeschrieben; der Controller antwortet mit 409. */
+    public static class MonatFestgeschrieben extends RuntimeException {
+        MonatFestgeschrieben() {
+            super(MONAT_FESTGESCHRIEBEN);
+        }
+    }
+
+    private final ZeitbuchungRepository zeitbuchungRepository;
+    private final MitarbeiterRepository mitarbeiterRepository;
+    private final ProjektRepository projektRepository;
+    private final ArbeitsgangStundensatzRepository arbeitsgangStundensatzRepository;
+    private final ArbeitsgangRepository arbeitsgangRepository;
+    private final ZeitbuchungAuditService auditService;
+    private final MonatsSaldoService monatsSaldoService;
+
+    /**
+     * Legt eine Buchung an (Felder wie im Request des PC-Frontends). {@code projektId} ist für Arbeit
+     * Pflicht, {@code -1} heißt „kein Projekt“ (Pause).
+     */
+    @Transactional
+    public Zeitbuchung nachtragen(Map<String, Object> data, Mitarbeiter bearbeiter) {
+        Zeitbuchung buchung = neueBuchungAus(data);
+        pruefeEndeNachBeginn(buchung);
+        berechneStunden(buchung);
+        pruefeMonatOffen(buchung);
+
+        // GoBD-Felder der Erfassung wie in der Handy-App
+        buchung.setErfasstVon(bearbeiter);
+        buchung.setErfasstAm(LocalDateTime.now());
+        buchung.setErfasstVia(ErfassungsQuelle.DESKTOP);
+        buchung.setVersion(1);
+
+        Zeitbuchung saved = zeitbuchungRepository.save(buchung);
+        // Version 1 protokollieren – sonst beginnt die Historie erst mit der ersten Änderung.
+        auditService.protokolliereErstellung(saved, bearbeiter, ErfassungsQuelle.DESKTOP);
+        monatsSaldoService.invalidiereFuerDateTime(saved.getMitarbeiter().getId(), saved.getStartZeit());
+        return saved;
+    }
+
+    private Zeitbuchung neueBuchungAus(Map<String, Object> data) {
+        Zeitbuchung buchung = new Zeitbuchung();
+        BuchungsTyp typ = typAus(data.get("typ"));
+        buchung.setTyp(typ);
+
+        if (data.containsKey("mitarbeiterId")) {
+            Long mitarbeiterId = alsLong(data.get("mitarbeiterId"));
+            buchung.setMitarbeiter(mitarbeiterRepository.findById(mitarbeiterId)
+                    .orElseThrow(() -> new IllegalArgumentException("Mitarbeiter nicht gefunden: " + mitarbeiterId)));
+        }
+        if (data.get("projektId") != null) {
+            Long projektId = alsLong(data.get("projektId"));
+            if (projektId > 0) {
+                buchung.setProjekt(ladeProjekt(projektId));
+            }
+        } else if (typ != BuchungsTyp.PAUSE) {
+            throw new IllegalArgumentException("projektId ist erforderlich für Arbeitsbuchungen");
+        }
+        if (data.get("arbeitsgangId") != null) {
+            // Buchungsjahr aus dem Request: buchung.getStartZeit() ist hier noch leer
+            int buchungsJahr = data.get("startZeit") != null
+                    ? LocalDateTime.parse((String) data.get("startZeit")).getYear()
+                    : LocalDate.now().getYear();
+            setzeArbeitsgang(buchung, alsLong(data.get("arbeitsgangId")), buchungsJahr);
+        }
+        if (data.get("produktkategorieId") != null) {
+            waehleProduktkategorie(buchung.getProjekt(), alsLong(data.get("produktkategorieId")))
+                    .ifPresent(buchung::setProjektProduktkategorie);
+        }
+        if (data.containsKey("startZeit")) {
+            buchung.setStartZeit(LocalDateTime.parse((String) data.get("startZeit")));
+        }
+        if (data.get("endeZeit") != null) {
+            buchung.setEndeZeit(LocalDateTime.parse((String) data.get("endeZeit")));
+        }
+        if (data.containsKey("notiz")) {
+            buchung.setNotiz((String) data.get("notiz"));
+        }
+        return buchung;
+    }
+
+    /** Ändert eine Buchung; nur die im Request enthaltenen Felder. 404, wenn es sie nicht gibt. */
+    @Transactional
+    public Zeitbuchung aendern(Long id, Map<String, Object> data, String aenderungsgrund, Mitarbeiter bearbeiter) {
+        Zeitbuchung buchung = zeitbuchungRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Diese Zeitbuchung gibt es nicht mehr."));
+        pruefeMonatOffen(buchung);
+        uebernehmeAenderungen(buchung, data);
+
+        // Der Prüffall ist erledigt: Ein Mensch hat die Buchung angefasst, die geschätzte Endezeit
+        // des Auto-Stops ist damit abgenickt oder korrigiert (nicht mehr in der Glocke).
+        buchung.setAutomatischBeendet(false);
+        // Erst Version erhöhen, dann protokollieren (sonst Unique-Constraint-Fehler im Verlauf)
+        buchung.markiereAlsGeaendert(bearbeiter);
+        auditService.protokolliereAenderung(buchung, bearbeiter, ErfassungsQuelle.DESKTOP, aenderungsgrund);
+
+        Zeitbuchung saved = zeitbuchungRepository.save(buchung);
+        monatsSaldoService.invalidiereFuerDateTime(buchung.getMitarbeiter().getId(), buchung.getStartZeit());
+        return saved;
+    }
+
+    /** Übernimmt die Felder des Requests in dieser Reihenfolge; Produktkategorie erst nach dem Projektwechsel. */
+    private void uebernehmeAenderungen(Zeitbuchung buchung, Map<String, Object> data) {
+        if (data.containsKey("startZeit")) {
+            buchung.setStartZeit(LocalDateTime.parse((String) data.get("startZeit")));
+        }
+        if (data.containsKey("endeZeit")) {
+            String ende = (String) data.get("endeZeit");
+            buchung.setEndeZeit(ende != null ? LocalDateTime.parse(ende) : null);
+        }
+        if (data.containsKey("notiz")) {
+            buchung.setNotiz((String) data.get("notiz"));
+        }
+        if (data.get("projektId") != null) {
+            buchung.setProjekt(ladeProjekt(alsLong(data.get("projektId"))));
+            // Bei Projektwechsel: Produktkategorie zurücksetzen (wird unten ggf. neu gesetzt)
+            buchung.setProjektProduktkategorie(null);
+        }
+        if (data.get("arbeitsgangId") != null) {
+            int buchungsJahr = buchung.getStartZeit() != null
+                    ? buchung.getStartZeit().getYear()
+                    : LocalDate.now().getYear();
+            setzeArbeitsgang(buchung, alsLong(data.get("arbeitsgangId")), buchungsJahr);
+        }
+        pruefeEndeNachBeginn(buchung);
+        berechneStunden(buchung);
+        if (data.containsKey("produktkategorieId")) {
+            aendereProduktkategorie(buchung, data.get("produktkategorieId"));
+        }
+    }
+
+    /**
+     * Storniert eine Buchung: neue Version mit Storno im Verlauf, dann löschen. Ohne Grund gilt
+     * „Manuelle Löschung im Büro“. Eine unbekannte ID wird ohne Protokoll gelöscht (kein Fehler).
+     */
+    @Transactional
+    public void stornieren(Long id, String grund, Mitarbeiter bearbeiter) {
+        String stornogrund = grund == null || grund.isBlank() ? STANDARD_STORNOGRUND : grund;
+        Zeitbuchung buchung = zeitbuchungRepository.findById(id).orElse(null);
+        Long mitarbeiterId = null;
+        LocalDateTime startZeit = null;
+        if (buchung != null) {
+            mitarbeiterId = buchung.getMitarbeiter().getId();
+            startZeit = buchung.getStartZeit();
+            if (mitarbeiterId != null && monatFestgeschrieben(mitarbeiterId, startZeit)) {
+                throw new MonatFestgeschrieben();
+            }
+            // Erst Version erhöhen, dann Storno protokollieren
+            buchung.markiereAlsGeaendert(bearbeiter);
+            zeitbuchungRepository.save(buchung);
+            auditService.protokolliereStorno(buchung, bearbeiter, ErfassungsQuelle.DESKTOP, stornogrund);
+        }
+        zeitbuchungRepository.deleteById(id);
+        if (mitarbeiterId != null && startZeit != null) {
+            monatsSaldoService.invalidiereFuerDateTime(mitarbeiterId, startZeit);
+        }
+    }
+
+    /**
+     * Buchungen über Mitternacht gibt es nicht: Ein Ende vor (oder gleich) dem Beginn ergäbe eine
+     * negative Dauer am selben Tag. Die Ausnahme rollt die Transaktion samt gesetzter Felder zurück.
+     */
+    private static void pruefeEndeNachBeginn(Zeitbuchung buchung) {
+        if (buchung.getStartZeit() != null && buchung.getEndeZeit() != null
+                && !buchung.getEndeZeit().isAfter(buchung.getStartZeit())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ENDE_VOR_BEGINN);
+        }
+    }
+
+    private void pruefeMonatOffen(Zeitbuchung buchung) {
+        if (buchung.getMitarbeiter() != null
+                && monatFestgeschrieben(buchung.getMitarbeiter().getId(), buchung.getStartZeit())) {
+            throw new MonatFestgeschrieben();
+        }
+    }
+
+    private boolean monatFestgeschrieben(Long mitarbeiterId, LocalDateTime startZeit) {
+        return startZeit != null && monatsSaldoService.isMonatFestgeschrieben(
+                mitarbeiterId, startZeit.getYear(), startZeit.getMonthValue());
+    }
+
+    /** anzahlInStunden aus Start und Ende (Minuten / 60, zwei Stellen, kaufmännisch gerundet). */
+    private static void berechneStunden(Zeitbuchung buchung) {
+        if (buchung.getStartZeit() != null && buchung.getEndeZeit() != null) {
+            long minuten = Duration.between(buchung.getStartZeit(), buchung.getEndeZeit()).toMinutes();
+            buchung.setAnzahlInStunden(BigDecimal.valueOf(minuten)
+                    .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP));
+        }
+    }
+
+    /** Arbeitsgang und geltenden Stundensatz setzen (Reihenfolge siehe Klassenkommentar). */
+    private void setzeArbeitsgang(Zeitbuchung buchung, Long arbeitsgangId, int buchungsJahr) {
+        Optional<ArbeitsgangStundensatz> stundensatz =
+                arbeitsgangStundensatzRepository.findTopByArbeitsgangIdAndJahrOrderByIdDesc(arbeitsgangId, buchungsJahr);
+        if (stundensatz.isEmpty()) {
+            stundensatz = arbeitsgangStundensatzRepository
+                    .findTopByArbeitsgangIdAndJahrGreaterThanEqualOrderByJahrAsc(arbeitsgangId, buchungsJahr);
+        }
+        if (stundensatz.isEmpty()) {
+            stundensatz = arbeitsgangStundensatzRepository.findTopByArbeitsgangIdOrderByJahrDesc(arbeitsgangId);
+        }
+        stundensatz.ifPresent(buchung::setArbeitsgangStundensatz);
+        arbeitsgangRepository.findById(arbeitsgangId).ifPresent(buchung::setArbeitsgang);
+    }
+
+    /**
+     * Beim Ändern: {@code null} setzt die Kategorie zurück; eine ID, die das Projekt nicht hat, ebenso.
+     * Hat die Buchung kein Projekt (oder das Projekt keine Kategorien), bleibt sie unverändert.
+     */
+    private static void aendereProduktkategorie(Zeitbuchung buchung, Object produktkategorieId) {
+        if (produktkategorieId == null) {
+            buchung.setProjektProduktkategorie(null);
+        } else if (buchung.getProjekt() != null && buchung.getProjekt().getProjektProduktkategorien() != null) {
+            buchung.setProjektProduktkategorie(
+                    waehleProduktkategorie(buchung.getProjekt(), alsLong(produktkategorieId)).orElse(null));
+        }
+    }
+
+    /** Die Kategorie des Projekts mit dieser Produktkategorie-ID. */
+    private static Optional<ProjektProduktkategorie> waehleProduktkategorie(Projekt projekt, Long produktkategorieId) {
+        if (projekt == null || projekt.getProjektProduktkategorien() == null) {
+            return Optional.empty();
+        }
+        return projekt.getProjektProduktkategorien().stream()
+                .filter(pk -> pk.getProduktkategorie() != null
+                        && pk.getProduktkategorie().getId().equals(produktkategorieId))
+                .findFirst();
+    }
+
+    private Projekt ladeProjekt(Long projektId) {
+        return projektRepository.findById(projektId)
+                .orElseThrow(() -> new IllegalArgumentException("Projekt nicht gefunden: " + projektId));
+    }
+
+    private static BuchungsTyp typAus(Object typ) {
+        if (typ == null) {
+            return BuchungsTyp.ARBEIT;
+        }
+        try {
+            return BuchungsTyp.valueOf(typ.toString());
+        } catch (IllegalArgumentException e) {
+            return BuchungsTyp.ARBEIT;
+        }
+    }
+
+    private static Long alsLong(Object wert) {
+        return Long.valueOf(wert.toString());
+    }
+}

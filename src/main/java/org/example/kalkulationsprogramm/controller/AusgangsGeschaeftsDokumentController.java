@@ -13,19 +13,15 @@ import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsG
 import org.example.kalkulationsprogramm.dto.Freigabe.AbzuloesendeFreigabeDto;
 import org.example.kalkulationsprogramm.dto.Freigabe.FreigabeAuditDto;
 import org.example.kalkulationsprogramm.dto.Freigabe.FreigabeStatusKurzDto;
-import org.example.kalkulationsprogramm.domain.Mahnstufe;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentAuditService;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
-import org.example.kalkulationsprogramm.service.AutoMahnVersandService;
 import org.example.kalkulationsprogramm.service.DokumentFreigabeService;
 import org.example.kalkulationsprogramm.service.FreigabeAbloesungService;
 import org.example.kalkulationsprogramm.service.DatensatzLockService;
 import org.example.kalkulationsprogramm.service.dokumentstand.DokumentStandService;
 import org.example.kalkulationsprogramm.service.dokumentstand.WiederherstellungsZaehlerPruefung;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -46,14 +42,15 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * REST Controller für Ausgangs-Geschäftsdokumente.
- * Unterstützt: Erstellen, Aktualisieren, Buchen, Löschen, Export.
+ * Unterstützt: Erstellen, Aktualisieren, Buchen, Löschen, Verlauf.
  *
  * <p>Der Bearbeiter im GoBD-Audit (Erstellen, Buchen, Versand, Storno, Löschen)
  * kommt immer aus der Anmeldung ({@link FrontendUserPrincipal#idAus}), nie vom
  * Client — sonst könnte jeder einen fremden Namen ins Protokoll schreiben.
  * Die IP-Adresse liefert aus demselben Grund der {@code ClientIpResolver} (über
  * {@link AusgangsDokumentAnfrageHilfe}). Storno und „Neue Rechnung aus Storno“ liegen im
- * {@link AusgangsDokumentStornoController}.</p>
+ * {@link AusgangsDokumentStornoController}, PDF-Ablage und Mahn-Vorschau im
+ * {@link AusgangsDokumentPdfController}.</p>
  */
 @RestController
 @RequestMapping("/api/ausgangs-dokumente")
@@ -66,32 +63,10 @@ public class AusgangsGeschaeftsDokumentController {
     private final DokumentFreigabeService dokumentFreigabeService;
     private final FreigabeAbloesungService freigabeAbloesungService;
     private final AusgangsGeschaeftsDokumentAuditService auditService;
-    private final AutoMahnVersandService autoMahnVersandService;
     private final DatensatzLockService dokumentLockService;
     private final DokumentStandService standService;
     private final WiederherstellungsZaehlerPruefung zaehlerPruefung;
     private final AusgangsDokumentAnfrageHilfe hilfe;
-
-    /**
-     * Reine Vorschau: rendert die Mahn-PDF einer beliebigen Stufe ohne irgendetwas
-     * zu persistieren oder zu versenden. Wird vom DokumentUebersichtEditor benutzt,
-     * damit der Sachbearbeiter pro Rechnung kontrollieren kann, wie eine
-     * Zahlungserinnerung / 1. / 2. Mahnung konkret aussehen würde — bevor das
-     * automatische Mahnverfahren überhaupt scharf geschaltet wird.
-     */
-    @GetMapping("/{id}/mahnung-vorschau")
-    public ResponseEntity<byte[]> mahnungVorschau(@PathVariable Long id, @RequestParam("stufe") Mahnstufe stufe) {
-        try {
-            byte[] pdf = autoMahnVersandService.generiereVorschauPdfFuerAusgangsRechnung(id, stufe);
-            return ResponseEntity.ok()
-                    .contentType(MediaType.APPLICATION_PDF)
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=mahn-vorschau-" + id + ".pdf")
-                    .body(pdf);
-        } catch (IllegalArgumentException e) {
-            log.warn("Mahn-Vorschau fuer Dokument {} fehlgeschlagen: {}", id, e.getMessage());
-            return ResponseEntity.notFound().build();
-        }
-    }
 
     /**
      * Liefert pro AusgangsGeschaeftsDokument-ID die jüngste relevante digitale Freigabe.
@@ -303,40 +278,6 @@ public class AusgangsGeschaeftsDokumentController {
     }
 
     /**
-     * PDF für ein gebuchtes Dokument speichern.
-     * Wird vom Frontend nach PDF-Generierung aufgerufen, damit der Offene-Posten-Eintrag
-     * direkt auf die PDF-Datei verweist statt auf den Document-Editor.
-     *
-     * <p>Jeder Export (finaler Druck, PDF-Export, E-Mail) landet hier. Danach wird ein Stand
-     * festgehalten, wenn sich der Inhalt seit dem letzten Stand geändert hat
-     * ({@link DokumentStandService#festhaltenNachExport}). Scheitert das, bleibt der Export
-     * trotzdem gültig – der Fehler wird nur protokolliert.</p>
-     */
-    @PostMapping("/{id}/pdf-speichern")
-    public ResponseEntity<?> pdfSpeichern(@PathVariable Long id, @RequestBody byte[] pdfBytes,
-                                          Authentication authentication) {
-        try {
-            if (pdfBytes == null || pdfBytes.length == 0) {
-                return ResponseEntity.badRequest().body("Keine PDF-Daten erhalten");
-            }
-            String dateiname = service.speicherePdfFuerDokument(id, pdfBytes);
-            standNachExportFesthalten(id, FrontendUserPrincipal.idAus(authentication), dateiname);
-            return ResponseEntity.ok(java.util.Map.of("dateiname", dateiname));
-        } catch (ObjectOptimisticLockingFailureException e) {
-            // Versionskonflikt: NICHT hier abfangen, sondern an den globalen
-            // RestExceptionHandler durchreichen -- der macht daraus sauber 409
-            // mit der Handwerker-Meldung statt 400 wie ein gewoehnlicher Fehler.
-            throw e;
-        } catch (ResponseStatusException e) {
-            // Fachliche Meldung mit Status (z. B. Gutschrift-Regeln): als JSON {message} über den RestExceptionHandler.
-            throw e;
-        } catch (RuntimeException e) {
-            log.error("Fehler beim Speichern der PDF für Dokument {}: {}", id, e.getMessage(), e);
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
-    }
-
-    /**
      * Kein Stand beim Speichern – nur vormerken, wer seit dem letzten Export bearbeitet hat. Das
      * Speichern ist hier schon erfolgreich; ein Fehler beim Vormerken (z. B. doppelte Zeile bei zwei
      * gleichzeitigen Speichervorgängen) darf es nie zu 400 machen.
@@ -347,23 +288,6 @@ public class AusgangsGeschaeftsDokumentController {
         } catch (RuntimeException e) {
             log.warn("Bearbeiter für Dokument {} nicht vorgemerkt: {}", id, e.getClass().getSimpleName());
         }
-    }
-
-    private void standNachExportFesthalten(Long id, Long benutzerId, String dateiname) {
-        try {
-            standService.festhaltenNachExport(id, benutzerId, dateiname);
-        } catch (RuntimeException e) {
-            log.error("Stand für Dokument {} konnte nach dem Export nicht festgehalten werden: {}", id, e.getMessage(), e);
-        }
-    }
-
-    /**
-     * PDF für ein AusgangsGeschaeftsDokument abrufen (Fallback für alte Einträge).
-     * Gibt 404 zurück wenn keine PDF gespeichert ist.
-     */
-    @GetMapping("/{id}/pdf")
-    public ResponseEntity<?> getPdf(@PathVariable Long id) {
-        return ResponseEntity.status(404).body("PDF nicht verfügbar. Bitte exportieren Sie das Dokument erneut.");
     }
 
     /**
@@ -452,9 +376,4 @@ public class AusgangsGeschaeftsDokumentController {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
-
-    // TODO: PDF/ZUGFeRD/XML Export Endpoints werden später implementiert
-    // @PostMapping("/{id}/export/pdf")
-    // @PostMapping("/{id}/export/zugferd")
-    // @PostMapping("/{id}/export/xml")
 }

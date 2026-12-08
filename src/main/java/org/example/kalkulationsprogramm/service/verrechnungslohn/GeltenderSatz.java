@@ -7,9 +7,13 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Der Satz eines Arbeitsgangs, der für ein Jahr gilt – wie im übrigen Programm
- * ({@code ZeitverwaltungController}): Satz des Jahres (jüngste ID), sonst der jüngste Satz des
- * jüngsten früheren Jahres, sonst der des frühesten späteren Jahres. Rein, ohne Spring.
+ * Der Satz eines Arbeitsgangs, der für ein Jahr gilt (Stundensatz-Rechner): Satz des Jahres
+ * (jüngste ID), sonst der jüngste Satz des jüngsten früheren Jahres, sonst der des frühesten
+ * späteren Jahres. Rein, ohne Spring.
+ *
+ * <p>Weicht (ohne festgehaltenen fachlichen Grund) vom Buchen von Zeiten ab
+ * ({@link org.example.kalkulationsprogramm.service.zeitbuchung.ZeitbuchungBearbeitung}: Satz des
+ * Buchungsjahres, sonst der nächste spätere, sonst der neueste überhaupt).</p>
  *
  * @param satz             geltender Satz; {@code null} = gar keiner
  * @param ausJahr          Jahr, aus dem der Satz stammt; {@code null} ohne Satz
