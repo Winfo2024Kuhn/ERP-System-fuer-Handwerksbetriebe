@@ -101,7 +101,8 @@ class FlywayMigrationenTest {
             Map.entry("V457__lohnabrechnung_kein_lohn_und_von_hand.sql", 1171078234),
             Map.entry("V458__lohnabrechnung_fassung.sql", -1756930379),
             Map.entry("V459__bg_beitragsbescheid.sql", -2119920322),
-            Map.entry("V460__lieferant_dokument_erechnung_lesefassung.sql", -344405422));
+            Map.entry("V460__lieferant_dokument_erechnung_lesefassung.sql", -344405422),
+            Map.entry("V461__mitarbeiter_anmelde_code_hash.sql", 344595677));
 
     private static final char BOM = 0xFEFF;
 

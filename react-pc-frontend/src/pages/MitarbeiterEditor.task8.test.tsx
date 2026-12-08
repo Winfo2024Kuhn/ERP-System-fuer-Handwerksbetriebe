@@ -16,7 +16,7 @@ const MITARBEITER = {
     id: 42, vorname: 'Max', nachname: 'Mustermann', strasse: null, plz: null, ort: null,
     email: 'max.mustermann@example.invalid', telefon: null, festnetz: null, qualifikation: null,
     stundenlohn: null, geburtstag: null, eintrittsdatum: '2026-01-01', aktiv: true,
-    fuehrtZeitkonto: true, abteilungIds: [], abteilungNames: null, loginToken: null, jahresUrlaub: 30,
+    fuehrtZeitkonto: true, abteilungIds: [], abteilungNames: null, hatAnmeldeCode: false, jahresUrlaub: 30,
 };
 
 const ARBEITSZEIT = {
@@ -219,14 +219,14 @@ describe('MitarbeiterEditor Task 8 – atomare Arbeitszeit', () => {
         const { unmount } = renderEditor();
         await user.click(await screen.findByText('Mustermann', { exact: true }));
         await screen.findByRole('button', { name: 'Bearbeiten' });
-        expect(screen.queryByRole('button', { name: /Token erstellen/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Code erstellen/ })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /QR-Code/ })).not.toBeInTheDocument();
         unmount();
 
         auth.user = { mitarbeiter: { id: 42 } };
         renderEditor();
         await user.click(await screen.findByText('Mustermann', { exact: true }));
-        expect(await screen.findByRole('button', { name: /Token erstellen/ })).toBeVisible();
+        expect(await screen.findByRole('button', { name: /Code erstellen/ })).toBeVisible();
     });
 
     it('zeigt ohne Recht „Zeiterfassung sehen“ nur einen Hinweis und lädt keine Arbeitszeit', async () => {

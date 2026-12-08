@@ -46,6 +46,7 @@ class ZeiterfassungApiServiceVerspaeteterStopTest {
 
     @Mock private ProjektRepository projektRepository;
     @Mock private MitarbeiterRepository mitarbeiterRepository;
+    @Mock org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @Mock private ArbeitsgangRepository arbeitsgangRepository;
     @Mock private ZeitbuchungRepository zeitbuchungRepository;
     @Mock private AbwesenheitRepository abwesenheitRepository;
@@ -78,7 +79,7 @@ class ZeiterfassungApiServiceVerspaeteterStopTest {
     @BeforeEach
     void setUp() {
         service = new ZeiterfassungApiService(
-                projektRepository, mitarbeiterRepository, arbeitsgangRepository,
+                projektRepository, mitarbeiterRepository, anmeldeCodes, arbeitsgangRepository,
                 zeitbuchungRepository, abwesenheitRepository, produktkategorieRepository,
                 arbeitsgangStundensatzRepository, arbeitsgangMapper, dateiSpeicherService,
                 feiertagService, auditService, tagesSollService,
@@ -109,7 +110,7 @@ class ZeiterfassungApiServiceVerspaeteterStopTest {
 
     /** Kein offener Eintrag mehr - der Auto-Stop war schneller. */
     private void keineAktiveBuchung(Mitarbeiter mitarbeiter) {
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrueForUpdate(TOKEN))
+        when(anmeldeCodes.findeAktivenZumSperren(TOKEN))
                 .thenReturn(Optional.of(mitarbeiter));
         when(zeitbuchungRepository.findFirstByMitarbeiterIdAndEndeZeitIsNullOrderByStartZeitDesc(MITARBEITER_ID))
                 .thenReturn(Optional.empty());
@@ -237,7 +238,7 @@ class ZeiterfassungApiServiceVerspaeteterStopTest {
         b.setMitarbeiter(mitarbeiter);
         b.setStartZeit(LocalDateTime.of(2026, 7, 30, 7, 0, 0));
         b.setVersion(1);
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrueForUpdate(TOKEN))
+        when(anmeldeCodes.findeAktivenZumSperren(TOKEN))
                 .thenReturn(Optional.of(mitarbeiter));
         when(zeitbuchungRepository.findFirstByMitarbeiterIdAndEndeZeitIsNullOrderByStartZeitDesc(MITARBEITER_ID))
                 .thenReturn(Optional.of(b));
@@ -338,7 +339,7 @@ class ZeiterfassungApiServiceVerspaeteterStopTest {
         gestern.setAutomatischBeendet(false);
         gestern.setStopIdempotencyKey("stop-key-1");
         when(zeitbuchungRepository.findByStopIdempotencyKey("stop-key-1")).thenReturn(Optional.of(gestern));
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrue(TOKEN)).thenReturn(Optional.of(mitarbeiter));
+        when(anmeldeCodes.findeAktiven(TOKEN)).thenReturn(Optional.of(mitarbeiter));
 
         Map<String, Object> result = service.stopZeiterfassung(TOKEN, ECHTER_FEIERABEND, "stop-key-1");
 

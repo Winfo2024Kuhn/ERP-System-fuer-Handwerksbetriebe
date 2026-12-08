@@ -33,16 +33,16 @@ async function vorbereiten(page: Page, optionen: { startUndStopNetzfehler?: bool
             aktiv = null
             return route.fulfill({ json: { status: 'gestoppt' } })
         }
-        if (url.includes('/api/zeiterfassung/aktiv/')) {
+        if (url.includes('/api/zeiterfassung/mein/aktiv')) {
             return route.fulfill({ json: aktiv ? { ...aktiv, startZeit: new Date().toISOString(), typ: 'ARBEIT' } : { aktiv: false } })
         }
-        if (url.includes('/api/zeiterfassung/buchungszeitfenster/')) {
+        if (url.includes('/api/zeiterfassung/mein/buchungszeitfenster')) {
             return route.fulfill({ json: { fuehrtZeitkonto: true, eingerichtet: true, hinweis: null } })
         }
         if (url.includes('/api/zeiterfassung/projekte')) return route.fulfill({ json: projekte })
         if (url.includes('/api/zeiterfassung/kategorien')) return route.fulfill({ json: [] })
-        if (url.includes('/api/zeiterfassung/arbeitsgaenge')) return route.fulfill({ json: arbeitsgaenge })
-        if (url.includes('/api/zeiterfassung/heute/')) return route.fulfill({ json: { stunden: 0, minuten: 0 } })
+        if (url.includes('/api/zeiterfassung/mein/arbeitsgaenge')) return route.fulfill({ json: arbeitsgaenge })
+        if (url.includes('/api/zeiterfassung/mein/heute')) return route.fulfill({ json: { stunden: 0, minuten: 0 } })
         if (url.includes('/api/')) return route.fulfill({ json: {} })
         return route.continue()
     })

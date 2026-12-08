@@ -44,6 +44,7 @@ class LangzeitkrankmeldungServiceTest {
     private LangzeitkrankmeldungPhaseRepository phaseRepository;
     @Mock
     private MitarbeiterRepository mitarbeiterRepository;
+    @Mock org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @Mock
     private AbwesenheitRepository abwesenheitRepository;
     @Mock
@@ -720,7 +721,7 @@ class LangzeitkrankmeldungServiceTest {
 
     @Test
     void getMobileStand_UnbekanntesToken_LiefertLeereMap() {
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrue("unbekannt")).thenReturn(Optional.empty());
+        when(anmeldeCodes.findeAktiven("unbekannt")).thenReturn(Optional.empty());
 
         Map<String, Object> stand = service.getMobileStand("unbekannt", LocalDate.of(2020, 4, 1));
 
@@ -729,8 +730,8 @@ class LangzeitkrankmeldungServiceTest {
 
     @Test
     void getMobileStand_NutztDieAktivTrueVariante_DeaktivierterMitarbeiterVerliertZugriffAufAltesToken() {
-        // Nachbesserung Abschnitt 4, Befund 3: findByLoginToken (statt
-        // findByLoginTokenAndAktivTrue) wuerde einen deaktivierten Mitarbeiter
+        // Nachbesserung Abschnitt 4, Befund 3: eine Suche ohne Aktiv-Pruefung
+        // (statt AnmeldeCodes.findeAktiven) wuerde einen deaktivierten Mitarbeiter
         // trotzdem finden - das Token wird beim Deaktivieren nirgends
         // geloescht, ein ausgeschiedener Mitarbeiter behielte Lesezugriff auf
         // seinen Krankenstand. Jeder andere unauthentifizierte Mobile-Lesepfad
@@ -739,18 +740,17 @@ class LangzeitkrankmeldungServiceTest {
         // Repository-Methode - ein blosser Wertevergleich waere hier blind,
         // weil Mockito fuer eine unstubbte Optional-Methode ohnehin
         // Optional.empty() liefert.
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrue("altes-token")).thenReturn(Optional.empty());
+        when(anmeldeCodes.findeAktiven("altes-token")).thenReturn(Optional.empty());
 
         Map<String, Object> stand = service.getMobileStand("altes-token", LocalDate.of(2020, 4, 1));
 
         assertTrue(stand.isEmpty());
-        org.mockito.Mockito.verify(mitarbeiterRepository).findByLoginTokenAndAktivTrue("altes-token");
-        org.mockito.Mockito.verify(mitarbeiterRepository, org.mockito.Mockito.never()).findByLoginToken(any());
+        org.mockito.Mockito.verify(anmeldeCodes).findeAktiven("altes-token");
     }
 
     @Test
     void getMobileStand_KeineLaufendePhase_LiefertLeereMap() {
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrue("token")).thenReturn(Optional.of(mitarbeiter));
+        when(anmeldeCodes.findeAktiven("token")).thenReturn(Optional.of(mitarbeiter));
         when(phaseRepository.findImZeitraum(eq(MITARBEITER_ID), any(), any())).thenReturn(List.of());
 
         Map<String, Object> stand = service.getMobileStand("token", LocalDate.of(2020, 4, 1));
@@ -767,7 +767,7 @@ class LangzeitkrankmeldungServiceTest {
                 LocalDate.of(2020, 4, 1), null, new BigDecimal("4.00"));
         meldung.getPhasen().add(wiedereingliederung);
 
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrue("token")).thenReturn(Optional.of(mitarbeiter));
+        when(anmeldeCodes.findeAktiven("token")).thenReturn(Optional.of(mitarbeiter));
         when(phaseRepository.findImZeitraum(eq(MITARBEITER_ID), any(), any())).thenReturn(List.of(wiedereingliederung));
 
         when(tagesSollService.arbeitsSoll(eq(MITARBEITER_ID), any())).thenReturn(new BigDecimal("4.00"));

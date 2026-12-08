@@ -9,10 +9,14 @@ public final class MobileApiPolicy {
     private static Route route(String method, String path) { return new Route(method, Pattern.compile(path)); }
     private static final String ID = "[0-9]+";
     private static final List<Route> ROUTES = List.of(
+        // Eigene Daten ohne Code in der Adresse; der Mitarbeiter kommt aus der geprüften Anmeldung.
+        route("GET", "/api/zeiterfassung/mein/(?:profil|arbeitsgaenge|aktiv|heute|saldo|buchungen|urlaubsverfall|buchungszeitfenster|langzeitkrankmeldung)"),
+        // Übergang, entfällt später: alte Adressen mit dem Code im Pfad (alte App-Fassung, Offline-Warteschlange).
         route("GET", "/api/mitarbeiter/by-token/[^/]+"),
         route("GET", "/api/zeiterfassung/(?:projekte|kategorien|lieferanten|feiertage)"),
         route("GET", "/api/zeiterfassung/(?:projekte|kategorien)/" + ID),
         route("GET", "/api/zeiterfassung/projekte/" + ID + "/bilder"),
+        // Übergang, entfällt später (siehe oben).
         route("GET", "/api/zeiterfassung/(?:arbeitsgaenge|aktiv|heute|saldo|buchungen|urlaubsverfall|buchungszeitfenster|langzeitkrankmeldung)/[^/]+"),
         route("POST", "/api/zeiterfassung/(?:start|stop|pause)"),
         // Eigene Überschneidungs-Meldungen ("Handy gewinnt"); nur die eigenen, siehe Controller.

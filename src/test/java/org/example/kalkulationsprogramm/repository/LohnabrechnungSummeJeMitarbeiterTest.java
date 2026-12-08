@@ -46,7 +46,7 @@ class LohnabrechnungSummeJeMitarbeiterTest {
         Mitarbeiter m = new Mitarbeiter();
         m.setVorname(vorname);
         m.setNachname("Mustermann");
-        m.setLoginToken(token);
+        m.setAnmeldeCodeHash(org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodeHash.von(token));
         m.setArt(MitarbeiterArt.MENSCH);
         m.setAktiv(true);
         return mitarbeiter.saveAndFlush(m);

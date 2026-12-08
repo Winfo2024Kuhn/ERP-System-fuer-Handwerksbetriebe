@@ -39,7 +39,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
  * Dummy-Daten gemaess DSGVO: "Max Mustermann".
  *
  * Fokus: Verifikation dass der Service den pessimistic locked Finder
- * (findByLoginTokenAndAktivTrueForUpdate) verwendet, nicht den nicht
+ * (AnmeldeCodes.findeAktivenZumSperren) verwendet, nicht den nicht
  * gesperrten Finder. Das ist die Anwendungs-Layer-Garantie gegen
  * konkurrierende Start/Stop-Operationen pro Mitarbeiter. Die DB-Garantie
  * kommt zusaetzlich ueber den Unique-Index in V321.
@@ -49,6 +49,7 @@ class ZeiterfassungApiServiceConcurrencyTest {
 
     @Mock private ProjektRepository projektRepository;
     @Mock private MitarbeiterRepository mitarbeiterRepository;
+    @Mock org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @Mock private ArbeitsgangRepository arbeitsgangRepository;
     @Mock private ZeitbuchungRepository zeitbuchungRepository;
     @Mock private AbwesenheitRepository abwesenheitRepository;
@@ -78,7 +79,7 @@ class ZeiterfassungApiServiceConcurrencyTest {
     @BeforeEach
     void setUp() {
         service = new ZeiterfassungApiService(
-                projektRepository, mitarbeiterRepository, arbeitsgangRepository,
+                projektRepository, mitarbeiterRepository, anmeldeCodes, arbeitsgangRepository,
                 zeitbuchungRepository, abwesenheitRepository, produktkategorieRepository,
                 arbeitsgangStundensatzRepository, arbeitsgangMapper, dateiSpeicherService,
                 feiertagService, auditService, tagesSollService,
@@ -92,7 +93,7 @@ class ZeiterfassungApiServiceConcurrencyTest {
         m.setVorname("Max");
         m.setNachname("Mustermann");
         m.setAktiv(true);
-        m.setLoginToken(TOKEN);
+        m.setAnmeldeCodeHash(org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodeHash.von(TOKEN));
         return m;
     }
 
@@ -120,7 +121,7 @@ class ZeiterfassungApiServiceConcurrencyTest {
     void startZeiterfassung_verwendetPessimisticLockedFinder() {
         when(zeitkontoService.versionAm(eq(MITARBEITER_ID), any()))
                 .thenReturn(Optional.of(new org.example.kalkulationsprogramm.domain.ZeitkontoVersion()));
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrueForUpdate(TOKEN))
+        when(anmeldeCodes.findeAktivenZumSperren(TOKEN))
                 .thenReturn(Optional.of(dummyMitarbeiter()));
         when(zeitbuchungRepository.findByMitarbeiterIdAndEndeZeitIsNull(MITARBEITER_ID))
                 .thenReturn(List.of());
@@ -139,8 +140,8 @@ class ZeiterfassungApiServiceConcurrencyTest {
         // KERN-Assertion: Der gesperrte Finder muss aufgerufen worden sein,
         // NICHT der nicht-gesperrte. Sonst koennen zwei parallele Requests
         // beide "keine aktive Buchung" sehen und beide eine Buchung anlegen.
-        verify(mitarbeiterRepository, times(1)).findByLoginTokenAndAktivTrueForUpdate(TOKEN);
-        verify(mitarbeiterRepository, never()).findByLoginTokenAndAktivTrue(TOKEN);
+        verify(anmeldeCodes, times(1)).findeAktivenZumSperren(TOKEN);
+        verify(anmeldeCodes, never()).findeAktiven(TOKEN);
     }
 
     @Test
@@ -157,7 +158,7 @@ class ZeiterfassungApiServiceConcurrencyTest {
         aktiveBuchung.setStartZeit(neuerStart.minusHours(1));
         aktiveBuchung.setErfasstVia(org.example.kalkulationsprogramm.domain.ErfassungsQuelle.MOBILE_APP);
 
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrueForUpdate(TOKEN))
+        when(anmeldeCodes.findeAktivenZumSperren(TOKEN))
                 .thenReturn(Optional.of(dummyMitarbeiter()));
         // Erst laeuft die alte Buchung, nach dem Beenden keine mehr.
         when(zeitbuchungRepository.findByMitarbeiterIdAndEndeZeitIsNull(MITARBEITER_ID))
@@ -195,7 +196,7 @@ class ZeiterfassungApiServiceConcurrencyTest {
         aktiveBuchung.setMitarbeiter(dummyMitarbeiter());
         aktiveBuchung.setStartZeit(laufendSeit);
         aktiveBuchung.setErfasstVia(org.example.kalkulationsprogramm.domain.ErfassungsQuelle.MOBILE_APP);
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrueForUpdate(TOKEN))
+        when(anmeldeCodes.findeAktivenZumSperren(TOKEN))
                 .thenReturn(Optional.of(dummyMitarbeiter()));
         when(zeitbuchungRepository.findByMitarbeiterIdAndEndeZeitIsNull(MITARBEITER_ID))
                 .thenReturn(List.of(aktiveBuchung));
@@ -215,7 +216,7 @@ class ZeiterfassungApiServiceConcurrencyTest {
         when(zeitkontoService.versionAm(eq(MITARBEITER_ID), any()))
                 .thenReturn(Optional.of(new org.example.kalkulationsprogramm.domain.ZeitkontoVersion()));
         LocalDateTime pause = LocalDateTime.now().minusMinutes(5);
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrueForUpdate(TOKEN))
+        when(anmeldeCodes.findeAktivenZumSperren(TOKEN))
                 .thenReturn(Optional.of(dummyMitarbeiter()));
         when(zeitbuchungRepository.findByMitarbeiterIdAndEndeZeitIsNull(MITARBEITER_ID)).thenReturn(List.of());
         when(zeitbuchungRepository.existsByMitarbeiterIdAndStartZeit(MITARBEITER_ID, pause)).thenReturn(true);
@@ -238,7 +239,7 @@ class ZeiterfassungApiServiceConcurrencyTest {
         bueroHeute.setMitarbeiter(dummyMitarbeiter());
         bueroHeute.setStartZeit(java.time.LocalDate.now().atStartOfDay());
         bueroHeute.setErfasstVia(org.example.kalkulationsprogramm.domain.ErfassungsQuelle.DESKTOP);
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrueForUpdate(TOKEN))
+        when(anmeldeCodes.findeAktivenZumSperren(TOKEN))
                 .thenReturn(Optional.of(dummyMitarbeiter()));
         when(zeitbuchungRepository.findByMitarbeiterIdAndEndeZeitIsNull(MITARBEITER_ID))
                 .thenReturn(List.of(bueroHeute));
@@ -257,7 +258,7 @@ class ZeiterfassungApiServiceConcurrencyTest {
 
     @Test
     void startZeiterfassung_idempotencyKey_gibtBestehendeBuchungZurueckOhneLock() {
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrue(TOKEN)).thenReturn(Optional.of(dummyMitarbeiter()));
+        when(anmeldeCodes.findeAktiven(TOKEN)).thenReturn(Optional.of(dummyMitarbeiter()));
         String idempotencyKey = "uuid-max-mustermann-retry";
         Zeitbuchung bestehend = new Zeitbuchung();
         bestehend.setId(555L);
@@ -279,7 +280,7 @@ class ZeiterfassungApiServiceConcurrencyTest {
 
         // Bei Idempotency-Treffer darf KEIN Lock gehalten werden - sonst wuerde
         // ein retry storm unnoetig die DB-Connections blockieren.
-        verify(mitarbeiterRepository, never()).findByLoginTokenAndAktivTrueForUpdate(TOKEN);
+        verify(anmeldeCodes, never()).findeAktivenZumSperren(TOKEN);
         verify(zeitbuchungRepository, never()).save(any(Zeitbuchung.class));
     }
 
@@ -293,7 +294,7 @@ class ZeiterfassungApiServiceConcurrencyTest {
         aktiv.setStartZeit(LocalDateTime.now().minusHours(2));
         aktiv.setVersion(1);
 
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrueForUpdate(TOKEN))
+        when(anmeldeCodes.findeAktivenZumSperren(TOKEN))
                 .thenReturn(Optional.of(dummyMitarbeiter()));
         when(zeitbuchungRepository.findFirstByMitarbeiterIdAndEndeZeitIsNullOrderByStartZeitDesc(MITARBEITER_ID))
                 .thenReturn(Optional.of(aktiv));
@@ -301,13 +302,13 @@ class ZeiterfassungApiServiceConcurrencyTest {
 
         service.stopZeiterfassung(TOKEN, null, null);
 
-        verify(mitarbeiterRepository, times(1)).findByLoginTokenAndAktivTrueForUpdate(TOKEN);
-        verify(mitarbeiterRepository, never()).findByLoginTokenAndAktivTrue(TOKEN);
+        verify(anmeldeCodes, times(1)).findeAktivenZumSperren(TOKEN);
+        verify(anmeldeCodes, never()).findeAktiven(TOKEN);
     }
 
     @Test
     void stopZeiterfassung_stopIdempotencyKey_gibtBestehendeBuchungZurueckOhneLock() {
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrue(TOKEN)).thenReturn(Optional.of(dummyMitarbeiter()));
+        when(anmeldeCodes.findeAktiven(TOKEN)).thenReturn(Optional.of(dummyMitarbeiter()));
         String stopKey = "uuid-stop-retry";
         Zeitbuchung bereitsGestoppt = new Zeitbuchung();
         bereitsGestoppt.setId(888L);
@@ -327,7 +328,7 @@ class ZeiterfassungApiServiceConcurrencyTest {
         assertThat(result.get("idempotent")).isEqualTo(true);
         assertThat(result.get("status")).isEqualTo("already_stopped");
 
-        verify(mitarbeiterRepository, never()).findByLoginTokenAndAktivTrueForUpdate(TOKEN);
+        verify(anmeldeCodes, never()).findeAktivenZumSperren(TOKEN);
         verify(zeitbuchungRepository, never()).save(any(Zeitbuchung.class));
     }
 
@@ -335,7 +336,7 @@ class ZeiterfassungApiServiceConcurrencyTest {
     void startPause_verwendetPessimisticLockedFinder() {
         when(zeitkontoService.versionAm(eq(MITARBEITER_ID), any()))
                 .thenReturn(Optional.of(new org.example.kalkulationsprogramm.domain.ZeitkontoVersion()));
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrueForUpdate(TOKEN))
+        when(anmeldeCodes.findeAktivenZumSperren(TOKEN))
                 .thenReturn(Optional.of(dummyMitarbeiter()));
         when(zeitbuchungRepository.findByMitarbeiterIdAndEndeZeitIsNull(MITARBEITER_ID))
                 .thenReturn(List.of());
@@ -347,8 +348,8 @@ class ZeiterfassungApiServiceConcurrencyTest {
 
         service.startPause(TOKEN, null, null);
 
-        verify(mitarbeiterRepository, times(1)).findByLoginTokenAndAktivTrueForUpdate(TOKEN);
-        verify(mitarbeiterRepository, never()).findByLoginTokenAndAktivTrue(TOKEN);
+        verify(anmeldeCodes, times(1)).findeAktivenZumSperren(TOKEN);
+        verify(anmeldeCodes, never()).findeAktiven(TOKEN);
     }
 
     /**
@@ -364,7 +365,7 @@ class ZeiterfassungApiServiceConcurrencyTest {
         when(zeitkontoService.versionAm(eq(MITARBEITER_ID), any()))
                 .thenReturn(Optional.of(new org.example.kalkulationsprogramm.domain.ZeitkontoVersion()));
         Mitarbeiter mitarbeiter = dummyMitarbeiter();
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrueForUpdate(TOKEN))
+        when(anmeldeCodes.findeAktivenZumSperren(TOKEN))
                 .thenReturn(Optional.of(mitarbeiter));
 
         Zeitbuchung offen1 = new Zeitbuchung();
@@ -431,7 +432,7 @@ class ZeiterfassungApiServiceConcurrencyTest {
         when(zeitkontoService.versionAm(eq(MITARBEITER_ID), any()))
                 .thenReturn(Optional.of(new org.example.kalkulationsprogramm.domain.ZeitkontoVersion()));
         Mitarbeiter mitarbeiter = dummyMitarbeiter();
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrueForUpdate(TOKEN))
+        when(anmeldeCodes.findeAktivenZumSperren(TOKEN))
                 .thenReturn(Optional.of(mitarbeiter));
 
         Zeitbuchung offeneBuchung = new Zeitbuchung();

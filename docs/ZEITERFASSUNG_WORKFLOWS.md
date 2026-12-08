@@ -27,13 +27,14 @@ Alle Schreib-Aufrufe schicken zusätzlich `originalZeit` (Zeitpunkt der Aktion a
 ## 0. Voraussetzungen: Anmeldung und eingerichtete Arbeitszeit
 
 ### Anmeldung per Token
-- Anmeldung über QR-Code bzw. Link mit `?token=…` (`App.tsx` → `validateAndStoreToken`), geprüft über `GET /api/mitarbeiter/by-token/{token}`.
+- Anmeldung über QR-Code bzw. Link mit dem Anmelde-Code (neue QR-Codes: `…/zeiterfassung/#token=…`, alte `?token=…` gelten weiter), geprüft über `GET /api/zeiterfassung/mein/profil` mit Header `X-Auth-Token` (Übergang: `GET /api/mitarbeiter/by-token/{token}`).
+- Der Server speichert den Code nur als Hash plus verschlüsselte Fassung; „Neuen Code erstellen“ im Büro macht den alten sofort ungültig (Details: `docs/MOBILE_TOKEN_SECURITY.md`, „Anmelde-Code“).
 - Token und Mitarbeiter liegen in `localStorage` (`zeiterfassung_token`, `zeiterfassung_mitarbeiter`) und zusätzlich als Cookies `ze_token` / `ze_mitarbeiter` (Fallback, weil iOS-PWAs den `localStorage` leeren können).
 - `src/auth/mobileTransport.ts` (`createMobileFetch`, in `main.tsx` global eingehängt) setzt bei jedem Aufruf auf `/api/…` den Header `X-Auth-Token`. Im Backend prüft `MobileTokenAuthenticationFilter`, dass Header-, Pfad-, Query- und Body-Token (`token` im JSON) übereinstimmen; erlaubte Routen stehen abschließend in `MobileApiPolicy`. Zu viele Fehlversuche → `429` mit `Retry-After`.
 - Beim App-Start prüft `syncData()`, ob der Mitarbeiter noch aktiv ist. `401/403/404` oder `aktiv=false` → automatische Abmeldung; `429` → angemeldet bleiben und später erneut abgleichen.
 
 ### Arbeitszeit eingerichtet?
-- Dashboard und `ZeiterfassungPage` laden `GET /api/zeiterfassung/buchungszeitfenster/{token}`. Antwort: `fuehrtZeitkonto`, `eingerichtet`, `istGeschaeftsfuehrer`, `kontenGefuehrt`, `hinweis`, `buchungStartZeit`, `buchungEndeZeit`.
+- Dashboard und `ZeiterfassungPage` laden `GET /api/zeiterfassung/mein/buchungszeitfenster` (Übergang: `…/buchungszeitfenster/{token}`). Antwort: `fuehrtZeitkonto`, `eingerichtet`, `istGeschaeftsfuehrer`, `kontenGefuehrt`, `hinweis`, `buchungStartZeit`, `buchungEndeZeit`.
 - Buchen geht nur, wenn `fuehrtZeitkonto = true` **und** (`eingerichtet = true` oder Geschäftsführer) – siehe `hatEingerichtetesZeitkonto()` in `src/types/zeitkonto.ts`.
 - Sonst zeigt das Dashboard „Zeiterfassung derzeit nicht verfügbar“, die Buchungsseite „Keine neue Zeitbuchung möglich“ (mit Knopf „Erneut prüfen“). Die Knöpfe Pause/Tätigkeit/Auftrag/Kategorie und die Kacheln „Abwesenheit beantragen“, „Saldenauswertung“, „Heute gearbeitet“ werden ausgeblendet.
 - Das Backend prüft dasselbe bei jedem Start und jeder Pause (`pruefeNeuenStart`): Zeiterfassung ausgeschaltet oder keine gültige Zeitkonto-Version für heute bzw. den Buchungstag → `409 CONFLICT`. Geschäftsführer brauchen keine Zeitkonto-Version.

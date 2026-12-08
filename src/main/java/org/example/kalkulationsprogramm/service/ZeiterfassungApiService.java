@@ -45,6 +45,7 @@ import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.ProduktkategorieRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
+import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
@@ -72,6 +73,7 @@ public class ZeiterfassungApiService {
 
     private final ProjektRepository projektRepository;
     private final MitarbeiterRepository mitarbeiterRepository;
+    private final AnmeldeCodes anmeldeCodes;
     private final ArbeitsgangRepository arbeitsgangRepository;
     private final ZeitbuchungRepository zeitbuchungRepository;
     private final AbwesenheitRepository abwesenheitRepository;
@@ -157,7 +159,7 @@ public class ZeiterfassungApiService {
      */
     @Transactional(readOnly = true)
     public Optional<List<ArbeitsgangResponseDto>> getArbeitsgaengeByMitarbeiterToken(String token) {
-        return mitarbeiterRepository.findByLoginTokenAndAktivTrue(token)
+        return anmeldeCodes.findeAktiven(token)
                 .map(mitarbeiter -> {
                     // Keine Abteilungen zugewiesen -> alle Arbeitsgänge zeigen
                     if (mitarbeiter.getAbteilungen() == null || mitarbeiter.getAbteilungen().isEmpty()) {
@@ -212,7 +214,7 @@ public class ZeiterfassungApiService {
         // Serialisiert alle Start/Stop/Pause-Operationen pro Mitarbeiter und
         // verhindert die "check-then-insert"-Race-Condition, in der zwei Threads
         // beide "keine aktive Buchung" sehen und beide eine neue Buchung anlegen.
-        Mitarbeiter mitarbeiter = mitarbeiterRepository.findByLoginTokenAndAktivTrueForUpdate(token)
+        Mitarbeiter mitarbeiter = anmeldeCodes.findeAktivenZumSperren(token)
                 .orElseThrow(() -> new RuntimeException("Mitarbeiter nicht gefunden"));
 
         // Nach Lock-Acquire: Idempotency erneut prüfen, da inzwischen ein anderer
@@ -318,7 +320,7 @@ public class ZeiterfassungApiService {
         // Pessimistic Lock auf Mitarbeiter, damit zwischen Read der aktiven
         // Buchung und Update kein anderer Thread eine neue Buchung anlegen
         // oder die gleiche Buchung stoppen kann.
-        Mitarbeiter mitarbeiter = mitarbeiterRepository.findByLoginTokenAndAktivTrueForUpdate(token)
+        Mitarbeiter mitarbeiter = anmeldeCodes.findeAktivenZumSperren(token)
                 .orElseThrow(() -> new RuntimeException("Mitarbeiter nicht gefunden"));
 
         // Nach Lock-Acquire: Idempotency erneut prüfen.
@@ -545,7 +547,7 @@ public class ZeiterfassungApiService {
 
         // Pessimistic Lock auf Mitarbeiter: Pause stoppt eine aktive Arbeitsbuchung
         // und legt eine neue Buchung an - das muss serialisiert ablaufen.
-        Mitarbeiter mitarbeiter = mitarbeiterRepository.findByLoginTokenAndAktivTrueForUpdate(token)
+        Mitarbeiter mitarbeiter = anmeldeCodes.findeAktivenZumSperren(token)
                 .orElseThrow(() -> new RuntimeException("Mitarbeiter nicht gefunden"));
 
         // Nach Lock-Acquire: Idempotency erneut prüfen.
@@ -694,7 +696,7 @@ public class ZeiterfassungApiService {
      */
     @Transactional(readOnly = true)
     public Optional<Map<String, Object>> getAktiveBuchung(String token) {
-        return mitarbeiterRepository.findByLoginTokenAndAktivTrue(token)
+        return anmeldeCodes.findeAktiven(token)
                 .flatMap(mitarbeiter -> zeitbuchungRepository
                         .findFirstByMitarbeiterIdAndEndeZeitIsNullOrderByStartZeitDesc(mitarbeiter.getId()))
                 .map(buchung -> {
@@ -754,7 +756,7 @@ public class ZeiterfassungApiService {
         result.put("buchungenAnzahl", 0);
         result.put("aktiveBuchungStartZeit", null);
 
-        Optional<Mitarbeiter> mitarbeiterOpt = mitarbeiterRepository.findByLoginTokenAndAktivTrue(token);
+        Optional<Mitarbeiter> mitarbeiterOpt = anmeldeCodes.findeAktiven(token);
         if (mitarbeiterOpt.isEmpty()) {
             return result;
         }
@@ -803,7 +805,7 @@ public class ZeiterfassungApiService {
      */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getBuchungenByDatum(String token, LocalDate datum) {
-        Optional<Mitarbeiter> mitarbeiterOpt = mitarbeiterRepository.findByLoginTokenAndAktivTrue(token);
+        Optional<Mitarbeiter> mitarbeiterOpt = anmeldeCodes.findeAktiven(token);
         if (mitarbeiterOpt.isEmpty()) {
             return List.of();
         }
@@ -1024,7 +1026,7 @@ public class ZeiterfassungApiService {
      */
     @Transactional(readOnly = true)
     public Map<String, Object> getSaldo(String token, Integer jahr, Integer monat, Boolean gesamtBisHeute) {
-        return berechneSaldo(mitarbeiterRepository.findByLoginTokenAndAktivTrue(token), jahr, monat, gesamtBisHeute);
+        return berechneSaldo(anmeldeCodes.findeAktiven(token), jahr, monat, gesamtBisHeute);
     }
 
     /**
@@ -1259,7 +1261,7 @@ public class ZeiterfassungApiService {
      */
     @Transactional(readOnly = true)
     public Map<String, Object> getBuchungszeitfenster(String token) {
-        Mitarbeiter mitarbeiter = mitarbeiterRepository.findByLoginTokenAndAktivTrue(token)
+        Mitarbeiter mitarbeiter = anmeldeCodes.findeAktiven(token)
                 .orElseThrow(() -> new RuntimeException("Mitarbeiter nicht gefunden"));
 
         Optional<ZeitkontoVersion> version = zeitkontoService.versionAm(mitarbeiter.getId(), LocalDate.now());
@@ -1273,7 +1275,7 @@ public class ZeiterfassungApiService {
     }
 
     private void pruefeBuchungsEigentuemer(String token, Zeitbuchung buchung) {
-        Mitarbeiter mitarbeiter = mitarbeiterRepository.findByLoginTokenAndAktivTrue(token)
+        Mitarbeiter mitarbeiter = anmeldeCodes.findeAktiven(token)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Mitarbeiter nicht gefunden"));
         if (buchung.getMitarbeiter() == null || !Objects.equals(mitarbeiter.getId(), buchung.getMitarbeiter().getId())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Diese Buchung gehört nicht zu Ihrem Zugang.");

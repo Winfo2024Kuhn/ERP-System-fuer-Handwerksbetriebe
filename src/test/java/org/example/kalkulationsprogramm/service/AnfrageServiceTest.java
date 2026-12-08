@@ -555,7 +555,7 @@ class AnfrageServiceTest {
         Anfrage offenManuell = anfrageMit(3L, LocalDateTime.of(2024, 1, 3, 0, 0));
         when(anfrageRepository.findAllWithKundenEmails())
                 .thenReturn(List.of(offenWebseite, beendetManuell, offenManuell));
-        when(anfrageRepository.findFunnelAnfrageIds(AnfrageFunnelService.SYSTEM_MITARBEITER_TOKEN))
+        when(anfrageRepository.findFunnelAnfrageIds(AnfrageFunnelService.SYSTEM_MITARBEITER_KENNUNG))
                 .thenReturn(List.of(1L));
         return neueServiceMitAnfragen(anfrageRepository);
     }

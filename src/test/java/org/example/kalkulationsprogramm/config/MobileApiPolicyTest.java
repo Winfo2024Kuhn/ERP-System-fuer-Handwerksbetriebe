@@ -34,6 +34,15 @@ class MobileApiPolicyTest {
                 new Endpoint("/api/zeiterfassung/urlaubsverfall/token", "GET,HEAD"),
                 new Endpoint("/api/zeiterfassung/buchungszeitfenster/token", "GET,HEAD"),
                 new Endpoint("/api/zeiterfassung/langzeitkrankmeldung/token", "GET,HEAD"),
+                new Endpoint("/api/zeiterfassung/mein/profil", "GET,HEAD"),
+                new Endpoint("/api/zeiterfassung/mein/arbeitsgaenge", "GET,HEAD"),
+                new Endpoint("/api/zeiterfassung/mein/aktiv", "GET,HEAD"),
+                new Endpoint("/api/zeiterfassung/mein/heute", "GET,HEAD"),
+                new Endpoint("/api/zeiterfassung/mein/saldo", "GET,HEAD"),
+                new Endpoint("/api/zeiterfassung/mein/buchungen", "GET,HEAD"),
+                new Endpoint("/api/zeiterfassung/mein/urlaubsverfall", "GET,HEAD"),
+                new Endpoint("/api/zeiterfassung/mein/buchungszeitfenster", "GET,HEAD"),
+                new Endpoint("/api/zeiterfassung/mein/langzeitkrankmeldung", "GET,HEAD"),
                 new Endpoint("/api/zeiterfassung/start", "POST"),
                 new Endpoint("/api/zeiterfassung/stop", "POST"),
                 new Endpoint("/api/zeiterfassung/pause", "POST"),
@@ -117,7 +126,10 @@ class MobileApiPolicyTest {
             "POST, /api/buchhaltung/belege", "DELETE, /api/buchhaltung/mobile/belege/42",
             "PUT, /api/firma", "POST, /api/mahnwesen/lauf", "POST, /api/admin/projekte/wartung",
             "GET, /api/zeiterfassung/projekte/42/verwaltung", "GET, /api/lieferanten/bilder/file/a/b/vorschau",
-            "GET, /api/projekte/42/notizen/7/geheim", "GET, /api/dokumente/geheim/unterordner/datei.pdf"
+            "GET, /api/projekte/42/notizen/7/geheim", "GET, /api/dokumente/geheim/unterordner/datei.pdf",
+            "POST, /api/zeiterfassung/mein/heute", "GET, /api/zeiterfassung/mein/lohn",
+            "GET, /api/zeiterfassung/mein/heute/7", "GET, /api/mitarbeiter/7/anmelde-code",
+            "POST, /api/mitarbeiter/7/anmelde-code", "GET, /api/mitarbeiter/7/qr-code"
     })
     void verwaltungUndNichtFreigegebeneUnterpfadeBleibenVerboten(String method, String path) {
         assertThat(MobileApiPolicy.allows(method, path)).isFalse();

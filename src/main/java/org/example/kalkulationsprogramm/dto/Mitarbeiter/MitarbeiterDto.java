@@ -27,7 +27,8 @@ public class MitarbeiterDto {
     private Boolean fuehrtZeitkonto;
     private List<Long> abteilungIds;
     private String abteilungNames; // Komma-separierte Namen für Anzeige
-    private String loginToken;
+    /** Hat der Mitarbeiter einen Anmelde-Code für die Handy-App? Den Code selbst liefert nur {@code /anmelde-code}. */
+    private boolean hatAnmeldeCode;
 
     // Lohn-/Sozialversicherungs-Felder (siehe V297__mitarbeiter_sv_felder.sql).
     private String beschaeftigungsart;

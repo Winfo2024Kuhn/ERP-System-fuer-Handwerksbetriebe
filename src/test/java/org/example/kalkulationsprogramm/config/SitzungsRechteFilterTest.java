@@ -73,7 +73,7 @@ class SitzungsRechteFilterTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean FrontendUserDetailsService users;
-    @MockitoBean MitarbeiterRepository mitarbeiter;
+        @MockitoBean org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
 
     @Test
     void neuesAdminRechtGiltOhneNeueAnmeldung() throws Exception {
@@ -134,7 +134,7 @@ class SitzungsRechteFilterTest {
         Mitarbeiter max = new Mitarbeiter();
         max.setId(9L);
         max.setAktiv(true);
-        when(mitarbeiter.findByLoginTokenAndAktivTrue(HANDY_TOKEN)).thenReturn(Optional.of(max));
+        when(anmeldeCodes.findeAktiven(HANDY_TOKEN)).thenReturn(Optional.of(max));
 
         mvc.perform(get("/api/lieferanten/5").header("X-Auth-Token", HANDY_TOKEN))
                 .andExpect(status().isOk())

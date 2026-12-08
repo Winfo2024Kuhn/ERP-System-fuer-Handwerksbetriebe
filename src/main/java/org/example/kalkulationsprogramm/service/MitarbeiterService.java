@@ -30,7 +30,6 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -43,11 +42,6 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.google.zxing.BarcodeFormat;
-import com.google.zxing.WriterException;
-import com.google.zxing.client.j2se.MatrixToImageWriter;
-import com.google.zxing.common.BitMatrix;
-import com.google.zxing.qrcode.QRCodeWriter;
 
 @Service
 @RequiredArgsConstructor
@@ -64,9 +58,6 @@ public class MitarbeiterService {
     @Value("${file.upload-dir:uploads}")
     private String uploadDir;
 
-    @Value("${zeiterfassung.base-url:http://localhost:8080}")
-    private String zeiterfassungBaseUrl;
-
     @Transactional(readOnly = true)
     public List<MitarbeiterDto> list() {
         return repository.findMenschen().stream()
@@ -77,12 +68,6 @@ public class MitarbeiterService {
     @Transactional(readOnly = true)
     public Optional<MitarbeiterDto> findById(Long id) {
         return repository.findById(id).filter(m -> m.getArt() == MitarbeiterArt.MENSCH).map(this::mapToDto);
-    }
-
-    @Transactional(readOnly = true)
-    public Optional<MitarbeiterDto> findByToken(String token) {
-        // Nur aktive Mitarbeiter dürfen sich einloggen
-        return repository.findByLoginTokenAndAktivTrue(token).map(this::mapToDto);
     }
 
     /**
@@ -236,7 +221,7 @@ public class MitarbeiterService {
         dto.setAktiv(!Boolean.FALSE.equals(m.getAktiv())); // leer zählt als aktiv
         dto.setArt(m.getArt());
         dto.setFuehrtZeitkonto(m.getFuehrtZeitkonto());
-        dto.setLoginToken(m.getLoginToken());
+        dto.setHatAnmeldeCode(m.getAnmeldeCodeHash() != null);
 
         // Abteilungen (N:M)
         if (m.getAbteilungen() != null && !m.getAbteilungen().isEmpty()) {
@@ -270,43 +255,6 @@ public class MitarbeiterService {
         dto.setProduktiveStundenProWoche(m.getProduktiveStundenProWoche());
 
         return dto;
-    }
-
-    // ==================== QR-CODE METHODS ====================
-
-    @Transactional
-    public String generateLoginToken(Long id) {
-        Mitarbeiter mitarbeiter = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Mitarbeiter nicht gefunden"));
-        requireMensch(mitarbeiter);
-        String token = UUID.randomUUID().toString();
-        mitarbeiter.setLoginToken(token);
-        repository.save(mitarbeiter);
-        return token;
-    }
-
-    public byte[] generateQrCode(Long id, int width, int height) {
-        Mitarbeiter mitarbeiter = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Mitarbeiter nicht gefunden"));
-        requireMensch(mitarbeiter);
-
-        String token = mitarbeiter.getLoginToken();
-        if (token == null || token.isEmpty()) {
-            throw new RuntimeException("Kein Login-Token vorhanden. Bitte erst Token generieren.");
-        }
-
-        // QR-Code Inhalt: Web-URL für Zeiterfassungs-App
-        String qrContent = zeiterfassungBaseUrl + "/zeiterfassung/?token=" + token;
-
-        try {
-            QRCodeWriter qrCodeWriter = new QRCodeWriter();
-            BitMatrix bitMatrix = qrCodeWriter.encode(qrContent, BarcodeFormat.QR_CODE, width, height);
-            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-            MatrixToImageWriter.writeToStream(bitMatrix, "PNG", outputStream);
-            return outputStream.toByteArray();
-        } catch (WriterException | IOException e) {
-            throw new RuntimeException("Fehler beim Generieren des QR-Codes", e);
-        }
     }
 
     private MitarbeiterDokumentResponseDto mapToDokumentDto(MitarbeiterDokument d) {

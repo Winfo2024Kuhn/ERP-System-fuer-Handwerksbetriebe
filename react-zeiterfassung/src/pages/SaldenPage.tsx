@@ -5,6 +5,7 @@ import { zeitkontoHinweis } from '../types/zeitkonto'
 import { useZeitkontoStatus } from '../hooks/useZeitkontoStatus'
 import { anspruchHinweis, formatUrlaubstage, tageMitEinheit, vorjahresHinweis, type VorjahresRest } from '../lib/urlaubsantrag'
 import { feiertageAnzahlText } from '../lib/bundeslaender'
+import { meinAdresse } from '../auth/meinApi'
 
 interface Mitarbeiter {
     id: number
@@ -80,7 +81,7 @@ export default function SaldenPage({ syncStatus, onSync }: SaldenPageProps) {
     const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1)
     const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear())
 
-    const holeSaldo = (token: string, month?: number, year?: number) => {
+    const holeSaldo = (month?: number, year?: number) => {
         // ========== API-Aufruf für Saldodaten ==========
         //
         // GESAMTSALDO-BERECHNUNG (gesamtBisHeute=true):
@@ -94,13 +95,8 @@ export default function SaldenPage({ syncStatus, onSync }: SaldenPageProps) {
         // Das PC-Frontend (ZeiterfassungKalender) hat ein anderes Verhalten:
         // Dort wird das Gesamtsaldo bis zum Ende des ausgewählten Jahres berechnet.
         //
-        let url = `/api/zeiterfassung/saldo/${token}`
-        const params = new URLSearchParams()
-        if (year) params.append('jahr', year.toString())
-        if (month) params.append('monat', month.toString())
         // WICHTIG: gesamtBisHeute=true = Gesamtsaldo immer bis heute berechnen
-        params.append('gesamtBisHeute', 'true')
-        if (params.toString()) url += `?${params.toString()}`
+        const url = meinAdresse('saldo', { jahr: year || undefined, monat: month || undefined, gesamtBisHeute: true })
 
         return fetch(url)
             .then(
@@ -130,12 +126,12 @@ export default function SaldenPage({ syncStatus, onSync }: SaldenPageProps) {
             setLoading(false)
             return
         }
-        void holeSaldo(token, month, year)
+        void holeSaldo(month, year)
     }
 
     useEffect(() => {
         const token = localStorage.getItem('zeiterfassung_token')
-        if (token && saldenFreigegeben) void holeSaldo(token, selectedMonth, selectedYear)
+        if (token && saldenFreigegeben) void holeSaldo(selectedMonth, selectedYear)
     }, [selectedMonth, selectedYear, saldenFreigegeben])
 
     // Navigate to previous or next month

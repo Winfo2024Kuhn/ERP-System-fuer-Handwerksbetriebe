@@ -89,8 +89,7 @@ class LieferantenControllerTest {
   private org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService lieferantDokumentZugriffService;
   @MockitoBean
   private org.example.kalkulationsprogramm.service.BelegZuordnungService belegZuordnungService;
-  @MockitoBean
-  private MitarbeiterRepository mitarbeiterRepository;
+      @MockitoBean org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
   @MockitoBean
   private LieferantArtikelpreisService lieferantArtikelpreisService;
   @MockitoBean
@@ -628,7 +627,7 @@ class LieferantenControllerTest {
     mitarbeiter.setVorname("Max");
     mitarbeiter.setNachname("Mustermann");
     when(lieferantenRepository.findById(TEST_LIEFERANT_ID)).thenReturn(Optional.of(lieferant(TEST_LIEFERANT_ID)));
-    when(mitarbeiterRepository.findByLoginTokenAndAktivTrue("tok")).thenReturn(Optional.of(mitarbeiter));
+    when(anmeldeCodes.findeAktiven("tok")).thenReturn(Optional.of(mitarbeiter));
     when(lieferantBildRepository.save(any())).thenAnswer(aufruf -> aufruf.getArgument(0));
     var datei = new MockMultipartFile("datei", "../../Kratzer.jpg", "image/jpeg", new byte[] { 1, 2, 3 });
 

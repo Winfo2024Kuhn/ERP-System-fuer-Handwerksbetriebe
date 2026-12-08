@@ -19,6 +19,8 @@ import {
     type FailedEntry,
     type PendingEntry,
 } from './buchungsWarteschlange'
+import { meinAdresse } from '../auth/meinApi'
+import { alteCodeSchluesselEntfernen, meinCacheSchluessel } from './meinCache'
 
 // Für bestehende Importe aus der App weiterhin hier erreichbar.
 export { ABGLEICH_ANFRAGE_ZEITLIMIT_MS, buildBookingRequestPayload, istVoruebergehenderFehler } from './buchungsWarteschlange'
@@ -71,9 +73,7 @@ const CACHE_KEYS = {
     arbeitsgaenge: 'arbeitsgaenge', // Global list
     arbeitsgaenge_personal: 'arbeitsgaenge_personal', // User specific list
     kunden: 'kunden',
-    heute_gearbeitet: 'heute_gearbeitet', // Today's hours (cached)
-    zeitkonto_status: 'zeitkonto_status', // Arbeitszeit eingerichtet? (je Mitarbeiter-Token)
-    tagesbuchungen: 'tagesbuchungen', // Daily bookings per employee/date
+    // Eigene Daten (heute gearbeitet, Arbeitszeit-Status, Tagesbuchungen) je Mitarbeiter-ID: meinCache.ts
     lastSync: 'last_sync',
 }
 
@@ -308,10 +308,10 @@ export const OfflineService = {
             await Promise.all([
                 // Arbeitszeit-Status merken: Ohne Netz zeigt die App sonst fälschlich
                 // „keine Arbeitszeit eingerichtet“ und sperrt Pause und Wechsel.
-                token ? OfflineService.getZeitkontoStatus(token) : Promise.resolve(null),
+                token ? OfflineService.getZeitkontoStatus() : Promise.resolve(null),
                 OfflineService.getKategorien(),
                 OfflineService.getArbeitsgaenge(), // Global
-                OfflineService.getArbeitsgaenge(token), // Personal (für Zeiterfassung!)
+                token ? OfflineService.getEigeneArbeitsgaenge() : Promise.resolve(null), // Personal (für Zeiterfassung!)
                 OfflineService.getKunden(),
                 OfflineService.getLieferanten(),
             ])
@@ -400,12 +400,17 @@ export const OfflineService = {
         return fetchWithCache('/api/zeiterfassung/kategorien', CACHE_KEYS.kategorien)
     },
 
-    async getArbeitsgaenge(token?: string) {
-        if (token) {
-            return fetchWithCache(`/api/zeiterfassung/arbeitsgaenge/${token}`, CACHE_KEYS.arbeitsgaenge_personal)
-        }
+    async getArbeitsgaenge() {
         return fetchWithCache('/api/arbeitsgaenge', CACHE_KEYS.arbeitsgaenge)
     },
+
+    /** Arbeitsgänge des angemeldeten Mitarbeiters (für die Zeiterfassung). */
+    async getEigeneArbeitsgaenge() {
+        return fetchWithCache(meinAdresse('arbeitsgaenge'), CACHE_KEYS.arbeitsgaenge_personal)
+    },
+
+    /** Beim Start einmal: gemerkte Daten unter Schlüsseln mit Code entfernen (siehe meinCache.ts). */
+    alteCodeSchluesselEntfernen,
 
     async getLieferanten() {
         return fetchWithCache<{
@@ -478,22 +483,22 @@ export const OfflineService = {
     },
 
     // Heute gearbeitet - cached for offline
-    async getHeuteGearbeitet(token: string): Promise<HeuteGearbeitetResult> {
+    async getHeuteGearbeitet(): Promise<HeuteGearbeitetResult> {
         const db = await oeffneBuchungsDB()
-        const cacheKey = `${CACHE_KEYS.heute_gearbeitet}_${token}`
+        const cacheKey = meinCacheSchluessel('heute_gearbeitet')
 
         // Always try fetch first (with aggressive timeout) - navigator.onLine is unreliable
         try {
             const controller = new AbortController()
             const timeoutId = setTimeout(() => controller.abort(), 2000) // Aggressive 2s timeout
 
-            const res = await fetch(`/api/zeiterfassung/heute/${token}`, { signal: controller.signal })
+            const res = await fetch(meinAdresse('heute'), { signal: controller.signal })
             clearTimeout(timeoutId)
 
             if (res.ok) {
                 const data = await res.json()
                 // Cache the fresh data
-                await db.put('master_data', { key: cacheKey, value: data })
+                if (cacheKey) await db.put('master_data', { key: cacheKey, value: data })
                 return {
                     stunden: data.stunden || 0,
                     minuten: data.minuten || 0,
@@ -507,7 +512,7 @@ export const OfflineService = {
         }
 
         // Offline or error - return cached
-        const cached = await db.get('master_data', cacheKey)
+        const cached = cacheKey ? await db.get('master_data', cacheKey) : undefined
         const cachedValue = cached?.value as { stunden?: number; minuten?: number; aktiveBuchungStartZeit?: string | null } | undefined
         return {
             stunden: cachedValue?.stunden || 0,
@@ -517,15 +522,15 @@ export const OfflineService = {
         }
     },
 
-    async getTagesbuchungen(token: string, datum: string): Promise<{ buchungen: Record<string, unknown>[]; fromCache: boolean }> {
+    async getTagesbuchungen(datum: string): Promise<{ buchungen: Record<string, unknown>[]; fromCache: boolean }> {
         const db = await oeffneBuchungsDB()
-        const cacheKey = `${CACHE_KEYS.tagesbuchungen}_${token}_${datum}`
+        const cacheKey = meinCacheSchluessel('tagesbuchungen', datum)
 
         try {
             const controller = new AbortController()
             const timeoutId = setTimeout(() => controller.abort(), 2000)
 
-            const res = await fetch(`/api/zeiterfassung/buchungen/${encodeURIComponent(token)}?datum=${encodeURIComponent(datum)}`, {
+            const res = await fetch(meinAdresse('buchungen', { datum }), {
                 signal: controller.signal,
             })
             clearTimeout(timeoutId)
@@ -533,14 +538,14 @@ export const OfflineService = {
             if (res.ok) {
                 const data = await res.json()
                 const buchungen = Array.isArray(data) ? data : []
-                await db.put('master_data', { key: cacheKey, value: buchungen })
+                if (cacheKey) await db.put('master_data', { key: cacheKey, value: buchungen })
                 return { buchungen, fromCache: false }
             }
         } catch {
             console.log('📴 Tagesbuchungen: Server nicht erreichbar, nutze Cache')
         }
 
-        const cached = await db.get('master_data', cacheKey)
+        const cached = cacheKey ? await db.get('master_data', cacheKey) : undefined
         return {
             buchungen: Array.isArray(cached?.value) ? cached.value as Record<string, unknown>[] : [],
             fromCache: true,
@@ -728,13 +733,13 @@ export const OfflineService = {
      * Eine echte Server-Antwort (200) gilt immer und ersetzt den gemerkten Stand – auch wenn
      * der Handy-Speicher nicht nutzbar ist (z. B. privater Modus); er ist nur die Reserve.
      */
-    async getZeitkontoStatus(token: string): Promise<{ status: ZeitkontoStatus | null; ausCache: boolean }> {
-        const cacheKey = `${CACHE_KEYS.zeitkonto_status}_${token}`
+    async getZeitkontoStatus(): Promise<{ status: ZeitkontoStatus | null; ausCache: boolean }> {
+        const cacheKey = meinCacheSchluessel('zeitkonto_status')
 
         const controller = new AbortController()
         const timeoutId = setTimeout(() => controller.abort(), ZEITKONTO_ZEITLIMIT_MS)
         try {
-            const res = await fetch(`/api/zeiterfassung/buchungszeitfenster/${encodeURIComponent(token)}`, {
+            const res = await fetch(meinAdresse('buchungszeitfenster'), {
                 signal: controller.signal,
             })
             if (res.ok) {
@@ -744,7 +749,7 @@ export const OfflineService = {
                     // lokale catch es ab und die gültige Server-Antwort kommt trotzdem zurück.
                     await Promise.resolve()
                         .then(() => oeffneBuchungsDB())
-                        .then(db => db.put('master_data', { key: cacheKey, value: data }))
+                        .then(db => cacheKey ? db.put('master_data', { key: cacheKey, value: data }) : undefined)
                         .catch(() => undefined) // Merken klappt nicht: Die Antwort gilt trotzdem.
                     return { status: data, ausCache: false }
                 }
@@ -759,6 +764,7 @@ export const OfflineService = {
         } finally {
             clearTimeout(timeoutId)
         }
+        if (!cacheKey) return { status: null, ausCache: true }
         const db = await oeffneBuchungsDB()
         const cached = await db.get('master_data', cacheKey)
         return {

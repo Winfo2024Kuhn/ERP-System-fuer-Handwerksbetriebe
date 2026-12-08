@@ -48,6 +48,7 @@ class MitarbeiterSaldoControllerTest {
     @MockitoBean ZeiterfassungApiService service;
     @MockitoBean FrontendUserDetailsService users;
     @MockitoBean MitarbeiterRepository mitarbeiter;
+    @MockitoBean org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
 
     @Test
     void ohneAnmeldung401() throws Exception {
@@ -60,7 +61,7 @@ class MitarbeiterSaldoControllerTest {
         Mitarbeiter m = new Mitarbeiter();
         m.setId(7L);
         m.setAktiv(true);
-        when(mitarbeiter.findByLoginTokenAndAktivTrue(TOKEN)).thenReturn(Optional.of(m));
+        when(anmeldeCodes.findeAktiven(TOKEN)).thenReturn(Optional.of(m));
         mvc.perform(get("/api/zeitverwaltung/mitarbeiter/1/saldo").header("X-Auth-Token", TOKEN))
                 .andExpect(status().isUnauthorized());
         verify(service, never()).getSaldoFuerMitarbeiter(anyLong(), any());

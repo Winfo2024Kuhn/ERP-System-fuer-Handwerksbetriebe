@@ -21,7 +21,7 @@ test('Task 8: Arbeitszeit bewusst einrichten und Vorschau prüfen', async ({ pag
             id: 42, vorname: 'Max', nachname: 'Mustermann', strasse: null, plz: null, ort: null,
             email: 'max.mustermann@example.invalid', telefon: null, festnetz: null, qualifikation: null,
             stundenlohn: null, geburtstag: null, eintrittsdatum: '2026-01-01', aktiv: true,
-            fuehrtZeitkonto: true, abteilungIds: [], abteilungNames: null, loginToken: null, jahresUrlaub: 30,
+            fuehrtZeitkonto: true, abteilungIds: [], abteilungNames: null, hatAnmeldeCode: false, jahresUrlaub: 30,
         };
         const zeitkonto = {
             mitarbeiterId: 42, mitarbeiterVersion: 7, mitarbeiterName: 'Max Mustermann', fuehrtZeitkonto: true,

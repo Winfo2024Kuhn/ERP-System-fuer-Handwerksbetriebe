@@ -12,7 +12,7 @@ vi.mock('../features/zeiterfassung/useZeiterfassungSichtbarkeit', () => ({ useZe
 const CHEF = {
     id: 4, vorname: 'Max', nachname: 'Mustermann', strasse: null, plz: null, ort: null, email: null, telefon: null, festnetz: null,
     qualifikation: 'Meister', stundenlohn: null, geburtstag: null, eintrittsdatum: '2020-01-01', aktiv: true, fuehrtZeitkonto: false,
-    abteilungIds: [], abteilungNames: null, loginToken: null, jahresUrlaub: 30, beschaeftigungsart: 'REGULAER',
+    abteilungIds: [], abteilungNames: null, hatAnmeldeCode: false, jahresUrlaub: 30, beschaeftigungsart: 'REGULAER',
     istGeschaeftsfuehrer: true, kalkulatorischerLohnMonat: 5000, geldwertVorteilMonat: null, produktiveStundenProWoche: 30,
     lohnart: 'STUNDENLOHN', festerMonatslohn: null, keineVerkaufbarenStunden: false,
 };

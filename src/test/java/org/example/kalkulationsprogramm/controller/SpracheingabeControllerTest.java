@@ -54,8 +54,7 @@ class SpracheingabeControllerTest {
     @MockitoBean
     private SpracheingabeService spracheingabeService;
 
-    @MockitoBean
-    private MitarbeiterRepository mitarbeiterRepository;
+        @MockitoBean org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
 
     private static Mitarbeiter aktiverMitarbeiter() {
         Mitarbeiter mitarbeiter = new Mitarbeiter();
@@ -63,7 +62,6 @@ class SpracheingabeControllerTest {
         mitarbeiter.setVorname("Max");
         mitarbeiter.setNachname("Mustermann");
         mitarbeiter.setAktiv(true);
-        mitarbeiter.setLoginToken("valid-token");
         return mitarbeiter;
     }
 
@@ -92,7 +90,7 @@ class SpracheingabeControllerTest {
         @Test
         @DisplayName("Gueltiger aktiver Mitarbeiter bekommt den transkribierten Text")
         void gueltigerMitarbeiterBekommtText() throws Exception {
-            given(mitarbeiterRepository.findByLoginToken("valid-token"))
+            given(anmeldeCodes.findeAktiven("valid-token"))
                     .willReturn(Optional.of(aktiverMitarbeiter()));
             given(spracheingabeService.transkribiere(any(InputStream.class), eq("audio/webm")))
                     .willReturn(new SpracheingabeErgebnis("Heute Gelaender montiert."));
@@ -111,7 +109,7 @@ class SpracheingabeControllerTest {
         @Test
         @DisplayName("Unbekannter Token gibt 401, Service bleibt unberuehrt")
         void unbekannterTokenGibt401() throws Exception {
-            given(mitarbeiterRepository.findByLoginToken("unknown-token"))
+            given(anmeldeCodes.findeAktiven("unknown-token"))
                     .willReturn(Optional.empty());
 
             mockMvc.perform(post("/api/spracheingabe/transkribieren")
@@ -128,7 +126,7 @@ class SpracheingabeControllerTest {
         void inaktiverMitarbeiterGibt401() throws Exception {
             Mitarbeiter inaktiv = aktiverMitarbeiter();
             inaktiv.setAktiv(false);
-            given(mitarbeiterRepository.findByLoginToken("valid-token"))
+            given(anmeldeCodes.findeAktiven("valid-token"))
                     .willReturn(Optional.of(inaktiv));
 
             mockMvc.perform(post("/api/spracheingabe/transkribieren")
@@ -143,7 +141,7 @@ class SpracheingabeControllerTest {
         @Test
         @DisplayName("Service wirft AufnahmeZuGross -> 413")
         void zuGrosseAufnahmeGibt413() throws Exception {
-            given(mitarbeiterRepository.findByLoginToken("valid-token"))
+            given(anmeldeCodes.findeAktiven("valid-token"))
                     .willReturn(Optional.of(aktiverMitarbeiter()));
             given(spracheingabeService.transkribiere(any(InputStream.class), any()))
                     .willThrow(aufnahmeZuGross());
@@ -160,7 +158,7 @@ class SpracheingabeControllerTest {
         @Test
         @DisplayName("Service wirft IllegalArgumentException -> 400")
         void ungueltigesFormatGibt400() throws Exception {
-            given(mitarbeiterRepository.findByLoginToken("valid-token"))
+            given(anmeldeCodes.findeAktiven("valid-token"))
                     .willReturn(Optional.of(aktiverMitarbeiter()));
             given(spracheingabeService.transkribiere(any(InputStream.class), any()))
                     .willThrow(new IllegalArgumentException("Dieses Audioformat wird nicht unterstuetzt."));
@@ -177,7 +175,7 @@ class SpracheingabeControllerTest {
         @Test
         @DisplayName("Service wirft IllegalStateException -> 502, Antwort ohne interne Details")
         void geminiFehlerGibt502OhneDetails() throws Exception {
-            given(mitarbeiterRepository.findByLoginToken("valid-token"))
+            given(anmeldeCodes.findeAktiven("valid-token"))
                     .willReturn(Optional.of(aktiverMitarbeiter()));
             given(spracheingabeService.transkribiere(any(InputStream.class), any()))
                     .willThrow(new IllegalStateException("Geheimes Transkript von Max Mustermann"));
@@ -195,7 +193,7 @@ class SpracheingabeControllerTest {
         @Test
         @DisplayName("Kein KI-Schluessel -> 503 mit ehrlicher Meldung statt 502")
         void ohneKiSchluesselGibt503() throws Exception {
-            given(mitarbeiterRepository.findByLoginToken("valid-token"))
+            given(anmeldeCodes.findeAktiven("valid-token"))
                     .willReturn(Optional.of(aktiverMitarbeiter()));
             given(spracheingabeService.transkribiere(any(InputStream.class), any()))
                     .willThrow(new SpracheingabeService.KiNichtEingerichtet());
@@ -214,7 +212,7 @@ class SpracheingabeControllerTest {
         @DisplayName("Sicherheitscheckliste: SQL-Injection im Token -> 401 statt 500, Repository bekommt den String unveraendert")
         void sqlInjectionImTokenGibt401() throws Exception {
             String payload = "'; DROP TABLE x; --";
-            given(mitarbeiterRepository.findByLoginToken(payload)).willReturn(Optional.empty());
+            given(anmeldeCodes.findeAktiven(payload)).willReturn(Optional.empty());
 
             mockMvc.perform(post("/api/spracheingabe/transkribieren")
                             .param("token", payload)
@@ -222,7 +220,7 @@ class SpracheingabeControllerTest {
                             .content(AUFNAHME))
                     .andExpect(status().isUnauthorized());
 
-            verify(mitarbeiterRepository).findByLoginToken(payload);
+            verify(anmeldeCodes).findeAktiven(payload);
             verifyNoInteractions(spracheingabeService);
         }
 
@@ -230,7 +228,7 @@ class SpracheingabeControllerTest {
         @DisplayName("Sicherheitscheckliste: XSS im Token -> 401 statt 500, Repository bekommt den String unveraendert")
         void xssImTokenGibt401() throws Exception {
             String payload = "<script>alert(1)</script>";
-            given(mitarbeiterRepository.findByLoginToken(payload)).willReturn(Optional.empty());
+            given(anmeldeCodes.findeAktiven(payload)).willReturn(Optional.empty());
 
             mockMvc.perform(post("/api/spracheingabe/transkribieren")
                             .param("token", payload)
@@ -238,14 +236,14 @@ class SpracheingabeControllerTest {
                             .content(AUFNAHME))
                     .andExpect(status().isUnauthorized());
 
-            verify(mitarbeiterRepository).findByLoginToken(payload);
+            verify(anmeldeCodes).findeAktiven(payload);
             verifyNoInteractions(spracheingabeService);
         }
 
         @Test
         @DisplayName("Ohne Content-Type-Header bekommt der Service null und der 400-Pfad greift")
         void ohneContentTypeGibtNullAnDenServiceUnd400() throws Exception {
-            given(mitarbeiterRepository.findByLoginToken("valid-token"))
+            given(anmeldeCodes.findeAktiven("valid-token"))
                     .willReturn(Optional.of(aktiverMitarbeiter()));
             given(spracheingabeService.transkribiere(any(InputStream.class), isNull()))
                     .willThrow(new IllegalArgumentException("Dieses Audioformat wird nicht unterstuetzt."));
@@ -266,7 +264,7 @@ class SpracheingabeControllerTest {
         @Test
         @DisplayName("Mit KI-Schluessel: verfuegbar = true")
         void mitSchluesselVerfuegbar() throws Exception {
-            given(mitarbeiterRepository.findByLoginToken("valid-token"))
+            given(anmeldeCodes.findeAktiven("valid-token"))
                     .willReturn(Optional.of(aktiverMitarbeiter()));
             given(spracheingabeService.istVerfuegbar()).willReturn(true);
 
@@ -278,7 +276,7 @@ class SpracheingabeControllerTest {
         @Test
         @DisplayName("Ohne KI-Schluessel: verfuegbar = false")
         void ohneSchluesselNichtVerfuegbar() throws Exception {
-            given(mitarbeiterRepository.findByLoginToken("valid-token"))
+            given(anmeldeCodes.findeAktiven("valid-token"))
                     .willReturn(Optional.of(aktiverMitarbeiter()));
             given(spracheingabeService.istVerfuegbar()).willReturn(false);
 
@@ -290,7 +288,7 @@ class SpracheingabeControllerTest {
         @Test
         @DisplayName("Unbekannter Token gibt 401, Service bleibt unberuehrt")
         void unbekannterTokenGibt401() throws Exception {
-            given(mitarbeiterRepository.findByLoginToken("unknown-token")).willReturn(Optional.empty());
+            given(anmeldeCodes.findeAktiven("unknown-token")).willReturn(Optional.empty());
 
             mockMvc.perform(get("/api/spracheingabe/verfuegbar").param("token", "unknown-token"))
                     .andExpect(status().isUnauthorized());
@@ -303,7 +301,7 @@ class SpracheingabeControllerTest {
         void inaktiverMitarbeiterGibt401() throws Exception {
             Mitarbeiter inaktiv = aktiverMitarbeiter();
             inaktiv.setAktiv(false);
-            given(mitarbeiterRepository.findByLoginToken("valid-token")).willReturn(Optional.of(inaktiv));
+            given(anmeldeCodes.findeAktiven("valid-token")).willReturn(Optional.of(inaktiv));
 
             mockMvc.perform(get("/api/spracheingabe/verfuegbar").param("token", "valid-token"))
                     .andExpect(status().isUnauthorized());
@@ -315,7 +313,7 @@ class SpracheingabeControllerTest {
         @DisplayName("Sicherheitscheckliste: SQL-Injection und XSS im Token -> 401")
         void boesartigeTokensGeben401() throws Exception {
             for (String payload : new String[] {"'; DROP TABLE x; --", "<script>alert(1)</script>"}) {
-                given(mitarbeiterRepository.findByLoginToken(payload)).willReturn(Optional.empty());
+                given(anmeldeCodes.findeAktiven(payload)).willReturn(Optional.empty());
 
                 mockMvc.perform(get("/api/spracheingabe/verfuegbar").param("token", payload))
                         .andExpect(status().isUnauthorized());

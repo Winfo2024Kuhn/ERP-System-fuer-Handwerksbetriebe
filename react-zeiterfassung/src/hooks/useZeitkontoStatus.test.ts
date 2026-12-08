@@ -27,7 +27,7 @@ describe('useZeitkontoStatus', () => {
         expect(result.current.geprueft).toBe(false)
         await waitFor(() => expect(result.current.geprueft).toBe(true))
         expect(result.current).toMatchObject({ status: eingerichtet, ausCache: false, gesperrt: false, eingerichtet: true })
-        expect(holen).toHaveBeenCalledWith('token-max-mustermann')
+        expect(holen).toHaveBeenCalledWith()
     })
 
     it('ohne Netz gilt der gemerkte Stand', async () => {

@@ -43,9 +43,6 @@ class MitarbeiterControllerTest {
     private MitarbeiterService service;
 
     @MockitoBean
-    private org.example.kalkulationsprogramm.service.BelegService belegService;
-
-    @MockitoBean
     private org.example.kalkulationsprogramm.service.MitarbeiterSeiten mitarbeiterSeiten;
 
     private MitarbeiterDto buildMitarbeiterDto(Long id, String vorname, String nachname) {
@@ -108,12 +105,12 @@ class MitarbeiterControllerTest {
         }
 
         @Test
-        @DisplayName("Nicht-Admins bekommen keine Lohnbeträge, keine fremden Anmelde-Codes")
+        @DisplayName("Nicht-Admins bekommen keine Lohnbeträge; Anmelde-Codes stehen nie im DTO")
         void nichtAdminOhneLohn() throws Exception {
             MitarbeiterDto max = buildMitarbeiterDto(1L, "Max", "Mustermann");
             max.setStundenlohn(new java.math.BigDecimal("18.50"));
             max.setFesterMonatslohn(new java.math.BigDecimal("603.00"));
-            max.setLoginToken("geheimer-code");
+            max.setHatAnmeldeCode(true);
             given(mitarbeiterSeiten.seite(anyInt(), anyInt(), any())).willReturn(seite(max));
 
             mockMvc.perform(get("/api/mitarbeiter/seite").principal(anmeldung(false)))
@@ -121,6 +118,7 @@ class MitarbeiterControllerTest {
                     .andExpect(jsonPath("$.eintraege[0].vorname").value("Max"))
                     .andExpect(jsonPath("$.eintraege[0].stundenlohn").doesNotExist())
                     .andExpect(jsonPath("$.eintraege[0].festerMonatslohn").doesNotExist())
+                    .andExpect(jsonPath("$.eintraege[0].hatAnmeldeCode").value(true))
                     .andExpect(jsonPath("$.eintraege[0].loginToken").doesNotExist());
         }
 
@@ -373,30 +371,6 @@ class MitarbeiterControllerTest {
     }
 
     @Nested
-    @DisplayName("GET /api/mitarbeiter/by-token/{token}")
-    class GetByToken {
-
-        @Test
-        @DisplayName("Gibt Mitarbeiter für gültigen Token zurück")
-        void gibtMitarbeiterFuerGueltigesTokenZurueck() throws Exception {
-            given(service.findByToken("abc123")).willReturn(Optional.of(buildMitarbeiterDto(1L, "Max", "Muster")));
-
-            mockMvc.perform(get("/api/mitarbeiter/by-token/abc123"))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.vorname").value("Max"));
-        }
-
-        @Test
-        @DisplayName("Gibt 404 für ungültigen Token zurück")
-        void gibt404FuerUngueltigesTokenZurueck() throws Exception {
-            given(service.findByToken("invalid")).willReturn(Optional.empty());
-
-            mockMvc.perform(get("/api/mitarbeiter/by-token/invalid"))
-                    .andExpect(status().isNotFound());
-        }
-    }
-
-    @Nested
     @DisplayName("Notizen Endpoints")
     class Notizen {
 
@@ -435,73 +409,32 @@ class MitarbeiterControllerTest {
     }
 
     @Nested
-    @DisplayName("QR-Code und Token Endpoints")
-    class QrCodeUndToken {
+    @DisplayName("Anmelde-Code nie im Mitarbeiter-DTO")
+    class AnmeldeCode {
 
         @Test
-        @DisplayName("POST /api/mitarbeiter/{id}/regenerate-token gibt neuen Token zurück")
-        void regeneriertTokenErfolgreich() throws Exception {
-            given(service.generateLoginToken(1L)).willReturn("new-token-abc");
-
-            mockMvc.perform(post("/api/mitarbeiter/1/regenerate-token").principal(anmeldung(true)))
-                    .andExpect(status().isOk())
-                    .andExpect(content().string("new-token-abc"));
-        }
-
-        @Test
-        @DisplayName("POST /api/mitarbeiter/{id}/regenerate-token gibt 404 bei unbekannter ID")
-        void regeneriertTokenGibt404BeiUnbekannterId() throws Exception {
-            given(service.generateLoginToken(999L)).willThrow(new RuntimeException("Nicht gefunden"));
-
-            mockMvc.perform(post("/api/mitarbeiter/999/regenerate-token").principal(anmeldung(true)))
-                    .andExpect(status().isNotFound());
-        }
-
-        @Test
-        @DisplayName("Anmelde-Codes anderer Mitarbeiter: nur Admins (QR-Code, neuer Code, Liste)")
-        void fremdeCodesNurFuerAdmins() throws Exception {
-            var benutzer = anmeldung(false);
-            var eigener = new org.example.kalkulationsprogramm.domain.Mitarbeiter();
-            eigener.setId(2L);
-            given(belegService.findCaller(null, benutzer)).willReturn(eigener);
+        @DisplayName("Auch Admins bekommen in Liste und Einzelansicht nur hatAnmeldeCode, nie den Code")
+        void nurHatAnmeldeCode() throws Exception {
             MitarbeiterDto kollege = buildMitarbeiterDto(1L, "Erika", "Mustermann");
-            kollege.setLoginToken("12345678-1234-4234-8234-123456789abc");
-            MitarbeiterDto selbst = buildMitarbeiterDto(2L, "Max", "Mustermann");
-            selbst.setLoginToken("87654321-4321-4321-8321-cba987654321");
-            given(service.list()).willReturn(List.of(kollege, selbst));
-
-            mockMvc.perform(post("/api/mitarbeiter/1/regenerate-token").principal(benutzer))
-                    .andExpect(status().isForbidden());
-            mockMvc.perform(get("/api/mitarbeiter/1/qr-code").principal(benutzer))
-                    .andExpect(status().isForbidden());
-            mockMvc.perform(get("/api/mitarbeiter").principal(benutzer))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$[0].loginToken").doesNotExist())
-                    .andExpect(jsonPath("$[1].loginToken").value("87654321-4321-4321-8321-cba987654321"));
-            org.mockito.Mockito.verify(service, org.mockito.Mockito.never()).generateLoginToken(1L);
-        }
-
-        @Test
-        @DisplayName("Admin sieht alle Codes, eigener Code und QR-Code sind erlaubt")
-        void adminUndEigenerCode() throws Exception {
-            MitarbeiterDto kollege = buildMitarbeiterDto(1L, "Erika", "Mustermann");
-            kollege.setLoginToken("12345678-1234-4234-8234-123456789abc");
+            kollege.setHatAnmeldeCode(true);
+            given(service.list()).willReturn(List.of(kollege));
             given(service.findById(1L)).willReturn(Optional.of(kollege));
-            given(service.generateQrCode(1L, 300, 300)).willReturn(new byte[] { 1 });
 
+            mockMvc.perform(get("/api/mitarbeiter").principal(anmeldung(true)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].hatAnmeldeCode").value(true))
+                    .andExpect(jsonPath("$[0].loginToken").doesNotExist());
             mockMvc.perform(get("/api/mitarbeiter/1").principal(anmeldung(true)))
-                    .andExpect(jsonPath("$.loginToken").value("12345678-1234-4234-8234-123456789abc"));
-            mockMvc.perform(get("/api/mitarbeiter/1/qr-code").principal(anmeldung(true)))
-                    .andExpect(status().isOk());
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.hatAnmeldeCode").value(true))
+                    .andExpect(jsonPath("$.loginToken").doesNotExist());
+        }
 
-            var benutzer = anmeldung(false);
-            var eigener = new org.example.kalkulationsprogramm.domain.Mitarbeiter();
-            eigener.setId(1L);
-            given(belegService.findCaller(null, benutzer)).willReturn(eigener);
-            mockMvc.perform(get("/api/mitarbeiter/1/qr-code").principal(benutzer))
-                    .andExpect(status().isOk());
-            mockMvc.perform(get("/api/mitarbeiter/1/qr-code"))
-                    .andExpect(status().isForbidden());
+        @Test
+        @DisplayName("Alte Adressen für Code und QR-Code liegen nicht mehr hier")
+        void alteAdressenSindWeg() throws Exception {
+            mockMvc.perform(post("/api/mitarbeiter/1/regenerate-token").principal(anmeldung(true)))
+                    .andExpect(status().is4xxClientError());
         }
     }
 
@@ -522,12 +455,11 @@ class MitarbeiterControllerTest {
         }
 
         @Test
-        @DisplayName("Nicht-Admins bekommen keine Lohnbeträge (Liste, Einzelansicht, Speichern, Handy)")
+        @DisplayName("Nicht-Admins bekommen keine Lohnbeträge (Liste, Einzelansicht, Speichern)")
         void nichtAdminSiehtKeinenLohn() throws Exception {
             var benutzer = anmeldung(false);
             given(service.list()).willReturn(List.of(mitLohn()));
             given(service.findById(1L)).willReturn(Optional.of(mitLohn()));
-            given(service.findByToken("abc123")).willReturn(Optional.of(mitLohn()));
             given(service.save(eq(1L), any(MitarbeiterErstellenDto.class), anyBoolean())).willReturn(mitLohn());
 
             for (var anfrage : List.of(get("/api/mitarbeiter").principal(benutzer),
@@ -546,10 +478,6 @@ class MitarbeiterControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.stundenlohn").doesNotExist());
             org.mockito.Mockito.verify(service).save(eq(1L), any(MitarbeiterErstellenDto.class), eq(false));
-            mockMvc.perform(get("/api/mitarbeiter/by-token/abc123"))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.stundenlohn").doesNotExist())
-                    .andExpect(jsonPath("$.monatslohnAktuell").doesNotExist());
         }
 
         @Test

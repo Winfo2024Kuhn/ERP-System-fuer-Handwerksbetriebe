@@ -121,7 +121,7 @@ describe('NotificationService', () => {
             vi.stubGlobal('navigator', {
                 serviceWorker: { ready: Promise.resolve({}) }
             })
-            const result = await NotificationService.subscribeToPush('test-token')
+            const result = await NotificationService.subscribeToPush()
             expect(result).toBe(false)
         })
 
@@ -135,7 +135,7 @@ describe('NotificationService', () => {
                 status: 500
             }))
 
-            const result = await NotificationService.subscribeToPush('test-token')
+            const result = await NotificationService.subscribeToPush()
             expect(result).toBe(false)
         })
 
@@ -149,11 +149,11 @@ describe('NotificationService', () => {
                 json: () => Promise.resolve({ publicKey: '', enabled: 'false' })
             }))
 
-            const result = await NotificationService.subscribeToPush('test-token')
+            const result = await NotificationService.subscribeToPush()
             expect(result).toBe(false)
         })
 
-        it('encodiert Token im URL-Parameter', async () => {
+        it('schickt keinen Code in der Adresse', async () => {
             vi.stubGlobal('PushManager', {})
             vi.stubGlobal('navigator', {
                 serviceWorker: { ready: Promise.resolve({}) }
@@ -164,10 +164,9 @@ describe('NotificationService', () => {
             })
             vi.stubGlobal('fetch', mockFetch)
 
-            await NotificationService.subscribeToPush('token with spaces&special')
-            expect(mockFetch).toHaveBeenCalledWith(
-                expect.stringContaining(encodeURIComponent('token with spaces&special'))
-            )
+            await NotificationService.subscribeToPush()
+            expect(mockFetch).toHaveBeenCalledWith('/api/push/vapid-key')
+            expect(mockFetch.mock.calls.every(([url]) => !String(url).includes('token'))).toBe(true)
         })
     })
 })

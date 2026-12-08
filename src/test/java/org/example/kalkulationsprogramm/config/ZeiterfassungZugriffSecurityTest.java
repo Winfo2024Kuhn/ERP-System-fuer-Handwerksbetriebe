@@ -58,6 +58,7 @@ class ZeiterfassungZugriffSecurityTest {
     @Autowired private MockMvc mvc;
     @MockitoBean private FrontendUserDetailsService users;
     @MockitoBean private MitarbeiterRepository mitarbeiter;
+    @MockitoBean org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @MockitoBean private FrontendUserProfileRepository profiles;
     @MockitoBean private UrlaubsantragService urlaubsantragService;
     @MockitoBean private AbwesenheitService abwesenheitService;
@@ -75,7 +76,7 @@ class ZeiterfassungZugriffSecurityTest {
         Mitarbeiter handy = new Mitarbeiter();
         handy.setId(7L);
         handy.setAktiv(true);
-        when(mitarbeiter.findByLoginTokenAndAktivTrue(TOKEN)).thenReturn(Optional.of(handy));
+        when(anmeldeCodes.findeAktiven(TOKEN)).thenReturn(Optional.of(handy));
         when(urlaubsantragService.getOffeneAntraege()).thenReturn(List.of());
         when(urlaubsantragService.getAntraegeByMitarbeiter(any())).thenReturn(List.of());
         when(abwesenheitService.getAllAbwesenheitenForZeitraum(any(), any())).thenReturn(List.of());

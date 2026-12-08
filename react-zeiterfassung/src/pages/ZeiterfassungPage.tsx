@@ -101,8 +101,9 @@ export default function ZeiterfassungPage(props: ZeiterfassungPageProps) {
     }
 
     const loadArbeitsgaenge = () => {
-        const token = localStorage.getItem('zeiterfassung_token') || undefined
-        return OfflineService.getArbeitsgaenge(token).then(data => {
+        const angemeldet = !!localStorage.getItem('zeiterfassung_token')
+        const laden = angemeldet ? OfflineService.getEigeneArbeitsgaenge() : OfflineService.getArbeitsgaenge()
+        return laden.then(data => {
             setArbeitsgaenge(data as Arbeitsgang[])
             setLoading(false)
         })

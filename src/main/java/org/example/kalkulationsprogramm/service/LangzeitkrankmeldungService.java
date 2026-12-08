@@ -11,6 +11,7 @@ import org.example.kalkulationsprogramm.repository.LangzeitkrankmeldungPhaseRepo
 import org.example.kalkulationsprogramm.repository.LangzeitkrankmeldungRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
+import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -91,6 +92,7 @@ public class LangzeitkrankmeldungService {
     private final LangzeitkrankmeldungRepository repository;
     private final LangzeitkrankmeldungPhaseRepository phaseRepository;
     private final MitarbeiterRepository mitarbeiterRepository;
+    private final AnmeldeCodes anmeldeCodes;
     private final AbwesenheitRepository abwesenheitRepository;
     private final ZeitbuchungRepository zeitbuchungRepository;
     private final ZeitkontoService zeitkontoService;
@@ -349,15 +351,15 @@ public class LangzeitkrankmeldungService {
      * Token oder keine laufende Phase liefert ein leeres Objekt.
      *
      * <p><b>Nachbesserung Abschnitt 4, Befund 3:</b> nutzt bewusst
-     * {@code findByLoginTokenAndAktivTrue} statt {@code findByLoginToken} -
+     * {@code AnmeldeCodes.findeAktiven} (nur aktive Menschen) -
      * das Login-Token wird beim Deaktivieren eines Mitarbeiters nirgends
      * geloescht, ein ausgeschiedener Mitarbeiter wuerde sonst weiter
      * Lesezugriff auf seinen Krankenstand behalten. Jeder andere
      * unauthentifizierte Mobile-Lesepfad im Projekt (siehe
      * {@code BelegService}) haelt sich an dieselbe Regel.
      */
-    public Map<String, Object> getMobileStand(String loginToken, LocalDate stichtag) {
-        Optional<Mitarbeiter> mitarbeiter = mitarbeiterRepository.findByLoginTokenAndAktivTrue(loginToken);
+    public Map<String, Object> getMobileStand(String anmeldeCode, LocalDate stichtag) {
+        Optional<Mitarbeiter> mitarbeiter = anmeldeCodes.findeAktiven(anmeldeCode);
         if (mitarbeiter.isEmpty()) {
             return Collections.emptyMap();
         }

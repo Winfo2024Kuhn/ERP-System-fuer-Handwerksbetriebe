@@ -81,7 +81,7 @@ describe('notificationBootstrap', () => {
             expect(mockedNotificationService.storeTokenForSW).toHaveBeenCalledTimes(1)
             expect(mockedNotificationService.storeTokenForSW).toHaveBeenCalledWith(TOKEN)
             expect(mockedNotificationService.subscribeToPush).toHaveBeenCalledTimes(1)
-            expect(mockedNotificationService.subscribeToPush).toHaveBeenCalledWith(TOKEN)
+            expect(mockedNotificationService.subscribeToPush).toHaveBeenCalledWith()
             expect(mockedNotificationService.registerPeriodicSync).toHaveBeenCalledTimes(1)
             expect(mockedNotificationService.loadAndCheck).toHaveBeenCalledTimes(1)
             expect(mockedNotificationService.loadAndCheck).toHaveBeenCalledWith(TOKEN)
@@ -145,7 +145,7 @@ describe('notificationBootstrap', () => {
 
             expect(result).toBe(true)
             expect(mockedNotificationService.storeTokenForSW).toHaveBeenCalledWith(TOKEN)
-            expect(mockedNotificationService.subscribeToPush).toHaveBeenCalledWith(TOKEN)
+            expect(mockedNotificationService.subscribeToPush).toHaveBeenCalledWith()
             expect(mockedNotificationService.registerPeriodicSync).toHaveBeenCalledTimes(1)
             expect(mockedNotificationService.loadAndCheck).toHaveBeenCalledWith(TOKEN)
         })

@@ -38,6 +38,7 @@ class MobileApiAuthenticationTest {
         @Bean CloudflareAccessJwtFilter cloudflareAccessJwtFilter() { return new CloudflareAccessJwtFilter(); }
     }
     @MockitoBean MitarbeiterRepository mitarbeiter;
+    @MockitoBean org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
 
     @Test void anonymeProjektabfrageWirdAbgewiesen() throws Exception {
         mvc.perform(get("/api/zeiterfassung/projekte")).andExpect(status().isUnauthorized());
@@ -46,7 +47,7 @@ class MobileApiAuthenticationTest {
     private static final String TOKEN = "12345678-1234-4234-8234-123456789abc";
     private void validToken() {
         Mitarbeiter employee = new Mitarbeiter(); employee.setId(7L); employee.setAktiv(true);
-        when(mitarbeiter.findByLoginTokenAndAktivTrue(TOKEN)).thenReturn(Optional.of(employee));
+        when(anmeldeCodes.findeAktiven(TOKEN)).thenReturn(Optional.of(employee));
     }
     @Test void gueltigerTokenErlaubtLesenUndBuchen() throws Exception {
         validToken();
@@ -58,10 +59,10 @@ class MobileApiAuthenticationTest {
         validToken();
         mvc.perform(get("/api/zeiterfassung/projekte").header("X-Auth-Token", TOKEN)
             .with(r -> { r.setRemoteAddr("203.0.113.40"); return r; })).andExpect(status().isOk());
-        when(mitarbeiter.findByLoginTokenAndAktivTrue(TOKEN)).thenReturn(Optional.empty());
+        when(anmeldeCodes.findeAktiven(TOKEN)).thenReturn(Optional.empty());
         mvc.perform(get("/api/zeiterfassung/projekte").header("X-Auth-Token", TOKEN)
             .with(r -> { r.setRemoteAddr("203.0.113.40"); return r; })).andExpect(status().isUnauthorized());
-        org.mockito.Mockito.verify(mitarbeiter, org.mockito.Mockito.times(2)).findByLoginTokenAndAktivTrue(TOKEN);
+        org.mockito.Mockito.verify(anmeldeCodes, org.mockito.Mockito.times(2)).findeAktiven(TOKEN);
     }
     @Test void anonymeUndCookieSchreibzugriffeWerdenVerweigert() throws Exception {
         validToken();
@@ -135,7 +136,7 @@ class MobileApiAuthenticationTest {
     }
     @Test @WithMockUser void bueroAbfrageMitAltemTokenSperrtNichtDasFirmennetz() throws Exception {
         // Büro fragt z. B. den Saldo eines ausgeschiedenen Mitarbeiters ab: 401, aber kein Fehlversuch.
-        when(mitarbeiter.findByLoginTokenAndAktivTrue("87654321-4321-4321-8321-cba987654321")).thenReturn(Optional.empty());
+        when(anmeldeCodes.findeAktiven("87654321-4321-4321-8321-cba987654321")).thenReturn(Optional.empty());
         for (int i = 0; i < 5; i++) {
             mvc.perform(get("/api/zeiterfassung/saldo/87654321-4321-4321-8321-cba987654321")
                 .with(r -> { r.setRemoteAddr("192.168.10.30"); return r; }))

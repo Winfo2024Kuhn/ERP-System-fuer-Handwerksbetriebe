@@ -55,6 +55,7 @@ class BelegServiceTest {
     @Mock private BelegRepository belegRepository;
     @Mock private LieferantenRepository lieferantenRepository;
     @Mock private MitarbeiterRepository mitarbeiterRepository;
+    @Mock org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @Mock private AbteilungDokumentBerechtigungRepository berechtigungRepository;
     @Mock private SachkontoRepository sachkontoRepository;
     @Mock private org.example.kalkulationsprogramm.repository.KostenstelleRepository kostenstelleRepository;
@@ -463,7 +464,7 @@ class BelegServiceTest {
     @DisplayName("findCaller: Token hat Vorrang vor Session-Auth")
     void findCaller_tokenVorSession() {
         Mitarbeiter byToken = mitarbeiter(100L, Set.of());
-        given(mitarbeiterRepository.findByLoginTokenAndAktivTrue("abc-token"))
+        given(anmeldeCodes.findeAktiven("abc-token"))
                 .willReturn(java.util.Optional.of(byToken));
 
         Mitarbeiter result = service.findCaller("abc-token", pcAuth(7L, "egal"));

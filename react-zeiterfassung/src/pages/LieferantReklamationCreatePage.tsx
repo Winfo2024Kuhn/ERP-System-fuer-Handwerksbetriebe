@@ -44,8 +44,7 @@ export default function LieferantReklamationCreatePage() {
         const loadRecent = async () => {
             setRecentLoading(true)
             try {
-                const token = localStorage.getItem('zeiterfassung_token')
-                const res = await fetch(`/api/lieferanten/${lieferantId}/dokumente?typ=LIEFERSCHEIN&token=${token}`)
+                const res = await fetch(`/api/lieferanten/${lieferantId}/dokumente?typ=LIEFERSCHEIN`)
                 if (!res.ok) throw new Error('Lieferscheine konnten nicht geladen werden.')
                 if (res.ok) {
                     const data: LieferantDokumentApi[] = await res.json()
@@ -89,7 +88,7 @@ export default function LieferantReklamationCreatePage() {
         let createdReklamationId: number | null = null
         try {
             // 1. Create Reclamation
-            const res = await fetch(`/api/reklamationen/lieferant/${lieferantId}?token=${token}`, {
+            const res = await fetch(`/api/reklamationen/lieferant/${lieferantId}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -108,7 +107,7 @@ export default function LieferantReklamationCreatePage() {
                 const formData = new FormData()
                 formData.append('datei', image)
 
-                const upload = await fetch(`/api/reklamationen/${reklamation.id}/bilder?token=${token}`, {
+                const upload = await fetch(`/api/reklamationen/${reklamation.id}/bilder`, {
                     method: 'POST',
                     body: formData
                 })

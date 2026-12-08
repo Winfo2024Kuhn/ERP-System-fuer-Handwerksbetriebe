@@ -13,7 +13,7 @@ import type { Mitarbeiter } from './mitarbeiterTypen';
 const MAX: Mitarbeiter = {
     id: 4, vorname: 'Max', nachname: 'Mustermann', strasse: null, plz: null, ort: null, email: null, telefon: null, festnetz: null,
     qualifikation: null, stundenlohn: 25, geburtstag: null, eintrittsdatum: null, aktiv: true, abteilungIds: [], abteilungNames: null,
-    loginToken: null, jahresUrlaub: 30, keineVerkaufbarenStunden: true,
+    hatAnmeldeCode: false, jahresUrlaub: 30, keineVerkaufbarenStunden: true,
 };
 
 const anfragen: string[] = [];

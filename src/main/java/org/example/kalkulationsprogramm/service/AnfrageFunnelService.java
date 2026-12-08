@@ -44,10 +44,11 @@ import java.util.Locale;
 public class AnfrageFunnelService {
 
     /**
-     * Login-Token des System-Mitarbeiters „Webseite". Stabil per Flyway-Migration
-     * V221 angelegt.
+     * Feste Kennung ({@code mitarbeiter.system_kennung}) des System-Mitarbeiters „Webseite“.
+     * Per Flyway-Migration V221 angelegt, seit V461 in eigener Spalte. Kein Anmelde-Code:
+     * System-Mitarbeiter können sich nie anmelden.
      */
-    public static final String SYSTEM_MITARBEITER_TOKEN = "__SYSTEM_FUNNEL__";
+    public static final String SYSTEM_MITARBEITER_KENNUNG = "__SYSTEM_FUNNEL__";
 
     private static final DateTimeFormatter DATUM_DE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static final DateTimeFormatter DATUM_ZEIT_DE = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
@@ -65,7 +66,7 @@ public class AnfrageFunnelService {
 
     @Transactional
     public Anfrage verarbeiteFunnelAnfrage(AnfrageFunnelRequestDto dto, List<MultipartFile> bilder) {
-        Mitarbeiter systemMitarbeiter = mitarbeiterRepository.findByLoginToken(SYSTEM_MITARBEITER_TOKEN)
+        Mitarbeiter systemMitarbeiter = mitarbeiterRepository.findBySystemKennung(SYSTEM_MITARBEITER_KENNUNG)
                 .orElseThrow(() -> new IllegalStateException(
                         "System-Mitarbeiter 'Webseite' nicht gefunden. Migration V221 ausgeführt?"));
 

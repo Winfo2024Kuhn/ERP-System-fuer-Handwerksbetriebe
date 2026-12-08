@@ -88,7 +88,7 @@ export const NotificationService = {
      * The subscription is sent to the server which will use it
      * to send push messages for calendar reminders.
      */
-    async subscribeToPush(token: string): Promise<boolean> {
+    async subscribeToPush(): Promise<boolean> {
         if (!this.isPushSupported()) {
             console.log('[Push] PushManager not supported')
             return false
@@ -96,7 +96,7 @@ export const NotificationService = {
 
         try {
             // 1. Get VAPID public key from server
-            const vapidRes = await fetch(`/api/push/vapid-key?token=${encodeURIComponent(token)}`)
+            const vapidRes = await fetch(`/api/push/vapid-key`)
             if (!vapidRes.ok) {
                 console.log('[Push] Failed to get VAPID key:', vapidRes.status)
                 return false
@@ -124,7 +124,7 @@ export const NotificationService = {
 
             // 3. Send subscription to server
             const subJson = subscription.toJSON()
-            const res = await fetch(`/api/push/subscribe?token=${encodeURIComponent(token)}`, {
+            const res = await fetch(`/api/push/subscribe`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

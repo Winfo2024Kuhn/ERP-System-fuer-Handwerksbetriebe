@@ -24,7 +24,8 @@ export interface Mitarbeiter {
     aktiv: boolean;
     abteilungIds: number[] | null;  // N:M - Multiple abteilungen
     abteilungNames: string | null;  // Komma-separiert
-    loginToken: string | null;
+    /** Es gibt einen Anmelde-Code für die Handy-App; den Code selbst holt erst der QR-Dialog. */
+    hatAnmeldeCode: boolean;
     jahresUrlaub: number | null;
     beschaeftigungsart?: Beschaeftigungsart | null;
     beschaeftigungsartLabel?: string | null;

@@ -7,6 +7,7 @@ import ScannerModal from '../components/ScannerModal'
 import MobileDatePicker from '../components/MobileDatePicker'
 import { NotificationService } from '../services/NotificationService'
 import { releaseCameraStream } from '../services/cameraStreamService'
+import { oeffneGeschuetzteDatei } from '../lib/dateiOeffnen'
 
 interface Lieferant {
     id: number
@@ -101,18 +102,17 @@ export default function LieferantLieferscheinePage() {
     }, [])
 
     const loadData = async () => {
-        const token = localStorage.getItem('zeiterfassung_token')
 
         // Lieferant + Dokumente parallel laden – Liste ist der kritische Pfad,
         // Name ist nur kosmetisch und blockiert nichts mehr.
-        const liefPromise = fetch(`/api/lieferanten/${lieferantId}?token=${token}`)
+        const liefPromise = fetch(`/api/lieferanten/${lieferantId}`)
             .then(res => { if (!res.ok) throw new Error('Lieferant konnte nicht geladen werden.'); return res.json() })
             .then(data => {
                 if (data) setLieferant({ id: data.id, lieferantenname: data.lieferantenname })
             })
             .catch(err => { console.error('Lieferant laden fehlgeschlagen', err); toast.error('Lieferant konnte nicht geladen werden.') })
 
-        const docPromise = fetch(`/api/lieferanten/${lieferantId}/dokumente?typ=LIEFERSCHEIN&token=${token}`)
+        const docPromise = fetch(`/api/lieferanten/${lieferantId}/dokumente?typ=LIEFERSCHEIN`)
             .then(res => { if (!res.ok) throw new Error('Lieferscheine konnten nicht geladen werden.'); return res.json() })
             .then(data => {
                 setLieferscheine(data)
@@ -171,14 +171,13 @@ export default function LieferantLieferscheinePage() {
         setAnalyzing(true)
         setCurrentFile(file)
 
-        const token = localStorage.getItem('zeiterfassung_token')
         const formData = new FormData()
         formData.append('datei', file)
 
         try {
             // NOTE: Using Flash model via backend default (or explicit param if needed)
             // Backend Controller handles "analyze" endpoint
-            const res = await fetch(`/api/lieferanten/${lieferantId}/dokumente/analyze?token=${token}`, {
+            const res = await fetch(`/api/lieferanten/${lieferantId}/dokumente/analyze`, {
                 method: 'POST',
                 body: formData
             })
@@ -224,7 +223,7 @@ export default function LieferantLieferscheinePage() {
         uploadData.append('metadata', new Blob([JSON.stringify(formData)], { type: 'application/json' }))
 
         try {
-            const res = await fetch(`/api/lieferanten/${lieferantId}/dokumente/import?token=${token}`, {
+            const res = await fetch(`/api/lieferanten/${lieferantId}/dokumente/import`, {
                 method: 'POST',
                 body: uploadData
             })
@@ -248,31 +247,9 @@ export default function LieferantLieferscheinePage() {
     }
 
     const openDocument = (doc: Lieferschein) => {
-        // Construct standard download/view URL
-        // Assuming /files/lieferanten/{id}/{filename} or similar. 
-        // Or check where `src` comes from. Usually `OfflineService` handles URLs or there's a simple path
-        // In this project (based on other pages), it might be /api/dokumente/download/...
-        // But let's assume standard static path or api endpoint.
-        // Actually, looking at LieferantDokumentDto, it has `gespeicherterDateiname`.
-        // Let's rely on backend serving it via `uploads` or controller.
-        // Quick fix: open full Image Viewer or just new tab if PDF.
-        if (doc.gespeicherterDateiname) {
-            // Try standard endpoint
-            const token = localStorage.getItem('zeiterfassung_token')
-            // Backend likely needs an endpoint to serve file by ID or path
-            // Assuming controller has `GET /api/lieferanten/{id}/dokumente/{docId}/content` ?
-            // Or static resource.
-            // Given the context, let's look at `LieferantenPage` which does not seem to open docs yet?
-            // Ah, `LieferantenPage.tsx` just has buttons, no list of documents logic there except "Dokumente" header.
-
-            // Let's use a generic API download link if possible, or static serving.
-            // Usually: /api/files/...?
-            // Let's Assume: /api/lieferanten/{id}/dokumente/{docId}/download
-
-            // Wait, I don't have doc ID in my simplified `Lieferschein` interface? Yes I do `id`.
-            const url = `/api/lieferanten/${lieferantId}/dokumente/${doc.id}/download?token=${token}`
-            window.open(url, '_blank')
-        }
+        if (!doc.gespeicherterDateiname) return
+        oeffneGeschuetzteDatei(`/api/lieferanten/${lieferantId}/dokumente/${doc.id}/download`)
+            .catch((err: unknown) => toast.error(err instanceof Error ? err.message : 'Datei konnte nicht geöffnet werden.'))
     }
 
     if (verifying) {

@@ -119,7 +119,7 @@ abstract class BgBeitragsbescheidTestfaelle {
         Mitarbeiter m = new Mitarbeiter();
         m.setVorname("Max");
         m.setNachname("Mustermann");
-        m.setLoginToken("bg-" + System.nanoTime());
+        m.setAnmeldeCodeHash(org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodeHash.von("bg-" + System.nanoTime()));
         m.setArt(MitarbeiterArt.MENSCH);
         m.setAktiv(true);
         return mitarbeiter.saveAndFlush(m);

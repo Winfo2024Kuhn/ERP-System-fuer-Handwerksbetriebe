@@ -30,6 +30,7 @@ import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
+import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.springframework.security.core.Authentication;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -77,6 +78,7 @@ public class BelegService {
     private final BelegRepository belegRepository;
     private final LieferantenRepository lieferantenRepository;
     private final MitarbeiterRepository mitarbeiterRepository;
+    private final AnmeldeCodes anmeldeCodes;
     private final AbteilungDokumentBerechtigungRepository berechtigungRepository;
     private final SachkontoRepository sachkontoRepository;
     private final KostenstelleRepository kostenstelleRepository;
@@ -1291,14 +1293,14 @@ public class BelegService {
     // damit alle Token-Lookups an einer Stelle liegen.
     public Mitarbeiter findByToken(String token) {
         if (token == null || token.isBlank()) return null;
-        // findByLoginTokenAndAktivTrue: deaktivierte Mitarbeiter mit altem Token
+        // Nur aktive Menschen (AnmeldeCodes): deaktivierte Mitarbeiter mit altem Code
         // verlieren sofort den Zugriff (konsistent mit Zeiterfassung-Login).
-        return mitarbeiterRepository.findByLoginTokenAndAktivTrue(token).orElse(null);
+        return anmeldeCodes.findeAktiven(token).orElse(null);
     }
 
     /**
      * Zentraler Auth-Mapping fuer Buchhaltungs-Controller. Reihenfolge:
-     * 1) Mobile (token im Querystring) -> Mitarbeiter via loginToken.
+     * 1) Mobile (Anmelde-Code, vom Token-Filter geprueft) -> Mitarbeiter ueber AnmeldeCodes.
      * 2) PC (Session-Auth) -> FrontendUserProfile per ID -> verknuepfter Mitarbeiter
      *    ueber die direkte FK (FrontendUserProfile.mitarbeiter), nur wenn aktiv und MENSCH.
      *

@@ -76,6 +76,7 @@ class KalenderControllerSecurityTest {
     @MockitoBean private FrontendUserDetailsService users;
     @MockitoBean private FrontendUserProfileRepository profile;
     @MockitoBean private MitarbeiterRepository mitarbeiterRepository;
+    @MockitoBean private org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @MockitoBean private KalenderEintragRepository eintraege;
     @MockitoBean private ProjektRepository projektRepository;
     @MockitoBean private KundeRepository kundeRepository;

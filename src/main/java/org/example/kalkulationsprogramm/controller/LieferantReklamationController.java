@@ -8,6 +8,7 @@ import org.example.kalkulationsprogramm.repository.*;
 import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
 import org.example.kalkulationsprogramm.service.LieferantDateiablage;
 import org.example.kalkulationsprogramm.controller.LieferantenController.LieferantBildDto;
+import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import static org.example.kalkulationsprogramm.controller.LieferantenController.bildPfadSegment;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -29,7 +30,7 @@ public class LieferantReklamationController {
     private final LieferantReklamationRepository reklamationRepository;
     private final LieferantenRepository lieferantenRepository;
     private final LieferantDokumentRepository dokumentRepository;
-    private final MitarbeiterRepository mitarbeiterRepository;
+    private final AnmeldeCodes anmeldeCodes;
     private final LieferantBildRepository bildRepository;
     private final LieferantDateiablage dateiablage;
     private final AngemeldeterMitarbeiterService angemeldeterMitarbeiter;
@@ -230,7 +231,7 @@ public class LieferantReklamationController {
         }
         // Nur aktive Mitarbeiter: deaktivierte verlieren mit altem Token sofort den Zugriff
         // (wie BelegService.findByToken und die Zeiterfassung).
-        return mitarbeiterRepository.findByLoginTokenAndAktivTrue(token).orElse(null);
+        return anmeldeCodes.findeAktiven(token).orElse(null);
     }
 
     @lombok.Data

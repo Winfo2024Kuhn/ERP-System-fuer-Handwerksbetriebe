@@ -100,6 +100,10 @@ einfachen Anführungszeichen.
   EMAIL_FEATURES_ENABLED='true'
   ```
 
+  Derselbe Schlüssel schützt auch die Anmelde-Codes der Handy-App. Ohne ihn lassen sich Code und QR-Code
+  eines Mitarbeiters nur einmal direkt beim Erzeugen anzeigen. Den Schlüssel deshalb sicher aufbewahren
+  und später nicht ändern.
+
 - [ ] Optional weitere Schlüssel, z. B. für die KI (`AI_GEMINI_APIKEY='…'`).
 - [ ] Danach im Ordner `C:\ERP-Handwerk` (Rechtsklick → *Im Terminal öffnen*):
 
@@ -239,6 +243,10 @@ So erfährst du als Betreuer von Problemen, auch wenn beim Kunden niemand ins ER
       Abwägung: [INSTALLATION.md, Variante 1b](../../docs/INSTALLATION.md#variante-1b-tailscale-funnel--handys-ohne-tailscale-app).
 - [ ] QR-Codes für die Mitarbeiter im ERP erzeugen und einmal mit einem Handy im Mobilfunk
       (WLAN aus) testen.
+- [ ] Bei einem Update von einer Version vor der neuen Handy-Anmeldung (V461): Die Mitarbeiter
+      öffnen die Handy-App einmal neu, damit neue QR-Codes (`#token=`) erkannt werden. Wer das
+      öffentliche Handy-Gateway (`deployment/mobile-public`) nutzt, zieht dessen Routen
+      (`mobile-routes.conf`) und nginx-Vorlage mit und lädt nginx neu.
 
 ## 8b. Dateien direkt öffnen – Excel, HiCAD, Tenado (empfohlen)
 

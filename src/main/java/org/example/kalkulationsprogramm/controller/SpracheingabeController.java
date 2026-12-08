@@ -5,8 +5,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.SpracheingabeVerfuegbarkeit;
-import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.service.SpracheingabeService;
+import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -49,14 +49,14 @@ import java.util.Map;
 public class SpracheingabeController {
 
     private final SpracheingabeService spracheingabeService;
-    private final MitarbeiterRepository mitarbeiterRepository;
+    private final AnmeldeCodes anmeldeCodes;
 
     @PostMapping("/transkribieren")
     public ResponseEntity<?> transkribieren(
             @RequestParam String token,
             @RequestHeader(value = HttpHeaders.CONTENT_TYPE, required = false) String inhaltstyp,
             HttpServletRequest anfrage) throws IOException {
-        Mitarbeiter mitarbeiter = mitarbeiterRepository.findByLoginToken(token).orElse(null);
+        Mitarbeiter mitarbeiter = anmeldeCodes.findeAktiven(token).orElse(null);
         if (mitarbeiter == null || !Boolean.TRUE.equals(mitarbeiter.getAktiv())) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
@@ -70,7 +70,7 @@ public class SpracheingabeController {
      */
     @GetMapping("/verfuegbar")
     public ResponseEntity<SpracheingabeVerfuegbarkeit> verfuegbar(@RequestParam String token) {
-        Mitarbeiter mitarbeiter = mitarbeiterRepository.findByLoginToken(token).orElse(null);
+        Mitarbeiter mitarbeiter = anmeldeCodes.findeAktiven(token).orElse(null);
         if (mitarbeiter == null || !Boolean.TRUE.equals(mitarbeiter.getAktiv())) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }

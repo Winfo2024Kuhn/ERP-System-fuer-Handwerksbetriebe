@@ -31,6 +31,7 @@ import org.springframework.web.server.ResponseStatusException;
 class ZeiterfassungApiServiceZeitkontoTest {
     @Mock private ProjektRepository projektRepository;
     @Mock private MitarbeiterRepository mitarbeiterRepository;
+    @Mock org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @Mock private ArbeitsgangRepository arbeitsgangRepository;
     @Mock private ZeitbuchungRepository zeitbuchungRepository;
     @Mock private AbwesenheitRepository abwesenheitRepository;
@@ -71,11 +72,11 @@ class ZeiterfassungApiServiceZeitkontoTest {
     }
 
     private void leseZugang() {
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrue(TOKEN)).thenReturn(Optional.of(mitarbeiter));
+        when(anmeldeCodes.findeAktiven(TOKEN)).thenReturn(Optional.of(mitarbeiter));
     }
 
     private void sperreZugang() {
-        when(mitarbeiterRepository.findByLoginTokenAndAktivTrueForUpdate(TOKEN)).thenReturn(Optional.of(mitarbeiter));
+        when(anmeldeCodes.findeAktivenZumSperren(TOKEN)).thenReturn(Optional.of(mitarbeiter));
     }
 
     private MonatsSaldo monat(boolean geschlossen) {
@@ -329,7 +330,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
                 .thenReturn(Optional.empty(), Optional.of(buchung(anderer)));
         assertThatThrownBy(() -> service.startZeiterfassung(TOKEN, 2L, 3L, null, null, "race"))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("gehört nicht");
-        verify(mitarbeiterRepository).findByLoginTokenAndAktivTrueForUpdate(TOKEN);
+        verify(anmeldeCodes).findeAktivenZumSperren(TOKEN);
         verify(zeitbuchungRepository, never()).save(any());
     }
 

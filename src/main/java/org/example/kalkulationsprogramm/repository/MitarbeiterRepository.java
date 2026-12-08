@@ -16,7 +16,7 @@ import java.util.Optional;
 import java.util.List;
 
 @Repository
-public interface MitarbeiterRepository extends JpaRepository<Mitarbeiter, Long> {
+public interface MitarbeiterRepository extends JpaRepository<Mitarbeiter, Long>, MitarbeiterRepositoryErweiterung {
 
     /** Reihenfolge der Mitarbeiter-Übersicht: Nachname, Vorname ohne Groß-/Kleinschreibung, dann ID (stabil). */
     String SORTIERUNG_MENSCH = "ORDER BY lower(m.nachname) ASC NULLS LAST, lower(m.vorname) ASC NULLS LAST, m.id ASC";
@@ -33,14 +33,18 @@ public interface MitarbeiterRepository extends JpaRepository<Mitarbeiter, Long> 
             + "AND (:abteilungId IS NULL OR EXISTS (SELECT a FROM m.abteilungen a WHERE a.id = :abteilungId)) "
             + "AND (:aktiv IS NULL OR COALESCE(m.aktiv, true) = :aktiv) ";
 
-    Optional<Mitarbeiter> findByLoginToken(String loginToken);
+    /** System-Mitarbeiter über seine feste Kennung (z. B. „Webseite“); nie für eine Anmeldung verwenden. */
+    Optional<Mitarbeiter> findBySystemKennung(String systemKennung);
 
     /** Wie viele Mitarbeiter (auch ausgeschiedene) gehören zu dieser Abteilung? Solange es welche gibt, darf sie nicht gelöscht werden. */
     long countByAbteilungen_Id(Long abteilungId);
 
-    // Für Zeiterfassung: nur aktive Menschen dürfen sich einloggen, auch ohne Zeitkonto.
-    @Query("SELECT m FROM Mitarbeiter m WHERE m.loginToken = :token AND m.aktiv = true AND m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH")
-    Optional<Mitarbeiter> findByLoginTokenAndAktivTrue(@Param("token") String loginToken);
+    /**
+     * Anmeldung der Handy-App: aktiver Mensch (auch ohne Zeitkonto) zum Hash seines Anmelde-Codes.
+     * Nur über {@code service/anmeldecode/AnmeldeCodes} aufrufen, das den Hash bildet.
+     */
+    @Query("SELECT m FROM Mitarbeiter m WHERE m.anmeldeCodeHash = :hash AND m.aktiv = true AND m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH")
+    Optional<Mitarbeiter> findAktivenMenschZumAnmeldeCodeHash(@Param("hash") String hash);
 
     /** Menschenstamm einschließlich ausgeschiedener Personen und Personen ohne Zeitkonto. */
     @Query("SELECT m FROM Mitarbeiter m WHERE m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH")
@@ -88,8 +92,8 @@ public interface MitarbeiterRepository extends JpaRepository<Mitarbeiter, Long> 
      * sonst hat der Lock keine Wirkung.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT m FROM Mitarbeiter m WHERE m.loginToken = :token AND m.aktiv = true AND m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH")
-    Optional<Mitarbeiter> findByLoginTokenAndAktivTrueForUpdate(@Param("token") String token);
+    @Query("SELECT m FROM Mitarbeiter m WHERE m.anmeldeCodeHash = :hash AND m.aktiv = true AND m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH")
+    Optional<Mitarbeiter> findAktivenMenschZumAnmeldeCodeHashForUpdate(@Param("hash") String hash);
 
     /**
      * Aktive Mitarbeiter (nur Menschen) für das FRITZ!Box-Telefonbuch, nur mit Nummer.

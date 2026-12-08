@@ -15,7 +15,7 @@ function json(route: Route, body: unknown, status = 200) {
 const ADMIN = { id: 1, displayName: 'Max Mustermann', username: 'max', active: true, roles: ['ADMIN'], admin: true, requiresInitialSetup: false };
 const ERIKA = {
     id: 7, vorname: 'Erika', nachname: 'Musterfrau', aktiv: true, abteilungIds: [], abteilungNames: '', jahresUrlaub: 20,
-    stundenlohn: 12, loginToken: null, istGeschaeftsfuehrer: false, beschaeftigungsart: 'MINIJOB', eintrittsdatum: '2026-01-01',
+    stundenlohn: 12, hatAnmeldeCode: false, istGeschaeftsfuehrer: false, beschaeftigungsart: 'MINIJOB', eintrittsdatum: '2026-01-01',
     lohnart: 'STUNDENLOHN', festerMonatslohn: null, keineVerkaufbarenStunden: false, monatslohnAktuell: null,
 };
 

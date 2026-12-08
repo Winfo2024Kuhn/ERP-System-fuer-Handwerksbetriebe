@@ -3,6 +3,7 @@ import { Select } from '../components/ui/select-custom'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Calendar, Plane, Stethoscope, GraduationCap, Clock, CheckCircle2, XCircle, HelpCircle, RefreshCw } from 'lucide-react'
+import { meinAdresse } from '../auth/meinApi'
 
 interface AbwesenheitenPageProps {
     mitarbeiter: { id: number; name: string } | null
@@ -100,7 +101,7 @@ export default function AbwesenheitenPage({ mitarbeiter, syncStatus, onSync }: A
                     setLangzeitFall(null)
                     return
                 }
-                const res = await fetch(`/api/zeiterfassung/langzeitkrankmeldung/${token}`)
+                const res = await fetch(meinAdresse('langzeitkrankmeldung'))
                 if (res.ok) {
                     const data = await res.json()
                     // Leeres Objekt {} = nichts anliegend (siehe Backend-Kontrakt).

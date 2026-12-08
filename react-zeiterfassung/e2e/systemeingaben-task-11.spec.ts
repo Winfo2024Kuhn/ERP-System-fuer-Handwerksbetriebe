@@ -18,14 +18,14 @@ test.beforeEach(async ({ page }) => {
     await page.route('**/test.png*', route => route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j1ioAAAAASUVORK5CYII=', 'base64') }))
     await page.route('**/api/**', async route => {
         const path = new URL(route.request().url()).pathname
-        const body = path.includes('/by-token/') ? { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' }
+        const body = path.includes('/mein/profil') ? { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' }
             : path.includes('buchungszeitfenster') ? { fuehrtZeitkonto: true, eingerichtet: true, hinweis: null }
             : path.endsWith('/resturlaub') ? { verbleibend: 20 }
             : path === '/api/lieferanten/1' ? { id: 1, lieferantenname: 'Testbetrieb' }
             : path.endsWith('/notizen') ? [note]
             : path === '/api/zeiterfassung/projekte' ? [{ id: 1, name: 'Testprojekt', projektNummer: 'TEST-1', kundenName: 'Testbetrieb' }]
             : path.includes('/kategorien/') ? [{ id: 1, name: 'Testkategorie' }]
-            : path.includes('/arbeitsgaenge/') ? [{ id: 1, beschreibung: 'Montage' }] : []
+            : path.includes('/mein/arbeitsgaenge') ? [{ id: 1, beschreibung: 'Montage' }] : []
         await route.fulfill({ json: body })
     })
 })
@@ -74,7 +74,7 @@ for (const base of ['projekte', 'anfragen']) test(`${base}: Notiz und Bild mit e
         await dialog.getByRole('button', { name: 'Abbrechen' }).tap()
         await page.getByRole('button', { name: 'Meldung schließen' }).tap()
     }
-    await page.route(`**/api/${base}/1/notizen?*`, async route => route.request().method() === 'POST' ? route.fulfill({ status: 500, json: {} }) : route.fallback())
+    await page.route(`**/api/${base}/1/notizen`, async route => route.request().method() === 'POST' ? route.fulfill({ status: 500, json: {} }) : route.fallback())
     await page.getByRole('button', { name: 'Eintrag hinzufügen' }).tap(); await page.getByRole('dialog', { name: 'Neuer Eintrag' }).getByRole('textbox').fill('Neue Testnotiz'); await page.getByRole('button', { name: 'Eintrag speichern' }).tap(); await expect(page.getByRole('alert')).toContainText('Speichern')
     await photo(page, info, `${base}-speicherfehler`, page.getByRole('button', { name: 'Eintrag speichern' }))
     const toast = await page.getByRole('alert').boundingBox(), save = await page.getByRole('button', { name: 'Eintrag speichern' }).boundingBox(); expect(toast!.y + toast!.height).toBeLessThan(save!.y)

@@ -34,7 +34,7 @@ export function MitarbeiterDetailKopf({ mitarbeiter, darfAnmeldeCodeSehen, codeW
                 </p>
             </div>
             <div className="flex gap-2 shrink-0">
-                {darfAnmeldeCodeSehen && mitarbeiter.loginToken && (
+                {darfAnmeldeCodeSehen && mitarbeiter.hatAnmeldeCode && (
                     <Button
                         variant="outline"
                         onClick={onQrCode}
@@ -43,15 +43,15 @@ export function MitarbeiterDetailKopf({ mitarbeiter, darfAnmeldeCodeSehen, codeW
                         <QrCode className="w-4 h-4 mr-2" /> QR-Code
                     </Button>
                 )}
-                {darfAnmeldeCodeSehen && !mitarbeiter.loginToken && (
+                {darfAnmeldeCodeSehen && !mitarbeiter.hatAnmeldeCode && (
                     <Button
                         variant="outline"
                         onClick={onCodeErstellen}
                         disabled={codeWirdErstellt}
                         className="border-rose-200 text-rose-600 hover:bg-rose-50"
                     >
-                        {codeWirdErstellt ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <QrCode className="w-4 h-4 mr-2" />}
-                        Token erstellen
+                        {codeWirdErstellt ? <Loader2 className="w-4 h-4 mr-2 motion-safe:animate-spin" /> : <QrCode className="w-4 h-4 mr-2" />}
+                        Code erstellen
                     </Button>
                 )}
                 <Button variant="outline" onClick={onZurueck}>

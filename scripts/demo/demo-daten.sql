@@ -2,6 +2,8 @@
 -- mit Mitarbeitern, Zeitkonten, Kunden, Lieferanten, Anfragen, Projekten,
 -- Zeitbuchungen, Materialkosten und Rechnungen. Alle Namen sind erfunden.
 -- Datumswerte hängen an CURRENT_DATE, damit Auswertungen aktuelle Monate zeigen.
+-- Nur für eine lokale Demo: Das Skript setzt einen festen, öffentlich bekannten Handy-Anmelde-Code
+-- (Jonas Beispiel) und gehört deshalb nie in eine Installation, die von außen erreichbar ist.
 --
 -- Aufruf: scripts/demo/demo-starten.sh (lädt die Datei nach dem ersten Start)
 -- oder von Hand:
@@ -104,8 +106,16 @@ BEGIN
     VALUES ('Paul', 'Platzhalter', true, 'MENSCH', 'REGULAER', 'AUSZUBILDENDER', 14, 28, DATE '2023-09-01', true, 0)
     RETURNING id INTO ma_paul;
 
-    -- Anmelde-Code für die Handy-App (QR-Code in der Mitarbeiterverwaltung)
-    UPDATE mitarbeiter SET login_token = gen_random_uuid()::text WHERE art = 'MENSCH' AND login_token IS NULL;
+    -- Anmelde-Code für die Handy-App (QR-Code in der Mitarbeiterverwaltung). Angemeldet wird nur über
+    -- den Hash (wie Migration V461). Den Klartext in login_token verschlüsselt und löscht das ERP beim
+    -- nächsten Start (AnmeldeCodeUmstellung); erst dann zeigt die Mitarbeiterverwaltung den Code an.
+    -- Jonas Beispiel bekommt einen festen Demo-Code für scripts/demo/rundgang-mobil-aufnehmen.mjs.
+    UPDATE mitarbeiter SET login_token = CASE WHEN id = ma_jonas
+                                              THEN 'de300000-0000-4000-8000-000000000001'
+                                              ELSE gen_random_uuid()::text END
+     WHERE art = 'MENSCH' AND login_token IS NULL AND anmelde_code_hash IS NULL;
+    UPDATE mitarbeiter SET anmelde_code_hash = encode(sha256(convert_to(lower(login_token), 'UTF8')), 'hex')
+     WHERE art = 'MENSCH' AND login_token IS NOT NULL AND anmelde_code_hash IS NULL;
 
     INSERT INTO mitarbeiter_abteilung (mitarbeiter_id, abteilung_id) VALUES
         (ma_max, abt_buero), (ma_erika, abt_buero), (ma_jonas, abt_werkstatt),

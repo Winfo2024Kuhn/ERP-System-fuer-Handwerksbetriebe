@@ -65,7 +65,7 @@ export default function BelegPositionenAuswahlPage() {
         try {
             // Mobile-Spiegel verwenden — die PWA kommt nicht durch die
             // session-basierte apiFilterChain, nur durch /mobile/** mit Token.
-            const res = await fetch(`/api/buchhaltung/mobile/belege/${belegId}?token=${token}`)
+            const res = await fetch(`/api/buchhaltung/mobile/belege/${belegId}`)
             if (!res.ok) {
                 setError(`Beleg konnte nicht geladen werden (HTTP ${res.status})`)
                 return null
@@ -118,7 +118,7 @@ export default function BelegPositionenAuswahlPage() {
         setSaving(true)
         setError(null)
         try {
-            const res = await fetch(`/api/buchhaltung/mobile/belege/${belegId}/positionen?token=${token}`, {
+            const res = await fetch(`/api/buchhaltung/mobile/belege/${belegId}/positionen`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ firmaPositionIds: Array.from(selected) }),

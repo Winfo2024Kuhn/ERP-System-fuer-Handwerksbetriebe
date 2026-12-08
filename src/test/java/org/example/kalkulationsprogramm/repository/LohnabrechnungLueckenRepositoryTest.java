@@ -111,7 +111,7 @@ class LohnabrechnungLueckenRepositoryTest {
         Mitarbeiter m = new Mitarbeiter();
         m.setVorname(vorname);
         m.setNachname("Mustermann");
-        m.setLoginToken(token);
+        m.setAnmeldeCodeHash(org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodeHash.von(token));
         m.setArt(mitarbeiterArt);
         m.setAktiv(aktiv);
         m.setBeschaeftigungsart(art);

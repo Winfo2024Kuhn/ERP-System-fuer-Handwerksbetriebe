@@ -36,7 +36,7 @@ async function starteKette(token: string): Promise<void> {
     await NotificationService.storeTokenForSW(token)
 
     // Try Web Push subscription (required for iOS lock screen notifications)
-    const pushSubscribed = await NotificationService.subscribeToPush(token)
+    const pushSubscribed = await NotificationService.subscribeToPush()
     if (pushSubscribed) {
         console.log('Web Push subscription active - server will send notifications')
     } else {

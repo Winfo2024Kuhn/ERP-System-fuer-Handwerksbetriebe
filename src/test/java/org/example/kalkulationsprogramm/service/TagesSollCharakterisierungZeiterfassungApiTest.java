@@ -100,7 +100,7 @@ class TagesSollCharakterisierungZeiterfassungApiTest {
     @BeforeEach
     void setUp() {
         service = new ZeiterfassungApiService(
-                projektRepository, mitarbeiterRepository, arbeitsgangRepository,
+                projektRepository, mitarbeiterRepository, org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes.class), arbeitsgangRepository,
                 zeitbuchungRepository, abwesenheitRepository, produktkategorieRepository,
                 arbeitsgangStundensatzRepository, arbeitsgangMapper, dateiSpeicherService,
                 feiertagService, auditService, tagesSollService,

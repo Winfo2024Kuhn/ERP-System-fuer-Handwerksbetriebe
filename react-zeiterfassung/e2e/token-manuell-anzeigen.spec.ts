@@ -5,30 +5,31 @@ import { designPruefung } from './hilfen/design'
 // Mit dem Augen-Symbol sieht er dabei, was er eingegeben hat. Erfundener Code (DSGVO).
 const code = '0f8e2c1a-9b7d-4e3f-a6c5-1d2b3c4e5f60'
 
-test('Token beim manuellen Eingeben per Augen-Symbol sichtbar machen und anmelden', async ({ page }, testInfo) => {
+test('Code beim manuellen Eingeben per Augen-Symbol sichtbar machen und anmelden', async ({ page }, testInfo) => {
     let gepruefterCode: string | undefined
     await page.route('**/api/**', route => {
-        const pfad = new URL(route.request().url()).pathname
-        if (pfad.startsWith('/api/mitarbeiter/by-token/')) {
-            gepruefterCode = decodeURIComponent(pfad.split('/').pop()!)
+        const adresse = route.request().url()
+        expect(adresse).not.toContain(code)
+        if (new URL(adresse).pathname === '/api/zeiterfassung/mein/profil') {
+            gepruefterCode = route.request().headers()['x-auth-token']
             return route.fulfill({ json: { id: 7, vorname: 'Max', nachname: 'Mustermann', aktiv: true } })
         }
         return route.fulfill({ json: [] })
     })
     await page.goto('./')
-    await page.getByText('Token manuell eingeben', { exact: true }).click()
+    await page.getByText('Code von Hand eingeben', { exact: true }).click()
 
-    const eingabe = page.getByPlaceholder('Token eingeben...')
+    const eingabe = page.getByPlaceholder('Code eingeben …')
     await eingabe.fill(code)
     await expect(eingabe).toHaveAttribute('type', 'password')
 
-    await page.getByRole('button', { name: 'Token anzeigen' }).click()
+    await page.getByRole('button', { name: 'Code anzeigen' }).click()
     await expect(eingabe).toHaveAttribute('type', 'text')
     await expect(eingabe).toHaveValue(code)
 
     // Das Auge sitzt im Feld und überdeckt den Text nicht.
     const feld = (await eingabe.boundingBox())!
-    const auge = (await page.getByRole('button', { name: 'Token verbergen' }).boundingBox())!
+    const auge = (await page.getByRole('button', { name: 'Code verbergen' }).boundingBox())!
     expect(auge.x + auge.width).toBeLessThanOrEqual(feld.x + feld.width + 1)
     expect(auge.y).toBeGreaterThanOrEqual(feld.y - 1)
     expect(auge.width).toBeGreaterThanOrEqual(44)

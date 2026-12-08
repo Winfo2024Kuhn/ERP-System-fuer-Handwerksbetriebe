@@ -47,7 +47,7 @@ http {
         "~^GET:/api/(?:images|dokumente)/" $binary_remote_addr;
         "~^GET:/api/lieferanten/bilder/file/" $binary_remote_addr;
     }
-    map $uri $login_limit_key { default ""; ~^/api/mitarbeiter/by-token/ $binary_remote_addr; }
+    map $uri $login_limit_key { default ""; ~^/api/mitarbeiter/by-token/ $binary_remote_addr; ~^/api/zeiterfassung/mein/profil$ $binary_remote_addr; }
     map $uri $response_cache { default no-cache; ~^/api/ no-store; }
     map $uri $mobile_csp { default ""; ~^/api/ "sandbox; default-src 'none'"; }
     limit_req_zone $binary_remote_addr zone=mobile_all:10m rate=60r/s;

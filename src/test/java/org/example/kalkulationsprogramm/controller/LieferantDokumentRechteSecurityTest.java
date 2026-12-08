@@ -109,8 +109,7 @@ class LieferantDokumentRechteSecurityTest {
     private org.example.kalkulationsprogramm.service.mail.SentMailArchiver sentMailArchiver;
     @MockitoBean
     private org.example.kalkulationsprogramm.service.BildVorschauService bildVorschauService;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.repository.MitarbeiterRepository mitarbeiterRepository;
+        @MockitoBean org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @MockitoBean
     private org.example.kalkulationsprogramm.repository.KostenstelleRepository kostenstelleRepository;
     @MockitoBean
@@ -191,7 +190,7 @@ class LieferantDokumentRechteSecurityTest {
     private void tokenGueltigFuer(String token, long mitarbeiterId) {
         Mitarbeiter m = mitarbeiter(mitarbeiterId);
         m.setAktiv(true);
-        given(mitarbeiterRepository.findByLoginTokenAndAktivTrue(token)).willReturn(java.util.Optional.of(m));
+        given(anmeldeCodes.findeAktiven(token)).willReturn(java.util.Optional.of(m));
     }
 
     private static Mitarbeiter mitarbeiter(long id) {
@@ -730,13 +729,12 @@ class LieferantDokumentRechteSecurityTest {
     @Test
     @DisplayName("Berechtigungen: Token eines deaktivierten Mitarbeiters wird wie ein ungültiges abgelehnt")
     void berechtigungenMitDeaktiviertemMitarbeiterGibt401() throws Exception {
-        given(mitarbeiterRepository.findByLoginTokenAndAktivTrue("altes-token"))
+        given(anmeldeCodes.findeAktiven("altes-token"))
                 .willReturn(java.util.Optional.empty());
 
         mockMvc.perform(get("/api/lieferanten/berechtigungen").with(mobil("altes-token")))
                 .andExpect(status().isUnauthorized());
 
-        verify(mitarbeiterRepository, never()).findByLoginToken(any());
         verify(dokumentService, never()).getBerechtigungen(anyLong());
     }
 

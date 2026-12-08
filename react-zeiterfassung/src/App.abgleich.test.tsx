@@ -23,7 +23,7 @@ vi.mock('./services/OfflineService', async () => {
     return {
         ...actual,
         speicherDauerhaftAnfordern: vi.fn(async () => true),
-        OfflineService: { syncAll: vi.fn(), getPendingCount: vi.fn() },
+        OfflineService: { syncAll: vi.fn(), getPendingCount: vi.fn(), alteCodeSchluesselEntfernen: vi.fn(async () => undefined) },
     }
 })
 
@@ -49,7 +49,7 @@ const anzeige = () => screen.getByTestId('dashboard').textContent
 
 async function starteApp() {
     render(<ToastProvider><MemoryRouter><App /></MemoryRouter></ToastProvider>)
-    // Erste Prüfung (by-token) + erster Abgleich beim Start
+    // Erste Prüfung (/mein/profil) + erster Abgleich beim Start
     await act(async () => { await vi.advanceTimersByTimeAsync(0) })
 }
 

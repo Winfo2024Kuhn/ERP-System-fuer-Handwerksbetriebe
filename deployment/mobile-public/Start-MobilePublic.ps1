@@ -107,7 +107,7 @@ for ($attempt = 0; $attempt -lt 24; $attempt++) {
         '--header=X-ERP-Public-Mobile: 1', 'http://app:8080/api/auth/bootstrap-status'))
     if ($probe.Text -match 'HTTP/1\.[01] 404\b' -and $probe.Text -match '(?im)^\s*X-ERP-Public-Mobile:\s*1\s*$') {
         $tokenProbe = Docker-Result ($public + @('exec', '-T', 'gateway', 'wget', '-S', '--spider',
-            '--header=X-ERP-Public-Mobile: 1', 'http://app:8080/api/mitarbeiter/by-token/malformed'))
+            '--header=X-ERP-Public-Mobile: 1', 'http://app:8080/api/zeiterfassung/mein/profil'))
         # 429 also proves the token filter is active after repeated startup checks.
         if ($tokenProbe.Text -match 'HTTP/1\.[01] (401|429)\b') {
             $bootstrap = Docker-Result ($public + @('exec', '-T', 'gateway', 'wget', '-q', '-O', '-',

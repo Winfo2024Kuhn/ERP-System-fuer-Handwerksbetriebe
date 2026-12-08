@@ -10,6 +10,7 @@ import java.util.Optional;
 
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
+import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +32,7 @@ public class UrlaubsverfallService {
     static final int DRINGEND_TAGE = 30;
 
     private final MitarbeiterRepository mitarbeiterRepository;
+    private final AnmeldeCodes anmeldeCodes;
     private final UrlaubskontoService urlaubskontoService;
     private final UrlaubsverfallEinstellungService einstellungen;
     private final Clock clock;
@@ -48,7 +50,7 @@ public class UrlaubsverfallService {
     /** Wie {@link #pruefeVerfallWarnung(Long)}, aber über den Anmelde-Code der Handy-App. */
     @Transactional(readOnly = true)
     public Optional<Map<String, Object>> pruefeVerfallWarnungByToken(String token) {
-        return mitarbeiterRepository.findByLoginTokenAndAktivTrue(token).flatMap(this::pruefeVerfallWarnung);
+        return anmeldeCodes.findeAktiven(token).flatMap(this::pruefeVerfallWarnung);
     }
 
     private Optional<Map<String, Object>> pruefeVerfallWarnung(Mitarbeiter mitarbeiter) {

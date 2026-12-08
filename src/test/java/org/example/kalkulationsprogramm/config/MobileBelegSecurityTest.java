@@ -47,7 +47,7 @@ class MobileBelegSecurityTest {
     private static final String TOKEN = "12345678-1234-4234-8234-123456789abc";
     @Autowired private MockMvc mvc;
     @MockitoBean private FrontendUserDetailsService users;
-    @MockitoBean private MitarbeiterRepository mitarbeiter;
+        @MockitoBean org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @MockitoBean private BelegRepository belege;
     @MockitoBean private BelegSplitService split;
     @MockitoBean private MwstRechnerService mwst;
@@ -65,7 +65,7 @@ class MobileBelegSecurityTest {
         caller = new Mitarbeiter();
         caller.setId(7L);
         caller.setAktiv(true);
-        when(mitarbeiter.findByLoginTokenAndAktivTrue(TOKEN)).thenReturn(Optional.of(caller));
+        when(anmeldeCodes.findeAktiven(TOKEN)).thenReturn(Optional.of(caller));
         ReflectionTestUtils.setField(service, "belegRepository", belege);
         ReflectionTestUtils.setField(service, "belegSplitService", split);
         doReturn(caller).when(service).findCaller(eq(TOKEN), any());

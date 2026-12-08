@@ -18,7 +18,9 @@ Abteilungen selbst legt ein Admin unter **Einstellungen → Abteilungen & Rechte
 
 ## Handy-App einrichten (QR-Code)
 
-Beim Mitarbeiter (**Vorlagen & Stammdaten → Mitarbeiter**, Mitarbeiter öffnen) oben auf „Token erstellen“ klicken, bzw. auf „QR-Code“, wenn schon einer besteht. Der Mitarbeiter öffnet die Handy-App, tippt „Kamera öffnen & QR-Code scannen“ und scannt den Code – danach bleibt er angemeldet. „Neu generieren“ erzeugt nach einer Rückfrage („Neuen Code erstellen“) einen neuen Code; der alte gilt dann nicht mehr, und der Mitarbeiter muss die Handy-App mit dem neuen Code neu einrichten. Den QR-Code sehen nur Admins und der Mitarbeiter selbst.
+Beim Mitarbeiter (**Vorlagen & Stammdaten → Mitarbeiter**, Mitarbeiter öffnen) oben auf „Code erstellen“ klicken, bzw. auf „QR-Code“, wenn schon einer besteht. Der Dialog „QR-Code für die Handy-App“ zeigt den QR-Code und darunter den Code zum Abtippen („Code kopieren“, „Herunterladen“ speichert den QR-Code als Bild). Der Mitarbeiter öffnet die Handy-App, tippt „Kamera öffnen & QR-Code scannen“ und scannt den Code, oder er tippt „Code von Hand eingeben“. Danach bleibt er angemeldet; der Code läuft nicht ab. Den QR-Code sehen nur Admins und der Mitarbeiter selbst, und er lässt sich jederzeit wieder anzeigen.
+
+Handy verloren oder Code in falschen Händen: im selben Dialog „Neuen Code erstellen“ klicken und die Rückfrage bestätigen. Der alte Code gilt sofort nicht mehr. Ein Handy, das noch mit dem alten Code angemeldet war, meldet sich ab und zeigt „Dieses Handy ist abgemeldet. Bitte im Büro einen neuen QR-Code holen und scannen.“ Bei manchen Codes zeigt das Programm den Code nur einmal direkt nach dem Erstellen an; dann steht im Dialog, dass er jetzt notiert oder gleich am Handy eingegeben werden sollte. Wird ein Code später nicht mehr angezeigt, hilft „Neuen Code erstellen“.
 
 Die Adresse der Handy-App steht unter **Einstellungen → Zeiterfassung**, Karte „Mobile Zeiterfassung“.
 

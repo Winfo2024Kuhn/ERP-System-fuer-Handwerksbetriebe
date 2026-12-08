@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
-import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
+import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.example.kalkulationsprogramm.service.lohn.LohnZugriff;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -169,10 +169,10 @@ public class SecurityConfig {
     @Bean
     @Order(1)
     public SecurityFilterChain zeiterfassungFilterChain(HttpSecurity http,
-            ObjectProvider<MitarbeiterRepository> mitarbeiter, ApiCorsConfigurationSource apiCors,
+            ObjectProvider<AnmeldeCodes> anmeldeCodes, ApiCorsConfigurationSource apiCors,
             @Value("${zeiterfassung.security.trusted-proxies:}") String trustedProxies) throws Exception {
         var mobileFilter = new MobileTokenAuthenticationFilter(
-                token -> mitarbeiter.getObject().findByLoginTokenAndAktivTrue(token),
+                code -> anmeldeCodes.getObject().findeAktiven(code),
                 new TokenAttemptLimiter(), new ClientIpResolver(trustedProxies), objectMapper);
         http.securityMatcher(ZEITERFASSUNG_PATHS)
                 .cors(cors -> cors.configurationSource(apiCors))

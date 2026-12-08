@@ -90,7 +90,7 @@ Auf dem ERP-Produktionsserver (Umgebung oder `application-local.properties`):
 Eine neue Datenbank bekommt alles Nötige automatisch über das Basis-Schema
 (`V1__basis_schema.sql`, früher Migrationen V221/V222):
 
-- Mitarbeiter „System Webseite“ (`login_token = __SYSTEM_FUNNEL__`, Art `SYSTEM`)
+- Mitarbeiter „System Webseite“ (`system_kennung = __SYSTEM_FUNNEL__`, Art `SYSTEM`; kann sich nie in der Handy-App anmelden)
   – Ersteller der Anfrage-Notizen.
 - Tabelle `kunden_zaehler` für atomare, fortlaufende Kundennummern (verhindert
   Doppel-Vergabe bei parallelen Anfragen).

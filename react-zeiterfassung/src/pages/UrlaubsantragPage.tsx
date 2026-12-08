@@ -10,6 +10,7 @@ import { formatUrlaubstage, statusLabel, typLabel, vorjahresHinweis, zurueckzieh
 import { useCallback, useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, FileText, Send, Loader2, CheckCircle2, Plane, Stethoscope, Calendar, AlertTriangle, X, Clock, RefreshCw, Undo2 } from 'lucide-react'
+import { meinAdresse } from '../auth/meinApi'
 
 interface UrlaubsantragPageProps {
     mitarbeiter: { id: number; name: string } | null
@@ -196,7 +197,7 @@ export default function UrlaubsantragPage({ mitarbeiter, syncStatus, onSync }: U
     useEffect(() => {
         const token = localStorage.getItem('zeiterfassung_token')
         if (!zeitausgleich || !token) return // ohne Token ist zeitausgleich schon false
-        fetch(`/api/zeiterfassung/saldo/${encodeURIComponent(token)}?gesamtBisHeute=true`)
+        fetch(meinAdresse('saldo', { gesamtBisHeute: true }))
             .then(async res => {
                 if (!res.ok) return
                 const data = await res.json()

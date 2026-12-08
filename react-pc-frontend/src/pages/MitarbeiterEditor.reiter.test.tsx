@@ -16,7 +16,7 @@ const MAX = {
     id: 4, vorname: 'Max', nachname: 'Mustermann', strasse: 'Musterstraße 1', plz: '12345', ort: 'Musterstadt',
     email: 'max@example.invalid', telefon: null, festnetz: null, qualifikation: 'Meister', stundenlohn: 25,
     geburtstag: null, eintrittsdatum: '2020-01-01', aktiv: true, fuehrtZeitkonto: false, abteilungIds: [1],
-    abteilungNames: 'Werkstatt', loginToken: null, jahresUrlaub: 30,
+    abteilungNames: 'Werkstatt', hatAnmeldeCode: false, jahresUrlaub: 30,
 };
 const DOKUMENTE = [
     { id: 7, originalDateiname: 'Vertrag_Max.pdf', dateityp: 'application/pdf', dateigroesse: 20480, uploadDatum: '2026-03-02T10:00:00', dokumentGruppe: 'DIVERSE_DOKUMENTE', url: '/api/dateien/7' },

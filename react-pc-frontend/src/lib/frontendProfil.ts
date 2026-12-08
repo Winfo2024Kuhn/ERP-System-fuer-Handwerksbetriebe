@@ -21,3 +21,21 @@ export function aktuellesFrontendProfil(): FrontendProfil | null {
     }
     return null;
 }
+
+/**
+ * Frühere Fassungen haben den Anmelde-Code der Handy-App (`loginToken`) mit ins Profil
+ * geschrieben. Der PC braucht ihn nicht (die PC-Anmeldung reicht), also beim Start entfernen.
+ */
+export function entferneAltenAnmeldeCode(): void {
+    try {
+        const raw = localStorage.getItem(FRONTEND_USER_STORAGE_KEY);
+        if (!raw) return;
+        const parsed: unknown = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || !('loginToken' in parsed)) return;
+        const ohneCode: Record<string, unknown> = { ...parsed };
+        delete ohneCode.loginToken;
+        localStorage.setItem(FRONTEND_USER_STORAGE_KEY, JSON.stringify(ohneCode));
+    } catch {
+        // Kaputter Eintrag oder kein Speicher: nichts zu entfernen.
+    }
+}

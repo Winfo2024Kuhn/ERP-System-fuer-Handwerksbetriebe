@@ -77,15 +77,14 @@ async function baueFehlerAusAntwort(res: Response): Promise<SpracheingabeFehler>
  *
  * @param aufnahme Der Blob aus `audioRecorderService.stoppe()`. `aufnahme.type`
  *                 bestimmt den `Content-Type`-Header.
- * @param token    Das Mitarbeiter-Login-Token, kommt kodiert als Query-Parameter mit.
+ *                 Der Anmelde-Code kommt nur als Header (`X-Auth-Token`, setzt `createMobileFetch`).
  * @param signal   Optionales AbortSignal, z.B. fuer eine eigene Zeitueberschreitung.
  */
 export async function transkribiere(
     aufnahme: Blob,
-    token: string,
     signal?: AbortSignal,
 ): Promise<string> {
-    const url = `/api/spracheingabe/transkribieren?token=${encodeURIComponent(token)}`
+    const url = `/api/spracheingabe/transkribieren`
 
     let res: Response
     try {
@@ -184,7 +183,7 @@ async function frageVerfuegbarkeitAb(token: string): Promise<boolean> {
     const abbruch = new AbortController()
     const uhr = setTimeout(() => abbruch.abort(), VERFUEGBARKEIT_ZEITLIMIT_MS)
     try {
-        const res = await fetch(`/api/spracheingabe/verfuegbar?token=${encodeURIComponent(token)}`, {
+        const res = await fetch(`/api/spracheingabe/verfuegbar`, {
             signal: abbruch.signal,
         })
         if (!res.ok) return rueckfall

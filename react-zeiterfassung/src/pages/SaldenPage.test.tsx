@@ -9,7 +9,7 @@ beforeEach(() => {
     localStorage.setItem('zeiterfassung_token', 'tok-test')
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input)
-        const json = url.includes('/buchungszeitfenster/')
+        const json = url.includes('/mein/buchungszeitfenster')
             ? { fuehrtZeitkonto: true, eingerichtet: true, hinweis: null }
             : {
                 jahr: 2026,

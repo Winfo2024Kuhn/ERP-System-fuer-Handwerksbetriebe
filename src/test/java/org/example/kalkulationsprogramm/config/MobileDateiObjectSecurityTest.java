@@ -58,6 +58,7 @@ class MobileDateiObjectSecurityTest {
     @Autowired private MockMvc mvc;
     @MockitoBean private FrontendUserDetailsService users;
     @MockitoBean private MitarbeiterRepository mitarbeiter;
+    @MockitoBean org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @MockitoBean private ProjektDokumentRepository projektDokumente;
     @MockitoBean private AnfrageDokumentRepository anfrageDokumente;
     @MockitoBean private ProjektNotizBildRepository projektNotizBilder;
@@ -70,7 +71,7 @@ class MobileDateiObjectSecurityTest {
         Mitarbeiter employee = new Mitarbeiter();
         employee.setId(7L);
         employee.setAktiv(true);
-        when(mitarbeiter.findByLoginTokenAndAktivTrue(TOKEN)).thenReturn(Optional.of(employee));
+        when(anmeldeCodes.findeAktiven(TOKEN)).thenReturn(Optional.of(employee));
         when(speicher.ladeDokumentMetadaten(anyString())).thenThrow(new NotFoundException("Keine Metadaten"));
         when(speicher.ladeDokumentAlsResource(anyString())).thenAnswer(i -> resource(i.getArgument(0)));
         when(speicher.ladeBildAlsResource(anyString())).thenAnswer(i -> resource(i.getArgument(0)));

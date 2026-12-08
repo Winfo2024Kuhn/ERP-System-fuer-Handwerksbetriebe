@@ -77,7 +77,7 @@ class LieferantAnsprechpartnerControllerTest {
     @MockitoBean LieferantAnsprechpartnerRepository repository;
     @MockitoBean LieferantenRepository lieferantenRepository;
     @MockitoBean RufnummernZuordnungService zuordnung;
-    @MockitoBean MitarbeiterRepository mitarbeiterRepository;
+        @MockitoBean org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @MockitoBean FrontendUserDetailsService frontendUserDetailsService;
 
     private Lieferanten lieferant;
@@ -144,7 +144,7 @@ class LieferantAnsprechpartnerControllerTest {
         Mitarbeiter m = new Mitarbeiter();
         m.setId(5L);
         m.setAktiv(true);
-        given(mitarbeiterRepository.findByLoginTokenAndAktivTrue(TOKEN)).willReturn(Optional.of(m));
+        given(anmeldeCodes.findeAktiven(TOKEN)).willReturn(Optional.of(m));
 
         mvc.perform(get(BASIS).with(handyToken())).andExpect(status().isForbidden());
         mvc.perform(post(BASIS).with(handyToken()).contentType(MediaType.APPLICATION_JSON)

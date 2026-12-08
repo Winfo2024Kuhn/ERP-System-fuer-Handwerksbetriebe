@@ -9,7 +9,7 @@ test('Lieferschein: Belegdatum im eigenen mobilen Kalender wählen', async ({ pa
     })
     await page.route('**/api/**', async route => {
         const path = new URL(route.request().url()).pathname
-        const body = path.includes('/by-token/') ? { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' }
+        const body = path.includes('/mein/profil') ? { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' }
             : path.endsWith('/analyze') ? [{ pageRange: '1', analyzeResponse: { dokumentTyp: 'LIEFERSCHEIN', dokumentDatum: '2020-01-15', dokumentNummer: 'TEST-1' } }]
             : path === '/api/lieferanten/1' ? { id: 1, lieferantenname: 'Testbetrieb' } : []
         await route.fulfill({ json: body })

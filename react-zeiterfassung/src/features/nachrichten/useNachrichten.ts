@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { entscheidungsText, formatIsoDatumDe, formatUrlaubstage, typLabel, type AntragStatus, type AntragTyp } from '../../lib/urlaubsantrag'
+import { meinAdresse } from '../../auth/meinApi'
 
 /**
  * Nachrichten der Glocke: Entscheidungen des Büros zu eigenen Anträgen
@@ -119,7 +120,7 @@ async function ladeNachrichten(mitarbeiterId: number): Promise<Ladeergebnis> {
     const token = localStorage.getItem('zeiterfassung_token')
     const [neu, warnung, ueberschneidungen] = await Promise.all([
         ladeJson<Entscheidung[]>(`/api/urlaub/antraege/neue-entscheidungen?mitarbeiterId=${encodeURIComponent(String(mitarbeiterId))}`),
-        token ? ladeJson<UrlaubsVerfallWarnung>(`/api/zeiterfassung/urlaubsverfall/${encodeURIComponent(token)}`) : Promise.resolve(null),
+        token ? ladeJson<UrlaubsVerfallWarnung>(meinAdresse('urlaubsverfall')) : Promise.resolve(null),
         // Der Server erkennt den Mitarbeiter am Anmelde-Kopf der Handy-App.
         token ? ladeJson<unknown[]>('/api/zeiterfassung/ueberschneidungen') : Promise.resolve(null),
     ])

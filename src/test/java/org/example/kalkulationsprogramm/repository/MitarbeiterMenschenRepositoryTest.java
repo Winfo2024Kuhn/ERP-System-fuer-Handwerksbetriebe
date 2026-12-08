@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.repository;
 
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.MitarbeiterArt;
+import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodeHash;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -28,24 +29,29 @@ class MitarbeiterMenschenRepositoryTest {
     }
 
     @Test
-    void tokenLoginMitUndOhneLockSchliesstSystemAusFunnelLookupBleibtUngefiltert() {
+    void codeAnmeldungMitUndOhneLockSchliesstSystemAusFunnelLookupNurUeberKennung() {
         Mitarbeiter mensch = person("mensch", MitarbeiterArt.MENSCH, true, false);
         Mitarbeiter system = person("system", MitarbeiterArt.SYSTEM, true, false);
+        system.setSystemKennung("__SYSTEM_FUNNEL__");
+        repository.saveAndFlush(system);
         person("ausgeschieden", MitarbeiterArt.MENSCH, false, true);
-        assertThat(repository.findByLoginToken("system")).contains(system);
-        for (String token : new String[]{"system", "ausgeschieden", "unbekannt", "'; DROP TABLE mitarbeiter; --"}) {
-            assertThat(repository.findByLoginTokenAndAktivTrue(token)).isEmpty();
-            assertThat(repository.findByLoginTokenAndAktivTrueForUpdate(token)).isEmpty();
+        assertThat(repository.findBySystemKennung("__SYSTEM_FUNNEL__")).contains(system);
+        assertThat(repository.findBySystemKennung("mensch")).isEmpty();
+        for (String code : new String[]{"system", "ausgeschieden", "unbekannt", "__SYSTEM_FUNNEL__", "'; DROP TABLE mitarbeiter; --"}) {
+            assertThat(repository.findAktivenMenschZumAnmeldeCodeHash(AnmeldeCodeHash.von(code))).isEmpty();
+            assertThat(repository.findAktivenMenschZumAnmeldeCodeHashForUpdate(AnmeldeCodeHash.von(code))).isEmpty();
         }
-        assertThat(repository.findByLoginTokenAndAktivTrue("mensch")).contains(mensch);
-        assertThat(repository.findByLoginTokenAndAktivTrueForUpdate("mensch")).contains(mensch);
+        assertThat(repository.findAktivenMenschZumAnmeldeCodeHash(AnmeldeCodeHash.von("mensch"))).contains(mensch);
+        assertThat(repository.findAktivenMenschZumAnmeldeCodeHashForUpdate(AnmeldeCodeHash.von("mensch"))).contains(mensch);
+        // Gesucht wird nur über den Hash, nie über den Code selbst.
+        assertThat(repository.findAktivenMenschZumAnmeldeCodeHash("mensch")).isEmpty();
     }
 
     private Mitarbeiter person(String token, MitarbeiterArt art, boolean aktiv, boolean konto) {
         Mitarbeiter m = new Mitarbeiter();
         m.setVorname("Max");
         m.setNachname("Mustermann");
-        m.setLoginToken(token);
+        m.setAnmeldeCodeHash(AnmeldeCodeHash.von(token));
         m.setArt(art);
         m.setAktiv(aktiv);
         m.setFuehrtZeitkonto(konto);

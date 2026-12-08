@@ -21,7 +21,7 @@ describe.each([['projekte', ':projektId', ProjektNotizenPage], ['anfragen', ':an
         expect(fetch).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: 'DELETE' }))
         await user.click(action); dialog = screen.getByRole('dialog')
         await user.click(within(dialog).getByRole('button', { name: 'Löschen', exact: true }))
-        await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining(label === 'Bild' ? '/1/bilder/2?' : '/1?'), { method: 'DELETE' }))
+        await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringMatching(label === 'Bild' ? /\/notizen\/1\/bilder\/2$/ : /\/notizen\/1$/), { method: 'DELETE' }))
         expect(vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method === 'DELETE')).toHaveLength(1)
         expect(window.confirm).not.toHaveBeenCalled()
     })

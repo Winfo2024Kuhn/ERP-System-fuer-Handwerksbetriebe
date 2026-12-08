@@ -279,7 +279,8 @@ async function fetchAndCheckAppointments(token: string): Promise<void> {
     const allAppointments: Appointment[] = []
     // Nacheinander prüfen, damit eine Ablehnung keinen zweiten Fehlversuch erzeugt.
     for (const [year, month] of [[currentYear, currentMonth], [nextYear, nextMonth]]) {
-      const response = await fetch(`/api/kalender/mobile?token=${encodeURIComponent(token)}&jahr=${year}&monat=${month}`, {
+      // Der Code geht nur im Header mit, nie in der Adresse (Proxy-Logs).
+      const response = await fetch(`/api/kalender/mobile?jahr=${year}&monat=${month}`, {
         headers: { 'X-Auth-Token': token },
         redirect: 'error',
         cache: 'no-store',

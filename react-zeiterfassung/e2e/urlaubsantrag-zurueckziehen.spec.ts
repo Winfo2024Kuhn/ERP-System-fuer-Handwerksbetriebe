@@ -69,15 +69,15 @@ async function vorbereiten(page: Page, opts: { stornoFehler?: boolean; gelesenFe
             }
             return route.fulfill({ json: {} })
         }
-        if (path.includes('/by-token/')) return route.fulfill({ json: { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' } })
+        if (path.includes('/mein/profil')) return route.fulfill({ json: { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' } })
         if (path.includes('buchungszeitfenster')) return route.fulfill({ json: { fuehrtZeitkonto: true, eingerichtet: true, hinweis: null } })
         if (path.endsWith('/neue-entscheidungen')) return route.fulfill({ json: ENTSCHEIDUNGEN.filter(e => !gesehen.has(e.id)) })
-        if (path.includes('/urlaubsverfall/')) return route.fulfill({ json: URLAUBSVERFALL })
+        if (path.includes('/mein/urlaubsverfall')) return route.fulfill({ json: URLAUBSVERFALL })
         if (path.endsWith('/resturlaub')) return route.fulfill({ json: { verbleibend: 12.5, jahr: 2026 } })
         if (path.endsWith('/api/urlaub/antraege')) {
             return route.fulfill({ json: [{ ...ANTRAG_OFFEN, status: statusById[1] }, { ...ANTRAG_GENEHMIGT, status: statusById[2] }] })
         }
-        if (path.includes('/aktiv/')) return route.fulfill({ json: { aktiv: false } })
+        if (path.includes('/mein/aktiv')) return route.fulfill({ json: { aktiv: false } })
         return route.fulfill({ json: [] })
     })
     return puts

@@ -1,6 +1,8 @@
-import { Routes, Route, Navigate, useSearchParams } from 'react-router-dom'
+import { Routes, Route, Navigate } from 'react-router-dom'
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { LOGIN_RETRY_KEY, readLoginRetryAt, TokenLoginError, tokenRetryError, validateLoginToken } from './auth/mobileTransport'
+import { abmeldungGemerkt, merkeAbmeldung, pruefeAnmeldung, vergissAbmeldung } from './auth/anmeldungPruefen'
+import { codeAusAdresse } from './auth/codeAusAdresse'
+import { LOGIN_RETRY_KEY, readLoginRetryAt, TokenLoginError, validateLoginToken } from './auth/mobileTransport'
 import { useToast } from './components/ui/toast'
 import SetupPage from './pages/SetupPage'
 
@@ -104,8 +106,9 @@ type SyncStatus = 'syncing' | 'done' | 'error'
 
 function App() {
   const toast = useToast()
-  const [searchParams] = useSearchParams()
   const [isAuthenticated, setIsAuthenticated] = useState(false)
+  // Server hat den gespeicherten Code abgelehnt: Hinweis auf der Einrichtungsseite.
+  const [abgemeldet, setAbgemeldet] = useState(abmeldungGemerkt)
   const [mitarbeiter, setMitarbeiter] = useState<{ id: number; name: string; vorname?: string; nachname?: string } | null>(null)
   const [loading, setLoading] = useState(true)
   const [syncStatus, setSyncStatusState] = useState<SyncStatus>('syncing')
@@ -160,8 +163,12 @@ function App() {
   }, [setSyncStatus])
 
   const initializeApp = async () => {
-    // Check URL for token (from QR code scan)
-    const urlToken = searchParams.get('token')
+    // Code aus dem QR-Code-Link (#token=…, alte QR-Codes ?token=…) sofort aus der Adresse nehmen,
+    // auch während einer Wartezeit oder wenn die Prüfung scheitert.
+    const { code: urlToken, bereinigt } = codeAusAdresse(window.location.href)
+    if (bereinigt !== null) window.history.replaceState(window.history.state, '', bereinigt)
+    // Frühere Fassungen merkten Tagesdaten unter Schlüsseln mit dem Code; einmal wegräumen.
+    void OfflineService.alteCodeSchluesselEntfernen().catch(err => console.warn('Alte Speicher-Schlüssel nicht entfernt', err))
 
     if (urlToken) {
       // Auto-login from QR code
@@ -192,47 +199,28 @@ function App() {
   const syncData = async () => {
     setSyncStatus('syncing')
 
-    // Prüfe ob Mitarbeiter noch aktiv ist
+    // Gilt der gespeicherte Code noch und ist der Mitarbeiter aktiv? (Code nur im Header)
     const token = localStorage.getItem('zeiterfassung_token')
     if (token) {
-      try {
-        const res = await fetch(`/api/mitarbeiter/by-token/${encodeURIComponent(token)}`, { cache: 'no-store' })
-        if (res.status === 429) {
-          // Wartezeit gilt für die ganze Internetverbindung (z. B. Firmen-WLAN) und sagt nichts
-          // über diesen Token: angemeldet bleiben, Buchungen bleiben gespeichert, später erneut abgleichen.
-          const sekunden = tokenRetryError(res).retryAfterSeconds
-          setSyncStatus('error')
-          toast.error(`Gerade zu viele Anfragen aus diesem Netz. Die App gleicht in ${sekunden} Sekunden erneut ab.`)
-          if (abgleichNachWartezeit.current !== null) window.clearTimeout(abgleichNachWartezeit.current)
-          abgleichNachWartezeit.current = window.setTimeout(() => {
-            abgleichNachWartezeit.current = null
-            void syncData()
-          }, sekunden * 1000)
-          return
-        }
-        if (res.status === 404 || res.status === 401 || res.status === 403) {
-          // Mitarbeiter nicht gefunden oder Token ungültig -> abmelden
-          console.log('Token ungültig (' + res.status + ') - automatische Abmeldung')
-          handleLogout()
-          return
-        }
-
-        if (!res.ok) {
-          // Server Fehler (500 etc) -> Als Offline behandeln
-          throw new Error('Server Fehler: ' + res.status)
-        }
-
-        // Prüfe ob Mitarbeiter aktiv ist
-        const mitarbeiterData = await res.json()
-        if (mitarbeiterData.aktiv === false) {
-          console.log('Mitarbeiter ist deaktiviert - automatische Abmeldung')
-          handleLogout()
-          return
-        }
-      } catch {
-        // Offline - keine Prüfung möglich, weitermachen
-        console.log('Offline - Aktivitätsprüfung übersprungen')
+      const stand = await pruefeAnmeldung()
+      if (stand.art === 'warten') {
+        // Wartezeit gilt für die ganze Internetverbindung (z. B. Firmen-WLAN) und sagt nichts
+        // über diesen Code: angemeldet bleiben, Buchungen bleiben gespeichert, später erneut abgleichen.
+        setSyncStatus('error')
+        toast.error(`Gerade zu viele Anfragen aus diesem Netz. Die App gleicht in ${stand.sekunden} Sekunden erneut ab.`)
+        if (abgleichNachWartezeit.current !== null) window.clearTimeout(abgleichNachWartezeit.current)
+        abgleichNachWartezeit.current = window.setTimeout(() => {
+          abgleichNachWartezeit.current = null
+          void syncData()
+        }, stand.sekunden * 1000)
+        return
       }
+      if (stand.art === 'abgemeldet') {
+        // Code im Büro ersetzt oder Mitarbeiter deaktiviert: abmelden und das klar sagen.
+        handleLogout({ vomServer: true })
+        return
+      }
+      // 'unbekannt' (offline, Serverfehler): keine Prüfung möglich, angemeldet bleiben.
     }
 
     const result = await abgleichen()
@@ -244,10 +232,6 @@ function App() {
   }
 
   const validateAndStoreToken = async (token: string) => {
-    // Auch während einer Wartezeit dürfen Anmeldelinks keinen Token zurücklassen.
-    const cleanUrl = new URL(window.location.href)
-    cleanUrl.searchParams.delete('token')
-    window.history.replaceState(window.history.state, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash)
     if (loginPending.current) return
     // eslint-disable-next-line react-hooks/purity -- läuft nur beim Anmelden (Effekt/QR-Scan), nicht beim Rendern
     if (Math.max(retryAt, readLoginRetryAt()) > Date.now()) {
@@ -261,6 +245,8 @@ function App() {
       await NotificationService.confirmValidatedTokenForSW(token)
       const mitarbeiterData = { id: data.id, name: `${data.vorname} ${data.nachname}`, vorname: data.vorname, nachname: data.nachname }
       saveAuth(token, mitarbeiterData)
+      vergissAbmeldung()
+      setAbgemeldet(false)
       sessionStorage.removeItem(LOGIN_RETRY_KEY)
       setRetryAt(0)
       setMitarbeiter(mitarbeiterData)
@@ -286,7 +272,11 @@ function App() {
     toast.error(message)
   }
 
-  const handleLogout = () => {
+  /** `vomServer`: der Server hat den Code abgelehnt (nicht selbst abgemeldet). */
+  const handleLogout = ({ vomServer = false }: { vomServer?: boolean } = {}) => {
+    if (vomServer) merkeAbmeldung()
+    else vergissAbmeldung()
+    setAbgemeldet(vomServer)
     if (abgleichNachWartezeit.current !== null) {
       window.clearTimeout(abgleichNachWartezeit.current)
       abgleichNachWartezeit.current = null
@@ -385,7 +375,7 @@ function App() {
 
   // Show setup page if not authenticated (need to scan QR code)
   if (!isAuthenticated) {
-    return <SetupPage error={error} retryAt={retryAt} onTokenScanned={validateAndStoreToken} />
+    return <SetupPage error={error} retryAt={retryAt} abgemeldet={abgemeldet} onTokenScanned={validateAndStoreToken} />
   }
 
   return (

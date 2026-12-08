@@ -85,7 +85,7 @@ async function richteAppEin(page: Page) {
         if (pathname === '/api/anfragen') return route.fulfill({ json: anfragen })
         if (pathname === '/api/kunden') return route.fulfill({ json: { kunden } })
         if (pathname === '/api/zeiterfassung/lieferanten') return route.fulfill({ json: lieferanten })
-        if (pathname.startsWith('/api/zeiterfassung/buchungszeitfenster/')) {
+        if (pathname.startsWith('/api/zeiterfassung/mein/buchungszeitfenster')) {
             return route.fulfill({ json: { fuehrtZeitkonto: true, eingerichtet: true, hinweis: null } })
         }
         if (pathname.startsWith('/api/zeiterfassung/kategorien/')) {

@@ -45,27 +45,8 @@ interface Eingangsrechnung extends ERechnungAngaben {
     typ?: string;
 }
 
-// Auth Token aus localStorage holen
-const getAuthToken = (): string | null => {
-    const stored = localStorage.getItem('frontendUserSelection');
-    if (stored) {
-        try {
-            const parsed = JSON.parse(stored);
-            return parsed.loginToken || null;
-        } catch {
-            return null;
-        }
-    }
-    return null;
-};
-
-/** JSON-Header samt Login-Token (Handy-Anmeldung), falls vorhanden. */
-const authHeaders = (): Record<string, string> => {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    const token = getAuthToken();
-    if (token) headers['X-Auth-Token'] = token;
-    return headers;
-};
+/** Die PC-Anmeldung (Sitzung) reicht; der Anmelde-Code der Handy-App geht hier nie mit. */
+const JSON_HEADER = { 'Content-Type': 'application/json' };
 
 const KEIN_GENEHMIGUNGSRECHT =
     'Keine Berechtigung zum Genehmigen. Das Recht „Rechnungen genehmigen“ wird je Abteilung unter Einstellungen → Abteilungen & Rechte vergeben.';
@@ -108,7 +89,7 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
     // Lädt die Liste; den Ladezustand zu Beginn setzt der Aufrufer.
     const ladeListe = useCallback(() => {
         const endpoint = showBezahlt ? '/api/offene-posten/eingang/alle' : '/api/offene-posten/eingang';
-        return fetch(endpoint, { headers: authHeaders() })
+        return fetch(endpoint)
             .then(async res => {
                 if (!res.ok) throw new Error(`Status ${res.status}`);
                 setItems(await res.json());
@@ -141,7 +122,7 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
         id,
         senden: () => fetch(`/api/offene-posten/eingang/${id}/bezahlt`, {
             method: 'PUT',
-            headers: authHeaders(),
+            headers: JSON_HEADER,
             body: JSON.stringify({ bezahlt: !currentValue }),
         }),
         fehlertext: currentValue
@@ -155,7 +136,7 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
             id,
             senden: () => fetch(`/api/offene-posten/eingang/${id}/genehmigen`, {
                 method: 'PATCH',
-                headers: authHeaders(),
+                headers: JSON_HEADER,
                 body: JSON.stringify({ genehmigt: !currentValue }),
             }),
             fehlertext: currentValue

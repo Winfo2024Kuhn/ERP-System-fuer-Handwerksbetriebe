@@ -56,7 +56,8 @@ class UrlaubsantragControllerTest {
         mitarbeiter.setJahresUrlaub(30);
         mitarbeiter.setStundenlohn(new BigDecimal("25.50"));
         mitarbeiter.setGeburtstag(LocalDate.of(1990, 1, 1));
-        mitarbeiter.setLoginToken("geheimer-token");
+        mitarbeiter.setAnmeldeCodeHash("hash-geheimer-token");
+        mitarbeiter.setAnmeldeCodeVerschluesselt("v1:geheimer-token");
         mitarbeiter.setKrankenkasse(new Krankenkasse());
 
         Urlaubsantrag antrag = new Urlaubsantrag();
@@ -93,7 +94,8 @@ class UrlaubsantragControllerTest {
                 .andExpect(jsonPath("$.mitarbeiter.krankenkasse").doesNotExist())
                 .andExpect(jsonPath("$.mitarbeiter.stundenlohn").doesNotExist())
                 .andExpect(jsonPath("$.mitarbeiter.geburtstag").doesNotExist())
-                .andExpect(jsonPath("$.mitarbeiter.loginToken").doesNotExist());
+                .andExpect(jsonPath("$.mitarbeiter.anmeldeCodeHash").doesNotExist())
+                .andExpect(jsonPath("$.mitarbeiter.anmeldeCodeVerschluesselt").doesNotExist());
     }
 
     @Test

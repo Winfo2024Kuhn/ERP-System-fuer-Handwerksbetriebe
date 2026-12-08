@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -125,8 +126,30 @@ public class Mitarbeiter {
     @Column
     private Integer urlaubsKorrektur;
 
-    @Column(unique = true)
-    private String loginToken;
+    /**
+     * Anmelde-Code der Handy-App, nur als SHA-256-Hash zum Suchen (V461). Gebildet, gesucht und erneuert
+     * wird er ausschließlich über {@code service/anmeldecode/} ({@code AnmeldeCodes}); den Code selbst
+     * speichert das Programm nie im Klartext.
+     */
+    @JsonIgnore
+    @Column(name = "anmelde_code_hash", length = 64, unique = true)
+    private String anmeldeCodeHash;
+
+    /**
+     * Derselbe Code verschlüsselt ({@code MailSecretService}), damit das Büro ihn wieder anzeigen kann.
+     * Leer, wenn kein Schlüssel eingerichtet war – dann gilt der Code weiter, ist aber nicht mehr anzeigbar.
+     */
+    @JsonIgnore
+    @Column(name = "anmelde_code_verschluesselt", length = 255)
+    private String anmeldeCodeVerschluesselt;
+
+    /**
+     * Feste Kennung eines System-Mitarbeiters ({@link MitarbeiterArt#SYSTEM}), z. B. {@code __SYSTEM_FUNNEL__}
+     * für „Webseite“ (V461, vorher in {@code login_token}). Kein Geheimnis und kein Anmelde-Code: Mit ihr
+     * kann sich niemand anmelden.
+     */
+    @Column(name = "system_kennung", length = 64, unique = true)
+    private String systemKennung;
 
     // N:M Beziehung - Mitarbeiter kann mehreren Abteilungen angehören
     @ManyToMany(fetch = FetchType.EAGER)

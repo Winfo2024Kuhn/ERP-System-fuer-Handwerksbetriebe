@@ -22,7 +22,7 @@ function stubFetch(vorschau: Vorschau, { verbleibend = 20, geschaeftsfuehrer = f
             return new Response(JSON.stringify(vorschau), { status: 200 })
         }
         if (url.includes('/api/urlaub/resturlaub')) return new Response(JSON.stringify({ verbleibend }), { status: 200 })
-        if (url.includes('/buchungszeitfenster/')) return new Response(JSON.stringify({ fuehrtZeitkonto: true, eingerichtet: true, istGeschaeftsfuehrer: geschaeftsfuehrer }), { status: 200 })
+        if (url.includes('/mein/buchungszeitfenster')) return new Response(JSON.stringify({ fuehrtZeitkonto: true, eingerichtet: true, istGeschaeftsfuehrer: geschaeftsfuehrer }), { status: 200 })
         return new Response(JSON.stringify([]), { status: 200 })
     }))
 }

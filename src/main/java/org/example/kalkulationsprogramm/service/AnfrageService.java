@@ -312,7 +312,7 @@ public class AnfrageService {
         if (anfragen.isEmpty()) {
             return Set.of();
         }
-        List<Long> ids = anfrageRepository.findFunnelAnfrageIds(AnfrageFunnelService.SYSTEM_MITARBEITER_TOKEN);
+        List<Long> ids = anfrageRepository.findFunnelAnfrageIds(AnfrageFunnelService.SYSTEM_MITARBEITER_KENNUNG);
         return ids != null ? new HashSet<>(ids) : Set.of();
     }
 
@@ -696,7 +696,7 @@ public class AnfrageService {
 
         boolean nurFunnelNotizen = anfrage.getNotizen() == null || anfrage.getNotizen().stream()
                 .allMatch(n -> n.getMitarbeiter() != null
-                        && AnfrageFunnelService.SYSTEM_MITARBEITER_TOKEN.equals(n.getMitarbeiter().getLoginToken()));
+                        && AnfrageFunnelService.SYSTEM_MITARBEITER_KENNUNG.equals(n.getMitarbeiter().getSystemKennung()));
         if (!nurFunnelNotizen) {
             return new AnfrageGeloescht(new LoeschResult(LoeschGrund.BENUTZER_NOTIZ_VORHANDEN, false,
                     "Es wurden bereits Bautagebuch-Notizen erfasst."), null);

@@ -38,7 +38,7 @@ it('kann Zeitausgleich mit aktuellem Zeitkonto-Saldo auswählen und beantragen',
     const user = userEvent.setup()
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
-        if (url.includes('/api/zeiterfassung/saldo/')) {
+        if (url.includes('/api/zeiterfassung/mein/saldo')) {
             return new Response(JSON.stringify({
                 gesamt: { saldo: 14.5 }
             }), { status: 200 })
