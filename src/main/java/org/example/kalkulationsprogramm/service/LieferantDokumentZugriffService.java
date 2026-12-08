@@ -17,6 +17,7 @@ import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.dto.Lieferant.LieferantDetailDto;
 import org.example.kalkulationsprogramm.dto.Lieferant.LieferantStatistikDto;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
@@ -40,7 +41,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class LieferantDokumentZugriffService {
 
-    private final BelegService belegService;
+    private final BelegZugriff belegZugriff;
     private final LieferantDokumentService dokumentService;
 
     /**
@@ -48,13 +49,13 @@ public class LieferantDokumentZugriffService {
      *         wenn der Aufrufer nicht angemeldet ist (Controller antwortet dann mit 401).
      */
     public Optional<Set<LieferantDokumentTyp>> sichtbareTypen(String token, Authentication auth) {
-        Mitarbeiter perToken = belegService.findByToken(token);
+        Mitarbeiter perToken = belegZugriff.mitarbeiterZumCode(token);
         if (perToken != null) {
             return Optional.of(typenVon(perToken));
         }
         if (auth != null && auth.getPrincipal() instanceof MobilePrincipal) {
             // Token im Header, vom Mobile-Filter geprüft: nie Admin-Rechte, nur die des Mitarbeiters.
-            Mitarbeiter perMobile = belegService.findCaller(null, auth);
+            Mitarbeiter perMobile = belegZugriff.aufrufer(null, auth);
             return Optional.of(perMobile == null ? keine() : typenVon(perMobile));
         }
         if (auth == null || !(auth.getPrincipal() instanceof FrontendUserPrincipal principal)) {
@@ -63,7 +64,7 @@ public class LieferantDokumentZugriffService {
         if (principal.hasRole(FrontendUserRole.ADMIN)) {
             return Optional.of(EnumSet.allOf(LieferantDokumentTyp.class));
         }
-        Mitarbeiter perSession = belegService.findCaller(null, auth);
+        Mitarbeiter perSession = belegZugriff.aufrufer(null, auth);
         return Optional.of(perSession == null ? keine() : typenVon(perSession));
     }
 

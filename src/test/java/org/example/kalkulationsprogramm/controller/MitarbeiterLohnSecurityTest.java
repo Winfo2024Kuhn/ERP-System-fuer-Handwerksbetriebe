@@ -5,7 +5,7 @@ import org.example.kalkulationsprogramm.config.FrontendUserDetailsService;
 import org.example.kalkulationsprogramm.config.SecurityConfig;
 import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.MitarbeiterSeiten;
 import org.example.kalkulationsprogramm.service.MitarbeiterService;
 import org.junit.jupiter.api.Test;
@@ -56,7 +56,7 @@ class MitarbeiterLohnSecurityTest {
     @MockitoBean private FrontendUserDetailsService users;
     @MockitoBean private FrontendUserProfileRepository profiles;
     @MockitoBean private MitarbeiterService service;
-    @MockitoBean private BelegService belegService;
+    @MockitoBean private BelegZugriff belegService;
     @MockitoBean private MitarbeiterSeiten mitarbeiterSeiten;
     @MockitoBean private org.example.kalkulationsprogramm.service.lohn.LohnZugriff lohnZugriff;
 

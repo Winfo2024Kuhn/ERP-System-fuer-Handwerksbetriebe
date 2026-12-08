@@ -25,7 +25,7 @@ import java.util.List;
  *   - PRIVATENTNAHME
  *
  * Der Service ist die einzige Stelle, an der die Bar-Saldo-Mathematik
- * passiert — andere Services (BelegService, KasseShortcutService, Scheduler)
+ * passiert — andere Services (BelegBearbeitung, BelegUmbuchung, KasseShortcutService, Scheduler)
  * leiten ihre Pruefungen hier durch, damit es keine zwei Wahrheiten gibt.
  */
 @Slf4j

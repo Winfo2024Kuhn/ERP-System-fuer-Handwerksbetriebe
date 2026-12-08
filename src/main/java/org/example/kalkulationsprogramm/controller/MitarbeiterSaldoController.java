@@ -2,7 +2,7 @@ package org.example.kalkulationsprogramm.controller;
 
 import java.util.Map;
 
-import org.example.kalkulationsprogramm.service.ZeiterfassungApiService;
+import org.example.kalkulationsprogramm.service.zeiterfassung.ZeiterfassungSaldoService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,7 +19,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class MitarbeiterSaldoController {
 
-    private final ZeiterfassungApiService zeiterfassungApiService;
+    private final ZeiterfassungSaldoService saldoService;
 
     @GetMapping("/api/zeitverwaltung/mitarbeiter/{mitarbeiterId}/saldo")
     public ResponseEntity<Map<String, Object>> saldo(@PathVariable Long mitarbeiterId,
@@ -27,6 +27,6 @@ public class MitarbeiterSaldoController {
         if (mitarbeiterId == null || mitarbeiterId <= 0) {
             return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.ok(zeiterfassungApiService.getSaldoFuerMitarbeiter(mitarbeiterId, jahr));
+        return ResponseEntity.ok(saldoService.getSaldoFuerMitarbeiter(mitarbeiterId, jahr));
     }
 }

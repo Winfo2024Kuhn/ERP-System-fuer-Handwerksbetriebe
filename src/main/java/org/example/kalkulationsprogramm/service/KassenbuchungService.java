@@ -69,7 +69,7 @@ public class KassenbuchungService {
     @Value("${upload.path:uploads}")
     private String uploadPath;
 
-    // Identisch zu BelegService.uploadBeleg; dortige private Upload-Helfer sind
+    // Identisch zu BelegUpload.hochladen; dortige private Upload-Helfer sind
     // nicht wiederverwendbar. Bei Änderungen die beiden Whitelists synchron halten.
     private static final Set<String> ERLAUBTE_MIME_TYPES = Set.of(
             "image/jpeg", "image/jpg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf");

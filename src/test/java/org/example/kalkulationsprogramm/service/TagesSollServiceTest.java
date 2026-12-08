@@ -39,7 +39,7 @@ import static org.mockito.Mockito.when;
  * 0,00 h; dieselben fuenf Stichtage. Ohne laufende Wiedereingliederung muss
  * {@code periodenSoll} bitgleich zum heutigen {@code ZeitkontoService}-
  * Bestand sein, {@code feiertagsGutschrift} bitgleich zum heutigen
- * {@code MonatsSaldoService}/{@code ZeiterfassungApiService}-Bestand.
+ * {@code MonatsSaldoService}/{@code HandyGesamtsaldo}-Bestand.
  *
  * Dummy-Daten (DSGVO): Max Mustermann, ID 1.
  */

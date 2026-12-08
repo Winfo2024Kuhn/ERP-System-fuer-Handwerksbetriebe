@@ -35,7 +35,7 @@ import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.DatensatzLockService;
 import org.example.kalkulationsprogramm.service.EmailAttachmentProcessingService;
 import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
@@ -88,7 +88,7 @@ class LieferantDokumentEinzelzugriffSecurityTest {
     Path uploadVerzeichnis;
 
     @MockitoBean
-    private BelegService belegService;
+    private BelegZugriff belegService;
     @MockitoBean
     private DokumentAnalyseService analyseService;
     @MockitoBean
@@ -141,7 +141,7 @@ class LieferantDokumentEinzelzugriffSecurityTest {
 
     /** Der angemeldete Benutzer ist Mitarbeiter 5 und darf genau diese Typen sehen. */
     private void benutzerDarfSehen(LieferantDokumentTyp... typen) {
-        given(belegService.findCaller(any(), any())).willReturn(mitarbeiter(5L));
+        given(belegService.aufrufer(any(), any())).willReturn(mitarbeiter(5L));
         given(dokumentService.getBerechtigungen(5L)).willReturn(
                 LieferantDokumentDto.BerechtigungenResponse.builder()
                         .sichtbareTypen(List.of(typen)).scanbarTypen(List.of()).build());
@@ -201,7 +201,7 @@ class LieferantDokumentEinzelzugriffSecurityTest {
     @Test
     @DisplayName("Einzelabruf: Benutzer ohne verknüpften Mitarbeiter sieht kein Dokument")
     void einzelabrufOhneMitarbeiterWird404() throws Exception {
-        given(belegService.findCaller(any(), any())).willReturn(null);
+        given(belegService.aufrufer(any(), any())).willReturn(null);
         given(dokumentService.getDokumentById(1L)).willReturn(dto(1L, LieferantDokumentTyp.RECHNUNG));
 
         mockMvc.perform(get("/api/lieferant-dokumente/1").with(sessionAls(FrontendUserRole.USER)))

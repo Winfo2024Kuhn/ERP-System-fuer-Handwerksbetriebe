@@ -1629,7 +1629,16 @@ Pause 12:00–13:34.“), Details in `ZEITERFASSUNG_WORKFLOWS.md`, Abschnitt 11.
 
 **Basis-URL:** `/api/buchhaltung`
 
-Belege und Kasse. Was jemand darf, regeln die Beleg-Rechte der Abteilung (sehen, erfassen). Die `/mobile/…`-Pfade sind die Varianten für die Handy-App.
+Einzelne Belege. Was jemand darf, regeln die Beleg-Rechte der Abteilung (sehen, erfassen), geprüft in `BelegZugriff`. Die `/mobile/…`-Pfade sind die Varianten für die Handy-App.
+
+**Fehlerantworten (seit #483 für beide Beleg-Controller gleich, `BelegFehlerAntworten`):**
+
+- Kein Leserecht (oder niemand angemeldet) → `403 {message: "Für Belege fehlt die Berechtigung."}`. Kein Recht zum Erfassen und Bearbeiten (Ändern, Verwerfen, Positionsauswahl, Umbuchung) → `403 {message: "Zum Erfassen und Bearbeiten von Belegen fehlt die Berechtigung."}`. Bis #483 war der 403-Body leer; der Statuscode ist gleich geblieben. 403-Bodys haben das allgemeine Fehlerformat (`status`, `message`, …).
+- Hochladen: ohne Anmeldung `401 {message: "Nicht angemeldet"}`, ohne Scan-Recht `403 {message: "Keine Berechtigung zum Scannen von Belegen"}`, ungültige Datei `400 {message}`, unerwarteter Fehler `500 {message}`.
+- Ungültige Eingabe `400 {message}` (Hochladen, Positionsauswahl, MwSt-Rechner, Umbuchung, Ändern, Verwerfen, Datum im Steuerberater-Export); festgeschriebener Beleg oder abgeschlossener Monat `409 {message, hinweis}`; Kasse unter Mindestbestand `409 {message, projizierterSaldo, mindestbestand}`.
+- Positionsauswahl (`PUT /belege/{id}/positionen`, auch `/mobile/…`) an einem festgeschriebenen Beleg: `409 {message, hinweis}` (seit #483; vorher lief der Fehler als 500 hinaus).
+- Keine Zahl als ID (z. B. `/belege/abc`): `400` wie bei allen Endpunkten von Spring, ohne `message`.
+- Am Handy sind fremde und fehlende Belege nicht unterscheidbar: `404`.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
@@ -1641,13 +1650,22 @@ Belege und Kasse. Was jemand darf, regeln die Beleg-Rechte der Abteilung (sehen,
 | `PUT` | `/mobile/belege/{id}/positionen` | Dasselbe für die Handy-App |
 | `GET` | `/mobile/belege/{id}` | Einzelner Beleg (Handy-App) |
 | `GET` | `/mobile/belege` | Zuletzt selbst hochgeladene Belege (Handy-App) |
-| `POST` | `/mwst-rechner` | MwSt-Rechner: aus zwei von Netto, Brutto und Satz den Rest rechnen |
-| `POST` | `/mobile/mwst-rechner` | Dasselbe für die Handy-App |
-| `POST` | `/umbuchungen` | Buchung ohne Beleg (Privatentnahme, Privat an Firma, Kasse an Bank) |
 | `GET` | `/belege/{id}` | Einzelner Beleg |
 | `GET` | `/belege/{id}/datei` | Belegdatei herunterladen |
 | `PUT` | `/belege/{id}` | Beleg ändern |
 | `DELETE` | `/belege/{id}` | Beleg verwerfen, nur solange sein Monat offen ist |
+
+### BelegBuchhaltungController
+
+**Basis-URL:** `/api/buchhaltung`
+
+Buchhaltung rund um Belege; seit #483 aus dem `BelegController` ausgelagert, Pfade, Rechte und Fehlerantworten unverändert wie dort.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `POST` | `/mwst-rechner` | MwSt-Rechner: aus zwei von Netto, Brutto und Satz den Rest rechnen (Leserecht) |
+| `POST` | `/mobile/mwst-rechner` | Dasselbe für die Handy-App |
+| `POST` | `/umbuchungen` | Buchung ohne Beleg (Privatentnahme, Privat an Firma, Kasse an Bank); Recht zum Erfassen |
 | `GET` | `/steuerberater-export` | Geprüfte Belege eines Zeitraums als Liste für den Steuerberater |
 | `GET` | `/kassenbuch` | Kassenbuch eines Zeitraums |
 
@@ -1655,7 +1673,7 @@ Belege und Kasse. Was jemand darf, regeln die Beleg-Rechte der Abteilung (sehen,
 
 **Basis-URL:** `/api/buchhaltung`
 
-Belegliste der Seite „Belege & Kasse“. Teilt sich die Basis-URL mit dem `BelegController` und prüft dieselben Rechte (`BelegZugriff`: Aufrufer per Token oder Sitzung, Recht „Belege sehen“). Ohne Recht 403 `{message: "Für Belege fehlt die Berechtigung."}`.
+Belegliste der Seite „Belege & Kasse“. Teilt sich die Basis-URL mit `BelegController` und `BelegBuchhaltungController` und prüft dieselben Rechte (`BelegZugriff`: Aufrufer per Token oder Sitzung, Recht „Belege sehen“). Ohne Recht 403 `{message: "Für Belege fehlt die Berechtigung."}`.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
@@ -2147,7 +2165,8 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 13 | `AuthController` | `/api/auth` | 4 | 1 |
 | 14 | `BeitraegeController` | `/api/beitraege` | 10 | 17 |
 | 15 | `BeitragKiController` | `/api/beitraege/ki` | 1 | 17 |
-| 16 | `BelegController` | `/api/buchhaltung` | 17 | 14 |
+| 16 | `BelegController` | `/api/buchhaltung` | 12 | 14 |
+| 16b | `BelegBuchhaltungController` | `/api/buchhaltung` | 5 | 14 |
 | 16a | `BelegListeController` | `/api/buchhaltung` | 2 | 14 |
 | 17 | `BestellungController` | `/api/bestellungen` | 4 | 7 |
 | 18 | `BestellungsUebersichtController` | `/api/bestellungen-uebersicht` | 21 | 7 |

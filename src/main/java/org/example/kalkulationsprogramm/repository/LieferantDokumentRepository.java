@@ -108,7 +108,7 @@ public interface LieferantDokumentRepository extends JpaRepository<LieferantDoku
 
         /**
          * Findet das LieferantDokument, das zu einem mobilen Beleg-Scan
-         * automatisch angelegt wurde (Beleg-Verknuepfung). Wird vom BelegService
+         * automatisch angelegt wurde (Beleg-Verknuepfung). Wird vom BelegMapper
          * benutzt, um beim Anzeigen eines Belegs die zugehoerige Eingangsrechnungs-
          * ID zurueckzuliefern und um doppelte Erzeugung beim Re-Run der KI zu
          * verhindern.

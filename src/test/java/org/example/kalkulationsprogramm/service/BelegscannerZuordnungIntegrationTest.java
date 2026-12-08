@@ -51,7 +51,11 @@ import tools.jackson.databind.ObjectMapper;
  */
 @DataJpaTest
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({ BelegService.class, BelegKiAnalyseService.class, BelegZuordnungService.class,
+@Import({ org.example.kalkulationsprogramm.service.beleg.BelegBearbeitung.class,
+        org.example.kalkulationsprogramm.service.beleg.BelegKostenstellenAufteilung.class,
+        org.example.kalkulationsprogramm.service.beleg.BelegAbfrage.class,
+        org.example.kalkulationsprogramm.service.beleg.BelegZugriff.class,
+        org.example.kalkulationsprogramm.mapper.BelegMapper.class, BelegKiAnalyseService.class, BelegZuordnungService.class,
         DokumentAnalyseService.class, LieferantDokumentAbgleich.class, SystemSettingsService.class,
         LieferantDokumentPositionService.class, LieferantDokumentPositionLeser.class,
         LieferantDokumentDateiService.class, BelegscannerZuordnungIntegrationTest.Konfiguration.class })
@@ -72,7 +76,7 @@ class BelegscannerZuordnungIntegrationTest {
         }
     }
 
-    @Autowired private BelegService belegService;
+    @Autowired private org.example.kalkulationsprogramm.service.beleg.BelegBearbeitung bearbeitung;
     @Autowired private BelegKiAnalyseService belegKiAnalyseService;
     @Autowired private BelegRepository belegRepository;
     @Autowired private LieferantDokumentRepository dokumentRepository;
@@ -217,7 +221,7 @@ class BelegscannerZuordnungIntegrationTest {
 
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setLieferantId(ids[0]);
-        belegService.updateBeleg(belegId, req, null);
+        bearbeitung.aendern(belegId, req, null);
 
         tx.executeWithoutResult(status -> {
             LieferantDokument neu = dokumentRepository.findByBelegId(belegId).orElseThrow();
@@ -228,7 +232,7 @@ class BelegscannerZuordnungIntegrationTest {
         });
 
         // Erneutes Speichern im Dialog legt nichts doppelt an
-        belegService.updateBeleg(belegId, req, null);
+        bearbeitung.aendern(belegId, req, null);
         tx.executeWithoutResult(status -> assertThat(dokumentRepository.findAll()).hasSize(2));
     }
 }

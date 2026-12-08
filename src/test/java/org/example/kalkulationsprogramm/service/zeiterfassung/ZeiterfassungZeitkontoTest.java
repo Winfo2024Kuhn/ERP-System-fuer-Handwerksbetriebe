@@ -1,4 +1,4 @@
-package org.example.kalkulationsprogramm.service;
+package org.example.kalkulationsprogramm.service.zeiterfassung;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -18,17 +18,17 @@ import java.util.Optional;
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.mapper.ArbeitsgangMapper;
 import org.example.kalkulationsprogramm.repository.*;
+import org.example.kalkulationsprogramm.service.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 @ExtendWith(MockitoExtension.class)
-class ZeiterfassungApiServiceZeitkontoTest {
+class ZeiterfassungZeitkontoTest {
     @Mock private ProjektRepository projektRepository;
     @Mock private MitarbeiterRepository mitarbeiterRepository;
     @Mock org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
@@ -48,13 +48,18 @@ class ZeiterfassungApiServiceZeitkontoTest {
     @Mock private MonatsSaldoService monatsSaldoService;
     @Mock private UrlaubskontoService urlaubskontoService;
     @Mock private ZeitbuchungUeberschneidungService ueberschneidungService;
-    @InjectMocks private ZeiterfassungApiService service;
+    private Buchungszeitfenster buchungszeitfenster;
+    private ZeiterfassungSaldoService saldo;
+    private StempelService stempel;
+    private ZeiterfassungAuswahlService auswahl;
+    private HandyBuchungenAnzeige anzeige;
 
     private static final String TOKEN = "test-token-max-mustermann";
     private Mitarbeiter mitarbeiter;
 
     @BeforeEach
     void setUp() {
+        baueDienste();
         mitarbeiter = new Mitarbeiter();
         mitarbeiter.setId(1L);
         mitarbeiter.setVorname("Max");
@@ -95,7 +100,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
     @Test
     void getBuchungszeitfensterOhneEinrichtungBleibtSchreibfrei() {
         leseZugang();
-        assertThat(service.getBuchungszeitfenster(TOKEN))
+        assertThat(buchungszeitfenster.getBuchungszeitfenster(TOKEN))
                 .containsEntry("fuehrtZeitkonto", true).containsEntry("eingerichtet", false)
                 .containsEntry("buchungStartZeit", null).containsEntry("buchungEndeZeit", null)
                 .containsEntry("hinweis", "Noch keine Arbeitszeit hinterlegt.");
@@ -112,7 +117,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
         version.setBuchungStartZeit(LocalTime.of(6, 0));
         version.setBuchungEndeZeit(LocalTime.of(20, 0));
         when(zeitkontoService.versionAm(1L, LocalDate.now())).thenReturn(Optional.of(version));
-        assertThat(service.getBuchungszeitfenster(TOKEN)).containsEntry("buchungStartZeit", null)
+        assertThat(buchungszeitfenster.getBuchungszeitfenster(TOKEN)).containsEntry("buchungStartZeit", null)
                 .containsEntry("buchungEndeZeit", null).containsEntry("fuehrtZeitkonto", false);
     }
 
@@ -123,7 +128,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
         version.setBuchungStartZeit(LocalTime.of(6, 0));
         version.setBuchungEndeZeit(LocalTime.of(20, 0));
         when(zeitkontoService.versionAm(1L, LocalDate.now())).thenReturn(Optional.of(version));
-        assertThat(service.getBuchungszeitfenster(TOKEN)).containsEntry("buchungStartZeit", "06:00")
+        assertThat(buchungszeitfenster.getBuchungszeitfenster(TOKEN)).containsEntry("buchungStartZeit", "06:00")
                 .containsEntry("buchungEndeZeit", "20:00").containsEntry("eingerichtet", true)
                 .containsEntry("hinweis", null);
     }
@@ -134,7 +139,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
         mitarbeiter.setIstGeschaeftsfuehrer(true);
         when(monatsSaldoService.getOrBerechne(eq(1L), eq(2020), anyInt())).thenReturn(monat(false));
 
-        Map<String, Object> result = service.getSaldo(TOKEN, 2020, 10, false);
+        Map<String, Object> result = saldo.getSaldo(TOKEN, 2020, 10, false);
 
         // Die Geschaeftsfuehrung erfasst Projektzeiten ohne Arbeitszeitkonto:
         // Soll, Differenz, Monatsabschluss und Gesamtsaldo entfallen komplett.
@@ -151,12 +156,12 @@ class ZeiterfassungApiServiceZeitkontoTest {
         when(mitarbeiterRepository.findById(1L)).thenReturn(Optional.of(mitarbeiter));
         when(monatsSaldoService.getOrBerechne(eq(1L), eq(2020), anyInt())).thenReturn(monat(true));
 
-        assertThat(service.getSaldoFuerMitarbeiter(1L, 2020)).containsKey("gesamt");
+        assertThat(saldo.getSaldoFuerMitarbeiter(1L, 2020)).containsKey("gesamt");
 
         mitarbeiter.setAktiv(false);
-        assertThat(service.getSaldoFuerMitarbeiter(1L, 2020)).containsEntry("error", "Mitarbeiter nicht gefunden");
+        assertThat(saldo.getSaldoFuerMitarbeiter(1L, 2020)).containsEntry("error", "Mitarbeiter nicht gefunden");
         when(mitarbeiterRepository.findById(9L)).thenReturn(Optional.empty());
-        assertThat(service.getSaldoFuerMitarbeiter(9L, 2020)).containsEntry("error", "Mitarbeiter nicht gefunden");
+        assertThat(saldo.getSaldoFuerMitarbeiter(9L, 2020)).containsEntry("error", "Mitarbeiter nicht gefunden");
     }
 
     @Test
@@ -164,7 +169,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
         leseZugang();
         when(monatsSaldoService.getOrBerechne(eq(1L), eq(2020), anyInt())).thenReturn(monat(true));
 
-        Map<String, Object> result = service.getSaldo(TOKEN, 2020, 10, false);
+        Map<String, Object> result = saldo.getSaldo(TOKEN, 2020, 10, false);
 
         assertThat(teil(result, "monat")).containsKeys("sollStunden", "differenz", "festgeschrieben");
         assertThat(teil(result, "urlaub")).containsKeys("jahresanspruch", "verbleibend", "korrektur")
@@ -177,7 +182,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
         leseZugang();
         mitarbeiter.setIstGeschaeftsfuehrer(true);
 
-        assertThat(service.getBuchungszeitfenster(TOKEN))
+        assertThat(buchungszeitfenster.getBuchungszeitfenster(TOKEN))
                 .containsEntry("fuehrtZeitkonto", true)
                 .containsEntry("istGeschaeftsfuehrer", true)
                 .containsEntry("kontenGefuehrt", false)
@@ -190,7 +195,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
         leseZugang();
         mitarbeiter.setEintrittsdatum(LocalDate.of(2020, 10, 15));
         when(monatsSaldoService.getOrBerechne(eq(1L), eq(2020), anyInt())).thenReturn(monat(true));
-        Map<String, Object> result = service.getSaldo(TOKEN, 2020, 10, false);
+        Map<String, Object> result = saldo.getSaldo(TOKEN, 2020, 10, false);
         assertThat(teil(result, "monat")).containsEntry("festgeschrieben", true);
         assertThat(teil(result, "gesamt")).containsEntry("istStunden", new BigDecimal("504"))
                 .containsEntry("sollStunden", new BigDecimal("480"))
@@ -205,7 +210,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
         when(monatsSaldoService.getOrBerechne(1L, 2020, 10)).thenReturn(monat(false));
         when(monatsSaldoService.getOrBerechne(1L, 2020, 11)).thenReturn(monat(true));
         when(monatsSaldoService.getOrBerechne(1L, 2020, 12)).thenReturn(monat(true));
-        Map<String, Object> result = service.getSaldo(TOKEN, 2020, 10, false);
+        Map<String, Object> result = saldo.getSaldo(TOKEN, 2020, 10, false);
         assertThat(teil(result, "gesamt")).containsEntry("geprueftBis", null)
                 .containsEntry("vorlaeufig", true).containsEntry("saldo", new BigDecimal("24"));
         assertThat(teil(result, "monat")).containsEntry("festgeschrieben", false);
@@ -218,7 +223,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
         when(monatsSaldoService.getOrBerechne(1L, 2020, 10)).thenReturn(monat(true));
         when(monatsSaldoService.getOrBerechne(1L, 2020, 11)).thenReturn(monat(false));
         when(monatsSaldoService.getOrBerechne(1L, 2020, 12)).thenReturn(monat(true));
-        assertThat(teil(service.getSaldo(TOKEN, 2020, 10, false), "gesamt"))
+        assertThat(teil(saldo.getSaldo(TOKEN, 2020, 10, false), "gesamt"))
                 .containsEntry("geprueftBis", "2020-10-31").containsEntry("vorlaeufig", true);
     }
 
@@ -233,7 +238,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
         when(tagesSollService.periodenSollSumme(1L, von, bis)).thenReturn(new BigDecimal("80"));
         when(tagesSollService.feiertagsGutschriftSumme(1L, von, bis)).thenReturn(new BigDecimal("8"));
         when(zeitkontoKorrekturService.summiereAktiveKorrekturenImZeitraum(1L, von, bis)).thenReturn(BigDecimal.ZERO);
-        Map<String, Object> result = service.getSaldo(TOKEN, 2020, 12, false);
+        Map<String, Object> result = saldo.getSaldo(TOKEN, 2020, 12, false);
         assertThat(result).containsEntry("fuehrtZeitkonto", false).containsEntry("eingerichtet", false);
         assertThat(teil(result, "gesamt")).containsEntry("sollStunden", new BigDecimal("80"))
                 .containsEntry("istStunden", new BigDecimal("8")).containsEntry("vorlaeufig", true);
@@ -246,7 +251,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
     void ausgeschaltetVerhindertStartAberErlaubtStopDerBestehendenBuchung() {
         sperreZugang();
         mitarbeiter.setFuehrtZeitkonto(false);
-        assertThatThrownBy(() -> service.startZeiterfassung(TOKEN, 2L, 3L, null, null, null))
+        assertThatThrownBy(() -> stempel.startZeiterfassung(TOKEN, 2L, 3L, null, null, null))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT))
                 .hasMessageContaining("ausgeschaltet");
@@ -254,7 +259,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
         when(zeitbuchungRepository.findFirstByMitarbeiterIdAndEndeZeitIsNullOrderByStartZeitDesc(1L))
                 .thenReturn(Optional.of(buchung));
         when(zeitbuchungRepository.save(buchung)).thenReturn(buchung);
-        service.stopZeiterfassung(TOKEN, null, null);
+        stempel.stopZeiterfassung(TOKEN, null, null);
         assertThat(buchung.getEndeZeit()).isNotNull();
         verifyNoInteractions(zeitkontoService);
     }
@@ -264,7 +269,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
         sperreZugang();
         when(zeitkontoService.versionAm(1L, LocalDate.now())).thenReturn(Optional.of(new ZeitkontoVersion()));
         LocalDateTime offline = LocalDate.now().minusDays(10).atTime(8, 0);
-        assertThatThrownBy(() -> service.startZeiterfassung(TOKEN, 2L, 3L, null, offline, "offline-test"))
+        assertThatThrownBy(() -> stempel.startZeiterfassung(TOKEN, 2L, 3L, null, offline, "offline-test"))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT))
                 .hasMessageContaining("Buchungstag");
@@ -275,7 +280,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
     @Test
     void offlineStartOhneHeutigeVersionWirdAbgelehnt() {
         sperreZugang();
-        assertThatThrownBy(() -> service.startZeiterfassung(TOKEN, 2L, 3L, null,
+        assertThatThrownBy(() -> stempel.startZeiterfassung(TOKEN, 2L, 3L, null,
                 LocalDate.now().minusDays(10).atTime(8, 0), null))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT))
@@ -287,7 +292,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
     void pauseOhneKontoVeraendertKeineLaufendenBuchungen() {
         sperreZugang();
         mitarbeiter.setFuehrtZeitkonto(false);
-        assertThatThrownBy(() -> service.startPause(TOKEN, null, null))
+        assertThatThrownBy(() -> stempel.startPause(TOKEN, null, null))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("ausgeschaltet");
         verifyNoInteractions(zeitbuchungRepository, auditService, monatsSaldoService);
     }
@@ -297,7 +302,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
         leseZugang();
         mitarbeiter.setFuehrtZeitkonto(false);
         when(zeitbuchungRepository.findByIdempotencyKey("retry")).thenReturn(Optional.of(buchung(mitarbeiter)));
-        assertThat(service.startZeiterfassung(TOKEN, 2L, 3L, null, null, "retry"))
+        assertThat(stempel.startZeiterfassung(TOKEN, 2L, 3L, null, null, "retry"))
                 .containsEntry("id", 5L).containsEntry("idempotent", true);
         verifyNoInteractions(zeitkontoService);
         verify(zeitbuchungRepository, never()).save(any());
@@ -311,11 +316,11 @@ class ZeiterfassungApiServiceZeitkontoTest {
         Zeitbuchung fremd = buchung(anderer);
         when(zeitbuchungRepository.findByIdempotencyKey("fremd")).thenReturn(Optional.of(fremd));
         when(zeitbuchungRepository.findByStopIdempotencyKey("fremd")).thenReturn(Optional.of(fremd));
-        assertThatThrownBy(() -> service.startZeiterfassung(TOKEN, 2L, 3L, null, null, "fremd"))
+        assertThatThrownBy(() -> stempel.startZeiterfassung(TOKEN, 2L, 3L, null, null, "fremd"))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("gehört nicht");
-        assertThatThrownBy(() -> service.startPause(TOKEN, null, "fremd"))
+        assertThatThrownBy(() -> stempel.startPause(TOKEN, null, "fremd"))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("gehört nicht");
-        assertThatThrownBy(() -> service.stopZeiterfassung(TOKEN, null, "fremd"))
+        assertThatThrownBy(() -> stempel.stopZeiterfassung(TOKEN, null, "fremd"))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("gehört nicht");
         verify(zeitbuchungRepository, never()).save(any());
     }
@@ -328,7 +333,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
         anderer.setId(2L);
         when(zeitbuchungRepository.findByIdempotencyKey("race"))
                 .thenReturn(Optional.empty(), Optional.of(buchung(anderer)));
-        assertThatThrownBy(() -> service.startZeiterfassung(TOKEN, 2L, 3L, null, null, "race"))
+        assertThatThrownBy(() -> stempel.startZeiterfassung(TOKEN, 2L, 3L, null, null, "race"))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("gehört nicht");
         verify(anmeldeCodes).findeAktivenZumSperren(TOKEN);
         verify(zeitbuchungRepository, never()).save(any());
@@ -338,7 +343,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
     void retryMitUngueltigemTokenWirdNichtAusgeliefert() {
         when(zeitbuchungRepository.findByIdempotencyKey("retry"))
                 .thenReturn(Optional.of(buchung(mitarbeiter)));
-        assertThatThrownBy(() -> service.startZeiterfassung("ungueltig", 2L, 3L, null, null, "retry"))
+        assertThatThrownBy(() -> stempel.startZeiterfassung("ungueltig", 2L, 3L, null, null, "retry"))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED));
         verifyNoInteractions(zeitkontoService);
@@ -364,7 +369,7 @@ class ZeiterfassungApiServiceZeitkontoTest {
             assertThat(gespeichert.getStartZeit()).isEqualTo(offline);
             return gespeichert;
         });
-        assertThat(service.startZeiterfassung(TOKEN, 2L, 3L, null, offline, "offline"))
+        assertThat(stempel.startZeiterfassung(TOKEN, 2L, 3L, null, offline, "offline"))
                 .containsEntry("startZeit", offline.toString()).containsEntry("status", "gestartet");
         verify(zeitkontoService).versionAm(1L, LocalDate.now());
         verify(zeitkontoService).versionAm(1L, offline.toLocalDate());
@@ -377,5 +382,18 @@ class ZeiterfassungApiServiceZeitkontoTest {
         buchung.setStartZeit(LocalDateTime.now().minusHours(1));
         buchung.setVersion(1);
         return buchung;
+    }
+
+    private void baueDienste() {
+        buchungszeitfenster = new Buchungszeitfenster(anmeldeCodes, zeitkontoService);
+        saldo = ZeiterfassungDienste.saldo(anmeldeCodes, mitarbeiterRepository, abwesenheitRepository,
+                zeitbuchungRepository, zeitkontoService, monatsSaldoService, urlaubskontoService, urlaubsverfallService,
+                tagesSollService, zeitkontoKorrekturService);
+        stempel = ZeiterfassungDienste.stempel(anmeldeCodes, projektRepository, arbeitsgangRepository,
+                arbeitsgangStundensatzRepository, zeitbuchungRepository, auditService, monatsSaldoService,
+                ueberschneidungService, zeitkontoService);
+        auswahl = new ZeiterfassungAuswahlService(projektRepository, produktkategorieRepository, anmeldeCodes,
+                arbeitsgangRepository, arbeitsgangMapper, dateiSpeicherService, feiertagService);
+        anzeige = new HandyBuchungenAnzeige(anmeldeCodes, zeitbuchungRepository);
     }
 }

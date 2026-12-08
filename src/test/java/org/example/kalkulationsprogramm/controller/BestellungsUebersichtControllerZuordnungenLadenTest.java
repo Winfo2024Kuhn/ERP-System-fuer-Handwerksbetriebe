@@ -47,7 +47,7 @@ class BestellungsUebersichtControllerZuordnungenLadenTest {
                 mock(org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository.class),
                 mock(org.example.kalkulationsprogramm.repository.BelegRepository.class),
                 mock(org.example.kalkulationsprogramm.repository.BelegKostenstellenAnteilRepository.class),
-                mock(org.example.kalkulationsprogramm.service.BelegService.class),
+                mock(org.example.kalkulationsprogramm.service.beleg.BelegZugriff.class),
                 mock(org.example.kalkulationsprogramm.service.BelegAuditService.class),
                 mock(org.example.kalkulationsprogramm.service.RechnungsVorschlagService.class),
                 mock(org.example.kalkulationsprogramm.service.KettenVorschlagService.class),

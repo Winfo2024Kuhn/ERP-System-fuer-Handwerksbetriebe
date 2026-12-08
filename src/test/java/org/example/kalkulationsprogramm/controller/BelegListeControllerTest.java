@@ -6,8 +6,11 @@ import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.mapper.BelegMapper;
+import org.example.kalkulationsprogramm.service.beleg.BelegAbfrage;
+import org.example.kalkulationsprogramm.service.beleg.BelegBearbeitung;
 import org.example.kalkulationsprogramm.service.beleg.BelegListe;
+import org.example.kalkulationsprogramm.service.beleg.BelegUpload;
 import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -15,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -27,6 +29,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -40,24 +43,29 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * {@code /belege/anzahl-eingang} nicht mit {@code /belege/{id}} kollidiert. Dummy-Daten: Max Mustermann.
  */
 @WebMvcTest({BelegListeController.class, BelegController.class})
-@Import(BelegZugriff.class)
 @AutoConfigureMockMvc(addFilters = false)
 class BelegListeControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
 
+    @MockitoBean(answers = org.mockito.Answers.CALLS_REAL_METHODS)
+    private BelegZugriff zugriff;
+
     @MockitoBean
-    private BelegService belegService;
+    private BelegAbfrage abfrage;
+
+    @MockitoBean
+    private BelegUpload upload;
+
+    @MockitoBean
+    private BelegBearbeitung bearbeitung;
+
+    @MockitoBean
+    private BelegMapper mapper;
 
     @MockitoBean
     private BelegListe belegListe;
-
-    @MockitoBean
-    private org.example.kalkulationsprogramm.service.MwstRechnerService mwstRechnerService;
-
-    @MockitoBean
-    private org.example.kalkulationsprogramm.service.KassenbuchungService kassenbuchungService;
 
     private UsernamePasswordAuthenticationToken testAuth() {
         FrontendUserPrincipal principal = new FrontendUserPrincipal(
@@ -73,8 +81,8 @@ class BelegListeControllerTest {
         private Mitarbeiter darfSehen() {
             Mitarbeiter caller = new Mitarbeiter();
             caller.setId(42L);
-            given(belegService.findCaller(any(), any())).willReturn(caller);
-            given(belegService.darfSehen(caller)).willReturn(true);
+            willReturn(caller).given(zugriff).aufrufer(any(), any());
+            willReturn(true).given(zugriff).darfSehen(caller);
             return caller;
         }
 
@@ -140,15 +148,15 @@ class BelegListeControllerTest {
         void ohneRecht() throws Exception {
             Mitarbeiter caller = new Mitarbeiter();
             caller.setId(99L);
-            given(belegService.findCaller(any(), any())).willReturn(caller);
-            given(belegService.darfSehen(caller)).willReturn(false);
+            willReturn(caller).given(zugriff).aufrufer(any(), any());
+            willReturn(false).given(zugriff).darfSehen(caller);
             mockMvc.perform(get("/api/buchhaltung/belege").principal(testAuth()))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.message").value(BelegZugriff.KEIN_RECHT));
             mockMvc.perform(get("/api/buchhaltung/belege/anzahl-eingang").principal(testAuth()))
                     .andExpect(status().isForbidden());
 
-            given(belegService.findCaller(any(), any())).willReturn(null);
+            willReturn(null).given(zugriff).aufrufer(any(), any());
             mockMvc.perform(get("/api/buchhaltung/belege")).andExpect(status().isForbidden());
             mockMvc.perform(get("/api/buchhaltung/belege/anzahl-eingang")).andExpect(status().isForbidden());
             verifyNoInteractions(belegListe);
@@ -162,9 +170,9 @@ class BelegListeControllerTest {
             mockMvc.perform(get("/api/buchhaltung/belege/anzahl-eingang").principal(testAuth()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.anzahl").value(12));
-            verify(belegService, never()).getBeleg(any());
+            verify(abfrage, never()).beleg(any());
 
-            given(belegService.getBeleg(5L)).willReturn(BelegDto.Response.builder().id(5L).build());
+            given(abfrage.beleg(5L)).willReturn(BelegDto.Response.builder().id(5L).build());
             mockMvc.perform(get("/api/buchhaltung/belege/5").principal(testAuth()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.id").value(5));

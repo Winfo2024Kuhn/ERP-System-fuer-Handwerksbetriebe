@@ -36,7 +36,7 @@ import org.example.kalkulationsprogramm.repository.KostenstellenBuchungRepositor
 import org.example.kalkulationsprogramm.repository.KostenstellenBuchungRepositoryErweiterung.Summe;
 import org.example.kalkulationsprogramm.repository.KostenstellenBuchungRepositoryErweiterung.Zeile;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -55,7 +55,7 @@ class KostenstellenAuswertungServiceTest {
     @Mock private KostenstelleRepository kostenstelleRepository;
     @Mock private LieferantenRepository lieferantenRepository;
     @Mock private LieferantDokumentZugriffService zugriffService;
-    @Mock private BelegService belegService;
+    @Mock private BelegZugriff belegService;
     @Mock private Authentication auth;
 
     @InjectMocks private KostenstellenAuswertungService service;
@@ -96,7 +96,7 @@ class KostenstellenAuswertungServiceTest {
         var typen = EnumSet.of(LieferantDokumentTyp.RECHNUNG);
         when(zugriffService.sichtbareTypen("t", auth)).thenReturn(Optional.of(typen));
         Mitarbeiter max = new Mitarbeiter();
-        when(belegService.findCaller("t", auth)).thenReturn(max, max, null);
+        when(belegService.aufrufer("t", auth)).thenReturn(max, max, null);
         when(belegService.darfSehen(max)).thenReturn(true, false);
 
         assertThat(service.sicht("t", auth)).contains(new Sicht(typen, true));

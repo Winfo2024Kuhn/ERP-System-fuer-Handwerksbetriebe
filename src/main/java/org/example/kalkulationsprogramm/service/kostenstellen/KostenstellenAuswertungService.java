@@ -24,7 +24,7 @@ import org.example.kalkulationsprogramm.repository.KostenstellenBuchungRepositor
 import org.example.kalkulationsprogramm.repository.KostenstellenBuchungRepositoryErweiterung.Sortierung;
 import org.example.kalkulationsprogramm.repository.KostenstellenBuchungRepositoryErweiterung.Summe;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.example.kalkulationsprogramm.service.kostenstellen.KostenstellenBuchungsAnfrage.Zeitraum;
 import org.springframework.http.HttpStatus;
@@ -57,7 +57,7 @@ public class KostenstellenAuswertungService {
     private final KostenstelleRepository kostenstelleRepository;
     private final LieferantenRepository lieferantenRepository;
     private final LieferantDokumentZugriffService zugriffService;
-    private final BelegService belegService;
+    private final BelegZugriff belegZugriff;
 
     /** Fertige CSV-Datei samt sicherem Dateinamen. */
     public record ExportDatei(String dateiname, byte[] inhalt) {
@@ -66,8 +66,8 @@ public class KostenstellenAuswertungService {
     /** Was der Aufrufer sehen darf; leer, wenn er nicht angemeldet ist (der Controller antwortet mit 401). */
     public Optional<Sicht> sicht(String token, Authentication auth) {
         return zugriffService.sichtbareTypen(token, auth).map(typen -> {
-            Mitarbeiter aufrufer = belegService.findCaller(token, auth);
-            return new Sicht(typen, aufrufer != null && belegService.darfSehen(aufrufer));
+            Mitarbeiter aufrufer = belegZugriff.aufrufer(token, auth);
+            return new Sicht(typen, aufrufer != null && belegZugriff.darfSehen(aufrufer));
         });
     }
 

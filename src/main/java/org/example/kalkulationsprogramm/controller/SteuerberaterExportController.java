@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.SteuerberaterPaketDto;
 import org.example.kalkulationsprogramm.repository.FirmeninformationRepository;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.SteuerberaterExportService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/buchhaltung/steuerberater")
 @RequiredArgsConstructor
 public class SteuerberaterExportController {
-    private final BelegService belegService;
+    private final BelegZugriff belegZugriff;
     private final SteuerberaterExportService steuerberaterExportService;
     private final FirmeninformationRepository firmeninformationRepository;
 
@@ -51,8 +51,8 @@ public class SteuerberaterExportController {
     }
 
     private Mitarbeiter caller(String token, Authentication auth) {
-        Mitarbeiter caller = belegService.findCaller(token, auth);
-        return caller != null && belegService.darfSehen(caller) ? caller : null;
+        Mitarbeiter caller = belegZugriff.aufrufer(token, auth);
+        return caller != null && belegZugriff.darfSehen(caller) ? caller : null;
     }
     private static boolean gueltig(int jahr, int monat) { return jahr >= 2000 && jahr <= 2999 && monat >= 1 && monat <= 12; }
 }

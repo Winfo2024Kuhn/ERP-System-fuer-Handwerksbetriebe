@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.Zahlungsart;
 import org.example.kalkulationsprogramm.repository.ZahlungsartRepository;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -30,15 +30,15 @@ import java.util.Map;
 public class ZahlungsartController {
 
     private final ZahlungsartRepository zahlungsartRepository;
-    private final BelegService belegService;
+    private final BelegZugriff belegZugriff;
 
     @GetMapping("/zahlungsarten")
     public ResponseEntity<List<Map<String, Object>>> list(
             @RequestParam(value = "nurAktive", defaultValue = "true") boolean nurAktive,
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
-        Mitarbeiter caller = belegService.findCaller(token, auth);
-        if (caller == null || !belegService.darfSehen(caller)) {
+        Mitarbeiter caller = belegZugriff.aufrufer(token, auth);
+        if (caller == null || !belegZugriff.darfSehen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         List<Zahlungsart> zas = nurAktive

@@ -5,7 +5,7 @@ import java.util.NoSuchElementException;
 
 import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
 import org.example.kalkulationsprogramm.dto.Bestellung.DokumentPositionenDto;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZuordnungService;
@@ -41,7 +41,7 @@ public class LieferantDokumentPositionController {
 
     private final LieferantDokumentZuordnungService zuordnungService;
     private final DokumentAnalyseService analyseService;
-    private final BelegService belegService;
+    private final BelegZugriff belegZugriff;
     private final LieferantDokumentZugriffService zugriffService;
 
     /** Positionen mit ihrem aktuellen Ziel. */
@@ -110,7 +110,7 @@ public class LieferantDokumentPositionController {
         if (abgelehnt != null) {
             return abgelehnt;
         }
-        FrontendUserProfile zugeordnetVon = zuordnungService.zugeordnetVon(belegService.findCaller(token, auth), auth);
+        FrontendUserProfile zugeordnetVon = zuordnungService.zugeordnetVon(belegZugriff.aufrufer(token, auth), auth);
         try {
             int anzahl = zuordnungService.speichereNachPositionen(geschaeftsdokumentId, request, zugeordnetVon);
             return ResponseEntity.ok(Map.of(

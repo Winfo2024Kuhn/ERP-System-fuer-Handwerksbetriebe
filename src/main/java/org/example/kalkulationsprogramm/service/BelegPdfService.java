@@ -396,8 +396,7 @@ public class BelegPdfService {
 
     /**
      * SHA-256 der gespeicherten PDF-Datei, blockweise gelesen -- eigene Kopie
-     * von {@code BelegService.berechneDateiHash} (dort privat, kein Umbau an
-     * BelegService).
+     * von {@code BelegUpload.berechneDateiHash} (dort privat).
      */
     private String berechneDateiHash(Path datei) {
         try (InputStream in = Files.newInputStream(datei)) {

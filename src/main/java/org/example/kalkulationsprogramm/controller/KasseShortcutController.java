@@ -8,7 +8,8 @@ import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.Sachkonto;
 import org.example.kalkulationsprogramm.repository.KasseEinstellungRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.mapper.BelegMapper;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.KasseSaldoService;
 import org.example.kalkulationsprogramm.service.KasseShortcutService;
 import org.example.kalkulationsprogramm.service.KasseUnterdeckungException;
@@ -35,7 +36,7 @@ import java.util.Map;
  *   PUT  /api/buchhaltung/kasse/einstellung
  *
  * Auth via Session-Cookie (PC) oder ?token=... (Mobile) — delegiert an
- * BelegService.findCaller(), gleiche Strategie wie BelegController.
+ * BelegZugriff.aufrufer(), gleiche Strategie wie BelegController.
  */
 @Slf4j
 @RestController
@@ -43,7 +44,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class KasseShortcutController {
 
-    private final BelegService belegService;
+    private final BelegZugriff belegZugriff;
+    private final BelegMapper belegMapper;
     private final KasseShortcutService kasseShortcutService;
     private final KasseSaldoService kasseSaldoService;
     private final KasseEinstellungRepository kasseEinstellungRepository;
@@ -55,8 +57,8 @@ public class KasseShortcutController {
             @RequestBody BankAbhebungRequest req,
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
-        Mitarbeiter caller = belegService.findCaller(token, auth);
-        if (caller == null || !belegService.darfScannen(caller)) {
+        Mitarbeiter caller = belegZugriff.aufrufer(token, auth);
+        if (caller == null || !belegZugriff.darfScannen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         // Bank-Abhebung ist KASSE_EINNAHME -> erhoeht den Saldo immer.
@@ -64,7 +66,7 @@ public class KasseShortcutController {
         try {
             Beleg b = kasseShortcutService.bankAbhebung(
                     req.betrag(), req.datum(), req.belegNr(), req.beschreibung(), caller);
-            return ResponseEntity.ok(belegService.toDto(b));
+            return ResponseEntity.ok(belegMapper.toDto(b));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
@@ -75,14 +77,14 @@ public class KasseShortcutController {
             @RequestBody EinfacheKasseRequest req,
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
-        Mitarbeiter caller = belegService.findCaller(token, auth);
-        if (caller == null || !belegService.darfScannen(caller)) {
+        Mitarbeiter caller = belegZugriff.aufrufer(token, auth);
+        if (caller == null || !belegZugriff.darfScannen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         try {
             Beleg b = kasseShortcutService.privatEinlage(
                     req.betrag(), req.datum(), req.beschreibung(), caller);
-            return ResponseEntity.ok(belegService.toDto(b));
+            return ResponseEntity.ok(belegMapper.toDto(b));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
@@ -93,14 +95,14 @@ public class KasseShortcutController {
             @RequestBody EinfacheKasseRequest req,
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
-        Mitarbeiter caller = belegService.findCaller(token, auth);
-        if (caller == null || !belegService.darfScannen(caller)) {
+        Mitarbeiter caller = belegZugriff.aufrufer(token, auth);
+        if (caller == null || !belegZugriff.darfScannen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         try {
             Beleg b = kasseShortcutService.privatEntnahme(
                     req.betrag(), req.datum(), req.beschreibung(), caller);
-            return ResponseEntity.ok(belegService.toDto(b));
+            return ResponseEntity.ok(belegMapper.toDto(b));
         } catch (KasseUnterdeckungException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(saldoFehler(e));
         } catch (IllegalArgumentException e) {
@@ -113,8 +115,8 @@ public class KasseShortcutController {
             @RequestBody LohnZahlungRequest req,
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
-        Mitarbeiter caller = belegService.findCaller(token, auth);
-        if (caller == null || !belegService.darfScannen(caller)) {
+        Mitarbeiter caller = belegZugriff.aufrufer(token, auth);
+        if (caller == null || !belegZugriff.darfScannen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         // Buchungskonto ist hart "4120 Loehne & Gehaelter" — Ehegattengehalt
@@ -135,8 +137,8 @@ public class KasseShortcutController {
             // Map.of verbietet null-Werte; ohne Privateinlage (Kasse reicht) ist das Feld aber leer.
             Map<String, Object> antwort = new LinkedHashMap<>();
             antwort.put("privateinlage",
-                    result.privateinlage() != null ? belegService.toDto(result.privateinlage()) : null);
-            antwort.put("lohnBeleg", belegService.toDto(result.lohnBeleg()));
+                    result.privateinlage() != null ? belegMapper.toDto(result.privateinlage()) : null);
+            antwort.put("lohnBeleg", belegMapper.toDto(result.lohnBeleg()));
             antwort.put("neuerSaldo", result.neuerSaldo());
             return ResponseEntity.ok(antwort);
         } catch (IllegalArgumentException e) {
@@ -148,8 +150,8 @@ public class KasseShortcutController {
     public ResponseEntity<?> getSaldo(
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
-        Mitarbeiter caller = belegService.findCaller(token, auth);
-        if (caller == null || !belegService.darfSehen(caller)) {
+        Mitarbeiter caller = belegZugriff.aufrufer(token, auth);
+        if (caller == null || !belegZugriff.darfSehen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         return ResponseEntity.ok(Map.of(
@@ -161,8 +163,8 @@ public class KasseShortcutController {
     public ResponseEntity<?> getEinstellung(
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
-        Mitarbeiter caller = belegService.findCaller(token, auth);
-        if (caller == null || !belegService.darfSehen(caller)) {
+        Mitarbeiter caller = belegZugriff.aufrufer(token, auth);
+        if (caller == null || !belegZugriff.darfSehen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         return ResponseEntity.ok(kasseEinstellungRepository.findSingleton()
@@ -177,8 +179,8 @@ public class KasseShortcutController {
             @RequestBody EinstellungRequest req,
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
-        Mitarbeiter caller = belegService.findCaller(token, auth);
-        if (caller == null || !belegService.darfScannen(caller)) {
+        Mitarbeiter caller = belegZugriff.aufrufer(token, auth);
+        if (caller == null || !belegZugriff.darfScannen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         try {

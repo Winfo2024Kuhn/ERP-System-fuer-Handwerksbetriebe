@@ -12,7 +12,7 @@ import org.example.kalkulationsprogramm.dto.Bestellung.BestellungsUebersichtDto;
 import org.example.kalkulationsprogramm.dto.Bestellung.KettenVorschlagDto;
 import org.example.kalkulationsprogramm.repository.*;
 import org.example.kalkulationsprogramm.service.BelegAbgelehntException;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.BestellungsUebersichtService;
 import org.example.kalkulationsprogramm.service.KettenVorschlagService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
@@ -51,7 +51,7 @@ public class BestellungsUebersichtController {
     private final FrontendUserProfileRepository frontendUserProfileRepository;
     private final BelegRepository belegRepository;
     private final BelegKostenstellenAnteilRepository belegKostenstellenAnteilRepository;
-    private final BelegService belegService;
+    private final BelegZugriff belegZugriff;
     private final org.example.kalkulationsprogramm.service.BelegAuditService belegAuditService;
     private final RechnungsVorschlagService rechnungsVorschlagService;
     private final KettenVorschlagService kettenVorschlagService;
@@ -465,8 +465,8 @@ public class BestellungsUebersichtController {
             @RequestBody(required = false) BelegZuordnungRequest request,
             @RequestParam(value = "token", required = false) String token,
             Authentication auth) {
-        Mitarbeiter caller = belegService.findCaller(token, auth);
-        if (caller == null || !belegService.darfScannen(caller)) {
+        Mitarbeiter caller = belegZugriff.aufrufer(token, auth);
+        if (caller == null || !belegZugriff.darfScannen(caller)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         if (request == null || request.belegId == null) {
@@ -614,7 +614,7 @@ public class BestellungsUebersichtController {
         if (!zugriffService.istSichtbar(request.geschaeftsdokumentId, sichtbareTypen.get())) {
             return ResponseEntity.notFound().build();
         }
-        FrontendUserProfile zugeordnetVon = zuordnungService.zugeordnetVon(belegService.findCaller(token, auth), auth);
+        FrontendUserProfile zugeordnetVon = zuordnungService.zugeordnetVon(belegZugriff.aufrufer(token, auth), auth);
         List<LieferantDokumentZuordnungService.Anteil> anteile = request.projektAnteile == null ? List.of()
                 : request.projektAnteile.stream()
                         .filter(Objects::nonNull)
@@ -814,13 +814,13 @@ public class BestellungsUebersichtController {
     }
 
     private boolean darfBelegeSehen(String token, Authentication auth) {
-        Mitarbeiter caller = belegService.findCaller(token, auth);
-        return caller != null && belegService.darfSehen(caller);
+        Mitarbeiter caller = belegZugriff.aufrufer(token, auth);
+        return caller != null && belegZugriff.darfSehen(caller);
     }
 
     private boolean darfBelegeBearbeiten(String token, Authentication auth) {
-        Mitarbeiter caller = belegService.findCaller(token, auth);
-        return caller != null && belegService.darfScannen(caller);
+        Mitarbeiter caller = belegZugriff.aufrufer(token, auth);
+        return caller != null && belegZugriff.darfScannen(caller);
     }
 
     private FrontendUserProfile resolveZugeordnetVon(Mitarbeiter caller, Authentication auth) {

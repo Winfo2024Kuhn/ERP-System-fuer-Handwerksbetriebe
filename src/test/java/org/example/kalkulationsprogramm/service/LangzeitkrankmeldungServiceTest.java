@@ -735,7 +735,7 @@ class LangzeitkrankmeldungServiceTest {
         // trotzdem finden - das Token wird beim Deaktivieren nirgends
         // geloescht, ein ausgeschiedener Mitarbeiter behielte Lesezugriff auf
         // seinen Krankenstand. Jeder andere unauthentifizierte Mobile-Lesepfad
-        // (siehe BelegService) nutzt die Aktiv-Variante. Ruft NICHT die
+        // (siehe BelegZugriff.mitarbeiterZumCode) nutzt die Aktiv-Variante. Ruft NICHT die
         // Optional.empty()-Value allein, sondern die tatsaechlich aufgerufene
         // Repository-Methode - ein blosser Wertevergleich waere hier blind,
         // weil Mockito fuer eine unstubbte Optional-Methode ohnehin

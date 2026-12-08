@@ -14,7 +14,7 @@ import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.KostenstelleRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
-import org.example.kalkulationsprogramm.service.BelegService;
+import org.example.kalkulationsprogramm.mapper.BelegMapper;
 import org.example.kalkulationsprogramm.util.LikeMuster;
 import org.example.kalkulationsprogramm.util.SeitenAnfrage;
 import org.springframework.data.domain.Page;
@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
 /**
  * Belegliste der Seite „Belege &amp; Kasse“: Ansicht (Reiter Eingang/Alle), Suche und Seitenschnitt laufen
  * in einer Datenbankabfrage, dazu der Zähler für den Reiter „Eingang“. Die Umwandlung
- * ins DTO übernimmt {@link BelegService#toListenDto}; alles, was sie je Zeile bräuchte
+ * ins DTO übernimmt {@link BelegMapper#toListenDto}; alles, was sie je Zeile bräuchte
  * (Eingangsrechnungen, Bezeichnungen der KI-Vorschläge für Kostenstelle/Sachkonto), wird je
  * Seite einmal geladen und als {@link BelegListenZusatz} übergeben – keine Abfrage je Beleg.
  */
@@ -47,7 +47,7 @@ public class BelegListe {
     private final LieferantDokumentRepository lieferantDokumentRepository;
     private final KostenstelleRepository kostenstelleRepository;
     private final SachkontoRepository sachkontoRepository;
-    private final BelegService belegService;
+    private final BelegMapper mapper;
 
     /**
      * @param ansicht {@code eingang} oder {@code alle} (Groß-/Kleinschreibung egal, leer = alle)
@@ -66,7 +66,7 @@ public class BelegListe {
                         Kostenstelle::getId, Kostenstelle::getBezeichnung),
                 bezeichnungen(zeilen, Beleg::getKiVorgeschlagenerSachkontoId, sachkontoRepository::findAllById,
                         Sachkonto::getId, Sachkonto::getBezeichnung));
-        return Seite.aus(treffer, b -> belegService.toListenDto(b, zusatz));
+        return Seite.aus(treffer, b -> mapper.toListenDto(b, zusatz));
     }
 
     /** Belege mit Status NEU – Zahl am Reiter „Eingang“. */
