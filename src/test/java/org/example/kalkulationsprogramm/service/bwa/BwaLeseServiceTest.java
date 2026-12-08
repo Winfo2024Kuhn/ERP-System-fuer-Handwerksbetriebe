@@ -197,6 +197,43 @@ class BwaLeseServiceTest {
     }
 
     @Test
+    void auswertungSpeichertDasErgebnisVorSteuernSeitJahresbeginn() {
+        pdfText = "Muster Metallbau GmbH   Vorjahresvergleich November 2026\n  SKR 03  BWA-Nr. 1\n"
+                + "Ergebnis vor Steuern 19.991,30 8.480,63 11.510,67 135,73 91.463,19 92.533,90 -1.070,71 -1,16";
+        BwaUpload bwa = bwa();
+        bwa.setOriginalDateiname("11_2026_Vorjahresvergleich.pdf");
+
+        service.lies(bwa, PDF, false);
+
+        assertThat(bwa.getErgebnisVorSteuernKumuliert()).isEqualByComparingTo("91463.19");
+        assertThat(bwa.getPositionen()).isEmpty();
+        verify(kiLeser, never()).lies(any());
+    }
+
+    @Test
+    void auswertungOhneLesbaresErgebnisBleibtLeer() {
+        pdfText = "Muster Metallbau GmbH   Vorjahresvergleich November 2026\n"
+                + "Ergebnis vor Steuern 19.991,30 91.463,19";
+        BwaUpload bwa = bwa();
+        bwa.setErgebnisVorSteuernKumuliert(new BigDecimal("1.00"));
+
+        service.lies(bwa, PDF, false);
+
+        assertThat(bwa.getDokumentArt()).isEqualTo(BwaDokumentArt.AUSWERTUNG);
+        assertThat(bwa.getErgebnisVorSteuernKumuliert()).isNull();
+    }
+
+    @Test
+    void summenUndSaldenlisteHatKeinErgebnis() {
+        BwaUpload bwa = bwa();
+
+        service.lies(bwa, PDF, false);
+
+        assertThat(bwa.getDokumentArt()).isEqualTo(BwaDokumentArt.SUMMEN_SALDEN);
+        assertThat(bwa.getErgebnisVorSteuernKumuliert()).isNull();
+    }
+
+    @Test
     void vonHandGesetzteArtBleibtBeimNeuLesen() {
         BwaUpload bwa = bwa();
         bwa.setDokumentArt(BwaDokumentArt.AUSWERTUNG);

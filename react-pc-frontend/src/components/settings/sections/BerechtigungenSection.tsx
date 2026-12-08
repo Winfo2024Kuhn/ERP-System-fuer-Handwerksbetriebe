@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bell, CalendarCheck, Percent, Shield, Users, Wallet } from 'lucide-react';
+import { BarChart3, Bell, CalendarCheck, Percent, Shield, Users, Wallet } from 'lucide-react';
 import { InfoAbschnitt, InfoButton } from '../../ui/info-button';
 import { Button } from '../../ui/button';
 import { useToast } from '../../ui/toast';
 import { SaveButton, SectionLoading, SettingsCard } from '../settingsUi';
 import { AbteilungenVerwaltenKarte } from './berechtigungen/AbteilungenVerwaltenKarte';
 import { PostfachSichtbarkeitKarte } from './berechtigungen/PostfachSichtbarkeitKarte';
+import { FinanzenRechtInfo, LohnRechtInfo } from './berechtigungen/finanzRechteInfos';
 import { setzeZeiterfassungSichtbarkeitZurueck } from '../../../features/zeiterfassung/useZeiterfassungSichtbarkeit';
+import { setzeFinanzenSichtbarkeitZurueck } from '../../../features/finanzen/useFinanzenSichtbarkeit';
 
 /**
  * Reiter „Abteilungen & Rechte“. Ganz oben werden die Abteilungen selbst angelegt,
  * umbenannt und gelöscht ({@link AbteilungenVerwaltenKarte}). Darunter die
  * Rechte pro Abteilung: welche Lieferanten-Dokumente sie sehen und scannen darf,
- * Eingangsrechnungen, Zeiterfassung im Menü, Monatsabschluss, Telefon und Push-Nachrichten. Davor:
+ * Eingangsrechnungen, Finanzen & Controlling, Löhne, Zeiterfassung im Menü, Monatsabschluss, Telefon und Push-Nachrichten. Davor:
  * wer welches E-Mail-Postfach sieht ({@link PostfachSichtbarkeitKarte}).
  *
  * <p>War vorher eine eigene Seite „Lieferanten-Dokumentenrechte“ mit eigenem
@@ -33,6 +35,8 @@ interface AbteilungBerechtigung {
     berechtigungen: TypBerechtigung[];
     darfMonatAbschliessen: boolean;
     darfZeiterfassungSehen: boolean;
+    darfFinanzenSehen: boolean;
+    darfLohnSehen: boolean;
     darfTelefonSehen: boolean;
     darfRechnungenGenehmigen: boolean;
     darfRechnungenSehen: boolean;
@@ -45,6 +49,8 @@ interface AbteilungBerechtigung {
 type Schalter =
     | 'darfMonatAbschliessen'
     | 'darfZeiterfassungSehen'
+    | 'darfFinanzenSehen'
+    | 'darfLohnSehen'
     | 'darfTelefonSehen'
     | 'darfRechnungenGenehmigen'
     | 'darfRechnungenSehen'
@@ -72,6 +78,8 @@ function normalisiere(abt: AbteilungBerechtigung): AbteilungBerechtigung {
         berechtigungen: abt.berechtigungen ?? [],
         darfMonatAbschliessen: abt.darfMonatAbschliessen === true,
         darfZeiterfassungSehen: abt.darfZeiterfassungSehen === true,
+        darfFinanzenSehen: abt.darfFinanzenSehen === true,
+        darfLohnSehen: abt.darfLohnSehen === true,
         darfTelefonSehen: abt.darfTelefonSehen === true,
         darfRechnungenGenehmigen: abt.darfRechnungenGenehmigen === true,
         darfRechnungenSehen: abt.darfRechnungenSehen === true,
@@ -259,6 +267,8 @@ export function BerechtigungenSection() {
                     berechtigungen: abteilung.berechtigungen,
                     darfMonatAbschliessen: abteilung.darfMonatAbschliessen,
                     darfZeiterfassungSehen: abteilung.darfZeiterfassungSehen,
+                    darfFinanzenSehen: abteilung.darfFinanzenSehen,
+                    darfLohnSehen: abteilung.darfLohnSehen,
                     darfTelefonSehen: abteilung.darfTelefonSehen,
                     darfRechnungenGenehmigen: abteilung.darfRechnungenGenehmigen,
                     darfRechnungenSehen: abteilung.darfRechnungenSehen,
@@ -276,6 +286,7 @@ export function BerechtigungenSection() {
             toast.success(`Rechte für „${abteilung.abteilungName}“ gespeichert.`);
             // Betrifft die Änderung die eigene Abteilung, sollen Menü und Seiten sofort folgen.
             setzeZeiterfassungSichtbarkeitZurueck();
+            setzeFinanzenSichtbarkeitZurueck();
             setSaveSuccess(abteilung.abteilungId);
             clearTimeout(gespeichertTimer.current);
             gespeichertTimer.current = setTimeout(() => setSaveSuccess(null), 2000);
@@ -372,6 +383,19 @@ export function BerechtigungenSection() {
                                             onChange={() => schalte(abt.abteilungId, 'darfRechnungenSehen')}
                                             titel="Genehmigte Rechnungen sehen"
                                             erklaerung="Sieht nur schon genehmigte Eingangsrechnungen (Buchhaltung)." />
+                                    </Gruppe>
+
+                                    <Gruppe icon={<BarChart3 className="h-4 w-4 text-rose-600" />} titel="Finanzen & Controlling">
+                                        <RechtZeile checked={abt.darfFinanzenSehen} disabled={sperre}
+                                            onChange={() => schalte(abt.abteilungId, 'darfFinanzenSehen')}
+                                            titel="Darf „Finanzen & Controlling“ sehen"
+                                            erklaerung="Zeigt am PC den Bereich mit Offenen Posten, Rechnungen, Belegen & Kasse, Mietabrechnung, Erfolgsanalyse und Kostenstellen."
+                                            info={<FinanzenRechtInfo />} />
+                                        <RechtZeile checked={abt.darfLohnSehen} disabled={sperre}
+                                            onChange={() => schalte(abt.abteilungId, 'darfLohnSehen')}
+                                            titel="Darf Löhne & Lohnabrechnungen sehen"
+                                            erklaerung="Sieht und bearbeitet Lohnabrechnungen, Stundenlöhne, Monatslöhne und die Lohnkosten."
+                                            info={<LohnRechtInfo />} />
                                     </Gruppe>
 
                                     <Gruppe icon={<Percent className="h-4 w-4 text-rose-600" />} titel="Preise & Kostenstellen">

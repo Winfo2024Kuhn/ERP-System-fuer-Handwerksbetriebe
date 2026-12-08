@@ -5,7 +5,7 @@ import { DecimalInput } from '../../components/ui/decimal-input';
 import { Label } from '../../components/ui/label';
 import { Select } from '../../components/ui/select-custom';
 import { ArbeitszeitStatus } from './ArbeitszeitStatus';
-import { GeschaeftsfuehrerKarte } from './GeschaeftsfuehrerKarte';
+import { GeschaeftsfuehrerKarte, NUR_ADMINS } from './GeschaeftsfuehrerKarte';
 import { LohnartKarte } from './LohnartKarte';
 import type { MitarbeiterEntwurf } from './mitarbeiterEntwurf';
 import type { Abteilung } from './mitarbeiterTypen';
@@ -25,7 +25,10 @@ interface Props {
     formular: MitarbeiterEntwurf;
     onChange: (teil: MitarbeiterEntwurf) => void;
     abteilungen: Abteilung[];
-    isAdmin: boolean;
+    /** Lohn-Recht: zeigt und speichert Lohnart, Lohn und Geschäftsführer-Angaben. */
+    darfLohnSehen: boolean;
+    /** Abteilungen und Geschäftsführer-Kennzeichen ändern nur Admins; andere sehen sie gesperrt. */
+    istAdmin: boolean;
     darfZeiterfassung: boolean | null;
     zeitkonto: Zeitkonto;
     /** Feld, das beim Öffnen den Fokus bekommt (Link aus dem Stundensatz-Rechner). */
@@ -33,8 +36,8 @@ interface Props {
     onFokusGesetzt: () => void;
 }
 
-/** Rechte Spalte des Bearbeiten-Dialogs: Zuordnung, Beschäftigung, Lohn (nur Admins), Status und Arbeitszeit. */
-export function ArbeitsdatenFelder({ formular, onChange, abteilungen, isAdmin, darfZeiterfassung, zeitkonto, fokusFeld, onFokusGesetzt }: Props) {
+/** Rechte Spalte des Bearbeiten-Dialogs: Zuordnung, Beschäftigung, Lohn (nur mit Lohn-Recht), Status und Arbeitszeit. */
+export function ArbeitsdatenFelder({ formular, onChange, abteilungen, darfLohnSehen, istAdmin, darfZeiterfassung, zeitkonto, fokusFeld, onFokusGesetzt }: Props) {
     const gewaehlt = formular.abteilungIds || [];
     return (
         <div className="space-y-6">
@@ -49,13 +52,15 @@ export function ArbeitsdatenFelder({ formular, onChange, abteilungen, isAdmin, d
                         {abteilungen.map(a => (
                             <label
                                 key={a.id}
-                                className={`flex items-center gap-2 cursor-pointer px-3 py-1.5 rounded-full border transition-colors text-sm ${gewaehlt.includes(a.id)
+                                title={istAdmin ? undefined : NUR_ADMINS}
+                                className={`flex items-center gap-2 ${istAdmin ? 'cursor-pointer' : 'cursor-not-allowed opacity-70'} px-3 py-1.5 rounded-full border transition-colors text-sm ${gewaehlt.includes(a.id)
                                     ? 'bg-rose-100 border-rose-300 text-rose-700'
                                     : 'bg-white border-slate-200 text-slate-600 hover:border-rose-200'
                                     }`}
                             >
                                 <input
                                     type="checkbox"
+                                    disabled={!istAdmin}
                                     checked={gewaehlt.includes(a.id)}
                                     onChange={(e) => onChange({
                                         abteilungIds: e.target.checked ? [...gewaehlt, a.id] : gewaehlt.filter(id => id !== a.id),
@@ -106,7 +111,7 @@ export function ArbeitsdatenFelder({ formular, onChange, abteilungen, isAdmin, d
 
             {/* Anstellungsart-Wizard (Beschäftigungsart, Krankenkasse, Kinder) */}
             <BeschaeftigungsWizard
-                grenzeZeigen={!(isAdmin && formular.lohnart === 'MINIJOB_GRENZE')}
+                grenzeZeigen={!(darfLohnSehen && formular.lohnart === 'MINIJOB_GRENZE')}
                 value={{
                     beschaeftigungsart: formular.beschaeftigungsart ?? null,
                     krankenkasseId: formular.krankenkasseId ?? null,
@@ -119,12 +124,13 @@ export function ArbeitsdatenFelder({ formular, onChange, abteilungen, isAdmin, d
                 })}
             />
 
-            {/* Lohnkarten nur für Admins: der Server liefert Lohnfelder anderen leer. */}
-            {isAdmin && (
+            {/* Lohnkarten nur mit Lohn-Recht: der Server liefert Lohnfelder anderen leer. */}
+            {darfLohnSehen && (
                 <>
                     <LohnartKarte formular={formular} onChange={onChange} />
                     <GeschaeftsfuehrerKarte
                         formular={formular}
+                        istAdmin={istAdmin}
                         onChange={onChange}
                         fokusProduktiveStunden={fokusFeld === PRODUKTIVE_STUNDEN_FELD}
                         onFokusGesetzt={onFokusGesetzt}

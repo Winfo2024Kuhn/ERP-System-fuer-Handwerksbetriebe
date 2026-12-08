@@ -19,17 +19,21 @@ export const mitarbeiterEntwurf = (m: Partial<Mitarbeiter>): MitarbeiterEntwurf 
 
 /**
  * Baut den Request zum Speichern. Wirft mit verständlicher Meldung, wenn ein Feld
- * nicht passt. Lohnfelder nur als Admin: Nicht-Admins sehen sie nicht und schicken
+ * nicht passt. Lohnfelder nur mit Lohn-Recht: ohne Recht sieht man sie nicht und schickt
  * sie nicht mit. Bestehende Mitarbeiter ändern „Arbeitszeit erfassen“ nie über den
  * Stamm-Endpoint, das läuft nur über den Zeitkonto-Wechsel.
  */
-export function mitarbeiterPayload(formular: MitarbeiterEntwurf, isAdmin: boolean): Partial<Mitarbeiter> {
+/** Was an den Server geht. `mitLohnfeldern` sagt ihm, dass die Lohnfelder dabei sind; fehlt es, lässt er sie unverändert. */
+export type MitarbeiterPayload = Partial<Mitarbeiter> & { mitLohnfeldern?: true };
+
+export function mitarbeiterPayload(formular: MitarbeiterEntwurf, darfLohnSehen: boolean): MitarbeiterPayload {
     const { jahresUrlaub, ...rest } = ohneLohnFelder(formular);
-    const lohn = isAdmin ? lohnWerteFuerSpeichern(formular) : null;
+    const lohn = darfLohnSehen ? lohnWerteFuerSpeichern(formular) : null;
     if (lohn && !lohn.ok) throw new Error(lohn.meldung);
     const urlaub = validateDecimalInput(jahresUrlaub ?? '', { label: 'Jahresurlaub', required: true, integer: true, min: 0 });
     if (!urlaub.valid) throw new Error(urlaub.message);
-    const payload: Partial<Mitarbeiter> = { ...rest, ...(lohn?.werte ?? {}), jahresUrlaub: urlaub.value };
+    const payload: MitarbeiterPayload = { ...rest, ...(lohn?.werte ?? {}), jahresUrlaub: urlaub.value };
+    if (lohn) payload.mitLohnfeldern = true;
     if (formular.id) delete payload.fuehrtZeitkonto;
     return payload;
 }

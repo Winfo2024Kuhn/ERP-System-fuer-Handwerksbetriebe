@@ -1,5 +1,5 @@
 import { test, expect } from './hilfen/test';
-import { listenSeite } from './hilfen/api';
+import { listenSeite, stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import { designPruefung, uebergaengeAusklingenLassen } from './hilfen/design';
 test('Finanzen: Kommawerte, Zahlpflicht, eigene Picker und Kassenmeldungen', async ({ page }, info) => {
     await page.clock.install({ time: new Date('2026-10-09T09:00:00Z') });
@@ -48,6 +48,7 @@ test('Finanzen: Kommawerte, Zahlpflicht, eigene Picker und Kassenmeldungen', asy
         }
         await route.fulfill({ json: body });
     });
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/belege-kasse');
     await page.getByRole('button', { name: /TEST-BELEG/ }).click();
     const amount = page.getByRole('textbox', { name: 'Betrag (€)', exact: true });

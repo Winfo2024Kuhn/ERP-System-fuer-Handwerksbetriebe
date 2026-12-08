@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { NAVIGATION, ZEITERFASSUNG_KATEGORIE, ZEITERFASSUNG_PFADE, istZeiterfassungPfad } from './navigation';
+import {
+    FINANZEN_KATEGORIE, FINANZEN_PFADE, NAVIGATION, ZEITERFASSUNG_KATEGORIE, ZEITERFASSUNG_PFADE, istFinanzenPfad, istZeiterfassungPfad,
+} from './navigation';
 
 describe('Reiter „Vorlagen & Stammdaten“', () => {
     const gruppen = NAVIGATION.find((kategorie) => kategorie.category === 'Vorlagen & Stammdaten')!.subgroups;
@@ -37,5 +39,22 @@ describe('Zeiterfassungs-Seiten', () => {
         expect(istZeiterfassungPfad('/telefon/anrufe')).toBe(false);
         expect(istZeiterfassungPfad('/zeitbuchungen-extra')).toBe(false);
         expect(istZeiterfassungPfad('/')).toBe(false);
+    });
+});
+
+describe('Seiten von „Finanzen & Controlling“', () => {
+    it('stammen genau aus der Menü-Gruppe', () => {
+        expect(FINANZEN_KATEGORIE).toBe('Finanzen & Controlling');
+        expect([...FINANZEN_PFADE].sort()).toEqual(
+            ['/analyse', '/belege-kasse', '/kostenstellen', '/miete', '/offeneposten', '/rechnungsuebersicht'],
+        );
+    });
+
+    it('erkennt die Seiten und Unterseiten, lässt andere frei', () => {
+        expect(istFinanzenPfad('/analyse')).toBe(true);
+        expect(istFinanzenPfad('/kostenstellen/7')).toBe(true);
+        expect(istFinanzenPfad('/analyse-alt')).toBe(false);
+        expect(istFinanzenPfad('/stundensatz-rechner')).toBe(false);
+        expect(istFinanzenPfad('/projekte')).toBe(false);
     });
 });

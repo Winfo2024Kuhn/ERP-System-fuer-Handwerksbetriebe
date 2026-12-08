@@ -84,11 +84,11 @@ test('Nicht-Admin sieht weder Lohn noch Lohn-Reiter und lädt keine Lohnabrechnu
     await designPruefung(page, info, 'mitarbeiter-detail-ohne-lohn', { primaerAktion: page.getByRole('button', { name: 'Bearbeiten', exact: true }) });
 });
 
-test('Geschäftsführer sieht Lohnabrechnungen, aber keinen Stundenlohn-Verlauf', async ({ page }) => {
+test('Geschäftsführer oder Abteilung mit Lohn-Recht sieht Lohnabrechnungen und den Stundenlohn-Verlauf', async ({ page }) => {
     await stubbe(page, false, true);
     await oeffneMax(page);
     const leiste = page.getByTestId('mitarbeiter-reiterleiste');
-    await expect(leiste.getByRole('button')).toHaveText(['Dokumente', 'Notizen', 'Lohnabrechnungen']);
+    await expect(leiste.getByRole('button')).toHaveText(['Dokumente', 'Notizen', 'Lohnabrechnungen', 'Stundenlohn-Verlauf']);
     await leiste.getByRole('button', { name: 'Lohnabrechnungen' }).click();
     await expect(page.getByText(/Brutto: 3\.000,00\s€/)).toBeVisible();
 });

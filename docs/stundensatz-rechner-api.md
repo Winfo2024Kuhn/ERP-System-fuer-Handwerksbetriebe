@@ -44,6 +44,14 @@ fehlt, 400 = Eingabe ungültig.
    Betrag eintragen kann. `abschreibungFehlt = true`, wenn die Quelle BWA ist und die Zeile weder
    automatisch (inkl. Vorjahr) noch als eigenen Betrag mehr als 0 € hat (ein eigener Betrag 0 lässt
    den Hinweis stehen).
+2d. **Feste Kosten (`FESTE_KOSTEN`):** Hat eine Kostengruppe im Jahr weder BWA-Wert (auch nicht aus dem
+   Vorjahr, Regel 2b) noch eigenen Betrag, gilt die Jahressumme der festen Kosten dieser Gruppe
+   (Summe der Monatsbeträge der 12 Monate des Jahres, gleichmäßig verteilt; siehe
+   `docs/erfolgsanalyse-finanzen-api.md`) mit `quelle = "FESTE_KOSTEN"`. Reihenfolge: eigener Betrag >
+   BWA > feste Kosten. Ohne zählende BWA (`gemeinkostenQuelle = "BELEGE"`) kommt jede Kostengruppe mit
+   festen Kosten über 0 als zusätzliche Zeile `BWA:<GRUPPE>` zu den Belegzeilen (feste Kosten haben keine
+   Eingangsrechnung, stecken also nicht schon in den Belegen). Umsetzung: `GemeinkostenZusammenstellung`
+   mit `FesteKostenJeMonat`.
 2c. **Lohnkosten im laufenden Jahr (`HOCHRECHNUNG`):** Gibt es für die Person im Jahr mindestens eine
    Lohnabrechnung (Brutto-Summe über 0), ist das Brutto = Summe Brutto × 12 / Anzahl verschiedener
    Monate mit Abrechnung (`quelle = "LOHNABRECHNUNG_HOCHGERECHNET"`, `lohnabrechnungenMonate`,
@@ -204,7 +212,7 @@ fehlt, 400 = Eingabe ungültig.
       "betragAutomatisch": 4200.00,      // aus BWA (schon hochgerechnet) bzw. Belegen
       "betragEigen": null,               // vom Nutzer überschrieben, sonst null
       "betrag": 4200.00,                 // betragEigen ?? betragAutomatisch
-      "quelle": "BWA",                   // BWA | BWA_VORJAHR | BELEGE | EIGEN
+      "quelle": "BWA",                   // BWA | BWA_VORJAHR | BELEGE | EIGEN | FESTE_KOSTEN
       "gestreckt": false,                // nur bei Belegen: Betrag über mehrere Jahre verteilt
       "fehltVermutlich": false           // true, wenn betragAutomatisch = 0 und kein betragEigen
     }

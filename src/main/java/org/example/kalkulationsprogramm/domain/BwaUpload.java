@@ -85,6 +85,14 @@ public class BwaUpload {
     @OneToMany(mappedBy = "bwaUpload", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<BwaPosition> positionen = new ArrayList<>();
 
+    /**
+     * „Ergebnis vor Steuern“ seit Jahresbeginn aus einer {@link BwaDokumentArt#AUSWERTUNG}
+     * (gelesen von {@code service.bwa.BwaErgebnisLeser}); {@code null} = nicht sicher lesbar
+     * oder keine Auswertung. Nur zum Vergleich in der Erfolgsanalyse.
+     */
+    @Column(name = "ergebnis_vor_steuern_kumuliert", precision = 14, scale = 2)
+    private java.math.BigDecimal ergebnisVorSteuernKumuliert;
+
     /** Zählt diese BWA für den Stundensatz-Rechner (sofern sie Zeilen hat)? */
     public boolean zaehltFuerStundensatz() {
         return dokumentArt == BwaDokumentArt.SUMMEN_SALDEN;

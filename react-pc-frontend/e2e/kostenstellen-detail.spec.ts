@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
-import { PIXEL_PNG } from './hilfen/api';
+import { PIXEL_PNG, stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
@@ -102,6 +102,7 @@ test('Kostenstellen: von der Übersicht zur Detailseite, Monat wählen, suchen, 
             buchung(814, { schluessel: 'BELEG_DIREKT-77', quelle: 'BELEG_DIREKT', lieferantId: null, lieferantName: null, nummer: null, beschreibung: 'Waschanlage', belegId: 77, dokumentId: null, dateiUrl: null, dateiName: null, mimeType: null, prozent: null }),
         ],
     });
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/kostenstellen?jahr=2025');
 
     // Übersicht: Karte mit Anteil und Trend als Text, ganze Karte ist ein Link
@@ -180,11 +181,13 @@ test('Kostenstellen: lange Namen, 500 Buchungen, Millionenbeträge und Gutschrif
     });
 
     // Übersicht mit langem Namen, Millionenbetrag und Gutschrift-Kostenstelle
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/kostenstellen?jahr=2025');
     await expect(page.getByRole('link', { name: LANGER_NAME })).toBeVisible();
     await expect(page.getByText('−350,50 €').or(page.getByText('-350,50 €')).first()).toBeVisible();
     await designPruefung(page, testInfo, 'kostenstellen-uebersicht-worstcase', { ganzeSeite: true });
 
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/kostenstellen/12?jahr=2025');
     await expect(page.getByRole('heading', { level: 1, name: LANGER_NAME })).toBeVisible();
     await expect(page.getByText('500 Buchungen · 1.234.567,89 €')).toBeVisible();
@@ -214,6 +217,7 @@ test('Kostenstellen: lange Namen, 500 Buchungen, Millionenbeträge und Gutschrif
 test('Kostenstellen: keine Buchungen, „Alle Jahre“ und gelöschte Adresse', async ({ page }, testInfo) => {
     const stand: Stand = { buchungen: [], lieferanten: [] };
     await stubApi(page, stand);
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/kostenstellen/12?jahr=2025');
 
     await expect(page.getByText('Keine Buchungen in 2025.')).toBeVisible();
@@ -230,6 +234,7 @@ test('Kostenstellen: keine Buchungen, „Alle Jahre“ und gelöschte Adresse', 
 
     // Kostenstelle gibt es nicht mehr: eigener Zustand mit Weg zurück
     stand.fehlt = true;
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/kostenstellen/12?jahr=2025&monat=3');
     await expect(page.getByText('Diese Kostenstelle gibt es nicht mehr.')).toBeVisible();
     await designPruefung(page, testInfo, 'kostenstelle-detail-fehlt');

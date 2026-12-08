@@ -1,5 +1,5 @@
 import { test, expect } from './hilfen/test';
-import { listenSeite } from './hilfen/api';
+import { listenSeite, stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 import type { Page, Route } from '@playwright/test';
 
@@ -51,6 +51,7 @@ async function stub(page: Page, writes: Record<string, unknown>[]) {
 test('Kassen-Einstellungen: Person fürs Ehegattengehalt wählen, Betrag kommt vom Mitarbeiter, Auszahlung mit Lohnquittung', async ({ page }, info) => {
     const writes: Record<string, unknown>[] = [];
     const stand = await stub(page, writes);
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/belege-kasse');
     await page.getByRole('tab', { name: 'Kassenbuch', exact: true }).click();
     await page.getByTitle('Mindestbestand & Automatik einstellen').click();

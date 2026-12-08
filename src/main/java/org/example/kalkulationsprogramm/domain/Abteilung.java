@@ -71,6 +71,25 @@ public class Abteilung {
     private Boolean darfZeiterfassungSehen = false;
 
     /**
+     * Mitarbeiter dieser Abteilung sehen am PC den ganzen Reiter „Finanzen & Controlling“
+     * (Offene Posten, Rechnungen, Belege & Kasse, Mietabrechnung, Erfolgsanalyse, Kostenstellen,
+     * feste Kosten). Administratoren und die Geschäftsführung sehen ihn immer. Das Backend sperrt
+     * die Daten ohne dieses Recht ({@code config.FinanzenZugriffInterceptor}). Standard: aus.
+     */
+    @Column(nullable = false)
+    private Boolean darfFinanzenSehen = false;
+
+    /**
+     * Mitarbeiter dieser Abteilung sehen und ändern Löhne wie Admins und die Geschäftsführung
+     * (Lohnabrechnungen, Lohnfelder und Stundenlohn-Verlauf der Mitarbeiter, Lohnkosten der
+     * Erfolgsanalyse) – Prüfung nur über {@code service.lohn.LohnZugriff}. Lohn-Stammdaten der Firma und
+     * BG-Bescheide bleiben Admin-Sache.
+     * Standard: aus (Datenschutz) – der Inhaber hakt gezielt an.
+     */
+    @Column(nullable = false)
+    private Boolean darfLohnSehen = false;
+
+    /**
      * Mitarbeiter dieser Abteilung dürfen die Aufschläge auf den Einkaufspreis einstellen (allgemein und je Kategorie).
      * Administratoren dürfen es immer.
      */

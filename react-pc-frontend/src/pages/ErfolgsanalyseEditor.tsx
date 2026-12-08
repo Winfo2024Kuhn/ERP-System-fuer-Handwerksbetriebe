@@ -28,13 +28,13 @@ import { Select } from '../components/ui/select-custom';
 import { PageLayout } from '../components/layout/PageLayout';
 import { LieferantenDetailsModal } from '../components/LieferantenDetailsModal';
 import { useToast } from '../components/ui/toast';
-import { ErfolgsKennzahlen } from '../features/erfolgsanalyse/ErfolgsKennzahlen';
+import { ErfolgsUebersicht } from '../features/erfolgsanalyse/ErfolgsUebersicht';
 import { FehlendeLohnabrechnungen } from '../features/erfolgsanalyse/FehlendeLohnabrechnungen';
 import { TopKundenTabelle } from '../features/erfolgsanalyse/TopKundenTabelle';
-import { berechneErfolg } from '../features/erfolgsanalyse/erfolgsRechnung';
+import { letzterGezaehlterMonat } from '../features/erfolgsanalyse/erfolgsRechnung';
 import { MONATSNAMEN } from '../lib/datum';
 import { baueVerlaufDaten } from '../features/erfolgsanalyse/verlaufDiagramm';
-import type { FehlendeLohnabrechnung, MonatsumsatzDto, TopKundeDto } from '../features/erfolgsanalyse/erfolgsanalyseTypen';
+import type { BwaAbgleich, FehlendeLohnabrechnung, MonatsumsatzDto, OffeneKundenrechnungen, TopKundeDto } from '../features/erfolgsanalyse/erfolgsanalyseTypen';
 import {
     Chart as ChartJS,
     CategoryScale,
@@ -117,6 +117,8 @@ interface UmsatzStatistiken {
     /** `null`: der Benutzer darf keine Löhne sehen. */
     fehlendeLohnabrechnungen?: FehlendeLohnabrechnung[] | null;
     keineLohnabrechnungenImJahr?: boolean | null;
+    offeneKundenrechnungen?: OffeneKundenrechnungen | null;
+    bwaAbgleich?: BwaAbgleich | null;
 }
 
 interface WebsiteAnalyticsSnapshotDto {
@@ -451,12 +453,6 @@ export default function ErfolgsanalyseEditor() {
         void loadData();
     }, [loadData]);
 
-    // Kennzahlen aus echtem Geld (Einnahmen − Eingangsrechnungen − gezahlte Löhne)
-    const erfolg = useMemo(
-        () => (statistiken?.monatsUmsaetze ? berechneErfolg(statistiken.monatsUmsaetze, monat ? Number(monat) : null) : null),
-        [statistiken, monat],
-    );
-
     // Kategorien Chart Data
     const kategorieChartData = useMemo(() => {
         if (!statistiken?.kategorien || statistiken.kategorien.length === 0) return null;
@@ -518,8 +514,8 @@ export default function ErfolgsanalyseEditor() {
 
     // Monatlicher Verlauf: Umsatz, Gewinn (nur mit sichtbaren Löhnen) und Einkauf
     const verlaufChartData = useMemo(
-        () => baueVerlaufDaten(statistiken?.monatsUmsaetze ?? []),
-        [statistiken],
+        () => baueVerlaufDaten(statistiken?.monatsUmsaetze ?? [], letzterGezaehlterMonat(jahr)),
+        [statistiken, jahr],
     );
 
     // Ort Heatmap Chart Data
@@ -782,7 +778,15 @@ export default function ErfolgsanalyseEditor() {
                 </div>
             </Card>
 
-            <ErfolgsKennzahlen erfolg={erfolg} laedt={loading} />
+            <ErfolgsUebersicht
+                monate={statistiken?.monatsUmsaetze ?? null}
+                jahr={jahr}
+                monat={monat ? Number(monat) : null}
+                laedt={loading}
+                offene={statistiken?.offeneKundenrechnungen}
+                bwaAbgleich={statistiken?.bwaAbgleich}
+                onNeuLaden={() => void loadData()}
+            />
 
             {!loading && statistiken && (
                 <FehlendeLohnabrechnungen

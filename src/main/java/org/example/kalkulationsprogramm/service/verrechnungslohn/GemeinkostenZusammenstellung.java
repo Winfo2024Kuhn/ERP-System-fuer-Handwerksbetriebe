@@ -1,5 +1,7 @@
 package org.example.kalkulationsprogramm.service.verrechnungslohn;
 
+import org.example.kalkulationsprogramm.service.festekosten.FesteKostenJeMonat;
+
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.BwaKostengruppe;
 import org.example.kalkulationsprogramm.dto.Verrechnungslohn.VerrechnungslohnErgebnisDto;
@@ -27,6 +29,12 @@ import java.util.Optional;
  * vollen Vorjahres-BWA ({@link BwaGemeinkostenQuelle#abschreibungAusJahresabschluss(int)}, Quelle
  * {@code BWA_VORJAHR}). Bleibt die Zeile ohne Betrag über 0 € (auch ohne eigenen), meldet
  * {@code abschreibungFehlt} das.</p>
+ *
+ * <p><b>Feste Kosten (Fachregel 9):</b> Hat eine Kostengruppe weder BWA-Wert noch eigenen Betrag, gilt die
+ * Jahressumme der festen Kosten dieser Gruppe ({@link FesteKostenJeMonat}, Quelle {@code FESTE_KOSTEN}).
+ * Reihenfolge: eigener Betrag &gt; BWA &gt; feste Kosten. Ohne BWA kommen Gruppen mit festen Kosten als
+ * eigene Zeile {@code BWA:GRUPPE} zu den Belegzeilen dazu (feste Kosten haben keine Eingangsrechnung,
+ * stehen also nicht schon in den Belegen).</p>
  */
 @Component
 @RequiredArgsConstructor
@@ -36,12 +44,14 @@ public class GemeinkostenZusammenstellung {
 
     private final BwaGemeinkostenQuelle bwaQuelle;
     private final VerrechnungslohnGemeinkostenBlock belegBlock;
+    private final FesteKostenJeMonat festeKosten;
 
     /** Füllt Quelle, BWA-Stand, Zeilen, Vergleichssumme und {@code gemeinkostenGesamt}. */
     public void fuelle(VerrechnungslohnErgebnisDto dto, int jahr, Map<String, BigDecimal> eigeneBetraege) {
         VerrechnungslohnGemeinkostenBlock.Ergebnis belege = belegBlock.berechne(jahr);
         dto.setBelegeVergleichSumme(belege.summe().setScale(2, RoundingMode.HALF_UP));
         Optional<BwaJahreswert> bwa = bwaQuelle.fuerJahr(jahr);
+        Map<BwaKostengruppe, BigDecimal> fest = festeKosten.jahressummeJeGruppe(jahr);
         if (bwa.isPresent()) {
             dto.setGemeinkostenQuelle(GemeinkostenQuelle.BWA);
             dto.setBwaStand(stand(bwa.get(), jahr));
@@ -55,6 +65,10 @@ public class GemeinkostenZusammenstellung {
                         quelle = ZeilenQuelle.BWA_VORJAHR;
                     }
                 }
+                if (automatisch.signum() == 0 && positiv(fest.get(gruppe))) {
+                    automatisch = fest.get(gruppe);
+                    quelle = ZeilenQuelle.FESTE_KOSTEN;
+                }
                 GemeinkostenZeile zeile = zeile(SCHLUESSEL_BWA + gruppe.name(), gruppe.anzeigename(), automatisch,
                         false, quelle, eigeneBetraege);
                 dto.getGemeinkostenZeilen().add(zeile);
@@ -67,6 +81,12 @@ public class GemeinkostenZusammenstellung {
             for (VerrechnungslohnGemeinkostenBlock.Posten p : belege.posten()) {
                 dto.getGemeinkostenZeilen().add(zeile("KS:" + p.kostenstelleId(), p.bezeichnung(), p.betrag(),
                         p.gestreckt(), ZeilenQuelle.BELEGE, eigeneBetraege));
+            }
+            for (BwaKostengruppe gruppe : BwaKostengruppe.values()) {
+                if (positiv(fest.get(gruppe))) {
+                    dto.getGemeinkostenZeilen().add(zeile(SCHLUESSEL_BWA + gruppe.name(), gruppe.anzeigename(),
+                            fest.get(gruppe), false, ZeilenQuelle.FESTE_KOSTEN, eigeneBetraege));
+                }
             }
         }
         dto.setGemeinkostenGesamt(dto.getGemeinkostenZeilen().stream().map(GemeinkostenZeile::getBetrag)

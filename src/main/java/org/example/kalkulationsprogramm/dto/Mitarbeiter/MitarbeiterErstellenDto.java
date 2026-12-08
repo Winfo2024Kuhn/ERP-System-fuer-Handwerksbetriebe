@@ -41,4 +41,9 @@ public class MitarbeiterErstellenDto {
     private Boolean keineVerkaufbarenStunden;
     /** Nur beim Geschäftsführer, 0–80, leer = nicht angegeben; bei allen anderen wird leer gespeichert. */
     private BigDecimal produktiveStundenProWoche;
+    /**
+     * {@code true}, wenn das Formular die Lohnfelder wirklich mitschickt. Fehlt es oder ist es
+     * {@code false}, bleiben die Lohnfelder beim Speichern unverändert (z. B. Recht noch nicht geladen).
+     */
+    private Boolean mitLohnfeldern;
 }

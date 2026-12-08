@@ -71,11 +71,21 @@ public class MitarbeiterService {
     }
 
     /**
-     * @param mitLohn {@code true} nur für Admins: überträgt die Lohnfelder ({@link MitarbeiterLohnfelder});
-     *                sonst bleiben sie unverändert (bei Neuanlage leer bzw. Standard)
+     * Was der Aufrufer beim Speichern ändern darf.
+     *
+     * @param admin Geschäftsführer-Haken und Abteilungen (darüber hängen Lohn-, Finanzen- und
+     *              Zeiterfassungs-Rechte) ändert nur ein Admin; sonst bleiben sie unverändert, bei
+     *              Neuanlage leer
+     * @param lohn  Lohnrecht ({@code LohnZugriff}): überträgt die Lohnbeträge ({@link MitarbeiterLohnfelder}),
+     *              wenn das Formular sie trägt ({@code mitLohnfeldern})
      */
+    public record Rechte(boolean admin, boolean lohn) {
+        public static final Rechte ADMIN = new Rechte(true, true);
+        public static final Rechte KEINE = new Rechte(false, false);
+    }
+
     @Transactional
-    public MitarbeiterDto save(Long id, MitarbeiterErstellenDto dto, boolean mitLohn) {
+    public MitarbeiterDto save(Long id, MitarbeiterErstellenDto dto, Rechte rechte) {
         Mitarbeiter entity;
         if (id != null) {
             entity = repository.findById(id).orElseThrow(() -> new RuntimeException("Mitarbeiter nicht gefunden"));
@@ -128,26 +138,32 @@ public class MitarbeiterService {
             entity.setKrankenkasse(null);
         }
         entity.setKinderlos(Boolean.TRUE.equals(dto.getKinderlos()));
-        // Lohnfelder nur mit Lohn-Recht (Admin); erst nach der Beschaeftigungsart, die Minijob-Grenze
+        // Lohnfelder nur mit Lohn-Recht (LohnZugriff); erst nach der Beschaeftigungsart, die Minijob-Grenze
         // haengt davon ab.
-        if (mitLohn) {
-            MitarbeiterLohnfelder.uebernehme(dto, entity);
+        // Ohne mitLohnfeldern (Formular ohne Lohnfelder) bleiben sie unverändert statt null.
+        if (rechte.lohn() && Boolean.TRUE.equals(dto.getMitLohnfeldern())) {
+            MitarbeiterLohnfelder.uebernehme(dto, entity, rechte.admin());
         }
 
-        // Abteilungen zuweisen (N:M)
-        if (dto.getAbteilungIds() != null && !dto.getAbteilungIds().isEmpty()) {
-            Set<Abteilung> abteilungen = new HashSet<>();
-            for (Long abteilungId : dto.getAbteilungIds()) {
-                Abteilung abteilung = abteilungRepository.findById(abteilungId)
-                        .orElseThrow(() -> new RuntimeException("Abteilung nicht gefunden: " + abteilungId));
-                abteilungen.add(abteilung);
-            }
-            entity.setAbteilungen(abteilungen);
-        } else {
-            entity.getAbteilungen().clear();
+        // Abteilungen zuweisen (N:M) – nur Admins, sonst könnte sich jemand Rechte einer Abteilung geben.
+        if (rechte.admin()) {
+            uebernehmeAbteilungen(dto, entity);
         }
 
         return mapToDto(repository.save(entity));
+    }
+
+    private void uebernehmeAbteilungen(MitarbeiterErstellenDto dto, Mitarbeiter entity) {
+        if (dto.getAbteilungIds() == null || dto.getAbteilungIds().isEmpty()) {
+            entity.getAbteilungen().clear();
+            return;
+        }
+        Set<Abteilung> abteilungen = new HashSet<>();
+        for (Long abteilungId : dto.getAbteilungIds()) {
+            abteilungen.add(abteilungRepository.findById(abteilungId)
+                    .orElseThrow(() -> new RuntimeException("Abteilung nicht gefunden: " + abteilungId)));
+        }
+        entity.setAbteilungen(abteilungen);
     }
 
     @Transactional

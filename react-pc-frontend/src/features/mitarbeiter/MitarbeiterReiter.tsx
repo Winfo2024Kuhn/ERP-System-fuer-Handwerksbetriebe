@@ -7,20 +7,19 @@ import type { Mitarbeiter, MitarbeiterReiterId } from './mitarbeiterTypen';
 import type { MitarbeiterDokumenteDaten, MitarbeiterNotizenDaten } from './useMitarbeiterAkte';
 import type { LohnabrechnungenDaten } from './useLohnabrechnungen';
 
-// Lohndaten: Lohnabrechnungen sehen Admins und Geschäftsführer (`darfLohnSehen`),
-// den Stundenlohn-Verlauf nur Admins. Der Server antwortet anderen mit 403.
-type Recht = 'alle' | 'lohn' | 'admin';
+// Lohndaten (Lohnabrechnungen, Stundenlohn-Verlauf) nur mit Lohn-Recht (`darfLohnSehen`).
+// Der Server antwortet anderen mit 403.
+type Recht = 'alle' | 'lohn';
 const REITER: { id: MitarbeiterReiterId; titel: string; Symbol: LucideIcon; recht: Recht }[] = [
     { id: 'dokumente', titel: 'Dokumente', Symbol: FileText, recht: 'alle' },
     { id: 'notizen', titel: 'Notizen', Symbol: StickyNote, recht: 'alle' },
     { id: 'lohnabrechnungen', titel: 'Lohnabrechnungen', Symbol: Receipt, recht: 'lohn' },
-    { id: 'stundenlohn', titel: 'Stundenlohn-Verlauf', Symbol: Euro, recht: 'admin' },
+    { id: 'stundenlohn', titel: 'Stundenlohn-Verlauf', Symbol: Euro, recht: 'lohn' },
 ];
 
 interface Props {
     mitarbeiter: Mitarbeiter;
-    isAdmin: boolean;
-    /** Admin oder Geschäftsführer (`GET /api/lohnabrechnungen/berechtigung`). */
+    /** Admin, Geschäftsführer oder Abteilung mit „Darf Löhne & Lohnabrechnungen sehen“ (`GET /api/lohnabrechnungen/berechtigung`). */
     darfLohnSehen: boolean;
     aktiv: MitarbeiterReiterId;
     onAktiv: (reiter: MitarbeiterReiterId) => void;
@@ -32,8 +31,8 @@ interface Props {
 }
 
 /** Reiterleiste und Inhalt der Mitarbeiter-Detailansicht. */
-export function MitarbeiterReiter({ mitarbeiter, isAdmin, darfLohnSehen, aktiv, onAktiv, dokumente, notizen, lohnabrechnungen, onStundenlohnGeaendert }: Props) {
-    const erlaubt = (recht: Recht) => recht === 'alle' || (recht === 'lohn' ? darfLohnSehen : isAdmin);
+export function MitarbeiterReiter({ mitarbeiter, darfLohnSehen, aktiv, onAktiv, dokumente, notizen, lohnabrechnungen, onStundenlohnGeaendert }: Props) {
+    const erlaubt = (recht: Recht) => recht === 'alle' || darfLohnSehen;
     return (
         <>
             {/*
@@ -67,7 +66,7 @@ export function MitarbeiterReiter({ mitarbeiter, isAdmin, darfLohnSehen, aktiv, 
             {aktiv === 'lohnabrechnungen' && darfLohnSehen && (
                 <LohnabrechnungenReiter daten={lohnabrechnungen} mitarbeiter={{ id: mitarbeiter.id, name: `${mitarbeiter.vorname} ${mitarbeiter.nachname}`.trim() }} />
             )}
-            {aktiv === 'stundenlohn' && isAdmin && (
+            {aktiv === 'stundenlohn' && darfLohnSehen && (
                 <StundenlohnHistorieList mitarbeiterId={mitarbeiter.id} onChange={onStundenlohnGeaendert} />
             )}
         </>

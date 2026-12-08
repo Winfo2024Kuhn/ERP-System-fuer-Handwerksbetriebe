@@ -17,7 +17,8 @@ import java.util.Optional;
 
 /**
  * Liest BWAs aus der Zeit vor dem lokalen Lesen einmal nach – <b>nur lokal, nie per KI</b>
- * (Altbestand nach Migration V451: {@code lese_quelle IS NULL} und noch kein Leseversuch).
+ * (Altbestand nach Migration V451: {@code lese_quelle IS NULL} und noch kein Leseversuch; nach V462
+ * zusätzlich Auswertungen, um das „Ergebnis vor Steuern“ nachzutragen).
  *
  * <p>Läuft kurz nach dem Start im Hintergrund in kleinen Blöcken, jede BWA in eigener Transaktion.
  * Idempotent: Jede angefasste BWA bekommt ein {@code analyseDatum} und wird danach nie wieder

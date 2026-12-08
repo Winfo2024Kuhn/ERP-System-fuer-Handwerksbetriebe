@@ -1,11 +1,12 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './hilfen/test';
-import { stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
+import { stubbeZeiterfassungSichtbarkeit, stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 import { inhalt } from './hilfen/seite';
 
 /**
- * Erfolgsanalyse rechnet nur mit echtem Geld: Einnahmen − Eingangsrechnungen − gezahlte Löhne.
+ * Erfolgsanalyse rechnet nur mit echtem Geld: Einnahmen − Eingangsrechnungen − gezahlte Löhne − feste Kosten.
+ * Die Uhr steht auf November 2026, damit die Monate bis heute fest sind.
  * Kein Backend, alle /api-Aufrufe gestubbt, nur Dummy-Daten.
  */
 
@@ -51,6 +52,7 @@ async function stubbeErfolgsanalyse(page: Page, start: Stand) {
         const pfad = url.pathname;
         const methode = anfrage.method();
         if (pfad === '/api/website-analytics/latest') return route.fulfill({ status: 204, body: '' });
+        if (pfad === '/api/feste-kosten') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"eintraege":[],"gesamt":0}' });
         if (pfad === '/api/lohnabrechnungen' && methode === 'POST') {
             const daten = anfrage.postData() ?? '';
             const monat = Number(formularWert(daten, 'monat'));
@@ -86,6 +88,7 @@ async function stubbeErfolgsanalyse(page: Page, start: Stand) {
                 kategorien: [],
                 monatsUmsaetze: stand.monate.map(m => ({
                     ...m, letztesJahr: 8_000, lieferantenkostenVorjahr: 500, lohnkostenVorjahr: m.lohnkosten,
+                    festeKosten: 0, festeKostenVorjahr: 0,
                 })),
                 konversion: { jahr: 2026, anfragenGesamt: 0, anfragenZuProjekt: 0, conversionRate: 0 },
                 ortHeatmap: [],
@@ -95,11 +98,14 @@ async function stubbeErfolgsanalyse(page: Page, start: Stand) {
                 ],
                 fehlendeLohnabrechnungen: stand.fehlend,
                 keineLohnabrechnungenImJahr: stand.keineImJahr ?? (stand.fehlend === null ? null : false),
+                offeneKundenrechnungen: { anzahl: 2, summeBrutto: 5_950 },
+                bwaAbgleich: null,
             };
         }
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     });
     await stubbeZeiterfassungSichtbarkeit(page);
+    await page.clock.setFixedTime(new Date('2026-11-15T10:00:00'));
     return gesendet;
 }
 
@@ -108,6 +114,7 @@ const lohnHinweis = (page: Page) => inhalt(page).getByRole('region', { name: /Lo
 
 test('Erfolgsanalyse als Admin: Gewinn aus echtem Geld, Hinweis auf fehlende Lohnabrechnung, Nachkalkulation getrennt', async ({ page }, info) => {
     await stubbeErfolgsanalyse(page, { admin: true, monate: ADMIN_MONATE, fehlend: FEHLEND });
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/analyse');
 
     await expect(karte(page, 'Gewinn')).toHaveText(/25\.000,00\s€/);
@@ -116,6 +123,9 @@ test('Erfolgsanalyse als Admin: Gewinn aus echtem Geld, Hinweis auf fehlende Loh
     await expect(karte(page, 'Einkauf')).toHaveText(/10\.000,00\s€.*Bezahlte Eingangsrechnungen/);
     await expect(karte(page, 'Löhne')).toHaveText(/10\.000,00\s€/);
     await expect(karte(page, 'Ausgaben')).toHaveText(/20\.000,00\s€/);
+    const stand = inhalt(page).getByRole('region', { name: 'So stehen Sie gerade' });
+    await expect(stand.getByRole('row', { name: /Bleibt übrig/ })).toContainText(/25\.000,00\s€/);
+    await expect(stand).toContainText(/Kommt noch rein: 5\.950,00\s€ aus 2 offenen Kundenrechnungen/);
     await expect(lohnHinweis(page)).toContainText('Es fehlen 3 Lohnabrechnungen. Der Gewinn ist dadurch zu hoch.');
     await expect(lohnHinweis(page).getByRole('listitem')).toHaveText([
         /April 2026 · Max Mustermann/, /Mai 2026 · Max Mustermann/, /Mai 2026 · Erika Mustermann/,
@@ -155,11 +165,12 @@ test('Erfolgsanalyse ohne Lohnzahlen: neutraler Hinweis statt Gewinn, keine Gewi
         fehlend: null,
         keineImJahr: null,
     });
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/analyse');
 
     await expect(karte(page, 'Einkauf')).toHaveText(/10\.000,00\s€/);
     for (const name of ['Gewinn', 'Löhne', 'Ausgaben']) {
-        await expect(karte(page, name)).toContainText('Nur für Admins und Geschäftsführer sichtbar');
+        await expect(karte(page, name)).toContainText('Nur mit Recht auf Löhne sichtbar');
         await expect(karte(page, name)).not.toContainText('€');
     }
     await expect(lohnHinweis(page)).toHaveCount(0);
@@ -172,6 +183,7 @@ test('Erfolgsanalyse ohne Lohnzahlen: neutraler Hinweis statt Gewinn, keine Gewi
 
 test('Fehlende Lohnabrechnung nachtragen: Liste wird kürzer, Löhne steigen, Gewinn sinkt', async ({ page }, info) => {
     const gesendet = await stubbeErfolgsanalyse(page, { admin: true, monate: ADMIN_MONATE, fehlend: FEHLEND });
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/analyse');
     await expect(karte(page, 'Löhne')).toHaveText(/10\.000,00\s€/);
 
@@ -200,6 +212,7 @@ test('Viele fehlende Abrechnungen, langer Name: aufklappen, „Kein Lohn“ und 
         mitarbeiterId: i + 1, mitarbeiterName: i === 0 ? langerName : `Max Mustermann ${i + 1}`, jahr: 2026, monat: 1 + Math.floor(i / 4),
     }));
     const gesendet = await stubbeErfolgsanalyse(page, { admin: true, monate: ADMIN_MONATE, fehlend: viele });
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/analyse');
 
     await expect(lohnHinweis(page)).toContainText('Es fehlen 40 Lohnabrechnungen.');
@@ -227,6 +240,7 @@ test('Viele fehlende Abrechnungen, langer Name: aufklappen, „Kein Lohn“ und 
 
 test('Jahr ganz ohne Lohnabrechnungen: Hinweis und freies Nachtragen', async ({ page }, info) => {
     await stubbeErfolgsanalyse(page, { admin: true, monate: ADMIN_MONATE, fehlend: [], keineImJahr: true });
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/analyse');
 
     await expect(lohnHinweis(page)).toContainText('sind keine Lohnabrechnungen hinterlegt. Die Löhne fehlen in den Ausgaben, der Gewinn ist dadurch zu hoch.');

@@ -1,0 +1,42 @@
+# Erfolgsanalyse
+
+Unter **Finanzen & Controlling → Erfolgsanalyse** steht, wie der Betrieb gerade dasteht. Gerechnet wird nur mit echtem Geld: bezahlte Kundenrechnungen (netto) minus bezahlte Eingangsrechnungen, gezahlte Löhne und feste Kosten. Stunden mal Stundensatz zählen hier nicht, das bleibt Sache der Nachkalkulation je Projekt.
+
+Oben „Geschäftsjahr“ und „Monat“ wählen und „Filtern“. Ohne Monat gilt das ganze Jahr. Im laufenden Jahr zählen nur die Monate bis heute, damit feste Kosten künftiger Monate den Gewinn nicht schon jetzt drücken.
+
+## Kennzahlen
+
+Oben stehen Gewinn, Brutto, Netto und MwSt, darunter die Ausgaben einzeln (Einkauf, Löhne, Feste Kosten) und zusammen. Das „i“ an Gewinn, Löhnen und festen Kosten erklärt, woher die Zahl kommt.
+
+- **Löhne** sieht nur, wer Löhne sehen darf (Admin, Geschäftsführer oder Abteilung mit „Darf Löhne & Lohnabrechnungen sehen“). Alle anderen sehen „Nur mit Recht auf Löhne sichtbar“; Gewinn und Ausgaben fehlen dann ebenfalls.
+- Fehlen Lohnabrechnungen, steht darunter eine Liste zum Nachtragen (siehe [Mitarbeiter & Lohn](mitarbeiter-lohn.md)).
+
+## Feste Kosten ohne Rechnung
+
+Miete, Versicherungen, Kfz-Steuer, Bankgebühren und Ähnliches gehen oft vom Konto ab, ohne dass eine Rechnung ins Programm kommt. Damit der Gewinn trotzdem stimmt, trägt man sie einmal ein:
+
+1. Auf die Karte **Feste Kosten** klicken (oder, solange noch nichts eingetragen ist, im gelben Hinweis „Feste Kosten fehlen noch. Der Gewinn ist dadurch zu hoch.“ auf „Jetzt eintragen“). Es öffnet sich „Was zahlen Sie regelmäßig ohne Rechnung?“.
+2. Einen Schnellknopf wählen (Miete, Versicherungen, Kfz-Steuer …) oder „Eigene …“. Es erscheint eine neue Zeile.
+3. „Wofür“, „Betrag“, „Wie oft“ (jeden Monat, alle 3 Monate, einmal im Jahr), „Ab“ und bei Bedarf „Bis“ ausfüllen. Ohne Ende steht „läuft weiter“.
+4. „Speichern“ in der Zeile. Gespeicherte Zeilen zeigen „Gespeichert“; ändert man etwas, erscheint „Speichern“ wieder.
+
+Beträge alle 3 Monate oder einmal im Jahr verteilt das Programm gleichmäßig auf die Monate. Unten im Fenster steht „Zusammen: ca. … im Monat“. Löschen geht über den Papierkorb, mit Rückfrage. Schließt man das Fenster mit ungespeicherten Zeilen, fragt das Programm nach.
+
+**Strom, Tanken oder Telefon** nicht eintragen, wenn die Rechnung dafür schon im Programm ist. Sonst zählen sie doppelt.
+
+### Vorschläge vom Steuerberater
+
+Liegt eine Summen- und Saldenliste des Steuerberaters im Programm, stehen im Fenster unter „Vorschläge von Ihrem Steuerberater“ die Konten daraus, zum Beispiel „bis November: 5.500,00 € → ca. 500,00 € im Monat“. „Übernehmen“ legt den Betrag als monatliche Kosten ab Januar an. Bei Konten, die meist als Rechnung kommen, steht „Kommt meist als Rechnung. Nur übernehmen, wenn keine Rechnung im Programm ist.“ Übernommene Konten verschwinden aus den Vorschlägen.
+
+Die festen Kosten zählen auch im [Stundensatz-Rechner](stundensatz-rechner.md): Hat eine Kostengruppe weder einen Wert aus der BWA noch einen eigenen, nimmt er die festen Kosten des Jahres („aus Ihren festen Kosten“).
+
+## So stehen Sie gerade
+
+Die Karte unter den Kennzahlen zeigt wie ein Kontoauszug, was reinkam, was abging und was übrig bleibt: links der gewählte Monat (ohne Wahl der aktuelle), rechts das Jahr bis heute. Darunter:
+
+- **Kommt noch rein:** Summe der offenen Kundenrechnungen, egal aus welchem Jahr.
+- **Zum Vergleich: Ihr Steuerberater:** das Ergebnis aus seiner neuesten Auswertung des Jahres und daneben, was das Programm für dieselben Monate rechnet (zum Beispiel „bis November“). Ohne Recht auf Löhne steht nur der Wert des Steuerberaters da.
+
+## Wer sieht die Erfolgsanalyse?
+
+Der ganze Bereich „Finanzen & Controlling“ ist nur mit dem Abteilungsrecht „Darf „Finanzen & Controlling“ sehen“ sichtbar (Admins und der Geschäftsführer immer), siehe [Einstellungen](einstellungen.md#rechte-pro-abteilung).

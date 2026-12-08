@@ -60,7 +60,7 @@ import org.example.kalkulationsprogramm.service.DokumentFreigabeService;
 import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentKette;
 import org.example.kalkulationsprogramm.service.PdfAiExtractorService;
-import org.example.kalkulationsprogramm.service.lohn.LohnZugriff;
+import org.example.kalkulationsprogramm.service.erfolgsanalyse.ErfolgsanalyseAbfrage;
 import org.example.kalkulationsprogramm.service.ProjektManagementService;
 import org.example.kalkulationsprogramm.service.ProjektListenPdfService;
 import org.example.kalkulationsprogramm.service.StuecklistePdfService;
@@ -122,7 +122,7 @@ public class ProjektController {
     private final ProjektRepository projektRepository;
     private final ZeitbuchungRepository zeitbuchungRepository;
     private final DokumentFreigabeService dokumentFreigabeService;
-    private final LohnZugriff lohnZugriff;
+    private final ErfolgsanalyseAbfrage erfolgsanalyseAbfrage;
 
     /**
      * Liefert pro angefragter Projekt-ID die jüngste relevante digitale Freigabe
@@ -848,18 +848,15 @@ public class ProjektController {
     }
 
     /**
-     * Zahlen der Erfolgsanalyse. Lohnkosten (tatsächlich gezahlte Löhne) und fehlende Lohnabrechnungen
-     * sind Lohndaten und kommen nur für Admins und die Geschäftsführung mit ({@link LohnZugriff});
-     * alle anderen bekommen {@code lohnkosten}, {@code fehlendeLohnabrechnungen} und
-     * {@code keineLohnabrechnungenImJahr} als {@code null}.
+     * Zahlen der Erfolgsanalyse. Welche Werte der Aufrufer bekommt (Lohnkosten nur mit Lohnrecht, feste
+     * Kosten, offene Kundenrechnungen und BWA-Abgleich nur mit Finanzen-Recht), entscheidet
+     * {@link ErfolgsanalyseAbfrage}; fehlende Rechte ergeben {@code null}-Felder.
      */
     @GetMapping("/umsatz/statistiken")
     public ResponseEntity<UmsatzStatistikDto> umsatzStatistiken(@RequestParam int jahr,
             @RequestParam(required = false) Integer monat,
             Authentication authentication) {
-        boolean mitLohn = lohnZugriff.darfLohnSehen(authentication);
-        UmsatzStatistikDto dto = dateiSpeicherService.holeUmsatzStatistiken(jahr, monat, mitLohn);
-        return ResponseEntity.ok(dto);
+        return ResponseEntity.ok(erfolgsanalyseAbfrage.statistiken(jahr, monat, authentication));
     }
 
     /**

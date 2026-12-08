@@ -2,9 +2,10 @@ import { useEffect } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { setzeTelefonBerechtigungZurueck } from '../features/telefon/useTelefonBerechtigung';
 import { setzeZeiterfassungSichtbarkeitZurueck } from '../features/zeiterfassung/useZeiterfassungSichtbarkeit';
+import { setzeFinanzenSichtbarkeitZurueck } from '../features/finanzen/useFinanzenSichtbarkeit';
 
 /**
- * Sorgt dafür, dass die geteilten Rechte (Telefon, Zeiterfassung im Menü) nach
+ * Sorgt dafür, dass die geteilten Rechte (Telefon, Zeiterfassung und Finanzen im Menü) nach
  * einem Benutzerwechsel neu geprüft werden. Sonst sähe nach Abmelden und
  * Anmelden als jemand anderes der neue Benutzer noch den Stand des vorigen.
  *
@@ -21,6 +22,7 @@ export function useBerechtigungenJeBenutzer(): void {
         if (zuletztGesehen !== undefined && zuletztGesehen !== benutzerId) {
             setzeTelefonBerechtigungZurueck();
             setzeZeiterfassungSichtbarkeitZurueck();
+            setzeFinanzenSichtbarkeitZurueck();
         }
         zuletztGesehen = benutzerId;
     }, [benutzerId]);

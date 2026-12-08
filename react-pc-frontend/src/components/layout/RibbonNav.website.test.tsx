@@ -6,6 +6,7 @@ import { ToastProvider } from '../ui/toast';
 import { RibbonNavigation } from './RibbonNav';
 import { antwort, stubbeFetch } from '../../features/telefon/telefonTestdaten';
 import { setzeTelefonBerechtigungZurueck } from '../../features/telefon/useTelefonBerechtigung';
+import { setzeFinanzenSichtbarkeitZurueck } from '../../features/finanzen/useFinanzenSichtbarkeit';
 
 function stubbe(admin: boolean) {
     return stubbeFetch(
@@ -13,6 +14,7 @@ function stubbe(admin: boolean) {
             ? antwort({ id: 1, displayName: 'Max Mustermann', username: 'max', active: true, roles: [], admin, requiresInitialSetup: false })
             : undefined),
         (url) => (url.pathname === '/api/telefon/berechtigung' ? antwort({ darfTelefonSehen: false }) : undefined),
+        (url) => (url.pathname === '/api/finanzen/sichtbarkeit' ? antwort({ darfFinanzenSehen: true }) : undefined),
         (url) => (url.pathname === '/api/notifications/summary' ? antwort({ totalCount: 0, categories: [], recentItems: [] }) : undefined),
     );
 }
@@ -26,7 +28,7 @@ function zeige() {
 }
 
 describe('Menüleiste – Website', () => {
-    beforeEach(() => setzeTelefonBerechtigungZurueck());
+    beforeEach(() => { setzeTelefonBerechtigungZurueck(); setzeFinanzenSichtbarkeitZurueck(); });
     afterEach(() => vi.unstubAllGlobals());
 
     it('zeigt Neuigkeiten für Admins unter Kommunikation', async () => {

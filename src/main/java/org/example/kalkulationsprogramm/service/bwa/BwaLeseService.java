@@ -38,7 +38,8 @@ import java.util.function.Function;
  * Gespeichert werden nur Konten mit {@link BwaKostengruppe} ({@link KontenrahmenZuordnung});
  * Lohn-, Privat-, Erlös- und Materialzeilen werden verworfen. Neu lesen ersetzt nur gelesene,
  * nicht von Hand geänderte Zeilen; ein Konto, das als Handzeile schon dasteht, kommt nicht doppelt.
- * Eine Auswertung (Vorjahresvergleich, Kurzbericht) zählt nicht und geht nie an die KI.
+ * Eine Auswertung (Vorjahresvergleich, Kurzbericht) zählt nicht und geht nie an die KI; aus ihr wird
+ * nur das „Ergebnis vor Steuern“ seit Jahresbeginn gelesen ({@link BwaErgebnisLeser}), sonst {@code null}.
  * Ins Log kommen nur ID und Zähler, keine Beträge und keine Kontenzeilen.
  */
 @Slf4j
@@ -78,13 +79,17 @@ public class BwaLeseService {
      */
     public Kopfdaten lies(BwaUpload bwa, byte[] pdf, boolean kiErlaubt) {
         bwa.setAnalyseDatum(LocalDateTime.now(uhr));
-        Ergebnis lokal = SummenSaldenTextLeser.lies(pdf == null ? "" : textAusPdf.apply(pdf));
+        String text = pdf == null ? "" : textAusPdf.apply(pdf);
+        Ergebnis lokal = SummenSaldenTextLeser.lies(text);
         if (bwa.getDokumentArt() == null || bwa.getDokumentArt() == BwaDokumentArt.UNBEKANNT) {
             bwa.setDokumentArt(lokal.dokumentArt() != BwaDokumentArt.UNBEKANNT
                     ? lokal.dokumentArt()
                     : SummenSaldenTextLeser.artAusDateiname(bwa.getOriginalDateiname()));
         }
         bwa.setKontenrahmen(lokal.kontenrahmen());
+        bwa.setErgebnisVorSteuernKumuliert(bwa.getDokumentArt() == BwaDokumentArt.AUSWERTUNG
+                ? BwaErgebnisLeser.ergebnisVorSteuernKumuliert(text)
+                : null);
         if (bwa.getDokumentArt() == BwaDokumentArt.AUSWERTUNG) {
             boolean erkannt = lokal.dokumentArt() == BwaDokumentArt.AUSWERTUNG;
             setzeStand(bwa, erkannt ? BwaLeseQuelle.LOKAL : null);

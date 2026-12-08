@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
@@ -54,6 +55,7 @@ async function stubApi(page: Page, darfAendern: boolean) {
 
 test('Kostenstellen: löschen und wiederherstellen', async ({ page }, testInfo) => {
     const { schreibend } = await stubApi(page, true);
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/kostenstellen');
 
     // Löschen mit Rückfrage
@@ -91,6 +93,7 @@ test('Kostenstellen: löschen und wiederherstellen', async ({ page }, testInfo) 
 test('Kostenstellen: ohne Recht nur ansehen, keine Knöpfe zum Ändern', async ({ page }, testInfo) => {
     const { schreibend } = await stubApi(page, false);
     const recht = page.waitForResponse('**/api/firma/kostenstellen/berechtigung');
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/kostenstellen');
     await recht;
 

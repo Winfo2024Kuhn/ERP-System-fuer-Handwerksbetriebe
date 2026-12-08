@@ -33,7 +33,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Stundenlohn-Verlauf eines Mitarbeiters: Lohndaten, nur für Admins (lesen und ändern). */
+/**
+ * Stundenlohn-Verlauf eines Mitarbeiters: Lohndaten, nur mit Lohnrecht ({@code LohnZugriff}: Admin,
+ * Geschäftsführung, Abteilung mit „Löhne sehen“), lesen und ändern. Abteilungsfälle:
+ * {@link LohnRechtAbteilungSecurityTest}.
+ */
 @WebMvcTest(MitarbeiterController.class)
 @Import({SecurityConfig.class, MitarbeiterLohnSecurityTest.Filters.class})
 class MitarbeiterLohnSecurityTest {
@@ -54,6 +58,7 @@ class MitarbeiterLohnSecurityTest {
     @MockitoBean private MitarbeiterService service;
     @MockitoBean private BelegService belegService;
     @MockitoBean private MitarbeiterSeiten mitarbeiterSeiten;
+    @MockitoBean private org.example.kalkulationsprogramm.service.lohn.LohnZugriff lohnZugriff;
 
     @Test
     @WithMockUser
@@ -70,6 +75,7 @@ class MitarbeiterLohnSecurityTest {
     @Test
     @WithMockUser(roles = "ADMIN")
     void adminSiehtDenStundenlohnVerlauf() throws Exception {
+        given(lohnZugriff.darfLohnSehen(any())).willReturn(true);
         given(service.listStundenloehne(anyLong())).willReturn(List.of());
         mvc.perform(get("/api/mitarbeiter/1/stundenlohn-historie")).andExpect(status().isOk());
     }

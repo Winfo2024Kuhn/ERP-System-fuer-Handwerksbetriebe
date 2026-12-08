@@ -1,5 +1,5 @@
 import { expect, test } from './hilfen/test';
-import { listenSeite } from './hilfen/api';
+import { listenSeite, stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 import type { Page, Route } from '@playwright/test';
 
@@ -29,6 +29,7 @@ async function stub(page: Page) {
 test('Beleg prüfen führt in fester Reihenfolge durch Zahlung, Zuordnung und Übernahme', async ({ page }, info) => {
     putBody = null;
     await stub(page);
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/belege-kasse');
     await page.getByRole('button', { name: /Am Handy GmbH Kasse/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Beleg prüfen' });

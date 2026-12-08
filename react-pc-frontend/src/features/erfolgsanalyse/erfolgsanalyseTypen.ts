@@ -19,6 +19,25 @@ export interface MonatsumsatzDto {
      */
     lohnkosten: number | null;
     lohnkostenVorjahr: number | null;
+    /**
+     * Feste Kosten ohne Rechnung (Miete, Versicherung …) in diesem Monat: Summe der Monatsbeträge.
+     * `null`, wenn der Nutzer „Finanzen & Controlling“ nicht sehen darf.
+     */
+    festeKosten: number | null;
+    festeKostenVorjahr: number | null;
+}
+
+/** Alle derzeit nicht bezahlten Kundenrechnungen, egal aus welchem Jahr. */
+export interface OffeneKundenrechnungen {
+    anzahl: number;
+    summeBrutto: number;
+}
+
+/** Ergebnis vor Steuern seit Jahresbeginn aus der neuesten Auswertung des Steuerberaters. */
+export interface BwaAbgleich {
+    jahr: number;
+    bisMonat: number;
+    ergebnisVorSteuern: number;
 }
 
 /** Eine erwartete, aber fehlende Lohnabrechnung (aktiver Mitarbeiter, abgelaufener Monat). */

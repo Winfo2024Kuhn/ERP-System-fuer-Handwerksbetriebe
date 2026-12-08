@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { listenSeite } from './hilfen/api';
+import { listenSeite, stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 
@@ -152,6 +152,7 @@ async function stub(page: Page, saldo = { saldo: 777, mindestbestand: 50 }) {
 
 async function oeffneKassenbuch(page: Page, saldo?: { saldo: number; mindestbestand: number }) {
     const anfragen = await stub(page, saldo);
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/belege-kasse');
     await page.getByRole('tab', { name: 'Kassenbuch', exact: true }).click();
     return anfragen;
@@ -284,6 +285,7 @@ test('gewählter Lieferant ist auch ohne KI-Lesung der Belegtitel', async ({ pag
     await page.route('**/api/buchhaltung/belege?**', route => json(route, listenSeite([{
         ...BELEG, lieferantId: 7, lieferantName: 'Musterbaustoffe GmbH', kiVorgeschlagenerLieferant: null,
     }], route.request().url())));
+    await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/belege-kasse');
     const beleg = page.getByRole('button', { name: /Musterbaustoffe GmbH.*Zu prüfen/ });
     await expect(beleg.locator('span.font-semibold').first()).toHaveText('Musterbaustoffe GmbH');

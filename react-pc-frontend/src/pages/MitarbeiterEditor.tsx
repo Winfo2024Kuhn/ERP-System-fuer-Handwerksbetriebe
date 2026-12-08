@@ -24,6 +24,8 @@ import { useMitarbeiterSeite } from '../features/mitarbeiter/useMitarbeiterSeite
 import { useZeitkonto } from '../features/mitarbeiter/useZeitkonto';
 import type { ZeitkontoStatus } from '../types/zeitkonto';
 
+const LOHN_RECHT_WIRD_GEPRUEFT = 'Das Recht für Lohndaten wird noch geprüft. Bitte kurz warten.';
+
 /**
  * Seite „Mitarbeiter“: setzt nur Übersicht, Detailansicht, Dialoge und Hooks zusammen.
  * Teile und Logik liegen in `features/mitarbeiter/`; dort erweitern, nicht hier.
@@ -46,7 +48,9 @@ export default function MitarbeiterEditor() {
     const [fokusFeld, setFokusFeld] = useState<string | null>(null);
     const dokumente = useMitarbeiterDokumente();
     const notizen = useMitarbeiterNotizen();
-    const darfLohnSehen = useDarfLohnSehen() === true;
+    // null = wird noch geprüft: dann nicht speichern, sonst gingen die Lohnfelder ohne „mitLohnfeldern“ raus.
+    const lohnRecht = useDarfLohnSehen();
+    const darfLohnSehen = lohnRecht === true;
     const lohnabrechnungen = useLohnabrechnungen(activeTab === 'lohnabrechnungen', darfLohnSehen, selectedMitarbeiter);
     // Mit dem Anmelde-Code meldet man sich in der Handy-App als dieser Mitarbeiter an:
     // nur Admins und der Mitarbeiter selbst sehen QR-Code und Code.
@@ -94,8 +98,9 @@ export default function MitarbeiterEditor() {
     });
 
     const handleSave = async () => {
+        if (lohnRecht === null) return;
         try {
-            const payload = mitarbeiterPayload(formData, isAdmin);
+            const payload = mitarbeiterPayload(formData, darfLohnSehen);
             const res = await fetch(formData.id ? `${MITARBEITER_API}/${formData.id}` : MITARBEITER_API, {
                 method: formData.id ? 'PUT' : 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -148,7 +153,9 @@ export default function MitarbeiterEditor() {
                 formular={formData}
                 onChange={teil => setFormData(f => ({ ...f, ...teil }))}
                 abteilungen={abteilungen}
-                isAdmin={isAdmin}
+                darfLohnSehen={darfLohnSehen}
+                istAdmin={isAdmin}
+                speichernGesperrt={lohnRecht === null ? LOHN_RECHT_WIRD_GEPRUEFT : null}
                 darfZeiterfassung={darfZeiterfassung}
                 zeitkonto={zeitkonto}
                 fokusFeld={fokusFeld}
@@ -175,7 +182,6 @@ export default function MitarbeiterEditor() {
                     mainContent={
                         <MitarbeiterReiter
                             mitarbeiter={selectedMitarbeiter}
-                            isAdmin={isAdmin}
                             darfLohnSehen={darfLohnSehen}
                             aktiv={activeTab}
                             onAktiv={setActiveTab}
@@ -188,7 +194,7 @@ export default function MitarbeiterEditor() {
                     sideContent={
                         <MitarbeiterSeitenInfo
                             mitarbeiter={selectedMitarbeiter}
-                            isAdmin={isAdmin}
+                            darfLohnSehen={darfLohnSehen}
                             darfZeiterfassung={darfZeiterfassung}
                             onLoeschen={() => void handleDelete(selectedMitarbeiter.id)}
                         />

@@ -35,8 +35,8 @@ describe('ZeiterfassungSchutz', () => {
     it('zeigt ohne Recht einen freundlichen Hinweis statt der Seite', async () => {
         stubbe(false);
         zeige('/urlaubsantraege');
-        expect(await screen.findByText('Die Zeiterfassung ist für deinen Zugang ausgeblendet.')).toBeInTheDocument();
-        expect(screen.getByText('Frag im Büro nach, wenn du sie brauchst.')).toBeInTheDocument();
+        expect(await screen.findByText('Die Zeiterfassung ist für Ihren Zugang ausgeblendet.')).toBeInTheDocument();
+        expect(screen.getByText('Fragen Sie im Büro nach, wenn Sie sie brauchen.')).toBeInTheDocument();
         expect(screen.queryByText('Seiteninhalt')).toBeNull();
         expect(screen.queryByRole('alert')).toBeNull();
     });

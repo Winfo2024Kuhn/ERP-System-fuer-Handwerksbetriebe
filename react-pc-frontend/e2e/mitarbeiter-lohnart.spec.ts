@@ -29,6 +29,7 @@ async function stubbe(page: Page) {
         const methode = anfrage.method();
         if (methode !== 'GET') schreibvorgaenge.push({ methode, pfad, body: (anfrage.postDataJSON() ?? {}) as Record<string, unknown> });
         if (pfad === '/api/auth/me') return json(route, ADMIN);
+        if (pfad === '/api/lohnabrechnungen/berechtigung') return json(route, { darfLohnSehen: true });
         if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
         if (pfad === '/api/mitarbeiter/seite') return json(route, listenSeite([erika], anfrage.url()));
         if (pfad === '/api/mitarbeiter') return json(route, [erika]);

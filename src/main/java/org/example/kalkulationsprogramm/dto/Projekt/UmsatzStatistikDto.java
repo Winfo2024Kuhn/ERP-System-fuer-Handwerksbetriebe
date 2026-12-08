@@ -2,6 +2,8 @@ package org.example.kalkulationsprogramm.dto.Projekt;
 
 import lombok.Getter;
 import lombok.Setter;
+import org.example.kalkulationsprogramm.dto.erfolgsanalyse.BwaAbgleichDto;
+import org.example.kalkulationsprogramm.dto.erfolgsanalyse.OffeneKundenrechnungenDto;
 
 import java.util.List;
 
@@ -24,4 +26,11 @@ public class UmsatzStatistikDto {
      * hat (dann ist {@link #fehlendeLohnabrechnungen} leer). {@code null} ohne Lohnrecht.
      */
     private Boolean keineLohnabrechnungenImJahr;
+    /** Derzeit nicht bezahlte Kundenrechnungen (unabhängig vom Jahr); {@code null} ohne Finanzen-Recht. */
+    private OffeneKundenrechnungenDto offeneKundenrechnungen;
+    /**
+     * „Ergebnis vor Steuern“ aus der neuesten BWA-Auswertung des Jahres mit gelesenem Ergebnis;
+     * {@code null}, wenn es keine gibt oder ohne Finanzen-Recht.
+     */
+    private BwaAbgleichDto bwaAbgleich;
 }

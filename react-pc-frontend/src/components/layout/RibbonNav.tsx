@@ -10,7 +10,8 @@ import { useTelefonBerechtigung } from '../../features/telefon/useTelefonBerecht
 import { useNeueSprachnachrichten } from '../../features/telefon/useNeueSprachnachrichten';
 import { useKiFunktionAktiv } from '../../features/ki/useKiAktiv';
 import { useZeiterfassungSichtbarkeit } from '../../features/zeiterfassung/useZeiterfassungSichtbarkeit';
-import { NAVIGATION, ZEITERFASSUNG_KATEGORIE, type NavCategory } from './navigation';
+import { useFinanzenSichtbarkeit } from '../../features/finanzen/useFinanzenSichtbarkeit';
+import { FINANZEN_KATEGORIE, NAVIGATION, ZEITERFASSUNG_KATEGORIE, type NavCategory } from './navigation';
 
 
 const ADMIN_ONLY_PATHS = new Set(['/firma', '/formulare', '/einstellungen', '/benutzer', '/website', '/arbeitsgaenge']);
@@ -26,6 +27,7 @@ export function RibbonNavigation() {
     const darfTelefon = useTelefonBerechtigung() === true;
     // Während der Prüfung (null) bleibt der Bereich verborgen – so blitzt der Reiter nicht kurz auf.
     const darfZeiterfassung = useZeiterfassungSichtbarkeit() === true;
+    const darfFinanzen = useFinanzenSichtbarkeit() === true;
     // Zähler neuer Nachrichten am Menüpunkt "Anrufbeantworter".
     const neueSprachnachrichten = useNeueSprachnachrichten(darfTelefon);
     const zaehler: Record<string, number> = { '/telefon/anrufbeantworter': neueSprachnachrichten };
@@ -33,6 +35,7 @@ export function RibbonNavigation() {
     const visibleNavigation = useMemo<NavCategory[]>(() => {
         return NAVIGATION
             .filter((category) => darfZeiterfassung || category.category !== ZEITERFASSUNG_KATEGORIE)
+            .filter((category) => darfFinanzen || category.category !== FINANZEN_KATEGORIE)
             .map((category) => ({
                 ...category,
                 subgroups: category.subgroups
@@ -46,7 +49,7 @@ export function RibbonNavigation() {
                     .filter((subgroup) => subgroup.items.length > 0),
             }))
             .filter((category) => category.subgroups.length > 0);
-    }, [isAdmin, darfTelefon, darfZeiterfassung]);
+    }, [isAdmin, darfTelefon, darfZeiterfassung, darfFinanzen]);
 
     const [selectedCategory, setSelectedCategory] = useState<string>(NAVIGATION[0].category);
     // Track the pathname when the user explicitly clicked a tab.

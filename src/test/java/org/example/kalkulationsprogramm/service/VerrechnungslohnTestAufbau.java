@@ -119,7 +119,8 @@ abstract class VerrechnungslohnTestAufbau {
                                 java.time.Clock.systemDefaultZone())),
                 new VerrechnungslohnStundenBlock(abwesenheitRepository, zeitbuchungRepository, feiertagService),
                 new GemeinkostenZusammenstellung(bwaQuelle, new VerrechnungslohnGemeinkostenBlock(anteilRepository,
-                        belegRepository, belegKostenstellenAnteilRepository, kostenstelleRepository)),
+                        belegRepository, belegKostenstellenAnteilRepository, kostenstelleRepository),
+                        mock(org.example.kalkulationsprogramm.service.festekosten.FesteKostenJeMonat.class)),
                 einstellungen,
                 new org.example.kalkulationsprogramm.service.verrechnungslohn.ArbeitsgangSaetze(
                         arbeitsgangRepository, stundensatzRepository)

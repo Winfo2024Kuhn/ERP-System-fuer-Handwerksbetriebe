@@ -4,7 +4,7 @@ import { fehlerText } from '../../lib/apiFehler';
 import { ladeDarfLohnSehen } from './lohnabrechnungApi';
 
 /**
- * Darf der angemeldete Benutzer Lohndaten sehen (Admin oder Geschäftsführer)?
+ * Darf der angemeldete Benutzer Lohndaten sehen (Admin, Geschäftsführer oder Abteilung mit Lohn-Recht)?
  * Fragt einmal beim Server nach. `null` = wird noch geprüft; bei einem Fehler `false`.
  */
 export function useDarfLohnSehen(): boolean | null {

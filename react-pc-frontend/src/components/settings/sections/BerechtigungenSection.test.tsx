@@ -201,3 +201,35 @@ it('lädt nach einer Änderung an den Abteilungen leise nach: neue Karte erschei
     // Auch die Postfach-Karte lädt nach einer Änderung an den Abteilungen neu.
     expect(screen.getByTestId('postfach-karte')).toHaveAttribute('data-stand', '1');
 });
+it('lädt den Haken „Darf „Finanzen & Controlling“ sehen“, speichert ihn mit und erklärt ihn', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => [{ ...abteilung, darfFinanzenSehen: undefined }] });
+    render(<BerechtigungenSection />);
+    const haken = await screen.findByRole('checkbox', { name: /Darf „Finanzen & Controlling“ sehen/ });
+    expect(haken).not.toBeChecked();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mehr zu: Darf „Finanzen & Controlling“ sehen' }));
+    const info = await screen.findByRole('dialog', { name: 'Darf „Finanzen & Controlling“ sehen' });
+    expect(within(info).getByText(/verschwindet der ganze Bereich Finanzen & Controlling \(Offene Posten, Rechnungen, Belege & Kasse, Mietabrechnung, Erfolgsanalyse, Kostenstellen\)/)).toBeInTheDocument();
+    expect(within(info).getByText(/Lohnbeträge sehen trotzdem nur Admins, der Geschäftsführer und Abteilungen mit „Darf Löhne & Lohnabrechnungen sehen“\. Rechnungen im Projekt bleiben für alle sichtbar wie bisher\./)).toBeInTheDocument();
+
+    fireEvent.click(haken);
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(JSON.parse(fetchMock.mock.calls.find(c => c[1]?.method === 'PUT')![1].body)).toMatchObject({ darfFinanzenSehen: true });
+});
+it('lädt den Haken „Darf Löhne & Lohnabrechnungen sehen“, speichert ihn mit und erklärt ihn', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => [{ ...abteilung, darfLohnSehen: true }] });
+    render(<BerechtigungenSection />);
+    const haken = await screen.findByRole('checkbox', { name: /Darf Löhne & Lohnabrechnungen sehen/ });
+    expect(haken).toBeChecked();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mehr zu: Darf Löhne & Lohnabrechnungen sehen' }));
+    const info = await screen.findByRole('dialog', { name: 'Darf Löhne & Lohnabrechnungen sehen' });
+    expect(within(info).getByText(/sehen und bearbeiten Löhne: Lohnabrechnungen, Stundenlöhne und Monatslöhne in den Mitarbeiter-Stammdaten und die Lohnkosten in der Erfolgsanalyse, auch ohne Admin zu sein\./)).toBeInTheDocument();
+    expect(within(info).getByText(/Sie können Löhne auch ändern\. Admins und der Geschäftsführer sehen Löhne immer\. In der Handy-App sind Löhne nie sichtbar\. Ob jemand Geschäftsführer ist und zu welchen Abteilungen er gehört, ändern weiter nur Admins\./)).toBeInTheDocument();
+
+    fireEvent.click(haken);
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(JSON.parse(fetchMock.mock.calls.find(c => c[1]?.method === 'PUT')![1].body)).toMatchObject({ darfLohnSehen: false });
+});

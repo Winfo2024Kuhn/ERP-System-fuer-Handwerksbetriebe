@@ -61,7 +61,8 @@ class ZeiterfassungZugriffInterceptorTest {
                 .satisfies(e -> {
                     ResponseStatusException rse = (ResponseStatusException) e;
                     assertThat(rse.getStatusCode().value()).isEqualTo(403);
-                    assertThat(rse.getReason()).isEqualTo(ZeiterfassungZugriffInterceptor.MELDUNG);
+                    assertThat(rse.getReason()).isEqualTo(
+                            "Die Zeiterfassung ist für Ihren Zugang ausgeblendet. Fragen Sie im Büro nach, wenn Sie sie brauchen.");
                 });
     }
 

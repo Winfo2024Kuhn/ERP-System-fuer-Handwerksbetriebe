@@ -184,6 +184,44 @@ class ProjektDokumentRepositoryTest {
         assertThat(projektDokumentRepository.istStorniert("RE-B1")).isFalse();
     }
 
+    @Test
+    void offeneKundenrechnungenZaehltOhneMahnungStornoUndBezahlteAbzueglichGutschrift() {
+        Projekt projekt = projektRepository.saveAndFlush(createProjekt("AN20"));
+        ProjektGeschaeftsdokument offen = geschaeftsdokument(projekt, "RE-20", "Rechnung", false);
+        ProjektGeschaeftsdokument teilGutgeschrieben = geschaeftsdokument(projekt, "RE-21", "Abschlagsrechnung", false);
+        teilGutgeschrieben.setGutgeschrieben(new BigDecimal("200.00"));
+        ProjektGeschaeftsdokument ganzGutgeschrieben = geschaeftsdokument(projekt, "RE-22", "Schlussrechnung", false);
+        ganzGutgeschrieben.setGutgeschrieben(new BigDecimal("600.00"));
+        ProjektGeschaeftsdokument bezahlt = geschaeftsdokument(projekt, "RE-23", "Rechnung", true);
+        ProjektGeschaeftsdokument mahnung = geschaeftsdokument(projekt, "MA-20", "Mahnung zur Rechnung", false);
+        mahnung.setMahnstufe(Mahnstufe.ERSTE_MAHNUNG);
+        ProjektGeschaeftsdokument angebot = geschaeftsdokument(projekt, "AG-20", "Angebot", false);
+        ProjektGeschaeftsdokument storniert = geschaeftsdokument(projekt, "RE-24", "Rechnung", false);
+        projektDokumentRepository.saveAll(List.of(offen, teilGutgeschrieben, ganzGutgeschrieben, bezahlt, mahnung,
+                angebot, storniert));
+        AusgangsGeschaeftsDokument storno = new AusgangsGeschaeftsDokument();
+        storno.setDokumentNummer("RE-24");
+        storno.setTyp(AusgangsGeschaeftsDokumentTyp.RECHNUNG);
+        storno.setDatum(LocalDate.now());
+        storno.setGebucht(true);
+        storno.setStorniert(true);
+        storno.setProjekt(projekt);
+        ausgangsGeschaeftsDokumentRepository.saveAndFlush(storno);
+        projektDokumentRepository.flush();
+
+        var ergebnis = projektDokumentRepository.offeneKundenrechnungen();
+
+        assertThat(ergebnis.anzahl()).isEqualTo(3);
+        assertThat(ergebnis.summeBrutto()).isEqualByComparingTo("800.00");
+    }
+
+    @Test
+    void offeneKundenrechnungenOhneRechnungenIstNull() {
+        var ergebnis = projektDokumentRepository.offeneKundenrechnungen();
+        assertThat(ergebnis.anzahl()).isZero();
+        assertThat(ergebnis.summeBrutto()).isEqualByComparingTo("0");
+    }
+
     private ProjektGeschaeftsdokument geschaeftsdokument(Projekt projekt, String nummer, String art, boolean bezahlt) {
         ProjektGeschaeftsdokument dokument = new ProjektGeschaeftsdokument();
         dokument.setProjekt(projekt);

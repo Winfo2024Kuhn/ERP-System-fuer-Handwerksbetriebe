@@ -8,7 +8,7 @@ const FEHLER = 'Lohnabrechnungen konnten nicht geladen werden.';
 /**
  * Lohnabrechnungen eines Mitarbeiters samt Jahr-/Monatsfilter. Geladen wird nur,
  * wenn der Reiter offen ist, ein Mitarbeiter gewählt ist und der Benutzer Löhne
- * sehen darf (Admin oder Geschäftsführer; der Server antwortet anderen mit 403).
+ * sehen darf (Admin, Geschäftsführer oder Abteilung mit Lohn-Recht; der Server antwortet anderen mit 403).
  * `neuLaden` holt die Liste erneut, z. B. nach dem Nachtragen. Ein Wechsel bricht die alte Anfrage ab,
  * damit ihre späte Antwort die neuere Liste nicht überschreibt.
  */
