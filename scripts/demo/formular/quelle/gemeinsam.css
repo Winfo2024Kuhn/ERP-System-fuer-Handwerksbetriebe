@@ -1,0 +1,14 @@
+/* Maße in px = PDF-Punkte (A4 = 595 × 842); erzeugen.sh rendert mit Faktor 2,5. */
+@font-face{font-family:Mont;src:url("../../../../src/main/resources/fonts/Montserrat-SemiBold.ttf");}
+@font-face{font-family:Open;src:url("../../../../src/main/resources/fonts/OpenSans-Regular.ttf");}
+@font-face{font-family:Open;font-weight:700;src:url("../../../../src/main/resources/fonts/OpenSans-Bold.ttf");}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:595px;height:842px;overflow:hidden;font-family:Open,sans-serif;color:#334155;}
+.logo{position:absolute;display:flex;align-items:center;gap:9px;}
+.logo .zeichen{width:42px;height:42px;border-radius:7px;background:#e11d48;display:flex;align-items:center;justify-content:center;}
+.logo .name{font-family:Mont;font-size:17px;letter-spacing:1.2px;color:#0f172a;line-height:1;}
+.logo .zusatz{font-size:7.6px;letter-spacing:3.1px;color:#e11d48;font-weight:700;margin-top:4px;}
+.logo .gewerk{font-size:6.6px;letter-spacing:.4px;color:#64748b;margin-top:3px;}
+.fuss{position:absolute;left:71px;right:42px;top:792px;border-top:.8px solid #e2e8f0;padding-top:6px;display:flex;justify-content:space-between;font-size:6.4px;line-height:1.5;color:#64748b;}
+.fuss b{color:#334155;font-weight:700;}
+.marke{position:absolute;left:14px;height:.7px;background:#94a3b8;}

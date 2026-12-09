@@ -7,7 +7,7 @@
 --   Angebote, Auftragsbestätigungen, Rechnungen   ausgangs_geschaeftsdokument.pdf_dateiname
 --   dieselben als E-Mail-Anhang                    attachments/demo-mail-…
 --   Werkpläne und Aufmaßblätter                    projekt_dokument / anfrage_dokument "demo-plan-…"
---   zugeordnete Lieferantenrechnungen              lieferant_dokument "demo-lf-…"
+--   Lieferantendokumente (Rechnung, Angebot, AB, Lieferschein)  lieferant_dokument "demo-lf-…"
 -- Nur in einer Demo-Datenbank (Kennzeichen demo.instanz), sonst gibt es keine Zeile aus.
 --
 -- Die PDFs sind bewusst schlicht: eine Seite, Standardschrift Helvetica, Text zeilenweise.
@@ -154,23 +154,40 @@ SELECT ad.gespeicherter_dateiname,
 FROM anfrage_dokument ad JOIN anfrage a ON a.id = ad.anfrage_id
 WHERE ad.gespeicherter_dateiname LIKE 'demo-plan-%';
 
--- Zugeordnete Lieferantenrechnungen (die beiden offenen liegen als echte PDFs in scripts/demo/belege/)
+-- Lieferantendokumente: Rechnungen, Angebote, Auftragsbestätigungen und Lieferscheine (die beiden
+-- offenen Rechnungen liegen als echte PDFs in scripts/demo/belege/). Lieferscheine ohne Preise.
 INSERT INTO demo_pdf_datei
 SELECT ld.gespeicherter_dateiname,
        pg_temp.demo_pdf(ARRAY['#' || l.lieferantenname, l.strasse || ' · ' || l.plz || ' ' || l.ort, '',
                               'Mustermann Metallbau GmbH', 'Musterstraße 1', '12345 Musterstadt', '', '',
-                              '!Rechnung ' || g.dokument_nummer,
-                              'Datum: ' || to_char(g.dokument_datum, 'DD.MM.YYYY') || E'\t'
-                              || 'Zahlbar bis: ' || to_char(g.zahlungsziel, 'DD.MM.YYYY'),
-                              'Kommission: ' || coalesce(p.bauvorhaben, '-'), '',
-                              E'!Bezeichnung\t\tBetrag', coalesce(an.beschreibung, 'Lieferung') || E'\t\t' || pg_temp.demo_euro(g.betrag_netto),
-                              '', E'\tNetto\t' || pg_temp.demo_euro(g.betrag_netto),
-                              E'\tMwSt 19 %\t' || pg_temp.demo_euro(g.betrag_brutto - g.betrag_netto),
-                              E'!\tGesamt\t' || pg_temp.demo_euro(g.betrag_brutto), '', '',
-                              'Beispielbeleg aus der Demo (scripts/demo), alle Angaben erfunden.'])
+                              '!' || CASE ld.typ WHEN 'ANGEBOT' THEN 'Angebot' WHEN 'AUFTRAGSBESTAETIGUNG' THEN 'Auftragsbestätigung'
+                                                 WHEN 'LIEFERSCHEIN' THEN 'Lieferschein' ELSE 'Rechnung' END
+                                  || ' ' || g.dokument_nummer,
+                              'Datum: ' || to_char(g.dokument_datum, 'DD.MM.YYYY') || E'\t' || CASE ld.typ
+                                  WHEN 'ANGEBOT' THEN 'Gültig bis: ' || to_char(g.dokument_datum + 30, 'DD.MM.YYYY')
+                                  WHEN 'AUFTRAGSBESTAETIGUNG' THEN 'Liefertermin: ' || coalesce(to_char(g.liefertermin, 'DD.MM.YYYY'), 'folgt')
+                                  WHEN 'LIEFERSCHEIN' THEN 'Geliefert am: ' || to_char(g.dokument_datum, 'DD.MM.YYYY')
+                                  ELSE 'Zahlbar bis: ' || to_char(g.zahlungsziel, 'DD.MM.YYYY') END,
+                              'Kommission: ' || coalesce(p.bauvorhaben, g.bestellnummer, '-'), '']
+                        || CASE WHEN ld.typ = 'LIEFERSCHEIN' THEN
+                               ARRAY[E'!Bezeichnung\t\tMenge', coalesce(an.beschreibung, w.ware) || E'\t\tlaut Bestellung', '', '',
+                                     'Ware vollständig und ohne Mängel erhalten: ______________________']
+                           ELSE
+                               ARRAY[E'!Bezeichnung\t\tBetrag', coalesce(an.beschreibung, w.ware) || E'\t\t' || pg_temp.demo_euro(g.betrag_netto),
+                                     '', E'\tNetto\t' || pg_temp.demo_euro(g.betrag_netto),
+                                     E'\tMwSt 19 %\t' || pg_temp.demo_euro(g.betrag_brutto - g.betrag_netto),
+                                     E'!\tGesamt\t' || pg_temp.demo_euro(g.betrag_brutto)]
+                           END
+                        || ARRAY['', '', 'Beispielbeleg aus der Demo (scripts/demo), alle Angaben erfunden.'])
 FROM lieferant_dokument ld
 JOIN lieferanten l ON l.id = ld.lieferant_id
 JOIN lieferant_geschaeftsdokument g ON g.id = ld.id
+CROSS JOIN LATERAL (SELECT CASE l.lieferantenname
+                               WHEN 'Stahlhandel Beispiel KG' THEN 'Flachstahl, Rohre und Bleche'
+                               WHEN 'Verzinkerei Probe' THEN 'Feuerverzinken und Pulverbeschichten'
+                               WHEN 'Schrauben Muster GmbH' THEN 'Schwerlastanker und Befestigungsmaterial'
+                               WHEN 'Glas Exempel GmbH' THEN 'VSG 2 x 8 mm nach Maß, Kanten poliert'
+                               ELSE 'Lieferung' END AS ware) w
 LEFT JOIN lieferant_dokument_projekt_anteil an ON an.dokument_id = ld.id
 LEFT JOIN projekt p ON p.id = an.projekt_id
 WHERE ld.gespeicherter_dateiname LIKE 'demo-lf-%'

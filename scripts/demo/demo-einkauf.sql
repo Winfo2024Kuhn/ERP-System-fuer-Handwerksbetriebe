@@ -9,6 +9,12 @@
 --                                              scripts/demo/belege/ (kopiert demo-starten.sh).
 --   SB-24410, VZ-8190, SM-760, GE-5521          schon zugeordnet und bezahlt (Neubau Hafen bzw.
 --                                              Vordach Beispiel), PDFs aus demo-pdfs.sql.
+-- Bestellvorgänge (Angebot → Auftragsbestätigung → Lieferschein → Rechnung, verknüpft):
+--   Lindenhof (Stahlhandel, Verzinkerei)        komplette Kette zu den beiden offenen Rechnungen
+--   Neubau Hafen (Stahlhandel)                  komplette Kette bis zur bezahlten Rechnung SB-24410
+--   Zaun Bauhof, Glas für Neubau Hafen          bestellt, mit Liefertermin in 4 bzw. 18 Tagen
+--   Schrauben für Lindenhof                     geliefert, Rechnung fehlt noch
+--   Geländer Familie Muster, Verzinkung Zaun    Angebote, noch nicht bestellt
 -- Zugeordnete Rechnungen zählen über ihren Projekt-Anteil zu den Materialkosten des
 -- Projekts; deshalb stehen sie nicht zusätzlich in materialkosten.
 
@@ -54,6 +60,65 @@ BEGIN
         FROM projekt p WHERE p.bauvorhaben = e.projekt;
     END LOOP;
 
+    -- Bestellvorgänge: Angebot → Auftragsbestätigung (mit Liefertermin) → Lieferschein → Rechnung,
+    -- untereinander verknüpft wie über "Dokument zur Kette hinzufügen". Die Bestellübersicht
+    -- (Einkauf → Bestellungen) zeigt sie je nach Stand unter Angebote, Bestellt, Rechnung zuordnen
+    -- bzw. Erledigt. PDFs erzeugt demo-pdfs.sql (Dateiname "demo-lf-…").
+    CREATE TEMP TABLE demo_ek (schluessel text PRIMARY KEY, id bigint) ON COMMIT DROP;
+    INSERT INTO demo_ek
+    SELECT ld.gespeicherter_dateiname, ld.id FROM lieferant_dokument ld
+    WHERE ld.gespeicherter_dateiname IN ('demo-rechnung-stahlhandel-SB-24518.pdf', 'demo-rechnung-verzinkerei-VZ-8231.pdf',
+                                         'demo-lf-SB-24410.pdf');
+    FOR e IN SELECT * FROM (VALUES
+        -- Balkonanlage Lindenhof: komplette Kette bis zur Rechnung, die noch zugeordnet werden muss
+        ('Stahlhandel Beispiel KG', 'ANGEBOT', 'SB-A-3311', 24, 2585.60, NULL::int, 'Lindenhof'),
+        ('Stahlhandel Beispiel KG', 'AUFTRAGSBESTAETIGUNG', 'SB-AB-24518', 9, 2585.60, -5, 'Lindenhof'),
+        ('Stahlhandel Beispiel KG', 'LIEFERSCHEIN', 'SB-LS-77812', 5, 2585.60, NULL, 'Lindenhof'),
+        ('Verzinkerei Probe', 'ANGEBOT', 'VZ-A-1290', 12, 1827.20, NULL, 'Lindenhof'),
+        ('Verzinkerei Probe', 'LIEFERSCHEIN', 'VZ-LS-8231', 3, 1827.20, NULL, 'Lindenhof'),
+        -- Neubau Hafen: erledigt, von der Anfrage bis zur bezahlten Rechnung
+        ('Stahlhandel Beispiel KG', 'ANGEBOT', 'SB-A-3170', 70, 11840.00, NULL, 'Neubau Hafen Haus B'),
+        ('Stahlhandel Beispiel KG', 'AUFTRAGSBESTAETIGUNG', 'SB-AB-24410', 62, 11840.00, -58, 'Neubau Hafen Haus B'),
+        ('Stahlhandel Beispiel KG', 'LIEFERSCHEIN', 'SB-LS-77544', 57, 11840.00, NULL, 'Neubau Hafen Haus B'),
+        -- Bestellt, Ware kommt noch (Liefertermin in Tagen ab heute)
+        ('Stahlhandel Beispiel KG', 'AUFTRAGSBESTAETIGUNG', 'SB-AB-24602', 6, 3412.80, 4, 'Zaun Bauhof Musterdorf'),
+        ('Glas Exempel GmbH', 'ANGEBOT', 'GE-A-5610', 5, 1184.00, NULL, 'Neubau Hafen Haus B'),
+        ('Glas Exempel GmbH', 'AUFTRAGSBESTAETIGUNG', 'GE-AB-5610', 3, 1184.00, 18, 'Neubau Hafen Haus B'),
+        -- Geliefert, die Rechnung fehlt noch
+        ('Schrauben Muster GmbH', 'AUFTRAGSBESTAETIGUNG', 'SM-AB-781', 4, 412.60, -1, 'Lindenhof'),
+        ('Schrauben Muster GmbH', 'LIEFERSCHEIN', 'SM-LS-781', 1, 412.60, NULL, 'Lindenhof'),
+        -- Angebote, noch nicht bestellt
+        ('Stahlhandel Beispiel KG', 'ANGEBOT', 'SB-A-3390', 2, 1968.40, NULL, 'Geländer Familie Muster'),
+        ('Verzinkerei Probe', 'ANGEBOT', 'VZ-A-1302', 1, 2240.00, NULL, 'Zaun Bauhof Musterdorf')
+    ) AS t(lieferant, typ, nummer, vor_tagen, netto, liefertermin, kommission) LOOP
+        INSERT INTO lieferant_dokument (lieferant_id, typ, original_dateiname, gespeicherter_dateiname, upload_datum,
+                                        ausgeblendet, version)
+        SELECT l.id, e.typ, e.nummer || '.pdf', 'demo-lf-' || e.nummer || '.pdf', (CURRENT_DATE - e.vor_tagen) + time '08:40',
+               false, 0
+        FROM lieferanten l WHERE l.lieferantenname = e.lieferant
+        RETURNING id INTO dok;
+        INSERT INTO lieferant_geschaeftsdokument (id, dokument_nummer, dokument_datum, betrag_netto, betrag_brutto,
+                                                  mwst_satz, liefertermin, bestellnummer, bezahlt, bereits_gezahlt,
+                                                  genehmigt, lagerbestellung, manuelle_pruefung_erforderlich, verifiziert,
+                                                  mit_skonto, datenquelle, analysiert_am)
+        VALUES (dok, e.nummer, CURRENT_DATE - e.vor_tagen,
+                CASE WHEN e.typ <> 'LIEFERSCHEIN' THEN e.netto END,
+                CASE WHEN e.typ <> 'LIEFERSCHEIN' THEN round(e.netto * 1.19, 2) END, 0.1900,
+                CURRENT_DATE + e.liefertermin, e.kommission, false, false, true, false, false, true, false, 'MANUELL',
+                (CURRENT_DATE - e.vor_tagen) + time '08:45');
+        INSERT INTO demo_ek VALUES (e.nummer, dok);
+    END LOOP;
+    -- Verknüpfung: dokument_id = Folgedokument, verknuepft_id = Vorgänger
+    INSERT INTO lieferant_dokument_verknuepfung (dokument_id, verknuepft_id)
+    SELECT nach.id, vor.id
+    FROM (VALUES ('SB-AB-24518', 'SB-A-3311'), ('SB-LS-77812', 'SB-AB-24518'),
+                 ('demo-rechnung-stahlhandel-SB-24518.pdf', 'SB-LS-77812'),
+                 ('VZ-LS-8231', 'VZ-A-1290'), ('demo-rechnung-verzinkerei-VZ-8231.pdf', 'VZ-LS-8231'),
+                 ('SB-AB-24410', 'SB-A-3170'), ('SB-LS-77544', 'SB-AB-24410'), ('demo-lf-SB-24410.pdf', 'SB-LS-77544'),
+                 ('GE-AB-5610', 'GE-A-5610'), ('SM-LS-781', 'SM-AB-781')) AS v(nach, vor)
+    JOIN demo_ek nach ON nach.schluessel = v.nach
+    JOIN demo_ek vor ON vor.schluessel = v.vor;
+
     INSERT INTO lieferant_ansprechpartner (lieferant_id, anrede, vorname, nachname, aufgabe, telefon, email)
     SELECT l.id, a.anrede, a.vorname, a.nachname, a.aufgabe, a.telefon, a.email
     FROM (VALUES ('Stahlhandel Beispiel KG', 'HERR', 'Tim', 'Beispiel', 'Verkauf Innendienst', '01234 1111-12', 'stahlhandel@example.com'),
@@ -91,5 +156,5 @@ BEGIN
          AS m(lieferant, von, betreff, text, tage)
     JOIN lieferanten l ON l.lieferantenname = m.lieferant;
 
-    RAISE NOTICE 'Einkauf geladen: 6 Lieferantenrechnungen (2 offen zum Zuordnen), Ansprechpartner, Notizen, E-Mails.';
+    RAISE NOTICE 'Einkauf geladen: 6 Lieferantenrechnungen (2 offen zum Zuordnen), 15 Bestelldokumente in 7 Vorgängen, Ansprechpartner, Notizen, E-Mails.';
 END $$;
