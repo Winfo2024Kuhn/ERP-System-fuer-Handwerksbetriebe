@@ -42,7 +42,7 @@ BEGIN
          'kunde4@example.com'),
         ('1006', 'Vordach Hauseingang', 14, 9,
          'Vordach mit Glas über der Haustür, etwa 2,0 x 1,2 m. Die Kundin hat Maße und Fotos geschickt, das Aufmaß vor Ort steht noch aus.',
-         '[{"t":"Vordach Stahl/VSG 2,0 x 1,2 m","b":"Konsolen und Zugstangen feuerverzinkt, Glas VSG 2 x 8 mm.","m":1,"e":"Stk","p":2380},
+         '[{"t":"Vordach Stahl/VSG 2,0 x 1,2 m","b":"Konsolen und Zugstangen feuerverzinkt, Glas VSG 2 x 8 mm.","m":2.4,"e":"m²","p":990},
            {"t":"Montage vor Ort","b":"Zwei Monteure.","m":6,"e":"h","p":65}]',
          'Maße Hauseingang (von der Kundin)',
          ARRAY['Angebot nach den Maßen der Kundin geschätzt, Aufmaß vor Ort folgt.',
