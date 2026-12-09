@@ -89,7 +89,8 @@ Leer bleiben nur Reiter, die Daten von außen brauchen: **Anrufe** (FRITZ!Box-An
 | `demo-gemeinsam.sh` | Gemeinsame Bausteine der beiden Skripte (Compose-Aufruf, Warten auf die App, Zertifikat für Mailpit, PDFs erzeugen, Dateien kopieren) |
 | `docker-compose.demo.yml` | Ergänzung zu `docker-compose.yml`: Mailpit, Truststore und Schalter, damit die App nichts nach außen schickt |
 | `demo-bausteine.sql` | Hilfsfunktionen für die übrigen Teile: Nummern wie die App, Dokument mit Positionen (Rechnungen gebucht, mit Offenem Posten und Audit-Zeilen), E-Mail |
-| `demo-daten.sql` | Teil 1: Firma, Mitarbeiter, Stundensätze, Leistungen, Lieferanten, Kunden, Zeitkonten; Sperre gegen nicht leere Datenbanken |
+| `demo-daten.sql` | Teil 1: Firma, Mitarbeiter, Stundensätze (aktuelles Jahr 49,53 €, Vorjahre 43 €), Leistungen, Lieferanten, Kunden, Zeitkonten; Sperre gegen nicht leere Datenbanken |
+| `demo-betrieb.sql` | Echte Stammdaten des Betriebs (öffentlich gewollt): Leistungsordner mit 186 Leistungen und Preisen, 43 Textbausteine samt Standard-Vor-/Nachtexten, weitere Arbeitsgänge mit Sätzen, Stundensatz-Kalkulation, Arbeitszeitarten. Ohne die Textbausteine mit Unterschriften. Aus der Live-Datenbank erzeugt (nur lesend). |
 | `demo-abgeschlossen.sql` | 20 abgeschlossene Projekte mit Dokumentkette (Kategorie-Analyse, Umsatz) |
 | `demo-laufend.sql` | Laufende Projekte mit Dokumentkette, Material, Tagebuch, Dateien, E-Mails |
 | `demo-anfragen.sql` | Drei Anfragen mit Angebot, Notizen, Datei, E-Mails |
