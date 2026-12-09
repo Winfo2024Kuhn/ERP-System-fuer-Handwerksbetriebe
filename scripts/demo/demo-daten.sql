@@ -262,7 +262,8 @@ BEGIN
     UPDATE mitarbeiter SET eintrittsdatum = zk_start WHERE id IN (ma_erika, ma_jonas, ma_lena, ma_paul);
     -- Der Chef arbeitet etwa die Hälfte der Woche selbst mit (Aufmaß, Montage); der Rest ist Büro.
     -- Ohne diese Angabe rechnet der Stundensatz-Rechner mit 8 h je Werktag und zeigt einen Hinweis.
-    UPDATE mitarbeiter SET produktive_stunden_woche = 20 WHERE id = ma_max;
+    -- Sein Unternehmerlohn (kalkulatorisch, wie ein angestellter Meister) gehört in den Stundensatz.
+    UPDATE mitarbeiter SET produktive_stunden_woche = 20, kalkulatorischer_lohn_monat = 5500 WHERE id = ma_max;
 
     -- Feste Kosten ohne Eingangsrechnung (Miete, Leasing, Versicherungen …): Sie gehen in die
     -- Erfolgsanalyse und als laufende Kosten in den Stundensatz-Rechner (keine BWA in der Demo).
