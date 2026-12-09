@@ -1,12 +1,16 @@
 -- Demo: bucht für alle fünf Mitarbeiter jeden Arbeitstag seit Beginn der Zeitkonten bis
 -- gestern, an dem sie noch nichts gebucht haben (keine Zeitbuchung, keine Abwesenheit):
--- Die Werkstatt (Jonas, Lena, Paul) 8,5 h: vormittags Neubau Wohnanlage Hafen, nachmittags
--- reihum die übrigen laufenden Projekte, Zuschnitt bis Oberfläche. Das Büro (Erika Musterfrau,
--- Max Mustermann) nur vormittags 4,5 h Planung & Aufmaß auf eines der laufenden Projekte,
--- damit die Nachkalkulation der laufenden Projekte nicht ins Minus kippt.
+-- Die Werkstatt (Jonas, Lena, Paul) 8,5 h (4,5 h vormittags, 4 h nachmittags, Zuschnitt bis
+-- Oberfläche), das Büro (Erika Musterfrau, Max Mustermann) vormittags 4,5 h Planung & Aufmaß.
+-- Jeder Block geht auf das laufende Projekt, bei dem danach noch am meisten übrig bleibt
+-- (Nettopreis − Material − Einkauf − Stunden × Satz; 20 % des Nettopreises bleiben immer als
+-- Gewinn). Ist überall das Budget aufgebraucht, oder liegt der Tag vor dem ersten laufenden
+-- Projekt, geht er aufs interne Projekt (Aufräumen bzw. Rechnung schreiben). So rutscht kein
+-- Projekt in der Nachkalkulation ins Minus.
 -- Wer umbenannt oder deaktiviert wurde, bekommt keine Zeiten, alle anderen schon.
 -- So zeigt das Zeitkonto keine Fehltage, egal wann die Demo vorgeführt wird. Tage, bevor das
--- erste laufende Projekt begann, hat demo-jahr.sql schon gebucht (hier bleiben sie unberührt).
+-- erste laufende Projekt begann, hat demo-jahr.sql schon gebucht (hier bleiben sie unberührt);
+-- nur Lücken dort nach einer Datumsverschiebung (frei gewordene Feiertage) füllt es aufs interne Projekt.
 -- Außerdem legt es fehlende Lohnabrechnungen bis zum Vormonat an (Erfolgsanalyse, Stundensatz-Rechner).
 --
 -- Läuft beim ersten Laden (scripts/demo/demo-starten.sh, nach demo-daten.sql) und nach
@@ -23,10 +27,14 @@ DECLARE
     leute bigint[];
     buero bigint[];
     gaenge bigint[];
-    neubau_ppk bigint;
     beginn date;
     tag date;
     offen bigint[];
+    intern bigint;
+    ag_intern bigint[];
+    ziel_p bigint;
+    ziel_ppk bigint;
+    b record;
     ma bigint;
     i int;
     gebucht int := 0;
@@ -75,15 +83,16 @@ BEGIN
                                                   a.beschreibung::text)) INTO gaenge
     FROM arbeitsgang a
     WHERE a.beschreibung IN ('Planung & Aufmaß', 'Zuschnitt', 'Schweißen', 'Montage', 'Oberfläche');
-    SELECT pp.id INTO neubau_ppk
-    FROM projekt p JOIN projekt_produktkategorie pp ON pp.projekt_id = p.id
-    WHERE p.bauvorhaben = 'Neubau Wohnanlage Hafen, Haus B' AND NOT p.abgeschlossen
-    ORDER BY pp.id LIMIT 1;
+    -- Aufräumen (Werkstatt) und Rechnung schreiben (Büro) auf dem internen Projekt aus demo-jahr.sql
+    SELECT array_agg(a.id ORDER BY a.beschreibung) INTO ag_intern
+    FROM arbeitsgang a WHERE a.beschreibung IN ('Aufräumarbeiten', 'Rechnung schreiben');
+    SELECT p.id INTO intern FROM projekt p WHERE p.projekt_art = 'INTERN' AND NOT p.abgeschlossen
+    ORDER BY p.id LIMIT 1;
     SELECT min(z.gueltig_von) INTO beginn FROM zeitkonto_version z WHERE z.mitarbeiter_id = ANY (leute);
 
     IF coalesce(array_length(leute, 1), 0) = 0 OR array_length(gaenge, 1) IS DISTINCT FROM 5
-       OR neubau_ppk IS NULL OR beginn IS NULL THEN
-        RAISE NOTICE 'Demo-Mitarbeiter, Arbeitsgänge oder Neubau-Projekt fehlen, Zeiten werden nicht aufgefüllt.';
+       OR array_length(ag_intern, 1) IS DISTINCT FROM 2 OR intern IS NULL OR beginn IS NULL THEN
+        RAISE NOTICE 'Demo-Mitarbeiter, Arbeitsgänge oder das interne Projekt fehlen, Zeiten werden nicht aufgefüllt.';
         RETURN;
     END IF;
 
@@ -94,14 +103,22 @@ BEGIN
     ON CONFLICT DO NOTHING;
 
     -- Nach dem Zurücksetzen mit Datumsverschiebung stehen Feiertage weiter fest im Kalender, die
-    -- Buchungen sind aber gewandert: Füll-Stunden (Regie- und internes Projekt) und Abwesenheiten,
-    -- die jetzt auf einem Feiertag liegen, fallen weg. Festpreis-Projekte bleiben unberührt
-    -- (ihre Stunden sind die Grundlage der Zeit-Vorhersage).
+    -- Buchungen sind aber gewandert: Füll-Stunden (Regie-, internes und laufende Projekte) und
+    -- Abwesenheiten, die jetzt auf einem Feiertag liegen, fallen weg. Abgeschlossene Festpreis-
+    -- Projekte bleiben unberührt (ihre Stunden sind die Grundlage der Zeit-Vorhersage).
     DELETE FROM zeitbuchung z USING projekt p, feiertag f
-    WHERE p.id = z.projekt_id AND p.projekt_art IN ('REGIE', 'INTERN')
+    WHERE p.id = z.projekt_id AND (p.projekt_art IN ('REGIE', 'INTERN') OR NOT p.abgeschlossen)
       AND f.aktiv AND f.datum = z.start_zeit::date AND z.mitarbeiter_id = ANY (leute);
     DELETE FROM abwesenheit a USING feiertag f
     WHERE f.aktiv AND f.datum = a.datum AND a.mitarbeiter_id = ANY (leute);
+
+    -- Kostenstellen-Anteile ohne Verteilung zählen im Stundensatz-Rechner im Jahr ihres Startjahrs.
+    -- Die Datumsverschiebung schiebt die Rechnung, aber nicht diese Jahreszahl: neu setzen.
+    UPDATE lieferant_dokument_projekt_anteil a
+    SET streckung_start_jahr = EXTRACT(YEAR FROM g.dokument_datum)::int
+    FROM lieferant_geschaeftsdokument g
+    WHERE g.id = a.dokument_id AND a.kostenstelle_id IS NOT NULL AND coalesce(a.streckung_jahre, 1) <= 1
+      AND a.streckung_start_jahr IS DISTINCT FROM EXTRACT(YEAR FROM g.dokument_datum)::int;
 
     -- Stundensätze für ein neues Jahr (der Ausgangsstand kann aus dem Vorjahr stammen)
     INSERT INTO arbeitsgang_stundensatz (arbeitsgang_id, jahr, satz)
@@ -109,7 +126,7 @@ BEGIN
            (SELECT s.satz FROM arbeitsgang_stundensatz s WHERE s.arbeitsgang_id = a.id ORDER BY s.jahr DESC LIMIT 1)
     FROM arbeitsgang a
     CROSS JOIN generate_series(EXTRACT(YEAR FROM beginn)::int, EXTRACT(YEAR FROM CURRENT_DATE)::int) AS j(jahr)
-    WHERE a.id = ANY (gaenge)
+    WHERE a.id = ANY (gaenge || ag_intern)
       AND EXISTS (SELECT 1 FROM arbeitsgang_stundensatz s WHERE s.arbeitsgang_id = a.id)
       AND NOT EXISTS (SELECT 1 FROM arbeitsgang_stundensatz s WHERE s.arbeitsgang_id = a.id AND s.jahr = j.jahr);
 
@@ -119,60 +136,52 @@ BEGIN
         SELECT array_agg(pp.id ORDER BY p2.anlegedatum, pp.id) INTO offen
         FROM projekt p2 JOIN projekt_produktkategorie pp ON pp.projekt_id = p2.id
         WHERE NOT p2.abgeschlossen AND p2.anlegedatum <= tag;
-        IF offen IS NULL THEN
-            -- Vor den laufenden Projekten (frei gewordener Tag nach einer Datumsverschiebung): auf den
-            -- jüngsten Regie-Auftrag aus demo-jahr.sql, der an dem Tag schon lief, Werkstatt 8 h, Büro 4,5 h Planung & Aufmaß
-            INSERT INTO zeitbuchung (mitarbeiter_id, projekt_id, arbeitsgang_id, arbeitsgang_stundensatz_id,
-                                     start_zeit, ende_zeit, anzahl_in_stunden, typ, erfasst_via, erfasst_am,
-                                     erfasst_von_mitarbeiter_id, version)
-            SELECT l.ma, r.id, b.ag, s.id, tag + b.von, tag + b.von + b.std * interval '1 hour', b.std, 'ARBEIT',
-                   'MOBILE_APP', tag + b.von + b.std * interval '1 hour', l.ma, 0
-            FROM unnest(leute) WITH ORDINALITY AS l(ma, i)
-            CROSS JOIN LATERAL (SELECT p.id FROM projekt p
-                                WHERE p.projekt_art = 'REGIE' AND p.anlegedatum <= tag
-                                ORDER BY p.anlegedatum DESC, p.id LIMIT 1) r
-            CROSS JOIN LATERAL (VALUES (time '07:00', 4.5,
-                                        CASE WHEN l.ma = ANY (coalesce(buero, '{}')) THEN gaenge[1] ELSE gaenge[2 + (l.i::int % 4)] END),
-                                       (time '12:00', 3.5, gaenge[2 + ((l.i::int + 1) % 4)])) AS b(von, std, ag)
-            JOIN arbeitsgang_stundensatz s ON s.arbeitsgang_id = b.ag AND s.jahr = EXTRACT(YEAR FROM tag)::int
-            WHERE (b.von = time '07:00' OR NOT l.ma = ANY (coalesce(buero, '{}')))
-              AND NOT EXISTS (SELECT 1 FROM zeitbuchung z WHERE z.mitarbeiter_id = l.ma
-                                 AND z.start_zeit >= tag AND z.start_zeit < tag + 1)
-              AND NOT EXISTS (SELECT 1 FROM abwesenheit a WHERE a.mitarbeiter_id = l.ma AND a.datum = tag);
-            GET DIAGNOSTICS i = ROW_COUNT;
-            gebucht := gebucht + i;  -- Buchungen (Werkstatt zwei je Tag), nur für die Meldung
-            CONTINUE;
-        END IF;
         i := 0;
         FOREACH ma IN ARRAY leute LOOP
             i := i + 1;
             CONTINUE WHEN EXISTS (SELECT 1 FROM zeitbuchung z WHERE z.mitarbeiter_id = ma
                                      AND z.start_zeit >= tag AND z.start_zeit < tag + 1)
                        OR EXISTS (SELECT 1 FROM abwesenheit a WHERE a.mitarbeiter_id = ma AND a.datum = tag);
-            IF ma = ANY (coalesce(buero, '{}')) THEN
-                -- Büro: vormittags Planung & Aufmaß, reihum auf die laufenden Projekte
+            -- Büro: vormittags 4,5 h Planung & Aufmaß; Werkstatt: 4,5 h und 4 h im Wechsel der Arbeitsgänge
+            FOR b IN SELECT * FROM (VALUES
+                        (time '07:00', 4.5, CASE WHEN ma = ANY (coalesce(buero, '{}')) THEN gaenge[1]
+                                                 ELSE gaenge[2 + (i + EXTRACT(DOY FROM tag)::int) % 4] END),
+                        (time '12:00', 4.0, gaenge[2 + (i + EXTRACT(DOY FROM tag)::int + 1) % 4])) AS t(von, std, ag)
+                     WHERE t.von = time '07:00' OR NOT ma = ANY (coalesce(buero, '{}')) LOOP
+                -- Das laufende Projekt, bei dem nach diesem Block noch am meisten übrig bleibt: Netto-
+                -- preis − Material − Einkauf − gebuchte Stunden × Satz, 20 % des Nettopreises bleiben
+                -- immer als Gewinn. Passt der Block nirgends mehr hinein, geht er aufs interne Projekt.
+                -- (Ware aus dem Lager zieht die Projektseite auch ab; die laufenden Demo-Projekte haben keine.)
+                ziel_p := NULL;
+                ziel_ppk := NULL;
+                SELECT pp.projekt_id, pp.id INTO ziel_p, ziel_ppk
+                FROM projekt_produktkategorie pp
+                JOIN projekt p2 ON p2.id = pp.projekt_id
+                CROSS JOIN LATERAL (
+                    SELECT coalesce(p2.brutto_preis, 0) / 1.19 * 0.8
+                           - coalesce((SELECT sum(m.betrag) FROM materialkosten m WHERE m.projekt_id = p2.id), 0)
+                           - coalesce((SELECT sum(a.berechneter_betrag) FROM lieferant_dokument_projekt_anteil a
+                                       WHERE a.projekt_id = p2.id), 0)
+                           - coalesce((SELECT sum(z.anzahl_in_stunden * s.satz) FROM zeitbuchung z
+                                       JOIN arbeitsgang_stundensatz s ON s.id = z.arbeitsgang_stundensatz_id
+                                       WHERE z.projekt_id = p2.id), 0) AS uebrig) r
+                WHERE pp.id = ANY (coalesce(offen, '{}'))
+                  AND r.uebrig >= b.std * (SELECT s.satz FROM arbeitsgang_stundensatz s
+                                           WHERE s.arbeitsgang_id = b.ag AND s.jahr = EXTRACT(YEAR FROM tag)::int)
+                ORDER BY r.uebrig DESC, pp.id
+                LIMIT 1;
+                IF ziel_p IS NULL THEN
+                    ziel_p := intern;
+                    b.ag := CASE WHEN ma = ANY (coalesce(buero, '{}')) THEN ag_intern[2] ELSE ag_intern[1] END;
+                END IF;
                 INSERT INTO zeitbuchung (mitarbeiter_id, projekt_id, projekt_produktkategorie_id, arbeitsgang_id,
                                          arbeitsgang_stundensatz_id, start_zeit, ende_zeit, anzahl_in_stunden, typ,
                                          erfasst_via, erfasst_am, erfasst_von_mitarbeiter_id, version)
-                SELECT ma, pp.projekt_id, pp.id, gaenge[1], s.id, tag + time '07:00', tag + time '11:30', 4.5,
-                       'ARBEIT', 'MOBILE_APP', tag + time '11:30', ma, 0
-                FROM projekt_produktkategorie pp
-                JOIN arbeitsgang_stundensatz s ON s.arbeitsgang_id = gaenge[1] AND s.jahr = EXTRACT(YEAR FROM tag)::int
-                WHERE pp.id = offen[1 + (EXTRACT(DOY FROM tag)::int + i) % array_length(offen, 1)];
-                gebucht := gebucht + 1;
-                CONTINUE;
-            END IF;
-            INSERT INTO zeitbuchung (mitarbeiter_id, projekt_id, projekt_produktkategorie_id, arbeitsgang_id,
-                                     arbeitsgang_stundensatz_id, start_zeit, ende_zeit, anzahl_in_stunden, typ,
-                                     erfasst_via, erfasst_am, erfasst_von_mitarbeiter_id, version)
-            SELECT ma, pp.projekt_id, pp.id, b.ag, s.id, tag + b.von, tag + b.bis,
-                   EXTRACT(EPOCH FROM b.bis - b.von) / 3600, 'ARBEIT', 'MOBILE_APP', tag + b.bis, ma, 0
-            FROM (VALUES (neubau_ppk, time '07:00', time '11:30', gaenge[2 + (i + EXTRACT(DOY FROM tag)::int) % 4]),
-                         (offen[1 + (EXTRACT(DOY FROM tag)::int + i * 3 + 1) % array_length(offen, 1)],
-                          time '12:00', time '16:00', gaenge[2 + (i + EXTRACT(DOY FROM tag)::int + 1) % 4])
-                 ) AS b(ppk_id, von, bis, ag)
-            JOIN projekt_produktkategorie pp ON pp.id = b.ppk_id
-            JOIN arbeitsgang_stundensatz s ON s.arbeitsgang_id = b.ag AND s.jahr = EXTRACT(YEAR FROM tag)::int;
+                SELECT ma, ziel_p, ziel_ppk, b.ag, s.id, tag + b.von, tag + b.von + b.std * interval '1 hour', b.std,
+                       'ARBEIT', 'MOBILE_APP', tag + b.von + b.std * interval '1 hour', ma, 0
+                FROM arbeitsgang_stundensatz s
+                WHERE s.arbeitsgang_id = b.ag AND s.jahr = EXTRACT(YEAR FROM tag)::int;
+            END LOOP;
             gebucht := gebucht + 1;
         END LOOP;
     END LOOP;

@@ -8,9 +8,11 @@
 -- Butter-Geschäft über Stunden: je Monat ein Regie-Auftrag für zwei Stammkunden,
 --   "Wohnanlagen <Monat>"   Wohnbau Exempel GmbH, Reparaturen und Wartung in den Wohnanlagen
 --   "Bauhof & Schulen <Monat>"  Gemeinde Musterdorf, Schlosserarbeiten für Bauhof und Schulen
--- Am Monatsende eine Rechnung über die Werkstattstunden (Satz des Jahres) und das Material mit
--- 15 % Aufschlag; das Material kaufen Stahlhandel, Verzinkerei bzw. Schrauben Muster ein
--- (bezahlte Lieferantenrechnungen, dem Auftrag zugeordnet).
+-- Am Monatsende eine Rechnung über alle gebuchten Stunden (Werkstatt sowie Planung & Aufmaß, je zum
+-- Satz des Arbeitsgangs im Jahr) und das Material mit 20 % Aufschlag. Jeder Auftrag schließt damit
+-- in der Nachkalkulation mit Gewinn ab (Nettopreis − Stunden × Satz − Einkauf = Materialaufschlag).
+-- Das Material kaufen Stahlhandel, Verzinkerei bzw. Schrauben Muster ein (bezahlte
+-- Lieferantenrechnungen, dem Auftrag zugeordnet).
 --
 -- Je Arbeitstag und Person, solange nicht schon gebucht:
 --   Werkstatt (Jonas, Lena, Paul)  8 h: vormittags und nachmittags auf einen der beiden Regie-
@@ -51,7 +53,8 @@ DECLARE
     tag date; i int; ma bigint;
     soll numeric; h0 numeric; rest numeric;
     regie bigint; ag bigint; von time;
-    satz numeric; stunden numeric; material numeric; rdatum date; dok bigint;
+    werkstatt_eur numeric; planung_h numeric; planung_eur numeric;
+    stunden numeric; material numeric; rdatum date; dok bigint;
     bloecke int := 0;
 BEGIN
     IF current_setting('demo.geladen', true) IS DISTINCT FROM 'ja' THEN
@@ -161,22 +164,29 @@ BEGIN
     FOR r IN SELECT * FROM demo_regie ORDER BY monat, nr LOOP
         idx := idx + 1;
         monat_ende := least((r.monat + interval '1 month - 1 day')::date, ende);
-        SELECT coalesce(sum(z.anzahl_in_stunden), 0) INTO stunden
-        FROM zeitbuchung z WHERE z.projekt_id = r.projekt AND z.arbeitsgang_id <> ag_planung;
+        -- Stunden zum Satz, mit dem sie gebucht sind (so rechnet auch die Nachkalkulation)
+        SELECT coalesce(sum(z.anzahl_in_stunden) FILTER (WHERE z.arbeitsgang_id <> ag_planung), 0),
+               coalesce(sum(z.anzahl_in_stunden * s.satz) FILTER (WHERE z.arbeitsgang_id <> ag_planung), 0),
+               coalesce(sum(z.anzahl_in_stunden) FILTER (WHERE z.arbeitsgang_id = ag_planung), 0),
+               coalesce(sum(z.anzahl_in_stunden * s.satz) FILTER (WHERE z.arbeitsgang_id = ag_planung), 0)
+        INTO stunden, werkstatt_eur, planung_h, planung_eur
+        FROM zeitbuchung z JOIN arbeitsgang_stundensatz s ON s.id = z.arbeitsgang_stundensatz_id
+        WHERE z.projekt_id = r.projekt;
         CONTINUE WHEN stunden = 0;
-        SELECT s.satz INTO STRICT satz FROM arbeitsgang_stundensatz s
-        WHERE s.arbeitsgang_id = ag_planung AND s.jahr = EXTRACT(YEAR FROM r.monat)::int;
         material := round(stunden * (9 + (idx * 7) % 5), 2);
         rdatum := monat_ende + 3;
 
         dok := pg_temp.demo_dokument('RECHNUNG', rdatum, r.projekt, NULL, r.kunde, NULL, r.titel,
                   jsonb_build_array(
-                      jsonb_build_object('t', 'Arbeitsstunden laut Stundennachweis',
-                                         'b', 'Werkstatt und Montage, Aufmaß und Planung sind enthalten.',
-                                         'm', stunden, 'e', 'Std.', 'p', satz),
+                      jsonb_build_object('t', 'Arbeitsstunden Werkstatt und Montage laut Stundennachweis',
+                                         'b', 'Zuschnitt, Schweißen, Montage und Oberfläche.',
+                                         'm', stunden, 'e', 'Std.', 'p', round(werkstatt_eur / stunden, 2)),
+                      jsonb_build_object('t', 'Aufmaß, Planung und Bauleitung laut Stundennachweis',
+                                         'b', 'Aufmaß vor Ort, Abstimmung mit der Hausverwaltung bzw. dem Bauhof.',
+                                         'm', planung_h, 'e', 'Std.', 'p', coalesce(round(planung_eur / nullif(planung_h, 0), 2), 0)),
                       jsonb_build_object('t', 'Material laut Lieferscheinen',
                                          'b', 'Stahl, Verzinkung und Befestigungsmaterial.',
-                                         'm', 1, 'e', 'psch.', 'p', round(material * 1.15, 2))),
+                                         'm', 1, 'e', 'psch.', 'p', round(material * 1.20, 2))),
                   p_bezahlt => true);
         UPDATE projekt p SET brutto_preis = d.betrag_brutto
         FROM ausgangs_geschaeftsdokument d WHERE d.id = dok AND p.id = r.projekt;

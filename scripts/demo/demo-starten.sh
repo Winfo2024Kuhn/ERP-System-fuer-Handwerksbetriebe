@@ -42,7 +42,7 @@ echo "Demo-Daten laden ..."
 # Alle Teile in EINER psql-Sitzung: Die Hilfsfunktionen (pg_temp) und die Sperre
 # "demo.geladen" aus Teil 1 gelten nur innerhalb der Sitzung.
 cat scripts/demo/demo-bausteine.sql scripts/demo/demo-daten.sql scripts/demo/demo-betrieb.sql scripts/demo/demo-abgeschlossen.sql scripts/demo/demo-jahr.sql \
-    scripts/demo/demo-laufend.sql scripts/demo/demo-anfragen.sql scripts/demo/demo-einkauf.sql \
+    scripts/demo/demo-laufend.sql scripts/demo/demo-anfragen.sql scripts/demo/demo-einkauf.sql scripts/demo/demo-kostenstellen.sql \
     scripts/demo/demo-termine.sql scripts/demo/demo-zeiten-auffuellen.sql \
     | demo_psql "$app_db"
 pdfs_erzeugen
@@ -55,7 +55,7 @@ echo "App neu starten ..."
 warte_auf_app 300
 
 echo
-echo "Fertig: http://localhost:8080 (wer sich zuerst registriert, wird Admin)"
+echo "Fertig: http://localhost:8080 (Anmeldung: demo / demo123, Admin)"
 echo "Mails (Fake-Postfach): http://127.0.0.1:8025"
 echo "Handy-App: http://localhost:8080/zeiterfassung/#token=de300000-0000-4000-8000-000000000002 (Max Mustermann)"
 echo "Danach Ausgangsstand sichern: scripts/demo/demo-zuruecksetzen.sh --speichern"
