@@ -32,7 +32,7 @@ Es läuft selbst gehostet im Firmennetz, die Daten bleiben im Betrieb. Die Mitar
 
 ## Ausprobieren
 
-Voraussetzung ist [Docker](https://www.docker.com/products/docker-desktop/), unter Windows zusätzlich Git Bash oder WSL. Das Skript baut das Image, startet Datenbank und App als eigenes Compose-Projekt `erp-demo` und füllt sie mit einem erfundenen Metallbaubetrieb (24 Projekte, Zeitbuchungen, Rechnungen, Zeitkonten).
+Voraussetzung ist [Docker](https://www.docker.com/products/docker-desktop/), unter Windows zusätzlich Git Bash oder WSL. Das Skript baut das Image, startet Datenbank, App und das Fake-Postfach Mailpit als eigenes Compose-Projekt `erp-demo` und füllt sie mit einem erfundenen Metallbaubetrieb: 3 Anfragen, 5 laufende und 20 abgeschlossene Projekte, jedes mit Geschäftsdokumenten (Angebot, Auftragsbestätigung, Rechnungen), Zeiten, Material, Bautagebuch, Dateien und E-Mails, dazu Zeitkonten, Termine und Lieferantenrechnungen zum Zuordnen.
 
 ```bash
 git clone https://github.com/Winfo2024Kuhn/ERP-System-fuer-Handwerksbetriebe.git
@@ -40,7 +40,7 @@ cd ERP-System-fuer-Handwerksbetriebe
 scripts/demo/demo-starten.sh
 ```
 
-Danach `http://localhost:8080` öffnen und gleich registrieren: Der erste Benutzer wird Admin, und die App ist im lokalen Netz erreichbar. Die Handy-App liegt unter `/zeiterfassung`, angemeldet wird per QR-Code aus der Mitarbeiterverwaltung. Damit ein echtes Handy ihn öffnen kann, beim Start die Netzwerkadresse des Rechners mitgeben: `ZEITERFASSUNG_URL=http://192.168.1.20:8080 scripts/demo/demo-starten.sh`. Ohne HTTPS laufen Stempeln und Ansehen, Offline-Modus und Push-Nachrichten aber nicht. Alles wieder entfernen: `docker compose -p erp-demo down -v`.
+Danach `http://localhost:8080` öffnen und gleich registrieren: Der erste Benutzer wird Admin. Die Demo ist nur auf diesem Rechner erreichbar (`127.0.0.1`), denn ihre Handy-Anmelde-Codes sind öffentlich bekannt. Mails aus dem ERP landen nur in Mailpit (`http://127.0.0.1:8025`). Die Handy-App liegt unter `/zeiterfassung` und lässt sich im Browser oder iOS-Simulator auf demselben Rechner zeigen, als Max Mustermann direkt über `http://localhost:8080/zeiterfassung/#token=de300000-0000-4000-8000-000000000002`; ein echtes Handy im WLAN erreicht die Demo nicht. Wer das ERP vorführen will: Ausgangsstand sichern, nach der Vorführung in Sekunden zurücksetzen, Adressen und ein Vorschlag für den Rundgang stehen in [`scripts/demo/README.md`](scripts/demo/README.md). Alles wieder entfernen: `docker compose -p erp-demo -f docker-compose.yml -f scripts/demo/docker-compose.demo.yml down -v --remove-orphans` und `rm -rf scripts/demo/.laufzeit/ausgangsstand`.
 
 ## Funktionen
 
@@ -115,7 +115,7 @@ src/main/resources/db/postgresql/         Basis-Schema und Flyway-Migrationen
 react-pc-frontend/                        Desktop-Oberfläche
 react-zeiterfassung/                      Handy-App (PWA)
 deployment/docker-server/                 Einrichtung und Updater für den Betrieb
-scripts/demo/                             Demo-Start und Demo-Daten
+scripts/demo/                             Demo-Start, Demo-Daten und Zurücksetzen
 docs/                                     Fachliche und technische Dokumentation
 ```
 

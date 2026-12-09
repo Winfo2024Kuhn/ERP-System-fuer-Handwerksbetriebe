@@ -1,0 +1,105 @@
+# Demo zum Vorführen
+
+Ein erfundener Metallbaubetrieb („Mustermann Metallbau GmbH“) auf dem eigenen Rechner. Lieber wenige Projekte und Anfragen, dafür überall Leben drin: Was man in der Vorführung aufklickt, hat Geschäftsdokumente, Tagebuch-Einträge, Dateien und E-Mails. Mails gehen wirklich raus, landen aber nur im Fake-Postfach Mailpit. Nach der Vorführung geht es mit einem Befehl in Sekunden zurück auf den Ausgangsstand.
+
+Nur für den eigenen Rechner: Die Demo hat feste, öffentlich bekannte Handy-Anmelde-Codes und einen festen Schlüssel. Deshalb lauschen ERP (8080), Mailpit (8025) und Datenbank (5432) nur auf diesem Rechner (`127.0.0.1`), nicht im lokalen Netz.
+
+## Einmal einrichten
+
+Voraussetzung: Docker (Docker Desktop, Compose 2.24.4 oder neuer) und `openssl`. Getestet unter macOS; Linux und WSL sollten genauso laufen, Git Bash unter Windows ist ungetestet.
+
+1. Starten (der erste Build dauert einige Minuten):
+
+   ```bash
+   scripts/demo/demo-starten.sh
+   ```
+
+2. `http://localhost:8080` öffnen und registrieren: Wer sich zuerst registriert, wird Admin.
+3. Unter **Benutzer** das eigene Konto mit dem Mitarbeiter **Max Mustermann** verknüpfen. Er ist in der Abteilung „Büro“ und darf Rechnungen sehen und freigeben. Ohne die Verknüpfung bleiben die Eingangsrechnungen unter „Offene Posten“ leer (unter „Bestellungen“ stehen sie trotzdem), und Bautagebuch-Einträge lassen sich nicht unter eigenem Namen speichern.
+4. Bei Bedarf weitere Kleinigkeiten einstellen (Logo, Briefpapier …).
+5. Diesen Stand als Ausgangsstand sichern:
+
+   ```bash
+   scripts/demo/demo-zuruecksetzen.sh --speichern
+   ```
+
+## Nach jeder Vorführung
+
+```bash
+scripts/demo/demo-zuruecksetzen.sh
+```
+
+Hält die App kurz an, spielt Datenbank und Uploads zurück, leert das Mailpit-Postfach und startet die App wieder. Kein Neu-Build. Danach im Browser neu anmelden. Auch eine in der Vorführung zum Projekt gemachte Anfrage ist danach wieder da.
+
+**Datumswerte:** Die Demo-Daten hängen am Tag, an dem sie geladen wurden („Anfrage von vor 3 Tagen“, Zeitkonten bis gestern gebucht). Ist der Ausgangsstand älter als heute, verschiebt das Zurücksetzen alle Datumswerte um ganze Wochen nach vorn (`demo-datum-verschieben.sql`) und bucht die übrigen Arbeitstage bis gestern nach (`demo-zeiten-auffuellen.sql`). Die PDFs der Demo-Dokumente werden dabei neu erzeugt, damit ihr Datum passt. Die Demo sieht so an jedem Tag frisch aus, auch Wochen nach dem Speichern. Feiertage, Audit-Einträge und alles, was ein Datum nur als Text oder Zahl trägt, bleiben, wie sie sind: Auftrags- und Dokumentnummern (`2026/12/…`) und Jahres-/Monatszahlen (z. B. Stundensätze je Jahr). Über einen Jahreswechsel hinweg passen Nummern und Datum dann nicht mehr ganz zusammen; die Auswertungen stimmen trotzdem.
+
+**Gut zu wissen:**
+
+- Zugangsdaten, die man in der Demo einträgt (Postfächer, Shop-Zugänge), werden nur mit dem öffentlich bekannten Demo-Schlüssel verschlüsselt. Keine echten Passwörter eintragen.
+- `demo-starten.sh` startet die App nach dem Laden einmal neu: Dabei verkettet sie die Rechnungen der Demo in der GoBD-Hash-Kette (Prüfung unter Rechnungen: „intakt“) und verschlüsselt die Handy-Codes, die die Mitarbeiterverwaltung samt QR-Code anzeigt.
+- Die PDFs der Demo-Dokumente (Angebote, Rechnungen, Werkpläne, Lieferantenrechnungen) sind schlichte einseitige Beispielbelege aus `demo-pdfs.sql`, nicht das Briefpapier der App. Ein im Dokumenteditor neu erzeugtes PDF sieht wie gewohnt aus.
+
+## Adressen
+
+| Was | Adresse |
+| --- | --- |
+| ERP | `http://localhost:8080` |
+| Fake-Postfach (Mailpit) | `http://127.0.0.1:8025` |
+| Handy-App als **Max Mustermann** (für die Vorführung) | `http://localhost:8080/zeiterfassung/#token=de300000-0000-4000-8000-000000000002` |
+| Handy-App als Jonas Beispiel (Werkstatt, Zeitkonto) | `http://localhost:8080/zeiterfassung/#token=de300000-0000-4000-8000-000000000001` |
+
+Beide Adressen öffnen die Handy-App im iOS-Simulator oder Browser auf demselben Mac. Max Mustermann sieht im Kalender seine Termine, Jonas Beispiel hat ein Stundenkonto mit gebuchten Arbeitstagen. Die App nimmt den Code aus der Adresse, merkt ihn sich und entfernt ihn aus der Adresszeile. Die Codes aller Mitarbeiter samt QR-Code zeigt die Mitarbeiterverwaltung. Ein echtes Handy im WLAN erreicht die Demo nicht, weil Port 8080 nur auf diesem Rechner offen ist: Die Demo-Codes sind öffentlich bekannt. Gezeigt wird die Handy-App im iOS-Simulator oder im Browser auf demselben Rechner.
+
+## Was drin ist
+
+| Bereich | Inhalt |
+| --- | --- |
+| Anfragen (3) | **Kellertreppe Probe** (Jan Probe), **Vordach Hauseingang** (Anna Exempel), **Zaun Spielplatz** (Gemeinde Musterdorf). Jede mit Anfragenummer (Nummer des Angebots), Beschreibung, verschicktem Angebot, zwei Notizen im Tagebuch, einer PDF-Datei, zwei E-Mails (Anfrage des Kunden, Antwort mit Angebot als Anhang) und einem Termin. |
+| Laufende Projekte (5) | **Neubau Wohnanlage Hafen, Haus B** (Angebot → AB → 3 Abschlagsrechnungen, eine offen), **Balkonanlage Lindenhof** (Angebot → AB → Abschlagsrechnung, Bautagebuch mit 5 Fotos), **Zaun Bauhof Musterdorf** (Angebot → AB → Abschlagsrechnung), **Vordach Beispiel** (Angebot → AB). Alle mit Zeiten, Material, Tagebuch, Werkplan, zwei E-Mails und Terminen. Dazu **Balkongeländer und Vordach Familie Muster**: nur ein Angebots-Entwurf zum Live-Umwandeln, mit Tagebuch, Aufmaßblatt, E-Mails und Termin, aber noch ohne Zeiten und Material (noch nicht beauftragt). |
+| Abgeschlossene Projekte (20) | Je 10 Treppengeländer und Balkongeländer der letzten zwei Jahre, jedes mit Angebot → AB → bezahlter Rechnung (PDF), Zeiten, Material und zwei Tagebuch-Einträgen. Grundlage für die Zeit-Vorhersage und den Umsatz in der Erfolgsanalyse. |
+| Kunden (6) | Erika Beispiel, Wohnbau Exempel GmbH, Familie Muster, Jan Probe, Gemeinde Musterdorf, Anna Exempel. Jeder hat Projekte, Dokumente, E-Mails und eine Notiz. |
+| Lieferanten (4) | Stahlhandel Beispiel KG, Verzinkerei Probe, Schrauben Muster GmbH, Glas Exempel GmbH. Jeder mit Rechnungen (PDF), Ansprechpartner, Notiz und E-Mail; die Verzinkerei mit einer erledigten Reklamation. |
+| Mitarbeiter (5) | Max Mustermann (Chef, Büro), Erika Musterfrau (Büro), Jonas Beispiel, Lena Probe, Paul Platzhalter (Werkstatt/Montage, Zeitkonten mit gebuchten Arbeitstagen). |
+
+Leer bleiben nur Reiter, die Daten von außen brauchen: **Anrufe** (FRITZ!Box-Anbindung) und bei Kunden ohne offene Anfrage der Reiter **Anfragen**.
+
+## Vorschlag für den Rundgang
+
+| Funktion | Wo | Was zeigen |
+| --- | --- | --- |
+| Anfrage | **Anfragen** → Kellertreppe Probe | Anfragenummer, Beschreibung, E-Mail des Kunden und Antwort mit Angebot, Aufmaßblatt, Notizen. Aus einer Anfrage ein Projekt machen: Projekte → „Neues Projekt“ → Anfrage wählen; Angebot, Dateien, Tagebuch und E-Mails ziehen mit um. |
+| Angebot → Auftragsbestätigung | Projekt **Balkongeländer und Vordach Familie Muster** → Geschäftsdokumente | Angebots-Entwurf (Balkongeländer 8,5 m, Vordach, Montage; 8.205,05 € brutto). „Folgedokument erstellen → Auftragsbestätigung“, im Editor öffnen, per E-Mail an `kunde3@example.com` schicken. |
+| Mailversand | `http://127.0.0.1:8025` | Die AB-Mail mit PDF-Anhang ist sofort da. Nichts verlässt den Rechner. |
+| Dokumentkette und Abschläge | Projekt **Neubau Wohnanlage Hafen, Haus B** → Geschäftsdokumente | Angebot → Auftragsbestätigung → drei Abschlagsrechnungen (zwei bezahlt, eine offen), dazu die zugeordneten Lieferantenrechnungen. Die offene Rechnung steht auch unter **Offene Posten**. |
+| Eingangsrechnung zuordnen | Einkauf → **Bestellungen** → Reiter „Rechnung zuordnen“ | Zwei Rechnungen mit PDF: Stahlhandel Beispiel KG (SB-24518, 2.585,60 € netto) und Verzinkerei Probe (VZ-8231, 1.827,20 € netto), beide mit „Kommission: Balkonanlage Lindenhof“. „Projekten zuordnen“ → Balkonanlage Lindenhof, 100 %. |
+| Nachkalkulation | Projekt **Balkonanlage Lindenhof** (vor und nach dem Zuordnen öffnen) | Kachel „Material“ steigt um den Nettobetrag, „Gewinn“ sinkt. Zeiten der Werkstatt laufen täglich auf das Projekt. |
+| Bautagebuch | Projekt **Balkonanlage Lindenhof** → Reiter „Tagebuch“ | Sechs Einträge über sieben Wochen, fünf davon mit Fotos: Aufmaß Bestand, Zugang, Bestandsgeländer, Rohbau mit Gerüst, Montagetreppe; zuletzt „Alle Balkone montiert“ als Text. Dieselben Einträge sieht die Handy-App am Projekt. |
+| Kunde | **Kunden** → Wohnbau Exempel GmbH | Zwei laufende und mehrere abgeschlossene Projekte, alle Dokumente, E-Mails, Notiz. |
+| Zeit-Vorhersage je Kategorie | **Leistungen** → Ordner „Treppengeländer“ oder „Balkongeländer“ → Reiter „Auswertung“ | Je 10 abgeschlossene Projekte mit unterschiedlicher Länge: Punktwolke, Gerade (Fixzeit + Stunden je Meter) und Vorhersage für eine neue Menge. |
+| Umsatz | **Erfolgsanalyse**, **Rechnungsübersicht** | Bezahlte Rechnungen der letzten zwei Jahre, je mit PDF. |
+| Termine | **Terminkalender** am PC und Kalender der Handy-App (als Max Mustermann) | Zwölf Termine in dieser und den nächsten zwei Wochen: Baubesprechungen Neubau Hafen, Aufmaß und Besprechungen zu den Anfragen, Lieferung der Verzinkerei, Abnahme und Montage Lindenhof, Montage Vordach, Tor setzen am Bauhof, Gespräch mit Familie Muster, ein Firmentermin für alle. |
+| Handy-Zeiterfassung | iOS-Simulator, Adresse oben (Max Mustermann) | Einstempeln, Projekt wählen, Bautagebuch am Projekt ansehen, Termine im Kalender. Die Buchung erscheint am PC im Zeitkalender. Das Stundenkonto zeigt man besser mit Jonas Beispiel. |
+
+## Dateien
+
+| Datei | Zweck |
+| --- | --- |
+| `demo-starten.sh` | Baut das Image, startet Datenbank, Mailpit und App, lädt die Demo-Daten (nur in eine leere Datenbank) und kopiert Fotos und PDFs in die Upload-Ablage |
+| `demo-zuruecksetzen.sh` | `--speichern` sichert den Ausgangsstand, ohne Argument wird er zurückgespielt |
+| `demo-gemeinsam.sh` | Gemeinsame Bausteine der beiden Skripte (Compose-Aufruf, Warten auf die App, Zertifikat für Mailpit, PDFs erzeugen, Dateien kopieren) |
+| `docker-compose.demo.yml` | Ergänzung zu `docker-compose.yml`: Mailpit, Truststore und Schalter, damit die App nichts nach außen schickt |
+| `demo-bausteine.sql` | Hilfsfunktionen für die übrigen Teile: Nummern wie die App, Dokument mit Positionen (Rechnungen gebucht, mit Offenem Posten und Audit-Zeilen), E-Mail |
+| `demo-daten.sql` | Teil 1: Firma, Mitarbeiter, Stundensätze, Leistungen, Lieferanten, Kunden, Zeitkonten; Sperre gegen nicht leere Datenbanken |
+| `demo-abgeschlossen.sql` | 20 abgeschlossene Projekte mit Dokumentkette (Kategorie-Analyse, Umsatz) |
+| `demo-laufend.sql` | Laufende Projekte mit Dokumentkette, Material, Tagebuch, Dateien, E-Mails |
+| `demo-anfragen.sql` | Drei Anfragen mit Angebot, Notizen, Datei, E-Mails |
+| `demo-einkauf.sql` | Lieferantenrechnungen (zwei offen zum Zuordnen), Ansprechpartner, Notizen, Lieferanten-Mails |
+| `demo-termine.sql` | Termine im Kalender (PC und Handy-App) |
+| `demo-pdfs.sql` | Erzeugt die PDFs zu den Demo-Dokumenten (beim Laden und nach einer Datumsverschiebung) |
+| `demo-zeiten-auffuellen.sql` | Bucht die Arbeitstage der Zeitkonten bis gestern (beim Laden und beim Zurücksetzen) |
+| `demo-datum-verschieben.sql` | Schiebt beim Zurücksetzen alle Datumswerte um ganze Wochen |
+| `bilder/`, `belege/` | Fotos fürs Bautagebuch (bereinigt, ohne Ortsdaten), die beiden erfundenen Lieferantenrechnungen zum Zuordnen |
+| `rundgang-mobil-aufnehmen.mjs` | Nimmt den Handy-Rundgang für die README auf |
+| `.laufzeit/` (gitignored) | Zertifikat für Mailpit, gespeicherter Ausgangsstand |
+
+Alles entfernen (Datenbank, Uploads, Ausgangsstand in der Datenbank): `docker compose -p erp-demo -f docker-compose.yml -f scripts/demo/docker-compose.demo.yml down -v --remove-orphans`, danach `scripts/demo/.laufzeit/ausgangsstand` löschen.
