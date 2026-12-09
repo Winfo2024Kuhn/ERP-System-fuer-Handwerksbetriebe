@@ -33,6 +33,7 @@ DECLARE
     lf_stahl bigint; lf_schrauben bigint; lf_verzinkerei bigint; lf_glas bigint; lf_werkzeug bigint;
     k bigint[];
     zk_start date; zk_modell bigint;
+    demo_benutzer bigint; signatur bigint;
 BEGIN
     -- Nur in eine frische Datenbank: Sobald jemand Stammdaten oder Zeiten
     -- angelegt hat, bleibt alles unverändert.
@@ -278,6 +279,27 @@ BEGIN
     -- Ohne diese Angabe rechnet der Stundensatz-Rechner mit 8 h je Werktag und zeigt einen Hinweis.
     -- Sein Unternehmerlohn (kalkulatorisch, wie ein angestellter Meister) gehört in den Stundensatz.
     UPDATE mitarbeiter SET produktive_stunden_woche = 20, kalkulatorischer_lohn_monat = 5500 WHERE id = ma_max;
+
+    -- Anmeldung für die Vorführung, damit der Start einfach ist: Benutzer "demo", Passwort "demo123",
+    -- Admin, mit Max Mustermann verknüpft (Rechnungen freigeben, Bautagebuch unter eigenem Namen).
+    -- Nur Demo: Das Passwort steht öffentlich in scripts/demo/README.md. Der Hash ist BCrypt wie in
+    -- SecurityConfig (htpasswd -bnBC 10, Präfix $2y$ → $2a$).
+    INSERT INTO frontend_user_profile (active, username, display_name, password_hash, mitarbeiter_id)
+    VALUES (true, 'demo', 'Max Mustermann', '$2a$10$o5K2a8IKy5JkO0fTiWWWRexl2WXj1pKf5ztdVX8MN77Uz/kf2m2me', ma_max)
+    RETURNING id INTO demo_benutzer;
+    INSERT INTO frontend_user_profile_role (frontend_user_profile_id, role_name)
+    VALUES (demo_benutzer, 'USER'), (demo_benutzer, 'ADMIN');
+
+    -- E-Mail-Signaturen: eigene für den Demo-Benutzer (Standard beim Schreiben) und die System-
+    -- Signatur für automatische Mails statt des Platzhalters aus dem Basis-Schema.
+    INSERT INTO email_signature (is_system_default, created_at, updated_at, name, html, besitzer_id, firmen_vorlage)
+    VALUES (false, now(), now(), 'Max Mustermann', '<table cellpadding="0" cellspacing="0" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#334155;"><tr><td style="border-left:3px solid #e11d48;padding-left:10px;"><p style="margin:0;font-weight:bold;color:#0f172a;">Max Mustermann</p><p style="margin:0 0 6px 0;">Metallbaumeister, Geschäftsführer</p><p style="margin:0;font-weight:bold;color:#e11d48;">Mustermann Metallbau GmbH</p><p style="margin:0;">Musterstraße 1 · 12345 Musterstadt</p><p style="margin:0;">Telefon 01234 567890 · <a href="mailto:max@mustermann-metallbau.example" style="color:#334155;">max@mustermann-metallbau.example</a></p><p style="margin:0;"><a href="https://www.mustermann-metallbau.example" style="color:#334155;">www.mustermann-metallbau.example</a></p></td></tr></table>', demo_benutzer, false)
+    RETURNING id INTO signatur;
+    UPDATE frontend_user_profile SET default_signature_id = signatur WHERE id = demo_benutzer;
+    UPDATE email_signature
+    SET name = 'Mustermann Metallbau (automatische E-Mails)', updated_at = now(),
+        html = '<table cellpadding="0" cellspacing="0" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#334155;"><tr><td style="border-left:3px solid #e11d48;padding-left:10px;"><p style="margin:0 0 6px 0;">Mit freundlichen Grüßen<br>Ihr Team von Mustermann Metallbau</p><p style="margin:0;font-weight:bold;color:#e11d48;">Mustermann Metallbau GmbH</p><p style="margin:0;">Musterstraße 1 · 12345 Musterstadt · Telefon 01234 567890</p><p style="margin:0;"><a href="mailto:info@mustermann-metallbau.example" style="color:#334155;">info@mustermann-metallbau.example</a> · <a href="https://www.mustermann-metallbau.example" style="color:#334155;">www.mustermann-metallbau.example</a></p><p style="margin:6px 0 0 0;font-size:11px;color:#64748b;">Geschäftsführer Max Mustermann · Amtsgericht Musterstadt HRB 12345 · USt-IdNr. DE123456789</p></td></tr></table>'
+    WHERE is_system_default AND html LIKE '%data-system-placeholder%';
 
     -- Feste Kosten ohne Eingangsrechnung (Miete, Leasing, Versicherungen …): Sie gehen in die
     -- Erfolgsanalyse und als laufende Kosten in den Stundensatz-Rechner (keine BWA in der Demo).

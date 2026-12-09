@@ -55,7 +55,7 @@ echo "App neu starten ..."
 warte_auf_app 300
 
 echo
-echo "Fertig: http://localhost:8080 (wer sich zuerst registriert, wird Admin)"
+echo "Fertig: http://localhost:8080 (Anmeldung: demo / demo123, Admin)"
 echo "Mails (Fake-Postfach): http://127.0.0.1:8025"
 echo "Handy-App: http://localhost:8080/zeiterfassung/#token=de300000-0000-4000-8000-000000000002 (Max Mustermann)"
 echo "Danach Ausgangsstand sichern: scripts/demo/demo-zuruecksetzen.sh --speichern"

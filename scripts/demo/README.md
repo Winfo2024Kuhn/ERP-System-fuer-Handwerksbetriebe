@@ -14,10 +14,9 @@ Voraussetzung: Docker (Docker Desktop, Compose 2.24.4 oder neuer) und `openssl`.
    scripts/demo/demo-starten.sh
    ```
 
-2. `http://localhost:8080` öffnen und registrieren: Wer sich zuerst registriert, wird Admin.
-3. Unter **Benutzer** das eigene Konto mit dem Mitarbeiter **Max Mustermann** verknüpfen. Er ist in der Abteilung „Büro“ und darf Rechnungen sehen und freigeben. Ohne die Verknüpfung bleiben die Eingangsrechnungen unter „Offene Posten“ leer (unter „Bestellungen“ stehen sie trotzdem), und Bautagebuch-Einträge lassen sich nicht unter eigenem Namen speichern.
-4. Bei Bedarf weitere Kleinigkeiten einstellen. Logo und Briefbogen (Formular-Vorlage „Standard“ für alle Geschäftsdokumente) sind schon eingerichtet.
-5. Diesen Stand als Ausgangsstand sichern:
+2. `http://localhost:8080` öffnen und mit Benutzer **demo**, Passwort **demo123** anmelden. Das Konto ist Admin und mit dem Mitarbeiter **Max Mustermann** verknüpft (Abteilung „Büro“, darf Rechnungen sehen und freigeben, Bautagebuch unter eigenem Namen). Es hat eine eigene E-Mail-Signatur; automatische Mails tragen die Firmen-Signatur. Das Passwort ist bewusst öffentlich: die Demo nur auf dem eigenen Rechner oder hinter einer geschützten Verbindung zeigen, nie offen ins Internet stellen.
+3. Bei Bedarf weitere Kleinigkeiten einstellen. Logo und Briefbogen (Formular-Vorlage „Standard“ für alle Geschäftsdokumente) sind schon eingerichtet.
+4. Diesen Stand als Ausgangsstand sichern:
 
    ```bash
    scripts/demo/demo-zuruecksetzen.sh --speichern

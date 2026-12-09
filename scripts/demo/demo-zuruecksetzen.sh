@@ -5,7 +5,7 @@
 #   scripts/demo/demo-zuruecksetzen.sh --speichern   jetzigen Stand als Ausgangsstand sichern
 #   scripts/demo/demo-zuruecksetzen.sh               Ausgangsstand zurückspielen
 #
-# Ablauf: einmal demo-starten.sh, im Browser als Admin registrieren, Kleinigkeiten
+# Ablauf: einmal demo-starten.sh, im Browser als demo / demo123 anmelden, Kleinigkeiten
 # einstellen, dann --speichern. Nach jeder Vorführung ohne Argument aufrufen.
 #
 # Gesichert werden die Datenbank (als Kopie "demo_ausgangsstand" im Postgres-Container,
@@ -115,4 +115,4 @@ trap - ERR
 echo "App starten ..."
 "${compose[@]}" start app >/dev/null
 warte_auf_app 300
-echo "Zurückgesetzt in $(( SECONDS - beginn )) s. Bitte im Browser neu anmelden: http://localhost:8080"
+echo "Zurückgesetzt in $(( SECONDS - beginn )) s. Bitte im Browser neu anmelden: http://localhost:8080 (demo / demo123)"
