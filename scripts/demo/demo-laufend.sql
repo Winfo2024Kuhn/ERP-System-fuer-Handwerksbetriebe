@@ -175,13 +175,13 @@ BEGIN
 
     -- Vordach Beispiel ---------------------------------------------------------
     p := pg_temp.demo_projekt('Vordach Beispiel', '1001', 55,
-        'Vordach aus Stahl und Glas über dem Hauseingang, 2,0 x 1,2 m, mit Wandkonsolen und Zugstangen.', 'Vordach', 1);
+        'Vordach aus Stahl und Glas über dem Hauseingang, 2,0 x 1,2 m, mit Wandkonsolen und Zugstangen.', 'Vordach', 2.4);
     SELECT kunden_id INTO kd FROM projekt WHERE id = p;
     ag := pg_temp.demo_dokument('ANGEBOT', CURRENT_DATE - 60, p, NULL, kd, NULL, 'Vordach Hauseingang',
-        '[{"t":"Vordach Stahl/VSG 2,0 x 1,2 m","b":"Konsolen und Zugstangen feuerverzinkt, Glas VSG 2 x 8 mm.","m":1,"e":"Stk","p":2380},
+        '[{"t":"Vordach Stahl/VSG 2,0 x 1,2 m","b":"Konsolen und Zugstangen feuerverzinkt, Glas VSG 2 x 8 mm.","m":2.4,"e":"m²","p":990},
           {"t":"Montage vor Ort","b":"Zwei Monteure.","m":8,"e":"h","p":65}]');
     ab := pg_temp.demo_dokument('AUFTRAGSBESTAETIGUNG', CURRENT_DATE - 55, p, NULL, kd, ag, 'Vordach Hauseingang',
-        '[{"t":"Vordach Stahl/VSG 2,0 x 1,2 m","b":"Konsolen und Zugstangen feuerverzinkt, Glas VSG 2 x 8 mm.","m":1,"e":"Stk","p":2380},
+        '[{"t":"Vordach Stahl/VSG 2,0 x 1,2 m","b":"Konsolen und Zugstangen feuerverzinkt, Glas VSG 2 x 8 mm.","m":2.4,"e":"m²","p":990},
           {"t":"Montage vor Ort","b":"Zwei Monteure.","m":8,"e":"h","p":65}]');
     INSERT INTO materialkosten (projekt_id, lieferant_id, beschreibung, betrag, rechnungsnummer)
     SELECT p, id, 'Flachstahl und Zugstangen', 310.00, 'SB-24085' FROM lieferanten WHERE lieferantenname = 'Stahlhandel Beispiel KG';
@@ -203,7 +203,7 @@ BEGIN
     SELECT kunden_id INTO kd FROM projekt WHERE id = p;
     PERFORM pg_temp.demo_dokument('ANGEBOT', CURRENT_DATE - 2, p, NULL, kd, NULL, 'Balkongeländer und Vordach',
         '[{"t":"Balkongeländer Flachstahl, feuerverzinkt und pulverbeschichtet","b":"Pfosten Flachstahl 50 x 12, Handlauf Flachstahl 40 x 10, Füllung Lochblech, RAL 7016. Befestigung seitlich an der Balkonplatte.","m":8.5,"e":"lfm","p":410},
-          {"t":"Vordach Stahl/VSG 2,0 x 1,2 m","b":"Tragkonstruktion Stahl, feuerverzinkt, Wandkonsolen und Zugstangen, Glas VSG 2 x 8 mm.","m":1,"e":"Stk","p":2380},
+          {"t":"Vordach Stahl/VSG 2,0 x 1,2 m","b":"Tragkonstruktion Stahl, feuerverzinkt, Wandkonsolen und Zugstangen, Glas VSG 2 x 8 mm.","m":2.4,"e":"m²","p":990},
           {"t":"Montage vor Ort","b":"Balkongeländer und Vordach, zwei Monteure.","m":14,"e":"h","p":65},
           {"t":"Anfahrt und Kleinmaterial","b":"","m":1,"e":"psch","p":120}]',
         p_versand => false);

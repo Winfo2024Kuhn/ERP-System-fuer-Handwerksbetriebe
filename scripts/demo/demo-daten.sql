@@ -7,7 +7,7 @@
 -- scripts/demo/demo-starten.sh lädt nach dem ersten Start in EINER psql-Sitzung:
 --   demo-bausteine.sql          Hilfsfunktionen (pg_temp)
 --   demo-daten.sql              Teil 1: Firma, Mitarbeiter, Stundensätze, Leistungen, Lieferanten, Kunden, Zeitkonten
---   demo-abgeschlossen.sql      20 abgeschlossene Geländer-Projekte (Kategorie-Analyse, Umsatz)
+--   demo-abgeschlossen.sql      30 abgeschlossene Projekte in fünf Ordnern (Kategorie-Analyse, Umsatz)
 --   demo-laufend.sql            laufende Projekte mit Dokumentkette, Tagebuch, Dateien, E-Mails
 --   demo-anfragen.sql           drei Anfragen mit Angebot, Notizen, Datei, E-Mails
 --   demo-einkauf.sql            Lieferantenrechnungen, Lieferanten-Mails, Ansprechpartner
@@ -28,7 +28,7 @@ DECLARE
     abt_buero bigint; abt_werkstatt bigint; abt_montage bigint;
     ma_max bigint; ma_erika bigint; ma_jonas bigint; ma_lena bigint; ma_paul bigint;
     ag_planung bigint; ag_zuschnitt bigint; ag_schweissen bigint; ag_montage bigint; ag_oberflaeche bigint;
-    pk_gelaender bigint; pk_balkon bigint; pk_treppe bigint; pk_vordach bigint; pk_tor bigint; pk_zaun bigint;
+    pk_gelaender bigint; pk_balkon bigint; pk_vordach bigint; pk_tor bigint; pk_zaun bigint;
     lf_stahl bigint; lf_schrauben bigint; lf_verzinkerei bigint; lf_glas bigint;
     k bigint[];
     zk_start date; zk_modell bigint;
@@ -86,7 +86,7 @@ BEGIN
             'max@mustermann-metallbau.example', 0) RETURNING id INTO ma_max;
     INSERT INTO mitarbeiter (vorname, nachname, aktiv, art, beschaeftigungsart, qualifikation, stundenlohn,
                              jahres_urlaub, eintrittsdatum, fuehrt_zeitkonto, version)
-    VALUES ('Erika', 'Musterfrau', true, 'MENSCH', 'REGULAER', 'FACHARBEITER', 22, 30, DATE '2016-09-01', false, 0)
+    VALUES ('Erika', 'Musterfrau', true, 'MENSCH', 'REGULAER', 'FACHARBEITER', 22, 30, DATE '2016-09-01', true, 0)
     RETURNING id INTO ma_erika;
     INSERT INTO mitarbeiter (vorname, nachname, aktiv, art, beschaeftigungsart, qualifikation, stundenlohn,
                              jahres_urlaub, eintrittsdatum, fuehrt_zeitkonto, version)
@@ -147,11 +147,9 @@ BEGIN
     INSERT INTO produktkategorie (bezeichnung, verrechnungseinheit, beschreibung, version)
     VALUES ('Balkongeländer', 'LAUFENDE_METER', 'Balkon- und Brüstungsgeländer, feuerverzinkt', 0) RETURNING id INTO pk_balkon;
     INSERT INTO produktkategorie (bezeichnung, verrechnungseinheit, beschreibung, version)
-    VALUES ('Stahltreppe', 'STUECK', 'Außen- und Wangentreppen', 0) RETURNING id INTO pk_treppe;
+    VALUES ('Vordach', 'QUADRATMETER', 'Vordächer aus Stahl und Glas, nach Dachfläche', 0) RETURNING id INTO pk_vordach;
     INSERT INTO produktkategorie (bezeichnung, verrechnungseinheit, beschreibung, version)
-    VALUES ('Vordach', 'STUECK', 'Vordächer aus Stahl und Glas', 0) RETURNING id INTO pk_vordach;
-    INSERT INTO produktkategorie (bezeichnung, verrechnungseinheit, beschreibung, version)
-    VALUES ('Hoftor', 'STUECK', 'Dreh- und Schiebetore', 0) RETURNING id INTO pk_tor;
+    VALUES ('Hoftor', 'LAUFENDE_METER', 'Dreh- und Schiebetore, nach Torbreite', 0) RETURNING id INTO pk_tor;
     INSERT INTO produktkategorie (bezeichnung, verrechnungseinheit, beschreibung, version)
     VALUES ('Zaunanlage', 'LAUFENDE_METER', 'Stabgitter- und Designzäune', 0) RETURNING id INTO pk_zaun;
 
@@ -159,9 +157,8 @@ BEGIN
         ('Treppengeländer Flachstahl, feuerverzinkt', 'LAUFENDE_METER', 289.00, pk_gelaender, 'Pfosten 40x10, Handlauf Rundrohr 42,4, Füllung Rundstab'),
         ('Edelstahl-Handlauf Ø 42,4 mm', 'LAUFENDE_METER', 145.00, pk_gelaender, 'V2A geschliffen, inkl. Wandhalter'),
         ('Balkongeländer mit Lochblechfüllung', 'LAUFENDE_METER', 410.00, pk_balkon, 'feuerverzinkt und pulverbeschichtet RAL 7016'),
-        ('Außentreppe, 12 Stufen, Gitterroststufen', 'STUECK', 6850.00, pk_treppe, 'Wangen U-Profil, inkl. Podest'),
-        ('Vordach Stahl/VSG 2,0 x 1,2 m', 'STUECK', 2380.00, pk_vordach, 'Konsolen und Zugstangen, VSG 2x8 mm'),
-        ('Drehtor zweiflügelig 3,5 m', 'STUECK', 3950.00, pk_tor, 'inkl. Pfosten, Bodenriegel und Schloss'),
+        ('Vordach Stahl/VSG (je m² Dachfläche)', 'QUADRATMETER', 990.00, pk_vordach, 'Konsolen und Zugstangen, VSG 2x8 mm'),
+        ('Drehtor zweiflügelig (je m Torbreite)', 'LAUFENDE_METER', 1150.00, pk_tor, 'inkl. Pfosten, Bodenriegel und Schloss'),
         ('Stabgitterzaun 1,4 m hoch', 'LAUFENDE_METER', 96.00, pk_zaun, 'Doppelstabmatte 8/6/8, RAL 6005');
 
     -- Lieferanten -------------------------------------------------------------
@@ -205,7 +202,7 @@ BEGIN
                  (5, 'Aufträge über 5.000 € nur nach Gemeinderatsbeschluss, Rechnung an das Bauamt.', 400),
                  (6, 'Möchte Angebote per E-Mail, ruft selten zurück.', 15)) AS t(n, text, tage);
 
-    -- Zeitkonten: 40-Stunden-Woche seit Anfang des Vormonats (wie die Einführung der
+    -- Zeitkonten seit Anfang des Vormonats (Werkstatt 40 h, Erika halbtags) (wie die Einführung der
     -- Zeiterfassung oben). Die Arbeitstage bucht demo-zeiten-auffuellen.sql.
     zk_start := date_trunc('month', CURRENT_DATE - interval '1 month')::date;
     INSERT INTO zeitkontenmodell (bezeichnung, montag_stunden, dienstag_stunden, mittwoch_stunden, donnerstag_stunden,
@@ -217,9 +214,18 @@ BEGIN
                                    vorlage_id, version)
     SELECT m.id, zk_start, 8, 8, 8, 8, 8, 0, 0, zk_modell, 0
     FROM mitarbeiter m WHERE m.id IN (ma_jonas, ma_lena, ma_paul);
+    -- Erika Musterfrau arbeitet halbtags im Büro (vormittags 4,5 Stunden)
+    INSERT INTO zeitkontenmodell (bezeichnung, montag_stunden, dienstag_stunden, mittwoch_stunden, donnerstag_stunden,
+                                  freitag_stunden, samstag_stunden, sonntag_stunden, version)
+    VALUES ('Teilzeit vormittags', 4.5, 4.5, 4.5, 4.5, 4.5, 0, 0, 0)
+    RETURNING id INTO zk_modell;
+    INSERT INTO zeitkonto_version (mitarbeiter_id, gueltig_von, montag_stunden, dienstag_stunden, mittwoch_stunden,
+                                   donnerstag_stunden, freitag_stunden, samstag_stunden, sonntag_stunden,
+                                   vorlage_id, version)
+    VALUES (ma_erika, zk_start, 4.5, 4.5, 4.5, 4.5, 4.5, 0, 0, zk_modell, 0);
     -- Der Gesamtsaldo zählt ab dem Eintrittsdatum. Ältere Demo-Buchungen ohne Soll
     -- würden sonst als Überstunden erscheinen.
-    UPDATE mitarbeiter SET eintrittsdatum = zk_start WHERE id IN (ma_jonas, ma_lena, ma_paul);
+    UPDATE mitarbeiter SET eintrittsdatum = zk_start WHERE id IN (ma_erika, ma_jonas, ma_lena, ma_paul);
 
     -- Für die folgenden Teile in derselben psql-Sitzung: Teil 1 hat geladen.
     PERFORM set_config('demo.geladen', 'ja', false);

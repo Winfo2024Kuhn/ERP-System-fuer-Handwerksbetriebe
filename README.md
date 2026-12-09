@@ -32,7 +32,7 @@ Es läuft selbst gehostet im Firmennetz, die Daten bleiben im Betrieb. Die Mitar
 
 ## Ausprobieren
 
-Voraussetzung ist [Docker](https://www.docker.com/products/docker-desktop/), unter Windows zusätzlich Git Bash oder WSL. Das Skript baut das Image, startet Datenbank, App und das Fake-Postfach Mailpit als eigenes Compose-Projekt `erp-demo` und füllt sie mit einem erfundenen Metallbaubetrieb: 3 Anfragen, 5 laufende und 20 abgeschlossene Projekte, jedes mit Geschäftsdokumenten (Angebot, Auftragsbestätigung, Rechnungen), Zeiten, Material, Bautagebuch, Dateien und E-Mails, dazu Zeitkonten, Termine und Lieferantenrechnungen zum Zuordnen.
+Voraussetzung ist [Docker](https://www.docker.com/products/docker-desktop/), unter Windows zusätzlich Git Bash oder WSL. Das Skript baut das Image, startet Datenbank, App und das Fake-Postfach Mailpit als eigenes Compose-Projekt `erp-demo` und füllt sie mit einem erfundenen Metallbaubetrieb: 3 Anfragen, 5 laufende und 30 abgeschlossene Projekte, jedes mit Geschäftsdokumenten (Angebot, Auftragsbestätigung, Rechnungen), Zeiten, Material, Bautagebuch, Dateien und E-Mails, dazu Zeitkonten, Termine und Lieferantenrechnungen zum Zuordnen.
 
 ```bash
 git clone https://github.com/Winfo2024Kuhn/ERP-System-fuer-Handwerksbetriebe.git
