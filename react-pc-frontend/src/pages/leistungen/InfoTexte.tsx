@@ -89,3 +89,11 @@ export const InfoSeite = () => (
         bewirkt="Ordnen Sie hier um, ändert sich auch, wie Projekte ausgewertet werden."
     />
 );
+
+export const InfoLeistungEinheit = () => (
+    <Erklaerung
+        titel="Einheit der Leistung"
+        hintergrund="Die Einheit wird beim Einfügen der Leistung in Angebote und Rechnungen übernommen und lässt sich dort je Position noch ändern. Für die E-Rechnung übersetzt das Programm gängige Einheiten automatisch in den vorgeschriebenen Code, zum Beispiel m, m², kg, Stk, Std, km, l und psch."
+        bewirkt="Eigene Einheiten wie „Sack“ sind erlaubt. In der E-Rechnung stehen sie dann als allgemeine „Einheit“, auf dem PDF genau so, wie Sie sie eingeben. Die Auswertung „Stunden je …“ rechnet weiter mit der Einheit des Ordners, nicht mit der der Leistung."
+    />
+);

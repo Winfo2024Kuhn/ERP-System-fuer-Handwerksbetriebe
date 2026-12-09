@@ -9,7 +9,9 @@ import org.example.kalkulationsprogramm.service.LeistungService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -55,12 +57,14 @@ class LeistungControllerTest {
             dto.setId(1L);
             dto.setName("Montage");
             dto.setPrice(new BigDecimal("45.00"));
+            dto.setUnit("Std");
             given(leistungService.getAllLeistungen()).willReturn(List.of(dto));
 
             mockMvc.perform(get("/api/leistungen"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[0].id").value(1))
-                    .andExpect(jsonPath("$[0].name").value("Montage"));
+                    .andExpect(jsonPath("$[0].name").value("Montage"))
+                    .andExpect(jsonPath("$[0].unit").value("Std"));
         }
 
         @Test
@@ -173,6 +177,38 @@ class LeistungControllerTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.message")
                             .value("Leistungen können nur in der untersten Ordnerebene gespeichert werden."));
+        }
+
+        @Test
+        @DisplayName("Einheit kommt als Text an und geht als Text zurück")
+        void einheitAlsText() throws Exception {
+            LeistungDto result = new LeistungDto();
+            result.setId(2L);
+            result.setName("Anfahrt");
+            result.setUnit("km");
+            ArgumentCaptor<LeistungCreateDto> eingang = ArgumentCaptor.forClass(LeistungCreateDto.class);
+            given(leistungService.createLeistung(eingang.capture())).willReturn(result);
+
+            mockMvc.perform(post("/api/leistungen")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\":\"Anfahrt\",\"unit\":\"km\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.unit").value("km"));
+            assertThat(eingang.getValue().getUnit()).isEqualTo("km");
+        }
+
+        @Test
+        @DisplayName("Zu lange Einheit gibt 400 mit Meldung")
+        void zuLangeEinheit() throws Exception {
+            given(leistungService.createLeistung(any(LeistungCreateDto.class)))
+                    .willThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Die Einheit darf höchstens 20 Zeichen lang sein."));
+
+            mockMvc.perform(post("/api/leistungen")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\":\"Anfahrt\",\"unit\":\"<script>alert(1)</script>\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("Die Einheit darf höchstens 20 Zeichen lang sein."));
         }
 
         @Test

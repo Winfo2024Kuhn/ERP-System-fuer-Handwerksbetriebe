@@ -22,7 +22,7 @@ public final class EinheitenCode {
     private static final Map<String, String> CODES = Map.ofEntries(
             entry("stk", "H87"), entry("st", "H87"), entry("stck", "H87"),
             entry("stück", "H87"), entry("stueck", "H87"),
-            entry("m", "MTR"), entry("lfm", "MTR"), entry("lfdm", "MTR"), entry("meter", "MTR"),
+            entry("m", "MTR"), entry("mtr", "MTR"), entry("lfm", "MTR"), entry("lfdm", "MTR"), entry("meter", "MTR"),
             entry("m²", "MTK"), entry("m2", "MTK"), entry("qm", "MTK"),
             entry("m³", "MTQ"), entry("m3", "MTQ"), entry("cbm", "MTQ"),
             entry("h", "HUR"), entry("std", "HUR"), entry("stunde", "HUR"), entry("stunden", "HUR"),

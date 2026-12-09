@@ -5,6 +5,7 @@ import org.example.kalkulationsprogramm.domain.Produktkategorie;
 import org.example.kalkulationsprogramm.dto.Leistung.LeistungCreateDto;
 import org.example.kalkulationsprogramm.dto.Leistung.LeistungDto;
 import org.example.kalkulationsprogramm.repository.ProduktkategorieRepository;
+import org.example.kalkulationsprogramm.util.LeistungEinheit;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
@@ -24,7 +25,7 @@ public class LeistungMapper {
         dto.setName(leistung.getBezeichnung());
         dto.setDescription(leistung.getBeschreibung());
         dto.setPrice(leistung.getPreis());
-        dto.setUnit(leistung.getEinheit());
+        dto.setUnit(LeistungEinheit.zurAnzeige(leistung.getEinheit()));
         if (leistung.getKategorie() != null) {
             dto.setFolderId(leistung.getKategorie().getId());
             dto.setKategoriePfad(produktkategorieMapper.toProduktkategorieResponseDto(leistung.getKategorie()).getPfad());
@@ -40,24 +41,21 @@ public class LeistungMapper {
         return leistung;
     }
 
+    /**
+     * Überträgt die Eingaben. Ohne eigene Einheit gilt die Kurzform der Ordner-Einheit, ohne
+     * Ordner „Stk“ (siehe {@link LeistungEinheit}). Länge und Pflichtfelder prüft der Service.
+     */
     public void updateEntity(Leistung leistung, LeistungCreateDto dto) {
         leistung.setBezeichnung(dto.getName());
         leistung.setBeschreibung(dto.getDescription());
         leistung.setPreis(dto.getPrice());
 
-        if (dto.getFolderId() != null) {
-            Produktkategorie kat = produktkategorieRepository.findById(dto.getFolderId())
-                    .orElse(null);
-            leistung.setKategorie(kat);
-            // Verrechnungseinheit automatisch von Produktkategorie uebernehmen, wenn nicht explizit gesetzt
-            if (dto.getUnit() != null) {
-                leistung.setEinheit(dto.getUnit());
-            } else if (kat != null) {
-                leistung.setEinheit(kat.getVerrechnungseinheit());
-            }
-        } else {
-            leistung.setKategorie(null);
-            leistung.setEinheit(dto.getUnit());
-        }
+        Produktkategorie kat = dto.getFolderId() != null
+                ? produktkategorieRepository.findById(dto.getFolderId()).orElse(null)
+                : null;
+        leistung.setKategorie(kat);
+        String einheit = LeistungEinheit.bereinige(dto.getUnit());
+        leistung.setEinheit(einheit != null ? einheit
+                : LeistungEinheit.ersatzFuer(kat != null ? kat.getVerrechnungseinheit() : null));
     }
 }

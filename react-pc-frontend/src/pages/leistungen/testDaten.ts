@@ -11,7 +11,7 @@ export function testOrdner(id: number, name: string, parentId: number | null, ex
 }
 
 export function testLeistung(id: number, name: string, ordnerId: number | null): Leistung {
-    return { id, name, beschreibung: '', preis: 10, einheit: 'STUECK', ordnerId };
+    return { id, name, beschreibung: '', preis: 10, einheit: 'Stk', ordnerId };
 }
 
 /** Metallbau › Geländer (2 Leistungen) ; Holzbau (leer). */

@@ -1485,7 +1485,7 @@ describe('DocumentEditor – Rückgängig & Wiederholen', () => {
         const basis = mockFetch({ positionenJson: JSON.stringify({ blocks: BLOECKE, globalRabatt: 0 }) });
         const DUMMY_LEISTUNG = {
             id: 99, name: 'Dachrinne inspizieren', description: '', price: 42,
-            unit: { name: 'STUECK', anzeigename: 'Stk' },
+            unit: 'Stk',
         };
         fetchMock = vi.fn((url: string, init?: RequestInit) => {
             if (url === '/api/leistungen') return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([DUMMY_LEISTUNG]) });
@@ -1500,6 +1500,35 @@ describe('DocumentEditor – Rückgängig & Wiederholen', () => {
         await user.click(await screen.findByText('Dachrinne inspizieren'));
 
         expect(rueckgaengigKnopf()).toHaveAttribute('title', 'Rückgängig: Leistung eingefügt (Strg+Z)');
+    });
+
+    it('1c. Leistung mit eigener Einheit: „km“ landet unverändert in der Position', async () => {
+        const user = userEvent.setup();
+        const basis = mockFetch({ positionenJson: JSON.stringify({ blocks: BLOECKE, globalRabatt: 0 }) });
+        const ANFAHRT = { id: 98, name: 'Anfahrt', description: '<p>Fahrt zur Baustelle</p>', price: 0.9, unit: 'km' };
+        fetchMock = vi.fn((url: string, init?: RequestInit) => {
+            if (url === '/api/leistungen') return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([ANFAHRT]) });
+            return basis(url, init);
+        }) as unknown as ReturnType<typeof mockFetch>;
+        global.fetch = fetchMock as unknown as typeof fetch;
+
+        const { container } = renderEditor();
+        await ladenAbwarten();
+        const vorher = new Set([...container.querySelectorAll('[data-block-id]')].map((k) => k.getAttribute('data-block-id')));
+
+        await kopfAktion(user, 'Einfügen', 'Leistung');
+        await user.click(await screen.findByText('Anfahrt'));
+        await user.keyboard('{Escape}');
+
+        const neueKarte = await waitFor(() => {
+            const karte = [...container.querySelectorAll<HTMLElement>('[data-block-id]')]
+                .find((k) => !vorher.has(k.getAttribute('data-block-id')));
+            expect(karte).toBeDefined();
+            return karte!;
+        });
+        const aufklappen = within(neueKarte).queryByRole('button', { name: 'Aufklappen' });
+        if (aufklappen) await user.click(aufklappen);
+        expect(neueKarte.querySelector('[data-verlauf-feld="unit"]')).toHaveValue('km');
     });
 
     it('2. Tippen im selben Feld wird zu einem Schritt gebündelt', async () => {
@@ -1888,7 +1917,7 @@ describe('DocumentEditor – Leistung in Stammdaten speichern', () => {
     // DSGVO: Dummy-Daten. Position stammt aus Leistung 7, Kurztext wurde geaendert.
     const URSPRUNG = {
         id: 7, name: 'Geländer montieren', description: '<p>Montage inkl. Befestigung</p>', price: 120,
-        unit: { name: 'LAUFENDE_METER', anzeigename: 'Laufende Meter' }, folderId: 12,
+        unit: 'm', folderId: 12,
     };
     const ORDNER: Record<string, unknown> = {
         '/api/produktkategorien/haupt?light=true': [{ id: 1, bezeichnung: 'Geländer', parentId: null, leaf: false }],
@@ -1899,7 +1928,7 @@ describe('DocumentEditor – Leistung in Stammdaten speichern', () => {
     const geaendert = JSON.stringify({
         blocks: [{
             id: 'pos-1', type: 'SERVICE', title: 'Geländer montieren, V4A', description: '<p>Montage inkl. Befestigung</p>',
-            quantity: 3, unit: 'lfm', price: 120, fontSize: 10, leistungId: 7, kategorieId: 12,
+            quantity: 3, unit: 'm', price: 120, fontSize: 10, leistungId: 7, kategorieId: 12,
         }],
         globalRabatt: 0,
     });
@@ -1910,11 +1939,11 @@ describe('DocumentEditor – Leistung in Stammdaten speichern', () => {
         fetchMock = vi.fn((url: string, init?: RequestInit) => {
             if (url === '/api/leistungen' && init?.method === 'POST') {
                 const body = JSON.parse(init.body as string);
-                return jsonAntwort({ ...URSPRUNG, ...body, id: 99, unit: { name: body.unit, anzeigename: 'Laufende Meter' } });
+                return jsonAntwort({ ...URSPRUNG, ...body, id: 99 });
             }
             if (url === '/api/leistungen/7' && init?.method === 'PUT') {
                 const body = JSON.parse(init.body as string);
-                return jsonAntwort({ ...URSPRUNG, ...body, id: 7, unit: URSPRUNG.unit });
+                return jsonAntwort({ ...URSPRUNG, ...body, id: 7 });
             }
             if (url === '/api/leistungen') return jsonAntwort([URSPRUNG]);
             if (url in ORDNER) return jsonAntwort(ORDNER[url]);

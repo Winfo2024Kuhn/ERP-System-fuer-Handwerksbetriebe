@@ -19,7 +19,7 @@ const URSPRUNG = {
     name: 'Geländer montieren',
     description: '<p>Montage inkl. Befestigung</p>',
     price: 120,
-    unit: { name: 'LAUFENDE_METER', anzeigename: 'Laufende Meter' },
+    unit: 'm',
     folderId: 12,
     kategoriePfad: 'Geländer > Edelstahl',
 };
@@ -45,11 +45,7 @@ async function stubbeLeistungenUndOrdner(page: Page): Promise<Record<string, unk
         if (route.request().method() === 'POST') {
             const body = route.request().postDataJSON() as Record<string, unknown>;
             posts.push(body);
-            // Wie das Backend: Einheit kommt als Objekt zurueck, nicht als Enum-Name.
-            return json(route, {
-                ...URSPRUNG, ...body, id: 99, kategoriePfad: 'Geländer > Edelstahl',
-                unit: body.unit ? { name: body.unit, anzeigename: 'Laufende Meter' } : null,
-            });
+            return json(route, { ...URSPRUNG, ...body, id: 99, kategoriePfad: 'Geländer > Edelstahl' });
         }
         return json(route, [URSPRUNG]);
     });
@@ -117,7 +113,7 @@ test.describe('Dokument-Editor – Leistung in Stammdaten speichern', () => {
             name: NEUER_NAME,
             description: '<p>Montage inkl. Befestigung</p>',
             price: 120,
-            unit: 'LAUFENDE_METER',
+            unit: 'm',
             folderId: 12,
         }]);
 

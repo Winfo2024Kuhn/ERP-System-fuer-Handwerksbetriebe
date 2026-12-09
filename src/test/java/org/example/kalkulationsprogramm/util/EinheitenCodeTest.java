@@ -12,7 +12,7 @@ class EinheitenCodeTest {
     @ParameterizedTest
     @CsvSource({
             "Stk, H87", "Stk., H87", "Stück, H87", "St, H87",
-            "m, MTR", "lfm, MTR", "lfd. m, MTR",
+            "m, MTR", "lfm, MTR", "lfd. m, MTR", "mtr., MTR", "Mtr., MTR", "Mtr, MTR",
             "m², MTK", "qm, MTK", "m³, MTQ",
             "h, HUR", "Std., HUR", "Stunden, HUR", "min, MIN", "Tag, DAY",
             "kg, KGM", "t, TNE", "Liter, LTR", "km, KMT", "mm, MMT",

@@ -12,9 +12,9 @@ const o = (id: number, name: string, parentId: number | null, beschreibung = '')
 const ORDNER = [o(1, 'Metallbau', null, '<p>Meisterbetrieb</p>'), o(2, 'Geländer', 1, '<p>DIN 18065</p>'), o(3, 'Treppen', 1)];
 const baum = baueBaum(ORDNER);
 const LEISTUNGEN: Leistung[] = [
-    { id: 10, name: 'Geländer verzinkt', beschreibung: '<p>Flachstahl</p>', preis: 149, einheit: 'LAUFENDE_METER', ordnerId: 2 },
-    { id: 11, name: 'Glasbrüstung', beschreibung: '<p>VSG</p>', preis: 420.5, einheit: 'LAUFENDE_METER', ordnerId: 2 },
-    { id: 12, name: 'Wangentreppe', beschreibung: '<p>Stahl</p>', preis: 4800, einheit: 'STUECK', ordnerId: 3 },
+    { id: 10, name: 'Geländer verzinkt', beschreibung: '<p>Flachstahl</p>', preis: 149, einheit: 'm', ordnerId: 2 },
+    { id: 11, name: 'Glasbrüstung', beschreibung: '<p>VSG</p>', preis: 420.5, einheit: 'm', ordnerId: 2 },
+    { id: 12, name: 'Wangentreppe', beschreibung: '<p>Stahl</p>', preis: 4800, einheit: 'Stk', ordnerId: 3 },
 ];
 
 function zeige(teil: Partial<LeistungenReiterProps> = {}) {
@@ -34,6 +34,8 @@ describe('LeistungenReiter', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Neue Leistung' }));
         expect(within(formular()).getByText('Meisterbetrieb')).toBeInTheDocument();
         expect(within(formular()).getByText('DIN 18065')).toBeInTheDocument();
+        // Startwert: Kurzform der Ordner-Einheit.
+        expect(within(formular()).getByRole('combobox', { name: /^Einheit/ })).toHaveValue('m');
 
         await userEvent.click(within(formular()).getByRole('button', { name: 'Leistung anlegen' }));
         expect(within(formular()).getByText(/Bitte geben Sie der Leistung einen Namen\./)).toBeInTheDocument();
@@ -43,9 +45,34 @@ describe('LeistungenReiter', () => {
         await userEvent.type(within(formular()).getByLabelText('Preis in € *'), '89,5');
         await userEvent.click(within(formular()).getByRole('button', { name: 'Leistung anlegen' }));
         expect(props.onSpeichern).toHaveBeenCalledWith(expect.objectContaining({
-            id: undefined, name: 'Handlauf Eiche', preis: 89.5, einheit: 'LAUFENDE_METER', ordnerId: 2,
+            id: undefined, name: 'Handlauf Eiche', preis: 89.5, einheit: 'm', ordnerId: 2,
         }));
         expect(await screen.findByText('Leistung „Handlauf Eiche“ angelegt.')).toBeInTheDocument();
+    });
+
+    it('nimmt eine eigene Einheit an, verlangt sie aber und speichert sie ohne Leerzeichen', async () => {
+        const { props } = zeige();
+        await userEvent.click(screen.getByRole('button', { name: /^Glasbrüstung/ }));
+        const einheit = within(formular()).getByRole('combobox', { name: /^Einheit/ });
+        expect(einheit).toHaveValue('m');
+        expect(einheit).toHaveAttribute('maxLength', '20');
+        expect(within(formular()).getByRole('button', { name: 'Mehr zu: Einheit der Leistung' })).toBeInTheDocument();
+
+        await userEvent.clear(einheit);
+        await userEvent.click(within(formular()).getByRole('button', { name: 'Speichern' }));
+        expect(props.onSpeichern).not.toHaveBeenCalled();
+        expect(einheit).toHaveAttribute('aria-invalid', 'true');
+        expect(within(formular()).getAllByText(/Bitte geben Sie eine Einheit an, z\. B\. m, Std oder km\./).length).toBeGreaterThan(0);
+
+        await userEvent.type(einheit, ' Sack ');
+        expect(einheit).not.toHaveAttribute('aria-invalid');
+        await userEvent.click(within(formular()).getByRole('button', { name: 'Speichern' }));
+        expect(props.onSpeichern).toHaveBeenCalledWith(expect.objectContaining({ id: 11, einheit: 'Sack' }));
+    });
+
+    it('zeigt die Einheit in der Liste als Text, z. B. „je km“', () => {
+        zeige({ leistungen: [{ id: 20, name: 'Anfahrt', beschreibung: '<p>Fahrt</p>', preis: 0.9, einheit: 'km', ordnerId: 2 }] });
+        expect(screen.getByText(/0,90 € \/ km/)).toBeInTheDocument();
     });
 
     it('lehnt einen unvollständigen Preis ab', async () => {

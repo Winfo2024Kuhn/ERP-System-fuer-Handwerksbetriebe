@@ -49,7 +49,7 @@ public class DokumentGeneratorController {
     // ======================= Request DTOs =======================
 
     /**
-     * Haupt-Request vom Frontend DocumentBuilder
+     * Haupt-Request vom Dokumenteditor
      */
     public record GeneratePdfRequest(
             String dokumentTyp, // ANFRAGE, RECHNUNG, etc.

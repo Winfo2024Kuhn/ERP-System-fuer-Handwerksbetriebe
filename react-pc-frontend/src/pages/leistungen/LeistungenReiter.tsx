@@ -5,17 +5,19 @@ import { DecimalInput } from '../../components/ui/decimal-input';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Select } from '../../components/ui/select-custom';
+import { EinheitEingabe } from '../../components/ui/einheit-eingabe';
 import { TiptapEditor } from '../../components/TiptapEditor';
 import { useToast } from '../../components/ui/toast';
 import { useEditorAusgangsstand } from '../../hooks/useEditorAusgangsstand';
 import { htmlZuEinzeiler } from '../../lib/htmlSanitizer';
 import { formatDecimalInput, validateDecimalInput } from '../../lib/numberInput';
 import { cn } from '../../lib/utils';
-import { VERRECHNUNGSEINHEITEN } from '../../types';
+import { bereinigeEinheit, einheitPruefen } from '../../lib/einheiten';
 import {
     beschreibungsVorschlag, einheitKurz, formatPreis, hatUnterordner, kinderVon, leistungPasst, leistungenImOrdner,
     pfadText, relativerPfad, type Baum,
 } from './ordnerLogik';
+import { InfoLeistungEinheit } from './InfoTexte';
 import type { Leistung, Ordner, ZiehObjekt } from './typen';
 
 export interface LeistungenReiterProps {
@@ -45,8 +47,6 @@ interface Entwurf {
     ordnerId: string;
 }
 
-const EINHEITEN = VERRECHNUNGSEINHEITEN.map((e) => ({ value: e.name, label: `${e.anzeigename} (${einheitKurz(e.name)})` }));
-
 function entwurfAus(leistung: Leistung): Entwurf {
     return {
         id: leistung.id,
@@ -73,6 +73,7 @@ export function LeistungenReiter(props: LeistungenReiterProps) {
     const [ausgang, setAusgang] = useState<Entwurf | null>(null);
     const [fehler, setFehler] = useState<string | null>(null);
     const [preisFehler, setPreisFehler] = useState<string | undefined>(undefined);
+    const [einheitFehler, setEinheitFehler] = useState<string | undefined>(undefined);
     const [sendet, setSendet] = useState(false);
     // Die Beschreibung so vergleichen, wie der Editor sie hält – sonst zählte schon das Öffnen als Änderung.
     const beschreibungUebernehmen = useCallback((beschreibung: string) => {
@@ -104,6 +105,7 @@ export function LeistungenReiter(props: LeistungenReiterProps) {
         beschreibungsEditor.neuLaden();
         setFehler(null);
         setPreisFehler(undefined);
+        setEinheitFehler(undefined);
     };
 
     // Aus der Suche geöffnete Leistung übernehmen – beim Rendern, sobald ein neuer
@@ -124,7 +126,7 @@ export function LeistungenReiter(props: LeistungenReiterProps) {
             name: '',
             beschreibung: beschreibungsVorschlag(baum, ordner.id),
             preis: '',
-            einheit: ordner.einheit ?? 'STUECK',
+            einheit: einheitKurz(ordner.einheit ?? 'STUECK'),
             ordnerId: String(ordner.id),
         };
         setEntwurf(neu);
@@ -132,9 +134,12 @@ export function LeistungenReiter(props: LeistungenReiterProps) {
         beschreibungsEditor.neuLaden();
         setFehler(null);
         setPreisFehler(undefined);
+        setEinheitFehler(undefined);
     };
 
-    const schliessen = () => { setEntwurf(null); setAusgang(null); setFehler(null); setPreisFehler(undefined); };
+    const schliessen = () => {
+        setEntwurf(null); setAusgang(null); setFehler(null); setPreisFehler(undefined); setEinheitFehler(undefined);
+    };
 
     const speichern = async () => {
         if (!entwurf) return;
@@ -145,6 +150,9 @@ export function LeistungenReiter(props: LeistungenReiterProps) {
         if (!entwurf.ordnerId) meldungen.push('Bitte wählen Sie einen Ordner.');
         setPreisFehler(preis.valid ? undefined : preis.message);
         if (!preis.valid) meldungen.push(preis.message);
+        const einheitMeldung = einheitPruefen(entwurf.einheit);
+        setEinheitFehler(einheitMeldung ?? undefined);
+        if (einheitMeldung) meldungen.push(einheitMeldung);
         if (meldungen.length) {
             setFehler(meldungen.join(' '));
             toast.error(meldungen[0]);
@@ -158,7 +166,7 @@ export function LeistungenReiter(props: LeistungenReiterProps) {
                 name: entwurf.name.trim(),
                 beschreibung: entwurf.beschreibung,
                 preis: preis.valid ? preis.value ?? 0 : 0,
-                einheit: entwurf.einheit,
+                einheit: bereinigeEinheit(entwurf.einheit),
                 ordnerId: Number(entwurf.ordnerId),
             });
             toast.success(entwurf.id === undefined ? `Leistung „${gespeichert.name}“ angelegt.` : 'Leistung gespeichert.');
@@ -241,7 +249,7 @@ export function LeistungenReiter(props: LeistungenReiterProps) {
                                         <span className="min-w-0">
                                             <span className="block truncate text-sm font-medium text-slate-900" title={l.name} data-kuerzung-erlaubt>{l.name}</span>
                                             <span className="block truncate text-xs text-slate-500" data-kuerzung-erlaubt>
-                                                {formatPreis(l.preis)} / {einheitKurz(l.einheit) || l.einheit}
+                                                {formatPreis(l.preis)} / {l.einheit}
                                                 {unterpfad && <> · {unterpfad}</>}
                                             </span>
                                         </span>
@@ -308,9 +316,12 @@ export function LeistungenReiter(props: LeistungenReiterProps) {
                             <DecimalInput label="Preis in € *" value={sichtbarerEntwurf.preis} onChange={(v) => setze({ preis: v })}
                                 min={0} error={preisFehler} placeholder="z. B. 189,50" />
                             <div>
-                                <Label htmlFor="leistung-einheit">Einheit</Label>
-                                <Select id="leistung-einheit" value={sichtbarerEntwurf.einheit} onChange={(v) => setze({ einheit: v })}
-                                    options={EINHEITEN} aria-label="Einheit" />
+                                <div className="flex items-center gap-1">
+                                    <Label htmlFor="leistung-einheit">Einheit *</Label>
+                                    <InfoLeistungEinheit />
+                                </div>
+                                <EinheitEingabe id="leistung-einheit" value={sichtbarerEntwurf.einheit} required error={einheitFehler}
+                                    onChange={(v) => { setze({ einheit: v }); if (einheitFehler) setEinheitFehler(undefined); }} />
                             </div>
                         </div>
 

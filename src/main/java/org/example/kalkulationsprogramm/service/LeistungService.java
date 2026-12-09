@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import org.example.kalkulationsprogramm.util.LeistungEinheit;
 import org.example.kalkulationsprogramm.util.LeistungsPositionen;
 
 import java.util.List;
@@ -98,7 +99,9 @@ public class LeistungService {
 
     /**
      * Faengt fehlende oder ungueltige Angaben ab, bevor die Datenbank sie mit
-     * einem unverstaendlichen Fehler ablehnt (Name und Einheit sind Pflicht).
+     * einem unverstaendlichen Fehler ablehnt. Name ist Pflicht; die Einheit ist frei und darf
+     * nach dem Bereinigen ({@link LeistungEinheit}) hoechstens 20 Zeichen haben. Bereinigt und
+     * vorbelegt (Ordner-Einheit bzw. „Stk“) wird sie nur im Mapper; hier wird nur geprueft.
      */
     private void pruefeEingaben(LeistungCreateDto dto) {
         if (dto == null || dto.getName() == null || dto.getName().isBlank()) {
@@ -109,13 +112,13 @@ public class LeistungService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Der Name der Leistung ist zu lang (höchstens " + MAX_NAME_LAENGE + " Zeichen).");
         }
-        if (dto.getFolderId() != null) {
-            if (dto.getFolderId() <= 0 || !produktkategorieRepository.existsById(dto.getFolderId())) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Der gewählte Ordner existiert nicht mehr.");
-            }
-        } else if (dto.getUnit() == null) {
+        if (LeistungEinheit.istZuLang(LeistungEinheit.bereinige(dto.getUnit()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Bitte wählen Sie einen Ordner oder eine Einheit für die Leistung.");
+                    "Die Einheit darf höchstens " + LeistungEinheit.MAX_LAENGE + " Zeichen lang sein.");
+        }
+        if (dto.getFolderId() != null
+                && (dto.getFolderId() <= 0 || !produktkategorieRepository.existsById(dto.getFolderId()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Der gewählte Ordner existiert nicht mehr.");
         }
     }
 }

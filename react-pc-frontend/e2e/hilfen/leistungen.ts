@@ -60,11 +60,11 @@ export function grundbestand(): Pick<LeistungenStand, 'ordner' | 'leistungen'> {
             { id: 4, bezeichnung: 'Holzbau', parentId: null, einheit: 'QUADRATMETER', beschreibung: '', bildUrl: null, projektAnzahl: 0 },
         ],
         leistungen: [
-            { id: 10, name: 'Geländer Edelstahl rund', description: '<p>Rundrohr 42,4 mm</p>', price: 189.5, unit: 'LAUFENDE_METER', folderId: 2 },
-            { id: 11, name: 'Geländer verzinkt', description: '<p>Flachstahl, feuerverzinkt</p>', price: 149, unit: 'LAUFENDE_METER', folderId: 2 },
-            { id: 12, name: 'Handlauf Eiche', description: '<p>Eiche geölt</p>', price: 89, unit: 'LAUFENDE_METER', folderId: 2 },
-            { id: 13, name: 'Glasbrüstung', description: '<p>VSG 16 mm</p>', price: 420, unit: 'LAUFENDE_METER', folderId: 2 },
-            { id: 14, name: 'Wangentreppe', description: '<p>Stahlwangen mit Holzstufen</p>', price: 4800, unit: 'STUECK', folderId: 3 },
+            { id: 10, name: 'Geländer Edelstahl rund', description: '<p>Rundrohr 42,4 mm</p>', price: 189.5, unit: 'm', folderId: 2 },
+            { id: 11, name: 'Geländer verzinkt', description: '<p>Flachstahl, feuerverzinkt</p>', price: 149, unit: 'm', folderId: 2 },
+            { id: 12, name: 'Handlauf Eiche', description: '<p>Eiche geölt</p>', price: 89, unit: 'm', folderId: 2 },
+            { id: 13, name: 'Glasbrüstung', description: '<p>VSG 16 mm</p>', price: 420, unit: 'm', folderId: 2 },
+            { id: 14, name: 'Wangentreppe', description: '<p>Stahlwangen mit Holzstufen</p>', price: 4800, unit: 'Stk', folderId: 3 },
         ],
     };
 }
@@ -250,7 +250,16 @@ export async function stubbeLeistungenApi(page: Page, bestand = grundbestand(), 
         const methode = request.method();
         if (url.pathname.endsWith('/verwendung')) return json(route, optionen.verwendung?.[id] ?? { dokumentAnzahl: 0, dokumente: [] });
         if (!teile[3] && methode === 'GET') return json(route, stand.leistungen);
+        // Wie das Backend: Einheit trimmen, höchstens 20 Zeichen.
+        const einheitZuLang = () => {
+            const einheit = String((request.postDataJSON() as { unit?: string }).unit ?? '').trim();
+            return einheit.length > 20
+                ? json(route, { status: 400, message: 'Die Einheit darf höchstens 20 Zeichen lang sein.' }, 400)
+                : null;
+        };
         if (!teile[3] && methode === 'POST') {
+            const abgelehnt = einheitZuLang();
+            if (abgelehnt) return abgelehnt;
             const body = request.postDataJSON() as Omit<LeistungStub, 'id'>;
             stand.mitschrift.leistungAngelegt.push(body);
             const neu = { ...body, id: naechsteId++ };
@@ -260,6 +269,8 @@ export async function stubbeLeistungenApi(page: Page, bestand = grundbestand(), 
         const leistung = stand.leistungen.find((l) => l.id === id);
         if (!leistung) return json(route, { status: 404, message: 'Die Leistung gibt es nicht mehr.' }, 404);
         if (methode === 'PUT') {
+            const abgelehnt = einheitZuLang();
+            if (abgelehnt) return abgelehnt;
             const body = request.postDataJSON() as Omit<LeistungStub, 'id'>;
             stand.mitschrift.leistungGeaendert.push(body);
             Object.assign(leistung, body);

@@ -146,8 +146,8 @@ export interface LeistungApiDto {
     name: string;
     description: string;
     price: number;
-    /** Kann vom Server `null` kommen (Leistung ohne eigene Einheit). */
-    unit: { name: string; anzeigename: string } | null;
+    /** Einheit als freier Text, z. B. "m", "km", "Sack" (hoechstens 20 Zeichen). */
+    unit: string;
     folderId?: number | null;
     kategoriePfad?: string | null;
 }

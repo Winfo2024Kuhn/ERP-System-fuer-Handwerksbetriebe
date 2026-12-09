@@ -190,7 +190,7 @@ Details: [MOBILE_TOKEN_SECURITY.md](MOBILE_TOKEN_SECURITY.md).
 - `LieferantDokumentTyp` – 8 Lieferanten-Dokumenttypen (inkl. Beleg und Werkstoffzeugnis)
 - `Dokumenttyp` – 12 Dokumenttypen (inkl. Mahnungen und Stornorechnung)
 - `Mahnstufe` – 3 Mahnstufen
-- `Verrechnungseinheit` – 4 Einheiten (kg, lfd. m, m², Stück)
+- `Verrechnungseinheit` – 4 Einheiten (kg, lfd. m, m², Stück) für Artikel und Leistungs-Ordner; Leistungen selbst haben eine freie Einheit als Text (`util/LeistungEinheit`, V463)
 - `AuditAktion` – 3 Aktionen (ERSTELLT, GEAENDERT, STORNIERT)
 - `ErfassungsQuelle` – 5 Quellen (MOBILE_APP, DESKTOP, ADMIN_KORREKTUR, IMPORT, SYSTEM)
 
