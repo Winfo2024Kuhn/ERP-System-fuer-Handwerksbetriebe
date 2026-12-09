@@ -6,11 +6,12 @@
 --
 -- scripts/demo/demo-starten.sh lädt nach dem ersten Start in EINER psql-Sitzung:
 --   demo-bausteine.sql          Hilfsfunktionen (pg_temp)
---   demo-daten.sql              Teil 1: Firma, Mitarbeiter, Stundensätze, Leistungen, Lieferanten, Kunden, Zeitkonten
+--   demo-daten.sql              Teil 1: Firma, Mitarbeiter, Stundensätze, Leistungen, Lieferanten, Kostenstellen, Kunden, Zeitkonten
 --   demo-abgeschlossen.sql      30 abgeschlossene Projekte in fünf Ordnern (Kategorie-Analyse, Umsatz)
 --   demo-laufend.sql            laufende Projekte mit Dokumentkette, Tagebuch, Dateien, E-Mails
 --   demo-anfragen.sql           drei Anfragen mit Angebot, Notizen, Datei, E-Mails
 --   demo-einkauf.sql            Lieferantenrechnungen, Lieferanten-Mails, Ansprechpartner
+--   demo-kostenstellen.sql      Rechnungen auf Kostenstellen (Werkstatt, Werkzeug, Maschinen, Lager)
 --   demo-termine.sql            Termine im Kalender (PC und Handy-App)
 --   demo-zeiten-auffuellen.sql  Arbeitstage der Zeitkonten bis gestern (auch nach demo-zuruecksetzen.sh)
 --   demo-pdfs.sql               PDFs zu den Dokumenten (eigener Aufruf, gibt Dateien aus)
@@ -29,7 +30,7 @@ DECLARE
     ma_max bigint; ma_erika bigint; ma_jonas bigint; ma_lena bigint; ma_paul bigint;
     ag_planung bigint; ag_zuschnitt bigint; ag_schweissen bigint; ag_montage bigint; ag_oberflaeche bigint;
     pk_gelaender bigint; pk_balkon bigint; pk_vordach bigint; pk_tor bigint; pk_zaun bigint;
-    lf_stahl bigint; lf_schrauben bigint; lf_verzinkerei bigint; lf_glas bigint;
+    lf_stahl bigint; lf_schrauben bigint; lf_verzinkerei bigint; lf_glas bigint; lf_werkzeug bigint;
     k bigint[];
     zk_start date; zk_modell bigint;
 BEGIN
@@ -179,6 +180,19 @@ BEGIN
     VALUES ('Verzinkerei Probe', 'Dienstleister', 'Zinkweg 3', '34567', 'Probstadt', '01234 3333', true, TIMESTAMP '2014-03-01', 0) RETURNING id INTO lf_verzinkerei;
     INSERT INTO lieferanten (lieferantenname, lieferanten_typ, strasse, plz, ort, telefon, ist_aktiv, start_zusammenarbeit, version)
     VALUES ('Glas Exempel GmbH', 'Lieferant', 'Scheibenallee 8', '45678', 'Exempelburg', '01234 4444', true, TIMESTAMP '2019-07-01', 0) RETURNING id INTO lf_glas;
+    INSERT INTO lieferanten (lieferantenname, lieferanten_typ, strasse, plz, ort, telefon, ist_aktiv, start_zusammenarbeit, version)
+    VALUES ('Werkzeug & Gase Muster GmbH', 'Lieferant', 'Gewerbering 21', '12345', 'Musterstadt', '01234 5555', true, TIMESTAMP '2016-02-01', 0) RETURNING id INTO lf_werkzeug;
+
+    -- Kostenstellen: Was keinem Auftrag gehört, landet hier (demo-kostenstellen.sql bucht die
+    -- Rechnungen dazu). Die drei Fixkosten-Stellen gehen als laufende Kosten in den Stundensatz-
+    -- Rechner, das Lager zählt dort nicht (Vorrat, kein Verbrauch).
+    INSERT INTO firma_kostenstelle (name, typ, beschreibung, ist_fixkosten, ist_investition, aktiv, sortierung)
+    VALUES ('Werkstatt & Verbrauch', 'GEMEINKOSTEN', 'Schweißgas, Draht, Trenn- und Schleifscheiben', true, false, true, 1),
+           ('Werkzeug & Maschinenpflege', 'GEMEINKOSTEN', 'Handwerkzeug, Ersatzteile, Wartung der Maschinen', true, false, true, 2),
+           ('Neue Maschinen', 'GEMEINKOSTEN', 'Anschaffungen, über die Nutzungsjahre verteilt', true, false, true, 3),
+           ('Lager & Kleinteile', 'LAGER', 'Schrauben, Dübel und Kleinteile auf Vorrat', false, true, true, 4);
+    UPDATE lieferanten SET standard_kostenstelle_id = (SELECT id FROM firma_kostenstelle WHERE name = 'Werkstatt & Verbrauch')
+    WHERE id = lf_werkzeug;
 
     -- Kunden ------------------------------------------------------------------
     -- Nur so viele, wie die Projekte und Anfragen brauchen: Jeder Kunde hat Projekte,
@@ -267,6 +281,7 @@ BEGIN
 
     -- Feste Kosten ohne Eingangsrechnung (Miete, Leasing, Versicherungen …): Sie gehen in die
     -- Erfolgsanalyse und als laufende Kosten in den Stundensatz-Rechner (keine BWA in der Demo).
+    -- Schweißgas und Werkzeug stehen nicht hier: Sie kommen als Rechnungen auf die Kostenstellen.
     INSERT INTO feste_kosten (bezeichnung, betrag, rhythmus, kostengruppe, ab_monat, version)
     SELECT f.bezeichnung, f.betrag, f.rhythmus, f.gruppe, make_date(EXTRACT(YEAR FROM CURRENT_DATE)::int - 3, 1, 1), 0
     FROM (VALUES ('Miete Werkstatt und Büro', 2400.00, 'MONATLICH', 'RAUM'),
@@ -278,13 +293,12 @@ BEGIN
                  ('Handwerkskammer und Innung', 950.00, 'JAEHRLICH', 'VERSICHERUNG_BEITRAG'),
                  ('Steuerberater', 480.00, 'MONATLICH', 'BERATUNG'),
                  ('Telefon, Internet und Software', 260.00, 'MONATLICH', 'BUERO_TELEFON'),
-                 ('Schweißgas, Draht und Trennscheiben', 420.00, 'MONATLICH', 'INSTANDHALTUNG_WERKZEUG'),
                  ('Website und Anzeigen', 600.00, 'VIERTELJAEHRLICH', 'WERBUNG'),
                  ('Kontoführung', 45.00, 'MONATLICH', 'ZINSEN_BANK'),
-                 ('Abschreibung Maschinen und Fahrzeuge', 16000.00, 'JAEHRLICH', 'ABSCHREIBUNG'))
+                 ('Abschreibung Fahrzeuge und ältere Maschinen', 16000.00, 'JAEHRLICH', 'ABSCHREIBUNG'))
          AS f(bezeichnung, betrag, rhythmus, gruppe);
 
     -- Für die folgenden Teile in derselben psql-Sitzung: Teil 1 hat geladen.
     PERFORM set_config('demo.geladen', 'ja', false);
-    RAISE NOTICE 'Demo-Daten Teil 1 geladen: 5 Mitarbeiter, 6 Kunden, 4 Lieferanten.';
+    RAISE NOTICE 'Demo-Daten Teil 1 geladen: 5 Mitarbeiter, 6 Kunden, 5 Lieferanten, 4 Kostenstellen.';
 END $$;

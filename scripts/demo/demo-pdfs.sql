@@ -168,7 +168,7 @@ SELECT ld.gespeicherter_dateiname,
                                   WHEN 'AUFTRAGSBESTAETIGUNG' THEN 'Liefertermin: ' || coalesce(to_char(g.liefertermin, 'DD.MM.YYYY'), 'folgt')
                                   WHEN 'LIEFERSCHEIN' THEN 'Geliefert am: ' || to_char(g.dokument_datum, 'DD.MM.YYYY')
                                   ELSE 'Zahlbar bis: ' || to_char(g.zahlungsziel, 'DD.MM.YYYY') END,
-                              'Kommission: ' || coalesce(p.bauvorhaben, g.bestellnummer, '-'), '']
+                              'Kommission: ' || coalesce(p.bauvorhaben, g.bestellnummer, an.kostenstelle, '-'), '']
                         || CASE WHEN ld.typ = 'LIEFERSCHEIN' THEN
                                ARRAY[E'!Bezeichnung\t\tMenge', coalesce(an.beschreibung, w.ware) || E'\t\tlaut Bestellung', '', '',
                                      'Ware vollständig und ohne Mängel erhalten: ______________________']
@@ -187,8 +187,15 @@ CROSS JOIN LATERAL (SELECT CASE l.lieferantenname
                                WHEN 'Verzinkerei Probe' THEN 'Feuerverzinken und Pulverbeschichten'
                                WHEN 'Schrauben Muster GmbH' THEN 'Schwerlastanker und Befestigungsmaterial'
                                WHEN 'Glas Exempel GmbH' THEN 'VSG 2 x 8 mm nach Maß, Kanten poliert'
+                               WHEN 'Werkzeug & Gase Muster GmbH' THEN 'Schweißgas, Werkzeug und Verbrauchsmaterial'
                                ELSE 'Lieferung' END AS ware) w
-LEFT JOIN lieferant_dokument_projekt_anteil an ON an.dokument_id = ld.id
+-- Eine Zeile je Dokument, auch bei Aufteilung (Auftrag + Lager): Texte zusammen, Kommission vom Auftrag
+LEFT JOIN LATERAL (SELECT string_agg(a.beschreibung, ' sowie ' ORDER BY a.projekt_id NULLS LAST, a.id) AS beschreibung,
+                          (array_agg(a.projekt_id ORDER BY a.projekt_id NULLS LAST, a.id))[1] AS projekt_id,
+                          (array_agg(k.name ORDER BY a.projekt_id NULLS LAST, a.id))[1] AS kostenstelle
+                   FROM lieferant_dokument_projekt_anteil a
+                   LEFT JOIN firma_kostenstelle k ON k.id = a.kostenstelle_id
+                   WHERE a.dokument_id = ld.id) an ON true
 LEFT JOIN projekt p ON p.id = an.projekt_id
 WHERE ld.gespeicherter_dateiname LIKE 'demo-lf-%'
 ON CONFLICT (name) DO NOTHING;
