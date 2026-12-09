@@ -5,7 +5,9 @@
 -- Max Mustermann) nur vormittags 4,5 h Planung & Aufmaß auf eines der laufenden Projekte,
 -- damit die Nachkalkulation der laufenden Projekte nicht ins Minus kippt.
 -- Wer umbenannt oder deaktiviert wurde, bekommt keine Zeiten, alle anderen schon.
--- So zeigt das Zeitkonto keine Fehltage, egal wann die Demo vorgeführt wird.
+-- So zeigt das Zeitkonto keine Fehltage, egal wann die Demo vorgeführt wird. Tage, bevor das
+-- erste laufende Projekt begann, hat demo-jahr.sql schon gebucht (hier bleiben sie unberührt).
+-- Außerdem legt es fehlende Lohnabrechnungen bis zum Vormonat an (Erfolgsanalyse, Stundensatz-Rechner).
 --
 -- Läuft beim ersten Laden (scripts/demo/demo-starten.sh, nach demo-daten.sql) und nach
 -- jedem Zurücksetzen (scripts/demo/demo-zuruecksetzen.sh), wenn der gespeicherte
@@ -51,6 +53,24 @@ BEGIN
     END IF;
     -- Werkstatt zuerst, dann Büro: Die Werkstatt rechnet reihum mit ihrer Position i
     leute := coalesce(leute, '{}') || coalesce(buero, '{}');
+
+    -- Lohnabrechnungen bis zum Vormonat für alle mit Zeitkonto (der Chef bekommt keine): Brutto =
+    -- Stundenlohn × Wochenstunden × 13 / 3 (Monatsdurchschnitt). Monate mit Abrechnung bleiben, wie
+    -- sie sind; so wächst die Liste auch nach dem Zurücksetzen mit Datumsverschiebung lückenlos mit.
+    INSERT INTO lohnabrechnung (mitarbeiter_id, jahr, monat, bruttolohn, nettolohn, status, import_datum)
+    SELECT m.id, EXTRACT(YEAR FROM mo)::int, EXTRACT(MONTH FROM mo)::int,
+           round(m.stundenlohn * w.stunden * 13 / 3, 2), round(m.stundenlohn * w.stunden * 13 / 3 * 0.66, 2),
+           'VON_HAND', (mo + interval '1 month 4 days') + time '10:00'
+    FROM mitarbeiter m
+    JOIN LATERAL (SELECT z.montag_stunden + z.dienstag_stunden + z.mittwoch_stunden + z.donnerstag_stunden
+                         + z.freitag_stunden AS stunden
+                  FROM zeitkonto_version z WHERE z.mitarbeiter_id = m.id
+                  ORDER BY z.gueltig_von DESC LIMIT 1) w ON true
+    CROSS JOIN LATERAL generate_series(date_trunc('month', m.eintrittsdatum),
+                                       date_trunc('month', CURRENT_DATE) - interval '1 month', interval '1 month') AS mo
+    WHERE m.id = ANY (leute) AND m.stundenlohn > 0 AND m.eintrittsdatum IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM lohnabrechnung l WHERE l.mitarbeiter_id = m.id
+                         AND l.jahr = EXTRACT(YEAR FROM mo)::int AND l.monat = EXTRACT(MONTH FROM mo)::int);
     SELECT array_agg(a.id ORDER BY array_position(ARRAY['Planung & Aufmaß', 'Zuschnitt', 'Schweißen', 'Montage', 'Oberfläche'],
                                                   a.beschreibung::text)) INTO gaenge
     FROM arbeitsgang a
@@ -67,6 +87,22 @@ BEGIN
         RETURN;
     END IF;
 
+    -- Gewinn, Wagnis und interne Quote des Stundensatz-Rechners für ein neues Jahr übernehmen
+    INSERT INTO stundensatz_kalkulation (jahr, interne_quote_prozent, gewinn_prozent, wagnis_prozent, version)
+    SELECT EXTRACT(YEAR FROM CURRENT_DATE)::int, s.interne_quote_prozent, s.gewinn_prozent, s.wagnis_prozent, 0
+    FROM stundensatz_kalkulation s ORDER BY s.jahr DESC LIMIT 1
+    ON CONFLICT DO NOTHING;
+
+    -- Nach dem Zurücksetzen mit Datumsverschiebung stehen Feiertage weiter fest im Kalender, die
+    -- Buchungen sind aber gewandert: Füll-Stunden (Regie- und internes Projekt) und Abwesenheiten,
+    -- die jetzt auf einem Feiertag liegen, fallen weg. Festpreis-Projekte bleiben unberührt
+    -- (ihre Stunden sind die Grundlage der Zeit-Vorhersage).
+    DELETE FROM zeitbuchung z USING projekt p, feiertag f
+    WHERE p.id = z.projekt_id AND p.projekt_art IN ('REGIE', 'INTERN')
+      AND f.aktiv AND f.datum = z.start_zeit::date AND z.mitarbeiter_id = ANY (leute);
+    DELETE FROM abwesenheit a USING feiertag f
+    WHERE f.aktiv AND f.datum = a.datum AND a.mitarbeiter_id = ANY (leute);
+
     -- Stundensätze für ein neues Jahr (der Ausgangsstand kann aus dem Vorjahr stammen)
     INSERT INTO arbeitsgang_stundensatz (arbeitsgang_id, jahr, satz)
     SELECT a.id, j.jahr,
@@ -78,12 +114,35 @@ BEGIN
       AND NOT EXISTS (SELECT 1 FROM arbeitsgang_stundensatz s WHERE s.arbeitsgang_id = a.id AND s.jahr = j.jahr);
 
     FOR tag IN SELECT g::date FROM generate_series(beginn, CURRENT_DATE - 1, interval '1 day') AS g LOOP
-        CONTINUE WHEN EXTRACT(ISODOW FROM tag) > 5 OR EXISTS (SELECT 1 FROM feiertag f WHERE f.datum = tag);
+        CONTINUE WHEN EXTRACT(ISODOW FROM tag) > 5 OR EXISTS (SELECT 1 FROM feiertag f WHERE f.datum = tag AND f.aktiv);
         -- Laufende Projekte mit Produktkategorie (das Angebots-Projekt hat bewusst keine)
         SELECT array_agg(pp.id ORDER BY p2.anlegedatum, pp.id) INTO offen
         FROM projekt p2 JOIN projekt_produktkategorie pp ON pp.projekt_id = p2.id
         WHERE NOT p2.abgeschlossen AND p2.anlegedatum <= tag;
-        CONTINUE WHEN offen IS NULL;
+        IF offen IS NULL THEN
+            -- Vor den laufenden Projekten (frei gewordener Tag nach einer Datumsverschiebung): auf den
+            -- jüngsten Regie-Auftrag aus demo-jahr.sql, der an dem Tag schon lief, Werkstatt 8 h, Büro 4,5 h Planung & Aufmaß
+            INSERT INTO zeitbuchung (mitarbeiter_id, projekt_id, arbeitsgang_id, arbeitsgang_stundensatz_id,
+                                     start_zeit, ende_zeit, anzahl_in_stunden, typ, erfasst_via, erfasst_am,
+                                     erfasst_von_mitarbeiter_id, version)
+            SELECT l.ma, r.id, b.ag, s.id, tag + b.von, tag + b.von + b.std * interval '1 hour', b.std, 'ARBEIT',
+                   'MOBILE_APP', tag + b.von + b.std * interval '1 hour', l.ma, 0
+            FROM unnest(leute) WITH ORDINALITY AS l(ma, i)
+            CROSS JOIN LATERAL (SELECT p.id FROM projekt p
+                                WHERE p.projekt_art = 'REGIE' AND p.anlegedatum <= tag
+                                ORDER BY p.anlegedatum DESC, p.id LIMIT 1) r
+            CROSS JOIN LATERAL (VALUES (time '07:00', 4.5,
+                                        CASE WHEN l.ma = ANY (coalesce(buero, '{}')) THEN gaenge[1] ELSE gaenge[2 + (l.i::int % 4)] END),
+                                       (time '12:00', 3.5, gaenge[2 + ((l.i::int + 1) % 4)])) AS b(von, std, ag)
+            JOIN arbeitsgang_stundensatz s ON s.arbeitsgang_id = b.ag AND s.jahr = EXTRACT(YEAR FROM tag)::int
+            WHERE (b.von = time '07:00' OR NOT l.ma = ANY (coalesce(buero, '{}')))
+              AND NOT EXISTS (SELECT 1 FROM zeitbuchung z WHERE z.mitarbeiter_id = l.ma
+                                 AND z.start_zeit >= tag AND z.start_zeit < tag + 1)
+              AND NOT EXISTS (SELECT 1 FROM abwesenheit a WHERE a.mitarbeiter_id = l.ma AND a.datum = tag);
+            GET DIAGNOSTICS i = ROW_COUNT;
+            gebucht := gebucht + i;  -- Buchungen (Werkstatt zwei je Tag), nur für die Meldung
+            CONTINUE;
+        END IF;
         i := 0;
         FOREACH ma IN ARRAY leute LOOP
             i := i + 1;

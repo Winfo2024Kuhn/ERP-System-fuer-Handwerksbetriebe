@@ -65,10 +65,14 @@ tls_vorbereiten() {
     fi
 }
 
-# Fotos fürs Bautagebuch und die beiden offenen Lieferantenrechnungen in die Upload-Ablage
-# der App. Die Namen müssen zu den Einträgen in demo-laufend.sql und demo-einkauf.sql passen.
+# Fotos fürs Bautagebuch, die beiden offenen Lieferantenrechnungen, das Firmenlogo und die
+# Formular-Vorlage "Standard" (Briefbogen, scripts/demo/formular) in die Upload-Ablage der App.
+# Die Namen müssen zu den Einträgen in demo-laufend.sql, demo-einkauf.sql und demo-daten.sql
+# (logo_dateiname, formular_template_assignment) passen. Logo und Vorlage gehören dem
+# App-Benutzer, damit man sie in der Demo ändern kann.
 dateien_kopieren() {
     local quelle ziel
+    "${compose[@]}" exec -T app mkdir -p /app/uploads/firma/logo /app/uploads/formulare/templates
     while read -r quelle ziel; do
         "${compose[@]}" cp "scripts/demo/$quelle" "app:/app/uploads/$ziel"
     done <<'PAARE'
@@ -79,7 +83,10 @@ bilder/04-rohbau-geruest.jpg      demo-bautagebuch-04.jpg
 bilder/05-treppe-bauzustand.jpg   demo-bautagebuch-05.jpg
 belege/rechnung-stahlhandel.pdf   demo-rechnung-stahlhandel-SB-24518.pdf
 belege/rechnung-verzinkerei.pdf   demo-rechnung-verzinkerei-VZ-8231.pdf
+formular/logo.png                 firma/logo/logo.png
+formular/standard.json            formulare/templates/standard.json
 PAARE
+    "${compose[@]}" exec -T app chown -R erp:erp /app/uploads/firma /app/uploads/formulare
 }
 
 # PDFs zu den Demo-Dokumenten (Angebote, Rechnungen, Mail-Anhänge, Werkpläne, Lieferanten-
