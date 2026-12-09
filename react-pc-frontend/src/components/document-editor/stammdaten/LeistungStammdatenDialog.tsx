@@ -9,7 +9,8 @@ import { apiJson, fehlerText } from '../../../lib/apiFehler';
 import { htmlZuEinzeiler } from '../../../lib/htmlSanitizer';
 import { cn } from '../../../lib/utils';
 import { KategorieTreeNode } from '../Modals';
-import { einheitZuLeistungsEinheit, formatCurrency } from '../helpers';
+import { formatCurrency } from '../helpers';
+import { MAX_EINHEIT_LAENGE, bereinigeEinheit, einheitPruefen } from '../../../lib/einheiten';
 import type { DocBlock, LeistungApiDto } from '../types';
 import { StammdatenSpeicherWahl, type StammdatenModus } from './StammdatenSpeicherWahl';
 import { ORDNER_LADEFEHLER, useLeistungOrdnerWahl } from './useLeistungOrdnerWahl';
@@ -59,13 +60,18 @@ export function LeistungStammdatenDialog({ block, ursprungsLeistung, onGespeiche
     const ordnerOk = !istNeu || ordner.ordnerOk;
     const nameBereinigt = name.trim();
     const nameOk = nameBereinigt.length > 0 && nameBereinigt.length <= MAX_NAME_LAENGE;
-    const kannSpeichern = nameOk && ordnerOk && !speichert;
+    // Die Einheit der Position geht unverändert mit. Ist sie für die Leistung zu lang,
+    // wird nicht still gekürzt („Quadratmeter Wandfl“), sondern der Grund genannt.
+    const einheit = bereinigeEinheit(block.unit) || 'Stk';
+    const einheitHinweis = einheitPruefen(einheit)
+        ? `Die Einheit „${einheit}“ ist länger als ${MAX_EINHEIT_LAENGE} Zeichen. Bitte kürzen Sie sie in der Position.`
+        : null;
+    const kannSpeichern = nameOk && ordnerOk && !einheitHinweis && !speichert;
     const sperrGrund = !nameOk
         ? 'Bitte geben Sie der Leistung einen Namen.'
-        : !ordnerOk ? HINWEIS_UNTERSTE_EBENE : undefined;
+        : einheitHinweis ?? (!ordnerOk ? HINWEIS_UNTERSTE_EBENE : undefined);
 
     const textVorschau = useMemo(() => htmlZuEinzeiler(block.description), [block.description]);
-    const einheit = (block.unit || 'Stk').trim();
 
     const speichern = async () => {
         if (!kannSpeichern || laeuftRef.current) return;
@@ -83,7 +89,7 @@ export function LeistungStammdatenDialog({ block, ursprungsLeistung, onGespeiche
                     name: nameBereinigt,
                     description: htmlZuEinzeiler(block.description) ? block.description ?? null : null,
                     price: typeof block.price === 'number' && Number.isFinite(block.price) ? block.price : null,
-                    unit: einheitZuLeistungsEinheit(block.unit),
+                    unit: einheit,
                     folderId: zielOrdner,
                 }),
             }, ALLGEMEINER_FEHLER);
@@ -162,6 +168,13 @@ export function LeistungStammdatenDialog({ block, ursprungsLeistung, onGespeiche
                             {textVorschau || <span className="italic text-slate-400">kein Text</span>}
                         </p>
                     </div>
+
+                    {einheitHinweis && (
+                        <p className="flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                            <TriangleAlert className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" aria-hidden="true" />
+                            {einheitHinweis}
+                        </p>
+                    )}
 
                     {istNeu ? (
                         <div className="min-h-0">

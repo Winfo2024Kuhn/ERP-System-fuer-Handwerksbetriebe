@@ -974,6 +974,8 @@ Vertrag, Felder und Fachregeln: [`stundensatz-rechner-api.md`](stundensatz-rechn
 | `GET` | `/{id}/verwendung` | In welchen Ausgangsdokumenten steckt die Leistung? |
 | `DELETE` | `/{id}` | Leistung löschen |
 
+**Einheit (`unit`) ist freier Text** (seit V463), z. B. `"m"`, `"m²"`, `"Std"`, `"km"`, `"psch"`, `"Sack"`; in der Antwort nie `null`. Beim Anlegen/Ändern optional: wird getrimmt, Leerraum innen zu einem Leerzeichen, Steuerzeichen entfernt. Leer → Kurzform der Ordner-Einheit (`m`, `m²`, `kg`, `Stk`), ohne Ordner `"Stk"`. Alte Enum-Namen (`LAUFENDE_METER` …, Groß/klein egal) werden zur Kurzform – auch beim Lesen. Mehr als 20 Zeichen → 400 `{message: "Die Einheit darf höchstens 20 Zeichen lang sein."}`. Ordner und Artikel behalten die feste `Verrechnungseinheit`; Auswertungen („Stunden je Meter“) rechnen weiter mit der Einheit des Ordners.
+
 ### SchnittbilderController
 
 **Basis-URL:** `/api/schnittbilder`

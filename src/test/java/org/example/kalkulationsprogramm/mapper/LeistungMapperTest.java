@@ -10,6 +10,8 @@ import org.example.kalkulationsprogramm.repository.ProduktkategorieRepository;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -49,7 +51,7 @@ class LeistungMapperTest {
             leistung.setBezeichnung("Rohrleitungsbau");
             leistung.setBeschreibung("Verlegung von Rohrleitungen");
             leistung.setPreis(new BigDecimal("85.50"));
-            leistung.setEinheit(Verrechnungseinheit.LAUFENDE_METER);
+            leistung.setEinheit("m");
             leistung.setKategorie(kategorie);
 
             LeistungDto dto = mapper.toDto(leistung);
@@ -58,13 +60,33 @@ class LeistungMapperTest {
             assertThat(dto.getName()).isEqualTo("Rohrleitungsbau");
             assertThat(dto.getDescription()).isEqualTo("Verlegung von Rohrleitungen");
             assertThat(dto.getPrice()).isEqualByComparingTo(new BigDecimal("85.50"));
-            assertThat(dto.getUnit()).isEqualTo(Verrechnungseinheit.LAUFENDE_METER);
+            assertThat(dto.getUnit()).isEqualTo("m");
             assertThat(dto.getFolderId()).isEqualTo(5L);
         }
 
         @Test
         void gibtNullZurueckBeiNullLeistung() {
             assertThat(mapper.toDto(null)).isNull();
+        }
+
+        @ParameterizedTest
+        @CsvSource({ "LAUFENDE_METER, m", "QUADRATMETER, m²", "KILOGRAMM, kg",
+                "STUECK, Stk", "km, km" })
+        void alteEnumNamenAusDerDatenbankWerdenZurKurzform(String gespeichert, String erwartet) {
+            Leistung leistung = new Leistung();
+            leistung.setId(4L);
+            leistung.setEinheit(gespeichert);
+
+            assertThat(mapper.toDto(leistung).getUnit()).isEqualTo(erwartet);
+        }
+
+        @Test
+        void einheitIstNieNull() {
+            Leistung leistung = new Leistung();
+            leistung.setId(3L);
+            leistung.setBezeichnung("Altbestand");
+
+            assertThat(mapper.toDto(leistung).getUnit()).isEqualTo("Stk");
         }
 
         @Test
@@ -94,7 +116,7 @@ class LeistungMapperTest {
             dto.setName("Fliesenlegen");
             dto.setDescription("Fliesen verlegen inkl. Fugenmaterial");
             dto.setPrice(new BigDecimal("45.00"));
-            dto.setUnit(Verrechnungseinheit.QUADRATMETER);
+            dto.setUnit("km");
             dto.setFolderId(3L);
 
             Leistung entity = mapper.toEntity(dto);
@@ -102,7 +124,7 @@ class LeistungMapperTest {
             assertThat(entity.getBezeichnung()).isEqualTo("Fliesenlegen");
             assertThat(entity.getBeschreibung()).isEqualTo("Fliesen verlegen inkl. Fugenmaterial");
             assertThat(entity.getPreis()).isEqualByComparingTo(new BigDecimal("45.00"));
-            assertThat(entity.getEinheit()).isEqualTo(Verrechnungseinheit.QUADRATMETER);
+            assertThat(entity.getEinheit()).isEqualTo("km");
             assertThat(entity.getKategorie()).isEqualTo(kategorie);
         }
 
@@ -154,7 +176,7 @@ class LeistungMapperTest {
             dto.setName("Neu");
             dto.setDescription("Neue Beschreibung");
             dto.setPrice(new BigDecimal("100.00"));
-            dto.setUnit(Verrechnungseinheit.STUECK);
+            dto.setUnit("Sack");
             dto.setFolderId(7L);
 
             mapper.updateEntity(leistung, dto);
@@ -162,8 +184,78 @@ class LeistungMapperTest {
             assertThat(leistung.getBezeichnung()).isEqualTo("Neu");
             assertThat(leistung.getBeschreibung()).isEqualTo("Neue Beschreibung");
             assertThat(leistung.getPreis()).isEqualByComparingTo(new BigDecimal("100.00"));
-            assertThat(leistung.getEinheit()).isEqualTo(Verrechnungseinheit.STUECK);
+            assertThat(leistung.getEinheit()).isEqualTo("Sack");
             assertThat(leistung.getKategorie()).isEqualTo(kategorie);
+        }
+
+        @Test
+        void ohneEinheitGiltDieKurzformDesOrdners() {
+            Produktkategorie kategorie = new Produktkategorie();
+            kategorie.setId(7L);
+            kategorie.setVerrechnungseinheit(Verrechnungseinheit.QUADRATMETER);
+            when(produktkategorieRepository.findById(7L)).thenReturn(Optional.of(kategorie));
+
+            Leistung leistung = new Leistung();
+            leistung.setEinheit("km");
+            LeistungCreateDto dto = new LeistungCreateDto();
+            dto.setName("Fliesen");
+            dto.setFolderId(7L);
+
+            mapper.updateEntity(leistung, dto);
+
+            assertThat(leistung.getEinheit()).isEqualTo("m²");
+        }
+
+        @Test
+        void ordnerOhneEinheitErgibtStueck() {
+            Produktkategorie kategorie = new Produktkategorie();
+            kategorie.setId(7L);
+            when(produktkategorieRepository.findById(7L)).thenReturn(Optional.of(kategorie));
+
+            Leistung leistung = new Leistung();
+            LeistungCreateDto dto = new LeistungCreateDto();
+            dto.setName("Kleinkram");
+            dto.setFolderId(7L);
+
+            mapper.updateEntity(leistung, dto);
+
+            assertThat(leistung.getEinheit()).isEqualTo("Stk");
+        }
+
+        @ParameterizedTest
+        @CsvSource({ "'  k\u0000m \t ', km", "LAUFENDE_METER, m", "stueck, Stk", "'<b>m</b>', '<b>m</b>'" })
+        void eingabeWirdBeimSchreibenBereinigt(String eingabe, String erwartet) {
+            Leistung leistung = new Leistung();
+            LeistungCreateDto dto = new LeistungCreateDto();
+            dto.setName("Anfahrt");
+            dto.setUnit(eingabe);
+
+            mapper.updateEntity(leistung, dto);
+
+            assertThat(leistung.getEinheit()).isEqualTo(erwartet);
+        }
+
+        @Test
+        void leereEingabeOhneOrdnerErgibtStueck() {
+            Leistung leistung = new Leistung();
+            LeistungCreateDto dto = new LeistungCreateDto();
+            dto.setName("Kleinkram");
+            dto.setUnit("   ");
+
+            mapper.updateEntity(leistung, dto);
+
+            assertThat(leistung.getEinheit()).isEqualTo("Stk");
+        }
+
+        @Test
+        void ohneOrdnerUndOhneEinheitErgibtStueck() {
+            Leistung leistung = new Leistung();
+            LeistungCreateDto dto = new LeistungCreateDto();
+            dto.setName("Kleinkram");
+
+            mapper.updateEntity(leistung, dto);
+
+            assertThat(leistung.getEinheit()).isEqualTo("Stk");
         }
 
         @Test

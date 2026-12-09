@@ -19,7 +19,7 @@ const ursprung: LeistungApiDto = {
     name: 'Geländer montieren',
     description: '<p>Montage inkl. Befestigung</p>',
     price: 120,
-    unit: { name: 'LAUFENDE_METER', anzeigename: 'Laufende Meter' },
+    unit: 'm',
     folderId: 12,
     kategoriePfad: 'Geländer > Edelstahl',
 };
@@ -30,7 +30,7 @@ const block: DocBlock = {
     title: 'Geländer montieren, Edelstahl V4A',
     description: '<p>Montage inkl. Befestigung und <strong>Abdichtung</strong></p>',
     quantity: 3,
-    unit: 'lfm',
+    unit: 'm',
     price: 135.5,
     leistungId: 7,
     kategorieId: 12,
@@ -133,7 +133,7 @@ describe('LeistungStammdatenDialog – gespeicherte Leistung ändern', () => {
             name: 'Geländer montieren, Edelstahl V4A',
             description: block.description,
             price: 135.5,
-            unit: 'LAUFENDE_METER',
+            unit: 'm',
             folderId: 12,
         });
         expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
@@ -166,7 +166,7 @@ describe('LeistungStammdatenDialog – als neue Leistung speichern', () => {
         expect(speichernKnopf()).toBeEnabled();
     });
 
-    it('sendet Name, Text, Preis, Einheit als Enum und Ordner und meldet die neue Leistung', async () => {
+    it('sendet Name, Text, Preis, Einheit und Ordner und meldet die neue Leistung', async () => {
         const neu: LeistungApiDto = { ...ursprung, id: 99, name: 'Geländer montieren, Edelstahl V4A', price: 135.5 };
         const fetchMock = stubFetch(() => antwort(neu));
         const { onGespeichert } = zeige();
@@ -180,14 +180,14 @@ describe('LeistungStammdatenDialog – als neue Leistung speichern', () => {
             name: 'Geländer montieren, Edelstahl V4A',
             description: block.description,
             price: 135.5,
-            unit: 'LAUFENDE_METER',
+            unit: 'm',
             folderId: 12,
         });
     });
 
-    it('schickt unit null bei frei getippter Einheit und nimmt einen anders gewaehlten Ordner', async () => {
+    it('schickt eine frei getippte Einheit unverändert mit und nimmt einen anders gewaehlten Ordner', async () => {
         const fetchMock = stubFetch(() => antwort({ ...ursprung, id: 100 }));
-        zeige({ block: { ...block, unit: 'Psch' } });
+        zeige({ block: { ...block, unit: ' h\u200B ' } });
         await warteAufVorauswahl();
 
         fireEvent.click(screen.getByRole('button', { name: /Stahl$/ }));
@@ -197,8 +197,21 @@ describe('LeistungStammdatenDialog – als neue Leistung speichern', () => {
         await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => url === '/api/leistungen' && init?.method === 'POST')).toBe(true));
         const post = fetchMock.mock.calls.find(([url, init]) => url === '/api/leistungen' && init?.method === 'POST');
         const body = JSON.parse(String(post![1]!.body));
-        expect(body.unit).toBeNull();
+        expect(body.unit).toBe('h');
         expect(body.folderId).toBe(13);
+    });
+
+    it('sperrt das Speichern bei einer Einheit über 20 Zeichen und sagt, was zu tun ist', async () => {
+        const fetchMock = stubFetch(() => antwort({ ...ursprung, id: 100 }));
+        zeige({ block: { ...block, unit: 'Quadratmeter  Wandfläche\u200B' } });
+        await warteAufVorauswahl();
+
+        const hinweis = 'Die Einheit „Quadratmeter Wandfläche“ ist länger als 20 Zeichen. Bitte kürzen Sie sie in der Position.';
+        expect(screen.getByText(hinweis)).toBeInTheDocument();
+        expect(speichernKnopf()).toBeDisabled();
+        expect(speichernKnopf().closest('[title]')).toHaveAttribute('title', hinweis);
+        fireEvent.click(speichernKnopf());
+        expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST' || init?.method === 'PUT')).toBe(false);
     });
 
     it('zeigt die Meldung aus einer 400-Antwort im Dialog an und bleibt offen', async () => {

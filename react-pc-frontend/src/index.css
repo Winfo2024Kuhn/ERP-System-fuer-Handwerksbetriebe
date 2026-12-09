@@ -39,7 +39,7 @@ body {
   overflow: hidden;
 }
 
-/* Compact TipTap editor for DocumentBuilder - auto-sizes to content, minimal padding ~1mm */
+/* Kompakter TipTap-Editor (TiptapEditor mit compactMode, z. B. Positionen im Dokumenteditor): wächst mit dem Inhalt, kaum Innenabstand */
 .tiptap-compact .ProseMirror {
   min-height: auto !important;
   padding: 2px 4px !important;

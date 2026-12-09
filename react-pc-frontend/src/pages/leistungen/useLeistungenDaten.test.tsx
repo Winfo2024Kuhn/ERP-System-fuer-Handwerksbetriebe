@@ -68,7 +68,7 @@ describe('useLeistungenDaten', () => {
         const { result } = zeige();
         await waitFor(() => expect(result.current.ladeStatus).toBe('fertig'));
         vi.mocked(speichereLeistung).mockResolvedValueOnce(testLeistung(12, 'Handlauf', 2));
-        await act(async () => { await result.current.leistungSpeichern({ name: 'Handlauf', beschreibung: '', preis: 10, einheit: 'STUECK', ordnerId: 2 }); });
+        await act(async () => { await result.current.leistungSpeichern({ name: 'Handlauf', beschreibung: '', preis: 10, einheit: 'Stk', ordnerId: 2 }); });
         expect(result.current.leistungen.map((l) => l.id)).toEqual([10, 11, 12]);
 
         vi.mocked(speichereLeistung).mockResolvedValueOnce({ ...testLeistung(11, 'Glasbrüstung VSG', 2) });

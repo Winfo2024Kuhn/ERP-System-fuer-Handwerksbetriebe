@@ -19,7 +19,7 @@ function ordner(id: number, name: string, parentId: number | null, extra: Partia
     };
 }
 function leistung(id: number, name: string, ordnerId: number | null, beschreibung = ''): Leistung {
-    return { id, name, beschreibung, preis: 10, einheit: 'STUECK', ordnerId };
+    return { id, name, beschreibung, preis: 10, einheit: 'Stk', ordnerId };
 }
 
 // Metallbau › Geländer › (Edelstahl, Stahl verzinkt) ; Metallbau › Treppen ; Holzbau (leer)
@@ -68,11 +68,11 @@ describe('Umwandeln der API-Antworten', () => {
         expect(normalisiereOrdner({ id: 1, verrechnungseinheit: { name: 'STUECK' } }).einheitAnzeige).toBe('Stück');
     });
 
-    it('liest Leistungen mit Einheit als Text oder Objekt', () => {
-        expect(normalisiereLeistung({ id: '5', name: 'Geländer', description: '<p>a</p>', price: '12.5', unit: 'STUECK', folderId: '3' }))
-            .toEqual({ id: 5, name: 'Geländer', beschreibung: '<p>a</p>', preis: 12.5, einheit: 'STUECK', ordnerId: 3 });
-        expect(normalisiereLeistung({ id: 6, name: 'X', unit: { name: 'KILOGRAMM' }, price: 'abc' }))
-            .toEqual({ id: 6, name: 'X', beschreibung: '', preis: 0, einheit: 'KILOGRAMM', ordnerId: null });
+    it('liest Leistungen mit der Einheit als freiem Text', () => {
+        expect(normalisiereLeistung({ id: '5', name: 'Anfahrt', description: '<p>a</p>', price: '12.5', unit: 'km', folderId: '3' }))
+            .toEqual({ id: 5, name: 'Anfahrt', beschreibung: '<p>a</p>', preis: 12.5, einheit: 'km', ordnerId: 3 });
+        expect(normalisiereLeistung({ id: 6, name: 'X', unit: 'Sack', price: 'abc' }))
+            .toEqual({ id: 6, name: 'X', beschreibung: '', preis: 0, einheit: 'Sack', ordnerId: null });
         expect(normalisiereLeistung({ id: 7, name: 'Y', unit: null }).einheit).toBe('');
     });
 

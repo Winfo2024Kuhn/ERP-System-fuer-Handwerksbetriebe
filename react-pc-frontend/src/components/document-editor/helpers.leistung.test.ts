@@ -1,11 +1,11 @@
 /**
  * Vitest-Suite fuer „Als neue Leistung speichern“: Abweichung einer Position
- * von ihrer Ursprungs-Leistung und Rueckweg der Einheit auf den Enum-Namen.
+ * von ihrer Ursprungs-Leistung und Einheit der Leistung als freier Text.
  *
  * DSGVO: ausschliesslich Dummy-Daten.
  */
 import { describe, it, expect } from 'vitest';
-import { anzeigeEinheitDerLeistung, einheitZuLeistungsEinheit, weichtVonLeistungAb } from './helpers';
+import { anzeigeEinheitDerLeistung, weichtVonLeistungAb } from './helpers';
 import type { DocBlock, LeistungApiDto } from './types';
 
 const leistung: LeistungApiDto = {
@@ -13,7 +13,7 @@ const leistung: LeistungApiDto = {
     name: 'Geländer montieren',
     description: '<p>Montage inkl. <b>Befestigung</b> &amp; Abdichtung</p>',
     price: 120,
-    unit: { name: 'LAUFENDE_METER', anzeigename: 'Laufende Meter' },
+    unit: 'm',
     folderId: 12,
 };
 
@@ -22,7 +22,7 @@ const eingefuegt: Pick<DocBlock, 'title' | 'description' | 'price' | 'unit'> = {
     title: 'Geländer montieren',
     description: '<p>Montage inkl. <strong>Befestigung</strong> &amp; Abdichtung</p><p></p>',
     price: 120,
-    unit: 'lfm',
+    unit: 'm',
 };
 
 describe('weichtVonLeistungAb', () => {
@@ -57,15 +57,23 @@ describe('weichtVonLeistungAb', () => {
         expect(weichtVonLeistungAb({ ...eingefuegt, unit: 'm²' }, leistung)).toBe(true);
     });
 
-    it('ignoriert frei getippte Einheiten, die sich nicht speichern lassen (sonst Doppel-Leistungen)', () => {
-        expect(weichtVonLeistungAb({ ...eingefuegt, unit: 'Psch' }, leistung)).toBe(false);
-        expect(weichtVonLeistungAb({ ...eingefuegt, unit: 'm' }, leistung)).toBe(false);
-        // Andere Abweichungen zaehlen trotzdem.
-        expect(weichtVonLeistungAb({ ...eingefuegt, unit: 'Psch', price: 99 }, leistung)).toBe(true);
+    it('vergleicht frei getippte Einheiten als Text – sie lassen sich jetzt speichern', () => {
+        expect(weichtVonLeistungAb({ ...eingefuegt, unit: 'Psch' }, leistung)).toBe(true);
+        expect(weichtVonLeistungAb({ ...eingefuegt, unit: ' m ' }, leistung)).toBe(false);
+        expect(weichtVonLeistungAb({ ...eingefuegt, unit: 'h' }, { ...leistung, unit: 'h' })).toBe(false);
+        expect(weichtVonLeistungAb({ ...eingefuegt, unit: 'Std.' }, { ...leistung, unit: 'Std' })).toBe(false);
+        expect(weichtVonLeistungAb({ ...eingefuegt, unit: 'Tag' }, { ...leistung, unit: 'Std' })).toBe(true);
+    });
+
+    it('alte Positionen mit „lfm“ weichen von einer Leistung mit „m“ nicht ab, „km“ schon', () => {
+        expect(weichtVonLeistungAb({ ...eingefuegt, unit: 'lfm' }, leistung)).toBe(false);
+        expect(weichtVonLeistungAb({ ...eingefuegt, unit: 'km' }, leistung)).toBe(true);
+        expect(weichtVonLeistungAb({ ...eingefuegt, unit: 'Stück' }, { ...leistung, unit: 'Stk' })).toBe(false);
+        expect(weichtVonLeistungAb({ ...eingefuegt, unit: 'S\u200Back' }, { ...leistung, unit: 'Sack' })).toBe(false);
     });
 
     it('nimmt bei fehlender Einheit Stk an – auf beiden Seiten', () => {
-        const ohneEinheit = { ...leistung, unit: null };
+        const ohneEinheit = { ...leistung, unit: '' };
         expect(weichtVonLeistungAb({ ...eingefuegt, unit: undefined }, ohneEinheit)).toBe(false);
         expect(weichtVonLeistungAb({ ...eingefuegt, unit: 'Stk' }, ohneEinheit)).toBe(false);
     });
@@ -82,26 +90,12 @@ describe('weichtVonLeistungAb', () => {
     });
 });
 
-describe('einheitZuLeistungsEinheit', () => {
-    it('bildet jede Anzeige-Einheit auf ihren Enum-Namen ab', () => {
-        expect(einheitZuLeistungsEinheit('lfm')).toBe('LAUFENDE_METER');
-        expect(einheitZuLeistungsEinheit('m²')).toBe('QUADRATMETER');
-        expect(einheitZuLeistungsEinheit('kg')).toBe('KILOGRAMM');
-        expect(einheitZuLeistungsEinheit(' Stk ')).toBe('STUECK');
-    });
-
-    it('liefert null fuer frei getippte oder leere Einheiten', () => {
-        expect(einheitZuLeistungsEinheit('Psch')).toBeNull();
-        expect(einheitZuLeistungsEinheit('')).toBeNull();
-        expect(einheitZuLeistungsEinheit(undefined)).toBeNull();
-        expect(einheitZuLeistungsEinheit(null)).toBeNull();
-    });
-});
-
 describe('anzeigeEinheitDerLeistung', () => {
-    it('zeigt die Kurzform und faellt auf Stk zurueck', () => {
-        expect(anzeigeEinheitDerLeistung(leistung)).toBe('lfm');
-        expect(anzeigeEinheitDerLeistung({ unit: null })).toBe('Stk');
-        expect(anzeigeEinheitDerLeistung({ unit: { name: 'UNBEKANNT', anzeigename: '?' } })).toBe('Stk');
+    it('übernimmt die Einheit der Leistung unverändert und fällt nur ohne Einheit auf Stk zurück', () => {
+        expect(anzeigeEinheitDerLeistung(leistung)).toBe('m');
+        expect(anzeigeEinheitDerLeistung({ unit: 'km' })).toBe('km');
+        expect(anzeigeEinheitDerLeistung({ unit: ' Sack ' })).toBe('Sack');
+        expect(anzeigeEinheitDerLeistung({ unit: '' })).toBe('Stk');
+        expect(anzeigeEinheitDerLeistung({ unit: 'lfd.\t\u200Bm' })).toBe('lfd. m');
     });
 });

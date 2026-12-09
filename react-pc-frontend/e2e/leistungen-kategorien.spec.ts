@@ -48,7 +48,7 @@ test('Unterordner direkt im Baum anlegen – Leistungen wandern mit – und dari
     await formular.getByRole('button', { name: 'Leistung anlegen' }).click();
 
     await expect(page.getByText('Leistung „Geländer Edelstahl eckig“ angelegt.')).toBeVisible();
-    expect(stand.mitschrift.leistungAngelegt[0]).toMatchObject({ name: 'Geländer Edelstahl eckig', price: 209.9, folderId: 100, unit: 'LAUFENDE_METER' });
+    expect(stand.mitschrift.leistungAngelegt[0]).toMatchObject({ name: 'Geländer Edelstahl eckig', price: 209.9, folderId: 100, unit: 'm' });
     await expect(page.getByRole('list', { name: 'Leistungen' }).getByRole('button', { name: /^Geländer Edelstahl eckig 209,90/ })).toBeVisible();
 });
 

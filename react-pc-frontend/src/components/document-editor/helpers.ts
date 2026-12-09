@@ -2,6 +2,7 @@ import { CLOSURE_BLOCK_ID } from './blockOps';
 import type { DocBlock, LeistungApiDto } from './types';
 import { DEFAULT_ZAHLUNGSZIEL_TAGE } from '../../lib/zahlungsziel';
 import { htmlZuEinzeiler } from '../../lib/htmlSanitizer';
+import { bereinigeEinheit, gleicheEinheit } from '../../lib/einheiten';
 import { abschlussZeilenSpeicherwert, type AbschlussZeilen } from './abschluss/abschlussZeilen';
 
 interface AdresseKundeLike {
@@ -18,31 +19,12 @@ interface AnfrageAdresseLike {
     kundenOrt?: string;
 }
 
-export const unitMap: Record<string, string> = {
-    'LAUFENDE_METER': 'lfm',
-    'QUADRATMETER': 'm²',
-    'KILOGRAMM': 'kg',
-    'STUECK': 'Stk'
-};
-
-/** Einheit, wie sie eine eingefuegte Leistung im Block anzeigt (siehe LeistungPickerModal-onSelect). */
-export function anzeigeEinheitDerLeistung(leistung: Pick<LeistungApiDto, 'unit'>): string {
-    return unitMap[leistung.unit?.name || 'STUECK'] || 'Stk';
-}
-
 /**
- * Umkehrung von {@link unitMap}: Anzeige-Einheit des Blocks ("lfm") zurueck
- * auf den Enum-Namen der Leistung ("LAUFENDE_METER"). Frei getippte Einheiten
- * ("m", "h", "Psch") lassen sich nicht abbilden → `null`; das Backend nimmt
- * dann die Einheit des Ordners.
+ * Einheit, wie sie eine eingefuegte Leistung in die Position uebernimmt: der
+ * Text der Leistung bereinigt wie im Backend ("m", "km", "Sack"), ohne Einheit "Stk".
  */
-export function einheitZuLeistungsEinheit(anzeige: string | null | undefined): string | null {
-    const gesucht = (anzeige ?? '').trim();
-    if (!gesucht) return null;
-    for (const [enumName, kurz] of Object.entries(unitMap)) {
-        if (kurz === gesucht) return enumName;
-    }
-    return null;
+export function anzeigeEinheitDerLeistung(leistung: Pick<LeistungApiDto, 'unit'>): string {
+    return bereinigeEinheit(leistung.unit) || 'Stk';
 }
 
 /** Cent-genauer Vergleichswert; fehlender Preis zaehlt wie 0 (so fuegt der Editor ihn auch ein). */
@@ -73,13 +55,10 @@ export function weichtVonLeistungAb(
     if ((block.title ?? '').trim() !== (leistung.name ?? '').trim()) return true;
     if (htmlZuEinzeiler(block.description) !== htmlZuEinzeiler(leistung.description)) return true;
     if (centWert(block.price) !== centWert(leistung.price)) return true;
-    // Frei getippte Einheiten ("Psch", "m") kennt die Leistung nicht – beim
-    // Speichern ginge sie als null raus und das Backend naehme die Einheit des
-    // Ordners. Danach wiche die Position weiter ab, der Knopf bliebe stehen und
-    // jeder weitere Klick legte eine doppelte Leistung an. Deshalb zaehlt die
-    // Einheit nur, wenn sie sich auch speichern laesst.
-    if (einheitZuLeistungsEinheit(block.unit || 'Stk') == null) return false;
-    return (block.unit || 'Stk').trim() !== anzeigeEinheitDerLeistung(leistung);
+    // Freier Text auf beiden Seiten. Gleichwertige Schreibweisen zaehlen nicht als
+    // Abweichung: Aeltere Positionen tragen noch "lfm", die Leistung jetzt "m" -- sonst
+    // erschiene ueberall "In Stammdaten speichern" und setzte die Leistung auf "lfm".
+    return !gleicheEinheit(bereinigeEinheit(block.unit) || 'Stk', anzeigeEinheitDerLeistung(leistung));
 }
 
 /**

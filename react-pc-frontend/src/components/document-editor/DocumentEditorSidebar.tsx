@@ -4,7 +4,7 @@ import { Check, FileText, Plus, Search, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { htmlZuEinzeiler } from '../../lib/htmlSanitizer';
 import type { TextbausteinApiDto, LeistungApiDto, ArbeitszeitartApiDto, DocBlock } from './types';
-import { extractBoldFromHtml, unitMap } from './helpers';
+import { anzeigeEinheitDerLeistung, extractBoldFromHtml } from './helpers';
 
 interface DocumentEditorSidebarProps {
     textbausteine: TextbausteinApiDto[];
@@ -102,7 +102,7 @@ export function DocumentEditorSidebar({
             title: l.name,
             description: descHtml,
             quantity: 1,
-            unit: unitMap[l.unit?.name || 'STUECK'] || 'Stk',
+            unit: anzeigeEinheitDerLeistung(l),
             price: l.price,
             fett: extractBoldFromHtml(descHtml),
             leistungId: l.id,

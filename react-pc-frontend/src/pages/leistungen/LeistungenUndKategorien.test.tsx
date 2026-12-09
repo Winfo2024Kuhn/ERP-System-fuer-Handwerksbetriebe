@@ -19,8 +19,8 @@ const ORDNER = [
     { id: 4, bezeichnung: 'Holzbau', parentId: null, verrechnungseinheit: 'QUADRATMETER', beschreibung: '', bildUrl: null, projektAnzahl: 0, leaf: true },
 ];
 const LEISTUNGEN = [
-    { id: 10, name: 'Geländer verzinkt', description: 'Flachstahl, feuerverzinkt', price: 149, unit: 'LAUFENDE_METER', folderId: 2 },
-    { id: 11, name: 'Glasbrüstung', description: '<p>VSG</p>', price: 420, unit: 'LAUFENDE_METER', folderId: 2 },
+    { id: 10, name: 'Geländer verzinkt', description: 'Flachstahl, feuerverzinkt', price: 149, unit: 'm', folderId: 2 },
+    { id: 11, name: 'Glasbrüstung', description: '<p>VSG</p>', price: 420, unit: 'm', folderId: 2 },
 ];
 const AUSWERTUNG = [
     { kategorieId: 1, bezeichnung: 'Metallbau', bildUrl: null, verrechnungseinheit: 'Laufende Meter', leaf: false, projektAnzahl: 14, stunden: 312.5, menge: 180, stundenProEinheit: 1.74, leistungAnzahl: 2 },

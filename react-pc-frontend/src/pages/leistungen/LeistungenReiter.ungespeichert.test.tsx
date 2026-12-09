@@ -19,7 +19,7 @@ const baum = baueBaum([ordner]);
 // Beschreibungen absichtlich so, wie sie aus Altbestand oder Server kommen: nicht im Tiptap-Format.
 const LEISTUNGEN: Leistung[] = [
     { id: 10, name: 'Fahrtkostenpauschale', beschreibung: 'Anfahrt mit Transporter', preis: 0, einheit: 'KILOGRAMM', ordnerId: 2 },
-    { id: 11, name: 'Schlüsseldienst', beschreibung: '<p>Öffnung <b>ohne</b> Schaden</p>', preis: 89.5, einheit: 'STUECK', ordnerId: 2 },
+    { id: 11, name: 'Schlüsseldienst', beschreibung: '<p>Öffnung <b>ohne</b> Schaden</p>', preis: 89.5, einheit: 'Stk', ordnerId: 2 },
 ];
 
 function zeige(teil: Partial<LeistungenReiterProps> = {}) {

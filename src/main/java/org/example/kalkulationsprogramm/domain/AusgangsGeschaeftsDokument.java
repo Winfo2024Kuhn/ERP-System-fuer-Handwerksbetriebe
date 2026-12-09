@@ -84,7 +84,7 @@ public class AusgangsGeschaeftsDokument {
     // --- Inhalt ---
 
     /**
-     * HTML-Inhalt aus dem DocumentBuilder Editor
+     * HTML-Inhalt aus dem Dokumenteditor
      */
     @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
     private String htmlInhalt;

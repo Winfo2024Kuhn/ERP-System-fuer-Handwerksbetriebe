@@ -17,7 +17,7 @@ const LEISTUNG = {
     name: 'Geländer montieren',
     description: '<p>Montage inkl. Befestigung</p>',
     price: 120,
-    unit: { name: 'STUNDE', anzeigename: 'Std' },
+    unit: 'Std',
     folderId: 12,
     kategoriePfad: 'Geländer > Edelstahl',
 };

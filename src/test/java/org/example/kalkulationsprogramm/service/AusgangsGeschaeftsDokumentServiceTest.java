@@ -2835,7 +2835,7 @@ class AusgangsGeschaeftsDokumentServiceTest {
             Leistung l = new Leistung();
             l.setId(id);
             l.setBezeichnung("Leistung " + id);
-            l.setEinheit(Verrechnungseinheit.QUADRATMETER);
+            l.setEinheit("m²");
             l.setPreis(BigDecimal.TEN);
             l.setKategorie(kategorie);
             return l;

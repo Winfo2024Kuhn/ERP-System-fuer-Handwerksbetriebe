@@ -12,8 +12,8 @@ const o = (id: number, name: string, parentId: number | null, einheit: Ordner['e
 });
 const ORDNER = [o(1, 'Metallbau', null), o(2, 'Geländer', 1), o(3, 'Treppen', 1), o(4, 'Holzbau', null, 'QUADRATMETER')];
 const LEISTUNGEN: Leistung[] = [
-    { id: 10, name: 'Geländer verzinkt', beschreibung: '', preis: 1, einheit: 'STUECK', ordnerId: 2 },
-    { id: 14, name: 'Wangentreppe', beschreibung: '', preis: 1, einheit: 'STUECK', ordnerId: 3 },
+    { id: 10, name: 'Geländer verzinkt', beschreibung: '', preis: 1, einheit: 'Stk', ordnerId: 2 },
+    { id: 14, name: 'Wangentreppe', beschreibung: '', preis: 1, einheit: 'Stk', ordnerId: 3 },
 ];
 const baum = baueBaum(ORDNER);
 

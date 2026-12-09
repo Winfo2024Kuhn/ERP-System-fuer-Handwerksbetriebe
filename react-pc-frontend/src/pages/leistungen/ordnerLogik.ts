@@ -1,5 +1,6 @@
 import { VERRECHNUNGSEINHEITEN, type VerrechnungseinheitName } from '../../types';
 import { htmlZuEinzeiler } from '../../lib/htmlSanitizer';
+import { KURZFORM_DER_ORDNER_EINHEIT } from '../../lib/einheiten';
 import {
     alleInReihenfolge, baueBaum, OBERSTE_EBENE, hatUnterordner, kinderVon, nachfahren, nachName, ordnerKette, passtZurSuche, pfadText,
     sichtbareZeilen, type Baum as AllgemeinerBaum, type BaumZeile as AllgemeineBaumZeile,
@@ -57,7 +58,7 @@ export function normalisiereLeistung(dto: LeistungDto): Leistung {
         name: dto.name,
         beschreibung: dto.description ?? '',
         preis: Number.isFinite(preis) ? preis : 0,
-        einheit: typeof dto.unit === 'object' && dto.unit ? dto.unit.name : dto.unit ?? '',
+        einheit: dto.unit ?? '',
         ordnerId: zahlOderNull(dto.folderId),
     };
 }
@@ -267,9 +268,6 @@ export function formatPreis(wert: number): string {
     return preisFormat.format(wert);
 }
 
-const KURZ: Record<VerrechnungseinheitName, string> = {
-    LAUFENDE_METER: 'm', QUADRATMETER: 'm²', KILOGRAMM: 'kg', STUECK: 'Stk',
-};
 const JE: Record<VerrechnungseinheitName, string> = {
     LAUFENDE_METER: 'Meter', QUADRATMETER: 'm²', KILOGRAMM: 'kg', STUECK: 'Stück',
 };
@@ -277,7 +275,7 @@ const JE: Record<VerrechnungseinheitName, string> = {
 /** Kurzform der Einheit, z. B. „m“. Nimmt Enum- oder Anzeigename. */
 export function einheitKurz(einheit: string | null | undefined): string {
     const name = einheitName(einheit);
-    return name ? KURZ[name] : einheit ?? '';
+    return name ? KURZFORM_DER_ORDNER_EINHEIT[name] : einheit ?? '';
 }
 
 /** Für „Stunden je …“, z. B. „Meter“. */

@@ -24,9 +24,14 @@ public class Leistung {
     @Column(columnDefinition = "TEXT")
     private String beschreibung;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private Verrechnungseinheit einheit;
+    /**
+     * Frei eingegebene Einheit („Std“, „km“, „psch“, „Sack“), höchstens
+     * {@link org.example.kalkulationsprogramm.util.LeistungEinheit#MAX_LAENGE} Zeichen (V463).
+     * Bereinigt und vorbelegt über {@code util/LeistungEinheit}. Auswertungen rechnen nicht damit,
+     * sondern mit der {@link Verrechnungseinheit} des Ordners.
+     */
+    @Column(nullable = false, length = 20)
+    private String einheit;
 
     @Column(precision = 19, scale = 2)
     private BigDecimal preis;

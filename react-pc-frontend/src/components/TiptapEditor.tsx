@@ -37,7 +37,7 @@ interface TiptapEditorProps {
     /** `art` ist nur im Verlaufsmodus aussagekraeftig; im Standardmodus immer 'sonstiges'. */
     onChange: (value: string, art: TiptapAenderungsArt) => void;
     hideToolbar?: boolean;
-    compactMode?: boolean; // For document builder - auto-sizes to content height
+    compactMode?: boolean; // Kompakt, wächst mit dem Inhalt (z. B. Positionen im Dokumenteditor)
     readOnly?: boolean;
     onFocus?: () => void;
     onEditorReady?: (editor: ReturnType<typeof useEditor>) => void;

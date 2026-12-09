@@ -4,7 +4,6 @@ import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
 import org.example.kalkulationsprogramm.domain.Leistung;
 import org.example.kalkulationsprogramm.domain.Projekt;
-import org.example.kalkulationsprogramm.domain.Verrechnungseinheit;
 import org.example.kalkulationsprogramm.dto.Leistung.LeistungCreateDto;
 import org.example.kalkulationsprogramm.dto.Leistung.LeistungDto;
 import org.example.kalkulationsprogramm.dto.Leistung.LeistungVerwendungDto;
@@ -52,7 +51,7 @@ class LeistungServiceTest {
     @InjectMocks
     private LeistungService leistungService;
 
-    private static LeistungCreateDto dto(String name, Long folderId, Verrechnungseinheit unit) {
+    private static LeistungCreateDto dto(String name, Long folderId, String unit) {
         LeistungCreateDto dto = new LeistungCreateDto();
         dto.setName(name);
         dto.setDescription("<p>Geländer aus Edelstahl montieren</p>");
@@ -110,7 +109,7 @@ class LeistungServiceTest {
         @Test
         @DisplayName("Ohne Ordner, aber mit Einheit ist erlaubt")
         void ohneOrdnerMitEinheit() {
-            LeistungCreateDto eingabe = dto("Geländer montieren", null, Verrechnungseinheit.STUECK);
+            LeistungCreateDto eingabe = dto("Geländer montieren", null, "Std");
             Leistung entity = new Leistung();
             when(leistungMapper.toEntity(eingabe)).thenReturn(entity);
             when(leistungRepository.save(entity)).thenReturn(entity);
@@ -189,10 +188,108 @@ class LeistungServiceTest {
         }
 
         @Test
-        @DisplayName("Weder Ordner noch Einheit gibt 400")
+        @DisplayName("Weder Ordner noch Einheit ist erlaubt (Mapper setzt Stk)")
         void wederOrdnerNochEinheit() {
-            erwarte400(() -> leistungService.createLeistung(dto("Geländer montieren", null, null)),
-                    "Bitte wählen Sie einen Ordner oder eine Einheit für die Leistung.");
+            LeistungCreateDto eingabe = dto("Geländer montieren", null, null);
+            Leistung entity = new Leistung();
+            when(leistungMapper.toEntity(eingabe)).thenReturn(entity);
+            when(leistungRepository.save(entity)).thenReturn(entity);
+            when(leistungMapper.toDto(entity)).thenReturn(new LeistungDto());
+
+            leistungService.createLeistung(eingabe);
+
+            verify(leistungRepository).save(entity);
+        }
+
+        @Test
+        @DisplayName("Länge zählt nach dem Bereinigen; die Prüfung ändert die Eingabe nicht")
+        void laengeNachBereinigenOhneNebenwirkung() {
+            String roh = "  k\u0000m " + " ".repeat(30) + "\t ";
+            LeistungCreateDto eingabe = dto("Anfahrt", null, roh);
+            Leistung entity = new Leistung();
+            when(leistungMapper.toEntity(eingabe)).thenReturn(entity);
+            when(leistungRepository.save(entity)).thenReturn(entity);
+            when(leistungMapper.toDto(entity)).thenReturn(new LeistungDto());
+
+            leistungService.createLeistung(eingabe);
+
+            assertThat(eingabe.getUnit()).isEqualTo(roh);
+            verify(leistungRepository).save(entity);
+        }
+
+        @Test
+        @DisplayName("Alter Enum-Name aus offenem Browser-Tab ist erlaubt (Mapper wandelt um)")
+        void alterEnumName() {
+            LeistungCreateDto eingabe = dto("Geländer", null, "LAUFENDE_METER");
+            Leistung entity = new Leistung();
+            when(leistungMapper.toEntity(eingabe)).thenReturn(entity);
+            when(leistungRepository.save(entity)).thenReturn(entity);
+            when(leistungMapper.toDto(entity)).thenReturn(new LeistungDto());
+
+            leistungService.createLeistung(eingabe);
+
+            assertThat(eingabe.getUnit()).isEqualTo("LAUFENDE_METER");
+            verify(leistungRepository).save(entity);
+        }
+
+        @Test
+        @DisplayName("Leere Einheit ist erlaubt (Mapper nimmt dann die Ordner-Einheit)")
+        void leereEinheitErlaubt() {
+            LeistungCreateDto eingabe = dto("Geländer", 7L, "   ");
+            Leistung entity = new Leistung();
+            when(produktkategorieRepository.existsById(7L)).thenReturn(true);
+            when(leistungMapper.toEntity(eingabe)).thenReturn(entity);
+            when(leistungRepository.save(entity)).thenReturn(entity);
+            when(leistungMapper.toDto(entity)).thenReturn(new LeistungDto());
+
+            leistungService.createLeistung(eingabe);
+
+            assertThat(eingabe.getUnit()).isEqualTo("   ");
+            verify(leistungRepository).save(entity);
+        }
+
+        @Test
+        @DisplayName("Einheit mit 20 Zeichen ist erlaubt")
+        void einheitMitHoechstlaenge() {
+            LeistungCreateDto eingabe = dto("Geländer", null, "A".repeat(20));
+            Leistung entity = new Leistung();
+            when(leistungMapper.toEntity(eingabe)).thenReturn(entity);
+            when(leistungRepository.save(entity)).thenReturn(entity);
+            when(leistungMapper.toDto(entity)).thenReturn(new LeistungDto());
+
+            leistungService.createLeistung(eingabe);
+
+            verify(leistungRepository).save(entity);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"AAAAAAAAAAAAAAAAAAAAA", "<script>alert(1)</script>", "'; DROP TABLE leistung; --"})
+        @DisplayName("Einheit über 20 Zeichen gibt 400, auch XSS- und SQL-Strings")
+        void einheitZuLang(String einheit) {
+            erwarte400(() -> leistungService.createLeistung(dto("Geländer", null, einheit)),
+                    "Die Einheit darf höchstens 20 Zeichen lang sein.");
+            verify(leistungRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Überlange Einheit (10.001 Zeichen) gibt 400")
+        void einheitSehrLang() {
+            erwarte400(() -> leistungService.createLeistung(dto("Geländer", null, "m".repeat(10_001))),
+                    "Die Einheit darf höchstens 20 Zeichen lang sein.");
+        }
+
+        @Test
+        @DisplayName("Kurze HTML-Zeichen in der Einheit werden als Text weitergegeben")
+        void kurzeHtmlZeichen() {
+            LeistungCreateDto eingabe = dto("Geländer", null, "<b>m</b>");
+            Leistung entity = new Leistung();
+            when(leistungMapper.toEntity(eingabe)).thenReturn(entity);
+            when(leistungRepository.save(entity)).thenReturn(entity);
+            when(leistungMapper.toDto(entity)).thenReturn(new LeistungDto());
+
+            leistungService.createLeistung(eingabe);
+
+            verify(leistungRepository).save(entity);
         }
 
         @Test
@@ -240,6 +337,15 @@ class LeistungServiceTest {
 
             verify(leistungMapper).updateEntity(entity, eingabe);
             verify(produktkategorieRepository, never()).existsByUebergeordneteKategorieId(any());
+        }
+
+        @Test
+        @DisplayName("Zu lange Einheit beim Bearbeiten gibt 400")
+        void einheitZuLangBeimBearbeiten() {
+            when(leistungRepository.findById(5L)).thenReturn(Optional.of(new Leistung()));
+            erwarte400(() -> leistungService.updateLeistung(5L, dto("Geländer", null, "B".repeat(21))),
+                    "Die Einheit darf höchstens 20 Zeichen lang sein.");
+            verify(leistungRepository, never()).save(any());
         }
 
         @Test

@@ -11,10 +11,10 @@ const o = (id: number, name: string, parentId: number | null, projektAnzahl = 0)
 });
 const ORDNER = [o(1, 'Metallbau', null, 5), o(2, 'Geländer', 1, 3), o(3, 'Treppen', 1), o(4, 'Holzbau', null)];
 const LEISTUNGEN: Leistung[] = [
-    { id: 10, name: 'Geländer V2A', beschreibung: '<p>Handlauf rund</p>', preis: 1, einheit: 'STUECK', ordnerId: 2 },
-    { id: 11, name: 'Geländer verzinkt', beschreibung: '', preis: 1, einheit: 'STUECK', ordnerId: 2 },
-    { id: 12, name: 'Glasbrüstung', beschreibung: '', preis: 1, einheit: 'STUECK', ordnerId: 2 },
-    { id: 13, name: 'Brüstung Holz', beschreibung: '', preis: 1, einheit: 'STUECK', ordnerId: 2 },
+    { id: 10, name: 'Geländer V2A', beschreibung: '<p>Handlauf rund</p>', preis: 1, einheit: 'Stk', ordnerId: 2 },
+    { id: 11, name: 'Geländer verzinkt', beschreibung: '', preis: 1, einheit: 'Stk', ordnerId: 2 },
+    { id: 12, name: 'Glasbrüstung', beschreibung: '', preis: 1, einheit: 'Stk', ordnerId: 2 },
+    { id: 13, name: 'Brüstung Holz', beschreibung: '', preis: 1, einheit: 'Stk', ordnerId: 2 },
 ];
 
 /** Baum mit eigenem Zustand wie auf der Seite; Rückrufe sind beobachtbar. */

@@ -11,7 +11,7 @@ import { useStammdatenSpeichern } from './useStammdatenSpeichern';
 import type { AenderungsAuftrag, DokumentStand } from '../useDokumentVerlauf';
 import type { DocBlock, LeistungApiDto, TextbausteinApiDto } from '../types';
 
-const LEISTUNG: LeistungApiDto = { id: 7, name: 'Geländer montieren', description: '<p>Montage</p>', price: 100, unit: { name: 'STUECK', anzeigename: 'Stk' }, folderId: 12 };
+const LEISTUNG: LeistungApiDto = { id: 7, name: 'Geländer montieren', description: '<p>Montage</p>', price: 100, unit: 'Stk', folderId: 12 };
 const TEXTBAUSTEIN: TextbausteinApiDto = { id: 4, name: 'Statik', typ: 'FREITEXT', html: '<p>Statik</p>', dokumenttypen: ['Angebot'] };
 
 const startBloecke = (): DocBlock[] => [

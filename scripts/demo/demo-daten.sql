@@ -154,12 +154,12 @@ BEGIN
     VALUES ('Zaunanlage', 'LAUFENDE_METER', 'Stabgitter- und Designzäune', 0) RETURNING id INTO pk_zaun;
 
     INSERT INTO leistung (bezeichnung, einheit, preis, kategorie_id, beschreibung) VALUES
-        ('Treppengeländer Flachstahl, feuerverzinkt', 'LAUFENDE_METER', 289.00, pk_gelaender, 'Pfosten 40x10, Handlauf Rundrohr 42,4, Füllung Rundstab'),
-        ('Edelstahl-Handlauf Ø 42,4 mm', 'LAUFENDE_METER', 145.00, pk_gelaender, 'V2A geschliffen, inkl. Wandhalter'),
-        ('Balkongeländer mit Lochblechfüllung', 'LAUFENDE_METER', 410.00, pk_balkon, 'feuerverzinkt und pulverbeschichtet RAL 7016'),
-        ('Vordach Stahl/VSG (je m² Dachfläche)', 'QUADRATMETER', 990.00, pk_vordach, 'Konsolen und Zugstangen, VSG 2x8 mm'),
-        ('Drehtor zweiflügelig (je m Torbreite)', 'LAUFENDE_METER', 1150.00, pk_tor, 'inkl. Pfosten, Bodenriegel und Schloss'),
-        ('Stabgitterzaun 1,4 m hoch', 'LAUFENDE_METER', 96.00, pk_zaun, 'Doppelstabmatte 8/6/8, RAL 6005');
+        ('Treppengeländer Flachstahl, feuerverzinkt', 'm', 289.00, pk_gelaender, 'Pfosten 40x10, Handlauf Rundrohr 42,4, Füllung Rundstab'),
+        ('Edelstahl-Handlauf Ø 42,4 mm', 'm', 145.00, pk_gelaender, 'V2A geschliffen, inkl. Wandhalter'),
+        ('Balkongeländer mit Lochblechfüllung', 'm', 410.00, pk_balkon, 'feuerverzinkt und pulverbeschichtet RAL 7016'),
+        ('Vordach Stahl/VSG (je m² Dachfläche)', 'm²', 990.00, pk_vordach, 'Konsolen und Zugstangen, VSG 2x8 mm'),
+        ('Drehtor zweiflügelig (je m Torbreite)', 'm', 1150.00, pk_tor, 'inkl. Pfosten, Bodenriegel und Schloss'),
+        ('Stabgitterzaun 1,4 m hoch', 'm', 96.00, pk_zaun, 'Doppelstabmatte 8/6/8, RAL 6005');
 
     -- Lieferanten -------------------------------------------------------------
     INSERT INTO lieferanten (lieferantenname, lieferanten_typ, strasse, plz, ort, telefon, ist_aktiv, start_zusammenarbeit, version)

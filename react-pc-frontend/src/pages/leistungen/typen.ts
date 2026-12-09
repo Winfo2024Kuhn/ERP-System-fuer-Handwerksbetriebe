@@ -41,7 +41,8 @@ export interface LeistungDto {
     name: string;
     description?: string | null;
     price?: number | string | null;
-    unit?: string | { name: string } | null;
+    /** Einheit als freier Text, z. B. „m“, „km“, „Sack“. */
+    unit?: string | null;
     folderId?: number | string | null;
 }
 
@@ -51,7 +52,7 @@ export interface Leistung {
     name: string;
     beschreibung: string;
     preis: number;
-    /** Einheit als Enum-Name, z. B. `LAUFENDE_METER`. */
+    /** Einheit als freier Text, z. B. „m“, „Std“, „Sack“ (höchstens 20 Zeichen). */
     einheit: string;
     ordnerId: number | null;
 }

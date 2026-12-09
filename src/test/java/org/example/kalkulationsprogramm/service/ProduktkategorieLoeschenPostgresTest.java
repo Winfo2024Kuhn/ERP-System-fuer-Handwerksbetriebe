@@ -221,7 +221,7 @@ class ProduktkategorieLoeschenPostgresTest {
     private void leistung(String name, Produktkategorie ordner) {
         Leistung l = new Leistung();
         l.setBezeichnung(name);
-        l.setEinheit(Verrechnungseinheit.STUECK);
+        l.setEinheit("Stk");
         l.setKategorie(ordner);
         em.persist(l);
     }
