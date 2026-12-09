@@ -133,11 +133,13 @@ BEGIN
     INSERT INTO arbeitsgang (beschreibung, abteilung_id, version) VALUES ('Montage', abt_montage, 0) RETURNING id INTO ag_montage;
     INSERT INTO arbeitsgang (beschreibung, abteilung_id, version) VALUES ('Oberfläche', abt_werkstatt, 0) RETURNING id INTO ag_oberflaeche;
 
+    -- Sätze wie im echten Betrieb: aktuelles Jahr 49,53 €, Vorjahre 43 € (siehe demo-betrieb.sql)
     INSERT INTO arbeitsgang_stundensatz (arbeitsgang_id, jahr, satz)
-    SELECT a.id, j.jahr, s.satz
-    FROM (VALUES (ag_planung, 72), (ag_zuschnitt, 62), (ag_schweissen, 68), (ag_montage, 65), (ag_oberflaeche, 58)) AS s(ag, satz)
-    JOIN arbeitsgang a ON a.id = s.ag
-    CROSS JOIN generate_series(EXTRACT(YEAR FROM CURRENT_DATE)::int - 3, EXTRACT(YEAR FROM CURRENT_DATE)::int) AS j(jahr);
+    SELECT a.id, j.jahr,
+           CASE WHEN j.jahr = EXTRACT(YEAR FROM CURRENT_DATE)::int THEN 49.53 ELSE 43.00 END
+    FROM arbeitsgang a
+    CROSS JOIN generate_series(EXTRACT(YEAR FROM CURRENT_DATE)::int - 3, EXTRACT(YEAR FROM CURRENT_DATE)::int) AS j(jahr)
+    WHERE a.id IN (ag_planung, ag_zuschnitt, ag_schweissen, ag_montage, ag_oberflaeche);
 
     -- Produktkategorien und Leistungen ----------------------------------------
     INSERT INTO produktkategorie (bezeichnung, verrechnungseinheit, beschreibung, version)

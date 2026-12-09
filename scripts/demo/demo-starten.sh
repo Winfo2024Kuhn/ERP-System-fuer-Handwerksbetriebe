@@ -41,7 +41,7 @@ warte_auf_app 600
 echo "Demo-Daten laden ..."
 # Alle Teile in EINER psql-Sitzung: Die Hilfsfunktionen (pg_temp) und die Sperre
 # "demo.geladen" aus Teil 1 gelten nur innerhalb der Sitzung.
-cat scripts/demo/demo-bausteine.sql scripts/demo/demo-daten.sql scripts/demo/demo-abgeschlossen.sql \
+cat scripts/demo/demo-bausteine.sql scripts/demo/demo-daten.sql scripts/demo/demo-betrieb.sql scripts/demo/demo-abgeschlossen.sql \
     scripts/demo/demo-laufend.sql scripts/demo/demo-anfragen.sql scripts/demo/demo-einkauf.sql \
     scripts/demo/demo-termine.sql scripts/demo/demo-zeiten-auffuellen.sql \
     | demo_psql "$app_db"
