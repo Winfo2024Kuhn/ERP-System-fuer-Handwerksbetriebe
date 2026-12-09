@@ -45,12 +45,21 @@ BEGIN
     -- Firma ------------------------------------------------------------------
     INSERT INTO firmeninformation (id, version, firmenname, strasse, plz, ort, telefon, email, website,
                                    geschaeftsfuehrer, steuernummer, ust_id_nr, bank_name, iban, bic, gewerk_id,
-                                   firmenfarbe)
+                                   firmenfarbe, logo_dateiname, handelsregister, handelsregister_nummer)
     VALUES (1, 0, 'Mustermann Metallbau GmbH', 'Musterstraße 1', '12345', 'Musterstadt', '01234 567890',
             'info@mustermann-metallbau.example', 'www.mustermann-metallbau.example', 'Max Mustermann',
             '123/456/78901', 'DE123456789', 'Musterbank', 'DE00 1234 5678 9012 3456 78', 'MUSTDEFFXXX',
-            (SELECT id FROM gewerk WHERE name LIKE 'Metallbau%' ORDER BY id LIMIT 1), '#e11d48')
+            (SELECT id FROM gewerk WHERE name LIKE 'Metallbau%' ORDER BY id LIMIT 1), '#e11d48', 'logo.png',
+            'Amtsgericht Musterstadt', 'HRB 12345')
     ON CONFLICT (id) DO NOTHING;
+
+    -- Formular-Vorlage "Standard" (Briefbogen mit Logo, scripts/demo/formular) für alle
+    -- Geschäftsdokumente. Die Datei legt demo-gemeinsam.sh (dateien_kopieren) in die Ablage.
+    INSERT INTO formular_template_assignment (user_id, dokumenttyp_enum, template_name)
+    SELECT NULL, t, 'Standard'
+    FROM unnest(ARRAY['ANGEBOT', 'NACHTRAGSANGEBOT', 'AUFTRAGSBESTAETIGUNG', 'RECHNUNG', 'TEILRECHNUNG',
+                      'ABSCHLAGSRECHNUNG', 'SCHLUSSRECHNUNG', 'ZAHLUNGSERINNERUNG', 'ERSTE_MAHNUNG',
+                      'ZWEITE_MAHNUNG', 'STORNORECHNUNG', 'GUTSCHRIFT']) AS t;
 
     -- Mailserver = Mailpit aus scripts/demo/docker-compose.demo.yml (SMTPS auf 1025,
     -- nimmt jede Anmeldung an). Mails kommen dort an und gehen nicht nach außen.
@@ -202,9 +211,34 @@ BEGIN
                  (5, 'Aufträge über 5.000 € nur nach Gemeinderatsbeschluss, Rechnung an das Bauamt.', 400),
                  (6, 'Möchte Angebote per E-Mail, ruft selten zurück.', 15)) AS t(n, text, tage);
 
-    -- Zeitkonten seit Anfang des Vormonats (Werkstatt 40 h, Erika halbtags) (wie die Einführung der
-    -- Zeiterfassung oben). Die Arbeitstage bucht demo-zeiten-auffuellen.sql.
-    zk_start := date_trunc('month', CURRENT_DATE - interval '1 month')::date;
+    -- Feiertage (Bayern) vom Vorjahr bis zum nächsten Jahr, genau wie GesetzlicheFeiertage sie anlegt.
+    -- Die App lädt sie erst beim ersten Zugriff; demo-jahr.sql und demo-zeiten-auffuellen.sql
+    -- brauchen sie aber schon jetzt, sonst bucht die Demo an Feiertagen. Ein Jahr, das schon
+    -- Feiertage hat, bleibt unverändert (wie loadAndSaveFeiertage).
+    INSERT INTO feiertag (datum, halb_tag, bundesland, bezeichnung, aktiv, eigener, angepasst)
+    SELECT f.datum, false, 'BY', f.name, true, false, false
+    FROM generate_series(EXTRACT(YEAR FROM CURRENT_DATE)::int - 1, EXTRACT(YEAR FROM CURRENT_DATE)::int + 1) AS j(jahr)
+    -- Ostersonntag nach Meeus/Jones/Butcher (gregorianisch)
+    CROSS JOIN LATERAL (SELECT j.jahr % 19 AS a, j.jahr / 100 AS b, j.jahr % 100 AS c) s1
+    CROSS JOIN LATERAL (SELECT (19 * s1.a + s1.b - s1.b / 4 - (s1.b - (s1.b + 8) / 25 + 1) / 3 + 15) % 30 AS h) s2
+    CROSS JOIN LATERAL (SELECT (32 + 2 * (s1.b % 4) + 2 * (s1.c / 4) - s2.h - s1.c % 4) % 7 AS l) s3
+    CROSS JOIN LATERAL (SELECT (s1.a + 11 * s2.h + 22 * s3.l) / 451 AS m) s4
+    CROSS JOIN LATERAL (SELECT make_date(j.jahr, (s2.h + s3.l - 7 * s4.m + 114) / 31,
+                                         (s2.h + s3.l - 7 * s4.m + 114) % 31 + 1) AS ostern) o
+    CROSS JOIN LATERAL (VALUES (make_date(j.jahr, 1, 1), 'Neujahr'), (make_date(j.jahr, 1, 6), 'Heilige Drei Könige'),
+                               (o.ostern - 2, 'Karfreitag'), (o.ostern + 1, 'Ostermontag'),
+                               (make_date(j.jahr, 5, 1), 'Tag der Arbeit'), (o.ostern + 39, 'Christi Himmelfahrt'),
+                               (o.ostern + 50, 'Pfingstmontag'), (o.ostern + 60, 'Fronleichnam'),
+                               (make_date(j.jahr, 8, 15), 'Mariä Himmelfahrt'),
+                               (make_date(j.jahr, 10, 3), 'Tag der Deutschen Einheit'),
+                               (make_date(j.jahr, 11, 1), 'Allerheiligen'), (make_date(j.jahr, 12, 25), '1. Weihnachtstag'),
+                               (make_date(j.jahr, 12, 26), '2. Weihnachtstag')) AS f(datum, name)
+    WHERE NOT EXISTS (SELECT 1 FROM feiertag x WHERE x.bundesland = 'BY' AND EXTRACT(YEAR FROM x.datum) = j.jahr);
+
+    -- Zeitkonten seit dem 1. Januar des Vorjahres (Werkstatt 40 h, Erika halbtags): ein volles
+    -- Geschäftsjahr für Stundensatz-Rechner und Erfolgsanalyse. Die Arbeitstage bucht
+    -- demo-jahr.sql (bis die laufenden Projekte beginnen) und danach demo-zeiten-auffuellen.sql.
+    zk_start := make_date(EXTRACT(YEAR FROM CURRENT_DATE)::int - 1, 1, 1);
     INSERT INTO zeitkontenmodell (bezeichnung, montag_stunden, dienstag_stunden, mittwoch_stunden, donnerstag_stunden,
                                   freitag_stunden, samstag_stunden, sonntag_stunden, version)
     VALUES ('Vollzeit 40 Stunden', 8, 8, 8, 8, 8, 0, 0, 0)
@@ -226,6 +260,28 @@ BEGIN
     -- Der Gesamtsaldo zählt ab dem Eintrittsdatum. Ältere Demo-Buchungen ohne Soll
     -- würden sonst als Überstunden erscheinen.
     UPDATE mitarbeiter SET eintrittsdatum = zk_start WHERE id IN (ma_erika, ma_jonas, ma_lena, ma_paul);
+    -- Der Chef arbeitet etwa die Hälfte der Woche selbst mit (Aufmaß, Montage); der Rest ist Büro.
+    -- Ohne diese Angabe rechnet der Stundensatz-Rechner mit 8 h je Werktag und zeigt einen Hinweis.
+    UPDATE mitarbeiter SET produktive_stunden_woche = 20 WHERE id = ma_max;
+
+    -- Feste Kosten ohne Eingangsrechnung (Miete, Leasing, Versicherungen …): Sie gehen in die
+    -- Erfolgsanalyse und als laufende Kosten in den Stundensatz-Rechner (keine BWA in der Demo).
+    INSERT INTO feste_kosten (bezeichnung, betrag, rhythmus, kostengruppe, ab_monat, version)
+    SELECT f.bezeichnung, f.betrag, f.rhythmus, f.gruppe, make_date(EXTRACT(YEAR FROM CURRENT_DATE)::int - 3, 1, 1), 0
+    FROM (VALUES ('Miete Werkstatt und Büro', 2400.00, 'MONATLICH', 'RAUM'),
+                 ('Strom und Gas', 650.00, 'MONATLICH', 'RAUM'),
+                 ('Leasing zwei Transporter', 890.00, 'MONATLICH', 'FAHRZEUG'),
+                 ('Diesel', 700.00, 'MONATLICH', 'FAHRZEUG'),
+                 ('Kfz-Versicherung und Kfz-Steuer', 2100.00, 'JAEHRLICH', 'FAHRZEUG'),
+                 ('Betriebshaftpflicht und Inhaltsversicherung', 3200.00, 'JAEHRLICH', 'VERSICHERUNG_BEITRAG'),
+                 ('Handwerkskammer und Innung', 950.00, 'JAEHRLICH', 'VERSICHERUNG_BEITRAG'),
+                 ('Steuerberater', 480.00, 'MONATLICH', 'BERATUNG'),
+                 ('Telefon, Internet und Software', 260.00, 'MONATLICH', 'BUERO_TELEFON'),
+                 ('Schweißgas, Draht und Trennscheiben', 420.00, 'MONATLICH', 'INSTANDHALTUNG_WERKZEUG'),
+                 ('Website und Anzeigen', 600.00, 'VIERTELJAEHRLICH', 'WERBUNG'),
+                 ('Kontoführung', 45.00, 'MONATLICH', 'ZINSEN_BANK'),
+                 ('Abschreibung Maschinen und Fahrzeuge', 16000.00, 'JAEHRLICH', 'ABSCHREIBUNG'))
+         AS f(bezeichnung, betrag, rhythmus, gruppe);
 
     -- Für die folgenden Teile in derselben psql-Sitzung: Teil 1 hat geladen.
     PERFORM set_config('demo.geladen', 'ja', false);

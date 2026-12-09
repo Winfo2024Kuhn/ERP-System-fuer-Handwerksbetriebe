@@ -462,7 +462,8 @@ INSERT INTO demo_b_zeitart VALUES
 ('Meisterstunde', '<p>Meisterstunden</p>', 65.00, 0, true),
 ('Facharbeiterstunde', '<p>Facharbeiterstunden</p>', 60.00, 1, true),
 ('Lieferung und Montage von Aluminium-Boden', '<p><span><strong>Lieferung und Montage</strong></span></p><p><span>von vorgenannten Aluminiumboden nur nach tatsächlichem Lohn und Materialaufwand Lohnkosten</span></p>', 60.00, 2, true);
--- Stundensatz-Kalkulation: interne Quote 5 %, Gewinn 0.00 %, Wagnis 0.00 %
+-- Stundensatz-Kalkulation: interne Quote 5 %; in der Demo Gewinn 15 % und Wagnis 2 %, damit der
+-- Rechner einen Verkaufspreis mit Aufschlag vorschlägt (Vorjahr und aktuelles Jahr)
 
 DO $$
 DECLARE
@@ -496,7 +497,7 @@ BEGIN
       AND NOT EXISTS (SELECT 1 FROM arbeitsgang_stundensatz y WHERE y.arbeitsgang_id = x.id AND y.jahr = s.jahr);
 
     INSERT INTO stundensatz_kalkulation (jahr, interne_quote_prozent, gewinn_prozent, wagnis_prozent, version)
-    VALUES (jahr_jetzt, 5, 0, 0, 0) ON CONFLICT DO NOTHING;
+    VALUES (jahr_jetzt - 1, 5, 15, 2, 0), (jahr_jetzt, 5, 15, 2, 0) ON CONFLICT DO NOTHING;
 
     INSERT INTO arbeitszeitart (bezeichnung, beschreibung, stundensatz, sortierung, aktiv)
     SELECT bezeichnung, beschreibung, stundensatz, sortierung, aktiv FROM demo_b_zeitart;

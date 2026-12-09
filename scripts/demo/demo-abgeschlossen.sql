@@ -30,6 +30,7 @@ DECLARE
     k record;
     menge numeric; gesamt numeric; std numeric;
     tag date;
+    arbeitstag date;
     p bigint; ppk bigint; ag bigint; ab bigint;
     kd bigint; wer bigint;
     titel text; ort text;
@@ -100,14 +101,19 @@ BEGIN
         FOR d IN 1..5 LOOP
             std := round(gesamt * anteile[d], 1);
             wer := CASE WHEN d = 1 THEN buero[1 + i % 2] ELSE werkstatt[1 + (d + i) % 3] END;
+            -- Arbeitsschritte alle zwei Tage; fällt einer auf Wochenende oder Feiertag, auf den nächsten Werktag
+            arbeitstag := tag + d * 2;
+            WHILE EXTRACT(ISODOW FROM arbeitstag) > 5 OR EXISTS (SELECT 1 FROM feiertag f WHERE f.datum = arbeitstag AND f.aktiv) LOOP
+                arbeitstag := arbeitstag + 1;
+            END LOOP;
             INSERT INTO zeitbuchung (mitarbeiter_id, projekt_id, projekt_produktkategorie_id, arbeitsgang_id,
                                      arbeitsgang_stundensatz_id, start_zeit, ende_zeit, anzahl_in_stunden, typ,
                                      erfasst_via, erfasst_am, erfasst_von_mitarbeiter_id, version)
             SELECT wer, p, ppk, gaenge[d], s.id,
-                   (tag + d * 2) + time '07:00', (tag + d * 2) + time '07:00' + std * interval '1 hour', std, 'ARBEIT',
-                   'MOBILE_APP', (tag + d * 2) + time '07:00', wer, 0
+                   arbeitstag + time '07:00', arbeitstag + time '07:00' + std * interval '1 hour', std, 'ARBEIT',
+                   'MOBILE_APP', arbeitstag + time '07:00', wer, 0
             FROM arbeitsgang_stundensatz s
-            WHERE s.arbeitsgang_id = gaenge[d] AND s.jahr = EXTRACT(YEAR FROM tag + d * 2)::int;
+            WHERE s.arbeitsgang_id = gaenge[d] AND s.jahr = EXTRACT(YEAR FROM arbeitstag)::int;
         END LOOP;
 
         INSERT INTO materialkosten (projekt_id, lieferant_id, beschreibung, betrag, rechnungsnummer)
