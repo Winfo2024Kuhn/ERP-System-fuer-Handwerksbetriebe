@@ -1,0 +1,8 @@
+# Ins Demo-Image (Dockerfile) gehören nur SQL, Fotos, Belege, Logo, Briefbogen und einrichten.sh
+*
+!*.sql
+!bilder/
+!belege/
+!formular/logo.png
+!formular/standard.json
+!einrichten.sh

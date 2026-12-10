@@ -315,7 +315,7 @@ Neue Migration: höchste vorhandene Nummer + 1, idempotent geschrieben, Prüfsum
 | Methode | Beschreibung |
 |---|---|
 | **Docker beim Kunden** | `deployment/docker-server`: PostgreSQL, App-Image (`ghcr.io/…:stable`), Updater (tägliche Sicherung um 2 Uhr, Nachtupdate um 3 Uhr mit Rollback) und Netzsperre |
-| **Docker lokal** | `docker-compose.yml` im Projektordner (PostgreSQL, App aus dem lokalen Build); mit Beispieldaten und Fake-Postfach Mailpit zum Vorführen: `scripts/demo/demo-starten.sh`, zurücksetzen mit `scripts/demo/demo-zuruecksetzen.sh` |
+| **Docker lokal** | `docker-compose.yml` im Projektordner (PostgreSQL, App aus dem lokalen Build); mit Beispieldaten und Fake-Postfach Mailpit zum Vorführen: Paket `ERP-Demo.zip` (Release „demo“, aus `scripts/demo/paket`, fertige Images aus der Container Registry, Start per Doppelklick) bzw. `scripts/demo/demo-starten.sh` mit dem eigenen Code |
 | **Handy-Zugang von außen** | Tailscale (App oder Funnel) oder `deployment/mobile-public` (HTTPS-Gateway nur für die Zeiterfassung) |
 | **JAR** | Standalone Spring Boot JAR, Datenbank PostgreSQL |
 

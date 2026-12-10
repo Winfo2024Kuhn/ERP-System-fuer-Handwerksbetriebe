@@ -6,7 +6,7 @@
 --   SB-24518 Stahlhandel, VZ-8231 Verzinkerei   noch keinem Projekt zugeordnet: In der Vorführung
 --                                              unter Einkauf → Bestellungen → "Rechnung zuordnen"
 --                                              der Balkonanlage Lindenhof zuordnen. PDFs aus
---                                              scripts/demo/belege/ (kopiert demo-starten.sh).
+--                                              scripts/demo/belege/ (kopiert einrichten.sh).
 --   SB-24410, VZ-8190, SM-760, GE-5521          schon zugeordnet und bezahlt (Neubau Hafen bzw.
 --                                              Vordach Beispiel), PDFs aus demo-pdfs.sql.
 -- Bestellvorgänge (Angebot → Auftragsbestätigung → Lieferschein → Rechnung, verknüpft):

@@ -1,4 +1,4 @@
--- Demo: gemeinsame Bausteine für die Demo-Daten (scripts/demo/demo-starten.sh lädt
+-- Demo: gemeinsame Bausteine für die Demo-Daten (scripts/demo/einrichten.sh lädt
 -- diese Datei zuerst, alle Teile laufen in EINER psql-Sitzung). Nur Hilfsfunktionen
 -- in pg_temp: Sie verschwinden mit der Sitzung und ändern selbst keine Daten.
 --
@@ -30,7 +30,7 @@ $f$ LANGUAGE sql;
 -- Rechnungen (RECHNUNG, ABSCHLAGSRECHNUNG) sind immer verschickt und gebucht, wie nach
 -- "Buchen und per E-Mail senden": Offener Posten (projekt_geschaeftsdokument, p_bezahlt)
 -- und die Audit-Zeilen ERSTELLT/GEBUCHT/VERSENDET. Deren Hash-Kette berechnet die App
--- beim nächsten Start (AuditChainBackfillRunner), deshalb startet demo-starten.sh sie neu.
+-- beim nächsten Start (AuditChainBackfillRunner), deshalb startet „Demo starten“ sie neu.
 -- Angebote und Auftragsbestätigungen stehen nicht in der Hash-Kette (nur Rechnungstypen).
 CREATE OR REPLACE FUNCTION pg_temp.demo_dokument(
         p_typ text, p_datum date, p_projekt bigint, p_anfrage bigint, p_kunde bigint, p_vorgaenger bigint,

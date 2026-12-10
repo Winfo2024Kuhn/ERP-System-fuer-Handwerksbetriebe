@@ -3,7 +3,7 @@
 --
 --   Neubau Wohnanlage Hafen, Haus B   Angebot → AB → 3 Abschlagsrechnungen (2 bezahlt, 1 offen)
 --   Balkonanlage Lindenhof            Angebot → AB → Abschlagsrechnung; Bautagebuch mit den
---                                     5 Fotos aus scripts/demo/bilder/ (demo-starten.sh kopiert
+--                                     5 Fotos aus scripts/demo/bilder/ (einrichten.sh kopiert
 --                                     sie als demo-bautagebuch-0N.jpg in die Upload-Ablage)
 --   Zaun Bauhof Musterdorf            Angebot → AB → Abschlagsrechnung
 --   Vordach Beispiel                  Angebot → AB, Montage steht noch aus

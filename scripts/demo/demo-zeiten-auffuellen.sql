@@ -9,13 +9,10 @@
 -- Projekt in der Nachkalkulation ins Minus.
 -- Wer umbenannt oder deaktiviert wurde, bekommt keine Zeiten, alle anderen schon.
 -- So zeigt das Zeitkonto keine Fehltage, egal wann die Demo vorgeführt wird. Tage, bevor das
--- erste laufende Projekt begann, hat demo-jahr.sql schon gebucht (hier bleiben sie unberührt);
--- nur Lücken dort nach einer Datumsverschiebung (frei gewordene Feiertage) füllt es aufs interne Projekt.
+-- erste laufende Projekt begann, hat demo-jahr.sql schon gebucht (hier bleiben sie unberührt).
 -- Außerdem legt es fehlende Lohnabrechnungen bis zum Vormonat an (Erfolgsanalyse, Stundensatz-Rechner).
 --
--- Läuft beim ersten Laden (scripts/demo/demo-starten.sh, nach demo-daten.sql) und nach
--- jedem Zurücksetzen (scripts/demo/demo-zuruecksetzen.sh), wenn der gespeicherte
--- Ausgangsstand älter als heute ist. Mehrfach ausführbar: Gebuchte Tage bleiben, wie sie sind.
+-- Läuft beim Laden der Demo-Daten (scripts/demo/einrichten.sh, nach demo-daten.sql). Mehrfach ausführbar: Gebuchte Tage bleiben, wie sie sind.
 -- Nur in einer Demo-Datenbank: Sie wird am Kennzeichen demo.instanz in system_setting
 -- (bzw. bei älteren Ständen am festen Demo-Anmelde-Code von Jonas Beispiel) erkannt,
 -- sonst ändert das Skript nichts.
@@ -64,7 +61,7 @@ BEGIN
 
     -- Lohnabrechnungen bis zum Vormonat für alle mit Zeitkonto (der Chef bekommt keine): Brutto =
     -- Stundenlohn × Wochenstunden × 13 / 3 (Monatsdurchschnitt). Monate mit Abrechnung bleiben, wie
-    -- sie sind; so wächst die Liste auch nach dem Zurücksetzen mit Datumsverschiebung lückenlos mit.
+    -- sie sind.
     INSERT INTO lohnabrechnung (mitarbeiter_id, jahr, monat, bruttolohn, nettolohn, status, import_datum)
     SELECT m.id, EXTRACT(YEAR FROM mo)::int, EXTRACT(MONTH FROM mo)::int,
            round(m.stundenlohn * w.stunden * 13 / 3, 2), round(m.stundenlohn * w.stunden * 13 / 3 * 0.66, 2),
@@ -102,25 +99,7 @@ BEGIN
     FROM stundensatz_kalkulation s ORDER BY s.jahr DESC LIMIT 1
     ON CONFLICT DO NOTHING;
 
-    -- Nach dem Zurücksetzen mit Datumsverschiebung stehen Feiertage weiter fest im Kalender, die
-    -- Buchungen sind aber gewandert: Füll-Stunden (Regie-, internes und laufende Projekte) und
-    -- Abwesenheiten, die jetzt auf einem Feiertag liegen, fallen weg. Abgeschlossene Festpreis-
-    -- Projekte bleiben unberührt (ihre Stunden sind die Grundlage der Zeit-Vorhersage).
-    DELETE FROM zeitbuchung z USING projekt p, feiertag f
-    WHERE p.id = z.projekt_id AND (p.projekt_art IN ('REGIE', 'INTERN') OR NOT p.abgeschlossen)
-      AND f.aktiv AND f.datum = z.start_zeit::date AND z.mitarbeiter_id = ANY (leute);
-    DELETE FROM abwesenheit a USING feiertag f
-    WHERE f.aktiv AND f.datum = a.datum AND a.mitarbeiter_id = ANY (leute);
-
-    -- Kostenstellen-Anteile ohne Verteilung zählen im Stundensatz-Rechner im Jahr ihres Startjahrs.
-    -- Die Datumsverschiebung schiebt die Rechnung, aber nicht diese Jahreszahl: neu setzen.
-    UPDATE lieferant_dokument_projekt_anteil a
-    SET streckung_start_jahr = EXTRACT(YEAR FROM g.dokument_datum)::int
-    FROM lieferant_geschaeftsdokument g
-    WHERE g.id = a.dokument_id AND a.kostenstelle_id IS NOT NULL AND coalesce(a.streckung_jahre, 1) <= 1
-      AND a.streckung_start_jahr IS DISTINCT FROM EXTRACT(YEAR FROM g.dokument_datum)::int;
-
-    -- Stundensätze für ein neues Jahr (der Ausgangsstand kann aus dem Vorjahr stammen)
+    -- Stundensätze bis zum laufenden Jahr, falls ein Jahr fehlt
     INSERT INTO arbeitsgang_stundensatz (arbeitsgang_id, jahr, satz)
     SELECT a.id, j.jahr,
            (SELECT s.satz FROM arbeitsgang_stundensatz s WHERE s.arbeitsgang_id = a.id ORDER BY s.jahr DESC LIMIT 1)
