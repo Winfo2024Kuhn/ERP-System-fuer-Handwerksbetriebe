@@ -52,6 +52,11 @@ jobs:
       pull-requests: read   # PR zum Commit finden (Pruefschritt)
       checks: read          # "PR Quality Gate" des PR lesen (Pruefschritt)
     timeout-minutes: 90
+    outputs:
+      # "ja", wenn dieser Lauf :stable veroeffentlicht hat (Auftakt fuer das Demo-Paket)
+      stable: ${{ steps.veroeffentlichen.outputs.stable }}
+      kurz: ${{ steps.name.outputs.kurz }}
+      image: ${{ steps.name.outputs.image }}
     env:
       COMMIT: ${{ github.sha }}
     steps:
@@ -321,6 +326,7 @@ jobs:
           esac
 
       - name: Image veroeffentlichen
+        id: veroeffentlichen
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -339,4 +345,144 @@ jobs:
           fi
           docker tag erp-starttest:latest "$image:stable"
           docker push "$image:stable"
+          echo "stable=ja" >> "$GITHUB_OUTPUT"
           echo "Veroeffentlicht: $image:stable (= sha-${{ steps.name.outputs.kurz }})" >> "$GITHUB_STEP_SUMMARY"
+
+  # Vorfuehr-Demo zum Selbst-Ausprobieren (scripts/demo/paket, Issue #517): Demo-Image mit
+  # den Beispieldaten passend zum gerade veroeffentlichten App-Image bauen, das Paket genau
+  # so starten, wie es ein Interessent per Doppelklick tut, und erst dann veroeffentlichen:
+  # Demo-Image als :stable, dasselbe App-Image zusaetzlich als :demo (das Paket holt dieses
+  # getestete Paar) und ERP-Demo.zip am festen Release "demo". Scheitert hier etwas, bleibt
+  # das App-Image :stable trotzdem veroeffentlicht (Kundenserver haengen nicht an der Demo),
+  # nur das Demo-Paar und das ZIP bleiben auf dem letzten getesteten Stand.
+  demo-paket:
+    name: Demo-Paket bauen, testen, veroeffentlichen
+    needs: image
+    if: needs.image.outputs.stable == 'ja'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # ZIP am Release "demo" ersetzen
+      packages: write   # Demo-Image in die Container Registry
+    timeout-minutes: 30
+    env:
+      COMMIT: ${{ github.sha }}
+      APP_IMAGE: ${{ needs.image.outputs.image }}:sha-${{ needs.image.outputs.kurz }}
+      APP_DEMO_TAG: ${{ needs.image.outputs.image }}:demo
+      DEMO_IMAGE: ${{ needs.image.outputs.image }}-demo
+      KURZ: ${{ needs.image.outputs.kurz }}
+    steps:
+      - name: Checkout (genau der veroeffentlichte Commit)
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+
+      - name: Demo-Image bauen
+        shell: bash
+        run: docker build -t erp-demo-daten:test --label "org.opencontainers.image.revision=$COMMIT" scripts/demo
+
+      # Derselbe Weg wie beim Interessenten: "Demo starten.command" mit dem fertigen
+      # App-Image dieses Stands. Danach muessen die Demo-Daten in der Datenbank stehen und
+      # die App gesund sein. Ein zweiter Start darf nichts doppelt laden.
+      - name: Starttest (Paket wie per Doppelklick)
+        shell: bash
+        working-directory: scripts/demo/paket
+        env:
+          ERP_IMAGE: ${{ env.APP_IMAGE }}
+          ERP_DEMO_IMAGE: erp-demo-daten:test
+        run: |
+          set -euo pipefail
+          bash "Demo starten.command" </dev/null
+          projekte="$(docker compose exec -T postgres psql -U erp_user -d kalkulationsprogramm_db -tAc 'SELECT count(*) FROM projekt')"
+          pdfs="$(docker compose exec -T app sh -c 'ls /app/uploads/demo-*.pdf | wc -l')"
+          echo "Demo geladen: $projekte Projekte, $pdfs PDFs"
+          if [ "$projekte" -lt 20 ] || [ "$pdfs" -lt 5 ]; then
+            echo "::error::Demo-Daten unvollstaendig ($projekte Projekte, $pdfs PDFs) - Demo-Paket wird NICHT veroeffentlicht."
+            exit 1
+          fi
+          bash "Demo starten.command" </dev/null
+          nachher="$(docker compose exec -T postgres psql -U erp_user -d kalkulationsprogramm_db -tAc 'SELECT count(*) FROM projekt')"
+          if [ "$nachher" != "$projekte" ]; then
+            echo "::error::Zweiter Start hat Demo-Daten doppelt geladen ($projekte -> $nachher)."
+            exit 1
+          fi
+
+      - name: Starttest - Logs bei Fehler
+        if: failure()
+        shell: bash
+        working-directory: scripts/demo/paket
+        run: docker compose --profile laden logs --tail 200 || true
+
+      - name: Bei der Container Registry anmelden
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Demo-Image :stable und App-Image :demo immer als getestetes Paar: Das Paket holt
+      # app:demo (nicht app:stable). Scheitert dieser Job, bleibt das Paar auf dem letzten
+      # getesteten Stand, statt alte Demo-Daten auf ein neueres Schema zu laden.
+      - name: Demo-Image und App-Image :demo veroeffentlichen
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          docker tag erp-demo-daten:test "$DEMO_IMAGE:sha-$KURZ"
+          docker push "$DEMO_IMAGE:sha-$KURZ"
+          # Wie beim App-Image: :stable nur, solange dieser Commit noch der Stand von main ist
+          main_jetzt="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
+          if [ "$main_jetzt" != "$COMMIT" ]; then
+            echo "::warning::$COMMIT ist nicht mehr der Stand von main - Demo-Paar und ZIP unveraendert."
+            echo "VEROEFFENTLICHEN=nein" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          docker tag erp-demo-daten:test "$DEMO_IMAGE:stable"
+          docker push "$DEMO_IMAGE:stable"
+          docker tag "$APP_IMAGE" "$APP_DEMO_TAG"
+          docker push "$APP_DEMO_TAG"
+          echo "VEROEFFENTLICHEN=ja" >> "$GITHUB_ENV"
+
+      # Interessenten laden ohne Anmeldung. Neue Pakete in der Container Registry sind
+      # zunaechst privat: Das Demo-Paket muss einmal von Hand auf "public" gestellt werden
+      # (scripts/demo/README.md). Bis dahin kein ZIP, das bei jedem nur "unauthorized" zeigt.
+      - name: Demo-Images ohne Anmeldung abrufbar?
+        if: env.VEROEFFENTLICHEN == 'ja'
+        shell: bash
+        run: |
+          set -uo pipefail
+          docker logout ghcr.io >/dev/null 2>&1 || true
+          fehlt=0
+          for bild in "$DEMO_IMAGE:stable" "$APP_DEMO_TAG"; do
+            if ! docker manifest inspect "$bild" >/dev/null 2>&1; then
+              echo "::error::$bild ist ohne Anmeldung nicht abrufbar - Paket in GitHub unter Packages auf 'public' stellen."
+              fehlt=1
+            fi
+          done
+          exit "$fehlt"
+
+      # ZIP mit Start-Skripten, docker-compose.yml und Anleitung. Die Skripte holen sich
+      # immer das getestete Paar app:demo / demo:stable, das ZIP muss also nicht zu jeder Version passen - es wird trotzdem
+      # erneuert, damit Anleitung und Skripte aktuell bleiben. .cmd-Dateien haben durch
+      # .gitattributes Windows-Zeilenenden, .command-Dateien bleiben ausfuehrbar.
+      - name: ERP-Demo.zip am Release "demo" erneuern
+        if: env.VEROEFFENTLICHEN == 'ja'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          paket="$RUNNER_TEMP/ERP-Demo"
+          mkdir -p "$paket"
+          cp -p scripts/demo/paket/docker-compose.yml scripts/demo/paket/*.cmd scripts/demo/paket/*.command "$paket/"
+          cp scripts/demo/paket/ANLEITUNG.md "$paket/ANLEITUNG.txt"
+          (cd "$RUNNER_TEMP" && zip -qr -X ERP-Demo.zip ERP-Demo)
+          if ! gh release view demo --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create demo --repo "$GITHUB_REPOSITORY" --target "$COMMIT" --latest=false \
+              --title "Demo zum Ausprobieren" --notes-file scripts/demo/paket/ANLEITUNG.md
+          else
+            gh release edit demo --repo "$GITHUB_REPOSITORY" --notes-file scripts/demo/paket/ANLEITUNG.md
+          fi
+          gh release upload demo "$RUNNER_TEMP/ERP-Demo.zip" --repo "$GITHUB_REPOSITORY" --clobber
+          echo "Demo-Paket erneuert: Release demo, $DEMO_IMAGE:stable und $APP_DEMO_TAG (= sha-$KURZ)" >> "$GITHUB_STEP_SUMMARY"

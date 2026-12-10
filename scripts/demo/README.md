@@ -1,42 +1,44 @@
 # Demo zum Vorführen
 
-Ein erfundener Metallbaubetrieb („Mustermann Metallbau GmbH“) auf dem eigenen Rechner. Lieber wenige Projekte und Anfragen, dafür überall Leben drin: Was man in der Vorführung aufklickt, hat Geschäftsdokumente, Tagebuch-Einträge, Dateien und E-Mails. Mails gehen wirklich raus, landen aber nur im Fake-Postfach Mailpit. Nach der Vorführung geht es mit einem Befehl in Sekunden zurück auf den Ausgangsstand.
+Ein erfundener Metallbaubetrieb („Mustermann Metallbau GmbH“) auf dem eigenen Rechner. Lieber wenige Projekte und Anfragen, dafür überall Leben drin: Was man in der Vorführung aufklickt, hat Geschäftsdokumente, Tagebuch-Einträge, Dateien und E-Mails. Mails gehen wirklich raus, landen aber nur im Fake-Postfach Mailpit. Ein Doppelklick setzt alles auf Anfang.
 
-Nur für den eigenen Rechner: Die Demo hat feste, öffentlich bekannte Handy-Anmelde-Codes und einen festen Schlüssel. Deshalb lauschen ERP (8080), Mailpit (8025) und Datenbank (5432) nur auf diesem Rechner (`127.0.0.1`), nicht im lokalen Netz.
+Nur für den eigenen Rechner: Die Demo hat ein öffentlich bekanntes Passwort, feste Handy-Anmelde-Codes und einen festen Schlüssel. Deshalb lauschen ERP (8080) und Mailpit (8025) nur auf diesem Rechner (`127.0.0.1`), die Datenbank gar nicht nach außen.
 
-## Einmal einrichten
+## Ausprobieren und vorführen: das fertige Paket
 
-Voraussetzung: Docker (Docker Desktop, Compose 2.24.4 oder neuer) und `openssl`. Getestet unter macOS; Linux und WSL sollten genauso laufen, Git Bash unter Windows ist ungetestet.
+Für Interessenten und für die eigene Vorführung, ohne Git, Build und Konsole. Voraussetzung ist nur Docker Desktop.
 
-1. Starten (der erste Build dauert einige Minuten):
+1. [`ERP-Demo.zip`](https://github.com/Winfo2024Kuhn/ERP-System-fuer-Handwerksbetriebe/releases/download/demo/ERP-Demo.zip) vom Release [„demo“](https://github.com/Winfo2024Kuhn/ERP-System-fuer-Handwerksbetriebe/releases/tag/demo) herunterladen und entpacken.
+2. **Demo starten** doppelklicken (`.cmd` unter Windows, `.command` unter macOS). Beim ersten Mal lädt Docker die fertigen Images, danach öffnet sich der Browser.
+3. Anmelden mit Benutzer **demo**, Passwort **demo123**. Das Konto ist Admin und mit dem Mitarbeiter **Max Mustermann** verknüpft (Abteilung „Büro“, darf Rechnungen sehen und freigeben, Bautagebuch unter eigenem Namen). Es hat eine eigene E-Mail-Signatur; automatische Mails tragen die Firmen-Signatur.
 
-   ```bash
-   scripts/demo/demo-starten.sh
-   ```
+**Demo zuruecksetzen** löscht alle Eingaben und lädt die Beispieldaten frisch (etwa ein bis zwei Minuten). Weil die Demo-Daten am Ladetag hängen („Anfrage von vor 3 Tagen“, Zeitkonten bis gestern gebucht), sieht die Demo danach wieder tagesaktuell aus. **Demo beenden** hält sie an, die Eingaben bleiben. Die Anleitung für Laien, die auch im ZIP liegt, steht in [`paket/ANLEITUNG.md`](paket/ANLEITUNG.md).
 
-2. `http://localhost:8080` öffnen und mit Benutzer **demo**, Passwort **demo123** anmelden. Das Konto ist Admin und mit dem Mitarbeiter **Max Mustermann** verknüpft (Abteilung „Büro“, darf Rechnungen sehen und freigeben, Bautagebuch unter eigenem Namen). Es hat eine eigene E-Mail-Signatur; automatische Mails tragen die Firmen-Signatur. Das Passwort ist bewusst öffentlich: die Demo nur auf dem eigenen Rechner oder hinter einer geschützten Verbindung zeigen, nie offen ins Internet stellen.
-3. Bei Bedarf weitere Kleinigkeiten einstellen. Logo und Briefbogen (Formular-Vorlage „Standard“ für alle Geschäftsdokumente) sind schon eingerichtet.
-4. Diesen Stand als Ausgangsstand sichern:
+So funktioniert das Paket ([`paket/docker-compose.yml`](paket/docker-compose.yml)): Die App kommt als fertiges Image aus der GitHub Container Registry (`…/erp-system-fuer-handwerksbetriebe:demo`), die Demo-Daten aus einem kleinen eigenen Image (`…/erp-system-fuer-handwerksbetriebe-demo:stable`, gebaut aus diesem Ordner, [`Dockerfile`](Dockerfile)). Beide Tags setzt die CI immer zusammen, und erst nachdem genau dieses Paar zur Probe gelaufen ist; `:demo` ist dasselbe App-Image wie `:stable`, hinkt aber hinterher, wenn der Demo-Teil der CI einmal scheitert. So landen nie alte Demo-Daten auf einem neueren Datenbank-Schema. Dieses Image erzeugt vor dem Start das Zertifikat für Mailpit und den Truststore der App (`einrichten.sh zertifikat`) und lädt nach dem ersten Start der App die Demo-Daten, erzeugt die PDFs und legt Fotos, Belege, Logo und Briefbogen in die Upload-Ablage (`einrichten.sh daten`, nur in eine leere Datenbank). Danach startet die App einmal neu: Dabei verkettet sie die Rechnungen der Demo in der GoBD-Hash-Kette (Prüfung unter Rechnungen: „intakt“) und verschlüsselt die Handy-Codes, die die Mitarbeiterverwaltung samt QR-Code anzeigt. Die GitHub Action `docker-image.yml` baut beide Images aus demselben Stand von `main`, startet das Paket zur Probe genau wie per Doppelklick und erneuert erst dann `ERP-Demo.zip` am Release. Bricht das Laden der Demo-Daten ab (Fenster geschlossen, Fehler), setzt der nächste Start dort fort: Die SQL-Teile laufen in einer Transaktion, und als fertig gilt die Demo erst, wenn auch PDFs und Dateien liegen (`demo.fertig` in `system_setting`).
 
-   ```bash
-   scripts/demo/demo-zuruecksetzen.sh --speichern
-   ```
+**Einmalig von Hand:** Neue Pakete in der GitHub Container Registry sind zunächst privat. Nach dem ersten Lauf des Workflows auf GitHub unter Packages → `erp-system-fuer-handwerksbetriebe-demo` → Package settings die Sichtbarkeit auf **Public** stellen, dann den gescheiterten Job „Demo-Paket bauen, testen, veroeffentlichen“ neu starten. Der Schritt „Demo-Images ohne Anmeldung abrufbar?“ verhindert bis dahin, dass ein ZIP erscheint, mit dem niemand etwas laden kann.
 
-## Nach jeder Vorführung
+## Mit dem eigenen Code: `demo-starten.sh`
+
+Wer an den Demo-Daten oder am ERP arbeitet und die Demo mit dem eigenen Stand sehen will:
 
 ```bash
-scripts/demo/demo-zuruecksetzen.sh
+scripts/demo/demo-starten.sh
 ```
 
-Hält die App kurz an, spielt Datenbank und Uploads zurück, leert das Mailpit-Postfach und startet die App wieder. Kein Neu-Build. Danach im Browser neu anmelden. Auch eine in der Vorführung zum Projekt gemachte Anfrage ist danach wieder da.
+Baut App und Demo-Image aus diesem Checkout (`erp-demo-app:lokal`, `erp-demo-daten:lokal`) und startet dann dasselbe Paket. Zurücksetzen und Beenden mit denselben Images:
 
-**Datumswerte:** Die Demo-Daten hängen am Tag, an dem sie geladen wurden („Anfrage von vor 3 Tagen“, Zeitkonten bis gestern gebucht). Ist der Ausgangsstand älter als heute, verschiebt das Zurücksetzen alle Datumswerte um ganze Wochen nach vorn (`demo-datum-verschieben.sql`) und bucht die übrigen Arbeitstage bis gestern nach (`demo-zeiten-auffuellen.sql`). Die PDFs der Demo-Dokumente werden dabei neu erzeugt, damit ihr Datum passt. Die Demo sieht so an jedem Tag frisch aus, auch Wochen nach dem Speichern. Feiertage, Audit-Einträge und alles, was ein Datum nur als Text oder Zahl trägt, bleiben, wie sie sind: Auftrags- und Dokumentnummern (`2026/12/…`) und Jahres-/Monatszahlen (z. B. Stundensätze je Jahr). Das Startjahr der Kostenstellen-Anteile setzt `demo-zeiten-auffuellen.sql` danach wieder auf das Jahr der Rechnung. Über einen Jahreswechsel hinweg passen Nummern und Datum dann nicht mehr ganz zusammen; die Auswertungen stimmen trotzdem.
+```bash
+ERP_IMAGE=erp-demo-app:lokal ERP_DEMO_IMAGE=erp-demo-daten:lokal "scripts/demo/paket/Demo zuruecksetzen.command"
+```
+
+Die Demo läuft als Compose-Projekt `erp-demo` mit eigenen Volumes und trifft nie eine Datenbank aus der `docker-compose.yml` im Projektordner. Läuft schon eine andere Demo auf Port 8080 oder 8025, bricht der Start mit einer Meldung ab. Mehrere Demos nebeneinander (z. B. in zwei Worktrees): `COMPOSE_PROJECT_NAME` setzen und die Ports über eine zusätzliche Compose-Datei in `COMPOSE_FILE` umlegen, darin mit `ports: !override` (sonst kommen die neuen Ports zu den alten hinzu) und immer mit `127.0.0.1:` davor, z. B. `- "127.0.0.1:18080:8080"`. Ohne `127.0.0.1` stünde die Demo mit ihren öffentlich bekannten Zugängen im ganzen Netz.
 
 **Gut zu wissen:**
 
 - Zugangsdaten, die man in der Demo einträgt (Postfächer, Shop-Zugänge), werden nur mit dem öffentlich bekannten Demo-Schlüssel verschlüsselt. Keine echten Passwörter eintragen.
-- `demo-starten.sh` startet die App nach dem Laden einmal neu: Dabei verkettet sie die Rechnungen der Demo in der GoBD-Hash-Kette (Prüfung unter Rechnungen: „intakt“) und verschlüsselt die Handy-Codes, die die Mitarbeiterverwaltung samt QR-Code anzeigt.
 - Die PDFs der Demo-Dokumente (Angebote, Rechnungen, Werkpläne, Lieferantenrechnungen) sind schlichte einseitige Beispielbelege aus `demo-pdfs.sql`, nicht das Briefpapier der App. Ein im Dokumenteditor neu erzeugtes PDF sieht wie gewohnt aus.
+- Die Images gibt es nur für `linux/amd64`. Auf Macs mit Apple-Chip läuft die Demo über die Emulation von Docker Desktop, der erste Start dauert dort etwas länger.
 
 ## Adressen
 
@@ -88,10 +90,10 @@ Leer bleiben nur Reiter, die Daten von außen brauchen: **Anrufe** (FRITZ!Box-An
 
 | Datei | Zweck |
 | --- | --- |
-| `demo-starten.sh` | Baut das Image, startet Datenbank, Mailpit und App, lädt die Demo-Daten (nur in eine leere Datenbank) und kopiert Fotos und PDFs in die Upload-Ablage |
-| `demo-zuruecksetzen.sh` | `--speichern` sichert den Ausgangsstand, ohne Argument wird er zurückgespielt |
-| `demo-gemeinsam.sh` | Gemeinsame Bausteine der beiden Skripte (Compose-Aufruf, Warten auf die App, Zertifikat für Mailpit, PDFs erzeugen, Dateien kopieren) |
-| `docker-compose.demo.yml` | Ergänzung zu `docker-compose.yml`: Mailpit, Truststore und Schalter, damit die App nichts nach außen schickt |
+| `paket/` | Das fertige Paket zum Herunterladen (`ERP-Demo.zip`): `docker-compose.yml`, „Demo starten/zuruecksetzen/beenden“ als `.cmd` (Windows) und `.command` (macOS), `ANLEITUNG.md` |
+| `Dockerfile`, `.dockerignore` | Demo-Image: SQL, Fotos, Belege, Logo und Briefbogen, dazu psql und openssl |
+| `einrichten.sh` | Läuft im Demo-Image: `zertifikat` (Mailpit-Zertifikat und Truststore der App), `daten` (Demo-Daten laden, PDFs erzeugen, Dateien in die Upload-Ablage) |
+| `demo-starten.sh` | Baut App und Demo-Image aus diesem Checkout und startet das Paket damit |
 | `demo-bausteine.sql` | Hilfsfunktionen für die übrigen Teile: Nummern wie die App, Dokument mit Positionen (Rechnungen gebucht, mit Offenem Posten und Audit-Zeilen), E-Mail |
 | `demo-daten.sql` | Teil 1: Firma, Mitarbeiter, Stundensätze (aktuelles Jahr 49,53 €, Vorjahre 43 €), fünf Leistungsordner mit je ein bis zwei Leistungen, Lieferanten, Kostenstellen, Kunden, Zeitkonten, feste Kosten; Sperre gegen nicht leere Datenbanken |
 | `demo-betrieb.sql` | Echte Stammdaten des Betriebs (öffentlich gewollt): 43 Textbausteine samt Standard-Vor-/Nachtexten, weitere Arbeitsgänge mit Sätzen, Stundensatz-Kalkulation, Arbeitszeitarten. Ohne die Textbausteine mit Unterschriften. Leistungen bewusst nicht, damit die Demo nur Ordner mit Zeit-Vorhersage zeigt. Aus der Live-Datenbank erzeugt (nur lesend). |
@@ -102,12 +104,10 @@ Leer bleiben nur Reiter, die Daten von außen brauchen: **Anrufe** (FRITZ!Box-An
 | `demo-einkauf.sql` | Lieferantenrechnungen (zwei offen zum Zuordnen), verknüpfte Bestellvorgänge (Angebot, AB mit Liefertermin, Lieferschein), Ansprechpartner, Notizen, Lieferanten-Mails |
 | `demo-kostenstellen.sql` | Bezahlte Rechnungen auf die vier Kostenstellen und die Aufteilung der Schrauben-Rechnungen zwischen Auftrag und Lager |
 | `demo-termine.sql` | Termine im Kalender (PC und Handy-App) |
-| `demo-pdfs.sql` | Erzeugt die PDFs zu den Demo-Dokumenten (beim Laden und nach einer Datumsverschiebung) |
-| `demo-zeiten-auffuellen.sql` | Bucht die Arbeitstage seit Beginn der laufenden Projekte bis gestern (jeder Block aufs laufende Projekt mit dem meisten Budget, sonst aufs interne Projekt) und legt fehlende Lohnabrechnungen bis zum Vormonat an (beim Laden und beim Zurücksetzen) |
+| `demo-pdfs.sql` | Erzeugt die PDFs zu den Demo-Dokumenten (beim Laden) |
+| `demo-zeiten-auffuellen.sql` | Bucht die Arbeitstage seit Beginn der laufenden Projekte bis gestern (jeder Block aufs laufende Projekt mit dem meisten Budget, sonst aufs interne Projekt) und legt fehlende Lohnabrechnungen bis zum Vormonat an (beim Laden) |
 | `formular/` | Firmenlogo (`logo.png`), Briefbogen (`briefbogen-*.png`) und die Formular-Vorlage `standard.json`. Erzeugt mit `formular/erzeugen.sh` aus den HTML-Dateien in `formular/quelle/` (Google Chrome headless, Python 3); nur nach Änderungen dort nötig. Der Briefbogen ist ein Bild: Ändert man in der Demo die Firmendaten (Bank, Adresse), bleibt er alt, bis man ihn in `quelle/` anpasst und neu erzeugt. |
-| `demo-datum-verschieben.sql` | Schiebt beim Zurücksetzen alle Datumswerte um ganze Wochen |
 | `bilder/`, `belege/` | Fotos fürs Bautagebuch (bereinigt, ohne Ortsdaten), die beiden erfundenen Lieferantenrechnungen zum Zuordnen |
 | `rundgang-mobil-aufnehmen.mjs` | Nimmt den Handy-Rundgang für die README auf |
-| `.laufzeit/` (gitignored) | Zertifikat für Mailpit, gespeicherter Ausgangsstand |
 
-Alles entfernen (Datenbank, Uploads, Ausgangsstand in der Datenbank): `docker compose -p erp-demo -f docker-compose.yml -f scripts/demo/docker-compose.demo.yml down -v --remove-orphans`, danach `scripts/demo/.laufzeit/ausgangsstand` löschen.
+Alles entfernen (Datenbank, Uploads, Zertifikat): im Ordner `scripts/demo/paket` `docker compose --profile laden down -v --remove-orphans`.

@@ -3,6 +3,8 @@
 # CRLF aus einem Windows-Checkout bricht bash schon an der ersten Zeile ab.
 *.sh text eol=lf
 *.cmd text eol=crlf
+# macOS-Start-Skripte der Demo (scripts/demo/paket): mit CRLF bricht bash ab
+*.command text eol=lf
 
 # Vom Vite-Build erzeugt: der Build schreibt LF, Windows-Checkouts machen CRLF
 # daraus. Ohne diese Regel zeigt der Diff die Datei bei jedem Build komplett als

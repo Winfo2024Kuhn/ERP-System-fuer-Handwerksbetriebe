@@ -1,7 +1,6 @@
 -- Demo: PDFs zu den Demo-Dokumenten. Gibt je Datei eine Zeile "Dateiname Base64" aus;
--- scripts/demo/demo-gemeinsam.sh (pdfs_erzeugen) schreibt sie in die Upload-Ablage der App.
--- Läuft beim ersten Laden und nach jedem Zurücksetzen mit Datumsverschiebung, damit Datum
--- und Inhalt der PDFs immer zu den Daten passen.
+-- scripts/demo/einrichten.sh (pdfs_erzeugen) schreibt sie in die Upload-Ablage der App.
+-- Läuft beim Laden der Demo-Daten; Zurücksetzen lädt alles frisch, also auch die PDFs.
 --
 -- Erzeugt werden nur Dateien, deren Name mit "demo-" beginnt (aus den Demo-SQL-Dateien):
 --   Angebote, Auftragsbestätigungen, Rechnungen   ausgangs_geschaeftsdokument.pdf_dateiname

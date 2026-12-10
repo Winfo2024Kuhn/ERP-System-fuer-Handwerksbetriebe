@@ -147,7 +147,8 @@ previewConfig.json
 # Python (scripts/basis-schema)
 __pycache__/
 
-# Demo: Zertifikat für Mailpit und gespeicherter Ausgangsstand (scripts/demo/demo-zuruecksetzen.sh)
+# Demo (alte Skripte bis Dezember 2026): Zertifikat für Mailpit und gespeicherter Ausgangsstand.
+# Bleibt ignoriert, damit ein liegengebliebener Demo-Schlüssel nie in einem Commit landet.
 scripts/demo/.laufzeit/
 # auch als Verweis (Worktree, der die Laufzeit des Haupt-Checkouts nutzt)
 scripts/demo/.laufzeit

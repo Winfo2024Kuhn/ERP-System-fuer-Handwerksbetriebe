@@ -1,0 +1,146 @@
+# Vorführ-Demo des ERP: ein erfundener Metallbaubetrieb mit Beispieldaten.
+# Gestartet über "Demo starten" (.cmd für Windows, .command für macOS) im selben Ordner,
+# siehe ANLEITUNG.md. Braucht nur Docker Desktop; die Images kommen fertig aus der
+# GitHub Container Registry, gebaut wird nichts.
+#
+# Nur für diesen Rechner: Die Demo hat ein öffentlich bekanntes Passwort, feste Handy-
+# Anmelde-Codes und einen festen Schlüssel. ERP (8080) und Mailpit (8025) lauschen daher
+# nur auf 127.0.0.1, die Datenbank gar nicht nach außen. Nichts verlässt den Rechner:
+# Mails landen im Fake-Postfach Mailpit, Verbindungen ins Internet laufen auf einen toten
+# Proxy, KI und Feiertags-Dienst sind aus.
+#
+# Andere Images (z. B. selbst gebaut, scripts/demo/demo-starten.sh): ERP_IMAGE und
+# ERP_DEMO_IMAGE setzen.
+name: erp-demo
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: kalkulationsprogramm_db
+      POSTGRES_USER: erp_user
+      # Nur im Docker-Netz der Demo erreichbar, kein Port nach außen
+      POSTGRES_PASSWORD: nur-demo
+      POSTGRES_INITDB_ARGS: --encoding=UTF8
+      TZ: Europe/Berlin
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Einmal vor Mailpit und App: Zertifikat für Mailpit und Truststore für die App
+  zertifikat:
+    # Demo-Image desselben Stands wie das App-Image :demo (siehe dort)
+    image: ${ERP_DEMO_IMAGE:-ghcr.io/winfo2024kuhn/erp-system-fuer-handwerksbetriebe-demo:stable}
+    command: ["zertifikat"]
+    volumes:
+      - demo_tls:/tls
+
+  # Fake-Postfach: Das ERP verschickt Mails wirklich, Mailpit fängt alle ab und zeigt sie
+  # unter http://127.0.0.1:8025. Das ERP spricht immer SMTPS (SSL + Anmeldung), deshalb
+  # mit dem Demo-Zertifikat; jede Anmeldung gilt.
+  mailpit:
+    image: axllent/mailpit:v1.34
+    environment:
+      MP_SMTP_TLS_CERT: /tls/mailpit.crt
+      MP_SMTP_TLS_KEY: /tls/mailpit.key
+      MP_SMTP_REQUIRE_TLS: "true"
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_MAX_MESSAGES: "500"
+      # Keine Nachfrage nach neuen Versionen im Internet
+      MP_DISABLE_VERSION_CHECK: "true"
+      TZ: Europe/Berlin
+    ports:
+      - "127.0.0.1:8025:8025"
+    volumes:
+      - demo_tls:/tls:ro
+    depends_on:
+      zertifikat:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  app:
+    # Tag :demo statt :stable: Die CI setzt ihn erst, wenn genau dieses App-Image mit dem
+    # Demo-Image desselben Stands zur Probe gelaufen ist. So passen Demo-Daten und
+    # Datenbank-Schema immer zusammen, auch wenn der Demo-Teil der CI einmal scheitert.
+    image: ${ERP_IMAGE:-ghcr.io/winfo2024kuhn/erp-system-fuer-handwerksbetriebe:demo}
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      # Ohne TZ läuft die JVM in UTC: gestempelte Zeiten lägen zwei Stunden daneben
+      TZ: Europe/Berlin
+      APP_DB_URL: jdbc:postgresql://postgres:5432/kalkulationsprogramm_db
+      APP_DB_USER: erp_user
+      APP_DB_PASS: nur-demo
+      ZEITERFASSUNG_URL: http://localhost:8080
+      # Truststore mit dem Mailpit-Zertifikat; dazu ein toter HTTP(S)-Proxy wie bei der
+      # Prod-Kopie (scripts/prodkopie/prodkopie-starten.sh): Die meisten HTTP-Aufrufe nach
+      # außen (alle, die die Proxy-Einstellungen der JVM beachten) scheitern sofort. Der
+      # JDK-HttpClient ohne ProxySelector und Reactor-Netty gehen daran vorbei; die
+      # zugehörigen Funktionen (KI, Feiertags-API, Website) sind unten abgeschaltet bzw.
+      # ohne Zugang. SMTP zu Mailpit und JDBC zu Postgres öffnen direkte Sockets und gehen
+      # nie über den HTTP-Proxy; die Namen stehen trotzdem in nonProxyHosts.
+      JAVA_TOOL_OPTIONS: >-
+        -Djavax.net.ssl.trustStore=/demo-tls/truststore.p12
+        -Djavax.net.ssl.trustStorePassword=changeit
+        -Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=9
+        -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=9
+        -Dhttp.nonProxyHosts=localhost|127.0.0.1|[::1]|mailpit|postgres
+      # Ohne eigenen Eintrag fiele der Posteingang auf secureimap.t-online.de mit den
+      # SMTP-Demo-Zugangsdaten zurück (SystemSettingsService). Mailpit hat kein IMAP:
+      # Ein Abruf oder "Verbindung testen" scheitert sofort im Docker-Netz.
+      IMAP_HOST: mailpit
+      # Fester, öffentlich bekannter Schlüssel: Damit zeigt die Mitarbeiterverwaltung die
+      # Handy-Anmelde-Codes an. Nur für die Demo.
+      MAIL_CREDENTIALS_ENCRYPTIONKEY: nur-demo-oeffentlich-bekannt-32z
+      FEIERTAGE_API_AKTIV: "false"
+      AI_RAG_ENABLED: "false"
+      AI_OLLAMA_ENABLED: "false"
+      AI_KI_HILFE_WEB_SEARCH_ENABLED: "false"
+    volumes:
+      - app_uploads:/app/uploads
+      - app_logs:/app/logs
+      - demo_tls:/demo-tls:ro
+    # Häufiger prüfen als im Image (30 s): Die Start-Skripte warten auf "gesund". Großzügige
+    # Anlaufzeit: Der erste Start (Datenbank einrichten) dauert auf langsamen Rechnern und
+    # auf Macs mit Apple-Chip (Emulation) mehrere Minuten.
+    healthcheck:
+      interval: 5s
+      start_period: 600s
+      retries: 5
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+      zertifikat:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Nur auf Abruf ("docker compose run --rm daten"), sobald die App ihre Tabellen angelegt hat
+  daten:
+    image: ${ERP_DEMO_IMAGE:-ghcr.io/winfo2024kuhn/erp-system-fuer-handwerksbetriebe-demo:stable}
+    command: ["daten"]
+    profiles: ["laden"]
+    environment:
+      PGHOST: postgres
+      PGUSER: erp_user
+      PGPASSWORD: nur-demo
+      PGDATABASE: kalkulationsprogramm_db
+      TZ: Europe/Berlin
+    volumes:
+      - app_uploads:/uploads
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  app_uploads:
+  app_logs:
+  demo_tls:

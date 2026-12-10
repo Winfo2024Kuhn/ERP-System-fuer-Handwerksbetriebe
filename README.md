@@ -32,15 +32,13 @@ Es läuft selbst gehostet im Firmennetz, die Daten bleiben im Betrieb. Die Mitar
 
 ## Ausprobieren
 
-Voraussetzung ist [Docker](https://www.docker.com/products/docker-desktop/), unter Windows zusätzlich Git Bash oder WSL. Das Skript baut das Image, startet Datenbank, App und das Fake-Postfach Mailpit als eigenes Compose-Projekt `erp-demo` und füllt sie mit einem erfundenen Metallbaubetrieb: 3 Anfragen, 5 laufende und 30 abgeschlossene Projekte, jedes mit Geschäftsdokumenten (Angebot, Auftragsbestätigung, Rechnungen), Zeiten, Material, Bautagebuch, Dateien und E-Mails, dazu Zeitkonten, Termine und Lieferantenrechnungen zum Zuordnen.
+Voraussetzung ist nur [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows oder macOS). Kein Git, kein Build, keine Konsole:
 
-```bash
-git clone https://github.com/Winfo2024Kuhn/ERP-System-fuer-Handwerksbetriebe.git
-cd ERP-System-fuer-Handwerksbetriebe
-scripts/demo/demo-starten.sh
-```
+1. [`ERP-Demo.zip`](https://github.com/Winfo2024Kuhn/ERP-System-fuer-Handwerksbetriebe/releases/download/demo/ERP-Demo.zip) herunterladen und entpacken.
+2. **Demo starten** doppelklicken (`.cmd` unter Windows, `.command` unter macOS). Beim ersten Mal lädt Docker die fertigen Images, danach öffnet sich der Browser.
+3. Anmelden mit Benutzer `demo`, Passwort `demo123`.
 
-Danach `http://localhost:8080` öffnen und gleich registrieren: Der erste Benutzer wird Admin. Die Demo ist nur auf diesem Rechner erreichbar (`127.0.0.1`), denn ihre Handy-Anmelde-Codes sind öffentlich bekannt. Mails aus dem ERP landen nur in Mailpit (`http://127.0.0.1:8025`). Die Handy-App liegt unter `/zeiterfassung` und lässt sich im Browser oder iOS-Simulator auf demselben Rechner zeigen, als Max Mustermann direkt über `http://localhost:8080/zeiterfassung/#token=de300000-0000-4000-8000-000000000002`; ein echtes Handy im WLAN erreicht die Demo nicht. Wer das ERP vorführen will: Ausgangsstand sichern, nach der Vorführung in Sekunden zurücksetzen, Adressen und ein Vorschlag für den Rundgang stehen in [`scripts/demo/README.md`](scripts/demo/README.md). Alles wieder entfernen: `docker compose -p erp-demo -f docker-compose.yml -f scripts/demo/docker-compose.demo.yml down -v --remove-orphans` und `rm -rf scripts/demo/.laufzeit/ausgangsstand`.
+Die Demo ist ein erfundener Metallbaubetrieb: 3 Anfragen, 5 laufende und 30 abgeschlossene Projekte, jedes mit Geschäftsdokumenten (Angebot, Auftragsbestätigung, Rechnungen), Zeiten, Material, Bautagebuch, Dateien und E-Mails, dazu Zeitkonten, Termine und Lieferantenrechnungen zum Zuordnen. Sie ist nur auf diesem Rechner erreichbar (`127.0.0.1`), denn Passwort und Handy-Anmelde-Codes sind öffentlich bekannt. Mails aus dem ERP landen nur im Fake-Postfach Mailpit (`http://localhost:8025`). **Demo zuruecksetzen** löscht alle Eingaben und lädt die Beispieldaten frisch. Schritt für Schritt für Laien: [`scripts/demo/paket/ANLEITUNG.md`](scripts/demo/paket/ANLEITUNG.md); Adressen der Handy-App, ein Vorschlag für den Rundgang und die Demo mit dem eigenen Code (`scripts/demo/demo-starten.sh`): [`scripts/demo/README.md`](scripts/demo/README.md).
 
 ## Funktionen
 
@@ -115,7 +113,7 @@ src/main/resources/db/postgresql/         Basis-Schema und Flyway-Migrationen
 react-pc-frontend/                        Desktop-Oberfläche
 react-zeiterfassung/                      Handy-App (PWA)
 deployment/docker-server/                 Einrichtung und Updater für den Betrieb
-scripts/demo/                             Demo-Start, Demo-Daten und Zurücksetzen
+scripts/demo/                             Demo-Paket zum Herunterladen, Demo-Image und Demo-Daten
 docs/                                     Fachliche und technische Dokumentation
 ```
 

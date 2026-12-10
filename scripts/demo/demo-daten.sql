@@ -4,7 +4,7 @@
 -- bekannte Handy-Anmelde-Codes (Max Mustermann, Jonas Beispiel) und gehört deshalb nie in
 -- eine Installation, die von außen erreichbar ist.
 --
--- scripts/demo/demo-starten.sh lädt nach dem ersten Start in EINER psql-Sitzung:
+-- scripts/demo/einrichten.sh (daten) lädt nach dem ersten Start in EINER psql-Sitzung:
 --   demo-bausteine.sql          Hilfsfunktionen (pg_temp)
 --   demo-daten.sql              Teil 1: Firma, Mitarbeiter, Stundensätze, Leistungen, Lieferanten, Kostenstellen, Kunden, Zeitkonten
 --   demo-abgeschlossen.sql      30 abgeschlossene Projekte in fünf Ordnern (Kategorie-Analyse, Umsatz)
@@ -13,7 +13,7 @@
 --   demo-einkauf.sql            Lieferantenrechnungen, Lieferanten-Mails, Ansprechpartner
 --   demo-kostenstellen.sql      Rechnungen auf Kostenstellen (Werkstatt, Werkzeug, Maschinen, Lager)
 --   demo-termine.sql            Termine im Kalender (PC und Handy-App)
---   demo-zeiten-auffuellen.sql  Arbeitstage der Zeitkonten bis gestern (auch nach demo-zuruecksetzen.sh)
+--   demo-zeiten-auffuellen.sql  Arbeitstage der Zeitkonten bis gestern
 --   demo-pdfs.sql               PDFs zu den Dokumenten (eigener Aufruf, gibt Dateien aus)
 -- Teil 1 meldet über die Sitzungsvariable demo.geladen, dass er wirklich geladen hat;
 -- alle folgenden Teile laufen nur dann.
@@ -56,14 +56,14 @@ BEGIN
     ON CONFLICT (id) DO NOTHING;
 
     -- Formular-Vorlage "Standard" (Briefbogen mit Logo, scripts/demo/formular) für alle
-    -- Geschäftsdokumente. Die Datei legt demo-gemeinsam.sh (dateien_kopieren) in die Ablage.
+    -- Geschäftsdokumente. Die Datei legt einrichten.sh (dateien_kopieren) in die Ablage.
     INSERT INTO formular_template_assignment (user_id, dokumenttyp_enum, template_name)
     SELECT NULL, t, 'Standard'
     FROM unnest(ARRAY['ANGEBOT', 'NACHTRAGSANGEBOT', 'AUFTRAGSBESTAETIGUNG', 'RECHNUNG', 'TEILRECHNUNG',
                       'ABSCHLAGSRECHNUNG', 'SCHLUSSRECHNUNG', 'ZAHLUNGSERINNERUNG', 'ERSTE_MAHNUNG',
                       'ZWEITE_MAHNUNG', 'STORNORECHNUNG', 'GUTSCHRIFT']) AS t;
 
-    -- Mailserver = Mailpit aus scripts/demo/docker-compose.demo.yml (SMTPS auf 1025,
+    -- Mailserver = Mailpit aus scripts/demo/paket/docker-compose.yml (SMTPS auf 1025,
     -- nimmt jede Anmeldung an). Mails kommen dort an und gehen nicht nach außen.
     -- Keine Kopie in einen IMAP-Ordner "Gesendet" (der Abruf bliebe sonst an einem
     -- fremden Standard-Server hängen). Ein KI-Schlüssel fehlt bewusst: Die
@@ -78,8 +78,8 @@ BEGIN
            -- Ohne Eintrag fiele der Posteingang auf secureimap.t-online.de mit den Demo-
            -- Zugangsdaten zurück. Mailpit hat kein IMAP, ein Abruf scheitert sofort.
            ('imap.host', 'mailpit', 'Demo: kein Posteingang'),
-           -- Kennzeichen der Demo: Nur hier arbeiten demo-zeiten-auffuellen.sql und
-           -- demo-datum-verschieben.sql (scripts/demo/demo-zuruecksetzen.sh).
+           -- Kennzeichen der Demo: Nur hier arbeitet demo-zeiten-auffuellen.sql, und
+           -- einrichten.sh lädt die Demo-Daten nur einmal.
            ('demo.instanz', 'erp-demo', 'Demo-Datenbank aus scripts/demo, nie in einer echten Installation')
     ON CONFLICT (setting_key) DO UPDATE SET setting_value = excluded.setting_value;
 
