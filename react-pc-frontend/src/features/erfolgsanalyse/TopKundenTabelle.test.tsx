@@ -5,8 +5,8 @@ import { TopKundenTabelle } from './TopKundenTabelle';
 import type { TopKundeDto } from './erfolgsanalyseTypen';
 
 const kunden: TopKundeDto[] = [
-    { kundenId: 1, kundenName: 'Max Mustermann', umsatzBrutto: 11_900, umsatzNetto: 10_000, projektAnzahl: 2, ergebnisNachkalkulation: -500 },
-    { kundenId: null, kundenName: 'Erika Musterfrau', umsatzBrutto: 5_950, umsatzNetto: 5_000, projektAnzahl: 1, ergebnisNachkalkulation: 1_200 },
+    { kundenId: 1, kundenName: 'Max Mustermann', umsatzNetto: 10_000, projektAnzahl: 2, ergebnisNachkalkulation: -500 },
+    { kundenId: null, kundenName: 'Erika Musterfrau', umsatzNetto: 5_000, projektAnzahl: 1, ergebnisNachkalkulation: 1_200 },
 ];
 
 const namenInReihenfolge = () => within(screen.getByRole('table')).getAllByRole('row').slice(1)
@@ -30,6 +30,20 @@ describe('TopKundenTabelle', () => {
 
         expect(namenInReihenfolge()).toEqual(['Erika Musterfrau', 'Max Mustermann']);
         expect(screen.getByRole('columnheader', { name: /Ergebnis laut Nachkalkulation/ })).toHaveAttribute('aria-sort', 'descending');
+    });
+
+    it('zeigt den Umsatz nur netto und sortiert zuerst danach', () => {
+        render(<TopKundenTabelle kunden={[kunden[1], kunden[0]]} zeitraum="2026" />);
+
+        expect(screen.getByRole('columnheader', { name: /Umsatz \(netto\)/ })).toHaveAttribute('aria-sort', 'descending');
+        expect(screen.queryByRole('columnheader', { name: /Brutto/ })).toBeNull();
+        expect(namenInReihenfolge()).toEqual(['Max Mustermann', 'Erika Musterfrau']);
+    });
+
+    it('nennt, welche Rechnungen zählen', () => {
+        render(<TopKundenTabelle kunden={kunden} zeitraum="2026" />);
+
+        expect(screen.getByText('Zusammengerechnet aus Rechnungen fertiger Projekte und Rechnungen ohne Projekt. Laufende Projekte zählen erst mit, wenn sie beendet sind.')).toBeVisible();
     });
 
     it('zeigt ohne Kunden nichts', () => {

@@ -210,8 +210,12 @@ public interface AusgangsGeschaeftsDokumentRepository extends JpaRepository<Ausg
     List<String> findRechnungsadresseOverridesByAnfrageId(
             @org.springframework.data.repository.query.Param("anfrageId") Long anfrageId);
 
-    /** Buchhaltungsübersicht: keine Entwürfe/Angebote, Beziehungen ohne N+1 laden. */
-    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"projekt", "kunde", "anfrage", "anfrage.projekt"})
+    /**
+     * Gestellte Rechnungen (Rechnungsübersicht und Erfolgsanalyse): keine Entwürfe/Angebote,
+     * Beziehungen ohne N+1 laden. Aufruf über {@code service.rechnung.GestellteRechnungen}, das die
+     * Typen vorgibt.
+     */
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"projekt", "projekt.kundenId", "kunde", "anfrage", "anfrage.projekt", "anfrage.projekt.kundenId"})
     @Query("""
             SELECT d FROM AusgangsGeschaeftsDokument d
             WHERE d.typ IN :typen
@@ -220,7 +224,7 @@ public interface AusgangsGeschaeftsDokumentRepository extends JpaRepository<Ausg
               AND (CAST(:end AS LocalDate) IS NULL OR d.datum <= :end)
             ORDER BY d.datum DESC, d.id DESC
             """)
-    List<AusgangsGeschaeftsDokument> findRechnungenFuerUebersicht(
+    List<AusgangsGeschaeftsDokument> findGestellteRechnungen(
             @org.springframework.data.repository.query.Param("typen") java.util.Set<AusgangsGeschaeftsDokumentTyp> typen,
             @org.springframework.data.repository.query.Param("start") java.time.LocalDate start,
             @org.springframework.data.repository.query.Param("end") java.time.LocalDate end);

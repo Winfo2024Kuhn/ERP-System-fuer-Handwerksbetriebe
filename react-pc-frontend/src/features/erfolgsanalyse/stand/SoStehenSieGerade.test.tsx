@@ -6,7 +6,7 @@ import type { ErfolgsSumme } from '../erfolgsRechnung';
 import type { StandSpalten } from './standUebersicht';
 
 const summe = (werte: Partial<ErfolgsSumme> = {}): ErfolgsSumme => ({
-    brutto: 23_800, netto: 20_000, mwst: 3_800, einkauf: 4_000, loehne: 3_000, festeKosten: 1_000,
+    netto: 20_000, einkauf: 4_000, loehne: 3_000, festeKosten: 1_000,
     ausgaben: 8_000, gewinn: 12_000, ...werte,
 });
 
@@ -26,7 +26,8 @@ describe('SoStehenSieGerade', () => {
         expect(screen.getByRole('heading', { name: 'So stehen Sie gerade' })).toBeInTheDocument();
         expect(screen.getByRole('columnheader', { name: 'November' })).toBeInTheDocument();
         expect(screen.getByRole('columnheader', { name: 'bis heute (2026)' })).toBeInTheDocument();
-        expect(zeile(/Reingekommen/)).toHaveTextContent(/20\.000,00\s€.*200\.000,00\s€/);
+        expect(zeile(/Umsatz/)).toHaveTextContent(/gestellte Rechnungen, netto.*20\.000,00\s€.*200\.000,00\s€/);
+        expect(screen.queryByText(/Reingekommen/)).toBeNull();
         expect(zeile(/Material & Einkauf/)).toHaveTextContent(/4\.000,00\s€/);
         expect(zeile(/Löhne/)).toHaveTextContent(/3\.000,00\s€/);
         expect(zeile(/Feste Kosten/)).toHaveTextContent(/Miete, Versicherung/);
@@ -52,12 +53,13 @@ describe('SoStehenSieGerade', () => {
             offene={{ anzahl: 4, summeBrutto: 17_850 }}
             bwaAbgleich={{ jahr: 2026, bisMonat: 11, ergebnisVorSteuern: 91_463.19 }} programmBisBwa={80_250} />);
 
-        expect(screen.getByText(/Kommt noch rein:/).closest('p')).toHaveTextContent(/17\.850,00\s€ aus 4 offenen Kundenrechnungen/);
+        expect(screen.getByText(/Kommt noch rein:/).closest('p')).toHaveTextContent(/17\.850,00\s€ brutto aus 4 offenen Kundenrechnungen/);
         expect(screen.getByText(/Zum Vergleich: Ihr Steuerberater/).closest('p'))
             .toHaveTextContent(/^Zum Vergleich: Ihr Steuerberater bis November 2026: 91\.463,19\s€\. Das Programm bis November: 80\.250,00\s€\.$/);
 
         await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Kommt noch rein' }));
         expect(await screen.findByText(/Summe aller Kundenrechnungen, die noch nicht als bezahlt markiert sind/)).toBeVisible();
+        expect(screen.getByText(/Im Umsatz und im Gewinn oben sind sie schon enthalten/)).toBeVisible();
         await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Zum Vergleich: Ihr Steuerberater' }));
         expect(await screen.findByText(/Ist der Unterschied groß, fehlen meist feste Kosten\./)).toBeVisible();
     });

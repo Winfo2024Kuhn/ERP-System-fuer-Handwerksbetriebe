@@ -25,7 +25,7 @@ interface Zeile {
 }
 
 const ZEILEN: Zeile[] = [
-    { titel: 'Reingekommen', unterzeile: 'bezahlte Rechnungen, netto', wert: s => s.netto },
+    { titel: 'Umsatz', unterzeile: 'gestellte Rechnungen, netto', wert: s => s.netto },
     { titel: '– Material & Einkauf', wert: s => s.einkauf },
     { titel: '– Löhne', wert: s => s.loehne },
     { titel: '– Feste Kosten', unterzeile: 'Miete, Versicherung …', wert: s => s.festeKosten },
@@ -48,7 +48,7 @@ function Hinweis({ children, info }: { children: ReactNode; info: ReactNode }) {
     );
 }
 
-/** Karte „So stehen Sie gerade“: Monat und Jahr bis heute in Zeilen wie auf dem Kontoauszug. */
+/** Karte „So stehen Sie gerade“: Monat und Jahr bis heute, Umsatz netto minus Ausgaben in Zeilen wie auf dem Kontoauszug. */
 export function SoStehenSieGerade({ spalten, laedt, offene, bwaAbgleich, programmBisBwa }: Props) {
     const titelId = useId();
     const zeigeLaden = laedt || !spalten;
@@ -80,7 +80,7 @@ export function SoStehenSieGerade({ spalten, laedt, offene, bwaAbgleich, program
                 <div className="mt-4 space-y-2">
                     {offene && offene.anzahl > 0 && (
                         <Hinweis info={<KommtNochReinInfo />}>
-                            Kommt noch rein: <span className="font-semibold tabular-nums">{formatEur(offene.summeBrutto)}</span>
+                            Kommt noch rein: <span className="font-semibold tabular-nums">{formatEur(offene.summeBrutto)}</span> brutto
                             {` aus ${offene.anzahl} offenen ${offene.anzahl === 1 ? 'Kundenrechnung' : 'Kundenrechnungen'}`}
                         </Hinweis>
                     )}

@@ -1773,12 +1773,35 @@ class AusgangsGeschaeftsDokumentServiceTest {
             dokument.setProjekt(projekt);
             when(dokumentRepository.findById(1L)).thenReturn(Optional.of(dokument));
             when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            when(projektDokumentRepository.existsByDokumentid("2026/03/00001")).thenReturn(false);
+            when(projektDokumentRepository.existsRechnungsnummer(
+                    org.example.kalkulationsprogramm.util.Rechnungsnummern.schreibweisen("2026/03/00001")))
+                    .thenReturn(false);
 
             AusgangsGeschaeftsDokument result = service.buchen(1L);
 
             assertThat(result.isGebucht()).isTrue();
             assertThat(result.getGebuchtAm()).isEqualTo(LocalDate.now());
+        }
+
+        @Test
+        void buchenLegtKeinenZweitenOffenenPostenAnWennDieNummerOhneKuerzelSchonDaIst() {
+            // Issue #503: "2026/03/00001" (z. B. nacherfasst) und "RE-2026/03/00001" sind dieselbe Rechnung.
+            AusgangsGeschaeftsDokument dokument = new AusgangsGeschaeftsDokument();
+            dokument.setId(1L);
+            dokument.setTyp(AusgangsGeschaeftsDokumentTyp.RECHNUNG);
+            dokument.setDokumentNummer("RE-2026/03/00001");
+            Projekt projekt = new Projekt();
+            projekt.setId(5L);
+            dokument.setProjekt(projekt);
+            when(dokumentRepository.findById(1L)).thenReturn(Optional.of(dokument));
+            when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+            when(projektDokumentRepository.existsRechnungsnummer(
+                    org.example.kalkulationsprogramm.util.Rechnungsnummern.schreibweisen("2026/03/00001")))
+                    .thenReturn(true);
+
+            service.buchen(1L);
+
+            verify(projektDokumentRepository, never()).save(any(ProjektGeschaeftsdokument.class));
         }
 
         @Test

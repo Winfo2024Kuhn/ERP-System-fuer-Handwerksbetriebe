@@ -330,7 +330,7 @@ class AusgangsGeschaeftsDokumentServiceGutschriftTest {
             assertThat(op.getOffenerBetrag()).isEqualByComparingTo("1071.00");
             assertThat(op.isBezahlt()).isFalse();
             verify(projektDokumentRepository).save(op);
-            verify(projektDokumentRepository, never()).existsByDokumentid(any());
+            verify(projektDokumentRepository, never()).existsRechnungsnummer(any());
         }
 
         @Test

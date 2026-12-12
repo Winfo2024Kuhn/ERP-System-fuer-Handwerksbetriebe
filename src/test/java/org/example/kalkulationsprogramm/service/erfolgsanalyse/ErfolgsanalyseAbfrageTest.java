@@ -21,7 +21,6 @@ import org.example.kalkulationsprogramm.dto.erfolgsanalyse.BwaAbgleichDto;
 import org.example.kalkulationsprogramm.dto.erfolgsanalyse.OffeneKundenrechnungenDto;
 import org.example.kalkulationsprogramm.repository.BwaUploadRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
-import org.example.kalkulationsprogramm.service.DateiSpeicherService;
 import org.example.kalkulationsprogramm.service.festekosten.FesteKostenJeMonat;
 import org.example.kalkulationsprogramm.service.finanzen.FinanzenSichtbarkeitService;
 import org.example.kalkulationsprogramm.service.lohn.LohnZugriff;
@@ -32,13 +31,13 @@ import org.springframework.security.core.Authentication;
 
 class ErfolgsanalyseAbfrageTest {
 
-    private final DateiSpeicherService dateiSpeicher = mock(DateiSpeicherService.class);
+    private final ErfolgsanalyseStatistik statistikDienst = mock(ErfolgsanalyseStatistik.class);
     private final LohnZugriff lohnZugriff = mock(LohnZugriff.class);
     private final FinanzenSichtbarkeitService finanzen = mock(FinanzenSichtbarkeitService.class);
     private final FesteKostenJeMonat festeKosten = mock(FesteKostenJeMonat.class);
     private final ProjektDokumentRepository dokumente = mock(ProjektDokumentRepository.class);
     private final BwaUploadRepository bwas = mock(BwaUploadRepository.class);
-    private final ErfolgsanalyseAbfrage abfrage = new ErfolgsanalyseAbfrage(dateiSpeicher, lohnZugriff, finanzen,
+    private final ErfolgsanalyseAbfrage abfrage = new ErfolgsanalyseAbfrage(statistikDienst, lohnZugriff, finanzen,
             festeKosten, dokumente, bwas);
     private final Authentication max = UsernamePasswordAuthenticationToken.authenticated("max", null, List.of());
 
@@ -63,26 +62,26 @@ class ErfolgsanalyseAbfrageTest {
     @Test
     void lohnrechtEntscheidetUeberLohnkosten() {
         when(lohnZugriff.darfLohnSehen(max)).thenReturn(true);
-        when(dateiSpeicher.holeUmsatzStatistiken(2026, null, true)).thenReturn(statistik(1));
+        when(statistikDienst.berechne(2026, null, true)).thenReturn(statistik(1));
 
         abfrage.statistiken(2026, null, max);
 
-        verify(dateiSpeicher).holeUmsatzStatistiken(2026, null, true);
+        verify(statistikDienst).berechne(2026, null, true);
     }
 
     @Test
     void ohneLohnrechtUndOhneAnmeldungKeineLohnkosten() {
-        when(dateiSpeicher.holeUmsatzStatistiken(2026, 4, false)).thenReturn(statistik(4));
+        when(statistikDienst.berechne(2026, 4, false)).thenReturn(statistik(4));
 
         abfrage.statistiken(2026, 4, null);
 
-        verify(dateiSpeicher).holeUmsatzStatistiken(2026, 4, false);
+        verify(statistikDienst).berechne(2026, 4, false);
     }
 
     @Test
     void mitFinanzenRechtFesteKostenOffeneRechnungenUndBwaAbgleich() {
         when(finanzen.darfFinanzenSehen(max)).thenReturn(true);
-        when(dateiSpeicher.holeUmsatzStatistiken(2026, null, false)).thenReturn(statistik(3, 12));
+        when(statistikDienst.berechne(2026, null, false)).thenReturn(statistik(3, 12));
         when(festeKosten.jeMonat(2026)).thenReturn(summen("3336.36"));
         when(festeKosten.jeMonat(2025)).thenReturn(summen("3000.00"));
         when(dokumente.offeneKundenrechnungen()).thenReturn(new OffeneKundenrechnungenDto(4, new BigDecimal("12500.00")));
@@ -105,7 +104,7 @@ class ErfolgsanalyseAbfrageTest {
     @Test
     void bwaJahreswerteOhneMonatZaehlenAlsDezemberUndOhneAuswertungNull() {
         when(finanzen.darfFinanzenSehen(max)).thenReturn(true);
-        when(dateiSpeicher.holeUmsatzStatistiken(2025, null, false)).thenReturn(statistik(1));
+        when(statistikDienst.berechne(2025, null, false)).thenReturn(statistik(1));
         when(festeKosten.jeMonat(any(Integer.class))).thenReturn(summen("0.00"));
         BwaUpload jahr = new BwaUpload();
         jahr.setJahr(2025);
@@ -121,7 +120,7 @@ class ErfolgsanalyseAbfrageTest {
 
     @Test
     void ohneFinanzenRechtBleibenDieNeuenFelderNull() {
-        when(dateiSpeicher.holeUmsatzStatistiken(2026, null, false)).thenReturn(statistik(1));
+        when(statistikDienst.berechne(2026, null, false)).thenReturn(statistik(1));
 
         UmsatzStatistikDto dto = abfrage.statistiken(2026, null, max);
 

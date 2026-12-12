@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
-import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.dto.Projekt.MonatsumsatzDto;
 import org.example.kalkulationsprogramm.dto.Projekt.UmsatzStatistikDto;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
@@ -16,7 +15,9 @@ import lombok.RequiredArgsConstructor;
 /**
  * Monatswerte der Erfolgsanalyse für ein Jahr und das Vorjahr – nur echtes Geld:
  * <ul>
- *   <li>Umsatz brutto: bezahlte Ausgangsrechnungen nach Rechnungsdatum (kommen vom Aufrufer).</li>
+ *   <li>Umsatz netto: alle gestellten Rechnungen nach Rechnungsdatum, egal ob bezahlt – dieselben wie in
+ *       der Rechnungsübersicht ({@link ErfolgsanalyseRechnungen}, kommen vom Aufrufer). Gutschriften und
+ *       Stornos mindern den Umsatz ihres Monats.</li>
  *   <li>Eingangsrechnungen netto: bezahlte Rechnungen und Gutschriften von Lieferanten nach
  *       Rechnungsdatum (für die Vorsteuer maßgeblich), jede genau einmal – auch wenn sie einem
  *       Projekt zugeordnet ist. Mit Skonto zählt der gezahlte Betrag, auf netto zurückgerechnet.</li>
@@ -44,8 +45,8 @@ public class ErfolgsanalyseMonate {
      * @param monat   {@code null} = alle zwölf Monate, sonst Januar bis zu diesem Monat
      * @param mitLohn Aufrufer darf Lohnzahlen sehen ({@code LohnZugriff})
      */
-    public void fuelle(UmsatzStatistikDto ziel, int jahr, Integer monat, List<ProjektGeschaeftsdokument> rechnungen,
-            List<ProjektGeschaeftsdokument> rechnungenVorjahr, boolean mitLohn) {
+    public void fuelle(UmsatzStatistikDto ziel, int jahr, Integer monat, List<UmsatzRechnung> rechnungen,
+            List<UmsatzRechnung> rechnungenVorjahr, boolean mitLohn) {
         FehlendeLohnabrechnungen.Ergebnis luecken = mitLohn ? fehlendeLohnabrechnungen.fuer(jahr, monat) : null;
         ziel.setMonatsUmsaetze(monate(jahr, monat, rechnungen, rechnungenVorjahr, luecken));
         if (luecken != null) {
@@ -56,12 +57,12 @@ public class ErfolgsanalyseMonate {
 
     /**
      * @param monat              {@code null} = alle zwölf Monate, sonst Januar bis zu diesem Monat
-     * @param rechnungen         bezahlte Ausgangsrechnungen des Jahres
-     * @param rechnungenVorjahr  bezahlte Ausgangsrechnungen des Vorjahres
+     * @param rechnungen         gestellte Rechnungen des Jahres
+     * @param rechnungenVorjahr  gestellte Rechnungen des Vorjahres
      * @param luecken            fehlende Lohnabrechnungen; {@code null} = ohne Lohnrecht, keine Lohnwerte
      */
-    private List<MonatsumsatzDto> monate(int jahr, Integer monat, List<ProjektGeschaeftsdokument> rechnungen,
-            List<ProjektGeschaeftsdokument> rechnungenVorjahr, FehlendeLohnabrechnungen.Ergebnis luecken) {
+    private List<MonatsumsatzDto> monate(int jahr, Integer monat, List<UmsatzRechnung> rechnungen,
+            List<UmsatzRechnung> rechnungenVorjahr, FehlendeLohnabrechnungen.Ergebnis luecken) {
         boolean mitLohn = luecken != null;
         double[] umsatz = umsatzJeMonat(rechnungen);
         double[] umsatzVorjahr = umsatzJeMonat(rechnungenVorjahr);
@@ -75,8 +76,8 @@ public class ErfolgsanalyseMonate {
         for (int m = 1; m <= bis; m++) {
             MonatsumsatzDto dto = new MonatsumsatzDto();
             dto.setMonat(m);
-            dto.setDiesesJahr(umsatz[m]);
-            dto.setLetztesJahr(umsatzVorjahr[m]);
+            dto.setDiesesJahr(aufCent(umsatz[m]));
+            dto.setLetztesJahr(aufCent(umsatzVorjahr[m]));
             dto.setLieferantenkosten(eingang[m]);
             dto.setLieferantenkostenVorjahr(eingangVorjahr[m]);
             if (lohn != null) {
@@ -88,12 +89,16 @@ public class ErfolgsanalyseMonate {
         return ergebnis;
     }
 
-    /** Index 1–12 = Monat, Index 0 bleibt leer. */
-    private static double[] umsatzJeMonat(List<ProjektGeschaeftsdokument> rechnungen) {
+    private static double aufCent(double betrag) {
+        return Math.round(betrag * 100d) / 100d;
+    }
+
+    /** Nettoumsatz je Monat; Index 1–12 = Monat, Index 0 bleibt leer. */
+    private static double[] umsatzJeMonat(List<UmsatzRechnung> rechnungen) {
         double[] jeMonat = new double[13];
-        for (ProjektGeschaeftsdokument doc : rechnungen) {
-            if (doc.getRechnungsdatum() != null && doc.getBruttoBetrag() != null) {
-                jeMonat[doc.getRechnungsdatum().getMonthValue()] += doc.getBruttoBetrag().doubleValue();
+        for (UmsatzRechnung rechnung : rechnungen) {
+            if (rechnung.datum() != null) {
+                jeMonat[rechnung.datum().getMonthValue()] += rechnung.netto();
             }
         }
         return jeMonat;

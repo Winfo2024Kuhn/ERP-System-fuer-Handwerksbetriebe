@@ -92,10 +92,6 @@ public interface ProjektDokumentRepository extends JpaRepository<ProjektDokument
       """)
   List<ProjektGeschaeftsdokument> findOffeneGeschaeftsdokumenteFuerMahnlauf();
 
-  @Query("SELECT g FROM ProjektGeschaeftsdokument g WHERE LOWER(g.geschaeftsdokumentart) LIKE '%rechnung%' AND g.rechnungsdatum BETWEEN :start AND :end")
-  List<ProjektGeschaeftsdokument> findGeschaeftsdokumenteByRechnungsdatumBetween(java.time.LocalDate start,
-      java.time.LocalDate end);
-
   @Query("SELECT g FROM ProjektGeschaeftsdokument g WHERE g.projekt.id = :projektId AND g.geschaeftsdokumentart = 'Rechnung'")
   List<ProjektGeschaeftsdokument> findRechnungenByProjektId(@Param("projektId") Long projektId);
 
@@ -124,10 +120,21 @@ public interface ProjektDokumentRepository extends JpaRepository<ProjektDokument
   List<Object[]> findGeschaeftsdokumentIdMappingByProjektIds(@Param("projektIds") List<Long> projektIds);
 
   /**
-   * Prüft ob ein Geschäftsdokument mit der Dokumentnummer bereits existiert.
+   * Ist die Rechnungsnummer schon erfasst, egal ob mit oder ohne Typ-Kürzel und in welcher
+   * Groß-/Kleinschreibung? {@code schreibweisen} immer aus {@code util.Rechnungsnummern.schreibweisen}
+   * (klein geschrieben). Verhindert, dass „2025/03/00012“ neben „RE-2025/03/00012“ ein
+   * zweites Mal angelegt wird (Issue #503). Leere Liste oder {@code null} (leere Nummer) ergibt
+   * {@code false}, ohne die Datenbank zu fragen – ein leeres {@code IN ()} lehnt PostgreSQL ab.
    */
-  @Query("SELECT CASE WHEN COUNT(g) > 0 THEN true ELSE false END FROM ProjektGeschaeftsdokument g WHERE g.dokumentid = :dokumentid")
-  boolean existsByDokumentid(@Param("dokumentid") String dokumentid);
+  default boolean existsRechnungsnummer(java.util.Collection<String> schreibweisen) {
+    return schreibweisen != null && !schreibweisen.isEmpty()
+        && existsRechnungsnummerInSchreibweisen(schreibweisen);
+  }
+
+  /** Nur über {@link #existsRechnungsnummer(java.util.Collection)} aufrufen (Leer-Prüfung). */
+  @Query("SELECT CASE WHEN COUNT(g) > 0 THEN true ELSE false END FROM ProjektGeschaeftsdokument g "
+      + "WHERE LOWER(g.dokumentid) IN :schreibweisen")
+  boolean existsRechnungsnummerInSchreibweisen(@Param("schreibweisen") java.util.Collection<String> schreibweisen);
 
   /**
    * Offene-Posten-Eintraege zu einer Dokumentnummer. Der Eintrag traegt eine eigene

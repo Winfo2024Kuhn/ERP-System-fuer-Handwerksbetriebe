@@ -3,7 +3,7 @@ import { stubbeFinanzenSichtbarkeit } from './hilfen/api';
 
 // Die Backend-Tests sichern die Normalisierung vor dem Speichern ab.
 // Hier wird geprüft, wie die gespeicherten Werte im Benutzerablauf wirken.
-test('Lieferantengutschrift zeigt negatives Netto und Brutto und mindert die Gesamtkosten', async ({ page }) => {
+test('Lieferantengutschrift zeigt negatives Netto groß, Brutto klein und mindert die Gesamtsumme netto', async ({ page }) => {
     const beleg = {
         dokumentDatum: '2026-09-14', lieferantId: 10, lieferantName: 'Musterlieferant',
         bezahlt: false, zahlungsart: null, originalDateiname: null, pdfUrl: null,
@@ -26,12 +26,12 @@ test('Lieferantengutschrift zeigt negatives Netto und Brutto und mindert die Ges
     const gutschrift = page.getByRole('row').filter({ hasText: 'GS-2026-001' });
     await expect(gutschrift).toContainText('-100,00 €');
     await expect(gutschrift).toContainText('-119,00 €');
-    await expect(page.getByText('Gesamtsumme', { exact: true }).locator('..')).toContainText('119,00 €');
+    await expect(page.getByRole('group', { name: 'Gesamtsumme' })).toContainText(/100,00\s€119,00\s€ brutto/);
 
     // Nach erneutem Laden werden dieselben gespeicherten Minuswerte angezeigt.
     await page.reload();
     await page.getByRole('button', { name: 'Eingangsrechnungen', exact: true }).click();
     await expect(gutschrift).toContainText('-100,00 €');
     await expect(gutschrift).toContainText('-119,00 €');
-    await expect(page.getByText('Gesamtsumme', { exact: true }).locator('..')).toContainText('119,00 €');
+    await expect(page.getByRole('group', { name: 'Gesamtsumme' })).toContainText(/100,00\s€119,00\s€ brutto/);
 });

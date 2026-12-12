@@ -202,7 +202,11 @@ Bei „PDF“ und „E-Mail“ im Dokument-Editor „ZUGFeRD PDF“ wählen („
 
 ## Wo sehe ich alle Rechnungen?
 
-Unter **Finanzen & Controlling → Rechnungen** stehen alle gebuchten und stornierten Rechnungen, nach „Jahr:“ und „Monat:“ gefiltert, mit Suche („Suchen nach Nr, Betrag, Name...“). Reiter „Ausgangsrechnungen“ (an Kunden) und „Eingangsrechnungen“ (von Lieferanten). Oben stehen „Gesamtsumme“, „Rechnungen“, „Offen“ und „Bezahlt“. Mehrere Rechnungen anhaken und mit „Gesamt-PDF“ in eine Datei packen. Entwürfe stehen hier nicht. Anlegen und stornieren geht nur im Projekt.
+Unter **Finanzen & Controlling → Rechnungen** stehen alle gebuchten und stornierten Rechnungen, nach „Jahr:“ und „Monat:“ gefiltert, mit Suche („Suchen nach Nr, Betrag, Name...“). Reiter „Ausgangsrechnungen“ (an Kunden) und „Eingangsrechnungen“ (von Lieferanten). Oben stehen „Gesamtsumme“, „Rechnungen“, „Offen“ und „Bezahlt“.
+
+Alle Beträge stehen **netto** in der Spalte „Betrag (netto)“: groß der Nettobetrag, klein darunter der Bruttobetrag, zum Beispiel „1.000,00 €“ und darunter „1.190,00 € brutto“. Gutschriften und Stornorechnungen sind negativ; eine Stornorechnung steht im Monat ihres Datums (Stornotag), nicht unbedingt im Monat der stornierten Rechnung. Die „Gesamtsumme“ zählt die Nettobeträge aller angezeigten Rechnungen zusammen (brutto klein darunter), Gutschriften und Stornorechnungen ziehen ab; das (i) daneben erklärt das. Bei den Kundenrechnungen ist sie dieselbe Zahl wie der Umsatz in der [Erfolgsanalyse](erfolgsanalyse.md) für denselben Zeitraum. Unter „Offen“ steht, wie viel davon netto noch offen ist. Fehlt bei einer älteren Rechnung der Nettobetrag, steht der Bruttobetrag mit dem Zusatz „brutto“ da und die Kachel meldet „1 Rechnung ohne Nettobetrag fehlt darin“.
+
+Mehrere Rechnungen anhaken und mit „Gesamt-PDF“ in eine Datei packen. Entwürfe stehen hier nicht. Anlegen und stornieren geht nur im Projekt.
 
 ### E-Rechnung vom Lieferanten: Lesefassung und Original-XML
 

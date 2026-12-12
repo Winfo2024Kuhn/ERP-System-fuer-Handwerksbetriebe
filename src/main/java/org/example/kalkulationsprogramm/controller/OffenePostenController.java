@@ -31,6 +31,7 @@ import org.example.kalkulationsprogramm.service.FrontendUserProfileService;
 import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
+import org.example.kalkulationsprogramm.util.Rechnungsnummern;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -325,10 +326,11 @@ public class OffenePostenController {
             return ResponseEntity.badRequest().body(Map.of("error", "Projekt nicht gefunden"));
         }
 
-        // Duplikat-Prüfung
-        if (projektDokumentRepository.existsByDokumentid(rechnungsnummer)) {
+        // Duplikat-Prüfung, auch mit/ohne Typ-Kürzel: "2025/03/00012" ist dieselbe Rechnung wie
+        // "RE-2025/03/00012" (Issue #503 – sonst zählt sie doppelt).
+        if (projektDokumentRepository.existsRechnungsnummer(Rechnungsnummern.schreibweisen(rechnungsnummer))) {
             return ResponseEntity.status(409).body(Map.of("error",
-                    "Rechnungsnummer '" + rechnungsnummer + "' existiert bereits"));
+                    "Rechnungsnummer '" + rechnungsnummer + "' ist schon erfasst (auch mit oder ohne „RE-“)."));
         }
 
         try {

@@ -62,6 +62,8 @@ Die Nummernvergabe erfolgt über die Entity `AusgangsGeschaeftsDokumentCounter` 
 
 **Wichtig:** Es gibt **einen gemeinsamen Zähler pro Monat für alle Dokumenttypen**. Die laufende Nummer ist deshalb über Angebote, Auftragsbestätigungen und Rechnungen hinweg fortlaufend – Rechnungsnummern allein sind innerhalb eines Monats nicht lückenlos aufeinanderfolgend.
 
+Das Präfix je Typ (AG, NA, AB, RE, TR, AR, SR, GU, ST) steht an genau einer Stelle: `AusgangsGeschaeftsDokumentTyp.praefix()`. Weil der Zähler gemeinsam ist, ist „2025/03/00012“ ohne Präfix dasselbe Dokument wie „RE-2025/03/00012“. `util.Rechnungsnummern` vergleicht deshalb mit und ohne Präfix und verhindert neue Doppel im Offene-Posten-Center (Nacherfassen, Buchen, ZUGFeRD-Upload; Issue #503). Bekäme jeder Typ einen eigenen Zähler, müsste dieser Vergleich mit geändert werden. Ältere Doppel bleiben stehen; Migration V464 hat ihnen den Bezahlt-Haken des bezahlten Zwillings im selben Projekt gegeben.
+
 **Ablauf der Nummernvergabe in `generiereNummer()`:**
 1. Aktuellen Monat als Key bestimmen (`YearMonth.now()`)
 2. Counter-Datensatz mit **pessimistischem Lock** laden (`findByMonatKeyForUpdate`)
@@ -420,7 +422,7 @@ Request-Felder im Objekt `abrechnungsverlauf` von `POST /api/dokument-generator/
 
 Menü: Finanzen & Controlling → Buchhaltung → **„Rechnungen“** (`/rechnungsuebersicht`, Seite „RECHNUNGSÜBERSICHT – Alle Eingangs- und Ausgangsrechnungen nach Monat“).
 
-Als **Ausgangsrechnungen** erscheinen nur Rechnungen, Teil-, Abschlags- und Schlussrechnungen, Gutschriften und Stornorechnungen, die **gebucht, versendet oder storniert** sind – Entwürfe nicht. **Eingangsrechnungen** zeigen die Lieferantenrechnungen, die der angemeldete Benutzer laut Abteilungsrechten sehen darf.
+Als **Ausgangsrechnungen** erscheinen nur Rechnungen, Teil-, Abschlags- und Schlussrechnungen, Gutschriften und Stornorechnungen, die **gebucht, versendet oder storniert** sind – Entwürfe nicht. Diese Regel steht einmal in `service/rechnung/GestellteRechnungen`; die Erfolgsanalyse rechnet ihren Umsatz (netto) aus genau derselben Menge. Jede Zeile nennt netto und brutto mit dem gespeicherten Vorzeichen (Gutschrift und Storno einer Rechnung negativ); die Schlussrechnung steht nur mit dem Rest nach Abzug der übrigen Rechnungen. **Eingangsrechnungen** zeigen die Lieferantenrechnungen, die der angemeldete Benutzer laut Abteilungsrechten sehen darf.
 
 Einen eigenen Upload hat diese Seite nicht: Eingangsrechnungen kommen per E-Mail, über Lieferanten → Dokumente oder über „Belege & Kasse“. Bei einer XML-E-Rechnung zeigt die Zeile das PDF (PDF des Lieferanten oder die erzeugte Lesefassung) und bietet die Original-XML zum Herunterladen an.
 
@@ -428,7 +430,7 @@ Einen eigenen Upload hat diese Seite nicht: Eingangsrechnungen kommen per E-Mail
 
 | Endpoint | Beschreibung |
 |---|---|
-| `GET /api/rechnungsuebersicht/ausgang` | Ausgangsrechnungen (Parameter `year`, `month`, `search`) |
+| `GET /api/rechnungsuebersicht/ausgang` | Ausgangsrechnungen (Parameter `year`, `month`, `search`); je Zeile `nettoBetrag` und `bruttoBetrag` |
 | `GET /api/rechnungsuebersicht/eingang` | Eingangsrechnungen (Parameter `year`, `month`, `search`). Jede Zeile nennt `originalXmlUrl` (Download der Original-XML einer E-Rechnung, sonst `null`) und `lesefassung` (`true`: `pdfUrl` zeigt die aus der XML erzeugte Lesefassung) |
 | `POST /api/rechnungsuebersicht/merge-pdf` | Sammel-PDF aus ausgewählten Rechnungen erstellen. Nimmt nur echte PDFs auf; Eingangsrechnungen ohne PDF-Datei (Foto, Datei fehlt) bleiben draußen; eine XML-E-Rechnung geht mit ihrer Lesefassung ins Sammel-PDF, ihre IDs stehen im Antwort-Header `X-Nicht-Enthalten` |
 
@@ -436,7 +438,7 @@ Einen eigenen Upload hat diese Seite nicht: Eingangsrechnungen kommen per E-Mail
 
 - **Jahr:** Filterung nach Rechnungsjahr
 - **Monat:** „Alle Monate“ oder Januar–Dezember
-- **Suche:** Ausgang: Dokumentnummer, Dokumentart, Datum, Betrag, Auftragsnummer, Kunde
+- **Suche:** Ausgang: Dokumentnummer, Dokumentart, Datum, Betrag (netto und brutto), Auftragsnummer, Kunde
 
 ### 11.4 Sammel-PDF-Export
 

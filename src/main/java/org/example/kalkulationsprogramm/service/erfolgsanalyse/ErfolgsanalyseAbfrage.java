@@ -9,7 +9,6 @@ import org.example.kalkulationsprogramm.dto.Projekt.UmsatzStatistikDto;
 import org.example.kalkulationsprogramm.dto.erfolgsanalyse.BwaAbgleichDto;
 import org.example.kalkulationsprogramm.repository.BwaUploadRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
-import org.example.kalkulationsprogramm.service.DateiSpeicherService;
 import org.example.kalkulationsprogramm.service.festekosten.FesteKostenJeMonat;
 import org.example.kalkulationsprogramm.service.finanzen.FinanzenSichtbarkeitService;
 import org.example.kalkulationsprogramm.service.lohn.LohnZugriff;
@@ -24,23 +23,23 @@ import org.springframework.stereotype.Service;
  *   <li>Feste Kosten je Monat (Jahr und Vorjahr), offene Kundenrechnungen und der BWA-Abgleich nur mit
  *       Finanzen-Recht ({@link FinanzenSichtbarkeitService}), sonst {@code null}.</li>
  * </ul>
- * Umsatz, Einkauf und Löhne rechnet weiterhin {@link DateiSpeicherService}; die neuen Werte kommen hier
- * dazu, damit der Bestandsdienst nicht weiter wächst. Nichts wird gespeichert.
+ * Umsatz (netto, gestellte Rechnungen), Einkauf, Löhne, Kategorien, Orte und Top-Kunden rechnet
+ * {@link ErfolgsanalyseStatistik}; hier kommen die Rechte und die Finanzen-Werte dazu. Nichts wird gespeichert.
  */
 @Service
 public class ErfolgsanalyseAbfrage {
 
-    private final DateiSpeicherService dateiSpeicherService;
+    private final ErfolgsanalyseStatistik statistik;
     private final LohnZugriff lohnZugriff;
     private final FinanzenSichtbarkeitService finanzen;
     private final FesteKostenJeMonat festeKosten;
     private final ProjektDokumentRepository dokumente;
     private final BwaUploadRepository bwas;
 
-    public ErfolgsanalyseAbfrage(DateiSpeicherService dateiSpeicherService, LohnZugriff lohnZugriff,
+    public ErfolgsanalyseAbfrage(ErfolgsanalyseStatistik statistik, LohnZugriff lohnZugriff,
             FinanzenSichtbarkeitService finanzen, FesteKostenJeMonat festeKosten, ProjektDokumentRepository dokumente,
             BwaUploadRepository bwas) {
-        this.dateiSpeicherService = dateiSpeicherService;
+        this.statistik = statistik;
         this.lohnZugriff = lohnZugriff;
         this.finanzen = finanzen;
         this.festeKosten = festeKosten;
@@ -49,13 +48,12 @@ public class ErfolgsanalyseAbfrage {
     }
 
     /**
-     * Bewusst ohne eigene Transaktion: {@code holeUmsatzStatistiken} lief schon vorher ohne und lädt
-     * viele Bestandsdaten – eine lesende Klammer darum könnte dort versteckte Schreibzugriffe brechen.
-     * Die neuen Abfragen laufen je in ihrer eigenen lesenden Transaktion.
+     * Ohne eigene Transaktion: {@link ErfolgsanalyseStatistik#berechne} und die Finanzen-Abfragen laufen je
+     * in ihrer eigenen lesenden Transaktion.
      */
     public UmsatzStatistikDto statistiken(int jahr, Integer monat, Authentication authentication) {
         boolean mitLohn = authentication != null && lohnZugriff.darfLohnSehen(authentication);
-        UmsatzStatistikDto dto = dateiSpeicherService.holeUmsatzStatistiken(jahr, monat, mitLohn);
+        UmsatzStatistikDto dto = statistik.berechne(jahr, monat, mitLohn);
         if (dto == null || authentication == null || !finanzen.darfFinanzenSehen(authentication)) {
             return dto;
         }

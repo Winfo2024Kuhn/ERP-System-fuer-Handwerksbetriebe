@@ -86,3 +86,41 @@ it('kennzeichnet im Eingang E-Rechnungen und bietet die Original-XML an, alte Ze
     expect(screen.getByRole('button', { name: 'Original-XML zu Rechnung ER-22 herunterladen' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Original-XML/ })).toHaveLength(2);
 });
+
+it('zeigt Kundenrechnungen netto groß, brutto klein und rechnet die Gesamtsumme netto', async () => {
+    const rechnungen = [
+        { id: 51, dokumentid: 'RE-2025/03/00012', geschaeftsdokumentart: 'Rechnung', rechnungsdatum: '2025-03-12', nettoBetrag: 1000, bruttoBetrag: 1190, bezahlt: false, projektKunde: 'Max Mustermann' },
+        { id: 52, dokumentid: 'GU-2025/03/00001', geschaeftsdokumentart: 'Gutschrift', rechnungsdatum: '2025-03-20', nettoBetrag: -100, bruttoBetrag: -119, bezahlt: true, projektKunde: 'Max Mustermann' },
+    ];
+    vi.stubGlobal('fetch', vi.fn(async (url) => ({ ok: true, json: async () => String(url).includes('/ausgang') ? rechnungen : [] })));
+    render(<ToastProvider><RechnungsuebersichtEditor /></ToastProvider>);
+    const zeile = (await screen.findByText('RE-2025/03/00012')).closest('tr')!;
+    expect(zeile.textContent?.replace(/\s/g, ' ')).toContain('1.000,00 €1.190,00 € brutto');
+    expect(screen.getByRole('columnheader', { name: 'Betrag (netto)' })).toBeInTheDocument();
+    const gesamt = screen.getByRole('group', { name: 'Gesamtsumme' });
+    expect(gesamt.textContent?.replace(/\s/g, ' ')).toContain('900,00 €1.071,00 € brutto');
+    expect(screen.getByRole('button', { name: 'Mehr zu: Gesamtsumme' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Offen' }).textContent?.replace(/\s/g, ' ')).toContain('1.000,00 € netto');
+});
+
+it('zeigt Lieferantenrechnungen in einer Spalte „Betrag (netto)“ mit brutto darunter', async () => {
+    const eingang = [
+        { id: 61, dokumentNummer: 'ER-61', lieferantName: 'Musterlieferant GmbH', betragNetto: 200, betragBrutto: 238, bezahlt: false },
+        { id: 62, dokumentNummer: 'GS-62', lieferantName: 'Musterlieferant GmbH', betragNetto: -100, betragBrutto: -119, bezahlt: false },
+    ];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, json: async () => url.includes('/eingang') ? eingang : [] })));
+    render(<ToastProvider><RechnungsuebersichtEditor /></ToastProvider>);
+    fireEvent.click(screen.getByRole('button', { name: /Eingangsrechnungen/ }));
+    const zeile = (await screen.findByText('GS-62')).closest('tr')!;
+    expect(zeile.textContent?.replace(/\s/g, ' ')).toContain('-100,00 €-119,00 € brutto');
+    expect(screen.getByRole('columnheader', { name: 'Betrag (netto)' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Brutto' })).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Gesamtsumme' }).textContent?.replace(/\s/g, ' ')).toContain('100,00 €119,00 € brutto');
+});
+
+it('meldet einen Ladefehler per Toast statt still zu bleiben', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) })));
+    render(<ToastProvider><RechnungsuebersichtEditor /></ToastProvider>);
+    expect(await screen.findByText('Die Rechnungen konnten nicht geladen werden. Bitte „Aktualisieren“ klicken.')).toBeInTheDocument();
+});

@@ -55,7 +55,7 @@ async function stubbeSeite(page: Page) {
             return json(route, {
                 kategorien: [],
                 monatsUmsaetze: Array.from({ length: 12 }, (_, i) => ({
-                    monat: i + 1, diesesJahr: i < 11 ? 11_900 : 0, letztesJahr: 8_000,
+                    monat: i + 1, diesesJahr: i < 11 ? 10_000 : 0, letztesJahr: 8_000,
                     lieferantenkosten: i < 11 ? 2_000 : 0, lieferantenkostenVorjahr: 500,
                     lohnkosten: i < 11 ? 3_000 : 0, lohnkostenVorjahr: 3_000,
                     festeKosten: jeMonat(), festeKostenVorjahr: 0,

@@ -97,6 +97,7 @@ public class Projekt {
     @OneToMany(mappedBy = "projekt", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ProjektProduktkategorie> projektProduktkategorien = new ArrayList<>();
 
+    @BatchSize(size = 30)
     @OneToMany(mappedBy = "projekt", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Materialkosten> materialkosten = new ArrayList<>();
 
@@ -105,6 +106,7 @@ public class Projekt {
 
     // --- Beziehungen zu den Zwischentabellen ---
 
+    @BatchSize(size = 30)
     @OneToMany(mappedBy = "projekt", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Zeitbuchung> zeitbuchungen = new ArrayList<>();
 

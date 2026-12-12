@@ -5,7 +5,8 @@ import { designPruefung } from './hilfen/design';
 import { inhalt } from './hilfen/seite';
 
 /**
- * Erfolgsanalyse rechnet nur mit echtem Geld: Einnahmen − Eingangsrechnungen − gezahlte Löhne − feste Kosten.
+ * Erfolgsanalyse rechnet nur mit echtem Geld: Umsatz netto (vom Server, gestellte Rechnungen) − Eingangsrechnungen
+ * − gezahlte Löhne − feste Kosten.
  * Die Uhr steht auf November 2026, damit die Monate bis heute fest sind.
  * Kein Backend, alle /api-Aufrufe gestubbt, nur Dummy-Daten.
  */
@@ -17,10 +18,10 @@ interface Monat {
 interface Fehlend { mitarbeiterId: number; mitarbeiterName: string; jahr: number; monat: number }
 
 const ADMIN_MONATE: Monat[] = [
-    { monat: 1, diesesJahr: 11_900, lieferantenkosten: 2_000, lohnkosten: 3_000 },
-    { monat: 2, diesesJahr: 11_900, lieferantenkosten: 1_000, lohnkosten: 3_000 },
-    { monat: 3, diesesJahr: 23_800, lieferantenkosten: 6_000, lohnkosten: 4_000 },
-    { monat: 4, diesesJahr: 5_950, lieferantenkosten: 1_000, lohnkosten: 0 },
+    { monat: 1, diesesJahr: 10_000, lieferantenkosten: 2_000, lohnkosten: 3_000 },
+    { monat: 2, diesesJahr: 10_000, lieferantenkosten: 1_000, lohnkosten: 3_000 },
+    { monat: 3, diesesJahr: 20_000, lieferantenkosten: 6_000, lohnkosten: 4_000 },
+    { monat: 4, diesesJahr: 5_000, lieferantenkosten: 1_000, lohnkosten: 0 },
     { monat: 5, diesesJahr: 0, lieferantenkosten: 0, lohnkosten: 0 },
 ];
 
@@ -93,8 +94,8 @@ async function stubbeErfolgsanalyse(page: Page, start: Stand) {
                 konversion: { jahr: 2026, anfragenGesamt: 0, anfragenZuProjekt: 0, conversionRate: 0 },
                 ortHeatmap: [],
                 topKunden: [
-                    { kundenId: 1, kundenName: 'Max Mustermann', umsatzBrutto: 23_800, umsatzNetto: 20_000, projektAnzahl: 2, ergebnisNachkalkulation: -1_250 },
-                    { kundenId: 2, kundenName: 'Erika Musterfrau', umsatzBrutto: 11_900, umsatzNetto: 10_000, projektAnzahl: 1, ergebnisNachkalkulation: 2_400 },
+                    { kundenId: 1, kundenName: 'Max Mustermann', umsatzNetto: 20_000, projektAnzahl: 2, ergebnisNachkalkulation: -1_250 },
+                    { kundenId: 2, kundenName: 'Erika Musterfrau', umsatzNetto: 10_000, projektAnzahl: 1, ergebnisNachkalkulation: 2_400 },
                 ],
                 fehlendeLohnabrechnungen: stand.fehlend,
                 keineLohnabrechnungenImJahr: stand.keineImJahr ?? (stand.fehlend === null ? null : false),
@@ -118,14 +119,17 @@ test('Erfolgsanalyse als Admin: Gewinn aus echtem Geld, Hinweis auf fehlende Loh
     await page.goto('/analyse');
 
     await expect(karte(page, 'Gewinn')).toHaveText(/25\.000,00\s€/);
-    await expect(karte(page, 'Brutto')).toHaveText(/53\.550,00\s€/);
-    await expect(karte(page, 'Netto')).toHaveText(/45\.000,00\s€/);
+    // Der Server liefert netto: kein Zurückrechnen, keine Brutto- oder MwSt-Kachel mehr.
+    await expect(karte(page, 'Umsatz (netto)')).toHaveText(/45\.000,00\s€.*Gestellte Kundenrechnungen/);
+    await expect(karte(page, 'Brutto')).toHaveCount(0);
+    await expect(karte(page, 'MwSt')).toHaveCount(0);
     await expect(karte(page, 'Einkauf')).toHaveText(/10\.000,00\s€.*Bezahlte Eingangsrechnungen/);
     await expect(karte(page, 'Löhne')).toHaveText(/10\.000,00\s€/);
     await expect(karte(page, 'Ausgaben')).toHaveText(/20\.000,00\s€/);
     const stand = inhalt(page).getByRole('region', { name: 'So stehen Sie gerade' });
+    await expect(stand.getByRole('row', { name: /Umsatz/ })).toContainText(/gestellte Rechnungen, netto/);
     await expect(stand.getByRole('row', { name: /Bleibt übrig/ })).toContainText(/25\.000,00\s€/);
-    await expect(stand).toContainText(/Kommt noch rein: 5\.950,00\s€ aus 2 offenen Kundenrechnungen/);
+    await expect(stand).toContainText(/Kommt noch rein: 5\.950,00\s€ brutto aus 2 offenen Kundenrechnungen/);
     await expect(lohnHinweis(page)).toContainText('Es fehlen 3 Lohnabrechnungen. Der Gewinn ist dadurch zu hoch.');
     await expect(lohnHinweis(page).getByRole('listitem')).toHaveText([
         /April 2026 · Max Mustermann/, /Mai 2026 · Max Mustermann/, /Mai 2026 · Erika Mustermann/,
@@ -135,6 +139,8 @@ test('Erfolgsanalyse als Admin: Gewinn aus echtem Geld, Hinweis auf fehlende Loh
     const spalte = inhalt(page).getByRole('columnheader', { name: /Ergebnis laut Nachkalkulation/ });
     await expect(spalte).toBeVisible();
     await expect(inhalt(page).getByRole('columnheader', { name: /^Gewinn/ })).toHaveCount(0);
+    await expect(inhalt(page).getByRole('columnheader', { name: /Umsatz \(netto\)/ })).toHaveAttribute('aria-sort', 'descending');
+    await expect(inhalt(page).getByRole('columnheader', { name: /Brutto/ })).toHaveCount(0);
     await expect(inhalt(page).getByRole('row', { name: /Max Mustermann/ })).toContainText('-1.250,00 €');
 
     await designPruefung(page, info, 'erfolgsanalyse-admin', {
@@ -155,6 +161,13 @@ test('Erfolgsanalyse als Admin: Gewinn aus echtem Geld, Hinweis auf fehlende Loh
     await page.keyboard.press('Escape');
 
     await inhalt(page).getByRole('heading', { name: 'Entwicklung: Umsatz & Gewinn' }).scrollIntoViewIfNeeded();
+    await inhalt(page).getByRole('button', { name: 'Mehr zu: Wie wird der Umsatz gezählt?' }).click();
+    const umsatzInfo = page.getByRole('dialog', { name: 'Wie wird der Umsatz gezählt?' });
+    await expect(umsatzInfo).toContainText('auch wenn sie noch nicht bezahlt ist');
+    await expect(umsatzInfo).toContainText('dieselbe wie in der Rechnungsübersicht (netto)');
+    await expect(umsatzInfo).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: info.outputPath('umsatz-info-offen.png') });
+    await page.keyboard.press('Escape');
     await page.screenshot({ path: info.outputPath('verlauf.png') });
 });
 

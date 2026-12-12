@@ -6,9 +6,13 @@
 export interface MonatsumsatzDto {
     /** 1–12 */
     monat: number;
-    /** Brutto-Umsatz des Vorjahres in diesem Monat (bezahlte Kundenrechnungen). */
+    /** Umsatz netto des Vorjahres in diesem Monat (wie `diesesJahr`). */
     letztesJahr: number;
-    /** Brutto-Umsatz in diesem Monat (bezahlte Kundenrechnungen). */
+    /**
+     * Umsatz netto in diesem Monat: alle gebuchten oder verschickten Kundenrechnungen nach Rechnungsdatum,
+     * auch wenn noch nicht bezahlt. Gutschriften ziehen ab; eine Stornorechnung zieht den Betrag im Monat
+     * ihres Datums (Stornotag) wieder ab.
+     */
     diesesJahr: number;
     /** Eingangsrechnungen netto. */
     lieferantenkosten: number;
@@ -53,14 +57,12 @@ export interface TopKundeDto {
     kundenId?: number | null;
     kundenName: string;
     kundennummer?: string;
-    /** Rechnungssumme inkl. Umsatzsteuer, nur aus fertigen Projekten. */
-    umsatzBrutto: number;
-    /** Rechnungssumme ohne Umsatzsteuer, nur aus fertigen Projekten. */
+    /** Rechnungssumme ohne Umsatzsteuer aus Rechnungen fertiger Projekte und Rechnungen ohne Projekt. */
     umsatzNetto: number;
     projektAnzahl: number;
     /** Umsatz − gebuchte Stunden × Stundensatz − Projektmaterial (wie die Nachkalkulation). */
     ergebnisNachkalkulation: number;
 }
 
-export type KundenSortFeld = 'kundenName' | 'umsatzBrutto' | 'umsatzNetto' | 'projektAnzahl' | 'ergebnisNachkalkulation';
+export type KundenSortFeld = 'kundenName' | 'umsatzNetto' | 'projektAnzahl' | 'ergebnisNachkalkulation';
 export type SortRichtung = 'asc' | 'desc';

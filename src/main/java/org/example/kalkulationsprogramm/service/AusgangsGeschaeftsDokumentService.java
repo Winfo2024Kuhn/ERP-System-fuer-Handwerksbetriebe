@@ -58,6 +58,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 import org.example.kalkulationsprogramm.service.stornoneuauflage.ErsatzBezuege;
+import org.example.kalkulationsprogramm.util.Rechnungsnummern;
 import org.springframework.transaction.annotation.Transactional;
 
 import tools.jackson.databind.JsonNode;
@@ -1200,8 +1201,10 @@ public class AusgangsGeschaeftsDokumentService {
             return;
         }
 
-        // Prüfen ob bereits ein Eintrag mit dieser Dokumentnummer existiert
-        if (projektDokumentRepository.existsByDokumentid(dokument.getDokumentNummer())) {
+        // Prüfen ob bereits ein Eintrag mit dieser Nummer existiert – auch ohne Typ-Kürzel, etwa von Hand
+        // nacherfasst oder aus einer hochgeladenen E-Rechnung (Issue #503).
+        if (projektDokumentRepository.existsRechnungsnummer(
+                Rechnungsnummern.schreibweisen(dokument.getDokumentNummer()))) {
             log.info("Offener-Posten-Eintrag für {} existiert bereits, überspringe.",
                     dokument.getDokumentNummer());
             return;
@@ -2100,32 +2103,7 @@ public class AusgangsGeschaeftsDokumentService {
         counterRepository.save(counter);
 
         // Nummer formatieren: {PREFIX}-YYYY/MM/NNNNN
-        return String.format("%s-%s/%05d", praefixFuer(typ), monatKey, counter.getZaehler());
-    }
-
-    /**
-     * Liefert das Nummernkreis-Präfix für den Dokumenttyp.
-     * AG = Angebot, AB = Auftragsbestätigung, RE = Rechnung, TR = Teilrechnung,
-     * AR = Abschlagsrechnung, SR = Schlussrechnung, GU = Gutschrift, ST = Storno.
-     */
-    private String praefixFuer(AusgangsGeschaeftsDokumentTyp typ) {
-        return switch (typ) {
-            case ANGEBOT -> "AG";
-            case NACHTRAGSANGEBOT -> "NA";
-            case AUFTRAGSBESTAETIGUNG -> "AB";
-            case RECHNUNG -> "RE";
-            case TEILRECHNUNG -> "TR";
-            case ABSCHLAGSRECHNUNG -> "AR";
-            case SCHLUSSRECHNUNG -> "SR";
-            case GUTSCHRIFT -> "GU";
-            case STORNO -> "ST";
-            // Mahn-Typen werden nie hier persistiert (sie sind virtuelle DTO-Werte
-            // und kommen aus ProjektGeschaeftsdokument), benoetigen aber einen
-            // case-Eintrag damit der exhaustive switch kompiliert.
-            case ZAHLUNGSERINNERUNG, ERSTE_MAHNUNG, ZWEITE_MAHNUNG ->
-                    throw new IllegalStateException(
-                            "Mahn-Typen werden nicht im AusgangsGeschaeftsDokument-Nummernkreis vergeben: " + typ);
-        };
+        return String.format("%s-%s/%05d", typ.praefix(), monatKey, counter.getZaehler());
     }
 
     /**

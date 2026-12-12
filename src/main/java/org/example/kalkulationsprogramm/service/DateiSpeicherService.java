@@ -22,18 +22,10 @@ import org.example.kalkulationsprogramm.domain.DokumentGruppe;
 import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.domain.Mahnstufe;
-import org.example.kalkulationsprogramm.domain.Materialkosten;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
-import org.example.kalkulationsprogramm.domain.Produktkategorie;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.domain.ProjektDokument;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
-import org.example.kalkulationsprogramm.domain.ProjektProduktkategorie;
-import org.example.kalkulationsprogramm.domain.Zeitbuchung;
-import org.example.kalkulationsprogramm.dto.Projekt.ConversionRateDto;
-import org.example.kalkulationsprogramm.dto.Projekt.KategorieUmsatzVergleichDto;
-import org.example.kalkulationsprogramm.dto.Projekt.OrtHeatmapDto;
-import org.example.kalkulationsprogramm.dto.Projekt.UmsatzStatistikDto;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
 import org.example.kalkulationsprogramm.exception.ForbiddenException;
 import org.example.kalkulationsprogramm.exception.NotFoundException;
@@ -44,7 +36,7 @@ import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.ProduktkategorieRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
-import org.example.kalkulationsprogramm.service.erfolgsanalyse.ErfolgsanalyseMonate;
+import org.example.kalkulationsprogramm.util.Rechnungsnummern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -80,8 +72,6 @@ public class DateiSpeicherService {
     private final SystemSettingsService systemSettingsService;
     /** Leitet Auftragspreis und Bezahlt-Status aus den Dokumenten ab. */
     private final AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
-    /** Monatswerte der Erfolgsanalyse (Umsatz, Eingangsrechnungen, Löhne). */
-    private final ErfolgsanalyseMonate erfolgsanalyseMonate;
     /** Cache der Datei-Ordner-Auflösung; invalidiert sich, wenn der Einstellungs-String wechselt. */
     private volatile String zuletztAufgeloesterDateiOrdner;
     private volatile Path dateiOrdnerCache;
@@ -113,10 +103,8 @@ public class DateiSpeicherService {
             ZugferdExtractorService zugferdExtractorService,
             ProduktkategorieMapper produktkategorieMapper,
             SystemSettingsService systemSettingsService,
-            AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService,
-            ErfolgsanalyseMonate erfolgsanalyseMonate) {
+            AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService) {
         this.ausgangsGeschaeftsDokumentService = ausgangsGeschaeftsDokumentService;
-        this.erfolgsanalyseMonate = erfolgsanalyseMonate;
         this.dokumentRepository = projektDokumentRepository;
         this.projektRepository = projektRepository;
         this.anfrageDokumentRepository = anfrageDokumentRepository;
@@ -227,7 +215,11 @@ public class DateiSpeicherService {
         if (istPdf) {
             try {
                 var zugferdDaten = this.zugferdExtractorService.extract(zielPfad.toString(), originalDateiname);
-                boolean istAusgangsrechnung = isAusgangsrechnungInvoiceId(zugferdDaten.getRechnungsnummer());
+                // Ist die Rechnung (z. B. als "RE-…") schon erfasst, bleibt die Datei ein normales Dokument –
+                // sonst entstünde ein zweiter offener Posten und die Rechnung zählte doppelt (Issue #503).
+                boolean istAusgangsrechnung = isAusgangsrechnungInvoiceId(zugferdDaten.getRechnungsnummer())
+                        && !dokumentRepository.existsRechnungsnummer(
+                                Rechnungsnummern.schreibweisen(zugferdDaten.getRechnungsnummer()));
                 if (istAusgangsrechnung) {
                     var geschaeftsdokument = new ProjektGeschaeftsdokument();
                     String dokumentart = normalizeGeschaeftsdokumentart(zugferdDaten.getGeschaeftsdokumentart());
@@ -449,8 +441,8 @@ public class DateiSpeicherService {
             throw new IllegalArgumentException("Rechnungsnummer muss angegeben werden.");
         }
 
-        // Duplikat-Prüfung: dokumentid muss eindeutig sein
-        if (dokumentRepository.existsByDokumentid(rechnungsnummer)) {
+        // Duplikat-Prüfung: dokumentid muss eindeutig sein, auch mit/ohne Typ-Kürzel (Issue #503)
+        if (dokumentRepository.existsRechnungsnummer(Rechnungsnummern.schreibweisen(rechnungsnummer))) {
             throw new IllegalArgumentException("Ein Dokument mit der Rechnungsnummer '" +
                     rechnungsnummer + "' existiert bereits.");
         }
@@ -704,460 +696,6 @@ public class DateiSpeicherService {
 
     public double berechneProjektKosten(Projekt projekt) {
         return berechneProjektArbeitskosten(projekt) + berechneProjektMaterialkosten(projekt);
-    }
-
-    /**
-     * Zahlen der Erfolgsanalyse. Die Monatswerte (Umsatz, Eingangsrechnungen, Löhne) liefert
-     * {@link ErfolgsanalyseMonate}; Top-Kunden und Kategorien rechnen wie die Nachkalkulation.
-     *
-     * @param mitLohn Aufrufer darf Lohn sehen (Admin oder Geschäftsführung) – nur dann kommen Lohnkosten
-     *                und fehlende Lohnabrechnungen mit
-     */
-    public UmsatzStatistikDto holeUmsatzStatistiken(int jahr, Integer monat, boolean mitLohn) {
-        var startDiesesJahr = java.time.LocalDate.of(jahr, 1, 1);
-        var endDiesesJahr = java.time.LocalDate.of(jahr, 12, 31);
-        var startLetztesJahr = startDiesesJahr.minusYears(1);
-        var endLetztesJahr = endDiesesJahr.minusYears(1);
-
-        List<ProjektGeschaeftsdokument> docsDiesesJahr = dokumentRepository
-                .findGeschaeftsdokumenteByRechnungsdatumBetween(startDiesesJahr, endDiesesJahr).stream()
-                .filter(ProjektGeschaeftsdokument::isBezahlt)
-                .toList();
-        List<ProjektGeschaeftsdokument> docsLetztesJahr = dokumentRepository
-                .findGeschaeftsdokumenteByRechnungsdatumBetween(startLetztesJahr, endLetztesJahr).stream()
-                .filter(ProjektGeschaeftsdokument::isBezahlt)
-                .toList();
-
-        List<ProjektGeschaeftsdokument> docsDiesesJahrKategorie = docsDiesesJahr;
-        List<ProjektGeschaeftsdokument> docsLetztesJahrKategorie = docsLetztesJahr;
-        if (monat != null) {
-            docsDiesesJahrKategorie = docsDiesesJahr.stream()
-                    .filter(d -> d.getRechnungsdatum() != null && d.getRechnungsdatum().getMonthValue() == monat)
-                    .toList();
-            docsLetztesJahrKategorie = docsLetztesJahr.stream()
-                    .filter(d -> d.getRechnungsdatum() != null && d.getRechnungsdatum().getMonthValue() == monat)
-                    .toList();
-        }
-
-        java.util.Map<Long, Projekt> projDieses = docsDiesesJahrKategorie.stream()
-                .map(ProjektGeschaeftsdokument::getProjekt)
-                .filter(java.util.Objects::nonNull)
-                .collect(java.util.stream.Collectors.toMap(Projekt::getId, p -> p, (a, b) -> a));
-        java.util.Map<Long, Projekt> projLetztes = docsLetztesJahrKategorie.stream()
-                .map(ProjektGeschaeftsdokument::getProjekt)
-                .filter(java.util.Objects::nonNull)
-                .collect(java.util.stream.Collectors.toMap(Projekt::getId, p -> p, (a, b) -> a));
-
-        java.util.Map<String, Produktkategorie> kategorieEinheiten = new java.util.HashMap<>();
-        java.util.Map<String, Long> katDieses = projDieses.values().stream()
-                .filter(p -> p.getProjektProduktkategorien() != null && !p.getProjektProduktkategorien().isEmpty())
-                .flatMap(p -> p.getProjektProduktkategorien().stream()
-                        .map(ppk -> {
-                            Produktkategorie k = ppk.getProduktkategorie();
-                            while (k.getUebergeordneteKategorie() != null) {
-                                k = k.getUebergeordneteKategorie();
-                            }
-                            kategorieEinheiten.putIfAbsent(k.getBezeichnung(), k);
-                            return k.getBezeichnung();
-                        })
-                        .distinct())
-                .collect(java.util.stream.Collectors.groupingBy(k -> k, java.util.stream.Collectors.counting()));
-        java.util.Map<String, Long> katLetztes = projLetztes.values().stream()
-                .filter(p -> p.getProjektProduktkategorien() != null && !p.getProjektProduktkategorien().isEmpty())
-                .flatMap(p -> p.getProjektProduktkategorien().stream()
-                        .map(ppk -> {
-                            Produktkategorie k = ppk.getProduktkategorie();
-                            while (k.getUebergeordneteKategorie() != null) {
-                                k = k.getUebergeordneteKategorie();
-                            }
-                            kategorieEinheiten.putIfAbsent(k.getBezeichnung(), k);
-                            return k.getBezeichnung();
-                        })
-                        .distinct())
-                .collect(java.util.stream.Collectors.groupingBy(k -> k, java.util.stream.Collectors.counting()));
-
-        java.util.Set<String> alleKategorien = new java.util.TreeSet<>();
-        alleKategorien.addAll(katDieses.keySet());
-        alleKategorien.addAll(katLetztes.keySet());
-
-        java.util.List<KategorieUmsatzVergleichDto> katResult = alleKategorien.stream().map(name -> {
-            KategorieUmsatzVergleichDto dto = new KategorieUmsatzVergleichDto();
-            dto.setKategorie(name);
-            dto.setLetztesJahr(katLetztes.getOrDefault(name, 0L));
-            dto.setDiesesJahr(katDieses.getOrDefault(name, 0L));
-            Produktkategorie kat = kategorieEinheiten.get(name);
-            if (kat != null && kat.getVerrechnungseinheit() != null) {
-                dto.setVerrechnungseinheit(kat.getVerrechnungseinheit().getAnzeigename());
-            }
-            return dto;
-        }).toList();
-
-        UmsatzStatistikDto statistikDto = new UmsatzStatistikDto();
-        statistikDto.setKategorien(katResult);
-        erfolgsanalyseMonate.fuelle(statistikDto, jahr, monat, docsDiesesJahr, docsLetztesJahr, mitLohn);
-        statistikDto.setKonversion(berechneKonversion(jahr));
-        statistikDto.setOrtHeatmap(berechneOrtHeatmap(docsDiesesJahr, monat));
-        statistikDto.setKategoriePerformance(berechneKategoriePerformance(docsDiesesJahr, docsLetztesJahr, monat));
-        statistikDto.setTopKunden(berechneTopKunden(docsDiesesJahr, monat));
-        return statistikDto;
-    }
-
-    private ConversionRateDto berechneKonversion(int jahr) {
-        ConversionRateDto dto = new ConversionRateDto();
-        dto.setJahr(jahr);
-        java.time.LocalDate start = java.time.LocalDate.of(jahr, 1, 1);
-        java.time.LocalDate ende = java.time.LocalDate.of(jahr, 12, 31);
-        java.util.List<Anfrage> anfragen = anfrageRepository.findByAnlegedatumBetween(start, ende);
-        java.util.List<Projekt> projekte = projektRepository.findByAnlegedatumBetween(start, ende);
-        long offeneAnfragen = anfragen != null ? anfragen.size() : 0L;
-        long projekteCount = projekte != null ? projekte.size() : 0L;
-        long gesamt = projekteCount + offeneAnfragen;
-        dto.setAnfragenGesamt(gesamt);
-        dto.setAnfragenZuProjekt(projekteCount);
-        dto.setConversionRate(gesamt > 0 ? (projekteCount * 100d) / gesamt : 0d);
-        return dto;
-    }
-
-    private java.util.List<OrtHeatmapDto> berechneOrtHeatmap(java.util.List<ProjektGeschaeftsdokument> docs,
-            Integer monat) {
-        if (docs == null || docs.isEmpty()) {
-            return java.util.Collections.emptyList();
-        }
-        java.util.List<ProjektGeschaeftsdokument> basis = docs;
-        if (monat != null) {
-            final int zielMonat = monat;
-            basis = docs.stream()
-                    .filter(d -> d.getRechnungsdatum() != null && d.getRechnungsdatum().getMonthValue() == zielMonat)
-                    .toList();
-        }
-        if (basis.isEmpty()) {
-            return java.util.Collections.emptyList();
-        }
-        java.util.Map<String, HeatmapAggregation> aggregiert = new java.util.LinkedHashMap<>();
-        for (ProjektGeschaeftsdokument doc : basis) {
-            Projekt projekt = doc.getProjekt();
-            if (projekt == null) {
-                continue;
-            }
-            Kunde kunde = projekt.getKundenId();
-            String ort = kunde != null ? kunde.getOrt() : null;
-            String plz = kunde != null ? kunde.getPlz() : null;
-            if (ort == null || ort.isBlank()) {
-                ort = "Unbekannter Ort";
-            } else {
-                ort = ort.trim();
-            }
-            plz = plz != null ? plz.trim() : "";
-            String key = (plz + "|" + ort).toLowerCase(java.util.Locale.ROOT);
-            HeatmapAggregation aggregation = aggregiert.get(key);
-            if (aggregation == null) {
-                aggregation = new HeatmapAggregation(plz, ort);
-                aggregiert.put(key, aggregation);
-            }
-            Long projektId = projekt.getId();
-            if (projektId != null) {
-                if (aggregation.projektIds.add(projektId)) {
-                    aggregation.projekte++;
-                }
-            } else {
-                aggregation.projekte++;
-            }
-            if (doc.getBruttoBetrag() != null) {
-                aggregation.umsatz += doc.getBruttoBetrag().doubleValue();
-            }
-        }
-        long gesamt = aggregiert.values().stream().mapToLong(h -> h.projekte).sum();
-        return aggregiert.values().stream()
-                .sorted(java.util.Comparator.comparingLong((HeatmapAggregation h) -> h.projekte).reversed())
-                .map(h -> {
-                    OrtHeatmapDto dto = new OrtHeatmapDto();
-                    dto.setPlz(h.plz);
-                    dto.setOrt(h.ort);
-                    dto.setProjekte(h.projekte);
-                    dto.setUmsatz(h.umsatz);
-                    dto.setAnteil(gesamt > 0 ? (double) h.projekte / (double) gesamt : 0d);
-                    return dto;
-                })
-                .toList();
-    }
-
-    private static class HeatmapAggregation {
-        private final String plz;
-        private final String ort;
-        private final java.util.Set<Long> projektIds = new java.util.HashSet<>();
-        private long projekte;
-        private double umsatz;
-
-        private HeatmapAggregation(String plz, String ort) {
-            this.plz = plz;
-            this.ort = ort;
-        }
-    }
-
-    private java.util.List<org.example.kalkulationsprogramm.dto.Projekt.KategoriePerformanceDto> berechneKategoriePerformance(
-            java.util.List<ProjektGeschaeftsdokument> docsDiesesJahr,
-            java.util.List<ProjektGeschaeftsdokument> docsLetztesJahr,
-            Integer monat) {
-        if ((docsDiesesJahr == null || docsDiesesJahr.isEmpty())
-                && (docsLetztesJahr == null || docsLetztesJahr.isEmpty())) {
-            return java.util.Collections.emptyList();
-        }
-
-        java.util.List<ProjektGeschaeftsdokument> basisDiesesJahr = docsDiesesJahr;
-        java.util.List<ProjektGeschaeftsdokument> basisLetztesJahr = docsLetztesJahr;
-
-        if (monat != null) {
-            final int zielMonat = monat;
-            if (basisDiesesJahr != null) {
-                basisDiesesJahr = basisDiesesJahr.stream()
-                        .filter(d -> d.getRechnungsdatum() != null
-                                && d.getRechnungsdatum().getMonthValue() == zielMonat)
-                        .toList();
-            }
-            if (basisLetztesJahr != null) {
-                basisLetztesJahr = basisLetztesJahr.stream()
-                        .filter(d -> d.getRechnungsdatum() != null
-                                && d.getRechnungsdatum().getMonthValue() == zielMonat)
-                        .toList();
-            }
-        }
-
-        java.util.Map<String, CategoryAggregation> aggDiesesJahr = aggregiereKategoriePerformance(basisDiesesJahr);
-        java.util.Map<String, CategoryAggregation> aggLetztesJahr = aggregiereKategoriePerformance(basisLetztesJahr);
-
-        java.util.Set<String> alleKategorien = new java.util.TreeSet<>();
-        alleKategorien.addAll(aggDiesesJahr.keySet());
-        alleKategorien.addAll(aggLetztesJahr.keySet());
-
-        return alleKategorien.stream()
-                .map(name -> {
-                    CategoryAggregation dieses = aggDiesesJahr.getOrDefault(name, new CategoryAggregation(name));
-                    CategoryAggregation letztes = aggLetztesJahr.getOrDefault(name, new CategoryAggregation(name));
-
-                    org.example.kalkulationsprogramm.dto.Projekt.KategoriePerformanceDto dto = new org.example.kalkulationsprogramm.dto.Projekt.KategoriePerformanceDto();
-                    dto.setKategorieName(name);
-                    dto.setUmsatz(dieses.umsatz);
-                    dto.setGewinn(dieses.gewinn);
-                    dto.setStueckzahl(dieses.stueckzahl);
-                    dto.setUmsatzVorjahr(letztes.umsatz);
-                    dto.setGewinnVorjahr(letztes.gewinn);
-                    dto.setStueckzahlVorjahr(letztes.stueckzahl);
-                    return dto;
-                })
-                .toList();
-    }
-
-    private java.util.Map<String, CategoryAggregation> aggregiereKategoriePerformance(
-            java.util.List<ProjektGeschaeftsdokument> docs) {
-        java.util.Map<String, CategoryAggregation> aggregated = new java.util.LinkedHashMap<>();
-        if (docs == null || docs.isEmpty()) {
-            return aggregated;
-        }
-
-        for (ProjektGeschaeftsdokument doc : docs) {
-            Projekt projekt = doc.getProjekt();
-            if (projekt == null) {
-                continue;
-            }
-
-            String categoryName = getTopLevelCategoryName(projekt);
-            if (categoryName == null || categoryName.isBlank()) {
-                categoryName = "Ohne Kategorie";
-            }
-
-            CategoryAggregation aggregation = aggregated.get(categoryName);
-            if (aggregation == null) {
-                aggregation = new CategoryAggregation(categoryName);
-                aggregated.put(categoryName, aggregation);
-            }
-
-            if (doc.getBruttoBetrag() != null) {
-                aggregation.umsatz += doc.getBruttoBetrag().doubleValue();
-            }
-
-            Long projektId = projekt.getId();
-            if (projektId != null && aggregation.processedProjects.add(projektId)) {
-                aggregation.stueckzahl++;
-                aggregation.gewinn += berechneProjektGewinn(projekt);
-            } else if (projektId == null) {
-                aggregation.stueckzahl++;
-                aggregation.gewinn += berechneProjektGewinn(projekt);
-            }
-        }
-
-        return aggregated;
-    }
-
-    private double berechneProjektGewinn(Projekt projekt) {
-        double brutto = 0.0;
-        if (projekt.getBruttoPreis() != null) {
-            brutto = projekt.getBruttoPreis().doubleValue();
-        }
-        double netto = brutto / 1.19;
-
-        double arbeitskosten = 0.0;
-        if (projekt.getZeitbuchungen() != null) {
-            for (Zeitbuchung zeit : projekt.getZeitbuchungen()) {
-                if (zeit.getAnzahlInStunden() != null && zeit.getArbeitsgangStundensatz() != null
-                        && zeit.getArbeitsgangStundensatz().getSatz() != null) {
-                    arbeitskosten += zeit.getAnzahlInStunden().doubleValue()
-                            * zeit.getArbeitsgangStundensatz().getSatz().doubleValue();
-                }
-            }
-        }
-
-        double materialkosten = 0.0;
-        if (projekt.getMaterialkosten() != null) {
-            for (Materialkosten material : projekt.getMaterialkosten()) {
-                if (material.getBetrag() != null) {
-                    materialkosten += material.getBetrag().doubleValue();
-                }
-            }
-        }
-
-        return netto - arbeitskosten - materialkosten;
-    }
-
-    private String getTopLevelCategoryName(Projekt projekt) {
-        if (projekt.getProjektProduktkategorien() == null || projekt.getProjektProduktkategorien().isEmpty()) {
-            return null;
-        }
-
-        // Get the first category (projects typically have one main category)
-        ProjektProduktkategorie projektKategorie = projekt.getProjektProduktkategorien().get(0);
-        if (projektKategorie == null) {
-            return null;
-        }
-
-        Produktkategorie produktkategorie = projektKategorie.getProduktkategorie();
-        if (produktkategorie == null) {
-            return null;
-        }
-
-        // Traverse up to find the top-level category (where uebergeordneteKategorie is
-        // null)
-        Produktkategorie current = produktkategorie;
-        while (current.getUebergeordneteKategorie() != null) {
-            current = current.getUebergeordneteKategorie();
-        }
-
-        return current.getBezeichnung();
-    }
-
-    private static class CategoryAggregation {
-        private final String kategorieName;
-        private double umsatz;
-        private double gewinn;
-        private final java.util.Set<Long> processedProjects = new java.util.HashSet<>();
-        private long stueckzahl;
-
-        private CategoryAggregation(String kategorieName) {
-            this.kategorieName = kategorieName;
-        }
-    }
-
-    private java.util.List<org.example.kalkulationsprogramm.dto.Projekt.TopKundeDto> berechneTopKunden(
-            java.util.List<ProjektGeschaeftsdokument> docs,
-            Integer monat) {
-        if (docs == null || docs.isEmpty()) {
-            return java.util.Collections.emptyList();
-        }
-
-        java.util.List<ProjektGeschaeftsdokument> basis = docs;
-        if (monat != null) {
-            final int zielMonat = monat;
-            basis = docs.stream()
-                    .filter(d -> d.getRechnungsdatum() != null && d.getRechnungsdatum().getMonthValue() == zielMonat)
-                    .toList();
-        }
-
-        if (basis.isEmpty()) {
-            return java.util.Collections.emptyList();
-        }
-
-        // Aggregate data per customer
-        java.util.Map<Long, CustomerAggregation> kundenMap = new java.util.LinkedHashMap<>();
-
-        for (ProjektGeschaeftsdokument doc : basis) {
-            Projekt projekt = doc.getProjekt();
-            if (projekt == null) {
-                continue;
-            }
-
-            // Nur fertige Arbeit zählt: Laufende Projekte verzerren den Vergleich,
-            // weil ihre Rechnungen noch unvollständig sind.
-            if (!projekt.isAbgeschlossen()) {
-                continue;
-            }
-
-            Kunde kunde = projekt.getKundenId();
-            if (kunde == null) {
-                continue;
-            }
-
-            Long kundenId = kunde.getId();
-            CustomerAggregation aggregation = kundenMap.get(kundenId);
-            if (aggregation == null) {
-                aggregation = new CustomerAggregation(kundenId, kunde.getName());
-                kundenMap.put(kundenId, aggregation);
-            }
-
-            // Add revenue
-            if (doc.getBruttoBetrag() != null) {
-                aggregation.umsatzBrutto += doc.getBruttoBetrag().doubleValue();
-            }
-
-            // Track unique projects and calculate profit
-            Long projektId = projekt.getId();
-            if (projektId != null && aggregation.projektIds.add(projektId)) {
-                aggregation.projektAnzahl++;
-                aggregation.ergebnisNachkalkulation += berechneProjektGewinn(projekt);
-            }
-        }
-
-        // Return top 10 customers by revenue
-        return kundenMap.values().stream()
-                .sorted(java.util.Comparator.comparingDouble((CustomerAggregation c) -> c.umsatzBrutto).reversed())
-                .limit(10)
-                .map(c -> {
-                    org.example.kalkulationsprogramm.dto.Projekt.TopKundeDto dto = new org.example.kalkulationsprogramm.dto.Projekt.TopKundeDto();
-                    dto.setKundenId(c.kundenId);
-                    dto.setKundenName(c.kundenName);
-                    dto.setUmsatzBrutto(c.umsatzBrutto);
-                    dto.setUmsatzNetto(rechneBruttoZuNetto(c.umsatzBrutto));
-                    dto.setProjektAnzahl(c.projektAnzahl);
-                    dto.setErgebnisNachkalkulation(c.ergebnisNachkalkulation);
-                    return dto;
-                })
-                .toList();
-    }
-
-    /**
-     * Rechnet einen Bruttobetrag auf netto zurück. Zu den Rechnungen ist kein
-     * Nettobetrag gespeichert, deshalb wird mit dem Regelsatz gerechnet – demselben,
-     * mit dem {@code DokumentGeneratorController} die Rechnungen erzeugt.
-     */
-    private static double rechneBruttoZuNetto(double brutto) {
-        return java.math.BigDecimal.valueOf(brutto)
-                .divide(REGEL_STEUERSATZ_FAKTOR, 2, java.math.RoundingMode.HALF_UP)
-                .doubleValue();
-    }
-
-    /** Brutto = Netto × 1,19 (19 % Umsatzsteuer). */
-    private static final java.math.BigDecimal REGEL_STEUERSATZ_FAKTOR = new java.math.BigDecimal("1.19");
-
-    private static class CustomerAggregation {
-        private final Long kundenId;
-        private final String kundenName;
-        private double umsatzBrutto;
-        private long projektAnzahl;
-        private double ergebnisNachkalkulation;
-        private final java.util.Set<Long> projektIds = new java.util.HashSet<>();
-
-        private CustomerAggregation(Long kundenId, String kundenName) {
-            this.kundenId = kundenId;
-            this.kundenName = kundenName;
-        }
     }
 
     public ProjektDokument holeDokument(Long dokumentID) {

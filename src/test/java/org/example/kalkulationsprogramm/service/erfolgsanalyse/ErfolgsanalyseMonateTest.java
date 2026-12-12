@@ -14,7 +14,6 @@ import java.util.List;
 
 import org.example.kalkulationsprogramm.domain.Beschaeftigungsart;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
-import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.dto.Projekt.FehlendeLohnabrechnungDto;
 import org.example.kalkulationsprogramm.dto.Projekt.MonatsumsatzDto;
 import org.example.kalkulationsprogramm.dto.Projekt.UmsatzStatistikDto;
@@ -46,15 +45,15 @@ class ErfolgsanalyseMonateTest {
                 ohneNebenkosten(), null));
     }
 
-    private UmsatzStatistikDto fuelle(int jahr, Integer monat, List<ProjektGeschaeftsdokument> rechnungen,
-            List<ProjektGeschaeftsdokument> vorjahr, boolean mitLohn) {
+    private UmsatzStatistikDto fuelle(int jahr, Integer monat, List<UmsatzRechnung> rechnungen,
+            List<UmsatzRechnung> vorjahr, boolean mitLohn) {
         UmsatzStatistikDto statistik = new UmsatzStatistikDto();
         erfolgsanalyse.fuelle(statistik, jahr, monat, rechnungen, vorjahr, mitLohn);
         return statistik;
     }
 
-    private List<MonatsumsatzDto> monate(int jahr, Integer monat, List<ProjektGeschaeftsdokument> rechnungen,
-            List<ProjektGeschaeftsdokument> vorjahr, boolean mitLohn) {
+    private List<MonatsumsatzDto> monate(int jahr, Integer monat, List<UmsatzRechnung> rechnungen,
+            List<UmsatzRechnung> vorjahr, boolean mitLohn) {
         return fuelle(jahr, monat, rechnungen, vorjahr, mitLohn).getMonatsUmsaetze();
     }
 
@@ -62,12 +61,13 @@ class ErfolgsanalyseMonateTest {
         return new LohnnebenkostenSaetze(SvSaetze.leer(), BgSatzHerkunft.keiner());
     }
 
-    private static ProjektGeschaeftsdokument ausgangsrechnung(int jahr, int monat, String brutto) {
-        ProjektGeschaeftsdokument doc = new ProjektGeschaeftsdokument();
-        doc.setBezahlt(true);
-        doc.setRechnungsdatum(LocalDate.of(jahr, monat, 10));
-        doc.setBruttoBetrag(new BigDecimal(brutto));
-        return doc;
+    private static UmsatzRechnung ausgangsrechnung(int jahr, int monat, String netto) {
+        return ausgangsrechnung(jahr, monat, netto, null);
+    }
+
+    private static UmsatzRechnung ausgangsrechnung(int jahr, int monat, String netto,
+            org.example.kalkulationsprogramm.domain.Projekt projekt) {
+        return new UmsatzRechnung(LocalDate.of(jahr, monat, 10), new BigDecimal(netto).doubleValue(), projekt, null);
     }
 
     private static LieferantGeschaeftsdokument eingangsrechnung(int jahr, int monat, String netto, boolean bezahlt) {
@@ -99,15 +99,24 @@ class ErfolgsanalyseMonateTest {
     }
 
     @Test
-    void umsatzJeMonatAusBezahltenRechnungenBeiderJahre() {
+    void umsatzJeMonatNettoAusGestelltenRechnungenBeiderJahre() {
         List<MonatsumsatzDto> ergebnis = monate(2026, null,
-                List.of(ausgangsrechnung(2026, 3, "11900.00"), ausgangsrechnung(2026, 3, "11900.00")),
-                List.of(ausgangsrechnung(2025, 3, "5950.00")), true);
+                List.of(ausgangsrechnung(2026, 3, "10000.00"), ausgangsrechnung(2026, 3, "10000.00")),
+                List.of(ausgangsrechnung(2025, 3, "5000.00")), true);
 
         MonatsumsatzDto maerz = ergebnis.get(2);
-        assertThat(maerz.getDiesesJahr()).isEqualTo(23800.00, offset(0.001));
-        assertThat(maerz.getLetztesJahr()).isEqualTo(5950.00, offset(0.001));
+        assertThat(maerz.getDiesesJahr()).isEqualTo(20000.00, offset(0.001));
+        assertThat(maerz.getLetztesJahr()).isEqualTo(5000.00, offset(0.001));
         assertThat(ergebnis.get(3).getDiesesJahr()).isZero();
+    }
+
+    @Test
+    void gutschriftUndStornoMindernDenUmsatzIhresMonats() {
+        List<MonatsumsatzDto> ergebnis = monate(2026, null, List.of(ausgangsrechnung(2026, 3, "1000.00"),
+                ausgangsrechnung(2026, 3, "-200.00"), ausgangsrechnung(2026, 4, "-1000.00")), List.of(), true);
+
+        assertThat(ergebnis.get(2).getDiesesJahr()).isEqualTo(800.00, offset(0.001));
+        assertThat(ergebnis.get(3).getDiesesJahr()).isEqualTo(-1000.00, offset(0.001));
     }
 
     @Test
@@ -145,8 +154,7 @@ class ErfolgsanalyseMonateTest {
         LieferantGeschaeftsdokument zugeordnet = eingangsrechnung(2026, 3, "2000.00", true);
         zugeordnet.setDokument(dokument);
         eingangsrechnungenImJahr(2026, zugeordnet);
-        ProjektGeschaeftsdokument ausgang = ausgangsrechnung(2026, 3, "11900.00");
-        ausgang.setProjekt(projekt);
+        UmsatzRechnung ausgang = ausgangsrechnung(2026, 3, "10000.00", projekt);
 
         MonatsumsatzDto maerz = monate(2026, null, List.of(ausgang), List.of(), true).get(2);
 

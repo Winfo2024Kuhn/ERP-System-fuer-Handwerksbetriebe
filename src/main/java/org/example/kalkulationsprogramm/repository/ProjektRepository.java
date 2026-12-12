@@ -139,7 +139,7 @@ public interface ProjektRepository extends JpaRepository<Projekt, Long>, JpaSpec
         @Query("SELECT p.id FROM Projekt p WHERE p.bruttoPreis IS NULL OR p.bruttoPreis = 0")
         List<Long> findIdsOhneBruttoPreis();
 
-        List<Projekt> findByAnlegedatumBetween(LocalDate start, LocalDate ende);
+        long countByAnlegedatumBetween(LocalDate start, LocalDate ende);
 
         /** Alle Jahre, in denen Projekte angelegt wurden – für den Jahresfilter der Projektsuche. */
         @Query("""

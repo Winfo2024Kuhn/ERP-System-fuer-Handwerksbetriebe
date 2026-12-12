@@ -460,7 +460,8 @@ class OffenePostenControllerTest {
             gespeichert.setId(77L);
 
             given(projektRepository.findById(5L)).willReturn(Optional.of(projekt));
-            given(projektDokumentRepository.existsByDokumentid("RE-2026-100")).willReturn(false);
+            given(projektDokumentRepository.existsRechnungsnummer(
+                    org.example.kalkulationsprogramm.util.Rechnungsnummern.schreibweisen("RE-2026-100"))).willReturn(false);
             given(dateiSpeicherService.speichereDatei(any(), any(), any())).willReturn(gespeichert);
             given(projektDokumentRepository.save(any())).willReturn(gespeichert);
 
@@ -542,7 +543,8 @@ class OffenePostenControllerTest {
             projekt.setId(5L);
 
             given(projektRepository.findById(5L)).willReturn(Optional.of(projekt));
-            given(projektDokumentRepository.existsByDokumentid("RE-2026-100")).willReturn(true);
+            given(projektDokumentRepository.existsRechnungsnummer(
+                    org.example.kalkulationsprogramm.util.Rechnungsnummern.schreibweisen("RE-2026-100"))).willReturn(true);
 
             mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                             .multipart("/api/offene-posten/ausgang/import")
@@ -553,6 +555,29 @@ class OffenePostenControllerTest {
                     .andExpect(status().isConflict());
 
             org.mockito.Mockito.verifyNoInteractions(ausgangsGeschaeftsDokumentService);
+        }
+
+        @Test
+        @DisplayName("Nummer ohne RE- wird abgelehnt, wenn sie mit RE- schon erfasst ist (Issue #503)")
+        void lehntNummerOhneKuerzelAbWennSieMitKuerzelSchonErfasstIst() throws Exception {
+            org.example.kalkulationsprogramm.domain.Projekt projekt =
+                    new org.example.kalkulationsprogramm.domain.Projekt();
+            projekt.setId(5L);
+            given(projektRepository.findById(5L)).willReturn(Optional.of(projekt));
+            given(projektDokumentRepository.existsRechnungsnummer(
+                    org.example.kalkulationsprogramm.util.Rechnungsnummern.schreibweisen("RE-2025/03/00012")))
+                    .willReturn(true);
+
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .multipart("/api/offene-posten/ausgang/import")
+                            .file(pdf())
+                            .param("projektId", "5")
+                            .param("rechnungsnummer", "2025/03/00012")
+                            .param("betragBrutto", "1190.00"))
+                    .andExpect(status().isConflict());
+
+            org.mockito.Mockito.verify(dateiSpeicherService, org.mockito.Mockito.never())
+                    .speichereDatei(any(), any(), any());
         }
     }
 }

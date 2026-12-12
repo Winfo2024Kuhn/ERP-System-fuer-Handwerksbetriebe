@@ -3,8 +3,8 @@ import { stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import { BEISPIEL_DOKUMENT } from './hilfen/dokument-editor';
 
 const rechnungen = [
-    { id: 41, dokumentid: 'RE-2026/09/00001', geschaeftsdokumentart: 'Rechnung', rechnungsdatum: '2026-09-10', bruttoBetrag: 119, bezahlt: false, storniert: true, storno: false, projektKunde: 'Max Mustermann', editorUrl: '/dokument-editor?dokumentId=41&dokumentTyp=RECHNUNG' },
-    { id: 42, dokumentid: 'ST-2026/09/00001', geschaeftsdokumentart: 'Stornorechnung', rechnungsdatum: '2026-09-13', bruttoBetrag: -119, bezahlt: false, storniert: false, storno: true, projektKunde: 'Max Mustermann', editorUrl: '/dokument-editor?dokumentId=42&dokumentTyp=STORNO' },
+    { id: 41, dokumentid: 'RE-2026/09/00001', geschaeftsdokumentart: 'Rechnung', rechnungsdatum: '2026-09-10', nettoBetrag: 100, bruttoBetrag: 119, bezahlt: false, storniert: true, storno: false, projektKunde: 'Max Mustermann', editorUrl: '/dokument-editor?dokumentId=41&dokumentTyp=RECHNUNG' },
+    { id: 42, dokumentid: 'ST-2026/09/00001', geschaeftsdokumentart: 'Stornorechnung', rechnungsdatum: '2026-09-13', nettoBetrag: -100, bruttoBetrag: -119, bezahlt: false, storniert: false, storno: true, projektKunde: 'Max Mustermann', editorUrl: '/dokument-editor?dokumentId=42&dokumentTyp=STORNO' },
 ];
 
 test('zeigt Stornos, verrechnet die Monatssumme und exportiert die Ausgangsdokument-IDs', async ({ page }) => {
@@ -36,10 +36,10 @@ test('zeigt Stornos, verrechnet die Monatssumme und exportiert die Ausgangsdokum
     await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/rechnungsuebersicht');
     const storno = page.getByRole('row').filter({ hasText: 'ST-2026/09/00001' });
-    await expect(storno).toContainText('-119,00 €');
+    await expect(storno).toContainText(/-100,00\s€-119,00\s€ brutto/);
     await expect(storno).toContainText('Storno');
     await expect(page.getByRole('row').filter({ hasText: 'RE-2026/09/00001' })).toContainText('Storniert');
-    await expect(page.getByText('Gesamtsumme', { exact: true }).locator('..')).toContainText('0,00 €');
+    await expect(page.getByRole('group', { name: 'Gesamtsumme' })).toContainText(/0,00\s€0,00\s€ brutto/);
     await expect(page.getByRole('link', { name: 'ST-2026/09/00001 im Dokumenteditor öffnen' })).toHaveAttribute('href', '/dokument-editor?dokumentId=42&dokumentTyp=STORNO');
     const popupPromise = page.waitForEvent('popup');
     await page.getByRole('link', { name: 'ST-2026/09/00001 im Dokumenteditor öffnen' }).click();

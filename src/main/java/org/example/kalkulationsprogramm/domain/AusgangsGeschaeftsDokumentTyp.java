@@ -29,5 +29,34 @@ public enum AusgangsGeschaeftsDokumentTyp {
     STORNO,
     ZAHLUNGSERINNERUNG,
     ERSTE_MAHNUNG,
-    ZWEITE_MAHNUNG
+    ZWEITE_MAHNUNG;
+
+    /** Mahn-Typen sind virtuell und bekommen keine Nummer aus dem Nummernkreis. */
+    public boolean hatNummernkreis() {
+        return this != ZAHLUNGSERINNERUNG && this != ERSTE_MAHNUNG && this != ZWEITE_MAHNUNG;
+    }
+
+    /**
+     * Nummernkreis-Präfix vor „JJJJ/MM/NNNNN“: AG = Angebot, NA = Nachtragsangebot, AB = Auftragsbestätigung,
+     * RE = Rechnung, TR = Teilrechnung, AR = Abschlagsrechnung, SR = Schlussrechnung, GU = Gutschrift,
+     * ST = Storno. Die einzige Stelle dafür – Nummernvergabe ({@code AusgangsGeschaeftsDokumentService})
+     * und Nummernvergleich ({@code util.Rechnungsnummern}) lesen hier.
+     *
+     * @throws IllegalStateException für die virtuellen Mahn-Typen
+     */
+    public String praefix() {
+        return switch (this) {
+            case ANGEBOT -> "AG";
+            case NACHTRAGSANGEBOT -> "NA";
+            case AUFTRAGSBESTAETIGUNG -> "AB";
+            case RECHNUNG -> "RE";
+            case TEILRECHNUNG -> "TR";
+            case ABSCHLAGSRECHNUNG -> "AR";
+            case SCHLUSSRECHNUNG -> "SR";
+            case GUTSCHRIFT -> "GU";
+            case STORNO -> "ST";
+            case ZAHLUNGSERINNERUNG, ERSTE_MAHNUNG, ZWEITE_MAHNUNG -> throw new IllegalStateException(
+                    "Mahn-Typen werden nicht im AusgangsGeschaeftsDokument-Nummernkreis vergeben: " + this);
+        };
+    }
 }

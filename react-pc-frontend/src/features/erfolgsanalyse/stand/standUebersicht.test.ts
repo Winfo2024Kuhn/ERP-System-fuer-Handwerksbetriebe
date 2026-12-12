@@ -10,8 +10,8 @@ function monatMit(monat: number, werte: Partial<MonatsumsatzDto> = {}): Monatsum
 }
 
 const JAHR = [
-    monatMit(10, { diesesJahr: 11_900, lieferantenkosten: 2_000, lohnkosten: 3_000, festeKosten: 1_000 }),
-    monatMit(11, { diesesJahr: 23_800, lieferantenkosten: 4_000, lohnkosten: 3_000, festeKosten: 1_000 }),
+    monatMit(10, { diesesJahr: 10_000, lieferantenkosten: 2_000, lohnkosten: 3_000, festeKosten: 1_000 }),
+    monatMit(11, { diesesJahr: 20_000, lieferantenkosten: 4_000, lohnkosten: 3_000, festeKosten: 1_000 }),
     monatMit(12, { diesesJahr: 0, festeKosten: 1_000 }),
 ];
 
@@ -43,7 +43,7 @@ describe('standUebersicht', () => {
     });
 
     it('zeigt ohne Lohnrecht weder Löhne noch was übrig bleibt', () => {
-        const stand = standUebersicht([monatMit(1, { diesesJahr: 1_190, lohnkosten: null })], { jahr: 2026, monat: 1, heute: new Date(2026, 0, 5) });
+        const stand = standUebersicht([monatMit(1, { diesesJahr: 1_000, lohnkosten: null })], { jahr: 2026, monat: 1, heute: new Date(2026, 0, 5) });
 
         expect(stand.monat.loehne).toBeNull();
         expect(stand.monat.gewinn).toBeNull();

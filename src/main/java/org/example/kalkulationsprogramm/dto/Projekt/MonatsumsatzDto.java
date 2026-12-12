@@ -12,9 +12,9 @@ import lombok.Setter;
 @Setter
 public class MonatsumsatzDto {
     private int monat;
-    /** Umsatz brutto (bezahlte Ausgangsrechnungen nach Rechnungsdatum) im Vorjahr. */
+    /** Umsatz netto (alle gestellten Rechnungen nach Rechnungsdatum, Gutschrift/Storno mindern) im Vorjahr. */
     private double letztesJahr;
-    /** Umsatz brutto (bezahlte Ausgangsrechnungen nach Rechnungsdatum). */
+    /** Umsatz netto (alle gestellten Rechnungen nach Rechnungsdatum, Gutschrift/Storno mindern). */
     private double diesesJahr;
     /** Bezahlte Eingangsrechnungen und Gutschriften netto, mit Skonto der gezahlte Betrag. */
     private double lieferantenkosten;

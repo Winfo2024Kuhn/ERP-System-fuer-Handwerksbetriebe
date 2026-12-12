@@ -18,14 +18,23 @@ function monatMit(monat: number, werte: Partial<MonatsumsatzDto> = {}): Monatsum
 }
 
 describe('berechneErfolg', () => {
-    it('rechnet Gewinn = Netto − Eingangsrechnungen − gezahlte Löhne (ohne feste Kosten)', () => {
-        const maerz = monatMit(3, { diesesJahr: 23_800, lieferantenkosten: 6_000, lohnkosten: 4_000 });
+    it('übernimmt den Umsatz netto vom Server, ohne pauschal 19 % herauszurechnen', () => {
+        const erfolg = berechneErfolg([
+            monatMit(3, { diesesJahr: 1_000 }),
+            monatMit(4, { diesesJahr: -100 }),
+        ], null);
+
+        expect(erfolg.netto).toBe(900);
+        expect(erfolg).not.toHaveProperty('brutto');
+        expect(erfolg).not.toHaveProperty('mwst');
+    });
+
+    it('rechnet Gewinn = Umsatz netto − Eingangsrechnungen − gezahlte Löhne (ohne feste Kosten)', () => {
+        const maerz = monatMit(3, { diesesJahr: 20_000, lieferantenkosten: 6_000, lohnkosten: 4_000 });
 
         const erfolg = berechneErfolg([maerz], null);
 
-        expect(erfolg.brutto).toBeCloseTo(23_800);
         expect(erfolg.netto).toBeCloseTo(20_000);
-        expect(erfolg.mwst).toBeCloseTo(3_800);
         expect(erfolg.einkauf).toBeCloseTo(6_000);
         expect(erfolg.loehne).toBeCloseTo(4_000);
         expect(erfolg.ausgaben).toBeCloseTo(10_000);
@@ -34,8 +43,8 @@ describe('berechneErfolg', () => {
 
     it('summiert übers ganze Jahr, wenn kein Monat gewählt ist', () => {
         const erfolg = berechneErfolg([
-            monatMit(1, { diesesJahr: 11_900, lieferantenkosten: 1_000, lohnkosten: 2_000 }),
-            monatMit(2, { diesesJahr: 11_900, lieferantenkosten: 500, lohnkosten: 2_500 }),
+            monatMit(1, { diesesJahr: 10_000, lieferantenkosten: 1_000, lohnkosten: 2_000 }),
+            monatMit(2, { diesesJahr: 10_000, lieferantenkosten: 500, lohnkosten: 2_500 }),
         ], null);
 
         expect(erfolg.netto).toBeCloseTo(20_000);
@@ -46,18 +55,18 @@ describe('berechneErfolg', () => {
 
     it('nimmt bei gewähltem Monat nur diesen Monat', () => {
         const erfolg = berechneErfolg([
-            monatMit(1, { diesesJahr: 11_900, lieferantenkosten: 1_000, lohnkosten: 2_000 }),
-            monatMit(2, { diesesJahr: 2_380, lieferantenkosten: 500, lohnkosten: 300 }),
+            monatMit(1, { diesesJahr: 10_000, lieferantenkosten: 1_000, lohnkosten: 2_000 }),
+            monatMit(2, { diesesJahr: 2_000, lieferantenkosten: 500, lohnkosten: 300 }),
         ], 2);
 
-        expect(erfolg.brutto).toBeCloseTo(2_380);
+        expect(erfolg.netto).toBeCloseTo(2_000);
         expect(erfolg.gewinn).toBeCloseTo(1_200);
     });
 
     it('zeigt ohne Lohnzahlen (kein Lohnrecht) weder Löhne noch Ausgaben noch Gewinn', () => {
         const erfolg = berechneErfolg([
-            monatMit(1, { diesesJahr: 11_900, lieferantenkosten: 1_000, lohnkosten: 2_000 }),
-            monatMit(2, { diesesJahr: 11_900, lieferantenkosten: 1_000, lohnkosten: null }),
+            monatMit(1, { diesesJahr: 10_000, lieferantenkosten: 1_000, lohnkosten: 2_000 }),
+            monatMit(2, { diesesJahr: 10_000, lieferantenkosten: 1_000, lohnkosten: null }),
         ], null);
 
         expect(erfolg.einkauf).toBeCloseTo(2_000);
@@ -69,7 +78,7 @@ describe('berechneErfolg', () => {
     it('liefert ohne Monate lauter Nullen', () => {
         const erfolg = berechneErfolg([], null);
         expect(erfolg).toEqual({
-            brutto: 0, netto: 0, mwst: 0, einkauf: 0, loehne: 0, festeKosten: 0, ausgaben: 0, gewinn: 0,
+            netto: 0, einkauf: 0, loehne: 0, festeKosten: 0, ausgaben: 0, gewinn: 0,
         });
     });
 });
@@ -77,7 +86,7 @@ describe('berechneErfolg', () => {
 describe('berechneErfolg mit festen Kosten', () => {
     it('zieht die festen Kosten vom Gewinn ab und zählt sie zu den Ausgaben', () => {
         const erfolg = berechneErfolg([
-            monatMit(3, { diesesJahr: 23_800, lieferantenkosten: 6_000, lohnkosten: 4_000, festeKosten: 1_500 }),
+            monatMit(3, { diesesJahr: 20_000, lieferantenkosten: 6_000, lohnkosten: 4_000, festeKosten: 1_500 }),
         ], null);
 
         expect(erfolg.festeKosten).toBeCloseTo(1_500);
@@ -87,7 +96,7 @@ describe('berechneErfolg mit festen Kosten', () => {
 
     it('rechnet ohne sichtbare feste Kosten (null) wie mit 0 und meldet sie als nicht sichtbar', () => {
         const erfolg = berechneErfolg([
-            monatMit(3, { diesesJahr: 23_800, lieferantenkosten: 6_000, lohnkosten: 4_000, festeKosten: null }),
+            monatMit(3, { diesesJahr: 20_000, lieferantenkosten: 6_000, lohnkosten: 4_000, festeKosten: null }),
         ], null);
 
         expect(erfolg.festeKosten).toBeNull();
@@ -97,8 +106,8 @@ describe('berechneErfolg mit festen Kosten', () => {
 
     it('zählt im Jahr nur die Monate bis zum letzten gezählten Monat', () => {
         const monate = [
-            monatMit(1, { diesesJahr: 11_900, festeKosten: 1_000 }),
-            monatMit(2, { diesesJahr: 11_900, festeKosten: 1_000 }),
+            monatMit(1, { diesesJahr: 10_000, festeKosten: 1_000 }),
+            monatMit(2, { diesesJahr: 10_000, festeKosten: 1_000 }),
             monatMit(3, { festeKosten: 1_000 }),
         ];
 
@@ -124,15 +133,15 @@ describe('letzterGezaehlterMonat', () => {
 describe('gewinnJeMonat', () => {
     it('zieht je Monat die festen Kosten ab und lässt Monate nach dem letzten gezählten leer', () => {
         expect(gewinnJeMonat([
-            monatMit(1, { diesesJahr: 11_900, lieferantenkosten: 1_000, lohnkosten: 2_000, festeKosten: 500 }),
+            monatMit(1, { diesesJahr: 10_000, lieferantenkosten: 1_000, lohnkosten: 2_000, festeKosten: 500 }),
             monatMit(2, { festeKosten: 500 }),
         ], 1)).toEqual([expect.closeTo(6_500), null]);
     });
 
     it('rechnet je Monat Netto − Eingangsrechnungen − Löhne, ohne Lohnzahl null', () => {
         expect(gewinnJeMonat([
-            monatMit(3, { diesesJahr: 23_800, lieferantenkosten: 6_000, lohnkosten: 4_000 }),
-            monatMit(4, { diesesJahr: 11_900, lieferantenkosten: 1_000, lohnkosten: null }),
+            monatMit(3, { diesesJahr: 20_000, lieferantenkosten: 6_000, lohnkosten: 4_000 }),
+            monatMit(4, { diesesJahr: 10_000, lieferantenkosten: 1_000, lohnkosten: null }),
         ])).toEqual([expect.closeTo(10_000), null]);
     });
 });

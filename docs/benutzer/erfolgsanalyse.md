@@ -1,12 +1,15 @@
 # Erfolgsanalyse
 
-Unter **Finanzen & Controlling → Erfolgsanalyse** steht, wie der Betrieb gerade dasteht. Gerechnet wird nur mit echtem Geld: bezahlte Kundenrechnungen (netto) minus bezahlte Eingangsrechnungen, gezahlte Löhne und feste Kosten. Stunden mal Stundensatz zählen hier nicht, das bleibt Sache der Nachkalkulation je Projekt.
+Unter **Finanzen & Controlling → Erfolgsanalyse** steht, wie der Betrieb gerade dasteht. Alle Beträge sind netto, ohne Umsatzsteuer. Gerechnet wird mit echtem Geld: Umsatz aus gestellten Kundenrechnungen (netto) minus bezahlte Eingangsrechnungen, gezahlte Löhne und feste Kosten. Stunden mal Stundensatz zählen hier nicht, das bleibt Sache der Nachkalkulation je Projekt.
 
 Oben „Geschäftsjahr“ und „Monat“ wählen und „Filtern“. Ohne Monat gilt das ganze Jahr. Im laufenden Jahr zählen nur die Monate bis heute, damit feste Kosten künftiger Monate den Gewinn nicht schon jetzt drücken.
 
 ## Kennzahlen
 
-Oben stehen Gewinn, Brutto, Netto und MwSt, darunter die Ausgaben einzeln (Einkauf, Löhne, Feste Kosten) und zusammen. Das „i“ an Gewinn, Löhnen und festen Kosten erklärt, woher die Zahl kommt.
+Oben stehen Gewinn, „Umsatz (netto)“ und Ausgaben, darunter die Ausgaben einzeln (Einkauf, Löhne, Feste Kosten). Das „i“ an Gewinn, Löhnen und festen Kosten erklärt, woher die Zahl kommt.
+
+- **Umsatz (netto):** alle Kundenrechnungen, die gebucht oder verschickt sind. Jede zählt mit ihrem Nettobetrag im Monat des Rechnungsdatums, auch wenn sie noch nicht bezahlt ist. Gutschriften ziehen ab. Wird eine Rechnung storniert, zieht die Stornorechnung den Betrag im Monat des Stornos wieder ab. Die Summe eines Monats ist dieselbe wie die „Gesamtsumme“ in der [Rechnungsübersicht](rechnungen.md#wo-sehe-ich-alle-rechnungen) für diesen Monat. Welche Rechnungen noch nicht bezahlt sind, steht unter „Offene Posten“. Das „i“ am Diagramm „Entwicklung: Umsatz & Gewinn“ erklärt das ebenfalls; die Linien dort zeigen den Umsatz netto.
+- **Top 10 Kunden:** zusammengerechnet aus Rechnungen fertiger Projekte und Rechnungen ohne Projekt. Spalte „Umsatz (netto)“, danach ist die Liste zuerst sortiert.
 
 - **Löhne** sieht nur, wer Löhne sehen darf (Admin, Geschäftsführer oder Abteilung mit „Darf Löhne & Lohnabrechnungen sehen“). Alle anderen sehen „Nur mit Recht auf Löhne sichtbar“; Gewinn und Ausgaben fehlen dann ebenfalls.
 - Fehlen Lohnabrechnungen, steht darunter eine Liste zum Nachtragen (siehe [Mitarbeiter & Lohn](mitarbeiter-lohn.md)).
@@ -32,9 +35,9 @@ Die festen Kosten zählen auch im [Stundensatz-Rechner](stundensatz-rechner.md):
 
 ## So stehen Sie gerade
 
-Die Karte unter den Kennzahlen zeigt wie ein Kontoauszug, was reinkam, was abging und was übrig bleibt: links der gewählte Monat (ohne Wahl der aktuelle), rechts das Jahr bis heute. Darunter:
+Die Karte unter den Kennzahlen zeigt wie ein Kontoauszug den Umsatz („gestellte Rechnungen, netto“), was abging und was übrig bleibt: links der gewählte Monat (ohne Wahl der aktuelle), rechts das Jahr bis heute. Darunter:
 
-- **Kommt noch rein:** Summe der offenen Kundenrechnungen, egal aus welchem Jahr.
+- **Kommt noch rein:** Summe der offenen Kundenrechnungen mit Umsatzsteuer („brutto“), egal aus welchem Jahr. Im Umsatz und im Gewinn sind sie schon enthalten; hier steht, wie viel Geld davon noch aufs Konto kommt.
 - **Zum Vergleich: Ihr Steuerberater:** das Ergebnis aus seiner neuesten Auswertung des Jahres und daneben, was das Programm für dieselben Monate rechnet (zum Beispiel „bis November“). Ohne Recht auf Löhne steht nur der Wert des Steuerberaters da.
 
 ## Wer sieht die Erfolgsanalyse?
