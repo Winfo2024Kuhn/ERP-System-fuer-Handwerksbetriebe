@@ -74,10 +74,10 @@ class RechnungsuebersichtEingangRepositoryTest {
         }
         var typen = java.util.Set.of(org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp.RECHNUNG,
                 org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp.STORNO);
-        assertThat(ausgangsRepository.findRechnungenFuerUebersicht(typen, LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 30)))
+        assertThat(ausgangsRepository.findGestellteRechnungen(typen, LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 30)))
                 .extracting(org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument::getDokumentNummer)
                 .containsExactly("TEST-1", "TEST-0");
-        assertThat(ausgangsRepository.findRechnungenFuerUebersicht(typen, null, null))
+        assertThat(ausgangsRepository.findGestellteRechnungen(typen, null, null))
                 .extracting(org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument::getDokumentNummer)
                 .containsExactly("TEST-1", "TEST-0", "TEST-4");
     }

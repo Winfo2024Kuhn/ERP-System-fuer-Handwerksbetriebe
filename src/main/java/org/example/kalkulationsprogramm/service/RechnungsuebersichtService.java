@@ -6,7 +6,6 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Comparator;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -17,26 +16,31 @@ import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.dto.Rechnungsuebersicht.AusgangsrechnungDto;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
+import org.example.kalkulationsprogramm.service.rechnung.GestellteRechnungen;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * Rechnungsübersicht (Finanzen &amp; Controlling → Rechnungen), Seite Ausgangsrechnungen. Welche Dokumente
+ * gestellte Rechnungen sind, entscheidet {@link GestellteRechnungen} – dieselbe Menge, aus der die
+ * Erfolgsanalyse ihren Umsatz rechnet. Netto und brutto stehen mit dem gespeicherten Vorzeichen
+ * (Gutschrift und Storno einer Rechnung negativ).
+ */
 @Service
 @Transactional(readOnly = true)
 public class RechnungsuebersichtService {
-    private static final EnumSet<AusgangsGeschaeftsDokumentTyp> RECHNUNGSTYPEN = EnumSet.of(
-            AusgangsGeschaeftsDokumentTyp.RECHNUNG, AusgangsGeschaeftsDokumentTyp.TEILRECHNUNG,
-            AusgangsGeschaeftsDokumentTyp.ABSCHLAGSRECHNUNG, AusgangsGeschaeftsDokumentTyp.SCHLUSSRECHNUNG,
-            AusgangsGeschaeftsDokumentTyp.GUTSCHRIFT, AusgangsGeschaeftsDokumentTyp.STORNO);
-
+    private final GestellteRechnungen gestellteRechnungen;
     private final AusgangsGeschaeftsDokumentRepository ausgangsRepository;
     private final ProjektDokumentRepository projektDokumentRepository;
     private final Path uploadPath;
 
-    public RechnungsuebersichtService(AusgangsGeschaeftsDokumentRepository ausgangsRepository,
+    public RechnungsuebersichtService(GestellteRechnungen gestellteRechnungen,
+            AusgangsGeschaeftsDokumentRepository ausgangsRepository,
             ProjektDokumentRepository projektDokumentRepository, @Value("${file.upload-dir}") String uploadPath) {
+        this.gestellteRechnungen = gestellteRechnungen;
         this.ausgangsRepository = ausgangsRepository;
         this.projektDokumentRepository = projektDokumentRepository;
         this.uploadPath = Path.of(uploadPath).toAbsolutePath().normalize();
@@ -49,8 +53,7 @@ public class RechnungsuebersichtService {
             start = month == null ? LocalDate.of(year, 1, 1) : YearMonth.of(year, month).atDay(1);
             end = month == null ? LocalDate.of(year, 12, 31) : YearMonth.of(year, month).atEndOfMonth();
         }
-        var dokumente = ausgangsRepository.findRechnungenFuerUebersicht(RECHNUNGSTYPEN, start, end);
-        var rechnungen = dokumente.stream().filter(this::istRechnung).toList();
+        var rechnungen = gestellteRechnungen.imZeitraum(start, end);
         if (rechnungen.isEmpty()) return List.of();
 
         // Nur Zahlungsstatus und archivierte PDF-Dateien liegen noch in der alten Domäne.
@@ -71,11 +74,6 @@ public class RechnungsuebersichtService {
                 .toList();
     }
 
-    private boolean istRechnung(AusgangsGeschaeftsDokument d) {
-        return RECHNUNGSTYPEN.contains(d.getTyp())
-                && (d.isGebucht() || d.getVersandDatum() != null || d.isStorniert());
-    }
-
     private AusgangsrechnungDto toDto(AusgangsGeschaeftsDokument d, ProjektGeschaeftsdokument detail) {
         var dto = new AusgangsrechnungDto();
         dto.id = d.getId();
@@ -90,6 +88,7 @@ public class RechnungsuebersichtService {
             default -> throw new IllegalArgumentException("Kein Rechnungstyp");
         };
         dto.rechnungsdatum = d.getDatum();
+        dto.nettoBetrag = d.getBetragNetto() == null ? null : d.getBetragNetto().doubleValue();
         dto.bruttoBetrag = d.getBetragBrutto() == null ? null : d.getBetragBrutto().doubleValue();
         dto.storniert = d.isStorniert();
         dto.storno = d.getTyp() == AusgangsGeschaeftsDokumentTyp.STORNO;
@@ -102,8 +101,7 @@ public class RechnungsuebersichtService {
         String pdfName = d.getPdfDateiname() != null ? d.getPdfDateiname()
                 : detail == null ? null : detail.getGespeicherterDateiname();
         if (pdfPath(pdfName) != null) dto.pdfUrl = "/api/dokumente/" + pdfName;
-        var projekt = d.getProjekt() != null ? d.getProjekt()
-                : d.getAnfrage() == null ? null : d.getAnfrage().getProjekt();
+        var projekt = GestellteRechnungen.projektVon(d);
         if (projekt != null) {
             dto.projektId = projekt.getId();
             dto.projektAuftragsnummer = projekt.getAuftragsnummer();
@@ -115,7 +113,8 @@ public class RechnungsuebersichtService {
 
     private boolean matchesSearch(AusgangsrechnungDto d, String query) {
         return contains(d.dokumentid, query) || contains(d.geschaeftsdokumentart, query)
-                || contains(d.rechnungsdatum, query) || contains(d.bruttoBetrag, query)
+                || contains(d.rechnungsdatum, query) || contains(d.nettoBetrag, query)
+                || contains(d.bruttoBetrag, query)
                 || contains(d.projektAuftragsnummer, query) || contains(d.projektKunde, query);
     }
 
@@ -126,7 +125,7 @@ public class RechnungsuebersichtService {
     public byte[] readAusgangsPdf(Long id) throws IOException {
         if (id == null || id <= 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         var dokument = ausgangsRepository.findById(id)
-                .filter(this::istRechnung)
+                .filter(GestellteRechnungen::istGestellt)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (dokument.getPdfDateiname() != null) {
             Path path = pdfPath(dokument.getPdfDateiname());

@@ -5,7 +5,7 @@ import { ErfolgsKennzahlen } from './ErfolgsKennzahlen';
 import type { ErfolgsSumme } from './erfolgsRechnung';
 
 const admin: ErfolgsSumme = {
-    brutto: 23_800, netto: 20_000, mwst: 3_800, einkauf: 6_000, loehne: 4_000, festeKosten: 1_000, ausgaben: 11_000, gewinn: 9_000,
+    netto: 20_000, einkauf: 6_000, loehne: 4_000, festeKosten: 1_000, ausgaben: 11_000, gewinn: 9_000,
 };
 
 const karte = (name: string) => screen.getByRole('group', { name });
@@ -15,9 +15,10 @@ describe('ErfolgsKennzahlen', () => {
         render(<ErfolgsKennzahlen erfolg={admin} laedt={false} />);
 
         expect(karte('Gewinn')).toHaveTextContent('9.000,00 €');
-        expect(karte('Brutto')).toHaveTextContent('23.800,00 €');
-        expect(karte('Netto')).toHaveTextContent('20.000,00 €');
-        expect(karte('MwSt')).toHaveTextContent('3.800,00 €');
+        expect(karte('Umsatz (netto)')).toHaveTextContent('20.000,00 €');
+        expect(karte('Umsatz (netto)')).toHaveTextContent('Gestellte Kundenrechnungen');
+        expect(screen.queryByRole('group', { name: 'Brutto' })).toBeNull();
+        expect(screen.queryByRole('group', { name: 'MwSt' })).toBeNull();
         expect(karte('Einkauf')).toHaveTextContent('6.000,00 €');
         expect(karte('Einkauf')).toHaveTextContent('Bezahlte Eingangsrechnungen');
         expect(karte('Löhne')).toHaveTextContent('Laut Lohnabrechnung');
@@ -33,7 +34,7 @@ describe('ErfolgsKennzahlen', () => {
         render(<ErfolgsKennzahlen erfolg={admin} laedt={false} />);
 
         await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: So wird der Gewinn gerechnet' }));
-        expect(await screen.findByText(/werden die bezahlten Eingangsrechnungen, die gezahlten Löhne und die festen Kosten abgezogen/)).toBeVisible();
+        expect(await screen.findByText(/Vom Umsatz \(netto\) aller gebuchten oder verschickten Kundenrechnungen, auch der noch nicht bezahlten, werden die bezahlten Eingangsrechnungen, die gezahlten Löhne und die festen Kosten abgezogen/)).toBeVisible();
         expect(await screen.findByText(/Ihre eigenen Stunden und die Stundensätze aus der Kalkulation werden hier nicht abgezogen\. Ausgaben, die nur im Kassenbuch stehen, sind noch nicht enthalten\./)).toBeVisible();
         await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Woher kommen die Löhne?' }));
         expect(await screen.findByText(/nach den hinterlegten Sätzen dazugerechnet, nicht aus der Abrechnung abgelesen/)).toBeVisible();
@@ -61,7 +62,7 @@ describe('ErfolgsKennzahlen', () => {
     it('zeigt ohne Daten einen Strich', () => {
         render(<ErfolgsKennzahlen erfolg={null} laedt={false} />);
 
-        expect(karte('Brutto')).toHaveTextContent('–');
+        expect(karte('Umsatz (netto)')).toHaveTextContent('–');
         expect(karte('Gewinn')).toHaveTextContent('–');
     });
 

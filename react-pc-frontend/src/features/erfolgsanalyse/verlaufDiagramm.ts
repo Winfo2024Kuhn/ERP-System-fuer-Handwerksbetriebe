@@ -33,7 +33,7 @@ export function baueVerlaufDaten(monatsUmsaetze: MonatsumsatzDto[], letzterMonat
 
     const datasets: VerlaufLinie[] = [
         {
-            label: 'Umsatz dieses Jahr',
+            label: 'Umsatz netto dieses Jahr',
             data: monate.map(m => m.diesesJahr || 0),
             borderColor: 'rgba(225, 29, 72, 1)',
             backgroundColor: 'rgba(225, 29, 72, 0.1)',
@@ -41,7 +41,7 @@ export function baueVerlaufDaten(monatsUmsaetze: MonatsumsatzDto[], letzterMonat
             tension: 0.3,
         },
         {
-            label: 'Umsatz letztes Jahr',
+            label: 'Umsatz netto letztes Jahr',
             data: monate.map(m => m.letztesJahr || 0),
             borderColor: 'rgba(148, 163, 184, 1)',
             backgroundColor: 'rgba(148, 163, 184, 0.1)',

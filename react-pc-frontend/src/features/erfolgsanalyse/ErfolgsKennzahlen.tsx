@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { AlertTriangle, BarChart3, ChevronRight, HandCoins, Home, Package, Receipt, TrendingUp, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, ChevronRight, HandCoins, Home, Package, TrendingUp, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { HintergrundInfo } from '../../components/ui/info-button';
@@ -95,7 +95,7 @@ function FesteKostenFehlen({ id, onEintragen }: { id: string; onEintragen?: () =
 const GEWINN_INFO = (
     <HintergrundInfo
         titel="So wird der Gewinn gerechnet"
-        hintergrund="Von den bezahlten Kundenrechnungen (netto) werden die bezahlten Eingangsrechnungen, die gezahlten Löhne und die festen Kosten abgezogen. Die Löhne kommen aus den Lohnabrechnungen, mit Arbeitgeberanteil und Beitrag zur Berufsgenossenschaft. Im laufenden Jahr zählen die Monate bis heute."
+        hintergrund="Vom Umsatz (netto) aller gebuchten oder verschickten Kundenrechnungen, auch der noch nicht bezahlten, werden die bezahlten Eingangsrechnungen, die gezahlten Löhne und die festen Kosten abgezogen. Die Löhne kommen aus den Lohnabrechnungen, mit Arbeitgeberanteil und Beitrag zur Berufsgenossenschaft. Im laufenden Jahr zählen die Monate bis heute."
         wirkung="Die Zahl zeigt, was im Betrieb übrig geblieben ist. Ihre eigenen Stunden und die Stundensätze aus der Kalkulation werden hier nicht abgezogen. Ausgaben, die nur im Kassenbuch stehen, sind noch nicht enthalten."
     />
 );
@@ -118,8 +118,8 @@ interface Props {
 }
 
 /**
- * Kennzahl-Karten der Erfolgsanalyse in zwei Reihen: oben Gewinn, Brutto, Netto, MwSt;
- * unten die Ausgaben einzeln und zusammen. `erfolg` = null heißt: keine Zahlen
+ * Kennzahl-Karten der Erfolgsanalyse in zwei Reihen: oben Gewinn, Umsatz (netto) und Ausgaben;
+ * unten die Ausgaben einzeln (Einkauf, Löhne, feste Kosten). `erfolg` = null heißt: keine Zahlen
  * geladen (Fehler wird von der Seite per Toast gemeldet).
  */
 export function ErfolgsKennzahlen({ erfolg, laedt, onFesteKosten, festeKostenFehlen }: Props) {
@@ -127,11 +127,10 @@ export function ErfolgsKennzahlen({ erfolg, laedt, onFesteKosten, festeKostenFeh
     const warnt = !laedt && !!festeKostenFehlen;
     return (
         <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <KennzahlKarte titel="Gewinn" icon={TrendingUp} wert={erfolg?.gewinn} laedt={laedt} info={GEWINN_INFO} ergebnis beschreibungId={warnt ? hinweisId : undefined} />
-                <KennzahlKarte titel="Brutto" icon={Wallet} wert={erfolg?.brutto} laedt={laedt} />
-                <KennzahlKarte titel="Netto" icon={BarChart3} wert={erfolg?.netto} laedt={laedt} />
-                <KennzahlKarte titel="MwSt" icon={Receipt} wert={erfolg?.mwst} laedt={laedt} />
+                <KennzahlKarte titel="Umsatz (netto)" icon={Wallet} wert={erfolg?.netto} laedt={laedt} unterzeile="Gestellte Kundenrechnungen" />
+                <KennzahlKarte titel="Ausgaben" icon={HandCoins} wert={erfolg?.ausgaben} laedt={laedt} unterzeile="Einkauf, Löhne und feste Kosten" />
                 <KennzahlKarte titel="Einkauf" icon={Package} wert={erfolg?.einkauf} laedt={laedt} unterzeile="Bezahlte Eingangsrechnungen" />
                 <KennzahlKarte titel="Löhne" icon={Users} wert={erfolg?.loehne} laedt={laedt} unterzeile="Laut Lohnabrechnung" info={LOEHNE_INFO} />
                 <KennzahlKarte
@@ -139,7 +138,6 @@ export function ErfolgsKennzahlen({ erfolg, laedt, onFesteKosten, festeKostenFeh
                     unterzeile="Miete, Versicherung & Co." info={<FesteKostenInfo />} nichtSichtbar="Nicht sichtbar"
                     aktion={onFesteKosten ? { name: 'Feste Kosten eintragen', onClick: onFesteKosten } : undefined}
                 />
-                <KennzahlKarte titel="Ausgaben" icon={HandCoins} wert={erfolg?.ausgaben} laedt={laedt} unterzeile="Einkauf, Löhne und feste Kosten" />
             </div>
             {warnt && <FesteKostenFehlen id={hinweisId} onEintragen={onFesteKosten} />}
         </div>

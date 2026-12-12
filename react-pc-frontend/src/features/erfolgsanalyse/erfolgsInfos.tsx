@@ -1,6 +1,16 @@
 import { HintergrundInfo } from '../../components/ui/info-button';
 
-/** Info-Knöpfe der Erfolgsanalyse rund um feste Kosten und den Vergleich mit dem Steuerberater. */
+/** Info-Knöpfe der Erfolgsanalyse: Umsatz-Verlauf, feste Kosten, offene Rechnungen, Vergleich mit dem Steuerberater. */
+
+export function UmsatzVerlaufInfo() {
+    return (
+        <HintergrundInfo
+            titel="Wie wird der Umsatz gezählt?"
+            hintergrund="Als Umsatz zählen alle Kundenrechnungen, die gebucht oder verschickt sind. Jede zählt mit ihrem Nettobetrag im Monat des Rechnungsdatums, auch wenn sie noch nicht bezahlt ist. Gutschriften ziehen ab. Wird eine Rechnung storniert, zieht die Stornorechnung den Betrag im Monat des Stornos wieder ab."
+            wirkung="Die Summe eines Monats ist dieselbe wie in der Rechnungsübersicht (netto). Welche Rechnungen noch nicht bezahlt sind, sehen Sie unter „Offene Posten“. Die Umsatzsteuer ist nicht enthalten, weil sie ans Finanzamt geht."
+        />
+    );
+}
 
 export function FesteKostenInfo() {
     return (
@@ -17,7 +27,7 @@ export function KommtNochReinInfo() {
         <HintergrundInfo
             titel="Kommt noch rein"
             hintergrund="Summe aller Kundenrechnungen, die noch nicht als bezahlt markiert sind, egal aus welchem Jahr."
-            wirkung="Ändert den Gewinn nicht. Zählt erst, wenn die Rechnung bezahlt ist."
+            wirkung="Im Umsatz und im Gewinn oben sind sie schon enthalten, weil dort jede gestellte Rechnung zählt. Hier sehen Sie, wie viel Geld davon noch aufs Konto kommt, mit Umsatzsteuer."
         />
     );
 }

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { sortiereTopKunden } from './topKundenSortierung';
 import type { TopKundeDto } from './erfolgsanalyseTypen';
 
-const kunde = (kundenName: string, umsatzBrutto: number, ergebnisNachkalkulation: number): TopKundeDto => ({
-    kundenName, umsatzBrutto, umsatzNetto: umsatzBrutto / 1.19, projektAnzahl: 1, ergebnisNachkalkulation,
+const kunde = (kundenName: string, umsatzNetto: number, ergebnisNachkalkulation: number): TopKundeDto => ({
+    kundenName, umsatzNetto, projektAnzahl: 1, ergebnisNachkalkulation,
 });
 
 describe('sortiereTopKunden', () => {
@@ -21,7 +21,7 @@ describe('sortiereTopKunden', () => {
 
     it('nimmt höchstens zehn Kunden und ändert die Eingabe nicht', () => {
         const viele = Array.from({ length: 12 }, (_, i) => kunde(`Kunde ${i}`, i, i));
-        expect(sortiereTopKunden(viele, 'umsatzBrutto', 'desc')).toHaveLength(10);
+        expect(sortiereTopKunden(viele, 'umsatzNetto', 'desc')).toHaveLength(10);
         expect(viele[0].kundenName).toBe('Kunde 0');
     });
 });

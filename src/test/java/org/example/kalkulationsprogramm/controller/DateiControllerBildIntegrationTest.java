@@ -93,8 +93,7 @@ class DateiControllerBildIntegrationTest {
                 mock(AnfrageDokumentRepository.class), mock(AnfrageRepository.class),
                 mock(ProduktkategorieRepository.class), mock(KundeRepository.class),
                 mock(ZugferdExtractorService.class), mock(ProduktkategorieMapper.class),
-                einstellungen, mock(AusgangsGeschaeftsDokumentService.class),
-                mock(org.example.kalkulationsprogramm.service.erfolgsanalyse.ErfolgsanalyseMonate.class));
+                einstellungen, mock(AusgangsGeschaeftsDokumentService.class));
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new DateiController(speicher, new BildVorschauService(), mock(MobileObjectAccessService.class)))
                 .build();

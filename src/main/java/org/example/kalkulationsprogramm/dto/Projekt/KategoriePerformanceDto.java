@@ -7,7 +7,8 @@ import lombok.Setter;
 @Setter
 public class KategoriePerformanceDto {
     private String kategorieName;
-    private double umsatz; // Total revenue
+    /** Nettoumsatz der gestellten Rechnungen der Projekte dieser Kategorie. */
+    private double umsatz;
     private double gewinn; // Total profit
     private long stueckzahl; // Anzahl der Projekte in dieser Kategorie
     private double umsatzVorjahr;

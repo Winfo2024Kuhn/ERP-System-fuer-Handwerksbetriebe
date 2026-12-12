@@ -36,8 +36,37 @@ class RechnungsuebersichtControllerTest {
         var dateiService = new LieferantDokumentDateiService(ablage.toString(), ablage.toString(),
                 ablage.resolve("attachments").toString(), ablage.resolve("attachments").resolve("lieferanten").toString());
         return new RechnungsuebersichtController(
-                new org.example.kalkulationsprogramm.service.RechnungsuebersichtService(ausgangsRepository, projektDokumentRepository, uploads.toString()),
+                new org.example.kalkulationsprogramm.service.RechnungsuebersichtService(
+                        new org.example.kalkulationsprogramm.service.rechnung.GestellteRechnungen(ausgangsRepository),
+                        ausgangsRepository, projektDokumentRepository, uploads.toString()),
                 lieferantGeschaeftsdokumentRepository, zugriffService, dateiService);
+    }
+
+    @Test
+    void ausgangLiefertNettoMitGespeichertemVorzeichen() {
+        var rechnung = dokument(1, AusgangsGeschaeftsDokumentTyp.RECHNUNG, "RE-2025/03/00012", "2025-03-10", "1190");
+        rechnung.setBetragNetto(new BigDecimal("1000.00"));
+        var gutschrift = dokument(2, AusgangsGeschaeftsDokumentTyp.GUTSCHRIFT, "GU-2025/03/00013", "2025-03-11", "-119");
+        gutschrift.setBetragNetto(new BigDecimal("-100.00"));
+        var ohneNetto = dokument(3, AusgangsGeschaeftsDokumentTyp.RECHNUNG, "RE-2025/03/00014", "2025-03-12", "119");
+        when(ausgangsRepository.findGestellteRechnungen(anySet(), eq(LocalDate.of(2025, 3, 1)), eq(LocalDate.of(2025, 3, 31))))
+                .thenReturn(List.of(rechnung, gutschrift, ohneNetto));
+
+        var result = controller.getAusgangsrechnungen(2025, 3, null).getBody();
+
+        assertThat(result).extracting(d -> d.nettoBetrag).containsExactly(null, -100.0, 1000.0);
+        assertThat(result).extracting(d -> d.bruttoBetrag).containsExactly(119.0, -119.0, 1190.0);
+    }
+
+    @Test
+    void sucheTrifftAuchDenNettobetrag() {
+        var rechnung = dokument(1, AusgangsGeschaeftsDokumentTyp.RECHNUNG, "RE-1", "2026-09-01", "1190");
+        rechnung.setBetragNetto(new BigDecimal("1000.00"));
+        when(ausgangsRepository.findGestellteRechnungen(anySet(), isNull(), isNull())).thenReturn(List.of(rechnung));
+
+        assertThat(controller.getAusgangsrechnungen(null, null, "1000").getBody()).hasSize(1);
+        assertThat(controller.getAusgangsrechnungen(null, null, "'; DROP TABLE x; --").getBody()).isEmpty();
+        assertThat(controller.getAusgangsrechnungen(null, null, "<script>alert(1)</script>").getBody()).isEmpty();
     }
 
     @Test
@@ -49,7 +78,7 @@ class RechnungsuebersichtControllerTest {
         storno.setDatum(LocalDate.of(2026, 9, 13));
         storno.setBetragBrutto(new BigDecimal("-119.00"));
         storno.setGebucht(true);
-        when(ausgangsRepository.findRechnungenFuerUebersicht(anySet(),
+        when(ausgangsRepository.findGestellteRechnungen(anySet(),
                 eq(LocalDate.of(2026, 9, 1)), eq(LocalDate.of(2026, 9, 30)))).thenReturn(List.of(storno));
 
         var result = controller.getAusgangsrechnungen(2026, 9, null).getBody();
@@ -79,7 +108,7 @@ class RechnungsuebersichtControllerTest {
         var angebot = dokument(7, AusgangsGeschaeftsDokumentTyp.ANGEBOT, "AG-1", "2026-09-07", "5000");
         var entwurf = dokument(8, AusgangsGeschaeftsDokumentTyp.RECHNUNG, "RE-2", "2026-09-08", "9999");
         entwurf.setGebucht(false);
-        when(ausgangsRepository.findRechnungenFuerUebersicht(anySet(), isNull(), isNull())).thenReturn(List.of(original, storno, gutschrift, teil, abschlag, schluss, angebot, entwurf));
+        when(ausgangsRepository.findGestellteRechnungen(anySet(), isNull(), isNull())).thenReturn(List.of(original, storno, gutschrift, teil, abschlag, schluss, angebot, entwurf));
         var result = controller.getAusgangsrechnungen(null, null, null).getBody();
         assertThat(result).extracting(d -> d.id).containsExactly(6L, 5L, 4L, 3L, 2L, 1L);
         assertThat(result).extracting(d -> d.bruttoBetrag).containsExactly(357.0, 238.0, 119.0, -59.5, -119.0, 119.0);
@@ -94,7 +123,7 @@ class RechnungsuebersichtControllerTest {
         var kunde = new Kunde(); kunde.setName("Max Mustermann"); kunde.setZahlungsziel(14); d.setKunde(kunde);
         var alt = new ProjektGeschaeftsdokument(); alt.setId(999L); alt.setDokumentid("RE-42");
         alt.setBruttoBetrag(new BigDecimal("9999")); alt.setBezahlt(true);
-        when(ausgangsRepository.findRechnungenFuerUebersicht(anySet(), eq(LocalDate.of(2026, 1, 1)), eq(LocalDate.of(2026, 12, 31)))).thenReturn(List.of(d));
+        when(ausgangsRepository.findGestellteRechnungen(anySet(), eq(LocalDate.of(2026, 1, 1)), eq(LocalDate.of(2026, 12, 31)))).thenReturn(List.of(d));
         when(projektDokumentRepository.findGeschaeftsdokumenteByDokumentidIn(List.of("RE-42"))).thenReturn(List.of(alt));
         var result = controller.getAusgangsrechnungen(2026, null, "MUSTERMANN").getBody();
         assertThat(result).hasSize(1);
@@ -110,7 +139,7 @@ class RechnungsuebersichtControllerTest {
 
     @Test
     void suchtNachStornoTypOhneEinenAlteintragVorauszusetzen() {
-        when(ausgangsRepository.findRechnungenFuerUebersicht(anySet(), isNull(), isNull())).thenReturn(List.of(
+        when(ausgangsRepository.findGestellteRechnungen(anySet(), isNull(), isNull())).thenReturn(List.of(
                 dokument(42, AusgangsGeschaeftsDokumentTyp.STORNO, "ST-42", "2026-09-13", "-119")));
         assertThat(controller.getAusgangsrechnungen(null, null, "storno").getBody()).hasSize(1);
     }
@@ -167,7 +196,7 @@ class RechnungsuebersichtControllerTest {
     @Test
     void ohneZahlungseintragIstStatusUnbekanntStattOffen() {
         var d = dokument(42, AusgangsGeschaeftsDokumentTyp.RECHNUNG, "RE-42", "2026-09-13", "119");
-        when(ausgangsRepository.findRechnungenFuerUebersicht(anySet(), isNull(), isNull())).thenReturn(List.of(d));
+        when(ausgangsRepository.findGestellteRechnungen(anySet(), isNull(), isNull())).thenReturn(List.of(d));
         assertThat(controller.getAusgangsrechnungen(null, null, null).getBody().getFirst().bezahlt).isNull();
     }
 

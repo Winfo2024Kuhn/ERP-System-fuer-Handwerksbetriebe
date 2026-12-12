@@ -79,7 +79,7 @@ public interface AnfrageRepository extends JpaRepository<Anfrage, Long> {
                java.time.LocalDate endDate,
                String anfragesnummer);
 
-     List<Anfrage> findByAnlegedatumBetween(LocalDate startDatum, LocalDate endDatum);
+     long countByAnlegedatumBetween(LocalDate startDatum, LocalDate endDatum);
 
      @Query("""
                SELECT DISTINCT YEAR(a.anlegedatum)

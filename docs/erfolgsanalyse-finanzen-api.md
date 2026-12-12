@@ -5,8 +5,8 @@ Stand: 08.12.2026 (Migration V462). Ergänzt `docs/stundensatz-rechner-api.md` (
 
 ## Warum
 
-Die Erfolgsanalyse rechnet Gewinn = bezahlte Ausgangsrechnungen netto − bezahlte Eingangsrechnungen − Löhne
-− feste Kosten. Bis V462 fehlten die Kosten, die ohne Eingangsrechnung vom Konto gehen (Miete, Versicherungen,
+Die Erfolgsanalyse rechnet Gewinn = gestellte Ausgangsrechnungen netto − bezahlte Eingangsrechnungen − Löhne
+− feste Kosten (Umsatz seit Issue #503 netto aus allen gestellten Rechnungen, siehe unten). Bis V462 fehlten die Kosten, die ohne Eingangsrechnung vom Konto gehen (Miete, Versicherungen,
 Kfz-Steuer, Grundsteuer, Bankgebühren …) – der Gewinn lag deutlich über dem „Ergebnis vor Steuern“ der BWA. Diese Kosten trägt
 der Inhaber jetzt einmal als **feste Kosten** ein. BWA-Kosten werden **nie pauschal addiert**: Strom, Tanken,
 Telefon, Software kommen meist schon als Eingangsrechnung ins Programm (Doppelzählung).
@@ -97,7 +97,42 @@ Aus der BWA kommen nur Konten mit Kostengruppe (siehe Stundensatz-Doku, Regel 3)
 
 ## Erfolgsanalyse (`GET /api/projekte/umsatz/statistiken`)
 
-`ErfolgsanalyseAbfrage` ergänzt die Zahlen aus `DateiSpeicherService`, nur mit Finanzen-Recht (sonst `null`):
+### Umsatz (Issue #503, Stand 12.12.2026)
+
+Alle Umsatzzahlen sind **netto** und kommen aus den **gestellten Rechnungen** – genau der Menge der
+Rechnungsübersicht (`service/rechnung/GestellteRechnungen`): Ausgangsdokumente vom Typ Rechnung, Teil-,
+Abschlags-, Schlussrechnung, Gutschrift oder Storno, die gebucht, versendet oder storniert sind, **egal ob
+bezahlt**. Gezählt wird `ausgangs_geschaeftsdokument.betrag_netto` mit dem gespeicherten Vorzeichen nach
+Rechnungsdatum: Gutschriften und Stornos einer Rechnung stehen negativ und mindern den Umsatz ihres Monats,
+eine stornierte Rechnung und ihr Storno heben sich auf. Die Schlussrechnung speichert nur den Rest nach Abzug
+der übrigen Rechnungen (`AusgangsGeschaeftsDokumentService.berechneSchlussrechnungsNetto`), Abschläge zählen
+also nicht doppelt. Die alte Tabelle `projekt_geschaeftsdokument` (dort stehen manche Rechnungen mit und ohne
+„RE-“ doppelt) wird für den Umsatz nicht mehr gelesen. Rechnungen, die nur unter Offene Posten nacherfasst oder als fremdes PDF hochgeladen wurden (ohne Dokument im Programm), zählen nicht zum Umsatz.
+
+**Alte Doppel in Offene Posten:** Die vorhandenen Einträge mit und ohne Kürzel („RE-2025/03/00012“ und
+„2025/03/00012“) bleiben stehen – es wird nichts gelöscht. Migration `V464__rechnungsdoppel_bezahlt_angleichen`
+gibt dem Doppel ohne Kürzel einmalig den Bezahlt-Haken seines bezahlten Zwillings im selben Projekt, damit die
+Rechnung nicht mehr unter „Kommt noch rein“ und im Mahnlauf auftaucht. Neue Doppel verhindert
+`util.Rechnungsnummern` (Vergleich mit und ohne Kürzel) beim Nacherfassen, beim Buchen und beim ZUGFeRD-Upload.
+
+Gerechnet wird in `service/erfolgsanalyse/` (früher `DateiSpeicherService.holeUmsatzStatistiken`):
+
+| Klasse | Aufgabe |
+| --- | --- |
+| `ErfolgsanalyseStatistik` | Einstieg, lesende Transaktion, Monatsfilter |
+| `ErfolgsanalyseRechnungen` → `UmsatzRechnung` | gestellte Rechnungen eines Jahres laden (Datum, netto, Projekt, Kunde) |
+| `ErfolgsanalyseMonate` | `monatsUmsaetze[]` (`diesesJahr`/`letztesJahr` netto, Einkauf, Löhne) |
+| `TopKundenRechnung` | `topKunden[]`: `umsatzNetto` = Nettosumme je Kunde (Kunde des Dokuments, sonst des Projekts), sortiert danach, höchstens 10; Rechnungen laufender Projekte zählen nicht, Rechnungen ohne Projekt schon. `umsatzBrutto` gibt es nicht mehr |
+| `OrtHeatmapRechnung` | `ortHeatmap[].umsatz` netto je Ort des Projektkunden, nur Rechnungen mit Projekt |
+| `KategoriePerformanceRechnung` | `kategoriePerformance[].umsatz`/`umsatzVorjahr` netto je Hauptkategorie, nur Rechnungen mit Projekt; `gewinn` wie bisher kalkulatorisch (`ProjektNachkalkulation`) |
+| `KategorieAnzahlRechnung` | `kategorien[]`: Projekte der Rechnungen je Oberkategorie |
+| `KonversionRechnung` | `konversion` (unverändert) |
+
+Mit `monat`: Monatswerte Januar bis zu diesem Monat, Kategorien, Orte und Top-Kunden nur dieser Monat.
+
+### Nur mit Finanzen-Recht
+
+`ErfolgsanalyseAbfrage` ergänzt die Zahlen aus `ErfolgsanalyseStatistik`, nur mit Finanzen-Recht (sonst `null`):
 
 - `monatsUmsaetze[].festeKosten` / `festeKostenVorjahr`: Summe der Monatsbeträge im Monat (Jahr bzw. Vorjahr).
 - `offeneKundenrechnungen {anzahl, summeBrutto}`: alle derzeit nicht bezahlten Kundenrechnungen, unabhängig

@@ -10,6 +10,9 @@
 #        damit man z. B. einen Shop-Zugang (IDS) mit Passwort testen kann. Der Schlüssel wird nirgends
 #        gespeichert; nach einem Neustart sind so gespeicherte Passwörter nicht mehr lesbar.
 #        Echte Zugänge aus der Sicherung leert abschotten.sql trotzdem.
+#   scripts/prodkopie/prodkopie-starten.sh --port=8081
+#        Backend auf einem anderen Port als 8080 starten, z. B. wenn dort der Demo-Server
+#        für Kunden läuft (den nie zum Testen anhalten). Mit den übrigen Optionen kombinierbar.
 #
 # Code und Daten bleiben getrennt aktuell: Das Backend läuft aus dem Checkout bzw.
 # Worktree, aus dem das Skript aufgerufen wird (also mit dessen Git-Stand), die
@@ -41,12 +44,18 @@ neu=false
 nur_db=false
 loeschen=false
 wegwerf_schluessel=false
+backend_port=8080
 for arg in "$@"; do
     case "$arg" in
         --neu) neu=true ;;
         --nur-db) neu=true; nur_db=true ;;
         --loeschen) loeschen=true ;;
         --wegwerf-schluessel) wegwerf_schluessel=true ;;
+        --port=*)
+            backend_port="${arg#--port=}"
+            if [[ ! "$backend_port" =~ ^[0-9]{2,5}$ ]]; then
+                echo "Ungültiger Port: $backend_port" >&2; exit 2
+            fi ;;
         *) echo "Unbekannte Option: $arg" >&2; exit 2 ;;
     esac
 done
@@ -135,8 +144,8 @@ if [[ "$nur_db" == true ]]; then
     exit 0
 fi
 
-if lsof -nP -iTCP:8080 -sTCP:LISTEN >/dev/null 2>&1; then
-    echo "Port 8080 ist belegt – erst den anderen Server beenden." >&2
+if lsof -nP -iTCP:"$backend_port" -sTCP:LISTEN >/dev/null 2>&1; then
+    echo "Port $backend_port ist belegt – anderen Port wählen (--port=8081) oder den eigenen Server beenden." >&2
     exit 1
 fi
 
@@ -155,6 +164,7 @@ export SPRING_DATASOURCE_PASSWORD
 # auch Zugänge ab, die in der DB fehlen und sonst aus Env/Properties kämen.
 argumente=(
     --server.address=127.0.0.1
+    --server.port="$backend_port"
     --email.features.enabled=false
     --ai.email.enabled=false
     --ai.rag.enabled=false
@@ -195,7 +205,7 @@ fi
 jvm="-Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=9 -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=9"
 jvm+=" -Dhttp.nonProxyHosts=localhost|127.0.0.1|[::1]"
 
-echo "Backend startet auf http://localhost:8080 (Mobile-App: /zeiterfassung/) ..."
+echo "Backend startet auf http://localhost:$backend_port (Mobile-App: /zeiterfassung/) ..."
 ./mvnw -q spring-boot:run \
     -Dspring-boot.run.jvmArguments="$jvm" \
     -Dspring-boot.run.arguments="${argumente[*]}" &
@@ -206,7 +216,7 @@ trap 'kill "$backend" 2>/dev/null; wait "$backend" 2>/dev/null' INT TERM
 # schottet dieser zweite Lauf sie wieder ab, sobald das Backend bereit ist.
 for _ in $(seq 1 180); do
     kill -0 "$backend" 2>/dev/null || break
-    if lsof -nP -iTCP:8080 -sTCP:LISTEN >/dev/null 2>&1; then
+    if lsof -nP -iTCP:"$backend_port" -sTCP:LISTEN >/dev/null 2>&1; then
         psql_kopie < "$skript_ordner/abschotten.sql" && echo "Nach dem Start erneut abgeschottet."
         break
     fi

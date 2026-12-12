@@ -234,6 +234,28 @@ class ProjektDokumentRepositoryTest {
         return dokument;
     }
 
+    @Test
+    void rechnungsnummerIstErfasstAuchInAndererSchreibweise() {
+        Projekt projekt = createProjekt("AN-RE");
+        projektRepository.saveAndFlush(projekt);
+        ProjektGeschaeftsdokument rechnung = new ProjektGeschaeftsdokument();
+        rechnung.setProjekt(projekt);
+        rechnung.setDokumentid("RE-2025/03/00012");
+        rechnung.setGeschaeftsdokumentart("Rechnung");
+        rechnung.setOriginalDateiname("re.pdf");
+        rechnung.setGespeicherterDateiname("re-gespeichert.pdf");
+        projektDokumentRepository.saveAndFlush(rechnung);
+
+        assertThat(projektDokumentRepository.existsRechnungsnummer(
+                org.example.kalkulationsprogramm.util.Rechnungsnummern.schreibweisen("2025/03/00012"))).isTrue();
+        assertThat(projektDokumentRepository.existsRechnungsnummer(
+                org.example.kalkulationsprogramm.util.Rechnungsnummern.schreibweisen("re-2025/03/00012"))).isTrue();
+        assertThat(projektDokumentRepository.existsRechnungsnummer(
+                org.example.kalkulationsprogramm.util.Rechnungsnummern.schreibweisen("2025/03/00013"))).isFalse();
+        assertThat(projektDokumentRepository.existsRechnungsnummer(List.of())).isFalse();
+        assertThat(projektDokumentRepository.existsRechnungsnummer(null)).isFalse();
+    }
+
     private Projekt createProjekt(String auftragsnummer) {
         Kunde kunde = new Kunde();
         kunde.setName("Kunde");

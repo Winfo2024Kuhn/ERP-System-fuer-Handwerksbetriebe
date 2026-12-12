@@ -9,6 +9,7 @@ public class OrtHeatmapDto {
     private String ort;
     private String plz;
     private long projekte;
+    /** Nettoumsatz der gestellten Rechnungen der Projekte an diesem Ort. */
     private double umsatz;
     private double anteil;
 }

@@ -1,0 +1,47 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { BetragNettoBrutto } from './BetragNettoBrutto';
+
+const ohneLeerzeichen = (text: string | null) => (text ?? '').replace(/\s/g, ' ');
+
+describe('BetragNettoBrutto', () => {
+    it('zeigt netto groß und brutto klein grau darunter (slate-500 wegen Kontrast)', () => {
+        render(<BetragNettoBrutto netto={1_000} brutto={1_190} />);
+
+        const netto = screen.getByText(/^1\.000,00\s€$/);
+        expect(netto).toHaveClass('tabular-nums', 'font-semibold', 'text-slate-900');
+        const brutto = screen.getByText(/1\.190,00\s€\sbrutto/);
+        expect(brutto).toHaveClass('text-xs', 'text-slate-500', 'tabular-nums');
+    });
+
+    it('übernimmt negative Beträge (Gutschrift, Storno) mit Vorzeichen', () => {
+        const { container } = render(<BetragNettoBrutto netto={-100} brutto={-119} />);
+
+        expect(ohneLeerzeichen(container.textContent)).toBe('-100,00 €-119,00 € brutto');
+    });
+
+    it('zeigt ohne Nettobetrag den Bruttobetrag als Hauptwert und kennzeichnet ihn als brutto', () => {
+        const { container } = render(<BetragNettoBrutto netto={null} brutto={119} />);
+
+        expect(ohneLeerzeichen(container.textContent)).toBe('119,00 € brutto');
+        expect(screen.getByText(/^119,00\s€$/)).toHaveClass('font-semibold');
+    });
+
+    it('zeigt ohne Bruttobetrag nur netto', () => {
+        const { container } = render(<BetragNettoBrutto netto={100} brutto={undefined} />);
+
+        expect(ohneLeerzeichen(container.textContent)).toBe('100,00 €');
+    });
+
+    it('zeigt einen Strich, wenn beide Beträge fehlen', () => {
+        const { container } = render(<BetragNettoBrutto netto={null} brutto={null} />);
+
+        expect(container.textContent).toBe('–');
+    });
+
+    it('lässt sich größer darstellen, z. B. in einer Kachel', () => {
+        render(<BetragNettoBrutto netto={5} brutto={5.95} groesse="gross" />);
+
+        expect(screen.getByText(/^5,00\s€$/)).toHaveClass('text-base', 'font-bold');
+    });
+});

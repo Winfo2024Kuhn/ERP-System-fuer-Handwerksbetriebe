@@ -27,7 +27,8 @@ class RechnungsuebersichtServiceConfigurationTest {
                 .withPropertyValues("file.upload-dir=" + uploads, "upload.path=" + uploads.resolve("falsch"))
                 .withBean(AusgangsGeschaeftsDokumentRepository.class, () -> repository)
                 .withBean(ProjektDokumentRepository.class, () -> mock(ProjektDokumentRepository.class))
-                .withUserConfiguration(RechnungsuebersichtService.class)
+                .withUserConfiguration(org.example.kalkulationsprogramm.service.rechnung.GestellteRechnungen.class,
+                        RechnungsuebersichtService.class)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getBean(RechnungsuebersichtService.class).readAusgangsPdf(42L)).containsExactly(1, 2, 3);

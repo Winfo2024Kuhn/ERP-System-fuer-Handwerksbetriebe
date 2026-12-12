@@ -4,17 +4,15 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * Ein Kunde in der Top-Liste der Erfolgsanalyse. Zählt nur, was aus
- * abgeschlossenen Projekten stammt – laufende Projekte bleiben außen vor.
+ * Ein Kunde in der Top-Liste der Erfolgsanalyse. Umsatz = gestellte Rechnungen netto; Rechnungen
+ * laufender Projekte bleiben außen vor, Rechnungen ohne Projekt zählen mit.
  */
 @Getter
 @Setter
 public class TopKundeDto {
     private String kundenName;
     private Long kundenId;
-    /** Summe der Rechnungsbeträge inkl. Umsatzsteuer. */
-    private double umsatzBrutto;
-    /** Summe der Rechnungsbeträge ohne Umsatzsteuer. */
+    /** Summe der gestellten Rechnungen netto (Gutschriften und Stornos mindern). */
     private double umsatzNetto;
     private long projektAnzahl;
     /**

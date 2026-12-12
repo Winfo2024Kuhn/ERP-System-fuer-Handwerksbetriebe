@@ -16,8 +16,7 @@ interface Spalte {
 
 const SPALTEN: Spalte[] = [
     { feld: 'kundenName', titel: 'Kunde' },
-    { feld: 'umsatzBrutto', titel: 'Brutto', rechts: true },
-    { feld: 'umsatzNetto', titel: 'Netto', rechts: true },
+    { feld: 'umsatzNetto', titel: 'Umsatz (netto)', rechts: true },
     { feld: 'projektAnzahl', titel: 'Projekte', rechts: true },
     {
         feld: 'ergebnisNachkalkulation',
@@ -42,9 +41,9 @@ function SortSymbol({ aktiv, richtung }: { aktiv: boolean; richtung: SortRichtun
         : <ArrowDown className="w-3.5 h-3.5 text-rose-600" aria-hidden />;
 }
 
-/** Top 10 Kunden aus fertigen Projekten, sortierbar per Klick auf die Spaltenköpfe. */
+/** Top 10 Kunden aus Rechnungen fertiger Projekte und Rechnungen ohne Projekt, sortierbar per Klick auf die Spaltenköpfe. */
 export function TopKundenTabelle({ kunden, zeitraum }: { kunden: TopKundeDto[]; zeitraum: string }) {
-    const [feld, setFeld] = useState<KundenSortFeld>('umsatzBrutto');
+    const [feld, setFeld] = useState<KundenSortFeld>('umsatzNetto');
     const [richtung, setRichtung] = useState<SortRichtung>('desc');
     const sortiert = useMemo(() => sortiereTopKunden(kunden, feld, richtung), [kunden, feld, richtung]);
 
@@ -67,7 +66,7 @@ export function TopKundenTabelle({ kunden, zeitraum }: { kunden: TopKundeDto[]; 
                     <h3 className="text-lg font-bold text-slate-900">Top 10 Kunden ({zeitraum})</h3>
                 </div>
                 <p className="text-sm text-slate-500 mt-1 ml-8">
-                    Zusammengerechnet aus fertigen Projekten. Laufende Projekte zählen erst mit, wenn sie beendet sind.
+                    Zusammengerechnet aus Rechnungen fertiger Projekte und Rechnungen ohne Projekt. Laufende Projekte zählen erst mit, wenn sie beendet sind.
                 </p>
             </div>
             <div className="overflow-x-auto">
@@ -106,7 +105,6 @@ export function TopKundenTabelle({ kunden, zeitraum }: { kunden: TopKundeDto[]; 
                                     </span>
                                 </td>
                                 <td className="py-3 px-4 font-medium text-slate-900">{kunde.kundenName}</td>
-                                <td className="py-3 px-4 text-right text-slate-700 tabular-nums">{formatEur(kunde.umsatzBrutto)}</td>
                                 <td className="py-3 px-4 text-right text-slate-700 tabular-nums">{formatEur(kunde.umsatzNetto)}</td>
                                 <td className="py-3 px-4 text-right text-slate-600 tabular-nums">{kunde.projektAnzahl}</td>
                                 <td className={cn('py-3 px-4 text-right font-semibold tabular-nums', kunde.ergebnisNachkalkulation >= 0 ? 'text-emerald-700' : 'text-red-600')}>

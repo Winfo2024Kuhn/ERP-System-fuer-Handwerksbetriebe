@@ -8,7 +8,7 @@ import { ErfolgsUebersicht } from './ErfolgsUebersicht';
 import type { BwaAbgleich, MonatsumsatzDto } from './erfolgsanalyseTypen';
 
 const monat = (m: number, teil: Partial<MonatsumsatzDto> = {}): MonatsumsatzDto => ({
-    monat: m, letztesJahr: 0, diesesJahr: 11_900, lieferantenkosten: 2_000, lieferantenkostenVorjahr: 0,
+    monat: m, letztesJahr: 0, diesesJahr: 10_000, lieferantenkosten: 2_000, lieferantenkostenVorjahr: 0,
     lohnkosten: 3_000, lohnkostenVorjahr: 0,
     festeKosten: 0, festeKostenVorjahr: 0, ...teil,
 });
