@@ -544,7 +544,7 @@ Was jemand sieht, regeln die Abteilungsrechte `darfRechnungenSehen` und `darfRec
 
 **Basis-URL:** `/api/lieferanten`
 
-Dokumente und Statistiken nur für die Dokumenttypen, die die Abteilung sehen darf. Ein Teil ist auch mit Handy-Token erreichbar (siehe Absicherung).
+Suche, Stammdaten, Details, Kennzahlen, Artikelpreise und E-Mail-Adresse ergänzen. Anlegen, Ändern und Adresse ergänzen laufen über `LieferantStammdatenService`. Die übrigen Bereiche unter derselben Basis-URL haben eigene Controller (unten, Issue #446); Pfade und Antworten sind dabei gleich geblieben. Dokumente und Statistiken nur für die Dokumenttypen, die die Abteilung sehen darf. Ein Teil ist auch mit Handy-Token erreichbar (siehe Absicherung).
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
@@ -554,28 +554,71 @@ Dokumente und Statistiken nur für die Dokumenttypen, die die Abteilung sehen da
 | `GET` | `/{id}` | Lieferant mit Details (`nurStammdaten=true` für die schnelle Variante); `emailAnzahl` zählt E-Mail-Verläufe, die Mails selbst: `GET /api/emails/reiter/lieferant/{id}`; `ansprechpartnerAnzahl` zählt die Ansprechpartner |
 | `GET` | `/{id}/statistik` | Kennzahlen des Lieferanten |
 | `GET` | `/{id}/artikelpreise` | Artikelpreise des Lieferanten (seitenweise, Suche, Sortierung) |
-| `POST` | `/{id}/emails` | Mail an den Lieferanten senden (multipart, mit Anhängen) |
 | `PUT` | `/{id}/artikelpreise/{artikelId}` | Artikelpreis ändern |
 | `POST` | `/{id}/artikelpreise` | Artikelpreis anlegen |
-| `GET` | `/emails` | Alle E-Mail-Adressen aller Lieferanten |
-| `POST` | `/{id}/emails` | E-Mail-Adresse zum Lieferanten hinzufügen (JSON) |
+| `POST` | `/{id}/emails` | E-Mail-Adresse zum Lieferanten hinzufügen (JSON). Dieselbe Adresse als multipart sendet eine Mail, siehe `LieferantEmailVersandController` |
+
+### LieferantDokumentAbrufController
+
+**Basis-URL:** `/api/lieferanten`
+
+Dokumente eines Lieferanten abrufen und verknüpfen – nur die Dokumenttypen, die der Aufrufer laut Abteilungsrechten sehen darf (`LieferantDokumentZugriffService`; Handy-Token oder PC-Session, beides fehlt → 401). Nicht zu verwechseln mit `LieferantDokumentController` (`/api/lieferant-dokumente`).
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
 | `GET` | `/{id}/dokumente` | Dokumente des Lieferanten (optional `typ`) |
 | `GET` | `/{id}/dokumente/positionssuche` | Dokumente über ihre Positionen suchen (Material, Charge, Abmessung …) |
-| `POST` | `/{id}/dokumente/analyze` | Dokument per KI auslesen, ohne zu speichern (Import Schritt 1) |
-| `POST` | `/{id}/dokumente/import` | Dokument mit geprüften Daten speichern (Import Schritt 2). `.xml`: XML bleibt Original, Anzeige ist die Lesefassung; `datenquelle = "XML"` und `verifiziert = true` nur, wenn die Datei als E-Rechnung lesbar war. PDF zu einer Nummer, deren Beleg nur eine Lesefassung zeigt: das PDF ersetzt die Lesefassung (200 mit dem vorhandenen Beleg statt 409). XML zu einer Nummer, deren Beleg noch keine Original-XML hat: die XML wird dort vermerkt, PDF und Geschäftsdaten bleiben (200 mit dem vorhandenen Beleg). Beides nur am PC; Mobil-Scans und alle anderen Fälle bei vorhandener Nummer: 409. Scheitert das Speichern, antwortet der Weg mit 500 und rollt vollständig zurück (kein Beleg, keine Datei) |
-| `POST` | `/{id}/dokumente/lesefassung` | Vorschau: multipart-Feld `datei` (nur `.xml`, höchstens 10 MB) → `application/pdf` inline, `Cache-Control: no-store`; speichert nichts. 400 `{message}`: „Bitte eine XML-Datei auswählen.“, „Die Datei ist zu groß (höchstens 10 MB).“, „Die Datei ist keine lesbare E-Rechnung.“; 404 unbekannter Lieferant. Nur PC |
 | `POST` | `/{lieferantId}/dokumente/{dokumentId}/verknuepfen` | Dokument mit anderen Dokumenten verknüpfen (Belegkette) |
 | `GET` | `/berechtigungen` | Rechte eines Mitarbeiters für Lieferanten-Dokumente (`token`) |
 | `GET` | `/{lieferantId}/dokumente/{dokumentId}/download` | Lieferanten-Dokument herunterladen (bei einer XML-E-Rechnung das PDF: Lieferanten-PDF oder Lesefassung) |
+
+### LieferantDokumentImportController
+
+**Basis-URL:** `/api/lieferanten`
+
+Manueller Dokument-Importer (PC und Handy-Scan). Der Controller prüft Lieferant und Scan-Rechte der Handy-App; Auslesen und Speichern macht `LieferantDokumentImportService`.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `POST` | `/{id}/dokumente/analyze` | Dokument per KI auslesen, ohne zu speichern (Import Schritt 1) |
+| `POST` | `/{id}/dokumente/import` | Dokument mit geprüften Daten speichern (Import Schritt 2). `.xml`: XML bleibt Original, Anzeige ist die Lesefassung; `datenquelle = "XML"` und `verifiziert = true` nur, wenn die Datei als E-Rechnung lesbar war. PDF zu einer Nummer, deren Beleg nur eine Lesefassung zeigt: das PDF ersetzt die Lesefassung (200 mit dem vorhandenen Beleg statt 409). XML zu einer Nummer, deren Beleg noch keine Original-XML hat: die XML wird dort vermerkt, PDF und Geschäftsdaten bleiben (200 mit dem vorhandenen Beleg). Beides nur am PC; Mobil-Scans und alle anderen Fälle bei vorhandener Nummer: 409. Scheitert das Speichern, antwortet der Weg mit 500 und rollt vollständig zurück (kein Beleg, keine Datei) |
+
+Die E-Rechnungs-Endpunkte `POST /{id}/dokumente/lesefassung` und `GET /{lieferantId}/dokumente/{dokumentId}/original-xml` liegen im `LieferantERechnungController`:
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `POST` | `/{id}/dokumente/lesefassung` | Vorschau: multipart-Feld `datei` (nur `.xml`, höchstens 10 MB) → `application/pdf` inline, `Cache-Control: no-store`; speichert nichts. 400 `{message}`: „Bitte eine XML-Datei auswählen.“, „Die Datei ist zu groß (höchstens 10 MB).“, „Die Datei ist keine lesbare E-Rechnung.“; 404 unbekannter Lieferant. Nur PC |
 | `GET` | `/{lieferantId}/dokumente/{dokumentId}/original-xml` | Original-XML der E-Rechnung, unverändert: `application/xml`, immer `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-cache, private`. 404, wenn Lieferant oder Dokument fehlt, das Dokument nicht zum Lieferanten gehört, nicht sichtbar ist oder keine XML hat. Nur PC |
+
+### LieferantNotizController
+
+**Basis-URL:** `/api/lieferanten` – Logik in `LieferantNotizService`.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
 | `GET` | `/{id}/notizen` | Notizen (optional Suche `q`) |
 | `POST` | `/{id}/notizen` | Notiz anlegen |
 | `DELETE` | `/{id}/notizen/{notizId}` | Notiz löschen |
+
+### LieferantBildController
+
+**Basis-URL:** `/api/lieferanten` – Logik in `LieferantBildService`, DTO über `LieferantBildMapper` (auch für die Bilder einer Reklamation). Die Handy-App sieht nur Fotos, die zu einer Reklamation desselben Lieferanten gehören.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
 | `GET` | `/{id}/bilder` | Bilder des Lieferanten |
 | `GET` | `/bilder/file/{dateiname:.+}` | Bilddatei |
 | `GET` | `/bilder/file/{dateiname:.+}/vorschau` | Verkleinerte Vorschau (höchstens 300 px) |
 | `POST` | `/{id}/bilder` | Bild hochladen |
 | `DELETE` | `/{id}/bilder/{bildId}` | Bild löschen |
+
+### LieferantEmailVersandController
+
+**Basis-URL:** `/api/lieferanten` – Signatur, Ablage im E-Mail-Archiv des Lieferanten und SMTP-Versand in `LieferantEmailVersandService`.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `POST` | `/{id}/emails` | Mail an den Lieferanten senden (multipart: Teil `dto`, optional `attachments`); 404 unbekannter Lieferant, 500 wenn Ablage oder Versand scheitern. SMTP-Zugang über `SmtpVersandFabrik` |
 
 Das frühere Textfeld `vertreter` gibt es nicht mehr (Migration V450 hat es in die Ansprechpartner übernommen, Aufgabe „Vertreter“). Schickt ein Client es noch mit, wird es ignoriert.
 
@@ -2219,7 +2262,12 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 53 | `LieferantDokumentController` | `/api/lieferant-dokumente` | 13 | 7 |
 | 54 | `LieferantDokumentPositionController` | `/api/bestellungen-uebersicht/positionen` | 4 | 7 |
 | 55 | `LieferantDokumentWartungController` | `/api/admin/lieferant-dokumente` | 1 | 7 |
-| 56 | `LieferantenController` | `/api/lieferanten` | 29 | 7 |
+| 56 | `LieferantenController` | `/api/lieferanten` | 9 | 7 |
+| 56a | `LieferantDokumentAbrufController` | `/api/lieferanten` | 5 | 7 |
+| 56b | `LieferantDokumentImportController` | `/api/lieferanten` | 2 | 7 |
+| 56c | `LieferantNotizController` | `/api/lieferanten` | 3 | 7 |
+| 56d | `LieferantBildController` | `/api/lieferanten` | 5 | 7 |
+| 56e | `LieferantEmailVersandController` | `/api/lieferanten` | 1 | 7 |
 | 57 | `LieferantReklamationController` | `/api/reklamationen` | 7 | 7 |
 | 58 | `LieferantWartungController` | `/api/admin/lieferanten` | 1 | 7 |
 | 59 | `LohnabrechnungController` | `/api/lohnabrechnungen` | 14 | 12 |

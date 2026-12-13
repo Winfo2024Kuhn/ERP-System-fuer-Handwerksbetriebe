@@ -68,7 +68,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
  * mit der echten {@link SecurityConfig} und dem echten {@link LieferantDokumentZugriffService}.
  * Aufrufer ist die Session (PC) oder das Mitarbeiter-Token (Mobile), nie ein Client-Parameter.
  */
-@WebMvcTest(controllers = { LieferantenController.class, DokumentUebersichtController.class })
+@WebMvcTest(controllers = { LieferantenController.class, LieferantDokumentAbrufController.class,
+        DokumentUebersichtController.class })
 @Import({ SecurityConfig.class, LieferantDokumentZugriffService.class,
         LieferantDokumentRechteSecurityTest.EchteFilterBeans.class })
 class LieferantDokumentRechteSecurityTest {
@@ -104,46 +105,19 @@ class LieferantDokumentRechteSecurityTest {
     @MockitoBean
     private FrontendUserDetailsService frontendUserDetailsService;
 
-    // Weitere Abhängigkeiten des LieferantenController (für diese Tests ohne Bedeutung)
+    // Weitere Abhängigkeiten von LieferantenController und LieferantDokumentAbrufController
     @MockitoBean
-    private org.example.kalkulationsprogramm.service.mail.SentMailArchiver sentMailArchiver;
+    private org.example.kalkulationsprogramm.service.LieferantStammdatenService stammdatenService;
     @MockitoBean
-    private org.example.kalkulationsprogramm.service.BildVorschauService bildVorschauService;
-        @MockitoBean org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.repository.KostenstelleRepository kostenstelleRepository;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.service.LieferantStandardKostenstelleAutoAssigner standardKostenstelleAutoAssigner;
+    private org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @MockitoBean
     private org.example.kalkulationsprogramm.mapper.LieferantMapper lieferantMapper;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.service.LieferantEmailResolver lieferantEmailResolver;
     @MockitoBean
     private org.example.kalkulationsprogramm.service.LieferantArtikelpreisService artikelpreisService;
     @MockitoBean
     private org.example.kalkulationsprogramm.repository.LieferantDokumentRepository lieferantDokumentRepository;
     @MockitoBean
-    private org.example.kalkulationsprogramm.service.DokumentAnalyseService dokumentAnalyseService;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.service.BelegZuordnungService belegZuordnungService;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.repository.LieferantNotizRepository notizRepository;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.repository.LieferantBildRepository lieferantBildRepository;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.repository.EmailRepository emailRepository;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.service.FrontendUserProfileService frontendUserProfileService;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.service.EmailSignatureService emailSignatureService;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.service.SystemSettingsService systemSettingsService;
-    @MockitoBean
     private LieferantDokumentDateiService dokumentDateiService;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.service.LieferantDateiablage dateiablage;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien belegDateien;
 
     // ---------------------------------------------------------------- Helfer
 

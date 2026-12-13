@@ -33,7 +33,11 @@ public class AnmeldeCodes {
     private final MitarbeiterRepository repository;
     private final MailSecretService verschluesselung;
 
-    /** Aktiver Mensch zu diesem Code (Groß-/Kleinschreibung und Leerraum egal), sonst leer. */
+    /**
+     * Aktiver Mensch zu diesem Code (Groß-/Kleinschreibung und Leerraum egal), sonst leer.
+     * Fehlt der Code oder ist er leer, kommt ohne Datenbankabfrage leer zurück – Aufrufer
+     * brauchen keine eigene Prüfung davor.
+     */
     @Transactional(readOnly = true)
     public Optional<Mitarbeiter> findeAktiven(String code) {
         String hash = AnmeldeCodeHash.von(code);

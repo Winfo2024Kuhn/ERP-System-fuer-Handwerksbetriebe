@@ -13,7 +13,7 @@ export const BESTELLBEDARF_AKTIV = false;
 
 /**
  * Knopf „E-Mail“ je Lieferant auf der Seite „Bedarf“ (Bestellanfrage per E-Mail).
- * Der Dialog dahinter (`BestellungEmailModal`) ist vorbereitet und getestet.
+ * Der Dialog dahinter (`features/bestellungen/bedarf/BestellungEmailModal`) ist vorbereitet und getestet.
  */
 export const BESTELLANFRAGE_PER_EMAIL_AKTIV = false;
 

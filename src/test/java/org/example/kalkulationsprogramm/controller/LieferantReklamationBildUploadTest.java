@@ -58,7 +58,7 @@ class LieferantReklamationBildUploadTest {
 
     /**
      * Reklamationsfotos landen im Bilder-Ordner des Lieferanten unter dem konfigurierten
-     * upload.path – dort, wo die Bild-Endpunkte im LieferantenController sie suchen.
+     * upload.path – dort, wo die Bild-Endpunkte im LieferantBildController sie suchen.
      */
     @Test
     void fotoLandetImBilderOrdnerDesLieferanten(@TempDir Path ablageOrdner) throws Exception {
