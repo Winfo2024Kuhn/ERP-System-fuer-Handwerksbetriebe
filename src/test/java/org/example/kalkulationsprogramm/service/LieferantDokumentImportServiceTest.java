@@ -1,0 +1,159 @@
+package org.example.kalkulationsprogramm.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.io.UncheckedIOException;
+import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Optional;
+
+import org.example.kalkulationsprogramm.domain.LieferantDokument;
+import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
+import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
+import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.domain.Mitarbeiter;
+import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
+import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
+import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
+import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
+import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+@ExtendWith(MockitoExtension.class)
+class LieferantDokumentImportServiceTest {
+
+    @Mock
+    DokumentAnalyseService analyse;
+    @Mock
+    ERechnungBelegDateien belegDateien;
+    @Mock
+    LieferantDokumentRepository dokumentRepository;
+    @Mock
+    LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository;
+    @Mock
+    BelegZuordnungService belegZuordnung;
+    @Mock
+    LieferantStandardKostenstelleAutoAssigner kostenstelle;
+    @Mock
+    AnmeldeCodes anmeldeCodes;
+    @InjectMocks
+    LieferantDokumentImportService service;
+
+    private final MockMultipartFile pdf = new MockMultipartFile("datei", "../Rechnung_Muster.pdf", "application/pdf",
+            "%PDF-1.4".getBytes());
+
+    @Test
+    void analyseOhneErgebnisLiefertStandardwerteUndRaeumtAuf() throws Exception {
+        var tempPfad = ArgumentCaptor.forClass(Path.class);
+        when(analyse.analyzeFileForMultipleInvoices(tempPfad.capture(), eq("Rechnung_Muster.pdf")))
+                .thenReturn(new ArrayList<>());
+
+        var ergebnis = service.analysiere(pdf);
+
+        assertThat(ergebnis).singleElement().satisfies(e -> {
+            assertThat(e.getPageRange()).isEqualTo("alle");
+            assertThat(e.getAnalyzeResponse().getDokumentTyp()).isEqualTo(LieferantDokumentTyp.RECHNUNG);
+            assertThat(e.getAnalyzeResponse().getAnalyseQuelle()).isEqualTo("KEINE");
+        });
+        assertThat(tempPfad.getValue().getParent()).isEqualTo(Path.of(System.getProperty("java.io.tmpdir")));
+        assertThat(Files.exists(tempPfad.getValue())).isFalse();
+    }
+
+    @Test
+    void analyseMitPunktPunktImNamenWirdAbgelehnt() {
+        var datei = new MockMultipartFile("datei", "Rechnung..pdf", "application/pdf", new byte[] { 1 });
+        assertThatThrownBy(() -> service.analysiere(datei)).isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(analyse);
+    }
+
+    @Test
+    void nummerVergebenNurMitText() {
+        when(geschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(7L, "RE-1")).thenReturn(true);
+        assertThat(service.nummerVergeben(7L, "RE-1")).isTrue();
+        assertThat(service.nummerVergeben(7L, "  ")).isFalse();
+        assertThat(service.nummerVergeben(7L, null)).isFalse();
+    }
+
+    @Test
+    void ergaenzenMitSpeicherfehlerIst500() {
+        when(belegDateien.ordneUploadVorhandenemBelegZu(7L, "RE-1", LieferantDokumentTyp.RECHNUNG, pdf, false))
+                .thenThrow(new UncheckedIOException(new java.io.IOException("voll")));
+        assertThatThrownBy(() -> service.ergaenzeVorhandenenBeleg(7L, "RE-1", LieferantDokumentTyp.RECHNUNG, pdf, false))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode().value()).isEqualTo(500));
+    }
+
+    @Test
+    void importLegtDokumentMitGeprueftenDatenUndUploaderAn() throws Exception {
+        when(belegDateien.speichereUpload(7L, pdf)).thenReturn(
+                new ERechnungBelegDateien.Upload("Rechnung.xml", "uuid.pdf", "uuid.xml", true, null, null));
+        when(dokumentRepository.save(any())).thenAnswer(a -> a.getArgument(0));
+        when(geschaeftsdokumentRepository.saveAndFlush(any())).thenAnswer(a -> a.getArgument(0));
+        var max = new Mitarbeiter();
+        when(anmeldeCodes.findeAktiven("tok")).thenReturn(Optional.of(max));
+        doThrow(new IllegalStateException("egal")).when(kostenstelle).applyIfApplicable(any());
+        var request = new LieferantDokumentDto.ImportRequest();
+        request.setDokumentNummer("RE-1");
+        request.setBetragBrutto(new BigDecimal("119.00"));
+
+        LieferantDokument dokument = service.importiere(lieferant(), LieferantDokumentTyp.RECHNUNG, pdf, request, "tok");
+
+        assertThat(dokument.getUploadedBy()).isSameAs(max);
+        assertThat(dokument.getGespeicherterDateiname()).isEqualTo("uuid.pdf");
+        LieferantGeschaeftsdokument daten = dokument.getGeschaeftsdaten();
+        assertThat(daten.getDokumentNummer()).isEqualTo("RE-1");
+        assertThat(daten.getAiConfidence()).isEqualTo(1.0);
+        assertThat(daten.getDatenquelle()).isEqualTo("XML");
+        assertThat(daten.getVerifiziert()).isTrue();
+        verify(belegZuordnung).ordneEin(dokument);
+    }
+
+    @Test
+    void importOhneTokenUndOhneLesefassung() throws Exception {
+        when(belegDateien.speichereUpload(7L, pdf)).thenReturn(
+                new ERechnungBelegDateien.Upload("Rechnung.pdf", "uuid.pdf", null, false, null, null));
+        when(dokumentRepository.save(any())).thenAnswer(a -> a.getArgument(0));
+        when(geschaeftsdokumentRepository.saveAndFlush(any())).thenAnswer(a -> a.getArgument(0));
+
+        var dokument = service.importiere(lieferant(), LieferantDokumentTyp.LIEFERSCHEIN, pdf,
+                new LieferantDokumentDto.ImportRequest(), null);
+
+        assertThat(dokument.getTyp()).isEqualTo(LieferantDokumentTyp.LIEFERSCHEIN);
+        assertThat(dokument.getGeschaeftsdaten().getDatenquelle()).isNotEqualTo("XML");
+        assertThat(dokument.getUploadedBy()).isNull();
+    }
+
+    @Test
+    void importFehlerWirdZu500() throws Exception {
+        when(belegDateien.speichereUpload(7L, pdf)).thenThrow(new java.io.IOException("/geheim/pfad"));
+
+        assertThatThrownBy(() -> service.importiere(lieferant(), LieferantDokumentTyp.RECHNUNG, pdf,
+                new LieferantDokumentDto.ImportRequest(), null))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode().value()).isEqualTo(500));
+        verify(dokumentRepository, never()).save(any());
+    }
+
+    private static Lieferanten lieferant() {
+        var l = new Lieferanten();
+        l.setId(7L);
+        return l;
+    }
+}

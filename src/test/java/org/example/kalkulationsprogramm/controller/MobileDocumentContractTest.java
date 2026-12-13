@@ -35,12 +35,15 @@ class MobileDocumentContractTest {
     @InjectMocks ProjektController projects;
     @InjectMocks AnfrageController enquiries;
     @InjectMocks LieferantenController suppliers;
+    @InjectMocks LieferantDokumentAbrufController supplierDocuments;
+    @InjectMocks LieferantBildController supplierPictures;
 
     @BeforeEach void mobile() {
         // Echte Dateisuche: Lieferanten-Dokumente liegen direkt im Upload-Ordner storage.
-        org.springframework.test.util.ReflectionTestUtils.setField(suppliers, "dokumentDateiService",
+        org.springframework.test.util.ReflectionTestUtils.setField(supplierDocuments, "dokumentDateiService",
             new LieferantDokumentDateiService(storage.toString(), storage.toString(), storage.toString(), storage.toString()));
-        org.springframework.test.util.ReflectionTestUtils.setField(suppliers, "mailAttachmentDir", storage.toString());
+        org.springframework.test.util.ReflectionTestUtils.setField(supplierPictures, "bildService",
+            new LieferantBildService(pictures, null));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(new MobilePrincipal(7L), null, List.of()));
         // Echter Service: Der handelnde Mitarbeiter kommt aus dem Token (MobilePrincipal), nicht aus Headern.
         var angemeldet = new AngemeldeterMitarbeiterService(profiles, employees);
@@ -48,6 +51,8 @@ class MobileDocumentContractTest {
         org.springframework.test.util.ReflectionTestUtils.setField(enquiries, "angemeldeterMitarbeiter", angemeldet);
         // Echter Zugriffs-Service: prüft, dass der Header-Token (MobilePrincipal) die Abteilungsrechte des Mitarbeiters bekommt.
         org.springframework.test.util.ReflectionTestUtils.setField(suppliers, "dokumentZugriffService",
+            new LieferantDokumentZugriffService(belege, documents));
+        org.springframework.test.util.ReflectionTestUtils.setField(supplierDocuments, "dokumentZugriffService",
             new LieferantDokumentZugriffService(belege, documents));
     }
     private org.springframework.security.core.Authentication auth() { return SecurityContextHolder.getContext().getAuthentication(); }
@@ -138,14 +143,14 @@ class MobileDocumentContractTest {
         when(documents.getBerechtigungen(7L)).thenReturn(LieferantDokumentDto.BerechtigungenResponse.builder()
             .sichtbareTypen(List.of(LieferantDokumentTyp.LIEFERSCHEIN)).scanbarTypen(List.of()).build());
         when(belege.aufrufer(null, auth())).thenReturn(employee(7L));
-        assertThat(suppliers.downloadDokument(1L,2L,null,auth()).getStatusCode().value()).isEqualTo(404);
+        assertThat(supplierDocuments.downloadDokument(1L,2L,null,auth()).getStatusCode().value()).isEqualTo(404);
         verify(documents).getBerechtigungen(7L);
     }
     @Test void lieferantenVorschauOhneReklamationIstMobilNichtFreigegeben() {
         var supplier = new Lieferanten(); supplier.setId(1L);
         var image = new LieferantBild(); image.setLieferant(supplier); image.setGespeicherterDateiname("intern.jpg");
         when(pictures.findByGespeicherterDateiname("intern.jpg")).thenReturn(Optional.of(image));
-        assertThat(suppliers.getBildVorschau("intern.jpg").getStatusCode().value()).isEqualTo(404);
+        assertThat(supplierPictures.getBildVorschau("intern.jpg").getStatusCode().value()).isEqualTo(404);
         verifyNoInteractions(thumbnails);
     }
     @Test void freigegebenerLieferantenDokumenttypIstWeiterLesbar() throws Exception {
@@ -157,7 +162,7 @@ class MobileDocumentContractTest {
         when(documents.getBerechtigungen(7L)).thenReturn(LieferantDokumentDto.BerechtigungenResponse.builder()
             .sichtbareTypen(List.of(LieferantDokumentTyp.LIEFERSCHEIN)).scanbarTypen(List.of()).build());
         when(belege.aufrufer(null, auth())).thenReturn(employee(7L));
-        assertThat(suppliers.downloadDokument(1L,2L,null,auth()).getStatusCode().value()).isEqualTo(200);
+        assertThat(supplierDocuments.downloadDokument(1L,2L,null,auth()).getStatusCode().value()).isEqualTo(200);
     }
     @Test void eigeneNotizDarfNichtUeberFremdenElternpfadGeloeschtWerden() {
         var parent = new Projekt(); parent.setId(1L);

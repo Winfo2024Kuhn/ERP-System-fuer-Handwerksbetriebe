@@ -1,0 +1,1 @@
+var e={pdf:`pdf_icon.jpg`,xls:`excel_image.jpg`,xlsx:`excel_image.jpg`,xlsm:`excel_image.jpg`,xlsb:`excel_image.jpg`,tcd:`tenado_logo.jpg`,sza:`hicad_logo.png`};function t(t){let n=(t??``).toLowerCase(),r=n.lastIndexOf(`.`);if(r<0)return null;let i=e[n.slice(r+1)];return i?`/${i}`:null}export{t};

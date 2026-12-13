@@ -7,9 +7,9 @@ import org.example.kalkulationsprogramm.dto.LieferantReklamationDto;
 import org.example.kalkulationsprogramm.repository.*;
 import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
 import org.example.kalkulationsprogramm.service.LieferantDateiablage;
-import org.example.kalkulationsprogramm.controller.LieferantenController.LieferantBildDto;
+import org.example.kalkulationsprogramm.dto.Lieferant.LieferantBildDto;
+import org.example.kalkulationsprogramm.mapper.LieferantBildMapper;
 import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
-import static org.example.kalkulationsprogramm.controller.LieferantenController.bildPfadSegment;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -146,17 +146,7 @@ public class LieferantReklamationController {
 
             bild = bildRepository.save(bild);
 
-            LieferantBildDto dto = new LieferantBildDto();
-            dto.id = bild.getId();
-            dto.originalDateiname = bild.getOriginalDateiname();
-            dto.url = "/api/lieferanten/bilder/file/" + bildPfadSegment(bild.getGespeicherterDateiname());
-            dto.vorschauUrl = dto.url + "/vorschau";
-            dto.erstelltAm = bild.getErstelltAm();
-            if (mitarbeiter != null) {
-                dto.mitarbeiterVorname = mitarbeiter.getVorname();
-                dto.mitarbeiterNachname = mitarbeiter.getNachname();
-            }
-            return ResponseEntity.status(HttpStatus.CREATED).body(dto);
+            return ResponseEntity.status(HttpStatus.CREATED).body(LieferantBildMapper.zuDto(bild));
 
         } catch (IOException e) {
             return ResponseEntity.internalServerError().build();
@@ -207,20 +197,7 @@ public class LieferantReklamationController {
         dto.setBeschreibung(entity.getBeschreibung());
         dto.setStatus(entity.getStatus());
 
-        dto.setBilder(entity.getBilder().stream().map(b -> {
-            LieferantBildDto img = new LieferantBildDto();
-            img.id = b.getId();
-            img.originalDateiname = b.getOriginalDateiname();
-            img.url = "/api/lieferanten/bilder/file/" + bildPfadSegment(b.getGespeicherterDateiname());
-            img.vorschauUrl = img.url + "/vorschau";
-            img.beschreibung = b.getBeschreibung();
-            img.erstelltAm = b.getErstelltAm();
-            if (b.getHochgeladenVon() != null) {
-                img.mitarbeiterVorname = b.getHochgeladenVon().getVorname();
-                img.mitarbeiterNachname = b.getHochgeladenVon().getNachname();
-            }
-            return img;
-        }).collect(Collectors.toList()));
+        dto.setBilder(entity.getBilder().stream().map(LieferantBildMapper::zuDto).collect(Collectors.toList()));
 
         return dto;
     }

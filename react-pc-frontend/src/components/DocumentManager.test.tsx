@@ -105,3 +105,23 @@ describe('DocumentManager – Hochladen in "Diverse Dokumente"', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent('Fehler beim Hochladen der Dateien');
     });
 });
+
+describe('DocumentManager – Ladefehler', () => {
+    it('zeigt statt leerer Gruppen eine Meldung mit „Erneut versuchen“', async () => {
+        let versuch = 0;
+        vi.stubGlobal('fetch', vi.fn(async () => {
+            versuch += 1;
+            return versuch === 1
+                ? { ok: false, status: 500, json: async () => ({}) }
+                : { ok: true, status: 200, json: async () => [HOCHGELADEN] };
+        }));
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        zeigeAn({ projektId: 5 });
+
+        expect(await screen.findAllByText('Dokumente konnten nicht geladen werden.')).not.toHaveLength(0);
+        expect(screen.queryByRole('button', { name: /Diverse Dokumente/ })).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+        expect(await screen.findByRole('button', { name: /Diverse Dokumente\s*\(1\)/ })).toBeInTheDocument();
+    });
+});

@@ -138,11 +138,10 @@ describe('PdfCanvasViewer', () => {
 
         rerender(<PdfCanvasViewer url="/dokument-b.pdf" />);
 
-        // Dokument B ließ sich nicht laden – dann darf der Knopf NICHT einfach
-        // weiter das noch im Speicher liegende Dokument A ausdrucken.
-        await waitFor(() =>
-            expect(screen.getByRole('button', { name: 'Drucken' })).toBeDisabled()
-        );
+        // Dokument B ließ sich nicht laden – dann darf nichts mehr das noch im
+        // Speicher liegende Dokument A ausdrucken: Es gibt keinen Drucken-Knopf mehr.
+        await waitFor(() => expect(screen.getByTestId('pdf-fallback-error')).toBeInTheDocument());
+        expect(screen.queryByRole('button', { name: 'Drucken' })).not.toBeInTheDocument();
         expect(druckFrames()).toHaveLength(0);
     });
 
@@ -181,5 +180,20 @@ describe('PdfCanvasViewer', () => {
         // Es darf KEIN Vorschau-iframe existieren
         expect(document.querySelector('iframe[title="PDF Vorschau"]')).toBeNull();
     });
-});
 
+    it('zeigt beim Laden keinen Fehler und bei einem Ladefehler nur die Meldung, ohne Drucken-Knopf darüber', async () => {
+        let antworten: (wert: unknown) => void = () => {};
+        vi.stubGlobal('fetch', vi.fn(() => new Promise(r => { antworten = r; })));
+        render(<PdfCanvasViewer url="/api/dokumente/41" className="w-full h-full rounded-lg overflow-y-auto" />);
+
+        expect(await screen.findByText('PDF wird geladen …')).toBeInTheDocument();
+        expect(screen.queryByTestId('pdf-fallback-error')).not.toBeInTheDocument();
+
+        antworten({ ok: false, status: 500, blob: async () => new Blob() });
+        const fehler = await screen.findByTestId('pdf-fallback-error');
+        expect(fehler).toHaveTextContent('PDF konnte nicht geladen werden.');
+        expect(fehler).toHaveAttribute('role', 'alert');
+        expect(screen.queryByRole('button', { name: 'Drucken' })).not.toBeInTheDocument();
+        expect(screen.queryByText('PDF wird geladen …')).not.toBeInTheDocument();
+    });
+});
