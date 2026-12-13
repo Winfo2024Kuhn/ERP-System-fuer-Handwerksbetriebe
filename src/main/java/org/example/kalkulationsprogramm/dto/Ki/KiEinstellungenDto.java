@@ -53,6 +53,9 @@ public record KiEinstellungenDto(
      * @param eigeneWahl  {@code null}, wenn die Funktion dem Standard-Anbieter folgt
      * @param brauchtZustimmung die Funktion ist aus, bis ein Admin ausdrücklich zustimmt (z. B. BWA)
      * @param zugestimmt  Zustimmung erteilt; bei Funktionen ohne Zustimmungspflicht immer {@code true}
+     * @param tageslimit  höchstens so viele KI-Aufrufe am Tag; {@code null} bei Funktionen ohne Tagesgrenze
+     *                    (heute hat nur {@code SPAM_PRUEFUNG} eine)
+     * @param heuteVerbraucht Aufrufe heute; {@code null} bei Funktionen ohne Tagesgrenze
      */
     public record Funktion(
             String funktion,
@@ -65,7 +68,9 @@ public record KiEinstellungenDto(
             String hinweis,
             EigeneWahl eigeneWahl,
             boolean brauchtZustimmung,
-            boolean zugestimmt) {
+            boolean zugestimmt,
+            Integer tageslimit,
+            Integer heuteVerbraucht) {
     }
 
     /** @param modell {@code null} = Standard-Modell des Anbieters */

@@ -55,6 +55,10 @@ describe('kategorieFuerEintrag', () => {
         expect(kategorieFuerEintrag({ type: 'EMAIL', link: '/emails/newsletter/1' })).toBeUndefined();
     });
 
+    it('E-Mail mit Hinweis „Vielleicht Spam“ gehört zu EMAILS_SPAM_VERDACHT', () => {
+        expect(kategorieFuerEintrag({ type: 'EMAIL', link: '/emails/inbox/42?verdacht=true' })).toBe('EMAILS_SPAM_VERDACHT');
+    });
+
     it('andere Einträge gehören fest zu ihrer Kategorie', () => {
         expect(kategorieFuerEintrag({ type: 'TERMIN', link: '/kalender' })).toBe('TERMINE');
         expect(kategorieFuerEintrag({ type: 'MONATSABSCHLUSS', link: '/zeitbuchungen' })).toBe('MONATSABSCHLUSS');
@@ -174,6 +178,7 @@ describe('ohneSpalte', () => {
 describe('enthaeltEmailKategorie', () => {
     it('erkennt E-Mail-Ordner', () => {
         expect(enthaeltEmailKategorie(['TERMINE', 'EMAILS_SUPPLIERS'])).toBe(true);
+        expect(enthaeltEmailKategorie(['EMAILS_SPAM_VERDACHT'])).toBe(true);
         // Spam und Newsletter klingeln nicht mehr (#386): keine Mail-Kategorie der Glocke.
         expect(enthaeltEmailKategorie(['EMAILS_SPAM', 'EMAILS_NEWSLETTER'])).toBe(false);
         expect(enthaeltEmailKategorie(['TERMINE', 'URLAUBSANTRAEGE'])).toBe(false);

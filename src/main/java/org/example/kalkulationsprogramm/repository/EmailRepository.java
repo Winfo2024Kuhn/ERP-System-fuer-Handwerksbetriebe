@@ -298,10 +298,13 @@ public interface EmailRepository extends JpaRepository<Email, Long> {
   List<Long> findIdsOhneEinordnung(@Param("nachId") long nachId, Pageable seite);
 
   /**
-   * Automatisch als Spam einsortierte Mails eines Absenders (Adresse klein geschrieben), IDs
-   * aufsteigend nach {@code nachId}: Kandidaten, wenn der Absender als Kontakt eingetragen wird.
+   * Automatisch als Spam oder als „Vielleicht Spam“ (Posteingang mit Verdacht) einsortierte Mails
+   * eines Absenders (Adresse klein geschrieben), IDs aufsteigend nach {@code nachId}: Kandidaten, wenn
+   * der Absender als Kontakt eingetragen wird.
    */
-  @Query("SELECT e.id FROM Email e WHERE e.einordnung.kategorie = 'SPAM' AND e.einordnung.quelle = 'AUTOMATISCH' "
+  @Query("SELECT e.id FROM Email e WHERE e.einordnung.quelle = 'AUTOMATISCH' "
+      + "AND (e.einordnung.kategorie = 'SPAM' "
+      + "OR (e.einordnung.kategorie = 'POSTEINGANG' AND e.einordnung.verdacht IS NOT NULL)) "
       + "AND LOWER(e.fromAddress) = :adresse AND e.id > :nachId ORDER BY e.id ASC")
   List<Long> findIdsAutomatischerSpamVon(@Param("adresse") String adresse, @Param("nachId") long nachId,
       Pageable seite);
@@ -329,6 +332,22 @@ public interface EmailRepository extends JpaRepository<Email, Long> {
 
   /** Höchstens so lange (ms) warten die Einordnungs-Läufe auf eine gesperrte Mail. */
   String SPERRE_WARTEN_MS = "5000";
+
+  /**
+   * JPQL-Bedingung (Alias {@code e}) für einen offenen „Vielleicht Spam“: Posteingang, eingehend,
+   * nicht gelöscht, keinem Vorgang zugeordnet, keine mögliche Anfrage. Gemeinsam für Liste, Glocke
+   * und Spam-Auswertung; dieselbe Regel in Java: {@code SpamVerdachtGrund.offen(Email)}.
+   */
+  String OFFENER_VERDACHT = "e.einordnung.verdacht IS NOT NULL "
+      + "AND e.direction = 'IN' "
+      + "AND e.zuordnungTyp = 'KEINE' "
+      + "AND e.deletedAt IS NULL "
+      + "AND e.einordnung.kategorie = 'POSTEINGANG' "
+      + "AND e.isPotentialInquiry = false "
+      + "AND e.projekt IS NULL "
+      + "AND e.anfrage IS NULL "
+      + "AND e.lieferant IS NULL "
+      + "AND e.steuerberater IS NULL";
 
   /**
    * Posteingangs-Mails, die vor {@code cutoff} kamen, unauffällig im Posteingang liegen und noch
@@ -367,6 +386,25 @@ public interface EmailRepository extends JpaRepository<Email, Long> {
       "AND e.lieferant IS NULL " +
       "ORDER BY e.sentAt DESC")
   List<Email> findInboxFiltered();
+
+  /**
+   * Posteingang wie {@link #findInboxFiltered()}, aber nur „Vielleicht Spam“ (Verdacht gesetzt). Nutzt
+   * den Teilindex {@code idx_email_spam_verdacht} (V467); es sind wenige Zeilen.
+   */
+  @Query("SELECT e FROM Email e WHERE " + OFFENER_VERDACHT + " ORDER BY e.sentAt DESC")
+  List<Email> findInboxMitVerdacht();
+
+  /** Für die Spam-Auswertung: von der Prüfung selbst (Regeln oder KI) in den Spam gelegt seit {@code ab}. */
+  @Query("SELECT COUNT(e) FROM Email e WHERE e.einordnung.kategorie = 'SPAM' "
+      + "AND e.einordnung.quelle = 'AUTOMATISCH' AND e.einordnung.eingeordnetAm >= :ab")
+  long zaehleAutomatischSpamAb(@Param("ab") LocalDateTime ab);
+
+  /**
+   * Für die Spam-Auswertung: jetzt offene „Vielleicht Spam“ (alle Postfächer), dieselben Bedingungen
+   * wie {@link #findInboxMitVerdacht()}.
+   */
+  @Query("SELECT COUNT(e) FROM Email e WHERE " + OFFENER_VERDACHT)
+  long zaehleVielleichtSpamOffen();
 
   // ═══════════════════════════════════════════════════════════════
   // NEW FOLDERS: PROJECT, OFFER, SUPPLIER

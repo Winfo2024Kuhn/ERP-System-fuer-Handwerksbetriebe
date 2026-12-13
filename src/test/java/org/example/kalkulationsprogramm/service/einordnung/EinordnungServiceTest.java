@@ -3,7 +3,6 @@ package org.example.kalkulationsprogramm.service.einordnung;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -44,7 +43,7 @@ class EinordnungServiceTest {
     private static final LocalDateTime JETZT = LocalDateTime.of(2026, 12, 13, 10, 0);
     private static final String NUTZER = "max.mustermann";
 
-    @Mock private UebergangsPruefer pruefer;
+    @Mock private SpamPruefer pruefer;
     @Mock private SpamUrteilRepository urteile;
     @Mock private EmailBlacklistRepository sperrliste;
     @Mock private EmailRepository emails;
@@ -73,6 +72,13 @@ class EinordnungServiceTest {
         return email;
     }
 
+    private static final ImportHinweise ABMELDE_KOPF = new ImportHinweise(true, false, true, false);
+    private static final ImportHinweise NEU = new ImportHinweise(false, false, true, false);
+
+    private static SpamEntscheidung.Ergebnis ohneVerdacht(EinordnungKategorie kategorie, String belege) {
+        return new SpamEntscheidung.Ergebnis(kategorie, false, belege, false);
+    }
+
     private SpamUrteil gespeichertesUrteil() {
         ArgumentCaptor<SpamUrteil> captor = ArgumentCaptor.forClass(SpamUrteil.class);
         verify(urteile).save(captor.capture());
@@ -85,16 +91,16 @@ class EinordnungServiceTest {
         @Test
         void neueMailBekommtKategorieUndBelegeDerErkennung() {
             Email email = mail(1);
-            given(pruefer.pruefe(email, true)).willReturn(
-                    new UebergangsPruefer.Ergebnis(EinordnungKategorie.NEWSLETTER, "ABMELDE_KOPF,PUNKTE_12"));
+            given(pruefer.pruefe(email, ABMELDE_KOPF)).willReturn(
+                    ohneVerdacht(EinordnungKategorie.NEWSLETTER, "ABMELDE_KOPF,PUNKTE_12"));
 
-            kern.ordneAutomatischEin(email, new ImportHinweise(true));
+            kern.ordneAutomatischEin(email, ABMELDE_KOPF);
 
             Einordnung e = email.getEinordnung();
             assertThat(e.getKategorie()).isEqualTo(EinordnungKategorie.NEWSLETTER);
             assertThat(e.getQuelle()).isEqualTo(EinordnungQuelle.AUTOMATISCH);
             assertThat(e.getBelege()).isEqualTo("ABMELDE_KOPF,PUNKTE_12");
-            assertThat(e.getRegelVersion()).isEqualTo(UebergangsPruefer.REGEL_VERSION);
+            assertThat(e.getRegelVersion()).isEqualTo(SpamPruefer.REGEL_VERSION);
             assertThat(e.getEingeordnetAm()).isEqualTo(JETZT);
             verify(ereignisse).publishEvent(new EinordnungGeaendert(1L, null, EinordnungKategorie.NEWSLETTER,
                     EinordnungQuelle.AUTOMATISCH, null));
@@ -135,7 +141,7 @@ class EinordnungServiceTest {
         @Test
         void fehlerInDerBewertungLaesstKategorieLeer() {
             Email email = mail(5);
-            given(pruefer.pruefe(any(), anyBoolean())).willThrow(new IllegalStateException("kaputt"));
+            given(pruefer.pruefe(any(), any())).willThrow(new IllegalStateException("kaputt"));
 
             kern.ordneAutomatischEin(email, ImportHinweise.KEINE);
 
@@ -161,8 +167,8 @@ class EinordnungServiceTest {
             Email email = mail(9);
             given(sperrliste.existsByEmailAddress("max@mustermann.example")).willReturn(true);
             given(eigeneAdressen.istEigene("max@mustermann.example")).willReturn(true);
-            given(pruefer.pruefe(email, false)).willReturn(
-                    new UebergangsPruefer.Ergebnis(EinordnungKategorie.POSTEINGANG, "PUNKTE_3"));
+            given(pruefer.pruefe(email, ImportHinweise.KEINE)).willReturn(
+                    ohneVerdacht(EinordnungKategorie.POSTEINGANG, "PUNKTE_3"));
 
             kern.ordneAutomatischEin(email, ImportHinweise.KEINE);
 
@@ -174,8 +180,8 @@ class EinordnungServiceTest {
         void zugeordneteMailEinesGesperrtenAbsendersWirdNormalBewertet() {
             Email email = mail(8);
             email.assignToProjekt(new Projekt());
-            given(pruefer.pruefe(email, false)).willReturn(
-                    new UebergangsPruefer.Ergebnis(EinordnungKategorie.POSTEINGANG, "ZUGEORDNET"));
+            given(pruefer.pruefe(email, ImportHinweise.KEINE)).willReturn(
+                    ohneVerdacht(EinordnungKategorie.POSTEINGANG, "ZUGEORDNET"));
 
             kern.ordneAutomatischEin(email, ImportHinweise.KEINE);
 
@@ -188,18 +194,205 @@ class EinordnungServiceTest {
         void ausgehendeMailWirdNichtGegenDieSperrlisteGeprueft() {
             Email email = mail(7);
             email.setDirection(EmailDirection.OUT);
-            given(pruefer.pruefe(email, false)).willReturn(
-                    new UebergangsPruefer.Ergebnis(EinordnungKategorie.POSTEINGANG, "AUSGEHEND"));
+            given(pruefer.pruefe(email, ImportHinweise.KEINE)).willReturn(
+                    ohneVerdacht(EinordnungKategorie.POSTEINGANG, "AUSGEHEND"));
 
             kern.ordneAutomatischEin(email, ImportHinweise.KEINE);
 
             verifyNoInteractions(sperrliste);
             assertThat(email.getEinordnung().getKategorie()).isEqualTo(EinordnungKategorie.POSTEINGANG);
         }
+
+        @Test
+        void unklareNeueMailBekommtVerdachtUndKiPruefungNachDemCommit() {
+            Email email = mail(20);
+            given(pruefer.pruefe(email, NEU)).willReturn(new SpamEntscheidung.Ergebnis(
+                    EinordnungKategorie.POSTEINGANG, true, "VERDACHT_UNKLAR,PUNKTE_55", true));
+
+            kern.ordneAutomatischEin(email, NEU);
+
+            assertThat(email.getEinordnung().getVerdacht()).isEqualTo(EinordnungVerdacht.SPAM);
+            assertThat(email.getEinordnung().getBelege()).isEqualTo("VERDACHT_UNKLAR,PUNKTE_55");
+            verify(ereignisse).publishEvent(new SpamKiPruefungAngefragt(20L));
+        }
+
+        @Test
+        void imNachlaufGibtEsNieEineKiPruefung() {
+            Email email = mail(21);
+            given(pruefer.pruefe(email, ImportHinweise.KEINE)).willReturn(new SpamEntscheidung.Ergebnis(
+                    EinordnungKategorie.POSTEINGANG, true, "VERDACHT_UNKLAR,PUNKTE_55", true));
+
+            kern.ordneAutomatischEin(email, ImportHinweise.KEINE);
+
+            assertThat(email.getEinordnung().hatVerdacht()).isTrue();
+            verify(ereignisse, never()).publishEvent(any(SpamKiPruefungAngefragt.class));
+        }
+
+        @Test
+        void verdachtOhneKiPruefungFragtDieKiNicht() {
+            Email email = mail(22);
+            given(pruefer.pruefe(email, NEU)).willReturn(new SpamEntscheidung.Ergebnis(
+                    EinordnungKategorie.POSTEINGANG, true, "VERDACHT_ABSENDERNAME,PUNKTE_10", false));
+
+            kern.ordneAutomatischEin(email, NEU);
+
+            assertThat(email.getEinordnung().hatVerdacht()).isTrue();
+            verify(ereignisse, never()).publishEvent(any(SpamKiPruefungAngefragt.class));
+        }
+    }
+
+    @Nested
+    class KiUrteil {
+
+        private Email offenerVerdacht(long id) {
+            Email email = mail(id);
+            email.getEinordnung().setze(EinordnungKategorie.POSTEINGANG, EinordnungQuelle.AUTOMATISCH,
+                    "VERDACHT_UNKLAR,PUNKTE_55", SpamPruefer.REGEL_VERSION, JETZT.minusMinutes(1),
+                    EinordnungVerdacht.SPAM);
+            given(emails.findByIdZumEinordnen(id)).willReturn(Optional.of(email));
+            return email;
+        }
+
+        @Test
+        void sichererSpamGehtInDenSpam() {
+            Email email = offenerVerdacht(30);
+
+            kern.uebernimmKiUrteil(30L, new SpamKiUrteil(SpamKiUrteil.KiKategorie.SPAM, true));
+
+            Einordnung e = email.getEinordnung();
+            assertThat(e.getKategorie()).isEqualTo(EinordnungKategorie.SPAM);
+            assertThat(e.getQuelle()).isEqualTo(EinordnungQuelle.AUTOMATISCH);
+            assertThat(e.hatVerdacht()).isFalse();
+            assertThat(e.getBelege()).isEqualTo("KI_SPAM,PUNKTE_55");
+            verifyNoInteractions(urteile);
+        }
+
+        @Test
+        void sichererNewsletterUndSichereEchteMail() {
+            Email newsletter = offenerVerdacht(31);
+            Email echt = offenerVerdacht(32);
+
+            kern.uebernimmKiUrteil(31L, new SpamKiUrteil(SpamKiUrteil.KiKategorie.NEWSLETTER, true));
+            kern.uebernimmKiUrteil(32L, new SpamKiUrteil(SpamKiUrteil.KiKategorie.ECHT, true));
+
+            assertThat(newsletter.getEinordnung().getKategorie()).isEqualTo(EinordnungKategorie.NEWSLETTER);
+            assertThat(newsletter.getEinordnung().getBelege()).isEqualTo("KI_NEWSLETTER,PUNKTE_55");
+            assertThat(echt.getEinordnung().getKategorie()).isEqualTo(EinordnungKategorie.POSTEINGANG);
+            assertThat(echt.getEinordnung().hatVerdacht()).isFalse();
+            assertThat(echt.getEinordnung().getBelege()).isEqualTo("KI_ECHT,PUNKTE_55");
+        }
+
+        @Test
+        void sichereEchteMailMitHohenPunktenBehaeltDenVerdacht() {
+            // Schutz gegen Prompt-Injection: Ab 60 Punkten darf „echt“ den Warnhinweis nicht entfernen.
+            Email email = mail(40);
+            email.getEinordnung().setze(EinordnungKategorie.POSTEINGANG, EinordnungQuelle.AUTOMATISCH,
+                    "VERDACHT_UNKLAR,PUNKTE_60", SpamPruefer.REGEL_VERSION, JETZT.minusMinutes(1),
+                    EinordnungVerdacht.SPAM);
+            given(emails.findByIdZumEinordnen(40L)).willReturn(Optional.of(email));
+
+            kern.uebernimmKiUrteil(40L, new SpamKiUrteil(SpamKiUrteil.KiKategorie.ECHT, true));
+
+            assertThat(email.getEinordnung().getKategorie()).isEqualTo(EinordnungKategorie.POSTEINGANG);
+            assertThat(email.getEinordnung().hatVerdacht()).isTrue();
+            assertThat(email.getEinordnung().getBelege()).isEqualTo("VERDACHT_UNKLAR,PUNKTE_60");
+            assertThat(SpamVerdachtGrund.text(email.getEinordnung())).isEqualTo("Die Prüfung war nicht eindeutig.");
+        }
+
+        @Test
+        void sichereEchteMailOhnePunkteBelegBehaeltDenVerdacht() {
+            Email email = mail(41);
+            email.getEinordnung().setze(EinordnungKategorie.POSTEINGANG, EinordnungQuelle.AUTOMATISCH,
+                    "VERDACHT_UNKLAR", SpamPruefer.REGEL_VERSION, JETZT.minusMinutes(1), EinordnungVerdacht.SPAM);
+            given(emails.findByIdZumEinordnen(41L)).willReturn(Optional.of(email));
+
+            kern.uebernimmKiUrteil(41L, new SpamKiUrteil(SpamKiUrteil.KiKategorie.ECHT, true));
+
+            assertThat(email.getEinordnung().hatVerdacht()).isTrue();
+            assertThat(email.getEinordnung().getBelege()).isEqualTo("VERDACHT_UNKLAR");
+        }
+
+        @Test
+        void unsichereKiLaesstDenVerdachtMitNeuemGrund() {
+            Email email = offenerVerdacht(33);
+
+            kern.uebernimmKiUrteil(33L, new SpamKiUrteil(SpamKiUrteil.KiKategorie.SPAM, false));
+
+            assertThat(email.getEinordnung().getKategorie()).isEqualTo(EinordnungKategorie.POSTEINGANG);
+            assertThat(email.getEinordnung().hatVerdacht()).isTrue();
+            assertThat(email.getEinordnung().getBelege()).isEqualTo("VERDACHT_KI_UNSICHER,PUNKTE_55");
+            assertThat(SpamVerdachtGrund.text(email.getEinordnung())).isEqualTo("Die KI war sich nicht sicher.");
+        }
+
+        @Test
+        void entscheidungVonHandGewinnt() {
+            Email email = mail(34);
+            email.getEinordnung().setze(EinordnungKategorie.POSTEINGANG, EinordnungQuelle.HAND, "KEIN_SPAM", null,
+                    JETZT);
+            given(emails.findByIdZumEinordnen(34L)).willReturn(Optional.of(email));
+
+            kern.uebernimmKiUrteil(34L, new SpamKiUrteil(SpamKiUrteil.KiKategorie.SPAM, true));
+
+            assertThat(email.getEinordnung().getKategorie()).isEqualTo(EinordnungKategorie.POSTEINGANG);
+            assertThat(email.getEinordnung().getQuelle()).isEqualTo(EinordnungQuelle.HAND);
+            verifyNoInteractions(ereignisse);
+        }
+
+        @Test
+        void inzwischenZugeordneteMailWirdNieSpam() {
+            Email email = offenerVerdacht(35);
+            email.assignToProjekt(new Projekt());
+
+            kern.uebernimmKiUrteil(35L, new SpamKiUrteil(SpamKiUrteil.KiKategorie.SPAM, true));
+
+            assertThat(email.getEinordnung().getKategorie()).isEqualTo(EinordnungKategorie.POSTEINGANG);
+        }
+
+        @Test
+        void verschwundeneMailIstKeinFehler() {
+            given(emails.findByIdZumEinordnen(36L)).willReturn(Optional.empty());
+
+            kern.uebernimmKiUrteil(36L, new SpamKiUrteil(SpamKiUrteil.KiKategorie.SPAM, true));
+
+            verifyNoInteractions(ereignisse);
+        }
+
+        @Test
+        void datenNurSolangeDieMailAufDieKiWartet() {
+            Email wartet = mail(37);
+            wartet.setFromAnzeigename("Max Mustermann");
+            wartet.getEinordnung().setze(EinordnungKategorie.POSTEINGANG, EinordnungQuelle.AUTOMATISCH,
+                    "VERDACHT_UNKLAR,PUNKTE_55", SpamPruefer.REGEL_VERSION, JETZT, EinordnungVerdacht.SPAM);
+            Email vonHand = mail(38);
+            vonHand.getEinordnung().setze(EinordnungKategorie.POSTEINGANG, EinordnungQuelle.HAND, "HAND",
+                    SpamPruefer.REGEL_VERSION, JETZT);
+            given(emails.findById(37L)).willReturn(Optional.of(wartet));
+            given(emails.findById(38L)).willReturn(Optional.of(vonHand));
+            given(emails.findById(39L)).willReturn(Optional.empty());
+
+            assertThat(kern.datenFuerKiPruefung(37L)).get()
+                    .extracting(SpamKiPruefung.Daten::name).isEqualTo("Max Mustermann");
+            assertThat(kern.datenFuerKiPruefung(38L)).isEmpty();
+            assertThat(kern.datenFuerKiPruefung(39L)).isEmpty();
+        }
     }
 
     @Nested
     class VonHand {
+
+        @Test
+        void keinSpamLoeschtDenVerdacht() {
+            Email email = mail(40);
+            email.getEinordnung().setze(EinordnungKategorie.POSTEINGANG, EinordnungQuelle.AUTOMATISCH,
+                    "VERDACHT_UNKLAR,PUNKTE_55", SpamPruefer.REGEL_VERSION, JETZT, EinordnungVerdacht.SPAM);
+            given(urteile.findByEmailId(40L)).willReturn(Optional.empty());
+
+            kern.entscheideVonHand(email, HandEntscheidung.KEIN_SPAM, NUTZER);
+
+            assertThat(email.getEinordnung().hatVerdacht()).isFalse();
+            assertThat(email.getEinordnung().getQuelle()).isEqualTo(EinordnungQuelle.HAND);
+            assertThat(gespeichertesUrteil().getUrteil()).isEqualTo(SpamUrteilArt.KEIN_SPAM);
+        }
 
         @Test
         void istSpamSchreibtSpamUndUrteilVonHand() {
@@ -384,6 +577,25 @@ class EinordnungServiceTest {
 
             assertThat(geloescht.getDeletedAt()).isEqualTo(JETZT.minusDays(3));
             assertThat(geloescht.getEinordnung().getQuelle()).isEqualTo(EinordnungQuelle.SCHUTZ);
+        }
+
+        @Test
+        void vielleichtSpamImPosteingangWirdGeschuetztUndVerliertDenVerdacht() {
+            Email verdacht = mail(34);
+            verdacht.getEinordnung().setze(EinordnungKategorie.POSTEINGANG, EinordnungQuelle.AUTOMATISCH,
+                    "VERDACHT_UNKLAR,PUNKTE_55", SpamPruefer.REGEL_VERSION, JETZT.minusDays(1),
+                    EinordnungVerdacht.SPAM);
+            Email unauffaellig = eingeordnet(35, EinordnungKategorie.POSTEINGANG, EinordnungQuelle.AUTOMATISCH);
+            given(emails.findAllByIdZumEinordnen(List.of(34L, 35L))).willReturn(List.of(verdacht, unauffaellig));
+
+            assertThat(kern.schuetzeAlsBekanntenKontakt(List.of(34L, 35L))).isEqualTo(1);
+
+            assertThat(verdacht.getEinordnung().getKategorie()).isEqualTo(EinordnungKategorie.POSTEINGANG);
+            assertThat(verdacht.getEinordnung().getQuelle()).isEqualTo(EinordnungQuelle.SCHUTZ);
+            assertThat(verdacht.getEinordnung().hatVerdacht()).isFalse();
+            assertThat(unauffaellig.getEinordnung().getQuelle()).isEqualTo(EinordnungQuelle.AUTOMATISCH);
+            verify(urteile).urteileStillFallsOhneUrteil(34L, JETZT);
+            verify(urteile, never()).urteileStillFallsOhneUrteil(35L, JETZT);
         }
 
         @Test

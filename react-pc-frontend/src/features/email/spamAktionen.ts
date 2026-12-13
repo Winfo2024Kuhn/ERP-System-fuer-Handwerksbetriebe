@@ -2,8 +2,11 @@ import { CheckCircle2, Inbox, ShieldCheck, ShieldX, type LucideIcon } from 'luci
 import type { EmailOrdnerWert } from './emailCenterModel';
 import type { VerschiebeZiel } from './emailOrdner';
 
-/** Die Knöpfe aus der Tabelle „Knopf → Kategorie → Urteil“ (Spec Spam-Einordnung, §2). */
-export type EinordnungsArt = 'spam' | 'keinSpam' | 'keinNewsletter' | 'newsletterBestaetigen';
+/**
+ * Die Knöpfe aus der Tabelle „Knopf → Kategorie → Urteil“ (Spec Spam-Einordnung, §2). `verdachtVerwerfen` ist
+ * „Kein Spam“ am Hinweis „Vielleicht Spam“ im Posteingang: gleicher Aufruf, aber die Mail bleibt liegen.
+ */
+export type EinordnungsArt = 'spam' | 'keinSpam' | 'keinNewsletter' | 'newsletterBestaetigen' | 'verdachtVerwerfen';
 
 export interface EinordnungsRegel {
     /** Letzter Teil von `POST /api/emails/{id}/…`. */
@@ -14,6 +17,8 @@ export interface EinordnungsRegel {
     /** Ersatztext, wenn der Server für eine einzelne Mail keine Meldung schickt. */
     fehler: string;
     teilFehler: (fehlgeschlagen: number, gesamt: number) => string;
+    /** Die Mail bleibt in der Liste, nur der Hinweis „Vielleicht Spam“ verschwindet. */
+    bleibtLiegen?: true;
 }
 
 const zurueckImPosteingang = (einzeln: string) => (n: number) =>
@@ -41,6 +46,12 @@ export const EINORDNUNG: Record<EinordnungsArt, EinordnungsRegel> = {
         erfolg: n => (n === 1 ? 'Newsletter bestätigt.' : `${n} Newsletter bestätigt.`),
         fehler: 'Der Newsletter konnte nicht bestätigt werden. Bitte noch einmal versuchen.',
         teilFehler: (f, m) => `${f} von ${m} Newsletter konnten nicht bestätigt werden. Bitte noch einmal versuchen.`,
+    },
+    verdachtVerwerfen: {
+        pfad: 'mark-not-spam', label: 'Kein Spam', icon: ShieldCheck, bleibtLiegen: true,
+        erfolg: n => (n === 1 ? 'Hinweis entfernt. Die E-Mail bleibt im Posteingang.' : `Hinweis bei ${n} E-Mails entfernt.`),
+        fehler: 'Der Hinweis konnte nicht entfernt werden. Bitte noch einmal versuchen.',
+        teilFehler: (f, m) => `Bei ${f} von ${m} E-Mails konnte der Hinweis nicht entfernt werden. Bitte noch einmal versuchen.`,
     },
 };
 

@@ -28,8 +28,8 @@ import lombok.NoArgsConstructor;
  *
  * <p>{@link UrteilQuelle#HAND} = Knopf im E-Mail-Center, {@link UrteilQuelle#STILL} = aus einer
  * Handlung geschlossen (Antwort, Zuordnung von Hand, zwei Monate unauffällig im Posteingang). Ein
- * stilles Urteil überschreibt nie ein Urteil von Hand. Heute ist die Tabelle ein Protokoll; ein
- * Lernfilter liest sie nicht.</p>
+ * stilles Urteil überschreibt nie ein Urteil von Hand. Die Tabelle ist ein Protokoll; die
+ * Spam-Auswertung ({@link SpamAuswertungService}) zählt die Urteile von Hand, ein Lernfilter liest sie nicht.</p>
  */
 @Entity
 @Table(name = "spam_urteil")

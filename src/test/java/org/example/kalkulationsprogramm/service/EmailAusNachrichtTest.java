@@ -52,7 +52,8 @@ class EmailAusNachrichtTest {
 
     @BeforeEach
     void aufbauen() throws Exception {
-        ausNachricht = new EmailAusNachricht(lieferantenRepository);
+        ausNachricht = new EmailAusNachricht(lieferantenRepository,
+                java.time.Clock.fixed(Instant.ofEpochMilli(SENDEDATUM), ZoneId.systemDefault()));
         when(ordner.getFullName()).thenReturn("INBOX");
         when(ordner.getUID(any())).thenReturn(7L);
     }
@@ -84,6 +85,40 @@ class EmailAusNachrichtTest {
             assertThat(email.isRead()).isFalse();
             assertThat(email.isNewsletter()).isFalse();
             assertThat(email.getId()).isNull();
+        }
+
+        @Test
+        @DisplayName("Ohne Datumszeile gilt die Empfangszeit des Servers (für Sortierung und Altbestand-Regel)")
+        void ohneDatumGiltEmpfangszeit() throws Exception {
+            Message vorlage = nachricht(Map.of());
+            vorlage.removeHeader("Date");
+            ByteArrayOutputStream roh = new ByteArrayOutputStream();
+            vorlage.writeTo(roh);
+            Date empfangen = new Date(SENDEDATUM + 60_000L);
+            Message msg = new MimeMessage(session, new ByteArrayInputStream(roh.toByteArray())) {
+                @Override
+                public Date getReceivedDate() {
+                    return empfangen;
+                }
+            };
+
+            Email email = ausNachricht.baue(msg, ordner, "<kopf@example.org>", false, EmailDirection.IN);
+
+            assertThat(email.getSentAt()).isEqualTo(
+                    LocalDateTime.ofInstant(empfangen.toInstant(), ZoneId.systemDefault()));
+        }
+
+        @Test
+        @DisplayName("Altbestand richtet sich nach der Empfangszeit des Servers, nicht nach der Datumszeile")
+        void altbestandNachEmpfangszeit() throws Exception {
+            long vierTage = 4L * 24 * 60 * 60 * 1000;
+            Message alteDatumszeile = mitEmpfangszeit(new Date(SENDEDATUM - vierTage), new Date(SENDEDATUM));
+            Message alteEmpfangszeit = mitEmpfangszeit(new Date(SENDEDATUM), new Date(SENDEDATUM - vierTage));
+            Message ohneEmpfangszeit = mitEmpfangszeit(new Date(SENDEDATUM - vierTage), null);
+
+            assertThat(ausNachricht.istAltbestand(alteDatumszeile)).isFalse();
+            assertThat(ausNachricht.istAltbestand(alteEmpfangszeit)).isTrue();
+            assertThat(ausNachricht.istAltbestand(ohneEmpfangszeit)).isFalse();
         }
 
         @Test
@@ -128,6 +163,42 @@ class EmailAusNachrichtTest {
 
             assertThat(email).isNotNull();
             assertThat(email.getFromAddress()).isNull();
+        }
+    }
+
+    @Nested
+    class AbsenderUndAnbieter {
+
+        @Test
+        @DisplayName("Anzeigename des Absenders wird bereinigt gespeichert")
+        void anzeigename() throws Exception {
+            Message msg = nachricht(Map.of());
+            msg.setFrom(new InternetAddress("info@xyz-shop.example", "Sparkasse\u0007 Musterstadt", "UTF-8"));
+
+            Email email = ausNachricht.baue(msg, ordner, "<kopf@example.org>", false, EmailDirection.IN);
+
+            assertThat(email.getFromAddress()).isEqualTo("info@xyz-shop.example");
+            assertThat(email.getFromAnzeigename()).isEqualTo("Sparkasse Musterstadt");
+        }
+
+        @Test
+        @DisplayName("Ohne Anzeigenamen bleibt das Feld leer")
+        void ohneAnzeigename() throws Exception {
+            Email email = ausNachricht.baue(nachricht(Map.of()), ordner, "<kopf@example.org>", false,
+                    EmailDirection.IN);
+
+            assertThat(email.getFromAnzeigename()).isNull();
+        }
+
+        @Test
+        @DisplayName("Spam-Kennzeichnung des Anbieters wird erkannt")
+        void anbieterSpam() throws Exception {
+            assertThat(ausNachricht.anbieterMeldetSpam(nachricht(Map.of("X-Spam-Flag", List.of("YES"))))).isTrue();
+            assertThat(ausNachricht.anbieterMeldetSpam(nachricht(Map.of(
+                    "X-Forefront-Antispam-Report", List.of("CIP:192.0.2.1;SCL:7;SFV:SPM"))))).isTrue();
+            assertThat(ausNachricht.anbieterMeldetSpam(nachricht(Map.of("X-Spam-Status", List.of("No, score=1.0")))))
+                    .isFalse();
+            assertThat(ausNachricht.anbieterMeldetSpam(nachricht(Map.of()))).isFalse();
         }
     }
 
@@ -183,6 +254,20 @@ class EmailAusNachrichtTest {
             assertThat(abmeldeKopf).isTrue();
             verify(lieferantenRepository, never()).existsByEmailDomain(any());
         }
+    }
+
+    /** Nachricht mit Datumszeile {@code gesendet} und Empfangszeit des Servers {@code empfangen}. */
+    private Message mitEmpfangszeit(Date gesendet, Date empfangen) throws Exception {
+        Message vorlage = nachricht(Map.of());
+        vorlage.setSentDate(gesendet);
+        ByteArrayOutputStream roh = new ByteArrayOutputStream();
+        vorlage.writeTo(roh);
+        return new MimeMessage(session, new ByteArrayInputStream(roh.toByteArray())) {
+            @Override
+            public Date getReceivedDate() {
+                return empfangen;
+            }
+        };
     }
 
     /** Nachricht wie vom Server: einmal geschrieben und wieder eingelesen. */

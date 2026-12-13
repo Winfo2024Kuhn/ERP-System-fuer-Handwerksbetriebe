@@ -107,7 +107,8 @@ class FlywayMigrationenTest {
             Map.entry("V463__leistung_einheit_freitext.sql", 1653501229),
             Map.entry("V464__rechnungsdoppel_bezahlt_angleichen.sql", 642655373),
             Map.entry("V465__email_einordnung.sql", 1134245748),
-            Map.entry("V466__email_ordner_frist_indizes.sql", -1231662388));
+            Map.entry("V466__email_ordner_frist_indizes.sql", -1231662388),
+            Map.entry("V467__spam_erkennung_verdacht_ki.sql", 522354660));
 
     private static final char BOM = 0xFEFF;
 

@@ -13,9 +13,42 @@ function starte(antwort: (url: string) => Response | Promise<Response> = () => o
     vi.stubGlobal('fetch', fetchMock);
     const ausblenden = vi.fn();
     const fertig = vi.fn();
-    const hook = renderHook(() => useSpamAktionen({ ausblenden, fertig }), { wrapper });
-    return { ...hook, fetchMock, ausblenden, fertig };
+    const hinweisWeg = vi.fn();
+    const hook = renderHook(() => useSpamAktionen({ ausblenden, fertig, hinweisWeg }), { wrapper });
+    return { ...hook, fetchMock, ausblenden, fertig, hinweisWeg };
 }
+
+describe('useSpamAktionen – Hinweis „Vielleicht Spam“ verwerfen', () => {
+    afterEach(() => { vi.unstubAllGlobals(); });
+
+    it('lässt die Mail in der Liste und nimmt nach Erfolg nur den Hinweis weg', async () => {
+        const { result, fetchMock, ausblenden, fertig, hinweisWeg } = starte();
+        await act(() => result.current.einordnen('verdachtVerwerfen', [7]));
+
+        expect(ausblenden).not.toHaveBeenCalled();
+        expect(fetchMock).toHaveBeenCalledWith('/api/emails/7/mark-not-spam', { method: 'POST' });
+        expect(hinweisWeg).toHaveBeenCalledWith([7]);
+        expect(await screen.findByText('Hinweis entfernt. Die E-Mail bleibt im Posteingang.')).toBeInTheDocument();
+        expect(fertig).toHaveBeenCalledWith({ freigeben: [], neuLaden: false });
+    });
+
+    it('behält den Hinweis bei einem Fehler und zeigt die Meldung des Servers', async () => {
+        const { result, hinweisWeg, fertig } = starte(() => fehler(400, 'Diese E-Mail ist zugeordnet und kann nicht als Spam markiert werden.'));
+        await act(() => result.current.einordnen('verdachtVerwerfen', [7]));
+
+        expect(hinweisWeg).not.toHaveBeenCalled();
+        expect(await screen.findByText('Diese E-Mail ist zugeordnet und kann nicht als Spam markiert werden.')).toBeInTheDocument();
+        expect(fertig).toHaveBeenCalledWith({ freigeben: [], neuLaden: false });
+    });
+
+    it('nimmt bei Teilfehlern den Hinweis nur an den gelungenen Mails weg', async () => {
+        const { result, hinweisWeg } = starte(url => (url.includes('/2/') ? fehler(500) : ok()));
+        await act(() => result.current.einordnen('verdachtVerwerfen', [1, 2]));
+
+        expect(hinweisWeg).toHaveBeenCalledWith([1]);
+        expect(await screen.findByText('Bei 1 von 2 E-Mails konnte der Hinweis nicht entfernt werden. Bitte noch einmal versuchen.')).toBeInTheDocument();
+    });
+});
 
 describe('useSpamAktionen – Einordnen', () => {
     afterEach(() => { vi.unstubAllGlobals(); });

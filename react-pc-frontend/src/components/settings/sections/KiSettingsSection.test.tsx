@@ -203,7 +203,7 @@ describe('KiSettingsSection – Anbieter anzeigen', () => {
             ['Ersatz-Anbieter', 'Aus: Es geht nichts an andere Anbieter'],
             ['Modelle von Mistral', 'Ein leeres Feld nimmt das Standard-Modell des Programms.'],
             ['Schlüssel für Mistral', 'Der Schlüssel wird verschlüsselt gespeichert und danach nie wieder angezeigt.'],
-            ['Welche Funktion nutzt was?', '„Ersatz“: Ihr Anbieter kann das noch nicht, ein anderer springt ein.'],
+            ['Welche Funktion nutzt was?', '„Ersatz“: Dein Anbieter kann das noch nicht, ein anderer springt ein.'],
         ];
         for (const [titel, text] of erwartet) {
             await user.click(screen.getByRole('button', { name: `Mehr zu: ${titel}` }));
@@ -761,7 +761,7 @@ describe('KiSettingsSection – Spam-Filter', () => {
         const beschreibung = await screen.findByText(/prüft ein Sprachmodell jede neue Anfrage/);
         expect(beschreibung).toHaveTextContent('Dafür braucht es keinen KI-Schlüssel');
         expect(beschreibung).toHaveTextContent('Die Anfrage wird trotzdem immer gespeichert');
-        expect(beschreibung).toHaveTextContent('löschen Sie von Hand unter „Anfragen“');
+        expect(beschreibung).toHaveTextContent('löschst du von Hand unter „Anfragen“');
         expect(screen.queryByText(/nicht gesendet werden konnte|blockiert/)).not.toBeInTheDocument();
     });
 });

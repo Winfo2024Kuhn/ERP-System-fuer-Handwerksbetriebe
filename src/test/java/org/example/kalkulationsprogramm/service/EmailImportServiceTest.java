@@ -60,7 +60,7 @@ class EmailImportServiceTest {
                 new EmailThreadZuordnung(emailRepository, lieferantenRepository, systemSettingsService,
                         emailAbsenderRepository, 500),
                 new EmailAnhangSpeicher(attachmentRepository, anhangOrdner.toString()),
-                new EmailAusNachricht(lieferantenRepository),
+                new EmailAusNachricht(lieferantenRepository, java.time.Clock.systemDefaultZone()),
                 new EmailPostfachErgaenzung(emailRepository, emailAbsenderRepository, outOfOfficeResponder));
     }
 
@@ -261,7 +261,7 @@ class EmailImportServiceTest {
         void kernOrdnetGenauEinmalNachAllenZuordnungenEin() {
             Email email = erstelleEmail(1L, "<newsletter@test.com>", "newsletter@portal.de");
             when(steuerberaterEmailProcessingService.processSteuerberaterEmail(email)).thenReturn(false);
-            ImportHinweise abmeldeKopf = new ImportHinweise(true);
+            ImportHinweise abmeldeKopf = new ImportHinweise(true, false, true, false);
 
             service.ordneZuUndEin(email, abmeldeKopf);
 
@@ -702,6 +702,29 @@ class EmailImportServiceTest {
             assertThat(imported).isTrue();
             verify(emailRepository, atLeastOnce()).save(any(Email.class));
             verify(einordnungService, times(1)).ordneAutomatischEin(any(Email.class), any(ImportHinweise.class));
+        }
+
+        @Test
+        void alteEmpfangszeitDesServersWirdAlsAltbestandWeitergegeben() throws Exception {
+            when(emailRepository.save(any(Email.class))).thenAnswer(inv -> {
+                Email e = inv.getArgument(0);
+                e.setId(101L);
+                return e;
+            });
+            lenient().when(lieferantenRepository.findByEmailDomain(any())).thenReturn(Collections.emptyList());
+            lenient().when(lieferantenRepository.existsByEmailDomain(any())).thenReturn(false);
+            lenient().when(steuerberaterEmailProcessingService.processSteuerberaterEmail(any())).thenReturn(false);
+            lenient().when(mockMessage.getContent()).thenReturn("body");
+            lenient().when(mockMessage.getContentType()).thenReturn("text/plain");
+            lenient().when(mockMessage.getReceivedDate()).thenReturn(
+                    java.util.Date.from(java.time.Instant.now().minus(java.time.Duration.ofDays(10))));
+
+            service.importMessage(mockMessage, mockFolder, EmailDirection.IN);
+
+            org.mockito.ArgumentCaptor<ImportHinweise> hinweise = org.mockito.ArgumentCaptor.forClass(ImportHinweise.class);
+            verify(einordnungService).ordneAutomatischEin(any(Email.class), hinweise.capture());
+            assertThat(hinweise.getValue().altbestand()).isTrue();
+            assertThat(hinweise.getValue().neuImportiert()).isTrue();
         }
 
         @Test

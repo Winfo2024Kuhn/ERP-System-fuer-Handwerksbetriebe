@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import { AlertTriangle, FileEdit, Globe, Mail, RefreshCw, Search } from 'lucide-react';
+import { AlertTriangle, FileEdit, Globe, Mail, RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import type { SuchModus } from './emailSuche';
 
@@ -23,11 +23,12 @@ export function EmailListeLaedt() {
     );
 }
 
-export type LeerArt = 'suche' | 'entwuerfe' | 'ungelesen' | 'ordner';
+export type LeerArt = 'suche' | 'entwuerfe' | 'ungelesen' | 'verdacht' | 'ordner';
 
 const LEER_TEXTE: Record<Exclude<LeerArt, 'suche'>, { titel: string; text: string; icon: typeof Mail }> = {
     entwuerfe: { titel: 'Keine Entwürfe', text: 'Entwürfe erscheinen hier sofort nach dem automatischen Speichern', icon: FileEdit },
     ungelesen: { titel: 'Keine ungelesenen E-Mails in diesem Ordner', text: 'Alles gelesen. Neue Nachrichten erscheinen hier automatisch.', icon: Mail },
+    verdacht: { titel: 'Keine E-Mails mit „Vielleicht Spam“', text: 'Gerade gibt es nichts zu entscheiden.', icon: ShieldCheck },
     ordner: { titel: 'Keine E-Mails', text: 'In diesem Ordner ist nichts vorhanden', icon: Mail },
 };
 

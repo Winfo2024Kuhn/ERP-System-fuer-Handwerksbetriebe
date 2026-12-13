@@ -134,7 +134,7 @@ class BenachrichtigungQuellenTest {
         given(telefonBerechtigungService.darfTelefonSehen(admin)).willReturn(true);
 
         assertThat(service.quellen(1L, admin).stream().map(BenachrichtigungService.QuellenAufruf::typ).toList())
-                .containsExactly("SICHERUNG", "UPDATE", "ANFRAGEN_WEBSEITE", "EMAILS", "EMAILS_PROJECTS",
+                .containsExactly("SICHERUNG", "UPDATE", "ANFRAGEN_WEBSEITE", "EMAILS", "EMAILS_SPAM_VERDACHT", "EMAILS_PROJECTS",
                         "EMAILS_OFFERS", "EMAILS_SUPPLIERS", "URLAUBSANTRAEGE",
                         "BAUTAGEBUCH", "EINGANG_FAELLIG", "AUSGANG_UEBERFAELLIG", "RECHNUNGEN",
                         "EHEGATTENGEHALT_FEHLT", "TERMINE", "LIEFERSCHEINE", "REKLAMATIONEN", "FREIGABEN_ANGENOMMEN",

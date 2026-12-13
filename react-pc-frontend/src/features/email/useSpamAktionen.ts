@@ -15,6 +15,8 @@ export interface SpamAktionenOptionen {
      * (Fehler oder der Server hat weniger verschoben), die Liste muss zeigen, wo die Mails jetzt liegen.
      */
     fertig: (ergebnis: { freigeben: number[]; neuLaden: boolean }) => void;
+    /** Hinweis „Vielleicht Spam“ an diesen Mails entfernen (nach Erfolg); die Mails bleiben in der Liste. */
+    hinweisWeg?: (ids: number[]) => void;
 }
 
 /** Zahl `moved` aus der Antwort; fehlt sie, gilt die ganze Auswahl als verschoben. */
@@ -37,7 +39,7 @@ export function useSpamAktionen(optionen: SpamAktionenOptionen) {
     const einordnen = useCallback(async (art: EinordnungsArt, ids: number[]) => {
         if (ids.length === 0) return;
         const regel = EINORDNUNG[art];
-        optionenRef.current.ausblenden(ids);
+        if (!regel.bleibtLiegen) optionenRef.current.ausblenden(ids);
         const fehlgeschlagen: number[] = [];
         let grund: string | null = null;
         for (const id of ids) {
@@ -51,10 +53,16 @@ export function useSpamAktionen(optionen: SpamAktionenOptionen) {
                 fehlgeschlagen.push(id);
             }
         }
-        const gelungen = ids.length - fehlgeschlagen.length;
-        if (gelungen > 0) toast.success(regel.erfolg(gelungen));
+        const gelungen = ids.filter(id => !fehlgeschlagen.includes(id));
+        if (gelungen.length > 0) toast.success(regel.erfolg(gelungen.length));
         if (fehlgeschlagen.length > 0) {
             toast.error(ids.length === 1 ? (grund ?? regel.fehler) : regel.teilFehler(fehlgeschlagen.length, ids.length));
+        }
+        if (regel.bleibtLiegen) {
+            // Nichts wurde ausgeblendet: Gelungenes verliert nur den Hinweis, die Liste muss nicht neu laden.
+            if (gelungen.length > 0) optionenRef.current.hinweisWeg?.(gelungen);
+            optionenRef.current.fertig({ freigeben: [], neuLaden: false });
+            return;
         }
         optionenRef.current.fertig({ freigeben: fehlgeschlagen, neuLaden: fehlgeschlagen.length > 0 });
     }, [toast]);

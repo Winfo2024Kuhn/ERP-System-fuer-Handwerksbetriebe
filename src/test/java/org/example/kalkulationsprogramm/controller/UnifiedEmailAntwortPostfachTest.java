@@ -56,7 +56,6 @@ import org.example.kalkulationsprogramm.service.PostfachService;
 import org.example.kalkulationsprogramm.service.PostfachSichtbarkeit;
 import org.example.kalkulationsprogramm.service.PostfachSichtbarkeitService;
 import org.example.kalkulationsprogramm.service.PostfachVersandService;
-import org.example.kalkulationsprogramm.service.SpamBayesService;
 import org.example.kalkulationsprogramm.service.SteuerberaterKontaktService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -120,7 +119,6 @@ class UnifiedEmailAntwortPostfachTest {
     @MockitoBean private AnfrageDokumentRepository anfrageDokumentRepository;
     @MockitoBean private DateiSpeicherService dateiSpeicherService;
     @MockitoBean private ContactService contactService;
-    @MockitoBean private SpamBayesService spamBayesService;
     /** Spam, Newsletter und Papierkorb (30-Tage-Frist) prüft FristOrdnerTest bzw. FristOrdnerAbfragenTest. */
     @MockitoBean private org.example.kalkulationsprogramm.service.mail.liste.FristOrdner fristOrdner;
     @MockitoBean private FrontendUserProfileService frontendUserProfileService;

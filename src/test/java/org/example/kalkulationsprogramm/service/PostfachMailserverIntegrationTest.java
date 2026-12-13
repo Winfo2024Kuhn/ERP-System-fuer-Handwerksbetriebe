@@ -56,12 +56,22 @@ import jakarta.mail.internet.MimeMessage;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({ EmailImportService.class, EmailThreadZuordnung.class, EmailAnhangSpeicher.class, EmailAusNachricht.class,
         EmailPostfachErgaenzung.class, PostfachService.class, PostfachZugangService.class, PostfachVersandService.class,
-        SystemSettingsService.class, MailSecretService.class, SentMailArchiver.class })
+        SystemSettingsService.class, MailSecretService.class, SentMailArchiver.class,
+        PostfachMailserverIntegrationTest.Uhr.class })
 @TestPropertySource(properties = {
         "mail.credentials.encryption-key=0123456789abcdef",
         "email.features.enabled=true"
 })
 class PostfachMailserverIntegrationTest {
+
+    /** Uhr für die Altbestand-Prüfung beim Import (im Betrieb aus {@code TelefonKonfiguration}). */
+    @org.springframework.boot.test.context.TestConfiguration
+    static class Uhr {
+        @org.springframework.context.annotation.Bean
+        java.time.Clock clock() {
+            return java.time.Clock.systemDefaultZone();
+        }
+    }
 
     @RegisterExtension
     static final GreenMailExtension MAILSERVER = new GreenMailExtension(ServerSetupTest.SMTPS_IMAPS);

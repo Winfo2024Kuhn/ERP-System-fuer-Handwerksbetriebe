@@ -84,6 +84,6 @@ test('Mistral wählen, Schlüssel eintragen, Modell je Funktion festlegen – di
 
     // 5. Info zur Funktionsliste: nichts abgeschnitten, auch weiter unten auf der Seite.
     await page.getByRole('button', { name: 'Mehr zu: Welche Funktion nutzt was?' }).click();
-    await expect(page.getByRole('dialog', { name: 'Welche Funktion nutzt was?' })).toContainText('„Ersatz“: Ihr Anbieter kann das noch nicht');
+    await expect(page.getByRole('dialog', { name: 'Welche Funktion nutzt was?' })).toContainText('„Ersatz“: Dein Anbieter kann das noch nicht');
     await designPruefung(page, info, 'ki-anbieter-info-funktionsliste');
 });

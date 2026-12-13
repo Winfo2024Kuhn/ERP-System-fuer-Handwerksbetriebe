@@ -35,6 +35,7 @@ import org.example.kalkulationsprogramm.service.ki.KiDienst;
 import org.example.kalkulationsprogramm.service.ki.KiEinstellungen;
 import org.example.kalkulationsprogramm.service.ki.KiFunktion;
 import org.example.kalkulationsprogramm.service.ki.KiFunktionsWahl;
+import org.example.kalkulationsprogramm.service.ki.KiTagesgrenze;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -68,6 +69,7 @@ class KiEinstellungenControllerTest {
     @MockitoBean private FrontendUserProfileRepository profiles;
     @MockitoBean private KiDienst kiDienst;
     @MockitoBean private KiEinstellungen einstellungen;
+    @MockitoBean private KiTagesgrenze tagesgrenze;
 
     private final KiAnbieter mistral = mock(KiAnbieter.class);
 
@@ -81,6 +83,7 @@ class KiEinstellungenControllerTest {
             throw new IllegalArgumentException("Diesen KI-Anbieter gibt es nicht.");
         });
         when(kiDienst.uebersicht()).thenReturn(new KiEinstellungenDto("MISTRAL", true, true, List.of(), List.of()));
+        when(tagesgrenze.ergaenze(any())).thenAnswer(aufruf -> aufruf.getArgument(0));
     }
 
     @Test
@@ -262,6 +265,74 @@ class KiEinstellungenControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Bitte angeben, ob die Funktion eingeschaltet sein soll."));
         verify(kiDienst, never()).stimmeZu(eq(KiFunktion.BWA_AUSLESEN), anyBoolean());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void ladenZeigtTagesgrenzeDerSpamPruefung() throws Exception {
+        when(tagesgrenze.ergaenze(any())).thenReturn(new KiEinstellungenDto("MISTRAL", true, true, List.of(),
+                List.of(new KiEinstellungenDto.Funktion("SPAM_PRUEFUNG", "Unklare E-Mails auf Spam prüfen",
+                        List.of("TEXT"), "AUS", null, null, null, null, null, true, false, 200, 7))));
+
+        mvc.perform(get("/api/settings/ki"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.funktionen[0].tageslimit").value(200))
+                .andExpect(jsonPath("$.funktionen[0].heuteVerbraucht").value(7));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void tagesgrenzeSpeichern() throws Exception {
+        mvc.perform(put("/api/settings/ki/funktionen/SPAM_PRUEFUNG/tageslimit").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"tageslimit\":150}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.anbieter").value("MISTRAL"));
+        verify(tagesgrenze).setzeTageslimit(KiFunktion.SPAM_PRUEFUNG, 150);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void tagesgrenzeMitUngueltigenAngaben() throws Exception {
+        doThrow(new IllegalArgumentException("Bitte eine ganze Zahl zwischen 0 und 5000 eingeben."))
+                .when(tagesgrenze).setzeTageslimit(eq(KiFunktion.SPAM_PRUEFUNG), isNull());
+        for (String body : List.of("{}", "{\"tageslimit\":2.5}", "{\"tageslimit\":\"" + XSS + "\"}",
+                "{\"tageslimit\":\"" + SQL.replace("'", "") + "\"}", "{\"tageslimit\":99999999999}",
+                "{\"tageslimit\":null}", "[]")) {
+            mvc.perform(put("/api/settings/ki/funktionen/SPAM_PRUEFUNG/tageslimit").with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("Bitte eine ganze Zahl zwischen 0 und 5000 eingeben."));
+        }
+
+        doThrow(new IllegalArgumentException("Für diese Funktion gibt es keine Tagesgrenze."))
+                .when(tagesgrenze).setzeTageslimit(eq(KiFunktion.BWA_AUSLESEN), any());
+        mvc.perform(put("/api/settings/ki/funktionen/BWA_AUSLESEN/tageslimit").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"tageslimit\":10}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Für diese Funktion gibt es keine Tagesgrenze."));
+
+        mvc.perform(put("/api/settings/ki/funktionen/GIBTS_NICHT/tageslimit").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"tageslimit\":10}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Diese KI-Funktion gibt es nicht."));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void tagesgrenzeNurFuerAdminsUndMitCsrf() throws Exception {
+        mvc.perform(put("/api/settings/ki/funktionen/SPAM_PRUEFUNG/tageslimit").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"tageslimit\":10}"))
+                .andExpect(status().isForbidden());
+        verify(tagesgrenze, never()).setzeTageslimit(any(), any());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void tagesgrenzeOhneCsrfVerboten() throws Exception {
+        mvc.perform(put("/api/settings/ki/funktionen/SPAM_PRUEFUNG/tageslimit")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"tageslimit\":10}"))
+                .andExpect(status().isForbidden());
+        verify(tagesgrenze, never()).setzeTageslimit(any(), any());
     }
 
     @Test

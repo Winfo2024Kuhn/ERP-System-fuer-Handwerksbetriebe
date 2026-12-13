@@ -63,7 +63,6 @@ import org.example.kalkulationsprogramm.service.PostfachService;
 import org.example.kalkulationsprogramm.service.PostfachSichtbarkeit;
 import org.example.kalkulationsprogramm.service.PostfachSichtbarkeitService;
 import org.example.kalkulationsprogramm.service.PostfachVersandService;
-import org.example.kalkulationsprogramm.service.SpamBayesService;
 import org.example.kalkulationsprogramm.service.SteuerberaterKontaktService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -127,7 +126,6 @@ class UnifiedEmailSichtbarkeitSecurityTest {
     @MockitoBean private AnfrageDokumentRepository anfrageDokumentRepository;
     @MockitoBean private DateiSpeicherService dateiSpeicherService;
     @MockitoBean private ContactService contactService;
-    @MockitoBean private SpamBayesService spamBayesService;
     @MockitoBean private org.example.kalkulationsprogramm.service.mail.liste.FristOrdner fristOrdner;
     @MockitoBean private FrontendUserProfileService frontendUserProfileService;
     @MockitoBean private PostfachService postfachService;
@@ -157,7 +155,7 @@ class UnifiedEmailSichtbarkeitSecurityTest {
         // Verschachtelte Testklassen teilen den Kontext – Mocks vor jedem Test leeren.
         Mockito.reset(emailRepository, postfachRepository, zuordnungRepository, postfachService, postfachVersandService,
                 ausgangsmailService, einordnungService, emailImportService, frontendUserProfileService,
-                projektRepository, emailDraftRepository, spamBayesService, emailAutoAssignmentService,
+                projektRepository, emailDraftRepository, emailAutoAssignmentService,
                 lieferantDokumentZugriffService, anfrageRepository, lieferantenRepository);
         // Entwürfe sind persönlich (Issue #271); hier geht es nur um die Mails selbst.
         given(emailDraftService.leserFuer(org.mockito.ArgumentMatchers.any()))

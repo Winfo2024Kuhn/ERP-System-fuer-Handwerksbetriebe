@@ -35,7 +35,9 @@ VALUES ('telefon.aktiv', 'false'),
        ('zeiterfassung.tailscale-funnel.freigegeben', 'false'),
        ('ids.aktiv', 'false'),
        -- BWA nie an eine KI schicken (Zustimmung zur KI-Funktion BWA_AUSLESEN zurücknehmen).
-       ('ai.funktion.bwa_auslesen.zugestimmt', 'false')
+       ('ai.funktion.bwa_auslesen.zugestimmt', 'false'),
+       -- Unklare Mails nie an eine KI schicken (KI-Spam-Prüfung, Issue #387).
+       ('ai.funktion.spam_pruefung.zugestimmt', 'false')
 ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value;
 
 -- Postfächer der Mitarbeiter: kein Server, kein Passwort, ausgeschaltet.

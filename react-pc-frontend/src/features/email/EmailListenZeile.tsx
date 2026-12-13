@@ -1,12 +1,13 @@
 import type React from 'react';
 import { useDraggable } from '@dnd-kit/core';
-import { FileEdit, MessagesSquare, Paperclip, Star, Trash2 } from 'lucide-react';
+import { FileEdit, MessagesSquare, Paperclip, ShieldQuestion, Star, Trash2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { formatListenDatum, type DraftItem, type EmailItem } from './emailCenterModel';
 import { EmailOrdnerChip } from './EmailOrdnerChip';
 import { EmailZuordnungLink } from './EmailZuordnungLink';
 import { ermittleEmailZuordnung } from './emailZuordnung';
 import { PostfachSchild } from './PostfachSchild';
+import { VIELLEICHT_SPAM, verdachtGrund } from './spamVerdacht';
 import { getThreadPreview } from './threadQuotes';
 
 export interface EmailListenZeileProps {
@@ -39,7 +40,15 @@ const nurKnopf = (aktion: () => void) => (ereignis: React.MouseEvent) => {
 const KNOPF = 'shrink-0 rounded p-0.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500';
 
 function Schilder({ email, zeigeOrdner, entwurf, onEntwurf }: Pick<EmailListenZeileProps, 'email' | 'zeigeOrdner' | 'entwurf' | 'onEntwurf'>) {
+    const grund = verdachtGrund(email);
     return <div className="flex gap-2 mt-2 flex-wrap">
+        {email.spamVerdacht && (
+            <div data-testid="verdacht-schild" title={grund ? `${VIELLEICHT_SPAM}: ${grund}` : VIELLEICHT_SPAM}
+                className="flex items-center gap-1 text-xs font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                <ShieldQuestion aria-hidden="true" className="w-3 h-3" />
+                {VIELLEICHT_SPAM}
+            </div>
+        )}
         {zeigeOrdner && <EmailOrdnerChip folder={email.folder} />}
         {email.replyCount != null && email.replyCount > 0 && (
             <div className="flex items-center gap-1 text-xs font-semibold text-white bg-rose-600 px-2 py-0.5 rounded-full shadow-sm"

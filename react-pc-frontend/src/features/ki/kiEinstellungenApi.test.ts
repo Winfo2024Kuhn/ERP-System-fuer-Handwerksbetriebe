@@ -14,6 +14,8 @@ import {
     MODELLNAME_MAX,
     normalisiereKiEinstellungen,
     pruefeModellname,
+    pruefeTageslimit,
+    speichereKiTageslimit,
     speichereKiModelle,
     speichereKiSchluessel,
     speichereKiWahl,
@@ -90,6 +92,16 @@ describe('kiEinstellungenApi – Anzeige-Texte', () => {
         ]);
     });
 
+    it('übernimmt Tagesgrenze und Verbrauch nur als Zahl, sonst null', () => {
+        const stand = normalisiereKiEinstellungen({ funktionen: [
+            { funktion: 'SPAM_PRUEFUNG', tageslimit: 200, heuteVerbraucht: 12 },
+            { funktion: 'BWA_AUSLESEN', tageslimit: null },
+            { funktion: 'ALT' },
+            { funktion: 'KAPUTT', tageslimit: '200', heuteVerbraucht: Number.NaN },
+        ] });
+        expect(stand.funktionen.map((f) => [f.tageslimit, f.heuteVerbraucht])).toEqual([[200, 12], [null, null], [null, null], [null, null]]);
+    });
+
     it('sagt, warum ein Anbieter eine Funktion nicht übernehmen kann', () => {
         const sprache = funktion({ braucht: ['AUDIO'] });
         expect(grundNichtMoeglich(mistral(), sprache)).toBe('Mistral kann das in diesem Programm noch nicht (Sprache).');
@@ -131,6 +143,16 @@ describe('kiEinstellungenApi – Server-Aufrufe', () => {
             ['/api/settings/ki/funktionen/DOKUMENT_ANALYSE', 'PUT', JSON.stringify({ anbieter: 'MISTRAL', modell: null })],
             ['/api/settings/ki/funktionen/DOKUMENT_ANALYSE', 'PUT', JSON.stringify({ anbieter: null, modell: null })],
         ]);
+    });
+
+    it('speichert die Tagesgrenze und zeigt bei Ablehnung die Meldung des Servers', async () => {
+        const mock = stubbeFetch(() => antwort(kiEinstellungen()));
+        await speichereKiTageslimit('SPAM_PRUEFUNG', 200);
+        expect(mock.mock.calls.map(([url, init]) => [String(url), init?.method, init?.body])).toEqual([
+            ['/api/settings/ki/funktionen/SPAM_PRUEFUNG/tageslimit', 'PUT', JSON.stringify({ tageslimit: 200 })],
+        ]);
+        stubbeFetch(() => antwort({ message: 'Bitte eine ganze Zahl zwischen 0 und 5000 eingeben.' }, 400));
+        await expect(speichereKiTageslimit('SPAM_PRUEFUNG', 9000)).rejects.toThrow('Bitte eine ganze Zahl zwischen 0 und 5000 eingeben.');
     });
 
     it('speichert die Zustimmung einer Funktion', async () => {
@@ -181,5 +203,15 @@ describe('kiEinstellungenApi – Server-Aufrufe', () => {
 
         vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('offline'))));
         await expect(testeKiAnbieter('MISTRAL', null)).resolves.toEqual({ success: false, message: 'Verbindung zum Server fehlgeschlagen.' });
+    });
+});
+
+describe('pruefeTageslimit – Eingabe „Höchstens … Prüfungen pro Tag“', () => {
+    it.each([['0', 0], ['200', 200], [' 5000 ', 5000], ['1.000', 1000]])('nimmt %s als %d', (eingabe, wert) => {
+        expect(pruefeTageslimit(eingabe)).toEqual({ wert });
+    });
+
+    it.each(['', '  ', '-1', '5001', '12,5', 'abc', '1e3'])('lehnt „%s“ mit der Meldung des Servers ab', (eingabe) => {
+        expect(pruefeTageslimit(eingabe)).toEqual({ fehler: 'Bitte eine ganze Zahl zwischen 0 und 5000 eingeben.' });
     });
 });

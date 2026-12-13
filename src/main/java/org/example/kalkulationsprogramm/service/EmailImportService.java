@@ -381,7 +381,9 @@ public class EmailImportService {
         String precedenceHeader = EmailNachrichtLeser.firstHeader(msg, "Precedence");
         String listIdHeader = EmailNachrichtLeser.firstHeader(msg, "List-Id");
 
-        ImportHinweise hinweise = new ImportHinweise(emailAusNachricht.hatAbmeldeKopf(msg, email));
+        // Frisch vom Mailserver: Eine unklare Mail darf danach die KI nachprüfen (nie im Nachlauf).
+        ImportHinweise hinweise = new ImportHinweise(emailAusNachricht.hatAbmeldeKopf(msg, email),
+                emailAusNachricht.anbieterMeldetSpam(msg), true, emailAusNachricht.istAltbestand(msg));
 
         // Body extrahieren
         EmailNachrichtLeser.extractBody(msg, email);

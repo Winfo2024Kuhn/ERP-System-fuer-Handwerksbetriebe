@@ -265,7 +265,6 @@ public class SecurityConfig {
             "/api/emails/scan-assignments",
             "/api/emails/scan-steuerberater",
             "/api/emails/backfill-parents",
-            "/api/emails/spam-model/bootstrap",
             "/api/lieferant-dokumente/process-assigned-emails",
             "/api/lieferant-dokumente/process-email/*",
             "/api/lieferant-dokumente/lieferant/*/process-emails",
@@ -377,6 +376,8 @@ public class SecurityConfig {
                 // E-Mail-Admin-Backfills sind betriebsweite, schreibende Massenoperationen
                 // auf Belegen/Attachments - nur Admin (VPN ersetzt keine Authentifizierung).
                 .requestMatchers(HttpMethod.POST, "/api/emails/admin/**").hasRole("ADMIN")
+                // Spam-Auswertung (Issue #387): Zahlen über alle Postfächer, nur für Admins wie die KI-Einstellungen
+                .requestMatchers("/api/emails/spam-auswertung").hasRole("ADMIN")
                 // Massenläufe ohne Knopf in der Oberfläche: gehen über alle Mails, Lieferanten-
                 // Dokumente oder Zeitkonten und kosten teils KI-Aufrufe - nur Admin.
                 .requestMatchers(ADMIN_MASSENLAEUFE).hasRole("ADMIN")

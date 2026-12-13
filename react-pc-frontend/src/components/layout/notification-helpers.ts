@@ -50,9 +50,12 @@ export function entferneAlteMerker(): void {
     try { sessionStorage.removeItem(ALTE_SPEICHER_SCHLUESSEL.kategorien); } catch { /* ignore */ }
 }
 
-/** Kategorie-Typen der E-Mail-Ordner in der Glocke. Spam und Newsletter klingeln nie (#386). */
+/**
+ * Kategorie-Typen der E-Mail-Ordner in der Glocke. Spam und Newsletter klingeln nie (#386);
+ * „Vielleicht Spam“ (`EMAILS_SPAM_VERDACHT`, #387) schon, Link `/emails/inbox?verdacht=true`.
+ */
 export const EMAIL_KATEGORIEN: ReadonlyArray<string> = [
-    'EMAILS', 'EMAILS_PROJECTS', 'EMAILS_OFFERS', 'EMAILS_SUPPLIERS',
+    'EMAILS', 'EMAILS_PROJECTS', 'EMAILS_OFFERS', 'EMAILS_SUPPLIERS', 'EMAILS_SPAM_VERDACHT',
 ];
 
 const EMAIL_ORDNER_ZU_KATEGORIE: Record<string, string> = {
@@ -124,6 +127,8 @@ export function hatZiel(link: string | null | undefined): link is string {
  */
 export function kategorieFuerEintrag(item: Pick<RecentItemDto, 'type' | 'link'>): string | undefined {
     if (item.type === 'EMAIL') {
+        // Mails mit Hinweis „Vielleicht Spam“ verlinken in den gefilterten Posteingang.
+        if (/[?&]verdacht=true(?:&|$)/.test(item.link ?? '')) return 'EMAILS_SPAM_VERDACHT';
         const ordner = /^\/emails\/([a-z-]+)\//.exec(item.link ?? '')?.[1];
         return ordner ? EMAIL_ORDNER_ZU_KATEGORIE[ordner] : undefined;
     }

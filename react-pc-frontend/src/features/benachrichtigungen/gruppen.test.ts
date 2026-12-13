@@ -45,7 +45,7 @@ describe('GRUPPEN', () => {
         expect(new Set(alle).size).toBe(alle.length);
         expect([...alle].sort()).toEqual([
             'ANFRAGEN_WEBSEITE', 'AUSGANG_UEBERFAELLIG', 'BAUTAGEBUCH', 'EHEGATTENGEHALT_FEHLT', 'EINGANG_FAELLIG', 'EMAILS',
-            'EMAILS_OFFERS', 'EMAILS_PROJECTS', 'EMAILS_SUPPLIERS', 'FREIGABEN_ANGENOMMEN', 'LIEFERSCHEINE',
+            'EMAILS_OFFERS', 'EMAILS_PROJECTS', 'EMAILS_SPAM_VERDACHT', 'EMAILS_SUPPLIERS', 'FREIGABEN_ANGENOMMEN', 'LIEFERSCHEINE',
             'MONATSABSCHLUSS', 'RECHNUNGEN', 'REKLAMATIONEN', 'SICHERUNG', 'SPRACHNACHRICHTEN', 'TERMINE', 'UPDATE',
             'URLAUBSANTRAEGE', 'VERPASSTE_ANRUFE', 'ZEITEN_AUTO_BEENDET', 'ZEITEN_UEBERSCHNEIDUNG',
         ]);
@@ -53,7 +53,31 @@ describe('GRUPPEN', () => {
 
     it('„Posteingänge erledigen“ schickt weder Spam noch Newsletter mit (beide klingeln nicht, #386)', () => {
         const post = GRUPPEN.find(g => g.id === 'posteingaenge');
-        expect(post?.types).toEqual(['EMAILS', 'EMAILS_PROJECTS', 'EMAILS_OFFERS', 'EMAILS_SUPPLIERS']);
+        expect(post?.types).toEqual(['EMAILS', 'EMAILS_PROJECTS', 'EMAILS_OFFERS', 'EMAILS_SUPPLIERS', 'EMAILS_SPAM_VERDACHT']);
+    });
+
+    it('stellt „Vielleicht Spam“ zu den Posteingängen, mit Link in den gefilterten Posteingang', () => {
+        const gruppen = gruppiere({
+            totalCount: 2,
+            categories: [{ type: 'EMAILS_SPAM_VERDACHT', label: 'Vielleicht Spam', count: 2, icon: 'ShieldAlert', link: '/emails/inbox?verdacht=true' }],
+            recentItems: [],
+        });
+        expect(gruppen.map(g => g.gruppe.id)).toEqual(['posteingaenge']);
+        expect(gruppen[0].reste[0]).toMatchObject({ weitere: 2, kategorie: { link: '/emails/inbox?verdacht=true' } });
+    });
+
+    it('ordnet eine einzelne „Vielleicht Spam“-Mail in der Form des Backends den Posteingängen zu', () => {
+        const gruppen = gruppiere({
+            totalCount: 1,
+            categories: [{ type: 'EMAILS_SPAM_VERDACHT', label: 'Vielleicht Spam', count: 1, icon: 'ShieldAlert', link: '/emails/inbox?verdacht=true' }],
+            recentItems: [{
+                id: 'EMAIL:7', type: 'EMAIL', title: 'Konto gesperrt', subtitle: 'service@example.com',
+                timestamp: '2026-12-13T09:00:00', link: '/emails/inbox/7?verdacht=true',
+            }],
+        });
+        expect(gruppen.map(g => g.gruppe.id)).toEqual(['posteingaenge']);
+        expect(gruppen[0].eintraege.map(e => e.id)).toEqual(['EMAIL:7']);
+        expect(gruppen[0].reste).toEqual([]);
     });
 
     it('hat für Sicherung und Update eigene Symbole', () => {

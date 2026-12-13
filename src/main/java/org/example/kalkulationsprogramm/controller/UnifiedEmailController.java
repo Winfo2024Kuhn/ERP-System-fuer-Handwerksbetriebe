@@ -35,7 +35,6 @@ import org.example.kalkulationsprogramm.service.EmailNachlaeufe;
 import org.example.kalkulationsprogramm.service.EmailLieferantVerknuepfungService;
 import org.example.kalkulationsprogramm.service.EmailThreadService;
 import org.example.kalkulationsprogramm.service.InquiryDetectionService;
-import org.example.kalkulationsprogramm.service.SpamBayesService;
 import org.example.kalkulationsprogramm.service.einordnung.EinordnungService;
 import org.example.kalkulationsprogramm.service.einordnung.Schutzgrund;
 import org.example.kalkulationsprogramm.service.mail.SentMailArchiver;
@@ -86,7 +85,6 @@ public class UnifiedEmailController {
     private final AnfrageDokumentRepository anfrageDokumentRepository;
     private final DateiSpeicherService dateiSpeicherService;
     private final ContactService contactService;
-    private final SpamBayesService spamBayesService;
     private final EinordnungService einordnungService;
     private final org.example.kalkulationsprogramm.service.mail.SichtbareEmails sichtbareEmails;
     private final EmailThreadService emailThreadService;
@@ -411,35 +409,6 @@ public class UnifiedEmailController {
         return ResponseEntity.ok(count + " Emails processed");
     }
 
-    @PostMapping("/spam-model/bootstrap")
-    public ResponseEntity<Map<String, Object>> bootstrapSpamModel(
-            @RequestParam("file") MultipartFile file) {
-        try {
-            int[] result = spamBayesService.bootstrapFromCsv(file.getInputStream());
-            return ResponseEntity.ok(Map.of(
-                    "message", "Modell mit " + (result[0] + result[1]) + " Datensätzen trainiert.",
-                    "spamImported", result[0],
-                    "hamImported", result[1],
-                    "modelReady", spamBayesService.isModelReady()
-            ));
-        } catch (Exception e) {
-            log.error("[SpamML] Fehler beim CSV-Bootstrap", e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Fehler beim Import: " + e.getMessage()));
-        }
-    }
-
-    @GetMapping("/spam-model/stats")
-    public ResponseEntity<Map<String, Object>> getSpamModelStats() {
-        return ResponseEntity.ok(Map.of(
-                "totalSpam", spamBayesService.getTotalSpam(),
-                "totalHam", spamBayesService.getTotalHam(),
-                "vocabularySize", spamBayesService.getVocabularySize(),
-                "modelReady", spamBayesService.isModelReady(),
-                "minTrainingSamples", 20
-        ));
-    }
-
     // ═══════════════════════════════════════════════════════════════
     // NICHT ZUGEORDNETE EMAILS (EmailCenter)
     // ═══════════════════════════════════════════════════════════════
@@ -528,13 +497,24 @@ public class UnifiedEmailController {
             @RequestParam(value = "offset", defaultValue = "0") int offset,
             @RequestParam(value = "limit", defaultValue = "100") int limit,
             @RequestParam(value = "nurUngelesen", defaultValue = "false") boolean nurUngelesen,
+            @RequestParam(value = "verdacht", defaultValue = "false") boolean verdacht,
             org.springframework.security.core.Authentication authentication) {
+        ListenFilter filter = listenFilter(authentication);
+        if (verdacht) {
+            // Nur „Vielleicht Spam“ – in der DB gefiltert (Teilindex), Mails bekannter Kunden haben nie Verdacht.
+            return emailRepository.findInboxMitVerdacht().stream()
+                    .filter(filter)
+                    .filter(filter.nurUngelesen(nurUngelesen))
+                    .skip(Math.max(0, offset))
+                    .limit(limit)
+                    .map(e -> toListDto(e, filter.gelesen()))
+                    .collect(Collectors.toList());
+        }
         // Get IDs of "Nicht zugeordnet" emails to exclude from inbox
         Set<Long> unassignedIds = emailRepository.findUnassigned().stream()
                 .map(Email::getId)
                 .collect(Collectors.toSet());
 
-        ListenFilter filter = listenFilter(authentication);
         return emailRepository.findInboxFiltered().stream()
                 .filter(e -> !unassignedIds.contains(e.getId())) // Exclude "Nicht zugeordnet"
                 .filter(filter)
@@ -1593,6 +1573,7 @@ public class UnifiedEmailController {
         dto.setFolder(org.example.kalkulationsprogramm.domain.EmailOrdner.von(email).schluessel());
         emailListenDtoMapper.threadInfo(email, dto);
         emailListenDtoMapper.zustellung(email, dto);
+        emailListenDtoMapper.spamVerdacht(email, dto);
 
         // Attachments
         dto.setHasAttachments(email.getAttachments() != null && !email.getAttachments().isEmpty());

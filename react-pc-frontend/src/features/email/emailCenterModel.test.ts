@@ -65,6 +65,16 @@ describe('Ordnerlisten: Filter „Ungelesen" auf dem Server', () => {
         expect(emailListCacheKey('inbox', true)).not.toBe(emailListCacheKey('inbox', false));
         expect(emailListCacheKey('spam', true)).not.toBe(emailListCacheKey('inbox', true));
     });
+
+    it('hängt verdacht=true an den Posteingang, wenn nur „Vielleicht Spam“ gezeigt wird', () => {
+        expect(buildEmailListUrl('inbox', 0, 50, false, true)).toBe('/api/emails/inbox?offset=0&limit=50&verdacht=true');
+        expect(buildEmailListUrl('inbox', 50, 50, false, false)).toBe('/api/emails/inbox?offset=50&limit=50');
+    });
+
+    it('legt die Liste „Vielleicht Spam“ getrennt im Zwischenspeicher ab', () => {
+        expect(emailListCacheKey('inbox', false, true)).toBe('inbox|verdacht');
+        expect(emailListCacheKey('inbox', false, false)).toBe('inbox');
+    });
 });
 
 const OWN = ['info@musterbetrieb.example', 'buero@musterbetrieb.example'];

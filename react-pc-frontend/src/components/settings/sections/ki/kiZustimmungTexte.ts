@@ -1,0 +1,63 @@
+import type { KiFunktion } from '../../../../features/ki/kiEinstellungenApi';
+
+/**
+ * Fachliche Texte am Zustimmungs-Schalter je KI-Funktion ({@code brauchtZustimmung}). Der Schalter selbst ist für
+ * alle gleich ({@link KiZustimmungSchalter}); nur was rausgeht und was es bewirkt, unterscheidet sich.
+ * `anbieter` ist der Anzeigename des Anbieters, dem die Zustimmung gilt.
+ */
+export interface ZustimmungTexte {
+    /** Überschrift des Info-Knopfs. */
+    titel: string;
+    /** Rückfrage vor dem Einschalten. */
+    frage: string;
+    rueckfrage: (anbieter: string) => string;
+    /** Info-Knopf; fehlt er, gibt es keinen (lieber keiner als ein leerer). */
+    hintergrund?: (anbieter: string) => string;
+    wirkung?: (anbieter: string) => string;
+    eingeschaltet: (anbieter: string) => string;
+    ausgeschaltet: string;
+}
+
+const TEXTE: Record<string, ZustimmungTexte> = {
+    BWA_AUSLESEN: {
+        titel: 'BWA an die KI schicken',
+        frage: 'BWA an die KI schicken?',
+        rueckfrage: anbieter => `Die BWA geht dann als ganze PDF an ${anbieter}. Darin stehen auch die Lohnkonten und oft Kunden und `
+            + 'Lieferanten mit Namen und Beträgen. Das passiert nur, wenn sie auf dem eigenen Server nicht lesbar ist.',
+        hintergrund: anbieter => `Ist der Schalter an, schickt das Programm eine BWA an ${anbieter}, aber nur, wenn es sie auf dem eigenen `
+            + 'Server nicht lesen konnte. Dabei geht die ganze PDF raus: auch Lohn- und Gehaltskonten und oft Kunden und Lieferanten mit '
+            + 'Namen und Beträgen, darunter auch Privatleute. Gespeichert werden danach nur die Zeilen der laufenden Kosten.',
+        wirkung: anbieter => `Ungewöhnliche BWA-Formate werden dann trotzdem gelesen. Die Zustimmung gilt nur für ${anbieter}. `
+            + 'Wählst du später einen anderen KI-Anbieter, ist der Schalter wieder aus. Ist er aus, verlässt keine BWA den Server. '
+            + 'Was nicht lesbar ist, trägst du von Hand ein.',
+        eingeschaltet: anbieter => `Nicht lesbare BWAs gehen jetzt an ${anbieter}.`,
+        ausgeschaltet: 'Die BWA geht jetzt an keine KI mehr.',
+    },
+    SPAM_PRUEFUNG: {
+        titel: 'Unklare E-Mails auf Spam prüfen',
+        frage: 'Unklare E-Mails an die KI schicken?',
+        rueckfrage: anbieter => `Bei unklaren E-Mails gehen dann Absender, Betreff und die ersten rund 1.000 Zeichen Text an ${anbieter}. `
+            + 'Anhänge gehen nicht mit, E-Mails von bekannten Kunden und Lieferanten nie.',
+        hintergrund: () => 'Klare Fälle entscheidet das Programm selbst nach festen Regeln. Nur bei unklaren E-Mails fragt es die KI. '
+            + 'Dafür gehen Absender, Betreff und die ersten rund 1.000 Zeichen Text an den KI-Anbieter, keine Anhänge.',
+        wirkung: () => 'Ist sich die KI sicher, sortiert sie die E-Mail in Spam, Newsletter oder Posteingang. '
+            + 'Wirkt eine E-Mail nach den Regeln schon ziemlich verdächtig, behält sie den Hinweis „Vielleicht Spam“, auch wenn die KI sie für echt hält. '
+            + 'Ist die KI unsicher oder '
+            + 'nicht erreichbar, bleibt die E-Mail mit dem Hinweis „Vielleicht Spam“ im Posteingang. E-Mails von bekannten Kunden und '
+            + 'Lieferanten gehen nie an die KI. Passt der Absendername nicht zur Adresse, fragt das Programm die KI nicht: '
+            + 'Eine neue E-Mail bleibt dann mit „Vielleicht Spam“ im Posteingang. Ausgeschaltet bleibt jede unklare E-Mail mit Hinweis im Posteingang.',
+        eingeschaltet: anbieter => `Unklare E-Mails prüft jetzt ${anbieter}.`,
+        ausgeschaltet: 'Unklare E-Mails gehen jetzt an keine KI mehr. Sie bleiben mit Hinweis im Posteingang.',
+    },
+};
+
+/** Texte einer Funktion; für eine (noch) unbekannte Funktion schlichte Sätze mit ihrem Namen, ohne Info-Knopf. */
+export function zustimmungTexte(funktion: Pick<KiFunktion, 'funktion' | 'name'>): ZustimmungTexte {
+    return TEXTE[funktion.funktion] ?? {
+        titel: funktion.name,
+        frage: `„${funktion.name}“ einschalten?`,
+        rueckfrage: anbieter => `Dafür gehen Daten an ${anbieter}.`,
+        eingeschaltet: anbieter => `„${funktion.name}“ läuft jetzt über ${anbieter}.`,
+        ausgeschaltet: `„${funktion.name}“ ist aus.`,
+    };
+}

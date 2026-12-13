@@ -23,6 +23,7 @@ describe('EmailListeLeer', () => {
         ['entwuerfe', 'Keine Entwürfe'],
         ['ungelesen', 'Keine ungelesenen E-Mails in diesem Ordner'],
         ['ordner', 'Keine E-Mails'],
+        ['verdacht', 'Keine E-Mails mit „Vielleicht Spam“'],
     ] as const)('zeigt für „%s“ „%s“', (art, titel) => {
         render(<EmailListeLeer art={art} begriff="" modus="ordner" onAlleOrdner={vi.fn()} />);
         expect(screen.getByText(titel)).toBeInTheDocument();

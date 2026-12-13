@@ -159,6 +159,38 @@ class BenachrichtigungMailSichtbarkeitTest {
         assertThat(service.kategorienErledigen(List.of("EMAILS"), erika)).isZero();
     }
 
+    private long anzahl(String typ, Authentication wer) {
+        return service.zusammenfassung(null, wer).categories().stream()
+                .filter(c -> c.type().equals(typ))
+                .mapToInt(BenachrichtigungKategorieDto::count)
+                .sum();
+    }
+
+    @Test
+    @DisplayName("„Vielleicht Spam“ hat eine eigene Spalte und zählt nicht doppelt bei den ungelesenen Mails")
+    void vielleichtSpamEigeneSpalte() {
+        Email verdacht = mail("Ihr Konto wurde gesperrt");
+        org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe.setzeVerdacht(verdacht,
+                "VERDACHT_ABSENDERNAME,PUNKTE_10");
+        emailRepository.saveAndFlush(verdacht);
+
+        assertThat(anzahl("EMAILS", erika)).isEqualTo(1);
+        assertThat(anzahl("EMAILS_SPAM_VERDACHT", erika)).isEqualTo(1);
+        BenachrichtigungKategorieDto spalte = service.zusammenfassung(null, erika).categories().stream()
+                .filter(c -> c.type().equals("EMAILS_SPAM_VERDACHT")).findFirst().orElseThrow();
+        assertThat(spalte.label()).isEqualTo("Vielleicht Spam");
+        assertThat(spalte.link()).isEqualTo("/emails/inbox?verdacht=true");
+        assertThat(service.zusammenfassung(null, erika).recentItems())
+                .filteredOn(i -> i.id().equals("EMAIL:" + verdacht.getId()))
+                .extracting(i -> i.link())
+                .containsExactly("/emails/inbox/" + verdacht.getId() + "?verdacht=true");
+
+        assertThat(service.kategorienErledigen(List.of("EMAILS_SPAM_VERDACHT"), erika)).isEqualTo(1);
+        assertThat(anzahl("EMAILS_SPAM_VERDACHT", erika)).isZero();
+        assertThat(anzahl("EMAILS", erika)).isEqualTo(1);
+        assertThat(anzahl("EMAILS_SPAM_VERDACHT", admin)).isEqualTo(1);
+    }
+
     @Test
     @DisplayName("Neuer Benutzer: vorhandene Mails gelten als gelesen, neue Mails melden sich")
     void neuerBenutzerStartetMitAltenMailsGelesen() {

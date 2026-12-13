@@ -78,6 +78,10 @@ export interface KiFunktion {
     brauchtZustimmung: boolean;
     /** Hat der Admin zugestimmt? Nur bei `brauchtZustimmung` von Bedeutung. */
     zugestimmt: boolean;
+    /** Höchstens so viele KI-Aufrufe pro Tag; `null` = keine Grenze (nur bei `SPAM_PRUEFUNG` gefüllt). */
+    tageslimit: number | null;
+    /** So viele Aufrufe heute schon; `null` = wird nicht gezählt. */
+    heuteVerbraucht: number | null;
 }
 
 /** Ein Modell, wie es der Anbieter gerade anbietet (`GET /api/settings/ki/modelle`). */
@@ -136,6 +140,7 @@ async function stand(url: string, init: RequestInit | undefined, fehlertext: str
 }
 
 const liste = <T>(wert: unknown): T[] => (Array.isArray(wert) ? (wert as T[]) : []);
+const zahlOderNull = (wert: unknown): number | null => (typeof wert === 'number' && Number.isFinite(wert) ? wert : null);
 
 /**
  * Macht die Antwort robust: fehlende Listen werden leer, statt die Seite
@@ -158,6 +163,8 @@ export function normalisiereKiEinstellungen(daten: unknown): KiEinstellungen {
             braucht: liste<KiFaehigkeit>(f.braucht),
             brauchtZustimmung: f.brauchtZustimmung === true,
             zugestimmt: f.zugestimmt === true,
+            tageslimit: zahlOderNull(f.tageslimit),
+            heuteVerbraucht: zahlOderNull(f.heuteVerbraucht),
             eigeneWahl: f.eigeneWahl && typeof f.eigeneWahl === 'object' && typeof f.eigeneWahl.anbieter === 'string'
                 ? { anbieter: f.eigeneWahl.anbieter, modell: typeof f.eigeneWahl.modell === 'string' && f.eigeneWahl.modell ? f.eigeneWahl.modell : null }
                 : null,
@@ -207,6 +214,30 @@ export function speichereKiZustimmung(funktion: string, zugestimmt: boolean): Pr
         `${BASIS}/funktionen/${encodeURIComponent(funktion)}/zustimmung`,
         jsonAnfrage('PUT', { zugestimmt }),
         'Die Einstellung konnte nicht gespeichert werden.',
+    );
+}
+
+/** Grenzen der Tagesgrenze, wie der Server sie prüft. */
+export const TAGESLIMIT_MAX = 5000;
+const TAGESLIMIT_FEHLER = `Bitte eine ganze Zahl zwischen 0 und ${TAGESLIMIT_MAX} eingeben.`;
+
+/**
+ * Prüft die Eingabe „Höchstens … Prüfungen pro Tag“ vor dem Speichern: ganze Zahl von 0 bis 5000,
+ * Tausenderpunkte erlaubt („1.000“). Gleicher Wortlaut wie die Meldung des Servers.
+ */
+export function pruefeTageslimit(eingabe: string): { wert: number } | { fehler: string } {
+    const text = eingabe.trim().replace(/\.(?=\d{3}(?:\.|$))/g, '');
+    if (!/^\d{1,4}$/.test(text)) return { fehler: TAGESLIMIT_FEHLER };
+    const wert = Number(text);
+    return wert <= TAGESLIMIT_MAX ? { wert } : { fehler: TAGESLIMIT_FEHLER };
+}
+
+/** Speichert die Tagesgrenze einer Funktion (bisher nur `SPAM_PRUEFUNG`). */
+export function speichereKiTageslimit(funktion: string, tageslimit: number): Promise<KiEinstellungen> {
+    return stand(
+        `${BASIS}/funktionen/${encodeURIComponent(funktion)}/tageslimit`,
+        jsonAnfrage('PUT', { tageslimit }),
+        'Die Tagesgrenze konnte nicht gespeichert werden.',
     );
 }
 

@@ -40,4 +40,11 @@ public final class EinordnungTestHilfe {
     public static Email newsletter(Email email, boolean newsletter) {
         return setzeKategorie(email, newsletter ? EinordnungKategorie.NEWSLETTER : EinordnungKategorie.POSTEINGANG);
     }
+
+    /** Posteingang, automatisch, mit „Vielleicht Spam“ und den angegebenen Belegen. */
+    public static Email setzeVerdacht(Email email, String belege) {
+        email.getEinordnung().setze(EinordnungKategorie.POSTEINGANG, EinordnungQuelle.AUTOMATISCH, belege, null,
+                ZEITPUNKT, EinordnungVerdacht.SPAM);
+        return email;
+    }
 }

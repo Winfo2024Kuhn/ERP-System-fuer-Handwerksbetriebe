@@ -20,6 +20,9 @@ import { useEmailSpalten } from '../features/email/useEmailSpalten';
 import { useEmailSuche } from '../features/email/useEmailSuche';
 import { useLoeschTaste } from '../features/email/useLoeschTaste';
 import { useSpamAktionen } from '../features/email/useSpamAktionen';
+import { useVerdachtFilter } from '../features/email/useVerdachtFilter';
+import { VerdachtFilterKnopf, VerdachtFilterLeiste } from '../features/email/VerdachtFilter';
+import { emailCenterPfad, ohneVerdacht } from '../features/email/spamVerdacht';
 import { useAbsenderPostfaecher } from '../features/email/useAbsenderPostfaecher';
 import { ermittleEmailZuordnung } from '../features/email/emailZuordnung';
 import { EmailFolderSidebar } from '../features/email/EmailFolderSidebar';
@@ -85,6 +88,9 @@ export default function EmailCenter() {
     const activeFolder: FolderType = VALID_FOLDERS.includes(folderParam as FolderType)
         ? (folderParam as FolderType)
         : 'inbox';
+
+    // Filter „Vielleicht Spam“ (nur Posteingang) steht in der Adresse; Ziel der Glocke.
+    const verdacht = useVerdachtFilter(activeFolder);
 
     // Navigate helper: updates URL (which drives activeFolder)
     const setActiveFolder = useCallback(async (folder: FolderType) => {
@@ -152,10 +158,10 @@ export default function EmailCenter() {
             const previousId = prevSelectedRef.current;
             prevSelectedRef.current = currentId;
             if (currentId === null && emailIdParam && Number(emailIdParam) === previousId) {
-                navigate(`/emails/${activeFolder}`, { replace: true });
+                navigate(emailCenterPfad(activeFolder, null, verdacht.aktiv), { replace: true });
             }
         }
-    }, [selectedEmail, activeFolder, emailIdParam, navigate]);
+    }, [selectedEmail, activeFolder, emailIdParam, navigate, verdacht.aktiv]);
 
     // Composition State
     const [isComposing, setIsComposing] = useState(false);
@@ -174,8 +180,8 @@ export default function EmailCenter() {
     // „Ungelesen" filtert der Server – sonst fehlten ungelesene Mails, die nicht unter
     // den ersten geladenen 50 stehen. Der Listen-Schlüssel (Ordner + Filter) schützt
     // vor verspäteten Antworten nach einem Ordner- oder Filterwechsel.
-    const nurUngelesen = nutztServerFilterUngelesen(activeFolder, readFilter);
-    const listKey = emailListCacheKey(activeFolder, nurUngelesen);
+    const nurUngelesen = !verdacht.aktiv && nutztServerFilterUngelesen(activeFolder, readFilter);
+    const listKey = emailListCacheKey(activeFolder, nurUngelesen, verdacht.aktiv);
     // Neuester Listen-Schlüssel für späte Antworten; schon beim Commit (Layout-Effekt)
     // nachgezogen, damit keine Antwort dazwischen den alten Schlüssel sieht.
     const listKeyRef = useRef(listKey);
@@ -340,7 +346,7 @@ export default function EmailCenter() {
 
     // Schritt 2: frisch vom Server holen – Ergebnisse erst in den Promise-Callbacks übernehmen.
     const ladeEmails = useCallback((keyAtCallTime: string, cached: EmailListCacheEintrag | undefined) => {
-        const endpoint = buildEmailListUrl(activeFolder, 0, PAGE_SIZE, nurUngelesen);
+        const endpoint = buildEmailListUrl(activeFolder, 0, PAGE_SIZE, nurUngelesen, verdacht.aktiv);
         return fetch(endpoint)
             .then(async (res) => {
                 if (listKeyRef.current !== keyAtCallTime) return; // Ordner/Filter gewechselt, alte Antwort verwerfen
@@ -363,7 +369,7 @@ export default function EmailCenter() {
             .finally(() => {
                 setLoading(false);
             });
-    }, [activeFolder, nurUngelesen]);
+    }, [activeFolder, nurUngelesen, verdacht.aktiv]);
 
     // Entwürfe-Ordner hat keine Mail-Liste: beim Wechsel dorthin sofort leeren.
     const [vorherigerListKey, setVorherigerListKey] = useState<string | null>(null);
@@ -383,7 +389,7 @@ export default function EmailCenter() {
 
         const keyAtCallTime = listKey;
         const offset = emails.length;
-        const endpoint = buildEmailListUrl(activeFolder, offset, PAGE_SIZE, nurUngelesen);
+        const endpoint = buildEmailListUrl(activeFolder, offset, PAGE_SIZE, nurUngelesen, verdacht.aktiv);
 
         setLoadingMore(true);
         try {
@@ -409,7 +415,7 @@ export default function EmailCenter() {
         } finally {
             setLoadingMore(false);
         }
-    }, [activeFolder, emails.length, hasMore, listKey, loading, loadingMore, nurUngelesen]);
+    }, [activeFolder, emails.length, hasMore, listKey, loading, loadingMore, nurUngelesen, verdacht.aktiv]);
 
     // Silent refresh: holt das sichtbare Stück neu (bisherige Anzahl, mind. PAGE_SIZE, höchstens MAX_SEITE);
     // was darüber hinaus nachgeladen war, bleibt stehen.
@@ -421,7 +427,7 @@ export default function EmailCenter() {
             }
             const keyAtCallTime = listKey;
             const refreshLimit = Math.min(Math.max(emailsRef.current.length, PAGE_SIZE), MAX_SEITE);
-            const endpoint = buildEmailListUrl(activeFolder, 0, refreshLimit, nurUngelesen);
+            const endpoint = buildEmailListUrl(activeFolder, 0, refreshLimit, nurUngelesen, verdacht.aktiv);
             const res = await fetch(endpoint);
             if (listKeyRef.current !== keyAtCallTime) return; // Ordner/Filter gewechselt, alte Antwort verwerfen
             if (res.ok) {
@@ -435,7 +441,7 @@ export default function EmailCenter() {
         } catch (err) {
             console.error('Silent refresh failed', err);
         }
-    }, [activeFolder, listKey, loadDrafts, nurUngelesen]);
+    }, [activeFolder, listKey, loadDrafts, nurUngelesen, verdacht.aktiv]);
 
     // Steht hinter refreshEmailsSilently/loadDrafts/loadStats, die es aufruft.
     const handleComposeClose = () => {
@@ -710,7 +716,7 @@ export default function EmailCenter() {
         if (inAdresse) {
             // Nur wenn sich die URL ändert – sonst läuft der Effekt nicht und der Stand bliebe liegen.
             if (emailIdParam !== String(id)) klickAuswahlRef.current = { emailId: id, version: selectionVersionRef.current };
-            navigate(`/emails/${activeFolder}/${id}`, { replace: true });
+            navigate(emailCenterPfad(activeFolder, id, verdacht.aktiv), { replace: true });
         }
         // Fetch full email detail (list DTO has truncated body/no htmlBody)
         fetch(`/api/emails/${id}`)
@@ -885,6 +891,12 @@ export default function EmailCenter() {
             void refreshEmailsSilently();
             if (sucheAktiv) sucheNeuLaden();
         },
+        // „Kein Spam“ am Hinweis „Vielleicht Spam“: Die Mail bleibt, nur der Hinweis verschwindet.
+        hinweisWeg: (ids) => {
+            setEmails(prev => ohneVerdacht(prev, ids));
+            aendereTreffer(prev => ohneVerdacht(prev, ids));
+            setSelectedEmail(prev => (prev ? ohneVerdacht([prev], ids)[0] : prev));
+        },
     });
 
     /** Einordnungs-Knopf für die übergebenen bzw. die geöffnete Mail. */
@@ -1021,7 +1033,7 @@ export default function EmailCenter() {
     const visibleItemCount = isDraftFolderView ? filteredDrafts.length : filteredEmails.length;
     const leerArt: LeerArt = sucheAktiv ? 'suche'
         : isDraftFolderView ? 'entwuerfe'
-            : readFilter === 'unread' && activeFolder !== 'sent' ? 'ungelesen' : 'ordner';
+            : verdacht.aktiv ? 'verdacht' : readFilter === 'unread' && activeFolder !== 'sent' ? 'ungelesen' : 'ordner';
 
     // Right Pane Content Logic
     const renderRightPane = () => {
@@ -1170,6 +1182,7 @@ export default function EmailCenter() {
             >
                 {/* Besonderheiten des Ordners: nichts wird gelöscht (Spam, Newsletter, Papierkorb), eigene Entwürfe, „Nicht zugeordnet“ */}
                 {!(sucheAktiv && suche.modus === 'alle') && <OrdnerHinweis ordner={activeFolder} />}
+                {verdacht.aktiv && !sucheAktiv && <VerdachtFilterLeiste onAus={() => verdacht.setzen(false)} />}
                 {/* Ordner-Header mit "Alle gelesen"-Button */}
                 {!sucheAktiv && activeFolder !== 'sent' && ungeleseneAnzahl > 0 && (
                     <UngelesenKopfzeile
@@ -1179,7 +1192,8 @@ export default function EmailCenter() {
                 )}
                 <EmailSuchleiste begriff={suche.begriff} onBegriff={suche.setBegriff} modus={suche.modus} onModus={suche.setModus}
                     sucheAktiv={sucheAktiv} sortierung={sortOrder} onSortierung={setSortOrder}
-                    leseFilter={readFilter} onLeseFilter={setReadFilter} zeigeLeseFilter={activeFolder !== 'sent' && !isDraftFolderView} />
+                    leseFilter={readFilter} onLeseFilter={setReadFilter} zeigeLeseFilter={activeFolder !== 'sent' && !isDraftFolderView && !verdacht.aktiv}
+                    filterZusatz={activeFolder === 'inbox' && <VerdachtFilterKnopf onAn={() => { setReadFilter('all'); verdacht.setzen(true); }} />} />
                 <EmailSuchHinweis modus={suche.modus} begriff={suche.begriff} aktiv={sucheAktiv} laedt={suche.laedt}
                     fehler={suche.fehler} anzahl={suchTreffer.length} hatMehr={sucheHatMehr}
                     serverSuche={!(activeFolder === 'drafts' && suche.modus === 'ordner')} />
@@ -1222,7 +1236,7 @@ export default function EmailCenter() {
                     <span>{listenFussText({
                         sichtbar: visibleItemCount,
                         // Bei „Ungelesen“ und bei Suchtreffern wäre die Gesamtzahl des Ordners irreführend.
-                        gesamt: sucheAktiv || nurUngelesen ? null : (folderTotals[activeFolder] ?? null),
+                        gesamt: sucheAktiv || nurUngelesen || verdacht.aktiv ? null : (folderTotals[activeFolder] ?? null),
                         art: sucheAktiv ? 'treffer' : isDraftFolderView ? 'entwuerfe' : 'mails',
                     })}</span>
                     <div className="flex items-center gap-2">

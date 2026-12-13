@@ -96,7 +96,7 @@ class EmailImportInhaltUndThreadTest {
                 new EmailThreadZuordnung(emailRepository, lieferantenRepository, systemSettingsService,
                         emailAbsenderRepository, 500),
                 new EmailAnhangSpeicher(attachmentRepository, anhangOrdner.toString()),
-                new EmailAusNachricht(lieferantenRepository),
+                new EmailAusNachricht(lieferantenRepository, java.time.Clock.systemDefaultZone()),
                 new EmailPostfachErgaenzung(emailRepository, emailAbsenderRepository, outOfOfficeResponder));
         when(ordner.getFullName()).thenReturn("INBOX");
         when(ordner.getUID(any())).thenReturn(7L);
@@ -368,7 +368,17 @@ class EmailImportInhaltUndThreadTest {
             service.importMessage(msg, ordner, EmailDirection.IN);
             Email mail = gespeicherteMail();
             verify(einordnungService).ordneAutomatischEin(mail,
-                    new org.example.kalkulationsprogramm.service.einordnung.ImportHinweise(true));
+                    new org.example.kalkulationsprogramm.service.einordnung.ImportHinweise(true, false, true, false));
+        }
+
+        @Test
+        @DisplayName("Spam-Kennzeichnung des Anbieters geht als Hinweis an die Einordnung")
+        void anbieterSpamGehtAlsHinweisMit() throws Exception {
+            Message msg = mitKopfzeilen(java.util.Map.of("X-Spam-Flag", List.of("YES")));
+            service.importMessage(msg, ordner, EmailDirection.IN);
+            Email mail = gespeicherteMail();
+            verify(einordnungService).ordneAutomatischEin(mail,
+                    new org.example.kalkulationsprogramm.service.einordnung.ImportHinweise(false, true, true, false));
         }
 
         @Test
@@ -379,7 +389,7 @@ class EmailImportInhaltUndThreadTest {
             service.importMessage(msg, ordner, EmailDirection.IN);
             Email mail = gespeicherteMail();
             verify(einordnungService).ordneAutomatischEin(mail,
-                    org.example.kalkulationsprogramm.service.einordnung.ImportHinweise.KEINE);
+                    new org.example.kalkulationsprogramm.service.einordnung.ImportHinweise(false, false, true, false));
         }
 
         @Test

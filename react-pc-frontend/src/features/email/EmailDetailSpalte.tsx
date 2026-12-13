@@ -2,6 +2,7 @@ import { EmailThreadView } from '../../components/EmailThreadView';
 import { extractEmailAddress } from '../../lib/emailAddress';
 import { EmailDetailHeader, type EmailDetailHeaderProps } from './EmailDetailHeader';
 import { hasFurtherRecipients, type DraftItem, type EmailItem, type EmailOrdnerWert, type ReplyMode } from './emailCenterModel';
+import { SpamVerdachtHinweis } from './SpamVerdachtHinweis';
 import type { EmailThreadEntry } from './thread/threadTypes';
 import { useEmailVerlauf } from './useEmailVerlauf';
 
@@ -55,13 +56,17 @@ function entwurfAusEintrag(eintrag: EmailThreadEntry & { draftId: number }, entw
     };
 }
 
-/** Rechte Spalte mit einer geöffneten Mail: Kopf mit Aktionen, darunter der ganze Verlauf. */
+/** Ordner, in denen der Hinweis „Vielleicht Spam“ keinen Sinn hat. */
+const OHNE_VERDACHT_HINWEIS: ReadonlyArray<EmailOrdnerWert> = ['spam', 'trash', 'sent'];
+
+/** Rechte Spalte mit einer geöffneten Mail: Kopf mit Aktionen, ggf. Hinweis „Vielleicht Spam“, darunter der ganze Verlauf. */
 export function EmailDetailSpalte({ email, ordner, kopf, entwuerfe, istEigeneAdresse, onAntworten, onEntwurfOeffnen,
     onEntwurfLoeschen, onVorschau }: Props) {
     const { verlauf, laedt, neuLaden } = useEmailVerlauf(email.id);
     return (
         <>
             <EmailDetailHeader email={email} folder={ordner} {...kopf} />
+            {!(ordner && OHNE_VERDACHT_HINWEIS.includes(ordner)) && <SpamVerdachtHinweis email={email} onEinordnen={kopf.onEinordnen} />}
             {laedt ? (
                 <div data-testid="verlauf-laedt" className="flex-1 overflow-auto bg-slate-50 px-6 py-6 space-y-2" aria-busy>
                     {[false, true, false].map((rechts, i) => (

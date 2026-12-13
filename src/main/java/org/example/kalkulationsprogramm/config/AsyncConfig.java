@@ -42,10 +42,27 @@ public class AsyncConfig {
     }
 
     /**
+     * Eigener kleiner Pool für die KI-Spam-Prüfung unklarer Mails. Getrennt vom Default-Pool, damit
+     * langsame KI-Antworten keine anderen @Async-Aufgaben aufhalten. Ist die Warteschlange voll, wird
+     * die Prüfung verworfen (die Mail bleibt „Vielleicht Spam“) – der Import wartet nie.
+     */
+    @Bean(name = "spamKiExecutor")
+    public TaskExecutor spamKiExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(2);
+        executor.setQueueCapacity(500);
+        executor.setThreadNamePrefix("spam-ki-");
+        executor.setWaitForTasksToCompleteOnShutdown(false);
+        executor.initialize();
+        return executor;
+    }
+
+    /**
      * TaskScheduler für @Scheduled-Methoden.
      * Default-Pool wäre 1 Thread → ein hängender @Scheduled-Job blockiert
      * alle anderen. Mit 4 Threads bleibt der Email-Import unabhängig von
-     * anderen periodischen Jobs (Cleanup, WebPush, SpamBayes etc.).
+     * anderen periodischen Jobs (Cleanup, WebPush etc.).
      */
     @Bean(name = "taskScheduler")
     public TaskScheduler taskScheduler() {

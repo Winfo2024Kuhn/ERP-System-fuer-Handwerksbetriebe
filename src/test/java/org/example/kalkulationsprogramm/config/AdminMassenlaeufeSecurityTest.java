@@ -54,7 +54,6 @@ class AdminMassenlaeufeSecurityTest {
         @RequestMapping({
                 "/api/emails/import", "/api/emails/scan-inquiries",
                 "/api/emails/scan-assignments", "/api/emails/scan-steuerberater", "/api/emails/backfill-parents",
-                "/api/emails/spam-model/bootstrap",
                 "/api/lieferant-dokumente/process-assigned-emails",
                 "/api/lieferant-dokumente/process-email/{emailId}",
                 "/api/lieferant-dokumente/lieferant/{lieferantId}/process-emails",

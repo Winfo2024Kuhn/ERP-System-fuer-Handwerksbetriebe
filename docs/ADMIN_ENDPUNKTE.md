@@ -30,7 +30,7 @@ Platzhalter in `{...}` (z. B. `{lieferantId}`) durch die echte ID ersetzen.
 | --- | --- | --- |
 | Status Microsoft/Amazon/Apple-Rechnungsabruf | `http://localhost:8080/api/admin/vendor-invoices/status` | nur Admin |
 | Doppelte Lieferanten-Dokumente anzeigen (zeigt, was die Bereinigung löschen würde) | `http://localhost:8080/api/lieferant-dokumente/duplicates` | nur Admin |
-| Stand des Spam-Lernmodells | `http://localhost:8080/api/emails/spam-model/stats` | angemeldet |
+| Spam-Auswertung der letzten 30 Tage (Zahlen: von Hand korrigiert, automatisch aussortiert, KI-Prüfungen, offene „Vielleicht Spam“; `?tage=1…365`) | `http://localhost:8080/api/emails/spam-auswertung` | nur Admin |
 | Ist die KI-Mailzuordnung (Gemini) an? | `http://localhost:8080/api/email-ki/status` | angemeldet |
 | Kassenbuch-Protokoll auf Veränderungen prüfen | `http://localhost:8080/api/buchhaltung/kassenbuch/pruefung` | Abteilungsrecht „Belege sehen“ |
 | GoBD-Verfahrensdokumentation herunterladen (.txt) | `http://localhost:8080/api/buchhaltung/kassenbuch/verfahrensdokumentation` | Abteilungsrecht „Belege sehen“ |
@@ -161,9 +161,6 @@ Einordnen und direkt zuordnen (ab 60 % Sicherheit):
 await fetch('/api/email-ki/classify-and-assign/{emailId}',{method:'POST',headers:{'X-XSRF-TOKEN':document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1]}}).then(r=>r.json())
 ```
 
-> `POST /api/emails/spam-model/bootstrap` (Spam-Modell aus CSV anlernen, nur Admin)
-> braucht einen Datei-Upload und passt deshalb nicht in eine Konsolenzeile.
-
 ---
 
 ## 4. Lieferanten-Dokumente
@@ -278,10 +275,10 @@ await fetch('/api/zeitverwaltung/saldo-cache/warmup',{method:'POST',headers:{'X-
   - `POST /api/mahnwesen/lauf`
   - die Massenläufe (`SecurityConfig.ADMIN_MASSENLAEUFE`, jede Methode):
     Postfach-Abruf `POST /api/emails/import`, `scan-*`, `backfill-parents`,
-    das Anlernen des Spam-Modells (`bootstrap`), die `process-*`-Läufe der
+    die `process-*`-Läufe der
     Lieferanten-Dokumente und `POST /api/zeitverwaltung/saldo-cache/warmup`
 - **„angemeldet“** heißt: jede angemeldete Person darf es, eine Rolle wird
-  nicht geprüft. Das gilt für den Stand des Spam-Modells (`stats`), die
+  nicht geprüft. Das gilt für die
   KI-Einordnung und das Neu-Lesen eines einzelnen Dokuments. Eingeschränkt
   wird nur, *was* man sieht:
   bei der KI-Einordnung die Mails aus freigegebenen Postfächern, beim

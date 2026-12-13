@@ -27,7 +27,6 @@ import org.example.kalkulationsprogramm.service.EmailImportService;
 import org.example.kalkulationsprogramm.service.EmailNachlaeufe;
 import org.example.kalkulationsprogramm.service.EmailThreadService;
 import org.example.kalkulationsprogramm.service.InquiryDetectionService;
-import org.example.kalkulationsprogramm.service.SpamBayesService;
 import org.example.kalkulationsprogramm.service.SteuerberaterKontaktService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -97,7 +96,6 @@ class UnifiedEmailControllerTest {
     @MockitoBean private AnfrageDokumentRepository anfrageDokumentRepository;
     @MockitoBean private DateiSpeicherService dateiSpeicherService;
     @MockitoBean private ContactService contactService;
-    @MockitoBean private SpamBayesService spamBayesService;
     /** Spam, Newsletter und Papierkorb (30-Tage-Frist) prüft FristOrdnerTest bzw. FristOrdnerAbfragenTest. */
     @MockitoBean private org.example.kalkulationsprogramm.service.mail.liste.FristOrdner fristOrdner;
     @MockitoBean private EmailThreadService emailThreadService;
@@ -318,6 +316,43 @@ class UnifiedEmailControllerTest {
             mockMvc.perform(get("/api/emails/inbox"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[0].body").value("Neuer Text"));
+        }
+
+        @Test
+        @DisplayName("verdacht=true liefert nur „Vielleicht Spam“ aus der DB-Abfrage, mit Grund")
+        void nurVielleichtSpam() throws Exception {
+            Email verdacht = createTestEmail(19L, "Konto gesperrt", "service@xyz-shop.example");
+            org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe.setzeVerdacht(verdacht,
+                    "VERDACHT_UNKLAR,PUNKTE_55");
+            given(emailRepository.findInboxMitVerdacht()).willReturn(List.of(verdacht));
+
+            mockMvc.perform(get("/api/emails/inbox").param("verdacht", "true"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].id").value(19))
+                    .andExpect(jsonPath("$[0].spamVerdacht").value(true))
+                    .andExpect(jsonPath("$[0].spamVerdachtGrund").value("Die Prüfung war nicht eindeutig."));
+            verify(emailRepository, org.mockito.Mockito.never()).findInboxFiltered();
+        }
+
+        @Test
+        @DisplayName("Ohne Verdacht ist spamVerdacht false und der Grund null")
+        void ohneVerdacht() throws Exception {
+            Email email = createTestEmail(20L, "Hallo", "max@example.com");
+            given(emailRepository.findUnassigned()).willReturn(Collections.emptyList());
+            given(emailRepository.findInboxFiltered()).willReturn(List.of(email));
+
+            mockMvc.perform(get("/api/emails/inbox"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].spamVerdacht").value(false))
+                    .andExpect(jsonPath("$[0].spamVerdachtGrund").doesNotExist());
+        }
+
+        @Test
+        @DisplayName("Ungültiger verdacht-Wert gibt 400")
+        void ungueltigerVerdachtWert() throws Exception {
+            mockMvc.perform(get("/api/emails/inbox").param("verdacht", "<script>alert(1)</script>"))
+                    .andExpect(status().isBadRequest());
         }
     }
 
