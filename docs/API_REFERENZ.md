@@ -317,7 +317,7 @@ Wartungsläufe ohne Knopf im Frontend, Aufruf siehe `ADMIN_ENDPUNKTE.md`.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `POST` | `/preise-nachtragen` | Fehlende Auftragspreise aus Angebot/AB/Nachtrag (sonst Rechnungssumme) nachtragen *(nur Admin)* |
+| `POST` | `/preise-nachtragen` | Fehlende Auftragspreise nachtragen (nach Endabrechnung Rechnungssumme, sonst höherer Betrag aus Angebot/AB/Nachtrag und Rechnungen) *(nur Admin)* |
 | `POST` | `/rabatt-betraege-korrigieren` | Netto/Brutto von Bestandsdokumenten mit Rabatt neu rechnen *(nur Admin)* |
 
 ---

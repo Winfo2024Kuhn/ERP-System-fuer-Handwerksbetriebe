@@ -56,6 +56,7 @@ import org.example.kalkulationsprogramm.repository.ProduktkategorieRepository;
 import org.example.kalkulationsprogramm.repository.ProjektNotizRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
+import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -109,6 +110,7 @@ ProjektManagementService {
     private final EmailReiterRepository emailReiterRepository;
     private final KalenderEintragRepository kalenderEintragRepository;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private final ProjektpreisService projektpreisService;
 
     @lombok.Setter(onMethod_ = @org.springframework.beans.factory.annotation.Autowired)
     private AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
@@ -133,7 +135,8 @@ ProjektManagementService {
             EmailRepository emailRepository,
             EmailReiterRepository emailReiterRepository,
             KalenderEintragRepository kalenderEintragRepository,
-            org.springframework.context.ApplicationEventPublisher eventPublisher) {
+            org.springframework.context.ApplicationEventPublisher eventPublisher,
+            ProjektpreisService projektpreisService) {
         this.projektRepository = projektRepository;
         this.anfrageNotizRepository = anfrageNotizRepository;
         this.projektNotizRepository = projektNotizRepository;
@@ -152,6 +155,7 @@ ProjektManagementService {
         this.emailReiterRepository = emailReiterRepository;
         this.kalenderEintragRepository = kalenderEintragRepository;
         this.eventPublisher = eventPublisher;
+        this.projektpreisService = projektpreisService;
     }
 
     /**
@@ -166,7 +170,7 @@ ProjektManagementService {
      * weil solche Bestände in der Praxis fast jedes Zusammenführen verhindert haben.
      * Folge: Bringt die Anfrage ein Angebot mit, leitet das abschließende
      * {@code findeProjektById} über
-     * {@code AusgangsGeschaeftsDokumentService#aktualisiereProjektPreisAusDokumenten}
+     * {@code ProjektpreisService#aktualisiereProjektPreisAusDokumenten}
      * den Auftragspreis aus diesem Angebot ab statt aus einer nacherfassten Rechnung;
      * der Bezahlt-Status kann dadurch neu bewertet werden.
      */
@@ -530,7 +534,7 @@ ProjektManagementService {
         // bruttoPreis wird bewusst NICHT aus dem DTO übernommen: Der Auftragspreis
         // ergibt sich ausschließlich aus den Dokumenten (Angebot/AB/Nachtragsangebot,
         // ersatzweise die Rechnungssumme) – siehe
-        // AusgangsGeschaeftsDokumentService.aktualisiereProjektPreisAusDokumenten().
+        // ProjektpreisService.aktualisiereProjektPreisAusDokumenten().
         if (dto.getAbschlussdatum() != null) {
             projekt.setAbschlussdatum(dto.getAbschlussdatum());
         }
@@ -1265,7 +1269,7 @@ ProjektManagementService {
     @Transactional
     public ProjektResponseDto findeProjektById(Long id) {
         // Beim Öffnen eines Projekts: Preis on-the-fly aus Dokumenten berechnen
-        ausgangsGeschaeftsDokumentService.aktualisiereProjektPreisAusDokumenten(id);
+        projektpreisService.aktualisiereProjektPreisAusDokumenten(id);
 
         Projekt projekt = findeProjektEntity(id);
         return mappeMitKilogramm(projekt);

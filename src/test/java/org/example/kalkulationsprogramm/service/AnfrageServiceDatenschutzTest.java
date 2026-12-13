@@ -37,7 +37,8 @@ class AnfrageServiceDatenschutzTest {
             mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class),
             null, mock(org.springframework.context.ApplicationEventPublisher.class),
             mock(AusgangsGeschaeftsDokumentService.class), mock(DokumentFreigabeService.class),
-            new TransactionTemplate(mock(PlatformTransactionManager.class)));
+            new TransactionTemplate(mock(PlatformTransactionManager.class)),
+                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class));
 
     private Kunde gesperrterKunde() {
         Kunde kunde = new Kunde();

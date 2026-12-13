@@ -8,7 +8,8 @@ import org.example.kalkulationsprogramm.config.ClientIpConfig;
 import org.example.kalkulationsprogramm.config.CloudflareAccessJwtFilter;
 import org.example.kalkulationsprogramm.config.FrontendUserDetailsService;
 import org.example.kalkulationsprogramm.config.SecurityConfig;
-import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
+import org.example.kalkulationsprogramm.service.dokumentbetrag.RabattKorrekturlauf;
+import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,7 +48,10 @@ class ProjektWartungControllerSecurityTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
+    private ProjektpreisService projektpreisService;
+
+    @MockitoBean
+    private RabattKorrekturlauf rabattKorrekturlauf;
 
     @MockitoBean
     private FrontendUserDetailsService frontendUserDetailsService;
@@ -58,7 +62,7 @@ class ProjektWartungControllerSecurityTest {
         mockMvc.perform(post("/api/admin/projekte/preise-nachtragen").with(csrf()))
                 .andExpect(status().isUnauthorized());
 
-        verifyNoInteractions(ausgangsGeschaeftsDokumentService);
+        verifyNoInteractions(projektpreisService, rabattKorrekturlauf);
     }
 
     @Test
@@ -68,15 +72,15 @@ class ProjektWartungControllerSecurityTest {
         mockMvc.perform(post("/api/admin/projekte/preise-nachtragen").with(csrf()))
                 .andExpect(status().isForbidden());
 
-        verifyNoInteractions(ausgangsGeschaeftsDokumentService);
+        verifyNoInteractions(projektpreisService, rabattKorrekturlauf);
     }
 
     @Test
     @WithMockUser(roles = "ADMIN")
     @DisplayName("Admin darf")
     void adminDarf() throws Exception {
-        org.mockito.BDDMockito.given(ausgangsGeschaeftsDokumentService.trageFehlendePreiseNach())
-                .willReturn(new AusgangsGeschaeftsDokumentService.PreisNachtragErgebnis(3, 1));
+        org.mockito.BDDMockito.given(projektpreisService.trageFehlendePreiseNach())
+                .willReturn(new ProjektpreisService.PreisNachtragErgebnis(3, 1));
 
         mockMvc.perform(post("/api/admin/projekte/preise-nachtragen").with(csrf()))
                 .andExpect(status().isOk());
@@ -89,7 +93,7 @@ class ProjektWartungControllerSecurityTest {
         mockMvc.perform(post("/api/admin/projekte/preise-nachtragen"))
                 .andExpect(status().isForbidden());
 
-        verifyNoInteractions(ausgangsGeschaeftsDokumentService);
+        verifyNoInteractions(projektpreisService, rabattKorrekturlauf);
     }
 
     @Test
@@ -98,7 +102,7 @@ class ProjektWartungControllerSecurityTest {
         mockMvc.perform(post("/api/admin/projekte/rabatt-betraege-korrigieren").with(csrf()))
                 .andExpect(status().isUnauthorized());
 
-        verifyNoInteractions(ausgangsGeschaeftsDokumentService);
+        verifyNoInteractions(projektpreisService, rabattKorrekturlauf);
     }
 
     @Test
@@ -108,17 +112,17 @@ class ProjektWartungControllerSecurityTest {
         mockMvc.perform(post("/api/admin/projekte/rabatt-betraege-korrigieren").with(csrf()))
                 .andExpect(status().isForbidden());
 
-        verifyNoInteractions(ausgangsGeschaeftsDokumentService);
+        verifyNoInteractions(projektpreisService, rabattKorrekturlauf);
     }
 
     @Test
     @WithMockUser(roles = "ADMIN")
     @DisplayName("Rabatt-Korrektur: Admin darf")
     void rabattKorrekturAdminDarf() throws Exception {
-        org.mockito.BDDMockito.given(ausgangsGeschaeftsDokumentService
+        org.mockito.BDDMockito.given(rabattKorrekturlauf
                         .korrigiereRabattBetraege(org.mockito.ArgumentMatchers.any(),
                                 org.mockito.ArgumentMatchers.any()))
-                .willReturn(new AusgangsGeschaeftsDokumentService.RabattKorrekturErgebnis(2, 1, 1));
+                .willReturn(new RabattKorrekturlauf.RabattKorrekturErgebnis(2, 1, 1));
 
         mockMvc.perform(post("/api/admin/projekte/rabatt-betraege-korrigieren").with(csrf()))
                 .andExpect(status().isOk());
@@ -131,7 +135,7 @@ class ProjektWartungControllerSecurityTest {
         mockMvc.perform(post("/api/admin/projekte/rabatt-betraege-korrigieren"))
                 .andExpect(status().isForbidden());
 
-        verifyNoInteractions(ausgangsGeschaeftsDokumentService);
+        verifyNoInteractions(projektpreisService, rabattKorrekturlauf);
     }
 
     private static org.springframework.test.web.servlet.request.RequestPostProcessor csrf() {

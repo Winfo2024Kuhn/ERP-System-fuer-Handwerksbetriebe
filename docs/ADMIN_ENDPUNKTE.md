@@ -40,8 +40,11 @@ Platzhalter in `{...}` (z. B. `{lieferantId}`) durch die echte ID ersetzen.
 ## 2. Wartungsläufe unter `/api/admin` (nur Admin, Konsole)
 
 ### Projekte: fehlende Auftragspreise nachtragen
-Trägt bei Projekten ohne Auftragspreis den Preis aus Angebot/AB/Nachtrag
-(sonst Summe der Rechnungen) nach. Projekte mit Preis bleiben unverändert.
+Trägt bei Projekten ohne Auftragspreis den Preis nach (Regeln in
+`ANGEBOTSWESEN.md` 5.3: nach der Endabrechnung die Rechnungssumme, sonst der
+höhere Betrag aus Angebot/AB/Nachtrag und Rechnungen). Projekte mit Preis bleiben
+unverändert. Angebote und ABs ohne gespeicherten Betrag ergänzt der Hintergrundlauf
+`FehlendeDokumentbetraegeNachtrag` nach jedem Start von selbst.
 ```js
 await fetch('/api/admin/projekte/preise-nachtragen',{method:'POST',headers:{'X-XSRF-TOKEN':document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1]}}).then(r=>r.json())
 ```

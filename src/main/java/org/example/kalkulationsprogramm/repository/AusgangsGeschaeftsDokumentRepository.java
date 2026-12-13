@@ -241,4 +241,13 @@ public interface AusgangsGeschaeftsDokumentRepository extends JpaRepository<Ausg
             + "ORDER BY d.datum DESC NULLS LAST, d.id DESC")
     List<AusgangsGeschaeftsDokument> findeMitLeistungInPositionen(@Param("kompakt") String kompakt,
             @Param("mitLeerzeichen") String mitLeerzeichen, @Param("alsText") String alsText);
+
+    /**
+     * IDs der nicht stornierten Dokumente der genannten Typen ohne gespeicherten Bruttobetrag,
+     * aufsteigend ab {@code nachId} – blockweise für {@code FehlendeDokumentbetraegeNachtrag}.
+     */
+    @Query("SELECT d.id FROM AusgangsGeschaeftsDokument d WHERE d.betragBrutto IS NULL "
+            + "AND d.storniert = false AND d.typ IN :typen AND d.id > :nachId ORDER BY d.id ASC")
+    List<Long> findIdsOhneBruttoBetrag(@Param("typen") Collection<AusgangsGeschaeftsDokumentTyp> typen,
+            @Param("nachId") long nachId, org.springframework.data.domain.Pageable seite);
 }

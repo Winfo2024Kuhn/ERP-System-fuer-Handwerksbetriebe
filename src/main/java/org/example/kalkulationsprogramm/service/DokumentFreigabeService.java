@@ -22,6 +22,7 @@ import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.repository.DokumentFreigabeRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
+import org.example.kalkulationsprogramm.service.dokumentbetrag.PositionenNetto;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.stereotype.Service;
@@ -997,7 +998,7 @@ public class DokumentFreigabeService
         // die Positionen darunter stehen zum vollen Preis. Ohne die Rabattzeile sieht der
         // Kunde eine unerklaerte Differenz zwischen Positionssumme und Gesamtbetrag.
         BigDecimal globalRabattProzent =
-                AusgangsGeschaeftsDokumentService.leseGlobalRabattProzent(json);
+                PositionenNetto.globalRabattProzent(json);
         return new FreigabePositionsAnsicht(positionen, basisNetto, basisBrutto, mwstProzent,
                 hatAlternativen, globalRabattProzent);
     }
@@ -1115,7 +1116,7 @@ public class DokumentFreigabeService
             // des Projekts zählte die AB als 0. Bewusst der Betrag des aktuellen Angebots (nicht
             // freigabe.getBasisNetto()): erstellen() übernimmt auch dessen aktuelle Positionen.
             BigDecimal netto = angebot.getBetragNetto() != null ? angebot.getBetragNetto()
-                    : ausgangsGeschaeftsDokumentService.berechneNettoAusPositionenJson(angebot.getPositionenJson());
+                    : PositionenNetto.ausJson(angebot.getPositionenJson());
             dto.setBetragNetto(netto);
             dto.setMwstSatz(angebot.getMwstSatz());
         }
