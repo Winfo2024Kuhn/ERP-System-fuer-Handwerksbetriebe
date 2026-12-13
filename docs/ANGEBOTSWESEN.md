@@ -221,14 +221,28 @@ Angebot (in Anfrage oder Projekt)
 
 ### 5.3 Preis von Anfrage und Projekt
 
-Der Betrag der Anfrage bzw. der Auftragspreis des Projekts wird automatisch aus den Dokumenten berechnet:
+Der Betrag der Anfrage bzw. der Auftragspreis des Projekts wird automatisch aus den Dokumenten berechnet (Regeln: `service/projektpreis/Auftragspreis`).
+
+**Vorgangspreis** (Betrag der Anfrage, Grundlage des Projektpreises):
 
 ```
-Preis = Summe aller Auftragsbestätigungen (brutto)
-      + Summe aller Angebote/Nachtragsangebote, die noch keine AB haben (brutto)
+Vorgangspreis = Summe aller Auftragsbestätigungen (brutto)
+              + Summe aller Angebote/Nachtragsangebote, die noch keine AB haben (brutto)
 ```
 
-Stornierte Dokumente zählen nicht. Optionale und alternative Positionen zählen nicht, solange sie nicht beauftragt sind.
+Stornierte Dokumente zählen nicht. Optionale und alternative Positionen zählen nicht, solange sie nicht beauftragt sind. Fehlt einem Angebot, Nachtragsangebot oder einer AB der gespeicherte Betrag, zählt der Betrag aus den eigenen Positionen (`service/dokumentbetrag/DokumentBetrag`, MwSt-Satz des Dokuments, sonst des Vorgängers, sonst 19 %) – nie 0.
+
+**Auftragspreis des Projekts:**
+
+| Lage | Auftragspreis |
+| --- | --- |
+| Endabrechnung: jeder Vorgang (Angebot, Nachtragsangebot, AB ohne Angebot) hat über die Vorgänger-Kette eine eigene gestellte, nicht stornierte Rechnung oder Schlussrechnung; hat das Projekt gar keinen Vorgang, reicht eine solche Rechnung; oder das Projekt wurde von Hand beendet und hat Rechnungen. Eine Rechnung ohne Vorgänger neben vorhandenen Vorgängen zählt nur in die Rechnungssumme, nicht als Endabrechnung | Summe der Rechnungen – auch wenn sie höher oder niedriger als Angebot/AB ist |
+| Noch keine Endabrechnung (nur Abschlags-/Teilrechnungen oder keine) | der höhere Betrag aus Vorgangspreis und Rechnungssumme |
+| Kein Angebot, keine AB (z. B. Reparatur mit direkter Rechnung) | Summe der Rechnungen |
+
+„Gestellt“ heißt gebucht oder versendet (`GestellteRechnungen.istGestellt`) – ein Rechnungsentwurf ist noch keine Endabrechnung. „Von Hand beendet“ heißt: Haken „Beendet“ gesetzt **und** von Hand gesetzt (`abgeschlossenManuell`); den automatisch gesetzten Haken zählt die Regel nicht. Zur Rechnungssumme zählen Rechnung, Teil-, Abschlags- und Schlussrechnung (die Schlussrechnung trägt nur den Rest) ohne stornierte, dazu von Hand nacherfasste Rechnungen (jede Nummer einmal); Storno-Dokumente und Gutschriften zählen nicht.
+
+**Altbestand ohne Betrag:** Auftragsbestätigungen aus der digitalen Annahme wurden bis #365 ohne Betrag angelegt. `FehlendeDokumentbetraegeNachtrag` trägt bei Angeboten, Nachtragsangeboten und ABs ohne Bruttobetrag einmal kurz nach jedem Start die Beträge aus den eigenen Positionen nach (nur die Betragsspalten, Positionen bleiben unverändert; bei gesperrten Dokumenten mit Eintrag im GoBD-Verlauf) und rechnet in derselben Transaktion Projektpreis bzw. Anfragebetrag neu. Scheitert die Neuberechnung, rollt auch der Betrag zurück; das Dokument kommt beim nächsten Start wieder dran, die übrigen laufen weiter (ins Log nur ID und Fehlerart). Abschalten: `dokument.betragsnachtrag.aktiv=false`, Wartezeit nach dem Start: `dokument.betragsnachtrag.start-ms` (Standard 120000).
 
 ---
 
@@ -309,7 +323,8 @@ Für den Vorschlag der Produktkategorien gibt es zusätzlich `GET /api/anfragen/
 
 | Service | Verantwortung |
 |---|---|
-| `AusgangsGeschaeftsDokumentService` | Anlegen, Speichern, Basisdokument-Regeln, Preisberechnung, Wahlpositionen |
+| `AusgangsGeschaeftsDokumentService` | Anlegen, Speichern, Basisdokument-Regeln, Wahlpositionen |
+| `ProjektpreisService` (`service/projektpreis/`) | Auftragspreis von Projekt und Anfrage aus den Dokumenten, Bezahlt-Status, Preis-Nachtrag |
 | `DokumentFreigabeService` | Annahme-Links, digitale Annahme, Auto-Projekt, Auto-Auftragsbestätigung |
 | `FreigabeCodeService` | 6-stelliger Bestätigungscode per E-Mail |
 | `AutoAuftragsbestaetigungVersandService` | Standardtexte der Auto-AB, automatischer Versand nach Annahme |

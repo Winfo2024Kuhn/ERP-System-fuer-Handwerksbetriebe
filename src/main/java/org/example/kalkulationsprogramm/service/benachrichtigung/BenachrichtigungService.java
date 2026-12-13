@@ -128,10 +128,25 @@ public class BenachrichtigungService {
      * @param gewicht   wie viel ein Eintrag zum Zähler beiträgt (Monatsabschluss: Mitarbeiter je Monat)
      * @param link      Link der Kategorie, abhängig von den noch offenen Einträgen
      * @param mails     Einträge sind {@link Email}s – erledigen heißt dann: als gelesen markieren
+     * @param gesamt    Zähler aus der Datenbank, wenn {@code eintraege} nur die jüngsten sind
+     *                  ({@code null}: Summe der Gewichte aller Einträge)
+     * @param alle      lädt alle Einträge für „ganze Spalte erledigen“, wenn {@code eintraege} nur die
+     *                  jüngsten sind ({@code null}: {@code eintraege} ist schon vollständig)
      */
     record Quelle<T>(String typ, String label, String icon, Function<List<T>, String> link,
             List<T> eintraege, Function<T, String> schluessel, Function<T, BenachrichtigungEintragDto> anzeige,
-            int anzeigeLimit, ToIntFunction<T> gewicht, boolean mails) {
+            int anzeigeLimit, ToIntFunction<T> gewicht, boolean mails, Long gesamt, Supplier<List<T>> alle) {
+
+        Quelle(String typ, String label, String icon, Function<List<T>, String> link, List<T> eintraege,
+                Function<T, String> schluessel, Function<T, BenachrichtigungEintragDto> anzeige, int anzeigeLimit,
+                ToIntFunction<T> gewicht, boolean mails) {
+            this(typ, label, icon, link, eintraege, schluessel, anzeige, anzeigeLimit, gewicht, mails, null, null);
+        }
+
+        /** Alle offenen Einträge – bei gezählten Quellen frisch geladen. */
+        List<T> alleEintraege() {
+            return alle != null ? alle.get() : eintraege;
+        }
 
         static <T> Quelle<T> von(String typ, String label, String icon, String link, List<T> eintraege,
                 Function<T, String> schluessel, Function<T, BenachrichtigungEintragDto> anzeige, int anzeigeLimit) {
@@ -193,7 +208,11 @@ public class BenachrichtigungService {
         List<T> offen = quelle.eintraege().stream()
                 .filter(e -> !erledigt.contains(quelle.schluessel().apply(e)))
                 .toList();
-        int anzahl = offen.stream().mapToInt(quelle.gewicht()).sum();
+        // Gezählte Quellen (Spam/Newsletter): erledigt wird nicht abgezogen – Mails werden über
+        // „gelesen“ erledigt, und der Zähler aus der Datenbank zählt nur ungelesene.
+        int anzahl = quelle.gesamt() != null
+                ? (int) Math.min(Integer.MAX_VALUE, quelle.gesamt())
+                : offen.stream().mapToInt(quelle.gewicht()).sum();
         if (offen.isEmpty() || anzahl <= 0) {
             return null;
         }
@@ -296,7 +315,7 @@ public class BenachrichtigungService {
                 if (quelle.mails()) {
                     // Gezählt wird, was wirklich gelesen wurde – eine Mail in zwei Ordnern nur einmal.
                     return emailGelesenService.alsGelesenMarkieren(authentication,
-                            quelle.eintraege().stream().map(Email.class::cast).toList())
+                            quelle.alleEintraege().stream().map(Email.class::cast).toList())
                             .stream().map(e -> EMAIL_ART + ":" + e.getId()).toList();
                 }
                 return offeneSchluessel(quelle, erledigt);

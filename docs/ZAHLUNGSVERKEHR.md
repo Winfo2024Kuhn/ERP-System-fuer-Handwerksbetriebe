@@ -77,12 +77,12 @@ Den Knopf „Manuell erfassen“ in den Offenen Posten gibt es seit Oktober 2026
 
 - Rechnungsnummer und Betrag (> 0) sind Pflicht; eine bereits vorhandene Rechnungsnummer wird abgelehnt.
 - Nacherfasste Rechnungen werden **nicht** automatisch gemahnt (`systemGeneriert = false`).
-- Bei Projekten ohne Angebot/AB bildet die Summe der Rechnungen den Auftragspreis.
+- Nacherfasste Rechnungen zählen zur Rechnungssumme des Auftragspreises (Regeln in `ANGEBOTSWESEN.md`, Abschnitt 5.3): ohne Angebot/AB ist sie der Auftragspreis, nach der Endabrechnung ebenso, vorher gilt der höhere Betrag aus Angebot/AB und Rechnungen.
 
 ### 3.3 Projekt automatisch „bezahlt“ und „beendet“
 
 Ein Projekt gilt erst als bezahlt (und wird automatisch beendet), wenn
-1. die nicht stornierten Rechnungen den Auftragspreis inkl. Nachträgen abdecken,
+1. die nicht stornierten Rechnungen den Auftragspreis inkl. Nachträgen abdecken (nach einer Schlussrechnung ist der Auftragspreis die Rechnungssumme, siehe `ANGEBOTSWESEN.md` 5.3),
 2. keine Rechnung mehr ein ungebuchter Entwurf ist,
 3. kein Offener Posten des Projekts mehr unbezahlt ist und
 4. die bezahlten Rechnungen den Auftragspreis erreichen (Toleranz 1 Cent).
@@ -320,6 +320,7 @@ Beim endgültigen Drucken, PDF-Export oder E-Mail-Versand wird das Rechnungsdatu
 
 | Service | Verantwortung |
 |---|---|
-| `AusgangsGeschaeftsDokumentService` | Offene Posten beim Buchen anlegen, bei Storno als bezahlt markieren, Projekt-Bezahlt-Status |
+| `AusgangsGeschaeftsDokumentService` | Offene Posten beim Buchen anlegen, bei Storno als bezahlt markieren |
+| `ProjektpreisService` | Auftragspreis und Projekt-Bezahlt-Status aus Dokumenten und Offenen Posten |
 | `DateiSpeicherService` | Offene Posten lesen, bezahlt setzen |
 | `AutoMahnVersandService` | Tägliches automatisches Mahnverfahren |

@@ -25,6 +25,7 @@ import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRep
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentAuditService;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
+import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,6 +47,7 @@ class StornoNeuauflageServiceTest {
             + "\"content\":\"Sehr geehrter Herr Mustermann\"},{\"id\":\"a\",\"type\":\"SERVICE\",\"quantity\":2,\"price\":500}]}";
 
     @Mock private AusgangsGeschaeftsDokumentService dokumentService;
+    @Mock private ProjektpreisService projektpreisService;
     @Mock private AusgangsGeschaeftsDokumentRepository dokumentRepository;
     @Mock private AusgangsGeschaeftsDokumentAuditService auditService;
     @Mock private FrontendUserProfileRepository benutzerRepository;
@@ -54,7 +56,7 @@ class StornoNeuauflageServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new StornoNeuauflageService(dokumentService, dokumentRepository, auditService, benutzerRepository);
+        service = new StornoNeuauflageService(dokumentService, projektpreisService, dokumentRepository, auditService, benutzerRepository);
     }
 
     private static AusgangsGeschaeftsDokument dokument(Long id, AusgangsGeschaeftsDokumentTyp typ, String nummer) {
@@ -194,7 +196,7 @@ class StornoNeuauflageServiceTest {
     @DisplayName("Ungültige oder unbekannte IDs → 404")
     void ungueltigeIds(long id) {
         erwarteStatus(() -> service.neuAusStorno(id, 42L, null), HttpStatus.NOT_FOUND, "Die Rechnung wurde nicht gefunden.");
-        verifyNoInteractions(dokumentService);
+        verifyNoInteractions(dokumentService, projektpreisService);
     }
 
     @Test
@@ -214,7 +216,7 @@ class StornoNeuauflageServiceTest {
 
         erwarteStatus(() -> service.neuAusStorno(14L, 42L, null), HttpStatus.BAD_REQUEST,
                 "Nur Rechnungen lassen sich so neu anlegen. Gutschriften und Stornorechnungen nicht.");
-        verifyNoInteractions(dokumentService);
+        verifyNoInteractions(dokumentService, projektpreisService);
     }
 
     @Test
@@ -224,7 +226,7 @@ class StornoNeuauflageServiceTest {
 
         erwarteStatus(() -> service.neuAusStorno(14L, 42L, null), HttpStatus.BAD_REQUEST,
                 "Nur stornierte Rechnungen lassen sich als Vorlage für eine neue Rechnung nutzen.");
-        verifyNoInteractions(dokumentService);
+        verifyNoInteractions(dokumentService, projektpreisService);
     }
 
     @Test
@@ -236,7 +238,7 @@ class StornoNeuauflageServiceTest {
 
         erwarteStatus(() -> service.neuAusStorno(14L, 42L, null), HttpStatus.CONFLICT,
                 "Zu dieser Rechnung gibt es schon die neue Rechnung RE-2026-020. Bitte diese öffnen.");
-        verifyNoInteractions(dokumentService);
+        verifyNoInteractions(dokumentService, projektpreisService);
     }
 
     @Test
@@ -324,8 +326,8 @@ class StornoNeuauflageServiceTest {
         assertThat(neu.getBetragNetto()).isEqualByComparingTo("1500.00");
         assertThat(neu.getBetragBrutto()).isEqualByComparingTo("1605.00");
         assertThat(neu.getPositionenJson()).isEqualTo(POSITIONEN);
-        verify(dokumentService).aktualisiereProjektPreisAusDokumenten(8L);
-        verify(dokumentService).aktualisiereAnfragePreisAusDokumenten(9L);
+        verify(projektpreisService).aktualisiereProjektPreisAusDokumenten(8L);
+        verify(projektpreisService).aktualisiereAnfragePreisAusDokumenten(9L);
     }
 
     @Test
@@ -373,7 +375,7 @@ class StornoNeuauflageServiceTest {
 
         erwarteStatus(() -> service.neuAusStorno(15L, 42L, null), HttpStatus.BAD_REQUEST,
                 "Nur Rechnungen lassen sich so neu anlegen. Gutschriften und Stornorechnungen nicht.");
-        verifyNoInteractions(dokumentService);
+        verifyNoInteractions(dokumentService, projektpreisService);
     }
 
     @Test
@@ -383,6 +385,6 @@ class StornoNeuauflageServiceTest {
                 .willReturn(Optional.of(dokument(15L, AusgangsGeschaeftsDokumentTyp.STORNO, "ST-1")));
 
         erwarteStatus(() -> service.neuAusStorno(15L, 42L, null), HttpStatus.NOT_FOUND, "Die Rechnung wurde nicht gefunden.");
-        verifyNoInteractions(dokumentService);
+        verifyNoInteractions(dokumentService, projektpreisService);
     }
 }

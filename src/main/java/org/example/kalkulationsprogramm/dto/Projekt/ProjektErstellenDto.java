@@ -30,7 +30,7 @@ public class ProjektErstellenDto {
     /**
      * Auftragspreis – nur lesend. Er ergibt sich ausschließlich aus den Dokumenten
      * (Angebot/Auftragsbestätigung/Nachtragsangebot, ersatzweise die Rechnungssumme),
-     * siehe {@code AusgangsGeschaeftsDokumentService#aktualisiereProjektPreisAusDokumenten}.
+     * siehe {@code ProjektpreisService#aktualisiereProjektPreisAusDokumenten}.
      * {@code READ_ONLY} sorgt dafür, dass ein mitgeschickter Wert nicht stillschweigend
      * verschluckt wird, sondern gar nicht erst ankommt – die Projektvorlage aus einer
      * Anfrage kann ihn aber weiterhin ausliefern.

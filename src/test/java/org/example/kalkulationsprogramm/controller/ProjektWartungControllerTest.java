@@ -8,7 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.example.kalkulationsprogramm.config.ClientIpConfig;
-import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
+import org.example.kalkulationsprogramm.service.dokumentbetrag.RabattKorrekturlauf;
+import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -26,25 +27,28 @@ class ProjektWartungControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
+    private ProjektpreisService projektpreisService;
+
+    @MockitoBean
+    private RabattKorrekturlauf rabattKorrekturlauf;
 
     @Test
     void tragePreiseNach_liefertAnzahlGeprueterUndNachgetragenerProjekte() throws Exception {
-        when(ausgangsGeschaeftsDokumentService.trageFehlendePreiseNach())
-                .thenReturn(new AusgangsGeschaeftsDokumentService.PreisNachtragErgebnis(7, 4));
+        when(projektpreisService.trageFehlendePreiseNach())
+                .thenReturn(new ProjektpreisService.PreisNachtragErgebnis(7, 4));
 
         mockMvc.perform(post("/api/admin/projekte/preise-nachtragen"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.geprueft").value(7))
                 .andExpect(jsonPath("$.nachgetragen").value(4));
 
-        verify(ausgangsGeschaeftsDokumentService).trageFehlendePreiseNach();
+        verify(projektpreisService).trageFehlendePreiseNach();
     }
 
     @Test
     void tragePreiseNach_meldetNullWennEsNichtsNachzutragenGibt() throws Exception {
-        when(ausgangsGeschaeftsDokumentService.trageFehlendePreiseNach())
-                .thenReturn(new AusgangsGeschaeftsDokumentService.PreisNachtragErgebnis(0, 0));
+        when(projektpreisService.trageFehlendePreiseNach())
+                .thenReturn(new ProjektpreisService.PreisNachtragErgebnis(0, 0));
 
         mockMvc.perform(post("/api/admin/projekte/preise-nachtragen"))
                 .andExpect(status().isOk())
@@ -54,8 +58,8 @@ class ProjektWartungControllerTest {
 
     @Test
     void korrigiereRabattBetraege_liefertGeprueftKorrigiertUndProjektzahl() throws Exception {
-        when(ausgangsGeschaeftsDokumentService.korrigiereRabattBetraege(any(), any()))
-                .thenReturn(new AusgangsGeschaeftsDokumentService.RabattKorrekturErgebnis(12, 5, 3));
+        when(rabattKorrekturlauf.korrigiereRabattBetraege(any(), any()))
+                .thenReturn(new RabattKorrekturlauf.RabattKorrekturErgebnis(12, 5, 3));
 
         mockMvc.perform(post("/api/admin/projekte/rabatt-betraege-korrigieren"))
                 .andExpect(status().isOk())
@@ -63,13 +67,13 @@ class ProjektWartungControllerTest {
                 .andExpect(jsonPath("$.korrigiert").value(5))
                 .andExpect(jsonPath("$.projektePreisNeu").value(3));
 
-        verify(ausgangsGeschaeftsDokumentService).korrigiereRabattBetraege(any(), any());
+        verify(rabattKorrekturlauf).korrigiereRabattBetraege(any(), any());
     }
 
     @Test
     void korrigiereRabattBetraege_meldetNullWennNichtsZuKorrigierenIst() throws Exception {
-        when(ausgangsGeschaeftsDokumentService.korrigiereRabattBetraege(any(), any()))
-                .thenReturn(new AusgangsGeschaeftsDokumentService.RabattKorrekturErgebnis(0, 0, 0));
+        when(rabattKorrekturlauf.korrigiereRabattBetraege(any(), any()))
+                .thenReturn(new RabattKorrekturlauf.RabattKorrekturErgebnis(0, 0, 0));
 
         mockMvc.perform(post("/api/admin/projekte/rabatt-betraege-korrigieren"))
                 .andExpect(status().isOk())

@@ -127,7 +127,8 @@ class ProjektManagementServiceTest {
                 kundeRepository, dateiSpeicherService, projektMapper,
                 anfrageRepository, ausgangsGeschaeftsDokumentRepository, ZeitbuchungRepository,
                 artikelRepository, artikelInProjektRepository, projektPersistenceService,
-                lieferantenRepository, emailRepository, emailReiterRepository, kalenderEintragRepository, eventPublisher);
+                lieferantenRepository, emailRepository, emailReiterRepository, kalenderEintragRepository, eventPublisher,
+                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class));
         service.setAusgangsGeschaeftsDokumentService(ausgangsGeschaeftsDokumentService);
     }
 

@@ -16,6 +16,7 @@ import org.example.kalkulationsprogramm.repository.ProduktkategorieRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
+import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -65,7 +66,9 @@ class AusgangsGeschaeftsDokumentServiceGutschriftTest {
         service = new AusgangsGeschaeftsDokumentService("uploads", dokumentRepository, counterRepository,
                 projektRepository, anfrageRepository, kundeRepository, frontendUserProfileRepository,
                 leistungRepository, produktkategorieRepository, projektDokumentRepository, zeitbuchungRepository,
-                auditService);
+                auditService,
+                new ProjektpreisService(dokumentRepository, projektRepository, anfrageRepository,
+                        projektDokumentRepository));
     }
 
     private void nummernkreis() {

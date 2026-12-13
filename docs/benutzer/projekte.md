@@ -34,7 +34,12 @@ In **Projektmanagement → Projekte** öffnet „Liste: Projekte in Arbeit“ ei
    - **Projektadresse:** mit „Kundenadresse übernehmen“ oder von Hand.
 4. „Projekt anlegen“.
 
-Kunde, Bauvorhaben und Auftragsnummer sind Pflicht. Die Auftragssumme wird nicht eingegeben – das Programm übernimmt sie aus Angebot, Auftragsbestätigung und Nachtragsangeboten, sonst aus den Rechnungen.
+Kunde, Bauvorhaben und Auftragsnummer sind Pflicht. Die Auftragssumme wird nicht eingegeben – das Programm rechnet sie selbst:
+
+- Solange noch keine Schlussrechnung (oder einfache Rechnung) gestellt ist, gilt der höhere Betrag aus Angebot, Auftragsbestätigung und Nachtragsangeboten oder aus den bisherigen Rechnungen. Eine Abschlagsrechnung senkt die Auftragssumme also nicht.
+- Ist die Schlussrechnung bzw. eine einfache Rechnung gestellt (gebucht oder verschickt) oder haben Sie das Projekt selbst beendet, gilt die Summe aller Rechnungen – auch wenn am Ende mehr oder weniger gemacht wurde als angeboten.
+- Das gilt je Auftrag: Hat ein Projekt ein Nachtragsangebot mit eigenem Auftrag, braucht auch dieser eine eigene Schlussrechnung – oder Sie beenden das Projekt selbst. Eine Rechnung, die nicht aus Angebot oder Auftragsbestätigung entstanden ist (etwa eine kleine Materialrechnung nebenher), zählt bei der Summe mit, schließt den Auftrag aber nicht ab. Dasselbe gilt für nachträglich erfasste Rechnungen aus einem anderen Programm.
+- Ohne Angebot und Auftragsbestätigung, etwa bei einer Reparatur, ist die Auftragssumme die Summe der Rechnungen.
 
 ## Wie entsteht die Auftragsnummer?
 

@@ -36,6 +36,7 @@ import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.ProduktkategorieRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
+import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import org.example.kalkulationsprogramm.util.Rechnungsnummern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -72,6 +73,7 @@ public class DateiSpeicherService {
     private final SystemSettingsService systemSettingsService;
     /** Leitet Auftragspreis und Bezahlt-Status aus den Dokumenten ab. */
     private final AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
+    private final ProjektpreisService projektpreisService;
     /** Cache der Datei-Ordner-Auflösung; invalidiert sich, wenn der Einstellungs-String wechselt. */
     private volatile String zuletztAufgeloesterDateiOrdner;
     private volatile Path dateiOrdnerCache;
@@ -103,8 +105,10 @@ public class DateiSpeicherService {
             ZugferdExtractorService zugferdExtractorService,
             ProduktkategorieMapper produktkategorieMapper,
             SystemSettingsService systemSettingsService,
-            AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService) {
+            AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService,
+            ProjektpreisService projektpreisService) {
         this.ausgangsGeschaeftsDokumentService = ausgangsGeschaeftsDokumentService;
+        this.projektpreisService = projektpreisService;
         this.dokumentRepository = projektDokumentRepository;
         this.projektRepository = projektRepository;
         this.anfrageDokumentRepository = anfrageDokumentRepository;
@@ -614,13 +618,13 @@ public class DateiSpeicherService {
 
     public void aktualisiereProjektFinanzstatus(Long projektID) {
         // bruttoPreis und bezahlt werden ausschließlich von
-        // AusgangsGeschaeftsDokumentService.aktualisiereProjektPreisAusDokumenten() berechnet.
+        // ProjektpreisService.aktualisiereProjektPreisAusDokumenten() berechnet.
         // Damit ein von Hand nacherfasstes oder gelöschtes Geschäftsdokument den
         // Auftragspreis sofort nachzieht, delegiert diese Methode dorthin.
         if (projektID == null) {
             return;
         }
-        ausgangsGeschaeftsDokumentService.aktualisiereProjektPreisAusDokumenten(projektID);
+        projektpreisService.aktualisiereProjektPreisAusDokumenten(projektID);
     }
 
     public List<ProjektDokument> holeDokumenteZuProjekt(Long projektID) {

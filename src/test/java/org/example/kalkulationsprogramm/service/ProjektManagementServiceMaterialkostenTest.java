@@ -90,7 +90,8 @@ class ProjektManagementServiceMaterialkostenTest {
                 projektNotizRepository, produktkategorieRepository, kundeRepository, dateiSpeicherService,
                 projektMapper, anfrageRepository, ausgangsGeschaeftsDokumentRepository, zeitbuchungRepository,
                 artikelRepository, artikelInProjektRepository, projektPersistenceService,
-                lieferantenRepository, emailRepository, emailReiterRepository, kalenderEintragRepository, eventPublisher);
+                lieferantenRepository, emailRepository, emailReiterRepository, kalenderEintragRepository, eventPublisher,
+                org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class));
     }
 
     // ==================== Erfassen ====================

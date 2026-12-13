@@ -12,6 +12,7 @@ import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRep
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentAuditService;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
+import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -68,6 +69,7 @@ public class StornoNeuauflageService {
             AusgangsGeschaeftsDokumentTyp.SCHLUSSRECHNUNG);
 
     private final AusgangsGeschaeftsDokumentService dokumentService;
+    private final ProjektpreisService projektpreisService;
     private final AusgangsGeschaeftsDokumentRepository dokumentRepository;
     private final AusgangsGeschaeftsDokumentAuditService auditService;
     private final FrontendUserProfileRepository benutzerRepository;
@@ -214,10 +216,10 @@ public class StornoNeuauflageService {
     /** Projekt- und Anfragepreis rechnete {@code erstellen} noch ohne den Betrag der einfachen Rechnung. */
     private void aktualisierePreise(AusgangsGeschaeftsDokument neu) {
         if (neu.getProjekt() != null) {
-            dokumentService.aktualisiereProjektPreisAusDokumenten(neu.getProjekt().getId());
+            projektpreisService.aktualisiereProjektPreisAusDokumenten(neu.getProjekt().getId());
         }
         if (neu.getAnfrage() != null) {
-            dokumentService.aktualisiereAnfragePreisAusDokumenten(neu.getAnfrage().getId());
+            projektpreisService.aktualisiereAnfragePreisAusDokumenten(neu.getAnfrage().getId());
         }
     }
 }
