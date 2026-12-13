@@ -148,15 +148,18 @@ DECLARE
     mail bigint;
 BEGIN
     INSERT INTO email (message_id, direction, from_address, sender_domain, recipient, subject, body, html_body, sent_at,
-                       imap_folder, is_read, is_starred, is_spam, is_newsletter, is_potential_inquiry, spam_score,
-                       inquiry_score, processing_status, processed_at, zuordnung_typ, projekt_id, anfrage_id,
-                       lieferant_id, parent_email_id, zustell_status, automatische_bestaetigung)
+                       imap_folder, is_read, is_starred, is_potential_inquiry, inquiry_score, processing_status,
+                       processed_at, zuordnung_typ, projekt_id, anfrage_id, lieferant_id, parent_email_id,
+                       zustell_status, automatische_bestaetigung, einordnung_kategorie, einordnung_quelle,
+                       einordnung_belege, eingeordnet_am)
     VALUES ('<demo-' || gen_random_uuid() || '@mustermann-metallbau.test>', p_richtung, p_von, split_part(p_von, '@', 2),
             p_an, p_betreff, p_text, '<p>' || replace(replace(p_text, E'\n\n', '</p><p>'), E'\n', '<br>') || '</p>',
-            p_zeit, CASE WHEN p_richtung = 'IN' THEN 'INBOX' END, true, false, false, false, false, 0, 0,
+            p_zeit, CASE WHEN p_richtung = 'IN' THEN 'INBOX' END, true, false, false, 0,
             'DONE', p_zeit, CASE WHEN p_projekt IS NOT NULL THEN 'PROJEKT' WHEN p_anfrage IS NOT NULL THEN 'ANFRAGE'
                                  ELSE 'LIEFERANT' END,
-            p_projekt, p_anfrage, p_lieferant, p_antwort_auf, 'OFFEN', false)
+            p_projekt, p_anfrage, p_lieferant, p_antwort_auf, 'OFFEN', false,
+            -- zugeordnete Mails sind wie im Echtbetrieb vor Spam geschützt (siehe V465)
+            'POSTEINGANG', 'SCHUTZ', 'ZUGEORDNET', p_zeit)
     RETURNING id INTO mail;
     IF p_anhang_dok IS NOT NULL THEN
         INSERT INTO email_attachment (email_id, original_filename, stored_filename, mime_type, inline_attachment, ai_processed)
