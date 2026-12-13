@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -25,7 +26,6 @@ import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.repository.EmailAbsenderRepository;
 import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
-import org.example.kalkulationsprogramm.repository.EmailBlacklistRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.repository.SeenSenderDomainRepository;
@@ -69,12 +69,11 @@ class EmailImportInhaltUndThreadTest {
     @Mock private EmailAttachmentRepository attachmentRepository;
     @Mock private EmailAutoAssignmentService emailAutoAssignmentService;
     @Mock private EmailAttachmentProcessingService emailAttachmentProcessingService;
-    @Mock private SpamFilterService spamFilterService;
+    @Mock private org.example.kalkulationsprogramm.service.einordnung.EinordnungService einordnungService;
     @Mock private SteuerberaterEmailProcessingService steuerberaterEmailProcessingService;
     @Mock private LieferantenRepository lieferantenRepository;
     @Mock private SystemSettingsService systemSettingsService;
     @Mock private OutOfOfficeResponder outOfOfficeResponder;
-    @Mock private EmailBlacklistRepository emailBlacklistRepository;
     @Mock private BounceErkennungService bounceErkennungService;
     @Mock private SeenSenderDomainRepository seenSenderDomainRepository;
     @Mock private PostfachZugangService postfachZugangService;
@@ -90,14 +89,14 @@ class EmailImportInhaltUndThreadTest {
     @BeforeEach
     void aufbauen() throws Exception {
         service = new EmailImportService(emailRepository, emailAutoAssignmentService,
-                emailAttachmentProcessingService, spamFilterService, steuerberaterEmailProcessingService,
+                emailAttachmentProcessingService, einordnungService, steuerberaterEmailProcessingService,
                 systemSettingsService, outOfOfficeResponder,
                 bounceErkennungService, seenSenderDomainRepository, postfachZugangService, postfachService,
                 emailAbsenderRepository,
                 new EmailThreadZuordnung(emailRepository, lieferantenRepository, systemSettingsService,
                         emailAbsenderRepository, 500),
                 new EmailAnhangSpeicher(attachmentRepository, anhangOrdner.toString()),
-                new EmailAusNachricht(emailBlacklistRepository, lieferantenRepository),
+                new EmailAusNachricht(lieferantenRepository),
                 new EmailPostfachErgaenzung(emailRepository, emailAbsenderRepository, outOfOfficeResponder));
         when(ordner.getFullName()).thenReturn("INBOX");
         when(ordner.getUID(any())).thenReturn(7L);
@@ -363,11 +362,13 @@ class EmailImportInhaltUndThreadTest {
         }
 
         @Test
-        @DisplayName("Abmelde-Kopfzeile macht eine Mail zum Newsletter, außer der Absender ist Lieferant")
+        @DisplayName("Abmelde-Kopfzeile geht als Hinweis an die Einordnung, außer der Absender ist Lieferant")
         void newsletterNurOhneLieferant() throws Exception {
             Message msg = mitKopfzeilen(java.util.Map.of("List-Unsubscribe", List.of("<mailto:ab@kunde.example>")));
             service.importMessage(msg, ordner, EmailDirection.IN);
-            assertThat(gespeicherteMail().isNewsletter()).isTrue();
+            Email mail = gespeicherteMail();
+            verify(einordnungService).ordneAutomatischEin(mail,
+                    new org.example.kalkulationsprogramm.service.einordnung.ImportHinweise(true));
         }
 
         @Test
@@ -376,16 +377,17 @@ class EmailImportInhaltUndThreadTest {
             when(lieferantenRepository.existsByEmailDomain("kunde.example")).thenReturn(true);
             Message msg = mitKopfzeilen(java.util.Map.of("List-Unsubscribe", List.of("<mailto:ab@kunde.example>")));
             service.importMessage(msg, ordner, EmailDirection.IN);
-            assertThat(gespeicherteMail().isNewsletter()).isFalse();
+            Email mail = gespeicherteMail();
+            verify(einordnungService).ordneAutomatischEin(mail,
+                    org.example.kalkulationsprogramm.service.einordnung.ImportHinweise.KEINE);
         }
 
         @Test
-        @DisplayName("Gesperrter Absender: Mail wird verworfen, nichts gespeichert")
-        void gesperrterAbsenderWirdVerworfen() throws Exception {
-            when(emailBlacklistRepository.existsByEmailAddress("max.mustermann@kunde.example")).thenReturn(true);
-
-            assertThat(service.importMessage(mitKopfzeilen(java.util.Map.of()), ordner, EmailDirection.IN)).isFalse();
-            verify(emailRepository, never()).save(any());
+        @DisplayName("Jede Mail wird gespeichert und genau einmal eingeordnet – auch von gesperrten Absendern")
+        void jedeMailWirdGespeichertUndEingeordnet() throws Exception {
+            assertThat(service.importMessage(mitKopfzeilen(java.util.Map.of()), ordner, EmailDirection.IN)).isTrue();
+            verify(einordnungService, times(1)).ordneAutomatischEin(any(), any());
+            assertThat(gespeicherteMail().getFromAddress()).isEqualTo("max.mustermann@kunde.example");
         }
     }
 

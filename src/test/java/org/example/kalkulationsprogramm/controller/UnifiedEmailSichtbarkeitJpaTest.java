@@ -27,7 +27,6 @@ import org.example.kalkulationsprogramm.service.EmailAutoAssignmentService;
 import org.example.kalkulationsprogramm.service.EmailDraftService;
 import org.example.kalkulationsprogramm.service.EmailImportService;
 import org.example.kalkulationsprogramm.service.EmailNachlaeufe;
-import org.example.kalkulationsprogramm.service.EmailServerLoeschung;
 import org.example.kalkulationsprogramm.service.EmailLieferantVerknuepfungService;
 import org.example.kalkulationsprogramm.service.EmailThreadService;
 import org.example.kalkulationsprogramm.service.FrontendUserProfileService;
@@ -37,7 +36,6 @@ import org.example.kalkulationsprogramm.service.PostfachService;
 import org.example.kalkulationsprogramm.service.PostfachSichtbarkeitService;
 import org.example.kalkulationsprogramm.service.PostfachVersandService;
 import org.example.kalkulationsprogramm.service.SpamBayesService;
-import org.example.kalkulationsprogramm.service.SpamFilterService;
 import org.example.kalkulationsprogramm.service.SteuerberaterKontaktService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,7 +56,7 @@ import jakarta.persistence.EntityManager;
  * hier als normale Bean mit echtem Repository und echtem Sichtbarkeits-Service.
  */
 @DataJpaTest
-@Import({ UnifiedEmailController.class, PostfachSichtbarkeitService.class, EmailThreadService.class,
+@Import({ UnifiedEmailController.class, PostfachSichtbarkeitService.class, org.example.kalkulationsprogramm.service.mail.SichtbareEmails.class, EmailThreadService.class,
         org.example.kalkulationsprogramm.service.EmailGelesenService.class,
         org.example.kalkulationsprogramm.service.mail.liste.EmailListenDtoMapper.class, org.example.kalkulationsprogramm.service.mail.liste.SteuerberaterOrdner.class })
 @TestPropertySource(properties = "file.mail-attachment-dir=target/test-attachments")
@@ -79,9 +77,8 @@ class UnifiedEmailSichtbarkeitJpaTest {
     @MockitoBean private EmailAutoAssignmentService emailAutoAssignmentService;
     @MockitoBean private EmailImportService emailImportService;
     @MockitoBean private EmailNachlaeufe emailNachlaeufe;
-    @MockitoBean private EmailServerLoeschung emailServerLoeschung;
+    @MockitoBean private org.example.kalkulationsprogramm.service.einordnung.EinordnungService einordnungService;
     @MockitoBean private EmailAttachmentProcessingService emailAttachmentProcessingService;
-    @MockitoBean private SpamFilterService spamFilterService;
     @MockitoBean private InquiryDetectionService inquiryDetectionService;
     @MockitoBean private DateiSpeicherService dateiSpeicherService;
     @MockitoBean private ContactService contactService;

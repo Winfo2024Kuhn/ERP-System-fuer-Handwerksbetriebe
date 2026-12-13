@@ -10,6 +10,15 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.time.Clock;
+
+import org.example.kalkulationsprogramm.repository.EmailBlacklistRepository;
+import org.example.kalkulationsprogramm.repository.SpamUrteilRepository;
+import org.example.kalkulationsprogramm.service.einordnung.EinordnungKategorie;
+import org.example.kalkulationsprogramm.service.einordnung.EinordnungQuelle;
+import org.example.kalkulationsprogramm.service.einordnung.EinordnungService;
+import org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe;
+import org.example.kalkulationsprogramm.service.einordnung.UebergangsPruefer;
+import org.springframework.context.ApplicationEventPublisher;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -52,6 +61,8 @@ class EmailPapierkorbServiceTest {
 
     @Mock private EmailRepository emailRepository;
     @Mock private PostfachSichtbarkeitService postfachSichtbarkeitService;
+    @Mock private SpamUrteilRepository spamUrteile;
+    @Mock private ApplicationEventPublisher ereignisse;
     private EmailPapierkorbService service;
 
     private EmailAbsender info;
@@ -59,7 +70,10 @@ class EmailPapierkorbServiceTest {
 
     @BeforeEach
     void aufbau() {
-        service = new EmailPapierkorbService(emailRepository, postfachSichtbarkeitService, Clock.fixed(JETZT, ZONE));
+        EinordnungService kern = new EinordnungService(org.mockito.Mockito.mock(UebergangsPruefer.class),
+                spamUrteile, org.mockito.Mockito.mock(EmailBlacklistRepository.class), emailRepository,
+                ereignisse, org.mockito.Mockito.mock(EigeneAdressen.class), Clock.fixed(JETZT, ZONE));
+        service = new EmailPapierkorbService(emailRepository, postfachSichtbarkeitService, kern);
         info = postfach(1L);
         max = postfach(3L);
         // Erika sieht info@, nicht max@
@@ -147,12 +161,10 @@ class EmailPapierkorbServiceTest {
     @DisplayName("Zurückholen: nur deletedAt = null; Spam, Newsletter, Zuordnung, Stern und Gelesen bleiben")
     void zurueckholen() {
         Email spam = mail(10, info);
-        spam.setSpam(true);
-        spam.setSpamScore(97);
-        spam.setUserSpamVerdict("SPAM");
+        EinordnungTestHilfe.setzeKategorie(spam, EinordnungKategorie.SPAM, EinordnungQuelle.HAND);
         spam.setDeletedAt(LocalDateTime.of(2026, 10, 1, 8, 0));
         Email newsletter = mail(11, info);
-        newsletter.setNewsletter(true);
+        EinordnungTestHilfe.newsletter(newsletter, true);
         newsletter.setStarred(true);
         newsletter.setRead(true);
         newsletter.setZuordnungTyp(EmailZuordnungTyp.PROJEKT);
@@ -167,8 +179,8 @@ class EmailPapierkorbServiceTest {
         assertThat(zurueck).isEqualTo(2);
         assertThat(spam.getDeletedAt()).isNull();
         assertThat(spam.isSpam()).isTrue();
-        assertThat(spam.getSpamScore()).isEqualTo(97);
-        assertThat(spam.getUserSpamVerdict()).isEqualTo("SPAM");
+        assertThat(spam.getEinordnung().getQuelle()).isEqualTo(EinordnungQuelle.HAND);
+        verifyNoInteractions(spamUrteile, ereignisse);
         assertThat(newsletter.getDeletedAt()).isNull();
         assertThat(newsletter.isNewsletter()).isTrue();
         assertThat(newsletter.isStarred()).isTrue();

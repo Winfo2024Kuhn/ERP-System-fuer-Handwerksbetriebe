@@ -10,8 +10,8 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -39,7 +39,6 @@ import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.repository.AnfrageDokumentRepository;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.EmailAbsenderRepository;
-import org.example.kalkulationsprogramm.repository.EmailBlacklistRepository;
 import org.example.kalkulationsprogramm.repository.EmailDraftRepository;
 import org.example.kalkulationsprogramm.repository.EmailPostfachZuordnungRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
@@ -55,7 +54,6 @@ import org.example.kalkulationsprogramm.service.EmailAutoAssignmentService;
 import org.example.kalkulationsprogramm.service.EmailDraftService;
 import org.example.kalkulationsprogramm.service.EmailImportService;
 import org.example.kalkulationsprogramm.service.EmailNachlaeufe;
-import org.example.kalkulationsprogramm.service.EmailServerLoeschung;
 import org.example.kalkulationsprogramm.service.EmailLieferantVerknuepfungService;
 import org.example.kalkulationsprogramm.service.EmailThreadService;
 import org.example.kalkulationsprogramm.service.FrontendUserProfileService;
@@ -66,7 +64,6 @@ import org.example.kalkulationsprogramm.service.PostfachSichtbarkeit;
 import org.example.kalkulationsprogramm.service.PostfachSichtbarkeitService;
 import org.example.kalkulationsprogramm.service.PostfachVersandService;
 import org.example.kalkulationsprogramm.service.SpamBayesService;
-import org.example.kalkulationsprogramm.service.SpamFilterService;
 import org.example.kalkulationsprogramm.service.SteuerberaterKontaktService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -91,6 +88,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @WebMvcTest(controllers = UnifiedEmailController.class)
 @Import({ SecurityConfig.class, UnifiedEmailSichtbarkeitSecurityTest.EchteFilterBeans.class,
         PostfachSichtbarkeitService.class, EmailThreadService.class,
+        org.example.kalkulationsprogramm.service.mail.SichtbareEmails.class,
         org.example.kalkulationsprogramm.service.mail.liste.EmailListenDtoMapper.class, org.example.kalkulationsprogramm.service.mail.liste.SteuerberaterOrdner.class })
 @TestPropertySource(properties = "file.mail-attachment-dir=target/test-attachments")
 class UnifiedEmailSichtbarkeitSecurityTest {
@@ -122,11 +120,9 @@ class UnifiedEmailSichtbarkeitSecurityTest {
     @MockitoBean private EmailAutoAssignmentService emailAutoAssignmentService;
     @MockitoBean private EmailImportService emailImportService;
     @MockitoBean private EmailNachlaeufe emailNachlaeufe;
-    @MockitoBean private EmailServerLoeschung emailServerLoeschung;
     @MockitoBean private EmailAttachmentProcessingService emailAttachmentProcessingService;
-    @MockitoBean private SpamFilterService spamFilterService;
     @MockitoBean private InquiryDetectionService inquiryDetectionService;
-    @MockitoBean private EmailBlacklistRepository emailBlacklistRepository;
+    @MockitoBean private org.example.kalkulationsprogramm.service.einordnung.EinordnungService einordnungService;
     @MockitoBean private ProjektDokumentRepository projektDokumentRepository;
     @MockitoBean private AnfrageDokumentRepository anfrageDokumentRepository;
     @MockitoBean private DateiSpeicherService dateiSpeicherService;
@@ -159,7 +155,7 @@ class UnifiedEmailSichtbarkeitSecurityTest {
     void daten() {
         // Verschachtelte Testklassen teilen den Kontext – Mocks vor jedem Test leeren.
         Mockito.reset(emailRepository, postfachRepository, zuordnungRepository, postfachService, postfachVersandService,
-                ausgangsmailService, emailBlacklistRepository, emailImportService, emailServerLoeschung, frontendUserProfileService,
+                ausgangsmailService, einordnungService, emailImportService, frontendUserProfileService,
                 projektRepository, emailDraftRepository, spamBayesService, emailAutoAssignmentService,
                 lieferantDokumentZugriffService, anfrageRepository, lieferantenRepository);
         // Entwürfe sind persönlich (Issue #271); hier geht es nur um die Mails selbst.
@@ -269,21 +265,8 @@ class UnifiedEmailSichtbarkeitSecurityTest {
             mockMvc.perform(post("/api/emails/" + FREMDE_MAIL + "/toggle-star").with(csrf())).andExpect(status().isNotFound());
             mockMvc.perform(post("/api/emails/" + FREMDE_MAIL + "/unassign").with(csrf())).andExpect(status().isNotFound());
             mockMvc.perform(post("/api/emails/" + FREMDE_MAIL + "/assign/projekt/5").with(csrf())).andExpect(status().isNotFound());
-            mockMvc.perform(post("/api/emails/" + FREMDE_MAIL + "/mark-spam").with(csrf())).andExpect(status().isNotFound());
-            mockMvc.perform(post("/api/emails/" + FREMDE_MAIL + "/mark-not-spam").with(csrf())).andExpect(status().isNotFound());
-            mockMvc.perform(post("/api/emails/" + FREMDE_MAIL + "/block-sender").with(csrf())).andExpect(status().isNotFound());
             verify(emailRepository, never()).save(any());
-            verify(emailBlacklistRepository, never()).save(any());
-        }
-
-        @Test
-        void endgueltigLoeschenFremderMail404() throws Exception {
-            given(emailRepository.findByIdForUpdate(FREMDE_MAIL)).willReturn(Optional.of(fremdeMail));
-
-            mockMvc.perform(delete("/api/emails/" + FREMDE_MAIL + "/permanent").with(csrf()))
-                    .andExpect(status().isNotFound());
-            verify(emailRepository, never()).delete(any());
-            verify(emailServerLoeschung, never()).deleteEmailFromServer(any());
+            verifyNoInteractions(einordnungService);
         }
 
         @Test
@@ -369,19 +352,6 @@ class UnifiedEmailSichtbarkeitSecurityTest {
                     .andExpect(jsonPath("$.updated").value(1));
             org.assertj.core.api.Assertions.assertThat(infoMail.isRead()).isTrue();
             org.assertj.core.api.Assertions.assertThat(fremdeMail.isRead()).isFalse();
-        }
-
-        @Test
-        void massenaktionUebergehtFremdeMails() throws Exception {
-            given(emailRepository.findAllById(List.of(INFO_MAIL, FREMDE_MAIL))).willReturn(List.of(infoMail, fremdeMail));
-
-            mockMvc.perform(post("/api/emails/bulk/move-to-folder").with(csrf())
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"ids\":[" + INFO_MAIL + "," + FREMDE_MAIL + "],\"targetFolder\":\"trash\"}"))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.moved").value(1));
-            org.assertj.core.api.Assertions.assertThat(fremdeMail.getDeletedAt()).isNull();
-            org.assertj.core.api.Assertions.assertThat(infoMail.getDeletedAt()).isNotNull();
         }
 
         @Test
@@ -681,49 +651,6 @@ class UnifiedEmailSichtbarkeitSecurityTest {
     }
 
     @Nested
-    @DisplayName("Verschieben (Massenaktion)")
-    @WithMockUser(username = "erika", roles = "USER")
-    class Verschieben {
-
-        private org.springframework.test.web.servlet.ResultActions verschiebe(String json) throws Exception {
-            return mockMvc.perform(post("/api/emails/bulk/move-to-folder").with(csrf())
-                    .contentType(MediaType.APPLICATION_JSON).content(json));
-        }
-
-        @Test
-        void pflichtfelderUndUngueltigesZiel400() throws Exception {
-            verschiebe("{\"targetFolder\":\"trash\"}").andExpect(status().isBadRequest());
-            verschiebe("{\"ids\":[10]}").andExpect(status().isBadRequest());
-            verschiebe("{\"ids\":[10],\"targetFolder\":\"<script>alert(1)</script>\"}").andExpect(status().isBadRequest());
-            verschiebe("{\"ids\":[10],\"targetFolder\":\"'; DROP TABLE email; --\"}").andExpect(status().isBadRequest());
-            verify(emailRepository, never()).findAllById(any());
-        }
-
-        @org.junit.jupiter.params.ParameterizedTest
-        @org.junit.jupiter.params.provider.CsvSource({ "inbox,true", "inbox,false", "spam,false", "newsletter,false", "trash,false" })
-        void jedesZielNurFuerSichtbare(String ziel, boolean modellBereit) throws Exception {
-            given(spamBayesService.isModelReady()).willReturn(modellBereit);
-            given(emailRepository.findAllById(List.of(INFO_MAIL, FREMDE_MAIL))).willReturn(List.of(infoMail, fremdeMail));
-
-            verschiebe("{\"ids\":[" + INFO_MAIL + "," + FREMDE_MAIL + "],\"targetFolder\":\"" + ziel + "\"}")
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.moved").value(1));
-            verify(emailRepository).saveAll(List.of(infoMail));
-        }
-
-        @Test
-        void nurFremdeMailsVerschiebtNichts() throws Exception {
-            given(emailRepository.findAllById(List.of(FREMDE_MAIL))).willReturn(List.of(fremdeMail));
-
-            verschiebe("{\"ids\":[" + FREMDE_MAIL + "],\"targetFolder\":\"spam\"}")
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.moved").value(0));
-            verify(emailRepository, never()).saveAll(any());
-            verify(spamBayesService, never()).train(any(), anyBoolean());
-        }
-    }
-
-    @Nested
     @DisplayName("Einzelaktionen an sichtbaren Mails")
     @WithMockUser(username = "erika", roles = "USER")
     class Einzelaktionen {
@@ -736,7 +663,6 @@ class UnifiedEmailSichtbarkeitSecurityTest {
             mockMvc.perform(post("/api/emails/404/unassign").with(csrf())).andExpect(status().isNotFound());
             mockMvc.perform(post("/api/emails/404/mark-read").with(csrf())).andExpect(status().isNotFound());
             mockMvc.perform(get("/api/emails/404/possible-assignments")).andExpect(status().isNotFound());
-            mockMvc.perform(delete("/api/emails/404/permanent").with(csrf())).andExpect(status().isNoContent());
         }
 
         @Test
@@ -782,6 +708,9 @@ class UnifiedEmailSichtbarkeitSecurityTest {
                     .andExpect(status().isOk()).andExpect(jsonPath("$.lieferantId").value(8));
             mockMvc.perform(post("/api/emails/" + INFO_MAIL + "/unassign").with(csrf()))
                     .andExpect(status().isOk());
+            // Zuordnung von Hand schützt die Mail (Einordnungs-Kern), Lösen nicht.
+            verify(einordnungService, Mockito.times(3)).schuetze(infoMail,
+                    org.example.kalkulationsprogramm.service.einordnung.Schutzgrund.ZUORDNUNG_VON_HAND);
 
             // Ziel unbekannt → 404, egal wie sichtbar die Mail ist.
             mockMvc.perform(post("/api/emails/" + INFO_MAIL + "/assign/projekt/" + Long.MAX_VALUE).with(csrf()))
@@ -805,61 +734,6 @@ class UnifiedEmailSichtbarkeitSecurityTest {
             mockMvc.perform(get("/api/emails/" + FREMDE_MAIL + "/possible-assignments")).andExpect(status().isNotFound());
         }
 
-        @org.junit.jupiter.params.ParameterizedTest
-        @org.junit.jupiter.params.provider.CsvSource({ "90,false", "90,true", "10,false" })
-        void endgueltigLoeschen(int spamScore, boolean spam) throws Exception {
-            infoMail.setSpamScore(spamScore);
-            infoMail.setSpam(spam);
-            infoMail.setDeletedAt(LocalDateTime.of(2026, 11, 1, 9, 0));
-            given(emailRepository.findByIdForUpdate(INFO_MAIL)).willReturn(Optional.of(infoMail));
-
-            mockMvc.perform(delete("/api/emails/" + INFO_MAIL + "/permanent").with(csrf())).andExpect(status().isNoContent());
-
-            org.assertj.core.api.Assertions.assertThat(infoMail.isSpam()).isEqualTo(spam || spamScore >= 85);
-            verify(emailRepository).delete(infoMail);
-        }
-
-        @Test
-        void endgueltigLoeschenAuchWennServerNichtErreichbar() throws Exception {
-            infoMail.setDeletedAt(LocalDateTime.of(2026, 11, 1, 9, 0));
-            given(emailRepository.findByIdForUpdate(INFO_MAIL)).willReturn(Optional.of(infoMail));
-            Mockito.doThrow(new IllegalStateException("Server weg")).when(emailServerLoeschung).deleteEmailFromServer(infoMail);
-
-            mockMvc.perform(delete("/api/emails/" + INFO_MAIL + "/permanent").with(csrf())).andExpect(status().isNoContent());
-            verify(emailRepository).delete(infoMail);
-        }
-    }
-
-    @Nested
-    @DisplayName("Spam- und Newsletter-Urteile")
-    @WithMockUser(username = "erika", roles = "USER")
-    class Urteile {
-
-        @org.junit.jupiter.params.ParameterizedTest
-        @org.junit.jupiter.params.provider.ValueSource(strings = { "SPAM", "HAM", "HAM_IMPLICIT", "KEINS" })
-        void alleUrteileAnSichtbarerMail(String vorher) throws Exception {
-            for (String aktion : List.of("mark-spam", "mark-not-spam", "mark-not-newsletter", "confirm-newsletter")) {
-                infoMail.setUserSpamVerdict("KEINS".equals(vorher) ? null : vorher);
-                mockMvc.perform(post("/api/emails/" + INFO_MAIL + "/" + aktion).with(csrf())).andExpect(status().isOk());
-            }
-        }
-
-        @Test
-        void newsletterBestaetigenOhneSpamWert() throws Exception {
-            infoMail.setSpamScore(null);
-
-            mockMvc.perform(post("/api/emails/" + INFO_MAIL + "/confirm-newsletter").with(csrf())).andExpect(status().isOk());
-            org.assertj.core.api.Assertions.assertThat(infoMail.getSpamScore()).isZero();
-            org.assertj.core.api.Assertions.assertThat(infoMail.isNewsletter()).isTrue();
-        }
-
-        @Test
-        void fremdeMailBleibtUnangetastet() throws Exception {
-            for (String aktion : List.of("mark-not-newsletter", "confirm-newsletter")) {
-                mockMvc.perform(post("/api/emails/" + FREMDE_MAIL + "/" + aktion).with(csrf())).andExpect(status().isNotFound());
-            }
-            verify(spamBayesService, never()).train(any(), anyBoolean());
-        }
     }
 
     @Nested

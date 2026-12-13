@@ -54,9 +54,15 @@ describe('EmailListenZeile', () => {
         expect(screen.getByRole('button', { name: 'In den Papierkorb (Entf)' })).toHaveClass('opacity-100');
     });
 
-    it('heißt im Papierkorb „Endgültig löschen“', () => {
-        zeige({ imPapierkorb: true });
-        expect(screen.getByRole('button', { name: 'Endgültig löschen (Entf)' })).toBeInTheDocument();
+    it('zeigt im Papierkorb keinen Lösch-Knopf', () => {
+        zeige({ imPapierkorb: true, ausgewaehlt: true });
+        expect(screen.queryByRole('button', { name: /Endgültig|Papierkorb/ })).toBeNull();
+        expect(screen.getByRole('button', { name: 'Markieren' })).toBeInTheDocument();
+    });
+
+    it('zeigt keine Spam-Wahrscheinlichkeit mehr, auch wenn der Server noch eine liefert', () => {
+        zeige({ email: { ...email, spamScore: 95 } as EmailItem });
+        expect(screen.queryByText(/% Spam/)).toBeNull();
     });
 
     it('setzt den Stern, ohne die Mail zu öffnen', async () => {

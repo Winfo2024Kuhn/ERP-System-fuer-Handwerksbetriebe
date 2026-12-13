@@ -65,8 +65,8 @@ Lernfilter darf deshalb nie allein entscheiden.
 | Mail-Server | Das ERP löscht auf dem Server nie automatisch. Im ERP Gelöschtes bleibt auf dem Server liegen, wo es ist. Eine Verschiebung in den Server-Papierkorb gibt es nicht: Viele Anbieter leeren ihn selbst, und die Mail wäre weg. |
 | Lernen | Nur aus Menschen-Urteilen (Hand) und stillen Urteilen (Antwort, Zuordnung von Hand, 2 Monate unauffällig im Posteingang). Nie aus eigenen automatischen Entscheidungen. Der SMS-Korpus entfällt. |
 | Newsletter | Gleicher Kern wie Spam (eine Einordnung je Mail). Die Newsletter-Erkennung selbst bleibt fachlich unverändert. Newsletter werden nie auf dem Server verschoben. |
-| Schutz | Zugeordnete Mails, bekannte Kunden, Lieferanten und Steuerberater, Absender, denen wir geschrieben haben, und Antworten auf eigene Mails werden nie Spam. |
-| Absender sperren | Verschiebt bestehende und künftige Mails des Absenders nach Spam (Hand). Von Hand zugeordnete Mails bleiben, wo sie sind. Es wird nichts gelöscht, auch nicht beim Import. „Kein Spam“ auf eine Mail des Absenders hebt die Sperre auf. |
+| Schutz | Zugeordnete Mails, bekannte Kunden, Lieferanten und Steuerberater, Absender, denen wir geschrieben haben, und Antworten auf eigene Mails werden nie Spam. Zugeordnete Mails (Projekt, Anfrage, Lieferant, Steuerberater) auch nicht von Hand: „Als Spam markieren“ antwortet mit 400, „Verschieben nach Spam“ übergeht sie still. |
+| Absender sperren | Verschiebt bestehende und künftige Mails des Absenders nach Spam (Hand). Von Hand zugeordnete Mails bleiben, wo sie sind, gesendete Mails ebenso. Eigene Adressen (Postfach-Adresse oder -Login, Versand-/Abruf-Zugang, Absender-Adresse) und gesendete Mails lassen sich nicht sperren (400, nichts wird eingetragen). Es wird nichts gelöscht, auch nicht beim Import. „Kein Spam“ auf eine Mail des Absenders hebt die Sperre auf. |
 | Vielleicht Spam | Bleibt im Posteingang mit Hinweis, klingelt in der Glocke, bekommt keine Abwesenheitsnotiz. |
 | Gefährlicher Anhang | Ein ausführbarer Anhang zeigt immer mindestens „Vielleicht Spam“, auch bei geschützten Mails. |
 | Mehrere Postfächer | Wie seit #375: Eine Spam-Einordnung gilt für die Mail in allen Postfächern, in denen sie liegt. |
@@ -92,7 +92,8 @@ erhält die nächste freie Nummer.
 
 - **Ein Besitzer, technisch erzwungen:** `Einordnung` hat keine öffentlichen Setter, die
   Mutatoren sind paketintern im Einordnungs-Paket. Die Spalten `is_spam` und `is_newsletter`
-  entfallen samt ihren Settern. `Email.isSpam()` und `isNewsletter()` bleiben als abgeleitete
+  entfallen samt ihren Settern (`is_spam` bleibt in der Datenbank als leere, ungenutzte Hülle,
+  weil die bestehende Migration V443 bei jedem erneuten Lauf einen Index darauf anlegt). `Email.isSpam()` und `isNewsletter()` bleiben als abgeleitete
   Getter, alle Abfragen lesen `einordnung.kategorie`. Damit gibt es nur eine Quelle der Wahrheit,
   und kein JPQL-Update und kein Setter kann sie umgehen.
 - **Gelöscht** bleibt ein eigener Zustand neben der Kategorie (`deletedAt`) und gehört ebenfalls
@@ -100,7 +101,9 @@ erhält die nächste freie Nummer.
 - **Migration des Bestands** (idempotent, zweiter Lauf über `DO $$ … IF EXISTS column … $$`):
   - `user_spam_verdict` SPAM → Kategorie SPAM, Quelle HAND.
   - HAM → POSTEINGANG bzw. NEWSLETTER (je nach `is_newsletter`), Quelle HAND.
-  - Zugeordnete Mails (Projekt, Anfrage, Lieferant, Steuerberater) → POSTEINGANG, Quelle SCHUTZ.
+  - Zugeordnete Mails (Projekt, Anfrage, Lieferant, Steuerberater) → POSTEINGANG, Quelle SCHUTZ –
+    bewusst auch automatisch zugeordnete, weil sich im Bestand nicht mehr unterscheiden lässt, wer
+    zugeordnet hat. Zur Laufzeit schützen nur Zuordnung von Hand und eigene Antwort.
   - Alle übrigen Mails übernehmen ihre heutige Ablage mit Quelle AUTOMATISCH.
   - `eingeordnet_am = COALESCE(processed_at, sent_at, now())`.
 - **`spam_urteil`** entsteht schon in PR 1 und wird aus `user_spam_verdict` befüllt:

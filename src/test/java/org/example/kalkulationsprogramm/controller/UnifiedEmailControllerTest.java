@@ -7,14 +7,12 @@ import java.util.Optional;
 
 import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailAttachment;
-import org.example.kalkulationsprogramm.domain.EmailBlacklistEntry;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.domain.EmailZuordnungTyp;
 import org.example.kalkulationsprogramm.dto.ContactDto;
 import org.example.kalkulationsprogramm.dto.SteuerberaterKontaktDto;
 import org.example.kalkulationsprogramm.repository.AnfrageDokumentRepository;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
-import org.example.kalkulationsprogramm.repository.EmailBlacklistRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
@@ -27,11 +25,9 @@ import org.example.kalkulationsprogramm.service.DateiSpeicherService;
 import org.example.kalkulationsprogramm.service.EmailAutoAssignmentService;
 import org.example.kalkulationsprogramm.service.EmailImportService;
 import org.example.kalkulationsprogramm.service.EmailNachlaeufe;
-import org.example.kalkulationsprogramm.service.EmailServerLoeschung;
 import org.example.kalkulationsprogramm.service.EmailThreadService;
 import org.example.kalkulationsprogramm.service.InquiryDetectionService;
 import org.example.kalkulationsprogramm.service.SpamBayesService;
-import org.example.kalkulationsprogramm.service.SpamFilterService;
 import org.example.kalkulationsprogramm.service.SteuerberaterKontaktService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -41,18 +37,15 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import org.mockito.InOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -66,7 +59,8 @@ import java.nio.charset.StandardCharsets;
 @WebMvcTest({UnifiedEmailController.class, EmailDraftController.class})
 @org.springframework.context.annotation.Import({org.example.kalkulationsprogramm.service.EmailDraftService.class,
         org.example.kalkulationsprogramm.service.AusgangsmailService.class,
-        org.example.kalkulationsprogramm.service.mail.liste.EmailListenDtoMapper.class, org.example.kalkulationsprogramm.service.mail.liste.SteuerberaterOrdner.class})
+        org.example.kalkulationsprogramm.service.mail.liste.EmailListenDtoMapper.class, org.example.kalkulationsprogramm.service.mail.liste.SteuerberaterOrdner.class,
+        org.example.kalkulationsprogramm.service.mail.SichtbareEmails.class})
 @AutoConfigureMockMvc(addFilters = false)
 @org.springframework.test.context.TestPropertySource(properties = {
         "file.mail-attachment-dir=target/test-attachments"
@@ -96,11 +90,9 @@ class UnifiedEmailControllerTest {
     @MockitoBean private EmailAutoAssignmentService emailAutoAssignmentService;
     @MockitoBean private EmailImportService emailImportService;
     @MockitoBean private EmailNachlaeufe emailNachlaeufe;
-    @MockitoBean private EmailServerLoeschung emailServerLoeschung;
     @MockitoBean private org.example.kalkulationsprogramm.service.EmailAttachmentProcessingService emailAttachmentProcessingService;
-    @MockitoBean private SpamFilterService spamFilterService;
     @MockitoBean private InquiryDetectionService inquiryDetectionService;
-    @MockitoBean private EmailBlacklistRepository emailBlacklistRepository;
+    @MockitoBean private org.example.kalkulationsprogramm.service.einordnung.EinordnungService einordnungService;
     @MockitoBean private ProjektDokumentRepository projektDokumentRepository;
     @MockitoBean private AnfrageDokumentRepository anfrageDokumentRepository;
     @MockitoBean private DateiSpeicherService dateiSpeicherService;
@@ -269,188 +261,6 @@ class UnifiedEmailControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[*].id").value(org.hamcrest.Matchers.containsInAnyOrder(10, 11)))
                     .andExpect(jsonPath("$[?(@.id == 12)]").isEmpty());
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // MARK SPAM
-    // ═══════════════════════════════════════════════════════════════
-
-    @Nested
-    @DisplayName("POST /api/emails/{id}/mark-spam")
-    class MarkSpam {
-
-        @Test
-        @DisplayName("E-Mail als Spam markieren")
-        void markSpamSuccess() throws Exception {
-            Email email = createTestEmail(1L, "Gewinnspiel", "spam@example.com");
-            given(emailRepository.findById(1L)).willReturn(Optional.of(email));
-
-            mockMvc.perform(post("/api/emails/1/mark-spam"))
-                    .andExpect(status().isOk())
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString("Spam")));
-
-            verify(emailRepository).save(email);
-            verify(spamBayesService).train(email, true);
-        }
-
-        @Test
-        @DisplayName("Nicht existierende E-Mail gibt 404")
-        void markSpamNotFound() throws Exception {
-            given(emailRepository.findById(999L)).willReturn(Optional.empty());
-
-            mockMvc.perform(post("/api/emails/999/mark-spam"))
-                    .andExpect(status().isNotFound());
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // MARK NOT SPAM
-    // ═══════════════════════════════════════════════════════════════
-
-    @Nested
-    @DisplayName("POST /api/emails/{id}/mark-not-spam")
-    class MarkNotSpam {
-
-        @Test
-        @DisplayName("E-Mail als Nicht-Spam markieren")
-        void markNotSpamSuccess() throws Exception {
-            Email email = createTestEmail(1L, "Bestellung", "kunde@example.com");
-            email.setSpam(true);
-            given(emailRepository.findById(1L)).willReturn(Optional.of(email));
-
-            mockMvc.perform(post("/api/emails/1/mark-not-spam"))
-                    .andExpect(status().isOk())
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString("kein Spam")));
-
-            verify(emailRepository).save(email);
-            verify(spamBayesService).train(email, false);
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // BLOCK SENDER
-    // ═══════════════════════════════════════════════════════════════
-
-    @Nested
-    @DisplayName("POST /api/emails/{id}/block-sender")
-    class BlockSender {
-
-        @Test
-        @DisplayName("Absender sperren und alle bestehenden E-Mails löschen (kein Spam-Marking)")
-        void blockSenderSuccess() throws Exception {
-            Email email = createTestEmail(1L, "Test", "boese@example.com");
-            given(emailRepository.findById(1L)).willReturn(Optional.of(email));
-            given(emailBlacklistRepository.existsByEmailAddress("boese@example.com")).willReturn(false);
-            given(emailRepository.findByFromAddressIgnoreCase("boese@example.com"))
-                    .willReturn(List.of(email));
-
-            mockMvc.perform(post("/api/emails/1/block-sender"))
-                    .andExpect(status().isOk())
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString("blocked")))
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString("deleted")));
-
-            verify(emailBlacklistRepository).save(any(EmailBlacklistEntry.class));
-            verify(emailServerLoeschung).deleteEmailFromServer(email);
-            verify(emailRepository).deleteAll(anyList());
-            // Wichtig: KEIN Spam-Marking — würde sonst das Bayes-Modell verfälschen.
-            verify(emailRepository, never()).saveAll(anyList());
-        }
-
-        @Test
-        @DisplayName("Absender sperren: E-Mail ohne Absender gibt 400")
-        void blockSenderNoAddress() throws Exception {
-            Email email = createTestEmail(1L, "Test", null);
-            email.setFromAddress(null);
-            given(emailRepository.findById(1L)).willReturn(Optional.of(email));
-
-            mockMvc.perform(post("/api/emails/1/block-sender"))
-                    .andExpect(status().isBadRequest());
-        }
-
-        @Test
-        @DisplayName("Absender sperren: E-Mail nicht gefunden")
-        void blockSenderNotFound() throws Exception {
-            given(emailRepository.findById(999L)).willReturn(Optional.empty());
-
-            mockMvc.perform(post("/api/emails/999/block-sender"))
-                    .andExpect(status().isNotFound());
-        }
-
-        @Test
-        @DisplayName("Absender sperren: Idempotent — zweiter Aufruf legt keine Duplikate an")
-        void blockSenderIdempotent() throws Exception {
-            Email email = createTestEmail(1L, "Test", "boese@example.com");
-            given(emailRepository.findById(1L)).willReturn(Optional.of(email));
-            // Absender bereits geblockt
-            given(emailBlacklistRepository.existsByEmailAddress("boese@example.com")).willReturn(true);
-            given(emailRepository.findByFromAddressIgnoreCase("boese@example.com"))
-                    .willReturn(Collections.emptyList());
-
-            mockMvc.perform(post("/api/emails/1/block-sender"))
-                    .andExpect(status().isOk());
-
-            // Kein zweiter Blacklist-Eintrag (Duplicate-Key wäre die Folge)
-            verify(emailBlacklistRepository, never()).save(any(EmailBlacklistEntry.class));
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // DELETE
-    // ═══════════════════════════════════════════════════════════════
-
-    @Nested
-    @DisplayName("DELETE /api/emails/{id}/permanent")
-    class Delete {
-
-        @Test
-        @DisplayName("Permanent löschen: Email vorhanden -> 204 + Replies-Detach VOR Delete (Reihenfolge wichtig!)")
-        void deletePermanentlySuccess() throws Exception {
-            Email email = createTestEmail(1L, "Zu löschen", "test@example.com");
-            email.setDeletedAt(LocalDateTime.of(2026, 11, 1, 9, 0));
-            given(emailRepository.findByIdForUpdate(1L)).willReturn(Optional.of(email));
-
-            mockMvc.perform(delete("/api/emails/1/permanent"))
-                    .andExpect(status().isNoContent());
-
-            // Reihenfolge: detachRepliesFromParent -> flush -> delete.
-            // Wenn flush() entfernt würde, könnte Hibernate Replies wiederbeleben (FK).
-            InOrder order = inOrder(emailRepository);
-            order.verify(emailRepository).detachRepliesFromParent(1L);
-            order.verify(emailRepository).flush();
-            order.verify(emailRepository).delete(email);
-        }
-
-        @Test
-        @DisplayName("Permanent löschen außerhalb des Papierkorbs -> 409, nichts gelöscht (weder DB noch Mailserver)")
-        void deletePermanentlyNurAusDemPapierkorb() throws Exception {
-            Email email = createTestEmail(1L, "Noch im Posteingang", "test@example.com");
-            given(emailRepository.findByIdForUpdate(1L)).willReturn(Optional.of(email));
-
-            mockMvc.perform(delete("/api/emails/1/permanent"))
-                    .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.message").value("Nur E-Mails im Papierkorb lassen sich endgültig löschen."));
-
-            verify(emailRepository, never()).delete(any(Email.class));
-            verify(emailRepository, never()).detachRepliesFromParent(any());
-            verifyNoInteractions(emailServerLoeschung);
-        }
-
-        @Test
-        @DisplayName("Permanent löschen ist idempotent (Doppelklick-Race) -> 204 statt 500")
-        void deletePermanentlyIdempotentOnRace() throws Exception {
-            // Race-Szenario: Erste Anfrage hat Email schon gelöscht, zweite findet
-            // sie nicht mehr. Vorher: StaleStateException -> HTTP 500. Jetzt: 204.
-            given(emailRepository.findByIdForUpdate(1L)).willReturn(Optional.empty());
-
-            mockMvc.perform(delete("/api/emails/1/permanent"))
-                    .andExpect(status().isNoContent());
-
-            // Bei nicht gefundener Email darf KEINE der Folge-Aktionen laufen
-            // (kein Delete, kein Reply-Detach, kein Mailserver-Call).
-            verify(emailRepository, never()).delete(any(Email.class));
-            verify(emailRepository, never()).detachRepliesFromParent(any());
-            verifyNoInteractions(emailServerLoeschung);
         }
     }
 

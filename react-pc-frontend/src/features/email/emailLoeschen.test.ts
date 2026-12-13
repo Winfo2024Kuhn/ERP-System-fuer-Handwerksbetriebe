@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EmailItem } from './emailCenterModel';
-import { endgueltigFrage, endgueltigText, inBloecke, naechsteNachLoeschen, papierkorbText, zurueckText } from './emailLoeschen';
+import { inBloecke, naechsteNachLoeschen, papierkorbText, zurueckText } from './emailLoeschen';
 
 const mail = (id: number): EmailItem => ({ id, type: 'EMAIL', direction: 'IN', subject: `Mail ${id}` });
 
@@ -10,30 +10,8 @@ describe('Texte', () => {
         expect(papierkorbText(3)).toBe('3 E-Mails in den Papierkorb gelegt.');
         expect(zurueckText(1)).toBe('E-Mail ist wieder da.');
         expect(zurueckText(3)).toBe('3 E-Mails sind wieder da.');
-        expect(endgueltigText(1)).toBe('E-Mail endgültig gelöscht.');
-        expect(endgueltigText(2)).toBe('2 E-Mails endgültig gelöscht.');
     });
 
-    it('fragt vor dem endgültigen Löschen mit Betreff nach', () => {
-        expect(endgueltigFrage(1, 'Angebot Geländer')).toEqual({
-            title: 'Endgültig löschen?',
-            message: '„Angebot Geländer“ wird endgültig gelöscht und auch vom Mailserver entfernt. Das lässt sich nicht rückgängig machen.',
-            confirmLabel: 'Endgültig löschen',
-            variant: 'danger',
-        });
-    });
-
-    it('nennt bei mehreren Mails die Anzahl, auch für einen ganzen Verlauf', () => {
-        expect(endgueltigFrage(3).message)
-            .toBe('3 E-Mails werden endgültig gelöscht und auch vom Mailserver entfernt. Das lässt sich nicht rückgängig machen.');
-        expect(endgueltigFrage(3, 'Angebot Geländer').message)
-            .toBe('Der Verlauf „Angebot Geländer“ mit 3 E-Mails wird endgültig gelöscht und auch vom Mailserver entfernt. Das lässt sich nicht rückgängig machen.');
-    });
-
-    it('nimmt ohne Betreff einen neutralen Text', () => {
-        expect(endgueltigFrage(1, '  ').message)
-            .toBe('Die E-Mail wird endgültig gelöscht und auch vom Mailserver entfernt. Das lässt sich nicht rückgängig machen.');
-    });
 });
 
 describe('inBloecke', () => {

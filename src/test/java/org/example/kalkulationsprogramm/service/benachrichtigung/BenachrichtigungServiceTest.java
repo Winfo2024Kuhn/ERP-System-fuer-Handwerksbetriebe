@@ -85,6 +85,7 @@ class BenachrichtigungServiceTest {
     @Mock org.springframework.transaction.PlatformTransactionManager transactionManager;
 
     @Mock org.example.kalkulationsprogramm.service.EmailGelesenService emailGelesenService;
+    @Mock org.example.kalkulationsprogramm.repository.MailGlockenAbfragen glockenAbfragen;
 
     private BenachrichtigungService service;
 
@@ -96,7 +97,8 @@ class BenachrichtigungServiceTest {
                 monatsabschlussBerechtigungService, zeiterfassungSichtbarkeitService, telefonBerechtigungService,
                 telefonBenachrichtigungService, emailRepository, postfachSichtbarkeitService, emailGelesenService,
                 zeiterfassungEinstellungService,
-                new MailBenachrichtigungen(emailRepository, postfachSichtbarkeitService, emailGelesenService),
+                new MailBenachrichtigungen(emailRepository, postfachSichtbarkeitService, emailGelesenService,
+                        glockenAbfragen),
                 new FinanzBenachrichtigungen(lieferantGeschaeftsdokumentRepository, projektDokumentRepository),
                 new LieferantenBenachrichtigungen(lieferantDokumentRepository, lieferantReklamationRepository),
                 new FreigabeBenachrichtigungen(dokumentFreigabeRepository, ausgangsGeschaeftsDokumentRepository,
@@ -104,6 +106,8 @@ class BenachrichtigungServiceTest {
                 zeitenBenachrichtigungen, ehegattengehaltBenachrichtigungen, frontendUserProfileService,
                 erledigtService, betriebsstatusService, transactionManager);
         org.example.kalkulationsprogramm.service.GelesenTestHilfe.wieGemeinsam(emailGelesenService);
+        given(glockenAbfragen.ungelesene(any(), any(), any(), org.mockito.ArgumentMatchers.anyInt()))
+                .willReturn(new org.example.kalkulationsprogramm.repository.MailGlockenAbfragen.Ergebnis(0, List.of()));
         // Standard: Zugang darf die Zeiterfassung sehen (Urlaubsanträge in der Glocke wie bisher).
         given(zeiterfassungSichtbarkeitService.darfZeiterfassungSehen(org.mockito.ArgumentMatchers.any())).willReturn(true);
     }
@@ -245,17 +249,14 @@ class BenachrichtigungServiceTest {
     }
 
     @Test
-    @DisplayName("Spam-Ordner: OUT-Mails zählen nicht (eigene Antworten in Spam dürfen nicht klingeln)")
-    void outboundEmailsAreIgnoredInSpamFolder() {
+    @DisplayName("Spam-Ordner: Zähler kommt aus der Datenbank (OUT-Mails filtert die Abfrage, siehe MailGlockenAbfragenTest)")
+    void spamZaehlerAusDerDatenbank() {
         Email spamEingehend = email("Gewinnspiel", "spam@example.com",
                 EmailDirection.IN, false, EmailZuordnungTyp.KEINE);
-        spamEingehend.setSpam(true);
-        Email spamSelbstGesendet = email("Antwort an Spammer", "max.mustermann@firma.example",
-                EmailDirection.OUT, false, EmailZuordnungTyp.KEINE);
-        spamSelbstGesendet.setSpam(true);
-
-        given(emailRepository.findSpamOrdner())
-                .willReturn(List.of(spamEingehend, spamSelbstGesendet));
+        org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe.spam(spamEingehend, true);
+        given(glockenAbfragen.ungelesene(org.example.kalkulationsprogramm.service.einordnung.EinordnungKategorie.SPAM,
+                null, null, BenachrichtigungService.SEITE_EINTRAEGE_JE_KATEGORIE))
+                .willReturn(new org.example.kalkulationsprogramm.repository.MailGlockenAbfragen.Ergebnis(1, List.of(spamEingehend)));
 
         BenachrichtigungZusammenfassungDto summary = service.zusammenfassung(null, null);
 
@@ -434,14 +435,13 @@ class BenachrichtigungServiceTest {
         nichtZugeordnet.setId(40L);
         given(emailRepository.findUnassigned()).willReturn(List.of(nichtZugeordnet));
         given(emailRepository.findInboxFiltered()).willReturn(List.of(sichtbar, verborgen, gelesen, nichtZugeordnet));
-        Email geloeschterNewsletter = email("Alt", "news@example.org", EmailDirection.IN, false, EmailZuordnungTyp.KEINE);
-        geloeschterNewsletter.setDeletedAt(LocalDateTime.now());
+        // Papierkorb filtert bei Spam/Newsletter die Abfrage (siehe MailGlockenAbfragenTest)
         Email newsletter = email("Neu", "news@example.org", EmailDirection.IN, false, EmailZuordnungTyp.KEINE);
         newsletter.setId(50L);
-        given(emailRepository.findNewsletterOrdner()).willReturn(List.of(geloeschterNewsletter, newsletter));
-        Email geloeschterSpam = email("Spam alt", "spam@example.org", EmailDirection.IN, false, EmailZuordnungTyp.KEINE);
-        geloeschterSpam.setDeletedAt(LocalDateTime.now());
-        given(emailRepository.findSpamOrdner()).willReturn(List.of(geloeschterSpam));
+        given(glockenAbfragen.ungelesene(
+                org.example.kalkulationsprogramm.service.einordnung.EinordnungKategorie.NEWSLETTER, null, null,
+                BenachrichtigungService.SEITE_EINTRAEGE_JE_KATEGORIE))
+                .willReturn(new org.example.kalkulationsprogramm.repository.MailGlockenAbfragen.Ergebnis(1, List.of(newsletter)));
         given(postfachSichtbarkeitService.verborgeneEmailIds(any())).willReturn(java.util.Set.of(20L));
 
         BenachrichtigungZusammenfassungDto summary = service.zusammenfassung(null, null);
@@ -619,6 +619,30 @@ class BenachrichtigungServiceTest {
     }
 
     @Test
+    @DisplayName("Ganze Spalte Spam: alle ungelesenen Spam-Mails werden gelesen, nicht nur die angezeigten")
+    void spamSpalteErledigenLaedtAlleUngelesenen() {
+        maxAngemeldet();
+        List<Email> alle = new java.util.ArrayList<>();
+        for (long i = 1; i <= 3; i++) {
+            Email e = email("Werbung " + i, "spam@example.org", EmailDirection.IN, false, EmailZuordnungTyp.KEINE);
+            e.setId(300 + i);
+            alle.add(e);
+        }
+        given(glockenAbfragen.ungelesene(any(), any(), any(), org.mockito.ArgumentMatchers.anyInt()))
+                .willReturn(new org.example.kalkulationsprogramm.repository.MailGlockenAbfragen.Ergebnis(3,
+                        List.of(alle.getFirst())));
+        given(glockenAbfragen.alleUngelesenen(
+                org.example.kalkulationsprogramm.service.einordnung.EinordnungKategorie.SPAM, null, null))
+                .willReturn(alle);
+        given(postfachSichtbarkeitService.verborgeneEmailIds(any())).willReturn(java.util.Set.of());
+
+        int anzahl = service.kategorienErledigen(List.of("EMAILS_SPAM"), MAX);
+
+        assertThat(anzahl).isEqualTo(3);
+        assertThat(alle).allSatisfy(e -> assertThat(e.isRead()).isTrue());
+    }
+
+    @Test
     @DisplayName("Ganze Spalte: ALLE ungelesenen Mails werden gelesen und alle offenen Termine gemerkt")
     void kategorienErledigenNimmtAlleEintraege() {
         maxAngemeldet();
@@ -631,7 +655,7 @@ class BenachrichtigungServiceTest {
         given(emailRepository.findInboxFiltered()).willReturn(ungelesen);
         Email spam = email("Gewinnspiel", "spam@example.org", EmailDirection.IN, false, EmailZuordnungTyp.KEINE);
         spam.setId(200L);
-        given(emailRepository.findSpamOrdner()).willReturn(List.of(spam));
+        given(glockenAbfragen.alleUngelesenen(any(), any(), any())).willReturn(List.of(spam));
         given(postfachSichtbarkeitService.verborgeneEmailIds(any())).willReturn(java.util.Set.of());
         given(kalenderEintragRepository.findByDatumBetween(any(), any()))
                 .willReturn(List.of(termin(1, "A"), termin(2, "B"), termin(3, "C"), termin(4, "D")));

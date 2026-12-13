@@ -123,15 +123,11 @@ await fetch('/api/emails/import',{method:'POST',headers:{'X-XSRF-TOKEN':document
 ```
 
 ### Nicht zugeordnete Mails neu zuordnen (nur Admin)
-Prüft Spam/Newsletter neu und versucht alle Posteingangs-Mails ohne
-Zuordnung automatisch zuzuordnen.
+Versucht alle Posteingangs-Mails ohne Zuordnung automatisch zuzuordnen.
+Spam bleibt außen vor; Spam/Newsletter werden nicht neu geprüft (das macht
+nur der Einordnungs-Kern beim Import und in seinem Nachlauf).
 ```js
 await fetch('/api/emails/scan-assignments',{method:'POST',headers:{'X-XSRF-TOKEN':document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1]}}).then(r=>r.json())
-```
-
-### Spam-Prüfung für noch nicht geprüfte Mails (nur Admin)
-```js
-await fetch('/api/emails/scan-spam',{method:'POST',headers:{'X-XSRF-TOKEN':document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1]}}).then(r=>r.json())
 ```
 
 ### Anfrage-Erkennung für noch nicht geprüfte Mails (nur Admin)

@@ -29,9 +29,9 @@ class EmailOrdnerTest {
         assertThat(EmailOrdner.von(e)).isEqualTo(EmailOrdner.PROJECTS);
         e.setDirection(EmailDirection.OUT);
         assertThat(EmailOrdner.von(e)).isEqualTo(EmailOrdner.SENT);
-        e.setNewsletter(true);
+        org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe.newsletter(e, true);
         assertThat(EmailOrdner.von(e)).isEqualTo(EmailOrdner.NEWSLETTER);
-        e.setSpam(true);
+        org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe.spam(e, true);
         assertThat(EmailOrdner.von(e)).isEqualTo(EmailOrdner.SPAM);
         e.setDeletedAt(LocalDateTime.now());
         assertThat(EmailOrdner.von(e)).isEqualTo(EmailOrdner.TRASH);

@@ -7,6 +7,7 @@ import { EmailSuchHinweis, EmailSuchleiste } from '../features/email/EmailSuchle
 import { naechsteNachLoeschen } from '../features/email/emailLoeschen';
 import { VERSCHIEBE_ZIELE, ablageOrdner, type VerschiebeZiel } from '../features/email/emailOrdner';
 import { useEmailLoeschen } from '../features/email/useEmailLoeschen';
+import { useAbsenderSperren } from '../features/email/useAbsenderSperren';
 import { useEmailSuche } from '../features/email/useEmailSuche';
 import { useLoeschTaste } from '../features/email/useLoeschTaste';
 import { useAbsenderPostfaecher } from '../features/email/useAbsenderPostfaecher';
@@ -46,13 +47,15 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/
 import { EmailComposeForm } from '../components/EmailComposeForm';
 import { ImageViewer } from '../components/ui/image-viewer';
 import { useToast } from '../components/ui/toast';
-import { useConfirm } from '../components/ui/confirm-dialog';
+import { leseFehlermeldung } from '../lib/apiFehler';
 import { parseErrorMessage } from '../components/settings/settingsApi';
 import { EmailThreadView } from '../components/EmailThreadView';
 import type { EmailThread } from '../components/EmailThreadView';
 
 
 // Main EmailCenter Component
+const SPAM_FEHLER = 'Die E-Mail konnte nicht als Spam markiert werden.';
+const VERSCHIEBEN_FEHLER = 'E-Mails konnten nicht verschoben werden.';
 const VALID_FOLDERS: FolderType[] = ['inbox', 'sent', 'drafts', 'trash', 'spam', 'newsletter', 'starred', 'projects', 'offers', 'suppliers', 'tax-advisors', 'unassigned'];
 
 /** Gemerkte Mail-Liste je Ordner/Filter (stale-while-revalidate). */
@@ -63,7 +66,6 @@ export default function EmailCenter() {
     const toast = useToast();
     // Eigener Name, um fremde Entwürfe (nur Admins sehen sie) mit „von …“ zu kennzeichnen.
     const eigenerName = useOptionalAuth()?.user?.displayName ?? null;
-    const confirmDialog = useConfirm();
     const { folder: folderParam, emailId: emailIdParam } = useParams<{ folder?: string; emailId?: string }>();
     const [searchParams, setSearchParams] = useSearchParams();
     const navigate = useNavigate();
@@ -952,16 +954,12 @@ export default function EmailCenter() {
     });
 
     /**
-     * Löscht Listenzeilen samt ihrem Verlauf im Ordner. Außerhalb des Papierkorbs ohne Rückfrage mit
-     * „Rückgängig“, im Papierkorb endgültig mit Rückfrage. Bei gemischter Auswahl (Suche in allen
-     * Ordnern) wandert nur, was noch nicht im Papierkorb liegt.
+     * Legt Listenzeilen samt ihrem Verlauf ohne Rückfrage mit „Rückgängig“ in den Papierkorb. Endgültig
+     * gelöscht wird nie: Was schon im Papierkorb liegt, bleibt dort (gemischte Auswahl in allen Ordnern).
      */
     const loescheZeilen = (zeilen: EmailItem[]) => {
-        if (zeilen.length === 0) return Promise.resolve();
-        const endgueltig = zeilen.every(liegtImPapierkorb);
-        const auswahl = endgueltig ? zeilen : zeilen.filter(zeile => !liegtImPapierkorb(zeile));
-        const ids = expandToThreadMembers(auswahl.map(zeile => zeile.id));
-        return loeschen(ids, { endgueltig, betreff: auswahl.length === 1 ? auswahl[0].subject : null });
+        const auswahl = zeilen.filter(zeile => !liegtImPapierkorb(zeile));
+        return loeschen(expandToThreadMembers(auswahl.map(zeile => zeile.id)));
     };
 
     /** „Wiederherstellen“ im Papierkorb: Zeilen samt Verlauf zurück in ihren Ursprungsordner. */
@@ -1022,38 +1020,16 @@ export default function EmailCenter() {
         refreshEmailsSilently();
     };
 
-    const handleBlockSender = async (emailIds?: number[]) => {
-        const ids = emailIds || (selectedEmail ? [selectedEmail.id] : []);
-        if (ids.length === 0) return;
-
-        const count = ids.length;
-        const message = count === 1
-            ? `Möchten Sie den Absender "${selectedEmail?.fromAddress}" wirklich sperren?\nAlle bisherigen E-Mails dieses Absenders werden gelöscht und neue Nachrichten zukünftig komplett blockiert.`
-            : `Möchten Sie die Absender von ${count} E-Mails sperren?\nAlle bisherigen E-Mails dieser Absender werden gelöscht und neue Nachrichten zukünftig komplett blockiert.`;
-        if (!await confirmDialog({ title: "Absender sperren", message, variant: "danger", confirmLabel: "Sperren" })) return;
-
-        // Optimistic: remove from list immediately
-        const idsSet = new Set(ids);
-        ids.forEach(id => pendingRemovalsRef.current.add(id));
-        setEmails(prev => prev.filter(e => !idsSet.has(e.id)));
-        setSelectedIds(new Set());
-        setSelectedEmail(null);
-
-        try {
-            let successCount = 0;
-            for (const id of ids) {
-                const res = await fetch(`/api/emails/${id}/block-sender`, { method: 'POST' });
-                if (res.ok) successCount++;
-            }
-            toast.info(successCount === 1 ? "Absender gesperrt" : `${successCount} Absender gesperrt`);
-            loadStats();
-        } catch (err) {
-            console.error(err);
-            toast.error("Fehler beim Sperren");
-            // Rollback: reload on failure
-            refreshEmailsSilently();
-        }
-    };
+    // Sperren löscht nichts: Die Mails kommen im Programm in den Spam-Ordner (auf dem Mail-Server nur, wenn der
+    // Spam-Abgleich am Postfach an ist); danach Liste und Zähler neu holen.
+    const { sperren: sperreAbsender } = useAbsenderSperren({
+        fertig: () => {
+            folderCacheRef.current.clear();
+            void refreshEmailsSilently();
+            void loadStats();
+            if (sucheAktiv) sucheNeuLaden();
+        },
+    });
 
     const handleMarkSpam = async (emailIds?: number[]) => {
         const ids = emailIds || (selectedEmail ? [selectedEmail.id] : []);
@@ -1066,21 +1042,32 @@ export default function EmailCenter() {
         setSelectedIds(new Set());
         setSelectedEmail(null);
 
-        try {
-            let successCount = 0;
-            for (const id of ids) {
+        // Der Server lehnt zugeordnete Mails ab (400 mit Meldung): die tauchen nach dem Neuladen wieder auf.
+        const fehlgeschlagen: number[] = [];
+        let grund: string | null = null;
+        for (const id of ids) {
+            try {
                 const res = await fetch(`/api/emails/${id}/mark-spam`, { method: 'POST' });
-                if (res.ok) successCount++;
+                if (!res.ok) {
+                    fehlgeschlagen.push(id);
+                    grund ??= await leseFehlermeldung(res, SPAM_FEHLER);
+                }
+            } catch {
+                fehlgeschlagen.push(id);
+                grund ??= SPAM_FEHLER;
             }
-            toast.info(successCount === 1 ? "Als Spam markiert – Modell lernt dazu" : `${successCount} E-Mails als Spam markiert`);
-            folderCacheRef.current.clear();
-            loadStats();
-            refreshNotifications();
-        } catch (err) {
-            console.error(err);
-            toast.error("Fehler beim Markieren als Spam");
-            refreshEmailsSilently();
         }
+        const markiert = ids.length - fehlgeschlagen.length;
+        if (markiert > 0) toast.info(markiert === 1 ? 'Als Spam markiert.' : `${markiert} E-Mails als Spam markiert.`);
+        if (fehlgeschlagen.length > 0) {
+            toast.error(ids.length === 1 ? (grund ?? SPAM_FEHLER)
+                : `${fehlgeschlagen.length} von ${ids.length} E-Mails konnten nicht als Spam markiert werden.`);
+            fehlgeschlagen.forEach(id => pendingRemovalsRef.current.delete(id));
+        }
+        folderCacheRef.current.clear();
+        loadStats();
+        refreshNotifications();
+        if (fehlgeschlagen.length > 0) void refreshEmailsSilently();
     };
 
     const handleMarkNotSpam = async (emailIds?: number[]) => {
@@ -1154,7 +1141,7 @@ export default function EmailCenter() {
                 const res = await fetch(`/api/emails/${id}/confirm-newsletter`, { method: 'POST' });
                 if (res.ok) successCount++;
             }
-            toast.success(successCount === 1 ? "Newsletter bestätigt – Modell lernt dazu" : `${successCount} Newsletter bestätigt`);
+            toast.success(successCount === 1 ? 'Newsletter bestätigt.' : `${successCount} Newsletter bestätigt.`);
             folderCacheRef.current.clear();
             loadStats();
             refreshNotifications();
@@ -1198,7 +1185,11 @@ export default function EmailCenter() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ ids, targetFolder: target })
             });
-            if (!res.ok) throw new Error('move failed');
+            if (!res.ok) {
+                toast.error(await leseFehlermeldung(res, VERSCHIEBEN_FEHLER));
+                refreshEmailsSilently();
+                return;
+            }
             const label = moveTargetLabel(target);
             toast.info(ids.length === 1
                 ? `E-Mail nach ${label} verschoben`
@@ -1208,7 +1199,7 @@ export default function EmailCenter() {
             refreshNotifications();
         } catch (err) {
             console.error(err);
-            toast.error('Fehler beim Verschieben');
+            toast.error(VERSCHIEBEN_FEHLER);
             refreshEmailsSilently();
         } finally {
             ids.forEach(id => pendingRemovalsRef.current.delete(id));
@@ -1345,8 +1336,8 @@ export default function EmailCenter() {
         return () => observer.disconnect();
     }, [sucheAktiv, sucheNachladeFehler, sucheMehrLaden, loadMoreEmails, hasMore, sucheHatMehr, emails.length, suchTreffer.length]);
 
-    // Entf/⌫ löschen die geöffnete bzw. markierten Mails – nicht beim Schreiben, in Entwürfen oder Dialogen.
-    useLoeschTaste(!isComposing && !previewAttachment && !(activeFolder === 'drafts' && !sucheAktiv),
+    // Entf/⌫ löschen die geöffnete bzw. markierten Mails – nicht beim Schreiben, in Entwürfen, im Papierkorb oder in Dialogen.
+    useLoeschTaste(!isComposing && !previewAttachment && !((activeFolder === 'drafts' || activeFolder === 'trash') && !sucheAktiv),
         () => { void loescheZeilen(ausgewaehlteZeilen()); });
 
     /** Fett/markiert, solange irgendeine Nachricht des Verlaufs ungelesen ist. */
@@ -1487,6 +1478,9 @@ export default function EmailCenter() {
         // Multi-select bulk actions
         if (selectedIds.size > 1) {
             const bulkIds = Array.from(selectedIds);
+            const nochNichtImPapierkorb = ausgewaehlteZeilen().filter(zeile => !liegtImPapierkorb(zeile));
+            // Zugeordnete Mails (Projekt, Anfrage, Lieferant, Steuerberater) kommen nie in den Spam.
+            const spamFaehigeIds = ausgewaehlteZeilen().filter(zeile => !ermittleEmailZuordnung(zeile)).map(zeile => zeile.id);
             return (
                 <div className="flex-1 flex flex-col items-center justify-center gap-6 p-8">
                     <div className="w-20 h-20 rounded-2xl bg-rose-50 flex items-center justify-center">
@@ -1554,14 +1548,14 @@ export default function EmailCenter() {
                             </Button>
                         ) : activeFolder === 'newsletter' ? (
                             <>
-                                <Button
+                                {spamFaehigeIds.length > 0 && <Button
                                     variant="outline"
-                                    onClick={() => handleMarkSpam(bulkIds)}
+                                    onClick={() => handleMarkSpam(spamFaehigeIds)}
                                     className="w-full gap-2 justify-start h-11 border-slate-200 hover:bg-red-50 hover:text-red-700 hover:border-red-300"
                                 >
                                     <ShieldX className="w-4 h-4" />
-                                    Ist Spam ({selectedIds.size})
-                                </Button>
+                                    Ist Spam ({spamFaehigeIds.length})
+                                </Button>}
                                 <Button
                                     variant="outline"
                                     onClick={() => handleMarkNotNewsletter(bulkIds)}
@@ -1579,39 +1573,41 @@ export default function EmailCenter() {
                                     Newsletter bestätigen ({selectedIds.size})
                                 </Button>
                             </>
-                        ) : activeFolder !== 'trash' && activeFolder !== 'sent' && (
+                        ) : activeFolder !== 'trash' && activeFolder !== 'sent' && spamFaehigeIds.length > 0 && (
                             <Button
                                 variant="outline"
-                                onClick={() => handleMarkSpam(bulkIds)}
+                                onClick={() => handleMarkSpam(spamFaehigeIds)}
                                 className="w-full gap-2 justify-start h-11 border-slate-200 hover:bg-red-50 hover:text-red-700 hover:border-red-300"
                             >
                                 <ShieldX className="w-4 h-4" />
-                                Als Spam markieren ({selectedIds.size})
+                                Als Spam markieren ({spamFaehigeIds.length})
                             </Button>
                         )}
 
                         {activeFolder !== 'sent' && (
                             <Button
                                 variant="outline"
-                                onClick={() => handleBlockSender(bulkIds)}
-                                className="w-full gap-2 justify-start h-11 border-slate-200 hover:bg-red-50 hover:text-red-700 hover:border-red-300"
+                                onClick={() => { void sperreAbsender(ausgewaehlteZeilen()); }}
+                                className="w-full gap-2 justify-start h-11 border-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300"
                             >
                                 <ShieldAlert className="w-4 h-4" />
                                 Absender sperren ({selectedIds.size})
                             </Button>
                         )}
 
-                        <div className="h-px bg-slate-200 my-1" />
-
-                        <Button
-                            variant="outline"
-                            onClick={() => { void loescheZeilen(ausgewaehlteZeilen()); }}
-                            title="Taste Entf"
-                            className="w-full gap-2 justify-start h-11 border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 hover:border-red-300"
-                        >
-                            <Trash2 className="w-4 h-4" />
-                            {ausgewaehlteZeilen().every(liegtImPapierkorb) ? `Endgültig löschen (${selectedIds.size})` : `In Papierkorb (${selectedIds.size})`}
-                        </Button>
+                        {/* Im Papierkorb wird nichts gelöscht; bei gemischter Auswahl zählt nur, was noch nicht dort liegt. */}
+                        {nochNichtImPapierkorb.length > 0 && <>
+                            <div className="h-px bg-slate-200 my-1" />
+                            <Button
+                                variant="outline"
+                                onClick={() => { void loescheZeilen(nochNichtImPapierkorb); }}
+                                title="Taste Entf"
+                                className="w-full gap-2 justify-start h-11 border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 hover:border-red-300"
+                            >
+                                <Trash2 className="w-4 h-4" />
+                                {`In Papierkorb (${nochNichtImPapierkorb.length})`}
+                            </Button>
+                        </>}
                     </div>
 
                     <Button
@@ -1644,7 +1640,7 @@ export default function EmailCenter() {
                         onMove={(target) => handleMoveToFolder(target, [selectedEmail.id])}
                         onSpam={handleMarkSpam}
                         onNotSpam={handleMarkNotSpam}
-                        onBlock={handleBlockSender}
+                        onBlock={() => sperreAbsender([selectedEmail])}
                         onNotNewsletter={handleMarkNotNewsletter}
                         onConfirmNewsletter={handleConfirmNewsletter}
                     />
@@ -1775,7 +1771,7 @@ export default function EmailCenter() {
                 style={{ width: effectiveListWidth }}
                 className="bg-white border-r border-slate-200 flex flex-col shrink-0 min-w-[280px]"
             >
-                {/* Besonderheiten des Ordners: Aufräumfrist, eigene Entwürfe, „Nicht zugeordnet“ */}
+                {/* Besonderheiten des Ordners: nichts wird gelöscht (Spam, Newsletter, Papierkorb), eigene Entwürfe, „Nicht zugeordnet“ */}
                 {!(sucheAktiv && suche.modus === 'alle') && <OrdnerHinweis ordner={activeFolder} />}
                 {/* Ordner-Header mit "Alle gelesen"-Button */}
                 {!sucheAktiv && activeFolder !== 'sent' && ungeleseneAnzahl > 0 && (

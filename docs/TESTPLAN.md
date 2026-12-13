@@ -190,8 +190,8 @@ Die Tabellen zeigen die im März 2026 geplanten Kernfälle. In Klammern steht di
 |---|---|---|---|
 | 2.1.1 | Erkennt Spam anhand von Spam-Keywords (Score > Schwelle) | `calculateSpamScore()` | Unit |
 | 2.1.2 | Lieferanten-Domains werden gewhitelistet | `calculateSpamScore()` | Unit |
-| 2.1.3 | E-Mails mit Zuordnung sind nie Spam | `analyzeAndMarkSpam()` | Unit |
-| 2.1.4 | Erkennt Newsletter anhand von List-Unsubscribe | `analyzeAndMarkSpam()` | Unit |
+| 2.1.3 | E-Mails mit Zuordnung sind nie Spam | `bewerte()` | Unit |
+| 2.1.4 | Erkennt Newsletter anhand von List-Unsubscribe | `bewerte()` | Unit |
 | 2.1.5 | ALL-CAPS-Betreff erhöht Spam-Score | `calculateSpamScore()` | Unit |
 | 2.1.6 | Hohe Link-Dichte erhöht Spam-Score (>10 Links) | `calculateSpamScore()` | Unit |
 | 2.1.7 | noreply@-Absender werden als verdächtig erkannt | `calculateSpamScore()` | Unit |
@@ -216,7 +216,7 @@ Die Tabellen zeigen die im März 2026 geplanten Kernfälle. In Klammern steht di
 
 #### 2.3 `EmailImportService` (~570 Zeilen)
 
-**Testdateien:** `EmailImportServiceTest.java`, `EmailImportServicePostfachTest.java`, `EmailImportInhaltUndThreadTest.java` (MIME-Inhalt, Anhänge, Verlauf über den ganzen Import); ausgelagerte Teile: `EmailThreadZuordnungTest`, `EmailNachlaeufeTest`, `EmailServerLoeschungTest`, `ImapAbrufFehlerTest`
+**Testdateien:** `EmailImportServiceTest.java`, `EmailImportServicePostfachTest.java`, `EmailImportInhaltUndThreadTest.java` (MIME-Inhalt, Anhänge, Verlauf über den ganzen Import); ausgelagerte Teile: `EmailThreadZuordnungTest`, `EmailNachlaeufeTest`, `ImapAbrufFehlerTest`; Einordnung: `EinordnungServiceTest`, `UebergangsPrueferTest`, `OrdnerVerschiebungTest`, `EinordnungNachlaeufeTest`, `EinordnungSchreibstellenTest`, `EmailEinordnungControllerTest`
 
 | # | Testfall | Methode | Typ |
 |---|---|---|---|

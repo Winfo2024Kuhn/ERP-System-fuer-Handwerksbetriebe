@@ -261,7 +261,6 @@ public class SecurityConfig {
      */
     static final String[] ADMIN_MASSENLAEUFE = {
             "/api/emails/import",
-            "/api/emails/scan-spam",
             "/api/emails/scan-inquiries",
             "/api/emails/scan-assignments",
             "/api/emails/scan-steuerberater",

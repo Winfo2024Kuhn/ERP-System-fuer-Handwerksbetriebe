@@ -25,15 +25,19 @@ function renderKopf(email: EmailItem, folder: FolderType = 'inbox', onDelete = v
 }
 
 describe('EmailDetailHeader – Wiederherstellen', () => {
-    it('holt im Papierkorb über „Wiederherstellen“ in den Ursprungsordner zurück', async () => {
+    it('zeigt im Papierkorb einen sichtbaren Knopf „Wiederherstellen“, der in den Ursprungsordner zurückholt', async () => {
         const user = userEvent.setup();
         const onRestore = vi.fn();
         const onMove = vi.fn();
         renderKopf(basis, 'trash', vi.fn(), onRestore, onMove);
-        await user.click(screen.getByRole('button', { name: 'Weitere E-Mail-Aktionen' }));
-        await user.click(await screen.findByRole('menuitem', { name: 'Wiederherstellen' }));
+        await user.click(screen.getByRole('button', { name: 'Wiederherstellen' }));
         expect(onRestore).toHaveBeenCalledTimes(1);
         expect(onMove).not.toHaveBeenCalled();
+    });
+
+    it('zeigt außerhalb des Papierkorbs kein „Wiederherstellen“', () => {
+        renderKopf(basis, 'inbox');
+        expect(screen.queryByRole('button', { name: 'Wiederherstellen' })).toBeNull();
     });
 });
 
@@ -48,12 +52,35 @@ describe('EmailDetailHeader – Löschen mit einem Klick', () => {
         expect(onDelete).toHaveBeenCalledTimes(1);
     });
 
-    it('löscht im Papierkorb endgültig und behält den Menüeintrag', async () => {
+    it('bietet im Papierkorb kein Löschen an, weder als Knopf noch im Menü', async () => {
         const user = userEvent.setup();
         renderKopf(basis, 'trash');
-        expect(screen.getByRole('button', { name: 'Endgültig löschen (Entf)' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Endgültig|Papierkorb/ })).toBeNull();
         await user.click(screen.getByRole('button', { name: 'Weitere E-Mail-Aktionen' }));
-        expect(await screen.findByRole('menuitem', { name: 'Endgültig löschen' })).toBeInTheDocument();
+        await screen.findByRole('menuitem', { name: 'Weiterleiten' });
+        expect(screen.queryByRole('menuitem', { name: /Endgültig|Papierkorb|Wiederherstellen/ })).toBeNull();
+    });
+});
+
+describe('EmailDetailHeader – Als Spam markieren', () => {
+    it('bietet „Als Spam markieren“ bei einer nicht zugeordneten Mail an', async () => {
+        const user = userEvent.setup();
+        renderKopf(basis, 'inbox');
+        await user.click(screen.getByRole('button', { name: 'Weitere E-Mail-Aktionen' }));
+        expect(await screen.findByRole('menuitem', { name: 'Als Spam markieren' })).toBeInTheDocument();
+    });
+
+    it.each([
+        ['PROJEKT', { projektId: 41, projektName: 'Garagentor Mustermann' }],
+        ['ANFRAGE', { anfrageId: 12, anfrageName: 'Garagentor Mustermann' }],
+        ['LIEFERANT', { lieferantId: 5, lieferantName: 'Stahlhandel Muster' }],
+        ['STEUERBERATER', {}],
+    ] as const)('blendet „Als Spam markieren“ bei Zuordnung %s aus', async (zuordnungTyp, felder) => {
+        const user = userEvent.setup();
+        renderKopf({ ...basis, zuordnungTyp, ...felder }, 'inbox');
+        await user.click(screen.getByRole('button', { name: 'Weitere E-Mail-Aktionen' }));
+        await screen.findByRole('menuitem', { name: 'Weiterleiten' });
+        expect(screen.queryByRole('menuitem', { name: 'Als Spam markieren' })).toBeNull();
     });
 });
 

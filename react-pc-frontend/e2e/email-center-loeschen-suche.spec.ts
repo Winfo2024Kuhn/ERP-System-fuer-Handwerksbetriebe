@@ -4,8 +4,8 @@ import { designPruefung } from './hilfen/design';
 
 /**
  * E-Mail-Center: Löschen mit einem Klick (Knopf, Zeilenknopf, Entf) samt „Rückgängig“,
- * endgültiges Löschen im Papierkorb mit Rückfrage, serverseitige Suche mit Ordner-Schildern
- * und Nachladen. /api komplett gestubbt, nur Dummy-Daten.
+ * Papierkorb ohne endgültiges Löschen (nur „Wiederherstellen“), serverseitige Suche mit
+ * Ordner-Schildern und Nachladen. /api komplett gestubbt, nur Dummy-Daten.
  */
 const basis = { type: 'EMAIL', direction: 'IN', recipient: 'info@musterbetrieb.example', attachments: [], zuordnungTyp: 'KEINE', isRead: true };
 const mail = (id: number, subject: string, folder = 'inbox', sentAt = '2026-10-12T09:00:00') => ({
@@ -19,16 +19,17 @@ const POSTEINGANG = [
     mail(902, 'Anfrage Zaun', 'inbox', '2026-10-12T08:30:00'),
     mail(903, 'Lieferschein 4711', 'inbox', '2026-10-11T14:00:00'),
 ];
+const SPAM = [mail(960, 'Gewinnspiel Werkzeugkoffer', 'spam', '2026-10-12T07:00:00')];
 const PAPIERKORB = [mail(950, 'Angebot Geländer', 'trash', '2026-10-10T09:00:00'), mail(951, 'Rechnung Zaun', 'trash', '2026-10-11T09:00:00')];
 
 const json = (route: Route, body: unknown, status = 200) =>
     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-interface Mitschrift { papierkorb: number[][]; zurueck: number[][]; endgueltig: number[]; suche: URLSearchParams[] }
+interface Mitschrift { papierkorb: number[][]; zurueck: number[][]; suche: URLSearchParams[]; geloescht: string[]; gesperrt: number[] }
 
 /** Stubbt /api; der Papierkorb-Zustand lebt im Stub, damit „Rückgängig“ die Mail wirklich zurückbringt. */
 async function vorbereiten(page: Page, suchTreffer?: (p: URLSearchParams) => unknown): Promise<Mitschrift> {
-    const mit: Mitschrift = { papierkorb: [], zurueck: [], endgueltig: [], suche: [] };
+    const mit: Mitschrift = { papierkorb: [], zurueck: [], suche: [], geloescht: [], gesperrt: [] };
     const imPapierkorb = new Set<number>();
     await page.route('**/api/**', async route => {
         const anfrage = route.request();
@@ -37,15 +38,18 @@ async function vorbereiten(page: Page, suchTreffer?: (p: URLSearchParams) => unk
         const ids = () => (anfrage.postDataJSON() as { ids: number[] }).ids;
         if (pfad === '/api/emails/papierkorb') { mit.papierkorb.push(ids()); ids().forEach(id => imPapierkorb.add(id)); return json(route, { verschoben: ids().length }); }
         if (pfad === '/api/emails/papierkorb/zurueckholen') { mit.zurueck.push(ids()); ids().forEach(id => imPapierkorb.delete(id)); return json(route, { zurueckgeholt: ids().length }); }
-        const endgueltig = /\/api\/emails\/(\d+)\/permanent$/.exec(pfad);
-        if (endgueltig && anfrage.method() === 'DELETE') { mit.endgueltig.push(Number(endgueltig[1])); return json(route, {}); }
+        // Endgültiges Löschen gibt es nicht mehr: jeder DELETE wird mitgeschrieben, damit der Test ihn bemerkt.
+        if (anfrage.method() === 'DELETE') { mit.geloescht.push(pfad); return json(route, {}, 404); }
         if (pfad === '/api/emails/suche') { mit.suche.push(url.searchParams); return json(route, suchTreffer?.(url.searchParams) ?? { eintraege: [], hatMehr: false }); }
         if (pfad === '/api/emails/stats') return json(route, { inboxCount: 0, inboxTotal: POSTEINGANG.length - imPapierkorb.size, trashTotal: 1 });
         if (pfad === '/api/emails/drafts/count') return json(route, { count: 0 });
         if (pfad.endsWith('/absender-postfaecher')) return json(route, [{ id: 1, emailAdresse: 'info@musterbetrieb.example', anzeigename: null, eigenes: false, hauptpostfach: true }]);
         if (pfad === '/api/emails/inbox') return json(route, POSTEINGANG.filter(m => !imPapierkorb.has(m.id)));
-        if (pfad === '/api/emails/trash') return json(route, PAPIERKORB.filter(m => !mit.endgueltig.includes(m.id) && !mit.zurueck.flat().includes(m.id)));
-        const alle = [...POSTEINGANG, ...PAPIERKORB];
+        const sperren = /\/api\/emails\/(\d+)\/block-sender$/.exec(pfad);
+        if (sperren) { mit.gesperrt.push(Number(sperren[1])); return route.fulfill({ status: 200, body: 'Absender gesperrt' }); }
+        if (pfad === '/api/emails/spam') return json(route, SPAM);
+        if (pfad === '/api/emails/trash') return json(route, PAPIERKORB.filter(m => !mit.zurueck.flat().includes(m.id)));
+        const alle = [...POSTEINGANG, ...PAPIERKORB, ...SPAM];
         const thread = /\/api\/emails\/(\d+)\/thread$/.exec(pfad);
         if (thread) { const m = alle.find(x => x.id === Number(thread[1])); return json(route, { rootEmailId: m?.id, focusedEmailId: m?.id, emails: [m] }); }
         const detail = /\/api\/emails\/(\d+)$/.exec(pfad);
@@ -57,7 +61,7 @@ async function vorbereiten(page: Page, suchTreffer?: (p: URLSearchParams) => unk
 
 const zeile = (page: Page, betreff: string) => page.getByTestId('email-listenzeile').filter({ hasText: betreff });
 
-test('Löschen mit einem Klick: Papierkorb, Rückgängig, Entf-Taste und endgültig im Papierkorb', async ({ page }, info) => {
+test('Löschen mit einem Klick: Papierkorb, Rückgängig und Entf-Taste', async ({ page }, info) => {
     const mit = await vorbereiten(page);
     await page.goto('/emails/inbox');
     await zeile(page, 'Anfrage Carport').click();
@@ -101,27 +105,67 @@ test('Löschen mit einem Klick: Papierkorb, Rückgängig, Entf-Taste und endgül
     await page.keyboard.press('Delete');
     await expect.poll(() => mit.papierkorb).toEqual([[901], [902]]);
     await expect(kopf.getByRole('heading', { name: 'Lieferschein 4711' })).toBeVisible();
+});
 
-    // Im Papierkorb: „Wiederherstellen“ holt in den Ursprungsordner zurück (nicht „Verschieben in den Posteingang“).
-    await page.getByRole('button', { name: 'Papierkorb', exact: true }).click();
+test('Papierkorb: nichts wird endgültig gelöscht, „Wiederherstellen“ holt zurück', async ({ page }, info) => {
+    const mit = await vorbereiten(page);
+    await page.goto('/emails/trash');
+
+    // Hinweis über der Liste, Info daneben per Klick.
+    await expect(page.getByText('Gelöschte E-Mails bleiben hier liegen. Das Programm löscht keine E-Mail endgültig.')).toBeVisible();
+    await page.getByRole('button', { name: 'Mehr zu: Papierkorb' }).click();
+    const infoFenster = page.getByRole('dialog', { name: 'Papierkorb' });
+    await expect(infoFenster).toContainText('Mit „Wiederherstellen“ liegt die E-Mail wieder in ihrem alten Ordner.');
+    await designPruefung(page, info, 'email-papierkorb-info', { primaerAktion: page.getByRole('button', { name: 'Mehr zu: Papierkorb' }) });
+    await page.keyboard.press('Escape');
+    await expect(infoFenster).toHaveCount(0);
+
+    // Geöffnete Mail: sichtbarer Knopf „Wiederherstellen“, nirgends ein Lösch-Knopf, Entf tut nichts.
     await zeile(page, 'Rechnung Zaun').click();
+    const kopf = page.getByTestId('email-detail-header');
     await expect(kopf.getByRole('heading', { name: 'Rechnung Zaun' })).toBeVisible();
+    const wiederherstellen = kopf.getByRole('button', { name: 'Wiederherstellen' });
+    await expect(page.getByRole('button', { name: /Endgültig|In den Papierkorb/ })).toHaveCount(0);
     await kopf.getByRole('button', { name: 'Weitere E-Mail-Aktionen' }).click();
-    await page.getByRole('menuitem', { name: 'Wiederherstellen' }).click();
-    await expect.poll(() => mit.zurueck).toEqual([[901], [951]]);
-    await expect(zeile(page, 'Rechnung Zaun')).toHaveCount(0);
-    await expect(page.getByText('E-Mail ist wieder da.').first()).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Weiterleiten' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: /Endgültig|Papierkorb/ })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Delete');
+    await designPruefung(page, info, 'email-papierkorb-geoeffnet', { primaerAktion: wiederherstellen });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(mit.papierkorb).toEqual([]);
 
-    // Endgültig, mit Rückfrage und Betreff.
-    await zeile(page, 'Angebot Geländer').click();
-    await kopf.getByRole('button', { name: 'Endgültig löschen (Entf)' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Endgültig löschen?' });
-    await expect(dialog).toContainText('„Angebot Geländer“ wird endgültig gelöscht und auch vom Mailserver entfernt.');
-    await designPruefung(page, info, 'email-endgueltig-loeschen', { primaerAktion: dialog.getByRole('button', { name: 'Endgültig löschen' }) });
-    await dialog.getByRole('button', { name: 'Endgültig löschen' }).click();
-    await expect.poll(() => mit.endgueltig).toEqual([950]);
-    await expect(page.getByText('E-Mail endgültig gelöscht.')).toBeVisible();
-    await expect(page.getByText('Keine E-Mails', { exact: true })).toBeVisible();
+    await wiederherstellen.click();
+    await expect.poll(() => mit.zurueck).toEqual([[951]]);
+    await expect(page.getByText('E-Mail ist wieder da.')).toBeVisible();
+    await expect(zeile(page, 'Rechnung Zaun')).toHaveCount(0);
+    await expect(zeile(page, 'Angebot Geländer')).toBeVisible();
+    expect(mit.geloescht).toEqual([]);
+});
+
+test('Spam: Hinweis „nichts wird gelöscht“ und Absender sperren ohne Löschen', async ({ page }, info) => {
+    const mit = await vorbereiten(page);
+    await page.goto('/emails/spam');
+    await expect(page.getByText('Hier landet, was als Spam erkannt oder von dir so markiert wurde. Es wird nichts gelöscht.')).toBeVisible();
+    await page.getByRole('button', { name: 'Mehr zu: Spam' }).click();
+    await expect(page.getByRole('dialog', { name: 'Spam' })).toContainText('eine Sperre des Absenders wird aufgehoben');
+    await designPruefung(page, info, 'email-spam-info', { primaerAktion: page.getByRole('button', { name: 'Mehr zu: Spam' }) });
+    await page.keyboard.press('Escape');
+
+    await zeile(page, 'Gewinnspiel Werkzeugkoffer').click();
+    const kopf = page.getByTestId('email-detail-header');
+    await expect(kopf.getByRole('heading', { name: 'Gewinnspiel Werkzeugkoffer' })).toBeVisible();
+    await kopf.getByRole('button', { name: 'Weitere E-Mail-Aktionen' }).click();
+    await page.getByRole('menuitem', { name: 'Absender sperren' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Absender sperren?' });
+    await expect(dialog).toContainText('Alle E-Mails von „max.mustermann@example.com“ landen ab jetzt im Spam-Ordner, auch die bereits vorhandenen. Es wird nichts gelöscht.');
+    const knopf = dialog.getByRole('button', { name: 'Absender sperren' });
+    await designPruefung(page, info, 'email-absender-sperren', { primaerAktion: knopf });
+    await knopf.click();
+    await expect(page.getByText('Absender gesperrt. Seine E-Mails liegen jetzt im Spam-Ordner.')).toBeVisible();
+    expect(mit.gesperrt).toEqual([960]);
+    await expect(zeile(page, 'Gewinnspiel Werkzeugkoffer')).toBeVisible();
+    expect(mit.geloescht).toEqual([]);
 });
 
 const ORDNER = ['inbox', 'sent', 'trash', 'spam', 'newsletter', 'projects', 'offers', 'suppliers'];

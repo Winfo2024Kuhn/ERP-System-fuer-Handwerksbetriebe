@@ -140,7 +140,7 @@ class ServerSpamAbgleichIntegrationTest {
         // „Kein Spam“ im ERP → zurück in den Posteingang.
         new TransactionTemplate(transactionManager).executeWithoutResult(s -> {
             Email frisch = emailRepository.findById(mail.getId()).orElseThrow();
-            frisch.setSpam(false);
+            org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe.spam(frisch, false);
             emailRepository.save(frisch);
         });
         assertThat(service.gleichePostfachAb(zugang())).isEqualTo(1);
@@ -231,7 +231,7 @@ class ServerSpamAbgleichIntegrationTest {
         info = postfachRepository.save(info);
         new TransactionTemplate(transactionManager).executeWithoutResult(s -> {
             Email frisch = emailRepository.findById(mail.getId()).orElseThrow();
-            frisch.setSpam(false);
+            org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe.spam(frisch, false);
             emailRepository.save(frisch);
         });
 
@@ -289,7 +289,7 @@ class ServerSpamAbgleichIntegrationTest {
             e.setDirection(EmailDirection.IN);
             e.setFromAddress("kunde@example.org");
             e.setSubject(betreff);
-            e.setSpam(spam);
+            org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe.spam(e, spam);
             e.ordnePostfachZu(postfachRepository.getReferenceById(info.getId()), "INBOX", uid);
             return emailRepository.save(e);
         });

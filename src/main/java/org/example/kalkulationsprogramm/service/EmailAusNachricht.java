@@ -1,12 +1,10 @@
 package org.example.kalkulationsprogramm.service;
 
 import java.time.ZoneId;
-import java.util.Locale;
 
 import org.example.email.EmailService;
 import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
-import org.example.kalkulationsprogramm.repository.EmailBlacklistRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.springframework.stereotype.Component;
 
@@ -20,10 +18,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Baut aus einer abgerufenen Nachricht die neue {@link Email}: Absender (gesperrte Absender werden
- * verworfen), Empfänger, Antwort-an, Prüfergebnisse (SPF/DKIM/DMARC), Betreff, Datum und – über
- * die Abmelde-Kopfzeile – die Newsletter-Markierung. Speichert nichts; läuft in der
- * Import-Transaktion von {@link EmailImportService}.
+ * Baut aus einer abgerufenen Nachricht die neue {@link Email}: Absender, Empfänger, Antwort-an,
+ * Prüfergebnisse (SPF/DKIM/DMARC), Betreff, Datum, und erkennt die Abmelde-Kopfzeile (Newsletter-
+ * Merkmal für die Einordnung). Mails gesperrter Absender werden importiert und landen über die
+ * Sperre im Spam ({@code EinordnungService}). Speichert nichts; läuft in der Import-Transaktion von
+ * {@link EmailImportService}.
  */
 @Slf4j
 @Component
@@ -32,12 +31,10 @@ public class EmailAusNachricht {
 
     private static final int AUTH_RESULTS_MAX = 2000;
 
-    private final EmailBlacklistRepository emailBlacklistRepository;
     private final LieferantenRepository lieferantenRepository;
 
     /**
-     * Neue, noch nicht gespeicherte Mail aus der Nachricht; {@code null}, wenn der Absender gesperrt
-     * ist (dann wird die Mail verworfen).
+     * Neue, noch nicht gespeicherte Mail aus der Nachricht.
      *
      * @param fallbackId {@code true}, wenn die Message-ID aus UID und Ordner gebildet wurde
      */
@@ -85,19 +82,6 @@ public class EmailAusNachricht {
             }
         }
 
-        // Blacklist-Check: Gesperrte Absender werden bereits beim Import komplett
-        // verworfen — keine DB-Zeile, keine Spam-Klassifikation, kein ML-Training.
-        // Damit pollutet der Absender weder Posteingang noch Bayes-Modell.
-        // Hinweis: Mail bleibt auf dem IMAP-Server liegen (Folder ist READ_ONLY);
-        // der Scheduler-Tick wiederholt den Check pro Mail. Daher debug-Level,
-        // damit kein Log-Müll entsteht. Subject wird bewusst weggelassen (DSGVO).
-        if (direction == EmailDirection.IN && email.getFromAddress() != null
-                && emailBlacklistRepository.existsByEmailAddress(email.getFromAddress().toLowerCase(Locale.ROOT))) {
-            log.debug("[EmailImport] Absender ist gesperrt – Mail UID {} wird verworfen (kein DB-Eintrag)",
-                    email.getImapUid());
-            return null;
-        }
-
         // Empfänger
         email.setRecipient(EmailNachrichtLeser.extractAddresses(msg.getRecipients(Message.RecipientType.TO)));
         email.setCc(EmailNachrichtLeser.extractAddresses(msg.getRecipients(Message.RecipientType.CC)));
@@ -142,16 +126,16 @@ public class EmailAusNachricht {
     }
 
     /**
-     * Newsletter Detection (via Header).
-     * WICHTIG: Nur als Newsletter markieren wenn der Absender NICHT zu einem
-     * bekannten Lieferanten gehört! Viele Lieferanten nutzen Newsletter-Tools
-     * (Mailchimp etc.) die automatisch List-Unsubscribe Header setzen,
-     * auch für Rechnungen und Geschäftskorrespondenz.
+     * Newsletter-Merkmal aus der Kopfzeile {@code List-Unsubscribe} – nur, wenn der Absender NICHT zu
+     * einem bekannten Lieferanten gehört: Viele Lieferanten nutzen Newsletter-Tools (Mailchimp etc.),
+     * die die Kopfzeile automatisch setzen, auch für Rechnungen und Geschäftskorrespondenz.
+     *
+     * @return {@code true}, wenn die Einordnung die Abmelde-Kopfzeile berücksichtigen soll
      */
-    void markiereNewsletter(Message msg, Email email) throws MessagingException {
+    boolean hatAbmeldeKopf(Message msg, Email email) throws MessagingException {
         String[] listUnsubscribe = msg.getHeader("List-Unsubscribe");
         if (listUnsubscribe == null || listUnsubscribe.length == 0) {
-            return;
+            return false;
         }
         boolean isLieferantDomain = false;
         if (email.getFromAddress() != null && email.getFromAddress().contains("@")) {
@@ -159,11 +143,10 @@ public class EmailAusNachricht {
                     .substring(email.getFromAddress().lastIndexOf('@') + 1).toLowerCase();
             isLieferantDomain = lieferantenRepository.existsByEmailDomain(domain);
         }
-        if (!isLieferantDomain) {
-            email.setNewsletter(true);
-        } else {
+        if (isLieferantDomain) {
             log.info("[EmailImport] List-Unsubscribe Header ignoriert für Lieferanten-Mail UID {}",
                     email.getImapUid());
         }
+        return !isLieferantDomain;
     }
 }
