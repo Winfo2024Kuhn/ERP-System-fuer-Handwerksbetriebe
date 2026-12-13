@@ -484,7 +484,9 @@ public class KiDienst {
                 zuordnung.hinweis(),
                 eigeneWahl,
                 funktion.brauchtZustimmung(),
-                !funktion.brauchtZustimmung() || zugestimmtFuerGewaehlten(funktion, stand));
+                !funktion.brauchtZustimmung() || zugestimmtFuerGewaehlten(funktion, stand),
+                null, // Tagesgrenze und Verbrauch ergänzt KiTagesgrenze
+                null);
     }
 
     /** Gilt die gespeicherte Zustimmung dem Anbieter, der jetzt für die Funktion gewählt ist? */

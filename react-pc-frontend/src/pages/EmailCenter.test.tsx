@@ -569,7 +569,7 @@ describe('EmailCenter', () => {
                 expect(screen.queryByText('Angebot für Treppe')).not.toBeInTheDocument();
             });
 
-            // API should have been called with mark-spam (nicht move-to-folder, damit das Spam-Modell lernt)
+            // Spam geht über mark-spam, nicht über move-to-folder
             expect(fetchMock).toHaveBeenCalledWith('/api/emails/1/mark-spam', {
                 method: 'POST'
             });

@@ -86,7 +86,8 @@ export const GRUPPEN: BenachrichtigungsGruppe[] = [
         accentText: 'text-blue-600',
         accentBg: 'bg-blue-50',
         // Spam und Newsletter klingeln nie (#386); der Server kennt die Kategorien nicht mehr.
-        types: ['EMAILS', 'EMAILS_PROJECTS', 'EMAILS_OFFERS', 'EMAILS_SUPPLIERS'],
+        // „Vielleicht Spam“ (#387) klingelt: Da muss jemand entscheiden. Link: /emails/inbox?verdacht=true.
+        types: ['EMAILS', 'EMAILS_PROJECTS', 'EMAILS_OFFERS', 'EMAILS_SUPPLIERS', 'EMAILS_SPAM_VERDACHT'],
         recentTypes: ['EMAIL'],
     },
     {

@@ -27,7 +27,6 @@ import org.example.kalkulationsprogramm.service.EmailImportService;
 import org.example.kalkulationsprogramm.service.EmailNachlaeufe;
 import org.example.kalkulationsprogramm.service.EmailThreadService;
 import org.example.kalkulationsprogramm.service.InquiryDetectionService;
-import org.example.kalkulationsprogramm.service.SpamBayesService;
 import org.example.kalkulationsprogramm.service.SteuerberaterKontaktService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -82,7 +81,6 @@ class EmailThreadAdminSecurityTest {
     @MockitoBean private AnfrageDokumentRepository anfrageDokumentRepository;
     @MockitoBean private DateiSpeicherService dateiSpeicherService;
     @MockitoBean private ContactService contactService;
-    @MockitoBean private SpamBayesService spamBayesService;
     /** Spam, Newsletter und Papierkorb (30-Tage-Frist) prüft FristOrdnerTest bzw. FristOrdnerAbfragenTest. */
     @MockitoBean private org.example.kalkulationsprogramm.service.mail.liste.FristOrdner fristOrdner;
     @MockitoBean private EmailThreadService emailThreadService;

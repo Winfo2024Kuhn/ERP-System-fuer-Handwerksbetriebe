@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ArrowDownAZ, ArrowUpAZ, Globe, Search, X } from 'lucide-react';
 import { InfoAbschnitt, InfoButton } from '../../components/ui/info-button';
 import { Input } from '../../components/ui/input';
@@ -18,6 +19,8 @@ export interface EmailSuchleisteProps {
     onLeseFilter: (filter: ReadFilter) => void;
     /** Gesendet und Entwürfe haben keinen Lese-Status. */
     zeigeLeseFilter: boolean;
+    /** Weiterer Filter rechts neben dem Lese-Filter (Posteingang: „Vielleicht Spam“). */
+    filterZusatz?: ReactNode;
 }
 
 const UMSCHALTER = 'flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500';
@@ -55,7 +58,7 @@ function Sortierknopf({ sortierung, onSortierung, gesperrt }: { sortierung: 'des
 
 /** Suchfeld, Umschalter „Ordner“/„Alle Ordner“, Sortierung und Lese-Filter über der Mail-Liste. */
 export function EmailSuchleiste({ begriff, onBegriff, modus, onModus, sucheAktiv, sortierung, onSortierung,
-    leseFilter, onLeseFilter, zeigeLeseFilter }: EmailSuchleisteProps) {
+    leseFilter, onLeseFilter, zeigeLeseFilter, filterZusatz }: EmailSuchleisteProps) {
     const alle = modus === 'alle';
     const Icon = alle ? Globe : Search;
     return (
@@ -87,14 +90,17 @@ export function EmailSuchleiste({ begriff, onBegriff, modus, onModus, sucheAktiv
                 <Sortierknopf sortierung={sortierung} onSortierung={onSortierung} gesperrt={sucheAktiv} />
             </div>
             {zeigeLeseFilter && !sucheAktiv && (
-                <div className="flex items-center gap-1 bg-slate-50 rounded-md p-0.5">
-                    {LESE_FILTER.map(opt => (
-                        <button key={opt.id} type="button" aria-pressed={leseFilter === opt.id} onClick={() => onLeseFilter(opt.id)}
-                            className={cn('flex-1 px-2 py-1 rounded text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rose-500',
-                                leseFilter === opt.id ? 'bg-white text-rose-700 shadow-sm ring-1 ring-rose-200' : 'text-slate-500 hover:text-slate-700')}>
-                            {opt.label}
-                        </button>
-                    ))}
+                <div className="flex flex-wrap items-center gap-1">
+                    <div className="flex min-w-[12rem] flex-1 items-center gap-1 bg-slate-50 rounded-md p-0.5">
+                        {LESE_FILTER.map(opt => (
+                            <button key={opt.id} type="button" aria-pressed={leseFilter === opt.id} onClick={() => onLeseFilter(opt.id)}
+                                className={cn('flex-1 px-2 py-1 rounded text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rose-500',
+                                    leseFilter === opt.id ? 'bg-white text-rose-700 shadow-sm ring-1 ring-rose-200' : 'text-slate-500 hover:text-slate-700')}>
+                                {opt.label}
+                            </button>
+                        ))}
+                    </div>
+                    {filterZusatz}
                 </div>
             )}
         </div>

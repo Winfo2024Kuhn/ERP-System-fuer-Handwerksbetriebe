@@ -102,4 +102,24 @@ describe('EmailDetailSpalte', () => {
         expect(await screen.findByRole('button', { name: 'Antwort auf 6' })).toBeInTheDocument();
         await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     });
+    it('zeigt unter dem Kopf den Hinweis „Vielleicht Spam“; die Knöpfe ordnen über den Kopf ein', async () => {
+        const user = userEvent.setup();
+        stubbeVerlauf(() => new Promise<Response>(() => {}));
+        const onEinordnen = vi.fn();
+        const leer = vi.fn();
+        zeige({
+            email: { ...mail, spamVerdacht: true, spamVerdachtGrund: 'Die Prüfung war nicht eindeutig.' },
+            kopf: { onReply: leer, onForward: leer, onAssign: leer, onStar: leer, onDelete: leer, onRestore: leer,
+                onMove: leer, onEinordnen, onBlock: leer },
+        });
+        expect(screen.getByRole('note', { name: 'Vielleicht Spam' })).toHaveTextContent('Die Prüfung war nicht eindeutig.');
+        await user.click(screen.getByRole('button', { name: 'Kein Spam' }));
+        expect(onEinordnen).toHaveBeenCalledWith('verdachtVerwerfen');
+    });
+
+    it.each(['spam', 'trash', 'sent'] as const)('zeigt im Ordner %s keinen Hinweis „Vielleicht Spam“', (ordner) => {
+        stubbeVerlauf(() => new Promise<Response>(() => {}));
+        zeige({ ordner, email: { ...mail, spamVerdacht: true } });
+        expect(screen.queryByRole('note', { name: 'Vielleicht Spam' })).toBeNull();
+    });
 });

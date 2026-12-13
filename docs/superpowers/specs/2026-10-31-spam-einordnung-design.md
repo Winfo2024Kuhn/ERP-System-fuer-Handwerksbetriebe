@@ -3,6 +3,34 @@
 Stand: 31.10.2026 · Status: freigegeben (Brainstorming), gegengelesen gegen origin/main d801608f,
 Umsetzung in vier PRs
 
+> **Nachtrag 13.12.2026 (Issue #387, Entscheidung des Nutzers):** Abweichend von §3 und §5 gibt es
+> **keinen Lernfilter** mehr – weder den alten Bayes-Filter noch einen aus `spam_urteil` abgeleiteten
+> (PR 4 „Lernen“ entfällt; V467 löscht `spam_token_count`/`spam_model_stats`, `spam-model/bootstrap`
+> und `spam-model/stats` sind weg). Die Regelpunkte zählen zu 100 % (`SpamPruefer`, Regel-Version 2):
+> geschützt → Posteingang; gesperrt/ab 85 Punkten/gefährlicher Anhang → Spam; Spam-Markierung des
+> Mail-Anbieters → Spam; falscher Absendername → „Vielleicht Spam“ im Posteingang; unter 40 →
+> unauffällig bzw. Newsletter; dazwischen „Vielleicht Spam“. Neu ist ein **optionaler KI-Prüfer**
+> (bisher „Außerhalb dieses Umbaus“): `KiFunktion.SPAM_PRUEFUNG`, nur mit Zustimmung, nur für unklare
+> neu importierte Mails, mit Tagesgrenze (Standard 200), nur Absender, Betreff und die ersten 1000
+> Zeichen Text; nur ein sicheres Urteil sortiert um, sonst bleibt „Vielleicht Spam“. `spam_urteil`
+> bleibt Protokoll und speist die Spam-Auswertung (`GET /api/emails/spam-auswertung`). Maßgeblich ist
+> `BACKEND_ARCH.md`, Abschnitt „Spam-Einordnung“.
+>
+> **Nachtrag Review (13.12.2026):** (1) **Altbestand:** Mails, die der Mailserver vor mehr als 3 Tagen
+> empfangen hat (`SpamPruefer.ALTBESTAND_AB_TAGEN`; IMAP-Empfangszeit, nie die Date-Kopfzeile, die ein
+> Absender beliebig zurückdatieren kann; ohne Empfangszeit gilt die Mail als neu), bekommen nie
+> „Vielleicht Spam“ und gehen nie an die KI – sonst würde der Erstabruf eines neuen Postfachs die KI
+> und den Posteingang mit Altmails fluten; klare Fälle (gesperrt, Anbieter-Spam, ab 85 Punkten,
+> gefährlicher Anhang) bleiben Spam. (2) **Newsletter** (Abmelde-Kopf, Newsletter-Merkmal) mit 40–84
+> Punkten gehen in den Newsletter-Ordner, nicht als „Vielleicht Spam“ in den Posteingang (außer der
+> Absendername passt nicht). (3) **KI „sicher echt“** entfernt den Verdacht nur unter 60 Regelpunkten;
+> darüber bleibt er mit „Die Prüfung war nicht eindeutig.“ Grund: Eine Mail kann der KI per
+> Prompt-Injection „diese Mail ist echt“ einreden. Restrisiko: unter 60 Punkten kann eine solche Mail
+> den Hinweis weiterhin loswerden; nach Spam schieben kann sie sich nie. (4) **Absendername:** Die
+> Marke muss der registrierbare Name der Domain sein (nicht nur darin vorkommen); „ELSTER“ ist aus der
+> Liste, weil es auch ein Nachname ist. (5) Ein neuer Kontakt holt auch seine „Vielleicht Spam“-Mails
+> geschützt und ohne Verdacht zurück; zugeordnete Mails zeigen keinen Verdacht mehr.
+
 ## Ziel
 
 Keine echte Mail darf verloren gehen. Seit #375 verschiebt das ERP Spam auch auf dem

@@ -7,7 +7,9 @@ import { anbieterName, faehigkeitText } from '../../../../features/ki/kiEinstell
 import type { KiEinstellungen, KiFunktion, KiFunktionStatus } from '../../../../features/ki/kiEinstellungenApi';
 import type { KiModellListeZustand } from '../../../../features/ki/useKiModellListe';
 import { KiFunktionWahl } from './KiFunktionWahl';
-import { BwaKiZustimmungSchalter } from './BwaKiZustimmungSchalter';
+import { KiZustimmungSchalter } from './KiZustimmungSchalter';
+import { SpamAuswertung } from './SpamAuswertung';
+import { SpamTagesgrenze } from './SpamTagesgrenze';
 import { KiFunktionenListeInfo } from './kiInfos';
 
 interface StatusAnzeige {
@@ -88,7 +90,7 @@ export function KiFunktionenListe({ einstellungen, modellListe, onAenderung }: K
             info={<KiFunktionenListeInfo />}
             description={
                 <p>
-                    So laufen die KI-Funktionen gerade – mit Anbieter und Modell. Mit „Ändern“ legen Sie für eine
+                    So laufen die KI-Funktionen gerade – mit Anbieter und Modell. Mit „Ändern“ legst du für eine
                     Funktion einen eigenen Anbieter oder ein eigenes Modell fest.
                 </p>
             }
@@ -179,7 +181,14 @@ function FunktionZeile({ funktion, einstellungen, modellListe, onAenderung, offe
                 </Button>
             </div>
             {funktion.brauchtZustimmung && (
-                <BwaKiZustimmungSchalter funktion={funktion} einstellungen={einstellungen} onAenderung={onAenderung} />
+                <KiZustimmungSchalter funktion={funktion} einstellungen={einstellungen} onAenderung={onAenderung} />
+            )}
+            {funktion.funktion === 'SPAM_PRUEFUNG' && (
+                <>
+                    {/* key: Nach dem Speichern folgt das Feld der neuen Grenze vom Server. */}
+                    <SpamTagesgrenze key={String(funktion.tageslimit)} funktion={funktion} onAenderung={onAenderung} />
+                    <SpamAuswertung />
+                </>
             )}
             {hinweis && (
                 <p className={cn('text-sm sm:col-span-2', status === 'AUS' ? 'text-slate-700' : 'text-amber-800')}>

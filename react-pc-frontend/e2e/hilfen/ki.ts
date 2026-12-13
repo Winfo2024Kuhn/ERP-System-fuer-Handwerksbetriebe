@@ -46,9 +46,9 @@ export function geminiAnbieter(schluesselGesetzt = false): KiAnbieter {
 }
 
 const FUNKTIONEN = [
-    { funktion: 'DOKUMENT_ANALYSE', name: 'Rechnungen, Lieferscheine und Belege auslesen', braucht: ['PDF', 'BILD'], brauchtZustimmung: false, zugestimmt: false },
-    { funktion: 'PROGRAMM_HILFE', name: 'KI-Hilfe in der Menüleiste', braucht: ['WERKZEUGE'], brauchtZustimmung: false, zugestimmt: false },
-    { funktion: 'SPRACHEINGABE', name: 'Spracheingabe in der Handy-App', braucht: ['AUDIO'], brauchtZustimmung: false, zugestimmt: false },
+    { funktion: 'DOKUMENT_ANALYSE', name: 'Rechnungen, Lieferscheine und Belege auslesen', braucht: ['PDF', 'BILD'], brauchtZustimmung: false, zugestimmt: false, tageslimit: null, heuteVerbraucht: null },
+    { funktion: 'PROGRAMM_HILFE', name: 'KI-Hilfe in der Menüleiste', braucht: ['WERKZEUGE'], brauchtZustimmung: false, zugestimmt: false, tageslimit: null, heuteVerbraucht: null },
+    { funktion: 'SPRACHEINGABE', name: 'Spracheingabe in der Handy-App', braucht: ['AUDIO'], brauchtZustimmung: false, zugestimmt: false, tageslimit: null, heuteVerbraucht: null },
 ];
 
 /** Nur erfundene Test-Modelle. */

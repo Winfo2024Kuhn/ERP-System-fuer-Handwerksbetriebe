@@ -83,9 +83,10 @@ Die `SecurityConfig` hat fünf Filterketten, geprüft in dieser Reihenfolge:
 - `/api/verrechnungslohn/**` und `/api/bwa/**` – jede Methode, auch lesend (Lohnkosten je Mitarbeiter, Firmenzahlen; Vertrag in [`stundensatz-rechner-api.md`](stundensatz-rechner-api.md))
 - `POST /api/mahnwesen/lauf`
 - `POST /api/emails/admin/**`
+- `GET /api/emails/spam-auswertung` (Spam-Auswertung über alle Postfächer)
 - Massenläufe ohne Knopf (`ADMIN_MASSENLAEUFE`, jede Methode): `/api/emails/import`,
   `/api/emails/scan-inquiries|scan-assignments|scan-steuerberater`,
-  `/api/emails/backfill-parents`, `/api/emails/spam-model/bootstrap`,
+  `/api/emails/backfill-parents`,
   `/api/lieferant-dokumente/process-assigned-emails`,
   `/api/lieferant-dokumente/process-email/*`,
   `/api/lieferant-dokumente/lieferant/*/process-emails`,
@@ -1059,14 +1060,12 @@ Gemeinsames Postfach. Jeder sieht nur Mails aus Postfächern, die für ihn freig
 | `GET` | `/absender-postfaecher` | Auswahl „Senden von“ (eigenes Postfach zuerst) |
 | `GET` | `/{emailId}/attachments/{attachmentId}` | Anhang herunterladen |
 | `POST` | `/import` | Postfach sofort abrufen *(nur Admin)* |
-| `POST` | `/spam-model/bootstrap` | Spam-Modell aus einer CSV-Datei anlernen *(nur Admin)* |
-| `GET` | `/spam-model/stats` | Stand des Spam-Lernmodells |
 | `GET` | `/unassigned` | Nicht zugeordnete Mails |
 | `GET` | `/inquiries` | Mails, die nach einer Anfrage aussehen |
 | `GET` | `/new/projekt` | Neue Mails zu Projekten |
 | `GET` | `/new/anfrage` | Neue Mails zu Anfragen |
 | `GET` | `/new/lieferant` | Neue Mails von Lieferanten |
-| `GET` | `/inbox` | Ordner Posteingang |
+| `GET` | `/inbox` | Ordner Posteingang (`offset`, `limit`, `nurUngelesen`). `verdacht=true` liefert nur Mails mit „Vielleicht Spam“ (in der Datenbank gefiltert, gleiche Sichtbarkeit); kein Wahrheitswert: 400 |
 | `GET` | `/projects` | Ordner Projekte |
 | `GET` | `/offers` | Ordner Anfragen/Angebote |
 | `GET` | `/suppliers` | Ordner Lieferanten |
@@ -1091,7 +1090,17 @@ Gemeinsames Postfach. Jeder sieht nur Mails aus Postfächern, die für ihn freig
 | `GET` | `/contacts` | Kontakte für die Empfänger-Auswahl (`q`, ab 2 Zeichen): `ContactDto[]` (`id`, `name`, `email`, `type`, `context`), höchstens 30, je Adresse einmal. `type`: `MITARBEITER` (aktive Mitarbeiter mit E-Mail, Treffer in Vorname, Nachname oder E-Mail; `id` `MITARBEITER_<id>`, `context` leer; stehen vorn), `KUNDE`, `LIEFERANT`, `PROJEKT`, `ANFRAGE`, `STEUERBERATER` |
 | `GET` | `/{id}/possible-assignments` | Mögliche Zuordnungen einer Mail |
 
+**„Vielleicht Spam“ in allen Listen und in der Einzelansicht:** `UnifiedEmailDto.spamVerdacht` (`true`, wenn die automatische Prüfung unsicher war; nur im Posteingang und nur, solange die Mail keinem Projekt, keiner Anfrage, keinem Lieferanten oder Steuerberater zugeordnet und keine mögliche Anfrage ist – dieselben Bedingungen wie `verdacht=true`) und `spamVerdachtGrund` (`null` ohne Verdacht, sonst genau einer der Sätze „Der Absendername passt nicht zur Adresse.“, „Die Prüfung war nicht eindeutig.“, „Die KI war sich nicht sicher.“). `POST /{emailId}/mark-spam` und `/mark-not-spam` (EmailEinordnungController) löschen den Verdacht, ebenso das Eintragen des Absenders als Kontakt. Mails, die der Mailserver vor mehr als 3 Tagen empfangen hat (z. B. beim ersten Abruf eines neuen Postfachs), bekommen nie „Vielleicht Spam“.
+
 Zuordnen von Hand (`assign/…`) und eine eigene Antwort schützen die Mail: Sie kommt in den Posteingang, die Automatik und „Absender sperren“ rühren sie nicht mehr an. Ebenso holt ein neuer Kontakt (Kunde, Lieferant, Steuerberater, Ansprechpartner eines Lieferanten) die Mails seiner Adresse, die die Erkennung automatisch als Spam einsortiert hat, geschützt in den Posteingang; Spam von Hand bleibt Spam. „Endgültig löschen“ (`DELETE /{id}/permanent`) und `POST /scan-spam` gibt es nicht mehr; der Papierkorb ist die Endstation.
+
+### SpamAuswertungController
+
+**Basis-URL:** `/api/emails/spam-auswertung` *(nur Admin)*
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `` | Zahlen der letzten `tage` Tage (1–365, Standard 30, heute eingeschlossen): `{tage, istSpamVonHand, keinSpamVonHand, automatischSpam, kiPruefungen, vielleichtSpamOffen}`. Nur Zählungen in der Datenbank über alle Postfächer, keine Mails. `vielleichtSpamOffen` ist der Stand jetzt (ohne Zeitraum), gezählt wie die Liste `GET /api/emails/inbox?verdacht=true` (ohne Sichtbarkeitsfilter). 400 `{message: "Bitte einen Zeitraum zwischen 1 und 365 Tagen wählen."}`, bei keiner Zahl 400. 403 ohne Admin-Recht |
 
 ### EmailFristOrdnerController
 
@@ -1116,7 +1125,7 @@ Knöpfe der Einordnung. Alles läuft über den Einordnungs-Kern (`service/einord
 | Methode | Pfad | Antwort (Text) | Wirkung |
 |---|---|---|---|
 | `POST` | `/{emailId}/mark-spam` | „E-Mail als Spam markiert.“ | Spam, Urteil SPAM von Hand. Zugeordnete Mail (Projekt, Anfrage, Lieferant, Steuerberater): 400 „Diese E-Mail ist zugeordnet und kann nicht als Spam markiert werden.“ |
-| `POST` | `/{emailId}/mark-not-spam` | „E-Mail als kein Spam markiert.“ | Posteingang, Urteil KEIN_SPAM von Hand, hebt eine Sperre des Absenders auf |
+| `POST` | `/{emailId}/mark-not-spam` | „E-Mail als kein Spam markiert.“ | Posteingang, Urteil KEIN_SPAM von Hand, löscht „Vielleicht Spam“, hebt eine Sperre des Absenders auf. Auch für Posteingangs-Mails mit Verdacht; ohne Verdacht unverändert 200 (wiederholbar) |
 | `POST` | `/{emailId}/mark-not-newsletter` | „E-Mail in den Posteingang verschoben.“ | Posteingang, kein Urteil |
 | `POST` | `/{emailId}/confirm-newsletter` | „Newsletter bestätigt.“ | Newsletter, kein Urteil |
 | `POST` | `/{emailId}/block-sender` | „Absender gesperrt, N E-Mails nach Spam verschoben.“ | Sperrliste; sichtbare Mails des Absenders nach Spam, außer geschützte und zugeordnete (Projekt, Anfrage, Lieferant, Steuerberater). Nur eingehende Mails, gesendete bleiben. Löscht nichts. Ohne Absender: 400 „Diese E-Mail hat keinen Absender.“ Gesendete Mail oder eigene Adresse (Postfach-Adresse oder -Login, Versand-/Abruf-Zugang, Absender-Adresse der Einstellungen): 400 „Eigene Adressen können nicht gesperrt werden.“, nichts wird eingetragen |
@@ -1159,7 +1168,7 @@ Rechte: angemeldet; gezählt werden nur Mails, die der Benutzer öffnen darf (wi
 
 **Basis-URL:** `/api/emails/papierkorb`
 
-Löschen mit einem Klick und „Rückgängig“. Beides ändert nur den Papierkorb-Zeitstempel (`deletedAt`); Spam-, Newsletter-, Zuordnungs-, Stern- und Gelesen-Stand bleiben, das Spam-Modell lernt nichts, auf dem Mailserver passiert nichts. Endgültig löschen gibt es nicht: Der Papierkorb ist die Endstation, nichts wird automatisch gelöscht.
+Löschen mit einem Klick und „Rückgängig“. Beides ändert nur den Papierkorb-Zeitstempel (`deletedAt`); Spam-, Newsletter-, Zuordnungs-, Stern- und Gelesen-Stand bleiben, es entsteht kein Spam-Urteil, auf dem Mailserver passiert nichts. Endgültig löschen gibt es nicht: Der Papierkorb ist die Endstation, nichts wird automatisch gelöscht.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
@@ -1680,7 +1689,7 @@ Alle Endpunkte nur für Admins und die Geschäftsführung (Lohndaten; sonst 401 
 | `POST` | `/erledigt` | Einzelne Einträge erledigen (Mails gelten dann als gelesen) |
 | `POST` | `/erledigt/kategorien` | Ganze Kategorien erledigen |
 
-Spam und Newsletter klingeln nie: Es gibt keine Kategorien `EMAILS_SPAM`/`EMAILS_NEWSLETTER` mehr; `POST /erledigt/kategorien` mit einer davon antwortet 400 „Diese Kategorie gibt es nicht.“ Mail-Kategorien sind `EMAILS`, `EMAILS_PROJECTS`, `EMAILS_OFFERS`, `EMAILS_SUPPLIERS`.
+Spam und Newsletter klingeln nie: Es gibt keine Kategorien `EMAILS_SPAM`/`EMAILS_NEWSLETTER` mehr; `POST /erledigt/kategorien` mit einer davon antwortet 400 „Diese Kategorie gibt es nicht.“ Mail-Kategorien sind `EMAILS`, `EMAILS_SPAM_VERDACHT`, `EMAILS_PROJECTS`, `EMAILS_OFFERS`, `EMAILS_SUPPLIERS`. `EMAILS_SPAM_VERDACHT` („Vielleicht Spam“, Icon `ShieldAlert`) zählt ungelesene Posteingangs-Mails mit Verdacht aus den sichtbaren Postfächern; sie zählen dann nicht zusätzlich bei `EMAILS`. Link der Kategorie `/emails/inbox?verdacht=true`, Link der Einträge `/emails/inbox/<id>?verdacht=true`. Erledigen heißt wie bei allen Mail-Kategorien „gelesen“, der Verdacht bleibt.
 
 Einträge der Typen `ZEIT_UEBERSCHNEIDUNG` und `ZEIT_AUTO_BEENDET` verlinken direkt auf den Tag im Zeitkalender
 (`ZeitkalenderLink`): `/zeitbuchungen?mitarbeiterId=7&jahr=2026&monat=11&tag=2026-11-18&anlass=ueberschneidung&markiert=12,31`
@@ -2075,6 +2084,24 @@ Ganzer Pfad `/api/settings/**` nur für Admins.
 | `PUT` | `/datei-ordner` | Datei-Ordner speichern *(nur Admin)* |
 | `POST` | `/datei-ordner/test` | Ordner prüfen (anlegen, Schreibrechte) *(nur Admin)* |
 | `POST` | `/datei-ordner/freigeben` | Gespeicherten Ordner im Netzwerk freigeben *(nur Admin)* |
+
+### KiEinstellungenController
+
+**Basis-URL:** `/api/settings/ki` *(nur Admin)*. Jede Änderung antwortet mit dem kompletten Stand wie `GET`.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `` | Anbieter, Schlüssel-Stand, Modelle und je KI-Funktion (`funktionen[]`): `funktion`, `name`, `braucht`, `status`, `anbieter`, `anbieterName`, `modell`, `hinweis`, `eigeneWahl`, `brauchtZustimmung`, `zugestimmt`, `tageslimit`, `heuteVerbraucht`. `tageslimit`/`heuteVerbraucht` sind nur bei Funktionen mit Tagesgrenze gefüllt (heute `SPAM_PRUEFUNG`, Standard 200), sonst `null` |
+| `PUT` | `` | Standard-Anbieter und Ersatz wählen |
+| `PUT`/`DELETE` | `/anbieter/{typ}/schluessel` | Schlüssel speichern/entfernen |
+| `POST` | `/anbieter/{typ}/test` | Schlüssel testen |
+| `PUT` | `/anbieter/{typ}/modelle` | Modelle je Stufe |
+| `GET` | `/modelle` | Chat-Modelle aller Anbieter mit Schlüssel |
+| `PUT` | `/funktionen/{funktion}` | Anbieter und Modell für eine Funktion |
+| `PUT` | `/funktionen/{funktion}/zustimmung` | Zustimmungspflichtige Funktion (`BWA_AUSLESEN`, `SPAM_PRUEFUNG`) ein-/ausschalten, Body `{zugestimmt}` |
+| `PUT` | `/funktionen/{funktion}/tageslimit` | Tagesgrenze, Body `{"tageslimit": 200}`. 400 `{message: "Bitte eine ganze Zahl zwischen 0 und 5000 eingeben."}` (auch bei Kommazahl, Text, fehlendem Feld); bei Funktionen ohne Tagesgrenze 400 `{message: "Für diese Funktion gibt es keine Tagesgrenze."}`; unbekannte Funktion 400 „Diese KI-Funktion gibt es nicht.“ 0 heißt: die KI wird nie gefragt |
+
+`SPAM_PRUEFUNG` („Unklare E-Mails auf Spam prüfen“): ohne Zustimmung aus. Eingeschaltet bekommt die KI für unklare neu eingegangene Mails nur Absendername und -adresse, Betreff und die ersten 1000 Zeichen Text – höchstens so oft am Tag wie die Tagesgrenze erlaubt.
 
 ### ZeiterfassungEinstellungenController
 

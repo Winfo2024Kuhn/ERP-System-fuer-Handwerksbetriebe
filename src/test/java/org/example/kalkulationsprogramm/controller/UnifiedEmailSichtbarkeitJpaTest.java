@@ -35,7 +35,6 @@ import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.example.kalkulationsprogramm.service.PostfachService;
 import org.example.kalkulationsprogramm.service.PostfachSichtbarkeitService;
 import org.example.kalkulationsprogramm.service.PostfachVersandService;
-import org.example.kalkulationsprogramm.service.SpamBayesService;
 import org.example.kalkulationsprogramm.service.SteuerberaterKontaktService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -94,7 +93,6 @@ class UnifiedEmailSichtbarkeitJpaTest {
     @MockitoBean private InquiryDetectionService inquiryDetectionService;
     @MockitoBean private DateiSpeicherService dateiSpeicherService;
     @MockitoBean private ContactService contactService;
-    @MockitoBean private SpamBayesService spamBayesService;
     @MockitoBean private FrontendUserProfileService frontendUserProfileService;
     @MockitoBean private PostfachService postfachService;
     @MockitoBean private PostfachVersandService postfachVersandService;
@@ -168,10 +166,29 @@ class UnifiedEmailSichtbarkeitJpaTest {
         mail("Sichtbar 3");
         speichern();
 
-        assertThat(betreffe(controller.getInboxEmails(0, 2, false, ERIKA))).containsExactly("Sichtbar 1", "Sichtbar 2");
-        assertThat(betreffe(controller.getInboxEmails(2, 2, false, ERIKA))).containsExactly("Sichtbar 3");
-        assertThat(betreffe(controller.getInboxEmails(0, 100, false, ADMIN))).hasSize(6);
-        assertThat(betreffe(controller.getInboxEmails(1, 2, false, ADMIN))).containsExactly("Fremd 1", "Fremd 2");
+        assertThat(betreffe(controller.getInboxEmails(0, 2, false, false, ERIKA))).containsExactly("Sichtbar 1", "Sichtbar 2");
+        assertThat(betreffe(controller.getInboxEmails(2, 2, false, false, ERIKA))).containsExactly("Sichtbar 3");
+        assertThat(betreffe(controller.getInboxEmails(0, 100, false, false, ADMIN))).hasSize(6);
+        assertThat(betreffe(controller.getInboxEmails(1, 2, false, false, ADMIN))).containsExactly("Fremd 1", "Fremd 2");
+    }
+
+    @Test
+    void vielleichtSpamNurAusSichtbarenPostfaechern() {
+        org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe.setzeVerdacht(
+                mail("Verdacht sichtbar", info), "VERDACHT_UNKLAR,PUNKTE_55");
+        org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe.setzeVerdacht(
+                mail("Verdacht fremd", max), "VERDACHT_UNKLAR,PUNKTE_55");
+        mail("Normal sichtbar", info);
+        speichern();
+
+        assertThat(betreffe(controller.getInboxEmails(0, 100, false, true, ERIKA)))
+                .containsExactly("Verdacht sichtbar");
+        assertThat(betreffe(controller.getInboxEmails(0, 100, false, true, ADMIN)))
+                .containsExactly("Verdacht sichtbar", "Verdacht fremd");
+        assertThat(controller.getInboxEmails(0, 100, false, true, ERIKA)).allSatisfy(dto -> {
+            assertThat(dto.isSpamVerdacht()).isTrue();
+            assertThat(dto.getSpamVerdachtGrund()).isEqualTo("Die Prüfung war nicht eindeutig.");
+        });
     }
 
     @Test
@@ -192,7 +209,7 @@ class UnifiedEmailSichtbarkeitJpaTest {
         postfachRepository.save(max);
         speichern();
 
-        assertThat(betreffe(controller.getInboxEmails(0, 100, false, ERIKA))).containsExactly("Fremd");
+        assertThat(betreffe(controller.getInboxEmails(0, 100, false, false, ERIKA))).containsExactly("Fremd");
     }
 
     @Test
@@ -208,7 +225,7 @@ class UnifiedEmailSichtbarkeitJpaTest {
         mitarbeiter.getAbteilungen().add(werkstatt);
         erika.setMitarbeiter(mitarbeiter);
 
-        assertThat(betreffe(controller.getInboxEmails(0, 100, false, ERIKA))).containsExactly("Werkstatt-Post");
+        assertThat(betreffe(controller.getInboxEmails(0, 100, false, false, ERIKA))).containsExactly("Werkstatt-Post");
     }
 
     @Test
@@ -217,7 +234,7 @@ class UnifiedEmailSichtbarkeitJpaTest {
         speichern();
         erika.setEmailAbsender(max);
 
-        assertThat(betreffe(controller.getInboxEmails(0, 100, false, ERIKA))).containsExactly("Meine Post");
+        assertThat(betreffe(controller.getInboxEmails(0, 100, false, false, ERIKA))).containsExactly("Meine Post");
     }
 
     @Test
@@ -226,7 +243,7 @@ class UnifiedEmailSichtbarkeitJpaTest {
         mail("Fremd", max);
         speichern();
 
-        assertThat(betreffe(controller.getInboxEmails(0, 100, false, null))).containsExactly("Info-Post");
+        assertThat(betreffe(controller.getInboxEmails(0, 100, false, false, null))).containsExactly("Info-Post");
     }
 
     /** Fremde Projekt-Mail: öffnen darf Erika sie (Projekt-Reiter), bearbeiten im E-Mail-Center nicht. */
@@ -266,8 +283,8 @@ class UnifiedEmailSichtbarkeitJpaTest {
         controller.markAsRead(carport.getId(), ADMIN);
         assertThat(controller.getStats(ADMIN).getInboxCount()).isEqualTo(1);
         assertThat(controller.getStats(ERIKA).getInboxCount()).isEqualTo(2);
-        assertThat(betreffe(controller.getInboxEmails(0, 100, true, ADMIN))).containsExactly("Anfrage Zaun");
-        assertThat(betreffe(controller.getInboxEmails(0, 100, true, ERIKA)))
+        assertThat(betreffe(controller.getInboxEmails(0, 100, true, false, ADMIN))).containsExactly("Anfrage Zaun");
+        assertThat(betreffe(controller.getInboxEmails(0, 100, true, false, ERIKA)))
                 .containsExactly("Anfrage Carport", "Anfrage Zaun");
         assertThat(controller.getEmailById(carport.getId(), ADMIN).getBody().isRead()).isTrue();
         assertThat(controller.getEmailById(carport.getId(), ERIKA).getBody().isRead()).isFalse();

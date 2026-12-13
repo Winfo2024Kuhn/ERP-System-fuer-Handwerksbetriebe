@@ -155,7 +155,7 @@ export function KiSettingsSection({ onSaved }: { onSaved?: () => void }) {
                         auf offensichtliche Spaß-Eingaben (z.B. „Test 123", Beleidigungen, kaputte
                         E-Mail-Adressen). Die Anfrage wird trotzdem immer gespeichert, und der Kunde
                         bekommt seine Eingangsbestätigung – geprüft wird erst danach. Spaß-Anfragen
-                        löschen Sie von Hand unter „Anfragen“. Dafür braucht es keinen
+                        löschst du von Hand unter „Anfragen“. Dafür braucht es keinen
                         KI-Schlüssel: Das Modell läuft standardmäßig auf dem eigenen Server, die
                         Anfragen verlassen den Betrieb dabei nicht. Ist es nicht eingerichtet oder
                         gerade nicht erreichbar, entfällt nur die Prüfung.
@@ -390,7 +390,7 @@ function KiAnbieterAbschnitt({ einstellungen, onAenderung, modellListe }: KiAnbi
             description={
                 <p>
                     <span className="font-medium text-slate-700">Freiwillig.</span>{' '}
-                    Wählen Sie, über welchen Anbieter die KI-Funktionen laufen, und hinterlegen Sie dort einen
+                    Wähle, über welchen Anbieter die KI-Funktionen laufen, und hinterlege dort einen
                     Schlüssel. Der Wechsel gilt sofort, ohne Neustart.
                 </p>
             }
@@ -454,7 +454,7 @@ function WahlHinweis({ einstellungen }: { einstellungen: KiEinstellungen }) {
             {gewaehlter ? (
                 <span>
                     Für {gewaehlter.name} ist noch kein Schlüssel hinterlegt. Bis dahin laufen die KI-Funktionen nicht
-                    über {gewaehlter.name} – was stattdessen gilt, steht in „Welche Funktion nutzt was?“. Tragen Sie den
+                    über {gewaehlter.name} – was stattdessen gilt, steht in „Welche Funktion nutzt was?“. Trag den
                     Schlüssel in der Karte von {gewaehlter.name} ein.
                 </span>
             ) : (

@@ -554,13 +554,30 @@ class KiDienstTest {
         assertThat(zuordnung.status()).isEqualTo(KiZuordnung.Status.AUS);
         assertThat(zuordnung.anbieter()).isNull();
         assertThat(zuordnung.hinweis()).isEqualTo("Ausgeschaltet. Die BWA enthält Firmenzahlen. "
-                + "Sie geht nur an eine KI, wenn Sie das hier einschalten.");
+                + "Sie geht nur an eine KI, wenn du das hier einschaltest.");
         assertThat(dienst.verfuegbar(KiFunktion.BWA_AUSLESEN)).isFalse();
         assertThat(dienst.verfuegbarkeit().funktionen()).doesNotContain(KiFunktion.BWA_AUSLESEN);
         assertThatThrownBy(() -> dienst.sende(KiFunktion.BWA_AUSLESEN, anfrage()))
                 .isInstanceOf(KiNichtVerfuegbar.class);
         assertThat(gemini.aufrufe).isEmpty();
         assertThat(mistral.aufrufe).isEmpty();
+    }
+
+    @Test
+    void spamPruefungIstOhneZustimmungAusUndSchnell() {
+        beideEingerichtet();
+
+        KiZuordnung zuordnung = dienst.zuordnung(KiFunktion.SPAM_PRUEFUNG);
+
+        assertThat(KiFunktion.SPAM_PRUEFUNG.brauchtZustimmung()).isTrue();
+        assertThat(KiFunktion.SPAM_PRUEFUNG.stufe()).isEqualTo(KiModellStufe.SCHNELL);
+        assertThat(KiFunktion.SPAM_PRUEFUNG.braucht()).containsExactly(KiFaehigkeit.TEXT);
+        assertThat(KiFunktion.SPAM_PRUEFUNG.bezeichnung()).isEqualTo("Unklare E-Mails auf Spam prüfen");
+        assertThat(zuordnung.status()).isEqualTo(KiZuordnung.Status.AUS);
+        assertThat(zuordnung.hinweis()).isEqualTo("Ausgeschaltet. Unklare E-Mails bleiben mit dem Hinweis "
+                + "„Vielleicht Spam“ im Posteingang. Erst wenn du das hier einschaltest, gehen Absender, Betreff "
+                + "und Textanfang solcher E-Mails an die KI.");
+        assertThat(dienst.verfuegbar(KiFunktion.SPAM_PRUEFUNG)).isFalse();
     }
 
     @Test

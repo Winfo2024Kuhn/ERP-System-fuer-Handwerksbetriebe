@@ -64,12 +64,26 @@ public class Einordnung {
         return quelle == EinordnungQuelle.HAND || quelle == EinordnungQuelle.SCHUTZ;
     }
 
+    /** „Vielleicht Spam“? */
+    public boolean hatVerdacht() {
+        return verdacht != null;
+    }
+
     /**
-     * Neue Einordnung. Der Verdacht wird geleert, {@code eingeordnetAm} nur bei einem Wechsel der
-     * Kategorie neu gesetzt.
+     * Neue Einordnung ohne Verdacht. {@code eingeordnetAm} wird nur bei einem Wechsel der Kategorie neu
+     * gesetzt.
      */
     void setze(EinordnungKategorie neueKategorie, EinordnungQuelle neueQuelle, String neueBelege,
             Integer neueRegelVersion, LocalDateTime jetzt) {
+        setze(neueKategorie, neueQuelle, neueBelege, neueRegelVersion, jetzt, null);
+    }
+
+    /**
+     * Neue Einordnung mit Verdacht ({@code null} = keiner). Jede neue Einordnung ersetzt einen alten
+     * Verdacht – eine Entscheidung von Hand löscht ihn so immer.
+     */
+    void setze(EinordnungKategorie neueKategorie, EinordnungQuelle neueQuelle, String neueBelege,
+            Integer neueRegelVersion, LocalDateTime jetzt, EinordnungVerdacht neuerVerdacht) {
         if (neueKategorie != kategorie || eingeordnetAm == null) {
             eingeordnetAm = jetzt;
         }
@@ -77,6 +91,6 @@ public class Einordnung {
         quelle = neueQuelle;
         belege = neueBelege;
         regelVersion = neueRegelVersion;
-        verdacht = null;
+        verdacht = neuerVerdacht;
     }
 }

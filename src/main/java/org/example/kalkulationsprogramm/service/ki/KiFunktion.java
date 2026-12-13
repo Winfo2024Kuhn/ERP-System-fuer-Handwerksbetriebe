@@ -46,7 +46,18 @@ public enum KiFunktion {
      */
     BWA_AUSLESEN("Steuerberater-Auswertungen (BWA) auslesen",
             KiModellStufe.STANDARD, EnumSet.of(KiFaehigkeit.PDF), EnumSet.noneOf(KiFaehigkeit.class),
-            "Ausgeschaltet. Die BWA enthält Firmenzahlen. Sie geht nur an eine KI, wenn Sie das hier einschalten.");
+            "Ausgeschaltet. Die BWA enthält Firmenzahlen. Sie geht nur an eine KI, wenn du das hier einschaltest."),
+    /**
+     * Prüft E-Mails, die nach den festen Spam-Regeln unklar sind (Issue #387): nur frisch importierte, nie
+     * Altbestand, höchstens so viele am Tag, wie die Tagesgrenze erlaubt ({@code KiTagesgrenze}). An die
+     * KI gehen nur Absender (Name und Adresse), Betreff und die ersten 1000 Zeichen des Textes – keine
+     * Anhänge, keine Empfänger. Braucht die Zustimmung des Admins: Es sind fremde Mailinhalte.
+     */
+    SPAM_PRUEFUNG("Unklare E-Mails auf Spam prüfen",
+            KiModellStufe.SCHNELL, EnumSet.of(KiFaehigkeit.TEXT), EnumSet.noneOf(KiFaehigkeit.class),
+            "Ausgeschaltet. Unklare E-Mails bleiben mit dem Hinweis „Vielleicht Spam“ im Posteingang. "
+                    + "Erst wenn du das hier einschaltest, gehen Absender, Betreff und Textanfang solcher E-Mails "
+                    + "an die KI.");
 
     private final String bezeichnung;
     private final KiModellStufe stufe;

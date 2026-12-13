@@ -60,6 +60,24 @@ describe('Meldungen der Einordnung', () => {
         }
     });
 
+    it('„Kein Spam“ am Hinweis „Vielleicht Spam“ nimmt nur den Hinweis weg, die Mail bleibt liegen', () => {
+        const regel = EINORDNUNG.verdachtVerwerfen;
+        expect(regel.pfad).toBe('mark-not-spam');
+        expect(regel.label).toBe('Kein Spam');
+        expect(regel.bleibtLiegen).toBe(true);
+        expect(EINORDNUNG.spam.bleibtLiegen).toBeFalsy();
+        expect(regel.erfolg(1)).toBe('Hinweis entfernt. Die E-Mail bleibt im Posteingang.');
+        expect(regel.erfolg(2)).toBe('Hinweis bei 2 E-Mails entfernt.');
+        expect(regel.fehler).toBe('Der Hinweis konnte nicht entfernt werden. Bitte noch einmal versuchen.');
+        expect(regel.teilFehler(1, 3)).toBe('Bei 1 von 3 E-Mails konnte der Hinweis nicht entfernt werden. Bitte noch einmal versuchen.');
+    });
+
+    it('bietet „Kein Spam“ für den Hinweis nie im Menü oder in der Sammelleiste an', () => {
+        for (const ordner of ['inbox', 'newsletter', 'spam', null] as const) {
+            expect(einordnungsKnoepfe(ordner, true)).not.toContain('verdachtVerwerfen');
+        }
+    });
+
     it('meldet Verschieben mit Zielordner', () => {
         expect(verschobenText(1, 'Spam')).toBe('E-Mail nach Spam verschoben.');
         expect(verschobenText(4, 'Posteingang')).toBe('4 E-Mails nach Posteingang verschoben.');

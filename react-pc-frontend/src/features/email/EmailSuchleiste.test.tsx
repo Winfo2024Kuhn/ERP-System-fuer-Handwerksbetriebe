@@ -11,6 +11,16 @@ function zeige(props: Partial<EmailSuchleisteProps> = {}) {
 }
 
 describe('EmailSuchleiste', () => {
+    it('zeigt einen zusätzlichen Filter neben dem Lese-Filter, aber nicht während einer Suche', () => {
+        const { rerender } = zeige({ filterZusatz: <button type="button">Zusatzfilter</button> });
+        const zusatz = screen.getByRole('button', { name: 'Zusatzfilter' });
+        expect(zusatz.parentElement).toContainElement(screen.getByRole('button', { name: 'Ungelesen' }));
+        rerender(<EmailSuchleiste begriff="Treppe" modus="ordner" sucheAktiv sortierung="desc" leseFilter="all" zeigeLeseFilter
+            onBegriff={vi.fn()} onModus={vi.fn()} onSortierung={vi.fn()} onLeseFilter={vi.fn()}
+            filterZusatz={<button type="button">Zusatzfilter</button>} />);
+        expect(screen.queryByRole('button', { name: 'Zusatzfilter' })).toBeNull();
+    });
+
     it('gibt Eingaben weiter und begrenzt sie auf 200 Zeichen', async () => {
         const user = userEvent.setup();
         const { onBegriff } = zeige();

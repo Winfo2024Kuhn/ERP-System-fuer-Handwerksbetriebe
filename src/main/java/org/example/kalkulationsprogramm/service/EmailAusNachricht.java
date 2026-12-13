@@ -1,11 +1,16 @@
 package org.example.kalkulationsprogramm.service;
 
+import java.time.Clock;
 import java.time.ZoneId;
+import java.util.Date;
 
 import org.example.email.EmailService;
 import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
+import org.example.kalkulationsprogramm.service.einordnung.AbsenderAnzeigename;
+import org.example.kalkulationsprogramm.service.einordnung.AnbieterSpamKopfzeilen;
+import org.example.kalkulationsprogramm.service.einordnung.SpamPruefer;
 import org.springframework.stereotype.Component;
 
 import com.sun.mail.imap.IMAPFolder;
@@ -18,9 +23,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Baut aus einer abgerufenen Nachricht die neue {@link Email}: Absender, Empfänger, Antwort-an,
- * Prüfergebnisse (SPF/DKIM/DMARC), Betreff, Datum, und erkennt die Abmelde-Kopfzeile (Newsletter-
- * Merkmal für die Einordnung). Mails gesperrter Absender werden importiert und landen über die
+ * Baut aus einer abgerufenen Nachricht die neue {@link Email}: Absender samt Anzeigename, Empfänger,
+ * Antwort-an, Prüfergebnisse (SPF/DKIM/DMARC), Betreff, Datum, und erkennt Abmelde-Kopfzeile
+ * (Newsletter-Merkmal) und Spam-Kennzeichnung des Anbieters für die Einordnung. Mails gesperrter Absender werden importiert und landen über die
  * Sperre im Spam ({@code EinordnungService}). Speichert nichts; läuft in der Import-Transaktion von
  * {@link EmailImportService}.
  */
@@ -32,6 +37,7 @@ public class EmailAusNachricht {
     private static final int AUTH_RESULTS_MAX = 2000;
 
     private final LieferantenRepository lieferantenRepository;
+    private final Clock clock;
 
     /**
      * Neue, noch nicht gespeicherte Mail aus der Nachricht.
@@ -77,6 +83,8 @@ public class EmailAusNachricht {
         if (fromArr != null && fromArr.length > 0) {
             if (fromArr[0] instanceof InternetAddress ia) {
                 email.setFromAddress(ia.getAddress());
+                // Fremde Eingabe: bereinigt und gekürzt, Grundlage der Prüfung auf gefälschte Namen.
+                email.setFromAnzeigename(AbsenderAnzeigename.bereinige(ia.getPersonal()));
             } else {
                 email.setFromAddress(fromArr[0].toString());
             }
@@ -97,8 +105,10 @@ public class EmailAusNachricht {
         }
 
         email.setSubject(msg.getSubject());
-        if (msg.getSentDate() != null) {
-            email.setSentAt(msg.getSentDate().toInstant()
+        // Ohne Date-Kopf gilt die Empfangszeit des Servers (Sortierung, Altbestand-Regel der Spam-Prüfung).
+        Date datum = msg.getSentDate() != null ? msg.getSentDate() : msg.getReceivedDate();
+        if (datum != null) {
+            email.setSentAt(datum.toInstant()
                     .atZone(ZoneId.systemDefault())
                     .toLocalDateTime());
         }
@@ -123,6 +133,24 @@ public class EmailAusNachricht {
         } catch (MessagingException ignored) {
             // Reply-To ist optional
         }
+    }
+
+    /**
+     * Hat der Mail-Anbieter die Nachricht als Spam gekennzeichnet ({@code X-Spam-Flag},
+     * {@code X-Spam-Status}, {@code X-Spam}, Microsoft-SCL)? Gespeichert wird das nicht, die Einordnung
+     * bekommt es als {@code ImportHinweise.anbieterSpam} und legt den Beleg {@code ANBIETER_SPAM} ab.
+     */
+    /**
+     * Altbestand nach der Empfangszeit des Servers (IMAP-INTERNALDATE, beim Abruf über
+     * {@code FetchProfile.Item.ENVELOPE} schon mitgeladen), nicht nach der Date-Kopfzeile des Absenders.
+     */
+    boolean istAltbestand(Message msg) throws MessagingException {
+        Date empfangen = msg.getReceivedDate();
+        return SpamPruefer.istAltbestand(empfangen == null ? null : empfangen.toInstant(), clock.instant());
+    }
+
+    boolean anbieterMeldetSpam(Message msg) {
+        return AnbieterSpamKopfzeilen.meldetSpam(name -> EmailNachrichtLeser.firstHeader(msg, name));
     }
 
     /**

@@ -81,6 +81,8 @@ export function funktion(teil: Partial<KiFunktion> = {}): KiFunktion {
         eigeneWahl: null,
         brauchtZustimmung: false,
         zugestimmt: false,
+        tageslimit: null,
+        heuteVerbraucht: null,
         ...teil,
     };
 }
@@ -101,8 +103,29 @@ export function bwaFunktion(teil: Partial<KiFunktion> = {}): KiFunktion {
             ? { status: 'AKTIV', anbieter: 'MISTRAL', anbieterName: 'Mistral', modell: 'mistral-medium-latest', hinweis: null }
             : {
                 status: 'AUS', anbieter: null, anbieterName: null, modell: null,
-                hinweis: 'Ausgeschaltet. Die BWA enthält Firmenzahlen. Sie geht nur an eine KI, wenn Sie das hier einschalten.',
+                hinweis: 'Ausgeschaltet. Die BWA enthält Firmenzahlen. Sie geht nur an eine KI, wenn du das hier einschaltest.',
             }),
+        ...teil,
+    });
+}
+
+/**
+ * „Unklare E-Mails auf Spam prüfen“: braucht die Zustimmung des Admins und hat eine Tagesgrenze.
+ * Ohne Zustimmung aus, mit Zustimmung über Mistral – wie der Server es meldet.
+ */
+export function spamFunktion(teil: Partial<KiFunktion> = {}): KiFunktion {
+    const zugestimmt = teil.zugestimmt ?? false;
+    return funktion({
+        funktion: 'SPAM_PRUEFUNG',
+        name: 'Unklare E-Mails auf Spam prüfen',
+        braucht: ['TEXT'],
+        brauchtZustimmung: true,
+        zugestimmt,
+        tageslimit: 200,
+        heuteVerbraucht: 12,
+        ...(zugestimmt
+            ? { status: 'AKTIV', anbieter: 'MISTRAL', anbieterName: 'Mistral', modell: 'mistral-small-latest', hinweis: null }
+            : { status: 'AUS', anbieter: null, anbieterName: null, modell: null, hinweis: 'Ausgeschaltet. Unklare E-Mails bleiben mit Hinweis im Posteingang.' }),
         ...teil,
     });
 }

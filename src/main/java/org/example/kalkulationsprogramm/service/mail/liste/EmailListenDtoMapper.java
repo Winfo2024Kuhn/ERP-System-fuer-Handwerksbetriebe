@@ -9,6 +9,7 @@ import org.example.kalkulationsprogramm.dto.Email.UnifiedEmailDto;
 import org.example.kalkulationsprogramm.dto.Postfach.PostfachRefDto;
 import org.example.kalkulationsprogramm.service.EmailThreadService;
 import org.example.kalkulationsprogramm.service.GelesenStand;
+import org.example.kalkulationsprogramm.service.einordnung.SpamVerdachtGrund;
 import org.example.kalkulationsprogramm.util.EmailHtmlSanitizer;
 import org.example.kalkulationsprogramm.util.EmailVorschauText;
 import org.springframework.stereotype.Component;
@@ -51,6 +52,7 @@ public class EmailListenDtoMapper {
         dto.setFolder(EmailOrdner.von(email).schluessel());
         threadInfo(email, dto);
         zustellung(email, dto);
+        spamVerdacht(email, dto);
         dto.setHasAttachments(email.getAttachments() != null && !email.getAttachments().isEmpty());
         if (dto.isHasAttachments()) {
             dto.setAttachments(anhaenge(email));
@@ -68,6 +70,15 @@ public class EmailListenDtoMapper {
             klartext = EmailHtmlSanitizer.htmlToPlainText(email.getHtmlBody());
         }
         return EmailVorschauText.vorschau(klartext, VORSCHAU_LAENGE);
+    }
+
+    /**
+     * „Vielleicht Spam“ samt festem Grund-Text; für Liste und Detail gleich. Nur ein offener Verdacht
+     * ({@link SpamVerdachtGrund#offen}) – zugeordnete Mails zeigen keinen.
+     */
+    public void spamVerdacht(Email email, UnifiedEmailDto dto) {
+        dto.setSpamVerdacht(SpamVerdachtGrund.offen(email));
+        dto.setSpamVerdachtGrund(SpamVerdachtGrund.textWennOffen(email));
     }
 
     /** Zuordnung (Projekt, Anfrage, Lieferant) – das E-Mail-Center verlinkt darauf. */

@@ -21,6 +21,17 @@ function zeige(props: Partial<EmailListenZeileProps> = {}) {
 }
 
 describe('EmailListenZeile', () => {
+    it('kennzeichnet eine Mail mit Verdacht mit dem Schild „Vielleicht Spam“ samt Grund als Tooltip', () => {
+        zeige({ email: { ...email, spamVerdacht: true, spamVerdachtGrund: 'Die KI war sich nicht sicher.' } });
+        const schild = screen.getByText('Vielleicht Spam');
+        expect(schild.closest('[data-testid="verdacht-schild"]')).toHaveAttribute('title', 'Vielleicht Spam: Die KI war sich nicht sicher.');
+    });
+
+    it('zeigt ohne Verdacht kein Schild', () => {
+        zeige();
+        expect(screen.queryByText('Vielleicht Spam')).toBeNull();
+    });
+
     it('zeigt Name, Betreff, Vorschau und Datum', () => {
         zeige();
         expect(screen.getByText('Max Mustermann')).toBeInTheDocument();

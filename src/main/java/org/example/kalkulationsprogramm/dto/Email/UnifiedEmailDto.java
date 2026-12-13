@@ -82,6 +82,13 @@ public class UnifiedEmailDto {
     private List<AttachmentDto> attachments;
     private boolean hasAttachments;
 
+    /** „Vielleicht Spam“: liegt im Posteingang, die automatische Prüfung war sich nicht sicher. */
+    @JsonProperty("spamVerdacht")
+    private boolean spamVerdacht;
+
+    /** Fester Satz, warum „Vielleicht Spam“; {@code null} ohne Verdacht (siehe {@code SpamVerdachtGrund}). */
+    private String spamVerdachtGrund;
+
     /**
      * Zustell-Ergebnis der Ausgangsmail ("OFFEN" / "UNZUSTELLBAR"). Nur bei
      * {@code direction == OUT} aussagekraeftig; bei "UNZUSTELLBAR" blendet das

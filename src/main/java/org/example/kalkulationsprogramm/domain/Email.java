@@ -81,6 +81,14 @@ public class Email {
     private String fromAddress;
 
     /**
+     * Anzeigename des Absenders aus dem From-Kopf ({@code "Max Mustermann" <max@example.com>}), bereinigt
+     * und gekürzt über {@code service.einordnung.AbsenderAnzeigename} (V467). Fremde Eingabe: nur als Text
+     * verwenden. Grundlage der Prüfung auf gefälschte Absendernamen.
+     */
+    @Column(name = "from_anzeigename", length = 200)
+    private String fromAnzeigename;
+
+    /**
      * Extrahierte Domain aus fromAddress (z.B. "wuerth.com").
      */
     @Column(length = 255)

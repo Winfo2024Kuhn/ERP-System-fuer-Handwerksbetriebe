@@ -17,20 +17,18 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Hybrid Spam-Filter: Regelbasiert + Naive Bayes ML.
+ * Regel-Bewertung einer Mail: Spam-Punkte (0–100) aus festen Regeln, ohne Lernfilter (der frühere
+ * Bayes-Filter ist seit Issue #387 entfernt, die Regelpunkte zählen zu 100 %).
  *
- * Berechnet einen Spam-Score (0-100) basierend auf:
- * - Keyword-Blacklist im Betreff/Body (Regeln)
- * - Absender-Domain-Blacklist (Regeln)
- * - Verdächtige Muster (Regeln)
- * - Naive Bayes Klassifikator (ML, lernt aus User-Feedback)
+ * Punkte gibt es für:
+ * - Spam-Wörter im Betreff/Text
+ * - Wegwerf- und Kurzlink-Domains, verdächtige Absender-Muster
+ * - Struktur und Kopfzeilen (SPF/DKIM/DMARC, Antwort-an, Links, Bild-Mails, Erstkontakt)
+ * - gefährliche Anhänge (100 Punkte)
  *
- * Ensemble: 40% Regel-Score + 60% Bayes-Score (wenn Modell bereit).
- * Cold-Start: 100% Regel-Score bis genug Trainingsbeispiele vorhanden.
- *
- * Reine Bewertung ({@link #bewerte}); die Einordnung der Mail schreibt nur
- * {@code service.einordnung.EinordnungService}. Wird im Folgepaket durch Prüfer und
- * Entscheidungsregel ersetzt.
+ * Reine Bewertung ({@link #bewerte}, ohne Nebenwirkungen); was daraus wird, entscheidet
+ * {@code service.einordnung.SpamEntscheidung}, schreiben darf nur
+ * {@code service.einordnung.EinordnungService}.
  *
  * Whitelist (kein Spam):
  * - Rechnungs-Emails mit PDF/XML Attachment
@@ -47,18 +45,16 @@ public class SpamFilterService {
     private final ProjektRepository projektRepository;
     private final org.example.kalkulationsprogramm.repository.EmailBlacklistRepository emailBlacklistRepository;
     private final org.example.kalkulationsprogramm.repository.SeenSenderDomainRepository seenSenderDomainRepository;
-    private final SpamBayesService spamBayesService;
-
-    // ... (rest of configuration)
 
     // ═══════════════════════════════════════════════════════════════
     // KONFIGURATION
     // ═══════════════════════════════════════════════════════════════
 
     /**
-     * Ab diesem Score wird eine Email automatisch in Spam verschoben (ohne User-Eingriff).
+     * Ab dieser Punktzahl ist eine Mail eindeutig Spam (eine einzelne starke Regel wie Bild-Mail mit
+     * Link, 85, oder ein gefährlicher Anhang, 100, reicht allein).
      */
-    private static final int AUTO_SPAM_THRESHOLD = 85;
+    public static final int SPAM_AB = 85;
 
     /**
      * Keywords die auf Newsletter hinweisen - KEIN Spam, nur Kategorie.
@@ -456,13 +452,12 @@ public class SpamFilterService {
 
     /**
      * Bewertet eine Mail, ohne sie zu ändern: Spam, Newsletter oder keins von beiden, mit dem Grund.
-     * Reihenfolge und Schwellen wie bisher: ausgehend, zugeordnet (auch Steuerberater), bekannter
-     * Lieferant oder Kunde sind nie Spam oder Newsletter; sonst Regel-Punkte, bei bereitem Lernfilter
-     * gemischt (40 % Regeln, 60 % Lernfilter), Spam ab {@value #AUTO_SPAM_THRESHOLD}; danach Newsletter
-     * über die Abmelde-Kopfzeile oder Newsletter-Merkmale.
+     * Ausgehend, zugeordnet (auch Steuerberater), bekannter Lieferant oder Kunde sind nie Spam oder
+     * Newsletter (Punkte {@code null}); sonst zählen die Regel-Punkte, Spam ab {@value #SPAM_AB}; danach
+     * Newsletter über die Abmelde-Kopfzeile oder Newsletter-Merkmale.
      *
-     * <p>Die Einordnung selbst schreibt nur der Kern {@code EinordnungService} (über den
-     * {@code UebergangsPruefer}).</p>
+     * <p>Was daraus wird (auch der Bereich „unklar“), entscheidet {@code SpamEntscheidung}; die
+     * Einordnung selbst schreibt nur der Kern {@code EinordnungService}.</p>
      *
      * @param abmeldeKopf Kopfzeile {@code List-Unsubscribe} vorhanden (Absender kein Lieferant)
      */
@@ -484,18 +479,10 @@ public class SpamFilterService {
             return new Bewertung(Ergebnis.KEIN_SPAM, Grund.KUNDE, null);
         }
 
-        int ruleScore = calculateSpamScore(email);
-        double bayesProb = spamBayesService.isModelReady()
-                ? spamBayesService.predict(spamBayesService.tokenize(email))
-                : -1.0;
-        // Cold-Start nur Regeln, sonst Ensemble 40 % Regeln, 60 % Lernfilter.
-        int finalScore = bayesProb < 0 ? ruleScore : (int) (ruleScore * 0.4 + (int) (bayesProb * 100) * 0.6);
+        int finalScore = calculateSpamScore(email);
 
-        if (finalScore >= AUTO_SPAM_THRESHOLD) {
+        if (finalScore >= SPAM_AB) {
             // Spam hat Vorrang vor Newsletter.
-            log.info("[SpamFilter] Email als Spam erkannt (Score ≥ {}%): finalScore={} (rule={}, bayes={})",
-                    AUTO_SPAM_THRESHOLD, finalScore, ruleScore,
-                    bayesProb >= 0 ? String.format("%.2f", bayesProb) : "n/a");
             return new Bewertung(Ergebnis.SPAM, Grund.PUNKTE, finalScore);
         }
         // Newsletter nur, wenn die Mail kein Spam ist (sonst landete Spam mit „abmelden“-Link dort).
@@ -591,7 +578,7 @@ public class SpamFilterService {
 
         // 0. Blacklist Check (Sofort-Spam)
         if (emailBlacklistRepository.existsByEmailAddress(fromAddress)) {
-            log.debug("[SpamFilter] Absender ist auf Blacklist: {}", fromAddress);
+            log.debug("[SpamFilter] Absender ist auf der Sperrliste");
             return 100;
         }
 
@@ -601,19 +588,19 @@ public class SpamFilterService {
 
         // 1. Emails von bekannten Lieferanten → NIEMALS Spam
         if (isFromLieferant(fromAddress)) {
-            log.debug("[SpamFilter] Whitelist: Email von Lieferant erkannt: {}", fromAddress);
+            log.debug("[SpamFilter] Whitelist: Email von Lieferant erkannt");
             return 0;
         }
 
         // 2. Rechnungs-Emails mit PDF/XML Attachment → kein Spam
         if (combinedText.contains("rechnung") && hasRelevantAttachment(email)) {
-            log.debug("[SpamFilter] Whitelist: Rechnungs-Email mit PDF/XML erkannt: '{}'", email.getSubject());
+            log.debug("[SpamFilter] Whitelist: Rechnungs-Email mit PDF/XML erkannt (Mail {})", email.getId());
             return 0;
         }
 
         // 3. Rechnungs-Emails von bekannten Lieferanten → kein Spam (auch ohne Attachment)
         if (combinedText.contains("rechnung") && isFromLieferant(fromAddress)) {
-            log.debug("[SpamFilter] Whitelist: Rechnung von Lieferant erkannt: '{}'", email.getSubject());
+            log.debug("[SpamFilter] Whitelist: Rechnung von Lieferant erkannt (Mail {})", email.getId());
             return 0;
         }
 
@@ -678,7 +665,7 @@ public class SpamFilterService {
                 if (filename != null) {
                     String ext = getExtension(filename);
                     if (DANGEROUS_EXTENSIONS.contains(ext)) {
-                        log.warn("[SpamFilter] SECURITY: Gefährlicher Anhang gefunden: {}", filename);
+                        log.warn("[SpamFilter] SECURITY: Gefährlicher Anhang (.{}) an Mail {}", ext, email.getId());
                         score += 100; // Sofort Spam
                         break;
                     }
@@ -696,7 +683,7 @@ public class SpamFilterService {
     /**
      * Strukturelle und Header-basierte Spam-Indikatoren.
      * Fängt gut formulierten Spam (KI-generierte Cold-Mails, Phishing mit
-     * sauberer Sprache), den die reine Keyword-/Bayes-Analyse durchwinkt.
+     * sauberer Sprache), den die reine Keyword-Analyse durchwinkt.
      */
     private int scoreStructuralFeatures(Email email, String senderDomain, String body) {
         int delta = 0;
@@ -783,7 +770,7 @@ public class SpamFilterService {
         // ─── Bild-only Werbe-Mail (Image-Spam) ───────────────────────
         // Eine Mail, die fast ausschliesslich aus IMG-Tags besteht und
         // kaum sichtbaren Text hat, ist mit hoher Wahrscheinlichkeit
-        // Werbung/Spam. Bayes ist hier blind, weil Tokenisierung leer
+        // Werbung/Spam. Wort-Regeln sind hier blind, weil der Text leer
         // bleibt. Whitelists (Lieferant/Kunde) wurden vor dieser Methode
         // schon angewendet — wer hier noch durchkommt, ist niemand
         // Bekanntes. textLength im Body-Combined zaehlt HTML mit, also

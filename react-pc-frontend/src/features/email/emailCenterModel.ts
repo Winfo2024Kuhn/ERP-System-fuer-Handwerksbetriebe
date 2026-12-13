@@ -64,6 +64,10 @@ export interface EmailItem {
     postfaecher?: PostfachKurz[];
     /** Postfach, über das Antworten und Weiterleitungen fest rausgehen. */
     antwortPostfach?: PostfachKurz | null;
+    /** Die Spam-Prüfung war unsicher: Die Mail bleibt im Posteingang und trägt den Hinweis „Vielleicht Spam“. */
+    spamVerdacht?: boolean;
+    /** Fertiger kurzer Satz vom Server, warum (z. B. „Der Absendername passt nicht zur Adresse.“). Nur anzeigen. */
+    spamVerdachtGrund?: string | null;
 }
 
 /** Gespeicherter E-Mail-Entwurf aus `/api/emails/drafts`. */
@@ -133,13 +137,15 @@ export function nutztServerFilterUngelesen(folder: FolderType, readFilter: ReadF
 
 /**
  * Baut die URL einer Ordnerliste. Bei `nurUngelesen` liefert das Backend nur
- * ungelesene Mails; offset/limit gelten dann NACH dem Filter.
+ * ungelesene Mails, bei `nurVerdacht` nur Mails mit „Vielleicht Spam“;
+ * offset/limit gelten dann NACH dem Filter.
  */
-export function buildEmailListUrl(folder: FolderType, offset: number, limit: number, nurUngelesen: boolean): string {
+export function buildEmailListUrl(folder: FolderType, offset: number, limit: number, nurUngelesen: boolean, nurVerdacht = false): string {
     // Entwürfe haben eine eigene Liste; fällt hier nur zur Sicherheit auf den Posteingang zurück.
     const pfad = folder === 'drafts' ? 'inbox' : folder;
     const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
     if (nurUngelesen) params.set('nurUngelesen', 'true');
+    if (nurVerdacht) params.set('verdacht', 'true');
     return `/api/emails/${pfad}?${params.toString()}`;
 }
 
@@ -147,7 +153,8 @@ export function buildEmailListUrl(folder: FolderType, offset: number, limit: num
  * Schlüssel für den Ordner-Zwischenspeicher. Gefilterte und ungefilterte Liste
  * liegen getrennt, damit nie die eine als die andere angezeigt wird.
  */
-export function emailListCacheKey(folder: FolderType, nurUngelesen: boolean): string {
+export function emailListCacheKey(folder: FolderType, nurUngelesen: boolean, nurVerdacht = false): string {
+    if (nurVerdacht) return `${folder}|verdacht`;
     return nurUngelesen ? `${folder}|unread` : folder;
 }
 

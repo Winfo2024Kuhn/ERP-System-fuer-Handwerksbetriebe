@@ -100,8 +100,6 @@ class DatenbankKompatibilitaetTest {
     @Autowired
     EntityManager em;
     @Autowired
-    SpamTokenCountRepository spamTokens;
-    @Autowired
     SeenSenderDomainRepository absenderDomains;
     @Autowired
     LieferantGeschaeftsdokumentRepository geschaeftsdokumente;
@@ -248,18 +246,6 @@ class DatenbankKompatibilitaetTest {
     // ------------------------------------------------------------------
     // Handgeschriebene Varianten (Repository-Fragmente) mit echten Daten
     // ------------------------------------------------------------------
-
-    @Test
-    @DisplayName("Spam-Token-Upsert: legt an und zaehlt danach hoch")
-    void spamTokenUpsert() {
-        tx.executeWithoutResult(s -> em.createQuery("DELETE FROM SpamTokenCount").executeUpdate());
-        tx.executeWithoutResult(s -> spamTokens.upsertToken("rabatt", 1, 0));
-        tx.executeWithoutResult(s -> spamTokens.upsertToken("rabatt", 2, 1));
-
-        var token = spamTokens.findByToken("rabatt").orElseThrow();
-        assertThat(token.getSpamCount()).isEqualTo(3);
-        assertThat(token.getHamCount()).isEqualTo(1);
-    }
 
     @Test
     @DisplayName("Absender-Domain-Upsert: legt an und zaehlt danach hoch")

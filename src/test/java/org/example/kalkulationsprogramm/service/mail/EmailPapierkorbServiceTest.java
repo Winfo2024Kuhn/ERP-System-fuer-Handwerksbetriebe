@@ -17,7 +17,7 @@ import org.example.kalkulationsprogramm.service.einordnung.EinordnungKategorie;
 import org.example.kalkulationsprogramm.service.einordnung.EinordnungQuelle;
 import org.example.kalkulationsprogramm.service.einordnung.EinordnungService;
 import org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe;
-import org.example.kalkulationsprogramm.service.einordnung.UebergangsPruefer;
+import org.example.kalkulationsprogramm.service.einordnung.SpamPruefer;
 import org.springframework.context.ApplicationEventPublisher;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -70,7 +70,7 @@ class EmailPapierkorbServiceTest {
 
     @BeforeEach
     void aufbau() {
-        EinordnungService kern = new EinordnungService(org.mockito.Mockito.mock(UebergangsPruefer.class),
+        EinordnungService kern = new EinordnungService(org.mockito.Mockito.mock(SpamPruefer.class),
                 spamUrteile, org.mockito.Mockito.mock(EmailBlacklistRepository.class), emailRepository,
                 ereignisse, org.mockito.Mockito.mock(EigeneAdressen.class), Clock.fixed(JETZT, ZONE));
         service = new EmailPapierkorbService(emailRepository, postfachSichtbarkeitService, kern);

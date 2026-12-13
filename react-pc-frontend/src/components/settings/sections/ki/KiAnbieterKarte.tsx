@@ -237,7 +237,7 @@ function SchluesselBereich({ anbieter, verschluesselungBereit, onAenderung }: Be
     const entfernen = async () => {
         const ok = await confirm({
             title: `Schlüssel für ${anbieter.name} entfernen?`,
-            message: `Danach kann ${anbieter.name} nicht mehr genutzt werden, bis Sie wieder einen Schlüssel speichern. `
+            message: `Danach kann ${anbieter.name} nicht mehr genutzt werden, bis du wieder einen Schlüssel speicherst. `
                 + 'Die Funktionen springen auf einen Ersatz um oder sind aus. Schon ausgelesene Daten bleiben erhalten.',
             confirmLabel: 'Schlüssel entfernen',
             variant: 'danger',
@@ -404,7 +404,7 @@ function ModelleFormular({ id, anbieter, onAenderung, modellListe }: ModelleProp
         speichereKiModelle(anbieter.typ, auswahl)
             .then((stand) => {
                 toast.success(art === 'speichern'
-                    ? `Modelle für ${anbieter.name} gespeichert. Prüfen Sie sie mit „Verbindung testen“.`
+                    ? `Modelle für ${anbieter.name} gespeichert. Prüf sie mit „Verbindung testen“.`
                     : `Standard-Modelle für ${anbieter.name} wiederhergestellt.`);
                 onAenderung(stand);
             })

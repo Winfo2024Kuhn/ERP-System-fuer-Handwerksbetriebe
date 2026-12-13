@@ -35,7 +35,7 @@ export function KiAnbieterInfo() {
                 <p>
                     Wenn eine KI-Funktion läuft – zum Beispiel eine Rechnung auslesen –, schickt das Programm genau
                     diesen Inhalt (das Dokument, das Bild oder den Text) an den gewählten Anbieter. Der wertet ihn aus
-                    und schickt das Ergebnis zurück. Gespeichert wird das Ergebnis nur in Ihrem Programm.
+                    und schickt das Ergebnis zurück. Gespeichert wird das Ergebnis nur in deinem Programm.
                 </p>
             </InfoAbschnitt>
             <InfoAbschnitt titel="Was bewirkt das?">
@@ -64,7 +64,7 @@ export function KiErsatzInfo() {
             <InfoAbschnitt titel="Was bewirkt das?">
                 <p>
                     An: Alle Funktionen laufen, aber die betroffenen Inhalte gehen an den Ersatz-Anbieter – welche,
-                    sehen Sie in der Liste „Welche Funktion nutzt was?“. Aus: Es geht nichts an andere Anbieter; diese
+                    siehst du in der Liste „Welche Funktion nutzt was?“. Aus: Es geht nichts an andere Anbieter; diese
                     Funktionen sind dann ausgeschaltet.
                 </p>
             </InfoAbschnitt>
@@ -86,7 +86,7 @@ export function KiModelleInfo({ anbieterName }: { anbieterName: string }) {
             <InfoAbschnitt titel="Was bewirkt das?">
                 <p>
                     Die Änderung gilt sofort. Ein leeres Feld nimmt das Standard-Modell des Programms. Ein falsch
-                    geschriebener Name lässt die KI-Funktionen scheitern – prüfen Sie nach dem Ändern mit „Verbindung
+                    geschriebener Name lässt die KI-Funktionen scheitern – prüf nach dem Ändern mit „Verbindung
                     testen“.
                 </p>
             </InfoAbschnitt>
@@ -123,7 +123,7 @@ export function KiFunktionenListeInfo() {
             </InfoAbschnitt>
             <InfoAbschnitt titel="Was bewirkt das?">
                 <p>
-                    „Läuft“: über Ihren gewählten Anbieter. „Ersatz“: Ihr Anbieter kann das noch nicht, ein anderer
+                    „Läuft“: über deinen gewählten Anbieter. „Ersatz“: Dein Anbieter kann das noch nicht, ein anderer
                     springt ein. „Aus“: Kein eingerichteter Anbieter kann es – der Hinweis daneben sagt, was fehlt.
                 </p>
                 <p>
@@ -142,7 +142,7 @@ export function KiFunktionWahlInfo() {
         <InfoButton titel="Anbieter je Funktion">
             <InfoAbschnitt titel="Was passiert im Hintergrund?">
                 <p>
-                    Sie können für jede Funktion festlegen, welcher Anbieter und welches Modell sie übernimmt – zum
+                    Du kannst für jede Funktion festlegen, welcher Anbieter und welches Modell sie übernimmt – zum
                     Beispiel ein besonders gründliches Modell für Rechnungen ohne maschinenlesbare Daten.
                 </p>
             </InfoAbschnitt>

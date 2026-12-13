@@ -40,13 +40,12 @@ class SpamFilterServiceTest {
     @Mock private ProjektRepository projektRepository;
     @Mock private EmailBlacklistRepository emailBlacklistRepository;
     @Mock private SeenSenderDomainRepository seenSenderDomainRepository;
-    @Mock private SpamBayesService spamBayesService;
 
     private SpamFilterService service;
 
     @BeforeEach
     void setUp() {
-        service = new SpamFilterService(lieferantenRepository, kundeRepository, anfrageRepository, projektRepository, emailBlacklistRepository, seenSenderDomainRepository, spamBayesService);
+        service = new SpamFilterService(lieferantenRepository, kundeRepository, anfrageRepository, projektRepository, emailBlacklistRepository, seenSenderDomainRepository);
     }
 
     private Email erstelleEmail(String fromAddress, String subject, String body) {
@@ -155,7 +154,6 @@ class SpamFilterServiceTest {
 
             assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.SPAM);
             assertThat(bewertung.punkte()).as("Ausschluss vor den Punkten").isNull();
-            verifyNoInteractions(spamBayesService);
         }
 
         @Test
@@ -252,7 +250,6 @@ class SpamFilterServiceTest {
 
             assertThat(bewertung).isEqualTo(new SpamFilterService.Bewertung(
                     SpamFilterService.Ergebnis.KEIN_SPAM, SpamFilterService.Grund.AUSGEHEND, null));
-            verifyNoInteractions(spamBayesService);
         }
 
         @Test
@@ -591,65 +588,35 @@ class SpamFilterServiceTest {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // Ensemble: Regel + Bayes (bewerte)
+    // Bewertung nur aus Regeln (bewerte)
     // ═══════════════════════════════════════════════════════════════
 
     @Nested
-    class EnsembleIntegration {
+    class NurRegeln {
 
         @Test
-        void nurRegelScoreWennBayesNichtBereit() {
-            // Bayes nicht bereit -> Cold-Start, nur Regeln
-            when(spamBayesService.isModelReady()).thenReturn(false);
-
+        void bewertungZaehltNurDieRegeln() {
             Email email = erstelleEmail("spammer@test.example", "Buy Viagra now!", "Casino lottery");
             SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
-            // Score basiert nur auf Regeln
             assertThat(bewertung.punkte()).isGreaterThan(0);
-            verify(spamBayesService, never()).predict(any());
         }
 
         @Test
-        void ensembleScorerMitBereitomBayesModell() {
-            when(spamBayesService.isModelReady()).thenReturn(true);
-            when(spamBayesService.tokenize(any(Email.class))).thenReturn(java.util.Set.of("viagra", "casino"));
-            when(spamBayesService.predict(any())).thenReturn(0.95); // Bayes sagt 95% Spam
-
-            Email email = erstelleEmail("spammer@test.example", "Buy Viagra now!", "Casino lottery");
-            SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
-
-            // Ensemble: ruleScore * 0.4 + bayesScore(95) * 0.6
-            assertThat(bewertung.punkte()).isGreaterThan(50);
-            verify(spamBayesService).predict(any());
-        }
-
-        @Test
-        void autoSpamAb90Prozent() {
-            when(spamBayesService.isModelReady()).thenReturn(true);
-            when(spamBayesService.tokenize(any(Email.class))).thenReturn(java.util.Set.of("lottery", "winner", "prize"));
-            when(spamBayesService.predict(any())).thenReturn(0.99); // Bayes sagt 99% Spam
-
-            // Blacklisted Sender -> Regel-Score = 100, Ensemble: 100*0.4 + 99*0.6 = 99
+        void gesperrterAbsenderIstSpamAb85Punkten() {
             when(emailBlacklistRepository.existsByEmailAddress("blocked@evil.example")).thenReturn(true);
             Email email = erstelleEmail("blocked@evil.example", "You Won the Lottery!", "Congratulations winner prize");
             SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
-            // finalScore >= 90 -> automatisch Spam
             assertThat(bewertung.ergebnis()).isEqualTo(SpamFilterService.Ergebnis.SPAM);
-            assertThat(bewertung.punkte()).isGreaterThanOrEqualTo(90);
+            assertThat(bewertung.punkte()).isGreaterThanOrEqualTo(SpamFilterService.SPAM_AB);
         }
 
         @Test
-        void keinAutoSpamUnter90Prozent() {
-            when(spamBayesService.isModelReady()).thenReturn(true);
-            when(spamBayesService.tokenize(any(Email.class))).thenReturn(java.util.Set.of("newsletter", "updates"));
-            when(spamBayesService.predict(any())).thenReturn(0.6); // Bayes sagt 60% Spam
-
+        void normaleWerbungIstKeinAutoSpam() {
             Email email = erstelleEmail("news@shop.example", "Aktuelle Angebote", "Unsere neuesten Angebote");
             SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
-            // Score unter 90 -> kein Auto-Spam
             assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.SPAM);
         }
 

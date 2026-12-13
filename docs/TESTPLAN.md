@@ -216,7 +216,7 @@ Die Tabellen zeigen die im März 2026 geplanten Kernfälle. In Klammern steht di
 
 #### 2.3 `EmailImportService` (~570 Zeilen)
 
-**Testdateien:** `EmailImportServiceTest.java`, `EmailImportServicePostfachTest.java`, `EmailImportInhaltUndThreadTest.java` (MIME-Inhalt, Anhänge, Verlauf über den ganzen Import); ausgelagerte Teile: `EmailThreadZuordnungTest`, `EmailNachlaeufeTest`, `ImapAbrufFehlerTest`; Einordnung: `EinordnungServiceTest`, `UebergangsPrueferTest`, `OrdnerVerschiebungTest`, `EinordnungNachlaeufeTest`, `EinordnungSchreibstellenTest`, `EmailEinordnungControllerTest`
+**Testdateien:** `EmailImportServiceTest.java`, `EmailImportServicePostfachTest.java`, `EmailImportInhaltUndThreadTest.java` (MIME-Inhalt, Anhänge, Verlauf über den ganzen Import); ausgelagerte Teile: `EmailThreadZuordnungTest`, `EmailNachlaeufeTest`, `ImapAbrufFehlerTest`; Einordnung: `EinordnungServiceTest`, `SpamPrueferTest`, `SpamEntscheidungTest`, `SpamKiNachpruefungTest`, `OrdnerVerschiebungTest`, `EinordnungNachlaeufeTest`, `EinordnungSchreibstellenTest`, `EmailEinordnungControllerTest`
 
 | # | Testfall | Methode | Typ |
 |---|---|---|---|

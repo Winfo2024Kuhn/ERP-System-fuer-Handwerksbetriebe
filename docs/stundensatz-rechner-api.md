@@ -402,7 +402,7 @@ Grund). Die Prod-Kopie setzt die Zustimmung beim Abschotten auf `false`.
 
 - `GET /api/settings/ki` – `Funktion` bekommt zwei Felder: `brauchtZustimmung` (bool),
   `zugestimmt` (bool). Ohne Zustimmung: `status = "AUS"`, `hinweis` = „Ausgeschaltet. Die BWA
-  enthält Firmenzahlen. Sie geht nur an eine KI, wenn Sie das hier einschalten.“
+  enthält Firmenzahlen. Sie geht nur an eine KI, wenn du das hier einschaltest.“
 - `PUT /api/settings/ki/funktionen/{funktion}/zustimmung` Body `{ "zugestimmt": true }` → 200 wie
   `GET /api/settings/ki`. Zugestimmt wird dem Anbieter, der in dem Moment für die Funktion gilt. 400 bei einer Funktion ohne `brauchtZustimmung`.
 - Die BWA nutzt nicht mehr `DOKUMENT_ANALYSE`, sondern nur `BWA_AUSLESEN`. Die KI bekommt die
