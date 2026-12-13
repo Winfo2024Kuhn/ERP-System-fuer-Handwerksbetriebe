@@ -1,0 +1,181 @@
+package org.example.kalkulationsprogramm.service;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.example.kalkulationsprogramm.domain.LieferantDokument;
+import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
+import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
+import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
+import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
+import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
+import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
+import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * Manueller Dokument-Import beim Lieferanten: Schritt 1 liest eine Datei aus, ohne sie zu
+ * speichern ({@link #analysiere}), Schritt 2 legt Datei, Dokument und die geprüften
+ * Geschäftsdaten an ({@link #importiere}). Rechte und Existenz des Lieferanten prüft der Controller.
+ */
+@Service
+@RequiredArgsConstructor
+public class LieferantDokumentImportService {
+
+    private static final Logger log = LoggerFactory.getLogger(LieferantDokumentImportService.class);
+
+    private final DokumentAnalyseService dokumentAnalyseService;
+    private final ERechnungBelegDateien belegDateien;
+    private final LieferantDokumentRepository lieferantDokumentRepository;
+    private final LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository;
+    private final BelegZuordnungService belegZuordnungService;
+    private final LieferantStandardKostenstelleAutoAssigner standardKostenstelleAutoAssigner;
+    private final AnmeldeCodes anmeldeCodes;
+
+    /**
+     * Analysiert die Datei in einer temporären Kopie (wird danach gelöscht). Bei Sammel-PDFs
+     * (z. B. Amazon) kommt je erkannter Rechnung ein Eintrag; erkennt die Analyse nichts,
+     * ein Eintrag mit Standardwerten.
+     */
+    public List<LieferantDokumentDto.MultiInvoiceAnalyzeResponse> analysiere(MultipartFile datei)
+            throws IOException {
+        String originalFilename = Path.of(Objects.requireNonNull(datei.getOriginalFilename())).getFileName().toString()
+                .replaceAll("[\\\\/:*?\"<>|]", "_");
+        if (originalFilename.contains("..") || originalFilename.contains("/") || originalFilename.contains("\\")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ungültiger Dateiname");
+        }
+        Path tempPath = Path.of(System.getProperty("java.io.tmpdir"))
+                .resolve(UUID.randomUUID() + "_" + originalFilename);
+        datei.transferTo(tempPath);
+        try {
+            var ergebnisse = dokumentAnalyseService.analyzeFileForMultipleInvoices(tempPath, originalFilename);
+            if (ergebnisse.isEmpty()) {
+                ergebnisse.add(LieferantDokumentDto.MultiInvoiceAnalyzeResponse.builder()
+                        .pageRange("alle")
+                        .analyzeResponse(LieferantDokumentDto.AnalyzeResponse.builder()
+                                .dokumentTyp(LieferantDokumentTyp.RECHNUNG)
+                                .dokumentDatum(LocalDate.now())
+                                .aiConfidence(0.0)
+                                .analyseQuelle("KEINE")
+                                .build())
+                        .build());
+            }
+            return ergebnisse;
+        } finally {
+            Files.deleteIfExists(tempPath);
+        }
+    }
+
+    /** Hat der Lieferant schon ein Dokument mit dieser Nummer? Leere Nummern zählen nie. */
+    public boolean nummerVergeben(Long lieferantId, String dokumentNummer) {
+        return StringUtils.hasText(dokumentNummer)
+                && geschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(lieferantId, dokumentNummer);
+    }
+
+    /**
+     * PDF oder XML kommt später: Gehört die Datei zum vorhandenen Beleg mit derselben Nummer,
+     * wird sie dort ergänzt (siehe {@link ERechnungBelegDateien#ordneUploadVorhandenemBelegZu}).
+     *
+     * @return der ergänzte Beleg; leer, wenn die Datei ein echtes Doppel ist
+     */
+    @Transactional
+    public Optional<LieferantDokument> ergaenzeVorhandenenBeleg(Long lieferantId, String dokumentNummer,
+            LieferantDokumentTyp typ, MultipartFile datei, boolean mobil) {
+        try {
+            return belegDateien.ordneUploadVorhandenemBelegZu(lieferantId, dokumentNummer, typ, datei, mobil);
+        } catch (UncheckedIOException e) {
+            log.warn("Datei zum vorhandenen Beleg konnte nicht gespeichert werden: {}", e.getClass().getSimpleName());
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    /**
+     * Speichert Datei, Dokument und die vom Benutzer geprüften Geschäftsdaten, sucht die passende
+     * Bestellung und setzt die Standard-Kostenstelle des Lieferanten.
+     *
+     * @throws ResponseStatusException 500, wenn etwas scheitert – die Transaktion rollt zurück,
+     *                                 die abgelegten Dateien räumt {@link ERechnungBelegDateien} weg
+     */
+    @Transactional
+    public LieferantDokument importiere(Lieferanten lieferant, LieferantDokumentTyp typ, MultipartFile datei,
+            LieferantDokumentDto.ImportRequest request, String token) {
+        try {
+            // Bei einer XML-E-Rechnung zusätzlich die Lesefassung als Anzeige
+            var gespeichert = belegDateien.speichereUpload(lieferant.getId(), datei);
+
+            var dokument = new LieferantDokument();
+            dokument.setLieferant(lieferant);
+            dokument.setTyp(typ);
+            gespeichert.uebertrageAuf(dokument);
+            dokument.setUploadDatum(LocalDateTime.now());
+            anmeldeCodes.findeAktiven(token).ifPresent(dokument::setUploadedBy);
+            dokument = lieferantDokumentRepository.save(dokument);
+
+            // Mit @MapsId muss zuerst das Child gespeichert werden
+            var geschaeftsdaten = geschaeftsdokumentRepository.saveAndFlush(
+                    geschaeftsdaten(dokument, request, gespeichert.istXml() && gespeichert.lesefassung()));
+            dokument.setGeschaeftsdaten(geschaeftsdaten);
+            dokument = lieferantDokumentRepository.save(dokument);
+
+            // Beleg ist da -> passende Bestellung suchen (Fehler werden dort nur protokolliert)
+            belegZuordnungService.ordneEin(dokument);
+            try {
+                standardKostenstelleAutoAssigner.applyIfApplicable(dokument);
+            } catch (Exception e) {
+                // Kostenstelle ist ein Vorschlag; der Import bleibt gültig.
+            }
+            return dokument;
+        } catch (Exception e) {
+            // Nur die Fehlerart: Die Meldung kann Pfad und Originalnamen vom Gerät enthalten (DSGVO).
+            log.warn("Import des Lieferanten-Dokuments fehlgeschlagen: {}", e.getClass().getSimpleName());
+            // Ausnahme statt fertiger Antwort: Nur so rollt die Transaktion zurück.
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    private static LieferantGeschaeftsdokument geschaeftsdaten(LieferantDokument dokument,
+            LieferantDokumentDto.ImportRequest request, boolean alsERechnungGelesen) {
+        var daten = new LieferantGeschaeftsdokument();
+        daten.setDokument(dokument);
+        daten.setDokumentNummer(request.getDokumentNummer());
+        daten.setDokumentDatum(request.getDokumentDatum());
+        daten.setBetragNetto(request.getBetragNetto());
+        daten.setBetragBrutto(request.getBetragBrutto());
+        daten.setMwstSatz(request.getMwstSatz());
+        daten.setLiefertermin(request.getLiefertermin());
+        daten.setZahlungsziel(request.getZahlungsziel());
+        daten.setBestellnummer(request.getBestellnummer());
+        daten.setReferenzNummer(request.getReferenzNummer());
+        daten.setSkontoTage(request.getSkontoTage());
+        daten.setSkontoProzent(request.getSkontoProzent());
+        daten.setNettoTage(request.getNettoTage());
+        daten.markiereAutomatischBezahltWenn(request.getBereitsGezahlt(), LocalDate.now());
+        daten.setZahlungsart(request.getZahlungsart());
+        daten.setAiConfidence(1.0); // Benutzer-verifiziert = 100%
+        daten.setAnalysiertAm(LocalDateTime.now());
+        if (alsERechnungGelesen) {
+            // Die Werte stammen aus der XML (strukturiert), nicht aus einer KI-Auswertung.
+            daten.setDatenquelle("XML");
+            daten.setVerifiziert(true);
+        }
+        return daten;
+    }
+}

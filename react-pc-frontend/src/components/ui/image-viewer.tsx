@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Download } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Download, ExternalLink } from 'lucide-react';
 import { toSafeResourceUrl } from '../../lib/htmlSanitizer';
 import { cn } from '../../lib/utils';
 import { useVorschauFokus } from '../../hooks/useVorschauFokus';
@@ -14,6 +14,8 @@ interface ImageViewerProps {
     images?: { url: string; name?: string }[];
     /** Starting index in the images array */
     startIndex?: number;
+    /** Zeigt zusätzlich „In neuem Tab öffnen“ für das aktuelle Bild (Standard: aus). */
+    inNeuemTab?: boolean;
 }
 
 /**
@@ -42,7 +44,7 @@ const RUNDER_KNOPF = cn(ICON_KNOPF, 'bg-black/50 backdrop-blur-sm');
  * danach Fokus zurück an den Opener (`useVorschauFokus`). Zoom per Mausrad, Knöpfen,
  * +/−/0 und Doppelklick; Pfeiltasten blättern in einer Galerie.
  */
-export const ImageViewer: React.FC<ImageViewerProps> = ({ src, alt, onClose, images, startIndex }) => {
+export const ImageViewer: React.FC<ImageViewerProps> = ({ src, alt, onClose, images, startIndex, inNeuemTab = false }) => {
     const [currentIndex, setCurrentIndex] = useState(Math.max(0, startIndex ?? 0));
 
     // Galerie nur, wenn das gewünschte Bild darin steht; sonst (startIndex -1) nur `src` zeigen.
@@ -118,6 +120,19 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({ src, alt, onClose, ima
         >
             {/* Herunterladen + Schließen */}
             <div className="absolute top-6 right-6 z-10 flex items-center gap-2">
+                {inNeuemTab && sichereUrl && (
+                    <a
+                        href={sichereUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className={cn(RUNDER_KNOPF, 'p-2')}
+                        title="In neuem Tab öffnen"
+                        aria-label="In neuem Tab öffnen"
+                    >
+                        <ExternalLink aria-hidden="true" className="w-6 h-6" />
+                    </a>
+                )}
                 {sichereUrl && (
                     <a
                         href={sichereUrl}

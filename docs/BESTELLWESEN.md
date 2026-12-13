@@ -169,7 +169,7 @@ Beim Abhaken wird der Endpreis in `preisProStueck` **eingefroren** (Einzelpreis 
 
 ### 4.2 Bestellung per E-Mail (noch nicht freigegeben)
 
-Die Bestellanfrage per E-Mail ist fachlich noch nicht fertig. Der Knopf **„E-Mail“** je Lieferant ist deshalb ausgeblendet (`BESTELLANFRAGE_PER_EMAIL_AKTIV = false` in `react-pc-frontend/src/lib/freigaben.ts`). Das vorbereitete Fenster „Bestellung an <Lieferant> senden“ (`BestellungEmailModal`) sieht so aus:
+Die Bestellanfrage per E-Mail ist fachlich noch nicht fertig. Der Knopf **„E-Mail“** je Lieferant ist deshalb ausgeblendet (`BESTELLANFRAGE_PER_EMAIL_AKTIV = false` in `react-pc-frontend/src/lib/freigaben.ts`). Das vorbereitete Fenster „Bestellung an <Lieferant> senden“ (`BestellungEmailModal` in `react-pc-frontend/src/features/bestellungen/bedarf/`) sieht so aus:
 
 - **Empfänger:** die beim Lieferanten hinterlegten E-Mail-Adressen; über „Andere E-Mail eingeben...“ auch eine neue Adresse. Nach dem Senden an eine neue Adresse fragt das Programm „E-Mail-Adresse speichern?“ und legt sie auf Wunsch beim Lieferanten ab.
 - **CC**, **Von** (Absender-Adresse), **Betreff** (Vorschlag „Bestellanfrage: <Lieferant>“) und **Nachricht** mit Signatur. Der vorbelegte Text bittet um ein Angebot für die angehängten Positionen – vor dem Senden anpassen, wenn direkt bestellt werden soll.

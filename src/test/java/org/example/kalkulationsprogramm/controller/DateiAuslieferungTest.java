@@ -59,11 +59,11 @@ class DateiAuslieferungTest {
     @Test
     @DisplayName("Lieferanten-Dateien: Typ nur aus der Endung, SVG/HTML nie inline")
     void lieferantenTypNurAusEndung() {
-        assertThat(LieferantenController.sichererInlineTyp(Path.of("x", "foto.JPG"))).isEqualTo("image/jpeg");
-        assertThat(LieferantenController.sichererInlineTyp(Path.of("lieferschein.pdf"))).isEqualTo("application/pdf");
-        assertThat(LieferantenController.sichererInlineTyp(Path.of("bild.heif"))).isEqualTo("image/heif");
-        assertThat(LieferantenController.sichererInlineTyp(Path.of("angriff.svg"))).isNull();
-        assertThat(LieferantenController.sichererInlineTyp(Path.of("seite.html"))).isNull();
-        assertThat(LieferantenController.sichererInlineTyp(Path.of("ohneEndung"))).isNull();
+        assertThat(LieferantDateiAntwort.sichererInlineTyp(Path.of("x", "foto.JPG"))).isEqualTo("image/jpeg");
+        assertThat(LieferantDateiAntwort.sichererInlineTyp(Path.of("lieferschein.pdf"))).isEqualTo("application/pdf");
+        assertThat(LieferantDateiAntwort.sichererInlineTyp(Path.of("bild.heif"))).isEqualTo("image/heif");
+        assertThat(LieferantDateiAntwort.sichererInlineTyp(Path.of("angriff.svg"))).isNull();
+        assertThat(LieferantDateiAntwort.sichererInlineTyp(Path.of("seite.html"))).isNull();
+        assertThat(LieferantDateiAntwort.sichererInlineTyp(Path.of("ohneEndung"))).isNull();
     }
 }

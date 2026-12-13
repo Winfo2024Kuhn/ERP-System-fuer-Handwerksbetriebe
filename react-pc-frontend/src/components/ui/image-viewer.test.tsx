@@ -25,6 +25,22 @@ describe('ImageViewer', () => {
         expect(handleClose).toHaveBeenCalledTimes(1);
     });
 
+    it('bietet „In neuem Tab öffnen“ nur auf Wunsch, für das aktuelle Bild', async () => {
+        const { unmount } = render(<ImageViewer src="/bild1.jpg" onClose={() => {}} />);
+        expect(screen.queryByRole('link', { name: 'In neuem Tab öffnen' })).not.toBeInTheDocument();
+        unmount();
+
+        const user = userEvent.setup();
+        const images = [{ url: '/bild1.jpg', name: 'Bild 1' }, { url: '/bild2.jpg', name: 'Bild 2' }];
+        render(<ImageViewer src="/bild1.jpg" images={images} startIndex={0} inNeuemTab onClose={() => {}} />);
+        const link = screen.getByRole('link', { name: 'In neuem Tab öffnen' });
+        expect(link).toHaveAttribute('href', '/bild1.jpg');
+        expect(link).toHaveAttribute('target', '_blank');
+        expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+        await user.click(screen.getByRole('button', { name: 'Nächstes Bild' }));
+        expect(screen.getByRole('link', { name: 'In neuem Tab öffnen' })).toHaveAttribute('href', '/bild2.jpg');
+    });
+
     it('zeigt Gallery-Navigation bei mehreren Bildern', () => {
         const images = [
             { url: '/bild1.jpg', name: 'Bild 1' },

@@ -6,7 +6,6 @@ import org.example.kalkulationsprogramm.dto.Lieferant.LieferantDetailDto;
 import org.example.kalkulationsprogramm.dto.Lieferant.LieferantStatistikDto;
 import org.example.kalkulationsprogramm.mapper.LieferantMapper;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
-import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantBildRepository;
 import org.example.kalkulationsprogramm.service.BildVorschauService;
@@ -56,11 +55,20 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(LieferantenController.class)
+// Die Endpunkte unter /api/lieferanten liegen seit #446 in mehreren Controllern; die Services
+// laufen echt hinter den gemockten Repositories, damit die Tests das Verhalten wie zuvor pruefen.
+@WebMvcTest({ LieferantenController.class, LieferantDokumentAbrufController.class,
+    LieferantDokumentImportController.class, LieferantBildController.class, LieferantNotizController.class,
+    LieferantEmailVersandController.class })
 // Echter BildVorschauService statt Mock: Die Vorschau-Tests unten pruefen die
 // tatsaechlich erzeugten Bilddaten – mit einem Mock wuerden sie nichts messen.
 // Echte ERechnungBelegDateien: die Import-Tests pruefen, welche Dateien wirklich entstehen.
-@Import({ BildVorschauService.class, org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien.class })
+@Import({ BildVorschauService.class, org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien.class,
+    org.example.kalkulationsprogramm.service.LieferantStammdatenService.class,
+    org.example.kalkulationsprogramm.service.LieferantDokumentImportService.class,
+    org.example.kalkulationsprogramm.service.LieferantBildService.class,
+    org.example.kalkulationsprogramm.service.LieferantNotizService.class,
+    org.example.kalkulationsprogramm.service.LieferantEmailVersandService.class })
 @AutoConfigureMockMvc(addFilters = false)
 class LieferantenControllerTest {
 
@@ -118,6 +126,8 @@ class LieferantenControllerTest {
   private LieferantDateiablage dateiablage;
   @MockitoBean
   private org.example.kalkulationsprogramm.service.erechnung.ERechnungLesefassung lesefassung;
+  @MockitoBean
+  private org.example.kalkulationsprogramm.service.mail.SmtpVersandFabrik smtpVersandFabrik;
 
   /** Echte Dateisuche hinter dem Mock; die Ordner liegen unter {@code uploadDir} wie im Standard-Setup. */
   private void dateisucheUnter(Path uploadDir) {
@@ -176,22 +186,94 @@ class LieferantenControllerTest {
         .andExpect(jsonPath("$.gesamt").value(0));
   }
 
-  @Test
-  void returnsAllEmails() throws Exception {
-    Lieferanten l1 = new Lieferanten();
-    l1.setId(1L);
-    l1.getKundenEmails().add("a@example.com");
-    Lieferanten l2 = new Lieferanten();
-    l2.setId(2L);
-    l2.getKundenEmails().add("b@example.com");
-    l2.getKundenEmails().add("c@example.com");
-    when(lieferantenRepository.findAll()).thenReturn(List.of(l1, l2));
+  /**
+   * Zwei Endpunkte unter derselben Adresse POST /{id}/emails: JSON ergaenzt eine Adresse
+   * (LieferantenController), multipart sendet eine Mail (LieferantEmailVersandController).
+   */
+  @Nested
+  @DisplayName("POST /{id}/emails: JSON und multipart landen im richtigen Controller")
+  class EmailWeiche {
 
-    mockMvc.perform(get("/api/lieferanten/emails"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$[0]").value("a@example.com"))
-        .andExpect(jsonPath("$[1]").value("b@example.com"))
-        .andExpect(jsonPath("$[2]").value("c@example.com"));
+    private final MockMultipartFile mailDto = new MockMultipartFile("dto", "", MediaType.APPLICATION_JSON_VALUE,
+        "{\"sender\":\"buero@example.com\",\"recipients\":[\"info@example.com\"],\"subject\":\"Anfrage\",\"body\":\"<p>Hallo</p>\",\"benutzer\":\"Max Mustermann\"}"
+            .getBytes());
+
+    @Test
+    @DisplayName("JSON: Adresse wird ergaenzt")
+    void jsonErgaenztAdresse() throws Exception {
+      when(lieferantenRepository.findById(5L)).thenReturn(Optional.of(lieferant(5L)));
+
+      mockMvc.perform(post("/api/lieferanten/5/emails").contentType(MediaType.APPLICATION_JSON)
+              .content("{\"email\":\" Info@Example.com \"}"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.added").value(true));
+
+      verify(lieferantenRepository).save(any());
+      verifyNoInteractions(smtpVersandFabrik);
+    }
+
+    @Test
+    @DisplayName("JSON: vorhandene Adresse wird nicht doppelt gespeichert, fehlende Adresse ist 400")
+    void jsonVorhandenUndLeer() throws Exception {
+      var lieferant = lieferant(5L);
+      lieferant.getKundenEmails().add("info@example.com");
+      when(lieferantenRepository.findById(5L)).thenReturn(Optional.of(lieferant));
+
+      mockMvc.perform(post("/api/lieferanten/5/emails").contentType(MediaType.APPLICATION_JSON)
+              .content("{\"email\":\"info@example.com\"}"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.added").value(false));
+      mockMvc.perform(post("/api/lieferanten/5/emails").contentType(MediaType.APPLICATION_JSON)
+              .content("{\"email\":\"  \"}"))
+          .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("multipart: Mail wird gesendet und gespeichert")
+    void multipartSendetMail() throws Exception {
+      when(lieferantenRepository.findById(5L)).thenReturn(Optional.of(lieferant(5L)));
+      var smtp = org.mockito.Mockito.mock(org.example.email.EmailService.class);
+      when(smtpVersandFabrik.ausSystemEinstellungen()).thenReturn(smtp);
+      when(smtp.sendEmailWithMultipleAttachments(any(), any(), any(), any(), any(), any(), any()))
+          .thenReturn("<id-1@example.com>");
+      when(emailRepository.save(any())).thenAnswer(aufruf -> {
+        org.example.kalkulationsprogramm.domain.Email mail = aufruf.getArgument(0);
+        mail.setId(11L);
+        return mail;
+      });
+
+      mockMvc.perform(multipart("/api/lieferanten/5/emails").file(mailDto))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.id").value(11))
+          .andExpect(jsonPath("$.to").value("info@example.com"));
+
+      verify(lieferantenRepository, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
+    @DisplayName("multipart: unbekannter Lieferant ist 404, nichts wird gesendet")
+    void multipartUnbekannterLieferant() throws Exception {
+      when(lieferantenRepository.findById(Long.MAX_VALUE)).thenReturn(Optional.empty());
+
+      mockMvc.perform(multipart("/api/lieferanten/" + Long.MAX_VALUE + "/emails").file(mailDto))
+          .andExpect(status().isNotFound());
+
+      verifyNoInteractions(smtpVersandFabrik);
+    }
+
+    @Test
+    @DisplayName("multipart: scheitert der Versand, antwortet der Server mit 500")
+    void multipartVersandScheitert() throws Exception {
+      when(lieferantenRepository.findById(5L)).thenReturn(Optional.of(lieferant(5L)));
+      var smtp = org.mockito.Mockito.mock(org.example.email.EmailService.class);
+      when(smtpVersandFabrik.ausSystemEinstellungen()).thenReturn(smtp);
+      when(smtp.sendEmailWithMultipleAttachments(any(), any(), any(), any(), any(), any(), any()))
+          .thenThrow(new jakarta.mail.MessagingException("Server nicht erreichbar"));
+      when(emailRepository.save(any())).thenAnswer(aufruf -> aufruf.getArgument(0));
+
+      mockMvc.perform(multipart("/api/lieferanten/5/emails").file(mailDto))
+          .andExpect(status().isInternalServerError());
+    }
   }
 
   @Test
