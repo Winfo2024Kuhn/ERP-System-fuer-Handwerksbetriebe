@@ -748,4 +748,75 @@ class ZugferdExtractorServiceTest {
                 .noneMatch(zeile -> zeile.contains("Max_Mustermann") || zeile.contains("nicht-erlaubt"));
         assertThat(log).anyMatch(zeile -> zeile.startsWith("ZUGFeRD-Extraktion fehlgeschlagen"));
     }
+
+    /**
+     * Zahlungsbedingungen einer ZUGFeRD-PDF kommen aus der eingebetteten XML
+     * ({@code ERechnungZahlungsbedingungen}): Freitext, #SKONTO#-Zeile und unplausible Fälligkeit.
+     * Nur Dummy-Daten (Muster Metallhandel GmbH an Max Mustermann).
+     */
+    @Nested
+    class Zahlungsbedingungen {
+
+        private java.nio.file.Path rechnung(java.time.LocalDate datum, java.time.LocalDate faellig,
+                String bedingungen) throws Exception {
+            java.nio.file.Path ziel = java.nio.file.Files.createTempFile(tempDir, "zugferd-zahlung-", ".pdf");
+            try (org.mustangproject.ZUGFeRD.ZUGFeRDExporterFromA3 exporter =
+                    new org.mustangproject.ZUGFeRD.ZUGFeRDExporterFromA3()
+                            .setCreator("Test").setProducer("Test")
+                            .load(erzeugeBasisPdf().toString())) {
+                org.mustangproject.TradeParty seller = new org.mustangproject.TradeParty();
+                seller.setName("Muster Metallhandel GmbH");
+                org.mustangproject.TradeParty buyer = new org.mustangproject.TradeParty();
+                buyer.setName("Max Mustermann");
+                org.mustangproject.Product product = new org.mustangproject.Product();
+                product.setName("Flachstahl");
+                product.setVATPercent(new java.math.BigDecimal("19"));
+
+                org.mustangproject.Invoice invoice = new org.mustangproject.Invoice();
+                invoice.setNumber("MM-2026-0815");
+                invoice.setIssueDate(alsDate(datum));
+                invoice.setDueDate(alsDate(faellig));
+                invoice.setPaymentTermDescription(bedingungen);
+                invoice.setSender(seller);
+                invoice.setRecipient(buyer);
+                invoice.addItem(new org.mustangproject.Item(product, java.math.BigDecimal.ONE,
+                        new java.math.BigDecimal("100.00")));
+                exporter.setTransaction(invoice);
+                exporter.export(ziel.toString());
+            }
+            return ziel;
+        }
+
+        private java.util.Date alsDate(java.time.LocalDate tag) {
+            return java.util.Date.from(tag.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant());
+        }
+
+        @Test
+        void freitextSkontoUndUnplausibleFaelligkeit() throws Exception {
+            java.time.LocalDate datum = java.time.LocalDate.of(2026, 12, 10);
+            java.nio.file.Path pdf = rechnung(datum, datum, "  8 Tage/  2% Skonto/ 30 Tage netto");
+
+            ZugferdDaten result = service.extract(pdf.toString(), "rechnung.pdf");
+
+            assertThat(result.getRechnungsdatum()).isEqualTo(datum);
+            assertThat(result.getFaelligkeitsdatum()).isEqualTo(java.time.LocalDate.of(2027, 1, 9));
+            assertThat(result.getNettoTage()).isEqualTo(30);
+            assertThat(result.getSkontoTage()).isEqualTo(8);
+            assertThat(result.getSkontoProzent()).isEqualByComparingTo("2");
+        }
+
+        @Test
+        void xrechnungSkontoZeileMitFreitext() throws Exception {
+            java.nio.file.Path pdf = rechnung(java.time.LocalDate.of(2026, 12, 8), java.time.LocalDate.of(2027, 1, 7),
+                    "#SKONTO#TAGE=14#PROZENT=2.00#BASISBETRAG=266.79#\n"
+                            + "Zahlung innerh. 14 Tage mit 2 % Skonto Zahlung innerh. 30 Tage rein netto");
+
+            ZugferdDaten result = service.extract(pdf.toString(), "rechnung.pdf");
+
+            assertThat(result.getFaelligkeitsdatum()).isEqualTo(java.time.LocalDate.of(2027, 1, 7));
+            assertThat(result.getNettoTage()).isEqualTo(30);
+            assertThat(result.getSkontoTage()).isEqualTo(14);
+            assertThat(result.getSkontoProzent()).isEqualByComparingTo("2");
+        }
+    }
 }

@@ -24,6 +24,7 @@ import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
+import org.example.kalkulationsprogramm.service.offeneposten.EingangsrechnungPruefhinweise;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungLinks;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.example.kalkulationsprogramm.service.DateiSpeicherService;
@@ -511,6 +512,7 @@ public class OffenePostenController {
         if (gd.getDokument() != null && gd.getDokument().getTyp() != null) {
             dto.typ = gd.getDokument().getTyp().name();
         }
+        dto.fehlendeAngaben = EingangsrechnungPruefhinweise.fuer(gd);
 
         return dto;
     }
@@ -558,5 +560,11 @@ public class OffenePostenController {
         public boolean skontoAbgelaufen;
         public Double tatsaechlichGezahlt;
         public boolean mitSkonto;
+
+        /**
+         * „Bitte prüfen“: fehlende oder unstimmige Angaben, nie {@code null}, leer = alles da
+         * (feste Texte aus {@link EingangsrechnungPruefhinweise}).
+         */
+        public List<String> fehlendeAngaben = List.of();
     }
 }

@@ -499,11 +499,15 @@ class DokumentAnalyseServiceTest {
         void parst_datum_im_basic_iso_format() throws Exception {
             String xmlContent = """
                 <?xml version="1.0" encoding="UTF-8"?>
-                <CrossIndustryInvoice>
-                    <ID>RE-001</ID>
-                    <ram:DateTimeString>20250315</ram:DateTimeString>
-                    <GrandTotalAmount>100.00</GrandTotalAmount>
-                </CrossIndustryInvoice>
+                <rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+                    xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+                    xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+                    <rsm:ExchangedDocument>
+                        <ram:ID>RE-001</ram:ID>
+                        <ram:IssueDateTime><udt:DateTimeString format="102">20250315</udt:DateTimeString></ram:IssueDateTime>
+                    </rsm:ExchangedDocument>
+                    <ram:GrandTotalAmount>100.00</ram:GrandTotalAmount>
+                </rsm:CrossIndustryInvoice>
                 """;
 
             Path tempFile = Files.createTempFile("test", ".xml");
@@ -529,7 +533,7 @@ class DokumentAnalyseServiceTest {
         void liest_betraege_aus_ubl_xrechnung_mit_currencyId_attribut() throws Exception {
             String xmlContent = """
                 <?xml version="1.0" encoding="UTF-8"?>
-                <ubl:Invoice xmlns:cbc="urn:cbc" xmlns:cac="urn:cac" xmlns:ubl="urn:ubl">
+                <ubl:Invoice xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:ubl="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2">
                     <cbc:ID>2026-0814</cbc:ID>
                     <cbc:IssueDate>2026-05-29</cbc:IssueDate>
                     <cbc:DueDate>2026-06-12</cbc:DueDate>

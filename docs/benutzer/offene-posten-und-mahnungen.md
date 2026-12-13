@@ -79,6 +79,8 @@ Unter **Projektmanagement → Dokumente**, Reiter „Ausgang“, hat jede Rechnu
 
 Gutschriften von Lieferanten stehen eingerückt unter der Rechnung, zu der sie gehören. Überfällige Lieferantenrechnungen sind rot markiert; die Glocke meldet sie ab drei Tagen vor Fälligkeit.
 
+**Bitte prüfen:** Lieferantenrechnungen liest das Programm automatisch aus, aus der E-Rechnung oder per KI aus dem PDF. Fehlt dabei die Rechnungsnummer, das Rechnungsdatum, der Betrag oder das Zahlungsziel, liegt das Zahlungsziel nicht nach dem Rechnungsdatum oder war sich die KI unsicher, ist die Zeile gelb und neben der Nummer steht „Bitte prüfen“. Darunter steht klein, was fehlt (z. B. „Zahlungsziel fehlt“). Über der Tabelle zählt „… Rechnungen bitte prüfen“ alle markierten; das (i) daneben erklärt die Markierung. Rechnung über das Dokument-Symbol öffnen (bereits genehmigte Rechnungen beim Lieferanten im Reiter „Dokumente“ über den Stift), Werte ergänzen und speichern: Danach lädt die Liste neu und die Markierung ist von selbst weg. Geändert wird nichts automatisch. Bezahlte Rechnungen werden nie markiert. Ist eine Rechnung überfällig und zu prüfen, bleibt die Zeile rot und beide Schilder stehen nebeneinander.
+
 ## Lieferantenrechnungen genehmigen und wer was sieht
 
 In **Finanzen & Controlling → Offene Posten**, Reiter „Eingangsrechnungen“, gibt das Schild-Symbol in der Spalte „Genehmigt“ eine Rechnung frei. Noch nicht genehmigte Rechnungen lassen sich über das Dokument-Symbol korrigieren, genehmigte nur noch ansehen.

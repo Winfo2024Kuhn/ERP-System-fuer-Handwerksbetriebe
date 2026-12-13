@@ -140,4 +140,24 @@ class LieferantGeschaeftsdatenUebernahmeTest {
         assertThat(gd.getReferenzNummer()).isEqualTo("AB-1");
         assertThat(gd.getBestellnummer()).isEqualTo("B-1");
     }
+
+    @Test
+    void speichernVonHandNimmtDieMarkierungUnsichererWerteWeg() {
+        var gd = new LieferantGeschaeftsdokument();
+        gd.setManuellePruefungErforderlich(true);
+
+        uebernimm(aenderung(r -> r.dokumentNummer = "MM-2026-0001"), gd);
+
+        assertThat(gd.getManuellePruefungErforderlich()).isFalse();
+    }
+
+    @Test
+    void ungueltigeEingabeLaesstDieMarkierungStehen() {
+        var gd = new LieferantGeschaeftsdokument();
+        gd.setManuellePruefungErforderlich(true);
+
+        assertThatThrownBy(() -> uebernimm(aenderung(r -> r.dokumentDatum = "kaputt"), gd))
+                .isInstanceOf(UngueltigeEingabeException.class);
+        assertThat(gd.getManuellePruefungErforderlich()).isTrue();
+    }
 }

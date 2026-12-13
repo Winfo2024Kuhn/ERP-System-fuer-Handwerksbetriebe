@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.UntdidCodeliste;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
+import org.example.kalkulationsprogramm.service.erechnung.ERechnungZahlungsbedingungen;
 import org.mustangproject.ZUGFeRD.ZUGFeRDImporter;
 import org.springframework.stereotype.Service;
 
@@ -38,22 +39,25 @@ public class ZugferdExtractorService {
         try {
             ZUGFeRDImporter zugFeRDImporter = new ZUGFeRDImporter(pdfPath);
             data.setRechnungsnummer(zugFeRDImporter.getInvoiceID());
-            String rechnungsdatum = zugFeRDImporter.getIssueDate();
-            if (rechnungsdatum != null) {
-                data.setRechnungsdatum(parseDate(rechnungsdatum));
-            }
-            // getDueDate() wirft in Mustang eine NPE, wenn die Rechnung KEIN
-            // Fälligkeitsdatum hat (z.B. bereits bezahlte Amazon-Rechnungen).
-            // Eigenes try-catch, damit das nicht die gesamte Extraktion abbricht
-            // und Betrag/Netto trotzdem ausgelesen werden.
+
+            // Versuche RAW XML zu bekommen für erweiterte Felder
+            String rawXml = null;
             try {
-                String faelligkeitsdatum = zugFeRDImporter.getDueDate();
-                if (faelligkeitsdatum != null) {
-                    data.setFaelligkeitsdatum(parseDate(faelligkeitsdatum));
+                byte[] xmlBytes = zugFeRDImporter.getRawXML();
+                if (xmlBytes != null) {
+                    rawXml = dekodiereXml(xmlBytes);
                 }
             } catch (Exception e) {
-                log.debug("Kein Fälligkeitsdatum in ZUGFeRD (z.B. bereits bezahlte Rechnung): {}", e.getMessage());
+                log.debug("Konnte Raw-XML nicht auslesen: {}", e.getMessage());
             }
+
+            // Rechnungsdatum, Fälligkeit, Netto-Tage und Skonto aus der eingebetteten XML – dieselbe
+            // Stelle wie bei reiner XML (Freitext, Plausibilität). Was dort fehlt, ergänzt Mustang je Feld.
+            ERechnungZahlungsbedingungen.ausXml(rawXml).ifPresent(zahlung -> uebernimmZahlungsbedingungen(data, zahlung));
+            if (data.getRechnungsdatum() == null || data.getFaelligkeitsdatum() == null) {
+                ergaenzeDatumAusMustang(zugFeRDImporter, data);
+            }
+
             String amount = zugFeRDImporter.getAmount();
             if (amount != null) {
                 data.setBetrag(new BigDecimal(amount.replace(',', '.')));
@@ -81,16 +85,6 @@ public class ZugferdExtractorService {
             data.setKundenName(restoreUmlauts(zugFeRDImporter.getBuyerTradePartyName()));
             data.setKundennummer(zugFeRDImporter.getBuyerTradePartyID());
 
-            // Versuche RAW XML zu bekommen für erweiterte Felder
-            String rawXml = null;
-            try {
-                byte[] xmlBytes = zugFeRDImporter.getRawXML();
-                if (xmlBytes != null) {
-                    rawXml = dekodiereXml(xmlBytes);
-                }
-            } catch (Exception e) {
-                log.debug("Konnte Raw-XML nicht auslesen: {}", e.getMessage());
-            }
 
             // Bestellnummer aus XML extrahieren (BuyerOrderReferencedDocument = unsere Bestellnummer)
             if (rawXml != null) {
@@ -127,29 +121,6 @@ public class ZugferdExtractorService {
                     log.info("ZUGFeRD Referenznummer/Auftragsnummer gefunden: {}", referenzNummer);
                 }
 
-                // Skonto aus XML extrahieren (ApplicableTradePaymentDiscountTerms)
-                String skontoPercent = extractFromXml(rawXml,
-                        "PaymentDiscountTerms>.*?CalculationPercent>([^<]+)</");
-                String skontoDays = extractFromXml(rawXml,
-                        "PaymentDiscountTerms>.*?BasisPeriodMeasure[^>]*>([^<]+)</");
-
-                if (skontoPercent != null) {
-                    try {
-                        data.setSkontoProzent(new BigDecimal(skontoPercent.replace(',', '.')));
-                        log.info("ZUGFeRD Skonto Prozent gefunden: {}", skontoPercent);
-                    } catch (NumberFormatException e) {
-                        log.debug("Konnte Skonto-Prozent nicht parsen: {}", skontoPercent);
-                    }
-                }
-                if (skontoDays != null) {
-                    try {
-                        data.setSkontoTage(Integer.parseInt(skontoDays.trim()));
-                        log.info("ZUGFeRD Skonto Tage gefunden: {}", skontoDays);
-                    } catch (NumberFormatException e) {
-                        log.debug("Konnte Skonto-Tage nicht parsen: {}", skontoDays);
-                    }
-                }
-
                 // TypeCode aus XML extrahieren (UNTDID 1001 Dokumenttyp)
                 String typeCode = extractFromXml(rawXml,
                         "TypeCode>([^<]+)</");
@@ -164,33 +135,6 @@ public class ZugferdExtractorService {
 
                 // Artikelpositionen aus XML extrahieren (IncludedSupplyChainTradeLineItem)
                 data.setArtikelPositionen(extractLineItems(rawXml));
-            }
-
-            // Fallback: Skonto via Reflection (ab Mustang 2.20)
-            if (data.getSkontoProzent() == null) {
-                try {
-                    java.lang.reflect.Method getCashDiscountsMethod = ZUGFeRDImporter.class
-                            .getMethod("getCashDiscounts");
-                    Object cashDiscountsList = getCashDiscountsMethod.invoke(zugFeRDImporter);
-                    if (cashDiscountsList instanceof java.util.List<?> list && !list.isEmpty()) {
-                        Object firstDiscount = list.getFirst();
-                        java.lang.reflect.Method getPercentMethod = firstDiscount.getClass().getMethod("getPercent");
-                        Object percent = getPercentMethod.invoke(firstDiscount);
-                        if (percent instanceof BigDecimal bd) {
-                            data.setSkontoProzent(bd);
-                            log.info("ZUGFeRD Skonto via API: {}%", bd);
-                        }
-                        java.lang.reflect.Method getDaysMethod = firstDiscount.getClass().getMethod("getDays");
-                        Object days = getDaysMethod.invoke(firstDiscount);
-                        if (days instanceof Integer i) {
-                            data.setSkontoTage(i);
-                        }
-                    }
-                } catch (NoSuchMethodException e) {
-                    log.debug("Mustang-Version < 2.20, getCashDiscounts() nicht verfügbar");
-                } catch (Exception e) {
-                    log.debug("Skonto via API nicht verfügbar: {}", e.getMessage());
-                }
             }
 
             // Netto und Steuersatz stehen in der Rechnung selbst – früher wurde fest mit 19 %
@@ -208,15 +152,6 @@ public class ZugferdExtractorService {
             }
             data.setBetragNetto(netto);
 
-            // NettoTage aus Fälligkeitsdatum berechnen
-            if (data.getRechnungsdatum() != null && data.getFaelligkeitsdatum() != null) {
-                long tage = java.time.temporal.ChronoUnit.DAYS.between(
-                        data.getRechnungsdatum(), data.getFaelligkeitsdatum());
-                if (tage > 0) {
-                    data.setNettoTage((int) tage);
-                }
-            }
-
             // Ohne Dateinamen: er trägt Namen aus den Rechnungen (DSGVO).
             log.info("ZUGFeRD-Extraktion abgeschlossen: Nr={}, Betrag={}, Skonto={}%/{}Tage, Bestell={}",
                     data.getRechnungsnummer(), data.getBetrag(),
@@ -228,6 +163,48 @@ public class ZugferdExtractorService {
                     e.getClass().getSimpleName());
         }
         return data;
+    }
+
+    private static void uebernimmZahlungsbedingungen(ZugferdDaten data, ERechnungZahlungsbedingungen zahlung) {
+        if (zahlung.rechnungsdatum() != null) {
+            data.setRechnungsdatum(zahlung.rechnungsdatum());
+        }
+        data.setFaelligkeitsdatum(zahlung.faellig());
+        data.setNettoTage(zahlung.nettoTage());
+        if (zahlung.skonto() != null) {
+            data.setSkontoTage(zahlung.skonto().tage());
+            data.setSkontoProzent(zahlung.skonto().prozent());
+        }
+    }
+
+    /**
+     * Rückfall je Feld (unlesbare XML wie ZUGFeRD 1, oder ein Wert fehlt in der XML): Rechnungsdatum
+     * und Fälligkeit über Mustang, nur wo noch nichts steht; Netto-Tage dann aus der Differenz.
+     */
+    private void ergaenzeDatumAusMustang(ZUGFeRDImporter zugFeRDImporter, ZugferdDaten data) {
+        String rechnungsdatum = data.getRechnungsdatum() == null ? zugFeRDImporter.getIssueDate() : null;
+        if (rechnungsdatum != null) {
+            data.setRechnungsdatum(parseDate(rechnungsdatum));
+        }
+        // getDueDate() wirft in Mustang eine NPE, wenn die Rechnung KEIN
+        // Fälligkeitsdatum hat (z.B. bereits bezahlte Amazon-Rechnungen).
+        // Eigenes try-catch, damit das nicht die gesamte Extraktion abbricht
+        // und Betrag/Netto trotzdem ausgelesen werden.
+        try {
+            String faelligkeitsdatum = data.getFaelligkeitsdatum() == null ? zugFeRDImporter.getDueDate() : null;
+            if (faelligkeitsdatum != null) {
+                data.setFaelligkeitsdatum(parseDate(faelligkeitsdatum));
+            }
+        } catch (Exception e) {
+            log.debug("Kein Fälligkeitsdatum in ZUGFeRD (z.B. bereits bezahlte Rechnung): {}", e.getMessage());
+        }
+        if (data.getNettoTage() == null && data.getRechnungsdatum() != null && data.getFaelligkeitsdatum() != null) {
+            long tage = java.time.temporal.ChronoUnit.DAYS.between(
+                    data.getRechnungsdatum(), data.getFaelligkeitsdatum());
+            if (tage > 0) {
+                data.setNettoTage((int) tage);
+            }
+        }
     }
 
     /**

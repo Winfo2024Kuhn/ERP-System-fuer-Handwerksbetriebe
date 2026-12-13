@@ -115,6 +115,9 @@ Lieferantenrechnungen (`LieferantGeschaeftsdokument`) verwalten den Zahlungsstat
 | `POST` | `/api/offene-posten/ausgang/import` | Ausgangsrechnung nacherfassen (derzeit ohne Oberfläche) |
 | `GET` | `/api/offene-posten/eingang` | Offene Eingangsrechnungen (gefiltert nach Abteilungsrechten) |
 | `GET` | `/api/offene-posten/eingang/alle` | Alle Eingangsrechnungen, auch bezahlte (gefiltert nach Abteilungsrechten) |
+
+**„Bitte prüfen“ (`fehlendeAngaben`):** Jede Eingangsrechnungs-Zeile der beiden GET-Endpunkte trägt `fehlendeAngaben` (Liste, nie `null`; leer = alles da). Mögliche Einträge in dieser Reihenfolge: „Rechnungsnummer fehlt“, „Rechnungsdatum fehlt“, „Betrag fehlt“ (leer oder 0), „Zahlungsziel fehlt“, „Zahlungsziel liegt nicht nach dem Rechnungsdatum“ (nur wenn es davor liegt; am Rechnungsdatum, „sofort netto“, ist es in Ordnung), „Automatisch gelesene Werte unsicher“ (`manuellePruefungErforderlich`). Bezahlte Rechnungen (`bezahlt` oder `bereitsGezahlt`) haben nie Einträge, bei Gutschriften entfallen die beiden Zahlungsziel-Punkte. Gerechnet wird nur in `service/offeneposten/EingangsrechnungPruefhinweise` (rein). Die Liste ist nicht gespeichert: Sie verschwindet von selbst, sobald die Werte stimmen. Speichert jemand die Geschäftsdaten von Hand (`PUT /api/lieferant-dokumente/{id}` über `LieferantGeschaeftsdatenUebernahme`, `PUT /api/bestellungen-uebersicht/geschaeftsdaten/{dokId}`), wird `manuellePruefungErforderlich` auf `false` gesetzt (`LieferantGeschaeftsdokument.alsVonHandGeprueftMarkieren()`).
+
 | `PUT` | `/api/offene-posten/eingang/{id}/bezahlt` | Eingangsrechnung bezahlt/unbezahlt (mit Skonto-Berechnung) |
 | `PATCH` | `/api/offene-posten/eingang/{id}/genehmigen` | Eingangsrechnung genehmigen (nur mit Recht „Rechnungen genehmigen“) |
 
@@ -228,7 +231,7 @@ Im `Dokumenttyp`-Enum (u. a. für Textbausteine) sind Mahnungen als eigene Typen
 | `mitSkonto` | `Boolean` | `true` wenn Skonto bei Zahlung genutzt wurde |
 | `tatsaechlichGezahlt` | `BigDecimal` | Tatsächlich gezahlter Betrag nach Skonto |
 
-Skonto-Angaben kommen aus der E-Rechnung (ZUGFeRD) oder aus der KI-Analyse.
+Skonto-Angaben und Netto-Tage kommen aus der E-Rechnung (XRechnung oder ZUGFeRD, über `service/erechnung/ERechnungZahlungsbedingungen`, auch aus Freitext wie „8 Tage 2 % Skonto, 30 Tage netto“) oder aus der KI-Analyse.
 
 ### 6.2 Berechnung
 

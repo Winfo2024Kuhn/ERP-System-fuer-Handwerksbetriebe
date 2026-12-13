@@ -7,63 +7,15 @@ import { useToast } from './ui/toast';
 import LieferantDokumentModal from './LieferantDokumentModal';
 import type { LieferantDokument } from '../types';
 import { useHakenSpeichern } from '../hooks/useHakenSpeichern';
-import { cn } from '../lib/utils';
-import { zahlungsartLabel } from '../lib/zahlungsart';
-import { ERechnungHinweis } from '../features/lieferanten/dokumente/ERechnungHinweis';
-import type { ERechnungAngaben } from '../features/lieferanten/dokumente/erechnungRegeln';
-
-// API Types
-interface Eingangsrechnung extends ERechnungAngaben {
-    id: number;
-    dokumentId: number;
-    lieferantId: number;
-    lieferantName: string;
-    dokumentNummer: string;
-    dokumentDatum: string | null;
-    zahlungsziel: string | null;
-    betragNetto: number | null;
-    betragBrutto: number | null;
-    bezahlt: boolean;
-    bezahltAm: string | null;
-    bereitsGezahlt: boolean;
-    zahlungsart: string | null;
-    dateiname: string;
-    pdfUrl: string;
-    ueberfaellig: boolean;
-    genehmigt: boolean;
-    darfGenehmigen: boolean; // Vom Backend: true, wenn die Abteilung des Users das Recht „Rechnungen genehmigen“ hat
-    // Skonto-Felder
-    skontoTage: number | null;
-    skontoProzent: number | null;
-    nettoTage: number | null;
-    skontoFrist: string | null;
-    skontoVerbleibendeTage: number | null;
-    skontoAbgelaufen: boolean;
-    tatsaechlichGezahlt: number | null;
-    mitSkonto: boolean;
-    referenzNummer?: string;
-    typ?: string;
-}
+import { type Eingangsrechnung, formatEuro, zuPruefenAnzahl } from '../features/offenePosten/eingangsrechnung';
+import { EingangsrechnungZeile } from '../features/offenePosten/EingangsrechnungZeile';
+import { ZuPruefenHinweis } from '../features/offenePosten/BittePruefen';
 
 /** Die PC-Anmeldung (Sitzung) reicht; der Anmelde-Code der Handy-App geht hier nie mit. */
 const JSON_HEADER = { 'Content-Type': 'application/json' };
 
 const KEIN_GENEHMIGUNGSRECHT =
     'Keine Berechtigung zum Genehmigen. Das Recht „Rechnungen genehmigen“ wird je Abteilung unter Einstellungen → Abteilungen & Rechte vergeben.';
-
-
-// Format date to German locale
-const formatDate = (isoText: string | undefined | null): string => {
-    if (!isoText) return '–';
-    const date = new Date(isoText);
-    return Number.isNaN(date.getTime()) ? '–' : date.toLocaleDateString('de-DE');
-};
-
-// Format euro amount
-const formatEuro = (value: number | undefined | null): string => {
-    if (value == null || !Number.isFinite(value)) return '–';
-    return new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
-};
 
 interface EingangsrechnungenTabProps {
     onOpenPdf?: (url: string, title: string) => void;
@@ -234,6 +186,22 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
     const offeneCount = visibleItems.filter(i => !i.bezahlt).length;
     const overdueCount = visibleItems.filter(i => !i.bezahlt && i.ueberfaellig).length;
     const genehmigtCount = visibleItems.filter(i => !i.bezahlt && i.genehmigt).length;
+    const zuPruefenCount = zuPruefenAnzahl(visibleItems);
+
+    const renderRow = (item: Eingangsrechnung, isChild = false) => (
+        <EingangsrechnungZeile
+            key={item.id}
+            item={item}
+            isChild={isChild}
+            inArbeit={inArbeit.has(item.id)}
+            canApprove={canApprove}
+            oeffnet={openingEditor === item.id}
+            onLieferant={lieferantId => navigate(`/lieferanten?lieferantId=${lieferantId}`)}
+            onOeffnen={handleOpenDokument}
+            onBezahlt={toggleBezahlt}
+            onGenehmigt={toggleGenehmigt}
+        />
+    );
 
     if (loading) {
         return (
@@ -258,190 +226,6 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
             </Card>
         );
     }
-
-    const renderRow = (item: Eingangsrechnung, isChild = false) => (
-        <tr
-            key={item.id}
-            aria-busy={inArbeit.has(item.id) || undefined}
-            className={`align-top transition-colors ${item.bezahlt ? 'bg-green-50/60 opacity-60' : item.ueberfaellig ? 'bg-red-50/50 hover:bg-red-50' : 'bg-white hover:bg-slate-50/80'} ${isChild ? 'bg-slate-50/30' : ''}`}
-        >
-            {/* Lieferant */}
-            <td className="px-4 py-3 text-sm">
-                {!isChild ? (
-                    item.lieferantId ? (
-                        <button
-                            onClick={() => navigate(`/lieferanten?lieferantId=${item.lieferantId}`)}
-                            className="font-medium text-rose-600 hover:text-rose-800 hover:underline transition-colors"
-                        >
-                            {item.lieferantName || '–'}
-                        </button>
-                    ) : (
-                        <span className="font-medium text-slate-900">{item.lieferantName || '–'}</span>
-                    )
-                ) : (
-                    <div className="flex items-center gap-2 text-slate-500 pl-4">
-                        <span className="text-xl leading-none">↳</span>
-                        <span className="text-rose-600 font-medium">Gutschrift</span>
-                    </div>
-                )}
-            </td>
-            {/* Rechnungsnummer */}
-            <td className="px-4 py-3 text-sm text-slate-900">
-                <div className="flex items-center gap-2">
-                    <span>{item.dokumentNummer || '–'}</span>
-                    {item.bereitsGezahlt && (
-                        <span
-                            title="Beim Eingang als bezahlt markiert"
-                            className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
-                        >
-                            {zahlungsartLabel(item.zahlungsart) ?? 'Automatisch bezahlt'}
-                        </span>
-                    )}
-                    {item.ueberfaellig && !item.bezahlt && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
-                            <AlertTriangle className="w-3 h-3" />
-                            Überfällig
-                        </span>
-                    )}
-                </div>
-                <ERechnungHinweis
-                    originalXmlUrl={item.originalXmlUrl}
-                    lesefassung={item.lesefassung}
-                    dateiname={item.dateiname}
-                    belegName={`Rechnung ${item.dokumentNummer || item.id}`}
-                    className="mt-1"
-                />
-            </td>
-            {/* Datum */}
-            <td className="px-4 py-3 text-sm text-slate-600 whitespace-nowrap">
-                {formatDate(item.dokumentDatum)}
-            </td>
-            {/* Fällig */}
-            <td className="px-4 py-3 text-sm whitespace-nowrap">
-                <span className={item.ueberfaellig && !item.bezahlt ? 'text-red-600 font-semibold' : 'text-slate-600'}>
-                    {formatDate(item.zahlungsziel)}
-                </span>
-            </td>
-            {/* Skonto */}
-            <td className="px-4 py-3 text-center text-sm whitespace-nowrap">
-                {item.skontoProzent != null && item.skontoTage != null ? (
-                    <div className="flex flex-col items-center gap-1">
-                        <span className="text-slate-700 font-medium">{item.skontoProzent}%</span>
-                        {!item.bezahlt && (
-                            item.skontoAbgelaufen ? (
-                                <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
-                                    abgelaufen
-                                </span>
-                            ) : item.skontoVerbleibendeTage != null ? (
-                                <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${item.skontoVerbleibendeTage <= 2
-                                    ? 'bg-red-100 text-red-700'
-                                    : item.skontoVerbleibendeTage <= 5
-                                        ? 'bg-amber-100 text-amber-700'
-                                        : 'bg-green-100 text-green-700'
-                                    }`}>
-                                    noch {item.skontoVerbleibendeTage} {item.skontoVerbleibendeTage === 1 ? 'Tag' : 'Tage'}
-                                </span>
-                            ) : null
-                        )}
-                        {item.bezahlt && item.mitSkonto && (
-                            <span className="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
-                                ✓ genutzt
-                            </span>
-                        )}
-                    </div>
-                ) : (
-                    <span className="text-slate-400">–</span>
-                )}
-            </td>
-            {/* Netto */}
-            <td className="px-4 py-3 text-right text-sm text-slate-600 whitespace-nowrap">
-                {item.betragNetto != null ? `${formatEuro(item.betragNetto)} €` : '–'}
-            </td>
-            {/* Brutto */}
-            <td className="px-4 py-3 text-right text-sm font-semibold text-slate-900 whitespace-nowrap">
-                {item.betragBrutto != null ? `${formatEuro(item.betragBrutto)} €` : '–'}
-                {item.bezahlt && item.mitSkonto && item.tatsaechlichGezahlt != null && (
-                    <div className="text-xs text-green-600 font-normal">
-                        gezahlt: {formatEuro(item.tatsaechlichGezahlt)} €
-                    </div>
-                )}
-            </td>
-
-            {/* Dokument öffnen */}
-            <td className="px-4 py-3 text-center">
-                {item.pdfUrl ? (
-                    <button
-                        onClick={() => handleOpenDokument(item)}
-                        disabled={openingEditor === item.id}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-rose-200 hover:text-rose-600 disabled:opacity-60"
-                        title={item.genehmigt ? 'Rechnung öffnen' : 'Rechnung bearbeiten'}
-                    >
-                        {openingEditor === item.id ? (
-                            <RefreshCw className="w-5 h-5 animate-spin" />
-                        ) : (
-                            <FileText className="w-5 h-5" />
-                        )}
-                    </button>
-                ) : (
-                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-dashed border-slate-200 text-slate-300">
-                        <FileText className="w-5 h-5" />
-                    </span>
-                )}
-            </td>
-
-            {/* Genehmigt */}
-            <td className="px-4 py-3 text-center">
-                <div className="flex justify-center">
-                    <label
-                        className={cn(
-                            'inline-flex items-center justify-center p-1.5 rounded-full transition-colors focus-within:ring-2 focus-within:ring-rose-500',
-                            !canApprove ? 'cursor-not-allowed opacity-70'
-                                : inArbeit.has(item.id) ? 'cursor-wait opacity-60'
-                                    : 'cursor-pointer hover:bg-slate-100'
-                        )}
-                        title={!canApprove ? 'Nur mit dem Abteilungsrecht „Rechnungen genehmigen“'
-                            : inArbeit.has(item.id) ? 'Wird gespeichert …' : 'Status ändern'}
-                    >
-                        <input
-                            type="checkbox"
-                            className="sr-only"
-                            aria-label={item.genehmigt ? 'Genehmigung zurücknehmen' : 'Rechnung genehmigen'}
-                            checked={item.genehmigt}
-                            onChange={() => toggleGenehmigt(item.id, item.genehmigt)}
-                            disabled={!canApprove || inArbeit.has(item.id)}
-                        />
-                        {item.genehmigt ? (
-                            <ShieldCheck className="w-5 h-5 text-emerald-600" />
-                        ) : (
-                            <ShieldCheck className="w-5 h-5 text-slate-300" />
-                        )}
-                    </label>
-                </div>
-            </td>
-
-            {/* Bezahlt */}
-            <td className="px-4 py-3 text-center">
-                <label
-                    title={inArbeit.has(item.id) ? 'Wird gespeichert …' : undefined}
-                    className={cn(
-                        'inline-flex items-center gap-2 text-sm font-medium',
-                        inArbeit.has(item.id) ? 'cursor-wait opacity-60' : 'cursor-pointer'
-                    )}
-                >
-                    <input
-                        type="checkbox"
-                        checked={item.bezahlt}
-                        disabled={inArbeit.has(item.id)}
-                        onChange={() => toggleBezahlt(item.id, item.bezahlt)}
-                        className="h-4 w-4 rounded border-slate-300 text-green-600 focus:ring-green-500"
-                    />
-                    <span className={item.bezahlt ? 'text-green-600' : 'text-slate-600'}>
-                        {item.bezahlt ? 'Bezahlt' : 'Offen'}
-                    </span>
-                </label>
-            </td>
-        </tr>
-    );
 
     return (
         <div className="space-y-4">
@@ -495,6 +279,9 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
 
             {/* Controls */}
             <div className="flex items-center justify-end gap-4 animate-fadeInUp delay-1">
+                <div className="mr-auto">
+                    <ZuPruefenHinweis anzahl={zuPruefenCount} />
+                </div>
                 <label className="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
                     <input
                         type="checkbox"

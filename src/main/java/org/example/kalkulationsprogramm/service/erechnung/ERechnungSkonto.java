@@ -6,17 +6,18 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
-import org.example.kalkulationsprogramm.util.SicheresXml;
 import org.w3c.dom.Element;
 
 /**
  * Skonto einer E-Rechnung: so viel Prozent Abzug bei Zahlung innerhalb von so vielen Tagen.
- * Einzige Stelle, die Skonto in einer E-Rechnungs-XML erkennt – die Lesefassung und die
- * Geschäftsdaten ({@code DokumentAnalyseService}) nutzen beide diese Erkennung.
+ * Einzige Stelle, die Skonto in einer E-Rechnungs-XML erkennt – die Lesefassung ({@link #stufen})
+ * und die Geschäftsdaten ({@link #kuerzeste} über {@link ERechnungZahlungsbedingungen}) nutzen
+ * beide diese Erkennung.
  *
  * <p>Quellen: die XRechnung-Zeile {@code #SKONTO#TAGE=7#PROZENT=2.00#} in den Zahlungsbedingungen
  * (UBL {@code PaymentTerms/Note}, CII {@code SpecifiedTradePaymentTerms/Description}) und in CII
- * zusätzlich die strukturierte Angabe {@code ApplicableTradePaymentDiscountTerms}. Ein Skonto mit
+ * zusätzlich die strukturierte Angabe {@code ApplicableTradePaymentDiscountTerms}; für die
+ * Geschäftsdaten außerdem Freitext wie „14 Tage 2 % Skonto“ ({@link ZahlungsbedingungText}). Ein Skonto mit
  * 0 Tagen oder 0 Prozent ist keines. Nennt die Rechnung mehrere Stufen, zählt die mit der
  * kürzesten Frist – die Geschäftsdaten kennen nur eine Stufe.
  */
@@ -33,21 +34,23 @@ public record ERechnungSkonto(int tage, BigDecimal prozent) {
     }
 
     /**
-     * Das Skonto aus dem Inhalt einer E-Rechnungs-XML – leer, wenn die Datei keine lesbare
-     * E-Rechnung ist, kein Skonto nennt oder größer ist als {@link AnhangPaarung#MAX_XML_BYTES}.
+     * Skonto mit der kürzesten Frist für die Geschäftsdaten ({@link ERechnungZahlungsbedingungen}):
+     * die Stufen aus {@link #stufen(Element)} und zusätzlich die aus dem Freitext der
+     * Zahlungsbedingungen ({@link ZahlungsbedingungText}), z. B. „8 Tage 2 % Skonto, 30 Tage netto“.
      */
-    public static Optional<ERechnungSkonto> ausXml(String xmlInhalt) {
-        if (xmlInhalt == null || xmlInhalt.isBlank() || xmlInhalt.length() > AnhangPaarung.MAX_XML_BYTES) {
-            return Optional.empty();
+    static Optional<ERechnungSkonto> kuerzeste(Element wurzel, List<ZahlungsbedingungText> freitexte) {
+        List<ERechnungSkonto> alle = new ArrayList<>(stufen(wurzel));
+        for (ZahlungsbedingungText text : freitexte) {
+            text.skonto().stream().filter(stufe -> !alle.contains(stufe))
+                    .forEach(alle::add);
         }
-        try {
-            return ausWurzel(SicheresXml.parse(xmlInhalt).getDocumentElement());
-        } catch (RuntimeException e) {
-            return Optional.empty();
-        }
+        return alle.stream().min(Comparator.comparingInt(ERechnungSkonto::tage));
     }
 
-    /** Alle Skonto-Stufen der Rechnung, die kürzeste Frist zuerst. */
+    /**
+     * Alle Skonto-Stufen der Rechnung, die kürzeste Frist zuerst – nur die XRechnung-Zeile und die
+     * strukturierte Angabe, kein Freitext (den druckt die Lesefassung ohnehin, wie er dasteht).
+     */
     static List<ERechnungSkonto> stufen(Element wurzel) {
         List<ERechnungSkonto> stufen = new ArrayList<>();
         XmlKnoten knoten = XmlKnoten.von(wurzel);
@@ -65,10 +68,6 @@ public record ERechnungSkonto(int tage, BigDecimal prozent) {
         }
         stufen.sort(Comparator.comparingInt(ERechnungSkonto::tage));
         return stufen;
-    }
-
-    private static Optional<ERechnungSkonto> ausWurzel(Element wurzel) {
-        return stufen(wurzel).stream().findFirst();
     }
 
     private static void ausText(List<ERechnungSkonto> ziel, String text) {
