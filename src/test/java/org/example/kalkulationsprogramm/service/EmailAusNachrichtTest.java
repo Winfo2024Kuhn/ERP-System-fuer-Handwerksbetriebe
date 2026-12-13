@@ -19,7 +19,6 @@ import java.util.Properties;
 
 import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
-import org.example.kalkulationsprogramm.repository.EmailBlacklistRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -45,7 +44,6 @@ class EmailAusNachrichtTest {
 
     private static final long SENDEDATUM = 1_790_000_000_000L;
 
-    @Mock private EmailBlacklistRepository emailBlacklistRepository;
     @Mock private LieferantenRepository lieferantenRepository;
 
     private EmailAusNachricht ausNachricht;
@@ -54,7 +52,7 @@ class EmailAusNachrichtTest {
 
     @BeforeEach
     void aufbauen() throws Exception {
-        ausNachricht = new EmailAusNachricht(emailBlacklistRepository, lieferantenRepository);
+        ausNachricht = new EmailAusNachricht(lieferantenRepository);
         when(ordner.getFullName()).thenReturn("INBOX");
         when(ordner.getUID(any())).thenReturn(7L);
     }
@@ -109,25 +107,15 @@ class EmailAusNachrichtTest {
         }
 
         @Test
-        @DisplayName("Gesperrter Absender im Eingang: null, Adresse klein geschrieben geprüft")
-        void gesperrterAbsenderImEingang() throws Exception {
-            when(emailBlacklistRepository.existsByEmailAddress("max.mustermann@kunde.example")).thenReturn(true);
+        @DisplayName("Gesperrter Absender wird nicht mehr verworfen: die Mail entsteht, der Kern ordnet sie in Spam ein")
+        void gesperrterAbsenderWirdNichtVerworfen() throws Exception {
             Message msg = nachricht(Map.of());
             msg.setFrom(new InternetAddress("Max.Mustermann@Kunde.example"));
 
-            assertThat(ausNachricht.baue(msg, ordner, "<kopf@example.org>", false, EmailDirection.IN)).isNull();
-        }
-
-        @Test
-        @DisplayName("Gesperrter Absender im Gesendet-Ordner wird nicht geprüft und nicht verworfen")
-        void gesperrterAbsenderImAusgang() throws Exception {
-            when(emailBlacklistRepository.existsByEmailAddress(any())).thenReturn(true);
-
-            Email email = ausNachricht.baue(nachricht(Map.of()), ordner, "<kopf@example.org>", false,
-                    EmailDirection.OUT);
+            Email email = ausNachricht.baue(msg, ordner, "<kopf@example.org>", false, EmailDirection.IN);
 
             assertThat(email).isNotNull();
-            verify(emailBlacklistRepository, never()).existsByEmailAddress(any());
+            assertThat(email.getEinordnung().istEingeordnet()).as("einordnen tut nur der Kern").isFalse();
         }
 
         @Test
@@ -140,7 +128,6 @@ class EmailAusNachrichtTest {
 
             assertThat(email).isNotNull();
             assertThat(email.getFromAddress()).isNull();
-            verify(emailBlacklistRepository, never()).existsByEmailAddress(any());
         }
     }
 
@@ -148,52 +135,52 @@ class EmailAusNachrichtTest {
     class Newsletter {
 
         @Test
-        @DisplayName("Ohne Abmelde-Kopfzeile: kein Newsletter, keine Lieferanten-Abfrage")
+        @DisplayName("Ohne Abmelde-Kopfzeile: kein Hinweis, keine Lieferanten-Abfrage")
         void ohneAbmeldung() throws Exception {
             Email email = new Email();
             email.setFromAddress("max.mustermann@kunde.example");
 
-            ausNachricht.markiereNewsletter(nachricht(Map.of()), email);
+            boolean abmeldeKopf = ausNachricht.hatAbmeldeKopf(nachricht(Map.of()), email);
 
-            assertThat(email.isNewsletter()).isFalse();
+            assertThat(abmeldeKopf).isFalse();
             verify(lieferantenRepository, never()).existsByEmailDomain(any());
         }
 
         @Test
-        @DisplayName("Abmelde-Kopfzeile von fremder Domain: Newsletter")
+        @DisplayName("Abmelde-Kopfzeile von fremder Domain: Newsletter-Hinweis")
         void abmeldungFremd() throws Exception {
             Email email = new Email();
             email.setFromAddress("max.mustermann@Kunde.example");
 
-            ausNachricht.markiereNewsletter(
+            boolean abmeldeKopf = ausNachricht.hatAbmeldeKopf(
                     nachricht(Map.of("List-Unsubscribe", List.of("<mailto:ab@kunde.example>"))), email);
 
-            assertThat(email.isNewsletter()).isTrue();
+            assertThat(abmeldeKopf).isTrue();
             verify(lieferantenRepository).existsByEmailDomain("kunde.example");
         }
 
         @Test
-        @DisplayName("Abmelde-Kopfzeile von Lieferanten-Domain: kein Newsletter")
+        @DisplayName("Abmelde-Kopfzeile von Lieferanten-Domain: kein Hinweis")
         void abmeldungLieferant() throws Exception {
             when(lieferantenRepository.existsByEmailDomain("lieferant.example")).thenReturn(true);
             Email email = new Email();
             email.setFromAddress("max.mustermann@lieferant.example");
 
-            ausNachricht.markiereNewsletter(
+            boolean abmeldeKopf = ausNachricht.hatAbmeldeKopf(
                     nachricht(Map.of("List-Unsubscribe", List.of("<mailto:ab@lieferant.example>"))), email);
 
-            assertThat(email.isNewsletter()).isFalse();
+            assertThat(abmeldeKopf).isFalse();
         }
 
         @Test
-        @DisplayName("Abmelde-Kopfzeile ohne Absender-Adresse: Newsletter")
+        @DisplayName("Abmelde-Kopfzeile ohne Absender-Adresse: Newsletter-Hinweis")
         void abmeldungOhneAbsender() throws Exception {
             Email email = new Email();
 
-            ausNachricht.markiereNewsletter(
+            boolean abmeldeKopf = ausNachricht.hatAbmeldeKopf(
                     nachricht(Map.of("List-Unsubscribe", List.of("<mailto:ab@kunde.example>"))), email);
 
-            assertThat(email.isNewsletter()).isTrue();
+            assertThat(abmeldeKopf).isTrue();
             verify(lieferantenRepository, never()).existsByEmailDomain(any());
         }
     }

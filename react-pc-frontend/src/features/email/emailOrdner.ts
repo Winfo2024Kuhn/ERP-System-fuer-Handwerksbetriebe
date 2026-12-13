@@ -70,8 +70,9 @@ export function bekannterOrdner(folder: string | null | undefined): EmailOrdnerW
 
 /**
  * Wo eine Mail liegt. Bei der Suche in allen Ordnern zählt allein ihr eigener Ordner – ein fehlender
- * oder unbekannter wird nie auf den geöffneten Ordner abgebildet (sonst löschte man im Papierkorb
- * eine Posteingangs-Mail endgültig). Sonst liegt jede Zeile im geöffneten Ordner.
+ * oder unbekannter wird nie auf den geöffneten Ordner abgebildet (sonst bekäme eine Posteingangs-Mail
+ * im geöffneten Papierkorb dessen Knöpfe und ließe sich nicht in den Papierkorb legen). Sonst liegt jede
+ * Zeile im geöffneten Ordner.
  */
 export function ablageOrdner(email: Pick<EmailItem, 'folder'>, sucheInAllenOrdnern: boolean, aktiverOrdner: FolderType): EmailOrdnerWert | null {
     return sucheInAllenOrdnern ? bekannterOrdner(email.folder) : aktiverOrdner;

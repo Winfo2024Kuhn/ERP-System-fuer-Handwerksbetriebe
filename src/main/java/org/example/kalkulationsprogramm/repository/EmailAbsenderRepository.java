@@ -23,6 +23,9 @@ public interface EmailAbsenderRepository extends JpaRepository<EmailAbsender, Lo
     /** Wie {@link #findByEmailAdresseIgnoreCase}, aber robust gegen Adressen, die sich nur in Groß-/Kleinschreibung unterscheiden. */
     boolean existsByEmailAdresseIgnoreCase(String emailAdresse);
 
+    /** Ist die Adresse der Login (Benutzername) eines Postfachs? */
+    boolean existsByBenutzernameIgnoreCase(String benutzername);
+
     Optional<EmailAbsender> findFirstByHauptpostfachTrueOrderByIdAsc();
 
     Optional<EmailAbsender> findFirstByFuerGeschaeftsdokumenteTrueAndAktivTrueOrderByIdAsc();

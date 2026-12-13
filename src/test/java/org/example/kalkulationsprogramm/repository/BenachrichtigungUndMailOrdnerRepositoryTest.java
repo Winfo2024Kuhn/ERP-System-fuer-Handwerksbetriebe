@@ -77,8 +77,8 @@ class BenachrichtigungUndMailOrdnerRepositoryTest {
         e.setSubject(id);
         e.setFromAddress("kunde@example.org");
         e.setDirection(EmailDirection.IN);
-        e.setSpam(spam);
-        e.setNewsletter(newsletter);
+        org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe.setzeKategorie(e, spam ? org.example.kalkulationsprogramm.service.einordnung.EinordnungKategorie.SPAM
+                : newsletter ? org.example.kalkulationsprogramm.service.einordnung.EinordnungKategorie.NEWSLETTER : org.example.kalkulationsprogramm.service.einordnung.EinordnungKategorie.POSTEINGANG);
         e.setZuordnungTyp(zuordnung);
         e.setRead(gelesen);
         e.setSentAt(LocalDateTime.of(2026, 10, 1, 8, 0));
@@ -97,7 +97,5 @@ class BenachrichtigungUndMailOrdnerRepositoryTest {
         assertThat(emailRepository.findSpamOrdner()).extracting(Email::getSubject)
                 .containsExactlyInAnyOrder("spam-frei", "spam-gelesen");
         assertThat(emailRepository.findNewsletterOrdner()).extracting(Email::getSubject).containsExactly("news-frei");
-        // Die Bereinigung sieht weiter alle Spam-Mails und entscheidet selbst.
-        assertThat(emailRepository.findSpam()).hasSize(3);
     }
 }

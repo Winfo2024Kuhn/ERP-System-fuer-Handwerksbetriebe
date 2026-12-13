@@ -28,6 +28,10 @@ import lombok.extern.slf4j.Slf4j;
  * Ensemble: 40% Regel-Score + 60% Bayes-Score (wenn Modell bereit).
  * Cold-Start: 100% Regel-Score bis genug Trainingsbeispiele vorhanden.
  *
+ * Reine Bewertung ({@link #bewerte}); die Einordnung der Mail schreibt nur
+ * {@code service.einordnung.EinordnungService}. Wird im Folgepaket durch Prüfer und
+ * Entscheidungsregel ersetzt.
+ *
  * Whitelist (kein Spam):
  * - Rechnungs-Emails mit PDF/XML Attachment
  * - Emails von bekannten Lieferanten
@@ -50,11 +54,6 @@ public class SpamFilterService {
     // ═══════════════════════════════════════════════════════════════
     // KONFIGURATION
     // ═══════════════════════════════════════════════════════════════
-
-    /**
-     * Ab diesem Score wird eine Email als Spam markiert.
-     */
-    private static final int SPAM_THRESHOLD = 50;
 
     /**
      * Ab diesem Score wird eine Email automatisch in Spam verschoben (ohne User-Eingriff).
@@ -456,101 +455,84 @@ public class SpamFilterService {
     // ═══════════════════════════════════════════════════════════════
 
     /**
-     * Analysiert eine Email und berechnet den Spam-Score.
-     * Setzt auch isSpam und isNewsletter.
+     * Bewertet eine Mail, ohne sie zu ändern: Spam, Newsletter oder keins von beiden, mit dem Grund.
+     * Reihenfolge und Schwellen wie bisher: ausgehend, zugeordnet (auch Steuerberater), bekannter
+     * Lieferant oder Kunde sind nie Spam oder Newsletter; sonst Regel-Punkte, bei bereitem Lernfilter
+     * gemischt (40 % Regeln, 60 % Lernfilter), Spam ab {@value #AUTO_SPAM_THRESHOLD}; danach Newsletter
+     * über die Abmelde-Kopfzeile oder Newsletter-Merkmale.
+     *
+     * <p>Die Einordnung selbst schreibt nur der Kern {@code EinordnungService} (über den
+     * {@code UebergangsPruefer}).</p>
+     *
+     * @param abmeldeKopf Kopfzeile {@code List-Unsubscribe} vorhanden (Absender kein Lieferant)
      */
-    public void analyzeAndMarkSpam(Email email) {
-        // Die Handentscheidung (SPAM/HAM/HAM_IMPLICIT) hat immer Vorrang. Eine erneute
-        // Bewertung würde sie überschreiben, und Spam wandert auch auf dem Mailserver
-        // in den Spam-Ordner.
-        if (email.getUserSpamVerdict() != null) {
-            return;
-        }
-
-        // Ausgehende Emails sind niemals Spam
+    public Bewertung bewerte(Email email, boolean abmeldeKopf) {
         if (email.getDirection() == EmailDirection.OUT) {
-            email.setSpam(false);
-            email.setNewsletter(false);
-            email.setSpamScore(0);
-            return;
+            return new Bewertung(Ergebnis.KEIN_SPAM, Grund.AUSGEHEND, null);
         }
-
-        // WICHTIG: Zugeordnete Emails (auch Steuerberater-Post wie Lohnabrechnungen)
-        // dürfen niemals als Spam oder Newsletter markiert werden
+        // Zugeordnete Emails (auch Steuerberater-Post wie Lohnabrechnungen) sind nie Spam oder Newsletter.
         if (email.getLieferant() != null || email.getProjekt() != null || email.getAnfrage() != null
                 || email.getSteuerberater() != null) {
-            email.setSpam(false);
-            email.setNewsletter(false);
-            email.setSpamScore(0);
-            log.debug("[SpamFilter] Email übersprungen (zugeordnet): subject='{}'", email.getSubject());
-            return;
+            return new Bewertung(Ergebnis.KEIN_SPAM, Grund.ZUGEORDNET, null);
         }
-
-        // WICHTIG: Emails von bekannten Lieferanten-Domains dürfen NIEMALS
-        // als Spam oder Newsletter markiert werden - unabhängig vom Inhalt.
-        // Lieferanten senden oft über Newsletter-Tools (Mailchimp etc.),
-        // verwenden noreply@-Adressen oder haben "news"/"update" Keywords.
+        // Lieferanten senden oft über Newsletter-Tools, von noreply@-Adressen oder mit „news“ im
+        // Betreff – trotzdem nie Spam oder Newsletter.
         if (email.getFromAddress() != null && isFromLieferant(email.getFromAddress())) {
-            email.setSpam(false);
-            email.setNewsletter(false);
-            email.setSpamScore(0);
-            log.debug("[SpamFilter] Email von bekanntem Lieferant übersprungen: from='{}', subject='{}'",
-                    email.getFromAddress(), email.getSubject());
-            return;
+            return new Bewertung(Ergebnis.KEIN_SPAM, Grund.LIEFERANT, null);
         }
-
-        // WICHTIG: Emails von bekannten Kunden (Kunde, Projekt, Anfrage)
-        // dürfen NIEMALS als Spam markiert werden.
         if (email.getFromAddress() != null && isFromKnownKunde(email.getFromAddress())) {
-            email.setSpam(false);
-            email.setNewsletter(false);
-            email.setSpamScore(0);
-            log.debug("[SpamFilter] Email von bekanntem Kunden übersprungen: from='{}', subject='{}'",
-                    email.getFromAddress(), email.getSubject());
-            return;
+            return new Bewertung(Ergebnis.KEIN_SPAM, Grund.KUNDE, null);
         }
 
-        // 1. Spam Check (Regel-basiert)
         int ruleScore = calculateSpamScore(email);
+        double bayesProb = spamBayesService.isModelReady()
+                ? spamBayesService.predict(spamBayesService.tokenize(email))
+                : -1.0;
+        // Cold-Start nur Regeln, sonst Ensemble 40 % Regeln, 60 % Lernfilter.
+        int finalScore = bayesProb < 0 ? ruleScore : (int) (ruleScore * 0.4 + (int) (bayesProb * 100) * 0.6);
 
-        // 2. Bayes ML-Score (wenn Modell bereit)
-        double bayesProb = -1.0;
-        if (spamBayesService.isModelReady()) {
-            java.util.Set<String> tokens = spamBayesService.tokenize(email);
-            bayesProb = spamBayesService.predict(tokens);
-            email.setBayesScore(bayesProb >= 0 ? bayesProb : null);
+        if (finalScore >= AUTO_SPAM_THRESHOLD) {
+            // Spam hat Vorrang vor Newsletter.
+            log.info("[SpamFilter] Email als Spam erkannt (Score ≥ {}%): finalScore={} (rule={}, bayes={})",
+                    AUTO_SPAM_THRESHOLD, finalScore, ruleScore,
+                    bayesProb >= 0 ? String.format("%.2f", bayesProb) : "n/a");
+            return new Bewertung(Ergebnis.SPAM, Grund.PUNKTE, finalScore);
         }
-
-        // 3. Ensemble: Regel + Bayes kombinieren
-        int finalScore;
-        if (bayesProb < 0) {
-            // Cold-Start: nur Regel-Score
-            finalScore = ruleScore;
-        } else {
-            // Ensemble: 40% Regeln, 60% Bayes
-            int bayesScore = (int) (bayesProb * 100);
-            finalScore = (int) (ruleScore * 0.4 + bayesScore * 0.6);
+        // Newsletter nur, wenn die Mail kein Spam ist (sonst landete Spam mit „abmelden“-Link dort).
+        if (abmeldeKopf) {
+            return new Bewertung(Ergebnis.NEWSLETTER, Grund.ABMELDE_KOPF, finalScore);
         }
-
-        email.setSpamScore(finalScore);
-        email.setSpam(finalScore >= AUTO_SPAM_THRESHOLD);
-
-        if (email.isSpam()) {
-            // Echter Spam überschreibt Newsletter-Flag – Spam hat Vorrang
-            email.setNewsletter(false);
-            log.info("[SpamFilter] Email automatisch als Spam verschoben (Score ≥ {}%): finalScore={} (rule={}, bayes={}), subject='{}'",
-                    AUTO_SPAM_THRESHOLD, finalScore, ruleScore, bayesProb >= 0 ? String.format("%.2f", bayesProb) : "n/a",
-                    email.getSubject());
-            return;
+        if (checkForNewsletter(email)) {
+            return new Bewertung(Ergebnis.NEWSLETTER, Grund.NEWSLETTER_MERKMAL, finalScore);
         }
+        return new Bewertung(Ergebnis.KEIN_SPAM, Grund.PUNKTE, finalScore);
+    }
 
-        // 4. Newsletter Check – nur wenn Email KEIN Spam ist
-        // (verhindert, dass echter Spam mit "abmelden"-Links im Newsletter-Ordner landet)
-        if (!email.isNewsletter()) {
-            if (checkForNewsletter(email)) {
-                email.setNewsletter(true);
-            }
-        }
+    /**
+     * Ergebnis von {@link #bewerte}.
+     *
+     * @param punkte Gesamtpunkte (0–100), {@code null}, wenn ein Ausschluss vorher griff
+     */
+    public record Bewertung(Ergebnis ergebnis, Grund grund, Integer punkte) {
+    }
+
+    /** Was die Bewertung ergab. */
+    public enum Ergebnis {
+        KEIN_SPAM,
+        NEWSLETTER,
+        SPAM
+    }
+
+    /** Warum. */
+    public enum Grund {
+        AUSGEHEND,
+        ZUGEORDNET,
+        LIEFERANT,
+        KUNDE,
+        /** Nach Punkten (Spam, oder unter der Schwelle ohne Newsletter-Merkmal). */
+        PUNKTE,
+        ABMELDE_KOPF,
+        NEWSLETTER_MERKMAL
     }
 
     private static final List<String> NEWSLETTER_SENDER_KEYWORDS = List.of(
@@ -887,13 +869,6 @@ public class SpamFilterService {
         return "";
     }
 
-    /**
-     * Prüft ob eine Email Spam ist (ohne sie zu modifizieren).
-     */
-    public boolean isSpam(Email email) {
-        return calculateSpamScore(email) >= SPAM_THRESHOLD;
-    }
-
     // ═══════════════════════════════════════════════════════════════
     // HILFSMETHODEN
     // ═══════════════════════════════════════════════════════════════
@@ -997,24 +972,5 @@ public class SpamFilterService {
      * Internes Record für gewichtete Keywords.
      */
     private record SpamKeyword(String keyword, int weight) {
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // RESULT DTO
-    // ═══════════════════════════════════════════════════════════════
-
-    /**
-     * Ergebnis eines Batch-Spam-Scans.
-     */
-    public static class ScanResult {
-        public int totalScanned;
-        public int spamFound;
-        public int notSpam;
-
-        public ScanResult(int totalScanned, int spamFound, int notSpam) {
-            this.totalScanned = totalScanned;
-            this.spamFound = spamFound;
-            this.notSpam = notSpam;
-        }
     }
 }

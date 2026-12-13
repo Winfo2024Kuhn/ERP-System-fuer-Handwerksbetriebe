@@ -91,16 +91,16 @@ Die E-Mail wandert in den Papierkorb, eine Zeile der Liste mit dem ganzen Verlau
 
 „Verschieben nach“ → „Papierkorb“ und Ziehen auf den Papierkorb links wirken genauso, ebenfalls mit „Rückgängig“.
 
-Im Papierkorb löschen dieselben Knöpfe und Tasten endgültig – dann auch vom Mailserver. Das lässt sich nicht rückgängig machen, darum fragt das Programm vorher mit „Endgültig löschen?“ nach und nennt den Betreff.
+Das Programm löscht keine E-Mail endgültig. Im Papierkorb gibt es deshalb keinen Lösch-Knopf, und Entf tut dort nichts. Stattdessen steht oben bei der geöffneten E-Mail „Wiederherstellen“: Das holt sie in ihren alten Ordner zurück, z. B. wieder nach „Spam“ oder „Newsletter“. Sind mehrere E-Mails markiert, heißt der Knopf „Wiederherstellen (2)“. Auf dem Mail-Server bleibt eine gelöschte E-Mail dort, wo sie liegt; „In den Papierkorb“ wirkt nur im Programm. Findet die Suche in „Alle Ordner“ E-Mails aus verschiedenen Ordnern, legt „In Papierkorb“ nur die in den Papierkorb, die noch nicht dort liegen.
 
 Im Menü „…“ einer E-Mail:
-- „In Papierkorb“ (im Papierkorb: „Wiederherstellen“ holt die E-Mail in ihren alten Ordner zurück, z. B. wieder nach „Spam“ oder „Newsletter“; „Endgültig löschen“),
+- „In Papierkorb“ (im Papierkorb nicht vorhanden),
 - „Verschieben nach“,
 - „Als Spam markieren“ bzw. „Kein Spam“,
 - „Kein Newsletter“ / „Newsletter bestätigen“,
-- „Absender sperren“: löscht alle bisherigen E-Mails dieses Absenders und blockiert neue.
+- „Absender sperren“: Alle E-Mails dieses Absenders landen ab jetzt im Spam-Ordner, auch die bereits vorhandenen. Gelöscht wird nichts. E-Mails, die einem Projekt, einer Anfrage oder einem Lieferanten zugeordnet sind, bleiben, wo sie sind. Das Programm fragt vorher nach. Wer sich vertan hat: die E-Mail im Spam-Ordner öffnen und „Kein Spam“ wählen. Das holt sie zurück in den Posteingang und hebt die Sperre des Absenders auf.
 
-Mehrere E-Mails markiert man mit Strg- bzw. Cmd-Klick oder Umschalt-Klick; E-Mails lassen sich auch auf einen Ordner links ziehen. Papierkorb, Spam und Newsletter leert das Programm nach 30 Tagen von selbst – außer E-Mails, die einem Projekt, einer Anfrage oder einem Lieferanten zugeordnet sind: Die bleiben, bis jemand sie selbst endgültig löscht. Spam verschiebt das Programm auch auf dem Mail-Server in den Spam-Ordner, wenn das beim Postfach eingeschaltet ist (siehe [Einstellungen](einstellungen.md)).
+Mehrere E-Mails markiert man mit Strg- bzw. Cmd-Klick oder Umschalt-Klick; E-Mails lassen sich auch auf einen Ordner links ziehen. In Papierkorb, Spam und Newsletter bleiben E-Mails liegen; das Programm löscht dort nichts, auch nicht nach längerer Zeit. Über jedem dieser Ordner steht ein kurzer Hinweis, das (i) daneben erklärt, was im Hintergrund passiert. E-Mails, die zu einem Projekt, einer Anfrage oder einem Lieferanten gehören, kommen nie in den Spam, auch nicht von gesperrten Absendern. „Als Spam markieren“ fehlt bei ihnen deshalb; sind mehrere E-Mails markiert, zählt der Knopf nur die nicht zugeordneten. Spam verschiebt das Programm auch auf dem Mail-Server in den Spam-Ordner, wenn das beim Postfach eingeschaltet ist (siehe [Einstellungen](einstellungen.md)).
 
 ## Rechnungen von Lieferanten aus E-Mails
 

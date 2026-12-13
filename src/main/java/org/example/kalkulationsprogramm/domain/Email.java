@@ -6,6 +6,7 @@ import java.util.List;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.EntityListeners;
@@ -22,6 +23,9 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Transient;
 import jakarta.persistence.Table;
 
+import org.example.kalkulationsprogramm.service.einordnung.Einordnung;
+import org.example.kalkulationsprogramm.service.einordnung.EinordnungKategorie;
+import org.example.kalkulationsprogramm.service.einordnung.EinordnungService;
 import org.hibernate.annotations.BatchSize;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -146,7 +150,9 @@ public class Email {
     
     /**
      * Zeitstempel der Löschung (Papierkorb).
-     * Wenn gesetzt, ist die Email im Papierkorb.
+     * Wenn gesetzt, ist die Email im Papierkorb. Setzen und leeren nur über
+     * {@link EinordnungService#loesche(Email)} bzw. {@link EinordnungService#stelleWiederHer(Email)}
+     * ({@code EinordnungSchreibstellenTest}).
      */
     private LocalDateTime deletedAt;
 
@@ -250,32 +256,18 @@ public class Email {
     private String errorMessage;
 
     // ═══════════════════════════════════════════════════════════════
-    // SPAM-FILTER
+    // EINORDNUNG (Posteingang / Newsletter / Spam)
     // ═══════════════════════════════════════════════════════════════
 
     /**
-     * Spam-Score von 0-100. Höhere Werte = wahrscheinlicher Spam.
+     * Ablage der Mail samt Herkunft der Entscheidung. Ändern darf sie nur der Kern
+     * {@link EinordnungService} (deshalb kein Setter); lesen über {@link #getEinordnung()},
+     * {@link #isSpam()} und {@link #isNewsletter()}.
      */
-    @Column
-    private Integer spamScore = 0;
-
-    /**
-     * Wurde die Email als Spam markiert?
-     */
-    @Column(nullable = false)
-    private boolean isSpam = false;
-
-    /**
-     * User-Feedback für Supervised Learning: 'SPAM', 'HAM', oder null (kein Feedback).
-     */
-    @Column(length = 20)
-    private String userSpamVerdict;
-
-    /**
-     * Bayesian Spam-Wahrscheinlichkeit (0.0 - 1.0) vom Naive-Bayes-Modell.
-     */
-    @Column
-    private Double bayesScore;
+    @Embedded
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private Einordnung einordnung = new Einordnung();
 
     // ═══════════════════════════════════════════════════════════════
     // ANFRAGEN-ERKENNUNG (Inquiry Detection)
@@ -294,15 +286,8 @@ public class Email {
     private boolean isPotentialInquiry = false;
 
     // ═══════════════════════════════════════════════════════════════
-    // NEWSLETTER / BULK MAIL
+    // EINGANGSBESTÄTIGUNG
     // ═══════════════════════════════════════════════════════════════
-
-    /**
-     * Markiert als Newsletter (automatisierte Massenmail).
-     * Basierend auf List-Unsubscribe Header oder Keywords.
-     */
-    @Column(nullable = false)
-    private boolean isNewsletter = false;
 
     /**
      * Vom ERP selbst verschickte Eingangsbestätigung einer Webseiten-Anfrage.
@@ -356,6 +341,27 @@ public class Email {
     // ═══════════════════════════════════════════════════════════════
     // HILFSMETHODEN
     // ═══════════════════════════════════════════════════════════════
+
+    /**
+     * Einordnung der Mail. Nach dem Laden ist sie leer, wenn die Mail noch nicht eingeordnet wurde
+     * (Hibernate setzt eine eingebettete Klasse ohne Werte auf {@code null}).
+     */
+    public Einordnung getEinordnung() {
+        if (einordnung == null) {
+            einordnung = new Einordnung();
+        }
+        return einordnung;
+    }
+
+    /** Liegt die Mail im Spam? */
+    public boolean isSpam() {
+        return getEinordnung().getKategorie() == EinordnungKategorie.SPAM;
+    }
+
+    /** Liegt die Mail bei den Newslettern? */
+    public boolean isNewsletter() {
+        return getEinordnung().getKategorie() == EinordnungKategorie.NEWSLETTER;
+    }
 
     /**
      * Extrahiert und setzt die senderDomain aus fromAddress.

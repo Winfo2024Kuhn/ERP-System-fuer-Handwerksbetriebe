@@ -1,35 +1,50 @@
-import { Clock } from 'lucide-react';
-import { InfoAbschnitt, InfoButton } from '../../components/ui/info-button';
+import { HintergrundInfo, InfoAbschnitt, InfoButton } from '../../components/ui/info-button';
 import type { FolderType } from './emailCenterModel';
 
-/** Ordner, die der nächtliche Aufräumlauf nach 30 Tagen endgültig leert (EmailCleanupService). */
-const AUTOMATISCH_GELEERT: ReadonlySet<FolderType> = new Set(['trash', 'spam', 'newsletter']);
+interface Erklaerung { titel: string; hinweis: string; hintergrund: string; wirkung: string }
 
-/** Zugeordnete Mails schützt der Aufräumlauf in allen drei Ordnern. */
-const DREISSIG_TAGE_HINWEIS = 'E-Mails in diesem Ordner werden nach 30 Tagen automatisch endgültig gelöscht. '
-    + 'Mails, die einem Projekt, Lieferanten oder einer Anfrage zugeordnet sind, bleiben erhalten.';
+/**
+ * Spam, Newsletter und Papierkorb: Das Programm löscht dort nichts, auch nicht nach längerer Zeit.
+ * „Wiederherstellen“ ist die Beschriftung des Knopfs im Papierkorb (Kopf der Mail und Sammelleiste).
+ */
+const NICHTS_WIRD_GELOESCHT: Partial<Record<FolderType, Erklaerung>> = {
+    spam: {
+        titel: 'Spam',
+        hinweis: 'Hier landet, was als Spam erkannt oder von dir so markiert wurde. Es wird nichts gelöscht.',
+        hintergrund: 'Das Programm sortiert verdächtige E-Mails hierher und verschiebt sie auch auf dem Mail-Server in den Spam-Ordner, '
+            + 'sofern ein Admin das beim Postfach nicht ausgeschaltet hat (Einstellungen → E-Mail → Postfächer). '
+            + 'So stören sie auf Handy und in Outlook nicht. E-Mails von gesperrten Absendern kommen ebenfalls hierher. '
+            + 'E-Mails, die zu einem Projekt, einer Anfrage oder einem Lieferanten gehören, bleiben immer dort '
+            + 'und kommen nie in den Spam, auch nicht von gesperrten Absendern.',
+        wirkung: 'Mit „Kein Spam“ kommt die E-Mail im Programm und auf dem Mail-Server zurück in den Posteingang, '
+            + 'und eine Sperre des Absenders wird aufgehoben. Gelöscht wird hier nichts, auch nicht nach längerer Zeit.',
+    },
+    newsletter: {
+        titel: 'Newsletter',
+        hinweis: 'Hier landen Werbung und Rundschreiben. Es wird nichts gelöscht.',
+        hintergrund: 'Das Programm erkennt Rundschreiben an ihren Merkmalen, zum Beispiel am Abmelde-Link. Auf dem Mail-Server bleiben sie im Posteingang.',
+        wirkung: 'Mit „Kein Newsletter“ kommt die E-Mail zurück in den Posteingang. Gelöscht wird hier nichts.',
+    },
+    trash: {
+        titel: 'Papierkorb',
+        hinweis: 'Gelöschte E-Mails bleiben hier liegen. Das Programm löscht keine E-Mail endgültig.',
+        hintergrund: 'Löschen legt die E-Mail nur im Programm in den Papierkorb. Auf dem Mail-Server bleibt sie dort, wo sie liegt.',
+        wirkung: 'Mit „Wiederherstellen“ liegt die E-Mail wieder in ihrem alten Ordner. So kann keine E-Mail verloren gehen, auch nicht durch ein Versehen.',
+    },
+};
 
 /**
  * Schmale Kopfzeile über der Mailliste, die erklärt, was in einem Ordner
  * besonders ist. Ordner ohne Besonderheit bekommen keine Zeile.
  */
 export function OrdnerHinweis({ ordner }: { ordner: FolderType }) {
-    if (AUTOMATISCH_GELEERT.has(ordner)) {
+    const erklaerung = NICHTS_WIRD_GELOESCHT[ordner];
+    if (erklaerung) {
         return (
-            <div className="flex items-start gap-1.5 border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
-                <Clock className="mt-px h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-                <p className="min-w-0 flex-1">{DREISSIG_TAGE_HINWEIS}</p>
-                {ordner === 'spam' && (
-                    // -my-1: Das (i) ist höher als die Textzeile und soll die Kopfzeile nicht aufblähen.
-                    <InfoButton titel="Spam" className="-my-1">
-                        <InfoAbschnitt titel="Was passiert im Hintergrund?">
-                            <p>Mails in diesem Ordner verschiebt das ERP auch auf dem Mail-Server in den Spam-Ordner, sofern ein Admin das beim Postfach nicht ausgeschaltet hat (Einstellungen → E-Mail → Postfächer). Mails mit Projekt, Lieferant oder Anfrage bleiben im Posteingang.</p>
-                        </InfoAbschnitt>
-                        <InfoAbschnitt titel="Was bewirkt das?">
-                            <p>Mit „Kein Spam“ kommt die Mail im ERP und auf dem Server zurück in den Posteingang. Nach 30 Tagen wird Spam endgültig gelöscht – außer die Mail ist einem Projekt, Lieferanten oder einer Anfrage zugeordnet.</p>
-                        </InfoAbschnitt>
-                    </InfoButton>
-                )}
+            <div className="flex items-start gap-1 border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                <p className="min-w-0 self-center">{erklaerung.hinweis}</p>
+                {/* -my-1: Das (i) ist höher als die Textzeile und soll die Kopfzeile nicht aufblähen. */}
+                <HintergrundInfo titel={erklaerung.titel} hintergrund={erklaerung.hintergrund} wirkung={erklaerung.wirkung} className="-my-1" />
             </div>
         );
     }
