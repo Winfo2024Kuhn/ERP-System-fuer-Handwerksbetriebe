@@ -34,7 +34,8 @@ import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfung
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.service.LieferantDokumentPositionLeser.KiAntwort;
-import org.hibernate.Hibernate;
+import org.example.kalkulationsprogramm.service.erechnung.ERechnungSkonto;
+import org.example.kalkulationsprogramm.service.erechnung.ERechnungZahlungsbedingungen;
 import org.example.kalkulationsprogramm.service.ki.KiAnbieterFehler;
 import org.example.kalkulationsprogramm.service.ki.KiAnfrage;
 import org.example.kalkulationsprogramm.service.ki.KiDienst;
@@ -43,6 +44,7 @@ import org.example.kalkulationsprogramm.service.ki.KiFunktion;
 import org.example.kalkulationsprogramm.service.ki.KiModellStufe;
 import org.example.kalkulationsprogramm.service.ki.KiNichtVerfuegbar;
 import org.example.kalkulationsprogramm.service.ki.KiTeil;
+import org.hibernate.Hibernate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -814,33 +816,22 @@ public class DokumentAnalyseService {
                 }
             }
 
-            LocalDate dokumentDatum = null;
-            String datumStr = extractXmlValue(xmlContent, "IssueDate", "IssueDateTime", "ram:DateTimeString");
-            if (datumStr != null) {
-                try {
-                    datumStr = datumStr.replaceAll("[^0-9]", "");
-                    if (datumStr.length() >= 8) {
-                        dokumentDatum = LocalDate.parse(datumStr.substring(0, 8),
-                                java.time.format.DateTimeFormatter.BASIC_ISO_DATE);
-                    }
-                } catch (Exception ignored) {
-                }
-            }
-
             if (dokumentNummer == null && betragBrutto == null) {
                 return null;
             }
 
-            var skonto = org.example.kalkulationsprogramm.service.erechnung.ERechnungSkonto.ausXml(xmlContent);
+            // Datum, Zahlungsziel, Netto-Tage und Skonto: wie beim Speichern aus service/erechnung.
+            var zahlung = ERechnungZahlungsbedingungen.ausXml(xmlContent);
+            var skonto = zahlung.map(ERechnungZahlungsbedingungen::skonto);
             return org.example.kalkulationsprogramm.dto.LieferantDokumentDto.AnalyzeResponse.builder()
                     .dokumentTyp(LieferantDokumentTyp.RECHNUNG)
                     .dokumentNummer(dokumentNummer)
-                    .dokumentDatum(dokumentDatum)
+                    .dokumentDatum(zahlung.map(ERechnungZahlungsbedingungen::rechnungsdatum).orElse(null))
+                    .zahlungsziel(zahlung.map(ERechnungZahlungsbedingungen::faellig).orElse(null))
+                    .nettoTage(zahlung.map(ERechnungZahlungsbedingungen::nettoTage).orElse(null))
                     .betragBrutto(betragBrutto)
-                    .skontoTage(skonto.map(org.example.kalkulationsprogramm.service.erechnung.ERechnungSkonto::tage)
-                            .orElse(null))
-                    .skontoProzent(skonto
-                            .map(org.example.kalkulationsprogramm.service.erechnung.ERechnungSkonto::prozent).orElse(null))
+                    .skontoTage(skonto.map(ERechnungSkonto::tage).orElse(null))
+                    .skontoProzent(skonto.map(ERechnungSkonto::prozent).orElse(null))
                     .aiConfidence(1.0)
                     .analyseQuelle("XML")
                     .build();
@@ -1542,26 +1533,18 @@ public class DokumentAnalyseService {
                 gd.setBetragNetto(netto);
             }
 
-            // Rechnungsdatum.
-            LocalDate dokumentDatum = parseXmlDatum(
-                    extractXmlValue(xmlContent, "IssueDate", "IssueDateTime", "ram:DateTimeString"));
-            if (dokumentDatum != null) {
-                gd.setDokumentDatum(dokumentDatum);
-            }
-
-            // Fälligkeitsdatum / Zahlungsziel (UBL: DueDate).
-            LocalDate faelligkeit = parseXmlDatum(extractXmlValue(xmlContent, "DueDate"));
-            if (faelligkeit != null) {
-                gd.setZahlungsziel(faelligkeit);
-            }
-
-            // Skonto: erkennt service/erechnung (dieselbe Erkennung wie die Lesefassung).
+            // Rechnungsdatum, Zahlungsziel, Netto-Tage und Skonto: liest nur service/erechnung
+            // (CII und UBL, Freitext, Plausibilität der Fälligkeit).
             final LieferantGeschaeftsdokument ziel = gd;
-            org.example.kalkulationsprogramm.service.erechnung.ERechnungSkonto.ausXml(xmlContent)
-                    .ifPresent(skonto -> {
-                        ziel.setSkontoTage(skonto.tage());
-                        ziel.setSkontoProzent(skonto.prozent());
-                    });
+            ERechnungZahlungsbedingungen.ausXml(xmlContent).ifPresent(zahlung -> {
+                uebernimmWennGesetzt(zahlung.rechnungsdatum(), ziel::setDokumentDatum);
+                uebernimmWennGesetzt(zahlung.faellig(), ziel::setZahlungsziel);
+                uebernimmWennGesetzt(zahlung.nettoTage(), ziel::setNettoTage);
+                if (zahlung.skonto() != null) {
+                    ziel.setSkontoTage(zahlung.skonto().tage());
+                    ziel.setSkontoProzent(zahlung.skonto().prozent());
+                }
+            });
 
             // Dokumenttyp aus XML-Inhalt bestimmen (TypeCode per extractXmlValue, unterstützt Namespace-Prefixe)
             LieferantDokumentTyp xmlTyp = LieferantDokumentTyp.RECHNUNG;
@@ -1644,25 +1627,6 @@ public class DokumentAnalyseService {
         } catch (NumberFormatException e) {
             return null;
         }
-    }
-
-    /**
-     * Parst ein Datum aus einem XML-Wert. Akzeptiert ISO (2026-05-29) und
-     * BASIC_ISO (20260529); nicht-numerische Zeichen werden entfernt.
-     */
-    private LocalDate parseXmlDatum(String raw) {
-        if (raw == null) {
-            return null;
-        }
-        try {
-            String digits = raw.replaceAll("[^0-9]", "");
-            if (digits.length() >= 8) {
-                return LocalDate.parse(digits.substring(0, 8), DateTimeFormatter.BASIC_ISO_DATE);
-            }
-        } catch (Exception ignored) {
-            // ungültiges Datum -> null
-        }
-        return null;
     }
 
     /**

@@ -218,4 +218,40 @@ class DokumentAnalyseERechnungTest {
         assertThat(vorschau.getSkontoProzent()).isEqualByComparingTo("2");
         verifyNoInteractions(kiDienst);
     }
+
+    @Test
+    @DisplayName("CII: Rechnungsdatum und Zahlungsziel aus den verschachtelten DateTimeStrings, Netto-Tage aus dem Text")
+    void ciiDatumUndZahlungsziel() throws Exception {
+        LieferantGeschaeftsdokument daten = liesMitXml(muster("xrechnung-cii.xml"));
+
+        assertThat(daten.getDokumentDatum()).isEqualTo(java.time.LocalDate.of(2026, 12, 1));
+        assertThat(daten.getZahlungsziel()).isEqualTo(java.time.LocalDate.of(2026, 12, 15));
+        assertThat(daten.getNettoTage()).isEqualTo(14);
+    }
+
+    @Test
+    @DisplayName("CII: Fälligkeit = Rechnungsdatum bei „30 Tage netto“ → Rechnungsdatum + 30, Freitext-Skonto")
+    void ciiUnplausibleFaelligkeit() throws Exception {
+        LieferantGeschaeftsdokument daten = liesMitXml(muster("xrechnung-cii.xml")
+                .replace("Zahlbar innerhalb von 14 Tagen ohne Abzug.", "  8 Tage/  2% Skonto/ 30 Tage netto")
+                .replace("20261215", "20261201"));
+
+        assertThat(daten.getZahlungsziel()).isEqualTo(java.time.LocalDate.of(2026, 12, 31));
+        assertThat(daten.getNettoTage()).isEqualTo(30);
+        assertThat(daten.getSkontoTage()).isEqualTo(8);
+        assertThat(daten.getSkontoProzent()).isEqualByComparingTo("2");
+    }
+
+    @Test
+    @DisplayName("Import-Vorschau (CII): Rechnungsdatum, Zahlungsziel und Netto-Tage aus der XML")
+    void vorschauLiestZahlungsbedingungen() throws Exception {
+        Path xml = lieferantenOrdner.resolve("vorschau.xml");
+        Files.writeString(xml, muster("xrechnung-cii.xml"));
+
+        var vorschau = service.analyzeFile(xml, "vorschau.xml");
+
+        assertThat(vorschau.getDokumentDatum()).isEqualTo(java.time.LocalDate.of(2026, 12, 1));
+        assertThat(vorschau.getZahlungsziel()).isEqualTo(java.time.LocalDate.of(2026, 12, 15));
+        assertThat(vorschau.getNettoTage()).isEqualTo(14);
+    }
 }

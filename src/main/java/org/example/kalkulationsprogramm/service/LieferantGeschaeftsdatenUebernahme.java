@@ -25,7 +25,8 @@ import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
  * {@code zahlungsangabenVollstaendig = true} 1:1, {@code null} bzw. leerer Text
  * löscht; sonst {@code null} = unverändert. Haken „bezahlt“ über
  * {@link LieferantGeschaeftsdokument#setzeBezahltVonHand(boolean)}; bezahlt
- * ohne Datum → Bezahlt am = {@code heute}.
+ * ohne Datum → Bezahlt am = {@code heute}. Nach dem Übernehmen gilt der Beleg als von Hand
+ * geprüft ({@code manuellePruefungErforderlich = false}).
  */
 public final class LieferantGeschaeftsdatenUebernahme {
 
@@ -76,6 +77,9 @@ public final class LieferantGeschaeftsdatenUebernahme {
                 gd.setBezahltAm(heute);
             }
         }
+
+        // 5. Von Hand gespeichert = geprüft: „Automatisch gelesene Werte unsicher“ entfällt
+        gd.alsVonHandGeprueftMarkieren();
     }
 
     private static <T> void setze(boolean auchLeer, T wert, Consumer<T> setter) {

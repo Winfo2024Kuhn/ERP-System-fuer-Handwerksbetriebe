@@ -20,6 +20,11 @@ class ERechnungSkontoTest {
         return Files.readString(Path.of("src/test/resources/erechnung", datei));
     }
 
+    /** Skonto über den einzigen Einstieg für Geschäftsdaten, {@link ERechnungZahlungsbedingungen}. */
+    private static java.util.Optional<ERechnungSkonto> skonto(String xml) {
+        return ERechnungZahlungsbedingungen.ausXml(xml).map(ERechnungZahlungsbedingungen::skonto);
+    }
+
     private static String ciiMit(String bedingungen) throws Exception {
         return muster("xrechnung-cii.xml").replace(CII_BEDINGUNG, bedingungen);
     }
@@ -27,14 +32,14 @@ class ERechnungSkontoTest {
     @Test
     @DisplayName("UBL: #SKONTO#-Zeile in PaymentTerms/Note")
     void ubl() throws Exception {
-        assertThat(ERechnungSkonto.ausXml(muster("xrechnung-ubl-werkstatt.xml")))
+        assertThat(skonto(muster("xrechnung-ubl-werkstatt.xml")))
                 .contains(new ERechnungSkonto(7, new BigDecimal("2")));
     }
 
     @Test
     @DisplayName("CII: #SKONTO#-Zeile in der Beschreibung, mit Leerzeichen und Basisbetrag")
     void ciiBeschreibung() throws Exception {
-        assertThat(ERechnungSkonto.ausXml(ciiMit(
+        assertThat(skonto(ciiMit(
                 "<ram:Description>#SKONTO#TAGE=10#PROZENT=2.50#BASISBETRAG=357.00#</ram:Description>")))
                 .contains(new ERechnungSkonto(10, new BigDecimal("2.5")));
     }
@@ -46,19 +51,19 @@ class ERechnungSkontoTest {
                 + "<ram:BasisPeriodMeasure unitCode=\"%s\">%s</ram:BasisPeriodMeasure>"
                 + "<ram:CalculationPercent>%s</ram:CalculationPercent></ram:ApplicableTradePaymentDiscountTerms>";
 
-        assertThat(ERechnungSkonto.ausXml(ciiMit(vorlage.formatted("DAY", "8", "3.00"))))
+        assertThat(skonto(ciiMit(vorlage.formatted("DAY", "8", "3.00"))))
                 .contains(new ERechnungSkonto(8, new BigDecimal("3")));
-        assertThat(ERechnungSkonto.ausXml(ciiMit(vorlage.formatted("MON", "1", "3.00")))).isEmpty();
-        assertThat(ERechnungSkonto.ausXml(ciiMit(vorlage.formatted("DAY", "7.5", "3.00")))).isEmpty();
-        assertThat(ERechnungSkonto.ausXml(ciiMit(vorlage.formatted("DAY", "0", "3.00")))).isEmpty();
-        assertThat(ERechnungSkonto.ausXml(ciiMit(vorlage.formatted("DAY", "8", "0")))).isEmpty();
-        assertThat(ERechnungSkonto.ausXml(ciiMit(vorlage.formatted("DAY", "99999999999", "3")))).isEmpty();
+        assertThat(skonto(ciiMit(vorlage.formatted("MON", "1", "3.00")))).isEmpty();
+        assertThat(skonto(ciiMit(vorlage.formatted("DAY", "7.5", "3.00")))).isEmpty();
+        assertThat(skonto(ciiMit(vorlage.formatted("DAY", "0", "3.00")))).isEmpty();
+        assertThat(skonto(ciiMit(vorlage.formatted("DAY", "8", "0")))).isEmpty();
+        assertThat(skonto(ciiMit(vorlage.formatted("DAY", "99999999999", "3")))).isEmpty();
     }
 
     @Test
     @DisplayName("Mehrere Stufen: die mit der kürzesten Frist")
     void mehrereStufen() throws Exception {
-        assertThat(ERechnungSkonto.ausXml(ciiMit(
+        assertThat(skonto(ciiMit(
                 "<ram:Description>#SKONTO#TAGE=14#PROZENT=2.00#\n#SKONTO#TAGE=7#PROZENT=3.00#</ram:Description>")))
                 .contains(new ERechnungSkonto(7, new BigDecimal("3")));
     }
@@ -66,11 +71,11 @@ class ERechnungSkontoTest {
     @Test
     @DisplayName("0 Tage oder 0 Prozent, Verzugszinsen oder gar keine Angabe: kein Skonto")
     void keinSkonto() throws Exception {
-        assertThat(ERechnungSkonto.ausXml(muster("xrechnung-ubl.xml"))).isEmpty();
-        assertThat(ERechnungSkonto.ausXml(muster("xrechnung-cii.xml"))).isEmpty();
-        assertThat(ERechnungSkonto.ausXml(muster("xrechnung-ubl-werkstatt.xml")
+        assertThat(skonto(muster("xrechnung-ubl.xml"))).isEmpty();
+        assertThat(skonto(muster("xrechnung-cii.xml"))).isEmpty();
+        assertThat(skonto(muster("xrechnung-ubl-werkstatt.xml")
                 .replace("#SKONTO#TAGE=7#PROZENT=2.00#", "#SKONTO#TAGE=0#PROZENT=0.00#"))).isEmpty();
-        assertThat(ERechnungSkonto.ausXml(muster("xrechnung-ubl-werkstatt.xml")
+        assertThat(skonto(muster("xrechnung-ubl-werkstatt.xml")
                 .replace("#SKONTO#TAGE=7#PROZENT=2.00#", "#VERZUG#TAGE=30#PROZENT=9.00#"))).isEmpty();
     }
 
@@ -83,8 +88,15 @@ class ERechnungSkontoTest {
             "<Invoice><ID>'; DROP TABLE lieferant_dokument; --</ID>" })
     @DisplayName("Keine lesbare E-Rechnung: kein Skonto, keine Ausnahme")
     void keineERechnung(String inhalt) {
-        assertThat(ERechnungSkonto.ausXml(inhalt)).isEmpty();
-        assertThat(ERechnungSkonto.ausXml(null)).isEmpty();
+        assertThat(skonto(inhalt)).isEmpty();
+        assertThat(skonto(null)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Freitext-Skonto in der Beschreibung zählt für die Geschäftsdaten")
+    void freitext() throws Exception {
+        assertThat(skonto(ciiMit("<ram:Description>8 Tage 2 % Skonto, 30 Tage netto</ram:Description>")))
+                .contains(new ERechnungSkonto(8, new BigDecimal("2")));
     }
 
     @Test
@@ -109,6 +121,6 @@ class ERechnungSkontoTest {
         String aufgeblaeht = xml.replace("</Invoice>",
                 "<!--" + "x".repeat((int) AnhangPaarung.MAX_XML_BYTES) + "--></Invoice>");
 
-        assertThat(ERechnungSkonto.ausXml(aufgeblaeht)).isEmpty();
+        assertThat(skonto(aufgeblaeht)).isEmpty();
     }
 }

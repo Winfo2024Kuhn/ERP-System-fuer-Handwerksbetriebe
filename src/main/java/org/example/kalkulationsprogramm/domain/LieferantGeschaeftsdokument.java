@@ -171,6 +171,14 @@ public class LieferantGeschaeftsdokument {
     }
 
     /**
+     * Jemand hat die Geschäftsdaten von Hand gespeichert: Sie gelten als geprüft, die
+     * Markierung „Automatisch gelesene Werte unsicher“ (Offene Posten) entfällt.
+     */
+    public void alsVonHandGeprueftMarkieren() {
+        this.manuellePruefungErforderlich = false;
+    }
+
+    /**
      * Das Programm hat die Zahlung selbst erkannt: setzt {@code bereitsGezahlt}
      * und {@code bezahlt}. {@code bezahltAm} bleibt, wenn schon gesetzt; sonst
      * gilt das Rechnungsdatum (bei Vorauskasse/Lastschrift wird zum

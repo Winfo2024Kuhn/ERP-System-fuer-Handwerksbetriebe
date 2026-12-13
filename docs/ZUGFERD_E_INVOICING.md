@@ -130,7 +130,7 @@ Schickt ein Lieferant nur die XML (XRechnung als CII oder UBL), erzeugt `ERechnu
   - Zahlung (Fälligkeit, Zahlungsart, Empfänger, IBAN, BIC, Verwendungszweck, Bedingungen) links neben den Summen (Netto, Steuer je Satz, Gesamtbetrag; bei Anzahlung zusätzlich Brutto, „Bereits gezahlt“, „Zu zahlen“); zuletzt die Hinweise des Lieferanten
   - 25 mm Heftrand links zum Lochen; Fußzeile im druckbaren Bereich: links der Vermerk, rechts „Rechnung <Nr.> · Seite x von y“
 - Lesbar statt roh (`ERechnungTexte`): Einheiten-Codes werden Kürzel (`H87` → Stk, `HUR` → Std), Themen-Kürzel vor Bemerkungen (`#ZZZ#`, `#AAI#`) fallen weg, `#SKONTO#TAGE=7#PROZENT=2.00#` wird „2 % Skonto bei Zahlung innerhalb von 7 Tagen“, die IBAN steht in Viererblöcken, Beträge und Daten in deutscher Schreibweise. Leere Angaben nehmen keinen Platz weg. Gerechnet oder ergänzt wird nichts – es steht nur da, was in der XML steht.
-- **Skonto** (`ERechnungSkonto`): erkannt aus der `#SKONTO#`-Zeile der Zahlungsbedingungen (UBL und CII) und aus der strukturierten CII-Angabe `ApplicableTradePaymentDiscountTerms`. Dieselbe Erkennung füllt `skontoTage`/`skontoProzent` der Geschäftsdaten (Aufruf in `DokumentAnalyseService`, beim Speichern und in der Import-Vorschau). 0 Tage oder 0 Prozent gilt nicht als Skonto – die Zeile steht nicht auf dem Blatt, die Felder bleiben leer. Mehrere Stufen: übernommen wird die mit der kürzesten Frist; auf der Lesefassung stehen alle.
+- **Skonto** (`ERechnungSkonto`): erkannt aus der `#SKONTO#`-Zeile der Zahlungsbedingungen (UBL und CII) und aus der strukturierten CII-Angabe `ApplicableTradePaymentDiscountTerms`. Für die Geschäftsdaten (`DokumentAnalyseService` beim Speichern und in der Import-Vorschau, `ZugferdExtractorService` für ZUGFeRD-PDFs) liest `ERechnungZahlungsbedingungen` Rechnungsdatum, Fälligkeit, Netto-Tage und Skonto; dabei zählt zusätzlich Freitext wie „8 Tage 2 % Skonto, 30 Tage netto“ (`ZahlungsbedingungText`). 0 Tage oder 0 Prozent gilt nicht als Skonto – die Zeile steht nicht auf dem Blatt, die Felder bleiben leer. Mehrere Stufen: übernommen wird die mit der kürzesten Frist; auf der Lesefassung stehen alle.
 - **Obergrenze:** Die Lesefassung zeigt höchstens 2.000 Positionen; darunter steht „… weitere Positionen stehen nur in der XML-Datei“. Summen, Zahlung und Hinweise stehen trotzdem da. So blockiert eine 10-MB-XML den Mail-Lauf nicht.
 - **Bekannte Lücke (Altbestand):** Bis zu dieser Änderung wurde bei CII-XML die Profilkennung (`urn:…`) als Dokumentnummer gespeichert. Neue Belege bekommen die richtige Nummer; alte Belege mit einer `urn:`-Nummer werden nicht automatisch korrigiert (kein Nachlauf) – „neu auslesen“ am Beleg behebt es einzeln.
 - Nicht auf der Lesefassung: rein technische Angaben (Profil-/Prozesskennung, elektronische Adressen `EndpointID`, Code-Listen-Kennungen) und eingebettete Anlagen (`AdditionalDocumentReference`). Zeichen, die die eingebetteten Schriften (Open Sans) nicht kennen, fehlen im PDF; in der XML stehen sie weiter.
@@ -144,8 +144,8 @@ Einzelheiten zu Feldern, Paarung und Nachlauf: [LIEFERANTEN_DOKUMENTEN.md](LIEFE
 | Feld | ZUGFeRD-Quelle | Beschreibung |
 |---|---|---|
 | `rechnungsnummer` | Invoice ID | Rechnungsnummer |
-| `rechnungsdatum` | Issue Date | Rechnungsdatum |
-| `faelligkeitsdatum` | Due Date | Fälligkeitsdatum (falls vorhanden) |
+| `rechnungsdatum` | Issue Date | Rechnungsdatum (aus der eingebetteten XML; Mustang nur als Rückfall) |
+| `faelligkeitsdatum` | Due Date | Fälligkeitsdatum (späteste der XML); fehlt es oder liegt es vor Rechnungsdatum + Netto-Tage aus dem Text: Rechnungsdatum + Netto-Tage. Fehlen Datum oder Fälligkeit in der XML, ergänzt Mustang je Feld |
 | `betrag` | Grand Total Amount | Bruttobetrag |
 | `betragNetto` | Tax Basis Total Amount (BT-109) | Nettobetrag – aus der Rechnung gelesen; nur ohne BT-109 aus Brutto und Satz zurückgerechnet |
 | `mwstSatz` | Rate Applicable Percent | Satz als **Anteil** (0.19), nur wenn die Rechnung genau einen Satz ausweist; bei gemischten Sätzen `null` |
@@ -154,12 +154,12 @@ Einzelheiten zu Feldern, Paarung und Nachlauf: [LIEFERANTEN_DOKUMENTEN.md](LIEFE
 | `kundennummer` | Buyer ID | Kundennummer |
 | `bestellnummer` | Buyer Order Reference / Buyer Reference | Unsere Bestellnummer beim Lieferanten |
 | `referenzNummer` | Seller Order Reference, Contract Reference, Seller Reference, Project Reference | Referenz des Lieferanten (AB-Nummer, Vertrag, Projekt) |
-| `skontoProzent` | Payment Discount Terms – Percent | Skonto-Prozentsatz |
-| `skontoTage` | Payment Discount Terms – Basis Period | Skontotage |
+| `skontoProzent` | Payment Discount Terms, `#SKONTO#`-Zeile oder Freitext | Skonto-Prozentsatz (kürzeste Frist) |
+| `skontoTage` | Payment Discount Terms, `#SKONTO#`-Zeile oder Freitext | Skontotage |
 | `typeCode` | TypeCode (UNTDID 1001) | Roher Dokumenttyp-Code |
 | `geschaeftsdokumentart` | aus TypeCode, sonst Dateiname | z. B. Rechnung, Gutschrift, Auftragsbestätigung, Lieferschein, Angebot |
 | `artikelPositionen` | Line Items (CII und UBL) | Einzelne Rechnungspositionen |
-| `nettoTage` | **berechnet** | Tage zwischen Rechnungs- und Fälligkeitsdatum |
+| `nettoTage` | Zahlungsbedingungen-Text, sonst **berechnet** | „30 Tage netto“ → 30, „sofort netto Kasse“ → 0; ohne Text Tage zwischen Rechnungs- und Fälligkeitsdatum (nur > 0) |
 
 ### 2.4 Artikelpositionen (`ZugferdArtikelPosition`)
 

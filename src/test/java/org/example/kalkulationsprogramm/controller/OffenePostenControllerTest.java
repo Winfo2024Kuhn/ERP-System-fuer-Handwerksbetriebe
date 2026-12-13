@@ -192,6 +192,26 @@ class OffenePostenControllerTest {
                     .andExpect(jsonPath("$[1].originalXmlUrl").doesNotExist())
                     .andExpect(jsonPath("$[1].lesefassung").value(false));
         }
+
+        @Test
+        @DisplayName("Prüfhinweise: fehlendes Zahlungsziel wird genannt, vollständige Rechnung hat eine leere Liste")
+        void fehlendeAngaben() throws Exception {
+            Mitarbeiter m = buildMitarbeiter(true, true);
+            given(anmeldeCodes.findeAktiven("buero-token")).willReturn(Optional.of(m));
+            LieferantGeschaeftsdokument ohneZiel = buildGeschaeftsdokument(1L);
+            LieferantGeschaeftsdokument vollstaendig = buildGeschaeftsdokument(2L);
+            vollstaendig.setZahlungsziel(LocalDate.of(2024, 2, 14));
+            given(geschaeftsdokumentRepository.findAllOffeneEingangsrechnungen())
+                    .willReturn(List.of(ohneZiel, vollstaendig));
+
+            mockMvc.perform(get("/api/offene-posten/eingang")
+                            .header("X-Auth-Token", "buero-token"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].fehlendeAngaben[0]").value("Zahlungsziel fehlt"))
+                    .andExpect(jsonPath("$[0].fehlendeAngaben.length()").value(1))
+                    .andExpect(jsonPath("$[1].fehlendeAngaben").isArray())
+                    .andExpect(jsonPath("$[1].fehlendeAngaben").isEmpty());
+        }
     }
 
     @Nested

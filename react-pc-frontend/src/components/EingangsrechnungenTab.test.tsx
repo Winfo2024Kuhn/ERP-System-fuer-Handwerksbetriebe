@@ -1,10 +1,16 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from './ui/toast';
 import { ConfirmProvider } from './ui/confirm-dialog';
 import EingangsrechnungenTab from './EingangsrechnungenTab';
+
+// Der echte Bearbeiten-Dialog lädt PDF und Sperre; hier zählt nur, dass Speichern die Liste neu lädt.
+vi.mock('./LieferantDokumentModal', () => ({
+    default: ({ isOpen, onSave }: { isOpen: boolean; onSave?: (dok: object, info: object) => void }) =>
+        isOpen ? <button onClick={() => onSave?.({}, {})}>Dialog speichern</button> : null,
+}));
 
 const rechnung = {
     id: 1,
@@ -245,5 +251,128 @@ describe('EingangsrechnungenTab – E-Rechnung-Kennzeichen', () => {
         expect(await screen.findByText('RE-1001')).toBeInTheDocument();
         expect(screen.queryByText(/E-Rechnung/)).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Original-XML/ })).not.toBeInTheDocument();
+    });
+});
+
+describe('EingangsrechnungenTab – Bitte prüfen', () => {
+    const zeigeMit = (eintraege: object[]) => {
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(eintraege), { status: 200 })));
+        renderTab();
+    };
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('markiert eine Rechnung mit fehlendem Zahlungsziel gelb und nennt den Grund', async () => {
+        zeigeMit([{ ...rechnung, zahlungsziel: null, fehlendeAngaben: ['Zahlungsziel fehlt'] }]);
+
+        const zeile = (await screen.findByText('RE-1001')).closest('tr')!;
+        expect(zeile).toHaveAttribute('data-zu-pruefen');
+        expect(zeile.className).toContain('bg-amber-50');
+        expect(within(zeile).getByText('Bitte prüfen')).toBeInTheDocument();
+        expect(within(zeile).getByText('Zahlungsziel fehlt')).toBeInTheDocument();
+    });
+
+    it('zeigt mehrere Gründe in der Reihenfolge vom Server', async () => {
+        zeigeMit([{ ...rechnung, fehlendeAngaben: ['Rechnungsdatum fehlt', 'Automatisch gelesene Werte unsicher'] }]);
+
+        const zeile = (await screen.findByText('RE-1001')).closest('tr')!;
+        const gruende = within(zeile).getAllByRole('listitem').map(li => li.textContent);
+        expect(gruende).toEqual(['Rechnungsdatum fehlt', 'Automatisch gelesene Werte unsicher']);
+    });
+
+    it('zeigt nichts bei leerem Array und bei fehlendem Feld', async () => {
+        zeigeMit([
+            { ...rechnung, fehlendeAngaben: [] },
+            { ...rechnung, id: 2, dokumentNummer: 'RE-1002' },
+        ]);
+
+        expect(await screen.findByText('RE-1002')).toBeInTheDocument();
+        expect(screen.queryByText('Bitte prüfen')).not.toBeInTheDocument();
+        expect(screen.queryByText(/zu prüfen/)).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Mehr zu: Bitte prüfen/ })).not.toBeInTheDocument();
+    });
+
+    it('zeigt bei überfällig und zu prüfen beide Schilder und lässt die Zeile rot', async () => {
+        zeigeMit([{ ...rechnung, ueberfaellig: true, fehlendeAngaben: ['Rechnungsnummer fehlt'] }]);
+
+        const zeile = (await screen.findByText('RE-1001')).closest('tr')!;
+        expect(within(zeile).getByText('Überfällig')).toBeInTheDocument();
+        expect(within(zeile).getByText('Bitte prüfen')).toBeInTheDocument();
+        expect(zeile.className).toContain('bg-red-50');
+        expect(zeile.className).not.toContain('amber');
+    });
+
+    it('markiert bezahlte Rechnungen nicht', async () => {
+        zeigeMit([{ ...rechnung, bezahlt: true, fehlendeAngaben: ['Zahlungsziel fehlt'] }]);
+
+        expect(await screen.findByText('RE-1001')).toBeInTheDocument();
+        expect(screen.queryByText('Bitte prüfen')).not.toBeInTheDocument();
+    });
+
+    it('zählt die zu prüfenden Rechnungen und erklärt die Markierung im Info-Knopf', async () => {
+        const user = userEvent.setup();
+        zeigeMit([
+            { ...rechnung, fehlendeAngaben: ['Zahlungsziel fehlt'] },
+            { ...rechnung, id: 2, dokumentNummer: 'RE-1002', fehlendeAngaben: ['Betrag fehlt'] },
+            { ...rechnung, id: 3, dokumentNummer: 'RE-1003', fehlendeAngaben: [] },
+        ]);
+
+        expect(await screen.findByText('2 Rechnungen bitte prüfen')).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Mehr zu: Bitte prüfen' }));
+        expect(screen.getByText(/liest Lieferanten-Rechnungen automatisch aus/)).toBeInTheDocument();
+        expect(screen.getByText(/Dann verschwindet die Markierung von selbst/)).toBeInTheDocument();
+    });
+
+    it('nennt eine einzelne Rechnung in der Einzahl', async () => {
+        zeigeMit([{ ...rechnung, fehlendeAngaben: ['Zahlungsziel fehlt'] }]);
+
+        expect(await screen.findByText('1 Rechnung bitte prüfen')).toBeInTheDocument();
+    });
+
+    it('nimmt die Markierung nach dem Speichern im Bearbeiten-Dialog von selbst weg', async () => {
+        const user = userEvent.setup();
+        let ergaenzt = false;
+        const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+            if (String(input) === '/api/lieferant-dokumente/10') return new Response(JSON.stringify({ id: 10 }));
+            return new Response(JSON.stringify([ergaenzt
+                ? { ...rechnung, fehlendeAngaben: [] }
+                : { ...rechnung, zahlungsziel: null, fehlendeAngaben: ['Zahlungsziel fehlt'] }]));
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        renderTab();
+
+        expect(await screen.findByText('Zahlungsziel fehlt')).toBeInTheDocument();
+        await user.click(screen.getByTitle('Rechnung bearbeiten'));
+        ergaenzt = true;
+        await user.click(await screen.findByRole('button', { name: 'Dialog speichern' }));
+
+        expect(await screen.findByText('RE-1001')).toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByText('Bitte prüfen')).not.toBeInTheDocument());
+        expect(screen.queryByText(/bitte prüfen/)).not.toBeInTheDocument();
+        expect(screen.getByText('RE-1001').closest('tr')).not.toHaveAttribute('data-zu-pruefen');
+    });
+
+    it('färbt auch eine Gutschrift unter ihrer Rechnung gelb, wenn etwas fehlt', async () => {
+        zeigeMit([
+            rechnung,
+            { ...rechnung, id: 2, dokumentNummer: 'GS-1001', typ: 'GUTSCHRIFT', referenzNummer: 'RE-1001', fehlendeAngaben: ['Betrag fehlt'] },
+        ]);
+
+        const kind = (await screen.findByText('GS-1001')).closest('tr')!;
+        expect(within(kind).getByText('Gutschrift')).toBeInTheDocument();
+        expect(kind.className).toContain('bg-amber-50');
+        expect(kind.className).not.toContain('bg-slate-50/30');
+        // Ohne Markierung bleibt die Gutschrift-Zeile leicht grau abgesetzt.
+        const eltern = screen.getByText('RE-1001').closest('tr')!;
+        expect(eltern.className).toContain('bg-white');
+    });
+
+    it('benennt den Dokument-Knopf für Screenreader', async () => {
+        zeigeMit([rechnung, { ...rechnung, id: 2, dokumentNummer: 'RE-1002', genehmigt: true }]);
+
+        expect(await screen.findByRole('button', { name: 'Rechnung RE-1001 bearbeiten' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Rechnung RE-1002 öffnen' })).toBeInTheDocument();
     });
 });

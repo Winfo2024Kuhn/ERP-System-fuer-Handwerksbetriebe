@@ -373,6 +373,7 @@ public class BestellungsUebersichtController {
             gd.setLiefertermin(dto.liefertermin);
         if (dto.bestellnummer != null)
             gd.setBestellnummer(dto.bestellnummer);
+        gd.alsVonHandGeprueftMarkieren();
 
         geschaeftsdokumentRepository.save(gd);
 
