@@ -18,11 +18,13 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 /** Erledigte Glocken-Einträge und die Ordner Spam/Newsletter (ohne zugeordnete Mails). */
 @DataJpaTest
+@org.springframework.context.annotation.Import(FristOrdnerAbfragen.class)
 class BenachrichtigungUndMailOrdnerRepositoryTest {
 
     @Autowired private BenachrichtigungErledigtRepository erledigtRepository;
     @Autowired private FrontendUserProfileRepository benutzerRepository;
     @Autowired private EmailRepository emailRepository;
+    @Autowired private FristOrdnerAbfragen fristOrdnerAbfragen;
 
     private FrontendUserProfile benutzer(String kuerzel) {
         FrontendUserProfile b = new FrontendUserProfile();
@@ -94,8 +96,12 @@ class BenachrichtigungUndMailOrdnerRepositoryTest {
         mail("news-lieferant", false, true, EmailZuordnungTyp.LIEFERANT, false);
         emailRepository.flush();
 
-        assertThat(emailRepository.findSpamOrdner()).extracting(Email::getSubject)
+        LocalDateTime ohneFrist = LocalDateTime.of(1900, 1, 1, 0, 0);
+        FristOrdnerAbfragen.Leser admin = new FristOrdnerAbfragen.Leser(null, null);
+        assertThat(fristOrdnerAbfragen.seite(org.example.kalkulationsprogramm.domain.EmailOrdner.SPAM, ohneFrist,
+                admin, false, 0, 10)).extracting(Email::getSubject)
                 .containsExactlyInAnyOrder("spam-frei", "spam-gelesen");
-        assertThat(emailRepository.findNewsletterOrdner()).extracting(Email::getSubject).containsExactly("news-frei");
+        assertThat(fristOrdnerAbfragen.seite(org.example.kalkulationsprogramm.domain.EmailOrdner.NEWSLETTER,
+                ohneFrist, admin, false, 0, 10)).extracting(Email::getSubject).containsExactly("news-frei");
     }
 }

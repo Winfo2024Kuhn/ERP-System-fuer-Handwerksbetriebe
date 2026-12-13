@@ -34,6 +34,18 @@ public interface EmailPostfachZuordnungRepository extends JpaRepository<EmailPos
     java.util.List<ServerSpamKandidat> findSpamZumVerschieben(@Param("postfachId") Long postfachId,
             @Param("ordner") String ordner, @Param("richtung") EmailDirection richtung, Limit limit);
 
+    /**
+     * Zweite Prüfung direkt vor dem Verschieben auf dem Server: Ist die Mail immer noch Spam, nicht
+     * geschützt, nicht gelöscht und keinem Projekt, keiner Anfrage, keinem Lieferanten und keinem
+     * Steuerberater zugeordnet? Zwischen Abfrage und Verschieben kann jemand im ERP entschieden haben.
+     * Dieselben Bedingungen wie {@link #findSpamZumVerschieben}.
+     */
+    @Query("SELECT COUNT(z) > 0 FROM EmailPostfachZuordnung z JOIN z.email e WHERE z.id = :zuordnungId "
+            + "AND e.einordnung.kategorie = 'SPAM' AND e.deletedAt IS NULL "
+            + "AND (e.einordnung.quelle IS NULL OR e.einordnung.quelle <> 'SCHUTZ') "
+            + "AND e.projekt IS NULL AND e.anfrage IS NULL AND e.lieferant IS NULL AND e.steuerberater IS NULL")
+    boolean istNochSpamZumVerschieben(@Param("zuordnungId") Long zuordnungId);
+
     /** Vom ERP in den Spam-Ordner verschobene Mails, die inzwischen „Kein Spam“ sind. */
     @Query("SELECT new org.example.kalkulationsprogramm.dto.Email.ServerSpamKandidat("
             + "z.id, z.imapOrdner, z.imapUid, e.messageId, e.fromAddress, e.subject) "

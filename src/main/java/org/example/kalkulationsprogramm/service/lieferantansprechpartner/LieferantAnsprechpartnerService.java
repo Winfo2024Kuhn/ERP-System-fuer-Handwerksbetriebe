@@ -5,10 +5,12 @@ import org.example.kalkulationsprogramm.domain.LieferantAnsprechpartner;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.dto.Lieferant.LieferantAnsprechpartnerDto;
 import org.example.kalkulationsprogramm.dto.Lieferant.LieferantAnsprechpartnerRequestDto;
+import org.example.kalkulationsprogramm.event.EmailAddressChangedEvent;
 import org.example.kalkulationsprogramm.mapper.LieferantAnsprechpartnerMapper;
 import org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.service.telefon.RufnummernZuordnungService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -25,6 +27,9 @@ import java.util.List;
  * <p>Nach jeder Änderung wird das Rufnummern-Verzeichnis der Anruferkennung verworfen
  * (nach dem Commit), damit neue Nummern sofort erkannt werden. Das FRITZ!Box-Telefonbuch
  * stößt der {@code TelefonbuchAenderungsBeobachter} von selbst an.</p>
+ *
+ * <p>Eine neue E-Mail-Adresse wird als {@link EmailAddressChangedEvent} gemeldet: Automatischer Spam
+ * von dort kommt zurück in den Posteingang.</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -36,6 +41,7 @@ public class LieferantAnsprechpartnerService {
     private final LieferantAnsprechpartnerRepository repository;
     private final LieferantenRepository lieferantenRepository;
     private final RufnummernZuordnungService rufnummernZuordnung;
+    private final ApplicationEventPublisher ereignisse;
 
     @Transactional(readOnly = true)
     public List<LieferantAnsprechpartnerDto> liste(Long lieferantId) {
@@ -60,6 +66,7 @@ public class LieferantAnsprechpartnerService {
         LieferantAnsprechpartnerMapper.uebernehme(werte, neu);
         LieferantAnsprechpartner gespeichert = repository.save(neu);
         verwerfeRufnummernNachCommit();
+        meldeNeueAdresse(gespeichert, null);
         return LieferantAnsprechpartnerMapper.toDto(gespeichert);
     }
 
@@ -68,8 +75,10 @@ public class LieferantAnsprechpartnerService {
                                                LieferantAnsprechpartnerRequestDto eingabe) {
         LieferantAnsprechpartnerEingabe.Werte werte = LieferantAnsprechpartnerEingabe.pruefe(eingabe);
         LieferantAnsprechpartner vorhanden = lade(lieferantId, ansprechpartnerId);
+        String alteEmail = vorhanden.getEmail();
         LieferantAnsprechpartnerMapper.uebernehme(werte, vorhanden);
         verwerfeRufnummernNachCommit();
+        meldeNeueAdresse(vorhanden, alteEmail);
         return LieferantAnsprechpartnerMapper.toDto(vorhanden);
     }
 
@@ -85,6 +94,16 @@ public class LieferantAnsprechpartnerService {
                 lieferantenRepository.existsById(lieferantId)
                         ? new ResponseStatusException(HttpStatus.NOT_FOUND, "Ansprechpartner nicht gefunden.")
                         : lieferantFehlt());
+    }
+
+    private void meldeNeueAdresse(LieferantAnsprechpartner ansprechpartner, String alteEmail) {
+        List<String> neu = EmailAddressChangedEvent.hinzugekommen(
+                alteEmail == null ? List.of() : List.of(alteEmail),
+                ansprechpartner.getEmail() == null ? List.of() : List.of(ansprechpartner.getEmail()));
+        if (!neu.isEmpty()) {
+            ereignisse.publishEvent(EmailAddressChangedEvent.forAddressChange(
+                    EmailAddressChangedEvent.EntityType.ANSPRECHPARTNER, ansprechpartner.getId(), neu, neu));
+        }
     }
 
     private ResponseStatusException lieferantFehlt() {

@@ -58,9 +58,21 @@ import jakarta.persistence.EntityManager;
 @DataJpaTest
 @Import({ UnifiedEmailController.class, PostfachSichtbarkeitService.class, org.example.kalkulationsprogramm.service.mail.SichtbareEmails.class, EmailThreadService.class,
         org.example.kalkulationsprogramm.service.EmailGelesenService.class,
-        org.example.kalkulationsprogramm.service.mail.liste.EmailListenDtoMapper.class, org.example.kalkulationsprogramm.service.mail.liste.SteuerberaterOrdner.class })
+        org.example.kalkulationsprogramm.service.mail.liste.EmailListenDtoMapper.class, org.example.kalkulationsprogramm.service.mail.liste.SteuerberaterOrdner.class,
+        org.example.kalkulationsprogramm.service.mail.liste.FristOrdner.class,
+        org.example.kalkulationsprogramm.repository.FristOrdnerAbfragen.class,
+        UnifiedEmailSichtbarkeitJpaTest.Uhr.class })
 @TestPropertySource(properties = "file.mail-attachment-dir=target/test-attachments")
 class UnifiedEmailSichtbarkeitJpaTest {
+
+    /** Uhr für die 30-Tage-Frist der Ordner Spam, Newsletter und Papierkorb. */
+    @org.springframework.boot.test.context.TestConfiguration
+    static class Uhr {
+        @org.springframework.context.annotation.Bean
+        java.time.Clock clock() {
+            return java.time.Clock.systemDefaultZone();
+        }
+    }
 
     @Autowired private UnifiedEmailController controller;
     /** Spy: „Nicht zugeordnet“ ist eine native PostgreSQL-Abfrage, die H2 nicht kann – hier leer. */

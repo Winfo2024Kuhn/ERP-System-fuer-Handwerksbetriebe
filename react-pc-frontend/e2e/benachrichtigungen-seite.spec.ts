@@ -47,7 +47,7 @@ const SPAM_MAIL = {
     title: 'Gewinnspiel',
     subtitle: 'Von: werbung@example.com',
     timestamp: '2026-10-10T08:00:00',
-    link: '/emails/spam/789',
+    link: '/emails/suppliers/789',
 };
 
 interface Mitschrift {
@@ -83,11 +83,11 @@ async function stubbeApi(page: Page): Promise<Mitschrift> {
                 { type: 'SICHERUNG', label: 'Sicherung', count: ids.has(SICHERUNG.id) ? 0 : 1, icon: 'HardDrive', link: '' },
                 { type: 'UPDATE', label: 'Update', count: ids.has(UPDATE.id) ? 0 : 1, icon: 'RefreshCw', link: '' },
                 { type: 'TERMINE', label: 'Bevorstehende Termine', count: ids.has(TERMIN.id) ? 0 : 1, icon: 'CalendarClock', link: '/kalender' },
-                { type: 'EMAILS_SPAM', label: 'Spam', count: 1234, icon: 'ShieldAlert', link: '/emails/spam' },
+                { type: 'EMAILS_SUPPLIERS', label: 'Lieferanten', count: 1234, icon: 'Package', link: '/emails/suppliers' },
             ].filter(c => c.count > 0 && !kategorien.has(c.type));
             const recentItems = [SICHERUNG, UPDATE, TERMIN, SPAM_MAIL]
                 .filter(i => !ids.has(i.id))
-                .filter(i => categories.some(c => c.type === (i.type === 'EMAIL' ? 'EMAILS_SPAM' : i.type === 'TERMIN' ? 'TERMINE' : i.type)));
+                .filter(i => categories.some(c => c.type === (i.type === 'EMAIL' ? 'EMAILS_SUPPLIERS' : i.type === 'TERMIN' ? 'TERMINE' : i.type)));
             return json(route, { totalCount: categories.reduce((s, c) => s + c.count, 0), categories, recentItems });
         }
         if (pfad === '/api/emails/stats') {
@@ -137,10 +137,10 @@ test.describe('Seite „Benachrichtigungen“', () => {
             zeilen.map(z => [getComputedStyle(z).borderLeftWidth, getComputedStyle(z).borderLeftColor]));
         expect(raender).toEqual([['4px', 'rgb(239, 68, 68)'], ['4px', 'rgb(239, 68, 68)']]);
 
-        // 4. „und X weitere“ bei vielen ungelesenen Spam-Mails.
+        // 4. „und X weitere“ bei vielen ungelesenen Lieferanten-Mails.
         const post = seite.getByRole('region', { name: 'Posteingänge' });
         await expect(post.getByText(/und\s*1\.233\s*weitere/)).toBeVisible();
-        await expect(post.getByRole('button', { name: 'Spam: zur Übersicht' })).toBeVisible();
+        await expect(post.getByRole('button', { name: 'Lieferanten: zur Übersicht' })).toBeVisible();
 
         await designPruefung(page, testInfo, 'benachrichtigungen-seite', {
             primaerAktion: betrieb.getByRole('button', { name: 'Erledigt: Sicherung nur teilweise' }),

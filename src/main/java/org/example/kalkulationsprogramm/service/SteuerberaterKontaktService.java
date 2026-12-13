@@ -6,7 +6,9 @@ import org.example.kalkulationsprogramm.domain.SteuerberaterAnsprechpartner;
 import org.example.kalkulationsprogramm.domain.SteuerberaterKontakt;
 import org.example.kalkulationsprogramm.dto.SteuerberaterAnsprechpartnerDto;
 import org.example.kalkulationsprogramm.dto.SteuerberaterKontaktDto;
+import org.example.kalkulationsprogramm.event.EmailAddressChangedEvent;
 import org.example.kalkulationsprogramm.repository.SteuerberaterKontaktRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,7 @@ import java.util.stream.Collectors;
 public class SteuerberaterKontaktService {
 
     private final SteuerberaterKontaktRepository repository;
+    private final ApplicationEventPublisher ereignisse;
 
     @Transactional(readOnly = true)
     public List<SteuerberaterKontaktDto> findAll() {
@@ -36,6 +39,11 @@ public class SteuerberaterKontaktService {
                 .orElse(null);
     }
 
+    /**
+     * Legt den Steuerberater an oder ändert ihn. Hinzugekommene Adressen (Haupt-, weitere und
+     * Ansprechpartner-Adressen) werden nach dem Commit gemeldet: Automatischer Spam von dort kommt
+     * zurück in den Posteingang.
+     */
     @Transactional
     public SteuerberaterKontaktDto speichern(SteuerberaterKontaktDto dto) {
         SteuerberaterKontakt sk;
@@ -45,6 +53,7 @@ public class SteuerberaterKontaktService {
         } else {
             sk = new SteuerberaterKontakt();
         }
+        List<String> vorher = adressen(sk);
 
         sk.setName(dto.getName());
         sk.setEmail(dto.getEmail());
@@ -64,7 +73,26 @@ public class SteuerberaterKontaktService {
         mergeAnsprechpartner(sk, dto.getAnsprechpartnerListe());
 
         sk = repository.save(sk);
+        meldeNeueAdressen(sk, vorher);
         return toDto(sk);
+    }
+
+    private void meldeNeueAdressen(SteuerberaterKontakt sk, List<String> vorher) {
+        List<String> alle = adressen(sk);
+        List<String> neu = EmailAddressChangedEvent.hinzugekommen(vorher, alle);
+        if (!neu.isEmpty()) {
+            ereignisse.publishEvent(EmailAddressChangedEvent.forAddressChange(
+                    EmailAddressChangedEvent.EntityType.STEUERBERATER, sk.getId(), neu, alle));
+        }
+    }
+
+    /** Haupt-, weitere und Ansprechpartner-Adressen. */
+    private static List<String> adressen(SteuerberaterKontakt sk) {
+        List<String> adressen = new java.util.ArrayList<>();
+        adressen.add(sk.getEmail());
+        adressen.addAll(sk.getWeitereEmails());
+        sk.getAnsprechpartnerListe().forEach(ap -> adressen.add(ap.getEmail()));
+        return List.copyOf(EmailAddressChangedEvent.normalisiert(adressen));
     }
 
     /**

@@ -32,9 +32,10 @@ describe('buildReplyQuote', () => {
         expect(quote).toContain('<p>Bitte um Angebot</p>');
     });
 
-    it('lässt das Datum leer, wenn die Mail keins hat, und nimmt den Klartext, wenn HTML fehlt', () => {
+    it('bildet ohne Datum den Kopf ohne Datum und nimmt den Klartext, wenn HTML fehlt', () => {
         const quote = buildReplyQuote(mail({ sentAt: undefined, bodyHtml: undefined, body: 'Nur Text' }))!;
-        expect(quote).toContain('Am  schrieb Max Mustermann:');
+        expect(quote).toContain('Max Mustermann schrieb:');
+        expect(quote).not.toContain('Am ');
         expect(quote).toContain('Nur Text');
     });
 
@@ -63,10 +64,11 @@ describe('buildReplyQuote', () => {
         expect(onerror).not.toHaveBeenCalled();
     });
 
-    it('übernimmt den Text unverändert, wenn der Parser ausfällt', () => {
-        vi.stubGlobal('DOMParser', class { parseFromString() { throw new Error('kaputt'); } });
-        expect(buildReplyQuote(mail({ bodyHtml: '<p>roh</p><script>x</script>' }))!)
-            .toContain('<p>roh</p><script>x</script>');
+    it('bereinigt über dieselbe Quelle wie das E-Mail-Center (inert, ohne DOMParser)', () => {
+        vi.stubGlobal('DOMParser', class { parseFromString() { throw new Error('nicht benutzen'); } });
+        const zitat = buildReplyQuote(mail({ bodyHtml: '<p>roh</p><script>x</script>' }))!;
+        expect(zitat).toContain('<p>roh</p>');
+        expect(zitat).not.toContain('<script>');
     });
 });
 

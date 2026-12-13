@@ -74,6 +74,7 @@ class ServerSpamAbgleichIntegrationTest {
     @Autowired private EmailRepository emailRepository;
     @Autowired private EmailPostfachZuordnungRepository zuordnungRepository;
     @Autowired private PlatformTransactionManager transactionManager;
+    @Autowired private org.example.kalkulationsprogramm.repository.SteuerberaterKontaktRepository steuerberaterRepository;
 
     private EmailAbsender info;
 
@@ -112,6 +113,7 @@ class ServerSpamAbgleichIntegrationTest {
             zuordnungRepository.deleteAll();
             emailRepository.deleteAll();
             postfachRepository.deleteAll();
+            steuerberaterRepository.deleteAll();
         });
     }
 
@@ -169,6 +171,34 @@ class ServerSpamAbgleichIntegrationTest {
         // Einmal nicht gefunden → wird nicht bei jedem Lauf erneut gesucht.
         assertThat(zuordnungRepository.findSpamZumVerschieben(info.getId(), "INBOX", EmailDirection.IN,
                 org.springframework.data.domain.Limit.of(10))).isEmpty();
+    }
+
+    /** Zweite Prüfung vor dem Verschieben: dieselben Bedingungen wie die Kandidaten-Abfrage. */
+    @Test
+    void zweitePruefungLaesstGeschuetzteUndZugeordneteMailsLiegen() {
+        Email spam = speichereMail("<spam-1@example.org>", true, 1L);
+        Email keinSpam = speichereMail("<ham-1@example.org>", false, 2L);
+        Email geschuetzt = speichereMail("<schutz-1@example.org>", true, 3L);
+        Email beimSteuerberater = speichereMail("<stb-1@example.org>", true, 4L);
+        new TransactionTemplate(transactionManager).executeWithoutResult(s -> {
+            Email g = emailRepository.findById(geschuetzt.getId()).orElseThrow();
+            org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe.setzeKategorie(g,
+                    org.example.kalkulationsprogramm.service.einordnung.EinordnungKategorie.SPAM,
+                    org.example.kalkulationsprogramm.service.einordnung.EinordnungQuelle.SCHUTZ);
+            emailRepository.save(g);
+            var stb = new org.example.kalkulationsprogramm.domain.SteuerberaterKontakt();
+            stb.setName("Steuerbüro Mustermann");
+            stb.setEmail("stb@example.org");
+            stb = steuerberaterRepository.save(stb);
+            Email b = emailRepository.findById(beimSteuerberater.getId()).orElseThrow();
+            b.setSteuerberater(stb);
+            emailRepository.save(b);
+        });
+
+        assertThat(zuordnungRepository.istNochSpamZumVerschieben(zuordnung(spam).getId())).isTrue();
+        assertThat(zuordnungRepository.istNochSpamZumVerschieben(zuordnung(keinSpam).getId())).isFalse();
+        assertThat(zuordnungRepository.istNochSpamZumVerschieben(zuordnung(geschuetzt).getId())).isFalse();
+        assertThat(zuordnungRepository.istNochSpamZumVerschieben(zuordnung(beimSteuerberater).getId())).isFalse();
     }
 
     @Test

@@ -1,15 +1,25 @@
 import { EmailNavigationGuard } from '../features/email/EmailNavigationGuard';
-import { EmailDetailHeader } from '../features/email/EmailDetailHeader';
+import { EmailAnhangVorschau, type AnhangVorschau } from '../features/email/EmailAnhangVorschau';
+import { EmailDetailSpalte } from '../features/email/EmailDetailSpalte';
 import { EmailEntwurfZeile } from '../features/email/EmailEntwurfZeile';
 import { EmailListenZeile } from '../features/email/EmailListenZeile';
 import { EmailListeLaedt, EmailListeLeer, EmailListenEnde, EmailSuchFehler, type LeerArt } from '../features/email/EmailListenZustand';
+import { EmailSammelLeiste } from '../features/email/EmailSammelLeiste';
 import { EmailSuchHinweis, EmailSuchleiste } from '../features/email/EmailSuchleiste';
-import { naechsteNachLoeschen } from '../features/email/emailLoeschen';
+import { EmailZiehVorschau } from '../features/email/EmailZiehVorschau';
+import { listenFussText } from '../features/email/listenFuss';
+import { MAX_SEITE, stillAktualisiert } from '../features/email/stilleAktualisierung';
+import { naechsteNachLoeschen, schonImPapierkorbText } from '../features/email/emailLoeschen';
 import { VERSCHIEBE_ZIELE, ablageOrdner, type VerschiebeZiel } from '../features/email/emailOrdner';
+import { entwurfsVorgaben } from '../features/email/entwurfsVorgaben';
+import type { EinordnungsArt } from '../features/email/spamAktionen';
 import { useEmailLoeschen } from '../features/email/useEmailLoeschen';
 import { useAbsenderSperren } from '../features/email/useAbsenderSperren';
+import { useEmailOrdnerZaehler } from '../features/email/useEmailOrdnerZaehler';
+import { useEmailSpalten } from '../features/email/useEmailSpalten';
 import { useEmailSuche } from '../features/email/useEmailSuche';
 import { useLoeschTaste } from '../features/email/useLoeschTaste';
+import { useSpamAktionen } from '../features/email/useSpamAktionen';
 import { useAbsenderPostfaecher } from '../features/email/useAbsenderPostfaecher';
 import { ermittleEmailZuordnung } from '../features/email/emailZuordnung';
 import { EmailFolderSidebar } from '../features/email/EmailFolderSidebar';
@@ -19,17 +29,13 @@ import { OrdnerHinweis } from '../features/email/OrdnerHinweis';
 import { useOptionalAuth } from '../auth/AuthContext';
 import { useEmailPaneWidth } from '../features/email/useEmailPaneWidth';
 import {
-    buildEmailListUrl, buildForwardSubject, buildReplyAddressing, buildReplySubject, emailListCacheKey, filtereEntwuerfe,
-    getSenderName, getDisplayName, groupEmailThreads, hasFurtherRecipients, isImageAttachment, nutztServerFilterUngelesen,
+    buildEmailListUrl, buildReplyAddressing, emailListCacheKey, filtereEntwuerfe,
+    getDisplayName, groupEmailThreads, hasFurtherRecipients, nutztServerFilterUngelesen,
     type DraftItem, type EmailItem, type EmailThreadRow, type FolderType, type ReadFilter, type ReplyMode,
 } from '../features/email/emailCenterModel';
 import React, { useState, useEffect, useContext, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams, UNSAFE_DataRouterContext } from 'react-router-dom';
-import { PdfCanvasViewer } from '../components/ui/PdfCanvasViewer';
-import {
-    Mail, Trash2, Inbox, Download, FolderPlus, File, ShieldAlert, ShieldCheck, ShieldX, X, CheckSquare, RotateCcw,
-    FolderInput, CheckCircle2,
-} from 'lucide-react';
+import { Mail } from 'lucide-react';
 import {
     DndContext,
     DragOverlay,
@@ -39,23 +45,14 @@ import {
     type DragStartEvent,
     type DragEndEvent
 } from '@dnd-kit/core';
-import { Button } from '../components/ui/button';
 import { cn } from '../lib/utils';
-import { extractDisplayName, extractEmailAddress, escapeHtml, parseRecipientList } from '../lib/emailAddress';
+import { extractDisplayName, extractEmailAddress, parseRecipientList } from '../lib/emailAddress';
 import { EMAILS_REFRESH_EVENT, refreshNotifications } from '../lib/notificationRefresh';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { EmailComposeForm } from '../components/EmailComposeForm';
-import { ImageViewer } from '../components/ui/image-viewer';
 import { useToast } from '../components/ui/toast';
-import { leseFehlermeldung } from '../lib/apiFehler';
 import { parseErrorMessage } from '../components/settings/settingsApi';
-import { EmailThreadView } from '../components/EmailThreadView';
-import type { EmailThread } from '../components/EmailThreadView';
-
 
 // Main EmailCenter Component
-const SPAM_FEHLER = 'Die E-Mail konnte nicht als Spam markiert werden.';
-const VERSCHIEBEN_FEHLER = 'E-Mails konnten nicht verschoben werden.';
 const VALID_FOLDERS: FolderType[] = ['inbox', 'sent', 'drafts', 'trash', 'spam', 'newsletter', 'starred', 'projects', 'offers', 'suppliers', 'tax-advisors', 'unassigned'];
 
 /** Gemerkte Mail-Liste je Ordner/Filter (stale-while-revalidate). */
@@ -117,97 +114,8 @@ export default function EmailCenter() {
 
     const { ref: mailLayoutRef, width: availableWidth } = useEmailPaneWidth();
 
-    // Resizable Spalten & Einklappen (im localStorage gemerkt)
-    const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
-        const saved = localStorage.getItem('email_center_sidebar_width');
-        if (saved) {
-            const val = parseInt(saved, 10);
-            if (!isNaN(val) && val >= 180 && val <= 400) return val;
-        }
-        return 240;
-    });
-
-    const [listWidth, setListWidth] = useState<number>(() => {
-        const saved = localStorage.getItem('email_center_list_width');
-        if (saved) {
-            const val = parseInt(saved, 10);
-            if (!isNaN(val) && val >= 280 && val <= 700) return val;
-        }
-        return 380;
-    });
-
-    const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
-        return localStorage.getItem('email_center_sidebar_collapsed') === 'true';
-    });
-
-    // Alte Einstellungen dürfen den Lesebereich beim Fensterwechsel nicht verdrängen.
-    const effectiveSidebarWidth = isSidebarCollapsed ? 56 : Math.min(sidebarWidth, Math.max(180, availableWidth * 0.2));
-    const effectiveListWidth = Math.min(listWidth, Math.max(280, availableWidth - effectiveSidebarWidth - 468));
-
-    const [isDraggingSidebar, setIsDraggingSidebar] = useState(false);
-    const [isDraggingList, setIsDraggingList] = useState(false);
-
-    const toggleSidebar = useCallback(() => {
-        setIsSidebarCollapsed(prev => {
-            const next = !prev;
-            localStorage.setItem('email_center_sidebar_collapsed', String(next));
-            return next;
-        });
-    }, []);
-
-    const handleSidebarResizeStart = useCallback((e: React.PointerEvent) => {
-        e.preventDefault();
-        setIsDraggingSidebar(true);
-        const startX = e.clientX;
-        const startWidth = effectiveSidebarWidth;
-        document.body.style.userSelect = 'none';
-        document.body.style.cursor = 'col-resize';
-
-        const onPointerMove = (moveEvent: PointerEvent) => {
-            const delta = moveEvent.clientX - startX;
-            const newWidth = Math.min(Math.max(startWidth + delta, 180), 400);
-            setSidebarWidth(newWidth);
-            localStorage.setItem('email_center_sidebar_width', String(newWidth));
-        };
-
-        const onPointerUp = () => {
-            setIsDraggingSidebar(false);
-            document.body.style.userSelect = '';
-            document.body.style.cursor = '';
-            window.removeEventListener('pointermove', onPointerMove);
-            window.removeEventListener('pointerup', onPointerUp);
-        };
-
-        window.addEventListener('pointermove', onPointerMove);
-        window.addEventListener('pointerup', onPointerUp);
-    }, [effectiveSidebarWidth]);
-
-    const handleListResizeStart = useCallback((e: React.PointerEvent) => {
-        e.preventDefault();
-        setIsDraggingList(true);
-        const startX = e.clientX;
-        const startWidth = effectiveListWidth;
-        document.body.style.userSelect = 'none';
-        document.body.style.cursor = 'col-resize';
-
-        const onPointerMove = (moveEvent: PointerEvent) => {
-            const delta = moveEvent.clientX - startX;
-            const newWidth = Math.min(Math.max(startWidth + delta, 280), 700);
-            setListWidth(newWidth);
-            localStorage.setItem('email_center_list_width', String(newWidth));
-        };
-
-        const onPointerUp = () => {
-            setIsDraggingList(false);
-            document.body.style.userSelect = '';
-            document.body.style.cursor = '';
-            window.removeEventListener('pointermove', onPointerMove);
-            window.removeEventListener('pointerup', onPointerUp);
-        };
-
-        window.addEventListener('pointermove', onPointerMove);
-        window.addEventListener('pointerup', onPointerUp);
-    }, [effectiveListWidth]);
+    // Breiten der Ordnerleiste und Mailliste: ziehbar, einklappbar, im Browser gemerkt.
+    const spalten = useEmailSpalten(availableWidth);
     // Serverseitige Suche in beiden Modi; unter 2 Zeichen zeigt die Liste den Ordner.
     const suche = useEmailSuche(activeFolder);
     const { aktiv: sucheAktiv, treffer: suchTreffer, aendereTreffer, mehrLaden: sucheMehrLaden,
@@ -257,13 +165,8 @@ export default function EmailCenter() {
     const [replyMode, setReplyMode] = useState<ReplyMode>('reply');
 
     const [showAssignModal, setShowAssignModal] = useState(false);
-    const [folderCounts, setFolderCounts] = useState({
-        inbox: 0, sent: 0, drafts: 0, trash: 0, spam: 0, newsletter: 0,
-        starred: 0, projects: 0, offers: 0, suppliers: 0, taxAdvisors: 0, unassigned: 0
-    });
-    // Gesamt-Counts pro Ordner (fuer Footer "X von Y")
-    const [folderTotals, setFolderTotals] = useState<Record<string, number>>({});
-    const [previewAttachment, setPreviewAttachment] = useState<{ url: string, type: 'image' | 'pdf', name: string } | null>(null);
+    const { zaehler: folderCounts, gesamt: folderTotals, laden: loadStats } = useEmailOrdnerZaehler();
+    const [previewAttachment, setPreviewAttachment] = useState<AnhangVorschau | null>(null);
     // Sentinel fuer Infinite Scroll am Ende der Email-Liste
     const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
     const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
@@ -277,37 +180,15 @@ export default function EmailCenter() {
     // nachgezogen, damit keine Antwort dazwischen den alten Schlüssel sieht.
     const listKeyRef = useRef(listKey);
     useLayoutEffect(() => { listKeyRef.current = listKey; }, [listKey]);
+    // Der stille Abruf liest die Liste hierüber, damit 30-s-Takt und Listener nicht bei jeder Änderung neu starten.
+    const emailsRef = useRef(emails);
+    useLayoutEffect(() => { emailsRef.current = emails; }, [emails]);
     const [forwardEmail, setForwardEmail] = useState<EmailItem | null>(null);
 
     // Drafts
     const [drafts, setDrafts] = useState<DraftItem[]>([]);
     const [activeDraftId, setActiveDraftId] = useState<number | undefined>(undefined);
     const [activeDraft, setActiveDraft] = useState<DraftItem | null>(null);
-
-    // Thread-State für Konversationsverlauf
-    const [thread, setThread] = useState<EmailThread | null>(null);
-    const [threadLoading, setThreadLoading] = useState(false);
-
-    // Thread laden wenn eine E-Mail selektiert wird
-    const selectedEmailId = selectedEmail?.id;
-    useEffect(() => {
-        if (!selectedEmailId) return;
-        let active = true;
-        (async () => {
-            setThreadLoading(true);
-            try {
-                const r = await fetch(`/api/emails/${selectedEmailId}/thread`);
-                if (!r.ok) throw new Error('Thread not found');
-                const data: EmailThread = await r.json();
-                if (active) setThread(data);
-            } catch {
-                if (active) setThread(null);
-            } finally {
-                if (active) setThreadLoading(false);
-            }
-        })();
-        return () => { active = false; setThread(null); };
-    }, [selectedEmailId]);
 
     // Action Handlers
     const handleComposeNew = async () => {
@@ -530,56 +411,8 @@ export default function EmailCenter() {
         }
     }, [activeFolder, emails.length, hasMore, listKey, loading, loadingMore, nurUngelesen]);
 
-    // Load stats for folder counts
-    const loadStats = useCallback(() =>
-        Promise.all([
-            fetch('/api/emails/stats'),
-            fetch('/api/emails/drafts/count')
-        ])
-            .then(async ([statsRes, draftRes]) => {
-                let draftCount = 0;
-                if (draftRes.ok) {
-                    const draftData = await draftRes.json();
-                    draftCount = draftData.count || 0;
-                }
-                if (statsRes.ok) {
-                    const stats = await statsRes.json();
-                    setFolderCounts({
-                        inbox: stats.inboxCount || 0,
-                        sent: stats.sentCount || 0,
-                        drafts: draftCount,
-                        trash: stats.trashCount || 0,
-                        spam: stats.spamCount || 0,
-                        newsletter: stats.newsletterCount || 0,
-                        starred: stats.starredCount || 0,
-                        unassigned: stats.unassignedCount || 0,
-                        projects: stats.projectCount || 0,
-                        offers: stats.offerCount || 0,
-                        suppliers: stats.supplierCount || 0,
-                        taxAdvisors: stats.taxAdvisorCount || 0
-                    });
-                    setFolderTotals({
-                        inbox: stats.inboxTotal || 0,
-                        sent: stats.sentTotal || 0,
-                        drafts: draftCount,
-                        trash: stats.trashTotal || 0,
-                        spam: stats.spamTotal || 0,
-                        newsletter: stats.newsletterTotal || 0,
-                        starred: stats.starredTotal || 0,
-                        unassigned: stats.unassignedTotal || 0,
-                        projects: stats.projectTotal || 0,
-                        offers: stats.offerTotal || 0,
-                        suppliers: stats.supplierTotal || 0,
-                        'tax-advisors': stats.taxAdvisorTotal || 0
-                    });
-                }
-            })
-            .catch((err: unknown) => {
-                console.error('Failed to load stats', err);
-            }),
-    []);
-
-    // Silent refresh: refreshed das aktuell sichtbare Slice (limit = bisherige Anzahl, mind. PAGE_SIZE)
+    // Silent refresh: holt das sichtbare Stück neu (bisherige Anzahl, mind. PAGE_SIZE, höchstens MAX_SEITE);
+    // was darüber hinaus nachgeladen war, bleibt stehen.
     const refreshEmailsSilently = useCallback(async () => {
         try {
             if (activeFolder === 'drafts') {
@@ -587,23 +420,22 @@ export default function EmailCenter() {
                 return;
             }
             const keyAtCallTime = listKey;
-            const refreshLimit = Math.max(emails.length, PAGE_SIZE);
+            const refreshLimit = Math.min(Math.max(emailsRef.current.length, PAGE_SIZE), MAX_SEITE);
             const endpoint = buildEmailListUrl(activeFolder, 0, refreshLimit, nurUngelesen);
             const res = await fetch(endpoint);
             if (listKeyRef.current !== keyAtCallTime) return; // Ordner/Filter gewechselt, alte Antwort verwerfen
             if (res.ok) {
-                let data = await res.json();
-                if (!Array.isArray(data)) data = [];
-
-                const more = data.length >= refreshLimit;
-                setEmails(data);
-                setHasMore(more);
-                folderCacheRef.current.set(keyAtCallTime, { emails: data, hasMore: more, timestamp: Date.now() });
+                const daten: unknown = await res.json();
+                const neu = Array.isArray(daten) ? (daten as EmailItem[]) : [];
+                const ergebnis = stillAktualisiert(emailsRef.current, neu, refreshLimit);
+                setEmails(ergebnis.emails);
+                setHasMore(ergebnis.hasMore);
+                folderCacheRef.current.set(keyAtCallTime, { ...ergebnis, timestamp: Date.now() });
             }
         } catch (err) {
             console.error('Silent refresh failed', err);
         }
-    }, [activeFolder, emails.length, listKey, loadDrafts, nurUngelesen]);
+    }, [activeFolder, listKey, loadDrafts, nurUngelesen]);
 
     // Steht hinter refreshEmailsSilently/loadDrafts/loadStats, die es aufruft.
     const handleComposeClose = () => {
@@ -959,6 +791,11 @@ export default function EmailCenter() {
      */
     const loescheZeilen = (zeilen: EmailItem[]) => {
         const auswahl = zeilen.filter(zeile => !liegtImPapierkorb(zeile));
+        // Entf auf Papierkorb-Zeilen (Suche): sagen, warum nichts passiert.
+        if (auswahl.length === 0 && zeilen.length > 0) {
+            toast.info(schonImPapierkorbText(zeilen.length));
+            return Promise.resolve();
+        }
         return loeschen(expandToThreadMembers(auswahl.map(zeile => zeile.id)));
     };
 
@@ -1031,129 +868,28 @@ export default function EmailCenter() {
         },
     });
 
-    const handleMarkSpam = async (emailIds?: number[]) => {
-        const ids = emailIds || (selectedEmail ? [selectedEmail.id] : []);
-        if (ids.length === 0) return;
-
-        // Optimistic: remove from list immediately
-        const idsSet = new Set(ids);
-        ids.forEach(id => pendingRemovalsRef.current.add(id));
-        setEmails(prev => prev.filter(e => !idsSet.has(e.id)));
-        setSelectedIds(new Set());
-        setSelectedEmail(null);
-
-        // Der Server lehnt zugeordnete Mails ab (400 mit Meldung): die tauchen nach dem Neuladen wieder auf.
-        const fehlgeschlagen: number[] = [];
-        let grund: string | null = null;
-        for (const id of ids) {
-            try {
-                const res = await fetch(`/api/emails/${id}/mark-spam`, { method: 'POST' });
-                if (!res.ok) {
-                    fehlgeschlagen.push(id);
-                    grund ??= await leseFehlermeldung(res, SPAM_FEHLER);
-                }
-            } catch {
-                fehlgeschlagen.push(id);
-                grund ??= SPAM_FEHLER;
-            }
-        }
-        const markiert = ids.length - fehlgeschlagen.length;
-        if (markiert > 0) toast.info(markiert === 1 ? 'Als Spam markiert.' : `${markiert} E-Mails als Spam markiert.`);
-        if (fehlgeschlagen.length > 0) {
-            toast.error(ids.length === 1 ? (grund ?? SPAM_FEHLER)
-                : `${fehlgeschlagen.length} von ${ids.length} E-Mails konnten nicht als Spam markiert werden.`);
-            fehlgeschlagen.forEach(id => pendingRemovalsRef.current.delete(id));
-        }
-        folderCacheRef.current.clear();
-        loadStats();
-        refreshNotifications();
-        if (fehlgeschlagen.length > 0) void refreshEmailsSilently();
-    };
-
-    const handleMarkNotSpam = async (emailIds?: number[]) => {
-        const ids = emailIds || (selectedEmail ? [selectedEmail.id] : []);
-        if (ids.length === 0) return;
-
-        // Optimistic: remove from list immediately
-        const idsSet = new Set(ids);
-        ids.forEach(id => pendingRemovalsRef.current.add(id));
-        setEmails(prev => prev.filter(e => !idsSet.has(e.id)));
-        setSelectedIds(new Set());
-        setSelectedEmail(null);
-
-        try {
-            let successCount = 0;
-            for (const id of ids) {
-                const res = await fetch(`/api/emails/${id}/mark-not-spam`, { method: 'POST' });
-                if (res.ok) successCount++;
-            }
-            toast.info(successCount === 1 ? "Kein Spam – zurück im Posteingang" : `${successCount} E-Mails als Nicht-Spam markiert`);
+    // Spam- und Newsletter-Knöpfe und „Verschieben nach“: sofort ausblenden, danach Liste, Zähler und Glocke neu.
+    const spamAktionen = useSpamAktionen({
+        ausblenden: (ids) => {
+            entferneAusListen(ids);
+            setSelectedIds(new Set());
+            setSelectedEmail(null);
+        },
+        fertig: ({ freigeben, neuLaden }) => {
+            freigeben.forEach(id => pendingRemovalsRef.current.delete(id));
             folderCacheRef.current.clear();
-            loadStats();
+            void loadStats();
             refreshNotifications();
-        } catch (err) {
-            console.error(err);
-            toast.error("Fehler beim Markieren als Nicht-Spam");
-            refreshEmailsSilently();
-        }
-    };
+            // Nur wenn etwas schiefging oder übergangen wurde: der Server sagt, wo die Mails jetzt liegen.
+            if (!neuLaden) return;
+            void refreshEmailsSilently();
+            if (sucheAktiv) sucheNeuLaden();
+        },
+    });
 
-    const handleMarkNotNewsletter = async (emailIds?: number[]) => {
-        const ids = emailIds || (selectedEmail ? [selectedEmail.id] : []);
-        if (ids.length === 0) return;
-
-        const idsSet = new Set(ids);
-        ids.forEach(id => pendingRemovalsRef.current.add(id));
-        setEmails(prev => prev.filter(e => !idsSet.has(e.id)));
-        setSelectedIds(new Set());
-        setSelectedEmail(null);
-
-        try {
-            let successCount = 0;
-            for (const id of ids) {
-                const res = await fetch(`/api/emails/${id}/mark-not-newsletter`, { method: 'POST' });
-                if (res.ok) successCount++;
-            }
-            toast.info(successCount === 1 ? "Kein Newsletter – zurück im Posteingang" : `${successCount} E-Mails in Posteingang verschoben`);
-            folderCacheRef.current.clear();
-            loadStats();
-            refreshNotifications();
-        } catch (err) {
-            console.error(err);
-            toast.error("Fehler beim Verschieben in Posteingang");
-            refreshEmailsSilently();
-        }
-    };
-
-    const handleConfirmNewsletter = async (emailIds?: number[]) => {
-        const ids = emailIds || (selectedEmail ? [selectedEmail.id] : []);
-        if (ids.length === 0) return;
-
-        const idsSet = new Set(ids);
-        ids.forEach(id => pendingRemovalsRef.current.add(id));
-        setEmails(prev => prev.filter(e => !idsSet.has(e.id)));
-        setSelectedIds(new Set());
-        setSelectedEmail(null);
-
-        try {
-            let successCount = 0;
-            for (const id of ids) {
-                const res = await fetch(`/api/emails/${id}/confirm-newsletter`, { method: 'POST' });
-                if (res.ok) successCount++;
-            }
-            toast.success(successCount === 1 ? 'Newsletter bestätigt.' : `${successCount} Newsletter bestätigt.`);
-            folderCacheRef.current.clear();
-            loadStats();
-            refreshNotifications();
-        } catch (err) {
-            console.error(err);
-            toast.error("Fehler beim Bestätigen des Newsletters");
-            refreshEmailsSilently();
-        }
-    };
-
-    const moveTargetLabel = (t: VerschiebeZiel) =>
-        VERSCHIEBE_ZIELE.find(m => m.id === t)?.label ?? t;
+    /** Einordnungs-Knopf für die übergebenen bzw. die geöffnete Mail. */
+    const einordnen = (art: EinordnungsArt, emailIds?: number[]) =>
+        spamAktionen.einordnen(art, emailIds ?? (selectedEmail ? [selectedEmail.id] : []));
 
     /** Listenzeilen zu IDs; die geöffnete Mail zählt auch, wenn sie (Direktlink) nicht in der Liste steht. */
     const zeilenZu = (ids: number[]): EmailItem[] => ids.flatMap(id => {
@@ -1172,38 +908,7 @@ export default function EmailCenter() {
         const zeilen = zeilenZu(zeilenIds).filter(zeile => ordnerDerMail(zeile) !== target);
         if (zeilen.length === 0) return;
         if (target === 'trash') return loescheZeilen(zeilen);
-        const ids = expandToThreadMembers(zeilen.map(zeile => zeile.id));
-
-        const idsSet = entferneAusListen(ids);
-        if (selectedEmail && idsSet.has(selectedEmail.id)) {
-            setSelectedEmail(null);
-        }
-
-        try {
-            const res = await fetch('/api/emails/bulk/move-to-folder', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ids, targetFolder: target })
-            });
-            if (!res.ok) {
-                toast.error(await leseFehlermeldung(res, VERSCHIEBEN_FEHLER));
-                refreshEmailsSilently();
-                return;
-            }
-            const label = moveTargetLabel(target);
-            toast.info(ids.length === 1
-                ? `E-Mail nach ${label} verschoben`
-                : `${ids.length} E-Mails nach ${label} verschoben`);
-            folderCacheRef.current.clear();
-            loadStats();
-            refreshNotifications();
-        } catch (err) {
-            console.error(err);
-            toast.error(VERSCHIEBEN_FEHLER);
-            refreshEmailsSilently();
-        } finally {
-            ids.forEach(id => pendingRemovalsRef.current.delete(id));
-        }
+        await spamAktionen.verschieben(target, expandToThreadMembers(zeilen.map(zeile => zeile.id)));
     };
 
     // ─────────────────────────────────────────────────────────
@@ -1269,56 +974,6 @@ export default function EmailCenter() {
         }
     };
 
-    // Helper: Regex-Zeichen escapen
-    function escapeRegex(str: string): string {
-        return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    }
-
-    // Ermittelt IDs der Attachments, die als Inline-Bild in der HTML referenziert werden
-    // (via Content-ID oder Dateiname im cid:-Verweis). Wird sowohl für die
-    // HTML-Vorschau (CID-Ersetzung) als auch für die Anhangs-Liste benötigt.
-    const inlineAttachmentIds = useMemo(() => {
-        const ids = new Set<number>();
-        if (!selectedEmail?.attachments) return ids;
-        const rawHtml = selectedEmail.htmlBody || '';
-        selectedEmail.attachments.forEach(att => {
-            if (att.id == null) return;
-            // 1. Explizit als inline markiert (Content-Disposition: inline)
-            if (att.inline) {
-                ids.add(att.id);
-                return;
-            }
-            // 2. Content-ID wird im HTML als cid:... referenziert
-            if (att.contentId) {
-                const cleanCid = att.contentId.replace(/[<>]/g, '');
-                const cidPattern = new RegExp(`cid:${escapeRegex(cleanCid)}`, 'i');
-                if (cidPattern.test(rawHtml)) {
-                    ids.add(att.id);
-                    return;
-                }
-            }
-            // 3. Fallback: Dateiname als cid:-Referenz im HTML (z.B. cid:image003.jpg@...)
-            const filename = att.originalFilename || att.filename || att.storedFilename;
-            if (filename) {
-                const baseName = filename.replace(/\.[^.]+$/, '');
-                const filenamePattern = new RegExp(`cid:${escapeRegex(baseName)}`, 'i');
-                if (filenamePattern.test(rawHtml)) {
-                    ids.add(att.id);
-                }
-            }
-        });
-        return ids;
-    }, [selectedEmail]);
-
-
-    const visibleAttachments = useMemo(() => {
-        if (!selectedEmail) return [];
-        return (selectedEmail.attachments || []).filter(att => {
-            if (att.id != null && inlineAttachmentIds.has(att.id)) return false;
-            return true;
-        });
-    }, [selectedEmail, inlineAttachmentIds]);
-
     // IntersectionObserver: lädt nach, sobald das Listenende in Sicht kommt.
     // Nach einem gescheiterten Nachladen der Suche nur noch per Knopf, sonst liefe es in einer Schleife.
     useEffect(() => {
@@ -1371,76 +1026,9 @@ export default function EmailCenter() {
     // Right Pane Content Logic
     const renderRightPane = () => {
         if (isComposing) {
-            let initialRecipient = activeDraft?.recipient || '';
-            let initialCc: string[] | undefined;
-            let initialSubject = activeDraft?.subject || '';
-            let replyQuote: string | undefined;
-            const initialBody: string | undefined = activeDraft?.body;
-
-            if (forwardEmail) {
-                // Forward mode – empty recipient, Fwd: prefix, original body as quote
-                initialSubject = buildForwardSubject(forwardEmail.subject);
-
-                const senderName = getSenderName(forwardEmail);
-                const date = new Date(forwardEmail.sentAt || '').toLocaleDateString('de-DE', {
-                    day: '2-digit', month: '2-digit', year: 'numeric',
-                }) + ', ' + new Date(forwardEmail.sentAt || '').toLocaleTimeString('de-DE', {
-                    hour: '2-digit', minute: '2-digit',
-                }) + ' Uhr';
-
-                let cleanBody = forwardEmail.htmlBody || forwardEmail.body || '';
-                try {
-                    const parser = new DOMParser();
-                    const doc = parser.parseFromString(cleanBody, 'text/html');
-                    doc.querySelectorAll('script, style, link').forEach(el => el.remove());
-                    cleanBody = doc.body.innerHTML;
-                } catch { /* ignore */ }
-
-                // replyQuote verwenden (nicht initialBody), damit EmailComposeForm
-                // die korrekte Reihenfolge: [leer] → [Signatur] → [Zitat] erzeugt
-                replyQuote = `<div class="email-quote" style="border-top:1px solid #e2e8f0;padding-top:1rem;margin-top:1rem;color:#64748b">
-                    <p style="font-size:0.8125rem;color:#94a3b8;margin-bottom:0.5rem">---------- Weitergeleitete Nachricht ----------<br/>
-                    Von: ${escapeHtml(senderName)} &lt;${escapeHtml(forwardEmail.fromAddress || '')}&gt;<br/>
-                    Datum: ${escapeHtml(date)}<br/>
-                    Betreff: ${escapeHtml(forwardEmail.subject || '')}<br/>
-                    An: ${escapeHtml(forwardEmail.recipient || '')}</p>
-                    ${cleanBody}
-                </div>`;
-            } else if (replyToEmail) {
-                const isReplyToOut = replyToEmail.direction === 'OUT' || isOwnEmail(replyToEmail.fromAddress);
-                // Empfänger nie die eigene Firmenadresse; bei "Allen antworten" auch An/CC der Mail.
-                const addressing = buildReplyAddressing(replyToEmail, replyMode, isOwnEmail);
-                initialRecipient = addressing.to;
-                initialCc = addressing.cc;
-                initialSubject = buildReplySubject(replyToEmail.subject);
-
-                // Zitat aufbauen
-                const date = new Date(replyToEmail.sentAt || '').toLocaleDateString('de-DE', {
-                    day: '2-digit', month: '2-digit', year: 'numeric',
-                }) + ', ' + new Date(replyToEmail.sentAt || '').toLocaleTimeString('de-DE', {
-                    hour: '2-digit', minute: '2-digit',
-                }) + ' Uhr';
-
-                let cleanBody = replyToEmail.htmlBody || replyToEmail.body || '';
-                try {
-                    const parser = new DOMParser();
-                    const doc = parser.parseFromString(cleanBody, 'text/html');
-                    doc.querySelectorAll('script, style, link').forEach(el => el.remove());
-                    cleanBody = doc.body.innerHTML;
-                } catch { /* ignore */ }
-
-                const quoteHeader = isReplyToOut
-                    ? (initialRecipient
-                        ? `Am ${date} schrieben Sie an ${initialRecipient}:`
-                        : `Am ${date} schrieben Sie:`)
-                    : `Am ${date} schrieb ${getSenderName(replyToEmail)}:`;
-
-                replyQuote = `<div class="email-quote" style="border-left:3px solid #e2e8f0;padding-left:1rem;color:#64748b;margin-top:0.5rem">
-                    <p style="font-size:0.8125rem;color:#94a3b8;margin-bottom:0.5rem">${escapeHtml(quoteHeader)}</p>
-                    ${cleanBody}
-                </div>`;
-            }
-
+            const vorgaben = entwurfsVorgaben({
+                entwurf: activeDraft, antwortAuf: replyToEmail, weiterleiten: forwardEmail, modus: replyMode, eigeneAdresse: isOwnEmail,
+            });
             return (
                 <EmailComposeForm
                     // Neu mounten, wenn ein anderer Entwurf/eine andere Antwort geöffnet wird –
@@ -1449,11 +1037,11 @@ export default function EmailCenter() {
                     onBeforeLeave={registerBeforeLeave}
                     onClose={handleComposeClose}
                     onSuccess={handleComposeSuccess}
-                    initialRecipient={initialRecipient}
-                    initialCc={initialCc}
-                    initialSubject={initialSubject}
-                    initialBody={initialBody}
-                    replyQuote={replyQuote}
+                    initialRecipient={vorgaben.empfaenger}
+                    initialCc={vorgaben.cc}
+                    initialSubject={vorgaben.betreff}
+                    initialBody={vorgaben.text}
+                    replyQuote={vorgaben.zitat}
                     draftId={activeDraftId}
                     replyEmailId={replyToEmailId}
                     // Weiterleitungs-Entwurf: fester Absender wie bei der Weiterleitung selbst.
@@ -1475,248 +1063,57 @@ export default function EmailCenter() {
             );
         }
 
-        // Multi-select bulk actions
+        // Mehrfachauswahl: Sammelleiste mit denselben Einordnungs-Knöpfen wie der Kopf einer Mail.
         if (selectedIds.size > 1) {
             const bulkIds = Array.from(selectedIds);
-            const nochNichtImPapierkorb = ausgewaehlteZeilen().filter(zeile => !liegtImPapierkorb(zeile));
+            const zeilen = ausgewaehlteZeilen();
+            const imPapierkorb = zeilen.filter(liegtImPapierkorb);
+            const nochNichtImPapierkorb = zeilen.filter(zeile => !liegtImPapierkorb(zeile));
             // Zugeordnete Mails (Projekt, Anfrage, Lieferant, Steuerberater) kommen nie in den Spam.
-            const spamFaehigeIds = ausgewaehlteZeilen().filter(zeile => !ermittleEmailZuordnung(zeile)).map(zeile => zeile.id);
+            const spamFaehigeIds = zeilen.filter(zeile => !ermittleEmailZuordnung(zeile)).map(zeile => zeile.id);
             return (
-                <div className="flex-1 flex flex-col items-center justify-center gap-6 p-8">
-                    <div className="w-20 h-20 rounded-2xl bg-rose-50 flex items-center justify-center">
-                        <CheckSquare className="w-10 h-10 text-rose-400" />
-                    </div>
-                    <div className="text-center">
-                        <p className="text-2xl font-bold text-slate-900">{selectedIds.size} E-Mails ausgewählt</p>
-                        <p className="text-sm text-slate-500 mt-1">Wählen Sie eine Aktion für die ausgewählten E-Mails</p>
-                    </div>
-
-                    <div className="flex flex-col gap-2 w-full max-w-xs">
-                        {activeFolder !== 'sent' && (
-                            <Button
-                                variant="outline"
-                                onClick={() => setShowAssignModal(true)}
-                                className="w-full gap-2 justify-start h-11 border-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300"
-                            >
-                                <FolderPlus className="w-4 h-4" />
-                                Zuordnen ({selectedIds.size})
-                            </Button>
-                        )}
-
-                        {activeFolder === 'trash' && (
-                            <Button
-                                variant="outline"
-                                onClick={() => { void stelleZeilenWiederHer(ausgewaehlteZeilen()); }}
-                                className="w-full gap-2 justify-start h-11 border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 hover:border-emerald-300"
-                            >
-                                <RotateCcw className="w-4 h-4" />
-                                Wiederherstellen ({selectedIds.size})
-                            </Button>
-                        )}
-
-                        {/* Verschieben nach – im Gesendet-Ordner ausgeblendet */}
-                        {activeFolder !== 'sent' && (
-                            <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-2 space-y-1">
-                                <div className="flex items-center gap-1.5 px-1.5 pb-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                                    <FolderInput className="w-3 h-3" />
-                                    Verschieben nach
-                                </div>
-                                <div className="grid grid-cols-2 gap-1">
-                                    {VERSCHIEBE_ZIELE.filter(t => t.id !== activeFolder).map(t => (
-                                        <button
-                                            key={t.id}
-                                            type="button"
-                                            onClick={() => handleMoveToFolder(t.id, bulkIds)}
-                                            className="flex items-center gap-1.5 px-2 py-2 rounded-md text-xs font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-700 border border-transparent hover:border-rose-200 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
-                                        >
-                                            <t.icon className="w-3.5 h-3.5" />
-                                            <span className="truncate">{t.label}</span>
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-
-                        {activeFolder === 'spam' ? (
-                            <Button
-                                variant="outline"
-                                onClick={() => handleMarkNotSpam(bulkIds)}
-                                className="w-full gap-2 justify-start h-11 border-slate-200 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300"
-                            >
-                                <ShieldCheck className="w-4 h-4" />
-                                Kein Spam ({selectedIds.size})
-                            </Button>
-                        ) : activeFolder === 'newsletter' ? (
-                            <>
-                                {spamFaehigeIds.length > 0 && <Button
-                                    variant="outline"
-                                    onClick={() => handleMarkSpam(spamFaehigeIds)}
-                                    className="w-full gap-2 justify-start h-11 border-slate-200 hover:bg-red-50 hover:text-red-700 hover:border-red-300"
-                                >
-                                    <ShieldX className="w-4 h-4" />
-                                    Ist Spam ({spamFaehigeIds.length})
-                                </Button>}
-                                <Button
-                                    variant="outline"
-                                    onClick={() => handleMarkNotNewsletter(bulkIds)}
-                                    className="w-full gap-2 justify-start h-11 border-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300"
-                                >
-                                    <Inbox className="w-4 h-4" />
-                                    Kein Newsletter ({selectedIds.size})
-                                </Button>
-                                <Button
-                                    variant="outline"
-                                    onClick={() => handleConfirmNewsletter(bulkIds)}
-                                    className="w-full gap-2 justify-start h-11 border-slate-200 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300"
-                                >
-                                    <CheckCircle2 className="w-4 h-4" />
-                                    Newsletter bestätigen ({selectedIds.size})
-                                </Button>
-                            </>
-                        ) : activeFolder !== 'trash' && activeFolder !== 'sent' && spamFaehigeIds.length > 0 && (
-                            <Button
-                                variant="outline"
-                                onClick={() => handleMarkSpam(spamFaehigeIds)}
-                                className="w-full gap-2 justify-start h-11 border-slate-200 hover:bg-red-50 hover:text-red-700 hover:border-red-300"
-                            >
-                                <ShieldX className="w-4 h-4" />
-                                Als Spam markieren ({spamFaehigeIds.length})
-                            </Button>
-                        )}
-
-                        {activeFolder !== 'sent' && (
-                            <Button
-                                variant="outline"
-                                onClick={() => { void sperreAbsender(ausgewaehlteZeilen()); }}
-                                className="w-full gap-2 justify-start h-11 border-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300"
-                            >
-                                <ShieldAlert className="w-4 h-4" />
-                                Absender sperren ({selectedIds.size})
-                            </Button>
-                        )}
-
-                        {/* Im Papierkorb wird nichts gelöscht; bei gemischter Auswahl zählt nur, was noch nicht dort liegt. */}
-                        {nochNichtImPapierkorb.length > 0 && <>
-                            <div className="h-px bg-slate-200 my-1" />
-                            <Button
-                                variant="outline"
-                                onClick={() => { void loescheZeilen(nochNichtImPapierkorb); }}
-                                title="Taste Entf"
-                                className="w-full gap-2 justify-start h-11 border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 hover:border-red-300"
-                            >
-                                <Trash2 className="w-4 h-4" />
-                                {`In Papierkorb (${nochNichtImPapierkorb.length})`}
-                            </Button>
-                        </>}
-                    </div>
-
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => { setSelectedIds(new Set()); setSelectedEmail(null); lastSelectedIdRef.current = null; }}
-                        className="text-slate-500 hover:text-slate-700 mt-2"
-                    >
-                        <X className="w-4 h-4 mr-1" />
-                        Auswahl aufheben
-                    </Button>
-                </div>
+                <EmailSammelLeiste
+                    anzahl={selectedIds.size}
+                    ordner={activeFolder}
+                    wiederherstellbar={imPapierkorb.length}
+                    loeschbar={nochNichtImPapierkorb.length}
+                    spamFaehig={spamFaehigeIds.length}
+                    onZuordnen={() => setShowAssignModal(true)}
+                    onWiederherstellen={() => { void stelleZeilenWiederHer(imPapierkorb); }}
+                    onVerschieben={(ziel) => { void handleMoveToFolder(ziel, bulkIds); }}
+                    onEinordnen={(art) => { void einordnen(art, art === 'spam' ? spamFaehigeIds : bulkIds); }}
+                    onSperren={() => { void sperreAbsender(zeilen); }}
+                    onLoeschen={() => { void loescheZeilen(nochNichtImPapierkorb); }}
+                    onAuswahlAufheben={() => { setSelectedIds(new Set()); setSelectedEmail(null); lastSelectedIdRef.current = null; }}
+                />
             );
         }
 
         if (selectedEmail) {
             return (
-                <>
-                    <EmailDetailHeader
-                        email={selectedEmail}
-                        folder={ordnerDerMail(selectedEmail)}
-                        onReply={() => handleReply(selectedEmail)}
-                        onReplyAll={hasFurtherRecipients(selectedEmail, isOwnEmail)
-                            ? () => handleReply(selectedEmail, undefined, 'replyAll') : undefined}
-                        onForward={() => handleForward(selectedEmail)}
-                        onAssign={() => setShowAssignModal(true)}
-                        onStar={() => handleToggleStar(selectedEmail.id)}
-                        onDelete={() => loescheZeilen([selectedEmail])}
-                        onRestore={() => stelleZeilenWiederHer([selectedEmail])}
-                        onMove={(target) => handleMoveToFolder(target, [selectedEmail.id])}
-                        onSpam={handleMarkSpam}
-                        onNotSpam={handleMarkNotSpam}
-                        onBlock={() => sperreAbsender([selectedEmail])}
-                        onNotNewsletter={handleMarkNotNewsletter}
-                        onConfirmNewsletter={handleConfirmNewsletter}
-                    />
-
-                    {/* Thread-Verlauf */}
-                    {threadLoading ? (
-                        <div className="flex-1 overflow-auto bg-slate-50 px-6 py-6 space-y-2">
-                            {[false, true, false].map((right, i) => (
-                                <div key={i} className={`flex items-end gap-2 mb-2 ${right ? 'flex-row-reverse' : ''}`}>
-                                    <div className="w-8 h-8 rounded-full bg-slate-200 animate-pulse shrink-0" />
-                                    <div className={`animate-pulse bg-slate-200 rounded-2xl h-16 ${right ? 'rounded-br-sm w-56' : 'rounded-bl-sm w-64'}`} />
-                                </div>
-                            ))}
-                        </div>
-                    ) : thread ? (
-                        <EmailThreadView
-                            thread={thread}
-                            onPreview={(url, type, name) => setPreviewAttachment({ url, type, name })}
-                            canReplyAll={(entry) => hasFurtherRecipients(entry, isOwnEmail)}
-                            onReply={(entry, mode) => {
-                                // Thread-Eintrag → replyToEmail (mit Kontext aus selectedEmail)
-                                const sameSender = extractEmailAddress(entry.fromAddress).toLowerCase()
-                                    === extractEmailAddress(selectedEmail.fromAddress).toLowerCase();
-                                const replyItem: EmailItem = {
-                                    id: entry.id,
-                                    type: selectedEmail.type,
-                                    subject: entry.subject ?? selectedEmail.subject,
-                                    fromAddress: entry.fromAddress ?? selectedEmail.fromAddress,
-                                    recipient: entry.recipient ?? selectedEmail.recipient,
-                                    cc: entry.cc,
-                                    replyToAddress: entry.replyToAddress,
-                                    sentAt: entry.sentAt ?? selectedEmail.sentAt,
-                                    body: entry.snippet,
-                                    htmlBody: entry.htmlBody ?? undefined,
-                                    direction: (entry.direction as 'IN' | 'OUT') ?? selectedEmail.direction,
-                                    projektId: selectedEmail.projektId,
-                                    anfrageId: selectedEmail.anfrageId,
-                                    lieferantId: selectedEmail.lieferantId,
-                                    kundeId: selectedEmail.kundeId,
-                                    // Der Kundenname gehört nur zum Absender der gewählten Mail – nicht
-                                    // zu einem Lieferanten, der im selben Verlauf geschrieben hat.
-                                    kundeName: sameSender ? selectedEmail.kundeName : undefined,
-                                };
-                                handleReply(replyItem, entry.id, mode);
-                            }}
-                            onOpenDraft={(entry) => {
-                                if (entry.draftId) {
-                                    const existingDraft = drafts.find(draft => draft.id === entry.draftId);
-                                    const draft: DraftItem = existingDraft ?? {
-                                        id: entry.draftId,
-                                        recipient: entry.recipient ?? undefined,
-                                        subject: entry.subject ?? undefined,
-                                        body: entry.htmlBody ?? undefined,
-                                        fromAddress: entry.fromAddress ?? undefined,
-                                        replyEmailId: selectedEmail?.id,
-                                    };
-                                    handleOpenDraft(draft);
-                                }
-                            }}
-                            onDeleteDraft={async (draftId) => {
-                                await handleDeleteDraft(draftId);
-                                // Thread neu laden damit der Entwurf verschwindet
-                                if (selectedEmail?.id) {
-                                    try {
-                                        const res = await fetch(`/api/emails/${selectedEmail.id}/thread`);
-                                        if (res.ok) setThread(await res.json());
-                                    } catch { /* ignorieren */ }
-                                }
-                            }}
-                        />
-                    ) : (
-                        <div className="flex-1 overflow-auto p-6">
-                            <p className="text-sm text-slate-400 italic">Thread konnte nicht geladen werden.</p>
-                        </div>
-                    )}
-                </>
+                <EmailDetailSpalte
+                    email={selectedEmail}
+                    ordner={ordnerDerMail(selectedEmail)}
+                    kopf={{
+                        onReply: () => handleReply(selectedEmail),
+                        onReplyAll: hasFurtherRecipients(selectedEmail, isOwnEmail)
+                            ? () => handleReply(selectedEmail, undefined, 'replyAll') : undefined,
+                        onForward: () => handleForward(selectedEmail),
+                        onAssign: () => setShowAssignModal(true),
+                        onStar: () => handleToggleStar(selectedEmail.id),
+                        onDelete: () => loescheZeilen([selectedEmail]),
+                        onRestore: () => stelleZeilenWiederHer([selectedEmail]),
+                        onMove: (target) => handleMoveToFolder(target, [selectedEmail.id]),
+                        onEinordnen: (art) => einordnen(art),
+                        onBlock: () => sperreAbsender([selectedEmail]),
+                    }}
+                    entwuerfe={drafts}
+                    istEigeneAdresse={isOwnEmail}
+                    onAntworten={(email, antwortAufId, modus) => { void handleReply(email, antwortAufId, modus); }}
+                    onEntwurfOeffnen={(entwurf) => { void handleOpenDraft(entwurf); }}
+                    onEntwurfLoeschen={handleDeleteDraft}
+                    onVorschau={(url, type, name) => setPreviewAttachment({ url, type, name })}
+                />
             );
         }
 
@@ -1727,7 +1124,7 @@ export default function EmailCenter() {
                 </div>
                 <div className="text-center">
                     <p className="text-base font-medium text-slate-500">Keine E-Mail ausgewählt</p>
-                    <p className="text-sm text-slate-400 mt-1">Wählen Sie eine E-Mail aus der Liste</p>
+                    <p className="text-sm text-slate-500 mt-1">Wähle eine E-Mail aus der Liste.</p>
                 </div>
             </div>
         );
@@ -1741,24 +1138,24 @@ export default function EmailCenter() {
         <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
         <div ref={mailLayoutRef} className="flex h-full min-h-0 w-full min-w-0 bg-slate-100 overflow-hidden">
             <EmailFolderSidebar
-                width={effectiveSidebarWidth}
-                collapsed={isSidebarCollapsed}
-                resizing={isDraggingSidebar}
+                width={spalten.ordnerBreite}
+                collapsed={spalten.eingeklappt}
+                resizing={spalten.ziehtOrdner}
                 activeFolder={activeFolder}
                 counts={folderCounts}
                 dragActive={dragActiveEmail !== null}
-                onToggle={toggleSidebar}
+                onToggle={spalten.ordnerUmschalten}
                 onCompose={handleComposeNew}
                 onSelect={setActiveFolder}
             />
 
             {/* Splitter 1: Sidebar Resizer */}
-            {!isSidebarCollapsed && (
+            {!spalten.eingeklappt && (
                 <div
-                    onPointerDown={handleSidebarResizeStart}
+                    onPointerDown={spalten.ordnerZiehen}
                     className={cn(
                         "w-1 hover:w-1.5 bg-slate-200/80 hover:bg-rose-400 active:bg-rose-600 cursor-col-resize transition-all select-none relative shrink-0 z-20 group",
-                        isDraggingSidebar && "bg-rose-500 w-1.5"
+                        spalten.ziehtOrdner && "bg-rose-500 w-1.5"
                     )}
                     title="Ordnerspalte verschieben"
                 >
@@ -1768,7 +1165,7 @@ export default function EmailCenter() {
 
             {/* Middle List - Email List */}
             <div
-                style={{ width: effectiveListWidth }}
+                style={{ width: spalten.listenBreite }}
                 className="bg-white border-r border-slate-200 flex flex-col shrink-0 min-w-[280px]"
             >
                 {/* Besonderheiten des Ordners: nichts wird gelöscht (Spam, Newsletter, Papierkorb), eigene Entwürfe, „Nicht zugeordnet“ */}
@@ -1822,22 +1219,12 @@ export default function EmailCenter() {
 
                 {/* Footer Status */}
                 <div className="px-4 py-2.5 border-t border-slate-200 text-xs text-slate-500 flex items-center justify-between gap-2">
-                    <span>
-                        {(() => {
-                            // Bei „Ungelesen" und bei Suchtreffern wäre die Gesamtzahl des Ordners irreführend.
-                            const total = sucheAktiv || nurUngelesen
-                                ? null
-                                : (folderTotals[activeFolder] ?? null);
-                            const noun = sucheAktiv ? 'Treffer'
-                                : visibleItemCount === 1
-                                    ? (isDraftFolderView ? 'Entwurf' : 'Nachricht')
-                                    : (isDraftFolderView ? 'Entwürfe' : 'Nachrichten');
-                            if (total != null && total > visibleItemCount) {
-                                return `${visibleItemCount} von ${total} ${noun}`;
-                            }
-                            return `${visibleItemCount} ${noun}`;
-                        })()}
-                    </span>
+                    <span>{listenFussText({
+                        sichtbar: visibleItemCount,
+                        // Bei „Ungelesen“ und bei Suchtreffern wäre die Gesamtzahl des Ordners irreführend.
+                        gesamt: sucheAktiv || nurUngelesen ? null : (folderTotals[activeFolder] ?? null),
+                        art: sucheAktiv ? 'treffer' : isDraftFolderView ? 'entwuerfe' : 'mails',
+                    })}</span>
                     <div className="flex items-center gap-2">
                         {!isDraftFolderView && selectedIds.size > 0 && (
                             <span className="text-rose-600 font-medium">{selectedIds.size} ausgewählt</span>
@@ -1848,10 +1235,10 @@ export default function EmailCenter() {
 
             {/* Splitter 2: List Resizer */}
             <div
-                onPointerDown={handleListResizeStart}
+                onPointerDown={spalten.listeZiehen}
                 className={cn(
                     "w-1 hover:w-1.5 bg-slate-200/80 hover:bg-rose-400 active:bg-rose-600 cursor-col-resize transition-all select-none relative shrink-0 z-20 group",
-                    isDraggingList && "bg-rose-500 w-1.5"
+                    spalten.ziehtListe && "bg-rose-500 w-1.5"
                 )}
                 title="Listenbreite verschieben"
             >
@@ -1875,86 +1262,11 @@ export default function EmailCenter() {
                 onUnassign={handleUnassign}
             />
 
-            {/* Standard ImageViewer for Images */}
-            {previewAttachment?.type === 'image' && (
-                <ImageViewer
-                    src={previewAttachment.url}
-                    alt={previewAttachment.name}
-                    onClose={() => setPreviewAttachment(null)}
-                    images={visibleAttachments
-                        .filter(att => isImageAttachment(att.originalFilename || att.filename || att.storedFilename || ''))
-                        .map(att => ({
-                            url: `/api/emails/${selectedEmail?.id}/attachments/${att.id}`,
-                            name: att.originalFilename || att.filename || att.storedFilename || 'Bild'
-                        }))}
-                    startIndex={visibleAttachments
-                        .filter(att => isImageAttachment(att.originalFilename || att.filename || att.storedFilename || ''))
-                        .findIndex(att => `/api/emails/${selectedEmail?.id}/attachments/${att.id}` === previewAttachment.url)}
-                />
-            )}
-
-            {/* Existing Dialog for PDFs and others */}
-            <Dialog
-                open={!!previewAttachment && previewAttachment.type !== 'image'}
-                onOpenChange={(open) => !open && setPreviewAttachment(null)}
-            >
-                <DialogContent className="max-w-[95vw] w-[95vw] h-[95vh] flex flex-col">
-                    <DialogHeader className="shrink-0 pr-10">
-                        <DialogTitle className="flex items-center gap-3">
-                            <span className="truncate flex-1">{previewAttachment?.name}</span>
-                            <Button variant="outline" size="sm" onClick={() => {
-                                if (previewAttachment?.url) {
-                                    const a = document.createElement('a');
-                                    a.href = previewAttachment.url;
-                                    a.download = previewAttachment.name;
-                                    a.click();
-                                }
-                            }}>
-                                <Download className="w-4 h-4 mr-1" /> Download
-                            </Button>
-                        </DialogTitle>
-                    </DialogHeader>
-                    <div className="flex-1 min-h-0 rounded-lg overflow-y-auto overflow-x-hidden border border-slate-200 bg-slate-100">
-                        {previewAttachment?.type === 'pdf' ? (
-                            <PdfCanvasViewer
-                                url={previewAttachment.url}
-                                className="w-full"
-                            />
-                        ) : (
-                            <div className="flex items-center justify-center h-full text-center text-slate-500">
-                                <File className="w-16 h-16 mx-auto mb-4" />
-                                <p>Keine Vorschau verfügbar</p>
-                            </div>
-                        )}
-                    </div>
-                </DialogContent>
-            </Dialog>
+            {/* Anhang-Vorschau: Bilder als Galerie, PDFs im Dialog */}
+            <EmailAnhangVorschau email={selectedEmail} vorschau={previewAttachment} onSchliessen={() => setPreviewAttachment(null)} />
         </div>
         <DragOverlay dropAnimation={null}>
-            {dragActiveEmail ? (
-                <div className="bg-white rounded-xl shadow-2xl border-2 border-rose-300 px-4 py-3 flex items-center gap-3 rotate-[-2deg] min-w-[240px] max-w-[320px] pointer-events-none">
-                    <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-rose-500 to-rose-600 flex items-center justify-center shadow-sm shadow-rose-200 flex-shrink-0">
-                        <Mail className="w-4 h-4 text-white" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                        {dragCount > 1 ? (
-                            <>
-                                <p className="text-sm font-bold text-rose-700">{dragCount} E-Mails</p>
-                                <p className="text-xs text-slate-500 truncate">werden verschoben...</p>
-                            </>
-                        ) : (
-                            <>
-                                <p className="text-sm font-semibold text-slate-900 truncate">
-                                    {dragActiveEmail.subject || '(Kein Betreff)'}
-                                </p>
-                                <p className="text-xs text-slate-500 truncate">
-                                    {dragActiveEmail.fromAddress}
-                                </p>
-                            </>
-                        )}
-                    </div>
-                </div>
-            ) : null}
+            {dragActiveEmail ? <EmailZiehVorschau email={dragActiveEmail} anzahl={dragCount} /> : null}
         </DragOverlay>
         </DndContext>
         </>

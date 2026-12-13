@@ -4,6 +4,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
+
 import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
@@ -12,6 +15,8 @@ import org.example.kalkulationsprogramm.domain.EmailZuordnungTyp;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -19,8 +24,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface EmailRepository extends JpaRepository<Email, Long> {
-
-  List<Email> findByDeletedAtIsNotNullOrderByDeletedAtDesc();
 
   // ═══════════════════════════════════════════════════════════════
   // SUCHE
@@ -285,22 +288,7 @@ public interface EmailRepository extends JpaRepository<Email, Long> {
 
   long countByDirectionAndZuordnungTypIsNull(EmailDirection direction);
 
-  // ═══════════════════════════════════════════════════════════════
-  // ORDNER SPAM / NEWSLETTER (E-Mail-Center und Glocke)
-  // Zugeordnete Mails (Projekt, Anfrage, Lieferant) gehören in deren Ordner, nie in Spam
-  // oder Newsletter – Liste und Zähler müssen dieselben Mails meinen, sonst steht eine Zahl
-  // am Ordner, zu der es keine Mail gibt.
-  // ═══════════════════════════════════════════════════════════════
-
-  @Query("SELECT e FROM Email e WHERE e.einordnung.kategorie = 'SPAM' AND e.deletedAt IS NULL "
-      + "AND e.zuordnungTyp = 'KEINE' AND e.projekt IS NULL AND e.anfrage IS NULL AND e.lieferant IS NULL "
-      + "ORDER BY e.sentAt DESC NULLS LAST")
-  List<Email> findSpamOrdner();
-
-  @Query("SELECT e FROM Email e WHERE e.einordnung.kategorie = 'NEWSLETTER' AND e.deletedAt IS NULL "
-      + "AND e.zuordnungTyp = 'KEINE' AND e.projekt IS NULL AND e.anfrage IS NULL AND e.lieferant IS NULL "
-      + "ORDER BY e.sentAt DESC NULLS LAST")
-  List<Email> findNewsletterOrdner();
+  // Ordner Spam, Newsletter und Papierkorb (mit 30-Tage-Frist): FristOrdnerAbfragen
 
   /**
    * Noch nicht eingeordnete Mails (Bewertung beim Import gescheitert oder Ausgangsmail aus dem ERP)
@@ -308,6 +296,39 @@ public interface EmailRepository extends JpaRepository<Email, Long> {
    */
   @Query("SELECT e.id FROM Email e WHERE e.einordnung.kategorie IS NULL AND e.id > :nachId ORDER BY e.id ASC")
   List<Long> findIdsOhneEinordnung(@Param("nachId") long nachId, Pageable seite);
+
+  /**
+   * Automatisch als Spam einsortierte Mails eines Absenders (Adresse klein geschrieben), IDs
+   * aufsteigend nach {@code nachId}: Kandidaten, wenn der Absender als Kontakt eingetragen wird.
+   */
+  @Query("SELECT e.id FROM Email e WHERE e.einordnung.kategorie = 'SPAM' AND e.einordnung.quelle = 'AUTOMATISCH' "
+      + "AND LOWER(e.fromAddress) = :adresse AND e.id > :nachId ORDER BY e.id ASC")
+  List<Long> findIdsAutomatischerSpamVon(@Param("adresse") String adresse, @Param("nachId") long nachId,
+      Pageable seite);
+
+  /**
+   * Lädt eine Mail für die Nachläufe der Einordnung mit Zeilensperre ({@code SELECT … FOR UPDATE}).
+   * So überschreibt ein Nachlauf keine Entscheidung von Hand, die gerade parallel gespeichert wird:
+   * Der Nachlauf wartet auf deren Commit (höchstens {@link #SPERRE_WARTEN_MS} ms) und sieht danach
+   * die Quelle HAND bzw. SCHUTZ.
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = SPERRE_WARTEN_MS))
+  @Query("SELECT e FROM Email e WHERE e.id = :id")
+  Optional<Email> findByIdZumEinordnen(@Param("id") Long id);
+
+  /**
+   * Lädt eine Seite Mails für den Kontaktschutz mit Zeilensperre, nach ID sortiert (feste
+   * Sperr-Reihenfolge gegen Deadlocks mit Sammelaktionen). So überschreibt der Schutz kein
+   * gleichzeitiges „Als Spam markieren“ von Hand.
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = SPERRE_WARTEN_MS))
+  @Query("SELECT e FROM Email e WHERE e.id IN :ids ORDER BY e.id")
+  List<Email> findAllByIdZumEinordnen(@Param("ids") java.util.Collection<Long> ids);
+
+  /** Höchstens so lange (ms) warten die Einordnungs-Läufe auf eine gesperrte Mail. */
+  String SPERRE_WARTEN_MS = "5000";
 
   /**
    * Posteingangs-Mails, die vor {@code cutoff} kamen, unauffällig im Posteingang liegen und noch

@@ -45,7 +45,7 @@ class ArtikelMatchingServiceTest {
     }
 
     @Test
-    void findetLieferantNachDomainUndSpeichertNeueAdresse() {
+    void findetLieferantNachDomain() {
         Lieferanten l = new Lieferanten();
         l.setLieferantenname("Beispiel Stahl");
         l.getKundenEmails().add("info@beispiel-stahl.example");
@@ -55,10 +55,6 @@ class ArtikelMatchingServiceTest {
                 .orElse(null);
         assertThat(found).isNotNull();
         assertThat(found.getId()).isEqualTo(l.getId());
-
-        artikelMatchingService.merkeLieferantenEmail(l, "max.mustermann@beispiel-stahl.example");
-        Lieferanten reloaded = lieferantenRepository.findById(l.getId()).orElseThrow();
-        assertThat(reloaded.getKundenEmails()).contains("info@beispiel-stahl.example", "max.mustermann@beispiel-stahl.example");
     }
 
     @Test
@@ -69,17 +65,6 @@ class ArtikelMatchingServiceTest {
         lieferantenRepository.save(l);
 
         assertThat(artikelMatchingService.findeLieferantFuerEmail("user@beispiel-stahl.example")).isPresent();
-    }
-
-    @Test
-    void merkeLieferantenEmailTrimmtAdresse() {
-        Lieferanten l = new Lieferanten();
-        l.setLieferantenname("Beispiel Stahl");
-        lieferantenRepository.save(l);
-
-        artikelMatchingService.merkeLieferantenEmail(l, " new@beispiel-stahl.example ");
-        Lieferanten reloaded = lieferantenRepository.findById(l.getId()).orElseThrow();
-        assertThat(reloaded.getKundenEmails()).containsExactly("new@beispiel-stahl.example");
     }
 
     @Test

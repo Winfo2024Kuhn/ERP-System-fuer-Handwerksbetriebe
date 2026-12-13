@@ -80,6 +80,20 @@ class EmailPostfachErgaenzungTest {
                 && "bulk".equals(m.precedenceHeader())));
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = org.example.kalkulationsprogramm.service.einordnung.EinordnungKategorie.class,
+            names = { "SPAM", "NEWSLETTER" })
+    @DisplayName("Spam und Newsletter bekommen auch im weiteren Postfach keine Abwesenheitsnotiz")
+    void spamUndNewsletterOhneAbwesenheitsnotiz(
+            org.example.kalkulationsprogramm.service.einordnung.EinordnungKategorie kategorie) throws Exception {
+        org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe.setzeKategorie(vorhanden, kategorie);
+
+        ergaenzung.ergaenze(MESSAGE_ID, 5L, ordner, msg, EmailDirection.IN);
+
+        verify(emailRepository).save(vorhanden);
+        verify(outOfOfficeResponder, org.mockito.Mockito.never()).handleIncomingEmail(any());
+    }
+
     @Test
     @DisplayName("Fehler der Abwesenheitsnotiz bricht nicht ab")
     void responderFehlerWirdGeschluckt() throws Exception {

@@ -567,18 +567,6 @@ public class AnfrageService {
         }
     }
 
-    public void speichereEmail(Anfrage anfrage, String email) {
-        if (anfrage.getKunde() != null && email != null && !email.isBlank()) {
-            Kunde kunde = anfrage.getKunde();
-            if (!kunde.getKundenEmails().contains(email)) {
-                kunde.getKundenEmails().add(email);
-                kundeRepository.save(kunde); // Update Customer with new email
-            }
-        }
-        anfrage.setEmailVersandDatum(LocalDate.now());
-        anfrageRepository.save(anfrage);
-    }
-
     public Anfrage speichere(Anfrage anfrage) {
         return anfrageRepository.save(anfrage);
     }

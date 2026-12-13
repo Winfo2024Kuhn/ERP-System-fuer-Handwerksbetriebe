@@ -86,7 +86,7 @@ jobs:
       # sowie service-Tests, die diese Datenbank mitnutzen (KundeDatenschutzPostgresTest, ProduktkategorieLoeschenPostgresTest, ZeitbuchungUeberschneidungPostgresTest, FirmendokumentPostgresTest, AnmeldeCodeUmstellungPostgresTest)
       - name: Alle Abfragen gegen PostgreSQL
         run: >-
-          ./mvnw -B test "-Dtest=DatenbankKompatibilitaet*Test,KundeDatenschutzPostgresTest,ProduktkategorieLoeschenPostgresTest,ZeitbuchungUeberschneidungPostgresTest,FirmendokumentPostgresTest,AnmeldeCodeUmstellungPostgresTest"
+          ./mvnw -B test "-Dtest=DatenbankKompatibilitaet*Test,KundeDatenschutzPostgresTest,ProduktkategorieLoeschenPostgresTest,ZeitbuchungUeberschneidungPostgresTest,FirmendokumentPostgresTest,AnmeldeCodeUmstellungPostgresTest,EmailEinordnungMigrationPostgresTest,FristOrdnerAbfragenPostgresTest,EinordnungSperrePostgresTest"
           "-Dkompat.db.url=jdbc:postgresql://127.0.0.1:5432/kompat" -Dkompat.db.user=kompat -Dkompat.db.pass=kompat
 
       # Gleichzeitiges Abschliessen/Exportieren (Zeilensperren) - eigene leere

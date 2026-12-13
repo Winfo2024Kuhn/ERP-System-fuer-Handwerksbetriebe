@@ -92,6 +92,7 @@ public class UnifiedEmailController {
     private final EmailThreadService emailThreadService;
     private final EmailListenDtoMapper emailListenDtoMapper;
     private final org.example.kalkulationsprogramm.service.mail.liste.SteuerberaterOrdner steuerberaterOrdner;
+    private final org.example.kalkulationsprogramm.service.mail.liste.FristOrdner fristOrdner;
     private final org.example.kalkulationsprogramm.service.FrontendUserProfileService frontendUserProfileService;
     private final org.example.kalkulationsprogramm.service.PostfachService postfachService;
     private final org.example.kalkulationsprogramm.service.PostfachVersandService postfachVersandService;
@@ -518,7 +519,7 @@ public class UnifiedEmailController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // POSTEINGANG / GESENDET / PAPIERKORB
+    // POSTEINGANG / GESENDET (Spam, Newsletter, Papierkorb: EmailFristOrdnerController)
     // ═══════════════════════════════════════════════════════════════
 
     @GetMapping("/inbox")
@@ -622,57 +623,6 @@ public class UnifiedEmailController {
         ListenFilter filter = listenFilter(authentication);
         return emailRepository.findByDirectionOrderBySentAtDesc(EmailDirection.OUT).stream()
                 .filter(e -> e.getDeletedAt() == null)
-                .filter(filter)
-                .filter(filter.nurUngelesen(nurUngelesen))
-                .skip(Math.max(0, offset))
-                .limit(limit)
-                .map(e -> toListDto(e, filter.gelesen()))
-                .collect(Collectors.toList());
-    }
-
-    @GetMapping("/trash")
-    @Transactional(readOnly = true)
-    public List<UnifiedEmailDto> getTrashEmails(
-            @RequestParam(value = "offset", defaultValue = "0") int offset,
-            @RequestParam(value = "limit", defaultValue = "100") int limit,
-            @RequestParam(value = "nurUngelesen", defaultValue = "false") boolean nurUngelesen,
-            org.springframework.security.core.Authentication authentication) {
-        ListenFilter filter = listenFilter(authentication);
-        return emailRepository.findByDeletedAtIsNotNullOrderByDeletedAtDesc().stream()
-                .filter(filter)
-                .filter(filter.nurUngelesen(nurUngelesen))
-                .skip(Math.max(0, offset))
-                .limit(limit)
-                .map(e -> toListDto(e, filter.gelesen()))
-                .collect(Collectors.toList());
-    }
-
-    @GetMapping("/spam")
-    @Transactional(readOnly = true)
-    public List<UnifiedEmailDto> getSpamEmails(
-            @RequestParam(value = "offset", defaultValue = "0") int offset,
-            @RequestParam(value = "limit", defaultValue = "100") int limit,
-            @RequestParam(value = "nurUngelesen", defaultValue = "false") boolean nurUngelesen,
-            org.springframework.security.core.Authentication authentication) {
-        ListenFilter filter = listenFilter(authentication);
-        return emailRepository.findSpamOrdner().stream()
-                .filter(filter)
-                .filter(filter.nurUngelesen(nurUngelesen))
-                .skip(Math.max(0, offset))
-                .limit(limit)
-                .map(e -> toListDto(e, filter.gelesen()))
-                .collect(Collectors.toList());
-    }
-
-    @GetMapping("/newsletter")
-    @Transactional(readOnly = true)
-    public List<UnifiedEmailDto> getNewsletterEmails(
-            @RequestParam(value = "offset", defaultValue = "0") int offset,
-            @RequestParam(value = "limit", defaultValue = "100") int limit,
-            @RequestParam(value = "nurUngelesen", defaultValue = "false") boolean nurUngelesen,
-            org.springframework.security.core.Authentication authentication) {
-        ListenFilter filter = listenFilter(authentication);
-        return emailRepository.findNewsletterOrdner().stream()
                 .filter(filter)
                 .filter(filter.nurUngelesen(nurUngelesen))
                 .skip(Math.max(0, offset))
@@ -830,14 +780,20 @@ public class UnifiedEmailController {
         return ResponseEntity.ok(toDto(email, absenderKontext(authentication)));
     }
 
-    /** Alle E-Mails eines Ordners für den angemeldeten Benutzer auf gelesen setzen. */
+    /**
+     * Alle E-Mails eines Ordners für den angemeldeten Benutzer auf gelesen setzen. Spam, Newsletter
+     * und Papierkorb: nur die sichtbaren der letzten 30 Tage ({@code FristOrdner}).
+     */
     @PostMapping("/mark-all-read")
     @Transactional
     public ResponseEntity<Map<String, Integer>> markAllRead(@RequestParam String folder, org.springframework.security.core.Authentication authentication) {
+        var fristOrdnerSchluessel = org.example.kalkulationsprogramm.domain.EmailOrdner.vonSchluessel(folder)
+                .filter(org.example.kalkulationsprogramm.repository.FristOrdnerAbfragen::hatFrist);
+        if (fristOrdnerSchluessel.isPresent()) {
+            return ResponseEntity.ok(Map.of("updated", fristOrdner.alleAlsGelesen(fristOrdnerSchluessel.get(), authentication)));
+        }
         List<Email> alle = switch (folder) {
             case "inbox"      -> emailRepository.findInboxFiltered();
-            case "spam"       -> emailRepository.findSpamOrdner();
-            case "newsletter" -> emailRepository.findNewsletterOrdner();
             case "starred"    -> emailRepository.findStarred();
             case "unassigned" -> emailRepository.findUnassigned();
             case "inquiries"  -> emailRepository.findPotentialInquiries();
@@ -845,7 +801,6 @@ public class UnifiedEmailController {
             case "offers"     -> emailRepository.findAnfrageEmails();
             case "suppliers"  -> emailRepository.findLieferantEmails();
             case "tax-advisors" -> steuerberaterOrdner.emails();
-            case "trash"      -> emailRepository.findByDeletedAtIsNotNullOrderByDeletedAtDesc();
             case "sent"       -> java.util.Collections.emptyList();
             default           -> java.util.Collections.emptyList();
         };
@@ -964,8 +919,8 @@ public class UnifiedEmailController {
     @Transactional(readOnly = true)
     public FolderStatsDto getStats(org.springframework.security.core.Authentication authentication) {
         FolderStatsDto stats = new FolderStatsDto();
-        // Zähler nur über sichtbare Mails und „ungelesen“ für den angemeldeten Benutzer – deshalb
-        // immer aus den (gefilterten) Listen gezählt, nicht per Zähl-Abfrage auf das gemeinsame Feld.
+        // Zähler nur über sichtbare Mails und „ungelesen“ für den angemeldeten Benutzer – hier aus den
+        // (gefilterten) Listen gezählt; Spam, Newsletter und Papierkorb zählt die Datenbank (unten).
         ListenFilter filter = listenFilter(authentication);
 
         // Liste der "Nicht zugeordnet"-IDs (werden aus Posteingang ausgeschlossen)
@@ -990,11 +945,8 @@ public class UnifiedEmailController {
         List<Email> anfragen = filter.anwenden(emailRepository.findAnfrageEmails());
         List<Email> lieferanten = filter.anwenden(emailRepository.findLieferantEmails());
         List<Email> taxAdvisorEmails = filter.anwenden(steuerberaterOrdner.emails());
-        List<Email> newsletter = filter.anwenden(emailRepository.findNewsletterOrdner());
-        List<Email> spam = filter.anwenden(emailRepository.findSpamOrdner());
         List<Email> gesendet = filter.anwenden(emailRepository.findByDirectionOrderBySentAtDesc(EmailDirection.OUT).stream()
                 .filter(e -> e.getDeletedAt() == null).collect(Collectors.toList()));
-        List<Email> papierkorb = filter.anwenden(emailRepository.findByDeletedAtIsNotNullOrderByDeletedAtDesc());
         List<Email> markiert = filter.anwenden(emailRepository.findStarred());
 
         // Ungelesen-Zähler (für den angemeldeten Benutzer)
@@ -1002,11 +954,8 @@ public class UnifiedEmailController {
         stats.setOfferCount(filter.ungelesen(anfragen));
         stats.setSupplierCount(filter.ungelesen(lieferanten));
         stats.setTaxAdvisorCount(filter.ungelesen(taxAdvisorEmails));
-        stats.setNewsletterCount(filter.ungelesen(newsletter));
-        stats.setSpamCount(filter.ungelesen(spam));
         // Gesendete Mails gelten immer als gelesen – sentCount ist daher 0.
         stats.setSentCount(filter.ungelesen(gesendet));
-        stats.setTrashCount(filter.ungelesen(papierkorb));
         stats.setUnassignedCount(filter.ungelesen(unassignedList));
         stats.setInquiriesCount(filter.ungelesen(filter.anwenden(emailRepository.findPotentialInquiries())));
         stats.setStarredCount(filter.ungelesen(markiert));
@@ -1014,14 +963,23 @@ public class UnifiedEmailController {
         // Gesamt-Counts pro Ordner – aus denselben (gefilterten) Listen
         stats.setUnassignedTotal(unassignedList.size());
         stats.setSentTotal(gesendet.size());
-        stats.setTrashTotal(papierkorb.size());
-        stats.setSpamTotal(spam.size());
-        stats.setNewsletterTotal(newsletter.size());
         stats.setStarredTotal(markiert.size());
         stats.setProjectTotal(projekte.size());
         stats.setOfferTotal(anfragen.size());
         stats.setSupplierTotal(lieferanten.size());
         stats.setTaxAdvisorTotal(taxAdvisorEmails.size());
+
+        // Spam, Newsletter, Papierkorb: nur die letzten 30 Tage, gezählt in der Datenbank
+        var frist = fristOrdner.zaehler(authentication);
+        var spam = frist.get(org.example.kalkulationsprogramm.domain.EmailOrdner.SPAM);
+        var newsletter = frist.get(org.example.kalkulationsprogramm.domain.EmailOrdner.NEWSLETTER);
+        var papierkorb = frist.get(org.example.kalkulationsprogramm.domain.EmailOrdner.TRASH);
+        stats.setSpamCount(spam.ungelesen());
+        stats.setSpamTotal(spam.gesamt());
+        stats.setNewsletterCount(newsletter.ungelesen());
+        stats.setNewsletterTotal(newsletter.gesamt());
+        stats.setTrashCount(papierkorb.ungelesen());
+        stats.setTrashTotal(papierkorb.gesamt());
 
         return stats;
     }

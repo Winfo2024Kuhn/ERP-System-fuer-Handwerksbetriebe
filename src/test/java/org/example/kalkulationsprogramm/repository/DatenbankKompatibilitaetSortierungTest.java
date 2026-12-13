@@ -85,7 +85,6 @@ class DatenbankKompatibilitaetSortierungTest {
 
     /** Abfragen, die leere Werte schon im WHERE ausschliessen. Schluessel: "Repository.methode spalte". */
     static final Set<String> OHNE_LEERE_WERTE = Set.of(
-            "EmailRepository.findByDeletedAtIsNotNullOrderByDeletedAtDesc email.deleted_at",
             "DokumentFreigabeRepository.findKuerzlichAkzeptiert dokument_freigabe.akzeptiert_am",
             "EmailAttachmentRepository.findDokumentAnhaengeMitGleicherGroesse email_attachment.size_bytes",
             "LieferantDokumentRepository.findDateiDuplikate lieferant_dokument.gespeicherter_dateiname",

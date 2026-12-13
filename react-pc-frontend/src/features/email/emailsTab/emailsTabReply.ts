@@ -1,31 +1,18 @@
 import { escapeHtml, extractDisplayName, extractEmailAddress } from '../../../lib/emailAddress';
 import { buildReplyAddressing } from '../emailCenterModel';
 import type { GenericEmail } from './emailsTabTypes';
-
-function formatQuoteDate(sentAt?: string): string {
-    if (!sentAt) return '';
-    return new Date(sentAt).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
-        + ', ' + new Date(sentAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
-}
+import { zitatHtml, zitatKopf } from '../zitat';
 
 /**
  * Zitat der Mail, auf die geantwortet wird („Am … schrieb …:“ plus Text).
- * script, style und link werden über einen inerten DOMParser entfernt; angezeigt wird
- * das Zitat erst im Mail-Editor.
+ * Bereinigt wird über `zitatHtml` (gemeinsam mit dem E-Mail-Center).
  */
 export function buildReplyQuote(email: GenericEmail | null): string | undefined {
     if (!email) return undefined;
     const senderName = extractDisplayName(email.fromAddress || email.from || email.sender);
-    const date = formatQuoteDate(email.sentAt);
-    let cleanBody = email.bodyHtml || email.body || '';
-    try {
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(cleanBody, 'text/html');
-        doc.querySelectorAll('script, style, link').forEach(el => el.remove());
-        cleanBody = doc.body.innerHTML;
-    } catch { /* ignore */ }
+    const cleanBody = zitatHtml(email.bodyHtml || email.body);
     return `<div class="email-quote" style="border-left:3px solid #e2e8f0;padding-left:1rem;color:#64748b;margin-top:0.5rem">
-            <p style="font-size:0.8125rem;color:#94a3b8;margin-bottom:0.5rem">Am ${escapeHtml(date)} schrieb ${escapeHtml(senderName)}:</p>
+            <p style="font-size:0.8125rem;color:#94a3b8;margin-bottom:0.5rem">${escapeHtml(zitatKopf(email.sentAt, senderName, 'schrieb'))}</p>
             ${cleanBody}
         </div>`;
 }

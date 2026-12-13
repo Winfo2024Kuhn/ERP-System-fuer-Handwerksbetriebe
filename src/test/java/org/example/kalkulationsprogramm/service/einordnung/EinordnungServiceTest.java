@@ -337,6 +337,63 @@ class EinordnungServiceTest {
         }
     }
 
+    /** Neuer Kontakt: automatischer Spam von seiner Adresse war ein Fehlalarm. */
+    @Nested
+    class BekannterKontakt {
+
+        @Test
+        void automatischerSpamKommtGeschuetztInDenPosteingangUndWirdGesperrtGeladen() {
+            Email a = eingeordnet(30, EinordnungKategorie.SPAM, EinordnungQuelle.AUTOMATISCH);
+            Email b = eingeordnet(31, EinordnungKategorie.SPAM, EinordnungQuelle.AUTOMATISCH);
+            given(emails.findAllByIdZumEinordnen(List.of(30L, 31L))).willReturn(List.of(a, b));
+
+            int geschuetzt = kern.schuetzeAlsBekanntenKontakt(List.of(30L, 31L));
+
+            assertThat(geschuetzt).isEqualTo(2);
+            for (Email mail : List.of(a, b)) {
+                assertThat(mail.getEinordnung().getKategorie()).isEqualTo(EinordnungKategorie.POSTEINGANG);
+                assertThat(mail.getEinordnung().getQuelle()).isEqualTo(EinordnungQuelle.SCHUTZ);
+                assertThat(mail.getEinordnung().getBelege()).isEqualTo("BEKANNTER_KONTAKT");
+            }
+            verify(urteile).urteileStillFallsOhneUrteil(30L, JETZT);
+            verify(urteile).urteileStillFallsOhneUrteil(31L, JETZT);
+            verify(urteile, never()).findByEmailId(any());
+            verify(emails, never()).findAllById(any());
+        }
+
+        @Test
+        void spamVonHandBleibtSpam() {
+            // Unter der Zeilensperre gelesen: Ein „Als Spam markieren“, das vorher committet hat, ist sichtbar.
+            Email vonHand = eingeordnet(32, EinordnungKategorie.SPAM, EinordnungQuelle.HAND);
+            given(emails.findAllByIdZumEinordnen(List.of(32L))).willReturn(List.of(vonHand));
+
+            assertThat(kern.schuetzeAlsBekanntenKontakt(List.of(32L))).isZero();
+
+            assertThat(vonHand.getEinordnung().getKategorie()).isEqualTo(EinordnungKategorie.SPAM);
+            assertThat(vonHand.getEinordnung().getQuelle()).isEqualTo(EinordnungQuelle.HAND);
+            verifyNoInteractions(urteile);
+        }
+
+        @Test
+        void mailImPapierkorbBleibtImPapierkorb() {
+            Email geloescht = eingeordnet(33, EinordnungKategorie.SPAM, EinordnungQuelle.AUTOMATISCH);
+            geloescht.setDeletedAt(JETZT.minusDays(3));
+            given(emails.findAllByIdZumEinordnen(List.of(33L))).willReturn(List.of(geloescht));
+
+            kern.schuetzeAlsBekanntenKontakt(List.of(33L));
+
+            assertThat(geloescht.getDeletedAt()).isEqualTo(JETZT.minusDays(3));
+            assertThat(geloescht.getEinordnung().getQuelle()).isEqualTo(EinordnungQuelle.SCHUTZ);
+        }
+
+        @Test
+        void ohneIdsNichts() {
+            assertThat(kern.schuetzeAlsBekanntenKontakt(List.of())).isZero();
+
+            verifyNoInteractions(emails, urteile);
+        }
+    }
+
     @Nested
     class Papierkorb {
 

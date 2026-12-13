@@ -61,7 +61,8 @@ public class EmailBackfillEventListener {
                 case LIEFERANT -> handleLieferantBackfill(event);
                 case ANFRAGE -> handleAnfrageBackfill(event);
                 case PROJEKT -> handleProjektBackfill(event);
-                case ANGEBOT -> 0;
+                // Steuerberater und Ansprechpartner: nur der Spam-Schutz (KontaktSchutz), kein Backfill
+                case ANGEBOT, STEUERBERATER, ANSPRECHPARTNER -> 0;
             };
 
             log.info("[EmailBackfill] {} ID={}: {} E-Mails rückwirkend zugeordnet",

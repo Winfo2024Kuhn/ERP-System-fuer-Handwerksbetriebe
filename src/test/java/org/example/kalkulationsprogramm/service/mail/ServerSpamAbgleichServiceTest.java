@@ -224,6 +224,37 @@ class ServerSpamAbgleichServiceTest {
             lenient().when(posteingang.isOpen()).thenReturn(true);
             lenient().when(posteingang.getMessageByUID(1L)).thenReturn(msg);
             lenient().when(msg.getHeader("Message-ID")).thenReturn(new String[] { "<werbung@example.org>" });
+            lenient().when(zuordnungRepository.istNochSpamZumVerschieben(org.mockito.ArgumentMatchers.anyLong()))
+                    .thenReturn(true);
+        }
+
+        /**
+         * Zweite Prüfung direkt vor dem Verschieben: Wurde die Mail seit der Abfrage geschützt, einem
+         * Steuerberater oder Projekt zugeordnet oder „Kein Spam“, bleibt sie im Posteingang.
+         */
+        @Test
+        void inzwischenGeschuetzteMailBleibtImPosteingang() throws Exception {
+            when(zuordnungRepository.istNochSpamZumVerschieben(9L)).thenReturn(false);
+
+            var ergebnis = service.verschiebe(store, "INBOX", "Junk", List.of(kandidat(9L, 1L)),
+                    ServerSpamStatus.VERSCHOBEN);
+
+            assertThat(ergebnis.verschoben()).isZero();
+            verify(posteingang, never()).moveUIDMessages(any(), any());
+            verify(posteingang, never()).copyUIDMessages(any(), any());
+            verify(zuordnungRepository, never()).merkeServerOrt(any(), any(), any(), any());
+            verify(zuordnungRepository, never()).merkeServerSpamStatus(any(), any());
+        }
+
+        @Test
+        void zurueckHolenPrueftNichtNochEinmalAufSpam() throws Exception {
+            when(store.hasCapability("MOVE")).thenReturn(true);
+            when(posteingang.moveUIDMessages(any(), eq(spam))).thenReturn(new AppendUID[] { new AppendUID(1L, 79L) });
+
+            service.verschiebe(store, "INBOX", "Junk", List.of(kandidat(9L, 1L)), null);
+
+            verify(zuordnungRepository, never()).istNochSpamZumVerschieben(any());
+            verify(zuordnungRepository).merkeServerOrt(9L, "Junk", 79L, null);
         }
 
         @Test

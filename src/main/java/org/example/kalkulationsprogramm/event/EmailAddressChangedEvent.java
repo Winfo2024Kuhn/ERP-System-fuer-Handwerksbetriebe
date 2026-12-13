@@ -1,6 +1,10 @@
 package org.example.kalkulationsprogramm.event;
 
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -13,8 +17,12 @@ import lombok.Getter;
 @AllArgsConstructor
 public class EmailAddressChangedEvent {
 
+    /**
+     * KUNDE, LIEFERANT, STEUERBERATER und ANSPRECHPARTNER (eines Lieferanten) sind Kontakte: Ihre
+     * neuen Adressen holen automatischen Spam zurück in den Posteingang ({@code KontaktSchutz}).
+     */
     public enum EntityType {
-        KUNDE, LIEFERANT, ANFRAGE, PROJEKT, ANGEBOT
+        KUNDE, LIEFERANT, ANFRAGE, PROJEKT, ANGEBOT, STEUERBERATER, ANSPRECHPARTNER
     }
 
     /**
@@ -55,5 +63,27 @@ public class EmailAddressChangedEvent {
     public static EmailAddressChangedEvent forAddressChange(EntityType type, Long id, 
             List<String> newAddresses, List<String> allAddresses) {
         return new EmailAddressChangedEvent(type, id, newAddresses, allAddresses, false);
+    }
+
+    /**
+     * Adressen aus {@code nachher}, die in {@code vorher} fehlen – getrimmt, klein geschrieben, ohne
+     * leere und doppelte Einträge.
+     */
+    public static List<String> hinzugekommen(Collection<String> vorher, Collection<String> nachher) {
+        Set<String> alt = normalisiert(vorher);
+        return normalisiert(nachher).stream().filter(a -> !alt.contains(a)).toList();
+    }
+
+    /** Getrimmt, klein geschrieben, ohne leere und doppelte Einträge, Reihenfolge bleibt. */
+    public static Set<String> normalisiert(Collection<String> adressen) {
+        Set<String> ergebnis = new LinkedHashSet<>();
+        if (adressen != null) {
+            for (String a : adressen) {
+                if (a != null && !a.isBlank()) {
+                    ergebnis.add(a.trim().toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+        return ergebnis;
     }
 }

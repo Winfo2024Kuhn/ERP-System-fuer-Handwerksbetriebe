@@ -30,11 +30,13 @@ class SteuerberaterKontaktServiceTest {
 
     private SteuerberaterKontaktRepository repository;
     private SteuerberaterKontaktService service;
+    private org.springframework.context.ApplicationEventPublisher ereignisse;
 
     @BeforeEach
     void setUp() {
         repository = mock(SteuerberaterKontaktRepository.class);
-        service = new SteuerberaterKontaktService(repository);
+        ereignisse = mock(org.springframework.context.ApplicationEventPublisher.class);
+        service = new SteuerberaterKontaktService(repository, ereignisse);
         // save() gibt den übergebenen Kontakt zurück, damit toDto() sauber arbeiten kann.
         when(repository.save(any(SteuerberaterKontakt.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
@@ -148,6 +150,61 @@ class SteuerberaterKontaktServiceTest {
     }
 
     // --- Helpers ---------------------------------------------------------
+
+    @Test
+    void neuerSteuerberaterMeldetAlleAdressenAlsNeueKontakte() {
+        SteuerberaterKontaktDto dto = baseDto();
+        dto.setWeitereEmails(List.of("lohn@example.com"));
+        SteuerberaterAnsprechpartnerDto ap = ansprechpartnerDto(null, "HERR", "Max", "Mustermann", true);
+        ap.setEmail("Max.Mustermann@example.com");
+        dto.setAnsprechpartnerListe(List.of(ap));
+
+        service.speichern(dto);
+
+        var ereignis = gemeldet();
+        assertThat(ereignis.getEntityType())
+                .isEqualTo(org.example.kalkulationsprogramm.event.EmailAddressChangedEvent.EntityType.STEUERBERATER);
+        assertThat(ereignis.getNewAddresses())
+                .containsExactlyInAnyOrder("kanzlei@example.com", "lohn@example.com", "max.mustermann@example.com");
+    }
+
+    @Test
+    void aenderungMeldetNurHinzugekommeneAdressen() {
+        SteuerberaterKontakt bestand = new SteuerberaterKontakt();
+        bestand.setId(7L);
+        bestand.setName("Kanzlei Mustermann");
+        bestand.setEmail("kanzlei@example.com");
+        given(repository.findById(7L)).willReturn(Optional.of(bestand));
+        SteuerberaterKontaktDto dto = baseDto();
+        dto.setId(7L);
+        dto.setWeitereEmails(List.of("lohn@example.com"));
+
+        service.speichern(dto);
+
+        assertThat(gemeldet().getNewAddresses()).containsExactly("lohn@example.com");
+    }
+
+    @Test
+    void ohneNeueAdresseKeineMeldung() {
+        SteuerberaterKontakt bestand = new SteuerberaterKontakt();
+        bestand.setId(7L);
+        bestand.setName("Kanzlei Mustermann");
+        bestand.setEmail("kanzlei@example.com");
+        given(repository.findById(7L)).willReturn(Optional.of(bestand));
+        SteuerberaterKontaktDto dto = baseDto();
+        dto.setId(7L);
+
+        service.speichern(dto);
+
+        org.mockito.Mockito.verifyNoInteractions(ereignisse);
+    }
+
+    private org.example.kalkulationsprogramm.event.EmailAddressChangedEvent gemeldet() {
+        org.mockito.ArgumentCaptor<org.example.kalkulationsprogramm.event.EmailAddressChangedEvent> captor =
+                org.mockito.ArgumentCaptor.forClass(org.example.kalkulationsprogramm.event.EmailAddressChangedEvent.class);
+        org.mockito.Mockito.verify(ereignisse).publishEvent(captor.capture());
+        return captor.getValue();
+    }
 
     private SteuerberaterKontaktDto baseDto() {
         SteuerberaterKontaktDto dto = new SteuerberaterKontaktDto();

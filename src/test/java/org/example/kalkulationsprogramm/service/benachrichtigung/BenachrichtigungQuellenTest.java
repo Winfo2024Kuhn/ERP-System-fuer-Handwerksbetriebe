@@ -101,7 +101,6 @@ class BenachrichtigungQuellenTest {
     @Mock private BenachrichtigungErledigtService erledigtService;
     @Mock private BetriebsstatusService betriebsstatusService;
     @Mock private PlatformTransactionManager transactionManager;
-    @Mock private org.example.kalkulationsprogramm.repository.MailGlockenAbfragen glockenAbfragen;
 
     private BenachrichtigungService service;
 
@@ -111,15 +110,12 @@ class BenachrichtigungQuellenTest {
     void aufbauen() {
         GelesenTestHilfe.wieGemeinsam(emailGelesenService);
         given(postfachSichtbarkeitService.verborgeneEmailIds(any())).willReturn(Set.of());
-        given(glockenAbfragen.ungelesene(any(), any(), any(), org.mockito.ArgumentMatchers.anyInt()))
-                .willReturn(new org.example.kalkulationsprogramm.repository.MailGlockenAbfragen.Ergebnis(0, List.of()));
         service = new BenachrichtigungService(urlaubsantragRepository, projektNotizRepository,
                 kalenderEintragRepository, anfrageRepository, monatsSaldoRepository,
                 monatsabschlussBerechtigungService, zeiterfassungSichtbarkeitService, telefonBerechtigungService,
                 telefonBenachrichtigungService, emailRepository, postfachSichtbarkeitService, emailGelesenService,
                 zeiterfassungEinstellungService,
-                new MailBenachrichtigungen(emailRepository, postfachSichtbarkeitService, emailGelesenService,
-                        glockenAbfragen),
+                new MailBenachrichtigungen(emailRepository, postfachSichtbarkeitService, emailGelesenService),
                 new FinanzBenachrichtigungen(lieferantGeschaeftsdokumentRepository, projektDokumentRepository),
                 new LieferantenBenachrichtigungen(lieferantDokumentRepository, lieferantReklamationRepository),
                 new FreigabeBenachrichtigungen(dokumentFreigabeRepository, ausgangsGeschaeftsDokumentRepository,
@@ -139,7 +135,7 @@ class BenachrichtigungQuellenTest {
 
         assertThat(service.quellen(1L, admin).stream().map(BenachrichtigungService.QuellenAufruf::typ).toList())
                 .containsExactly("SICHERUNG", "UPDATE", "ANFRAGEN_WEBSEITE", "EMAILS", "EMAILS_PROJECTS",
-                        "EMAILS_OFFERS", "EMAILS_SUPPLIERS", "EMAILS_SPAM", "EMAILS_NEWSLETTER", "URLAUBSANTRAEGE",
+                        "EMAILS_OFFERS", "EMAILS_SUPPLIERS", "URLAUBSANTRAEGE",
                         "BAUTAGEBUCH", "EINGANG_FAELLIG", "AUSGANG_UEBERFAELLIG", "RECHNUNGEN",
                         "EHEGATTENGEHALT_FEHLT", "TERMINE", "LIEFERSCHEINE", "REKLAMATIONEN", "FREIGABEN_ANGENOMMEN",
                         "ZEITEN_AUTO_BEENDET", "ZEITEN_UEBERSCHNEIDUNG", "MONATSABSCHLUSS", "SPRACHNACHRICHTEN",
@@ -377,27 +373,13 @@ class BenachrichtigungQuellenTest {
     }
 
     @Test
-    @DisplayName("Spam und Newsletter: Zähler aus der Datenbank, nur die jüngsten Mails geladen")
-    void spamUndNewsletterGezaehltInDerDatenbank() {
-        Email spam = mail(71L, "Gewinnspiel", LocalDateTime.of(2026, 11, 29, 8, 0));
-        given(glockenAbfragen.ungelesene(org.example.kalkulationsprogramm.service.einordnung.EinordnungKategorie.SPAM,
-                null, null, BenachrichtigungService.SEITE_EINTRAEGE_JE_KATEGORIE))
-                .willReturn(new org.example.kalkulationsprogramm.repository.MailGlockenAbfragen.Ergebnis(250, List.of(spam)));
-        Email newsletter = mail(72L, "Angebote der Woche", LocalDateTime.of(2026, 11, 28, 8, 0));
-        given(glockenAbfragen.ungelesene(
-                org.example.kalkulationsprogramm.service.einordnung.EinordnungKategorie.NEWSLETTER, null, null,
-                BenachrichtigungService.SEITE_EINTRAEGE_JE_KATEGORIE))
-                .willReturn(new org.example.kalkulationsprogramm.repository.MailGlockenAbfragen.Ergebnis(1, List.of(newsletter)));
+    @DisplayName("Spam und Newsletter klingeln nie: keine Quelle, keine Abfrage")
+    void spamUndNewsletterKlingelnNie() {
+        BenachrichtigungZusammenfassungDto summary = service.zusammenfassung(null, null, true);
 
-        BenachrichtigungZusammenfassungDto summary = service.zusammenfassung(null, null);
-
-        assertThat(kategorie(summary, "EMAILS_SPAM")).isEqualTo(new BenachrichtigungKategorieDto(
-                "EMAILS_SPAM", "Ungelesene Spam-E-Mails", 250, "Mail", "/emails/spam"));
-        assertThat(kategorie(summary, "EMAILS_NEWSLETTER").count()).isEqualTo(1);
-        assertThat(eintraege(summary, "EMAIL")).extracting(BenachrichtigungEintragDto::link)
-                .contains("/emails/spam/71", "/emails/newsletter/72");
-        org.mockito.Mockito.verify(emailRepository, org.mockito.Mockito.never()).findSpamOrdner();
-        org.mockito.Mockito.verify(emailRepository, org.mockito.Mockito.never()).findNewsletterOrdner();
+        assertThat(summary.categories()).extracting(BenachrichtigungKategorieDto::type)
+                .doesNotContain("EMAILS_SPAM", "EMAILS_NEWSLETTER");
+        assertThat(BenachrichtigungService.KATEGORIEN).doesNotContain("EMAILS_SPAM", "EMAILS_NEWSLETTER");
     }
 
     @Test

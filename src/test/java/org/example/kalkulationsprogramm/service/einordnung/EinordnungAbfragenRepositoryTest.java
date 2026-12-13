@@ -45,6 +45,47 @@ class EinordnungAbfragenRepositoryTest {
     }
 
     @Test
+    void automatischerSpamEinerAdresseOhneGrossKleinschreibungUndAbDerId() {
+        Email spam1 = eingang("<spam1@example.org>", EinordnungKategorie.SPAM);
+        Email vonHand = eingang("<hand@example.org>", null);
+        EinordnungTestHilfe.setzeKategorie(vonHand, EinordnungKategorie.SPAM, EinordnungQuelle.HAND);
+        eingang("<news@example.org>", EinordnungKategorie.NEWSLETTER);
+        Email anderer = eingang("<anderer@example.org>", EinordnungKategorie.SPAM);
+        anderer.setFromAddress("erika.musterfrau@example.com");
+        Email spam2 = eingang("<spam2@example.org>", EinordnungKategorie.SPAM);
+        spam2.setFromAddress("Max.Mustermann@Example.com");
+        entityManager.flush();
+
+        assertThat(emailRepository.findIdsAutomatischerSpamVon("max.mustermann@example.com", 0L,
+                PageRequest.of(0, 10))).containsExactly(spam1.getId(), spam2.getId());
+        assertThat(emailRepository.findIdsAutomatischerSpamVon("max.mustermann@example.com", spam1.getId(),
+                PageRequest.of(0, 10))).containsExactly(spam2.getId());
+        assertThat(emailRepository.findIdsAutomatischerSpamVon("max.mustermann@example.com", 0L,
+                PageRequest.of(0, 1))).containsExactly(spam1.getId());
+    }
+
+    @Test
+    void nachlaufLaedtMitZeilensperre() {
+        Email offen = eingang("<sperre@example.org>", null);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(emailRepository.findByIdZumEinordnen(offen.getId())).get()
+                .extracting(Email::getMessageId).isEqualTo("<sperre@example.org>");
+    }
+
+    @Test
+    void kontaktschutzLaedtDieSeiteGesperrtNachIdSortiert() {
+        Email b = eingang("<seite-b@example.org>", EinordnungKategorie.SPAM);
+        Email a = eingang("<seite-a@example.org>", EinordnungKategorie.SPAM);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(emailRepository.findAllByIdZumEinordnen(java.util.List.of(a.getId(), b.getId())))
+                .extracting(Email::getId).containsExactly(b.getId(), a.getId());
+    }
+
+    @Test
     void ohneEinordnungNurMailsOhneKategorieAbDerId() {
         Email offen1 = eingang("<offen1@example.org>", null);
         eingang("<fertig@example.org>", EinordnungKategorie.POSTEINGANG);

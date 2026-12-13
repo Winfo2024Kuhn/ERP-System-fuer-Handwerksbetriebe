@@ -61,18 +61,4 @@ public class ArtikelMatchingService {
                         .anyMatch(e -> e != null && e.endsWith(domain)))
                 .findFirst();
     }
-
-    /**
-     * Speichert eine E-Mail-Adresse für den angegebenen Lieferanten, falls sie noch nicht vorhanden ist.
-     */
-    @Transactional
-    public void merkeLieferantenEmail(Lieferanten lieferant, String email) {
-        if (lieferant == null || email == null) return;
-        String cleaned = email.trim();
-        if (lieferant.getKundenEmails().stream().map(e -> e == null ? null : e.trim())
-                .noneMatch(e -> cleaned.equalsIgnoreCase(e))) {
-            lieferant.getKundenEmails().add(cleaned);
-            lieferantenRepository.save(lieferant);
-        }
-    }
 }
