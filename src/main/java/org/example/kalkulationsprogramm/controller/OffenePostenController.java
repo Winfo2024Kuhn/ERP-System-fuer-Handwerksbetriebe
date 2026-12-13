@@ -26,12 +26,12 @@ import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.service.offeneposten.EingangsrechnungPruefhinweise;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungLinks;
-import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.example.kalkulationsprogramm.service.DateiSpeicherService;
 import org.example.kalkulationsprogramm.service.FrontendUserProfileService;
 import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
+import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import org.example.kalkulationsprogramm.util.Rechnungsnummern;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -74,7 +74,7 @@ public class OffenePostenController {
     private final ProjektRepository projektRepository;
     private final ProjektDokumentRepository projektDokumentRepository;
     private final DateiSpeicherService dateiSpeicherService;
-    private final AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
+    private final ProjektpreisService projektpreisService;
     private final LieferantDokumentZugriffService zugriffService;
 
     @Value("${file.upload-dir}")
@@ -382,7 +382,7 @@ public class OffenePostenController {
             ProjektGeschaeftsdokument result = projektDokumentRepository.save(geschaeftsdokument);
             // Auftragspreis und Bezahlt-Status neu aus den Dokumenten ableiten – bei
             // Projekten ohne Angebot/AB bildet erst diese Rechnung den Preis.
-            ausgangsGeschaeftsDokumentService.aktualisiereProjektPreisAusDokumenten(projektId);
+            projektpreisService.aktualisiereProjektPreisAusDokumenten(projektId);
             log.info("Manuelle Ausgangsrechnung importiert: {} für Projekt {} (ID: {})",
                     rechnungsnummer, projekt.getBauvorhaben(), result.getId());
 

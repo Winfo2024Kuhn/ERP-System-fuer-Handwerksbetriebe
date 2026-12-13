@@ -35,6 +35,7 @@ import org.example.kalkulationsprogramm.repository.EmailReiterRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
+import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -63,6 +64,7 @@ public class AnfrageService {
     private final AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
     private final DokumentFreigabeService dokumentFreigabeService;
     private final TransactionTemplate transaktion;
+    private final ProjektpreisService projektpreisService;
 
     public AnfrageService(AnfrageRepository anfrageRepository,
             DateiSpeicherService dateiSpeicherService,
@@ -76,7 +78,8 @@ public class AnfrageService {
             org.springframework.context.ApplicationEventPublisher eventPublisher,
             AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService,
             DokumentFreigabeService dokumentFreigabeService,
-            TransactionTemplate transaktion) {
+            TransactionTemplate transaktion,
+            ProjektpreisService projektpreisService) {
         this.anfrageRepository = anfrageRepository;
         this.dateiSpeicherService = dateiSpeicherService;
         this.anfrageDokumentRepository = anfrageDokumentRepository;
@@ -91,6 +94,7 @@ public class AnfrageService {
         this.ausgangsGeschaeftsDokumentService = ausgangsGeschaeftsDokumentService;
         this.dokumentFreigabeService = dokumentFreigabeService;
         this.transaktion = transaktion;
+        this.projektpreisService = projektpreisService;
     }
 
     public AnfrageResponseDto erstelleAnfrage(AnfrageErstellenDto dto) {
@@ -108,7 +112,7 @@ public class AnfrageService {
         anfrage.setKurzbeschreibung(dto.getKurzbeschreibung());
         // Der Betrag wird bewusst nicht von Hand erfasst: Er kommt ausschließlich aus
         // den Geschäftsdokumenten (Angebot/AB bzw. hochgeladenes ZUGFeRD-Angebot) –
-        // siehe AusgangsGeschaeftsDokumentService.aktualisiereAnfragePreisAusDokumenten().
+        // siehe ProjektpreisService.aktualisiereAnfragePreisAusDokumenten().
         if (dto.getAbgeschlossen() != null) {
             anfrage.setAbgeschlossen(dto.getAbgeschlossen());
         }
@@ -434,7 +438,7 @@ public class AnfrageService {
     }
 
     public AnfrageResponseDto findeDto(Long id) {
-        ausgangsGeschaeftsDokumentService.aktualisiereAnfragePreisAusDokumenten(id);
+        projektpreisService.aktualisiereAnfragePreisAusDokumenten(id);
         return anfrageRepository.findById(id).map(anfrage -> {
             AnfrageResponseDto dto = mapToDto(anfrage);
             dto.setEmailAnzahl(emailReiterRepository.anzahlVerlaeufe(EmailBezug.ANFRAGE, anfrage.getId()));

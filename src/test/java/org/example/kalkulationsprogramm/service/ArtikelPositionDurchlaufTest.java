@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.service.dokumentbetrag.PositionenNetto;
 import org.example.kalkulationsprogramm.dto.Freigabe.FreigabePositionDto;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentCounterRepository;
@@ -12,6 +13,7 @@ import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.ContentBlockDto;
+import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -100,7 +102,9 @@ class ArtikelPositionDurchlaufTest {
                 produktkategorieRepository,
                 projektDokumentRepository,
                 zeitbuchungRepository,
-                auditService);
+                auditService,
+                new ProjektpreisService(dokumentRepository, projektRepository, anfrageRepository,
+                        projektDokumentRepository));
     }
 
     @Test
@@ -136,7 +140,7 @@ class ArtikelPositionDurchlaufTest {
 
     @Test
     void zaehltInDieNettosummeEin() {
-        assertThat(AutoAuftragsbestaetigungVersandService.summiereNettoAusJson(POSITIONEN_JSON))
+        assertThat(PositionenNetto.ausJson(POSITIONEN_JSON))
                 .isEqualByComparingTo("100.80");
     }
 
@@ -144,7 +148,7 @@ class ArtikelPositionDurchlaufTest {
     void eineOptionaleMaterialpositionZaehltNichtInDieBasissumme() {
         String mitOption = POSITIONEN_JSON.replace("\"optional\":false", "\"optional\":true");
 
-        assertThat(AutoAuftragsbestaetigungVersandService.summiereNettoAusJson(mitOption))
+        assertThat(PositionenNetto.ausJson(mitOption))
                 .isEqualByComparingTo("0.00");
     }
 
@@ -218,7 +222,7 @@ class ArtikelPositionDurchlaufTest {
         assertThat(block.menge()).isEqualByComparingTo("12");
         assertThat(block.einheit()).isEqualTo("lfm");
         assertThat(block.gesamt()).isEqualByComparingTo("100.80");
-        assertThat(AutoAuftragsbestaetigungVersandService.summiereNettoAusJson(
+        assertThat(PositionenNetto.ausJson(
                 POSITIONEN_JSON_OHNE_KUNDENTEXT)).isEqualByComparingTo("100.80");
     }
 }

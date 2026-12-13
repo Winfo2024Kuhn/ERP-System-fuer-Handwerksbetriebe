@@ -69,7 +69,7 @@ class OffenePostenControllerTest {
     private org.example.kalkulationsprogramm.service.DateiSpeicherService dateiSpeicherService;
 
     @MockitoBean
-    private org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
+    private org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService projektpreisService;
 
     @MockitoBean
     private LieferantDokumentZugriffService zugriffService;
@@ -494,7 +494,7 @@ class OffenePostenControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.rechnungsnummer").value("RE-2026-100"));
 
-            org.mockito.Mockito.verify(ausgangsGeschaeftsDokumentService)
+            org.mockito.Mockito.verify(projektpreisService)
                     .aktualisiereProjektPreisAusDokumenten(5L);
         }
 
@@ -509,7 +509,7 @@ class OffenePostenControllerTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.error").value("Rechnungsbetrag ist erforderlich"));
 
-            org.mockito.Mockito.verifyNoInteractions(ausgangsGeschaeftsDokumentService);
+            org.mockito.Mockito.verifyNoInteractions(projektpreisService);
         }
 
         @Test
@@ -552,7 +552,7 @@ class OffenePostenControllerTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.error").value("Projekt nicht gefunden"));
 
-            org.mockito.Mockito.verifyNoInteractions(ausgangsGeschaeftsDokumentService);
+            org.mockito.Mockito.verifyNoInteractions(projektpreisService);
         }
 
         @Test
@@ -574,7 +574,7 @@ class OffenePostenControllerTest {
                             .param("betragBrutto", "500.00"))
                     .andExpect(status().isConflict());
 
-            org.mockito.Mockito.verifyNoInteractions(ausgangsGeschaeftsDokumentService);
+            org.mockito.Mockito.verifyNoInteractions(projektpreisService);
         }
 
         @Test

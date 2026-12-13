@@ -456,7 +456,9 @@ Unabhängig davon:
 
 | Service | Verantwortung |
 |---|---|
-| `AusgangsGeschaeftsDokumentService` | Anlegen, Speichern, Buchung, Stornierung, Löschung, Abrechnungsverlauf, Preise |
+| `AusgangsGeschaeftsDokumentService` | Anlegen, Speichern, Buchung, Stornierung, Löschung, Abrechnungsverlauf |
+| `ProjektpreisService` | Projekt- und Anfragepreis aus den Dokumenten, Bezahlt-Status |
+| `RabattKorrekturlauf` | Einmaliger Admin-Lauf: Rabatt-Altbestände nachrechnen |
 | `AusgangsGeschaeftsDokumentAuditService` | Audit-Einträge mit Hash-Kette |
 | `DokumentFreigabeService` | Digitale Annahme, Auto-Projekt, Auto-Auftragsbestätigung |
 | `RechnungPdfService` | PDF-Generierung mit OpenPDF |

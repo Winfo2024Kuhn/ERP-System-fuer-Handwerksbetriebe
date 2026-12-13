@@ -6,12 +6,12 @@ import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 
 /** Fachliche Vorzeichen unabhängig von der Darstellung auf dem eingelesenen Beleg. */
-final class DokumentBetragsvorzeichen {
+public final class DokumentBetragsvorzeichen {
 
     private DokumentBetragsvorzeichen() {
     }
 
-    static BigDecimal alsMinderung(BigDecimal betrag) {
+    public static BigDecimal alsMinderung(BigDecimal betrag) {
         return betrag == null ? null : betrag.abs().negate();
     }
 

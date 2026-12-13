@@ -71,7 +71,7 @@ class ProjektListenPdfServiceTest {
 
     @Test
     void nimmtGenauDieProjekteOhneHakenBeendet() {
-        Projekt offen = projekt(1L, "Dachsanierung Musterweg", new BigDecimal("7930.04"));
+        Projekt offen = projekt(1L, "Dachsanierung Musterweg", new BigDecimal("8000.00"));
         offen.setKundenId(kunde(50L, "Max Mustermann"));
         when(projektRepository.findByAbgeschlossenFalseOrderByAnlegedatumDesc()).thenReturn(List.of(offen));
         when(projektRepository.findIdsMitVorherigemProjektFuerKunde(List.of(1L))).thenReturn(List.of());

@@ -1318,7 +1318,7 @@ class DokumentFreigabeServiceTest {
         when(repository.findByUuid("uuid-ohne-betrag")).thenReturn(Optional.of(pending));
         when(repository.save(any(DokumentFreigabe.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        String positionenJson = "{\"blocks\":[{\"preis\":500}]}";
+        String positionenJson = "{\"blocks\":[{\"type\":\"SERVICE\",\"quantity\":1,\"price\":500}]}";
         AusgangsGeschaeftsDokument angebot = new AusgangsGeschaeftsDokument();
         angebot.setId(123L);
         angebot.setTyp(AusgangsGeschaeftsDokumentTyp.ANGEBOT);
@@ -1326,8 +1326,6 @@ class DokumentFreigabeServiceTest {
         angebot.setMwstSatz(new BigDecimal("0.07"));
         when(ausgangsGeschaeftsDokumentRepository.findById(123L)).thenReturn(Optional.of(angebot));
         when(ausgangsGeschaeftsDokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(ausgangsGeschaeftsDokumentService.berechneNettoAusPositionenJson(positionenJson))
-                .thenReturn(new BigDecimal("500.00"));
         when(ausgangsGeschaeftsDokumentService.erstellen(any())).thenReturn(null);
 
         service.akzeptiere("uuid-ohne-betrag", "192.0.2.10", "UA", "max@example.com",

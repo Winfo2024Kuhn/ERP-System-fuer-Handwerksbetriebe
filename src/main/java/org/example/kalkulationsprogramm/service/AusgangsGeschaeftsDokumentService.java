@@ -41,7 +41,9 @@ import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsG
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.StornoHinweisDto;
 import org.example.kalkulationsprogramm.dto.Freigabe.FreigabePositionDto;
 import org.example.kalkulationsprogramm.dto.Produktkategroie.KategorieVorschlagDto;
-import org.example.kalkulationsprogramm.util.RabattRechner;
+import org.example.kalkulationsprogramm.service.dokumentbetrag.DokumentBetrag;
+import org.example.kalkulationsprogramm.service.dokumentbetrag.PositionenNetto;
+import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import org.example.kalkulationsprogramm.util.LeistungsPositionen;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentCounterRepository;
@@ -92,6 +94,7 @@ public class AusgangsGeschaeftsDokumentService {
     private final ProjektDokumentRepository projektDokumentRepository;
     private final ZeitbuchungRepository zeitbuchungRepository;
     private final AusgangsGeschaeftsDokumentAuditService auditService;
+    private final ProjektpreisService projektpreisService;
 
     public AusgangsGeschaeftsDokumentService(
             @Value("${file.upload-dir}") String uploadDir,
@@ -105,7 +108,8 @@ public class AusgangsGeschaeftsDokumentService {
             ProduktkategorieRepository produktkategorieRepository,
             ProjektDokumentRepository projektDokumentRepository,
             ZeitbuchungRepository zeitbuchungRepository,
-            AusgangsGeschaeftsDokumentAuditService auditService) {
+            AusgangsGeschaeftsDokumentAuditService auditService,
+            ProjektpreisService projektpreisService) {
         this.dokumentenSpeicherplatz = Path.of(uploadDir).toAbsolutePath().normalize();
         this.dokumentRepository = dokumentRepository;
         this.counterRepository = counterRepository;
@@ -118,13 +122,8 @@ public class AusgangsGeschaeftsDokumentService {
         this.projektDokumentRepository = projektDokumentRepository;
         this.zeitbuchungRepository = zeitbuchungRepository;
         this.auditService = auditService;
+        this.projektpreisService = projektpreisService;
     }
-
-    /**
-     * Mapper fuer positionenJson-Auswertungen. Statisch, weil der Korrekturlauf ueber
-     * den Gesamtbestand sonst pro Dokument mehrere Mapper-Instanzen erzeugt.
-     */
-    private static final ObjectMapper POSITIONEN_MAPPER = JsonMapper.builderWithJackson2Defaults().build();
 
     /** Rechnungstypen, die im Abrechnungsverlauf berücksichtigt werden */
     private static final Set<AusgangsGeschaeftsDokumentTyp> RECHNUNGSTYPEN = EnumSet.of(
@@ -308,7 +307,7 @@ public class AusgangsGeschaeftsDokumentService {
                     BigDecimal zuPruefenderBetrag = dto.getBetragNetto();
                     // Fallback: Betrag aus positionenJson berechnen (z.B. Teilrechnung)
                     if (zuPruefenderBetrag == null && dto.getPositionenJson() != null) {
-                        zuPruefenderBetrag = berechneNettoAusPositionenJson(dto.getPositionenJson());
+                        zuPruefenderBetrag = PositionenNetto.ausJson(dto.getPositionenJson());
                     }
                     if (zuPruefenderBetrag != null) {
                         validateRechnungsbetrag(vorgaenger.getId(), zuPruefenderBetrag);
@@ -372,12 +371,12 @@ public class AusgangsGeschaeftsDokumentService {
 
         // Projekt-Preis aktualisieren
         if (saved.getProjekt() != null) {
-            aktualisiereProjektPreisAusDokumenten(saved.getProjekt().getId());
+            projektpreisService.aktualisiereProjektPreisAusDokumenten(saved.getProjekt().getId());
         }
 
         // Anfrage-Preis aktualisieren
         if (saved.getAnfrage() != null) {
-            aktualisiereAnfragePreisAusDokumenten(saved.getAnfrage().getId());
+            projektpreisService.aktualisiereAnfragePreisAusDokumenten(saved.getAnfrage().getId());
         }
 
         // ProjektProduktkategorien automatisch zuweisen bei Anfrage/AB
@@ -538,7 +537,7 @@ public class AusgangsGeschaeftsDokumentService {
             dokumentRepository.sperreZumGutschreiben(dokument.getVorgaenger().getId());
             uebernehmeRechnungsbezug(dokument, dokument.getVorgaenger());
             BigDecimal ausPositionen = dokument.getPositionenJson() != null
-                    ? berechneNettoAusPositionenJson(dokument.getPositionenJson())
+                    ? PositionenNetto.ausJson(dokument.getPositionenJson())
                     : null;
             if (ausPositionen != null) {
                 dokument.setBetragNetto(ausPositionen.abs());
@@ -560,12 +559,12 @@ public class AusgangsGeschaeftsDokumentService {
 
         // Projekt-Preis aktualisieren
         if (saved.getProjekt() != null) {
-            aktualisiereProjektPreisAusDokumenten(saved.getProjekt().getId());
+            projektpreisService.aktualisiereProjektPreisAusDokumenten(saved.getProjekt().getId());
         }
 
         // Anfrage-Preis aktualisieren
         if (saved.getAnfrage() != null) {
-            aktualisiereAnfragePreisAusDokumenten(saved.getAnfrage().getId());
+            projektpreisService.aktualisiereAnfragePreisAusDokumenten(saved.getAnfrage().getId());
         }
 
         // ProjektProduktkategorien automatisch aktualisieren bei Anfrage/AB-Änderung
@@ -692,7 +691,7 @@ public class AusgangsGeschaeftsDokumentService {
                         + " (z. B. weil eine Abschlags- oder Teilrechnung inzwischen storniert ist)",
                 ipAdresse);
         if (dokument.getProjekt() != null) {
-            aktualisiereProjektPreisAusDokumenten(dokument.getProjekt().getId());
+            projektpreisService.aktualisiereProjektPreisAusDokumenten(dokument.getProjekt().getId());
         }
     }
 
@@ -966,12 +965,12 @@ public class AusgangsGeschaeftsDokumentService {
 
         // Projekt-Preis aktualisieren
         if (original.getProjekt() != null) {
-            aktualisiereProjektPreisAusDokumenten(original.getProjekt().getId());
+            projektpreisService.aktualisiereProjektPreisAusDokumenten(original.getProjekt().getId());
         }
 
         // Anfrage-Preis aktualisieren
         if (original.getAnfrage() != null) {
-            aktualisiereAnfragePreisAusDokumenten(original.getAnfrage().getId());
+            projektpreisService.aktualisiereAnfragePreisAusDokumenten(original.getAnfrage().getId());
         }
 
         // GoBD-Audit: Storno + Erstellung des Gegendokuments protokollieren.
@@ -1038,7 +1037,7 @@ public class AusgangsGeschaeftsDokumentService {
         pruefeGutschriftBasis(rechnung);
         uebernehmeRechnungsbezug(gutschrift, rechnung);
         BigDecimal netto = eigenePositionenJson != null
-                ? berechneNettoAusPositionenJson(eigenePositionenJson)
+                ? PositionenNetto.ausJson(eigenePositionenJson)
                 : rechnung.getBetragNetto();
         gutschrift.setBetragNetto(netto != null ? netto.abs() : null);
         if (gutschrift.getBetragNetto() != null) {
@@ -1310,7 +1309,7 @@ public class AusgangsGeschaeftsDokumentService {
         // den neuen Haken schon sehen.
         projektDokumentRepository.saveAndFlush(offenerPosten);
         if (offenerPosten.getProjekt() != null) {
-            berechneProjektPreisUndStatus(offenerPosten.getProjekt().getId());
+            projektpreisService.aktualisiereProjektPreisAusDokumenten(offenerPosten.getProjekt().getId());
         }
     }
 
@@ -1597,12 +1596,12 @@ public class AusgangsGeschaeftsDokumentService {
 
         // Projekt-Preis aktualisieren
         if (projektId != null) {
-            aktualisiereProjektPreisAusDokumenten(projektId);
+            projektpreisService.aktualisiereProjektPreisAusDokumenten(projektId);
         }
 
         // Anfrage-Preis aktualisieren
         if (anfrageId != null) {
-            aktualisiereAnfragePreisAusDokumenten(anfrageId);
+            projektpreisService.aktualisiereAnfragePreisAusDokumenten(anfrageId);
         }
 
         // ProjektProduktkategorien dynamisch aktualisieren nach Löschung
@@ -1637,7 +1636,7 @@ public class AusgangsGeschaeftsDokumentService {
         // wäre der Restbetrag fälschlich 0 und die Rechnungserstellung würde blockiert.
         BigDecimal basisNetto = basis.getBetragNetto();
         if (basisNetto == null && basis.getPositionenJson() != null) {
-            basisNetto = berechneNettoAusPositionenJson(basis.getPositionenJson());
+            basisNetto = PositionenNetto.ausJson(basis.getPositionenJson());
         }
         verlauf.setBasisdokumentBetragNetto(basisNetto != null ? basisNetto : BigDecimal.ZERO);
 
@@ -1665,7 +1664,7 @@ public class AusgangsGeschaeftsDokumentService {
             // Betrag ermitteln: gespeicherter Wert oder aus positionenJson berechnen
             BigDecimal effektiverBetrag = dok.getBetragNetto();
             if (effektiverBetrag == null && dok.getPositionenJson() != null) {
-                effektiverBetrag = berechneNettoAusPositionenJson(dok.getPositionenJson());
+                effektiverBetrag = PositionenNetto.ausJson(dok.getPositionenJson());
             }
             pos.setBetragNetto(effektiverBetrag != null ? effektiverBetrag : BigDecimal.ZERO);
             positionen.add(pos);
@@ -1728,87 +1727,6 @@ public class AusgangsGeschaeftsDokumentService {
     }
 
     // --- Private Helpers ---
-
-    /**
-     * Berechnet den Nettobetrag aus dem positionenJson eines Dokuments.
-     *
-     * <p>Summiert alle nicht-optionalen SERVICE-Bloecke (auch in SECTION_HEADER
-     * verschachtelt) inklusive Positions-Rabatt und zieht anschliessend den
-     * Dokument-Pauschalrabatt ab. Muss deckungsgleich mit
-     * {@code helpers.ts#calculateNettoNachRabatt} und
-     * {@link RechnungPdfService} rechnen — dieser Wert wird vom Korrekturlauf
-     * auch geschrieben, nicht nur angezeigt.</p>
-     */
-    // Paketsichtbar statt private: wird direkt in AusgangsGeschaeftsDokumentServiceTest geprueft.
-    BigDecimal berechneNettoAusPositionenJson(String positionenJson) {
-        try {
-            JsonNode root = POSITIONEN_MAPPER.readTree(positionenJson);
-
-            JsonNode blocks;
-            if (root.isArray()) {
-                blocks = root;
-            } else if (root.has("blocks") && root.get("blocks").isArray()) {
-                blocks = root.get("blocks");
-            } else {
-                return null;
-            }
-
-            BigDecimal summe = BigDecimal.ZERO;
-            for (JsonNode block : blocks) {
-                summe = summe.add(summeServiceBlock(block));
-            }
-
-            // Dokument-Pauschalrabatt liegt neben den Bloecken im Wrapper-Objekt
-            // ({blocks, globalRabatt, ...}) und gilt auf die gesamte Nettosumme.
-            // Rundung MUSS ueber RabattRechner laufen: eine eigene Faktor-Rechnung hier
-            // weicht um einen Cent vom PDF ab, und der Korrekturlauf wuerde dann bereits
-            // korrekte, festgeschriebene Rechnungen umschreiben.
-            summe = summe.setScale(2, RoundingMode.HALF_UP);
-            return RabattRechner.nettoNachRabatt(summe, leseGlobalRabattProzent(positionenJson));
-        } catch (Exception e) {
-            log.warn("Fehler beim Berechnen des Nettobetrags aus positionenJson: {}", e.getMessage());
-            return null;
-        }
-    }
-
-    private BigDecimal summeServiceBlock(JsonNode block) {
-        BigDecimal summe = BigDecimal.ZERO;
-        String type = block.has("type") ? block.get("type").asString("") : "";
-
-        // Optionale Positionen (Wahl-/Alternativpositionen) zaehlen NICHT zur Nettosumme —
-        // genau wie im Editor (helpers.ts#calculateNetto) und im PDF
-        // (RechnungPdfService#addSummenBlock). Fehlte der Filter hier, wuerde der
-        // Korrekturlauf Angebote mit Alternativpositionen auf einen zu hohen Betrag
-        // umschreiben — schreibend, auf festgeschriebenen Belegen.
-        if ("SERVICE".equals(type) && !block.path("optional").asBoolean(false)) {
-            double quantity = block.has("quantity") ? block.get("quantity").asDouble(0) : 0;
-            double price = block.has("price") ? block.get("price").asDouble(0) : 0;
-            // Verbindliche Zeilenregel, identisch im Editor (helpers.ts#serviceLineTotal):
-            //     round2( round2(menge × preis) × (1 − rabatt/100) )
-            // Die ERSTE Rundung ist entscheidend: das Frontend rechnet in Doubles und
-            // kann ein exaktes x,xx5 nicht darstellen (4,10 × 0,85 = 3.4849999…).
-            // Erst wenn beide Seiten auf demselben Cent-Betrag aufsetzen, kommen sie
-            // zwingend zum selben Ergebnis — sonst schreibt der Korrekturlauf korrekte,
-            // festgeschriebene Belege um.
-            BigDecimal zeile = BigDecimal.valueOf(quantity).multiply(BigDecimal.valueOf(price))
-                    .setScale(2, RoundingMode.HALF_UP);
-            double discount = block.has("discount") ? block.get("discount").asDouble(0) : 0;
-            if (discount > 0) {
-                BigDecimal faktor = BigDecimal.ONE.subtract(
-                        BigDecimal.valueOf(Math.min(100d, discount)).divide(new BigDecimal("100"), 4, RoundingMode.HALF_UP));
-                zeile = zeile.multiply(faktor).setScale(2, RoundingMode.HALF_UP);
-            }
-            summe = summe.add(zeile);
-        }
-
-        if ("SECTION_HEADER".equals(type) && block.has("children") && block.get("children").isArray()) {
-            for (JsonNode child : block.get("children")) {
-                summe = summe.add(summeServiceBlock(child));
-            }
-        }
-
-        return summe;
-    }
 
     /**
      * Entfernt alle TEXT-Bloecke mit gesetzter "textbausteinRolle" (VOR/NACH) aus einem
@@ -2162,7 +2080,7 @@ public class AusgangsGeschaeftsDokumentService {
             return verlauf.getBasisdokumentBetragNetto().subtract(andereAbgerechnet);
         }
         if (dokument.istBearbeitbar()) {
-            BigDecimal ausPositionen = berechneNettoAusPositionenJson(positionen);
+            BigDecimal ausPositionen = PositionenNetto.ausJson(positionen);
             if (ausPositionen != null) {
                 return ausPositionen.subtract(andereAbgerechnet);
             }
@@ -2172,8 +2090,7 @@ public class AusgangsGeschaeftsDokumentService {
 
     /** Brutto = Netto + MwSt, auf Cent gerundet; ohne Satz gelten 19 %. */
     private static BigDecimal bruttoAusNetto(BigDecimal netto, BigDecimal mwstSatz) {
-        BigDecimal satz = mwstSatz != null ? mwstSatz : new BigDecimal("0.19");
-        return netto.add(netto.multiply(satz)).setScale(2, RoundingMode.HALF_UP);
+        return DokumentBetrag.bruttoAusNetto(netto, mwstSatz);
     }
 
     /**
@@ -2192,7 +2109,7 @@ public class AusgangsGeschaeftsDokumentService {
         // Betrag Netto: gespeicherter Wert oder aus positionenJson berechnen
         BigDecimal netto = dokument.getBetragNetto();
         if (netto == null && dokument.getPositionenJson() != null) {
-            netto = berechneNettoAusPositionenJson(dokument.getPositionenJson());
+            netto = PositionenNetto.ausJson(dokument.getPositionenJson());
         }
 
         BigDecimal schlussrechnungsNetto = abgeleiteterSchlussrechnungsNetto(dokument);
@@ -2280,516 +2197,6 @@ public class AusgangsGeschaeftsDokumentService {
             if (kunde.getOrt() != null) sb.append(kunde.getOrt());
         }
         return sb.toString().trim();
-    }
-
-    // --- Projekt-Preis Berechnung aus Dokumenten ---
-
-    /**
-     * Berechnet den aktuellen Brutto-Preis eines Projekts/Anfrages aus seinen
-     * aktiven (nicht stornierten) Dokumenten.
-     *
-     * <p>Maßgeblich ist immer das <strong>Childobjekt</strong> eines Vorgangs:
-     * Wird aus einem Angebot eine Auftragsbestätigung erstellt, ersetzt deren
-     * (ggf. nachträglich geänderter) Preis das Angebot. Pro Vorgang zählt also
-     * die AB, sofern vorhanden, sonst das Basisdokument (Angebot/Nachtragsangebot).</p>
-     *
-     * <p>Mehrere parallele Vorgänge – das ursprüngliche Angebot plus jedes
-     * Nachtragsangebot – werden <strong>aufsummiert</strong>. So bleibt der Preis
-     * aktuell, wenn sich AB-Preise ändern oder Nachtragsangebote hinzukommen.</p>
-     */
-    private BigDecimal berechneAktuellenBruttoPreis(List<AusgangsGeschaeftsDokument> aktive) {
-        // Basisdokumente, die bereits durch eine Auftragsbestätigung ersetzt wurden,
-        // dürfen nicht zusätzlich gezählt werden – das Childobjekt (die AB) ist maßgeblich.
-        java.util.Set<Long> ersetzteBasisIds = aktive.stream()
-                .filter(d -> d.getTyp() == AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG)
-                .map(AusgangsGeschaeftsDokument::getVorgaenger)
-                .filter(java.util.Objects::nonNull)
-                .map(AusgangsGeschaeftsDokument::getId)
-                .filter(java.util.Objects::nonNull)
-                .collect(java.util.stream.Collectors.toSet());
-
-        // Childobjekte: alle Auftragsbestätigungen (ihr Preis ist immer aktuell)
-        BigDecimal summeAB = aktive.stream()
-                .filter(d -> d.getTyp() == AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG)
-                .map(d -> d.getBetragBrutto() != null ? d.getBetragBrutto() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        // Noch nicht in eine AB überführte Basisdokumente (Angebot + Nachtragsangebote)
-        BigDecimal summeOffeneBasis = aktive.stream()
-                .filter(d -> d.getTyp() == AusgangsGeschaeftsDokumentTyp.ANGEBOT
-                        || d.getTyp() == AusgangsGeschaeftsDokumentTyp.NACHTRAGSANGEBOT)
-                .filter(d -> !ersetzteBasisIds.contains(d.getId()))
-                .map(d -> d.getBetragBrutto() != null ? d.getBetragBrutto() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        return summeAB.add(summeOffeneBasis);
-    }
-
-    /**
-     * Summiert die Rechnungen eines Projekts, die <strong>nicht</strong> aus einem
-     * AusgangsGeschaeftsDokument stammen – also die im Offene-Posten-Bereich von Hand
-     * nacherfassten Rechnungen (z.B. wenn die Rechnung außerhalb des Programms
-     * geschrieben wurde).
-     *
-     * <p>Jede Rechnungsnummer zählt genau einmal: Nummern, die bereits als internes
-     * Dokument erfasst sind, werden übersprungen (sonst würde derselbe Betrag doppelt
-     * gezählt, weil intern gebuchte Rechnungen zusätzlich einen Offene-Posten-Eintrag
-     * bekommen), und Dubletten innerhalb der nacherfassten Rechnungen ebenso.</p>
-     *
-     * <p>Einträge ohne Dokumentnummer werden übersprungen: Sie lassen sich weder gegen
-     * die internen Dokumente abgleichen noch untereinander unterscheiden – mitzuzählen
-     * hieße, eine Doppelzählung in Kauf zu nehmen.</p>
-     *
-     * @param bekannteRechnungsnummern Dokumentnummern der internen Rechnungen des Projekts,
-     *                                 <strong>einschließlich stornierter</strong> – deren
-     *                                 Offene-Posten-Eintrag bleibt beim Stornieren bestehen
-     *                                 und darf den Auftragspreis nicht wiederbeleben
-     */
-    private BigDecimal summiereNacherfassteRechnungen(Long projektId, Set<String> bekannteRechnungsnummern) {
-        Set<String> bereitsGezaehlt = new HashSet<>();
-        BigDecimal summe = BigDecimal.ZERO;
-
-        for (ProjektGeschaeftsdokument rechnung : projektDokumentRepository.findRechnungenFuerPreisberechnung(projektId)) {
-            String nummer = rechnung.getDokumentid();
-            if (nummer == null) continue;
-            if (bekannteRechnungsnummern.contains(nummer)) continue;
-            if (!bereitsGezaehlt.add(nummer)) continue;
-            if (rechnung.getBruttoBetrag() != null) {
-                summe = summe.add(rechnung.getBruttoBetrag());
-            }
-        }
-        return summe;
-    }
-
-    /**
-     * Berechnet bruttoPreis und bezahlt-Status eines Projekts on-the-fly
-     * aus den Dokumenten. Der Preis wird nie von Hand gepflegt.
-     *
-     * Logik:
-     * - Gibt es Angebot/Auftragsbestätigung/Nachtragsangebot, ist deren aktueller Stand
-     *   maßgeblich ({@link #berechneAktuellenBruttoPreis}: Childobjekt zählt,
-     *   Nachtragsangebote addieren sich).
-     * - Gibt es keines davon (z.B. Reparatur, die direkt berechnet wird, oder eine
-     *   extern geschriebene und hier nur nacherfasste Rechnung), ist die Summe aller
-     *   eindeutigen Rechnungen der Auftragspreis.
-     * - bezahlt = true erst, wenn die (nicht-stornierten) Rechnungen den Projekt-Preis
-     *   inkl. Nachträgen abdecken, keine davon mehr ein ungebuchter Entwurf ist, kein
-     *   Offener Posten mehr unbezahlt ist und die bezahlten Rechnungen den Preis erreichen.
-     * - abgeschlossen = true wenn bezahlt = true (außer der Haken wurde von Hand gesetzt).
-     */
-    @Transactional
-    public void aktualisiereProjektPreisAusDokumenten(Long projektId) {
-        berechneProjektPreisUndStatus(projektId);
-    }
-
-    /**
-     * Kern von {@link #aktualisiereProjektPreisAusDokumenten(Long)}. Bewusst ohne
-     * {@code @Transactional} und privat, damit der interne Aufruf aus
-     * {@link #trageFehlendePreiseNach()} nicht am Proxy vorbeiläuft.
-     *
-     * @return der Auftragspreis, der danach am Projekt steht, oder {@code null},
-     *         wenn es das Projekt nicht gibt
-     */
-    private BigDecimal berechneProjektPreisUndStatus(Long projektId) {
-        if (projektId == null) return null;
-
-        Projekt projekt = projektRepository.findById(projektId).orElse(null);
-        if (projekt == null) return null;
-
-        List<AusgangsGeschaeftsDokument> alleDokumente =
-                dokumentRepository.findByProjektIdOrderByDatumDesc(projektId);
-
-        // Stornierte Dokumente ausfiltern
-        List<AusgangsGeschaeftsDokument> aktive = alleDokumente.stream()
-                .filter(d -> !d.isStorniert())
-                .toList();
-
-        // Aktuellen Brutto-Preis aus den Vorgängen berechnen (Childobjekt zählt,
-        // Nachtragsangebote addieren sich).
-        BigDecimal vorgangsPreis = berechneAktuellenBruttoPreis(aktive);
-
-        // Stornierte Rechnungen sind bereits über !isStorniert() ausgeschlossen,
-        // daher werden Storno-Dokumente (negative Beträge) NICHT mehr abgezogen,
-        // um doppelte Berücksichtigung zu vermeiden.
-        BigDecimal summeInterneRechnungen = aktive.stream()
-                .filter(d -> RECHNUNGSTYPEN.contains(d.getTyp()))
-                .map(d -> d.getBetragBrutto() != null ? d.getBetragBrutto() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        // Bewusst aus ALLEN Dokumenten (auch stornierten): Beim Stornieren bleibt der
-        // Offene-Posten-Eintrag mit derselben Nummer bestehen. Stünde die Nummer hier
-        // nicht drin, käme der stornierte Betrag über den Umweg der "nacherfassten"
-        // Rechnungen wieder in den Auftragspreis zurück.
-        Set<String> bekannteRechnungsnummern = alleDokumente.stream()
-                .filter(d -> RECHNUNGSTYPEN.contains(d.getTyp()))
-                .map(AusgangsGeschaeftsDokument::getDokumentNummer)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-
-        BigDecimal summeRechnungen = summeInterneRechnungen
-                .add(summiereNacherfassteRechnungen(projektId, bekannteRechnungsnummern));
-
-        // Angebot/AB/Nachtragsangebot sind maßgeblich, sobald es sie gibt. Sonst zählt
-        // die Summe der Rechnungen – so bekommen auch Projekte ohne Angebot (Reparatur,
-        // extern geschriebene Rechnung) ihren Preis automatisch.
-        BigDecimal neuerBruttoPreis = vorgangsPreis.compareTo(BigDecimal.ZERO) > 0
-                ? vorgangsPreis
-                : summeRechnungen;
-
-        // Ohne jedes preisrelevante Dokument bleibt der bisherige Wert stehen –
-        // sonst würden Altprojekte ohne Dokumente auf 0 zurückfallen.
-        if (neuerBruttoPreis.compareTo(BigDecimal.ZERO) > 0) {
-            projekt.setBruttoPreis(neuerBruttoPreis);
-        }
-
-        // Maßgeblich ist der Preis, der tatsächlich am Projekt steht. Sonst würde ein
-        // Projekt mit hinterlegtem Preis, aber ohne preisrelevante Dokumente, bei jedem
-        // beliebigen Datei-Upload auf "nicht bezahlt" zurückfallen.
-        BigDecimal massgeblicherPreis = projekt.getBruttoPreis() != null
-                ? projekt.getBruttoPreis()
-                : BigDecimal.ZERO;
-
-        // Bezahlt (und damit automatisch beendet) ist ein Projekt erst, wenn
-        //  1. die Rechnungen den kompletten Auftragspreis inkl. Nachträgen abdecken
-        //     (alle Teil-/Schlussrechnungen sind geschrieben),
-        //  2. keine Rechnung mehr ein ungebuchter Entwurf ist – der Offene-Posten-Eintrag
-        //     entsteht erst beim Buchen, vorher würde die Prüfung unten sie übersehen,
-        //  3. kein Offener Posten mehr unbezahlt ist und
-        //  4. die bezahlten Rechnungen den kompletten Auftragspreis erreichen.
-        // Das bloße Schreiben einer Rechnung beendet ein Projekt also nicht.
-        BigDecimal preisMitToleranz = massgeblicherPreis.subtract(new BigDecimal("0.01"));
-        boolean alleRechnungenGeschrieben = massgeblicherPreis.compareTo(BigDecimal.ZERO) > 0
-                && summeRechnungen.compareTo(preisMitToleranz) >= 0;
-        boolean ungebuchteRechnungVorhanden = aktive.stream()
-                .anyMatch(d -> RECHNUNGSTYPEN.contains(d.getTyp()) && !d.isGebucht());
-        boolean keineOffenenPosten = !projektDokumentRepository.existsOffenePostenByProjektId(projektId);
-        BigDecimal bezahlteSumme = projektDokumentRepository.sumBezahlteRechnungenByProjektId(projektId);
-        boolean vollstaendigBezahlt = alleRechnungenGeschrieben
-                && !ungebuchteRechnungVorhanden
-                && keineOffenenPosten
-                && bezahlteSumme != null
-                && bezahlteSumme.compareTo(preisMitToleranz) >= 0;
-
-        // Haken "Beendet" von Hand gesetzt/entfernt? Dann hat der Benutzer Vorrang
-        // und die Automatik fasst "abgeschlossen" nicht mehr an.
-        boolean automatikDarfBeenden = !projekt.isAbgeschlossenManuell();
-        if (vollstaendigBezahlt) {
-            projekt.setBezahlt(true);
-            if (automatikDarfBeenden) {
-                projekt.setAbgeschlossen(true);
-            }
-        } else {
-            projekt.setBezahlt(false);
-            // Nur bei konkret offenen Rechnungen wieder öffnen – Altprojekte ohne
-            // Dokumente sollen durch einen beliebigen Datei-Upload nicht aufgehen.
-            boolean offeneRechnungVorhanden = !keineOffenenPosten || ungebuchteRechnungVorhanden;
-            if (offeneRechnungVorhanden && automatikDarfBeenden) {
-                projekt.setAbgeschlossen(false);
-            }
-        }
-
-        projektRepository.save(projekt);
-        return massgeblicherPreis;
-    }
-
-    /**
-     * Trägt den Auftragspreis bei allen Projekten nach, bei denen noch keiner
-     * hinterlegt ist (Preis 0 oder leer). Projekte mit vorhandenem Preis werden
-     * nicht angefasst.
-     *
-     * <p>Gedacht als einmaliger Nachlauf für Altbestände, die vor der automatischen
-     * Preisableitung angelegt wurden – etwa Reparaturen, die direkt berechnet wurden
-     * und deshalb nie einen Preis bekommen haben.</p>
-     *
-     * <p>Die Menge ist durch die Bedingung "Preis 0 oder leer" begrenzt und schrumpft mit
-     * jedem Lauf, weil befüllte Projekte beim nächsten Mal nicht mehr in die Auswahl
-     * fallen. Der Lauf läuft in einer Transaktion – bei einem Fehler bleibt der Bestand
-     * unverändert, was für eine Korrekturaktion an Auftragspreisen gewollt ist.</p>
-     *
-     * @return wie viele Projekte geprüft wurden und bei wie vielen ein Preis gesetzt wurde
-     */
-    @Transactional
-    public PreisNachtragErgebnis trageFehlendePreiseNach() {
-        List<Long> projektIds = projektRepository.findIdsOhneBruttoPreis();
-        int nachgetragen = 0;
-
-        for (Long projektId : projektIds) {
-            BigDecimal preis = berechneProjektPreisUndStatus(projektId);
-            if (preis != null && preis.compareTo(BigDecimal.ZERO) > 0) {
-                nachgetragen++;
-            }
-        }
-
-        log.info("Preis-Nachlauf abgeschlossen: {} von {} Projekten ohne Preis konnten aus Dokumenten befüllt werden.",
-                nachgetragen, projektIds.size());
-        return new PreisNachtragErgebnis(projektIds.size(), nachgetragen);
-    }
-
-    /**
-     * Ergebnis von {@link #trageFehlendePreiseNach()}.
-     *
-     * @param geprueft    Projekte ohne Auftragspreis, die durchgerechnet wurden
-     * @param nachgetragen Projekte, die daraufhin einen Preis bekommen haben
-     */
-    public record PreisNachtragErgebnis(int geprueft, int nachgetragen) {
-    }
-
-    /**
-     * Dokumenttypen, deren {@code betragNetto} sich direkt aus den Positionen ergibt
-     * und daher aus {@code positionenJson} nachgerechnet werden darf.
-     *
-     * <p>Bewusst NICHT enthalten:
-     * {@code ABSCHLAGSRECHNUNG} (Betrag gibt der Benutzer frei vor),
-     * {@code SCHLUSSRECHNUNG} (Betrag ist die Summe ihrer Positionen MINUS der
-     * bereits gestellten Rechnungen) und {@code STORNO} (Betrag ist das negierte
-     * Original). Wer einen dieser Typen ergaenzt, laesst den Korrekturlauf
-     * festgeschriebene Belege umschreiben — bei der Schlussrechnung um die volle
-     * Summe der Vorrechnungen zu hoch.</p>
-     */
-    private static final Set<AusgangsGeschaeftsDokumentTyp> POSITIONSABGELEITETE_TYPEN = EnumSet.of(
-            AusgangsGeschaeftsDokumentTyp.ANGEBOT,
-            AusgangsGeschaeftsDokumentTyp.NACHTRAGSANGEBOT,
-            AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG,
-            AusgangsGeschaeftsDokumentTyp.RECHNUNG,
-            AusgangsGeschaeftsDokumentTyp.TEILRECHNUNG,
-            AusgangsGeschaeftsDokumentTyp.GUTSCHRIFT);
-
-    /**
-     * Rechnet bei Bestandsdokumenten mit Rabatt den {@code betragNetto} aus
-     * {@code positionenJson} neu.
-     *
-     * <p>Hintergrund: Der Dokument-Pauschalrabatt ({@code globalRabatt}) lag nur als
-     * Metadatum in {@code positionenJson} und floss nie in den gespeicherten
-     * {@code betragNetto}. Editor-Footer und PDF rechneten ihn heraus, alles andere —
-     * Projekt-Dokumentliste, Offene Posten, Projekt-Bruttopreis und die
-     * Rechnungs-E-Mail — zeigte den unrabattierten Betrag. Dokumente, die seit dem Fix
-     * gespeichert wurden, sind bereits korrekt; dieser Lauf holt den Altbestand nach.</p>
-     *
-     * <p><strong>GoBD:</strong> Der Lauf fasst bewusst auch gebuchte Dokumente an, weil
-     * sonst genau die festgeschriebenen Rechnungen falsch blieben. Jede Korrektur wird
-     * als {@code GEAENDERT} mit Begruendung in den Audit-Trail geschrieben, ist also
-     * nachvollziehbar. Angefasst wird nur, was tatsaechlich einen Rabatt traegt und wo
-     * der nachgerechnete Betrag vom gespeicherten abweicht — alles andere bleibt
-     * unveraendert. Der Lauf ist idempotent: ein zweiter Durchlauf findet nichts mehr.</p>
-     *
-     * <p><strong>Betriebshinweis — der Lauf sperrt kurzzeitig das gesamte System:</strong>
-     * Er laeuft in EINER Transaktion ueber den Gesamtbestand. Der erste korrigierte Beleg
-     * nimmt ueber {@code AusgangsGeschaeftsDokumentAuditService} einen
-     * {@code PESSIMISTIC_WRITE} auf die Singleton-Zeile {@code audit_chain_state} und
-     * haelt ihn bis zum Commit. Solange blockiert <em>jede</em> Aktion, die einen
-     * Audit-Eintrag schreibt:</p>
-     * <ul>
-     *   <li>Rechnung buchen, versenden oder stornieren</li>
-     *   <li>digitale Annahme durch den Kunden ueber die Freigabe-Seite
-     *       ({@code protokolliereDigitaleAnnahme}) — also auch von aussen</li>
-     * </ul>
-     * <p>Deshalb: <strong>einmalig, manuell durch einen Admin, ausserhalb der Arbeitszeit
-     * und nicht, waehrend eine Freigabe beim Kunden offen ist.</strong> Fuer den Bestand
-     * eines Handwerksbetriebs (Groessenordnung 10³–10⁴ Dokumente, davon ein Bruchteil mit
-     * Rabatt) liegt die Laufzeit im Sekundenbereich. Ab etwa 50.000 Dokumenten oder
-     * spuerbar mehr als einer Minute Laufzeit ist Chunking Pflicht — bewusst nicht
-     * vorweggenommen, weil es eine zusaetzliche Bean mit
-     * {@code @Transactional(REQUIRES_NEW)} pro Dokument braucht, die ohne laufende
-     * Datenbank nicht verifizierbar war. Der Lauf ist idempotent, ein Abbruch
-     * mittendrin ist also unkritisch.</p>
-     *
-     * <p>Nicht abgedeckt: Rechnungen ohne {@code positionenJson} (z.B. direkt aus einer
-     * AB erzeugt, Betrag vom Vorgaenger uebernommen) — dort gibt es nichts nachzurechnen,
-     * sie behalten ihren gespeicherten Betrag.</p>
-     *
-     * @param bearbeiterId ausloesender Benutzer fuer den Audit-Eintrag (darf null sein)
-     * @param ipAdresse   IP fuer den Audit-Eintrag (darf null sein)
-     * @return wie viele Dokumente mit Rabatt geprueft und wie viele korrigiert wurden
-     */
-    @Transactional
-    public RabattKorrekturErgebnis korrigiereRabattBetraege(Long bearbeiterId, String ipAdresse) {
-        int geprueft = 0;
-        int korrigiert = 0;
-        Set<Long> betroffeneProjekte = new LinkedHashSet<>();
-        // GoBD: Bei einer Aenderung an festgeschriebenen Belegen ist das "wer" der
-        // wichtigste Teil des Audit-Eintrags — sonst steht dort nur "system".
-        var bearbeiter = bearbeiterId != null
-                ? frontendUserProfileRepository.findById(bearbeiterId).orElse(null)
-                : null;
-
-        for (AusgangsGeschaeftsDokument dokument : dokumentRepository.findAll()) {
-            String json = dokument.getPositionenJson();
-            if (json == null || json.isBlank()) continue;
-            if (dokument.isStorniert()) continue;
-            // Digital angenommene Dokumente bleiben unangetastet: der Kunde hat genau
-            // diesen Betrag bestaetigt. Bei einer AB mit mitbeauftragten Alternativen
-            // setzt DokumentFreigabeService den betragNetto ausserdem explizit
-            // (Basis rabattiert + Delta unrabattiert) — der waere aus den Positionen
-            // gar nicht reproduzierbar und wuerde hier still nach unten korrigiert.
-            if (dokument.isDigitalAngenommen()) continue;
-            if (!POSITIONSABGELEITETE_TYPEN.contains(dokument.getTyp())) continue;
-            if (!enthaeltRabatt(json)) continue;
-
-            geprueft++;
-
-            BigDecimal neuNetto = berechneNettoAusPositionenJson(json);
-            if (neuNetto == null) continue;
-            if (dokument.getTyp() == AusgangsGeschaeftsDokumentTyp.GUTSCHRIFT) {
-                // Positionen sind positiv, die Gutschrift steht als Minderung.
-                neuNetto = DokumentBetragsvorzeichen.alsMinderung(neuNetto);
-            }
-
-            // Cent-Toleranz statt exaktem Vergleich: ein echter Rabatt-Fehler ist immer
-            // r% der Summe, also um Groessenordnungen groesser. Ein einzelner Cent kann
-            // dagegen aus einer Rundungsdifferenz stammen — und dafuer eine
-            // festgeschriebene Rechnung umzuschreiben waere unverhaeltnismaessig.
-            BigDecimal altNetto = dokument.getBetragNetto();
-            if (altNetto != null
-                    && altNetto.subtract(neuNetto).abs().compareTo(new BigDecimal("0.01")) <= 0) {
-                continue;
-            }
-
-            BigDecimal neuBrutto = bruttoAusNetto(neuNetto, dokument.getMwstSatz());
-
-            dokument.setBetragNetto(neuNetto);
-            dokument.setBetragBrutto(neuBrutto);
-            AusgangsGeschaeftsDokument gespeichert = dokumentRepository.save(dokument);
-
-            auditService.protokolliereAenderung(gespeichert, bearbeiter,
-                    "Automatische Rabatt-Korrektur: Nettobetrag " + altNetto + " -> " + neuNetto
-                            + " (Rabatt war nicht im gespeicherten Betrag enthalten)",
-                    ipAdresse);
-
-            // Offenen Posten nachziehen — er traegt eine eigene Kopie des Bruttobetrags.
-            if (gespeichert.getDokumentNummer() != null) {
-                for (ProjektGeschaeftsdokument posten :
-                        projektDokumentRepository.findGeschaeftsdokumenteByDokumentid(gespeichert.getDokumentNummer())) {
-                    posten.setBruttoBetrag(neuBrutto);
-                    projektDokumentRepository.save(posten);
-                }
-            }
-
-            if (gespeichert.getProjekt() != null) {
-                betroffeneProjekte.add(gespeichert.getProjekt().getId());
-            }
-            korrigiert++;
-        }
-
-        // Erst nach allen Dokumenten: der Projektpreis summiert ueber die Dokumente,
-        // eine Neuberechnung pro Dokument waere teuer und teils auf halbem Stand.
-        for (Long projektId : betroffeneProjekte) {
-            berechneProjektPreisUndStatus(projektId);
-        }
-
-        log.info("Rabatt-Korrektur abgeschlossen: {} von {} Dokumenten mit Rabatt korrigiert, {} Projektpreise neu berechnet.",
-                korrigiert, geprueft, betroffeneProjekte.size());
-        return new RabattKorrekturErgebnis(geprueft, korrigiert, betroffeneProjekte.size());
-    }
-
-    /**
-     * Liest den Dokument-Pauschalrabatt aus dem {@code positionenJson}.
-     *
-     * <p>Der Wert liegt neben den Bloecken im Wrapper-Objekt
-     * ({@code {blocks, globalRabatt, ...}}) und gilt auf die gesamte Nettosumme.
-     * Legacy-Dokumente im nackten Array-Format haben ihn nicht.</p>
-     *
-     * @return Prozentsatz (0-100) oder {@code null}, wenn kein Rabatt hinterlegt ist
-     */
-    public static BigDecimal leseGlobalRabattProzent(String positionenJson) {
-        if (positionenJson == null || positionenJson.isBlank()) return null;
-        try {
-            JsonNode root = POSITIONEN_MAPPER.readTree(positionenJson);
-            double rabatt = root.path("globalRabatt").asDouble(0);
-            if (rabatt <= 0) return null;
-            return BigDecimal.valueOf(Math.min(100d, rabatt));
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    /**
-     * Traegt das positionenJson einen Rabatt — entweder den Dokument-Pauschalrabatt
-     * oder einen Rabatt auf einer einzelnen Position?
-     *
-     * <p>Grenzt den Korrekturlauf bewusst eng ein: ohne Rabatt gibt es den Bug nicht,
-     * und ein abweichender Betrag haette dann eine andere, hier nicht zu behandelnde
-     * Ursache (z.B. ein von Hand gesetzter Betrag).</p>
-     */
-    boolean enthaeltRabatt(String positionenJson) {
-        try {
-            JsonNode root = POSITIONEN_MAPPER.readTree(positionenJson);
-
-            if (root.path("globalRabatt").asDouble(0) > 0) return true;
-
-            JsonNode blocks;
-            if (root.isArray()) {
-                blocks = root;
-            } else if (root.has("blocks") && root.get("blocks").isArray()) {
-                blocks = root.get("blocks");
-            } else {
-                return false;
-            }
-            for (JsonNode block : blocks) {
-                if (blockHatRabatt(block)) return true;
-            }
-            return false;
-        } catch (Exception e) {
-            log.warn("Rabatt-Pruefung auf positionenJson fehlgeschlagen: {}", e.getMessage());
-            return false;
-        }
-    }
-
-    private boolean blockHatRabatt(JsonNode block) {
-        if (block.path("discount").asDouble(0) > 0) return true;
-        if (block.has("children") && block.get("children").isArray()) {
-            for (JsonNode child : block.get("children")) {
-                if (blockHatRabatt(child)) return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Ergebnis von {@link #korrigiereRabattBetraege(Long, String)}.
-     *
-     * @param geprueft         Dokumente mit Rabatt, die durchgerechnet wurden
-     * @param korrigiert       Dokumente, deren Betrag abwich und angepasst wurde
-     * @param projektePreisNeu Projekte, deren Auftragspreis daraufhin neu berechnet wurde
-     */
-    public record RabattKorrekturErgebnis(int geprueft, int korrigiert, int projektePreisNeu) {
-    }
-
-    // --- Anfrage-Preis Berechnung aus Dokumenten ---
-
-    /**
-     * Berechnet den Betrag (Brutto) eines Anfrages on-the-fly
-     * aus den AusgangsGeschaeftsDokumenten.
-     *
-     * Logik analog zu Projekt: Der Betrag ergibt sich aus
-     * {@link #berechneAktuellenBruttoPreis} (Childobjekt zählt, Nachtragsangebote
-     * addieren sich) und wird immer aktuell gehalten, sobald Dokumente einen
-     * Preis liefern.
-     */
-    @Transactional
-    public void aktualisiereAnfragePreisAusDokumenten(Long anfrageId) {
-        if (anfrageId == null) return;
-
-        Anfrage anfrage = anfrageRepository.findById(anfrageId).orElse(null);
-        if (anfrage == null) return;
-
-        List<AusgangsGeschaeftsDokument> alleDokumente =
-                dokumentRepository.findByAnfrageIdOrderByDatumDesc(anfrageId);
-
-        // Stornierte Dokumente ausfiltern
-        List<AusgangsGeschaeftsDokument> aktive = alleDokumente.stream()
-                .filter(d -> !d.isStorniert())
-                .toList();
-
-        // Aktuellen Betrag (Brutto) aus den Vorgängen berechnen.
-        BigDecimal neuerBetrag = berechneAktuellenBruttoPreis(aktive);
-
-        // Betrag immer aktuell halten, sobald Dokumente einen Preis liefern.
-        // Ohne gültiges Dokument (neuerBetrag == 0) bleibt der zuletzt berechnete Betrag stehen
-        // (z. B. aus einem hochgeladenen ZUGFeRD-Angebot). Von Hand wird er nicht mehr erfasst.
-        if (neuerBetrag.compareTo(BigDecimal.ZERO) > 0) {
-            anfrage.setBetrag(neuerBetrag);
-        }
-        anfrageRepository.save(anfrage);
     }
 
     // --- Projekt-Produktkategorien aus Dokumenten ableiten ---

@@ -2,9 +2,10 @@ package org.example.kalkulationsprogramm.controller;
 
 import org.example.kalkulationsprogramm.config.ClientIpResolver;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
-import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
-import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService.PreisNachtragErgebnis;
-import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService.RabattKorrekturErgebnis;
+import org.example.kalkulationsprogramm.service.dokumentbetrag.RabattKorrekturlauf.RabattKorrekturErgebnis;
+import org.example.kalkulationsprogramm.service.dokumentbetrag.RabattKorrekturlauf;
+import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.PreisNachtragErgebnis;
+import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.http.ResponseEntity;
@@ -28,7 +29,8 @@ import lombok.AllArgsConstructor;
 @AllArgsConstructor
 public class ProjektWartungController {
 
-    private final AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
+    private final ProjektpreisService projektpreisService;
+    private final RabattKorrekturlauf rabattKorrekturlauf;
     private final ClientIpResolver clientIpResolver;
 
     /**
@@ -38,7 +40,7 @@ public class ProjektWartungController {
      */
     @PostMapping("/preise-nachtragen")
     public ResponseEntity<PreisNachtragErgebnis> tragePreiseNach() {
-        return ResponseEntity.ok(ausgangsGeschaeftsDokumentService.trageFehlendePreiseNach());
+        return ResponseEntity.ok(projektpreisService.trageFehlendePreiseNach());
     }
 
     /**
@@ -54,14 +56,14 @@ public class ProjektWartungController {
      * zum Ende einen Schreib-Lock auf die Audit-Kette und blockiert solange Buchen,
      * Versenden, Stornieren und die digitale Annahme durch Kunden. Details und die
      * Schwelle, ab der Chunking noetig wird, stehen im Javadoc von
-     * {@link AusgangsGeschaeftsDokumentService#korrigiereRabattBetraege(Long, String)}.</p>
+     * {@link RabattKorrekturlauf#korrigiereRabattBetraege(Long, String)}.</p>
      */
     @PostMapping("/rabatt-betraege-korrigieren")
     public ResponseEntity<RabattKorrekturErgebnis> korrigiereRabattBetraege(
             Authentication authentication, HttpServletRequest request) {
         // GoBD: Der Lauf fasst festgeschriebene Belege an — der ausloesende Benutzer
         // gehoert in den Audit-Eintrag, nicht nur "system".
-        return ResponseEntity.ok(ausgangsGeschaeftsDokumentService
+        return ResponseEntity.ok(rabattKorrekturlauf
                 .korrigiereRabattBetraege(FrontendUserPrincipal.idAus(authentication), clientIpResolver.resolve(request)));
     }
 }
