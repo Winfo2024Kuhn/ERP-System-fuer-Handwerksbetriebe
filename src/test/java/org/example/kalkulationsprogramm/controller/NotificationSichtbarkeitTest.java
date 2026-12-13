@@ -105,15 +105,9 @@ class NotificationSichtbarkeitTest {
     @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.ZeitenBenachrichtigungen zeitenBenachrichtigungen;
     @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.EhegattengehaltBenachrichtigungen ehegattengehaltBenachrichtigungen;
 
-    @MockitoBean private org.example.kalkulationsprogramm.repository.MailGlockenAbfragen glockenAbfragen;
-
     @org.junit.jupiter.api.BeforeEach
     void gelesenWieBisher() {
         org.example.kalkulationsprogramm.service.GelesenTestHilfe.wieGemeinsam(emailGelesenService);
-        org.mockito.BDDMockito.given(glockenAbfragen.ungelesene(org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.anyInt()))
-                .willReturn(new org.example.kalkulationsprogramm.repository.MailGlockenAbfragen.Ergebnis(0, java.util.List.of()));
     }
 
     @BeforeEach
