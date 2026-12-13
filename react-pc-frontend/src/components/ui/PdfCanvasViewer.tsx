@@ -69,6 +69,8 @@ export function PdfCanvasViewer({ url, className, showZoomControls = true, showP
     const [readySrc, setReadySrc] = useState<string | null>(null);
     const [useFallback, setUseFallback] = useState(false);
     const [fallbackBlobUrl, setFallbackBlobUrl] = useState<string | null>(null);
+    /** Fallback-Abruf endgültig gescheitert (nicht nur noch am Laden). */
+    const [fallbackFehler, setFallbackFehler] = useState(false);
     const [zoom, setZoom] = useState(1);
     const zoomRef = useRef(1);
     // Vor allen übrigen Effekten abgleichen: renderPages liest den Zoom über die Ref.
@@ -249,6 +251,7 @@ export function PdfCanvasViewer({ url, className, showZoomControls = true, showP
     const [fallbackGestartetFuer, setFallbackGestartetFuer] = useState<string | null>(null);
     if (fallbackGestartetFuer !== fallbackFuer) {
         setFallbackGestartetFuer(fallbackFuer);
+        setFallbackFehler(false);
         if (fallbackFuer) setReadySrc(null);
     }
 
@@ -276,7 +279,11 @@ export function PdfCanvasViewer({ url, className, showZoomControls = true, showP
                 pdfBlobRef.current = { src: url, blob };
                 setReadySrc(url);
             })
-            .catch(() => { if (!cancelled) setFallbackBlobUrl(null); });
+            .catch(() => {
+                if (cancelled) return;
+                setFallbackBlobUrl(null);
+                setFallbackFehler(true);
+            });
         return () => {
             cancelled = true;
             if (createdUrl) URL.revokeObjectURL(createdUrl);
@@ -319,6 +326,21 @@ export function PdfCanvasViewer({ url, className, showZoomControls = true, showP
 
     if (useFallback) {
         const iframeSrc = fallbackBlobUrl ? buildSafePdfIframeSrc(fallbackBlobUrl) : undefined;
+        // Gescheitert: nur die Meldung, mittig in der Fläche. Ohne Dokument gibt es
+        // nichts zu drucken, also auch keinen Knopf, der über der Meldung liegen könnte.
+        if (fallbackFehler) {
+            return (
+                <div className={className || "w-full h-[70vh] rounded-lg border border-slate-200 bg-white"}>
+                    <div
+                        role="alert"
+                        data-testid="pdf-fallback-error"
+                        className="flex h-full min-h-48 w-full items-center justify-center p-6 text-center text-sm text-slate-600"
+                    >
+                        PDF konnte nicht geladen werden.
+                    </div>
+                </div>
+            );
+        }
         return (
             <div className="relative w-full h-full">
                 {showPrintButton && (
@@ -334,11 +356,10 @@ export function PdfCanvasViewer({ url, className, showZoomControls = true, showP
                         title="PDF Vorschau"
                     />
                 ) : (
-                    <div
-                        className={className || "w-full h-[70vh] rounded-lg border border-slate-200 flex items-center justify-center text-slate-500 bg-white text-sm"}
-                        data-testid="pdf-fallback-error"
-                    >
-                        PDF konnte nicht geladen werden.
+                    <div className={className || "w-full h-[70vh] rounded-lg border border-slate-200 bg-white"}>
+                        <div role="status" className="flex h-full min-h-48 w-full items-center justify-center p-6 text-sm text-slate-500">
+                            PDF wird geladen …
+                        </div>
                     </div>
                 )}
             </div>

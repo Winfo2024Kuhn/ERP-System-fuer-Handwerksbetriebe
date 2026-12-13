@@ -22,5 +22,5 @@ public class LieferantReklamationDto {
     private String beschreibung;
     private ReklamationStatus status;
 
-    private List<org.example.kalkulationsprogramm.controller.LieferantenController.LieferantBildDto> bilder;
+    private List<org.example.kalkulationsprogramm.dto.Lieferant.LieferantBildDto> bilder;
 }

@@ -40,7 +40,7 @@ import lombok.extern.slf4j.Slf4j;
  *
  * <p>Ablage unter {@code uploads/artikel/{artikelId}/}, Dateiname auf der
  * Platte {@code UUID_bereinigterOriginalname} - Muster wie
- * {@code LieferantenController.uploadBild} bzw. {@code LieferantDokumentService}.
+ * {@code LieferantBildService.hochladen} bzw. {@code LieferantDokumentService}.
  *
  * <p>Es gibt bewusst kein Datenbank-Constraint, das "hoechstens ein
  * Vorschaubild je Artikel" erzwingt - diese Regel setzt ausschliesslich dieser

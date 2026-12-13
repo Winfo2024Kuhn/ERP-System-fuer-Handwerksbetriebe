@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
+import { PIXEL_PNG } from './hilfen/api';
 
 /**
  * Projekt-Dateien: Hochladen in "Diverse Dokumente" geht direkt, wie in jeder
@@ -52,9 +53,9 @@ interface Mitschrift {
     lieferantenAbrufe: number;
 }
 
-async function stubbeProjektApi(page: Page): Promise<Mitschrift> {
+async function stubbeProjektApi(page: Page, vorhanden: object[] = []): Promise<Mitschrift> {
     const mitschrift: Mitschrift = { lieferantIds: [], gruppen: [], lieferantenAbrufe: 0 };
-    const gespeichert: typeof HOCHGELADEN[] = [];
+    const gespeichert: object[] = [...vorhanden];
     await page.route('**/api/**', (route) => {
         const request = route.request();
         const url = new URL(request.url());
@@ -83,6 +84,12 @@ async function stubbeProjektApi(page: Page): Promise<Mitschrift> {
                 return json(route, [HOCHGELADEN]);
             }
             return json(route, gespeichert);
+        }
+        if (pfad.startsWith('/api/dokumente/')) {
+            if (pfad.endsWith('.png') || pfad === '/api/dokumente/42') {
+                return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(PIXEL_PNG.split(',')[1], 'base64') });
+            }
+            return route.fulfill({ status: 200, contentType: 'application/octet-stream', body: Buffer.from('dummy') });
         }
         if (pfad === '/api/ausgangs-dokumente/freigabe-status') return json(route, {});
         if (pfad.startsWith('/api/lieferanten')) {
@@ -125,5 +132,56 @@ test.describe('Projekt-Dateien: Hochladen in "Diverse Dokumente"', () => {
         const weitere = page.getByText('Weitere Dateien hinzufügen');
         await weitere.scrollIntoViewIfNeeded();
         await designPruefung(page, testInfo, 'dokument-upload-diverse-karte', { primaerAktion: weitere });
+    });
+
+    test('Vorschau: PDF, Bild und andere Dateien öffnen in den gemeinsamen Fenstern, Escape schließt', async ({ page }, testInfo) => {
+        await stubbeProjektApi(page, [
+            { ...HOCHGELADEN, id: 41, originalDateiname: 'Aufmass-Mustermann.pdf', url: '/api/dokumente/41' },
+            { id: 42, originalDateiname: 'Gelaender-vorher.png', dateityp: 'image/png', url: '/api/dokumente/42', dokumentGruppe: 'BILDER' },
+            { id: 43, originalDateiname: 'Angebot-Muster.docx', url: '/api/dokumente/43', dokumentGruppe: 'DIVERSE_DOKUMENTE' },
+            { id: 44, originalDateiname: 'Stueckliste.xlsx', url: '/api/dokumente/44', dokumentGruppe: 'DIVERSE_DOKUMENTE' },
+        ]);
+        await page.goto(`/projekte?projektId=${PROJEKT_ID}&tab=dokumente`);
+        await page.getByRole('button', { name: /Diverse Dokumente\s*\(3\)/ }).click();
+        await page.getByRole('button', { name: /Bilder\s*\(1\)/ }).click();
+
+        const oeffne = async (name: string) => {
+            await page.getByText(name, { exact: true }).locator('xpath=..').locator('.aspect-square').hover();
+            await page.getByRole('button', { name: `${name} öffnen` }).click();
+        };
+
+        // PDF: DocumentPreviewModal mit Namen und Herunterladen
+        await oeffne('Aufmass-Mustermann.pdf');
+        const pdf = page.getByRole('dialog', { name: 'Aufmass-Mustermann.pdf' });
+        await expect(pdf).toBeVisible();
+        await expect(pdf.getByRole('button', { name: /Herunterladen/ }).or(pdf.getByTitle('Herunterladen')).first()).toBeVisible();
+        await designPruefung(page, testInfo, 'dokument-vorschau-pdf');
+        await page.keyboard.press('Escape');
+        await expect(pdf).toHaveCount(0);
+
+        // Bild: ImageViewer, auch in neuem Tab zu öffnen
+        await oeffne('Gelaender-vorher.png');
+        const bild = page.getByRole('dialog', { name: 'Gelaender-vorher.png' });
+        await expect(bild).toBeVisible();
+        await expect(bild.getByRole('link', { name: 'In neuem Tab öffnen' })).toHaveAttribute('href', '/api/dokumente/42');
+        await designPruefung(page, testInfo, 'dokument-vorschau-bild');
+        await page.keyboard.press('Escape');
+        await expect(bild).toHaveCount(0);
+
+        // Andere Datei: kleiner Dialog mit Herunterladen und In neuem Tab öffnen
+        await oeffne('Angebot-Muster.docx');
+        const sonstige = page.getByRole('dialog', { name: 'Angebot-Muster.docx' });
+        await expect(sonstige).toContainText('Diese Datei kann nicht direkt angezeigt werden.');
+        await expect(sonstige.getByRole('button', { name: 'Herunterladen' })).toBeVisible();
+        await expect(sonstige.getByRole('button', { name: 'In neuem Tab öffnen' })).toBeVisible();
+        await designPruefung(page, testInfo, 'dokument-vorschau-sonstige', { primaerAktion: sonstige.getByRole('button', { name: 'Herunterladen' }) });
+        await page.keyboard.press('Escape');
+        await expect(sonstige).toHaveCount(0);
+
+        // Excel ohne Netzwerkpfad: kein Fenster, sondern Download
+        const download = page.waitForRequest(req => req.url().includes('/api/dokumente/44?download=true'));
+        await oeffne('Stueckliste.xlsx');
+        await download;
+        await expect(page.getByRole('dialog')).toHaveCount(0);
     });
 });
