@@ -25,6 +25,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import static org.mockito.ArgumentMatchers.any;
 import org.mockito.Mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -76,7 +78,7 @@ class SpamFilterServiceTest {
 
         @Test
         void erkenntSpamAnhandVonKeywords() {
-            Email email = erstelleEmail("spammer@unknown.com", "You Won the Lottery!", "Congratulations you won a free gift");
+            Email email = erstelleEmail("spammer@unknown.example", "You Won the Lottery!", "Congratulations you won a free gift");
 
             int score = service.calculateSpamScore(email);
 
@@ -86,7 +88,7 @@ class SpamFilterServiceTest {
 
         @Test
         void erkenntPharmaSpam() {
-            Email email = erstelleEmail("pills@spamsite.com", "Buy Viagra now!", "Best pharmacy deals on cialis");
+            Email email = erstelleEmail("pills@spamsite.example", "Buy Viagra now!", "Best pharmacy deals on cialis");
 
             int score = service.calculateSpamScore(email);
 
@@ -96,7 +98,7 @@ class SpamFilterServiceTest {
 
         @Test
         void normaleGeschaeftsEmailIstKeinSpam() {
-            Email email = erstelleEmail("info@handwerker.de", "Anfrage für Dachsanierung", "Anbei unser Anfrage für die geplante Dachsanierung.");
+            Email email = erstelleEmail("info@handwerker.example", "Anfrage für Dachsanierung", "Anbei unser Anfrage für die geplante Dachsanierung.");
 
             int score = service.calculateSpamScore(email);
 
@@ -113,10 +115,10 @@ class SpamFilterServiceTest {
 
         @Test
         void lieferantenDomainWirdGewhitelistet() {
-            Email email = erstelleEmail("noreply@wuerth.com", "DRINGENDES ANFRAGE", "Act now! Limited time offer!");
+            Email email = erstelleEmail("noreply@wuerth.example", "DRINGENDES ANFRAGE", "Act now! Limited time offer!");
 
-            when(lieferantenRepository.findByEmail("noreply@wuerth.com")).thenReturn(Optional.empty());
-            when(lieferantenRepository.existsByEmailDomain("wuerth.com")).thenReturn(true);
+            when(lieferantenRepository.findByEmail("noreply@wuerth.example")).thenReturn(Optional.empty());
+            when(lieferantenRepository.existsByEmailDomain("wuerth.example")).thenReturn(true);
 
             int score = service.calculateSpamScore(email);
 
@@ -125,9 +127,9 @@ class SpamFilterServiceTest {
 
         @Test
         void lieferantenExacterEmailMatchWirdGewhitelistet() {
-            Email email = erstelleEmail("rechnung@lieferant.de", "Rechnung RE-2025-001", "Siehe Anhang");
+            Email email = erstelleEmail("rechnung@lieferant.example", "Rechnung RE-2025-001", "Siehe Anhang");
 
-            when(lieferantenRepository.findByEmail("rechnung@lieferant.de")).thenReturn(Optional.of(new Lieferanten()));
+            when(lieferantenRepository.findByEmail("rechnung@lieferant.example")).thenReturn(Optional.of(new Lieferanten()));
 
             int score = service.calculateSpamScore(email);
 
@@ -144,42 +146,42 @@ class SpamFilterServiceTest {
 
         @Test
         void steuerberaterPostWirdNieSpam() {
-            Email email = erstelleEmail("spammer@unknown.com", "You Won the Lottery!", "Congratulations winner prize");
+            Email email = erstelleEmail("spammer@unknown.example", "You Won the Lottery!", "Congratulations winner prize");
             SteuerberaterKontakt kanzlei = new SteuerberaterKontakt();
             kanzlei.setName("Mustermann Steuerberatung");
             email.assignToSteuerberater(kanzlei);
 
-            service.analyzeAndMarkSpam(email);
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
-            assertThat(email.isSpam()).isFalse();
-            assertThat(email.getSpamScore()).isZero();
+            assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.SPAM);
+            assertThat(bewertung.punkte()).as("Ausschluss vor den Punkten").isNull();
             verifyNoInteractions(spamBayesService);
         }
 
         @Test
         void emailMitProjektZuordnungIstNieSpam() {
-            Email email = erstelleEmail("spam@evil.com", "Buy Viagra Casino Lottery!", "Congratulations you won!");
+            Email email = erstelleEmail("spam@evil.example", "Buy Viagra Casino Lottery!", "Congratulations you won!");
             email.setZuordnungTyp(EmailZuordnungTyp.PROJEKT);
             email.setProjekt(new Projekt());
 
-            service.analyzeAndMarkSpam(email);
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
-            assertThat(email.isSpam()).isFalse();
-            assertThat(email.isNewsletter()).isFalse();
-            assertThat(email.getSpamScore()).isEqualTo(0);
+            assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.SPAM);
+            assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.NEWSLETTER);
+            assertThat(bewertung.punkte()).as("Ausschluss vor den Punkten").isNull();
         }
 
         @Test
         void emailMitLieferantZuordnungIstNieSpam() {
-            Email email = erstelleEmail("news@supplier.com", "Newsletter: Neue Produkte", "Unsubscribe here");
+            Email email = erstelleEmail("news@supplier.example", "Newsletter: Neue Produkte", "Unsubscribe here");
             email.setZuordnungTyp(EmailZuordnungTyp.LIEFERANT);
             email.setLieferant(new Lieferanten());
 
-            service.analyzeAndMarkSpam(email);
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
-            assertThat(email.isSpam()).isFalse();
-            assertThat(email.isNewsletter()).isFalse();
-            assertThat(email.getSpamScore()).isEqualTo(0);
+            assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.SPAM);
+            assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.NEWSLETTER);
+            assertThat(bewertung.punkte()).as("Ausschluss vor den Punkten").isNull();
         }
     }
 
@@ -192,33 +194,87 @@ class SpamFilterServiceTest {
 
         @Test
         void erkenntNewsletterAnhandListUnsubscribeKeyword() {
-            Email email = erstelleEmail("info@newsletter-portal.com", "Neuigkeiten im März", "Hier abmelden");
+            Email email = erstelleEmail("info@newsletter-portal.example", "Neuigkeiten im März", "Hier abmelden");
 
-            service.analyzeAndMarkSpam(email);
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
-            assertThat(email.isNewsletter()).isTrue();
+            assertThat(bewertung.ergebnis()).isEqualTo(SpamFilterService.Ergebnis.NEWSLETTER);
         }
 
         @Test
         void erkenntNewsletterAnhandSenderKeyword() {
-            Email email = erstelleEmail("newsletter@firma.de", "Updates", "Normale Inhalte ohne Newsletter-Keywords");
+            Email email = erstelleEmail("newsletter@firma.example", "Updates", "Normale Inhalte ohne Newsletter-Keywords");
 
-            service.analyzeAndMarkSpam(email);
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
-            assertThat(email.isNewsletter()).isTrue();
+            assertThat(bewertung.ergebnis()).isEqualTo(SpamFilterService.Ergebnis.NEWSLETTER);
+        }
+
+        @Test
+        void abmeldeKopfMachtNewsletterMitGrund() {
+            Email email = erstelleEmail("info@shop.example", "Neuigkeiten", "Normale Inhalte");
+
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, true);
+
+            assertThat(bewertung.ergebnis()).isEqualTo(SpamFilterService.Ergebnis.NEWSLETTER);
+            assertThat(bewertung.grund()).isEqualTo(SpamFilterService.Grund.ABMELDE_KOPF);
+            assertThat(bewertung.punkte()).isNotNull();
+        }
+
+        @Test
+        void spamGehtDemAbmeldeKopfVor() {
+            when(emailBlacklistRepository.existsByEmailAddress("blocked@evil.example")).thenReturn(true);
+            Email email = erstelleEmail("blocked@evil.example", "You Won the Lottery!", "Congratulations winner prize");
+
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, true);
+
+            assertThat(bewertung.ergebnis()).isEqualTo(SpamFilterService.Ergebnis.SPAM);
+            assertThat(bewertung.grund()).isEqualTo(SpamFilterService.Grund.PUNKTE);
+        }
+
+        @Test
+        void geschuetzteMailIgnoriertAbmeldeKopf() {
+            Email email = erstelleEmail("max@kunde.example", "Neuigkeiten", "Hallo");
+            email.setProjekt(new Projekt());
+
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, true);
+
+            assertThat(bewertung.ergebnis()).isEqualTo(SpamFilterService.Ergebnis.KEIN_SPAM);
+            assertThat(bewertung.grund()).isEqualTo(SpamFilterService.Grund.ZUGEORDNET);
+        }
+
+        @Test
+        void ausgehendeMailIstNieSpamOderNewsletter() {
+            Email email = erstelleEmail("newsletter@firma.example", "Casino Lottery", "abmelden");
+            email.setDirection(org.example.kalkulationsprogramm.domain.EmailDirection.OUT);
+
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, true);
+
+            assertThat(bewertung).isEqualTo(new SpamFilterService.Bewertung(
+                    SpamFilterService.Ergebnis.KEIN_SPAM, SpamFilterService.Grund.AUSGEHEND, null));
+            verifyNoInteractions(spamBayesService);
+        }
+
+        @Test
+        void bewertenAendertDieMailNicht() {
+            Email email = erstelleEmail("spammer@unknown.example", "You Won the Lottery!", "Congratulations winner prize");
+
+            service.bewerte(email, true);
+
+            assertThat(email.getEinordnung().istEingeordnet()).isFalse();
         }
 
         @Test
         void lieferantenNewsletterWirdNichtAlsNewsletterMarkiert() {
-            Email email = erstelleEmail("newsletter@lieferant.de", "Newsletter: Neuigkeiten", "Abbestellen");
+            Email email = erstelleEmail("newsletter@lieferant.example", "Newsletter: Neuigkeiten", "Abbestellen");
 
-            when(lieferantenRepository.findByEmail("newsletter@lieferant.de")).thenReturn(Optional.empty());
-            when(lieferantenRepository.existsByEmailDomain("lieferant.de")).thenReturn(true);
+            when(lieferantenRepository.findByEmail("newsletter@lieferant.example")).thenReturn(Optional.empty());
+            when(lieferantenRepository.existsByEmailDomain("lieferant.example")).thenReturn(true);
 
-            service.analyzeAndMarkSpam(email);
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
-            assertThat(email.isNewsletter()).isFalse();
-            assertThat(email.isSpam()).isFalse();
+            assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.NEWSLETTER);
+            assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.SPAM);
         }
     }
 
@@ -231,7 +287,7 @@ class SpamFilterServiceTest {
 
         @Test
         void allCapsBetreffErhoehtScore() {
-            Email email = erstelleEmail("someone@unknown.com", "KAUFEN SIE JETZT DIESE PRODUKTE", "Normaler Body-Text");
+            Email email = erstelleEmail("someone@unknown.example", "KAUFEN SIE JETZT DIESE PRODUKTE", "Normaler Body-Text");
 
             int score = service.calculateSpamScore(email);
 
@@ -253,7 +309,7 @@ class SpamFilterServiceTest {
             for (int i = 0; i < 12; i++) {
                 bodyMitLinks.append("Click here: https://example.com/link").append(i).append(" ");
             }
-            Email email = erstelleEmail("promo@unknown.com", "Viele Links", bodyMitLinks.toString());
+            Email email = erstelleEmail("promo@unknown.example", "Viele Links", bodyMitLinks.toString());
 
             int score = service.calculateSpamScore(email);
 
@@ -263,7 +319,7 @@ class SpamFilterServiceTest {
 
         @Test
         void wenigeLinksErhoehenScoreNicht() {
-            Email email = erstelleEmail("partner@firma.de", "Info", "Siehe https://firma.de und https://docs.firma.de");
+            Email email = erstelleEmail("partner@firma.example", "Info", "Siehe https://firma.example und https://docs.firma.example");
 
             int score = service.calculateSpamScore(email);
 
@@ -281,7 +337,7 @@ class SpamFilterServiceTest {
 
         @Test
         void noreplyAbsenderErhoehtScore() {
-            Email email = erstelleEmail("noreply@unknown-service.com", "Info", "Normaler Inhalt");
+            Email email = erstelleEmail("noreply@unknown-service.example", "Info", "Normaler Inhalt");
 
             int score = service.calculateSpamScore(email);
 
@@ -291,7 +347,7 @@ class SpamFilterServiceTest {
 
         @Test
         void doNotReplyAbsenderErhoehtScore() {
-            Email email = erstelleEmail("donotreply@service.com", "Info", "Normaler Inhalt");
+            Email email = erstelleEmail("donotreply@service.example", "Info", "Normaler Inhalt");
 
             int score = service.calculateSpamScore(email);
 
@@ -308,7 +364,7 @@ class SpamFilterServiceTest {
 
         @Test
         void rechnungMitPdfAttachmentIstKeinSpam() {
-            Email email = erstelleEmail("info@unknown-firma.de", "Rechnung Nr. 12345", "Anbei Ihre Rechnung");
+            Email email = erstelleEmail("info@unknown-firma.example", "Rechnung Nr. 12345", "Anbei Ihre Rechnung");
             EmailAttachment pdfAtt = erstelleAttachment("Rechnung_12345.pdf", false);
             email.getAttachments().add(pdfAtt);
 
@@ -320,7 +376,7 @@ class SpamFilterServiceTest {
 
         @Test
         void rechnungMitXmlAttachmentIstKeinSpam() {
-            Email email = erstelleEmail("billing@cloud.de", "Ihre Rechnung", "ZUGFeRD-Rechnung");
+            Email email = erstelleEmail("billing@cloud.example", "Ihre Rechnung", "ZUGFeRD-Rechnung");
             EmailAttachment xmlAtt = erstelleAttachment("factur-x.xml", false);
             email.getAttachments().add(xmlAtt);
 
@@ -339,7 +395,7 @@ class SpamFilterServiceTest {
 
         @Test
         void exeDateiErhoehtScoreAuf100() {
-            Email email = erstelleEmail("unknown@suspicious.com", "Dokument", "Siehe Anhang");
+            Email email = erstelleEmail("unknown@suspicious.example", "Dokument", "Siehe Anhang");
             EmailAttachment exeAtt = erstelleAttachment("rechnung.exe", false);
             email.getAttachments().add(exeAtt);
 
@@ -350,7 +406,7 @@ class SpamFilterServiceTest {
 
         @Test
         void batDateiErhoehtScoreAuf100() {
-            Email email = erstelleEmail("unknown@suspicious.com", "Dokument", "Siehe Anhang");
+            Email email = erstelleEmail("unknown@suspicious.example", "Dokument", "Siehe Anhang");
             EmailAttachment batAtt = erstelleAttachment("setup.bat", false);
             email.getAttachments().add(batAtt);
 
@@ -361,7 +417,7 @@ class SpamFilterServiceTest {
 
         @Test
         void jsDateiErhoehtScoreAuf100() {
-            Email email = erstelleEmail("unknown@suspicious.com", "Dokument", "Siehe Anhang");
+            Email email = erstelleEmail("unknown@suspicious.example", "Dokument", "Siehe Anhang");
             EmailAttachment jsAtt = erstelleAttachment("payload.js", false);
             email.getAttachments().add(jsAtt);
 
@@ -383,7 +439,7 @@ class SpamFilterServiceTest {
             // Reproduziert die Beispiel-Mail: kryptischer Sender, Bild als
             // ganze Mail, ein Klick-Button als Link, kein sichtbarer Text.
             Email email = erstelleEmail(
-                    "jAWULxW.irYpfHK@adventurecentral.com",
+                    "jAWULxW.irYpfHK@adventurecentral.example",
                     "Warum Urlauber dieses Gadget feiern Office32",
                     "");
             email.setHtmlBody(
@@ -524,9 +580,9 @@ class SpamFilterServiceTest {
 
         @Test
         void emailBlacklistGibt100() {
-            Email email = erstelleEmail("blocked@evil.com", "Hello", "Normal content");
+            Email email = erstelleEmail("blocked@evil.example", "Hello", "Normal content");
 
-            when(emailBlacklistRepository.existsByEmailAddress("blocked@evil.com")).thenReturn(true);
+            when(emailBlacklistRepository.existsByEmailAddress("blocked@evil.example")).thenReturn(true);
 
             int score = service.calculateSpamScore(email);
 
@@ -535,29 +591,7 @@ class SpamFilterServiceTest {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // isSpam()-Methode
-    // ═══════════════════════════════════════════════════════════════
-
-    @Nested
-    class IsSpamMethode {
-
-        @Test
-        void isSpamGibtTrueWennScoreUeberSchwelle() {
-            Email email = erstelleEmail("spam@test.com", "Buy Viagra now!", "Casino jackpot lottery");
-
-            assertThat(service.isSpam(email)).isTrue();
-        }
-
-        @Test
-        void isSpamGibtFalseBeiNormalerEmail() {
-            Email email = erstelleEmail("partner@firma.de", "Projektstatus", "Hier der aktuelle Stand");
-
-            assertThat(service.isSpam(email)).isFalse();
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // Ensemble: Regel + Bayes (analyzeAndMarkSpam)
+    // Ensemble: Regel + Bayes (bewerte)
     // ═══════════════════════════════════════════════════════════════
 
     @Nested
@@ -568,12 +602,12 @@ class SpamFilterServiceTest {
             // Bayes nicht bereit -> Cold-Start, nur Regeln
             when(spamBayesService.isModelReady()).thenReturn(false);
 
-            Email email = erstelleEmail("spammer@test.com", "Buy Viagra now!", "Casino lottery");
-            service.analyzeAndMarkSpam(email);
+            Email email = erstelleEmail("spammer@test.example", "Buy Viagra now!", "Casino lottery");
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
             // Score basiert nur auf Regeln
-            assertThat(email.getSpamScore()).isGreaterThan(0);
-            assertThat(email.getBayesScore()).isNull();
+            assertThat(bewertung.punkte()).isGreaterThan(0);
+            verify(spamBayesService, never()).predict(any());
         }
 
         @Test
@@ -582,12 +616,12 @@ class SpamFilterServiceTest {
             when(spamBayesService.tokenize(any(Email.class))).thenReturn(java.util.Set.of("viagra", "casino"));
             when(spamBayesService.predict(any())).thenReturn(0.95); // Bayes sagt 95% Spam
 
-            Email email = erstelleEmail("spammer@test.com", "Buy Viagra now!", "Casino lottery");
-            service.analyzeAndMarkSpam(email);
+            Email email = erstelleEmail("spammer@test.example", "Buy Viagra now!", "Casino lottery");
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
             // Ensemble: ruleScore * 0.4 + bayesScore(95) * 0.6
-            assertThat(email.getSpamScore()).isGreaterThan(50);
-            assertThat(email.getBayesScore()).isEqualTo(0.95);
+            assertThat(bewertung.punkte()).isGreaterThan(50);
+            verify(spamBayesService).predict(any());
         }
 
         @Test
@@ -597,13 +631,13 @@ class SpamFilterServiceTest {
             when(spamBayesService.predict(any())).thenReturn(0.99); // Bayes sagt 99% Spam
 
             // Blacklisted Sender -> Regel-Score = 100, Ensemble: 100*0.4 + 99*0.6 = 99
-            when(emailBlacklistRepository.existsByEmailAddress("blocked@evil.com")).thenReturn(true);
-            Email email = erstelleEmail("blocked@evil.com", "You Won the Lottery!", "Congratulations winner prize");
-            service.analyzeAndMarkSpam(email);
+            when(emailBlacklistRepository.existsByEmailAddress("blocked@evil.example")).thenReturn(true);
+            Email email = erstelleEmail("blocked@evil.example", "You Won the Lottery!", "Congratulations winner prize");
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
             // finalScore >= 90 -> automatisch Spam
-            assertThat(email.isSpam()).isTrue();
-            assertThat(email.getSpamScore()).isGreaterThanOrEqualTo(90);
+            assertThat(bewertung.ergebnis()).isEqualTo(SpamFilterService.Ergebnis.SPAM);
+            assertThat(bewertung.punkte()).isGreaterThanOrEqualTo(90);
         }
 
         @Test
@@ -612,34 +646,34 @@ class SpamFilterServiceTest {
             when(spamBayesService.tokenize(any(Email.class))).thenReturn(java.util.Set.of("newsletter", "updates"));
             when(spamBayesService.predict(any())).thenReturn(0.6); // Bayes sagt 60% Spam
 
-            Email email = erstelleEmail("news@shop.de", "Aktuelle Angebote", "Unsere neuesten Angebote");
-            service.analyzeAndMarkSpam(email);
+            Email email = erstelleEmail("news@shop.example", "Aktuelle Angebote", "Unsere neuesten Angebote");
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
             // Score unter 90 -> kein Auto-Spam
-            assertThat(email.isSpam()).isFalse();
+            assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.SPAM);
         }
 
         @Test
         void zugeordneteEmailNichtAlsSpamMarkiert() {
-            Email email = erstelleEmail("spam@evil.com", "Buy Viagra!", "Casino");
+            Email email = erstelleEmail("spam@evil.example", "Buy Viagra!", "Casino");
             email.setProjekt(new Projekt());
 
-            service.analyzeAndMarkSpam(email);
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
-            assertThat(email.isSpam()).isFalse();
-            assertThat(email.getSpamScore()).isEqualTo(0);
+            assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.SPAM);
+            assertThat(bewertung.punkte()).as("Ausschluss vor den Punkten").isNull();
         }
 
         @Test
         void lieferantenEmailNichtAlsSpamMarkiert() {
-            Email email = erstelleEmail("noreply@wuerth.com", "DRINGEND Angebot!", "Act now!");
-            when(lieferantenRepository.findByEmail("noreply@wuerth.com")).thenReturn(Optional.empty());
-            when(lieferantenRepository.existsByEmailDomain("wuerth.com")).thenReturn(true);
+            Email email = erstelleEmail("noreply@wuerth.example", "DRINGEND Angebot!", "Act now!");
+            when(lieferantenRepository.findByEmail("noreply@wuerth.example")).thenReturn(Optional.empty());
+            when(lieferantenRepository.existsByEmailDomain("wuerth.example")).thenReturn(true);
 
-            service.analyzeAndMarkSpam(email);
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
-            assertThat(email.isSpam()).isFalse();
-            assertThat(email.getSpamScore()).isEqualTo(0);
+            assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.SPAM);
+            assertThat(bewertung.punkte()).as("Ausschluss vor den Punkten").isNull();
         }
     }
 
@@ -655,11 +689,11 @@ class SpamFilterServiceTest {
             Email email = erstelleEmail("kunde@example.com", "DRINGEND Angebot!", "Act now! Limited time offer!");
             when(kundeRepository.existsByKundenEmail("kunde@example.com")).thenReturn(true);
 
-            service.analyzeAndMarkSpam(email);
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
-            assertThat(email.isSpam()).isFalse();
-            assertThat(email.isNewsletter()).isFalse();
-            assertThat(email.getSpamScore()).isEqualTo(0);
+            assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.SPAM);
+            assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.NEWSLETTER);
+            assertThat(bewertung.punkte()).as("Ausschluss vor den Punkten").isNull();
         }
 
         @Test
@@ -668,11 +702,11 @@ class SpamFilterServiceTest {
             when(kundeRepository.existsByKundenEmail("projekt-kunde@example.com")).thenReturn(false);
             when(projektRepository.findByKundenEmail("projekt-kunde@example.com")).thenReturn(List.of(new Projekt()));
 
-            service.analyzeAndMarkSpam(email);
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
-            assertThat(email.isSpam()).isFalse();
-            assertThat(email.isNewsletter()).isFalse();
-            assertThat(email.getSpamScore()).isEqualTo(0);
+            assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.SPAM);
+            assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.NEWSLETTER);
+            assertThat(bewertung.punkte()).as("Ausschluss vor den Punkten").isNull();
         }
 
         @Test
@@ -682,23 +716,23 @@ class SpamFilterServiceTest {
             when(projektRepository.findByKundenEmail("anfrage-kunde@example.com")).thenReturn(List.of());
             when(anfrageRepository.findByKundenEmail("anfrage-kunde@example.com")).thenReturn(List.of(new org.example.kalkulationsprogramm.domain.Anfrage()));
 
-            service.analyzeAndMarkSpam(email);
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
-            assertThat(email.isSpam()).isFalse();
-            assertThat(email.isNewsletter()).isFalse();
-            assertThat(email.getSpamScore()).isEqualTo(0);
+            assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.SPAM);
+            assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.NEWSLETTER);
+            assertThat(bewertung.punkte()).as("Ausschluss vor den Punkten").isNull();
         }
 
         @Test
         void emailVonUnbekanntemAbsenderBleibtSpam() {
-            Email email = erstelleEmail("unknown@spam.com", "Buy Viagra Casino!", "Free gift lottery");
-            when(kundeRepository.existsByKundenEmail("unknown@spam.com")).thenReturn(false);
-            when(projektRepository.findByKundenEmail("unknown@spam.com")).thenReturn(List.of());
-            when(anfrageRepository.findByKundenEmail("unknown@spam.com")).thenReturn(List.of());
+            Email email = erstelleEmail("unknown@spam.example", "Buy Viagra Casino!", "Free gift lottery");
+            when(kundeRepository.existsByKundenEmail("unknown@spam.example")).thenReturn(false);
+            when(projektRepository.findByKundenEmail("unknown@spam.example")).thenReturn(List.of());
+            when(anfrageRepository.findByKundenEmail("unknown@spam.example")).thenReturn(List.of());
 
-            service.analyzeAndMarkSpam(email);
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
-            assertThat(email.getSpamScore()).isGreaterThan(0);
+            assertThat(bewertung.punkte()).isGreaterThan(0);
         }
 
         @Test
@@ -707,10 +741,10 @@ class SpamFilterServiceTest {
             email.setSenderDomain("example.com");
             when(kundeRepository.existsByKundenEmail("kunde@example.com")).thenReturn(true);
 
-            service.analyzeAndMarkSpam(email);
+            SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
-            assertThat(email.isSpam()).isFalse();
-            assertThat(email.getSpamScore()).isEqualTo(0);
+            assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.SPAM);
+            assertThat(bewertung.punkte()).as("Ausschluss vor den Punkten").isNull();
         }
     }
 
@@ -723,8 +757,8 @@ class SpamFilterServiceTest {
 
         @Test
         void spfFailErhoehtSpamScore() {
-            Email email = erstelleEmail("info@firma-mustermann.de", "Angebot", "Hallo, kurze Anfrage.");
-            email.setAuthenticationResults("mx.example.com; spf=fail smtp.mailfrom=firma-mustermann.de");
+            Email email = erstelleEmail("info@firma-mustermann.example", "Angebot", "Hallo, kurze Anfrage.");
+            email.setAuthenticationResults("mx.example.com; spf=fail smtp.mailfrom=firma-mustermann.example");
 
             int score = service.calculateSpamScore(email);
 
@@ -733,7 +767,7 @@ class SpamFilterServiceTest {
 
         @Test
         void dkimUndDmarcFailKombinierenSichZuHohemScore() {
-            Email email = erstelleEmail("ceo@beispielfirma.de", "Re: Rechnung", "Bitte überweisen.");
+            Email email = erstelleEmail("ceo@beispielfirma.example", "Re: Rechnung", "Bitte überweisen.");
             email.setAuthenticationResults("mx.example.com; dkim=fail (signature did not verify); dmarc=fail");
 
             int score = service.calculateSpamScore(email);
@@ -743,7 +777,7 @@ class SpamFilterServiceTest {
 
         @Test
         void replyToAufAndererDomainIstVerdaechtig() {
-            Email email = erstelleEmail("noreply@firma-original.de", "Konto", "Bitte einloggen.");
+            Email email = erstelleEmail("noreply@firma-original.example", "Konto", "Bitte einloggen.");
             email.setReplyToAddress("payments@phisher-xyz.tk");
 
             int score = service.calculateSpamScore(email);
@@ -753,10 +787,10 @@ class SpamFilterServiceTest {
 
         @Test
         void replyToAufSubdomainDerselbenFirmaIstNichtVerdaechtig() {
-            Email email = erstelleEmail("noreply@firma.de", "Newsletter", "Hallo.");
-            email.setReplyToAddress("info@mail.firma.de");
+            Email email = erstelleEmail("noreply@firma.example", "Newsletter", "Hallo.");
+            email.setReplyToAddress("info@mail.firma.example");
 
-            int scoreOhne = service.calculateSpamScore(erstelleEmail("noreply@firma.de", "Newsletter", "Hallo."));
+            int scoreOhne = service.calculateSpamScore(erstelleEmail("noreply@firma.example", "Newsletter", "Hallo."));
             int scoreMit = service.calculateSpamScore(email);
 
             // Beide gleich — kein Mismatch-Aufschlag
@@ -778,9 +812,9 @@ class SpamFilterServiceTest {
         @Test
         void firmenMailMitLinksAufEigeneDomainIstNichtVerdaechtig() {
             // 4 unique Subdomains der gleichen Firma → linkCount=4, alle Same-Org
-            String body = "Hallo, siehe https://shop.firma.de/a https://blog.firma.de/b "
-                    + "https://mail.firma.de/c https://www.firma.de/d";
-            Email email = erstelleEmail("info@firma.de", "Newsletter", body);
+            String body = "Hallo, siehe https://shop.firma.example/a https://blog.firma.example/b "
+                    + "https://mail.firma.example/c https://www.firma.example/d";
+            Email email = erstelleEmail("info@firma.example", "Newsletter", body);
 
             int score = service.calculateSpamScore(email);
 
@@ -790,7 +824,7 @@ class SpamFilterServiceTest {
 
         @Test
         void authResultsNullErzeugtKeinenAufschlag() {
-            Email email = erstelleEmail("info@firma-mustermann.de", "Anfrage", "Hallo");
+            Email email = erstelleEmail("info@firma-mustermann.example", "Anfrage", "Hallo");
             email.setAuthenticationResults(null);
 
             int score = service.calculateSpamScore(email);
@@ -800,7 +834,7 @@ class SpamFilterServiceTest {
 
         @Test
         void authResultsAllesPassErzeugtKeinenAufschlag() {
-            Email email = erstelleEmail("info@firma-mustermann.de", "Anfrage", "Hallo");
+            Email email = erstelleEmail("info@firma-mustermann.example", "Anfrage", "Hallo");
             email.setAuthenticationResults("mx.example.com; spf=pass; dkim=pass; dmarc=pass");
 
             int score = service.calculateSpamScore(email);
@@ -810,7 +844,7 @@ class SpamFilterServiceTest {
 
         @Test
         void replyToOhneAtZeichenErzeugtKeinenAufschlag() {
-            Email email = erstelleEmail("info@firma.de", "Hi", "Text");
+            Email email = erstelleEmail("info@firma.example", "Hi", "Text");
             email.setReplyToAddress("not-an-email");
 
             int score = service.calculateSpamScore(email);
@@ -820,7 +854,7 @@ class SpamFilterServiceTest {
 
         @Test
         void replyToLeerErzeugtKeinenAufschlag() {
-            Email email = erstelleEmail("info@firma.de", "Hi", "Text");
+            Email email = erstelleEmail("info@firma.example", "Hi", "Text");
             email.setReplyToAddress("");
 
             int score = service.calculateSpamScore(email);
@@ -837,7 +871,7 @@ class SpamFilterServiceTest {
                     + "<img width=\"1\" height=\"1\" src=\"https://t4.example.com/p\">"
                     + "<img width=\"1\" height=\"1\" src=\"https://t5.example.com/p\">"
                     + "</body></html>";
-            Email email = erstelleEmail("info@firma.de", "Hallo", "Hi");
+            Email email = erstelleEmail("info@firma.example", "Hallo", "Hi");
             email.setHtmlBody(html);
 
             int score = service.calculateSpamScore(email);
@@ -848,7 +882,7 @@ class SpamFilterServiceTest {
         @Test
         void wenigTextVieleLinksIstVerdaechtig() {
             String body = "Hi! https://a.tk/1 https://b.tk/2 https://c.tk/3 https://d.tk/4 https://e.tk/5";
-            Email email = erstelleEmail("info@some-newsletter.com", "Promo", body);
+            Email email = erstelleEmail("info@some-newsletter.example", "Promo", body);
 
             int score = service.calculateSpamScore(email);
 
@@ -862,7 +896,7 @@ class SpamFilterServiceTest {
                     + "wir interessieren uns für Ihre Stahlbau-Leistungen für unsere neue Halle in München. "
                     + "Können Sie uns ein Angebot für ca. 80 Tonnen Konstruktionsstahl machen? "
                     + "Anbei finden Sie die Pläne. Mit freundlichen Grüßen, Max Mustermann.";
-            Email email = erstelleEmail("m.mustermann@mustermann-bau.de", "Anfrage Stahlbau Halle", body);
+            Email email = erstelleEmail("m.mustermann@mustermann-bau.example", "Anfrage Stahlbau Halle", body);
             email.setAuthenticationResults("mx.example.com; spf=pass; dkim=pass; dmarc=pass");
 
             int score = service.calculateSpamScore(email);
@@ -923,12 +957,12 @@ class SpamFilterServiceTest {
             // seen_sender_domain steht, darf der +10-Erstkontakt-Bonus
             // NICHT mehr greifen — auch nicht bei 3 Links.
             String body = "Hi https://offer-a.tk/1 https://offer-b.tk/2 https://offer-c.tk/3";
-            Email email = erstelleEmail("kontakt@bekannt-anbieter.io", "Offer", body);
-            when(seenSenderDomainRepository.existsByDomain("bekannt-anbieter.io")).thenReturn(true);
+            Email email = erstelleEmail("kontakt@bekannt-anbieter.example", "Offer", body);
+            when(seenSenderDomainRepository.existsByDomain("bekannt-anbieter.example")).thenReturn(true);
 
             int score = service.calculateSpamScore(email);
 
-            // Domain-Mismatch (kein Link auf bekannt-anbieter.io) bleibt mit +15
+            // Domain-Mismatch (kein Link auf bekannt-anbieter.example) bleibt mit +15
             // erhalten; der Erstkontakt-Anteil von +10 muss aber weg sein.
             assertThat(score).isLessThan(25);
         }
@@ -938,7 +972,7 @@ class SpamFilterServiceTest {
             // Firmendomain (kein Free-Mailer) — der staerkere +25-Bonus greift
             // hier nicht; aber 3+ Links auf neue Domain bekommen +10.
             String body = "Hi https://offer-a.tk/1 https://offer-b.tk/2 https://offer-c.tk/3";
-            Email email = erstelleEmail("kontakt@neu-anbieter.io", "Neues Angebot", body);
+            Email email = erstelleEmail("kontakt@neu-anbieter.example", "Neues Angebot", body);
 
             int score = service.calculateSpamScore(email);
 
@@ -951,49 +985,13 @@ class SpamFilterServiceTest {
             // Erstkontakt allein darf KEINEN Aufschlag geben — sonst wuerden
             // legitime Erstkunden, die nur "Hallo, koennen Sie mir ein Angebot
             // machen?" schreiben, faelschlich Spam-Score bekommen.
-            Email email = erstelleEmail("neukunde@neue-firma.de",
+            Email email = erstelleEmail("neukunde@neue-firma.example",
                     "Anfrage Treppe",
                     "Guten Tag, koennen Sie mir ein Angebot fuer eine Innentreppe machen?");
 
             int score = service.calculateSpamScore(email);
 
             assertThat(score).isLessThan(10);
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // Handentscheidung (userSpamVerdict) hat immer Vorrang
-    // ═══════════════════════════════════════════════════════════════
-
-    @Nested
-    class HandentscheidungHatVorrang {
-
-        @ParameterizedTest
-        @ValueSource(strings = {"HAM", "HAM_IMPLICIT"})
-        void keinSpamEntscheidungBleibtTrotzSpamInhalt(String verdict) {
-            Email email = erstelleEmail("spammer@unknown.com", "You Won the Lottery!", "Congratulations winner prize");
-            email.setUserSpamVerdict(verdict);
-            email.setSpamScore(0);
-
-            service.analyzeAndMarkSpam(email);
-
-            assertThat(email.isSpam()).isFalse();
-            assertThat(email.getSpamScore()).isZero();
-            verifyNoInteractions(spamBayesService, emailBlacklistRepository);
-        }
-
-        @Test
-        void spamEntscheidungBleibtTrotzHarmlosemInhalt() {
-            Email email = erstelleEmail("max.mustermann@example.com", "Angebot Treppengeländer", "Hallo, anbei die Maße.");
-            email.setUserSpamVerdict("SPAM");
-            email.setSpam(true);
-            email.setSpamScore(100);
-
-            service.analyzeAndMarkSpam(email);
-
-            assertThat(email.isSpam()).isTrue();
-            assertThat(email.getSpamScore()).isEqualTo(100);
-            verifyNoInteractions(spamBayesService);
         }
     }
 }

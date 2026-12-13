@@ -12,6 +12,8 @@ import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.domain.EmailProcessingStatus;
 import org.example.kalkulationsprogramm.domain.EmailZuordnungTyp;
 import org.example.kalkulationsprogramm.repository.EmailAbsenderRepository;
+import org.example.kalkulationsprogramm.service.einordnung.EinordnungService;
+import org.example.kalkulationsprogramm.service.einordnung.ImportHinweise;
 import org.example.kalkulationsprogramm.service.mail.PostfachZugang;
 import org.example.kalkulationsprogramm.service.mail.PostfachZugangService;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
@@ -37,14 +39,14 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Abruf der Postfächer über IMAP in die Email-Tabelle: Schleife über Postfächer und Ordner, je
- * Mail eine eigene Transaktion ({@link #importMessage}), Nachverarbeitung (Steuerberater, Zuordnung,
- * Spam) und Abwesenheitsnotiz. Teilaufgaben liegen in eigenen Klassen: die neue Mail aus der
+ * Mail eine eigene Transaktion ({@link #importMessage}), Zuordnung (Steuerberater, automatisch),
+ * danach genau einmal die Einordnung (Posteingang/Newsletter/Spam über {@link EinordnungService}) und
+ * die Abwesenheitsnotiz. Teilaufgaben liegen in eigenen Klassen: die neue Mail aus der
  * Nachricht baut {@link EmailAusNachricht}, eine schon bekannte Mail in einem weiteren Postfach
  * ergänzt {@link EmailPostfachErgaenzung} (beide ohne eigene Transaktion), Verlauf und geerbte
  * Zuordnung in {@link EmailThreadZuordnung}, Text und Kopfzeilen in {@link EmailNachrichtLeser},
  * Anhänge in {@link EmailAnhangSpeicher}, Fehler-Einordnung in {@link ImapAbrufFehler}. Nachläufe
- * über alte Mails stehen in {@link EmailNachlaeufe}, das Löschen auf dem Server in
- * {@link EmailServerLoeschung}.
+ * über alte Mails stehen in {@link EmailNachlaeufe}. Auf dem Server löscht der Import nie etwas.
  */
 @Slf4j
 @Service
@@ -57,7 +59,7 @@ public class EmailImportService {
     private final EmailRepository emailRepository;
     private final EmailAutoAssignmentService emailAutoAssignmentService;
     private final EmailAttachmentProcessingService emailAttachmentProcessingService;
-    private final SpamFilterService spamFilterService;
+    private final EinordnungService einordnungService;
     private final SteuerberaterEmailProcessingService steuerberaterEmailProcessingService;
     private final SystemSettingsService systemSettingsService;
     private final OutOfOfficeResponder outOfOfficeResponder;
@@ -369,9 +371,6 @@ public class EmailImportService {
         }
 
         Email email = emailAusNachricht.baue(msg, folder, messageId, fallbackId, direction);
-        if (email == null) {
-            return false;
-        }
 
         // Parent-Email via In-Reply-To oder References Header finden, sonst über den Betreff;
         // die Mail übernimmt dann die Zuordnung des Originals (Lieferant-Domain hat Vorrang).
@@ -382,7 +381,7 @@ public class EmailImportService {
         String precedenceHeader = EmailNachrichtLeser.firstHeader(msg, "Precedence");
         String listIdHeader = EmailNachrichtLeser.firstHeader(msg, "List-Id");
 
-        emailAusNachricht.markiereNewsletter(msg, email);
+        ImportHinweise hinweise = new ImportHinweise(emailAusNachricht.hatAbmeldeKopf(msg, email));
 
         // Body extrahieren
         EmailNachrichtLeser.extractBody(msg, email);
@@ -402,21 +401,11 @@ public class EmailImportService {
         // Attachments verarbeiten
         emailAnhangSpeicher.speichereAnhaenge(msg, email);
 
-        // Zuordnung versuchen und ggf. Attachments verarbeiten
-        // (nur wenn noch nicht durch Parent zugeordnet)
-        if (email.getZuordnungTyp() == EmailZuordnungTyp.KEINE) {
-            postProcessEmail(email);
-        } else {
-            // Nur Lieferant-Attachments verarbeiten für bereits zugeordnete
-            if (email.getLieferant() != null && email.getDirection() == EmailDirection.IN) {
-                emailAttachmentProcessingService.processLieferantAttachments(email);
-            }
-        }
+        ordneZuUndEin(email, hinweise);
 
-        // Abwesenheitsnotiz (OOO) – nur für eingehende Mails, die nach
-        // Klassifikation NICHT als Spam/Newsletter markiert wurden. Gilt die
-        // Notiz für das Postfach dieser Mail, antwortet sie aus diesem Postfach.
-        // Dedup pro Absender + Plan erfolgt im Responder selbst.
+        // Abwesenheitsnotiz (OOO) – nur für eingehende Mails, die nach der Einordnung weder
+        // Spam noch Newsletter sind. Gilt die Notiz für das Postfach dieser Mail, antwortet sie
+        // aus diesem Postfach. Dedup pro Absender + Plan erfolgt im Responder selbst.
         if (direction == EmailDirection.IN
                 && !email.isSpam()
                 && !email.isNewsletter()) {
@@ -444,56 +433,53 @@ public class EmailImportService {
     }
 
     /**
-     * Nachverarbeitung einer importierten Email:
-     * 0. Steuerberater-Erkennung (Lohnabrechnungen, BWA)
-     * 1. Spam-Prüfung
-     * 2. Automatische Zuordnung
-     * 3. Bei Lieferanten: Attachment-Analyse
+     * Zuordnung und Einordnung einer frisch importierten Mail, in dieser Reihenfolge:
+     * <ol>
+     *   <li>Ohne geerbte Zuordnung: Steuerberater-Erkennung, sonst automatische Zuordnung.</li>
+     *   <li>Genau einmal die Einordnung (Posteingang/Newsletter/Spam) – nach allen Zuordnungen, auch
+     *       für Mails, die das Original zuordnet, und für Steuerberater-Post. Zugeordnete Mails werden
+     *       nie Spam.</li>
+     *   <li>Erst danach die Domain als „schon gesehen“ merken (sonst entwertete die allererste Mail
+     *       einer Domain ihren eigenen Erstkontakt-Hinweis) und Lieferanten-Anhänge verarbeiten.</li>
+     * </ol>
      */
-    @Transactional
-    public void postProcessEmail(Email email) {
-        // 0. Steuerberater-Erkennung (höchste Priorität)
-        if (steuerberaterEmailProcessingService.processSteuerberaterEmail(email)) {
-            log.info("[EmailImport] E-Mail {} als Steuerberater-Mail verarbeitet", email.getId());
-            return; // Wurde vollständig verarbeitet
+    void ordneZuUndEin(Email email, ImportHinweise hinweise) {
+        boolean ohneGeerbteZuordnung = email.getZuordnungTyp() == EmailZuordnungTyp.KEINE;
+        boolean steuerberaterPost = false;
+        if (ohneGeerbteZuordnung) {
+            steuerberaterPost = steuerberaterEmailProcessingService.processSteuerberaterEmail(email);
+            if (steuerberaterPost) {
+                log.info("[EmailImport] E-Mail {} als Steuerberater-Mail verarbeitet", email.getId());
+            } else {
+                emailAutoAssignmentService.tryAutoAssign(email);
+            }
+        } else if (email.getLieferant() != null && email.getDirection() == EmailDirection.IN) {
+            // Durch das Original zugeordnet: nur Lieferanten-Anhänge verarbeiten.
+            emailAttachmentProcessingService.processLieferantAttachments(email);
         }
 
-        // 1. Versuche ZUERST Zuordnung über Lieferant-Domain
-        // WICHTIG: Zuordnung VOR Spam-Prüfung, da zugeordnete Emails
-        // niemals als Spam markiert werden sollen
-        emailAutoAssignmentService.tryAutoAssign(email);
+        einordnungService.ordneAutomatischEin(email, hinweise);
 
-        // 2. Spam-Prüfung (berücksichtigt bereits die Zuordnung).
-        //    WICHTIG: Erstkontakt-Lookup laeuft hier drinnen, deshalb erst
-        //    DANACH die Domain als "schon gesehen" markieren — sonst wuerde
-        //    die allererste Mail einer Domain ihren eigenen Erstkontakt-Bonus
-        //    selbst entwerten.
-        spamFilterService.analyzeAndMarkSpam(email);
-        markDomainSeen(email);
-
-        // 3. Bei Lieferanten-Emails: Spam/Newsletter-Flags bereinigen und Attachments analysieren
-        if (email.getZuordnungTyp() == EmailZuordnungTyp.LIEFERANT && email.getLieferant() != null) {
-            // Zugeordnete Lieferanten-Emails sind NIEMALS Spam/Newsletter
-            if (email.isSpam() || email.isNewsletter()) {
-                email.setSpam(false);
-                email.setNewsletter(false);
-                email.setSpamScore(0);
-                log.info("[EmailImport] Spam/Newsletter-Flags bereinigt für Lieferanten-Email {}", email.getId());
-            }
-
-            try {
-                int created = emailAttachmentProcessingService.processLieferantAttachments(email);
-                if (created > 0) {
-                    log.info("[EmailImport] {} Geschäftsdokumente für Email {} erstellt", created, email.getId());
-                }
-            } catch (Exception e) {
-                log.error("[EmailImport] Fehler bei Attachment-Verarbeitung für Email {}: {}",
-                        email.getId(), e.getMessage(), e);
-            }
+        if (ohneGeerbteZuordnung && !steuerberaterPost) {
+            markDomainSeen(email);
+            verarbeiteLieferantenAnhaenge(email);
         }
-
-        // Spam-Score und Zuordnungs-Änderungen persistieren
         emailRepository.save(email);
+    }
+
+    private void verarbeiteLieferantenAnhaenge(Email email) {
+        if (email.getZuordnungTyp() != EmailZuordnungTyp.LIEFERANT || email.getLieferant() == null) {
+            return;
+        }
+        try {
+            int created = emailAttachmentProcessingService.processLieferantAttachments(email);
+            if (created > 0) {
+                log.info("[EmailImport] {} Geschäftsdokumente für Email {} erstellt", created, email.getId());
+            }
+        } catch (Exception e) {
+            log.error("[EmailImport] Fehler bei Attachment-Verarbeitung für Email {}: {}",
+                    email.getId(), e.getMessage(), e);
+        }
     }
 
     /**
@@ -519,36 +505,7 @@ public class EmailImportService {
      * Manueller Import-Trigger (z.B. für REST-API).
      */
     public int triggerImport() {
-        int imported = doImport();
-        int reclassified = reprocessSpam();
-        return imported + reclassified;
-    }
-
-    /**
-     * Bewertet Mails, die noch nie auf Spam geprüft wurden. Schon bewertete Mails
-     * bleiben bewusst unangetastet: Eine Neubewertung alter Posteingangs-Mails würde
-     * sie auch auf dem Mailserver in den Spam-Ordner verschieben.
-     */
-    @Transactional
-    public int reprocessSpam() {
-        List<Email> candidates = emailRepository.findUnanalyzedForSpam();
-
-        int updated = 0;
-        for (Email e : candidates) {
-            boolean wasNewsletter = e.isNewsletter();
-            boolean wasSpam = e.isSpam();
-
-            spamFilterService.analyzeAndMarkSpam(e);
-            emailRepository.save(e);
-
-            if (e.isNewsletter() != wasNewsletter || e.isSpam() != wasSpam) {
-                updated++;
-            }
-        }
-        if (updated > 0) {
-            log.info("[SpamReprocess] {} Emails neu klassifiziert", updated);
-        }
-        return updated;
+        return doImport();
     }
 
     /**

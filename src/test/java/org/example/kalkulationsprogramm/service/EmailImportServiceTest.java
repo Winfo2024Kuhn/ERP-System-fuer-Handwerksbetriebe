@@ -18,6 +18,8 @@ import jakarta.mail.Message;
 import jakarta.mail.internet.InternetAddress;
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.repository.*;
+import org.example.kalkulationsprogramm.service.einordnung.EinordnungService;
+import org.example.kalkulationsprogramm.service.einordnung.ImportHinweise;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -32,10 +34,9 @@ class EmailImportServiceTest {
     @Mock private EmailAttachmentRepository attachmentRepository;
     @Mock private EmailAutoAssignmentService emailAutoAssignmentService;
     @Mock private EmailAttachmentProcessingService emailAttachmentProcessingService;
-    @Mock private SpamFilterService spamFilterService;
+    @Mock private EinordnungService einordnungService;
     @Mock private SteuerberaterEmailProcessingService steuerberaterEmailProcessingService;
     @Mock private LieferantenRepository lieferantenRepository;
-    @Mock private EmailBlacklistRepository emailBlacklistRepository;
     @Mock private BounceErkennungService bounceErkennungService;
     @Mock private SystemSettingsService systemSettingsService;
     @Mock private SeenSenderDomainRepository seenSenderDomainRepository;
@@ -52,14 +53,14 @@ class EmailImportServiceTest {
     @BeforeEach
     void aufbauen() {
         service = new EmailImportService(emailRepository, emailAutoAssignmentService,
-                emailAttachmentProcessingService, spamFilterService, steuerberaterEmailProcessingService,
+                emailAttachmentProcessingService, einordnungService, steuerberaterEmailProcessingService,
                 systemSettingsService, outOfOfficeResponder,
                 bounceErkennungService, seenSenderDomainRepository, postfachZugangService, postfachService,
                 emailAbsenderRepository,
                 new EmailThreadZuordnung(emailRepository, lieferantenRepository, systemSettingsService,
                         emailAbsenderRepository, 500),
                 new EmailAnhangSpeicher(attachmentRepository, anhangOrdner.toString()),
-                new EmailAusNachricht(emailBlacklistRepository, lieferantenRepository),
+                new EmailAusNachricht(lieferantenRepository),
                 new EmailPostfachErgaenzung(emailRepository, emailAbsenderRepository, outOfOfficeResponder));
     }
 
@@ -254,24 +255,23 @@ class EmailImportServiceTest {
     // ═══════════════════════════════════════════════════════════════
 
     @Nested
-    class NewsletterMarkierung {
+    class EinordnungNachDerZuordnung {
 
         @Test
-        void newsletterWerdenBeiPostProcessingMarkiert() {
+        void kernOrdnetGenauEinmalNachAllenZuordnungenEin() {
             Email email = erstelleEmail(1L, "<newsletter@test.com>", "newsletter@portal.de");
-
             when(steuerberaterEmailProcessingService.processSteuerberaterEmail(email)).thenReturn(false);
-            // SpamFilterService markiert Newsletter
-            doAnswer(invocation -> {
-                Email e = invocation.getArgument(0);
-                e.setNewsletter(true);
-                return null;
-            }).when(spamFilterService).analyzeAndMarkSpam(email);
+            ImportHinweise abmeldeKopf = new ImportHinweise(true);
 
-            service.postProcessEmail(email);
+            service.ordneZuUndEin(email, abmeldeKopf);
 
-            verify(spamFilterService).analyzeAndMarkSpam(email);
-            verify(emailAutoAssignmentService).tryAutoAssign(email);
+            org.mockito.InOrder reihenfolge = org.mockito.Mockito.inOrder(steuerberaterEmailProcessingService,
+                    emailAutoAssignmentService, einordnungService, emailRepository);
+            reihenfolge.verify(steuerberaterEmailProcessingService).processSteuerberaterEmail(email);
+            reihenfolge.verify(emailAutoAssignmentService).tryAutoAssign(email);
+            reihenfolge.verify(einordnungService).ordneAutomatischEin(email, abmeldeKopf);
+            reihenfolge.verify(emailRepository).save(email);
+            verify(einordnungService, times(1)).ordneAutomatischEin(any(), any());
         }
     }
 
@@ -283,29 +283,19 @@ class EmailImportServiceTest {
     class LieferantenNewsletter {
 
         @Test
-        void lieferantenNewsletterWerdenBereinigt() {
+        void durchDasOriginalZugeordneteMailGehtEbenfallsDurchDenKern() {
             Email email = erstelleEmail(1L, "<news@lieferant.de>", "news@lieferant.de");
             Lieferanten lieferant = new Lieferanten();
             lieferant.setId(10L);
             email.assignToLieferant(lieferant);
 
-            when(steuerberaterEmailProcessingService.processSteuerberaterEmail(email)).thenReturn(false);
-            // Auto-Assign returns false (already assigned)
-            when(emailAutoAssignmentService.tryAutoAssign(email)).thenReturn(false);
-            // SpamFilter marks as newsletter
-            doAnswer(invocation -> {
-                Email e = invocation.getArgument(0);
-                e.setNewsletter(true);
-                e.setSpamScore(30);
-                return null;
-            }).when(spamFilterService).analyzeAndMarkSpam(email);
+            service.ordneZuUndEin(email, ImportHinweise.KEINE);
 
-            service.postProcessEmail(email);
-
-            // Lieferanten-Emails: Spam/Newsletter-Flags werden bereinigt
-            assertThat(email.isNewsletter()).isFalse();
-            assertThat(email.isSpam()).isFalse();
-            assertThat(email.getSpamScore()).isEqualTo(0);
+            // Geerbte Zuordnung: keine neue Zuordnung, aber genau einmal die Einordnung
+            // (zugeordnete Mails werden dort nie Spam, siehe SpamFilterService#bewerte).
+            verify(emailAutoAssignmentService, never()).tryAutoAssign(any());
+            verify(emailAttachmentProcessingService).processLieferantAttachments(email);
+            verify(einordnungService).ordneAutomatischEin(email, ImportHinweise.KEINE);
             verify(emailRepository).save(email);
         }
     }
@@ -321,13 +311,13 @@ class EmailImportServiceTest {
         void sentOrderIstAlsOutgoingDefiniert() {
             // Der Service hat static Lists INCOMING_FOLDERS und OUTGOING_FOLDERS
             // Wir verifizieren das Verhalten indirekt -
-            // doImport() benutzt IMAP-Verbindung, daher testen wir postProcessEmail
+            // doImport() benutzt IMAP-Verbindung, daher testen wir ordneZuUndEin
             Email outgoing = erstelleEmail(1L, "<sent@test.com>", "wir@firma.de");
             outgoing.setDirection(EmailDirection.OUT);
 
             when(steuerberaterEmailProcessingService.processSteuerberaterEmail(outgoing)).thenReturn(false);
 
-            service.postProcessEmail(outgoing);
+            service.ordneZuUndEin(outgoing, ImportHinweise.KEINE);
 
             // Auto-Assign wird trotzdem versucht
             verify(emailAutoAssignmentService).tryAutoAssign(outgoing);
@@ -548,7 +538,7 @@ class EmailImportServiceTest {
         @Test
         void speichertImapUidInEmail() throws Exception {
             // Die IMAP-UID muss in der Email gespeichert werden für spätere Referenzen.
-            // Hinweis: save() wird 2× aufgerufen – einmal in importMessage, einmal in postProcessEmail.
+            // Hinweis: save() wird 2× aufgerufen – einmal in importMessage, einmal nach der Einordnung.
             service.importMessage(mockMessage, mockFolder, EmailDirection.IN);
 
             verify(emailRepository, atLeastOnce()).save(argThat(email ->
@@ -636,13 +626,12 @@ class EmailImportServiceTest {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // 2.3.6c Gesperrte Absender (Blacklist) werden beim Import komplett verworfen
-    // Bug: Beim "Absender sperren" wurden Mails als Spam markiert → Bayes-Modell
-    //      wurde verfälscht. Fix: Blacklist-Treffer skippt Import vollständig.
+    // 2.3.6c Gesperrte Absender: Mails werden importiert (nichts geht verloren) und
+    //      landen über den Einordnungs-Kern im Spam (siehe EinordnungServiceTest).
     // ═══════════════════════════════════════════════════════════════
 
     @Nested
-    class BlacklistSkip {
+    class GesperrteAbsender {
 
         private IMAPFolder mockFolder;
         private Message mockMessage;
@@ -668,25 +657,7 @@ class EmailImportServiceTest {
         }
 
         @Test
-        void gesperrterAbsenderWirdNichtImportiert() throws Exception {
-            // Absender steht auf der Blacklist (lowercase-Lookup)
-            when(emailBlacklistRepository.existsByEmailAddress("blocked@evil.example.com"))
-                    .thenReturn(true);
-
-            boolean imported = service.importMessage(mockMessage, mockFolder, EmailDirection.IN);
-
-            // Mail wird verworfen, kein DB-Eintrag, kein Spam-Filter, kein Auto-Assign.
-            // Genau diese Eigenschaften sind der Kern des Bugfixes — würden sie wieder
-            // verloren gehen, würde Bestandsdaten + Bayes-Modell verschmutzt.
-            assertThat(imported).isFalse();
-            verify(emailRepository, never()).save(any(Email.class));
-            verify(spamFilterService, never()).analyzeAndMarkSpam(any(Email.class));
-            verify(emailAutoAssignmentService, never()).tryAutoAssign(any(Email.class));
-        }
-
-        @Test
-        void nichtGesperrterAbsenderWirdNormalImportiert() throws Exception {
-            when(emailBlacklistRepository.existsByEmailAddress(any())).thenReturn(false);
+        void auchGesperrteAbsenderWerdenImportiertUndGenauEinmalEingeordnet() throws Exception {
             when(emailRepository.save(any(Email.class))).thenAnswer(inv -> {
                 Email e = inv.getArgument(0);
                 e.setId(99L);
@@ -704,13 +675,11 @@ class EmailImportServiceTest {
 
             assertThat(imported).isTrue();
             verify(emailRepository, atLeastOnce()).save(any(Email.class));
+            verify(einordnungService, times(1)).ordneAutomatischEin(any(Email.class), any(ImportHinweise.class));
         }
 
         @Test
-        void blacklistCheckGreiftNichtFuerAusgehendeMails() throws Exception {
-            // Eigene gesendete Mails dürfen niemals durch die Blacklist verworfen werden
-            // (sonst würde z.B. eine Antwort an einen geblockten Absender im "Gesendet"-
-            // Ordner verschwinden).
+        void ausgehendeMailsWerdenImportiertUndEingeordnet() throws Exception {
             when(emailRepository.save(any(Email.class))).thenAnswer(inv -> {
                 Email e = inv.getArgument(0);
                 e.setId(100L);
@@ -724,8 +693,7 @@ class EmailImportServiceTest {
             boolean imported = service.importMessage(mockMessage, mockFolder, EmailDirection.OUT);
 
             assertThat(imported).isTrue();
-            // Blacklist-Repository darf für ausgehende Mails gar nicht erst gefragt werden
-            verify(emailBlacklistRepository, never()).existsByEmailAddress(any());
+            verify(einordnungService, times(1)).ordneAutomatischEin(any(Email.class), any(ImportHinweise.class));
         }
     }
 
@@ -737,7 +705,7 @@ class EmailImportServiceTest {
     class FehlerBehandlung {
 
         @Test
-        void postProcessEmailBehandeltSteuerberaterFehlerOhneAbbruch() {
+        void steuerberaterFehlerWirdWeitergereicht() {
             Email email = erstelleEmail(1L, "<test@test.com>", "test@firma.de");
 
             when(steuerberaterEmailProcessingService.processSteuerberaterEmail(email))
@@ -745,11 +713,11 @@ class EmailImportServiceTest {
 
             // Should not throw - would be handled in calling code
             org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class,
-                    () -> service.postProcessEmail(email));
+                    () -> service.ordneZuUndEin(email, ImportHinweise.KEINE));
         }
 
         @Test
-        void postProcessEmailBehandeltAttachmentFehlerOhneAbbruch() {
+        void anhangFehlerBrichtNichtAb() {
             Email email = erstelleEmail(1L, "<test@test.com>", "test@lieferant.de");
             Lieferanten lieferant = new Lieferanten();
             lieferant.setId(5L);
@@ -765,11 +733,11 @@ class EmailImportServiceTest {
             when(emailAttachmentProcessingService.processLieferantAttachments(email))
                     .thenThrow(new RuntimeException("Attachment-Fehler"));
 
-            // Should not throw - error is caught internally in postProcessEmail
-            service.postProcessEmail(email);
+            // Wirft nicht – der Anhang-Fehler wird intern abgefangen
+            service.ordneZuUndEin(email, ImportHinweise.KEINE);
 
-            // Verify the spam filter was still called before attachments
-            verify(spamFilterService).analyzeAndMarkSpam(email);
+            // Die Einordnung lief vor den Anhängen
+            verify(einordnungService).ordneAutomatischEin(email, ImportHinweise.KEINE);
         }
     }
 
@@ -883,46 +851,6 @@ class EmailImportServiceTest {
             importiereMehrmals(5);
 
             verify(selbst, times(5)).importMessage(nachricht, ordner, EmailDirection.IN, 5L);
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // Nachträgliche Spam-Prüfung nur für noch nie geprüfte Mails
-    // ═══════════════════════════════════════════════════════════════
-
-    @Nested
-    class SpamNachpruefung {
-
-        @Test
-        void prueftNurNochNieBewerteteMails() {
-            Email neu = erstelleEmail(1L, "<neu@test.com>", "max.mustermann@example.com");
-            when(emailRepository.findUnanalyzedForSpam()).thenReturn(List.of(neu));
-            doAnswer(invocation -> {
-                Email e = invocation.getArgument(0);
-                e.setSpam(true);
-                return null;
-            }).when(spamFilterService).analyzeAndMarkSpam(neu);
-
-            int umgestuft = service.reprocessSpam();
-
-            assertThat(umgestuft).isEqualTo(1);
-            verify(emailRepository).save(neu);
-            // Bereits bewertete Mails (auch mit Handentscheidung) werden gar nicht erst geladen.
-            verify(emailRepository, never()).findAll();
-        }
-
-        @Test
-        void zaehltUnveraenderteMailsNichtAlsUmgestuft() {
-            Email neu = erstelleEmail(2L, "<ok@test.com>", "max.mustermann@example.com");
-            when(emailRepository.findUnanalyzedForSpam()).thenReturn(List.of(neu));
-
-            int umgestuft = service.reprocessSpam();
-
-            assertThat(umgestuft).isZero();
-            // Gespeichert wird trotzdem, damit der Spam-Score gesetzt ist und die Mail
-            // beim nächsten Lauf nicht wieder geprüft wird.
-            verify(spamFilterService).analyzeAndMarkSpam(neu);
-            verify(emailRepository).save(neu);
         }
     }
 }

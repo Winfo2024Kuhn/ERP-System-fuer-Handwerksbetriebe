@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useDraggable } from '@dnd-kit/core';
-import { FileEdit, MessagesSquare, Paperclip, ShieldAlert, Star, Trash2 } from 'lucide-react';
+import { FileEdit, MessagesSquare, Paperclip, Star, Trash2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { formatListenDatum, type DraftItem, type EmailItem } from './emailCenterModel';
 import { EmailOrdnerChip } from './EmailOrdnerChip';
@@ -17,7 +17,7 @@ export interface EmailListenZeileProps {
     ungelesen: boolean;
     /** Schild mit dem Ablageort zeigen (Suche in allen Ordnern). */
     zeigeOrdner: boolean;
-    /** Im Papierkorb löscht der Knopf endgültig. */
+    /** Im Papierkorb gibt es keinen Lösch-Knopf: dort wird nichts gelöscht. */
     imPapierkorb: boolean;
     /** Auf einen Ordner links ziehbar. */
     ziehbar: boolean;
@@ -38,16 +38,6 @@ const nurKnopf = (aktion: () => void) => (ereignis: React.MouseEvent) => {
 
 const KNOPF = 'shrink-0 rounded p-0.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500';
 
-function SpamSchild({ wert }: { wert: number }) {
-    return <div className={cn('flex items-center gap-1 text-xs px-1.5 py-0.5 rounded',
-        wert >= 90 ? 'text-red-700 bg-red-100 border border-red-200 font-semibold'
-            : wert >= 50 ? 'text-orange-700 bg-orange-50 border border-orange-200'
-                : 'text-slate-500 bg-slate-50 border border-slate-200')}>
-        <ShieldAlert className="w-3 h-3" />
-        {wert}% Spam
-    </div>;
-}
-
 function Schilder({ email, zeigeOrdner, entwurf, onEntwurf }: Pick<EmailListenZeileProps, 'email' | 'zeigeOrdner' | 'entwurf' | 'onEntwurf'>) {
     return <div className="flex gap-2 mt-2 flex-wrap">
         {zeigeOrdner && <EmailOrdnerChip folder={email.folder} />}
@@ -64,7 +54,6 @@ function Schilder({ email, zeigeOrdner, entwurf, onEntwurf }: Pick<EmailListenZe
                 {email.attachments.length}
             </div>
         )}
-        {email.spamScore != null && email.spamScore > 0 && <SpamSchild wert={email.spamScore} />}
         <PostfachSchild postfaecher={email.postfaecher} />
         <EmailZuordnungLink zuordnung={ermittleEmailZuordnung(email)} variante="liste" />
         {entwurf && (
@@ -80,14 +69,14 @@ function Schilder({ email, zeigeOrdner, entwurf, onEntwurf }: Pick<EmailListenZe
 /**
  * Eine Zeile der Mail-Liste: Name, Betreff, Vorschau, Schilder – dazu Stern und Papierkorb.
  * Der Papierkorb-Knopf erscheint beim Drüberfahren, bei Tastaturfokus und an der gewählten Zeile;
- * er bleibt dabei immer per Tab erreichbar.
+ * er bleibt dabei immer per Tab erreichbar. Mails, die schon im Papierkorb liegen, haben keinen.
  */
 export function EmailListenZeile(props: EmailListenZeileProps) {
     const { email, name, ausgewaehlt, ungelesen, imPapierkorb, ziehbar, onOeffnen, onStern, onLoeschen } = props;
     const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
         id: `email-${email.id}`, data: { emailId: email.id }, disabled: !ziehbar,
     });
-    const loeschLabel = imPapierkorb ? 'Endgültig löschen (Entf)' : 'In den Papierkorb (Entf)';
+    const loeschLabel = 'In den Papierkorb (Entf)';
     const sternLabel = email.isStarred ? 'Markierung entfernen' : 'Markieren';
     return (
         <div ref={setNodeRef} {...attributes} {...listeners} className={cn('outline-none', isDragging && 'opacity-40')}>
@@ -104,11 +93,11 @@ export function EmailListenZeile(props: EmailListenZeileProps) {
                             <Star className={cn('w-3.5 h-3.5 transition-colors',
                                 email.isStarred ? 'fill-amber-400 text-amber-400' : 'text-slate-300 hover:text-amber-400')} />
                         </button>
-                        <button type="button" onClick={nurKnopf(() => onLoeschen(email))} title={loeschLabel} aria-label={loeschLabel}
+                        {!imPapierkorb && <button type="button" onClick={nurKnopf(() => onLoeschen(email))} title={loeschLabel} aria-label={loeschLabel}
                             className={cn(KNOPF, 'text-slate-400 hover:bg-red-50 hover:text-red-600 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100',
                                 ausgewaehlt && 'opacity-100')}>
                             <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        </button>}
                         <span className="text-xs text-slate-400 whitespace-nowrap">{formatListenDatum(email.sentAt)}</span>
                     </div>
                 </div>

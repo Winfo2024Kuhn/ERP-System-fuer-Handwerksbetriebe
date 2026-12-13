@@ -1,7 +1,5 @@
 package org.example.kalkulationsprogramm.service.mail;
 
-import java.time.Clock;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -11,6 +9,7 @@ import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
 import org.example.kalkulationsprogramm.service.PostfachSichtbarkeit;
 import org.example.kalkulationsprogramm.service.PostfachSichtbarkeitService;
+import org.example.kalkulationsprogramm.service.einordnung.EinordnungService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -24,11 +23,11 @@ import lombok.extern.slf4j.Slf4j;
  * Papierkorb des E-Mail-Centers: Mails mit einem Klick hineinlegen und (für „Rückgängig“) genau in
  * ihren Ursprungsordner zurückholen.
  *
- * <p>Beides ändert nur {@code deletedAt}. Spam-, Newsletter-, Zuordnungs-, Stern- und Gelesen-Stand
- * bleiben, deshalb landet eine Spam-Mail beim Zurückholen wieder im Spam-Ordner. Anders als
- * {@code POST /bulk/move-to-folder} mit Ziel {@code inbox} wird das Spam-Modell nicht trainiert.
- * Auf dem Mailserver passiert nichts; endgültig gelöscht wird nur über
- * {@code DELETE /api/emails/{id}/permanent} (nur für Mails im Papierkorb).</p>
+ * <p>Beides ändert nur {@code deletedAt}, und zwar über den Kern ({@link EinordnungService#loesche}
+ * bzw. {@link EinordnungService#stelleWiederHer}). Einordnung (Spam, Newsletter), Zuordnung, Stern
+ * und Gelesen-Stand bleiben, deshalb landet eine Spam-Mail beim Zurückholen wieder im Spam-Ordner;
+ * ein Urteil entsteht nicht. Auf dem Mailserver passiert nichts. Endgültig gelöscht wird nie – der
+ * Papierkorb ist Endstation.</p>
  *
  * <p>Wie bei den Nachbar-Endpunkten werden Mails aus nicht sichtbaren Postfächern, unbekannte IDs
  * und Mails, die schon im Ziel-Zustand sind, still übergangen und nicht mitgezählt.</p>
@@ -42,14 +41,13 @@ public class EmailPapierkorbService {
 
     private final EmailRepository emailRepository;
     private final PostfachSichtbarkeitService postfachSichtbarkeitService;
-    private final Clock clock;
+    private final EinordnungService einordnungService;
 
     /** Legt die Mails in den Papierkorb ({@code deletedAt = jetzt}); Anzahl der verschobenen Mails. */
     @Transactional
     public int inPapierkorb(List<Long> ids, Authentication authentication) {
-        LocalDateTime jetzt = LocalDateTime.now(clock);
         int anzahl = aendern(ids, authentication, email -> email.getDeletedAt() == null,
-                email -> email.setDeletedAt(jetzt));
+                einordnungService::loesche);
         log.info("[Papierkorb] {} Mails in den Papierkorb gelegt", anzahl);
         return anzahl;
     }
@@ -58,7 +56,7 @@ public class EmailPapierkorbService {
     @Transactional
     public int zurueckholen(List<Long> ids, Authentication authentication) {
         int anzahl = aendern(ids, authentication, email -> email.getDeletedAt() != null,
-                email -> email.setDeletedAt(null));
+                einordnungService::stelleWiederHer);
         log.info("[Papierkorb] {} Mails zurückgeholt", anzahl);
         return anzahl;
     }

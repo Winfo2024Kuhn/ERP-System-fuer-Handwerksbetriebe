@@ -60,9 +60,6 @@ public class UnifiedEmailDto {
     // Ordner-Zuordnung (computed)
     private String folder;
 
-    // Spam
-    private Integer spamScore;
-
     // Thread-Informationen
     /** ID der übergeordneten E-Mail; null für Thread-Wurzeln (Root-Emails). */
     private Long parentEmailId;

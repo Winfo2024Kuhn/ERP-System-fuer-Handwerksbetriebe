@@ -52,7 +52,7 @@ class AdminMassenlaeufeSecurityTest {
     @RestController
     static class ProbeController {
         @RequestMapping({
-                "/api/emails/import", "/api/emails/scan-spam", "/api/emails/scan-inquiries",
+                "/api/emails/import", "/api/emails/scan-inquiries",
                 "/api/emails/scan-assignments", "/api/emails/scan-steuerberater", "/api/emails/backfill-parents",
                 "/api/emails/spam-model/bootstrap",
                 "/api/lieferant-dokumente/process-assigned-emails",

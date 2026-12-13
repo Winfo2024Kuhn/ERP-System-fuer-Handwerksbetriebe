@@ -15,8 +15,8 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Löschen mit einem Klick und „Rückgängig“: Mails in den Papierkorb legen und genau in ihren
- * Ursprungsordner zurückholen. Regeln: {@link EmailPapierkorbService}. Endgültig löschen bleibt
- * {@code DELETE /api/emails/{id}/permanent}.
+ * Ursprungsordner zurückholen. Regeln: {@link EmailPapierkorbService}. Der Papierkorb ist die
+ * Endstation: Endgültig löschen gibt es nicht mehr (Issue #385).
  */
 @RestController
 @RequestMapping("/api/emails/papierkorb")

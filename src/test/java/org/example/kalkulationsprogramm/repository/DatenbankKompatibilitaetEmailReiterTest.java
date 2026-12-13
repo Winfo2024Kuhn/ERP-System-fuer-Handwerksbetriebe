@@ -351,11 +351,11 @@ class DatenbankKompatibilitaetEmailReiterTest {
             }
             em.flush();
             em.createNativeQuery("""
-                    INSERT INTO email (message_id, direction, zuordnung_typ, processing_status, is_newsletter,
-                        is_potential_inquiry, is_read, is_spam, is_starred, automatische_bestaetigung, sent_at,
+                    INSERT INTO email (message_id, direction, zuordnung_typ, processing_status, einordnung_kategorie,
+                        is_potential_inquiry, is_read, is_starred, automatische_bestaetigung, sent_at,
                         projekt_id, anfrage_id)
                     SELECT '<last-' || :kennung || '-' || z.art || z.id || '-' || g || '@example.com>', 'IN', 'KEINE',
-                        'DONE', FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+                        'DONE', 'POSTEINGANG', FALSE, FALSE, FALSE, FALSE,
                         TIMESTAMP '2026-01-01 00:00' + g * INTERVAL '1 minute',
                         CASE WHEN z.art = 'p' THEN z.id END, CASE WHEN z.art = 'a' THEN z.id END
                     FROM generate_series(1, 100) g CROSS JOIN (

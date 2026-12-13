@@ -22,7 +22,7 @@ interface Props {
     /** Nur gesetzt, wenn "Allen antworten" mehr Empfänger erreicht als "Antworten". */
     onReplyAll?: Action;
     onStar: Action; onDelete: Action;
-    /** Papierkorb: in den Ursprungsordner zurückholen. */
+    /** Papierkorb: in den Ursprungsordner zurückholen (sichtbarer Knopf statt Löschen). */
     onRestore: Action;
     onMove: (target: VerschiebeZiel) => void | Promise<void>;
     onSpam: Action; onNotSpam: Action; onBlock: Action; onNotNewsletter: Action; onConfirmNewsletter: Action;
@@ -41,7 +41,9 @@ export function EmailDetailHeader({ email, folder, onReply, onReplyAll, onForwar
         finally { setBusy(false); }
     };
     const zuordnung = ermittleEmailZuordnung(email);
-    const loeschLabel = folder === 'trash' ? 'Endgültig löschen (Entf)' : 'In den Papierkorb (Entf)';
+    // Im Papierkorb wird nichts gelöscht: dort ist „Wiederherstellen“ die Aktion.
+    const imPapierkorb = folder === 'trash';
+    const loeschLabel = 'In den Papierkorb (Entf)';
     const date = email.sentAt ? new Date(email.sentAt).toLocaleString('de-DE', {
         day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
     }) : '';
@@ -52,11 +54,15 @@ export function EmailDetailHeader({ email, folder, onReply, onReplyAll, onForwar
                 {email.subject || '(Kein Betreff)'}
             </h2>
             <div className="flex shrink-0 items-center gap-1">
-                {folder !== 'trash' && <Button variant="outline" size="sm" onClick={() => void run(onReply)}
+                {imPapierkorb && <Button variant="outline" size="sm" onClick={() => void run(onRestore)}
+                    disabled={busy} className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 h-8 rounded-lg gap-1.5">
+                    <RotateCcw className="h-4 w-4" />Wiederherstellen
+                </Button>}
+                {!imPapierkorb && <Button variant="outline" size="sm" onClick={() => void run(onReply)}
                     disabled={busy} className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 h-8 rounded-lg border-slate-200 text-slate-700 gap-1.5">
                     <Reply className="h-4 w-4" />Antworten
                 </Button>}
-                {folder !== 'trash' && onReplyAll && <Button variant="outline" size="sm" onClick={() => void run(onReplyAll)}
+                {!imPapierkorb && onReplyAll && <Button variant="outline" size="sm" onClick={() => void run(onReplyAll)}
                     disabled={busy} className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 h-8 rounded-lg border-slate-200 text-slate-700 gap-1.5">
                     <ReplyAll className="h-4 w-4" />Allen antworten
                 </Button>}
@@ -65,11 +71,11 @@ export function EmailDetailHeader({ email, folder, onReply, onReplyAll, onForwar
                     className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 h-8 w-8 rounded-lg p-0 text-slate-500">
                     <Star className={cn('h-4 w-4', email.isStarred && 'fill-amber-400 text-amber-500')} />
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => void run(onDelete)} disabled={busy}
+                {!imPapierkorb && <Button variant="ghost" size="sm" onClick={() => void run(onDelete)} disabled={busy}
                     title={loeschLabel} aria-label={loeschLabel}
                     className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 h-8 w-8 rounded-lg p-0 text-slate-500 hover:bg-red-50 hover:text-red-600">
                     <Trash2 className="h-4 w-4" />
-                </Button>
+                </Button>}
                 <DropdownMenu modal={false}>
                     <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="sm" disabled={busy} aria-label="Weitere E-Mail-Aktionen"
@@ -95,21 +101,20 @@ export function EmailDetailHeader({ email, folder, onReply, onReplyAll, onForwar
                                         </DropdownMenuItem>)}
                                 </DropdownMenuSubContent></DropdownMenuPortal>
                             </DropdownMenuSub>
-                            {folder === 'trash' && <DropdownMenuItem onSelect={() => void run(onRestore)}>
-                                <RotateCcw />Wiederherstellen
-                            </DropdownMenuItem>}
                             {folder === 'spam' && <DropdownMenuItem onSelect={() => void run(onNotSpam)}><ShieldCheck />Kein Spam</DropdownMenuItem>}
-                            {folder !== 'spam' && folder !== 'trash' && <DropdownMenuItem onSelect={() => void run(onSpam)}><ShieldX />Als Spam markieren</DropdownMenuItem>}
+                            {folder !== 'spam' && folder !== 'trash' && !zuordnung && <DropdownMenuItem onSelect={() => void run(onSpam)}><ShieldX />Als Spam markieren</DropdownMenuItem>}
                             {folder === 'newsletter' && <>
                                 <DropdownMenuItem onSelect={() => void run(onNotNewsletter)}><Inbox />Kein Newsletter</DropdownMenuItem>
                                 <DropdownMenuItem onSelect={() => void run(onConfirmNewsletter)}><CheckCircle2 />Newsletter bestätigen</DropdownMenuItem>
                             </>}
                             <DropdownMenuItem onSelect={() => void run(onBlock)}><ShieldAlert />Absender sperren</DropdownMenuItem>
                         </>}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onSelect={() => void run(onDelete)} className="text-rose-700 focus:bg-rose-50 focus:text-rose-800">
-                            <Trash2 />{folder === 'trash' ? 'Endgültig löschen' : 'In Papierkorb'}
-                        </DropdownMenuItem>
+                        {!imPapierkorb && <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onSelect={() => void run(onDelete)} className="text-rose-700 focus:bg-rose-50 focus:text-rose-800">
+                                <Trash2 />In Papierkorb
+                            </DropdownMenuItem>
+                        </>}
                         {busy && <DropdownMenuLabel>Wird ausgeführt…</DropdownMenuLabel>}
                     </DropdownMenuContent>
                 </DropdownMenu>

@@ -84,7 +84,7 @@ Die `SecurityConfig` hat fünf Filterketten, geprüft in dieser Reihenfolge:
 - `POST /api/mahnwesen/lauf`
 - `POST /api/emails/admin/**`
 - Massenläufe ohne Knopf (`ADMIN_MASSENLAEUFE`, jede Methode): `/api/emails/import`,
-  `/api/emails/scan-spam|scan-inquiries|scan-assignments|scan-steuerberater`,
+  `/api/emails/scan-inquiries|scan-assignments|scan-steuerberater`,
   `/api/emails/backfill-parents`, `/api/emails/spam-model/bootstrap`,
   `/api/lieferant-dokumente/process-assigned-emails`,
   `/api/lieferant-dokumente/process-email/*`,
@@ -1059,11 +1059,6 @@ Gemeinsames Postfach. Jeder sieht nur Mails aus Postfächern, die für ihn freig
 | `GET` | `/absender-postfaecher` | Auswahl „Senden von“ (eigenes Postfach zuerst) |
 | `GET` | `/{emailId}/attachments/{attachmentId}` | Anhang herunterladen |
 | `POST` | `/import` | Postfach sofort abrufen *(nur Admin)* |
-| `POST` | `/{emailId}/block-sender` | Absender sperren |
-| `POST` | `/{emailId}/mark-spam` | Als Spam markieren |
-| `POST` | `/{emailId}/mark-not-spam` | Kein Spam |
-| `POST` | `/{emailId}/mark-not-newsletter` | Newsletter zurück in den Posteingang |
-| `POST` | `/{emailId}/confirm-newsletter` | Newsletter bestätigen |
 | `POST` | `/spam-model/bootstrap` | Spam-Modell aus einer CSV-Datei anlernen *(nur Admin)* |
 | `GET` | `/spam-model/stats` | Stand des Spam-Lernmodells |
 | `GET` | `/unassigned` | Nicht zugeordnete Mails |
@@ -1089,18 +1084,32 @@ Gemeinsames Postfach. Jeder sieht nur Mails aus Postfächern, die für ihn freig
 | `POST` | `/{id}/assign/anfrage/{anfrageId}` | Mail einer Anfrage zuordnen |
 | `POST` | `/{id}/assign/lieferant/{lieferantId}` | Mail einem Lieferanten zuordnen |
 | `POST` | `/{id}/unassign` | Zuordnung aufheben |
-| `DELETE` | `/{id}/permanent` | Mail endgültig löschen (auch auf dem Mailserver), nur aus dem Papierkorb – sonst 409; schon gelöscht: 204 |
-| `POST` | `/bulk/move-to-folder` | Mehrere Mails verschieben (`inbox`, `trash`, `spam`, `newsletter`); `inbox` trainiert das Spam-Modell und setzt Spam/Newsletter zurück – für „Rückgängig“ nach dem Löschen gibt es `POST /papierkorb/zurueckholen` |
 | `POST` | `/mark-all-read` | Alle Mails eines Ordners als gelesen markieren (`folder`) |
 | `POST` | `/{id}/mark-read` | Als gelesen markieren |
 | `POST` | `/{id}/toggle-star` | Markierung an/aus |
 | `GET` | `/{emailId}/attachments/download-all` | Alle Anhänge als ZIP |
 | `GET` | `/stats` | Zähler je Ordner |
-| `POST` | `/scan-spam` | Spam-Prüfung für noch nicht geprüfte Mails *(nur Admin)* |
 | `POST` | `/scan-inquiries` | Anfrage-Erkennung für noch nicht geprüfte Mails *(nur Admin)* |
-| `POST` | `/scan-assignments` | Spam neu prüfen und nicht zugeordnete Mails automatisch zuordnen *(nur Admin)* |
+| `POST` | `/scan-assignments` | Nicht zugeordnete Posteingangs-Mails automatisch zuordnen (Spam bleibt außen vor, die Einordnung wird nicht neu geprüft): `{success, scanned, assigned, message}` *(nur Admin)* |
 | `GET` | `/contacts` | Kontakte für die Empfänger-Auswahl (`q`, ab 2 Zeichen): `ContactDto[]` (`id`, `name`, `email`, `type`, `context`), höchstens 30, je Adresse einmal. `type`: `MITARBEITER` (aktive Mitarbeiter mit E-Mail, Treffer in Vorname, Nachname oder E-Mail; `id` `MITARBEITER_<id>`, `context` leer; stehen vorn), `KUNDE`, `LIEFERANT`, `PROJEKT`, `ANFRAGE`, `STEUERBERATER` |
 | `GET` | `/{id}/possible-assignments` | Mögliche Zuordnungen einer Mail |
+
+Zuordnen von Hand (`assign/…`) und eine eigene Antwort schützen die Mail: Sie kommt in den Posteingang, die Automatik und „Absender sperren“ rühren sie nicht mehr an. „Endgültig löschen“ (`DELETE /{id}/permanent`) und `POST /scan-spam` gibt es nicht mehr; der Papierkorb ist die Endstation.
+
+### EmailEinordnungController
+
+**Basis-URL:** `/api/emails` (Pfade wie bisher, nur aus dem `UnifiedEmailController` herausgelöst)
+
+Knöpfe der Einordnung. Alles läuft über den Einordnungs-Kern (`service/einordnung/EinordnungService`); gelöscht wird nichts. Nur Mails, die der Benutzer im E-Mail-Center sieht – sonst 404 `{message: "E-Mail nicht gefunden."}`. Ungültige ID (keine Zahl, 0, negativ): 400.
+
+| Methode | Pfad | Antwort (Text) | Wirkung |
+|---|---|---|---|
+| `POST` | `/{emailId}/mark-spam` | „E-Mail als Spam markiert.“ | Spam, Urteil SPAM von Hand. Zugeordnete Mail (Projekt, Anfrage, Lieferant, Steuerberater): 400 „Diese E-Mail ist zugeordnet und kann nicht als Spam markiert werden.“ |
+| `POST` | `/{emailId}/mark-not-spam` | „E-Mail als kein Spam markiert.“ | Posteingang, Urteil KEIN_SPAM von Hand, hebt eine Sperre des Absenders auf |
+| `POST` | `/{emailId}/mark-not-newsletter` | „E-Mail in den Posteingang verschoben.“ | Posteingang, kein Urteil |
+| `POST` | `/{emailId}/confirm-newsletter` | „Newsletter bestätigt.“ | Newsletter, kein Urteil |
+| `POST` | `/{emailId}/block-sender` | „Absender gesperrt, N E-Mails nach Spam verschoben.“ | Sperrliste; sichtbare Mails des Absenders nach Spam, außer geschützte und zugeordnete (Projekt, Anfrage, Lieferant, Steuerberater). Nur eingehende Mails, gesendete bleiben. Löscht nichts. Ohne Absender: 400 „Diese E-Mail hat keinen Absender.“ Gesendete Mail oder eigene Adresse (Postfach-Adresse oder -Login, Versand-/Abruf-Zugang, Absender-Adresse der Einstellungen): 400 „Eigene Adressen können nicht gesperrt werden.“, nichts wird eingetragen |
+| `POST` | `/bulk/move-to-folder` | `{moved: n}` | Body `{ids, targetFolder}`; `inbox`: aus dem Papierkorb zurück, Spam wird „Kein Spam“, Newsletter „Kein Newsletter“; `spam`/`newsletter`: zurück und von Hand einordnen (zugeordnete Mails übergeht `spam` still, sie zählen nicht); `trash`: in den Papierkorb. Nicht sichtbare Mails zählen nicht. 400 bei fehlenden Feldern („Bitte E-Mails und Ziel-Ordner angeben.“), unbekanntem Ordner („Diesen Ordner gibt es nicht.“) oder mehr als 1000 IDs. Für „Rückgängig“ nach dem Löschen gibt es `POST /papierkorb/zurueckholen` |
 | `POST` | `/backfill-parents` | Antworten nachträglich mit ihrer Ursprungsmail verknüpfen *(nur Admin)* |
 | `POST` | `/admin/rebuild-threads` | Verläufe bereinigen (Standard Probelauf, `probelauf=false` speichert) *(nur Admin)* |
 | `POST` | `/scan-steuerberater` | Steuerberater-Mails nachträglich verarbeiten (Lohnabrechnungen, BWA) *(nur Admin)* |
@@ -1139,7 +1148,7 @@ Rechte: angemeldet; gezählt werden nur Mails, die der Benutzer öffnen darf (wi
 
 **Basis-URL:** `/api/emails/papierkorb`
 
-Löschen mit einem Klick und „Rückgängig“. Beides ändert nur den Papierkorb-Zeitstempel (`deletedAt`); Spam-, Newsletter-, Zuordnungs-, Stern- und Gelesen-Stand bleiben, das Spam-Modell lernt nichts, auf dem Mailserver passiert nichts. Endgültig löschen: `DELETE /api/emails/{id}/permanent` – nur für Mails im Papierkorb, sonst 409 „Nur E-Mails im Papierkorb lassen sich endgültig löschen.“
+Löschen mit einem Klick und „Rückgängig“. Beides ändert nur den Papierkorb-Zeitstempel (`deletedAt`); Spam-, Newsletter-, Zuordnungs-, Stern- und Gelesen-Stand bleiben, das Spam-Modell lernt nichts, auf dem Mailserver passiert nichts. Endgültig löschen gibt es nicht: Der Papierkorb ist die Endstation, nichts wird automatisch gelöscht.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|

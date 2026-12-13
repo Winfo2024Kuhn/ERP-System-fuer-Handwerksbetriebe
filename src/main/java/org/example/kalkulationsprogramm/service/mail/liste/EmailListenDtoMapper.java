@@ -46,7 +46,6 @@ public class EmailListenDtoMapper {
         dto.setStarred(email.isStarred());
         dto.setDirection(email.getDirection() != null ? email.getDirection().name() : null);
         dto.setZuordnungTyp(email.getZuordnungTyp() != null ? email.getZuordnungTyp().name() : null);
-        dto.setSpamScore(email.getSpamScore());
         zuordnungsInfo(email, dto);
         postfachSchilder(email, dto);
         dto.setFolder(EmailOrdner.von(email).schluessel());

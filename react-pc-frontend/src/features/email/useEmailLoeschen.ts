@@ -1,13 +1,8 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
-import { useConfirm } from '../../components/ui/confirm-dialog';
 import { useToast } from '../../components/ui/toast';
-import { leseFehlermeldung } from '../../lib/apiFehler';
 import { PAPIERKORB_URL, ZURUECKHOLEN_FEHLER, ZURUECKHOLEN_URL, sendeBloecke } from './emailPapierkorbApi';
 import { RUECKGAENGIG_MS } from '../../lib/rueckgaengig';
-import { loeschFehlerMeldung } from './emailCenterModel';
-import {
-    endgueltigFrage, endgueltigText, nichtMehrImPapierkorbText, papierkorbText, schonImPapierkorbText, zurueckText,
-} from './emailLoeschen';
+import { nichtMehrImPapierkorbText, papierkorbText, schonImPapierkorbText, zurueckText } from './emailLoeschen';
 
 export interface EmailLoeschenOptionen {
     /** Mails sofort aus Liste und Auswahl nehmen (vor der Antwort des Servers). */
@@ -24,12 +19,11 @@ export interface EmailLoeschenOptionen {
  * Außerhalb des Papierkorbs ohne Rückfrage: Die Mails wandern sofort in den Papierkorb
  * (`POST /api/emails/papierkorb`), die Meldung bietet „Rückgängig“ an und holt dieselben
  * Mails per `POST /api/emails/papierkorb/zurueckholen` in ihren Ursprungsordner zurück.
- * Im Papierkorb ist Löschen endgültig (auch auf dem Mailserver) und fragt deshalb nach;
- * „Wiederherstellen“ nutzt dort denselben Zurückholen-Endpunkt wie „Rückgängig“.
+ * Endgültig gelöscht wird nie: Im Papierkorb gibt es nur „Wiederherstellen“, das denselben
+ * Zurückholen-Endpunkt nutzt wie „Rückgängig“.
  */
 export function useEmailLoeschen(optionen: EmailLoeschenOptionen) {
     const toast = useToast();
-    const confirm = useConfirm();
     // „Rückgängig“ kann Sekunden später kommen: immer die aktuellen Rückrufe nutzen.
     const optionenRef = useRef(optionen);
     useLayoutEffect(() => { optionenRef.current = optionen; });
@@ -65,31 +59,6 @@ export function useEmailLoeschen(optionen: EmailLoeschenOptionen) {
         if (meldung) toast.error(meldung);
     }, [toast, zurueckholen]);
 
-    const endgueltig = useCallback(async (ids: number[], betreff?: string | null) => {
-        if (!await confirm(endgueltigFrage(ids.length, betreff))) return;
-        optionenRef.current.ausblenden(ids);
-        const fehlgeschlagen: number[] = [];
-        let serverMeldung: string | null = null;
-        for (const id of ids) {
-            try {
-                const res = await fetch(`/api/emails/${id}/permanent`, { method: 'DELETE' });
-                if (!res.ok) {
-                    fehlgeschlagen.push(id);
-                    serverMeldung ??= await leseFehlermeldung(res, '');
-                }
-            } catch {
-                fehlgeschlagen.push(id);
-            }
-        }
-        optionenRef.current.geaendert();
-        if (fehlgeschlagen.length > 0) {
-            optionenRef.current.neuLaden(fehlgeschlagen);
-            toast.error(loeschFehlerMeldung(fehlgeschlagen.length, ids.length, serverMeldung));
-        } else {
-            toast.success(endgueltigText(ids.length));
-        }
-    }, [confirm, toast]);
-
     /**
      * „Wiederherstellen“ im Papierkorb: holt die Mails in ihren Ursprungsordner zurück (Spam bleibt Spam).
      * Sie verschwinden sofort aus der Liste; was der Server nicht zurückholt, taucht wieder auf.
@@ -111,15 +80,10 @@ export function useEmailLoeschen(optionen: EmailLoeschenOptionen) {
         if (meldung) toast.error(meldung);
     }, [toast]);
 
-    /**
-     * In den Papierkorb mit Rückgängig – oder, für Mails, die schon im Papierkorb liegen, `endgueltig`
-     * mit Rückfrage. `betreff` nennt die Rückfrage, wenn es um eine Zeile geht.
-     */
-    const loeschen = useCallback(async (ids: number[], { endgueltig: istEndgueltig, betreff }: { endgueltig: boolean; betreff?: string | null }) => {
-        if (ids.length === 0) return;
-        if (istEndgueltig) await endgueltig(ids, betreff);
-        else await inPapierkorb(ids);
-    }, [endgueltig, inPapierkorb]);
+    /** In den Papierkorb mit „Rückgängig“; leere Auswahl tut nichts. */
+    const loeschen = useCallback(async (ids: number[]) => {
+        if (ids.length > 0) await inPapierkorb(ids);
+    }, [inPapierkorb]);
 
     return { loeschen, wiederherstellen };
 }

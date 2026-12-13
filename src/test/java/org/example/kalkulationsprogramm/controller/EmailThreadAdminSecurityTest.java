@@ -15,7 +15,6 @@ import org.example.kalkulationsprogramm.config.SecurityConfig;
 import org.example.kalkulationsprogramm.dto.Email.RebuildEmailThreadsResultDto;
 import org.example.kalkulationsprogramm.repository.AnfrageDokumentRepository;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
-import org.example.kalkulationsprogramm.repository.EmailBlacklistRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
@@ -26,11 +25,9 @@ import org.example.kalkulationsprogramm.service.DateiSpeicherService;
 import org.example.kalkulationsprogramm.service.EmailAutoAssignmentService;
 import org.example.kalkulationsprogramm.service.EmailImportService;
 import org.example.kalkulationsprogramm.service.EmailNachlaeufe;
-import org.example.kalkulationsprogramm.service.EmailServerLoeschung;
 import org.example.kalkulationsprogramm.service.EmailThreadService;
 import org.example.kalkulationsprogramm.service.InquiryDetectionService;
 import org.example.kalkulationsprogramm.service.SpamBayesService;
-import org.example.kalkulationsprogramm.service.SpamFilterService;
 import org.example.kalkulationsprogramm.service.SteuerberaterKontaktService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -47,7 +44,8 @@ import org.springframework.test.web.servlet.MockMvc;
  */
 @WebMvcTest(controllers = UnifiedEmailController.class)
 @Import({ SecurityConfig.class, EmailThreadAdminSecurityTest.EchteFilterBeans.class,
-        org.example.kalkulationsprogramm.service.mail.liste.EmailListenDtoMapper.class, org.example.kalkulationsprogramm.service.mail.liste.SteuerberaterOrdner.class })
+        org.example.kalkulationsprogramm.service.mail.liste.EmailListenDtoMapper.class, org.example.kalkulationsprogramm.service.mail.liste.SteuerberaterOrdner.class,
+        org.example.kalkulationsprogramm.service.mail.SichtbareEmails.class })
 @org.springframework.test.context.TestPropertySource(properties = "file.mail-attachment-dir=target/test-attachments")
 class EmailThreadAdminSecurityTest {
 
@@ -77,11 +75,9 @@ class EmailThreadAdminSecurityTest {
     @MockitoBean private EmailAutoAssignmentService emailAutoAssignmentService;
     @MockitoBean private EmailImportService emailImportService;
     @MockitoBean private EmailNachlaeufe emailNachlaeufe;
-    @MockitoBean private EmailServerLoeschung emailServerLoeschung;
+    @MockitoBean private org.example.kalkulationsprogramm.service.einordnung.EinordnungService einordnungService;
     @MockitoBean private org.example.kalkulationsprogramm.service.EmailAttachmentProcessingService emailAttachmentProcessingService;
-    @MockitoBean private SpamFilterService spamFilterService;
     @MockitoBean private InquiryDetectionService inquiryDetectionService;
-    @MockitoBean private EmailBlacklistRepository emailBlacklistRepository;
     @MockitoBean private ProjektDokumentRepository projektDokumentRepository;
     @MockitoBean private AnfrageDokumentRepository anfrageDokumentRepository;
     @MockitoBean private DateiSpeicherService dateiSpeicherService;

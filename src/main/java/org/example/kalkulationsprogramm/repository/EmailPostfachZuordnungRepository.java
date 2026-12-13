@@ -19,16 +19,17 @@ public interface EmailPostfachZuordnungRepository extends JpaRepository<EmailPos
     java.util.List<EmailPostfachZuordnung> findByEmailId(Long emailId);
 
     /**
-     * Spam, der in diesem Postfach auf dem Server noch im Ordner {@code ordner} (Posteingang)
-     * liegt und dort weg soll. Mails im ERP-Papierkorb und Mails mit Projekt, Anfrage oder
-     * Lieferant bleiben, wo sie sind.
+     * Spam (Kategorie SPAM), der in diesem Postfach auf dem Server noch im Ordner {@code ordner}
+     * (Posteingang) liegt und dort weg soll. Mails im ERP-Papierkorb, geschützte Mails (Quelle SCHUTZ)
+     * und Mails mit Projekt, Anfrage, Lieferant oder Steuerberater bleiben, wo sie sind.
      */
     @Query("SELECT new org.example.kalkulationsprogramm.dto.Email.ServerSpamKandidat("
             + "z.id, z.imapOrdner, z.imapUid, e.messageId, e.fromAddress, e.subject) "
             + "FROM EmailPostfachZuordnung z JOIN z.email e "
             + "WHERE z.postfach.id = :postfachId AND z.imapOrdner = :ordner AND z.serverSpamStatus IS NULL "
-            + "AND e.isSpam = true AND e.deletedAt IS NULL AND e.direction = :richtung "
-            + "AND e.projekt IS NULL AND e.anfrage IS NULL AND e.lieferant IS NULL "
+            + "AND e.einordnung.kategorie = 'SPAM' AND e.deletedAt IS NULL AND e.direction = :richtung "
+            + "AND (e.einordnung.quelle IS NULL OR e.einordnung.quelle <> 'SCHUTZ') "
+            + "AND e.projekt IS NULL AND e.anfrage IS NULL AND e.lieferant IS NULL AND e.steuerberater IS NULL "
             + "ORDER BY z.id ASC")
     java.util.List<ServerSpamKandidat> findSpamZumVerschieben(@Param("postfachId") Long postfachId,
             @Param("ordner") String ordner, @Param("richtung") EmailDirection richtung, Limit limit);
@@ -38,7 +39,7 @@ public interface EmailPostfachZuordnungRepository extends JpaRepository<EmailPos
             + "z.id, z.imapOrdner, z.imapUid, e.messageId, e.fromAddress, e.subject) "
             + "FROM EmailPostfachZuordnung z JOIN z.email e "
             + "WHERE z.postfach.id = :postfachId AND z.serverSpamStatus = :status "
-            + "AND e.isSpam = false AND e.deletedAt IS NULL "
+            + "AND (e.einordnung.kategorie IS NULL OR e.einordnung.kategorie <> 'SPAM') AND e.deletedAt IS NULL "
             + "ORDER BY z.id ASC")
     java.util.List<ServerSpamKandidat> findZurueckZuHolen(@Param("postfachId") Long postfachId,
             @Param("status") ServerSpamStatus status, Limit limit);

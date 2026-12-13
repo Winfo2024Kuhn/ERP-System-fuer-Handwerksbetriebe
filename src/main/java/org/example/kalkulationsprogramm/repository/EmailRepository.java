@@ -10,42 +10,15 @@ import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.domain.EmailProcessingStatus;
 import org.example.kalkulationsprogramm.domain.EmailZuordnungTyp;
 import org.example.kalkulationsprogramm.domain.Projekt;
-import jakarta.persistence.LockModeType;
-import jakarta.persistence.QueryHint;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public interface EmailRepository extends JpaRepository<Email, Long> {
-
-  /**
-   * Löst alle Replies eines Parents per Bulk-UPDATE (umgeht die Lazy-Collection
-   * und vermeidet ObjectDeletedException, wenn Parent + Child in derselben
-   * Transaktion gelöscht werden – der Persistence-Context kennt dann sonst
-   * Replies bereits als "deleted" und das Setzen von parentEmail = null würde
-   * sie via merge wiederbeleben).
-   */
-  @Modifying
-  @Query("UPDATE Email e SET e.parentEmail = null WHERE e.parentEmail.id = :parentId")
-  int detachRepliesFromParent(@Param("parentId") Long parentId);
-
-  /**
-   * Lädt eine Email mit pessimistischem Schreib-Lock. Schützt vor parallelen
-   * Doppel-DELETEs (z.B. Doppelklick im Frontend), die sonst eine
-   * StaleStateException beim Commit der zweiten Transaktion auslösen.
-   * 3s-Timeout, damit ein hängender Konkurrent die UI nicht 50s blockiert.
-   */
-  @Lock(LockModeType.PESSIMISTIC_WRITE)
-  @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
-  @Query("SELECT e FROM Email e WHERE e.id = :id")
-  Optional<Email> findByIdForUpdate(@Param("id") Long id);
 
   List<Email> findByDeletedAtIsNotNullOrderByDeletedAtDesc();
 
@@ -136,13 +109,14 @@ public interface EmailRepository extends JpaRepository<Email, Long> {
   /**
    * Findet unzugeordnete Emails von einer bestimmten Domain.
    * Prüft sowohl senderDomain als auch extrahiert Domain aus fromAddress als
-   * Fallback.
+   * Fallback. Spam bleibt außen vor (sonst würde er zur Lieferantenpost samt Anhängen).
    */
   @NativeQuery("""
       SELECT * FROM email e
       WHERE e.zuordnung_typ = 'KEINE'
         AND e.direction = 'IN'
         AND e.deleted_at IS NULL
+        AND e.einordnung_kategorie IS DISTINCT FROM 'SPAM'
         AND (
           LOWER(e.sender_domain) = LOWER(:domain)
           OR (e.sender_domain IS NULL AND LOWER(e.from_address) LIKE LOWER(CONCAT('%@', :domain)))
@@ -151,11 +125,13 @@ public interface EmailRepository extends JpaRepository<Email, Long> {
       """)
   List<Email> findUnassignedByDomain(@Param("domain") String domain);
 
+  /** Unzugeordnete Mails von oder an diese Adresse (Backfill bei neuem Kontakt), ohne Spam. */
   @Query("""
       SELECT e FROM Email e
       WHERE (LOWER(e.fromAddress) LIKE LOWER(CONCAT('%', :address, '%'))
           OR LOWER(e.recipient) LIKE LOWER(CONCAT('%', :address, '%')))
         AND e.zuordnungTyp = 'KEINE'
+        AND (e.einordnung.kategorie IS NULL OR e.einordnung.kategorie <> 'SPAM')
       ORDER BY e.sentAt DESC
       """)
   List<Email> findUnassignedByAddress(@Param("address") String address);
@@ -172,7 +148,7 @@ public interface EmailRepository extends JpaRepository<Email, Long> {
   @NativeQuery("""
       SELECT * FROM email e
       WHERE e.is_potential_inquiry = true
-        AND e.is_spam = false
+        AND e.einordnung_kategorie IS DISTINCT FROM 'SPAM'
         AND e.deleted_at IS NULL
         AND e.direction = 'IN'
         AND e.zuordnung_typ = 'KEINE'
@@ -218,7 +194,7 @@ public interface EmailRepository extends JpaRepository<Email, Long> {
    * Unzugeordnete eingehende Mails, deren Absender EXAKT diese Adresse ist – als reine
    * Adresse oder mit Anzeigename ({@code "Max Mustermann <max@gmx.de>"}). Nie über die
    * Domain. Für den Lieferanten-Backfill bei Freemail-Adressen (gmail.com, gmx.de, …):
-   * Dort sagt die Domain nichts über den Absender aus, siehe {@code FreemailDomains}.
+   * Dort sagt die Domain nichts über den Absender aus, siehe {@code FreemailDomains}. Ohne Spam.
    */
   default List<Email> findUnassignedEingangVonAdresse(String address) {
     String adresse = normalisiereAdresse(address);
@@ -230,6 +206,7 @@ public interface EmailRepository extends JpaRepository<Email, Long> {
       WHERE e.zuordnungTyp = 'KEINE'
         AND e.direction = 'IN'
         AND e.deletedAt IS NULL
+        AND (e.einordnung.kategorie IS NULL OR e.einordnung.kategorie <> 'SPAM')
         AND (LOWER(TRIM(e.fromAddress)) = :adresse
           OR LOWER(TRIM(e.fromAddress)) LIKE :mitAnzeigename ESCAPE '!')
       ORDER BY e.sentAt DESC NULLS LAST
@@ -309,77 +286,43 @@ public interface EmailRepository extends JpaRepository<Email, Long> {
   long countByDirectionAndZuordnungTypIsNull(EmailDirection direction);
 
   // ═══════════════════════════════════════════════════════════════
-  // SPAM
-  // ═══════════════════════════════════════════════════════════════
-
-  /**
-   * Findet alle Spam-Emails.
-   */
-  @Query("SELECT e FROM Email e WHERE e.isSpam = true AND e.deletedAt IS NULL ORDER BY e.sentAt DESC")
-  List<Email> findSpam();
-
-  /**
-   * Zählt alle Spam-Emails.
-   */
-  /**
-   * Zählt alle Spam-Emails.
-   */
-  @Query("SELECT COUNT(e) FROM Email e WHERE e.isSpam = true AND e.deletedAt IS NULL")
-  long countSpam();
-
-  // ═══════════════════════════════════════════════════════════════
-  // NEWSLETTER
-  // ═══════════════════════════════════════════════════════════════
-
-  /**
-   * Findet alle Newsletter.
-   */
-  @Query("SELECT e FROM Email e WHERE e.isNewsletter = true AND e.isSpam = false AND e.deletedAt IS NULL ORDER BY e.sentAt DESC")
-  List<Email> findNewsletter();
-
-  /**
-   * Zählt alle Newsletter.
-   */
-  @Query("SELECT COUNT(e) FROM Email e WHERE e.isNewsletter = true AND e.isSpam = false AND e.deletedAt IS NULL")
-  long countNewsletter();
-
-  // ═══════════════════════════════════════════════════════════════
   // ORDNER SPAM / NEWSLETTER (E-Mail-Center und Glocke)
   // Zugeordnete Mails (Projekt, Anfrage, Lieferant) gehören in deren Ordner, nie in Spam
   // oder Newsletter – Liste und Zähler müssen dieselben Mails meinen, sonst steht eine Zahl
-  // am Ordner, zu der es keine Mail gibt. Die Bereinigung nutzt weiter findSpam/findNewsletter.
+  // am Ordner, zu der es keine Mail gibt.
   // ═══════════════════════════════════════════════════════════════
 
-  @Query("SELECT e FROM Email e WHERE e.isSpam = true AND e.deletedAt IS NULL "
+  @Query("SELECT e FROM Email e WHERE e.einordnung.kategorie = 'SPAM' AND e.deletedAt IS NULL "
       + "AND e.zuordnungTyp = 'KEINE' AND e.projekt IS NULL AND e.anfrage IS NULL AND e.lieferant IS NULL "
       + "ORDER BY e.sentAt DESC NULLS LAST")
   List<Email> findSpamOrdner();
 
-  @Query("SELECT e FROM Email e WHERE e.isNewsletter = true AND e.isSpam = false AND e.deletedAt IS NULL "
+  @Query("SELECT e FROM Email e WHERE e.einordnung.kategorie = 'NEWSLETTER' AND e.deletedAt IS NULL "
       + "AND e.zuordnungTyp = 'KEINE' AND e.projekt IS NULL AND e.anfrage IS NULL AND e.lieferant IS NULL "
       + "ORDER BY e.sentAt DESC NULLS LAST")
   List<Email> findNewsletterOrdner();
 
   /**
-   * Findet alle Emails die noch nicht auf Spam geprüft wurden.
-   * Nur nicht-zugeordnete (auch nicht dem Steuerberater), nicht-gelöschte eingehende
-   * Emails ohne Handentscheidung, die nicht schon als Spam oder Newsletter markiert sind.
+   * Noch nicht eingeordnete Mails (Bewertung beim Import gescheitert oder Ausgangsmail aus dem ERP)
+   * für den Nachlauf der Einordnung: IDs aufsteigend nach {@code nachId}.
    */
-  @Query("""
-      SELECT e FROM Email e
-      WHERE e.spamScore IS NULL
-        AND e.deletedAt IS NULL
-        AND e.direction = org.example.kalkulationsprogramm.domain.EmailDirection.IN
-        AND e.projekt IS NULL
-        AND e.anfrage IS NULL
-        AND e.lieferant IS NULL
-        AND e.steuerberater IS NULL
-        AND e.userSpamVerdict IS NULL
-        AND e.isSpam = false
-        AND e.isNewsletter = false
-      ORDER BY e.sentAt DESC
-      """)
-  List<Email> findUnanalyzedForSpam();
+  @Query("SELECT e.id FROM Email e WHERE e.einordnung.kategorie IS NULL AND e.id > :nachId ORDER BY e.id ASC")
+  List<Long> findIdsOhneEinordnung(@Param("nachId") long nachId, Pageable seite);
+
+  /**
+   * Posteingangs-Mails, die vor {@code cutoff} kamen, unauffällig im Posteingang liegen und noch
+   * kein Urteil haben: Kandidaten für das stille Urteil „kein Spam“ (2 Monate im Posteingang).
+   * IDs aufsteigend nach {@code nachId}.
+   */
+  @Query("SELECT e.id FROM Email e "
+      + "WHERE e.direction = 'IN' AND e.zuordnungTyp = 'KEINE' AND e.deletedAt IS NULL "
+      + "AND e.einordnung.kategorie = 'POSTEINGANG' AND e.einordnung.verdacht IS NULL "
+      + "AND e.sentAt < :cutoff AND e.id > :nachId "
+      + "AND e.projekt IS NULL AND e.anfrage IS NULL AND e.lieferant IS NULL "
+      + "AND NOT EXISTS (SELECT 1 FROM SpamUrteil u WHERE u.email = e) "
+      + "ORDER BY e.id ASC")
+  List<Long> findIdsPosteingangOhneUrteilVor(@Param("cutoff") LocalDateTime cutoff, @Param("nachId") long nachId,
+      Pageable seite);
 
   // ═══════════════════════════════════════════════════════════════
   // FILTERED FOLDER QUERIES (Inbox without assignments etc.)
@@ -396,32 +339,13 @@ public interface EmailRepository extends JpaRepository<Email, Long> {
       "WHERE e.direction = 'IN' " +
       "AND e.zuordnungTyp = 'KEINE' " +
       "AND e.deletedAt IS NULL " +
-      "AND e.isSpam = false " +
-      "AND e.isNewsletter = false " +
+      "AND (e.einordnung.kategorie IS NULL OR e.einordnung.kategorie = 'POSTEINGANG') " +
       "AND e.isPotentialInquiry = false " +
       "AND e.projekt IS NULL " +
       "AND e.anfrage IS NULL " +
       "AND e.lieferant IS NULL " +
       "ORDER BY e.sentAt DESC")
   List<Email> findInboxFiltered();
-
-  /**
-   * Findet Posteingang-Emails die älter als der angegebene Zeitpunkt sind und noch
-   * kein explizites Spam/Ham-Urteil haben.
-   * Wird täglich für implizites Ham-Training verwendet (2 Monate im Posteingang = Vertrauen).
-   */
-  @Query("SELECT e FROM Email e " +
-      "WHERE e.direction = 'IN' " +
-      "AND e.zuordnungTyp = 'KEINE' " +
-      "AND e.deletedAt IS NULL " +
-      "AND e.isSpam = false " +
-      "AND e.isNewsletter = false " +
-      "AND e.userSpamVerdict IS NULL " +
-      "AND e.sentAt < :cutoff " +
-      "AND e.projekt IS NULL " +
-      "AND e.anfrage IS NULL " +
-      "AND e.lieferant IS NULL")
-  List<Email> findLongLivedInboxEmailsWithoutVerdict(@Param("cutoff") LocalDateTime cutoff);
 
   // ═══════════════════════════════════════════════════════════════
   // NEW FOLDERS: PROJECT, OFFER, SUPPLIER
@@ -442,9 +366,10 @@ public interface EmailRepository extends JpaRepository<Email, Long> {
   /**
    * Grobe Vorauswahl fuer den Steuerberater-Ordner. Die exakte Domain-Pruefung
    * erfolgt im Controller, damit z.B. {@code kanzlei.de.example.org} nicht als
-   * Treffer fuer {@code kanzlei.de} gilt.
+   * Treffer fuer {@code kanzlei.de} gilt. Spam gehört nicht dazu.
    */
-  @Query("SELECT e FROM Email e WHERE e.deletedAt IS NULL AND (" +
+  @Query("SELECT e FROM Email e WHERE e.deletedAt IS NULL "
+      + "AND (e.einordnung.kategorie IS NULL OR e.einordnung.kategorie <> 'SPAM') AND (" +
       "LOWER(COALESCE(e.fromAddress, '')) LIKE LOWER(CONCAT('%', :domainFragment, '%')) OR " +
       "LOWER(COALESCE(e.recipient, '')) LIKE LOWER(CONCAT('%', :domainFragment, '%')) OR " +
       "LOWER(COALESCE(e.cc, '')) LIKE LOWER(CONCAT('%', :domainFragment, '%'))) " +

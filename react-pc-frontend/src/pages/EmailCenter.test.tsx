@@ -627,6 +627,63 @@ describe('EmailCenter', () => {
             expect(screen.getByText('Angebot für Treppe')).toBeInTheDocument();
             expect(screen.queryByText('Rechnung 2024-001')).not.toBeInTheDocument();
         });
+
+        it('markiert per Sammelleiste nur nicht zugeordnete Mails als Spam und meldet es ohne „Modell lernt“', async () => {
+            const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
+            const zugeordnet = { ...mockEmails[1], zuordnungTyp: 'PROJEKT', projektId: 41, projektName: 'Garagentor Mustermann' };
+            const mock = mockFetchResponses({
+                '/api/emails/inbox': [mockEmails[0], zugeordnet],
+                '/api/emails/1': mockEmails[0], '/api/emails/2': zugeordnet,
+            });
+            vi.stubGlobal('fetch', mock);
+            renderEmailCenter();
+            await user.click(await screen.findByText('Angebot für Treppe'));
+            await user.keyboard('{Control>}');
+            await user.click(screen.getByText('Rechnung 2024-001'));
+            await user.keyboard('{/Control}');
+            await user.click(await screen.findByRole('button', { name: 'Als Spam markieren (1)' }));
+
+            expect(await screen.findByText('Als Spam markiert.')).toBeInTheDocument();
+            expect(mock).toHaveBeenCalledWith('/api/emails/1/mark-spam', { method: 'POST' });
+            expect(mock).not.toHaveBeenCalledWith('/api/emails/2/mark-spam', expect.anything());
+        });
+
+        it('zeigt keinen Spam-Knopf in der Sammelleiste, wenn alle markierten Mails zugeordnet sind', async () => {
+            const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
+            const projekt = { zuordnungTyp: 'PROJEKT', projektId: 41, projektName: 'Garagentor Mustermann' };
+            vi.stubGlobal('fetch', mockFetchResponses({
+                '/api/emails/inbox': [{ ...mockEmails[0], ...projekt }, { ...mockEmails[1], ...projekt }],
+            }));
+            renderEmailCenter();
+            await user.click(await screen.findByText('Angebot für Treppe'));
+            await user.keyboard('{Control>}');
+            await user.click(screen.getByText('Rechnung 2024-001'));
+            await user.keyboard('{/Control}');
+            await screen.findByRole('button', { name: 'Absender sperren (2)' });
+            expect(screen.queryByRole('button', { name: /Als Spam markieren/ })).not.toBeInTheDocument();
+        });
+
+        it('sperrt den Absender ohne Löschen: Rückfrage nennt den Spam-Ordner, danach lädt die Liste neu', async () => {
+            const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
+            const mock = mockFetchResponses({ '/api/emails/1': mockEmails[0] });
+            vi.stubGlobal('fetch', mock);
+            renderEmailCenter();
+            await user.click(await screen.findByText('Angebot für Treppe'));
+            const kopf = await screen.findByTestId('email-detail-header');
+            await within(kopf).findByRole('heading', { name: 'Angebot für Treppe' });
+            await user.click(within(kopf).getByRole('button', { name: 'Weitere E-Mail-Aktionen' }));
+            await user.click(await screen.findByRole('menuitem', { name: 'Absender sperren' }));
+
+            const dialog = await screen.findByRole('dialog', { name: 'Absender sperren?' });
+            expect(dialog).toHaveTextContent('Alle E-Mails von „max@example.com“ landen ab jetzt im Spam-Ordner, auch die bereits vorhandenen. Es wird nichts gelöscht.');
+            const listenAbrufe = () => mock.mock.calls.filter(([url]) => String(url).startsWith('/api/emails/inbox')).length;
+            const vorher = listenAbrufe();
+            await user.click(within(dialog).getByRole('button', { name: 'Absender sperren' }));
+
+            expect(await screen.findByText('Absender gesperrt. Seine E-Mails liegen jetzt im Spam-Ordner.')).toBeInTheDocument();
+            expect(mock).toHaveBeenCalledWith('/api/emails/1/block-sender', { method: 'POST' });
+            await waitFor(() => expect(listenAbrufe()).toBeGreaterThan(vorher));
+        });
     });
 
     describe('Auto-Polling', () => {
@@ -1037,32 +1094,34 @@ describe('EmailCenter', () => {
             expect(await screen.findByText('Angebot für Treppe')).toBeInTheDocument();
         });
 
-        it('fragt im Papierkorb nach und meldet „n von m“, wenn nur ein Teil endgültig gelöscht werden konnte', async () => {
+        it('bietet im Papierkorb kein Löschen an: kein Knopf, keine Entf-Taste, kein endgültiges Löschen', async () => {
             const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
-            const anfrage = {
-                id: 16, type: 'EMAIL', direction: 'IN' as const, subject: 'Anfrage Terrasse',
-                fromAddress: 'max@example.com', body: 'Ich hätte gerne ein Angebot.',
-                sentAt: '2026-09-16T09:00:00', isRead: true, zuordnungTyp: 'KEINE', attachments: [], threadRootId: 16,
-            };
-            const nachfrage = { ...anfrage, id: 17, subject: 'Re: Anfrage Terrasse', parentEmailId: 16, sentAt: '2026-09-17T09:00:00' };
-            const mock = mitLoeschFehlern(mockFetchResponses({
-                '/api/emails/trash': [nachfrage, anfrage],
-                '/api/emails/16': anfrage, '/api/emails/17': nachfrage,
-                '/api/emails/17/thread': { rootEmailId: 16, focusedEmailId: 17, emails: [anfrage, nachfrage] },
-            }), {
-                '/api/emails/17/permanent': () => new Response('', { status: 500 }),
+            const mock = mockFetchResponses({
+                '/api/emails/trash': [mockEmails[0], mockEmails[1]],
+                '/api/emails/1': mockEmails[0], '/api/emails/2': mockEmails[1],
             });
+            vi.stubGlobal('fetch', mock);
             renderEmailCenter('trash');
-            await user.click(await screen.findByText('Re: Anfrage Terrasse'));
-            await user.click(within(await screen.findByTestId('email-detail-header')).getByRole('button', { name: 'Endgültig löschen (Entf)' }));
+            await user.click(await screen.findByText('Angebot für Treppe'));
+            const kopf = await screen.findByTestId('email-detail-header');
+            await within(kopf).findByRole('heading', { name: 'Angebot für Treppe' });
+            expect(within(kopf).getByRole('button', { name: 'Wiederherstellen' })).toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /Endgültig|In den Papierkorb/ })).not.toBeInTheDocument();
 
-            const dialog = await screen.findByRole('dialog', { name: 'Endgültig löschen?' });
-            expect(dialog).toHaveTextContent('Der Verlauf „Re: Anfrage Terrasse“ mit 2 E-Mails wird endgültig gelöscht');
-            await user.click(within(dialog).getByRole('button', { name: 'Endgültig löschen' }));
+            (document.activeElement as HTMLElement).blur();
+            await user.keyboard('{Delete}');
 
-            expect(await screen.findByText('1 von 2 E-Mails konnten nicht gelöscht werden.')).toBeInTheDocument();
-            expect(mock).toHaveBeenCalledWith('/api/emails/16/permanent', { method: 'DELETE' });
-            expect(await screen.findByText('Re: Anfrage Terrasse')).toBeInTheDocument();
+            // Zwei markiert: Die Sammelleiste bietet „Wiederherstellen“, aber kein Löschen.
+            await user.keyboard('{Control>}');
+            await user.click(screen.getByText('Rechnung 2024-001'));
+            await user.keyboard('{/Control}');
+            expect(await screen.findByRole('button', { name: 'Wiederherstellen (2)' })).toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /Endgültig löschen|In Papierkorb/ })).not.toBeInTheDocument();
+
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+            const aufrufe = mock.mock.calls.map(([url]) => String(url));
+            expect(aufrufe.some(url => url.includes('/permanent'))).toBe(false);
+            expect(aufrufe).not.toContain('/api/emails/papierkorb');
         });
 
         it('stellt im Papierkorb den ganzen Verlauf in seinen Ursprungsordner wieder her', async () => {
@@ -1081,8 +1140,7 @@ describe('EmailCenter', () => {
             vi.stubGlobal('fetch', mock);
             renderEmailCenter('trash');
             await user.click(await screen.findByText('Re: Anfrage Terrasse'));
-            await user.click(await screen.findByRole('button', { name: 'Weitere E-Mail-Aktionen' }));
-            await user.click(await screen.findByRole('menuitem', { name: 'Wiederherstellen' }));
+            await user.click(within(await screen.findByTestId('email-detail-header')).getByRole('button', { name: 'Wiederherstellen' }));
 
             expect(await screen.findByText('2 E-Mails sind wieder da.')).toBeInTheDocument();
             expect(mock).toHaveBeenCalledWith('/api/emails/papierkorb/zurueckholen', expect.objectContaining({ method: 'POST', body: JSON.stringify({ ids: [16, 17] }) }));
@@ -1156,6 +1214,58 @@ describe('EmailCenter', () => {
             await waehleImUntermenue(user, 'Posteingang');
             await waitFor(() => expect(mock).toHaveBeenCalledWith('/api/emails/bulk/move-to-folder',
                 expect.objectContaining({ body: JSON.stringify({ ids: [62], targetFolder: 'inbox' }) })));
+        });
+
+        it('zeigt beim Markieren als Spam die Ablehnung des Servers und holt die Mail zurück in die Liste', async () => {
+            const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
+            mitLoeschFehlern(mockFetchResponses({ '/api/emails/1': mockEmails[0] }), {
+                '/api/emails/1/mark-spam': () => new Response(
+                    JSON.stringify({ message: 'Diese E-Mail ist zugeordnet und kann nicht als Spam markiert werden.' }), { status: 400 }),
+            });
+            renderEmailCenter();
+            await user.click(await screen.findByText('Angebot für Treppe'));
+            const kopf = await screen.findByTestId('email-detail-header');
+            await within(kopf).findByRole('heading', { name: 'Angebot für Treppe' });
+            await user.click(within(kopf).getByRole('button', { name: 'Weitere E-Mail-Aktionen' }));
+            await user.click(await screen.findByRole('menuitem', { name: 'Als Spam markieren' }));
+
+            expect(await screen.findByText('Diese E-Mail ist zugeordnet und kann nicht als Spam markiert werden.')).toBeInTheDocument();
+            expect(screen.queryByText(/als Spam markiert\./)).not.toBeInTheDocument();
+            expect(await screen.findByText('Angebot für Treppe')).toBeInTheDocument();
+        });
+
+        it('meldet „n von m“, wenn beim Markieren als Spam ein Teil scheitert', async () => {
+            const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
+            mitLoeschFehlern(mockFetchResponses({ '/api/emails/1': mockEmails[0], '/api/emails/2': mockEmails[1] }), {
+                '/api/emails/2/mark-spam': () => new Response('', { status: 500 }),
+            });
+            renderEmailCenter();
+            await user.click(await screen.findByText('Angebot für Treppe'));
+            await user.keyboard('{Control>}');
+            await user.click(screen.getByText('Rechnung 2024-001'));
+            await user.keyboard('{/Control}');
+            await user.click(await screen.findByRole('button', { name: 'Als Spam markieren (2)' }));
+
+            expect(await screen.findByText('Als Spam markiert.')).toBeInTheDocument();
+            expect(screen.getByText('1 von 2 E-Mails konnten nicht als Spam markiert werden.')).toBeInTheDocument();
+            expect(await screen.findByText('Rechnung 2024-001')).toBeInTheDocument();
+        });
+
+        it('zeigt beim Verschieben den Grund vom Server und holt die Mail zurück in die Liste', async () => {
+            const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
+            mitLoeschFehlern(mockFetchResponses({ '/api/emails/1': mockEmails[0] }), {
+                '/api/emails/bulk/move-to-folder': () => new Response(
+                    JSON.stringify({ message: 'Bitte höchstens 1000 E-Mails auf einmal verschieben.' }), { status: 400 }),
+            });
+            renderEmailCenter();
+            await user.click(await screen.findByText('Angebot für Treppe'));
+            const kopf = await screen.findByTestId('email-detail-header');
+            await within(kopf).findByRole('heading', { name: 'Angebot für Treppe' });
+            await user.click(within(kopf).getByRole('button', { name: 'Weitere E-Mail-Aktionen' }));
+            await waehleImUntermenue(user, 'Spam');
+
+            expect(await screen.findByText('Bitte höchstens 1000 E-Mails auf einmal verschieben.')).toBeInTheDocument();
+            expect(await screen.findByText('Angebot für Treppe')).toBeInTheDocument();
         });
 
         it('legt per „Verschieben nach → Papierkorb“ mit „Rückgängig“ in den Papierkorb', async () => {
@@ -1278,21 +1388,24 @@ describe('EmailCenter – Zuordnen, Entwürfe und Ordner-Hinweise', () => {
         expect(await screen.findByText(/Du siehst nur deine eigenen Entwürfe/)).toBeInTheDocument();
     });
 
-    it.each(['trash', 'spam', 'newsletter'])('zeigt im Ordner %s den 30-Tage-Hinweis', async (ordner) => {
+    it.each([
+        ['trash', 'Papierkorb', 'Gelöschte E-Mails bleiben hier liegen. Das Programm löscht keine E-Mail endgültig.'],
+        ['spam', 'Spam', 'Hier landet, was als Spam erkannt oder von dir so markiert wurde. Es wird nichts gelöscht.'],
+        ['newsletter', 'Newsletter', 'Hier landen Werbung und Rundschreiben. Es wird nichts gelöscht.'],
+    ])('sagt im Ordner %s, dass nichts gelöscht wird', async (ordner, titel, hinweis) => {
         vi.stubGlobal('fetch', mockFetchResponses());
         renderEmailCenter(ordner);
-        expect(await screen.findByText('E-Mails in diesem Ordner werden nach 30 Tagen automatisch endgültig gelöscht. '
-            + 'Mails, die einem Projekt, Lieferanten oder einer Anfrage zugeordnet sind, bleiben erhalten.')).toBeInTheDocument();
-        // Nur der Spam-Ordner erklärt zusätzlich das Verschieben auf dem Mail-Server.
-        expect(screen.queryAllByRole('button', { name: 'Mehr zu: Spam' })).toHaveLength(ordner === 'spam' ? 1 : 0);
+        expect(await screen.findByText(hinweis)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: `Mehr zu: ${titel}` })).toBeInTheDocument();
+        expect(screen.queryByText(/30 Tage/)).toBeNull();
     });
 
-    it('zeigt den 30-Tage-Hinweis nicht im Posteingang und erklärt „Nicht zugeordnet“', async () => {
+    it('zeigt im Posteingang keinen Ordner-Hinweis und erklärt „Nicht zugeordnet“', async () => {
         const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
         vi.stubGlobal('fetch', mockFetchResponses({ '/api/emails/unassigned': [] }));
         renderEmailCenter('inbox');
         await screen.findByText('Angebot für Treppe');
-        expect(screen.queryByText(/nach 30 Tagen automatisch/)).toBeNull();
+        expect(screen.queryByText(/Es wird nichts gelöscht/)).toBeNull();
 
         await user.click(screen.getByText('Nicht zugeordnet'));
         await user.click(await screen.findByRole('button', { name: 'Mehr zu: Nicht zugeordnet' }));

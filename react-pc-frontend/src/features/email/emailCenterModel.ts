@@ -45,7 +45,6 @@ export interface EmailItem {
     cc?: string;
     /** Reply-To-Kopfzeile: Antworten gehen dorthin statt an fromAddress. */
     replyToAddress?: string;
-    spamScore?: number;
     // Assignment IDs
     projektId?: number;
     anfrageId?: number;
@@ -340,17 +339,6 @@ export function formatListenDatum(iso?: string): string {
         return datum.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
     }
     return datum.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
-}
-
-/**
- * Fehlermeldung nach dem endgültigen Löschen: eine einzelne Mail mit Server-Begründung (wenn vorhanden),
- * mehrere als „n von m“, damit klar ist, dass ein Teil durchging.
- */
-export function loeschFehlerMeldung(fehlgeschlagen: number, gesamt: number, serverMeldung?: string | null): string {
-    const grund = serverMeldung?.trim() || '';
-    if (gesamt <= 1) return grund || 'Die E-Mail konnte nicht gelöscht werden.';
-    const zahl = `${fehlgeschlagen} von ${gesamt} E-Mails konnten nicht gelöscht werden.`;
-    return grund ? `${zahl} ${grund}` : zahl;
 }
 
 /**

@@ -164,10 +164,9 @@ class DatenbankKompatibilitaetEmailSucheTest {
     private void ordnerDatenAnlegen() {
         mail("Posteingang", e -> { });
         mail("Mögliche Anfrage", e -> e.setPotentialInquiry(true));
-        mail("Spam", e -> e.setSpam(true));
-        mail("Spam, aber Projekt", e -> { e.setSpam(true); e.setZuordnungTyp(EmailZuordnungTyp.PROJEKT); });
-        mail("Newsletter", e -> e.setNewsletter(true));
-        mail("Newsletter und Spam", e -> { e.setNewsletter(true); e.setSpam(true); });
+        mail("Spam", e -> org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe.spam(e, true));
+        mail("Spam, aber Projekt", e -> { org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe.spam(e, true); e.setZuordnungTyp(EmailZuordnungTyp.PROJEKT); });
+        mail("Newsletter", e -> org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe.newsletter(e, true));
         mail("Markiert", e -> e.setStarred(true));
         mail("Markiert im Papierkorb", e -> { e.setStarred(true); e.setDeletedAt(LocalDateTime.now()); });
         mail("Papierkorb", e -> e.setDeletedAt(LocalDateTime.now()));
@@ -351,9 +350,9 @@ class DatenbankKompatibilitaetEmailSucheTest {
     void trigrammIndexGreift() {
         zurueckgerollt(x -> {
             em.createNativeQuery("""
-                    INSERT INTO email (message_id, direction, zuordnung_typ, processing_status, is_newsletter,
-                        is_potential_inquiry, is_read, is_spam, is_starred, automatische_bestaetigung, sent_at, suchtext)
-                    SELECT '<last-' || :kennung || '-' || g || '@example.com>', 'IN', 'KEINE', 'DONE', FALSE, FALSE,
+                    INSERT INTO email (message_id, direction, zuordnung_typ, processing_status, einordnung_kategorie,
+                        is_potential_inquiry, is_read, is_starred, automatische_bestaetigung, sent_at, suchtext)
+                    SELECT '<last-' || :kennung || '-' || g || '@example.com>', 'IN', 'KEINE', 'DONE', 'POSTEINGANG',
                         FALSE, FALSE, FALSE, FALSE, TIMESTAMP '2026-01-01 00:00' + g * INTERVAL '1 minute',
                         'max mustermann <max@example.com> angebot nummer ' || g || ' treppe gelander verzinkt '
                             || (SELECT string_agg(md5(g::text || '-' || i::text), ' ') FROM generate_series(1, 40) i)

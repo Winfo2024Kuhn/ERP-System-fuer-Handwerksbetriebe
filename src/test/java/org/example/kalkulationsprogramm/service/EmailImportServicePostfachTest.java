@@ -209,13 +209,13 @@ class EmailImportServicePostfachTest {
 
         @Test
         void spamOderNewsletterImZweitenPostfach_keineAbwesenheitsnotiz() throws Exception {
-            zweitesPostfach(EmailDirection.IN, e -> e.setSpam(true));
+            zweitesPostfach(EmailDirection.IN, e -> org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe.spam(e, true));
             verify(outOfOfficeResponder, never()).handleIncomingEmail(any());
         }
 
         @Test
         void newsletterImZweitenPostfach_keineAbwesenheitsnotiz() throws Exception {
-            zweitesPostfach(EmailDirection.IN, e -> e.setNewsletter(true));
+            zweitesPostfach(EmailDirection.IN, e -> org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe.newsletter(e, true));
             verify(outOfOfficeResponder, never()).handleIncomingEmail(any());
         }
 

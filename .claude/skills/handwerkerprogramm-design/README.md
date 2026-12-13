@@ -72,7 +72,7 @@ Raw `.tsx` product source is deliberately **not** vendored here — it only runs
 
 **Language: German only.** The product is written in and for German SMB trades. All UI copy, error messages, empty states, and tooltips are in formal-but-warm German.
 
-**Address form: informal "du" ambient, but formal "Sie" in direct UI.** The README and marketing copy use "du" ("Gefällt dir das Projekt?"). The in-app UI uses neutral, instruction-style phrasing or "Sie" when addressing users — e.g. `"Bitte neuen QR-Code anfordern."`, `"Wird geladen..."`, `"Mitarbeiter ist deaktiviert."`
+**Address form: informal "du" everywhere (user decision 13.12.2026).** The README, marketing copy and the in-app UI use "du" ("Gefällt dir das Projekt?"). The in-app UI uses neutral, instruction-style phrasing or "du" when addressing users, never "Sie" — e.g. `"Bitte neuen QR-Code anfordern."`, `"Wird geladen..."`, `"Mitarbeiter ist deaktiviert."`
 
 **Tone: competent, direct, a bit craft-proud.** Sentences are short. No marketing fluff inside the app. Emoji show up heavily in the README ("🧠", "⏱️", "📱") as structural markers for marketing content, and **almost never in the product UI** — the product UI relies on Lucide icons instead.
 

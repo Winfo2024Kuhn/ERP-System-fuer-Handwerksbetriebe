@@ -89,6 +89,11 @@ public class EmailGelesenService {
         return fuerBenutzerNeu != null ? fuerBenutzerNeu : erstmalsGeoeffnet;
     }
 
+    /** Angemeldeter Benutzer, dessen „gelesen“-Stand gilt; leer = gemeinsames Feld der Mail. */
+    public Optional<Long> benutzerIdFuer(Authentication authentication) {
+        return benutzerId(authentication);
+    }
+
     private Optional<Long> benutzerId(Authentication authentication) {
         if (authentication == null || authentication instanceof AnonymousAuthenticationToken
                 || authentication.getName() == null || authentication.getName().isBlank()) {

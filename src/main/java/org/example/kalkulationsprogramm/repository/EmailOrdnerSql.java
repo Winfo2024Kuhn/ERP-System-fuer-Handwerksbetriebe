@@ -33,7 +33,7 @@ final class EmailOrdnerSql {
               AND e.anfrage_id IS NULL
               AND e.lieferant_id IS NULL
               AND e.deleted_at IS NULL
-              AND (e.is_spam IS NULL OR e.is_spam = FALSE)
+              AND e.einordnung_kategorie IS DISTINCT FROM 'SPAM'
               AND LOWER(COALESCE(e.subject, '')) NOT LIKE '%newsletter%'
               AND LOWER(COALESCE(e.body, '')) NOT LIKE '%newsletter%'
               AND (
@@ -72,15 +72,17 @@ final class EmailOrdnerSql {
 
     /** {@code findInboxFiltered} minus „Nicht zugeordnet“ (wie {@code GET /api/emails/inbox}). */
     private static final String POSTEINGANG = "e.direction = 'IN' AND " + OHNE_ZUORDNUNG
-            + " AND e.deleted_at IS NULL AND e.is_spam = FALSE AND e.is_newsletter = FALSE"
+            + " AND e.deleted_at IS NULL"
+            + " AND (e.einordnung_kategorie IS NULL OR e.einordnung_kategorie = 'POSTEINGANG')"
             + " AND e.is_potential_inquiry = FALSE AND NOT COALESCE((" + NICHT_ZUGEORDNET + "), FALSE)";
 
     /**
-     * Steuerberater-Ordner: eine Adresse in Absender, Empfänger oder CC aus genau einer der Domains
+     * Steuerberater-Ordner (ohne Spam): eine Adresse in Absender, Empfänger oder CC aus genau einer der Domains
      * (Regex {@code @(domain1|domain2)($|[^a-z0-9.-])} – „kanzlei.de“ trifft nicht
      * „kanzlei.de.example.org“), wie {@code SteuerberaterOrdner.emails()}.
      */
-    private static final String STEUERBERATER = "e.deleted_at IS NULL AND ("
+    private static final String STEUERBERATER = "e.deleted_at IS NULL"
+            + " AND e.einordnung_kategorie IS DISTINCT FROM 'SPAM' AND ("
             + "LOWER(COALESCE(e.from_address, '')) ~ CAST(:" + STEUERBERATER_MUSTER + " AS text) "
             + "OR LOWER(COALESCE(e.recipient, '')) ~ CAST(:" + STEUERBERATER_MUSTER + " AS text) "
             + "OR LOWER(COALESCE(e.cc, '')) ~ CAST(:" + STEUERBERATER_MUSTER + " AS text))";
@@ -95,8 +97,8 @@ final class EmailOrdnerSql {
             case INBOX -> POSTEINGANG;
             case SENT -> "e.direction = 'OUT' AND e.deleted_at IS NULL";
             case TRASH -> "e.deleted_at IS NOT NULL";
-            case SPAM -> "e.is_spam = TRUE AND e.deleted_at IS NULL AND " + OHNE_ZUORDNUNG;
-            case NEWSLETTER -> "e.is_newsletter = TRUE AND e.is_spam = FALSE AND e.deleted_at IS NULL AND "
+            case SPAM -> "e.einordnung_kategorie = 'SPAM' AND e.deleted_at IS NULL AND " + OHNE_ZUORDNUNG;
+            case NEWSLETTER -> "e.einordnung_kategorie = 'NEWSLETTER' AND e.deleted_at IS NULL AND "
                     + OHNE_ZUORDNUNG;
             case STARRED -> "e.is_starred = TRUE AND e.deleted_at IS NULL";
             case PROJECTS -> "e.zuordnung_typ = 'PROJEKT' AND e.direction = 'IN' AND e.deleted_at IS NULL";
@@ -104,7 +106,8 @@ final class EmailOrdnerSql {
             case SUPPLIERS -> "e.zuordnung_typ = 'LIEFERANT' AND e.direction = 'IN' AND e.deleted_at IS NULL";
             case TAX_ADVISORS -> STEUERBERATER;
             case UNASSIGNED -> "(" + NICHT_ZUGEORDNET + ")";
-            case INQUIRIES -> "e.is_potential_inquiry = TRUE AND e.is_spam = FALSE AND e.deleted_at IS NULL"
+            case INQUIRIES -> "e.is_potential_inquiry = TRUE AND e.einordnung_kategorie IS DISTINCT FROM 'SPAM'"
+                    + " AND e.deleted_at IS NULL"
                     + " AND e.direction = 'IN' AND " + OHNE_ZUORDNUNG;
         };
     }

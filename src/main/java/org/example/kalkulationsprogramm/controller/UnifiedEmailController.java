@@ -1,7 +1,6 @@
 package org.example.kalkulationsprogramm.controller;
 
 import java.nio.file.Path;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -12,7 +11,6 @@ import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.AnfrageDokument;
 import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailAttachment;
-import org.example.kalkulationsprogramm.domain.EmailBlacklistEntry;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.domain.EmailZuordnungTyp;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
@@ -24,7 +22,6 @@ import org.example.kalkulationsprogramm.dto.EmailThreadDto;
 import org.example.kalkulationsprogramm.dto.ProjektEmail.ProjektEmailDto;
 import org.example.kalkulationsprogramm.repository.AnfrageDokumentRepository;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
-import org.example.kalkulationsprogramm.repository.EmailBlacklistRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
@@ -35,12 +32,12 @@ import org.example.kalkulationsprogramm.service.DateiSpeicherService;
 import org.example.kalkulationsprogramm.service.EmailAutoAssignmentService;
 import org.example.kalkulationsprogramm.service.EmailImportService;
 import org.example.kalkulationsprogramm.service.EmailNachlaeufe;
-import org.example.kalkulationsprogramm.service.EmailServerLoeschung;
 import org.example.kalkulationsprogramm.service.EmailLieferantVerknuepfungService;
 import org.example.kalkulationsprogramm.service.EmailThreadService;
 import org.example.kalkulationsprogramm.service.InquiryDetectionService;
 import org.example.kalkulationsprogramm.service.SpamBayesService;
-import org.example.kalkulationsprogramm.service.SpamFilterService;
+import org.example.kalkulationsprogramm.service.einordnung.EinordnungService;
+import org.example.kalkulationsprogramm.service.einordnung.Schutzgrund;
 import org.example.kalkulationsprogramm.service.mail.SentMailArchiver;
 import org.example.kalkulationsprogramm.service.mail.liste.EmailListenDtoMapper;
 import org.springframework.http.HttpHeaders;
@@ -48,7 +45,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -84,16 +80,15 @@ public class UnifiedEmailController {
     private final EmailAutoAssignmentService emailAutoAssignmentService;
     private final EmailImportService emailImportService;
     private final EmailNachlaeufe emailNachlaeufe;
-    private final EmailServerLoeschung emailServerLoeschung;
     private final org.example.kalkulationsprogramm.service.EmailAttachmentProcessingService emailAttachmentProcessingService;
-    private final SpamFilterService spamFilterService;
     private final InquiryDetectionService inquiryDetectionService;
-    private final EmailBlacklistRepository emailBlacklistRepository;
     private final ProjektDokumentRepository projektDokumentRepository;
     private final AnfrageDokumentRepository anfrageDokumentRepository;
     private final DateiSpeicherService dateiSpeicherService;
     private final ContactService contactService;
     private final SpamBayesService spamBayesService;
+    private final EinordnungService einordnungService;
+    private final org.example.kalkulationsprogramm.service.mail.SichtbareEmails sichtbareEmails;
     private final EmailThreadService emailThreadService;
     private final EmailListenDtoMapper emailListenDtoMapper;
     private final org.example.kalkulationsprogramm.service.mail.liste.SteuerberaterOrdner steuerberaterOrdner;
@@ -184,8 +179,7 @@ public class UnifiedEmailController {
 
     /** Mail, die der Benutzer im E-Mail-Center sieht – nur solche darf er bearbeiten. Sonst leer (404). */
     private java.util.Optional<Email> findeSichtbar(Long id, org.springframework.security.core.Authentication authentication) {
-        var sicht = sichtbarkeit(authentication);
-        return emailRepository.findById(id).filter(sicht::siehtEmail);
+        return sichtbareEmails.findeSichtbar(id, authentication);
     }
 
     /** Mail, die der Benutzer öffnen darf: sichtbar oder einem Projekt/einer Anfrage/einem Lieferanten zugeordnet. */
@@ -413,199 +407,7 @@ public class UnifiedEmailController {
     @PostMapping("/import")
     public ResponseEntity<String> triggerImport() {
         int count = emailImportService.triggerImport();
-        return ResponseEntity.ok(count + " Emails processed (imported + reclassified)");
-    }
-
-    @PostMapping("/{emailId}/block-sender")
-    @Transactional
-    public ResponseEntity<String> blockSender(@PathVariable Long emailId, org.springframework.security.core.Authentication authentication) {
-        Email email = findeSichtbar(emailId, authentication)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Email not found"));
-
-        String sender = email.getFromAddress();
-        if (sender == null || sender.isBlank()) {
-            return ResponseEntity.badRequest().body("Email has no sender");
-        }
-
-        sender = sender.toLowerCase(java.util.Locale.ROOT);
-
-        // 1. Auf Blacklist setzen (zukünftige Mails werden bereits beim IMAP-Import
-        //    verworfen – siehe EmailImportService#importMessage).
-        //    Wichtig: ZUERST blacklisten + flush, BEVOR wir bestehende Mails laden.
-        //    Sonst kann der parallel laufende Import-Scheduler eine neue Mail
-        //    desselben Absenders einfügen, die wir hier nicht mehr abräumen.
-        if (!emailBlacklistRepository.existsByEmailAddress(sender)) {
-            emailBlacklistRepository.save(new EmailBlacklistEntry(sender));
-            emailBlacklistRepository.flush();
-        }
-
-        // 2. Bestehende Mails komplett löschen — NICHT als Spam markieren.
-        //    Spam-Markierung würde das Bayes-Modell verfälschen (User trainiert
-        //    sonst implizit auf Inhalte, die er gar nicht mehr sehen will). Auch
-        //    Frontend soll diese Mails nicht mehr zeigen, also Hard-Delete.
-        // Nur Mails, die der Benutzer sieht: Wer ein Postfach nicht sieht, löscht darin auch nichts.
-        List<Email> existingEmails = listenFilter(authentication)
-                .anwenden(emailRepository.findByFromAddressIgnoreCase(sender));
-        int deleted = 0;
-        for (Email e : existingEmails) {
-            try {
-                emailServerLoeschung.deleteEmailFromServer(e);
-            } catch (Exception ex) {
-                log.warn("[BlockSender] Server-Löschung für Email {} fehlgeschlagen: {}",
-                        e.getId(), ex.getMessage());
-            }
-            // Replies vom Parent lösen, sonst FK-Constraint
-            emailRepository.detachRepliesFromParent(e.getId());
-        }
-        emailRepository.flush();
-        if (!existingEmails.isEmpty()) {
-            emailRepository.deleteAll(existingEmails);
-            deleted = existingEmails.size();
-        }
-
-        log.info("[BlockSender] Absender {} gesperrt, {} bestehende Mails gelöscht", sender, deleted);
-        return ResponseEntity.ok("Sender blocked and " + deleted + " emails permanently deleted.");
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // SPAM ML-FEEDBACK (Supervised Learning)
-    // ═══════════════════════════════════════════════════════════════
-
-    /**
-     * Implizites Ham-Training: Wenn ein User eine Email zuordnet oder beantwortet,
-     * ist das ein starkes Signal, dass die Email kein Spam ist.
-     */
-    private void trainImplicitHam(Email email) {
-        if (email.getUserSpamVerdict() != null) return; // User hat schon explizit entschieden
-        if (spamBayesService.isModelReady()) {
-            spamBayesService.train(email, false);
-            email.setUserSpamVerdict("HAM_IMPLICIT");
-            log.debug("[SpamML] Implizites Ham-Training für Email {}, subject='{}'",
-                    email.getId(), email.getSubject());
-        }
-    }
-
-    @PostMapping("/{emailId}/mark-spam")
-    @Transactional
-    public ResponseEntity<String> markAsSpam(@PathVariable Long emailId, org.springframework.security.core.Authentication authentication) {
-        Email email = findeSichtbar(emailId, authentication)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Email not found"));
-
-        String previousVerdict = email.getUserSpamVerdict();
-        email.setUserSpamVerdict("SPAM");
-        email.setSpam(true);
-        email.setSpamScore(100);
-        emailRepository.save(email);
-
-        if ("SPAM".equals(previousVerdict)) {
-            // Bereits als Spam trainiert – kein doppeltes Training
-            log.debug("[SpamML] Email {} bereits als Spam trainiert, Training übersprungen", emailId);
-        } else {
-            // Vorheriges HAM-Training rückgängig machen (falls vorhanden)
-            if ("HAM".equals(previousVerdict) || "HAM_IMPLICIT".equals(previousVerdict)) {
-                spamBayesService.untrain(email, false);
-                log.debug("[SpamML] Vorheriges HAM-Training für Email {} rückgängig gemacht", emailId);
-            }
-            spamBayesService.train(email, true);
-        }
-
-        log.info("[SpamML] Email {} als Spam markiert (User-Feedback), subject='{}'",
-                emailId, email.getSubject());
-        return ResponseEntity.ok("Email als Spam markiert und Modell trainiert.");
-    }
-
-    @PostMapping("/{emailId}/mark-not-spam")
-    @Transactional
-    public ResponseEntity<String> markAsNotSpam(@PathVariable Long emailId, org.springframework.security.core.Authentication authentication) {
-        Email email = findeSichtbar(emailId, authentication)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Email not found"));
-
-        String previousVerdict = email.getUserSpamVerdict();
-        email.setUserSpamVerdict("HAM");
-        email.setSpam(false);
-        email.setNewsletter(false);
-        email.setSpamScore(0);
-        emailRepository.save(email);
-
-        if ("HAM".equals(previousVerdict) || "HAM_IMPLICIT".equals(previousVerdict)) {
-            // Bereits als Ham trainiert – kein doppeltes Training
-            log.debug("[SpamML] Email {} bereits als Ham trainiert, Training übersprungen", emailId);
-        } else {
-            // Vorheriges SPAM-Training rückgängig machen (falls vorhanden)
-            if ("SPAM".equals(previousVerdict)) {
-                spamBayesService.untrain(email, true);
-                log.debug("[SpamML] Vorheriges Spam-Training für Email {} rückgängig gemacht", emailId);
-            }
-            spamBayesService.train(email, false);
-        }
-
-        log.info("[SpamML] Email {} als Nicht-Spam markiert (User-Feedback), subject='{}'",
-                emailId, email.getSubject());
-        return ResponseEntity.ok("Email als kein Spam markiert und Modell trainiert.");
-    }
-
-    /**
-     * Newsletter-Email zurück in den Posteingang verschieben.
-     * Trainiert das Modell als Ham (der User will diese Email, sie ist kein Spam).
-     */
-    @PostMapping("/{emailId}/mark-not-newsletter")
-    @Transactional
-    public ResponseEntity<String> markAsNotNewsletter(@PathVariable Long emailId, org.springframework.security.core.Authentication authentication) {
-        Email email = findeSichtbar(emailId, authentication)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Email not found"));
-
-        String previousVerdict = email.getUserSpamVerdict();
-        email.setNewsletter(false);
-        email.setSpam(false);
-        email.setSpamScore(0);
-        email.setUserSpamVerdict("HAM");
-        emailRepository.save(email);
-
-        if (!"HAM".equals(previousVerdict) && !"HAM_IMPLICIT".equals(previousVerdict)) {
-            if ("SPAM".equals(previousVerdict)) {
-                spamBayesService.untrain(email, true);
-            }
-            spamBayesService.train(email, false);
-        }
-
-        log.info("[SpamML] Email {} als kein Newsletter markiert (zurück in Posteingang), subject='{}'",
-                emailId, email.getSubject());
-        return ResponseEntity.ok("Email aus Newsletter entfernt und Modell trainiert.");
-    }
-
-    /**
-     * Newsletter-Email als Newsletter bestätigen.
-     * Trainiert das Modell als Ham (Newsletter sind kein Spam – hilft dem Modell
-     * die Grenze zwischen Spam und gewollten Massenmails zu lernen).
-     */
-    @PostMapping("/{emailId}/confirm-newsletter")
-    @Transactional
-    public ResponseEntity<String> confirmNewsletter(@PathVariable Long emailId, org.springframework.security.core.Authentication authentication) {
-        Email email = findeSichtbar(emailId, authentication)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Email not found"));
-
-        String previousVerdict = email.getUserSpamVerdict();
-        email.setNewsletter(true);
-        email.setSpam(false);
-        email.setSpamScore(Math.min(email.getSpamScore() != null ? email.getSpamScore() : 0, 49));
-        email.setUserSpamVerdict("HAM");
-        emailRepository.save(email);
-
-        if (!"HAM".equals(previousVerdict) && !"HAM_IMPLICIT".equals(previousVerdict)) {
-            if ("SPAM".equals(previousVerdict)) {
-                spamBayesService.untrain(email, true);
-            }
-            spamBayesService.train(email, false);
-        }
-
-        log.info("[SpamML] Newsletter {} bestätigt (Ham-Training), subject='{}'",
-                emailId, email.getSubject());
-        return ResponseEntity.ok("Newsletter bestätigt und Modell trainiert.");
+        return ResponseEntity.ok(count + " Emails processed");
     }
 
     @PostMapping("/spam-model/bootstrap")
@@ -977,7 +779,7 @@ public class UnifiedEmailController {
             return ResponseEntity.notFound().build();
         }
         email.assignToProjekt(projekt);
-        trainImplicitHam(email);
+        einordnungService.schuetze(email, Schutzgrund.ZUORDNUNG_VON_HAND);
         emailRepository.save(email);
         return ResponseEntity.ok(toDto(email, absenderKontext(authentication)));
     }
@@ -994,7 +796,7 @@ public class UnifiedEmailController {
             return ResponseEntity.notFound().build();
         }
         email.assignToAnfrage(anfrage);
-        trainImplicitHam(email);
+        einordnungService.schuetze(email, Schutzgrund.ZUORDNUNG_VON_HAND);
         emailRepository.save(email);
         return ResponseEntity.ok(toDto(email, absenderKontext(authentication)));
     }
@@ -1011,7 +813,7 @@ public class UnifiedEmailController {
             return ResponseEntity.notFound().build();
         }
         email.assignToLieferant(lieferant);
-        trainImplicitHam(email);
+        einordnungService.schuetze(email, Schutzgrund.ZUORDNUNG_VON_HAND);
         emailRepository.save(email);
         return ResponseEntity.ok(toDto(email, absenderKontext(authentication)));
     }
@@ -1026,123 +828,6 @@ public class UnifiedEmailController {
         email.clearAssignment();
         emailRepository.save(email);
         return ResponseEntity.ok(toDto(email, absenderKontext(authentication)));
-    }
-
-    @DeleteMapping("/{id}/permanent")
-    @Transactional
-    public ResponseEntity<Void> deleteEmailPermanently(@PathVariable Long id, org.springframework.security.core.Authentication authentication) {
-        // Pessimistic Lock serialisiert parallele Doppel-DELETEs (Doppelklick im
-        // Frontend). Die zweite Anfrage wartet, findet die Zeile dann nicht mehr
-        // und liefert idempotent 204 statt StaleStateException -> HTTP 500.
-        Email email = emailRepository.findByIdForUpdate(id).orElse(null);
-        if (email == null) {
-            return ResponseEntity.noContent().build();
-        }
-        if (!sichtbarkeit(authentication).siehtEmail(email)) {
-            return ResponseEntity.notFound().build();
-        }
-        // Endgültig (auch auf dem Mailserver) nur aus dem Papierkorb – sonst wäre ein Fehlklick
-        // außerhalb des Papierkorbs nicht mehr rückgängig zu machen.
-        if (email.getDeletedAt() == null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Nur E-Mails im Papierkorb lassen sich endgültig löschen.");
-        }
-
-        // Emails mit hoher Spam-Wahrscheinlichkeit (>= 85%) als Spam klassifizieren
-        // bevor sie endgültig gelöscht werden (Trainingsdaten für Filter)
-        if (email.getSpamScore() >= 85 && !email.isSpam()) {
-            email.setSpam(true);
-            log.debug("[SpamFilter] Email {} mit spamScore={} vor permanenter Löschung als Spam klassifiziert",
-                    id, email.getSpamScore());
-        }
-
-        // Hard delete
-        // Optional: Löschen vom Mailserver hier triggern
-        try {
-            emailServerLoeschung.deleteEmailFromServer(email);
-        } catch (Exception e) {
-            log.error("Fehler beim Löschen vom Mailserver: {}", e.getMessage());
-            // Wir machen weiter mit DB-Löschung
-        }
-
-        // Replies vom Parent loesen (FK-Constraint), per Bulk-UPDATE statt
-        // managed Collection -> verhindert ObjectDeletedException.
-        emailRepository.detachRepliesFromParent(id);
-        emailRepository.flush();
-
-        emailRepository.delete(email);
-        log.info("Email {} permanent gelöscht", id);
-        return ResponseEntity.noContent().build();
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // MOVE TO FOLDER (Drag & Drop / Button / Wiederherstellen)
-    // ═══════════════════════════════════════════════════════════════
-
-    public record MoveToFolderRequest(List<Long> ids, String targetFolder) {}
-
-    /**
-     * Verschiebt eine oder mehrere E-Mails in einen Ordner.
-     * Gültige Ziele: inbox, trash, spam, newsletter. Löschen mit „Rückgängig“ läuft über
-     * {@code POST /api/emails/papierkorb} (EmailPapierkorbController): {@code inbox} trainiert das
-     * Spam-Modell und setzt Spam/Newsletter zurück, holt eine Mail also nicht in ihren Ursprungsordner.
-     * - inbox: Wiederherstellen (aus Papierkorb/Spam/Newsletter zurück in den Posteingang)
-     * - trash: Soft-Delete (Papierkorb)
-     * - spam: Als Spam markieren + Bayes-Training
-     * - newsletter: Als Newsletter markieren
-     */
-    @PostMapping("/bulk/move-to-folder")
-    @Transactional
-    public ResponseEntity<Map<String, Integer>> moveToFolder(@RequestBody MoveToFolderRequest req, org.springframework.security.core.Authentication authentication) {
-        if (req == null || req.ids() == null || req.targetFolder() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ids und targetFolder sind Pflicht");
-        }
-
-        String target = req.targetFolder();
-        if (!Set.of("inbox", "trash", "spam", "newsletter").contains(target)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Ungültiger targetFolder: " + target);
-        }
-
-        // Mails aus nicht sichtbaren Postfächern werden still übergangen (zählen nicht als verschoben).
-        var sicht = sichtbarkeit(authentication);
-        List<Email> emails = emailRepository.findAllById(req.ids()).stream()
-                .filter(sicht::siehtEmail)
-                .collect(Collectors.toList());
-        int moved = 0;
-        for (Email email : emails) {
-            switch (target) {
-                case "inbox" -> {
-                    email.setDeletedAt(null);
-                    email.setSpam(false);
-                    email.setNewsletter(false);
-                    email.setUserSpamVerdict("HAM");
-                    email.setSpamScore(0);
-                    if (spamBayesService.isModelReady()) {
-                        spamBayesService.train(email, false);
-                    }
-                }
-                case "trash" -> email.setDeletedAt(LocalDateTime.now());
-                case "spam" -> {
-                    email.setDeletedAt(null);
-                    email.setSpam(true);
-                    email.setUserSpamVerdict("SPAM");
-                    email.setSpamScore(100);
-                    spamBayesService.train(email, true);
-                }
-                case "newsletter" -> {
-                    email.setDeletedAt(null);
-                    email.setSpam(false);
-                    email.setNewsletter(true);
-                }
-            }
-            moved++;
-        }
-        if (moved > 0) {
-            emailRepository.saveAll(emails);
-        }
-        log.info("Bulk move-to-folder: {} Mails nach '{}' verschoben", moved, target);
-        return ResponseEntity.ok(Map.of("moved", moved));
     }
 
     /** Alle E-Mails eines Ordners für den angemeldeten Benutzer auf gelesen setzen. */
@@ -1342,33 +1027,6 @@ public class UnifiedEmailController {
     }
 
     /**
-     * Führt den Spam-Filter rückwirkend auf alle noch nicht analysierten Emails
-     * aus.
-     * Nur nicht-zugeordnete, eingehende Emails werden gescannt.
-     */
-    @PostMapping("/scan-spam")
-    @Transactional
-    public SpamFilterService.ScanResult scanSpamRetroactive() {
-        List<Email> unanalyzed = emailRepository.findUnanalyzedForSpam();
-        int spamFound = 0;
-        int notSpam = 0;
-
-        for (Email email : unanalyzed) {
-            spamFilterService.analyzeAndMarkSpam(email);
-            emailRepository.save(email);
-            if (email.isSpam()) {
-                spamFound++;
-            } else {
-                notSpam++;
-            }
-        }
-
-        log.info("[SpamFilter] Rückwirkender Scan: {} Emails analysiert, {} Spam gefunden", unanalyzed.size(),
-                spamFound);
-        return new SpamFilterService.ScanResult(unanalyzed.size(), spamFound, notSpam);
-    }
-
-    /**
      * Rückwirkender Anfrage-Scan für alle noch nicht analysierten Emails.
      * Setzt inquiryScore und isPotentialInquiry basierend auf Keyword-Scoring.
      */
@@ -1396,19 +1054,16 @@ public class UnifiedEmailController {
 
     /**
      * Startet die automatische Zuordnung für alle unzugeordneten E-Mails im
-     * Posteingang erneut.
+     * Posteingang erneut. Spam bleibt außen vor; die Einordnung (Spam/Newsletter)
+     * prüft dieser Lauf nicht neu – sie gehört dem Einordnungs-Kern.
      */
     @PostMapping("/scan-assignments")
     @Transactional
     public ResponseEntity<Map<String, Object>> scanAssignments() {
-        log.info("Starte manuelle Zuordnung und Spam-Prüfung...");
+        log.info("Starte manuelle Zuordnung...");
 
-        // 1. Spam & Newsletter neu prüfen
-        int scannedSpam = emailImportService.reprocessSpam();
-
-        // 2. Zuordnung prüfen
         List<Email> unassigned = emailRepository.findByZuordnungTypOrderBySentAtDesc(EmailZuordnungTyp.KEINE).stream()
-                .filter(e -> e.getDirection() == EmailDirection.IN && e.getDeletedAt() == null)
+                .filter(e -> e.getDirection() == EmailDirection.IN && e.getDeletedAt() == null && !e.isSpam())
                 .collect(Collectors.toList());
 
         int assignedCount = 0;
@@ -1419,14 +1074,13 @@ public class UnifiedEmailController {
             }
         }
 
-        log.info("Zuordnung abgeschlossen. {} zugeordnet. {} Spam/Newsletter geprüft.", assignedCount, scannedSpam);
+        log.info("Zuordnung abgeschlossen. {} zugeordnet.", assignedCount);
 
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "scanned", unassigned.size(),
                 "assigned", assignedCount,
-                "checkedSpam", scannedSpam,
-                "message", assignedCount + " zugeordnet. " + scannedSpam + " auf Spam/Newsletter geprüft."));
+                "message", assignedCount + " zugeordnet."));
     }
 
     @GetMapping("/contacts")
@@ -1924,8 +1578,9 @@ public class UnifiedEmailController {
                     recipient, cc, htmlBody, parentEmail,
                     new org.example.kalkulationsprogramm.service.AusgangsmailService.Anhaenge(null, null, null, attachments)));
 
-            // Implizites Ham-Training: Wer antwortet, bestätigt, dass die Email kein Spam ist
-            trainImplicitHam(parentEmail);
+            // Antwort schützt die Mail (Einordnung). Das stille Urteil wird idempotent eingefügt und
+            // kann nach dem schon erfolgten Versand nicht mehr am 03:10-Nachlauf scheitern.
+            einordnungService.schuetze(parentEmail, Schutzgrund.ANTWORT);
             emailRepository.save(parentEmail);
 
             return ResponseEntity.ok(toDto(email, kontext));
@@ -1973,7 +1628,6 @@ public class UnifiedEmailController {
         dto.setStarred(email.isStarred());
         dto.setDirection(email.getDirection() != null ? email.getDirection().name() : null);
         dto.setZuordnungTyp(email.getZuordnungTyp() != null ? email.getZuordnungTyp().name() : null);
-        dto.setSpamScore(email.getSpamScore());
 
         emailListenDtoMapper.zuordnungsInfo(email, dto);
         applyPostfachInfo(email, dto, kontext);
