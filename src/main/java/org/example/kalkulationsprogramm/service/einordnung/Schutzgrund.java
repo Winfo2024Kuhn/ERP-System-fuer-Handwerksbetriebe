@@ -5,5 +5,10 @@ public enum Schutzgrund {
     /** Von Hand einem Projekt, einer Anfrage oder einem Lieferanten zugeordnet. */
     ZUORDNUNG_VON_HAND,
     /** Wir haben auf die Mail geantwortet. */
-    ANTWORT
+    ANTWORT,
+    /**
+     * Der Absender wurde als Kunde, Lieferant, Steuerberater oder Ansprechpartner eingetragen: Die
+     * Erkennung hatte die Mail fälschlich als Spam einsortiert.
+     */
+    BEKANNTER_KONTAKT
 }

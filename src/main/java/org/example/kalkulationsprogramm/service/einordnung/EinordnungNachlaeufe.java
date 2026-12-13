@@ -23,6 +23,8 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Hintergrund-Läufe der Einordnung. Beide arbeiten seitenweise nach ID und je Mail in einer
  * eigenen Transaktion: ein Fehler bei einer Mail hält den Lauf nicht auf. Gelöscht wird nichts.
+ * Jede Mail wird mit Zeilensperre gelesen ({@link EmailRepository#findByIdZumEinordnen}), damit ein
+ * Nachlauf keine gleichzeitige Entscheidung von Hand überschreibt.
  *
  * <ul>
  *   <li>{@link #ordneOffeneEin()} – alle 10 Minuten: Mails ohne Kategorie (Bewertung beim Import
@@ -114,7 +116,8 @@ public class EinordnungNachlaeufe {
 
     private boolean bearbeite(Long id, Consumer<Email> schritt) {
         try {
-            transaktion.executeWithoutResult(status -> emails.findById(id).ifPresent(schritt));
+            // Zeilensperre: eine gleichzeitige Entscheidung von Hand wird nicht überschrieben.
+            transaktion.executeWithoutResult(status -> emails.findByIdZumEinordnen(id).ifPresent(schritt));
             return true;
         } catch (RuntimeException e) {
             log.warn("[Einordnung] Nachlauf für Mail {} fehlgeschlagen: {}", id, e.getClass().getSimpleName());

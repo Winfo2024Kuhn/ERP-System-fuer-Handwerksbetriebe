@@ -115,9 +115,9 @@ class NotificationErledigtEndpointTest {
     @Test
     @WithMockUser(username = "max")
     void kategorienErledigen200() throws Exception {
-        given(benachrichtigungService.kategorienErledigen(eq(List.of("EMAILS_SPAM", "TERMINE")), any())).willReturn(12);
+        given(benachrichtigungService.kategorienErledigen(eq(List.of("EMAILS_SUPPLIERS", "TERMINE")), any())).willReturn(12);
         mockMvc.perform(post("/api/notifications/erledigt/kategorien").with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content("{\"kategorien\":[\"EMAILS_SPAM\",\"TERMINE\"]}"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"kategorien\":[\"EMAILS_SUPPLIERS\",\"TERMINE\"]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.erledigt").value(12));
     }
@@ -127,6 +127,8 @@ class NotificationErledigtEndpointTest {
     @ValueSource(strings = {
             "{\"kategorien\":[]}",
             "{\"kategorien\":[\"GIBT_ES_NICHT\"]}",
+            "{\"kategorien\":[\"EMAILS_SPAM\"]}",
+            "{\"kategorien\":[\"EMAILS_NEWSLETTER\"]}",
             "{\"kategorien\":[\"'; DROP TABLE email; --\"]}",
             "{\"kategorien\":[\"<script>alert(1)</script>\"]}" })
     void ungueltigeKategorien400(String json) throws Exception {

@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.service.einordnung;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Predicate;
@@ -142,6 +143,35 @@ public class EinordnungService {
     public void schuetze(Email email, Schutzgrund grund) {
         aendere(email, EinordnungKategorie.POSTEINGANG, EinordnungQuelle.SCHUTZ, grund.name(), null, null);
         urteileStill(email);
+    }
+
+    /**
+     * Ein Absender wurde gerade als Kontakt eingetragen (Kunde, Lieferant, Steuerberater,
+     * Ansprechpartner): Diese Mails (eine Seite aus {@code KontaktSchutz}) kommen geschützt in den
+     * Posteingang ({@link Schutzgrund#BEKANNTER_KONTAKT}), wenn sie unter Zeilensperre gelesen noch
+     * automatisch als Spam einsortiert sind. Spam von Hand bleibt Spam (auch ein gleichzeitiges
+     * „Als Spam markieren“), Mails im Papierkorb bleiben dort. Das stille Urteil wird idempotent
+     * eingefügt, ohne vorher nachzuschlagen.
+     *
+     * @return Zahl der zurückgeholten Mails
+     * @throws org.springframework.dao.PessimisticLockingFailureException wenn eine Mail länger als
+     *         {@link EmailRepository#SPERRE_WARTEN_MS} ms gesperrt ist
+     */
+    @Transactional
+    public int schuetzeAlsBekanntenKontakt(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return 0;
+        }
+        int geschuetzt = 0;
+        for (Email mail : emails.findAllByIdZumEinordnen(ids)) {
+            Einordnung einordnung = mail.getEinordnung();
+            if (einordnung.getKategorie() == EinordnungKategorie.SPAM
+                    && einordnung.getQuelle() == EinordnungQuelle.AUTOMATISCH) {
+                schuetze(mail, Schutzgrund.BEKANNTER_KONTAKT);
+                geschuetzt++;
+            }
+        }
+        return geschuetzt;
     }
 
     /**

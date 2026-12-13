@@ -121,6 +121,8 @@ class UnifiedEmailAntwortPostfachTest {
     @MockitoBean private DateiSpeicherService dateiSpeicherService;
     @MockitoBean private ContactService contactService;
     @MockitoBean private SpamBayesService spamBayesService;
+    /** Spam, Newsletter und Papierkorb (30-Tage-Frist) prüft FristOrdnerTest bzw. FristOrdnerAbfragenTest. */
+    @MockitoBean private org.example.kalkulationsprogramm.service.mail.liste.FristOrdner fristOrdner;
     @MockitoBean private FrontendUserProfileService frontendUserProfileService;
     @MockitoBean private PostfachService postfachService;
     @MockitoBean private org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository frontendUserProfileRepository;

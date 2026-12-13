@@ -8,9 +8,11 @@ import org.example.kalkulationsprogramm.domain.EmailOrdner;
  * Ordnerliste ({@code GET /api/emails/{ordner}}) zeigt, eingeschränkt auf die Suchwörter.
  *
  * <p>Die Ordnerlisten selbst laufen über die JPQL-Abfragen in {@link EmailRepository}
- * ({@code findInboxFiltered}, {@code findSpamOrdner}, …). Wer dort eine Regel ändert, ändert sie
- * hier mit – {@code DatenbankKompatibilitaetEmailSucheTest} prüft je Ordner, dass Liste und Suche
- * dieselben Mails meinen. „Nicht zugeordnet“ ({@link #NICHT_ZUGEORDNET}) gibt es nur einmal: auch
+ * ({@code findInboxFiltered}, …) bzw. für Spam, Newsletter und Papierkorb über
+ * {@link FristOrdnerAbfragen}. Wer dort eine Regel ändert, ändert sie hier mit –
+ * {@code DatenbankKompatibilitaetEmailSucheTest} prüft je Ordner, dass Liste und Suche dieselben
+ * Mails meinen. Die Suche kennt keine Frist: Sie findet in Spam, Newsletter und Papierkorb auch
+ * Mails, die die Ordnerliste nach 30 Tagen ausblendet. „Nicht zugeordnet“ ({@link #NICHT_ZUGEORDNET}) gibt es nur einmal: auch
  * {@code EmailRepository.findUnassigned} nutzt diese Konstante.</p>
  */
 final class EmailOrdnerSql {

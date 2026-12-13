@@ -56,9 +56,9 @@ function inStuecken<T>(liste: T[], groesse: number): T[][] {
 }
 
 function untertitel(status: Status, total: number): string {
-    if (status !== 'bereit') return 'Alles, was neu ist oder auf Sie wartet – nach Themen sortiert.';
+    if (status !== 'bereit') return 'Alles, was neu ist oder auf dich wartet, nach Themen sortiert.';
     if (total === 0) return 'Keine neuen Meldungen.';
-    return `${zahl(total)} ${total === 1 ? 'neue Meldung' : 'neue Meldungen'} – nach Themen sortiert.`;
+    return `${zahl(total)} ${total === 1 ? 'neue Meldung' : 'neue Meldungen'}, nach Themen sortiert.`;
 }
 
 export default function BenachrichtigungenPage() {
@@ -576,7 +576,7 @@ function Fehlerzustand({ onNeuLaden }: { onNeuLaden: () => void }) {
                 <AlertTriangle aria-hidden="true" className="h-6 w-6 text-rose-600" />
             </span>
             <p className="mt-4 font-semibold text-slate-900">Benachrichtigungen konnten nicht geladen werden.</p>
-            <p className="mt-1 text-sm text-slate-500">Bitte prüfen Sie die Verbindung und versuchen Sie es noch einmal.</p>
+            <p className="mt-1 text-sm text-slate-500">Bitte prüf die Verbindung und versuch es noch einmal.</p>
             <Button size="sm" className="mt-5" onClick={onNeuLaden}>
                 <RefreshCw aria-hidden="true" className="h-4 w-4" />
                 Neu laden

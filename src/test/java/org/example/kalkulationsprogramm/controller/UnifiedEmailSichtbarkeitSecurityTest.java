@@ -128,6 +128,7 @@ class UnifiedEmailSichtbarkeitSecurityTest {
     @MockitoBean private DateiSpeicherService dateiSpeicherService;
     @MockitoBean private ContactService contactService;
     @MockitoBean private SpamBayesService spamBayesService;
+    @MockitoBean private org.example.kalkulationsprogramm.service.mail.liste.FristOrdner fristOrdner;
     @MockitoBean private FrontendUserProfileService frontendUserProfileService;
     @MockitoBean private PostfachService postfachService;
     @MockitoBean private PostfachVersandService postfachVersandService;
@@ -334,6 +335,7 @@ class UnifiedEmailSichtbarkeitSecurityTest {
         void zaehlerNurUeberSichtbare() throws Exception {
             given(emailRepository.findInboxFiltered()).willReturn(List.of(infoMail, fremdeMail));
             given(emailRepository.findProjectEmails()).willReturn(List.of(fremdeProjektMail));
+            given(fristOrdner.zaehler(any())).willReturn(fristZaehler());
 
             mockMvc.perform(get("/api/emails/stats"))
                     .andExpect(status().isOk())
@@ -341,6 +343,33 @@ class UnifiedEmailSichtbarkeitSecurityTest {
                     .andExpect(jsonPath("$.inboxCount").value(1))
                     .andExpect(jsonPath("$.projectTotal").value(0))
                     .andExpect(jsonPath("$.projectCount").value(0));
+        }
+
+        @Test
+        void spamNewsletterUndPapierkorbZaehlenNurDieFrist() throws Exception {
+            given(fristOrdner.zaehler(any())).willReturn(fristZaehler());
+
+            mockMvc.perform(get("/api/emails/stats"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.spamTotal").value(5))
+                    .andExpect(jsonPath("$.spamCount").value(2))
+                    .andExpect(jsonPath("$.newsletterTotal").value(4))
+                    .andExpect(jsonPath("$.newsletterCount").value(1))
+                    .andExpect(jsonPath("$.trashTotal").value(3))
+                    .andExpect(jsonPath("$.trashCount").value(0));
+        }
+
+        @org.junit.jupiter.params.ParameterizedTest
+        @org.junit.jupiter.params.provider.EnumSource(value = org.example.kalkulationsprogramm.domain.EmailOrdner.class,
+                names = { "SPAM", "NEWSLETTER", "TRASH" })
+        void alleGelesenInFristOrdnernNurInnerhalbDerFrist(org.example.kalkulationsprogramm.domain.EmailOrdner ordner)
+                throws Exception {
+            given(fristOrdner.alleAlsGelesen(eq(ordner), any())).willReturn(7);
+
+            mockMvc.perform(post("/api/emails/mark-all-read").param("folder", ordner.schluessel()).with(csrf()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.updated").value(7));
+            verify(emailRepository, never()).saveAll(any());
         }
 
         @Test
@@ -568,13 +597,10 @@ class UnifiedEmailSichtbarkeitSecurityTest {
             given(emailRepository.findAnfrageEmails()).willReturn(gemischt);
             given(emailRepository.findLieferantEmails()).willReturn(gemischt);
             given(emailRepository.findByDirectionOrderBySentAtDesc(EmailDirection.OUT)).willReturn(gemischt);
-            given(emailRepository.findByDeletedAtIsNotNullOrderByDeletedAtDesc()).willReturn(gemischt);
-            given(emailRepository.findSpamOrdner()).willReturn(gemischt);
-            given(emailRepository.findNewsletterOrdner()).willReturn(gemischt);
             given(emailRepository.findStarred()).willReturn(gemischt);
 
             for (String ordner : List.of("unassigned", "inquiries", "new/projekt", "new/anfrage", "new/lieferant",
-                    "projects", "offers", "suppliers", "sent", "trash", "spam", "newsletter", "starred")) {
+                    "projects", "offers", "suppliers", "sent", "starred")) {
                 mockMvc.perform(get("/api/emails/" + ordner))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$", hasSize(1)))
@@ -584,7 +610,7 @@ class UnifiedEmailSichtbarkeitSecurityTest {
 
         @org.junit.jupiter.params.ParameterizedTest
         @org.junit.jupiter.params.provider.ValueSource(strings = { "inbox", "projects", "offers", "suppliers", "sent",
-                "trash", "spam", "newsletter", "starred", "unassigned" })
+                "starred", "unassigned" })
         void nurUngelesenFiltertVorDemSeitenschnitt(String ordner) throws Exception {
             // Gelesene Mail steht vorn: ohne Filter auf dem Server zeigte Seite 1 (limit=1) nur sie,
             // und die ungelesene bliebe unsichtbar, obwohl der Ordner sie zählt.
@@ -597,9 +623,6 @@ class UnifiedEmailSichtbarkeitSecurityTest {
             given(emailRepository.findAnfrageEmails()).willReturn(gemischt);
             given(emailRepository.findLieferantEmails()).willReturn(gemischt);
             given(emailRepository.findByDirectionOrderBySentAtDesc(EmailDirection.OUT)).willReturn(gemischt);
-            given(emailRepository.findByDeletedAtIsNotNullOrderByDeletedAtDesc()).willReturn(gemischt);
-            given(emailRepository.findSpamOrdner()).willReturn(gemischt);
-            given(emailRepository.findNewsletterOrdner()).willReturn(gemischt);
             given(emailRepository.findStarred()).willReturn(gemischt);
             if (ordner.equals("inbox")) {
                 given(emailRepository.findUnassigned()).willReturn(List.of());
@@ -615,23 +638,20 @@ class UnifiedEmailSichtbarkeitSecurityTest {
         }
 
         @org.junit.jupiter.params.ParameterizedTest
-        @org.junit.jupiter.params.provider.ValueSource(strings = { "inbox", "spam", "newsletter", "starred", "unassigned",
-                "inquiries", "projects", "offers", "suppliers", "trash" })
+        @org.junit.jupiter.params.provider.ValueSource(strings = { "inbox", "starred", "unassigned",
+                "inquiries", "projects", "offers", "suppliers" })
         void alleGelesenJeOrdner(String ordner) throws Exception {
             Email schonGelesen = mail(11L, "Schon gelesen", info);
             schonGelesen.setRead(true);
             infoMail.setFirstViewedAt(LocalDateTime.of(2026, 10, 9, 8, 0));
             List<Email> gemischt = List.of(infoMail, fremdeMail, schonGelesen);
             given(emailRepository.findInboxFiltered()).willReturn(gemischt);
-            given(emailRepository.findSpamOrdner()).willReturn(gemischt);
-            given(emailRepository.findNewsletterOrdner()).willReturn(gemischt);
             given(emailRepository.findStarred()).willReturn(gemischt);
             given(emailRepository.findUnassigned()).willReturn(gemischt);
             given(emailRepository.findPotentialInquiries()).willReturn(gemischt);
             given(emailRepository.findProjectEmails()).willReturn(gemischt);
             given(emailRepository.findAnfrageEmails()).willReturn(gemischt);
             given(emailRepository.findLieferantEmails()).willReturn(gemischt);
-            given(emailRepository.findByDeletedAtIsNotNullOrderByDeletedAtDesc()).willReturn(gemischt);
 
             mockMvc.perform(post("/api/emails/mark-all-read").param("folder", ordner).with(csrf()))
                     .andExpect(status().isOk())
@@ -986,5 +1006,16 @@ class UnifiedEmailSichtbarkeitSecurityTest {
                             org.hamcrest.Matchers.containsString("nur Dokumente aus dem Dokument-Editor")));
             verify(postfachVersandService, Mockito.never()).versandUeber(any());
         }
+    }
+
+    private static java.util.Map<org.example.kalkulationsprogramm.domain.EmailOrdner,
+            org.example.kalkulationsprogramm.service.mail.liste.FristOrdner.Zaehler> fristZaehler() {
+        return java.util.Map.of(
+                org.example.kalkulationsprogramm.domain.EmailOrdner.SPAM,
+                new org.example.kalkulationsprogramm.service.mail.liste.FristOrdner.Zaehler(5, 2),
+                org.example.kalkulationsprogramm.domain.EmailOrdner.NEWSLETTER,
+                new org.example.kalkulationsprogramm.service.mail.liste.FristOrdner.Zaehler(4, 1),
+                org.example.kalkulationsprogramm.domain.EmailOrdner.TRASH,
+                new org.example.kalkulationsprogramm.service.mail.liste.FristOrdner.Zaehler(3, 0));
     }
 }

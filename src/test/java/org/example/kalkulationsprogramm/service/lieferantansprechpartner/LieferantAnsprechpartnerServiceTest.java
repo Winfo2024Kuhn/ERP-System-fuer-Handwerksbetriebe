@@ -36,13 +36,14 @@ class LieferantAnsprechpartnerServiceTest {
     @Mock LieferantAnsprechpartnerRepository repository;
     @Mock LieferantenRepository lieferantenRepository;
     @Mock RufnummernZuordnungService zuordnung;
+    @Mock org.springframework.context.ApplicationEventPublisher ereignisse;
 
     private LieferantAnsprechpartnerService service;
     private Lieferanten lieferant;
 
     @BeforeEach
     void setUp() {
-        service = new LieferantAnsprechpartnerService(repository, lieferantenRepository, zuordnung);
+        service = new LieferantAnsprechpartnerService(repository, lieferantenRepository, zuordnung, ereignisse);
         lieferant = new Lieferanten();
         lieferant.setId(7L);
         lieferant.setLieferantenname("Muster Stahl KG");
@@ -119,6 +120,46 @@ class LieferantAnsprechpartnerServiceTest {
         assertThat(gespeichert.getValue().getLieferant()).isSameAs(lieferant);
         assertThat(gespeichert.getValue().getAnrede()).isEqualTo(Anrede.HERR);
         verify(zuordnung).verwerfeCache();
+    }
+
+    @Test
+    @DisplayName("Anlegen mit E-Mail meldet die Adresse als neuen Kontakt (Spam-Fehlalarme zurückholen)")
+    void anlegenMeldetNeueAdresse() {
+        when(lieferantenRepository.findById(7L)).thenReturn(Optional.of(lieferant));
+        when(repository.save(any())).thenAnswer(a -> {
+            LieferantAnsprechpartner p = a.getArgument(0);
+            p.setId(11L);
+            return p;
+        });
+
+        service.anlegen(7L, anfrage());
+
+        ArgumentCaptor<org.example.kalkulationsprogramm.event.EmailAddressChangedEvent> ereignis =
+                ArgumentCaptor.forClass(org.example.kalkulationsprogramm.event.EmailAddressChangedEvent.class);
+        verify(ereignisse).publishEvent(ereignis.capture());
+        assertThat(ereignis.getValue().getEntityType())
+                .isEqualTo(org.example.kalkulationsprogramm.event.EmailAddressChangedEvent.EntityType.ANSPRECHPARTNER);
+        assertThat(ereignis.getValue().getEntityId()).isEqualTo(11L);
+        assertThat(ereignis.getValue().getNewAddresses()).containsExactly("max.mustermann@example.com");
+    }
+
+    @Test
+    @DisplayName("Ändern meldet nur eine geänderte E-Mail, ohne E-Mail nichts")
+    void aendernMeldetNurNeueAdresse() {
+        LieferantAnsprechpartner vorhanden = person(3L, lieferant);
+        vorhanden.setEmail("max.mustermann@example.com");
+        when(repository.findByIdAndLieferantId(3L, 7L)).thenReturn(Optional.of(vorhanden));
+
+        service.aendern(7L, 3L, anfrage());
+        LieferantAnsprechpartnerRequestDto ohneMail = anfrage();
+        ohneMail.setEmail(null);
+        service.aendern(7L, 3L, ohneMail);
+        verifyNoInteractions(ereignisse);
+
+        service.aendern(7L, 3L, anfrage());
+        verify(ereignisse).publishEvent(org.mockito.ArgumentMatchers.<Object>argThat(e ->
+                e instanceof org.example.kalkulationsprogramm.event.EmailAddressChangedEvent ev
+                        && ev.getNewAddresses().equals(List.of("max.mustermann@example.com"))));
     }
 
     @Test

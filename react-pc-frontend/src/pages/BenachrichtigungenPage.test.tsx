@@ -35,7 +35,7 @@ const MAIL: RecentItemDto = {
 };
 
 const SPAM: RecentItemDto = {
-    id: 'EMAIL:789', type: 'EMAIL', title: 'Gewinnspiel', subtitle: '<script>alert(1)</script>', timestamp: '2026-10-01T08:00:00', link: '/emails/spam/789',
+    id: 'EMAIL:789', type: 'EMAIL', title: 'Gewinnspiel', subtitle: '<script>alert(1)</script>', timestamp: '2026-10-01T08:00:00', link: '/emails/suppliers/789',
 };
 
 const VOLL: NotificationSummary = {
@@ -43,7 +43,7 @@ const VOLL: NotificationSummary = {
     categories: [
         { type: 'TERMINE', label: 'Bevorstehende Termine', count: 1, icon: 'CalendarClock', link: '/kalender' },
         { type: 'EMAILS', label: 'Ungelesene E-Mails', count: 1, icon: 'Mail', link: '/emails/inbox' },
-        { type: 'EMAILS_SPAM', label: 'Spam', count: 1234, icon: 'ShieldAlert', link: '/emails/spam' },
+        { type: 'EMAILS_SUPPLIERS', label: 'Lieferanten', count: 1234, icon: 'Package', link: '/emails/suppliers' },
         { type: 'SICHERUNG', label: 'Sicherung', count: 1, icon: 'HardDrive', link: '' },
         { type: 'UPDATE', label: 'Update', count: 1, icon: 'RefreshCw', link: '' },
         { type: 'RECHNUNGEN', label: 'Neue Lieferantenrechnungen', count: 2, icon: 'Truck', link: '/offeneposten?tab=eingang' },
@@ -130,7 +130,7 @@ describe('Seite „Benachrichtigungen“ – Aufbau', () => {
         expect(ueberschriften()).toEqual(['Sicherung & Updates', 'Posteingänge', 'Finanzen', 'Termine']);
         expect(summaryAbrufe()[0]).toBe('/api/notifications/summary?alle=true');
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Benachrichtigungen');
-        expect(screen.getByText('1.240 neue Meldungen – nach Themen sortiert.')).toBeInTheDocument();
+        expect(screen.getByText('1.240 neue Meldungen, nach Themen sortiert.')).toBeInTheDocument();
     });
 
     it('zeigt beim Laden ein Gerüst statt einer leeren Fläche', async () => {
@@ -314,7 +314,7 @@ describe('Erledigt und Öffnen', () => {
         expect(screen.queryByText('Anfrage Treppe')).toBeNull();
         expect(screen.getByText('Aufmaß Bad')).toBeInTheDocument();
         await waitFor(() => expect(postAufrufe()).toEqual([
-            { url: '/api/notifications/erledigt/kategorien', body: { kategorien: ['EMAILS', 'EMAILS_SPAM'] } },
+            { url: '/api/notifications/erledigt/kategorien', body: { kategorien: ['EMAILS', 'EMAILS_SUPPLIERS'] } },
         ]));
         await waitFor(() => expect(emails).toHaveBeenCalledTimes(1));
         window.removeEventListener('emails:refresh', emails);
@@ -400,11 +400,11 @@ describe('Inhalte vom Server', () => {
         renderSeite();
 
         const post = await screen.findByRole('region', { name: 'Posteingänge' });
-        expect(within(post).getByText((_, el) => el?.tagName === 'P' && el.textContent === 'und 1.233 weitere · Spam')).toBeInTheDocument();
+        expect(within(post).getByText((_, el) => el?.tagName === 'P' && el.textContent === 'und 1.233 weitere · Lieferanten')).toBeInTheDocument();
         expect(within(post).getByText('1.235 Meldungen')).toBeInTheDocument();
 
-        fireEvent.click(within(post).getByRole('button', { name: 'Spam: zur Übersicht' }));
-        expect(screen.getByTestId('ort')).toHaveTextContent('/emails/spam');
+        fireEvent.click(within(post).getByRole('button', { name: 'Lieferanten: zur Übersicht' }));
+        expect(screen.getByTestId('ort')).toHaveTextContent('/emails/suppliers');
         expect(postAufrufe()).toEqual([]);
     });
 

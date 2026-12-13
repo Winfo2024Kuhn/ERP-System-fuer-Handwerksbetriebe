@@ -4,32 +4,35 @@ import type { FolderType } from './emailCenterModel';
 interface Erklaerung { titel: string; hinweis: string; hintergrund: string; wirkung: string }
 
 /**
- * Spam, Newsletter und Papierkorb: Das Programm löscht dort nichts, auch nicht nach längerer Zeit.
+ * Spam, Newsletter und Papierkorb: Nach 30 Tagen blendet das Programm E-Mails dort aus (Spam und Newsletter nach
+ * dem Einordnen, Papierkorb nach dem Löschen). Gelöscht wird nichts, die Suche findet sie weiter.
  * „Wiederherstellen“ ist die Beschriftung des Knopfs im Papierkorb (Kopf der Mail und Sammelleiste).
  */
-const NICHTS_WIRD_GELOESCHT: Partial<Record<FolderType, Erklaerung>> = {
+const NACH_30_TAGEN_AUSGEBLENDET: Partial<Record<FolderType, Erklaerung>> = {
     spam: {
         titel: 'Spam',
-        hinweis: 'Hier landet, was als Spam erkannt oder von dir so markiert wurde. Es wird nichts gelöscht.',
+        hinweis: 'Hier landet, was als Spam erkannt oder von dir so markiert wurde. Nach 30 Tagen werden E-Mails hier ausgeblendet, gelöscht wird nichts.',
         hintergrund: 'Das Programm sortiert verdächtige E-Mails hierher und verschiebt sie auch auf dem Mail-Server in den Spam-Ordner, '
             + 'sofern ein Admin das beim Postfach nicht ausgeschaltet hat (Einstellungen → E-Mail → Postfächer). '
-            + 'So stören sie auf Handy und in Outlook nicht. E-Mails von gesperrten Absendern kommen ebenfalls hierher. '
-            + 'E-Mails, die zu einem Projekt, einer Anfrage oder einem Lieferanten gehören, bleiben immer dort '
-            + 'und kommen nie in den Spam, auch nicht von gesperrten Absendern.',
-        wirkung: 'Mit „Kein Spam“ kommt die E-Mail im Programm und auf dem Mail-Server zurück in den Posteingang, '
-            + 'und eine Sperre des Absenders wird aufgehoben. Gelöscht wird hier nichts, auch nicht nach längerer Zeit.',
+            + 'E-Mails von gesperrten Absendern kommen ebenfalls hierher. '
+            + 'E-Mails, die zu einem Projekt, einer Anfrage oder einem Lieferanten gehören, kommen nie in den Spam.',
+        wirkung: 'Mit „Kein Spam“ kommt die E-Mail zurück in den Posteingang, und eine Sperre des Absenders wird aufgehoben. '
+            + 'Trägst du den Absender als Kunden oder Lieferanten ein, kommen seine automatisch aussortierten E-Mails von selbst zurück. '
+            + 'Ältere E-Mails findest du weiter über die Suche.',
     },
     newsletter: {
         titel: 'Newsletter',
-        hinweis: 'Hier landen Werbung und Rundschreiben. Es wird nichts gelöscht.',
+        hinweis: 'Hier landen Werbung und Rundschreiben. Nach 30 Tagen werden sie ausgeblendet, gelöscht wird nichts.',
         hintergrund: 'Das Programm erkennt Rundschreiben an ihren Merkmalen, zum Beispiel am Abmelde-Link. Auf dem Mail-Server bleiben sie im Posteingang.',
-        wirkung: 'Mit „Kein Newsletter“ kommt die E-Mail zurück in den Posteingang. Gelöscht wird hier nichts.',
+        wirkung: 'Mit „Kein Newsletter“ kommt die E-Mail zurück in den Posteingang. Ältere findest du weiter über die Suche. '
+            + 'In der Glocke tauchen Newsletter nicht auf.',
     },
     trash: {
         titel: 'Papierkorb',
-        hinweis: 'Gelöschte E-Mails bleiben hier liegen. Das Programm löscht keine E-Mail endgültig.',
+        hinweis: 'Gelöschte E-Mails bleiben 30 Tage hier sichtbar. Danach werden sie ausgeblendet, das Programm löscht keine E-Mail endgültig.',
         hintergrund: 'Löschen legt die E-Mail nur im Programm in den Papierkorb. Auf dem Mail-Server bleibt sie dort, wo sie liegt.',
-        wirkung: 'Mit „Wiederherstellen“ liegt die E-Mail wieder in ihrem alten Ordner. So kann keine E-Mail verloren gehen, auch nicht durch ein Versehen.',
+        wirkung: 'Mit „Wiederherstellen“ liegt die E-Mail wieder in ihrem alten Ordner. '
+            + 'Ältere E-Mails findest du weiter über die Suche und kannst sie von dort wiederherstellen.',
     },
 };
 
@@ -38,7 +41,7 @@ const NICHTS_WIRD_GELOESCHT: Partial<Record<FolderType, Erklaerung>> = {
  * besonders ist. Ordner ohne Besonderheit bekommen keine Zeile.
  */
 export function OrdnerHinweis({ ordner }: { ordner: FolderType }) {
-    const erklaerung = NICHTS_WIRD_GELOESCHT[ordner];
+    const erklaerung = NACH_30_TAGEN_AUSGEBLENDET[ordner];
     if (erklaerung) {
         return (
             <div className="flex items-start gap-1 border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">

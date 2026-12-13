@@ -291,7 +291,10 @@ public class ServerSpamAbgleichService {
     /**
      * Verschiebt die Mails von {@code von} nach {@code nach} und merkt sich den neuen Ort.
      * Nicht gefundene Mails (z. B. am Handy gelöscht) werden markiert und nicht erneut versucht;
-     * vom Server abgelehnte nach {@link #MAX_VERSUCHE} Versuchen ebenso.
+     * vom Server abgelehnte nach {@link #MAX_VERSUCHE} Versuchen ebenso. Vor dem Verschieben in den
+     * Spam-Ordner wird jede Mail ein zweites Mal geprüft
+     * ({@link EmailPostfachZuordnungRepository#istNochSpamZumVerschieben}): Geschützte Mails und Mails
+     * beim Steuerberater wandern nie in den Spam-Ordner, auch wenn sich das erst nach der Abfrage ergab.
      */
     Ergebnis verschiebe(Store store, String von, String nach, List<ServerSpamKandidat> kandidaten,
             ServerSpamStatus neuerStatus) throws MessagingException {
@@ -311,6 +314,11 @@ public class ServerSpamAbgleichService {
         quelle.open(Folder.READ_WRITE);
         try {
             for (ServerSpamKandidat k : kandidaten) {
+                if (neuerStatus == ServerSpamStatus.VERSCHOBEN
+                        && !zuordnungRepository.istNochSpamZumVerschieben(k.zuordnungId())) {
+                    // Seit der Abfrage geschützt, zugeordnet oder „Kein Spam“: bleibt im Posteingang.
+                    continue;
+                }
                 try {
                     Message msg = finde(quelle, k);
                     if (msg == null) {

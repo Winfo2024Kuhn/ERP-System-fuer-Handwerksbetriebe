@@ -13,13 +13,13 @@ const basis: EmailItem = {
     sentAt: '2026-10-01T09:30:00', zuordnungTyp: 'KEINE', attachments: [],
 };
 
-function renderKopf(email: EmailItem, folder: FolderType = 'inbox', onDelete = vi.fn(), onRestore = vi.fn(), onMove = vi.fn()) {
+function renderKopf(email: EmailItem, folder: FolderType = 'inbox', onDelete = vi.fn(), onRestore = vi.fn(), onMove = vi.fn(),
+    onEinordnen = vi.fn()) {
     const leer = vi.fn();
     return render(<MemoryRouter>
         <ToastProvider>
             <EmailDetailHeader email={email} folder={folder} onReply={leer} onForward={leer} onAssign={leer}
-                onStar={leer} onDelete={onDelete} onRestore={onRestore} onMove={onMove} onSpam={leer} onNotSpam={leer} onBlock={leer}
-                onNotNewsletter={leer} onConfirmNewsletter={leer} />
+                onStar={leer} onDelete={onDelete} onRestore={onRestore} onMove={onMove} onEinordnen={onEinordnen} onBlock={leer} />
         </ToastProvider>
     </MemoryRouter>);
 }
@@ -33,6 +33,11 @@ describe('EmailDetailHeader – Wiederherstellen', () => {
         await user.click(screen.getByRole('button', { name: 'Wiederherstellen' }));
         expect(onRestore).toHaveBeenCalledTimes(1);
         expect(onMove).not.toHaveBeenCalled();
+    });
+
+    it('macht „Wiederherstellen“ zum Hauptknopf (Rose), weil es im Papierkorb die eine Aktion ist', () => {
+        renderKopf(basis, 'trash');
+        expect(screen.getByRole('button', { name: 'Wiederherstellen' })).toHaveClass('bg-rose-600');
     });
 
     it('zeigt außerhalb des Papierkorbs kein „Wiederherstellen“', () => {
@@ -81,6 +86,34 @@ describe('EmailDetailHeader – Als Spam markieren', () => {
         await user.click(screen.getByRole('button', { name: 'Weitere E-Mail-Aktionen' }));
         await screen.findByRole('menuitem', { name: 'Weiterleiten' });
         expect(screen.queryByRole('menuitem', { name: 'Als Spam markieren' })).toBeNull();
+    });
+});
+
+describe('EmailDetailHeader – gemeinsamer Satz Einordnungs-Knöpfe', () => {
+    /** Beschriftungen der Einordnungs-Einträge im Menü, in ihrer Reihenfolge. */
+    async function einordnungImMenue(folder: FolderType, email: EmailItem = basis) {
+        const user = userEvent.setup();
+        const onEinordnen = vi.fn();
+        renderKopf(email, folder, vi.fn(), vi.fn(), vi.fn(), onEinordnen);
+        await user.click(screen.getByRole('button', { name: 'Weitere E-Mail-Aktionen' }));
+        await screen.findByRole('menuitem', { name: 'Weiterleiten' });
+        const namen = screen.getAllByRole('menuitem').map(eintrag => eintrag.textContent ?? '')
+            .filter(name => ['Kein Spam', 'Kein Newsletter', 'Newsletter bestätigen', 'Als Spam markieren'].includes(name));
+        return { user, namen, onEinordnen };
+    }
+
+    it('zeigt im Newsletter-Ordner „Kein Newsletter“, „Newsletter bestätigen“, „Als Spam markieren“ in dieser Reihenfolge', async () => {
+        const { user, namen, onEinordnen } = await einordnungImMenue('newsletter');
+        expect(namen).toEqual(['Kein Newsletter', 'Newsletter bestätigen', 'Als Spam markieren']);
+        await user.click(screen.getByRole('menuitem', { name: 'Kein Newsletter' }));
+        expect(onEinordnen).toHaveBeenCalledWith('keinNewsletter');
+    });
+
+    it('zeigt im Spam-Ordner nur „Kein Spam“', async () => {
+        const { user, namen, onEinordnen } = await einordnungImMenue('spam');
+        expect(namen).toEqual(['Kein Spam']);
+        await user.click(screen.getByRole('menuitem', { name: 'Kein Spam' }));
+        expect(onEinordnen).toHaveBeenCalledWith('keinSpam');
     });
 });
 

@@ -435,6 +435,32 @@ class EmailImportServiceTest {
             verify(outOfOfficeResponder, never()).handleIncomingEmail(any());
         }
 
+        /** Die Abwesenheitsnotiz fällt erst nach der Einordnung: Spam und Newsletter bekommen keine. */
+        @org.junit.jupiter.params.ParameterizedTest
+        @org.junit.jupiter.params.provider.EnumSource(value = org.example.kalkulationsprogramm.service.einordnung.EinordnungKategorie.class,
+                names = { "SPAM", "NEWSLETTER" })
+        void spamUndNewsletterBekommenKeineAbwesenheitsnotiz(
+                org.example.kalkulationsprogramm.service.einordnung.EinordnungKategorie kategorie) throws Exception {
+            org.mockito.Mockito.doAnswer(aufruf -> {
+                org.example.kalkulationsprogramm.service.einordnung.EinordnungTestHilfe.setzeKategorie(
+                        aufruf.getArgument(0), kategorie);
+                return null;
+            }).when(einordnungService).ordneAutomatischEin(any(), any());
+
+            service.importMessage(mockMessage, mockFolder, EmailDirection.IN);
+
+            verify(outOfOfficeResponder, never()).handleIncomingEmail(any());
+        }
+
+        @Test
+        void abwesenheitsnotizErstNachDerEinordnung() throws Exception {
+            service.importMessage(mockMessage, mockFolder, EmailDirection.IN);
+
+            var reihenfolge = org.mockito.Mockito.inOrder(einordnungService, outOfOfficeResponder);
+            reihenfolge.verify(einordnungService).ordneAutomatischEin(any(), any());
+            reihenfolge.verify(outOfOfficeResponder).handleIncomingEmail(any());
+        }
+
         @Test
         void fallbackIdWirdAusIMAPUidUndOrdnerGeneriert() throws Exception {
             // Fallback-ID muss deterministisch und eindeutig sein:

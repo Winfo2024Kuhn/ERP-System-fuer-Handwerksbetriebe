@@ -1072,9 +1072,6 @@ Gemeinsames Postfach. Jeder sieht nur Mails aus Postfächern, die für ihn freig
 | `GET` | `/suppliers` | Ordner Lieferanten |
 | `GET` | `/tax-advisors` | Ordner Steuerberater |
 | `GET` | `/sent` | Ordner Gesendet |
-| `GET` | `/trash` | Ordner Papierkorb |
-| `GET` | `/spam` | Ordner Spam |
-| `GET` | `/newsletter` | Ordner Newsletter |
 | `GET` | `/starred` | Markierte Mails |
 | `GET` | `/{id:[0-9]+}` | Einzelne Mail |
 | `GET` | `/{emailId}/thread` | Ganzer Verlauf zu einer Mail |
@@ -1084,17 +1081,31 @@ Gemeinsames Postfach. Jeder sieht nur Mails aus Postfächern, die für ihn freig
 | `POST` | `/{id}/assign/anfrage/{anfrageId}` | Mail einer Anfrage zuordnen |
 | `POST` | `/{id}/assign/lieferant/{lieferantId}` | Mail einem Lieferanten zuordnen |
 | `POST` | `/{id}/unassign` | Zuordnung aufheben |
-| `POST` | `/mark-all-read` | Alle Mails eines Ordners als gelesen markieren (`folder`) |
+| `POST` | `/mark-all-read` | Alle Mails eines Ordners als gelesen markieren (`folder`). Bei `spam`, `newsletter` und `trash` nur die Mails der letzten 30 Tage (siehe `EmailFristOrdnerController`), ältere bleiben, wie sie sind: `{updated: n}` |
 | `POST` | `/{id}/mark-read` | Als gelesen markieren |
 | `POST` | `/{id}/toggle-star` | Markierung an/aus |
 | `GET` | `/{emailId}/attachments/download-all` | Alle Anhänge als ZIP |
-| `GET` | `/stats` | Zähler je Ordner |
+| `GET` | `/stats` | Zähler je Ordner. `spamCount/-Total`, `newsletterCount/-Total`, `trashCount/-Total` zählen nur die Mails der letzten 30 Tage, gezählt in der Datenbank |
 | `POST` | `/scan-inquiries` | Anfrage-Erkennung für noch nicht geprüfte Mails *(nur Admin)* |
 | `POST` | `/scan-assignments` | Nicht zugeordnete Posteingangs-Mails automatisch zuordnen (Spam bleibt außen vor, die Einordnung wird nicht neu geprüft): `{success, scanned, assigned, message}` *(nur Admin)* |
 | `GET` | `/contacts` | Kontakte für die Empfänger-Auswahl (`q`, ab 2 Zeichen): `ContactDto[]` (`id`, `name`, `email`, `type`, `context`), höchstens 30, je Adresse einmal. `type`: `MITARBEITER` (aktive Mitarbeiter mit E-Mail, Treffer in Vorname, Nachname oder E-Mail; `id` `MITARBEITER_<id>`, `context` leer; stehen vorn), `KUNDE`, `LIEFERANT`, `PROJEKT`, `ANFRAGE`, `STEUERBERATER` |
 | `GET` | `/{id}/possible-assignments` | Mögliche Zuordnungen einer Mail |
 
-Zuordnen von Hand (`assign/…`) und eine eigene Antwort schützen die Mail: Sie kommt in den Posteingang, die Automatik und „Absender sperren“ rühren sie nicht mehr an. „Endgültig löschen“ (`DELETE /{id}/permanent`) und `POST /scan-spam` gibt es nicht mehr; der Papierkorb ist die Endstation.
+Zuordnen von Hand (`assign/…`) und eine eigene Antwort schützen die Mail: Sie kommt in den Posteingang, die Automatik und „Absender sperren“ rühren sie nicht mehr an. Ebenso holt ein neuer Kontakt (Kunde, Lieferant, Steuerberater, Ansprechpartner eines Lieferanten) die Mails seiner Adresse, die die Erkennung automatisch als Spam einsortiert hat, geschützt in den Posteingang; Spam von Hand bleibt Spam. „Endgültig löschen“ (`DELETE /{id}/permanent`) und `POST /scan-spam` gibt es nicht mehr; der Papierkorb ist die Endstation.
+
+### EmailFristOrdnerController
+
+**Basis-URL:** `/api/emails`
+
+Spam, Newsletter und Papierkorb zeigen nur Mails der letzten 30 Tage: Spam und Newsletter ab dem Zeitpunkt der Einordnung (`eingeordnet_am`), der Papierkorb ab dem Löschen (`deleted_at`). Ältere Mails bleiben gespeichert und werden nicht gelöscht; die Suche (`GET /api/emails/suche`) findet sie weiter. Gefiltert, sortiert und geschnitten wird in der Datenbank, mit derselben Postfach-Sichtbarkeit wie die übrigen Ordner.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/spam` | Ordner Spam |
+| `GET` | `/newsletter` | Ordner Newsletter |
+| `GET` | `/trash` | Ordner Papierkorb |
+
+Parameter: `offset` (Standard 0), `limit` (Standard 100, höchstens 200 – größere Werte werden auf 200 begrenzt), `nurUngelesen` (Standard `false`). Antwort `UnifiedEmailDto[]` wie die übrigen Ordnerlisten. Sortierung: Spam und Newsletter nach Sendezeit (neueste zuerst, ohne Datum zuletzt, dann ID absteigend), Papierkorb nach Löschzeit (zuletzt gelöscht zuerst). 400 mit `message`: „Die Startposition der Liste darf nicht negativ sein.“, „Es muss mindestens eine E-Mail je Seite geladen werden.“, „Die Angaben für die Liste sind ungültig.“ (keine Zahl bzw. kein Wahrheitswert).
 
 ### EmailEinordnungController
 
@@ -1669,6 +1680,8 @@ Alle Endpunkte nur für Admins und die Geschäftsführung (Lohndaten; sonst 401 
 | `POST` | `/erledigt` | Einzelne Einträge erledigen (Mails gelten dann als gelesen) |
 | `POST` | `/erledigt/kategorien` | Ganze Kategorien erledigen |
 
+Spam und Newsletter klingeln nie: Es gibt keine Kategorien `EMAILS_SPAM`/`EMAILS_NEWSLETTER` mehr; `POST /erledigt/kategorien` mit einer davon antwortet 400 „Diese Kategorie gibt es nicht.“ Mail-Kategorien sind `EMAILS`, `EMAILS_PROJECTS`, `EMAILS_OFFERS`, `EMAILS_SUPPLIERS`.
+
 Einträge der Typen `ZEIT_UEBERSCHNEIDUNG` und `ZEIT_AUTO_BEENDET` verlinken direkt auf den Tag im Zeitkalender
 (`ZeitkalenderLink`): `/zeitbuchungen?mitarbeiterId=7&jahr=2026&monat=11&tag=2026-11-18&anlass=ueberschneidung&markiert=12,31`
 (`anlass` = `ueberschneidung` bzw. `ohne-feierabend`; `markiert` = höchstens 10 noch vorhandene Buchungs-IDs nach Startzeit,
@@ -2234,6 +2247,7 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 26 | `DokumentUebersichtController` | `/api/dokumentuebersicht` | 2 | 6 |
 | 27 | `EmailController` | `/api/email` | 7 | 9 |
 | 28 | `EmailDraftController` | `/api/emails/drafts` | 9 | 9 |
+| 28a | `EmailFristOrdnerController` | `/api/emails` | 3 | 9 |
 | 29 | `EmailKiClassificationController` | `/api/email-ki` | 3 | 9 |
 | 30 | `EmailPapierkorbController` | `/api/emails/papierkorb` | 2 | 9 |
 | 31 | `EmailSignatureController` | `/api/email/signatures` | 15 | 9 |
@@ -2300,7 +2314,7 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 85 | `TelefonController` | `/api/telefon` | 19 | 16 |
 | 86 | `TelefonEinstellungenController` | `/api/telefon` | 4 | 16 |
 | 87 | `TextbausteinController` | `/api/textbausteine` | 8 | 5 |
-| 88 | `UnifiedEmailController` | `/api/emails` | 53 | 9 |
+| 88 | `UnifiedEmailController` | `/api/emails` | 50 | 9 |
 | 89 | `UrlaubsantragController` | `/api/langzeitkrankmeldungen`, `/api/urlaub` (ohne Klassen-Mapping) | 8 | 12 |
 | 90 | `UtilsController` | `/api/utils` | 1 | 8 |
 | 91 | `VendorInvoiceController` | `/api/admin/vendor-invoices` | 4 | 7 |

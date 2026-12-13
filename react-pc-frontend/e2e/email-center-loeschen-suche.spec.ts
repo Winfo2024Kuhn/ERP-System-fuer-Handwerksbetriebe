@@ -112,7 +112,7 @@ test('Papierkorb: nichts wird endgültig gelöscht, „Wiederherstellen“ holt 
     await page.goto('/emails/trash');
 
     // Hinweis über der Liste, Info daneben per Klick.
-    await expect(page.getByText('Gelöschte E-Mails bleiben hier liegen. Das Programm löscht keine E-Mail endgültig.')).toBeVisible();
+    await expect(page.getByText('Gelöschte E-Mails bleiben 30 Tage hier sichtbar. Danach werden sie ausgeblendet, das Programm löscht keine E-Mail endgültig.')).toBeVisible();
     await page.getByRole('button', { name: 'Mehr zu: Papierkorb' }).click();
     const infoFenster = page.getByRole('dialog', { name: 'Papierkorb' });
     await expect(infoFenster).toContainText('Mit „Wiederherstellen“ liegt die E-Mail wieder in ihrem alten Ordner.');
@@ -143,10 +143,10 @@ test('Papierkorb: nichts wird endgültig gelöscht, „Wiederherstellen“ holt 
     expect(mit.geloescht).toEqual([]);
 });
 
-test('Spam: Hinweis „nichts wird gelöscht“ und Absender sperren ohne Löschen', async ({ page }, info) => {
+test('Spam: Hinweis „ausgeblendet, nicht gelöscht“ und Absender sperren ohne Löschen', async ({ page }, info) => {
     const mit = await vorbereiten(page);
     await page.goto('/emails/spam');
-    await expect(page.getByText('Hier landet, was als Spam erkannt oder von dir so markiert wurde. Es wird nichts gelöscht.')).toBeVisible();
+    await expect(page.getByText('Hier landet, was als Spam erkannt oder von dir so markiert wurde. Nach 30 Tagen werden E-Mails hier ausgeblendet, gelöscht wird nichts.')).toBeVisible();
     await page.getByRole('button', { name: 'Mehr zu: Spam' }).click();
     await expect(page.getByRole('dialog', { name: 'Spam' })).toContainText('eine Sperre des Absenders wird aufgehoben');
     await designPruefung(page, info, 'email-spam-info', { primaerAktion: page.getByRole('button', { name: 'Mehr zu: Spam' }) });

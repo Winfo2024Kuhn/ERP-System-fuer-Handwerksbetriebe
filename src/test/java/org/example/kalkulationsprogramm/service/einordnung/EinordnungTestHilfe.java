@@ -21,7 +21,13 @@ public final class EinordnungTestHilfe {
     }
 
     public static Email setzeKategorie(Email email, EinordnungKategorie kategorie, EinordnungQuelle quelle) {
-        email.getEinordnung().setze(kategorie, quelle, "TEST", null, ZEITPUNKT);
+        return setzeKategorie(email, kategorie, quelle, ZEITPUNKT);
+    }
+
+    /** Kategorie mit Quelle und Zeitpunkt der Einordnung (für die 30-Tage-Frist der Ordner). */
+    public static Email setzeKategorie(Email email, EinordnungKategorie kategorie, EinordnungQuelle quelle,
+            LocalDateTime eingeordnetAm) {
+        email.getEinordnung().setze(kategorie, quelle, "TEST", null, eingeordnetAm);
         return email;
     }
 

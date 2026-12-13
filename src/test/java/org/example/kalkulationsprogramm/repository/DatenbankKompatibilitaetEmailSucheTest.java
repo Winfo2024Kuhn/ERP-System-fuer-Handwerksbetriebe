@@ -61,7 +61,7 @@ import jakarta.persistence.EntityManager;
         "spring.flyway.enabled=true", "spring.flyway.baseline-on-migrate=true", "spring.flyway.out-of-order=true",
         "spring.flyway.validate-on-migrate=false", "spring.jpa.show-sql=false" })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ FlywayStartSetupConfig.class, SteuerberaterOrdner.class })
+@Import({ FlywayStartSetupConfig.class, SteuerberaterOrdner.class, FristOrdnerAbfragen.class })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @EnabledIfSystemProperty(named = "kompat.db.url", matches = "jdbc:postgresql:.*")
 class DatenbankKompatibilitaetEmailSucheTest {
@@ -73,11 +73,14 @@ class DatenbankKompatibilitaetEmailSucheTest {
         KompatibilitaetsDatenbank.eintragen(r);
     }
 
+    private static final java.time.LocalDateTime OHNE_FRIST = java.time.LocalDateTime.of(1900, 1, 1, 0, 0);
+
     @Autowired EntityManager em;
     @Autowired PlatformTransactionManager transaktionen;
     @Autowired EmailRepository emailRepository;
     @Autowired EmailSucheRepository sucheRepository;
     @Autowired SteuerberaterOrdner steuerberaterOrdner;
+    @Autowired FristOrdnerAbfragen fristOrdnerAbfragen;
     @MockitoBean SteuerberaterKontaktService steuerberaterKontaktService;
 
     TransactionTemplate tx;
@@ -211,9 +214,11 @@ class DatenbankKompatibilitaetEmailSucheTest {
                 .filter(e -> !nichtZugeordnetIds.contains(e.getId())).toList());
         listen.put(EmailOrdner.SENT, emailRepository.findByDirectionOrderBySentAtDesc(EmailDirection.OUT).stream()
                 .filter(e -> e.getDeletedAt() == null).toList());
-        listen.put(EmailOrdner.TRASH, emailRepository.findByDeletedAtIsNotNullOrderByDeletedAtDesc());
-        listen.put(EmailOrdner.SPAM, emailRepository.findSpamOrdner());
-        listen.put(EmailOrdner.NEWSLETTER, emailRepository.findNewsletterOrdner());
+        // Die Suche kennt keine Frist: Ordnerlisten hier ohne Frist (ab Jahr 1900) vergleichen.
+        for (EmailOrdner mitFrist : List.of(EmailOrdner.TRASH, EmailOrdner.SPAM, EmailOrdner.NEWSLETTER)) {
+            listen.put(mitFrist, fristOrdnerAbfragen.seite(mitFrist, OHNE_FRIST,
+                    new FristOrdnerAbfragen.Leser(null, null), false, 0, Integer.MAX_VALUE));
+        }
         listen.put(EmailOrdner.STARRED, emailRepository.findStarred());
         listen.put(EmailOrdner.PROJECTS, emailRepository.findProjectEmails());
         listen.put(EmailOrdner.OFFERS, emailRepository.findAnfrageEmails());

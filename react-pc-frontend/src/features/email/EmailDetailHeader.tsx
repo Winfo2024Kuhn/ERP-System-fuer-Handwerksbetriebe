@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { MoreHorizontal, Reply, ReplyAll, Forward, Star, Trash2, FolderPlus, FolderInput, Download,
-    Inbox, ShieldAlert, ShieldCheck, ShieldX, CheckCircle2, RotateCcw } from 'lucide-react';
+    ShieldAlert, RotateCcw } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
     DropdownMenuSeparator, DropdownMenuLabel, DropdownMenuSub, DropdownMenuSubTrigger,
@@ -13,9 +13,10 @@ import { ermittleEmailZuordnung } from './emailZuordnung';
 import { EmailZuordnungLink } from './EmailZuordnungLink';
 import { PostfachSchild } from './PostfachSchild';
 import { VERSCHIEBE_ZIELE, type VerschiebeZiel } from './emailOrdner';
+import { EINORDNUNG, einordnungsKnoepfe, type EinordnungsArt } from './spamAktionen';
 
 type Action = () => void | Promise<void>;
-interface Props {
+export interface EmailDetailHeaderProps {
     email: EmailItem;
     /** Wo die Mail liegt; `null`, wenn unbekannt (Suche in allen Ordnern). */
     folder: EmailOrdnerWert | null; onReply: Action; onForward: Action; onAssign: Action;
@@ -25,12 +26,14 @@ interface Props {
     /** Papierkorb: in den Ursprungsordner zurückholen (sichtbarer Knopf statt Löschen). */
     onRestore: Action;
     onMove: (target: VerschiebeZiel) => void | Promise<void>;
-    onSpam: Action; onNotSpam: Action; onBlock: Action; onNotNewsletter: Action; onConfirmNewsletter: Action;
+    /** Spam- und Newsletter-Knöpfe; welche es gibt, sagt `einordnungsKnoepfe` (wie in der Sammelleiste). */
+    onEinordnen: (art: EinordnungsArt) => void | Promise<void>;
+    onBlock: Action;
 }
 
 /** Häufige Aktionen bleiben sichtbar; weitere Aktionen öffnen ein Portal mit Tastatursteuerung. */
 export function EmailDetailHeader({ email, folder, onReply, onReplyAll, onForward, onAssign, onStar, onDelete, onRestore,
-    onMove, onSpam, onNotSpam, onBlock, onNotNewsletter, onConfirmNewsletter }: Props) {
+    onMove, onEinordnen, onBlock }: EmailDetailHeaderProps) {
     const [busy, setBusy] = useState(false);
     const toast = useToast();
     const run = async (action: Action) => {
@@ -54,7 +57,7 @@ export function EmailDetailHeader({ email, folder, onReply, onReplyAll, onForwar
                 {email.subject || '(Kein Betreff)'}
             </h2>
             <div className="flex shrink-0 items-center gap-1">
-                {imPapierkorb && <Button variant="outline" size="sm" onClick={() => void run(onRestore)}
+                {imPapierkorb && <Button size="sm" onClick={() => void run(onRestore)}
                     disabled={busy} className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 h-8 rounded-lg gap-1.5">
                     <RotateCcw className="h-4 w-4" />Wiederherstellen
                 </Button>}
@@ -101,12 +104,10 @@ export function EmailDetailHeader({ email, folder, onReply, onReplyAll, onForwar
                                         </DropdownMenuItem>)}
                                 </DropdownMenuSubContent></DropdownMenuPortal>
                             </DropdownMenuSub>
-                            {folder === 'spam' && <DropdownMenuItem onSelect={() => void run(onNotSpam)}><ShieldCheck />Kein Spam</DropdownMenuItem>}
-                            {folder !== 'spam' && folder !== 'trash' && !zuordnung && <DropdownMenuItem onSelect={() => void run(onSpam)}><ShieldX />Als Spam markieren</DropdownMenuItem>}
-                            {folder === 'newsletter' && <>
-                                <DropdownMenuItem onSelect={() => void run(onNotNewsletter)}><Inbox />Kein Newsletter</DropdownMenuItem>
-                                <DropdownMenuItem onSelect={() => void run(onConfirmNewsletter)}><CheckCircle2 />Newsletter bestätigen</DropdownMenuItem>
-                            </>}
+                            {einordnungsKnoepfe(folder, !zuordnung).map(art => {
+                                const { label, icon: Icon } = EINORDNUNG[art];
+                                return <DropdownMenuItem key={art} onSelect={() => void run(() => onEinordnen(art))}><Icon />{label}</DropdownMenuItem>;
+                            })}
                             <DropdownMenuItem onSelect={() => void run(onBlock)}><ShieldAlert />Absender sperren</DropdownMenuItem>
                         </>}
                         {!imPapierkorb && <>
