@@ -1,3 +1,4 @@
+import { isoDatum } from '../../lib/datum';
 import { istReineEinzelAdresse } from '../../lib/emailAddress';
 
 /** Ansprechpartner eines Lieferanten, wie ihn `/api/lieferanten/{id}/ansprechpartner` liefert. */
@@ -13,18 +14,22 @@ export interface LieferantAnsprechpartner {
     mobiltelefon: string | null;
     email: string | null;
     notiz: string | null;
+    /** `YYYY-MM-DD`, freiwillig; erscheint im Kalender (ohne Alter). Fehlt bei älterem Server. */
+    geburtstag?: string | null;
 }
 
 /** Body für POST/PUT: dieselben Felder ohne `id`, leere Felder als `null`. */
 export type AnsprechpartnerAnfrage = Omit<LieferantAnsprechpartner, 'id' | 'nachname'> & { nachname: string };
 
 /** Formularstand im Dialog: alles als Text, leer statt null. */
-export type AnsprechpartnerEntwurf = { [K in keyof AnsprechpartnerAnfrage]: string };
+export type AnsprechpartnerEntwurf = { [K in keyof AnsprechpartnerAnfrage]-?: string };
 
 export type EntwurfFeld = keyof AnsprechpartnerEntwurf;
 
 /** Höchstlängen wie im Backend (API-Vertrag). */
-export const MAX_LAENGE: Readonly<Record<Exclude<EntwurfFeld, 'anrede'>, number>> = {
+type TextFeld = Exclude<EntwurfFeld, 'anrede' | 'geburtstag'>;
+
+export const MAX_LAENGE: Readonly<Record<TextFeld, number>> = {
     vorname: 100,
     nachname: 255,
     aufgabe: 100,
@@ -34,7 +39,7 @@ export const MAX_LAENGE: Readonly<Record<Exclude<EntwurfFeld, 'anrede'>, number>
     notiz: 1000,
 };
 
-const FELD_NAME: Readonly<Record<Exclude<EntwurfFeld, 'anrede'>, string>> = {
+const FELD_NAME: Readonly<Record<TextFeld, string>> = {
     vorname: 'Der Vorname',
     nachname: 'Der Nachname',
     aufgabe: 'Die Aufgabe',
@@ -48,7 +53,7 @@ const FELD_NAME: Readonly<Record<Exclude<EntwurfFeld, 'anrede'>, string>> = {
 const ANREDE_VOR_NAME: Readonly<Record<string, string>> = { HERR: 'Herr', FRAU: 'Frau', FAMILIE: 'Familie' };
 
 export function leererEntwurf(): AnsprechpartnerEntwurf {
-    return { anrede: '', vorname: '', nachname: '', aufgabe: '', telefon: '', mobiltelefon: '', email: '', notiz: '' };
+    return { anrede: '', vorname: '', nachname: '', aufgabe: '', telefon: '', mobiltelefon: '', email: '', notiz: '', geburtstag: '' };
 }
 
 export function entwurfAus(ap: LieferantAnsprechpartner): AnsprechpartnerEntwurf {
@@ -61,6 +66,7 @@ export function entwurfAus(ap: LieferantAnsprechpartner): AnsprechpartnerEntwurf
         mobiltelefon: ap.mobiltelefon ?? '',
         email: ap.email ?? '',
         notiz: ap.notiz ?? '',
+        geburtstag: ap.geburtstag ?? '',
     };
 }
 
@@ -78,9 +84,10 @@ export interface EntwurfFehler {
 /**
  * Prüft den Entwurf vor dem Speichern: Nachname ist Pflicht, eine eingetragene
  * E-Mail-Adresse muss eine einzelne gültige Adresse sein, kein Feld ist länger
- * als im Backend erlaubt. Liefert den ersten Fehler oder `null`.
+ * als im Backend erlaubt, ein Geburtstag liegt nicht nach `heute` (`YYYY-MM-DD`).
+ * Liefert den ersten Fehler oder `null`.
  */
-export function pruefeEntwurf(entwurf: AnsprechpartnerEntwurf): EntwurfFehler | null {
+export function pruefeEntwurf(entwurf: AnsprechpartnerEntwurf, heute: string = isoDatum(new Date())): EntwurfFehler | null {
     if (!entwurf.nachname.trim()) return { feld: 'nachname', meldung: 'Bitte einen Nachnamen eintragen.' };
     for (const feld of Object.keys(MAX_LAENGE) as (keyof typeof MAX_LAENGE)[]) {
         const max = MAX_LAENGE[feld];
@@ -91,6 +98,9 @@ export function pruefeEntwurf(entwurf: AnsprechpartnerEntwurf): EntwurfFehler | 
     const email = entwurf.email.trim();
     if (email && !istReineEinzelAdresse(email)) {
         return { feld: 'email', meldung: 'Die E-Mail-Adresse sieht nicht richtig aus (Beispiel: name@firma.de).' };
+    }
+    if (entwurf.geburtstag && entwurf.geburtstag > heute) {
+        return { feld: 'geburtstag', meldung: 'Der Geburtstag darf nicht in der Zukunft liegen.' };
     }
     return null;
 }
@@ -107,5 +117,6 @@ export function zuAnfrage(entwurf: AnsprechpartnerEntwurf): AnsprechpartnerAnfra
         mobiltelefon: wert(entwurf.mobiltelefon),
         email: wert(entwurf.email),
         notiz: wert(entwurf.notiz),
+        geburtstag: wert(entwurf.geburtstag),
     };
 }

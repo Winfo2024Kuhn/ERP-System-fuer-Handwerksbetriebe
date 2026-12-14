@@ -226,6 +226,30 @@ class KundeControllerTest {
         assertThat(bestehend.getZahlungsziel()).isEqualTo(21);
     }
 
+    @Test
+    @DisplayName("Geburtstag wird gespeichert, ein Datum in der Zukunft abgelehnt")
+    void geburtstag() throws Exception {
+        Kunde bestehend = bestehenderKunde(21);
+        var payload = new java.util.HashMap<String, Object>();
+        payload.put("kundennummer", "K-12");
+        payload.put("name", "Max Mustermann");
+        payload.put("geburtstag", "1980-12-17");
+        mockMvc.perform(put("/api/kunden/12")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(payload)))
+                .andExpect(status().isOk());
+        assertThat(bestehend.getGeburtstag()).isEqualTo(java.time.LocalDate.of(1980, 12, 17));
+
+        payload.put("geburtstag", "2999-01-01");
+        mockMvc.perform(put("/api/kunden/12")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(payload)))
+                .andExpect(status().isBadRequest())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(
+                        org.hamcrest.Matchers.containsString("Der Geburtstag darf nicht in der Zukunft liegen.")));
+        assertThat(bestehend.getGeburtstag()).isEqualTo(java.time.LocalDate.of(1980, 12, 17));
+    }
+
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(ints = {0, -5, 366, Integer.MAX_VALUE})
     @DisplayName("Zahlungsziel außerhalb von 1 bis 365 Tagen wird abgelehnt")

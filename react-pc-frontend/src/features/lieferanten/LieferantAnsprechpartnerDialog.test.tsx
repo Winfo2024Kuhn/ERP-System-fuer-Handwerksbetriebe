@@ -31,7 +31,7 @@ describe('LieferantAnsprechpartnerDialog', () => {
         rendern();
         const dialog = screen.getByRole('dialog', { name: 'Ansprechpartner hinzufügen' });
         const d = within(dialog);
-        const felder = ['Anrede', 'Vorname', 'Nachname *', 'Aufgabe', 'Telefon', 'Handy', 'E-Mail', 'Notiz'].map(name => d.getByLabelText(name));
+        const felder = ['Anrede', 'Vorname', 'Nachname *', 'Aufgabe', 'Telefon', 'Handy', 'E-Mail', 'Geburtstag', 'Notiz'].map(name => d.getByLabelText(name));
         for (let i = 1; i < felder.length; i++) {
             // Jedes Feld steht im DOM hinter dem vorigen.
             expect(felder[i - 1].compareDocumentPosition(felder[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -39,6 +39,14 @@ describe('LieferantAnsprechpartnerDialog', () => {
         expect(d.getByLabelText('Nachname *')).toBeRequired();
         expect(d.getByLabelText('Aufgabe')).toHaveAttribute('placeholder', 'z. B. Außendienst, Innendienst, Buchhaltung');
         expect(d.getByLabelText('Nachname *')).toHaveAttribute('maxLength', '255');
+    });
+
+    it('zeigt einen gespeicherten Geburtstag und reicht ihn beim Speichern weiter', async () => {
+        const user = userEvent.setup();
+        const { onSpeichern } = rendern({ ansprechpartner: { ...MAX, geburtstag: '1980-05-01' } });
+        expect(screen.getByLabelText('Geburtstag')).toHaveTextContent('01.05.1980');
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
+        expect(onSpeichern).toHaveBeenCalledWith(expect.objectContaining({ geburtstag: '1980-05-01' }));
     });
 
     it('sperrt Speichern mit sichtbarem Grund, bis ein Nachname da ist', async () => {

@@ -6,6 +6,7 @@ import org.example.kalkulationsprogramm.util.EmailAdressen;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.util.Locale;
 
 /**
@@ -28,10 +29,15 @@ public final class LieferantAnsprechpartnerEingabe {
 
     /** Bereinigte Werte, fertig zum Speichern. */
     public record Werte(Anrede anrede, String vorname, String nachname, String aufgabe, String telefon,
-                        String mobiltelefon, String email, String notiz) {
+                        String mobiltelefon, String email, String notiz, LocalDate geburtstag) {
     }
 
     public static Werte pruefe(LieferantAnsprechpartnerRequestDto r) {
+        return pruefe(r, LocalDate.now());
+    }
+
+    /** Wie {@link #pruefe(LieferantAnsprechpartnerRequestDto)}, mit festem „heute“ für den Geburtstag. */
+    public static Werte pruefe(LieferantAnsprechpartnerRequestDto r, LocalDate heute) {
         if (r == null) {
             throw fehler("Bitte einen Nachnamen eintragen.");
         }
@@ -50,7 +56,15 @@ public final class LieferantAnsprechpartnerEingabe {
                 text(r.getTelefon(), MAX_TELEFON, "Telefon"),
                 text(r.getMobiltelefon(), MAX_TELEFON, "Mobiltelefon"),
                 email,
-                text(r.getNotiz(), MAX_NOTIZ, "Notiz"));
+                text(r.getNotiz(), MAX_NOTIZ, "Notiz"),
+                geburtstag(r.getGeburtstag(), heute));
+    }
+
+    private static LocalDate geburtstag(LocalDate geburtstag, LocalDate heute) {
+        if (geburtstag != null && geburtstag.isAfter(heute)) {
+            throw fehler("Der Geburtstag darf nicht in der Zukunft liegen.");
+        }
+        return geburtstag;
     }
 
     private static String text(String roh, int max, String feld) {

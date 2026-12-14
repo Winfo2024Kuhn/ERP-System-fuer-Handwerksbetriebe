@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Brain, Check, Clock, FolderOpen, Mail, Phone, Shield, ShoppingCart } from 'lucide-react';
+import { Brain, CalendarDays, Check, Clock, FolderOpen, Mail, Phone, Shield, ShoppingCart } from 'lucide-react';
 import { EmailSettingsSection } from './sections/EmailSettingsSection';
 import { DateiOrdnerSection } from './sections/DateiOrdnerSection';
 import { KiSettingsSection } from './sections/KiSettingsSection';
 import { ZeiterfassungSection } from './sections/ZeiterfassungSection';
+import { KalenderSettingsSection } from './sections/KalenderSettingsSection';
 import { TelefonSettingsSection } from './sections/TelefonSettingsSection';
 import { BerechtigungenSection } from './sections/BerechtigungenSection';
 import { IdsSettingsSection } from './sections/IdsSettingsSection';
@@ -23,7 +24,7 @@ import { useOptionalAuth } from '../../auth/AuthContext';
  * mehr an.</p>
  */
 
-type TabId = 'email' | 'dateien' | 'ki' | 'zeiterfassung' | 'telefon' | 'ids' | 'berechtigungen';
+type TabId = 'email' | 'dateien' | 'ki' | 'zeiterfassung' | 'kalender' | 'telefon' | 'ids' | 'berechtigungen';
 
 interface TabDefinition {
     id: TabId;
@@ -38,6 +39,7 @@ const TABS: TabDefinition[] = [
     { id: 'dateien', label: 'Dateien', icon: <FolderOpen className="w-4 h-4" /> },
     { id: 'ki', label: 'KI-Funktionen', icon: <Brain className="w-4 h-4" /> },
     { id: 'zeiterfassung', label: 'Zeiterfassung', icon: <Clock className="w-4 h-4" /> },
+    { id: 'kalender', label: 'Kalender', icon: <CalendarDays className="w-4 h-4" />, nurAdmin: true },
     { id: 'telefon', label: 'Telefon', icon: <Phone className="w-4 h-4" /> },
     { id: 'ids', label: 'Lieferanten-Shops', icon: <ShoppingCart className="w-4 h-4" />, nurAdmin: true },
     { id: 'berechtigungen', label: 'Abteilungen & Rechte', icon: <Shield className="w-4 h-4" /> },
@@ -232,6 +234,7 @@ export function SystemSetupConfigurator({ onSaved }: SystemSetupConfiguratorProp
                 {activeTab === 'dateien' && <DateiOrdnerSection onSaved={handleSaved} />}
                 {activeTab === 'ki' && <KiSettingsSection onSaved={handleSaved} />}
                 {activeTab === 'zeiterfassung' && <ZeiterfassungSection onSaved={handleSaved} />}
+                {activeTab === 'kalender' && istAdmin && <KalenderSettingsSection onSaved={handleSaved} />}
                 {activeTab === 'telefon' && <TelefonSettingsSection onSaved={handleSaved} />}
                 {activeTab === 'ids' && istAdmin && <IdsSettingsSection onSaved={handleSaved} />}
                 {activeTab === 'berechtigungen' && <BerechtigungenSection />}

@@ -130,4 +130,23 @@ class LieferantAnsprechpartnerEingabeTest {
         assertThat(w.nachname()).isEqualTo("<script>alert(1)</script>");
         assertThat(w.notiz()).isEqualTo("<b>fett</b>");
     }
+
+    @Test
+    @DisplayName("Geburtstag: heute und früher erlaubt, Zukunft abgelehnt")
+    void geburtstag() {
+        java.time.LocalDate heute = java.time.LocalDate.of(2026, 12, 14);
+        LieferantAnsprechpartnerRequestDto r = anfrage("Mustermann");
+        r.setGeburtstag(java.time.LocalDate.of(1980, 12, 17));
+        assertThat(LieferantAnsprechpartnerEingabe.pruefe(r, heute).geburtstag())
+                .isEqualTo(java.time.LocalDate.of(1980, 12, 17));
+        r.setGeburtstag(heute);
+        assertThat(LieferantAnsprechpartnerEingabe.pruefe(r, heute).geburtstag()).isEqualTo(heute);
+
+        r.setGeburtstag(heute.plusDays(1));
+        assertThatThrownBy(() -> LieferantAnsprechpartnerEingabe.pruefe(r, heute))
+                .isInstanceOfSatisfying(ResponseStatusException.class, e -> {
+                    assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(e.getReason()).isEqualTo("Der Geburtstag darf nicht in der Zukunft liegen.");
+                });
+    }
 }

@@ -1,16 +1,21 @@
 package org.example.kalkulationsprogramm.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.KalenderEintrag;
+import org.example.kalkulationsprogramm.domain.KalenderEintragArt;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.service.KalenderService;
 import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,6 +41,12 @@ public class KalenderController {
 
     /**
      * DTO für Kalendereinträge (zur Vermeidung von Lazy-Loading-Problemen).
+     *
+     * <p>{@code art}: {@code TERMIN} oder {@code ANFRAGE_FRIST} (Rückmelde-Termin einer Website-Anfrage);
+     * {@code erledigtAm}: wann erledigt, sonst {@code null}. Bei einer Frist stehen Kunde in {@code kundeName},
+     * Bauvorhaben in {@code anfrageBetreff} und der Eingang der Anfrage in {@code anfrageEingangAm}; ist die
+     * Anfrage inzwischen ein Projekt, zeigen {@code projektId}/{@code projektName} darauf und die Anfrage-Felder
+     * sind leer.
      */
     public record KalenderEintragDto(
             Long id,
@@ -54,10 +65,13 @@ public class KalenderController {
             String lieferantName,
             Long anfrageId,
             String anfrageBetreff,
+            LocalDate anfrageEingangAm,
             Long erstellerId,
             String erstellerName,
             List<TeilnehmerDto> teilnehmer,
-            boolean darfBearbeiten) {
+            boolean darfBearbeiten,
+            String art,
+            LocalDateTime erledigtAm) {
 
         static KalenderEintragDto fromEntity(KalenderEintrag e, boolean darfBearbeiten) {
             List<TeilnehmerDto> teilnehmerDtos = new ArrayList<>();
@@ -84,11 +98,24 @@ public class KalenderController {
                     e.getLieferant() != null ? e.getLieferant().getLieferantenname() : null,
                     e.getAnfrage() != null ? e.getAnfrage().getId() : null,
                     e.getAnfrage() != null ? e.getAnfrage().getBauvorhaben() : null,
+                    eingangAm(e.getAnfrage()),
                     e.getErsteller() != null ? e.getErsteller().getId() : null,
                     e.getErsteller() != null ? e.getErsteller().getVorname() + " " + e.getErsteller().getNachname()
                             : null,
                     teilnehmerDtos,
-                    darfBearbeiten);
+                    darfBearbeiten,
+                    e.getArt() != null ? e.getArt().name() : KalenderEintragArt.TERMIN.name(),
+                    e.getErledigtAm());
+        }
+
+        private static LocalDate eingangAm(Anfrage anfrage) {
+            if (anfrage == null) {
+                return null;
+            }
+            if (anfrage.getAnlegedatum() != null) {
+                return anfrage.getAnlegedatum();
+            }
+            return anfrage.getCreatedAt() != null ? anfrage.getCreatedAt().toLocalDate() : null;
         }
     }
 
@@ -209,6 +236,25 @@ public class KalenderController {
         KalenderService.KalenderBetrachter betrachter = kalenderService.betrachter(authentication);
         KalenderEintrag saved = kalenderService.aktualisieren(id, request.alsDaten(), betrachter);
         return ResponseEntity.ok(KalenderEintragDto.fromEntity(saved, kalenderService.darfBearbeiten(saved, betrachter)));
+    }
+
+    /** Body für {@code PUT /api/kalender/{id}/erledigt}. */
+    public record ErledigtRequest(Boolean erledigt) {
+    }
+
+    /**
+     * Markiert einen Eintrag als erledigt bzw. öffnet ihn wieder. Darf, wer bearbeiten darf; eine
+     * Website-Anfrage-Frist zusätzlich jeder, der sie sieht.
+     */
+    @PutMapping("/{id}/erledigt")
+    public KalenderEintragDto setzeErledigt(@PathVariable Long id, @RequestBody(required = false) ErledigtRequest request,
+            Authentication authentication) {
+        if (request == null || request.erledigt() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bitte angeben, ob der Termin erledigt ist.");
+        }
+        KalenderService.KalenderBetrachter betrachter = kalenderService.betrachter(authentication);
+        KalenderEintrag saved = kalenderService.setzeErledigt(id, request.erledigt(), betrachter);
+        return KalenderEintragDto.fromEntity(saved, kalenderService.darfBearbeiten(saved, betrachter));
     }
 
     /**

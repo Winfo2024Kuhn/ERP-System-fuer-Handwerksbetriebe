@@ -103,7 +103,7 @@ class UrlaubsantragServiceTest {
 
     private UrlaubsantragService service(TagesSollService soll) {
         return new UrlaubsantragService(repository, mitarbeiterRepository, abwesenheitRepository, feiertagService,
-                zeitkontoService, monatsSaldoService, soll, langzeitkrankmeldungService, urlaubskontoService,
+                new WerktageRechner(feiertagService), zeitkontoService, monatsSaldoService, soll, langzeitkrankmeldungService, urlaubskontoService,
                 webPushService);
     }
 

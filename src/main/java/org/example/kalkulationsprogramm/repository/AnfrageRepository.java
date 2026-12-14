@@ -12,6 +12,30 @@ import org.springframework.data.repository.query.Param;
 
 public interface AnfrageRepository extends JpaRepository<Anfrage, Long> {
 
+     /**
+      * JPQL-Bedingung „Anfrage {@code a} wartet noch auf eine Antwort“: nicht in ein Projekt umgewandelt, nicht
+      * abgeschlossen, und weder eine eigene E-Mail (die automatische Eingangsbestätigung und unzustellbare Mails
+      * zählen nicht) noch ein verschicktes Dokument ging an den Kunden. Eine Quelle für die Glocke
+      * ({@link #findUnbeantworteteFunnelAnfragen}) und das automatische Erledigen der Rückmelde-Termine
+      * ({@code KalenderEintragRepository.erledigeBeantworteteFristen}).
+      *
+      * <p>Nur Konstante: wird ausschließlich mit festen JPQL-Texten verkettet, nie mit Eingaben.
+      */
+     String UNBEANTWORTET = """
+               a.projekt IS NULL
+                 AND a.abgeschlossen = false
+                 AND NOT EXISTS (
+                     SELECT 1 FROM Email e
+                     WHERE e.anfrage = a
+                       AND e.direction = org.example.kalkulationsprogramm.domain.EmailDirection.OUT
+                       AND e.automatischeBestaetigung = false
+                       AND e.zustellStatus <> org.example.kalkulationsprogramm.domain.ZustellStatus.UNZUSTELLBAR)
+                 AND NOT EXISTS (
+                     SELECT 1 FROM AusgangsGeschaeftsDokument d
+                     WHERE d.anfrage = a
+                       AND d.versandDatum IS NOT NULL)
+               """;
+
      /** Schlanke Zeile fürs Anruf-Fenster – ohne die EAGER-Felder der ganzen Anfrage. */
      interface AnrufUeberblickZeile {
           Long getId();
@@ -116,19 +140,8 @@ public interface AnfrageRepository extends JpaRepository<Anfrage, Long> {
                LEFT JOIN FETCH a.kunde k
                JOIN a.notizen n
                JOIN n.mitarbeiter m
-               WHERE a.projekt IS NULL
-                 AND a.abgeschlossen = false
-                 AND m.systemKennung = :kennung
-                 AND NOT EXISTS (
-                     SELECT 1 FROM Email e
-                     WHERE e.anfrage = a
-                       AND e.direction = org.example.kalkulationsprogramm.domain.EmailDirection.OUT
-                       AND e.automatischeBestaetigung = false
-                       AND e.zustellStatus <> org.example.kalkulationsprogramm.domain.ZustellStatus.UNZUSTELLBAR)
-                 AND NOT EXISTS (
-                     SELECT 1 FROM AusgangsGeschaeftsDokument d
-                     WHERE d.anfrage = a
-                       AND d.versandDatum IS NOT NULL)
+               WHERE m.systemKennung = :kennung
+               """ + " AND " + UNBEANTWORTET + """
                ORDER BY a.createdAt DESC
                """)
      List<Anfrage> findUnbeantworteteFunnelAnfragen(@org.springframework.data.repository.query.Param("kennung") String systemKennung);

@@ -11,7 +11,7 @@ import type { LieferantAnsprechpartner } from './ansprechpartnerEntwurf';
 const leer = { anrede: null, vorname: null, aufgabe: null, telefon: null, mobiltelefon: null, email: null, notiz: null };
 const MAX: LieferantAnsprechpartner = {
     ...leer, id: 1, anrede: 'HERR', vorname: 'Max', nachname: 'Mustermann', aufgabe: 'Außendienst',
-    mobiltelefon: '0171 1234567', email: 'max@muster.de', notiz: 'Montags nicht erreichbar',
+    mobiltelefon: '0171 1234567', email: 'max@muster.de', notiz: 'Montags nicht erreichbar', geburtstag: '1980-05-01',
 };
 const ERIKA: LieferantAnsprechpartner = { ...leer, id: 2, vorname: 'Erika', nachname: 'Musterfrau', telefon: '0511 123-12' };
 
@@ -66,6 +66,9 @@ describe('LieferantAnsprechpartnerTab', () => {
         expect(m.getByRole('link', { name: '0171 1234567' })).toHaveAttribute('href', 'tel:0171 1234567');
         expect(m.getByRole('link', { name: 'max@muster.de' })).toHaveAttribute('href', 'mailto:max@muster.de');
         expect(m.getByText('Montags nicht erreichbar')).toBeInTheDocument();
+        // Geburtstag ohne Jahr, also ohne Rückschluss aufs Alter.
+        expect(m.getByText('1. Mai')).toBeInTheDocument();
+        expect(max).not.toHaveTextContent('1980');
         expect(m.getByRole('button', { name: 'Max Mustermann bearbeiten' })).toHaveAttribute('title', 'Ansprechpartner bearbeiten');
         expect(m.getByRole('button', { name: 'Max Mustermann löschen' })).toHaveAttribute('title', 'Ansprechpartner löschen');
         expect(within(screen.getByRole('listitem', { name: 'Erika Musterfrau' })).getByRole('link', { name: '0511 123-12' })).toBeInTheDocument();

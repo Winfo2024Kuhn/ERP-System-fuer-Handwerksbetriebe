@@ -17,6 +17,8 @@ import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.domain.EmailZuordnungTyp;
+import org.example.kalkulationsprogramm.service.terminkalender.AnfrageAntwortFrist;
+import org.example.kalkulationsprogramm.service.terminkalender.AnfrageFristEinstellung;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -29,6 +31,7 @@ class AnfrageBestaetigungVersandServiceTest {
     private SystemSettingsService systemSettingsService;
     private EmailOutboundPersistenceService outboundPersistenceService;
     private EmailService emailService;
+    private AnfrageAntwortFrist antwortFrist;
     private AnfrageBestaetigungVersandService service;
 
     @BeforeEach
@@ -38,13 +41,16 @@ class AnfrageBestaetigungVersandServiceTest {
         systemSettingsService = Mockito.mock(SystemSettingsService.class);
         outboundPersistenceService = Mockito.mock(EmailOutboundPersistenceService.class);
         emailService = Mockito.mock(EmailService.class);
+        antwortFrist = Mockito.mock(AnfrageAntwortFrist.class);
+        given(antwortFrist.einstellung()).willReturn(new AnfrageFristEinstellung(true, 3, 4));
+        given(antwortFrist.datumFuer(LocalDate.of(2026, 5, 11), 4)).willReturn(LocalDate.of(2026, 5, 15));
 
         // Echte Spring-Bean-Verkabelung umgehen: wir ueberschreiben die
         // EmailService-Factory, damit der Test keinen echten SMTP-Connect macht.
         service = new AnfrageBestaetigungVersandService(
                 emailTextTemplateService, emailSignatureService, systemSettingsService,
                 Mockito.mock(org.example.kalkulationsprogramm.service.mail.SentMailArchiver.class),
-                outboundPersistenceService) {
+                outboundPersistenceService, antwortFrist) {
             @Override
             EmailService baueEmailService() {
                 return emailService;
@@ -90,6 +96,8 @@ class AnfrageBestaetigungVersandServiceTest {
         assertThat(ctx).containsEntry("ANFRAGE_DATUM", LocalDate.of(2026, 5, 11)
                 .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")));
         assertThat(ctx).containsEntry("ANFRAGENUMMER", "42");
+        assertThat(ctx).containsEntry("ANTWORTFRIST", "3–4 Werktage");
+        assertThat(ctx).containsEntry("ANTWORTFRIST_DATUM", "15.05.2026");
 
         verify(emailService).sendEmailAndReturnMessageId(
                 eq("max@example.de"),
@@ -276,6 +284,21 @@ class AnfrageBestaetigungVersandServiceTest {
         boolean ok = service.versendeBestaetigung(anfrage, "Max", "Mustermann", "Hallo");
 
         assertThat(ok).isFalse();
+    }
+
+    @Test
+    void antwortfrist_gleicheWerte_undFehlerBeimDatum_lassenDieMailTrotzdemRaus() {
+        given(antwortFrist.einstellung()).willReturn(new AnfrageFristEinstellung(true, 1, 1));
+        given(antwortFrist.datumFuer(any(), Mockito.anyInt())).willThrow(new IllegalStateException("Feiertage weg"));
+        given(emailTextTemplateService.render(eq("WEBSITE_ANFRAGE_BESTAETIGUNG"), any()))
+                .willReturn(new EmailService.EmailContent("Anfrage erhalten", "<p>Hallo</p>"));
+
+        assertThat(service.versendeBestaetigung(baseAnfrage(), "Max", "Mustermann", "")).isTrue();
+
+        ArgumentCaptor<Map<String, String>> ctxCaptor = mapCaptor();
+        verify(emailTextTemplateService).render(eq("WEBSITE_ANFRAGE_BESTAETIGUNG"), ctxCaptor.capture());
+        assertThat(ctxCaptor.getValue()).containsEntry("ANTWORTFRIST", "1 Werktag")
+                .containsEntry("ANTWORTFRIST_DATUM", "");
     }
 
     private static Anfrage baseAnfrage() {

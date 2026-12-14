@@ -39,7 +39,7 @@ export default function KalenderPage({ token, syncStatus, onSync }: KalenderPage
     const terminParam = searchParams.get('termin')
 
     // Kein useMemo nötig: der Hook liest aus dem Bereich nur die beiden Datumsstrings.
-    const { termineProTag, laedt, fehler, neuLaden } = useKalenderDaten(token, sichtbarerBereich(datum))
+    const { termineProTag, laedt, fehler, hinweis, neuLaden } = useKalenderDaten(token, sichtbarerBereich(datum))
 
     const aktualisiereParams = useCallback((aenderungen: Record<string, string | null>) => {
         setSearchParams(alt => {
@@ -55,6 +55,11 @@ export default function KalenderPage({ token, syncStatus, onSync }: KalenderPage
     useEffect(() => {
         if (fehler) toast.error(fehler)
     }, [fehler, toast])
+
+    // Fehlen nur die Geburtstage, bleibt der Kalender nutzbar: einmal Bescheid geben, kein Fehlerband.
+    useEffect(() => {
+        if (hinweis) toast.warning(hinweis)
+    }, [hinweis, toast])
 
     // Deep-Link aus der Push-Benachrichtigung (?termin=ID): direkt zur Unterseite.
     useEffect(() => {

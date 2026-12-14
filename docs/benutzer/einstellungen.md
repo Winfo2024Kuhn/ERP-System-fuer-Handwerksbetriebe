@@ -97,6 +97,25 @@ Unter **Einstellungen → Zeiterfassung**:
 - „Zugang von unterwegs“ – wie die Handys die App außerhalb des Büros erreichen (empfohlen über die Tailscale-App).
 - „QR-Codes für Mitarbeiter“ – führt zum Mitarbeiter, dort „QR-Code“ (siehe [Arbeitszeit, Urlaub und Feiertage](arbeitszeit-urlaub-feiertage.md)).
 
+## Kalender: Website-Anfragen und wer was sieht
+
+Unter **Einstellungen → Kalender** (nur Admins):
+
+**Website-Anfragen**
+- „Rückmelde-Termin automatisch anlegen“: Zu jeder Anfrage über die Website legt das Programm einen ganztägigen, pinken Termin „Rückmeldung: …“ an. Er steht am letzten Tag der Frist und verlinkt die Anfrage.
+- „Antwort innerhalb von [3] bis [4] Werktagen“: Werktage sind Montag bis Freitag ohne Feiertage. Darunter steht ein Beispiel, z. B. „Kommt heute eine Anfrage, steht der Termin am Freitag, 18.12.“. Erlaubt sind 1 bis 30 Werktage, „Von“ nicht größer als „Bis“.
+- Den Termin bekommen alle, deren Abteilung das Recht „Webseiten-Anfragen“ hat; gibt es niemanden, sieht ihn die ganze Firma. Eine geänderte Frist gilt nur für neue Anfragen.
+- Damit die Frist auch in der Bestätigungsmail an den Kunden steht, trägst du im Mailtext `{{ANTWORTFRIST}}` ein (z. B. „3–4 Werktage“); `{{ANTWORTFRIST_DATUM}}` liefert das Datum. „Kopieren“ legt den Platzhalter in die Zwischenablage, „Mailtexte für Dokumente öffnen“ führt zu den Vorlagen.
+- „Frist speichern“.
+
+**Wer sieht was im Kalender**
+- Je eine Zeile für Urlaub, Krankheit, Fortbildung und Zeitausgleich, Geburtstage der Mitarbeiter sowie Geburtstage von Kunden und Lieferanten.
+- „Alle“ oder „Nur Abteilungen“; bei „Nur Abteilungen“ die Abteilungen anklicken, die es sehen sollen. Ist keine gewählt, sehen es nur Admin, Geschäftsführung und die Person selbst.
+- Admin und Geschäftsführung sehen immer alles, jeder sieht seine eigenen Einträge. Wer Krankheit nicht sehen darf, sieht nur „Abwesend“ ohne Grund und Notiz; bei den anderen Arten fehlt der Eintrag ganz. Das gilt am PC und in der Handy-App gleich.
+- „Sichtbarkeit speichern“.
+
+Die Info-Knöpfe neben „Website-Anfragen“ und „Wer sieht was im Kalender“ erklären, was im Hintergrund passiert.
+
 ## Telefon (FRITZ!Box) anbinden
 
 Unter **Einstellungen → Telefon**:

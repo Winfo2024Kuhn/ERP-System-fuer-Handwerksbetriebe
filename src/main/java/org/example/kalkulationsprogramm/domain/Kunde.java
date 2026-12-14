@@ -36,6 +36,9 @@ public class Kunde {
 
     private String ansprechspartner;
 
+    /** Geburtstag (bei Firmen der des Ansprechpartners); erscheint im Kalender ohne Jahr und Alter. */
+    private LocalDate geburtstag;
+
     private String strasse;
     private String plz;
     private String ort;

@@ -23,6 +23,7 @@ public final class LieferantAnsprechpartnerMapper {
         dto.setMobiltelefon(a.getMobiltelefon());
         dto.setEmail(a.getEmail());
         dto.setNotiz(a.getNotiz());
+        dto.setGeburtstag(a.getGeburtstag());
         return dto;
     }
 
@@ -47,5 +48,6 @@ public final class LieferantAnsprechpartnerMapper {
         a.setMobiltelefon(w.mobiltelefon());
         a.setEmail(w.email());
         a.setNotiz(w.notiz());
+        a.setGeburtstag(w.geburtstag());
     }
 }

@@ -4,6 +4,7 @@ import {
     type Bereich,
     type EintragArt,
     type Feiertag,
+    type Geburtstag,
     type KalenderEintrag,
     type KalenderTermin,
     type TeamAbwesenheit,
@@ -159,21 +160,29 @@ export function terminAusEintrag(e: KalenderEintrag): KalenderTermin {
     if (e.kundeId && e.kundeName) verknuepfungen.push({ art: 'kunde', id: e.kundeId, name: e.kundeName })
     if (e.lieferantId && e.lieferantName) verknuepfungen.push({ art: 'lieferant', id: e.lieferantId, name: e.lieferantName })
     if (e.anfrageId && e.anfrageBetreff) verknuepfungen.push({ art: 'anfrage', id: e.anfrageId, name: e.anfrageBetreff })
+    const art: EintragArt = e.art === 'ANFRAGE_FRIST' ? 'ANFRAGE_FRIST' : 'TERMIN'
     return {
         key: `t-${e.id}`,
         terminId: e.id,
-        art: 'TERMIN',
+        art,
         titel: e.titel,
-        untertitel: verknuepfungen[0]?.name ?? EINTRAG_ARTEN.TERMIN.label,
+        untertitel: verknuepfungen[0]?.name ?? EINTRAG_ARTEN[art].label,
         datum: e.datum,
         startZeit: e.ganztaegig ? null : kuerzeZeit(e.startZeit),
         endeZeit: e.ganztaegig ? null : kuerzeZeit(e.endeZeit),
         ganztaegig: e.ganztaegig || !e.startZeit,
-        farbe: terminFarbe(e.farbe),
+        // Antwortfristen tragen immer die feste Farbe der Art, nie eine Terminfarbe.
+        farbe: art === 'ANFRAGE_FRIST' ? EINTRAG_ARTEN.ANFRAGE_FRIST.farbe : terminFarbe(e.farbe),
         beschreibung: e.beschreibung,
         erstellerName: e.erstellerName,
         teilnehmer: e.teilnehmer ?? [],
         verknuepfungen,
+        erledigt: Boolean(e.erledigtAm),
+        erledigtAm: e.erledigtAm ?? null,
+        anfrageId: e.anfrageId,
+        frist: art === 'ANFRAGE_FRIST'
+            ? { kunde: e.kundeName, bauvorhaben: e.anfrageBetreff, eingangAm: e.anfrageEingangAm ?? null }
+            : null,
     }
 }
 
@@ -218,12 +227,36 @@ export function terminAusFeiertag(f: Feiertag): KalenderTermin {
     }
 }
 
+/** Geburtstag als ganztägiger Eintrag: „Geburtstag Max Mustermann“, darunter die Firma. Ohne Alter. */
+export function terminAusGeburtstag(g: Geburtstag): KalenderTermin {
+    const personId = g.mitarbeiterId ?? g.kundeId ?? g.lieferantId ?? g.name
+    return {
+        key: `g-${g.datum}-${g.art}-${personId}`,
+        terminId: null,
+        art: 'GEBURTSTAG',
+        titel: `Geburtstag ${g.name}`,
+        untertitel: g.firma || EINTRAG_ARTEN.GEBURTSTAG.label,
+        datum: g.datum,
+        startZeit: null,
+        endeZeit: null,
+        ganztaegig: true,
+        farbe: EINTRAG_ARTEN.GEBURTSTAG.farbe,
+        beschreibung: null,
+        erstellerName: null,
+        teilnehmer: [],
+        verknuepfungen: [],
+        person: { name: g.name, firma: g.firma },
+    }
+}
+
 /**
  * Reihenfolge innerhalb eines Tages: Feiertag, dann Abwesenheiten nach Art und
- * Name, dann ganztägige Termine, dann Termine nach Uhrzeit.
+ * Name, dann ganztägige Termine, dann Termine nach Uhrzeit. Erledigte Antwortfristen
+ * rutschen ans Ende des Tages.
  */
 export function sortiereTermine(termine: KalenderTermin[]): KalenderTermin[] {
     return [...termine].sort((a, b) => {
+        if (Boolean(a.erledigt) !== Boolean(b.erledigt)) return a.erledigt ? 1 : -1
         const artA = EINTRAG_ART_REIHENFOLGE.indexOf(a.art)
         const artB = EINTRAG_ART_REIHENFOLGE.indexOf(b.art)
         if (artA !== artB) return artA - artB
@@ -279,6 +312,12 @@ export function relativerTag(iso: string, heute: string): string | null {
 export function formatZeitraum(termin: KalenderTermin): string {
     if (termin.ganztaegig || !termin.startZeit) return 'Ganztägig'
     return termin.endeZeit ? `${termin.startZeit} – ${termin.endeZeit} Uhr` : `${termin.startZeit} Uhr`
+}
+
+/** Zeitpunkt oder Datum (`2026-12-15T10:12:00`) als „15.12.2026“; leer bei kaputtem Wert. */
+export function formatDatumKurz(iso: string | null | undefined): string {
+    const treffer = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '')
+    return treffer ? `${treffer[3]}.${treffer[2]}.${treffer[1]}` : ''
 }
 
 /** „September 2026“ */

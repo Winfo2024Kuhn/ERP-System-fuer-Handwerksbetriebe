@@ -124,7 +124,7 @@ Administratoren immer; `FirmendokumentZugriff`).
   sowie `?token=` als Query-Parameter
 - `POST /api/zeiterfassung/start|stop|pause`
 - `GET /api/urlaub/antraege|resturlaub|typen`, `POST /api/urlaub/antraege`
-- `GET /api/kalender/mobile`, `GET /api/kalender/mobile/tag`
+- `GET /api/kalender/mobile`, `GET /api/kalender/mobile/tag`, `GET /api/kalender/mobile/geburtstage` (Code nur im Header `X-Auth-Token`)
 - `GET /api/abwesenheit/team`
 - `GET /api/push/vapid-key`, `POST /api/push/subscribe`
 - `GET /api/kunden`, `GET /api/arbeitsgaenge`, `GET /api/anfragen`, `GET /api/anfragen/{id}`
@@ -341,6 +341,8 @@ Wartungsläufe ohne Knopf im Frontend, Aufruf siehe `ADMIN_ENDPUNKTE.md`.
 | `GET` | `/{id}/notizen` | Notizen des Kunden (optional Suche `q`) |
 | `POST` | `/{id}/notizen` | Notiz anlegen |
 | `DELETE` | `/{id}/notizen/{notizId}` | Notiz löschen |
+
+Feld `geburtstag` (`YYYY-MM-DD` oder `null`): schreiben über Anlegen/Ändern (`POST /`, `PUT /{id}`), lesen nur in den Details (`GET /{id}`, auch die Antworten von Datenschutz-Sperre und Anonymisieren) – Datenminimierung: Suche/Liste, die Antwort von Anlegen/Ändern und der Kunde in Projekt-Antworten tragen ihn nicht; bei Firmen der Geburtstag des Ansprechpartners. Ein Datum in der Zukunft → 400 („Der Geburtstag darf nicht in der Zukunft liegen.“ im Feldfehler). Sperren und Anonymisieren (Datenschutz) leeren ihn. Im Kalender erscheint er ohne Jahr (`GET /api/kalender/geburtstage`).
 
 ---
 
@@ -627,7 +629,7 @@ Das frühere Textfeld `vertreter` gibt es nicht mehr (Migration V450 hat es in d
 
 **Basis-URL:** `/api/lieferanten/{lieferantId}/ansprechpartner`
 
-Ansprechpartner eines Lieferanten (Reiter „Ansprechpartner“). Für angemeldete Büro-Nutzer (Session + CSRF), nicht für die Handy-App. Felder: `id`, `anrede` (Wert von `Anrede` oder `null`), `vorname` (max. 100), `nachname` (Pflicht, max. 255), `aufgabe` (max. 100, freier Text), `telefon`, `mobiltelefon` (je max. 50), `email` (max. 255, gültiges Format), `notiz` (max. 1000). Leere Texte werden `null`. Telefon und Handy kennen Anruferkennung und FRITZ!Box-Telefonbuch; die E-Mail schlägt das E-Mail-Center bei „An“/„CC“ vor (`GET /api/emails/contacts`, Typ `LIEFERANT`). Welcher Lieferant hinter einer Mail-Adresse steckt, entscheidet nur `LieferantEmailResolver`: Er kennt die Lieferanten-Adressen **und** die Adressen der Ansprechpartner (genaue Adresse immer, ihre Domain nur ohne Freemail; gehört eine Adresse/Domain zu mehreren Lieferanten, wird nicht zugeordnet). **Handelsvertreter** (Aufgabe enthält „vertret“, z. B. „Vertreter“, „Handelsvertreter“, „Vertretung“) zählen nur mit ihrer genauen Adresse, nie mit ihrer Domain – auch rückwirkend höchstens die genaue Adresse. **Eigene Firmen-Domains** (Domains der eigenen Absender-Postfächer) zählen nie als Lieferanten-Domain; eine genaue Adresse darauf kann trotzdem einem Lieferanten gehören. Nach Anlegen, Ändern und Löschen eines Ansprechpartners lädt er nach dem Commit neu – ab dann werden neue Mails von dort dem Lieferanten zugeordnet und ihre Rechnungen und Dokumente eingelesen. **Auch rückwirkend:** Eine neue oder geänderte Ansprechpartner-E-Mail wird wie eine neue Lieferanten-Adresse gemeldet (`EmailAddressChangedEvent` Typ `LIEFERANT`, ID des Lieferanten). Der Backfill (`EmailBackfillEventListener`, asynchron nach dem Commit) lädt den Resolver zuerst neu und fragt dann `LieferantEmailResolver.reichweite`: Gehört die Firmen-Domain nur diesem Lieferanten, werden alle noch unzugeordneten eingehenden Mails der Domain zugeordnet; bei Freemail (gmx.de, gmail.com …) oder einer Domain, die sich mehrere Lieferanten teilen, nur die Mails genau dieser Adresse; ist die Adresse selbst mehrdeutig, nichts. Zugeordnete Mails verlieren den Anfrage-Verdacht, ihre Anhänge werden eingelesen (`processLieferantAttachments`). Bereits zugeordnete Mails (Kunde, Projekt, Anfrage, anderer Lieferant), Spam und Papierkorb bleiben unberührt. Gelöschte Ansprechpartner lösen keinen Backfill aus, schon zugeordnete Mails bleiben beim Lieferanten. Für Ansprechpartner, die schon vorher eine E-Mail hatten, läuft nach dem Update **einmalig** ein Nachlauf (`AnsprechpartnerMailNachlauf`, angestoßen nach dem Start und nachts um 03:30, bis er erledigt ist; Merker `lieferant.ansprechpartner.mail-nachlauf.version` in `system_setting`) nach denselben Regeln. Zuordnen kostet nichts; weil das Einlesen der Anhänge die KI fragt, liest er höchstens 200 Mails mit offenem PDF/XML-Anhang am Tag ein (Zähler `DOKUMENT_ANALYSE_NACHLAUF` in `ki_tagesverbrauch`); der Rest kommt beim nächsten Lauf dran. Fortschritt: Lieferanten laufen nach ID, nach jedem fertigen steht seine ID unter `lieferant.ansprechpartner.mail-nachlauf.fortschritt`, die zuletzt versuchte Mail des angefangenen unter `lieferant.ansprechpartner.mail-nachlauf.fortschritt-mail` (`lieferantId:mailId`). Jede Mail kostet so höchstens einmal Budget; ein Anhang, der scheitert (z. B. Datei fehlt), bleibt offen, hält den Nachlauf aber nicht fest. Zugeordnet wird per gezieltem UPDATE nur, solange die Mail noch frei ist – was der Nutzer währenddessen ändert (gelesen, Stern, Papierkorb, andere Zuordnung), bleibt erhalten. Prod-Kopie: Der Nachlauf läuft dort beim Start mit und ordnet in der Kopie Mails zu; die KI ist abgeschaltet und die Anhang-Dateien fehlen meist, die Anhänge bleiben also offen (abschaltbar mit `--lieferant.ansprechpartner.mail-nachlauf-on-start=false`).
+Ansprechpartner eines Lieferanten (Reiter „Ansprechpartner“). Für angemeldete Büro-Nutzer (Session + CSRF), nicht für die Handy-App. Felder: `id`, `anrede` (Wert von `Anrede` oder `null`), `vorname` (max. 100), `nachname` (Pflicht, max. 255), `aufgabe` (max. 100, freier Text), `telefon`, `mobiltelefon` (je max. 50), `email` (max. 255, gültiges Format), `notiz` (max. 1000), `geburtstag` (`YYYY-MM-DD` oder `null`; in der Zukunft → 400 „Der Geburtstag darf nicht in der Zukunft liegen.“, im Kalender ohne Jahr). Leere Texte werden `null`. Telefon und Handy kennen Anruferkennung und FRITZ!Box-Telefonbuch; die E-Mail schlägt das E-Mail-Center bei „An“/„CC“ vor (`GET /api/emails/contacts`, Typ `LIEFERANT`). Welcher Lieferant hinter einer Mail-Adresse steckt, entscheidet nur `LieferantEmailResolver`: Er kennt die Lieferanten-Adressen **und** die Adressen der Ansprechpartner (genaue Adresse immer, ihre Domain nur ohne Freemail; gehört eine Adresse/Domain zu mehreren Lieferanten, wird nicht zugeordnet). **Handelsvertreter** (Aufgabe enthält „vertret“, z. B. „Vertreter“, „Handelsvertreter“, „Vertretung“) zählen nur mit ihrer genauen Adresse, nie mit ihrer Domain – auch rückwirkend höchstens die genaue Adresse. **Eigene Firmen-Domains** (Domains der eigenen Absender-Postfächer) zählen nie als Lieferanten-Domain; eine genaue Adresse darauf kann trotzdem einem Lieferanten gehören. Nach Anlegen, Ändern und Löschen eines Ansprechpartners lädt er nach dem Commit neu – ab dann werden neue Mails von dort dem Lieferanten zugeordnet und ihre Rechnungen und Dokumente eingelesen. **Auch rückwirkend:** Eine neue oder geänderte Ansprechpartner-E-Mail wird wie eine neue Lieferanten-Adresse gemeldet (`EmailAddressChangedEvent` Typ `LIEFERANT`, ID des Lieferanten). Der Backfill (`EmailBackfillEventListener`, asynchron nach dem Commit) lädt den Resolver zuerst neu und fragt dann `LieferantEmailResolver.reichweite`: Gehört die Firmen-Domain nur diesem Lieferanten, werden alle noch unzugeordneten eingehenden Mails der Domain zugeordnet; bei Freemail (gmx.de, gmail.com …) oder einer Domain, die sich mehrere Lieferanten teilen, nur die Mails genau dieser Adresse; ist die Adresse selbst mehrdeutig, nichts. Zugeordnete Mails verlieren den Anfrage-Verdacht, ihre Anhänge werden eingelesen (`processLieferantAttachments`). Bereits zugeordnete Mails (Kunde, Projekt, Anfrage, anderer Lieferant), Spam und Papierkorb bleiben unberührt. Gelöschte Ansprechpartner lösen keinen Backfill aus, schon zugeordnete Mails bleiben beim Lieferanten. Für Ansprechpartner, die schon vorher eine E-Mail hatten, läuft nach dem Update **einmalig** ein Nachlauf (`AnsprechpartnerMailNachlauf`, angestoßen nach dem Start und nachts um 03:30, bis er erledigt ist; Merker `lieferant.ansprechpartner.mail-nachlauf.version` in `system_setting`) nach denselben Regeln. Zuordnen kostet nichts; weil das Einlesen der Anhänge die KI fragt, liest er höchstens 200 Mails mit offenem PDF/XML-Anhang am Tag ein (Zähler `DOKUMENT_ANALYSE_NACHLAUF` in `ki_tagesverbrauch`); der Rest kommt beim nächsten Lauf dran. Fortschritt: Lieferanten laufen nach ID, nach jedem fertigen steht seine ID unter `lieferant.ansprechpartner.mail-nachlauf.fortschritt`, die zuletzt versuchte Mail des angefangenen unter `lieferant.ansprechpartner.mail-nachlauf.fortschritt-mail` (`lieferantId:mailId`). Jede Mail kostet so höchstens einmal Budget; ein Anhang, der scheitert (z. B. Datei fehlt), bleibt offen, hält den Nachlauf aber nicht fest. Zugeordnet wird per gezieltem UPDATE nur, solange die Mail noch frei ist – was der Nutzer währenddessen ändert (gelesen, Stern, Papierkorb, andere Zuordnung), bleibt erhalten. Prod-Kopie: Der Nachlauf läuft dort beim Start mit und ordnet in der Kopie Mails zu; die KI ist abgeschaltet und die Anhang-Dateien fehlen meist, die Anhänge bleiben also offen (abschaltbar mit `--lieferant.ansprechpartner.mail-nachlauf-on-start=false`).
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
@@ -1588,7 +1590,7 @@ Lohnbeträge (`stundenlohn`, `festerMonatslohn`, `monatslohnAktuell`, `kalkulato
   "urlaubsantragId": 12, "antragStatus": "GENEHMIGT", "notiz": "URLAUB (Antrag #12)" }
 ```
 
-- `typ`: `URLAUB`, `KRANKHEIT`, `FORTBILDUNG`, `ZEITAUSGLEICH` oder `ABWESEND`. Den Grund „Krankheit“ sehen nur Berechtigte (`GesundheitsdatenSichtService`, Issue #268), alle anderen bekommen `ABWESEND`.
+- `typ`: `URLAUB`, `KRANKHEIT`, `FORTBILDUNG`, `ZEITAUSGLEICH` oder `ABWESEND`. Wer was sieht, regelt Einstellungen → Kalender → „Wer sieht was“ (`service/sichtregel/SichtRegeln`, gleich für PC und Handy): Darf man Krankheit nicht sehen, kommt `ABWESEND` ohne Notiz und Antrag. Darf man Urlaub bzw. Fortbildung/Zeitausgleich nicht sehen, fehlen diese Tage ganz. Admin (PC), Geschäftsführung und die eigenen Einträge sieht man immer.
 - `mitarbeiterId` ist `0` und `mitarbeiterName` „Unbekannt“, wenn kein Mitarbeiter hängt.
 - `zeitraumVon`/`zeitraumBis`/`tageImBlock`: der zusammenhängende Block, zu dem der Tag gehört (`AbwesenheitsBloecke`). Tag aus einem Urlaubsantrag: Zeitraum des Antrags, `tageImBlock` = Abwesenheitstage dieses Antrags. Sonst: aufeinanderfolgende Tage ohne Antrag derselben Person mit demselben sichtbaren `typ`; Wochenenden und Feiertage dazwischen unterbrechen nicht, ein fehlender Werktag schon. Geladen wird mit 31 Tagen Polster um `von`/`bis`, damit Blöcke über den Rand vollständig erkannt werden; geliefert werden nur Tage in `von..bis`. Noch längere Blöcke ohne Antrag enden am Polsterrand.
 - `urlaubsantragId`/`antragStatus` (`OFFEN`, `GENEHMIGT`, `ABGELEHNT`, `STORNIERT`): beide `null` ohne Antrag und bei `ABWESEND` (Datensparsamkeit; Block und `tageImBlock` bleiben).
@@ -1706,6 +1708,57 @@ Alle Endpunkte nur für Admins und die Geschäftsführung (Lohndaten; sonst 401 
 | `POST` | `/` | Eintrag anlegen |
 | `PUT` | `/{id}` | Eintrag ändern |
 | `DELETE` | `/{id}` | Eintrag löschen |
+| `PUT` | `/{id}/erledigt` | Eintrag als erledigt markieren oder wieder öffnen, Body `{"erledigt": true}` |
+
+**`KalenderEintragDto`** (alle Lese- und Schreibantworten) hat zusätzlich:
+
+- `art`: `TERMIN` (von Hand) oder `ANFRAGE_FRIST` (automatischer Rückmelde-Termin zu einer Website-Anfrage).
+- `erledigtAm`: Zeitpunkt „erledigt“ (ISO-Datum mit Uhrzeit) oder `null`.
+- Bei `ANFRAGE_FRIST` außerdem: `anfrageId`, `kundeName` (Kunde der Anfrage), `anfrageBetreff` (= Bauvorhaben) und `anfrageEingangAm` (Eingangsdatum der Anfrage, `YYYY-MM-DD`). Nach der Übernahme ins Projekt sind `anfrageId`/`anfrageEingangAm` leer, dafür `projektId`/`projektName` gesetzt.
+
+**`PUT /{id}/erledigt`:** `erledigt: true` setzt `erledigtAm` (ein schon gesetzter Zeitpunkt bleibt), `false` öffnet wieder. Recht: wer den Eintrag bearbeiten darf; bei `ANFRAGE_FRIST` zusätzlich jeder, der ihn sieht (Teilnehmer; beim Firmentermin alle Angemeldeten am PC). Nicht sichtbar → 404, sichtbar ohne Recht → 403, fehlendes `erledigt` → 400 „Bitte angeben, ob der Termin erledigt ist.“
+
+**Rückmelde-Termin (automatisch):** Zu jeder Website-Anfrage legt `AnfrageAntwortFristService` nach dem Speichern einen ganztägigen Eintrag „Rückmeldung: {Kunde} – {Bauvorhaben}“ am letzten Tag der Antwortfrist an (Werktage ohne Feiertage, halbe Feiertage zählen als Werktag). Teilnehmer: alle aktiven Mitarbeiter in Abteilungen mit „Webseiten-Anfragen“, sonst Firmentermin. Erledigt wird er automatisch, sobald die Anfrage nach demselben Kriterium wie die Glocke beantwortet ist (eigene Mail an den Kunden, nicht die automatische Eingangsbestätigung; versendetes Dokument; „Beendet“; Projekt). Details in `ANFRAGEWESEN.md`, Abschnitt 8.
+
+### GeburtstagController
+
+**Basis-URL:** `/api/kalender`
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/geburtstage?von=YYYY-MM-DD&bis=YYYY-MM-DD` | Geburtstage im Zeitraum (PC, jeder Angemeldete) |
+| `GET` | `/mobile/geburtstage?von=YYYY-MM-DD&bis=YYYY-MM-DD` | Dasselbe für die Handy-App; Code nur im Header `X-Auth-Token`, ohne Handy-Anmeldung 403 |
+
+```json
+[{ "datum": "2026-12-17", "art": "MITARBEITER", "name": "Max Mustermann", "firma": null,
+   "mitarbeiterId": 1, "kundeId": null, "lieferantId": null }]
+```
+
+- `art`: `MITARBEITER`, `KUNDE` oder `LIEFERANT_ANSPRECHPARTNER`. Sortiert nach `datum`, dann `name`. Kein Geburtsjahr, kein Alter; ein 29.02. steht im Nicht-Schaltjahr am 28.02.
+- Kunde mit Ansprechpartner: `name` = Ansprechpartner, `firma` = Kundenname; sonst `name` = Kundenname. Ansprechpartner von Lieferanten: `firma` = Lieferant.
+- Nur aktive Mitarbeiter, keine gesperrten oder anonymisierten Kunden, nur Ansprechpartner aktiver Lieferanten. Sichtbarkeit nach „Wer sieht was“ (`GEBURTSTAG_MITARBEITER`, den eigenen sieht jeder; `GEBURTSTAG_KONTAKTE`).
+- Gesucht wird nach Monat und Tag in der Datenbank; ohne Seiten, der Zeitraum ist auf 100 Tage begrenzt.
+- Fehler 400 `{message}`: mehr als 100 Tage → „Bitte höchstens 100 Tage auf einmal abfragen.“; `von` nach `bis` → „‚Von‘ darf nicht nach ‚Bis‘ liegen.“; ungültiges Datum → 400.
+
+### KalenderEinstellungController
+
+**Basis-URL:** `/api/kalender` — nur Admin (`SecurityConfig`), sonst 403.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/einstellungen` | Antwortfrist und „Wer sieht was“ lesen |
+| `PUT` | `/einstellungen` | Speichern (gleicher Body) |
+| `GET` | `/anfrage-frist/vorschau[?bisWerktage=n]` | `{beispielDatum}`: Datum des Rückmelde-Termins für eine heute eingehende Anfrage |
+
+```json
+{ "anfrageFrist": { "aktiv": true, "vonWerktage": 3, "bisWerktage": 4 },
+  "sichtregeln": [ { "art": "URLAUB", "nurAbteilungen": false, "abteilungIds": [] },
+                   { "art": "KRANKHEIT", "nurAbteilungen": true, "abteilungIds": [2, 5] } ] }
+```
+
+- `sichtregeln` immer alle fünf Arten in fester Reihenfolge: `URLAUB`, `KRANKHEIT`, `FORTBILDUNG_ZEITAUSGLEICH`, `GEBURTSTAG_MITARBEITER`, `GEBURTSTAG_KONTAKTE`. `nurAbteilungen: false` heißt „Alle“ und leert `abteilungIds`. Fehlt eine Art oder `anfrageFrist` im PUT, bleibt sie unverändert.
+- Fehler 400 `{message}`: „Die Frist muss zwischen 1 und 30 Werktagen liegen.“, „‚Von‘ darf nicht größer als ‚Bis‘ sein.“, „Unbekannte Abteilung.“, „Unbekannte Art im Kalender.“ Geprüft wird alles, bevor etwas gespeichert wird.
+- Die Frist füllt auch die Mail-Platzhalter `{{ANTWORTFRIST}}` („3–4 Werktage“, „3 Werktage“, „1 Werktag“) und `{{ANTWORTFRIST_DATUM}}` (`dd.MM.yyyy`) der Eingangsbestätigung.
 
 ### NotificationController
 
@@ -2317,7 +2370,9 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 39 | `FreigabeInternalController` | `/api/internal/freigabe` | 5 | 20 |
 | 40 | `FrontendUserController` | `/api/frontend-users` | 3 | 1 |
 | 41 | `GaebImportController` | `/api/import` | 1 | 8 |
-| 42 | `KalenderController` | `/api/kalender` | 7 | 13 |
+| 42 | `KalenderController` | `/api/kalender` | 8 | 13 |
+| 42a | `GeburtstagController` | `/api/kalender` | 2 | 13 |
+| 42b | `KalenderEinstellungController` | `/api/kalender` | 3 | 13 |
 | 43 | `KassenbuchController` | `/api/buchhaltung/kassenbuch` | 10 | 14 |
 | 44 | `KassenbuchungController` | `/api/buchhaltung/kassenbuch` | 2 | 14 |
 | 45 | `KasseShortcutController` | `/api/buchhaltung/kasse` | 7 | 14 |

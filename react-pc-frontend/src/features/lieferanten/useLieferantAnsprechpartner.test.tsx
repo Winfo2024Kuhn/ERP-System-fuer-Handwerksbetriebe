@@ -10,7 +10,7 @@ import { leererEntwurf, type LieferantAnsprechpartner } from './ansprechpartnerE
 /** Dummy-Daten (DSGVO): Max Mustermann, Erika Musterfrau. */
 const wrapper = ({ children }: { children: ReactNode }) => <ToastProvider><ConfirmProvider>{children}</ConfirmProvider></ToastProvider>;
 
-const leer = { anrede: null, vorname: null, aufgabe: null, telefon: null, mobiltelefon: null, email: null, notiz: null };
+const leer = { anrede: null, vorname: null, aufgabe: null, telefon: null, mobiltelefon: null, email: null, notiz: null, geburtstag: null };
 const MAX: LieferantAnsprechpartner = { ...leer, id: 1, vorname: 'Max', nachname: 'Mustermann', aufgabe: 'Außendienst' };
 const ERIKA: LieferantAnsprechpartner = { ...leer, id: 2, vorname: 'Erika', nachname: 'Musterfrau' };
 

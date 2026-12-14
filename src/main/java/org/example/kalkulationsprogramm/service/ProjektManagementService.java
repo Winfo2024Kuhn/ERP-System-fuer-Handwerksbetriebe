@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -1614,9 +1615,9 @@ ProjektManagementService {
 
     private void migrateAnfrageKalenderEintraegeToProjekt(Anfrage anfrage, Projekt projekt) {
         List<KalenderEintrag> eintraege = kalenderEintragRepository.findByAnfrageIdOrderByDatumDesc(anfrage.getId());
+        LocalDateTime jetzt = LocalDateTime.now();
         for (KalenderEintrag e : eintraege) {
-            e.setAnfrage(null);
-            e.setProjekt(projekt);
+            e.haengeAnProjekt(projekt, jetzt);
         }
         if (!eintraege.isEmpty()) {
             kalenderEintragRepository.saveAll(eintraege);

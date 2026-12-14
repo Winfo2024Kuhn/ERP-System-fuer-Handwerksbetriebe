@@ -47,7 +47,8 @@ class AnfrageServiceTest {
                 null, eventPublisher, ausgangsGeschaeftsDokumentService,
                 mock(DokumentFreigabeService.class),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)),
-                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class));
+                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
+                mock(org.example.kalkulationsprogramm.service.terminkalender.AnfrageKalenderBereinigung.class));
 
         when(anfrageRepository.save(any(Anfrage.class))).thenAnswer(invocation -> {
             Anfrage a = invocation.getArgument(0);
@@ -93,7 +94,8 @@ class AnfrageServiceTest {
                 null, eventPublisher, ausgangsGeschaeftsDokumentService,
                 mock(DokumentFreigabeService.class),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)),
-                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class));
+                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
+                mock(org.example.kalkulationsprogramm.service.terminkalender.AnfrageKalenderBereinigung.class));
 
         Anfrage anfrage = new Anfrage();
         anfrage.setId(5L);
@@ -126,7 +128,8 @@ class AnfrageServiceTest {
                 null, mock(org.springframework.context.ApplicationEventPublisher.class),
                 mock(AusgangsGeschaeftsDokumentService.class), mock(DokumentFreigabeService.class),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)),
-                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class));
+                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
+                mock(org.example.kalkulationsprogramm.service.terminkalender.AnfrageKalenderBereinigung.class));
         Anfrage anfrage = new Anfrage();
         anfrage.setId(5L);
         when(anfrageRepository.findById(5L)).thenReturn(Optional.of(anfrage));
@@ -141,6 +144,7 @@ class AnfrageServiceTest {
 
     @Test
     void loescheEntferntDateienUndAktualisiertProjekt() {
+        var kalenderBereinigung = mock(org.example.kalkulationsprogramm.service.terminkalender.AnfrageKalenderBereinigung.class);
         AnfrageRepository anfrageRepository = mock(AnfrageRepository.class);
         DateiSpeicherService dateiSpeicherService = mock(DateiSpeicherService.class);
         AnfrageDokumentRepository anfrageDokumentRepository = mock(AnfrageDokumentRepository.class);
@@ -155,7 +159,8 @@ class AnfrageServiceTest {
                 null, eventPublisher, ausgangsGeschaeftsDokumentService,
                 mock(DokumentFreigabeService.class),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)),
-                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class));
+                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
+                kalenderBereinigung);
 
         Projekt projekt = new Projekt();
         projekt.setId(9L);
@@ -177,6 +182,8 @@ class AnfrageServiceTest {
         verify(dateiSpeicherService).loescheAnfrageDatei(1L);
         verify(dateiSpeicherService).loescheAnfrageDatei(2L);
         verify(anfrageRepository).delete(anfrage);
+        // Rückmelde-Termin weg, übrige Termine ohne Anfrage – sonst scheitert der Fremdschlüssel.
+        verify(kalenderBereinigung).vorDemLoeschen(7L);
         verify(dateiSpeicherService).aktualisiereProjektFinanzstatus(9L);
     }
 
@@ -196,7 +203,8 @@ class AnfrageServiceTest {
                 null, eventPublisher, ausgangsGeschaeftsDokumentService,
                 mock(DokumentFreigabeService.class),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)),
-                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class));
+                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
+                mock(org.example.kalkulationsprogramm.service.terminkalender.AnfrageKalenderBereinigung.class));
 
         when(anfrageRepository.findById(999L)).thenReturn(Optional.empty());
 
@@ -221,7 +229,8 @@ class AnfrageServiceTest {
                 null, eventPublisher, ausgangsGeschaeftsDokumentService,
                 mock(DokumentFreigabeService.class),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)),
-                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class));
+                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
+                mock(org.example.kalkulationsprogramm.service.terminkalender.AnfrageKalenderBereinigung.class));
 
         Anfrage a1 = new Anfrage();
         a1.setId(1L);
@@ -261,7 +270,8 @@ class AnfrageServiceTest {
                 null, eventPublisher, ausgangsGeschaeftsDokumentService,
                 mock(DokumentFreigabeService.class),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)),
-                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class));
+                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
+                mock(org.example.kalkulationsprogramm.service.terminkalender.AnfrageKalenderBereinigung.class));
 
         when(anfrageRepository.save(any(Anfrage.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(kundeRepository.findById(anyLong())).thenReturn(java.util.Optional.empty());
@@ -407,7 +417,8 @@ class AnfrageServiceTest {
                 mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class),
                 null, eventPublisher, ausgangsGeschaeftsDokumentService,
                 dokumentFreigabeService, new TransactionTemplate(mock(PlatformTransactionManager.class)),
-                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class));
+                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
+                mock(org.example.kalkulationsprogramm.service.terminkalender.AnfrageKalenderBereinigung.class));
     }
 
     private Anfrage anfrageMit(long id, LocalDateTime createdAt) {
@@ -652,7 +663,8 @@ class AnfrageServiceTest {
                 null, mock(org.springframework.context.ApplicationEventPublisher.class),
                 mock(AusgangsGeschaeftsDokumentService.class), mock(DokumentFreigabeService.class),
                 new TransactionTemplate(transaktionen),
-                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class));
+                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
+                mock(org.example.kalkulationsprogramm.service.terminkalender.AnfrageKalenderBereinigung.class));
 
         Kunde kunde = new Kunde();
         kunde.setId(7L);
@@ -679,6 +691,7 @@ class AnfrageServiceTest {
 
     @Test
     void loeschenMitKunde_kundeVerwaist_wirdMitgeloescht() {
+        var kalenderBereinigung = mock(org.example.kalkulationsprogramm.service.terminkalender.AnfrageKalenderBereinigung.class);
         AnfrageRepository anfrageRepository = mock(AnfrageRepository.class);
         KundeRepository kundeRepository = mock(KundeRepository.class);
         AnfrageService service = new AnfrageService(anfrageRepository, mock(DateiSpeicherService.class),
@@ -689,7 +702,8 @@ class AnfrageServiceTest {
                 null, mock(org.springframework.context.ApplicationEventPublisher.class),
                 mock(AusgangsGeschaeftsDokumentService.class), mock(DokumentFreigabeService.class),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)),
-                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class));
+                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
+                kalenderBereinigung);
 
         Kunde kunde = new Kunde();
         kunde.setId(7L);
@@ -703,6 +717,7 @@ class AnfrageServiceTest {
 
         assertThat(ergebnis.ok()).isTrue();
         assertThat(ergebnis.kundeMitgeloescht()).isTrue();
+        verify(kalenderBereinigung).vorDemLoeschen(42L);
         verify(kundeRepository).delete(kunde);
     }
 
@@ -723,7 +738,8 @@ class AnfrageServiceTest {
                 null, mock(org.springframework.context.ApplicationEventPublisher.class),
                 mock(AusgangsGeschaeftsDokumentService.class), mock(DokumentFreigabeService.class),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)),
-                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class));
+                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
+                mock(org.example.kalkulationsprogramm.service.terminkalender.AnfrageKalenderBereinigung.class));
     }
 
     /** Webseiten-Anfrage mit nur der automatischen Eingangsbestätigung lässt sich löschen (Issue #272). */

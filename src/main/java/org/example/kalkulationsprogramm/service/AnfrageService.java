@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.service.terminkalender.AnfrageKalenderBereinigung;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -65,6 +66,7 @@ public class AnfrageService {
     private final DokumentFreigabeService dokumentFreigabeService;
     private final TransactionTemplate transaktion;
     private final ProjektpreisService projektpreisService;
+    private final AnfrageKalenderBereinigung kalenderBereinigung;
 
     public AnfrageService(AnfrageRepository anfrageRepository,
             DateiSpeicherService dateiSpeicherService,
@@ -79,7 +81,8 @@ public class AnfrageService {
             AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService,
             DokumentFreigabeService dokumentFreigabeService,
             TransactionTemplate transaktion,
-            ProjektpreisService projektpreisService) {
+            ProjektpreisService projektpreisService,
+            AnfrageKalenderBereinigung kalenderBereinigung) {
         this.anfrageRepository = anfrageRepository;
         this.dateiSpeicherService = dateiSpeicherService;
         this.anfrageDokumentRepository = anfrageDokumentRepository;
@@ -95,6 +98,7 @@ public class AnfrageService {
         this.dokumentFreigabeService = dokumentFreigabeService;
         this.transaktion = transaktion;
         this.projektpreisService = projektpreisService;
+        this.kalenderBereinigung = kalenderBereinigung;
     }
 
     public AnfrageResponseDto erstelleAnfrage(AnfrageErstellenDto dto) {
@@ -594,6 +598,7 @@ public class AnfrageService {
             }
             Long projektId = a.getProjekt() != null ? a.getProjekt().getId() : null;
             deleteEmailAttachmentsDirectory(a.getId());
+            kalenderBereinigung.vorDemLoeschen(a.getId());
             anfrageRepository.delete(a);
             if (projektId != null) {
                 dateiSpeicherService.aktualisiereProjektFinanzstatus(projektId);
@@ -720,6 +725,7 @@ public class AnfrageService {
             emailRepository.save(bestaetigung);
         }
         deleteEmailAttachmentsDirectory(anfrage.getId());
+        kalenderBereinigung.vorDemLoeschen(anfrage.getId());
         anfrageRepository.delete(anfrage);
         anfrageRepository.flush();
 

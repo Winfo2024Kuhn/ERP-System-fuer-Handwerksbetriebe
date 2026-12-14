@@ -32,7 +32,8 @@ Schickt jemand das Anfrageformular auf der Webseite des Betriebs ab, legt das Pr
 
 - Den Kunden findet es über die E-Mail-Adresse oder legt ihn neu an.
 - Die Nachricht und die Fotos stehen als erster Eintrag im Reiter „Tagebuch“ („Anfrage über Webseite vom …“).
-- Der Interessent bekommt automatisch eine Bestätigungs-E-Mail. Ihren Text pflegt man unter **Kommunikation → E-Mail Vorlagen**, Vorlage „Webseite — Anfragebestätigung“.
+- Der Interessent bekommt automatisch eine Bestätigungs-E-Mail. Ihren Text pflegt man unter **Kommunikation → E-Mail Vorlagen**, Vorlage „Webseite — Anfragebestätigung“. Mit dem Platzhalter `{{ANTWORTFRIST}}` steht darin, wann sich der Betrieb meldet (z. B. „3–4 Werktage“), `{{ANTWORTFRIST_DATUM}}` nennt das Datum.
+- Im Kalender entsteht ein pinker Termin „Rückmeldung: …“ am letzten Tag der Frist (einstellbar unter **Einstellungen → Kalender**, siehe [Kalender](kalender.md)). Schreibt jemand dem Kunden selbst eine E-Mail oder schickt ihm ein Dokument, wird die Anfrage auf „Beendet“ gesetzt oder zum Projekt, gilt er als erledigt und wird durchgestrichen.
 - Die Glocke oben rechts meldet die Anfrage unter „Neu von der Webseite“, bis sie beendet ist.
 - Mitarbeiter einer Abteilung mit dem Recht „Neue Anfrage über Webseite“ bekommen eine Nachricht aufs Handy (Recht vergibt ein Admin unter **Einstellungen → Abteilungen & Rechte**).
 

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-    bildeAbwesenheitsBloecke, filtereNachArten, ganztagsEintraege, monatsWoche, segmenteDerWoche, termineJeTag, zeitTermine,
+    bildeAbwesenheitsBloecke, filtereNachArten, ganztagsEintraege, monatsWoche, segmenteDerWoche, tagesEintraege, terminDetail, termineJeTag,
+    zeitTermine,
 } from './kalenderModell';
-import type { AbwesenheitBlock, TeamAbwesenheit, Termin } from './kalenderTypen';
+import type { AbwesenheitBlock, Geburtstag, TeamAbwesenheit, Termin } from './kalenderTypen';
 import { tageImZeitraum } from './kalenderZeit';
 
 /** Dummy-Daten (DSGVO): nur Mustermann-Namen. */
@@ -16,6 +17,15 @@ const termin = (teil: Partial<Termin> = {}): Termin => ({
     id: 1, titel: 'Montage', beschreibung: null, datum: '2026-12-14', startZeit: '09:00:00', endeZeit: '10:00:00', ganztaegig: false,
     farbe: null, projektId: null, projektName: null, kundeId: null, kundeName: null, lieferantId: null, lieferantName: null,
     anfrageId: null, anfrageBetreff: null, erstellerId: 1, erstellerName: 'Max Mustermann', teilnehmer: [], darfBearbeiten: true, ...teil,
+});
+
+const geburtstag = (teil: Partial<Geburtstag> = {}): Geburtstag => ({
+    datum: '2026-12-17', art: 'KUNDE', name: 'Max Mustermann', firma: 'Muster GmbH', mitarbeiterId: null, kundeId: 7, lieferantId: null, ...teil,
+});
+
+const frist = (teil: Partial<Termin> = {}): Termin => termin({
+    id: 50, titel: 'Rückmeldung: Max Mustermann – Carport', ganztaegig: true, startZeit: null, endeZeit: null, farbe: null,
+    art: 'ANFRAGE_FRIST', erledigtAm: null, anfrageId: 9, anfrageBetreff: 'Carport', ...teil,
 });
 
 const woche = (montag: string) => tageImZeitraum({ von: montag, bis: addiere(montag, 6) });
@@ -126,6 +136,7 @@ describe('Termine je Tag und Filter', () => {
             termine: [termin()],
             bloecke: [block('2026-12-14', '2026-12-14'), { ...block('2026-12-15', '2026-12-15'), art: 'KRANKHEIT' as const }],
             feiertage: [{ datum: '2026-12-25', bezeichnung: '1. Weihnachtstag' }],
+            geburtstage: [],
         };
         const gefiltert = filtereNachArten(daten, new Set(['URLAUB', 'FEIERTAG']));
         expect(gefiltert.termine).toHaveLength(1);
@@ -135,6 +146,31 @@ describe('Termine je Tag und Filter', () => {
         expect(filtereNachArten(daten, new Set(['TERMIN'])).termine).toEqual([]);
         expect(filtereNachArten(daten, new Set())).toEqual(daten);
     });
+
+    it('blendet Website-Anfragen und Geburtstage getrennt von Terminen aus', () => {
+        const daten = { termine: [termin(), frist()], bloecke: [], feiertage: [], geburtstage: [geburtstag()] };
+        expect(filtereNachArten(daten, new Set(['ANFRAGE_FRIST'])).termine.map(t => t.id)).toEqual([1]);
+        expect(filtereNachArten(daten, new Set(['TERMIN'])).termine.map(t => t.id)).toEqual([50]);
+        expect(filtereNachArten(daten, new Set(['GEBURTSTAG'])).geburtstage).toEqual([]);
+        expect(filtereNachArten(daten, new Set(['TERMIN'])).geburtstage).toHaveLength(1);
+    });
+});
+
+describe('Einträge je Tag für die Monatsansicht', () => {
+    it('Geburtstage zuerst, dann die Termine sortiert; Website-Anfragen behalten ihre Art', () => {
+        const karte = tagesEintraege({
+            termine: [termin({ id: 1, datum: '2026-12-17', startZeit: '15:00:00' }), frist({ datum: '2026-12-17' })],
+            bloecke: [], feiertage: [],
+            geburtstage: [geburtstag(), geburtstag({ datum: '2026-12-18', name: 'Erika Musterfrau' })],
+        });
+        expect(karte.get('2026-12-17')?.map(e => e.art)).toEqual(['GEBURTSTAG', 'ANFRAGE_FRIST', 'TERMIN']);
+        expect(karte.get('2026-12-18')?.map(e => e.art)).toEqual(['GEBURTSTAG']);
+    });
+
+    it('terminDetail ordnet nach Art zu', () => {
+        expect(terminDetail(termin())).toEqual({ art: 'TERMIN', termin: termin() });
+        expect(terminDetail(frist()).art).toBe('ANFRAGE_FRIST');
+    });
 });
 
 describe('Ganztägiges für Woche und Tag', () => {
@@ -143,6 +179,7 @@ describe('Ganztägiges für Woche und Tag', () => {
             bloecke: [block('2026-12-22', '2027-01-02')],
             feiertage: [{ datum: '2026-12-25', bezeichnung: '1. Weihnachtstag' }],
             termine: [termin({ id: 4, titel: 'Inventur', ganztaegig: true, startZeit: null, farbe: '#dc2626' }), termin({ id: 5 })],
+            geburtstage: [],
         });
         expect(eintraege.map(e => [e.key, e.von, e.bis, e.text, e.farbe, e.detail.art])).toEqual([
             ['a-2026-12-22-2027-01-02', '2026-12-22', '2027-01-02', 'Max Mustermann', '#0ea5e9', 'URLAUB'],
@@ -151,6 +188,20 @@ describe('Ganztägiges für Woche und Tag', () => {
         ]);
         expect(eintraege[0].beschriftung).toBe('Max Mustermann, Urlaub, 22.12.2026 – 02.01.2027');
         expect(eintraege[1].beschriftung).toBe('1. Weihnachtstag, Feiertag, 25.12.2026');
+    });
+
+    it('Website-Anfragen sind pink und merken „erledigt“; Geburtstage stehen mit Namen in Indigo', () => {
+        const eintraege = ganztagsEintraege({
+            bloecke: [], feiertage: [],
+            termine: [frist({ erledigtAm: '2026-12-15T10:12:00' })],
+            geburtstage: [geburtstag()],
+        });
+        expect(eintraege.map(e => [e.key, e.von, e.text, e.farbe, e.detail.art, e.erledigt])).toEqual([
+            ['g-2026-12-17-KUNDE-7-0', '2026-12-17', 'Max Mustermann', '#6366f1', 'GEBURTSTAG', false],
+            ['t-50', '2026-12-14', 'Rückmeldung: Max Mustermann – Carport', '#d946ef', 'ANFRAGE_FRIST', true],
+        ]);
+        expect(eintraege[0].beschriftung).toBe('Max Mustermann, Geburtstag, 17.12.2026');
+        expect(eintraege[1].beschriftung).toBe('Rückmeldung: Max Mustermann – Carport, Website-Anfrage, 14.12.2026, erledigt');
     });
 
     it('zeitTermine sind nur die mit Uhrzeit', () => {

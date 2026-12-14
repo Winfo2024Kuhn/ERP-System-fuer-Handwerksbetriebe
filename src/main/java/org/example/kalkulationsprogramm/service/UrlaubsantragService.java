@@ -13,7 +13,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
@@ -31,6 +30,7 @@ public class UrlaubsantragService {
     private final MitarbeiterRepository mitarbeiterRepository;
     private final AbwesenheitRepository abwesenheitRepository;
     private final FeiertagService feiertagService;
+    private final WerktageRechner werktageRechner;
     private final ZeitkontoService zeitkontoService;
     private final MonatsSaldoService monatsSaldoService;
     private final TagesSollService tagesSollService;
@@ -92,7 +92,7 @@ public class UrlaubsantragService {
         // Bei Geschäftsführern wird der Urlaub direkt genehmigt und Abwesenheiten mit 0 Stunden erfasst
         if (istGf) {
             AbwesenheitsTyp abwesenheitsTyp = toAbwesenheitsTyp(savedAntrag.getTyp());
-            List<LocalDate> buchungstage = werktageOhneFeiertage(von, bis);
+            List<LocalDate> buchungstage = werktageRechner.werktageOhneFeiertage(von, bis);
 
             for (LocalDate date : buchungstage) {
                 if (!abwesenheitRepository.existsByMitarbeiterIdAndDatumAndTyp(
@@ -154,7 +154,7 @@ public class UrlaubsantragService {
         // also auch der Samstag, aber nicht der freie Mittwoch (Issue #270). Welche Tage Soll
         // haben, entscheidet unten die Soll-Map; hier fallen nur die Feiertage heraus.
         List<LocalDate> buchungstage = istGf
-                ? werktageOhneFeiertage(antrag.getVonDatum(), antrag.getBisDatum())
+                ? werktageRechner.werktageOhneFeiertage(antrag.getVonDatum(), antrag.getBisDatum())
                 : antrag.getVonDatum().datesUntil(antrag.getBisDatum().plusDays(1))
                         .filter(tag -> !feiertagService.istFeiertag(tag))
                         .toList();
@@ -166,7 +166,7 @@ public class UrlaubsantragService {
             List<ZeitkontoVersion> versionen = zeitkontoService.versionenImZeitraum(
                     antrag.getMitarbeiter().getId(), antrag.getVonDatum(), antrag.getBisDatum());
             for (LocalDate tag : buchungstage) {
-                if (!hatArbeitszeit(versionen, tag) && istWerktag(tag)) {
+                if (!hatArbeitszeit(versionen, tag) && WerktageRechner.istMontagBisFreitag(tag)) {
                     throw new IllegalStateException("Für den " + tag
                             + " ist noch keine Arbeitszeit hinterlegt. Bitte zuerst Arbeitszeit zuweisen.");
                 }
@@ -513,7 +513,7 @@ public class UrlaubsantragService {
         Mitarbeiter mitarbeiter = mitarbeiterRepository.findById(mitarbeiterId)
                 .orElseThrow(() -> new IllegalArgumentException("Mitarbeiter nicht gefunden"));
         if (Boolean.TRUE.equals(mitarbeiter.getIstGeschaeftsfuehrer())) {
-            return new UrlaubsVorschau(BigDecimal.valueOf(werktageOhneFeiertage(von, bis).size()), null, true);
+            return new UrlaubsVorschau(BigDecimal.valueOf(werktageRechner.werktageOhneFeiertage(von, bis).size()), null, true);
         }
         UrlaubskontoService.Antragspruefung pruefung = urlaubskontoService.pruefeAntrag(mitarbeiter,
                 von.getYear(), urlaubstage(mitarbeiterId, von, bis));
@@ -543,7 +543,7 @@ public class UrlaubsantragService {
             LocalDate tag = d;
             boolean kostetUrlaub = hatArbeitszeit(versionen, tag)
                     ? soll.getOrDefault(tag, BigDecimal.ZERO).signum() > 0
-                    : istWerktag(tag);
+                    : WerktageRechner.istMontagBisFreitag(tag);
             if (kostetUrlaub && !feiertage.contains(tag)) {
                 tage.add(tag);
             }
@@ -556,15 +556,4 @@ public class UrlaubsantragService {
                 && (v.getGueltigBis() == null || !v.getGueltigBis().isBefore(tag)));
     }
 
-    /** Mo–Fr ohne Feiertage (Geschäftsführer ohne Arbeitszeit). */
-    private List<LocalDate> werktageOhneFeiertage(LocalDate von, LocalDate bis) {
-        return von.datesUntil(bis.plusDays(1))
-                .filter(UrlaubsantragService::istWerktag)
-                .filter(tag -> !feiertagService.istFeiertag(tag))
-                .toList();
-    }
-
-    private static boolean istWerktag(LocalDate tag) {
-        return tag.getDayOfWeek() != DayOfWeek.SATURDAY && tag.getDayOfWeek() != DayOfWeek.SUNDAY;
-    }
 }

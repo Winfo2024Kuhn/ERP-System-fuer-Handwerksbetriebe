@@ -331,6 +331,8 @@ public class SecurityConfig {
                 // KostenstelleController selbst: Admins oder Abteilungen mit „Kostenstellen verwalten“.
                 .requestMatchers("/api/firma/kostenstellen", "/api/firma/kostenstellen/**").authenticated()
                 .requestMatchers("/api/firma/**", "/api/settings/**", "/api/frontend-users/**", "/api/postfaecher", "/api/postfaecher/**").hasRole("ADMIN")
+                // Einstellungen → Kalender (Antwortfrist, Wer sieht was): nur Admins.
+                .requestMatchers("/api/kalender/einstellungen", "/api/kalender/anfrage-frist/**").hasRole("ADMIN")
                 // Einrichtungs-Dateien des OpenFile Launchers gibt es nur unter Einstellungen (Admin)
                 .requestMatchers("/api/openfile-launcher/**").hasRole("ADMIN")
                 // System-Signatur fuer automatische E-Mails ist firmenweite Konfiguration

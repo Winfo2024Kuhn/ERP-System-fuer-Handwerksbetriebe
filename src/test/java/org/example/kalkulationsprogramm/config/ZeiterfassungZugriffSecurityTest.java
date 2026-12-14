@@ -25,7 +25,6 @@ import org.example.kalkulationsprogramm.domain.MitarbeiterArt;
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.service.AbwesenheitService;
-import org.example.kalkulationsprogramm.service.GesundheitsdatenSichtService;
 import org.example.kalkulationsprogramm.service.UrlaubUebertragService;
 import org.example.kalkulationsprogramm.service.UrlaubsantragService;
 import org.example.kalkulationsprogramm.service.ZeiterfassungSichtbarkeitService;
@@ -63,7 +62,6 @@ class ZeiterfassungZugriffSecurityTest {
     @MockitoBean private UrlaubsantragService urlaubsantragService;
     @MockitoBean private AbwesenheitService abwesenheitService;
     @MockitoBean private org.example.kalkulationsprogramm.service.teamkalender.TeamAbwesenheiten teamAbwesenheiten;
-    @MockitoBean private GesundheitsdatenSichtService gesundheitsdatenSichtService;
     @MockitoBean private UrlaubUebertragService urlaubUebertragService;
 
     @TestConfiguration
@@ -81,7 +79,6 @@ class ZeiterfassungZugriffSecurityTest {
         when(urlaubsantragService.getOffeneAntraege()).thenReturn(List.of());
         when(urlaubsantragService.getAntraegeByMitarbeiter(any())).thenReturn(List.of());
         when(teamAbwesenheiten.fuerZeitraum(any(), any(), any())).thenReturn(List.of());
-        when(gesundheitsdatenSichtService.sichtFuer(any())).thenReturn(new GesundheitsdatenSichtService.Sicht(false, 9L));
     }
 
     private FrontendUserPrincipal pcBenutzer(boolean abteilungsRecht) {

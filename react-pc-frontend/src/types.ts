@@ -55,6 +55,8 @@ export interface KundeDetail {
   name: string;
   anrede?: string;
   ansprechspartner?: string;
+  /** Geburtstag des Ansprechpartners (`YYYY-MM-DD`), freiwillig; der Kalender zeigt ihn ohne Alter. */
+  geburtstag?: string | null;
   strasse?: string;
   plz?: string;
   ort?: string;

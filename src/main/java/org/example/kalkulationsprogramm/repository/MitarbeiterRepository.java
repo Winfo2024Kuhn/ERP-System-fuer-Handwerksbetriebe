@@ -53,6 +53,12 @@ public interface MitarbeiterRepository extends JpaRepository<Mitarbeiter, Long>,
     @Query("SELECT m FROM Mitarbeiter m WHERE m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH AND m.aktiv = true")
     List<Mitarbeiter> findAktiveMenschen();
 
+    /** Aktive Menschen in mindestens einer Abteilung mit „Webseiten-Anfragen“ (Rückmelde-Termin, Push). */
+    @Query("SELECT DISTINCT m.id FROM Mitarbeiter m JOIN m.abteilungen a "
+            + "WHERE m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH AND m.aktiv = true "
+            + "AND a.darfWebseitenAnfragenPushen = true")
+    List<Long> findAktiveIdsMitWebseitenAnfragen();
+
     /**
      * IDs einer Seite der Mitarbeiter-Übersicht: Menschen (wie {@link #findMenschen()}), sortiert nach Nachname,
      * Vorname; Gesamtzahl über dieselben Bedingungen. Jeder Filter ist optional ({@code null} = ohne diesen Filter):

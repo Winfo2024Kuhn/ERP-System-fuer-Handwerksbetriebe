@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { cn } from '../../lib/utils';
 import { GanztagBalken } from './EintragChips';
 import { KALENDER_ARTEN } from './kalenderArten';
-import { ganztagsEintraege, segmenteDerWoche, termineJeTag, zeitTermine, type KalenderInhalt } from './kalenderModell';
+import { ganztagsEintraege, segmenteDerWoche, terminDetail, termineJeTag, zeitTermine, type KalenderInhalt } from './kalenderModell';
 import type { DetailEintrag } from './kalenderTypen';
 import { parseLocalDate } from './kalenderZeit';
 import { ZeitRaster } from './ZeitRaster';
@@ -49,6 +49,7 @@ export function ZeitAnsicht({ tage, heute, inhalt, onOeffnen, onTagZeigen, onNeu
                                 Icon={KALENDER_ARTEN[s.eintrag.detail.art].Icon}
                                 beginntHier={s.beginntHier}
                                 endetHier={s.endetHier}
+                                erledigt={s.eintrag.erledigt}
                                 onOeffnen={() => onOeffnen(s.eintrag.detail)}
                                 style={{ gridColumn: `${s.startSpalte + 1} / span ${s.spannweite}`, gridRow: s.spur + 1 }}
                             />
@@ -57,7 +58,7 @@ export function ZeitAnsicht({ tage, heute, inhalt, onOeffnen, onTagZeigen, onNeu
                 </div>
             )}
             <div className="py-2">
-                <ZeitRaster tage={tage} heute={heute} termine={termine} onTermin={termin => onOeffnen({ art: 'TERMIN', termin })} onNeu={onNeu} />
+                <ZeitRaster tage={tage} heute={heute} termine={termine} onTermin={termin => onOeffnen(terminDetail(termin))} onNeu={onNeu} />
             </div>
         </section>
     );
