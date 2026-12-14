@@ -62,7 +62,7 @@ export function SessionGuard() {
                 // Session truly expired — logout and redirect
                 logout().finally(() => {
                     toast.warning(
-                        'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
+                        'Deine Sitzung ist abgelaufen. Bitte melde dich neu an.',
                     );
                     navigate('/login', {
                         replace: true,

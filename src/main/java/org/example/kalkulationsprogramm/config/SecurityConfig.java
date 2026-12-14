@@ -277,6 +277,7 @@ public class SecurityConfig {
      * das XSRF-TOKEN-Cookie lesen und als X-XSRF-TOKEN-Header mitsenden kann.
      * Anmelden und Abmelden gehen ohne Token nur von der eigenen Oberfläche
      * ({@link AnmeldungVonEigenerSeite}, Schutz vor Login-CSRF).
+     * Ohne Anmeldung antwortet {@link SeitenAufrufAnmeldung} (unter /api/** immer 401 JSON).
      */
     @Bean
     @Order(3)
@@ -427,11 +428,8 @@ public class SecurityConfig {
                 ))
             )
             .exceptionHandling(ex -> ex
-                .authenticationEntryPoint((request, response, authException) -> writeJson(
-                    response,
-                    HttpServletResponse.SC_UNAUTHORIZED,
-                    Map.of("success", false, "message", "Nicht authentifiziert.")
-                ))
+                // Ohne Anmeldung: Seitenaufruf → 302 /login?weiter=…, sonst 401 JSON.
+                .authenticationEntryPoint(new SeitenAufrufAnmeldung(objectMapper))
                 .accessDeniedHandler((request, response, accessDeniedException) -> writeJson(
                     response,
                     HttpServletResponse.SC_FORBIDDEN,
@@ -449,6 +447,9 @@ public class SecurityConfig {
     /**
      * Catch-all: alle Pfade die nicht durch die obigen Chains abgedeckt werden
      * (z.B. Controller-Pfade ausserhalb von /api/**) erfordern Authentifizierung.
+     * Hier landen auch Seiten des PC-Frontends wie {@code /kalender}: Ohne Anmeldung leitet
+     * {@link SeitenAufrufAnmeldung} einen Seitenaufruf im Browser auf {@code /login?weiter=…},
+     * alles andere bekommt 401 JSON.
      */
     @Bean
     @Order(4)
@@ -469,11 +470,7 @@ public class SecurityConfig {
                     .frameOptions(frame -> frame.sameOrigin())
                 )
                 .exceptionHandling(ex -> ex
-                    .authenticationEntryPoint((request, response, authException) -> writeJson(
-                        response,
-                        HttpServletResponse.SC_UNAUTHORIZED,
-                        Map.of("success", false, "message", "Nicht authentifiziert.")
-                    ))
+                    .authenticationEntryPoint(new SeitenAufrufAnmeldung(objectMapper))
                 );
         return http.build();
     }

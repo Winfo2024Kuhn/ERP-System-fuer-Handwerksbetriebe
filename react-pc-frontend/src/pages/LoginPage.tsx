@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { KeyRound, LogIn, UserPlus, RefreshCw, ShieldAlert } from 'lucide-react';
 import { Card } from '../components/ui/card';
 import { Label } from '../components/ui/label';
@@ -8,6 +8,7 @@ import { Input } from '../components/ui/input';
 import { Button } from '../components/ui/button';
 import { useToast } from '../components/ui/toast';
 import { useAuth } from '../auth/AuthContext';
+import { sichererZielpfad } from '../auth/sichererZielpfad';
 import { cn } from '../lib/utils';
 
 type Mode = 'login' | 'register';
@@ -16,6 +17,7 @@ export default function LoginPage() {
     const toast = useToast();
     const navigate = useNavigate();
     const location = useLocation();
+    const [suchParameter] = useSearchParams();
     const { login, register, isAuthenticated, user, loading } = useAuth();
 
     const [mode, setMode] = useState<Mode>('login');
@@ -44,15 +46,26 @@ export default function LoginPage() {
         return () => { abgebrochen = true; };
     }, []);
 
+    /**
+     * Wohin es nach dem Anmelden geht: Ziel aus der App (`state.from`, RouteGuards),
+     * sonst aus der Adresse (`?weiter=`, setzt der Server bei Lesezeichen), sonst Projekte.
+     * Beides nur über `sichererZielpfad`, damit kein Link auf fremde Seiten führt.
+     */
+    const ziel =
+        sichererZielpfad((location.state as { from?: unknown } | null)?.from)
+        ?? sichererZielpfad(suchParameter.get('weiter'))
+        ?? '/projekte';
+
+    // Einziger Sprung nach dem Anmelden (auch wenn man schon angemeldet ist).
     useEffect(() => {
         if (!loading && isAuthenticated) {
             if (user?.admin && user.requiresInitialSetup) {
                 navigate('/onboarding', { replace: true });
             } else {
-                navigate('/projekte', { replace: true });
+                navigate(ziel, { replace: true });
             }
         }
-    }, [isAuthenticated, loading, navigate, user]);
+    }, [isAuthenticated, loading, navigate, user, ziel]);
 
     const handleLogin = async (event: FormEvent) => {
         event.preventDefault();
@@ -63,16 +76,8 @@ export default function LoginPage() {
 
         if (!result.success) {
             toast.error(result.message || 'Login fehlgeschlagen.');
-            return;
         }
-
-        const fromPath = (location.state as { from?: string } | null)?.from;
-        if (fromPath && fromPath !== '/login') {
-            navigate(fromPath, { replace: true });
-            return;
-        }
-
-        navigate('/projekte', { replace: true });
+        // Bei Erfolg springt der Effekt oben, sobald die Anmeldung bestätigt ist.
     };
 
     const handleRegister = async (event: FormEvent) => {
@@ -111,14 +116,14 @@ export default function LoginPage() {
                 <div className="text-center">
                     <p className="text-sm font-semibold text-rose-600 uppercase tracking-wide">ERP Handwerk</p>
                     <h1 className="text-3xl font-bold text-slate-900">ANMELDUNG</h1>
-                    <p className="text-slate-500 mt-1">Bitte melden Sie sich mit Ihrem Frontend-Benutzer an.</p>
+                    <p className="text-slate-500 mt-1">Melde dich mit deinem Benutzer an.</p>
                 </div>
 
                 {sessionExpired && (
                     <div className="flex items-start gap-3 px-4 py-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800">
                         <ShieldAlert className="w-5 h-5 mt-0.5 shrink-0 text-amber-500" />
                         <p className="text-sm font-medium">
-                            Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.
+                            Deine Sitzung ist abgelaufen. Bitte melde dich neu an.
                         </p>
                     </div>
                 )}

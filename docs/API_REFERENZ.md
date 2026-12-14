@@ -145,6 +145,11 @@ Administratoren immer; `FirmendokumentZugriff`).
 
 **Antwortcodes der Absicherung:** `401` = nicht angemeldet bzw. Token
 ungültig, `403` = angemeldet, aber nicht berechtigt (oder CSRF-Token fehlt).
+Ausnahme ohne Anmeldung: Ein Seitenaufruf im Browser (GET/HEAD mit `Accept: text/html`,
+kein `/api`-, `/actuator`-, `/zeiterfassung`-, `/assets/`- oder `/static/`-Pfad, keine
+Dateiendung) bekommt statt `401` ein `302` auf `/login?weiter=<kodierter Pfad + Query>`
+(nur bei sicherem Ziel, sonst `/login`); nach dem Anmelden geht es dorthin zurück.
+API-Aufrufe bleiben `401 {"success":false,"message":"Nicht authentifiziert."}`.
 
 ---
 
