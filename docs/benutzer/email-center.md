@@ -9,7 +9,7 @@ Links in **Kommunikation → E-Mail Center**:
 - „Gesendet“, „Entwürfe“, „Markiert“ (mit Stern), „Newsletter“, „Spam“, „Papierkorb“.
 - Unter „Zugeordnet“: „Nicht zugeordnet“ (E-Mails von bekannten Kunden-Adressen, die noch keinem Vorgang zugeordnet sind), „Projekte“, „Anfragen“, „Lieferanten“ und „Steuerberater“.
 
-Die Zahl neben einem Ordner nennt die ungelesenen E-Mails. Alle Postfächer stehen gemischt in denselben Ordnern; ein kleines Schild an jeder E-Mail (z. B. „info@“) zeigt, in welchem Postfach sie liegt. „Gelesen“ gilt für jeden Benutzer einzeln, der Stern („Markiert“) für alle gemeinsam.
+Die Zahl neben einem Ordner nennt die ungelesenen E-Mails. Alle Postfächer stehen gemischt in denselben Ordnern; ein kleines Schild an jeder E-Mail (z. B. „info@“) zeigt, in welchem Postfach sie liegt. „Gelesen“ gilt für jeden Benutzer einzeln, der Stern („Markiert“) für alle gemeinsam. Rechts oben an jeder E-Mail steht in jedem Ordner das volle Datum mit Jahr und darunter die Uhrzeit, z. B. „13.12.2026“ und „14:32“, auch bei E-Mails von heute.
 
 ## E-Mails suchen
 

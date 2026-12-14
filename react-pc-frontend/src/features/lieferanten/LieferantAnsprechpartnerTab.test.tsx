@@ -31,12 +31,12 @@ function stubbe(liste: LieferantAnsprechpartner[] | 'fehler', darfTelefon = fals
     return fetchMock;
 }
 
-function zeige() {
+function zeige(emailDomain?: string) {
     const onAnzahl = vi.fn();
     render(
         <ToastProvider>
             <ConfirmProvider>
-                <LieferantAnsprechpartnerTab lieferantId={7} onAnzahl={onAnzahl} />
+                <LieferantAnsprechpartnerTab lieferantId={7} onAnzahl={onAnzahl} emailDomain={emailDomain} />
             </ConfirmProvider>
         </ToastProvider>
     );
@@ -101,6 +101,21 @@ describe('LieferantAnsprechpartnerTab', () => {
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true);
         await waitFor(() => expect(onAnzahl).toHaveBeenLastCalledWith(2));
+    });
+
+    it('reicht die Endung der Haupt-E-Mail an den Dialog weiter', async () => {
+        const user = userEvent.setup();
+        const fetchMock = stubbe([MAX]);
+        zeige('musterstahl.example');
+        await user.click(await screen.findByRole('button', { name: 'Ansprechpartner hinzufügen' }));
+        const dialog = screen.getByRole('dialog', { name: 'Ansprechpartner hinzufügen' });
+        await user.type(within(dialog).getByLabelText('Nachname *'), 'Musterfrau');
+        await user.type(within(dialog).getByLabelText('E-Mail'), 'erika.musterfrau');
+        await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
+        expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ email: 'erika.musterfrau@musterstahl.example' });
     });
 
     it('löscht nach Rückfrage und zählt herunter', async () => {

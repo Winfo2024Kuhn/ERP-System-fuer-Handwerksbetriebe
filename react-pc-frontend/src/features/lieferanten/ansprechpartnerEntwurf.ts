@@ -1,4 +1,4 @@
-import { extractEmailAddress, isSingleEmailAddress } from '../../lib/emailAddress';
+import { istReineEinzelAdresse } from '../../lib/emailAddress';
 
 /** Ansprechpartner eines Lieferanten, wie ihn `/api/lieferanten/{id}/ansprechpartner` liefert. */
 export interface LieferantAnsprechpartner {
@@ -70,18 +70,6 @@ export function anzeigeName(ap: Pick<LieferantAnsprechpartner, 'anrede' | 'vorna
     return [anrede, ap.vorname?.trim(), ap.nachname?.trim()].filter(Boolean).join(' ');
 }
 
-/**
- * Genau eine Adresse ohne Anzeigenamen, z. B. `name@firma.de`, so streng wie das Backend:
- * Domain aus Teilen ohne Punkt-Folgen (kein `..`, kein Punkt am Ende), im lokalen Teil
- * kein `?` oder `&` (sonst könnte ein `mailto:`-Link Kopien oder Betreff einschleusen).
- */
-const EMAIL_FORMAT = /^[^@\s?&]+@[^@\s.]+(\.[^@\s.]+)+$/;
-
-function istEinzelneAdresse(wert: string): boolean {
-    const adresse = wert.trim();
-    return isSingleEmailAddress(adresse) && extractEmailAddress(adresse) === adresse && EMAIL_FORMAT.test(adresse);
-}
-
 export interface EntwurfFehler {
     feld: EntwurfFeld;
     meldung: string;
@@ -101,7 +89,7 @@ export function pruefeEntwurf(entwurf: AnsprechpartnerEntwurf): EntwurfFehler | 
         }
     }
     const email = entwurf.email.trim();
-    if (email && !istEinzelneAdresse(email)) {
+    if (email && !istReineEinzelAdresse(email)) {
         return { feld: 'email', meldung: 'Die E-Mail-Adresse sieht nicht richtig aus (Beispiel: name@firma.de).' };
     }
     return null;

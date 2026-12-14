@@ -551,13 +551,13 @@ Suche, Stammdaten, Details, Kennzahlen, Artikelpreise und E-Mail-Adresse ergänz
 |---|---|---|
 | `GET` | `/` | Lieferanten suchen (`q`, `name`, `typ`, `ort`, `email`, `page`, `size`); `q` sucht auch in den Ansprechpartnern (Name, Aufgabe, Telefon, Handy, E-Mail). Jeder Eintrag hat `ansprechpartnerHinweis` („Max Mustermann +2“, ohne Ansprechpartner `null`) |
 | `POST` | `/` | Lieferant anlegen (ohne Ansprechpartner; die pflegt der Reiter, siehe unten) |
-| `PUT` | `/{id}` | Lieferant ändern |
+| `PUT` | `/{id}` | Lieferant ändern. `kundenEmails` ist eine geordnete Liste: Der erste Eintrag ist die Haupt-E-Mail (in der Oberfläche das Feld „Haupt-E-Mail“); die Reihenfolge wird gespeichert (`lieferanten_emails.position`, V468) und beim Laden genauso zurückgegeben |
 | `GET` | `/{id}` | Lieferant mit Details (`nurStammdaten=true` für die schnelle Variante); `emailAnzahl` zählt E-Mail-Verläufe, die Mails selbst: `GET /api/emails/reiter/lieferant/{id}`; `ansprechpartnerAnzahl` zählt die Ansprechpartner |
 | `GET` | `/{id}/statistik` | Kennzahlen des Lieferanten |
 | `GET` | `/{id}/artikelpreise` | Artikelpreise des Lieferanten (seitenweise, Suche, Sortierung) |
 | `PUT` | `/{id}/artikelpreise/{artikelId}` | Artikelpreis ändern |
 | `POST` | `/{id}/artikelpreise` | Artikelpreis anlegen |
-| `POST` | `/{id}/emails` | E-Mail-Adresse zum Lieferanten hinzufügen (JSON). Dieselbe Adresse als multipart sendet eine Mail, siehe `LieferantEmailVersandController` |
+| `POST` | `/{id}/emails` | E-Mail-Adresse zum Lieferanten hinzufügen (JSON), sie kommt ans Ende der Liste. Dieselbe Adresse als multipart sendet eine Mail, siehe `LieferantEmailVersandController` |
 
 ### LieferantDokumentAbrufController
 
@@ -627,7 +627,7 @@ Das frühere Textfeld `vertreter` gibt es nicht mehr (Migration V450 hat es in d
 
 **Basis-URL:** `/api/lieferanten/{lieferantId}/ansprechpartner`
 
-Ansprechpartner eines Lieferanten (Reiter „Ansprechpartner“). Für angemeldete Büro-Nutzer (Session + CSRF), nicht für die Handy-App. Felder: `id`, `anrede` (Wert von `Anrede` oder `null`), `vorname` (max. 100), `nachname` (Pflicht, max. 255), `aufgabe` (max. 100, freier Text), `telefon`, `mobiltelefon` (je max. 50), `email` (max. 255, gültiges Format), `notiz` (max. 1000). Leere Texte werden `null`. Telefon und Handy kennen Anruferkennung und FRITZ!Box-Telefonbuch.
+Ansprechpartner eines Lieferanten (Reiter „Ansprechpartner“). Für angemeldete Büro-Nutzer (Session + CSRF), nicht für die Handy-App. Felder: `id`, `anrede` (Wert von `Anrede` oder `null`), `vorname` (max. 100), `nachname` (Pflicht, max. 255), `aufgabe` (max. 100, freier Text), `telefon`, `mobiltelefon` (je max. 50), `email` (max. 255, gültiges Format), `notiz` (max. 1000). Leere Texte werden `null`. Telefon und Handy kennen Anruferkennung und FRITZ!Box-Telefonbuch; die E-Mail schlägt das E-Mail-Center bei „An“/„CC“ vor (`GET /api/emails/contacts`, Typ `LIEFERANT`). Eingehende Mails ordnet weiter nur `LieferantEmailResolver` über die Lieferanten-Adressen und deren Domains zu.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
@@ -1087,7 +1087,7 @@ Gemeinsames Postfach. Jeder sieht nur Mails aus Postfächern, die für ihn freig
 | `GET` | `/stats` | Zähler je Ordner. `spamCount/-Total`, `newsletterCount/-Total`, `trashCount/-Total` zählen nur die Mails der letzten 30 Tage, gezählt in der Datenbank |
 | `POST` | `/scan-inquiries` | Anfrage-Erkennung für noch nicht geprüfte Mails *(nur Admin)* |
 | `POST` | `/scan-assignments` | Nicht zugeordnete Posteingangs-Mails automatisch zuordnen (Spam bleibt außen vor, die Einordnung wird nicht neu geprüft): `{success, scanned, assigned, message}` *(nur Admin)* |
-| `GET` | `/contacts` | Kontakte für die Empfänger-Auswahl (`q`, ab 2 Zeichen): `ContactDto[]` (`id`, `name`, `email`, `type`, `context`), höchstens 30, je Adresse einmal. `type`: `MITARBEITER` (aktive Mitarbeiter mit E-Mail, Treffer in Vorname, Nachname oder E-Mail; `id` `MITARBEITER_<id>`, `context` leer; stehen vorn), `KUNDE`, `LIEFERANT`, `PROJEKT`, `ANFRAGE`, `STEUERBERATER` |
+| `GET` | `/contacts` | Kontakte für die Empfänger-Auswahl (`q`, ab 2 Zeichen): `ContactDto[]` (`id`, `name`, `email`, `type`, `context`), höchstens 30, je Adresse einmal. `type`: `MITARBEITER` (aktive Mitarbeiter mit E-Mail, Treffer in Vorname, Nachname oder E-Mail; `id` `MITARBEITER_<id>`, `context` leer; stehen vorn), `KUNDE`, `LIEFERANT`, `PROJEKT`, `ANFRAGE`, `STEUERBERATER`. `LIEFERANT` umfasst die Lieferanten-Adressen (`id` `LIEFERANT_<id>`) und direkt danach, vor den Projekten, die Ansprechpartner von Lieferanten mit E-Mail (`id` `LIEFERANT_PERSON_<id>`, `name` = Lieferantenname, `context` „Vorname Nachname · Aufgabe“, leere Teile weg; Treffer in Vorname, Nachname, ganzem Namen, E-Mail, Aufgabe oder Lieferantenname, ohne Groß/Klein; wie die Lieferanten-Adressen auch bei inaktiven Lieferanten) |
 | `GET` | `/{id}/possible-assignments` | Mögliche Zuordnungen einer Mail |
 
 **„Vielleicht Spam“ in allen Listen und in der Einzelansicht:** `UnifiedEmailDto.spamVerdacht` (`true`, wenn die automatische Prüfung unsicher war; nur im Posteingang und nur, solange die Mail keinem Projekt, keiner Anfrage, keinem Lieferanten oder Steuerberater zugeordnet und keine mögliche Anfrage ist – dieselben Bedingungen wie `verdacht=true`) und `spamVerdachtGrund` (`null` ohne Verdacht, sonst genau einer der Sätze „Der Absendername passt nicht zur Adresse.“, „Die Prüfung war nicht eindeutig.“, „Die KI war sich nicht sicher.“). `POST /{emailId}/mark-spam` und `/mark-not-spam` (EmailEinordnungController) löschen den Verdacht, ebenso das Eintragen des Absenders als Kontakt. Mails, die der Mailserver vor mehr als 3 Tagen empfangen hat (z. B. beim ersten Abruf eines neuen Postfachs), bekommen nie „Vielleicht Spam“.

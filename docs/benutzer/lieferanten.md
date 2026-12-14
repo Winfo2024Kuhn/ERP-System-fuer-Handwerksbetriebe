@@ -17,14 +17,14 @@ In **Vorlagen & Stammdaten → Lieferanten** wird beim Tippen sofort gefiltert: 
    - „Standard-Kostenstelle“: neue Rechnungen dieses Lieferanten werden automatisch ganz auf diese Kostenstelle gebucht.
    - „Wird immer im Voraus bezahlt“: Neue Rechnungen dieses Lieferanten (per E-Mail oder hochgeladen) gelten beim Eingang sofort als bezahlt und stehen nicht in den Offenen Posten. Abschalten ändert nur neue Rechnungen; bei schon eingegangenen den Haken „Bereits bezahlt“ im Beleg entfernen.
    - Adresse, Telefon, Mobil.
-   - „E-Mail-Adressen“: Adresse eintragen und „Hinzufügen“. Das Programm ergänzt die info@-Adresse derselben Firma; sie lässt sich wieder entfernen.
+   - „Haupt-E-Mail“: die allgemeine Adresse der Firma, z. B. `info@musterstahl.example`. Es gibt nur dieses eine Feld; Personen mit eigener Adresse kommen in den Reiter „Ansprechpartner“. Hat ein Lieferant aus früherer Zeit noch weitere Adressen, stehen sie darunter unter „Weitere Adressen“ und lassen sich per X entfernen, neue kommen dort nicht mehr dazu.
 4. „Speichern“.
 
 Personen beim Lieferanten (Außendienst, Innendienst, Buchhaltung …) trägt man danach im Reiter „Ansprechpartner“ ein, siehe unten.
 
 ## Warum die E-Mail-Adressen eines Lieferanten wichtig sind
 
-Über die E-Mail-Adressen erkennt das Programm, welche E-Mails von einem Lieferanten kommen. Solche E-Mails landen im E-Mail-Center unter „Lieferanten“, und ihre PDF- und XML-Anhänge werden zu Belegen im Reiter „Dokumente“ des Lieferanten. Nach dem Speichern eines Lieferanten sucht das Programm außerdem ältere, noch nicht zugeordnete E-Mails dieser Firma heraus und ordnet sie zu.
+Über die Haupt-E-Mail erkennt das Programm, welche E-Mails von einem Lieferanten kommen: Mails von dieser Adresse und von anderen Adressen mit derselben Endung (alles nach dem @) gehören zu ihm. Solche E-Mails landen im E-Mail-Center unter „Lieferanten“, und ihre PDF- und XML-Anhänge werden zu Belegen im Reiter „Dokumente“ des Lieferanten. Nach dem Speichern eines Lieferanten sucht das Programm außerdem ältere, noch nicht zugeordnete E-Mails dieser Firma heraus und ordnet sie zu.
 
 ## Lieferant ändern oder löschen
 
@@ -44,6 +44,8 @@ Reiter: „E-Mail-Verlauf“ (alle E-Mails des Lieferanten nach Verläufen, zuer
 
 Ein Lieferant kann beliebig viele Ansprechpartner haben, z. B. „Max Mustermann, Außendienst“ und „Erika Musterfrau, Innendienst“. In der Lieferantenansicht, Reiter „Ansprechpartner“:
 - „Ansprechpartner hinzufügen“ öffnet das Formular: Anrede, Vorname, „Nachname“ (Pflicht), „Aufgabe“ (freier Text, z. B. Außendienst, Buchhaltung), Telefon, Handy, E-Mail und Notiz. „Speichern“ bleibt gesperrt, bis ein Nachname da ist; eine falsch geschriebene E-Mail-Adresse wird vorher angemerkt.
+- E-Mail: Hat der Lieferant eine Haupt-E-Mail, reicht der Teil vor dem @. Bei `info@musterstahl.example` steht im Feld fest `@musterstahl.example`; wer `max.mustermann` tippt, speichert `max.mustermann@musterstahl.example`. Für eine Adresse mit anderer Endung (etwa privat) schaltet „Andere Adresse eingeben“ auf ein freies Feld, „Adresse von musterstahl.example verwenden“ wieder zurück. Wird eine ganze Adresse mit anderer Endung eingefügt, wechselt das Feld von selbst. Ohne Haupt-E-Mail (oder bei gmail.com, gmx.de usw.) gibt es nur das freie Feld. Wird die Haupt-E-Mail später geändert, bleiben schon gespeicherte Adressen der Ansprechpartner, wie sie sind.
+- Beim Schreiben einer E-Mail findet die Empfänger-Suche auch die Ansprechpartner der Lieferanten: Der Treffer zeigt den Lieferanten, die Adresse der Person und darunter ihren Namen mit Aufgabe.
 - Der Stift neben einer Person öffnet dasselbe Formular zum Ändern, der Papierkorb löscht sie nach einer Rückfrage.
 - Wer das Recht „Anrufe & Anrufbeantworter“ hat, ruft mit dem Hörer-Knopf neben der Nummer über die FRITZ!Box an: erst klingelt das eigene Telefon, nach dem Abheben wird verbunden. Die Nummer selbst öffnet das Telefonprogramm des Rechners, die E-Mail-Adresse das E-Mail-Programm.
 

@@ -33,8 +33,9 @@ const json = (route: Route, body: unknown, status = 200) =>
     route.fulfill({ status, contentType: 'application/json', body: body === null ? '' : JSON.stringify(body) });
 
 /** Stubbt die Detailseite; die Ansprechpartner leben im Speicher und ändern sich mit POST/PUT/DELETE. */
-async function stubbeLieferant(page: Page, start: Ansprechpartner[]) {
+async function stubbeLieferant(page: Page, start: Ansprechpartner[], kundenEmailsStart: string[] = []) {
     const liste = [...start];
+    let kundenEmails = [...kundenEmailsStart];
     let naechsteId = 100;
     await page.route('**/api/**', (route) => {
         const anfrage = route.request();
@@ -45,10 +46,14 @@ async function stubbeLieferant(page: Page, start: Ansprechpartner[]) {
         }
         if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
         if (pfad === '/api/telefon/berechtigung') return json(route, { darfTelefonSehen: false });
+        if (pfad === `/api/lieferanten/${LIEFERANT_ID}` && methode === 'PUT') {
+            kundenEmails = (anfrage.postDataJSON() as { kundenEmails: string[] }).kundenEmails;
+            return json(route, { id: LIEFERANT_ID, lieferantenname: 'Musterstahl GmbH', kundenEmails });
+        }
         if (pfad === `/api/lieferanten/${LIEFERANT_ID}`) {
             return json(route, {
                 id: LIEFERANT_ID, lieferantenname: 'Musterstahl GmbH', rollen: [], strasse: 'Musterweg 1', plz: '12345', ort: 'Musterstadt',
-                kundenEmails: [], emailAnzahl: 0, dokumenteAnzahl: 0, notizenAnzahl: 0, ansprechpartnerAnzahl: liste.length,
+                kundenEmails, emailAnzahl: 0, dokumenteAnzahl: 0, notizenAnzahl: 0, ansprechpartnerAnzahl: liste.length,
                 statistik: { gesamtKosten: 0, bestellungAnzahl: 0, artikelAnzahl: 0, lieferzeit: 0 },
             });
         }
@@ -165,4 +170,49 @@ test('Leer-Zustand und 30 Ansprechpartner mit sehr langen Namen', async ({ page 
     await designPruefung(page, testInfo, 'lieferant-ansprechpartner-leer', {
         primaerAktion: page.getByRole('button', { name: 'Ansprechpartner hinzufügen' }),
     });
+});
+
+test('Haupt-E-Mail eintragen, dann reicht beim Ansprechpartner der Teil vor dem @', async ({ page }, testInfo) => {
+    await stubbeLieferant(page, [], ['bestellung@musterstahl.example', 'sst@musterstahl.example']);
+    await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=ansprechpartner`);
+    await expect(page.getByText('Noch keine Ansprechpartner.')).toBeVisible();
+
+    // Lieferant bearbeiten: ein Feld für die Haupt-E-Mail, ältere Adressen nur zum Entfernen.
+    await page.getByRole('button', { name: 'Bearbeiten' }).click();
+    const haupt = page.getByRole('textbox', { name: 'Haupt-E-Mail' });
+    await expect(haupt).toHaveValue('bestellung@musterstahl.example');
+    await expect(page.getByRole('list', { name: 'Weitere Adressen' })).toContainText('sst@musterstahl.example');
+    await expect(page.getByRole('button', { name: 'Hinzufügen', exact: true })).toHaveCount(0);
+    await haupt.fill('info@musterstahl');
+    await haupt.blur();
+    await expect(page.getByText('Die Haupt-E-Mail sieht nicht richtig aus (Beispiel: info@firma.de).')).toBeVisible();
+    await haupt.fill('info@musterstahl.example');
+    await page.getByRole('list', { name: 'Weitere Adressen' }).scrollIntoViewIfNeeded();
+    await designPruefung(page, testInfo, 'lieferant-haupt-email', { strengePruefungen: false });
+
+    const gespeichert = page.waitForResponse(r => r.request().method() === 'PUT' && r.url().endsWith(`/api/lieferanten/${LIEFERANT_ID}`));
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    expect((await gespeichert).request().postDataJSON()).toMatchObject({
+        kundenEmails: ['info@musterstahl.example', 'sst@musterstahl.example'],
+    });
+    await expect(haupt).toBeHidden();
+
+    // Ansprechpartner: nur der Teil vor dem @, die Endung steht fest im Feld.
+    await page.getByRole('button', { name: 'Ansprechpartner hinzufügen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ansprechpartner hinzufügen' });
+    await dialog.getByLabel('Nachname *').fill('Musterfrau');
+    await dialog.getByLabel('E-Mail').fill('erika.musterfrau');
+    await expect(dialog.getByText('@musterstahl.example', { exact: true })).toBeVisible();
+    await designPruefung(page, testInfo, 'lieferant-ansprechpartner-dialog-endung', { strengePruefungen: false });
+
+    // Umschalten auf eine andere Adresse und zurück behält den Teil vor dem @.
+    await dialog.getByRole('button', { name: 'Andere Adresse eingeben' }).click();
+    await expect(dialog.getByLabel('E-Mail')).toHaveValue('erika.musterfrau@musterstahl.example');
+    await dialog.getByRole('button', { name: 'Adresse von musterstahl.example verwenden' }).click();
+    await expect(dialog.getByLabel('E-Mail')).toHaveValue('erika.musterfrau');
+
+    const angelegt = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/ansprechpartner'));
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+    expect((await angelegt).request().postDataJSON()).toMatchObject({ nachname: 'Musterfrau', email: 'erika.musterfrau@musterstahl.example' });
+    await expect(page.getByRole('listitem', { name: 'Musterfrau' })).toContainText('erika.musterfrau@musterstahl.example');
 });

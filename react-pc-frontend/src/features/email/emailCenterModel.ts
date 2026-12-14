@@ -337,15 +337,21 @@ export function buildForwardSubject(subject?: string): string {
     return FORWARD_PREFIX.test(clean) ? clean : `Fwd: ${clean}`;
 }
 
-/** Datum in der Mail-Liste: heute die Uhrzeit („09:05“), sonst Tag und Monat („14.09.“). */
-export function formatListenDatum(iso?: string): string {
-    if (!iso) return '-';
-    const datum = new Date(iso);
-    if (Number.isNaN(datum.getTime())) return '-';
-    if (datum.toDateString() === new Date().toDateString()) {
-        return datum.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-    }
-    return datum.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+/** Zeitpunkt in der Mail-Liste: immer volles Datum („14.09.2026“) und darunter die Uhrzeit („12:30“). */
+export interface ListenZeitpunkt {
+    datum: string;
+    /** `null`, wenn es kein Datum gibt. */
+    uhrzeit: string | null;
+}
+
+export function listenZeitpunkt(iso?: string): ListenZeitpunkt {
+    if (!iso) return { datum: '-', uhrzeit: null };
+    const zeitpunkt = new Date(iso);
+    if (Number.isNaN(zeitpunkt.getTime())) return { datum: '-', uhrzeit: null };
+    return {
+        datum: zeitpunkt.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+        uhrzeit: zeitpunkt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }),
+    };
 }
 
 /**

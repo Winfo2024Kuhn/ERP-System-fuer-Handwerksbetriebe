@@ -48,6 +48,9 @@ class ContactServiceTest {
     @Mock
     private MitarbeiterKontakte mitarbeiterKontakte;
 
+    @Mock
+    private LieferantAnsprechpartnerKontakte lieferantAnsprechpartnerKontakte;
+
     private ContactService contactService;
 
     @BeforeEach
@@ -58,7 +61,8 @@ class ContactServiceTest {
                 projektRepository,
                 anfrageRepository,
                 steuerberaterKontaktRepository,
-                mitarbeiterKontakte);
+                mitarbeiterKontakte,
+                lieferantAnsprechpartnerKontakte);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -341,6 +345,27 @@ class ContactServiceTest {
             assertThat(dto.getEmail()).isEqualTo("stahl@example.com");
             assertThat(dto.getId()).isEqualTo("LIEFERANT_5");
             assertThat(dto.getContext()).isEqualTo("Stahl");
+        }
+
+        @Test
+        @DisplayName("Ansprechpartner stehen direkt nach den Lieferanten-Adressen und vor Projekten")
+        void ansprechpartnerNachLieferantenVorProjekten() {
+            stubEmptyRepositories();
+            when(lieferantenRepository.searchByNameOrEmail("musterstahl")).thenReturn(List.of(
+                    createLieferant(5L, "Musterstahl GmbH", "Stahl", List.of("info@musterstahl.example"))));
+            when(projektRepository.searchByBauvorhabenOrKundeOrEmail("musterstahl")).thenReturn(List.of(
+                    createProjekt(3L, "Muster Halle", null, List.of("bau@beispiel.de"))));
+            ContactDto person = ContactDto.builder().id("LIEFERANT_PERSON_12").name("Musterstahl GmbH")
+                    .email("max.mustermann@musterstahl.example").type("LIEFERANT")
+                    .context("Max Mustermann · Innendienst").build();
+            ContactDto doppelt = ContactDto.builder().id("LIEFERANT_PERSON_13").name("Musterstahl GmbH")
+                    .email("info@musterstahl.example").type("LIEFERANT").context("Zentrale").build();
+            when(lieferantAnsprechpartnerKontakte.suche("musterstahl")).thenReturn(List.of(person, doppelt));
+
+            List<ContactDto> result = contactService.searchContacts("musterstahl");
+
+            assertThat(result).extracting(ContactDto::getId)
+                    .containsExactly("LIEFERANT_5", "LIEFERANT_PERSON_12", "PROJEKT_3");
         }
     }
 

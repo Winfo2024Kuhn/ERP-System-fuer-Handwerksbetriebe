@@ -11,6 +11,8 @@ interface Props {
     lieferantId: number;
     /** Meldet die aktuelle Zahl, damit der Reiter-Zähler nach Anlegen/Löschen stimmt. */
     onAnzahl?: (anzahl: number) => void;
+    /** Endung der Haupt-E-Mail des Lieferanten; damit reicht im Dialog der Teil vor dem @. */
+    emailDomain?: string;
 }
 
 interface DialogStand {
@@ -21,7 +23,7 @@ interface DialogStand {
 }
 
 /** Reiter „Ansprechpartner“ der Lieferanten-Detailansicht. Lädt erst beim Öffnen. */
-export function LieferantAnsprechpartnerTab({ lieferantId, onAnzahl }: Props) {
+export function LieferantAnsprechpartnerTab({ lieferantId, onAnzahl, emailDomain }: Props) {
     const titelId = useId();
     const daten = useLieferantAnsprechpartner(lieferantId);
     const { liste } = daten;
@@ -78,6 +80,7 @@ export function LieferantAnsprechpartnerTab({ lieferantId, onAnzahl }: Props) {
                     key={dialog.runde}
                     offen
                     ansprechpartner={dialog.ansprechpartner}
+                    emailDomain={emailDomain}
                     speichert={daten.speichert}
                     onSpeichern={entwurf => daten.speichern(entwurf, dialog.ansprechpartner?.id ?? null)}
                     onSchliessen={() => setDialog(vorher => ({ ...vorher, offen: false }))}
@@ -123,7 +126,7 @@ function AnsprechpartnerInfo() {
             </InfoAbschnitt>
             <InfoAbschnitt titel="Was bewirkt das?">
                 <p>
-                    Sie sehen schon beim Klingeln, wer anruft. Löschen Sie einen Ansprechpartner, wird er auch dort
+                    Du siehst schon beim Klingeln, wer anruft. Löschst du einen Ansprechpartner, wird er auch dort
                     entfernt. Frühere Anrufe bleiben beim Lieferanten.
                 </p>
             </InfoAbschnitt>

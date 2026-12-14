@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Mail, Package, Wallet, X } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { Package, Wallet, X } from "lucide-react";
 import { AddressAutocomplete } from "../../components/AddressAutocomplete";
 import { KostenstelleSelectModal } from "../../components/KostenstelleSelectModal";
 import { PhoneInput } from "../../components/PhoneInput";
@@ -11,44 +11,42 @@ import { useToast } from "../../components/ui/toast";
 import { ohneReineVorwahl } from "../../lib/phoneUtils";
 import { cn } from "../../lib/utils";
 import { LIEFERANT_ROLLEN, type Lieferant, type LieferantRolle } from "../../types";
-import { mitInfoAdresse } from "./lieferantHilfen";
+import { LieferantEmailFelder } from "./LieferantEmailFelder";
+import { kundenEmailsMitHaupt, pruefeHauptEmail, teileKundenEmails } from "./lieferantEmail";
 
 /** Dialog „Neuer Lieferant“ bzw. „Lieferant bearbeiten“ (Stammdaten). */
 export function LieferantModal({ lieferant, onClose, onSave }: { lieferant: Lieferant; onClose: () => void; onSave: (l: Lieferant) => void }) {
     const [formData, setFormData] = useState<Lieferant>({ ...lieferant });
-    const [newEmail, setNewEmail] = useState("");
+    const [emails, setEmails] = useState(() => teileKundenEmails(lieferant.kundenEmails));
+    const [hauptVerlassen, setHauptVerlassen] = useState(false);
     const [showKostenstelleModal, setShowKostenstelleModal] = useState(false);
     const [nameFehler, setNameFehler] = useState<string | null>(null);
     const nameRef = useRef<HTMLInputElement>(null);
+    const hauptRef = useRef<HTMLInputElement>(null);
+    const hauptFehler = pruefeHauptEmail(emails.haupt);
     const toast = useToast();
+    const titelId = useId();
 
     const handleChange = (field: keyof Lieferant, value: Lieferant[keyof Lieferant]) => {
         setFormData(prev => ({ ...prev, [field]: value }));
         if (field === "lieferantenname" && nameFehler) setNameFehler(null);
     };
 
-    const addEmail = () => {
-        if (!newEmail.trim()) return;
-        setFormData(prev => ({ ...prev, kundenEmails: mitInfoAdresse(prev.kundenEmails, newEmail) }));
-        setNewEmail("");
-    };
-
-    const removeEmail = (email: string) => {
-        setFormData(prev => ({
-            ...prev,
-            kundenEmails: (prev.kundenEmails || []).filter(e => e !== email)
-        }));
-    };
-
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200">
-            <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto flex flex-col" onClick={e => e.stopPropagation()}>
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={titelId}
+                className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto flex flex-col"
+                onClick={e => e.stopPropagation()}
+            >
                 <div className="flex items-center justify-between p-6 border-b border-slate-100">
-                    <h3 className="text-xl font-semibold text-slate-900">
+                    <h3 id={titelId} className="text-xl font-semibold text-slate-900">
                         {lieferant.id ? "Lieferant bearbeiten" : "Neuer Lieferant"}
                     </h3>
-                    <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
-                        <X className="w-5 h-5" />
+                    <button type="button" onClick={onClose} aria-label="Schließen" title="Schließen" className="text-slate-400 hover:text-slate-600">
+                        <X aria-hidden="true" className="w-5 h-5" />
                     </button>
                 </div>
 
@@ -229,29 +227,15 @@ export function LieferantModal({ lieferant, onClose, onSave }: { lieferant: Lief
                         </div>
                     </div>
 
-                    <div className="space-y-2 border-t border-slate-100 pt-4">
-                        <Label>E-Mail-Adressen</Label>
-                        <div className="flex gap-2">
-                            <Input
-                                value={newEmail}
-                                onChange={e => setNewEmail(e.target.value)}
-                                placeholder="neue@adresse.de"
-                                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addEmail(); } }}
-                            />
-                            <Button type="button" onClick={addEmail} variant="outline">Hinzufügen</Button>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                            {(formData.kundenEmails || []).map(email => (
-                                <span key={email} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-sm border border-slate-200">
-                                    <Mail className="w-3 h-3 text-slate-400" />
-                                    {email}
-                                    <button type="button" onClick={() => removeEmail(email)} className="ml-1 text-slate-400 hover:text-red-600">
-                                        <X className="w-3 h-3" />
-                                    </button>
-                                </span>
-                            ))}
-                        </div>
-                    </div>
+                    <LieferantEmailFelder
+                        ref={hauptRef}
+                        haupt={emails.haupt}
+                        weitere={emails.weitere}
+                        fehler={hauptVerlassen ? hauptFehler : null}
+                        onHauptAendern={haupt => setEmails(prev => ({ ...prev, haupt }))}
+                        onHauptVerlassen={() => setHauptVerlassen(true)}
+                        onEntfernen={adresse => setEmails(prev => ({ ...prev, weitere: prev.weitere.filter(e => e !== adresse) }))}
+                    />
                 </div>
 
                 <div className="p-6 border-t border-slate-100 bg-slate-50 flex justify-end gap-3 rounded-b-xl">
@@ -266,16 +250,19 @@ export function LieferantModal({ lieferant, onClose, onSave }: { lieferant: Lief
                             nameRef.current?.focus();
                             return;
                         }
-                        // Wenn noch Text im E-Mail-Feld steht, diesen automatisch hinzufügen
+                        if (hauptFehler) {
+                            setHauptVerlassen(true);
+                            toast.error(hauptFehler);
+                            hauptRef.current?.focus();
+                            return;
+                        }
                         const finalData = {
                             ...formData,
                             // Die vorgeschlagene Ortsvorwahl allein ist keine Telefonnummer.
                             telefon: ohneReineVorwahl(formData.telefon),
                             mobiltelefon: ohneReineVorwahl(formData.mobiltelefon),
+                            kundenEmails: kundenEmailsMitHaupt(emails.haupt, emails.weitere),
                         };
-                        if (newEmail.trim()) {
-                            finalData.kundenEmails = mitInfoAdresse(finalData.kundenEmails, newEmail);
-                        }
                         onSave(finalData);
                     }} className="bg-rose-600 hover:bg-rose-700 text-white">Speichern</Button>
                 </div>

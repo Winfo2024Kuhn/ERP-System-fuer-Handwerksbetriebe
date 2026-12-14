@@ -29,6 +29,25 @@ public interface LieferantAnsprechpartnerRepository extends JpaRepository<Liefer
             + "ORDER BY a.lieferant.id ASC, lower(a.nachname) ASC, lower(a.vorname) ASC NULLS FIRST, a.id ASC")
     List<LieferantAnsprechpartner> findeFuerLieferanten(@Param("lieferantIds") Collection<Long> lieferantIds);
 
+    /**
+     * Empfänger-Vorschläge im E-Mail-Center: Ansprechpartner mit E-Mail, deren Vorname, Nachname,
+     * „Vorname Nachname“, E-Mail, Aufgabe oder Lieferantenname das Muster enthält (ohne Groß/Klein,
+     * Muster aus {@code LikeMuster.enthaelt}). Wie die Lieferanten-Adressen der Suche
+     * ({@code LieferantenRepository#searchByNameOrEmail}) auch bei inaktiven Lieferanten.
+     * Sortiert nach Lieferant, dann Person; die Obergrenze kommt über {@code seite}.
+     */
+    @Query("SELECT new org.example.kalkulationsprogramm.repository.LieferantKontaktTreffer("
+            + "a.id, a.vorname, a.nachname, a.aufgabe, a.email, l.lieferantenname) "
+            + "FROM LieferantAnsprechpartner a JOIN a.lieferant l "
+            + "WHERE a.email IS NOT NULL AND trim(a.email) <> '' "
+            + "AND (lower(a.vorname) LIKE :muster ESCAPE '\\' OR lower(a.nachname) LIKE :muster ESCAPE '\\' "
+            + "OR lower(concat(coalesce(a.vorname, ''), ' ', a.nachname)) LIKE :muster ESCAPE '\\' "
+            + "OR lower(a.email) LIKE :muster ESCAPE '\\' OR lower(a.aufgabe) LIKE :muster ESCAPE '\\' "
+            + "OR lower(l.lieferantenname) LIKE :muster ESCAPE '\\') "
+            + "ORDER BY lower(l.lieferantenname) ASC, l.id ASC, lower(a.nachname) ASC, "
+            + "lower(a.vorname) ASC NULLS FIRST, a.id ASC")
+    List<LieferantKontaktTreffer> sucheKontakte(@Param("muster") String muster, Pageable seite);
+
     Optional<LieferantAnsprechpartner> findByIdAndLieferantId(Long id, Long lieferantId);
 
     long countByLieferantId(Long lieferantId);
