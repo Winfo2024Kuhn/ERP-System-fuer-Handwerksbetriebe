@@ -160,15 +160,27 @@ class EmailDraftControllerTest {
     }
 
     @Test
-    void rejectsRenamedProgramsAndActiveContentTypes() throws Exception {
+    void rejectsRenamedProgramsAndNeverStoresActiveContentTypes() throws Exception {
         mvc.perform(multipart("/api/emails/drafts")
                 .file(new MockMultipartFile("dto", "", "application/json", "{}".getBytes()))
                 .file(new MockMultipartFile("attachments", "notiz.txt", "text/plain", "MZ-program".getBytes())))
                 .andExpect(status().isBadRequest());
+        // Der Client-Typ lehnt nichts ab, wird aber nie als aktiver Inhalt gespeichert.
         mvc.perform(multipart("/api/emails/drafts")
                 .file(new MockMultipartFile("dto", "", "application/json", "{}".getBytes()))
                 .file(new MockMultipartFile("attachments", "notiz.txt", "text/html", "<script>alert(1)</script>".getBytes())))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.attachments[0].contentType").value("text/plain"));
+    }
+
+    @Test
+    void acceptsProjectPdfWithGuessedBrowserContentType() throws Exception {
+        mvc.perform(multipart("/api/emails/drafts")
+                .file(new MockMultipartFile("dto", "", "application/json", "{}".getBytes()))
+                .file(new MockMultipartFile("attachments", "Kundenzeichnung Zaun.pdf", "application/x-pdf",
+                        "%PDF-1.7".getBytes())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.attachments[0].contentType").value("application/pdf"));
     }
 
     @Test

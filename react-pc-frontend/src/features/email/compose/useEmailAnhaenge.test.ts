@@ -5,7 +5,8 @@
  */
 import { useState } from 'react';
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ProjektDokument } from '../../../types';
 import { ANHANG_ZU_GROSS, MAX_ATTACHMENT_BYTES, type UploadedFile } from './anhangGrenze';
 import { useEmailAnhaenge } from './useEmailAnhaenge';
 
@@ -58,5 +59,47 @@ describe('useEmailAnhaenge.hochladen', () => {
         const { result } = mitAnhaengen();
         await expect(result.current.anhaenge.hochladen(null)).resolves.toBe(0);
         await expect(result.current.anhaenge.hochladen([])).resolves.toBe(0);
+    });
+});
+
+describe('useEmailAnhaenge.dokumentUmschalten', () => {
+    const projektDokument = (originalDateiname: string, dateityp?: string): ProjektDokument => ({
+        id: 7, originalDateiname, dateityp, url: '/api/dokumente/7',
+    } as ProjektDokument);
+
+    /** Der Server liefert die Datei mit dem Typ, den der Browser beim Hochladen geraten hat. */
+    const serverLiefert = (typ: string) => {
+        vi.stubGlobal('fetch', vi.fn(async () => ({
+            ok: true, status: 200, blob: async () => new Blob(['%PDF-1.4'], { type: typ }),
+        })));
+    };
+
+    afterEach(() => { vi.unstubAllGlobals(); });
+
+    async function haenge(dokument: ProjektDokument) {
+        const ergebnis = mitAnhaengen();
+        await act(async () => { await ergebnis.result.current.anhaenge.dokumentUmschalten(dokument); });
+        return ergebnis.result.current.dateien;
+    }
+
+    it('hängt ein PDF mit geratenem Server-Typ als application/pdf an', async () => {
+        serverLiefert('application/x-pdf');
+        const dateien = await haenge(projektDokument('Kundenzeichnung Zaun.pdf', 'application/x-pdf'));
+        expect(dateien).toHaveLength(1);
+        expect(dateien[0].file.name).toBe('Kundenzeichnung Zaun.pdf');
+        expect(dateien[0].file.type).toBe('application/pdf');
+        expect(dateien[0].sourceDokumentId).toBe(7);
+    });
+
+    it('nimmt Parameter am Server-Typ weg', async () => {
+        serverLiefert('application/pdf; charset=binary');
+        const dateien = await haenge(projektDokument('Aufmass.pdf'));
+        expect(dateien[0].file.type).toBe('application/pdf');
+    });
+
+    it('behält bei unbekannter Endung den bereinigten Server-Typ', async () => {
+        serverLiefert('application/x-tenado; version=2');
+        const dateien = await haenge(projektDokument('Zeichnung.tcd'));
+        expect(dateien[0].file.type).toBe('application/x-tenado');
     });
 });

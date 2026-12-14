@@ -14,6 +14,7 @@ import { useConfirm } from './ui/confirm-dialog';
 import type { LieferantReklamation } from '../types';
 import { prependUniqueById } from '../lib/optimisticUploads';
 import { komprimiereBilderFuerEmail } from '../lib/bildKomprimierung';
+import { dateitypFuer } from '../lib/dateiTyp';
 
 /**
  * Link auf die Datei eines Lieferanten-Dokuments.
@@ -53,12 +54,12 @@ interface ReklamationsMail {
  * Lädt eine Datei vom Server und verpackt sie als {@link File} für den E-Mail-Anhang.
  * @returns die Datei oder `null`, wenn sie nicht geladen werden konnte
  */
-async function ladeAlsAnhang(url: string, dateiname: string): Promise<File | null> {
+export async function ladeAlsAnhang(url: string, dateiname: string): Promise<File | null> {
     try {
         const response = await fetch(url);
         if (!response.ok) return null;
         const blob = await response.blob();
-        return new File([blob], dateiname, { type: blob.type || 'application/octet-stream' });
+        return new File([blob], dateiname, { type: dateitypFuer(dateiname, blob.type) });
     } catch (err) {
         console.error(`Anhang "${dateiname}" konnte nicht geladen werden:`, err);
         return null;

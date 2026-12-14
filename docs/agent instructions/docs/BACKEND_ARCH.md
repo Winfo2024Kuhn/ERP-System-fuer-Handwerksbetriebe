@@ -107,7 +107,7 @@ Das ist die vollständige Sicherheitssicht für Java-Arbeit. Frontend-Sicherheit
 2. **XSS-Strings:** `<script>alert(1)</script>` in allen Textfeldern darf nicht ungeprüft gespeichert oder ausgeliefert werden.
 3. **Ungültige IDs:** negative Werte, `Long.MAX_VALUE`, `0`.
 4. **Limits:** leere Pflichtfelder und überlange Eingaben (> 10.000 Zeichen) abfangen (`@Valid`, `@NotBlank`, `@Size`).
-5. **Datei-Uploads/-Downloads:** Path-Traversal (`../../etc/passwd`) verhindern, gefährliche Dateitypen (`.exe`, `.bat`, `.js`) blockieren.
+5. **Datei-Uploads/-Downloads:** Path-Traversal (`../../etc/passwd`) verhindern, gefährliche Dateitypen (`.exe`, `.bat`, `.js`) blockieren. Geprüft wird über Endung und Inhalt, nie über den vom Client gemeldeten MIME-Typ (Browser raten ihn, z. B. `application/x-pdf`; er bringt keine Sicherheit). Gespeichert wird ein bereinigter Typ – für Mail-Anhänge über `service/mail/AnhangDateityp` (Typ aus der Endung zuerst, nur ohne den ein erlaubter Client-Typ, sonst `application/octet-stream`, nie `text/html`).
 6. **Rechte:** Sichtbarkeits- und Rechteprüfung wie die Nachbar-Endpoints; 401/403/404 sauber trennen.
 
 **CodeQL-Vorgaben:**
