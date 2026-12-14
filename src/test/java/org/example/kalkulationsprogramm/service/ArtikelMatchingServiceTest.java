@@ -1,9 +1,7 @@
 package org.example.kalkulationsprogramm.service;
 
 import org.example.kalkulationsprogramm.domain.Artikel;
-import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.repository.ArtikelRepository;
-import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -23,9 +21,6 @@ class ArtikelMatchingServiceTest {
     @Autowired
     private ArtikelMatchingService artikelMatchingService;
 
-    @Autowired
-    private LieferantenRepository lieferantenRepository;
-
     @Test
     void findetBestenTrefferNachAehnlichkeit() {
         Artikel a1 = new Artikel();
@@ -43,33 +38,4 @@ class ArtikelMatchingServiceTest {
         assertThat(treffer).isNotEmpty();
         assertThat(treffer.getFirst().getProduktname()).isEqualTo("Quadratrohr 50X3");
     }
-
-    @Test
-    void findetLieferantNachDomain() {
-        Lieferanten l = new Lieferanten();
-        l.setLieferantenname("Beispiel Stahl");
-        l.getKundenEmails().add("info@beispiel-stahl.example");
-        lieferantenRepository.save(l);
-
-        Lieferanten found = artikelMatchingService.findeLieferantFuerEmail("max.mustermann@beispiel-stahl.example")
-                .orElse(null);
-        assertThat(found).isNotNull();
-        assertThat(found.getId()).isEqualTo(l.getId());
-    }
-
-    @Test
-    void findetLieferantAuchBeiWhitespaceInAdresse() {
-        Lieferanten l = new Lieferanten();
-        l.setLieferantenname("Beispiel Stahl");
-        l.getKundenEmails().add(" info@beispiel-stahl.example ");
-        lieferantenRepository.save(l);
-
-        assertThat(artikelMatchingService.findeLieferantFuerEmail("user@beispiel-stahl.example")).isPresent();
-    }
-
-    @Test
-    void findeLieferantFuerUnbekannteDomainGibtLeer() {
-        assertThat(artikelMatchingService.findeLieferantFuerEmail("user@unknown.com")).isEmpty();
-    }
 }
-

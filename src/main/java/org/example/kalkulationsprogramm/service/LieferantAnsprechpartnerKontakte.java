@@ -16,7 +16,8 @@ import java.util.stream.Stream;
 /**
  * Ansprechpartner von Lieferanten als Empfänger-Vorschläge im E-Mail-Center
  * ({@code GET /api/emails/contacts}). Name ist der Lieferant, Kontext die Person samt Aufgabe
- * („Max Mustermann · Innendienst“). Gesucht und begrenzt wird in der Datenbank.
+ * („Max Mustermann · Innendienst“), {@code anzeigename} nur die Person („Max Mustermann“) für das
+ * An-Feld. Gesucht und begrenzt wird in der Datenbank.
  */
 @Component
 @RequiredArgsConstructor
@@ -49,13 +50,21 @@ public class LieferantAnsprechpartnerKontakte {
                 .email(treffer.email().trim())
                 .type(TYP)
                 .context(kontext(treffer))
+                .anzeigename(leerAlsNull(personenName(treffer)))
                 .build();
     }
 
     /** „Vorname Nachname · Aufgabe“; leere Teile fallen weg, ganz leer ergibt {@code null}. */
     private static String kontext(LieferantKontaktTreffer treffer) {
-        String person = verbinde(" ", treffer.vorname(), treffer.nachname());
-        String text = verbinde(" · ", person, treffer.aufgabe());
+        return leerAlsNull(verbinde(" · ", personenName(treffer), treffer.aufgabe()));
+    }
+
+    /** „Vorname Nachname“ ohne leere Teile – der Name, der im An-Feld steht. */
+    private static String personenName(LieferantKontaktTreffer treffer) {
+        return verbinde(" ", treffer.vorname(), treffer.nachname());
+    }
+
+    private static String leerAlsNull(String text) {
         return text.isEmpty() ? null : text;
     }
 

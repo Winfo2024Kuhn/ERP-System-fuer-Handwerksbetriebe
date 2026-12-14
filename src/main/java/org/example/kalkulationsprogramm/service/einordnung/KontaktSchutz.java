@@ -46,7 +46,7 @@ public class KontaktSchutz {
 
     /** Kontaktarten, deren Adressen Spam-Fehlalarme reparieren. */
     static final Set<EntityType> KONTAKTE = EnumSet.of(EntityType.KUNDE, EntityType.LIEFERANT,
-            EntityType.STEUERBERATER, EntityType.ANSPRECHPARTNER);
+            EntityType.STEUERBERATER);
 
     /** So viele Mails je Seite und Transaktion. */
     static final int SEITE = 100;

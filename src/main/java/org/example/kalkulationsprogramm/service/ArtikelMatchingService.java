@@ -2,26 +2,22 @@ package org.example.kalkulationsprogramm.service;
 
 import lombok.AllArgsConstructor;
 import org.example.kalkulationsprogramm.domain.Artikel;
-import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.repository.ArtikelRepository;
-import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 import org.apache.commons.text.similarity.JaroWinklerSimilarity;
 
 /**
- * Hilfsservice, der ausgehend von Produktinformationen passende Artikel und Lieferanten vorschlägt.
+ * Hilfsservice, der ausgehend von Produktinformationen passende Artikel vorschlägt.
  */
 @Service
 @AllArgsConstructor
 public class ArtikelMatchingService {
 
     private final ArtikelRepository artikelRepository;
-    private final LieferantenRepository lieferantenRepository;
 
     private final JaroWinklerSimilarity jaro = new JaroWinklerSimilarity();
 
@@ -46,19 +42,5 @@ public class ArtikelMatchingService {
     private double similarity(String a, String b) {
         if (a == null || b == null) return 0;
         return jaro.apply(a.toLowerCase(), b.toLowerCase());
-    }
-
-    /**
-     * Versucht einen Lieferanten anhand der Domain der übergebenen E-Mail zu finden.
-     */
-    @Transactional(readOnly = true)
-    public Optional<Lieferanten> findeLieferantFuerEmail(String email) {
-        if (email == null || !email.contains("@")) return Optional.empty();
-        String domain = email.substring(email.indexOf('@') + 1).trim().toLowerCase();
-        return lieferantenRepository.findAll().stream()
-                .filter(l -> l.getKundenEmails().stream()
-                        .map(e -> e == null ? null : e.trim().toLowerCase())
-                        .anyMatch(e -> e != null && e.endsWith(domain)))
-                .findFirst();
     }
 }

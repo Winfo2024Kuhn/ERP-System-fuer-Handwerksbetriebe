@@ -14,7 +14,6 @@ import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.repository.EmailAbsenderRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
-import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -32,7 +31,7 @@ import org.springframework.data.domain.Pageable;
 class EmailThreadZuordnungTest {
 
     @Mock private EmailRepository emailRepository;
-    @Mock private LieferantenRepository lieferantenRepository;
+    @Mock private LieferantEmailResolver lieferantEmailResolver;
     @Mock private SystemSettingsService systemSettingsService;
     @Mock private EmailAbsenderRepository emailAbsenderRepository;
 
@@ -40,7 +39,7 @@ class EmailThreadZuordnungTest {
 
     @BeforeEach
     void aufbauen() {
-        zuordnung = new EmailThreadZuordnung(emailRepository, lieferantenRepository, systemSettingsService,
+        zuordnung = new EmailThreadZuordnung(emailRepository, lieferantEmailResolver, systemSettingsService,
                 emailAbsenderRepository, 500);
     }
 

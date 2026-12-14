@@ -17,6 +17,8 @@ import {
     type LieferantAnsprechpartner,
 } from './ansprechpartnerEntwurf';
 
+const KEINE_ENDUNGEN: readonly string[] = [];
+
 const ANREDE_OPTIONEN = [{ value: '', label: '(keine)' }, ...ANREDE_AUSWAHL];
 
 interface Props {
@@ -27,8 +29,8 @@ interface Props {
     /** Liefert true, wenn gespeichert wurde; dann schließt der Dialog. */
     onSpeichern: (entwurf: AnsprechpartnerEntwurf) => Promise<boolean>;
     onSchliessen: () => void;
-    /** Endung der Haupt-E-Mail des Lieferanten (z. B. `musterstahl.example`); leer = freie Eingabe. */
-    emailDomain?: string;
+    /** Bekannte Endungen des Lieferanten, Haupt-Endung zuerst; leer = freie Eingabe. */
+    emailDomains?: readonly string[];
 }
 
 /**
@@ -36,7 +38,7 @@ interface Props {
  * gesperrt (mit sichtbarem Grund), bis der Nachname da ist und die E-Mail passt.
  * Den Formularstand setzt der Aufrufer per `key` zurück, wenn eine andere Person öffnet.
  */
-export function LieferantAnsprechpartnerDialog({ offen, ansprechpartner, speichert, onSpeichern, onSchliessen, emailDomain = '' }: Props) {
+export function LieferantAnsprechpartnerDialog({ offen, ansprechpartner, speichert, onSpeichern, onSchliessen, emailDomains = KEINE_ENDUNGEN }: Props) {
     const id = useId();
     const [entwurf, setEntwurf] = useState<AnsprechpartnerEntwurf>(() => ansprechpartner ? entwurfAus(ansprechpartner) : leererEntwurf());
     const [emailVerlassen, setEmailVerlassen] = useState(false);
@@ -88,9 +90,11 @@ export function LieferantAnsprechpartnerDialog({ offen, ansprechpartner, speiche
                     </div>
                     <Feld id={`${id}-email`} label="E-Mail">
                         <AnsprechpartnerEmailFeld
+                            // Kommen die Endungen erst nach dem Öffnen vom Server, beginnt das Feld neu.
+                            key={emailDomains.join(' ')}
                             id={`${id}-email`}
                             email={entwurf.email}
-                            domain={emailDomain}
+                            domains={emailDomains}
                             maxLaenge={MAX_LAENGE.email}
                             fehler={emailFehler}
                             onAendern={email => setze({ email })}

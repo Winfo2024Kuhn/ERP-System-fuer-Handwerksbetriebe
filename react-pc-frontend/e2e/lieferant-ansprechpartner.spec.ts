@@ -46,6 +46,12 @@ async function stubbeLieferant(page: Page, start: Ansprechpartner[], kundenEmail
         }
         if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
         if (pfad === '/api/telefon/berechtigung') return json(route, { darfTelefonSehen: false });
+        if (pfad === `/api/lieferanten/${LIEFERANT_ID}/email-domains`) {
+            // Wie das Backend: Endungen aus Lieferanten- und Ansprechpartner-Adressen, Haupt-Endung zuerst.
+            const endung = (adresse: string | null) => adresse?.split('@')[1]?.toLowerCase() ?? '';
+            const domains = [...kundenEmails, ...liste.map(a => a.email)].map(endung).filter(Boolean);
+            return json(route, { domains: [...new Set(domains)] });
+        }
         if (pfad === `/api/lieferanten/${LIEFERANT_ID}` && methode === 'PUT') {
             kundenEmails = (anfrage.postDataJSON() as { kundenEmails: string[] }).kundenEmails;
             return json(route, { id: LIEFERANT_ID, lieferantenname: 'Musterstahl GmbH', kundenEmails });
@@ -215,4 +221,35 @@ test('Haupt-E-Mail eintragen, dann reicht beim Ansprechpartner der Teil vor dem 
     await dialog.getByRole('button', { name: 'Speichern' }).click();
     expect((await angelegt).request().postDataJSON()).toMatchObject({ nachname: 'Musterfrau', email: 'erika.musterfrau@musterstahl.example' });
     await expect(page.getByRole('listitem', { name: 'Musterfrau' })).toContainText('erika.musterfrau@musterstahl.example');
+});
+
+test('Lieferant mit zwei Endungen: Endung beim Ansprechpartner auswählen', async ({ page }, testInfo) => {
+    const ERIKA: Ansprechpartner = { ...leer, id: 2, vorname: 'Erika', nachname: 'Musterfrau', email: 'erika@musterstahl-handel.example' };
+    await stubbeLieferant(page, [ERIKA], ['info@musterstahl.example']);
+    await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=ansprechpartner`);
+    await expect(page.getByRole('listitem', { name: 'Erika Musterfrau' })).toBeVisible();
+
+    // Neuer Ansprechpartner: Haupt-Endung vorausgewählt, die gelernte zweite Endung steht zur Auswahl.
+    await page.getByRole('button', { name: 'Ansprechpartner hinzufügen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ansprechpartner hinzufügen' });
+    const endung = dialog.getByRole('combobox', { name: 'E-Mail-Endung' });
+    await expect(endung).toHaveText('@musterstahl.example');
+    await dialog.getByLabel('Nachname *').fill('Mustermann');
+    await dialog.getByLabel('E-Mail', { exact: true }).fill('max.mustermann');
+    await endung.click();
+    await page.getByRole('option', { name: '@musterstahl-handel.example' }).click();
+    await expect(endung).toHaveText('@musterstahl-handel.example');
+    await expect(dialog.getByLabel('E-Mail', { exact: true })).toHaveValue('max.mustermann');
+    await designPruefung(page, testInfo, 'lieferant-ansprechpartner-dialog-zwei-endungen', { strengePruefungen: false });
+
+    const angelegt = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/ansprechpartner'));
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+    expect((await angelegt).request().postDataJSON()).toMatchObject({ nachname: 'Mustermann', email: 'max.mustermann@musterstahl-handel.example' });
+    await expect(dialog).toBeHidden();
+
+    // Bearbeiten: die gespeicherte Endung ist vorausgewählt, vor dem @ steht nur der Name.
+    await page.getByRole('listitem', { name: 'Erika Musterfrau' }).getByRole('button', { name: 'Erika Musterfrau bearbeiten' }).click();
+    const bearbeiten = page.getByRole('dialog', { name: 'Ansprechpartner bearbeiten' });
+    await expect(bearbeiten.getByRole('combobox', { name: 'E-Mail-Endung' })).toHaveText('@musterstahl-handel.example');
+    await expect(bearbeiten.getByLabel('E-Mail', { exact: true })).toHaveValue('erika');
 });

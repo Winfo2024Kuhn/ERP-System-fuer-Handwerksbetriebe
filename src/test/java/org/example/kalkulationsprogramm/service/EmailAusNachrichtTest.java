@@ -45,6 +45,7 @@ class EmailAusNachrichtTest {
     private static final long SENDEDATUM = 1_790_000_000_000L;
 
     @Mock private LieferantenRepository lieferantenRepository;
+    @Mock private org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerRepository ansprechpartnerRepository;
 
     private EmailAusNachricht ausNachricht;
     private final IMAPFolder ordner = mock(IMAPFolder.class);
@@ -52,7 +53,17 @@ class EmailAusNachrichtTest {
 
     @BeforeEach
     void aufbauen() throws Exception {
-        ausNachricht = new EmailAusNachricht(lieferantenRepository,
+        LieferantEmailResolver resolver = new LieferantEmailResolver(lieferantenRepository, ansprechpartnerRepository,
+                org.mockito.Mockito.mock(EigeneMailDomains.class));
+        org.example.kalkulationsprogramm.domain.Lieferanten lieferant = new org.example.kalkulationsprogramm.domain.Lieferanten();
+        lieferant.setId(1L);
+        lieferant.setKundenEmails(new java.util.ArrayList<>(List.of("info@lieferant.example")));
+        when(lieferantenRepository.findAllWithEmails()).thenReturn(List.of(lieferant));
+        when(ansprechpartnerRepository.findeAlleAdressen())
+                .thenReturn(java.util.List.of(new org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerAdresse(
+                        1L, "max@musterstahl-handel.example", "Innendienst")));
+        resolver.refresh();
+        ausNachricht = new EmailAusNachricht(resolver,
                 java.time.Clock.fixed(Instant.ofEpochMilli(SENDEDATUM), ZoneId.systemDefault()));
         when(ordner.getFullName()).thenReturn("INBOX");
         when(ordner.getUID(any())).thenReturn(7L);
@@ -214,7 +225,6 @@ class EmailAusNachrichtTest {
             boolean abmeldeKopf = ausNachricht.hatAbmeldeKopf(nachricht(Map.of()), email);
 
             assertThat(abmeldeKopf).isFalse();
-            verify(lieferantenRepository, never()).existsByEmailDomain(any());
         }
 
         @Test
@@ -227,18 +237,28 @@ class EmailAusNachrichtTest {
                     nachricht(Map.of("List-Unsubscribe", List.of("<mailto:ab@kunde.example>"))), email);
 
             assertThat(abmeldeKopf).isTrue();
-            verify(lieferantenRepository).existsByEmailDomain("kunde.example");
         }
 
         @Test
         @DisplayName("Abmelde-Kopfzeile von Lieferanten-Domain: kein Hinweis")
         void abmeldungLieferant() throws Exception {
-            when(lieferantenRepository.existsByEmailDomain("lieferant.example")).thenReturn(true);
             Email email = new Email();
             email.setFromAddress("max.mustermann@lieferant.example");
 
             boolean abmeldeKopf = ausNachricht.hatAbmeldeKopf(
                     nachricht(Map.of("List-Unsubscribe", List.of("<mailto:ab@lieferant.example>"))), email);
+
+            assertThat(abmeldeKopf).isFalse();
+        }
+
+        @Test
+        @DisplayName("Abmelde-Kopfzeile von einer Domain, die nur ein Ansprechpartner kennt: kein Hinweis")
+        void abmeldungAnsprechpartnerDomain() throws Exception {
+            Email email = new Email();
+            email.setFromAddress("rechnung@musterstahl-handel.example");
+
+            boolean abmeldeKopf = ausNachricht.hatAbmeldeKopf(
+                    nachricht(Map.of("List-Unsubscribe", List.of("<mailto:ab@musterstahl-handel.example>"))), email);
 
             assertThat(abmeldeKopf).isFalse();
         }
@@ -252,7 +272,6 @@ class EmailAusNachrichtTest {
                     nachricht(Map.of("List-Unsubscribe", List.of("<mailto:ab@kunde.example>"))), email);
 
             assertThat(abmeldeKopf).isTrue();
-            verify(lieferantenRepository, never()).existsByEmailDomain(any());
         }
     }
 

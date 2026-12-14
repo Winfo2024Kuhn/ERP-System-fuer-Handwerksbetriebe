@@ -48,6 +48,21 @@ public interface LieferantAnsprechpartnerRepository extends JpaRepository<Liefer
             + "lower(a.vorname) ASC NULLS FIRST, a.id ASC")
     List<LieferantKontaktTreffer> sucheKontakte(@Param("muster") String muster, Pageable seite);
 
+    /**
+     * Alle E-Mail-Adressen der Ansprechpartner für die Mail-Zuordnung ({@code LieferantEmailResolver}):
+     * Lieferant, Adresse und Aufgabe (Handelsvertreter), eine Abfrage für alle Lieferanten (kein Nachladen je Person).
+     */
+    @Query("SELECT new org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerAdresse("
+            + "a.lieferant.id, a.email, a.aufgabe) FROM LieferantAnsprechpartner a "
+            + "WHERE a.email IS NOT NULL AND trim(a.email) <> ''")
+    List<LieferantAnsprechpartnerAdresse> findeAlleAdressen();
+
+    /** Adressen (mit Aufgabe) der Ansprechpartner eines Lieferanten – für die Endungs-Auswahl. */
+    @Query("SELECT new org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerAdresse("
+            + "a.lieferant.id, a.email, a.aufgabe) FROM LieferantAnsprechpartner a "
+            + "WHERE a.lieferant.id = :lieferantId AND a.email IS NOT NULL AND trim(a.email) <> ''")
+    List<LieferantAnsprechpartnerAdresse> findeAdressenVonLieferant(@Param("lieferantId") Long lieferantId);
+
     Optional<LieferantAnsprechpartner> findByIdAndLieferantId(Long id, Long lieferantId);
 
     long countByLieferantId(Long lieferantId);

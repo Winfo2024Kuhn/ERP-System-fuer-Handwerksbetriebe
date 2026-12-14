@@ -31,8 +31,8 @@ export const LieferantEmailFelder = forwardRef<HTMLInputElement, Props>(function
                     <Label htmlFor={`${id}-haupt`}>Haupt-E-Mail</Label>
                     <HintergrundInfo
                         titel="Haupt-E-Mail"
-                        hintergrund="Mails von dieser Adresse und von anderen Adressen mit derselben Endung (alles nach dem @) ordnet das Programm diesem Lieferanten zu. Die Endung wird außerdem für die Ansprechpartner übernommen."
-                        wirkung="Beim Ansprechpartner tippst du nur noch den Teil vor dem @ ein, z. B. „max.mustermann“. Änderst du die Haupt-E-Mail später, bleiben die Adressen schon gespeicherter Ansprechpartner, wie sie sind."
+                        hintergrund="Mails von dieser Adresse, von den Adressen der Ansprechpartner und von anderen Adressen mit derselben Endung (alles nach dem @) ordnet das Programm diesem Lieferanten zu. Bei Endungen wie gmail.com oder gmx.de zählt nur die genaue Adresse."
+                        wirkung="Beim Ansprechpartner tippst du nur noch den Teil vor dem @, z. B. „max.mustermann“. Hat der Lieferant mehrere Endungen, wählst du sie rechts daneben aus. Eine neue Endung trägst du einmal über „Andere Adresse eingeben“ ein, danach steht sie zur Auswahl. Änderst du die Haupt-E-Mail später, bleiben die Adressen schon gespeicherter Ansprechpartner, wie sie sind."
                     />
                 </div>
                 <Input

@@ -20,12 +20,19 @@ class InquiryDetectionServiceTest {
     @Mock
     private LieferantenRepository lieferantenRepository;
 
+    @Mock
+    private org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerRepository ansprechpartnerRepository;
+
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
-        service = new InquiryDetectionService(lieferantenRepository);
-        when(lieferantenRepository.findByEmail(anyString())).thenReturn(java.util.Optional.empty());
-        when(lieferantenRepository.existsByEmailDomain(anyString())).thenReturn(false);
+        when(ansprechpartnerRepository.findeAlleAdressen())
+                .thenReturn(java.util.List.of(new org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerAdresse(
+                        1L, "max@musterstahl-handel.example", "Innendienst")));
+        LieferantEmailResolver resolver = new LieferantEmailResolver(lieferantenRepository, ansprechpartnerRepository,
+                org.mockito.Mockito.mock(EigeneMailDomains.class));
+        resolver.refresh();
+        service = new InquiryDetectionService(resolver);
     }
 
     @Test
@@ -59,5 +66,17 @@ class InquiryDetectionServiceTest {
 
         service.analyzeAndMarkInquiry(email);
         assertTrue(email.isPotentialInquiry(), "Expected strong keyword to trigger inquiry");
+    }
+
+    @Test
+    void mailVonAnsprechpartnerDomainIstKeineAnfrage() {
+        Email email = new Email();
+        email.setSubject("Anfrage Angebot Treppengeländer");
+        email.setBody("Hallo, wir bitten um ein Angebot und eine Anfrage für ein Geländer.");
+        email.setFromAddress("Max Mustermann <rechnung@musterstahl-handel.example>");
+
+        org.assertj.core.api.Assertions.assertThat(service.calculateInquiryScore(email)).isZero();
+        email.setFromAddress("max.mustermann@kunde.example");
+        org.assertj.core.api.Assertions.assertThat(service.calculateInquiryScore(email)).isPositive();
     }
 }

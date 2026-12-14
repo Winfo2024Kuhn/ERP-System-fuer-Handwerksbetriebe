@@ -150,6 +150,37 @@ class ContactServiceTest {
             assertThat(result).extracting(ContactDto::getType)
                     .containsOnly("STEUERBERATER");
         }
+
+        @Test
+        @DisplayName("Anzeigename im An-Feld: Person bei Ansprechpartnern, sonst leer")
+        void anzeigenameNurBeiPersonen() {
+            stubEmptyRepositories();
+            SteuerberaterKontakt kontakt = new SteuerberaterKontakt();
+            kontakt.setId(9L);
+            kontakt.setName("Muster Steuerkanzlei");
+            kontakt.setEmail("zentrale@steuerkanzlei.example");
+            SteuerberaterAnsprechpartner person = new SteuerberaterAnsprechpartner();
+            person.setId(10L);
+            person.setVorname("Erika");
+            person.setNachname("Mustermann");
+            person.setEmail("erika@steuerkanzlei.example");
+            SteuerberaterAnsprechpartner ohneName = new SteuerberaterAnsprechpartner();
+            ohneName.setId(11L);
+            ohneName.setVorname(" ");
+            ohneName.setEmail("buero@steuerkanzlei.example");
+            kontakt.setAnsprechpartnerListe(new ArrayList<>(List.of(person, ohneName)));
+            when(steuerberaterKontaktRepository.findByAktivTrue()).thenReturn(List.of(kontakt));
+
+            List<ContactDto> result = contactService.searchContacts("Muster");
+
+            assertThat(result).extracting(ContactDto::getId, ContactDto::getName, ContactDto::getAnzeigename)
+                    .containsExactly(
+                            org.assertj.core.groups.Tuple.tuple("STEUERBERATER_9", "Muster Steuerkanzlei", null),
+                            org.assertj.core.groups.Tuple.tuple("STEUERBERATER_PERSON_10", "Muster Steuerkanzlei",
+                                    "Erika Mustermann"),
+                            org.assertj.core.groups.Tuple.tuple("STEUERBERATER_PERSON_11", "Muster Steuerkanzlei",
+                                    null));
+        }
     }
 
     @Nested

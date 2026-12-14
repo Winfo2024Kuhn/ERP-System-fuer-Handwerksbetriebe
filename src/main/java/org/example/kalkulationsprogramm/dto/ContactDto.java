@@ -15,4 +15,9 @@ public class ContactDto {
     private String email;
     private String type; // MITARBEITER, KUNDE, LIEFERANT, PROJEKT, ANFRAGE, STEUERBERATER
     private String context; // e.g. Bauvorhaben name; null bei MITARBEITER
+    /**
+     * Name für das An-/CC-Feld, nur bei Personen-Einträgen ({@code LIEFERANT_PERSON_…},
+     * {@code STEUERBERATER_PERSON_…}): „Vorname Nachname“. Sonst {@code null} – dann gilt {@link #name}.
+     */
+    private String anzeigename;
 }

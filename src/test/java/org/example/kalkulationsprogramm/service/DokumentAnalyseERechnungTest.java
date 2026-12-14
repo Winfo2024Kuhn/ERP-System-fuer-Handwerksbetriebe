@@ -20,7 +20,6 @@ import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
-import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.service.ki.KiDienst;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -42,7 +41,6 @@ import tools.jackson.databind.json.JsonMapper;
 @ExtendWith(MockitoExtension.class)
 class DokumentAnalyseERechnungTest {
 
-    @Mock private LieferantenRepository lieferantenRepository;
     @Mock private LieferantDokumentRepository dokumentRepository;
     @Mock private ZugferdExtractorService zugferdExtractorService;
     @Mock private LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository;
@@ -60,7 +58,7 @@ class DokumentAnalyseERechnungTest {
     @BeforeEach
     void setUp() throws Exception {
         JsonMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
-        service = new DokumentAnalyseService(mapper, lieferantenRepository, dokumentRepository,
+        service = new DokumentAnalyseService(mapper, dokumentRepository,
                 zugferdExtractorService, geschaeftsdokumentRepository, kiDienst, eventPublisher,
                 new LieferantDokumentAbgleich(mapper), sperreRepository, positionService,
                 new LieferantDokumentPositionLeser(mapper),

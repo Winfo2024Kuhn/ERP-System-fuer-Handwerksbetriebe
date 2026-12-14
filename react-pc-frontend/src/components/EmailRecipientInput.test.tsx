@@ -594,6 +594,41 @@ describe('EmailRecipientInput', () => {
             expect(feld()).toHaveValue('');
         });
 
+        it('übernimmt bei einem Ansprechpartner den Namen der Person, nicht den der Firma', async () => {
+            const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+            mockFetch.mockResolvedValue({
+                ok: true,
+                json: async () => [
+                    { id: 'LIEFERANT_PERSON_12', name: 'Musterstahl GmbH', email: 'max.mustermann@musterstahl.example', type: 'LIEFERANT', context: 'Max Mustermann · Außendienst', anzeigename: 'Max Mustermann' },
+                    { id: 'STEUERBERATER_PERSON_3', name: 'Muster Steuerkanzlei', email: 'erika@steuer.example', type: 'STEUERBERATER', context: 'Erika Musterfrau', anzeigename: 'Erika Musterfrau' },
+                ],
+            });
+            render(<Gesteuert />);
+            await user.type(feld(), 'must');
+            await act(async () => { vi.advanceTimersByTime(300); });
+            await user.click(await screen.findByText('Max Mustermann · Außendienst'));
+            expect(wert()).toBe('"Max Mustermann" <max.mustermann@musterstahl.example>');
+
+            await user.type(feld(), 'must');
+            await act(async () => { vi.advanceTimersByTime(300); });
+            await screen.findByText('Erika Musterfrau');
+            await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+            expect(wert()).toBe('"Max Mustermann" <max.mustermann@musterstahl.example>, "Erika Musterfrau" <erika@steuer.example>');
+        });
+
+        it('nimmt ohne Anzeigenamen weiter den Namen des Kontakts', async () => {
+            const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+            mockFetch.mockResolvedValue({
+                ok: true,
+                json: async () => [{ id: 'LIEFERANT_2', name: 'Musterstahl GmbH', email: 'info@musterstahl.example', type: 'LIEFERANT', context: null, anzeigename: null }],
+            });
+            render(<Gesteuert />);
+            await user.type(feld(), 'must');
+            await act(async () => { vi.advanceTimersByTime(300); });
+            await user.click(await screen.findByText('info@musterstahl.example'));
+            expect(wert()).toBe('"Musterstahl GmbH" <info@musterstahl.example>');
+        });
+
         it('zerlegt eingefügte Listen sofort, auch eine Adresse pro Zeile', async () => {
             const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
             render(<Gesteuert />);

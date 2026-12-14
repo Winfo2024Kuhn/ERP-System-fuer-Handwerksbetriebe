@@ -23,7 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class EmailAutoAssignmentServiceTest {
 
     @Mock private EmailRepository emailRepository;
-    @Mock private LieferantenRepository lieferantenRepository;
+    @Mock private LieferantEmailResolver lieferantEmailResolver;
     @Mock private ProjektRepository projektRepository;
     @Mock private AnfrageRepository anfrageRepository;
     @Mock private EmailKiClassificationService emailKiClassificationService;
@@ -32,7 +32,7 @@ class EmailAutoAssignmentServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new EmailAutoAssignmentService(emailRepository, lieferantenRepository, projektRepository, anfrageRepository, emailKiClassificationService);
+        service = new EmailAutoAssignmentService(emailRepository, lieferantEmailResolver, projektRepository, anfrageRepository, emailKiClassificationService);
     }
 
     private Email erstelleEmail(String fromAddress, String subject) {
@@ -85,7 +85,7 @@ class EmailAutoAssignmentServiceTest {
             Email email = erstelleEmail("rechnung@wuerth.com", "Rechnung");
             Lieferanten lieferant = erstelleLieferant(10L, "Würth");
 
-            when(lieferantenRepository.findByEmailDomain("wuerth.com")).thenReturn(List.of(lieferant));
+            when(lieferantEmailResolver.findeLieferant("rechnung@wuerth.com")).thenReturn(java.util.Optional.of(lieferant));
 
             boolean result = service.tryAssignToLieferant(email);
 
@@ -96,10 +96,32 @@ class EmailAutoAssignmentServiceTest {
         }
 
         @Test
+        void ordnetMailVonAnsprechpartnerDomainDemLieferantenZu() {
+            LieferantenRepository lieferanten = mock(LieferantenRepository.class);
+            LieferantAnsprechpartnerRepository personen = mock(LieferantAnsprechpartnerRepository.class);
+            Lieferanten musterstahl = erstelleLieferant(10L, "Musterstahl GmbH");
+            musterstahl.setKundenEmails(new ArrayList<>(List.of("info@musterstahl.example")));
+            when(lieferanten.findAllWithEmails()).thenReturn(List.of(musterstahl));
+            when(lieferanten.findById(10L)).thenReturn(java.util.Optional.of(musterstahl));
+            when(personen.findeAlleAdressen())
+                .thenReturn(java.util.List.of(new org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerAdresse(
+                        10L, "max@musterstahl-handel.example", "Innendienst")));
+            LieferantEmailResolver resolver = new LieferantEmailResolver(lieferanten, personen,
+                org.mockito.Mockito.mock(EigeneMailDomains.class));
+            resolver.refresh();
+            EmailAutoAssignmentService echt = new EmailAutoAssignmentService(emailRepository, resolver,
+                    projektRepository, anfrageRepository, emailKiClassificationService);
+
+            for (String absender : List.of("rechnung@musterstahl-handel.example", "rechnung@musterstahl.example")) {
+                Email email = erstelleEmail(absender, "Rechnung");
+                assertThat(echt.tryAssignToLieferant(email)).as(absender).isTrue();
+                assertThat(email.getLieferant()).isSameAs(musterstahl);
+            }
+        }
+
+        @Test
         void gibtFalseZurueckBeiUnbekannterDomain() {
             Email email = erstelleEmail("someone@unknown-domain.com", "Hello");
-
-            when(lieferantenRepository.findByEmailDomain("unknown-domain.com")).thenReturn(Collections.emptyList());
 
             boolean result = service.tryAssignToLieferant(email);
 
@@ -129,8 +151,6 @@ class EmailAutoAssignmentServiceTest {
         void ordnetUeberKundenEmailDemProjektZu() {
             Email email = erstelleEmail("kunde@firma.de", "Nachfrage zum Dach");
             Projekt projekt = erstelleProjekt(5L, "Dachsanierung Müller", "Dachsanierung");
-
-            when(lieferantenRepository.findByEmailDomain("firma.de")).thenReturn(Collections.emptyList());
             when(projektRepository.findByKundenEmail("kunde@firma.de")).thenReturn(List.of(projekt));
             when(anfrageRepository.findByKundenEmail("kunde@firma.de")).thenReturn(Collections.emptyList());
 
@@ -146,8 +166,6 @@ class EmailAutoAssignmentServiceTest {
             Email email = erstelleEmail("kunde@firma.de", "Frage zum Anfrage");
 
             Anfrage anfrage = erstelleAnfrage(3L, "Badezimmer Renovierung", "Bad komplett");
-
-            when(lieferantenRepository.findByEmailDomain("firma.de")).thenReturn(Collections.emptyList());
             when(projektRepository.findByKundenEmail("kunde@firma.de")).thenReturn(Collections.emptyList());
             when(anfrageRepository.findByKundenEmail("kunde@firma.de")).thenReturn(List.of(anfrage));
 
@@ -219,8 +237,6 @@ class EmailAutoAssignmentServiceTest {
             Projekt altesProjekt = erstelleProjekt(1L, "Altes Projekt Renovierung", "Renovierung Altbau");
             // Anlegedatum 3 Monate in der Vergangenheit → außerhalb ±1 Monat
             altesProjekt.setAnlegedatum(LocalDate.now().minusMonths(3));
-
-            when(lieferantenRepository.findByEmailDomain("firma.de")).thenReturn(Collections.emptyList());
             when(projektRepository.findByKundenEmail("kunde@firma.de")).thenReturn(List.of(altesProjekt));
             when(anfrageRepository.findByKundenEmail("kunde@firma.de")).thenReturn(Collections.emptyList());
 
@@ -249,7 +265,6 @@ class EmailAutoAssignmentServiceTest {
             Projekt projekt2 = erstelleProjekt(2L, "Kellersanierung Müller", "Keller");
 
             // Schritt 1: Kein Lieferant-Match
-            when(lieferantenRepository.findByEmailDomain("firma.de")).thenReturn(Collections.emptyList());
             // Schritt 2: Mehrere Projekte über Kunden-Email → Keyword-Suche
             when(projektRepository.findByKundenEmail("kunde@firma.de")).thenReturn(List.of(projekt1, projekt2));
             when(anfrageRepository.findByKundenEmail("kunde@firma.de")).thenReturn(Collections.emptyList());
@@ -307,8 +322,6 @@ class EmailAutoAssignmentServiceTest {
         @Test
         void gibtFalseZurueckWennKeineZuordnungMoeglich() {
             Email email = erstelleEmail("unknown@random.com", "Hello World");
-
-            when(lieferantenRepository.findByEmailDomain("random.com")).thenReturn(Collections.emptyList());
             when(projektRepository.findByKundenEmail("unknown@random.com")).thenReturn(Collections.emptyList());
             when(anfrageRepository.findByKundenEmail("unknown@random.com")).thenReturn(Collections.emptyList());
 

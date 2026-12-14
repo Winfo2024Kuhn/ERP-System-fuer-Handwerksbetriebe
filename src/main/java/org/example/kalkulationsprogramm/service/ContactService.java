@@ -22,7 +22,8 @@ import java.util.stream.Collectors;
  * Reihenfolge: Mitarbeiter, Kunden, Lieferanten (Stammadressen), Ansprechpartner von Lieferanten
  * ({@link LieferantAnsprechpartnerKontakte}), Projekte, Anfragen, Steuerberater; je Adresse
  * nur der erste Treffer, höchstens 30. Mitarbeiter stehen vorn, damit sie bei vielen
- * Kundentreffern nicht hinter die Grenze rutschen.
+ * Kundentreffern nicht hinter die Grenze rutschen. Personen-Einträge (Ansprechpartner von
+ * Lieferanten und Steuerberatern) tragen zusätzlich {@code anzeigename} = Personenname fürs An-Feld.
  */
 @Service
 @RequiredArgsConstructor
@@ -165,6 +166,7 @@ public class ContactService {
                                 .email(person.getEmail())
                                 .type("STEUERBERATER")
                                 .context(personName)
+                                .anzeigename(personName.isEmpty() ? null : personName)
                                 .build());
                     }
                 });

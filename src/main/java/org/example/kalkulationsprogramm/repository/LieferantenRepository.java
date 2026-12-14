@@ -33,29 +33,14 @@ public interface LieferantenRepository extends JpaRepository<Lieferanten, Long>,
                 .or(() -> treffer.stream().findFirst());
     }
 
-    // lower(): ohne Gross-/Kleinschreibung (PostgreSQL vergleicht Text sonst genau)
-    @Query("select l from Lieferanten l join l.kundenEmails e where lower(e) = lower(:email)")
-    Optional<Lieferanten> findByEmail(@Param("email") String email);
-
-    /**
-     * Findet einen Lieferanten anhand der E-Mail-Domain.
-     * Sucht alle Lieferanten deren hinterlegte E-Mail-Adressen mit der angegebenen
-     * Domain enden.
-     * z.B. domain = "hoffmann-werkzeuge.de" findet Lieferanten mit E-Mail
-     * "bestellung@hoffmann-werkzeuge.de"
-     */
-    @Query("select distinct l from Lieferanten l join l.kundenEmails e where lower(e) like concat('%@', lower(:domain))")
-    List<Lieferanten> findByEmailDomain(@Param("domain") String domain);
-
-    /**
-     * Prüft ob mindestens ein Lieferant mit der angegebenen Email-Domain existiert.
-     */
-    @Query("select case when count(l) > 0 then true else false end from Lieferanten l join l.kundenEmails e where lower(e) like concat('%@', lower(:domain))")
-    boolean existsByEmailDomain(@Param("domain") String domain);
-
     @Query("select distinct l from Lieferanten l join l.artikelpreise ap join ap.artikel a")
     List<Lieferanten> findAllWithArtikel();
 
+    /**
+     * Alle Lieferanten samt Adressen – nur für den {@code LieferantEmailResolver}. Welcher Lieferant
+     * hinter einer Adresse oder Domain steckt, entscheidet allein er (Lieferanten- und
+     * Ansprechpartner-Adressen, Freemail-Regel); keine eigenen Adress-/Domain-Abfragen daneben.
+     */
     @EntityGraph(attributePaths = "kundenEmails")
     @Query("select l from Lieferanten l")
     List<Lieferanten> findAllWithEmails();

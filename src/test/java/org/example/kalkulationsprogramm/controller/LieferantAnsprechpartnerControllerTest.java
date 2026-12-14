@@ -77,6 +77,7 @@ class LieferantAnsprechpartnerControllerTest {
     @MockitoBean LieferantAnsprechpartnerRepository repository;
     @MockitoBean LieferantenRepository lieferantenRepository;
     @MockitoBean RufnummernZuordnungService zuordnung;
+    @MockitoBean org.example.kalkulationsprogramm.service.LieferantEmailResolver mailZuordnung;
         @MockitoBean org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @MockitoBean FrontendUserDetailsService frontendUserDetailsService;
 

@@ -14,6 +14,10 @@ public interface EmailAbsenderRepository extends JpaRepository<EmailAbsender, Lo
 
     List<EmailAbsender> findAllByOrderBySortierungAscIdAsc();
 
+    /** Nur die Adressen aller eigenen Postfächer (auch inaktiver) – für {@code EigeneMailDomains}. */
+    @Query("SELECT p.emailAdresse FROM EmailAbsender p")
+    List<String> findeAlleAdressen();
+
     List<EmailAbsender> findByAktivTrueOrderBySortierungAscIdAsc();
 
     Optional<EmailAbsender> findFirstByAktivTrueOrderBySortierungAscIdAsc();

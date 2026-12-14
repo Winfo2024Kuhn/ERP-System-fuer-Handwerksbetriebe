@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 public class EmailAutoAssignmentService {
 
     private final EmailRepository emailRepository;
-    private final LieferantenRepository lieferantenRepository;
+    private final LieferantEmailResolver lieferantEmailResolver;
     private final ProjektRepository projektRepository;
     private final AnfrageRepository anfrageRepository;
     private final EmailKiClassificationService emailKiClassificationService;
@@ -51,29 +51,19 @@ public class EmailAutoAssignmentService {
     }
 
     /**
-     * Versucht Email einem Lieferanten zuzuordnen basierend auf Sender-Domain.
+     * Ordnet die Mail dem Lieferanten hinter der Absender-Adresse zu – genaue Adresse oder Firmen-Domain
+     * von Lieferant und Ansprechpartnern, nur eindeutig ({@link LieferantEmailResolver}).
      */
     @Transactional
     public boolean tryAssignToLieferant(Email email) {
-        String senderDomain = email.getSenderDomain();
-        if (senderDomain == null || senderDomain.isBlank()) {
+        Optional<Lieferanten> lieferant = lieferantEmailResolver.findeLieferant(email.getFromAddress());
+        if (lieferant.isEmpty()) {
             return false;
         }
-
-        // Finde Lieferant mit passender Email-Domain via Repository
-        // Verwende die optimierte Query-Methode
-        List<Lieferanten> matches = lieferantenRepository.findByEmailDomain(senderDomain);
-        
-        // Nehme den ersten Treffer, falls vorhanden
-        if (!matches.isEmpty()) {
-            email.assignToLieferant(matches.getFirst());
-            emailRepository.save(email);
-            log.info("[AutoAssign] Email {} → Lieferant {} (Domain: {})", 
-                    email.getId(), matches.getFirst().getLieferantenname(), senderDomain);
-            return true;
-        }
-
-        return false;
+        email.assignToLieferant(lieferant.get());
+        emailRepository.save(email);
+        log.info("[AutoAssign] Email {} → Lieferant {}", email.getId(), lieferant.get().getId());
+        return true;
     }
 
     /**

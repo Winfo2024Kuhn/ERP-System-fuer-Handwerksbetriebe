@@ -74,7 +74,7 @@ class LieferantStammdatenServiceTest {
         assertThat(lieferant.getVorauskasse()).isFalse();
         assertThat(lieferant.getStandardKostenstelle()).isNull();
         var event = ArgumentCaptor.forClass(EmailAddressChangedEvent.class);
-        verify(emailResolver).refresh();
+        verify(emailResolver).neuLadenNachCommit();
         verify(eventPublisher).publishEvent(event.capture());
         assertThat(event.getValue().isNewEntity()).isTrue();
         assertThat(event.getValue().getEntityId()).isEqualTo(9L);
@@ -150,7 +150,7 @@ class LieferantStammdatenServiceTest {
     void fehlerBeimMeldenKipptDasSpeichernNicht() {
         var lieferant = lieferant("Muster GmbH");
         lieferant.setKundenEmails(new ArrayList<>());
-        doThrow(new IllegalStateException("weg")).when(emailResolver).refresh();
+        doThrow(new IllegalStateException("weg")).when(emailResolver).neuLadenNachCommit();
 
         assertThat(service.fuegeEmailHinzu(lieferant, "info@example.com")).isTrue();
         verify(eventPublisher, never()).publishEvent(any());

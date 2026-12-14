@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { adresseAus, praefixAus, praefixEingabe, praefixFuerDomain, startModus } from './ansprechpartnerEmail';
+import { adresseAus, bekannteDomain, praefixAus, praefixEingabe, praefixFuerDomain, startWahl } from './ansprechpartnerEmail';
 
 const DOMAIN = 'musterstahl.example';
+const HANDEL = 'musterstahl-handel.example';
+const ZWEI = [DOMAIN, HANDEL];
 
 describe('adresseAus', () => {
     it('setzt Teil vor dem @ und Domain zusammen', () => {
@@ -30,17 +32,36 @@ describe('praefixAus', () => {
 });
 
 describe('praefixEingabe', () => {
-    it('übernimmt normale Eingaben und entfernt Leerzeichen', () => {
-        expect(praefixEingabe('max mustermann', DOMAIN)).toEqual({ modus: 'praefix', praefix: 'maxmustermann' });
+    it('übernimmt normale Eingaben, entfernt Leerzeichen und behält die gewählte Endung', () => {
+        expect(praefixEingabe('max mustermann', DOMAIN, [DOMAIN])).toEqual({ modus: 'praefix', praefix: 'maxmustermann', domain: DOMAIN });
+        expect(praefixEingabe('max', HANDEL, ZWEI)).toEqual({ modus: 'praefix', praefix: 'max', domain: HANDEL });
     });
 
     it('schneidet ein getipptes @ samt passender Domain ab', () => {
-        expect(praefixEingabe('max@', DOMAIN)).toEqual({ modus: 'praefix', praefix: 'max' });
-        expect(praefixEingabe('max@Musterstahl.Example', DOMAIN)).toEqual({ modus: 'praefix', praefix: 'max' });
+        expect(praefixEingabe('max@', DOMAIN, [DOMAIN])).toEqual({ modus: 'praefix', praefix: 'max', domain: DOMAIN });
+        expect(praefixEingabe('max@Musterstahl.example', DOMAIN, [DOMAIN])).toEqual({ modus: 'praefix', praefix: 'max', domain: DOMAIN });
     });
 
-    it('schaltet bei einer eingefügten Adresse mit fremder Domain auf das freie Feld', () => {
-        expect(praefixEingabe(' max@anders.de ', DOMAIN)).toEqual({ modus: 'frei', email: 'max@anders.de' });
+    it('wählt bei einer eingefügten Adresse mit anderer bekannter Endung diese Endung aus', () => {
+        expect(praefixEingabe('max@Musterstahl-Handel.example', DOMAIN, ZWEI)).toEqual({ modus: 'praefix', praefix: 'max', domain: HANDEL });
+    });
+
+    it('schaltet bei einer eingefügten Adresse mit unbekannter Domain auf das freie Feld', () => {
+        expect(praefixEingabe(' max@anders.example ', DOMAIN, ZWEI)).toEqual({ modus: 'frei', email: 'max@anders.example' });
+    });
+});
+
+describe('bekannteDomain', () => {
+    it('findet die passende Endung aus der Liste, unabhängig von der Schreibweise', () => {
+        expect(bekannteDomain('max@Musterstahl-Handel.example', ZWEI)).toBe(HANDEL);
+        expect(bekannteDomain('max@musterstahl.example', ZWEI)).toBe(DOMAIN);
+    });
+
+    it('liefert null bei unbekannter Endung oder ohne Adresse', () => {
+        expect(bekannteDomain('max@anders.example', ZWEI)).toBeNull();
+        expect(bekannteDomain('max@sub.musterstahl.example', ZWEI)).toBeNull();
+        expect(bekannteDomain('', ZWEI)).toBeNull();
+        expect(bekannteDomain('max', ZWEI)).toBeNull();
     });
 });
 
@@ -52,14 +73,22 @@ describe('praefixFuerDomain', () => {
     });
 });
 
-describe('startModus', () => {
-    it('beginnt mit dem Teil vor dem @, wenn es eine Domain gibt und die Adresse passt oder leer ist', () => {
-        expect(startModus('', DOMAIN)).toBe('praefix');
-        expect(startModus('max@musterstahl.example', DOMAIN)).toBe('praefix');
+describe('startWahl', () => {
+    it('beginnt leer mit der Haupt-Endung (erste der Liste)', () => {
+        expect(startWahl('', ZWEI)).toEqual({ modus: 'praefix', domain: DOMAIN });
     });
 
-    it('beginnt frei bei fremder Domain oder ohne Haupt-E-Mail', () => {
-        expect(startModus('max@anders.de', DOMAIN)).toBe('frei');
-        expect(startModus('', '')).toBe('frei');
+    it('wählt beim Bearbeiten die Endung, zu der die gespeicherte Adresse passt', () => {
+        expect(startWahl('max@musterstahl-handel.example', ZWEI)).toEqual({ modus: 'praefix', domain: HANDEL });
+        expect(startWahl('max@musterstahl.example', [DOMAIN])).toEqual({ modus: 'praefix', domain: DOMAIN });
+    });
+
+    it('beginnt frei bei unbekannter Endung, mit der Haupt-Endung für den Rückweg', () => {
+        expect(startWahl('max@anders.example', ZWEI)).toEqual({ modus: 'frei', domain: DOMAIN });
+    });
+
+    it('beginnt frei ohne bekannte Endungen', () => {
+        expect(startWahl('', [])).toEqual({ modus: 'frei', domain: '' });
+        expect(startWahl('max@musterstahl.example', [])).toEqual({ modus: 'frei', domain: '' });
     });
 });

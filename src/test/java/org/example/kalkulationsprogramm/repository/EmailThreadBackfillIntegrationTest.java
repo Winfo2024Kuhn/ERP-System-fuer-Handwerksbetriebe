@@ -8,6 +8,7 @@ import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.service.EmailNachlaeufe;
 import org.example.kalkulationsprogramm.service.EmailThreadZuordnung;
+import org.example.kalkulationsprogramm.service.LieferantEmailResolver;
 import org.example.kalkulationsprogramm.service.EmailThreadService;
 import org.example.kalkulationsprogramm.service.SteuerberaterEmailProcessingService;
 import org.example.kalkulationsprogramm.service.SystemSettingsService;
@@ -24,7 +25,8 @@ import jakarta.persistence.EntityManager;
  * Alle Personen- und Firmendaten sind Dummy-Daten.
  */
 @DataJpaTest
-@Import({EmailNachlaeufe.class, EmailThreadZuordnung.class, EmailThreadService.class})
+@Import({EmailNachlaeufe.class, EmailThreadZuordnung.class, EmailThreadService.class, LieferantEmailResolver.class,
+        org.example.kalkulationsprogramm.service.EigeneMailDomains.class})
 class EmailThreadBackfillIntegrationTest {
 
     @Autowired private EmailNachlaeufe nachlaeufe;

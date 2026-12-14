@@ -12,7 +12,8 @@ import org.example.kalkulationsprogramm.repository.EmailRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
-import org.example.kalkulationsprogramm.util.FreemailDomains;
+import org.example.kalkulationsprogramm.service.LieferantEmailResolver;
+import org.example.kalkulationsprogramm.service.LieferantEmailResolver.Reichweite;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -25,8 +26,14 @@ import lombok.extern.slf4j.Slf4j;
  * Listener für EmailAddressChangedEvent.
  * Führt asynchron Backfill-Operationen durch, um historische E-Mails
  * rückwirkend zuzuordnen.
- * 
- * Nutzt die neue unified Email-Entity.
+ *
+ * <p><b>Lieferanten:</b> Ausgelöst von neuen Adressen des Lieferanten selbst und seiner Ansprechpartner.
+ * Wie weit eine Adresse reicht, entscheidet allein der {@link LieferantEmailResolver}
+ * ({@link LieferantEmailResolver#reichweite}): eigene Firmen-Domain → alle unzugeordneten Mails der
+ * Domain; Freemail oder Domain mehrerer Lieferanten → nur Mails genau dieser Adresse; mehrdeutige
+ * Adresse → nichts. Vorher lädt der Listener die Mail-Zuordnung selbst neu: Er läuft asynchron nach
+ * dem Commit und sieht damit die neue Adresse sicher, egal in welcher Reihenfolge andere
+ * Nach-Commit-Aufgaben laufen.</p>
  */
 @Component
 @RequiredArgsConstructor
@@ -40,6 +47,7 @@ public class EmailBackfillEventListener {
     private final EmailRepository emailRepository;
     private final org.example.kalkulationsprogramm.service.EmailAttachmentProcessingService emailAttachmentProcessingService;
     private final org.example.kalkulationsprogramm.service.EmailAutoAssignmentService emailAutoAssignmentService;
+    private final LieferantEmailResolver lieferantEmailResolver;
 
     @Async("emailTaskExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -61,8 +69,8 @@ public class EmailBackfillEventListener {
                 case LIEFERANT -> handleLieferantBackfill(event);
                 case ANFRAGE -> handleAnfrageBackfill(event);
                 case PROJEKT -> handleProjektBackfill(event);
-                // Steuerberater und Ansprechpartner: nur der Spam-Schutz (KontaktSchutz), kein Backfill
-                case ANGEBOT, STEUERBERATER, ANSPRECHPARTNER -> 0;
+                // Steuerberater: nur der Spam-Schutz (KontaktSchutz), kein Backfill
+                case ANGEBOT, STEUERBERATER -> 0;
             };
 
             log.info("[EmailBackfill] {} ID={}: {} E-Mails rückwirkend zugeordnet",
@@ -127,109 +135,48 @@ public class EmailBackfillEventListener {
             return 0;
         }
 
+        // Erst neu laden, dann prüfen: Die neue Adresse ist committet, der Zwischenspeicher evtl. noch nicht.
+        lieferantEmailResolver.refresh();
+
         int count = 0;
         int attachmentErrors = 0;
         for (String address : event.getNewAddresses()) {
-            String domain = extractDomain(address);
-            // Freemail (gmail.com, gmx.de, …): Die Domain gehört nicht dem Lieferanten.
-            // Dann nur Mails genau dieser Adresse zuordnen, sonst landeten fremde Mails
-            // samt ihrer Anhänge beim Lieferanten (Issue #266).
-            boolean freemail = FreemailDomains.istFreemailAdresse(address);
-            if (freemail) {
-                // Freemail-Adresse gehört meist einer Privatperson: nicht ins Log schreiben.
-                log.info("[EmailBackfill] Lieferant ID={}: Prüfe Freemail-Adresse (nur exakte Adresse)",
+            Reichweite reichweite = lieferantEmailResolver.reichweite(address, lieferant.getId());
+            if (reichweite == Reichweite.KEINE) {
+                // Ohne Adresse im Log (DSGVO); mehrdeutig oder ungültig
+                log.info("[EmailBackfill] Lieferant ID={}: Adresse nicht eindeutig, keine rückwirkende Zuordnung",
                         event.getEntityId());
-            } else {
-                log.info("[EmailBackfill] Lieferant ID={}: Prüfe Domain '{}'", event.getEntityId(), domain);
-            }
-
-            if (domain != null) {
-                // 1. Finde unzugeordnete Emails mit passender Domain bzw. exakter Freemail-Adresse
-                List<Email> emails = freemail
-                        ? emailRepository.findUnassignedEingangVonAdresse(address)
-                        : emailRepository.findUnassignedByDomain(domain);
-                log.info("[EmailBackfill] Gefunden: {} unzugeordnete Emails", emails.size());
-
-                for (Email email : emails) {
-                    email.assignToLieferant(lieferant);
-
-                    // Inquiry-Flag zurücksetzen - ist jetzt Lieferanten-Email
-                    email.setPotentialInquiry(false);
-                    email.setInquiryScore(0);
-
-                    // WICHTIG: saveAndFlush für sofortigen DB-Commit
-                    emailRepository.saveAndFlush(email);
-                    log.info("[EmailBackfill] Email {} dem Lieferant {} zugeordnet", email.getId(), lieferant.getId());
-
-                    // Trigger attachment processing (Invoices, ABs, etc.) - SEQUENTIELL
-                    try {
-                        log.info("[EmailBackfill] Verarbeite Anhänge für Email {} sequentiell...", email.getId());
-                        int processed = emailAttachmentProcessingService.processLieferantAttachments(email);
-                        log.info("[EmailBackfill] Anhänge für Email {} erfolgreich verarbeitet: {} Dokumente erstellt",
-                                email.getId(), processed);
-                    } catch (Exception e) {
-                        log.error("[EmailBackfill] Error processing attachments for email {}: {}", email.getId(),
-                                e.getMessage());
-                        attachmentErrors++;
-                    }
-
-                    count++;
-                }
-
-                // 2. Auch bereits als Anfrage markierte Emails von dieser Domain zurücksetzen
-                List<Email> inquiryEmails = freemail
-                        ? emailRepository.findInquiriesVonAdresse(address)
-                        : emailRepository.findInquiriesByDomain(domain);
-                for (Email email : inquiryEmails) {
-                    email.setPotentialInquiry(false);
-                    email.setInquiryScore(0);
-                    emailRepository.saveAndFlush(email);
-                    log.info("[EmailBackfill] Inquiry-Flag entfernt für Email {} (Lieferant {})", email.getId(),
-                            lieferant.getId());
-                }
-            }
-        }
-
-        // 3. WICHTIG: Verarbeite auch bereits zugeordnete Emails, deren Anhänge noch
-        // nicht gescannt wurden!
-        // Dies ist notwendig wenn Emails zugeordnet wurden bevor die Email-Adresse
-        // registriert war.
-        // Verwendet Eager-Fetch für Attachments um LazyInitializationException zu
-        // vermeiden
-        List<Email> alreadyAssignedEmails = emailRepository.findByLieferantIdWithAttachments(event.getEntityId());
-        int alreadyProcessed = 0;
-        log.info("[EmailBackfill] Prüfe {} bereits zugeordnete Emails auf unverarbeitete Anhänge",
-                alreadyAssignedEmails.size());
-
-        for (Email email : alreadyAssignedEmails) {
-            if (email.getAttachments() == null || email.getAttachments().isEmpty()) {
                 continue;
             }
-
-            // Prüfe ob es unverarbeitete Anhänge gibt (nur PDFs - ZUGFeRD-XML ist
-            // eingebettet)
-            boolean hasUnprocessedAttachments = email.getAttachments().stream()
-                    .anyMatch(att -> !Boolean.TRUE.equals(att.getAiProcessed())
-                            && att.getOriginalFilename() != null
-                            && att.getOriginalFilename().toLowerCase().endsWith(".pdf"));
-
-            if (hasUnprocessedAttachments) {
-                try {
-                    log.info("[EmailBackfill] Bereits zugeordnete Email {} hat unverarbeitete Anhänge - verarbeite...",
-                            email.getId());
-                    int processed = emailAttachmentProcessingService.processLieferantAttachments(email);
-                    if (processed > 0) {
-                        alreadyProcessed += processed;
-                        log.info("[EmailBackfill] Email {}: {} Dokumente aus Anhängen erstellt",
-                                email.getId(), processed);
-                    }
-                } catch (Exception e) {
-                    log.error("[EmailBackfill] Fehler bei Anhang-Verarbeitung für bereits zugeordnete Email {}: {}",
-                            email.getId(), e.getMessage());
-                    attachmentErrors++;
-                }
+            boolean ganzeDomain = reichweite == Reichweite.DOMAIN;
+            String domain = extractDomain(address);
+            if (ganzeDomain) {
+                log.info("[EmailBackfill] Lieferant ID={}: Prüfe Domain '{}'", event.getEntityId(), domain);
+            } else {
+                // Freemail oder geteilte Domain: nur genau diese Adresse (Issue #266), nicht ins Log schreiben
+                log.info("[EmailBackfill] Lieferant ID={}: Prüfe nur die genaue Adresse", event.getEntityId());
             }
+
+            // 1. Unzugeordnete Mails der Domain bzw. genau dieser Adresse
+            List<Email> emails = ganzeDomain
+                    ? emailRepository.findUnassignedByDomain(domain)
+                    : emailRepository.findUnassignedEingangVonAdresse(address);
+            log.info("[EmailBackfill] Gefunden: {} unzugeordnete Emails", emails.size());
+            Lauf lauf = ordneZuUndLiesAnhaenge(lieferant, emails);
+            count += lauf.zugeordnet();
+            attachmentErrors += lauf.anhangFehler();
+
+            // 2. Auch bereits als Anfrage markierte Mails derselben Reichweite zurücksetzen
+            entferneAnfrageVerdacht(lieferant, ganzeDomain
+                    ? emailRepository.findInquiriesByDomain(domain)
+                    : emailRepository.findInquiriesVonAdresse(address));
         }
+
+        // 3. Bereits zugeordnete Mails, deren PDF-Anhänge noch nicht eingelesen sind (z. B. zugeordnet,
+        // bevor die Adresse bekannt war)
+        Lauf nachgeholt = liesOffeneAnhaengeEin(event.getEntityId());
+        int alreadyProcessed = nachgeholt.zugeordnet();
+        attachmentErrors += nachgeholt.anhangFehler();
 
         if (alreadyProcessed > 0) {
             log.info("[EmailBackfill] {} Dokumente aus bereits zugeordneten Emails erstellt", alreadyProcessed);
@@ -241,6 +188,86 @@ public class EmailBackfillEventListener {
         }
 
         return count + alreadyProcessed;
+    }
+
+    /** Zahl zugeordneter Mails bzw. erzeugter Dokumente und der Mails, deren Anhänge nicht eingelesen werden konnten. */
+    private record Lauf(int zugeordnet, int anhangFehler) {
+    }
+
+    /**
+     * Ordnet die Mails dem Lieferanten zu (Anfrage-Verdacht weg, sofort gespeichert) und liest ihre Anhänge
+     * (Rechnungen, ABs, …) nacheinander ein. Ein Fehler beim Einlesen stoppt die übrigen Mails nicht.
+     */
+    private Lauf ordneZuUndLiesAnhaenge(Lieferanten lieferant, List<Email> emails) {
+        int zugeordnet = 0;
+        int fehler = 0;
+        for (Email email : emails) {
+            email.assignToLieferant(lieferant);
+            email.setPotentialInquiry(false);
+            email.setInquiryScore(0);
+            // saveAndFlush: jede Mail in eigener Mini-Transaktion sofort festschreiben
+            emailRepository.saveAndFlush(email);
+            log.info("[EmailBackfill] Email {} dem Lieferant {} zugeordnet", email.getId(), lieferant.getId());
+            try {
+                int processed = emailAttachmentProcessingService.processLieferantAttachments(email);
+                log.info("[EmailBackfill] Anhänge für Email {} verarbeitet: {} Dokumente erstellt",
+                        email.getId(), processed);
+            } catch (Exception e) {
+                log.error("[EmailBackfill] Error processing attachments for email {}: {}", email.getId(),
+                        e.getMessage());
+                fehler++;
+            }
+            zugeordnet++;
+        }
+        return new Lauf(zugeordnet, fehler);
+    }
+
+    /**
+     * Liest bei schon zugeordneten Mails des Lieferanten noch nicht eingelesene PDF-Anhänge ein (ZUGFeRD-XML
+     * steckt im PDF). Lädt die Anhänge gleich mit, gegen LazyInitializationException im asynchronen Lauf.
+     *
+     * @return Zahl erzeugter Dokumente und fehlgeschlagener Mails
+     */
+    private Lauf liesOffeneAnhaengeEin(Long lieferantId) {
+        List<Email> zugeordnete = emailRepository.findByLieferantIdWithAttachments(lieferantId);
+        log.info("[EmailBackfill] Prüfe {} bereits zugeordnete Emails auf unverarbeitete Anhänge",
+                zugeordnete.size());
+        int dokumente = 0;
+        int fehler = 0;
+        for (Email email : zugeordnete) {
+            if (!hatOffenesPdf(email)) {
+                continue;
+            }
+            try {
+                int processed = emailAttachmentProcessingService.processLieferantAttachments(email);
+                if (processed > 0) {
+                    dokumente += processed;
+                    log.info("[EmailBackfill] Email {}: {} Dokumente aus Anhängen erstellt", email.getId(), processed);
+                }
+            } catch (Exception e) {
+                log.error("[EmailBackfill] Fehler bei Anhang-Verarbeitung für bereits zugeordnete Email {}: {}",
+                        email.getId(), e.getMessage());
+                fehler++;
+            }
+        }
+        return new Lauf(dokumente, fehler);
+    }
+
+    private static boolean hatOffenesPdf(Email email) {
+        return email.getAttachments() != null && email.getAttachments().stream()
+                .anyMatch(att -> !Boolean.TRUE.equals(att.getAiProcessed())
+                        && att.getOriginalFilename() != null
+                        && att.getOriginalFilename().toLowerCase(java.util.Locale.ROOT).endsWith(".pdf"));
+    }
+
+    private void entferneAnfrageVerdacht(Lieferanten lieferant, List<Email> anfragen) {
+        for (Email email : anfragen) {
+            email.setPotentialInquiry(false);
+            email.setInquiryScore(0);
+            emailRepository.saveAndFlush(email);
+            log.info("[EmailBackfill] Inquiry-Flag entfernt für Email {} (Lieferant {})", email.getId(),
+                    lieferant.getId());
+        }
     }
 
     private int handleAnfrageBackfill(EmailAddressChangedEvent event) {

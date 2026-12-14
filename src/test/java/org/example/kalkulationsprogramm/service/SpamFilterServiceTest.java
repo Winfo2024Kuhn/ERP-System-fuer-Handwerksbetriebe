@@ -34,7 +34,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class SpamFilterServiceTest {
 
-    @Mock private LieferantenRepository lieferantenRepository;
+    @Mock private LieferantEmailResolver lieferantEmailResolver;
     @Mock private KundeRepository kundeRepository;
     @Mock private AnfrageRepository anfrageRepository;
     @Mock private ProjektRepository projektRepository;
@@ -45,7 +45,7 @@ class SpamFilterServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new SpamFilterService(lieferantenRepository, kundeRepository, anfrageRepository, projektRepository, emailBlacklistRepository, seenSenderDomainRepository);
+        service = new SpamFilterService(lieferantEmailResolver, kundeRepository, anfrageRepository, projektRepository, emailBlacklistRepository, seenSenderDomainRepository);
     }
 
     private Email erstelleEmail(String fromAddress, String subject, String body) {
@@ -109,6 +109,27 @@ class SpamFilterServiceTest {
     // 2.1.2 Lieferanten-Domains werden gewhitelistet
     // ═══════════════════════════════════════════════════════════════
 
+    @Test
+    void mailVonAnsprechpartnerDomainZaehltWieLieferant() {
+        LieferantenRepository lieferanten = org.mockito.Mockito.mock(LieferantenRepository.class);
+        org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerRepository personen =
+                org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerRepository.class);
+        when(personen.findeAlleAdressen())
+                .thenReturn(java.util.List.of(new org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerAdresse(
+                        1L, "max@musterstahl-handel.example", "Innendienst")));
+        LieferantEmailResolver resolver = new LieferantEmailResolver(lieferanten, personen,
+                org.mockito.Mockito.mock(EigeneMailDomains.class));
+        resolver.refresh();
+        SpamFilterService echt = new SpamFilterService(resolver, kundeRepository, anfrageRepository,
+                projektRepository, emailBlacklistRepository, seenSenderDomainRepository);
+        Email email = erstelleEmail("noreply@musterstahl-handel.example", "DRINGEND Angebot!", "Act now!");
+
+        SpamFilterService.Bewertung bewertung = echt.bewerte(email, false);
+
+        assertThat(bewertung.ergebnis()).isNotEqualTo(SpamFilterService.Ergebnis.SPAM);
+        assertThat(bewertung.punkte()).as("Ausschluss vor den Punkten").isNull();
+    }
+
     @Nested
     class LieferantenWhitelist {
 
@@ -116,8 +137,7 @@ class SpamFilterServiceTest {
         void lieferantenDomainWirdGewhitelistet() {
             Email email = erstelleEmail("noreply@wuerth.example", "DRINGENDES ANFRAGE", "Act now! Limited time offer!");
 
-            when(lieferantenRepository.findByEmail("noreply@wuerth.example")).thenReturn(Optional.empty());
-            when(lieferantenRepository.existsByEmailDomain("wuerth.example")).thenReturn(true);
+            when(lieferantEmailResolver.istLieferantenAdresse("noreply@wuerth.example")).thenReturn(true);
 
             int score = service.calculateSpamScore(email);
 
@@ -128,7 +148,7 @@ class SpamFilterServiceTest {
         void lieferantenExacterEmailMatchWirdGewhitelistet() {
             Email email = erstelleEmail("rechnung@lieferant.example", "Rechnung RE-2025-001", "Siehe Anhang");
 
-            when(lieferantenRepository.findByEmail("rechnung@lieferant.example")).thenReturn(Optional.of(new Lieferanten()));
+            when(lieferantEmailResolver.istLieferantenAdresse("rechnung@lieferant.example")).thenReturn(true);
 
             int score = service.calculateSpamScore(email);
 
@@ -265,8 +285,7 @@ class SpamFilterServiceTest {
         void lieferantenNewsletterWirdNichtAlsNewsletterMarkiert() {
             Email email = erstelleEmail("newsletter@lieferant.example", "Newsletter: Neuigkeiten", "Abbestellen");
 
-            when(lieferantenRepository.findByEmail("newsletter@lieferant.example")).thenReturn(Optional.empty());
-            when(lieferantenRepository.existsByEmailDomain("lieferant.example")).thenReturn(true);
+            when(lieferantEmailResolver.istLieferantenAdresse("newsletter@lieferant.example")).thenReturn(true);
 
             SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
@@ -634,8 +653,7 @@ class SpamFilterServiceTest {
         @Test
         void lieferantenEmailNichtAlsSpamMarkiert() {
             Email email = erstelleEmail("noreply@wuerth.example", "DRINGEND Angebot!", "Act now!");
-            when(lieferantenRepository.findByEmail("noreply@wuerth.example")).thenReturn(Optional.empty());
-            when(lieferantenRepository.existsByEmailDomain("wuerth.example")).thenReturn(true);
+            when(lieferantEmailResolver.istLieferantenAdresse("noreply@wuerth.example")).thenReturn(true);
 
             SpamFilterService.Bewertung bewertung = service.bewerte(email, false);
 
