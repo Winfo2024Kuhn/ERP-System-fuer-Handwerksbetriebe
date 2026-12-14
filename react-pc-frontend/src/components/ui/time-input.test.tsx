@@ -46,5 +46,17 @@ describe('TimeInput', () => {
         fireEvent.blur(input, { target: { value: '11' } });
         expect(handleChange).toHaveBeenCalledWith('11:00');
     });
-});
 
+    it('zeigt den Format-Hinweis kompakt als Tooltip, bleibt aber für Screenreader beschrieben', () => {
+        render(<TimeInput aria-label="Von" value="" onChange={vi.fn()} kompakt />);
+        const feld = screen.getByRole('textbox', { name: 'Von' });
+        expect(feld).toHaveAttribute('title', 'HH:mm, z. B. 11, 11:30 oder 09:05');
+        expect(feld).toHaveAccessibleDescription('HH:mm, z. B. 11, 11:30 oder 09:05');
+        expect(screen.getByText('HH:mm, z. B. 11, 11:30 oder 09:05')).toHaveClass('sr-only');
+    });
+
+    it('zeigt den Format-Hinweis ohne kompakt sichtbar unter dem Feld', () => {
+        render(<TimeInput aria-label="Von" value="" onChange={vi.fn()} />);
+        expect(screen.getByText('HH:mm, z. B. 11, 11:30 oder 09:05')).not.toHaveClass('sr-only');
+    });
+});

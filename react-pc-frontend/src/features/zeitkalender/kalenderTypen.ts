@@ -1,4 +1,5 @@
 /** Gemeinsame Typen und Konstanten des Zeiterfassungs-Kalenders und seiner Tagesansicht. */
+import { KALENDER_ARTEN } from '../kalender/kalenderArten';
 
 export interface Mitarbeiter {
     id: number;
@@ -72,11 +73,12 @@ export interface Monatsabschluss {
     audit: { id: number; aktion: 'ABSCHLIESSEN' | 'OEFFNEN'; akteurMitarbeiterId: number; akteurName: string; zeitpunkt: string }[];
 }
 
+/** Namen der Abwesenheiten, aus der einen Quelle `features/kalender/kalenderArten.ts`. */
 export const ABWESENHEIT_LABEL: Record<AbwesenheitTyp, string> = {
-    URLAUB: 'Urlaub',
-    KRANKHEIT: 'Krankheit',
-    FORTBILDUNG: 'Fortbildung',
-    ZEITAUSGLEICH: 'Zeitausgleich',
+    URLAUB: KALENDER_ARTEN.URLAUB.bezeichnung,
+    KRANKHEIT: KALENDER_ARTEN.KRANKHEIT.bezeichnung,
+    FORTBILDUNG: KALENDER_ARTEN.FORTBILDUNG.bezeichnung,
+    ZEITAUSGLEICH: KALENDER_ARTEN.ZEITAUSGLEICH.bezeichnung,
 };
 
 export const ENDE_VOR_BEGINN_MELDUNG = 'Bei einer Buchung liegt das Ende vor dem Beginn. Buchungen über Mitternacht bitte auf zwei Tage aufteilen.';

@@ -105,9 +105,13 @@ export interface TimeInputProps extends Omit<InputHTMLAttributes<HTMLInputElemen
     onChange: (draft: string) => void;
     label?: string;
     error?: string;
+    /** Format-Hinweis nur als Tooltip und für Screenreader statt als eigene Zeile (enge Formulare). */
+    kompakt?: boolean;
 }
 
-export function TimeInput({ value, onChange, label, id, error, required, onInvalid, onBlur, onKeyDown, ...props }: TimeInputProps) {
+const FORMAT_HINWEIS = 'HH:mm, z. B. 11, 11:30 oder 09:05';
+
+export function TimeInput({ value, onChange, label, id, error, required, kompakt = false, onInvalid, onBlur, onKeyDown, ...props }: TimeInputProps) {
     const generatedId = useId();
     const inputId = id ?? generatedId;
     const ref = useRef<HTMLInputElement>(null);
@@ -138,13 +142,14 @@ export function TimeInput({ value, onChange, label, id, error, required, onInval
     return <div>
         {label && <label htmlFor={inputId} className="mb-1 block text-sm font-medium text-slate-700">{label}</label>}
         <Input {...props} ref={ref} id={inputId} type="text" value={value} required={required} placeholder={props.placeholder ?? 'HH:mm'}
+            title={props.title ?? (kompakt ? FORMAT_HINWEIS : undefined)}
             aria-invalid={shownError ? true : props['aria-invalid']}
             aria-describedby={[props['aria-describedby'], `${inputId}-hint`, shownError ? `${inputId}-error` : undefined].filter(Boolean).join(' ')}
             onChange={event => onChange(event.target.value)}
             onBlur={handleBlur}
             onKeyDown={handleKeyDown}
             onInvalid={event => { event.preventDefault(); setAttempted(true); onInvalid?.(event); }} />
-        <p id={`${inputId}-hint`} className="mt-1 text-xs text-slate-500">HH:mm, z. B. 11, 11:30 oder 09:05</p>
+        <p id={`${inputId}-hint`} className={kompakt ? 'sr-only' : 'mt-1 text-xs text-slate-500'}>{FORMAT_HINWEIS}</p>
         {shownError && <p id={`${inputId}-error`} role="alert" className="mt-1 text-sm text-rose-700">{shownError}</p>}
     </div>;
 }

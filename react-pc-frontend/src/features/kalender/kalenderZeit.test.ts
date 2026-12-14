@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
     addTage, anzeigeSpanne, endeVorBeginn, formatLocalDate, jahreImZeitraum, montagDerWoche, parseLocalDate,
     sichtbarerZeitraum, sortiereTermine, stundenBereich, tageImZeitraum, verteileUeberlappungen, wechsleMonat,
-    zeitInMinuten,
-} from './terminKalenderLogik';
+    zeitInMinuten, datumKurz, datumLang, zeitraumText, uhrzeitText, anzahlTage, kalenderwoche, blaettere,
+} from './kalenderZeit';
 
 const tag = (text: string) => parseLocalDate(text);
 
@@ -141,5 +141,44 @@ describe('Tagesansicht', () => {
         const mitZeit = { titel: 'Z', ganztaegig: false, startZeit: '08:00' };
         expect(sortiereTermine([mitZeit, ganz]).map(t => t.titel)).toEqual(['G', 'Z']);
         expect(sortiereTermine([ganz, mitZeit]).map(t => t.titel)).toEqual(['G', 'Z']);
+    });
+});
+
+describe('Texte für Datum und Uhrzeit', () => {
+    it('Datum kurz und lang', () => {
+        expect(datumKurz('2026-12-22')).toBe('22.12.2026');
+        expect(datumLang('2026-09-30')).toBe('Mittwoch, 30. September 2026');
+    });
+
+    it('Zeitraum: ein Tag oder von–bis', () => {
+        expect(zeitraumText('2026-12-22', '2027-01-02')).toBe('22.12.2026 – 02.01.2027');
+        expect(zeitraumText('2026-12-22', '2026-12-22')).toBe('22.12.2026');
+    });
+
+    it('Uhrzeit nur bei zeitgebundenen Terminen', () => {
+        expect(uhrzeitText({ ganztaegig: false, startZeit: '09:00:00', endeZeit: '11:30:00' })).toBe('09:00 – 11:30');
+        expect(uhrzeitText({ ganztaegig: false, startZeit: '09:00:00', endeZeit: null })).toBe('09:00');
+        expect(uhrzeitText({ ganztaegig: true, startZeit: '09:00:00', endeZeit: null })).toBeNull();
+        expect(uhrzeitText({ ganztaegig: false, startZeit: null, endeZeit: null })).toBeNull();
+    });
+
+    it('Anzahl Tage mit Einzahl', () => {
+        expect(anzahlTage(1)).toBe('1 Tag');
+        expect(anzahlTage(7)).toBe('7 Tage');
+    });
+});
+
+describe('Kalenderwoche und Blättern', () => {
+    it('ISO-Kalenderwoche, auch am Jahreswechsel', () => {
+        expect(kalenderwoche(tag('2026-09-28'))).toBe(40);
+        expect(kalenderwoche(tag('2026-12-31'))).toBe(53);
+        expect(kalenderwoche(tag('2027-01-04'))).toBe(1);
+    });
+
+    it('blättert je Ansicht um einen Monat, eine Woche oder einen Tag', () => {
+        expect(formatLocalDate(blaettere('monat', tag('2026-01-31'), 1))).toBe('2026-02-28');
+        expect(formatLocalDate(blaettere('monat', tag('2026-01-15'), -1))).toBe('2025-12-15');
+        expect(formatLocalDate(blaettere('woche', tag('2026-09-30'), 1))).toBe('2026-10-07');
+        expect(formatLocalDate(blaettere('tag', tag('2026-12-31'), 1))).toBe('2027-01-01');
     });
 });

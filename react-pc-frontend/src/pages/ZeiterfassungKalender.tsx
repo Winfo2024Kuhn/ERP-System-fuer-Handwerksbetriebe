@@ -7,6 +7,7 @@ import { ZeitkontoKorrekturenModal } from '../components/ZeitkontoKorrekturenMod
 import { useToast } from '../components/ui/toast';
 import { useConfirm } from '../components/ui/confirm-dialog';
 import { leseFehlermeldung } from '../lib/apiFehler';
+import { BuchungKurz } from '../features/zeitkalender/BuchungKurz';
 import { anspruchHinweis, formatUrlaubstage, vorjahresHinweis, type VorjahresRest } from '../lib/urlaubstage';
 import { InfoAbschnitt, InfoButton } from '../components/ui/info-button';
 import { useMonatsabschlussBerechtigung } from '../features/monatsabschluss/useMonatsabschlussBerechtigung';
@@ -864,44 +865,7 @@ export default function ZeiterfassungKalender() {
                                         )}
 
                                         <div className="space-y-1">
-                                            {tag.buchungen.slice(0, 3).map(b => {
-                                                // Determine styling based on absence type
-                                                const isUrlaub = b.typ === 'URLAUB';
-                                                const isKrankheit = b.typ === 'KRANKHEIT';
-                                                const isFortbildung = b.typ === 'FORTBILDUNG';
-                                                const isPause = b.typ === 'PAUSE';
-
-                                                let bgColor = 'bg-slate-100 border-rose-400';
-                                                let textColor = 'text-slate-700';
-                                                let label = b.projektName?.substring(0, 15) + '...';
-
-                                                if (isUrlaub) {
-                                                    bgColor = 'bg-green-100 border-green-500';
-                                                    textColor = 'text-green-800 font-semibold';
-                                                    label = '✈ URLAUB';
-                                                } else if (isKrankheit) {
-                                                    bgColor = 'bg-red-100 border-red-500';
-                                                    textColor = 'text-red-800 font-semibold';
-                                                    label = '🩺 KRANK';
-                                                } else if (isFortbildung) {
-                                                    bgColor = 'bg-blue-100 border-blue-500';
-                                                    textColor = 'text-blue-800 font-semibold';
-                                                    label = '🎓 FORTBILDUNG';
-                                                } else if (isPause) {
-                                                    bgColor = 'bg-amber-100 border-amber-500';
-                                                    textColor = 'text-amber-800 font-semibold';
-                                                    label = '☕ PAUSE';
-                                                }
-
-                                                return (
-                                                    <div
-                                                        key={b.id}
-                                                        className={`text-xs px-1.5 py-1 rounded truncate border-l-2 ${bgColor} ${textColor}`}
-                                                    >
-                                                        {label}
-                                                    </div>
-                                                );
-                                            })}
+                                            {tag.buchungen.slice(0, 3).map(b => <BuchungKurz key={b.id} buchung={b} />)}
                                             {tag.buchungen.length > 3 && (
                                                 <p className="text-xs text-center text-slate-400 font-medium">+{tag.buchungen.length - 3} weitere</p>
                                             )}
