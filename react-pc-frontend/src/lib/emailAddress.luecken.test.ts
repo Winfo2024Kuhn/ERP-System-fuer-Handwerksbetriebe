@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    escapeHtml, extractDisplayName, extractEmailAddress, formatRecipient, infoAdresseZuDomain, isSingleEmailAddress,
+    escapeHtml, extractDisplayName, extractEmailAddress, formatRecipient, isSingleEmailAddress,
     istInfoAdresse, parseRecipientList, waehleInfoEmpfaenger,
 } from './emailAddress';
 
@@ -23,15 +23,7 @@ describe('escapeHtml', () => {
     });
 });
 
-describe('infoAdresseZuDomain / istInfoAdresse / waehleInfoEmpfaenger (Randfaelle)', () => {
-    it('Adresse ohne @ oder mit @ am Anfang liefert keine Domain', () => {
-        expect(infoAdresseZuDomain('keine-adresse')).toBe('');
-        expect(infoAdresseZuDomain('@example.com')).toBe('');
-        expect(infoAdresseZuDomain(undefined)).toBe('');
-    });
-    it('nutzt bei mehreren @ die letzte als Domain-Trenner', () => {
-        expect(infoAdresseZuDomain('"a@b"@example.com')).toBe('info@example.com');
-    });
+describe('istInfoAdresse / waehleInfoEmpfaenger (Randfaelle)', () => {
     it('istInfoAdresse: undefined und Praefix-Faelle', () => {
         expect(istInfoAdresse(undefined)).toBe(false);
         expect(istInfoAdresse('Info@Example.com')).toBe(true);

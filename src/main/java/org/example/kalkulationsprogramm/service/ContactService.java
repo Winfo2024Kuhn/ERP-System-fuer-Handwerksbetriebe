@@ -19,7 +19,8 @@ import java.util.stream.Collectors;
 
 /**
  * Empfänger-Vorschläge für „An“/„CC“ im E-Mail-Center ({@code GET /api/emails/contacts}).
- * Reihenfolge: Mitarbeiter, Kunden, Lieferanten, Projekte, Anfragen, Steuerberater; je Adresse
+ * Reihenfolge: Mitarbeiter, Kunden, Lieferanten (Stammadressen), Ansprechpartner von Lieferanten
+ * ({@link LieferantAnsprechpartnerKontakte}), Projekte, Anfragen, Steuerberater; je Adresse
  * nur der erste Treffer, höchstens 30. Mitarbeiter stehen vorn, damit sie bei vielen
  * Kundentreffern nicht hinter die Grenze rutschen.
  */
@@ -33,6 +34,7 @@ public class ContactService {
     private final AnfrageRepository anfrageRepository;
     private final SteuerberaterKontaktRepository steuerberaterKontaktRepository;
     private final MitarbeiterKontakte mitarbeiterKontakte;
+    private final LieferantAnsprechpartnerKontakte lieferantAnsprechpartnerKontakte;
 
     @Transactional(readOnly = true)
     public List<ContactDto> searchContacts(String query) {
@@ -76,6 +78,9 @@ public class ContactService {
                 });
             }
         });
+
+        // 2b. Ansprechpartner der Lieferanten (Person + Aufgabe im Kontext), direkt nach den Stammadressen
+        results.addAll(lieferantAnsprechpartnerKontakte.suche(query));
 
         // 3. Projekte
         projektRepository.searchByBauvorhabenOrKundeOrEmail(query).forEach(p -> {

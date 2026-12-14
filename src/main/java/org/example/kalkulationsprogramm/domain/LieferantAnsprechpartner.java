@@ -26,7 +26,8 @@ import org.hibernate.annotations.OnDeleteAction;
  * Ansprechpartner mit ({@code ON DELETE CASCADE}, DSGVO).</p>
  *
  * <p>Telefon und Handy fließen in die Anruferkennung und ins FRITZ!Box-Telefonbuch
- * (siehe {@code RufnummernZuordnungService}, {@code TelefonbuchSollListe}).</p>
+ * (siehe {@code RufnummernZuordnungService}, {@code TelefonbuchSollListe}). Die E-Mail erscheint
+ * als Empfänger-Vorschlag im E-Mail-Center ({@code LieferantAnsprechpartnerKontakte}).</p>
  */
 @Getter
 @Setter

@@ -5,7 +5,7 @@ import {
     extractDisplayName,
     formatRecipient,
     isSingleEmailAddress,
-    infoAdresseZuDomain,
+    istReineEinzelAdresse,
     istInfoAdresse,
     waehleInfoEmpfaenger,
     parseRecipientList,
@@ -139,34 +139,6 @@ describe('domainVon', () => {
     });
 });
 
-describe('infoAdresseZuDomain', () => {
-    it('bildet die info@-Adresse zur Domain einer Unter-Adresse', () => {
-        expect(infoAdresseZuDomain('bestellung@meier.de')).toBe('info@meier.de');
-        expect(infoAdresseZuDomain('Max.Mustermann@baustoffe-mueller.de')).toBe('info@baustoffe-mueller.de');
-    });
-
-    it('kommt auch mit Anzeigenamen zurecht', () => {
-        expect(infoAdresseZuDomain('"Muster GmbH" <lager@muster-gmbh.de>')).toBe('info@muster-gmbh.de');
-    });
-
-    it('vereinheitlicht die Schreibweise der Domain', () => {
-        expect(infoAdresseZuDomain('Lager@Meier.DE')).toBe('info@meier.de');
-    });
-
-    it('ergänzt bei Freemail-Anbietern keine info@-Adresse (Issue #266)', () => {
-        expect(infoAdresseZuDomain('max.mustermann@gmail.com')).toBe('');
-        expect(infoAdresseZuDomain('Max.Mustermann@GMX.de')).toBe('');
-        expect(infoAdresseZuDomain('"Max Mustermann" <max@t-online.de>')).toBe('');
-    });
-
-    it('liefert leeren String ohne erkennbare Domain', () => {
-        expect(infoAdresseZuDomain('keine-adresse')).toBe('');
-        expect(infoAdresseZuDomain('@ohne-lokalteil.de')).toBe('');
-        expect(infoAdresseZuDomain('')).toBe('');
-        expect(infoAdresseZuDomain(undefined)).toBe('');
-    });
-});
-
 describe('istInfoAdresse', () => {
     it('erkennt die allgemeine Adresse unabhängig von der Schreibweise', () => {
         expect(istInfoAdresse('info@meier.de')).toBe(true);
@@ -295,5 +267,25 @@ describe('escapeHtml', () => {
     it('behandelt leere oder undefinierte Werte', () => {
         expect(escapeHtml('')).toBe('');
         expect(escapeHtml(undefined)).toBe('');
+    });
+});
+
+describe('istReineEinzelAdresse', () => {
+    it('akzeptiert genau eine Adresse ohne Anzeigenamen', () => {
+        expect(istReineEinzelAdresse('max.mustermann@musterstahl.example')).toBe(true);
+        expect(istReineEinzelAdresse('  max@muster.de  ')).toBe(true);
+    });
+
+    it('lehnt Anzeigenamen, mehrere Adressen und unvollständige Domains ab', () => {
+        expect(istReineEinzelAdresse('"Max" <max@muster.de>')).toBe(false);
+        expect(istReineEinzelAdresse('a@muster.de, b@muster.de')).toBe(false);
+        expect(istReineEinzelAdresse('max@muster')).toBe(false);
+        expect(istReineEinzelAdresse('max@muster..de')).toBe(false);
+        expect(istReineEinzelAdresse('max@muster.de.')).toBe(false);
+    });
+
+    it('lehnt ? und & im lokalen Teil ab (mailto-Einschleusung)', () => {
+        expect(istReineEinzelAdresse('max?cc=x@muster.de')).toBe(false);
+        expect(istReineEinzelAdresse('max&bcc@muster.de')).toBe(false);
     });
 });

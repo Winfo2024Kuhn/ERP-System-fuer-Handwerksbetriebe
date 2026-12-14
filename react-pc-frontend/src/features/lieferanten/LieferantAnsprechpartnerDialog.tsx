@@ -7,7 +7,7 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Select } from '../../components/ui/select-custom';
 import { ANREDE_AUSWAHL } from '../../lib/briefanrede';
-import { cn } from '../../lib/utils';
+import { AnsprechpartnerEmailFeld } from './AnsprechpartnerEmailFeld';
 import {
     entwurfAus,
     leererEntwurf,
@@ -27,6 +27,8 @@ interface Props {
     /** Liefert true, wenn gespeichert wurde; dann schließt der Dialog. */
     onSpeichern: (entwurf: AnsprechpartnerEntwurf) => Promise<boolean>;
     onSchliessen: () => void;
+    /** Endung der Haupt-E-Mail des Lieferanten (z. B. `musterstahl.example`); leer = freie Eingabe. */
+    emailDomain?: string;
 }
 
 /**
@@ -34,7 +36,7 @@ interface Props {
  * gesperrt (mit sichtbarem Grund), bis der Nachname da ist und die E-Mail passt.
  * Den Formularstand setzt der Aufrufer per `key` zurück, wenn eine andere Person öffnet.
  */
-export function LieferantAnsprechpartnerDialog({ offen, ansprechpartner, speichert, onSpeichern, onSchliessen }: Props) {
+export function LieferantAnsprechpartnerDialog({ offen, ansprechpartner, speichert, onSpeichern, onSchliessen, emailDomain = '' }: Props) {
     const id = useId();
     const [entwurf, setEntwurf] = useState<AnsprechpartnerEntwurf>(() => ansprechpartner ? entwurfAus(ansprechpartner) : leererEntwurf());
     const [emailVerlassen, setEmailVerlassen] = useState(false);
@@ -85,19 +87,15 @@ export function LieferantAnsprechpartnerDialog({ offen, ansprechpartner, speiche
                         </Feld>
                     </div>
                     <Feld id={`${id}-email`} label="E-Mail">
-                        <Input
+                        <AnsprechpartnerEmailFeld
                             id={`${id}-email`}
-                            type="email"
-                            value={entwurf.email}
-                            maxLength={MAX_LAENGE.email}
-                            placeholder="name@firma.de"
-                            onChange={e => setze({ email: e.target.value })}
-                            onBlur={() => setEmailVerlassen(true)}
-                            aria-invalid={emailFehler ? true : undefined}
-                            aria-describedby={emailFehler ? `${id}-email-fehler` : undefined}
-                            className={cn(emailFehler && 'border-red-500 focus:ring-red-500')}
+                            email={entwurf.email}
+                            domain={emailDomain}
+                            maxLaenge={MAX_LAENGE.email}
+                            fehler={emailFehler}
+                            onAendern={email => setze({ email })}
+                            onVerlassen={() => setEmailVerlassen(true)}
                         />
-                        {emailFehler && <p id={`${id}-email-fehler`} className="text-sm text-red-600">{emailFehler}</p>}
                     </Feld>
                     <Feld id={`${id}-notiz`} label="Notiz">
                         <textarea

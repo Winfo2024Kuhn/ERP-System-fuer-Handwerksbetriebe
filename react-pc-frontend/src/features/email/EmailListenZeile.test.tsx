@@ -37,7 +37,8 @@ describe('EmailListenZeile', () => {
         expect(screen.getByText('Max Mustermann')).toBeInTheDocument();
         expect(screen.getByText('Angebot Geländer')).toBeInTheDocument();
         expect(screen.getByText('Hallo, anbei die Maße.')).toBeInTheDocument();
-        expect(screen.getByText('14.09.')).toBeInTheDocument();
+        expect(screen.getByText('14.09.2026')).toBeInTheDocument();
+        expect(screen.getByText('12:30')).toBeInTheDocument();
     });
 
     it('legt mit dem Papierkorb-Knopf in den Papierkorb, ohne die Mail zu öffnen', async () => {

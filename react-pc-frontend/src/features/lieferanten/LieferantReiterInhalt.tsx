@@ -7,6 +7,7 @@ import { LieferantReklamationenTab } from '../../components/LieferantReklamation
 import { KontaktAnrufeTab } from '../telefon/KontaktAnrufeTab';
 import { LieferantAnsprechpartnerTab } from './LieferantAnsprechpartnerTab';
 import type { LieferantTab } from './lieferantHilfen';
+import { domainDerHauptEmail } from './lieferantEmail';
 import type { LieferantDetail, LieferantNotiz } from '../../types';
 
 const ReiterLaedt = ({ text }: { text: string }) => (
@@ -41,7 +42,11 @@ export function LieferantReiterInhalt({ lieferant, aktiv, notizen, onNotizenChan
             )}
             {aktiv === 'ansprechpartner' && (
                 <Bereich>
-                    <LieferantAnsprechpartnerTab lieferantId={id} onAnzahl={onAnsprechpartnerAnzahl} />
+                    <LieferantAnsprechpartnerTab
+                        lieferantId={id}
+                        onAnzahl={onAnsprechpartnerAnzahl}
+                        emailDomain={domainDerHauptEmail(lieferant.kundenEmails)}
+                    />
                 </Bereich>
             )}
             {aktiv === 'anrufe' && lieferant.id && (

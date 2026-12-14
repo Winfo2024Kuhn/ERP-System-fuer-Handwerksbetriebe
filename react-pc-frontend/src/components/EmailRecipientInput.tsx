@@ -520,7 +520,7 @@ export function EmailRecipientInput({
                                                         </div>
                                                         <p className="text-sm text-slate-600 truncate">{c.email}</p>
                                                         {c.context && (
-                                                            <p className="text-xs text-slate-400 truncate mt-0.5">{c.context}</p>
+                                                            <p className="text-xs text-slate-500 truncate mt-0.5">{c.context}</p>
                                                         )}
                                                     </div>
                                                 </div>

@@ -2,7 +2,8 @@ import type React from 'react';
 import { useDraggable } from '@dnd-kit/core';
 import { FileEdit, MessagesSquare, Paperclip, ShieldQuestion, Star, Trash2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { formatListenDatum, type DraftItem, type EmailItem } from './emailCenterModel';
+import type { DraftItem, EmailItem } from './emailCenterModel';
+import { ListenZeitpunkt } from './ListenZeitpunkt';
 import { EmailOrdnerChip } from './EmailOrdnerChip';
 import { EmailZuordnungLink } from './EmailZuordnungLink';
 import { ermittleEmailZuordnung } from './emailZuordnung';
@@ -96,7 +97,7 @@ export function EmailListenZeile(props: EmailListenZeileProps) {
                             : 'bg-white border-l-transparent hover:bg-slate-50')}>
                 <div className="flex items-start justify-between gap-2 mb-1">
                     <p className={cn('text-sm truncate', ungelesen ? 'font-bold text-slate-900' : 'font-medium text-slate-700')}>{name}</p>
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-start gap-1.5 shrink-0">
                         <button type="button" onClick={nurKnopf(() => onStern(email))} title={sternLabel} aria-label={sternLabel}
                             className={cn(KNOPF, 'hover:bg-amber-50')}>
                             <Star className={cn('w-3.5 h-3.5 transition-colors',
@@ -107,7 +108,7 @@ export function EmailListenZeile(props: EmailListenZeileProps) {
                                 ausgewaehlt && 'opacity-100')}>
                             <Trash2 className="w-3.5 h-3.5" />
                         </button>}
-                        <span className="text-xs text-slate-400 whitespace-nowrap">{formatListenDatum(email.sentAt)}</span>
+                        <ListenZeitpunkt iso={email.sentAt} />
                     </div>
                 </div>
                 <p className={cn('text-sm mb-1 truncate', ungelesen ? 'font-semibold text-slate-800' : 'text-slate-600')}>

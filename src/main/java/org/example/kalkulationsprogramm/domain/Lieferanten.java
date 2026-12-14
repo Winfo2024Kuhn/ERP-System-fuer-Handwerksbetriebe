@@ -69,9 +69,14 @@ public class Lieferanten {
 
     private String eigeneKundennummer;
 
+    /**
+     * E-Mail-Adressen des Lieferanten in fester Reihenfolge ({@code lieferanten_emails.position}, V468).
+     * Der erste Eintrag ist die Haupt-E-Mail, die die Oberfläche als eigenes Feld zeigt.
+     */
     @ElementCollection
     @CollectionTable(name = "lieferanten_emails", joinColumns = @JoinColumn(name = "lieferanten_id"))
     @Column(name = "email")
+    @OrderColumn(name = "position")
     private List<String> kundenEmails = new ArrayList<>();
 
     @OneToMany(mappedBy = "lieferant", cascade = CascadeType.ALL, orphanRemoval = true)

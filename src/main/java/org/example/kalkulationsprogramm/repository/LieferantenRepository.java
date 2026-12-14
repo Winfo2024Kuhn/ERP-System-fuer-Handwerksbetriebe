@@ -70,9 +70,10 @@ public interface LieferantenRepository extends JpaRepository<Lieferanten, Long>,
 
     /**
      * E-Mail-Adressen mehrerer Lieferanten in einer Abfrage (Handy-Liste, kein Nachladen je Lieferant):
-     * je Zeile {@code [lieferantId, email]}, nach Lieferant geordnet.
+     * je Zeile {@code [lieferantId, email]}, nach Lieferant und je Lieferant in gespeicherter Reihenfolge
+     * (erste = Haupt-E-Mail).
      */
-    @Query("SELECT l.id, e FROM Lieferanten l JOIN l.kundenEmails e WHERE l.id IN :ids ORDER BY l.id ASC")
+    @Query("SELECT l.id, e FROM Lieferanten l JOIN l.kundenEmails e WHERE l.id IN :ids ORDER BY l.id ASC, INDEX(e) ASC")
     List<Object[]> findeEmailsFuerLieferanten(@Param("ids") java.util.Collection<Long> ids);
 
     /**

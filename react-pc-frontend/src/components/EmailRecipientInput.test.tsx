@@ -475,6 +475,33 @@ describe('EmailRecipientInput', () => {
         });
     });
 
+    it('zeigt Ansprechpartner eines Lieferanten mit Firma, Adresse und lesbarem Personennamen', async () => {
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+        const onChange = vi.fn();
+        mockFetch.mockResolvedValueOnce({
+            ok: true,
+            json: async () => [
+                { id: 'LIEFERANT_PERSON_12', name: 'Musterstahl GmbH', email: 'max.mustermann@musterstahl.example', type: 'LIEFERANT', context: 'Max Mustermann · Außendienst' },
+            ],
+        });
+
+        render(<EmailRecipientInput value="max" onChange={onChange} />);
+        const input = screen.getByPlaceholderText('E-Mail eingeben...');
+        await act(async () => { input.focus(); });
+        await act(async () => { vi.advanceTimersByTime(300); });
+
+        const person = await screen.findByText('Max Mustermann · Außendienst');
+        const eintrag = person.closest('li')!;
+        expect(within(eintrag).getByText('Musterstahl GmbH')).toBeInTheDocument();
+        expect(within(eintrag).getByText('Lieferant')).toBeInTheDocument();
+        expect(within(eintrag).getByText('max.mustermann@musterstahl.example')).toBeInTheDocument();
+        // Hinweistext mindestens 4,5 : 1 auf Weiß (slate-400 wäre zu blass).
+        expect(person).toHaveClass('text-slate-500');
+
+        await user.click(person);
+        expect(onChange).toHaveBeenCalledWith(expect.stringContaining('max.mustermann@musterstahl.example'));
+    });
+
     it('zeigt Entfernen-Button wenn onRemove gesetzt', async () => {
         const onRemove = vi.fn();
         renderInput({ onRemove });

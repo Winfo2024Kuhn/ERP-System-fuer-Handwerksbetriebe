@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    buildEmailListUrl, buildForwardSubject, buildReplyAddressing, buildReplySubject, emailListCacheKey, filtereEntwuerfe, formatListenDatum, fremderEntwurfVon,
+    buildEmailListUrl, buildForwardSubject, buildReplyAddressing, buildReplySubject, emailListCacheKey, filtereEntwuerfe, fremderEntwurfVon, listenZeitpunkt,
     getDisplayName, groupEmailThreads, hasFurtherRecipients, nutztServerFilterUngelesen,
     weiterleitbareAnhaenge, type DraftItem, type EmailItem,
 } from './emailCenterModel';
@@ -243,16 +243,19 @@ describe('fremderEntwurfVon', () => {
     });
 });
 
-describe('formatListenDatum', () => {
-    it('zeigt heute die Uhrzeit, sonst Tag und Monat', () => {
+describe('listenZeitpunkt', () => {
+    it('liefert immer das volle Datum mit Jahr und die Uhrzeit getrennt, auch heute', () => {
         const heute = new Date();
         heute.setHours(9, 5, 0, 0);
-        expect(formatListenDatum(heute.toISOString())).toBe('09:05');
-        expect(formatListenDatum('2026-09-14T12:30:00')).toBe('14.09.');
+        const tag = String(heute.getDate()).padStart(2, '0');
+        const monat = String(heute.getMonth() + 1).padStart(2, '0');
+        expect(listenZeitpunkt(heute.toISOString())).toEqual({ datum: `${tag}.${monat}.${heute.getFullYear()}`, uhrzeit: '09:05' });
+        expect(listenZeitpunkt('2026-09-14T12:30:00')).toEqual({ datum: '14.09.2026', uhrzeit: '12:30' });
+        expect(listenZeitpunkt('2025-01-03T00:07:00')).toEqual({ datum: '03.01.2025', uhrzeit: '00:07' });
     });
 
-    it('zeigt ohne oder mit kaputtem Datum einen Strich', () => {
-        expect(formatListenDatum(undefined)).toBe('-');
-        expect(formatListenDatum('kein Datum')).toBe('-');
+    it('zeigt ohne oder mit kaputtem Datum einen Strich und keine Uhrzeit', () => {
+        expect(listenZeitpunkt(undefined)).toEqual({ datum: '-', uhrzeit: null });
+        expect(listenZeitpunkt('kein Datum')).toEqual({ datum: '-', uhrzeit: null });
     });
 });

@@ -92,4 +92,79 @@ describe('LieferantAnsprechpartnerDialog', () => {
         expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeDisabled();
         expect(screen.getByRole('button', { name: /Speichert/ })).toBeDisabled();
     });
+
+    describe('E-Mail mit der Endung des Lieferanten', () => {
+        const DOMAIN = 'musterstahl.example';
+
+        it('nimmt nur den Teil vor dem @ und speichert die volle Adresse', async () => {
+            const user = userEvent.setup();
+            const { onSpeichern } = rendern({ emailDomain: DOMAIN });
+            await user.type(screen.getByLabelText('Nachname *'), 'Mustermann');
+            const feld = screen.getByLabelText('E-Mail');
+            expect(feld).toHaveAccessibleDescription('@musterstahl.example');
+            expect(screen.getByText('@musterstahl.example')).toBeVisible();
+
+            await user.type(feld, 'max.mustermann@');
+            expect(feld).toHaveValue('max.mustermann');
+            await user.click(screen.getByRole('button', { name: 'Speichern' }));
+            expect(onSpeichern).toHaveBeenCalledWith(expect.objectContaining({ email: 'max.mustermann@musterstahl.example' }));
+        });
+
+        it('prüft die zusammengesetzte Adresse', async () => {
+            const user = userEvent.setup();
+            rendern({ emailDomain: DOMAIN });
+            await user.type(screen.getByLabelText('Nachname *'), 'Mustermann');
+            const feld = screen.getByLabelText('E-Mail');
+            await user.type(feld, 'max?cc');
+            await user.tab();
+            expect(feld).toHaveAttribute('aria-invalid', 'true');
+            expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+        });
+
+        it('schaltet auf eine andere Adresse um und wieder zurück', async () => {
+            const user = userEvent.setup();
+            const { onSpeichern } = rendern({ emailDomain: DOMAIN });
+            await user.type(screen.getByLabelText('Nachname *'), 'Mustermann');
+            await user.type(screen.getByLabelText('E-Mail'), 'max');
+
+            await user.click(screen.getByRole('button', { name: 'Andere Adresse eingeben' }));
+            const frei = screen.getByLabelText('E-Mail');
+            expect(frei).toHaveValue('max@musterstahl.example');
+            expect(frei).toHaveFocus();
+            await user.clear(frei);
+            await user.type(frei, 'max@privat-muster.de');
+
+            await user.click(screen.getByRole('button', { name: 'Adresse von musterstahl.example verwenden' }));
+            expect(screen.getByLabelText('E-Mail')).toHaveValue('max');
+            await user.click(screen.getByRole('button', { name: 'Speichern' }));
+            expect(onSpeichern).toHaveBeenCalledWith(expect.objectContaining({ email: 'max@musterstahl.example' }));
+        });
+
+        it('wechselt beim Einfügen einer fremden Adresse ins freie Feld', async () => {
+            const user = userEvent.setup();
+            rendern({ emailDomain: DOMAIN });
+            await user.click(screen.getByLabelText('E-Mail'));
+            await user.paste('max@anders-muster.de');
+            expect(screen.getByLabelText('E-Mail')).toHaveValue('max@anders-muster.de');
+            expect(screen.getByRole('button', { name: 'Adresse von musterstahl.example verwenden' })).toBeVisible();
+        });
+
+        it('füllt beim Bearbeiten den Teil vor dem @ vor, wenn die Adresse passt', () => {
+            rendern({ emailDomain: DOMAIN, ansprechpartner: { ...MAX, email: 'max@musterstahl.example' } });
+            expect(screen.getByLabelText('E-Mail')).toHaveValue('max');
+        });
+
+        it('zeigt beim Bearbeiten eine fremde Adresse vollständig im freien Feld', () => {
+            rendern({ emailDomain: DOMAIN, ansprechpartner: MAX });
+            expect(screen.getByLabelText('E-Mail')).toHaveValue('max@muster.de');
+            expect(screen.getByRole('button', { name: 'Adresse von musterstahl.example verwenden' })).toBeVisible();
+        });
+
+        it('bietet ohne Haupt-E-Mail nur das freie Feld mit Hinweis an', () => {
+            rendern();
+            expect(screen.getByLabelText('E-Mail')).toHaveAttribute('placeholder', 'name@firma.de');
+            expect(screen.queryByRole('button', { name: 'Andere Adresse eingeben' })).not.toBeInTheDocument();
+            expect(screen.getByText('Trag beim Lieferanten eine Haupt-E-Mail ein, dann reicht hier der Teil vor dem @.')).toBeVisible();
+        });
+    });
 });

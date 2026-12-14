@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.repository;
 import jakarta.persistence.EntityManager;
 import org.example.kalkulationsprogramm.domain.LieferantAnsprechpartner;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.util.LikeMuster;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -168,5 +169,71 @@ class LieferantAnsprechpartnerRepositoryTest {
         em.flush();
         assertThat(lieferanten.findeEmailsFuerLieferanten(List.of(stahl.getId(), holz.getId())))
                 .extracting(z -> z[0] + "/" + z[1]).containsExactly(stahl.getId() + "/info@stahl.example");
+    }
+    @Test
+    @DisplayName("Empfänger-Suche: Vorname, Nachname, ganzer Name, E-Mail, Aufgabe und Lieferantenname, ohne Groß/Klein")
+    void empfaengerSuche() {
+        Lieferanten musterstahl = lieferant("Musterstahl GmbH", true);
+        LieferantAnsprechpartner max = person(musterstahl, "Max", "Mustermann", "Innendienst", null, null);
+        max.setEmail("max.mustermann@musterstahl.example");
+        em.flush();
+        em.clear();
+
+        for (String wort : List.of("MAX", "mustermann", "max muster", "@musterstahl", "innendienst", "musterstahl")) {
+            assertThat(repository.sucheKontakte(LikeMuster.enthaelt(wort), PageRequest.of(0, 30)))
+                    .as(wort).extracting(LieferantKontaktTreffer::id).contains(max.getId());
+        }
+        LieferantKontaktTreffer treffer = repository.sucheKontakte(LikeMuster.enthaelt("musterstahl"),
+                PageRequest.of(0, 30)).getFirst();
+        assertThat(treffer.vorname()).isEqualTo("Max");
+        assertThat(treffer.nachname()).isEqualTo("Mustermann");
+        assertThat(treffer.aufgabe()).isEqualTo("Innendienst");
+        assertThat(treffer.email()).isEqualTo("max.mustermann@musterstahl.example");
+        assertThat(treffer.lieferantenname()).isEqualTo("Musterstahl GmbH");
+        assertThat(repository.sucheKontakte(LikeMuster.enthaelt("'; DROP TABLE lieferanten; --"),
+                PageRequest.of(0, 30))).isEmpty();
+        assertThat(repository.sucheKontakte(LikeMuster.enthaelt("%"), PageRequest.of(0, 30))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Empfänger-Suche: nur mit E-Mail, auch inaktive Lieferanten (wie die Lieferanten-Adressen), Obergrenze greift")
+    void empfaengerSucheNurMitEmailUndBegrenzt() {
+        Lieferanten leer = lieferant("Leer Beispiel KG", true);
+        LieferantAnsprechpartner ohneMail = person(leer, "Leon", "Beispiel", null, null, null);
+        ohneMail.setEmail("   ");
+        em.flush();
+
+        assertThat(repository.sucheKontakte(LikeMuster.enthaelt("beispiel"), PageRequest.of(0, 30)))
+                .extracting(LieferantKontaktTreffer::vorname).containsExactly("Moritz");
+        // Mustermann ohne Vorname hat keine Adresse und fällt weg; Erika und Max bleiben, nach Name sortiert
+        assertThat(repository.sucheKontakte(LikeMuster.enthaelt("muster"), PageRequest.of(0, 30)))
+                .extracting(LieferantKontaktTreffer::vorname).containsExactly("Erika", "Max");
+        assertThat(repository.sucheKontakte(LikeMuster.enthaelt("muster"), PageRequest.of(0, 1))).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("Lieferanten-Adressen behalten ihre Reihenfolge, die erste bleibt die Haupt-E-Mail")
+    void adressenBehaltenReihenfolge() {
+        Lieferanten l = lieferanten.findById(stahl.getId()).orElseThrow();
+        l.getKundenEmails().addAll(List.of("zentrale@stahl.example", "anna@stahl.example", "buero@stahl.example"));
+        em.flush();
+        em.clear();
+
+        assertThat(lieferanten.findById(stahl.getId()).orElseThrow().getKundenEmails())
+                .containsExactly("zentrale@stahl.example", "anna@stahl.example", "buero@stahl.example");
+        assertThat(em.createNativeQuery("SELECT email FROM lieferanten_emails WHERE lieferanten_id = :id "
+                + "ORDER BY position").setParameter("id", stahl.getId()).getResultList())
+                .containsExactly("zentrale@stahl.example", "anna@stahl.example", "buero@stahl.example");
+
+        Lieferanten geladen = lieferanten.findById(stahl.getId()).orElseThrow();
+        geladen.setKundenEmails(new java.util.ArrayList<>(
+                List.of("buero@stahl.example", "zentrale@stahl.example")));
+        em.flush();
+        em.clear();
+
+        assertThat(lieferanten.findById(stahl.getId()).orElseThrow().getKundenEmails())
+                .containsExactly("buero@stahl.example", "zentrale@stahl.example");
+        assertThat(lieferanten.findeEmailsFuerLieferanten(List.of(stahl.getId())))
+                .extracting(z -> (String) z[1]).containsExactly("buero@stahl.example", "zentrale@stahl.example");
     }
 }

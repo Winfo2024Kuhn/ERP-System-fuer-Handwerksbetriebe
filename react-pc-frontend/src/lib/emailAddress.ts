@@ -7,8 +7,6 @@
  * `extractEmailAddress()` verwenden.
  */
 
-import { istFreemailDomain } from './freemailDomains';
-
 export interface ParsedEmailRecipient {
     raw: string;
     email: string;
@@ -64,6 +62,19 @@ export function parseRecipientList(input?: string): ParsedEmailRecipient[] {
             displayName: clean,
         };
     }).filter(r => r.email.length > 0);
+}
+
+/**
+ * Genau eine Adresse ohne Anzeigenamen, z. B. `name@firma.de`, so streng wie das Backend:
+ * Domain aus Teilen ohne Punkt-Folgen (kein `..`, kein Punkt am Ende), im lokalen Teil
+ * kein `?` oder `&` (sonst könnte ein `mailto:`-Link Kopien oder Betreff einschleusen).
+ */
+const REINE_ADRESSE = /^[^@\s?&]+@[^@\s.]+(\.[^@\s.]+)+$/;
+
+/** Prüft vor dem Speichern, ob der Wert genau eine reine Adresse ist (siehe `REINE_ADRESSE`). */
+export function istReineEinzelAdresse(wert?: string): boolean {
+    const adresse = (wert || "").trim();
+    return isSingleEmailAddress(adresse) && extractEmailAddress(adresse) === adresse && REINE_ADRESSE.test(adresse);
 }
 
 /** Liefert den Anzeigenamen ohne Fallback – leerer String, wenn keiner vorhanden ist. */
@@ -164,25 +175,6 @@ export function domainVon(value?: string): string {
     const address = extractEmailAddress(value).toLowerCase();
     const at = address.lastIndexOf("@");
     return at > 0 ? address.slice(at + 1) : "";
-}
-
-/**
- * Baut die allgemeine `info@`-Adresse zur Domain einer bekannten Adresse.
- *
- * Hintergrund: Wer bei einem Lieferanten die Adresse der Bestellabteilung
- * einträgt, will Reklamationen und allgemeine Post trotzdem an die Zentrale
- * schicken können. Die Zentrale ist praktisch immer `info@` derselben Domain.
- *
- * Bei Freemail-Anbietern (gmail.com, gmx.de, …) gibt es keine Zentrale: `info@gmail.com`
- * gehört nicht dem Lieferanten, und das Backend würde Mails dieser Adresse sonst
- * bei ihm einsortieren. Dort entsteht deshalb keine `info@`-Adresse.
- *
- * @returns z.B. `info@meier.de` – oder `''`, wenn keine Domain erkennbar ist
- *          oder sie einem Freemail-Anbieter gehört
- */
-export function infoAdresseZuDomain(value?: string): string {
-    const domain = domainVon(value);
-    return domain && !istFreemailDomain(domain) ? `info@${domain}` : "";
 }
 
 /** Prüft, ob die Adresse die allgemeine `info@`-Adresse ihrer Domain ist. */
