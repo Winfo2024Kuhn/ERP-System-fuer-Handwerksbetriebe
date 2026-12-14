@@ -73,6 +73,34 @@ Kein horizontaler Scrollbalken. Keine zwei interaktiven Elemente, deren Rahmen s
 überlappen. Kein abgeschnittener Text, keine Ellipse an einer Stelle, die auf 14 Zoll
 lesbar sein muss. Sticky-Leisten und Modale verdecken nichts, was man gerade braucht.
 
+## Echte Mengen, nicht Spielzeugdaten (Pflicht seit 14.12.2026)
+
+Ein Screenshot mit zwei Einträgen und kurzen Namen beweist nichts. Beim Termin-Dialog des
+Kalenders (PR #534) lief jede Prüfung grün, weil die Mocks nur zwei Mitarbeiter hatten –
+auf dem Testserver mit echten Daten ließ sich der Dialog dann nicht scrollen, und
+„Speichern“ war nicht erreichbar.
+
+- **Mengen:** Jede Liste, Auswahl und Tabelle im Mock hat mindestens **10 Einträge**
+  (Mitarbeiter, Projekte, Teilnehmer, Positionen), mindestens einer davon mit einem
+  **langen Namen** (z. B. `Maximilian Mustermann-Schmidtbauer`, Firmenname über 40 Zeichen).
+  Leerzustand und ein einzelner Eintrag kommen zusätzlich dazu, nicht stattdessen.
+- **Dialoge und Seitenpanels auf dem kleinsten Fenster:** Jeder Dialog wird mindestens
+  einmal mit `page.setViewportSize({ width: 860, height: 600 })` und vollen Daten geöffnet.
+  Zu prüfen, in der Spec, nicht nur per Auge:
+  1. Der **Fuß mit der Hauptaktion** (Speichern, Senden) ist `toBeInViewport()`.
+  2. Das **letzte Element** des Inhalts (letzte Checkbox, letztes Feld) lässt sich per
+     `scrollIntoViewIfNeeded()` erreichen und ist danach `toBeInViewport()` – und der Fuß
+     ist es immer noch.
+  3. Ist der Inhalt höher als sein Kasten, muss genau dieser Kasten scrollen
+     (`scrollHeight > clientHeight` am Scrollbereich, nicht am ganzen Dialog).
+  Muster: `e2e/termin-kalender.spec.ts`, Test „Termin-Dialog scrollt auf kleinem Fenster“.
+- **Stolperstein `<fieldset>`:** Ein `fieldset` als Scrollbereich (`overflow-auto`,
+  `min-h-0`) scrollt in Chromium nicht zuverlässig, weil es seine Mindesthöhe aus dem
+  Inhalt nimmt. Scrollbereich immer ein `div`; `fieldset` nur zum Gruppieren darin.
+  jsdom (Vitest) sieht das nicht – nur der echte Browser.
+- **Screenshots wirklich ansehen:** Der Bericht nennt pro Dialog den Screenshot vom
+  kleinen Fenster und ob die Hauptaktion darauf zu sehen ist.
+
 ## So wird es gebaut
 
 Hilfen liegen in `react-pc-frontend/e2e/hilfen/design.ts`:
@@ -143,7 +171,9 @@ Muster: `e2e/kalender-design.spec.ts`. Zwei Stolpersteine, die dort Zeit gekoste
   `browser_take_screenshot`) selbst durch die laufende App.
   Ampel: 🔴 bei Frage 5 oder 6 verletzt (nicht auffindbar, Überschneidung,
   Abschneiden auf 14 Zoll) oder Bruch des Design-Systems (fremde Farbe, Emoji,
-  handgemaltes SVG); Geschmacksfragen zu 3 sind 🟡.
+  handgemaltes SVG); Geschmacksfragen zu 3 sind 🟡. Ebenfalls 🔴: ein neuer oder
+  umgebauter Dialog ohne die Prüfung „Echte Mengen“ (10+ Einträge, langes Wort,
+  860 × 600, Hauptaktion und letztes Element erreichbar).
 - **Hauptagent:** fährt die komplette E2E-Suite nur, wenn der Nutzer es verlangt.
 
 ## Was NICHT hierher gehört
