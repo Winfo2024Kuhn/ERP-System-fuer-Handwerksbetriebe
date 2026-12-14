@@ -112,10 +112,14 @@ public class LieferantStammdatenService {
         lieferant.setVorauskasse(Boolean.TRUE.equals(request.getVorauskasse()));
     }
 
-    /** Mail-Zuordnung auffrischen und Rückwirkung anstoßen; ein Fehler dort darf das Speichern nicht kippen. */
+    /**
+     * Mail-Zuordnung nach dem Commit auffrischen und Rückwirkung anstoßen; ein Fehler dort darf das
+     * Speichern nicht kippen. Der Backfill lädt die Zuordnung vor dem Prüfen selbst neu, die Reihenfolge
+     * der beiden Nach-Commit-Aufgaben spielt also keine Rolle.
+     */
     private void meldeAdressen(EmailAddressChangedEvent event) {
         try {
-            lieferantEmailResolver.refresh();
+            lieferantEmailResolver.neuLadenNachCommit();
             eventPublisher.publishEvent(event);
         } catch (Exception ignored) {
             // Die Zuordnung holt der nächste Lauf nach.

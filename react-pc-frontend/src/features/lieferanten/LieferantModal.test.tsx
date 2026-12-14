@@ -96,7 +96,9 @@ describe('LieferantModal – Haupt-E-Mail', () => {
         const { user } = rendern(MIT_ADRESSEN);
         await user.click(screen.getByRole('button', { name: 'Mehr zu: Haupt-E-Mail' }));
         const info = await screen.findByRole('dialog', { name: 'Haupt-E-Mail' });
-        expect(info).toHaveTextContent('ordnet das Programm diesem Lieferanten zu');
-        expect(info).toHaveTextContent('tippst du nur noch den Teil vor dem @ ein');
+        expect(info).toHaveTextContent('von den Adressen der Ansprechpartner');
+        expect(info).toHaveTextContent('Bei Endungen wie gmail.com oder gmx.de zählt nur die genaue Adresse.');
+        expect(info).toHaveTextContent('Hat der Lieferant mehrere Endungen, wählst du sie rechts daneben aus.');
+        expect(info).toHaveTextContent('danach steht sie zur Auswahl');
     });
 });

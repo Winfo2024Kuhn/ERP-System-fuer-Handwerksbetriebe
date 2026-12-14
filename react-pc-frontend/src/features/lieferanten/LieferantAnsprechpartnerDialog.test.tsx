@@ -98,7 +98,7 @@ describe('LieferantAnsprechpartnerDialog', () => {
 
         it('nimmt nur den Teil vor dem @ und speichert die volle Adresse', async () => {
             const user = userEvent.setup();
-            const { onSpeichern } = rendern({ emailDomain: DOMAIN });
+            const { onSpeichern } = rendern({ emailDomains: [DOMAIN] });
             await user.type(screen.getByLabelText('Nachname *'), 'Mustermann');
             const feld = screen.getByLabelText('E-Mail');
             expect(feld).toHaveAccessibleDescription('@musterstahl.example');
@@ -112,7 +112,7 @@ describe('LieferantAnsprechpartnerDialog', () => {
 
         it('prüft die zusammengesetzte Adresse', async () => {
             const user = userEvent.setup();
-            rendern({ emailDomain: DOMAIN });
+            rendern({ emailDomains: [DOMAIN] });
             await user.type(screen.getByLabelText('Nachname *'), 'Mustermann');
             const feld = screen.getByLabelText('E-Mail');
             await user.type(feld, 'max?cc');
@@ -123,7 +123,7 @@ describe('LieferantAnsprechpartnerDialog', () => {
 
         it('schaltet auf eine andere Adresse um und wieder zurück', async () => {
             const user = userEvent.setup();
-            const { onSpeichern } = rendern({ emailDomain: DOMAIN });
+            const { onSpeichern } = rendern({ emailDomains: [DOMAIN] });
             await user.type(screen.getByLabelText('Nachname *'), 'Mustermann');
             await user.type(screen.getByLabelText('E-Mail'), 'max');
 
@@ -142,7 +142,7 @@ describe('LieferantAnsprechpartnerDialog', () => {
 
         it('wechselt beim Einfügen einer fremden Adresse ins freie Feld', async () => {
             const user = userEvent.setup();
-            rendern({ emailDomain: DOMAIN });
+            rendern({ emailDomains: [DOMAIN] });
             await user.click(screen.getByLabelText('E-Mail'));
             await user.paste('max@anders-muster.de');
             expect(screen.getByLabelText('E-Mail')).toHaveValue('max@anders-muster.de');
@@ -150,12 +150,12 @@ describe('LieferantAnsprechpartnerDialog', () => {
         });
 
         it('füllt beim Bearbeiten den Teil vor dem @ vor, wenn die Adresse passt', () => {
-            rendern({ emailDomain: DOMAIN, ansprechpartner: { ...MAX, email: 'max@musterstahl.example' } });
+            rendern({ emailDomains: [DOMAIN], ansprechpartner: { ...MAX, email: 'max@musterstahl.example' } });
             expect(screen.getByLabelText('E-Mail')).toHaveValue('max');
         });
 
         it('zeigt beim Bearbeiten eine fremde Adresse vollständig im freien Feld', () => {
-            rendern({ emailDomain: DOMAIN, ansprechpartner: MAX });
+            rendern({ emailDomains: [DOMAIN], ansprechpartner: MAX });
             expect(screen.getByLabelText('E-Mail')).toHaveValue('max@muster.de');
             expect(screen.getByRole('button', { name: 'Adresse von musterstahl.example verwenden' })).toBeVisible();
         });
@@ -165,6 +165,50 @@ describe('LieferantAnsprechpartnerDialog', () => {
             expect(screen.getByLabelText('E-Mail')).toHaveAttribute('placeholder', 'name@firma.de');
             expect(screen.queryByRole('button', { name: 'Andere Adresse eingeben' })).not.toBeInTheDocument();
             expect(screen.getByText('Trag beim Lieferanten eine Haupt-E-Mail ein, dann reicht hier der Teil vor dem @.')).toBeVisible();
+        });
+    });
+
+    describe('Lieferant mit mehreren Endungen', () => {
+        const DOMAINS = ['musterstahl.example', 'musterstahl-handel.example'];
+        const endung = () => screen.getByRole('combobox', { name: 'E-Mail-Endung' });
+
+        it('lässt die Endung rechts auswählen, vorausgewählt ist die Haupt-Endung', async () => {
+            const user = userEvent.setup();
+            const { onSpeichern } = rendern({ emailDomains: DOMAINS });
+            await user.type(screen.getByLabelText('Nachname *'), 'Mustermann');
+            await user.type(screen.getByLabelText('E-Mail'), 'max');
+            expect(endung()).toHaveTextContent('@musterstahl.example');
+
+            await user.click(endung());
+            await user.click(screen.getByRole('option', { name: '@musterstahl-handel.example' }));
+            expect(endung()).toHaveTextContent('@musterstahl-handel.example');
+            expect(screen.getByLabelText('E-Mail')).toHaveValue('max');
+            await user.click(screen.getByRole('button', { name: 'Speichern' }));
+            expect(onSpeichern).toHaveBeenCalledWith(expect.objectContaining({ email: 'max@musterstahl-handel.example' }));
+        });
+
+        it('wählt beim Bearbeiten die Endung der gespeicherten Adresse', () => {
+            rendern({ emailDomains: DOMAINS, ansprechpartner: { ...MAX, email: 'max@musterstahl-handel.example' } });
+            expect(screen.getByLabelText('E-Mail')).toHaveValue('max');
+            expect(endung()).toHaveTextContent('@musterstahl-handel.example');
+        });
+
+        it('wählt beim Einfügen einer Adresse mit bekannter Endung diese aus', async () => {
+            const user = userEvent.setup();
+            rendern({ emailDomains: DOMAINS });
+            await user.click(screen.getByLabelText('E-Mail'));
+            await user.paste('erika@musterstahl-handel.example');
+            expect(screen.getByLabelText('E-Mail')).toHaveValue('erika');
+            expect(endung()).toHaveTextContent('@musterstahl-handel.example');
+        });
+
+        it('heißt der Rückweg aus dem freien Feld „Bekannte Endung verwenden“', async () => {
+            const user = userEvent.setup();
+            rendern({ emailDomains: DOMAINS, ansprechpartner: MAX });
+            expect(screen.getByLabelText('E-Mail')).toHaveValue('max@muster.de');
+            await user.click(screen.getByRole('button', { name: 'Bekannte Endung verwenden' }));
+            expect(screen.getByLabelText('E-Mail')).toHaveValue('max');
+            expect(endung()).toHaveTextContent('@musterstahl.example');
         });
     });
 });

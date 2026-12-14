@@ -16,7 +16,12 @@ interface ContactDto {
     email: string;
     type: string; // KUNDE, LIEFERANT, PROJEKT, ANFRAGE, STEUERBERATER, MITARBEITER
     context?: string | null;
+    /** Name der Person bei Ansprechpartnern (`LIEFERANT_PERSON_…`, `STEUERBERATER_PERSON_…`), sonst null. */
+    anzeigename?: string | null;
 }
+
+/** Name im An-Feld: bei Personen die Person, sonst Firma bzw. Kontakt. */
+const empfaengerName = (kontakt: ContactDto) => kontakt.anzeigename?.trim() || kontakt.name;
 
 export interface EmailRecipientInputProps {
     value: string;
@@ -290,7 +295,7 @@ export function EmailRecipientInput({
                 handleSelect(linkedEmails[highlightIdx]);
             } else {
                 const item = displayItems[highlightIdx - linkedEmails.length];
-                if (item.type === 'contact') handleSelect(item.data.email, item.data.name);
+                if (item.type === 'contact') handleSelect(item.data.email, empfaengerName(item.data));
                 else handleSelect(item.email);
             }
         }
@@ -498,7 +503,7 @@ export function EmailRecipientInput({
                                             <li
                                                 key={c.id + '_' + c.email}
                                                 onMouseDown={(e) => e.preventDefault()}
-                                                onClick={() => handleSelect(c.email, c.name)}
+                                                onClick={() => handleSelect(c.email, empfaengerName(c))}
                                                 onMouseEnter={() => setHighlightIdx(globalIdx)}
                                                 className={cn(
                                                     "px-3 py-2.5 cursor-pointer transition-colors",

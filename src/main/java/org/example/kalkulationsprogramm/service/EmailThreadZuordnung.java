@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.service;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.example.kalkulationsprogramm.domain.Email;
@@ -11,7 +12,6 @@ import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.repository.EmailAbsenderRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
-import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.util.EmailThreadTeilnehmer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
@@ -54,7 +54,7 @@ public class EmailThreadZuordnung {
     private static final String BRACKET_PREFIX_REGEX = "\\[[^\\]]+\\]\\s*";
 
     private final EmailRepository emailRepository;
-    private final LieferantenRepository lieferantenRepository;
+    private final LieferantEmailResolver lieferantEmailResolver;
     private final SystemSettingsService systemSettingsService;
     private final EmailAbsenderRepository emailAbsenderRepository;
 
@@ -66,11 +66,11 @@ public class EmailThreadZuordnung {
      */
     private final int subjectFallbackLookback;
 
-    public EmailThreadZuordnung(EmailRepository emailRepository, LieferantenRepository lieferantenRepository,
+    public EmailThreadZuordnung(EmailRepository emailRepository, LieferantEmailResolver lieferantEmailResolver,
             SystemSettingsService systemSettingsService, EmailAbsenderRepository emailAbsenderRepository,
             @Value("${email.threading.subject-fallback-lookback:500}") int subjectFallbackLookback) {
         this.emailRepository = emailRepository;
-        this.lieferantenRepository = lieferantenRepository;
+        this.lieferantEmailResolver = lieferantEmailResolver;
         this.systemSettingsService = systemSettingsService;
         this.emailAbsenderRepository = emailAbsenderRepository;
         this.subjectFallbackLookback = subjectFallbackLookback;
@@ -120,23 +120,18 @@ public class EmailThreadZuordnung {
         // angeschrieben haben, wäre sein Anhang sonst eine Eingangsrechnung dieses Lieferanten.
     }
 
-    /** Ordnet die Mail dem Lieferanten ihrer Absender-Domain zu; {@code true}, wenn es einen gibt. */
+    /**
+     * Ordnet die Mail dem Lieferanten hinter ihrer Absender-Adresse zu (genaue Adresse oder Firmen-Domain
+     * von Lieferant und Ansprechpartnern, {@link LieferantEmailResolver}); {@code true}, wenn es einen gibt.
+     */
     private boolean ordneLieferantNachDomainZu(Email email) {
-        String senderDomain = email.getSenderDomain();
-        if (senderDomain == null && email.getFromAddress() != null && email.getFromAddress().contains("@")) {
-            senderDomain = email.getFromAddress()
-                    .substring(email.getFromAddress().lastIndexOf('@') + 1).toLowerCase();
-        }
-        if (senderDomain == null) {
+        Optional<Lieferanten> lieferant = lieferantEmailResolver.findeLieferant(email.getFromAddress());
+        if (lieferant.isEmpty()) {
             return false;
         }
-        List<Lieferanten> lieferantMatches = lieferantenRepository.findByEmailDomain(senderDomain);
-        if (lieferantMatches.isEmpty()) {
-            return false;
-        }
-        email.assignToLieferant(lieferantMatches.getFirst());
-        log.info("[EmailImport] Lieferant-Domain {} hat Vorrang vor Parent-Zuordnung (Projekt/Anfrage) für Mail UID {}",
-                senderDomain, email.getImapUid());
+        email.assignToLieferant(lieferant.get());
+        log.info("[EmailImport] Lieferanten-Absender hat Vorrang vor Parent-Zuordnung (Projekt/Anfrage) für Mail UID {}",
+                email.getImapUid());
         return true;
     }
 

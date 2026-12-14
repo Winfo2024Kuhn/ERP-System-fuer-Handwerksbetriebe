@@ -6,7 +6,13 @@
 
 export type EmailModus = 'praefix' | 'frei';
 
-export type PraefixErgebnis = { modus: 'praefix'; praefix: string } | { modus: 'frei'; email: string };
+export type PraefixErgebnis = { modus: 'praefix'; praefix: string; domain: string } | { modus: 'frei'; email: string };
+
+/** Startzustand des Felds: Modus und gewählte Endung (leer, wenn es keine gibt). */
+export interface EmailWahl {
+    modus: EmailModus;
+    domain: string;
+}
 
 /** `max` + `musterstahl.example` → `max@musterstahl.example`; leer, solange vor dem @ nichts steht. */
 export function adresseAus(praefix: string, domain: string): string {
@@ -22,18 +28,30 @@ export function praefixAus(email: string, domain: string): string | null {
     return adresse.slice(at + 1).toLowerCase() === domain.toLowerCase() ? adresse.slice(0, at) : null;
 }
 
+/** Die Endung aus `domains`, auf die die Adresse genau endet (Schreibweise egal), sonst `null`. */
+export function bekannteDomain(email: string, domains: readonly string[]): string | null {
+    const adresse = email.trim();
+    const at = adresse.lastIndexOf('@');
+    if (at <= 0) return null;
+    const endung = adresse.slice(at + 1).toLowerCase();
+    return domains.find(domain => domain.toLowerCase() === endung) ?? null;
+}
+
 /**
  * Wertet eine Eingabe im Feld vor dem @ aus. Leerzeichen fallen weg. Ein getipptes @
- * (allein oder mit der eigenen Domain) wird abgeschnitten, die Endung steht ja schon da.
- * Wird eine ganze Adresse mit fremder Domain eingefügt, wechselt das Feld zur freien
- * Eingabe und behält die Adresse.
+ * (allein oder mit der gewählten Endung) wird abgeschnitten, die Endung steht ja schon da.
+ * Eine eingefügte Adresse mit einer anderen bekannten Endung wählt diese Endung aus;
+ * mit unbekannter Endung wechselt das Feld zur freien Eingabe und behält die Adresse.
  */
-export function praefixEingabe(eingabe: string, domain: string): PraefixErgebnis {
+export function praefixEingabe(eingabe: string, domain: string, domains: readonly string[]): PraefixErgebnis {
     const ohneLeer = eingabe.replace(/\s+/g, '');
     const at = ohneLeer.indexOf('@');
-    if (at < 0) return { modus: 'praefix', praefix: ohneLeer };
+    if (at < 0) return { modus: 'praefix', praefix: ohneLeer, domain };
+    const praefix = ohneLeer.slice(0, at);
     const rest = ohneLeer.slice(at + 1);
-    if (!rest || rest.toLowerCase() === domain.toLowerCase()) return { modus: 'praefix', praefix: ohneLeer.slice(0, at) };
+    if (!rest || rest.toLowerCase() === domain.toLowerCase()) return { modus: 'praefix', praefix, domain };
+    const andere = bekannteDomain(ohneLeer, domains);
+    if (andere) return { modus: 'praefix', praefix, domain: andere };
     return { modus: 'frei', email: ohneLeer };
 }
 
@@ -44,8 +62,15 @@ export function praefixFuerDomain(email: string): string {
     return at < 0 ? adresse : adresse.slice(0, at);
 }
 
-/** Mit Endung beginnen, wenn es eine gibt und die gespeicherte Adresse leer ist oder dazu passt. */
-export function startModus(email: string, domain: string): EmailModus {
-    if (!domain) return 'frei';
-    return !email.trim() || praefixAus(email, domain) !== null ? 'praefix' : 'frei';
+/**
+ * Startzustand beim Öffnen: Ohne bekannte Endungen gibt es nur das freie Feld. Eine leere
+ * Adresse beginnt mit der Haupt-Endung (erste der Liste), eine gespeicherte mit ihrer
+ * Endung, wenn sie bekannt ist; sonst freies Feld mit der Haupt-Endung für den Rückweg.
+ */
+export function startWahl(email: string, domains: readonly string[]): EmailWahl {
+    const haupt = domains[0] ?? '';
+    if (!haupt) return { modus: 'frei', domain: '' };
+    if (!email.trim()) return { modus: 'praefix', domain: haupt };
+    const passend = bekannteDomain(email, domains);
+    return passend ? { modus: 'praefix', domain: passend } : { modus: 'frei', domain: haupt };
 }

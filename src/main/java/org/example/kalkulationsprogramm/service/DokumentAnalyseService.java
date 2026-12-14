@@ -32,7 +32,6 @@ import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
-import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.service.LieferantDokumentPositionLeser.KiAntwort;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungSkonto;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungZahlungsbedingungen;
@@ -71,7 +70,6 @@ import lombok.extern.slf4j.Slf4j;
 public class DokumentAnalyseService {
 
     private final ObjectMapper objectMapper;
-    private final LieferantenRepository lieferantenRepository;
     private final LieferantDokumentRepository dokumentRepository;
     private final ZugferdExtractorService zugferdExtractorService;
     private final LieferantGeschaeftsdokumentRepository lieferantGeschaeftsdokumentRepository;
@@ -2103,30 +2101,6 @@ public class DokumentAnalyseService {
     /** Kennung eines Dokuments fürs Log, nie der Dateiname: der trägt Namen aus den Rechnungen (DSGVO). */
     private static Object dokumentFuerLog(LieferantDokument dokument) {
         return dokument != null && dokument.getId() != null ? dokument.getId() : "ohne ID";
-    }
-
-    /**
-     * Prüft ob eine E-Mail-Domain zu einem bekannten Lieferanten gehört.
-     * Extrahiert die Domain aus der E-Mail-Adresse und sucht passende Lieferanten.
-     */
-    public Optional<Lieferanten> findeLieferantByEmailDomain(String emailAddress) {
-        if (emailAddress == null || !emailAddress.contains("@")) {
-            return Optional.empty();
-        }
-
-        String domain = emailAddress.substring(emailAddress.lastIndexOf("@") + 1).toLowerCase();
-        List<Lieferanten> lieferanten = lieferantenRepository.findByEmailDomain(domain);
-
-        if (lieferanten.isEmpty()) {
-            log.debug("Kein Lieferant gefunden für Domain: {}", domain);
-            return Optional.empty();
-        }
-
-        if (lieferanten.size() > 1) {
-            log.warn("Mehrere Lieferanten gefunden für Domain {}: {}", domain, lieferanten.size());
-        }
-
-        return Optional.of(lieferanten.getFirst());
     }
 
     /**

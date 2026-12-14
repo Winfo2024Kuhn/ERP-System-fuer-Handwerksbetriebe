@@ -71,7 +71,7 @@ class EmailImportInhaltUndThreadTest {
     @Mock private EmailAttachmentProcessingService emailAttachmentProcessingService;
     @Mock private org.example.kalkulationsprogramm.service.einordnung.EinordnungService einordnungService;
     @Mock private SteuerberaterEmailProcessingService steuerberaterEmailProcessingService;
-    @Mock private LieferantenRepository lieferantenRepository;
+    @Mock private LieferantEmailResolver lieferantEmailResolver;
     @Mock private SystemSettingsService systemSettingsService;
     @Mock private OutOfOfficeResponder outOfOfficeResponder;
     @Mock private BounceErkennungService bounceErkennungService;
@@ -93,10 +93,10 @@ class EmailImportInhaltUndThreadTest {
                 systemSettingsService, outOfOfficeResponder,
                 bounceErkennungService, seenSenderDomainRepository, postfachZugangService, postfachService,
                 emailAbsenderRepository,
-                new EmailThreadZuordnung(emailRepository, lieferantenRepository, systemSettingsService,
+                new EmailThreadZuordnung(emailRepository, lieferantEmailResolver, systemSettingsService,
                         emailAbsenderRepository, 500),
                 new EmailAnhangSpeicher(attachmentRepository, anhangOrdner.toString()),
-                new EmailAusNachricht(lieferantenRepository, java.time.Clock.systemDefaultZone()),
+                new EmailAusNachricht(lieferantEmailResolver, java.time.Clock.systemDefaultZone()),
                 new EmailPostfachErgaenzung(emailRepository, emailAbsenderRepository, outOfOfficeResponder));
         when(ordner.getFullName()).thenReturn("INBOX");
         when(ordner.getUID(any())).thenReturn(7L);
@@ -107,7 +107,6 @@ class EmailImportInhaltUndThreadTest {
             }
             return e;
         });
-        when(lieferantenRepository.findByEmailDomain(any())).thenReturn(List.of());
         when(steuerberaterEmailProcessingService.processSteuerberaterEmail(any())).thenReturn(false);
     }
 
@@ -231,7 +230,7 @@ class EmailImportInhaltUndThreadTest {
             lieferant.setId(21L);
             lieferant.setLieferantenname("Mustermann Metall GmbH");
             when(emailRepository.findByMessageIdIn(List.of("<p@example.org>"))).thenReturn(List.of(projektMail));
-            when(lieferantenRepository.findByEmailDomain("lieferant.example")).thenReturn(List.of(lieferant));
+            when(lieferantEmailResolver.findeLieferant("max.mustermann@lieferant.example")).thenReturn(java.util.Optional.of(lieferant));
 
             Message msg = nachricht("<rechnung@example.org>", "AW: Bestellung", "Rechnung anbei",
                     "<p@example.org>", null);
@@ -258,7 +257,7 @@ class EmailImportInhaltUndThreadTest {
             Email email = gespeicherteMail();
             assertThat(email.getParentEmail()).isSameAs(lieferantenMail);
             assertThat(email.getLieferant()).isSameAs(lieferant);
-            verify(lieferantenRepository, never()).findByEmailDomain(any());
+            verify(lieferantEmailResolver, never()).findeLieferant(any());
         }
 
         @Test
@@ -384,7 +383,7 @@ class EmailImportInhaltUndThreadTest {
         @Test
         @DisplayName("Abmelde-Kopfzeile von einer Lieferanten-Domain: kein Newsletter")
         void lieferantenMailMitAbmeldungKeinNewsletter() throws Exception {
-            when(lieferantenRepository.existsByEmailDomain("kunde.example")).thenReturn(true);
+            when(lieferantEmailResolver.istLieferantenAdresse("max.mustermann@kunde.example")).thenReturn(true);
             Message msg = mitKopfzeilen(java.util.Map.of("List-Unsubscribe", List.of("<mailto:ab@kunde.example>")));
             service.importMessage(msg, ordner, EmailDirection.IN);
             Email mail = gespeicherteMail();
@@ -398,6 +397,99 @@ class EmailImportInhaltUndThreadTest {
             assertThat(service.importMessage(mitKopfzeilen(java.util.Map.of()), ordner, EmailDirection.IN)).isTrue();
             verify(einordnungService, times(1)).ordneAutomatischEin(any(), any());
             assertThat(gespeicherteMail().getFromAddress()).isEqualTo("max.mustermann@kunde.example");
+        }
+    }
+
+    @Nested
+    class LieferantUeberAnsprechpartner {
+
+        private Lieferanten musterstahl;
+
+        /** Import mit echtem Resolver: Musterstahl kennt „musterstahl-handel.example“ nur über Max. */
+        private EmailImportService echterImport() {
+            LieferantenRepository lieferanten = mock(LieferantenRepository.class);
+            org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerRepository personen =
+                    mock(org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerRepository.class);
+            musterstahl = new Lieferanten();
+            musterstahl.setId(30L);
+            musterstahl.setLieferantenname("Musterstahl GmbH");
+            musterstahl.setKundenEmails(new java.util.ArrayList<>(List.of("info@musterstahl.example")));
+            when(lieferanten.findAllWithEmails()).thenReturn(List.of(musterstahl));
+            when(lieferanten.findById(30L)).thenReturn(java.util.Optional.of(musterstahl));
+            when(personen.findeAlleAdressen())
+                .thenReturn(java.util.List.of(new org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerAdresse(
+                        30L, "max@musterstahl-handel.example", "Innendienst")));
+            LieferantEmailResolver resolver = new LieferantEmailResolver(lieferanten, personen,
+                org.mockito.Mockito.mock(EigeneMailDomains.class));
+            resolver.refresh();
+            EmailAutoAssignmentService zuordnung = new EmailAutoAssignmentService(emailRepository, resolver,
+                    mock(org.example.kalkulationsprogramm.repository.ProjektRepository.class),
+                    mock(org.example.kalkulationsprogramm.repository.AnfrageRepository.class),
+                    mock(EmailKiClassificationService.class));
+            return new EmailImportService(emailRepository, zuordnung,
+                    emailAttachmentProcessingService, einordnungService, steuerberaterEmailProcessingService,
+                    systemSettingsService, outOfOfficeResponder,
+                    bounceErkennungService, seenSenderDomainRepository, postfachZugangService, postfachService,
+                    emailAbsenderRepository,
+                    new EmailThreadZuordnung(emailRepository, resolver, systemSettingsService,
+                            emailAbsenderRepository, 500),
+                    new EmailAnhangSpeicher(attachmentRepository, anhangOrdner.toString()),
+                    new EmailAusNachricht(resolver, java.time.Clock.systemDefaultZone()),
+                    new EmailPostfachErgaenzung(emailRepository, emailAbsenderRepository, outOfOfficeResponder));
+        }
+
+        private Message vonMax(String inReplyTo) throws Exception {
+            MimeMessage entwurf = new MimeMessage(session) {
+                @Override
+                protected void updateMessageID() throws jakarta.mail.MessagingException {
+                    setHeader("Message-ID", "<rechnung-handel@example.org>");
+                }
+            };
+            entwurf.setFrom(new InternetAddress("Max Mustermann <rechnung@musterstahl-handel.example>"));
+            entwurf.setRecipients(Message.RecipientType.TO, "info@musterbetrieb.example");
+            entwurf.setSubject("Rechnung 4711", "UTF-8");
+            entwurf.setSentDate(new Date(1_790_000_000_000L));
+            entwurf.setText("Rechnung anbei", "UTF-8");
+            if (inReplyTo != null) {
+                entwurf.setHeader("In-Reply-To", inReplyTo);
+            }
+            entwurf.saveChanges();
+            return entwurf;
+        }
+
+        @Test
+        @DisplayName("Mail von einer Domain, die nur ein Ansprechpartner kennt: Lieferant zugeordnet, Anhänge eingelesen")
+        void importOrdnetZuUndLiestDokumenteEin() throws Exception {
+            EmailImportService echt = echterImport();
+
+            echt.importMessage(vonMax(null), ordner, EmailDirection.IN);
+
+            ArgumentCaptor<Email> verarbeitet = ArgumentCaptor.forClass(Email.class);
+            verify(emailAttachmentProcessingService).processLieferantAttachments(verarbeitet.capture());
+            assertThat(verarbeitet.getValue().getZuordnungTyp()).isEqualTo(EmailZuordnungTyp.LIEFERANT);
+            assertThat(verarbeitet.getValue().getLieferant()).isSameAs(musterstahl);
+        }
+
+        @Test
+        @DisplayName("Antwort im Projekt-Verlauf von dieser Domain: Lieferant hat Vorrang, Anhänge eingelesen")
+        void antwortImProjektVerlaufGehtAnDenLieferanten() throws Exception {
+            EmailImportService echt = echterImport();
+            Email projektMail = new Email();
+            projektMail.setId(3L);
+            projektMail.setMessageId("<p@example.org>");
+            projektMail.setZuordnungTyp(EmailZuordnungTyp.KEINE);
+            projektMail.setReplies(new ArrayList<>());
+            Projekt projekt = new Projekt();
+            projekt.setId(12L);
+            projektMail.assignToProjekt(projekt);
+            when(emailRepository.findByMessageIdIn(List.of("<p@example.org>"))).thenReturn(List.of(projektMail));
+
+            echt.importMessage(vonMax("<p@example.org>"), ordner, EmailDirection.IN);
+
+            ArgumentCaptor<Email> verarbeitet = ArgumentCaptor.forClass(Email.class);
+            verify(emailAttachmentProcessingService).processLieferantAttachments(verarbeitet.capture());
+            assertThat(verarbeitet.getValue().getLieferant()).isSameAs(musterstahl);
+            assertThat(verarbeitet.getValue().getProjekt()).isNull();
         }
     }
 

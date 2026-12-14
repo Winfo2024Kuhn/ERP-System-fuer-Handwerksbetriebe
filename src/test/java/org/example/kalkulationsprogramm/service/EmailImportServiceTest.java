@@ -36,7 +36,7 @@ class EmailImportServiceTest {
     @Mock private EmailAttachmentProcessingService emailAttachmentProcessingService;
     @Mock private EinordnungService einordnungService;
     @Mock private SteuerberaterEmailProcessingService steuerberaterEmailProcessingService;
-    @Mock private LieferantenRepository lieferantenRepository;
+    @Mock private LieferantEmailResolver lieferantEmailResolver;
     @Mock private BounceErkennungService bounceErkennungService;
     @Mock private SystemSettingsService systemSettingsService;
     @Mock private SeenSenderDomainRepository seenSenderDomainRepository;
@@ -57,10 +57,10 @@ class EmailImportServiceTest {
                 systemSettingsService, outOfOfficeResponder,
                 bounceErkennungService, seenSenderDomainRepository, postfachZugangService, postfachService,
                 emailAbsenderRepository,
-                new EmailThreadZuordnung(emailRepository, lieferantenRepository, systemSettingsService,
+                new EmailThreadZuordnung(emailRepository, lieferantEmailResolver, systemSettingsService,
                         emailAbsenderRepository, 500),
                 new EmailAnhangSpeicher(attachmentRepository, anhangOrdner.toString()),
-                new EmailAusNachricht(lieferantenRepository, java.time.Clock.systemDefaultZone()),
+                new EmailAusNachricht(lieferantEmailResolver, java.time.Clock.systemDefaultZone()),
                 new EmailPostfachErgaenzung(emailRepository, emailAbsenderRepository, outOfOfficeResponder));
     }
 
@@ -151,21 +151,17 @@ class EmailImportServiceTest {
             Email child = erstelleEmail(2L, "<reply@bluesolution.software>", "rechnungen@bluesolution.software");
             child.setParentEmail(parent);
 
-            when(lieferantenRepository.findByEmailDomain("bluesolution.software"))
-                    .thenReturn(List.of(lieferant));
+            when(lieferantEmailResolver.findeLieferant(child.getFromAddress())).thenReturn(java.util.Optional.of(lieferant));
 
             // Act: Simuliere die Zuordnungslogik wie in importMessage()
             // (Wir können importMessage nicht direkt aufrufen da es IMAP Message braucht,
             // daher prüfen wir die findByEmailDomain-Logik)
             boolean assignedToLieferant = false;
             if (parent.getProjekt() != null || parent.getAnfrage() != null) {
-                String senderDomain = child.getSenderDomain();
-                if (senderDomain != null) {
-                    List<Lieferanten> matches = lieferantenRepository.findByEmailDomain(senderDomain);
-                    if (!matches.isEmpty()) {
-                        child.assignToLieferant(matches.getFirst());
-                        assignedToLieferant = true;
-                    }
+                java.util.Optional<Lieferanten> treffer = lieferantEmailResolver.findeLieferant(child.getFromAddress());
+                if (treffer.isPresent()) {
+                    child.assignToLieferant(treffer.get());
+                    assignedToLieferant = true;
                 }
             }
 
@@ -187,19 +183,13 @@ class EmailImportServiceTest {
             // Kind-Email von unbekannter Domain (kein Lieferant)
             Email child = erstelleEmail(2L, "<reply@kunde.de>", "kontakt@kunde.de");
 
-            when(lieferantenRepository.findByEmailDomain("kunde.de"))
-                    .thenReturn(Collections.emptyList());
-
             // Act
             boolean assignedToLieferant = false;
             if (parent.getProjekt() != null || parent.getAnfrage() != null) {
-                String senderDomain = child.getSenderDomain();
-                if (senderDomain != null) {
-                    List<Lieferanten> matches = lieferantenRepository.findByEmailDomain(senderDomain);
-                    if (!matches.isEmpty()) {
-                        child.assignToLieferant(matches.getFirst());
-                        assignedToLieferant = true;
-                    }
+                java.util.Optional<Lieferanten> treffer = lieferantEmailResolver.findeLieferant(child.getFromAddress());
+                if (treffer.isPresent()) {
+                    child.assignToLieferant(treffer.get());
+                    assignedToLieferant = true;
                 }
             }
             if (!assignedToLieferant) {
@@ -227,19 +217,15 @@ class EmailImportServiceTest {
             // Email von der zweiten Domain (bluesolution.de statt bluesolution.software)
             Email child = erstelleEmail(3L, "<info@bluesolution.de>", "info@bluesolution.de");
 
-            when(lieferantenRepository.findByEmailDomain("bluesolution.de"))
-                    .thenReturn(List.of(lieferant));
+            when(lieferantEmailResolver.findeLieferant(child.getFromAddress())).thenReturn(java.util.Optional.of(lieferant));
 
             // Act
             boolean assignedToLieferant = false;
             if (parent.getProjekt() != null) {
-                String senderDomain = child.getSenderDomain();
-                if (senderDomain != null) {
-                    List<Lieferanten> matches = lieferantenRepository.findByEmailDomain(senderDomain);
-                    if (!matches.isEmpty()) {
-                        child.assignToLieferant(matches.getFirst());
-                        assignedToLieferant = true;
-                    }
+                java.util.Optional<Lieferanten> treffer = lieferantEmailResolver.findeLieferant(child.getFromAddress());
+                if (treffer.isPresent()) {
+                    child.assignToLieferant(treffer.get());
+                    assignedToLieferant = true;
                 }
             }
 
@@ -399,8 +385,6 @@ class EmailImportServiceTest {
                 e.setId(3202L);
                 return e;
             });
-            lenient().when(lieferantenRepository.findByEmailDomain(any())).thenReturn(Collections.emptyList());
-            lenient().when(lieferantenRepository.existsByEmailDomain(any())).thenReturn(false);
             lenient().when(steuerberaterEmailProcessingService.processSteuerberaterEmail(any())).thenReturn(false);
         }
 
@@ -624,9 +608,6 @@ class EmailImportServiceTest {
                 e.setId(5150L);
                 return e;
             });
-            lenient().when(lieferantenRepository.findByEmailDomain(any()))
-                    .thenReturn(Collections.emptyList());
-            lenient().when(lieferantenRepository.existsByEmailDomain(any())).thenReturn(false);
             lenient().when(steuerberaterEmailProcessingService.processSteuerberaterEmail(any()))
                     .thenReturn(false);
         }
@@ -689,9 +670,6 @@ class EmailImportServiceTest {
                 e.setId(99L);
                 return e;
             });
-            lenient().when(lieferantenRepository.findByEmailDomain(any()))
-                    .thenReturn(Collections.emptyList());
-            lenient().when(lieferantenRepository.existsByEmailDomain(any())).thenReturn(false);
             lenient().when(steuerberaterEmailProcessingService.processSteuerberaterEmail(any()))
                     .thenReturn(false);
             lenient().when(mockMessage.getContent()).thenReturn("body");
@@ -711,8 +689,6 @@ class EmailImportServiceTest {
                 e.setId(101L);
                 return e;
             });
-            lenient().when(lieferantenRepository.findByEmailDomain(any())).thenReturn(Collections.emptyList());
-            lenient().when(lieferantenRepository.existsByEmailDomain(any())).thenReturn(false);
             lenient().when(steuerberaterEmailProcessingService.processSteuerberaterEmail(any())).thenReturn(false);
             lenient().when(mockMessage.getContent()).thenReturn("body");
             lenient().when(mockMessage.getContentType()).thenReturn("text/plain");

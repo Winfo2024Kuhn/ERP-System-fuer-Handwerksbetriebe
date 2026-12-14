@@ -3,7 +3,6 @@ package org.example.kalkulationsprogramm.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.Email;
-import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -20,7 +19,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class InquiryDetectionService {
 
-    private final LieferantenRepository lieferantenRepository;
+    private final LieferantEmailResolver lieferantEmailResolver;
 
     // ═══════════════════════════════════════════════════════════════
     // KONFIGURATION
@@ -181,37 +180,11 @@ public class InquiryDetectionService {
     // ═══════════════════════════════════════════════════════════════
 
     /**
-     * Prüft ob Absender-Adresse zu einem bekannten Lieferanten gehört.
-     * Prüft sowohl exakte Email als auch Domain-Übereinstimmung.
+     * Gehört der Absender zu einem Lieferanten – genaue Adresse oder Firmen-Domain von Lieferant oder
+     * Ansprechpartner, Freemail nur genau? Einzige Quelle: {@link LieferantEmailResolver}.
      */
     private boolean isFromLieferant(String fromAddress) {
-        if (fromAddress == null || fromAddress.isBlank()) {
-            return false;
-        }
-        
-        // Extrahiere reine Email-Adresse falls Format "Name <email@domain.com>"
-        String email = fromAddress;
-        if (fromAddress.contains("<") && fromAddress.contains(">")) {
-            int start = fromAddress.indexOf('<') + 1;
-            int end = fromAddress.indexOf('>');
-            if (start < end) {
-                email = fromAddress.substring(start, end);
-            }
-        }
-        email = email.toLowerCase().trim();
-        
-        // 1. Exakte Email-Übereinstimmung
-        if (lieferantenRepository.findByEmail(email).isPresent()) {
-            return true;
-        }
-        
-        // 2. Domain-basierte Prüfung
-        if (email.contains("@")) {
-            String domain = email.substring(email.lastIndexOf("@") + 1);
-            return lieferantenRepository.existsByEmailDomain(domain);
-        }
-        
-        return false;
+        return lieferantEmailResolver.istLieferantenAdresse(fromAddress);
     }
 
     /**

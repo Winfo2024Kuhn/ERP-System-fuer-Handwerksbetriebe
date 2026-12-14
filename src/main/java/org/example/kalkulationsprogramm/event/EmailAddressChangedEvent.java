@@ -18,11 +18,12 @@ import lombok.Getter;
 public class EmailAddressChangedEvent {
 
     /**
-     * KUNDE, LIEFERANT, STEUERBERATER und ANSPRECHPARTNER (eines Lieferanten) sind Kontakte: Ihre
-     * neuen Adressen holen automatischen Spam zurück in den Posteingang ({@code KontaktSchutz}).
+     * KUNDE, LIEFERANT und STEUERBERATER sind Kontakte: Ihre neuen Adressen holen automatischen Spam
+     * zurück in den Posteingang ({@code KontaktSchutz}). Adressen von Ansprechpartnern eines Lieferanten
+     * werden als LIEFERANT (mit dessen ID) gemeldet – mit demselben Backfill wie Lieferanten-Adressen.
      */
     public enum EntityType {
-        KUNDE, LIEFERANT, ANFRAGE, PROJEKT, ANGEBOT, STEUERBERATER, ANSPRECHPARTNER
+        KUNDE, LIEFERANT, ANFRAGE, PROJEKT, ANGEBOT, STEUERBERATER
     }
 
     /**

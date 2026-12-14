@@ -45,7 +45,7 @@ export function LieferantReiterInhalt({ lieferant, aktiv, notizen, onNotizenChan
                     <LieferantAnsprechpartnerTab
                         lieferantId={id}
                         onAnzahl={onAnsprechpartnerAnzahl}
-                        emailDomain={domainDerHauptEmail(lieferant.kundenEmails)}
+                        hauptDomain={domainDerHauptEmail(lieferant.kundenEmails)}
                     />
                 </Bereich>
             )}

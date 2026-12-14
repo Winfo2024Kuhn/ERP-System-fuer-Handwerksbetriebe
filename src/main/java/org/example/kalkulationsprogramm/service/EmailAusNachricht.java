@@ -7,7 +7,6 @@ import java.util.Date;
 import org.example.email.EmailService;
 import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
-import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.service.einordnung.AbsenderAnzeigename;
 import org.example.kalkulationsprogramm.service.einordnung.AnbieterSpamKopfzeilen;
 import org.example.kalkulationsprogramm.service.einordnung.SpamPruefer;
@@ -36,7 +35,7 @@ public class EmailAusNachricht {
 
     private static final int AUTH_RESULTS_MAX = 2000;
 
-    private final LieferantenRepository lieferantenRepository;
+    private final LieferantEmailResolver lieferantEmailResolver;
     private final Clock clock;
 
     /**
@@ -165,12 +164,7 @@ public class EmailAusNachricht {
         if (listUnsubscribe == null || listUnsubscribe.length == 0) {
             return false;
         }
-        boolean isLieferantDomain = false;
-        if (email.getFromAddress() != null && email.getFromAddress().contains("@")) {
-            String domain = email.getFromAddress()
-                    .substring(email.getFromAddress().lastIndexOf('@') + 1).toLowerCase();
-            isLieferantDomain = lieferantenRepository.existsByEmailDomain(domain);
-        }
+        boolean isLieferantDomain = lieferantEmailResolver.istLieferantenAdresse(email.getFromAddress());
         if (isLieferantDomain) {
             log.info("[EmailImport] List-Unsubscribe Header ignoriert für Lieferanten-Mail UID {}",
                     email.getImapUid());

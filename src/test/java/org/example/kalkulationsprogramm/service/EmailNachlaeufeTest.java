@@ -16,7 +16,6 @@ import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.repository.EmailAbsenderRepository;
 import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
-import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -35,7 +34,7 @@ class EmailNachlaeufeTest {
     @Mock private EmailRepository emailRepository;
     @Mock private EmailAttachmentRepository attachmentRepository;
     @Mock private SteuerberaterEmailProcessingService steuerberaterEmailProcessingService;
-    @Mock private LieferantenRepository lieferantenRepository;
+    @Mock private LieferantEmailResolver lieferantEmailResolver;
     @Mock private SystemSettingsService systemSettingsService;
     @Mock private EmailAbsenderRepository emailAbsenderRepository;
 
@@ -44,7 +43,7 @@ class EmailNachlaeufeTest {
     @BeforeEach
     void aufbauen() {
         nachlaeufe = new EmailNachlaeufe(emailRepository, attachmentRepository, steuerberaterEmailProcessingService,
-                new EmailThreadZuordnung(emailRepository, lieferantenRepository, systemSettingsService,
+                new EmailThreadZuordnung(emailRepository, lieferantEmailResolver, systemSettingsService,
                         emailAbsenderRepository, 500));
     }
 

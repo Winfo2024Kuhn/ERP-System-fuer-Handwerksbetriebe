@@ -24,6 +24,9 @@ import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.service.EmailAttachmentProcessingService;
 import org.example.kalkulationsprogramm.service.EmailAutoAssignmentService;
+import org.example.kalkulationsprogramm.service.LieferantEmailResolver;
+import org.example.kalkulationsprogramm.service.LieferantEmailResolver.Reichweite;
+import org.mockito.InOrder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -41,12 +44,13 @@ class EmailBackfillEventListenerLueckenTest {
     @Mock EmailRepository emailRepository;
     @Mock EmailAttachmentProcessingService attachmentService;
     @Mock EmailAutoAssignmentService autoAssignment;
+    @Mock LieferantEmailResolver resolver;
     EmailBackfillEventListener listener;
 
     @BeforeEach
     void setUp() {
         listener = new EmailBackfillEventListener(kundeRepository, lieferantenRepository, anfrageRepository,
-                projektRepository, emailRepository, attachmentService, autoAssignment);
+                projektRepository, emailRepository, attachmentService, autoAssignment, resolver);
     }
 
     private static Email mail(long id) {
@@ -236,6 +240,8 @@ class EmailBackfillEventListenerLueckenTest {
         when(emailRepository.findInquiriesByDomain("muster-gmbh.example.com")).thenReturn(List.of(inquiry));
         when(emailRepository.findByLieferantIdWithAttachments(1L)).thenReturn(List.of());
         when(attachmentService.processLieferantAttachments(e)).thenReturn(2);
+        when(resolver.reichweite("Info@Muster-GmbH.example.com", 1L)).thenReturn(Reichweite.DOMAIN);
+        when(resolver.reichweite("keine-adresse", 1L)).thenReturn(Reichweite.KEINE);
 
         listener.handleEmailAddressChanged(event(EntityType.LIEFERANT,
                 List.of("Info@Muster-GmbH.example.com", "keine-adresse")));
@@ -265,6 +271,7 @@ class EmailBackfillEventListenerLueckenTest {
         when(emailRepository.findUnassignedEingangVonAdresse("max.mustermann@gmail.com")).thenReturn(List.of(eigene));
         when(emailRepository.findInquiriesVonAdresse("max.mustermann@gmail.com")).thenReturn(List.of(anfrage));
         when(emailRepository.findByLieferantIdWithAttachments(1L)).thenReturn(List.of());
+        when(resolver.reichweite("max.mustermann@gmail.com", 1L)).thenReturn(Reichweite.ADRESSE);
 
         listener.handleEmailAddressChanged(event(EntityType.LIEFERANT, List.of("max.mustermann@gmail.com")));
 
@@ -289,6 +296,7 @@ class EmailBackfillEventListenerLueckenTest {
         when(emailRepository.findByLieferantIdWithAttachments(1L)).thenReturn(List.of());
         when(attachmentService.processLieferantAttachments(e1)).thenThrow(new RuntimeException("KI nicht erreichbar"));
         when(attachmentService.processLieferantAttachments(e2)).thenReturn(1);
+        when(resolver.reichweite("a@example.com", 1L)).thenReturn(Reichweite.DOMAIN);
 
         assertDoesNotThrow(() -> listener.handleEmailAddressChanged(event(EntityType.LIEFERANT, List.of("a@example.com"))));
 
@@ -305,6 +313,7 @@ class EmailBackfillEventListenerLueckenTest {
         when(lieferantenRepository.findById(1L)).thenReturn(Optional.of(l));
         when(emailRepository.findUnassignedByDomain(anyString())).thenReturn(List.of());
         when(emailRepository.findInquiriesByDomain(anyString())).thenReturn(List.of());
+        when(resolver.reichweite("a@example.com", 1L)).thenReturn(Reichweite.DOMAIN);
 
         Email ohneAnhang = mail(1L);
         Email mitPdf = mail(2L);
@@ -330,6 +339,48 @@ class EmailBackfillEventListenerLueckenTest {
         verify(attachmentService, never()).processLieferantAttachments(nurBild);
         verify(attachmentService, never()).processLieferantAttachments(ohneName);
         verify(attachmentService, never()).processLieferantAttachments(ohneAnhang);
+    }
+
+    @Test
+    @DisplayName("Lieferant: erst die Mail-Zuordnung neu laden, dann prüfen – mehrdeutige Domain ordnet nichts zu")
+    void lieferantMehrdeutigOrdnetNichtsZu() {
+        Lieferanten l = new Lieferanten();
+        l.setId(1L);
+        when(lieferantenRepository.findById(1L)).thenReturn(Optional.of(l));
+        when(resolver.reichweite("max@musterstahl-handel.example", 1L)).thenReturn(Reichweite.KEINE);
+        when(emailRepository.findByLieferantIdWithAttachments(1L)).thenReturn(List.of());
+
+        listener.handleEmailAddressChanged(event(EntityType.LIEFERANT, List.of("max@musterstahl-handel.example")));
+
+        InOrder reihenfolge = inOrder(resolver);
+        reihenfolge.verify(resolver).refresh();
+        reihenfolge.verify(resolver).reichweite("max@musterstahl-handel.example", 1L);
+        verify(emailRepository, never()).findUnassignedByDomain(anyString());
+        verify(emailRepository, never()).findUnassignedEingangVonAdresse(anyString());
+        verify(emailRepository, never()).findInquiriesByDomain(anyString());
+        verify(emailRepository, never()).findInquiriesVonAdresse(anyString());
+        verify(emailRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(attachmentService);
+    }
+
+    @Test
+    @DisplayName("Lieferant: Domain gehört mehreren, die genaue Adresse nur diesem – nur Mails genau dieser Adresse")
+    void lieferantNurGenaueAdresse() {
+        Lieferanten l = new Lieferanten();
+        l.setId(1L);
+        Email eigene = mail(5L);
+        when(lieferantenRepository.findById(1L)).thenReturn(Optional.of(l));
+        when(resolver.reichweite("max@musterstahl-handel.example", 1L)).thenReturn(Reichweite.ADRESSE);
+        when(emailRepository.findUnassignedEingangVonAdresse("max@musterstahl-handel.example"))
+                .thenReturn(List.of(eigene));
+        when(emailRepository.findInquiriesVonAdresse("max@musterstahl-handel.example")).thenReturn(List.of());
+        when(emailRepository.findByLieferantIdWithAttachments(1L)).thenReturn(List.of());
+
+        listener.handleEmailAddressChanged(event(EntityType.LIEFERANT, List.of("max@musterstahl-handel.example")));
+
+        assertSame(l, eigene.getLieferant());
+        verify(emailRepository, never()).findUnassignedByDomain(anyString());
+        verify(attachmentService).processLieferantAttachments(eigene);
     }
 
     private static EmailAttachment anhang(String name, boolean verarbeitet) {

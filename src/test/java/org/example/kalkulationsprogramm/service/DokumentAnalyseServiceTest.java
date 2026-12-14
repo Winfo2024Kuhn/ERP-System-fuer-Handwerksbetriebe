@@ -29,7 +29,6 @@ import org.example.kalkulationsprogramm.domain.PreisQuelle;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
-import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -56,7 +55,6 @@ import tools.jackson.databind.ObjectMapper;
 class DokumentAnalyseServiceTest {
 
     @Mock private ObjectMapper objectMapper;
-    @Mock private LieferantenRepository lieferantenRepository;
     @Mock private LieferantDokumentRepository dokumentRepository;
     @Mock private ZugferdExtractorService zugferdExtractorService;
     @Mock private LieferantGeschaeftsdokumentRepository lieferantGeschaeftsdokumentRepository;
@@ -76,7 +74,6 @@ class DokumentAnalyseServiceTest {
     void setUp() {
         service = new DokumentAnalyseService(
                 objectMapper,
-                lieferantenRepository,
                 dokumentRepository,
                 zugferdExtractorService,
                 lieferantGeschaeftsdokumentRepository,
@@ -1062,7 +1059,6 @@ class DokumentAnalyseServiceTest {
                     mock(MailSecretService.class), mock(org.springframework.core.env.Environment.class)));
             DokumentAnalyseService neu = new DokumentAnalyseService(
                     JsonMapper.builderWithJackson2Defaults().build(),
-                    lieferantenRepository,
                     dokumentRepository,
                     zugferdExtractorService,
                     lieferantGeschaeftsdokumentRepository,

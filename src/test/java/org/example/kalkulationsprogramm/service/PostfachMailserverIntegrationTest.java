@@ -57,7 +57,7 @@ import jakarta.mail.internet.MimeMessage;
 @Import({ EmailImportService.class, EmailThreadZuordnung.class, EmailAnhangSpeicher.class, EmailAusNachricht.class,
         EmailPostfachErgaenzung.class, PostfachService.class, PostfachZugangService.class, PostfachVersandService.class,
         SystemSettingsService.class, MailSecretService.class, SentMailArchiver.class,
-        PostfachMailserverIntegrationTest.Uhr.class })
+        LieferantEmailResolver.class, EigeneMailDomains.class, PostfachMailserverIntegrationTest.Uhr.class })
 @TestPropertySource(properties = {
         "mail.credentials.encryption-key=0123456789abcdef",
         "email.features.enabled=true"

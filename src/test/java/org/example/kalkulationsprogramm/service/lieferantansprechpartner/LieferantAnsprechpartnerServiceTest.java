@@ -37,13 +37,14 @@ class LieferantAnsprechpartnerServiceTest {
     @Mock LieferantenRepository lieferantenRepository;
     @Mock RufnummernZuordnungService zuordnung;
     @Mock org.springframework.context.ApplicationEventPublisher ereignisse;
+    @Mock org.example.kalkulationsprogramm.service.LieferantEmailResolver mailZuordnung;
 
     private LieferantAnsprechpartnerService service;
     private Lieferanten lieferant;
 
     @BeforeEach
     void setUp() {
-        service = new LieferantAnsprechpartnerService(repository, lieferantenRepository, zuordnung, ereignisse);
+        service = new LieferantAnsprechpartnerService(repository, lieferantenRepository, zuordnung, ereignisse, mailZuordnung);
         lieferant = new Lieferanten();
         lieferant.setId(7L);
         lieferant.setLieferantenname("Muster Stahl KG");
@@ -120,10 +121,11 @@ class LieferantAnsprechpartnerServiceTest {
         assertThat(gespeichert.getValue().getLieferant()).isSameAs(lieferant);
         assertThat(gespeichert.getValue().getAnrede()).isEqualTo(Anrede.HERR);
         verify(zuordnung).verwerfeCache();
+        verify(mailZuordnung).neuLadenNachCommit();
     }
 
     @Test
-    @DisplayName("Anlegen mit E-Mail meldet die Adresse als neuen Kontakt (Spam-Fehlalarme zurückholen)")
+    @DisplayName("Anlegen mit E-Mail meldet die Adresse als neue Lieferanten-Adresse (Spam zurückholen, alte Mails zuordnen)")
     void anlegenMeldetNeueAdresse() {
         when(lieferantenRepository.findById(7L)).thenReturn(Optional.of(lieferant));
         when(repository.save(any())).thenAnswer(a -> {
@@ -138,8 +140,8 @@ class LieferantAnsprechpartnerServiceTest {
                 ArgumentCaptor.forClass(org.example.kalkulationsprogramm.event.EmailAddressChangedEvent.class);
         verify(ereignisse).publishEvent(ereignis.capture());
         assertThat(ereignis.getValue().getEntityType())
-                .isEqualTo(org.example.kalkulationsprogramm.event.EmailAddressChangedEvent.EntityType.ANSPRECHPARTNER);
-        assertThat(ereignis.getValue().getEntityId()).isEqualTo(11L);
+                .isEqualTo(org.example.kalkulationsprogramm.event.EmailAddressChangedEvent.EntityType.LIEFERANT);
+        assertThat(ereignis.getValue().getEntityId()).isEqualTo(7L);
         assertThat(ereignis.getValue().getNewAddresses()).containsExactly("max.mustermann@example.com");
     }
 
@@ -159,6 +161,9 @@ class LieferantAnsprechpartnerServiceTest {
         service.aendern(7L, 3L, anfrage());
         verify(ereignisse).publishEvent(org.mockito.ArgumentMatchers.<Object>argThat(e ->
                 e instanceof org.example.kalkulationsprogramm.event.EmailAddressChangedEvent ev
+                        && ev.getEntityType() == org.example.kalkulationsprogramm.event.EmailAddressChangedEvent
+                                .EntityType.LIEFERANT
+                        && ev.getEntityId().equals(7L)
                         && ev.getNewAddresses().equals(List.of("max.mustermann@example.com"))));
     }
 
@@ -200,6 +205,7 @@ class LieferantAnsprechpartnerServiceTest {
         assertThat(vorhanden.getTelefon()).isNull();
         assertThat(vorhanden.getMobiltelefon()).isEqualTo("0171 1234567");
         verify(zuordnung).verwerfeCache();
+        verify(mailZuordnung).neuLadenNachCommit();
     }
 
     @Test
@@ -233,5 +239,6 @@ class LieferantAnsprechpartnerServiceTest {
 
         verify(repository).delete(vorhanden);
         verify(zuordnung).verwerfeCache();
+        verify(mailZuordnung).neuLadenNachCommit();
     }
 }

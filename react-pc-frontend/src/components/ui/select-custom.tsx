@@ -26,6 +26,8 @@ export interface SelectProps {
     error?: string;
     'aria-label'?: string;
     'aria-describedby'?: string;
+    /** Zusätzliche Klassen am Auslöser, z. B. wenn die Auswahl als Anhang rechts an einem Eingabefeld sitzt. */
+    buttonClassName?: string;
 }
 
 interface DropdownPosition {
@@ -70,7 +72,7 @@ function segmentiereNachGruppe(options: Option[]): Segment[] {
     return segmente;
 }
 
-export function Select({ options, value, onChange, placeholder = 'Bitte wählen...', className, disabled, id, name, required, error, 'aria-label': ariaLabel, 'aria-describedby': describedBy }: SelectProps) {
+export function Select({ options, value, onChange, placeholder = 'Bitte wählen...', className, disabled, id, name, required, error, 'aria-label': ariaLabel, 'aria-describedby': describedBy, buttonClassName }: SelectProps) {
     const generatedId = useId();
     const inputId = id ?? generatedId;
     const listId = `${inputId}-options`;
@@ -150,7 +152,7 @@ export function Select({ options, value, onChange, placeholder = 'Bitte wählen.
             aria-activedescendant={isOpen && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
             aria-required={required} aria-invalid={shownError ? true : undefined}
             aria-describedby={[describedBy, shownError ? `${inputId}-error` : undefined].filter(Boolean).join(' ') || undefined}
-            className="flex h-10 w-full items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 text-left text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50 hover:bg-slate-50"
+            className={cn('flex h-10 w-full items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 text-left text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50 hover:bg-slate-50', buttonClassName)}
             onClick={() => isOpen ? setIsOpen(false) : open()}
             onBlur={event => { if (!dropdownRef.current?.contains(event.relatedTarget as Node)) setIsOpen(false); }}
             onKeyDown={event => {
@@ -168,7 +170,8 @@ export function Select({ options, value, onChange, placeholder = 'Bitte wählen.
             <span className={cn('truncate', !selected && 'text-slate-500')}>{selected?.label ?? placeholder}</span>
             <ChevronDown aria-hidden="true" className={cn('h-4 w-4 shrink-0 opacity-50', isOpen && 'rotate-180')} />
         </button>
-        <input ref={validationRef} type="text" tabIndex={-1} aria-hidden="true" className="sr-only" name={name} value={value} required={required} disabled={disabled} onChange={() => {}}
+        {/* Prüffeld für `required`: unsichtbar und innerhalb des Rahmens (kein sr-only, dessen -1px-Rand ragte in Nachbarfelder). */}
+        <input ref={validationRef} type="text" tabIndex={-1} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 h-px w-px overflow-hidden border-0 p-0 opacity-0" name={name} value={value} required={required} disabled={disabled} onChange={() => {}}
             onInvalid={event => { event.preventDefault(); setAttempted(true); triggerRef.current?.focus(); }} />
         {shownError && <p id={`${inputId}-error`} role="alert" className="mt-1 text-sm text-rose-700">{shownError}</p>}
         {isOpen && !disabled && ReactDOM.createPortal(<div ref={dropdownRef} id={listId} role="listbox" aria-label={ariaLabel ?? 'Auswahl'}

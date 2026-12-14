@@ -50,7 +50,7 @@ class KontaktSchutzTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = EntityType.class, names = { "KUNDE", "LIEFERANT", "STEUERBERATER", "ANSPRECHPARTNER" })
+    @EnumSource(value = EntityType.class, names = { "KUNDE", "LIEFERANT", "STEUERBERATER" })
     void jedeNeueAdresseEinesKontaktsWirdGeschuetzt(EntityType typ) {
         kandidaten(MAX, List.of(3L));
         kandidaten("buero@mustermann.example", List.of(9L));

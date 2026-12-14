@@ -39,6 +39,7 @@ class LieferantAnsprechpartnerKontakteTest {
             assertThat(k.getEmail()).isEqualTo("max.mustermann@musterstahl.example");
             assertThat(k.getType()).isEqualTo("LIEFERANT");
             assertThat(k.getContext()).isEqualTo("Max Mustermann · Innendienst");
+            assertThat(k.getAnzeigename()).isEqualTo("Max Mustermann");
         });
     }
 
@@ -52,6 +53,8 @@ class LieferantAnsprechpartnerKontakteTest {
 
         assertThat(kontakte.suche("muster")).extracting(ContactDto::getContext)
                 .containsExactly("Mustermann", "Musterfrau", "Erika Musterfrau · Buchhaltung", "Zentrale");
+        assertThat(kontakte.suche("muster")).extracting(ContactDto::getAnzeigename)
+                .containsExactly("Mustermann", "Musterfrau", "Erika Musterfrau", null);
     }
 
     @Test

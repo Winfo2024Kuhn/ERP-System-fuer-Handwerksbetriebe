@@ -5,14 +5,15 @@ import { InfoAbschnitt, InfoButton } from '../../components/ui/info-button';
 import { LieferantAnsprechpartnerDialog } from './LieferantAnsprechpartnerDialog';
 import { LieferantAnsprechpartnerKarte } from './LieferantAnsprechpartnerKarte';
 import { useLieferantAnsprechpartner } from './useLieferantAnsprechpartner';
+import { useLieferantEmailDomains } from './useLieferantEmailDomains';
 import type { LieferantAnsprechpartner } from './ansprechpartnerEntwurf';
 
 interface Props {
     lieferantId: number;
     /** Meldet die aktuelle Zahl, damit der Reiter-Zähler nach Anlegen/Löschen stimmt. */
     onAnzahl?: (anzahl: number) => void;
-    /** Endung der Haupt-E-Mail des Lieferanten; damit reicht im Dialog der Teil vor dem @. */
-    emailDomain?: string;
+    /** Endung der Haupt-E-Mail; gilt, bis die bekannten Endungen geladen sind. */
+    hauptDomain?: string;
 }
 
 interface DialogStand {
@@ -23,13 +24,15 @@ interface DialogStand {
 }
 
 /** Reiter „Ansprechpartner“ der Lieferanten-Detailansicht. Lädt erst beim Öffnen. */
-export function LieferantAnsprechpartnerTab({ lieferantId, onAnzahl, emailDomain }: Props) {
+export function LieferantAnsprechpartnerTab({ lieferantId, onAnzahl, hauptDomain = '' }: Props) {
     const titelId = useId();
     const daten = useLieferantAnsprechpartner(lieferantId);
     const { liste } = daten;
     const [dialog, setDialog] = useState<DialogStand>({ offen: false, ansprechpartner: null, runde: 0 });
     const oeffne = (ansprechpartner: LieferantAnsprechpartner | null) =>
         setDialog(vorher => ({ offen: true, ansprechpartner, runde: vorher.runde + 1 }));
+    // Je Öffnen des Dialogs einmal laden: ein neuer Ansprechpartner kann eine neue Endung mitgebracht haben.
+    const emailDomains = useLieferantEmailDomains(lieferantId, hauptDomain, dialog.offen ? dialog.runde : null);
 
     const anzahl = liste?.length;
     useEffect(() => {
@@ -80,7 +83,7 @@ export function LieferantAnsprechpartnerTab({ lieferantId, onAnzahl, emailDomain
                     key={dialog.runde}
                     offen
                     ansprechpartner={dialog.ansprechpartner}
-                    emailDomain={emailDomain}
+                    emailDomains={emailDomains}
                     speichert={daten.speichert}
                     onSpeichern={entwurf => daten.speichern(entwurf, dialog.ansprechpartner?.id ?? null)}
                     onSchliessen={() => setDialog(vorher => ({ ...vorher, offen: false }))}

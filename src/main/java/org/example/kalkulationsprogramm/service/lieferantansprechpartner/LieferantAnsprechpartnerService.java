@@ -9,6 +9,7 @@ import org.example.kalkulationsprogramm.event.EmailAddressChangedEvent;
 import org.example.kalkulationsprogramm.mapper.LieferantAnsprechpartnerMapper;
 import org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
+import org.example.kalkulationsprogramm.service.LieferantEmailResolver;
 import org.example.kalkulationsprogramm.service.telefon.RufnummernZuordnungService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
@@ -28,8 +29,12 @@ import java.util.List;
  * (nach dem Commit), damit neue Nummern sofort erkannt werden. Das FRITZ!Box-Telefonbuch
  * stößt der {@code TelefonbuchAenderungsBeobachter} von selbst an.</p>
  *
- * <p>Eine neue E-Mail-Adresse wird als {@link EmailAddressChangedEvent} gemeldet: Automatischer Spam
- * von dort kommt zurück in den Posteingang.</p>
+ * <p>Eine neue E-Mail-Adresse wird wie eine neue Adresse des Lieferanten selbst gemeldet
+ * ({@link EmailAddressChangedEvent}, Typ {@code LIEFERANT}, ID des Lieferanten): Automatischer Spam von
+ * dort kommt zurück in den Posteingang, und der Lieferanten-Backfill ordnet alte, noch unzugeordnete
+ * Mails von der Adresse bzw. ihrer Firmen-Domain dem Lieferanten zu und liest ihre Anhänge ein. Nach
+ * jeder Änderung lädt der {@link LieferantEmailResolver} die Adressen neu (nach dem Commit): Neue Mails
+ * werden ab dann ebenso zugeordnet.</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -42,6 +47,7 @@ public class LieferantAnsprechpartnerService {
     private final LieferantenRepository lieferantenRepository;
     private final RufnummernZuordnungService rufnummernZuordnung;
     private final ApplicationEventPublisher ereignisse;
+    private final LieferantEmailResolver mailZuordnung;
 
     @Transactional(readOnly = true)
     public List<LieferantAnsprechpartnerDto> liste(Long lieferantId) {
@@ -102,7 +108,7 @@ public class LieferantAnsprechpartnerService {
                 ansprechpartner.getEmail() == null ? List.of() : List.of(ansprechpartner.getEmail()));
         if (!neu.isEmpty()) {
             ereignisse.publishEvent(EmailAddressChangedEvent.forAddressChange(
-                    EmailAddressChangedEvent.EntityType.ANSPRECHPARTNER, ansprechpartner.getId(), neu, neu));
+                    EmailAddressChangedEvent.EntityType.LIEFERANT, ansprechpartner.getLieferant().getId(), neu, neu));
         }
     }
 
@@ -112,9 +118,11 @@ public class LieferantAnsprechpartnerService {
 
     /**
      * Erst nach dem Commit verwerfen: Sonst könnte ein paralleler Anruf das Verzeichnis
-     * noch mit dem alten Stand neu aufbauen und 60 Sekunden lang behalten.
+     * noch mit dem alten Stand neu aufbauen und 60 Sekunden lang behalten. Die Mail-Zuordnung
+     * ({@link LieferantEmailResolver}) lädt aus demselben Grund erst nach dem Commit neu.
      */
     private void verwerfeRufnummernNachCommit() {
+        mailZuordnung.neuLadenNachCommit();
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override

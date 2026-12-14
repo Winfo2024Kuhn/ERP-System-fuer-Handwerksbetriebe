@@ -236,4 +236,18 @@ class LieferantAnsprechpartnerRepositoryTest {
         assertThat(lieferanten.findeEmailsFuerLieferanten(List.of(stahl.getId())))
                 .extracting(z -> (String) z[1]).containsExactly("buero@stahl.example", "zentrale@stahl.example");
     }
+
+    @Test
+    @DisplayName("Mail-Zuordnung: alle Ansprechpartner-Adressen in einer Abfrage, je Lieferant nur dessen Adressen")
+    void emailsFuerMailZuordnungUndDomains() {
+        assertThat(repository.findeAlleAdressen()).extracting(z -> z.lieferantId() + "/" + z.email())
+                .containsExactlyInAnyOrder(stahl.getId() + "/max@example.com", stahl.getId() + "/erika@example.com",
+                        holz.getId() + "/moritz@example.com");
+        assertThat(repository.findeAdressenVonLieferant(stahl.getId()))
+                .extracting(LieferantAnsprechpartnerAdresse::email)
+                .containsExactlyInAnyOrder("max@example.com", "erika@example.com");
+        assertThat(repository.findeAdressenVonLieferant(stahl.getId()))
+                .extracting(LieferantAnsprechpartnerAdresse::aufgabe).doesNotContainNull();
+        assertThat(repository.findeAdressenVonLieferant(Long.MAX_VALUE)).isEmpty();
+    }
 }

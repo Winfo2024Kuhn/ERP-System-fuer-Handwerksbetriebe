@@ -245,3 +245,19 @@ describe('Select zusammengeführte Gruppenbedienung', () => {
         expect(changed).toHaveBeenLastCalledWith('none');
     });
 });
+
+describe('Select als Anhang an einem Eingabefeld', () => {
+    it('übernimmt buttonClassName am Auslöser und behält die Grundklassen', () => {
+        render(<Select options={defaultOptions} value="opt1" onChange={() => {}} aria-label="Endung" buttonClassName="rounded-l-none bg-slate-50" />);
+        const knopf = screen.getByRole('combobox', { name: 'Endung' });
+        expect(knopf).toHaveClass('rounded-l-none', 'bg-slate-50', 'h-10', 'border');
+        expect(knopf).not.toHaveClass('bg-white');
+    });
+
+    it('lässt das versteckte Prüffeld nicht über den eigenen Rand ragen', () => {
+        const { container } = render(<Select options={defaultOptions} value="" onChange={() => {}} required />);
+        const pruefFeld = container.querySelector('input[aria-hidden="true"]')!;
+        expect(pruefFeld).not.toHaveClass('sr-only');
+        expect(pruefFeld).toHaveClass('absolute', 'left-0', 'top-0', 'h-px', 'w-px', 'opacity-0');
+    });
+});

@@ -8,7 +8,6 @@ import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
-import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.util.HtmlKlartext;
 import org.springframework.stereotype.Service;
@@ -39,7 +38,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class SpamFilterService {
 
-    private final LieferantenRepository lieferantenRepository;
+    private final LieferantEmailResolver lieferantEmailResolver;
     private final KundeRepository kundeRepository;
     private final AnfrageRepository anfrageRepository;
     private final ProjektRepository projektRepository;
@@ -883,41 +882,11 @@ public class SpamFilterService {
     }
 
     /**
-     * Prüft ob Absender-Adresse oder -Domain zu einem bekannten Lieferanten gehört.
-     * Nutzt Domain-basierte Prüfung damit Änderungen der Email-Adresse
-     * beim selben Lieferanten die Erkennung nicht beeinträchtigen.
+     * Gehört der Absender zu einem Lieferanten – genaue Adresse oder Firmen-Domain von Lieferant oder
+     * Ansprechpartner, Freemail nur genau? Einzige Quelle: {@link LieferantEmailResolver}.
      */
     private boolean isFromLieferant(String fromAddress) {
-        if (fromAddress == null || fromAddress.isBlank()) {
-            return false;
-        }
-
-        // Extrahiere reine Email-Adresse falls Format "Name <email@domain.com>"
-        String email = fromAddress;
-        if (fromAddress.contains("<") && fromAddress.contains(">")) {
-            int start = fromAddress.indexOf('<') + 1;
-            int end = fromAddress.indexOf('>');
-            if (start < end) {
-                email = fromAddress.substring(start, end);
-            }
-        }
-
-        String normalized = email.toLowerCase().trim();
-
-        // 1. Exakter Email-Match (stärkstes Signal)
-        if (lieferantenRepository.findByEmail(normalized).isPresent()) {
-            return true;
-        }
-
-        // 2. Domain-basierter Match (robust gegen Email-Adress-Änderungen)
-        if (normalized.contains("@")) {
-            String domain = normalized.substring(normalized.lastIndexOf('@') + 1);
-            if (!domain.isBlank()) {
-                return lieferantenRepository.existsByEmailDomain(domain);
-            }
-        }
-
-        return false;
+        return lieferantEmailResolver.istLieferantenAdresse(fromAddress);
     }
 
     /**
