@@ -62,6 +62,7 @@ class ZeiterfassungZugriffSecurityTest {
     @MockitoBean private FrontendUserProfileRepository profiles;
     @MockitoBean private UrlaubsantragService urlaubsantragService;
     @MockitoBean private AbwesenheitService abwesenheitService;
+    @MockitoBean private org.example.kalkulationsprogramm.service.teamkalender.TeamAbwesenheiten teamAbwesenheiten;
     @MockitoBean private GesundheitsdatenSichtService gesundheitsdatenSichtService;
     @MockitoBean private UrlaubUebertragService urlaubUebertragService;
 
@@ -79,7 +80,7 @@ class ZeiterfassungZugriffSecurityTest {
         when(anmeldeCodes.findeAktiven(TOKEN)).thenReturn(Optional.of(handy));
         when(urlaubsantragService.getOffeneAntraege()).thenReturn(List.of());
         when(urlaubsantragService.getAntraegeByMitarbeiter(any())).thenReturn(List.of());
-        when(abwesenheitService.getAllAbwesenheitenForZeitraum(any(), any())).thenReturn(List.of());
+        when(teamAbwesenheiten.fuerZeitraum(any(), any(), any())).thenReturn(List.of());
         when(gesundheitsdatenSichtService.sichtFuer(any())).thenReturn(new GesundheitsdatenSichtService.Sicht(false, 9L));
     }
 
@@ -120,6 +121,13 @@ class ZeiterfassungZugriffSecurityTest {
                 .andExpect(jsonPath("$.darfZeiterfassungSehen").value(false));
 
         verify(urlaubsantragService, never()).getOffeneAntraege();
+    }
+
+    @Test
+    void teamKalender_ohneAnmeldung_401() throws Exception {
+        mvc.perform(get("/api/abwesenheit/team").param("von", "2026-10-01").param("bis", "2026-10-31"))
+                .andExpect(status().isUnauthorized());
+        verify(teamAbwesenheiten, never()).fuerZeitraum(any(), any(), any());
     }
 
     @Test

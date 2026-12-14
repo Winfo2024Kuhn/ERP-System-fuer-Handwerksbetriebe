@@ -717,3 +717,8 @@ body {
 [data-app-overlay-container] > [role="dialog"][aria-modal="true"] {
   max-height: calc(100dvh - 2rem);
 }
+
+/* Seitenpanel (Dialog ausrichtung="rechts") läuft über die volle Fensterhöhe. */
+.fixed > [role="dialog"][aria-modal="true"][data-ausrichtung="rechts"] {
+  max-height: 100dvh;
+}

@@ -28,8 +28,14 @@ function focusable(panel: HTMLElement): HTMLElement[] {
 
 const Dialog = React.forwardRef<
     HTMLDivElement,
-    React.HTMLAttributes<HTMLDivElement> & { open?: boolean; onOpenChange?: (open: boolean) => void }
->(({ className, open, onOpenChange, children, ...props }, ref) => {
+    React.HTMLAttributes<HTMLDivElement> & {
+        open?: boolean;
+        onOpenChange?: (open: boolean) => void;
+        /** `rechts`: volle Höhe am rechten Rand (Seitenpanel, siehe `seiten-panel.tsx`); Klick daneben schließt. */
+        ausrichtung?: 'mitte' | 'rechts';
+    }
+>(({ className, open, onOpenChange, ausrichtung = 'mitte', children, ...props }, ref) => {
+    const rechts = ausrichtung === 'rechts';
     const depth = React.useContext(DialogDepth);
     const panelRef = React.useRef<HTMLDivElement | null>(null);
     const openerRef = React.useRef<HTMLElement | null>(null);
@@ -112,12 +118,18 @@ const Dialog = React.forwardRef<
         <>
             {/* Backdrop */}
             <div
-                className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm"
+                className={cn("fixed inset-0 z-50", rechts ? "bg-slate-900/20" : "bg-black/50 backdrop-blur-sm")}
                 style={{ zIndex: DIALOG_Z_BASIS + depth }}
                 // Kein Backdrop-Klick: Schließen über Dialogaktionen oder Escape.
             />
             {/* Dialog Container */}
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ zIndex: DIALOG_Z_BASIS + depth }}>
+            <div
+                className={cn("fixed inset-0 z-50 flex", rechts ? "justify-end" : "items-center justify-center p-4")}
+                style={{ zIndex: DIALOG_Z_BASIS + depth }}
+                data-testid={rechts ? "seiten-panel-daneben" : undefined}
+                // Seitenpanel: Klick neben das Panel schließt es (nur Ansicht, nichts geht verloren).
+                onClick={rechts ? (event) => { if (event.target === event.currentTarget) onOpenChange?.(false) } : undefined}
+            >
                 <div
                     ref={element => {
                         panelRef.current = element;
@@ -127,9 +139,12 @@ const Dialog = React.forwardRef<
                     tabIndex={-1}
                     role="dialog"
                     aria-modal="true"
+                    data-ausrichtung={ausrichtung}
                     className={cn(
-                        "relative z-50 bg-white p-6 shadow-2xl rounded-2xl border border-slate-200",
-                        "max-h-[calc(100vh-2rem)] flex flex-col",
+                        "relative z-50 bg-white shadow-2xl border-slate-200 flex flex-col",
+                        rechts
+                            ? "h-full w-full max-w-md rounded-l-2xl border-l"
+                            : "p-6 rounded-2xl border max-h-[calc(100vh-2rem)]",
                         className
                     )}
                     {...props}

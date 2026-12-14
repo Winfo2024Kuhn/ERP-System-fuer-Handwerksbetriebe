@@ -1576,8 +1576,24 @@ Lohnbeträge (`stundenlohn`, `festerMonatslohn`, `monatslohnAktuell`, `kalkulato
 |---|---|---|
 | `POST` | `/` | Abwesenheit buchen (z. B. Urlaub, halber Tag) |
 | `GET` | `/mitarbeiter/{mitarbeiterId}` | Abwesenheiten eines Mitarbeiters (optional Zeitraum) |
-| `GET` | `/team` | Abwesenheiten aller Mitarbeiter im Zeitraum (Team-Kalender) |
+| `GET` | `/team` | Abwesenheiten aller Mitarbeiter im Zeitraum (Team-Kalender, PC und Handy), siehe unten |
 | `DELETE` | `/{id}` | Abwesenheit löschen |
+
+**Team-Kalender `GET /api/abwesenheit/team?von=YYYY-MM-DD&bis=YYYY-MM-DD`** (`service/teamkalender/TeamAbwesenheiten`): Liste von `TeamAbwesenheitDto`, eine Zeile je Abwesenheitstag und Person, sortiert nach `datum`, dann `mitarbeiterName`. Ohne Seiten; der Zeitraum kommt vom Kalender und ist auf höchstens 400 Tage begrenzt.
+
+```json
+{ "id": 12, "datum": "2026-12-22", "typ": "URLAUB", "stunden": 8.0,
+  "mitarbeiterId": 3, "mitarbeiterName": "Max Mustermann",
+  "zeitraumVon": "2026-12-22", "zeitraumBis": "2027-01-02", "tageImBlock": 7,
+  "urlaubsantragId": 12, "antragStatus": "GENEHMIGT", "notiz": "URLAUB (Antrag #12)" }
+```
+
+- `typ`: `URLAUB`, `KRANKHEIT`, `FORTBILDUNG`, `ZEITAUSGLEICH` oder `ABWESEND`. Den Grund „Krankheit“ sehen nur Berechtigte (`GesundheitsdatenSichtService`, Issue #268), alle anderen bekommen `ABWESEND`.
+- `mitarbeiterId` ist `0` und `mitarbeiterName` „Unbekannt“, wenn kein Mitarbeiter hängt.
+- `zeitraumVon`/`zeitraumBis`/`tageImBlock`: der zusammenhängende Block, zu dem der Tag gehört (`AbwesenheitsBloecke`). Tag aus einem Urlaubsantrag: Zeitraum des Antrags, `tageImBlock` = Abwesenheitstage dieses Antrags. Sonst: aufeinanderfolgende Tage ohne Antrag derselben Person mit demselben sichtbaren `typ`; Wochenenden und Feiertage dazwischen unterbrechen nicht, ein fehlender Werktag schon. Geladen wird mit 31 Tagen Polster um `von`/`bis`, damit Blöcke über den Rand vollständig erkannt werden; geliefert werden nur Tage in `von..bis`. Noch längere Blöcke ohne Antrag enden am Polsterrand.
+- `urlaubsantragId`/`antragStatus` (`OFFEN`, `GENEHMIGT`, `ABGELEHNT`, `STORNIERT`): beide `null` ohne Antrag und bei `ABWESEND` (Datensparsamkeit; Block und `tageImBlock` bleiben).
+- `notiz`: die gespeicherte Notiz des Tages (meist ein Systemtext wie „URLAUB (Antrag #12)“ oder „Manuell gebucht“), nur bei sichtbarem Grund; bei `ABWESEND` und leerer Notiz `null`.
+- Fehler (alle 400 mit `{message}`, geprüft vor jedem Laden): ungültiges oder leeres Datum → „Bitte ein gültiges Datum angeben.“; Jahr außerhalb 2000–2100 → „Bitte ein Datum zwischen 2000 und 2100 angeben.“; `bis` vor `von` → „‚Bis‘ darf nicht vor ‚Von‘ liegen.“; mehr als 400 Tage (beide Grenzen inklusive) → „Bitte höchstens ein Jahr auf einmal abfragen.“
 
 ### UrlaubsantragController
 

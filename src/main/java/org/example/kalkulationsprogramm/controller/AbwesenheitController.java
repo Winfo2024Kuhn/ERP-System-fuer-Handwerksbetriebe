@@ -3,8 +3,9 @@ package org.example.kalkulationsprogramm.controller;
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.Abwesenheit;
 import org.example.kalkulationsprogramm.domain.AbwesenheitsTyp;
+import org.example.kalkulationsprogramm.dto.TeamAbwesenheitDto;
 import org.example.kalkulationsprogramm.service.AbwesenheitService;
-import org.example.kalkulationsprogramm.service.GesundheitsdatenSichtService;
+import org.example.kalkulationsprogramm.service.teamkalender.TeamAbwesenheiten;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -27,10 +28,7 @@ import java.util.Map;
 public class AbwesenheitController {
 
     private final AbwesenheitService abwesenheitService;
-    private final GesundheitsdatenSichtService gesundheitsdatenSichtService;
-
-    /** Neutraler Grund im Team-Kalender, wenn der Betrachter „Krankheit" nicht sehen darf. */
-    static final String TYP_ABWESEND = "ABWESEND";
+    private final TeamAbwesenheiten teamAbwesenheiten;
 
     /**
      * Bucht eine neue Abwesenheit für einen Mitarbeiter.
@@ -109,48 +107,19 @@ public class AbwesenheitController {
     }
 
     /**
-     * Gibt alle Abwesenheiten aller Mitarbeiter für einen Zeitraum zurück
-     * (Team-Kalender). Jeder sieht, wer wann abwesend ist – den Grund
-     * „Krankheit" aber nur Admins, die Geschäftsführung und der Betroffene
-     * selbst; alle anderen bekommen {@code typ = "ABWESEND"} (Issue #268).
+     * Team-Kalender: alle Abwesenheitstage aller Mitarbeiter im Zeitraum, je Tag mit
+     * zusammenhängendem Block, Antrag und Notiz ({@link TeamAbwesenheiten}). Jeder
+     * sieht, wer wann abwesend ist – den Grund „Krankheit" (und dessen Notiz) aber nur
+     * Berechtigte; alle anderen bekommen {@code typ = "ABWESEND"} (Issue #268).
+     * Ungültiges Datum, Jahr außerhalb 2000–2100, „bis“ vor „von“ oder mehr als
+     * 400 Tage → 400 {@code {message}}.
      */
     @GetMapping("/team")
-    public ResponseEntity<List<Map<String, Object>>> getTeamAbwesenheiten(
+    public List<TeamAbwesenheitDto> getTeamAbwesenheiten(
             @RequestParam String von,
             @RequestParam String bis,
             Authentication authentication) {
-
-        LocalDate vonDate = LocalDate.parse(von);
-        LocalDate bisDate = LocalDate.parse(bis);
-        GesundheitsdatenSichtService.Sicht sicht = gesundheitsdatenSichtService.sichtFuer(authentication);
-
-        List<Abwesenheit> abwesenheiten = abwesenheitService.getAllAbwesenheitenForZeitraum(vonDate, bisDate);
-
-        List<Map<String, Object>> result = abwesenheiten.stream()
-                .map(a -> {
-                    var mitarbeiter = a.getMitarbeiter();
-                    Long mitarbeiterId = mitarbeiter != null ? mitarbeiter.getId() : null;
-                    String name = mitarbeiter != null
-                            ? mitarbeiter.getVorname() + " " + mitarbeiter.getNachname()
-                            : "Unbekannt";
-                    return Map.<String, Object>of(
-                            "id", a.getId(),
-                            "datum", a.getDatum().toString(),
-                            "typ", sichtbarerTyp(a, sicht, mitarbeiterId),
-                            "stunden", a.getStunden(),
-                            "mitarbeiterId", mitarbeiterId != null ? mitarbeiterId : 0,
-                            "mitarbeiterName", name);
-                })
-                .toList();
-
-        return ResponseEntity.ok(result);
-    }
-
-    static String sichtbarerTyp(Abwesenheit a, GesundheitsdatenSichtService.Sicht sicht, Long mitarbeiterId) {
-        if (a.getTyp() == AbwesenheitsTyp.KRANKHEIT && !sicht.darfGrundSehen(mitarbeiterId)) {
-            return TYP_ABWESEND;
-        }
-        return a.getTyp().name();
+        return teamAbwesenheiten.fuerZeitraum(von, bis, authentication);
     }
 
     /**
