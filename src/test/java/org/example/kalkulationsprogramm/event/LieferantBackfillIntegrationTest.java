@@ -2,7 +2,9 @@ package org.example.kalkulationsprogramm.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -10,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailAttachment;
@@ -62,8 +65,9 @@ class LieferantBackfillIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        listener = new EmailBackfillEventListener(kunden, lieferanten, anfragen, projekte, emails, anhaenge,
-                mock(EmailAutoAssignmentService.class), resolver);
+        listener = new EmailBackfillEventListener(kunden, lieferanten, anfragen, projekte, emails,
+                mock(EmailAutoAssignmentService.class), resolver,
+                new org.example.kalkulationsprogramm.service.LieferantMailRueckwirkung(emails, anhaenge, resolver));
     }
 
     @Test
@@ -134,6 +138,41 @@ class LieferantBackfillIntegrationTest {
                 .isEqualTo(EmailZuordnungTyp.LIEFERANT);
         assertThat(emails.findById(vonKollegin.getId()).orElseThrow().getZuordnungTyp())
                 .isEqualTo(EmailZuordnungTyp.KEINE);
+    }
+
+    @Test
+    @DisplayName("Mail wird während des Laufs anderweitig geändert: Papierkorb bleibt in Ruhe, gelesen/Stern bleiben erhalten")
+    void aenderungenWaehrendDesLaufsGehenNichtVerloren() {
+        Lieferanten musterstahl = lieferant("Musterstahl GmbH", "info@musterstahl.example");
+        Email inDenPapierkorb = emails.save(eingang("verkauf@musterstahl-handel.example", "Angebot", false));
+        Email gelesenMitStern = emails.save(eingang("versand@musterstahl-handel.example", "Lieferschein", false));
+        Email rechnung = eingang("buchhaltung@musterstahl-handel.example", "Rechnung 4712", false);
+        rechnung.addAttachment(pdf("Rechnung-4712.pdf"));
+        emails.save(rechnung); // neueste Mail, wird zuerst bearbeitet
+        AtomicBoolean einmal = new AtomicBoolean();
+        doAnswer(aufruf -> {
+            if (einmal.compareAndSet(false, true)) {
+                // Der Nutzer arbeitet parallel im Postfach, während die KI den Anhang liest
+                em.createQuery("UPDATE Email e SET e.deletedAt = CURRENT_TIMESTAMP WHERE e.id = :id")
+                        .setParameter("id", inDenPapierkorb.getId()).executeUpdate();
+                em.createQuery("UPDATE Email e SET e.isRead = true, e.isStarred = true WHERE e.id = :id")
+                        .setParameter("id", gelesenMitStern.getId()).executeUpdate();
+            }
+            return 0;
+        }).when(anhaenge).processLieferantAttachments(any());
+
+        legeAnsprechpartnerAn(musterstahl, "max@musterstahl-handel.example");
+        backfill(musterstahl, "max@musterstahl-handel.example");
+
+        assertThat(emails.findById(rechnung.getId()).orElseThrow().getZuordnungTyp())
+                .isEqualTo(EmailZuordnungTyp.LIEFERANT);
+        Email papierkorb = emails.findById(inDenPapierkorb.getId()).orElseThrow();
+        assertThat(papierkorb.getZuordnungTyp()).isEqualTo(EmailZuordnungTyp.KEINE);
+        assertThat(papierkorb.getDeletedAt()).isNotNull();
+        Email stern = emails.findById(gelesenMitStern.getId()).orElseThrow();
+        assertThat(stern.getZuordnungTyp()).isEqualTo(EmailZuordnungTyp.LIEFERANT);
+        assertThat(stern.isRead()).isTrue();
+        assertThat(stern.isStarred()).isTrue();
     }
 
     private void backfill(Lieferanten lieferant, String adresse) {

@@ -521,7 +521,8 @@ public class EmailAttachmentProcessingService {
         return LieferantDokumentTyp.SONSTIG;
     }
 
-    private boolean isProcessableAttachment(EmailAttachment attachment) {
+    /** PDF oder XML, kein Inline-Bild – auch für die Vorauswahl in {@link LieferantMailRueckwirkung}. */
+    static boolean isProcessableAttachment(EmailAttachment attachment) {
         if (Boolean.TRUE.equals(attachment.getInlineAttachment())) {
             return false; // Keine Inline-Bilder (Signaturen etc.)
         }
