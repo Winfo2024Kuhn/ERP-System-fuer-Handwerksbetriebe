@@ -1,7 +1,7 @@
 /**
- * Reine Rechenlogik des Terminkalenders (ohne React), damit sie sich einzeln testen lässt:
- * welcher Zeitraum gerade sichtbar ist, welche Stunden die Tagesansicht zeigt und wie
- * sich überlappende Termine nebeneinander aufteilen.
+ * Datums- und Zeitrechnung des Kalenders (ohne React), damit sie sich einzeln testen lässt:
+ * welcher Zeitraum gerade sichtbar ist, welche Stunden das Stundenraster zeigt, wie
+ * sich überlappende Termine nebeneinander aufteilen und wie Datum und Uhrzeit als Text aussehen.
  */
 
 export type KalenderAnsicht = 'monat' | 'woche' | 'tag';
@@ -186,4 +186,46 @@ export function sortiereTermine<T extends { ganztaegig: boolean; startZeit: stri
         const zeit = (zeitInMinuten(a.startZeit) ?? 0) - (zeitInMinuten(b.startZeit) ?? 0);
         return zeit || a.titel.localeCompare(b.titel, 'de');
     });
+}
+
+/** `2026-12-22` → `22.12.2026`. */
+export function datumKurz(datum: string): string {
+    return parseLocalDate(datum).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+/** `2026-09-30` → `Mittwoch, 30. September 2026`. */
+export function datumLang(datum: string): string {
+    return parseLocalDate(datum).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+/** Ein Tag als `22.12.2026`, mehrere als `22.12.2026 – 02.01.2027`. */
+export function zeitraumText(von: string, bis: string): string {
+    return von === bis ? datumKurz(von) : `${datumKurz(von)} – ${datumKurz(bis)}`;
+}
+
+/** `09:00 – 11:30` für zeitgebundene Termine, sonst `null` (ganztägig). */
+export function uhrzeitText(termin: { ganztaegig: boolean; startZeit: string | null; endeZeit: string | null }): string | null {
+    if (termin.ganztaegig || !termin.startZeit) return null;
+    const start = termin.startZeit.substring(0, 5);
+    return termin.endeZeit ? `${start} – ${termin.endeZeit.substring(0, 5)}` : start;
+}
+
+/** `1 Tag`, `7 Tage`. */
+export function anzahlTage(anzahl: number): string {
+    return `${anzahl} ${anzahl === 1 ? 'Tag' : 'Tage'}`;
+}
+
+/** ISO-Kalenderwoche (Woche mit dem ersten Donnerstag ist KW 1). */
+export function kalenderwoche(datum: Date): number {
+    const tag = new Date(Date.UTC(datum.getFullYear(), datum.getMonth(), datum.getDate()));
+    const wochentag = tag.getUTCDay() || 7;
+    tag.setUTCDate(tag.getUTCDate() + 4 - wochentag);
+    const jahresBeginn = new Date(Date.UTC(tag.getUTCFullYear(), 0, 1));
+    return Math.ceil(((tag.getTime() - jahresBeginn.getTime()) / 86400000 + 1) / 7);
+}
+
+/** Einen Schritt vor oder zurück: Monat (ohne über das Monatsende zu laufen), Woche oder Tag. */
+export function blaettere(ansicht: KalenderAnsicht, stichtag: Date, richtung: 1 | -1): Date {
+    if (ansicht === 'monat') return wechsleMonat(stichtag, stichtag.getFullYear(), stichtag.getMonth() + richtung);
+    return addTage(stichtag, (ansicht === 'woche' ? 7 : 1) * richtung);
 }

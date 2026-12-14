@@ -98,11 +98,13 @@ public interface AbwesenheitRepository extends JpaRepository<Abwesenheit, Long> 
         boolean existsByMitarbeiterIdAndDatumAndTyp(Long mitarbeiterId, LocalDate datum, AbwesenheitsTyp typ);
 
         /**
-         * Findet alle Abwesenheiten aller Mitarbeiter in einem Zeitraum (für
-         * Team-Kalender).
+         * Alle Abwesenheiten aller Mitarbeiter in einem Zeitraum für den Team-Kalender,
+         * Mitarbeiter und Urlaubsantrag gleich mitgeladen (kein N+1). Der Zeitraum ist
+         * vom Kalender begrenzt (plus Polster, siehe {@code TeamAbwesenheiten}).
          */
-        @Query("SELECT a FROM Abwesenheit a JOIN FETCH a.mitarbeiter WHERE a.datum >= :von AND a.datum <= :bis ORDER BY a.datum ASC, a.mitarbeiter.nachname ASC")
-        List<Abwesenheit> findAllByDatumBetween(@Param("von") LocalDate von, @Param("bis") LocalDate bis);
+        @Query("SELECT a FROM Abwesenheit a JOIN FETCH a.mitarbeiter LEFT JOIN FETCH a.urlaubsantrag "
+                        + "WHERE a.datum >= :von AND a.datum <= :bis ORDER BY a.datum ASC, a.id ASC")
+        List<Abwesenheit> findFuerTeamkalender(@Param("von") LocalDate von, @Param("bis") LocalDate bis);
 
         /**
          * Findet Abwesenheiten eines Mitarbeiters nach Typ in einem Zeitraum.

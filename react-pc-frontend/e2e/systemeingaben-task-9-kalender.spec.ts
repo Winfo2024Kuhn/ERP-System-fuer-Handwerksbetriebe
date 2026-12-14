@@ -2,7 +2,7 @@ import { test, expect } from './hilfen/test';
 import { stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
 import { designPruefung, uebergaengeAusklingenLassen } from './hilfen/design';
 
-test('Kalender: Uhrzeitentwürfe, Pflichtgrund und eigene Monatsauswahl', async ({ page }, info) => {
+test('Kalender: Uhrzeitentwürfe und Monatssprung, Pflichtgrund, Monatsauswahl im Steuerberater-Bericht', async ({ page }, info) => {
     const writes: { path: string; body: Record<string, unknown> }[] = [];
     const dialogs: string[] = [];
     page.on('dialog', async dialog => { dialogs.push(dialog.type()); await dialog.dismiss(); });
@@ -20,7 +20,7 @@ test('Kalender: Uhrzeitentwürfe, Pflichtgrund und eigene Monatsauswahl', async 
     });
     await page.goto('/kalender');
     await page.getByRole('button', { name: 'Neuer Termin', exact: true }).click();
-    await page.getByPlaceholder('z.B. Montage, Besprechung...').fill('Testtermin');
+    await page.getByLabel(/Titel/).fill('Testtermin');
     const von = page.getByRole('textbox', { name: 'Von', exact: true });
     await von.fill('25:99'); await page.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect(page.getByText(/Bitte Beginn als gültige Uhrzeit/)).toBeVisible(); expect(writes).toHaveLength(0);
@@ -28,6 +28,18 @@ test('Kalender: Uhrzeitentwürfe, Pflichtgrund und eigene Monatsauswahl', async 
     await designPruefung(page, info, 'systemeingaben-task9-termin');
     await page.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect.poll(() => writes.find(w => w.path === '/api/kalender')?.body).toMatchObject({ startZeit: '09:05:00', endeZeit: '10:15:00' });
+    // Monatssprung im Kalenderkopf: Titel öffnet Jahr + zwölf Monate, Escape gibt den Fokus zurück.
+    const naechstesJahr = new Date().getFullYear() + 1;
+    const titel = page.getByRole('heading', { level: 2 }).getByRole('button');
+    await titel.click();
+    const sprung = page.getByRole('dialog', { name: 'Monat wählen' });
+    await expect(sprung).toBeVisible();
+    await sprung.press('Escape'); await expect(sprung).toBeHidden(); await expect(titel).toBeFocused();
+    await titel.click();
+    await sprung.getByRole('button', { name: 'Nächstes Jahr' }).click();
+    await designPruefung(page, info, 'systemeingaben-task9-monatssprung');
+    await sprung.getByRole('button', { name: 'Februar', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 2, name: `Februar ${naechstesJahr}` })).toBeVisible();
     await stubbeZeiterfassungSichtbarkeit(page);
     await page.goto('/zeitbuchungen?mitarbeiterId=1&jahr=2026&monat=8');
     await page.getByText('3', { exact: true }).dblclick();

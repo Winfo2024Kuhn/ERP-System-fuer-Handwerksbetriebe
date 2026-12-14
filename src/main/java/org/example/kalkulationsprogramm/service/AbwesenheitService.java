@@ -215,12 +215,4 @@ public class AbwesenheitService {
             LocalDate bis) {
         return abwesenheitRepository.findByMitarbeiterIdAndDatumBetween(mitarbeiterId, von, bis);
     }
-
-    /**
-     * Gibt alle Abwesenheiten aller Mitarbeiter für einen Zeitraum zurück (für
-     * Team-Kalender).
-     */
-    public List<Abwesenheit> getAllAbwesenheitenForZeitraum(LocalDate von, LocalDate bis) {
-        return abwesenheitRepository.findAllByDatumBetween(von, bis);
-    }
 }
