@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,15 +13,18 @@ import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.domain.EmailProcessingStatus;
 import org.example.kalkulationsprogramm.domain.EmailZuordnungTyp;
+import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public interface EmailRepository extends JpaRepository<Email, Long> {
@@ -234,6 +238,57 @@ public interface EmailRepository extends JpaRepository<Email, Long> {
       """)
   List<Email> findInquiriesVonAdresse(@Param("adresse") String adresse,
       @Param("mitAnzeigename") String mitAnzeigename);
+
+  /**
+   * Ordnet eine Mail dem Lieferanten zu – aber nur, wenn sie in diesem Moment noch frei ist (gleiche
+   * Bedingungen wie {@link #findUnassignedEingangVonAdresse}: unzugeordnet, eingehend, nicht im
+   * Papierkorb, kein Spam) – und nimmt ihr den Anfrage-Verdacht. Gezieltes UPDATE statt
+   * {@code saveAndFlush} einer früher geladenen Mail: Was der Nutzer inzwischen geändert hat (gelesen,
+   * Stern, Papierkorb, andere Zuordnung), bleibt erhalten. Für lange Hintergrund-Läufe
+   * ({@code LieferantMailRueckwirkung}), in denen zwischen Laden und Zuordnen KI-Analysen laufen.
+   *
+   * @return 1, wenn diese Mail jetzt zugeordnet wurde; 0, wenn sie inzwischen nicht mehr frei war
+   */
+  @Transactional
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query("""
+      UPDATE Email e
+      SET e.lieferant = :lieferant,
+          e.zuordnungTyp = :lieferantTyp,
+          e.projekt = null,
+          e.anfrage = null,
+          e.steuerberater = null,
+          e.isPotentialInquiry = false,
+          e.inquiryScore = 0
+      WHERE e.id = :id
+        AND e.zuordnungTyp = :frei
+        AND e.direction = 'IN'
+        AND e.deletedAt IS NULL
+        AND (e.einordnung.kategorie IS NULL OR e.einordnung.kategorie <> 'SPAM')
+      """)
+  int ordneLieferantZuWennFrei(@Param("id") Long id, @Param("lieferant") Lieferanten lieferant,
+      @Param("lieferantTyp") EmailZuordnungTyp lieferantTyp, @Param("frei") EmailZuordnungTyp frei);
+
+  /** Siehe {@link #ordneLieferantZuWennFrei(Long, Lieferanten, EmailZuordnungTyp, EmailZuordnungTyp)}. */
+  default int ordneLieferantZuWennFrei(Long id, Lieferanten lieferant) {
+    return ordneLieferantZuWennFrei(id, lieferant, EmailZuordnungTyp.LIEFERANT, EmailZuordnungTyp.KEINE);
+  }
+
+  /**
+   * Nimmt diesen Mails den Anfrage-Verdacht – gezieltes UPDATE nur dieser zwei Spalten, damit
+   * zwischenzeitliche Änderungen des Nutzers nicht überschrieben werden. Nur mit nicht leerer Liste
+   * aufrufen.
+   *
+   * @return Anzahl der Mails, die den Verdacht verloren haben
+   */
+  @Transactional
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query("""
+      UPDATE Email e
+      SET e.isPotentialInquiry = false, e.inquiryScore = 0
+      WHERE e.id IN :ids AND e.isPotentialInquiry = true
+      """)
+  int entferneAnfrageVerdacht(@Param("ids") Collection<Long> ids);
 
   private static String normalisiereAdresse(String address) {
     return address == null ? "" : address.trim().toLowerCase(java.util.Locale.ROOT);
