@@ -8,13 +8,18 @@ import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
 
 /**
- * Welcher Dateityp (MIME-Typ) für einen Mail-Anhang gespeichert wird, dessen Endung schon geprüft ist.
+ * Welcher Dateityp (MIME-Typ) für einen Mail-Anhang gespeichert und verschickt wird – die eine Quelle
+ * für Entwürfe und alle Versandwege.
  *
  * <p>Der Typ, den der Browser mitschickt, ist eine reine Client-Angabe: Projekt-Dateien tragen den beim
  * Hochladen geratenen Typ ({@code application/x-pdf}, {@code binary/octet-stream},
- * {@code application/pdf; name=…}). Er bringt keine Sicherheit und lehnt deshalb keine Datei ab. Das
- * Sicherheits-Tor sind Endungs-Positivliste, Sperrliste und die Erkennung ausführbarer Inhalte beim
- * Aufrufer ({@code EmailDraftService}).</p>
+ * {@code application/pdf; name=…}), Anhänge von Eingangsmails den rohen Typ ihres Mail-Teils. Er bringt
+ * keine Sicherheit und lehnt deshalb keine Datei ab. Das Sicherheits-Tor beim Entwurf sind
+ * Endungs-Positivliste, Sperrliste und die Erkennung ausführbarer Inhalte ({@code EmailDraftService}).</p>
+ *
+ * <p>Aufrufer: {@code EmailDraftService} (Entwurfs-Anhänge), {@link VersandAnhang} (Senden, Antworten,
+ * Weiterleiten im E-Mail-Center und Lieferanten-Mail) und {@code AusgangsmailService} (gespeicherte
+ * Anhänge gesendeter Mails, die später weitergeleitet werden können).</p>
  *
  * <p>Gespeichert wird nur ein Typ aus {@link #ERLAUBTE_TYPEN} oder {@code application/octet-stream}:
  * Die Endung gewinnt (Spring {@link MediaTypeFactory} plus {@link #ERGAENZUNGEN} für Endungen, die Spring
@@ -28,7 +33,7 @@ public final class AnhangDateityp {
 
     static final String NEUTRAL = MediaType.APPLICATION_OCTET_STREAM_VALUE;
 
-    /** Typen, die ein Entwurfs-Anhang tragen darf (ohne Parameter, klein). */
+    /** Typen, die ein Mail-Anhang tragen darf (ohne Parameter, klein). */
     static final Set<String> ERLAUBTE_TYPEN = Set.of(
             "application/pdf", "text/plain", "text/csv", "text/xml", "application/xml", "application/json",
             "application/rtf", "text/rtf", "message/rfc822", "application/vnd.ms-outlook", "text/calendar", "text/vcard",
@@ -58,7 +63,7 @@ public final class AnhangDateityp {
     }
 
     /**
-     * @param dateiname bereinigter Dateiname mit bereits geprüfter Endung
+     * @param dateiname bereinigter Dateiname (beim Entwurf mit bereits geprüfter Endung)
      * @param clientTyp vom Client gemeldeter Typ, darf {@code null}, leer oder Unsinn sein
      * @return ein Typ aus {@link #ERLAUBTE_TYPEN} oder {@code application/octet-stream}
      */

@@ -23,6 +23,7 @@ import org.example.kalkulationsprogramm.dto.Lieferant.LieferantEmailDto;
 import org.example.kalkulationsprogramm.dto.Projekt.ProjektEmailDto;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
 import org.example.kalkulationsprogramm.service.mail.SmtpVersandFabrik;
+import org.example.kalkulationsprogramm.service.mail.VersandAnhang;
 import org.example.kalkulationsprogramm.util.EmailHtmlSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -129,9 +130,8 @@ public class LieferantEmailVersandService {
             if (datei.isEmpty()) {
                 continue;
             }
-            String rohName = datei.getOriginalFilename() != null ? datei.getOriginalFilename() : "attachment";
-            String sichererName = Path.of(rohName).getFileName().toString().replaceAll("[\\\\/:*?\"<>|]", "_");
-            String gespeicherterName = UUID.randomUUID() + "_" + sichererName;
+            EmailService.Attachment versandAnhang = VersandAnhang.aus(datei);
+            String gespeicherterName = UUID.randomUUID() + "_" + versandAnhang.filename();
             Path ziel = zielOrdner.resolve(gespeicherterName).normalize();
             if (!ziel.startsWith(zielOrdner)) {
                 throw new IllegalArgumentException("Ungültiger Dateiname für Anhang");
@@ -140,13 +140,13 @@ public class LieferantEmailVersandService {
 
             var anhang = new EmailAttachment();
             anhang.setEmail(email);
-            anhang.setOriginalFilename(rohName);
+            anhang.setOriginalFilename(versandAnhang.filename());
             anhang.setStoredFilename(gespeicherterName);
             anhang.setSizeBytes(datei.getSize());
-            anhang.setMimeType(datei.getContentType());
+            anhang.setMimeType(versandAnhang.mimeType());
             email.addAttachment(anhang);
 
-            versand.add(new EmailService.Attachment(datei.getBytes(), sichererName, datei.getContentType()));
+            versand.add(versandAnhang);
         }
         return versand;
     }
