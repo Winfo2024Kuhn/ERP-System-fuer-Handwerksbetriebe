@@ -5,7 +5,7 @@ import { SystemSetupConfigurator } from '../components/settings/SystemSetupConfi
  * Seite „System-Einstellungen".
  *
  * <p>Der gesamte Inhalt steckt in {@link SystemSetupConfigurator} und ist dort
- * in Reiter aufgeteilt (E-Mail, Dateien, KI-Funktionen, Zeiterfassung, Telefon,
+ * in Reiter aufgeteilt (E-Mail, Dateien, KI-Funktionen, Zeiterfassung, Kalender, Telefon,
  * Abteilungen & Rechte). Diese
  * Seite setzt nur noch den Rahmen — dieselbe Komponente trägt auch die
  * Ersteinrichtung nach der ersten Anmeldung.</p>
@@ -15,7 +15,7 @@ export default function EinstellungenEditor() {
         <PageLayout
             ribbonCategory="Administration"
             title="System-Einstellungen"
-            subtitle="E-Mail, Dateiablage, KI-Funktionen, Zeiterfassung, Telefon, Lieferanten-Shops sowie Abteilungen & Rechte einrichten"
+            subtitle="E-Mail, Dateiablage, KI-Funktionen, Zeiterfassung, Kalender, Telefon, Lieferanten-Shops sowie Abteilungen & Rechte einrichten"
         >
             <SystemSetupConfigurator />
         </PageLayout>

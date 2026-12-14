@@ -57,6 +57,7 @@ public class KundenDetailService {
         dto.setName(kunde.getName());
         dto.setAnrede(kunde.getAnrede() != null ? kunde.getAnrede().name() : null);
         dto.setAnsprechspartner(kunde.getAnsprechspartner());
+        dto.setGeburtstag(kunde.getGeburtstag());
         dto.setStrasse(kunde.getStrasse());
         dto.setPlz(kunde.getPlz());
         dto.setOrt(kunde.getOrt());

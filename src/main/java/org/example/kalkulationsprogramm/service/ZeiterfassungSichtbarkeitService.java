@@ -25,10 +25,9 @@ import lombok.RequiredArgsConstructor;
  * Ein PC-Zugang ohne verknüpften Mitarbeiter sieht den Bereich nur als Admin.
  * Die Handy-App (Stempeln, Urlaub beantragen) ist davon nicht betroffen.
  *
- * <p>Dasselbe Recht entscheidet, wer am PC Krankheit anderer Mitarbeiter sieht
- * ({@link GesundheitsdatenSichtService}), und das Backend sperrt die
- * Zeiterfassungs-Daten ohne dieses Recht
- * ({@code config.ZeiterfassungZugriffInterceptor}).
+ * <p>Ohne dieses Recht sperrt das Backend die Zeiterfassungs-Daten
+ * ({@code config.ZeiterfassungZugriffInterceptor}). Wer im Kalender Krankheit anderer sieht,
+ * regelt dagegen die Einstellung „Wer sieht was“ ({@code SichtRegeln}).
  */
 @Service
 @RequiredArgsConstructor

@@ -11,6 +11,9 @@ import java.util.Optional;
 public interface AbteilungRepository extends JpaRepository<Abteilung, Long> {
     Optional<Abteilung> findByName(String name);
 
+    /** Wie viele dieser IDs gibt es? Prüft Abteilungs-Auswahlen ohne alle Abteilungen zu laden. */
+    long countByIdIn(java.util.Collection<Long> ids);
+
     /** Gibt es den Namen schon? Groß-/Kleinschreibung zählt nicht – „Montage“ und „montage“ wären sonst zwei Abteilungen. */
     boolean existsByNameIgnoreCase(String name);
 

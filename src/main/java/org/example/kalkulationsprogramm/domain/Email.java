@@ -42,7 +42,7 @@ import org.hibernate.type.SqlTypes;
  * Zuordnung ist exklusiv: Eine Email gehört zu genau EINER Entität (Projekt, Anfrage oder Lieferant).
  */
 @Entity
-@EntityListeners(EmailSuchtextPflege.class)
+@EntityListeners({EmailSuchtextPflege.class, AnfrageAntwortBeobachter.class})
 @Table(name = "email", indexes = {
     @Index(name = "idx_email_message_id", columnList = "messageId", unique = true),
     @Index(name = "idx_email_sender_domain", columnList = "senderDomain"),

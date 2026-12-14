@@ -6,7 +6,7 @@ import { Button } from '../components/ui/button';
 import { EintragDetail } from '../features/kalender/EintragDetail';
 import { KalenderKopf } from '../features/kalender/KalenderKopf';
 import { KalenderLegende } from '../features/kalender/KalenderLegende';
-import { filtereNachArten } from '../features/kalender/kalenderModell';
+import { filtereNachArten, terminDetail, type KalenderInhalt } from '../features/kalender/kalenderModell';
 import type { DetailEintrag, Termin } from '../features/kalender/kalenderTypen';
 import {
     blaettere, formatLocalDate, parseLocalDate, sichtbarerZeitraum, tageImZeitraum, type KalenderAnsicht,
@@ -24,6 +24,8 @@ function datumAusLink(params: URLSearchParams): Date | null {
     const datum = parseLocalDate(wert);
     return Number.isNaN(datum.getTime()) ? null : datum;
 }
+
+const anzahlEintraege = (i: KalenderInhalt) => i.termine.length + i.bloecke.length + i.feiertage.length + i.geburtstage.length;
 
 const heuteOhneZeit = () => parseLocalDate(formatLocalDate(new Date()));
 
@@ -70,8 +72,10 @@ export default function TerminKalender() {
         if (dialog?.termin) setDetail({ art: 'TERMIN', termin: dialog.termin });
         setDialog(null);
     };
-    const nichtsDa = sichtbar.termine.length + sichtbar.bloecke.length + sichtbar.feiertage.length === 0;
-    const ersterLauf = laden && inhalt.termine.length + inhalt.bloecke.length + inhalt.feiertage.length === 0;
+    const nichtsDa = anzahlEintraege(sichtbar) === 0;
+    const ersterLauf = laden && anzahlEintraege(inhalt) === 0;
+    // Erledigt umgeschaltet: Panel zeigt sofort den neuen Stand, der Kalender holt ihn nach.
+    const nachErledigt = (termin: Termin) => { setDetail(terminDetail(termin)); neuLaden(); };
 
     return (
         <PageLayout ribbonCategory="Projektmanagement" title="Kalender" subtitle="Termine planen und sehen, wer wann fehlt.">
@@ -122,6 +126,7 @@ export default function TerminKalender() {
                     onSchliessen={() => setDetail(null)}
                     onBearbeiten={termin => { setDetail(null); setDialog({ datum: termin.datum, termin }); }}
                     onGeloescht={nachAenderung}
+                    onGeaendert={nachErledigt}
                 />
             )}
             {dialog && (

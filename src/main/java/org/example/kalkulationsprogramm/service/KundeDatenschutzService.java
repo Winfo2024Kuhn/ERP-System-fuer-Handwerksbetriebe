@@ -177,6 +177,7 @@ public class KundeDatenschutzService {
         kunde.setTelefon(null);
         kunde.setMobiltelefon(null);
         kunde.setAnsprechspartner(null);
+        kunde.setGeburtstag(null);
         kunde.getKundenEmails().clear();
         // Die Adressen an Projekten und Anfragen ordnen sonst weiter neue Mails zu.
         unterlagen.projekte().forEach(p -> p.getKundenEmails().clear());
@@ -224,6 +225,7 @@ public class KundeDatenschutzService {
         kunde.setTelefon(null);
         kunde.setMobiltelefon(null);
         kunde.setAnsprechspartner(null);
+        kunde.setGeburtstag(null);
         kunde.getKundenEmails().clear();
         // Baustellen-Anschrift leeren; die Bezeichnung (Bauvorhaben) bleibt, damit Projekte unterscheidbar sind.
         for (Projekt p : unterlagen.projekte()) {
@@ -412,10 +414,14 @@ public class KundeDatenschutzService {
         }
     }
 
-    /** Notizen und weitere Rufnummern weg; Termine, Anrufe und Sprachnachrichten verlieren nur den Kundenbezug. */
+    /**
+     * Notizen und weitere Rufnummern weg; Termine, Anrufe und Sprachnachrichten verlieren nur den Kundenbezug.
+     * Rückmelde-Termine zu Website-Anfragen bekommen vorher einen neutralen Titel ohne Namen.
+     */
     private void entferneNebendaten(Long kundeId) {
         notizRepository.loescheAlleVonKunde(kundeId);
         rufnummerRepository.loescheAlleVonKunde(kundeId);
+        kalenderRepository.neutralisiereRueckmeldeTermine(kundeId);
         kalenderRepository.loeseVonKunde(kundeId);
         anrufRepository.loeseVonKunde(kundeId);
         sprachnachrichtRepository.loeseVonKunde(kundeId);

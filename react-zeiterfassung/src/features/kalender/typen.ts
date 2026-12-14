@@ -5,9 +5,16 @@ export interface Teilnehmer {
     name: string
 }
 
+/** `ANFRAGE_FRIST` = Antwortfrist zu einer Website-Anfrage, vom Server angelegt. */
+export type KalenderEintragArt = 'TERMIN' | 'ANFRAGE_FRIST'
+
 /** Kalendereintrag, wie ihn /api/kalender/mobile liefert. */
 export interface KalenderEintrag {
     id: number
+    /** Fehlt bei älteren Servern; dann ist es ein normaler Termin. */
+    art?: KalenderEintragArt
+    /** Zeitpunkt, an dem die Antwortfrist erledigt wurde (ISO), sonst null. */
+    erledigtAm?: string | null
     titel: string
     beschreibung: string | null
     datum: string
@@ -23,6 +30,8 @@ export interface KalenderEintrag {
     lieferantName: string | null
     anfrageId: number | null
     anfrageBetreff: string | null
+    /** Nur Antwortfristen: Eingang der Anfrage (YYYY-MM-DD). */
+    anfrageEingangAm?: string | null
     erstellerId: number | null
     erstellerName: string | null
     teilnehmer: Teilnehmer[]
@@ -50,8 +59,20 @@ export interface Feiertag {
     bezeichnung: string
 }
 
+/** Geburtstag, wie ihn /api/kalender/mobile/geburtstage liefert: ohne Alter und ohne Geburtsjahr. */
+export interface Geburtstag {
+    /** Tag im abgefragten Jahr (`YYYY-MM-DD`). */
+    datum: string
+    art: 'MITARBEITER' | 'KUNDE' | 'LIEFERANT_ANSPRECHPARTNER'
+    name: string
+    firma: string | null
+    mitarbeiterId: number | null
+    kundeId: number | null
+    lieferantId: number | null
+}
+
 /** Art eines Eintrags – bestimmt Farbe, Beschriftung und Icon. */
-export type EintragArt = AbwesenheitTyp | 'FEIERTAG' | 'TERMIN'
+export type EintragArt = AbwesenheitTyp | 'FEIERTAG' | 'TERMIN' | 'ANFRAGE_FRIST' | 'GEBURTSTAG'
 
 export const EINTRAG_ARTEN: Record<EintragArt, { farbe: string; label: string }> = {
     URLAUB: { farbe: '#0ea5e9', label: 'Urlaub' },
@@ -61,10 +82,14 @@ export const EINTRAG_ARTEN: Record<EintragArt, { farbe: string; label: string }>
     ZEITAUSGLEICH: { farbe: '#f59e0b', label: 'Zeitausgleich' },
     FEIERTAG: { farbe: '#f43f5e', label: 'Feiertag' },
     TERMIN: { farbe: '#7c3aed', label: 'Termin' },
+    ANFRAGE_FRIST: { farbe: '#d946ef', label: 'Website-Anfrage' },
+    GEBURTSTAG: { farbe: '#6366f1', label: 'Geburtstag' },
 }
 
 /** Reihenfolge der Legende und der Sortierung innerhalb eines Tages. */
-export const EINTRAG_ART_REIHENFOLGE: EintragArt[] = ['FEIERTAG', 'URLAUB', 'KRANKHEIT', 'ABWESEND', 'FORTBILDUNG', 'ZEITAUSGLEICH', 'TERMIN']
+export const EINTRAG_ART_REIHENFOLGE: EintragArt[] = [
+    'FEIERTAG', 'GEBURTSTAG', 'URLAUB', 'KRANKHEIT', 'ABWESEND', 'FORTBILDUNG', 'ZEITAUSGLEICH', 'ANFRAGE_FRIST', 'TERMIN',
+]
 
 export type VerknuepfungArt = 'projekt' | 'kunde' | 'lieferant' | 'anfrage'
 
@@ -96,6 +121,16 @@ export interface KalenderTermin {
     erstellerName: string | null
     teilnehmer: Teilnehmer[]
     verknuepfungen: Verknuepfung[]
+    /** Nur Antwortfristen: schon erledigt (durchgestrichen, blass). */
+    erledigt?: boolean
+    /** Nur Antwortfristen: wann erledigt (ISO-Zeitpunkt), sonst null. */
+    erledigtAm?: string | null
+    /** Nur Antwortfristen: die Anfrage hinter dem Eintrag (Link „Anfrage öffnen“). */
+    anfrageId?: number | null
+    /** Nur Antwortfristen: Kunde, Bauvorhaben und Eingang der Anfrage. */
+    frist?: { kunde: string | null; bauvorhaben: string | null; eingangAm: string | null } | null
+    /** Nur Geburtstage: wer Geburtstag hat. */
+    person?: { name: string; firma: string | null } | null
 }
 
 /** Sichtbarer Datumsbereich (beide Grenzen inklusive, ISO-Datum). */

@@ -1,7 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { AlertTriangle, ArrowLeft, CalendarDays, ChevronRight, Clock, User } from 'lucide-react'
-import type { ComponentType, SVGProps } from 'react'
 import { useToast } from '../components/ui/toast'
 import { EINTRAG_ARTEN, type KalenderTermin, type VerknuepfungArt } from '../features/kalender/typen'
 import { formatDatumLang, formatZeitraum, heuteIso, istGueltigesIsoDatum } from '../features/kalender/kalenderDaten'
@@ -9,6 +8,8 @@ import { useKalenderDaten } from '../features/kalender/useKalenderDaten'
 import { VERKNUEPFUNG_ICONS } from '../features/kalender/icons'
 import { kalenderPfadMitSheet } from '../features/kalender/pfade'
 import { LeerZustand } from '../features/kalender/TagesListe'
+import { InfoZeile } from '../features/kalender/InfoZeile'
+import { AnfrageFristKarte, GeburtstagKarte } from '../features/kalender/EintragZusatz'
 
 interface TerminDetailPageProps {
     token: string | null
@@ -69,7 +70,7 @@ export default function TerminDetailPage({ token }: TerminDetailPageProps) {
                         <ArrowLeft aria-hidden="true" className="h-5 w-5" />
                     </button>
                     <div className="min-w-0 flex-1">
-                        <h1 className="text-lg font-bold text-slate-900">Termin</h1>
+                        <h1 className="text-lg font-bold text-slate-900">{termin ? EINTRAG_ARTEN[termin.art].label : 'Termin'}</h1>
                         {datum && <p className="text-xs text-slate-500">{formatDatumLang(datum)}</p>}
                     </div>
                 </div>
@@ -103,6 +104,9 @@ export default function TerminDetailPage({ token }: TerminDetailPageProps) {
 
 function TerminDetails({ termin, onVerknuepfung }: { termin: KalenderTermin; onVerknuepfung: (art: VerknuepfungArt, id: number) => void }) {
     const art = EINTRAG_ARTEN[termin.art]
+    const istFrist = termin.art === 'ANFRAGE_FRIST'
+    // Bei der Antwortfrist steht die Anfrage schon in der eigenen Karte.
+    const verknuepfungen = istFrist ? termin.verknuepfungen.filter(v => v.art !== 'anfrage') : termin.verknuepfungen
     return (
         <>
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -111,7 +115,7 @@ function TerminDetails({ termin, onVerknuepfung }: { termin: KalenderTermin; onV
                     {art.label}
                 </span>
                 <h2 className="mt-3 text-xl font-bold leading-snug text-slate-900">{termin.titel}</h2>
-                {termin.untertitel !== art.label && termin.verknuepfungen.length === 0 && (
+                {termin.untertitel !== art.label && termin.verknuepfungen.length === 0 && !termin.person && (
                     <p className="mt-1 text-sm text-slate-500">{termin.untertitel}</p>
                 )}
                 <dl className="mt-4 divide-y divide-slate-100">
@@ -120,6 +124,9 @@ function TerminDetails({ termin, onVerknuepfung }: { termin: KalenderTermin; onV
                     {termin.erstellerName && <InfoZeile icon={User} label="Erstellt von" wert={termin.erstellerName} />}
                 </dl>
             </section>
+
+            {istFrist && <AnfrageFristKarte termin={termin} onAnfrage={id => onVerknuepfung('anfrage', id)} />}
+            {termin.art === 'GEBURTSTAG' && <GeburtstagKarte termin={termin} />}
 
             {termin.beschreibung && (
                 <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -144,11 +151,11 @@ function TerminDetails({ termin, onVerknuepfung }: { termin: KalenderTermin; onV
                 </section>
             )}
 
-            {termin.verknuepfungen.length > 0 && (
+            {verknuepfungen.length > 0 && (
                 <section className="rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
                     <h3 className="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Verknüpft mit</h3>
                     <ul className="divide-y divide-slate-100">
-                        {termin.verknuepfungen.map(v => {
+                        {verknuepfungen.map(v => {
                             const Icon = VERKNUEPFUNG_ICONS[v.art]
                             return (
                                 <li key={`${v.art}-${v.id}`}>
@@ -173,20 +180,6 @@ function TerminDetails({ termin, onVerknuepfung }: { termin: KalenderTermin; onV
                 </section>
             )}
         </>
-    )
-}
-
-function InfoZeile({ icon: Icon, label, wert }: { icon: ComponentType<SVGProps<SVGSVGElement>>; label: string; wert: string }) {
-    return (
-        <div className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100">
-                <Icon aria-hidden="true" className="h-4 w-4 text-slate-600" />
-            </span>
-            <div className="min-w-0">
-                <dt className="text-xs text-slate-500">{label}</dt>
-                <dd className="text-sm font-medium text-slate-900">{wert}</dd>
-            </div>
-        </div>
     )
 }
 

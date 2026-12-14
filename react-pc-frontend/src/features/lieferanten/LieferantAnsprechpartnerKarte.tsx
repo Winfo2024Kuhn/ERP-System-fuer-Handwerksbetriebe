@@ -1,8 +1,14 @@
 import { useId, type ComponentType, type ReactNode } from 'react';
-import { Edit2, Loader2, Mail, Phone, Smartphone, StickyNote, Trash2 } from 'lucide-react';
+import { Cake, Edit2, Loader2, Mail, Phone, Smartphone, StickyNote, Trash2 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { ZurueckrufenKnopf } from '../telefon/ZurueckrufenKnopf';
 import { anzeigeName, type LieferantAnsprechpartner } from './ansprechpartnerEntwurf';
+
+/** „1. Mai“: Tag und Monat, ohne Jahr und ohne Alter. */
+function geburtstagOhneJahr(iso: string): string {
+    const [jahr, monat, tag] = iso.split('-').map(Number);
+    return new Date(jahr, monat - 1, tag).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
+}
 
 interface Props {
     ansprechpartner: LieferantAnsprechpartner;
@@ -31,6 +37,11 @@ export function LieferantAnsprechpartnerKarte({ ansprechpartner: ap, loescht, ge
                     {ap.email && (
                         <Zeile symbol={Mail} titel="E-Mail">
                             <a href={`mailto:${encodeURI(ap.email)}`} className="text-rose-700 hover:underline break-all">{ap.email}</a>
+                        </Zeile>
+                    )}
+                    {ap.geburtstag && (
+                        <Zeile symbol={Cake} titel="Geburtstag">
+                            <span>{geburtstagOhneJahr(ap.geburtstag)}</span>
                         </Zeile>
                     )}
                     {ap.notiz && (

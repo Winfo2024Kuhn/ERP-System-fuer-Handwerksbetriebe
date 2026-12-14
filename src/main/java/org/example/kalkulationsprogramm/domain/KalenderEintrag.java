@@ -43,6 +43,14 @@ public class KalenderEintrag {
     @Column(nullable = false)
     private boolean ganztaegig = false;
 
+    /** Von Hand angelegt oder automatische Antwortfrist einer Website-Anfrage. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private KalenderEintragArt art = KalenderEintragArt.TERMIN;
+
+    /** Wann der Eintrag als erledigt markiert wurde (automatisch oder von Hand), sonst {@code null}. */
+    private LocalDateTime erledigtAm;
+
     /**
      * Hex-Farbcode für die Kalenderanzeige (z.B. "#dc2626")
      */
@@ -90,6 +98,18 @@ public class KalenderEintrag {
     private LocalDateTime erstelltAm;
 
     private LocalDateTime aktualisiertAm;
+
+    /**
+     * Anfrage wird Projekt: Der Termin hängt danach am Projekt. Ein offener Rückmelde-Termin gilt damit als
+     * erledigt (die Anfrage ist beantwortet); ein schon gesetzter Zeitpunkt bleibt.
+     */
+    public void haengeAnProjekt(Projekt neuesProjekt, LocalDateTime jetzt) {
+        if (art == KalenderEintragArt.ANFRAGE_FRIST && erledigtAm == null) {
+            erledigtAm = jetzt;
+        }
+        anfrage = null;
+        projekt = neuesProjekt;
+    }
 
     @PrePersist
     protected void onCreate() {

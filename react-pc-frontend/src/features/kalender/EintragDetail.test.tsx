@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EintragDetail } from './EintragDetail';
-import type { AbwesenheitBlock, DetailEintrag, Termin } from './kalenderTypen';
+import type { AbwesenheitBlock, DetailEintrag, Geburtstag, Termin } from './kalenderTypen';
 
 const { toast, bestaetigen, sichtbarkeit } = vi.hoisted(() => ({
     toast: { error: vi.fn(), success: vi.fn() },
@@ -36,8 +36,8 @@ const urlaub = (teil: Partial<AbwesenheitBlock> = {}): AbwesenheitBlock => ({
     urlaubsantragId: 5, antragStatus: 'GENEHMIGT', notiz: 'Skiurlaub', ...teil,
 });
 
-function zeige(eintrag: DetailEintrag, handler: Partial<{ onBearbeiten: (t: Termin) => void; onGeloescht: () => void; onSchliessen: () => void }> = {}) {
-    const props = { onBearbeiten: vi.fn(), onGeloescht: vi.fn(), onSchliessen: vi.fn(), ...handler };
+function zeige(eintrag: DetailEintrag, handler: Partial<{ onBearbeiten: (t: Termin) => void; onGeloescht: () => void; onSchliessen: () => void; onGeaendert: (t: Termin) => void }> = {}) {
+    const props = { onBearbeiten: vi.fn(), onGeloescht: vi.fn(), onSchliessen: vi.fn(), onGeaendert: vi.fn(), ...handler };
     render(<MemoryRouter><EintragDetail eintrag={eintrag} {...props} /></MemoryRouter>);
     return props;
 }
@@ -156,5 +156,103 @@ describe('Feiertag im Seitenpanel', () => {
         const props = zeige({ art: 'FEIERTAG', feiertag: { datum: '2026-12-25', bezeichnung: '1. Weihnachtstag' } });
         fireEvent.keyDown(document, { key: 'Escape' });
         expect(props.onSchliessen).toHaveBeenCalled();
+    });
+});
+
+const frist = (teil: Partial<Termin> = {}): Termin => termin({
+    id: 50, titel: 'Rückmeldung: Max Mustermann – Carport', beschreibung: null, datum: '2026-12-18', startZeit: null, endeZeit: null,
+    ganztaegig: true, farbe: null, projektId: null, projektName: null, kundeId: null, kundeName: 'Max Mustermann', anfrageId: 9, anfrageBetreff: 'Carport',
+    anfrageEingangAm: '2026-12-14', erstellerId: null, erstellerName: null, teilnehmer: [],
+    darfBearbeiten: false, art: 'ANFRAGE_FRIST', erledigtAm: null, ...teil,
+});
+
+describe('Website-Anfrage im Seitenpanel', () => {
+    it('zeigt Kunde, Bauvorhaben, Eingang und Frist und verlinkt die Anfrage', () => {
+        zeige({ art: 'ANFRAGE_FRIST', termin: frist() });
+        const panel = screen.getByRole('dialog', { name: 'Rückmeldung: Max Mustermann – Carport' });
+        expect(panel).toHaveTextContent('Website-Anfrage');
+        expect(panel).toHaveTextContent('Max Mustermann');
+        expect(panel).toHaveTextContent('Carport');
+        expect(panel).toHaveTextContent('Montag, 14. Dezember 2026');
+        expect(panel).toHaveTextContent('Freitag, 18. Dezember 2026');
+        expect(within(panel).getByRole('link', { name: 'Anfrage öffnen' })).toHaveAttribute('href', '/anfragen?anfrageId=9');
+        // Website-Anfragen bearbeitet und löscht man nicht von Hand.
+        expect(screen.queryByRole('button', { name: 'Bearbeiten' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Löschen' })).not.toBeInTheDocument();
+    });
+
+    it('nach Übernahme ins Projekt: „Projekt öffnen“ statt „Anfrage öffnen“, ohne Eingangsdatum', () => {
+        zeige({ art: 'ANFRAGE_FRIST', termin: frist({
+            anfrageId: null, anfrageEingangAm: null, projektId: 4, projektName: 'Carport Musterstraße', erledigtAm: '2026-12-15T10:12:00',
+        }) });
+        const panel = screen.getByRole('dialog');
+        expect(within(panel).getByRole('link', { name: 'Projekt öffnen' })).toHaveAttribute('href', '/projekte?projektId=4');
+        expect(within(panel).queryByRole('link', { name: 'Anfrage öffnen' })).not.toBeInTheDocument();
+        expect(panel).not.toHaveTextContent('Eingegangen am');
+        expect(panel).toHaveTextContent('Max Mustermann');
+    });
+
+    it('„Als erledigt markieren“ speichert, meldet sich und reicht den neuen Stand weiter', async () => {
+        const erledigt = frist({ erledigtAm: '2026-12-15T10:12:00' });
+        fetchMock.mockResolvedValueOnce({ ok: true, json: async () => erledigt });
+        const props = zeige({ art: 'ANFRAGE_FRIST', termin: frist() });
+        fireEvent.click(screen.getByRole('button', { name: 'Als erledigt markieren' }));
+        await waitFor(() => expect(props.onGeaendert).toHaveBeenCalledWith(erledigt));
+        expect(fetchMock).toHaveBeenCalledWith('/api/kalender/50/erledigt', expect.objectContaining({
+            method: 'PUT', body: JSON.stringify({ erledigt: true }),
+        }));
+        expect(toast.success).toHaveBeenCalledWith('Rückmeldung als erledigt markiert.');
+    });
+
+    it('erledigt: zeigt wann und bietet „Wieder öffnen“ an', async () => {
+        fetchMock.mockResolvedValueOnce({ ok: true, json: async () => frist() });
+        const props = zeige({ art: 'ANFRAGE_FRIST', termin: frist({ erledigtAm: '2026-12-15T10:12:00' }) });
+        expect(screen.getByRole('dialog')).toHaveTextContent('Erledigt am 15.12.2026 um 10:12 Uhr');
+        fireEvent.click(screen.getByRole('button', { name: 'Wieder öffnen' }));
+        await waitFor(() => expect(props.onGeaendert).toHaveBeenCalled());
+        expect(fetchMock).toHaveBeenCalledWith('/api/kalender/50/erledigt', expect.objectContaining({ body: JSON.stringify({ erledigt: false }) }));
+        expect(toast.success).toHaveBeenCalledWith('Rückmeldung wieder offen.');
+    });
+
+    it('meldet Fehler des Servers und ändert nichts', async () => {
+        fetchMock.mockResolvedValueOnce({ ok: false, status: 403, json: async () => ({ message: 'Keine Berechtigung.' }) });
+        const props = zeige({ art: 'ANFRAGE_FRIST', termin: frist() });
+        fireEvent.click(screen.getByRole('button', { name: 'Als erledigt markieren' }));
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Keine Berechtigung.'));
+        expect(props.onGeaendert).not.toHaveBeenCalled();
+        expect(screen.getByRole('button', { name: 'Als erledigt markieren' })).toBeEnabled();
+    });
+});
+
+const geburtstag = (teil: Partial<Geburtstag> = {}): Geburtstag => ({
+    datum: '2026-12-17', art: 'KUNDE', name: 'Max Mustermann', firma: 'Muster GmbH', mitarbeiterId: null, kundeId: 7, lieferantId: null, ...teil,
+});
+
+describe('Geburtstag im Seitenpanel', () => {
+    it('Kunde: Name, Firma, Tag und Link zum Kunden, kein Alter', () => {
+        zeige({ art: 'GEBURTSTAG', geburtstag: geburtstag() });
+        const panel = screen.getByRole('dialog', { name: 'Max Mustermann' });
+        expect(panel).toHaveTextContent('Geburtstag');
+        expect(panel).toHaveTextContent('Muster GmbH');
+        expect(panel).toHaveTextContent('Donnerstag, 17. Dezember');
+        expect(panel).not.toHaveTextContent(/Jahre|alt\b/);
+        expect(within(panel).getByRole('link', { name: /Kunden öffnen/ })).toHaveAttribute('href', '/kunden?kundeId=7');
+    });
+
+    it('Lieferanten-Ansprechpartner: Link in den Reiter „Ansprechpartner“', () => {
+        zeige({ art: 'GEBURTSTAG', geburtstag: geburtstag({ art: 'LIEFERANT_ANSPRECHPARTNER', kundeId: null, lieferantId: 3, firma: 'Muster Stahl GmbH' }) });
+        expect(screen.getByRole('link', { name: /Lieferanten öffnen/ })).toHaveAttribute('href', '/lieferanten?lieferantId=3&tab=ansprechpartner');
+    });
+
+    it('Mitarbeiter: Link zu den Mitarbeitern nur mit Recht', () => {
+        zeige({ art: 'GEBURTSTAG', geburtstag: geburtstag({ art: 'MITARBEITER', kundeId: null, mitarbeiterId: 2, firma: null }) });
+        expect(screen.getByRole('dialog')).toHaveTextContent('Mitarbeiter');
+        expect(screen.getByRole('link', { name: /Mitarbeiter öffnen/ })).toHaveAttribute('href', '/mitarbeiter');
+    });
+
+    it('Mitarbeiter ohne Recht: kein Link', () => {
+        sichtbarkeit.wert = false;
+        zeige({ art: 'GEBURTSTAG', geburtstag: geburtstag({ art: 'MITARBEITER', kundeId: null, mitarbeiterId: 2, firma: null }) });
+        expect(screen.queryByRole('link')).not.toBeInTheDocument();
     });
 });

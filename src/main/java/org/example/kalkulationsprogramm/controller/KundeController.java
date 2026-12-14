@@ -281,6 +281,7 @@ public class KundeController {
         kunde.setName(request.getName().trim());
         kunde.setAnrede(Anrede.fromString(request.getAnrede()));
         kunde.setAnsprechspartner(trimToNull(request.getAnsprechspartner()));
+        kunde.setGeburtstag(request.getGeburtstag());
         kunde.setStrasse(trimToNull(request.getStrasse()));
         kunde.setPlz(trimToNull(request.getPlz()));
         kunde.setOrt(trimToNull(request.getOrt()));

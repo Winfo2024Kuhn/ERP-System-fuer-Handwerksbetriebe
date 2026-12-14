@@ -17,12 +17,13 @@ Die Kunden stehen als Karten nach Namen sortiert, 12 pro Seite („zurück“ / 
 
 1. **Vorlagen & Stammdaten → Kunden** → „Neuer Kunde“.
 2. „Kundenname“ eintragen – das ist das einzige Pflichtfeld.
-3. Bei Bedarf „Ansprechpartner“, „Anrede“ (für die Begrüßung in E-Mails an den Kunden), Adresse, „Telefon“, „Mobiltelefon“ und „E-Mail-Adressen“ ausfüllen.
+3. Bei Bedarf „Ansprechpartner“, „Anrede“ (für die Begrüßung in E-Mails an den Kunden), „Geburtstag“ (bei Firmen der des Ansprechpartners), Adresse, „Telefon“, „Mobiltelefon“ und „E-Mail-Adressen“ ausfüllen.
 4. „Speichern“.
 
 - **Kundennummer:** Mit dem Häkchen „Automatisch“ vergibt das Programm die nächste freie Nummer beim Speichern. Ohne Häkchen eine eigene Nummer eintragen; doppelte Nummern lehnt das Programm ab.
 - **Adresse:** Ab drei Buchstaben im Feld „Straße“ schlägt das Programm Adressen vor. Passt keiner, die Adresse einfach von Hand eintragen.
 - **Telefon:** Ist das Feld leer, schlägt das Programm die Vorwahl zum Ort vor.
+- **Geburtstag:** freiwillig. Ein Tag in der Zukunft lässt sich nicht wählen. Der Geburtstag erscheint im [Kalender](kalender.md) am PC und in der Handy-App, nur mit Tag und Monat, ohne Alter. Wer ihn dort sieht, legt ein Admin unter **Einstellungen → Kalender** fest.
 - **E-Mail:** Mit „Hinzufügen“ bis zu fünf Adressen. Ältere E-Mails von diesen Adressen ordnet das Programm danach selbst den Projekten und Anfragen des Kunden zu.
 
 Einen neuen Kunden kann man auch direkt beim Anlegen eines Projekts oder einer Anfrage erfassen („Neuen Kunden anlegen“).
@@ -56,7 +57,7 @@ Darunter die Reiter, jeweils mit Anzahl:
 - **Dokumente:** alle Angebote, Auftragsbestätigungen, Rechnungen, Stornos und Mahnungen des Kunden, die neuesten oben. Stornierte Rechnungen tragen „storniert“. Ein Klick öffnet das zugehörige Projekt bzw. die Anfrage.
 - **Notizen:** eigene Notizen zum Kunden.
 
-Rechts stehen die „Kontaktdaten“ und unter „Standort“ eine Karte mit der Adresse. Ein Klick auf eine E-Mail-Adresse öffnet das E-Mail-Programm des Rechners, nicht das E-Mail-Center.
+Rechts stehen die „Kontaktdaten“ (beim Ansprechpartner auch sein Geburtstag, z. B. „Geburtstag: 17.12.“) und unter „Standort“ eine Karte mit der Adresse. Ein Klick auf eine E-Mail-Adresse öffnet das E-Mail-Programm des Rechners, nicht das E-Mail-Center.
 
 ## Notizen zum Kunden
 

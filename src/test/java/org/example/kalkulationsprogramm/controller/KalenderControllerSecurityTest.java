@@ -373,6 +373,69 @@ class KalenderControllerSecurityTest {
                 .andExpect(jsonPath("$.endeZeit").isEmpty());
     }
 
+    // ---------- Erledigt ----------
+
+    @Test
+    @DisplayName("Erledigt: Teilnehmer setzt und öffnet wieder; Antwort trägt art und erledigtAm")
+    void erledigtVomTeilnehmer() throws Exception {
+        mvc.perform(put("/api/kalender/1/erledigt").with(user(maxAnmeldung())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"erledigt\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.art").value("TERMIN"))
+                .andExpect(jsonPath("$.erledigtAm").isNotEmpty());
+        assertThat(eingeladen.getErledigtAm()).isNotNull();
+
+        mvc.perform(put("/api/kalender/1/erledigt").with(user(maxAnmeldung())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"erledigt\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.erledigtAm").doesNotExist());
+        assertThat(eingeladen.getErledigtAm()).isNull();
+    }
+
+    @Test
+    @DisplayName("Erledigt: Firmentermin nur Admin, Website-Anfrage-Frist jeder, der sie sieht")
+    void erledigtRechte() throws Exception {
+        mvc.perform(put("/api/kalender/3/erledigt").with(user(maxAnmeldung())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"erledigt\":true}"))
+                .andExpect(status().isForbidden());
+        firma.setArt(org.example.kalkulationsprogramm.domain.KalenderEintragArt.ANFRAGE_FRIST);
+        mvc.perform(put("/api/kalender/3/erledigt").with(user(maxAnmeldung())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"erledigt\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.art").value("ANFRAGE_FRIST"));
+        // Erikas privater Termin ist für Max unsichtbar: 404, kein Hinweis, dass es ihn gibt.
+        mvc.perform(put("/api/kalender/2/erledigt").with(user(maxAnmeldung())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"erledigt\":true}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Diesen Termin gibt es nicht mehr oder du kannst ihn nicht sehen."));
+    }
+
+    @Test
+    @DisplayName("Erledigt: ohne CSRF 403, ohne Angabe 400, ungültige IDs 404")
+    void erledigtEingaben() throws Exception {
+        mvc.perform(put("/api/kalender/1/erledigt").with(user(maxAnmeldung()))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"erledigt\":true}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/kalender/1/erledigt").with(user(maxAnmeldung())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Bitte angeben, ob der Termin erledigt ist."));
+        for (String id : new String[] { "0", "-1", String.valueOf(Long.MAX_VALUE) }) {
+            mvc.perform(put("/api/kalender/" + id + "/erledigt").with(user(maxAnmeldung())).with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"erledigt\":true}"))
+                    .andExpect(status().isNotFound());
+        }
+        for (String id : new String[] { "abc", "1 OR 1=1", "9223372036854775808" }) {
+            mvc.perform(put("/api/kalender/" + id + "/erledigt").with(user(maxAnmeldung())).with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"erledigt\":true}"))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(put("/api/kalender/1/erledigt").with(user(maxAnmeldung())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"erledigt\":\"<script>alert(1)</script>\"}"))
+                .andExpect(status().isBadRequest());
+        verify(eintraege, never()).save(any());
+    }
+
     // ---------- Hilfen ----------
 
     private static String body(String titel, String teilnehmer) {

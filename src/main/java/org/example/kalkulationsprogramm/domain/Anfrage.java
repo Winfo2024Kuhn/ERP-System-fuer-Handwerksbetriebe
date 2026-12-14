@@ -13,6 +13,7 @@ import org.hibernate.annotations.ColumnDefault;
 
 @Entity
 @Table(name = "anfrage")
+@EntityListeners(AnfrageAntwortBeobachter.class)
 @Getter
 @Setter
 public class Anfrage {

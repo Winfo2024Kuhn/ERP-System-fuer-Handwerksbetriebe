@@ -98,7 +98,10 @@ const SAMPLE_CONTEXT: Record<string, string> = {
   BIC: 'COBADEFFXXX',
   NACHRICHT: 'Wir möchten den Wintergarten neu eindecken und benötigen ein Angebot.',
   ANFRAGE_DATUM: '11.05.2026',
-  ANFRAGENUMMER: '00042'
+  ANFRAGENUMMER: '00042',
+  // Frist der Website-Anfragen (Einstellungen → Kalender); 11.05. + 4 Werktage ohne Christi Himmelfahrt.
+  ANTWORTFRIST: '3–4 Werktage',
+  ANTWORTFRIST_DATUM: '18.05.2026'
 };
 
 function escapeHtml(value: string) {

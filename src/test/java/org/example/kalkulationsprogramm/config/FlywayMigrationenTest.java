@@ -109,7 +109,8 @@ class FlywayMigrationenTest {
             Map.entry("V465__email_einordnung.sql", 1134245748),
             Map.entry("V466__email_ordner_frist_indizes.sql", -1231662388),
             Map.entry("V467__spam_erkennung_verdacht_ki.sql", 522354660),
-            Map.entry("V468__lieferanten_emails_reihenfolge.sql", 1373894454));
+            Map.entry("V468__lieferanten_emails_reihenfolge.sql", 1373894454),
+            Map.entry("V469__kalender_antwortfrist_geburtstage_sichtregeln.sql", 1091630873));
 
     private static final char BOM = 0xFEFF;
 

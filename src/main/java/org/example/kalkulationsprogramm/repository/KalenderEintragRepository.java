@@ -112,6 +112,36 @@ public interface KalenderEintragRepository extends JpaRepository<KalenderEintrag
         @Query("SELECT k FROM KalenderEintrag k LEFT JOIN FETCH k.teilnehmer WHERE k.id = :id")
         KalenderEintrag findByIdWithTeilnehmer(@Param("id") Long id);
 
+    /** Gibt es zu dieser Anfrage schon einen Eintrag dieser Art (z. B. den Rückmelde-Termin)? */
+    boolean existsByAnfrageIdAndArt(Long anfrageId, org.example.kalkulationsprogramm.domain.KalenderEintragArt art);
+
+    /**
+     * Setzt offene Rückmelde-Termine einer Anfrage auf erledigt, wenn die Anfrage nicht mehr auf eine Antwort
+     * wartet – genau dieselbe Bedingung wie die Glocke ({@link AnfrageRepository#UNBEANTWORTET}).
+     *
+     * @return Anzahl erledigter Termine
+     */
+    @Modifying
+    @Query("UPDATE KalenderEintrag k SET k.erledigtAm = :jetzt "
+            + "WHERE k.art = org.example.kalkulationsprogramm.domain.KalenderEintragArt.ANFRAGE_FRIST "
+            + "AND k.erledigtAm IS NULL AND k.anfrage.id = :anfrageId "
+            + "AND NOT EXISTS (SELECT 1 FROM Anfrage a WHERE a.id = :anfrageId AND " + AnfrageRepository.UNBEANTWORTET + ")")
+    int erledigeBeantworteteFristen(@Param("anfrageId") Long anfrageId, @Param("jetzt") java.time.LocalDateTime jetzt);
+
+    /**
+     * Datenschutz (Sperren, Anonymisieren, Löschen): Rückmelde-Termine des Kunden tragen seinen Namen und das
+     * Bauvorhaben im Titel – sie bekommen einen neutralen Titel und verlieren die Beschreibung. Von Hand angelegte
+     * Termine bleiben unverändert (wie bisher).
+     */
+    @Modifying
+    @Query("UPDATE KalenderEintrag k SET k.titel = '" + NEUTRALER_FRIST_TITEL + "', k.beschreibung = NULL "
+            + "WHERE k.kunde.id = :kundeId "
+            + "AND k.art = org.example.kalkulationsprogramm.domain.KalenderEintragArt.ANFRAGE_FRIST")
+    int neutralisiereRueckmeldeTermine(@Param("kundeId") Long kundeId);
+
+    /** Titel eines Rückmelde-Termins nach dem Datenschutz-Löschen (nur Konstante, keine Eingabe). */
+    String NEUTRALER_FRIST_TITEL = "Rückmeldung: Website-Anfrage";
+
     /** Datenschutz-Sperre eines Kunden: Termine bleiben, verlieren nur den Bezug zum Kunden. */
     @Modifying
     @Query("UPDATE KalenderEintrag k SET k.kunde = NULL WHERE k.kunde.id = :kundeId")

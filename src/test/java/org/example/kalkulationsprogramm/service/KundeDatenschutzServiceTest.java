@@ -77,6 +77,7 @@ class KundeDatenschutzServiceTest {
         kunde.setTelefon("0931 123456");
         kunde.setMobiltelefon("0170 1234567");
         kunde.setAnsprechspartner("Erika Musterfrau");
+        kunde.setGeburtstag(LocalDate.of(1980, 12, 17));
         kunde.setKundenEmails(new ArrayList<>(List.of("max@example.com")));
         given(kundeRepository.findById(7L)).willReturn(Optional.of(kunde));
         return kunde;
@@ -238,6 +239,7 @@ class KundeDatenschutzServiceTest {
 
             verify(notizRepository).loescheAlleVonKunde(7L);
             verify(rufnummerRepository).loescheAlleVonKunde(7L);
+            verify(kalenderRepository).neutralisiereRueckmeldeTermine(7L);
             verify(kalenderRepository).loeseVonKunde(7L);
             verify(anrufRepository).loeseVonKunde(7L);
             verify(sprachnachrichtRepository).loeseVonKunde(7L);
@@ -312,6 +314,7 @@ class KundeDatenschutzServiceTest {
 
             service.sperre(7L, "  Löschwunsch per E-Mail  ", "chef");
 
+            assertThat(kunde.getGeburtstag()).isNull();
             assertThat(kunde.getTelefon()).isNull();
             assertThat(kunde.getMobiltelefon()).isNull();
             assertThat(kunde.getAnsprechspartner()).isNull();
@@ -324,6 +327,7 @@ class KundeDatenschutzServiceTest {
             assertThat(kunde.getAufbewahrenBis()).isEqualTo(LocalDate.of(2034, 12, 31));
             verify(notizRepository).loescheAlleVonKunde(7L);
             verify(rufnummerRepository).loescheAlleVonKunde(7L);
+            verify(kalenderRepository).neutralisiereRueckmeldeTermine(7L);
             verify(kalenderRepository).loeseVonKunde(7L);
             verify(anrufRepository).loeseVonKunde(7L);
             verify(sprachnachrichtRepository).loeseVonKunde(7L);
@@ -464,6 +468,7 @@ class KundeDatenschutzServiceTest {
             assertThat(kunde.getOrt()).isNull();
             assertThat(kunde.getTelefon()).isNull();
             assertThat(kunde.getAnsprechspartner()).isNull();
+            assertThat(kunde.getGeburtstag()).isNull();
             assertThat(kunde.getKundenEmails()).isEmpty();
             assertThat(kunde.getKundennummer()).isEqualTo("1007");
             assertThat(kunde.istAnonymisiert()).isTrue();

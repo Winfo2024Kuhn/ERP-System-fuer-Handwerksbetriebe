@@ -23,7 +23,10 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import org.example.kalkulationsprogramm.service.terminkalender.AnfrageAntwortFristService;
+
 import static org.mockito.BDDMockito.given;
+
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -41,6 +44,7 @@ class AnfrageFunnelServiceTest {
     private AnfrageBestaetigungVersandService bestaetigungVersandService;
     private WebPushService webPushService;
     private TaskExecutor taskExecutor;
+    private AnfrageAntwortFristService antwortFristService;
 
     private AnfrageFunnelService service;
 
@@ -60,11 +64,13 @@ class AnfrageFunnelServiceTest {
         bestaetigungVersandService = mock(AnfrageBestaetigungVersandService.class);
         webPushService = mock(WebPushService.class);
         taskExecutor = mock(TaskExecutor.class);
+        antwortFristService = mock(AnfrageAntwortFristService.class);
 
         service = new AnfrageFunnelService(
                 kundeRepository, anfrageRepository, anfrageNotizRepository,
                 mitarbeiterRepository, kundennummerService, dateiSpeicherService,
-                spamFilterService, bestaetigungVersandService, webPushService, taskExecutor
+                spamFilterService, bestaetigungVersandService, webPushService, taskExecutor,
+                antwortFristService
         );
 
         systemMitarbeiter = new Mitarbeiter();
@@ -133,6 +139,16 @@ class AnfrageFunnelServiceTest {
         assertThat(gespeicherter.getStrasse()).isEqualTo("Kleistraße 11");
         assertThat(gespeicherter.getPlz()).isEqualTo("97072");
         assertThat(gespeicherter.getOrt()).isEqualTo("Würzburg");
+    }
+
+    @Test
+    void legtDenRueckmeldeTerminNachDemSpeichernAn() {
+        given(kundeRepository.findByKundenEmailIgnoreCase("max@example.de")).willReturn(List.of());
+        given(kundennummerService.reserviereNaechsteKundennummer()).willReturn("1042");
+
+        service.verarbeiteFunnelAnfrage(baseDto(), List.of());
+
+        verify(antwortFristService).legeFristAnNachCommit(1L);
     }
 
     @Test

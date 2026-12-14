@@ -19,4 +19,6 @@ public class LieferantAnsprechpartnerRequestDto {
     private String mobiltelefon;
     private String email;
     private String notiz;
+    /** Geburtstag; erscheint im Kalender ohne Jahr und Alter. */
+    private java.time.LocalDate geburtstag;
 }

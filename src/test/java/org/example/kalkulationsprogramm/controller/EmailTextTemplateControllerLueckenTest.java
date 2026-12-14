@@ -167,6 +167,8 @@ class EmailTextTemplateControllerLueckenTest {
                 .andExpect(jsonPath("$[?(@.token=='{{ANREDE}}')].label").value(
                         org.hamcrest.Matchers.contains(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("–")))))
                 .andExpect(jsonPath("$[?(@.token=='{{IBAN}}')]").exists())
-                .andExpect(jsonPath("$[?(@.token=='{{REVIEW_LINK}}')]").exists());
+                .andExpect(jsonPath("$[?(@.token=='{{REVIEW_LINK}}')]").exists())
+                .andExpect(jsonPath("$[?(@.token=='{{ANTWORTFRIST}}')]").exists())
+                .andExpect(jsonPath("$[?(@.token=='{{ANTWORTFRIST_DATUM}}')]").exists());
     }
 }

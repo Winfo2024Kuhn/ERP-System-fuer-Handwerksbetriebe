@@ -9,6 +9,7 @@ import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.Anfrage.AnfrageFunnelRequestDto;
 import org.example.kalkulationsprogramm.repository.AnfrageNotizRepository;
+import org.example.kalkulationsprogramm.service.terminkalender.AnfrageAntwortFristService;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
@@ -63,6 +64,7 @@ public class AnfrageFunnelService {
     private final AnfrageBestaetigungVersandService anfrageBestaetigungVersandService;
     private final WebPushService webPushService;
     private final TaskExecutor taskExecutor;
+    private final AnfrageAntwortFristService antwortFristService;
 
     @Transactional
     public Anfrage verarbeiteFunnelAnfrage(AnfrageFunnelRequestDto dto, List<MultipartFile> bilder) {
@@ -82,6 +84,9 @@ public class AnfrageFunnelService {
 
         log.info("Funnel-Anfrage angelegt: anfrageId={}, kundeId={}, bilder={}",
                 anfrage.getId(), kunde.getId(), bilder != null ? bilder.size() : 0);
+
+        // Rückmelde-Termin im Kalender: nach dem Commit in eigener Transaktion, Fehler nur im Log.
+        antwortFristService.legeFristAnNachCommit(anfrage.getId());
 
         // Spam-Check asynchron nach DB-Commit — blockiert die Website-Antwort nicht.
         // Erkannte Spam-Anfragen werden geloggt (anfrageId) und können manuell

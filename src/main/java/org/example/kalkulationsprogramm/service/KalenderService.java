@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
@@ -43,8 +44,10 @@ public class KalenderService {
     private static final Pattern FARBE = Pattern.compile("#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})");
     static final int MAX_TEILNEHMER = 500;
 
-    static final String NICHT_GEFUNDEN = "Diesen Termin gibt es nicht mehr oder er ist für Sie nicht sichtbar.";
+    static final String NICHT_GEFUNDEN = "Diesen Termin gibt es nicht mehr oder du kannst ihn nicht sehen.";
     static final String KEIN_RECHT = "Diesen Termin können nur der Ersteller, die Teilnehmer und Admins ändern.";
+    static final String KEIN_RECHT_ERLEDIGT = "Diesen Termin können nur der Ersteller, die Teilnehmer und Admins "
+            + "als erledigt markieren.";
     static final String FIRMENTERMIN_NUR_ADMIN = "Termine ohne Ersteller und ohne Teilnehmer sieht der ganze Betrieb – "
             + "die legen nur Admins an. Bitte mindestens einen Teilnehmer wählen.";
 
@@ -157,8 +160,15 @@ public class KalenderService {
     /** Neuer Termin; Ersteller ist der angemeldete Mitarbeiter (ohne Zuordnung: keiner). */
     @Transactional
     public KalenderEintrag erstellen(TerminDaten daten, KalenderBetrachter betrachter) {
+        return erstellen(daten, betrachter, KalenderEintragArt.TERMIN);
+    }
+
+    /** Wie {@link #erstellen(TerminDaten, KalenderBetrachter)}, mit einer Art (z. B. automatischer Rückmelde-Termin). */
+    @Transactional
+    public KalenderEintrag erstellen(TerminDaten daten, KalenderBetrachter betrachter, KalenderEintragArt art) {
         pruefe(daten);
         KalenderEintrag eintrag = new KalenderEintrag();
+        eintrag.setArt(art);
         if (betrachter.mitarbeiterId() != null) {
             eintrag.setErsteller(mitarbeiterRepository.findById(betrachter.mitarbeiterId()).orElse(null));
         }
@@ -170,6 +180,29 @@ public class KalenderService {
         KalenderEintrag eintrag = bearbeitbarerEintrag(id, betrachter);
         pruefe(daten);
         return uebernehmeUndSpeichere(eintrag, daten, betrachter);
+    }
+
+    /**
+     * Setzt oder löscht „erledigt“. Darf, wer bearbeiten darf; eine Website-Anfrage-Frist zusätzlich jeder,
+     * der sie sieht (Teilnehmer, bei einem Firmentermin alle). Ein schon erledigter Eintrag behält seine Zeit.
+     */
+    @Transactional
+    public KalenderEintrag setzeErledigt(Long id, boolean erledigt, KalenderBetrachter betrachter) {
+        KalenderEintrag eintrag = sichtbarerEintrag(id, betrachter);
+        if (!darfErledigen(eintrag, betrachter)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, KEIN_RECHT_ERLEDIGT);
+        }
+        if (!erledigt) {
+            eintrag.setErledigtAm(null);
+        } else if (eintrag.getErledigtAm() == null) {
+            eintrag.setErledigtAm(LocalDateTime.now());
+        }
+        return kalenderEintragRepository.save(eintrag);
+    }
+
+    private boolean darfErledigen(KalenderEintrag eintrag, KalenderBetrachter betrachter) {
+        // Sichtbar ist der Eintrag hier schon (sichtbarerEintrag); eine Frist darf jeder abhaken, der sie sieht.
+        return eintrag.getArt() == KalenderEintragArt.ANFRAGE_FRIST || darfBearbeiten(eintrag, betrachter);
     }
 
     @Transactional

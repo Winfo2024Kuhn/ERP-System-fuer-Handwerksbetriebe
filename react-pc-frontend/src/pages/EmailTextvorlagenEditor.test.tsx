@@ -69,6 +69,18 @@ describe('EmailTextvorlagenEditor – Mailtexte für Dokumente', () => {
         expect(await screen.findByText(/Bereits verschickte Mails bleiben unverändert/)).toBeInTheDocument();
     });
 
+    it('zeigt die Antwortfrist der Website-Anfragen mit Beispielwerten in der Vorschau', async () => {
+        fetchMock.mockImplementation((url: string) => {
+            if (url === '/api/email-textvorlagen') {
+                return Promise.resolve(antwort([{ ...VORLAGE, htmlBody: '<p>Wir melden uns in {{ANTWORTFRIST}}, spätestens am {{ANTWORTFRIST_DATUM}}.</p>' }]));
+            }
+            return Promise.resolve(antwort([]));
+        });
+        rendere();
+
+        expect(await screen.findByText('Wir melden uns in 3–4 Werktage, spätestens am 18.05.2026.')).toBeInTheDocument();
+    });
+
     it('zeigt Admins Neu, Bearbeiten und Löschen', async () => {
         rendere();
 

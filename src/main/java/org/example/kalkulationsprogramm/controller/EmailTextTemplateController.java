@@ -88,7 +88,9 @@ public class EmailTextTemplateController {
             // Webseiten-Lead-Bestätigung
             Map.of("token", "{{NACHRICHT}}", "label", "Nachricht aus dem Webseiten-Funnel"),
             Map.of("token", "{{ANFRAGE_DATUM}}", "label", "Anfrage-Datum (Webseite)"),
-            Map.of("token", "{{ANFRAGENUMMER}}", "label", "Anfrage-Nummer (Webseite)"));
+            Map.of("token", "{{ANFRAGENUMMER}}", "label", "Anfrage-Nummer (Webseite)"),
+            Map.of("token", "{{ANTWORTFRIST}}", "label", "Antwortfrist, z. B. 3–4 Werktage (Webseite)"),
+            Map.of("token", "{{ANTWORTFRIST_DATUM}}", "label", "Spätester Rückmeldetag (Webseite)"));
 
     private final EmailTextTemplateService service;
 

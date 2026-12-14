@@ -1,8 +1,8 @@
 import { cn } from '../../lib/utils';
-import { GanztagBalken, TerminChip } from './EintragChips';
+import { GanztagBalken, TagChip } from './EintragChips';
 import { KALENDER_ARTEN } from './kalenderArten';
 import { monatsWoche } from './kalenderModell';
-import type { AbwesenheitBlock, DetailEintrag, Feiertag, Termin } from './kalenderTypen';
+import type { AbwesenheitBlock, DetailEintrag, Feiertag } from './kalenderTypen';
 import { parseLocalDate, zeitraumText } from './kalenderZeit';
 
 export interface MonatsWocheProps {
@@ -11,7 +11,8 @@ export interface MonatsWocheProps {
     heute: string;
     gewaehlt: string;
     bloecke: AbwesenheitBlock[];
-    termine: Map<string, Termin[]>;
+    /** Chips je Tag: Geburtstage, Website-Anfragen und Termine (`tagesEintraege`). */
+    termine: Map<string, DetailEintrag[]>;
     feiertage: Map<string, Feiertag[]>;
     onOeffnen: (eintrag: DetailEintrag) => void;
     onTagZeigen: (datum: string) => void;
@@ -75,8 +76,8 @@ export function MonatsWoche({ tage, monat, heute, gewaehlt, bloecke, termine, fe
             })}
             {modell.tage.map(({ datum, termine: liste, weitere }, spalte) => (
                 <div key={`termine-${datum}`} className="pointer-events-none min-w-0 space-y-0.5 px-1 pb-1.5 pt-0.5" style={{ gridColumn: spalte + 1, gridRow: terminZeile }}>
-                    {liste.map(t => (
-                        <div key={t.id} className="pointer-events-auto"><TerminChip termin={t} onOeffnen={termin => onOeffnen({ art: 'TERMIN', termin })} /></div>
+                    {liste.map((e, i) => (
+                        <div key={'termin' in e ? `t-${e.termin.id}` : `x-${i}`} className="pointer-events-auto"><TagChip eintrag={e} onOeffnen={onOeffnen} /></div>
                     ))}
                     {weitere > 0 && (
                         <button

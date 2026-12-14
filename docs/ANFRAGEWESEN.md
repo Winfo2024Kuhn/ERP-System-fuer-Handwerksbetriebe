@@ -224,7 +224,7 @@ Anfrage
             ├── Dateien der Anfrage → ins Projekt verschoben
             ├── E-Mail-Verlauf → dem Projekt zugeordnet
             ├── Tagebuch-Notizen (inkl. Bilder) → als Projekt-Notizen kopiert
-            ├── Kalendereinträge → ins Projekt übernommen
+            ├── Kalendereinträge → ins Projekt übernommen (offener Rückmelde-Termin wird erledigt)
             ├── Geschäftsdokumente (Angebot, AB …) → migrateFromAnfrageToProjekt()
             ├── Projektbild → von der Anfrage, falls das Projekt noch keins hat
             │   (nur bei Projektanlage, nicht beim Zusammenführen)
@@ -269,6 +269,8 @@ Der Knopf **„Löschen“** im Kopf der Anfrage löscht nur, solange noch nicht
 
 Notizen und Bilder, die automatisch von einer Webseiten-Anfrage stammen, blockieren das Löschen nicht. Mit `cascadeKunde=true` wird zusätzlich der Kunde gelöscht, wenn er danach weder Anfragen noch Projekte hat und an keinen anderen Daten hängt.
 
+Kalender: Vor dem Löschen räumt `AnfrageKalenderBereinigung` die Termine der Anfrage auf (beide Löschwege). Der Rückmelde-Termin wird mitgelöscht, von Hand angelegte Termine bleiben und verlieren nur den Bezug zur Anfrage. Sonst würde der Fremdschlüssel `kalender_eintrag.anfrage_id` das Löschen verhindern – und über den Kunden am Rückmelde-Termin auch das Mitlöschen des Kunden.
+
 ---
 
 ## 8. Anfragen von der Webseite
@@ -280,6 +282,19 @@ Notizen und Bilder, die automatisch von einer Webseiten-Anfrage stammen, blockie
 - Text und Fotos des Kunden landen als Tagebuch-Eintrag des System-Mitarbeiters „Webseite“.
 - Optional: automatische Bestätigungs-E-Mail an den Kunden und eine KI-Prüfung auf offensichtliche Spaß-/Spam-Anfragen.
 - In der Übersicht lassen sich diese Anfragen über den Filter **Herkunft → „Über die Webseite“** finden.
+
+### 8.1 Rückmelde-Termin im Kalender (Antwortfrist)
+
+- **Anlegen:** Nach dem Speichern der Anfrage legt `AnfrageAntwortFristService` (nach dem Commit, in eigener Transaktion) einen ganztägigen Kalendereintrag `art = ANFRAGE_FRIST` an: Titel „Rückmeldung: {Kunde} – {Bauvorhaben}“ (ohne Bauvorhaben nur der Kunde, höchstens 255 Zeichen), Beschreibung „Website-Anfrage vom {Eingang}. Spätestens heute zurückmelden.“, verknüpft mit Kunde und Anfrage. Datum: Eingang (Anlegedatum) plus „bis“-Werktage der Frist (`WerktageRechner.plusWerktage`: der Eingangstag zählt nicht, Wochenende und ganze Feiertage werden übersprungen, Heiligabend/Silvester als halbe Feiertage zählen als Werktag). Beispiel mit 3–4 Werktagen: Eingang Montag → Termin Freitag.
+- **Wer ihn sieht:** Teilnehmer sind alle aktiven Mitarbeiter in Abteilungen mit „Webseiten-Anfragen“ (`darfWebseitenAnfragenPushen`); gibt es keine, wird es ein Firmentermin für alle.
+- **Fehler** beim Anlegen landen nur im Log (Anfrage-ID, Fehlerklasse) und verhindern die Anfrage nie. Pro Anfrage gibt es höchstens einen Rückmelde-Termin.
+- **Automatisch erledigt** (`erledigtAm`), sobald die Anfrage beantwortet ist – nach genau demselben Kriterium wie die Glocke (`AnfrageRepository.UNBEANTWORTET`): eigene Mail an den Kunden (nicht die automatische Eingangsbestätigung, nicht unzustellbar), ein versendetes Dokument, „Beendet“ oder Übernahme ins Projekt. Ausgelöst wird das vom Entity-Listener `AnfrageAntwortBeobachter` (ausgehende Mail an der Anfrage gespeichert, Anfrage beendet/Projekt) über das Ereignis `AnfrageVielleichtBeantwortet`; `AnfrageFristErledigung` prüft nach dem Commit in eigener Transaktion. Bei der Übernahme ins Projekt wandert der Termin ans Projekt und wird dabei erledigt (`KalenderEintrag.haengeAnProjekt`).
+- **Grenzen:** Ein Dokument, das ohne Mail als versendet markiert wird, erledigt den Termin erst beim nächsten Auslöser (Mail, Beendet, Projekt). Wer einen automatisch erledigten Termin von Hand wieder öffnet, bei dem kann der nächste Auslöser ihn erneut erledigen.
+- **Von Hand:** `PUT /api/kalender/{id}/erledigt` – darf jeder, der den Termin sieht.
+- **Datenschutz:** Sperren, Anonymisieren oder Löschen des Kunden setzt den Titel seiner Rückmelde-Termine auf „Rückmeldung: Website-Anfrage“, leert die Beschreibung und löst den Kundenbezug (`KalenderEintragRepository.neutralisiereRueckmeldeTermine`). Von Hand angelegte Termine verlieren wie bisher nur den Kundenbezug.
+- **Ereignis nur bei Bedeutung:** Der Beobachter meldet nur ausgehende, nicht automatische Mails mit Anfrage sowie beendete bzw. umgewandelte Anfragen; andere Änderungen lösen kein UPDATE aus.
+- **Einstellung:** Einstellungen → Kalender (`GET/PUT /api/kalender/einstellungen`): Schalter und Frist „von … bis …“ Werktage (1–30, Standard 3–4, `system_setting` `kalender.anfrage-frist.*`). Ausgeschaltet entstehen keine neuen Termine, bestehende bleiben.
+- **Bestätigungsmail:** Platzhalter `{{ANTWORTFRIST}}` („3–4 Werktage“, bei gleichen Werten „3 Werktage“, bei 1 „1 Werktag“) und `{{ANTWORTFRIST_DATUM}}` (letzter Tag der Frist, `dd.MM.yyyy`). V469 ersetzt im Grundtext nur ein unverändertes „1–2 Werktage“ durch `{{ANTWORTFRIST}}`; selbst geänderte Texte bleiben.
 
 ---
 

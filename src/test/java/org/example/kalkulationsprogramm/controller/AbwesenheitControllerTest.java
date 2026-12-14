@@ -22,7 +22,10 @@ import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.repository.AbwesenheitRepository;
 import org.example.kalkulationsprogramm.service.AbwesenheitService;
 import org.example.kalkulationsprogramm.service.FeiertagService;
-import org.example.kalkulationsprogramm.service.GesundheitsdatenSichtService;
+import org.example.kalkulationsprogramm.service.WerktageRechner;
+import org.example.kalkulationsprogramm.service.sichtregel.SichtBetrachter;
+import org.example.kalkulationsprogramm.service.sichtregel.SichtBetrachterErmittlung;
+import org.example.kalkulationsprogramm.service.sichtregel.SichtRegeln;
 import org.example.kalkulationsprogramm.service.teamkalender.TeamAbwesenheiten;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,7 +45,7 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @WebMvcTest(AbwesenheitController.class)
 @AutoConfigureMockMvc(addFilters = false)
-@Import(TeamAbwesenheiten.class)
+@Import({TeamAbwesenheiten.class, WerktageRechner.class})
 class AbwesenheitControllerTest {
 
     @Autowired
@@ -51,7 +54,9 @@ class AbwesenheitControllerTest {
     @MockitoBean
     private AbwesenheitService abwesenheitService;
     @MockitoBean
-    private GesundheitsdatenSichtService gesundheitsdatenSichtService;
+    private SichtBetrachterErmittlung sichtBetrachterErmittlung;
+    @MockitoBean
+    private SichtRegeln sichtRegeln;
     @MockitoBean
     private AbwesenheitRepository abwesenheitRepository;
     @MockitoBean
@@ -60,6 +65,12 @@ class AbwesenheitControllerTest {
     private static final String BODY = """
             {"mitarbeiterId":1,"datum":"2026-08-03","typ":"URLAUB","halberTag":true}
             """;
+
+    /** Ohne gespeicherte Regeln gelten die Standardwerte: Krankheit nur für Berechtigte, Urlaub für alle. */
+    private void sicht(SichtBetrachter betrachter) {
+        when(sichtBetrachterErmittlung.aus(any())).thenReturn(betrachter);
+        when(sichtRegeln.fuer(betrachter)).thenReturn(new SichtRegeln.Sichten(betrachter, java.util.Map.of()));
+    }
 
     private static Abwesenheit abwesenheit(long id, long mitarbeiterId, String vorname, AbwesenheitsTyp typ) {
         Mitarbeiter m = new Mitarbeiter();
@@ -128,8 +139,7 @@ class AbwesenheitControllerTest {
 
     @Test
     void team_ohneRecht_krankheitAnderer_wirdAbwesend_eigeneBleibtKrankheit() throws Exception {
-        when(gesundheitsdatenSichtService.sichtFuer(any()))
-                .thenReturn(new GesundheitsdatenSichtService.Sicht(false, 1L));
+        sicht(new SichtBetrachter(false, 1L, java.util.Set.of()));
         Abwesenheit fremdeKrankheit = abwesenheit(2L, 2L, "Erika", AbwesenheitsTyp.KRANKHEIT);
         fremdeKrankheit.setNotiz("Krankheit (abzgl. 2 h)");
         when(abwesenheitRepository.findFuerTeamkalender(any(), any())).thenReturn(List.of(
@@ -148,8 +158,7 @@ class AbwesenheitControllerTest {
 
     @Test
     void team_adminOderGf_siehtKrankheitUndNotiz_alleFelderDesVertrags() throws Exception {
-        when(gesundheitsdatenSichtService.sichtFuer(any()))
-                .thenReturn(new GesundheitsdatenSichtService.Sicht(true, null));
+        sicht(new SichtBetrachter(true, null, java.util.Set.of()));
         Abwesenheit krank = abwesenheit(2L, 2L, "Erika", AbwesenheitsTyp.KRANKHEIT);
         krank.setNotiz("<script>alert(1)</script>");
         when(abwesenheitRepository.findFuerTeamkalender(any(), any())).thenReturn(List.of(krank));

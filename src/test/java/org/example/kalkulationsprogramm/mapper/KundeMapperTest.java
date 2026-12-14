@@ -30,6 +30,7 @@ class KundeMapperTest {
         kunde.setMobiltelefon("0171 12345");
         kunde.setKundenEmails(List.of("info@mueller-bau.de", "buchhaltung@mueller-bau.de"));
         kunde.setZahlungsziel(14);
+        kunde.setGeburtstag(java.time.LocalDate.of(1970, 5, 1));
         return kunde;
     }
 
@@ -54,6 +55,9 @@ class KundeMapperTest {
             assertThat(dto.getMobiltelefon()).isEqualTo("0171 12345");
             assertThat(dto.getKundenEmails()).containsExactly("info@mueller-bau.de", "buchhaltung@mueller-bau.de");
             assertThat(dto.getZahlungsziel()).isEqualTo(14);
+            // Datenminimierung: Listen und Speichern-Antworten tragen keinen Geburtstag.
+            assertThat(java.util.Arrays.stream(KundeListItemDto.class.getDeclaredFields()).map(java.lang.reflect.Field::getName))
+                    .doesNotContain("geburtstag");
         }
 
         @Test

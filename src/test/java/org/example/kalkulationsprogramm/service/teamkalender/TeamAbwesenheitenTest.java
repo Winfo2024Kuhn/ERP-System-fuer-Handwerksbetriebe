@@ -9,23 +9,29 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.example.kalkulationsprogramm.domain.Abwesenheit;
 import org.example.kalkulationsprogramm.domain.AbwesenheitsTyp;
 import org.example.kalkulationsprogramm.domain.Feiertag;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
+import org.example.kalkulationsprogramm.domain.SichtBereich;
+import org.example.kalkulationsprogramm.domain.Sichtregel;
 import org.example.kalkulationsprogramm.domain.Urlaubsantrag;
 import org.example.kalkulationsprogramm.dto.TeamAbwesenheitDto;
 import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
 import org.example.kalkulationsprogramm.repository.AbwesenheitRepository;
 import org.example.kalkulationsprogramm.service.FeiertagService;
-import org.example.kalkulationsprogramm.service.GesundheitsdatenSichtService;
-import org.example.kalkulationsprogramm.service.GesundheitsdatenSichtService.Sicht;
+import org.example.kalkulationsprogramm.service.WerktageRechner;
+import org.example.kalkulationsprogramm.service.sichtregel.SichtBetrachter;
+import org.example.kalkulationsprogramm.service.sichtregel.SichtBetrachterErmittlung;
+import org.example.kalkulationsprogramm.service.sichtregel.SichtRegeln;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -41,9 +47,10 @@ class TeamAbwesenheitenTest {
     @Mock
     private FeiertagService feiertagService;
     @Mock
-    private GesundheitsdatenSichtService sichtService;
+    private SichtBetrachterErmittlung ermittlung;
+    @Mock
+    private SichtRegeln sichtRegeln;
 
-    @InjectMocks
     private TeamAbwesenheiten teamAbwesenheiten;
 
     private Mitarbeiter max;
@@ -51,6 +58,8 @@ class TeamAbwesenheitenTest {
 
     @BeforeEach
     void setUp() {
+        teamAbwesenheiten = new TeamAbwesenheiten(abwesenheitRepository, new WerktageRechner(feiertagService),
+                ermittlung, sichtRegeln);
         max = mitarbeiter(1L, "Max", "Mustermann");
         erika = mitarbeiter(2L, "Erika", "Musterfrau");
     }
@@ -73,8 +82,22 @@ class TeamAbwesenheitenTest {
         return a;
     }
 
-    private void sicht(boolean alle, Long eigene) {
-        when(sichtService.sichtFuer(any())).thenReturn(new Sicht(alle, eigene));
+    /** Betrachter samt Sichtregeln; ohne Regel gilt der Standard des Bereichs (Krankheit: nicht für alle). */
+    private void sicht(boolean alle, Long eigene, Sichtregel... regeln) {
+        SichtBetrachter betrachter = new SichtBetrachter(alle, eigene, Set.of(10L));
+        Map<SichtBereich, Sichtregel> map = new EnumMap<>(SichtBereich.class);
+        for (Sichtregel r : regeln) {
+            map.put(r.getBereich(), r);
+        }
+        when(ermittlung.aus(any())).thenReturn(betrachter);
+        when(sichtRegeln.fuer(betrachter)).thenReturn(new SichtRegeln.Sichten(betrachter, map));
+    }
+
+    private static Sichtregel nurAbteilung(SichtBereich bereich, Long... abteilungen) {
+        Sichtregel r = new Sichtregel(bereich);
+        r.setNurAbteilungen(true);
+        r.setAbteilungIds(Set.of(abteilungen));
+        return r;
     }
 
     @Test
@@ -212,6 +235,47 @@ class TeamAbwesenheitenTest {
         assertThat(dto.mitarbeiterId()).isZero();
         assertThat(dto.mitarbeiterName()).isEqualTo("Unbekannt");
         assertThat(dto.tageImBlock()).isEqualTo(1);
+    }
+
+    @Test
+    void krankheit_inErlaubterAbteilung_bleibtKrankheit() {
+        sicht(false, 1L, nurAbteilung(SichtBereich.KALENDER_KRANKHEIT, 10L));
+        Abwesenheit fremde = abwesenheit(2, erika, LocalDate.of(2026, 12, 7), AbwesenheitsTyp.KRANKHEIT);
+        fremde.setNotiz("Arzttermin");
+        when(abwesenheitRepository.findFuerTeamkalender(any(), any())).thenReturn(List.of(fremde));
+
+        TeamAbwesenheitDto dto = teamAbwesenheiten.fuerZeitraum("2026-12-01", "2026-12-31", null).get(0);
+
+        assertThat(dto.typ()).isEqualTo("KRANKHEIT");
+        assertThat(dto.notiz()).isEqualTo("Arzttermin");
+    }
+
+    @Test
+    void urlaubOhneRecht_fehlt_eigenerUrlaubBleibt() {
+        sicht(false, 1L, nurAbteilung(SichtBereich.KALENDER_URLAUB, 99L));
+        when(abwesenheitRepository.findFuerTeamkalender(any(), any())).thenReturn(List.of(
+                abwesenheit(1, max, LocalDate.of(2026, 12, 7), AbwesenheitsTyp.URLAUB),
+                abwesenheit(2, erika, LocalDate.of(2026, 12, 7), AbwesenheitsTyp.URLAUB)));
+
+        assertThat(teamAbwesenheiten.fuerZeitraum("2026-12-01", "2026-12-31", null))
+                .extracting(TeamAbwesenheitDto::mitarbeiterName).containsExactly("Max Mustermann");
+    }
+
+    @Test
+    void fortbildungUndZeitausgleichOhneRecht_fehlen() {
+        sicht(false, 1L, nurAbteilung(SichtBereich.KALENDER_FORTBILDUNG_ZEITAUSGLEICH));
+        when(abwesenheitRepository.findFuerTeamkalender(any(), any())).thenReturn(List.of(
+                abwesenheit(1, erika, LocalDate.of(2026, 12, 7), AbwesenheitsTyp.FORTBILDUNG),
+                abwesenheit(2, erika, LocalDate.of(2026, 12, 8), AbwesenheitsTyp.ZEITAUSGLEICH),
+                abwesenheit(3, erika, LocalDate.of(2026, 12, 9), AbwesenheitsTyp.URLAUB)));
+
+        assertThat(teamAbwesenheiten.fuerZeitraum("2026-12-01", "2026-12-31", null))
+                .singleElement().satisfies(dto -> {
+                    assertThat(dto.typ()).isEqualTo("URLAUB");
+                    // Ausgeblendete Tage bilden keinen Block mit.
+                    assertThat(dto.zeitraumVon()).isEqualTo(LocalDate.of(2026, 12, 9));
+                    assertThat(dto.tageImBlock()).isEqualTo(1);
+                });
     }
 
     @Test

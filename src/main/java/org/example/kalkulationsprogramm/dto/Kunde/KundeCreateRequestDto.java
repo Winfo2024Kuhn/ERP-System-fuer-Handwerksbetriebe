@@ -4,10 +4,12 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Getter
@@ -26,6 +28,10 @@ public class KundeCreateRequestDto {
 
     @Size(max = 255, message = "Ansprechpartner ist zu lang.")
     private String ansprechspartner;
+
+    /** Geburtstag (bei Firmen der des Ansprechpartners); erscheint im Kalender ohne Jahr und Alter. */
+    @PastOrPresent(message = "Der Geburtstag darf nicht in der Zukunft liegen.")
+    private LocalDate geburtstag;
 
     @Size(max = 255, message = "Straße ist zu lang.")
     private String strasse;

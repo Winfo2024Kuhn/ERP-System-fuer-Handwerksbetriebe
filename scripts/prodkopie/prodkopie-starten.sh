@@ -13,6 +13,11 @@
 #   scripts/prodkopie/prodkopie-starten.sh --port=8081
 #        Backend auf einem anderen Port als 8080 starten, z. B. wenn dort der Demo-Server
 #        für Kunden läuft (den nie zum Testen anhalten). Mit den übrigen Optionen kombinierbar.
+#   scripts/prodkopie/prodkopie-starten.sh --website-testschluessel
+#        wie ohne Option, aber mit einem zufälligen Website-Schlüssel nur für diesen Lauf, damit man
+#        eine Test-Anfrage per POST /api/internal/anfrage (Header X-ERP-Website-Key) schicken kann.
+#        Der Schlüssel liegt nur in ~/.config/erp-prodkopie/website-testschluessel (0600) und gilt
+#        bis zum nächsten Start. Das Backend lauscht weiter nur auf 127.0.0.1, nichts geht nach außen.
 #
 # Code und Daten bleiben getrennt aktuell: Das Backend läuft aus dem Checkout bzw.
 # Worktree, aus dem das Skript aufgerufen wird (also mit dessen Git-Stand), die
@@ -44,6 +49,7 @@ neu=false
 nur_db=false
 loeschen=false
 wegwerf_schluessel=false
+website_testschluessel=false
 backend_port=8080
 for arg in "$@"; do
     case "$arg" in
@@ -51,6 +57,7 @@ for arg in "$@"; do
         --nur-db) neu=true; nur_db=true ;;
         --loeschen) loeschen=true ;;
         --wegwerf-schluessel) wegwerf_schluessel=true ;;
+        --website-testschluessel) website_testschluessel=true ;;
         --port=*)
             backend_port="${arg#--port=}"
             if [[ ! "$backend_port" =~ ^[0-9]{2,5}$ ]]; then
@@ -197,6 +204,20 @@ if [[ "$wegwerf_schluessel" == true ]]; then
     echo "Wegwerf-Schlüssel aktiv: Passwörter lassen sich speichern, nach einem Neustart sind sie unlesbar."
 else
     argumente+=(--mail.credentials.encryption-key=)
+fi
+# Website-Schlüssel: normal leer (Startparameter oben). Mit --website-testschluessel ein
+# Zufallswert nur für diesen Lauf – als Umgebungsvariable (nicht in der Prozessliste); dafür
+# fällt der leere Startparameter weg, der sonst Vorrang hätte.
+if [[ "$website_testschluessel" == true ]]; then
+    gefiltert=()
+    for a in "${argumente[@]}"; do
+        [[ "$a" == "--website.internal-api.key=" ]] || gefiltert+=("$a")
+    done
+    argumente=("${gefiltert[@]}")
+    WEBSITE_INTERNALAPI_KEY="$(openssl rand -hex 24)"
+    export WEBSITE_INTERNALAPI_KEY
+    ( umask 077; printf '%s' "$WEBSITE_INTERNALAPI_KEY" > "$konfig_ordner/website-testschluessel" )
+    echo "Website-Testschlüssel aktiv (nur dieser Lauf): $konfig_ordner/website-testschluessel"
 fi
 
 # Toter Proxy als zweiter Riegel: HTTP(S)-Aufrufe laufen ins Leere, nur localhost

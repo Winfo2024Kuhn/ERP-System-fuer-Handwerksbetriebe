@@ -14,6 +14,7 @@ public class KundeDetailDto {
     private String name;
     private String anrede;
     private String ansprechspartner;
+    private java.time.LocalDate geburtstag;
     private String strasse;
     private String plz;
     private String ort;

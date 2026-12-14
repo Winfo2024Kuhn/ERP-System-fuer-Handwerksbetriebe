@@ -42,7 +42,7 @@ public class ZeiterfassungZugriffInterceptor implements HandlerInterceptor {
     /**
      * Ausnahmen: die Abfrage, ob man den Bereich sieht; der Feiertags-Lookup;
      * der Team-Kalender im Projektmanagement (zeigt Krankheit ohne Recht bereits
-     * nur als „Abwesend“, siehe {@code GesundheitsdatenSichtService}).
+     * je nach Einstellung „Wer sieht was“ nur als „Abwesend“, siehe {@code SichtRegeln}).
      */
     static final List<String> FREIE_PFADE = List.of(
             "/api/zeitverwaltung/sichtbarkeit",

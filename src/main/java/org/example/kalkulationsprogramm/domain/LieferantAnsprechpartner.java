@@ -1,5 +1,7 @@
 package org.example.kalkulationsprogramm.domain;
 
+import java.time.LocalDate;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -70,4 +72,7 @@ public class LieferantAnsprechpartner {
 
     @Column(length = 1000)
     private String notiz;
+
+    /** Geburtstag; erscheint im Kalender ohne Jahr und Alter. */
+    private LocalDate geburtstag;
 }

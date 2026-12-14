@@ -1,4 +1,4 @@
-import { Briefcase, CalendarDays, Clock, FileText, Flag, GraduationCap, Plane, Stethoscope, Truck, User, UserX } from 'lucide-react'
+import { Briefcase, Cake, CalendarDays, Clock, FileText, Flag, GraduationCap, Inbox, Plane, Stethoscope, Truck, User, UserX } from 'lucide-react'
 import type { ComponentType, SVGProps } from 'react'
 import type { EintragArt, VerknuepfungArt } from './typen'
 
@@ -13,6 +13,8 @@ export const ART_ICONS: Record<EintragArt, KalenderIcon> = {
     ZEITAUSGLEICH: Clock,
     FEIERTAG: Flag,
     TERMIN: CalendarDays,
+    ANFRAGE_FRIST: Inbox,
+    GEBURTSTAG: Cake,
 }
 
 /** Icon je Verknüpfungsart (Projekt, Kunde, Lieferant, Anfrage). */

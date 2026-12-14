@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { termineJeTag, type KalenderInhalt } from './kalenderModell';
+import { tagesEintraege, type KalenderInhalt } from './kalenderModell';
 import type { DetailEintrag, Feiertag } from './kalenderTypen';
 import { MonatsWoche } from './MonatsWoche';
 
@@ -20,7 +20,7 @@ interface MonatsAnsichtProps {
 
 /** Monatsraster: Wochentage oben, darunter eine Zeile je Woche. */
 export function MonatsAnsicht({ tage, monat, heute, gewaehlt, inhalt, onOeffnen, onTagZeigen, onNeu }: MonatsAnsichtProps) {
-    const termine = useMemo(() => termineJeTag(inhalt.termine), [inhalt.termine]);
+    const termine = useMemo(() => tagesEintraege(inhalt), [inhalt]);
     const feiertage = useMemo(() => {
         const karte = new Map<string, Feiertag[]>();
         for (const f of inhalt.feiertage) karte.set(f.datum, [...(karte.get(f.datum) ?? []), f]);

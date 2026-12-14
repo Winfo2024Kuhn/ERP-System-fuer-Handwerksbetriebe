@@ -1,0 +1,138 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ToastProvider } from '../../components/ui/toast';
+import type { KundeDetail } from '../../types';
+import { KundenFormular } from './KundenFormular';
+
+/** Geburtstag des Ansprechpartners im Kundenformular. Nur Dummy-Daten. */
+
+const KUNDE: KundeDetail = {
+    id: 7,
+    kundennummer: '1007',
+    name: 'Muster GmbH',
+    ansprechspartner: 'Max Mustermann',
+    plz: '12345',
+    ort: 'Musterstadt',
+    zahlungsziel: 8,
+    kundenEmails: [],
+};
+
+let gespeichert: Record<string, unknown>[];
+let serverAntwort: { status: number; body: unknown } | null;
+
+beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 14, 10, 0));
+    gespeichert = [];
+    serverAntwort = null;
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+        if (url === '/api/kunden/7' && init?.method === 'PUT') {
+            const body = JSON.parse(String(init.body));
+            gespeichert.push(body);
+            if (serverAntwort) {
+                const { status, body: fehler } = serverAntwort;
+                return Promise.resolve({ ok: false, status, json: () => Promise.resolve(fehler) });
+            }
+            return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+        }
+        if (url === '/api/kunden/next-kundennummer') {
+            return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) });
+        }
+        return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
+    }));
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+});
+
+function renderFormular(kunde: KundeDetail, onSave = vi.fn()) {
+    render(
+        <ToastProvider>
+            <KundenFormular kunde={kunde} isCreating={false} onSave={onSave} onCancel={vi.fn()} onBestehendenOeffnen={vi.fn()} />
+        </ToastProvider>
+    );
+    return onSave;
+}
+
+describe('KundenFormular – Geburtstag', () => {
+    it('zeigt das freiwillige Feld mit Hinweis vorab und schickt den Geburtstag mit', async () => {
+        const user = userEvent.setup();
+        const onSave = renderFormular({ ...KUNDE, geburtstag: '1980-12-17' });
+
+        expect(screen.getByLabelText('Geburtstag')).toHaveTextContent('17.12.1980');
+        expect(screen.getByLabelText('Geburtstag')).toHaveAccessibleDescription(
+            'Bei Firmen der Geburtstag des Ansprechpartners. Freiwillig, erscheint im Kalender ohne Alter.');
+
+        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        await waitFor(() => expect(onSave).toHaveBeenCalled());
+        expect(gespeichert[0].geburtstag).toBe('1980-12-17');
+    });
+
+    it('schickt ohne Geburtstag null statt eines leeren Textes', async () => {
+        const user = userEvent.setup();
+        const onSave = renderFormular({ ...KUNDE });
+        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        await waitFor(() => expect(onSave).toHaveBeenCalled());
+        expect(gespeichert[0].geburtstag).toBeNull();
+    });
+
+    it('nimmt im Kalender keinen Tag nach heute an', async () => {
+        const user = userEvent.setup();
+        renderFormular({ ...KUNDE });
+        await user.click(screen.getByLabelText('Geburtstag'));
+        expect(screen.getByRole('button', { name: '15.12.2026' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: '14.12.2026' })).toBeEnabled();
+    });
+
+    it('lehnt einen Geburtstag in der Zukunft per Toast ab, ohne zu speichern', async () => {
+        const user = userEvent.setup();
+        const onSave = renderFormular({ ...KUNDE, geburtstag: '2027-01-01' });
+        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        expect(await screen.findByText('Der Geburtstag darf nicht in der Zukunft liegen.')).toBeInTheDocument();
+        expect(gespeichert).toHaveLength(0);
+        expect(onSave).not.toHaveBeenCalled();
+    });
+
+    it('zeigt die Feldmeldung des Servers zum Geburtstag als Toast', async () => {
+        const user = userEvent.setup();
+        serverAntwort = {
+            status: 400,
+            body: {
+                status: 400,
+                message: 'Die Eingaben sind unvollstaendig oder ungueltig.',
+                fields: [{ field: 'geburtstag', label: 'Geburtstag', message: 'Der Geburtstag darf nicht in der Zukunft liegen.' }],
+            },
+        };
+        const onSave = renderFormular({ ...KUNDE, geburtstag: '1980-12-17' });
+        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        expect(await screen.findByText('Der Geburtstag darf nicht in der Zukunft liegen.')).toBeInTheDocument();
+        expect(screen.queryByText('Die Eingaben sind unvollstaendig oder ungueltig.')).not.toBeInTheDocument();
+        expect(onSave).not.toHaveBeenCalled();
+    });
+});
+
+describe('KundenFormular – Neuanlage', () => {
+    it('meldet per Toast, wenn die nächste Kundennummer nicht geladen werden kann', async () => {
+        render(
+            <ToastProvider>
+                <KundenFormular kunde={{ ...KUNDE, id: 0, kundennummer: '' }} isCreating onSave={vi.fn()} onCancel={vi.fn()} onBestehendenOeffnen={vi.fn()} />
+            </ToastProvider>
+        );
+        expect(await screen.findByText('Nächste Kundennummer konnte nicht geladen werden.')).toBeInTheDocument();
+    });
+});
+
+describe('KundenFormular – E-Mail-Adressen', () => {
+    it('behält beim Entfernen einer Adresse die übrigen Eingabefelder (stabile Schlüssel)', async () => {
+        const user = userEvent.setup();
+        renderFormular({ ...KUNDE, kundenEmails: ['max@example.com', 'buero@example.com'] });
+        const zweites = screen.getByDisplayValue('buero@example.com');
+        await user.click(screen.getAllByRole('button', { name: 'Entfernen' })[0]);
+        expect(screen.queryByDisplayValue('max@example.com')).not.toBeInTheDocument();
+        expect(screen.getByDisplayValue('buero@example.com')).toBe(zweites);
+    });
+});
+

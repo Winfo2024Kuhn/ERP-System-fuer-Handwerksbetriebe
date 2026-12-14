@@ -1,15 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Bereich, Feiertag, KalenderEintrag, KalenderTermin, TeamAbwesenheit } from './typen'
-import {
-    gruppiereProTag,
-    jahreImBereich,
-    monateImBereich,
-    monatsGrenzen,
-    monatsKey,
-    terminAusAbwesenheit,
-    terminAusEintrag,
-    terminAusFeiertag,
-} from './kalenderDaten'
+import type { Bereich, KalenderTermin } from './typen'
+import { gruppiereProTag, jahreImBereich, monateImBereich, monatsKey } from './kalenderDaten'
+import { ladeFeiertage, ladeMonatsTermine } from './kalenderLaden'
 
 export interface KalenderDaten {
     /** Termine je Tag für den sichtbaren Bereich; `null`, solange der Bereich noch lädt. */
@@ -17,38 +9,29 @@ export interface KalenderDaten {
     laedt: boolean
     /** Fehlermeldung, wenn ein Teil des sichtbaren Bereichs zuletzt nicht geladen werden konnte. */
     fehler: string | null
+    /** Hinweis, wenn im sichtbaren Bereich nur die Geburtstage fehlen (Termine sind da). */
+    hinweis: string | null
     /** Verwirft den Zwischenspeicher und lädt den sichtbaren Bereich neu. */
     neuLaden: () => void
 }
 
 interface Zwischenspeicher {
-    /** Termine + Team-Abwesenheiten je Monat (`YYYY-MM`). */
+    /** Termine, Team-Abwesenheiten und Geburtstage je Monat (`YYYY-MM`). */
     monate: Map<string, KalenderTermin[]>
     /** Feiertage je Jahr. */
     feiertage: Map<number, KalenderTermin[]>
     /** Schlüssel (`YYYY-MM` bzw. `jahr-YYYY`), deren letzter Ladeversuch fehlschlug. */
     fehlgeschlagen: Set<string>
+    /** Monate (`YYYY-MM`), deren Geburtstage zuletzt nicht geladen werden konnten. */
+    ohneGeburtstage: Set<string>
 }
 
 export const LADEFEHLER_TEXT = 'Termine konnten nicht geladen werden. Bitte später erneut versuchen.'
+export const GEBURTSTAGE_FEHLER_TEXT = 'Geburtstage konnten nicht geladen werden.'
 
-const leererSpeicher = (): Zwischenspeicher => ({ monate: new Map(), feiertage: new Map(), fehlgeschlagen: new Set() })
+const leererSpeicher = (): Zwischenspeicher => ({ monate: new Map(), feiertage: new Map(), fehlgeschlagen: new Set(), ohneGeburtstage: new Set() })
 
 const jahrKey = (jahr: number) => `jahr-${jahr}`
-
-async function ladeJson(url: string): Promise<unknown> {
-    const res = await fetch(url)
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    return res.json()
-}
-
-const alsListe = <T,>(wert: unknown): T[] => (Array.isArray(wert) ? (wert as T[]) : [])
-
-/** `YYYY-MM` → { jahr, monat } (1-basiert). */
-function monatAusKey(key: string): { jahr: number; monat: number } {
-    const [jahr, monat] = key.split('-').map(Number)
-    return { jahr, monat }
-}
 
 function ohne(menge: Set<string>, key: string): Set<string> {
     if (!menge.has(key)) return menge
@@ -57,8 +40,12 @@ function ohne(menge: Set<string>, key: string): Set<string> {
     return neu
 }
 
+function mitOderOhne(menge: Set<string>, key: string, drin: boolean): Set<string> {
+    return drin ? (menge.has(key) ? menge : new Set(menge).add(key)) : ohne(menge, key)
+}
+
 /**
- * Lädt Termine, Team-Abwesenheiten und Feiertage für den sichtbaren Bereich und
+ * Lädt Termine, Team-Abwesenheiten, Geburtstage und Feiertage für den sichtbaren Bereich und
  * hält sie monatsweise im Speicher, damit Zurückblättern sofort reagiert.
  *
  * - Angefragte Monate/Jahre stehen in einem Set, damit jede Antwort (die den
@@ -91,6 +78,7 @@ export function useKalenderDaten(token: string | null, bereich: Bereich): Kalend
     const sichtbarFehlgeschlagen = monate.some(m => speicher.fehlgeschlagen.has(monatsKey(m)))
         || jahre.some(j => speicher.fehlgeschlagen.has(jahrKey(j)))
     const fehler = !laedt && sichtbarFehlgeschlagen ? LADEFEHLER_TEXT : null
+    const hinweis = !laedt && monate.some(m => speicher.ohneGeburtstage.has(monatsKey(m))) ? GEBURTSTAGE_FEHLER_TEXT : null
 
     const termineProTag = useMemo(() => {
         if (laedt) return null
@@ -112,18 +100,14 @@ export function useKalenderDaten(token: string | null, bereich: Bereich): Kalend
         const ladeMonat = async (key: string) => {
             angefragt.current.add(key)
             try {
-                const m = monatAusKey(key)
-                const grenzen = monatsGrenzen(m)
-                const [eintraege, abwesenheiten] = await Promise.all([
-                    ladeJson(`/api/kalender/mobile?jahr=${encodeURIComponent(m.jahr)}&monat=${encodeURIComponent(m.monat)}`),
-                    ladeJson(`/api/abwesenheit/team?von=${encodeURIComponent(grenzen.von)}&bis=${encodeURIComponent(grenzen.bis)}`),
-                ])
+                const { termine, ohneGeburtstage } = await ladeMonatsTermine(key)
                 if (!nochAktuell()) return
-                const termine = [
-                    ...alsListe<KalenderEintrag>(eintraege).map(terminAusEintrag),
-                    ...alsListe<TeamAbwesenheit>(abwesenheiten).map(terminAusAbwesenheit),
-                ]
-                setSpeicher(alt => ({ ...alt, monate: new Map(alt.monate).set(key, termine), fehlgeschlagen: ohne(alt.fehlgeschlagen, key) }))
+                setSpeicher(alt => ({
+                    ...alt,
+                    monate: new Map(alt.monate).set(key, termine),
+                    fehlgeschlagen: ohne(alt.fehlgeschlagen, key),
+                    ohneGeburtstage: mitOderOhne(alt.ohneGeburtstage, key, ohneGeburtstage),
+                }))
             } catch (err) {
                 if (!nochAktuell()) return
                 // Als leer eintragen, damit das Raster nicht im Skeleton hängen bleibt, und den Fehlschlag merken.
@@ -140,9 +124,8 @@ export function useKalenderDaten(token: string | null, bereich: Bereich): Kalend
             const key = jahrKey(jahr)
             angefragt.current.add(key)
             try {
-                const feiertage = await ladeJson(`/api/zeiterfassung/feiertage?jahr=${encodeURIComponent(jahr)}`)
+                const termine = await ladeFeiertage(jahr)
                 if (!nochAktuell()) return
-                const termine = alsListe<Feiertag>(feiertage).map(terminAusFeiertag)
                 setSpeicher(alt => ({ ...alt, feiertage: new Map(alt.feiertage).set(jahr, termine), fehlgeschlagen: ohne(alt.fehlgeschlagen, key) }))
             } catch (err) {
                 if (!nochAktuell()) return
@@ -168,5 +151,5 @@ export function useKalenderDaten(token: string | null, bereich: Bereich): Kalend
         setSpeicher(leererSpeicher())
     }, [])
 
-    return { termineProTag, laedt, fehler, neuLaden }
+    return { termineProTag, laedt, fehler, hinweis, neuLaden }
 }

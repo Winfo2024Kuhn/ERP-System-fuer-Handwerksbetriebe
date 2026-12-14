@@ -30,6 +30,8 @@ interface Stand {
 function stubKalender(stand: Stand = {}) {
     fetchMock.mockImplementation(async (input: string, init?: RequestInit) => {
         if (init?.method && init.method !== 'GET') return stand.schreiben?.() ?? { ok: true, json: async () => ({ id: 11 }) };
+        // Eigener Endpunkt unter /api/kalender: ohne diese Zeile bekäme er die Termine als Geburtstage.
+        if (input.startsWith('/api/kalender/geburtstage')) return { ok: true, json: async () => [] };
         if (input.startsWith('/api/kalender')) return stand.kalender?.() ?? { ok: true, json: async () => stand.termine ?? [] };
         if (input.startsWith('/api/zeiterfassung/feiertage')) {
             const jahr = new URL(input, 'http://localhost').searchParams.get('jahr');

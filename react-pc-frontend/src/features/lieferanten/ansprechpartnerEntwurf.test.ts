@@ -37,8 +37,9 @@ describe('entwurfAus / leererEntwurf', () => {
     it('macht aus null-Feldern leere Texte', () => {
         expect(entwurfAus(MAX)).toEqual({
             anrede: 'HERR', vorname: 'Max', nachname: 'Mustermann', aufgabe: 'Außendienst',
-            telefon: '', mobiltelefon: '0171 1234567', email: 'max@muster.de', notiz: '',
+            telefon: '', mobiltelefon: '0171 1234567', email: 'max@muster.de', notiz: '', geburtstag: '',
         });
+        expect(entwurfAus({ ...MAX, geburtstag: '1980-05-01' }).geburtstag).toBe('1980-05-01');
         expect(Object.values(leererEntwurf()).every(wert => wert === '')).toBe(true);
     });
 });
@@ -65,6 +66,16 @@ describe('pruefeEntwurf', () => {
         expect(pruefeEntwurf({ ...leererEntwurf(), nachname: 'M', email: 'max.mustermann@muster-stahl.example.de' })).toBeNull();
     });
 
+    it('der Geburtstag ist freiwillig, darf aber nicht in der Zukunft liegen', () => {
+        const heute = '2026-12-14';
+        expect(pruefeEntwurf({ ...leererEntwurf(), nachname: 'M', geburtstag: '' }, heute)).toBeNull();
+        expect(pruefeEntwurf({ ...leererEntwurf(), nachname: 'M', geburtstag: '1980-05-01' }, heute)).toBeNull();
+        expect(pruefeEntwurf({ ...leererEntwurf(), nachname: 'M', geburtstag: heute }, heute)).toBeNull();
+        expect(pruefeEntwurf({ ...leererEntwurf(), nachname: 'M', geburtstag: '2026-12-15' }, heute)).toEqual({
+            feld: 'geburtstag', meldung: 'Der Geburtstag darf nicht in der Zukunft liegen.',
+        });
+    });
+
     it('meldet zu lange Felder wie der Server', () => {
         expect(pruefeEntwurf({ ...leererEntwurf(), nachname: 'x'.repeat(256) })?.meldung).toBe('Der Nachname ist zu lang (höchstens 255 Zeichen).');
         expect(pruefeEntwurf({ ...leererEntwurf(), nachname: 'M', notiz: 'x'.repeat(1001) })?.feld).toBe('notiz');
@@ -75,7 +86,8 @@ describe('zuAnfrage', () => {
     it('kürzt Leerzeichen und schickt leere Felder als null', () => {
         expect(zuAnfrage({ ...leererEntwurf(), nachname: ' Mustermann ', email: ' max@muster.de ', anrede: '' })).toEqual({
             anrede: null, vorname: null, nachname: 'Mustermann', aufgabe: null,
-            telefon: null, mobiltelefon: null, email: 'max@muster.de', notiz: null,
+            telefon: null, mobiltelefon: null, email: 'max@muster.de', notiz: null, geburtstag: null,
         });
+        expect(zuAnfrage({ ...leererEntwurf(), nachname: 'M', geburtstag: '1980-05-01' }).geburtstag).toBe('1980-05-01');
     });
 });

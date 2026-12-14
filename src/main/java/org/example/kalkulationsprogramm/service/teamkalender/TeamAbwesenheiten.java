@@ -1,27 +1,25 @@
 package org.example.kalkulationsprogramm.service.teamkalender;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.function.Predicate;
-import java.util.stream.Collectors;
 
 import org.example.kalkulationsprogramm.domain.Abwesenheit;
 import org.example.kalkulationsprogramm.domain.AbwesenheitsTyp;
-import org.example.kalkulationsprogramm.domain.Feiertag;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
+import org.example.kalkulationsprogramm.domain.SichtBereich;
 import org.example.kalkulationsprogramm.domain.Urlaubsantrag;
 import org.example.kalkulationsprogramm.dto.TeamAbwesenheitDto;
 import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
 import org.example.kalkulationsprogramm.repository.AbwesenheitRepository;
 import org.example.kalkulationsprogramm.service.FeiertagService;
-import org.example.kalkulationsprogramm.service.GesundheitsdatenSichtService;
-import org.example.kalkulationsprogramm.service.GesundheitsdatenSichtService.Sicht;
+import org.example.kalkulationsprogramm.service.WerktageRechner;
+import org.example.kalkulationsprogramm.service.sichtregel.SichtBetrachterErmittlung;
+import org.example.kalkulationsprogramm.service.sichtregel.SichtRegeln;
+import org.example.kalkulationsprogramm.service.sichtregel.SichtRegeln.Sichten;
 import org.example.kalkulationsprogramm.service.teamkalender.AbwesenheitsBloecke.Block;
 import org.example.kalkulationsprogramm.service.teamkalender.AbwesenheitsBloecke.Tag;
 import org.springframework.security.core.Authentication;
@@ -34,10 +32,12 @@ import lombok.RequiredArgsConstructor;
  *
  * <p>Eine Zeile je Abwesenheitstag, sortiert nach Datum, dann Name. Jeder Tag trägt den
  * zusammenhängenden Block, zu dem er gehört (Regeln in {@link AbwesenheitsBloecke}),
- * dazu Antrag, Antrags-Status und Notiz. Den Grund „Krankheit“ sehen nur Berechtigte
- * ({@link GesundheitsdatenSichtService}, Issue #268); alle anderen bekommen
- * {@code ABWESEND} ohne Notiz, Antrag und Antrags-Status (Block und Tageszahl bleiben).
- * Blöcke werden über den sichtbaren Typ gebildet.
+ * dazu Antrag, Antrags-Status und Notiz. Wer was sieht, entscheiden die Sichtregeln aus
+ * Einstellungen → Kalender ({@link SichtRegeln}, gleich für PC und Handy): Ohne Recht auf
+ * {@link SichtBereich#KALENDER_KRANKHEIT} wird Krankheit zu {@code ABWESEND} ohne Notiz, Antrag
+ * und Antrags-Status (Block und Tageszahl bleiben); ohne Recht auf Urlaub bzw. Fortbildung und
+ * Zeitausgleich fehlt der Tag ganz. Die eigenen Tage sieht jeder im Klartext. Blöcke werden
+ * über den sichtbaren Typ gebildet, ausgeblendete Tage zählen nicht mit.
  *
  * <p>Damit ein Block nicht am Rand der Abfrage abgeschnitten wird, lädt der Dienst
  * {@value #POLSTER_TAGE} Tage vor {@code von} und nach {@code bis} mit, liefert aber nur
@@ -77,8 +77,9 @@ public class TeamAbwesenheiten {
             .thenComparing(TeamAbwesenheitDto::id);
 
     private final AbwesenheitRepository abwesenheitRepository;
-    private final FeiertagService feiertagService;
-    private final GesundheitsdatenSichtService gesundheitsdatenSichtService;
+    private final WerktageRechner werktageRechner;
+    private final SichtBetrachterErmittlung sichtBetrachterErmittlung;
+    private final SichtRegeln sichtRegeln;
 
     /**
      * Abwesenheitstage im Zeitraum (beide Grenzen inklusive) aus Sicht des Angemeldeten.
@@ -96,10 +97,13 @@ public class TeamAbwesenheiten {
         LocalDate ladenVon = vonDatum.minusDays(POLSTER_TAGE);
         LocalDate ladenBis = bisDatum.plusDays(POLSTER_TAGE);
 
-        Sicht sicht = gesundheitsdatenSichtService.sichtFuer(authentication);
-        List<Abwesenheit> abwesenheiten = abwesenheitRepository.findFuerTeamkalender(ladenVon, ladenBis);
+        Sichten sicht = sichtRegeln.fuer(sichtBetrachterErmittlung.aus(authentication));
+        List<Abwesenheit> abwesenheiten = abwesenheitRepository.findFuerTeamkalender(ladenVon, ladenBis).stream()
+                .filter(a -> darfTagSehen(a, sicht))
+                .toList();
         List<Tag> tage = abwesenheiten.stream().map(a -> alsTag(a, sicht)).toList();
-        Map<Long, Block> bloecke = AbwesenheitsBloecke.bilde(tage, werktage(ladenVon, ladenBis));
+        Map<Long, Block> bloecke = AbwesenheitsBloecke.bilde(tage,
+                werktageRechner.werktagOhneFeiertag(ladenVon, ladenBis));
 
         return abwesenheiten.stream()
                 .filter(a -> !a.getDatum().isBefore(vonDatum) && !a.getDatum().isAfter(bisDatum))
@@ -108,18 +112,14 @@ public class TeamAbwesenheiten {
                 .toList();
     }
 
-    /**
-     * Werktag = Montag bis Freitag und kein (aktiver, auch halber) Feiertag – wie
-     * {@code FeiertagService.istFeiertag}. Bewusst eine Stelle, damit sie später durch
-     * einen gemeinsamen Werktage-Rechner ersetzt werden kann.
-     */
-    private Predicate<LocalDate> werktage(LocalDate von, LocalDate bis) {
-        Set<LocalDate> feiertage = feiertagService.getFeiertageZwischen(von, bis).stream()
-                .map(Feiertag::getDatum)
-                .collect(Collectors.toSet());
-        return d -> d.getDayOfWeek() != DayOfWeek.SATURDAY
-                && d.getDayOfWeek() != DayOfWeek.SUNDAY
-                && !feiertage.contains(d);
+    /** Urlaub und Fortbildung/Zeitausgleich ohne Recht fehlen ganz; Krankheit bleibt (als „abwesend“). */
+    private static boolean darfTagSehen(Abwesenheit a, Sichten sicht) {
+        return switch (a.getTyp()) {
+            case URLAUB -> sicht.darfSehen(SichtBereich.KALENDER_URLAUB, mitarbeiterId(a));
+            case FORTBILDUNG, ZEITAUSGLEICH ->
+                    sicht.darfSehen(SichtBereich.KALENDER_FORTBILDUNG_ZEITAUSGLEICH, mitarbeiterId(a));
+            case KRANKHEIT -> true;
+        };
     }
 
     private static void pruefeZeitraum(LocalDate von, LocalDate bis) {
@@ -149,7 +149,7 @@ public class TeamAbwesenheiten {
         }
     }
 
-    private static Tag alsTag(Abwesenheit a, Sicht sicht) {
+    private static Tag alsTag(Abwesenheit a, Sichten sicht) {
         Urlaubsantrag antrag = a.getUrlaubsantrag();
         return new Tag(a.getId(), mitarbeiterId(a), a.getDatum(), sichtbarerTyp(a, sicht),
                 antrag != null ? antrag.getId() : null,
@@ -157,7 +157,7 @@ public class TeamAbwesenheiten {
                 antrag != null ? antrag.getBisDatum() : null);
     }
 
-    private static TeamAbwesenheitDto alsDto(Abwesenheit a, Sicht sicht, Block block) {
+    private static TeamAbwesenheitDto alsDto(Abwesenheit a, Sichten sicht, Block block) {
         Long mitarbeiterId = mitarbeiterId(a);
         String typ = sichtbarerTyp(a, sicht);
         // Bei „abwesend“ verraten weder Notiz noch Antrag den Grund (Datensparsamkeit).
@@ -178,8 +178,9 @@ public class TeamAbwesenheiten {
                 verborgen ? null : notiz(a.getNotiz()));
     }
 
-    private static String sichtbarerTyp(Abwesenheit a, Sicht sicht) {
-        if (a.getTyp() == AbwesenheitsTyp.KRANKHEIT && !sicht.darfGrundSehen(mitarbeiterId(a))) {
+    private static String sichtbarerTyp(Abwesenheit a, Sichten sicht) {
+        if (a.getTyp() == AbwesenheitsTyp.KRANKHEIT
+                && !sicht.darfSehen(SichtBereich.KALENDER_KRANKHEIT, mitarbeiterId(a))) {
             return TYP_ABWESEND;
         }
         return a.getTyp().name();

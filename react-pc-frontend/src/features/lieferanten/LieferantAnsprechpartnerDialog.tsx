@@ -2,11 +2,13 @@ import { useId, useState, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { PhoneInput } from '../../components/PhoneInput';
 import { Button } from '../../components/ui/button';
+import { DatePicker } from '../../components/ui/datepicker';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Select } from '../../components/ui/select-custom';
 import { ANREDE_AUSWAHL } from '../../lib/briefanrede';
+import { isoDatum } from '../../lib/datum';
 import { AnsprechpartnerEmailFeld } from './AnsprechpartnerEmailFeld';
 import {
     entwurfAus,
@@ -99,6 +101,18 @@ export function LieferantAnsprechpartnerDialog({ offen, ansprechpartner, speiche
                             fehler={emailFehler}
                             onAendern={email => setze({ email })}
                             onVerlassen={() => setEmailVerlassen(true)}
+                        />
+                    </Feld>
+                    <Feld id={`${id}-geburtstag`} label="Geburtstag">
+                        <DatePicker
+                            id={`${id}-geburtstag`}
+                            aria-label="Geburtstag"
+                            value={entwurf.geburtstag}
+                            onChange={geburtstag => setze({ geburtstag })}
+                            max={isoDatum(new Date())}
+                            placeholder="Freiwillig, erscheint im Kalender"
+                            error={fehler?.feld === 'geburtstag' ? fehler.meldung : undefined}
+                            className="sm:max-w-xs"
                         />
                     </Feld>
                     <Feld id={`${id}-notiz`} label="Notiz">

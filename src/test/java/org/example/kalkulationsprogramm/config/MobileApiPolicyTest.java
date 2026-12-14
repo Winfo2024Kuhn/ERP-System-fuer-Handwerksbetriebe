@@ -54,6 +54,7 @@ class MobileApiPolicyTest {
                 new Endpoint("/api/urlaub/typen", "GET,HEAD"),
                 new Endpoint("/api/kalender/mobile", "GET,HEAD"),
                 new Endpoint("/api/kalender/mobile/tag", "GET,HEAD"),
+                new Endpoint("/api/kalender/mobile/geburtstage", "GET,HEAD"),
                 new Endpoint("/api/abwesenheit/team", "GET,HEAD"),
                 new Endpoint("/api/push/vapid-key", "GET,HEAD"),
                 new Endpoint("/api/push/subscribe", "POST"),

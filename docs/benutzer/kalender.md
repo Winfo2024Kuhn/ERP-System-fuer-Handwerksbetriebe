@@ -10,7 +10,7 @@ In der Monatsansicht stehen pro Tag höchstens drei Einträge, der Rest als „+
 
 ## Legende und Filter
 
-Die Legende über dem Kalender zeigt die Farben: „Termin“ (violett, sofern beim Termin keine andere Farbe gewählt ist), „Urlaub“ (blau), „Krankheit“ und „Abwesend“ (grau), „Fortbildung“ (grün), „Zeitausgleich“ (gelb) und „Feiertag“ (rot). Ein Klick auf eine Art blendet sie im Kalender aus, ein zweiter Klick wieder ein. Ausgeblendete Arten sind durchgestrichen. Das merkt sich nur dieser Browser; an den Einträgen selbst ändert sich nichts. Der Info-Knopf neben „Legende“ erklärt, woher die Einträge kommen.
+Die Legende über dem Kalender zeigt die Farben: „Termin“ (violett, sofern beim Termin keine andere Farbe gewählt ist), „Website-Anfrage“ (pink), „Geburtstag“ (indigo), „Urlaub“ (blau), „Krankheit“ und „Abwesend“ (grau), „Fortbildung“ (grün), „Zeitausgleich“ (gelb) und „Feiertag“ (rot). Ein Klick auf eine Art blendet sie im Kalender aus, ein zweiter Klick wieder ein. Ausgeblendete Arten sind durchgestrichen. Das merkt sich nur dieser Browser; an den Einträgen selbst ändert sich nichts. Der Info-Knopf neben „Legende“ erklärt, woher die Einträge kommen.
 
 ## Einzelheiten ansehen
 
@@ -19,6 +19,8 @@ Ein Klick auf einen Eintrag öffnet rechts ein Seitenfenster mit den Einzelheite
 - **Urlaub, Krankheit, Fortbildung, Zeitausgleich:** Person, Zeitraum mit Anzahl der Tage, Stand des Urlaubsantrags und die Notiz. Wer die Zeiterfassung sehen darf, kommt über „Urlaubsanträge öffnen“ direkt zu den Anträgen.
 - **Abwesend:** nur Person und Zeitraum, ohne Grund und Notiz.
 - **Feiertag:** Datum und ob der ganze oder ein halber Tag frei ist.
+- **Website-Anfrage:** Kunde, Bauvorhaben, wann die Anfrage eingegangen ist und bis wann du dich melden solltest. „Anfrage öffnen“ springt zur Anfrage (ist sie schon zum Projekt geworden, steht dort „Projekt öffnen“), „Als erledigt markieren“ streicht den Termin durch, „Wieder öffnen“ nimmt das zurück.
+- **Geburtstag:** Name, ob Kunde, Ansprechpartner beim Lieferanten oder Mitarbeiter, die Firma und ein Link zum Kunden bzw. zum Reiter „Ansprechpartner“ des Lieferanten. Mitarbeiter verlinkt das Programm nur für alle, die die Zeiterfassung sehen dürfen. Ein Alter steht nirgends.
 
 Escape, das Kreuz oder ein Klick neben das Seitenfenster schließt es.
 
@@ -50,9 +52,13 @@ Wer unter „Teilnehmer einladen“ angehakt ist, sieht den Termin in seinem Kal
 
 Unter **Projektmanagement → Kalender** stehen außer den Terminen:
 - die Feiertage,
-- Urlaub, Krankheit, Fortbildung und Zeitausgleich aller Mitarbeiter mit Namen – so sieht jeder, wer wann fehlt. Den Grund „Krankheit“ sieht am PC nur, wer die Zeiterfassung sehen darf (Administratoren, Geschäftsführung und Abteilungen mit dem Recht „Zeiterfassung im Menü sehen“, siehe [Einstellungen](einstellungen.md)); in der Handy-App nur die Geschäftsführung. Alle anderen sehen kranke Kollegen nur als „Abwesend“. Die eigenen Einträge sieht jeder mit Grund.
+- Urlaub, Krankheit, Fortbildung und Zeitausgleich der Mitarbeiter mit Namen – so sieht jeder, wer wann fehlt,
+- die Geburtstage der Mitarbeiter, der Kunden und der Ansprechpartner bei Lieferanten (Feld „Geburtstag“ beim Kunden bzw. im Ansprechpartner),
+- zu jeder Anfrage über die Website ein pinker, ganztägiger Termin „Rückmeldung: …“ am letzten Tag der Frist (einstellbar unter **Einstellungen → Kalender**). Schreibt jemand dem Kunden selbst eine E-Mail oder schickt ihm ein Dokument, wird die Anfrage auf „Beendet“ gesetzt oder zum Projekt, streicht das Programm den Termin von selbst durch.
 
-Diese Einträge kommen aus der Zeiterfassung (Feiertage aus dem eingestellten Bundesland) und lassen sich im Kalender nicht ändern.
+Wer was davon sieht, legt ein Admin unter **Einstellungen → Kalender**, Karte „Wer sieht was im Kalender“ fest (siehe [Einstellungen](einstellungen.md)). Admin und Geschäftsführung sehen immer alles, jeder sieht seine eigenen Einträge. Wer Krankheit nicht sehen darf, sieht kranke Kollegen nur als „Abwesend“ ohne Grund und Notiz; bei den anderen Arten fehlt der Eintrag dann ganz. Das gilt am PC und in der Handy-App gleich.
+
+Abwesenheiten kommen aus der Zeiterfassung (Feiertage aus dem eingestellten Bundesland) und lassen sich im Kalender nicht ändern.
 
 ## Wer sieht welche Termine?
 
@@ -63,5 +69,7 @@ Ist dein Benutzer einem Mitarbeiter zugeordnet, zeigt **Projektmanagement → Ka
 ## Termine auf dem Handy
 
 In der Handy-App öffnet die Kachel „Kalender“ den Monat mit Terminen, Urlaub und Feiertagen; ein Tipp auf einen Termin zeigt die Einzelheiten. Auf dem Handy lassen sich Termine nur ansehen, nicht anlegen oder ändern.
+
+Auch Geburtstage (Name und Firma, ohne Alter) und die Antwortfristen zu Website-Anfragen (pink, „Website-Anfrage“) stehen dort. Eine beantwortete Anfrage ist durchgestrichen, trägt „Erledigt“ und steht am Ende des Tages. Die Einzelheiten zeigen Kunde, Bauvorhaben, wann die Anfrage eingegangen ist und „Noch offen“ bzw. „Erledigt am …“; „Anfrage öffnen“ führt direkt zur Anfrage. Ist die Anfrage schon zum Projekt geworden, fehlt dieser Knopf. Erledigt markieren geht nur am PC.
 
 Einen Abgleich mit Outlook, Google oder dem iPhone-Kalender gibt es nicht.

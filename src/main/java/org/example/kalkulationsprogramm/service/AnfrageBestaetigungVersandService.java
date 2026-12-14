@@ -5,6 +5,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.example.kalkulationsprogramm.service.terminkalender.AnfrageAntwortFrist;
+import org.example.kalkulationsprogramm.service.terminkalender.AnfrageFristEinstellung;
 import lombok.extern.slf4j.Slf4j;
 import org.example.email.EmailService;
 import org.example.kalkulationsprogramm.domain.Anfrage;
@@ -50,6 +52,7 @@ public class AnfrageBestaetigungVersandService {
     private final SystemSettingsService systemSettingsService;
     private final SentMailArchiver sentMailArchiver;
     private final EmailOutboundPersistenceService outboundPersistenceService;
+    private final AnfrageAntwortFrist antwortFrist;
 
     /**
      * Versendet eine Bestätigungsmail an den ersten in der Anfrage hinterlegten
@@ -232,7 +235,7 @@ public class AnfrageBestaetigungVersandService {
                 .orElse(null);
     }
 
-    private static Map<String, String> baueKontext(Anfrage anfrage, String vorname, String nachname, String nachricht) {
+    private Map<String, String> baueKontext(Anfrage anfrage, String vorname, String nachname, String nachricht) {
         Map<String, String> ctx = new HashMap<>();
         String voll = (safe(vorname) + " " + safe(nachname)).trim();
         // Bei Leads kennen wir keine formale Anrede (Herr/Frau) — wir bleiben
@@ -249,7 +252,23 @@ public class AnfrageBestaetigungVersandService {
                 ? anfrage.getAnlegedatum().format(DATUM_DE)
                 : "");
         ctx.put("ANFRAGENUMMER", anfrage.getId() != null ? anfrage.getId().toString() : "");
+        setzeAntwortfrist(ctx, anfrage);
         return ctx;
+    }
+
+    /** {@code {{ANTWORTFRIST}}} („3–4 Werktage“) und {@code {{ANTWORTFRIST_DATUM}}} (letzter Tag der Frist). */
+    private void setzeAntwortfrist(Map<String, String> ctx, Anfrage anfrage) {
+        AnfrageFristEinstellung frist = antwortFrist.einstellung();
+        ctx.put("ANTWORTFRIST", frist.text());
+        try {
+            ctx.put("ANTWORTFRIST_DATUM",
+                    antwortFrist.datumFuer(AnfrageAntwortFrist.eingang(anfrage), frist.bisWerktage()).format(DATUM_DE));
+        } catch (RuntimeException e) {
+            // Ohne Datum geht die Bestätigung trotzdem raus – lieber eine Lücke im Text als keine Mail.
+            log.warn("Antwortfrist-Datum für Anfrage {} nicht berechenbar ({})", anfrage.getId(),
+                    e.getClass().getSimpleName());
+            ctx.put("ANTWORTFRIST_DATUM", "");
+        }
     }
 
     private static String safe(String value) {

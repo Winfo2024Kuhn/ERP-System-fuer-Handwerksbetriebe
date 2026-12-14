@@ -4,8 +4,8 @@
  * Termine je Tag sortiert, und die Legende blendet Arten aus.
  * Zeit- und Datumsrechnung steht in `kalenderZeit.ts`.
  */
-import { KALENDER_ARTEN, abwesenheitsArt, terminAnzeigeFarbe, type KalenderArt } from './kalenderArten';
-import type { AbwesenheitBlock, DetailEintrag, Feiertag, TeamAbwesenheit, Termin } from './kalenderTypen';
+import { KALENDER_ARTEN, abwesenheitsArt, terminArt, terminFarbe, type KalenderArt } from './kalenderArten';
+import type { AbwesenheitBlock, DetailEintrag, Feiertag, Geburtstag, TeamAbwesenheit, Termin } from './kalenderTypen';
 import { sortiereTermine, zeitInMinuten, zeitraumText } from './kalenderZeit';
 
 /** Höchstens so viele Zeilen (Balken + Termine) stehen in einer Zelle der Monatsansicht. */
@@ -101,26 +101,42 @@ export function termineJeTag(termine: Termin[]): Map<string, Termin[]> {
     return karte;
 }
 
-export interface MonatsTag {
+/** Termin oder Rückmelde-Termin einer Website-Anfrage, so wie ihn das Seitenpanel öffnet. */
+export function terminDetail(termin: Termin): DetailEintrag {
+    return { art: terminArt(termin), termin };
+}
+
+/**
+ * Was je Tag als Chip in der Monatsansicht steht: zuerst die Geburtstage,
+ * dann die Termine (ganztägige zuerst, dann nach Uhrzeit).
+ */
+export function tagesEintraege(inhalt: KalenderInhalt): Map<string, DetailEintrag[]> {
+    const karte = new Map<string, DetailEintrag[]>();
+    for (const g of inhalt.geburtstage) karte.set(g.datum, [...(karte.get(g.datum) ?? []), { art: 'GEBURTSTAG', geburtstag: g }]);
+    for (const [datum, liste] of termineJeTag(inhalt.termine)) karte.set(datum, [...(karte.get(datum) ?? []), ...liste.map(terminDetail)]);
+    return karte;
+}
+
+export interface MonatsTag<T = Termin> {
     datum: string;
-    /** Termine, die in die Zelle passen. */
-    termine: Termin[];
+    /** Einträge, die in die Zelle passen. */
+    termine: T[];
     /** Was nicht mehr passt (Termine und verdeckte Balken), für „+n weitere“. */
     weitere: number;
 }
 
-export interface MonatsWocheModell {
+export interface MonatsWocheModell<T = Termin> {
     segmente: BalkenSegment<AbwesenheitBlock>[];
     /** Anzahl Balkenspuren, die die Woche tatsächlich zeigt. */
     sichtbareSpuren: number;
-    tage: MonatsTag[];
+    tage: MonatsTag<T>[];
 }
 
 /**
  * Was eine Wochenzeile der Monatsansicht zeigt: bis zu zwei Balkenspuren,
  * darunter so viele Termine, wie in die Zelle passen (mindestens einer).
  */
-export function monatsWoche(tage: string[], bloecke: AbwesenheitBlock[], termine: Map<string, Termin[]>): MonatsWocheModell {
+export function monatsWoche<T>(tage: string[], bloecke: AbwesenheitBlock[], termine: Map<string, T[]>): MonatsWocheModell<T> {
     const segmente = segmenteDerWoche(bloecke, tage);
     const spuren = segmente.reduce((max, s) => Math.max(max, s.spur + 1), 0);
     const sichtbareSpuren = Math.min(spuren, BALKENSPUREN_IM_MONAT);
@@ -139,17 +155,20 @@ export function monatsWoche(tage: string[], bloecke: AbwesenheitBlock[], termine
 }
 
 export interface KalenderInhalt {
+    /** Termine und Rückmelde-Termine zu Website-Anfragen (`art`). */
     termine: Termin[];
     bloecke: AbwesenheitBlock[];
     feiertage: Feiertag[];
+    geburtstage: Geburtstag[];
 }
 
 /** Lässt alles weg, dessen Art in der Legende ausgeblendet ist. */
 export function filtereNachArten(inhalt: KalenderInhalt, ausgeblendet: ReadonlySet<KalenderArt>): KalenderInhalt {
     return {
-        termine: ausgeblendet.has('TERMIN') ? [] : inhalt.termine,
+        termine: inhalt.termine.filter(t => !ausgeblendet.has(terminArt(t))),
         bloecke: inhalt.bloecke.filter(b => !ausgeblendet.has(b.art)),
         feiertage: ausgeblendet.has('FEIERTAG') ? [] : inhalt.feiertage,
+        geburtstage: ausgeblendet.has('GEBURTSTAG') ? [] : inhalt.geburtstage,
     };
 }
 
@@ -165,19 +184,30 @@ export interface GanztagEintrag extends Spanne {
     farbe: string;
     /** Sichtbarer Text im Balken. */
     text: string;
-    /** Name für Screenreader und Tooltip: Text, Art, Zeitraum. */
+    /** Name für Screenreader und Tooltip: Text, Art, Zeitraum (und „erledigt“). */
     beschriftung: string;
+    /** Erledigter Rückmelde-Termin: durchgestrichen und blass. */
+    erledigt: boolean;
 }
 
-function ganztag(key: string, von: string, bis: string, detail: DetailEintrag, farbe: string, text: string): GanztagEintrag {
-    return { key, von, bis, detail, farbe, text, beschriftung: `${text}, ${KALENDER_ARTEN[detail.art].bezeichnung}, ${zeitraumText(von, bis)}` };
+function ganztag(key: string, von: string, bis: string, detail: DetailEintrag, farbe: string, text: string, erledigt = false): GanztagEintrag {
+    const beschriftung = `${text}, ${KALENDER_ARTEN[detail.art].bezeichnung}, ${zeitraumText(von, bis)}${erledigt ? ', erledigt' : ''}`;
+    return { key, von, bis, detail, farbe, text, beschriftung, erledigt };
 }
 
-/** Abwesenheiten, Feiertage und ganztägige Termine als Balken für die Ganztags-Leiste. */
+/** Schlüssel eines Geburtstags: Datum, Art und die ID der Person (mehrere am selben Tag möglich). */
+const geburtstagSchluessel = (g: Geburtstag, i: number) =>
+    `g-${g.datum}-${g.art}-${g.mitarbeiterId ?? g.kundeId ?? g.lieferantId ?? 'x'}-${i}`;
+
+/** Abwesenheiten, Feiertage, Geburtstage und ganztägige Termine als Balken für die Ganztags-Leiste. */
 export function ganztagsEintraege(inhalt: KalenderInhalt): GanztagEintrag[] {
     return [
         ...inhalt.bloecke.map(b => ganztag(`a-${b.key}`, b.von, b.bis, { art: b.art, block: b }, KALENDER_ARTEN[b.art].farbe, b.mitarbeiterName)),
         ...inhalt.feiertage.map((f, i) => ganztag(`f-${f.datum}-${i}`, f.datum, f.datum, { art: 'FEIERTAG', feiertag: f }, KALENDER_ARTEN.FEIERTAG.farbe, f.bezeichnung)),
-        ...inhalt.termine.filter(istGanztaegig).map(t => ganztag(`t-${t.id}`, t.datum, t.datum, { art: 'TERMIN', termin: t }, terminAnzeigeFarbe(t.farbe), t.titel)),
+        ...inhalt.geburtstage.map((g, i) => ganztag(geburtstagSchluessel(g, i), g.datum, g.datum, { art: 'GEBURTSTAG', geburtstag: g }, KALENDER_ARTEN.GEBURTSTAG.farbe, g.name)),
+        ...inhalt.termine.filter(istGanztaegig).map(t => ganztag(`t-${t.id}`, t.datum, t.datum, terminDetail(t), terminFarbe(t), t.titel, istErledigt(t))),
     ];
 }
+
+/** Rückmelde-Termin, der als erledigt markiert ist. */
+export const istErledigt = (t: Termin) => terminArt(t) === 'ANFRAGE_FRIST' && !!t.erledigtAm;

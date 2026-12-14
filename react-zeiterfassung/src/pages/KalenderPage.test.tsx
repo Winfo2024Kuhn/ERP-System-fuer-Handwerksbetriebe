@@ -34,7 +34,7 @@ function antwort(json: unknown, status = 200) {
     return new Response(JSON.stringify(json), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-function fetchMock({ kalenderStatus = 200 }: { kalenderStatus?: number } = {}) {
+function fetchMock({ kalenderStatus = 200, geburtstageStatus = 200 }: { kalenderStatus?: number; geburtstageStatus?: number } = {}) {
     return vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(typeof input === 'string' ? input : input.toString(), 'http://localhost')
         if (url.pathname === '/api/kalender/mobile') {
@@ -47,6 +47,7 @@ function fetchMock({ kalenderStatus = 200 }: { kalenderStatus?: number } = {}) {
             return antwort(abwesenheiten.filter(a => a.datum >= von && a.datum <= bis))
         }
         if (url.pathname === '/api/zeiterfassung/feiertage') return antwort(feiertage)
+        if (url.pathname === '/api/kalender/mobile/geburtstage') return antwort([], geburtstageStatus)
         return antwort({}, 404)
     })
 }
@@ -152,6 +153,15 @@ describe('KalenderPage', () => {
         expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeInTheDocument()
     })
 
+    it('fehlen nur die Geburtstage, bleiben die Termine und es kommt ein Hinweis statt Fehlerband', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        vi.stubGlobal('fetch', fetchMock({ geburtstageStatus: 500 }))
+        renderKalender()
+        expect(await screen.findByRole('button', { name: /Donnerstag, 17\. September 2026, 1 Eintrag/ })).toBeInTheDocument()
+        expect(await screen.findByText('Geburtstage konnten nicht geladen werden.')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeInTheDocument()
+    })
+
     it('fragt jeden Monat nur einmal an, auch wenn die Antworten gestaffelt eintreffen', async () => {
         const mock = fetchMock()
         const verzoegert = vi.fn(async (input: RequestInfo | URL) => {
@@ -164,9 +174,9 @@ describe('KalenderPage', () => {
         renderKalender()
         await screen.findByRole('button', { name: /Donnerstag, 3\. September 2026, 2 Einträge/ })
         const aufrufe = verzoegert.mock.calls.map(([input]) => (typeof input === 'string' ? input : input.toString()))
-        // Raster August–Oktober: 3 Monate × (Termine + Team-Abwesenheiten) + 1 Feiertagsjahr = 7 Anfragen.
-        expect(aufrufe).toHaveLength(7)
-        expect(new Set(aufrufe).size).toBe(7)
+        // Raster August–Oktober: 3 Monate × (Termine + Team-Abwesenheiten + Geburtstage) + 1 Feiertagsjahr = 10 Anfragen.
+        expect(aufrufe).toHaveLength(10)
+        expect(new Set(aufrufe).size).toBe(10)
     })
 
     it('„Aktualisieren“ lädt neu und stößt den Sync an, „Zurück“ führt zur Übersicht', async () => {
