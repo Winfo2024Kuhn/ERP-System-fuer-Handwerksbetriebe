@@ -619,7 +619,7 @@ Die E-Rechnungs-Endpunkte `POST /{id}/dokumente/lesefassung` und `GET /{lieferan
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `POST` | `/{id}/emails` | Mail an den Lieferanten senden (multipart: Teil `dto`, optional `attachments`); 404 unbekannter Lieferant, 500 wenn Ablage oder Versand scheitern. SMTP-Zugang über `SmtpVersandFabrik` |
+| `POST` | `/{id}/emails` | Mail an den Lieferanten senden (multipart: Teil `dto`, optional `attachments`); 404 unbekannter Lieferant, 500 wenn Ablage oder Versand scheitern. SMTP-Zugang über `SmtpVersandFabrik`. Anhang-Typ bereinigt über `VersandAnhang` (siehe UnifiedEmailController, „Anhang-Typ beim Versand“) |
 
 Das frühere Textfeld `vertreter` gibt es nicht mehr (Migration V450 hat es in die Ansprechpartner übernommen, Aufgabe „Vertreter“). Schickt ein Client es noch mit, wird es ignoriert.
 
@@ -1143,6 +1143,8 @@ Knöpfe der Einordnung. Alles läuft über den Einordnungs-Kern (`service/einord
 | `POST` | `/scan-steuerberater` | Steuerberater-Mails nachträglich verarbeiten (Lohnabrechnungen, BWA) *(nur Admin)* |
 | `POST` | `/send` | Neue Mail senden (multipart, mit Anhängen) |
 | `POST` | `/{emailId}/reply` | Auf eine Mail antworten (multipart) |
+
+**Anhang-Typ beim Versand** (`/send`, `/{emailId}/reply`, Weiterleitung mit Anhängen der Original-Mail, Lieferanten-Mail `POST /api/lieferanten/{id}/emails`): Der Empfänger bekommt nie den Typ des Browsers, eines hochgeladenen Projekt-/Anfrage-Dokuments oder der Eingangsmail, sondern denselben bereinigten Typ wie beim Entwurf (`service/mail/VersandAnhang` → `AnhangDateityp`): `angebot.pdf` mit `application/x-pdf` geht als `application/pdf` hinaus, eine weitergeleitete `.html` als `application/octet-stream`. Der Dateiname verliert Pfadanteile und verbotene Zeichen. Gespeichert wird an der gesendeten Mail derselbe Typ.
 
 ### EmailSucheController
 

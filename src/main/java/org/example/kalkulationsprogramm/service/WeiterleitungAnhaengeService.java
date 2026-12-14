@@ -17,6 +17,7 @@ import org.example.email.EmailService;
 import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailAttachment;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
+import org.example.kalkulationsprogramm.service.mail.VersandAnhang;
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
@@ -82,7 +83,8 @@ public class WeiterleitungAnhaengeService {
         for (int i = 0; i < gewaehlt.size(); i++) {
             EmailAttachment anhang = gewaehlt.get(i);
             try {
-                ergebnis.add(new EmailService.Attachment(Files.readAllBytes(pfade.get(i)), anzeigeName(anhang),
+                // Gespeichert ist bei Eingangsmails der rohe Typ des Mail-Teils (mit Parametern, evtl. text/html).
+                ergebnis.add(VersandAnhang.aus(Files.readAllBytes(pfade.get(i)), anzeigeName(anhang),
                         anhang.getMimeType()));
             } catch (IOException e) {
                 throw new UncheckedIOException("Anhang konnte nicht gelesen werden.", e);
@@ -109,10 +111,6 @@ public class WeiterleitungAnhaengeService {
 
     /** Dateiname ohne Pfadanteile und ohne Zeichen, die in Dateinamen verboten sind. */
     private static String anzeigeName(EmailAttachment anhang) {
-        String roh = anhang.getOriginalFilename() != null && !anhang.getOriginalFilename().isBlank()
-                ? anhang.getOriginalFilename()
-                : "anhang";
-        String name = roh.substring(Math.max(roh.lastIndexOf('/'), roh.lastIndexOf('\\')) + 1);
-        return name.isBlank() ? "anhang" : name.replaceAll("[\\\\/:*?\"<>|\\x00]", "_");
+        return VersandAnhang.sichererName(anhang.getOriginalFilename(), "anhang");
     }
 }

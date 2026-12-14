@@ -1223,6 +1223,78 @@ class UnifiedEmailControllerTest {
             org.junit.jupiter.api.Assertions.assertFalse(mail.getAttachments().get(0).getStoredFilename().contains(".."));
         }
 
+        @SuppressWarnings("unchecked")
+        private List<org.example.email.EmailService.Attachment> versendeteAnhaenge(boolean antwort) throws Exception {
+            org.mockito.ArgumentCaptor<List<org.example.email.EmailService.Attachment>> captor =
+                    org.mockito.ArgumentCaptor.forClass(List.class);
+            if (antwort) {
+                verify(unifiedEmailController).sendeSmtpMail(any(), any(), any(), any(), any(), any(), captor.capture(), any());
+            } else {
+                verify(unifiedEmailController).sendeSmtpMail(any(), any(), any(), any(), any(), any(), captor.capture());
+            }
+            return captor.getValue();
+        }
+
+        @Test
+        void sendSchicktBereinigtenAnhangTypStattBrowserTyp() throws Exception {
+            smtpOk();
+
+            mockMvc.perform(multipart("/api/emails/send").file(dto(
+                            "{\"recipients\":[\"kunde@example.com\"],\"subject\":\"Angebot\",\"body\":\"b\"}"))
+                            .file(new MockMultipartFile("attachments", "..\\angebot.pdf", "application/x-pdf", new byte[3]))
+                            .file(new MockMultipartFile("attachments", "zeichnung.html", "text/html; charset=utf-8", new byte[3])))
+                    .andExpect(status().isOk());
+
+            var anhaenge = versendeteAnhaenge(false);
+            org.junit.jupiter.api.Assertions.assertEquals(List.of("angebot.pdf", "zeichnung.html"),
+                    anhaenge.stream().map(org.example.email.EmailService.Attachment::filename).toList());
+            org.junit.jupiter.api.Assertions.assertEquals(List.of("application/pdf", "application/octet-stream"),
+                    anhaenge.stream().map(org.example.email.EmailService.Attachment::mimeType).toList());
+            org.junit.jupiter.api.Assertions.assertEquals(List.of("application/pdf", "application/octet-stream"),
+                    gespeicherteMail().getAttachments().stream()
+                            .map(org.example.kalkulationsprogramm.domain.EmailAttachment::getMimeType).toList());
+        }
+
+        @Test
+        void sendProjektDokumentMitGeratenemTypGehtAlsPdfHinaus() throws Exception {
+            smtpOk();
+            org.example.kalkulationsprogramm.domain.ProjektDokument dok = new org.example.kalkulationsprogramm.domain.ProjektDokument();
+            dok.setId(9L);
+            dok.setOriginalDateiname("Angebot Max Mustermann.pdf");
+            dok.setGespeicherterDateiname("angebot_9.pdf");
+            dok.setDateityp("application/x-pdf");
+            given(projektDokumentRepository.findById(9L)).willReturn(Optional.of(dok));
+            given(dateiSpeicherService.ladeDokumentAlsResource("angebot_9.pdf"))
+                    .willReturn(new org.springframework.core.io.ByteArrayResource(new byte[] { 1, 2 }));
+
+            mockMvc.perform(multipart("/api/emails/send")
+                            .file(dto("{\"recipients\":[\"kunde@example.com\"],\"subject\":\"Angebot\",\"body\":\"b\"}"))
+                            .file(new MockMultipartFile("dokumentId", "", "text/plain", "9".getBytes(StandardCharsets.UTF_8))))
+                    .andExpect(status().isOk());
+
+            var anhang = versendeteAnhaenge(false).get(0);
+            org.junit.jupiter.api.Assertions.assertEquals("Angebot Max Mustermann.pdf", anhang.filename());
+            org.junit.jupiter.api.Assertions.assertEquals("application/pdf", anhang.mimeType());
+            org.junit.jupiter.api.Assertions.assertEquals("application/pdf",
+                    gespeicherteMail().getAttachments().get(0).getMimeType());
+        }
+
+        @Test
+        void antwortSchicktBereinigtenAnhangTypStattBrowserTyp() throws Exception {
+            smtpOk();
+            Email original = createTestEmail(8L, "Anfrage", "kunde@example.com");
+            given(emailRepository.findById(8L)).willReturn(Optional.of(original));
+
+            mockMvc.perform(multipart("/api/emails/8/reply")
+                            .file(dto("{\"recipients\":[\"kunde@example.com\"],\"subject\":\"AW: Anfrage\",\"body\":\"b\"}"))
+                            .file(new MockMultipartFile("attachments", "skizze.pdf", "application/x-pdf", new byte[5])))
+                    .andExpect(status().isOk());
+
+            var anhang = versendeteAnhaenge(true).get(0);
+            org.junit.jupiter.api.Assertions.assertEquals("skizze.pdf", anhang.filename());
+            org.junit.jupiter.api.Assertions.assertEquals("application/pdf", anhang.mimeType());
+        }
+
         @Test
         void sendUebergibtEmpfaengerUndCcAnDieFreigabe() throws Exception {
             smtpOk();

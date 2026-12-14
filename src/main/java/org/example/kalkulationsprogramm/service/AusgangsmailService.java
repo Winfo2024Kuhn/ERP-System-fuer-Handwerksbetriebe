@@ -23,6 +23,8 @@ import org.example.kalkulationsprogramm.repository.EmailRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
+import org.example.kalkulationsprogramm.service.mail.AnhangDateityp;
+import org.example.kalkulationsprogramm.service.mail.VersandAnhang;
 import org.example.kalkulationsprogramm.util.EmailHtmlSanitizer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -196,10 +198,9 @@ public class AusgangsmailService {
                     att.setOriginalFilename(anhaenge.dokumentOriginal());
                     att.setStoredFilename(dst.getFileName().toString());
                     att.setSizeBytes(Files.size(dst));
-                    att.setMimeType(anhaenge.dokumentMimeType());
+                    att.setMimeType(typ(anhaenge.dokumentOriginal(), anhaenge.dokumentMimeType()));
                     email.addAttachment(att);
-                    log.info("Dokument '{}' als EmailAttachment gespeichert ({})", anhaenge.dokumentOriginal(),
-                            anhaenge.dokumentMimeType());
+                    log.info("Dokument als EmailAttachment gespeichert ({})", att.getMimeType());
                 }
             } catch (Exception e) {
                 log.warn("Konnte Dokument nicht als EmailAttachment speichern: {}", e.getMessage());
@@ -221,7 +222,7 @@ public class AusgangsmailService {
                 att.setOriginalFilename(file.getOriginalFilename());
                 att.setStoredFilename(dst.getFileName().toString());
                 att.setSizeBytes(file.getSize());
-                att.setMimeType(file.getContentType());
+                att.setMimeType(typ(rohName, file.getContentType()));
                 email.addAttachment(att);
             }
         }
@@ -234,14 +235,19 @@ public class AusgangsmailService {
             att.setOriginalFilename(anhang.filename());
             att.setStoredFilename(dst.getFileName().toString());
             att.setSizeBytes((long) anhang.data().length);
-            att.setMimeType(anhang.mimeType());
+            att.setMimeType(typ(anhang.filename(), anhang.mimeType()));
             email.addAttachment(att);
         }
     }
 
+    /** Gespeicherter Typ: nur bereinigt, aus dem bereinigten Originalnamen und dem gemeldeten Typ. */
+    private static String typ(String rohName, String gemeldeterTyp) {
+        return AnhangDateityp.fuer(VersandAnhang.sichererName(rohName, VersandAnhang.RUECKFALL_NAME), gemeldeterTyp);
+    }
+
     /** Bereinigter Dateiname mit UUID-Präfix; bleibt garantiert im Anhang-Ordner. */
     static Path sichererZielpfad(Path baseDir, String rohName) {
-        String sicher = Path.of(rohName).getFileName().toString().replaceAll("[\\\\/:*?\"<>|]", "_");
+        String sicher = VersandAnhang.sichererName(rohName, VersandAnhang.RUECKFALL_NAME);
         Path dst = baseDir.resolve(UUID.randomUUID() + "_" + sicher).normalize();
         if (!dst.startsWith(baseDir.normalize())) {
             throw new IllegalArgumentException("Ungültiger Dateiname");

@@ -95,13 +95,30 @@ class LieferantEmailVersandServiceTest {
         assertThat(email.getMessageId()).isEqualTo("<id-1@example.com>");
         assertThat(email.getBody()).contains("Hallo");
         assertThat(email.getAttachments()).singleElement().satisfies(a -> {
-            assertThat(a.getOriginalFilename()).isEqualTo("../../Angebot<1>.pdf");
+            assertThat(a.getOriginalFilename()).isEqualTo("Angebot_1_.pdf");
             assertThat(a.getStoredFilename()).endsWith("_Angebot_1_.pdf");
         });
         try (var dateien = Files.list(ablage.resolve("attachments").resolve("11"))) {
             assertThat(dateien.toList()).singleElement()
                     .satisfies(p -> assertThat(p.getFileName().toString()).endsWith("_Angebot_1_.pdf"));
         }
+    }
+
+    @Test
+    void geratenerBrowserTypWirdBeimVersandUndBeimSpeichernBereinigt() throws Exception {
+        var anhang = new MockMultipartFile("attachments", "Angebot.pdf", "application/x-pdf", new byte[] { 1 });
+
+        service.sende(lieferant(), dto("Max Mustermann"), new MultipartFile[] { anhang });
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<EmailService.Attachment>> versendet = ArgumentCaptor.forClass(List.class);
+        verify(smtp).sendEmailWithMultipleAttachments(any(), any(), any(), any(), any(), anyMap(), versendet.capture());
+        assertThat(versendet.getValue()).singleElement()
+                .satisfies(a -> assertThat(a.mimeType()).isEqualTo("application/pdf"));
+        var gespeichert = ArgumentCaptor.forClass(Email.class);
+        verify(emailRepository, atLeastOnce()).save(gespeichert.capture());
+        assertThat(gespeichert.getValue().getAttachments()).singleElement()
+                .satisfies(a -> assertThat(a.getMimeType()).isEqualTo("application/pdf"));
     }
 
     @Test

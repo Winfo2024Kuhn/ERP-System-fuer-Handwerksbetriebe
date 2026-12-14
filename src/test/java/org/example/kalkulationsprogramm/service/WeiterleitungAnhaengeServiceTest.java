@@ -87,6 +87,17 @@ class WeiterleitungAnhaengeServiceTest {
     }
 
     @Test
+    void gespeicherterRohTypWirdFuerDenVersandBereinigt() throws Exception {
+        anhang(1L, "Angebot.pdf", "eins").setMimeType("application/x-pdf; name=\"Angebot.pdf\"");
+        anhang(2L, "zeichnung.html", "zwei").setMimeType("text/html; charset=utf-8");
+
+        List<EmailService.Attachment> ergebnis = service.lade(original, List.of(1L, 2L), ALLE, 100, 1000);
+
+        assertThat(ergebnis).extracting(EmailService.Attachment::mimeType)
+                .containsExactly("application/pdf", "application/octet-stream");
+    }
+
+    @Test
     void fremderAnhang_wirdAbgelehnt() throws Exception {
         anhang(1L, "a.pdf", "eins");
 

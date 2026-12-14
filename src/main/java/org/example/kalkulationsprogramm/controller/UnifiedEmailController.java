@@ -38,6 +38,7 @@ import org.example.kalkulationsprogramm.service.InquiryDetectionService;
 import org.example.kalkulationsprogramm.service.einordnung.EinordnungService;
 import org.example.kalkulationsprogramm.service.einordnung.Schutzgrund;
 import org.example.kalkulationsprogramm.service.mail.SentMailArchiver;
+import org.example.kalkulationsprogramm.service.mail.VersandAnhang;
 import org.example.kalkulationsprogramm.service.mail.liste.EmailListenDtoMapper;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -1134,8 +1135,7 @@ public class UnifiedEmailController {
                             if (anfrageDokument.getDateityp() != null && !anfrageDokument.getDateityp().isBlank()) {
                                 attachedMimeType = anfrageDokument.getDateityp();
                             }
-                            log.info("Anfrage-Kontext: Dokument '{}' gefunden (ID: {}, Typ: {})", attachedOriginalFilename,
-                                    dokumentId, attachedMimeType);
+                            log.info("Anfrage-Kontext: Dokument gefunden (ID: {}, Typ: {})", dokumentId, attachedMimeType);
                         } else {
                             log.warn("Anfrage-Kontext: Dokument mit ID {} nicht in AnfrageDokument gefunden",
                                     dokumentId);
@@ -1149,8 +1149,7 @@ public class UnifiedEmailController {
                             if (projektDokument.getDateityp() != null && !projektDokument.getDateityp().isBlank()) {
                                 attachedMimeType = projektDokument.getDateityp();
                             }
-                            log.info("Projekt-Kontext: Dokument '{}' gefunden (ID: {}, Typ: {})", attachedOriginalFilename,
-                                    dokumentId, attachedMimeType);
+                            log.info("Projekt-Kontext: Dokument gefunden (ID: {}, Typ: {})", dokumentId, attachedMimeType);
                         } else {
                             log.warn("Projekt-Kontext: Dokument mit ID {} nicht in ProjektDokument gefunden",
                                     dokumentId);
@@ -1175,10 +1174,9 @@ public class UnifiedEmailController {
                                     dokBytes = is.readAllBytes();
                                 }
                                 String rawDocName = attachedOriginalFilename != null ? attachedOriginalFilename : "dokument.pdf";
-                                String safeDocName = java.nio.file.Path.of(rawDocName).getFileName().toString().replaceAll("[\\\\/:*?\"<>|]", "_");
-                                attachmentsForEmail.add(new org.example.email.EmailService.Attachment(
-                                        dokBytes, safeDocName, attachedMimeType));
-                                log.info("Dokument '{}' als Anhang hinzugefügt ({})", safeDocName, attachedMimeType);
+                                var dokAnhang = VersandAnhang.aus(dokBytes, rawDocName, attachedMimeType);
+                                attachmentsForEmail.add(dokAnhang);
+                                log.info("Dokument {} als Anhang hinzugefügt ({})", dokumentId, dokAnhang.mimeType());
                             }
                         } catch (Exception e) {
                             log.warn("Konnte Dokument {} nicht laden: {}", dokumentId, e.getMessage());
@@ -1227,10 +1225,7 @@ public class UnifiedEmailController {
             if (attachments != null) {
                 for (MultipartFile file : attachments) {
                     if (!file.isEmpty()) {
-                        String rawName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "attachment";
-                        String safeFilename = java.nio.file.Path.of(rawName).getFileName().toString().replaceAll("[\\\\/:*?\"<>|]", "_");
-                        attachmentsForEmail.add(new org.example.email.EmailService.Attachment(
-                                file.getBytes(), safeFilename, file.getContentType()));
+                        attachmentsForEmail.add(VersandAnhang.aus(file));
                     }
                 }
             }
@@ -1478,10 +1473,7 @@ public class UnifiedEmailController {
             if (attachments != null) {
                 for (MultipartFile file : attachments) {
                     if (!file.isEmpty()) {
-                        String rawName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "attachment";
-                        String safeFilename = java.nio.file.Path.of(rawName).getFileName().toString().replaceAll("[\\\\/:*?\"<>|]", "_");
-                        attachmentsForEmail.add(new org.example.email.EmailService.Attachment(
-                                file.getBytes(), safeFilename, file.getContentType()));
+                        attachmentsForEmail.add(VersandAnhang.aus(file));
                     }
                 }
             }
