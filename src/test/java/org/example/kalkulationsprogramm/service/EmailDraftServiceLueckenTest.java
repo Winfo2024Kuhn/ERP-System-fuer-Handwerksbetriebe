@@ -284,16 +284,50 @@ class EmailDraftServiceLueckenTest {
                 List.of(new MockMultipartFile("f", name, "text/plain", "x".getBytes())))));
     }
 
-    @Test
-    @DisplayName("save: Content-Type: unbekannt -> 400, octet-stream/leer erlaubt")
-    void contentTypes() {
+    @ParameterizedTest
+    @ValueSource(strings = {"application/x-pdf", "application/acrobat", "binary/octet-stream",
+            "application/octet-stream", "", "application/pdf; name=\"a.pdf\"", "text/html", "image/png"})
+    @DisplayName("save: PDF aus den Projekt-Dateien mit fremdem Client-Typ wird gespeichert, Typ application/pdf")
+    void pdfMitFremdemClientTyp(String clientTyp) {
         when(repository.save(any(EmailDraft.class))).thenAnswer(i -> i.getArgument(0));
-        assertEquals(400, status(() -> service.save(null, einfach(),
-                List.of(new MockMultipartFile("f", "a.txt", "text/html", "x".getBytes())))));
-        assertDoesNotThrow(() -> service.save(null, einfach(),
-                List.of(new MockMultipartFile("f", "a.txt", "application/octet-stream", "x".getBytes()))));
-        assertDoesNotThrow(() -> service.save(null, einfach(),
-                List.of(new MockMultipartFile("f", "a.txt", "", "x".getBytes()))));
+        ArgumentCaptor<EmailDraft> cap = ArgumentCaptor.forClass(EmailDraft.class);
+
+        service.save(null, einfach(), List.of(
+                new MockMultipartFile("f", "Kundenzeichnung Zaun.pdf", clientTyp, "%PDF-1.7".getBytes())));
+
+        verify(repository).save(cap.capture());
+        assertEquals("application/pdf", cap.getValue().getAttachments().get(0).getContentType());
+    }
+
+    @Test
+    @DisplayName("save: Text-Datei mit Client-Typ text/html wird als text/plain gespeichert, nie als HTML")
+    void aktiverClientTypWirdErsetzt() {
+        when(repository.save(any(EmailDraft.class))).thenAnswer(i -> i.getArgument(0));
+        ArgumentCaptor<EmailDraft> cap = ArgumentCaptor.forClass(EmailDraft.class);
+
+        service.save(null, einfach(), List.of(new MockMultipartFile("f", "a.txt", "text/html", "x".getBytes())));
+
+        verify(repository).save(cap.capture());
+        assertEquals("text/plain", cap.getValue().getAttachments().get(0).getContentType());
+    }
+
+    @Test
+    @DisplayName("save: umbenanntes Programm (MZ) als .pdf bleibt gesperrt, auch mit Typ application/pdf")
+    void programmAlsPdf() {
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> service.save(null, einfach(),
+                List.of(new MockMultipartFile("f", "Zeichnung.pdf", "application/pdf", "MZ\u0090\u0000".getBytes()))));
+        assertEquals(400, ex.getStatusCode().value());
+        assertEquals("Ausführbare Dateien sind als Anhang nicht erlaubt.", ex.getReason());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"setup.exe", "seite.html"})
+    @DisplayName("save: gesperrte Endung bleibt gesperrt, auch mit Client-Typ application/pdf")
+    void gesperrteEndungMitPdfTyp(String name) {
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> service.save(null, einfach(),
+                List.of(new MockMultipartFile("f", name, "application/pdf", "x".getBytes()))));
+        assertEquals(400, ex.getStatusCode().value());
+        assertEquals("Dieser Dateityp ist als Anhang nicht erlaubt.", ex.getReason());
     }
 
     @Test

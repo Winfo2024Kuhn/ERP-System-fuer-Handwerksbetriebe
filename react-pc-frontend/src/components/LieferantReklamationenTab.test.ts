@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { baueMailText, lieferantDokumentUrl, reklamationStatusText } from './LieferantReklamationenTab';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { baueMailText, ladeAlsAnhang, lieferantDokumentUrl, reklamationStatusText } from './LieferantReklamationenTab';
 import type { LieferantReklamation } from '../types';
 
 /** Dummy-Reklamation (DSGVO: keine echten Personen- oder Firmendaten). */
@@ -128,5 +128,27 @@ describe('reklamationStatusText', () => {
         expect(reklamationStatusText('NEU_IM_BACKEND')).toBe('NEU_IM_BACKEND');
         expect(reklamationStatusText(null)).toBe('');
         expect(reklamationStatusText(undefined)).toBe('');
+    });
+});
+
+describe('ladeAlsAnhang', () => {
+    afterEach(() => { vi.unstubAllGlobals(); });
+
+    const serverLiefert = (typ: string) => {
+        vi.stubGlobal('fetch', vi.fn(async () => ({
+            ok: true, status: 200, blob: async () => new Blob(['inhalt'], { type: typ }),
+        })));
+    };
+
+    it('setzt bei bekannter Endung den passenden Typ statt des geratenen', async () => {
+        serverLiefert('application/x-pdf');
+        const datei = await ladeAlsAnhang('/api/lieferant-dokumente/3/download', 'Lieferschein LS-4711.pdf');
+        expect(datei?.type).toBe('application/pdf');
+    });
+
+    it('nimmt bei unbekannter Endung den bereinigten Server-Typ', async () => {
+        serverLiefert('application/x-tenado; version=2');
+        const datei = await ladeAlsAnhang('/api/lieferant-dokumente/3/download', 'Zeichnung.tcd');
+        expect(datei?.type).toBe('application/x-tenado');
     });
 });

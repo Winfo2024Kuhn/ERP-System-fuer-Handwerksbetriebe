@@ -18,6 +18,7 @@ import org.example.kalkulationsprogramm.dto.Email.EmailDraftDto;
 import org.example.kalkulationsprogramm.repository.EmailDraftRepository;
 import org.example.kalkulationsprogramm.repository.EmailDraftAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
+import org.example.kalkulationsprogramm.service.mail.AnhangDateityp;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.example.kalkulationsprogramm.util.EmailHtmlSanitizer;
@@ -45,18 +46,6 @@ public class EmailDraftService {
             "jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff", "heic", "heif",
             "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp",
             "zip", "7z", "rar", "gz", "tar", "dwg", "dxf", "dwt", "dgn", "ifc", "stp", "step", "igs", "iges", "stl", "obj", "3dm", "skp", "tcd", "sza");
-    private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
-            "application/pdf", "text/plain", "text/csv", "text/xml", "application/xml", "application/json",
-            "application/rtf", "text/rtf", "message/rfc822", "application/vnd.ms-outlook", "text/calendar", "text/vcard",
-            "image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp", "image/tiff", "image/heic", "image/heif",
-            "application/msword", "application/vnd.ms-excel", "application/vnd.ms-powerpoint",
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            "application/vnd.oasis.opendocument.text", "application/vnd.oasis.opendocument.spreadsheet", "application/vnd.oasis.opendocument.presentation",
-            "application/zip", "application/x-zip-compressed", "application/x-7z-compressed", "application/vnd.rar", "application/x-rar-compressed", "application/gzip", "application/x-gzip", "application/x-tar",
-            "application/acad", "application/x-acad", "application/x-autocad", "application/dwg", "application/x-dwg", "image/vnd.dwg", "image/x-dwg", "image/vnd.dxf", "image/x-dxf", "application/dxf", "application/x-dxf",
-            "application/step", "model/step", "model/iges", "model/stl", "model/obj", "application/x-step", "application/x-iges");
     private final EmailDraftRepository repository;
     private final EmailDraftAttachmentRepository attachmentRepository;
     private final FrontendUserProfileRepository benutzerRepository;
@@ -226,6 +215,12 @@ public class EmailDraftService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ein Textfeld ist zu lang.");
     }
 
+    /**
+     * Liest die hochgeladenen Anhänge eines Entwurfs. Sicherheits-Tor sind Dateiname (Pfadanteile weg),
+     * Endungs-Positivliste plus Sperrliste und die Erkennung ausführbarer Inhalte (MZ, #!, ELF), nie der
+     * vom Client gemeldete Typ: Den gespeicherten Typ bestimmt {@link AnhangDateityp} (Endung zuerst),
+     * damit er zur Datei passt und nie ein aktiver Inhalt (z. B. {@code text/html}) gespeichert wird.
+     */
     private List<EmailDraftAttachment> readAttachments(List<MultipartFile> files) {
         if (files.size() > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Höchstens 100 Anhänge sind erlaubt.");
         long total = 0;
@@ -249,12 +244,7 @@ public class EmailDraftService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dieser Dateityp ist als Anhang nicht erlaubt.");
             EmailDraftAttachment attachment = new EmailDraftAttachment();
             attachment.setFilename(name);
-            String type = file.getContentType();
-            if (type == null || type.isBlank()) type = "application/octet-stream";
-            type = type.toLowerCase(Locale.ROOT);
-            if (!type.equals("application/octet-stream") && !ALLOWED_CONTENT_TYPES.contains(type))
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dieser Dateityp ist als Anhang nicht erlaubt.");
-            attachment.setContentType(type);
+            attachment.setContentType(AnhangDateityp.fuer(name, file.getContentType()));
             try {
                 byte[] data = file.getBytes();
                 // Renaming a program to .txt must not bypass the extension checks.

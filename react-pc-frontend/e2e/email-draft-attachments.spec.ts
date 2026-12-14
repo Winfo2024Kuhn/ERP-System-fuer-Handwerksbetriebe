@@ -160,3 +160,28 @@ test('Browser-Zurück wartet auf Anhänge im Entwurf und verhindert Eingaben wä
     await page.getByText('Plan zum Prüfen', { exact: true }).click();
     await expect(page.getByRole('button', { name: 'plan.pdf entfernen' })).toBeVisible();
 });
+
+test('PDF aus Projekt-Dateien mit geratenem Server-Typ geht als application/pdf in den Entwurf', async ({ page }) => {
+    const state = await setup(page, { ...existingDraft(), projektId: 5, attachments: [] });
+    await page.route('**/api/projekte/5/dokumente', route => json(route, [{
+        id: 7, originalDateiname: 'Kundenzeichnung Zaun.pdf', dateityp: 'application/x-pdf',
+        url: '/api/dokumente/7', dokumentGruppe: 'PLANUNGSDOKUMENTE',
+    }]));
+    // So liefert der Server Dateien, deren Typ beim Hochladen geraten wurde.
+    await page.route('**/api/dokumente/7?download=true', route => route.fulfill({ contentType: 'binary/octet-stream', body: plan }));
+    await page.getByText('Entwurf mit Plan', { exact: true }).click();
+    await page.getByRole('button', { name: 'Dateien aus Projekt hinzufügen', exact: true }).click();
+    await page.getByRole('button', { name: /Planungsdokumente/ }).click();
+    const datei = page.getByRole('checkbox', { name: 'Kundenzeichnung Zaun.pdf' });
+    await datei.click();
+    // Angehakt erst, wenn die Datei geladen ist.
+    await expect(datei).toBeChecked();
+    await page.getByRole('button', { name: 'Auswahl übernehmen', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Kundenzeichnung Zaun.pdf entfernen' })).toBeVisible();
+    await page.getByRole('button', { name: 'Schließen', exact: true }).click();
+    await expect.poll(() => state.draft?.attachments[0]?.contentType).toBe('application/pdf');
+    expect(state.draft!.attachments[0].filename).toBe('Kundenzeichnung Zaun.pdf');
+    expect(state.draft!.attachments[0].bytes.equals(plan)).toBe(true);
+    await expect(page.getByText('Entwurf nicht gespeichert', { exact: false })).toHaveCount(0);
+    await expect(page.getByText('nicht erlaubt', { exact: false })).toHaveCount(0);
+});

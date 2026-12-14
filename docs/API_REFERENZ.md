@@ -1201,6 +1201,8 @@ Höchstens 500 IDs je Aufruf, eine Transaktion. Unbekannte IDs und Mails aus nic
 | `GET` | `/{id}/attachments/{attachmentId}` | Anhang eines Entwurfs herunterladen |
 | `DELETE` | `/{id}` | Entwurf löschen |
 
+**Anhänge eines Entwurfs:** höchstens 100, zusammen höchstens ca. 14 MB (`EmailDraftService.MAX_ATTACHMENT_BYTES`, sonst 413). Geprüft wird der Dateiname (Pfadanteile entfernt), die Endung (Positivliste wie PDF, Bilder, Office, ZIP, CAD; gesperrt u. a. `.exe`, `.js`, `.html`, `.svg` → 400 „Dieser Dateityp ist als Anhang nicht erlaubt.“) und der Inhalt (ausführbare Programme mit `MZ`, `#!`, ELF → 400 „Ausführbare Dateien sind als Anhang nicht erlaubt.“). Der vom Browser gemeldete Dateityp lehnt **nichts** ab – Projekt-Dateien tragen oft einen geratenen Typ wie `application/x-pdf` oder `binary/octet-stream`. Gespeichert wird ein bereinigter Typ (`service/mail/AnhangDateityp`): Typ aus der Endung zuerst (`.pdf` → `application/pdf`, auch wenn der Browser `image/png` meldet); nur wenn die Endung keinen kennt (z. B. `.dwt`), der Browser-Typ ohne Parameter wie `; name=…`, sofern erlaubt; sonst `application/octet-stream`; aktive Inhalte wie `text/html` werden nie gespeichert. Der Download liefert den Anhang immer als `application/octet-stream`, `attachment`, `nosniff`.
+
 ### EmailController
 
 **Basis-URL:** `/api/email`

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateActio
 import { useToast } from '../../../components/ui/toast';
 import type { ProjektDokument } from '../../../types';
 import { komprimiereBildFuerEmail, komprimiereBilderFuerEmail } from '../../../lib/bildKomprimierung';
+import { dateitypFuer } from '../../../lib/dateiTyp';
 import { ANHANG_ZU_GROSS, MAX_ATTACHMENT_BYTES, formatFileSize, neuerAnhang, passendeAnhaenge, type UploadedFile } from './anhangGrenze';
 
 interface AnhangOptionen {
@@ -90,8 +91,12 @@ export function useEmailAnhaenge({ uploadedFiles, setUploadedFiles, weiterleitun
         const response = await fetch(downloadUrl);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const blob = await response.blob();
+        // Der gespeicherte Typ ist beim Hochladen geraten (z. B. „application/x-pdf“).
+        // Mit dem Typ zur Endung öffnet der Empfänger die Datei richtig, und Fotos
+        // werden verlässlich als Bild erkannt und verkleinert.
         return komprimiereBildFuerEmail(new File(
-            [blob], dokument.originalDateiname, { type: blob.type || dokument.dateityp || 'application/octet-stream' },
+            [blob], dokument.originalDateiname,
+            { type: dateitypFuer(dokument.originalDateiname, blob.type, dokument.dateityp) },
         ));
     };
 
