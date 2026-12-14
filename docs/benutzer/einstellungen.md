@@ -8,6 +8,10 @@ Die Grundeinrichtung des Programms darf nur ein Admin vornehmen. Er findet sie u
 2. Nach der Anmeldung öffnet sich die Seite „SYSTEM EINRICHTEN“. Mindestens das E-Mail-Postfach einrichten (siehe nächster Abschnitt), die KI ist freiwillig.
 3. „Einrichtung abschließen“. Solange das E-Mail-Postfach unvollständig ist, kommt der Admin immer wieder auf diese Seite.
 
+## Anmelden über ein Lesezeichen
+
+Wer nicht angemeldet ist und eine Seite direkt öffnet (Lesezeichen, Link aus einer E-Mail, z. B. den Kalender), landet zuerst auf der Anmeldeseite. Nach dem Anmelden öffnet sich genau die Seite, die man aufrufen wollte, statt der Projektliste. Ist die Ersteinrichtung noch nicht abgeschlossen, kommt der Admin zuerst auf „SYSTEM EINRICHTEN“.
+
 ## E-Mail-Postfach einrichten
 
 Unter **Einstellungen → E-Mail**, Karte „Postfächer“ → „Neues Postfach“:
