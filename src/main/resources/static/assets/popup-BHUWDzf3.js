@@ -1,0 +1,1 @@
+var e=`Der Browser hat das neue Fenster blockiert. Bitte Pop-ups für dieses Programm erlauben.`;export{e as t};

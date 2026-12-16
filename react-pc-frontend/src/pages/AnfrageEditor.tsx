@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-    ArrowLeft,
     Calendar,
     ChevronLeft,
     ChevronRight,
@@ -46,11 +45,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { ImageViewer } from "../components/ui/image-viewer";
 import { ThumbnailImage } from "../components/ui/ThumbnailImage";
 import { useToast } from '../components/ui/toast';
-import { InfoAbschnitt, InfoButton } from '../components/ui/info-button';
 import { useConfirm } from '../components/ui/confirm-dialog';
 import { onDokumentChanged } from '../lib/dokumentChannel';
 import { appendBildToNotiz, removeBildFromNotiz } from '../lib/optimisticUploads';
 import { leseFehlermeldung } from '../lib/apiFehler';
+import { AnfrageKopf } from '../features/anfrage/AnfrageKopf';
 
 type AnfrageDetailTab = 'emails' | 'geschaeftsdokumente' | 'dokumente' | 'beschreibung' | 'notizen';
 const ALLOWED_ANFRAGE_TABS: ReadonlyArray<AnfrageDetailTab> =
@@ -404,18 +403,6 @@ interface AnfrageErstellenModalProps {
     onClose: () => void;
     onSuccess: (anfrageId: number) => void;
     editAnfrage?: Anfrage | null;
-}
-
-/** Erklärt, woher der Betrag einer Anfrage kommt (AusgangsGeschaeftsDokumentService.aktualisiereAnfragePreisAusDokumenten). */
-function BetragInfo() {
-    return <InfoButton titel="Betrag der Anfrage">
-        <InfoAbschnitt titel="Was passiert im Hintergrund?">
-            <p>Der Betrag wird nicht von Hand eingetragen. Das Programm nimmt ihn aus dem aktuellen Angebot bzw. der Auftragsbestätigung dieser Anfrage; Nachtragsangebote kommen dazu, stornierte zählen nicht. Auch ein hochgeladenes Angebot als E-Rechnung (ZUGFeRD) liefert den Betrag.</p>
-        </InfoAbschnitt>
-        <InfoAbschnitt titel="Was bewirkt das?">
-            <p>Ändern Sie das Angebot, stimmt der Betrag hier automatisch wieder. Gibt es kein gültiges Angebot (mehr), bleibt der zuletzt berechnete Betrag stehen.</p>
-        </InfoAbschnitt>
-    </InfoButton>;
 }
 
 const AnfrageErstellenModal: React.FC<AnfrageErstellenModalProps> = ({
@@ -972,98 +959,8 @@ const AnfrageDetailView: React.FC<AnfrageDetailViewProps> = ({ anfrage, onBack, 
 
     const kundenEmails = anfrage.kundenEmails || [];
 
-    const nettoPreis = (anfrage.betrag || 0) / 1.19;
-    const adresse = [anfrage.projektStrasse, anfrage.projektPlz, anfrage.projektOrt].filter(Boolean).join(', ');
-
-    // Header Card
-    // Bauweise wie in ProjektEditor.tsx (Task 3, Plan Abschnitt 3): das
-    // aeussere div wird flex-wrap statt starr xl:flex-row -- reicht der Platz
-    // nicht, rutschen zuerst die Kennzahlen in eine zweite Zeile unter den
-    // Titel, nie die Knoepfe aus der Karte.
     const header = (
-        <Card className="p-6">
-            <div className="flex flex-wrap items-start gap-4">
-                <div className="flex items-start gap-4 flex-1 min-w-[18rem]">
-                    <Button variant="ghost" size="sm" onClick={onBack} className="-ml-2 h-auto py-1 self-start">
-                        <ArrowLeft className="w-5 h-5" />
-                    </Button>
-                    <div className="w-16 h-16 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-xl font-bold shrink-0">
-                        <FileText className="w-8 h-8" />
-                    </div>
-                    {/* min-w-0: das aeussere flex-1 min-w-[18rem] deckelt nur den
-                        Titelblock als Ganzes -- dieser innere div behaelt sonst
-                        min-width: auto und wird trotz break-words auf der <h1>
-                        von einem langen Komposita-Bauvorhaben ueber die 18rem
-                        hinausgedrueckt (Nacharbeit Abschnitt 4, Rezeptur). */}
-                    <div className="min-w-0">
-                        {/* Nachbesserung 1 (Design-Review, 🔴): min-w-0 auf dem
-                            umschliessenden div reicht bei EINEM einzigen langen
-                            Wort nicht -- die <h1> ist selbst Flex-Item in der
-                            Zeile darunter und behaelt ihr eigenes min-width:
-                            auto. break-words senkt die Mindestinhaltsbreite
-                            eines Flex-Items nicht, nur min-w-0 auf dem Element
-                            selbst tut das. Siehe ausfuehrlicher Kommentar in
-                            ProjektEditor.tsx. */}
-                        <div className="flex items-center gap-3 flex-wrap">
-                            <h1 className="text-2xl font-bold text-slate-900 break-words min-w-0">{anfrage.bauvorhaben}</h1>
-                            {anfrage.anfragesnummer && (
-                                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium border bg-rose-50 text-rose-700 border-rose-200">
-                                    Anfrage {anfrage.anfragesnummer}
-                                </span>
-                            )}
-                            {anfrage.projektId && (
-                                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium border bg-green-50 text-green-700 border-green-200">
-                                    Projekt #{anfrage.projektId}
-                                </span>
-                            )}
-                        </div>
-                        {/* Task 12 (zweiter Mechanismus): siehe ausfuehrlicher
-                            Kommentar in ProjektEditor.tsx -- "break-words" senkt
-                            die automatische Mindestbreite eines Flex-Items
-                            nicht (nur "overflow-wrap: anywhere" tut das), daher
-                            braucht der Wert einen eigenen <span> mit min-w-0. */}
-                        <div className="mt-1 text-slate-500 space-y-0.5">
-                            {anfrage.kundenName && <p className="flex items-center gap-2"><User className="w-4 h-4 shrink-0" /> <span className="min-w-0 break-words">{anfrage.kundenName}</span></p>}
-                            {adresse && <p className="flex items-center gap-2"><MapPin className="w-4 h-4 shrink-0" /> <span className="min-w-0 break-words">{adresse}</span></p>}
-                            {anfrage.anlegedatum && <p className="flex items-center gap-2"><Calendar className="w-4 h-4 shrink-0" /> <span className="min-w-0 break-words">{formatDate(anfrage.anlegedatum)}</span></p>}
-                        </div>
-                    </div>
-                </div>
-
-                {/* Stats Row */}
-                <div className="flex flex-wrap gap-x-6 gap-y-2 shrink-0">
-                    <div className="flex flex-col items-center px-4 py-2 border-r border-slate-200 min-w-[7rem]">
-                        <p className="flex items-center gap-0.5 text-[11px] text-slate-400 uppercase tracking-wider font-medium">
-                            Brutto
-                            <BetragInfo />
-                        </p>
-                        <p className="text-base font-semibold text-slate-800">{formatCurrency(anfrage.betrag)}</p>
-                    </div>
-                    <div className="flex flex-col items-center px-4 py-2 min-w-[7rem]">
-                        <p className="text-[11px] text-slate-400 uppercase tracking-wider font-medium">Netto</p>
-                        <p className="text-base font-semibold text-slate-800">{formatCurrency(nettoPreis)}</p>
-                    </div>
-                </div>
-
-                {/* ml-auto: ohne das faellt der Knopfblock beim Umbruch an den
-                    linken Kartenrand statt nach rechts (Rezeptur, Nacharbeit
-                    Abschnitt 4 -- am Projekt-Editor gemessen: x=89 statt x=961
-                    bei 1440px). */}
-                <div className="shrink-0 ml-auto flex flex-wrap items-start gap-2">
-                    <Button variant="outline" onClick={onEdit}>
-                        <Edit2 className="w-4 h-4 mr-2" /> Bearbeiten
-                    </Button>
-                    <Button
-                        variant="outline"
-                        onClick={() => handleAnfrageDelete()}
-                        className="text-red-600 hover:bg-red-50 hover:text-red-700 border-red-200"
-                        title="Anfrage löschen (nur möglich solange noch keine E-Mails oder Geschäftsdokumente daran hängen)"
-                    >
-                        <Trash2 className="w-4 h-4 mr-2" /> Löschen
-                    </Button>
-                </div>
-            </div>
-        </Card>
+        <AnfrageKopf anfrage={anfrage} onBack={onBack} onEdit={onEdit} onLoeschen={() => handleAnfrageDelete()} />
     );
 
     // Main Content (Tabs + Tab Content)
