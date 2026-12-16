@@ -13,6 +13,7 @@ import { useBuchungBuchenUndLoeschen } from './useBuchungBuchenUndLoeschen';
 import { useTagTastenkuerzel } from './useTagTastenkuerzel';
 import { AbwesenheitKarte } from './AbwesenheitKarte';
 import { BuchungZeile } from './BuchungZeile';
+import { projektFelder } from './buchungProjekt';
 import { TagEditorFuss } from './TagEditorFuss';
 import { TagMeldungHinweis } from './TagMeldungHinweis';
 import { TagNeuLeiste } from './TagNeuLeiste';
@@ -178,7 +179,7 @@ export function DayEditorModal({ tag, mitarbeiterId, projekte, arbeitsgaenge, on
                     isOpen={true}
                     currentProjektId={auswahlBuchung?.projektId}
                     onSelect={projekt => {
-                        aendern(auswahl.buchungId, { projektId: projekt.id });
+                        aendern(auswahl.buchungId, projektFelder(projekt));
                         setAuswahl(null);
                     }}
                     onClose={() => setAuswahl(null)}

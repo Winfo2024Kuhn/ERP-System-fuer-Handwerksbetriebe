@@ -102,3 +102,37 @@ describe('DayEditorModal: Löschen', () => {
         })));
     });
 });
+
+describe('DayEditorModal: Projekt mit Nummer und Kunde', () => {
+    it('zeigt auch ein abgeschlossenes Projekt (nicht in der Liste offener Projekte) mit Nummer und Kunde', () => {
+        render(<DayEditorModal
+            tag={{ ...tag, buchungen: [{ ...buchung(1, '07:00', '11:00'), projektName: 'Handlauf Außenbereich', projektAuftragsnummer: '2026/11/09600', projektKunde: 'Max Mustermann' }] }}
+            mitarbeiterId={1} projekte={[]} arbeitsgaenge={[]} onClose={vi.fn()}
+        />);
+        const text = screen.getByText('2026/11/09600 – Handlauf Außenbereich (Max Mustermann)');
+        expect(text).toHaveAttribute('title', '2026/11/09600 – Handlauf Außenbereich (Max Mustermann)');
+    });
+
+    it('zeigt ein neu gewähltes Projekt sofort mit Nummer und Kunde, noch vor dem Speichern', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => [{ id: 9, bauvorhaben: 'Treppe Musterweg', auftragsnummer: 'A-9', kunde: 'Erika Musterfrau' }] })));
+        render(<DayEditorModal
+            tag={{ ...tag, buchungen: [buchung(1, '07:00', '11:00')] }}
+            mitarbeiterId={1} projekte={[]} arbeitsgaenge={[]} onClose={vi.fn()}
+        />);
+        fireEvent.click(screen.getByText('Testprojekt'));
+        fireEvent.click(await screen.findByText('Treppe Musterweg'));
+        expect(await screen.findByText('A-9 – Treppe Musterweg (Erika Musterfrau)')).toBeInTheDocument();
+        vi.unstubAllGlobals();
+    });
+
+    it('Strg+D übernimmt die Projektbeschriftung in die neue Zeile', () => {
+        render(<DayEditorModal
+            tag={{ ...tag, buchungen: [{ ...buchung(1, '07:00', '11:00'), projektName: 'Handlauf', projektAuftragsnummer: 'A-1', projektKunde: 'Max Mustermann' }] }}
+            mitarbeiterId={1} projekte={[]} arbeitsgaenge={[]} onClose={vi.fn()}
+        />);
+        fireEvent.click(screen.getByText('A-1 – Handlauf (Max Mustermann)'));
+        fireEvent.keyDown(window, { key: 'd', ctrlKey: true });
+        expect(screen.getAllByText('A-1 – Handlauf (Max Mustermann)')).toHaveLength(2);
+    });
+});
+

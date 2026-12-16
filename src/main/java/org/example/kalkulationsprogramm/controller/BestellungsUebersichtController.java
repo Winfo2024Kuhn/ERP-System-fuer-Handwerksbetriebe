@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import org.example.kalkulationsprogramm.util.ProjektKennzeichen;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.*;
@@ -710,6 +711,8 @@ public class BestellungsUebersichtController {
         if (a.getProjekt() != null) {
             dto.projektId = a.getProjekt().getId();
             dto.projektName = a.getProjekt().getBauvorhaben();
+            dto.projektAuftragsnummer = ProjektKennzeichen.auftragsnummer(a.getProjekt());
+            dto.projektKunde = ProjektKennzeichen.kunde(a.getProjekt());
         }
         if (a.getKostenstelle() != null) {
             dto.kostenstelleId = a.getKostenstelle().getId();
@@ -899,6 +902,10 @@ public class BestellungsUebersichtController {
         public String quelle;
         public Long projektId;
         public String projektName;
+        /** Auftragsnummer des Projekts, sonst {@code null} (auch bei Kostenstellen). */
+        public String projektAuftragsnummer;
+        /** Kundenname des Projekts, sonst {@code null} (auch bei Kostenstellen). */
+        public String projektKunde;
         public Long kostenstelleId;
         public String kostenstelleName;
         public BigDecimal betrag;

@@ -15,6 +15,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import org.example.kalkulationsprogramm.domain.Kostenstelle;
+import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentPosition;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentProjektAnteil;
@@ -312,6 +313,10 @@ class LieferantDokumentZuordnungServiceTest {
         void uebersichtMitAbweichungUndZiel() {
             List<LieferantDokumentPosition> positionen = rechnungMitFracht();
             positionen.get(0).setProjekt(projektA);
+            projektA.setAuftragsnummer("2026/11/09600");
+            Kunde kunde = new Kunde();
+            kunde.setName("Max Mustermann");
+            projektA.setKundenId(kunde);
             gd.setBetragNetto(new BigDecimal("1200.00"));
 
             var uebersicht = service.positionsUebersicht(10L);
@@ -322,6 +327,11 @@ class LieferantDokumentZuordnungServiceTest {
             assertThat(uebersicht.abweichungAuffaellig()).isTrue();
             assertThat(uebersicht.nachPositionenAufgeteilt()).isTrue();
             assertThat(uebersicht.positionen().getFirst().projektName()).isEqualTo("BV Mustermann");
+            assertThat(uebersicht.positionen().getFirst().projektAuftragsnummer()).isEqualTo("2026/11/09600");
+            assertThat(uebersicht.positionen().getFirst().projektKunde()).isEqualTo("Max Mustermann");
+            // Positionen ohne Projekt haben keine Projektangaben
+            assertThat(uebersicht.positionen().get(1).projektAuftragsnummer()).isNull();
+            assertThat(uebersicht.positionen().get(1).projektKunde()).isNull();
             assertThat(uebersicht.positionen().getFirst().bezugPositionIds()).isEmpty();
         }
 

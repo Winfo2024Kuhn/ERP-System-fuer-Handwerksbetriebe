@@ -8,6 +8,7 @@ import java.util.Map;
 import org.example.kalkulationsprogramm.domain.Arbeitsgang;
 import org.example.kalkulationsprogramm.domain.ArbeitsgangStundensatz;
 import org.example.kalkulationsprogramm.domain.BuchungsTyp;
+import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.Produktkategorie;
 import org.example.kalkulationsprogramm.domain.Projekt;
@@ -33,6 +34,10 @@ class ZeitbuchungAnzeigeTest {
         Projekt projekt = new Projekt();
         projekt.setId(5L);
         projekt.setBauvorhaben("Geländer Musterstraße");
+        projekt.setAuftragsnummer("2026/11/09600");
+        Kunde kunde = new Kunde();
+        kunde.setName("Max Mustermann");
+        projekt.setKundenId(kunde);
         ArbeitsgangStundensatz satz = new ArbeitsgangStundensatz();
         satz.setArbeitsgang(arbeitsgang(3L, "Montage"));
         Produktkategorie oben = new Produktkategorie();
@@ -58,6 +63,8 @@ class ZeitbuchungAnzeigeTest {
         Map<String, Object> map = ZeitbuchungAnzeige.alsMap(b);
 
         assertThat(map).containsEntry("projektId", 5L).containsEntry("projektName", "Geländer Musterstraße")
+                .containsEntry("projektAuftragsnummer", "2026/11/09600")
+                .containsEntry("projektKunde", "Max Mustermann")
                 .containsEntry("arbeitsgangId", 3L).containsEntry("arbeitsgangName", "Montage")
                 .containsEntry("produktkategorieId", 9L).containsEntry("produktkategorieName", "Edelstahl")
                 .containsEntry("produktkategoriePfad", "Geländer/Edelstahl")
@@ -80,6 +87,7 @@ class ZeitbuchungAnzeigeTest {
         Map<String, Object> map = ZeitbuchungAnzeige.alsMap(pause);
 
         assertThat(map).containsEntry("projektId", null).containsEntry("projektName", "Pause")
+                .containsEntry("projektAuftragsnummer", null).containsEntry("projektKunde", null)
                 .containsEntry("arbeitsgangId", 4L).containsEntry("arbeitsgangName", "Pause machen")
                 .containsEntry("produktkategoriePfad", null)
                 .containsEntry("mitarbeiterName", "Unbekannt")

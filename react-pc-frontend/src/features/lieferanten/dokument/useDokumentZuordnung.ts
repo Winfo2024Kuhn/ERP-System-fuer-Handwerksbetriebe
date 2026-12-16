@@ -8,6 +8,7 @@ import {
     aufNettoAnpassen,
     mitRest,
     neuesZiel,
+    zielAnzeige,
     zuordnungsSumme,
     type ProjektAnteil,
     type VerteilModus,
@@ -98,7 +99,7 @@ export function useDokumentZuordnung({ dokumentId, netto, aktiv, neuLadenSchlues
                 setModusRoh(neuerModus);
                 setRoh(geladen.anteile.map(a => ({ ...a, eingabe: alsEingabe(a, neuerModus) })));
                 setAusgangsStand(JSON.stringify(anteileFuerSpeichern(geladen.anteile, neuerModus, netto)));
-                setGespeicherteZiele(geladen.anteile.map(a => a.projektName || a.kostenstelleName || '–'));
+                setGespeicherteZiele(geladen.anteile.map(zielAnzeige));
                 setNachPositionen(uebersicht?.nachPositionenAufgeteilt === true);
                 setPositionenMoeglich(nachPositionenAufteilbar(uebersicht));
                 setStatus('fertig');
@@ -145,7 +146,7 @@ export function useDokumentZuordnung({ dokumentId, netto, aktiv, neuLadenSchlues
     const pruefe = () => {
         if (!geaendert) return null;
         const unfertig = roh.slice(0, -1).find(a => !validateDecimalInput(a.eingabe, { label: 'Anteil', required: true }).valid);
-        if (roh.length > 1 && unfertig) return `Bitte den Anteil für „${unfertig.projektName || unfertig.kostenstelleName}“ als Zahl eintragen.`;
+        if (roh.length > 1 && unfertig) return `Bitte den Anteil für „${zielAnzeige(unfertig)}“ als Zahl eintragen.`;
         if (modus === 'prozent' && summe.prozent > 100.001) return 'Die Anteile ergeben zusammen mehr als 100 %.';
         const letzter = eintraege[eintraege.length - 1];
         if (letzter && (letzter.betrag < 0 || (letzter.prozentanteil ?? 0) < 0)) {
@@ -165,7 +166,7 @@ export function useDokumentZuordnung({ dokumentId, netto, aktiv, neuLadenSchlues
             });
         if (!res.ok) throw new Error(await fehlerText(res, 'Die Zuordnung konnte nicht gespeichert werden.'));
         setAusgangsStand(zuSenden);
-        setGespeicherteZiele(roh.map(a => a.projektName || a.kostenstelleName || '–'));
+        setGespeicherteZiele(roh.map(zielAnzeige));
         return true;
     };
 

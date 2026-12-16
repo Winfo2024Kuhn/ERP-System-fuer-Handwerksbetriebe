@@ -9,10 +9,12 @@ import java.util.Map;
 import org.example.kalkulationsprogramm.domain.BuchungsTyp;
 import org.example.kalkulationsprogramm.domain.Produktkategorie;
 import org.example.kalkulationsprogramm.domain.Zeitbuchung;
+import org.example.kalkulationsprogramm.util.ProjektKennzeichen;
 
 /**
  * Eine Zeitbuchung so, wie sie die Zeitverwaltung im PC-Frontend anzeigt (Buchungsliste,
- * Kalender, Projekt-Auswertung): Projekt, Arbeitsgang, Produktkategorie mit Pfad, Mitarbeiter,
+ * Kalender, Projekt-Auswertung): Projekt (Bauvorhaben, dazu Auftragsnummer und Kunde über
+ * {@link ProjektKennzeichen}; ohne Projekt beide {@code null}), Arbeitsgang, Produktkategorie mit Pfad, Mitarbeiter,
  * Uhrzeiten (HH:mm und vollständig), Dauer und Typ. Rein, ohne Spring.
  * Gemeinsam genutzt von {@code ZeitbuchungController}, {@code ProjektZeitauswertungController}
  * und {@link org.example.kalkulationsprogramm.service.kalender.KalenderTage} (Issue #451).
@@ -34,6 +36,8 @@ public final class ZeitbuchungAnzeige {
             map.put("projektId", null);
             map.put("projektName", b.getTyp() == BuchungsTyp.PAUSE ? "Pause" : null);
         }
+        map.put("projektAuftragsnummer", ProjektKennzeichen.auftragsnummer(b.getProjekt()));
+        map.put("projektKunde", ProjektKennzeichen.kunde(b.getProjekt()));
 
         boolean ueberStundensatz = b.getArbeitsgangStundensatz() != null
                 && b.getArbeitsgangStundensatz().getArbeitsgang() != null;

@@ -18,9 +18,18 @@ const kopie = (quelle: Partial<Buchung>, ohneTaetigkeit: boolean): Buchung => ({
     arbeitsgangId: ohneTaetigkeit ? 0 : quelle.arbeitsgangId || 0,
     startZeit: quelle.startZeit ?? '08:00',
     endeZeit: quelle.endeZeit ?? '16:00',
-    projektName: '', arbeitsgangName: '',
+    // Projektbeschriftung mitnehmen, sonst fehlt sie bei abgeschlossenen Projekten bis zum Speichern.
+    projektName: quelle.projektName || '',
+    projektAuftragsnummer: quelle.projektAuftragsnummer ?? null,
+    projektKunde: quelle.projektKunde ?? null,
+    arbeitsgangName: '',
     notiz: ohneTaetigkeit ? '' : quelle.notiz || '',
     dauerMinuten: null, dauerFormatiert: null,
+});
+
+const projektVon = (b: Buchung): Partial<Buchung> => ({
+    projektId: b.projektId, projektName: b.projektName,
+    projektAuftragsnummer: b.projektAuftragsnummer, projektKunde: b.projektKunde,
 });
 
 /** Strg+C kopiert die gewählte Zeile, Strg+V fügt sie ein, Strg+D dupliziert mit leerer Tätigkeit. */
@@ -37,12 +46,12 @@ export function useTagTastenkuerzel({ buchungen, fokusIndex, setFokusIndex, zeit
             const gewaehlt = buchungen[fokusIndex];
             const zeiten = gewaehlt && { startZeit: zeitEntwurf(gewaehlt, 'startZeit'), endeZeit: zeitEntwurf(gewaehlt, 'endeZeit') };
             if (e.key === 'c' && gewaehlt) {
-                setZwischenablage({ projektId: gewaehlt.projektId, arbeitsgangId: gewaehlt.arbeitsgangId, notiz: gewaehlt.notiz, ...zeiten });
+                setZwischenablage({ ...projektVon(gewaehlt), arbeitsgangId: gewaehlt.arbeitsgangId, notiz: gewaehlt.notiz, ...zeiten });
             } else if (e.key === 'v' && zwischenablage) {
                 hinzufuegen(kopie(zwischenablage, false));
                 setFokusIndex(buchungen.length);
             } else if (e.key === 'd' && gewaehlt) {
-                hinzufuegen(kopie({ projektId: gewaehlt.projektId, ...zeiten }, true));
+                hinzufuegen(kopie({ ...projektVon(gewaehlt), ...zeiten }, true));
                 setFokusIndex(buchungen.length);
             }
         };

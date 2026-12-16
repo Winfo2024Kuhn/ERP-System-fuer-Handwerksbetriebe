@@ -28,4 +28,10 @@ describe('BuchungKurz im Monatsraster der Zeiterfassung', () => {
         rerender(<BuchungKurz buchung={buchung({ projektName: undefined })} />);
         expect(screen.getByText('Arbeit')).toBeInTheDocument();
     });
+
+    it('Arbeit zeigt Projektnummer, Bauvorhaben und Kunde', () => {
+        render(<BuchungKurz buchung={buchung({ projektAuftragsnummer: '2026/11/09600', projektKunde: 'Max Mustermann' })} />);
+        const text = screen.getByText('2026/11/09600 – Treppe Musterstraße (Max Mustermann)');
+        expect(text.parentElement).toHaveAttribute('title', '2026/11/09600 – Treppe Musterstraße (Max Mustermann)');
+    });
 });

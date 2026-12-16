@@ -5,6 +5,7 @@ import { cn } from '../../lib/utils';
 import type { Arbeitsgang, Buchung, Projekt } from './kalenderTypen';
 import { dauerAnzeige, endeVorBeginn, type ZeitEntwurf } from './buchungZeiten';
 import { loeschKnopfName } from './buchungLoeschen';
+import { buchungProjektText } from './buchungProjekt';
 
 const FELD = 'w-full border border-slate-300 rounded-md px-3 py-1.5 focus:ring-2 focus:ring-rose-500 focus:border-rose-500 disabled:bg-slate-100 disabled:text-slate-500';
 const BESCHRIFTUNG = 'block text-xs font-semibold text-slate-500 mb-1';
@@ -27,10 +28,11 @@ interface Props {
     onLoeschen: () => void;
 }
 
-function projektText(buchung: Buchung, projekte: Projekt[]) {
-    if (!buchung.projektId) return <span className="text-slate-400">Projekt wählen…</span>;
-    const p = projekte.find(pr => pr.id === buchung.projektId);
-    return p ? `${p.auftragsnummer || ''} - ${p.bauvorhaben}${p.kunde ? ` (${p.kunde})` : ''}` : (buchung.projektName || 'Projekt wählen…');
+function ProjektText({ buchung, projekte }: { buchung: Buchung; projekte: Projekt[] }) {
+    const text = buchung.projektId ? buchungProjektText(buchung, projekte) : '';
+    if (!text) return <span className="flex-1 truncate text-sm text-slate-400">Projekt wählen…</span>;
+    // Umbrechen statt kürzen: Nummer und Kunde sollen ganz zu lesen sein, nur Überlanges wird nach zwei Zeilen gekürzt.
+    return <span className="min-w-0 flex-1 break-words text-sm line-clamp-2" title={text} data-kuerzung-erlaubt="">{text}</span>;
 }
 
 /** Eine Arbeits- oder Pausenzeile der Tagesansicht. */
@@ -103,7 +105,7 @@ export function BuchungZeile(props: Props) {
                                     className="w-full flex items-center gap-2 border border-slate-300 rounded-md px-3 py-1.5 text-left hover:border-rose-400 hover:bg-rose-50 transition-colors group disabled:opacity-60 disabled:hover:bg-white disabled:hover:border-slate-300"
                                 >
                                     <Search className="w-4 h-4 text-slate-400 group-hover:text-rose-500 flex-shrink-0" />
-                                    <span className="flex-1 truncate text-sm">{projektText(b, props.projekte)}</span>
+                                    <ProjektText buchung={b} projekte={props.projekte} />
                                 </button>
                             </div>
                             <div className="col-span-2 md:col-span-1">

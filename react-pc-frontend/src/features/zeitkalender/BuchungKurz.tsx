@@ -1,6 +1,7 @@
 import { Coffee, Hammer, type LucideIcon } from 'lucide-react';
 import { KALENDER_ARTEN, farbFlaeche } from '../kalender/kalenderArten';
 import { istAbwesenheitTyp, type Buchung } from './kalenderTypen';
+import { buchungProjektText } from './buchungProjekt';
 
 const PAUSE_FARBE = '#d97706';
 const ARBEIT_FARBE = '#e11d48';
@@ -11,7 +12,7 @@ function darstellung(buchung: Buchung): { text: string; farbe: string; Icon: Luc
         return { text: art.bezeichnung, farbe: art.farbe, Icon: art.Icon };
     }
     if (buchung.typ === 'PAUSE') return { text: 'Pause', farbe: PAUSE_FARBE, Icon: Coffee };
-    return { text: buchung.projektName || 'Arbeit', farbe: ARBEIT_FARBE, Icon: Hammer };
+    return { text: buchungProjektText(buchung) || 'Arbeit', farbe: ARBEIT_FARBE, Icon: Hammer };
 }
 
 /**

@@ -37,8 +37,8 @@ vi.mock('./ui/toast', () => ({
     useToast: () => ({ error: toastError, success: vi.fn() }),
 }));
 vi.mock('./ProjektSearchModal', () => ({
-    ProjektSearchModal: ({ isOpen, onSelect }: { isOpen: boolean; onSelect: (p: { id: number; bauvorhaben: string }) => void }) => (isOpen
-        ? <button onClick={() => onSelect({ id: 30, bauvorhaben: 'Garage Musterweg' })}>Testprojekt wählen</button>
+    ProjektSearchModal: ({ isOpen, onSelect }: { isOpen: boolean; onSelect: (p: { id: number; bauvorhaben: string; auftragsnummer?: string; kunde?: string }) => void }) => (isOpen
+        ? <button onClick={() => onSelect({ id: 30, bauvorhaben: 'Garage Musterweg', auftragsnummer: 'A-30', kunde: 'Max Mustermann' })}>Testprojekt wählen</button>
         : null),
 }));
 vi.mock('./KostenstelleSelectModal', () => ({
@@ -632,9 +632,9 @@ describe('ZuordnungModal – Aufteilung nach Positionen', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Projekte auswählen' }));
         fireEvent.click(await screen.findByRole('button', { name: 'Testprojekt wählen' }));
 
-        expect(screen.getByRole('group', { name: 'Ziel Garage Musterweg' })).toBeInTheDocument();
+        expect(screen.getByRole('group', { name: 'Ziel A-30 – Garage Musterweg (Max Mustermann)' })).toBeInTheDocument();
         // genau ein Projekt → alle Warenpositionen gehen gleich dorthin
         expect(screen.getByText('Alle 2 zugeordnet')).toBeInTheDocument();
-        expect(zielVon(1)).toHaveTextContent('Garage Musterweg');
+        expect(zielVon(1)).toHaveTextContent('A-30 – Garage Musterweg (Max Mustermann)');
     });
 });

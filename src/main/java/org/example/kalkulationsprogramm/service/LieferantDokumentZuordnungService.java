@@ -16,6 +16,7 @@ import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
 
+import org.example.kalkulationsprogramm.util.ProjektKennzeichen;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import org.example.kalkulationsprogramm.domain.DokumentGruppe;
 import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
@@ -544,6 +545,8 @@ public class LieferantDokumentZuordnungService {
                 p.getEinzelpreis(), p.getPreiseinheit(), p.getGesamtpreisNetto(),
                 p.getProjekt() != null ? p.getProjekt().getId() : null,
                 p.getProjekt() != null ? p.getProjekt().getBauvorhaben() : null,
+                ProjektKennzeichen.auftragsnummer(p.getProjekt()),
+                ProjektKennzeichen.kunde(p.getProjekt()),
                 p.getKostenstelle() != null ? p.getKostenstelle().getId() : null,
                 p.getKostenstelle() != null ? p.getKostenstelle().getBezeichnung() : null,
                 p.getWerkstoff(), p.getCharge(), p.getAbmessung(),

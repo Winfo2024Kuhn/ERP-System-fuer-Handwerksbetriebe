@@ -91,7 +91,8 @@ class LieferantDokumentPositionControllerTest {
                 new BigDecimal("119"), new BigDecimal("100"), BigDecimal.ZERO, false, false,
                 List.of(new DokumentPositionenDto.Position(1L, 1, "WARE", "MAT-001", "Flachstahl 50x5",
                         BigDecimal.TEN, "m", new BigDecimal("10"), "€/m", new BigDecimal("100"),
-                        null, null, null, null, null, null, null, List.of())));
+                        7L, "Handlauf Außenbereich", "2026/11/09600", "Max Mustermann",
+                        null, null, null, null, null, List.of())));
     }
 
     @Nested
@@ -128,7 +129,9 @@ class LieferantDokumentPositionControllerTest {
             mockMvc.perform(get(BASIS + "10"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.auslesbar").value(true))
-                    .andExpect(jsonPath("$.positionen[0].bezeichnung").value("Flachstahl 50x5"));
+                    .andExpect(jsonPath("$.positionen[0].bezeichnung").value("Flachstahl 50x5"))
+                    .andExpect(jsonPath("$.positionen[0].projektAuftragsnummer").value("2026/11/09600"))
+                    .andExpect(jsonPath("$.positionen[0].projektKunde").value("Max Mustermann"));
         }
 
         @Test

@@ -38,9 +38,11 @@ public interface ZeitbuchungRepository extends JpaRepository<Zeitbuchung, Long> 
         Optional<Zeitbuchung> findFirstByMitarbeiterIdAndEndeZeitIsNullOrderByStartZeitDesc(Long mitarbeiterId);
 
         /**
-         * Findet Buchungen eines Mitarbeiters ab einem bestimmten Zeitpunkt.
+         * Findet Buchungen eines Mitarbeiters ab einem bestimmten Zeitpunkt. Projekt und Kunde kommen
+         * gleich mit, weil Buchungsliste und Kalender Auftragsnummer und Kunde anzeigen (keine Abfrage je Projekt).
          */
-        @Query("SELECT z FROM Zeitbuchung z WHERE z.mitarbeiter.id = :mitarbeiterId AND z.startZeit >= :startTime ORDER BY z.startZeit ASC")
+        @Query("SELECT z FROM Zeitbuchung z LEFT JOIN FETCH z.projekt p LEFT JOIN FETCH p.kundenId "
+                        + "WHERE z.mitarbeiter.id = :mitarbeiterId AND z.startZeit >= :startTime ORDER BY z.startZeit ASC")
         List<Zeitbuchung> findByMitarbeiterIdAndStartZeitAfter(
                         @Param("mitarbeiterId") Long mitarbeiterId,
                         @Param("startTime") LocalDateTime startTime);

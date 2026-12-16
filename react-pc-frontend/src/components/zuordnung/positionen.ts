@@ -6,6 +6,8 @@
  * Warenposition zu welchem Projekt bzw. welcher Kostenstelle gehört.
  */
 
+import type { ZuordnungsZiel } from './zuordnungAnteile';
+
 export type PositionsArt = 'WARE' | 'NEBENKOSTEN' | 'RABATT';
 
 export interface DokumentPosition {
@@ -20,7 +22,11 @@ export interface DokumentPosition {
     preiseinheit: string | null;
     gesamtpreisNetto: number | null;
     projektId: number | null;
+    /** Bauvorhaben */
     projektName: string | null;
+    /** Nur Anzeige */
+    projektAuftragsnummer?: string | null;
+    projektKunde?: string | null;
     kostenstelleId: number | null;
     kostenstelleName: string | null;
     /** Werkstoff, z. B. „S235JR“ – vor allem bei Werkstoffzeugnissen. */
@@ -227,24 +233,22 @@ export const formatProzent = (value: number | null | undefined): string => {
     return value.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 };
 
-export interface PositionsZielName {
-    projektId?: number;
-    projektName?: string;
-    kostenstelleId?: number;
-    kostenstelleName?: string;
-}
-
 /** Alle Ziele, die an Warenpositionen hängen – je Ziel einmal, in Positionsreihenfolge. */
-export function zieleAusPositionen(positionen: DokumentPosition[]): PositionsZielName[] {
+export function zieleAusPositionen(positionen: DokumentPosition[]): ZuordnungsZiel[] {
     const gesehen = new Set<string>();
-    const ergebnis: PositionsZielName[] = [];
+    const ergebnis: ZuordnungsZiel[] = [];
     for (const p of positionen) {
         if (!istWare(p)) continue;
         const schluessel = zielSchluessel(p);
         if (!schluessel || gesehen.has(schluessel)) continue;
         gesehen.add(schluessel);
         ergebnis.push(p.projektId != null
-            ? { projektId: p.projektId, projektName: p.projektName ?? `Projekt ${p.projektId}` }
+            ? {
+                projektId: p.projektId,
+                projektName: p.projektName ?? `Projekt ${p.projektId}`,
+                ...(p.projektAuftragsnummer ? { projektAuftragsnummer: p.projektAuftragsnummer } : {}),
+                ...(p.projektKunde ? { projektKunde: p.projektKunde } : {}),
+            }
             : { kostenstelleId: p.kostenstelleId ?? undefined, kostenstelleName: p.kostenstelleName ?? `Kostenstelle ${p.kostenstelleId}` });
     }
     return ergebnis;

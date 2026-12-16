@@ -7,6 +7,7 @@ import {
     mitRest,
     neuesZiel,
     zuordnungsSumme,
+    zielAnzeige,
     type ProjektAnteil,
 } from './zuordnungAnteile';
 
@@ -87,5 +88,21 @@ describe('anteileFuerSpeichern', () => {
     it('schickt im Betrags-Modus nur Beträge', () => {
         expect(anteileFuerSpeichern([garage(null, 50), fuhrpark(null, 0)], 'absolut', 200).map(a => [a.betrag, a.prozentanteil]))
             .toEqual([[50, null], [150, null]]);
+    });
+});
+
+describe('Projektnummer und Kunde', () => {
+    it('reicht Nummer und Kunde aus den gespeicherten Zuordnungen durch', () => {
+        const { anteile } = anteileAusZuordnungen([{ projektId: 30, projektName: 'Garage', projektAuftragsnummer: '2026/11/09600', projektKunde: 'Max Mustermann', prozentanteil: 100 }], 100);
+        expect(anteile[0]).toMatchObject({ projektAuftragsnummer: '2026/11/09600', projektKunde: 'Max Mustermann' });
+    });
+
+    it('beschriftet Projekte mit Nummer, Bauvorhaben und Kunde, Kostenstellen mit ihrem Namen', () => {
+        expect(zielAnzeige({ projektId: 30, projektName: 'Garage', projektAuftragsnummer: '2026/11/09600', projektKunde: 'Max Mustermann' }))
+            .toBe('2026/11/09600 – Garage (Max Mustermann)');
+        expect(zielAnzeige({ projektId: 30, projektName: 'Garage', projektAuftragsnummer: null, projektKunde: null })).toBe('Garage');
+        expect(zielAnzeige({ kostenstelleId: 3, kostenstelleName: 'Fuhrpark' })).toBe('Fuhrpark');
+        expect(zielAnzeige({ projektId: 30 })).toBe('Projekt 30');
+        expect(zielAnzeige({})).toBe('–');
     });
 });

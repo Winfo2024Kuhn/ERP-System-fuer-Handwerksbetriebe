@@ -283,3 +283,28 @@ describe('ZuordnungModal – sichere PDF-Adresse', () => {
         expect(screen.getByTestId('pdf-viewer')).toBeInTheDocument();
     });
 });
+
+describe('ZuordnungModal – Projektnummer und Kunde', () => {
+    it('zeigt gespeicherte Projekte mit Nummer, Bauvorhaben und Kunde', async () => {
+        mockFetch.mockImplementation((url: string) => {
+            if (url.includes('/geschaeftsdaten/')) {
+                return Promise.resolve({ ok: true, json: () => Promise.resolve(makeGeschaeftsdatenResponse(100, 119)) });
+            }
+            if (url.includes('/zuordnungen/')) {
+                return Promise.resolve({ ok: true, json: () => Promise.resolve([
+                    { projektId: 10, projektName: 'Handlauf Außenbereich', projektAuftragsnummer: '2026/11/09600', projektKunde: 'Max Mustermann', prozentanteil: 100, betrag: 100, beschreibung: '' },
+                    { kostenstelleId: 3, kostenstelleName: 'Fuhrpark', projektAuftragsnummer: null, projektKunde: null, prozentanteil: 0, betrag: 0, beschreibung: '' },
+                ]) });
+            }
+            return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+        });
+
+        render(<ZuordnungModal {...defaultProps} />);
+
+        const anzeige = '2026/11/09600 – Handlauf Außenbereich (Max Mustermann)';
+        const titel = await screen.findByText(anzeige);
+        expect(titel).toHaveAttribute('title', anzeige);
+        expect(screen.getByRole('button', { name: `${anzeige} entfernen` })).toBeInTheDocument();
+        expect(screen.getByText('Fuhrpark')).toBeInTheDocument();
+    });
+});

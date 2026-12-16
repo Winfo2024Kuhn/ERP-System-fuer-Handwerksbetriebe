@@ -683,7 +683,7 @@ Lieferanten-Rechnungen nach Positionen auf Projekte/Kostenstellen aufteilen.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/{geschaeftsdokumentId}` | Positionen mit ihrem aktuellen Ziel |
+| `GET` | `/{geschaeftsdokumentId}` | Positionen mit ihrem aktuellen Ziel; bei einem Projekt-Ziel neben `projektId`/`projektName` (Bauvorhaben) auch `projektAuftragsnummer` und `projektKunde`, sonst `null` |
 | `POST` | `/{geschaeftsdokumentId}/auslesen` | Positionen per KI (nach)lesen |
 | `POST` | `/{geschaeftsdokumentId}/vorschau` | Aufteilung durchrechnen, ohne zu speichern |
 | `POST` | `/{geschaeftsdokumentId}/zuordnen` | Aufteilung speichern |
@@ -755,7 +755,7 @@ Belegketten (Bestellung, AB, Lieferschein, Rechnung), Kostenstellen und Projektz
 | `POST` | `/zuordnen` | Rechnung anteilig Projekten zuordnen |
 | `POST` | `/lagerbestellung/{dokId}` | Rechnung als Lagerbestellung markieren (keine Projektzuordnung nötig) |
 | `DELETE` | `/zuordnung/{dokId}` | Projektzuordnungen einer Rechnung aufheben |
-| `GET` | `/zuordnungen/{dokId}` | Zuordnungen eines Dokuments (u. a. `streckungJahre`, `streckungStartJahr`) |
+| `GET` | `/zuordnungen/{dokId}` | Zuordnungen eines Dokuments (u. a. `streckungJahre`, `streckungStartJahr`; bei Projekten neben `projektName` (Bauvorhaben) auch `projektAuftragsnummer` und `projektKunde`, bei Kostenstellen und in `/beleg-zuordnungen` immer `null`) |
 
 Die Auswertung der Kostenstellen (`/kostenstellen/auswertung`) und die Buchungen einer Kostenstelle stehen im nächsten Abschnitt. Den früheren Endpunkt `GET /zuordnungen/kostenstelle/{kostenstelleId}` (alle Zuordnungen aller Jahre auf einmal) gibt es nicht mehr; ihn ersetzt `GET /api/kostenstellen-auswertung/{kostenstelleId}/buchungen`.
 
@@ -1399,7 +1399,7 @@ Die Fachlogik für Nachtragen, Ändern und Stornieren (GoBD-Verlauf: erst Versio
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/buchungen` | Zeitbuchungen eines Mitarbeiters im Monat (`mitarbeiterId`, `jahr`, `monat`) |
+| `GET` | `/buchungen` | Zeitbuchungen eines Mitarbeiters im Monat (`mitarbeiterId`, `jahr`, `monat`). Jede Buchung (auch in `/kalender` und `/auswertung/projekt/{projektId}`, gebaut von `service/zeitbuchung/ZeitbuchungAnzeige`) trägt neben `projektId`/`projektName` (Bauvorhaben bzw. „Pause“) `projektAuftragsnummer` und `projektKunde` (Kundenname) – leer oder ohne Projekt `null` (`util/ProjektKennzeichen`) |
 | `POST` | `/buchungen` | Buchung nachtragen (Erfasser aus der Anmeldung, Version 1 im Verlauf). `400` Ende nicht nach Beginn, `403` Benutzer ohne Mitarbeiter, `409` Monat festgeschrieben |
 | `PUT` | `/buchungen/{id}` | Buchung ändern (Änderungsgrund Pflicht, Bearbeiter aus der Anmeldung, Verlauf bleibt). `400` ohne Grund oder Ende nicht nach Beginn, `404` unbekannt, `409` Monat festgeschrieben |
 | `DELETE` | `/buchungen/{id}` | Buchung stornieren (`grund` optional; Storno im Verlauf). `409` Monat festgeschrieben |
