@@ -315,6 +315,15 @@ Den früheren `AngebotController` unter `/api/angebote` gibt es nicht mehr; Ange
 | `POST` | `/{projektId}/notizen/{notizId}/bilder` | Bild zu einer Notiz hochladen |
 | `DELETE` | `/{projektId}/notizen/{notizId}/bilder/{bildId}` | Bild einer Notiz löschen |
 
+### BaustellenblattController
+
+Baustellenblatt zum Ausdrucken (A4 hoch, eine Seite): oben Firmenlogo, Titel und die Angaben Projekt (Bauvorhaben), Auftragsnummer bzw. bei der Anfrage „Anfrage: Nr. &lt;id&gt;“, Kunde, Adresse, Kundennummer und Druckdatum (heute, Berliner Zeit), dann eine Linie in Firmenfarbe und bis zum unteren Rand ein hellgraues 5-mm-Karo für Skizzen und Notizen. Adresse = Baustellen-Adresse (Projekt: Straße/PLZ/Ort, Anfrage: Projekt-Straße/-PLZ/-Ort); ist sie leer, die Kundenadresse. Leere Angaben stehen als „–“ da. Das PDF wird **nicht** gespeichert (anders als die Stückliste). Antwort `200 application/pdf`, `Content-Disposition: inline; filename="…"`, `Cache-Control: no-store`; unbekannte ID → `404 {message}`, keine Zahl als ID → `400`. Nur angemeldete PC-Sitzung (wie Projekt/Anfrage lesen), nicht für die Handy-App.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/api/projekte/{id}/baustellenblatt.pdf` | Baustellenblatt eines Projekts, Datei `Baustellenblatt_<Auftragsnummer>.pdf` (nur `A–Z a–z 0–9 _ -`, Rest `_`, höchstens 60 Zeichen; ohne Auftragsnummer die ID); `404` „Projekt nicht gefunden.“ |
+| `GET` | `/api/anfragen/{id}/baustellenblatt.pdf` | Baustellenblatt einer Anfrage, Datei `Baustellenblatt_Anfrage_<id>.pdf`; `404` „Anfrage nicht gefunden.“ |
+
 ### ProjektWartungController
 
 **Basis-URL:** `/api/admin/projekte`

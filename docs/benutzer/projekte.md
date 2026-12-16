@@ -59,7 +59,7 @@ Nimmt ein Kunde ein Angebot digital an, legt das Programm das Projekt selbst an 
 
 ## Was zeigt ein Projekt?
 
-Ein geöffnetes Projekt unter **Projektmanagement → Projekte** zeigt oben Bauvorhaben, „Bezahlt“ oder „Offen“, Kunde, Adresse und Auftragsnummer. Daneben stehen:
+Ein geöffnetes Projekt unter **Projektmanagement → Projekte** zeigt oben Bauvorhaben, „Bezahlt“ oder „Offen“, Kunde, Adresse und Auftragsnummer sowie die Knöpfe „Bearbeiten“, „Baustellenblatt“ und „mit Anfrage zusammenführen“. Daneben stehen:
 
 - **„Brutto“** und **„Netto“**: die Auftragssumme (Netto = Brutto geteilt durch 1,19).
 - **„Arbeitskosten“**: gebuchte Stunden mal Stundensatz der Tätigkeit.
@@ -97,6 +97,10 @@ Im Projekt (**Projektmanagement → Projekte**):
 - **„Tagebuch“:** „Neuer Eintrag“ schreibt eine Notiz. „In mobiler App anzeigen“ (voreingestellt) zeigt sie auch auf den Handys der Mitarbeiter, „Nur für mich sichtbar“ macht sie privat. Mit „Bild hinzufügen“ hängen Fotos an einem Eintrag. Einträge lassen sich über Stift und Papierkorb ändern und löschen.
 
 Für das Tagebuch muss der eigene Benutzer einem Mitarbeiter zugeordnet sein; das erledigt ein Admin unter „Benutzer verwalten“ (siehe [Einstellungen](einstellungen.md)).
+
+## Baustellenblatt drucken
+
+Im Projekt (**Projektmanagement → Projekte**) oben auf „Baustellenblatt“ klicken. In einem neuen Tab öffnet sich ein PDF zum Ausdrucken: oben Bauvorhaben, Auftragsnummer, Kunde, Adresse, Kundennummer und das heutige Datum, darunter feines Karopapier für Skizzen, Maße und Notizen von Hand auf der Baustelle. Gespeichert wird dabei nichts. Blockt der Browser den neuen Tab, Pop-ups für das Programm erlauben und noch einmal klicken.
 
 ## Projekt bearbeiten
 

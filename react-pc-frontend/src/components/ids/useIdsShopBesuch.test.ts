@@ -19,7 +19,8 @@ vi.mock('./shopFormular', () => ({
     zeigeWarteTextImTab: vi.fn(),
 }));
 
-import { ABFRAGE_ALLE_MS, HOECHSTDAUER_MS, IDS_KANAL, POPUP_BLOCKIERT, useIdsShopBesuch } from './useIdsShopBesuch';
+import { ABFRAGE_ALLE_MS, HOECHSTDAUER_MS, IDS_KANAL, useIdsShopBesuch } from './useIdsShopBesuch';
+import { POPUP_BLOCKIERT } from '../../lib/popup';
 
 const vorgang = (status: IdsVorgang['status'], teil: Partial<IdsVorgang> = {}): IdsVorgang => ({
     vorgangId: 42, lieferantId: 7, lieferantName: 'Muster GmbH', status, fehlertext: null,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { IdsApiFehler, ladeIdsVorgang, starteIdsVorgang, type IdsVorgang } from './api';
 import { sendeShopFormular, zeigeWarteTextImTab } from './shopFormular';
+import { POPUP_BLOCKIERT } from '../../lib/popup';
 
 /**
  * Ein Besuch im Lieferanten-Shop: Vorgang anlegen, Shop im neuen Tab öffnen,
@@ -29,7 +30,6 @@ export interface ShopBesuchZustand {
 
 const START: ShopBesuchZustand = { phase: 'bereit', vorgang: null, fehlertext: null };
 
-export const POPUP_BLOCKIERT = 'Der Browser hat das neue Fenster blockiert – bitte Pop-ups für dieses Programm erlauben.';
 const ABGELAUFEN_TEXT = 'Der Shop-Besuch war länger als 60 Minuten offen. Bitte den Shop erneut öffnen.';
 
 export function useIdsShopBesuch() {
