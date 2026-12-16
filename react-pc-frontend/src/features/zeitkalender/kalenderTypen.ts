@@ -30,7 +30,11 @@ export type BuchungTyp = AbwesenheitTyp | 'PAUSE' | 'ARBEIT';
 export interface Buchung {
     id: number;
     projektId: number;
+    /** Bauvorhaben des Projekts. */
     projektName: string;
+    /** Nur Anzeige (Server liefert sie mit, gespeichert wird nur `projektId`). */
+    projektAuftragsnummer?: string | null;
+    projektKunde?: string | null;
     arbeitsgangId?: number;
     arbeitsgangName: string;
     produktkategorieId?: number | null;

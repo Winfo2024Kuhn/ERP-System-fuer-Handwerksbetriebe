@@ -6,14 +6,22 @@
  */
 
 import { rundeAufCent } from '../../lib/dezimalZahl';
+import { projektAnzeige } from '../../lib/projektAnzeige';
 
 export type VerteilModus = 'prozent' | 'absolut';
 
-export interface ProjektAnteil {
+/** Projekt oder Kostenstelle, auf das ein Anteil geht. Nummer und Kunde sind nur Anzeige. */
+export interface ZuordnungsZiel {
     projektId?: number;
+    /** Bauvorhaben */
     projektName?: string;
+    projektAuftragsnummer?: string | null;
+    projektKunde?: string | null;
     kostenstelleId?: number;
     kostenstelleName?: string;
+}
+
+export interface ProjektAnteil extends ZuordnungsZiel {
     betrag: number;
     prozentanteil: number | null;
     beschreibung: string;
@@ -24,22 +32,20 @@ export interface ProjektAnteil {
 }
 
 /** Zuordnung, wie sie `GET /api/bestellungen-uebersicht/zuordnungen/{id}` liefert. */
-export interface GespeicherteZuordnung {
-    projektId?: number;
-    projektName?: string;
-    kostenstelleId?: number;
-    kostenstelleName?: string;
+export interface GespeicherteZuordnung extends ZuordnungsZiel {
     betrag?: number;
     prozentanteil?: number | null;
     beschreibung?: string;
     streckungJahre?: number;
 }
 
-export interface ZuordnungsZiel {
-    projektId?: number;
-    projektName?: string;
-    kostenstelleId?: number;
-    kostenstelleName?: string;
+/** Beschriftung eines Ziels: Projekte als „Nummer – Bauvorhaben (Kunde)“, Kostenstellen mit Namen. */
+export function zielAnzeige(ziel: ZuordnungsZiel): string {
+    if (ziel.projektId != null) {
+        return projektAnzeige({ auftragsnummer: ziel.projektAuftragsnummer, bauvorhaben: ziel.projektName, kunde: ziel.projektKunde })
+            || `Projekt ${ziel.projektId}`;
+    }
+    return ziel.kostenstelleName || '–';
 }
 
 const cent = rundeAufCent;
@@ -56,6 +62,8 @@ export function anteileAusZuordnungen(zuordnungen: GespeicherteZuordnung[], nett
         return {
             projektId: z.projektId,
             projektName: z.projektName,
+            projektAuftragsnummer: z.projektAuftragsnummer,
+            projektKunde: z.projektKunde,
             kostenstelleId: z.kostenstelleId,
             kostenstelleName: z.kostenstelleName,
             betrag,

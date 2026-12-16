@@ -3,7 +3,7 @@ import { DecimalInput } from '../../../components/ui/decimal-input';
 import { Input } from '../../../components/ui/input';
 import { formatEur } from '../../../lib/dezimalZahl';
 import { formatDecimalInput } from '../../../lib/numberInput';
-import type { VerteilModus } from '../../../components/zuordnung/zuordnungAnteile';
+import { zielAnzeige, type VerteilModus } from '../../../components/zuordnung/zuordnungAnteile';
 import type { ZuordnungsEintrag } from './useDokumentZuordnung';
 
 interface Props {
@@ -20,7 +20,7 @@ interface Props {
 
 /** Ein Projekt bzw. eine Kostenstelle im Abschnitt „Zuordnung“. */
 export function ZuordnungEintragZeile({ eintrag, berechnet, modus, gesperrt, onWert, onNotiz, onStreckung, onEntfernen }: Props) {
-    const name = eintrag.projektName || eintrag.kostenstelleName || '–';
+    const name = zielAnzeige(eintrag);
     const istKostenstelle = eintrag.kostenstelleId != null;
     const Symbol = istKostenstelle ? Building2 : Briefcase;
     const prozent = formatDecimalInput(eintrag.prozentanteil ?? 0);

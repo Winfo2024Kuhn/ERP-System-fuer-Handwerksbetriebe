@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Optional;
 
 import org.example.kalkulationsprogramm.domain.Kostenstelle;
+import org.example.kalkulationsprogramm.domain.Kunde;
+import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentProjektAnteil;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
@@ -88,5 +90,53 @@ class BestellungsUebersichtControllerZuordnungenLadenTest {
         assertThat(antwort.get(0).streckungJahre).isEqualTo(3);
         assertThat(antwort.get(0).streckungStartJahr).isEqualTo(2026);
         assertThat(antwort.get(0).kostenstelleId).isEqualTo(5L);
+        // Kostenstellen haben keine Projektangaben
+        assertThat(antwort.get(0).projektAuftragsnummer).isNull();
+        assertThat(antwort.get(0).projektKunde).isNull();
+    }
+
+    @Test
+    void liefertAuftragsnummerUndKundeDesProjekts() {
+        LieferantDokument dokument = new LieferantDokument();
+        dokument.setId(11L);
+        dokument.setTyp(LieferantDokumentTyp.RECHNUNG);
+        LieferantGeschaeftsdokument gd = new LieferantGeschaeftsdokument();
+        gd.setId(11L);
+        gd.setDokument(dokument);
+        dokument.setGeschaeftsdaten(gd);
+
+        Kunde kunde = new Kunde();
+        kunde.setName("Max Mustermann");
+        Projekt projekt = new Projekt();
+        projekt.setId(7L);
+        projekt.setBauvorhaben("Handlauf Außenbereich");
+        projekt.setAuftragsnummer("2026/11/09600");
+        projekt.setKundenId(kunde);
+        Projekt ohneAngaben = new Projekt();
+        ohneAngaben.setId(8L);
+        ohneAngaben.setBauvorhaben("Umbau Treppengeländer");
+        ohneAngaben.setAuftragsnummer(" ");
+
+        LieferantDokumentProjektAnteil mitAngaben = new LieferantDokumentProjektAnteil();
+        mitAngaben.setId(1L);
+        mitAngaben.setDokument(dokument);
+        mitAngaben.setProjekt(projekt);
+        LieferantDokumentProjektAnteil ohne = new LieferantDokumentProjektAnteil();
+        ohne.setId(2L);
+        ohne.setDokument(dokument);
+        ohne.setProjekt(ohneAngaben);
+
+        when(geschaeftsdokumentRepository.findById(11L)).thenReturn(Optional.of(gd));
+        when(projektAnteilRepository.findByDokumentId(11L)).thenReturn(List.of(mitAngaben, ohne));
+
+        var antwort = controller.getZuordnungen(11L, null, null).getBody();
+
+        assertThat(antwort).hasSize(2);
+        assertThat(antwort.get(0).projektName).isEqualTo("Handlauf Außenbereich");
+        assertThat(antwort.get(0).projektAuftragsnummer).isEqualTo("2026/11/09600");
+        assertThat(antwort.get(0).projektKunde).isEqualTo("Max Mustermann");
+        assertThat(antwort.get(1).projektName).isEqualTo("Umbau Treppengeländer");
+        assertThat(antwort.get(1).projektAuftragsnummer).isNull();
+        assertThat(antwort.get(1).projektKunde).isNull();
     }
 }

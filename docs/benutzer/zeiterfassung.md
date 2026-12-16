@@ -21,7 +21,7 @@ Wählbar sind nur Projekte, die nicht beendet sind. Ohne eingerichtete Arbeitsze
 
 Oben stehen „Soll-Stunden“, „Ist-Stunden“ und „Differenz“ des Monats, dazu das „Gesamtstundenkonto“ (Überstunden seit Eintritt) und der „Resturlaub“ des Jahres mit Anspruch, genommen und geplant. Halbe Urlaubstage zählen dabei als 0,5. „Ist-Stunden“ enthält auch Urlaub, Krankheit, Feiertage und Korrekturen.
 
-Im Monatsraster zeigt jeder Tag seine Buchungen (z. B. Projektname, „URLAUB“, „KRANK“, „PAUSE“) und rechts oben die Stunden des Tages. Feiertage sind rosa hinterlegt. Bei Geschäftsführern steht nur die erfasste Arbeitszeit, ohne Soll und ohne Monatsabschluss.
+Im Monatsraster zeigt jeder Tag seine Buchungen (z. B. das Projekt als „2026/11/09600 – Handlauf Außenbereich (Mustermann)“, „URLAUB“, „KRANK“, „PAUSE“) und rechts oben die Stunden des Tages. Feiertage sind rosa hinterlegt. Bei Geschäftsführern steht nur die erfasste Arbeitszeit, ohne Soll und ohne Monatsabschluss.
 
 ## Zeiten am PC eintragen oder ändern
 
@@ -29,7 +29,7 @@ Im Monatsraster zeigt jeder Tag seine Buchungen (z. B. Projektname, „URLAUB“
 2. Doppelklick auf den Tag. Es öffnet sich die „Tageserfassung“.
 3. Mit „Neue Buchung“ eine Zeile anlegen oder eine vorhandene ändern:
    - „Von“ und „Bis“ (z. B. 7, 7:30 oder 0730),
-   - „Projekt / Auftrag“ (Suchfenster),
+   - „Projekt / Auftrag“ (Suchfenster; angezeigt mit Projektnummer, Bauvorhaben und Kunde, auch bei beendeten Projekten),
    - „Tätigkeit“,
    - „Produktkategorie (optional)“,
    - „Bemerkung“.

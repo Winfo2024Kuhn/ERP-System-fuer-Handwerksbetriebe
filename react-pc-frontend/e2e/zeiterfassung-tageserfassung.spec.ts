@@ -18,6 +18,7 @@ function json(route: Route, body: unknown, status = 200) {
 
 const buchung = {
     id: 1, projektId: 9, arbeitsgangId: 4, projektName: 'Treppe Musterweg', arbeitsgangName: 'Montage',
+    projektAuftragsnummer: 'A-26-001', projektKunde: 'Max Mustermann',
     startZeit: '08:00:00', endeZeit: '12:00:00', dauerMinuten: 240, dauerFormatiert: '4:00', notiz: '', typ: null,
 };
 
@@ -63,9 +64,14 @@ test('Tageserfassung: Verlauf ansehen, Ende vor Beginn markieren, Schließen mit
 
     // Erst wenn die Buchung im Raster steht, sind die Daten da.
     await expect(zelle(page, '3')).toContainText('4,0h');
+    // Projekt mit Nummer und Kunde, im Raster wie in der Tageserfassung
+    const projekt = 'A-26-001 – Treppe Musterweg (Max Mustermann)';
+    await expect(zelle(page, '3')).toContainText(projekt);
     await zelle(page, '3').dblclick();
     const editor = page.getByRole('dialog', { name: 'Tageserfassung' });
     await expect(editor).toBeVisible();
+    await expect(editor.getByText(projekt)).toBeVisible();
+    await designPruefung(page, testInfo, 'tageserfassung-projekt-mit-nummer', { primaerAktion: editor.getByRole('button', { name: 'Alle Speichern' }) });
     await expect(editor.getByRole('combobox', { name: 'Tätigkeit Buchung 1' })).toContainText('Montage');
 
     // Verlauf: neueste Änderung oben, alles in Klartext.

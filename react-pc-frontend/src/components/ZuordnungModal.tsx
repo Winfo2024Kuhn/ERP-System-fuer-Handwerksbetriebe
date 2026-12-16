@@ -1,17 +1,19 @@
 import { useState, useEffect, useId, type ReactNode } from 'react';
 import { PdfCanvasViewer } from './ui/PdfCanvasViewer';
 import { Button } from './ui/button';
-import { RefreshCw, FileText, X, Download, Plus, Trash2, Percent, Euro, Save, Briefcase, Package, ListChecks } from 'lucide-react';
+import { RefreshCw, FileText, X, Download, Plus, Percent, Euro, Save, Briefcase, Package, ListChecks } from 'lucide-react';
 import { ProjektSearchModal } from './ProjektSearchModal';
 import { KostenstelleSelectModal } from './KostenstelleSelectModal';
 import { useToast } from './ui/toast';
 import { toSafeResourceUrl } from '../lib/htmlSanitizer';
+import { formatBetrag } from '../lib/dezimalZahl';
 import { PositionsAufteilung, type AufteilungsZiel } from './zuordnung/PositionsAufteilung';
 import { usePositionsAufteilung } from './zuordnung/usePositionsAufteilung';
 import { zieleAusPositionen, zielSchluessel } from './zuordnung/positionen';
 import { PositionsZielZeile } from './zuordnung/PositionsZielZeile';
 import { freierFarbIndex, zielFarbe } from './zuordnung/zielFarben';
-import { aktualisiereAnteil, anteileAusZuordnungen, anteileFuerSpeichern, neuesZiel, restAnteil, type ProjektAnteil, type ZuordnungsZiel } from './zuordnung/zuordnungAnteile';
+import { aktualisiereAnteil, anteileAusZuordnungen, anteileFuerSpeichern, neuesZiel, restAnteil, zielAnzeige, type ProjektAnteil, type ZuordnungsZiel } from './zuordnung/zuordnungAnteile';
+import { AnteilKarteKopf } from './zuordnung/AnteilKarteKopf';
 
 // ========== Types ==========
 interface GeschaeftsdatenDto {
@@ -33,11 +35,6 @@ const formatDate = (isoText: string | null): string => {
     if (!isoText) return '–';
     const date = new Date(isoText);
     return Number.isNaN(date.getTime()) ? '–' : date.toLocaleDateString('de-DE');
-};
-
-const formatEuro = (value: number | null): string => {
-    if (value == null || !Number.isFinite(value)) return '–';
-    return value.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
 // ========== Props ==========
@@ -155,7 +152,8 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
         setShowProjectModal(false);
         setShowKostenstelleModal(false);
     };
-    const addProjekt = (p: { id: number; bauvorhaben: string }) => zielHinzufuegen({ projektId: p.id, projektName: p.bauvorhaben });
+    const addProjekt = (p: { id: number; bauvorhaben: string; auftragsnummer?: string; kunde?: string }) =>
+        zielHinzufuegen({ projektId: p.id, projektName: p.bauvorhaben, projektAuftragsnummer: p.auftragsnummer, projektKunde: p.kunde });
     const addKostenstelle = (k: { id: number; bezeichnung: string }) => zielHinzufuegen({ kostenstelleId: k.id, kostenstelleName: k.bezeichnung });
 
     // Anteil aktualisieren (nur für nicht-letzte Einträge)
@@ -184,7 +182,7 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
     // Ziele für die Positionsauswahl (in Reihenfolge der Liste)
     const aufteilungsZiele: AufteilungsZiel[] = anteile.map((a, idx) => ({
         schluessel: zielSchluessel(a),
-        name: a.projektName || a.kostenstelleName || '–',
+        name: zielAnzeige(a),
         art: a.projektId != null ? 'projekt' : 'kostenstelle',
         farbe: zielFarbe(a.farbIndex ?? idx),
     }));
@@ -199,7 +197,7 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
         <PositionsZielZeile
             key={zielSchluessel(a)}
             schluessel={zielSchluessel(a)}
-            name={a.projektName || a.kostenstelleName || '–'}
+            name={zielAnzeige(a)}
             istKostenstelle={a.kostenstelleId != null}
             farbe={zielFarbe(a.farbIndex ?? idx)}
             anzahlPositionen={positionenJeZiel.get(zielSchluessel(a)) ?? 0}
@@ -386,11 +384,11 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
                                         </div>
                                         <div>
                                             <span className="text-slate-500">Netto:</span>
-                                            <p className="font-medium text-rose-600">{formatEuro(geschaeftsdaten?.betragNetto || null)} €</p>
+                                            <p className="font-medium text-rose-600">{formatBetrag(geschaeftsdaten?.betragNetto || null)} €</p>
                                         </div>
                                         <div>
                                             <span className="text-slate-500">Brutto:</span>
-                                            <p className="font-medium">{formatEuro(geschaeftsdaten?.betragBrutto || null)} €</p>
+                                            <p className="font-medium">{formatBetrag(geschaeftsdaten?.betragBrutto || null)} €</p>
                                         </div>
                                     </div>
                                 </div>
@@ -480,34 +478,13 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
 
                                             return (
                                                 <div key={idx} className={`rounded-xl p-4 border ${isLast ? 'bg-rose-50 border-rose-200' : 'bg-slate-50 border-slate-200'}`}>
-                                                    <div className="flex items-start justify-between mb-3">
-                                                        <div>
-                                                            <p className="font-medium text-slate-900">
-                                                                {a.projektName || a.kostenstelleName}
-                                                            </p>
-                                                            <div className="flex gap-1 mt-0.5">
-                                                                {a.kostenstelleId && (
-                                                                    <span className="text-xs bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded">
-                                                                        Kostenstelle
-                                                                    </span>
-                                                                )}
-                                                                {isLast && (
-                                                                    <span className="text-xs bg-rose-200 text-rose-700 px-1.5 py-0.5 rounded">
-                                                                        Automatisch (Rest)
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                        </div>
-                                                        <button onClick={() => removeAnteil(idx)} aria-label={`${a.projektName || a.kostenstelleName} entfernen`} title="Entfernen" className="text-slate-400 hover:text-red-500">
-                                                            <Trash2 className="w-4 h-4" />
-                                                        </button>
-                                                    </div>
+                                                    <AnteilKarteKopf anteil={a} istRest={isLast} onEntfernen={() => removeAnteil(idx)} />
                                                     <div className="grid grid-cols-3 gap-3">
                                                         <div>
                                                             <label className="text-xs text-slate-500">{modus === 'prozent' ? 'Anteil %' : 'Betrag €'}</label>
                                                             {isLast ? (
                                                                 <p className={`px-3 py-1.5 rounded-lg text-sm font-medium ${displayProzent < 0 || displayBetrag < 0 ? 'bg-red-100 text-red-700' : 'bg-rose-100 text-rose-700'}`}>
-                                                                    {modus === 'prozent' ? displayProzent.toFixed(2) : formatEuro(displayBetrag)}
+                                                                    {modus === 'prozent' ? displayProzent.toFixed(2) : formatBetrag(displayBetrag)}
                                                                 </p>
                                                             ) : (
                                                                 <input
@@ -521,7 +498,7 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
                                                         <div>
                                                             <label className="text-xs text-slate-500">= {modus === 'prozent' ? 'Betrag' : 'Prozent'}</label>
                                                             <p className={`px-3 py-1.5 rounded-lg text-sm font-medium ${isLast ? 'bg-rose-100' : 'bg-slate-100'}`}>
-                                                                {modus === 'prozent' ? `${formatEuro(displayBetrag)} €` : `${displayProzent.toFixed(1)} %`}
+                                                                {modus === 'prozent' ? `${formatBetrag(displayBetrag)} €` : `${displayProzent.toFixed(1)} %`}
                                                             </p>
                                                         </div>
                                                         <div>
@@ -554,7 +531,7 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
                                                                 <span className="text-xs text-slate-600">{jahre === 1 ? 'Jahr' : 'Jahre'}</span>
                                                                 {jahre > 1 && (
                                                                     <span className="text-xs text-rose-600 font-medium ml-1">
-                                                                        ≈ {formatEuro(proJahr)} € / Jahr ab {rechnungsJahr}
+                                                                        ≈ {formatBetrag(proJahr)} € / Jahr ab {rechnungsJahr}
                                                                     </span>
                                                                 )}
                                                             </div>
@@ -581,16 +558,16 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
                                     <div className={`rounded-xl p-4 ${Math.abs(rest) < 0.01 ? 'bg-green-50 border border-green-200' : 'bg-amber-50 border border-amber-200'}`}>
                                         <div className="flex justify-between text-sm">
                                             <span>Zugeordnet:</span>
-                                            <span className="font-medium">{formatEuro(sumBetrag)} € ({sumProzent.toFixed(1)} %)</span>
+                                            <span className="font-medium">{formatBetrag(sumBetrag)} € ({sumProzent.toFixed(1)} %)</span>
                                         </div>
                                         <div className="flex justify-between text-sm mt-1">
                                             <span>Gesamt:</span>
-                                            <span className="font-medium">{formatEuro(geschaeftsdaten?.betragNetto || null)} €</span>
+                                            <span className="font-medium">{formatBetrag(geschaeftsdaten?.betragNetto || null)} €</span>
                                         </div>
                                         <div className="flex justify-between text-sm mt-1 font-semibold">
                                             <span>Rest:</span>
                                             <span className={Math.abs(rest) < 0.01 ? 'text-green-600' : 'text-amber-600'}>
-                                                {formatEuro(rest)} €
+                                                {formatBetrag(rest)} €
                                             </span>
                                         </div>
                                     </div>

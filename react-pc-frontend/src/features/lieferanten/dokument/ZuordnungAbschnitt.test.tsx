@@ -49,6 +49,15 @@ describe('ZuordnungAbschnitt', () => {
         expect(aktuell.zuordnung?.geaendert).toBe(false);
     });
 
+    it('zeigt Projekte mit Nummer, Bauvorhaben und Kunde', async () => {
+        stubFetch([{ ...GARAGE, prozentanteil: 100, projektAuftragsnummer: '2026/11/09600', projektKunde: 'Max Mustermann' }]);
+        renderAbschnitt();
+
+        const anzeige = '2026/11/09600 – Garage Musterweg (Max Mustermann)';
+        expect(await screen.findByText(anzeige)).toHaveAttribute('title', anzeige);
+        expect(screen.getByRole('button', { name: `${anzeige} entfernen` })).toBeInTheDocument();
+    });
+
     it('gibt dem letzten Eintrag den Rest und speichert nur bei Änderung', async () => {
         const user = userEvent.setup();
         const fetchMock = stubFetch([GARAGE, { ...FUHRPARK, prozentanteil: 40 }]);

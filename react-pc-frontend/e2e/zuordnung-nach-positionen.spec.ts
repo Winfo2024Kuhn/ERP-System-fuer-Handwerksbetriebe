@@ -253,13 +253,15 @@ test.describe('Rechnung nach Positionen auf Projekte aufteilen', () => {
         await expect(page.getByRole('heading', { name: 'Projekt auswählen' })).toBeVisible();
         await page.getByRole('button', { name: /Garage Musterweg/ }).click();
 
-        await expect(dialog.getByRole('group', { name: 'Ziel Garage Musterweg' })).toBeVisible();
+        // Nummer und Kunde stehen mit am Ziel
+        await expect(dialog.getByRole('group', { name: 'Ziel A-2026-030 – Garage Musterweg (Max Mustermann)' })).toBeVisible();
         await expect(dialog.getByText('Alle 4 zugeordnet')).toBeVisible();
 
         // weiteres Projekt über „Projekt hinzufügen…“
         await dialog.getByRole('button', { name: /Projekt hinzufügen/ }).click();
         await page.getByRole('button', { name: /Vordach Beispielstraße/ }).click();
-        await expect(dialog.getByRole('group', { name: 'Ziel Vordach Beispielstraße' })).toContainText('Noch keine Position');
+        await expect(dialog.getByRole('group', { name: 'Ziel A-2026-031 – Vordach Beispielstraße (Erika Musterfrau)' })).toContainText('Noch keine Position');
+        await designPruefung(page, testInfo, 'zuordnung-positionen-projekt-mit-nummer', { primaerAktion: dialog.getByRole('button', { name: /Projekt hinzufügen/ }) });
     });
 
     test('120 Positionen per Auswahlliste: markieren, Rest zuordnen, Live-Vorschau, speichern', async ({ page }, testInfo) => {

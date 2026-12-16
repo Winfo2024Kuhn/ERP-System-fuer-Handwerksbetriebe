@@ -6,6 +6,7 @@ import { SegmentAuswahl } from '../../../components/ui/segment-auswahl';
 import { ProjektSearchModal } from '../../../components/ProjektSearchModal';
 import { KostenstelleSelectModal } from '../../../components/KostenstelleSelectModal';
 import { formatEur } from '../../../lib/dezimalZahl';
+import { zielAnzeige } from '../../../components/zuordnung/zuordnungAnteile';
 import type { DokumentZuordnung } from './useDokumentZuordnung';
 import { ZuordnungEintragZeile } from './ZuordnungEintragZeile';
 
@@ -51,7 +52,7 @@ export function ZuordnungAbschnitt({ zuordnung, netto, gesperrt, onNachPositione
                     <ul className="space-y-1">
                         {eintraege.map(e => (
                             <li key={`${e.projektId ?? ''}-${e.kostenstelleId ?? ''}`} className="flex justify-between gap-2">
-                                <span className="truncate text-slate-800">{e.projektName || e.kostenstelleName}</span>
+                                <span className="truncate text-slate-800" title={zielAnzeige(e)}>{zielAnzeige(e)}</span>
                                 <span className="tabular-nums text-slate-600">{formatEur(e.betrag)}</span>
                             </li>
                         ))}
@@ -130,7 +131,7 @@ export function ZuordnungAbschnitt({ zuordnung, netto, gesperrt, onNachPositione
 
             <ProjektSearchModal
                 isOpen={auswahl === 'projekt'}
-                onSelect={p => { zuordnung.hinzufuegen({ projektId: p.id, projektName: p.bauvorhaben }); setAuswahl(null); }}
+                onSelect={p => { zuordnung.hinzufuegen({ projektId: p.id, projektName: p.bauvorhaben, projektAuftragsnummer: p.auftragsnummer, projektKunde: p.kunde }); setAuswahl(null); }}
                 onClose={() => setAuswahl(null)}
             />
             {auswahl === 'kostenstelle' && (

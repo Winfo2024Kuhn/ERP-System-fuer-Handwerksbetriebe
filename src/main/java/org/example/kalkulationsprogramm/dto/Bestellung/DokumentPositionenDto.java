@@ -20,6 +20,8 @@ public final class DokumentPositionenDto {
     /**
      * Eine gespeicherte Position mit ihrem aktuellen Ziel.
      *
+     * @param projektAuftragsnummer Auftragsnummer des Ziel-Projekts, sonst {@code null}
+     * @param projektKunde          Kundenname des Ziel-Projekts, sonst {@code null}
      * @param bezugPositionIds nur bei Nebenkosten/Rabatten: die Warenpositionen, zu denen die
      *                         Zeile gehört; leer = gilt für alle Positionen
      */
@@ -36,6 +38,8 @@ public final class DokumentPositionenDto {
             BigDecimal gesamtpreisNetto,
             Long projektId,
             String projektName,
+            String projektAuftragsnummer,
+            String projektKunde,
             Long kostenstelleId,
             String kostenstelleName,
             String werkstoff,

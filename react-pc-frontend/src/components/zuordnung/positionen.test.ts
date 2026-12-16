@@ -119,6 +119,11 @@ describe('positionen – Zuweisungen', () => {
         ]);
     });
 
+    it('nimmt Nummer und Kunde des Projekts mit', () => {
+        expect(zieleAusPositionen([position(1, 'WARE', { projektId: 4, projektName: 'Halle', projektAuftragsnummer: 'A-4', projektKunde: 'Max Mustermann' })]))
+            .toEqual([{ projektId: 4, projektName: 'Halle', projektAuftragsnummer: 'A-4', projektKunde: 'Max Mustermann' }]);
+    });
+
     it('ergänzt fehlende Namen', () => {
         expect(zieleAusPositionen([position(1, 'WARE', { projektId: 4 }), position(2, 'WARE', { kostenstelleId: 9 })])).toEqual([
             { projektId: 4, projektName: 'Projekt 4' },

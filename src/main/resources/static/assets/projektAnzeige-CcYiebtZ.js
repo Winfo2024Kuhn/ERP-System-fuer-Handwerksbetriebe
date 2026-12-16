@@ -1,0 +1,1 @@
+var e=e=>e?.trim()||``;function t({auftragsnummer:t,bauvorhaben:n,kunde:r}){let i=[e(t),e(n)].filter(Boolean).join(` – `),a=e(r);return i?a?`${i} (${a})`:i:a}export{t};
