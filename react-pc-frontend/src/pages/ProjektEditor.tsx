@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import {
-    ArrowLeft,
     Briefcase,
     Calendar,
     Check,
@@ -69,6 +68,7 @@ import { vorgaengerTypIn } from '../features/ausgangsdokumente/stornoRegeln';
 import { ErsatzHinweis } from '../features/ausgangsdokumente/ErsatzHinweis';
 import { leseFehlermeldung } from '../lib/apiFehler';
 import { projektZumBearbeiten } from '../lib/projektBearbeiten';
+import { ProjektKopf } from '../features/projekt/ProjektKopf';
 import { DecimalInput } from '../components/ui/decimal-input';
 import { validateMoneyDraft } from '../features/finanzen/moneyDrafts';
 import DocumentPreviewModal from '../components/DocumentPreviewModal';
@@ -1085,111 +1085,14 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
         .filter(Boolean).join(', ');
 
     const header = (
-        <Card className="p-6">
-            {/* flex-wrap statt starrem xl:flex-row: bei wenig Platz (1440px,
-                langes Bauvorhaben) rutschen zuerst die Kennzahlen in eine
-                zweite Zeile unter den Titel, nie der Knopfblock aus der Karte
-                (siehe docs/superpowers/plans/2026-09-05-layout-14-zoll.md,
-                Task 3 -- Spec-Befund 2: der Knopfblock wurde vorher unabhaengig
-                vom Namen aus der Kopf-Karte gedrueckt, weil die Kennzahlen
-                sich mit flex-1 max-w-4xl den ganzen Restplatz genommen haben). */}
-            <div className="flex flex-wrap items-start gap-4">
-                <div className="flex items-start gap-4 flex-1 min-w-[18rem]">
-                    <Button variant="ghost" size="sm" onClick={onBack} className="-ml-2 h-auto py-1 self-start">
-                        <ArrowLeft className="w-5 h-5" />
-                    </Button>
-                    <div className="w-16 h-16 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-xl font-bold shrink-0">
-                        <Briefcase className="w-8 h-8" />
-                    </div>
-                    {/* min-w-0: das aeussere flex-1 min-w-[18rem] deckelt nur den
-                        Titelblock als Ganzes -- dieser innere div behaelt sonst
-                        min-width: auto und wird trotz break-words auf der <h1>
-                        von einem langen Komposita-Bauvorhaben ueber die 18rem
-                        hinausgedrueckt (Nacharbeit Abschnitt 4, Rezeptur). */}
-                    <div className="min-w-0">
-                        {/* Nachbesserung 1 (Design-Review, 🔴): min-w-0 hier am
-                            div reicht bei EINEM einzigen langen Wort nicht --
-                            die <h1> ist selbst Flex-Item in der Zeile darunter
-                            (flex items-center gap-3 flex-wrap) und behaelt ihr
-                            eigenes min-width: auto. break-words senkt die
-                            Mindestinhaltsbreite eines Flex-Items nicht, nur
-                            min-w-0 auf dem Element selbst tut das. Gemessen ohne
-                            diesen Fix: <h1> 999px breit, ragt 583px (1440) bzw.
-                            765px (1920) aus dem Titelblock, "BRUTTO"/"NETTO"
-                            werden unlesbar ueberdeckt. (Zahlendreher korrigiert,
-                            Nachtrag Abschnitt 5/Task 9: hier standen zuvor die
-                            Anfrage-Werte 411px/187px, siehe Design-Review
-                            Runde 2.) */}
-                        <div className="flex items-center gap-3 flex-wrap">
-                            <h1 className="text-2xl font-bold text-slate-900 break-words min-w-0">{projekt.bauvorhaben}</h1>
-                            <span className={cn(
-                                "px-2.5 py-0.5 rounded-full text-xs font-medium border",
-                                projekt.bezahlt
-                                    ? "bg-green-50 text-green-700 border-green-200"
-                                    : "bg-amber-50 text-amber-700 border-amber-200"
-                            )}>
-                                {projekt.bezahlt ? 'Bezahlt' : 'Offen'}
-                            </span>
-                        </div>
-                        {/* shrink-0 an den Untertitel-Icons: sonst quetscht ein
-                            langer Text (Kundenname, Adresse) sie platt (Rezeptur).
-                            Task 12 (zweiter Mechanismus): der Wert selbst stand
-                            bisher als nackter Text-Node im Flex-Row-<p> --
-                            "break-words" (overflow-wrap: break-word) senkt laut
-                            CSS-Spezifikation die automatische Mindestbreite eines
-                            Flex-Items NICHT (nur "overflow-wrap: anywhere" tut
-                            das), deshalb braucht der Wert einen eigenen <span>
-                            mit min-w-0, an dem break-words erst wirkt -- exakt
-                            dieselbe Regel wie bei der <h1> oben, nur ohne
-                            eigene Zusicherung bisher. */}
-                        <div className="mt-1 text-slate-500 space-y-0.5">
-                            {projekt.kunde && <p className="flex items-center gap-2"><User className="w-4 h-4 shrink-0" /> <span className="min-w-0 break-words">{projekt.kunde}</span></p>}
-                            {adresse && <p className="flex items-center gap-2"><MapPin className="w-4 h-4 shrink-0" /> <span className="min-w-0 break-words">{adresse}</span></p>}
-                            {projekt.auftragsnummer && <p className="flex items-center gap-2"><FileText className="w-4 h-4 shrink-0" /> <span className="min-w-0 break-words">{projekt.auftragsnummer}</span></p>}
-                        </div>
-                    </div>
-                </div>
-
-                {/* Stats Row -- shrink-0 statt flex-1: die Kennzahlen nehmen
-                    sich keinen Platz mehr, der dem Titelblock oder den
-                    Knoepfen fehlt. flex-wrap laesst sie selbst umbrechen, wenn
-                    der Zeile nicht genug Platz bleibt. */}
-                <div className="flex flex-wrap gap-x-6 gap-y-2 shrink-0">
-                    <div className="flex flex-col items-center px-4 py-2 border-r border-slate-200 last:border-r-0 min-w-[7rem]">
-                        <p className="text-[11px] text-slate-400 uppercase tracking-wider font-medium">Brutto</p>
-                        <p className="text-base font-semibold text-slate-800">{formatCurrency(projekt.bruttoPreis)}</p>
-                    </div>
-                    <div className="flex flex-col items-center px-4 py-2 border-r border-slate-200 last:border-r-0 min-w-[7rem]">
-                        <p className="text-[11px] text-slate-400 uppercase tracking-wider font-medium">Netto</p>
-                        <p className="text-base font-semibold text-slate-800">{formatCurrency(nettoPreis)}</p>
-                    </div>
-                    <div className="flex flex-col items-center px-4 py-2 border-r border-slate-200 last:border-r-0 min-w-[7rem]">
-                        <p className="text-[11px] text-slate-400 uppercase tracking-wider font-medium">Arbeitskosten</p>
-                        <p className="text-base font-semibold text-slate-800">{formatCurrency(arbeitskosten)}</p>
-                    </div>
-                    <div className="flex flex-col items-center px-4 py-2 border-r border-slate-200 last:border-r-0 min-w-[7rem]">
-                        <p className="text-[11px] text-slate-400 uppercase tracking-wider font-medium">Material</p>
-                        <p className="text-base font-semibold text-slate-800">{formatCurrency(gesamtMaterialkosten)}</p>
-                    </div>
-                    <div className="flex flex-col items-center px-4 py-2 min-w-[7rem]">
-                        <p className="text-[11px] text-slate-400 uppercase tracking-wider font-medium">Gewinn</p>
-                        <p className={cn("text-base font-semibold", gewinn >= 0 ? 'text-green-600' : 'text-red-600')}>{formatCurrency(gewinn)}</p>
-                    </div>
-                </div>
-
-                {/* ml-auto: ohne das faellt der Knopfblock beim Umbruch an den
-                    linken Kartenrand statt nach rechts (Nacharbeit Abschnitt 4 --
-                    im Design-Review gemessen: x=89 statt x=961 bei 1440px). */}
-                <div className="shrink-0 ml-auto flex flex-wrap items-start gap-2">
-                    <Button variant="outline" onClick={onEdit}>
-                        <Edit2 className="w-4 h-4 mr-2" /> Bearbeiten
-                    </Button>
-                    <Button variant="outline" onClick={openAnfrageMergeDialog}>
-                        <GitMerge className="w-4 h-4 mr-2" /> mit Anfrage zusammenführen
-                    </Button>
-                </div>
-            </div>
-        </Card>
+        <ProjektKopf
+            projekt={projekt}
+            adresse={adresse}
+            zahlen={{ brutto: projekt.bruttoPreis, netto: nettoPreis, arbeitskosten, material: gesamtMaterialkosten, gewinn }}
+            onBack={onBack}
+            onEdit={onEdit}
+            onZusammenfuehren={openAnfrageMergeDialog}
+        />
     );
 
     // Supplier Picker Dialog

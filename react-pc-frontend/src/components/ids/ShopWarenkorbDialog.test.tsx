@@ -134,7 +134,7 @@ describe('ShopWarenkorbDialog – Schritt 1 und 2', () => {
         expect(besuch.starte).toHaveBeenCalledTimes(2);
 
         besuch.phase = 'fehler';
-        besuch.fehlertext = 'Der Browser hat das neue Fenster blockiert – bitte Pop-ups für dieses Programm erlauben.';
+        besuch.fehlertext = 'Der Browser hat das neue Fenster blockiert. Bitte Pop-ups für dieses Programm erlauben.';
         t.neu();
         expect(screen.getByRole('alert')).toHaveTextContent(/Pop-ups/);
         fireEvent.click(screen.getByRole('button', { name: /Nochmal versuchen/ }));

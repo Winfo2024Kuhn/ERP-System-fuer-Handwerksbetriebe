@@ -1,7 +1,8 @@
-import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung, keinHorizontalerUeberlauf, keinTextGekuerzt, keinTextLaeuftUeber } from './hilfen/design';
 import { erwarteteKartenspalten, spacelosesWort } from './hilfen/testdaten';
+import { BAUVORHABEN, KUNDE, json } from './hilfen/projektStub';
+import { ANFRAGE_ID, DUMMY_ANFRAGE_DETAIL, stubAnfrageApi } from './hilfen/anfrageStub';
 
 /**
  * Task 4 (Abschnitt 3) aus docs/superpowers/plans/2026-09-05-layout-14-zoll.md:
@@ -32,9 +33,6 @@ import { erwarteteKartenspalten, spacelosesWort } from './hilfen/testdaten';
  * e2e/rahmen-detailseite.spec.ts), kein Backend, nur Fantasienamen.
  */
 
-const ANFRAGE_ID = 9;
-const BAUVORHABEN = 'Treppenanlage mit Podest und Absturzsicherung Bürogebäude Beispielstraße';
-const KUNDE = 'Wohnungsbaugesellschaft Beispielstadt Nord mbH und Co. Verwaltungs KG';
 
 // Nacharbeit Abschnitt 4, Punkt 8 (Code-Review-Bedenken 2, vom Design-Reviewer
 // bestaetigt): die Detail-Zusicherungen oben hielten mit dem BAUVORHABEN-Wert
@@ -59,81 +57,6 @@ const TELEFON_LANG = '05119876543212345678901234567890';
 const MOBILTELEFON_LANG = '01711234567890123456789012345678901234';
 const STRASSE_LANG = 'Kreisverkehrsplatzrandbebauungsstraße 128a';
 
-function json(route: Route, body: unknown, status = 200) {
-    return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-}
-
-// Nachbesserung 1 (Design-Review, 🟡): eine lange E-Mail-Adresse, damit die
-// "Kunden-E-Mails"-Zeile im Seitenbereich (AnfrageEditor.tsx, vormals
-// "truncate" ohne title) tatsaechlich auf die Probe gestellt wird. Genau
-// dieselbe Kuerzung wurde im Projekt-Editor in Abschnitt 4 behoben, blieb hier
-// aber unentdeckt, weil kundenEmails: [] gesetzt war -- die Stelle wurde nie
-// gerendert.
-const KUNDEN_EMAIL_LANG = 'verwaltung.rechnungswesen@wohnungsbaugesellschaft-beispielstadt-nord-immobilienverwaltung.example';
-
-const DUMMY_ANFRAGE_DETAIL = {
-    id: ANFRAGE_ID,
-    kundenId: 3,
-    kundenName: KUNDE,
-    bauvorhaben: BAUVORHABEN,
-    kundennummer: 'K-1003',
-    anfragesnummer: 'AG-2026/09/00009',
-    betrag: 84500,
-    // Adresse bleibt bewusst leer: sonst rendert GoogleMapsEmbed ein echtes
-    // <iframe src="https://www.google.com/maps?..."> -- ein Netzwerkzugriff,
-    // den dieser rein gestubbte Test nicht braucht (siehe gleicher Kommentar
-    // in e2e/rahmen-detailseite.spec.ts). GoogleMapsEmbed haengt nur an
-    // Strasse/PLZ/Ort, nicht an kundenEmails -- die duerfen gefuellt sein.
-    kundenEmails: [KUNDEN_EMAIL_LANG] as string[],
-    anlegedatum: '2026-02-01',
-    abgeschlossen: false,
-    emailAnzahl: 0,
-    dokumente: [] as unknown[],
-};
-
-/**
- * Stubbt alle /api-Routen, die das Oeffnen der Anfrage-Detailseite (Deep-Link
- * ueber ?anfrageId=&tab=) bzw. der Anfragen-Uebersicht anfasst. Catch-all
- * zuerst, gezielte Overrides fuer die im Plan gelisteten Routen danach.
- */
-async function stubAnfrageApi(page: Page, optionen: { uebersicht?: Record<string, unknown>[]; notizen?: Record<string, unknown>[] } = {}) {
-    const uebersicht = optionen.uebersicht ?? [];
-    const notizen = optionen.notizen ?? [];
-    await page.route('**/api/**', (route) => {
-        const request = route.request();
-        const pfad = new URL(request.url()).pathname;
-        const methode = request.method();
-
-        if (pfad === '/api/auth/me') {
-            return json(route, {
-                id: 1, username: 'anna.buero', displayName: 'Anna Büro',
-                active: true, roles: ['USER'], admin: false, requiresInitialSetup: false,
-            });
-        }
-        if (pfad === '/api/notifications/summary') {
-            return json(route, { totalCount: 0, categories: [], recentItems: [] });
-        }
-        if (/^\/api\/last-accessed\/ANFRAGE(\/\d+)?$/.test(pfad)) {
-            if (methode === 'POST') return route.fulfill({ status: 204, body: '' });
-            return json(route, {});
-        }
-        if (pfad === '/api/anfragen' && methode === 'GET') {
-            return json(route, { anfragen: uebersicht, gesamt: uebersicht.length });
-        }
-        if (pfad === '/api/anfragen/jahre') return json(route, []);
-        if (pfad === '/api/anfragen/freigabe-status') return json(route, {});
-        if (pfad === `/api/anfragen/${ANFRAGE_ID}`) return json(route, DUMMY_ANFRAGE_DETAIL);
-        if (pfad === `/api/anfragen/${ANFRAGE_ID}/notizen`) return json(route, notizen);
-        if (pfad === `/api/anfragen/${ANFRAGE_ID}/dokumente`) return json(route, []);
-        if (pfad === `/api/ausgangs-dokumente/anfrage/${ANFRAGE_ID}`) return json(route, []);
-        if (pfad === `/api/emails/reiter/anfrage/${ANFRAGE_ID}`) return json(route, { eintraege: [], gesamt: 0, seite: 0, seitenGroesse: 25 });
-
-        // Standardantwort fuer alles Weitere: leere Liste statt 404 -- fuer
-        // diesen Ablauf irrelevante Endpunkte sollen die Seite nicht mit
-        // einem Fehlerzustand fuellen.
-        return json(route, []);
-    });
-}
 
 /** Gruppiert Rechtecke nach y-Position (Zeile) mit +/-3px Toleranz fuer Sub-Pixel-Rundung. */
 function nachZeileGruppieren(boxen: { x: number; y: number }[]): number[][] {
@@ -203,7 +126,11 @@ test.describe('Anfrage-Detailseite: Kopf und Reiterleiste im schlimmsten Fall', 
         const karteBox = await kopfKarte.boundingBox();
         expect(karteBox, 'Kopf-Karte muss einen messbaren Rahmen haben').not.toBeNull();
 
-        for (const [label, locator] of [['Bearbeiten', bearbeiten], ['Löschen', loeschen]] as const) {
+        // Baustellenblatt steht direkt hinter "Bearbeiten" im selben Knopfblock.
+        const baustellenblatt = page.getByRole('button', { name: 'Baustellenblatt' });
+        await expect(bearbeiten.locator('xpath=..').getByRole('button')).toHaveText(['Bearbeiten', 'Baustellenblatt', 'Löschen']);
+
+        for (const [label, locator] of [['Bearbeiten', bearbeiten], ['Baustellenblatt', baustellenblatt], ['Löschen', loeschen]] as const) {
             const box = await locator.boundingBox();
             expect(box, `"${label}"-Knopf muss einen messbaren Rahmen haben`).not.toBeNull();
             const rechtsUeberstand = box!.x + box!.width - (karteBox!.x + karteBox!.width);
