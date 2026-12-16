@@ -5,7 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.when;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -13,7 +17,10 @@ import java.util.Optional;
 
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.Kunde;
@@ -26,6 +33,9 @@ import org.example.kalkulationsprogramm.service.pdf.PdfFirmenDesign;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.openpdf.text.Image;
+
+import javax.imageio.ImageIO;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -183,5 +193,56 @@ class BaustellenblattPdfServiceTest {
 
         assertThat(text(blatt.inhalt())).contains("<script>alert(1)</script>", "'; DROP TABLE projekt; --");
         assertThat(blatt.dateiname()).matches("Baustellenblatt_[A-Za-z0-9_-]++\\.pdf");
+    }
+
+    /** Dummy-Firmenlogo mit ungewöhnlicher Größe (37 × 23 px), damit genau dieses Bild wiedererkannt wird. */
+    private static Image dummyLogo() throws IOException {
+        BufferedImage bild = new BufferedImage(37, 23, BufferedImage.TYPE_INT_RGB);
+        bild.setRGB(0, 0, 0xBE123C);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(bild, "png", out);
+        return Image.getInstance(out.toByteArray());
+    }
+
+    /** Größen (Breite × Höhe in Pixeln) aller Bilder auf Seite 1. */
+    private static List<String> bildGroessen(byte[] pdf) throws IOException {
+        List<String> groessen = new ArrayList<>();
+        try (PDDocument dokument = Loader.loadPDF(pdf)) {
+            PDResources ressourcen = dokument.getPage(0).getResources();
+            for (COSName name : ressourcen.getXObjectNames()) {
+                if (ressourcen.getXObject(name) instanceof PDImageXObject bild) {
+                    groessen.add(bild.getWidth() + "x" + bild.getHeight());
+                }
+            }
+        }
+        return groessen;
+    }
+
+    @Test
+    void firmenlogoStehtAufJedemBlattFuerProjektUndAnfrage() throws IOException {
+        when(pdfFirmenDesign.laden()).thenReturn(PdfDesign.aus(null, dummyLogo(), "Metallbau Mustermann"));
+        when(projektRepository.findById(5L)).thenReturn(Optional.of(projekt()));
+        Anfrage anfrage = new Anfrage();
+        anfrage.setId(77L);
+        anfrage.setKunde(kunde());
+        when(anfrageRepository.findById(77L)).thenReturn(Optional.of(anfrage));
+
+        for (byte[] pdf : List.of(service.fuerProjekt(5L).inhalt(), service.fuerAnfrage(77L).inhalt())) {
+            assertThat(PdfDesignPruefung.anzahlBilder(pdf)).isEqualTo(1);
+            assertThat(bildGroessen(pdf)).containsExactly("37x23");
+        }
+    }
+
+    @Test
+    void ohneHinterlegtesLogoEntstehtDasBlattOhneErsatzlogo() throws IOException {
+        when(projektRepository.findById(5L)).thenReturn(Optional.of(projekt()));
+        Anfrage anfrage = new Anfrage();
+        anfrage.setId(77L);
+        when(anfrageRepository.findById(77L)).thenReturn(Optional.of(anfrage));
+
+        for (byte[] pdf : List.of(service.fuerProjekt(5L).inhalt(), service.fuerAnfrage(77L).inhalt())) {
+            assertThat(text(pdf)).contains("Baustellenblatt");
+            assertThat(PdfDesignPruefung.anzahlBilder(pdf)).isZero();
+        }
     }
 }
