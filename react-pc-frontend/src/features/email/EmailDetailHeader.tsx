@@ -89,7 +89,7 @@ export function EmailDetailHeader({ email, folder, onReply, onReplyAll, onForwar
                     <DropdownMenuContent align="end" collisionPadding={12} className="w-60 rounded-xl p-1.5 shadow-lg">
                         <DropdownMenuItem onSelect={() => void run(onForward)}><Forward />Weiterleiten</DropdownMenuItem>
                         {folder !== 'sent' && <DropdownMenuItem onSelect={() => void run(onAssign)}><FolderPlus />Zuordnen</DropdownMenuItem>}
-                        {(email.attachments?.filter(a => !a.inline).length ?? 0) > 1 &&
+                        {(email.attachments?.length ?? 0) > 1 &&
                             <DropdownMenuItem asChild><a href={`/api/emails/${email.id}/attachments/download-all`} download>
                                 <Download />Alle Anhänge herunterladen
                             </a></DropdownMenuItem>}

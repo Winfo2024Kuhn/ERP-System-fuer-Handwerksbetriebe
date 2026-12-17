@@ -144,13 +144,15 @@ final class EmailReiterSql {
                 + " FROM gelesen g GROUP BY g.wurzel_id";
     }
 
-    /** Nicht eingebettete Anhänge an Mails des Bereichs in den Verläufen {@value #WURZELN}. */
+    /**
+     * Anhänge an Mails des Bereichs in den Verläufen {@value #WURZELN} – eingebettete (inline) zählen mit,
+     * denn sie werden wie jeder andere Anhang gezeigt.
+     */
     static String anhaenge(EmailBezug bezug) {
         return mitglieder()
                 + " SELECT DISTINCT mg.wurzel_id, att.id FROM mitglied mg"
                 + " JOIN email_attachment att ON att.email_id = mg.id"
                 + " WHERE mg.id IN (" + bezugIds(bezug) + ")"
-                + " AND (att.inline_attachment IS NULL OR att.inline_attachment = FALSE)"
                 + " ORDER BY mg.wurzel_id, att.id";
     }
 }

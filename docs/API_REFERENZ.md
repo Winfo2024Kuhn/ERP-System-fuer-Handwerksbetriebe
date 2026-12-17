@@ -1096,8 +1096,8 @@ Gemeinsames Postfach. Jeder sieht nur Mails aus Postfächern, die für ihn freig
 | `GET` | `/tax-advisors` | Ordner Steuerberater |
 | `GET` | `/sent` | Ordner Gesendet |
 | `GET` | `/starred` | Markierte Mails |
-| `GET` | `/{id:[0-9]+}` | Einzelne Mail |
-| `GET` | `/{emailId}/thread` | Ganzer Verlauf zu einer Mail |
+| `GET` | `/{id:[0-9]+}` | Einzelne Mail. `htmlBody` kommt ohne eingebettete Bilder (`<img src="cid:…">`, `util/EingebetteteBilderEntfernen`); sie stehen wie jeder Anhang in `attachments` (mit `inline` und `contentId`) |
+| `GET` | `/{emailId}/thread` | Ganzer Verlauf zu einer Mail. `htmlBody` je Mail wie bei der Einzelmail ohne eingebettete Bilder (Entwürfe unverändert); nur eingebettete Bilder ohne Text → Klartext |
 | `POST` | `/admin/backfill-attachment-filenames` | Kodierte Anhang-Dateinamen reparieren *(nur Admin)* |
 | `POST` | `/admin/backfill-xml-to-pdf` | Nachlauf E-Rechnung: Belege, die noch die XML anzeigen, bekommen die PDF aus derselben Mail oder eine Lesefassung; bei alten PDF+XML-Paaren wird die XML als Original vermerkt. Blockweise, wiederholbar *(nur Admin)* |
 | `POST` | `/{id}/assign/projekt/{projektId}` | Mail einem Projekt zuordnen |
@@ -1107,7 +1107,7 @@ Gemeinsames Postfach. Jeder sieht nur Mails aus Postfächern, die für ihn freig
 | `POST` | `/mark-all-read` | Alle Mails eines Ordners als gelesen markieren (`folder`). Bei `spam`, `newsletter` und `trash` nur die Mails der letzten 30 Tage (siehe `EmailFristOrdnerController`), ältere bleiben, wie sie sind: `{updated: n}` |
 | `POST` | `/{id}/mark-read` | Als gelesen markieren |
 | `POST` | `/{id}/toggle-star` | Markierung an/aus |
-| `GET` | `/{emailId}/attachments/download-all` | Alle Anhänge als ZIP |
+| `GET` | `/{emailId}/attachments/download-all` | Alle Anhänge als ZIP, auch eingebettete Bilder (inline); Anhänge gesperrter Lieferanten-Dokumenttypen fehlen. Gleiche Dateinamen werden nummeriert (`image (2).jpg`, `util/ZipEintragNamen`) |
 | `GET` | `/stats` | Zähler je Ordner. `spamCount/-Total`, `newsletterCount/-Total`, `trashCount/-Total` zählen nur die Mails der letzten 30 Tage, gezählt in der Datenbank |
 | `POST` | `/scan-inquiries` | Anfrage-Erkennung für noch nicht geprüfte Mails *(nur Admin)* |
 | `POST` | `/scan-assignments` | Nicht zugeordnete Posteingangs-Mails automatisch zuordnen (Spam bleibt außen vor, die Einordnung wird nicht neu geprüft): `{success, scanned, assigned, message}` *(nur Admin)* |
@@ -1186,7 +1186,7 @@ E-Mail-Reiter in Projekt, Anfrage, Kunde und Lieferant: Verläufe seitenweise, S
 
 Eine Zeile ist ein Verlauf: die ganze Kette über die Antwort-Verknüpfung ab der obersten Mail, auch wenn diese selbst nicht zum Datensatz gehört. Ein Verlauf erscheint, wenn mindestens eine seiner Mails zum Datensatz gehört – beim Kunden die Mails seiner Projekte, der Anfragen dieser Projekte und seiner Anfragen (an ihn oder mit seiner Kundennummer). Suche und Richtung wirken auf diese Mails; die Zeile zeigt die neueste passende, sortiert wird nach deren Sendezeit (neueste zuerst, ohne Datum zuletzt, dann Wurzel-ID absteigend) – eine neue Antwort holt einen alten Verlauf nach oben. Ein Kreis in der Kette bricht ab. Mails im Papierkorb zählen wie bisher mit.
 
-Je Eintrag: `id` (angezeigte Mail, öffnet `GET /api/emails/{id}/thread`), `subject`, `fromAddress`, `recipient`, `direction`, `sentAt`, `bodyHtml` (HTML-Teil, sonst Klartext, sonst Rohtext, sonst `null`; ungefiltert, nur für die Vorschau), `nachrichtenAnzahl` (Mails im ganzen Verlauf, die der Benutzer öffnen darf, mindestens 1), `mitAnhang` (nicht eingebetteter Anhang an einer Mail des Datensatzes im Verlauf; beim Lieferanten nur Anhänge sichtbarer Dokumenttypen), `zustellStatus`/`zustellFehler` (`UNZUSTELLBAR` samt Grund der neuesten, wenn irgendeine Ausgangsmail des Verlaufs nicht ankam, sonst Wert der angezeigten Mail). `gesamt` = Verläufe passend zu Suche und Richtung.
+Je Eintrag: `id` (angezeigte Mail, öffnet `GET /api/emails/{id}/thread`), `subject`, `fromAddress`, `recipient`, `direction`, `sentAt`, `bodyHtml` (HTML-Teil ohne eingebettete Bilder `cid:`, sonst Klartext, sonst Rohtext, sonst `null`; sonst ungefiltert, nur für die Vorschau), `nachrichtenAnzahl` (Mails im ganzen Verlauf, die der Benutzer öffnen darf, mindestens 1), `mitAnhang` (Anhang an einer Mail des Datensatzes im Verlauf, eingebettete Bilder zählen mit; beim Lieferanten nur Anhänge sichtbarer Dokumenttypen), `zustellStatus`/`zustellFehler` (`UNZUSTELLBAR` samt Grund der neuesten, wenn irgendeine Ausgangsmail des Verlaufs nicht ankam, sonst Wert der angezeigten Mail). `gesamt` = Verläufe passend zu Suche und Richtung.
 
 Rechte: angemeldet; gezählt werden nur Mails, die der Benutzer öffnen darf (wie beim Verlauf). Lieferant zusätzlich wie seine Dokumente: ohne zuzuordnenden Benutzer 401. Fehler mit `message`: 400 „Unbekannter Bereich für E-Mails.“, „Der Suchbegriff ist zu lang (höchstens 200 Zeichen).“, „Unbekannte Richtung.“; 404 „Projekt nicht gefunden.“ / „Anfrage nicht gefunden.“ / „Kunde nicht gefunden.“ / „Lieferant nicht gefunden.“ Technik: Repository-Fragment `EmailReiterRepositoryErweiterung` (Wurzel per `WITH RECURSIVE`), geprüft mit `DatenbankKompatibilitaetEmailReiterTest`.
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useToast } from '../../../components/ui/toast';
-import { weiterleitbareAnhaenge, type EmailAttachment } from '../emailCenterModel';
+import type { EmailAttachment } from '../emailCenterModel';
 import type { PostfachKurz } from '../postfach';
 
 interface OriginalMailOptionen {
@@ -24,7 +24,7 @@ export function useOriginalMail({ originalEmailId, weitergeleitetVonEmailId, bek
     const anhaengeBekannt = bekannteAnhaenge !== undefined;
     /** `undefined` = wird noch ermittelt, Text = Rückfall, wenn die Original-Mail nicht geladen werden konnte. */
     const [festesPostfach, setFestesPostfach] = useState<PostfachKurz | string | null | undefined>(bekanntesAntwortPostfach);
-    const [anhaenge, setAnhaenge] = useState<EmailAttachment[]>(() => weiterleitbareAnhaenge(bekannteAnhaenge));
+    const [anhaenge, setAnhaenge] = useState<EmailAttachment[]>(() => bekannteAnhaenge ?? []);
     const [entfernteIds, setEntfernteIds] = useState<Set<number>>(() => new Set());
     const [laedt, setLaedt] = useState(false);
     const mitgesendet = useMemo(() => anhaenge.filter(anhang => !entfernteIds.has(anhang.id)), [anhaenge, entfernteIds]);
@@ -55,7 +55,7 @@ export function useOriginalMail({ originalEmailId, weitergeleitetVonEmailId, bek
                 if (!aktiv) return;
                 if (postfachHolen) setFestesPostfach(original?.antwortPostfach ?? null);
                 if (anhaengeHolen) {
-                    setAnhaenge(weiterleitbareAnhaenge(original?.attachments));
+                    setAnhaenge(original?.attachments ?? []);
                     setEntfernteIds(new Set());
                 }
             })

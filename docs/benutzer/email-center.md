@@ -32,7 +32,7 @@ Ein Klick auf eine E-Mail zeigt rechts den ganzen Verlauf. Unter „Gehört zu�
 
 Adressen im Text (`https://…`, `www.…`, E-Mail-Adressen) sind in allen E-Mails anklickbar, auch wenn der Absender sie nur als Text geschrieben hat. Ein Klick öffnet sie in einem neuen Tab.
 
-Anhänge stehen unter der E-Mail. PDFs öffnen sich in einer Vorschau mit „Download“, Bilder in einem Bildbetrachter, andere Dateien werden heruntergeladen. Escape schließt nur die Vorschau, der Verlauf bleibt offen. Bei mehreren Anhängen lädt „Alle Anhänge herunterladen“ (im Menü „…“) alle als ZIP-Datei.
+Anhänge stehen unter der E-Mail, und zwar alle: auch Bilder, die der Absender in den Text eingefügt hat (das machen Handys bei Fotos oft). Sie stehen nicht im Text, sondern als Anhang darunter, so stimmt die Zahl an der Büroklammer in der Liste immer mit den Anhängen der geöffneten Mail überein. PDFs öffnen sich in einer Vorschau mit „Download“, Bilder in einem Bildbetrachter, andere Dateien werden heruntergeladen. Escape schließt nur die Vorschau, der Verlauf bleibt offen. Bei mehreren Anhängen lädt „Alle Anhänge herunterladen“ (im Menü „…“) alle als ZIP-Datei.
 
 ## E-Mail einem Projekt oder einer Anfrage zuordnen
 
@@ -74,7 +74,7 @@ Ein Klick auf einen Link im Text zeigt eine kleine Leiste mit der Adresse: „Ä
 
 ## Antworten und Weiterleiten
 
-Bei einer geöffneten E-Mail „Antworten“ oder „Allen antworten“; „Weiterleiten“ steht im Menü „…“. Oben im Formular steht dann „Antwort“ bzw. „Weiterleitung“, auch wenn ein Antwort-Entwurf weitergeschrieben wird. Antworten gehen über das Postfach raus, in dem die E-Mail ankam, und bleiben beim selben Projekt bzw. derselben Anfrage. Beim Weiterleiten sind die Anhänge der ursprünglichen E-Mail schon angehängt; einzelne nimmt das X daneben heraus, „Wieder anhängen“ holt sie zurück. In die Nachricht eingebettete Bilder (z. B. Logos) gehen nicht mit.
+Bei einer geöffneten E-Mail „Antworten“ oder „Allen antworten“; „Weiterleiten“ steht im Menü „…“. Oben im Formular steht dann „Antwort“ bzw. „Weiterleitung“, auch wenn ein Antwort-Entwurf weitergeschrieben wird. Antworten gehen über das Postfach raus, in dem die E-Mail ankam, und bleiben beim selben Projekt bzw. derselben Anfrage. Beim Weiterleiten sind die Anhänge der ursprünglichen E-Mail schon angehängt; einzelne nimmt das X daneben heraus, „Wieder anhängen“ holt sie zurück. Auch Bilder, die in der Original-Mail im Text steckten (z. B. Fotos vom Handy oder ein Logo), sind dabei.
 
 ## Entwürfe
 

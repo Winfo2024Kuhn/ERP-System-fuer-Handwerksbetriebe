@@ -10,18 +10,18 @@ import org.junit.jupiter.api.Test;
 
 class InlineAttachmentUtilLueckenTest {
 
-    /** cid, inline, url */
-    record Anh(String cid, boolean inline, String url) {}
+    /** cid, url (Bild der Signatur-Vorschau) */
+    record Anh(String cid, String url) {}
 
     private String rewrite(String html, List<Anh> list) {
-        return InlineAttachmentUtil.rewriteCidSources(html, list, Anh::inline, Anh::cid, Anh::url);
+        return InlineAttachmentUtil.rewriteCidSources(html, list, Anh::cid, Anh::url);
     }
 
     @Test
     @DisplayName("null/blank HTML wird unveraendert zurueckgegeben")
     void leeresHtml() {
-        assertNull(rewrite(null, List.of(new Anh("a", true, "/x"))));
-        assertEquals("  ", rewrite("  ", List.of(new Anh("a", true, "/x"))));
+        assertNull(rewrite(null, List.of(new Anh("a", "/x"))));
+        assertEquals("  ", rewrite("  ", List.of(new Anh("a", "/x"))));
     }
 
     @Test
@@ -33,18 +33,17 @@ class InlineAttachmentUtilLueckenTest {
     }
 
     @Test
-    @DisplayName("Nicht-Inline-Anhaenge und leere Content-IDs fuehren zu keiner Aenderung")
-    void keineInlineKandidaten() {
+    @DisplayName("Fehlende Eintraege und leere Content-IDs fuehren zu keiner Aenderung")
+    void keineKandidaten() {
         String html = "<img src=\"cid:a\">";
-        List<Anh> list = Arrays.asList(null, new Anh("a", false, "/x"), new Anh(" ", true, "/y"),
-                new Anh(null, true, "/z"));
+        List<Anh> list = Arrays.asList(null, new Anh(" ", "/y"), new Anh(null, "/z"));
         assertSame(html, rewrite(html, list));
     }
 
     @Test
     @DisplayName("cid wird durch URL ersetzt und data-inline-cid gesetzt")
     void ersetzt() {
-        String out = rewrite("<p>Hallo</p><img src=\"cid:logo123\">", List.of(new Anh("logo123", true, "/api/dl/1")));
+        String out = rewrite("<p>Hallo</p><img src=\"cid:logo123\">", List.of(new Anh("logo123", "/api/dl/1")));
         assertTrue(out.contains("src=\"/api/dl/1\""), out);
         assertTrue(out.contains("data-inline-cid=\"logo123\""), out);
         assertTrue(out.contains("<p>Hallo</p>"));
@@ -53,9 +52,9 @@ class InlineAttachmentUtilLueckenTest {
     @Test
     @DisplayName("Spitze Klammern, cid:-Praefix und Gross-/Kleinschreibung werden normalisiert")
     void normalisiert() {
-        String out = rewrite("<img src=\"cid:LOGO\">", List.of(new Anh("<logo>", true, "/u")));
+        String out = rewrite("<img src=\"cid:LOGO\">", List.of(new Anh("<logo>", "/u")));
         assertTrue(out.contains("src=\"/u\""), out);
-        String out2 = rewrite("<img src=\"cid:<Bild1>\">", List.of(new Anh("cid:bild1", true, "/v")));
+        String out2 = rewrite("<img src=\"cid:<Bild1>\">", List.of(new Anh("cid:bild1", "/v")));
         assertTrue(out2.contains("src=\"/v\""), out2);
     }
 
@@ -63,18 +62,18 @@ class InlineAttachmentUtilLueckenTest {
     @DisplayName("Unbekannte cid bleibt stehen; Resolver mit null/leer ersetzt nichts")
     void unbekanntOderLeereUrl() {
         String out = rewrite("<img src=\"cid:x\"><img src=\"cid:y\">",
-                List.of(new Anh("y", true, null), new Anh("z", true, "/z")));
+                List.of(new Anh("y", null), new Anh("z", "/z")));
         assertTrue(out.contains("src=\"cid:x\""));
         assertTrue(out.contains("src=\"cid:y\""));
         assertFalse(out.contains("data-inline-cid"));
-        String out2 = rewrite("<img src=\"cid:y\">", List.of(new Anh("y", true, " ")));
+        String out2 = rewrite("<img src=\"cid:y\">", List.of(new Anh("y", " ")));
         assertTrue(out2.contains("src=\"cid:y\""));
     }
 
     @Test
     @DisplayName("Bei doppelter cid gewinnt der erste Anhang")
     void ersterGewinnt() {
-        String out = rewrite("<img src=\"cid:a\">", List.of(new Anh("a", true, "/erste"), new Anh("a", true, "/zweite")));
+        String out = rewrite("<img src=\"cid:a\">", List.of(new Anh("a", "/erste"), new Anh("a", "/zweite")));
         assertTrue(out.contains("/erste"));
         assertFalse(out.contains("/zweite"));
     }
@@ -82,7 +81,7 @@ class InlineAttachmentUtilLueckenTest {
     @Test
     @DisplayName("Nur 'cid:' ohne ID wird uebersprungen, Nicht-cid-Bilder bleiben")
     void randfaelle() {
-        String out = rewrite("<img src=\"cid:\"><img src=\"https://example.com/a.png\">", List.of(new Anh("a", true, "/u")));
+        String out = rewrite("<img src=\"cid:\"><img src=\"https://example.com/a.png\">", List.of(new Anh("a", "/u")));
         assertTrue(out.contains("src=\"cid:\""), out);
         assertTrue(out.contains("https://example.com/a.png"));
     }

@@ -231,7 +231,6 @@ public class EmailSignatureService {
         String rewritten = org.example.kalkulationsprogramm.util.InlineAttachmentUtil.rewriteCidSources(
                 html,
                 imgs,
-                img -> true,
                 EmailSignatureImage::getCid,
                 img -> "/api/email/signatures/" + sig.getId() + "/images/" + img.getId()
         );

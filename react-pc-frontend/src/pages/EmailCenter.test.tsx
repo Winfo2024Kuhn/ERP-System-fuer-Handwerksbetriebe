@@ -156,7 +156,7 @@ describe('EmailCenter', () => {
             expect(screen.getByText(/Weiterleitungen gehen über das Postfach raus/)).toBeInTheDocument();
         });
 
-        it('bietet beim Weiterleiten die Anhänge der Original-Mail an, ohne eingebettete Bilder', async () => {
+        it('bietet beim Weiterleiten alle Anhänge der Original-Mail an, auch Inline-Anhänge', async () => {
             const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
             const original = {
                 ...mockEmails[0], htmlBody: '<p>Hallo, hier ist das Angebot.</p>',
@@ -178,7 +178,7 @@ describe('EmailCenter', () => {
 
             const liste = await screen.findByTestId('weiterleitung-anhaenge');
             expect(within(liste).getByText('Angebot-Treppe.pdf')).toBeInTheDocument();
-            expect(within(liste).queryByText('signatur-logo.png')).not.toBeInTheDocument();
+            expect(within(liste).getByText('signatur-logo.png')).toBeInTheDocument();
         });
 
         it('öffnet einen Weiterleitungs-Entwurf mit festem Absender statt „Senden von“', async () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     buildEmailListUrl, buildForwardSubject, buildReplyAddressing, buildReplySubject, emailListCacheKey, filtereEntwuerfe, fremderEntwurfVon, listenZeitpunkt,
     getDisplayName, groupEmailThreads, hasFurtherRecipients, nutztServerFilterUngelesen,
-    weiterleitbareAnhaenge, type DraftItem, type EmailItem,
+    type DraftItem, type EmailItem,
 } from './emailCenterModel';
 
 describe('filtereEntwuerfe', () => {
@@ -209,21 +209,6 @@ describe('getDisplayName', () => {
 
     it('hält ohne bekannte eigene Absender keine Adresse für eigene', () => {
         expect(getDisplayName(selbstAntwort)).toBe('Musterbetrieb GmbH');
-    });
-});
-
-describe('weiterleitbareAnhaenge', () => {
-    it('lässt eingebettete Bilder weg und behält alles andere', () => {
-        expect(weiterleitbareAnhaenge([
-            { id: 1, originalFilename: 'Angebot.pdf', inline: false },
-            { id: 2, originalFilename: 'Foto.jpg' },
-            { id: 3, originalFilename: 'logo.png', inline: true },
-        ]).map(a => a.id)).toEqual([1, 2]);
-    });
-
-    it('kommt ohne Anhänge mit einer leeren Liste zurück', () => {
-        expect(weiterleitbareAnhaenge(undefined)).toEqual([]);
-        expect(weiterleitbareAnhaenge(null)).toEqual([]);
     });
 });
 

@@ -20,6 +20,7 @@ import org.example.kalkulationsprogramm.repository.EmailVerlaufAnhang;
 import org.example.kalkulationsprogramm.repository.EmailVerlaufKennzahl;
 import org.example.kalkulationsprogramm.repository.EmailVerlaufZeile;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
+import org.example.kalkulationsprogramm.util.EingebetteteBilderEntfernen;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -89,9 +90,12 @@ public class EmailReiterEintraege {
                 mail.getDirection(), mail.getSentAt(), text(mail), anzahl, mitAnhang, status, fehler);
     }
 
-    /** HTML-Teil, sonst Klartext, sonst Rohtext; leere Teile zählen als fehlend. */
+    /**
+     * HTML-Teil ohne eingebettete Bilder ({@link EingebetteteBilderEntfernen}), sonst Klartext, sonst
+     * Rohtext; leere Teile zählen als fehlend.
+     */
     private static String text(Email mail) {
-        return Stream.of(mail.getHtmlBody(), mail.getBody(), mail.getRawBody())
+        return Stream.of(EingebetteteBilderEntfernen.entferne(mail.getHtmlBody()), mail.getBody(), mail.getRawBody())
                 .filter(StringUtils::hasText)
                 .findFirst()
                 .orElse(null);

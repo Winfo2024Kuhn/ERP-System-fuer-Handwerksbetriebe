@@ -1766,6 +1766,43 @@ class UnifiedEmailControllerTest {
         }
 
         @Test
+        @DisplayName("download-all: eingebettete Bilder (inline) kommen mit ins ZIP, gleiche Namen werden nummeriert")
+        void downloadAll_enthaeltInlineAnhaenge() throws Exception {
+            java.nio.file.Path tempDir = java.nio.file.Path.of("target/test-attachments");
+            java.nio.file.Files.createDirectories(tempDir);
+            java.nio.file.Files.writeString(tempDir.resolve("zip-inline-1.jpg"), "foto1");
+            java.nio.file.Files.writeString(tempDir.resolve("zip-inline-2.jpg"), "foto2");
+            Email email = createTestEmail(223L, "Fotos", "absender@example.com");
+            EmailAttachment foto1 = new EmailAttachment();
+            foto1.setId(530L);
+            foto1.setEmail(email);
+            foto1.setOriginalFilename("image.jpg");
+            foto1.setStoredFilename("zip-inline-1.jpg");
+            foto1.setInlineAttachment(true);
+            foto1.setContentId("foto1@web.de");
+            EmailAttachment foto2 = new EmailAttachment();
+            foto2.setId(531L);
+            foto2.setEmail(email);
+            foto2.setOriginalFilename("image.jpg");
+            foto2.setStoredFilename("zip-inline-2.jpg");
+            foto2.setInlineAttachment(true);
+            email.setAttachments(List.of(foto1, foto2));
+            given(emailRepository.findById(223L)).willReturn(Optional.of(email));
+
+            byte[] zip = mockMvc.perform(get("/api/emails/223/attachments/download-all"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsByteArray();
+
+            java.util.List<String> eintraege = new java.util.ArrayList<>();
+            try (var zis = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(zip))) {
+                for (var e = zis.getNextEntry(); e != null; e = zis.getNextEntry()) {
+                    eintraege.add(e.getName());
+                }
+            }
+            org.junit.jupiter.api.Assertions.assertEquals(List.of("image.jpg", "image (2).jpg"), eintraege);
+        }
+
+        @Test
         @DisplayName("download-all: nur gesperrte Anhänge -> 204; ohne Anmeldung -> 401")
         void downloadAll_nurGesperrteOderOhneAnmeldung() throws Exception {
             Email email = createTestEmail(221L, "Test", "absender@example.com");

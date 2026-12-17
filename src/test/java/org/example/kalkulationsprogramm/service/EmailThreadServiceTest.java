@@ -263,6 +263,39 @@ class EmailThreadServiceTest {
         assertThat(result.getEmails().get(0).getSnippet()).isEqualTo("Angebot &lt;Treppe&gt; Max & Erika");
     }
 
+    @Test
+    void htmlBody_ohneEingebetteteBilder_inlineAnhaengeBleibenInDerListe() {
+        Email email = makeEmail(1L, "Fotos vom Tor", null);
+        email.setHtmlBody("<p>Hallo, anbei die Fotos. Max Mustermann</p><img src=\"cid:foto1@web.de\">"
+                + "<img src=\"https://example.com/logo.png\">");
+        org.example.kalkulationsprogramm.domain.EmailAttachment foto = new org.example.kalkulationsprogramm.domain.EmailAttachment();
+        foto.setId(5L);
+        foto.setOriginalFilename("foto1.jpg");
+        foto.setContentId("foto1@web.de");
+        foto.setInlineAttachment(true);
+        email.getAttachments().add(foto);
+        when(emailRepository.findById(1L)).thenReturn(Optional.of(email));
+
+        EmailThreadDto result = service.loadThreadFor(1L);
+
+        String html = result.getEmails().get(0).getHtmlBody();
+        assertThat(html).doesNotContain("cid:").doesNotContain("/attachments/");
+        assertThat(html).contains("Max Mustermann").contains("https://example.com/logo.png");
+        assertThat(result.getEmails().get(0).getAttachments()).hasSize(1);
+    }
+
+    @Test
+    void htmlBody_nurEingebetteteBilder_faelltAufKlartextZurueck() {
+        Email email = makeEmail(1L, "Fotos", null);
+        email.setBody("Hallo Max Mustermann");
+        email.setHtmlBody("<img src=\"cid:a\">");
+        when(emailRepository.findById(1L)).thenReturn(Optional.of(email));
+
+        EmailThreadDto result = service.loadThreadFor(1L);
+
+        assertThat(result.getEmails().get(0).getHtmlBody()).contains("Hallo Max Mustermann").doesNotContain("cid:");
+    }
+
     // ═══════════════════════════════════════════════════════════════
     // Kennzahlen für die Liste und Antwort-Bezug für den Versand
     // ═══════════════════════════════════════════════════════════════

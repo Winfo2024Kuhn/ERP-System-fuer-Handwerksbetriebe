@@ -39,7 +39,6 @@ export function EmailThreadBubble({ entry, isFocused, showAvatar, showSenderName
         if (isFocused && bubbleRef.current) scrolleMittigInDenBlick(bubbleRef.current);
     }, [isFocused]);
 
-    const visibleAttachments = entry.attachments.filter(a => !a.inline);
     const fromName = extractDisplayName(entry.fromAddress);
     const fromEmail = extractEmailAddress(entry.fromAddress);
     const avatarName = fromName; // immer der Absender
@@ -135,14 +134,14 @@ export function EmailThreadBubble({ entry, isFocused, showAvatar, showSenderName
                 </div>
 
                 {/* Anhänge */}
-                {visibleAttachments.length > 0 && (
+                {entry.attachments.length > 0 && (
                     <div className="px-5 pb-4 pt-2 border-t border-slate-100">
                         <p className="text-xs font-medium text-slate-500 mb-2 flex items-center gap-1">
                             <Paperclip aria-hidden="true" className="w-3 h-3" />
-                            {visibleAttachments.length} {visibleAttachments.length === 1 ? 'Anhang' : 'Anhänge'}
+                            {entry.attachments.length} {entry.attachments.length === 1 ? 'Anhang' : 'Anhänge'}
                         </p>
                         <div className="flex flex-wrap gap-2">
-                            {visibleAttachments.map(att => (
+                            {entry.attachments.map(att => (
                                 <EmailAttachmentChip
                                     key={att.id}
                                     attachment={att}
@@ -240,10 +239,10 @@ export function EmailThreadBubble({ entry, isFocused, showAvatar, showSenderName
 
                     <div className="flex items-center justify-between gap-2 mt-1.5">
                         <div className="flex items-center gap-1.5">
-                            {visibleAttachments.length > 0 && (
+                            {entry.attachments.length > 0 && (
                                 <span className="inline-flex items-center gap-0.5 text-[11px] text-slate-500">
                                     <Paperclip aria-hidden="true" className="w-2.5 h-2.5" />
-                                    {visibleAttachments.length}
+                                    {entry.attachments.length}
                                 </span>
                             )}
                         </div>

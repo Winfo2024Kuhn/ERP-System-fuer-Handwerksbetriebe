@@ -840,10 +840,10 @@ public class UnifiedEmailController {
             java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
             java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(baos);
             java.nio.file.Path baseDir = Path.of(mailAttachmentDir).toAbsolutePath().normalize();
+            // Eingebettete Bilder (inline) gehören mit ins ZIP: sie werden wie jeder Anhang gezeigt.
+            var zipNamen = new org.example.kalkulationsprogramm.util.ZipEintragNamen();
 
             for (EmailAttachment att : email.getAttachments()) {
-                // Skip inline images
-                if (Boolean.TRUE.equals(att.getInlineAttachment())) continue;
                 if (!lieferantDokumentZugriffService.istAnhangSichtbar(att.getId(), sichtbareTypen.get())) {
                     gesperrtesUebersprungen = true;
                     continue;
@@ -865,9 +865,9 @@ public class UnifiedEmailController {
                     continue;
                 }
 
-                // Sanitize zip entry name to prevent zip-slip
-                String filename = att.getOriginalFilename() != null ? att.getOriginalFilename() : att.getStoredFilename();
-                filename = Path.of(filename).getFileName().toString();
+                // Ohne Pfadanteile (Zip-Slip) und ohne doppelte Einträge (Handy-Fotos heißen oft gleich)
+                String filename = zipNamen.eindeutig(
+                        att.getOriginalFilename() != null ? att.getOriginalFilename() : att.getStoredFilename());
                 zos.putNextEntry(new java.util.zip.ZipEntry(filename));
                 java.nio.file.Files.copy(path, zos);
                 zos.closeEntry();
@@ -1571,24 +1571,9 @@ public class UnifiedEmailController {
         dto.setHasAttachments(email.getAttachments() != null && !email.getAttachments().isEmpty());
         if (dto.isHasAttachments()) {
             dto.setAttachments(emailListenDtoMapper.anhaenge(email));
-
-            // Rewrite cid: URLs to actual download URLs for inline images
-            String htmlBody = email.getHtmlBody();
-            if (htmlBody != null && !htmlBody.isBlank()) {
-                final Long emailId = email.getId();
-                htmlBody = org.example.kalkulationsprogramm.util.InlineAttachmentUtil.rewriteCidSources(
-                        htmlBody,
-                        email.getAttachments(),
-                        att -> Boolean.TRUE.equals(att.getInlineAttachment())
-                                || (att.getContentId() != null && !att.getContentId().isBlank()),
-                        EmailAttachment::getContentId,
-                        att -> "/api/emails/" + emailId + "/attachments/" + att.getId());
-            }
-            dto.setHtmlBody(htmlBody);
-        } else {
-            // Keine Attachments - htmlBody direkt setzen
-            dto.setHtmlBody(email.getHtmlBody());
         }
+        // Eingebettete Bilder (cid:) nicht im Text zeigen – sie stehen als Anhang in der Liste.
+        dto.setHtmlBody(org.example.kalkulationsprogramm.util.EingebetteteBilderEntfernen.entferne(email.getHtmlBody()));
 
         return dto;
     }

@@ -165,7 +165,7 @@ describe('EmailThreadView', () => {
         expect(screen.getByText('angebot.pdf')).toBeInTheDocument();
     });
 
-    it('Inline-Anhänge werden nicht als Chips angezeigt', () => {
+    it('zeigt Inline-Anhänge als normale Chips (Handy-Fotos mit Content-Disposition inline)', () => {
         const thread = makeThread({
             focusedEmailId: 1,
             emails: [
@@ -190,8 +190,19 @@ describe('EmailThreadView', () => {
             ],
         });
         render(<EmailThreadView thread={thread} />);
-        // inline=true → kein Chip
-        expect(screen.queryByText('logo.png')).not.toBeInTheDocument();
+        // Auch inline=true erscheint als Chip: Bilder stehen nicht mehr im Text der Mail.
+        expect(screen.getByText('logo.png')).toBeInTheDocument();
+    });
+
+    it('blendet ein wiederholtes Inline-Signaturlogo wie jedes andere kleine Bild nur einmal ein', () => {
+        const logo = { id: 40, originalFilename: 'signatur-logo.png', mimeType: 'image/png', sizeBytes: 1500, inline: true };
+        const nachricht = (id: number) => ({
+            id, subject: `Nachricht ${id}`, fromAddress: 'a@example.com', recipient: 'b@example.com',
+            sentAt: `2026-03-10T1${id}:00:00`, direction: 'IN' as const, snippet: `Nachricht ${id}.`,
+            attachments: [{ ...logo, id: 40 + id }],
+        });
+        render(<EmailThreadView thread={makeThread({ focusedEmailId: 1, emails: [nachricht(1), nachricht(2)] })} />);
+        expect(screen.queryAllByText('signatur-logo.png')).toHaveLength(1);
     });
 
     it('thread-übergreifende Anhang-Dedup entfernt Duplikate', () => {

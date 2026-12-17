@@ -16,7 +16,7 @@ import org.example.kalkulationsprogramm.dto.EmailThreadEntryDto;
 import org.example.kalkulationsprogramm.repository.EmailDraftRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
 import org.example.kalkulationsprogramm.util.HtmlKlartext;
-import org.example.kalkulationsprogramm.util.InlineAttachmentUtil;
+import org.example.kalkulationsprogramm.util.EingebetteteBilderEntfernen;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -340,28 +340,20 @@ public class EmailThreadService {
         }
         dto.setAttachments(attachmentDtos);
 
-        // Vollständiger HTML-Body mit rewritten CID-URLs für die expandierte Ansicht
+        // Vollständiger HTML-Body für die expandierte Ansicht (ohne eingebettete Bilder)
         dto.setHtmlBody(buildHtmlBody(email));
 
         return dto;
     }
 
     /**
-     * Liefert den vollständigen HTML-Body der E-Mail mit ersetzten cid:-Referenzen,
-     * sodass Inline-Bilder direkt über die REST-API geladen werden können.
+     * Liefert den vollständigen HTML-Body der E-Mail für die Anzeige. Eingebettete Bilder
+     * ({@code <img src="cid:…">}) werden nicht im Text gezeigt, sondern stehen wie jeder andere
+     * Anhang in der Anhangsliste ({@link EingebetteteBilderEntfernen}). Bleibt danach kein HTML
+     * übrig, kommt der Klartext.
      */
     private String buildHtmlBody(Email email) {
-        String html = email.getHtmlBody();
-        if (html != null && !html.isBlank() && email.getAttachments() != null && !email.getAttachments().isEmpty()) {
-            final Long emailId = email.getId();
-            html = InlineAttachmentUtil.rewriteCidSources(
-                    html,
-                    email.getAttachments(),
-                    att -> Boolean.TRUE.equals(att.getInlineAttachment())
-                            || (att.getContentId() != null && !att.getContentId().isBlank()),
-                    EmailAttachment::getContentId,
-                    att -> "/api/emails/" + emailId + "/attachments/" + att.getId());
-        }
+        String html = EingebetteteBilderEntfernen.entferne(email.getHtmlBody());
         // Fallback auf Plain-Text wenn kein HTML vorhanden
         if (html == null || html.isBlank()) {
             String plain = email.getBody();

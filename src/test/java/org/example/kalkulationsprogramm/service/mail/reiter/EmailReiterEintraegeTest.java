@@ -102,6 +102,19 @@ class EmailReiterEintraegeTest {
     }
 
     @Test
+    @DisplayName("Vorschau ohne eingebettete Bilder (cid:); nur Bilder im HTML → Klartext")
+    void vorschauOhneEingebetteteBilder() {
+        angebot.setHtmlBody("<p>Angebot</p><img src=\"cid:foto1@web.de\"><img src=\"https://example.com/a.png\">");
+        antwort.setHtmlBody("<img src=\"CID:logo\">");
+
+        List<EmailReiterEintragDto> liste = eintraege.baue(ZEILEN, PROJEKT, null);
+
+        assertThat(liste.get(0).bodyHtml()).doesNotContain("cid:").contains("<p>Angebot</p>")
+                .contains("https://example.com/a.png");
+        assertThat(liste.get(1).bodyHtml()).isEqualTo("Danke, passt so.");
+    }
+
+    @Test
     @DisplayName("Eine Abfrage je Art für die ganze Seite (kein N+1), Postfach-Grenze geht an die Kennzahlen")
     void keinNPlusEins() {
         eintraege.baue(ZEILEN, PROJEKT, null);
