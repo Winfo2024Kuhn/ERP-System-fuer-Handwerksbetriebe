@@ -53,7 +53,7 @@ export const KUNDENART_FILTER_OPTIONEN = [
  */
 export const KUNDEN_ANREDE_AUSWAHL: ReadonlyArray<{ value: string; label: string }> = [
     ...ANREDE_AUSWAHL,
-    { value: 'FIRMA', label: 'Firma (Sehr geehrte Damen und Herren)' },
+    { value: 'FIRMA', label: 'Firma' },
 ];
 
 /**

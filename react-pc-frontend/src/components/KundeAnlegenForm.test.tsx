@@ -122,7 +122,7 @@ describe('KundeAnlegenForm – Kundenart', () => {
         await user.click(screen.getByRole('radio', { name: /Öffentlicher Auftraggeber/ }));
         await user.type(screen.getByLabelText('Name der Behörde / Einrichtung *'), 'Stadt Musterstadt');
         await user.type(screen.getByLabelText('Leitweg-ID'), '04011000-1234512345-06');
-        expect(screen.getByText('Firma (Sehr geehrte Damen und Herren)')).toBeInTheDocument();
+        expect(screen.getByText('Firma', { selector: 'span.truncate' })).toBeInTheDocument();
 
         await user.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
 

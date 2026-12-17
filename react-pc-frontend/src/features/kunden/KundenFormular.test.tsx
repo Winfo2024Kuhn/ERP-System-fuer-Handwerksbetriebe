@@ -200,7 +200,7 @@ describe('KundenFormular – Kundenart, USt-IdNr. und Leitweg-ID', () => {
         );
         expect(screen.getByRole('radio', { name: /Privatkunde/ })).toHaveAttribute('aria-checked', 'true');
         await user.click(screen.getByRole('radio', { name: /Firma/ }));
-        expect(screen.getByText('Firma (Sehr geehrte Damen und Herren)')).toBeInTheDocument();
+        expect(screen.getByText('Firma', { selector: 'span.truncate' })).toBeInTheDocument();
     });
 });
 
