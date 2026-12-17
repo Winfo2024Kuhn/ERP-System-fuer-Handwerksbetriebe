@@ -79,7 +79,7 @@ function zeigeWeiterleitung(props: Partial<Parameters<typeof EmailComposeForm>[0
 }
 
 describe('EmailComposeForm – Anhänge beim Weiterleiten', () => {
-    it('zeigt die Anhänge der Original-Mail ohne eingebettete Bilder und schickt alle mit', async () => {
+    it('zeigt alle Anhänge der Original-Mail, auch inline, und schickt alle mit', async () => {
         stubFetch();
         zeigeWeiterleitung();
 
@@ -89,11 +89,11 @@ describe('EmailComposeForm – Anhänge beim Weiterleiten', () => {
         expect(within(liste).getByText('240 KB')).toBeInTheDocument();
         expect(within(liste).getByText('Aufmass.jpg')).toBeInTheDocument();
         expect(within(liste).getByText('1.5 MB')).toBeInTheDocument();
-        expect(within(liste).queryByText('logo.png')).not.toBeInTheDocument();
+        expect(within(liste).getByText('logo.png')).toBeInTheDocument();
 
         await sende();
         await waitFor(() => expect(gesendet[0]?.url).toBe('/api/emails/send'));
-        expect(gesendet[0].dto).toMatchObject({ weitergeleitetVonEmailId: 5, weiterleitungsAnhangIds: [11, 12] });
+        expect(gesendet[0].dto).toMatchObject({ weitergeleitetVonEmailId: 5, weiterleitungsAnhangIds: [11, 12, 13] });
     });
 
     it('entfernt per X einen Anhang aus dem Versand und hängt ihn auf Wunsch wieder an', async () => {
@@ -112,13 +112,13 @@ describe('EmailComposeForm – Anhänge beim Weiterleiten', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Angebot-Mustermann.pdf entfernen' }));
         await sende();
         await waitFor(() => expect(gesendet[0]?.url).toBe('/api/emails/send'));
-        expect(gesendet[0].dto).toMatchObject({ weiterleitungsAnhangIds: [12] });
+        expect(gesendet[0].dto).toMatchObject({ weiterleitungsAnhangIds: [12, 13] });
     });
 
     it('rechnet die weitergeleiteten Anhänge in die Größenanzeige ein', async () => {
         stubFetch();
         zeigeWeiterleitung();
-        // 240 KB + 1,5 MB = 1,7 MB
+        // 240 KB + 1,5 MB + 8 KB = 1,7 MB
         expect(screen.getByText(/^1\.7 MB von/)).toBeInTheDocument();
     });
 
@@ -133,14 +133,14 @@ describe('EmailComposeForm – Anhänge beim Weiterleiten', () => {
         expect(erklaerung).toHaveTextContent('die Original-Mail bleibt unverändert');
     });
 
-    it('zeigt keine Liste, wenn die Original-Mail nur eingebettete Bilder hat', async () => {
+    it('nimmt auch eine Mail mit nur Inline-Anhängen vollständig mit', async () => {
         stubFetch();
         zeigeWeiterleitung({ weiterleitungsAnhaenge: [ANHAENGE[2]] });
-        expect(screen.queryByTestId('weiterleitung-anhaenge')).not.toBeInTheDocument();
+        expect(within(screen.getByTestId('weiterleitung-anhaenge')).getByText('logo.png')).toBeInTheDocument();
 
         await sende();
         await waitFor(() => expect(gesendet[0]?.url).toBe('/api/emails/send'));
-        expect(gesendet[0].dto).toMatchObject({ weiterleitungsAnhangIds: [] });
+        expect(gesendet[0].dto).toMatchObject({ weiterleitungsAnhangIds: [13] });
     });
 
     it('zeigt die Meldung des Servers, wenn ein Anhang nicht mehr da ist', async () => {
@@ -162,11 +162,11 @@ describe('EmailComposeForm – Anhänge beim Weiterleiten', () => {
 
         expect(await screen.findByText('Angebot-Mustermann.pdf')).toBeInTheDocument();
         expect(screen.getByText('Aufmass.jpg')).toBeInTheDocument();
-        expect(screen.queryByText('logo.png')).not.toBeInTheDocument();
+        expect(screen.getByText('logo.png')).toBeInTheDocument();
 
         await sende();
         await waitFor(() => expect(gesendet[0]?.url).toBe('/api/emails/send'));
-        expect(gesendet[0].dto).toMatchObject({ weitergeleitetVonEmailId: 5, draftId: 55, weiterleitungsAnhangIds: [11, 12] });
+        expect(gesendet[0].dto).toMatchObject({ weitergeleitetVonEmailId: 5, draftId: 55, weiterleitungsAnhangIds: [11, 12, 13] });
     });
 
     it('meldet, wenn die Anhänge der Original-Mail nicht geladen werden können', async () => {

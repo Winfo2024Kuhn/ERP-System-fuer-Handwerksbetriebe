@@ -492,7 +492,7 @@ class DatenbankKompatibilitaetEmailReiterTest {
     }
 
     @Test
-    @DisplayName("Anhänge: nur nicht eingebettete an Bezugs-Mails des Verlaufs")
+    @DisplayName("Anhänge: auch eingebettete (inline) zählen, nur an Bezugs-Mails des Verlaufs")
     void anhaenge() {
         zurueckgerollt(x -> {
             Email wurzel = mail("Fremd mit Anhang", tag(1, 1), null, e -> e.addAttachment(anhang("plan.pdf", false)));
@@ -508,7 +508,8 @@ class DatenbankKompatibilitaetEmailReiterTest {
             List<EmailVerlaufAnhang> anhaenge = reiterRepository.anhaenge(projektAbfrage(),
                     List.of(wurzel.getId(), ohne.getId()));
 
-            assertThat(anhaenge).containsExactly(new EmailVerlaufAnhang(wurzel.getId(), rechnung.getId()));
+            assertThat(anhaenge).containsExactlyInAnyOrder(new EmailVerlaufAnhang(wurzel.getId(), logo.getId()),
+                    new EmailVerlaufAnhang(wurzel.getId(), rechnung.getId()));
         });
     }
 

@@ -101,7 +101,8 @@ test('Weiterleiten: Anhänge der Original-Mail gehen mit, einzelne lassen sich a
     const liste = page.getByTestId('weiterleitung-anhaenge');
     await expect(liste.getByText('Aufmass-Balkon.pdf')).toBeVisible();
     await expect(liste.getByText('Foto-Bestand.jpg')).toBeVisible();
-    await expect(liste.getByText('signatur-logo.png')).toHaveCount(0);
+    // Auch Inline-Anhänge gehen mit: Sie stehen nicht mehr im Text der Mail.
+    await expect(liste.getByText('signatur-logo.png')).toBeVisible();
 
     await liste.getByRole('button', { name: /Anhänge der Original-Mail/ }).click();
     await expect(page.getByRole('dialog', { name: 'Anhänge der Original-Mail' })).toContainText('direkt aus der ursprünglichen E-Mail angehängt');
@@ -116,7 +117,7 @@ test('Weiterleiten: Anhänge der Original-Mail gehen mit, einzelne lassen sich a
     await sendenBestaetigen(page);
 
     await expect.poll(() => stub.gesendet.length).toBe(1);
-    expect(stub.gesendet[0].dto).toMatchObject({ weitergeleitetVonEmailId: 701, weiterleitungsAnhangIds: [31] });
+    expect(stub.gesendet[0].dto).toMatchObject({ weitergeleitetVonEmailId: 701, weiterleitungsAnhangIds: [31, 33] });
 });
 
 test('Liste: jede Mail trägt ein dezentes Postfach-Schild mit voller Adresse im Tooltip', async ({ page }, info) => {

@@ -353,11 +353,3 @@ export function listenZeitpunkt(iso?: string): ListenZeitpunkt {
         uhrzeit: zeitpunkt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }),
     };
 }
-
-/**
- * Anhänge der Original-Mail, die beim Weiterleiten mitgehen können. Eingebettete Bilder
- * (z. B. das Logo in der Signatur) stehen im Text der Mail und werden nicht angeboten.
- */
-export function weiterleitbareAnhaenge(anhaenge: EmailAttachment[] | null | undefined): EmailAttachment[] {
-    return (anhaenge ?? []).filter(anhang => anhang.inline !== true);
-}

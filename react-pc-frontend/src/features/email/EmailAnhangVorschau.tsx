@@ -3,8 +3,9 @@ import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { ImageViewer } from '../../components/ui/image-viewer';
 import { PdfCanvasViewer } from '../../components/ui/PdfCanvasViewer';
-import { isImageAttachment, type EmailItem } from './emailCenterModel';
-import { anhangName, sichtbareAnhaenge } from './emailAnhaenge';
+import { isImageAttachment, type EmailAttachment, type EmailItem } from './emailCenterModel';
+
+const anhangName = (anhang: EmailAttachment) => anhang.originalFilename || anhang.filename || anhang.storedFilename || '';
 
 export interface AnhangVorschau { url: string; type: 'image' | 'pdf'; name: string }
 
@@ -13,7 +14,8 @@ export function EmailAnhangVorschau({ email, vorschau, onSchliessen }: {
     email: EmailItem | null; vorschau: AnhangVorschau | null; onSchliessen: () => void;
 }) {
     if (vorschau?.type === 'image') {
-        const bilder = sichtbareAnhaenge(email).filter(anhang => isImageAttachment(anhangName(anhang)))
+        // Alle Bilder der Mail, auch inline gesendete: Sie stehen als Anhang da, nicht im Text.
+        const bilder = (email?.attachments ?? []).filter(anhang => isImageAttachment(anhangName(anhang)))
             .map(anhang => ({ url: `/api/emails/${email?.id}/attachments/${anhang.id}`, name: anhangName(anhang) || 'Bild' }));
         return <ImageViewer src={vorschau.url} alt={vorschau.name} onClose={onSchliessen} images={bilder}
             startIndex={bilder.findIndex(bild => bild.url === vorschau.url)} />;

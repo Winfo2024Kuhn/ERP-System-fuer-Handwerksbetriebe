@@ -10,11 +10,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.function.Predicate;
 
 /**
- * Werkzeuge zum Ersetzen von cid:-Quellen in HTML durch öffentlich abrufbare URLs der
- * tatsächlichen Inline-Anhänge.
+ * Ersetzt cid:-Quellen in HTML durch abrufbare URLs der eingebetteten Bilder – genutzt für die
+ * Signatur-Vorschau ({@code EmailSignatureService.renderSignatureHtmlForPreview}).
+ *
+ * <p>Nicht für die Anzeige empfangener oder gesendeter Mails: Dort werden eingebettete Bilder
+ * nicht im Text gezeigt, sondern als Anhang ({@link EingebetteteBilderEntfernen}).
  */
 public final class InlineAttachmentUtil {
 
@@ -23,12 +25,11 @@ public final class InlineAttachmentUtil {
 
     /**
      * Durchsucht HTML nach {@code <img>}-Tags mit {@code cid:}-Referenzen und ersetzt sie anhand
-     * der übergebenen Anhänge durch echte Download-Links. Metadaten wie der ursprüngliche
+     * der übergebenen Bilder durch echte Download-Links. Metadaten wie der ursprüngliche
      * Content-ID-Wert werden als Datenattribut hinterlegt.
      */
     public static <T> String rewriteCidSources(String html,
                                                List<T> attachments,
-                                               Predicate<T> inlinePredicate,
                                                Function<T, String> contentIdExtractor,
                                                Function<T, String> urlResolver) {
         if (html == null || html.isBlank()) {
@@ -40,9 +41,6 @@ public final class InlineAttachmentUtil {
         Map<String, T> inlineByCid = new HashMap<>();
         for (T attachment : attachments) {
             if (attachment == null) {
-                continue;
-            }
-            if (!inlinePredicate.test(attachment)) {
                 continue;
             }
             String cid = contentIdExtractor.apply(attachment);

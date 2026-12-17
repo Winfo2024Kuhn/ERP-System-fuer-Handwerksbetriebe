@@ -873,7 +873,8 @@ class UnifiedEmailSichtbarkeitSecurityTest {
                     namen.add(e.getName());
                 }
             }
-            org.assertj.core.api.Assertions.assertThat(namen).containsExactlyInAnyOrder(erster, "zwei.pdf", "drei.pdf");
+            // Eingebettete Bilder (inline) kommen mit ins ZIP, wie jeder andere Anhang.
+            org.assertj.core.api.Assertions.assertThat(namen).containsExactlyInAnyOrder(erster, "zwei.pdf", "drei.pdf", "logo.png");
         }
 
         @Test
@@ -929,8 +930,18 @@ class UnifiedEmailSichtbarkeitSecurityTest {
             mockMvc.perform(get("/api/emails/" + INFO_MAIL))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.attachments", hasSize(3)))
-                    .andExpect(jsonPath("$.htmlBody").value(org.hamcrest.Matchers.containsString("/api/emails/10/attachments/77")))
+                    .andExpect(jsonPath("$.attachments[0].contentId").value("logo"))
+                    .andExpect(jsonPath("$.htmlBody").value("<p>Hallo </p>"))
                     .andExpect(jsonPath("$.antwortPostfach.id").value(1));
+
+            // Auch ohne Anhangszeilen kein kaputtes cid:-Bild im Text.
+            infoMail.setAttachments(new ArrayList<>());
+            infoMail.setHtmlBody("<p>Hallo</p><img src=\" CID:foto\"><img src=\"https://example.com/a.png\">");
+            mockMvc.perform(get("/api/emails/" + INFO_MAIL))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.htmlBody").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("CID:"))))
+                    .andExpect(jsonPath("$.htmlBody").value(org.hamcrest.Matchers.containsString("https://example.com/a.png")));
+            infoMail.setAttachments(new ArrayList<>(List.of(logo, bild, pdf)));
 
             infoMail.setHtmlBody("   ");
             mockMvc.perform(get("/api/emails/" + INFO_MAIL)).andExpect(status().isOk());

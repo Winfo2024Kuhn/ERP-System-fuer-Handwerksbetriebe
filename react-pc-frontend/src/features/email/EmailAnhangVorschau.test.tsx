@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { EmailItem } from './emailCenterModel';
 import { EmailAnhangVorschau } from './EmailAnhangVorschau';
-import { sichtbareAnhaenge } from './emailAnhaenge';
 
 vi.mock('../../components/ui/PdfCanvasViewer', () => ({ PdfCanvasViewer: ({ url }: { url: string }) => <p>PDF {url}</p> }));
 vi.mock('../../components/ui/image-viewer', () => ({
@@ -20,16 +19,10 @@ const mail: EmailItem = {
     ],
 };
 
-describe('sichtbareAnhaenge', () => {
-    it('lässt eingebettete Bilder weg (inline oder per cid im Text)', () => {
-        expect(sichtbareAnhaenge(mail).map(anhang => anhang.id)).toEqual([2, 4]);
-    });
-});
-
 describe('EmailAnhangVorschau', () => {
-    it('zeigt Bilder als Galerie ohne eingebettete, ab dem gewählten', () => {
+    it('zeigt alle Bilder als Galerie, auch inline oder per cid verwiesene, ab dem gewählten', () => {
         render(<EmailAnhangVorschau email={mail} vorschau={{ url: '/api/emails/5/attachments/4', type: 'image', name: 'foto.jpg' }} onSchliessen={vi.fn()} />);
-        expect(screen.getByText('Bilder /api/emails/5/attachments/2,/api/emails/5/attachments/4 ab 1')).toBeInTheDocument();
+        expect(screen.getByText('Bilder /api/emails/5/attachments/1,/api/emails/5/attachments/2,/api/emails/5/attachments/3,/api/emails/5/attachments/4 ab 3')).toBeInTheDocument();
     });
 
     it('zeigt PDFs im Dialog mit „Herunterladen“', () => {

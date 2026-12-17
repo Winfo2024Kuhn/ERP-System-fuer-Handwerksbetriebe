@@ -170,3 +170,23 @@ describe('EmailDetailHeader – Postfach-Schild', () => {
         expect(screen.queryByTestId('postfach-schild')).not.toBeInTheDocument();
     });
 });
+
+describe('EmailDetailHeader – Alle Anhänge herunterladen', () => {
+    it('zählt Inline-Anhänge mit (Handy-Fotos kommen oft als inline)', async () => {
+        const user = userEvent.setup();
+        renderKopf({ ...basis, attachments: [
+            { id: 1, originalFilename: 'Foto-1.jpg', inline: true, contentId: '<foto1@handy>' },
+            { id: 2, originalFilename: 'Foto-2.jpg', inline: true },
+        ] }, 'inbox');
+        await user.click(screen.getByRole('button', { name: 'Weitere E-Mail-Aktionen' }));
+        expect(await screen.findByRole('menuitem', { name: 'Alle Anhänge herunterladen' })).toHaveAttribute('href', '/api/emails/1/attachments/download-all');
+    });
+
+    it('bietet es bei nur einem Anhang nicht an', async () => {
+        const user = userEvent.setup();
+        renderKopf({ ...basis, attachments: [{ id: 1, originalFilename: 'Foto-1.jpg', inline: true }] }, 'inbox');
+        await user.click(screen.getByRole('button', { name: 'Weitere E-Mail-Aktionen' }));
+        await screen.findByRole('menuitem', { name: 'Weiterleiten' });
+        expect(screen.queryByRole('menuitem', { name: 'Alle Anhänge herunterladen' })).toBeNull();
+    });
+});

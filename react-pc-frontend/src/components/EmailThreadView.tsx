@@ -70,10 +70,6 @@ export function EmailThreadView({ thread, loading, onPreview, onReply, canReplyA
     const emails = thread.emails.map(entry => ({
         ...entry,
         attachments: entry.attachments.filter(a => {
-            // Inline-Bilder stecken im Text und werden ohnehin nicht als Chip
-            // gezeigt – sie dürfen einem späteren echten Anhang nicht den Platz
-            // wegnehmen.
-            if (a.inline) return true;
             if (!isWiederholtesSignaturLogo(a)) return true;
             const key = `${a.originalFilename}:${a.sizeBytes ?? ''}`;
             if (seenAttachments.has(key)) return false;
