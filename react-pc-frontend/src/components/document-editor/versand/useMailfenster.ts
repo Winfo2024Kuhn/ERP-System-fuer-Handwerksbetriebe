@@ -4,7 +4,7 @@ import { notifyDokumentChanged } from '../../../lib/dokumentChannel';
 import { useToast } from '../../ui/toast';
 import type { VorDemSendenErgebnis } from '../../../features/email/compose/emailComposeTypen';
 import { betragGeaendert, brauchtBuchungsWarnung } from '../helpers';
-import { pruefeFirmendatenFuerERechnung } from '../eRechnungPruefung';
+import { pruefeVorERechnung } from '../eRechnungPruefung';
 import type { PdfFormat } from '../EmailFormatDialog';
 import { erzeugePdf, legePdfAb, pdfEndpunkt } from './pdfAblage';
 import { ladeMailText } from './mailText';
@@ -49,7 +49,13 @@ export function useMailfenster(k: VersandKontext) {
     /** @returns true, wenn das Mailfenster offen ist. Fehler zeigt ein Toast. */
     const vorbereiten = async ({ format, gueltigkeitTage, mitFreigabe, entwurf }: MailVorbereitung): Promise<boolean> => {
         try {
-            if (format === 'zugferd') await pruefeFirmendatenFuerERechnung();
+            // Fehlende Leitweg-ID nur als Hinweis: Die Mail lässt sich vor dem Senden noch prüfen.
+            if (format === 'zugferd') {
+                await pruefeVorERechnung(k.kontextDaten.kundeId, hinweis => {
+                    toast.warning(hinweis);
+                    return true;
+                });
+            }
             if (!entwurf) k.versandDatum.uebernehmen();
             // Speichern liefert die aktuelle ID (React-State ist async).
             let dokumentId = k.dokument?.id ?? null;

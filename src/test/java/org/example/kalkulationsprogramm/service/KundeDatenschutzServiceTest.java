@@ -78,6 +78,8 @@ class KundeDatenschutzServiceTest {
         kunde.setMobiltelefon("0170 1234567");
         kunde.setAnsprechspartner("Erika Musterfrau");
         kunde.setGeburtstag(LocalDate.of(1980, 12, 17));
+        kunde.setUstIdNr("DE123456789");
+        kunde.setLeitwegId("08111000-33");
         kunde.setKundenEmails(new ArrayList<>(List.of("max@example.com")));
         given(kundeRepository.findById(7L)).willReturn(Optional.of(kunde));
         return kunde;
@@ -462,6 +464,8 @@ class KundeDatenschutzServiceTest {
             service.anonymisiere(7L, "chef");
 
             assertThat(kunde.getName()).isEqualTo("Gelöschter Kunde 1007");
+            assertThat(kunde.getUstIdNr()).isNull();
+            assertThat(kunde.getLeitwegId()).isNull();
             assertThat(kunde.getAnrede()).isNull();
             assertThat(kunde.getStrasse()).isNull();
             assertThat(kunde.getPlz()).isNull();

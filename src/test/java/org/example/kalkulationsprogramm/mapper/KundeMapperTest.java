@@ -152,4 +152,44 @@ class KundeMapperTest {
             assertThat(dto.getKundenEmails()).isEmpty();
         }
     }
+
+    @Nested
+    class Steuerangaben {
+
+        @Test
+        void listeUndAntwortTragenKundenartUstIdNrUndLeitwegId() {
+            Kunde kunde = erstelleKunde();
+            kunde.setKundenart(org.example.kalkulationsprogramm.domain.KundenArt.OEFFENTLICH);
+            kunde.setUstIdNr("DE123456789");
+            kunde.setLeitwegId("08111000-33");
+
+            KundeListItemDto liste = mapper.toListItem(kunde);
+            KundeResponseDto antwort = mapper.toResponseDto(kunde);
+
+            assertThat(liste.getKundenart()).isEqualTo("OEFFENTLICH");
+            assertThat(liste.getUstIdNr()).isEqualTo("DE123456789");
+            assertThat(liste.getLeitwegId()).isEqualTo("08111000-33");
+            assertThat(antwort.getKundenart()).isEqualTo("OEFFENTLICH");
+            assertThat(antwort.getUstIdNr()).isEqualTo("DE123456789");
+            assertThat(antwort.getLeitwegId()).isEqualTo("08111000-33");
+        }
+
+        @Test
+        void neuerKundeIstPrivatOhneAngaben() {
+            KundeListItemDto liste = mapper.toListItem(new Kunde());
+
+            assertThat(liste.getKundenart()).isEqualTo("PRIVAT");
+            assertThat(liste.getUstIdNr()).isNull();
+            assertThat(liste.getLeitwegId()).isNull();
+        }
+
+        @Test
+        void fehlendeArtWirdAlsPrivatAusgeliefert() {
+            Kunde kunde = erstelleKunde();
+            kunde.setKundenart(null);
+
+            assertThat(mapper.toListItem(kunde).getKundenart()).isEqualTo("PRIVAT");
+            assertThat(mapper.toResponseDto(kunde).getKundenart()).isEqualTo("PRIVAT");
+        }
+    }
 }

@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.example.kalkulationsprogramm.domain.Kunde;
+import org.example.kalkulationsprogramm.domain.KundenArt;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.domain.ProjektArt;
 import org.junit.jupiter.api.BeforeEach;
@@ -85,6 +86,37 @@ class KundenSucheTest {
         assertThat(suche("RECHNUNG@example", null, null, null, null, null)).containsExactly("Max Mustermann");
         assertThat(suche("@example.com", null, null, null, null, null))
                 .containsExactly("Erika Musterfrau", "Max Mustermann");
+    }
+
+    @Test
+    @DisplayName("Kundenart und fehlende Angaben (Firma ohne USt-IdNr., Behoerde ohne Leitweg-ID) in der Datenbank")
+    void kundenartUndAngabenFehlen() {
+        em.persist(mitArt(kunde("Muster Bau GmbH", "K-3", "Würzburg"), KundenArt.FIRMA, null, null));
+        em.persist(mitArt(kunde("Muster Handel GmbH", "K-4", "Würzburg"), KundenArt.FIRMA, "DE123456789", null));
+        em.persist(mitArt(kunde("Stadt Musterstadt", "K-5", "Würzburg"), KundenArt.OEFFENTLICH, "DE123456789", null));
+        em.persist(mitArt(kunde("Gemeinde Musterdorf", "K-6", "Würzburg"), KundenArt.OEFFENTLICH, null, "08111000-33"));
+        em.flush();
+        em.clear();
+
+        assertThat(sucheNachArt(KundenArt.FIRMA, false)).containsExactly("Muster Bau GmbH", "Muster Handel GmbH");
+        assertThat(sucheNachArt(KundenArt.PRIVAT, false)).containsExactly("Erika Musterfrau", "Max Mustermann");
+        assertThat(sucheNachArt(null, true)).containsExactly("Muster Bau GmbH", "Stadt Musterstadt");
+        assertThat(sucheNachArt(KundenArt.OEFFENTLICH, true)).containsExactly("Stadt Musterstadt");
+        assertThat(sucheNachArt(KundenArt.PRIVAT, true)).isEmpty();
+        assertThat(sucheNachArt(null, false)).hasSize(6);
+    }
+
+    private List<String> sucheNachArt(KundenArt art, boolean angabenFehlen) {
+        return kunden.findAll(KundenSuche.spezifikation(null, null, null, null, null, null)
+                        .and(KundenSuche.nachArt(art, angabenFehlen)),
+                PageRequest.of(0, 50, KundenSuche.SORTIERUNG)).map(Kunde::getName).getContent();
+    }
+
+    private static Kunde mitArt(Kunde kunde, KundenArt art, String ustIdNr, String leitwegId) {
+        kunde.setKundenart(art);
+        kunde.setUstIdNr(ustIdNr);
+        kunde.setLeitwegId(leitwegId);
+        return kunde;
     }
 
     private static Kunde kunde(String name, String nummer, String ort, String... emails) {

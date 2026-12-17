@@ -1,7 +1,8 @@
 import React from 'react';
-import { CreditCard, Mail, MapPin, Phone, Smartphone, User } from 'lucide-react';
+import { CreditCard, FileCheck, Landmark, Mail, MapPin, Phone, Smartphone, User } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import GoogleMapsEmbed from '../../components/GoogleMapsEmbed';
+import { alsKundenArt } from '../../lib/kundenSteuerAngaben';
 import type { KundeDetail } from '../../types';
 import { WeitereRufnummern } from '../telefon/WeitereRufnummern';
 import { geburtstagAnzeige } from './kundenGeburtstag';
@@ -21,6 +22,11 @@ const KontaktZeile: React.FC<{ symbol: LucideIcon; beschriftung: string; childre
 
 const WERT = 'font-medium text-slate-900 break-words';
 
+/** Wert oder ruhiger Hinweis, dass er fehlt. */
+const WertOderLeer: React.FC<{ wert?: string | null }> = ({ wert }) => (
+    wert ? <p className={`${WERT} tabular-nums`}>{wert}</p> : <p className="text-sm text-rose-700">Nicht eingetragen</p>
+);
+
 interface KundenKontaktSpalteProps {
     kunde: KundeDetail;
     /** Gesperrte Kunden zeigen keine gemerkten Rufnummern. */
@@ -31,6 +37,7 @@ interface KundenKontaktSpalteProps {
 /** Rechte Spalte der Kundenakte: Kontaktdaten und Standort. */
 export const KundenKontaktSpalte: React.FC<KundenKontaktSpalteProps> = ({ kunde, gesperrt, darfTelefon }) => {
     const geburtstag = geburtstagAnzeige(kunde.geburtstag);
+    const art = alsKundenArt(kunde.kundenart);
     return (
         <>
             <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2">
@@ -69,6 +76,17 @@ export const KundenKontaktSpalte: React.FC<KundenKontaktSpalteProps> = ({ kunde,
                         )}
                     </div>
                 </KontaktZeile>
+                {art === 'OEFFENTLICH' && (
+                    <KontaktZeile symbol={Landmark} beschriftung="Leitweg-ID">
+                        <WertOderLeer wert={kunde.leitwegId} />
+                    </KontaktZeile>
+                )}
+                {/* Bei Behörden ist die USt-IdNr. Nebensache: nur zeigen, wenn eingetragen. */}
+                {(art === 'FIRMA' || (art === 'OEFFENTLICH' && kunde.ustIdNr)) && (
+                    <KontaktZeile symbol={FileCheck} beschriftung="USt-IdNr.">
+                        <WertOderLeer wert={kunde.ustIdNr} />
+                    </KontaktZeile>
+                )}
                 <KontaktZeile symbol={CreditCard} beschriftung="Zahlungsziel">
                     <p className={WERT}>{kunde.zahlungsziel ?? 8} Tage</p>
                 </KontaktZeile>

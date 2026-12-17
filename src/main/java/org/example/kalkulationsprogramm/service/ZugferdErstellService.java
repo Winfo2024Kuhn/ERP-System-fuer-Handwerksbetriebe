@@ -8,7 +8,10 @@ import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdBelegverweis;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
 import org.example.kalkulationsprogramm.exception.FirmenstammdatenUnvollstaendigException;
 import org.example.kalkulationsprogramm.util.EinheitenCode;
+import org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeufer;
+import org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeuferErmittlung;
 import org.example.kalkulationsprogramm.util.RabattRechner;
+import org.example.kalkulationsprogramm.util.kunde.KundenSteuerAngaben;
 import org.mustangproject.Allowance;
 import org.mustangproject.BankDetails;
 import org.mustangproject.Charge;
@@ -34,7 +37,6 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -42,9 +44,6 @@ public class ZugferdErstellService {
 
     /** Firmeninformation kennt kein Länderfeld – der Betrieb sitzt in Deutschland. */
     private static final String LAENDERCODE_DEUTSCHLAND = "DE";
-
-    /** Ländercode (2 Buchstaben) gefolgt von der Nummer, ohne Leerzeichen. */
-    private static final Pattern USTID_FORMAT = Pattern.compile("^[A-Z]{2}[A-Z0-9]{2,12}$");
 
     /** Regelsteuersatz in Prozent, wenn die Daten keinen Satz mitbringen. */
     private static final BigDecimal STANDARD_MWST_SATZ = new BigDecimal("19");
@@ -55,6 +54,7 @@ public class ZugferdErstellService {
     private static final Set<String> GUTSCHRIFTARTEN = Set.of("gutschrift", "stornorechnung", "storno");
 
     private final FirmeninformationService firmeninformationService;
+    private final ZugferdKaeuferErmittlung kaeuferErmittlung;
 
     private static Date toDate(LocalDate ld) {
         return ld == null ? null : Date.from(ld.atStartOfDay(ZoneId.systemDefault()).toInstant());
@@ -63,6 +63,8 @@ public class ZugferdErstellService {
     public Path erzeuge(String originalPdfPath, ZugferdDaten daten) {
         // Vor dem Erzeugen prüfen: lieber sprechend abbrechen als eine ungültige E-Rechnung ausstellen.
         TradeParty seller = baueVerkaeufer(firmeninformationService.getFirmeninformation());
+        // USt-IdNr. und Leitweg-ID des Käufers aus dem gespeicherten Kunden des Dokuments
+        ZugferdKaeufer kaeufer = kaeuferErmittlung.fuerDokumentnummer(daten.getRechnungsnummer());
         try {
             Path ziel = Files.createTempFile("zugferd-", ".pdf.html");
 
@@ -71,7 +73,7 @@ public class ZugferdErstellService {
                     .setCreator("Kalkulationsprogramm")
                     .setProducer("Kalkulationsprogramm")
                     .load(originalPdfPath)) {
-                exporter.setTransaction(baueRechnung(daten, seller));
+                exporter.setTransaction(baueRechnung(daten, seller, kaeufer));
                 exporter.export(ziel.toString());
             }
 
@@ -83,9 +85,11 @@ public class ZugferdErstellService {
 
     /**
      * Baut die E-Rechnung nach EN 16931: Kopf, Käufer, eine Zeile je Position mit eigenem
-     * Steuersatz, Abzüge auf Belegebene. Die Summen rechnet Mustang aus den Zeilen.
+     * Steuersatz, Abzüge auf Belegebene. Die Summen rechnet Mustang aus den Zeilen. Vom Käufer
+     * kommen Leitweg-ID als Käuferreferenz (BT-10, ohne sie lehnen Behördenportale ab) und USt-IdNr.
+     * (BT-48) aus dem gespeicherten Kunden ({@link ZugferdKaeufer}); fehlen sie, fehlen die Elemente.
      */
-    Invoice baueRechnung(ZugferdDaten daten, TradeParty seller) {
+    Invoice baueRechnung(ZugferdDaten daten, TradeParty seller, ZugferdKaeufer kaeufer) {
         Invoice invoice = new Invoice();
         invoice.setNumber(daten.getRechnungsnummer());
         if (daten.getGeschaeftsdokumentart() != null
@@ -112,7 +116,10 @@ public class ZugferdErstellService {
         }
 
         invoice.setSender(seller);
-        invoice.setRecipient(baueKaeufer(daten));
+        invoice.setRecipient(baueKaeufer(daten, kaeufer));
+        if (kaeufer.leitwegId() != null) {
+            invoice.setReferenceNumber(kaeufer.leitwegId());
+        }
 
         BigDecimal rechnungsSatz = alsProzent(daten.getMwstSatz());
         List<ZugferdArtikelPosition> positionen = daten.getArtikelPositionen();
@@ -208,7 +215,7 @@ public class ZugferdErstellService {
      * sitzt der Kunde in Deutschland. Leere Felder bleiben weg: leere XML-Elemente lehnen
      * strenge Empfänger ab.
      */
-    private static TradeParty baueKaeufer(ZugferdDaten daten) {
+    private static TradeParty baueKaeufer(ZugferdDaten daten, ZugferdKaeufer kaeufer) {
         TradeParty buyer = new TradeParty();
         buyer.setName(istLeer(daten.getKundenName()) ? "Kunde" : daten.getKundenName().trim());
         if (!istLeer(daten.getKundennummer())) {
@@ -231,6 +238,9 @@ public class ZugferdErstellService {
                 : daten.getKundenLand().trim().toUpperCase(Locale.ROOT));
         if (!istLeer(daten.getEmail())) {
             buyer.setEmail(daten.getEmail().trim());
+        }
+        if (kaeufer.ustIdNr() != null) {
+            buyer.setVATID(kaeufer.ustIdNr());
         }
         return buyer;
     }
@@ -257,11 +267,11 @@ public class ZugferdErstellService {
         if (istLeer(firma.getStrasse())) fehlend.add("Straße");
         if (istLeer(firma.getPlz())) fehlend.add("Postleitzahl");
         if (istLeer(firma.getOrt())) fehlend.add("Ort");
-        String ustIdNr = istLeer(firma.getUstIdNr()) ? null : firma.getUstIdNr().replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+        String ustIdNr = KundenSteuerAngaben.normalisiereUstIdNr(firma.getUstIdNr());
         if (ustIdNr == null && istLeer(firma.getSteuernummer())) {
             fehlend.add("Umsatzsteuer-ID oder Steuernummer");
-        } else if (ustIdNr != null && !USTID_FORMAT.matcher(ustIdNr).matches()) {
-            // BR-CO-9: USt-IdNr. beginnt mit dem Ländercode
+        } else if (ustIdNr != null && !KundenSteuerAngaben.istGueltigeUstIdNr(ustIdNr)) {
+            // BR-CO-9: USt-IdNr. beginnt mit dem Ländercode; dieselbe Prüfung wie beim Kunden
             fehlend.add("Umsatzsteuer-ID im Format DE123456789");
         }
         if (!fehlend.isEmpty()) {

@@ -226,6 +226,9 @@ public class KundeDatenschutzService {
         kunde.setMobiltelefon(null);
         kunde.setAnsprechspartner(null);
         kunde.setGeburtstag(null);
+        // Bei Einzelunternehmern personenbezogen; die Kundenart bleibt (keine Person dahinter).
+        kunde.setUstIdNr(null);
+        kunde.setLeitwegId(null);
         kunde.getKundenEmails().clear();
         // Baustellen-Anschrift leeren; die Bezeichnung (Bauvorhaben) bleibt, damit Projekte unterscheidbar sind.
         for (Projekt p : unterlagen.projekte()) {

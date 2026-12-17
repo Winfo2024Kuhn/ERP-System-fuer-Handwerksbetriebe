@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.repository;
 import java.util.Locale;
 
 import org.example.kalkulationsprogramm.domain.Kunde;
+import org.example.kalkulationsprogramm.domain.KundenArt;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.util.StringUtils;
@@ -15,7 +16,7 @@ import jakarta.persistence.criteria.Subquery;
 
 /**
  * Suche der Kundenliste ({@code GET /api/kunden}): Freitext, einzelne Felder, E-Mail und
- * Typ (Kunde mit Projekt / Anfrager ohne Projekt).
+ * Typ (Kunde mit Projekt / Anfrager ohne Projekt), dazu Kundenart und fehlende Steuerangaben ({@link #nachArt}).
  *
  * <p>Bewusst ohne {@code DISTINCT}: Die Liste sortiert ohne Groß-/Kleinschreibung
  * ({@code ORDER BY lower(name)}), und PostgreSQL verlangt bei {@code SELECT DISTINCT}, dass
@@ -76,6 +77,24 @@ public final class KundenSuche {
             spec = spec.and((root, cq, cb) -> cb.isNotEmpty(root.get("projekts")));
         } else if ("ANFRAGER".equalsIgnoreCase(typ)) {
             spec = spec.and((root, cq, cb) -> cb.isEmpty(root.get("projekts")));
+        }
+        return spec;
+    }
+
+    /**
+     * Filter nach Kundenart und fehlenden Steuerangaben (V470), in der Datenbank.
+     *
+     * @param art           nur Kunden dieser Art, {@code null} = alle
+     * @param angabenFehlen nur Firmen ohne USt-IdNr. und öffentliche Auftraggeber ohne Leitweg-ID
+     */
+    public static Specification<Kunde> nachArt(KundenArt art, boolean angabenFehlen) {
+        Specification<Kunde> spec = art == null
+                ? Specification.unrestricted()
+                : (root, cq, cb) -> cb.equal(root.get("kundenart"), art);
+        if (angabenFehlen) {
+            spec = spec.and((root, cq, cb) -> cb.or(
+                    cb.and(cb.equal(root.get("kundenart"), KundenArt.FIRMA), cb.isNull(root.get("ustIdNr"))),
+                    cb.and(cb.equal(root.get("kundenart"), KundenArt.OEFFENTLICH), cb.isNull(root.get("leitwegId")))));
         }
         return spec;
     }

@@ -238,7 +238,9 @@ class ZugferdExtractorServiceTest {
             var firmaService = org.mockito.Mockito.mock(FirmeninformationService.class);
             org.mockito.Mockito.when(firmaService.getFirmeninformation()).thenReturn(firma);
 
-            return new ZugferdErstellService(firmaService).erzeuge(erzeugeBasisPdf().toString(), daten);
+            return new ZugferdErstellService(firmaService,
+                    new org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeuferErmittlung(
+                            org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class))).erzeuge(erzeugeBasisPdf().toString(), daten);
         }
 
         /**
@@ -335,7 +337,9 @@ class ZugferdExtractorServiceTest {
             firma.setUstIdNr("DE123456789");
             var firmaService = org.mockito.Mockito.mock(FirmeninformationService.class);
             org.mockito.Mockito.when(firmaService.getFirmeninformation()).thenReturn(firma);
-            return new ZugferdErstellService(firmaService).erzeuge(
+            return new ZugferdErstellService(firmaService,
+                    new org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeuferErmittlung(
+                            org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class))).erzeuge(
                     erzeugeBasisPdf().toString(), daten);
         }
 

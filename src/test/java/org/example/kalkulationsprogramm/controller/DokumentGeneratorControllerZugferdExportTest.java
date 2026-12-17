@@ -69,7 +69,9 @@ class DokumentGeneratorControllerZugferdExportTest {
     @BeforeEach
     void setUp() {
         controller = new DokumentGeneratorController(new RechnungPdfService(),
-                new ZugferdErstellService(firmeninformationService), new ZugferdRechnungMapper());
+                new ZugferdErstellService(firmeninformationService,
+                new org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeuferErmittlung(
+                        org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class))), new ZugferdRechnungMapper());
         mvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new RestExceptionHandler(null))
                 .build();

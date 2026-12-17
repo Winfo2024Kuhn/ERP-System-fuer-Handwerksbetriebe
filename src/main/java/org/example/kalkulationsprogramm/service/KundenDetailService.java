@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.dto.Kunde.*;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentResponseDto;
+import org.example.kalkulationsprogramm.mapper.KundeMapper;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.EmailReiterRepository;
 import org.example.kalkulationsprogramm.repository.KundeNotizRepository;
@@ -57,6 +58,9 @@ public class KundenDetailService {
         dto.setName(kunde.getName());
         dto.setAnrede(kunde.getAnrede() != null ? kunde.getAnrede().name() : null);
         dto.setAnsprechspartner(kunde.getAnsprechspartner());
+        dto.setKundenart(KundeMapper.kundenart(kunde));
+        dto.setUstIdNr(kunde.getUstIdNr());
+        dto.setLeitwegId(kunde.getLeitwegId());
         dto.setGeburtstag(kunde.getGeburtstag());
         dto.setStrasse(kunde.getStrasse());
         dto.setPlz(kunde.getPlz());

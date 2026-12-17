@@ -1,8 +1,12 @@
 import type { KostenstellenSplit } from './components/kasse/KostenstellenSplitsEditor';
+import type { KundenArt } from './lib/kundenSteuerAngaben';
 
 export interface Kunde {
   id: string | number;
   name: string;
+  kundenart?: KundenArt;
+  ustIdNr?: string | null;
+  leitwegId?: string | null;
   ansprechpartner?: string;
   kundennummer?: string;
   anrede?: string;
@@ -53,6 +57,12 @@ export interface KundeDetail {
   id: number;
   kundennummer: string;
   name: string;
+  /** Privatkunde, Firma oder öffentlicher Auftraggeber; der Server liefert nie null. */
+  kundenart?: KundenArt;
+  /** USt-IdNr. des Kunden (normalisiert, z. B. „DE123456789“), freiwillig, nicht bei Privatkunden. */
+  ustIdNr?: string | null;
+  /** Leitweg-ID (Käuferreferenz der E-Rechnung), nur bei öffentlichen Auftraggebern. */
+  leitwegId?: string | null;
   anrede?: string;
   ansprechspartner?: string;
   /** Geburtstag des Ansprechpartners (`YYYY-MM-DD`), freiwillig; der Kalender zeigt ihn ohne Alter. */

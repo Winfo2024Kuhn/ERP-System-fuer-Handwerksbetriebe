@@ -54,6 +54,7 @@ public class AnfrageFunnelController {
         FELD_LABELS.put("telefon", "Telefon");
         FELD_LABELS.put("projektAnschrift", "Projektadresse");
         FELD_LABELS.put("rechnungsAnschrift", "Rechnungsadresse");
+        FELD_LABELS.put("firmenname", "Firmenname");
     }
 
     private final AnfrageFunnelService anfrageFunnelService;
@@ -107,6 +108,9 @@ public class AnfrageFunnelController {
     static String meldungFuerFelder(List<String> felder) {
         if (felder.contains("datenschutzAkzeptiert")) {
             return "Bitte bestätigen Sie die Datenschutzerklärung.";
+        }
+        if (felder.contains("firmennameAngegeben")) {
+            return "Bitte geben Sie den Firmennamen an.";
         }
         // Reihenfolge wie im Formular, nicht alphabetisch
         Set<String> betroffen = felder.stream()

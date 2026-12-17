@@ -8,6 +8,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -35,6 +36,9 @@ import org.springframework.test.web.servlet.MockMvc;
 /**
  * Kunden löschen, aus Datenschutzgründen sperren bzw. anonymisieren dürfen nur Admins (Issue #264). Die Pfade
  * liegen in der gemeinsamen Kette mit der Handy-App ({@code /api/kunden/**}).
+ *
+ * <p>Dazu die Grundsicherung der Kundenliste und des Kundeneditors (inkl. Kundenart, USt-IdNr. und
+ * Leitweg-ID): ohne Anmeldung 401, Speichern ohne CSRF-Token 403.
  */
 @WebMvcTest(controllers = KundeController.class)
 @Import({ SecurityConfig.class, KundeDatenschutzSecurityTest.EchteFilterBeans.class })
@@ -47,6 +51,9 @@ class KundeDatenschutzSecurityTest {
             return new CloudflareAccessJwtFilter();
         }
     }
+
+    private static final String KUNDE_FIRMA =
+            "{\"name\":\"Mustermann GmbH\",\"kundenart\":\"FIRMA\",\"ustIdNr\":\"DE123456789\"}";
 
     @Autowired private MockMvc mockMvc;
     @MockitoBean private FrontendUserDetailsService frontendUserDetailsService;
@@ -120,6 +127,29 @@ class KundeDatenschutzSecurityTest {
         mockMvc.perform(post("/api/kunden/7/datenschutz-sperre").with(csrf())).andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/kunden/7/anonymisieren").with(csrf())).andExpect(status().isUnauthorized());
         verifyNoInteractions(datenschutzService);
+    }
+
+    @Test
+    @DisplayName("Kundenliste, Anlegen und Bearbeiten ohne Anmeldung: 401")
+    void kundenAnonym() throws Exception {
+        mockMvc.perform(get("/api/kunden").param("kundenart", "FIRMA")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/kunden/7")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/kunden").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(KUNDE_FIRMA)).andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/kunden/7").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(KUNDE_FIRMA)).andExpect(status().isUnauthorized());
+        verifyNoInteractions(kundeRepository);
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("Kunden anlegen und bearbeiten ohne CSRF-Token: 403")
+    void kundenSpeichernOhneCsrf() throws Exception {
+        mockMvc.perform(post("/api/kunden")
+                .contentType(MediaType.APPLICATION_JSON).content(KUNDE_FIRMA)).andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/kunden/7")
+                .contentType(MediaType.APPLICATION_JSON).content(KUNDE_FIRMA)).andExpect(status().isForbidden());
+        verifyNoInteractions(kundeRepository);
     }
 
     @Test

@@ -29,6 +29,20 @@ public class KundeCreateRequestDto {
     @Size(max = 255, message = "Ansprechpartner ist zu lang.")
     private String ansprechspartner;
 
+    /**
+     * PRIVAT, FIRMA oder OEFFENTLICH. Fehlt sie: beim Anlegen PRIVAT, beim Ändern unverändert.
+     * Prüfung und Regeln je Art: {@code util/kunde/KundenSteuerAngaben} (unbekannt, auch überlang → 400).
+     */
+    private String kundenart;
+
+    /** USt-IdNr.; bei Privatkunden verworfen. */
+    @Size(max = 50, message = "Die USt-IdNr. stimmt nicht. Sie beginnt mit dem Länderkürzel, z. B. DE123456789.")
+    private String ustIdNr;
+
+    /** Leitweg-ID; nur bei öffentlichen Auftraggebern gespeichert. */
+    @Size(max = 100, message = "Die Leitweg-ID stimmt nicht. Sie steht im Auftrag der Behörde, z. B. 04011000-1234512345-06.")
+    private String leitwegId;
+
     /** Geburtstag (bei Firmen der des Ansprechpartners); erscheint im Kalender ohne Jahr und Alter. */
     @PastOrPresent(message = "Der Geburtstag darf nicht in der Zukunft liegen.")
     private LocalDate geburtstag;

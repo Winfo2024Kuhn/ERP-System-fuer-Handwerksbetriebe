@@ -1,15 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
 import { Select } from './ui/select-custom';
 import { AddressAutocomplete } from './AddressAutocomplete';
 import { PhoneInput } from './PhoneInput';
-import { ohneReineVorwahl } from '../lib/phoneUtils';
-import { KundeDuplikatHinweis, type KundeDuplikatTreffer } from './KundeDuplikatHinweis';
+import { KundeDuplikatHinweis } from './KundeDuplikatHinweis';
 import { KundeDuplikatBestaetigungModal } from './KundeDuplikatBestaetigungModal';
 import type { Kunde } from '../types';
-import { pruefeZahlungszielTage } from '../lib/zahlungsziel';
-import { ANREDE_AUSWAHL } from '../lib/briefanrede';
+import { cn } from '../lib/utils';
+import { KUNDEN_ANREDE_AUSWAHL, KUNDENART_TEXTE } from '../features/kunden/kundenArt';
+import { KundenArtAuswahl } from '../features/kunden/KundenArtAuswahl';
+import { KundenSteuerFelder } from '../features/kunden/KundenSteuerFelder';
+import { useKundeAnlegen } from '../features/kunden/useKundeAnlegen';
 
 interface KundeAnlegenFormProps {
     onSuccess: (kunde: Kunde) => void;
@@ -20,151 +24,27 @@ interface KundeAnlegenFormProps {
 
 /**
  * Geteiltes Formular zum Anlegen eines neuen Kunden – verwendet von
- * Kundeneditor, ProjektErstellenModal und AnfrageEditor.
- *
- * <p>Beinhaltet den Live-Duplikat-Hinweis (debounced) und behandelt einen
- * 409-Response von POST /api/kunden, indem der Bestätigungs-Modal geöffnet
- * wird. Bestätigt der User die Neuanlage, wird der POST mit Header
- * {@code X-Duplikat-Bestaetigt: true} wiederholt.
+ * ProjektErstellenModal und AnfrageEditor. Kundenart-Kacheln und Steuerfelder
+ * teilt es mit dem Kundenformular der Kundenseite; Zustand und Speichern
+ * (inkl. Duplikat-Rückfrage bei 409) liegen in `useKundeAnlegen`.
  */
 export const KundeAnlegenForm: React.FC<KundeAnlegenFormProps> = ({
     onSuccess, onBack, headerVariant = 'voll',
 }) => {
-    const [saving, setSaving] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [kundennummerError, setKundennummerError] = useState<string | null>(null);
-    const [autoKundennummer, setAutoKundennummer] = useState(true);
-    const [duplikatModal, setDuplikatModal] = useState<{ duplikate: KundeDuplikatTreffer[] } | null>(null);
-
-    const [formData, setFormData] = useState({
-        name: '',
-        kundennummer: '',
-        anrede: '',
-        ansprechspartner: '',
-        strasse: '',
-        plz: '',
-        ort: '',
-        telefon: '',
-        mobiltelefon: '',
-        email: '',
-        // Als Text: Beim Tippen darf das Feld kurz leer sein, ohne auf 8 zu springen.
-        zahlungsziel: '8',
-    });
-
-    useEffect(() => {
-        if (autoKundennummer) {
-            fetch('/api/kunden/next-kundennummer')
-                .then(res => res.json())
-                .then(data => setFormData(prev => ({ ...prev, kundennummer: data.kundennummer || '' })))
-                .catch(() => {});
-        }
-    }, [autoKundennummer]);
-
-    /** Führt den eigentlichen POST aus. Bei 409 (Duplikat) wird der Modal geöffnet. */
-    const speichern = async (bestaetigt: boolean): Promise<void> => {
-        if (!formData.name.trim()) {
-            setError('Bitte Kundennamen angeben');
-            return;
-        }
-        if (!autoKundennummer && !formData.kundennummer.trim()) {
-            setError('Bitte Kundennummer angeben oder "Automatisch" aktivieren');
-            return;
-        }
-        const zahlungsziel = pruefeZahlungszielTage(formData.zahlungsziel);
-        if (!zahlungsziel.gueltig) {
-            setError(zahlungsziel.meldung);
-            return;
-        }
-
-        setSaving(true);
-        setError(null);
-        setKundennummerError(null);
-        try {
-            const payload = {
-                name: formData.name.trim(),
-                kundennummer: autoKundennummer ? '' : formData.kundennummer.trim(),
-                anrede: formData.anrede || null,
-                ansprechspartner: formData.ansprechspartner.trim() || null,
-                strasse: formData.strasse.trim() || null,
-                plz: formData.plz.trim() || null,
-                ort: formData.ort.trim() || null,
-                telefon: ohneReineVorwahl(formData.telefon) || null,
-                mobiltelefon: ohneReineVorwahl(formData.mobiltelefon) || null,
-                zahlungsziel: zahlungsziel.tage,
-                kundenEmails: formData.email.trim() ? [formData.email.trim()] : [],
-            };
-
-            const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-            if (bestaetigt) headers['X-Duplikat-Bestaetigt'] = 'true';
-
-            const res = await fetch('/api/kunden', {
-                method: 'POST',
-                headers,
-                body: JSON.stringify(payload),
-            });
-
-            if (res.status === 409) {
-                const body = await res.json().catch(() => ({}));
-                // 409 mit Duplikat-Treffern: Modal öffnen.
-                if (body && Array.isArray(body.duplikate) && body.duplikate.length > 0) {
-                    setDuplikatModal({ duplikate: body.duplikate });
-                    return;
-                }
-                // 409 ohne Treffer-Liste = Kundennummer-Konflikt
-                setKundennummerError(body.message || 'Kundennummer ist bereits vergeben.');
-                return;
-            }
-
-            if (!res.ok) {
-                const errData = await res.json().catch(() => ({}));
-                throw new Error(errData.message || errData.detail || 'Kunde konnte nicht angelegt werden');
-            }
-
-            const created: Kunde = await res.json();
-            onSuccess(created);
-        } catch (err) {
-            setError(err instanceof Error ? err.message : 'Fehler beim Speichern');
-        } finally {
-            setSaving(false);
-        }
-    };
+    const f = useKundeAnlegen(onSuccess);
+    const { daten, setFeld } = f;
+    const artText = KUNDENART_TEXTE[daten.kundenart];
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        speichern(false);
-    };
-
-    /** User klickt auf einen bestehenden Kunden im Duplikat-Modal: einfach übernehmen. */
-    const handleBestehendenWaehlen = async (treffer: KundeDuplikatTreffer) => {
-        setDuplikatModal(null);
-        try {
-            const res = await fetch(`/api/kunden/${treffer.id}`);
-            if (res.ok) {
-                const kunde: Kunde = await res.json();
-                onSuccess(kunde);
-                return;
-            }
-        } catch (err) {
-            console.error('Kunden-Detail konnte nicht geladen werden:', err);
-        }
-        // Fallback: Treffer-Daten direkt nutzen
-        onSuccess({
-            id: treffer.id,
-            name: treffer.name,
-            kundennummer: treffer.kundennummer,
-            ansprechspartner: treffer.ansprechspartner,
-            strasse: treffer.strasse,
-            plz: treffer.plz,
-            ort: treffer.ort,
-            kundenEmails: treffer.kundenEmails,
-        } as Kunde);
+        void f.speichern(false);
     };
 
     return (
         <div className="space-y-4">
             {headerVariant === 'voll' && (
                 <div className="flex items-center gap-3 mb-4">
-                    <button onClick={onBack} className="text-slate-500 hover:text-slate-700">
+                    <button type="button" onClick={onBack} aria-label="Zurück" title="Zurück" className="text-slate-500 hover:text-slate-700">
                         <ChevronLeft className="w-5 h-5" />
                     </button>
                     <h3 className="text-lg font-semibold text-slate-900">Neuen Kunden anlegen</h3>
@@ -172,168 +52,155 @@ export const KundeAnlegenForm: React.FC<KundeAnlegenFormProps> = ({
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
-                {error && (
-                    <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">{error}</div>
+                {f.error && (
+                    <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">{f.error}</div>
                 )}
 
-                {/* Live-Duplikat-Hinweis */}
                 <KundeDuplikatHinweis
-                    email={formData.email}
-                    telefon={formData.telefon}
-                    mobiltelefon={formData.mobiltelefon}
-                    name={formData.name}
-                    plz={formData.plz}
-                    strasse={formData.strasse}
-                    onTrefferKlick={handleBestehendenWaehlen}
+                    email={daten.email}
+                    telefon={daten.telefon}
+                    mobiltelefon={daten.mobiltelefon}
+                    name={daten.name}
+                    plz={daten.plz}
+                    strasse={daten.strasse}
+                    onTrefferKlick={f.bestehendenWaehlen}
                 />
 
-                {/* Name & Kundennummer */}
+                <KundenArtAuswahl wert={daten.kundenart} onAendern={f.artWaehlen} />
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1">Kundenname *</label>
-                        <input
-                            type="text"
-                            value={formData.name}
-                            onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                            placeholder="Firma / Name"
-                            className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500"
+                        <Label htmlFor="kunde-anlegen-name">{artText.nameBeschriftung} *</Label>
+                        <Input
+                            id="kunde-anlegen-name"
+                            value={daten.name}
+                            onChange={e => setFeld('name', e.target.value)}
+                            placeholder={artText.namePlatzhalter}
+                            className="rounded-lg"
                         />
                     </div>
                     <div>
-                        <div className="flex items-center justify-between mb-1">
-                            <label className="block text-sm font-medium text-slate-700">Kundennummer</label>
+                        <div className="flex items-center justify-between mb-1.5">
+                            <Label htmlFor="kunde-anlegen-nummer" className="mb-0">Kundennummer</Label>
                             <label className="flex items-center gap-1.5 text-sm cursor-pointer select-none">
                                 <input
                                     type="checkbox"
-                                    checked={autoKundennummer}
-                                    onChange={e => {
-                                        const checked = e.target.checked;
-                                        setAutoKundennummer(checked);
-                                        if (!checked) setFormData(prev => ({ ...prev, kundennummer: '' }));
-                                    }}
+                                    checked={f.autoKundennummer}
+                                    onChange={e => f.setAutomatisch(e.target.checked)}
                                     className="accent-rose-600 w-4 h-4"
                                 />
                                 <span className="text-slate-600">Automatisch</span>
                             </label>
                         </div>
-                        <input
-                            type="text"
-                            value={formData.kundennummer}
-                            onChange={e => {
-                                setFormData(prev => ({ ...prev, kundennummer: e.target.value }));
-                                setKundennummerError(null);
-                            }}
-                            placeholder={autoKundennummer ? 'Wird automatisch vergeben' : 'z.B. K-1234'}
-                            disabled={autoKundennummer}
-                            className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:bg-slate-50 disabled:text-slate-400 ${kundennummerError ? 'border-rose-500 bg-rose-50' : 'border-slate-200'}`}
+                        <Input
+                            id="kunde-anlegen-nummer"
+                            value={daten.kundennummer}
+                            onChange={e => setFeld('kundennummer', e.target.value)}
+                            placeholder={f.autoKundennummer ? 'Wird automatisch vergeben' : 'z. B. K-1234'}
+                            disabled={f.autoKundennummer}
+                            aria-invalid={f.kundennummerError ? 'true' : 'false'}
+                            className={cn('rounded-lg disabled:bg-slate-50 disabled:text-slate-400', f.kundennummerError && 'border-red-600 bg-red-50')}
                         />
-                        {kundennummerError && (
-                            <p className="mt-1 text-xs text-rose-600">{kundennummerError}</p>
-                        )}
+                        {f.kundennummerError && <p className="mt-1 text-xs text-red-700">{f.kundennummerError}</p>}
                     </div>
                 </div>
 
-                {/* Anrede & Ansprechpartner */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1">Anrede</label>
+                        <Label>Anrede</Label>
                         <Select
-                            options={[...ANREDE_AUSWAHL]}
-                            value={formData.anrede}
-                            onChange={val => setFormData(prev => ({ ...prev, anrede: val }))}
+                            options={[...KUNDEN_ANREDE_AUSWAHL]}
+                            value={daten.anrede}
+                            onChange={val => setFeld('anrede', val)}
                             placeholder="Anrede wählen"
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1">Ansprechpartner</label>
-                        <input
-                            type="text"
-                            value={formData.ansprechspartner}
-                            onChange={e => setFormData(prev => ({ ...prev, ansprechspartner: e.target.value }))}
+                        <Label htmlFor="kunde-anlegen-ansprechpartner">Ansprechpartner</Label>
+                        <Input
+                            id="kunde-anlegen-ansprechpartner"
+                            value={daten.ansprechspartner}
+                            onChange={e => setFeld('ansprechspartner', e.target.value)}
                             placeholder="Vor- und Nachname"
-                            className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500"
+                            className="rounded-lg"
                         />
                     </div>
                 </div>
 
-                {/* E-Mail */}
+                <KundenSteuerFelder
+                    kundenart={daten.kundenart}
+                    ustIdNr={daten.ustIdNr}
+                    leitwegId={daten.leitwegId}
+                    onAendern={(feld, wert) => setFeld(feld, wert)}
+                    fehlerZeigen={f.steuerFehlerZeigen}
+                />
+
                 <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">E-Mail</label>
-                    <input
+                    <Label htmlFor="kunde-anlegen-email">E-Mail</Label>
+                    <Input
+                        id="kunde-anlegen-email"
                         type="email"
-                        value={formData.email}
-                        onChange={e => setFormData(prev => ({ ...prev, email: e.target.value }))}
+                        value={daten.email}
+                        onChange={e => setFeld('email', e.target.value)}
                         placeholder="email@example.com"
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500"
+                        className="rounded-lg"
                     />
                 </div>
 
-                {/* Telefon & Mobiltelefon */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1">Telefon</label>
+                        <Label>Telefon</Label>
                         <PhoneInput
-                            value={formData.telefon}
-                            onChange={v => setFormData(prev => ({ ...prev, telefon: v }))}
+                            value={daten.telefon}
+                            onChange={v => setFeld('telefon', v)}
                             variant="festnetz"
                             autoPrefillAreaCode
-                            plz={formData.plz}
-                            ort={formData.ort}
+                            plz={daten.plz}
+                            ort={daten.ort}
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1">Mobiltelefon</label>
-                        <PhoneInput
-                            value={formData.mobiltelefon}
-                            onChange={v => setFormData(prev => ({ ...prev, mobiltelefon: v }))}
-                            variant="mobil"
-                        />
+                        <Label>Mobiltelefon</Label>
+                        <PhoneInput value={daten.mobiltelefon} onChange={v => setFeld('mobiltelefon', v)} variant="mobil" />
                     </div>
                 </div>
 
-                {/* Adresse */}
                 <AddressAutocomplete
-                    value={{ strasse: formData.strasse, plz: formData.plz, ort: formData.ort }}
-                    onChange={next => setFormData(prev => ({
-                        ...prev,
-                        strasse: next.strasse,
-                        plz: next.plz,
-                        ort: next.ort,
-                    }))}
+                    value={{ strasse: daten.strasse, plz: daten.plz, ort: daten.ort }}
+                    onChange={next => f.setDaten(prev => ({ ...prev, strasse: next.strasse, plz: next.plz, ort: next.ort }))}
                 />
 
-                {/* Zahlungsziel */}
                 <div className="md:w-1/3">
-                    <label htmlFor="kunde-anlegen-zahlungsziel" className="block text-sm font-medium text-slate-700 mb-1">Zahlungsziel (Tage)</label>
-                    <input
+                    <Label htmlFor="kunde-anlegen-zahlungsziel">Zahlungsziel (Tage)</Label>
+                    <Input
                         id="kunde-anlegen-zahlungsziel"
                         type="text"
                         inputMode="numeric"
-                        value={formData.zahlungsziel}
-                        onChange={e => setFormData(prev => ({ ...prev, zahlungsziel: e.target.value }))}
+                        value={daten.zahlungsziel}
+                        onChange={e => setFeld('zahlungsziel', e.target.value)}
                         placeholder="8"
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500"
+                        className="rounded-lg"
                     />
                 </div>
 
                 <div className="flex justify-end gap-3 pt-2">
-                    <Button type="button" variant="outline" onClick={onBack} disabled={saving}>
+                    <Button type="button" variant="outline" onClick={onBack} disabled={f.saving}>
                         Abbrechen
                     </Button>
-                    <Button type="submit" disabled={saving} className="bg-rose-600 text-white hover:bg-rose-700">
-                        {saving ? 'Speichern...' : 'Kunde anlegen'}
+                    <Button type="submit" disabled={f.saving}>
+                        {f.saving ? 'Speichert …' : 'Kunde anlegen'}
                     </Button>
                 </div>
             </form>
 
             <KundeDuplikatBestaetigungModal
-                isOpen={!!duplikatModal}
-                duplikate={duplikatModal?.duplikate || []}
-                onAbbrechen={() => setDuplikatModal(null)}
-                onBestehendenWaehlen={handleBestehendenWaehlen}
+                isOpen={!!f.duplikate}
+                duplikate={f.duplikate || []}
+                onAbbrechen={() => f.setDuplikate(null)}
+                onBestehendenWaehlen={f.bestehendenWaehlen}
                 onTrotzdemAnlegen={() => {
-                    setDuplikatModal(null);
-                    speichern(true);
+                    f.setDuplikate(null);
+                    void f.speichern(true);
                 }}
             />
         </div>

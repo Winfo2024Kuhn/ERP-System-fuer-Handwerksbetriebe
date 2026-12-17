@@ -25,3 +25,33 @@ describe('KundenKontaktSpalte – Geburtstag', () => {
         expect(screen.queryByText(/Geburtstag/)).not.toBeInTheDocument();
     });
 });
+
+describe('KundenKontaktSpalte – USt-IdNr. und Leitweg-ID', () => {
+    it('zeigt bei einer Behörde Leitweg-ID und USt-IdNr.', () => {
+        zeige({ ...KUNDE, kundenart: 'OEFFENTLICH', leitwegId: '04011000-1234512345-06', ustIdNr: 'DE123456789' });
+        expect(screen.getByText('04011000-1234512345-06')).toBeInTheDocument();
+        expect(screen.getByText('DE123456789')).toBeInTheDocument();
+    });
+
+    it('sagt bei einer Firma ohne USt-IdNr., dass sie fehlt, und zeigt keine Leitweg-ID', () => {
+        zeige({ ...KUNDE, kundenart: 'FIRMA', ustIdNr: null, leitwegId: '04011000-1234512345-06' });
+        expect(screen.getByText('USt-IdNr.')).toBeInTheDocument();
+        expect(screen.getByText('Nicht eingetragen')).toBeInTheDocument();
+        expect(screen.queryByText('Leitweg-ID')).not.toBeInTheDocument();
+    });
+
+    it('zeigt bei Privatkunden keines der Felder', () => {
+        zeige({ ...KUNDE, kundenart: 'PRIVAT' });
+        expect(screen.queryByText('USt-IdNr.')).not.toBeInTheDocument();
+        expect(screen.queryByText('Leitweg-ID')).not.toBeInTheDocument();
+    });
+});
+
+describe('KundenKontaktSpalte – Behörde ohne USt-IdNr.', () => {
+    it('lässt die freiwillige USt-IdNr. weg und meldet nur die fehlende Leitweg-ID', () => {
+        zeige({ ...KUNDE, kundenart: 'OEFFENTLICH', ustIdNr: null, leitwegId: null });
+        expect(screen.queryByText('USt-IdNr.')).not.toBeInTheDocument();
+        expect(screen.getByText('Leitweg-ID')).toBeInTheDocument();
+        expect(screen.getAllByText('Nicht eingetragen')).toHaveLength(1);
+    });
+});

@@ -1,26 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { KundeDuplikatTreffer } from '../../components/KundeDuplikatHinweis';
 import { useToast } from '../../components/ui/toast';
+import { alsKundenArt, angabenFuerArt, pruefeSteuerAngaben, type KundenArt } from '../../lib/kundenSteuerAngaben';
 import { ohneReineVorwahl } from '../../lib/phoneUtils';
 import { pruefeZahlungszielTage } from '../../lib/zahlungsziel';
 import type { KundeDetail } from '../../types';
+import { anredeNachArtwechsel } from './kundenArt';
 import { pruefeGeburtstag } from './kundenGeburtstag';
 import { kundenSpeichernFehler } from './kundenSpeichernFehler';
-
-const MAX_EMAILS = 5;
-
-/** Eine E-Mail-Zeile im Formular; `id` ist der stabile React-Schlüssel beim Entfernen. */
-export interface EmailZeile {
-    id: number;
-    wert: string;
-}
-
-let naechsteEmailId = 0;
-const emailZeile = (wert: string): EmailZeile => ({ id: ++naechsteEmailId, wert });
-
-function startEmails(kunde: KundeDetail): EmailZeile[] {
-    return (kunde.kundenEmails?.length ? kunde.kundenEmails : ['']).map(emailZeile);
-}
+import { useKundenEmailZeilen } from './useKundenEmailZeilen';
 
 function ladeNaechsteKundennummer(): Promise<string> {
     return fetch('/api/kunden/next-kundennummer')
@@ -37,27 +25,32 @@ interface Optionen {
     onSave: (kunde: KundeDetail) => void;
 }
 
+type Anfrage = { fehler: string; toast?: boolean } | { payload: KundeDetail };
+
 /** Zustand und Speichern des Kundenformulars (Anlegen und Bearbeiten, inkl. Doppel-Eintrag-Prüfung). */
 export function useKundenFormular({ kunde, isCreating, onSave }: Optionen) {
     const toast = useToast();
     const [formData, setFormData] = useState<KundeDetail>(kunde);
     // Als Text: Beim Tippen darf das Feld kurz leer sein, ohne auf 8 zu springen.
     const [zahlungszielText, setZahlungszielText] = useState(String(kunde.zahlungsziel ?? 8));
-    const [emailZeilen, setEmails] = useState<EmailZeile[]>(() => startEmails(kunde));
-    const emails = emailZeilen.map(z => z.wert);
+    const mails = useKundenEmailZeilen(kunde.kundenEmails);
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
     const [autoKundennummer, setAutoKundennummer] = useState(isCreating && !kunde.kundennummer);
     const [duplikate, setDuplikate] = useState<KundeDuplikatTreffer[] | null>(null);
+    /** Nach einem gescheiterten Speicherversuch zeigen die Steuerfelder ihre Meldungen sofort. */
+    const [steuerFehlerZeigen, setSteuerFehlerZeigen] = useState(false);
+    const kundenart = alsKundenArt(formData.kundenart);
 
     // Kommt ein anderer Kunde herein, startet das Formular mit dessen Daten neu.
     const [vorlage, setVorlage] = useState(kunde);
     if (vorlage !== kunde) {
         setVorlage(kunde);
         setFormData(kunde);
-        setEmails(startEmails(kunde));
+        mails.emailsZuruecksetzen(kunde.kundenEmails);
         setZahlungszielText(String(kunde.zahlungsziel ?? 8));
         setError('');
+        setSteuerFehlerZeigen(false);
     }
 
     // Nächste verfügbare Kundennummer laden
@@ -73,34 +66,40 @@ export function useKundenFormular({ kunde, isCreating, onSave }: Optionen) {
         setFormData(prev => ({ ...prev, [field]: value }));
     };
 
+    /** Neue Kundenart; bei der Neuanlage passt sich die vorbelegte Anrede an. */
+    const artWaehlen = (art: KundenArt) => {
+        setFormData(prev => ({
+            ...prev,
+            kundenart: art,
+            anrede: isCreating ? anredeNachArtwechsel(prev.anrede, art) : prev.anrede,
+        }));
+    };
+
     const setAutomatisch = (an: boolean) => {
         setAutoKundennummer(an);
         if (!an) setFormData(prev => ({ ...prev, kundennummer: '' }));
     };
 
-    const emailAendern = (index: number, value: string) => setEmails(prev => prev.map((zeile, i) => i === index ? { ...zeile, wert: value } : zeile));
-    const emailHinzufuegen = () => setEmails(prev => (prev.length < MAX_EMAILS ? [...prev, emailZeile('')] : prev));
-    const emailEntfernen = (index: number) => setEmails(prev => {
-        const next = prev.filter((_, i) => i !== index);
-        return next.length === 0 ? [emailZeile('')] : next;
-    });
-
     /** Prüft die Eingaben; liefert die Fehlermeldung oder den fertigen Request-Körper. */
-    const baueAnfrage = (): { fehler: string } | { payload: KundeDetail } => {
+    const baueAnfrage = (): Anfrage => {
         if (!formData.name.trim()) return { fehler: 'Bitte einen Kundennamen angeben.' };
         if ((!isCreating || !autoKundennummer) && !formData.kundennummer.trim()) {
             return { fehler: 'Bitte eine Kundennummer angeben oder "Automatisch" aktivieren.' };
         }
+        const steuer = pruefeSteuerAngaben(kundenart, formData);
+        const steuerFehler = steuer.leitwegId ?? steuer.ustIdNr;
+        if (steuerFehler) return { fehler: steuerFehler, toast: true };
         const zahlungsziel = pruefeZahlungszielTage(zahlungszielText);
         if (!zahlungsziel.gueltig) return { fehler: zahlungsziel.meldung };
         return {
             payload: {
                 ...formData,
+                ...angabenFuerArt(kundenart, formData),
                 kundennummer: (isCreating && autoKundennummer) ? '' : formData.kundennummer.trim(),
                 // Die vorgeschlagene Ortsvorwahl allein ist keine Telefonnummer.
                 telefon: ohneReineVorwahl(formData.telefon),
                 mobiltelefon: ohneReineVorwahl(formData.mobiltelefon),
-                kundenEmails: [...new Set(emails.map(e => e.trim()).filter(Boolean))],
+                kundenEmails: [...new Set(mails.emails.map(e => e.trim()).filter(Boolean))],
                 zahlungsziel: zahlungsziel.tage,
                 geburtstag: formData.geburtstag || null,
             },
@@ -116,7 +115,13 @@ export function useKundenFormular({ kunde, isCreating, onSave }: Optionen) {
         }
         const anfrage = baueAnfrage();
         if ('fehler' in anfrage) {
-            setError(anfrage.fehler);
+            if (anfrage.toast) {
+                // USt-IdNr./Leitweg-ID: Meldung am Feld und als Toast.
+                setSteuerFehlerZeigen(true);
+                toast.error(anfrage.fehler);
+            } else {
+                setError(anfrage.fehler);
+            }
             return;
         }
         const { payload } = anfrage;
@@ -143,13 +148,9 @@ export function useKundenFormular({ kunde, isCreating, onSave }: Optionen) {
             }
 
             if (!res.ok) {
-                const fehler = kundenSpeichernFehler(await res.json().catch(() => null));
-                // Prüffehler am Geburtstag (Server: @PastOrPresent) wie die eigene Prüfung als Toast.
-                if (fehler.geburtstag) {
-                    toast.error(fehler.meldung);
-                    return;
-                }
-                throw new Error(fehler.meldung);
+                // Prüffehler des Servers (Geburtstag, USt-IdNr., Leitweg-ID …) als Toast mit seinem Wortlaut.
+                toast.error(kundenSpeichernFehler(await res.json().catch(() => null)).meldung);
+                return;
             }
 
             const antwort = await res.json().catch(() => payload);
@@ -157,7 +158,9 @@ export function useKundenFormular({ kunde, isCreating, onSave }: Optionen) {
             // den eingegebenen Wert behalten, falls die Akte danach nicht neu geladen werden kann.
             onSave({ ...antwort, geburtstag: payload.geburtstag });
         } catch (err: unknown) {
-            setError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen.');
+            toast.error(err instanceof Error && err.message
+                ? `Kunde konnte nicht gespeichert werden: ${err.message}`
+                : 'Kunde konnte nicht gespeichert werden.');
         } finally {
             setSaving(false);
         }
@@ -165,8 +168,9 @@ export function useKundenFormular({ kunde, isCreating, onSave }: Optionen) {
 
     return {
         formData, setFormData, setFeld,
+        kundenart, artWaehlen, steuerFehlerZeigen,
         zahlungszielText, setZahlungszielText,
-        emails, emailZeilen, emailAendern, emailHinzufuegen, emailEntfernen, maxEmails: MAX_EMAILS,
+        ...mails,
         autoKundennummer, setAutomatisch,
         error, saving, speichern,
         duplikate, setDuplikate,

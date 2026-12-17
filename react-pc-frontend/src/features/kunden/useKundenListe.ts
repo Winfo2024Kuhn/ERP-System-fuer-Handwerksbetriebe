@@ -3,7 +3,7 @@ import type { KundeDetail } from '../../types';
 import { KUNDEN_SEITE, LEERE_FILTER, type KundenFilter } from './kundenFilter';
 
 /**
- * Kundenübersicht seitenweise vom Server (`GET /api/kunden?page&size&q&nummer&ort&typ&gesperrte`).
+ * Kundenübersicht seitenweise vom Server (`GET /api/kunden?page&size&q&nummer&ort&typ&gesperrte&kundenart&angabenFehlen`).
  * Filtern springt auf Seite 1, späte Antworten alter Abfragen werden verworfen, und wer hinter
  * der letzten Seite steht (z. B. nach dem Löschen), springt auf die letzte gültige zurück.
  */

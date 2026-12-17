@@ -6,14 +6,13 @@ import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.AnfrageNotiz;
 import org.example.kalkulationsprogramm.domain.AnfrageNotizBild;
 import org.example.kalkulationsprogramm.domain.Kunde;
+import org.example.kalkulationsprogramm.domain.KundenArt;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.Anfrage.AnfrageFunnelRequestDto;
 import org.example.kalkulationsprogramm.repository.AnfrageNotizRepository;
 import org.example.kalkulationsprogramm.service.terminkalender.AnfrageAntwortFristService;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
-import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
-import org.example.kalkulationsprogramm.util.Telefonnummer;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,12 +27,14 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Verarbeitet Funnel-Anfragen von der öffentlichen Marketing-Webseite.
  * <p>
  * Eingang läuft S2S vom Webseiten-Server über Cloudflare-Tunnel (+ Access
- * Service Token). Es wird ein Kunde (oder ein passender Bestandskunde) und
+ * Service Token). Es wird ein Kunde (oder ein passender Bestandskunde, siehe
+ * {@link AnfrageFunnelKunde}, mit Kundenart aus dem Formular) und
  * eine Anfrage angelegt. Bilder + Funnel-Text landen in einer
  * {@code AnfrageNotiz} mit dem System-Mitarbeiter „Webseite" als Ersteller –
  * wird die Anfrage später in ein Projekt umgewandelt, transferiert das System
@@ -52,13 +53,18 @@ public class AnfrageFunnelService {
     public static final String SYSTEM_MITARBEITER_KENNUNG = "__SYSTEM_FUNNEL__";
 
     private static final DateTimeFormatter DATUM_DE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+    /** Kundenart in der Funnel-Notiz, so wie das Büro sie liest. */
+    private static final Map<KundenArt, String> KUNDENART_TEXT = Map.of(
+            KundenArt.PRIVAT, "Privatkunde",
+            KundenArt.FIRMA, "Firma",
+            KundenArt.OEFFENTLICH, "Öffentlicher Auftraggeber");
+
     private static final DateTimeFormatter DATUM_ZEIT_DE = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
-    private final KundeRepository kundeRepository;
+    private final AnfrageFunnelKunde funnelKunde;
     private final AnfrageRepository anfrageRepository;
     private final AnfrageNotizRepository anfrageNotizRepository;
     private final MitarbeiterRepository mitarbeiterRepository;
-    private final KundennummerService kundennummerService;
     private final DateiSpeicherService dateiSpeicherService;
     private final AnfrageFunnelSpamFilterService spamFilterService;
     private final AnfrageBestaetigungVersandService anfrageBestaetigungVersandService;
@@ -74,7 +80,7 @@ public class AnfrageFunnelService {
 
         String email = normalizeEmail(dto.getEmail());
 
-        Kunde kunde = findeOderErstelleKunde(dto, email);
+        Kunde kunde = funnelKunde.findeOderErstelle(dto, email);
 
         Anfrage anfrage = erstelleAnfrage(dto, kunde, email);
         anfrage = anfrageRepository.save(anfrage);
@@ -182,47 +188,6 @@ public class AnfrageFunnelService {
         return anfrage;
     }
 
-    private Kunde findeOderErstelleKunde(AnfrageFunnelRequestDto dto, String email) {
-        String telefon = Telefonnummer.ohneReineVorwahl(dto.getTelefon());
-        List<Kunde> bestand = kundeRepository.findByKundenEmailIgnoreCase(email);
-        if (!bestand.isEmpty()) {
-            Kunde existing = bestand.get(0);
-            // Eine reine Vorwahl im Bestand zählt als leer und darf überschrieben werden.
-            if (Telefonnummer.ohneReineVorwahl(existing.getTelefon()) == null && telefon != null) {
-                existing.setTelefon(telefon);
-            }
-            return kundeRepository.save(existing);
-        }
-
-        Kunde neu = new Kunde();
-        neu.setKundennummer(kundennummerService.reserviereNaechsteKundennummer());
-        neu.setName((dto.getVorname().trim() + " " + dto.getNachname().trim()).trim());
-        neu.setAnsprechspartner(dto.getVorname().trim() + " " + dto.getNachname().trim());
-        neu.setTelefon(telefon);
-        AdressTeile rechnungsadresse = AdressTeile.parse(rechnungsAnschriftRoh(dto));
-        neu.setStrasse(rechnungsadresse.strasse);
-        neu.setPlz(rechnungsadresse.plz);
-        neu.setOrt(rechnungsadresse.ort);
-
-        List<String> emails = new ArrayList<>();
-        emails.add(email);
-        neu.setKundenEmails(emails);
-
-        return kundeRepository.save(neu);
-    }
-
-    /**
-     * Liefert die Rechnungs-/Hauptadresse für den Kunden – entweder die explizit
-     * angegebene Rechnungsadresse oder die Projekt-Anschrift, wenn der Kunde
-     * im Funnel „Rechnungsadresse = Projektadresse" angekreuzt hat.
-     */
-    private String rechnungsAnschriftRoh(AnfrageFunnelRequestDto dto) {
-        if (dto.isRechnungsAnschriftGleichProjekt()) {
-            return dto.getProjektAnschrift();
-        }
-        return dto.getRechnungsAnschrift();
-    }
-
     private Anfrage erstelleAnfrage(AnfrageFunnelRequestDto dto, Kunde kunde, String email) {
         Anfrage anfrage = new Anfrage();
         anfrage.setKunde(kunde);
@@ -230,10 +195,10 @@ public class AnfrageFunnelService {
         anfrage.setKurzbeschreibung(buildKurzbeschreibung(dto));
         anfrage.setAnlegedatum(LocalDate.now());
 
-        AdressTeile adresse = AdressTeile.parse(dto.getProjektAnschrift());
-        anfrage.setProjektStrasse(adresse.strasse);
-        anfrage.setProjektPlz(adresse.plz);
-        anfrage.setProjektOrt(adresse.ort);
+        AnfrageFunnelAdresse adresse = AnfrageFunnelAdresse.parse(dto.getProjektAnschrift());
+        anfrage.setProjektStrasse(adresse.strasse());
+        anfrage.setProjektPlz(adresse.plz());
+        anfrage.setProjektOrt(adresse.ort());
 
         List<String> anfrageEmails = new ArrayList<>();
         anfrageEmails.add(email);
@@ -300,6 +265,10 @@ public class AnfrageFunnelService {
         sb.append("Kontakt:\n");
         sb.append("- ").append(dto.getVorname().trim()).append(" ").append(dto.getNachname().trim()).append("\n");
         sb.append("- ").append(normalizeEmail(dto.getEmail())).append("\n");
+        sb.append("- Kundenart: ").append(KUNDENART_TEXT.get(dto.gewaehlteKundenart())).append("\n");
+        if (dto.gewaehlteKundenart().istGeschaeftskunde() && StringUtils.hasText(dto.getFirmenname())) {
+            sb.append("- Firma: ").append(dto.getFirmenname().trim()).append("\n");
+        }
         if (StringUtils.hasText(dto.getTelefon())) {
             sb.append("- Tel.: ").append(dto.getTelefon().trim()).append("\n");
         }
@@ -346,39 +315,6 @@ public class AnfrageFunnelService {
 
     private String normalizeEmail(String email) {
         return email == null ? "" : email.trim().toLowerCase(Locale.GERMAN);
-    }
-
-    /**
-     * Trennt eine freie Anschrift-Eingabe wie „Kleistraße 11, 97072 Würzburg"
-     * in Straße / PLZ / Ort. Best-Effort, falls das Format abweicht, landet
-     * alles in {@code strasse}.
-     */
-    private record AdressTeile(String strasse, String plz, String ort) {
-        static AdressTeile parse(String anschrift) {
-            if (!StringUtils.hasText(anschrift)) {
-                return new AdressTeile(null, null, null);
-            }
-            String[] teile = anschrift.split(",", 2);
-            String strasse = teile[0].trim();
-            if (teile.length < 2) {
-                return new AdressTeile(emptyToNull(strasse), null, null);
-            }
-            String rest = teile[1].trim();
-            int spaceIdx = rest.indexOf(' ');
-            if (spaceIdx < 0) {
-                return new AdressTeile(emptyToNull(strasse), null, emptyToNull(rest));
-            }
-            String maybePlz = rest.substring(0, spaceIdx).trim();
-            String maybeOrt = rest.substring(spaceIdx + 1).trim();
-            if (maybePlz.matches("\\d{4,5}")) {
-                return new AdressTeile(emptyToNull(strasse), emptyToNull(maybePlz), emptyToNull(maybeOrt));
-            }
-            return new AdressTeile(emptyToNull(strasse), null, emptyToNull(rest));
-        }
-
-        private static String emptyToNull(String value) {
-            return StringUtils.hasText(value) ? value : null;
-        }
     }
 
     private void pruefSpamAsync(long anfrageId, AnfrageFunnelRequestDto dto) {
