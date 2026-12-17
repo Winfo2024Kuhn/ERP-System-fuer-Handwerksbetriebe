@@ -2,11 +2,14 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KundeAnlegenForm } from './KundeAnlegenForm';
+import { ToastProvider } from './ui/toast';
+import { LEITWEG_FEHLER } from '../lib/kundenSteuerAngaben';
 
 // DSGVO: ausschließlich Dummy-Daten in Tests.
 
 /** Was das Formular an POST /api/kunden geschickt hat. */
 let gesendet: Record<string, unknown>[];
+let postAntwort: { status: number; body: unknown } | null;
 
 function antwort(body: unknown, status = 200) {
     return Promise.resolve({
@@ -18,11 +21,13 @@ function antwort(body: unknown, status = 200) {
 
 beforeEach(() => {
     gesendet = [];
+    postAntwort = null;
     vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
         if (url === '/api/kunden/next-kundennummer') return antwort({ kundennummer: 'K-2001' });
         if (url.startsWith('/api/kunden/duplikat-check')) return antwort({ duplikate: [], harterTreffer: false });
         if (url === '/api/kunden' && init?.method === 'POST') {
             gesendet.push(JSON.parse(String(init.body)));
+            if (postAntwort) return antwort(postAntwort.body, postAntwort.status);
             return antwort({ id: 77, kundennummer: 'K-2001', name: 'Max Mustermann' }, 201);
         }
         return antwort([]);
@@ -33,11 +38,16 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
+function zeigeFormular(onSuccess = vi.fn()) {
+    render(<ToastProvider><KundeAnlegenForm onSuccess={onSuccess} onBack={vi.fn()} /></ToastProvider>);
+    return onSuccess;
+}
+
 /** Name und Adresse ausfüllen – das Telefon-Feld bekommt dabei die Ortsvorwahl vorgeschlagen. */
 async function fuelleKundeAus() {
     const onSuccess = vi.fn();
-    render(<KundeAnlegenForm onSuccess={onSuccess} onBack={vi.fn()} />);
-    fireEvent.change(screen.getByPlaceholderText('Firma / Name'), { target: { value: 'Max Mustermann' } });
+    zeigeFormular(onSuccess);
+    fireEvent.change(screen.getByLabelText('Kundenname *'), { target: { value: 'Max Mustermann' } });
     fireEvent.change(screen.getByLabelText('PLZ'), { target: { value: '97070' } });
     fireEvent.change(screen.getByLabelText('Ort'), { target: { value: 'Würzburg' } });
     const telefon = screen.getByPlaceholderText('0511 12 34 56');
@@ -91,5 +101,78 @@ describe('KundeAnlegenForm – Zahlungsziel', () => {
         expect(await screen.findByText('Das Zahlungsziel muss zwischen 1 und 365 Tagen liegen.')).toBeInTheDocument();
         expect(onSuccess).not.toHaveBeenCalled();
         expect(gesendet).toHaveLength(0);
+    });
+});
+
+describe('KundeAnlegenForm – Kundenart', () => {
+    it('legt ohne Auswahl einen Privatkunden ohne USt-IdNr. und Leitweg-ID an', async () => {
+        const { onSuccess } = await fuelleKundeAus();
+        expect(screen.getByRole('radio', { name: /Privatkunde/ })).toHaveAttribute('aria-checked', 'true');
+        expect(screen.queryByLabelText('Leitweg-ID')).not.toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+
+        await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+        expect(gesendet[0]).toMatchObject({ kundenart: 'PRIVAT', ustIdNr: null, leitwegId: null });
+    });
+
+    it('legt einen öffentlichen Auftraggeber mit Leitweg-ID und Anrede „Firma“ an', async () => {
+        const user = userEvent.setup();
+        const onSuccess = zeigeFormular();
+        await user.click(screen.getByRole('radio', { name: /Öffentlicher Auftraggeber/ }));
+        await user.type(screen.getByLabelText('Name der Behörde / Einrichtung *'), 'Stadt Musterstadt');
+        await user.type(screen.getByLabelText('Leitweg-ID'), '04011000-1234512345-06');
+        expect(screen.getByText('Firma (Sehr geehrte Damen und Herren)')).toBeInTheDocument();
+
+        await user.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+
+        await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+        expect(gesendet[0]).toMatchObject({ kundenart: 'OEFFENTLICH', leitwegId: '04011000-1234512345-06', ustIdNr: null, anrede: 'FIRMA' });
+    });
+
+    it('schickt bei einer Firma die USt-IdNr. normalisiert und keine Leitweg-ID', async () => {
+        const user = userEvent.setup();
+        const onSuccess = zeigeFormular();
+        await user.click(screen.getByRole('radio', { name: /Firma/ }));
+        await user.type(screen.getByLabelText('Firmenname *'), 'Mustermann GmbH');
+        await user.type(screen.getByLabelText('USt-IdNr.'), 'de 123 456 789');
+        await user.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+        await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+        expect(gesendet[0]).toMatchObject({ kundenart: 'FIRMA', ustIdNr: 'DE123456789', leitwegId: null });
+    });
+
+    it('legt mit falscher Leitweg-ID nichts an und meldet es am Feld und per Toast', async () => {
+        const user = userEvent.setup();
+        const onSuccess = zeigeFormular();
+        await user.click(screen.getByRole('radio', { name: /Öffentlicher Auftraggeber/ }));
+        await user.type(screen.getByLabelText('Name der Behörde / Einrichtung *'), 'Stadt Musterstadt');
+        await user.type(screen.getByLabelText('Leitweg-ID'), '04011000-1234512345-07');
+        await user.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+        expect(await screen.findAllByText(LEITWEG_FEHLER)).toHaveLength(2);
+        expect(gesendet).toHaveLength(0);
+        expect(onSuccess).not.toHaveBeenCalled();
+    });
+
+    it('zeigt eine Ablehnung des Servers per Toast', async () => {
+        const user = userEvent.setup();
+        postAntwort = { status: 400, body: { status: 400, message: LEITWEG_FEHLER } };
+        const onSuccess = zeigeFormular();
+        await user.type(screen.getByLabelText('Kundenname *'), 'Max Mustermann');
+        await user.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent(LEITWEG_FEHLER);
+        expect(onSuccess).not.toHaveBeenCalled();
+    });
+});
+
+describe('KundeAnlegenForm – Ladezustand', () => {
+    it('sperrt den Knopf und zeigt „Speichert …“, solange angelegt wird', async () => {
+        const user = userEvent.setup();
+        vi.stubGlobal('fetch', vi.fn((url: string) => (url === '/api/kunden'
+            ? new Promise(() => {})
+            : antwort({ kundennummer: 'K-2001', duplikate: [] }))));
+        zeigeFormular();
+        await user.type(screen.getByLabelText('Kundenname *'), 'Max Mustermann');
+        await user.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+        expect(await screen.findByRole('button', { name: 'Speichert …' })).toBeDisabled();
     });
 });

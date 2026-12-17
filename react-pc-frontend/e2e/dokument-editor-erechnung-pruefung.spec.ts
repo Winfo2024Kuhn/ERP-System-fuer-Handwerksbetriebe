@@ -87,4 +87,32 @@ test.describe('Dokument-Editor – E-Rechnung prüft Firmendaten vor dem Buchen'
         await expect.poll(() => mitschrift.zugferdPdfAufrufe).toBe(1);
         await expect(page.getByText(MELDUNG)).toHaveCount(0);
     });
+
+    test('fragt bei einem öffentlichen Auftraggeber ohne Leitweg-ID nach; Abbrechen bucht nicht', async ({ page }, testInfo) => {
+        await stubbeDokumentEditorApi(page, { dokument: { kundeId: 5 } });
+        const mitschrift = await stubbeERechnungExport(page, 'ok');
+        await page.route('**/api/kunden/5', route => route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+                id: 5, kundennummer: 'K-4711', name: 'Stadt Musterstadt', kundenart: 'OEFFENTLICH', leitwegId: null,
+                strasse: 'Musterweg 1', plz: '12345', ort: 'Musterstadt',
+            }),
+        }));
+        await oeffneDokumentEditor(page);
+
+        await waehleERechnungImExport(page);
+
+        const rueckfrage = page.getByRole('dialog', { name: 'Leitweg-ID fehlt' });
+        await expect(rueckfrage).toBeVisible();
+        await expect(rueckfrage.getByText(/Trag die Leitweg-ID beim Kunden nach\./)).toBeVisible();
+        await designPruefung(page, testInfo, 'erechnung-leitweg-rueckfrage', {
+            primaerAktion: rueckfrage.getByRole('button', { name: 'Trotzdem erstellen' }),
+        });
+        await rueckfrage.getByRole('button', { name: 'Abbrechen' }).click();
+
+        await expect(rueckfrage).toHaveCount(0);
+        expect(mitschrift.buchungen).toBe(0);
+        expect(mitschrift.zugferdPdfAufrufe).toBe(0);
+    });
 });

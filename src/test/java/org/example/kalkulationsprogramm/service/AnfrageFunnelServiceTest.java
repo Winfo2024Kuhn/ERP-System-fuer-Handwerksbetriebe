@@ -67,8 +67,8 @@ class AnfrageFunnelServiceTest {
         antwortFristService = mock(AnfrageAntwortFristService.class);
 
         service = new AnfrageFunnelService(
-                kundeRepository, anfrageRepository, anfrageNotizRepository,
-                mitarbeiterRepository, kundennummerService, dateiSpeicherService,
+                new AnfrageFunnelKunde(kundeRepository, kundennummerService), anfrageRepository,
+                anfrageNotizRepository, mitarbeiterRepository, dateiSpeicherService,
                 spamFilterService, bestaetigungVersandService, webPushService, taskExecutor,
                 antwortFristService
         );
@@ -259,6 +259,35 @@ class AnfrageFunnelServiceTest {
         assertThat(notiz.getNotiz()).contains("Service: Neubau");
         assertThat(notiz.getNotiz()).contains("Datenschutz akzeptiert");
         assertThat(notiz.getBilder()).isEmpty();
+    }
+
+    @Test
+    void notizNenntKundenartUndFirmenname() {
+        given(kundeRepository.findByKundenEmailIgnoreCase(any())).willReturn(List.of());
+        given(kundennummerService.reserviereNaechsteKundennummer()).willReturn("1042");
+        AnfrageFunnelRequestDto dto = baseDto();
+        dto.setKundenart("OEFFENTLICH");
+        dto.setFirmenname(" Stadt Musterstadt ");
+
+        service.verarbeiteFunnelAnfrage(dto, List.of());
+
+        ArgumentCaptor<AnfrageNotiz> captor = ArgumentCaptor.forClass(AnfrageNotiz.class);
+        verify(anfrageNotizRepository).save(captor.capture());
+        assertThat(captor.getValue().getNotiz())
+                .contains("- Kundenart: Öffentlicher Auftraggeber\n", "- Firma: Stadt Musterstadt\n")
+                .doesNotContain("USt-IdNr");
+    }
+
+    @Test
+    void notizOhneNeueFelderNenntPrivatkunde() {
+        given(kundeRepository.findByKundenEmailIgnoreCase(any())).willReturn(List.of());
+        given(kundennummerService.reserviereNaechsteKundennummer()).willReturn("1042");
+
+        service.verarbeiteFunnelAnfrage(baseDto(), List.of());
+
+        ArgumentCaptor<AnfrageNotiz> captor = ArgumentCaptor.forClass(AnfrageNotiz.class);
+        verify(anfrageNotizRepository).save(captor.capture());
+        assertThat(captor.getValue().getNotiz()).contains("- Kundenart: Privatkunde\n").doesNotContain("- Firma:");
     }
 
     @Test

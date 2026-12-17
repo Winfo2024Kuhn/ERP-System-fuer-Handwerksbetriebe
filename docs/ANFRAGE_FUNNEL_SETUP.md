@@ -166,6 +166,8 @@ Body = Schema unten).
   "projektAnschrift": "Musterstraße 1, 12345 Musterstadt",
   "rechnungsAnschrift": "Musterweg 2, 12345 Musterstadt",
   "rechnungsAnschriftGleichProjekt": false,
+  "kundenart": "FIRMA",
+  "firmenname": "Muster Bau GmbH",
   "datenschutzAkzeptiert": true,
   "consentIp": "192.0.2.1",
   "datenschutzVersion": "2026-01"
@@ -177,7 +179,19 @@ Body = Schema unten).
 
 **Längen:** `serviceTyp` 50, `projektarten` höchstens 20 Einträge à 100,
 `nachricht` 5000, `vorname`/`nachname` je 100, `email` 255, `telefon` 50,
-Anschriften je 500, `consentIp` und `datenschutzVersion` je 50 Zeichen.
+Anschriften je 500, `consentIp` und `datenschutzVersion` je 50 Zeichen,
+`firmenname` 200.
+
+**Privat- oder Geschäftskunde (optional, seit V470):**
+- `kundenart`: `"PRIVAT"`, `"FIRMA"` oder `"OEFFENTLICH"` (Stadt, Gemeinde,
+  Schule …). Fehlt das Feld, ist es leer oder unbekannt, gilt **Privatkunde** –
+  eine Anfrage wird deswegen nie abgelehnt. Eine ältere Website ohne die neuen
+  Felder funktioniert unverändert.
+- `firmenname`: Pflicht bei `FIRMA` und `OEFFENTLICH`. Fehlt er dort, antwortet
+  das ERP mit HTTP 400, `message` „Bitte geben Sie den Firmennamen an.“ und
+  `felder: ["firmennameAngegeben"]`.
+- Eine USt-IdNr. fragt die Website bewusst **nicht** ab (Formular kurz halten);
+  das Büro trägt sie im ERP am Kunden nach.
 
 **Adress-Trennung:**
 - `projektAnschrift` → landet auf `Anfrage.projektStrasse/Plz/Ort`
@@ -255,14 +269,18 @@ Erwartetes Ergebnis: HTTP 201.
 
 ## Was im ERP passiert
 
-1. **Kunde:** Wird über die E-Mail-Adresse (Groß-/Kleinschreibung egal)
-   wiederverwendet – fehlt dort eine Telefonnummer, wird sie ergänzt. Sonst
-   wird er neu angelegt mit atomarer Kundennummer (Counter-Tabelle).
+1. **Kunde** (`AnfrageFunnelKunde`): Wird über die E-Mail-Adresse (Groß-/Kleinschreibung egal)
+   wiederverwendet – fehlt dort eine Telefonnummer, wird sie ergänzt; Name und
+   Kundenart des Bestandskunden bleiben unverändert. Sonst wird er neu angelegt
+   mit atomarer Kundennummer (Counter-Tabelle) und der Kundenart aus dem
+   Formular: Firma und öffentlicher Auftraggeber heißen wie die Firma, Vor- und
+   Nachname werden Ansprechpartner; Privatkunden heißen wie die Person.
 2. **Anfrage:** `bauvorhaben` = `<ServiceTyp> - <Projektarten>` (z.B.
    „Neubau - Wohnhaus, Sanierung"), `kurzbeschreibung` enthält Bauvorhaben und
    Funnel-Text (höchstens 1000 Zeichen).
 3. **AnfrageNotiz:** Erstellt vom System-Mitarbeiter „System Webseite" mit dem
-   vollständigen Funnel-Inhalt + Datenschutz-Consent (Datum + IP + Version).
+   vollständigen Funnel-Inhalt (mit Zeile „Kundenart: …“ und bei Geschäftskunden
+   „Firma: …“) + Datenschutz-Consent (Datum + IP + Version).
    Hochgeladene Bilder werden als `AnfrageNotizBild` mit gespeichert.
 4. **Bestätigungsmail:** Nach dem Speichern geht im Hintergrund die
    Bestätigung an den Interessenten (siehe Schritt 2). Scheitert sie, bleibt

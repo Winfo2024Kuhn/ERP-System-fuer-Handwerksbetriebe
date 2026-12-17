@@ -345,7 +345,7 @@ Wartungsläufe ohne Knopf im Frontend, Aufruf siehe `ADMIN_ENDPUNKTE.md`.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/` | Kunden suchen (`q`, `name`, `nummer`, `ort`, `email`, `typ`, `page`, `size`) |
+| `GET` | `/` | Kunden suchen (`q`, `name`, `nummer`, `ort`, `email`, `typ`, `kundenart`, `angabenFehlen`, `page`, `size` – höchstens 50 je Seite, Antwort mit `gesamt`) |
 | `GET` | `/duplikat-check` | Mögliche Dubletten beim Anlegen (E-Mail, Telefon, Name + PLZ …) |
 | `POST` | `/` | Kunde anlegen; bei Dubletten-Verdacht `409` mit Trefferliste, bestätigen per Header `X-Duplikat-Bestaetigt: true` |
 | `PUT` | `/{id}` | Kunde ändern |
@@ -357,6 +357,16 @@ Wartungsläufe ohne Knopf im Frontend, Aufruf siehe `ADMIN_ENDPUNKTE.md`.
 | `DELETE` | `/{id}/notizen/{notizId}` | Notiz löschen |
 
 Feld `geburtstag` (`YYYY-MM-DD` oder `null`): schreiben über Anlegen/Ändern (`POST /`, `PUT /{id}`), lesen nur in den Details (`GET /{id}`, auch die Antworten von Datenschutz-Sperre und Anonymisieren) – Datenminimierung: Suche/Liste, die Antwort von Anlegen/Ändern und der Kunde in Projekt-Antworten tragen ihn nicht; bei Firmen der Geburtstag des Ansprechpartners. Ein Datum in der Zukunft → 400 („Der Geburtstag darf nicht in der Zukunft liegen.“ im Feldfehler). Sperren und Anonymisieren (Datenschutz) leeren ihn. Im Kalender erscheint er ohne Jahr (`GET /api/kalender/geburtstage`).
+
+**Kundenart, USt-IdNr., Leitweg-ID (V470):** Felder `kundenart` (`PRIVAT` | `FIRMA` | `OEFFENTLICH`, in Antworten nie `null`), `ustIdNr` und `leitwegId` (je `string` oder `null`) in Liste, Details, Anlegen/Ändern und im Kunden der Projekt-Antwort. Regeln beim Speichern (`util/kunde/KundenSteuerAngaben`):
+- `kundenart` fehlt → beim Anlegen `PRIVAT`, beim Ändern unverändert; unbekannter Wert → 400 „Bitte wähle, ob es ein Privatkunde, eine Firma oder ein öffentlicher Auftraggeber ist.“
+- `ustIdNr`: Leerraum weg, groß; leer → `null`; Länderkürzel + 2–12 Zeichen, bei `DE` genau 9 Ziffern, sonst 400 „Die USt-IdNr. stimmt nicht. Sie beginnt mit dem Länderkürzel, z. B. DE123456789.“
+- `leitwegId`: getrimmt, groß; leer → `null`; `Grob(2–12 Ziffern)[-Fein(1–30 Buchstaben/Ziffern)]-Prüfziffer(2)`, Prüfziffer ISO/IEC 7064 Mod 97-10, sonst 400 „Die Leitweg-ID stimmt nicht. Sie steht im Auftrag der Behörde, z. B. 04011000-1234512345-06.“
+- Je Art: `PRIVAT` → beide Felder werden geleert; `FIRMA` → `leitwegId` wird geleert; `OEFFENTLICH` → beide erlaubt. Geprüft wird nur, was stehen bleibt. Beim Ändern gelten `ustIdNr`/`leitwegId` wie alle Felder als neuer Stand (fehlen sie, werden sie geleert).
+- Suche: `kundenart` filtert nach Art (unbekannt → 400 wie oben), `angabenFehlen=true` liefert nur Firmen ohne USt-IdNr. und öffentliche Auftraggeber ohne Leitweg-ID (in der Datenbank).
+- Bestand: V470 ordnet vorhandene Kunden einmalig nach dem Namen zu – Rechtsform oder Firmenwort (GmbH, Hausverwaltung …) → `FIRMA`, ganzes Behördenwort (Stadt, Gemeinde, Landkreis, Zweckverband, Freistaat, Bauamt, Schule, Grundschule, Gymnasium …) → `OEFFENTLICH`, sonst `PRIVAT` (auch WEG, Fahrschule). Namen wie „Markt …“, „Staatliches …“ oder „Bundesamt …“ erkennt sie nicht automatisch; solche Kunden stellt das Büro im Kundeneditor selbst um. Regeln im Kopf der Migration, PG-Test `DatenbankKompatibilitaetKundenartMigrationTest`.
+- Anonymisieren leert USt-IdNr. und Leitweg-ID; die Kundenart bleibt. Die Datenschutz-Sperre lässt beide stehen (wie die Anschrift).
+- Die ausgehende E-Rechnung nimmt beide aus dem Kunden des Dokuments (`ZUGFERD_E_INVOICING.md`).
 
 ---
 

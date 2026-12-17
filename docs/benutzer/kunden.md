@@ -9,24 +9,32 @@ In **Vorlagen & Stammdaten → Kunden** wird beim Tippen sofort gefiltert:
 - „Freitext“ sucht in Name, Kundennummer, Straße, Ort, Ansprechpartner, Telefon und Mobilnummer. Nach E-Mail-Adressen sucht das Feld nicht.
 - „Kundennummer“ und „Ort“ grenzen gezielt ein.
 - „Typ“: „Alle (Kunden & Anfrager)“, „Nur Kunden (mit Projekt)“ oder „Nur Anfrager (ohne Projekt)“.
+- „Kundenart“: Privatkunden, Firmen oder öffentliche Auftraggeber.
+- „Angaben für E-Rechnung fehlen“ (Häkchen unter den Feldern): zeigt nur Firmen ohne USt-IdNr. und öffentliche Auftraggeber ohne Leitweg-ID. So lassen sich fehlende Angaben nacheinander nachtragen.
 - „Filter zurücksetzen“ leert alle Felder.
 
-Die Kunden stehen als Karten nach Namen sortiert, 12 pro Seite („zurück“ / „Weiter“). Ein Klick auf eine Karte öffnet den Kunden.
+Die Kunden stehen als Karten nach Namen sortiert, 12 pro Seite („zurück“ / „Weiter“). Ein Klick auf eine Karte öffnet den Kunden. Jede Karte zeigt unter dem Ort die Kundenart („Privat“, „Firma“, „Öffentlich“); fehlt bei einer Firma die USt-IdNr. oder bei einem öffentlichen Auftraggeber die Leitweg-ID, steht daneben „USt-IdNr. fehlt“ bzw. „Leitweg-ID fehlt“.
+
+**Nach dem Update:** Die Kundenart der bisherigen Kunden hat das Programm einmal anhand des Namens geschätzt (zum Beispiel „GmbH“ als Firma, „Stadt“ oder „Gemeinde“ als öffentlicher Auftraggeber, alles andere als Privatkunde). Am besten mit „Kundenart“ und „Angaben für E-Rechnung fehlen“ kurz durchgehen und falsch Eingeordnete im Kunden unter „Bearbeiten“ richtigstellen.
 
 ## Neuen Kunden anlegen
 
 1. **Vorlagen & Stammdaten → Kunden** → „Neuer Kunde“.
-2. „Kundenname“ eintragen – das ist das einzige Pflichtfeld.
-3. Bei Bedarf „Ansprechpartner“, „Anrede“ (für die Begrüßung in E-Mails an den Kunden), „Geburtstag“ (bei Firmen der des Ansprechpartners), Adresse, „Telefon“, „Mobiltelefon“ und „E-Mail-Adressen“ ausfüllen.
-4. „Speichern“.
+2. Oben die **Kundenart** wählen: „Privatkunde“, „Firma“ oder „Öffentlicher Auftraggeber“ (Stadt, Gemeinde, Landkreis, Schule). Vorgewählt ist „Privatkunde“.
+3. Den Namen eintragen. Das ist das einzige Pflichtfeld. Je nach Kundenart heißt das Feld „Kundenname“, „Firmenname“ oder „Name der Behörde / Einrichtung“.
+4. Bei Bedarf „Ansprechpartner“, „Anrede“ (für die Begrüßung in E-Mails an den Kunden), „Geburtstag“ (bei Firmen der des Ansprechpartners), Adresse, „Telefon“, „Mobiltelefon“ und „E-Mail-Adressen“ ausfüllen.
+5. „Speichern“.
 
+- **Kundenart:** Sie legt fest, welche Angaben das Programm braucht und was in die E-Rechnung kommt. Bei „Firma“ und „Öffentlicher Auftraggeber“ ist die Anrede beim Anlegen auf „Firma“ (im Brief „Sehr geehrte Damen und Herren“) vorbelegt und lässt sich ändern.
+- **USt-IdNr.:** nur bei Firmen und öffentlichen Auftraggebern, freiwillig. Sie beginnt mit dem Länderkürzel, z. B. „DE123456789“ (bei deutschen Nummern genau 9 Ziffern). Leerzeichen und Kleinbuchstaben sind egal, das Programm schreibt sie zusammen und groß. Die Nummer kommt in die E-Rechnung.
+- **Leitweg-ID:** nur bei öffentlichen Auftraggebern, freiwillig, aber meist nötig: Ohne sie lehnt das Rechnungsportal der Behörde die E-Rechnung in der Regel ab. Sie steht im Auftrag oder in der Bestellung der Behörde, z. B. „04011000-1234512345-06“. Das Programm prüft Aufbau und Prüfziffer am Ende schon beim Verlassen des Feldes; stimmt sie nicht, steht die Meldung direkt darunter und gespeichert wird erst mit richtiger Leitweg-ID. Wechselt man auf „Privatkunde“, werden USt-IdNr. und Leitweg-ID nicht gespeichert, bei „Firma“ die Leitweg-ID nicht. Bereits verschickte Rechnungen ändern sich nicht.
 - **Kundennummer:** Mit dem Häkchen „Automatisch“ vergibt das Programm die nächste freie Nummer beim Speichern. Ohne Häkchen eine eigene Nummer eintragen; doppelte Nummern lehnt das Programm ab.
 - **Adresse:** Ab drei Buchstaben im Feld „Straße“ schlägt das Programm Adressen vor. Passt keiner, die Adresse einfach von Hand eintragen.
 - **Telefon:** Ist das Feld leer, schlägt das Programm die Vorwahl zum Ort vor.
 - **Geburtstag:** freiwillig. Ein Tag in der Zukunft lässt sich nicht wählen. Der Geburtstag erscheint im [Kalender](kalender.md) am PC und in der Handy-App, nur mit Tag und Monat, ohne Alter. Wer ihn dort sieht, legt ein Admin unter **Einstellungen → Kalender** fest.
 - **E-Mail:** Mit „Hinzufügen“ bis zu fünf Adressen. Ältere E-Mails von diesen Adressen ordnet das Programm danach selbst den Projekten und Anfragen des Kunden zu.
 
-Einen neuen Kunden kann man auch direkt beim Anlegen eines Projekts oder einer Anfrage erfassen („Neuen Kunden anlegen“).
+Einen neuen Kunden kann man auch direkt beim Anlegen eines Projekts oder einer Anfrage erfassen („Neuen Kunden anlegen“). Kundenart, USt-IdNr. und Leitweg-ID gibt es dort genauso.
 
 ## Doppelte Kunden vermeiden
 
@@ -39,7 +47,7 @@ Beim Speichern erscheint dann „Möglicher Doppel-Eintrag“:
 
 ## Kundendaten ändern
 
-In **Vorlagen & Stammdaten → Kunden** den Kunden öffnen und oben rechts auf „Bearbeiten“ klicken. Daten ändern und mit „Aktualisieren“ speichern. Auch die Kundennummer lässt sich hier ändern; sie muss eindeutig bleiben.
+In **Vorlagen & Stammdaten → Kunden** den Kunden öffnen und oben rechts auf „Bearbeiten“ klicken. Daten ändern und mit „Aktualisieren“ speichern. Auch die Kundenart lässt sich hier ändern. Auch die Kundennummer lässt sich hier ändern; sie muss eindeutig bleiben.
 
 ## Kunden löschen
 
@@ -47,7 +55,7 @@ Einen Kunden löschen geht nicht. Einzige Ausnahme: Hängt ein Kunde nur an eine
 
 ## Was zeigt die Kundenansicht?
 
-Ein Klick auf einen Kunden unter **Vorlagen & Stammdaten → Kunden** öffnet seine Ansicht. Oben stehen Name, Kundennummer, Adresse sowie „Gesamtumsatz“ (alle Projekte zusammen) und „Gewinn“ (Umsatz minus Projektkosten).
+Ein Klick auf einen Kunden unter **Vorlagen & Stammdaten → Kunden** öffnet seine Ansicht. Oben stehen Name, Kundennummer, Kundenart, Adresse sowie „Gesamtumsatz“ (alle Projekte zusammen) und „Gewinn“ (Umsatz minus Projektkosten).
 
 Darunter die Reiter, jeweils mit Anzahl:
 - **E-Mails:** alle E-Mails, die Projekten oder Anfragen des Kunden zugeordnet sind, mit Suche und Filter „Eingang“/„Ausgang“. Antworten sind zu einem Verlauf zusammengefasst; der Verlauf mit der neuesten Nachricht steht oben. Angezeigt werden zuerst 25 Verläufe, „Mehr laden“ holt die nächsten 25 (darunter steht z. B. „25 von 140 angezeigt“). Suche und Filter durchsuchen alle E-Mails, nicht nur die angezeigten; die Suche sucht in Absender, Empfänger, Betreff, Anhangnamen und Text. E-Mails, die noch keinem Projekt und keiner Anfrage zugeordnet sind, stehen hier nicht; die stehen im E-Mail-Center. Neue E-Mails und Antworten schreibt man im Projekt oder in der Anfrage. Das (i) neben dem Filter erklärt das in der Akte.
@@ -57,7 +65,7 @@ Darunter die Reiter, jeweils mit Anzahl:
 - **Dokumente:** alle Angebote, Auftragsbestätigungen, Rechnungen, Stornos und Mahnungen des Kunden, die neuesten oben. Stornierte Rechnungen tragen „storniert“. Ein Klick öffnet das zugehörige Projekt bzw. die Anfrage.
 - **Notizen:** eigene Notizen zum Kunden.
 
-Rechts stehen die „Kontaktdaten“ (beim Ansprechpartner auch sein Geburtstag, z. B. „Geburtstag: 17.12.“) und unter „Standort“ eine Karte mit der Adresse. Ein Klick auf eine E-Mail-Adresse öffnet das E-Mail-Programm des Rechners, nicht das E-Mail-Center.
+Rechts stehen die „Kontaktdaten“ (beim Ansprechpartner auch sein Geburtstag, z. B. „Geburtstag: 17.12.“; bei Firmen die USt-IdNr., bei öffentlichen Auftraggebern die Leitweg-ID, fehlt sie, steht dort „Nicht eingetragen“) und unter „Standort“ eine Karte mit der Adresse. Ein Klick auf eine E-Mail-Adresse öffnet das E-Mail-Programm des Rechners, nicht das E-Mail-Center.
 
 ## Notizen zum Kunden
 

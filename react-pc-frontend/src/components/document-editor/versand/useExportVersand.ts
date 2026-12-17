@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { useConfirm } from '../../ui/confirm-dialog';
 import { useToast } from '../../ui/toast';
 import { brauchtBuchungsWarnung } from '../helpers';
-import { pruefeFirmendatenFuerERechnung } from '../eRechnungPruefung';
+import { pruefeVorERechnung } from '../eRechnungPruefung';
 import type { PdfFormat } from '../EmailFormatDialog';
 import { erzeugePdf, ladePdfHerunter, legePdfAb, pdfEndpunkt } from './pdfAblage';
 import { halteStandFest } from '../../dokument/staende/staendeApi';
@@ -14,6 +15,7 @@ import type { VersandKontext } from './versandTypen';
  */
 export function useExportVersand(k: VersandKontext) {
     const toast = useToast();
+    const confirm = useConfirm();
     const [formatOffen, setFormatOffen] = useState(false);
     const [warnungOffen, setWarnungOffen] = useState(false);
     /** Gewähltes Format, solange die Buchungswarnung offen ist. */
@@ -31,7 +33,19 @@ export function useExportVersand(k: VersandKontext) {
         try {
             // E-Rechnung: Firmendaten VOR dem Buchen prüfen, sonst bliebe die Rechnung
             // gebucht und gesperrt, ohne dass ein PDF entsteht.
-            if (format === 'zugferd') await pruefeFirmendatenFuerERechnung();
+            // Fehlt einer Behörde die Leitweg-ID, wird nachgefragt: Hier wird sofort gebucht
+            // und festgeschrieben, ein kurzer Hinweis ginge leicht unter.
+            if (format === 'zugferd') {
+                const weiter = await pruefeVorERechnung(k.kontextDaten.kundeId, hinweis => confirm({
+                    title: 'Leitweg-ID fehlt',
+                    message: hinweis,
+                    confirmLabel: 'Trotzdem erstellen',
+                    cancelLabel: 'Abbrechen',
+                    variant: 'warning',
+                    standardFokus: 'abbrechen',
+                }));
+                if (!weiter) return;
+            }
             k.versandDatum.uebernehmen();
             await k.handleSave();
             if (buchen && !(await k.bucheDokument())) throw new Error('Buchung fehlgeschlagen');

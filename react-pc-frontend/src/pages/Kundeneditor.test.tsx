@@ -123,6 +123,48 @@ describe('Kundeneditor – Pagination und Filter', () => {
         expect(listenRequests().length).toBeLessThanOrEqual(8);
     });
 
+    it('filtert nach Kundenart und nach fehlenden Angaben und springt dabei auf Seite 1', async () => {
+        const user = userEvent.setup();
+        renderKundeneditor();
+        await waitFor(() => expect(letzterListenRequest().get('page')).toBe('0'));
+        await user.click(screen.getByRole('button', { name: /weiter/i }));
+        await waitFor(() => expect(letzterListenRequest().get('page')).toBe('1'));
+
+        await user.click(screen.getByRole('combobox', { name: 'Kundenart' }));
+        await user.click(screen.getByRole('option', { name: 'Öffentliche Auftraggeber' }));
+        await waitFor(() => {
+            expect(letzterListenRequest().get('kundenart')).toBe('OEFFENTLICH');
+            expect(letzterListenRequest().get('page')).toBe('0');
+        });
+        expect(letzterListenRequest().has('angabenFehlen')).toBe(false);
+
+        await user.click(screen.getByRole('checkbox', { name: 'Angaben für E-Rechnung fehlen' }));
+        await waitFor(() => expect(letzterListenRequest().get('angabenFehlen')).toBe('true'));
+
+        await user.click(screen.getByRole('button', { name: 'Mehr zu: Angaben für E-Rechnung fehlen' }));
+        expect(screen.getByText(/Firmen ohne USt-IdNr\. und öffentliche Auftraggeber ohne Leitweg-ID/)).toBeInTheDocument();
+        await user.keyboard('{Escape}');
+
+        await user.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+        await waitFor(() => {
+            expect(letzterListenRequest().has('kundenart')).toBe(false);
+            expect(letzterListenRequest().has('angabenFehlen')).toBe(false);
+        });
+    });
+
+    it('zeigt die Kundenart dezent auf der Karte', async () => {
+        fetchMock.mockImplementation((url: string) => Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(url.startsWith('/api/kunden?')
+                ? { kunden: [{ id: 1, name: 'Stadt Musterstadt', kundennummer: 'K-1', kundenart: 'OEFFENTLICH', leitwegId: null }], gesamt: 1 }
+                : {}),
+        }));
+        renderKundeneditor();
+        expect(await screen.findByText('Stadt Musterstadt')).toBeInTheDocument();
+        expect(screen.getByText('Öffentlich')).toBeInTheDocument();
+        expect(screen.getByText('Leitweg-ID fehlt')).toBeInTheDocument();
+    });
+
     it('zeigt keinen Filtern-Button, weil live gefiltert wird', async () => {
         renderKundeneditor();
 

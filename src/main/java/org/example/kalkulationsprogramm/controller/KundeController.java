@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import jakarta.validation.Valid;
 import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.KundeNotiz;
+import org.example.kalkulationsprogramm.domain.KundenArt;
 import org.example.kalkulationsprogramm.dto.Kunde.KundeCreateRequestDto;
 import org.example.kalkulationsprogramm.dto.Kunde.KundeDatenschutzSperreRequestDto;
 import org.example.kalkulationsprogramm.dto.Kunde.KundeDetailDto;
@@ -24,6 +25,7 @@ import org.example.kalkulationsprogramm.service.KundenDetailService;
 import org.example.kalkulationsprogramm.service.KundennummerService;
 import org.example.kalkulationsprogramm.service.PostfachSichtbarkeitService;
 import org.example.kalkulationsprogramm.util.Telefonnummer;
+import org.example.kalkulationsprogramm.util.kunde.KundenSteuerAngaben;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -75,6 +77,8 @@ public class KundeController {
                                               @RequestParam(value = "email", required = false) String email,
                                               @RequestParam(value = "typ", required = false) String typ,
                                               @RequestParam(value = "gesperrte", defaultValue = "false") boolean gesperrte,
+                                              @RequestParam(value = "kundenart", required = false) String kundenart,
+                                              @RequestParam(value = "angabenFehlen", defaultValue = "false") boolean angabenFehlen,
                                               @RequestParam(value = "page", defaultValue = "0") int page,
                                               @RequestParam(value = "size", defaultValue = "50") int size,
                                               Authentication authentication) {
@@ -82,11 +86,13 @@ public class KundeController {
             // Gesperrte Daten dürfen nur noch für die Aufbewahrung genutzt werden (Art. 18 DSGVO).
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Nur Admins sehen gesperrte Kunden.");
         }
+        KundenArt art = KundenSteuerAngaben.kundenart(kundenart);
         int pageIndex = Math.max(page, 0);
         int pageSize = Math.min(Math.max(size, 1), 50);
 
         Page<Kunde> result = kundeRepository.findAll(
-                KundenSuche.spezifikation(query, name, kundennummer, ort, email, typ, gesperrte),
+                KundenSuche.spezifikation(query, name, kundennummer, ort, email, typ, gesperrte)
+                        .and(KundenSuche.nachArt(art, angabenFehlen)),
                 PageRequest.of(pageIndex, pageSize, KundenSuche.SORTIERUNG)
         );
 
@@ -281,6 +287,7 @@ public class KundeController {
         kunde.setName(request.getName().trim());
         kunde.setAnrede(Anrede.fromString(request.getAnrede()));
         kunde.setAnsprechspartner(trimToNull(request.getAnsprechspartner()));
+        KundenSteuerAngaben.uebernimm(kunde, request.getKundenart(), request.getUstIdNr(), request.getLeitwegId());
         kunde.setGeburtstag(request.getGeburtstag());
         kunde.setStrasse(trimToNull(request.getStrasse()));
         kunde.setPlz(trimToNull(request.getPlz()));

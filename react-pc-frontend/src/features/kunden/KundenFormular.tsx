@@ -9,13 +9,15 @@ import { DatePicker } from '../../components/ui/datepicker';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Select } from '../../components/ui/select-custom';
-import { ANREDE_AUSWAHL } from '../../lib/briefanrede';
 import { heuteIso } from '../../lib/datum';
 import type { KundeDetail } from '../../types';
+import { KUNDEN_ANREDE_AUSWAHL, KUNDENART_TEXTE } from './kundenArt';
+import { KundenArtAuswahl } from './KundenArtAuswahl';
 import { KundenEmailFelder } from './KundenEmailFelder';
+import { KundenSteuerFelder } from './KundenSteuerFelder';
 import { useKundenFormular } from './useKundenFormular';
 
-const ANREDE_OPTIONS = [{ value: '', label: 'Bitte wählen' }, ...ANREDE_AUSWAHL];
+const ANREDE_OPTIONS = [{ value: '', label: 'Bitte wählen' }, ...KUNDEN_ANREDE_AUSWAHL];
 
 export interface KundenFormularProps {
     kunde: KundeDetail;
@@ -31,6 +33,7 @@ export const KundenFormular: React.FC<KundenFormularProps> = ({ kunde, isCreatin
     const f = useKundenFormular({ kunde, isCreating, onSave });
     const { formData, setFeld } = f;
     const titelId = useId();
+    const artText = KUNDENART_TEXTE[f.kundenart];
 
     const handleBestehendenWaehlen = (treffer: KundeDuplikatTreffer) => {
         f.setDuplikate(null);
@@ -39,8 +42,9 @@ export const KundenFormular: React.FC<KundenFormularProps> = ({ kunde, isCreatin
 
     return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-            <div role="dialog" aria-modal="true" aria-labelledby={titelId} className="bg-white rounded-2xl shadow-xl w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto">
-                <div className="p-6 space-y-6">
+            {/* Kopf und Knopfleiste bleiben stehen, nur die Felder scrollen: „Speichern“ ist immer sichtbar. */}
+            <div role="dialog" aria-modal="true" aria-labelledby={titelId} className="bg-white rounded-2xl shadow-xl w-full max-w-2xl mx-4 max-h-[90vh] flex flex-col">
+                <div className="px-6 pt-6 pb-4 shrink-0">
                     <div className="flex items-center justify-between gap-3">
                         <div>
                             <p className="text-xs uppercase tracking-wide text-slate-500">
@@ -54,7 +58,9 @@ export const KundenFormular: React.FC<KundenFormularProps> = ({ kunde, isCreatin
                             <X className="w-6 h-6" />
                         </button>
                     </div>
+                </div>
 
+                <div className="flex-1 min-h-0 overflow-y-auto px-6 pb-6 pt-1 space-y-6">
                     {f.error && (
                         <div className="p-3 bg-rose-50 border border-rose-200 text-sm text-rose-800 rounded-lg">
                             {f.error}
@@ -72,6 +78,8 @@ export const KundenFormular: React.FC<KundenFormularProps> = ({ kunde, isCreatin
                             onTrefferKlick={handleBestehendenWaehlen}
                         />
                     )}
+
+                    <KundenArtAuswahl wert={f.kundenart} onAendern={f.artWaehlen} />
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
@@ -98,8 +106,8 @@ export const KundenFormular: React.FC<KundenFormularProps> = ({ kunde, isCreatin
                             />
                         </div>
                         <div>
-                            <Label htmlFor="name">Kundenname *</Label>
-                            <Input id="name" value={formData.name} onChange={e => setFeld('name', e.target.value)} placeholder="Unternehmensname" />
+                            <Label htmlFor="name">{artText.nameBeschriftung} *</Label>
+                            <Input id="name" value={formData.name} onChange={e => setFeld('name', e.target.value)} placeholder={artText.namePlatzhalter} />
                         </div>
                         <div>
                             <Label htmlFor="ansprechspartner">Ansprechpartner</Label>
@@ -127,6 +135,14 @@ export const KundenFormular: React.FC<KundenFormularProps> = ({ kunde, isCreatin
                             <p id="geburtstag-hinweis" className="mt-1 text-xs text-slate-500">Bei Firmen der Geburtstag des Ansprechpartners. Freiwillig, erscheint im Kalender ohne Alter.</p>
                         </div>
                     </div>
+
+                    <KundenSteuerFelder
+                        kundenart={f.kundenart}
+                        ustIdNr={formData.ustIdNr || ''}
+                        leitwegId={formData.leitwegId || ''}
+                        onAendern={(feld, wert) => setFeld(feld, wert)}
+                        fehlerZeigen={f.steuerFehlerZeigen}
+                    />
 
                     <AddressAutocomplete
                         value={{ strasse: formData.strasse || '', plz: formData.plz || '', ort: formData.ort || '' }}
@@ -166,16 +182,16 @@ export const KundenFormular: React.FC<KundenFormularProps> = ({ kunde, isCreatin
                         onHinzufuegen={f.emailHinzufuegen}
                         onEntfernen={f.emailEntfernen}
                     />
+                </div>
 
-                    <div className="flex gap-3 pt-2 border-t">
-                        <Button className="bg-rose-600 text-white hover:bg-rose-700" onClick={() => f.speichern(false)} disabled={f.saving}>
-                            <Save className="w-4 h-4" />
-                            {f.saving ? 'Speichern...' : (isCreating ? 'Speichern' : 'Aktualisieren')}
-                        </Button>
-                        <Button variant="outline" onClick={onCancel}>
-                            <X className="w-4 h-4" /> Abbrechen
-                        </Button>
-                    </div>
+                <div className="flex gap-3 px-6 py-4 border-t border-slate-200 shrink-0">
+                    <Button className="bg-rose-600 text-white hover:bg-rose-700" onClick={() => f.speichern(false)} disabled={f.saving}>
+                        <Save className="w-4 h-4" />
+                        {f.saving ? 'Speichert …' : (isCreating ? 'Speichern' : 'Aktualisieren')}
+                    </Button>
+                    <Button variant="outline" onClick={onCancel}>
+                        <X className="w-4 h-4" /> Abbrechen
+                    </Button>
                 </div>
 
                 <KundeDuplikatBestaetigungModal

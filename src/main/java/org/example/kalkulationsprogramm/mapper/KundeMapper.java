@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.mapper;
 
 import org.example.kalkulationsprogramm.domain.Kunde;
+import org.example.kalkulationsprogramm.domain.KundenArt;
 import org.example.kalkulationsprogramm.dto.Kunde.KundeListItemDto;
 import org.example.kalkulationsprogramm.dto.Kunde.KundeResponseDto;
 import org.springframework.stereotype.Component;
@@ -17,6 +18,9 @@ public class KundeMapper {
         dto.setName(kunde.getName());
         dto.setAnrede(kunde.getAnrede() != null ? kunde.getAnrede().name() : null);
         dto.setAnsprechspartner(kunde.getAnsprechspartner());
+        dto.setKundenart(kundenart(kunde));
+        dto.setUstIdNr(kunde.getUstIdNr());
+        dto.setLeitwegId(kunde.getLeitwegId());
         dto.setStrasse(kunde.getStrasse());
         dto.setPlz(kunde.getPlz());
         dto.setOrt(kunde.getOrt());
@@ -39,6 +43,9 @@ public class KundeMapper {
         dto.setName(kunde.getName());
         dto.setAnrede(kunde.getAnrede() != null ? kunde.getAnrede().name() : null);
         dto.setAnsprechspartner(kunde.getAnsprechspartner());
+        dto.setKundenart(kundenart(kunde));
+        dto.setUstIdNr(kunde.getUstIdNr());
+        dto.setLeitwegId(kunde.getLeitwegId());
         dto.setStrasse(kunde.getStrasse());
         dto.setPlz(kunde.getPlz());
         dto.setOrt(kunde.getOrt());
@@ -46,5 +53,10 @@ public class KundeMapper {
         dto.setMobiltelefon(kunde.getMobiltelefon());
         dto.setKundenEmails(kunde.getKundenEmails());
         return dto;
+    }
+
+    /** Kundenart für Antworten: nie {@code null}, ohne Angabe Privatkunde. */
+    public static String kundenart(Kunde kunde) {
+        return kunde.getKundenart() != null ? kunde.getKundenart().name() : KundenArt.PRIVAT.name();
     }
 }

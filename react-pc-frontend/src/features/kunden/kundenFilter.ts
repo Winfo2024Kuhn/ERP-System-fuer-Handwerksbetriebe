@@ -5,9 +5,13 @@ export interface KundenFilter {
     typ: string;
     /** 'true' = nur gesperrte Kunden (nur Admins), sonst leer. */
     gesperrte: string;
+    /** PRIVAT | FIRMA | OEFFENTLICH, leer = alle. */
+    kundenart: string;
+    /** 'true' = nur Firmen ohne USt-IdNr. und Behörden ohne Leitweg-ID, sonst leer. */
+    angabenFehlen: string;
 }
 
-export const LEERE_FILTER: KundenFilter = { q: '', nummer: '', ort: '', typ: '', gesperrte: '' };
+export const LEERE_FILTER: KundenFilter = { q: '', nummer: '', ort: '', typ: '', gesperrte: '', kundenart: '', angabenFehlen: '' };
 
 export const TYP_OPTIONS = [
     { value: '', label: 'Alle (Kunden & Anfrager)' },

@@ -200,6 +200,8 @@ Für Gutschriften und das Storno einer Gutschrift gibt es diesen Weg nicht. Lehn
 
 Bei „PDF“ und „E-Mail“ im Dokument-Editor „ZUGFeRD PDF“ wählen („PDF mit maschinenlesbaren Rechnungsdaten“). Dafür müssen die eigenen Firmendaten vollständig sein: Firmenname, Straße, PLZ, Ort und Umsatzsteuer-ID oder Steuernummer. Fehlt etwas, nennt das Programm die Angaben; ein Admin ergänzt sie unter **Vorlagen & Stammdaten → Firma**. Eine reine XRechnung (nur XML) gibt es nicht.
 
+Ist der Kunde ein öffentlicher Auftraggeber (Kundenart beim [Kunden](kunden.md)) und fehlt seine Leitweg-ID, lehnt das Rechnungsportal der Behörde die Rechnung wahrscheinlich ab. Beim Herunterladen („PDF“) fragt das Programm deshalb vorher nach: „Abbrechen“ bucht nichts, „Trotzdem erstellen“ bucht und erzeugt die E-Rechnung. Beim Versand per E-Mail erscheint nur ein gelber Hinweis, die Mail lässt sich vor dem Senden noch prüfen. Am besten die Leitweg-ID vorher beim Kunden nachtragen.
+
 ## Wo sehe ich alle Rechnungen?
 
 Unter **Finanzen & Controlling → Rechnungen** stehen alle gebuchten und stornierten Rechnungen, nach „Jahr:“ und „Monat:“ gefiltert, mit Suche („Suchen nach Nr, Betrag, Name...“). Reiter „Ausgangsrechnungen“ (an Kunden) und „Eingangsrechnungen“ (von Lieferanten). Oben stehen „Gesamtsumme“, „Rechnungen“, „Offen“ und „Bezahlt“.

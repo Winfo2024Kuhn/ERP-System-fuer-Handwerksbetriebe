@@ -142,26 +142,33 @@ class DatenbankKompatibilitaetSucheTest {
         String gross = kennung.toUpperCase(Locale.ROOT);
         List<String> fehler = new ArrayList<>();
         // Freitext ohne Gross-/Kleinschreibung
-        kunden(fehler, "Freitext", k -> k.sucheKunden("MUSTERMANN " + gross, null, null, null, null, null, false, 0, 50, null),
+        kunden(fehler, "Freitext", k -> k.sucheKunden("MUSTERMANN " + gross, null, null, null, null, null, false, null, false, 0, 50, null),
                 "Max Mustermann");
-        kunden(fehler, "Name + Ort mit Umlaut", k -> k.sucheKunden(null, gross, null, "WÜRZBURG", null, null, false, 0, 50, null),
+        kunden(fehler, "Name + Ort mit Umlaut", k -> k.sucheKunden(null, gross, null, "WÜRZBURG", null, null, false, null, false, 0, 50, null),
                 "Erika Musterfrau", "Max Mustermann");
-        kunden(fehler, "Kundennummer", k -> k.sucheKunden(null, null, "k-" + kennung, null, null, null, false, 0, 50, null),
+        kunden(fehler, "Kundennummer", k -> k.sucheKunden(null, null, "k-" + kennung, null, null, null, false, null, false, 0, 50, null),
                 "Erika Musterfrau", "Max Mustermann");
         // Zwei passende Adressen beim selben Kunden: trotzdem nur eine Zeile
-        kunden(fehler, "E-Mail", k -> k.sucheKunden(null, null, null, null, kennung + "@EXAMPLE", null, false, 0, 50, null),
+        kunden(fehler, "E-Mail", k -> k.sucheKunden(null, null, null, null, kennung + "@EXAMPLE", null, false, null, false, 0, 50, null),
                 "Erika Musterfrau", "Max Mustermann");
-        kunden(fehler, "Typ Kunde", k -> k.sucheKunden(null, kennung, null, null, null, "KUNDE", false, 0, 50, null),
+        kunden(fehler, "Typ Kunde", k -> k.sucheKunden(null, kennung, null, null, null, "KUNDE", false, null, false, 0, 50, null),
                 "Max Mustermann");
-        kunden(fehler, "Typ Anfrager", k -> k.sucheKunden(null, kennung, null, null, null, "ANFRAGER", false, 0, 50, null),
+        kunden(fehler, "Typ Anfrager", k -> k.sucheKunden(null, kennung, null, null, null, "ANFRAGER", false, null, false, 0, 50, null),
                 "Erika Musterfrau");
         kunden(fehler, "alle Filter", k -> k.sucheKunden("muster", kennung, "K-" + gross, "würzburg",
-                "rechnung." + kennung, "KUNDE", false, 0, 50, null), "Max Mustermann");
+                "rechnung." + kennung, "KUNDE", false, null, false, 0, 50, null), "Max Mustermann");
+        // Kundenart und fehlende Steuerangaben (V470): beide Testkunden sind Privatkunden
+        kunden(fehler, "Kundenart", k -> k.sucheKunden(null, kennung, null, null, null, null, false, "privat", false,
+                0, 50, null), "Erika Musterfrau", "Max Mustermann");
+        kunden(fehler, "Kundenart Firma", k -> k.sucheKunden(null, kennung, null, null, null, null, false, "FIRMA", false,
+                0, 50, null));
+        kunden(fehler, "Angaben fehlen", k -> k.sucheKunden(null, kennung, null, null, null, null, false, null, true,
+                0, 50, null));
         // Datenschutz-Sperre (Issue #264): keiner der Testkunden ist gesperrt
         // Nur Admins dürfen gesperrte Kunden auflisten (Issue #264)
         var admin = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken("chef", null,
                 org.springframework.security.core.authority.AuthorityUtils.createAuthorityList("ROLE_ADMIN"));
-        kunden(fehler, "nur gesperrte", k -> k.sucheKunden(null, kennung, null, null, null, null, true, 0, 50, admin));
+        kunden(fehler, "nur gesperrte", k -> k.sucheKunden(null, kennung, null, null, null, null, true, null, false, 0, 50, admin));
         assertThat(fehler).as("Kundensuchen, die auf dieser Datenbank scheitern oder anderes finden").isEmpty();
     }
 

@@ -1,6 +1,6 @@
 # ZUGFeRD & E-Invoicing – Elektronische Rechnungsstellung
 
-> Stand: 12.10.2026 – Export mit echten Positionen, Steuersatz je Position, Zahlungsziel und Käuferanschrift; mit dem Mustang-Validator geprüft (PDF/A-3 und EN 16931 gültig).
+> Stand: 17.12.2026 – Käufer-USt-IdNr. (BT-48) und Leitweg-ID (BT-10) aus dem Kunden. Stand 12.10.2026 – Export mit echten Positionen, Steuersatz je Position, Zahlungsziel und Käuferanschrift; mit dem Mustang-Validator geprüft (PDF/A-3 und EN 16931 gültig).
 
 ## Übersicht
 
@@ -84,21 +84,26 @@ ZugferdDaten ausRechnung(RechnungDto rechnung)
 | Käufer (BG-7/BG-8) | Kundenname, Kundennummer, Rechnungsanschrift | Die Anschrift ist im Editor Freitext; der Mapper zerlegt sie: letzte Zeile mit PLZ + Ort, darüber die Straße, alle übrigen Zeilen werden Adresszusatz. Land aus Kennzeichen (`A-1010 Wien`, `E-28001 Madrid`) oder einer Länderzeile direkt unter dem Ort (`Schweiz`), sonst **DE** (BR-11). Eine erste Zeile gleich dem Kundennamen wird übersprungen; fehlt der Name: „Kunde“. |
 | Fälligkeit (BT-9) | `zahlungszielTage` | Rechnungsdatum + Zahlungsziel; ohne Angabe **8 Tage** wie der Editor (`DEFAULT_ZAHLUNGSZIEL_TAGE`). Zahlungsbedingung (BT-20) auf Deutsch: „Zahlbar bis 11.11.2026.“ Nur für Rechnung, Teil-, Abschlags- und Schlussrechnung und nur, wenn etwas zu zahlen ist. Angebot, Auftragsbestätigung, Gutschrift und Storno mit positivem Betrag bekommen stattdessen „Keine Zahlung fällig.“ (BR-CO-25 verlangt eine der beiden Angaben). |
 | Leistungsdatum (BT-72) | `leistungsDatum` | `ActualDeliverySupplyChainEvent` |
+| Käuferreferenz (BT-10) | Leitweg-ID des Kunden (nur öffentlicher Auftraggeber) | `BuyerReference` über `Invoice.setReferenceNumber`. Ohne sie lehnen Behördenportale die Rechnung ab. Fehlt sie, fehlt das Element; die E-Rechnung entsteht trotzdem. |
+| USt-IdNr. des Käufers (BT-48) | USt-IdNr. des Kunden (Firma, öffentlicher Auftraggeber) | `SpecifiedTaxRegistration` mit `schemeID="VA"` über `TradeParty.setVATID`; fehlt sie, fehlt das Element. |
 | Verkäufer (BG-4) | Firmendaten | Name, Straße, PLZ, Ort, Land `DE`, USt-IdNr. und/oder Steuernummer (ohne USt-IdNr. dient die Steuernummer zugleich als Kennung, BR-CO-26), Kontakt (Geschäftsführer bzw. Firmenname, Telefon, E-Mail), Bankverbindung (IBAN, BIC), falls hinterlegt |
 
 Netto, Steuer und Brutto (BT-106 … BT-115) rechnet Mustang aus den Zeilen und Abzügen.
+
+**Käufer-Steuerangaben kommen vom Server, nicht vom Browser:** `service/zugferd/ZugferdKaeuferErmittlung` sucht das Ausgangsdokument über die Rechnungsnummer (`dokument_nummer` ist eindeutig) und nimmt dessen Kunden (Rechnungsadresse), ohne ihn den Kunden des Projekts, sonst den der Anfrage. `ZugferdKaeufer.aus(kunde)` liefert nach Kundenart: Privat → nichts, Firma → USt-IdNr., öffentlich → USt-IdNr. und Leitweg-ID; nur Werte, die die Prüfung in `util/kunde/KundenSteuerAngaben` bestehen. Name und Anschrift bleiben wie bisher aus dem Editor, damit sie zum PDF passen. Gilt für alle drei Wege über `erzeuge(…)`; bei den alten Upload-Endpunkten nur, wenn die mitgeschickte Rechnungsnummer ein Ausgangsdokument ist.
 
 Ohne Positionen erzeugt `ZugferdErstellService` eine Sammelposition über `betragNetto` – fehlt der, wird er aus `betrag` und `mwstSatz` zurückgerechnet. Die alten Endpunkte `/api/anfragen|projekte/{id}/zugferd` nutzen immer diesen Weg: Positionen, Abzüge und Verweise aus der Client-Anfrage verwerfen sie, weil das hochgeladene PDF nur einen Betrag zeigt.
 
 **Prüfung der Firmendaten (`baueVerkaeufer`)** – fehlt etwas, wird mit `FirmenstammdatenUnvollstaendigException` (HTTP 422) abgebrochen:
 - Firmenname, Straße, Postleitzahl, Ort
 - Umsatzsteuer-ID **oder** Steuernummer
-- Eine angegebene USt-IdNr. muss mit dem Ländercode beginnen (Format `DE123456789`)
+- Eine angegebene USt-IdNr. muss mit dem Ländercode beginnen (Format `DE123456789`, bei DE genau neun Ziffern) – dieselbe Prüfung wie beim Kunden (`KundenSteuerAngaben`)
 
 ### 1.6 Prüfung
 
 - **Validator:** `DokumentGeneratorControllerZugferdExportTest` erzeugt Rechnung, Schlussrechnung, Abschlagsrechnung, Storno und Angebot über den echten Controller-Weg, prüft sie mit dem Mustang-Validator (PDF/A-3 und Schematron EN 16931 / ZUGFeRD 2.3.3) und gleicht den Zahlbetrag im XML mit dem Text des gedruckten PDFs ab. `ZugferdErstellServiceTest` prüft gemischte Sätze (7 % und 19 %), Positionsrabatt, negative Preise, Abzüge und Zuschläge sowie Vorrechnungs-Verweise.
-- **Übrige Hinweise des Validators** stammen aus den XRechnung-/PEPPOL-Regeln (Leitweg-ID BT-10, XRechnung-Kennung BT-24, elektronische Adresse des Käufers). Sie gelten für Rechnungen an Behörden (B2G), nicht für ZUGFeRD im B2B-Verkehr.
+- `ZugferdKaeuferXmlTest` prüft BT-10 und BT-48 im XML (und dass ohne Angaben keine leeren Elemente entstehen) samt Validator, `ZugferdKaeuferErmittlungTest` den Weg Dokument → Kunde.
+- **Übrige Hinweise des Validators** stammen aus den XRechnung-/PEPPOL-Regeln (XRechnung-Kennung BT-24, elektronische Adresse des Käufers). Die Leitweg-ID (BT-10) schreibt das ERP seit V470 für öffentliche Auftraggeber mit hinterlegter Leitweg-ID.
 - Bekannte Grenzen: siehe Abschnitt 6.4.
 
 ---
@@ -270,6 +275,8 @@ Der Dateiname wird nur genutzt, um den Dokumenttyp zu erraten – er ist keine e
 | Leistungsdatum | Actual Delivery Date (BT-72) |
 | Rechnungsdatum + Zahlungsziel | Due Date (BT-9), Payment Terms (BT-20) |
 | Kundenname, Kundennummer | Buyer Name (BT-44), Buyer ID (BT-46) |
+| Leitweg-ID des Kunden (gespeichert) | Buyer Reference (BT-10) |
+| USt-IdNr. des Kunden (gespeichert) | Buyer VAT identifier (BT-48) |
 | Rechnungsanschrift | Buyer Address (BT-50 … BT-55) |
 | Position: Titel, Langtext, Menge, Einheit, Einzelpreis | Item Name (BT-153), Description (BT-154), Quantity (BT-129), Unit (BT-130), Net Price (BT-146) |
 | Position: Rabatt | Line Allowance (BG-27) |

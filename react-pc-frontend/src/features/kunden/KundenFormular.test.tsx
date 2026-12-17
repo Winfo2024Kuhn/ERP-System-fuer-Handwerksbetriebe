@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/ui/toast';
 import type { KundeDetail } from '../../types';
 import { KundenFormular } from './KundenFormular';
+import { LEITWEG_FEHLER, USTID_FEHLER } from '../../lib/kundenSteuerAngaben';
 
 /** Geburtstag des Ansprechpartners im Kundenformular. Nur Dummy-Daten. */
 
@@ -136,3 +137,79 @@ describe('KundenFormular – E-Mail-Adressen', () => {
     });
 });
 
+
+describe('KundenFormular – Kundenart, USt-IdNr. und Leitweg-ID', () => {
+    it('zeigt bei einer Firma „Firmenname“ und die USt-IdNr., beim Wechsel zur Behörde die Leitweg-ID', async () => {
+        const user = userEvent.setup();
+        renderFormular({ ...KUNDE, kundenart: 'FIRMA', ustIdNr: 'DE123456789' });
+        expect(screen.getByRole('radio', { name: /Firma/ })).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByLabelText('Firmenname *')).toHaveValue('Muster GmbH');
+        expect(screen.getByLabelText('USt-IdNr.')).toHaveValue('DE123456789');
+        expect(screen.queryByLabelText('Leitweg-ID')).not.toBeInTheDocument();
+
+        await user.click(screen.getByRole('radio', { name: /Öffentlicher Auftraggeber/ }));
+        expect(screen.getByLabelText('Name der Behörde / Einrichtung *')).toBeInTheDocument();
+        expect(screen.getByLabelText('Leitweg-ID')).toBeInTheDocument();
+    });
+
+    it('schickt Kundenart und normalisierte Angaben mit', async () => {
+        const user = userEvent.setup();
+        const onSave = renderFormular({ ...KUNDE, kundenart: 'OEFFENTLICH' });
+        await user.type(screen.getByLabelText('Leitweg-ID'), '04011000-1234512345-06');
+        await user.type(screen.getByLabelText('USt-IdNr.'), 'de 123456789');
+        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        await waitFor(() => expect(onSave).toHaveBeenCalled());
+        expect(gespeichert[0]).toMatchObject({ kundenart: 'OEFFENTLICH', leitwegId: '04011000-1234512345-06', ustIdNr: 'DE123456789' });
+    });
+
+    it('schickt beim Wechsel zu Privat weder Leitweg-ID noch USt-IdNr.', async () => {
+        const user = userEvent.setup();
+        const onSave = renderFormular({ ...KUNDE, kundenart: 'OEFFENTLICH', leitwegId: '04011000-1234512345-06', ustIdNr: 'DE123456789' });
+        await user.click(screen.getByRole('radio', { name: /Privatkunde/ }));
+        expect(screen.getByLabelText('Kundenname *')).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        await waitFor(() => expect(onSave).toHaveBeenCalled());
+        expect(gespeichert[0]).toMatchObject({ kundenart: 'PRIVAT', leitwegId: null, ustIdNr: null });
+    });
+
+    it('speichert nicht bei falscher Leitweg-ID und meldet es am Feld und per Toast', async () => {
+        const user = userEvent.setup();
+        const onSave = renderFormular({ ...KUNDE, kundenart: 'OEFFENTLICH' });
+        await user.type(screen.getByLabelText('Leitweg-ID'), '04011000-1234512345-07');
+        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        expect(await screen.findAllByText(LEITWEG_FEHLER)).toHaveLength(2);
+        expect(gespeichert).toHaveLength(0);
+        expect(onSave).not.toHaveBeenCalled();
+    });
+
+    it('zeigt eine Ablehnung des Servers per Toast', async () => {
+        const user = userEvent.setup();
+        serverAntwort = { status: 400, body: { status: 400, message: USTID_FEHLER } };
+        const onSave = renderFormular({ ...KUNDE, kundenart: 'FIRMA', ustIdNr: 'DE123456789' });
+        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent(USTID_FEHLER);
+        expect(onSave).not.toHaveBeenCalled();
+    });
+
+    it('belegt bei der Neuanlage einer Firma die Anrede „Firma“ vor', async () => {
+        const user = userEvent.setup();
+        render(
+            <ToastProvider>
+                <KundenFormular kunde={{ ...KUNDE, id: 0, kundennummer: '', anrede: '' }} isCreating onSave={vi.fn()} onCancel={vi.fn()} onBestehendenOeffnen={vi.fn()} />
+            </ToastProvider>
+        );
+        expect(screen.getByRole('radio', { name: /Privatkunde/ })).toHaveAttribute('aria-checked', 'true');
+        await user.click(screen.getByRole('radio', { name: /Firma/ }));
+        expect(screen.getByText('Firma (Sehr geehrte Damen und Herren)')).toBeInTheDocument();
+    });
+});
+
+describe('KundenFormular – Ladezustand', () => {
+    it('sperrt den Knopf und zeigt „Speichert …“, solange gespeichert wird', async () => {
+        const user = userEvent.setup();
+        vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+        renderFormular({ ...KUNDE });
+        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        expect(await screen.findByRole('button', { name: 'Speichert …' })).toBeDisabled();
+    });
+});

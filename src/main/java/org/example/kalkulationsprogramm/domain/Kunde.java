@@ -36,6 +36,19 @@ public class Kunde {
 
     private String ansprechspartner;
 
+    /** Privatkunde, Firma oder öffentlicher Auftraggeber (V470). Neue Kunden sind Privatkunden. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "kundenart", nullable = false, length = 20)
+    private KundenArt kundenart = KundenArt.PRIVAT;
+
+    /** USt-IdNr. des Kunden (BT-48 der E-Rechnung), nur bei Firmen und öffentlichen Auftraggebern. */
+    @Column(name = "ust_id_nr", length = 20)
+    private String ustIdNr;
+
+    /** Leitweg-ID (BT-10 der E-Rechnung), nur bei öffentlichen Auftraggebern. */
+    @Column(name = "leitweg_id", length = 46)
+    private String leitwegId;
+
     /** Geburtstag (bei Firmen der des Ansprechpartners); erscheint im Kalender ohne Jahr und Alter. */
     private LocalDate geburtstag;
 

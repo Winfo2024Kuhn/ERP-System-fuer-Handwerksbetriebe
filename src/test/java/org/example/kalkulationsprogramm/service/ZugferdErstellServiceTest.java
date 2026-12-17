@@ -34,7 +34,9 @@ class ZugferdErstellServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ZugferdErstellService(firmeninformationService);
+        service = new ZugferdErstellService(firmeninformationService,
+                new org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeuferErmittlung(
+                        org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class)));
     }
 
     /** Vollständiger Musterbetrieb – nur Dummy-Daten. */

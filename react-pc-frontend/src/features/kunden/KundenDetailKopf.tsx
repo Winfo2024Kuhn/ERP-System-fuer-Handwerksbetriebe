@@ -3,8 +3,10 @@ import { ArrowLeft, Edit2, MapPin, User } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { formatEur } from '../../lib/dezimalZahl';
+import { alsKundenArt } from '../../lib/kundenSteuerAngaben';
 import type { KundeDetail } from '../../types';
 import { KundeGesperrtBand, KundeLoeschenKnopf } from './KundeDatenschutz';
+import { KundenArtSchild } from './KundenArtSchild';
 
 interface KundenDetailKopfProps {
     kunde: KundeDetail;
@@ -41,6 +43,7 @@ export const KundenDetailKopf: React.FC<KundenDetailKopfProps> = ({ kunde, onBac
                             <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-medium border border-slate-200">
                                 {kunde.kundennummer}
                             </span>
+                            <KundenArtSchild art={alsKundenArt(kunde.kundenart)} />
                         </div>
                         <div className="mt-1 text-slate-500 space-y-0.5">
                             {kunde.ansprechspartner && <p className="flex items-center gap-2"><User className="w-4 h-4 shrink-0" /> <span className="min-w-0 break-words">{kunde.ansprechspartner}</span></p>}

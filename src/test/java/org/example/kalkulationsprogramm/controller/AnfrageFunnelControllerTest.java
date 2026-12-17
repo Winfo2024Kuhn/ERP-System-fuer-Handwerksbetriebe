@@ -244,6 +244,72 @@ class AnfrageFunnelControllerTest {
     }
 
     @Test
+    void geschaeftskundeOhneFirmennamenWirdAbgelehnt() throws Exception {
+        AnfrageFunnelRequestDto dto = validDto();
+        dto.setKundenart("FIRMA");
+        dto.setFirmenname("  ");
+
+        mockMvc.perform(multipart("/api/internal/anfrage")
+                        .file(anfragePart(objectMapper.writeValueAsString(dto))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Bitte geben Sie den Firmennamen an."));
+
+        then(anfrageFunnelService).should(never()).verarbeiteFunnelAnfrage(any(), any());
+    }
+
+    @Test
+    void geschaeftskundeMitFirmennamenUndUnbekannteArtWerdenAngenommen() throws Exception {
+        Anfrage gespeichert = new Anfrage();
+        gespeichert.setId(8L);
+        given(anfrageFunnelService.verarbeiteFunnelAnfrage(any(AnfrageFunnelRequestDto.class), any()))
+                .willReturn(gespeichert);
+        AnfrageFunnelRequestDto firma = validDto();
+        firma.setKundenart("OEFFENTLICH");
+        firma.setFirmenname("Stadt Musterstadt");
+        AnfrageFunnelRequestDto unbekannt = validDto();
+        unbekannt.setKundenart("<script>alert(1)</script>");
+        // Bewusst ohne Längengrenze: auch Unsinn in Überlänge wird Privatkunde statt 400
+        AnfrageFunnelRequestDto ueberlang = validDto();
+        ueberlang.setKundenart("X".repeat(500));
+
+        for (AnfrageFunnelRequestDto dto : List.of(firma, unbekannt, ueberlang)) {
+            mockMvc.perform(multipart("/api/internal/anfrage")
+                            .file(anfragePart(objectMapper.writeValueAsString(dto))))
+                    .andExpect(status().isCreated());
+        }
+    }
+
+    @Test
+    void alteWebsiteOhneNeueFelderWirdAngenommen() throws Exception {
+        Anfrage gespeichert = new Anfrage();
+        gespeichert.setId(9L);
+        given(anfrageFunnelService.verarbeiteFunnelAnfrage(any(AnfrageFunnelRequestDto.class), any()))
+                .willReturn(gespeichert);
+        String alt = "{\"serviceTyp\":\"Neubau\",\"nachricht\":\"Carport\",\"vorname\":\"Max\","
+                + "\"nachname\":\"Mustermann\",\"email\":\"max@example.de\",\"datenschutzAkzeptiert\":true}";
+
+        mockMvc.perform(multipart("/api/internal/anfrage").file(anfragePart(alt)))
+                .andExpect(status().isCreated());
+
+        ArgumentCaptor<AnfrageFunnelRequestDto> captor = ArgumentCaptor.forClass(AnfrageFunnelRequestDto.class);
+        then(anfrageFunnelService).should().verarbeiteFunnelAnfrage(captor.capture(), any());
+        assertThat(captor.getValue().gewaehlteKundenart())
+                .isEqualTo(org.example.kalkulationsprogramm.domain.KundenArt.PRIVAT);
+    }
+
+    @Test
+    void zuLangerFirmennameWirdAbgelehnt() throws Exception {
+        AnfrageFunnelRequestDto dto = validDto();
+        dto.setKundenart("FIRMA");
+        dto.setFirmenname("M".repeat(201));
+
+        mockMvc.perform(multipart("/api/internal/anfrage")
+                        .file(anfragePart(objectMapper.writeValueAsString(dto))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Bitte prüfen Sie folgende Angaben: Firmenname."));
+    }
+
+    @Test
     void codeAusDemHeaderLandetNurBereinigtImLog() {
         assertThat(AnfrageFunnelController.codeFuerLog("k3f9qa")).isEqualTo("k3f9qa");
         assertThat(AnfrageFunnelController.codeFuerLog(null)).isEqualTo("-");
