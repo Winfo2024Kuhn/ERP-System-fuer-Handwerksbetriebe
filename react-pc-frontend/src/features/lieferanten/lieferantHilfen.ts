@@ -9,7 +9,7 @@ import { anrufAusAdresse } from '../telefon/anrufLink';
  * und der Zurück-Knopf des Browsers führt wieder aus der Detailansicht
  * heraus zur Liste.</p>
  */
-export const LIEFERANT_TABS = ['emails', 'ansprechpartner', 'anrufe', 'dokumente', 'notizen', 'reklamationen'] as const;
+export const LIEFERANT_TABS = ['emails', 'ansprechpartner', 'anrufe', 'dokumente', 'artikelnummern', 'notizen', 'reklamationen'] as const;
 export type LieferantTab = typeof LIEFERANT_TABS[number];
 
 export function istGueltigerTab(value: string | null): value is LieferantTab {
@@ -24,4 +24,14 @@ export function lieferantReiterAusAdresse(params: URLSearchParams): LieferantTab
     const tab = params.get('tab');
     if (istGueltigerTab(tab)) return tab;
     return anrufAusAdresse(params) !== null ? 'anrufe' : 'emails';
+}
+
+/**
+ * Reiter „Neue Artikelnummern“ nur, wenn es etwas zuzuordnen gibt (oder das Laden
+ * scheiterte, damit „Erneut versuchen“ erreichbar bleibt). Ist er offen, bleibt er
+ * stehen, auch nachdem die letzte Nummer zugeordnet wurde. Ohne Recht auf Belege nie.
+ */
+export function zeigeArtikelnummernReiter({ aktiv, anzahl, fehler, keinRecht }: { aktiv: LieferantTab; anzahl: number; fehler: string | null; keinRecht: boolean }): boolean {
+    if (keinRecht) return false;
+    return aktiv === 'artikelnummern' || anzahl > 0 || fehler !== null;
 }

@@ -299,3 +299,13 @@ export function listenSeite<T>(alle: T[], url: URL | string): { eintraege: T[]; 
     const seitenGroesse = Math.min(100, Math.max(1, Number(adresse.searchParams.get('groesse') ?? 50)));
     return { eintraege: alle.slice(seite * seitenGroesse, (seite + 1) * seitenGroesse), gesamt: alle.length, seite, seitenGroesse };
 }
+
+/**
+ * Reiter „Neue Artikelnummern“ der Lieferanten-Detailansicht: Standard ist eine leere
+ * Liste, dann bleibt der Reiter verborgen. Jede Lieferanten-Detailseite lädt die Liste;
+ * ein Auffangnetz mit `[]` oder 404 ergäbe sonst einen Fehler-Toast. Wie
+ * {@link stubbeZeiterfassungSichtbarkeit} NACH dem Auffangnetz aufrufen.
+ */
+export async function stubbeOffeneArtikelnummern(page: Page, alle: unknown[] = []): Promise<void> {
+    await page.route('**/api/lieferanten/*/offene-artikelnummern?*', route => json(route, listenSeite(alle, route.request().url())));
+}

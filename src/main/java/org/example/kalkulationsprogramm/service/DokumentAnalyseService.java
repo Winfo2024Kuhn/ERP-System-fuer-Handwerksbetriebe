@@ -33,6 +33,7 @@ import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.service.LieferantDokumentPositionLeser.KiAntwort;
+import org.example.kalkulationsprogramm.service.preisuebernahme.PreisQuellen;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungSkonto;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungZahlungsbedingungen;
 import org.example.kalkulationsprogramm.service.ki.KiAnbieterFehler;
@@ -1445,10 +1446,10 @@ public class DokumentAnalyseService {
             // zurueck, sobald der Dateiname nichts hergibt. Ein ZUGFeRD-Lieferavis
             // namens "Avis_4711.pdf" wuerde darueber Preise schreiben. Massgeblich
             // ist allein der TypeCode, den die Datei selbst ausweist.
+            gd.setPreisTyp(ausgewiesenerTyp(zugferd.getTypeCode())); // Mail-Weg: Preis nach dem Speichern
             if (dokument != null) {
                 verarbeiteStrukturiertePositionen(zugferd.getArtikelPositionen(), dokument.getLieferant(),
-                        ausgewiesenerTyp(zugferd.getTypeCode()), gd.getDokumentDatum(),
-                        gd.getDokumentNummer());
+                        gd.getPreisTyp(), gd.getDokumentDatum(), gd.getDokumentNummer());
             }
             gd.setAusgelesenePositionen(LieferantDokumentPositionService.ausZugferd(zugferd.getArtikelPositionen()));
 
@@ -1570,12 +1571,12 @@ public class DokumentAnalyseService {
             // Typ, nicht die Annahme "Rechnung" von oben. Sonst laege jede XML ohne
             // TypeCode als Rechnung vor - auch ein Lieferschein (270) oder eine
             // Auftragsbestaetigung (231), also genau das, was die Typpruefung in
-            // preisQuelleFuer aussperren soll.
+            // PreisQuellen aussperren soll.
             var xmlPositionen = zugferdExtractorService.extractLineItems(xmlContent);
+            gd.setPreisTyp(ausgewiesenerTyp(typeCode)); // Mail-Weg: Preis nach dem Speichern
             if (dokument != null) {
-                verarbeiteStrukturiertePositionen(xmlPositionen,
-                        dokument.getLieferant(), ausgewiesenerTyp(typeCode), gd.getDokumentDatum(),
-                        gd.getDokumentNummer());
+                verarbeiteStrukturiertePositionen(xmlPositionen, dokument.getLieferant(), gd.getPreisTyp(),
+                        gd.getDokumentDatum(), gd.getDokumentNummer());
             }
             gd.setAusgelesenePositionen(LieferantDokumentPositionService.ausZugferd(xmlPositionen));
 
@@ -2687,7 +2688,7 @@ public class DokumentAnalyseService {
         if (lieferant == null || json == null || !json.has("artikelPositionen")) {
             return;
         }
-        PreisQuelle quelle = preisQuelleFuer(typ);
+        PreisQuelle quelle = PreisQuellen.fuer(typ);
         if (quelle == null) {
             return;
         }
@@ -2739,7 +2740,7 @@ public class DokumentAnalyseService {
         if (lieferant == null || positionen == null || positionen.isEmpty()) {
             return;
         }
-        PreisQuelle quelle = preisQuelleFuer(typ);
+        PreisQuelle quelle = PreisQuellen.fuer(typ);
         if (quelle == null) {
             return;
         }
@@ -2783,38 +2784,6 @@ public class DokumentAnalyseService {
         Hibernate.initialize(lieferant);
         eventPublisher.publishEvent(new PreisUebernahmeEvent(
                 lieferant, quelle, alsDatum(dokumentDatum), belegnummer, positionen));
-    }
-
-    /**
-     * Entscheidet, ob aus diesem Dokumenttyp ueberhaupt ein Einkaufspreis werden
-     * darf, und haelt dessen Herkunft im Verlauf fest.
-     *
-     * <p>Nur Belege, die einen ausgehandelten Einkaufspreis nennen, kommen durch:
-     * <ul>
-     * <li><b>Rechnung</b> - der tatsaechlich berechnete Preis, die verlaesslichste Quelle.</li>
-     * <li><b>Angebot, Auftragsbestaetigung</b> - zugesagte Preise; als Angebotsquelle
-     *     gekennzeichnet, damit im Verlauf sichtbar bleibt, dass noch nichts geflossen ist.</li>
-     * </ul>
-     *
-     * <p>Alles andere wird abgelehnt, und zwar mit Absicht: Ein <b>Lieferschein</b>
-     * fuehrt Listen- statt Nettopreise. Eine <b>Gutschrift</b> nennt den erstatteten
-     * Betrag, nicht den Einkaufspreis - eine Mengenrabatt-Gutschrift wuerde sonst
-     * den Artikelpreis auf den Rabattbetrag setzen. Und <b>SONSTIG</b> bzw. ein
-     * unerkannter Typ steht laut Analyse-Prompt fuer Kataloge, Preislisten und
-     * Rechnungszusammenstellungen - dort stehen zwar Zahlen neben Artikelnummern,
-     * aber keine, die in die Kalkulation gehoeren.
-     *
-     * @return die Quelle, oder {@code null} wenn aus diesem Typ kein Preis werden darf
-     */
-    private PreisQuelle preisQuelleFuer(LieferantDokumentTyp typ) {
-        if (typ == null) {
-            return null;
-        }
-        return switch (typ) {
-            case RECHNUNG -> PreisQuelle.RECHNUNG;
-            case ANGEBOT, AUFTRAGSBESTAETIGUNG -> PreisQuelle.ANGEBOT_EMAIL;
-            default -> null;
-        };
     }
 
     private Date alsDatum(LocalDate datum) {

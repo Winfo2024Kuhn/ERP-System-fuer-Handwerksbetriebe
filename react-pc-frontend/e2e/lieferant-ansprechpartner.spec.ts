@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { stubbeOffeneArtikelnummern } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 import { spacelosesWort } from './hilfen/testdaten';
 
@@ -90,6 +91,7 @@ const reiter = (page: Page) => page.getByRole('tab', { name: /Ansprechpartner/ }
 
 test('Ansprechpartner anlegen, bearbeiten und löschen', async ({ page }, testInfo) => {
     await stubbeLieferant(page, [MAX]);
+    await stubbeOffeneArtikelnummern(page);
     await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=ansprechpartner`);
 
     const max = page.getByRole('listitem', { name: 'Herr Max Mustermann' });
@@ -161,6 +163,7 @@ test('Leer-Zustand und 30 Ansprechpartner mit sehr langen Namen', async ({ page 
         notiz: i === 0 ? 'Sehr lange Notiz '.repeat(20) : null,
     }));
     await stubbeLieferant(page, lang);
+    await stubbeOffeneArtikelnummern(page);
     await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=ansprechpartner`);
     await expect(page.getByRole('listitem')).toHaveCount(30);
     await expect(reiter(page)).toHaveText(/Ansprechpartner\s*30/);
@@ -180,6 +183,7 @@ test('Leer-Zustand und 30 Ansprechpartner mit sehr langen Namen', async ({ page 
 
 test('Haupt-E-Mail eintragen, dann reicht beim Ansprechpartner der Teil vor dem @', async ({ page }, testInfo) => {
     await stubbeLieferant(page, [], ['bestellung@musterstahl.example', 'sst@musterstahl.example']);
+    await stubbeOffeneArtikelnummern(page);
     await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=ansprechpartner`);
     await expect(page.getByText('Noch keine Ansprechpartner.')).toBeVisible();
 
@@ -226,6 +230,7 @@ test('Haupt-E-Mail eintragen, dann reicht beim Ansprechpartner der Teil vor dem 
 test('Lieferant mit zwei Endungen: Endung beim Ansprechpartner auswählen', async ({ page }, testInfo) => {
     const ERIKA: Ansprechpartner = { ...leer, id: 2, vorname: 'Erika', nachname: 'Musterfrau', email: 'erika@musterstahl-handel.example' };
     await stubbeLieferant(page, [ERIKA], ['info@musterstahl.example']);
+    await stubbeOffeneArtikelnummern(page);
     await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=ansprechpartner`);
     await expect(page.getByRole('listitem', { name: 'Erika Musterfrau' })).toBeVisible();
 

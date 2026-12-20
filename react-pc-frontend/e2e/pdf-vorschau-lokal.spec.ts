@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { stubbeOffeneArtikelnummern } from './hilfen/api';
 
 /**
  * PDF-Vorschau mit dem lokal ausgelieferten PDF.js: Früher kam PDF.js synchron vom CDN
@@ -82,6 +83,7 @@ test.describe('PDF-Vorschau mit lokalem PDF.js', () => {
         page.on('request', anfrage => geladen.push(new URL(anfrage.url()).pathname));
         await stubApi(page);
 
+        await stubbeOffeneArtikelnummern(page);
         await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente`);
         await expect(page.getByText(/Dokumentenketten \(1\)/)).toBeVisible();
         // Ohne geöffnete PDF kein PDF.js – das hielt früher jeden Seitenaufruf auf.

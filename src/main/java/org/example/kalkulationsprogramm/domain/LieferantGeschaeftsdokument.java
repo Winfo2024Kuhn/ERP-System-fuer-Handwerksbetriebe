@@ -140,6 +140,16 @@ public class LieferantGeschaeftsdokument {
     private java.util.List<AusgelesenePosition> ausgelesenePositionen;
 
     /**
+     * Transportiert bei ZUGFeRD/XML den Typ, den die Datei selbst ausweist (TypeCode), von der
+     * Analyse bis zur Preisübernahme nach dem Speichern ({@code service/preisuebernahme/}).
+     * {@code null} = die Datei nennt keinen; dann wird kein Preis übernommen, auch wenn die
+     * Anzeige „Rechnung“ rät ({@link #detectedTyp}). Bei der KI-Analyse bleibt das Feld leer,
+     * dort zählt der von der KI erkannte Typ.
+     */
+    @Transient
+    private LieferantDokumentTyp preisTyp;
+
+    /**
      * {@code true}, sobald JPA den Datensatz aus der Datenbank geladen hat. Neu
      * angelegte Geschäftsdaten (auch nach dem Speichern in derselben Transaktion)
      * bleiben {@code false}.

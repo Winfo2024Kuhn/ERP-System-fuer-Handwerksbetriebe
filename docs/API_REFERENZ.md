@@ -583,6 +583,8 @@ Suche, Stammdaten, Details, Kennzahlen, Artikelpreise und E-Mail-Adresse ergänz
 | `GET` | `/{id}/artikelpreise` | Artikelpreise des Lieferanten (seitenweise, Suche, Sortierung) |
 | `PUT` | `/{id}/artikelpreise/{artikelId}` | Artikelpreis ändern |
 | `POST` | `/{id}/artikelpreise` | Artikelpreis anlegen |
+
+Neue Artikelnummern aus Belegen zuordnen: siehe `LieferantOffeneArtikelnummernController`.
 | `POST` | `/{id}/emails` | E-Mail-Adresse zum Lieferanten hinzufügen (JSON), sie kommt ans Ende der Liste. Dieselbe Adresse als multipart sendet eine Mail, siehe `LieferantEmailVersandController` |
 
 ### LieferantDokumentAbrufController
@@ -663,6 +665,26 @@ Ansprechpartner eines Lieferanten (Reiter „Ansprechpartner“). Für angemelde
 | `DELETE` | `/{ansprechpartnerId}` | Ansprechpartner löschen → 204 |
 
 Fehler: 400 „Bitte einen Nachnamen eintragen.“, „Die E-Mail-Adresse ist ungültig.“, „Die Anrede ist ungültig.“, „&lt;Feld&gt; ist zu lang.“, „Höchstens 200 Ansprechpartner je Lieferant.“, ungültige ID (0, negativ); 404 „Lieferant nicht gefunden.“ bzw. „Ansprechpartner nicht gefunden.“ (auch wenn er zu einem anderen Lieferanten gehört). Wird der Lieferant gelöscht, verschwinden seine Ansprechpartner mit.
+
+### LieferantOffeneArtikelnummernController
+
+**Basis-URL:** `/api/lieferanten/{lieferantId}/offene-artikelnummern`
+
+„Neue Artikelnummern“ eines Lieferanten: Nummern aus gespeicherten Rechnungen, Angeboten und Auftragsbestätigungen (nur Warenpositionen mit Preis über 0), zu denen der Lieferant keinen aktuellen Preisstand führt und die nicht ausgeblendet sind. Verglichen wird getrimmt und ohne Groß-/Kleinschreibung. Typischer Fall: Der Lieferant hat seine Artikelnummern geändert, die Preisübernahme findet den Artikel unter der neuen Nummer nicht. Für angemeldete Büro-Nutzer (Session + CSRF), nicht für die Handy-App. Fachlogik in `service/preisuebernahme/` (`OffeneArtikelnummern`, `ArtikelnummerZuordnung`, `ArtikelVorschlaege`).
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/?seite=0&groesse=25` | `Seite<OffeneArtikelnummerDto>` (`eintraege`, `gesamt`, `seite`, `seitenGroesse`); Standard 25, höchstens 100, `seite` unter 0 wird 0. Neuestes Belegdatum zuerst (ohne Datum zuletzt), dann Nummer. Je Nummer die Position aus dem neuesten Beleg: `externeArtikelnummer`, `bezeichnung`, `einzelpreis`, `preiseinheit`, `mengeneinheit`, `belegnummer`, `belegDatum`, `dokumentId`, `anzahlBelege`, `vorschlag` |
+| `POST` | `/zuordnen` | Body `{externeArtikelnummer, artikelId}` → 200 `{zugeordnet, preisUebernommen, neuerPreis, hinweis}`; `zugeordnet=false` heißt: nichts gespeichert, die Nummer bleibt offen (kein Beleg mit Datum und Preis, Preis rundet auf 0, Einheitenwiderspruch ohne bisherige Preiszeile) |
+| `POST` | `/ignorieren` | Body `{externeArtikelnummer}` → 204; Nummer bei diesem Lieferanten dauerhaft ausblenden (Tabelle `lieferant_artikelnummer_ignoriert`, V471), zweimal ist kein Fehler; nur Nummern, die der Aufrufer in der Liste sieht |
+
+`vorschlag` (`{artikelId, artikelName, bisherigeArtikelnummer, aktuellerPreis, verrechnungseinheit}` oder `null`): ein Artikel **dieses** Lieferanten mit aktuellem Preis (die jüngsten 2000), dessen Name, Produkttext und Werkstoff am besten zur Positionsbezeichnung passen (`ArtikelVorschlagRegel`: Wortübereinstimmung, Abmessung „50x5“ zählt als „50“ und „5“). Nur bei eindeutigem Treffer, sonst `null`.
+
+**Zuordnen**, Artikel hat schon einen Preis bei diesem Lieferanten: Die neue Nummer wird als neuer aktueller Preisstand gemerkt (bisheriger Preis, Quelle und Preisdatum bleiben, Notiz „Artikelnummer geändert, vorher …“; die alte Zeile bleibt im Preisverlauf). Danach laufen alle gespeicherten Belege mit dieser Nummer, älteste zuerst, durch die normale Preisübernahme: Am Ende steht der Preis des neuesten Belegs (Quelle Rechnung bzw. Angebot, Notiz „Beleg …“); ältere Belege überschreiben keinen jüngeren gespeicherten Preis, gleicher Preis legt keinen neuen Stand an. Artikel ohne Preis bei diesem Lieferanten: neue Preiszeile mit Preis, Datum und Quelle des neuesten Belegs. Der Preis wird immer auf eine Verrechnungseinheit des Artikels umgerechnet (z. B. „100 kg“ → je kg). `hinweis` erklärt, warum kein Preis übernommen wurde: Einheitenwiderspruch („Die Rechnung nennt einen Stückpreis, der Artikel wird in Kilogramm geführt. Der Preis bleibt unverändert.“ – ohne bisherige Preiszeile „… Die Nummer wurde nicht zugeordnet, bitte einen passenden Artikel wählen.“, dann wird nichts gespeichert), „Der gespeicherte Preis ist neuer als die Belege und bleibt unverändert.“, „Der Preis aus dem neuesten Beleg ist schon eingetragen.“. Die neue Nummer ersetzt die bisherige Lieferanten-Nummer des Artikels bei diesem Lieferanten. Belege aus ZUGFeRD/XML zählen nur, wenn die gespeicherte Datei den Typ selbst ausweist (TypeCode, `AusgewiesenerBelegTyp`); fehlt die Datei, wird der Beleg übersprungen. Zwei gleichzeitige Zuordnungen für denselben Artikel warten aufeinander (Zeilensperre, höchstens 5 s). Artikel, Projekte und Belege selbst ändern sich nicht.
+
+**Rechte** wie `GET /{id}/statistik`: Gezeigt und genutzt werden nur Belegarten, die der Aufrufer laut Abteilungsrechten sehen darf (`LieferantDokumentZugriffService.sichtbareTypen`, Schnittmenge mit Rechnung/Angebot/AB). Sieht er keine davon: `GET` → 200 mit leerer Seite (`gesamt` 0), `zuordnen`/`ignorieren` → 400 „Diese Artikelnummer ist nicht offen.“. Lassen sich seine Rechte nicht ermitteln (nicht angemeldet): 401.
+
+Fehler: 400 `{message}` „Bitte eine Artikelnummer angeben.“ (leer oder über 64 Zeichen), „Artikel nicht gefunden.“, „Diese Artikelnummer ist nicht offen.“, „Ungültige ID.“; 404 „Lieferant nicht gefunden.“.
 
 ### LieferantEmailDomainsController
 
