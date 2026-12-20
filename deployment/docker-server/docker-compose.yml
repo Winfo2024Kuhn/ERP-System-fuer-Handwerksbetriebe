@@ -14,6 +14,9 @@
 #              Spielt um 3 Uhr neue Versionen ein - mit Sicherung, Health-Check
 #              und automatischem Rollback (nachtupdate.sh). Was schiefgeht, sehen
 #              Admins im ERP unter "Benachrichtigungen" (Volume betriebsstatus).
+#              Bringt um 4:30 die Ordner-Freigabe (falls eingerichtet) auf den
+#              neuesten Stand von Tailscale und Samba
+#              (dateifreigabe-aktualisieren.sh, Fehler nur per Handy und Log).
 #   netzsperre Trennt das ERP vom Firmennetz (netzsperre/sperre.sh).
 #   jetzt-aktualisieren
 #              Knopf in Docker Desktop: auf Start klicken, und das Update laeuft
@@ -164,6 +167,9 @@ services:
       LOCK_DATEI: /run/erp-nachtupdate.lock
       UPDATE_ZEITPLAN: ${UPDATE_ZEITPLAN:-0 3 * * *}
       SICHERUNG_ZEITPLAN: ${SICHERUNG_ZEITPLAN:-0 2 * * *}
+      # Ohne ":" vor dem "-": Ein leerer Wert in der .env bleibt leer und
+      # schaltet das Update der Ordner-Freigabe ab (wie "aus")
+      DATEIFREIGABE_UPDATE_ZEITPLAN: ${DATEIFREIGABE_UPDATE_ZEITPLAN-30 4 * * *}
       BETRIEBSSTATUS_DIR: /betriebsstatus
       # Welche Sicherungsziele beim Erstellen dieses Containers eingebunden
       # wurden. Steht in der .env inzwischen etwas anderes, meldet sicherung.sh
@@ -177,8 +183,9 @@ services:
     volumes:
       # Steuert die Container dieses Projekts. Wer den Socket hat, hat volle
       # Kontrolle ueber Docker - deshalb tut der Updater nur, was in
-      # nachtupdate.sh und sicherung.sh steht, hat keinen Port und ist von
-      # aussen nicht erreichbar. Die App selbst bekommt den Socket nie.
+      # nachtupdate.sh, sicherung.sh und dateifreigabe-aktualisieren.sh steht,
+      # hat keinen Port und ist von aussen nicht erreichbar. Die App selbst
+      # bekommt den Socket nie.
       - /var/run/docker.sock:/var/run/docker.sock
       # Projektordner: Skripte, .env, sicherungen/, logs/
       - .:/erp
@@ -250,11 +257,13 @@ services:
     security_opt: [no-new-privileges:true]
     restart: always
 
-  # Ordner-Freigabe fuer "Dateien direkt am PC oeffnen" (README, Abschnitt
-  # "Ordner-Freigabe ohne Windows"). Eigenes Geraet im Tailscale-Netz
+  # Ordner-Freigabe fuer "Dateien direkt am PC oeffnen" (DATEIFREIGABE.md).
+  # Eigenes Geraet im Tailscale-Netz
   # (DATEIFREIGABE_NAME, Standard erp-dateien) mit Samba; erreichbar nur ueber
   # Tailscale, nie im Firmennetz. Einschalten und einrichten in einem Schritt:
   #   docker compose exec updater bash /erp/dateifreigabe.sh
+  # Danach baut der Updater sie jede Nacht neu (DATEIFREIGABE_UPDATE_ZEITPLAN,
+  # dateifreigabe-aktualisieren.sh) und startet sie nur bei neuem Stand neu.
   dateifreigabe:
     build: ./dateifreigabe
     image: erp-dateifreigabe:lokal

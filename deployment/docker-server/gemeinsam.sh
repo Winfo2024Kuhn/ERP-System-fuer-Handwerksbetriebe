@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # =============================================================================
-# ERP Handwerk - Gemeinsame Bausteine fuer nachtupdate.sh und sicherung.sh
+# ERP Handwerk - Gemeinsame Bausteine der Updater-Skripte (nachtupdate.sh,
+# sicherung.sh, dateifreigabe.sh, dateifreigabe-aktualisieren.sh)
 # =============================================================================
 # Wird mit "source" eingebunden, nachdem das Skript SKRIPT_DIR gesetzt hat.
 # Legt nur Pfade und Funktionen an - ausgefuehrt wird hier nichts.
 #
 # Das einbindende Skript setzt vor dem ersten "melden":
-#   STATUS_BEREICH  Name der Statusdatei fuer das ERP (nachtupdate | sicherung)
+#   STATUS_BEREICH  Name der Statusdatei fuer das ERP (nachtupdate | sicherung).
+#                   Ohne (dateifreigabe-aktualisieren.sh) meldet "melden" nur
+#                   per Log und Handy - das ERP kennt nur diese beiden Bereiche.
 # und ruft nach dem Pruefen der .env einmal "einstellungen_lesen" auf.
 # =============================================================================
 

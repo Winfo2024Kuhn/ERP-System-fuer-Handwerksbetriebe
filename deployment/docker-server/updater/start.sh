@@ -5,8 +5,10 @@
 #  2. Gibt es noch kein Ergebnis der taeglichen Sicherung, festhalten, dass
 #     ab jetzt gesichert wird - laeuft binnen eines Tages keine, meldet das ERP es.
 #  3. Den Klick-Container "erp-jetzt-aktualisieren" anlegen (nicht starten).
-#  4. Danach wartet crond auf die naechste Sicherung (Standard 02:00) und das
-#     naechste Nachtupdate (Standard 03:00 Ortszeit).
+#  4. Danach wartet crond auf die naechste Sicherung (Standard 02:00), das
+#     naechste Nachtupdate (Standard 03:00) und das Update der Ordner-Freigabe
+#     (Standard 04:30, nur wenn sie eingerichtet ist; Ortszeit).
+# Geaenderte Zeitplaene in der .env gelten nach: docker compose up -d updater
 set -euo pipefail
 
 bash /erp/nachtupdate.sh --nach-neustart || true
@@ -24,22 +26,15 @@ if [[ "$(docker inspect -f '{{.State.Running}}' erp-jetzt-aktualisieren 2>/dev/n
         || echo "Hinweis: Der Knopf 'Jetzt aktualisieren' konnte nicht angelegt werden." >&2
 fi
 
-# Genau 5 cron-Felder aus Ziffern, * / , - (kein Platz fuer weitere Befehle)
-zeitplan_pruefen() {  # zeitplan_pruefen <Name> <Wert> <Standard>
-    if [[ "$2" =~ ^[0-9*/,-]+( [0-9*/,-]+){4}$ ]]; then
-        printf '%s' "$2"
-    else
-        echo "$1='$2' ist ungueltig - nehme $3" >&2
-        printf '%s' "$3"
-    fi
-}
+# Zeitplaene pruefen und crontab schreiben (Regeln in zeitplan.sh)
+# shellcheck source-path=SCRIPTDIR source=zeitplan.sh
+source "$(dirname "${BASH_SOURCE[0]}")/zeitplan.sh"
 update_zeit="$(zeitplan_pruefen UPDATE_ZEITPLAN "${UPDATE_ZEITPLAN:-0 3 * * *}" "0 3 * * *")"
 sicherung_zeit="$(zeitplan_pruefen SICHERUNG_ZEITPLAN "${SICHERUNG_ZEITPLAN:-0 2 * * *}" "0 2 * * *")"
+freigabe_zeit="$(freigabe_zeitplan)"
 
 mkdir -p /etc/crontabs
-{
-    echo "$update_zeit bash /erp/nachtupdate.sh >/dev/null 2>&1"
-    echo "$sicherung_zeit bash /erp/sicherung.sh >/dev/null 2>&1"
-} > /etc/crontabs/root
-echo "Nachtupdate eingeplant: '$update_zeit', Sicherung: '$sicherung_zeit' (Zeitzone ${TZ:-UTC})"
+crontab_zeilen "$update_zeit" "$sicherung_zeit" "$freigabe_zeit" > /etc/crontabs/root
+echo "Nachtupdate eingeplant: '$update_zeit', Sicherung: '$sicherung_zeit'," \
+    "Ordner-Freigabe: '$freigabe_zeit' (Zeitzone ${TZ:-UTC})"
 exec crond -f -l 8

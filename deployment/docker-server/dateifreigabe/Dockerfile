@@ -6,8 +6,10 @@
 #               (z. B. erp-dateien.<tailnet>.ts.net) - im Buero wie unterwegs.
 #   smbd        gibt darueber den Zeichnungs-Ordner aus dem Upload-Volume frei.
 # Keine Windows-Freigabe, kein Windows-Konto, kein Port im Firmennetz.
-# Basis ist das offizielle Tailscale-Image (Alpine): "docker compose build --pull
-# dateifreigabe" holt mit der neuen Tailscale-Fassung auch Samba-Updates.
+# Basis ist das offizielle Tailscale-Image (Alpine). Der Updater baut es jede
+# Nacht mit "build --pull --no-cache" neu (dateifreigabe-aktualisieren.sh): neue
+# Tailscale-Fassung UND neue Samba-/Alpine-Pakete - ohne --no-cache bliebe die
+# apk-Zeile unten aus dem Zwischenspeicher alt.
 # =============================================================================
 FROM tailscale/tailscale:stable
 
