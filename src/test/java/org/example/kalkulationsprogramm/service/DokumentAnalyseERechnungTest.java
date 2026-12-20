@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -20,7 +21,10 @@ import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
+import org.example.kalkulationsprogramm.domain.BankverbindungQuelle;
+import org.example.kalkulationsprogramm.domain.GelesenesBankkonto;
 import org.example.kalkulationsprogramm.service.ki.KiDienst;
+import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -48,6 +52,7 @@ class DokumentAnalyseERechnungTest {
     @Mock private ApplicationEventPublisher eventPublisher;
     @Mock private LieferantDokumentVerknuepfungSperreRepository sperreRepository;
     @Mock private LieferantDokumentPositionService positionService;
+    @Mock private BankverbindungAbgleich bankverbindungAbgleich;
 
     @TempDir
     Path ablage;
@@ -65,7 +70,8 @@ class DokumentAnalyseERechnungTest {
                 new TransactionTemplate(mock(PlatformTransactionManager.class)),
                 new LieferantDokumentDateiService(ablage.toString(), ablage.toString(),
                         ablage.resolve("attachments").toString(),
-                        ablage.resolve("attachments").resolve("lieferanten").toString()));
+                        ablage.resolve("attachments").resolve("lieferanten").toString()),
+                bankverbindungAbgleich);
         lieferantenOrdner = Files.createDirectories(ablage.resolve("lieferanten").resolve("7"));
         lenient().when(geschaeftsdokumentRepository.save(any())).thenAnswer(aufruf -> aufruf.getArgument(0));
         lenient().when(geschaeftsdokumentRepository.saveAndFlush(any())).thenAnswer(aufruf -> aufruf.getArgument(0));
@@ -107,6 +113,20 @@ class DokumentAnalyseERechnungTest {
         // Nie als ZUGFeRD-PDF gelesen, nie an die KI gegeben.
         verify(zugferdExtractorService, never()).extract(any(), any());
         verifyNoInteractions(kiDienst);
+    }
+
+    @Test
+    @DisplayName("Die IBAN der XRechnung geht an den Bankverbindungs-Abgleich")
+    void ibanGehtAnDenAbgleich() throws Exception {
+        LieferantDokument dokument = belegMitLesefassung();
+        Files.copy(Path.of("src/test/resources/erechnung/xrechnung-cii.xml"),
+                lieferantenOrdner.resolve("0b6f-uuid_e-rechnung.xml"));
+
+        LieferantGeschaeftsdokument daten = service.analysiereDokument(dokument);
+
+        verify(bankverbindungAbgleich).gleicheAb(eq(daten), any(LieferantDokument.class),
+                eq(new GelesenesBankkonto("DE02120300000000202051", null, "Musterlieferant GmbH",
+                        BankverbindungQuelle.XRECHNUNG)));
     }
 
     @Test

@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.UntdidCodeliste;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
+import org.example.kalkulationsprogramm.service.erechnung.ERechnungBankverbindung;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungZahlungsbedingungen;
 import org.mustangproject.ZUGFeRD.ZUGFeRDImporter;
 import org.springframework.stereotype.Service;
@@ -54,6 +55,7 @@ public class ZugferdExtractorService {
             // Rechnungsdatum, Fälligkeit, Netto-Tage und Skonto aus der eingebetteten XML – dieselbe
             // Stelle wie bei reiner XML (Freitext, Plausibilität). Was dort fehlt, ergänzt Mustang je Feld.
             ERechnungZahlungsbedingungen.ausXml(rawXml).ifPresent(zahlung -> uebernimmZahlungsbedingungen(data, zahlung));
+            ERechnungBankverbindung.ausXml(rawXml).ifPresent(data::setBankverbindung);
             if (data.getRechnungsdatum() == null || data.getFaelligkeitsdatum() == null) {
                 ergaenzeDatumAusMustang(zugFeRDImporter, data);
             }

@@ -56,7 +56,8 @@ import tools.jackson.databind.ObjectMapper;
         org.example.kalkulationsprogramm.service.beleg.BelegAbfrage.class,
         org.example.kalkulationsprogramm.service.beleg.BelegZugriff.class,
         org.example.kalkulationsprogramm.mapper.BelegMapper.class, BelegKiAnalyseService.class, BelegZuordnungService.class,
-        DokumentAnalyseService.class, LieferantDokumentAbgleich.class, SystemSettingsService.class,
+        DokumentAnalyseService.class, LieferantDokumentAbgleich.class,
+        org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich.class, SystemSettingsService.class,
         LieferantDokumentPositionService.class, LieferantDokumentPositionLeser.class,
         LieferantDokumentDateiService.class, BelegscannerZuordnungIntegrationTest.Konfiguration.class })
 class BelegscannerZuordnungIntegrationTest {
@@ -73,6 +74,12 @@ class BelegscannerZuordnungIntegrationTest {
         @Bean(name = "taskExecutor")
         TaskExecutor taskExecutor() {
             return new SyncTaskExecutor();
+        }
+
+        /** Für den Bankverbindungs-Abgleich beim Einlesen (echte Bean, echte Repositories). */
+        @Bean
+        java.time.Clock clock() {
+            return java.time.Clock.systemDefaultZone();
         }
     }
 

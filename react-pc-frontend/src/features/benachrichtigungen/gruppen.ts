@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import {
     AlertTriangle, Bell, Briefcase, Building2, CalendarCheck, CalendarClock, CheckCircle2, Clock, FileText,
-    Globe, HardDrive, Inbox, Mail, Package, Phone, PhoneMissed, Plane, RefreshCw, Truck, Users, Voicemail, Wallet,
+    Globe, HardDrive, Inbox, Landmark, Mail, Package, Phone, PhoneMissed, Plane, RefreshCw, Truck, Users, Voicemail, Wallet,
 } from 'lucide-react';
 import type { CategoryDto, NotificationSummary, RecentItemDto } from '../../components/layout/notification-helpers';
 import { kategorieFuerEintrag } from '../../components/layout/notification-helpers';
@@ -107,8 +107,9 @@ export const GRUPPEN: BenachrichtigungsGruppe[] = [
         accentBg: 'bg-orange-50',
         // EHEGATTENGEHALT_FEHLT: ein Monat ohne Ehegattengehalt-Buchung – das
         // Finanzamt erkennt das Gehalt nur an, wenn es jeden Monat gezahlt wird.
-        types: ['EINGANG_FAELLIG', 'AUSGANG_UEBERFAELLIG', 'RECHNUNGEN', 'EHEGATTENGEHALT_FEHLT'],
-        recentTypes: ['EINGANG_FAELLIG', 'AUSGANG_UEBERFAELLIG', 'RECHNUNG', 'EHEGATTENGEHALT_FEHLT'],
+        // BANKVERBINDUNG_NEU: neue IBAN von einer Rechnung, vor dem Überweisen telefonisch prüfen.
+        types: ['EINGANG_FAELLIG', 'AUSGANG_UEBERFAELLIG', 'RECHNUNGEN', 'EHEGATTENGEHALT_FEHLT', 'BANKVERBINDUNG_NEU'],
+        recentTypes: ['EINGANG_FAELLIG', 'AUSGANG_UEBERFAELLIG', 'RECHNUNG', 'EHEGATTENGEHALT_FEHLT', 'BANKVERBINDUNG_NEU'],
     },
     {
         id: 'termine',
@@ -172,6 +173,7 @@ export const EINTRAG_FARBEN: Record<string, string> = {
     SPRACHNACHRICHT: 'text-amber-600',
     VERPASSTER_ANRUF: 'text-red-600',
     EHEGATTENGEHALT_FEHLT: 'text-amber-600',
+    BANKVERBINDUNG_NEU: 'text-amber-600',
 };
 
 export const EINTRAG_ICONS: Record<string, IconKomponente> = {
@@ -194,6 +196,7 @@ export const EINTRAG_ICONS: Record<string, IconKomponente> = {
     SPRACHNACHRICHT: Voicemail,
     VERPASSTER_ANRUF: PhoneMissed,
     EHEGATTENGEHALT_FEHLT: Wallet,
+    BANKVERBINDUNG_NEU: Landmark,
 };
 
 /** Eine Kategorie, von der der Server mehr meldet, als er Einträge mitschickt. */

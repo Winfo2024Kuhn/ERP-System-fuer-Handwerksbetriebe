@@ -86,7 +86,7 @@ public class BenachrichtigungService {
             "URLAUBSANTRAEGE", "BAUTAGEBUCH", "EINGANG_FAELLIG",
             "AUSGANG_UEBERFAELLIG", "RECHNUNGEN", "TERMINE", "LIEFERSCHEINE", "REKLAMATIONEN",
             "FREIGABEN_ANGENOMMEN", "ZEITEN_AUTO_BEENDET", "ZEITEN_UEBERSCHNEIDUNG", "MONATSABSCHLUSS", "SPRACHNACHRICHTEN",
-            "VERPASSTE_ANRUFE", "SICHERUNG", "UPDATE", "EHEGATTENGEHALT_FEHLT");
+            "VERPASSTE_ANRUFE", "SICHERUNG", "UPDATE", "EHEGATTENGEHALT_FEHLT", BankverbindungBenachrichtigungen.TYP);
 
     /** Art der Mail-Einträge; ihr Schlüssel ist {@code EMAIL:<id>}. */
     static final String EMAIL_ART = "EMAIL";
@@ -107,6 +107,7 @@ public class BenachrichtigungService {
     private final MailBenachrichtigungen mailBenachrichtigungen;
     private final FinanzBenachrichtigungen finanzBenachrichtigungen;
     private final LieferantenBenachrichtigungen lieferantenBenachrichtigungen;
+    private final BankverbindungBenachrichtigungen bankverbindungBenachrichtigungen;
     private final FreigabeBenachrichtigungen freigabeBenachrichtigungen;
     private final ZeitenBenachrichtigungen zeitenBenachrichtigungen;
     private final EhegattengehaltBenachrichtigungen ehegattengehaltBenachrichtigungen;
@@ -376,6 +377,10 @@ public class BenachrichtigungService {
         quellen.add(new QuellenAufruf("TERMINE", () -> termine(mitarbeiterId, heute)));
         quellen.add(new QuellenAufruf("LIEFERSCHEINE", lieferantenBenachrichtigungen::lieferscheine));
         quellen.add(new QuellenAufruf("REKLAMATIONEN", lieferantenBenachrichtigungen::reklamationen));
+        if (bankverbindungBenachrichtigungen.darfSehen(authentication)) {
+            quellen.add(new QuellenAufruf(BankverbindungBenachrichtigungen.TYP,
+                    bankverbindungBenachrichtigungen::neueBankverbindungen));
+        }
         quellen.add(new QuellenAufruf("FREIGABEN_ANGENOMMEN", freigabeBenachrichtigungen::freigaben));
         if (zeiterfassung) {
             quellen.add(new QuellenAufruf("ZEITEN_AUTO_BEENDET", zeitenBenachrichtigungen::automatischBeendet));

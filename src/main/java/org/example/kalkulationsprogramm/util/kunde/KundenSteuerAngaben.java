@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.KundenArt;
 import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
+import org.example.kalkulationsprogramm.util.Mod97;
 
 /**
  * Die eine Stelle für Kundenart, USt-IdNr. und Leitweg-ID: lesen, normalisieren, prüfen und je
@@ -98,7 +99,7 @@ public final class KundenSteuerAngaben {
         if (wert == null || wert.length() > LEITWEG_ID_MAX_LAENGE || !LEITWEG_ID.matcher(wert).matches()) {
             return false;
         }
-        return mod97(wert.replace("-", "")) == 1;
+        return Mod97.rest(wert.replace("-", "")) == 1;
     }
 
     /**
@@ -116,19 +117,5 @@ public final class KundenSteuerAngaben {
         kunde.setKundenart(art);
         kunde.setUstIdNr(ust);
         kunde.setLeitwegId(leitweg);
-    }
-
-    /** Rest nach ISO/IEC 7064 Mod 97-10, Ziffer für Ziffer (keine große Zahl nötig). */
-    private static int mod97(String zeichen) {
-        int rest = 0;
-        for (int i = 0; i < zeichen.length(); i++) {
-            char c = zeichen.charAt(i);
-            if (c >= '0' && c <= '9') {
-                rest = (rest * 10 + (c - '0')) % 97;
-            } else {
-                rest = (rest * 100 + (c - 'A' + 10)) % 97;
-            }
-        }
-        return rest;
     }
 }

@@ -67,19 +67,42 @@ Unter **Projektmanagement → Dokumente**, Reiter „Ausgang“, hat jede Rechnu
 ## Lieferantenrechnung als bezahlt markieren
 
 1. **Finanzen & Controlling → Offene Posten**, Reiter „Eingangsrechnungen“.
-2. In der Spalte „Status“ das Häkchen setzen. Als Zahltag gilt heute.
+2. In der Spalte „Status“ das Häkchen setzen. Es öffnet sich „Wie viel hast du bezahlt?“ mit dem vorgeschlagenen Betrag (brutto).
+3. Betrag prüfen, bei Bedarf ändern (z. B. Teilzahlung oder Mahngebühr) und „Als bezahlt markieren“ klicken. Als Zahltag gilt heute.
 
-**Skonto:** Wird innerhalb der Skontofrist abgehakt, zieht das Programm den Skonto selbst ab; die Spalte „Brutto“ zeigt dann „gezahlt: … €“. Die Spalte „Skonto“ zeigt die verbleibenden Tage („noch … Tage“, gelb und rot, wenn es knapp wird), „abgelaufen“ oder „✓ genutzt“. Skonto-Prozent und -Tage stehen in der Lieferantenrechnung unter „Zahlungsbedingungen“.
+Ein Betrag über dem Rechnungsbetrag wird gelb angemerkt, lässt sich aber speichern. Ohne Betrag oder mit 0 € wird nichts gespeichert. Weicht der gezahlte Betrag vom Rechnungsbetrag ab, zeigt die Spalte „Brutto“ darunter „gezahlt: … €“; ein Klick darauf öffnet den Dialog wieder zum Ändern. Die Erfolgsanalyse rechnet mit dem gezahlten Betrag (auf netto zurückgerechnet).
 
-**Zurücknehmen:** „Bezahlte anzeigen“ anhaken und das Häkchen wieder entfernen.
+**Skonto:** Steht Skonto auf der Rechnung, schlägt der Dialog innerhalb der Frist den Betrag mit Skonto vor und zeigt „Rechnungsbetrag … · mit 2 % Skonto …“. Mit „Mit Skonto“ und „Voller Betrag“ wechselst du mit einem Klick. Ist die Frist abgelaufen, steht das dabei und vorgeschlagen ist der volle Betrag. Die Spalte „Skonto“ zeigt die verbleibenden Tage („noch … Tage“, gelb und rot, wenn es knapp wird), „abgelaufen“ oder „✓ genutzt“. Skonto-Prozent und -Tage stehen in der Lieferantenrechnung unter „Zahlungsbedingungen“.
 
-**Automatisch bezahlt:** Bei Lieferanten mit „Vorauskasse“ und bei Rechnungen, auf denen Lastschrift, Kreditkarte, PayPal o. Ä. steht, setzt das Programm das Häkchen beim Eingang selbst. Diese Rechnungen stehen deshalb nicht in der Liste. Mit „Bezahlte anzeigen“ erscheinen sie, neben der Nummer steht die erkannte Zahlungsart (z. B. „SEPA-Lastschrift“). Häkchen entfernen, und die Rechnung ist wieder offen. „Vorauskasse“ beim Lieferanten abzuschalten ändert nur neue Rechnungen.
+**Gutschriften** fragen nicht nach einem Betrag: Das Häkchen erledigt sie direkt.
+
+**Zurücknehmen:** „Bezahlte anzeigen“ anhaken und das Häkchen wieder entfernen. Das geht ohne Dialog, der gezahlte Betrag wird dabei zurückgesetzt.
+
+**Automatisch bezahlt:** Bei Lieferanten mit „Vorauskasse“ und bei Rechnungen, auf denen Lastschrift, Kreditkarte, PayPal o. Ä. steht, setzt das Programm das Häkchen beim Eingang selbst, mit dem Rechnungsbetrag als gezahltem Betrag. Diese Rechnungen stehen deshalb nicht in der Liste. Mit „Bezahlte anzeigen“ erscheinen sie, neben der Nummer steht die erkannte Zahlungsart (z. B. „SEPA-Lastschrift“). War auf so einer Rechnung Skonto möglich, steht in der Zeile gelb „Betrag bestätigen“: Ein Klick öffnet den Dialog, dort den wirklich abgebuchten Betrag eintragen. Häkchen entfernen, und die Rechnung ist wieder offen. „Vorauskasse“ beim Lieferanten abzuschalten ändert nur neue Rechnungen.
 
 **E-Rechnung:** Hat der Lieferant eine E-Rechnung (XML-Datei) geschickt, steht unter der Rechnungsnummer „E-Rechnung“ oder „E-Rechnung · Lesefassung“. Das (i) daneben erklärt den Unterschied, der Pfeil nach unten lädt die Original-XML herunter, zum Beispiel für den Steuerberater. Mehr dazu in der Anleitung „Lieferanten“, Abschnitt „E-Rechnung vom Lieferanten: Lesefassung und Original-XML“.
 
 Gutschriften von Lieferanten stehen eingerückt unter der Rechnung, zu der sie gehören. Überfällige Lieferantenrechnungen sind rot markiert; die Glocke meldet sie ab drei Tagen vor Fälligkeit.
 
-**Bitte prüfen:** Lieferantenrechnungen liest das Programm automatisch aus, aus der E-Rechnung oder per KI aus dem PDF. Fehlt dabei die Rechnungsnummer, das Rechnungsdatum, der Betrag oder das Zahlungsziel, liegt das Zahlungsziel nicht nach dem Rechnungsdatum oder war sich die KI unsicher, ist die Zeile gelb und neben der Nummer steht „Bitte prüfen“. Darunter steht klein, was fehlt (z. B. „Zahlungsziel fehlt“). Über der Tabelle zählt „… Rechnungen bitte prüfen“ alle markierten; das (i) daneben erklärt die Markierung. Rechnung über das Dokument-Symbol öffnen (bereits genehmigte Rechnungen beim Lieferanten im Reiter „Dokumente“ über den Stift), Werte ergänzen und speichern: Danach lädt die Liste neu und die Markierung ist von selbst weg. Geändert wird nichts automatisch. Bezahlte Rechnungen werden nie markiert. Ist eine Rechnung überfällig und zu prüfen, bleibt die Zeile rot und beide Schilder stehen nebeneinander.
+**Bitte prüfen:** Lieferantenrechnungen liest das Programm automatisch aus, aus der E-Rechnung oder per KI aus dem PDF. Fehlt dabei die Rechnungsnummer, das Rechnungsdatum, der Betrag oder das Zahlungsziel, liegt das Zahlungsziel nicht nach dem Rechnungsdatum, nennt die Rechnung eine neue, noch nicht bestätigte oder eine deaktivierte Bankverbindung des Lieferanten oder war sich die KI unsicher, ist die Zeile gelb und neben der Nummer steht „Bitte prüfen“. Darunter steht klein, was fehlt (z. B. „Zahlungsziel fehlt“). Über der Tabelle zählt „… Rechnungen bitte prüfen“ alle markierten; das (i) daneben erklärt die Markierung. Rechnung über das Dokument-Symbol öffnen (bereits genehmigte Rechnungen beim Lieferanten im Reiter „Dokumente“ über den Stift), Werte ergänzen und speichern: Danach lädt die Liste neu und die Markierung ist von selbst weg. Geändert wird nichts automatisch. Bezahlte Rechnungen werden nie markiert. Ist eine Rechnung überfällig und zu prüfen, bleibt die Zeile rot und beide Schilder stehen nebeneinander.
+
+## Sammelüberweisung: mehrere Lieferantenrechnungen auf einmal bezahlen
+
+Statt jede Rechnung im Onlinebanking abzutippen, lädt das Programm eine Überweisungsdatei (SEPA-Sammelüberweisung, XML), die du im Onlinebanking hochlädst.
+
+1. **Finanzen & Controlling → Offene Posten**, Reiter „Eingangsrechnungen“.
+2. Links in der Zeile die Rechnungen ankreuzen, die du bezahlen willst. Der Haken im Tabellenkopf wählt alle aus, die überwiesen werden können. Unten erscheint eine Leiste mit Anzahl und Summe, z. B. „3 Rechnungen · 4.210,50 €“.
+3. „Überweisung herunterladen“ klicken. Im Dialog „Sammelüberweisung“ das Ausführungsdatum wählen (heute bis 90 Tage voraus). Die Übersicht zeigt je Rechnung Empfänger mit IBAN, Verwendungszweck und Betrag. Skonto wird zum Ausführungsdatum gerechnet; mit „Mit Skonto“ und „Voller Betrag“ wechselst du, oder du trägst einen eigenen Betrag ein. Die Summe unten rechnet mit.
+4. „Datei herunterladen“ klicken. Die Datei heißt z. B. `Sammelueberweisung_2026-12-22.xml`.
+5. Danach fragt das Programm „Jetzt als bezahlt markieren?“. „Als bezahlt markieren“ setzt bei allen Rechnungen der Datei den Haken, mit dem Betrag aus der Datei und dem Ausführungsdatum als Zahltag. Gibst du die Überweisung erst später frei, wähle „Später“ und setze die Haken dann in der Liste. Ist eine Rechnung inzwischen nicht mehr überweisbar (z. B. schon von jemand anderem bezahlt), bleibt sie offen; das Programm meldet, wie viele übersprungen wurden.
+
+Im Onlinebanking die Datei hochladen (bei vielen Banken unter „Vorlage Sammelüberweisung importieren“ oder „SEPA-Datei hochladen“) und dort freigeben. Erst dann geht das Geld raus; das Programm schickt nichts an die Bank.
+
+**Nicht ankreuzbar** ist eine Rechnung, wenn sie schon bezahlt ist, eine Gutschrift ist, noch nicht genehmigt ist, per Lastschrift, Vorauskasse oder Karte bezahlt wird, kein Betrag da ist, der Lieferant keine Bankverbindung hat, die Bankverbindung noch nicht bestätigt oder deaktiviert ist oder der Lieferant mehrere Bankverbindungen ohne Standard hat. Der genaue Grund kommt vom Programm. Der Grund steht, wenn du mit der Maus über den Haken fährst. Gutschriften werden nicht mit Rechnungen verrechnet.
+
+**Vorher nötig:** Unter **Firma** müssen Firmenname und IBAN deines Kontos stehen. Fehlt etwas, zeigt der Dialog einen roten Hinweis mit „Firmendaten öffnen“. Die Bankverbindungen der Lieferanten pflegst du in der Lieferantenansicht im Reiter „Bankverbindungen“ (siehe Anleitung „Lieferanten“).
+
+Die Sammelüberweisung und das Bestätigen neuer Bankverbindungen dürfen alle, die „Rechnungen genehmigen“ dürfen.
 
 ## Lieferantenrechnungen genehmigen und wer was sieht
 

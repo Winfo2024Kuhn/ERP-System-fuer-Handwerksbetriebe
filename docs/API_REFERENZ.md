@@ -539,7 +539,13 @@ Was jemand sieht, regeln die Abteilungsrechte `darfRechnungenSehen` und `darfRec
 |---|---|---|
 | `GET` | `/eingang` | Offene (unbezahlte) Eingangsrechnungen |
 | `GET` | `/eingang/alle` | Alle Eingangsrechnungen, auch bezahlte |
-| `PUT` | `/eingang/{id}/bezahlt` | Bezahlt-Status setzen (Skonto wird berücksichtigt) |
+| `PUT` | `/eingang/{id}/bezahlt` | Haken „Bezahlt“: `{bezahlt, gezahltBrutto?}`; ohne Betrag gilt `vorschlagGezahltBrutto` (Skonto, wenn die Frist heute läuft, sonst brutto). Gutschriften nur Haken (mit Betrag 400). Sichtbarkeit wie `GET /eingang`, sonst 404. Antwort `EingangsrechnungDto` (mit `betragMitSkonto`) |
+| `PATCH` | `/eingang/{id}/gezahlt` | Gezahlten Betrag einer bezahlten Rechnung ändern `{gezahltBrutto}` (setzt „Betrag bestätigen“ zurück; Gutschrift 400; Sichtbarkeit wie oben) |
+| `POST` | `/eingang/sammelueberweisung/vorschau` | Vorschau der Sammelüberweisung (nur mit `darfRechnungenGenehmigen`) |
+| `POST` | `/eingang/sammelueberweisung` | SEPA-Datei pain.001.001.09 zum Hochladen ins Online-Banking; speichert nichts |
+| `POST` | `/eingang/bezahlt-sammel` | Mehrere Rechnungen mit Betrag als bezahlt markieren; prüft jede noch einmal wie die Vorschau → `{anzahl, uebersprungen}` |
+
+Details, Sperrgründe und Fehlermeldungen: `docs/offene-posten-bezahlt-und-sammelueberweisung-api.md`.
 | `PATCH` | `/eingang/{id}/genehmigen` | Eingangsrechnung genehmigen (nur mit `darfRechnungenGenehmigen`) |
 | `POST` | `/ausgang/analyze` | Ausgangsrechnung per KI auslesen (nur Vorschau; derzeit ohne Oberfläche) |
 | `POST` | `/ausgang/import` | Ausgangsrechnung als offenen Posten zu einem Projekt anlegen (derzeit ohne Oberfläche) |
@@ -578,7 +584,7 @@ Suche, Stammdaten, Details, Kennzahlen, Artikelpreise und E-Mail-Adresse ergänz
 | `GET` | `/` | Lieferanten suchen (`q`, `name`, `typ`, `ort`, `email`, `page`, `size`); `q` sucht auch in den Ansprechpartnern (Name, Aufgabe, Telefon, Handy, E-Mail). Jeder Eintrag hat `ansprechpartnerHinweis` („Max Mustermann +2“, ohne Ansprechpartner `null`) |
 | `POST` | `/` | Lieferant anlegen (ohne Ansprechpartner; die pflegt der Reiter, siehe unten) |
 | `PUT` | `/{id}` | Lieferant ändern. `kundenEmails` ist eine geordnete Liste: Der erste Eintrag ist die Haupt-E-Mail (in der Oberfläche das Feld „Haupt-E-Mail“); die Reihenfolge wird gespeichert (`lieferanten_emails.position`, V468) und beim Laden genauso zurückgegeben |
-| `GET` | `/{id}` | Lieferant mit Details (`nurStammdaten=true` für die schnelle Variante); `emailAnzahl` zählt E-Mail-Verläufe, die Mails selbst: `GET /api/emails/reiter/lieferant/{id}`; `ansprechpartnerAnzahl` zählt die Ansprechpartner |
+| `GET` | `/{id}` | Lieferant mit Details (`nurStammdaten=true` für die schnelle Variante); `emailAnzahl` zählt E-Mail-Verläufe, die Mails selbst: `GET /api/emails/reiter/lieferant/{id}`; `ansprechpartnerAnzahl` zählt die Ansprechpartner, `bankverbindungAnzahl` die aktiven Bankverbindungen |
 | `GET` | `/{id}/statistik` | Kennzahlen des Lieferanten |
 | `GET` | `/{id}/artikelpreise` | Artikelpreise des Lieferanten (seitenweise, Suche, Sortierung) |
 | `PUT` | `/{id}/artikelpreise/{artikelId}` | Artikelpreis ändern |
@@ -665,6 +671,23 @@ Ansprechpartner eines Lieferanten (Reiter „Ansprechpartner“). Für angemelde
 | `DELETE` | `/{ansprechpartnerId}` | Ansprechpartner löschen → 204 |
 
 Fehler: 400 „Bitte einen Nachnamen eintragen.“, „Die E-Mail-Adresse ist ungültig.“, „Die Anrede ist ungültig.“, „&lt;Feld&gt; ist zu lang.“, „Höchstens 200 Ansprechpartner je Lieferant.“, ungültige ID (0, negativ); 404 „Lieferant nicht gefunden.“ bzw. „Ansprechpartner nicht gefunden.“ (auch wenn er zu einem anderen Lieferanten gehört). Wird der Lieferant gelöscht, verschwinden seine Ansprechpartner mit.
+
+
+### LieferantBankverbindungController
+
+**Basis-URL:** `/api/lieferanten/{lieferantId}/bankverbindungen`
+
+Bankverbindungen eines Lieferanten (Reiter „Bankverbindungen“, höchstens 50, ohne Seiten). Bestätigen und „sofort bestätigt anlegen“ nur mit `darfRechnungenGenehmigen`. Neue IBANs aus eingelesenen Rechnungen (ZUGFeRD, XRechnung, KI) kommen unbestätigt dazu und erscheinen in der Glocke (`BANKVERBINDUNG_NEU`). Kein Löschen.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/` | `{eintraege, darfBestaetigen}`, Standard zuerst, dann aktive |
+| `POST` | `/` | Anlegen → 201 (IBAN mit Prüfziffer, BIC 8/11 Zeichen); `standard: true` nur mit Recht (sonst 403) |
+| `PUT` | `/{id}` | Ändern; neue IBAN hebt die Bestätigung auf (mit Recht gleich wieder bestätigt); geänderter Kontoinhaber/BIC ohne Recht ebenso; `standard` ändern nur mit Recht (403) |
+| `POST` | `/{id}/bestaetigen` | Bestätigen (403 ohne Recht) |
+| `PATCH` | `/{id}/aktiv` | `{aktiv}`; deaktiviert ist nie Standard; Deaktivieren darf jeder, wieder aktivieren ohne Recht hebt die Bestätigung auf |
+
+Details: `docs/offene-posten-bezahlt-und-sammelueberweisung-api.md`, Abschnitt B.
 
 ### LieferantOffeneArtikelnummernController
 

@@ -3,7 +3,7 @@ import { istGueltigerTab, LIEFERANT_TABS, lieferantReiterAusAdresse, zeigeArtike
 
 describe('istGueltigerTab', () => {
     it('kennt den Reiter Ansprechpartner direkt nach den E-Mails', () => {
-        expect(LIEFERANT_TABS.slice(0, 3)).toEqual(['emails', 'ansprechpartner', 'anrufe']);
+        expect(LIEFERANT_TABS.slice(0, 4)).toEqual(['emails', 'ansprechpartner', 'bankverbindungen', 'anrufe']);
         expect(istGueltigerTab('ansprechpartner')).toBe(true);
     });
 
@@ -18,6 +18,10 @@ describe('lieferantReiterAusAdresse', () => {
 
     it('nimmt den Reiter aus ?tab=', () => {
         expect(reiter('lieferantId=3&tab=dokumente')).toBe('dokumente');
+    });
+
+    it('öffnet über den Link der Glocke direkt die Bankverbindungen', () => {
+        expect(reiter('lieferantId=31&tab=bankverbindungen')).toBe('bankverbindungen');
     });
 
     it('öffnet bei einem verlinkten Anruf ohne Reiter die Anrufe', () => {

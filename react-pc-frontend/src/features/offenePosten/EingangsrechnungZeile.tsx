@@ -4,6 +4,8 @@ import { zahlungsartLabel } from '../../lib/zahlungsart';
 import { ERechnungHinweis } from '../lieferanten/dokumente/ERechnungHinweis';
 import { BittePruefenSchild, PruefGruende } from './BittePruefen';
 import { ZeilenSchild } from './ZeilenSchild';
+import { GezahltAnzeige } from './bezahlt/GezahltAnzeige';
+import { AuswahlHaken } from './sammelueberweisung/AuswahlHaken';
 import { fehlendeAngabenVon, formatDate, formatEuro, zeilenHintergrund, type Eingangsrechnung } from './eingangsrechnung';
 
 export interface EingangsrechnungZeileProps {
@@ -19,11 +21,15 @@ export interface EingangsrechnungZeileProps {
     onOeffnen: (item: Eingangsrechnung) => void;
     onBezahlt: (id: number, aktuell: boolean) => void;
     onGenehmigt: (id: number, aktuell: boolean) => void;
+    /** Gezahlten Betrag einer bezahlten Rechnung ändern bzw. bestätigen. */
+    onGezahltAendern: (item: Eingangsrechnung) => void;
+    /** Ankreuzen für die Sammelüberweisung; ohne Wert gibt es keine Spalte (kein Recht). */
+    auswahl?: { gewaehlt: boolean; onUmschalten: () => void };
 }
 
 /** Eine Zeile im Reiter „Eingangsrechnungen“ der offenen Posten. */
 export function EingangsrechnungZeile({
-    item, isChild = false, inArbeit, canApprove, oeffnet, onLieferant, onOeffnen, onBezahlt, onGenehmigt,
+    item, isChild = false, inArbeit, canApprove, oeffnet, onLieferant, onOeffnen, onBezahlt, onGenehmigt, onGezahltAendern, auswahl,
 }: EingangsrechnungZeileProps) {
     const gruende = fehlendeAngabenVon(item);
     return (
@@ -32,6 +38,16 @@ export function EingangsrechnungZeile({
             data-zu-pruefen={gruende.length > 0 || undefined}
             className={cn('align-top transition-colors', zeilenHintergrund(item, isChild))}
         >
+            {auswahl && (
+                <td className="w-10 py-3 pl-3 pr-0 align-top">
+                    <AuswahlHaken
+                        nummer={item.dokumentNummer || `Rechnung ${item.id}`}
+                        sperrgrund={item.ueberweisungSperrgrund === undefined ? 'Kann gerade nicht überwiesen werden.' : item.ueberweisungSperrgrund}
+                        gewaehlt={auswahl.gewaehlt}
+                        onUmschalten={auswahl.onUmschalten}
+                    />
+                </td>
+            )}
             {/* Lieferant */}
             <td className="px-4 py-3 text-sm">
                 {!isChild ? (
@@ -96,11 +112,9 @@ export function EingangsrechnungZeile({
             {/* Brutto */}
             <td className="px-4 py-3 text-right text-sm font-semibold text-slate-900 whitespace-nowrap">
                 {item.betragBrutto != null ? `${formatEuro(item.betragBrutto)} €` : '–'}
-                {item.bezahlt && item.mitSkonto && item.tatsaechlichGezahlt != null && (
-                    <div className="text-xs text-green-600 font-normal">
-                        gezahlt: {formatEuro(item.tatsaechlichGezahlt)} €
-                    </div>
-                )}
+                <div>
+                    <GezahltAnzeige item={item} gesperrt={inArbeit} onAendern={() => onGezahltAendern(item)} />
+                </div>
             </td>
 
             {/* Dokument öffnen */}

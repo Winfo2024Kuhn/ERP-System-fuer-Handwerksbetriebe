@@ -35,7 +35,11 @@ import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRe
 import org.example.kalkulationsprogramm.service.LieferantDokumentPositionLeser.KiAntwort;
 import org.example.kalkulationsprogramm.service.preisuebernahme.PreisQuellen;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungSkonto;
+import org.example.kalkulationsprogramm.service.erechnung.ERechnungBankverbindung;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungZahlungsbedingungen;
+import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich;
+import org.example.kalkulationsprogramm.domain.BankverbindungQuelle;
+import org.example.kalkulationsprogramm.domain.GelesenesBankkonto;
 import org.example.kalkulationsprogramm.service.ki.KiAnbieterFehler;
 import org.example.kalkulationsprogramm.service.ki.KiAnfrage;
 import org.example.kalkulationsprogramm.service.ki.KiDienst;
@@ -82,6 +86,7 @@ public class DokumentAnalyseService {
     private final LieferantDokumentPositionLeser positionLeser;
     private final TransactionTemplate transactionTemplate;
     private final LieferantDokumentDateiService dokumentDateiService;
+    private final BankverbindungAbgleich bankverbindungAbgleich;
 
     // Synchronized lock to ensure sequential API calls (prevents rate limiting &
     // race conditions)
@@ -190,6 +195,9 @@ public class DokumentAnalyseService {
                 "kommission": "Kommission / Bauvorhaben / Projekt / Objekt / 'Ihr Zeichen' falls angegeben (z.B. 'BV Mustermann, Hauptstr. 5'), sonst null",
                 "bereitsGezahlt": true/false,
                 "zahlungsart": "VORAUSKASSE|SEPA_LASTSCHRIFT|KREDITKARTE|PAYPAL|AMAZON_PAY|UEBERWEISUNG|BAR|SONSTIGE|null",
+                "iban": "IBAN des Lieferanten, auf die überwiesen werden soll (Bankverbindung im Fuß), sonst null. NICHT die IBAN des Empfängers/Kunden",
+                "bic": "BIC zu dieser IBAN oder null",
+                "kontoinhaber": "Kontoinhaber zu dieser IBAN, falls genannt, sonst null",
                 "skontoTage": 8 oder null,
                 "skontoProzent": 2.0 oder null,
                 "nettoTage": 30 oder null,
@@ -599,6 +607,9 @@ public class DokumentAnalyseService {
                     "kommission": "Kommission/Bauvorhaben falls angegeben, sonst null",
                     "bereitsGezahlt": true,
                                         "zahlungsart": "SEPA_LASTSCHRIFT",
+                    "iban": "IBAN des Lieferanten (Bankverbindung im Fuß) oder null",
+                    "bic": "BIC oder null",
+                    "kontoinhaber": "Kontoinhaber oder null",
                     "confidence": 0.95
                   }
                 ]
@@ -1152,6 +1163,7 @@ public class DokumentAnalyseService {
 
             // Nur ein KI-Ergebnis kennt sein Dokument noch nicht (der ZUGFeRD/XML-Zweig
             // setzt es); @MapsId braucht es für die ID.
+            GelesenesBankkonto gelesenesKonto = geschaeftsdaten.getGelesenesBankkonto();
             if (geschaeftsdaten.getDokument() == null) {
                 geschaeftsdaten = bindeAnDokument(freshDokument, geschaeftsdaten);
                 // Wurde das KI-Ergebnis verworfen, bleiben die bestehenden Positionen.
@@ -1171,6 +1183,12 @@ public class DokumentAnalyseService {
             }
 
             DokumentBetragsvorzeichen.normalisiereGutschrift(geschaeftsdaten, freshDokument.getTyp());
+            // IBAN der Rechnung mit den Bankverbindungen des Lieferanten abgleichen (neu → unbestätigt).
+            bankverbindungAbgleich.gleicheAb(geschaeftsdaten, freshDokument, gelesenesKonto);
+            // PDF+XML-Paar: der KI-Partner zeigt auf das Konto aus der verlässlicheren E-Rechnung.
+            if (partner != null && istStrukturiert(geschaeftsdaten) && geschaeftsdaten.getBankverbindung() != null) {
+                partner.setBankverbindung(geschaeftsdaten.getBankverbindung());
+            }
 
             // Automatische Verknüpfung
             automatischeVerknuepfung(freshDokument, geschaeftsdaten);
@@ -1417,6 +1435,11 @@ public class DokumentAnalyseService {
             // Bereits bezahlt (z.B. Amazon, Vorauskasse): nicht mehr in Offene Posten zeigen
             // Das echte Zahldatum liefert die ZUGFeRD-Rechnung nicht; bezahltAm = Rechnungsdatum.
             gd.markiereAutomatischBezahltWenn(zugferd.getBereitsGezahlt(), LocalDate.now());
+            if (zugferd.getBankverbindung() != null) {
+                var konto = zugferd.getBankverbindung();
+                gd.setGelesenesBankkonto(GelesenesBankkonto.vonWennIban(konto.iban(), konto.bic(),
+                        konto.kontoinhaber(), BankverbindungQuelle.ZUGFERD));
+            }
 
             // Dokumenttyp aus ZUGFeRD-Daten
             if (zugferd.getGeschaeftsdokumentart() != null) {
@@ -1544,6 +1567,10 @@ public class DokumentAnalyseService {
                     ziel.setSkontoProzent(zahlung.skonto().prozent());
                 }
             });
+
+            ERechnungBankverbindung.ausXml(xmlContent).ifPresent(konto -> ziel.setGelesenesBankkonto(
+                    GelesenesBankkonto.vonWennIban(konto.iban(), konto.bic(), konto.kontoinhaber(),
+                            BankverbindungQuelle.XRECHNUNG)));
 
             // Dokumenttyp aus XML-Inhalt bestimmen (TypeCode per extractXmlValue, unterstützt Namespace-Prefixe)
             LieferantDokumentTyp xmlTyp = LieferantDokumentTyp.RECHNUNG;
@@ -2610,6 +2637,8 @@ public class DokumentAnalyseService {
             if (json.has("zahlungsart") && !json.get("zahlungsart").isNull()) {
                 gd.setZahlungsart(normalizeZahlungsart(json.get("zahlungsart").asString("")));
             }
+            gd.setGelesenesBankkonto(GelesenesBankkonto.vonWennIban(textOderNull(json, "iban"),
+                    textOderNull(json, "bic"), textOderNull(json, "kontoinhaber"), BankverbindungQuelle.KI));
 
             // Confidence
             if (json.has("confidence") && !json.get("confidence").isNull()) {

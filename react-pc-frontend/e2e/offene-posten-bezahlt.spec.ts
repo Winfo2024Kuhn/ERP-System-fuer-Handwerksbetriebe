@@ -137,8 +137,15 @@ test('Eingangsrechnungen: zeigt bei einem Konflikt die Meldung und lässt den Ha
 
     const haken = page.getByRole('checkbox', { name: 'Offen' });
     await haken.click();
+    // Der Haken fragt zuerst nach dem gezahlten Betrag; gespeichert wird erst im Dialog.
+    const dialog = page.getByRole('dialog', { name: 'Wie viel hast du bezahlt?' });
+    await dialog.getByRole('button', { name: 'Als bezahlt markieren' }).click();
 
     await expect(page.getByRole('region', { name: 'Meldungen' }).getByText(meldung)).toBeVisible();
+    // Bei einem Fehler bleibt der Dialog mit der Eingabe offen.
+    await expect(dialog.getByLabel('Gezahlter Betrag (brutto)')).toHaveValue('119,00');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
     await expect(page.getByRole('checkbox', { name: 'Offen' })).not.toBeChecked();
     await expect(page.getByRole('checkbox', { name: 'Offen' })).toBeEnabled();
     await designPruefung(page, testInfo, 'eingangsrechnungen-bezahlt-konflikt');

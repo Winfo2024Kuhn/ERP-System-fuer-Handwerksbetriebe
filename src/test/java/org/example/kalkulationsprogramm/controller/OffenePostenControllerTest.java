@@ -40,6 +40,8 @@ import tools.jackson.databind.ObjectMapper;
 
 @WebMvcTest(OffenePostenController.class)
 @AutoConfigureMockMvc(addFilters = false)
+@org.springframework.context.annotation.Import(org.example.kalkulationsprogramm.testsupport.OffenePostenBausteine.class)
+@MockitoBean(types = org.example.kalkulationsprogramm.repository.LieferantBankverbindungRepository.class)
 class OffenePostenControllerTest {
 
     @Autowired
@@ -256,6 +258,7 @@ class OffenePostenControllerTest {
         @Test
         @DisplayName("Haken raus setzt auch das automatisch erkannte 'bereits gezahlt' zurück")
         void hakenRausSetztBeideFlagsZurueck() throws Exception {
+            given(anmeldeCodes.findeAktiven("token")).willReturn(Optional.of(buildMitarbeiter(true, true)));
             LieferantGeschaeftsdokument gd = buildGeschaeftsdokument(1L);
             gd.setBezahlt(true);
             gd.setBereitsGezahlt(true);
@@ -264,6 +267,7 @@ class OffenePostenControllerTest {
             given(geschaeftsdokumentRepository.save(any())).willReturn(gd);
 
             mockMvc.perform(put("/api/offene-posten/eingang/1/bezahlt")
+                            .header("X-Auth-Token", "token")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"bezahlt\": false}"))
                     .andExpect(status().isOk())

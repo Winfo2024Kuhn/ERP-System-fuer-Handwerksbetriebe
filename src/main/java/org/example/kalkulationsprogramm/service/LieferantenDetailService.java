@@ -8,6 +8,7 @@ import org.example.kalkulationsprogramm.dto.Lieferant.LieferantDetailDto;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.dto.Lieferant.LieferantNotizDto;
 import org.example.kalkulationsprogramm.dto.Lieferant.LieferantStatistikDto;
+import org.example.kalkulationsprogramm.repository.LieferantBankverbindungRepository;
 import org.example.kalkulationsprogramm.repository.EmailReiterRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenArtikelPreiseRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
@@ -39,6 +40,7 @@ public class LieferantenDetailService {
     private final LieferantNotizRepository notizRepository;
     private final LieferantenArtikelPreiseRepository artikelpreisRepository;
     private final LieferantAnsprechpartnerUebersicht ansprechpartnerUebersicht;
+    private final LieferantBankverbindungRepository bankverbindungRepository;
 
     /** Alles auf einmal – für Aufrufer, die den kompletten Lieferanten brauchen (z. B. Bestellungen). */
     @Transactional(readOnly = true)
@@ -109,6 +111,7 @@ public class LieferantenDetailService {
             dto.setStandardKostenstelleName(lieferant.getStandardKostenstelle().getBezeichnung());
         }
         dto.setAnsprechpartnerAnzahl(ansprechpartnerUebersicht.anzahl(lieferant.getId()));
+        dto.setBankverbindungAnzahl(bankverbindungRepository.countByLieferantIdAndAktivTrue(lieferant.getId()));
         return dto;
     }
 

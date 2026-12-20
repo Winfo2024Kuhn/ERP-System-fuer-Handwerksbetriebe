@@ -173,6 +173,46 @@ class ErfolgsanalyseMonateTest {
     }
 
     @Test
+    void gezahlterBetragZaehltAuchOhneSkontoUeberDasVerhaeltnisNettoZuBrutto() {
+        // Issue #545: Kürzung ohne Skonto – 1.100 € statt 1.190 € gezahlt
+        LieferantGeschaeftsdokument gekuerzt = eingangsrechnung(2026, 3, "1000.00", true);
+        gekuerzt.setBetragBrutto(new BigDecimal("1190.00"));
+        gekuerzt.setMwstSatz(new BigDecimal("0.07"));
+        gekuerzt.setMitSkonto(false);
+        gekuerzt.setTatsaechlichGezahlt(new BigDecimal("1100.00"));
+        eingangsrechnungenImJahr(2026, gekuerzt);
+
+        // 1100 × 1000 / 1190 (Verhältnis hat Vorrang vor dem MwSt-Satz)
+        assertThat(monate(2026, null, List.of(), List.of(), true).get(2).getLieferantenkosten())
+                .isEqualTo(924.37, offset(0.01));
+    }
+
+    @Test
+    void gutschriftZaehltImmerMitIhremNettobetrag() {
+        LieferantGeschaeftsdokument gutschrift = eingangsrechnung(2026, 3, "-100.00", true);
+        gutschrift.setBetragBrutto(new BigDecimal("-119.00"));
+        gutschrift.setTatsaechlichGezahlt(new BigDecimal("50.00"));
+        var dokument = new org.example.kalkulationsprogramm.domain.LieferantDokument();
+        dokument.setTyp(org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.GUTSCHRIFT);
+        gutschrift.setDokument(dokument);
+        eingangsrechnungenImJahr(2026, gutschrift);
+
+        assertThat(monate(2026, null, List.of(), List.of(), true).get(2).getLieferantenkosten())
+                .isEqualTo(-100.00, offset(0.001));
+    }
+
+    @Test
+    void gezahlterBetragOhneBruttoRechnetMitMwstSatzDerRechnung() {
+        LieferantGeschaeftsdokument ohneBrutto = eingangsrechnung(2026, 3, "1000.00", true);
+        ohneBrutto.setMwstSatz(new BigDecimal("0.07"));
+        ohneBrutto.setTatsaechlichGezahlt(new BigDecimal("1070.00"));
+        eingangsrechnungenImJahr(2026, ohneBrutto);
+
+        assertThat(monate(2026, null, List.of(), List.of(), true).get(2).getLieferantenkosten())
+                .isEqualTo(1000.00, offset(0.001));
+    }
+
+    @Test
     void adminSiehtLohnkostenBeiderJahre() {
         loehneImJahr(2026, lohn(3, "3200.00"));
         loehneImJahr(2025, lohn(3, "3000.00"));

@@ -1,4 +1,4 @@
-import { AlertTriangle, FileText, Hash, Mail, Phone, StickyNote, Users, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, FileText, Hash, Landmark, Mail, Phone, StickyNote, Users, type LucideIcon } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import type { LieferantTab } from './lieferantHilfen';
 
@@ -8,6 +8,7 @@ export type ReiterZaehler = Partial<Record<LieferantTab, number>>;
 const REITER: { id: LieferantTab; icon: LucideIcon; text: string }[] = [
     { id: 'emails', icon: Mail, text: 'E-Mail-Verlauf' },
     { id: 'ansprechpartner', icon: Users, text: 'Ansprechpartner' },
+    { id: 'bankverbindungen', icon: Landmark, text: 'Bankverbindungen' },
     { id: 'anrufe', icon: Phone, text: 'Anrufe' },
     { id: 'dokumente', icon: FileText, text: 'Dokumente' },
     { id: 'artikelnummern', icon: Hash, text: 'Artikelnummern' },
