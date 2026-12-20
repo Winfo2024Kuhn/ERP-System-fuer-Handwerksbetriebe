@@ -1,4 +1,4 @@
-import { AlertTriangle, FileText, Mail, Phone, StickyNote, Users, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, FileText, Hash, Mail, Phone, StickyNote, Users, type LucideIcon } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import type { LieferantTab } from './lieferantHilfen';
 
@@ -10,6 +10,7 @@ const REITER: { id: LieferantTab; icon: LucideIcon; text: string }[] = [
     { id: 'ansprechpartner', icon: Users, text: 'Ansprechpartner' },
     { id: 'anrufe', icon: Phone, text: 'Anrufe' },
     { id: 'dokumente', icon: FileText, text: 'Dokumente' },
+    { id: 'artikelnummern', icon: Hash, text: 'Artikelnummern' },
     { id: 'notizen', icon: StickyNote, text: 'Notizen' },
     { id: 'reklamationen', icon: AlertTriangle, text: 'Reklamationen' },
 ];
@@ -19,6 +20,8 @@ interface Props {
     onWechsel: (tab: LieferantTab) => void;
     /** Ohne Telefon-Recht gibt es keinen Reiter „Anrufe“. */
     mitAnrufen: boolean;
+    /** „Neue Artikelnummern“ nur, wenn es etwas zuzuordnen gibt (`zeigeArtikelnummernReiter`). */
+    mitArtikelnummern: boolean;
     zaehler: ReiterZaehler;
 }
 
@@ -27,10 +30,11 @@ interface Props {
  * nicht im lokalen State. flex-wrap + min-w-0 statt overflow-x-auto: eine versteckt
  * scrollende Reiterleiste ist keine Loesung, lieber umbrechen lassen.
  */
-export function LieferantReiterLeiste({ aktiv, onWechsel, mitAnrufen, zaehler }: Props) {
+export function LieferantReiterLeiste({ aktiv, onWechsel, mitAnrufen, mitArtikelnummern, zaehler }: Props) {
+    const sichtbar = REITER.filter(r => (mitAnrufen || r.id !== 'anrufe') && (mitArtikelnummern || r.id !== 'artikelnummern'));
     return (
         <div role="tablist" aria-label="Bereiche des Lieferanten" className="flex items-center gap-1 mb-6 border-b border-slate-200 flex-wrap min-w-0">
-            {REITER.filter(r => mitAnrufen || r.id !== 'anrufe').map(({ id, icon: Icon, text }) => {
+            {sichtbar.map(({ id, icon: Icon, text }) => {
                 const anzahl = zaehler[id];
                 return (
                     <button

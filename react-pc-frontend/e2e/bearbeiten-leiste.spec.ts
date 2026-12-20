@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
-import { stubbeDokumentZuordnung } from './hilfen/api';
+import { stubbeDokumentZuordnung, stubbeOffeneArtikelnummern } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
@@ -131,6 +131,7 @@ function dialog(page: Page) {
 }
 
 async function oeffneDokumentModal(page: Page) {
+    await stubbeOffeneArtikelnummern(page);
     await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente`);
     // Verankert: "Rechnung RE-2026-210 zu Kette zuordnen" nennt die Nummer ebenfalls.
     await page.getByRole('button', { name: /^RE-2026-210/ }).click();

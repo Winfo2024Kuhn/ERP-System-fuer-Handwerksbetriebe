@@ -85,7 +85,8 @@ class EmailAttachmentERechnungTest {
                 belegZuordnungService, positionService,
                 new ERechnungBelegDateien(lesefassung, new LieferantDateiablage(tempDir.resolve("uploads").toString()),
                         geschaeftsdokumentRepository),
-                nachlauf);
+                nachlauf, org.mockito.Mockito.mock(
+                        org.example.kalkulationsprogramm.service.preisuebernahme.PreisUebernahmeNachBelegSpeichern.class));
         ReflectionTestUtils.setField(service, "attachmentDir", tempDir.toString());
 
         Lieferanten lieferant = new Lieferanten();

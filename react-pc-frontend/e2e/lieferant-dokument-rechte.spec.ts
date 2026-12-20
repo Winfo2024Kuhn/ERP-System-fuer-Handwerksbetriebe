@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { stubbeOffeneArtikelnummern } from './hilfen/api';
 
 // Browser-Vertrag für bereits serverseitig gefilterte Antworten. Die tatsächliche
 // Rechteentscheidung wird mit echter SecurityConfig in MockMvc geprüft.
@@ -56,6 +57,7 @@ for (const szenario of szenarien) {
         await context.addCookies([{ name: 'JSESSIONID', value: 'max-mustermann-session', url: baseURL!, httpOnly: true }]);
         await stubbeAntworten(page, szenario);
         const dokumentAbruf = page.waitForRequest(req => new URL(req.url()).pathname === '/api/lieferanten/7/dokumente');
+        await stubbeOffeneArtikelnummern(page);
         await page.goto('/lieferanten?lieferantId=7&tab=dokumente');
         const request = await dokumentAbruf;
 

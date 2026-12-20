@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { stubbeOffeneArtikelnummern } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
@@ -82,6 +83,7 @@ async function stubApi(page: Page, mitschrift: Mitschrift, dokumente: unknown[] 
 }
 
 async function oeffne(page: Page) {
+    await stubbeOffeneArtikelnummern(page);
     await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente`);
     await expect(page.getByText(/Dokumentenketten \(1\)/)).toBeVisible();
 }

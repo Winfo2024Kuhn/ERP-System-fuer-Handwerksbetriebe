@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { istGueltigerTab, LIEFERANT_TABS, lieferantReiterAusAdresse } from './lieferantHilfen';
+import { istGueltigerTab, LIEFERANT_TABS, lieferantReiterAusAdresse, zeigeArtikelnummernReiter } from './lieferantHilfen';
 
 describe('istGueltigerTab', () => {
     it('kennt den Reiter Ansprechpartner direkt nach den E-Mails', () => {
@@ -28,5 +28,30 @@ describe('lieferantReiterAusAdresse', () => {
     it('fällt sonst auf den E-Mail-Verlauf zurück', () => {
         expect(reiter('lieferantId=3')).toBe('emails');
         expect(reiter('lieferantId=3&tab=quatsch')).toBe('emails');
+    });
+});
+
+describe('zeigeArtikelnummernReiter', () => {
+    const stand = { aktiv: 'emails' as const, anzahl: 0, fehler: null, keinRecht: false };
+
+    it('kennt den Reiter direkt nach den Dokumenten', () => {
+        expect(LIEFERANT_TABS.indexOf('artikelnummern')).toBe(LIEFERANT_TABS.indexOf('dokumente') + 1);
+    });
+
+    it('zeigt den Reiter nur, wenn es offene Nummern gibt', () => {
+        expect(zeigeArtikelnummernReiter(stand)).toBe(false);
+        expect(zeigeArtikelnummernReiter({ ...stand, anzahl: 3 })).toBe(true);
+    });
+
+    it('zeigt ihn bei einem Ladefehler, damit „Erneut versuchen“ erreichbar ist', () => {
+        expect(zeigeArtikelnummernReiter({ ...stand, fehler: 'Keine Verbindung' })).toBe(true);
+    });
+
+    it('lässt ihn stehen, solange er offen ist, auch wenn alles zugeordnet ist', () => {
+        expect(zeigeArtikelnummernReiter({ ...stand, aktiv: 'artikelnummern' })).toBe(true);
+    });
+
+    it('zeigt ihn ohne Recht auf Belege nie', () => {
+        expect(zeigeArtikelnummernReiter({ ...stand, aktiv: 'artikelnummern', anzahl: 3, keinRecht: true })).toBe(false);
     });
 });

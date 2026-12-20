@@ -1,6 +1,12 @@
 package org.example.kalkulationsprogramm.service;
 
 import org.example.kalkulationsprogramm.domain.Artikel;
+import org.example.kalkulationsprogramm.domain.AusgelesenePosition;
+import org.example.kalkulationsprogramm.domain.LieferantDokument;
+import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
+import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
+import org.example.kalkulationsprogramm.domain.PositionsArt;
+import org.example.kalkulationsprogramm.service.preisuebernahme.PreisUebernahmeNachBelegSpeichern;
 import org.example.kalkulationsprogramm.domain.LieferantenArtikelPreise;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.domain.PreisQuelle;
@@ -19,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Date;
 import java.util.List;
 
@@ -48,7 +55,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * entscheiden, wann committet wird, sonst gibt es kein {@code AFTER_COMMIT}.
  */
 @DataJpaTest
-@Import({PreisUebernahmeService.class, PreisUebernahmeEventListener.class})
+@Import({PreisUebernahmeService.class, PreisUebernahmeEventListener.class, PreisUebernahmeNachBelegSpeichern.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class PreisUebernahmeNachCommitTest {
 
@@ -69,6 +76,9 @@ class PreisUebernahmeNachCommitTest {
 
     @Autowired
     private LieferantenArtikelPreiseRepository artikelPreiseRepository;
+
+    @Autowired
+    private PreisUebernahmeNachBelegSpeichern nachBelegSpeichern;
 
     @Test
     void preisstandEntstehtErstNachDemCommitDerAnalyse() {
@@ -160,5 +170,40 @@ class PreisUebernahmeNachCommitTest {
                 .findFirst()
                 .orElseThrow()
                 .getPreis();
+    }
+
+    /**
+     * Mail-Weg: {@code EmailAttachmentProcessingService.processLieferantAttachments} ist
+     * {@code @Transactional} und meldet die Preise mitten darin an. Rollt die Verarbeitung zurueck,
+     * darf kein Preisstand entstehen; nach dem Commit muss er da sein.
+     */
+    @Test
+    void mailWegRollbackHinterlaesstKeinenPreisstandCommitSchon() {
+        Lieferanten lieferant = lieferant("Musterlieferant Mail");
+        Artikel artikel = artikelMitPreis(lieferant, "TX-4", "10.00");
+        LieferantDokument dokument = new LieferantDokument();
+        dokument.setLieferant(lieferant);
+
+        neueTransaktion().executeWithoutResult(status -> {
+            nachBelegSpeichern.meldeAn(dokument, mailAnalyse("TX-4", "12.00"));
+            status.setRollbackOnly();
+        });
+        assertEquals(1, artikelPreiseRepository.findeVerlauf(artikel.getId()).size(),
+                "Ein zurueckgerollter Mail-Beleg darf keinen Preisstand hinterlassen");
+
+        neueTransaktion().executeWithoutResult(status ->
+                nachBelegSpeichern.meldeAn(dokument, mailAnalyse("TX-4", "12.00")));
+        assertEquals(0, new BigDecimal("12.00").compareTo(aktuellerPreis(artikel)));
+    }
+
+    private static LieferantGeschaeftsdokument mailAnalyse(String nummer, String preis) {
+        LieferantGeschaeftsdokument gd = new LieferantGeschaeftsdokument();
+        gd.setDatenquelle("AI");
+        gd.setDetectedTyp(LieferantDokumentTyp.RECHNUNG);
+        gd.setDokumentNummer("RE-2026-0816");
+        gd.setDokumentDatum(LocalDate.of(2026, 11, 3));
+        gd.setAusgelesenePositionen(List.of(new AusgelesenePosition(PositionsArt.WARE, nummer, "Schraube",
+                BigDecimal.ONE, "Stk", new BigDecimal(preis), "1 Stk", new BigDecimal(preis))));
+        return gd;
     }
 }

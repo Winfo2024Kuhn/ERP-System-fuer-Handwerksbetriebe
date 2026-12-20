@@ -38,7 +38,7 @@ Ein Klick auf einen Lieferanten unter **Vorlagen & Stammdaten → Lieferanten** 
 - „Artikel“: Artikel, für die dieser Lieferant einen Preis hat,
 - „Lieferzeit Ø“: aus den Auftragsbestätigungen berechnet.
 
-Reiter: „E-Mail-Verlauf“ (alle E-Mails des Lieferanten nach Verläufen, zuerst 25, „Mehr laden“ holt die nächsten; Suche und Filter durchsuchen alle; nur lesen), „Ansprechpartner“ (siehe unten), „Anrufe“ (nur mit dem Recht „Anrufe & Anrufbeantworter“; Anrufe und Nachrichten wie bei Kunden, zuerst 50, „Mehr laden“ holt die nächsten; ein Link wie `/lieferanten?lieferantId=3&anruf=90` öffnet den Reiter mit diesem Anruf hervorgehoben, wie bei Kunden beschrieben), „Dokumente“, „Notizen“ und „Reklamationen“. Rechts stehen die „Kontaktdaten“ mit „Standard-Kostenstelle“, „Bezahlung“ und einer Karte des Standorts.
+Reiter: „E-Mail-Verlauf“ (alle E-Mails des Lieferanten nach Verläufen, zuerst 25, „Mehr laden“ holt die nächsten; Suche und Filter durchsuchen alle; nur lesen), „Ansprechpartner“ (siehe unten), „Anrufe“ (nur mit dem Recht „Anrufe & Anrufbeantworter“; Anrufe und Nachrichten wie bei Kunden, zuerst 50, „Mehr laden“ holt die nächsten; ein Link wie `/lieferanten?lieferantId=3&anruf=90` öffnet den Reiter mit diesem Anruf hervorgehoben, wie bei Kunden beschrieben), „Dokumente“, „Artikelnummern“ (nur wenn es neue Artikelnummern zuzuordnen gibt, siehe unten), „Notizen“ und „Reklamationen“. Rechts stehen die „Kontaktdaten“ mit „Standard-Kostenstelle“, „Bezahlung“ und einer Karte des Standorts.
 
 ## Ansprechpartner eines Lieferanten
 
@@ -54,6 +54,18 @@ Was im Hintergrund passiert: Telefon- und Handynummern der Ansprechpartner kennt
 Früher gab es beim Lieferanten nur ein Feld „Vertreter“. Was dort stand, steht jetzt als Ansprechpartner mit der Aufgabe „Vertreter“ im Reiter.
 
 In der Handy-App stehen die Ansprechpartner beim Lieferanten unter „Ansprechpartner“ mit Knöpfen zum Anrufen und Mailen. Angezeigt werden Name, Aufgabe, Telefon und E-Mail; sie werden für die Nutzung ohne Netz auf dem Gerät gespeichert, Notizen nicht. Ändern lassen sich die Ansprechpartner nur am PC.
+
+## Neue Artikelnummern zuordnen (Preise aus Belegen)
+
+Preise aus Rechnungen, Angeboten und Auftragsbestätigungen eines Lieferanten trägt das Programm von selbst beim Artikel ein, aber nur, wenn die Artikelnummer des Lieferanten bei einem deiner Artikel hinterlegt ist. Ändert der Lieferant seine Nummern, wird die Position sonst übersprungen und der Preis bleibt alt.
+
+Solche Positionen sammelt der Reiter **„Artikelnummern“** in der Lieferantenansicht. Er erscheint nur, wenn es etwas zuzuordnen gibt; die Zahl am Reiter sagt, wie viele Nummern offen sind. Je Zeile stehen die Nummer und Bezeichnung des Lieferanten, der Preis (z. B. „12,34 € je 100 Stk“) und der neueste Beleg („RE-2026-100 vom 03.11.2026 · in 2 Belegen“). Es werden 25 Zeilen gezeigt, „Mehr laden“ holt die nächsten.
+
+- **Zuordnen:** Findet das Programm einen passenden Artikel, steht rechts „Passt zu: … (bisher Nr. …)“. „Zuordnen“ übernimmt ihn.
+- **Anderen Artikel wählen …** (ohne Vorschlag „Artikel wählen …“): öffnet die Artikelsuche wie unter **Vorlagen & Stammdaten → Artikel**; ein Klick auf eine Zeile ordnet diesen Artikel zu.
+- **Ignorieren:** blendet die Nummer nach einer Rückfrage bei diesem Lieferanten dauerhaft aus, auch bei künftigen Belegen. Zurückholen lässt sie sich nicht.
+
+Beim Zuordnen merkt sich das Programm die neue Nummer am Artikel und übernimmt den Preis aus dem neuesten Beleg. Die neue Nummer ersetzt die bisherige Nummer dieses Lieferanten beim Artikel; die alte bleibt im Preisverlauf sichtbar („Artikelnummer geändert, vorher …“). Ein Beleg aus einer E-Rechnung (ZUGFeRD/XRechnung) zählt nur, wenn die Datei selbst sagt, dass sie eine Rechnung, ein Angebot oder eine Auftragsbestätigung ist; eine Meldung nennt den neuen Preis. Künftige Belege mit dieser Nummer aktualisieren den Preis dann von selbst. Ältere Belege überschreiben keinen neueren Preis. Passt die Einheit nicht (Stückpreis bei einem Artikel in Kilogramm), bleibt der Preis unverändert, und die Meldung sagt das. Lässt sich die Nummer gar nicht zuordnen, bleibt die Zeile stehen und die Meldung sagt, warum, zum Beispiel dass ein anderer Artikel gewählt werden sollte. Die Liste zeigt nur Positionen aus Belegarten, die man sehen darf; wer gar keine Belege sehen darf, hat den Reiter nicht. Das (i) neben der Überschrift erklärt das an Ort und Stelle.
 
 ## Belege eines Lieferanten finden
 
@@ -127,4 +139,4 @@ Löschen darf nur ein Admin: in der Lieferantenansicht, Reiter „Dokumente“, 
 
 Ein Admin legt unter **Einstellungen → Abteilungen & Rechte** je Abteilung fest, welche Belegarten ihre Mitarbeiter sehen dürfen („Sehen“) und welche sie mit dem Handy hochladen dürfen („Scannen“). Admins sehen alles. Wer keinem Mitarbeiter zugeordnet ist, sieht keine Belege. Ohne das Recht für Rechnungen stehen die „Gesamtkosten“ eines Lieferanten auf 0.
 
-Preise eines Lieferanten pflegt man beim Artikel (siehe [Artikel](artikel.md)).
+Preise eines Lieferanten pflegt man beim Artikel (siehe [Artikel](artikel.md)). Neue Artikelnummern aus Belegen ordnet man im Reiter „Artikelnummern“ zu (siehe oben).

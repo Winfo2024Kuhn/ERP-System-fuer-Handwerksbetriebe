@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
-import { stubbeFinanzenSichtbarkeit } from './hilfen/api';
+import { stubbeFinanzenSichtbarkeit, stubbeOffeneArtikelnummern } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
@@ -142,6 +142,7 @@ async function stubbeApi(page: Page, stub: Stub) {
 }
 
 async function oeffneDokumente(page: Page) {
+    await stubbeOffeneArtikelnummern(page);
     await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente`);
     await expect(page.getByRole('button', { name: /^RE-2026-041/ })).toBeVisible();
 }
@@ -258,6 +259,7 @@ test.describe('E-Rechnung vom Lieferanten', () => {
 
     test('Offene Posten und Dokumentkette zeigen das Kennzeichen direkt in der Zeile', async ({ page }, testInfo) => {
         await stubbeApi(page, { xmlVorhanden: true, mitKette: true });
+        await stubbeOffeneArtikelnummern(page);
         await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente`);
 
         const kette = page.getByRole('list', { name: 'Belege der Kette RE-2026-041' });

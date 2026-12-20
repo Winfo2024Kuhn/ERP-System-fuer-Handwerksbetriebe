@@ -289,36 +289,52 @@ export const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
         [cacheKey, allowedCountries, filterByCountry]
     );
 
-    // Straße geändert (Tippen oder neuer Wert von außen): Vorschlagsliste beim Rendern
-    // anpassen und die Suche beauftragen. Nach dem Übernehmen eines Vorschlags nicht suchen.
-    const [strasseVorher, setStrasseVorher] = useState<string | null>(null);
-    const [sucheUeberspringen, setSucheUeberspringen] = useState(false);
+    // Gesucht wird nur, wenn der Nutzer selbst in der Straße tippt. Ein Wert von außen
+    // (gespeicherte Adresse beim Bearbeiten, nachgeladene Daten, übernommener Vorschlag)
+    // startet keine Anfrage und öffnet keine Liste.
     const [suchauftrag, setSuchauftrag] = useState<{ query: string } | null>(null);
-    if (value.strasse !== strasseVorher) {
-        setStrasseVorher(value.strasse);
-        const query = value.strasse.trim();
-        if (sucheUeberspringen) {
-            setSucheUeberspringen(false);
-            setSuchauftrag(null);
-        } else if (query.length < minChars) {
+    const [hatGetippt, setHatGetippt] = useState(false);
+    // Was zuletzt in der Straße stand und was der Nutzer zuletzt selbst getippt hat. Kommt ein
+    // anderer Wert von außen (anderer Kunde geladen, Vorschlag übernommen), gelten die alten
+    // Vorschläge nicht mehr: Fokus zeigt dann nichts, bis wieder getippt wird.
+    const [strasseGesehen, setStrasseGesehen] = useState(value.strasse);
+    const [zuletztGetippt, setZuletztGetippt] = useState<string | null>(null);
+    if (value.strasse !== strasseGesehen) {
+        setStrasseGesehen(value.strasse);
+        if (value.strasse !== zuletztGetippt) {
+            setHatGetippt(false);
             setSuggestions([]);
             setOpen(false);
             setLoading(false);
             setErrorMsg(null);
             setSuchauftrag(null);
-        } else {
-            const cached = queryCache.get(cacheKey(query));
-            if (cached) {
-                setSuggestions(cached);
-                setLoading(false);
-            } else {
-                setLoading(true);
-            }
-            setOpen(true);
-            setErrorMsg(null);
-            setSuchauftrag({ query });
         }
     }
+
+    const strasseGetippt = (strasse: string) => {
+        updateField({ strasse });
+        setHatGetippt(true);
+        setZuletztGetippt(strasse);
+        const query = strasse.trim();
+        if (query.length < minChars) {
+            setSuggestions([]);
+            setOpen(false);
+            setLoading(false);
+            setErrorMsg(null);
+            setSuchauftrag(null);
+            return;
+        }
+        const cached = queryCache.get(cacheKey(query));
+        if (cached) {
+            setSuggestions(cached);
+            setLoading(false);
+        } else {
+            setLoading(true);
+        }
+        setOpen(true);
+        setErrorMsg(null);
+        setSuchauftrag({ query });
+    };
 
     useEffect(() => {
         if (!suchauftrag) return;
@@ -364,7 +380,8 @@ export const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
     }, [showDropdown, suggestions.length, loading, errorMsg]);
 
     const selectSuggestion = (s: Suggestion) => {
-        setSucheUeberspringen(true);
+        setSuchauftrag(null);
+        abortRef.current?.abort();
         onChange(s.value);
         setOpen(false);
         setSuggestions([]);
@@ -408,12 +425,9 @@ export const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
                         id={`${idPrefix}-strasse`}
                         type="text"
                         value={value.strasse}
-                        onChange={e => {
-                            updateField({ strasse: e.target.value });
-                            setOpen(true);
-                        }}
+                        onChange={e => strasseGetippt(e.target.value)}
                         onFocus={() => {
-                            if (value.strasse.trim().length >= minChars) setOpen(true);
+                            if (hatGetippt && suggestions.length > 0) setOpen(true);
                         }}
                         onKeyDown={handleKeyDown}
                         placeholder={strassePlaceholder}

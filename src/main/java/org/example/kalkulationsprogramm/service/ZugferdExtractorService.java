@@ -337,7 +337,7 @@ public class ZugferdExtractorService {
      * oder {@code encoding="..."} in der XML-Deklaration, sonst UTF-8 (Standard
      * für XML und für ZUGFeRD/XRechnung vorgeschrieben).
      */
-    static String dekodiereXml(byte[] bytes) {
+    public static String dekodiereXml(byte[] bytes) {
         if (bytes == null) {
             return null;
         }
