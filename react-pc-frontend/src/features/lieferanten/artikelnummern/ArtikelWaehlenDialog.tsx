@@ -37,9 +37,10 @@ export function ArtikelWaehlenDialog({ offen, nummer, sendet, onSchliessen, onWa
                     </DialogDescription>
                 </DialogHeader>
                 {/* onZeilenKlick ist Pflicht: Ohne ihn öffnet ein Klick auf die Zeile die Detailseite des Artikels.
-                    Bewusst ohne zeilenAktion: Die Zeile selbst ist der Knopf, ein Knopf darin wäre verschachtelt. */}
+                    Bewusst ohne zeilenAktion: Die Zeile selbst ist der Knopf, ein Knopf darin wäre verschachtelt.
+                    Einzelauswahl: Die Zeile heißt „… auswählen“, nicht „an- oder abwählen“. */}
                 <div className="flex-1 min-h-0 overflow-y-auto -m-1 p-1" aria-busy={sendet}>
-                    <ArtikelSuche urlSync={false} seitenGroesse={20} onZeilenKlick={waehlen} />
+                    <ArtikelSuche urlSync={false} seitenGroesse={20} onZeilenKlick={waehlen} zeilenBeschriftung="auswaehlen" />
                 </div>
                 <DialogFooter>
                     {sendet && (

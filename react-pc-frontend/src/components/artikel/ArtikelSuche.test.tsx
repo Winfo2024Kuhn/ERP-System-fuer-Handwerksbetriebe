@@ -137,6 +137,21 @@ describe('ArtikelSuche', () => {
         expect(zeile).toHaveAttribute('aria-pressed', 'false');
     });
 
+    // Einzelauswahl (z. B. Artikel einer Lieferantennummer zuordnen): Der Klick
+    // waehlt genau diesen Artikel, "an- oder abwaehlen" waere dort falsch.
+    it('sagt die Zeile bei zeilenBeschriftung="auswaehlen" als Auswahl an', async () => {
+        zeigeSuche(<ArtikelSuche onZeilenKlick={() => {}} zeilenBeschriftung="auswaehlen" />);
+
+        expect(await screen.findByRole('button', { name: 'T-Stahl auswählen' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /an- oder abwählen/ })).not.toBeInTheDocument();
+    });
+
+    it('bleibt ohne zeilenBeschriftung beim An- oder Abwaehlen', async () => {
+        zeigeSuche(<ArtikelSuche onZeilenKlick={() => {}} />);
+
+        expect(await screen.findByRole('button', { name: 'T-Stahl an- oder abwählen' })).toBeInTheDocument();
+    });
+
     // Ohne Auswahl-Betrieb ist die Zeile ein Link auf die Detailseite - ein
     // aria-pressed waere dort schlicht falsch.
     it('setzt ohne Auswahl-Betrieb kein aria-pressed', async () => {
