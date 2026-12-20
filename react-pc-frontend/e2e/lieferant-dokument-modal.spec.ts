@@ -1,7 +1,7 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
-import { stubbeDokumentZuordnung } from './hilfen/api';
+import { stubbeDokumentZuordnung, stubbeOffeneArtikelnummern } from './hilfen/api';
 
 /**
  * End-to-End-Test fuer LieferantDokumentModal auf dem neuen, verallgemeinerten
@@ -126,6 +126,7 @@ function dialog(page: Page) {
 }
 
 async function oeffneDokumentModal(page: Page) {
+    await stubbeOffeneArtikelnummern(page);
     await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente`);
     // Verankert: "Rechnung RE-2026-100 zu Kette zuordnen" nennt die Nummer ebenfalls.
     await page.getByRole('button', { name: /^RE-2026-100/ }).click();
@@ -298,6 +299,7 @@ test.describe('LieferantDokumentModal - Bearbeiten mit dem Stift', () => {
             return json(route, [{ ...DUMMY_DOKUMENT, projektAnteile: [{ id: 1, kostenstelleId: 3, kostenstelleName: 'Fuhrpark', prozent: 100, berechneterBetrag: 30.17 }] }]);
         });
 
+        await stubbeOffeneArtikelnummern(page);
         await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente`);
         await page.getByRole('button', { name: 'Rechnung RE-2026-100 bearbeiten' }).click();
         await expect(dialog(page)).toBeVisible();

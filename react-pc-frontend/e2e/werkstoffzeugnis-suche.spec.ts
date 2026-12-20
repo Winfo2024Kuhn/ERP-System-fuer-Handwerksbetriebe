@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { stubbeOffeneArtikelnummern } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
@@ -147,6 +148,7 @@ function karten(page: Page) {
 test.describe('Werkstoffzeugnis – Lieferanten-Dokumente', () => {
     test('Typ-Filter zeigt nur Werkstoffzeugnisse', async ({ page }, testInfo) => {
         await stubApi(page);
+        await stubbeOffeneArtikelnummern(page);
         await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente`);
         await expect(page.getByRole('heading', { name: 'WZ-2026-80' })).toBeVisible();
         await expect(page.getByText('Kette: LS-2026-501')).toBeVisible();
@@ -162,6 +164,7 @@ test.describe('Werkstoffzeugnis – Lieferanten-Dokumente', () => {
 
     test('Suche: Browser-Treffer sofort, Positionstreffer nach kurzer Pause mit Trefferzeile', async ({ page }, testInfo) => {
         const mitschrift = await stubApi(page);
+        await stubbeOffeneArtikelnummern(page);
         await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente`);
         const suche = page.getByRole('textbox', { name: 'Dokumente durchsuchen' });
         await expect(suche).toHaveAttribute('placeholder', 'Nummer, Material, Charge, Kommission …');
@@ -192,6 +195,7 @@ test.describe('Werkstoffzeugnis – Lieferanten-Dokumente', () => {
         await stubApi(page);
         // Später registrierte Route gewinnt: die Positionssuche antwortet mit 401
         await page.route(`**/api/lieferanten/${LIEFERANT_ID}/dokumente/positionssuche**`, route => route.fulfill({ status: 401, body: '' }));
+        await stubbeOffeneArtikelnummern(page);
         await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente`);
         const suche = page.getByRole('textbox', { name: 'Dokumente durchsuchen' });
 
@@ -209,6 +213,7 @@ test.describe('Werkstoffzeugnis – Lieferanten-Dokumente', () => {
 
     test('Zeugnis öffnen zeigt Erzeugnisse mit Werkstoff, Charge und Abmessung', async ({ page }, testInfo) => {
         await stubApi(page);
+        await stubbeOffeneArtikelnummern(page);
         await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente`);
         await page.getByRole('button', { name: /^WZ-2026-80/ }).click();
         const dialog = page.getByRole('dialog', { name: 'Dokument bearbeiten' });

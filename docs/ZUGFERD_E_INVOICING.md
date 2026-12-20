@@ -182,7 +182,7 @@ Jede Rechnungsposition enthält:
 
 Nur beim Erstellen genutzt: `beschreibung` (Langtext), `mwstSatz` (Satz der Position), `rabattProzent` (Text des Positionsrabatts).
 
-Die Positionen fließen in die Preisübernahme für den Artikelstamm – aber nur, wenn der TypeCode der Datei das Dokument wirklich als Rechnung ausweist.
+Die Positionen fließen in die Preisübernahme für den Artikelstamm – aber nur, wenn der TypeCode der Datei das Dokument ausdrücklich als Rechnung (bzw. Angebot/Auftragsbestätigung) ausweist (`ausgewiesenerTyp`). Ein aus dem Dateinamen geratener Typ reicht nicht. Beim Einlesen per E-Mail läuft die Übernahme erst, nachdem der Beleg gespeichert ist (`PreisUebernahmeNachBelegSpeichern`, nach dem Commit); welche Belegart welche Preisquelle ergibt, steht an einer Stelle (`PreisQuellen`).
 
 ---
 

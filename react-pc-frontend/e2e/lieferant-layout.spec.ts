@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { stubbeOffeneArtikelnummern } from './hilfen/api';
 import { designPruefung, keinHorizontalerUeberlauf, keinTextGekuerzt, keinTextLaeuftUeber } from './hilfen/design';
 import { erwarteteKartenspalten, spacelosesWort } from './hilfen/testdaten';
 
@@ -232,6 +233,7 @@ test.describe('Lieferanten-Detailseite: Kopfzeile mit langem Lieferantennamen (S
         });
 
         await stubLieferantDetailApi(page);
+        await stubbeOffeneArtikelnummern(page);
         await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente`);
 
         const ueberschrift = page.getByRole('heading', { name: LIEFERANT_LANG });
@@ -379,6 +381,7 @@ test.describe('Lieferanten-Detailseite: Kopfzeile mit langem Lieferantennamen (S
     // der Anfrage-Wert 411px).
     test('Titel aus einem einzigen langen Wort laeuft nicht ueber die Kennzahlen (kein Leerzeichen zum Umbrechen)', async ({ page }, testInfo) => {
         await stubLieferantDetailApi(page, { name: LIEFERANT_EINWORT_LANG });
+        await stubbeOffeneArtikelnummern(page);
         await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente`);
 
         const ueberschrift = page.getByRole('heading', { name: LIEFERANT_EINWORT_LANG });
@@ -474,6 +477,7 @@ test.describe('Lieferanten-Kopf-Untertitel: Alias/Adresse (Nacharbeit Abschnitt 
                 ort: 'Musterstadt',
             },
         });
+        await stubbeOffeneArtikelnummern(page);
         await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente`);
 
         const ueberschrift = page.getByRole('heading', { name: LIEFERANT_LANG });
@@ -528,6 +532,7 @@ test.describe('Lieferanten-Kopf-Untertitel: Alias/Adresse (Nacharbeit Abschnitt 
 test.describe('Lieferanten-Kontaktdaten: Bezahlung-Zeile traegt die Rezeptur (Nacharbeit Abschnitt 9)', () => {
     test('Bezahlung-Icon bleibt quadratisch, Text-Zeile laeuft nicht ueber ihren Kasten', async ({ page }) => {
         await stubLieferantDetailApi(page);
+        await stubbeOffeneArtikelnummern(page);
         await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente`);
 
         const bezahlungLabel = page.getByText('Bezahlung', { exact: true });

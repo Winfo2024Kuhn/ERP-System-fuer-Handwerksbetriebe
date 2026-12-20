@@ -234,18 +234,18 @@ public class PreisUebernahmeService {
         }
 
         Artikel artikel = bisher.getArtikel();
-        Preisbasis rechnungsbasis = deutePreisbasis(position.preiseinheit(), position.mengeneinheit());
         Verrechnungseinheit artikelEinheit = artikel == null ? null : artikel.getVerrechnungseinheit();
+        Umrechnung umrechnung = rechneUm(position, artikelEinheit);
 
-        if (rechnungsbasis.art() != null && artikelEinheit != null && rechnungsbasis.art() != artikelEinheit) {
+        if (umrechnung.einheitenWiderspruch()) {
             log.warn("Artikel {} bei Lieferant {}: Rechnung nennt {} ({} EUR je {}), "
                             + "der Artikel wird aber in {} gefuehrt - Preis nicht uebernommen",
-                    nummer, lieferant.getLieferantenname(), rechnungsbasis.art(), rechnungspreis,
+                    nummer, lieferant.getLieferantenname(), umrechnung.belegEinheit(), rechnungspreis,
                     position.preiseinheit(), artikelEinheit);
             return false;
         }
 
-        BigDecimal neuerPreis = rechnungspreis.divide(rechnungsbasis.menge(), PREIS_SKALA, RoundingMode.HALF_UP);
+        BigDecimal neuerPreis = umrechnung.preis();
 
         if (neuerPreis.signum() == 0) {
             // Die Preisspalte fuehrt vier Nachkommastellen. Was danach immer noch auf
@@ -372,6 +372,38 @@ public class PreisUebernahmeService {
             return Optional.empty();
         }
         return Optional.of(treffer.get(0));
+    }
+
+    /**
+     * Ein Belegpreis, umgerechnet auf <b>eine</b> Verrechnungseinheit des Artikels.
+     *
+     * @param preis                Preis je Einheit, vier Nachkommastellen; {@code null} bei
+     *                             Einheitenwiderspruch oder ohne verwertbaren Belegpreis
+     * @param belegEinheit         die Einheit, die der Beleg nennt; {@code null} = nicht deutbar
+     * @param einheitenWiderspruch der Beleg nennt eine andere Einheit als die des Artikels
+     *                             (z. B. Stueckpreis, Artikel in Kilogramm)
+     */
+    public record Umrechnung(BigDecimal preis, Verrechnungseinheit belegEinheit, boolean einheitenWiderspruch) {
+    }
+
+    /**
+     * Rechnet den Preis einer Position auf eine Verrechnungseinheit des Artikels um - dieselbe
+     * Regel fuer die Uebernahme hier und fuer die Zuordnung neuer Artikelnummern
+     * ({@code service/preisuebernahme/ArtikelnummerZuordnung}).
+     *
+     * @param artikelEinheit Einheit des Artikels; {@code null} = unbekannt, dann gibt es keinen Widerspruch
+     */
+    public static Umrechnung rechneUm(Position position, Verrechnungseinheit artikelEinheit) {
+        Preisbasis basis = deutePreisbasis(position.preiseinheit(), position.mengeneinheit());
+        if (basis.art() != null && artikelEinheit != null && basis.art() != artikelEinheit) {
+            return new Umrechnung(null, basis.art(), true);
+        }
+        BigDecimal belegpreis = position.einzelpreis();
+        if (belegpreis == null || belegpreis.signum() <= 0) {
+            return new Umrechnung(null, basis.art(), false);
+        }
+        return new Umrechnung(belegpreis.divide(basis.menge(), PREIS_SKALA, RoundingMode.HALF_UP), basis.art(),
+                false);
     }
 
     /**

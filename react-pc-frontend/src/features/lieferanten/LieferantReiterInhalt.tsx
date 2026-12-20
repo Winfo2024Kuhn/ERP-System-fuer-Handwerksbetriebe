@@ -6,6 +6,8 @@ import { LieferantNotizenTab } from '../../components/LieferantNotizenTab';
 import { LieferantReklamationenTab } from '../../components/LieferantReklamationenTab';
 import { KontaktAnrufeTab } from '../telefon/KontaktAnrufeTab';
 import { LieferantAnsprechpartnerTab } from './LieferantAnsprechpartnerTab';
+import { NeueArtikelnummernReiter } from './artikelnummern/NeueArtikelnummernReiter';
+import type { OffeneArtikelnummernListe } from './artikelnummern/useOffeneArtikelnummern';
 import type { LieferantTab } from './lieferantHilfen';
 import { domainDerHauptEmail } from './lieferantEmail';
 import type { LieferantDetail, LieferantNotiz } from '../../types';
@@ -28,10 +30,11 @@ interface Props {
     notizen: LieferantNotiz[] | undefined;
     onNotizenChange: (notizen: LieferantNotiz[]) => void;
     onAnsprechpartnerAnzahl: (anzahl: number) => void;
+    artikelnummern: OffeneArtikelnummernListe;
 }
 
 /** Inhalt des offenen Reiters der Lieferanten-Detailansicht. */
-export function LieferantReiterInhalt({ lieferant, aktiv, notizen, onNotizenChange, onAnsprechpartnerAnzahl }: Props) {
+export function LieferantReiterInhalt({ lieferant, aktiv, notizen, onNotizenChange, onAnsprechpartnerAnzahl, artikelnummern }: Props) {
     const id = Number(lieferant.id);
     return (
         <div className="flex-1 min-h-0 relative">
@@ -61,6 +64,11 @@ export function LieferantReiterInhalt({ lieferant, aktiv, notizen, onNotizenChan
                         lieferantName={lieferant.lieferantenname}
                         dokumente={lieferant.dokumente}
                     />
+                </Bereich>
+            )}
+            {aktiv === 'artikelnummern' && (
+                <Bereich>
+                    <NeueArtikelnummernReiter liste={artikelnummern} />
                 </Bereich>
             )}
             {aktiv === 'notizen' && (

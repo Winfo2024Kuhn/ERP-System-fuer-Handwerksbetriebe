@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { stubbeOffeneArtikelnummern } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
@@ -49,6 +50,7 @@ async function vorbereiten(page: Page) {
         }
         return json(route, []);
     });
+    await stubbeOffeneArtikelnummern(page);
     await page.goto('/lieferanten?lieferantId=7&tab=dokumente');
     await expect(page.getByRole('heading', { name: 'SO-MUSTER-42' })).toBeVisible();
 }

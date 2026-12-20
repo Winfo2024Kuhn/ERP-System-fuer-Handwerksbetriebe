@@ -8,6 +8,7 @@ import org.example.kalkulationsprogramm.repository.*;
 import org.example.kalkulationsprogramm.service.erechnung.AnhangPaarung;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungNachlauf;
+import org.example.kalkulationsprogramm.service.preisuebernahme.PreisUebernahmeNachBelegSpeichern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.beans.factory.annotation.Value;
@@ -54,6 +55,7 @@ public class EmailAttachmentProcessingService {
     private final LieferantDokumentPositionService positionService;
     private final ERechnungBelegDateien belegDateien;
     private final ERechnungNachlauf eRechnungNachlauf;
+    private final PreisUebernahmeNachBelegSpeichern preisUebernahme;
 
     // Self-injection für transactional proxy calls auf eigene Methoden
     // Setter-Injection um zirkuläre Abhängigkeit zu vermeiden
@@ -372,6 +374,8 @@ public class EmailAttachmentProcessingService {
         if (geschaeftsdaten != null) {
             positionService.ersetzePositionen(dokument.getGeschaeftsdaten(), dokument.getTyp(),
                     geschaeftsdaten.getAusgelesenePositionen());
+            // Preise aus Rechnung/Angebot/AB – geschrieben nach dem Commit dieser Mail-Transaktion.
+            preisUebernahme.meldeAn(dokument, geschaeftsdaten);
         }
 
         // Beleg ist da -> passende Bestellung suchen (Vorgänger und Nachfolger)

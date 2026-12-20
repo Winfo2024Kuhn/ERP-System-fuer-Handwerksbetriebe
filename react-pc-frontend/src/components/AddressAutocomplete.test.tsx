@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -62,6 +63,20 @@ function renderComponent(initial: Partial<AddressValue> = {}) {
     return { ...utils, onChange };
 }
 
+function Kontrolliert({ start = {} }: { start?: Partial<AddressValue> }) {
+    const [value, setValue] = useState<AddressValue>({ strasse: '', plz: '', ort: '', ...start });
+    return <AddressAutocomplete value={value} onChange={setValue} />;
+}
+
+async function tippe(text: string, start: Partial<AddressValue> = {}) {
+    const user = userEvent.setup();
+    render(<Kontrolliert start={start} />);
+    const feld = screen.getByLabelText('Straße');
+    await user.click(feld);
+    await user.type(feld, text);
+    return { user, feld };
+}
+
 describe('AddressAutocomplete', () => {
     beforeEach(() => {
         mockFetch.mockReset();
@@ -103,11 +118,7 @@ describe('AddressAutocomplete', () => {
     });
 
     it('fragt Photon UND Nominatim parallel an (Race-Strategie)', async () => {
-        vi.useFakeTimers({ shouldAdvanceTime: true });
-        renderComponent({ strasse: 'Musterstraße 12' });
-        await act(async () => {
-            await vi.advanceTimersByTimeAsync(400);
-        });
+        await tippe('Musterstraße 12');
         await waitFor(() => expect(mockFetch).toHaveBeenCalled());
         const calledUrls = mockFetch.mock.calls.map(c => c[0] as string);
         expect(calledUrls.some(u => hostnameOf(u) === 'photon.komoot.io')).toBe(true);
@@ -115,32 +126,108 @@ describe('AddressAutocomplete', () => {
         expect(calledUrls.some(u => u.includes(encodeURIComponent('Musterstraße 12')))).toBe(true);
     });
 
-    it('zeigt Vorschläge im Dropdown nach erfolgreicher Suche', async () => {
-        vi.useFakeTimers({ shouldAdvanceTime: true });
-        renderComponent({ strasse: 'Musterstraße' });
-        await act(async () => {
-            await vi.advanceTimersByTimeAsync(400);
-        });
+    it('zeigt Vorschläge im Dropdown nach dem Tippen', async () => {
+        await tippe('Musterstraße');
         await waitFor(() => expect(screen.getByText('Musterstraße 12')).toBeInTheDocument());
         expect(screen.getAllByText('30163 Hannover, Deutschland').length).toBeGreaterThan(0);
     });
 
-    it('füllt alle drei Felder beim Auswählen eines Vorschlags', async () => {
-        vi.useFakeTimers({ shouldAdvanceTime: true });
-        const { onChange } = renderComponent({ strasse: 'Musterstraße' });
-        await act(async () => {
-            await vi.advanceTimersByTimeAsync(400);
-        });
+    it('füllt alle drei Felder beim Auswählen eines Vorschlags und sucht danach nicht erneut', async () => {
+        const { user } = await tippe('Musterstraße');
         await waitFor(() => expect(screen.getByText('Musterstraße 12')).toBeInTheDocument());
+        const anfragenVorher = mockFetch.mock.calls.length;
 
-        vi.useRealTimers();
-        const user = userEvent.setup();
         await user.click(screen.getByText('Musterstraße 12'));
 
-        expect(onChange).toHaveBeenLastCalledWith({
-            strasse: 'Musterstraße 12',
-            plz: '30163',
-            ort: 'Hannover'
+        expect(screen.getByLabelText('Straße')).toHaveValue('Musterstraße 12');
+        expect(screen.getByLabelText('PLZ')).toHaveValue('30163');
+        expect(screen.getByLabelText('Ort')).toHaveValue('Hannover');
+        await new Promise(r => setTimeout(r, 300));
+        expect(mockFetch.mock.calls.length).toBe(anfragenVorher);
+        expect(screen.queryByText('Vorschläge von OpenStreetMap')).not.toBeInTheDocument();
+    });
+
+    describe('gespeicherte Adresse (Bearbeiten)', () => {
+        it('startet beim Öffnen keine Suche und zeigt keine Liste', async () => {
+            vi.useFakeTimers({ shouldAdvanceTime: true });
+            renderComponent({ strasse: 'Musterstraße 12', plz: '30163', ort: 'Hannover' });
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(500);
+            });
+            expect(mockFetch).not.toHaveBeenCalled();
+            expect(screen.queryByText('Musterstraße 12')).not.toBeInTheDocument();
+            expect(screen.queryByText('Suche Adressen ...')).not.toBeInTheDocument();
+        });
+
+        it('startet keine Suche, wenn die Adresse von außen nachgeladen wird', async () => {
+            vi.useFakeTimers({ shouldAdvanceTime: true });
+            const onChange = vi.fn();
+            const { rerender } = render(
+                <AddressAutocomplete value={{ strasse: '', plz: '', ort: '' }} onChange={onChange} />
+            );
+            rerender(
+                <AddressAutocomplete value={{ strasse: 'Musterstraße 12', plz: '30163', ort: 'Hannover' }} onChange={onChange} />
+            );
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(500);
+            });
+            expect(mockFetch).not.toHaveBeenCalled();
+            expect(screen.queryByText('Vorschläge von OpenStreetMap')).not.toBeInTheDocument();
+        });
+
+        it('öffnet beim Hineinklicken (Fokus) nichts', async () => {
+            const user = userEvent.setup();
+            render(<Kontrolliert start={{ strasse: 'Musterstraße 12' }} />);
+            await user.click(screen.getByLabelText('Straße'));
+            await new Promise(r => setTimeout(r, 300));
+            expect(mockFetch).not.toHaveBeenCalled();
+            expect(screen.queryByText('Vorschläge von OpenStreetMap')).not.toBeInTheDocument();
+        });
+
+        it('sucht erst, wenn selbst in der Straße getippt wird', async () => {
+            const user = userEvent.setup();
+            render(<Kontrolliert start={{ strasse: 'Musterstraße 1' }} />);
+            const feld = screen.getByLabelText('Straße');
+            await user.click(feld);
+            await user.type(feld, '2');
+            await waitFor(() => expect(screen.getByText('Musterstraße 12a')).toBeInTheDocument());
+        });
+
+        it('zeigt nach einer Adresse von außen beim Fokus keine alten Vorschläge', async () => {
+            const user = userEvent.setup();
+            function MitLaden() {
+                const [value, setValue] = useState<AddressValue>({ strasse: '', plz: '', ort: '' });
+                return (
+                    <>
+                        <AddressAutocomplete value={value} onChange={setValue} />
+                        <button type="button" onClick={() => setValue({ strasse: 'Am Musterweg 5', plz: '12345', ort: 'Musterstadt' })}>
+                            Anderen Kunden laden
+                        </button>
+                    </>
+                );
+            }
+            render(<MitLaden />);
+            const feld = screen.getByLabelText('Straße');
+            await user.click(feld);
+            await user.type(feld, 'Musterstraße');
+            await waitFor(() => expect(screen.getByText('Musterstraße 12')).toBeInTheDocument());
+
+            await user.click(screen.getByRole('button', { name: 'Anderen Kunden laden' }));
+            await user.click(feld);
+
+            expect(feld).toHaveValue('Am Musterweg 5');
+            expect(screen.queryByText('Musterstraße 12')).not.toBeInTheDocument();
+            expect(screen.queryByText('Vorschläge von OpenStreetMap')).not.toBeInTheDocument();
+        });
+
+        it('zeigt nach dem Tippen die Vorschläge beim erneuten Fokus wieder', async () => {
+            const { user, feld } = await tippe('Musterstraße');
+            await waitFor(() => expect(screen.getByText('Musterstraße 12')).toBeInTheDocument());
+            await user.keyboard('{Escape}');
+            expect(screen.queryByText('Musterstraße 12')).not.toBeInTheDocument();
+            await user.click(screen.getByLabelText('PLZ'));
+            await user.click(feld);
+            expect(screen.getByText('Musterstraße 12')).toBeInTheDocument();
         });
     });
 
@@ -173,7 +260,6 @@ describe('AddressAutocomplete', () => {
     });
 
     it('filtert Ergebnisse nach erlaubten Ländercodes (Photon)', async () => {
-        vi.useFakeTimers({ shouldAdvanceTime: true });
         mockUrlRouter({
             photon: {
                 features: [
@@ -184,16 +270,12 @@ describe('AddressAutocomplete', () => {
             nominatim: []
         });
 
-        renderComponent({ strasse: 'Hauptstr' });
-        await act(async () => {
-            await vi.advanceTimersByTimeAsync(400);
-        });
+        await tippe('Hauptstr');
         await waitFor(() => expect(screen.getByText('Hauptstr. 5')).toBeInTheDocument());
         expect(screen.queryByText('Foreign Rd')).not.toBeInTheDocument();
     });
 
     it('nutzt Nominatim-Treffer wenn Photon leer zurückkommt', async () => {
-        vi.useFakeTimers({ shouldAdvanceTime: true });
         mockUrlRouter({
             photon: { features: [] },
             nominatim: [
@@ -210,10 +292,7 @@ describe('AddressAutocomplete', () => {
             ]
         });
 
-        renderComponent({ strasse: 'Friedenstraße 17 Greußenheim' });
-        await act(async () => {
-            await vi.advanceTimersByTimeAsync(400);
-        });
+        await tippe('Friedenstraße 17 Greußenheim');
         await waitFor(() => expect(screen.getByText('Friedenstraße 17')).toBeInTheDocument());
         expect(screen.getByText('97259 Greußenheim, Deutschland')).toBeInTheDocument();
     });
