@@ -34,7 +34,7 @@ describe('ArtikelWaehlenDialog', () => {
             { wrapper: MemoryRouter },
         );
         expect(screen.getByRole('dialog', { name: 'Artikel für Nr. W-4711 wählen' })).toBeVisible();
-        await userEvent.click(await screen.findByRole('button', { name: 'Sechskantschraube M10 an- oder abwählen' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Sechskantschraube M10 auswählen' }));
         expect(onWaehlen).toHaveBeenCalledWith(expect.objectContaining({ id: 8 }));
     });
 
@@ -44,7 +44,7 @@ describe('ArtikelWaehlenDialog', () => {
             <ArtikelWaehlenDialog offen nummer="W-4711" sendet onSchliessen={() => {}} onWaehlen={onWaehlen} />,
             { wrapper: MemoryRouter },
         );
-        await userEvent.click(await screen.findByRole('button', { name: 'Sechskantschraube M8 an- oder abwählen' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Sechskantschraube M8 auswählen' }));
         expect(onWaehlen).not.toHaveBeenCalled();
         expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeDisabled();
         expect(screen.getByText('Wird zugeordnet …')).toBeVisible();
