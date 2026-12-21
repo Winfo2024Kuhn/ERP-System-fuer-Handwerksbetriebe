@@ -9,7 +9,7 @@ import { anrufAusAdresse } from '../telefon/anrufLink';
  * und der Zurück-Knopf des Browsers führt wieder aus der Detailansicht
  * heraus zur Liste.</p>
  */
-export const LIEFERANT_TABS = ['emails', 'ansprechpartner', 'anrufe', 'dokumente', 'artikelnummern', 'notizen', 'reklamationen'] as const;
+export const LIEFERANT_TABS = ['emails', 'ansprechpartner', 'bankverbindungen', 'anrufe', 'dokumente', 'artikelnummern', 'notizen', 'reklamationen'] as const;
 export type LieferantTab = typeof LIEFERANT_TABS[number];
 
 export function istGueltigerTab(value: string | null): value is LieferantTab {

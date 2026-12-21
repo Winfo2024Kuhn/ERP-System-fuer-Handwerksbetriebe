@@ -192,12 +192,6 @@ public class BelegZuordnungService {
         lgd.setBetragBrutto(beleg.getBetragBrutto());
         lgd.setMwstSatz(beleg.getMwstSatz());
         lgd.setZahlungsart(beleg.getZahlungsart());
-        if (typ != LieferantDokumentTyp.LIEFERSCHEIN) {
-            // Zahlungsangaben nur für Rechnung/Gutschrift – ein Lieferschein ist nie "bezahlt".
-            boolean gezahltLautZahlungsart = ZahlungsartMapper.giltAlsBezahlt(beleg.getKiZahlungsart());
-            lgd.markiereAutomatischBezahltWenn((ergebnis != null && Boolean.TRUE.equals(ergebnis.getBereitsGezahlt()))
-                    || gezahltLautZahlungsart, LocalDate.now());
-        }
         if (ergebnis != null) {
             lgd.setSkontoTage(ergebnis.getSkontoTage());
             lgd.setSkontoProzent(ergebnis.getSkontoProzent());
@@ -210,6 +204,13 @@ public class BelegZuordnungService {
                 lgd.setAiConfidence(ergebnis.getAiConfidence());
             }
             lgd.setAiRawJson(kiAntwort(ergebnis));
+        }
+        if (typ != LieferantDokumentTyp.LIEFERSCHEIN) {
+            // Zahlungsangaben nur für Rechnung/Gutschrift – ein Lieferschein ist nie "bezahlt". Erst nach
+            // dem Skonto: der gezahlte Betrag und „Betrag bestätigen“ hängen davon ab.
+            boolean gezahltLautZahlungsart = ZahlungsartMapper.giltAlsBezahlt(beleg.getKiZahlungsart());
+            lgd.markiereAutomatischBezahltWenn((ergebnis != null && Boolean.TRUE.equals(ergebnis.getBereitsGezahlt()))
+                    || gezahltLautZahlungsart, LocalDate.now());
         }
         lgd.setAnalysiertAm(LocalDateTime.now());
         geschaeftsdokumentRepository.save(lgd);

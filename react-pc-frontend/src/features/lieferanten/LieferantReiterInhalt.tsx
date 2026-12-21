@@ -6,6 +6,7 @@ import { LieferantNotizenTab } from '../../components/LieferantNotizenTab';
 import { LieferantReklamationenTab } from '../../components/LieferantReklamationenTab';
 import { KontaktAnrufeTab } from '../telefon/KontaktAnrufeTab';
 import { LieferantAnsprechpartnerTab } from './LieferantAnsprechpartnerTab';
+import { LieferantBankverbindungenTab } from './bankverbindungen/LieferantBankverbindungenTab';
 import { NeueArtikelnummernReiter } from './artikelnummern/NeueArtikelnummernReiter';
 import type { OffeneArtikelnummernListe } from './artikelnummern/useOffeneArtikelnummern';
 import type { LieferantTab } from './lieferantHilfen';
@@ -30,11 +31,12 @@ interface Props {
     notizen: LieferantNotiz[] | undefined;
     onNotizenChange: (notizen: LieferantNotiz[]) => void;
     onAnsprechpartnerAnzahl: (anzahl: number) => void;
+    onBankverbindungAnzahl: (anzahl: number) => void;
     artikelnummern: OffeneArtikelnummernListe;
 }
 
 /** Inhalt des offenen Reiters der Lieferanten-Detailansicht. */
-export function LieferantReiterInhalt({ lieferant, aktiv, notizen, onNotizenChange, onAnsprechpartnerAnzahl, artikelnummern }: Props) {
+export function LieferantReiterInhalt({ lieferant, aktiv, notizen, onNotizenChange, onAnsprechpartnerAnzahl, onBankverbindungAnzahl, artikelnummern }: Props) {
     const id = Number(lieferant.id);
     return (
         <div className="flex-1 min-h-0 relative">
@@ -50,6 +52,11 @@ export function LieferantReiterInhalt({ lieferant, aktiv, notizen, onNotizenChan
                         onAnzahl={onAnsprechpartnerAnzahl}
                         hauptDomain={domainDerHauptEmail(lieferant.kundenEmails)}
                     />
+                </Bereich>
+            )}
+            {aktiv === 'bankverbindungen' && (
+                <Bereich>
+                    <LieferantBankverbindungenTab lieferantId={id} onAnzahl={onBankverbindungAnzahl} />
                 </Bereich>
             )}
             {aktiv === 'anrufe' && lieferant.id && (

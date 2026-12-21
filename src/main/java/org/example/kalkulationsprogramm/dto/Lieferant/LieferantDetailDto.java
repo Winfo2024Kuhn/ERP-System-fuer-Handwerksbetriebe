@@ -43,5 +43,7 @@ public class LieferantDetailDto {
     private Long notizenAnzahl;
     /** Zähler für den Reiter „Ansprechpartner“ ({@code GET /api/lieferanten/{id}/ansprechpartner}). */
     private Long ansprechpartnerAnzahl;
+    /** Zähler für den Reiter „Bankverbindungen“: aktive Verbindungen ({@code GET /api/lieferanten/{id}/bankverbindungen}). */
+    private Long bankverbindungAnzahl;
     private List<LieferantNotizDto> notizen;
 }

@@ -63,6 +63,7 @@ class DokumentAnalyseServiceTest {
     @Mock private ApplicationEventPublisher eventPublisher;
     @Mock private org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository sperreRepository;
     @Mock private LieferantDokumentPositionService positionService;
+    @Mock private org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich bankverbindungAbgleich;
 
     private DokumentAnalyseService service;
 
@@ -87,7 +88,8 @@ class DokumentAnalyseServiceTest {
                         mock(org.springframework.transaction.PlatformTransactionManager.class)),
                 new LieferantDokumentDateiService(ablage.toString(), ablage.toString(),
                         ablage.resolve("attachments").toString(),
-                        ablage.resolve("attachments").resolve("lieferanten").toString())
+                        ablage.resolve("attachments").resolve("lieferanten").toString()),
+                bankverbindungAbgleich
         );
     }
 
@@ -620,6 +622,40 @@ class DokumentAnalyseServiceTest {
             assertThat(result.getBezahlt()).isTrue();
             assertThat(result.getZahlungsart()).isEqualTo("SEPA_LASTSCHRIFT");
         }
+
+        @Test
+        void mapJsonToData_merkt_die_gelesene_iban_fuer_den_abgleich() throws Exception {
+            String json = """
+                    {
+                      "istGeschaeftsdokument": true,
+                      "dokumentTyp": "RECHNUNG",
+                      "dokumentNummer": "RE-2025-003",
+                      "betragBrutto": 100.00,
+                      "iban": "DE89 3704 0044 0532 0130 00",
+                      "bic": "COBADEFFXXX",
+                      "kontoinhaber": "Max Mustermann"
+                    }
+                    """;
+            tools.jackson.databind.ObjectMapper realMapper = JsonMapper.builderWithJackson2Defaults().build();
+            when(objectMapper.readTree(json)).thenReturn(realMapper.readTree(json));
+
+            LieferantGeschaeftsdokument result = invokeMapJsonToData(json);
+
+            assertThat(result.getGelesenesBankkonto()).isEqualTo(new org.example.kalkulationsprogramm.domain.GelesenesBankkonto(
+                    "DE89 3704 0044 0532 0130 00", "COBADEFFXXX", "Max Mustermann",
+                    org.example.kalkulationsprogramm.domain.BankverbindungQuelle.KI));
+        }
+
+        @Test
+        void mapJsonToData_ohne_iban_kein_konto() throws Exception {
+            String json = """
+                    {"istGeschaeftsdokument": true, "dokumentTyp": "RECHNUNG", "dokumentNummer": "RE-4", "iban": null}
+                    """;
+            tools.jackson.databind.ObjectMapper realMapper = JsonMapper.builderWithJackson2Defaults().build();
+            when(objectMapper.readTree(json)).thenReturn(realMapper.readTree(json));
+
+            assertThat(invokeMapJsonToData(json).getGelesenesBankkonto()).isNull();
+        }
     }
 
     @Nested
@@ -1070,7 +1106,8 @@ class DokumentAnalyseServiceTest {
                     new LieferantDokumentPositionLeser(JsonMapper.builderWithJackson2Defaults().build()),
                     new org.springframework.transaction.support.TransactionTemplate(
                             mock(org.springframework.transaction.PlatformTransactionManager.class)),
-                    dateiService);
+                    dateiService,
+                    bankverbindungAbgleich);
             return neu;
         }
 
@@ -1971,6 +2008,29 @@ class DokumentAnalyseServiceTest {
             verify(positionService).ersetzePositionen(org.mockito.ArgumentMatchers.same(ausKi),
                     org.mockito.ArgumentMatchers.eq(LieferantDokumentTyp.RECHNUNG),
                     org.mockito.ArgumentMatchers.argThat(positionen -> positionen != null && positionen.size() == 1));
+        }
+
+        @Test
+        @org.junit.jupiter.api.DisplayName("PDF+XML-Paar: der KI-Partner zeigt auf die Bankverbindung aus der E-Rechnung")
+        void zugferdGibtKiPartnerDieGeleseneBankverbindung() throws Exception {
+            LieferantDokument pdf = musterDokument(620L);
+            pdf.setTyp(LieferantDokumentTyp.RECHNUNG);
+            LieferantGeschaeftsdokument eigene = vorhandeneDaten(pdf);
+            eigene.setId(620L);
+            LieferantGeschaeftsdokument ausKi = partnerDaten(720L, "RE-2026-0620", "AI");
+            var konto = new org.example.kalkulationsprogramm.domain.LieferantBankverbindung();
+            konto.setId(33L);
+            org.mockito.Mockito.doAnswer(a -> {
+                LieferantGeschaeftsdokument gd = a.getArgument(0);
+                gd.setBankverbindung(konto);
+                return null;
+            }).when(bankverbindungAbgleich).gleicheAb(org.mockito.ArgumentMatchers.same(eigene), any(), any());
+            stelleZugferdBereit(pdf, zugferdRechnung("RE-2026-0620", "Rechnung"));
+
+            serviceMitEchtemMapper.analysiereDokument(pdf);
+
+            assertThat(eigene.getBankverbindung()).isSameAs(konto);
+            assertThat(ausKi.getBankverbindung()).isSameAs(konto);
         }
 
         @org.junit.jupiter.params.ParameterizedTest

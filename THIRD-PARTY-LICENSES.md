@@ -31,6 +31,12 @@ sind unten aufgeführt und müssen bei Weitergabe der Software beachtet werden.
 | H2 Database *(nur Test)* | (managed) | EPL 1.0 / MPL 2.0 | https://h2database.com/ |
 | Awaitility *(nur Test)* | (managed) | Apache License 2.0 | https://github.com/awaitility/awaitility |
 
+## Übernommene Standards (kein Programmcode)
+
+| Werk | Version | Lizenz | Quelle | Verwendung |
+|---|---|---|---|---|
+| ISO 20022 XML-Schema `pain.001.001.09` (CustomerCreditTransferInitiationV09), Registration Authority ISO 20022 (SWIFT) | erzeugt 14.02.2019 | frei veröffentlichter Standard (ISO 20022 Message Definitions, unverändert übernommen) | https://www.iso20022.org/sites/default/files/documents/messages/pain/schemas/pain.001.001.09.xsd | `src/main/resources/sepa/pain.001.001.09.xsd`: Prüfung der SEPA-Sammelüberweisung vor dem Download (`service/sammelueberweisung/SepaSchemaPruefung`) |
+
 ## Übernommene Regeln (kein Programmcode)
 
 | Werk | Version | Lizenz | Quelle | Verwendung |

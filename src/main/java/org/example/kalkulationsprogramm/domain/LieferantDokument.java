@@ -142,4 +142,15 @@ public class LieferantDokument {
         }
         return gespeicherterDateiname;
     }
+
+    /**
+     * Lieferant setzen; eine Bankverbindung des alten Lieferanten an den Geschäftsdaten fällt dabei weg
+     * ({@link LieferantGeschaeftsdokument#entferneFremdeBankverbindung()}). Eine Stelle für alle Schreibwege.
+     */
+    public void setLieferant(Lieferanten lieferant) {
+        this.lieferant = lieferant;
+        if (geschaeftsdaten != null) {
+            geschaeftsdaten.entferneFremdeBankverbindung();
+        }
+    }
 }

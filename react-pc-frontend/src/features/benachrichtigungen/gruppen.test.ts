@@ -44,7 +44,7 @@ describe('GRUPPEN', () => {
         const alle = GRUPPEN.flatMap(g => g.types);
         expect(new Set(alle).size).toBe(alle.length);
         expect([...alle].sort()).toEqual([
-            'ANFRAGEN_WEBSEITE', 'AUSGANG_UEBERFAELLIG', 'BAUTAGEBUCH', 'EHEGATTENGEHALT_FEHLT', 'EINGANG_FAELLIG', 'EMAILS',
+            'ANFRAGEN_WEBSEITE', 'AUSGANG_UEBERFAELLIG', 'BANKVERBINDUNG_NEU', 'BAUTAGEBUCH', 'EHEGATTENGEHALT_FEHLT', 'EINGANG_FAELLIG', 'EMAILS',
             'EMAILS_OFFERS', 'EMAILS_PROJECTS', 'EMAILS_SPAM_VERDACHT', 'EMAILS_SUPPLIERS', 'FREIGABEN_ANGENOMMEN', 'LIEFERSCHEINE',
             'MONATSABSCHLUSS', 'RECHNUNGEN', 'REKLAMATIONEN', 'SICHERUNG', 'SPRACHNACHRICHTEN', 'TERMINE', 'UPDATE',
             'URLAUBSANTRAEGE', 'VERPASSTE_ANRUFE', 'ZEITEN_AUTO_BEENDET', 'ZEITEN_UEBERSCHNEIDUNG',
@@ -192,5 +192,23 @@ describe('Ehegattengehalt nicht gebucht', () => {
         expect(EINTRAG_ICONS.EHEGATTENGEHALT_FEHLT).toBeDefined();
         expect(EINTRAG_FARBEN.EHEGATTENGEHALT_FEHLT).toBeDefined();
         expect(kategorieFuerEintrag({ type: 'EHEGATTENGEHALT_FEHLT', link: '' })).toBe('EHEGATTENGEHALT_FEHLT');
+    });
+});
+
+describe('Neue Bankverbindung beim Lieferanten', () => {
+    it('landet unter „Finanzen“ als Warnung mit eigenem Symbol und Link in den Reiter', () => {
+        const link = '/lieferanten?lieferantId=31&tab=bankverbindungen';
+        const summary: NotificationSummary = {
+            totalCount: 1,
+            categories: [{ type: 'BANKVERBINDUNG_NEU', label: 'Neue Bankverbindungen prüfen', count: 1, icon: 'Landmark', link: '/lieferanten' }],
+            recentItems: [eintrag('BANKVERBINDUNG_NEU:5', 'BANKVERBINDUNG_NEU', link)],
+        };
+        const gruppen = gruppiere(summary);
+        expect(gruppen.map(g => g.gruppe.id)).toEqual(['finanzen']);
+        expect(gruppen[0].eintraege.map(e => e.link)).toEqual([link]);
+        expect(gruppen[0].reste).toEqual([]);
+        expect(EINTRAG_ICONS.BANKVERBINDUNG_NEU).toBeDefined();
+        expect(EINTRAG_FARBEN.BANKVERBINDUNG_NEU).toBe('text-amber-600');
+        expect(kategorieFuerEintrag({ type: 'BANKVERBINDUNG_NEU', link })).toBe('BANKVERBINDUNG_NEU');
     });
 });

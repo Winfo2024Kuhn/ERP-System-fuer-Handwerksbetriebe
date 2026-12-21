@@ -76,6 +76,7 @@ class NotificationSichtbarkeitTest {
 
     @Autowired private MockMvc mockMvc;
     @MockitoBean private FrontendUserDetailsService frontendUserDetailsService;
+    @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.BankverbindungBenachrichtigungen bankverbindungBenachrichtigungen;
     @MockitoBean private org.example.kalkulationsprogramm.service.EmailGelesenService emailGelesenService;
     @MockitoBean private EmailRepository emailRepository;
     @MockitoBean private UrlaubsantragRepository urlaubsantragRepository;

@@ -58,6 +58,7 @@ class BenachrichtigungMailSichtbarkeitTest {
     @Autowired private EmailGelesenRepository gelesenRepository;
 
     @MockitoBean private MonatsabschlussBerechtigungService monatsabschlussBerechtigungService;
+    @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.BankverbindungBenachrichtigungen bankverbindungBenachrichtigungen;
     @MockitoBean private TelefonBerechtigungService telefonBerechtigungService;
     @MockitoBean private org.example.kalkulationsprogramm.service.ZeiterfassungSichtbarkeitService zeiterfassungSichtbarkeitService;
     @MockitoBean private TelefonBenachrichtigungService telefonBenachrichtigungService;

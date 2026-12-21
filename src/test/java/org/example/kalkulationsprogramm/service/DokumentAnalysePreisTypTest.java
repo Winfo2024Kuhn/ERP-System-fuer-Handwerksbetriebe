@@ -65,7 +65,8 @@ class DokumentAnalysePreisTypTest {
                 new TransactionTemplate(mock(PlatformTransactionManager.class)),
                 new LieferantDokumentDateiService(ablage.toString(), ablage.toString(),
                         ablage.resolve("attachments").toString(),
-                        ablage.resolve("attachments").resolve("lieferanten").toString()));
+                        ablage.resolve("attachments").resolve("lieferanten").toString()),
+                mock(org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich.class));
         pdf = Files.write(ablage.resolve("rechnung.pdf"), new byte[] { 0x25, 0x50, 0x44, 0x46 });
     }
 

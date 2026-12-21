@@ -266,6 +266,8 @@ export interface LieferantDetail extends Lieferant {
   notizen?: LieferantNotiz[];
   /** Zahl der Ansprechpartner für die Reiter-Beschriftung; die Liste lädt der Reiter selbst. */
   ansprechpartnerAnzahl?: number;
+  /** Zahl der aktiven Bankverbindungen für die Reiter-Beschriftung; die Liste lädt der Reiter selbst. */
+  bankverbindungAnzahl?: number;
 }
 
 

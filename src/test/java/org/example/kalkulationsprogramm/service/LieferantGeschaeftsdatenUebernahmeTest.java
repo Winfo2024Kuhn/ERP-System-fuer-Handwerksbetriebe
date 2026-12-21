@@ -92,6 +92,21 @@ class LieferantGeschaeftsdatenUebernahmeTest {
     }
 
     @Test
+    void vonHandGespeicherteZahlungsangabenBrauchenKeineBestaetigungMehr() {
+        var gd = new LieferantGeschaeftsdokument();
+        gd.setGezahltBestaetigen(true);
+
+        uebernimm(aenderung(r -> r.dokumentNummer = "RE-1"), gd);
+        assertThat(gd.getGezahltBestaetigen()).isTrue();
+
+        uebernimm(aenderung(r -> {
+            r.zahlungsangabenVollstaendig = true;
+            r.tatsaechlichGezahlt = 1166.20;
+        }), gd);
+        assertThat(gd.getGezahltBestaetigen()).isFalse();
+    }
+
+    @Test
     void vollstaendigLeertFelder() {
         var gd = new LieferantGeschaeftsdokument();
         gd.setMwstSatz(new BigDecimal("0.19"));

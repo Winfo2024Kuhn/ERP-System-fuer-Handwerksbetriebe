@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fehlendeAngabenVon, formatDate, formatEuro, zeilenHintergrund, zuPruefenAnzahl } from './eingangsrechnung';
+import { fehlendeAngabenVon, istGutschrift, formatDate, formatEuro, gruppiereMitGutschriften, zeilenHintergrund, zuPruefenAnzahl, type Eingangsrechnung } from './eingangsrechnung';
 
 const offen = { bezahlt: false, ueberfaellig: false, fehlendeAngaben: [] as string[] };
 
@@ -63,5 +63,33 @@ describe('formatDate und formatEuro', () => {
         expect(formatEuro(1234.5)).toBe('1.234,50');
         expect(formatEuro(null)).toBe('–');
         expect(formatEuro(Number.NaN)).toBe('–');
+    });
+});
+
+describe('gruppiereMitGutschriften', () => {
+    const r = (id: number, teil: Partial<Eingangsrechnung>) => ({ id, dokumentNummer: `RE-${id}`, dokumentDatum: null, ...teil }) as Eingangsrechnung;
+
+    it('hängt Gutschriften nach Datum unter ihre Rechnung', () => {
+        const liste = [
+            r(1, {}),
+            r(2, { typ: 'GUTSCHRIFT', referenzNummer: 'RE-1', dokumentDatum: '2026-10-05' }),
+            r(3, { typ: 'GUTSCHRIFT', referenzNummer: 'RE-1', dokumentDatum: '2026-10-01' }),
+            r(4, {}),
+        ];
+        expect(gruppiereMitGutschriften(liste).map(g => [g.item.id, g.children.map(c => c.id)])).toEqual([[1, [3, 2]], [4, []]]);
+    });
+
+    it('zeigt Gutschriften ohne gefundene Rechnung als eigene Zeile', () => {
+        const liste = [r(1, {}), r(2, { typ: 'GUTSCHRIFT', referenzNummer: 'RE-99' })];
+        expect(gruppiereMitGutschriften(liste).map(g => g.item.id)).toEqual([1, 2]);
+    });
+});
+
+describe('istGutschrift', () => {
+    it('erkennt Gutschriften am Typ und, wie das Backend, am negativen Betrag', () => {
+        expect(istGutschrift({ typ: 'GUTSCHRIFT', betragBrutto: -59.5 })).toBe(true);
+        expect(istGutschrift({ typ: 'RECHNUNG', betragBrutto: -10 })).toBe(true);
+        expect(istGutschrift({ typ: 'RECHNUNG', betragBrutto: 119 })).toBe(false);
+        expect(istGutschrift({ typ: 'RECHNUNG', betragBrutto: null })).toBe(false);
     });
 });

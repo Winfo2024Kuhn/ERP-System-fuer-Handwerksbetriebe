@@ -99,6 +99,7 @@ class BenachrichtigungServiceTest {
                 new MailBenachrichtigungen(emailRepository, postfachSichtbarkeitService, emailGelesenService),
                 new FinanzBenachrichtigungen(lieferantGeschaeftsdokumentRepository, projektDokumentRepository),
                 new LieferantenBenachrichtigungen(lieferantDokumentRepository, lieferantReklamationRepository),
+                org.mockito.Mockito.mock(BankverbindungBenachrichtigungen.class),
                 new FreigabeBenachrichtigungen(dokumentFreigabeRepository, ausgangsGeschaeftsDokumentRepository,
                         anfrageDokumentRepository, anfrageRepository),
                 zeitenBenachrichtigungen, ehegattengehaltBenachrichtigungen, frontendUserProfileService,

@@ -137,4 +137,29 @@ class EingangsrechnungPruefhinweiseTest {
 
         assertThat(EingangsrechnungPruefhinweise.fuer(gd)).isEmpty();
     }
+
+    @Test
+    @DisplayName("Neue, unbestätigte Bankverbindung: Hinweis am Ende, nicht bei bezahlten Rechnungen")
+    void neueBankverbindung() {
+        LieferantGeschaeftsdokument gd = vollstaendig(LieferantDokumentTyp.RECHNUNG);
+        assertThat(EingangsrechnungPruefhinweise.fuer(gd, EingangsrechnungPruefhinweise.Bankverbindung.NEU))
+                .containsExactly("Neue Bankverbindung – bitte beim Lieferanten telefonisch prüfen");
+
+        gd.setManuellePruefungErforderlich(true);
+        assertThat(EingangsrechnungPruefhinweise.fuer(gd, EingangsrechnungPruefhinweise.Bankverbindung.NEU)).containsExactly(
+                "Automatisch gelesene Werte unsicher", "Neue Bankverbindung – bitte beim Lieferanten telefonisch prüfen");
+
+        gd.setBezahlt(true);
+        assertThat(EingangsrechnungPruefhinweise.fuer(gd, EingangsrechnungPruefhinweise.Bankverbindung.NEU)).isEmpty();
+        assertThat(EingangsrechnungPruefhinweise.fuer(vollstaendig(LieferantDokumentTyp.RECHNUNG), EingangsrechnungPruefhinweise.Bankverbindung.OK)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Rechnung nennt eine deaktivierte Bankverbindung: eigener Hinweis am Ende")
+    void deaktivierteBankverbindung() {
+        LieferantGeschaeftsdokument gd = vollstaendig(LieferantDokumentTyp.RECHNUNG);
+
+        assertThat(EingangsrechnungPruefhinweise.fuer(gd, EingangsrechnungPruefhinweise.Bankverbindung.DEAKTIVIERT))
+                .containsExactly("Rechnung nennt eine deaktivierte Bankverbindung – bitte beim Lieferanten prüfen");
+    }
 }

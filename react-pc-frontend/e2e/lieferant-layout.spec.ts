@@ -280,7 +280,7 @@ test.describe('Lieferanten-Detailseite: Kopfzeile mit langem Lieferantennamen (S
         const reiterY = await leiste.locator('button').evaluateAll((buttons) =>
             buttons.map((b) => b.getBoundingClientRect().y),
         );
-        expect(reiterY.length, 'Reiterleiste: fuenf Reiter-Knoepfe erwartet (ohne Telefon-Recht kein "Anrufe")').toBe(5);
+        expect(reiterY.length, 'Reiterleiste: sechs Reiter-Knoepfe erwartet, inkl. "Bankdaten" (ohne Telefon-Recht kein "Anrufe")').toBe(6);
         const reiterSpanne = Math.max(...reiterY) - Math.min(...reiterY);
         expect(reiterSpanne, `Reiter liegen auf unterschiedlichen Zeilen: ${JSON.stringify(reiterY)}`).toBeLessThanOrEqual(2);
 
