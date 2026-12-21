@@ -109,9 +109,9 @@ test('Neue Artikelnummern zuordnen: Vorschlag und eigene Auswahl', async ({ page
     // Ohne Vorschlag: Artikel über die Suche wählen
     await zeile(page, 'K-99').getByRole('button', { name: 'Artikel wählen …' }).click();
     const dialog = page.getByRole('dialog', { name: 'Artikel für Nr. K-99 wählen' });
-    await expect(dialog.getByRole('button', { name: 'Flachstahl 40 x 5 an- oder abwählen' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Flachstahl 40 x 5 auswählen' })).toBeVisible();
     await designPruefung(page, testInfo, 'lieferant-artikelnummern-auswahl', { strengePruefungen: false });
-    await dialog.getByRole('button', { name: 'Flachstahl 40 x 5 an- oder abwählen' }).click();
+    await dialog.getByRole('button', { name: 'Flachstahl 40 x 5 auswählen' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText(/Zugeordnet\. Die Einheit passt nicht zum Artikel/)).toBeVisible();
     await expect(page.getByText('Alle Artikelnummern sind zugeordnet.')).toBeVisible();
