@@ -13,6 +13,7 @@ Hintergründe und alle Einstellungen stehen im [README](README.md).
 | Immer | Datenbank, ERP und Updater laufen als Docker-Container und starten nach jedem Neustart von selbst | ERP über die Verknüpfung „ERP Handwerk“ |
 | Jede Nacht 2 Uhr | **Sicherung:** die Datenbank auf den PC, die externe Festplatte und in OneDrive, dazu alle hochgeladenen Dateien auf die Festplatte und in OneDrive | nichts |
 | Jede Nacht 3 Uhr | **Update:** neue Version holen, vorher sichern, bei Problemen automatisch zurück zur alten | nichts |
+| Jede Nacht 4:30 Uhr | **Ordner-Freigabe** (nur wenn eingerichtet, 8b): neuester Stand von Tailscale und Samba; startet nur bei neuem Stand neu, bei Problemen zurück zum alten. Probleme nur aufs Handy, nicht im ERP | Ordner ist dann 1–2 Minuten nicht erreichbar |
 | Auf Klick | **Jetzt aktualisieren:** in Docker Desktop beim Container `erp-jetzt-aktualisieren` auf **Start** klicken – derselbe Ablauf wie nachts, sofort ([README](README.md#update-per-klick-docker-desktop)) | ERP ist während eines Updates ein paar Minuten weg |
 | Alle 5 Minuten | **Docker-Wächter:** Hängt Docker Desktop (z. B. nach einem Windows-Update), startet er es neu. Hat Docker die Verbindung zur Sicherungsplatte verloren, startet er es in der Stunde vor der Sicherung neu | ERP ist höchstens ein paar Minuten weg |
 | Wenn etwas schiefgeht | Meldung im ERP für Admins (Glocke → Benachrichtigungen → „Sicherung & Updates“), auf Wunsch zusätzlich aufs Handy | Admin sieht die Meldung |
@@ -251,10 +252,10 @@ So erfährst du als Betreuer von Problemen, auch wenn beim Kunden niemand ins ER
 ## 8b. Dateien direkt öffnen – Excel, HiCAD, Tenado (empfohlen)
 
 Damit alle dieselbe Datei aus dem gemeinsamen Ordner öffnen – im Büro und unterwegs, ohne
-Kopien und ohne Windows-Freigabe. Erklärung: [README, Ordner-Freigabe ohne Windows](README.md#ordner-freigabe-ohne-windows).
+Kopien und ohne Windows-Freigabe. Erklärung: [DATEIFREIGABE.md](DATEIFREIGABE.md).
 
 - [ ] In den **Tailscale-Regeln** `tag:erp-dateien` unter `tagOwners` eintragen und den
-      Zugriff auf Port 445 erlauben (Regeln stehen im README-Abschnitt).
+      Zugriff auf Port 445 erlauben (Regeln stehen in [DATEIFREIGABE.md](DATEIFREIGABE.md)).
 - [ ] In `C:\ERP-Handwerk` (Rechtsklick → *Im Terminal öffnen*):
 
   ```powershell
@@ -270,6 +271,9 @@ Kopien und ohne Windows-Freigabe. Erklärung: [README, Ordner-Freigabe ohne Wind
       Benutzer und Passwort für den Ordner bringt die Einrichtung mit.
 - [ ] Eine Excel-Datei aus einem Projekt öffnen, etwas ändern, speichern – und noch einmal
       öffnen: Die Änderung ist da.
+- [ ] Updates der Freigabe laufen ab jetzt jede Nacht um 4:30 von selbst
+      (`DATEIFREIGABE_UPDATE_ZEITPLAN`). Prüfen: `docker compose logs updater` nennt
+      „Ordner-Freigabe: '30 4 * * *'“ (sonst `docker compose restart updater`).
 
 ## 9. Abnahme – bevor du gehst
 

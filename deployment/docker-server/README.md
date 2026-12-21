@@ -143,7 +143,7 @@ sie liest:
 | `APP_PORT`, `APP_ADRESSE`, `LOKALER_PROXY`, `ZEITERFASSUNG_URL` (Adresse in den QR-Codes), `FREIGABE_PUBLIC_BASE_URL` (Link zur digitalen Annahme von Angeboten), `APP_ADMIN_USER`/`APP_ADMIN_PASS` | `docker compose up -d app` |
 | `UPLOADS_ORDNER` | `docker compose up -d` (App und Updater) |
 | `NETZSPERRE`, `NETZSPERRE_AUSNAHMEN` | `docker compose up -d netzsperre` |
-| `UPDATE_ZEITPLAN`, `SICHERUNG_ZEITPLAN`, `SICHERUNG_PLATTE`, `SICHERUNG_CLOUD` | `docker compose up -d updater` |
+| `UPDATE_ZEITPLAN`, `SICHERUNG_ZEITPLAN`, `DATEIFREIGABE_UPDATE_ZEITPLAN`, `SICHERUNG_PLATTE`, `SICHERUNG_CLOUD` | `docker compose up -d updater` |
 | `KUNDE_NAME`, `SICHERUNG_TAGE`, `HEALTH_WARTEZEIT_SEKUNDEN`, `SICHERUNGEN_BEHALTEN`, `WEBHOOK_…` | dem nächsten Lauf von Sicherung bzw. Nachtupdate, ohne Neustart |
 | `ERP_IMAGE` | siehe [Alltag](#alltag), Zeile „Bestimmte Version festhalten“ |
 | `DB_USER`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` | nur beim allerersten Start (Anlegen der Datenbank). **Später nicht ändern:** Die Datenbank behält Benutzer und Passwörter, ein geändertes `DB_USER` oder `DB_PASSWORD` sperrt das ERP aus. |
@@ -201,130 +201,13 @@ Umziehen aus einem eigenen Ordner geht mit `dateifreigabe.sh --umziehen` (siehe 
 
 ### Ordner-Freigabe ohne Windows
 
-Excel-Tabellen und Zeichnungen (HiCAD, Tenado) öffnet das ERP über das Hilfsprogramm
-„Dateien direkt am PC öffnen“ direkt aus dem gemeinsamen Ordner – alle arbeiten an derselben
-Datei, es entstehen keine Kopien. Den Ordner dafür gibt der Dienst `dateifreigabe` frei:
-
-- Ein eigener Container mit **Tailscale** und **Samba**. Er ist ein eigenes Gerät im
-  Tailscale-Netz (`erp-dateien`) und gibt nur den Datei-Ordner der Uploads frei
-  (`DATEIFREIGABE_ORDNER`, Standard `CADdrawings`), nicht den Rest.
-- Erreichbar **nur über Tailscale** – im Büro wie unterwegs unter demselben Namen,
-  z. B. `\\erp-dateien.<tailnet>.ts.net\CADdrawings`. Im Firmennetz ist kein Port offen,
-  Windows-Freigabe, Windows-Konto und Windows-Firewall spielen keine Rolle mehr.
-- Benutzer `erp-dateien` mit einem Passwort, das der Container beim ersten Start zufällig
-  erzeugt. Niemand muss es kennen: Er meldet Adresse und Zugang dem ERP (Volume
-  `dateifreigabe_status`, für das ERP nur lesbar). Die Einrichtung des Hilfsprogramms legt
-  den Zugang auf jedem PC ab (Windows: Anmeldeinformationen per `cmdkey`, Mac: Schlüsselbund).
-  Im automatischen Update, das die PCs ohne Anmeldung holen, steht er nie.
-- Die [tägliche Sicherung](#tägliche-sicherung) nimmt den Ordner automatisch mit – er liegt
-  in den Uploads.
-
-**Vorher in den Tailscale-Regeln** (Admin-Konsole → *Access controls*):
-
-```jsonc
-"tagOwners": { "tag:erp-dateien": ["autogroup:admin"] },
-"grants": [
-  // Ordner-Freigabe des ERP: eigene Geräte und Laptops für unterwegs, nur Port 445
-  {"src": ["autogroup:member", "tag:remote"], "dst": ["tag:erp-dateien"], "ip": ["tcp:445"]},
-],
-"tests": [
-  {"src": "tag:remote", "accept": ["tag:erp-dateien:445"]},
-  {"src": "tag:handy",  "deny":   ["tag:erp-dateien:445"]},
-],
-```
-
-Handys (`tag:handy`) bekommen keinen Zugang. Jeder PC, der Dateien öffnen soll – auch im
-Büro –, braucht Tailscale und muss nach diesen Regeln dürfen.
-
-**Einschalten** (im ERP-Ordner):
-
-```bash
-docker compose exec updater bash /erp/dateifreigabe.sh
-```
-
-Das Skript trägt `COMPOSE_PROFILES=dateifreigabe` in die `.env` ein, baut und startet den
-Dienst und zeigt beim ersten Mal einen **Anmelde-Link**: im Browser öffnen und mit dem
-Admin-Konto von Tailscale bestätigen (ohne Link: `DATEIFREIGABE_TS_AUTHKEY` in der `.env`).
-Am Ende nennt es die Adresse. Danach:
-
-1. `docker compose up -d` auf dem Rechner selbst.
-2. Im ERP unter *Einstellungen → Dateien* auf **„Diese Adresse eintragen“** klicken und
-   speichern. Die PCs mit dem Hilfsprogramm holen sich die neue Adresse beim nächsten Klick
-   auf eine Datei selbst.
-3. Damit die PCs den Zugang bekommen, das Hilfsprogramm einmal neu einrichten
-   (*Einstellungen → Dateien → „Dateien direkt am PC öffnen“*).
-
-**Umziehen aus einem Windows-Ordner** (`UPLOADS_ORDNER` gesetzt, z. B.
-`C:\Kalkulationsprogramm\uploads`):
-
-```bash
-docker compose exec updater bash /erp/dateifreigabe.sh --umziehen
-```
-
-Das hält das ERP kurz an, kopiert alle Uploads ins Volume `app_uploads` (Besitzer: der
-Benutzer des ERP), vergleicht Anzahl und Größe der Dateien, leert `UPLOADS_ORDNER` in der
-`.env` (mit Datum und altem Pfad als Kommentar) und startet das ERP mit dem Volume neu.
-Scheitert etwas, läuft das ERP weiter mit dem alten Ordner, und nichts ist umgestellt. **Der
-alte Ordner bleibt unverändert liegen** – er wird nicht mehr benutzt. Danach unbedingt
-`docker compose up -d`: Erst dann sichert auch der Updater das Volume. Bis dahin meldet die
-tägliche Sicherung „Die hochgeladenen Dateien sind umgezogen …“. Eine alte Windows-Freigabe
-des Ordners danach abschalten, damit niemand mehr in die Reserve speichert.
-
-**Bestehende Installation umstellen** (z. B. bisher Windows-Freigabe von
-`C:\Kalkulationsprogramm\uploads`), in dieser Reihenfolge:
-
-1. ERP auf den neuen Stand bringen: Nachtupdate abwarten oder in Docker Desktop
-   `erp-jetzt-aktualisieren` starten. Ab dieser Fassung holt sich das Hilfsprogramm an den PCs
-   eine neue Ordner-Adresse beim ersten Klick selbst.
-2. Die Dateien dieses Ordners auf den Rechner kopieren (siehe [Alltag](#alltag), letzter
-   Absatz): mindestens `docker-compose.yml`, `sicherung.sh`, `dateifreigabe.sh` und den Ordner
-   `dateifreigabe/`. `.env`, `app.env`, `sicherungen/`, `logs/` und `.status/` nicht überschreiben.
-3. Tailscale-Regeln ergänzen (oben).
-4. `docker compose up -d` – bindet das Status-Volume im ERP und die Prüfung im Updater ein.
-5. Allen sagen, dass sie offene Excel-Dateien und Zeichnungen schließen. Dann die alte
-   Windows-Freigabe des Ordners entfernen (Rechtsklick auf den Ordner → *Eigenschaften →
-   Freigabe → Erweiterte Freigabe* → Haken weg) und die Firewall-Regel von
-   `Freigabe-Tailscale.ps1` mit `.\Freigabe-Tailscale.ps1 -Entfernen`. Was ab jetzt noch in den
-   alten Ordner gespeichert würde, käme beim Umzug nicht mit.
-6. `docker compose exec updater bash /erp/dateifreigabe.sh --umziehen`, Anmelde-Link bestätigen.
-   Das Skript prüft vorher den freien Platz und legt eine Kopie der `.env` daneben
-   (`.env.vor-dateifreigabe-…`). Unter Docker Desktop sieht es nur den Platz in Dockers
-   eigener Platte; die liegt auf C: – dort muss also mindestens so viel frei sein, wie die
-   Uploads groß sind. Lag im Volume schon eine gleichnamige Datei, bleibt sie als
-   `<Name>.vor-umzug-<Datum>` daneben liegen; die darf man löschen, wenn klar ist, dass die
-   umgezogene Fassung die richtige ist.
-7. `docker compose up -d`
-8. Im ERP: *Einstellungen → Dateien* → „Diese Adresse eintragen“ (bzw. „Adresse und Ordner
-   eintragen“) → speichern.
-9. An jedem PC das Hilfsprogramm einmal neu einrichten (bringt den Zugang mit) und eine
-   Excel-Datei, eine HiCAD- und eine Tenado-Zeichnung öffnen. Der alte Ordner bleibt als
-   Reserve liegen.
-
-**Gut zu wissen:**
-- Mac-Finder-Infos speichert die Freigabe als erweiterte Attribute (keine `._`-Dateien),
-  wenn der Ordner das kann – im Volume immer, in einem Windows-Ordner nicht.
-- Für direkte Verbindungen zu den PCs ist UDP-Port `41642` freigegeben
-  (`DATEIFREIGABE_UDP_PORT`). Ohne ihn läuft alles über die Tailscale-Relais – langsamer,
-  aber es geht.
-- Log: `docker compose logs dateifreigabe`. Adresse und Zustand: `docker compose ps`.
-- **Passwort wechseln** (z. B. wenn ein Laptop weg ist – vorher das Gerät in der
-  Tailscale-Konsole entfernen): `docker compose exec dateifreigabe rm /var/lib/dateifreigabe/passwort`
-  (oder ein eigenes in `DATEIFREIGABE_PASSWORT`), dann `docker compose restart dateifreigabe`
-  und das Hilfsprogramm an allen PCs neu einrichten.
-- **Ohne Tag** (`DATEIFREIGABE_TAG=` leer) läuft die Anmeldung des Geräts nach 180 Tagen ab,
-  und der Ordner ist dann weg. In der Tailscale-Konsole beim Gerät *Disable key expiry*
-  wählen. Mit Tag (Standard) läuft sie nicht ab.
-- **Bewusst in Kauf genommen:** Alle PCs nutzen ein gemeinsames Konto. Während der
-  Einrichtung steht das Passwort kurz in einer Befehlszeile (`cmdkey` unter Windows,
-  `security` bzw. `bash -c` am Mac). Programme, die Befehlszeilen mitschreiben, können es
-  dort sehen. Am Mac darf jedes Programm des angemeldeten Benutzers den Eintrag im
-  Schlüsselbund ohne Rückfrage lesen (`-T /usr/bin/security`), sonst könnte das Hilfsprogramm
-  nicht ohne Dialog verbinden. Die Windows-Einrichtungsdatei löscht sich nach dem Lauf
-  selbst. Den Ordner erreicht trotzdem nur, wer im eigenen Tailnet ist und nach den Regeln
-  auf Port 445 darf.
-- Ausschalten: `dateifreigabe` aus `COMPOSE_PROFILES` in der `.env` nehmen und
-  `docker compose stop dateifreigabe`. Das Gerät dann in der Tailscale-Konsole entfernen.
-- Updates von Tailscale und Samba: `docker compose build --pull dateifreigabe && docker compose up -d dateifreigabe`.
+Der optionale Dienst `dateifreigabe` (Tailscale + Samba, Gerät `erp-dateien`) gibt den
+Datei-Ordner der Uploads frei, damit Excel-Tabellen und Zeichnungen direkt am PC aufgehen –
+nur über Tailscale, nie im Firmennetz. Einschalten mit
+`docker compose exec updater bash /erp/dateifreigabe.sh`; der Updater hält ihn jede Nacht
+um 04:30 auf dem neuesten Stand (`dateifreigabe-aktualisieren.sh`). Alles Weitere –
+Zugang, Sicherung, Umzug der Uploads, Updates, Fehlersuche – steht in
+**[DATEIFREIGABE.md](DATEIFREIGABE.md)**.
 
 ### Hinter `tailscale serve` (nur über Tailscale erreichbar)
 
@@ -507,6 +390,9 @@ Scheitert das Einspielen, bleibt sie, wie sie war.
   kann wieder gearbeitet worden sein, und eine alte Sicherung würde diese Arbeit löschen.
   Wenn du den Stand geprüft hast (die Sicherung liegt in `sicherungen/`), die Datei
   `.status/notfall` löschen. Danach läuft alles wieder automatisch.
+- **Ordner-Freigabe:** Um 4:30 Uhr bringt der Updater sie (falls eingerichtet) auf den
+  neuesten Stand von Tailscale und Samba, siehe
+  [Ordner-Freigabe ohne Windows](#ordner-freigabe-ohne-windows).
 - **Welche Version läuft,** steuert allein der Updater. Bitte **kein** `docker compose pull`
   von Hand. Das nächste `docker compose up` würde sonst ohne Sicherung wechseln (ein
   einfacher Neustart dagegen behält die laufende Version).
@@ -645,12 +531,13 @@ Wächter Docker Desktop nach etwa 10 Minuten wieder.
 | Andere Update-Zeit | in `.env`: `UPDATE_ZEITPLAN=30 3 * * *`, dann `docker compose up -d updater` |
 | Sicherung sofort ausführen | `docker compose exec updater bash /erp/sicherung.sh` |
 | Andere Sicherungszeit | in `.env`: `SICHERUNG_ZEITPLAN=30 1 * * *`, dann `docker compose up -d updater` |
-| Logs von Nachtupdate und Sicherung | Ordner `logs/` (`nachtupdate-*.log`, `sicherung-*.log`, nach einem Rollback `gescheitert-*-app.log`) |
+| Logs von Nachtupdate, Sicherung und Update der Ordner-Freigabe | Ordner `logs/` (`nachtupdate-*.log`, `sicherung-*.log`, `dateifreigabe-aktualisieren-*.log`, nach einem Rollback `gescheitert-*-app.log`) |
 | App-Log live | `docker compose logs -f app` |
 | ERP im Browser weg, Container laufen aber (Windows) | `docker desktop restart` – macht der [Docker-Wächter](#docker-wächter-windows) meist innerhalb von 10 Minuten selbst; sein Log: `logs/docker-waechter.log` |
 | Updater selbst erneuern (selten) | `docker compose build --pull updater && docker compose up -d updater` |
 | Ordner-Freigabe einschalten bzw. Uploads umziehen | `docker compose exec updater bash /erp/dateifreigabe.sh` (`--umziehen`), siehe [Ordner-Freigabe](#ordner-freigabe-ohne-windows) |
-| Ordner-Freigabe aktualisieren (Tailscale, Samba) | `docker compose build --pull dateifreigabe && docker compose up -d dateifreigabe` |
+| Ordner-Freigabe sofort aktualisieren (Tailscale, Samba; läuft sonst jede Nacht um 4:30) | `docker compose exec updater bash /erp/dateifreigabe-aktualisieren.sh` |
+| Andere Zeit für das Update der Ordner-Freigabe | in `.env`: `DATEIFREIGABE_UPDATE_ZEITPLAN=0 5 * * *` (oder `aus`), dann `docker compose up -d updater` |
 
 `sicherungen/` hält außer den täglichen Sicherungen die letzten 14 Sicherungen von vor den
 Updates (`SICHERUNGEN_BEHALTEN`). Die sind nur für den Rollback da und kein Ersatz für die
@@ -659,14 +546,18 @@ Updates (`SICHERUNGEN_BEHALTEN`). Die sind nur für den Rollback da und kein Ers
 räumt das Nachtupdate weg.
 
 **Die Dateien in diesem Ordner** (Skripte, `docker-compose.yml`) aktualisiert das
-Nachtupdate nicht, sondern nur das ERP selbst. Änderungen daran müssen einmal von Hand
+Nachtupdate nicht, sondern nur das ERP selbst. Änderungen daran müssen **einmal** von Hand
 auf die Rechner der Kunden kopiert werden. `.env`, `app.env`, `sicherungen/`, `logs/` und
-`.status/` dabei nicht überschreiben. Danach
-`docker compose build updater netzsperre && docker compose up -d` – das baut den Updater neu,
-wenn sich `updater/Dockerfile` geändert hat, und die Netzsperre, deren Skript `sperre.sh` im
-Image steckt. Außerdem bindet es geänderte Ordner ein. Danach den Updater einmal neu starten
-(`docker compose restart updater`), damit er den Container
-[`erp-jetzt-aktualisieren`](#update-per-klick-docker-desktop) anlegt bzw. erneuert.
+`.status/` dabei nicht überschreiben. Danach, in dieser Reihenfolge:
+
+1. `docker compose build updater netzsperre && docker compose up -d` – baut den Updater neu,
+   wenn sich `updater/Dockerfile` geändert hat, und die Netzsperre, deren Skript `sperre.sh`
+   im Image steckt. Außerdem übernimmt es geänderte Einstellungen und Ordner.
+2. `docker compose restart updater` – der Updater liest dabei seinen Zeitplan neu (z. B. das
+   Update der Ordner-Freigabe um 4:30) und legt den Container
+   [`erp-jetzt-aktualisieren`](#update-per-klick-docker-desktop) an bzw. erneuert ihn.
+
+Ab dann läuft alles wieder von selbst.
 
 **Update mit der neuen Handy-Anmeldung (Anmelde-Code nur noch als Hash, V461):** Die Handys bleiben
 angemeldet. Jeder Mitarbeiter öffnet die Handy-App danach einmal neu (ganz schließen und wieder
@@ -753,10 +644,12 @@ dann mit Rollback.
 | `einrichten.sh` | Einrichtung auf einem Linux-Server, optional mit `--import` |
 | `nachtupdate.sh` | Nachtupdate, Rollback, Wiederaufnahme nach Neustart, Import |
 | `sicherung.sh` | Tägliche Sicherung auf diesen Rechner, externe Festplatte und Cloud-Ordner |
-| `gemeinsam.sh` | Bausteine beider Skripte: `.env` lesen, Datenbank sichern, Handy-Nachricht, Ergebnis fürs ERP |
-| `updater/` | Image des Updater-Containers und sein Startskript (Zeitplan per crond); `update-jetzt.sh` ist der Ablauf hinter dem Knopf „Jetzt aktualisieren“ |
+| `gemeinsam.sh` | Gemeinsame Bausteine der Updater-Skripte: `.env` lesen, Datenbank sichern, Handy-Nachricht, Ergebnis fürs ERP |
+| `updater/` | Image des Updater-Containers und sein Startskript (Zeitplan per crond; Prüfung der Zeitpläne und crontab in `zeitplan.sh`, Test `zeitplan.test.sh`); `update-jetzt.sh` ist der Ablauf hinter dem Knopf „Jetzt aktualisieren“ |
 | Volume `betriebsstatus` | Ergebnis der letzten Sicherung bzw. des letzten Updates – liest das ERP für die Benachrichtigungen |
 | `starttest.sh` | Starttest für die GitHub Action |
 | `dateifreigabe/` | Image der Ordner-Freigabe (Tailscale + Samba): `Dockerfile`, `start.sh`, `smb.conf.vorlage` |
 | `dateifreigabe.sh` | Ordner-Freigabe einschalten, Uploads aus einem Ordner ins Volume umziehen |
+| `dateifreigabe-aktualisieren.sh` | Nächtliches Update der Ordner-Freigabe (neu bauen, nur bei neuem Stand neu starten, sonst zurück); Test: `dateifreigabe-aktualisieren.test.sh` |
+| `DATEIFREIGABE.md` | Anleitung zur Ordner-Freigabe ohne Windows (Tailscale + Samba): Zugang, Sicherung, Umzug, Updates |
 | Volumes `dateifreigabe_daten`, `dateifreigabe_status` | Tailscale-Anmeldung und Ordner-Passwort bzw. Adresse und Zugang für das ERP |

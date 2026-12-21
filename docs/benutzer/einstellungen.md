@@ -68,7 +68,7 @@ Die Rechte wirken über den Mitarbeiter, mit dem ein Benutzer verknüpft ist. Ei
 
 Unter **Einstellungen → Dateien**, Karte „Wo sollen Zeichnungen und Dateien liegen?“, den „Ordner auf diesem Rechner“ eintragen (z. B. C:\Zeichnungen), mit „Ordner prüfen“ testen und mit „Datei-Ordner speichern“ sichern. Optional die „Netzwerk-Adresse für Kollegen“ (beginnt mit \\). Dort legt das Programm Zeichnungen (HiCAD, Tenado) und Excel-Tabellen aus den Projekten ab. „So gibst du den Ordner im Netzwerk frei“ erklärt die Freigabe unter Windows.
 
-Läuft auf dem Server die **Ordner-Freigabe des ERP** (eingerichtet vom Admin, siehe `deployment/docker-server/README.md`), zeigt die Karte stattdessen den Kasten „Ordner-Freigabe des ERP ist eingeschaltet“ mit der Adresse (z. B. `\\erp-dateien.….ts.net\CADdrawings`). „Diese Adresse eintragen“ klicken und speichern – eine Windows-Freigabe braucht es dann nicht. Der Ordner ist nur über Tailscale erreichbar, im Büro wie unterwegs; die tägliche Sicherung nimmt ihn mit.
+Läuft auf dem Server die **Ordner-Freigabe des ERP** (eingerichtet vom Admin, siehe `deployment/docker-server/README.md`), zeigt die Karte stattdessen den Kasten „Ordner-Freigabe des ERP ist eingeschaltet“ mit der Adresse (z. B. `\\erp-dateien.….ts.net\CADdrawings`). „Diese Adresse eintragen“ klicken und speichern – eine Windows-Freigabe braucht es dann nicht. Der Ordner ist nur über Tailscale erreichbar, im Büro wie unterwegs; die tägliche Sicherung nimmt ihn mit. Sicherheits-Updates für die Freigabe spielt der Server jede Nacht um 4:30 Uhr selbst ein; gibt es etwas Neues, ist der Ordner dann ein bis zwei Minuten nicht erreichbar.
 
 ## Dateien direkt am PC öffnen (Excel, HiCAD, Tenado)
 
