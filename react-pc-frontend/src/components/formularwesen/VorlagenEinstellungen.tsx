@@ -167,10 +167,10 @@ function BriefpapierFeld({ titel, bild, onBild }: { titel: string; bild: string 
                         size="sm"
                         variant="outline"
                         className="h-7 px-2 text-xs"
-                        aria-label={quelle ? `Briefpapier ${titel} ändern` : `Briefpapier ${titel} wählen`}
+                        aria-label={quelle ? `Anderes Bild für Briefpapier ${titel} wählen` : `Briefpapier ${titel} wählen`}
                         onClick={() => eingabe.current?.click()}
                     >
-                        {quelle ? 'Ändern' : 'Bild wählen'}
+                        {quelle ? 'Anderes Bild wählen' : 'Bild wählen'}
                     </Button>
                     {quelle && (
                         <button

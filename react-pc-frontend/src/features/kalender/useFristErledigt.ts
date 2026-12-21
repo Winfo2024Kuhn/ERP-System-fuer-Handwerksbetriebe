@@ -3,7 +3,7 @@ import { useToast } from '../../components/ui/toast';
 import { apiJson, fehlerText } from '../../lib/apiFehler';
 import type { Termin } from './kalenderTypen';
 
-const FEHLER = 'Die Rückmeldung konnte nicht geändert werden.';
+const FEHLER = 'Die Rückmeldung konnte nicht gespeichert werden.';
 
 /**
  * Markiert den Rückmelde-Termin einer Website-Anfrage als erledigt oder öffnet

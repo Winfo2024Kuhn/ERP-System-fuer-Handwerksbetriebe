@@ -64,14 +64,14 @@ describe('OpenFileLauncherKarte', () => {
 
         expect(screen.getByRole('button', { name: WINDOWS })).toBeDisabled();
         expect(screen.getByRole('button', { name: MAC })).toBeDisabled();
-        expect(screen.getByText(/Tragen Sie oben zuerst die Netzwerk-Adresse ein \(z\. B\. \\\\server\\zeichnungen\) und speichern Sie\./)).toBeInTheDocument();
+        expect(screen.getByText(/Trag oben zuerst die Netzwerk-Adresse ein \(z\. B\. \\\\server\\zeichnungen\) und speichere sie\./)).toBeInTheDocument();
     });
 
     it('sperrt die Knöpfe auch bei einem Ordner ohne Netzwerk-Adresse (z. B. C:\\Zeichnungen)', () => {
         zeigeKarte('C:\\Zeichnungen');
 
         expect(screen.getByRole('button', { name: WINDOWS })).toBeDisabled();
-        expect(screen.getByText(/Tragen Sie oben zuerst die Netzwerk-Adresse ein/)).toBeInTheDocument();
+        expect(screen.getByText(/Trag oben zuerst die Netzwerk-Adresse ein/)).toBeInTheDocument();
     });
 
     it('gibt die Knöpfe frei, sobald eine Netzwerk-Adresse gespeichert ist', () => {
@@ -86,15 +86,15 @@ describe('OpenFileLauncherKarte', () => {
         expect(window.location.protocol).toBe('http:');
         zeigeKarte(ADRESSE);
 
-        expect(screen.getByText(/Sie nutzen das Programm gerade über http\./)).toBeInTheDocument();
-        expect(screen.getByText(/den Befehl für den Mac gibt es nur über https\. Richten Sie es über die\s+https-Adresse ein \(z\. B\. die Tailscale-Adresse\)/)).toBeInTheDocument();
+        expect(screen.getByText(/Du nutzt das Programm gerade über http\./)).toBeInTheDocument();
+        expect(screen.getByText(/den Befehl für den Mac gibt es nur über https\. Richte es über die\s+https-Adresse ein \(z\. B\. die Tailscale-Adresse\)/)).toBeInTheDocument();
     });
 
     it('zeigt den http-Hinweis nicht, wenn das Programm über https läuft', () => {
         vi.stubGlobal('location', { ...window.location, protocol: 'https:', origin: 'https://erp.example.test' });
         zeigeKarte(ADRESSE);
 
-        expect(screen.queryByText(/Sie nutzen das Programm gerade über http/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Du nutzt das Programm gerade über http/)).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: WINDOWS })).toBeEnabled();
     });
 

@@ -292,7 +292,7 @@ export function TelefonbuchAbgleichEinstellung({ telefonAnbindungAktiv }: { tele
                         </Button>
                         {knopfGesperrt && <span className="text-xs text-slate-500">{knopfGesperrt}.</span>}
                         {laeuft && !knopfGesperrt && (
-                            <span role="status" className="text-xs text-slate-500">Läuft im Hintergrund – Sie können die Seite verlassen.</span>
+                            <span role="status" className="text-xs text-slate-500">Läuft im Hintergrund – du kannst die Seite verlassen.</span>
                         )}
                     </div>
                     <TestResultBanner result={ergebnisAnzeige} />

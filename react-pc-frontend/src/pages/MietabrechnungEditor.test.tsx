@@ -32,7 +32,7 @@ describe('Mietformulare mit eigenen Eingaben', () => {
         const user = userEvent.setup(); show(<MietabrechnungEditor />);
         await user.click(screen.getByRole('button', { name: 'Neues Objekt' }));
         const name = screen.getByRole('textbox', { name: 'Name des Mietobjekts' });
-        await user.click(screen.getByRole('button', { name: 'Anlegen', exact: true }));
+        await user.click(screen.getByRole('button', { name: 'Speichern', exact: true }));
         expect(api.createMietobjekt).not.toHaveBeenCalled();
         await user.type(name, 'Testobjekt');
         await user.click(screen.getByRole('button', { name: 'Abbrechen' }));
@@ -52,7 +52,7 @@ describe('Mietformulare mit eigenen Eingaben', () => {
     });
     it('prüft die Raumfläche vollständig vor dem Speichern', async () => {
         const user = userEvent.setup(); show(<RaeumeView mietobjektId={1} />);
-        await user.click(screen.getByRole('button', { name: /Raum hinzufügen/ }));
+        await user.click(screen.getByRole('button', { name: '+ Raum hinzufügen', exact: true }));
         await user.type(screen.getByRole('textbox', { name: 'Bezeichnung', exact: true }), 'Testzimmer');
         const area = screen.getByRole('textbox', { name: 'Fläche (m²)' });
         await user.click(area); expect(area).toHaveValue('');

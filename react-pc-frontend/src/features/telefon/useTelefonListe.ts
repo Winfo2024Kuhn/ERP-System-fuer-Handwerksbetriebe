@@ -5,7 +5,7 @@ import { useNachladeListe, type SeitenLader } from '../../hooks/useNachladeListe
 /**
  * Seitenweise Telefon-Liste („Mehr laden“) über den gemeinsamen `useNachladeListe`.
  * Fehler kommen als Toast. Ändert sich `schluessel` (Filter), beginnt die Liste bei Seite 1;
- * zählt `aktualisierung` hoch („Jetzt abholen“), lädt sie die erste Seite neu und lässt
+ * zählt `aktualisierung` hoch („Anrufe abrufen“), lädt sie die erste Seite neu und lässt
  * die bisherige Liste bis zur Antwort stehen.
  */
 export function useTelefonListe<T extends { id: number }>(schluessel: string, lader: SeitenLader<T>, aktualisierung = 0) {

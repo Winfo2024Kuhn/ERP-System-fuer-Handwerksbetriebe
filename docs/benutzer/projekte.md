@@ -20,25 +20,25 @@ Die Projekte stehen als Karten, 12 pro Seite („zurück“ / „Weiter“). Jed
 
 In **Projektmanagement → Projekte** öffnet „Liste: Projekte in Arbeit“ ein PDF mit allen Projekten, die nicht beendet sind: Auftragsnummer, Kunde, Bauvorhaben, Anlagedatum, Betrag und Gesamtsumme. Die Filter der Seite gelten für diese Liste nicht. Das PDF lässt sich herunterladen oder in einem neuen Tab öffnen.
 
-## Neues Projekt anlegen
+## Neues Projekt
 
 1. **Projektmanagement → Projekte** → „Neues Projekt“.
-2. Im Fenster „Neues Projekt anlegen“ entweder eine Anfrage übernehmen (Reiter „Von Anfrage übernehmen“, siehe unten) oder „Ohne Anfrage anlegen“ wählen.
+2. Im Fenster „Neues Projekt“ entweder eine Anfrage übernehmen (Reiter „Von Anfrage übernehmen“, siehe unten) oder „Ohne Anfrage“ wählen.
 3. Ausfüllen:
-   - **Kunde:** „Kunde auswählen“, im Suchfenster den Kunden suchen oder mit „Neuen Kunden anlegen“ gleich neu erfassen.
+   - **Kunde:** „Kunde auswählen“, im Suchfenster den Kunden suchen oder mit „Neuer Kunde“ gleich neu erfassen.
    - **Bauvorhaben**, z. B. „Neubau Einfamilienhaus“.
    - **Auftragsnummer:** wird vorgeschlagen (siehe nächster Abschnitt).
    - **Projektart:** „Pauschalpreis“, „Regie“, „Internes Projekt“ oder „Garantie“.
    - **Produktkategorien:** mit „Kategorie hinzufügen“ die Gewerke wählen und je eine Menge eintragen.
    - **E-Mail-Adressen:** die Adressen des Kunden sind schon dabei; weitere (z. B. Statiker) lassen sich ergänzen.
    - **Projektadresse:** mit „Kundenadresse übernehmen“ oder von Hand.
-4. „Projekt anlegen“.
+4. „Projekt speichern“.
 
 Kunde, Bauvorhaben und Auftragsnummer sind Pflicht. Die Auftragssumme wird nicht eingegeben – das Programm rechnet sie selbst:
 
 - Solange noch keine Schlussrechnung (oder einfache Rechnung) gestellt ist, gilt der höhere Betrag aus Angebot, Auftragsbestätigung und Nachtragsangeboten oder aus den bisherigen Rechnungen. Eine Abschlagsrechnung senkt die Auftragssumme also nicht.
-- Ist die Schlussrechnung bzw. eine einfache Rechnung gestellt (gebucht oder verschickt) oder haben Sie das Projekt selbst beendet, gilt die Summe aller Rechnungen – auch wenn am Ende mehr oder weniger gemacht wurde als angeboten.
-- Das gilt je Auftrag: Hat ein Projekt ein Nachtragsangebot mit eigenem Auftrag, braucht auch dieser eine eigene Schlussrechnung – oder Sie beenden das Projekt selbst. Eine Rechnung, die nicht aus Angebot oder Auftragsbestätigung entstanden ist (etwa eine kleine Materialrechnung nebenher), zählt bei der Summe mit, schließt den Auftrag aber nicht ab. Dasselbe gilt für nachträglich erfasste Rechnungen aus einem anderen Programm.
+- Ist die Schlussrechnung bzw. eine einfache Rechnung gestellt (gebucht oder verschickt) oder hast du das Projekt selbst beendet, gilt die Summe aller Rechnungen – auch wenn am Ende mehr oder weniger gemacht wurde als angeboten.
+- Das gilt je Auftrag: Hat ein Projekt ein Nachtragsangebot mit eigenem Auftrag, braucht auch dieser eine eigene Schlussrechnung – oder du beendest das Projekt selbst. Eine Rechnung, die nicht aus Angebot oder Auftragsbestätigung entstanden ist (etwa eine kleine Materialrechnung nebenher), zählt bei der Summe mit, schließt den Auftrag aber nicht ab. Dasselbe gilt für nachträglich erfasste Rechnungen aus einem anderen Programm.
 - Ohne Angebot und Auftragsbestätigung, etwa bei einer Reparatur, ist die Auftragssumme die Summe der Rechnungen.
 
 ## Wie entsteht die Auftragsnummer?
@@ -51,7 +51,7 @@ Die laufende Zahl lässt sich ändern. Mit „Auftragsnummer manuell vergeben“
 
 1. **Projektmanagement → Projekte** → „Neues Projekt“, Reiter „Von Anfrage übernehmen“.
 2. Die Anfrage suchen (Bauvorhaben, Kunde, Kundennummer, Ort, E-Mail) und anklicken. Angezeigt werden nur Anfragen, aus denen noch kein Projekt wurde.
-3. Kunde, Bauvorhaben, Adresse und Produktkategorien sind vorausgefüllt. Auftragsnummer und Projektart prüfen, dann „Projekt anlegen“.
+3. Kunde, Bauvorhaben, Adresse und Produktkategorien sind vorausgefüllt. Auftragsnummer und Projektart prüfen, dann „Projekt speichern“.
 
 Das Projekt übernimmt aus der Anfrage die Beschreibung, Dateien, E-Mails, Tagebuch-Einträge mit Bildern (private bleiben privat), Angebote und Auftragsbestätigungen sowie die Termine. Danach ist die Anfrage nicht mehr unter Anfragen zu finden. Klappt die Übernahme nicht, zeigt das Fenster den Grund, und die Anfrage bleibt unverändert bestehen.
 
@@ -86,7 +86,7 @@ Lieferantenrechnungen, die dem Projekt zugeordnet sind, stehen im Reiter „Gesc
 ## E-Mails, Dokumente und Dateien im Projekt
 
 - **„E-Mails“:** alle E-Mails zu diesem Projekt, mit Suche und Filter „Alle“ / „Eingang“ / „Ausgang“. Antworten sind zu einem Verlauf zusammengefasst; der Verlauf mit der neuesten Nachricht steht oben. Angezeigt werden zuerst 25 Verläufe, „Mehr laden“ holt die nächsten 25 (darunter steht z. B. „25 von 140 angezeigt“). Suche und Filter durchsuchen alle E-Mails, nicht nur die angezeigten; die Suche sucht in Absender, Empfänger, Betreff, Anhangnamen und Text. Ein Klick (oder Tab und Enter) öffnet den ganzen Verlauf, Escape schließt ihn wieder. Bild- und PDF-Anhänge öffnen eine Vorschau darüber; dort schließt Escape nur die Vorschau. „Neue E-Mail“ schreibt eine E-Mail, die gleich beim Projekt abgelegt wird; geöffnete E-Mails lassen sich beantworten. „Antworten“ im geöffneten Verlauf zeigt oben „Antwort“ mit dem Betreff. Der Pfeil links oben oder „Zurück zum Verlauf“ unten führen zurück zum Verlauf, die angefangene Antwort bleibt als Entwurf gespeichert; das X schließt den ganzen Verlauf. Einen Entwurf im Verlauf löscht der Papierkorb daneben; „Rückgängig“ in der Meldung holt ihn einige Sekunden lang zurück. Mehr dazu in [E-Mail-Center](email-center.md).
-- **„Geschäftsdokumente“:** Angebote, Auftragsbestätigungen und Rechnungen. „Dokument erstellen“ legt ein neues an (siehe [Rechnungen schreiben und stornieren](rechnungen.md)). Darunter stehen die zugeordneten Lieferantenrechnungen.
+- **„Geschäftsdokumente“:** Angebote, Auftragsbestätigungen und Rechnungen. „Neues Dokument“ legt ein neues an (siehe [Rechnungen schreiben und stornieren](rechnungen.md)). Darunter stehen die zugeordneten Lieferantenrechnungen.
 - **„Dateien“:** Ordner „Bilder“, „Geschäftsdokumente“, „Planungsdokumente“, „Kalkulationsdokumente“, „Dokumentation 1090“, „Eingangsrechnungen“ und „Diverse Dokumente“. Dateien in einen geöffneten Ordner ziehen oder „durchsuchen“ wählen. Beim Drüberfahren über eine Datei erscheinen „Öffnen“, „Herunterladen“ und „Löschen“.
 
 ## Beschreibung und Tagebuch

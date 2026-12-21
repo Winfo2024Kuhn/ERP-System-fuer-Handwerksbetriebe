@@ -67,7 +67,7 @@ function zeichne() {
             <FesteKostenDialog offen onOffenChange={vi.fn()} onGeaendert={onGeaendert} />
         </ConfirmProvider></ToastProvider>,
     );
-    return { onGeaendert, dialog: () => screen.getByRole('dialog', { name: 'Was zahlen Sie regelmäßig ohne Rechnung?' }) };
+    return { onGeaendert, dialog: () => screen.getByRole('dialog', { name: 'Was zahlst du regelmäßig ohne Rechnung?' }) };
 }
 
 const meldungen = () => screen.getByTestId('toast-container');
@@ -83,8 +83,8 @@ describe('FesteKostenDialog', () => {
         const { dialog } = zeichne();
 
         expect(await within(dialog()).findByText(/Noch keine festen Kosten eingetragen/)).toBeVisible();
-        expect(dialog()).toHaveTextContent('Tragen Sie hier ein, was regelmäßig vom Konto abgeht, ohne dass eine Rechnung ins Programm kommt. Strom, Tanken oder Telefon nicht eintragen, wenn die Rechnung schon im Programm ist.');
-        expect(within(dialog()).queryByText(/Vorschläge von Ihrem Steuerberater/)).toBeNull();
+        expect(dialog()).toHaveTextContent('Trag hier ein, was regelmäßig vom Konto abgeht, ohne dass eine Rechnung ins Programm kommt. Strom, Tanken oder Telefon nicht eintragen, wenn die Rechnung schon im Programm ist.');
+        expect(within(dialog()).queryByText(/Vorschläge von deinem Steuerberater/)).toBeNull();
     });
 
     it('legt über einen Schnellknopf eine Zeile vor und speichert sie mit der passenden Gruppe', async () => {
@@ -126,14 +126,14 @@ describe('FesteKostenDialog', () => {
         const fetchMock = stubbe();
         const { dialog, onGeaendert } = zeichne();
 
-        const bereich = await within(dialog()).findByRole('region', { name: /Vorschläge von Ihrem Steuerberater/ });
+        const bereich = await within(dialog()).findByRole('region', { name: /Vorschläge von deinem Steuerberater/ });
         const strom = within(bereich).getByRole('listitem', { name: 'Strom, Gas & Wasser' });
-        expect(strom).toHaveTextContent('Kommt meist als Rechnung. Nur übernehmen, wenn keine Rechnung im Programm ist.');
+        expect(strom).toHaveTextContent('Kommt meist als Rechnung. Nur speichern, wenn keine Rechnung im Programm ist.');
         const versicherung = within(bereich).getByRole('listitem', { name: 'Versicherungen' });
         expect(versicherung).toHaveTextContent(/bis November: 5\.500,00\s€ → ca\. 500,00\s€ im Monat/);
         expect(versicherung).not.toHaveTextContent('Kommt meist als Rechnung');
 
-        await userEvent.click(within(versicherung).getByRole('button', { name: 'Übernehmen' }));
+        await userEvent.click(within(versicherung).getByRole('button', { name: 'Speichern' }));
 
         await waitFor(() => expect(aufrufe(fetchMock, '/api/feste-kosten', 'POST')).toHaveLength(1));
         expect(JSON.parse(String(aufrufe(fetchMock, '/api/feste-kosten', 'POST')[0][1]?.body))).toEqual({
@@ -198,16 +198,16 @@ describe('FesteKostenDialog', () => {
                 <FesteKostenDialog offen onOffenChange={onOffenChange} onGeaendert={vi.fn()} />
             </ConfirmProvider></ToastProvider>,
         );
-        const dialog = screen.getByRole('dialog', { name: 'Was zahlen Sie regelmäßig ohne Rechnung?' });
+        const dialog = screen.getByRole('dialog', { name: 'Was zahlst du regelmäßig ohne Rechnung?' });
         await within(dialog).findByText(/Noch keine festen Kosten/);
         await userEvent.click(within(dialog).getByRole('button', { name: 'Kfz-Steuer' }));
 
-        await userEvent.click(within(dialog).getByRole('button', { name: 'Fertig' }));
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }));
         const rueckfrage = await screen.findByRole('dialog', { name: 'Eingaben verwerfen?' });
         await userEvent.click(within(rueckfrage).getByRole('button', { name: 'Weiter bearbeiten' }));
         expect(onOffenChange).not.toHaveBeenCalled();
 
-        await userEvent.click(within(dialog).getByRole('button', { name: 'Fertig' }));
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }));
         await userEvent.click(within(await screen.findByRole('dialog', { name: 'Eingaben verwerfen?' })).getByRole('button', { name: 'Verwerfen' }));
         expect(onOffenChange).toHaveBeenCalledWith(false);
     });

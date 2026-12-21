@@ -24,7 +24,7 @@ export function BwaZeileDialog({ position, onSpeichern, onSchliessen }: BwaZeile
     const [entwurf, setEntwurf] = useState<ZeilenEntwurf>(() => (position ? zeilenEntwurfAus(position) : leererZeilenEntwurf()));
     const [speichert, setSpeichert] = useState(false);
     const setze = (teil: Partial<ZeilenEntwurf>) => setEntwurf(alt => ({ ...alt, ...teil }));
-    const titel = position ? 'Zeile ändern' : 'Zeile hinzufügen';
+    const titel = position ? 'Zeile bearbeiten' : 'Zeile hinzufügen';
 
     const speichern = async () => {
         const pruefung = pruefeZeile(entwurf);

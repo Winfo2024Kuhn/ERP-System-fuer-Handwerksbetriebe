@@ -77,7 +77,7 @@ export function Abrechnungsstand({ stand, abrechnungsPositionen, firmenfarbe, di
                     <h5 className="text-xs font-semibold text-slate-700">Abrechnungsstand</h5>
                     <InfoButton titel="Abrechnungsstand">
                         <p><strong>Was passiert im Hintergrund?</strong> Das Programm vergleicht diese Rechnung mit dem Angebot bzw. der Auftragsbestätigung und rechnet die Beträge selbst aus. Weicht die Rechnung ab, erklärt die Zeile „Zusätzliche Leistungen“ oder „Nicht angefallen“ dem Kunden den Unterschied.</p>
-                        <p className="mt-2"><strong>Was bewirkt das?</strong> Mit dem Stift ändern Sie nur die Beschriftung auf der Rechnung. Mit dem durchgestrichenen Auge verschwindet die Zeile von der Rechnung. Zahlbetrag, Steuer und offene Posten ändern sich dabei nicht. Mit „Wieder einblenden“ oder Strg+Z holen Sie die Zeile zurück.</p>
+                        <p className="mt-2"><strong>Was bewirkt das?</strong> Mit dem Stift änderst du nur die Beschriftung auf der Rechnung. Mit dem durchgestrichenen Auge verschwindet die Zeile von der Rechnung. Zahlbetrag, Steuer und offene Posten ändern sich dabei nicht. Mit „Wieder einblenden“ oder Strg+Z holst du die Zeile zurück.</p>
                     </InfoButton>
                 </div>
 

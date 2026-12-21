@@ -54,7 +54,7 @@ describe('useLieferantBankverbindungen', () => {
         const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
         expect(JSON.parse(String(post?.[1]?.body))).toEqual({ iban: 'DE02120300000000202051', bic: null, kontoinhaber: null, bankName: null, standard: true });
         await waitFor(() => expect(result.current.liste?.map(b => b.id)).toEqual([2, 1]));
-        expect(await screen.findByText('Bankverbindung DE02 1203 0000 0000 2020 51 angelegt.')).toBeVisible();
+        expect(await screen.findByText('Bankverbindung DE02 1203 0000 0000 2020 51 gespeichert.')).toBeVisible();
     });
 
     it('meldet das Ändern einer Bankverbindung', async () => {

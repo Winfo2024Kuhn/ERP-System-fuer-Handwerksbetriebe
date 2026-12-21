@@ -40,8 +40,9 @@ export function ZuordnungFeld({ inline, zuordnung, name, antwort, onSuchen, onAe
                         size="sm"
                         className={inline ? "h-8 min-h-8 text-xs text-rose-700" : "min-h-11 text-xs text-rose-700 hover:bg-rose-100"}
                         onClick={onAendern}
+                        aria-label="Zuordnung wechseln"
                     >
-                        Ändern
+                        Wechseln
                     </Button>
                     {!antwort && (
                         <Button

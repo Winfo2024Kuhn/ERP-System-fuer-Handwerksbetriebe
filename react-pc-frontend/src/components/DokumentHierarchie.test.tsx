@@ -116,17 +116,17 @@ describe('DokumentHierarchie – stornierte Basisdokumente', () => {
         mockFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve({}) } as unknown as Response);
     });
 
-    it('lässt "Dokument erstellen" nach Storno der einzigen Rechnung wieder zu', () => {
+    it('lässt "Neues Dokument" nach Storno der einzigen Rechnung wieder zu', () => {
         const rechnung = { ...dok(1, 'RECHNUNG', '2026/01/00001'), gebucht: true, storniert: true };
         renderBaum([rechnung, { ...dok(2, 'STORNO', 'ST-2026/01/00002', 1), gebucht: true }]);
 
-        expect(screen.getByRole('button', { name: /Dokument erstellen/ })).toBeEnabled();
+        expect(screen.getByRole('button', { name: /Neues Dokument/ })).toBeEnabled();
     });
 
-    it('sperrt "Dokument erstellen", solange eine aktive Rechnung ohne Vorgänger existiert', () => {
+    it('sperrt "Neues Dokument", solange eine aktive Rechnung ohne Vorgänger existiert', () => {
         renderBaum([{ ...dok(1, 'RECHNUNG', '2026/01/00001'), gebucht: true }]);
 
-        expect(screen.getByRole('button', { name: /Dokument erstellen/ })).toBeDisabled();
+        expect(screen.getByRole('button', { name: /Neues Dokument/ })).toBeDisabled();
     });
 });
 
@@ -137,7 +137,7 @@ describe('DokumentHierarchie – stornierte Rechnung als Vorlage', () => {
         mockFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve({}) } as unknown as Response);
     });
 
-    it('bietet an der stornierten Rechnung „Als neue Rechnung übernehmen“ an und öffnet den Entwurf mit Anfrage-Bezug', async () => {
+    it('bietet an der stornierten Rechnung „Neue Rechnung daraus erstellen“ an und öffnet den Entwurf mit Anfrage-Bezug', async () => {
         const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
         const storniert = { ...dok(14, 'RECHNUNG', 'RE-2026-014'), gebucht: true, storniert: true };
         renderBaum([storniert], { anfrageId: 3 });
@@ -146,7 +146,7 @@ describe('DokumentHierarchie – stornierte Rechnung als Vorlage', () => {
             : { ok: true, json: () => Promise.resolve({}) } as unknown as Response));
 
         await oeffneAktionsmenue('RE-2026-014');
-        fireEvent.click(screen.getByRole('button', { name: 'Als neue Rechnung übernehmen' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Neue Rechnung daraus erstellen' }));
 
         await waitFor(() => expect(open).toHaveBeenCalledWith('/dokument-editor?anfrageId=3&dokumentId=20', '_blank'));
         open.mockRestore();
@@ -183,7 +183,7 @@ describe('DokumentHierarchie – stornierte Rechnung als Vorlage', () => {
             : { ok: true, json: () => Promise.resolve({}) } as unknown as Response));
 
         await oeffneAktionsmenue('ST-2026-001');
-        fireEvent.click(screen.getByRole('button', { name: 'Als neue Rechnung übernehmen' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Neue Rechnung daraus erstellen' }));
 
         await waitFor(() => expect(open).toHaveBeenCalledWith('/dokument-editor?anfrageId=3&dokumentId=20', '_blank'));
         expect(mockFetch).toHaveBeenCalledWith('/api/ausgangs-dokumente/15/neu-aus-storno', { method: 'POST' });
@@ -197,7 +197,7 @@ describe('DokumentHierarchie – stornierte Rechnung als Vorlage', () => {
         ], { anfrageId: 3 });
 
         await oeffneAktionsmenue('ST-2026-002');
-        expect(screen.queryByRole('button', { name: 'Als neue Rechnung übernehmen' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Neue Rechnung daraus erstellen' })).not.toBeInTheDocument();
     });
 
     it('zeigt „Ersetzt durch“ auch an der Stornorechnung', () => {

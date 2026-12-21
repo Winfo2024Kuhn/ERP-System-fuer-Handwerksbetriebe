@@ -51,7 +51,7 @@ export function FesteTexteBereich() {
         <section aria-labelledby="feste-texte-titel" className="mb-10">
             <div className="mb-3">
                 <h2 id="feste-texte-titel" className="text-lg font-semibold text-slate-900">Feste Texte</h2>
-                <p className="text-sm text-slate-500">Texte, die das Programm automatisch an Ihre Kunden mitschickt.</p>
+                <p className="text-sm text-slate-500">Texte, die das Programm automatisch an deine Kunden mitschickt.</p>
             </div>
 
             {fehler ? (

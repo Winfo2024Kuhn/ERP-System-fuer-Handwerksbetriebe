@@ -28,8 +28,8 @@ export interface RechtstextArtTexte {
 }
 
 export const PLATZHALTER_INFO: InfoText = {
-    hintergrund: 'Beim Erzeugen des PDFs setzt das Programm hier die Angaben aus Ihren Firmendaten ein.',
-    bewirkt: 'Ändern sich Anschrift, Telefon oder E-Mail, stimmt die Belehrung automatisch – den Text müssen Sie dafür nicht anfassen.',
+    hintergrund: 'Beim Erzeugen des PDFs setzt das Programm hier die Angaben aus deinen Firmendaten ein.',
+    bewirkt: 'Ändern sich Anschrift, Telefon oder E-Mail, stimmt die Belehrung automatisch – den Text musst du dafür nicht anfassen.',
 };
 
 export const ONLINE_WIDERRUF_ABSATZ =
@@ -46,7 +46,7 @@ const WIDERRUFSBELEHRUNG: RechtstextArtTexte = {
             + 'legt eine neue Fassung mit dem heutigen Datum als Stand an. Frühere Fassungen bleiben erhalten, '
             + 'und bei jeder Annahme merkt sich das Programm, welche Fassung verschickt wurde.',
         bewirkt: 'Ab dem Speichern geht nur noch der neue Text raus. Schon verschickte Belehrungen ändern sich '
-            + 'nicht. Wichtig: Ändern Sie die Widerrufsbelehrung auf Ihrer Website (Seite /widerruf/) genauso '
+            + 'nicht. Wichtig: Ändere die Widerrufsbelehrung auf deiner Website (Seite /widerruf/) genauso '
             + 'mit – sonst steht in der Mail etwas anderes als auf der Website, die der Kunde beim Annehmen '
             + 'gesehen hat.',
     },
@@ -59,8 +59,8 @@ const WIDERRUFSBELEHRUNG: RechtstextArtTexte = {
                 hintergrund: 'Seit 19.06.2026 muss, wer Verträge online abschließt, einen Knopf zum '
                     + 'Online-Widerruf anbieten (§ 356a BGB). Für diesen Fall sieht das gesetzliche Muster '
                     + 'diesen Satz vor.',
-                bewirkt: 'Gibt es den Widerrufs-Knopf auf Ihrer Website, fügen Sie den Satz ein und tragen statt '
-                    + '[Internet-Adresse eintragen] die Adresse ein. Solange es den Knopf nicht gibt, lassen Sie '
+                bewirkt: 'Gibt es den Widerrufs-Knopf auf deiner Website, füg den Satz ein und trag statt '
+                    + '[Internet-Adresse eintragen] die Adresse ein. Solange es den Knopf nicht gibt, lass '
                     + 'den Satz weg – sonst verspricht die Belehrung etwas, das es nicht gibt.',
             },
             knopf: 'Satz einfügen',
@@ -70,7 +70,7 @@ const WIDERRUFSBELEHRUNG: RechtstextArtTexte = {
     zuruecksetzenInfo: {
         hintergrund: 'Setzt den mitgelieferten Text nach dem gesetzlichen Muster als neue Fassung mit heutigem '
             + 'Stand ein.',
-        bewirkt: 'Ihre bisherigen Fassungen bleiben in der Liste erhalten. Auch hier gilt: die Website mit anpassen.',
+        bewirkt: 'Deine bisherigen Fassungen bleiben in der Liste erhalten. Auch hier gilt: die Website mit anpassen.',
     },
 };
 
@@ -85,7 +85,7 @@ const ALLGEMEIN: RechtstextArtTexte = {
     vorschlaege: [],
     zuruecksetzenInfo: {
         hintergrund: 'Setzt den mitgelieferten Text als neue Fassung mit heutigem Stand ein.',
-        bewirkt: 'Ihre bisherigen Fassungen bleiben in der Liste erhalten.',
+        bewirkt: 'Deine bisherigen Fassungen bleiben in der Liste erhalten.',
     },
 };
 

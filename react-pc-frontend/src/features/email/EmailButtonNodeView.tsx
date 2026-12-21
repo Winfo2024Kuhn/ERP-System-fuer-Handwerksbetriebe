@@ -33,7 +33,7 @@ export function EmailButtonNodeView({ node, selected, deleteNode, getPos, extens
         className="inline-block w-fit rounded-md px-[26px] py-[13px] text-[15px] font-bold leading-tight text-white"
         style={{ backgroundColor: EMAIL_BUTTON_FARBE, fontFamily: 'Arial, Helvetica, sans-serif' }}
         onDoubleClick={bearbeitbar ? bearbeiten : undefined}
-        title={bearbeitbar ? 'Doppelklick zum Ändern' : undefined}
+        title={bearbeitbar ? 'Doppelklick zum Bearbeiten' : undefined}
       >
         {text}
       </span>
@@ -55,7 +55,7 @@ export function EmailButtonNodeView({ node, selected, deleteNode, getPos, extens
             className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-rose-700 hover:bg-rose-100"
             onClick={bearbeiten}
           >
-            <Pencil className="w-3 h-3" aria-hidden /> Ändern
+            <Pencil className="w-3 h-3" aria-hidden /> Bearbeiten
           </button>
           <button
             type="button"

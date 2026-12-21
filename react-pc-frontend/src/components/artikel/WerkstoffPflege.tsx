@@ -106,7 +106,7 @@ export function WerkstoffPflege({ onGeaendert }: Props = {}) {
                 }),
             });
             if (!res.ok) throw new Error(await parseErrorMessage(res, 'Der Werkstoff konnte nicht gespeichert werden.'));
-            toast.success(form.id == null ? 'Der Werkstoff wurde angelegt.' : 'Der Werkstoff wurde gespeichert.');
+            toast.success('Der Werkstoff wurde gespeichert.');
             setForm(null);
             onGeaendert?.();
             await laden();
@@ -146,7 +146,7 @@ export function WerkstoffPflege({ onGeaendert }: Props = {}) {
             {form && (
                 <Card className="border-rose-100 p-6 shadow-lg" data-testid="werkstoff-formular">
                     <div className="mb-4 flex items-center justify-between">
-                        <h3 className="text-lg font-semibold text-slate-900">{form.id == null ? 'Neuer Werkstoff' : 'Werkstoff ändern'}</h3>
+                        <h3 className="text-lg font-semibold text-slate-900">{form.id == null ? 'Neuer Werkstoff' : 'Werkstoff bearbeiten'}</h3>
                         <Button variant="ghost" size="sm" onClick={() => setForm(null)} aria-label="Abbrechen"><X className="h-4 w-4" aria-hidden="true" /></Button>
                     </div>
                     <div className="grid gap-4 md:grid-cols-2">
@@ -249,7 +249,7 @@ export function WerkstoffPflege({ onGeaendert }: Props = {}) {
                                         <td className="px-3 py-2 text-slate-700">{[w.verzinkungsgeeignet && 'verzinken', w.pulverbeschichtungsgeeignet && 'pulvern'].filter(Boolean).join(', ') || '–'}</td>
                                         <td className="px-3 py-2 text-right text-slate-700">{w.artikelAnzahl}</td>
                                         <td className="px-3 py-2 text-right whitespace-nowrap">
-                                            <Button variant="ghost" size="sm" onClick={() => { setForm(ausWerkstoff(w)); setFehler(''); }} aria-label={`${w.anzeigename || w.name} ändern`}><Pencil className="h-4 w-4" aria-hidden="true" /></Button>
+                                            <Button variant="ghost" size="sm" onClick={() => { setForm(ausWerkstoff(w)); setFehler(''); }} aria-label={`${w.anzeigename || w.name} bearbeiten`}><Pencil className="h-4 w-4" aria-hidden="true" /></Button>
                                             <Button variant="ghost" size="sm" className="text-rose-700 hover:bg-rose-50" onClick={() => void loeschen(w)} aria-label={`${w.anzeigename || w.name} löschen`}><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>
                                         </td>
                                     </tr>

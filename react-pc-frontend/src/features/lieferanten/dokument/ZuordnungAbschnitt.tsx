@@ -62,7 +62,7 @@ export function ZuordnungAbschnitt({ zuordnung, netto, gesperrt, onNachPositione
                         {onNachPositionen && (
                             <Button variant="outline" size="sm" onClick={onNachPositionen} disabled={gesperrt} title={gesperrtGrund ?? undefined}>
                                 <ListChecks className="h-4 w-4" aria-hidden="true" />
-                                Aufteilung ändern
+                                Aufteilung bearbeiten
                             </Button>
                         )}
                     </div>

@@ -48,13 +48,13 @@ function Hinweis({ children, info }: { children: ReactNode; info: ReactNode }) {
     );
 }
 
-/** Karte „So stehen Sie gerade“: Monat und Jahr bis heute, Umsatz netto minus Ausgaben in Zeilen wie auf dem Kontoauszug. */
+/** Karte „So stehst du gerade“: Monat und Jahr bis heute, Umsatz netto minus Ausgaben in Zeilen wie auf dem Kontoauszug. */
 export function SoStehenSieGerade({ spalten, laedt, offene, bwaAbgleich, programmBisBwa }: Props) {
     const titelId = useId();
     const zeigeLaden = laedt || !spalten;
     return (
         <Card role="region" aria-labelledby={titelId} aria-busy={zeigeLaden || undefined} className="p-5">
-            <h2 id={titelId} className="text-lg font-bold text-slate-900">So stehen Sie gerade</h2>
+            <h2 id={titelId} className="text-lg font-bold text-slate-900">So stehst du gerade</h2>
             <table className="mt-3 w-full text-sm">
                 <thead>
                     <tr className="border-b border-slate-200 text-slate-600">
@@ -86,7 +86,7 @@ export function SoStehenSieGerade({ spalten, laedt, offene, bwaAbgleich, program
                     )}
                     {bwaAbgleich && (
                         <Hinweis info={<SteuerberaterVergleichInfo />}>
-                            {`Zum Vergleich: Ihr Steuerberater bis ${monatsName(bwaAbgleich.bisMonat)} ${bwaAbgleich.jahr}: `}
+                            {`Zum Vergleich: dein Steuerberater bis ${monatsName(bwaAbgleich.bisMonat)} ${bwaAbgleich.jahr}: `}
                             <span className="font-semibold tabular-nums">{formatEur(bwaAbgleich.ergebnisVorSteuern)}</span>.
                             {programmBisBwa != null && (
                                 <>

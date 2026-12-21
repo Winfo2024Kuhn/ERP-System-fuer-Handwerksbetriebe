@@ -115,7 +115,7 @@ test.describe('Dokument-Editor – Textbaustein im Bauabschnitt', () => {
 
         const dialog = page.getByRole('dialog', { name: 'In Stammdaten speichern' });
         await expect(dialog).toBeVisible();
-        await expect(dialog.getByRole('radio', { name: 'Gespeicherten Textbaustein ändern' })).toHaveAttribute('aria-checked', 'true');
+        await expect(dialog.getByRole('radio', { name: 'Gespeicherten Textbaustein überschreiben' })).toHaveAttribute('aria-checked', 'true');
         await expect(dialog.getByRole('textbox', { name: /Name/ })).toHaveValue('Hinweis Statik');
 
         const speichern = dialog.getByRole('button', { name: 'Speichern', exact: true });

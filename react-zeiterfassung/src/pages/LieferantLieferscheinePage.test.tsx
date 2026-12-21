@@ -51,7 +51,7 @@ it('meldet Teilfehler nach dem Anlegen und öffnet den bestehenden Datensatz sta
  await user.type(screen.getByPlaceholderText('Was ist beschädigt oder fehlt?'), 'Testschaden')
  fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [new File(['dummy'], 'test.png', { type: 'image/png' })] } })
  await user.click(screen.getByRole('button', { name: 'Speichern' }))
- expect(await screen.findByRole('alert')).toHaveTextContent(/Reklamation.*erstellt.*Bilder/)
+ expect(await screen.findByRole('alert')).toHaveTextContent(/Reklamation.*gespeichert.*Bilder/)
  expect(screen.getByText('Bestehende Reklamation')).toBeVisible()
  expect(vi.mocked(fetch).mock.calls.filter(([url, options]) => options?.method === 'POST' && String(url).includes('/lieferant/'))).toHaveLength(1)
 })

@@ -26,10 +26,10 @@ it('prüft den ganzen Beleg vor dem Speichern und übergibt Kommawerte numerisch
     expect(amount).toHaveValue('0');
     fireEvent.focus(amount);
     expect(amount).toHaveValue('');
-    fireEvent.click(screen.getByRole('button', { name: 'Prüfen & Übernehmen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Prüfen & speichern' }));
     expect(writes).toHaveLength(0);
     fireEvent.change(amount, { target: { value: '12,' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Prüfen & Übernehmen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Prüfen & speichern' }));
     expect(writes).toHaveLength(0);
     fireEvent.change(amount, { target: { value: '12,50' } });
     fireEvent.click(screen.getByRole('button', { name: /Mehr Details/ }));
@@ -41,14 +41,14 @@ it('prüft den ganzen Beleg vor dem Speichern und übergibt Kommawerte numerisch
     expect(screen.getByRole('textbox', {name: 'Betrag (€)'})).toHaveValue('12,50');
     const tax = screen.getByRole('textbox', { name: 'MwSt-Satz (%)' });
     fireEvent.change(tax, { target: { value: '101' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Prüfen & Übernehmen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Prüfen & speichern' }));
     expect(writes).toHaveLength(0);
     fireEvent.change(amount, { target: { value: '-12,5' } });
     fireEvent.click(screen.getByRole('button', { name: '7 %', exact: true }));
     expect(netto).toHaveValue('10');
     fireEvent.change(amount, { target: { value: '12,50' } });
     fireEvent.change(tax, { target: { value: '19' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Prüfen & Übernehmen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Prüfen & speichern' }));
     await waitFor(() => expect(writes).toEqual([expect.objectContaining({ betragBrutto: 12.5, betragNetto: 10, mwstSatz: 19 })]));
 });
 it('bucht bei Unterdeckung keine Vorab-Einlage für einen geänderten oder ungültigen Entwurf', async () => {
@@ -65,7 +65,7 @@ it('bucht bei Unterdeckung keine Vorab-Einlage für einen geänderten oder ungü
     render(<ToastProvider><BelegeKasseEditor /></ToastProvider>);
     fireEvent.click(await screen.findByRole('button', { name: /TEST-KASSE/ }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/buchhaltung/belege/2'));
-    fireEvent.click(screen.getByRole('button', { name: 'Prüfen & Übernehmen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Prüfen & speichern' }));
     await screen.findByRole('button', { name: /Privateinlage in Höhe/ });
     expect(writes).toEqual(['PUT']);
     const amount = screen.getByRole('textbox', { name: 'Betrag (€)' });
@@ -88,7 +88,7 @@ it('übernimmt Zahlungsstatus und Split aus dem Detail statt die leeren Listenwe
     render(<ToastProvider><BelegeKasseEditor /></ToastProvider>);
     fireEvent.click(await screen.findByRole('button', { name: /DETAIL-STATUS/ }));
     await waitFor(() => expect(screen.getByRole('radio', { name: /Ja, bezahlt/ })).toBeChecked());
-    fireEvent.click(screen.getByRole('button', { name: 'Prüfen & Übernehmen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Prüfen & speichern' }));
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]).toMatchObject({ zahlungsstatus: 'BEZAHLT', bezahltAm: '2026-09-08', kostenstellenSplits: [expect.objectContaining({ kostenstelleId: 7, prozent: 100 })] });
 });
@@ -104,7 +104,7 @@ it('sendet keine Splits mehr, wenn die einfache Zuordnung gelöscht wird', async
     fireEvent.click(await screen.findByRole('button', { name: /SPLIT-LOESCHEN/ }));
     const zuordnung = await screen.findByRole('combobox', { name: 'Baustelle oder Bereich' });
     fireEvent.click(zuordnung); fireEvent.click(screen.getByRole('option', { name: '– keine Zuordnung –' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Prüfen & Übernehmen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Prüfen & speichern' }));
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]?.kostenstellenSplits).toEqual([]);
 });

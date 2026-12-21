@@ -45,7 +45,7 @@ describe('Einstellungen → Kalender: Website-Anfragen', () => {
     it('zeigt Frist, Beispiel, Platzhalter-Hinweis und beide Info-Knöpfe', async () => {
         zeige();
         expect(await screen.findByText('Kommt heute eine Anfrage, steht der Termin am Freitag, 18.12.')).toBeInTheDocument();
-        expect(screen.getByRole('switch', { name: 'Rückmelde-Termin automatisch anlegen' })).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByRole('switch', { name: 'Rückmelde-Termin automatisch eintragen' })).toHaveAttribute('aria-checked', 'true');
         expect(screen.getByLabelText('Frist von (Werktage)')).toHaveValue('3');
         expect(screen.getByLabelText('Frist bis (Werktage)')).toHaveValue('4');
         expect(screen.getByText('{{ANTWORTFRIST}}')).toBeInTheDocument();
@@ -79,7 +79,7 @@ describe('Einstellungen → Kalender: Website-Anfragen', () => {
     it('meldet einen Fehler des Servers beim Speichern', async () => {
         zeige();
         await screen.findByText('Kommt heute eine Anfrage, steht der Termin am Freitag, 18.12.');
-        fireEvent.click(screen.getByRole('switch', { name: 'Rückmelde-Termin automatisch anlegen' }));
+        fireEvent.click(screen.getByRole('switch', { name: 'Rückmelde-Termin automatisch eintragen' }));
         fetchMock.mockImplementationOnce(() => json({ message: 'Die Frist muss zwischen 1 und 30 Werktagen liegen.' }, false, 400));
         fireEvent.click(screen.getByRole('button', { name: 'Frist speichern' }));
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Die Frist muss zwischen 1 und 30 Werktagen liegen.'));

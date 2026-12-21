@@ -42,7 +42,7 @@ export function AuswertungAnsicht({ auswertung, loading, von, bis, onVonChange, 
                 </Feld>
                 <Button variant="outline" onClick={onReload} disabled={loading}>
                     {loading ? <Loader2 className="w-4 h-4 mr-2 motion-safe:animate-spin" aria-hidden="true" /> : <RefreshCw className="w-4 h-4 mr-2" aria-hidden="true" />}
-                    Aktualisieren
+                    Neu laden
                 </Button>
             </Card>
 

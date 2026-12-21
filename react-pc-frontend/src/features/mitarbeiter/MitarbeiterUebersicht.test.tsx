@@ -91,7 +91,7 @@ describe('MitarbeiterUebersicht', () => {
         zeichne(s);
         expect(screen.getByText('Keine Mitarbeiter gefunden')).toBeVisible();
         expect(screen.getByText('Gefiltert nach: Abteilung „Werkstatt“, nur aktive, Suche „must“.')).toBeVisible();
-        expect(screen.queryByRole('button', { name: 'Mitarbeiter anlegen' })).toBeNull();
+        expect(screen.getAllByRole('button', { name: 'Neuer Mitarbeiter' })).toHaveLength(1);
         await userEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
         expect(s.filterZuruecksetzen).toHaveBeenCalled();
     });
@@ -110,10 +110,12 @@ describe('MitarbeiterUebersicht', () => {
         expect(screen.queryByText('Noch keine Mitarbeiter')).toBeNull();
     });
 
-    it('zeigt ohne jeden Mitarbeiter „Noch keine Mitarbeiter“ mit „Mitarbeiter anlegen“', async () => {
+    it('zeigt ohne jeden Mitarbeiter „Noch keine Mitarbeiter“ mit „Neuer Mitarbeiter“', async () => {
         const { onNeu } = zeichne(stand({ eintraege: [], gesamt: 0, seite: 0 }));
         expect(screen.getByText('Noch keine Mitarbeiter')).toBeVisible();
-        await userEvent.click(screen.getByRole('button', { name: 'Mitarbeiter anlegen' }));
+        const knoepfe = screen.getAllByRole('button', { name: 'Neuer Mitarbeiter' });
+        expect(knoepfe).toHaveLength(2);
+        await userEvent.click(knoepfe[1]);
         expect(onNeu).toHaveBeenCalled();
     });
 });

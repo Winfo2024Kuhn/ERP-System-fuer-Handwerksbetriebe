@@ -66,7 +66,7 @@ export function GeschaeftsfuehrerKarte({ formular, istAdmin, onChange, fokusProd
                             onChange={kalkulatorischerLohnMonat => onChange({ kalkulatorischerLohnMonat })}
                             placeholder="5000,00"
                         />
-                        <p className="text-xs text-slate-500">Was Sie sich pro Monat als Lohn rechnen. Zählt 12-mal im Jahr in den Stundensatz.</p>
+                        <p className="text-xs text-slate-500">Was du dir pro Monat als Lohn rechnest. Zählt 12-mal im Jahr in den Stundensatz.</p>
                     </div>
                     <ProduktiveStundenFeld
                         wert={formular.produktiveStundenProWoche ?? ''}
@@ -83,7 +83,7 @@ export function GeschaeftsfuehrerKarte({ formular, istAdmin, onChange, fokusProd
                             onChange={geldwertVorteilMonat => onChange({ geldwertVorteilMonat })}
                             placeholder="500,00"
                         />
-                        <p className="text-xs text-slate-500">Pauschal, was die Firma privat für Sie trägt, zum Beispiel Firmenwagen und Handy.</p>
+                        <p className="text-xs text-slate-500">Pauschal, was die Firma privat für dich trägt, zum Beispiel Firmenwagen und Handy.</p>
                     </div>
                 </div>
             )}

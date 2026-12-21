@@ -23,7 +23,7 @@ import { WaehlTelefonZeile } from '../features/telefon/WaehlTelefonZeile';
  * nicht mehr, der Titel nennt die aktuelle Ansicht.
  *
  * <p>Die Daten holt der Server regelmäßig selbst von der FRITZ!Box.
- * „Jetzt abholen" stößt das sofort an. Ohne das Recht „Anrufe &
+ * „Anrufe abrufen" stößt das sofort an. Ohne das Recht „Anrufe &
  * Anrufbeantworter" zeigt die Seite nur einen freundlichen Hinweis.</p>
  */
 
@@ -38,7 +38,7 @@ function istReiter(wert: string | undefined): wert is Reiter {
 }
 
 function ergebnisText(ergebnis: AbholErgebnis): string {
-    if (!ergebnis.erfolgreich) return ergebnis.meldung || 'Abholen hat nicht geklappt.';
+    if (!ergebnis.erfolgreich) return ergebnis.meldung || 'Abrufen hat nicht geklappt.';
     const teile: string[] = [];
     teile.push(ergebnis.neueAnrufe === 1 ? '1 neuer Anruf' : `${ergebnis.neueAnrufe} neue Anrufe`);
     teile.push(ergebnis.neueSprachnachrichten === 1 ? '1 neue Nachricht' : `${ergebnis.neueSprachnachrichten} neue Nachrichten`);
@@ -74,10 +74,10 @@ export default function TelefonPage() {
                     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500">
                         <ShieldOff aria-hidden="true" className="h-6 w-6" />
                     </div>
-                    <h2 className="text-lg font-semibold text-slate-900">Anrufe sind für Sie nicht freigeschaltet</h2>
+                    <h2 className="text-lg font-semibold text-slate-900">Anrufe sind für dich nicht freigeschaltet</h2>
                     <p className="text-slate-500">
                         Anrufliste und Anrufbeantworter sieht nur, wer das Recht „Anrufe &amp; Anrufbeantworter“ hat.
-                        Bitte wenden Sie sich an den Administrator.
+                        Bitte wende dich an den Administrator.
                     </p>
                 </Card>
             </PageLayout>
@@ -127,7 +127,7 @@ function TelefonInhalt({ reiter }: { reiter: Reiter }) {
             refreshNotifications();
             await ladeStand();
         } catch (e) {
-            toast.error(e instanceof Error ? e.message : 'Die Anrufe konnten nicht von der FRITZ!Box abgeholt werden.');
+            toast.error(e instanceof Error ? e.message : 'Die Anrufe konnten nicht von der FRITZ!Box abgerufen werden.');
         } finally {
             setHoltAb(false);
         }
@@ -139,7 +139,7 @@ function TelefonInhalt({ reiter }: { reiter: Reiter }) {
         <Button onClick={jetztAbholen} disabled={holtAb || !status || nichtEingerichtet}
             title={nichtEingerichtet ? 'Erst die FRITZ!Box in den Einstellungen verbinden' : undefined}>
             {holtAb ? <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" /> : <RefreshCw aria-hidden="true" className="h-4 w-4" />}
-            {holtAb ? 'Wird abgeholt …' : 'Jetzt abholen'}
+            {holtAb ? 'Wird abgerufen …' : 'Anrufe abrufen'}
         </Button>
     );
 
@@ -169,7 +169,7 @@ function TelefonInhalt({ reiter }: { reiter: Reiter }) {
                     {isAdmin ? (
                         <>
                             <p className="text-slate-500">
-                                Verbinden Sie die FRITZ!Box in den Einstellungen. Danach erscheinen hier Anrufe und
+                                Verbinde die FRITZ!Box in den Einstellungen. Danach erscheinen hier Anrufe und
                                 Nachrichten vom Anrufbeantworter.
                             </p>
                             <Link
@@ -192,7 +192,7 @@ function TelefonInhalt({ reiter }: { reiter: Reiter }) {
                         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
                             <p className="flex items-center gap-2 text-slate-500">
                                 <Clock aria-hidden="true" className="h-4 w-4 shrink-0" />
-                                Zuletzt abgeholt: {status.letzteAbholung ? formatVorZeit(status.letzteAbholung, jetzt) : 'noch nie'}
+                                Zuletzt abgerufen: {status.letzteAbholung ? formatVorZeit(status.letzteAbholung, jetzt) : 'noch nie'}
                             </p>
                             <WaehlTelefonZeile />
                         </div>

@@ -29,7 +29,7 @@ export async function wechselUebernehmen(mitarbeiterId: number, request: Zeitkon
     const res = await fetch(`${ZEITKONTO_API}/${mitarbeiterId}`, {
         method: 'PUT', headers: JSON_KOPF, body: JSON.stringify(request),
     });
-    if (!res.ok) throw new Error(await antwortFehler(res, 'Die Arbeitszeit konnte nicht übernommen werden.'));
+    if (!res.ok) throw new Error(await antwortFehler(res, 'Die Arbeitszeit konnte nicht gespeichert werden.'));
     return res.json();
 }
 

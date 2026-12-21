@@ -217,7 +217,7 @@ export default function ArtikelDetail() {
             const stand = angebotsfelderAus(aktualisiert);
             setAngebotsfelder(stand);
             setAngebotsStand(stand);
-            toast.success("Die Angebotsfelder sind aktualisiert.");
+            toast.success("Angebotsfelder gespeichert.");
             await laden();
         } catch (err) {
             console.error(err);
@@ -328,7 +328,7 @@ export default function ArtikelDetail() {
                         disabled={laedt}
                         onClick={() => void laden()}>
                         <RefreshCw className={cn("w-4 h-4 mr-2", laedt && "motion-safe:animate-spin")} aria-hidden="true" />
-                        Aktualisieren
+                        Neu laden
                     </Button>
                 </div>
             }

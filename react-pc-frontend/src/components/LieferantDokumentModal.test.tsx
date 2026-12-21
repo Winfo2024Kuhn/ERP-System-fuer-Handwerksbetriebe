@@ -235,7 +235,7 @@ describe('LieferantDokumentModal', () => {
             renderModal();
             await user.click(await screen.findByRole('button', { name: 'Fertig' }));
 
-            expect(await screen.findByText('Sie lesen nur mit.')).toBeInTheDocument();
+            expect(await screen.findByText('Du liest nur mit.')).toBeInTheDocument();
         });
     });
 
@@ -281,7 +281,7 @@ describe('LieferantDokumentModal', () => {
             renderModal();
 
             expect(await screen.findByText(/Thomas Beispiel/)).toBeInTheDocument();
-            expect(screen.queryByText('Sie lesen nur mit.')).not.toBeInTheDocument();
+            expect(screen.queryByText('Du liest nur mit.')).not.toBeInTheDocument();
         });
     });
 
@@ -302,7 +302,7 @@ describe('LieferantDokumentModal', () => {
             expect(screen.getByPlaceholderText('RE-2024-001')).toBeDisabled();
             // Task 8a: waehrend des Abrufs (Ladeband) darf der ruhige
             // "Sie lesen nur mit."-Hinweis nicht ZUSAETZLICH auftauchen.
-            expect(screen.queryByText('Sie lesen nur mit.')).not.toBeInTheDocument();
+            expect(screen.queryByText('Du liest nur mit.')).not.toBeInTheDocument();
 
             // Aufraeumen, damit die haengende Promise den Test nicht ueberlebt.
             acquireAufloesen(lockResponse());
@@ -342,7 +342,7 @@ describe('LieferantDokumentModal', () => {
             renderModal();
 
             await screen.findByRole('alert');
-            expect(screen.queryByText('Sie lesen nur mit.')).not.toBeInTheDocument();
+            expect(screen.queryByText('Du liest nur mit.')).not.toBeInTheDocument();
         });
 
         it('traegt denselben Wortlaut wie das rote Fehlerband als title auf dem deaktivierten Bearbeiten-Knopf (Task 7d: bearbeitenGesperrtGrund)', async () => {
@@ -498,7 +498,7 @@ describe('LieferantDokumentModal', () => {
                 await vi.advanceTimersByTimeAsync(300_000 - 60_000);
             });
             expect(
-                screen.getByText('Wird in 60 Sekunden freigegeben — bewegen Sie die Maus, um weiterzuarbeiten.')
+                screen.getByText('Wird in 60 Sekunden freigegeben — beweg die Maus, um weiterzuarbeiten.')
             ).toBeInTheDocument();
 
             await act(async () => {

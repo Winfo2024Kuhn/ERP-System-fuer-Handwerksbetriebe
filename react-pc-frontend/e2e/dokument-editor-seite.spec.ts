@@ -118,7 +118,7 @@ test.describe('DocumentEditorPage - Sperr-Fundament', () => {
 
         const bearbeiten = page.getByRole('button', { name: 'Bearbeiten' });
         await expect(bearbeiten).toBeEnabled();
-        await expect(page.getByText('Sie lesen nur mit.')).toBeVisible();
+        await expect(page.getByText('Du liest nur mit.')).toBeVisible();
         // Kein Bearbeiten-Zugriff mehr auf die Rechnungsadresse -- Editor ist readOnly.
         await expect(page.getByTitle('Rechnungsadresse für dieses Dokument bearbeiten')).toHaveCount(0);
         // Gegenprobe zu "gebuchte Rechnung zeigt das Gebucht-Badge" unten
@@ -240,7 +240,7 @@ test.describe('DocumentEditorPage - Sperr-Fundament', () => {
         // Editor uebernimmt daher nach dem Speichern selbst per
         // onLockFreigeben -> window.close() -> TabSchliessenHinweis.
         await expect.poll(() => freigegeben).toBe(true);
-        await expect(page.getByRole('status')).toContainText('Sie können diesen Tab jetzt schließen');
+        await expect(page.getByRole('status')).toContainText('du kannst diesen Tab jetzt schließen');
 
         await designPruefung(page, testInfo, 'editor-seite-tab-schliessen');
     });

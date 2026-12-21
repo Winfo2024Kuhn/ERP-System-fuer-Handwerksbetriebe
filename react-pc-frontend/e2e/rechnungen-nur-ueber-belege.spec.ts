@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
 test('Rechnungsübersicht bietet kein Hochladen mehr an', async ({ page }, testInfo) => {
     await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/rechnungsuebersicht');
-    await expect(page.getByRole('button', { name: 'Aktualisieren' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Neu laden' })).toBeVisible();
     await expect(page.getByRole('button', { name: /hochladen/i })).toHaveCount(0);
     await designPruefung(page, testInfo, 'rechnungsuebersicht-ohne-upload');
 });
@@ -31,7 +31,7 @@ test('Rechnungsübersicht bietet kein Hochladen mehr an', async ({ page }, testI
 test('Offene Posten bieten kein manuelles Erfassen mehr an', async ({ page }, testInfo) => {
     await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/offeneposten');
-    await expect(page.getByRole('button', { name: 'Aktualisieren' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Neu laden' })).toBeVisible();
     await expect(page.getByRole('button', { name: /manuell erfassen/i })).toHaveCount(0);
     await designPruefung(page, testInfo, 'offene-posten-ohne-manuell');
 });

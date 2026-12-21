@@ -93,7 +93,7 @@ export default function PreviewModal({
                 <div>
                     <NormSchalter an={normAn} onAn={setNormAn} form={form} onForm={f => { setFormGewechselt(true); onForm(f); }} />
                     {formGewechselt && (
-                        <p role="status" className="mt-1 text-xs text-slate-500">Gilt für diese Vorlage – zum Übernehmen speichern.</p>
+                        <p role="status" className="mt-1 text-xs text-slate-500">Gilt für diese Vorlage, sobald du sie speicherst.</p>
                     )}
                 </div>
                 <Schalter an={umschlag} onChange={setUmschlag} beschriftung="Umschlag-Ansicht" />

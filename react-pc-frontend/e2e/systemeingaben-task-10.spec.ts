@@ -55,7 +55,7 @@ test('Finanzen: Kommawerte, Zahlpflicht, eigene Picker und Kassenmeldungen', asy
     await expect(amount).toHaveValue('0');
     await amount.click();
     await expect(amount).toHaveValue('');
-    const save = page.getByRole('button', { name: 'Prüfen & Übernehmen' });
+    const save = page.getByRole('button', { name: 'Prüfen & speichern' });
     await save.click();
     expect(writes).toHaveLength(0);
     await amount.fill('12,');

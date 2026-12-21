@@ -33,7 +33,7 @@ describe('OrdnerReiter – „Nicht gespeichert“ nur bei echten Änderungen', 
         await tippeInBeschreibung(' im Umkreis');
         await waitFor(() => expect(onUngespeichert).toHaveBeenLastCalledWith(true));
 
-        await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Verwerfen' }));
         await waitFor(() => expect(screen.getByText('Alles gespeichert')).toBeInTheDocument());
         expect(onUngespeichert).toHaveBeenLastCalledWith(false);
     });

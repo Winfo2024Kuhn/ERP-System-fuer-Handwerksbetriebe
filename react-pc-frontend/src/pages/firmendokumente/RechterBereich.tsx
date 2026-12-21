@@ -137,7 +137,7 @@ export function KeineOrdner({ onNeuerOrdner }: { onNeuerOrdner: () => void }) {
             <FolderPlus className="h-6 w-6 text-slate-400" aria-hidden="true" />
             <p className="font-medium text-slate-900">Noch keine Ordner.</p>
             <p className="max-w-sm text-sm text-slate-500">Zum Beispiel „Prüfungen“ oder „Arbeitsschutz“. Darin werden die Dokumente abgelegt.</p>
-            <Button onClick={onNeuerOrdner}><FolderPlus className="h-4 w-4" aria-hidden="true" />Ersten Ordner anlegen</Button>
+            <Button onClick={onNeuerOrdner}><FolderPlus className="h-4 w-4" aria-hidden="true" />Neuer Ordner</Button>
         </div>
     );
 }

@@ -28,7 +28,7 @@ export async function legeOrdnerAn(angaben: { name: string; parentId: number | n
     form.append('bezeichnung', angaben.name);
     if (angaben.parentId !== null) form.append('parentId', String(angaben.parentId));
     form.append('leistungenMitnehmen', String(angaben.leistungenMitnehmen));
-    const dto = await json<OrdnerDto>('/api/produktkategorien', { method: 'POST', body: form }, 'Der Ordner konnte nicht angelegt werden.');
+    const dto = await json<OrdnerDto>('/api/produktkategorien', { method: 'POST', body: form }, 'Der Ordner konnte nicht gespeichert werden.');
     return normalisiereOrdner(dto);
 }
 

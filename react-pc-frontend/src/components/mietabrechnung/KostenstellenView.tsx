@@ -66,7 +66,7 @@ export function KostenstellenView({ mietobjektId }: KostenstellenViewProps) {
             setCenterModalOpen(false); loadData();
         } catch { toast.error('Fehler'); }
     };
-    const deleteCenter = async (id: number) => { if (await confirmDialog({ title: 'Löschen', message: 'Möchten Sie diesen Eintrag wirklich löschen?', variant: 'danger', confirmLabel: 'Löschen' })) try { await MietabrechnungService.deleteKostenstelle(id); loadData(); } catch { toast.error('Fehler'); } };
+    const deleteCenter = async (id: number) => { if (await confirmDialog({ title: 'Löschen', message: 'Willst du diesen Eintrag wirklich löschen?', variant: 'danger', confirmLabel: 'Löschen' })) try { await MietabrechnungService.deleteKostenstelle(id); loadData(); } catch { toast.error('Fehler'); } };
 
     // --- Key Handlers ---
     const handleNewKey = () => {
@@ -83,7 +83,7 @@ export function KostenstellenView({ mietobjektId }: KostenstellenViewProps) {
             setKeyModalOpen(false); loadData();
         } catch { toast.error('Fehler'); }
     };
-    const deleteKey = async (id: number) => { if (await confirmDialog({ title: 'Löschen', message: 'Möchten Sie diesen Eintrag wirklich löschen?', variant: 'danger', confirmLabel: 'Löschen' })) try { await MietabrechnungService.deleteVerteilungsschluessel(id); loadData(); } catch { toast.error('Fehler'); } };
+    const deleteKey = async (id: number) => { if (await confirmDialog({ title: 'Löschen', message: 'Willst du diesen Eintrag wirklich löschen?', variant: 'danger', confirmLabel: 'Löschen' })) try { await MietabrechnungService.deleteVerteilungsschluessel(id); loadData(); } catch { toast.error('Fehler'); } };
 
     return (
         <div className="space-y-8">

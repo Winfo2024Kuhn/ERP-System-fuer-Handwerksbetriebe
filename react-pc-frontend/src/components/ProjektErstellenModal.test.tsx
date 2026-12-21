@@ -67,18 +67,18 @@ describe('ProjektErstellenModal – Anfrage übernehmen', () => {
         await userEvent.click(await screen.findByText('Geländer Musterstraße'));
         await screen.findByText('(10007)');
 
-        await userEvent.click(screen.getByRole('button', { name: 'Projekt anlegen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Projekt speichern' }));
 
         await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(99));
         expect(postBody().anfrageIds).toEqual([42]);
     });
 
-    it('übernimmt die Anfrage nicht mehr, wenn danach auf „Ohne Anfrage anlegen“ gewechselt wird', async () => {
+    it('übernimmt die Anfrage nicht mehr, wenn danach auf „Ohne Anfrage“ gewechselt wird', async () => {
         const { onSuccess } = zeige();
         await userEvent.click(await screen.findByText('Geländer Musterstraße'));
         await screen.findByText('(10007)');
 
-        await userEvent.click(screen.getByRole('button', { name: /Ohne Anfrage anlegen/ }));
+        await userEvent.click(screen.getByRole('button', { name: /Ohne Anfrage/ }));
 
         // Alles aus der Anfrage ist wieder leer: kein Hinweis, kein Kunde, kein Bauvorhaben.
         expect(screen.queryByText(/Basierend auf Anfrage/)).not.toBeInTheDocument();
@@ -88,7 +88,7 @@ describe('ProjektErstellenModal – Anfrage übernehmen', () => {
         await userEvent.type(screen.getByPlaceholderText('z.B. Neubau Einfamilienhaus'), 'Carport Musterweg');
         await userEvent.click(screen.getByRole('button', { name: /Kunde auswählen/ }));
         await userEvent.click(await screen.findByText('Erika Musterfrau'));
-        await userEvent.click(screen.getByRole('button', { name: 'Projekt anlegen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Projekt speichern' }));
 
         await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(99));
         const body = postBody();

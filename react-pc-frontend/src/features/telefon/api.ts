@@ -28,7 +28,7 @@ import type { ListenSeite } from '../../hooks/useNachladeListe';
 
 const BASIS = '/api/telefon';
 
-const RECHT_FEHLT = 'Dafür fehlt Ihnen das Recht „Anrufe & Anrufbeantworter“.';
+const RECHT_FEHLT = 'Dafür fehlt dir das Recht „Anrufe & Anrufbeantworter“.';
 
 async function meldungAus(res: Response, ersatz: string): Promise<string> {
     if (res.status === 403) return RECHT_FEHLT;
@@ -219,7 +219,7 @@ export function hebeZuordnungAuf<T extends TelefonAnruf | Sprachnachricht>(ziel:
 }
 
 export function holeJetztAb(): Promise<AbholErgebnis> {
-    return holeJson<AbholErgebnis>(`${BASIS}/abholen`, 'Die Anrufe konnten nicht von der FRITZ!Box abgeholt werden.', jsonInit('POST'));
+    return holeJson<AbholErgebnis>(`${BASIS}/abholen`, 'Die Anrufe konnten nicht von der FRITZ!Box abgerufen werden.', jsonInit('POST'));
 }
 
 // ── Zurückrufen ────────────────────────────────────────────────────────
@@ -300,7 +300,7 @@ export function testeVerbindung(daten: { host?: string; benutzer?: string; passw
 export function holeAeltereNach(tage: number): Promise<AbholErgebnis> {
     return holeJson<AbholErgebnis>(
         `${BASIS}/admin/nachholen?tage=${encodeURIComponent(String(tage))}`,
-        'Ältere Anrufe konnten nicht nachgeholt werden.', jsonInit('POST'));
+        'Ältere Anrufe konnten nicht abgerufen werden.', jsonInit('POST'));
 }
 
 // ── FRITZ!Box-Telefonbuch (nur Administratoren) ─────────────────────────

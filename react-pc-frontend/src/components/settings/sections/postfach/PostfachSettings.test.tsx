@@ -164,7 +164,7 @@ describe('PostfachSettings – Anlegen', () => {
             spamOrdner: '',
         });
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-        expect(await screen.findByText('Postfach angelegt.')).toBeInTheDocument();
+        expect(await screen.findByText('Postfach gespeichert.')).toBeInTheDocument();
     });
 
     it('macht das allererste Postfach automatisch zum Hauptpostfach mit Standard-Ports', async () => {
@@ -500,7 +500,7 @@ describe('PostfachSettings – Sichtbarkeit', () => {
         expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
         expect(within(dialog).queryByText('Wer darf es sehen?')).not.toBeInTheDocument();
         expect(within(dialog).getByTestId('postfach-sichtbarkeit-hinweis'))
-            .toHaveTextContent('Wer dieses Postfach sehen darf, legen Sie unter Einstellungen → Abteilungen & Rechte fest.');
+            .toHaveTextContent('Wer dieses Postfach sehen darf, legst du unter Einstellungen → Abteilungen & Rechte fest.');
         expect(within(dialog).getByRole('link', { name: 'Einstellungen → Abteilungen & Rechte' })).toHaveAttribute('href', '#berechtigungen');
         // Keine Häkchen-Listen mehr nötig.
         expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/abteilungen/berechtigungen')).toBe(false);
@@ -540,7 +540,7 @@ describe('PostfachDialog – Link zu den Berechtigungen', () => {
         await user.click(within(dialog).getByRole('link', { name: 'Einstellungen → Abteilungen & Rechte' }));
 
         expect(await screen.findByText('Änderungen verwerfen?')).toBeInTheDocument();
-        expect(screen.getByText('Sie haben noch nicht gespeichert. Trotzdem zu „Abteilungen & Rechte“ wechseln?')).toBeInTheDocument();
+        expect(screen.getByText('Du hast noch nicht gespeichert. Trotzdem zu „Abteilungen & Rechte“ wechseln?')).toBeInTheDocument();
         await user.click(screen.getByRole('button', { name: 'Weiter bearbeiten' }));
 
         await waitFor(() => expect(screen.queryByText('Änderungen verwerfen?')).not.toBeInTheDocument());

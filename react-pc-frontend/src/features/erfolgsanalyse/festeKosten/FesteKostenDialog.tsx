@@ -19,7 +19,7 @@ interface Props {
     onGeaendert: () => void;
 }
 
-const TITEL = 'Was zahlen Sie regelmäßig ohne Rechnung?';
+const TITEL = 'Was zahlst du regelmäßig ohne Rechnung?';
 
 /** Dialog für feste Kosten ohne Rechnung (Miete, Versicherungen, Kfz-Steuer …). */
 export function FesteKostenDialog({ offen, onOffenChange, onGeaendert }: Props) {
@@ -54,7 +54,7 @@ export function FesteKostenDialog({ offen, onOffenChange, onGeaendert }: Props) 
                 <DialogHeader>
                     <DialogTitle id={titelId}>{TITEL}</DialogTitle>
                     <p className="text-sm text-slate-600">
-                        Tragen Sie hier ein, was regelmäßig vom Konto abgeht, ohne dass eine Rechnung ins Programm kommt.
+                        Trag hier ein, was regelmäßig vom Konto abgeht, ohne dass eine Rechnung ins Programm kommt.
                         Strom, Tanken oder Telefon nicht eintragen, wenn die Rechnung schon im Programm ist.
                     </p>
                 </DialogHeader>
@@ -71,7 +71,7 @@ export function FesteKostenDialog({ offen, onOffenChange, onGeaendert }: Props) 
 
                     <SteuerberaterVorschlaege antwort={vorschlaege.daten} onUebernehmen={zeilen.uebernimm} uebernimmtGerade={zeilen.uebernimmtGerade} />
 
-                    <section aria-label="Ihre festen Kosten" aria-busy={liste.laedt || undefined}>
+                    <section aria-label="Deine festen Kosten" aria-busy={liste.laedt || undefined}>
                         {zeilen.zeilen.length > 0 && (
                             <div className={`${ZEILEN_RASTER} hidden border-b border-slate-200 pb-1 text-xs font-semibold uppercase text-slate-600 lg:grid`} aria-hidden>
                                 <span>Wofür</span><span className="text-right">Betrag</span><span>Wie oft</span><span>Ab</span><span>Bis</span><span />
@@ -84,7 +84,7 @@ export function FesteKostenDialog({ offen, onOffenChange, onGeaendert }: Props) 
                         {liste.fehler && !liste.eintraege.length && <FehlerZustand text={liste.fehler} onErneut={liste.neuLaden} />}
                         {leer && (
                             <p className="rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-600">
-                                Noch keine festen Kosten eingetragen. Wählen Sie oben aus, was Sie regelmäßig zahlen.
+                                Noch keine festen Kosten eingetragen. Wähl oben aus, was du regelmäßig zahlst.
                             </p>
                         )}
                         {liste.gesamt > liste.eintraege.length && (
@@ -99,7 +99,7 @@ export function FesteKostenDialog({ offen, onOffenChange, onGeaendert }: Props) 
                             ? <>Zusammen: ca. <strong className="tabular-nums text-slate-900">{formatEur(summe.daten)}</strong> im Monat</>
                             : 'Zusammen: –'}
                     </p>
-                    <Button type="button" variant="outline" onClick={() => void schliessen()}>Fertig</Button>
+                    <Button type="button" variant="outline" onClick={() => void schliessen()}>Schließen</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

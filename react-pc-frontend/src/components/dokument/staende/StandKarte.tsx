@@ -72,7 +72,7 @@ export function StandKarte({ dokumentId, stand, sperrgrund, laeuft, onPdf, onWie
                     <div className="flex flex-wrap items-center gap-2">
                         <h3 id={titelId} className="text-base font-semibold text-slate-900">Stand {stand.nummer}</h3>
                         {stand.aktuell && <Kennzeichen icon={CheckCircle2} text="aktueller Inhalt" ton="aktuell" />}
-                        {stand.art === 'VOR_WIEDERHERSTELLEN' && <Kennzeichen icon={Archive} text="Gesichert vor dem Wiederherstellen" />}
+                        {stand.art === 'VOR_WIEDERHERSTELLEN' && <Kennzeichen icon={Archive} text="Gespeichert vor dem Wiederherstellen" />}
                         {stand.wiederhergestelltAusNummer != null && (
                             <Kennzeichen icon={RotateCcw} text={`Stand ${stand.wiederhergestelltAusNummer} wiederhergestellt`} />
                         )}

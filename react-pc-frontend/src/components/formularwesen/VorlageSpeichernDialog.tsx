@@ -20,7 +20,7 @@ export default function VorlageSpeichernDialog({ onSpeichern, onAbbrechen }: Vor
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle id="vorlage-speichern-titel">Vorlage speichern</DialogTitle>
-                    <DialogDescription>Unter diesem Namen finden Sie die Vorlage später wieder.</DialogDescription>
+                    <DialogDescription>Unter diesem Namen findest du die Vorlage später wieder.</DialogDescription>
                 </DialogHeader>
                 <form
                     id="vorlage-speichern-formular"

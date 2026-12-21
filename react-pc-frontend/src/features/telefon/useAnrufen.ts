@@ -24,7 +24,7 @@ import { liesWaehlTelefon, useWaehlTelefon } from './useWaehlTelefon';
  *   Anruf-Fenster zu schließen).
  */
 
-export const ANRUF_GESTARTET_TEXT = 'Ihr Telefon klingelt – abnehmen, dann wird verbunden.';
+export const ANRUF_GESTARTET_TEXT = 'Dein Telefon klingelt – abnehmen, dann wird verbunden.';
 
 async function telefonUnbekannt(telefon: string): Promise<boolean> {
     try {

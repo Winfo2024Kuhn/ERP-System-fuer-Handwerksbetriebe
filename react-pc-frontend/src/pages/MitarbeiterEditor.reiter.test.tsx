@@ -92,7 +92,7 @@ describe('MitarbeiterEditor – Übersicht und Seitenspalte', () => {
     it('legt einen neuen Mitarbeiter an und springt in seine Detailansicht', async () => {
         zeichne();
         await screen.findByText('Mustermann', { exact: true });
-        await userEvent.click(screen.getByRole('button', { name: /Neu/ }));
+        await userEvent.click(screen.getByRole('button', { name: 'Neuer Mitarbeiter' }));
         const dialog = await screen.findByRole('dialog');
         expect(within(dialog).getByText('Neuer Mitarbeiter')).toBeVisible();
         await userEvent.type(within(dialog).getByLabelText('Vorname'), 'Erika');
@@ -102,7 +102,7 @@ describe('MitarbeiterEditor – Übersicht und Seitenspalte', () => {
         await waitFor(() => expect(anfragen.some(a => a.url === '/api/mitarbeiter' && a.init?.method === 'POST')).toBe(true));
         const body = JSON.parse(String(anfragen.find(a => a.init?.method === 'POST')!.init!.body));
         expect(body).toMatchObject({ vorname: 'Erika', nachname: 'Musterfrau', jahresUrlaub: 28 });
-        expect(await screen.findByText('Mitarbeiter angelegt. Arbeitszeit können Sie jetzt bewusst einrichten.')).toBeVisible();
+        expect(await screen.findByText('Mitarbeiter gespeichert. Die Arbeitszeit kannst du jetzt bewusst einrichten.')).toBeVisible();
         expect(screen.getByRole('heading', { level: 1, name: 'Musterfrau, Erika' })).toBeVisible();
     });
 });
@@ -140,10 +140,10 @@ describe('MitarbeiterEditor – Reiter Dokumente und Notizen', () => {
         expect(await screen.findByText('Schlüssel für Halle 2 bekommen')).toBeVisible();
         await userEvent.click(screen.getByRole('button', { name: /Neue Notiz/ }));
         const dialog = await screen.findByRole('dialog');
-        expect(within(dialog).getByText('Neue Notiz erstellen')).toBeVisible();
+        expect(within(dialog).getByRole('heading', { name: 'Neue Notiz' })).toBeVisible();
         await userEvent.type(within(dialog).getByPlaceholderText('Notiz eingeben...'), '  Neue Arbeitsschuhe  ');
         await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
-        await waitFor(() => expect(screen.queryByText('Neue Notiz erstellen')).toBeNull());
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         const post = anfragen.find(a => a.url === '/api/mitarbeiter/4/notizen' && a.init?.method === 'POST')!;
         expect(post.init!.body).toBe('Neue Arbeitsschuhe');
 
@@ -193,7 +193,7 @@ describe('MitarbeiterEditor – Reiter Lohnabrechnungen', () => {
         await oeffneMax();
         await userEvent.click(await screen.findByRole('button', { name: /Lohnabrechnungen/ }));
         expect(await screen.findByText('Keine Lohnabrechnungen vorhanden')).toBeVisible();
-        expect(screen.getByText('Lohnabrechnungen kommen automatisch aus den E-Mails des Steuerberaters. Fehlt eine, können Sie sie hier nachtragen.')).toBeVisible();
+        expect(screen.getByText('Lohnabrechnungen kommen automatisch aus den E-Mails des Steuerberaters. Fehlt eine, kannst du sie hier nachtragen.')).toBeVisible();
     });
 
     it('meldet einen Ladefehler als Toast', async () => {

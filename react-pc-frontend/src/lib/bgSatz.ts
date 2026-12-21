@@ -21,11 +21,11 @@ const KEIN_SATZ = 'noch kein Satz: bitte Gewerk wählen oder Bescheid eintragen'
 export function bgSatzQuelleText(satz: BgSatzInfo): string {
     switch (satz.quelle) {
         case 'BESCHEID':
-            return satz.bescheidJahr != null ? `aus Ihrem Bescheid für ${satz.bescheidJahr}` : 'aus Ihrem Bescheid';
+            return satz.bescheidJahr != null ? `aus deinem Bescheid für ${satz.bescheidJahr}` : 'aus deinem Bescheid';
         case 'GEWERK':
-            return `${satz.gewerkName ? `Standard für ${satz.gewerkName}` : 'Standard Ihres Gewerks'}, noch kein Bescheid eingetragen`;
+            return `${satz.gewerkName ? `Standard für ${satz.gewerkName}` : 'Standard deines Gewerks'}, noch kein Bescheid eingetragen`;
         case 'EIGENER_SATZ':
-            return 'von Ihnen eingetragen';
+            return 'von dir eingetragen';
         default:
             return KEIN_SATZ;
     }

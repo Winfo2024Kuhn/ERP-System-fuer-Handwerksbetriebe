@@ -180,9 +180,9 @@ export function IdsSettingsSection({ onSaved }: { onSaved?: () => void }) {
 
     const entfernen = async (zugang: IdsZugang) => {
         const ok = await confirm({
-            title: 'Shop-Zugang entfernen?',
+            title: 'Shop-Zugang löschen?',
             message: `Der Zugang zum Shop von ${zugang.lieferantName} wird gelöscht, samt gespeichertem Passwort. Der Lieferant selbst und seine Artikel bleiben erhalten.`,
-            confirmLabel: 'Entfernen',
+            confirmLabel: 'Löschen',
             cancelLabel: 'Behalten',
             variant: 'danger',
         });
@@ -190,12 +190,12 @@ export function IdsSettingsSection({ onSaved }: { onSaved?: () => void }) {
         setEntferntId(zugang.lieferantId);
         try {
             await entferneIdsZugang(zugang.lieferantId);
-            toast.success(`Shop-Zugang für ${zugang.lieferantName} entfernt.`);
+            toast.success(`Shop-Zugang für ${zugang.lieferantName} gelöscht.`);
             if (formular?.lieferantId === zugang.lieferantId) setFormular(null);
             await lade();
             onSaved?.();
         } catch (e) {
-            toast.error(e instanceof Error ? e.message : 'Der Shop-Zugang konnte nicht entfernt werden.');
+            toast.error(e instanceof Error ? e.message : 'Der Shop-Zugang konnte nicht gelöscht werden.');
         } finally {
             setEntferntId(null);
         }
@@ -238,7 +238,7 @@ export function IdsSettingsSection({ onSaved }: { onSaved?: () => void }) {
                         </InfoAbschnitt>
                     </InfoButton>
                 )}
-                description={<p>Material direkt aus dem Online-Shop des Lieferanten in Angebote und Rechnungen holen – mit deinen Einkaufspreisen.</p>}
+                description={<p>Material direkt im Online-Shop des Lieferanten abrufen und in Angebote und Rechnungen übernehmen – mit deinen Einkaufspreisen.</p>}
             >
                 <Schalter
                     an={stand.aktiv}
@@ -283,14 +283,14 @@ export function IdsSettingsSection({ onSaved }: { onSaved?: () => void }) {
                                     </p>
                                 </div>
                                 <div className="flex gap-2">
-                                    <Button variant="outline" size="sm" onClick={() => setFormular(formularAus(z))} aria-label={`Zugang für ${z.lieferantName} ändern`}>
+                                    <Button variant="outline" size="sm" onClick={() => setFormular(formularAus(z))} aria-label={`Zugang für ${z.lieferantName} bearbeiten`}>
                                         <Pencil aria-hidden="true" className="h-4 w-4" />
-                                        Ändern
+                                        Bearbeiten
                                     </Button>
                                     <Button variant="outline" size="sm" onClick={() => void entfernen(z)} disabled={entferntId === z.lieferantId}
-                                        aria-label={`Zugang für ${z.lieferantName} entfernen`} className="border-slate-200 text-slate-600 hover:bg-red-50 hover:text-red-700">
+                                        aria-label={`Zugang für ${z.lieferantName} löschen`} className="border-slate-200 text-slate-600 hover:bg-red-50 hover:text-red-700">
                                         <Trash2 aria-hidden="true" className="h-4 w-4" />
-                                        Entfernen
+                                        Löschen
                                     </Button>
                                 </div>
                             </li>
@@ -308,7 +308,7 @@ export function IdsSettingsSection({ onSaved }: { onSaved?: () => void }) {
             {formular && (
                 <Card className="border-rose-200 p-6" aria-labelledby="ids-formular-titel" role="group">
                     <h3 id="ids-formular-titel" className="mb-4 text-lg font-semibold text-slate-900">
-                        {formular.bestehend ? `Shop-Zugang für ${formular.lieferantName} ändern` : 'Neuer Shop-Zugang'}
+                        {formular.bestehend ? `Shop-Zugang für ${formular.lieferantName} bearbeiten` : 'Neuer Shop-Zugang'}
                     </h3>
                     <div className="space-y-4">
                         <div>

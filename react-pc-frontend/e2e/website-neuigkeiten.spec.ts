@@ -271,7 +271,7 @@ test.describe('Fehler- und Leerzustaende', () => {
         await oeffneNeuigkeiten(page);
 
         await expect(page.getByText('Noch kein Beitrag angelegt.')).toBeVisible();
-        await expect(page.getByText('Links einen Beitrag wählen oder einen neuen anlegen.')).toBeVisible();
+        await expect(page.getByText('Links einen Beitrag wählen oder „Neuer Beitrag“ klicken.')).toBeVisible();
     });
 });
 

@@ -90,7 +90,7 @@ export function KiStilMenue({ isLoading, hatVerlauf, onWaehlen }: KiStilMenuePro
             <InfoButton titel="Text mit KI überarbeiten">
                 <InfoAbschnitt titel="Was passiert im Hintergrund?">
                     <p>
-                        Ihr Text geht samt Formatierung an die KI und wird neu formuliert. Antworten Sie auf eine Mail,
+                        Dein Text geht samt Formatierung an die KI und wird neu formuliert. Antwortest du auf eine Mail,
                         geht die zitierte Mail mit, damit die KI den Zusammenhang versteht. Bei „Ton des Verlaufs
                         übernehmen“ richtet sie danach auch Anrede und Ton aus. Tabellen, Signatur und zitierte Mail
                         schreibt die KI nicht um, sie bleiben genau so stehen.
@@ -98,10 +98,10 @@ export function KiStilMenue({ isLoading, hatVerlauf, onWaehlen }: KiStilMenuePro
                 </InfoAbschnitt>
                 <InfoAbschnitt titel="Was bewirkt das?">
                     <p>
-                        Der Vorschlag ersetzt Ihren Text im Nachrichtenfeld. Fett, Listen, Farben und Links bleiben
+                        Der Vorschlag ersetzt deinen Text im Nachrichtenfeld. Fett, Listen, Farben und Links bleiben
                         erhalten. Die KI schreibt ohne Gedankenstriche und ohne typische KI-Floskeln. Zahlen, Termine
                         und Namen übernimmt sie unverändert. Grußformel und Name lässt sie weg, die kommen aus der
-                        Signatur. Gesendet wird erst, wenn Sie auf Senden klicken.
+                        Signatur. Gesendet wird erst, wenn du auf Senden klickst.
                     </p>
                 </InfoAbschnitt>
             </InfoButton>

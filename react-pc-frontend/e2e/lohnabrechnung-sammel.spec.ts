@@ -167,7 +167,7 @@ test('Lohnabrechnung direkt in der Liste korrigieren, Filter und Seite bleiben',
     await designPruefung(page, info, 'steuerberater-lohn-bearbeiten', { primaerAktion: speichern });
 
     await speichern.click();
-    await expect(page.getByText(`Lohnabrechnung für Max Mustermann, März ${JAHR} geändert.`)).toBeVisible();
+    await expect(page.getByText(`Lohnabrechnung für Max Mustermann, März ${JAHR} gespeichert.`)).toBeVisible();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText('1 frühere Fassung')).toBeVisible();
     await expect(page.getByText(/Brutto: 3\.100,00 €/)).toBeVisible();

@@ -118,7 +118,7 @@ test('stornierte Rechnung als neue Rechnung übernehmen: Entwurf öffnet sich, L
 
     await page.goto(`/projekte?projektId=${PROJEKT_ID}&tab=geschaeftsdokumente`);
     await karte(page, STORNIERT.dokumentNummer).click();
-    const uebernehmen = page.getByRole('button', { name: 'Als neue Rechnung übernehmen' });
+    const uebernehmen = page.getByRole('button', { name: 'Neue Rechnung daraus erstellen' });
     await expect(uebernehmen).toBeVisible();
     // Eine stornierte Rechnung lässt sich nicht noch einmal stornieren.
     await expect(page.getByRole('button', { name: 'Stornieren' })).toHaveCount(0);
@@ -131,7 +131,7 @@ test('stornierte Rechnung als neue Rechnung übernehmen: Entwurf öffnet sich, L
     await editor.close();
     expect(posts).toHaveLength(1);
 
-    await expect(page.getByText('Neue Rechnung RE-2026-020 als Entwurf angelegt.')).toBeVisible();
+    await expect(page.getByText('Neue Rechnung RE-2026-020 als Entwurf erstellt.')).toBeVisible();
     // Liste neu geladen: Bezug in beide Richtungen, Nummern öffnen das Dokument.
     await expect(page.getByRole('button', { name: 'RE-2026-020 im Editor öffnen' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'RE-2026-014 im Editor öffnen' })).toBeVisible();
@@ -153,7 +153,7 @@ test('stornierte Rechnung als neue Rechnung übernehmen: Entwurf öffnet sich, L
     // Mit vorhandenem Ersatz bietet das Menü nur noch das Öffnen an.
     // (Die Nummer RE-2026-014 steht jetzt auch am Entwurf, daher über „Ersetzt durch“ finden.)
     await page.getByTitle('Klick für Aktionen, Doppelklick zum Öffnen').filter({ hasText: 'Ersetzt durch' }).click();
-    await expect(page.getByRole('button', { name: 'Als neue Rechnung übernehmen' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Neue Rechnung daraus erstellen' })).toHaveCount(0);
     const ersatzPopup = page.waitForEvent('popup');
     await page.getByRole('button', { name: 'Ersatz öffnen (RE-2026-020)' }).click();
     const ersatz = await ersatzPopup;
@@ -167,7 +167,7 @@ test('auch an der Stornorechnung: neue Rechnung aus dem Storno anlegen, danach �
 
     await page.goto(`/projekte?projektId=${PROJEKT_ID}&tab=geschaeftsdokumente`);
     await karte(page, STORNORECHNUNG.dokumentNummer).click();
-    const uebernehmen = page.getByRole('button', { name: 'Als neue Rechnung übernehmen' });
+    const uebernehmen = page.getByRole('button', { name: 'Neue Rechnung daraus erstellen' });
     await expect(uebernehmen).toBeVisible();
     await designPruefung(page, testInfo, 'storno-vorlage-menue-stornorechnung', { primaerAktion: uebernehmen });
 
@@ -188,7 +188,7 @@ test('auch an der Stornorechnung: neue Rechnung aus dem Storno anlegen, danach �
     await designPruefung(page, testInfo, 'storno-vorlage-liste-stornorechnung');
 });
 
-test('nach dem Stornieren: „Als neue Rechnung übernehmen“ in der Meldung legt den Entwurf an und öffnet ihn', async ({ page }, testInfo) => {
+test('nach dem Stornieren: „Neue Rechnung daraus erstellen“ in der Meldung legt den Entwurf an und öffnet ihn', async ({ page }, testInfo) => {
     const posts = await stubProjektApi(page, false, true);
 
     await page.goto(`/projekte?projektId=${PROJEKT_ID}&tab=geschaeftsdokumente`);
@@ -205,12 +205,12 @@ test('nach dem Stornieren: „Als neue Rechnung übernehmen“ in der Meldung le
     expect((await text.boundingBox())?.width ?? 0).toBeGreaterThan(200);
     await designPruefung(page, testInfo, 'storno-vorlage-toast-aktion');
     const popupPromise = page.waitForEvent('popup');
-    await meldung.getByRole('button', { name: 'Als neue Rechnung übernehmen' }).click();
+    await meldung.getByRole('button', { name: 'Neue Rechnung daraus erstellen' }).click();
     const editor = await popupPromise;
     await expect.poll(() => editor.url()).toContain(`/dokument-editor?projektId=${PROJEKT_ID}&dokumentId=${ENTWURF.id}`);
     await editor.close();
 
-    await expect(page.getByText('Neue Rechnung RE-2026-020 als Entwurf angelegt.')).toBeVisible();
+    await expect(page.getByText('Neue Rechnung RE-2026-020 als Entwurf erstellt.')).toBeVisible();
     expect(posts).toEqual([
         `/api/ausgangs-dokumente/${STORNIERT.id}/storno`,
         `/api/ausgangs-dokumente/${STORNIERT.id}/neu-aus-storno`,

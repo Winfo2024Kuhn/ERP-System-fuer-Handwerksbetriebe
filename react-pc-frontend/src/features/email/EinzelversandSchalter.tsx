@@ -71,7 +71,7 @@ export function EinzelversandSchalter({ id, aktiv, onChange, anzahlEmpfaenger, d
                         <li>Niemand sieht die Adressen der anderen – wichtig für den Datenschutz.</li>
                         <li>Antworten kommen nur von dem Einzelnen zurück, nicht an alle.</li>
                         <li>Ab zwei Empfängern ist die Rundmail von selbst an. Kopie (CC) geht dabei nicht.</li>
-                        <li>Höchstens {EINZELVERSAND_MAX_EMPFAENGER} Empfänger. Klappt eine Adresse nicht, bekommen die anderen ihre Mail trotzdem; danach sehen Sie, wer fehlt.</li>
+                        <li>Höchstens {EINZELVERSAND_MAX_EMPFAENGER} Empfänger. Klappt eine Adresse nicht, bekommen die anderen ihre Mail trotzdem; danach siehst du, wer fehlt.</li>
                         <li>Ausgeschaltet geht eine gemeinsame E-Mail raus, in der alle Empfänger einander sehen.</li>
                     </ul>
                 </InfoButton>

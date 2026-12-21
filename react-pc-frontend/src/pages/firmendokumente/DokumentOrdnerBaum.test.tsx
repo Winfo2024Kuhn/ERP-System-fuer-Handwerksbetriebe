@@ -146,7 +146,7 @@ describe('DokumentOrdnerBaum', () => {
         render(<Rahmen onAktion={onAktion} onNeuerOrdner={onNeuerOrdner} />);
         await user.click(screen.getByRole('button', { name: 'Neuer Ordner' }));
         expect(onNeuerOrdner).toHaveBeenCalled();
-        for (const [punkt, aktion] of [['Unterordner anlegen', 'unterordner'], ['Umbenennen', 'umbenennen'], ['Verschieben …', 'verschieben'], ['Löschen', 'loeschen']] as const) {
+        for (const [punkt, aktion] of [['Neuer Unterordner', 'unterordner'], ['Umbenennen', 'umbenennen'], ['Verschieben …', 'verschieben'], ['Löschen', 'loeschen']] as const) {
             await user.click(screen.getByRole('button', { name: 'Weitere Aktionen für „Arbeitsschutz“' }));
             await user.click(await screen.findByRole('menuitem', { name: punkt }));
             expect(onAktion).toHaveBeenLastCalledWith(aktion, expect.objectContaining({ id: 4 }));

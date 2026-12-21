@@ -520,7 +520,7 @@ export default function DashboardPage({ mitarbeiter, syncStatus, abgleichNummer 
                     + 'Er wird automatisch ans Büro übertragen, sobald die Verbindung steht.'
                 )
             } else if (ergebnis.art === 'abgelehnt') {
-                toast.error(`Feierabend nicht übernommen: ${ergebnis.meldung}`)
+                toast.error(`Feierabend nicht gespeichert: ${ergebnis.meldung}`)
                 loadFailedEntries()
             }
 
@@ -588,7 +588,7 @@ export default function DashboardPage({ mitarbeiter, syncStatus, abgleichNummer 
                 localStorage.setItem('zeiterfassung_start_synced_at', Date.now().toString())
             }
             if (ergebnis.art === 'abgelehnt') {
-                toast.error(`Pause nicht übernommen: ${ergebnis.meldung}`)
+                toast.error(`Pause nicht gespeichert: ${ergebnis.meldung}`)
                 loadFailedEntries()
             }
             localStorage.setItem('zeiterfassung_active_session', JSON.stringify(pauseSession))
@@ -614,7 +614,7 @@ export default function DashboardPage({ mitarbeiter, syncStatus, abgleichNummer 
                 ablehnungInReparaturListe: true,
             })
             if (ergebnis.art === 'abgelehnt') {
-                toast.error(`Pausenende nicht übernommen: ${ergebnis.meldung}`)
+                toast.error(`Pausenende nicht gespeichert: ${ergebnis.meldung}`)
                 loadFailedEntries()
             }
 
@@ -1184,9 +1184,9 @@ export default function DashboardPage({ mitarbeiter, syncStatus, abgleichNummer 
                                         </div>
                                         <button
                                             onClick={() => setViewMode('projects')}
-                                            className="text-sm text-rose-700 font-medium hover:underline"
+                                            className="text-sm text-rose-700 font-medium hover:underline" aria-label="Projekt wechseln"
                                         >
-                                            Ändern
+                                            Wechseln
                                         </button>
                                     </div>
 

@@ -13,7 +13,7 @@ describe('AbsenderPostfachAuswahl – Auswahl', () => {
         const onChange = vi.fn();
         render(<AbsenderPostfachAuswahl id="von" modus="auswahl" postfaecher={[max, info, rechnungen]} value={7} onChange={onChange} />);
         const feld = screen.getByRole('combobox', { name: 'Senden von' });
-        expect(feld).toHaveTextContent('Max Mustermann <max@musterbetrieb.example> – Ihr Postfach');
+        expect(feld).toHaveTextContent('Max Mustermann <max@musterbetrieb.example> – Dein Postfach');
         await userEvent.click(feld);
         expect(screen.getByRole('option', { name: /Musterbetrieb <info@musterbetrieb.example> – Hauptpostfach/ })).toBeInTheDocument();
         await userEvent.click(screen.getByRole('option', { name: 'rechnungen@musterbetrieb.example' }));
@@ -43,7 +43,7 @@ describe('AbsenderPostfachAuswahl – kein Postfach zur Auswahl', () => {
         expect(zeile).toHaveTextContent('Standard-Absender des Betriebs');
         expect(zeile).toHaveAttribute('aria-describedby', 'von-hinweis');
         const hinweis = screen.getByText(/Kein Postfach zur Auswahl/);
-        expect(hinweis).toHaveTextContent('Welche Postfächer Sie nutzen dürfen, legt Ihr Admin fest.');
+        expect(hinweis).toHaveTextContent('Welche Postfächer du nutzen darfst, legt dein Admin fest.');
         expect(hinweis).not.toHaveClass('col-span-2');
     });
 

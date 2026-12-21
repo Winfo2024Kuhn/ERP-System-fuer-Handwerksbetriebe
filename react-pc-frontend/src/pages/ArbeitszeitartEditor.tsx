@@ -134,7 +134,7 @@ export default function ArbeitszeitartEditor() {
         await loadItems();
         const saved = await res.json();
         selectItem(saved);
-        toast.success(isCreating ? 'Arbeitszeitart erstellt' : 'Änderungen gespeichert');
+        toast.success(isCreating ? 'Arbeitszeitart gespeichert.' : 'Änderungen gespeichert.');
       } else {
         toast.error('Fehler beim Speichern');
       }
@@ -180,7 +180,7 @@ export default function ArbeitszeitartEditor() {
       actions={
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={loadItems} disabled={loading}>
-            <RefreshCw className={cn("w-4 h-4", loading && "animate-spin")} /> Aktualisieren
+            <RefreshCw className={cn("w-4 h-4", loading && "animate-spin")} /> Neu laden
           </Button>
           <Button
             className="bg-rose-600 text-white border border-rose-600 hover:bg-rose-700"
@@ -354,7 +354,7 @@ export default function ArbeitszeitartEditor() {
           ) : (
             <div className="flex flex-col items-center justify-center py-16 text-slate-400">
               <Clock className="w-10 h-10 mb-3 text-rose-200" />
-              <p>Wählen Sie eine Arbeitszeitart aus oder erstellen Sie eine neue</p>
+              <p>Wähle eine Arbeitszeitart aus oder leg eine neue an</p>
             </div>
           )}
         </Card>

@@ -14,7 +14,7 @@ interface BezahltHakenProps {
 const HINTERGRUND =
     'Ist der Haken gesetzt, steht die Rechnung nicht in den Offenen Posten. Bei Lieferanten mit „Vorauskasse“ und bei Rechnungen, auf denen Lastschrift, Kreditkarte, PayPal o. Ä. steht, setzt das Programm den Haken beim Eingang automatisch.';
 const WIRKUNG =
-    'Nehmen Sie den Haken raus und speichern, erscheint die Rechnung wieder in den Offenen Posten. Auch ein erneutes Auslesen setzt ihn nicht wieder. Wenn Sie „Vorauskasse“ beim Lieferanten abschalten, ändert das nur neue Rechnungen, bereits eingegangene bleiben, wie sie sind.';
+    'Nimmst du den Haken raus und speicherst, erscheint die Rechnung wieder in den Offenen Posten. Auch ein erneutes Auslesen setzt ihn nicht wieder. Schaltest du „Vorauskasse“ beim Lieferanten ab, ändert das nur neue Rechnungen, bereits eingegangene bleiben, wie sie sind.';
 
 /** Haken „Bereits bezahlt“ einer Lieferantenrechnung samt Erklärung und Hinweis auf automatische Erkennung. */
 export function BezahltHaken({ bezahlt, onChange, disabled, automatischErkannt, zahlungsart }: BezahltHakenProps) {

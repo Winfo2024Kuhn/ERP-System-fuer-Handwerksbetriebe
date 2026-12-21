@@ -35,7 +35,7 @@ export function LohnabrechnungNachtragenDialog({ mitarbeiter, vorgabe, zeitraumF
         <PdfDialogRahmen
             speichernText="Lohnabrechnung speichern"
             titel="Lohnabrechnung nachtragen"
-            beschreibung="Bruttolohn von der Lohnabrechnung eintragen. Legen Sie die PDF rechts ab, schlägt die KI Seiten und Bruttolohn vor."
+            beschreibung="Bruttolohn von der Lohnabrechnung eintragen. Legst du die PDF rechts ab, schlägt die KI Seiten und Bruttolohn vor."
             sendet={n.sendet}
             sperrgrund={n.sperrgrund}
             onSpeichern={n.speichern}

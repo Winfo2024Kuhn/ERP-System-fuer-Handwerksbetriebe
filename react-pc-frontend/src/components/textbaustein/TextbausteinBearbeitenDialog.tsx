@@ -88,7 +88,7 @@ export function TextbausteinBearbeitenDialog({
         if (hatAenderungen(entwurf, { name, dokumenttypen, chipHtml }, vergleichsHtml)) {
             const verwerfen = await confirm({
                 title: 'Änderungen verwerfen?',
-                message: 'Ihre Änderungen an diesem Textbaustein sind noch nicht gespeichert.',
+                message: 'Deine Änderungen an diesem Textbaustein sind noch nicht gespeichert.',
                 confirmLabel: 'Verwerfen',
                 cancelLabel: 'Weiter bearbeiten',
                 variant: 'warning',
@@ -100,8 +100,8 @@ export function TextbausteinBearbeitenDialog({
 
     const speichern = async () => {
         if (!name.trim()) {
-            setNameFehler('Bitte geben Sie einen Namen ein.');
-            toast.warning('Bitte geben Sie dem Textbaustein einen Namen.');
+            setNameFehler('Bitte gib einen Namen ein.');
+            toast.warning('Bitte gib dem Textbaustein einen Namen.');
             return;
         }
         // Rückfrage des Aufrufers (z. B. „Trotzdem überschreiben?“); Abbrechen lässt alles offen.
@@ -148,7 +148,7 @@ export function TextbausteinBearbeitenDialog({
             <DialogContent className="gap-0">
                 <DialogHeader className="border-b border-slate-200 px-6 py-4 pr-16">
                     <DialogTitle id={titelId} className="text-xl text-slate-900">{titel ?? (istNeu ? 'Neuer Textbaustein' : 'Textbaustein bearbeiten')}</DialogTitle>
-                    <DialogDescription>Schreiben Sie den Text wie im fertigen Dokument. Platzhalter fügen Sie rechts per Klick ein.</DialogDescription>
+                    <DialogDescription>Schreib den Text wie im fertigen Dokument. Platzhalter fügst du rechts per Klick ein.</DialogDescription>
                 </DialogHeader>
                 <div className="flex min-h-0 flex-1">
                     <div className="min-w-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">

@@ -32,11 +32,11 @@ export function speichereGemeinkosten(jahr: number, schluessel: string, betragJa
 }
 
 export function legeZusatzkostenAn(jahr: number, anfrage: ZusatzkostenAnfrage): Promise<StundensatzErgebnis> {
-    return apiJson(`${BASIS}/${jahr}/zusatzkosten`, json('POST', anfrage), 'Die Kosten konnten nicht angelegt werden.');
+    return apiJson(`${BASIS}/${jahr}/zusatzkosten`, json('POST', anfrage), 'Die Kosten konnten nicht gespeichert werden.');
 }
 
 export function aendereZusatzkosten(jahr: number, id: number, anfrage: ZusatzkostenAnfrage): Promise<StundensatzErgebnis> {
-    return apiJson(`${BASIS}/${jahr}/zusatzkosten/${id}`, json('PUT', anfrage), 'Die Kosten konnten nicht geändert werden.');
+    return apiJson(`${BASIS}/${jahr}/zusatzkosten/${id}`, json('PUT', anfrage), 'Die Kosten konnten nicht gespeichert werden.');
 }
 
 export function loescheZusatzkosten(jahr: number, id: number): Promise<StundensatzErgebnis> {

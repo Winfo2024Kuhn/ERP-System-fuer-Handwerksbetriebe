@@ -28,33 +28,33 @@ describe('ZeiterfassungZeitkonten Task 9b', () => {
 
     it('fordert vor einer persönlichen Übernahme eine Vorschau mit Versionsständen an', async () => {
         const user = userEvent.setup(); renderSeite(); await screen.findByText('Max Mustermann');
-        await user.click(screen.getByRole('button', { name: /Arbeitszeit ändern/i }));
+        await user.click(screen.getByRole('button', { name: /Arbeitszeit bearbeiten/i }));
         await user.click(screen.getByRole('button', { name: 'Vorschau laden' }));
         await screen.findByText('Abgeschlossen · unverändert');
         const call = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/zeitkonten/7/vorschau'));
         expect(call).toBeDefined();
         expect(JSON.parse(call![1].body)).toMatchObject({ expectedMitarbeiterVersion: 4, expectedLetzteVersionId: 9, expectedLetzteVersion: 2, vorlageId: 3, expectedVorlageVersion: 6, arbeitszeit });
-        expect(screen.getByRole('button', { name: 'Übernehmen' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Speichern' })).toBeEnabled();
     });
 
     it('behält Vorlage, Versionsstand und abweichende Stunden für die Übernahme bei', async () => {
         const user = userEvent.setup(); renderSeite(); await screen.findByText('Max Mustermann');
-        await user.click(screen.getByRole('button', { name: /Arbeitszeit ändern/i }));
+        await user.click(screen.getByRole('button', { name: /Arbeitszeit bearbeiten/i }));
         await user.clear(screen.getByRole('textbox', { name: 'Freitag Stunden' }));
         await user.type(screen.getByRole('textbox', { name: 'Freitag Stunden' }), '6');
         await user.click(screen.getByRole('button', { name: 'Vorschau laden' }));
         await screen.findByText('Abgeschlossen · unverändert');
-        await user.click(screen.getByRole('button', { name: 'Übernehmen' }));
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
         const save = fetchMock.mock.calls.find(([url, init]) => String(url) === '/api/zeitverwaltung/zeitkonten/7' && (init as RequestInit).method === 'PUT');
         expect(JSON.parse((save![1] as RequestInit).body as string)).toMatchObject({ vorlageId: 3, expectedVorlageVersion: 6, arbeitszeit: { freitagStunden: 6 } });
     });
 
     it('zeigt nach dem Speichern einer Vorlage keine automatische Auswahl zur Übernahme', async () => {
         const user = userEvent.setup(); renderSeite(); await screen.findByText('Werkstatt Vollzeit');
-        await user.click(screen.getByRole('button', { name: /Bearbeiten/i }));
+        await user.click(screen.getByRole('button', { name: 'Werkstatt Vollzeit bearbeiten' }));
         await user.click(screen.getByRole('button', { name: 'Speichern' }));
         await screen.findByText(/Vorlagenänderung übernehmen/);
         expect(screen.getByRole('checkbox', { name: 'Max Mustermann auswählen' })).not.toBeChecked();
-        expect(screen.getByRole('button', { name: /Für Auswahl übernehmen/i })).toBeDisabled();
+        expect(screen.getByRole('button', { name: /Für Auswahl speichern/i })).toBeDisabled();
     });
 });

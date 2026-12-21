@@ -41,7 +41,7 @@ export function PlatzhalterLeiste({ katalog, onEinfuegen, gesperrt = false }: Pl
                         <p>Platzhalter sind Lücken im Text. Das Programm füllt sie im Dokument automatisch mit den echten Daten – zum Beispiel mit Name und Adresse des Kunden oder der Dokumentnummer.</p>
                     </InfoAbschnitt>
                     <InfoAbschnitt titel="Was bewirkt das?">
-                        <p>Der Knopf zeigt nur ein Beispiel, damit Sie sehen, was dort später steht. Gespeichert wird die Lücke, nicht das Beispiel. Fehlt ein Wert (etwa kein Ansprechpartner hinterlegt), bleibt die Stelle im Dokument leer.</p>
+                        <p>Der Knopf zeigt nur ein Beispiel, damit du siehst, was dort später steht. Gespeichert wird die Lücke, nicht das Beispiel. Fehlt ein Wert (etwa kein Ansprechpartner hinterlegt), bleibt die Stelle im Dokument leer.</p>
                     </InfoAbschnitt>
                 </InfoButton>
             </div>

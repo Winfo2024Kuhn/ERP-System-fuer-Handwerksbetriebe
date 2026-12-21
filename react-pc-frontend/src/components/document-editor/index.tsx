@@ -207,7 +207,7 @@ function RechnungsadresseBlock({
                     rows={3}
                     placeholder="Adresse eingeben…"
                 />
-                <p className="text-[10px] text-slate-400 mt-1">Strg+Enter zum Bestätigen, Escape zum Abbrechen</p>
+                <p className="text-[10px] text-slate-400 mt-1">Strg+Enter zum Übernehmen, Escape zum Abbrechen</p>
                 <div className="flex gap-1.5 mt-2">
                     <button
                         onClick={confirmEdit}
@@ -2951,7 +2951,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                                         Über „Einfügen“ oben Leistungen, Textbausteine oder Stundensätze hinzufügen
                                     </p>
                                     <p className="text-xs text-slate-400 mt-1">
-                                        oder importieren Sie Positionen über GAEB
+                                        oder Positionen über GAEB importieren
                                     </p>
                                 </div>
                             )}

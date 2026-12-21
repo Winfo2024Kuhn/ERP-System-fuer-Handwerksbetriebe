@@ -33,7 +33,7 @@ export default function KundenPage({ syncStatus, onSync }: KundenPageProps) {
                 untertitel={kunde?.kundennummer ? `Nr. ${kunde.kundennummer}` : null}
                 onZurueck={() => kunde ? setSearchParams({}) : navigate('/')}
                 aktualisieren={kunde ? undefined : {
-                    label: 'Kunden aktualisieren',
+                    label: 'Kunden neu laden',
                     onClick: () => onSync?.(),
                     dreht: liste.laedt || syncStatus === 'syncing',
                 }}

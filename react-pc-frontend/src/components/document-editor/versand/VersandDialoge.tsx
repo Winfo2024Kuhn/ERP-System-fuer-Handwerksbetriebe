@@ -42,7 +42,7 @@ export function VersandDialoge({ versand, dokumentTyp, istRechnung, kontextDaten
                 onSelect={format => { void pdfExport.formatGewaehlt(format); }}
                 loading={pdfExport.laedt}
                 title="PDF exportieren"
-                description="Wählen Sie das Format für den Download:"
+                description="Wähle das Format für den Download:"
                 pdfLabel="Standard PDF-Datei herunterladen"
                 zugferdLabel="PDF mit maschinenlesbaren Rechnungsdaten (EN 16931)"
                 loadingText="PDF wird exportiert…"
@@ -112,7 +112,7 @@ export function VersandDialoge({ versand, dokumentTyp, istRechnung, kontextDaten
                     : undefined}
                 pflichtanhangHinweis={buchtBeimSenden
                     ? 'Das Rechnungs-PDF muss angehängt bleiben, denn die Rechnung wird beim Senden gebucht. '
-                        + 'Schließen Sie das Fenster und öffnen Sie die E-Mail neu, um es wieder anzuhängen.'
+                        + 'Schließ das Fenster und öffne die E-Mail neu, um es wieder anzuhängen.'
                     : undefined}
                 entwurfSpeichern={!buchtBeimSenden && email.abloesenFuerDokumentId === null}
                 freigabenAbloesenFuerDokumentId={email.abloesenFuerDokumentId ?? undefined}

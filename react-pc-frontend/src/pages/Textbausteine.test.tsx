@@ -105,7 +105,8 @@ describe('Textbausteine', () => {
         bausteine = [];
         zeigeSeite();
         expect(await screen.findByRole('heading', { name: 'Noch keine Textbausteine' })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Ersten Textbaustein anlegen' })).toBeInTheDocument();
+        // Kopf und Leer-Zustand bieten beide „Neuer Textbaustein“ an.
+        expect(screen.getAllByRole('button', { name: 'Neuer Textbaustein' })).toHaveLength(2);
     });
 
     it('öffnet den Dialog per Karte und für einen neuen Textbaustein mit der gefilterten Dokumentart', async () => {
@@ -123,9 +124,9 @@ describe('Textbausteine', () => {
         expect(within(neu).getByRole('switch', { name: 'Rechnung' })).toHaveAttribute('aria-checked', 'false');
     });
 
-    it('legt über „Kopie anlegen“ einen neuen Textbaustein mit gleichem Inhalt an', async () => {
+    it('legt über „Kopieren“ einen neuen Textbaustein mit gleichem Inhalt an', async () => {
         zeigeSeite();
-        fireEvent.click(await screen.findByRole('button', { name: 'Kopie von „Anschreiben“ anlegen' }));
+        fireEvent.click(await screen.findByRole('button', { name: '„Anschreiben“ kopieren' }));
         const neu = await screen.findByRole('dialog', { name: 'Neuer Textbaustein' });
         expect(within(neu).getByLabelText(/Name/)).toHaveValue('Kopie von Anschreiben');
     });

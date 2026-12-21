@@ -55,7 +55,7 @@ function AbteilungenInfo() {
             <InfoAbschnitt titel="Was passiert im Hintergrund?">
                 <p>
                     Eine Abteilung fasst Mitarbeiter zusammen, z. B. Werkstatt, Montage oder Büro. Jede Abteilung hat
-                    darunter ihre eigenen Rechte. Beim Mitarbeiter wählen Sie aus, zu welcher Abteilung er gehört, und
+                    darunter ihre eigenen Rechte. Beim Mitarbeiter wählst du aus, zu welcher Abteilung er gehört, und
                     jeder Arbeitsgang gehört ebenfalls zu einer Abteilung.
                 </p>
             </InfoAbschnitt>
@@ -142,14 +142,14 @@ export function AbteilungenVerwaltenKarte({ onGeaendert }: AbteilungenVerwaltenK
                 body: JSON.stringify({ name }),
             });
             if (!res.ok) {
-                await meldeFehler(res, 'Abteilung konnte nicht angelegt werden.');
+                await meldeFehler(res, 'Abteilung konnte nicht hinzugefügt werden.');
                 return;
             }
             setNeuerName('');
-            toast.success(`Abteilung „${name}“ angelegt.`);
+            toast.success(`Abteilung „${name}“ hinzugefügt.`);
             await nachAenderung();
         } catch {
-            toast.error(`${VERBINDUNG} Abteilung wurde nicht angelegt.`);
+            toast.error(`${VERBINDUNG} Abteilung wurde nicht hinzugefügt.`);
         } finally {
             setLaeuft(null);
         }
@@ -237,8 +237,8 @@ export function AbteilungenVerwaltenKarte({ onGeaendert }: AbteilungenVerwaltenK
             info={<AbteilungenInfo />}
             description={
                 <p>
-                    Legen Sie hier Ihre Abteilungen an, z. B. Werkstatt, Montage oder Büro. Für jede Abteilung stellen
-                    Sie weiter unten ein, was ihre Mitarbeiter sehen und tun dürfen.
+                    Trag hier deine Abteilungen ein, z. B. Werkstatt, Montage oder Büro. Für jede Abteilung stellst
+                    du weiter unten ein, was ihre Mitarbeiter sehen und tun dürfen.
                 </p>
             }
         >
@@ -258,8 +258,8 @@ export function AbteilungenVerwaltenKarte({ onGeaendert }: AbteilungenVerwaltenK
             ) : abteilungen.length === 0 ? (
                 <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-slate-300 px-6 py-6 text-center">
                     <Building2 className="h-8 w-8 text-slate-400" aria-hidden="true" />
-                    <p className="font-medium text-slate-700">Noch keine Abteilung angelegt.</p>
-                    <p className="max-w-md text-sm text-slate-500">Legen Sie unten die erste an.</p>
+                    <p className="font-medium text-slate-700">Noch keine Abteilung.</p>
+                    <p className="max-w-md text-sm text-slate-500">Füg unten die erste hinzu.</p>
                 </div>
             ) : (
                 <ul className="space-y-2" aria-label="Abteilungen">
@@ -341,7 +341,7 @@ export function AbteilungenVerwaltenKarte({ onGeaendert }: AbteilungenVerwaltenK
                         title={nameLeer ? 'Erst einen Namen eingeben.' : undefined}
                         className="sm:self-center">
                         {laeuft === 'anlegen' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                        Abteilung anlegen
+                        Abteilung hinzufügen
                     </Button>
                 </div>
             )}

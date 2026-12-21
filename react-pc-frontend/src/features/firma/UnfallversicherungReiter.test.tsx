@@ -40,7 +40,7 @@ describe('UnfallversicherungReiter', () => {
     it('zeigt den Satz aus dem Bescheid ohne eigenes Feld und die Jahre hochgerechnet und laut Bescheid', async () => {
         const { aufrufe } = zeichne(SATZ_BESCHEID, JAHRE);
         const kasten = await screen.findByRole('region', { name: 'Satz für die Kalkulation' });
-        expect(await within(kasten).findByText('aus Ihrem Bescheid für 2025')).toBeVisible();
+        expect(await within(kasten).findByText('aus deinem Bescheid für 2025')).toBeVisible();
         expect(within(kasten).getByText(/^2,14/)).toBeVisible();
         expect(screen.queryByRole('textbox', { name: 'Eigener Satz, solange kein Bescheid vorliegt' })).toBeNull();
 

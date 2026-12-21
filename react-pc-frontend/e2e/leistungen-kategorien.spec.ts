@@ -19,21 +19,21 @@ test('Unterordner direkt im Baum anlegen – Leistungen wandern mit – und dari
     await expect(baum.getByRole('treeitem', { name: /^Geländer, 4 Leistungen, 3 Projekte$/ })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('heading', { name: 'Geländer', level: 2 })).toBeVisible();
 
-    await baum.getByRole('button', { name: 'Unterordner in „Geländer“ anlegen' }).click();
+    await baum.getByRole('button', { name: 'Neuer Unterordner in „Geländer“' }).click();
     const eingabe = baum.getByRole('textbox', { name: 'Name des neuen Unterordners in „Geländer“' });
     await expect(eingabe).toBeFocused();
     await expect(baum.getByText('Die 4 Leistungen aus „Geländer“ wandern in den neuen Unterordner.')).toBeVisible();
 
     // Leerer Name: Hinweis direkt an der Zeile, nichts wird gesendet.
     await eingabe.press('Enter');
-    await expect(baum.getByText('Bitte geben Sie dem Ordner einen Namen.')).toBeVisible();
+    await expect(baum.getByText('Bitte gib dem Ordner einen Namen.')).toBeVisible();
     expect(stand.mitschrift.ordnerAngelegt).toHaveLength(0);
 
     await eingabe.fill('Edelstahl');
     await eingabe.press('Enter');
     await expect(page).toHaveURL(/ordner=100/);
     expect(stand.mitschrift.ordnerAngelegt[0]).toMatchObject({ bezeichnung: 'Edelstahl', parentId: '2', leistungenMitnehmen: 'true' });
-    await expect(page.getByText('Ordner „Edelstahl“ angelegt – 4 Leistungen sind mitgewandert.')).toBeVisible();
+    await expect(page.getByText('Ordner „Edelstahl“ gespeichert – 4 Leistungen sind mitgewandert.')).toBeVisible();
     await expect(baum.getByRole('treeitem', { name: /^Edelstahl, 4 Leistungen, 0 Projekte$/ })).toHaveAttribute('aria-selected', 'true');
 
     // Neue Leistung: übernimmt die Beschreibungen der Ordnerkette als Starttext.
@@ -43,11 +43,11 @@ test('Unterordner direkt im Baum anlegen – Leistungen wandern mit – und dari
     await formular.getByLabel('Name *').fill('Geländer Edelstahl eckig');
     await formular.getByLabel('Preis in € *').fill('209,90');
     await designPruefung(page, testInfo, 'leistungen-neue-leistung', {
-        primaerAktion: formular.getByRole('button', { name: 'Leistung anlegen' }),
+        primaerAktion: formular.getByRole('button', { name: 'Speichern' }),
     });
-    await formular.getByRole('button', { name: 'Leistung anlegen' }).click();
+    await formular.getByRole('button', { name: 'Speichern' }).click();
 
-    await expect(page.getByText('Leistung „Geländer Edelstahl eckig“ angelegt.')).toBeVisible();
+    await expect(page.getByText('Leistung „Geländer Edelstahl eckig“ gespeichert.')).toBeVisible();
     expect(stand.mitschrift.leistungAngelegt[0]).toMatchObject({ name: 'Geländer Edelstahl eckig', price: 209.9, folderId: 100, unit: 'm' });
     await expect(page.getByRole('list', { name: 'Leistungen' }).getByRole('button', { name: /^Geländer Edelstahl eckig 209,90/ })).toBeVisible();
 });

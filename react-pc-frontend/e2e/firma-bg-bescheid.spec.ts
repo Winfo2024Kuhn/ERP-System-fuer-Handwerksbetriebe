@@ -156,7 +156,7 @@ test('BG-Bescheid mit PDF eintragen: Zeile und Kasten zeigen den Bescheid, Seite
     // Nachher: Zeile mit Beitrag und Satz, Kasten nennt den Bescheid, eigener Satz weg.
     await expect(vorjahr.getByText('3.786,00 €')).toBeVisible();
     await expect(vorjahr.getByText('2,14 %')).toBeVisible();
-    await expect(kasten.getByText(`aus Ihrem Bescheid für ${VORJAHR}`)).toBeVisible();
+    await expect(kasten.getByText(`aus deinem Bescheid für ${VORJAHR}`)).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Eigener Satz, solange kein Bescheid vorliegt' })).toHaveCount(0);
     await designPruefung(page, testInfo, 'bg-bescheid-reiter-nachher', { primaerAktion: eintragen, ganzeSeite: true });
 
@@ -223,7 +223,7 @@ test('Korrigieren ohne neue PDF legt eine frühere Fassung an, deren PDF sich ö
 
     await speichern.click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByText(`BG-Bescheid für ${VORJAHR} korrigiert.`)).toBeVisible();
+    await expect(page.getByText(`BG-Bescheid für ${VORJAHR} gespeichert.`)).toBeVisible();
     expect(stand.gesendet[0]).toContain('3800.00');
     expect(stand.gesendet[0]).not.toContain('filename=');
 

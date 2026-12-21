@@ -31,10 +31,10 @@ export function EinzelversandTeilfehler({ ergebnis, onFertig }: { ergebnis: Einz
                 <h2 className="text-lg font-semibold text-slate-900">Sammel-Mail verschickt – nicht an alle</h2>
                 <EinzelversandErgebnisAnzeige ergebnis={ergebnis} />
                 <p className="text-sm text-slate-500">
-                    Prüfen Sie die Adressen oben und schreiben Sie diesen Empfängern bei Bedarf noch einmal.
+                    Prüf die Adressen oben und schreib diesen Empfängern bei Bedarf noch einmal.
                 </p>
                 <div className="flex justify-end">
-                    <Button onClick={onFertig}>Fertig</Button>
+                    <Button onClick={onFertig}>Schließen</Button>
                 </div>
             </div>
         </div>

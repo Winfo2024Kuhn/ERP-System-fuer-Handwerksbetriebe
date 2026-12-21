@@ -75,10 +75,10 @@ test('Neue Mail: ohne Verlauf nur drei Stile, Info-Knopf erklärt, Ablehnung ers
     await eigenenTextVoranstellen(page, 'hallo, termin passt');
 
     await page.getByRole('button', { name: 'Mehr zu: Text mit KI überarbeiten' }).click();
-    await expect(page.getByText(/Ihr Text geht samt Formatierung an die KI/)).toBeVisible();
+    await expect(page.getByText(/Dein Text geht samt Formatierung an die KI/)).toBeVisible();
     await designPruefung(page, info, 'email-ki-stil-info');
     await page.keyboard.press('Escape');
-    await expect(page.getByText(/Ihr Text geht samt Formatierung an die KI/)).toHaveCount(0);
+    await expect(page.getByText(/Dein Text geht samt Formatierung an die KI/)).toHaveCount(0);
 
     await page.getByRole('button', { name: 'KI-Optimierung' }).click();
     const menue = page.getByRole('menu');

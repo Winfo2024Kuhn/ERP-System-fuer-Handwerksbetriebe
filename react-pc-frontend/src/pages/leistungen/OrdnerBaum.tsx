@@ -221,7 +221,7 @@ export function OrdnerBaum(props: OrdnerBaumProps) {
                 {baum.byId.size === 0 && !neuerOrdner && (
                     <div className="mx-1 mt-2 rounded-lg border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">
                         <Folder className="mx-auto mb-2 h-8 w-8 text-rose-200" aria-hidden="true" />
-                        Noch keine Ordner. Legen Sie mit „+ Ordner“ den ersten an, z. B. „Metallbau“.
+                        Noch keine Ordner. Leg mit „+ Ordner“ den ersten an, z. B. „Metallbau“.
                     </div>
                 )}
                 {treffer && zeilen.length === 0 && (

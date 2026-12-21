@@ -70,7 +70,7 @@ Die Leiste steht in der Kopfzeile „Nachricht“ neben „KI-Optimierung“ (in
 
 Wer eine Adresse über markierten Text einfügt (Strg+V), macht den Text direkt zum Link. Eine eingefügte Adresse ohne Markierung wird gleich als Link eingesetzt. Nackte Adressen im Text verschickt das Programm ebenfalls als Link.
 
-Ein Klick auf einen Link im Text zeigt eine kleine Leiste mit der Adresse: „Ändern“ (Text oder Adresse), Öffnen in einem neuen Tab, Entfernen (der Text bleibt stehen). Escape schließt sie. Jeder, der die E-Mail hat, kann den Link öffnen; wer eine OneDrive-Datei sehen oder bearbeiten darf, wird bei der Freigabe in OneDrive festgelegt.
+Ein Klick auf einen Link im Text zeigt eine kleine Leiste mit der Adresse: „Bearbeiten“ (Text oder Adresse), Öffnen in einem neuen Tab, Entfernen (der Text bleibt stehen). Escape schließt sie. Jeder, der die E-Mail hat, kann den Link öffnen; wer eine OneDrive-Datei sehen oder bearbeiten darf, wird bei der Freigabe in OneDrive festgelegt.
 
 ## Antworten und Weiterleiten
 

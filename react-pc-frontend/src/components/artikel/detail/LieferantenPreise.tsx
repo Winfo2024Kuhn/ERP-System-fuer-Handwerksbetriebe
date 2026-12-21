@@ -141,7 +141,7 @@ function PreisZeile({ eintrag: l, artikelId, onGespeichert, kompakt }: {
                     anzeige={formatCurrency(l.preis)}
                     knopfLabel={l.preis == null
                         ? `Preis eintragen bei ${l.lieferantName}`
-                        : `Preis ändern bei ${l.lieferantName}, bisher ${formatCurrency(l.preis)}`}
+                        : `Preis bearbeiten bei ${l.lieferantName}, bisher ${formatCurrency(l.preis)}`}
                     eingabeLabel={`Neuer Preis in Euro bei ${l.lieferantName}`}
                     startwert={zahlAlsEingabe(l.preis)}
                     inputMode="decimal"
@@ -258,7 +258,7 @@ function DirektFeld({ was, anzeige, knopfLabel, eingabeLabel, startwert, inputMo
                     : <Check className="w-4 h-4" aria-hidden="true" />}
             </Button>
             <Button type="button" variant="ghost" size="sm" onClick={abbrechen} disabled={speichert}
-                aria-label={`${was} nicht ändern`} title="Verwerfen (Escape)"
+                aria-label={`${was}: Bearbeiten abbrechen`} title="Abbrechen (Escape)"
                 className="h-9 w-9 px-0 text-slate-500 hover:bg-slate-100">
                 <X className="w-4 h-4" aria-hidden="true" />
             </Button>

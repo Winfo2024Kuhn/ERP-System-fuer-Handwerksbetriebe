@@ -8,7 +8,7 @@ export interface Filter {
     suche: string;
 }
 
-const LADEFEHLER = 'Die Rechnungen konnten nicht geladen werden. Bitte „Aktualisieren“ klicken.';
+const LADEFEHLER = 'Die Rechnungen konnten nicht geladen werden. Bitte „Neu laden“ klicken.';
 
 function ladeListe<T>(url: string): Promise<T[]> {
     return fetch(url).then(res => {

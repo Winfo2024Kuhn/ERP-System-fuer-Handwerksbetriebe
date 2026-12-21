@@ -269,7 +269,7 @@ describe('EmailComposeForm – Projekt/Anfrage verknüpfen', () => {
 
         await waitFor(() => expect(screen.getByDisplayValue('Entwurf')).toBeInTheDocument());
         expect(await screen.findByText('Musterbau')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Ändern/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Zuordnung wechseln' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Verknüpfung entfernen/i })).toBeInTheDocument();
     });
 
@@ -332,7 +332,7 @@ describe('EmailComposeForm – Projekt/Anfrage verknüpfen', () => {
         await waitFor(() => expect(screen.getByDisplayValue('AW: Zwischenstand')).toBeInTheDocument());
         expect(await screen.findByText('Musterbau')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Verknüpfung entfernen/i })).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Ändern/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Zuordnung wechseln' })).toBeInTheDocument();
     });
 
     it('fragt beim Antworten nicht nach, auch ohne eigene Verknuepfung', async () => {

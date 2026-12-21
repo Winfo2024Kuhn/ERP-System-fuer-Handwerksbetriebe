@@ -42,11 +42,11 @@ function UrlaubsanspruchInfo() {
                 <ul className="list-disc pl-4 space-y-1">
                     <li>Gesetzlich stehen jedem mindestens 24 Werktage bei einer 6-Tage-Woche zu – das sind 20 Tage bei 5 Arbeitstagen und 16 bei 4. Die Arbeitstage nimmt das Programm aus der Arbeitszeit des Mitarbeiters. Liegt der Jahresurlaub darunter, gilt das gesetzliche Minimum.</li>
                     <li>Wer bis einschließlich 1. Juli anfängt, hat die Wartezeit von sechs Monaten noch im selben Jahr erfüllt und bekommt den vollen Jahresurlaub. Wer später anfängt, bekommt ein Zwölftel je vollem Monat (halbe Tage und mehr werden aufgerundet).</li>
-                    <li>Sehen Arbeits- oder Tarifvertrag auch bei Eintritt bis 1. Juli Zwölftel vor, stellen Sie das unter Einstellungen → Zeiterfassung → „Urlaub im Eintrittsjahr“ ein. Dann gibt es mindestens den gesetzlichen Mindesturlaub.</li>
+                    <li>Sehen Arbeits- oder Tarifvertrag auch bei Eintritt bis 1. Juli Zwölftel vor, stell das unter Einstellungen → Zeiterfassung → „Urlaub im Eintrittsjahr“ ein. Dann gibt es mindestens den gesetzlichen Mindesturlaub.</li>
                 </ul>
             </InfoAbschnitt>
             <InfoAbschnitt titel="Was bewirkt das?">
-                <p>Der Anspruch zählt für Urlaubsanträge, Resturlaub und den Übertrag ins nächste Jahr. Hat ein früherer Arbeitgeber im selben Jahr schon Urlaub gewährt oder scheidet jemand im Jahr aus, ziehen Sie das bitte als Urlaubskorrektur ab – das rechnet das Programm nicht selbst. Stimmt der Hinweis „Eintritt am …“ nicht, prüfen Sie das Eintrittsdatum des Mitarbeiters.</p>
+                <p>Der Anspruch zählt für Urlaubsanträge, Resturlaub und den Übertrag ins nächste Jahr. Hat ein früherer Arbeitgeber im selben Jahr schon Urlaub gewährt oder scheidet jemand im Jahr aus, zieh das bitte als Urlaubskorrektur ab – das rechnet das Programm nicht selbst. Stimmt der Hinweis „Eintritt am …“ nicht, prüf das Eintrittsdatum des Mitarbeiters.</p>
             </InfoAbschnitt>
         </InfoButton>
     );
@@ -147,7 +147,7 @@ export function ResturlaubUebertrag({ mitarbeiterId }: { mitarbeiterId: number }
                 <p className="text-xs text-slate-500">Resturlaub aus dem Vorjahr</p>
                 <InfoButton titel="Resturlaub aus dem Vorjahr">
                     <InfoAbschnitt titel="Was passiert im Hintergrund?">
-                        <p>Das Programm rechnet aus, wie viel Urlaub im Vorjahr übrig war, und nimmt ihn ins neue Jahr mit. Urlaub im neuen Jahr zählt zuerst gegen diesen Rest. Ändern Sie später den Jahresurlaub oder tragen Urlaub im Vorjahr nach, ändert sich der ausgerechnete Rest mit. Wurde mehr genommen als da war, ist der Rest 0 – abgezogen wird nichts.</p>
+                        <p>Das Programm rechnet aus, wie viel Urlaub im Vorjahr übrig war, und nimmt ihn ins neue Jahr mit. Urlaub im neuen Jahr zählt zuerst gegen diesen Rest. Änderst du später den Jahresurlaub oder trägst Urlaub im Vorjahr nach, ändert sich der ausgerechnete Rest mit. Wurde mehr genommen als da war, ist der Rest 0 – abgezogen wird nichts.</p>
                     </InfoAbschnitt>
                     <InfoAbschnitt titel="Was bewirkt das?">
                         <p>Ein Wert von Hand ersetzt die Rechnung für dieses Jahr – z. B. wenn früher auf Papier geplant wurde. Gebuchte Urlaubstage ändern sich nicht. Ob und wann der Rest verfällt, steht unter Einstellungen → Zeiterfassung.</p>

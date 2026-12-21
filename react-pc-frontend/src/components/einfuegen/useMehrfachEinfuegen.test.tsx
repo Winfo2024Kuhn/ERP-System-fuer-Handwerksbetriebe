@@ -46,7 +46,7 @@ describe('EinfuegenFuss', () => {
         const onFertig = vi.fn();
         render(<EinfuegenFuss anzahl={0} ansage="" onFertig={onFertig} />);
         expect(screen.getByText('Ein Klick fügt ein, das Fenster bleibt offen.')).toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Fertig' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Schließen' }));
         expect(onFertig).toHaveBeenCalledTimes(1);
     });
 

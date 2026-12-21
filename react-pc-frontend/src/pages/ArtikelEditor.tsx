@@ -66,7 +66,7 @@ export default function ArtikelEditor() {
                         onClick={() => setShowCategoryManagerModal(true)}
                     >
                         <FolderPlus className="w-4 h-4 mr-2" />
-                        Kategorien anlegen
+                        Kategorien bearbeiten
                     </Button>
                     {darfAufschlaegeAendern && (
                         <Button
@@ -90,7 +90,7 @@ export default function ArtikelEditor() {
                     </Button>
                     <Button variant="outline" size="sm" onClick={() => sucheRef.current?.neuLaden()}>
                         <RefreshCw className={cn("w-4 h-4 mr-2", loading && "animate-spin")} />
-                        Aktualisieren
+                        Neu laden
                     </Button>
                 </>
             }
@@ -137,7 +137,7 @@ export default function ArtikelEditor() {
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle id="artikel-werkstoffe-titel">Werkstoffe</DialogTitle>
-                        <DialogDescription>Die Auswahlliste „Werkstoff“ am Artikel: Stahl, Edelstahl, Aluminium und was Sie sonst verarbeiten.</DialogDescription>
+                        <DialogDescription>Die Auswahlliste „Werkstoff“ am Artikel: Stahl, Edelstahl, Aluminium und was du sonst verarbeitest.</DialogDescription>
                     </DialogHeader>
                     <div className="min-h-0 flex-1 overflow-y-auto -m-1 p-1">
                         {showWerkstoffe && <WerkstoffPflege onGeaendert={() => { werkstoffeGeaendert.current = true; }} />}

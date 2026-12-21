@@ -112,7 +112,7 @@ export function DayEditorModal({ tag, mitarbeiterId, projekte, arbeitsgaenge, on
                             <div className="text-center py-12 text-slate-400 bg-white rounded-lg border-2 border-dashed border-slate-200">
                                 <Clock className="w-12 h-12 mx-auto mb-3 opacity-20" />
                                 <p>Keine Buchungen für diesen Tag.</p>
-                                <p className="text-sm">Mit „Neue Buchung“ legen Sie die erste Buchung an.</p>
+                                <p className="text-sm">Mit „Neue Buchung“ legst du die erste Buchung an.</p>
                             </div>
                         ) : buchungen.map((b, index) => istAbwesenheitTyp(b.typ) ? (
                             <AbwesenheitKarte key={b.id} buchung={{ ...b, typ: b.typ }} readOnly={readOnly} onLoeschen={() => loeschen(b)} />

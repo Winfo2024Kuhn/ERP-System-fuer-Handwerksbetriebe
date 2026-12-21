@@ -253,7 +253,7 @@ Klappt der neue Start online, ist bewiesen, dass der Server keine aktive Buchung
 - Browser-Ereignis `online`
 - App kommt aus dem Hintergrund (`visibilitychange`) und es gibt wartende Einträge
 - Heartbeat alle 30 s, wenn wartende Einträge existieren
-- Manuell: Sync-Anzeige im Kopf (`NetworkStatusBadge`, bei „Sync-Fehler“ antippbar) bzw. Knopf „Jetzt synchronisieren“ auf der Buchungsseite
+- Manuell: Sync-Anzeige im Kopf (`NetworkStatusBadge`, bei „Sync-Fehler“ antippbar) bzw. Knopf „Neu laden“ (Pfeilsymbol) auf der Buchungsseite
 
 ### Ablauf
 1. Sync-Sperre (`acquireSyncLock`) – es läuft nie mehr als ein Sync gleichzeitig.

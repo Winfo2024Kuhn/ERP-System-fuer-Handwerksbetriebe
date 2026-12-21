@@ -41,18 +41,18 @@ describe('ErfolgsUebersicht', () => {
             { jahr: 2025, bisMonat: 2, ergebnisVorSteuern: 7_500 });
 
         // Januar + Februar: 2 × (10.000 − 2.000 − 3.000 − 1.000) = 8.000; März zählt nicht.
-        expect(screen.getByText(/Zum Vergleich: Ihr Steuerberater/).closest('p'))
+        expect(screen.getByText(/Zum Vergleich: dein Steuerberater/).closest('p'))
             .toHaveTextContent(/bis Februar 2025: 7\.500,00\s€\. Das Programm bis Februar: 8\.000,00\s€\./);
     });
 
-    it('zieht feste Kosten vom Gewinn ab und zeigt die Übersicht „So stehen Sie gerade“', async () => {
+    it('zieht feste Kosten vom Gewinn ab und zeigt die Übersicht „So stehst du gerade“', async () => {
         stubbe(2);
         zeichne([monat(1, { festeKosten: 1_000 }), monat(2, { festeKosten: 1_000 })]);
 
         // 2 × (10.000 − 2.000 − 3.000 − 1.000) = 8.000
         expect(screen.getByRole('group', { name: 'Gewinn' })).toHaveTextContent(/8\.000,00\s€/);
         expect(screen.getByRole('group', { name: 'Feste Kosten' })).toHaveTextContent(/2\.000,00\s€/);
-        expect(screen.getByRole('region', { name: 'So stehen Sie gerade' })).toBeInTheDocument();
+        expect(screen.getByRole('region', { name: 'So stehst du gerade' })).toBeInTheDocument();
         await waitFor(() => expect(screen.queryByText(/Feste Kosten fehlen noch/)).toBeNull());
     });
 
@@ -63,7 +63,7 @@ describe('ErfolgsUebersicht', () => {
         const hinweis = await screen.findByText('Feste Kosten fehlen noch. Der Gewinn ist dadurch zu hoch.');
         await userEvent.click(within(hinweis.closest('[role="status"]') as HTMLElement).getByRole('button', { name: 'Jetzt eintragen' }));
 
-        expect(await screen.findByRole('dialog', { name: 'Was zahlen Sie regelmäßig ohne Rechnung?' })).toBeVisible();
+        expect(await screen.findByRole('dialog', { name: 'Was zahlst du regelmäßig ohne Rechnung?' })).toBeVisible();
         expect(aufrufe(fetchMock, '/api/feste-kosten/vorschlaege')).toHaveLength(1);
     });
 

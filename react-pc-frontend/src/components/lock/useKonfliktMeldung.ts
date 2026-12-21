@@ -60,7 +60,7 @@ export function useKonfliktMeldung(bezeichnung: string = 'Dokument'): UseKonflik
             // dritten, generischen Text als "Fallback" an -- toter Code, denn
             // eigeneMeldung ist ein Template-String mit `bezeichnung` und
             // damit nie leer, der Fallback konnte also nie greifen.)
-            const eigeneMeldung = `Jemand anders hat dieses ${bezeichnung} gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden.`;
+            const eigeneMeldung = `Jemand anders hat dieses ${bezeichnung} gerade gespeichert. Deine Änderungen wurden nicht gespeichert — bitte neu laden.`;
             const meldungstext = (optionen.serverMeldung ? await leseServerMeldung(res) : null) ?? eigeneMeldung;
 
             const neuLaden = await confirm({

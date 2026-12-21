@@ -28,7 +28,7 @@ async function offeneAenderungenNachfragen(dokumentId: number): Promise<string[]
 
 export function bestaetigungsText(stand: Pick<StandEintrag, 'nummer' | 'festgehaltenAm'>, offeneAenderungen: string[] | null): string {
     const sicherung = offeneAenderungen && offeneAenderungen.length > 0
-        ? ' Gespeicherte, noch nicht exportierte Änderungen sichert das Programm vorher als eigenen Stand.'
+        ? ' Gespeicherte, noch nicht exportierte Änderungen speichert das Programm vorher als eigenen Stand.'
         : '';
     return `Der Inhalt von Stand ${stand.nummer} vom ${formatiereStandZeit(stand.festgehaltenAm)} wird wieder der aktuelle Inhalt des Dokuments. Das Datum des Dokuments bleibt.${sicherung}`;
 }

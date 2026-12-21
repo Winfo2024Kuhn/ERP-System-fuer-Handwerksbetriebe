@@ -83,8 +83,8 @@ test('Button zur Google-Bewertung einfügen, ändern, speichern und in der Vorsc
     await designPruefung(page, info, 'email-button-im-editor', OHNE_KUERZUNGSPRUEFUNG);
 
     // Ändern: ungültige eigene Adresse wird abgelehnt, gültige übernommen
-    await editor.getByRole('button', { name: 'Ändern' }).click();
-    const aendern = page.getByRole('dialog', { name: 'Button ändern' });
+    await editor.getByRole('button', { name: 'Bearbeiten' }).click();
+    const aendern = page.getByRole('dialog', { name: 'Button bearbeiten' });
     await aendern.getByLabel('Beschriftung').fill('Zu unserer Webseite');
     await aendern.getByRole('radio', { name: /Eigene Adresse/ }).click();
     await aendern.getByLabel('Internet-Adresse').fill('kein link');

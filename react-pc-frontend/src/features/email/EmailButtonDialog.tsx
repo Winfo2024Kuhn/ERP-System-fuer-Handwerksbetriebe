@@ -34,7 +34,7 @@ const ZIELE: { wert: Ziel; titel: string; beschreibung: string; icon: typeof Sta
   {
     wert: 'eigene',
     titel: 'Eigene Adresse',
-    beschreibung: 'Zum Beispiel Ihre Webseite oder ein Formular.',
+    beschreibung: 'Zum Beispiel deine Webseite oder ein Formular.',
     icon: Link2,
   },
 ];
@@ -65,7 +65,7 @@ export function EmailButtonDialog({ offen, vorhanden, onSchliessen, onUebernehme
     if (ziel === 'eigene') {
       const normalisiert = normalisiereEigeneAdresse(adresse);
       if (!normalisiert) {
-        toast.warning('Bitte eine gültige Internet-Adresse eingeben, z. B. www.ihre-firma.de');
+        toast.warning('Bitte eine gültige Internet-Adresse eingeben, z. B. www.deine-firma.de');
         return;
       }
       href = normalisiert;
@@ -83,7 +83,7 @@ export function EmailButtonDialog({ offen, vorhanden, onSchliessen, onUebernehme
       <DialogContent>
         <DialogHeader>
           <DialogTitle id="email-button-dialog-titel" className="text-slate-900">
-            {vorhanden ? 'Button ändern' : 'Button einfügen'}
+            {vorhanden ? 'Button bearbeiten' : 'Button einfügen'}
           </DialogTitle>
           <DialogDescription>
             Ein Button fällt in der E-Mail mehr auf als ein einfacher Link.
@@ -148,13 +148,13 @@ export function EmailButtonDialog({ offen, vorhanden, onSchliessen, onUebernehme
                 id="email-button-adresse"
                 value={adresse}
                 onChange={(event) => setAdresse(event.target.value)}
-                placeholder="z. B. www.ihre-firma.de"
+                placeholder="z. B. www.deine-firma.de"
                 inputMode="url"
               />
             </div>
           ) : (
             <p className="text-xs text-slate-500">
-              Den Bewertungs-Link hinterlegen Sie unter Firma › „Bewertungs-Link (Google)“. Ist dort keiner eingetragen,
+              Den Bewertungs-Link hinterlegst du unter Firma › „Bewertungs-Link (Google)“. Ist dort keiner eingetragen,
               wird der Button beim Versand weggelassen.
             </p>
           )}

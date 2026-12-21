@@ -239,6 +239,20 @@ describe('Langzeitkrankmeldungen', () => {
         expect(within(karteBeendet).getByText('Keine aktuelle Phase').className).not.toContain('undefined');
     });
 
+    it('fragt bei „Wieder voll im Einsatz“ mit dem Knopf „Abschließen“ nach', async () => {
+        const user = userEvent.setup();
+        stubMitDetailUndOeffnen();
+        renderSeite();
+        await screen.findByText('Mustermann, Max');
+
+        const karteLaufend = screen.getByText('Mustermann, Max').closest('[data-meldung-id]') as HTMLElement;
+        await user.click(within(karteLaufend).getByRole('button', { name: 'Details anzeigen' }));
+        await user.click(await within(karteLaufend).findByRole('button', { name: 'Wieder voll im Einsatz' }));
+        const rueckfrage = await screen.findByRole('dialog', { name: 'Wieder voll im Einsatz' });
+        expect(within(rueckfrage).getByRole('button', { name: 'Abschließen' })).toBeInTheDocument();
+        await user.click(within(rueckfrage).getByRole('button', { name: 'Abbrechen' }));
+    });
+
     it('"Doch noch krank" ruft PUT .../oeffnen mit der Version und laedt die Liste neu', async () => {
         const user = userEvent.setup();
         stubMitDetailUndOeffnen();
@@ -278,7 +292,7 @@ describe('Langzeitkrankmeldungen', () => {
         renderSeite();
         await screen.findByText('Mustermann, Max');
 
-        await user.click(screen.getByRole('button', { name: 'Krankmeldung anlegen' }));
+        await user.click(screen.getByRole('button', { name: 'Neue Krankmeldung' }));
 
         expect(
             await screen.findByText('Interne Notiz — bitte keine Diagnosen eintragen'),

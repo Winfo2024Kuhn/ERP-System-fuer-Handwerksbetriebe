@@ -48,7 +48,7 @@ export default function ProjektePage({ mitarbeiter, syncStatus, onSync }: Projek
                 untertitel={projekt?.projektNummer}
                 onZurueck={() => projekt ? auswahl.zurueck() : navigate('/')}
                 aktualisieren={projekt ? undefined : {
-                    label: 'Projekte aktualisieren',
+                    label: 'Projekte neu laden',
                     onClick: () => onSync?.(),
                     dreht: liste.laedt || syncStatus === 'syncing',
                 }}

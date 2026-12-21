@@ -161,7 +161,7 @@ test('Gespeicherte Lohnabrechnung über den Stift korrigieren', async ({ page },
     stand.abrechnungen = [{ ...NOVEMBER, bruttolohn: 2979.8 }];
     await dialog.getByRole('textbox', { name: 'Bruttolohn in €' }).fill('2.979,80');
     await speichern.click();
-    await expect(page.getByText('Lohnabrechnung für Max Mustermann, November 2026 geändert.')).toBeVisible();
+    await expect(page.getByText('Lohnabrechnung für Max Mustermann, November 2026 gespeichert.')).toBeVisible();
     await expect(page.getByText(/Brutto: 2\.979,80\s€/)).toBeVisible();
     expect(stand.gesendet.map(g => `${g.methode} ${g.pfad}`)).toEqual(['PUT /api/lohnabrechnungen/1']);
     expect(feld(stand.gesendet[0].form, 'bruttolohn')).toBe('2979.80');
@@ -218,7 +218,7 @@ test('Mitarbeiter-Übersicht blättert und sucht beim Server', async ({ page }, 
     await expect(page).toHaveURL(/\/mitarbeiter\?seite=2$/);
     await expect(page.getByText('Mustermann 30', { exact: true })).toBeVisible();
     await expect(page.getByText('Seite 2 von 2 · 30 Mitarbeiter')).toBeVisible();
-    await designPruefung(page, info, 'mitarbeiter-uebersicht-seite-2', { primaerAktion: page.getByRole('button', { name: 'Neu' }) });
+    await designPruefung(page, info, 'mitarbeiter-uebersicht-seite-2', { primaerAktion: page.getByRole('button', { name: 'Neuer Mitarbeiter' }) });
 
     await page.getByRole('searchbox', { name: 'Mitarbeiter suchen' }).fill('Mustermann 0');
     await expect(page).toHaveURL(/\/mitarbeiter\?suche=Mustermann\+0$/);

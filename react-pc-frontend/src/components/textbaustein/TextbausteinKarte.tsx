@@ -42,8 +42,8 @@ export function TextbausteinKarte({ baustein, katalog, onBearbeiten, onKopieren 
                     <button
                         type="button"
                         onClick={() => onKopieren(baustein)}
-                        aria-label={`Kopie von „${name}“ anlegen`}
-                        title="Kopie anlegen"
+                        aria-label={`„${name}“ kopieren`}
+                        title="Kopieren"
                         className="pointer-events-auto relative z-10 -mr-1 -mt-1 shrink-0 rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
                     >
                         <Copy className="h-4 w-4" aria-hidden="true" />

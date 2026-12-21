@@ -164,7 +164,7 @@ describe('TiptapToolbar (eigenstaendig exportierte Leiste)', () => {
         erfassterEditor!.destroy();
 
         const { getByText } = render(<TiptapToolbar editor={erfassterEditor} />);
-        expect(getByText('Klicken Sie auf einen Textblock zum Bearbeiten...')).toBeInTheDocument();
+        expect(getByText('Klick auf einen Textblock, um ihn zu bearbeiten …')).toBeInTheDocument();
     });
 
     it('zeigt fuer einen lebenden Editor weiterhin die Rueckgaengig-Pfeile', () => {

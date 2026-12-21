@@ -466,7 +466,7 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
                                 {nachPositionen ? null : anteile.length === 0 ? (
                                     <div className="text-center py-8 text-slate-400 border-2 border-dashed rounded-xl">
                                         <Plus className="w-8 h-8 mx-auto mb-2" />
-                                        <p>Klicken Sie oben, um {isBelegZuordnung ? 'Kostenstellen' : 'Projekte oder Kostenstellen'} zuzuordnen</p>
+                                        <p>Klick oben, um {isBelegZuordnung ? 'Kostenstellen' : 'Projekte oder Kostenstellen'} zuzuordnen</p>
                                     </div>
                                 ) : (
                                     <div className="space-y-3">

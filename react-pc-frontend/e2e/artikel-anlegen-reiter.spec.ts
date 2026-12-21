@@ -76,7 +76,7 @@ test('Artikel mit Bild anlegen, Detailseite öffnet sich, Preis in der Zeile än
 
     await page.goto('/artikel');
     await page.getByRole('button', { name: 'Neu', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Neuen Artikel anlegen' });
+    const dialog = page.getByRole('dialog', { name: 'Neuer Artikel' });
     await expect(dialog).toBeVisible();
 
     // ---- Das Wichtigste: Nummer kommt automatisch ----
@@ -87,7 +87,7 @@ test('Artikel mit Bild anlegen, Detailseite öffnet sich, Preis in der Zeile än
     await page.getByRole('option', { name: 'Laufende Meter' }).click();
     await dialog.getByRole('combobox', { name: 'Werkstoff' }).click();
     await page.getByRole('option', { name: 'Baustahl S235JR' }).click();
-    await designPruefung(page, testInfo, 'artikel-anlegen-wichtig', { primaerAktion: dialog.getByRole('button', { name: 'Artikel anlegen' }) });
+    await designPruefung(page, testInfo, 'artikel-anlegen-wichtig', { primaerAktion: dialog.getByRole('button', { name: 'Artikel speichern' }) });
 
     await dialog.getByRole('button', { name: 'Mehr zu: Artikel-Nr.' }).click();
     await expect(page.getByText(/kann es eine Nummer weiter sein/)).toBeVisible();
@@ -109,12 +109,12 @@ test('Artikel mit Bild anlegen, Detailseite öffnet sich, Preis in der Zeile än
     await expect(dialog.getByRole('img', { name: 'Gewähltes Bild: flachstahl.png' })).toBeVisible();
     await expect(dialog.getByRole('list', { name: 'Gewählte Unterlagen' })).toContainText('datenblatt.pdf');
     await expect(dialog.getByRole('tab', { name: /Bilder & Unterlagen/ })).toContainText('2 Dateien gewählt');
-    await designPruefung(page, testInfo, 'artikel-anlegen-bilder', { primaerAktion: dialog.getByRole('button', { name: 'Artikel anlegen' }) });
+    await designPruefung(page, testInfo, 'artikel-anlegen-bilder', { primaerAktion: dialog.getByRole('button', { name: 'Artikel speichern' }) });
 
     // ---- Anlegen: Artikel, dann Dateien, dann ab auf die Artikelseite ----
-    await dialog.getByRole('button', { name: 'Artikel anlegen' }).click();
+    await dialog.getByRole('button', { name: 'Artikel speichern' }).click();
     await expect(page).toHaveURL(/\/artikel\/77$/);
-    await expect(page.getByText('Artikel A-004143 ist angelegt.')).toBeVisible();
+    await expect(page.getByText('Artikel A-004143 gespeichert.')).toBeVisible();
     expect(mit.angelegt).toHaveLength(1);
     expect(mit.angelegt[0]).toMatchObject({
         produktname: 'Flachstahl 20 x 10', artikelnummer: null, verrechnungseinheit: 'LAUFENDE_METER', werkstoffId: 4,
@@ -131,13 +131,13 @@ test('Artikel mit Bild anlegen, Detailseite öffnet sich, Preis in der Zeile än
     // ---- Preis in der Zeile ändern ----
     await page.getByRole('tab', { name: /Preise & Lieferanten/ }).click();
     await expect(page).toHaveURL(/\/artikel\/77#preise$/);
-    await page.getByRole('button', { name: /^Preis ändern bei Muster Stahlhandel/ }).click();
+    await page.getByRole('button', { name: /^Preis bearbeiten bei Muster Stahlhandel/ }).click();
     const feld = page.getByLabel('Neuer Preis in Euro bei Muster Stahlhandel');
     await feld.fill('7,50');
     const gespeichert = page.waitForResponse((r) => r.url().endsWith('/api/lieferanten/5/artikelpreise'));
     await feld.press('Enter');
     await gespeichert;
     expect(mit.preise).toEqual([{ artikelId: 77, preis: 7.5, externeArtikelnummer: null }]);
-    await expect(page.getByRole('button', { name: /^Preis ändern bei Muster Stahlhandel, bisher 7,50/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Preis bearbeiten bei Muster Stahlhandel, bisher 7,50/ })).toBeVisible();
     await designPruefung(page, testInfo, 'artikel-detail-preise', { ganzeSeite: true });
 });

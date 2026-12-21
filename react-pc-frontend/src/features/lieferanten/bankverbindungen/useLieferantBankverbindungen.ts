@@ -79,7 +79,7 @@ export function useLieferantBankverbindungen(lieferantId: number) {
                 }, 'Bankverbindung konnte nicht gespeichert werden.');
                 ok = true;
                 const iban = formatIban(normalisiereIban(entwurf.iban));
-                toast.success(id === null ? `Bankverbindung ${iban} angelegt.` : `Bankverbindung ${iban} gespeichert.`);
+                toast.success(`Bankverbindung ${iban} gespeichert.`);
                 neuLaden();
             } catch (err) {
                 toast.error(fehlerText(err, 'Bankverbindung konnte nicht gespeichert werden.'));

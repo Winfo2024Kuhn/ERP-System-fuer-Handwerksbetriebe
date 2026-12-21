@@ -69,7 +69,7 @@ describe('Werkstoffe pflegen', { timeout: 30000 }, () => {
         await waitFor(() => expect(gesendet).toHaveLength(1));
         expect(gesendet[0]).toMatchObject({ methode: 'POST', url: '/api/werkstoffe' });
         expect(gesendet[0].body).toMatchObject({ name: 'EN AW-6060', werkstattname: 'Alu', dichte: 2.7, verzinkungsgeeignet: false, pulverbeschichtungsgeeignet: true });
-        expect(await screen.findByText('Der Werkstoff wurde angelegt.')).toBeVisible();
+        expect(await screen.findByText('Der Werkstoff wurde gespeichert.')).toBeVisible();
         expect(screen.queryByTestId('werkstoff-formular')).toBeNull();
     });
 
@@ -78,7 +78,7 @@ describe('Werkstoffe pflegen', { timeout: 30000 }, () => {
         rendern();
         await screen.findByTestId('werkstoff-liste');
 
-        await user.click(screen.getByRole('button', { name: 'Baustahl ändern' }));
+        await user.click(screen.getByRole('button', { name: 'Baustahl bearbeiten' }));
         expect(screen.getByLabelText('Name (technisch) *')).toHaveValue('S235JR');
         expect(screen.getByLabelText('Dichte (kg/dm³)')).toHaveValue('7,85');
         expect(screen.getByLabelText('Feuerverzinken geht')).toBeChecked();

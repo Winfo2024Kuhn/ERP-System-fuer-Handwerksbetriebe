@@ -115,7 +115,7 @@ describe('GutschriftErstellenDialog', () => {
 
         await screen.findByText('Höchstens noch möglich');
         expect(screen.getByRole('radio', { name: /Ganze Rechnung gutschreiben/ })).toBeChecked();
-        await userEvent.click(screen.getByRole('button', { name: 'Gutschrift anlegen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Gutschrift erstellen' }));
 
         await waitFor(() => expect(postBody()).not.toBeNull());
         expect(postBody()).toEqual({
@@ -138,7 +138,7 @@ describe('GutschriftErstellenDialog', () => {
         await userEvent.type(screen.getByLabelText('Betrag netto in Euro *'), '1.000,00');
         expect(screen.getByText(/1\.190,00\s€ brutto\. Höchstens/)).toBeInTheDocument();
         await userEvent.type(screen.getByLabelText('Grund *'), 'Preisnachlass wegen Kratzer');
-        await userEvent.click(screen.getByRole('button', { name: 'Gutschrift anlegen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Gutschrift erstellen' }));
 
         await waitFor(() => expect(postBody()).not.toBeNull());
         const body = postBody();
@@ -163,7 +163,7 @@ describe('GutschriftErstellenDialog', () => {
         await userEvent.click(screen.getByRole('radio', { name: /Teilbetrag gutschreiben/ }));
         await userEvent.type(screen.getByLabelText('Betrag netto in Euro *'), '100,01');
         await userEvent.type(screen.getByLabelText('Grund *'), 'Reklamation');
-        await userEvent.click(screen.getByRole('button', { name: 'Gutschrift anlegen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Gutschrift erstellen' }));
 
         expect((await screen.findAllByText('Höchstens 100,00 € netto sind noch möglich.')).length).toBeGreaterThan(0);
         expect(screen.getByLabelText('Betrag netto in Euro *')).toHaveAttribute('aria-invalid', 'true');
@@ -177,7 +177,7 @@ describe('GutschriftErstellenDialog', () => {
         await screen.findByText('Höchstens noch möglich');
         await userEvent.click(screen.getByRole('radio', { name: /Teilbetrag gutschreiben/ }));
         await userEvent.type(screen.getByLabelText('Betrag netto in Euro *'), '0');
-        await userEvent.click(screen.getByRole('button', { name: 'Gutschrift anlegen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Gutschrift erstellen' }));
 
         expect((await screen.findAllByText('Der Betrag muss größer als 0 sein.')).length).toBeGreaterThan(0);
         expect(screen.getByText(/Bitte einen Grund eingeben/)).toBeInTheDocument();
@@ -190,7 +190,7 @@ describe('GutschriftErstellenDialog', () => {
         const { onClose } = oeffnen();
 
         await screen.findByText('Höchstens noch möglich');
-        await userEvent.click(screen.getByRole('button', { name: 'Gutschrift anlegen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Gutschrift erstellen' }));
 
         expect(await screen.findByText(meldung)).toBeInTheDocument();
         expect(openMock).not.toHaveBeenCalled();
@@ -202,7 +202,7 @@ describe('GutschriftErstellenDialog', () => {
         oeffnen();
 
         await screen.findByText('Höchstens noch möglich');
-        await userEvent.click(screen.getByRole('button', { name: 'Gutschrift anlegen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Gutschrift erstellen' }));
 
         expect(await screen.findByText('Kein Kunde am Projekt hinterlegt.')).toBeInTheDocument();
     });
@@ -213,7 +213,7 @@ describe('GutschriftErstellenDialog', () => {
 
         await waitFor(() => expect(screen.getAllByRole('alert').some(a => a.textContent?.includes('Die Rechnung ist storniert.'))).toBe(true));
         expect(screen.queryByRole('radio')).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Gutschrift anlegen' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Gutschrift erstellen' })).toBeDisabled();
     });
 
     it('sperrt das Anlegen, wenn nichts mehr gutgeschrieben werden kann', async () => {
@@ -221,7 +221,7 @@ describe('GutschriftErstellenDialog', () => {
         oeffnen();
 
         expect(await screen.findByText(/schon vollständig gutgeschrieben/)).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Gutschrift anlegen' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Gutschrift erstellen' })).toBeDisabled();
     });
 
     it('erklärt im Info-Button, was im Hintergrund passiert und was es bewirkt', async () => {
@@ -229,7 +229,7 @@ describe('GutschriftErstellenDialog', () => {
         oeffnen();
 
         await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Gutschrift' }));
-        expect(await screen.findByText(/mit Nummer GU-… angelegt/)).toBeInTheDocument();
+        expect(await screen.findByText(/mit Nummer GU-… erstellt/)).toBeInTheDocument();
         expect(screen.getByText(/Der Auftragswert des Projekts ändert sich nicht/)).toBeInTheDocument();
     });
 });

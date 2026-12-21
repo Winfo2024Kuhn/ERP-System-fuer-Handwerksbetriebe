@@ -289,7 +289,7 @@ export default function LieferantLieferscheinePage() {
                         </div>
                         <div>
                             <p className="font-medium text-rose-900">KI-Analyse</p>
-                            <p className="text-sm text-rose-700">Bitte überprüfen Sie die erkannten Daten.</p>
+                            <p className="text-sm text-rose-700">Bitte prüf die erkannten Daten.</p>
                         </div>
                     </div>
 

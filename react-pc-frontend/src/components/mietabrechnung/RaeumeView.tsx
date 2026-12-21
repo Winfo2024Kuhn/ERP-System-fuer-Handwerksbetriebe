@@ -286,9 +286,9 @@ export function RaeumeView({ mietobjektId }: RaeumeViewProps) {
                             <Building2 className="w-16 h-16 mx-auto" />
                         </div>
                         <h3 className="text-lg font-medium text-slate-900">Noch keine Räume angelegt</h3>
-                        <p className="text-sm text-slate-500 mt-1 mb-4">Erstellen Sie den ersten Raum, um Zähler und Flächen zu verwalten.</p>
+                        <p className="text-sm text-slate-500 mt-1 mb-4">Mit Räumen verwaltest du Zähler und Flächen.</p>
                         <button onClick={handleNewRoom} className="text-rose-600 font-medium hover:text-rose-700 hover:underline">
-                            + Jetzt Raum erstellen
+                            + Ersten Raum hinzufügen
                         </button>
                     </div>
                 )}

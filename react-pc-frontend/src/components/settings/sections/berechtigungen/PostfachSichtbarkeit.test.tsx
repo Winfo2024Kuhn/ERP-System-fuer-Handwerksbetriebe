@@ -111,8 +111,8 @@ describe('PostfachSichtbarkeit', () => {
     it('erklärt leere Listen', async () => {
         stubFetch(() => ({ body: [] }));
         renderListe({ start: leer });
-        expect(await screen.findByText('Noch keine Abteilungen angelegt.')).toBeInTheDocument();
-        expect(await screen.findByText('Noch keine Benutzer angelegt.')).toBeInTheDocument();
+        expect(await screen.findByText('Noch keine Abteilungen.')).toBeInTheDocument();
+        expect(await screen.findByText('Noch keine Benutzer.')).toBeInTheDocument();
         expect(screen.getAllByText('keine gewählt')).toHaveLength(2);
     });
 

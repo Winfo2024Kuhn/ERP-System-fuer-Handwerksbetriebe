@@ -21,7 +21,7 @@ const QUELLE: Record<GemeinkostenZeile['quelle'], string> = {
     BWA: 'aus BWA',
     BWA_VORJAHR: 'aus BWA Vorjahr',
     BELEGE: 'aus Belegen',
-    FESTE_KOSTEN: 'aus Ihren festen Kosten',
+    FESTE_KOSTEN: 'aus deinen festen Kosten',
     EIGEN: 'selbst eingetragen',
 };
 

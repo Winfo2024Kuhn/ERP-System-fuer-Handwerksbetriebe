@@ -5,8 +5,8 @@ import { HintergrundInfo as Info } from '../../components/ui/info-button';
 export const VonHandGeaendertInfo = () => (
     <Info
         titel="von Hand geändert"
-        hintergrund="Zeilen, die Sie anlegen oder ändern, sind markiert. Liest das Programm die BWA neu, bleiben sie unverändert."
-        wirkung="Ihre Korrekturen gehen nicht verloren. Gelöschte gelesene Zeilen kommen beim nächsten „Neu lesen“ allerdings wieder."
+        hintergrund="Zeilen, die du hinzufügst oder änderst, sind markiert. Liest das Programm die BWA neu, bleiben sie unverändert."
+        wirkung="Deine Korrekturen gehen nicht verloren. Gelöschte gelesene Zeilen kommen beim nächsten „Neu lesen“ allerdings wieder."
     />
 );
 
@@ -14,7 +14,7 @@ export const WeggelassenInfo = () => (
     <Info
         titel="Was wird beim Lesen weggelassen?"
         hintergrund="Lohn- und Gehaltskonten, Privatkonten, Erlöse und Material werden beim Lesen weggelassen und nicht gespeichert."
-        wirkung="In kleinen Betrieben könnte man daran ablesen, was einzelne Leute verdienen. Die Lohnkosten holt der Rechner aus den Lohnabrechnungen, Material rechnen Sie direkt beim Auftrag ab."
+        wirkung="In kleinen Betrieben könnte man daran ablesen, was einzelne Leute verdienen. Die Lohnkosten holt der Rechner aus den Lohnabrechnungen, Material rechnest du direkt beim Auftrag ab."
     />
 );
 

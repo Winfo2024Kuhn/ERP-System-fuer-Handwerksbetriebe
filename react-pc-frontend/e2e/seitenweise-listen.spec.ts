@@ -35,7 +35,7 @@ test.describe('Telefon – seitenweise', () => {
         const liste = inhalt(page).getByRole('list', { name: 'Nachrichten auf dem Anrufbeantworter' });
         await expect(liste.locator(':scope > li')).toHaveCount(25);
         await expect(inhalt(page).getByText('25 von 32 angezeigt')).toBeVisible();
-        await designPruefung(page, info, 'anrufbeantworter-seite-1', { primaerAktion: page.getByRole('button', { name: 'Jetzt abholen' }) });
+        await designPruefung(page, info, 'anrufbeantworter-seite-1', { primaerAktion: page.getByRole('button', { name: 'Anrufe abrufen' }) });
         const mehr = inhalt(page).getByRole('button', { name: 'Mehr laden' });
         await mehr.scrollIntoViewIfNeeded();
         await designPruefung(page, info, 'anrufbeantworter-mehr-laden', { primaerAktion: mehr });

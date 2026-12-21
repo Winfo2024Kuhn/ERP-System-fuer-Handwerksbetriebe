@@ -390,19 +390,19 @@ describe('KiSettingsSection – Schlüssel', () => {
         zeige();
 
         await screen.findByRole('heading', { name: 'KI-Funktionen sind an' });
-        await user.click(screen.getByRole('button', { name: 'Schlüssel für Google Gemini entfernen' }));
-        const rueckfrage = await screen.findByRole('dialog', { name: 'Schlüssel für Google Gemini entfernen?' });
+        await user.click(screen.getByRole('button', { name: 'Schlüssel für Google Gemini löschen' }));
+        const rueckfrage = await screen.findByRole('dialog', { name: 'Schlüssel für Google Gemini löschen?' });
         expect(rueckfrage).toHaveTextContent('Schon ausgelesene Daten bleiben erhalten.');
         await user.click(within(rueckfrage).getByRole('button', { name: 'Abbrechen' }));
         expect(aufrufe(mock, '/api/settings/ki/anbieter/GEMINI/schluessel', 'DELETE')).toHaveLength(0);
 
-        await user.click(screen.getByRole('button', { name: 'Schlüssel für Google Gemini entfernen' }));
-        await user.click(within(await screen.findByRole('dialog', { name: 'Schlüssel für Google Gemini entfernen?' })).getByRole('button', { name: 'Schlüssel entfernen' }));
+        await user.click(screen.getByRole('button', { name: 'Schlüssel für Google Gemini löschen' }));
+        await user.click(within(await screen.findByRole('dialog', { name: 'Schlüssel für Google Gemini löschen?' })).getByRole('button', { name: 'Schlüssel löschen' }));
 
-        expect(await screen.findByText('Schlüssel für Google Gemini entfernt.')).toBeInTheDocument();
+        expect(await screen.findByText('Schlüssel für Google Gemini gelöscht.')).toBeInTheDocument();
         expect(aufrufe(mock, '/api/settings/ki/anbieter/GEMINI/schluessel', 'DELETE')).toHaveLength(1);
         expect(screen.getByRole('heading', { name: 'KI-Funktionen sind aus' })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Schlüssel für Google Gemini entfernen' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Schlüssel für Google Gemini löschen' })).not.toBeInTheDocument();
     });
 
     it('sperrt verschlüsselte Schlüssel, solange der Server dafür nicht eingerichtet ist', async () => {
@@ -560,18 +560,18 @@ describe('KiSettingsSection – Anbieter und Modell je Funktion', () => {
         await screen.findByRole('list', { name: 'KI-Funktionen' });
         const zeile = funktionsZeile('Rechnungen, Lieferscheine und Belege auslesen');
         expect(zeile).toHaveTextContent('Folgt dem Standard-Anbieter');
-        await user.click(within(zeile).getByRole('button', { name: 'Ändern: Rechnungen, Lieferscheine und Belege auslesen' }));
+        await user.click(within(zeile).getByRole('button', { name: 'Bearbeiten: Rechnungen, Lieferscheine und Belege auslesen' }));
 
         const segmente = within(zeile).getByRole('radiogroup', { name: 'Anbieter für „Rechnungen, Lieferscheine und Belege auslesen“' });
         expect(within(segmente).getByRole('radio', { name: /Standard \(Google Gemini\)/ })).toHaveAttribute('aria-checked', 'true');
-        expect(within(zeile).getByRole('button', { name: /Übernehmen/ })).toBeDisabled();
+        expect(within(zeile).getByRole('button', { name: /Speichern/ })).toBeDisabled();
 
         await user.click(within(segmente).getByRole('radio', { name: /^Mistral/ }));
         const modell = within(zeile).getByLabelText('Modell von Mistral');
         expect(modell).toHaveTextContent('Standard-Modell von Mistral');
         await user.click(modell);
         await user.click(await within(zeile).findByRole('option', { name: /Mistral Large/ }));
-        await user.click(within(zeile).getByRole('button', { name: /Übernehmen/ }));
+        await user.click(within(zeile).getByRole('button', { name: /Speichern/ }));
 
         expect(await screen.findByText('„Rechnungen, Lieferscheine und Belege auslesen“ läuft jetzt über Mistral · mistral-large-latest.')).toBeInTheDocument();
         expect(letzterBody(mock, '/api/settings/ki/funktionen/DOKUMENT_ANALYSE', 'PUT')).toEqual({ anbieter: 'MISTRAL', modell: 'mistral-large-latest' });
@@ -579,10 +579,10 @@ describe('KiSettingsSection – Anbieter und Modell je Funktion', () => {
         expect(neu).toHaveTextContent('Eigene Wahl: Mistral · mistral-large-latest');
         expect(neu).toHaveTextContent('Läuft');
         expect(within(neu).queryByRole('radiogroup')).not.toBeInTheDocument();
-        expect(within(neu).getByRole('button', { name: /^Ändern:/ })).toHaveFocus();
+        expect(within(neu).getByRole('button', { name: /^Bearbeiten:/ })).toHaveFocus();
 
         // Zurück auf Standard.
-        await user.click(within(neu).getByRole('button', { name: /^Ändern:/ }));
+        await user.click(within(neu).getByRole('button', { name: /^Bearbeiten:/ }));
         await user.click(within(neu).getByRole('button', { name: /Auf Standard zurücksetzen/ }));
         await waitFor(() => expect(funktionsZeile('Rechnungen, Lieferscheine und Belege auslesen')).toHaveTextContent('Folgt dem Standard-Anbieter'));
         expect(letzterBody(mock, '/api/settings/ki/funktionen/DOKUMENT_ANALYSE', 'PUT')).toEqual({ anbieter: null, modell: null });
@@ -599,7 +599,7 @@ describe('KiSettingsSection – Anbieter und Modell je Funktion', () => {
 
         await screen.findByRole('list', { name: 'KI-Funktionen' });
         const zeile = funktionsZeile('Spracheingabe in der Handy-App');
-        await user.click(within(zeile).getByRole('button', { name: /^Ändern:/ }));
+        await user.click(within(zeile).getByRole('button', { name: /^Bearbeiten:/ }));
         await user.click(within(zeile).getByRole('radio', { name: /^Mistral/ }));
         await user.click(within(zeile).getByLabelText('Modell von Mistral'));
 
@@ -626,7 +626,7 @@ describe('KiSettingsSection – Anbieter und Modell je Funktion', () => {
 
         await screen.findByRole('list', { name: 'KI-Funktionen' });
         const zeile = funktionsZeile('Spracheingabe in der Handy-App');
-        await user.click(within(zeile).getByRole('button', { name: /^Ändern:/ }));
+        await user.click(within(zeile).getByRole('button', { name: /^Bearbeiten:/ }));
 
         const mistralSegment = within(zeile).getByRole('radio', { name: /^Mistral/ });
         expect(mistralSegment).toHaveAttribute('aria-disabled', 'true');
@@ -659,9 +659,9 @@ describe('KiSettingsSection – Anbieter und Modell je Funktion', () => {
 
         await screen.findByRole('list', { name: 'KI-Funktionen' });
         const zeile = funktionsZeile('Rechnungen, Lieferscheine und Belege auslesen');
-        await user.click(within(zeile).getByRole('button', { name: /^Ändern:/ }));
+        await user.click(within(zeile).getByRole('button', { name: /^Bearbeiten:/ }));
         await user.click(within(zeile).getByRole('radio', { name: /^Mistral/ }));
-        await user.click(within(zeile).getByRole('button', { name: /Übernehmen/ }));
+        await user.click(within(zeile).getByRole('button', { name: /Speichern/ }));
         expect(await screen.findByText('Der Modellname „x y“ ist ungültig.')).toBeInTheDocument();
         expect(within(zeile).getByRole('radiogroup')).toBeInTheDocument();
     });

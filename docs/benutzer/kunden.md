@@ -17,7 +17,7 @@ Die Kunden stehen als Karten nach Namen sortiert, 12 pro Seite („zurück“ / 
 
 **Nach dem Update:** Die Kundenart der bisherigen Kunden hat das Programm einmal anhand des Namens geschätzt (zum Beispiel „GmbH“ als Firma, „Stadt“ oder „Gemeinde“ als öffentlicher Auftraggeber, alles andere als Privatkunde). Am besten mit „Kundenart“ und „Angaben für E-Rechnung fehlen“ kurz durchgehen und falsch Eingeordnete im Kunden unter „Bearbeiten“ richtigstellen.
 
-## Neuen Kunden anlegen
+## Neuer Kunde
 
 1. **Vorlagen & Stammdaten → Kunden** → „Neuer Kunde“.
 2. Oben die **Kundenart** wählen: „Privatkunde“, „Firma“ oder „Öffentlicher Auftraggeber“ (Stadt, Gemeinde, Landkreis, Schule). Vorgewählt ist „Privatkunde“.
@@ -34,20 +34,20 @@ Die Kunden stehen als Karten nach Namen sortiert, 12 pro Seite („zurück“ / 
 - **Geburtstag:** freiwillig. Ein Tag in der Zukunft lässt sich nicht wählen. Der Geburtstag erscheint im [Kalender](kalender.md) am PC und in der Handy-App, nur mit Tag und Monat, ohne Alter. Wer ihn dort sieht, legt ein Admin unter **Einstellungen → Kalender** fest.
 - **E-Mail:** Mit „Hinzufügen“ bis zu fünf Adressen. Ältere E-Mails von diesen Adressen ordnet das Programm danach selbst den Projekten und Anfragen des Kunden zu.
 
-Einen neuen Kunden kann man auch direkt beim Anlegen eines Projekts oder einer Anfrage erfassen („Neuen Kunden anlegen“). Kundenart, USt-IdNr. und Leitweg-ID gibt es dort genauso.
+Einen neuen Kunden kann man auch direkt beim Anlegen eines Projekts oder einer Anfrage erfassen („Neuer Kunde“). Kundenart, USt-IdNr. und Leitweg-ID gibt es dort genauso.
 
 ## Doppelte Kunden vermeiden
 
 Schon beim Tippen prüft das Programm, ob es den Kunden vielleicht schon gibt (gleiche E-Mail, gleiche Telefon- oder Mobilnummer, gleicher Name mit gleicher PLZ oder Straße). Ein roter oder gelber Hinweis im Formular nennt die Treffer.
 
 Beim Speichern erscheint dann „Möglicher Doppel-Eintrag“:
-- „Trotzdem neu anlegen“, wenn es wirklich ein anderer Kunde ist.
+- „Trotzdem speichern“, wenn es wirklich ein anderer Kunde ist.
 - „Diesen verwenden“, wenn der Kunde schon da ist. Dann wird nichts angelegt; den vorhandenen Kunden in der Liste suchen und öffnen.
 - „Abbrechen“ führt zurück ins Formular.
 
 ## Kundendaten ändern
 
-In **Vorlagen & Stammdaten → Kunden** den Kunden öffnen und oben rechts auf „Bearbeiten“ klicken. Daten ändern und mit „Aktualisieren“ speichern. Auch die Kundenart lässt sich hier ändern. Auch die Kundennummer lässt sich hier ändern; sie muss eindeutig bleiben.
+In **Vorlagen & Stammdaten → Kunden** den Kunden öffnen und oben rechts auf „Bearbeiten“ klicken. Daten ändern und „Speichern“ klicken. Auch die Kundenart lässt sich hier ändern. Auch die Kundennummer lässt sich hier ändern; sie muss eindeutig bleiben.
 
 ## Kunden löschen
 

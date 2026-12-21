@@ -111,9 +111,9 @@ describe('ZeiterfassungFeiertage', () => {
         const user = userEvent.setup();
         renderSeite();
         await screen.findByText('Neujahr');
-        await user.click(screen.getByRole('button', { name: 'Eigenen Feiertag hinzufügen' }));
-        const dialog = await screen.findByRole('dialog', { name: 'Eigenen Feiertag hinzufügen' });
-        await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
+        await user.click(screen.getByRole('button', { name: 'Neuer Feiertag' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Neuer Feiertag' });
+        await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
         expect(await screen.findByText('Bitte ein Datum wählen.')).toBeVisible();
         expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
 
@@ -121,18 +121,18 @@ describe('ZeiterfassungFeiertage', () => {
         await user.click(datum);
         await user.click(await screen.findByRole('button', { name: `01.${monat}.${jahr}` }));
         await user.type(within(dialog).getByRole('textbox', { name: 'Bezeichnung *' }), 'Betriebsfeier');
-        await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
+        await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
         expect(await screen.findByText(`Am 01.${monat}.${jahr} ist schon ein Feiertag eingetragen.`)).toBeVisible();
-        expect(screen.getByRole('dialog', { name: 'Eigenen Feiertag hinzufügen' })).toBeVisible();
+        expect(screen.getByRole('dialog', { name: 'Neuer Feiertag' })).toBeVisible();
 
         await user.click(within(dialog).getByRole('button', { name: /^Datum|01\./ }));
         await user.click(await screen.findByRole('button', { name: `02.${monat}.${jahr}` }));
         await user.click(within(dialog).getByRole('switch', { name: 'Halber Tag' }));
-        await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
+        await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
         expect(await screen.findByText('Betriebsfeier')).toBeVisible();
         const post = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST').at(-1);
         expect(JSON.parse(String(post?.[1]?.body))).toEqual({ datum: `${jahr}-${monat}-02`, bezeichnung: 'Betriebsfeier', halbTag: true });
-        expect(screen.queryByRole('dialog', { name: 'Eigenen Feiertag hinzufügen' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('dialog', { name: 'Neuer Feiertag' })).not.toBeInTheDocument();
     });
 
     it('löscht eigene Feiertage erst nach Rückfrage', async () => {
@@ -154,7 +154,7 @@ describe('ZeiterfassungFeiertage', () => {
         renderSeite();
         expect(await screen.findByText('Heiligabend')).toBeVisible();
         expect(screen.queryByRole('switch')).not.toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Eigenen Feiertag hinzufügen' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Neuer Feiertag' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Feiertage neu generieren' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Mehr zu: Feiertage neu generieren' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /löschen/ })).not.toBeInTheDocument();

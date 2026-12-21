@@ -47,7 +47,7 @@ export const KundeAnlegenForm: React.FC<KundeAnlegenFormProps> = ({
                     <button type="button" onClick={onBack} aria-label="Zurück" title="Zurück" className="text-slate-500 hover:text-slate-700">
                         <ChevronLeft className="w-5 h-5" />
                     </button>
-                    <h3 className="text-lg font-semibold text-slate-900">Neuen Kunden anlegen</h3>
+                    <h3 className="text-lg font-semibold text-slate-900">Neuer Kunde</h3>
                 </div>
             )}
 
@@ -188,7 +188,7 @@ export const KundeAnlegenForm: React.FC<KundeAnlegenFormProps> = ({
                         Abbrechen
                     </Button>
                     <Button type="submit" disabled={f.saving}>
-                        {f.saving ? 'Speichert …' : 'Kunde anlegen'}
+                        {f.saving ? 'Speichert …' : 'Kunde speichern'}
                     </Button>
                 </div>
             </form>

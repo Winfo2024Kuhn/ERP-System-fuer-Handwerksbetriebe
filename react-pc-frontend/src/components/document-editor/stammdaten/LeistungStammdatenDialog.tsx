@@ -18,7 +18,7 @@ import { ORDNER_LADEFEHLER, useLeistungOrdnerWahl } from './useLeistungOrdnerWah
 /** Gleiche Grenze wie im Backend (Spalte `bezeichnung`, 255 Zeichen). */
 export const MAX_NAME_LAENGE = 255;
 const ALLGEMEINER_FEHLER = 'Die Leistung konnte nicht gespeichert werden.';
-const HINWEIS_UNTERSTE_EBENE = 'Bitte wählen Sie einen Ordner der untersten Ebene.';
+const HINWEIS_UNTERSTE_EBENE = 'Bitte wähle einen Ordner der untersten Ebene.';
 
 export interface GewaehlterOrdner {
     id: number;
@@ -64,11 +64,11 @@ export function LeistungStammdatenDialog({ block, ursprungsLeistung, onGespeiche
     // wird nicht still gekürzt („Quadratmeter Wandfl“), sondern der Grund genannt.
     const einheit = bereinigeEinheit(block.unit) || 'Stk';
     const einheitHinweis = einheitPruefen(einheit)
-        ? `Die Einheit „${einheit}“ ist länger als ${MAX_EINHEIT_LAENGE} Zeichen. Bitte kürzen Sie sie in der Position.`
+        ? `Die Einheit „${einheit}“ ist länger als ${MAX_EINHEIT_LAENGE} Zeichen. Bitte kürze sie in der Position.`
         : null;
     const kannSpeichern = nameOk && ordnerOk && !einheitHinweis && !speichert;
     const sperrGrund = !nameOk
-        ? 'Bitte geben Sie der Leistung einen Namen.'
+        ? 'Bitte gib der Leistung einen Namen.'
         : einheitHinweis ?? (!ordnerOk ? HINWEIS_UNTERSTE_EBENE : undefined);
 
     const textVorschau = useMemo(() => htmlZuEinzeiler(block.description), [block.description]);
@@ -153,7 +153,7 @@ export function LeistungStammdatenDialog({ block, ursprungsLeistung, onGespeiche
                             className="rounded-lg"
                         />
                         {!nameBereinigt && (
-                            <p className="mt-1 text-xs text-amber-700">Bitte geben Sie der Leistung einen Namen.</p>
+                            <p className="mt-1 text-xs text-amber-700">Bitte gib der Leistung einen Namen.</p>
                         )}
                     </div>
 

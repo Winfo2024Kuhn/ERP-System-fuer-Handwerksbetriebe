@@ -44,8 +44,8 @@ export function stornoFrage(dok: Pick<AusgangsGeschaeftsDokument, 'typ' | 'dokum
     return {
         title: istGutschrift ? 'Gutschrift stornieren' : 'Rechnung stornieren',
         message: istGutschrift
-            ? `Möchten Sie ${dok.dokumentNummer} wirklich stornieren? Es wird automatisch ein Stornobeleg erstellt, und der offene Betrag der Rechnung steigt wieder um die Gutschrift. Dieser Vorgang kann nicht rückgängig gemacht werden.`
-            : `Möchten Sie ${dok.dokumentNummer} wirklich stornieren? Es wird automatisch eine Stornorechnung erstellt. Dieser Vorgang kann nicht rückgängig gemacht werden.`,
+            ? `Willst du ${dok.dokumentNummer} wirklich stornieren? Es wird automatisch ein Stornobeleg erstellt, und der offene Betrag der Rechnung steigt wieder um die Gutschrift. Dieser Vorgang kann nicht rückgängig gemacht werden.`
+            : `Willst du ${dok.dokumentNummer} wirklich stornieren? Es wird automatisch eine Stornorechnung erstellt. Dieser Vorgang kann nicht rückgängig gemacht werden.`,
         variant: 'danger',
         confirmLabel: 'Stornieren',
     };

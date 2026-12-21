@@ -59,7 +59,7 @@ function LeerInhalt({ liste, abteilungen, onNeu }: { liste: MitarbeiterSeiteStan
     return (
         <>
             <p className="font-medium text-slate-800">Noch keine Mitarbeiter</p>
-            <Button variant="outline" size="sm" onClick={onNeu}><Plus aria-hidden className="h-4 w-4" />Mitarbeiter anlegen</Button>
+            <Button variant="outline" size="sm" onClick={onNeu}><Plus aria-hidden className="h-4 w-4" />Neuer Mitarbeiter</Button>
         </>
     );
 }

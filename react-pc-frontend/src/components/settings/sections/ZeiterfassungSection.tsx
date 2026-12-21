@@ -92,7 +92,7 @@ export function ZeiterfassungSection({ onSaved }: { onSaved?: () => void }) {
                     <Card className="p-4 bg-white">
                         <h4 className="font-semibold text-slate-900">FritzBox Portweiterleitung + DynDNS</h4>
                         <p className="text-sm text-slate-600 mt-1">
-                            Falls Sie eine FritzBox haben, können Sie den Server direkt über das Internet erreichbar machen.
+                            Hast du eine FritzBox, kannst du den Server direkt über das Internet erreichbar machen.
                         </p>
                         <ol className="text-sm text-slate-600 mt-2 list-decimal list-inside space-y-1">
                             <li>FritzBox → Internet → MyFRITZ!-Konto einrichten</li>
@@ -148,8 +148,8 @@ export function ZeiterfassungSection({ onSaved }: { onSaved?: () => void }) {
                 title="QR-Codes für Mitarbeiter"
                 description={
                     <p>
-                        Jeder Mitarbeiter meldet sich mit einem persönlichen Code an. Den QR-Code finden
-                        Sie unter <strong>Mitarbeiter</strong> → Mitarbeiter öffnen → Knopf „QR-Code“ oben
+                        Jeder Mitarbeiter meldet sich mit einem persönlichen Code an. Den QR-Code findest
+                        du unter <strong>Mitarbeiter</strong> → Mitarbeiter öffnen → Knopf „QR-Code“ oben
                         rechts. Hat ein Mitarbeiter noch keinen Code, steht dort „Code erstellen“.
                         Ist ein Handy verloren, im selben Dialog „Neuen Code erstellen“: Der alte Code gilt
                         dann sofort nicht mehr.

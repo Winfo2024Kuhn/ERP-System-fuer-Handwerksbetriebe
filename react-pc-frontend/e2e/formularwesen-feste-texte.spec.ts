@@ -197,7 +197,7 @@ test('frühere Fassung übernehmen und speichern, danach auf Standardtext zurüc
     await expect(neu.dialog.getByText('Stand 13.10.2026 · Fassung 3', { exact: true })).toBeVisible();
     await neu.dialog.getByRole('button', { name: 'Auf Standardtext zurücksetzen', exact: true }).click();
     const frage = page.getByRole('dialog', { name: 'Auf Standardtext zurücksetzen?' });
-    await expect(frage).toContainText('Ihre bisherigen Fassungen bleiben erhalten.');
+    await expect(frage).toContainText('Deine bisherigen Fassungen bleiben erhalten.');
     expect(mitschrift.standard).toBe(0);
 
     const zurueckgesetzt = page.waitForResponse(r => r.url().endsWith(`${ART}/standard`) && r.request().method() === 'POST');
@@ -227,7 +227,7 @@ test('leerer Text wird abgelehnt, eine 400-Meldung des Servers erscheint im Dial
     await page.keyboard.press('Delete');
     await expect(editor).not.toContainText('binnen vierzehn Tagen');
     await dialog.getByRole('button', { name: 'Speichern' }).click();
-    await expect(dialog.getByRole('alert')).toContainText('Der Text ist leer. Bitte geben Sie einen Text ein.');
+    await expect(dialog.getByRole('alert')).toContainText('Der Text ist leer. Bitte gib einen Text ein.');
     expect(mitschrift.put).toHaveLength(0);
 
     // Neuer Text, den der Server ablehnt: seine Meldung steht im Dialog, der Dialog bleibt offen.

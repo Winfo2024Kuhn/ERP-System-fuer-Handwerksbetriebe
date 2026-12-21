@@ -176,14 +176,14 @@ describe('EingangsrechnungenTab – Fehler beim Speichern und Laden', () => {
         renderTab();
 
         expect(await screen.findByText(
-            'Die Eingangsrechnungen konnten nicht geladen werden. Bitte auf „Aktualisieren“ klicken.'
+            'Die Eingangsrechnungen konnten nicht geladen werden. Bitte auf „Neu laden“ klicken.'
         )).toBeInTheDocument();
         expect(screen.getByText('Die Eingangsrechnungen konnten nicht geladen werden.')).toBeInTheDocument();
         expect(screen.queryByText('Keine offenen Eingangsrechnungen')).not.toBeInTheDocument();
         expect(screen.queryByText('Offene Summe')).not.toBeInTheDocument();
 
         listeKlappt = true;
-        await user.click(screen.getByRole('button', { name: /Aktualisieren/ }));
+        await user.click(screen.getByRole('button', { name: /Neu laden/ }));
 
         expect(await screen.findByText('RE-1001')).toBeInTheDocument();
         expect(listenAbrufe(fetchMock)).toBe(2);

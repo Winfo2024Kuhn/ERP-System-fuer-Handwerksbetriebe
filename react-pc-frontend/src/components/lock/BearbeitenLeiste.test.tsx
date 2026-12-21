@@ -6,8 +6,8 @@ import { BearbeitenLeiste } from './BearbeitenLeiste';
 
 // Wortlaut exakt aus der Wording-Tabelle des Plans (Datensatz-Sperren-Fundament).
 const COUNTDOWN_TEXT_45 =
-    'Wird in 45 Sekunden freigegeben — bewegen Sie die Maus, um weiterzuarbeiten.';
-const VERBINDUNG_WEG_TEXT = 'Verbindung weg — Ihre Änderungen sind noch nicht gespeichert.';
+    'Wird in 45 Sekunden freigegeben — beweg die Maus, um weiterzuarbeiten.';
+const VERBINDUNG_WEG_TEXT = 'Verbindung weg — deine Änderungen sind noch nicht gespeichert.';
 
 function renderLeiste(overrides: Partial<ComponentProps<typeof BearbeitenLeiste>> = {}) {
     const onBearbeiten = vi.fn();
@@ -96,7 +96,7 @@ describe('BearbeitenLeiste', () => {
 
             expect(
                 screen.getByText(
-                    'Wird in 0 Sekunden freigegeben — bewegen Sie die Maus, um weiterzuarbeiten.'
+                    'Wird in 0 Sekunden freigegeben — beweg die Maus, um weiterzuarbeiten.'
                 )
             ).toBeInTheDocument();
         });
@@ -107,7 +107,7 @@ describe('BearbeitenLeiste', () => {
             const banner = screen.getByRole('status');
             expect(banner).toHaveAttribute('aria-live', 'polite');
             expect(banner).toHaveTextContent(
-                'Wird in 12 Sekunden freigegeben — bewegen Sie die Maus, um weiterzuarbeiten.'
+                'Wird in 12 Sekunden freigegeben — beweg die Maus, um weiterzuarbeiten.'
             );
         });
     });
@@ -130,17 +130,17 @@ describe('BearbeitenLeiste', () => {
         renderLeiste({ verbleibendeSekunden: 30, verbindungWeg: true });
 
         expect(screen.getByRole('status')).toHaveTextContent(
-            'Wird in 30 Sekunden freigegeben — bewegen Sie die Maus, um weiterzuarbeiten.'
+            'Wird in 30 Sekunden freigegeben — beweg die Maus, um weiterzuarbeiten.'
         );
         expect(screen.getByRole('alert')).toHaveTextContent(VERBINDUNG_WEG_TEXT);
     });
 
-    it('enthaelt keine englischen Fachbegriffe und keine Du-Form im sichtbaren Text', () => {
+    it('enthaelt keine englischen Fachbegriffe und keine Sie-Form im sichtbaren Text', () => {
         renderLeiste({ verbleibendeSekunden: 20, verbindungWeg: true });
 
         const text = document.body.textContent ?? '';
         expect(text).not.toMatch(/\block\b|\bcheckout\b|\bstale\b/i);
-        expect(text).not.toMatch(/\bbewege\b/); // Du-Form ("bewege die Maus") waere falsch, Sie-Form ist "bewegen Sie"
+        expect(text).not.toMatch(/\bSie\b|\bIhre\b/); // im Programm wird geduzt
     });
 
     describe('Deaktivierter Bearbeiten-Knopf erklaert sich (Gulf of Execution)', () => {
@@ -262,19 +262,19 @@ describe('BearbeitenLeiste', () => {
         it('zeigt den Hinweis im Lesen-Modus, wenn zeigeNurLesenHinweis=true gesetzt ist', () => {
             renderLeiste({ modus: 'lesen', zeigeNurLesenHinweis: true });
 
-            expect(screen.getByText('Sie lesen nur mit.')).toBeInTheDocument();
+            expect(screen.getByText('Du liest nur mit.')).toBeInTheDocument();
         });
 
         it('zeigt den Hinweis NICHT, wenn zeigeNurLesenHinweis nicht gesetzt ist (Standardwert false)', () => {
             renderLeiste({ modus: 'lesen' });
 
-            expect(screen.queryByText('Sie lesen nur mit.')).not.toBeInTheDocument();
+            expect(screen.queryByText('Du liest nur mit.')).not.toBeInTheDocument();
         });
 
         it('zeigt den Hinweis NICHT im Bearbeiten-Modus, selbst wenn zeigeNurLesenHinweis=true ist', () => {
             renderLeiste({ modus: 'bearbeiten', zeigeNurLesenHinweis: true });
 
-            expect(screen.queryByText('Sie lesen nur mit.')).not.toBeInTheDocument();
+            expect(screen.queryByText('Du liest nur mit.')).not.toBeInTheDocument();
         });
     });
 });

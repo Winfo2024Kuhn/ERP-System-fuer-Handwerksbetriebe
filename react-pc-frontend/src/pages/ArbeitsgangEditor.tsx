@@ -39,14 +39,14 @@ const formatRate = (value: number | null) => {
 /** Abteilungen werden nur noch von Admins in den Einstellungen gepflegt – hier nur der Weg dorthin. */
 const AbteilungenVerwaltenHinweis = () => (
     <p className="text-sm text-slate-500">
-        Abteilungen legen Sie unter{' '}
+        Abteilungen legst du unter{' '}
         <Link
             to="/einstellungen#berechtigungen"
             className="font-medium text-rose-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded"
         >
             Einstellungen → Abteilungen &amp; Rechte
         </Link>
-        {' '}an, benennen sie dort um oder löschen sie.
+        {' '}an, benennst sie dort um oder löschst sie.
     </p>
 );
 
@@ -293,7 +293,7 @@ export default function ArbeitsgangEditor() {
 
     // Delete Arbeitsgang
     const handleDeleteArbeitsgang = async (id: number) => {
-        if (!await confirmDialog({ title: 'Arbeitsgang löschen', message: 'Möchten Sie diesen Arbeitsgang wirklich löschen?', variant: 'danger', confirmLabel: 'Löschen' })) return;
+        if (!await confirmDialog({ title: 'Arbeitsgang löschen', message: 'Möchtest du diesen Arbeitsgang wirklich löschen?', variant: 'danger', confirmLabel: 'Löschen' })) return;
         try {
             const res = await fetch(`/api/arbeitsgaenge/${id}`, { method: 'DELETE' });
             if (res.ok) {
@@ -339,7 +339,7 @@ export default function ArbeitsgangEditor() {
                     </Button>
                     <Button variant="outline" size="sm" onClick={loadData} disabled={loading}>
                         <RefreshCw className={cn("w-4 h-4 mr-2", loading && "animate-spin")} />
-                        Aktualisieren
+                        Neu laden
                     </Button>
                 </>
             }
@@ -405,7 +405,7 @@ export default function ArbeitsgangEditor() {
                         />
                     ) : (
                         <Card className="p-10 text-center text-slate-500 border-dashed">
-                            Wählen Sie eine Abteilung aus
+                            Wähle eine Abteilung aus
                         </Card>
                     )}
                 </Card>
@@ -439,7 +439,7 @@ export default function ArbeitsgangEditor() {
                                 <div className="rounded-xl border border-dashed border-slate-300 p-4 bg-slate-50">
                                     <h4 className="text-sm font-semibold text-slate-900 mb-2">Hinweis</h4>
                                     <p className="text-sm text-slate-600 leading-relaxed flex items-center gap-1">
-                                        Nach dem Erstellen können Sie mit dem Stift-Icon
+                                        Nach dem Speichern kannst du mit dem Stift-Icon
                                         <Pencil className="w-3.5 h-3.5 inline text-rose-600" />
                                         den Stundensatz für das aktuelle Jahr festlegen.
                                     </p>
@@ -453,7 +453,7 @@ export default function ArbeitsgangEditor() {
                                         disabled={!newBeschreibung.trim() || creatingArbeitsgang}
                                     >
                                         <Save className="w-4 h-4" />
-                                        {creatingArbeitsgang ? 'Erstellt...' : 'Erstellen'}
+                                        {creatingArbeitsgang ? 'Speichert …' : 'Speichern'}
                                     </Button>
                                     <Button
                                         variant="outline"
@@ -467,7 +467,7 @@ export default function ArbeitsgangEditor() {
                         </Card>
                     ) : (
                         <Card className="p-10 h-full border-dashed border-slate-200 text-center text-slate-500">
-                            Wählen Sie eine Abteilung aus, um einen neuen Arbeitsgang anzulegen.
+                            Wähle eine Abteilung aus, um einen neuen Arbeitsgang anzulegen.
                         </Card>
                     )}
                 </div>

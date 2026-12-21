@@ -40,7 +40,7 @@ describe('ResturlaubKarte', () => {
         render(<ConfirmProvider><ResturlaubKarte /></ConfirmProvider>);
         expect(await screen.findByText('Gespeichert: Resturlaub verfällt nach dem 31. März des Folgejahres.')).toBeVisible();
         expect(screen.getByRole('radio', { name: /Resturlaub wird übertragen und verfällt/ })).toBeChecked();
-        expect(screen.getByText(/Gesetzlich verfällt Resturlaub am 31\. März – aber nur, wenn Sie Ihre Leute vorher/)).toBeVisible();
+        expect(screen.getByText(/Gesetzlich verfällt Resturlaub am 31\. März – aber nur, wenn du deine Leute vorher/)).toBeVisible();
         expect(screen.getByRole('button', { name: /Regel speichern/ })).toBeDisabled();
     });
 
@@ -100,7 +100,7 @@ describe('ResturlaubKarte', () => {
 
         await user.click(screen.getByRole('combobox', { name: 'Verfallsmonat' }));
         await user.click(screen.getByRole('option', { name: 'Januar' }));
-        expect(screen.getByText('Früher als 31. März ist nur erlaubt, wenn Ihr Tarifvertrag das vorsieht.')).toBeVisible();
+        expect(screen.getByText('Früher als 31. März ist nur erlaubt, wenn dein Tarifvertrag das vorsieht.')).toBeVisible();
 
         await user.click(screen.getByRole('button', { name: /Regel speichern/ }));
         expect(await screen.findByText(/Gesetzlich muss Resturlaub bis mindestens 31\. März genommen werden können/)).toBeVisible();

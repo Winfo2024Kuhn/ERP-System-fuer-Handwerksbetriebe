@@ -41,7 +41,7 @@ export function ladeBwa(id: number): Promise<Bwa> {
 
 /** Leere BWA zum Eintippen; `monat: null` = Jahreswerte. */
 export function legeBwaVonHandAn(jahr: number, monat: number | null): Promise<Bwa> {
-    return apiJson(`${BASIS}/hand`, json('POST', { jahr, monat }), 'Die BWA konnte nicht angelegt werden.');
+    return apiJson(`${BASIS}/hand`, json('POST', { jahr, monat }), 'Die BWA konnte nicht gespeichert werden.');
 }
 
 export function aendereBwaKopf(id: number, anfrage: BwaKopfAnfrage): Promise<Bwa> {
@@ -53,7 +53,7 @@ export function leseBwaNeu(id: number): Promise<Bwa> {
 }
 
 export function legeBwaZeileAn(id: number, anfrage: BwaPositionAnfrage): Promise<BwaPosition> {
-    return apiJson(`${BASIS}/${id}/positionen`, json('POST', anfrage), 'Die Zeile konnte nicht angelegt werden.');
+    return apiJson(`${BASIS}/${id}/positionen`, json('POST', anfrage), 'Die Zeile konnte nicht hinzugefügt werden.');
 }
 
 export function aendereBwaZeile(id: number, positionId: number, anfrage: BwaPositionAnfrage): Promise<BwaPosition> {

@@ -222,7 +222,7 @@ describe('DocumentEditorPage', () => {
             await screen.findByRole('button', { name: 'Fertig' });
             expect(screen.getByTestId('mock-editor')).toHaveAttribute('data-readonly', 'false');
             expect(screen.getByTestId('mock-editor')).toHaveAttribute('data-dokument-id', String(DOKUMENT_ID));
-            expect(screen.queryByText('Sie lesen nur mit.')).not.toBeInTheDocument();
+            expect(screen.queryByText('Du liest nur mit.')).not.toBeInTheDocument();
         });
 
         it('"Fertig" gibt frei (readOnly, "Sie lesen nur mit."), "Bearbeiten" erwirbt danach neu', async () => {
@@ -241,7 +241,7 @@ describe('DocumentEditorPage', () => {
                     expect.objectContaining({ method: 'DELETE' })
                 )
             );
-            expect(await screen.findByText('Sie lesen nur mit.')).toBeInTheDocument();
+            expect(await screen.findByText('Du liest nur mit.')).toBeInTheDocument();
             expect(screen.getByTestId('mock-editor')).toHaveAttribute('data-readonly', 'true');
             expect(screen.getByRole('button', { name: 'Bearbeiten' })).toBeEnabled();
 
@@ -301,7 +301,7 @@ describe('DocumentEditorPage', () => {
                 await waitFor(() => {
                     expect(screen.queryByRole('button', { name: 'Fertig' })).not.toBeInTheDocument();
                     expect(screen.queryByRole('button', { name: 'Bearbeiten' })).not.toBeInTheDocument();
-                    expect(screen.queryByText('Sie lesen nur mit.')).not.toBeInTheDocument();
+                    expect(screen.queryByText('Du liest nur mit.')).not.toBeInTheDocument();
                 });
                 // Der Editor-Bereich selbst bleibt (der echte Editor entscheidet
                 // intern, ob er TabSchliessenHinweis zeigt) -- nur die Leiste der
@@ -356,7 +356,7 @@ describe('DocumentEditorPage', () => {
 
             await user.click(screen.getByRole('button', { name: 'Fertig' }));
 
-            expect(await screen.findByText('Sie lesen nur mit.')).toBeInTheDocument();
+            expect(await screen.findByText('Du liest nur mit.')).toBeInTheDocument();
             expect(screen.getByRole('button', { name: 'Bearbeiten' })).toBeInTheDocument();
         });
     });

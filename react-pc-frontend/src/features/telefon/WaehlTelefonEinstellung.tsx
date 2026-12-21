@@ -53,7 +53,7 @@ export function WaehlTelefonEinstellung() {
             title="Telefon an diesem Rechner"
             description={(
                 <p>
-                    Bei „Zurückrufen“ klingelt zuerst dieses Telefon. Nehmen Sie ab, wählt die FRITZ!Box die Nummer.
+                    Bei „Zurückrufen“ klingelt zuerst dieses Telefon. Nimmst du ab, wählt die FRITZ!Box die Nummer.
                     Die Auswahl gilt nur für diesen Rechner.
                 </p>
             )}
@@ -75,9 +75,9 @@ export function WaehlTelefonEinstellung() {
                     )}
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
-                    <Button type="button" variant="outline" size="sm" onClick={() => setAuswahlOffen(true)}>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setAuswahlOffen(true)} aria-label={telefon ? 'Telefon wechseln' : undefined}>
                         <Phone aria-hidden="true" className="h-4 w-4" />
-                        {telefon ? 'Ändern' : 'Telefon auswählen'}
+                        {telefon ? 'Wechseln' : 'Telefon auswählen'}
                     </Button>
                     {telefon && (
                         <Button
@@ -103,7 +103,7 @@ export function WaehlTelefonEinstellung() {
                     className="flex items-center gap-2 rounded-lg px-1 py-1 text-sm font-medium text-rose-700 transition-colors hover:text-rose-800 focus:outline-none focus:ring-2 focus:ring-rose-500"
                 >
                     <ChevronDown aria-hidden="true" className={cn('h-4 w-4 motion-safe:transition-transform', anleitungOffen && 'rotate-180')} />
-                    So telefonieren Sie am PC mit Headset
+                    So telefonierst du am PC mit Headset
                 </button>
                 {anleitungOffen && (
                     <div id={anleitungId} className="mt-3 space-y-4">
@@ -129,7 +129,7 @@ export function WaehlTelefonEinstellung() {
             <TelefonAuswahlDialog
                 offen={auswahlOffen}
                 aktuell={telefon}
-                bestaetigenText="Übernehmen"
+                bestaetigenText="Speichern"
                 onWaehlen={(name) => {
                     setzeTelefon(name);
                     setAuswahlOffen(false);

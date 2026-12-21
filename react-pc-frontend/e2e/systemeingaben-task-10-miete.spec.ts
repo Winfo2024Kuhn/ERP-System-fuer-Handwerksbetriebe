@@ -25,13 +25,13 @@ test('Miete: eigene Dialoge, Kommazahlen und optionale Verbrauchsberechnung', as
     await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/miete');
     await page.getByRole('button', { name: 'Neues Objekt', exact: true }).click();
-    await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible(); expect(writes).toHaveLength(0);
     await designPruefung(page, info, 'miete-objekt-pflichtname');
     await page.getByRole('button', { name: 'Abbrechen', exact: true }).click(); expect(writes).toHaveLength(0);
     await page.getByRole('button', { name: 'Neues Objekt', exact: true }).click();
     await page.getByRole('textbox', { name: 'Name des Mietobjekts' }).fill('Zweites Testobjekt');
-    await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect.poll(() => writes.length).toBe(1);
     await page.getByRole('button', { name: 'Parteien', exact: true }).click();
     await page.getByRole('button', { name: /Partei hinzufügen/ }).click();
@@ -43,7 +43,7 @@ test('Miete: eigene Dialoge, Kommazahlen und optionale Verbrauchsberechnung', as
     await page.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect.poll(() => writes.find(w => w.path.endsWith('/parteien'))?.body.monatlicherVorschuss).toBe(12.5);
     await page.getByRole('button', { name: 'Räume & Zähler', exact: true }).click();
-    await page.getByRole('button', { name: /Raum hinzufügen/ }).click();
+    await page.getByRole('button', { name: '+ Raum hinzufügen', exact: true }).click();
     await page.getByRole('textbox', { name: 'Bezeichnung', exact: true }).fill('Testzimmer');
     const area = page.getByRole('textbox', { name: 'Fläche (m²)' });
     await area.click(); await expect(area).toHaveValue(''); await area.fill('12,');

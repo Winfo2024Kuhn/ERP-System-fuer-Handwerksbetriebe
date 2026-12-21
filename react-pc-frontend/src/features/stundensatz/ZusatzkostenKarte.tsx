@@ -55,7 +55,7 @@ export function ZusatzkostenKarte({ ergebnis, speichere }: ZusatzkostenKarteProp
                                 <td className={ZAHL_ZELLE}>{formatEur(k.betragJahr)}</td>
                                 <td className="w-24 py-2 pl-4">
                                     <div className="flex justify-end gap-1">
-                                        <button type="button" aria-label={`${k.bezeichnung} ändern`} title="Ändern" onClick={() => setOffen(k)}
+                                        <button type="button" aria-label={`${k.bezeichnung} bearbeiten`} title="Bearbeiten" onClick={() => setOffen(k)}
                                             className="rounded p-1.5 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500">
                                             <Pencil aria-hidden="true" className="h-4 w-4" />
                                         </button>

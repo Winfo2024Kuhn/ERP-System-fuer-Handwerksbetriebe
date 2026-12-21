@@ -52,7 +52,7 @@ export default function LeistungenUndKategorien() {
     // Ungespeichertes nicht stillschweigend verlieren: beim Ordnerwechsel und beim Verlassen der Seite nachfragen.
     const verwerfenFragen = useCallback(() => bestaetigen({
         title: 'Änderungen verwerfen?',
-        message: 'Sie haben Änderungen, die noch nicht gespeichert sind. Wenn Sie jetzt wechseln, gehen sie verloren.',
+        message: 'Du hast Änderungen, die noch nicht gespeichert sind. Wenn du jetzt wechselst, gehen sie verloren.',
         confirmLabel: 'Verwerfen und wechseln',
         cancelLabel: 'Weiter bearbeiten',
         variant: 'warning',
@@ -71,7 +71,7 @@ export default function LeistungenUndKategorien() {
             ribbonCategory="Vorlagen & Stammdaten"
             title="Leistungen & Kategorien"
             titelInfo={<InfoSeite />}
-            subtitle="Ihre Leistungen in Ordnern – dieselben Ordner ordnen auch Ihre Projekte ein."
+            subtitle="Deine Leistungen in Ordnern – dieselben Ordner ordnen auch deine Projekte ein."
         >
             {ladeStatus === 'laedt' && <LadeAnzeige text="Ordner und Leistungen werden geladen …" onErneut={daten.erneutLaden} />}
             {ladeStatus === 'fehler' && (
@@ -142,7 +142,7 @@ export default function LeistungenUndKategorien() {
                             <>
                                 <div>
                                     <h2 className="text-xl font-bold text-slate-900">Alle Ordner</h2>
-                                    <p className="text-sm text-slate-500">Wie viel Zeit steckt in welchem Bereich? Wählen Sie einen Ordner für Details.</p>
+                                    <p className="text-sm text-slate-500">Wie viel Zeit steckt in welchem Bereich? Wähle einen Ordner für Details.</p>
                                 </div>
                                 <UebersichtAuswertung jahr={jahr} onJahr={setJahr} onWaehlen={(id) => waehle(id, 'auswertung')} keineOrdner={daten.ordner.length === 0} />
                             </>

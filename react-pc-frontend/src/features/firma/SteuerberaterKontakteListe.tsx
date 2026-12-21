@@ -31,7 +31,7 @@ export function SteuerberaterKontakteListe({ steuerberater, onNeu, onBearbeiten,
                 ))}
                 {steuerberater.length === 0 && (
                     <div className="col-span-2 text-center py-8 text-slate-400">
-                        Noch keine Steuerberater angelegt
+                        Noch keine Steuerberater eingetragen
                     </div>
                 )}
             </div>

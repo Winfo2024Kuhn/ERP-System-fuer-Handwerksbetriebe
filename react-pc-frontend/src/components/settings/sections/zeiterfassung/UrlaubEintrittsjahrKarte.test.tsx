@@ -39,14 +39,14 @@ describe('UrlaubEintrittsjahrKarte', () => {
         expect(await screen.findByRole('radio', { name: /Voller Urlaub bei Eintritt bis 1\. Juli/ })).toBeChecked();
         expect(screen.getByText('Gesetzlicher Standard')).toBeVisible();
         expect(screen.getByRole('button', { name: /Eintrittsjahr speichern/ })).toBeDisabled();
-        expect(screen.queryByText(/Nur wählen, wenn Ihr Arbeitsvertrag/)).toBeNull();
+        expect(screen.queryByText(/Nur wählen, wenn dein Arbeitsvertrag/)).toBeNull();
     });
 
     it('speichert „immer anteilig" mit Hinweis auf Vertrag oder Tarif', async () => {
         const onSaved = vi.fn();
         render(<UrlaubEintrittsjahrKarte onSaved={onSaved} />);
         fireEvent.click(await screen.findByRole('radio', { name: /Immer anteilig/ }));
-        expect(screen.getByText(/Nur wählen, wenn Ihr Arbeitsvertrag oder Tarifvertrag/)).toBeVisible();
+        expect(screen.getByText(/Nur wählen, wenn dein Arbeitsvertrag oder Tarifvertrag/)).toBeVisible();
 
         fireEvent.click(screen.getByRole('button', { name: /Eintrittsjahr speichern/ }));
 

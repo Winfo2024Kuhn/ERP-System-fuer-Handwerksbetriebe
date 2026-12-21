@@ -121,7 +121,7 @@ describe('DocumentEditorPage – Ansicht eines Stands', () => {
         const editor = await screen.findByTestId('mock-editor');
         expect(editor).toHaveAttribute('data-readonly', 'true');
         expect(editor).toHaveAttribute('data-stand', '3');
-        expect(screen.getByText('Sie sehen Stand 3 vom 12.11.2026, 14:32 Uhr, exportiert von Max Mustermann. Dieser Stand ist eingefroren.')).toBeInTheDocument();
+        expect(screen.getByText('Du siehst Stand 3 vom 12.11.2026, 14:32 Uhr, exportiert von Max Mustermann. Dieser Stand ist eingefroren.')).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Zum aktuellen Stand' })).toHaveAttribute('href', '/dokument-editor?dokumentId=1');
         expect(screen.getByRole('button', { name: 'Stand 3 wiederherstellen' })).toBeEnabled();
         expect(lockAufrufe(mock)).toBe(0);
@@ -143,7 +143,7 @@ describe('DocumentEditorPage – Ansicht eines Stands', () => {
         zeige('/dokument-editor?dokumentId=1&stand=3');
         const knopf = await screen.findByRole('button', { name: 'Stand 3 wiederherstellen' });
         await waitFor(() => expect(knopf).toBeDisabled());
-        expect(knopf).toHaveAccessibleDescription('Das Dokument lässt sich nicht mehr ändern (gebucht, angenommen oder storniert). Ältere Stände können Sie nur ansehen.');
+        expect(knopf).toHaveAccessibleDescription('Das Dokument lässt sich nicht mehr ändern (gebucht, angenommen oder storniert). Ältere Stände kannst du nur ansehen.');
     });
 
     it('stellt nach Bestätigung wieder her und wechselt zum aktuellen Stand', async () => {
@@ -197,7 +197,7 @@ describe('DocumentEditorPage – Stand wurde wiederhergestellt', () => {
 
         act(() => notifyInhaltZurueckgeholt({ dokumentId: 1, standNummer: 3 }));
 
-        expect(await screen.findByText('Stand 3 wurde wiederhergestellt. Ihre letzten, noch nicht gespeicherten Eingaben in diesem Fenster wurden verworfen.')).toBeInTheDocument();
+        expect(await screen.findByText('Stand 3 wurde wiederhergestellt. Deine letzten, noch nicht gespeicherten Eingaben in diesem Fenster wurden verworfen.')).toBeInTheDocument();
         expect(screen.queryByText('Stand 3 wurde wiederhergestellt. Das Dokument ist neu geladen.')).not.toBeInTheDocument();
         expect(zustand.mounts).toBe(vorher + 1);
     });

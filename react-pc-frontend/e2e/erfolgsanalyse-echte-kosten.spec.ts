@@ -126,7 +126,7 @@ test('Erfolgsanalyse als Admin: Gewinn aus echtem Geld, Hinweis auf fehlende Loh
     await expect(karte(page, 'Einkauf')).toHaveText(/10\.000,00\s€.*Bezahlte Eingangsrechnungen/);
     await expect(karte(page, 'Löhne')).toHaveText(/10\.000,00\s€/);
     await expect(karte(page, 'Ausgaben')).toHaveText(/20\.000,00\s€/);
-    const stand = inhalt(page).getByRole('region', { name: 'So stehen Sie gerade' });
+    const stand = inhalt(page).getByRole('region', { name: 'So stehst du gerade' });
     await expect(stand.getByRole('row', { name: /Umsatz/ })).toContainText(/gestellte Rechnungen, netto/);
     await expect(stand.getByRole('row', { name: /Bleibt übrig/ })).toContainText(/25\.000,00\s€/);
     await expect(stand).toContainText(/Kommt noch rein: 5\.950,00\s€ brutto aus 2 offenen Kundenrechnungen/);
@@ -149,7 +149,7 @@ test('Erfolgsanalyse als Admin: Gewinn aus echtem Geld, Hinweis auf fehlende Loh
 
     await inhalt(page).getByRole('button', { name: 'Mehr zu: So wird der Gewinn gerechnet' }).click();
     const erklaerung = page.getByRole('dialog', { name: 'So wird der Gewinn gerechnet' });
-    await expect(erklaerung).toContainText('Ihre eigenen Stunden und die Stundensätze aus der Kalkulation werden hier nicht abgezogen.');
+    await expect(erklaerung).toContainText('Deine eigenen Stunden und die Stundensätze aus der Kalkulation werden hier nicht abgezogen.');
     await expect(erklaerung).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: info.outputPath('gewinn-info-offen.png') });
     await page.keyboard.press('Escape');

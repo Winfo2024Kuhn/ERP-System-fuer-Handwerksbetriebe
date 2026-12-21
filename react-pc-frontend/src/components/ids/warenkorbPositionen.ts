@@ -112,7 +112,7 @@ export type PruefErgebnis =
  * Was nicht ins Dokument soll, nimmt der Nutzer vorher aus der Liste.
  */
 export function pruefeZeilen(entwuerfe: ZeilenEntwurf[]): PruefErgebnis {
-    if (entwuerfe.length === 0) return { gueltig: false, meldung: 'Keine Artikel in der Liste – bitte erst Artikel aus dem Shop holen.' };
+    if (entwuerfe.length === 0) return { gueltig: false, meldung: 'Keine Artikel in der Liste – bitte erst Artikel aus dem Shop abrufen.' };
     const zeilen: WarenkorbZeile[] = [];
     for (const z of entwuerfe) {
         const name = z.bezeichnung.trim();
@@ -247,8 +247,8 @@ export function gueltigeZeilen(entwuerfe: ZeilenEntwurf[]): WarenkorbZeile[] {
 /** „2 Preise aktualisiert, 1 Artikel angelegt“ – das Ergebnis des Artikelstamm-Abgleichs in einem Satz. */
 export function artikelstammErgebnisText(ergebnis: { aktualisiert: number; angelegt: number }): string {
     const teile: string[] = [];
-    if (ergebnis.aktualisiert > 0) teile.push(`${ergebnis.aktualisiert} ${ergebnis.aktualisiert === 1 ? 'Preis' : 'Preise'} aktualisiert`);
-    if (ergebnis.angelegt > 0) teile.push(`${ergebnis.angelegt} Artikel angelegt`);
+    if (ergebnis.aktualisiert > 0) teile.push(`${ergebnis.aktualisiert} ${ergebnis.aktualisiert === 1 ? 'neuer Preis' : 'neue Preise'} gespeichert`);
+    if (ergebnis.angelegt > 0) teile.push(`${ergebnis.angelegt} ${ergebnis.angelegt === 1 ? 'neuer Artikel' : 'neue Artikel'} gespeichert`);
     return teile.length > 0 ? `${teile.join(', ')}.` : 'Im Artikelstamm hat sich nichts geändert.';
 }
 

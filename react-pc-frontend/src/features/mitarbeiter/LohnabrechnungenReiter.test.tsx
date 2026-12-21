@@ -26,7 +26,7 @@ const zeichne = (d: LohnabrechnungenDaten) => render(<ToastProvider><Lohnabrechn
 describe('LohnabrechnungenReiter', () => {
     it('erklärt eine leere Liste und wie man nachträgt', () => {
         zeichne(daten([]));
-        expect(screen.getByText('Lohnabrechnungen kommen automatisch aus den E-Mails des Steuerberaters. Fehlt eine, können Sie sie hier nachtragen.')).toBeVisible();
+        expect(screen.getByText('Lohnabrechnungen kommen automatisch aus den E-Mails des Steuerberaters. Fehlt eine, kannst du sie hier nachtragen.')).toBeVisible();
     });
 
     it('zeigt Ansehen und Herunterladen nur bei Abrechnungen mit PDF und kennzeichnet von Hand nachgetragene', () => {
@@ -64,7 +64,7 @@ describe('LohnabrechnungenReiter', () => {
         await userEvent.type(screen.getByRole('textbox', { name: 'Bruttolohn in €' }), '2.900');
         await userEvent.click(screen.getByRole('button', { name: 'Lohnabrechnung speichern' }));
 
-        expect(await screen.findByText('Lohnabrechnung für Max Mustermann, Februar 2026 geändert.')).toBeVisible();
+        expect(await screen.findByText('Lohnabrechnung für Max Mustermann, Februar 2026 gespeichert.')).toBeVisible();
         expect(d.neuLaden).toHaveBeenCalledTimes(1);
         expect(screen.queryByRole('dialog', { name: 'Lohnabrechnung bearbeiten' })).toBeNull();
     });

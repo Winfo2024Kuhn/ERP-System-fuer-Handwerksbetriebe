@@ -26,7 +26,7 @@ describe('InfoTexte', () => {
         expect(text).not.toContain(' – ');
     });
 
-    it('erklärt das Hochladen mehrerer Dateien ohne Bedingungssatz in Sie-Form', async () => {
+    it('erklärt das Hochladen mehrerer Dateien ohne Bedingungssatz in du-Form', async () => {
         const user = userEvent.setup();
         render(<HochladenInfo />);
         await user.click(screen.getByRole('button', { name: 'Mehr zu: Mehrere Dateien hochladen' }));

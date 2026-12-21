@@ -244,7 +244,7 @@ export default function LieferantenEditor() {
         <PageLayout
             ribbonCategory="Stammdaten"
             title="LIEFERANTENÜBERSICHT"
-            subtitle="Übersicht und Verwaltung Ihrer Lieferanten."
+            subtitle="Übersicht und Verwaltung deiner Lieferanten."
             actions={
                 <>
                     <Button size="sm" onClick={handleCreate}>
@@ -253,7 +253,7 @@ export default function LieferantenEditor() {
                     </Button>
                     <Button variant="outline" size="sm" onClick={liste.neuLaden}>
                         <RefreshCw className={cn("w-4 h-4 mr-2", liste.loading && "animate-spin")} />
-                        Aktualisieren
+                        Neu laden
                     </Button>
                 </>
             }

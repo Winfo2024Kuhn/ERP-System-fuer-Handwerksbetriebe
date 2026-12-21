@@ -52,7 +52,7 @@ describe('BwaListe', () => {
         const dialog = await screen.findByRole('dialog', { name: 'BWA September 2026' });
         await userEvent.click(within(dialog).getByRole('combobox', { name: 'Art der Datei' }));
         await userEvent.click(screen.getByRole('option', { name: 'Auswertung (nur ablegen)' }));
-        await userEvent.click(within(dialog).getByRole('button', { name: 'Fertig' }));
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }));
         expect(u.ladeBwaNeu).toHaveBeenCalled();
     });
 

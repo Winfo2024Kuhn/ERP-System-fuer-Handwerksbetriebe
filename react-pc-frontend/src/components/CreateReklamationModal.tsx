@@ -130,7 +130,7 @@ export function CreateReklamationModal({ isOpen, onClose, lieferantId, onSuccess
             onClose();
         } catch (error) {
             console.error(error);
-            toast.error("Fehler beim Erstellen der Reklamation.");
+            toast.error("Reklamation konnte nicht gespeichert werden.");
         } finally {
             setSubmitting(false);
         }
@@ -140,7 +140,7 @@ export function CreateReklamationModal({ isOpen, onClose, lieferantId, onSuccess
         <Dialog open={isOpen} onOpenChange={onClose}>
             <DialogContent className="sm:max-w-[600px]">
                 <DialogHeader>
-                    <DialogTitle>Neue Reklamation erstellen</DialogTitle>
+                    <DialogTitle>Neue Reklamation</DialogTitle>
                 </DialogHeader>
 
                 <div className="space-y-6 py-4">
@@ -149,7 +149,7 @@ export function CreateReklamationModal({ isOpen, onClose, lieferantId, onSuccess
                         <Label>Beschreibung / Grund der Reklamation</Label>
                         <textarea
                             className="flex min-h-[100px] w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm ring-offset-white placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                            placeholder="Beschreiben Sie das Problem..."
+                            placeholder="Beschreib das Problem …"
                             value={beschreibung}
                             onChange={(e) => setBeschreibung(e.target.value)}
                         />
@@ -249,7 +249,7 @@ export function CreateReklamationModal({ isOpen, onClose, lieferantId, onSuccess
                         disabled={!beschreibung || submitting}
                     >
                         {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Reklamation erstellen
+                        Reklamation speichern
                     </Button>
                 </DialogFooter>
             </DialogContent>

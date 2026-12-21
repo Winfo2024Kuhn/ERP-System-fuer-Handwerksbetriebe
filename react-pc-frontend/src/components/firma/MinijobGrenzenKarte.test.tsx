@@ -81,7 +81,7 @@ describe('MinijobGrenzenKarte', () => {
 
     it('ändert eine Grenze per PUT', async () => {
         zeichne();
-        await userEvent.click(await screen.findByRole('button', { name: 'Minijob-Grenze ab 01.01.2026 ändern' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Minijob-Grenze ab 01.01.2026 bearbeiten' }));
         const dialog = screen.getByRole('dialog', { name: 'Minijob-Grenze ändern' });
         const feld = within(dialog).getByRole('textbox', { name: 'Betrag im Monat (€)' });
         expect(feld).toHaveValue('603');

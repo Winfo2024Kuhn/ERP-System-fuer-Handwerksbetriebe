@@ -65,7 +65,7 @@ function zeichne(bild: HTMLImageElement, breite: number, hoehe: number, weisserH
     canvas.width = breite;
     canvas.height = hoehe;
     const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Ihr Browser kann das Bild nicht verkleinern.');
+    if (!ctx) throw new Error('Dein Browser kann das Bild nicht verkleinern.');
     if (weisserHintergrund) {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, breite, hoehe);

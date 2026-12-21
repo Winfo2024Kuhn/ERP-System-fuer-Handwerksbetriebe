@@ -169,7 +169,7 @@ export default function VorlagenEditor({ vorlage, onZurueck }: VorlagenEditorPro
     const layoutZuruecksetzen = async () => {
         const ok = await confirm({
             title: 'Auf Standard-Layout zurücksetzen?',
-            message: 'Alle Bausteine dieser Vorlage werden durch das Standard-Layout ersetzt. Das Briefpapier bleibt. Mit Rückgängig holen Sie den alten Stand zurück.',
+            message: 'Alle Bausteine dieser Vorlage werden durch das Standard-Layout ersetzt. Das Briefpapier bleibt. Mit Rückgängig holst du den alten Stand zurück.',
             confirmLabel: 'Zurücksetzen',
             variant: 'warning',
         });
@@ -232,7 +232,7 @@ export default function VorlagenEditor({ vorlage, onZurueck }: VorlagenEditorPro
         if (ungespeichert) {
             const ok = await confirm({
                 title: 'Änderungen verwerfen?',
-                message: 'Die Vorlage hat ungespeicherte Änderungen. Wenn Sie jetzt zurückgehen, sind sie weg.',
+                message: 'Die Vorlage hat ungespeicherte Änderungen. Wenn du jetzt zurückgehst, sind sie weg.',
                 confirmLabel: 'Verwerfen',
                 cancelLabel: 'Weiter bearbeiten',
                 variant: 'danger',

@@ -12,15 +12,15 @@ export function WeiterleitungsAnhaenge({ original }: { original: OriginalMail })
                 <h4 className="text-sm font-medium text-slate-700">Anhänge der Original-Mail</h4>
                 <InfoButton titel="Anhänge der Original-Mail">
                     <InfoAbschnitt titel="Was passiert im Hintergrund?">
-                        <p>Die Dateien werden beim Senden direkt aus der ursprünglichen E-Mail angehängt – Sie müssen nichts herunter- oder hochladen.</p>
+                        <p>Die Dateien werden beim Senden direkt aus der ursprünglichen E-Mail angehängt – du musst nichts herunter- oder hochladen.</p>
                     </InfoAbschnitt>
                     <InfoAbschnitt titel="Was bewirkt das?">
                         <p>
-                            Der Empfänger bekommt die Anhänge wie in der Original-Mail. Entfernen Sie hier nur,
+                            Der Empfänger bekommt die Anhänge wie in der Original-Mail. Entferne hier nur,
                             was er nicht bekommen soll; die Original-Mail bleibt unverändert.
                         </p>
                         <p>
-                            Diese Auswahl wird nicht im Entwurf gespeichert: Öffnen Sie den Entwurf später
+                            Diese Auswahl wird nicht im Entwurf gespeichert: Öffnest du den Entwurf später
                             wieder, sind alle Anhänge erneut ausgewählt.
                         </p>
                         <p>

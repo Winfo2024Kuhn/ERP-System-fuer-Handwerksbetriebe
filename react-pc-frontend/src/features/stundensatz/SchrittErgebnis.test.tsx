@@ -72,7 +72,7 @@ describe('SchrittErgebnis', () => {
 
     it('zeigt den Vergleich der Sätze unter dem Rechenweg', () => {
         zeichne(mitZuNiedrigen());
-        expect(screen.getByRole('heading', { name: 'Ihre Sätze im Vergleich' })).toBeVisible();
+        expect(screen.getByRole('heading', { name: 'Deine Sätze im Vergleich' })).toBeVisible();
     });
 
     it('sperrt das Übernehmen ohne verkaufbare Stunden und nennt den Grund', () => {

@@ -34,7 +34,7 @@ export function SchrittKosten({ ergebnis, speichere, neuLaden }: SchrittKostenPr
 
     const legeVonHandAn = (j: number, monat: number | null) => legeBwaVonHandAn(j, monat)
         .then(bwa => { setBwaId(bwa.id); return true; })
-        .catch((e: unknown) => { toast.error(fehlerText(e, 'Die BWA konnte nicht angelegt werden.')); return false; });
+        .catch((e: unknown) => { toast.error(fehlerText(e, 'Die BWA konnte nicht gespeichert werden.')); return false; });
 
     return (
         <div className="space-y-4">
@@ -60,7 +60,7 @@ export function SchrittKosten({ ergebnis, speichere, neuLaden }: SchrittKostenPr
                         {bwaStand && (
                             <Button variant="outline" size="sm" onClick={() => setBwaId(bwaStand.bwaId)}>
                                 <ListChecks aria-hidden="true" className="h-4 w-4" />
-                                Zeilen ansehen und ändern
+                                Zeilen ansehen und bearbeiten
                             </Button>
                         )}
                     </>
@@ -80,7 +80,7 @@ export function SchrittKosten({ ergebnis, speichere, neuLaden }: SchrittKostenPr
             {vonHand && (
                 <BwaMonatJahrDialog
                     titel="BWA von Hand eintragen"
-                    beschreibung={`Für welchen Monat stehen die Zahlen? Bei „Ganzes Jahr“ tragen Sie die Jahreswerte für ${jahr} ein.`}
+                    beschreibung={`Für welchen Monat stehen die Zahlen? Bei „Ganzes Jahr“ trägst du die Jahreswerte für ${jahr} ein.`}
                     bestaetigenText="Weiter zu den Zeilen"
                     jahr={jahr}
                     jahrFest

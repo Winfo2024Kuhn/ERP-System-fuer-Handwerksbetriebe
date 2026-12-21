@@ -49,7 +49,7 @@ test('Einheit einer Leistung: Vorschlag per Tastatur, eigene Einheit, Pflichtfel
     const vorherGesendet = stand.mitschrift.leistungGeaendert.length;
     await einheit.fill('');
     await formular.getByRole('button', { name: 'Speichern' }).click();
-    await expect(formular.getByText('Bitte geben Sie eine Einheit an, z. B. m, Std oder km.').first()).toBeVisible();
+    await expect(formular.getByText('Bitte gib eine Einheit an, z. B. m, Std oder km.').first()).toBeVisible();
     await expect(einheit).toHaveAttribute('aria-invalid', 'true');
     expect(stand.mitschrift.leistungGeaendert).toHaveLength(vorherGesendet);
     await designPruefung(page, testInfo, 'leistung-einheit-pflicht', {

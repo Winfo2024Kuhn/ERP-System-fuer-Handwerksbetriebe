@@ -174,7 +174,7 @@ describe('BG-Bescheid korrigieren', () => {
         expect(put.url).toBe('/api/firma/bg-bescheide/7');
         expect(put.init?.method).toBe('PUT');
         expect((put.init?.body as FormData).has('datei')).toBe(false);
-        expect(await screen.findByText('BG-Bescheid für 2025 korrigiert.')).toBeVisible();
+        expect(await screen.findByText('BG-Bescheid für 2025 gespeichert.')).toBeVisible();
     });
 
     it('sperrt das Speichern, wenn das neue Jahr laut Server schon einen anderen Bescheid hat', async () => {

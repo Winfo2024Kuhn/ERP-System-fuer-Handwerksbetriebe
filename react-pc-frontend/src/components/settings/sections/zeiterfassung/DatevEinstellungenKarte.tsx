@@ -157,9 +157,9 @@ export function DatevEinstellungenKarte({ onSaved }: { onSaved?: () => void }) {
             info={<DatevEinrichtenInfo />}
             description={
                 <p>
-                    Im Monatsabschluss werden die Stunden als DATEV-Datei (LODAS) fürs Steuerbüro erstellt. Hier legen
-                    Sie fest, was darin steht. Nummern und Lohnarten bitte mit dem Steuerbüro abstimmen – führende
-                    Nullen bleiben erhalten. Fehlende Angaben können Sie später ergänzen, ohne sie ist aber kein Export möglich.
+                    Im Monatsabschluss werden die Stunden als DATEV-Datei (LODAS) fürs Steuerbüro erstellt. Hier legst
+                    du fest, was darin steht. Nummern und Lohnarten bitte mit dem Steuerbüro abstimmen – führende
+                    Nullen bleiben erhalten. Fehlende Angaben kannst du später ergänzen, ohne sie ist aber kein Export möglich.
                 </p>
             }
         >
@@ -172,7 +172,7 @@ export function DatevEinstellungenKarte({ onSaved }: { onSaved?: () => void }) {
                 </div>
             ) : (
                 <fieldset disabled={speichert} aria-label="DATEV-Einstellungen" className="min-w-0 space-y-8">
-                    <Abschnitt titel="DATEV-Zugang" erklaerung="Diese Nummern stehen auf den Unterlagen Ihres Steuerbüros.">
+                    <Abschnitt titel="DATEV-Zugang" erklaerung="Diese Nummern stehen auf den Unterlagen deines Steuerbüros.">
                         <div className="grid gap-4 md:grid-cols-3 max-w-4xl">
                             <div>
                                 <p className="block text-sm text-slate-800 mb-1.5">Zielprogramm</p>
@@ -186,7 +186,7 @@ export function DatevEinstellungenKarte({ onSaved }: { onSaved?: () => void }) {
                         </div>
                     </Abschnitt>
 
-                    <Abschnitt titel="Welche Stunden gehen als „Arbeit“ ans Steuerbüro?" info={<StundenartInfo />} erklaerung="Gilt für den ganzen Betrieb. Einzelne Mitarbeiter können Sie unten abweichend einstellen.">
+                    <Abschnitt titel="Welche Stunden gehen als „Arbeit“ ans Steuerbüro?" info={<StundenartInfo />} erklaerung="Gilt für den ganzen Betrieb. Einzelne Mitarbeiter kannst du unten abweichend einstellen.">
                         <StundenartAuswahl wert={config.stundenart} onChange={stundenart => aendern({ ...config, stundenart })} />
                         {(config.stundenart === 'SOLL' || config.personalnummern.some(p => p.stundenart === 'SOLL')) && (
                             <div role="note" className="mt-4 flex max-w-4xl items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
@@ -355,7 +355,7 @@ function MitarbeiterTabelle({ config, mitarbeiter, laedt, fehler, speichert, onC
         );
     }
     if (!mitarbeiter.length) {
-        return <p className="rounded-lg border border-dashed border-slate-200 p-4 text-sm text-slate-500">Noch keine Mitarbeiter angelegt.</p>;
+        return <p className="rounded-lg border border-dashed border-slate-200 p-4 text-sm text-slate-500">Noch keine Mitarbeiter.</p>;
     }
     const betrieb = STUNDENART_TEXT[config.stundenart].kurz;
     const optionen = [

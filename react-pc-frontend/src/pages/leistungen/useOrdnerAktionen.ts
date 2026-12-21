@@ -45,8 +45,8 @@ export function useOrdnerAktionen({ baum, zaehler, neuLaden, ersetzeOrdner, waeh
         if (parentId !== null) aufklappen(parentId, true);
         waehle(neu.id);
         toast.success(wandern > 0
-            ? `Ordner „${neu.name}“ angelegt – ${wandern === 1 ? 'die Leistung ist' : `${wandern} Leistungen sind`} mitgewandert.`
-            : `Ordner „${neu.name}“ angelegt.`);
+            ? `Ordner „${neu.name}“ gespeichert – ${wandern === 1 ? 'die Leistung ist' : `${wandern} Leistungen sind`} mitgewandert.`
+            : `Ordner „${neu.name}“ gespeichert.`);
     };
 
     /** Wirft bei einem Fehler – die Meldung erscheint an der Eingabezeile. */
@@ -72,9 +72,9 @@ export function useOrdnerAktionen({ baum, zaehler, neuLaden, ersetzeOrdner, waeh
         try {
             const neu = await speichereOrdner(id, { ...aenderungAus(o), bild: datei });
             ersetzeOrdner(neu);
-            toast.success(`Bild für „${o.name}“ übernommen.`);
+            toast.success(`Bild für „${o.name}“ gespeichert.`);
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : 'Das Bild konnte nicht übernommen werden.');
+            toast.error(err instanceof Error ? err.message : 'Das Bild konnte nicht gespeichert werden.');
         }
     };
 

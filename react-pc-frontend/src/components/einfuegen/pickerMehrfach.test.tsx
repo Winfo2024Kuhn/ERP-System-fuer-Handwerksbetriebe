@@ -5,7 +5,7 @@
  * DSGVO: ausschliesslich Dummy-Daten.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { TextbausteinPickerModal } from '../textbaustein/TextbausteinPickerModal';
 import { LeistungPickerModal, StundensatzPickerModal } from '../document-editor/Modals';
@@ -61,7 +61,7 @@ describe.each(faelle)('$name-Auswahl beim mehrfachen Einfügen', ({ eintrag, bau
         const stand = mehrfach();
         const onClose = vi.fn();
         render(baue({ onSelect: vi.fn(), onClose, mehrfach: stand }));
-        fireEvent.click(screen.getByRole('button', { name: 'Fertig' }));
+        fireEvent.click(within(screen.getByRole('group', { name: 'Auswahl abschließen' })).getByRole('button', { name: 'Schließen' }));
         expect(stand.onFertig).toHaveBeenCalledTimes(1);
         fireEvent.keyDown(window, { key: 'Escape' });
         expect(onClose).toHaveBeenCalled();

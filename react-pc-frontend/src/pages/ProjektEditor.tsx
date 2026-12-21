@@ -664,7 +664,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
     };
 
     const handleDeleteNotiz = async (notizId: number) => {
-        if (!await confirmDialog({ title: 'Notiz löschen', message: 'Möchten Sie diese Notiz wirklich löschen?', variant: 'danger', confirmLabel: 'Löschen' })) return;
+        if (!await confirmDialog({ title: 'Notiz löschen', message: 'Möchtest du diese Notiz wirklich löschen?', variant: 'danger', confirmLabel: 'Löschen' })) return;
         try {
             const res = await fetch(`/api/projekte/${projekt.id}/notizen/${notizId}`, {
                 method: 'DELETE',
@@ -873,7 +873,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
 
     const handleSaveLagerArtikel = async () => {
         if (selectedLagerArtikelKeys.size === 0) {
-            toast.error('Bitte wählen Sie mindestens einen Artikel aus.');
+            toast.error('Bitte wähle mindestens einen Artikel aus.');
             return;
         }
 
@@ -900,7 +900,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
         }
 
         if (payload.some(p => Number.isNaN(p.menge) || p.menge <= 0)) {
-            toast.error('Bitte geben Sie für alle gewählten Artikel eine Menge größer als 0 ein.');
+            toast.error('Bitte gib für alle gewählten Artikel eine Menge größer als 0 ein.');
             return;
         }
 
@@ -1665,7 +1665,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                                     className="bg-rose-600 text-white hover:bg-rose-700"
                                     onClick={() => setShowDokumentTypDialog(true)}
                                 >
-                                    <Plus className="w-4 h-4 mr-1" /> Dokument erstellen
+                                    <Plus className="w-4 h-4 mr-1" /> Neues Dokument
                                 </Button>
                             </div>
                         </div>
@@ -1927,7 +1927,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                                                                             <span>Auftragsbestätigung</span>
                                                                             {abGesperrt && (
                                                                                 <span className="text-xs text-slate-400">
-                                                                                    Für mehr Leistungen ein Nachtragsangebot anlegen
+                                                                                    Für mehr Leistungen ein Nachtragsangebot erstellen
                                                                                 </span>
                                                                             )}
                                                                         </span>
@@ -2027,7 +2027,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                                                                         <span>Rechnung erstellen</span>
                                                                         {rechnungGesperrt && (
                                                                             <span className="text-xs text-slate-400">
-                                                                                Rechnung bitte an der Auftragsbestätigung anlegen
+                                                                                Rechnung bitte an der Auftragsbestätigung erstellen
                                                                             </span>
                                                                         )}
                                                                     </span>
@@ -2056,7 +2056,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                             <div className="flex flex-col items-center justify-center py-8 text-slate-500 bg-slate-50 rounded-lg border border-dashed border-slate-200">
                                 <FileText className="w-10 h-10 text-slate-300 mb-2" />
                                 <p className="text-sm">Keine Ausgangsgeschäftsdokumente vorhanden.</p>
-                                <p className="text-xs text-slate-400 mt-1">Klicken Sie oben auf &quot;Dokument erstellen&quot;</p>
+                                <p className="text-xs text-slate-400 mt-1">Klick oben auf „Neues Dokument“</p>
                             </div>
                         )}
                     </div>
@@ -2756,7 +2756,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                                                                 <p className="font-semibold">Betrag übersteigt den Restbetrag!</p>
                                                                 <p className="text-xs mt-0.5">
                                                                     Die gewählten Positionen ({formatCurrency(teilrechnungSelectedSum)}) übersteigen den verfügbaren Restbetrag
-                                                                    ({formatCurrency(abrechnungsverlauf?.restbetrag ?? 0)}). Bitte wählen Sie weniger Positionen aus.
+                                                                    ({formatCurrency(abrechnungsverlauf?.restbetrag ?? 0)}). Bitte wähle weniger Positionen aus.
                                                                 </p>
                                                             </div>
                                                         </div>
@@ -2798,7 +2798,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                                     if (rechnungTyp === 'ABSCHLAGSRECHNUNG') {
                                         betrag = berechneterAbschlagNetto;
                                         if (!betrag || betrag <= 0) {
-                                            toast.error('Bitte geben Sie einen gültigen Betrag ein.');
+                                            toast.error('Bitte gib einen gültigen Betrag ein.');
                                             return;
                                         }
                                         // Abschlag-Eingabemodus und Originalwert speichern, Blöcke vom Basisdokument übernehmen
@@ -2816,7 +2816,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                                         betrag = rechnungBasisDok.betragNetto;
                                     } else if (rechnungTyp === 'TEILRECHNUNG') {
                                         if (selectedBlockIds.size === 0) {
-                                            toast.error('Bitte wählen Sie mindestens eine Leistung aus.');
+                                            toast.error('Bitte wähle mindestens eine Leistung aus.');
                                             return;
                                         }
                                         const allBlocksWithZeros = zeroOutUnselectedBlocks(basisDokBlocks, selectedBlockIds);
@@ -3150,8 +3150,8 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
             <Dialog open={showDokumentTypDialog} onOpenChange={setShowDokumentTypDialog}>
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
-                        <DialogTitle className="text-lg font-bold text-slate-900">Dokument erstellen</DialogTitle>
-                        <p className="text-sm text-slate-500">Welche Art von Dokument möchten Sie erstellen?</p>
+                        <DialogTitle className="text-lg font-bold text-slate-900">Neues Dokument</DialogTitle>
+                        <p className="text-sm text-slate-500">Welche Art von Dokument möchtest du erstellen?</p>
                     </DialogHeader>
                     <div className="grid grid-cols-2 gap-3 py-4">
                         {AUSGANGS_GESCHAEFTSDOKUMENT_TYPEN
@@ -3798,7 +3798,7 @@ export default function ProjektEditor() {
         <PageLayout
             ribbonCategory="Projektmanagement"
             title="Projektübersicht"
-            subtitle="Übersicht und Verwaltung Ihrer Projekte."
+            subtitle="Übersicht und Verwaltung deiner Projekte."
             actions={
                 <>
                     <Button variant="outline" size="sm" onClick={() => setShowProjektlistePdf(true)}>
@@ -3811,7 +3811,7 @@ export default function ProjektEditor() {
                     </Button>
                     <Button variant="outline" size="sm" onClick={neuLaden}>
                         <RefreshCw className={cn("w-4 h-4 mr-2", loading && "animate-spin")} />
-                        Aktualisieren
+                        Neu laden
                     </Button>
                 </>
             }

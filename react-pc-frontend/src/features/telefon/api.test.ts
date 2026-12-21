@@ -23,7 +23,7 @@ describe('ladeSprachnachrichten', () => {
 
     it('meldet fehlendes Recht in Handwerker-Sprache', async () => {
         stubbeFetch(() => antwort({ message: 'Forbidden' }, 403));
-        await expect(ladeSprachnachrichten({}, 0, 25)).rejects.toThrow('Dafür fehlt Ihnen das Recht „Anrufe & Anrufbeantworter“.');
+        await expect(ladeSprachnachrichten({}, 0, 25)).rejects.toThrow('Dafür fehlt dir das Recht „Anrufe & Anrufbeantworter“.');
     });
 
     it('zeigt die Meldung des Servers bei 400', async () => {

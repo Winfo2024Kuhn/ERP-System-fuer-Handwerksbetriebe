@@ -15,8 +15,8 @@ async function fehlerText(res: Response, standard: string): Promise<string> {
     } catch {
         // Antwort ohne JSON – Standardtext
     }
-    if (res.status === 403) return 'Dafür fehlt Ihnen die Berechtigung.';
-    if (res.status === 404) return 'Diese Signatur gibt es nicht mehr oder Sie dürfen sie nicht sehen.';
+    if (res.status === 403) return 'Dafür fehlt dir die Berechtigung.';
+    if (res.status === 404) return 'Diese Signatur gibt es nicht mehr oder du darfst sie nicht sehen.';
     return standard;
 }
 

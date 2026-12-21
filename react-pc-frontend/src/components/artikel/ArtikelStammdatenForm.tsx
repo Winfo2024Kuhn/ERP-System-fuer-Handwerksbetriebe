@@ -221,7 +221,7 @@ export function ArtikelStammdatenForm({ artikel, onGespeichert, onAbbrechen }: P
                         <Label>Kategorie</Label>
                         <KategorieAuswahlFeld name={kategorieName} gewaehlt={kategorieId != null} onOeffnen={() => setZeigeKategorien(true)}
                             onEntfernen={() => { setKategorieId(null); setKategorieName(""); }} />
-                        <p className="text-xs text-slate-500">Im Fenster lassen sich neue Kategorien anlegen („Kategorie hinzufügen“).</p>
+                        <p className="text-xs text-slate-500">Im Fenster kannst du auch neue Kategorien hinzufügen („Kategorie hinzufügen“).</p>
                     </div>
                 </div>
 

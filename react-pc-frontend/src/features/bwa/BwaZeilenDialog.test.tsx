@@ -116,7 +116,7 @@ describe('BwaZeilenDialog', () => {
         const dialog = await screen.findByRole('dialog', { name: 'BWA September 2026' });
         await userEvent.click(within(dialog).getByRole('button', { name: 'Neu lesen' }));
         await waitFor(() => expect(aufrufe.some(a => a.url === '/api/bwa/7/neu-lesen')).toBe(true));
-        await userEvent.click(within(dialog).getByRole('button', { name: 'Fertig' }));
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }));
         expect(onSchliessen).toHaveBeenCalledWith(true);
     });
 

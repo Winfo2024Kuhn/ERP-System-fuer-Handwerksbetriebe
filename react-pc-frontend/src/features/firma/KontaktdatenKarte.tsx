@@ -19,7 +19,7 @@ export function KontaktdatenKarte({ firma, aendern }: Props) {
             <FirmaTextFeld label="Fax" feld="fax" firma={firma} aendern={aendern} />
             <FirmaTextFeld label="E-Mail" feld="email" type="email" firma={firma} aendern={aendern}>
                 <p className="text-xs text-slate-500 mt-1">
-                    Ihre Postfächer und Absender richten Sie unter{' '}
+                    Deine Postfächer und Absender richtest du unter{' '}
                     <Link
                         to="/einstellungen#email"
                         className="font-medium text-rose-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded"

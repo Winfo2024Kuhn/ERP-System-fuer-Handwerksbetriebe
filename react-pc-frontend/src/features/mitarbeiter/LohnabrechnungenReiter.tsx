@@ -66,7 +66,7 @@ export function LohnabrechnungenReiter({ daten, mitarbeiter }: Props) {
                     <Receipt className="w-12 h-12 mx-auto mb-3 text-slate-300" />
                     <p>{lohnabrechnungen.length === 0 ? 'Keine Lohnabrechnungen vorhanden' : 'Keine Lohnabrechnungen für diesen Filter'}</p>
                     {lohnabrechnungen.length === 0 && (
-                        <p className="text-sm mt-1">Lohnabrechnungen kommen automatisch aus den E-Mails des Steuerberaters. Fehlt eine, können Sie sie hier nachtragen.</p>
+                        <p className="text-sm mt-1">Lohnabrechnungen kommen automatisch aus den E-Mails des Steuerberaters. Fehlt eine, kannst du sie hier nachtragen.</p>
                     )}
                 </div>
             ) : (

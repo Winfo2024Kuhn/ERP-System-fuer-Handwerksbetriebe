@@ -779,7 +779,7 @@ export default function BestellungenUebersicht() {
                         className="gap-2"
                     >
                         <RefreshCw className={`w-4 h-4 ${loading ? 'motion-safe:animate-spin' : ''}`} />
-                        Aktualisieren
+                        Neu laden
                     </Button>
                 </div>
             </div>

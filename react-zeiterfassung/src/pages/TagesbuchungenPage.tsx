@@ -359,8 +359,8 @@ export default function TagesbuchungenPage({ syncStatus, onSync }: Tagesbuchunge
                     )}
                     <button
                         onClick={() => onSync && onSync()}
-                        aria-label="Tagesbuchungen synchronisieren"
-                        title="Tagesbuchungen synchronisieren"
+                        aria-label="Tagesbuchungen neu laden"
+                        title="Tagesbuchungen neu laden"
                         className="p-2 hover:bg-slate-100 rounded-lg transition-all active:scale-95"
                     >
                         <RefreshCw className={`w-5 h-5 ${loading || syncStatus === 'syncing' ? 'animate-sync-spin text-rose-600' : 'text-slate-500'}`} />

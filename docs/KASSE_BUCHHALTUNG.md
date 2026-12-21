@@ -6,7 +6,7 @@
 
 Das Kasse-Modul ist das doppisch geführte Bar-Kassenbuch des Handwerksbetriebs. Es führt jede Bar-Bewegung als Beleg mit Soll-/Haben-Buchung, verhindert, dass der Bar-Bestand unter den Mindestbestand fällt, schließt Monate lückenlos ab und stellt monatlich ein steuerberater-fertiges Paket bereit (Kassenbuch als PDF, DATEV-Buchungsstapel, Eingangsrechnungen, Belegdateien).
 
-Die Seite „Belege & Kasse“ hat vier Reiter: **„Eingang (Validierung)“** (Handy-Scans prüfen), **„Alle Belege“**, **„Kassenbuch“** und **„Auswertung“**. Im Seitenkopf stehen „Aktualisieren“, im Kassenbuch zusätzlich „Monats-Export (PDF)“, dazu **„Für den Steuerberater“** und **„Beleg hochladen“**. Eine Kurzanleitung für Anwender steht in [KASSE_ANLEITUNG.md](KASSE_ANLEITUNG.md) und im Programm unter „So funktioniert die Kasse“ › „Mehr dazu“.
+Die Seite „Belege & Kasse“ hat vier Reiter: **„Eingang (Validierung)“** (Handy-Scans prüfen), **„Alle Belege“**, **„Kassenbuch“** und **„Auswertung“**. Im Seitenkopf stehen „Neu laden“, im Kassenbuch zusätzlich „Monats-Export (PDF)“, dazu **„Für den Steuerberater“** und **„Beleg hochladen“**. Eine Kurzanleitung für Anwender steht in [KASSE_ANLEITUNG.md](KASSE_ANLEITUNG.md) und im Programm unter „So funktioniert die Kasse“ › „Mehr dazu“.
 
 ---
 

@@ -90,7 +90,7 @@ export function KiFunktionenListe({ einstellungen, modellListe, onAenderung }: K
             info={<KiFunktionenListeInfo />}
             description={
                 <p>
-                    So laufen die KI-Funktionen gerade – mit Anbieter und Modell. Mit „Ändern“ legst du für eine
+                    So laufen die KI-Funktionen gerade – mit Anbieter und Modell. Mit „Bearbeiten“ legst du für eine
                     Funktion einen eigenen Anbieter oder ein eigenes Modell fest.
                 </p>
             }
@@ -173,11 +173,11 @@ function FunktionZeile({ funktion, einstellungen, modellListe, onAenderung, offe
                     size="sm"
                     aria-expanded={offen}
                     aria-controls={offen ? panelId : undefined}
-                    aria-label={`Ändern: ${name}`}
+                    aria-label={`Bearbeiten: ${name}`}
                     onClick={() => onOffen(!offen)}
                 >
                     <SlidersHorizontal aria-hidden="true" className="h-4 w-4" />
-                    Ändern
+                    Bearbeiten
                 </Button>
             </div>
             {funktion.brauchtZustimmung && (

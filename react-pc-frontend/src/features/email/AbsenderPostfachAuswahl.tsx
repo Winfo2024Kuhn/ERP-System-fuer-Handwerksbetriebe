@@ -32,7 +32,7 @@ export type AbsenderPostfachAuswahlProps = Auswahl | Fest;
 const hinweisKlasse = (inline?: boolean) => cn('text-xs text-slate-500', inline && 'col-span-2');
 
 function zusatz(postfach: AbsenderPostfach): string {
-    if (postfach.eigenes) return ' – Ihr Postfach';
+    if (postfach.eigenes) return ' – Dein Postfach';
     if (postfach.hauptpostfach) return ' – Hauptpostfach';
     return '';
 }
@@ -102,13 +102,13 @@ export function AbsenderPostfachAuswahl(props: AbsenderPostfachAuswahlProps) {
                 </p>
                 <p id={`${props.id}-hinweis`} className={hinweisKlasse(inline)}>
                     Kein Postfach zur Auswahl – die Mail geht über den Standard-Absender des Betriebs raus.
-                    Welche Postfächer Sie nutzen dürfen, legt Ihr Admin fest.
+                    Welche Postfächer du nutzen darfst, legt dein Admin fest.
                 </p>
             </>
         );
     }
     const hinweis = ladeFehler
-        ? 'Die Postfächer konnten nicht geladen werden. Die Mail geht über Ihr eigenes Postfach bzw. das Hauptpostfach raus.'
+        ? 'Die Postfächer konnten nicht geladen werden. Die Mail geht über dein eigenes Postfach bzw. das Hauptpostfach raus.'
         : null;
     return (
         <>

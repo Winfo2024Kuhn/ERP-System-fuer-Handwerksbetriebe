@@ -125,14 +125,14 @@ test('30 Empfänger einzeln: CC weg, Teilfehler werden mit Grund gemeldet', asyn
     await expect(ergebnis).toContainText('28 verschickt, 2 nicht');
     await expect(ergebnis).toContainText('kunde7@example.org – Empfänger unbekannt');
     await expect(ergebnis).toContainText('kunde19@example.org – Postfach voll');
-    await designPruefung(page, info, 'einzelversand-teilfehler', { primaerAktion: page.getByRole('button', { name: 'Fertig' }) });
+    await designPruefung(page, info, 'einzelversand-teilfehler', { primaerAktion: page.getByRole('button', { name: 'Schließen', exact: true }) });
 
     expect(stub.gesendet).toHaveLength(1);
     const dto = stub.gesendet[0].dto;
     expect(dto).toMatchObject({ einzelversand: true, cc: [], postfachId: 7 });
     expect(dto.recipients).toHaveLength(30);
 
-    await page.getByRole('button', { name: 'Fertig' }).click();
+    await page.getByRole('button', { name: 'Schließen', exact: true }).click();
     await expect(ergebnis).toHaveCount(0);
 });
 

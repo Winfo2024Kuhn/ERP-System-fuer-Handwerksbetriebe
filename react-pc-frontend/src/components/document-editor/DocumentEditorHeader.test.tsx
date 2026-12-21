@@ -122,7 +122,7 @@ describe('DocumentEditorHeader Einfügen-Menü', () => {
         const menue = await oeffneMenue(/Einfügen/);
         expect(within(menue).getByRole('menuitem', { name: /Material aus Artikelstamm/ })).toHaveTextContent('Artikel, die schon im Programm gepflegt sind');
         const shop = within(menue).getByRole('menuitem', { name: /Material aus Lieferanten-Shop/ });
-        expect(shop).toHaveTextContent('Muster Großhandel – aktuelle Einkaufspreise holen');
+        expect(shop).toHaveTextContent('Muster Großhandel – aktuelle Einkaufspreise abrufen');
         await userEvent.click(shop);
         expect(onOpenShopWarenkorb).toHaveBeenCalledTimes(1);
         expect(onOpenMaterialPicker).not.toHaveBeenCalled();
@@ -216,11 +216,11 @@ describe('DocumentEditorHeader Weitere Aktionen und Versenden', () => {
 
 describe('shopUnterzeile', () => {
     it('nennt den oder die Lieferanten', () => {
-        expect(shopUnterzeile()).toBe('Würth & Co. – aktuelle Einkaufspreise holen');
-        expect(shopUnterzeile(['  '])).toBe('Würth & Co. – aktuelle Einkaufspreise holen');
-        expect(shopUnterzeile(['Muster Großhandel'])).toBe('Muster Großhandel – aktuelle Einkaufspreise holen');
-        expect(shopUnterzeile(['Muster AG', 'Beispiel KG'])).toBe('Muster AG & Beispiel KG – aktuelle Einkaufspreise holen');
-        expect(shopUnterzeile(['Muster AG', 'Beispiel KG', 'Dritte GmbH'])).toBe('Muster AG, Beispiel KG & weitere – aktuelle Einkaufspreise holen');
+        expect(shopUnterzeile()).toBe('Würth & Co. – aktuelle Einkaufspreise abrufen');
+        expect(shopUnterzeile(['  '])).toBe('Würth & Co. – aktuelle Einkaufspreise abrufen');
+        expect(shopUnterzeile(['Muster Großhandel'])).toBe('Muster Großhandel – aktuelle Einkaufspreise abrufen');
+        expect(shopUnterzeile(['Muster AG', 'Beispiel KG'])).toBe('Muster AG & Beispiel KG – aktuelle Einkaufspreise abrufen');
+        expect(shopUnterzeile(['Muster AG', 'Beispiel KG', 'Dritte GmbH'])).toBe('Muster AG, Beispiel KG & weitere – aktuelle Einkaufspreise abrufen');
     });
 });
 

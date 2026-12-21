@@ -54,8 +54,8 @@ test('Beleg prüfen führt in fester Reihenfolge durch Zahlung, Zuordnung und Ü
     const [formBox, previewBox] = await Promise.all([form.boundingBox(), preview.boundingBox()]);
     expect(formBox!.width / previewBox!.width).toBeGreaterThan(1.8);
     expect(formBox!.width / previewBox!.width).toBeLessThan(2.2);
-    await designPruefung(page, info, 'beleg-pruefen', { primaerAktion: dialog.getByRole('button', { name: 'Prüfen & Übernehmen' }) });
-    await dialog.getByRole('button', { name: 'Prüfen & Übernehmen' }).click();
+    await designPruefung(page, info, 'beleg-pruefen', { primaerAktion: dialog.getByRole('button', { name: 'Prüfen & speichern' }) });
+    await dialog.getByRole('button', { name: 'Prüfen & speichern' }).click();
     await expect.poll(() => putBody).not.toBeNull();
     expect(putBody).toMatchObject({ zahlungsstatus: 'OFFEN', bezahltAm: null, belegKategorie: 'BANK', kostenstellenSplits: [{ kostenstelleId: 3, prozent: 100 }] });
 });

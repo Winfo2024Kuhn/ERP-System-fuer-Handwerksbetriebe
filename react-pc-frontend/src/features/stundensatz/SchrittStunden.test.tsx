@@ -71,14 +71,14 @@ describe('SchrittStunden', () => {
         it('nennt die Wochenangabe als Quelle der Stunden', () => {
             zeichne(testErgebnis({ stundenzeilen: [chef({ produktiveStundenProWoche: 30, stundenAusWochenangabe: true, sollIstDefault: false })] }));
             const reihe = screen.getByRole('row', { name: /Erika Musterfrau/ });
-            expect(reihe).toHaveTextContent('aus Ihrer Angabe: 30 Std./Woche');
+            expect(reihe).toHaveTextContent('aus deiner Angabe: 30 Std./Woche');
             expect(screen.getByRole('button', { name: 'Mehr zu: Produktive Stunden pro Woche' })).toBeVisible();
             expect(screen.queryByText(/fehlt noch/)).toBeNull();
         });
 
         it('zeigt eine Angabe, die hinter den Zeitbuchungen zurücksteht', () => {
             zeichne(testErgebnis({ modus: 'RUECKWIRKEND', stundenzeilen: [chef({ produktiveStundenProWoche: 30, stundenAusWochenangabe: false })] }));
-            expect(screen.getByRole('row', { name: /Erika Musterfrau/ })).toHaveTextContent('Ihre Angabe: 30 Std./Woche, gezählt werden die Zeitbuchungen');
+            expect(screen.getByRole('row', { name: /Erika Musterfrau/ })).toHaveTextContent('Deine Angabe: 30 Std./Woche, gezählt werden die Zeitbuchungen');
         });
 
         it('weist amber auf eine fehlende Angabe hin und führt zum Mitarbeiter-Editor', () => {

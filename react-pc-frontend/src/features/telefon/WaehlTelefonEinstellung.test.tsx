@@ -23,13 +23,13 @@ describe('WaehlTelefonEinstellung', () => {
         expect(screen.getByRole('heading', { name: 'Telefon an diesem Rechner' })).toBeInTheDocument();
         expect(screen.getByText(/Noch kein Telefon ausgewählt/)).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Zurücksetzen' })).toBeNull();
-        expect(screen.getByText(/Nehmen Sie ab, wählt die FRITZ!Box die Nummer\./)).toBeInTheDocument();
-        expect(document.body.textContent).not.toMatch(/\b(du|dein|dich|dir)\b/i);
+        expect(screen.getByText(/Nimmst du ab, wählt die FRITZ!Box die Nummer\./)).toBeInTheDocument();
+        expect(document.body.textContent).not.toMatch(/\b(Sie|Ihr|Ihre|Ihren|Ihnen)\b/);
 
         fireEvent.click(screen.getByRole('button', { name: 'Telefon auswählen' }));
         const dialog = await screen.findByRole('dialog', { name: 'Welches Telefon steht an diesem Rechner?' });
         fireEvent.click(await within(dialog).findByRole('radio', { name: 'DECT: Mobilteil Büro' }));
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
 
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(screen.getByText('DECT: Mobilteil Büro')).toBeInTheDocument();
@@ -41,7 +41,7 @@ describe('WaehlTelefonEinstellung', () => {
         zeige();
         expect(screen.getByText('LAN: PC Büro')).toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole('button', { name: 'Ändern' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Telefon wechseln' }));
         const dialog = await screen.findByRole('dialog', { name: 'Welches Telefon steht an diesem Rechner?' });
         expect(await within(dialog).findByRole('radio', { name: 'LAN: PC Büro' })).toHaveAttribute('aria-checked', 'true');
         fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
@@ -54,7 +54,7 @@ describe('WaehlTelefonEinstellung', () => {
 
     it('klappt die Anleitung für Headset und Telefon-Programm auf', () => {
         zeige();
-        const umschalter = screen.getByRole('button', { name: 'So telefonieren Sie am PC mit Headset' });
+        const umschalter = screen.getByRole('button', { name: 'So telefonierst du am PC mit Headset' });
         expect(umschalter).toHaveAttribute('aria-expanded', 'false');
         expect(screen.queryByText(/MicroSIP/)).toBeNull();
 
@@ -68,7 +68,7 @@ describe('WaehlTelefonEinstellung', () => {
         expect(anleitung).not.toHaveTextContent(/TR-064|Registrar/);
         const tipp = screen.getByText(/^Tipp:/);
         expect(tipp).toHaveTextContent('Tipp: In der FRITZ!Box unter Telefonie → Rufbehandlung → Rufsperren teure Sondernummern sperren (z. B. 0900, 0137, 118…).');
-        expect(tipp).not.toHaveTextContent(/\b(du|dein|dich|dir)\b/i);
-        expect(anleitung).not.toHaveTextContent(/\b(du|dein|dich|dir)\b/i);
+        expect(tipp).not.toHaveTextContent(/\b(Sie|Ihr|Ihre|Ihren|Ihnen)\b/);
+        expect(anleitung).not.toHaveTextContent(/\b(Sie|Ihr|Ihre|Ihren|Ihnen)\b/);
     });
 });

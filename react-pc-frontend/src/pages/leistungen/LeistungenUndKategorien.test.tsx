@@ -151,7 +151,7 @@ describe('Seite „Leistungen & Kategorien“', () => {
 
     it('legt einen Unterordner in einem Ordner mit Leistungen an – die Leistungen wandern mit', async () => {
         const router = zeigeSeite('/leistungen?ordner=2');
-        await userEvent.click(await screen.findByRole('button', { name: 'Unterordner in „Geländer“ anlegen' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Neuer Unterordner in „Geländer“' }));
         expect(screen.getByText('Die 2 Leistungen aus „Geländer“ wandern in den neuen Unterordner.')).toBeInTheDocument();
         await userEvent.type(screen.getByRole('textbox', { name: 'Name des neuen Unterordners in „Geländer“' }), 'Edelstahl{Enter}');
         await waitFor(() => expect(router.state.location.search).toBe('?ordner=7'));
@@ -160,7 +160,7 @@ describe('Seite „Leistungen & Kategorien“', () => {
         expect(form.get('bezeichnung')).toBe('Edelstahl');
         expect(form.get('parentId')).toBe('2');
         expect(form.get('leistungenMitnehmen')).toBe('true');
-        expect(await screen.findByText('Ordner „Edelstahl“ angelegt – 2 Leistungen sind mitgewandert.')).toBeInTheDocument();
+        expect(await screen.findByText('Ordner „Edelstahl“ gespeichert – 2 Leistungen sind mitgewandert.')).toBeInTheDocument();
     });
 
     it('Ordner ohne Bezüge verschwindet sofort mit „Rückgängig“ statt Rückfrage', async () => {

@@ -31,7 +31,7 @@ export function RechtstextSeitenspalte({
         <aside aria-label="Hilfen zum Text" className="-m-1 flex w-72 shrink-0 flex-col gap-5 overflow-y-auto p-1">
             {platzhalter.length > 0 && (
                 <Abschnitt titel="Platzhalter" info={<ErklaerInfo titel="Platzhalter" info={PLATZHALTER_INFO} />}>
-                    <p className="text-xs text-slate-500">Ein Klick setzt den Platzhalter dort ein, wo Sie gerade schreiben.</p>
+                    <p className="text-xs text-slate-500">Ein Klick setzt den Platzhalter dort ein, wo du gerade schreibst.</p>
                     <ul className="flex flex-col gap-1.5">
                         {platzhalter.map(p => (
                             <li key={p.token}>

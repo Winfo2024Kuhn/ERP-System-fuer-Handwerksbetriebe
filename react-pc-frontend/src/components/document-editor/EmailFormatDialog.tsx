@@ -41,7 +41,7 @@ export function EmailFormatDialog({ isOpen, onClose, onSelect, loading, title, d
                     {datumWahl}
 
                     <p className="text-sm text-slate-500">
-                        {description || 'Wählen Sie das Format für den PDF-Anhang:'}
+                        {description || 'Wähle das Format für den PDF-Anhang:'}
                     </p>
 
                     {/* Normal PDF */}

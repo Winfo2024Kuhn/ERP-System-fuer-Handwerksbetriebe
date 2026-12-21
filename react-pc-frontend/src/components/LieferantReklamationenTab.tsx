@@ -254,7 +254,7 @@ export function LieferantReklamationenTab({ lieferantId, lieferantName, lieferan
     };
 
     const handleComplete = async (id: number) => {
-        if (!await confirmDialog({ title: "Reklamation abschließen", message: "Möchten Sie diese Reklamation wirklich abschließen?", variant: "info", confirmLabel: "Abschließen" })) return;
+        if (!await confirmDialog({ title: "Reklamation abschließen", message: "Möchtest du diese Reklamation wirklich abschließen?", variant: "info", confirmLabel: "Abschließen" })) return;
 
         try {
             const res = await fetch(`/api/reklamationen/${id}/status?status=ABGESCHLOSSEN`, {
@@ -264,16 +264,16 @@ export function LieferantReklamationenTab({ lieferantId, lieferantName, lieferan
             if (res.ok) {
                 loadData(); // Reload to update status and order
             } else {
-                toast.error("Fehler beim Aktualisieren des Status.");
+                toast.error("Status konnte nicht gespeichert werden.");
             }
         } catch (err) {
             console.error(err);
-            toast.error("Ein Fehler ist aufgetreten.");
+            toast.error("Status konnte nicht gespeichert werden. Server nicht erreichbar.");
         }
     };
 
     const handleDelete = async (id: number) => {
-        if (!await confirmDialog({ title: "Reklamation löschen", message: "Möchten Sie diese Reklamation wirklich löschen? Dies kann nicht rückgängig gemacht werden.", variant: "danger", confirmLabel: "Löschen" })) return;
+        if (!await confirmDialog({ title: "Reklamation löschen", message: "Möchtest du diese Reklamation wirklich löschen? Dies kann nicht rückgängig gemacht werden.", variant: "danger", confirmLabel: "Löschen" })) return;
 
         try {
             const res = await fetch(`/api/reklamationen/${id}`, {
@@ -283,11 +283,11 @@ export function LieferantReklamationenTab({ lieferantId, lieferantName, lieferan
             if (res.ok) {
                 loadData();
             } else {
-                toast.error("Fehler beim Löschen der Reklamation.");
+                toast.error("Reklamation konnte nicht gelöscht werden.");
             }
         } catch (err) {
             console.error(err);
-            toast.error("Ein Fehler ist aufgetreten.");
+            toast.error("Reklamation konnte nicht gelöscht werden. Server nicht erreichbar.");
         }
     };
 
@@ -303,7 +303,7 @@ export function LieferantReklamationenTab({ lieferantId, lieferantName, lieferan
             <div className="flex justify-between items-center bg-slate-50 p-4 rounded-lg border border-slate-200">
                 <div>
                     <h3 className="text-lg font-medium text-slate-900">Reklamationsübersicht</h3>
-                    <p className="text-sm text-slate-500">Verwalten Sie hier alle offenen und abgeschlossenen Reklamationen.</p>
+                    <p className="text-sm text-slate-500">Hier stehen alle offenen und abgeschlossenen Reklamationen.</p>
                 </div>
                 <Button onClick={() => setCreateModalOpen(true)} className="bg-rose-600 hover:bg-rose-700">
                     <Plus className="w-4 h-4 mr-2" />

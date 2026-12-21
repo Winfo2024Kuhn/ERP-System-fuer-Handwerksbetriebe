@@ -7,7 +7,7 @@ import { einfuegenUndFertig } from './hilfen/kopfleiste';
 /**
  * End-to-End-Spec „In Stammdaten speichern“ (Leistung) im Dokumenteditor:
  * gespeicherte Leistung einfuegen → Kurztext aendern → Knopf an der Karte →
- * Dialog (vorbelegt „ändern“) → „Als neue Leistung speichern“ waehlen →
+ * Dialog (vorbelegt „überschreiben“) → „Als neue Leistung speichern“ waehlen →
  * vorausgewaehlter Ursprungsordner → Speichern → Knopf weg.
  *
  * Vorbild: dokument-editor-rueckgaengig.spec.ts. /api wird vollstaendig
@@ -89,7 +89,7 @@ test.describe('Dokument-Editor – Leistung in Stammdaten speichern', () => {
         const dialog = page.getByRole('dialog', { name: 'In Stammdaten speichern' });
         await expect(dialog).toBeVisible();
         // Vorbelegt: gespeicherte Leistung ändern, Ordner bleibt
-        await expect(dialog.getByRole('radio', { name: 'Gespeicherte Leistung ändern' })).toHaveAttribute('aria-checked', 'true');
+        await expect(dialog.getByRole('radio', { name: 'Gespeicherte Leistung überschreiben' })).toHaveAttribute('aria-checked', 'true');
         await expect(dialog.getByText('Bleibt im Ordner:')).toBeVisible();
         await dialog.getByRole('radio', { name: 'Als neue Leistung speichern' }).click();
         await expect(dialog.getByTestId('speicherziel')).toContainText('Geländer › Edelstahl');

@@ -13,5 +13,5 @@ export async function kopfAktion(page: Page, menue: KopfMenue, eintrag: string |
 export async function einfuegenUndFertig(page: Page, art: 'Leistung' | 'Textbaustein' | 'Stundensatz', eintrag: string | RegExp): Promise<void> {
     await kopfAktion(page, 'Einfügen', art);
     await page.getByRole('button', { name: eintrag }).click();
-    await page.getByRole('group', { name: 'Auswahl abschließen' }).getByRole('button', { name: 'Fertig' }).click();
+    await page.getByRole('group', { name: 'Auswahl abschließen' }).getByRole('button', { name: 'Schließen' }).click();
 }

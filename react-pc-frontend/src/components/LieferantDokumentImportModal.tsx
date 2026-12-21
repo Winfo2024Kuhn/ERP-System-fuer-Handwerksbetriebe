@@ -222,7 +222,7 @@ export function LieferantDokumentImportModal({
             setStep('edit');
         } catch (err) {
             console.error(err);
-            setError('Fehler beim Analysieren der Datei. Sie können die Daten manuell eingeben.');
+            setError('Die Datei konnte nicht gelesen werden. Du kannst die Daten von Hand eintragen.');
             setStep('edit'); // Fallback to edit even if extraction failed
         } finally {
             setLoading(false);
@@ -417,8 +417,8 @@ export function LieferantDokumentImportModal({
                                 <div className="space-y-4">
                                     <p className="text-sm text-slate-500">
                                         {kiAktiv
-                                            ? 'Laden Sie ein PDF oder XML-Dokument hoch. Die Daten werden automatisch per KI analysiert.'
-                                            : 'Laden Sie ein PDF oder XML-Dokument hoch. E-Rechnungen werden automatisch gelesen, bei allen anderen Dokumenten tragen Sie die Angaben von Hand ein.'}
+                                            ? 'Lade ein PDF oder XML-Dokument hoch. Die Daten werden automatisch per KI analysiert.'
+                                            : 'Lade ein PDF oder XML-Dokument hoch. E-Rechnungen werden automatisch gelesen, bei allen anderen Dokumenten trägst du die Angaben von Hand ein.'}
                                     </p>
                                     <div
                                         className="border-2 border-dashed border-slate-200 rounded-xl p-10 flex flex-col items-center justify-center text-center hover:bg-slate-50 transition-colors cursor-pointer"
@@ -455,9 +455,9 @@ export function LieferantDokumentImportModal({
                                     {/* File Info */}
                                     <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg border border-slate-100">
                                         <FileText className="w-8 h-8 text-rose-500" />
-                                        <div className="flex-1 overflow-hidden">
+                                        <div className="min-w-0 flex-1">
                                             <p className="font-medium text-slate-900 truncate">{file?.name}</p>
-                                            <div className="flex items-center gap-2 text-xs text-slate-500">
+                                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
                                                 <span>{(file!.size / 1024).toFixed(1)} KB</span>
                                                 {/* „KEINE“ heißt: nichts gelesen – das erklärt der Hinweis unten in Alltagssprache. */}
                                                 {analyseQuelle && analyseQuelle !== 'KEINE' && (
@@ -473,7 +473,7 @@ export function LieferantDokumentImportModal({
                                             </div>
                                         </div>
                                         <Button variant="ghost" size="sm" onClick={() => setStep('upload')}>
-                                            Ändern
+                                            Andere Datei
                                         </Button>
                                         {(pdfUrl || lesefassung.aktiv) && (
                                             <Button
@@ -687,12 +687,12 @@ export function LieferantDokumentImportModal({
                             {loading ? (
                                 <>
                                     <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                                    Speichere...
+                                    Wird gespeichert …
                                 </>
                             ) : (
                                 <>
                                     <CheckCircle className="w-4 h-4 mr-2" />
-                                    Importieren & Speichern
+                                    Speichern
                                 </>
                             )}
                         </Button>

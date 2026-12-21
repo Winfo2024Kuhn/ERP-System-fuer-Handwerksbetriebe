@@ -26,12 +26,12 @@ test('Zeitkonto: Vorschau vor der bewussten Übernahme', async ({ page }, testIn
     await stubbeZeiterfassungSichtbarkeit(page);
     await page.goto('/zeitkonten');
     await expect(page.getByText('Max Mustermann')).toBeVisible();
-    await page.getByRole('button', { name: 'Arbeitszeit ändern' }).click();
+    await page.getByRole('button', { name: 'Arbeitszeit bearbeiten' }).click();
     await page.getByRole('button', { name: 'Vorschau laden' }).click();
     await expect(page.getByText('Abgeschlossen · unverändert')).toBeVisible();
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ expectedMitarbeiterVersion: 4, expectedLetzteVersionId: 9, expectedLetzteVersion: 2, vorlageId: 3, expectedVorlageVersion: 6, arbeitszeit });
-    await designPruefung(page, testInfo, 'zeitkonto-vorschau', { primaerAktion: page.getByRole('button', { name: 'Übernehmen' }) });
+    await designPruefung(page, testInfo, 'zeitkonto-vorschau', { primaerAktion: page.getByRole('button', { name: 'Speichern' }) });
 });
 
 test('Zeitkonto: Vorlagenänderung wählt niemanden automatisch aus', async ({ page }, testInfo) => {
@@ -40,10 +40,10 @@ test('Zeitkonto: Vorlagenänderung wählt niemanden automatisch aus', async ({ p
     await page.route('**/api/zeitverwaltung/zeitkonten', route => json(route, [zeitkonto]));
     await stubbeZeiterfassungSichtbarkeit(page);
     await page.goto('/zeitkonten');
-    await page.getByRole('button', { name: 'Bearbeiten' }).click();
+    await page.getByRole('button', { name: 'Werkstatt Vollzeit bearbeiten' }).click();
     await page.getByRole('button', { name: 'Speichern' }).click();
     await expect(page.getByText(/Vorlagenänderung übernehmen/)).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'Max Mustermann auswählen' })).not.toBeChecked();
-    await expect(page.getByRole('button', { name: 'Für Auswahl übernehmen' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Für Auswahl speichern' })).toBeDisabled();
     await designPruefung(page, testInfo, 'vorlagen-uebernahme-ohne-auswahl');
 });

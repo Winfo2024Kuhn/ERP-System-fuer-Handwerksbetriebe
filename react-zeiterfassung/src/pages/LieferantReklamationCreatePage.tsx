@@ -78,7 +78,7 @@ export default function LieferantReklamationCreatePage() {
 
     const handleSubmit = async () => {
         if (!beschreibung && images.length === 0) {
-            toast.error("Bitte geben Sie eine Beschreibung ein oder fügen Sie Bilder hinzu.")
+            toast.error("Bitte gib eine Beschreibung ein oder füg Bilder hinzu.")
             return
         }
 
@@ -115,16 +115,16 @@ export default function LieferantReklamationCreatePage() {
             }
 
             if (token) NotificationService.onReklamationCreated(token)
-            toast.success('Reklamation erfolgreich erstellt')
+            toast.success('Reklamation gespeichert.')
             navigate(`/lieferanten/${lieferantId}/reklamationen`)
 
         } catch (err) {
             console.error(err)
             if (createdReklamationId !== null) {
-                toast.error('Reklamation erstellt, Bilder konnten nicht vollständig hochgeladen werden. Fehlende Bilder hier erneut hinzufügen.')
+                toast.error('Reklamation gespeichert, Bilder konnten nicht vollständig hochgeladen werden. Fehlende Bilder hier erneut hinzufügen.')
                 navigate(`/reklamationen/${createdReklamationId}`)
             } else {
-                toast.error('Fehler beim Speichern der Reklamation')
+                toast.error('Reklamation konnte nicht gespeichert werden.')
             }
         }
         setLoading(false)

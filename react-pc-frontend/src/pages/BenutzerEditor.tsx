@@ -259,7 +259,7 @@ export default function BenutzerEditor() {
                 }),
             });
             if (res.ok) {
-                toast.success(formData.id ? 'Benutzer gespeichert.' : 'Benutzer angelegt.');
+                toast.success(formData.id ? 'Benutzer gespeichert.' : 'Benutzer gespeichert.');
                 await loadData();
                 setFormData(prev => ({ ...prev, password: '' }));
                 if (!formData.id) {
@@ -301,11 +301,11 @@ export default function BenutzerEditor() {
         <PageLayout
             ribbonCategory="Systemeinstellungen"
             title="Benutzerverwaltung"
-            subtitle="Verwalten Sie die Frontend-Benutzerprofile."
+            subtitle="Benutzerprofile für die Anmeldung verwalten."
             actions={
                 <Button variant="outline" size="sm" onClick={loadData} disabled={loading}>
                     <RefreshCw className={cn("w-4 h-4 mr-2", loading && "animate-spin")} />
-                    Aktualisieren
+                    Neu laden
                 </Button>
             }
         >
@@ -494,7 +494,7 @@ export default function BenutzerEditor() {
                             />
                             <p className="text-xs text-slate-500">
                                 Bei neuen E-Mails dieses Benutzers steht dieses Postfach bei „Senden von“ vorne.
-                                Postfächer richten Sie unter <strong>Einstellungen → E-Mail</strong> ein.
+                                Postfächer richtest du unter <strong>Einstellungen → E-Mail</strong> ein.
                             </p>
                         </div>
 
@@ -518,7 +518,7 @@ export default function BenutzerEditor() {
                                 title={speichernGesperrtGrund ?? undefined}
                             >
                                 <Save className="w-4 h-4" />
-                                {saving ? 'Speichert...' : formData.id ? 'Speichern' : 'Erstellen'}
+                                {saving ? 'Speichert...' : 'Speichern'}
                             </Button>
                             <Button
                                 variant="outline"

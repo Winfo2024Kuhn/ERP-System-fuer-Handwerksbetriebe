@@ -35,7 +35,7 @@ describe('StandKarte', () => {
     it('kennzeichnet aktuellen Inhalt, Sicherung vor dem Wiederherstellen und wiederhergestellte Stände', () => {
         zeige({ aktuell: true, art: 'VOR_WIEDERHERSTELLEN', wiederhergestelltAusNummer: 2 });
         expect(screen.getByText('aktueller Inhalt')).toBeInTheDocument();
-        expect(screen.getByText('Gesichert vor dem Wiederherstellen')).toBeInTheDocument();
+        expect(screen.getByText('Gespeichert vor dem Wiederherstellen')).toBeInTheDocument();
         expect(screen.getByText('Stand 2 wiederhergestellt')).toBeInTheDocument();
     });
 

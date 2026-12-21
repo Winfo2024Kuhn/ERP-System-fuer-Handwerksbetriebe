@@ -68,14 +68,14 @@ test.describe('Kunde: Geburtstag des Ansprechpartners', () => {
         const feld = page.getByLabel('Geburtstag', { exact: true });
         await expect(page.getByText('Bei Firmen der Geburtstag des Ansprechpartners. Freiwillig, erscheint im Kalender ohne Alter.')).toBeVisible();
         await designPruefung(page, testInfo, 'kunde-geburtstag-formular', {
-            primaerAktion: page.getByRole('button', { name: 'Aktualisieren' }),
+            primaerAktion: page.getByRole('button', { name: 'Speichern' }),
         });
 
         await feld.click();
         await page.getByLabel('Datum eingeben').fill('17.12.1980');
         await page.getByRole('button', { name: 'Übernehmen' }).click();
         await expect(feld).toHaveText(/17\.12\.1980/);
-        await page.getByRole('button', { name: 'Aktualisieren' }).click();
+        await page.getByRole('button', { name: 'Speichern' }).click();
 
         await expect(page.getByText('Geburtstag: 17.12.')).toBeVisible();
         expect(gespeichert).toHaveLength(1);
@@ -88,7 +88,7 @@ test.describe('Kunde: Geburtstag des Ansprechpartners', () => {
         // Direkt nochmal bearbeiten: Der Geburtstag steht im Formular und bleibt beim Speichern erhalten.
         await page.getByRole('button', { name: /Bearbeiten/ }).click();
         await expect(page.getByLabel('Geburtstag', { exact: true })).toHaveText(/17\.12\.1980/);
-        await page.getByRole('button', { name: 'Aktualisieren' }).click();
+        await page.getByRole('button', { name: 'Speichern' }).click();
         await expect(page.getByText('Geburtstag: 17.12.')).toBeVisible();
         expect(gespeichert).toHaveLength(2);
         expect(gespeichert[1].geburtstag).toBe('1980-12-17');

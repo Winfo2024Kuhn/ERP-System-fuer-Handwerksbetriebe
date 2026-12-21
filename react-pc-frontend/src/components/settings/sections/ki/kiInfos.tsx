@@ -103,7 +103,7 @@ export function KiSchluesselInfo({ anbieterName }: { anbieterName: string }) {
             </InfoAbschnitt>
             <InfoAbschnitt titel="Was bewirkt das?">
                 <p>
-                    Ohne Schlüssel kann dieser Anbieter nicht genutzt werden. Entfernen schaltet ihn sofort ab; die
+                    Ohne Schlüssel kann dieser Anbieter nicht genutzt werden. Löschen schaltet ihn sofort ab; die
                     Funktionen springen dann auf einen Ersatz um oder sind aus.
                 </p>
             </InfoAbschnitt>

@@ -97,7 +97,7 @@ export default function LoginPage() {
             return;
         }
 
-        toast.success('Benutzer angelegt. Bitte jetzt anmelden.');
+        toast.success('Benutzer gespeichert. Bitte jetzt anmelden.');
         setKontoAnlegenMoeglich(false);
         setMode('login');
         setUsername(registerUsername.trim());
@@ -151,7 +151,7 @@ export default function LoginPage() {
                             )}
                         >
                             <UserPlus className="w-4 h-4 inline-block mr-2" />
-                            Konto anlegen
+                            Neues Konto
                         </button>
                     </div>
                     )}

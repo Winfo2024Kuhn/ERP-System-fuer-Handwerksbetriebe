@@ -235,7 +235,7 @@ describe('ProjektEditor – Pagination', () => {
 
         // Ab jetzt liefert das Backend nur noch 20 Treffer – also zwei Seiten (0 und 1).
         gesamtTreffer = 20;
-        await user.click(screen.getByRole('button', { name: /Aktualisieren/i }));
+        await user.click(screen.getByRole('button', { name: /Neu laden/i }));
 
         await waitFor(() => expect(letzterListenRequest().get('page')).toBe('1'));
         expect(screen.getByText('Musterbauvorhaben 1')).toBeInTheDocument();

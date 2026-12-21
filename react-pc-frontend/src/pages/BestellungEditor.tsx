@@ -22,7 +22,7 @@ export default function BestellungEditor() {
             actions={
                 <Button variant="outline" size="sm" onClick={neuLaden} disabled={loading}>
                     <RefreshCw className={cn("w-4 h-4 mr-2", loading && "animate-spin")} />
-                    Aktualisieren
+                    Neu laden
                 </Button>
             }
         >

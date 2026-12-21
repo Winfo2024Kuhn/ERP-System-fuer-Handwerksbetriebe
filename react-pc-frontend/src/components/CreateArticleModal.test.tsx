@@ -79,7 +79,7 @@ describe('CreateArticleModal', () => {
         expect(await screen.findByText('A-004143 · wird automatisch vergeben')).toBeInTheDocument();
         expect(screen.getByLabelText('Produktname *')).toHaveFocus();
         await nameEintragen();
-        await userEvent.click(screen.getByRole('button', { name: 'Artikel anlegen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Artikel speichern' }));
 
         await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 77, artikelnummer: 'A-004143' })));
         const body = postBody();
@@ -90,7 +90,7 @@ describe('CreateArticleModal', () => {
         expect(body.lieferantId).toBeNull();
         expect(body.externeArtikelnummer).toBeNull();
         expect(body.verpackungseinheit).toBe(1);
-        expect(await screen.findByText('Artikel A-004143 ist angelegt.')).toBeInTheDocument();
+        expect(await screen.findByText('Artikel A-004143 gespeichert.')).toBeInTheDocument();
     });
 
     it('übernimmt Einheit und Werkstoff aus „Das Wichtigste“', async () => {
@@ -102,7 +102,7 @@ describe('CreateArticleModal', () => {
         await user.click(await screen.findByRole('option', { name: 'Laufende Meter' }));
         await user.click(screen.getByRole('combobox', { name: 'Werkstoff' }));
         await user.click(await screen.findByRole('option', { name: 'Baustahl S235JR' }));
-        await user.click(screen.getByRole('button', { name: 'Artikel anlegen' }));
+        await user.click(screen.getByRole('button', { name: 'Artikel speichern' }));
 
         await waitFor(() => expect(postBody()).not.toBeNull());
         expect(postBody()).toMatchObject({ verrechnungseinheit: 'LAUFENDE_METER', werkstoffId: 4 });
@@ -121,7 +121,7 @@ describe('CreateArticleModal', () => {
 
         await user.clear(feld);
         await user.type(feld, 'FL-20-10');
-        await user.click(screen.getByRole('button', { name: 'Artikel anlegen' }));
+        await user.click(screen.getByRole('button', { name: 'Artikel speichern' }));
 
         await waitFor(() => expect(postBody()).not.toBeNull());
         expect(postBody().artikelnummer).toBe('FL-20-10');
@@ -134,7 +134,7 @@ describe('CreateArticleModal', () => {
         await screen.findByText('A-004143 · wird automatisch vergeben');
 
         await user.click(screen.getByRole('button', { name: 'Eigene Nummer' }));
-        await user.click(screen.getByRole('button', { name: 'Artikel anlegen' }));
+        await user.click(screen.getByRole('button', { name: 'Artikel speichern' }));
 
         await waitFor(() => expect(postBody()).not.toBeNull());
         expect(postBody().artikelnummer).toBeNull();
@@ -161,7 +161,7 @@ describe('CreateArticleModal', () => {
         renderModal();
 
         await user.click(screen.getByRole('tab', { name: /Mehr Angaben/ }));
-        await user.click(screen.getByRole('button', { name: 'Artikel anlegen' }));
+        await user.click(screen.getByRole('button', { name: 'Artikel speichern' }));
 
         expect(screen.getByRole('tab', { name: /Das Wichtigste/ })).toHaveAttribute('aria-selected', 'true');
         await waitFor(() => expect(screen.getByLabelText('Produktname *')).toHaveFocus());
@@ -210,7 +210,7 @@ describe('CreateArticleModal', () => {
         await lieferantWaehlen();
         await userEvent.type(screen.getByLabelText('Artikelnummer beim Lieferanten'), 'MS-100');
         await userEvent.type(screen.getByLabelText('Preis in Euro'), '1.234,50');
-        await userEvent.click(screen.getByRole('button', { name: 'Artikel anlegen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Artikel speichern' }));
 
         await waitFor(() => expect(postBody()).not.toBeNull());
         expect(postBody()).toMatchObject({ lieferantId: 5, preis: 1234.5, externeArtikelnummer: 'MS-100', artikelnummer: null });
@@ -225,12 +225,12 @@ describe('CreateArticleModal', () => {
         await user.click(screen.getByRole('button', { name: 'Eigene Nummer' }));
         await user.clear(screen.getByLabelText('Artikel-Nr.'));
         await user.type(screen.getByLabelText('Artikel-Nr.'), '4711');
-        await user.click(screen.getByRole('button', { name: 'Artikel anlegen' }));
+        await user.click(screen.getByRole('button', { name: 'Artikel speichern' }));
 
         expect(await screen.findByText('Die Artikelnummer „4711“ ist schon vergeben.')).toBeInTheDocument();
         expect(onSave).not.toHaveBeenCalled();
         // Nach dem Fehler darf man es erneut versuchen
-        expect(screen.getByRole('button', { name: 'Artikel anlegen' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Artikel speichern' })).toBeEnabled();
     });
 
     it('erklärt die Artikel-Nr. im Info-Button', async () => {
@@ -261,7 +261,7 @@ describe('CreateArticleModal', () => {
         expect(within(liste).getAllByRole('listitem')).toHaveLength(2);
         expect(screen.getByRole('tab', { name: /Bilder & Unterlagen/ })).toHaveTextContent('3 Dateien gewählt');
 
-        await user.click(screen.getByRole('button', { name: 'Artikel anlegen' }));
+        await user.click(screen.getByRole('button', { name: 'Artikel speichern' }));
 
         await waitFor(() => expect(onSave).toHaveBeenCalled());
         expect(uploads()).toEqual([
@@ -291,7 +291,7 @@ describe('CreateArticleModal', () => {
 
         await user.click(screen.getByRole('tab', { name: /Bilder & Unterlagen/ }));
         await user.upload(screen.getByLabelText('Unterlage auswählen'), new File(['pdf'], 'zeichnung.pdf', { type: 'application/pdf' }));
-        await user.click(screen.getByRole('button', { name: 'Artikel anlegen' }));
+        await user.click(screen.getByRole('button', { name: 'Artikel speichern' }));
 
         expect(await screen.findByText('„zeichnung.pdf“ konnte nicht hochgeladen werden – du kannst sie auf der Artikelseite nachreichen.')).toBeInTheDocument();
         await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 77 })));
@@ -311,10 +311,10 @@ describe('CreateArticleModal', () => {
         const { onSave } = renderModal();
         await nameEintragen();
 
-        const knopf = screen.getByRole('button', { name: 'Artikel anlegen' });
+        const knopf = screen.getByRole('button', { name: 'Artikel speichern' });
         await user.dblClick(knopf);
         expect(artikelPosts()).toHaveLength(1);
-        expect(screen.getByRole('button', { name: /Wird angelegt/ })).toBeDisabled();
+        expect(screen.getByRole('button', { name: /Wird gespeichert/ })).toBeDisabled();
 
         freigeben(null);
         await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
@@ -354,7 +354,7 @@ describe('CreateArticleModal', () => {
             const { onSave } = renderModal(SHOP);
             // Der Name ist markiert: einfach lostippen ersetzt den Kurztext des Lieferanten.
             await userEvent.keyboard('Neutralsilikon betongrau 310 ml');
-            await userEvent.click(screen.getByRole('button', { name: 'Artikel anlegen' }));
+            await userEvent.click(screen.getByRole('button', { name: 'Artikel speichern' }));
 
             await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 77, artikelnummer: 'A-004143' })));
             expect(postBody()).toMatchObject({
@@ -374,7 +374,7 @@ describe('CreateArticleModal', () => {
             const preis = screen.getByLabelText('Preis in Euro');
             await userEvent.clear(preis);
             await userEvent.type(preis, '5,10');
-            await userEvent.click(screen.getByRole('button', { name: 'Artikel anlegen' }));
+            await userEvent.click(screen.getByRole('button', { name: 'Artikel speichern' }));
 
             await waitFor(() => expect(postBody()).not.toBeNull());
             expect(postBody()).toMatchObject({ preis: 5.1, preisQuelle: 'MANUELL' });
@@ -383,7 +383,7 @@ describe('CreateArticleModal', () => {
         it('schickt MANUELL, wenn die Vorbelegung den Preis schon als eigene Angabe meldet', async () => {
             renderModal({ ...SHOP, preisQuelle: 'MANUELL', hinweis: undefined });
             expect(screen.queryByRole('note')).not.toBeInTheDocument();
-            await userEvent.click(screen.getByRole('button', { name: 'Artikel anlegen' }));
+            await userEvent.click(screen.getByRole('button', { name: 'Artikel speichern' }));
             await waitFor(() => expect(postBody()).not.toBeNull());
             expect(postBody().preisQuelle).toBe('MANUELL');
         });
@@ -393,7 +393,7 @@ describe('CreateArticleModal', () => {
             expect(screen.queryByRole('note')).not.toBeInTheDocument();
             expect(screen.getByLabelText('Produktname *')).toHaveValue('');
             await nameEintragen();
-            await userEvent.click(screen.getByRole('button', { name: 'Artikel anlegen' }));
+            await userEvent.click(screen.getByRole('button', { name: 'Artikel speichern' }));
             await waitFor(() => expect(postBody()).not.toBeNull());
             expect(postBody()).not.toHaveProperty('preisQuelle');
             expect(postBody().preiseinheit).toBe('1');

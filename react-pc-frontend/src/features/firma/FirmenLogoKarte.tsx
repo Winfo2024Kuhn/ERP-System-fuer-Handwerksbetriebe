@@ -69,7 +69,7 @@ export function FirmenLogoKarte({ logoSrc, hatLogo, laedtHoch, onHochladen, onLo
                                 disabled={laedtHoch}
                             >
                                 <Trash2 className="w-4 h-4 mr-1" />
-                                Entfernen
+                                Löschen
                             </Button>
                         )}
                     </div>

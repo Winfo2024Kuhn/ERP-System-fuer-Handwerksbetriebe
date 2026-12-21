@@ -104,7 +104,7 @@ describe('DocumentEditor: mehrfach einfügen', () => {
         expect(screen.getByText('2 eingefügt')).toBeInTheDocument();
         expect(screen.getAllByText('1× eingefügt')).toHaveLength(2);
 
-        await userEvent.click(screen.getByRole('button', { name: 'Fertig' }));
+        await userEvent.click(within(screen.getByRole('group', { name: 'Auswahl abschließen' })).getByRole('button', { name: 'Schließen' }));
         await waitFor(() => expect(screen.queryByText('Stundensatz einfügen')).not.toBeInTheDocument());
 
         await userEvent.click(screen.getByRole('button', { name: /^Speichern/ }));

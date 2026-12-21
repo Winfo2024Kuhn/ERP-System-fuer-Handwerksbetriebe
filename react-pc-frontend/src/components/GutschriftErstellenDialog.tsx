@@ -171,9 +171,9 @@ export function GutschriftErstellenDialog({ rechnung, onClose, onErstellt, proje
                     ...(positionenJson ? { positionenJson } : {}),
                 }),
             });
-            if (!res.ok) throw new Error(await leseMeldung(res, 'Die Gutschrift konnte nicht angelegt werden.'));
+            if (!res.ok) throw new Error(await leseMeldung(res, 'Die Gutschrift konnte nicht erstellt werden.'));
             const gutschrift: AusgangsGeschaeftsDokument = await res.json();
-            toast.success(`${gutschrift.dokumentNummer ? `Gutschrift ${gutschrift.dokumentNummer}` : 'Gutschrift'} angelegt – sie öffnet sich im Editor.`);
+            toast.success(`${gutschrift.dokumentNummer ? `Gutschrift ${gutschrift.dokumentNummer}` : 'Gutschrift'} erstellt – sie öffnet sich im Editor.`);
             const kontext = projekt != null
                 ? `projektId=${encodeURIComponent(projekt)}&`
                 : anfrage != null ? `anfrageId=${encodeURIComponent(anfrage)}&` : '';
@@ -181,7 +181,7 @@ export function GutschriftErstellenDialog({ rechnung, onClose, onErstellt, proje
             onErstellt?.(gutschrift);
             onClose();
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : 'Die Gutschrift konnte nicht angelegt werden.');
+            toast.error(err instanceof Error ? err.message : 'Die Gutschrift konnte nicht erstellt werden.');
         } finally {
             setSpeichert(false);
         }
@@ -208,7 +208,7 @@ export function GutschriftErstellenDialog({ rechnung, onClose, onErstellt, proje
                         <InfoButton titel="Gutschrift">
                             <p className="font-semibold text-slate-900">Was passiert im Hintergrund?</p>
                             <p>
-                                Die Gutschrift wird als eigenes Dokument mit Nummer GU-… angelegt und mit der Rechnung
+                                Die Gutschrift wird als eigenes Dokument mit Nummer GU-… erstellt und mit der Rechnung
                                 verknüpft. Die Beträge werden als Minus gespeichert. Sobald du sie buchst, ist sie wie
                                 eine Rechnung gesperrt und lässt sich nur noch stornieren.
                             </p>
@@ -356,7 +356,7 @@ export function GutschriftErstellenDialog({ rechnung, onClose, onErstellt, proje
                         {speichert
                             ? <Loader2 className="mr-2 h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
                             : <HandCoins className="mr-2 h-4 w-4" aria-hidden="true" />}
-                        Gutschrift anlegen
+                        Gutschrift erstellen
                     </Button>
                 </DialogFooter>
             </DialogContent>

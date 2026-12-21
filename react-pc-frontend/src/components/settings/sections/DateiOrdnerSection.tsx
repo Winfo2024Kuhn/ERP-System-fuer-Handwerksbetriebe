@@ -143,7 +143,7 @@ export function DateiOrdnerSection({ onSaved }: { onSaved?: () => void }) {
                 description={
                     <p>
                         In diesen Ordner legt das Programm Zeichnungen aus HiCAD (.sza) und Tenado (.tcd) sowie
-                        Tabellen (Excel, CSV, OpenOffice), die Sie an Projekten hochladen. Andere Dateien wie PDFs
+                        Tabellen (Excel, CSV, OpenOffice), die du an Projekten hochlädst. Andere Dateien wie PDFs
                         und Fotos speichert das Programm an seinem eigenen Ablageort. Ein lokaler Ordner
                         (C:\Zeichnungen), ein Netzlaufwerk (Z:\Zeichnungen) oder eine Netzwerk-Adresse
                         (\\server\zeichnungen) funktionieren.
@@ -245,7 +245,7 @@ function WindowsFreigabeAnleitung({ offen, onUmschalten, freigebend, pfadFehlt, 
                 onClick={onUmschalten}
             >
                 {offen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                So geben Sie den Ordner im Netzwerk frei
+                So gibst du den Ordner im Netzwerk frei
             </button>
             {offen && (
                 <div className="mt-2 p-4 rounded-lg bg-slate-50 text-sm text-slate-700 space-y-2">

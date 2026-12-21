@@ -109,7 +109,7 @@ describe('Kundeneditor – Pagination und Filter', () => {
 
         // Ab jetzt liefert das Backend nur noch 20 Treffer – also zwei Seiten (0 und 1).
         gesamtTreffer = 20;
-        await user.click(screen.getByRole('button', { name: /Aktualisieren/i }));
+        await user.click(screen.getByRole('button', { name: /Neu laden/i }));
 
         await waitFor(() => expect(letzterListenRequest().get('page')).toBe('1'));
         expect(screen.getByText('Max Mustermann 1')).toBeInTheDocument();
@@ -307,7 +307,7 @@ describe('Kundeneditor – Kunde bearbeiten', () => {
         expect(feld).toHaveValue('');
         await user.type(feld, '14');
         expect(feld).toHaveValue('14');
-        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
 
         await waitFor(() => expect(gespeichert).toHaveLength(1));
         expect(gespeichert[0].zahlungsziel).toBe(14);
@@ -372,7 +372,7 @@ describe('Kundeneditor – Kunde bearbeiten', () => {
         for (const falsch of ['0', '366', '', '1,5']) {
             await user.clear(feld);
             if (falsch) await user.type(feld, falsch);
-            await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+            await user.click(screen.getByRole('button', { name: 'Speichern' }));
             expect(await screen.findByText('Das Zahlungsziel muss zwischen 1 und 365 Tagen liegen.')).toBeInTheDocument();
         }
         expect(gespeichert).toHaveLength(0);

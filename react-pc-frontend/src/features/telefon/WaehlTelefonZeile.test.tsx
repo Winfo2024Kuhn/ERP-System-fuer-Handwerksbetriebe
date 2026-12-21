@@ -36,11 +36,11 @@ describe('WaehlTelefonZeile', () => {
         window.localStorage.setItem(WAEHL_TELEFON_SCHLUESSEL, 'LAN: PC Büro');
         stubbe();
         zeige();
-        fireEvent.click(await screen.findByRole('button', { name: 'Telefon an diesem Rechner ändern' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Telefon an diesem Rechner wechseln' }));
         const dialog = await screen.findByRole('dialog', { name: 'Welches Telefon steht an diesem Rechner?' });
         expect(await within(dialog).findByRole('radio', { name: 'LAN: PC Büro' })).toHaveAttribute('aria-checked', 'true');
         fireEvent.click(within(dialog).getByRole('radio', { name: 'DECT: Mobilteil Büro' }));
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         expect(screen.getByText('DECT: Mobilteil Büro')).toBeInTheDocument();
         expect(window.localStorage.getItem(WAEHL_TELEFON_SCHLUESSEL)).toBe('DECT: Mobilteil Büro');

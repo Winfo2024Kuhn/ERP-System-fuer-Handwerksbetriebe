@@ -4,7 +4,7 @@ Die Grundeinrichtung des Programms darf nur ein Admin vornehmen. Er findet sie u
 
 ## Ersteinrichtung
 
-1. Auf der Anmeldeseite im Reiter „Konto anlegen“ das erste Konto erstellen. Es wird automatisch Admin. Danach verschwindet der Reiter; weitere Konten entstehen nur noch über „Benutzer verwalten“.
+1. Auf der Anmeldeseite im Reiter „Neues Konto“ das erste Konto erstellen. Es wird automatisch Admin. Danach verschwindet der Reiter; weitere Konten entstehen nur noch über „Benutzer verwalten“.
 2. Nach der Anmeldung öffnet sich die Seite „SYSTEM EINRICHTEN“. Mindestens das E-Mail-Postfach einrichten (siehe nächster Abschnitt), die KI ist freiwillig.
 3. „Einrichtung abschließen“. Solange das E-Mail-Postfach unvollständig ist, kommt der Admin immer wieder auf diese Seite.
 
@@ -39,7 +39,7 @@ Unter **Einstellungen → Abteilungen & Rechte**, Karte „E-Mail-Postfächer �
 
 Unter **Einstellungen → Abteilungen & Rechte**, ganz oben die Karte „Abteilungen“:
 
-- **Anlegen:** Namen ins Feld „Neue Abteilung …“ tippen (z. B. „Montage“) und „Abteilung anlegen“. Die neue Abteilung erscheint sofort darunter bei „Rechte pro Abteilung“; dort ihre Rechte anhaken. Zwei Abteilungen mit demselben Namen gibt es nicht (Groß-/Kleinschreibung zählt nicht).
+- **Anlegen:** Namen ins Feld „Neue Abteilung …“ tippen (z. B. „Montage“) und „Abteilung hinzufügen“. Die neue Abteilung erscheint sofort darunter bei „Rechte pro Abteilung“; dort ihre Rechte anhaken. Zwei Abteilungen mit demselben Namen gibt es nicht (Groß-/Kleinschreibung zählt nicht).
 - **Umbenennen:** Stift neben der Abteilung. Nur der Name ändert sich; Mitarbeiter, Arbeitsgänge und Rechte bleiben zugeordnet.
 - **Löschen:** Papierkorb. Das geht erst, wenn kein Mitarbeiter (auch kein ausgeschiedener) und kein Arbeitsgang mehr zur Abteilung gehört; sonst sagt das Programm, was noch zugeordnet ist. Mit der Abteilung verschwinden ihre Rechte und ihre Freigaben für E-Mail-Postfächer.
 
@@ -60,7 +60,7 @@ Die Rechte wirken über den Mitarbeiter, mit dem ein Benutzer verknüpft ist. Ei
 
 „Zeiterfassung im Menü sehen“ steuert, wer am PC den Bereich **Zeiterfassung** bekommt: Ohne Haken verschwindet er aus dem Menü, und das Programm gibt Zeiten, Abwesenheiten, Urlaubsanträge, Lange Krankheit und Monatsabschlüsse anderer Mitarbeiter an diesen Zugang nicht mehr heraus. Auch die Arbeitszeit im Mitarbeiter-Stammblatt und die offenen Urlaubsanträge in der Glocke sieht er dann nicht. Im Termin-Kalender sieht er kranke Kollegen nur als „Abwesend“. Administratoren und die Geschäftsführung sehen die Zeiterfassung immer. Nach dem Update ist der Haken bei allen Abteilungen aus: Zunächst sehen nur Administratoren und die Geschäftsführung die Zeiterfassung und die Krankheit anderer. Hake danach die Abteilungen an, die die Zeiterfassung brauchen (meist das Büro). Ebenfalls ohne Zugang sind Zugänge ohne verknüpften Mitarbeiter (außer Admin), Mitarbeiter ohne Abteilung und inaktive Mitarbeiter. Wer „Monate abschließen“ soll, braucht zusätzlich diesen Haken. Die Handy-App (Stempeln, Urlaub beantragen) ist davon nicht betroffen. Abteilungen legt man oben im selben Reiter an (siehe „Abteilungen anlegen, umbenennen, löschen“) und weist sie beim Mitarbeiter zu.
 
-„Darf „Finanzen & Controlling“ sehen“ steuert, wer den Bereich **Finanzen & Controlling** bekommt (Offene Posten, Rechnungen, Belege & Kasse, Mietabrechnung, Erfolgsanalyse, Kostenstellen): Ohne Haken verschwindet er am PC und in der Handy-Ansicht aus dem Menü, und ruft jemand eine dieser Seiten direkt auf, steht dort „Finanzen & Controlling ist für Ihren Zugang ausgeblendet.“ Admins und der Geschäftsführer sehen den Bereich immer. Lohnbeträge sieht man damit noch nicht.
+„Darf „Finanzen & Controlling“ sehen“ steuert, wer den Bereich **Finanzen & Controlling** bekommt (Offene Posten, Rechnungen, Belege & Kasse, Mietabrechnung, Erfolgsanalyse, Kostenstellen): Ohne Haken verschwindet er am PC und in der Handy-Ansicht aus dem Menü, und ruft jemand eine dieser Seiten direkt auf, steht dort „Finanzen & Controlling ist für deinen Zugang ausgeblendet.“ Admins und der Geschäftsführer sehen den Bereich immer. Lohnbeträge sieht man damit noch nicht.
 
 „Darf Löhne & Lohnabrechnungen sehen“ gibt einer Abteilung die Löhne frei: Lohnabrechnungen, Stundenlöhne und Monatslöhne in den Mitarbeiter-Stammdaten, den Stundenlohn-Verlauf und die Lohnkosten in der Erfolgsanalyse. Wer den Haken hat, kann Löhne auch ändern. Admins und der Geschäftsführer sehen Löhne immer; in der Handy-App sind Löhne nie sichtbar. Mehr dazu unter [Mitarbeiter & Lohn](mitarbeiter-lohn.md).
 
@@ -123,12 +123,12 @@ Die Info-Knöpfe neben „Website-Anfragen“ und „Wer sieht was im Kalender�
 ## Telefon (FRITZ!Box) anbinden
 
 Unter **Einstellungen → Telefon**:
-1. In der FRITZ!Box einen Benutzer anlegen und den Zugriff für Anwendungen zulassen – die rechte Spalte „So richten Sie die FRITZ!Box ein“ beschreibt die Schritte.
+1. In der FRITZ!Box einen Benutzer anlegen und den Zugriff für Anwendungen zulassen – die rechte Spalte „So richtest du die FRITZ!Box ein“ beschreibt die Schritte.
 2. „Telefon-Anbindung aktiv“ anhaken, „Adresse der FRITZ!Box“, „Benutzer“ und „Passwort“ eintragen.
-3. „Verbindung testen“. Danach die „Geschäftsnummern“ und „Anrufbeantworter“ anhaken, die das Programm abholen soll.
+3. „Verbindung testen“. Danach die „Geschäftsnummern“ und „Anrufbeantworter“ anhaken, die das Programm abrufen soll.
 4. „Telefon-Einstellungen speichern“.
 
-„Ältere Anrufe nachholen“ holt einmalig frühere Anrufe. Unter „Telefon an diesem Rechner“ wählt man, welches Telefon bei „Zurückrufen“ klingelt. Wer die Anrufe sieht, regelt das Abteilungsrecht „Anrufe & Anrufbeantworter“.
+„Ältere Anrufe abrufen“ holt einmalig frühere Anrufe. Unter „Telefon an diesem Rechner“ wählt man, welches Telefon bei „Zurückrufen“ klingelt. Wer die Anrufe sieht, regelt das Abteilungsrecht „Anrufe & Anrufbeantworter“.
 
 Die Anrufe stehen unter **Kommunikation → Anrufe** (50 auf einmal), die Nachrichten unter **Kommunikation → Anrufbeantworter** (25 auf einmal), „Mehr laden“ holt jeweils die nächsten. Ein Klick auf einen verpassten Anruf oder eine Nachricht in der Glocke öffnet die Liste und hinterlegt den Eintrag rosa. Ist er älter und steht nicht unter den ersten, holt das Programm ihn dazu und zeigt ihn ganz oben. Wechselt man danach den Filter oder Tag, verschwindet die Hervorhebung und die Liste zeigt wieder nur, was zum Filter passt. Ist der Eintrag inzwischen gelöscht, meldet das Programm „Der Anruf wurde nicht gefunden.“ bzw. „Die Nachricht wurde nicht gefunden.“
 
@@ -157,7 +157,7 @@ Weitere Reiter: „Lohn-Stammdaten“ (Krankenkassen, SV-Sätze, Minijob-Grenze,
 
 Im Reiter „Unfallversicherung“ steht oben das **Gewerk**. Es bestimmt die Berufsgenossenschaft (BG) und einen Standard-Satz, z. B. für Metallbau die BGHM. Gewerk und eigener Satz sichert „Speichern“ in dieser Karte.
 
-**Satz für die Kalkulation:** Der Kasten rechts zeigt groß den Satz, mit dem das Programm den BG-Beitrag hochrechnet, im Stundensatz-Rechner und in der Erfolgsanalyse für alle Jahre ohne eigenen Bescheid. Darunter steht, woher er kommt: „aus Ihrem Bescheid für 2025“, „Standard für Metallbau, noch kein Bescheid eingetragen“ oder „von Ihnen eingetragen“. Solange noch kein Bescheid eingetragen ist, gibt es links das Feld „Eigener Satz, solange kein Bescheid vorliegt“; leer gilt der Standard des Gewerks. Sobald ein Bescheid eingetragen ist, verschwindet das Feld: Für ein Jahr ohne eigenen Bescheid gilt dann der Satz aus dem letzten Bescheid davor; gibt es davor keinen, der aus dem nächsten danach.
+**Satz für die Kalkulation:** Der Kasten rechts zeigt groß den Satz, mit dem das Programm den BG-Beitrag hochrechnet, im Stundensatz-Rechner und in der Erfolgsanalyse für alle Jahre ohne eigenen Bescheid. Darunter steht, woher er kommt: „aus deinem Bescheid für 2025“, „Standard für Metallbau, noch kein Bescheid eingetragen“ oder „von dir eingetragen“. Solange noch kein Bescheid eingetragen ist, gibt es links das Feld „Eigener Satz, solange kein Bescheid vorliegt“; leer gilt der Standard des Gewerks. Sobald ein Bescheid eingetragen ist, verschwindet das Feld: Für ein Jahr ohne eigenen Bescheid gilt dann der Satz aus dem letzten Bescheid davor; gibt es davor keinen, der aus dem nächsten danach.
 
 **Beiträge je Jahr:** Die Tabelle zeigt je Jahr (zehn Jahre je Seite, „Weiter“ blättert):
 - „Löhne laut Lohnabrechnungen“: die Bruttolöhne aller Lohnabrechnungen des Jahres.
@@ -166,7 +166,7 @@ Im Reiter „Unfallversicherung“ steht oben das **Gewerk**. Es bestimmt die Be
 - „Satz laut Bescheid“: Beitrag geteilt durch die Lohnsumme laut Bescheid.
 - „Bescheid“: „Eintragen“ für Jahre ohne Bescheid; mit Bescheid „PDF“ (Vorschau), der Stift zum Korrigieren und, falls es welche gibt, „n frühere Fassungen“.
 
-**Bescheid eintragen:** Den Beitragsbescheid schickt die BG einmal im Jahr, meist im Frühjahr für das Vorjahr. „Bescheid eintragen“ (oder „Eintragen“ in der Zeile) öffnet ein Fenster: rechts die PDF ablegen (Pflicht, bis 20 MB), links Jahr (vorbelegt mit dem Vorjahr bzw. dem Jahr der Zeile), „Beitrag laut Bescheid“ und „Lohnsumme laut Bescheid“. Die Lohnsumme ist mit den Löhnen aus den Lohnabrechnungen des gewählten Jahres vorausgefüllt und passt sich beim Wechsel des Jahres an, solange Sie sie nicht selbst geändert haben; auf dem Bescheid steht oft eine kleinere Summe, weil die BG je Person nur bis zu einer Obergrenze zählt. Mit der Summe vom Bescheid stimmt der Satz am genauesten. Darunter steht live „Daraus ergibt sich ein Satz von …“. Hat das Jahr schon einen Bescheid, weist ein gelber Hinweis darauf hin: Der bisherige bleibt als frühere Fassung erhalten (z. B. bei einem Korrekturbescheid).
+**Bescheid eintragen:** Den Beitragsbescheid schickt die BG einmal im Jahr, meist im Frühjahr für das Vorjahr. „Bescheid eintragen“ (oder „Eintragen“ in der Zeile) öffnet ein Fenster: rechts die PDF ablegen (Pflicht, bis 20 MB), links Jahr (vorbelegt mit dem Vorjahr bzw. dem Jahr der Zeile), „Beitrag laut Bescheid“ und „Lohnsumme laut Bescheid“. Die Lohnsumme ist mit den Löhnen aus den Lohnabrechnungen des gewählten Jahres vorausgefüllt und passt sich beim Wechsel des Jahres an, solange du sie nicht selbst geändert haben; auf dem Bescheid steht oft eine kleinere Summe, weil die BG je Person nur bis zu einer Obergrenze zählt. Mit der Summe vom Bescheid stimmt der Satz am genauesten. Darunter steht live „Daraus ergibt sich ein Satz von …“. Hat das Jahr schon einen Bescheid, weist ein gelber Hinweis darauf hin: Der bisherige bleibt als frühere Fassung erhalten (z. B. bei einem Korrekturbescheid).
 
 **KI nur auf Wunsch:** Ist eine PDF abgelegt und eine KI für „Lohnabrechnungen auslesen“ eingerichtet, gibt es den Knopf „Mit KI auslesen“. Erst dann geht die PDF an den KI-Anbieter aus den Einstellungen; beim bloßen Ablegen passiert nichts. Die KI füllt Jahr, Beitrag und Lohnsumme, „Von der KI gelesen. Bitte prüfen.“ steht darüber. Selbst geänderte Felder ersetzt sie nur nach Rückfrage. Gespeichert wird erst mit „Bescheid speichern“. Ohne KI fehlt der Knopf, die Felder füllt man von Hand.
 
@@ -191,4 +191,4 @@ Oben rechts auf den eigenen Namen klicken → „Benutzer verwalten“ (nur Admi
 - „Mitarbeiter zuordnen“: nötig, damit der Benutzer Zeiten, Korrekturen und Tagebuch-Einträge speichern kann und die Rechte seiner Abteilung bekommt,
 - „Eigenes Postfach“: steht beim Schreiben neuer E-Mails unter „Senden von“ vorne.
 
-„Erstellen“ bzw. „Speichern“. Löschen über den Papierkorb beim Drüberfahren. Mindestens ein aktiver Admin muss bleiben.
+„Speichern“. Löschen über den Papierkorb beim Drüberfahren. Mindestens ein aktiver Admin muss bleiben.

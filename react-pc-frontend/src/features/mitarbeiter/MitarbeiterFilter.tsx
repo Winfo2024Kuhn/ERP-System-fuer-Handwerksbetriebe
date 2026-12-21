@@ -40,7 +40,7 @@ export function MitarbeiterFilter({ suche, abteilungId, status, abteilungen, onS
                     <HintergrundInfo
                         titel="Aktiv und nicht aktiv"
                         hintergrund="Ausgeschiedene Mitarbeiter werden nicht gelöscht. Sie stehen auf „nicht aktiv“, ihre Zeiten, Lohnabrechnungen und Dokumente bleiben gespeichert."
-                        wirkung="Der Filter blendet sie in dieser Übersicht nur aus oder ein. Ob jemand aktiv ist, stellen Sie im Mitarbeiter unter „Bearbeiten“ im Bereich „Status“ ein. Nicht aktive Mitarbeiter können sich nicht anmelden."
+                        wirkung="Der Filter blendet sie in dieser Übersicht nur aus oder ein. Ob jemand aktiv ist, stellst du im Mitarbeiter unter „Bearbeiten“ im Bereich „Status“ ein. Nicht aktive Mitarbeiter können sich nicht anmelden."
                     />
                 </span>
                 <Select

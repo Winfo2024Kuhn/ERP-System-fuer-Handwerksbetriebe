@@ -86,7 +86,7 @@ export function LieferantNotizenTab({ lieferantId, notizen: initialNotizen, onNo
     };
 
     const handleDelete = async (notizId: number) => {
-        if (!await confirmDialog({ title: 'Notiz löschen', message: 'Möchten Sie diese Notiz wirklich löschen?', variant: 'danger', confirmLabel: 'Löschen' })) return;
+        if (!await confirmDialog({ title: 'Notiz löschen', message: 'Möchtest du diese Notiz wirklich löschen?', variant: 'danger', confirmLabel: 'Löschen' })) return;
         try {
             const res = await fetch(`/api/lieferanten/${lieferantId}/notizen/${notizId}`, {
                 method: 'DELETE'
@@ -180,7 +180,7 @@ export function LieferantNotizenTab({ lieferantId, notizen: initialNotizen, onNo
                     <StickyNote className="w-12 h-12 mx-auto mb-3 text-slate-300" />
                     <p className="text-sm">Keine Notizen vorhanden.</p>
                     <p className="text-xs text-slate-400 mt-1">
-                        Klicken Sie auf "Neue Notiz" um eine anzulegen.
+                        Klick auf „Neue Notiz“, um eine zu schreiben.
                     </p>
                 </div>
             ) : (

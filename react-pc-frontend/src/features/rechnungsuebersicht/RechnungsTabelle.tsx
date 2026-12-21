@@ -19,7 +19,7 @@ export function RechnungsTabelle({ laedt, leer, leerText, kopf, children }: {
             <Card className="p-8 text-center border-0 shadow-sm rounded-xl">
                 <FileText className="w-10 h-10 mx-auto mb-2 text-slate-300" aria-hidden />
                 <p className="text-sm font-medium text-slate-600">{leerText}</p>
-                <p className="text-xs mt-1 text-slate-500">Passen Sie die Filter an.</p>
+                <p className="text-xs mt-1 text-slate-500">Pass die Filter an.</p>
             </Card>
         );
     }

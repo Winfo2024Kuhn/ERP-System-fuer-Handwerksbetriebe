@@ -227,7 +227,7 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
     const pruefeEntwurf = () => {
         if (!detailsBereit.current) { setValidationHint('Belegdetails werden noch geladen. Bitte kurz warten.'); return null; }
         const zahlungsartIstOptional = beleg.istUmbuchung || beleg.belegKategorie === 'PRIVATEINLAGE' || beleg.belegKategorie === 'PRIVATENTNAHME';
-        if (!form.zahlungsart && !zahlungsartIstOptional) { setValidationHint('Bitte wählen Sie aus, wie bezahlt wurde.'); return null; }
+        if (!form.zahlungsart && !zahlungsartIstOptional) { setValidationHint('Bitte wähle aus, wie bezahlt wurde.'); return null; }
         const numbers = validateNumberDrafts({ betragBrutto: form.betragBrutto, betragNetto: form.betragNetto, mwstSatz: form.mwstSatz }, {
             betragBrutto: { label: 'Betrag', required: true, maxDecimalPlaces: 2 },
             betragNetto: { label: 'Netto', maxDecimalPlaces: 2 },
@@ -421,7 +421,7 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
 
                         <section>
                             <h3 className="text-base font-bold text-slate-900">Wie viel und wann?</h3>
-                            <p className="mt-1 text-sm text-slate-600">Prüfen Sie Betrag und Datum auf dem Beleg.</p>
+                            <p className="mt-1 text-sm text-slate-600">Prüf Betrag und Datum auf dem Beleg.</p>
                         <div className="grid grid-cols-2 gap-3">
                             <Field label="Betrag (€)">
                                 <div className="flex items-center gap-2"><DecimalInput aria-label="Betrag (€)" value={form.betragBrutto}
@@ -492,7 +492,7 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
                         </section> : giltAlsBezahlt(form.zahlungsart) && <p className="text-sm text-slate-600">Bar und EC-Karte gelten als sofort bezahlt.</p>}
                         <section>
                             <h3 className="text-base font-bold text-slate-900">Wofür war das?</h3>
-                            <p className="mt-1 text-sm text-slate-600">Wählen Sie das passende Konto.</p>
+                            <p className="mt-1 text-sm text-slate-600">Wähl das passende Konto.</p>
                             <div className="mt-3"><VorschlagsChip vorschlag={detailBeleg.vorschlagSachkonto} hinweis={detailBeleg.kiKostenkontoHinweis} aktuelleId={form.sachkontoId} onUebernehmen={id => update('sachkontoId', id)} was="Konto" /></div>
                             <div className="mt-3">
                                 <Select
@@ -506,7 +506,7 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
                         </section>
                         <section>
                             <h3 className="text-base font-bold text-slate-900">Für welche Baustelle / welchen Bereich?</h3>
-                            <p className="mt-1 text-sm text-slate-600">Ordnen Sie den Betrag einer Baustelle oder einem Bereich zu.</p>
+                            <p className="mt-1 text-sm text-slate-600">Ordne den Betrag einer Baustelle oder einem Bereich zu.</p>
                             <div className="mt-3"><VorschlagsChip vorschlag={detailBeleg.vorschlagKostenstelle} aktuelleId={kostenstelleId} onUebernehmen={id => { splitsBearbeitet.current = true; setKostenstelleId(id); setMehrereKostenstellen(false); }} was="Baustelle" /></div>
                             {mehrereKostenstellen ? <KostenstellenSplitsEditor splits={splits} onChange={next => { splitsBearbeitet.current = true; setSplits(next); }} defaultStartJahr={form.belegDatum ? new Date(form.belegDatum).getFullYear() : new Date().getFullYear()} /> : <>
                                 <div className="mt-3"><Select aria-label="Baustelle oder Bereich" value={kostenstelleId == null ? '' : String(kostenstelleId)} onChange={v => { splitsBearbeitet.current = true; setKostenstelleId(v ? Number(v) : null); }} options={[{ value: '', label: '– keine Zuordnung –' }, ...kostenstellen.map(k => ({ value: String(k.id), label: `${k.nummer ? `${k.nummer} ` : ''}${k.bezeichnung}` }))]} /></div>
@@ -515,7 +515,7 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
                         </section>
                         <section>
                             <h3 className="text-base font-bold text-slate-900">Von wem war der Beleg?</h3>
-                            <p className="mt-1 text-sm text-slate-600">Wählen Sie den passenden Lieferanten.</p>
+                            <p className="mt-1 text-sm text-slate-600">Wähl den passenden Lieferanten.</p>
                             <div className="mt-3 flex items-center gap-2"><input type="text" readOnly value={form.lieferantName} placeholder="Kein Lieferant" className={`${inputCls} bg-slate-50`} /><Button variant="outline" type="button" onClick={() => { setLieferantStartsuche(''); setLieferantPicker(true); }}><Truck className="mr-2 h-4 w-4" />Wählen</Button></div>
                             {detailBeleg.kiVorgeschlagenerLieferant && detailBeleg.kiVorgeschlagenerLieferant !== form.lieferantName && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Am Handy gewählt: {form.lieferantName || 'kein Lieferant'}. Die KI hat gelesen: {detailBeleg.kiVorgeschlagenerLieferant}. <Button type="button" size="sm" variant="outline" className="ml-2 border-amber-300 text-amber-900" onClick={async () => { const name = detailBeleg.kiVorgeschlagenerLieferant!; try { const response = await fetch(`/api/lieferanten?size=100&q=${encodeURIComponent(name)}`); const data = response.ok ? await response.json() : null; const treffer = data?.lieferanten?.find((l: LieferantSuchErgebnis) => l.lieferantenname === name); if (treffer) { update('lieferantId', treffer.id); update('lieferantName', treffer.lieferantenname); } else { setLieferantStartsuche(name); setLieferantPicker(true); } } catch { setLieferantStartsuche(name); setLieferantPicker(true); } }}>Übernehmen</Button></div>}
                         </section>
@@ -641,7 +641,7 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
                             {!istFestgeschrieben && (
                                 <Button onClick={() => save(true)} disabled={saving}>
                                     {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
-                                    Prüfen & Übernehmen
+                                    Prüfen & speichern
                                 </Button>
                             )}
                         </div>

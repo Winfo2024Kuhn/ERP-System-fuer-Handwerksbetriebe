@@ -45,7 +45,7 @@ export const InfoLeistungLoeschen = () => (
 export const InfoBeschreibung = () => (
     <Erklaerung
         titel="Beschreibung des Ordners"
-        hintergrund="Die Beschreibung gilt für den ganzen Ordner. Legen Sie darin eine neue Leistung an, wird sie – zusammen mit den Beschreibungen der übergeordneten Ordner – als Starttext vorgeschlagen."
+        hintergrund="Die Beschreibung gilt für den ganzen Ordner. Legst du darin eine neue Leistung an, wird sie – zusammen mit den Beschreibungen der übergeordneten Ordner – als Starttext vorgeschlagen."
         bewirkt="Bestehende Leistungen und Dokumente ändern sich nicht."
     />
 );
@@ -85,8 +85,8 @@ export const InfoVerschieben = () => (
 export const InfoSeite = () => (
     <Erklaerung
         titel="Leistungen & Kategorien"
-        hintergrund="Die Ordner Ihrer Leistungen sind zugleich die Kategorien Ihrer Projekte. Steht eine Leistung in Angebot oder Auftragsbestätigung, bekommt das Projekt automatisch deren Ordner als Kategorie."
-        bewirkt="Ordnen Sie hier um, ändert sich auch, wie Projekte ausgewertet werden."
+        hintergrund="Die Ordner deiner Leistungen sind zugleich die Kategorien deiner Projekte. Steht eine Leistung in Angebot oder Auftragsbestätigung, bekommt das Projekt automatisch deren Ordner als Kategorie."
+        bewirkt="Ordnest du hier um, ändert sich auch, wie Projekte ausgewertet werden."
     />
 );
 
@@ -94,6 +94,6 @@ export const InfoLeistungEinheit = () => (
     <Erklaerung
         titel="Einheit der Leistung"
         hintergrund="Die Einheit wird beim Einfügen der Leistung in Angebote und Rechnungen übernommen und lässt sich dort je Position noch ändern. Für die E-Rechnung übersetzt das Programm gängige Einheiten automatisch in den vorgeschriebenen Code, zum Beispiel m, m², kg, Stk, Std, km, l und psch."
-        bewirkt="Eigene Einheiten wie „Sack“ sind erlaubt. In der E-Rechnung stehen sie dann als allgemeine „Einheit“, auf dem PDF genau so, wie Sie sie eingeben. Die Auswertung „Stunden je …“ rechnet weiter mit der Einheit des Ordners, nicht mit der der Leistung."
+        bewirkt="Eigene Einheiten wie „Sack“ sind erlaubt. In der E-Rechnung stehen sie dann als allgemeine „Einheit“, auf dem PDF genau so, wie du sie eingibst. Die Auswertung „Stunden je …“ rechnet weiter mit der Einheit des Ordners, nicht mit der der Leistung."
     />
 );

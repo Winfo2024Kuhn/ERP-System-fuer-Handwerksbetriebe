@@ -37,7 +37,7 @@ export function DokumentartSchalter({ gruppen, ausgewaehlt, onChange }: Dokument
                 <h4 id={ueberschriftId} className="text-sm font-semibold text-slate-800">Verwendet in</h4>
                 <InfoButton titel="Verwendet in">
                     <InfoAbschnitt titel="Was passiert im Hintergrund?">
-                        <p>Wenn Sie ein Dokument dieser Art schreiben, zeigt die Auswahl „Textbaustein einfügen“ diesen Textbaustein ganz oben als passenden Vorschlag.</p>
+                        <p>Wenn du ein Dokument dieser Art schreibst, zeigt die Auswahl „Textbaustein einfügen“ diesen Textbaustein ganz oben als passenden Vorschlag.</p>
                     </InfoAbschnitt>
                     <InfoAbschnitt titel="Was bewirkt das?">
                         <p>Die Auswahl sortiert nur vor: Alle anderen Textbausteine bleiben darunter weiter auswählbar. Ohne Auswahl steht der Textbaustein bei jeder Dokumentart unter den übrigen. Bereits geschriebene Dokumente ändern sich nicht.</p>

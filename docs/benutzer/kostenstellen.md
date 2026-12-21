@@ -11,7 +11,7 @@ Unter **Finanzen & Controlling → Kostenstellen** steht, wofür der Betrieb Gel
 - Jede Karte zeigt Kosten, Zahl der Buchungen, den Anteil an den Gesamtkosten und die Veränderung zum Vorjahr als Pfeil mit Text. Ein Klick auf die Karte öffnet die Kostenstelle.
 - Jahr, Monat, Suche und Filter stehen in der Adresse. Ein Lesezeichen oder „Zurück“ im Browser führt wieder zur selben Ansicht.
 
-## Kostenstelle anlegen, ändern, löschen
+## Kostenstelle anlegen, bearbeiten, löschen
 
 Das geht nur mit dem Recht, Kostenstellen zu verwalten.
 

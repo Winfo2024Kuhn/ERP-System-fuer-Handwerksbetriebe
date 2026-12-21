@@ -40,7 +40,7 @@ Alles lässt sich danach auf der Artikelseite ändern (siehe unten). Artikel las
 Auf der Artikelseite (Klick auf eine Zeile in **Vorlagen & Stammdaten → Artikel**) öffnet im Reiter „Angaben zum Teil“ der Knopf „Stammdaten bearbeiten“ die Maske. In der „Übersicht“ führt „Angaben ändern“ direkt dorthin. Dort lassen sich ändern:
 
 - „Produktname“ (Pflicht), „Produktlinie“, „Beschreibung (intern)“, „Artikelnummer“ und „EAN / Strichcode“,
-- „Kategorie“ (im Auswahlfenster lassen sich auch neue Kategorien anlegen),
+- „Kategorie“ (im Auswahlfenster lassen sich auch neue Kategorien hinzufügen),
 - „Verrechnungseinheit“, „Verpackungseinheit (Menge)“, „Preiseinheit (Text)“ und „Werkstoff“,
 - „Form“, „Herstellverfahren“, „Fertigungszustand“, „Maßnorm“ und „Werkstoffnorm“,
 - „Feuerverzinken“ und „Pulverbeschichten“: ob das Teil dafür **geeignet** ist. Standard ist „Vom Werkstoff übernehmen“; für diesen einen Artikel lässt sich „Geeignet“ oder „Nicht geeignet“ festlegen. Die Artikelseite zeigt dahinter, woher die Eignung kommt,
@@ -71,7 +71,7 @@ Es gilt immer der **genaueste** Aufschlag: erst der am Artikel („Angebotsfelde
 
 ## Werkstoffe pflegen
 
-Der „Werkstoff“ am Artikel kommt aus einer eigenen Liste. Sie lässt sich in **Vorlagen & Stammdaten → Artikel** mit „Werkstoffe pflegen“ ändern (Fenster „Werkstoffe“, daneben „Kategorien anlegen“). Die Liste zeigt je Werkstoff den Namen, den Werkstattnamen, die Dichte, die Eignung für die Oberfläche und wie viele Artikel ihn benutzen.
+Der „Werkstoff“ am Artikel kommt aus einer eigenen Liste. Sie lässt sich in **Vorlagen & Stammdaten → Artikel** mit „Werkstoffe pflegen“ ändern (Fenster „Werkstoffe“, daneben „Kategorien bearbeiten“). Die Liste zeigt je Werkstoff den Namen, den Werkstattnamen, die Dichte, die Eignung für die Oberfläche und wie viele Artikel ihn benutzen.
 
 - „Neuer Werkstoff“ öffnet das Formular. Eintragen lassen sich: „Name (technisch)“ (Pflicht, z. B. S235JR oder 1.4301), „Anzeigename“, „Werkstattname“ (so sagt man in der Werkstatt dazu, die Artikelsuche findet den Werkstoff auch darüber), „Norm“, „Dichte (kg/dm³)“ (0,1 bis 25; Stahl 7,85, Aluminium 2,7), „Feuerverzinken geht“, „Pulverbeschichten geht“ und ein „Hinweis zur Beschichtung“.
 - Der Stift ändert einen Werkstoff, der Papierkorb löscht ihn nach einer Rückfrage.
@@ -83,9 +83,9 @@ Der „Werkstoff“ am Artikel kommt aus einer eigenen Liste. Sie lässt sich in
 
 ## Ordner für Artikel anlegen
 
-In **Vorlagen & Stammdaten → Artikel** öffnet „Kategorien anlegen“ das Fenster „Kategorien verwalten“. Links steht die Ordnerstruktur. Ohne Auswahl entsteht mit „Hauptkategorie anlegen“ ein neuer Hauptordner; ist links ein Ordner gewählt, entsteht mit „Unterkategorie anlegen“ ein Unterordner darin. Umbenennen oder löschen lassen sich Ordner nicht.
+In **Vorlagen & Stammdaten → Artikel** öffnet „Kategorien bearbeiten“ das Fenster „Kategorien verwalten“. Links steht die Ordnerstruktur. Ohne Auswahl entsteht mit „Hauptkategorie hinzufügen“ ein neuer Hauptordner; ist links ein Ordner gewählt, entsteht mit „Unterkategorie hinzufügen“ ein Unterordner darin. Umbenennen oder löschen lassen sich Ordner nicht.
 
-Der Menüpunkt **Dokumente → Leistungen & Kategorien** ist etwas anderes: Dort stehen die Ordner Ihrer Leistungen. Dieselben Ordner sind die Gewerke (Kategorien), nach denen Projekte eingeordnet und ausgewertet werden.
+Der Menüpunkt **Dokumente → Leistungen & Kategorien** ist etwas anderes: Dort stehen die Ordner deiner Leistungen. Dieselben Ordner sind die Gewerke (Kategorien), nach denen Projekte eingeordnet und ausgewertet werden.
 
 ## Was zeigt ein Artikel?
 

@@ -51,7 +51,7 @@ export const KundenFormular: React.FC<KundenFormularProps> = ({ kunde, isCreatin
                                 {isCreating ? 'Neuanlage' : 'Bearbeitung'}
                             </p>
                             <h3 id={titelId} className="text-xl font-semibold text-slate-900">
-                                {isCreating ? 'Neuen Kunden anlegen' : 'Kunde bearbeiten'}
+                                {isCreating ? 'Neuer Kunde' : 'Kunde bearbeiten'}
                             </h3>
                         </div>
                         <button onClick={onCancel} aria-label="Schließen" className="text-slate-400 hover:text-slate-600">
@@ -187,7 +187,7 @@ export const KundenFormular: React.FC<KundenFormularProps> = ({ kunde, isCreatin
                 <div className="flex gap-3 px-6 py-4 border-t border-slate-200 shrink-0">
                     <Button className="bg-rose-600 text-white hover:bg-rose-700" onClick={() => f.speichern(false)} disabled={f.saving}>
                         <Save className="w-4 h-4" />
-                        {f.saving ? 'Speichert …' : (isCreating ? 'Speichern' : 'Aktualisieren')}
+                        {f.saving ? 'Speichert …' : 'Speichern'}
                     </Button>
                     <Button variant="outline" onClick={onCancel}>
                         <X className="w-4 h-4" /> Abbrechen

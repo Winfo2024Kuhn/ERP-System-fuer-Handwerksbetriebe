@@ -31,16 +31,16 @@ export function WaehlTelefonZeile() {
                 <button
                     type="button"
                     onClick={() => setOffen(true)}
-                    aria-label={telefon ? 'Telefon an diesem Rechner ändern' : 'Telefon an diesem Rechner auswählen'}
+                    aria-label={telefon ? 'Telefon an diesem Rechner wechseln' : 'Telefon an diesem Rechner auswählen'}
                     className="rounded font-medium text-rose-700 underline-offset-2 transition-colors hover:text-rose-800 hover:underline focus:outline-none focus:ring-2 focus:ring-rose-500"
                 >
-                    {telefon ? 'Ändern' : 'Auswählen'}
+                    {telefon ? 'Wechseln' : 'Auswählen'}
                 </button>
             </p>
             <TelefonAuswahlDialog
                 offen={offen}
                 aktuell={telefon}
-                bestaetigenText="Übernehmen"
+                bestaetigenText="Speichern"
                 onWaehlen={(name) => {
                     setzeTelefon(name);
                     setOffen(false);

@@ -49,7 +49,7 @@ export default function KostenstellenControllingEditor() {
                 <>
                     {fertigGeladen && kostenstellen.length === 0 && (
                         <Button variant="outline" onClick={aktionen.standardAnlegen} disabled={aktionen.legtStandardAn}>
-                            Standard anlegen
+                            Neue Standard-Kostenstellen
                         </Button>
                     )}
                     <Button onClick={oeffneNeu}>

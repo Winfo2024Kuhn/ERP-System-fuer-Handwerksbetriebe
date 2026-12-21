@@ -202,7 +202,7 @@ test('Textbausteine: neuen Textbaustein anlegen und einen löschen', async ({ pa
     await expect(dialog.locator('.ProseMirror [data-platzhalter-chip="{{BEZUGSDOKUMENTDATUM}}"]')).toContainText('01.03.2026');
 
     await dialog.getByRole('button', { name: 'Speichern' }).click();
-    await expect(dialog.getByText('Bitte geben Sie einen Namen ein.')).toBeVisible();
+    await expect(dialog.getByText('Bitte gib einen Namen ein.')).toBeVisible();
     await dialog.getByLabel(/Name/).fill('Erinnerung freundlich');
     await dialog.getByRole('button', { name: 'Ganze Gruppe „Mahnungen“ einschalten' }).click();
     await dialog.getByRole('button', { name: 'Speichern' }).click();

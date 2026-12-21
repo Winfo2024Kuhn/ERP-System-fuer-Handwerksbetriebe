@@ -96,14 +96,14 @@ describe('BenutzerEditor – Anlegen und Löschen', () => {
         await user.type(screen.getByLabelText('Benutzername *'), 'max');
         await user.type(screen.getByLabelText(/Passwort/), 'kurz');
         // Zu kurzes Passwort: Erstellen bleibt gesperrt.
-        expect(screen.getByRole('button', { name: 'Erstellen' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
 
         await user.type(screen.getByLabelText(/Passwort/), '-und-lang');
         await user.type(screen.getByLabelText('Kürzel (optional)'), 'MM');
         await user.click(screen.getByRole('checkbox', { name: 'Aktiv' }));
         await user.click(screen.getByRole('combobox', { name: 'Eigenes Postfach' }));
         await user.click(screen.getByRole('option', { name: 'Musterbetrieb <info@musterbetrieb.example>' }));
-        await user.click(screen.getByRole('button', { name: 'Erstellen' }));
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
 
         await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => String(url) === '/api/frontend-users' && init?.method === 'POST')).toBe(true));
         const call = fetchMock.mock.calls.find(([url, init]) => String(url) === '/api/frontend-users' && init?.method === 'POST')!;

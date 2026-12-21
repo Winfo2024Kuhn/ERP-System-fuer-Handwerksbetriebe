@@ -180,8 +180,8 @@ test('Stundensatz-Rechner: Betrag überschreiben, Zusatzkosten anlegen, Satz üb
 
     // Geschäftsführer: Stunden aus der eigenen Wochenangabe, gepflegt im Mitarbeiter-Editor.
     const chefZeile = page.getByRole('row', { name: /Max Mustermann/ });
-    await expect(chefZeile).toContainText('aus Ihrer Angabe: 30 Std./Woche');
-    await expect(chefZeile.getByRole('link', { name: 'Stunden pro Woche ändern für Max Mustermann' }))
+    await expect(chefZeile).toContainText('aus deiner Angabe: 30 Std./Woche');
+    await expect(chefZeile.getByRole('link', { name: 'Stunden pro Woche bearbeiten für Max Mustermann' }))
         .toHaveAttribute('href', '/mitarbeiter?mitarbeiterId=1&feld=produktive-stunden');
     await expect(page.getByRole('row', { name: /Erika Musterfrau/ })).not.toContainText('Std./Woche');
     await expect(page.getByRole('row', { name: /Erika Musterfrau/ })).toContainText('aus Zeitbuchungen: 5,9 %');
@@ -207,8 +207,8 @@ test('Stundensatz-Rechner: Betrag überschreiben, Zusatzkosten anlegen, Satz üb
     await expect(page.getByRole('row', { name: /Schweißen/ })).not.toContainText('zu niedrig');
     await expect(page.getByRole('complementary', { name: 'Zusammenfassung' })).not.toContainText('zu niedrig');
     await designPruefung(page, testInfo, 'stundensatz-schritt-ergebnis', { primaerAktion: nurErhoehen, ganzeSeite: true });
-    await page.getByRole('button', { name: 'Mehr zu: Ihre Sätze im Vergleich' }).click();
-    await expect(page.getByRole('dialog', { name: 'Ihre Sätze im Vergleich' })).toBeVisible();
+    await page.getByRole('button', { name: 'Mehr zu: Deine Sätze im Vergleich' }).click();
+    await expect(page.getByRole('dialog', { name: 'Deine Sätze im Vergleich' })).toBeVisible();
     await designPruefung(page, testInfo, 'stundensatz-schritt-ergebnis-vergleich-info');
     await page.keyboard.press('Escape');
     await nurErhoehen.click();
@@ -278,9 +278,9 @@ test('BWA: hochladen, Zeile einer Gruppe zuordnen, Info ansehen', async ({ page 
     await expect(page.getByRole('dialog', { name: 'Was wird beim Lesen weggelassen?' })).toBeVisible();
     await designPruefung(page, testInfo, 'bwa-zeilen-dialog-info');
     await page.keyboard.press('Escape');
-    await designPruefung(page, testInfo, 'bwa-zeilen-dialog', { primaerAktion: dialog.getByRole('button', { name: 'Fertig' }) });
+    await designPruefung(page, testInfo, 'bwa-zeilen-dialog', { primaerAktion: dialog.getByRole('button', { name: 'Schließen', exact: true }) });
 
-    await dialog.getByRole('button', { name: 'Fertig' }).click();
+    await dialog.getByRole('button', { name: 'Schließen', exact: true }).click();
     const karte = page.getByRole('button', { name: new RegExp(`BWA September ${JAHR}`) });
     await expect(karte).toContainText('Summen & Salden · zählt für den Stundensatz');
     await page.getByRole('button', { name: 'Mehr zu: BWA und Auswertungen' }).click();

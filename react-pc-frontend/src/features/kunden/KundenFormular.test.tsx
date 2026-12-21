@@ -67,7 +67,7 @@ describe('KundenFormular – Geburtstag', () => {
         expect(screen.getByLabelText('Geburtstag')).toHaveAccessibleDescription(
             'Bei Firmen der Geburtstag des Ansprechpartners. Freiwillig, erscheint im Kalender ohne Alter.');
 
-        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(onSave).toHaveBeenCalled());
         expect(gespeichert[0].geburtstag).toBe('1980-12-17');
     });
@@ -75,7 +75,7 @@ describe('KundenFormular – Geburtstag', () => {
     it('schickt ohne Geburtstag null statt eines leeren Textes', async () => {
         const user = userEvent.setup();
         const onSave = renderFormular({ ...KUNDE });
-        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(onSave).toHaveBeenCalled());
         expect(gespeichert[0].geburtstag).toBeNull();
     });
@@ -91,7 +91,7 @@ describe('KundenFormular – Geburtstag', () => {
     it('lehnt einen Geburtstag in der Zukunft per Toast ab, ohne zu speichern', async () => {
         const user = userEvent.setup();
         const onSave = renderFormular({ ...KUNDE, geburtstag: '2027-01-01' });
-        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
         expect(await screen.findByText('Der Geburtstag darf nicht in der Zukunft liegen.')).toBeInTheDocument();
         expect(gespeichert).toHaveLength(0);
         expect(onSave).not.toHaveBeenCalled();
@@ -108,7 +108,7 @@ describe('KundenFormular – Geburtstag', () => {
             },
         };
         const onSave = renderFormular({ ...KUNDE, geburtstag: '1980-12-17' });
-        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
         expect(await screen.findByText('Der Geburtstag darf nicht in der Zukunft liegen.')).toBeInTheDocument();
         expect(screen.queryByText('Die Eingaben sind unvollstaendig oder ungueltig.')).not.toBeInTheDocument();
         expect(onSave).not.toHaveBeenCalled();
@@ -157,7 +157,7 @@ describe('KundenFormular – Kundenart, USt-IdNr. und Leitweg-ID', () => {
         const onSave = renderFormular({ ...KUNDE, kundenart: 'OEFFENTLICH' });
         await user.type(screen.getByLabelText('Leitweg-ID'), '04011000-1234512345-06');
         await user.type(screen.getByLabelText('USt-IdNr.'), 'de 123456789');
-        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(onSave).toHaveBeenCalled());
         expect(gespeichert[0]).toMatchObject({ kundenart: 'OEFFENTLICH', leitwegId: '04011000-1234512345-06', ustIdNr: 'DE123456789' });
     });
@@ -167,7 +167,7 @@ describe('KundenFormular – Kundenart, USt-IdNr. und Leitweg-ID', () => {
         const onSave = renderFormular({ ...KUNDE, kundenart: 'OEFFENTLICH', leitwegId: '04011000-1234512345-06', ustIdNr: 'DE123456789' });
         await user.click(screen.getByRole('radio', { name: /Privatkunde/ }));
         expect(screen.getByLabelText('Kundenname *')).toBeInTheDocument();
-        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(onSave).toHaveBeenCalled());
         expect(gespeichert[0]).toMatchObject({ kundenart: 'PRIVAT', leitwegId: null, ustIdNr: null });
     });
@@ -176,7 +176,7 @@ describe('KundenFormular – Kundenart, USt-IdNr. und Leitweg-ID', () => {
         const user = userEvent.setup();
         const onSave = renderFormular({ ...KUNDE, kundenart: 'OEFFENTLICH' });
         await user.type(screen.getByLabelText('Leitweg-ID'), '04011000-1234512345-07');
-        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
         expect(await screen.findAllByText(LEITWEG_FEHLER)).toHaveLength(2);
         expect(gespeichert).toHaveLength(0);
         expect(onSave).not.toHaveBeenCalled();
@@ -186,7 +186,7 @@ describe('KundenFormular – Kundenart, USt-IdNr. und Leitweg-ID', () => {
         const user = userEvent.setup();
         serverAntwort = { status: 400, body: { status: 400, message: USTID_FEHLER } };
         const onSave = renderFormular({ ...KUNDE, kundenart: 'FIRMA', ustIdNr: 'DE123456789' });
-        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
         expect(await screen.findByRole('alert')).toHaveTextContent(USTID_FEHLER);
         expect(onSave).not.toHaveBeenCalled();
     });
@@ -209,7 +209,7 @@ describe('KundenFormular – Ladezustand', () => {
         const user = userEvent.setup();
         vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
         renderFormular({ ...KUNDE });
-        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
         expect(await screen.findByRole('button', { name: 'Speichert …' })).toBeDisabled();
     });
 });

@@ -113,7 +113,7 @@ export function keineWeitereRechnungHinweis(
     const nummer = abrechnungsverlauf.abschliessendeRechnungNummer;
     if (nummer) {
         return `Dieser Auftrag ist mit Rechnung ${nummer} abgeschlossen. Eine weitere Rechnung geht erst, `
-            + 'wenn diese storniert oder ihr Entwurf gelöscht wird. Eine Auftragsbestätigung können Sie weiterhin anlegen.';
+            + 'wenn diese storniert oder ihr Entwurf gelöscht wird. Eine Auftragsbestätigung kannst du weiterhin erstellen.';
     }
     if (abrechnungsverlauf.restbetrag <= 0) {
         return 'Der Basisbetrag ist vollständig abgerechnet. Es kann keine weitere Rechnung erstellt werden.';

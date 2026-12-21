@@ -3,17 +3,17 @@ import { describe, it, expect } from 'vitest';
 import { TabSchliessenHinweis } from './TabSchliessenHinweis';
 
 describe('TabSchliessenHinweis', () => {
-    it('zeigt den exakten Hinweistext in der Sie-Form (Sperr-Bausteine siezen, siehe Design-Review Abschnitt 6)', () => {
+    it('zeigt den exakten Hinweistext in der Du-Form (im Programm wird geduzt)', () => {
         render(<TabSchliessenHinweis />);
         expect(screen.getByText(
-            'Dokument gespeichert und freigegeben — Sie können diesen Tab jetzt schließen.',
+            'Dokument gespeichert und freigegeben — du kannst diesen Tab jetzt schließen.',
         )).toBeInTheDocument();
     });
 
-    it('enthaelt keine Du-Form ("du kannst")', () => {
+    it('enthaelt keine Sie-Form ("Sie können")', () => {
         render(<TabSchliessenHinweis />);
         const text = screen.getByRole('status').textContent ?? '';
-        expect(text).not.toMatch(/\bdu kannst\b/i);
+        expect(text).not.toMatch(/\bSie können\b/);
     });
 
     it('setzt role="status", damit Screenreader es ohne Fokusklau ansagen', () => {

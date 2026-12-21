@@ -191,11 +191,11 @@ export default function ZeiterfassungFeiertage() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body),
             });
-            if (!res.ok) throw new Error(await leseFehlermeldung(res, 'Feiertag konnte nicht geändert werden.'));
+            if (!res.ok) throw new Error(await leseFehlermeldung(res, 'Feiertag konnte nicht gespeichert werden.'));
             const gespeichert = await res.json() as FeiertagDto;
             setFeiertage(alt => alt.map(f => f.id === feiertag.id ? gespeichert : f));
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : 'Feiertag konnte nicht geändert werden.');
+            toast.error(err instanceof Error ? err.message : 'Feiertag konnte nicht gespeichert werden.');
         } finally {
             sperren(feiertag.id, false);
         }
@@ -239,15 +239,15 @@ export default function ZeiterfassungFeiertage() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ datum: neu.datum, bezeichnung, halbTag: neu.halbTag }),
             });
-            if (!res.ok) throw new Error(await leseFehlermeldung(res, 'Feiertag konnte nicht angelegt werden.'));
+            if (!res.ok) throw new Error(await leseFehlermeldung(res, 'Feiertag konnte nicht gespeichert werden.'));
             const angelegt = await res.json() as FeiertagDto;
             setNeuOffen(false);
-            toast.success(`„${angelegt.bezeichnung}“ hinzugefügt.`);
+            toast.success(`„${angelegt.bezeichnung}“ gespeichert.`);
             const angelegtJahr = alsDatum(angelegt.datum).getFullYear();
             if (angelegtJahr !== jahr) setJahr(angelegtJahr);
             else setFeiertage(alt => [...alt, angelegt].sort((a, b) => a.datum.localeCompare(b.datum)));
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : 'Feiertag konnte nicht angelegt werden.');
+            toast.error(err instanceof Error ? err.message : 'Feiertag konnte nicht gespeichert werden.');
         } finally {
             setSpeichert(false);
         }
@@ -262,7 +262,7 @@ export default function ZeiterfassungFeiertage() {
             subtitle={landName ? `Feiertage in ${landName} für die Zeiterfassung verwalten` : 'Feiertage für die Zeiterfassung verwalten'}
             actions={isAdmin ? (
                 <Button size="sm" onClick={oeffneNeu}>
-                    <Plus className="w-4 h-4" /> Eigenen Feiertag hinzufügen
+                    <Plus className="w-4 h-4" /> Neuer Feiertag
                 </Button>
             ) : undefined}
         >
@@ -297,7 +297,7 @@ export default function ZeiterfassungFeiertage() {
                         <p className="text-slate-500 text-sm">
                             Die gesetzlichen Feiertage kommen automatisch.{' '}
                             {isAdmin
-                                ? <>Das Bundesland stellen Sie unter <Link to="/firma" className="text-rose-700 underline underline-offset-2 hover:text-rose-800">Firma</Link> ein.</>
+                                ? <>Das Bundesland stellst du unter <Link to="/firma" className="text-rose-700 underline underline-offset-2 hover:text-rose-800">Firma</Link> ein.</>
                                 : 'Ändern können das nur Administratoren.'}
                         </p>
                     </div>
@@ -370,11 +370,11 @@ export default function ZeiterfassungFeiertage() {
 
             <Dialog open={neuOffen} onOpenChange={offen => { if (!speichert) setNeuOffen(offen); }} className="w-full max-w-lg" aria-labelledby="feiertag-neu-titel">
                 <DialogHeader>
-                    <DialogTitle id="feiertag-neu-titel">Eigenen Feiertag hinzufügen</DialogTitle>
+                    <DialogTitle id="feiertag-neu-titel">Neuer Feiertag</DialogTitle>
                 </DialogHeader>
                 <DialogContent className="space-y-4">
                     <p className="text-sm text-slate-600">
-                        Zum Beispiel Heiligabend als halber Tag oder ein Feiertag, der nur in Ihrer Gemeinde gilt.
+                        Zum Beispiel Heiligabend als halber Tag oder ein Feiertag, der nur in deiner Gemeinde gilt.
                         {landName ? ` Er gilt, solange in den Firmendaten ${landName} eingestellt ist.` : ''}
                     </p>
                     <div>
@@ -402,7 +402,7 @@ export default function ZeiterfassungFeiertage() {
                     <Button variant="outline" onClick={() => setNeuOffen(false)} disabled={speichert}>Abbrechen</Button>
                     <Button onClick={() => void anlegen()} disabled={speichert}>
                         {speichert ? <Loader2 className="w-4 h-4 motion-safe:animate-spin" /> : <Save className="w-4 h-4" />}
-                        Hinzufügen
+                        Speichern
                     </Button>
                 </DialogFooter>
             </Dialog>

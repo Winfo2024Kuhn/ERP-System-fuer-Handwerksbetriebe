@@ -39,7 +39,7 @@ export function LeistungenDialoge(props: LeistungenDialogeProps) {
             <VerschiebenDialog
                 titel={`„${ordner.name}“ verschieben`}
                 info={<InfoVerschieben />}
-                beschreibung={<>Liegt jetzt in: {ort}. Wählen Sie, wohin der Ordner mit seinem Inhalt soll.</>}
+                beschreibung={<>Liegt jetzt in: {ort}. Wähle, wohin der Ordner mit seinem Inhalt soll.</>}
                 ziele={zieleFuerOrdnerVerschieben(baum, zaehler, ordner.id)}
                 onAbbrechen={onSchliessen}
                 onBestaetigen={async (zielId) => { await props.ordnerVerschieben(ordner.id, zielId); onSchliessen(); }}
@@ -52,7 +52,7 @@ export function LeistungenDialoge(props: LeistungenDialogeProps) {
         return (
             <VerschiebenDialog
                 titel={`„${leistung.name}“ verschieben`}
-                beschreibung="Wählen Sie den Ordner, in den die Leistung kommen soll. Leistungen liegen immer im untersten Ordner."
+                beschreibung="Wähle den Ordner, in den die Leistung kommen soll. Leistungen liegen immer im untersten Ordner."
                 ziele={zieleFuerLeistung(baum, leistung)}
                 onAbbrechen={onSchliessen}
                 onBestaetigen={async (zielId) => {

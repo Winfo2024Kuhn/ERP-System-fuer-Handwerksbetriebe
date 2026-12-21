@@ -163,7 +163,7 @@ function OrdnerMenue({ name, erreichbar, darfAendern, rechteEinstellbar, onAktio
             <DropdownMenuContent align="end" collisionPadding={12} className="w-56 rounded-xl p-1.5 shadow-lg" onClick={(e) => e.stopPropagation()}>
                 {darfAendern && (
                     <>
-                        <DropdownMenuItem onSelect={() => onAktion('unterordner')}><FolderPlus />Unterordner anlegen</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => onAktion('unterordner')}><FolderPlus />Neuer Unterordner</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => onAktion('umbenennen')}><Pencil />Umbenennen</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => onAktion('verschieben')}><FolderInput />Verschieben …</DropdownMenuItem>
                     </>

@@ -47,7 +47,7 @@ export function useTagSpeichern(tagesBuchungen: TagesBuchungen, mitarbeiterId: n
         if (hatUeberschneidungen(pruefung.buchungen, zeitEntwurfAus(zeitEntwuerfe))) {
             const trotzdem = await bestaetige({
                 title: 'Überschneidungen',
-                message: 'Es liegen zeitliche Überschneidungen bei den Buchungen vor.\nMöchten Sie trotzdem speichern?',
+                message: 'Es liegen zeitliche Überschneidungen bei den Buchungen vor.\nWillst du trotzdem speichern?',
                 variant: 'warning',
                 confirmLabel: 'Trotzdem speichern',
             });

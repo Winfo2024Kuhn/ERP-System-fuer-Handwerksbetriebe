@@ -402,7 +402,7 @@ export function DokumentHierarchie({
                             disabled={hasBasisdokument}
                             title={hasBasisdokument ? 'Es existiert bereits ein Basisdokument' : undefined}
                         >
-                            <Plus className="w-4 h-4 mr-1" /> Dokument erstellen
+                            <Plus className="w-4 h-4 mr-1" /> Neues Dokument
                         </Button>
                     </div>
                 </div>
@@ -415,7 +415,7 @@ export function DokumentHierarchie({
                     <div className="flex flex-col items-center justify-center py-8 text-slate-500 bg-slate-50 rounded-lg border border-dashed border-slate-200">
                         <FileText className="w-10 h-10 text-slate-300 mb-2" />
                         <p className="text-sm">Keine Geschäftsdokumente vorhanden.</p>
-                        <p className="text-xs text-slate-400 mt-1">Klicken Sie oben auf "Dokument erstellen"</p>
+                        <p className="text-xs text-slate-400 mt-1">Klick oben auf „Neues Dokument“.</p>
                     </div>
                 )}
             </div>
@@ -424,8 +424,8 @@ export function DokumentHierarchie({
             <Dialog open={showDokumentTypDialog} onOpenChange={setShowDokumentTypDialog}>
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
-                        <DialogTitle className="text-lg font-bold text-slate-900">Dokument erstellen</DialogTitle>
-                        <p className="text-sm text-slate-500">Welche Art von Dokument möchten Sie erstellen?</p>
+                        <DialogTitle className="text-lg font-bold text-slate-900">Neues Dokument</DialogTitle>
+                        <p className="text-sm text-slate-500">Welche Art von Dokument möchtest du erstellen?</p>
                     </DialogHeader>
                     <div className="grid grid-cols-2 gap-3 py-4">
                         {AUSGANGS_GESCHAEFTSDOKUMENT_TYPEN

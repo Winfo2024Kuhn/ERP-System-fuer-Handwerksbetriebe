@@ -242,7 +242,7 @@ export default function BenachrichtigungenPage() {
                     size="sm"
                     onClick={ladenVomNutzer}
                     disabled={neuLaden || status === 'laden'}
-                    title={neuLaden || status === 'laden' ? 'Wird gerade geladen …' : 'Stand vom Server holen'}
+                    title={neuLaden || status === 'laden' ? 'Wird gerade geladen …' : 'Stand vom Server neu laden'}
                 >
                     <RefreshCw aria-hidden="true" className={cn('h-4 w-4', neuLaden && 'motion-safe:animate-spin')} />
                     Neu laden

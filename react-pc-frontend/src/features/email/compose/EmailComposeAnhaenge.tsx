@@ -49,7 +49,7 @@ function EingefuegteBilderInfo() {
         <InfoButton titel="Anhänge">
             <InfoAbschnitt titel="Was passiert im Hintergrund?">
                 <p>
-                    Bilder und Dateien, die Sie in den Text einfügen oder hineinziehen, kommen nicht in den Text. Das
+                    Bilder und Dateien, die du in den Text einfügst oder hineinziehst, kommen nicht in den Text. Das
                     Programm hängt sie hier an die Mail an. So kommen sie bei jedem Mailprogramm an.
                 </p>
             </InfoAbschnitt>
@@ -57,7 +57,7 @@ function EingefuegteBilderInfo() {
                 <p>
                     Der Empfänger bekommt die Bilder als Anhang. Tabellen und Formatierung aus Word, Excel oder
                     Webseiten bleiben im Text. Bilder, die eine Webseite nur aus dem Internet lädt, werden nicht
-                    übernommen. Speichern Sie solche Bilder als Datei und hängen Sie sie an.
+                    übernommen. Speichere solche Bilder als Datei und häng sie an.
                 </p>
             </InfoAbschnitt>
         </InfoButton>

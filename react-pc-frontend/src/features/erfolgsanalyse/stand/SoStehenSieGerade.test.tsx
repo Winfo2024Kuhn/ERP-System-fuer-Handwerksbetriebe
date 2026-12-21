@@ -23,7 +23,7 @@ describe('SoStehenSieGerade', () => {
     it('zeigt wie ein Kontoauszug, was reinkam, was abging und was übrig bleibt', () => {
         render(<SoStehenSieGerade spalten={SPALTEN} laedt={false} offene={null} bwaAbgleich={null} />);
 
-        expect(screen.getByRole('heading', { name: 'So stehen Sie gerade' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'So stehst du gerade' })).toBeInTheDocument();
         expect(screen.getByRole('columnheader', { name: 'November' })).toBeInTheDocument();
         expect(screen.getByRole('columnheader', { name: 'bis heute (2026)' })).toBeInTheDocument();
         expect(zeile(/Umsatz/)).toHaveTextContent(/gestellte Rechnungen, netto.*20\.000,00\s€.*200\.000,00\s€/);
@@ -54,13 +54,13 @@ describe('SoStehenSieGerade', () => {
             bwaAbgleich={{ jahr: 2026, bisMonat: 11, ergebnisVorSteuern: 91_463.19 }} programmBisBwa={80_250} />);
 
         expect(screen.getByText(/Kommt noch rein:/).closest('p')).toHaveTextContent(/17\.850,00\s€ brutto aus 4 offenen Kundenrechnungen/);
-        expect(screen.getByText(/Zum Vergleich: Ihr Steuerberater/).closest('p'))
-            .toHaveTextContent(/^Zum Vergleich: Ihr Steuerberater bis November 2026: 91\.463,19\s€\. Das Programm bis November: 80\.250,00\s€\.$/);
+        expect(screen.getByText(/Zum Vergleich: dein Steuerberater/).closest('p'))
+            .toHaveTextContent(/^Zum Vergleich: dein Steuerberater bis November 2026: 91\.463,19\s€\. Das Programm bis November: 80\.250,00\s€\.$/);
 
         await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Kommt noch rein' }));
         expect(await screen.findByText(/Summe aller Kundenrechnungen, die noch nicht als bezahlt markiert sind/)).toBeVisible();
         expect(screen.getByText(/Im Umsatz und im Gewinn oben sind sie schon enthalten/)).toBeVisible();
-        await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Zum Vergleich: Ihr Steuerberater' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Zum Vergleich: dein Steuerberater' }));
         expect(await screen.findByText(/Ist der Unterschied groß, fehlen meist feste Kosten\./)).toBeVisible();
     });
 
@@ -75,14 +75,14 @@ describe('SoStehenSieGerade', () => {
     it('zeigt beim Laden Platzhalter statt Zahlen', () => {
         render(<SoStehenSieGerade spalten={SPALTEN} laedt offene={null} bwaAbgleich={null} />);
 
-        expect(screen.getByRole('region', { name: 'So stehen Sie gerade' })).toHaveAttribute('aria-busy', 'true');
+        expect(screen.getByRole('region', { name: 'So stehst du gerade' })).toHaveAttribute('aria-busy', 'true');
         expect(screen.queryByText(/€/)).toBeNull();
     });
 
     it('lässt den Programmwert weg, wenn er ohne Lohnrecht nicht feststeht', () => {
         render(<SoStehenSieGerade spalten={SPALTEN} laedt={false} offene={null}
             bwaAbgleich={{ jahr: 2026, bisMonat: 11, ergebnisVorSteuern: 91_463.19 }} programmBisBwa={null} />);
-        expect(screen.getByText(/Zum Vergleich: Ihr Steuerberater/).closest('p'))
-            .toHaveTextContent(/^Zum Vergleich: Ihr Steuerberater bis November 2026: 91\.463,19\s€\.$/);
+        expect(screen.getByText(/Zum Vergleich: dein Steuerberater/).closest('p'))
+            .toHaveTextContent(/^Zum Vergleich: dein Steuerberater bis November 2026: 91\.463,19\s€\.$/);
     });
 });

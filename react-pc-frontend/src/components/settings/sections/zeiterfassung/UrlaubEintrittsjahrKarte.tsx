@@ -79,7 +79,7 @@ export function UrlaubEintrittsjahrKarte({ onSaved }: { onSaved?: () => void }) 
             icon={<UserPlus aria-hidden="true" className="w-5 h-5 text-rose-600" />}
             title="Urlaub im Eintrittsjahr"
             info={<UrlaubEintrittsjahrInfo />}
-            description={<p>Wie viel Urlaub bekommt jemand in dem Jahr, in dem er bei Ihnen anfängt?</p>}
+            description={<p>Wie viel Urlaub bekommt jemand in dem Jahr, in dem er bei dir anfängt?</p>}
         >
             {laedt ? (
                 <SectionLoading />
@@ -111,7 +111,7 @@ export function UrlaubEintrittsjahrKarte({ onSaved }: { onSaved?: () => void }) 
                     </div>
                     {entwurf && (
                         <p className="max-w-4xl text-sm text-amber-800">
-                            Nur wählen, wenn Ihr Arbeitsvertrag oder Tarifvertrag das anteilige Rechnen im ersten Jahr vorsieht.
+                            Nur wählen, wenn dein Arbeitsvertrag oder Tarifvertrag das anteilige Rechnen im ersten Jahr vorsieht.
                         </p>
                     )}
                     <SaveButton

@@ -19,7 +19,7 @@ export function NamensEingabe({ start, beschriftung, onAbbrechen, onSpeichern, h
 
     const speichern = async () => {
         const sauber = name.trim();
-        if (!sauber) { setFehler('Bitte geben Sie dem Ordner einen Namen.'); return; }
+        if (!sauber) { setFehler('Bitte gib dem Ordner einen Namen.'); return; }
         if (sauber === start.trim() && start) { onAbbrechen(); return; }
         setSendet(true);
         setFehler(null);

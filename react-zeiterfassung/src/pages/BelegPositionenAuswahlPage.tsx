@@ -308,7 +308,7 @@ export default function BelegPositionenAuswahlPage() {
                             className="w-full bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-bold py-4 flex items-center justify-center gap-2"
                         >
                             {saved ? <CheckCircle2 className="w-5 h-5" /> : saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
-                            {saved ? 'Gespeichert' : saving ? 'Speichern…' : 'Auswahl übernehmen'}
+                            {saved ? 'Gespeichert' : saving ? 'Speichern…' : 'Auswahl speichern'}
                         </button>
                     </div>
                 </>

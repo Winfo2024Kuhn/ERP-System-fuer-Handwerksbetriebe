@@ -54,7 +54,7 @@ export function useFirmenLogo(logoDateiname: string | undefined, geaendert: (log
     const loeschen = async () => {
         if (!await confirmDialog({
             title: 'Firmenlogo löschen',
-            message: 'Das hinterlegte Firmenlogo wirklich entfernen?',
+            message: 'Das hinterlegte Firmenlogo wirklich löschen?',
             variant: 'danger',
             confirmLabel: 'Löschen'
         })) return;
@@ -63,7 +63,7 @@ export function useFirmenLogo(logoDateiname: string | undefined, geaendert: (log
             if (res.ok) {
                 geaendert('');
                 setLogoVersion(v => v + 1);
-                toast.success('Firmenlogo entfernt.');
+                toast.success('Firmenlogo gelöscht.');
             } else {
                 toast.error('Löschen fehlgeschlagen.');
             }

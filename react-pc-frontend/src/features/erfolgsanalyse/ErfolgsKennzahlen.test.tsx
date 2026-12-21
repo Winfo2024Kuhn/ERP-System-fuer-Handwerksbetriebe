@@ -35,11 +35,11 @@ describe('ErfolgsKennzahlen', () => {
 
         await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: So wird der Gewinn gerechnet' }));
         expect(await screen.findByText(/Vom Umsatz \(netto\) aller gebuchten oder verschickten Kundenrechnungen, auch der noch nicht bezahlten, werden die bezahlten Eingangsrechnungen, die gezahlten Löhne und die festen Kosten abgezogen/)).toBeVisible();
-        expect(await screen.findByText(/Ihre eigenen Stunden und die Stundensätze aus der Kalkulation werden hier nicht abgezogen\. Ausgaben, die nur im Kassenbuch stehen, sind noch nicht enthalten\./)).toBeVisible();
+        expect(await screen.findByText(/Deine eigenen Stunden und die Stundensätze aus der Kalkulation werden hier nicht abgezogen\. Ausgaben, die nur im Kassenbuch stehen, sind noch nicht enthalten\./)).toBeVisible();
         await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Woher kommen die Löhne?' }));
         expect(await screen.findByText(/nach den hinterlegten Sätzen dazugerechnet, nicht aus der Abrechnung abgelesen/)).toBeVisible();
         expect(screen.getByText(/Für Jahre mit eingetragenem BG-Bescheid zählt genau der Beitrag laut Bescheid, verteilt nach den Löhnen der Monate\. Für die anderen Jahre gilt der Satz für die Kalkulation/)).toBeVisible();
-        expect(screen.getByText(/Erfassen Sie Bescheide der Berufsgenossenschaft oder der Krankenkasse zusätzlich als Eingangsrechnung, zählen diese Beträge doppelt/)).toBeVisible();
+        expect(screen.getByText(/Erfasst du Bescheide der Berufsgenossenschaft oder der Krankenkasse zusätzlich als Eingangsrechnung, zählen diese Beträge doppelt/)).toBeVisible();
     });
 
     it('zeigt ohne Lohnrecht statt Lohn, Ausgaben und Gewinn einen neutralen Hinweis', () => {

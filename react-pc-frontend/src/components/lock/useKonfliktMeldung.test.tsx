@@ -98,7 +98,7 @@ describe('useKonfliktMeldung', () => {
         expect(await screen.findByText('Nicht gespeichert')).toBeInTheDocument();
         expect(
             screen.getByText(
-                'Jemand anders hat dieses Dokument gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden.'
+                'Jemand anders hat dieses Dokument gerade gespeichert. Deine Änderungen wurden nicht gespeichert — bitte neu laden.'
             )
         ).toBeInTheDocument();
         expect(screen.getByText('Neu laden')).toBeInTheDocument();
@@ -120,7 +120,7 @@ describe('useKonfliktMeldung', () => {
 
         expect(
             await screen.findByText(
-                'Jemand anders hat dieses Projekt gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden.'
+                'Jemand anders hat dieses Projekt gerade gespeichert. Deine Änderungen wurden nicht gespeichert — bitte neu laden.'
             )
         ).toBeInTheDocument();
     });
@@ -134,7 +134,7 @@ describe('useKonfliktMeldung', () => {
 
         expect(
             await screen.findByText(
-                'Jemand anders hat dieses Dokument gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden.'
+                'Jemand anders hat dieses Dokument gerade gespeichert. Deine Änderungen wurden nicht gespeichert — bitte neu laden.'
             )
         ).toBeInTheDocument();
     });

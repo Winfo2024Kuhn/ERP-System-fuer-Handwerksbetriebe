@@ -96,7 +96,7 @@ const GEWINN_INFO = (
     <HintergrundInfo
         titel="So wird der Gewinn gerechnet"
         hintergrund="Vom Umsatz (netto) aller gebuchten oder verschickten Kundenrechnungen, auch der noch nicht bezahlten, werden die bezahlten Eingangsrechnungen, die gezahlten Löhne und die festen Kosten abgezogen. Die Löhne kommen aus den Lohnabrechnungen, mit Arbeitgeberanteil und Beitrag zur Berufsgenossenschaft. Im laufenden Jahr zählen die Monate bis heute."
-        wirkung="Die Zahl zeigt, was im Betrieb übrig geblieben ist. Ihre eigenen Stunden und die Stundensätze aus der Kalkulation werden hier nicht abgezogen. Ausgaben, die nur im Kassenbuch stehen, sind noch nicht enthalten."
+        wirkung="Die Zahl zeigt, was im Betrieb übrig geblieben ist. Deine eigenen Stunden und die Stundensätze aus der Kalkulation werden hier nicht abgezogen. Ausgaben, die nur im Kassenbuch stehen, sind noch nicht enthalten."
     />
 );
 
@@ -104,14 +104,14 @@ const LOEHNE_INFO = (
     <HintergrundInfo
         titel="Woher kommen die Löhne?"
         hintergrund="Zu jeder Lohnabrechnung des Monats wird der Bruttolohn genommen. Arbeitgeberanteil zur Sozialversicherung und Beitrag zur Berufsgenossenschaft werden nach den hinterlegten Sätzen dazugerechnet, nicht aus der Abrechnung abgelesen. Für Jahre mit eingetragenem BG-Bescheid zählt genau der Beitrag laut Bescheid, verteilt nach den Löhnen der Monate. Für die anderen Jahre gilt der Satz für die Kalkulation (Firma → Unfallversicherung)."
-        wirkung="Fehlt für einen Monat die Lohnabrechnung, fehlen diese Löhne in der Rechnung und der Gewinn sieht zu hoch aus. Die Seite weist dann darauf hin. Erfassen Sie Bescheide der Berufsgenossenschaft oder der Krankenkasse zusätzlich als Eingangsrechnung, zählen diese Beträge doppelt."
+        wirkung="Fehlt für einen Monat die Lohnabrechnung, fehlen diese Löhne in der Rechnung und der Gewinn sieht zu hoch aus. Die Seite weist dann darauf hin. Erfasst du Bescheide der Berufsgenossenschaft oder der Krankenkasse zusätzlich als Eingangsrechnung, zählen diese Beträge doppelt."
     />
 );
 
 interface Props {
     erfolg: ErfolgsSumme | null;
     laedt: boolean;
-    /** Öffnet den Dialog „Was zahlen Sie regelmäßig ohne Rechnung?“. */
+    /** Öffnet den Dialog „Was zahlst du regelmäßig ohne Rechnung?“. */
     onFesteKosten?: () => void;
     /** Noch keine festen Kosten eingetragen: Gewinn-Kachel warnt. */
     festeKostenFehlen?: boolean;

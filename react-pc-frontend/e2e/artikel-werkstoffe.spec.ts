@@ -3,7 +3,7 @@ import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 
 /**
- * Artikelübersicht: Werkstoffe pflegen (anlegen, ändern, löschen) im Fenster neben „Kategorien anlegen“.
+ * Artikelübersicht: Werkstoffe pflegen (anlegen, ändern, löschen) im Fenster neben „Kategorien bearbeiten“.
  * /api ist gestubbt (kein Backend). Nur Dummy-Daten (DSGVO).
  */
 
@@ -97,7 +97,7 @@ test('Artikelübersicht: Werkstoffe anlegen, ändern und löschen', async ({ pag
     expect(gesendet.at(-1)).toMatchObject({ methode: 'POST', body: { name: 'EN AW-6060', dichte: 2.7, pulverbeschichtungsgeeignet: true, verzinkungsgeeignet: false } });
 
     // ändern
-    await fenster.getByRole('button', { name: 'Aluminium ändern' }).click();
+    await fenster.getByRole('button', { name: 'Aluminium bearbeiten' }).click();
     await fenster.getByLabel('Anzeigename').fill('Aluminium 6060');
     await fenster.getByRole('button', { name: 'Speichern' }).click();
     await expect(fenster.getByText('Aluminium 6060')).toBeVisible();

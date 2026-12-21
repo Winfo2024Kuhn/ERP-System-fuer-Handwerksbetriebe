@@ -25,13 +25,13 @@ test('Anmeldeseite: „Konto anlegen“ nur ohne vorhandene Benutzer', async ({ 
     await page.goto('/login');
     await status1;
     await expect(page.getByRole('button', { name: 'Anmelden' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Konto anlegen/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Neues Konto/ })).toHaveCount(0);
     await designPruefung(page, info, 'anmeldung-ohne-konto-anlegen');
 
     // Phase 2: Noch kein Benutzer → „Konto anlegen“ ist da und öffnet das Formular.
     hasLoginUsers = false;
     await page.reload();
-    const kontoAnlegen = page.getByRole('button', { name: /Konto anlegen/ });
+    const kontoAnlegen = page.getByRole('button', { name: /Neues Konto/ });
     await expect(kontoAnlegen).toBeVisible();
     await kontoAnlegen.click();
     await expect(page.getByRole('button', { name: /Konto erstellen/ })).toBeVisible();

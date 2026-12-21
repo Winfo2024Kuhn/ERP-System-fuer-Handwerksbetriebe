@@ -17,7 +17,7 @@ describe('SatzVergleichKarte', () => {
         expect(zeilen[1]).toHaveTextContent('zu niedrig');
         expect(zeilen[2]).not.toHaveTextContent('zu niedrig');
         expect(screen.getByText('2 Sätze liegen unter dem, was eine Stunde kosten muss.')).toBeVisible();
-        expect(screen.getByRole('button', { name: 'Mehr zu: Ihre Sätze im Vergleich' })).toBeVisible();
+        expect(screen.getByRole('button', { name: 'Mehr zu: Deine Sätze im Vergleich' })).toBeVisible();
     });
 
     it('meldet ruhig, wenn alle Sätze passen', () => {
@@ -34,7 +34,7 @@ describe('SatzVergleichKarte', () => {
 
     it('vergleicht ohne verkaufbare Stunden nichts', () => {
         render(<SatzVergleichKarte ergebnis={testErgebnis({ verkaufspreisProStunde: 0, satzVergleich: [], anzahlZuNiedrig: 0 })} />);
-        expect(screen.getByText('Sobald es einen Verkaufspreis gibt, steht hier der Vergleich mit Ihren Arbeitsgängen.')).toBeVisible();
+        expect(screen.getByText('Sobald es einen Verkaufspreis gibt, steht hier der Vergleich mit deinen Arbeitsgängen.')).toBeVisible();
     });
 
     it('nennt das Jahr, wenn der Satz aus einem früheren Jahr gilt', () => {

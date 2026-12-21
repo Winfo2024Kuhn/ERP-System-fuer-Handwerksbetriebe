@@ -53,7 +53,7 @@ export async function trageLohnabrechnungNach(n: Nachtrag): Promise<void> {
 /** Bruttolohn ändern, PDF optional ersetzen. Mitarbeiter, Monat und Jahr bleiben. */
 export async function aendereLohnabrechnung(id: number, w: LohnWerte): Promise<void> {
     await apiAnfrage(`${BASIS}/${encodeURIComponent(String(id))}`, { method: 'PUT', body: lohnFormular(w) },
-        'Die Lohnabrechnung konnte nicht geändert werden.');
+        'Die Lohnabrechnung konnte nicht gespeichert werden.');
 }
 
 /** Lässt die KI Seiten und Bruttolohn des Mitarbeiters in der PDF suchen. */

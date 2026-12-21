@@ -54,7 +54,7 @@ export function useKostenstellenAktionen(neuLaden: () => void) {
         if (legtStandardAn) return;
         setLegtStandardAn(true);
         void sende('/api/firma/kostenstellen/init', 'POST',
-            'Standard-Kostenstellen angelegt.', 'Die Standard-Kostenstellen konnten nicht angelegt werden.')
+            'Standard-Kostenstellen gespeichert.', 'Die Standard-Kostenstellen konnten nicht gespeichert werden.')
             .finally(() => setLegtStandardAn(false));
     };
 

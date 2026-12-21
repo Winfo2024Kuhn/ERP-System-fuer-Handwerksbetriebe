@@ -56,11 +56,11 @@ export default function MietabrechnungEditor() {
         setSaving(true);
         try {
             const created = await MietabrechnungService.createMietobjekt({ name: name.trim(), strasse: '', plz: '', ort: '' });
-            setCreateOpen(false); toast.success('Mietobjekt angelegt.');
+            setCreateOpen(false); toast.success('Mietobjekt gespeichert.');
             setLoading(true);
             await loadMietobjekte(created.id);
         } catch {
-            toast.error('Mietobjekt konnte nicht angelegt werden.');
+            toast.error('Mietobjekt konnte nicht gespeichert werden.');
         } finally { setSaving(false); }
     };
 
@@ -74,7 +74,7 @@ export default function MietabrechnungEditor() {
                     <Home className="w-12 h-12 text-slate-300" />
                 </div>
                 <p className="text-lg font-medium text-slate-600">Kein Mietobjekt ausgewählt</p>
-                <p className="text-sm mt-1">Bitte wählen Sie oben ein Objekt aus oder erstellen Sie ein neues.</p>
+                <p className="text-sm mt-1">Wähle oben ein Objekt aus oder leg ein neues an.</p>
             </div>
         );
         const id = Number(selectedId);
@@ -143,7 +143,7 @@ export default function MietabrechnungEditor() {
                     {renderContent()}
                 </div>
             </div>
-            <Dialog open={createOpen} onOpenChange={open => { if (!saving) setCreateOpen(open); }} aria-label="Mietobjekt anlegen" className="w-full max-w-lg">
+            <Dialog open={createOpen} onOpenChange={open => { if (!saving) setCreateOpen(open); }} aria-label="Neues Mietobjekt" className="w-full max-w-lg">
                 <DialogHeader><DialogTitle>Neues Mietobjekt</DialogTitle></DialogHeader>
                 <form noValidate onSubmit={handleCreate} className="mt-4 space-y-5">
                     <DialogContent>
@@ -153,7 +153,7 @@ export default function MietabrechnungEditor() {
                     </DialogContent>
                     <DialogFooter>
                         <Button type="button" variant="outline" disabled={saving} onClick={() => setCreateOpen(false)}>Abbrechen</Button>
-                        <Button type="submit" disabled={saving}>{saving ? 'Legt an…' : 'Anlegen'}</Button>
+                        <Button type="submit" disabled={saving}>{saving ? 'Speichert …' : 'Speichern'}</Button>
                     </DialogFooter>
                 </form>
             </Dialog>

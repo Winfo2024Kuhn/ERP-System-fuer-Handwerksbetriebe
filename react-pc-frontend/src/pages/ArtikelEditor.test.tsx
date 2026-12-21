@@ -163,7 +163,7 @@ describe('ArtikelEditor – Pagination und Filter', () => {
 
         // Ab jetzt liefert das Backend nur noch 20 Treffer – also zwei Seiten (0 und 1).
         gesamtTreffer = 20;
-        await user.click(screen.getByRole('button', { name: /Aktualisieren/i }));
+        await user.click(screen.getByRole('button', { name: /Neu laden/i }));
 
         await waitFor(() => expect(letzterListenRequest().get('page')).toBe('1'));
         expect(screen.getByText('Musterprofil 1')).toBeInTheDocument();
@@ -329,7 +329,7 @@ describe('ArtikelEditor – Aufschläge nur mit Recht', () => {
     it('zeigt ohne das Recht keinen Knopf „Aufschläge” und fragt die Aufschläge gar nicht erst ab', async () => {
         darfAufschlaege = false;
         renderArtikelEditor();
-        await screen.findByRole('button', { name: /Kategorien anlegen/ });
+        await screen.findByRole('button', { name: /Kategorien bearbeiten/ });
         await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => u === '/api/aufschlaege/berechtigung')).toBe(true));
 
         expect(screen.queryByRole('button', { name: /^Aufschläge/ })).toBeNull();

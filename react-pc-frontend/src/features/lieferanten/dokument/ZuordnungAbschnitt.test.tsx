@@ -117,7 +117,7 @@ describe('ZuordnungAbschnitt', () => {
 
         expect(await screen.findByText('Nach Positionen aufgeteilt.')).toBeInTheDocument();
         expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-        await user.click(screen.getByRole('button', { name: 'Aufteilung ändern' }));
+        await user.click(screen.getByRole('button', { name: 'Aufteilung bearbeiten' }));
         expect(onNachPositionen).toHaveBeenCalled();
     });
 

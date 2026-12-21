@@ -59,12 +59,12 @@ test('Preis direkt in der Zeile ändern: Enter speichert, die Nummer bleibt', as
     await expect(page.getByRole('tab', { name: /Preise & Lieferanten/ })).toHaveAttribute('aria-selected', 'true');
 
     // Info-Button an der Überschrift erklärt, was mit dem alten Preis passiert
-    await page.getByRole('button', { name: 'Mehr zu: Preis ändern' }).click();
+    await page.getByRole('button', { name: 'Mehr zu: Preis bearbeiten' }).click();
     await expect(page.getByText(/bleibt im Preisverlauf stehen/)).toBeVisible();
     await designPruefung(page, testInfo, 'artikel-preis-info');
-    await page.getByRole('button', { name: 'Mehr zu: Preis ändern' }).click();
+    await page.getByRole('button', { name: 'Mehr zu: Preis bearbeiten' }).click();
 
-    await page.getByRole('button', { name: /^Preis ändern bei Musterfirma GmbH/ }).click();
+    await page.getByRole('button', { name: /^Preis bearbeiten bei Musterfirma GmbH/ }).click();
     const feld = page.getByLabel('Neuer Preis in Euro bei Musterfirma GmbH');
     await expect(feld).toBeFocused();
     await expect(feld).toHaveValue('10');
@@ -78,11 +78,11 @@ test('Preis direkt in der Zeile ändern: Enter speichert, die Nummer bleibt', as
     expect(posts).toEqual([{ pfad: '/api/lieferanten/5/artikelpreise', body: { artikelId: 1, preis: 1234.5, externeArtikelnummer: null } }]);
     await expect(page.getByText('Preis gespeichert. Der bisherige Preis bleibt im Verlauf erhalten.')).toBeVisible();
     // Die Zeile zeigt den neuen Preis, das Feld ist wieder zu, der Fokus steht auf dem Preis
-    await expect(page.getByRole('button', { name: /^Preis ändern bei Musterfirma GmbH, bisher 1\.234,50/ })).toBeFocused();
+    await expect(page.getByRole('button', { name: /^Preis bearbeiten bei Musterfirma GmbH, bisher 1\.234,50/ })).toBeFocused();
     await expect(feld).toHaveCount(0);
 
     // Escape verwirft eine angefangene Eingabe, ohne zu speichern
-    await page.getByRole('button', { name: /^Preis ändern bei Musterfirma GmbH/ }).click();
+    await page.getByRole('button', { name: /^Preis bearbeiten bei Musterfirma GmbH/ }).click();
     await feld.fill('5');
     await feld.press('Escape');
     await expect(feld).toHaveCount(0);

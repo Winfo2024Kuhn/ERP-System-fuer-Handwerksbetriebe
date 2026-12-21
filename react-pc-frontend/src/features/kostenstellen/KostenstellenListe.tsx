@@ -74,7 +74,7 @@ export function KostenstellenListe(props: Props) {
                         {onNeu && (
                             <Button variant="outline" size="sm" onClick={onNeu}>
                                 <Plus className="h-4 w-4" aria-hidden="true" />
-                                Kostenstelle anlegen
+                                Neue Kostenstelle
                             </Button>
                         )}
                     </>

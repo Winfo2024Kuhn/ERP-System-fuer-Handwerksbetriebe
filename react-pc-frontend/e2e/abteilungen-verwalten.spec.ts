@@ -78,7 +78,7 @@ test('Abteilung anlegen, umbenennen und löschen – die Rechte-Karte folgt sofo
 
     // Anlegen → erscheint in der Liste und als eigene Rechte-Karte
     await page.getByRole('textbox', { name: 'Name der neuen Abteilung' }).fill('Montage');
-    await page.getByRole('button', { name: 'Abteilung anlegen' }).click();
+    await page.getByRole('button', { name: 'Abteilung hinzufügen' }).click();
     await expect(liste.getByText('Montage')).toBeVisible();
     const montageKarte = page.getByRole('heading', { name: 'Montage' });
     await expect(montageKarte).toBeVisible();
@@ -115,7 +115,7 @@ test('Arbeitsgänge: kein Abteilung-Anlegen mehr, der Hinweis führt zu „Abtei
     const hinweis = page.getByRole('link', { name: 'Einstellungen → Abteilungen & Rechte' });
     await expect(page.getByRole('heading', { name: 'Büro' })).toBeVisible();
     await expect(hinweis).toBeVisible();
-    await expect(page.getByRole('button', { name: /Abteilung anlegen/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Abteilung hinzufügen/ })).toHaveCount(0);
     await expect(page.getByPlaceholder(/Neue Abteilung/)).toHaveCount(0);
     await designPruefung(page, info, 'arbeitsgaenge-abteilungen-hinweis');
 

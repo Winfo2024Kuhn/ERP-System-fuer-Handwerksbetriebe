@@ -37,7 +37,7 @@ export function ZusatzkostenDialog({ kosten, onSpeichern, onSchliessen }: Zusatz
         <Dialog open onOpenChange={offen => { if (!offen && !speichert) onSchliessen(); }} aria-labelledby={`${id}-titel`} className="w-full max-w-md">
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle id={`${id}-titel`}>{kosten ? 'Kosten ändern' : 'Zusätzliche Kosten eintragen'}</DialogTitle>
+                    <DialogTitle id={`${id}-titel`}>{kosten ? 'Kosten bearbeiten' : 'Zusätzliche Kosten eintragen'}</DialogTitle>
                 </DialogHeader>
                 <form className="grid gap-4" onSubmit={event => { event.preventDefault(); void speichern(); }}>
                     <div>

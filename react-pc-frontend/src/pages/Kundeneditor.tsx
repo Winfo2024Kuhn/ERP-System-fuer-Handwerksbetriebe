@@ -208,7 +208,7 @@ export const Kundeneditor: React.FC = () => {
                     </Button>
                     <Button variant="outline" size="sm" onClick={neuLaden}>
                         <RefreshCw className="w-4 h-4 mr-2" />
-                        Aktualisieren
+                        Neu laden
                     </Button>
                 </>
             }

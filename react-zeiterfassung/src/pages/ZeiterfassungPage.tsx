@@ -89,7 +89,7 @@ export default function ZeiterfassungPage(props: ZeiterfassungPageProps) {
             return ausSpeicher ? OfflineService.getLastSyncTime().catch(() => null) : null
         })
         .then(stand => setListenStand(stand))
-        .catch(() => toast.error('Die Projekte konnten nicht geladen werden. Bitte noch einmal aktualisieren.'))
+        .catch(() => toast.error('Die Projekte konnten nicht geladen werden. Bitte neu laden.'))
         .finally(() => setLoading(false)), [toast])
 
     const loadKategorien = (projekt: Projekt | null = selectedProjekt) => {
@@ -287,8 +287,8 @@ export default function ZeiterfassungPage(props: ZeiterfassungPageProps) {
                     </div>
                     <button
                         onClick={handleSync}
-                        aria-label="Jetzt synchronisieren"
-                        title="Jetzt synchronisieren"
+                        aria-label="Neu laden"
+                        title="Neu laden"
                         className="ml-auto flex-shrink-0 p-2 hover:bg-slate-100 rounded-lg transition-all active:scale-95"
                     >
                         <RefreshCw className={`w-5 h-5 ${loading || isSyncing ? 'animate-sync-spin text-rose-600' : 'text-slate-500'}`} />

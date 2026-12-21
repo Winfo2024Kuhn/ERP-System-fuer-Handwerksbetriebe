@@ -13,7 +13,7 @@ describe('Basisdokumente (Issue #262)', () => {
         expect(hatAktivesBasisdokument([])).toBe(false);
         expect(basisdokumentSperre('RECHNUNG', [])).toEqual({ gesperrt: false });
         expect(basisdokumentSperre('ANGEBOT', [])).toEqual({ gesperrt: false });
-        expect(basisdokumentSperre('NACHTRAGSANGEBOT', [])).toEqual({ gesperrt: true, grund: 'Zuerst ein Angebot anlegen' });
+        expect(basisdokumentSperre('NACHTRAGSANGEBOT', [])).toEqual({ gesperrt: true, grund: 'Zuerst ein Angebot erstellen' });
     });
 
     it('stornierte Rechnung samt Stornorechnung sperrt keine neue Rechnung', () => {

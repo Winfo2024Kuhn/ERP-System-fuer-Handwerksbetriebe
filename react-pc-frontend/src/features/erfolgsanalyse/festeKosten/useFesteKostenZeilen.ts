@@ -126,10 +126,10 @@ export function useFesteKostenZeilen({ gespeichert, neuLaden, onGeaendert }: Opt
         markiere(schluessel, true);
         try {
             await speichereFesteKosten(vorschlagAlsEingabe(vorschlag, jahr), null);
-            toast.success(`„${vorschlag.bezeichnung}“ übernommen.`);
+            toast.success(`„${vorschlag.bezeichnung}“ gespeichert.`);
             nachAenderung();
         } catch (err) {
-            toast.error(fehlerText(err, `„${vorschlag.bezeichnung}“ konnte nicht übernommen werden.`));
+            toast.error(fehlerText(err, `„${vorschlag.bezeichnung}“ konnte nicht gespeichert werden.`));
         } finally {
             markiere(schluessel, false);
         }

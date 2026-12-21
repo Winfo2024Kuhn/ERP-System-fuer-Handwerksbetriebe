@@ -125,7 +125,7 @@ const KundenAuswahlView: React.FC<{
                         <p className="text-slate-500 mb-4">Keine Kunden gefunden</p>
                         <Button onClick={onCreateNew} className="bg-rose-600 text-white hover:bg-rose-700">
                             <Plus className="w-4 h-4 mr-2" />
-                            Neuen Kunden anlegen
+                            Neuer Kunde
                         </Button>
                     </div>
                 ) : (
@@ -156,7 +156,7 @@ const KundenAuswahlView: React.FC<{
                 <div className="pt-3 border-t border-slate-100">
                     <Button onClick={onCreateNew} variant="outline" className="w-full">
                         <Plus className="w-4 h-4 mr-2" />
-                        Neuen Kunden anlegen
+                        Neuer Kunde
                     </Button>
                 </div>
             )}
@@ -642,7 +642,7 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
         const fullAuftragsnummer = getFullAuftragsnummer();
         const isValid = await validateAuftragsnummer(fullAuftragsnummer, editProjekt?.id);
         if (!isValid) {
-            setError('Die Auftragsnummer ist bereits vergeben. Bitte wählen Sie eine andere.');
+            setError('Die Auftragsnummer ist bereits vergeben. Bitte wähl eine andere.');
             return;
         }
 
@@ -691,7 +691,7 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
 
             if (!res.ok) {
                 const errorData = await res.json().catch(() => ({}));
-                throw new Error(errorData.message || (isEditMode ? 'Projekt konnte nicht aktualisiert werden' : 'Projekt konnte nicht erstellt werden'));
+                throw new Error(errorData.message || 'Projekt konnte nicht gespeichert werden.');
             }
 
             const result = await res.json();
@@ -730,7 +730,7 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
                     <div>
                         <p className="text-xs font-semibold text-rose-600 uppercase tracking-wide">Projektmanagement</p>
                         <h2 id="projekt-erstellen-titel" className="text-xl font-bold text-slate-900">
-                            {isEditMode ? 'Projekt bearbeiten' : 'Neues Projekt anlegen'}
+                            {isEditMode ? 'Projekt bearbeiten' : 'Neues Projekt'}
                         </h2>
                     </div>
                     <Button variant="ghost" size="sm" onClick={onClose} aria-label="Schließen" className="text-slate-500 hover:bg-slate-100">
@@ -760,7 +760,7 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
                                     }`}
                             >
                                 <PlusCircle className="w-4 h-4 inline-block mr-2" />
-                                Ohne Anfrage anlegen
+                                Ohne Anfrage
                             </button>
                         </div>
                     </div>
@@ -890,9 +890,10 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
                                         size="sm"
                                         onClick={() => setSubView('kundensuche')}
                                         className="border-rose-300 text-rose-700 hover:bg-rose-50"
+                                        aria-label={selectedKunde ? 'Kunde wechseln' : undefined}
                                     >
                                         <Search className="w-4 h-4 mr-1" />
-                                        {selectedKunde ? 'Ändern' : 'Kunde auswählen'}
+                                        {selectedKunde ? 'Wechseln' : 'Kunde auswählen'}
                                     </Button>
                                 </div>
                             </div>
@@ -1157,7 +1158,7 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
                                                             setShowCategoryModal(true);
                                                         }}
                                                         className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
-                                                        title="Kategorie ändern"
+                                                        title="Kategorie wechseln" aria-label="Kategorie wechseln"
                                                     >
                                                         <RefreshCw className="w-4 h-4" />
                                                     </button>
@@ -1172,7 +1173,7 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
                                                                     if (res.ok) {
                                                                         const data = await res.json();
                                                                         if (data.referenziert) {
-                                                                            setError('Diese Kategorie kann nicht entfernt werden, da sie durch Zeitbuchungen referenziert wird. Sie können die Kategorie aber ändern.');
+                                                                            setError('Diese Kategorie kann nicht entfernt werden, weil Zeitbuchungen darauf verweisen. Du kannst sie aber gegen eine andere tauschen.');
                                                                             return;
                                                                         }
                                                                     }
@@ -1266,7 +1267,7 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
                                 disabled={saving}
                                 className="bg-rose-600 text-white hover:bg-rose-700"
                             >
-                                {saving ? 'Speichern...' : (isEditMode ? 'Änderungen speichern' : 'Projekt anlegen')}
+                                {saving ? 'Speichern...' : (isEditMode ? 'Änderungen speichern' : 'Projekt speichern')}
                             </Button>
                         )}
                     </div>

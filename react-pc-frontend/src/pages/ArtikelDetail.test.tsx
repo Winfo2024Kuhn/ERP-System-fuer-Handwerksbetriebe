@@ -456,7 +456,7 @@ describe('ArtikelDetail', () => {
         // Simuliert ein Neuladen der Artikeldaten, wie es z. B. nach dem
         // Nachtragen eines Lieferantenpreises passiert - der
         // "Aktualisieren"-Knopf ruft dieselbe laden()-Funktion auf.
-        await userEvent.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Neu laden' }));
 
         await waitFor(() => {
             const getAufrufe = fetchMock.mock.calls.filter(([, options]) => options?.method === undefined);
@@ -583,7 +583,7 @@ describe('ArtikelDetail', () => {
             mockMitPreisPost();
             renderSeite('#preise');
 
-            await user.click(await screen.findByRole('button', { name: /^Preis ändern bei Muster Stahlhandel/ }));
+            await user.click(await screen.findByRole('button', { name: /^Preis bearbeiten bei Muster Stahlhandel/ }));
             const feld = screen.getByLabelText('Neuer Preis in Euro bei Muster Stahlhandel');
             // Der bisherige Preis steht schon drin und ist markiert - einfach drübertippen
             expect(feld).toHaveValue('10');
@@ -599,7 +599,7 @@ describe('ArtikelDetail', () => {
             expect(await screen.findByText('Preis gespeichert. Der bisherige Preis bleibt im Verlauf erhalten.')).toBeInTheDocument();
             // Danach neu geladen, Feld zu, Fokus wieder auf dem Preis
             await waitFor(() => expect(detailAbrufe()).toBe(2));
-            await waitFor(() => expect(screen.getByRole('button', { name: /^Preis ändern bei Muster Stahlhandel/ })).toHaveFocus());
+            await waitFor(() => expect(screen.getByRole('button', { name: /^Preis bearbeiten bei Muster Stahlhandel/ })).toHaveFocus());
             expect(screen.queryByLabelText('Neuer Preis in Euro bei Muster Stahlhandel')).toBeNull();
         });
 
@@ -608,11 +608,11 @@ describe('ArtikelDetail', () => {
             mockMitPreisPost();
             renderSeite('#preise');
 
-            await user.click(await screen.findByRole('button', { name: /^Preis ändern bei Beispiel Metall GmbH/ }));
+            await user.click(await screen.findByRole('button', { name: /^Preis bearbeiten bei Beispiel Metall GmbH/ }));
             await user.type(screen.getByLabelText('Neuer Preis in Euro bei Beispiel Metall GmbH'), '99{Escape}');
 
             expect(screen.queryByLabelText('Neuer Preis in Euro bei Beispiel Metall GmbH')).toBeNull();
-            await waitFor(() => expect(screen.getByRole('button', { name: /^Preis ändern bei Beispiel Metall GmbH/ })).toHaveFocus());
+            await waitFor(() => expect(screen.getByRole('button', { name: /^Preis bearbeiten bei Beispiel Metall GmbH/ })).toHaveFocus());
             expect(postBodies()).toHaveLength(0);
         });
 
@@ -621,7 +621,7 @@ describe('ArtikelDetail', () => {
             mockMitPreisPost({ ok: false, status: 400, body: { status: 400, message: 'Der Preis darf nicht negativ sein.' } });
             renderSeite('#preise');
 
-            await user.click(await screen.findByRole('button', { name: /^Preis ändern bei Muster Stahlhandel/ }));
+            await user.click(await screen.findByRole('button', { name: /^Preis bearbeiten bei Muster Stahlhandel/ }));
             const feld = screen.getByLabelText('Neuer Preis in Euro bei Muster Stahlhandel');
             await user.clear(feld);
             await user.type(feld, '5');
@@ -636,7 +636,7 @@ describe('ArtikelDetail', () => {
             mockMitPreisPost();
             renderSeite('#preise');
 
-            await user.click(await screen.findByRole('button', { name: /^Preis ändern bei Muster Stahlhandel/ }));
+            await user.click(await screen.findByRole('button', { name: /^Preis bearbeiten bei Muster Stahlhandel/ }));
             const feld = screen.getByLabelText('Neuer Preis in Euro bei Muster Stahlhandel');
             await user.clear(feld);
             await user.type(feld, 'abc{Enter}');
@@ -669,7 +669,7 @@ describe('ArtikelDetail', () => {
             renderSeite();
 
             const tabelle = await screen.findByRole('table', { name: /Lieferanten mit aktuellem Preis/ });
-            await user.click(within(tabelle).getByRole('button', { name: /^Preis ändern bei Beispiel Metall GmbH/ }));
+            await user.click(within(tabelle).getByRole('button', { name: /^Preis bearbeiten bei Beispiel Metall GmbH/ }));
             const feld = screen.getByLabelText('Neuer Preis in Euro bei Beispiel Metall GmbH');
             await user.clear(feld);
             await user.type(feld, '11,90{Enter}');

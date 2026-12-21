@@ -326,7 +326,7 @@ export function ShopWarenkorbDialog({ offen, lieferanten, onSchliessen, onEinfue
             onSchliessen();
         } catch (e) {
             setStammErledigt(erledigt);
-            const grund = e instanceof Error && e.message ? e.message : 'Der Artikelstamm konnte nicht aktualisiert werden.';
+            const grund = e instanceof Error && e.message ? e.message : 'Die Preise konnten nicht im Artikelstamm gespeichert werden.';
             const schon = addiereStammErgebnisse(erledigt.values());
             const teil = schon.aktualisiert + schon.angelegt > 0 ? ` Schon erledigt: ${artikelstammErgebnisText(schon)}` : '';
             toast.error(`${grund}${teil}`);
@@ -351,7 +351,7 @@ export function ShopWarenkorbDialog({ offen, lieferanten, onSchliessen, onEinfue
     const breit = schritt === 'preise' || schritt === 'stamm';
     const listeLeer = zeilen.length === 0;
     const einfuegenGesperrt = listeLeer
-        ? 'Keine Artikel in der Liste – erst weitere aus dem Shop holen'
+        ? 'Keine Artikel in der Liste – erst weitere aus dem Shop abrufen'
         : nachladen ? 'Erst auf die Artikel aus dem Shop warten – oder oben „Abbrechen“' : undefined;
 
     return (
@@ -670,9 +670,9 @@ function WeitereArtikelHolen({ wartet, onHolen, className }: WeitereArtikelHolen
                 title={wartet ? 'Der Shop ist schon offen – dort „Warenkorb übernehmen“ klicken oder oben abbrechen' : undefined}
             >
                 <ShoppingCart aria-hidden="true" className="h-4 w-4" />
-                Weitere Artikel aus dem Shop holen
+                Weitere Artikel aus dem Shop abrufen
             </Button>
-            <InfoButton titel="Weitere Artikel holen">
+            <InfoButton titel="Weitere Artikel abrufen">
                 <InfoAbschnitt titel="Was passiert im Hintergrund?">
                     <p>Das Programm öffnet den Shop erneut (neuer Besuch, wieder 60 Minuten gültig).</p>
                 </InfoAbschnitt>
@@ -700,7 +700,7 @@ function ShopOffenHinweis({ lieferantName, startet, onAbbrechen }: ShopOffenHinw
             <p role="status" aria-live="polite" className="min-w-[16rem] flex-1">
                 {startet
                     ? <>Der Shop von <strong>{lieferantName}</strong> wird geöffnet …</>
-                    : <><strong>Der Shop von {lieferantName} ist offen</strong> – weitere Artikel dort zusammenstellen und „Warenkorb übernehmen“ klicken. Sie kommen dann unten an die Liste dazu.</>}
+                    : <><strong>Der Shop von {lieferantName} ist offen</strong> – weitere Artikel dort zusammenstellen und „Warenkorb übernehmen“ klicken. Die Artikel kommen dann unten an die Liste dazu.</>}
             </p>
             <Button variant="outline" size="sm" onClick={onAbbrechen}>Abbrechen</Button>
         </div>
@@ -714,7 +714,7 @@ function LeereListe({ wartet, onHolen }: { wartet: boolean; onHolen: () => void 
             <PackageOpen aria-hidden="true" className="h-8 w-8 text-slate-400" />
             <div>
                 <p className="font-semibold text-slate-900">Keine Artikel mehr in der Liste</p>
-                <p className="mt-1 text-sm text-slate-600">Hol weitere Artikel aus dem Shop – oder nimm einen gerade entfernten über „Rückgängig“ in der Meldung zurück.</p>
+                <p className="mt-1 text-sm text-slate-600">Ruf weitere Artikel aus dem Shop ab – oder nimm einen gerade entfernten über „Rückgängig“ in der Meldung zurück.</p>
             </div>
             <WeitereArtikelHolen wartet={wartet} onHolen={onHolen} />
         </div>
@@ -833,9 +833,9 @@ function SchrittStamm({ zeilen, speichert, onUmschalten, onAnlegen, onUebersprin
                     <DialogDescription className="text-slate-600">
                         Die Positionen sind im Dokument. Sollen die Einkaufspreise auch im Artikelstamm landen?
                     </DialogDescription>
-                    <InfoButton titel="Artikelstamm aktualisieren">
+                    <InfoButton titel="Im Artikelstamm speichern">
                         <InfoAbschnitt titel="Was passiert im Hintergrund?">
-                            <p>„Preis aktualisieren“ legt beim Artikel einen neuen Einkaufspreis für diesen Lieferanten an; der alte bleibt im Preisverlauf. „Als Artikel anlegen…“ öffnet das gewohnte Anlegen-Fenster, vorausgefüllt mit Bezeichnung, Lieferanten-Nummer, Preis und Einheit – Kategorie und Beschreibung ergänzt du dort.</p>
+                            <p>„Neuen Preis speichern“ legt beim Artikel einen neuen Einkaufspreis für diesen Lieferanten an; der alte bleibt im Preisverlauf. „Neuer Artikel…“ öffnet das gewohnte Fenster für einen neuen Artikel, vorausgefüllt mit Bezeichnung, Lieferanten-Nummer, Preis und Einheit – Kategorie und Beschreibung ergänzt du dort.</p>
                         </InfoAbschnitt>
                         <InfoAbschnitt titel="Was bewirkt das?">
                             <p>Das Dokument ändert sich dadurch nicht mehr.</p>
@@ -864,7 +864,7 @@ function SchrittStamm({ zeilen, speichert, onUmschalten, onAnlegen, onUebersprin
                                                 ? <span className="text-slate-500">Noch nicht im Artikelstamm</span>
                                                 : <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
                                                     <Check aria-hidden="true" className="h-4 w-4" />
-                                                    {s.angelegtAls ? `Angelegt als ${s.angelegtAls}` : 'Als Artikel angelegt'}
+                                                    {s.angelegtAls ? `Gespeichert als ${s.angelegtAls}` : 'Als Artikel gespeichert'}
                                                 </span>)}
                                             {s.aktion === 'unveraendert' && <span className="text-slate-500">Preis unverändert ({formatCurrency(s.zeile.einkaufspreis)})</span>}
                                             {s.aktion === 'aktualisieren' && (
@@ -880,7 +880,7 @@ function SchrittStamm({ zeilen, speichert, onUmschalten, onAnlegen, onUebersprin
                                                         onChange={(e) => onUmschalten(schluessel, e.target.checked)}
                                                         className="h-4 w-4 accent-rose-600 focus:ring-2 focus:ring-rose-500"
                                                     />
-                                                    Preis aktualisieren
+                                                    Neuen Preis speichern
                                                 </label>
                                             )}
                                             {s.aktion === 'neu' && s.angelegtAls === undefined && (
@@ -889,10 +889,10 @@ function SchrittStamm({ zeilen, speichert, onUmschalten, onAnlegen, onUebersprin
                                                     size="sm"
                                                     onClick={() => onAnlegen(schluessel)}
                                                     disabled={speichert}
-                                                    aria-label={`Als Artikel anlegen… („${s.zeile.bezeichnung}“)`}
+                                                    aria-label={`Neuer Artikel… („${s.zeile.bezeichnung}“)`}
                                                 >
                                                     <PackagePlus aria-hidden="true" className="h-4 w-4" />
-                                                    Als Artikel anlegen…
+                                                    Neuer Artikel…
                                                 </Button>
                                             )}
                                         </td>
@@ -905,16 +905,16 @@ function SchrittStamm({ zeilen, speichert, onUmschalten, onAnlegen, onUebersprin
             </div>
             <DialogFooter className="gap-2 border-t border-slate-200 pt-4">
                 <Button variant={etwasZuAktualisieren ? 'outline' : 'default'} onClick={onUeberspringen} disabled={speichert}>
-                    {etwasZuAktualisieren ? 'Überspringen' : 'Fertig'}
+                    {etwasZuAktualisieren ? 'Überspringen' : 'Schließen'}
                 </Button>
                 {etwasZuAktualisieren && (
                     <Button
                         onClick={onUebernehmen}
                         disabled={speichert || !etwasGewaehlt}
-                        title={!etwasGewaehlt ? 'Bitte mindestens einen Haken bei „Preis aktualisieren“ setzen – oder „Überspringen“' : undefined}
+                        title={!etwasGewaehlt ? 'Bitte mindestens einen Haken bei „Neuen Preis speichern“ setzen – oder „Überspringen“' : undefined}
                     >
                         {speichert ? <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" /> : <Check aria-hidden="true" className="h-4 w-4" />}
-                        {speichert ? 'Wird übernommen …' : 'Übernehmen'}
+                        {speichert ? 'Wird gespeichert …' : 'Speichern'}
                     </Button>
                 )}
             </DialogFooter>

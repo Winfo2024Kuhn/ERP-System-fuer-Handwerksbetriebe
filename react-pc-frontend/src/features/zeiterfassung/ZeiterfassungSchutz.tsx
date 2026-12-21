@@ -13,8 +13,8 @@ export function ZeiterfassungSchutz({ children }: { children: ReactNode }) {
         <BereichSchutz
             gehoertDazu={istZeiterfassungPfad}
             darf={useZeiterfassungSichtbarkeit()}
-            titel="Die Zeiterfassung ist für Ihren Zugang ausgeblendet."
-            text="Fragen Sie im Büro nach, wenn Sie sie brauchen."
+            titel="Die Zeiterfassung ist für deinen Zugang ausgeblendet."
+            text="Frag im Büro nach, wenn du sie brauchst."
         >
             {children}
         </BereichSchutz>

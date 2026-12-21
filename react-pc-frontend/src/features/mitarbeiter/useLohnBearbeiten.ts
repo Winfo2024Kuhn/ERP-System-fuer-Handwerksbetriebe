@@ -35,14 +35,14 @@ export function useLohnBearbeiten({ lohnabrechnung: la, onGespeichert, onSchlies
         setSendet(true);
         aendereLohnabrechnung(la.id, { ...werte, datei: pdf.datei })
             .then(() => {
-                toast.success(`Lohnabrechnung für ${la.mitarbeiterName}, ${lohnabrechnungTitel(la)} geändert.`);
+                toast.success(`Lohnabrechnung für ${la.mitarbeiterName}, ${lohnabrechnungTitel(la)} gespeichert.`);
                 setSendet(false);
                 onGespeichert();
                 onSchliessen();
             })
             .catch(err => {
                 setSendet(false);
-                toast.error(fehlerText(err, 'Die Lohnabrechnung konnte nicht geändert werden.'));
+                toast.error(fehlerText(err, 'Die Lohnabrechnung konnte nicht gespeichert werden.'));
             });
     };
 

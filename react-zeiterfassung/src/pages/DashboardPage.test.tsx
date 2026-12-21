@@ -174,7 +174,7 @@ describe('DashboardPage – Pause-Button', () => {
         //    Präziser Match auf den ☕-Badge, damit der Test nicht zufällig
         //    durch das Wort "Pause" in anderen Strings grün wird.
         expect(await screen.findByText('☕ Pause')).toBeInTheDocument()
-        expect(await screen.findByText('Pause nicht übernommen: Bereits laufende Pausenbuchung')).toBeInTheDocument()
+        expect(await screen.findByText('Pause nicht gespeichert: Bereits laufende Pausenbuchung')).toBeInTheDocument()
 
         // 3) localStorage hält die Pause-Session (Reload-fest)
         const stored = JSON.parse(localStorage.getItem('zeiterfassung_active_session') || '{}')
@@ -598,7 +598,7 @@ describe('DashboardPage – Feierabend-Rückmeldung', () => {
         renderDashboard()
         await user.click(await screen.findByRole('button', { name: /feierabend/i }))
 
-        expect(await screen.findByText('Feierabend nicht übernommen: Keine aktive Buchung gefunden')).toBeInTheDocument()
+        expect(await screen.findByText('Feierabend nicht gespeichert: Keine aktive Buchung gefunden')).toBeInTheDocument()
         expect(await screen.findByText('1 Buchung konnte nicht gespeichert werden')).toBeInTheDocument()
         expect(localStorage.getItem('zeiterfassung_active_session')).toBeNull()
     })
@@ -833,7 +833,7 @@ describe('DashboardPage – Tätigkeit wählen mit Projektwechsel', () => {
         const user = userEvent.setup()
         renderDashboard()
         await user.click(await screen.findByRole('button', { name: /tätigkeit/i }))
-        await user.click(await screen.findByRole('button', { name: 'Ändern' }))
+        await user.click(await screen.findByRole('button', { name: 'Projekt wechseln' }))
         await user.click(await screen.findByRole('button', { name: /Carport Musterweg/ }))
         await user.click(await screen.findByRole('button', { name: 'Schweißen' }))
     }

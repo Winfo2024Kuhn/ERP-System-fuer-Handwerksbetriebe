@@ -108,8 +108,8 @@ describe('MitarbeiterEditor Task 8 – atomare Arbeitszeit', () => {
             vorlageId: 3, expectedVorlageVersion: 2, arbeitszeit: null,
         });
 
-        await user.click(screen.getByRole('button', { name: 'Jetzt übernehmen' }));
-        await screen.findByText('Arbeitszeit wurde übernommen.');
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
+        await screen.findByText('Arbeitszeit gespeichert.');
         await waitFor(() => expect(requests.some(request => request.url === '/api/zeitverwaltung/zeitkonten/42' && request.init?.method === 'PUT')).toBe(true));
         expect(requests.some(request => request.url === '/api/mitarbeiter/42' && request.init?.method === 'PUT')).toBe(false);
     });
@@ -132,11 +132,11 @@ describe('MitarbeiterEditor Task 8 – atomare Arbeitszeit', () => {
         await user.click(screen.getByTitle('Nächster Monat'));
         await user.click(screen.getByRole('button', { name: '01.11.2026', exact: true }));
         alteVorschauAufloesen?.(await response({ zeitkonto: STATUS, gueltigVon: '2026-10-01', gespeichert: false, bestehendeAbwesenheiten: 0, hinweis: 'Alte Vorschau', monate: [] }));
-        await waitFor(() => expect(screen.queryByRole('button', { name: 'Jetzt übernehmen' })).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Speichern' })).not.toBeInTheDocument());
 
         await user.click(screen.getByRole('button', { name: 'Vorschau anzeigen' }));
         await screen.findByText('Offene Monate werden neu gerechnet.');
-        await user.click(screen.getByRole('button', { name: 'Jetzt übernehmen' }));
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
         const saveRequest = requests.find(request => request.url === '/api/zeitverwaltung/zeitkonten/42' && request.init?.method === 'PUT');
         expect(JSON.parse(String(saveRequest?.init?.body))).toMatchObject({ gueltigVon: '2026-11-01' });
     });
@@ -208,7 +208,7 @@ describe('MitarbeiterEditor Task 8 – atomare Arbeitszeit', () => {
         await user.click(screen.getByRole('button', { name: 'Bearbeiten' }));
 
         expect(await screen.findByText(/Hinweis für Geschäftsführer/i)).toBeInTheDocument();
-        expect(screen.getByText(/Als Geschäftsführer müssen Sie keine Arbeitszeit einrichten/i)).toBeInTheDocument();
+        expect(screen.getByText(/Als Geschäftsführer musst du keine Arbeitszeit einrichten/i)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Arbeitszeit optional einrichten' })).toBeVisible();
     });
 

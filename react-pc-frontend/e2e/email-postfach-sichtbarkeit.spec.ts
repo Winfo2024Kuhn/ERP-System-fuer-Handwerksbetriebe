@@ -109,7 +109,7 @@ test('Sichtbarkeit unter Berechtigungen: Postfach auf „Nur bestimmte“, Abtei
     await page.getByRole('button', { name: 'Postfach max@musterbetrieb.example bearbeiten' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByTestId('postfach-sichtbarkeit-hinweis'))
-        .toHaveText('Wer dieses Postfach sehen darf, legen Sie unter Einstellungen → Abteilungen & Rechte fest.');
+        .toHaveText('Wer dieses Postfach sehen darf, legst du unter Einstellungen → Abteilungen & Rechte fest.');
     await expect(dialog.getByRole('radio')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Speichern' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -120,7 +120,7 @@ test('Sichtbarkeit unter Berechtigungen: Postfach auf „Nur bestimmte“, Abtei
     const postfachDialog = page.getByRole('dialog').filter({ hasText: 'Postfach bearbeiten' });
     await postfachDialog.getByLabel('Angezeigter Name').fill('Max Mustermann – Musterbetrieb');
     await postfachDialog.getByRole('link', { name: 'Einstellungen → Abteilungen & Rechte' }).click();
-    await expect(page.getByText('Sie haben noch nicht gespeichert. Trotzdem zu „Abteilungen & Rechte“ wechseln?')).toBeVisible();
+    await expect(page.getByText('Du hast noch nicht gespeichert. Trotzdem zu „Abteilungen & Rechte“ wechseln?')).toBeVisible();
     await designPruefung(page, info, 'postfach-dialog-verwerfen-rueckfrage', { primaerAktion: page.getByRole('button', { name: 'Weiter bearbeiten' }) });
     await page.getByRole('button', { name: 'Weiter bearbeiten' }).click();
     await expect(page.getByText('Änderungen verwerfen?')).toHaveCount(0);

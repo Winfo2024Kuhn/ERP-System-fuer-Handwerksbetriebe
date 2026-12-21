@@ -71,13 +71,13 @@ describe('OrdnerBaum', () => {
     it('legt einen Unterordner direkt in der Zeile an: Hinweis auf wandernde Leistungen, Enter speichert', async () => {
         const speichern = vi.fn().mockResolvedValue(undefined);
         render(<Testbaum start={2} onNeuerOrdnerSpeichern={speichern} />);
-        await userEvent.click(screen.getByRole('button', { name: 'Unterordner in „Geländer“ anlegen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Neuer Unterordner in „Geländer“' }));
         const eingabe = screen.getByRole('textbox', { name: 'Name des neuen Unterordners in „Geländer“' });
         expect(eingabe).toHaveFocus();
         expect(screen.getByText('Die 4 Leistungen aus „Geländer“ wandern in den neuen Unterordner.')).toBeInTheDocument();
 
         await userEvent.keyboard('{Enter}');
-        expect(screen.getByText('Bitte geben Sie dem Ordner einen Namen.')).toBeInTheDocument();
+        expect(screen.getByText('Bitte gib dem Ordner einen Namen.')).toBeInTheDocument();
         expect(speichern).not.toHaveBeenCalled();
 
         await userEvent.type(eingabe, 'Edelstahl{Enter}');

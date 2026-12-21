@@ -116,7 +116,7 @@ test('ohne Abschlussrecht fehlt „Monatsabschluss zurücksetzen" und der Dialog
     const dialog = page.getByRole('dialog', { name: 'Monatsabschluss ist festgeschrieben' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: /Monatsabschluss zurücksetzen/ })).toHaveCount(0);
-    await expect(dialog).toContainText('fehlt Ihnen das Abschlussrecht');
+    await expect(dialog).toContainText('fehlt dir das Abschlussrecht');
     await designPruefung(page, testInfo, 'kalender-festgeschrieben-ohne-recht', {
         primaerAktion: dialog.getByRole('button', { name: 'Nur ansehen' }),
     });

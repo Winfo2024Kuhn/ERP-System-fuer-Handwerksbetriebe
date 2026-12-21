@@ -176,7 +176,7 @@ export function PositionsAufteilung({ aufteilung, ziele, zielKarten, onProjektHi
     if (!uebersicht) return null;
 
     const keineZiele = ziele.length === 0;
-    const zielGesperrtGrund = keineZiele ? 'Wählen Sie oben zuerst ein Projekt oder eine Kostenstelle aus.' : undefined;
+    const zielGesperrtGrund = keineZiele ? 'Wähl oben zuerst ein Projekt oder eine Kostenstelle aus.' : undefined;
 
     const zieleBereich = (
         <div className="space-y-2">
@@ -189,7 +189,7 @@ export function PositionsAufteilung({ aufteilung, ziele, zielKarten, onProjektHi
             {keineZiele ? (
                 <div className="rounded-lg border-2 border-dashed border-rose-200 bg-rose-50/50 px-4 py-4 text-center">
                     <p className="text-sm font-medium text-slate-700">Zuerst die Projekte auswählen, die zu diesem Beleg gehören.</p>
-                    <p className="mt-0.5 text-xs text-slate-500">Danach ziehen Sie die Positionen auf das passende Projekt.</p>
+                    <p className="mt-0.5 text-xs text-slate-500">Danach ziehst du die Positionen auf das passende Projekt.</p>
                     <Button variant="outline" size="sm" className="mt-3" onClick={onProjektHinzufuegen}>
                         <Briefcase className="h-4 w-4" aria-hidden="true" />
                         Projekte auswählen
@@ -232,12 +232,12 @@ export function PositionsAufteilung({ aufteilung, ziele, zielKarten, onProjektHi
                                 <p className="font-medium text-slate-700">Für diese Rechnung sind noch keine Positionen ausgelesen.</p>
                                 {kiAktiv ? (
                                     <p className="mt-1 text-sm text-slate-500">
-                                        Die KI liest Artikel, Mengen und Preise aus dem Dokument. Danach ordnen Sie jede Position einem Projekt zu.
+                                        Die KI liest Artikel, Mengen und Preise aus dem Dokument. Danach ordnest du jede Position einem Projekt zu.
                                     </p>
                                 ) : (
                                     <>
                                         <p className="mt-1 text-sm text-slate-500">
-                                            Ohne KI liest das Programm keine Positionen aus. Teilen Sie die Rechnung
+                                            Ohne KI liest das Programm keine Positionen aus. Teil die Rechnung
                                             stattdessen „Prozentual“ oder „Absolut“ auf.
                                         </p>
                                         <p id={kiAusId} className="mx-auto mt-2 max-w-md text-xs text-slate-500">{KI_AUS_ERKLAERUNG}</p>

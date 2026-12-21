@@ -99,7 +99,7 @@ export function ResturlaubKarte({ onSaved }: { onSaved?: () => void }) {
         if (entwurf.verfaellt && vorGesetzlichemTag(entwurf) && !await confirmDialog({
             title: 'Verfall vor dem 31. März?',
             message: `Gesetzlich muss Resturlaub bis mindestens 31. März genommen werden können. Ein früheres Datum `
-                + `(hier ${verfallsTagText(entwurf)}) ist nur erlaubt, wenn Ihr Tarifvertrag das vorsieht. Trotzdem speichern?`,
+                + `(hier ${verfallsTagText(entwurf)}) ist nur erlaubt, wenn dein Tarifvertrag das vorsieht. Trotzdem speichern?`,
             confirmLabel: 'Ja, laut Tarifvertrag',
             cancelLabel: 'Abbrechen',
             variant: 'warning',
@@ -147,7 +147,7 @@ export function ResturlaubKarte({ onSaved }: { onSaved?: () => void }) {
             description={
                 <p>
                     Was passiert mit Urlaub, der am Jahresende übrig ist? Er wird ins neue Jahr übertragen.
-                    Hier legen Sie fest, ob und wann er dort verfällt.
+                    Hier legst du fest, ob und wann er dort verfällt.
                 </p>
             }
         >
@@ -199,7 +199,7 @@ export function ResturlaubKarte({ onSaved }: { onSaved?: () => void }) {
                             </div>
                             {vorGesetzlichemTag(entwurf) && (
                                 <p className="mt-2 text-sm text-amber-800">
-                                    Früher als 31. März ist nur erlaubt, wenn Ihr Tarifvertrag das vorsieht.
+                                    Früher als 31. März ist nur erlaubt, wenn dein Tarifvertrag das vorsieht.
                                 </p>
                             )}
                         </div>
@@ -208,8 +208,8 @@ export function ResturlaubKarte({ onSaved }: { onSaved?: () => void }) {
                     <div className="flex max-w-4xl items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                         <Scale aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
                         <p>
-                            Gesetzlich verfällt Resturlaub am 31. März – aber nur, wenn Sie Ihre Leute vorher rechtzeitig
-                            darauf hingewiesen haben, dass noch Urlaub offen ist und er sonst verfällt. Die Handy-App
+                            Gesetzlich verfällt Resturlaub am 31. März – aber nur, wenn du deine Leute vorher rechtzeitig
+                            darauf hingewiesen hast, dass noch Urlaub offen ist und er sonst verfällt. Die Handy-App
                             erinnert zwei Monate vorher daran; ein schriftlicher Hinweis vom Betrieb ist trotzdem sicherer.
                         </p>
                     </div>

@@ -71,6 +71,6 @@ const WerBekommtInfo = () => (
     <HintergrundInfo
         titel="Wer bekommt das Gehalt?"
         hintergrund="Am eingestellten Tag bucht das Programm jeden Monat den Lohn dieser Person als Barauszahlung aus der Kasse (Konto 4120). Den Betrag nimmt es vom Mitarbeiter: fester Monatslohn oder die Minijob-Grenze des Monats."
-        wirkung="Den Betrag ändern Sie nur beim Mitarbeiter. Reicht das Bargeld nicht, bucht das Programm vorher eine Privateinlage. Schon gebuchte Monate bleiben unverändert. Zu jeder Zahlung legt das Programm eine Lohnquittung an. Lassen Sie sie unterschreiben und heben Sie sie auf: Das Finanzamt erkennt ein Ehegattengehalt nur an, wenn es jeden Monat pünktlich gezahlt wird. Am sichersten ist eine Überweisung auf ein Konto, über das die Person selbst verfügt."
+        wirkung="Den Betrag änderst du nur beim Mitarbeiter. Reicht das Bargeld nicht, bucht das Programm vorher eine Privateinlage. Schon gebuchte Monate bleiben unverändert. Zu jeder Zahlung legt das Programm eine Lohnquittung an. Lass sie unterschreiben und heb sie auf: Das Finanzamt erkennt ein Ehegattengehalt nur an, wenn es jeden Monat pünktlich gezahlt wird. Am sichersten ist eine Überweisung auf ein Konto, über das die Person selbst verfügt."
     />
 );

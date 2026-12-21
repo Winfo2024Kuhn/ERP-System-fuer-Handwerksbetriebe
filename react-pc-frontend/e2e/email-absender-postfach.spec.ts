@@ -22,7 +22,7 @@ test('Neue Mail: „Senden von“ ist mit dem eigenen Postfach vorbelegt und sch
     await page.getByRole('button', { name: 'Neue E-Mail' }).click();
 
     const absender = page.getByRole('combobox', { name: 'Senden von' });
-    await expect(absender).toContainText('Max Mustermann <max@musterbetrieb.example> – Ihr Postfach');
+    await expect(absender).toContainText('Max Mustermann <max@musterbetrieb.example> – Dein Postfach');
     await designPruefung(page, info, 'absender-postfach-neue-mail', { primaerAktion: page.getByRole('button', { name: 'E-Mail senden' }) });
 
     await absender.click();
@@ -54,7 +54,7 @@ test('Antworten: Absender steht fest auf dem Postfach, in dem die Mail ankam', a
     const fest = page.getByTestId('absender-fest');
     await expect(fest).toHaveText('Musterbetrieb <info@musterbetrieb.example>');
     await expect(page.getByRole('combobox', { name: 'Senden von' })).toHaveCount(0);
-    await expect(page.getByText('Antworten gehen über das Postfach raus, in dem die Mail ankam – sonst über Ihr eigenes Postfach oder das Hauptpostfach.')).toBeVisible();
+    await expect(page.getByText('Antworten gehen über das Postfach raus, in dem die Mail ankam – sonst über dein eigenes Postfach oder das Hauptpostfach.')).toBeVisible();
     await expect(page.getByLabel(/Als Rundmail verschicken/)).toHaveCount(0);
     await designPruefung(page, info, 'absender-postfach-antwort');
 
@@ -70,7 +70,7 @@ test('Weiterleiten: fester Absender und weitergeleitetVonEmailId im Versand', as
     await page.getByRole('menuitem', { name: 'Weiterleiten' }).click();
 
     await expect(page.getByTestId('absender-fest')).toHaveText('Musterbetrieb <info@musterbetrieb.example>');
-    await expect(page.getByText('Weiterleitungen gehen über das Postfach raus, in dem die Mail ankam – sonst über Ihr eigenes Postfach oder das Hauptpostfach.')).toBeVisible();
+    await expect(page.getByText('Weiterleitungen gehen über das Postfach raus, in dem die Mail ankam – sonst über dein eigenes Postfach oder das Hauptpostfach.')).toBeVisible();
     await page.getByPlaceholder('Name, Firma oder E-Mail eingeben').fill('kollege@example.org');
     await sendenBestaetigen(page);
 
