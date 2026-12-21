@@ -381,7 +381,10 @@ jobs:
         run: |
           fehler=0
           for f in src/main/resources/openfile-launcher/launcher-mac.sh src/main/resources/openfile-launcher/einrichten-mac.command \
-                   scripts/claude-haupt-checkout-pruefen.sh scripts/claude-haupt-checkout-pruefen.test.sh; do
+                   scripts/claude-haupt-checkout-pruefen.sh scripts/claude-haupt-checkout-pruefen.test.sh \
+                   deployment/docker-server/dateifreigabe-aktualisieren.sh deployment/docker-server/dateifreigabe-aktualisieren.test.sh \
+                   deployment/docker-server/updater/start.sh deployment/docker-server/updater/zeitplan.sh \
+                   deployment/docker-server/updater/zeitplan.test.sh; do
             if bash -n "$f"; then echo "OK $f"; else echo "::error file=$f::Syntaxfehler"; fehler=1; fi
           done
           exit "$fehler"
@@ -389,6 +392,14 @@ jobs:
       # SessionStart-Hook, der den Haupt-Checkout fuer Claude-Sitzungen aktuell haelt.
       - name: Haupt-Checkout-Hook testen
         run: bash scripts/claude-haupt-checkout-pruefen.test.sh
+
+      # Naechtliches Update der Ordner-Freigabe beim Kunden (gefaelschtes docker,
+      # aendert nichts an Docker im Runner)
+      - name: Update der Ordner-Freigabe testen
+        run: bash deployment/docker-server/dateifreigabe-aktualisieren.test.sh
+
+      - name: Zeitplaene des Updaters testen
+        run: bash deployment/docker-server/updater/zeitplan.test.sh
 
   quality_gate:
     name: PR Quality Gate

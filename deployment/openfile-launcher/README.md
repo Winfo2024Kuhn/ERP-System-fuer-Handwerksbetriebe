@@ -35,7 +35,7 @@ installiert nur Fassungen, die das ERP mit seinem eigenen Schlüssel unterschrie
 **Empfohlen: Ordner-Freigabe aus dem Docker-Paket.** Der Dienst `dateifreigabe` gibt den Ordner
 über Tailscale frei – ohne Windows-Freigabe, im Büro und unterwegs unter demselben Namen
 (`\\erp-dateien.<tailnet>.ts.net\CADdrawings`). Einrichtung:
-[docker-server/README.md, Ordner-Freigabe ohne Windows](../docker-server/README.md#ordner-freigabe-ohne-windows).
+[docker-server/DATEIFREIGABE.md](../docker-server/DATEIFREIGABE.md).
 Zeigt die Netzwerk-Adresse auf diese Freigabe, legt die Einrichtung den Zugang gleich mit ab:
 unter Windows per `cmdkey` in den Anmeldeinformationen, am Mac im Schlüsselbund. Der Mac-Launcher
 verbindet dann selbst (`mount volume` über `osascript`, Passwort nur über stdin), ohne

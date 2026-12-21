@@ -17,8 +17,10 @@
 #       als Reserve liegen - geloescht wird nichts.
 #
 # Danach einmal auf dem Rechner selbst (nicht im Updater):  docker compose up -d
+# Aktuell halten muss die Freigabe danach niemand: Der Updater baut sie jede
+# Nacht neu (dateifreigabe-aktualisieren.sh, DATEIFREIGABE_UPDATE_ZEITPLAN).
 # Das bindet die Uploads auch im Updater neu ein (taegliche Sicherung).
-# Erklaerung: README, Abschnitt "Ordner-Freigabe ohne Windows".
+# Erklaerung: DATEIFREIGABE.md (Ordner-Freigabe ohne Windows).
 # =============================================================================
 set -Eeuo pipefail
 umask 077
