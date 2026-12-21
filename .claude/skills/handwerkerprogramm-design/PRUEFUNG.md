@@ -60,7 +60,9 @@ Gulf of Execution: sieht man sofort, *wie* man ans Ziel kommt — genau eine
 Primäraktion, klickbare Dinge sehen klickbar aus, deaktivierte Knöpfe erklären per
 Tooltip *warum*. Gulf of Evaluation: sieht man sofort, *was passiert ist* — Ladezustand,
 Toast bei Fehler, sichtbare Änderung nach dem Speichern. Handwerker-Sprache, kein
-Buchhalter-Deutsch.
+Buchhalter-Deutsch. Anrede per „du“, nie „Sie“. Knöpfe und Toasts nehmen die festen
+Wörter aus `SKILL.md` Abschnitt 4c („Speichern“ statt „Übernehmen“, „Neu laden“ statt
+„Aktualisieren“, „Löschen“ nur, wenn der Eintrag wirklich weg ist).
 
 **5. Findet man es gut?**
 Die Aktion, um die es im Task geht, ist auf 14 Zoll **ohne Scrollen** sichtbar und da,
