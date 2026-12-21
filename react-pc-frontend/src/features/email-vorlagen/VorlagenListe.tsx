@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { FileText, Mail, Pencil, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
 import { cn } from '../../lib/utils';
@@ -28,7 +29,7 @@ function VorlageKarte({
   return (
     <div
       className={cn(
-        'group relative p-3 rounded-lg cursor-pointer transition-all border',
+        'group relative p-3 rounded-lg cursor-pointer motion-safe:transition-colors border',
         active
           ? 'bg-rose-50 border-rose-200 shadow-sm'
           : 'bg-white border-slate-100 hover:border-slate-200 hover:shadow-sm'
@@ -70,6 +71,7 @@ function VorlageKarte({
                 onEdit();
               }}
               title="Bearbeiten"
+              aria-label={`Vorlage „${template.name || dokumenttypLabel}“ bearbeiten`}
             >
               <Pencil className="w-3.5 h-3.5" />
             </button>
@@ -81,6 +83,7 @@ function VorlageKarte({
                 onDelete();
               }}
               title="Löschen"
+              aria-label={`Vorlage „${template.name || dokumenttypLabel}“ löschen`}
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -96,6 +99,8 @@ export function VorlagenListe({
   templates,
   aktiveVorlage,
   bearbeitet,
+  ladeFehler,
+  onNeuLaden,
   dokumenttypLabel,
   dokumenttypKategorie,
   onSelect,
@@ -106,6 +111,9 @@ export function VorlagenListe({
   aktiveVorlage: EmailTemplate | null;
   /** Solange das Formular offen ist, ist keine Karte hervorgehoben. */
   bearbeitet: boolean;
+  /** Das letzte Laden ist gescheitert: eine leere Liste heißt dann nicht „keine Vorlagen“. */
+  ladeFehler: boolean;
+  onNeuLaden: () => void;
   dokumenttypLabel: (wert: string) => string;
   dokumenttypKategorie: (wert: string) => Kategorie;
   onSelect: (template: EmailTemplate) => void;
@@ -148,7 +156,7 @@ export function VorlagenListe({
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Vorlage suchen..."
+              placeholder="Vorlage suchen…"
               className="pl-8 h-8 text-sm"
             />
           </div>
@@ -158,8 +166,17 @@ export function VorlagenListe({
           <div className="py-8 text-center">
             <FileText className="w-10 h-10 text-slate-200 mx-auto mb-2" />
             <p className="text-sm text-slate-400">
-              {templates.length === 0 ? 'Noch keine Vorlagen.' : 'Keine Treffer.'}
+              {templates.length > 0
+                ? 'Keine Treffer.'
+                : ladeFehler
+                  ? 'Mailtexte konnten nicht geladen werden.'
+                  : 'Noch keine Vorlagen.'}
             </p>
+            {templates.length === 0 && ladeFehler && (
+              <Button variant="outline" size="sm" className="mt-3" onClick={onNeuLaden}>
+                <RotateCcw className="w-4 h-4" /> Erneut laden
+              </Button>
+            )}
           </div>
         ) : (
           <div className="space-y-4 max-h-[calc(100vh-340px)] overflow-y-auto pr-1">
@@ -206,7 +223,7 @@ export function VorlagenListe({
           <div className="text-xs text-slate-600 space-y-1">
             <p className="font-medium text-slate-700">Wie funktioniert das?</p>
             <p>
-              Pro Dokumenttyp (Rechnung, Anfrage, Auftrag, ...) können Sie genau eine
+              Pro Dokumenttyp (Rechnung, Anfrage, Auftrag …) kannst du genau eine
               E-Mail-Vorlage hinterlegen. Beim Versand werden Platzhalter wie{' '}
               <code className="px-1 bg-white rounded text-rose-700">{'{{KUNDENNAME}}'}</code>{' '}
               automatisch durch die echten Daten ersetzt.

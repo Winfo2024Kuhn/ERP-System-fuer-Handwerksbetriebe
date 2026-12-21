@@ -125,3 +125,26 @@ test('Button lässt sich wieder entfernen', async ({ page }) => {
     await expect.poll(() => gespeichert.length).toBe(1);
     expect(gespeichert[0]).not.toContain('data-email-button');
 });
+
+test('Mailtexte laden nicht: Fehler-Toast, Hinweis in der Liste und „Erneut laden“', async ({ page }, info) => {
+    await stub(page, []);
+    let kaputt = true;
+    // Später registrierte Routen haben Vorrang vor dem allgemeinen Stub.
+    await page.route('**/api/email-textvorlagen', route =>
+        kaputt && route.request().method() === 'GET'
+            ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+            : route.fallback()
+    );
+    await page.goto('/email-textvorlagen');
+
+    await expect(page.getByText('Die Mailtexte konnten nicht geladen werden. Prüfe die Verbindung und lade neu.')).toBeVisible();
+    await expect(page.getByText('Mailtexte konnten nicht geladen werden.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Noch keine Vorlagen.')).toHaveCount(0);
+    const erneut = page.getByRole('button', { name: 'Erneut laden' });
+    await designPruefung(page, info, 'email-vorlagen-ladefehler', { primaerAktion: erneut });
+
+    kaputt = false;
+    await erneut.click();
+    await expect(page.getByRole('heading', { name: 'Schlussrechnung mit Bewertung' })).toBeVisible();
+    await expect(erneut).toHaveCount(0);
+});

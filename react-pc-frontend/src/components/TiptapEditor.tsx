@@ -910,7 +910,7 @@ export const TiptapEditor: React.FC<TiptapEditorProps> = ({ value, onChange, hid
             {/* Hint only when toolbar is visible */}
             {!hideToolbar && (
                 <p className="text-xs text-slate-500">
-                    Tipp: Bilder per Drag &amp; Drop oder Einfügen (Ctrl+V) hinzufügen. Klicken Sie auf ein Bild, um es zu bearbeiten.
+                    Tipp: Bilder per Drag &amp; Drop oder Einfügen (Strg+V) hinzufügen. Klick auf ein Bild, um es zu bearbeiten.
                 </p>
             )}
 
@@ -930,7 +930,7 @@ export const TiptapEditor: React.FC<TiptapEditorProps> = ({ value, onChange, hid
             {/* Mit Toolbar steht der Tipp schon darueber – nicht doppelt zeigen. */}
             {!compactMode && hideToolbar && (
                 <p className="text-xs text-slate-500">
-                    Tipp: Bilder per Drag & Drop oder Einfügen (Ctrl+V) hinzufügen. Klicken Sie auf ein Bild, um es zu bearbeiten.
+                    Tipp: Bilder per Drag & Drop oder Einfügen (Strg+V) hinzufügen. Klick auf ein Bild, um es zu bearbeiten.
                 </p>
             )}
         </div>

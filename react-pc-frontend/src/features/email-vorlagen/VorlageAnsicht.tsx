@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Eye, Lock, Mail, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
+import { useToast } from '../../components/ui/toast';
 import { cn } from '../../lib/utils';
 import { htmlToText, sanitizeHtml } from '../../lib/htmlSanitizer';
 import { KATEGORIE_BADGE, KATEGORIE_LABEL, NUR_ADMINS_HINWEIS, type EmailTemplate, type Kategorie } from './typen';
@@ -26,10 +27,11 @@ export function VorlageAnsicht({
   onDelete?: () => void;
   kategorie: Kategorie;
 }) {
+  const toast = useToast();
   const [copied, setCopied] = useState<'text' | 'html' | null>(null);
   const kopiertTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // „Kopiert!“-Timer beim Verlassen der Ansicht aufräumen.
+  // „Kopiert“-Timer beim Verlassen der Ansicht aufräumen.
   useEffect(() => () => {
     if (kopiertTimer.current) clearTimeout(kopiertTimer.current);
   }, []);
@@ -52,8 +54,8 @@ export function VorlageAnsicht({
       setCopied(type);
       if (kopiertTimer.current) clearTimeout(kopiertTimer.current);
       kopiertTimer.current = setTimeout(() => setCopied(null), 2000);
-    } catch (error) {
-      console.warn('Copy failed', error);
+    } catch {
+      toast.error('Kopieren hat nicht geklappt. Bitte den Text von Hand markieren und kopieren.');
     }
   };
 
@@ -175,26 +177,28 @@ export function VorlageAnsicht({
               size="sm"
               className="h-7 text-xs"
               onClick={() => onCopy('text', htmlToText(preview || ''))}
+              aria-label={copied === 'text' ? 'Text kopiert' : 'Text kopieren'}
             >
               {copied === 'text' ? (
-                <Check className="w-3.5 h-3.5 text-green-600" />
+                <Check className="w-3.5 h-3.5 text-emerald-600" />
               ) : (
                 <Copy className="w-3.5 h-3.5" />
               )}
-              {copied === 'text' ? 'Kopiert!' : 'Text'}
+              {copied === 'text' ? 'Kopiert' : 'Text'}
             </Button>
             <Button
               variant="outline"
               size="sm"
               className="h-7 text-xs"
               onClick={() => onCopy('html', preview || '')}
+              aria-label={copied === 'html' ? 'HTML kopiert' : 'HTML kopieren'}
             >
               {copied === 'html' ? (
-                <Check className="w-3.5 h-3.5 text-green-600" />
+                <Check className="w-3.5 h-3.5 text-emerald-600" />
               ) : (
                 <Copy className="w-3.5 h-3.5" />
               )}
-              {copied === 'html' ? 'Kopiert!' : 'HTML'}
+              {copied === 'html' ? 'Kopiert' : 'HTML'}
             </Button>
           </div>
         </div>

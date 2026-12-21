@@ -4,6 +4,7 @@ import { useConfirm } from '../../components/ui/confirm-dialog';
 import { NUR_ADMINS_HINWEIS, type DokumentTypOption, type EmailTemplate, type PlaceholderDef } from './typen';
 
 const BASIS = '/api/email-textvorlagen';
+const META_FEHLER = 'Dokumenttypen und Platzhalter konnten nicht geladen werden. Prüfe die Verbindung und lade die Seite neu.';
 
 /** Lädt, speichert und löscht die Mailtexte; hält Auswahl und offenes Formular. */
 export function useEmailVorlagen() {
@@ -15,20 +16,27 @@ export function useEmailVorlagen() {
   const [dokumenttypOptions, setDokumenttypOptions] = useState<DokumentTypOption[]>([]);
   const [placeholders, setPlaceholders] = useState<PlaceholderDef[]>([]);
 
+  const [ladeFehler, setLadeFehler] = useState(false);
+
+  // Scheitert das Laden, bleibt die bisher angezeigte Liste stehen: Eine leere
+  // Liste sähe aus wie „keine Mailtexte“ und verleitet zum doppelten Anlegen.
   const fetchTemplates = useCallback(async () => {
     try {
       const response = await fetch(BASIS);
-      const data = response.ok ? await response.json() : [];
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
       const mapped: EmailTemplate[] = Array.isArray(data) ? data : [];
       setTemplates(mapped);
+      setLadeFehler(false);
       setSelectedId((current) => {
         if (current && mapped.some((tpl) => String(tpl.id) === String(current))) return current;
         return mapped[0]?.id ?? null;
       });
-    } catch (error) {
-      console.warn('E-Mail-Vorlagen konnten nicht geladen werden', error);
+    } catch {
+      setLadeFehler(true);
+      toast.error('Die Mailtexte konnten nicht geladen werden. Prüfe die Verbindung und lade neu.');
     }
-  }, []);
+  }, [toast]);
 
   const fetchMeta = useCallback(async () => {
     try {
@@ -44,10 +52,11 @@ export function useEmailVorlagen() {
         const data = await plRes.json();
         if (Array.isArray(data)) setPlaceholders(data);
       }
-    } catch (error) {
-      console.warn('Metadaten konnten nicht geladen werden', error);
+      if (!doktypRes.ok || !plRes.ok) toast.error(META_FEHLER);
+    } catch {
+      toast.error(META_FEHLER);
     }
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -109,8 +118,7 @@ export function useEmailVorlagen() {
       await fetchTemplates();
       if (saved?.id) setSelectedId(saved.id);
       toast.success('Vorlage gespeichert.');
-    } catch (error) {
-      console.warn('Speichern fehlgeschlagen', error);
+    } catch {
       toast.error('Speichern fehlgeschlagen.');
     }
   };
@@ -130,6 +138,8 @@ export function useEmailVorlagen() {
         toast.error(response.status === 403 ? NUR_ADMINS_HINWEIS : 'Die Vorlage konnte nicht gelöscht werden.');
         return;
       }
+      // Erst lokal entfernen: scheitert das Nachladen, steht die gelöschte Vorlage sonst noch da.
+      setTemplates((prev) => prev.filter((t) => String(t.id) !== String(template.id)));
       if (selectedId === template.id) setSelectedId(null);
       await fetchTemplates();
       toast.success('Vorlage gelöscht.');
@@ -140,6 +150,8 @@ export function useEmailVorlagen() {
 
   return {
     templates,
+    ladeFehler,
+    neuLaden: fetchTemplates,
     selectedId,
     setSelectedId,
     editing,
