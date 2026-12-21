@@ -130,7 +130,7 @@ docs/                                     Fachliche und technische Dokumentation
 
 ## Mitmachen
 
-Issues und Pull Requests sind willkommen. Backend-Änderungen brauchen Tests (JUnit 5, Mockito), Texte in der Oberfläche sind deutsch und in Alltagssprache. Pull Requests gegen `main` laufen durch die CI.
+Issues sind willkommen.
 
 ## Lizenz
 
