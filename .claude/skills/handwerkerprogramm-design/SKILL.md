@@ -117,13 +117,37 @@ Das Programm wächst, also bleibt alles klein, wiederverwendbar und testbar. Vol
 Alle sichtbaren Texte (Knöpfe, Toasts, Fehlermeldungen, Leer-Zustände, Platzhalter, Info-Buttons, Tooltips) klingen wie ein Kollege im Betrieb, nicht wie eine KI und nicht wie ein Formular von der Behörde. Modus **Sachlich**.
 
 - **Kurz und konkret.** Sagen, was passiert ist oder was zu tun ist, mit dem Namen der Sache: „Rechnung RE-2026-014 gespeichert.“ statt „Der Vorgang wurde erfolgreich abgeschlossen.“ Fehler: *was* ging schief und *was* kann der Nutzer tun.
-- **Anrede einheitlich:** neutral im Imperativ/Infinitiv („Kunde auswählen“, „Bitte Datum eintragen“) oder per „du“ (Nutzervorgabe 13.12.2026: im Programm immer duzen, kein „Sie“). Nie innerhalb einer Seite mischen; ältere „Sie“-Texte beim Anfassen auf „du“ umstellen. Wörter wie „Wir“ und „Ich“ nur, wenn wirklich jemand spricht.
+- **Wir sind per du (Nutzervorgabe 13.12.2026, bekräftigt 21.12.2026):** Spricht ein Text den Nutzer an, dann immer mit „du“ („Trag das Datum ein“, „Du hast noch keine Kunden“), nie mit „Sie“, auch nicht in Fehlermeldungen, E-Mail-Vorschauen für den Nutzer oder Info-Buttons. Knopf- und Menübeschriftungen im Infinitiv („Kunde auswählen“) sind keine Anrede und bleiben so. Ältere „Sie“-Texte beim Anfassen auf „du“ umstellen. Wörter wie „Wir“ und „Ich“ nur, wenn wirklich jemand spricht. Ausnahme: Texte, die an Kunden des Betriebs gehen (Angebot, Rechnung, Mahnung), folgen der Vorlage des Betriebs.
 - **Keine KI-Floskeln:** nicht „nahtlos“, „intuitiv“, „leistungsstark“, „umfassend“, „Lösung“, „entdecken“, „eintauchen“, „Los geht’s“, „Ups!“, „Großartig!“. Keine Chatbot-Höflichkeit („Gerne helfe ich“, „Hoffentlich hilft das“), keine Ausrufezeichen-Ketten, kein Emoji.
 - **Keine Muster-Stapel:** keine Dreierlisten aus Gewohnheit („schnell, einfach und sicher“), kein „nicht nur … sondern auch“, keine Gegenüberstellung „Nicht X, sondern Y“, kein Doppelpunkt-Titel nach Schema, keine Gedankenstriche als Satzzeichen (Punkt, Komma oder Doppelpunkt). Konnektoren („außerdem“, „zudem“, „darüber hinaus“) weglassen.
 - **Handwerker-Wörter statt Abstrakta und Anglizismen:** „Rechnung“ statt „Dokument“, „speichern“ statt „persistieren“, „Eintrag“ statt „Entität“; kein Denglisch („Feedback submitten“, „Item“, „Workflow ausrollen“). Etablierte Begriffe bleiben (Angebot, Nachkalkulation, KI-Hilfe).
 - **Typografie im Text:** deutsche Anführungszeichen „…“, Auslassung `…`, geschütztes Leerzeichen zwischen Zahl und Einheit (`12 Std.`), Beträge `1.234,50 €`, Datum `31.10.2026`.
 - **Nichts erfinden:** keine Zahlen, Fristen oder Rechtsaussagen in Texten, die nicht aus dem Auftrag oder dem Code stammen. Im Zweifel den Nutzer fragen.
 - **Kurz gegenlesen:** Bevor ein Text bleibt: Würde ein Meister das so am Telefon sagen? Wenn nicht, kürzer und direkter. Bei größeren Textmengen (Hilfetexte, Info-Buttons, Onboarding) kann der Skill `humanizer-de` auf die Texte angewendet werden.
+
+## 4c. Feste Wörter: eine Sache, ein Wort (Nutzervorgabe 21.12.2026)
+
+Dieselbe Handlung heißt überall im Programm gleich, auf dem PC und auf dem Handy. Keine Synonyme zur Abwechslung: Wer „Speichern“ kennt, darf nicht auf der nächsten Seite „Übernehmen“ suchen müssen. Neue Texte nehmen das Wort aus der Tabelle; wer eine Datei anfasst und dort ein abweichendes Wort findet, stellt es um.
+
+| Handlung | Festes Wort | Nicht verwenden |
+| --- | --- | --- |
+| Änderungen oder neuen Eintrag dauerhaft sichern | **Speichern** | Übernehmen, Sichern, OK, Fertig, Bestätigen |
+| Eintrag endgültig weg (aus der Datenbank) | **Löschen** | Entfernen, Wegwerfen |
+| Nur die Zuordnung lösen, die Sache selbst bleibt (Bild vom Projekt, Mitarbeiter vom Termin) | **Entfernen** | Löschen |
+| Dialog mit Eingaben zumachen, nichts wird gespeichert | **Abbrechen** | Schließen, Zurück, Verwerfen |
+| Dialog oder Ansicht ohne Eingaben zumachen | **Schließen** | Abbrechen, OK, Fertig |
+| Ungespeicherte Änderungen bewusst wegwerfen (Rückfrage beim Verlassen) | **Verwerfen** | Abbrechen, Löschen |
+| Anzeige mit dem aktuellen Stand vom Server füllen | **Neu laden** | Aktualisieren, Holen, Abrufen, Refresh |
+| Daten von außen ins Programm holen (E-Mails, Lieferantenpreise, Anrufliste) | **Abrufen** („E-Mails abrufen“) | Holen, Nachholen, Importieren, Synchronisieren |
+| In den Bearbeiten-Zustand wechseln | **Bearbeiten** | Ändern, Editieren |
+| Neuen eigenständigen Eintrag beginnen | **Neuer/Neue/Neues …** („Neuer Kunde“) | „… anlegen“, „… erstellen“, „Hinzufügen“ |
+| Etwas zu einem bestehenden Eintrag dazugeben (Position, Bild, Kategorie) | **… hinzufügen** | „… anlegen“, „Neu“ |
+| Aus einem Dokument ein anderes machen (Angebot → Rechnung) | **… erstellen** („Rechnung erstellen“) | „… anlegen“, „Umwandeln“, „Generieren“ |
+
+- **Übernehmen** gibt es nur, wenn ein Wert in ein noch offenes Formular eingesetzt wird, ohne dass schon gespeichert wird (z. B. KI-Vorschlag oder Adresse aus einer Auswahl ins Formular). Schreibt der Klick in die Datenbank, heißt er „Speichern“.
+- **Toasts und Meldungen** nehmen dasselbe Wort wie der Knopf: Knopf „Speichern“ → „Rechnung gespeichert.“, Knopf „Löschen“ → „Kunde gelöscht.“
+- **Fachwörter genauso:** Ist ein Begriff einmal gewählt (Projekt, Kunde, Lieferant, Eingangsrechnung, Arbeitsgang), heißt die Sache überall so, in Menü, Seitentitel, Knopf, Toast und Info-Button. Kein Wechsel zwischen „Auftrag“ und „Projekt“ oder „Beleg“ und „Rechnung“ für dieselbe Sache.
+- **Neues Wort nötig?** Fehlt eine Handlung in der Tabelle, erst im Code nachsehen, welches Wort schon am häufigsten vorkommt (`grep` über `react-pc-frontend/src` und `react-zeiterfassung/src`), dieses nehmen und die Tabelle hier ergänzen.
 
 ## 5. Frontend-Sicherheit (nur Frontend)
 
