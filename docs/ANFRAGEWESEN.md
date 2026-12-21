@@ -267,9 +267,9 @@ Der Knopf **„Löschen“** im Kopf der Anfrage löscht nur, solange noch nicht
 | `BENUTZER_NOTIZ_VORHANDEN` | Es wurden bereits Tagebuch-Notizen von Mitarbeitern erfasst |
 | `NICHT_GEFUNDEN` | Anfrage existiert nicht (mehr) → HTTP 404 |
 
-Notizen und Bilder, die automatisch von einer Webseiten-Anfrage stammen, blockieren das Löschen nicht. Mit `cascadeKunde=true` wird zusätzlich der Kunde gelöscht, wenn er danach weder Anfragen noch Projekte hat und an keinen anderen Daten hängt.
+Notizen und Bilder, die automatisch von einer Webseiten-Anfrage stammen, blockieren das Löschen nicht. Mit `cascadeKunde=true` wird zusätzlich der Kunde gelöscht, wenn er danach weder Anfragen noch Projekte hat und an keinen anderen Daten hängt. Das geschieht danach in einer eigenen Transaktion: Scheitert es, bleibt die Anfrage trotzdem gelöscht. Zuständig ist `AnfrageLoeschService`.
 
-Kalender: Vor dem Löschen räumt `AnfrageKalenderBereinigung` die Termine der Anfrage auf (beide Löschwege). Der Rückmelde-Termin wird mitgelöscht, von Hand angelegte Termine bleiben und verlieren nur den Bezug zur Anfrage. Sonst würde der Fremdschlüssel `kalender_eintrag.anfrage_id` das Löschen verhindern – und über den Kunden am Rückmelde-Termin auch das Mitlöschen des Kunden.
+Kalender: Vor dem Löschen räumt `AnfrageKalenderBereinigung` die Termine der Anfrage auf – in derselben Transaktion wie das Löschen der Anfrage, Rückmelde-Termine verschwinden also nur, wenn die Anfrage wirklich gelöscht wird. Der Rückmelde-Termin wird mitgelöscht, von Hand angelegte Termine bleiben und verlieren nur den Bezug zur Anfrage. Sonst würde der Fremdschlüssel `kalender_eintrag.anfrage_id` das Löschen verhindern – und über den Kunden am Rückmelde-Termin auch das Mitlöschen des Kunden.
 
 ---
 
@@ -390,10 +390,12 @@ Die Suche unterstützt:
 | Aspekt | Umsetzung | Entity/Service |
 |---|---|---|
 | Anfrage-CRUD | Vollständiger Lebenszyklus mit Bild-Support, Versionsnummer gegen gleichzeitiges Speichern | `Anfrage`, `AnfrageService` |
+| Suche & Liste | Freitext, Felder, Jahr, Angebots-Status, offen/beendet, Webseite/manuell; Seitenliste gefiltert und sortiert vor dem Seitenschnitt | `AnfrageSuche` |
+| Antwort-DTO | Kundendaten, E-Mails, Anfragesnummer (Ausgangsdokument vor hochgeladenem Dokument) | `AnfrageDtoMapper` |
 | Kunden-E-Mails | ElementCollection, deduplizierte Zusammenführung | `anfrage_kunden_emails` |
 | Tagebuch | 1:N Notizen mit 1:N Bildern, Privacy-Logik | `AnfrageNotiz`, `AnfrageNotizBild` |
 | Beendet | `abgeschlossen`-Flag für erledigte Anfragen | `Anfrage` |
 | E-Mail-Backfill | Event-basierte nachträgliche Zuordnung | `EmailAddressChangedEvent`, `EmailBackfillEventListener` |
 | Übernahme ins Projekt | Dateien, E-Mails, Notizen, Termine und Geschäftsdokumente wandern ins Projekt, Anfrage wird gelöscht | `ProjektManagementService`, `AusgangsGeschaeftsDokumentService` |
-| Löschen | Nur ohne geschäftsrelevante Anhänge | `AnfrageService.loescheMitPruefung` |
+| Löschen | Nur ohne geschäftsrelevante Anhänge | `AnfrageLoeschService.loescheMitPruefung` |
 | Webseiten-Anfragen | Automatische Anlage aus dem Webseiten-Formular | `AnfrageFunnelService` |

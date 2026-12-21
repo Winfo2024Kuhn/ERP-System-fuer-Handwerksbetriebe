@@ -11,7 +11,9 @@ import org.example.kalkulationsprogramm.repository.AnfrageNotizBildRepository;
 import org.example.kalkulationsprogramm.repository.AnfrageNotizRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
+import org.example.kalkulationsprogramm.service.AnfrageLoeschService;
 import org.example.kalkulationsprogramm.service.AnfrageService;
+import org.example.kalkulationsprogramm.service.AnfrageSuche;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.example.kalkulationsprogramm.service.DateiSpeicherService;
 import org.example.kalkulationsprogramm.service.DokumentFreigabeService;
@@ -56,7 +58,8 @@ class AnfrageControllerTest {
         AnfrageController controller = new AnfrageController(anfrageService, ausgangsGeschaeftsDokumentService,
                 dateiSpeicherService, zugferdErstellService, zugferdExtractorService, pdfAiExtractorService,
                 kundeRepository, anfrageNotizRepository, anfrageNotizBildRepository,
-                mock(AngemeldeterMitarbeiterService.class), dokumentFreigabeService);
+                mock(AngemeldeterMitarbeiterService.class), dokumentFreigabeService,
+                mock(AnfrageLoeschService.class), mock(AnfrageSuche.class));
 
         Anfrage anfrage = new Anfrage();
         anfrage.setId(42L);
@@ -91,7 +94,8 @@ class AnfrageControllerTest {
         AnfrageController controller = new AnfrageController(anfrageService, ausgangsGeschaeftsDokumentService,
                 dateiSpeicherService, zugferdErstellService, zugferdExtractorService, pdfAiExtractorService,
                 kundeRepository, anfrageNotizRepository, anfrageNotizBildRepository,
-                mock(AngemeldeterMitarbeiterService.class), dokumentFreigabeService);
+                mock(AngemeldeterMitarbeiterService.class), dokumentFreigabeService,
+                mock(AnfrageLoeschService.class), mock(AnfrageSuche.class));
 
         KategorieVorschlagDto dto = new KategorieVorschlagDto();
         dto.setKategorieId(7L);
@@ -107,6 +111,21 @@ class AnfrageControllerTest {
         verify(ausgangsGeschaeftsDokumentService).berechneKategorieVorschlagFuerAnfrage(99L);
     }
 
+    private AnfrageController neuerController(AnfrageSuche anfrageSuche) {
+        return new AnfrageController(
+                mock(AnfrageService.class),
+                mock(AusgangsGeschaeftsDokumentService.class),
+                mock(DateiSpeicherService.class),
+                mock(ZugferdErstellService.class),
+                mock(ZugferdExtractorService.class),
+                mock(PdfAiExtractorService.class),
+                mock(KundeRepository.class),
+                mock(AnfrageNotizRepository.class),
+                mock(AnfrageNotizBildRepository.class),
+                mock(AngemeldeterMitarbeiterService.class),
+                mock(DokumentFreigabeService.class), mock(AnfrageLoeschService.class), anfrageSuche);
+    }
+
     private AnfrageController neuerController(AnfrageService anfrageService) {
         return new AnfrageController(
                 anfrageService,
@@ -119,7 +138,7 @@ class AnfrageControllerTest {
                 mock(AnfrageNotizRepository.class),
                 mock(AnfrageNotizBildRepository.class),
                 mock(AngemeldeterMitarbeiterService.class),
-                mock(DokumentFreigabeService.class));
+                mock(DokumentFreigabeService.class), mock(AnfrageLoeschService.class), mock(AnfrageSuche.class));
     }
 
     @Test
@@ -153,33 +172,33 @@ class AnfrageControllerTest {
 
     @Test
     void listeOhnePageGibtFlacheListeZurueck() {
-        AnfrageService anfrageService = mock(AnfrageService.class);
-        AnfrageController controller = neuerController(anfrageService);
+        AnfrageSuche anfrageSuche = mock(AnfrageSuche.class);
+        AnfrageController controller = neuerController(anfrageSuche);
 
         AnfrageResponseDto dto = new AnfrageResponseDto();
         dto.setId(1L);
-        when(anfrageService.suche(null, null, null, null, null, false))
+        when(anfrageSuche.suche(null, null, null, null, null, false))
                 .thenReturn(List.of(dto));
 
         List<?> result = controller.liste(null, null, null, null, null, null, false, null);
 
         assertEquals(1, result.size());
         assertEquals(1L, ((AnfrageResponseDto) result.get(0)).getId());
-        verify(anfrageService).suche(null, null, null, null, null, false);
-        verify(anfrageService, never()).sucheSeiteGefiltert(any(), any(), any(), any(), any(), anyBoolean(), any(),
+        verify(anfrageSuche).suche(null, null, null, null, null, false);
+        verify(anfrageSuche, never()).sucheSeiteGefiltert(any(), any(), any(), any(), any(), anyBoolean(), any(),
                 anyInt(), anyInt());
     }
 
     @Test
     void listeMitPageRoutetAufPaginierteVariante() {
-        AnfrageService anfrageService = mock(AnfrageService.class);
-        AnfrageController controller = neuerController(anfrageService);
+        AnfrageSuche anfrageSuche = mock(AnfrageSuche.class);
+        AnfrageController controller = neuerController(anfrageSuche);
 
         AnfrageResponseDto dto = new AnfrageResponseDto();
         dto.setId(7L);
         AnfrageSeiteResponseDto seite = new AnfrageSeiteResponseDto(List.of(dto), 25L, 0, 12);
         AnfrageListenFilter ohneFilter = new AnfrageListenFilter(null, null, null, null);
-        when(anfrageService.sucheSeiteGefiltert(null, null, null, null, null, false, ohneFilter, 0, 12))
+        when(anfrageSuche.sucheSeiteGefiltert(null, null, null, null, null, false, ohneFilter, 0, 12))
                 .thenReturn(seite);
 
         AnfrageSeiteResponseDto result = controller.listeSeite(
@@ -190,24 +209,24 @@ class AnfrageControllerTest {
         assertEquals(12, result.seitenGroesse());
         assertEquals(1, result.anfragen().size());
         assertEquals(7L, result.anfragen().get(0).getId());
-        verify(anfrageService).sucheSeiteGefiltert(null, null, null, null, null, false, ohneFilter, 0, 12);
-        verify(anfrageService, never()).suche(any(), any(), any(), any(), any(), anyBoolean());
+        verify(anfrageSuche).sucheSeiteGefiltert(null, null, null, null, null, false, ohneFilter, 0, 12);
+        verify(anfrageSuche, never()).suche(any(), any(), any(), any(), any(), anyBoolean());
     }
 
     /** Alle Listen-Filter müssen unverändert an den Service durchgereicht werden. */
     @Test
     void listeSeiteReichtAlleFilterDurch() {
-        AnfrageService anfrageService = mock(AnfrageService.class);
-        AnfrageController controller = neuerController(anfrageService);
+        AnfrageSuche anfrageSuche = mock(AnfrageSuche.class);
+        AnfrageController controller = neuerController(anfrageSuche);
 
         AnfrageListenFilter filter = new AnfrageListenFilter("pending", "offen", "webseite", "alt");
         AnfrageSeiteResponseDto seite = new AnfrageSeiteResponseDto(List.of(), 0L, 0, 12);
-        when(anfrageService.sucheSeiteGefiltert(null, null, null, null, null, false, filter, 0, 12))
+        when(anfrageSuche.sucheSeiteGefiltert(null, null, null, null, null, false, filter, 0, 12))
                 .thenReturn(seite);
 
         controller.listeSeite(null, null, null, null, null, null, false, "pending", "offen", "webseite", "alt", 0, 12);
 
-        verify(anfrageService).sucheSeiteGefiltert(null, null, null, null, null, false, filter, 0, 12);
+        verify(anfrageSuche).sucheSeiteGefiltert(null, null, null, null, null, false, filter, 0, 12);
     }
 
     @Test
@@ -224,7 +243,7 @@ class AnfrageControllerTest {
                 mock(AnfrageNotizRepository.class),
                 mock(AnfrageNotizBildRepository.class),
                 mock(AngemeldeterMitarbeiterService.class),
-                mock(DokumentFreigabeService.class));
+                mock(DokumentFreigabeService.class), mock(AnfrageLoeschService.class), mock(AnfrageSuche.class));
         when(zugferdErstellService.erzeuge(anyString(), any()))
                 .thenThrow(new FirmenstammdatenUnvollstaendigException("die E-Rechnung", List.of("Ort")));
         MockMultipartFile pdf = new MockMultipartFile("datei", "a.pdf", "application/pdf", new byte[] { 1 });
@@ -247,7 +266,7 @@ class AnfrageControllerTest {
                 mock(AnfrageNotizRepository.class),
                 mock(AnfrageNotizBildRepository.class),
                 mock(AngemeldeterMitarbeiterService.class),
-                mock(DokumentFreigabeService.class));
+                mock(DokumentFreigabeService.class), mock(AnfrageLoeschService.class), mock(AnfrageSuche.class));
         when(zugferdErstellService.erzeuge(anyString(), any()))
                 .thenThrow(new RuntimeException("ZUGFeRD Erstellung fehlgeschlagen"));
         MockMultipartFile pdf = new MockMultipartFile("datei", "a.pdf", "application/pdf", new byte[] { 1 });
@@ -291,7 +310,7 @@ class AnfrageControllerTest {
                 mock(AusgangsGeschaeftsDokumentService.class), mock(DateiSpeicherService.class),
                 mock(ZugferdErstellService.class), mock(ZugferdExtractorService.class),
                 mock(PdfAiExtractorService.class), mock(KundeRepository.class), notizen,
-                mock(AnfrageNotizBildRepository.class), angemeldet, mock(DokumentFreigabeService.class));
+                mock(AnfrageNotizBildRepository.class), angemeldet, mock(DokumentFreigabeService.class), mock(AnfrageLoeschService.class), mock(AnfrageSuche.class));
         var max = mitarbeiter(7L);
         var erika = mitarbeiter(3L);
         var auth = mock(org.springframework.security.core.Authentication.class);
@@ -313,7 +332,7 @@ class AnfrageControllerTest {
                 mock(AusgangsGeschaeftsDokumentService.class), mock(DateiSpeicherService.class),
                 mock(ZugferdErstellService.class), mock(ZugferdExtractorService.class),
                 mock(PdfAiExtractorService.class), mock(KundeRepository.class), notizen,
-                mock(AnfrageNotizBildRepository.class), angemeldet, mock(DokumentFreigabeService.class));
+                mock(AnfrageNotizBildRepository.class), angemeldet, mock(DokumentFreigabeService.class), mock(AnfrageLoeschService.class), mock(AnfrageSuche.class));
         var max = mitarbeiter(7L);
         var auth = mock(org.springframework.security.core.Authentication.class);
         when(angemeldet.handelnderMitarbeiter(auth)).thenReturn(Optional.of(max));
@@ -343,7 +362,7 @@ class AnfrageControllerTest {
                 mock(AusgangsGeschaeftsDokumentService.class), mock(DateiSpeicherService.class),
                 mock(ZugferdErstellService.class), mock(ZugferdExtractorService.class),
                 mock(PdfAiExtractorService.class), mock(KundeRepository.class), notizen,
-                mock(AnfrageNotizBildRepository.class), angemeldet, mock(DokumentFreigabeService.class));
+                mock(AnfrageNotizBildRepository.class), angemeldet, mock(DokumentFreigabeService.class), mock(AnfrageLoeschService.class), mock(AnfrageSuche.class));
         var auth = mock(org.springframework.security.core.Authentication.class);
         when(angemeldet.handelnderMitarbeiter(auth)).thenReturn(Optional.empty());
         when(anfrageService.finde(1L)).thenReturn(new Anfrage());
@@ -443,7 +462,7 @@ class AnfrageControllerTest {
                 mock(AusgangsGeschaeftsDokumentService.class), dateiSpeicher,
                 mock(ZugferdErstellService.class), mock(ZugferdExtractorService.class),
                 mock(PdfAiExtractorService.class), mock(KundeRepository.class), mock(AnfrageNotizRepository.class),
-                mock(AnfrageNotizBildRepository.class), angemeldet, mock(DokumentFreigabeService.class));
+                mock(AnfrageNotizBildRepository.class), angemeldet, mock(DokumentFreigabeService.class), mock(AnfrageLoeschService.class), mock(AnfrageSuche.class));
     }
 
     private static org.example.kalkulationsprogramm.domain.AnfrageDokument gespeichertesDokument() {
@@ -459,7 +478,7 @@ class AnfrageControllerTest {
                 mock(AusgangsGeschaeftsDokumentService.class), mock(DateiSpeicherService.class),
                 mock(ZugferdErstellService.class), mock(ZugferdExtractorService.class),
                 mock(PdfAiExtractorService.class), mock(KundeRepository.class), notizen,
-                mock(AnfrageNotizBildRepository.class), angemeldet, mock(DokumentFreigabeService.class));
+                mock(AnfrageNotizBildRepository.class), angemeldet, mock(DokumentFreigabeService.class), mock(AnfrageLoeschService.class), mock(AnfrageSuche.class));
     }
 
     @Test

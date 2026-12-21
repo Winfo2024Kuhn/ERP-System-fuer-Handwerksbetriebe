@@ -28,7 +28,9 @@ import org.example.kalkulationsprogramm.repository.AnfrageNotizBildRepository;
 import org.example.kalkulationsprogramm.repository.AnfrageNotizRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
+import org.example.kalkulationsprogramm.service.AnfrageLoeschService;
 import org.example.kalkulationsprogramm.service.AnfrageService;
+import org.example.kalkulationsprogramm.service.AnfrageSuche;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.example.kalkulationsprogramm.service.DateiSpeicherService;
 import org.example.kalkulationsprogramm.service.DokumentFreigabeService;
@@ -66,6 +68,8 @@ public class AnfrageController {
     private final AnfrageNotizBildRepository anfrageNotizBildRepository;
     private final AngemeldeterMitarbeiterService angemeldeterMitarbeiter;
     private final DokumentFreigabeService dokumentFreigabeService;
+    private final AnfrageLoeschService anfrageLoeschService;
+    private final AnfrageSuche anfrageSuche;
 
     /**
      * Liefert pro angefragter Anfrage-ID die jüngste relevante digitale Freigabe
@@ -315,7 +319,7 @@ public class AnfrageController {
             @RequestParam(required = false) Integer size) {
         // "kunde" als Alias für "kundenname" akzeptieren
         String effektiverKundenname = kundenname != null ? kundenname : kunde;
-        List<AnfrageResponseDto> treffer = anfrageService.suche(jahr, effektiverKundenname, bauvorhaben,
+        List<AnfrageResponseDto> treffer = anfrageSuche.suche(jahr, effektiverKundenname, bauvorhaben,
                 anfragesnummer, q, nurOhneProjekt);
         if (MobilePrincipal.current() != null) {
             // Die App zeigt nur offene Anfragen seitenweise – und nur die Felder, die sie anzeigt.
@@ -332,7 +336,7 @@ public class AnfrageController {
     /**
      * Paginierte Variante: Wird aufgerufen, sobald der Aufrufer einen {@code page}-Param
      * setzt (AnfrageEditor-Liste). Reduziert das DTO-Mapping von N auf {@code size}
-     * Anfragen pro Aufruf und entlastet damit den N+1-Pfad in {@code mapToDto}.
+     * Anfragen pro Aufruf und entlastet damit den N+1-Pfad in {@code AnfrageDtoMapper}.
      * <p>
      * {@code freigabe} filtert über den Angebots-Status (all/accepted/pending/expired),
      * {@code status} über offen/beendet, {@code herkunft} über webseite/manuell.
@@ -359,20 +363,20 @@ public class AnfrageController {
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         String effektiverKundenname = kundenname != null ? kundenname : kunde;
-        return anfrageService.sucheSeiteGefiltert(
+        return anfrageSuche.sucheSeiteGefiltert(
                 jahr, effektiverKundenname, bauvorhaben, anfragesnummer, q, nurOhneProjekt,
                 new AnfrageListenFilter(freigabe, status, herkunft, sortierung), page, size);
     }
 
     @GetMapping("/jahre")
     public List<Integer> verfuegbareJahre() {
-        return anfrageService.verfuegbareAnlegeJahre();
+        return anfrageSuche.verfuegbareAnlegeJahre();
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<java.util.Map<String, Object>> loesche(@PathVariable Long id,
             @RequestParam(value = "cascadeKunde", defaultValue = "false") boolean cascadeKunde) {
-        AnfrageService.LoeschResult result = anfrageService.loescheMitPruefung(id, cascadeKunde);
+        AnfrageLoeschService.LoeschResult result = anfrageLoeschService.loescheMitPruefung(id, cascadeKunde);
         java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
         body.put("grund", result.grund().name());
         body.put("hinweis", result.hinweis());
