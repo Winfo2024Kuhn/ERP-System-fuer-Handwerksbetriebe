@@ -112,7 +112,8 @@ class FlywayMigrationenTest {
             Map.entry("V468__lieferanten_emails_reihenfolge.sql", 1373894454),
             Map.entry("V469__kalender_antwortfrist_geburtstage_sichtregeln.sql", 1091630873),
             Map.entry("V470__kunde_kundenart_ustid_leitweg.sql", -1145996734),
-            Map.entry("V471__lieferant_artikelnummer_ignoriert.sql", -910258882));
+            Map.entry("V471__lieferant_artikelnummer_ignoriert.sql", -910258882),
+            Map.entry("V472__lieferant_bankverbindung_gezahlt_bestaetigen.sql", 382773879));
 
     private static final char BOM = 0xFEFF;
 

@@ -1,5 +1,7 @@
 package org.example.kalkulationsprogramm.dto.Zugferd;
 
+import org.example.kalkulationsprogramm.service.erechnung.ERechnungBankverbindung;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -66,6 +68,8 @@ public class ZugferdDaten {
     private Integer nettoTage;
     private String bestellnummer;    // Buyer Order Reference (unsere Bestellnummer beim Lieferanten)
     private String referenzNummer;   // Lieferanten-Referenz (AB-Nummer, Projektnummer, Vertragsnummer)
+    /** Empfängerkonto aus der eingebetteten XML für den Bankverbindungs-Abgleich; {@code null} ohne IBAN. */
+    private ERechnungBankverbindung bankverbindung;
 
     /**
      * Positionen: beim Lesen die Zeilen aus dem ZUGFeRD-XML, beim Erstellen die Rechnungspositionen.

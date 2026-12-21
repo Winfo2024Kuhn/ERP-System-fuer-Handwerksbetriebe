@@ -189,6 +189,27 @@ class BelegZuordnungServiceTest {
     }
 
     @Test
+    void scannerRechnungMitSkontoUndAutomatischBezahltWirdZumBestaetigenVorgemerkt() {
+        Beleg beleg = beleg(LieferantDokumentTyp.RECHNUNG, lieferant);
+        beleg.setBetragBrutto(new BigDecimal("100.00"));
+        when(dokumentRepository.findByBelegId(7L)).thenReturn(Optional.empty());
+        when(geschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(anyLong(), anyString())).thenReturn(false);
+        speichernMitId();
+        var ergebnis = LieferantDokumentDto.AnalyzeResponse.builder()
+                .dokumentTyp(LieferantDokumentTyp.RECHNUNG)
+                .bereitsGezahlt(true)
+                .skontoTage(10)
+                .skontoProzent(new BigDecimal("2"))
+                .build();
+
+        LieferantDokument ld = service.uebernehmeScannerBeleg(beleg, ergebnis).orElseThrow();
+
+        // Skonto muss vor dem Bezahlt-Setzen stehen, sonst fehlt der Dialog-Hinweis.
+        assertThat(ld.getGeschaeftsdaten().getTatsaechlichGezahlt()).isNotNull();
+        assertThat(ld.getGeschaeftsdaten().getGezahltBestaetigen()).isTrue();
+    }
+
+    @Test
     void ohneLieferantOderMitFalscherBelegartPassiertNichts() {
         assertThat(service.uebernehmeScannerBeleg(beleg(LieferantDokumentTyp.RECHNUNG, null), null)).isEmpty();
         assertThat(service.uebernehmeScannerBeleg(beleg(LieferantDokumentTyp.SONSTIG, lieferant), null)).isEmpty();

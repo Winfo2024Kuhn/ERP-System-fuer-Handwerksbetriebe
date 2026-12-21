@@ -8,12 +8,8 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 
-import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
-import org.example.kalkulationsprogramm.domain.Abteilung;
 import org.example.kalkulationsprogramm.domain.DokumentGruppe;
-import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
@@ -24,13 +20,15 @@ import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
-import org.example.kalkulationsprogramm.service.offeneposten.EingangsrechnungPruefhinweise;
-import org.example.kalkulationsprogramm.service.erechnung.ERechnungLinks;
+import org.example.kalkulationsprogramm.dto.offeneposten.BezahltAnfrage;
+import org.example.kalkulationsprogramm.dto.offeneposten.EingangsrechnungDto;
+import org.example.kalkulationsprogramm.dto.offeneposten.GezahltAnfrage;
+import org.example.kalkulationsprogramm.service.offeneposten.EingangsrechnungAnzeige;
+import org.example.kalkulationsprogramm.service.offeneposten.EingangsrechnungBezahlung;
+import org.example.kalkulationsprogramm.service.offeneposten.RechnungsGenehmigungRecht;
 import org.example.kalkulationsprogramm.service.DateiSpeicherService;
-import org.example.kalkulationsprogramm.service.FrontendUserProfileService;
 import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
-import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import org.example.kalkulationsprogramm.util.Rechnungsnummern;
 import org.springframework.beans.factory.annotation.Value;
@@ -38,6 +36,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -50,6 +49,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -64,12 +64,16 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @RestController
 @RequestMapping("/api/offene-posten")
+@Validated
 @RequiredArgsConstructor
 public class OffenePostenController {
 
+    private static final String UNGUELTIGE_ID = "Ungültige ID.";
+
     private final LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository;
-    private final AnmeldeCodes anmeldeCodes;
-    private final FrontendUserProfileService frontendUserProfileService;
+    private final RechnungsGenehmigungRecht recht;
+    private final EingangsrechnungAnzeige anzeige;
+    private final EingangsrechnungBezahlung bezahlung;
     private final DokumentAnalyseService dokumentAnalyseService;
     private final ProjektRepository projektRepository;
     private final ProjektDokumentRepository projektDokumentRepository;
@@ -95,9 +99,9 @@ public class OffenePostenController {
             Authentication authentication) {
 
         Set<LieferantDokumentTyp> sichtbareTypen = sichtbareTypen(token, authentication);
-        Mitarbeiter mitarbeiter = resolveMitarbeiter(token, authentication);
-        boolean darfGenehmigen = hatBerechtigung(mitarbeiter, Abteilung::getDarfRechnungenGenehmigen);
-        boolean darfSehen = hatBerechtigung(mitarbeiter, Abteilung::getDarfRechnungenSehen);
+        Mitarbeiter mitarbeiter = recht.mitarbeiter(token, authentication);
+        boolean darfGenehmigen = RechnungsGenehmigungRecht.darfGenehmigen(mitarbeiter);
+        boolean darfSehen = RechnungsGenehmigungRecht.darfSehen(mitarbeiter);
 
         List<LieferantGeschaeftsdokument> rechnungen;
 
@@ -109,11 +113,10 @@ public class OffenePostenController {
             rechnungen = List.of();
         }
 
-        List<EingangsrechnungDto> dtos = rechnungen.stream()
+        List<LieferantGeschaeftsdokument> sichtbar = rechnungen.stream()
                 .filter(gd -> istSichtbar(gd, sichtbareTypen))
-                .map(gd -> toDto(gd, darfGenehmigen))
-                .collect(Collectors.toList());
-        return ResponseEntity.ok(dtos);
+                .toList();
+        return ResponseEntity.ok(anzeige.liste(sichtbar, darfGenehmigen));
     }
 
     /**
@@ -130,9 +133,9 @@ public class OffenePostenController {
             Authentication authentication) {
 
         Set<LieferantDokumentTyp> sichtbareTypen = sichtbareTypen(token, authentication);
-        Mitarbeiter mitarbeiter = resolveMitarbeiter(token, authentication);
-        boolean darfGenehmigen = hatBerechtigung(mitarbeiter, Abteilung::getDarfRechnungenGenehmigen);
-        boolean darfSehen = hatBerechtigung(mitarbeiter, Abteilung::getDarfRechnungenSehen);
+        Mitarbeiter mitarbeiter = recht.mitarbeiter(token, authentication);
+        boolean darfGenehmigen = RechnungsGenehmigungRecht.darfGenehmigen(mitarbeiter);
+        boolean darfSehen = RechnungsGenehmigungRecht.darfSehen(mitarbeiter);
 
         List<LieferantGeschaeftsdokument> rechnungen;
 
@@ -144,73 +147,33 @@ public class OffenePostenController {
             rechnungen = List.of();
         }
 
-        List<EingangsrechnungDto> dtos = rechnungen.stream()
+        List<LieferantGeschaeftsdokument> sichtbar = rechnungen.stream()
                 .filter(gd -> istSichtbar(gd, sichtbareTypen))
-                .map(gd -> toDto(gd, darfGenehmigen))
-                .collect(Collectors.toList());
-        return ResponseEntity.ok(dtos);
+                .toList();
+        return ResponseEntity.ok(anzeige.liste(sichtbar, darfGenehmigen));
     }
 
     /**
-     * Setzt den bezahlt-Status einer Eingangsrechnung.
-     * Bei Zahlung innerhalb der Skonto-Frist wird der Skonto-Abzug berechnet.
+     * Haken „Bezahlt“ setzen (optional mit dem tatsächlich gezahlten Bruttobetrag, sonst der
+     * Vorschlag) oder herausnehmen – Regeln in {@link EingangsrechnungBezahlung}.
      */
     @PutMapping("/eingang/{id}/bezahlt")
-    @Transactional
-    public ResponseEntity<EingangsrechnungDto> setBezahltStatus(
-            @PathVariable Long id,
-            @RequestBody Map<String, Boolean> body,
+    public EingangsrechnungDto setBezahltStatus(
+            @PathVariable @Positive(message = UNGUELTIGE_ID) Long id,
+            @RequestBody(required = false) BezahltAnfrage body,
             @RequestHeader(value = "X-Auth-Token", required = false) String token,
             Authentication authentication) {
+        return bezahlung.setzeBezahlt(id, body, token, authentication);
+    }
 
-        Set<LieferantDokumentTyp> sichtbareTypen = sichtbareTypen(token, authentication);
-        LieferantGeschaeftsdokument gd = geschaeftsdokumentRepository.findById(id).orElse(null);
-        if (gd == null || !istSichtbar(gd, sichtbareTypen)) {
-            return ResponseEntity.notFound().build();
-        }
-
-        boolean bezahlt = Boolean.TRUE.equals(body.getOrDefault("bezahlt", false));
-        gd.setzeBezahltVonHand(bezahlt);
-
-        if (bezahlt) {
-            gd.setBezahltAm(LocalDate.now());
-
-            // Skonto-Berechnung wenn innerhalb Skonto-Frist
-            if (gd.getSkontoTage() != null && gd.getSkontoProzent() != null
-                    && gd.getDokumentDatum() != null && gd.getBetragBrutto() != null) {
-
-                LocalDate skontoFrist = gd.getDokumentDatum().plusDays(gd.getSkontoTage());
-                boolean innerhalbSkonto = !LocalDate.now().isAfter(skontoFrist);
-
-                if (innerhalbSkonto) {
-                    // Skonto anwenden
-                    java.math.BigDecimal brutto = gd.getBetragBrutto();
-                    java.math.BigDecimal skontoBetrag = brutto
-                            .multiply(gd.getSkontoProzent())
-                            .divide(java.math.BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
-                    java.math.BigDecimal gezahlt = brutto.subtract(skontoBetrag);
-
-                    gd.setTatsaechlichGezahlt(gezahlt);
-                    gd.setMitSkonto(true);
-                } else {
-                    // Kein Skonto - voller Betrag
-                    gd.setTatsaechlichGezahlt(gd.getBetragBrutto());
-                    gd.setMitSkonto(false);
-                }
-            } else {
-                // Keine Skonto-Konditionen - voller Betrag
-                gd.setTatsaechlichGezahlt(gd.getBetragBrutto());
-                gd.setMitSkonto(false);
-            }
-        } else {
-            gd.setBezahltAm(null);
-            gd.setTatsaechlichGezahlt(null);
-            gd.setMitSkonto(false);
-        }
-
-        geschaeftsdokumentRepository.save(gd);
-        boolean darfGenehmigen = hatBerechtigung(resolveMitarbeiter(token, authentication), Abteilung::getDarfRechnungenGenehmigen);
-        return ResponseEntity.ok(toDto(gd, darfGenehmigen));
+    /** Gezahlten Betrag einer schon bezahlten Rechnung ändern. */
+    @PatchMapping("/eingang/{id}/gezahlt")
+    public EingangsrechnungDto aendereGezahlt(
+            @PathVariable @Positive(message = UNGUELTIGE_ID) Long id,
+            @RequestBody(required = false) GezahltAnfrage body,
+            @RequestHeader(value = "X-Auth-Token", required = false) String token,
+            Authentication authentication) {
+        return bezahlung.aendereGezahlt(id, body == null ? null : body.gezahltBrutto(), token, authentication);
     }
 
     /**
@@ -225,12 +188,7 @@ public class OffenePostenController {
             @RequestHeader(value = "X-Auth-Token", required = false) String token,
             Authentication authentication) {
 
-        Mitarbeiter mitarbeiter = resolveMitarbeiter(token, authentication);
-        boolean darfGenehmigen = hatBerechtigung(mitarbeiter, Abteilung::getDarfRechnungenGenehmigen);
-
-        if (!darfGenehmigen) {
-            return ResponseEntity.status(403).build(); // Forbidden
-        }
+        recht.pruefeGenehmigen(token, authentication);
 
         Set<LieferantDokumentTyp> sichtbareTypen = sichtbareTypen(token, authentication);
         LieferantGeschaeftsdokument gd = geschaeftsdokumentRepository.findById(id).orElse(null);
@@ -242,7 +200,7 @@ public class OffenePostenController {
         gd.setGenehmigt(genehmigt);
 
         LieferantGeschaeftsdokument saved = geschaeftsdokumentRepository.save(gd);
-        return ResponseEntity.ok(toDto(saved, darfGenehmigen));
+        return ResponseEntity.ok(anzeige.eine(saved, true));
     }
 
     // ==================== Ausgangsrechnungen manuell ====================
@@ -408,163 +366,5 @@ public class OffenePostenController {
     /** Dokumenttyp muss laut Abteilungsrechten des Aufrufers sichtbar sein. */
     private boolean istSichtbar(LieferantGeschaeftsdokument gd, Set<LieferantDokumentTyp> sichtbareTypen) {
         return gd.getDokument() != null && sichtbareTypen.contains(gd.getDokument().getTyp());
-    }
-
-    /**
-     * Löst den Mitarbeiter auf: zuerst über X-Auth-Token (Legacy),
-     * dann über die Session-Authentifizierung (FrontendUserProfile → Mitarbeiter).
-     */
-    private Mitarbeiter resolveMitarbeiter(String token, Authentication authentication) {
-        // 1. Versuch: Legacy-Token
-        if (StringUtils.hasText(token)) {
-            // Nur aktive Mitarbeiter: deaktivierte verlieren mit altem Token sofort den Zugriff.
-            Mitarbeiter m = anmeldeCodes.findeAktiven(token).orElse(null);
-            if (m != null) return m;
-        }
-
-        // 2. Fallback: Session-basierte Authentifizierung
-        if (authentication != null && authentication.getPrincipal() instanceof FrontendUserPrincipal principal) {
-            return frontendUserProfileService.findById(principal.getId())
-                    .map(FrontendUserProfile::getMitarbeiter)
-                    .orElse(null);
-        }
-
-        return null;
-    }
-
-    /**
-     * Prüft ob der Mitarbeiter mindestens eine Abteilung hat, bei der das
-     * angegebene Flag true ist.
-     */
-    private boolean hatBerechtigung(Mitarbeiter mitarbeiter,
-            java.util.function.Function<Abteilung, Boolean> flagGetter) {
-        if (mitarbeiter == null || mitarbeiter.getAbteilungen() == null) {
-            return false;
-        }
-        return mitarbeiter.getAbteilungen().stream()
-                .anyMatch(abt -> Boolean.TRUE.equals(flagGetter.apply(abt)));
-    }
-
-    private EingangsrechnungDto toDto(LieferantGeschaeftsdokument gd, boolean darfGenehmigen) {
-        EingangsrechnungDto dto = new EingangsrechnungDto();
-        dto.id = gd.getId();
-        dto.dokumentNummer = gd.getDokumentNummer();
-        dto.dokumentDatum = gd.getDokumentDatum();
-        dto.zahlungsziel = gd.getZahlungsziel();
-        dto.betragNetto = gd.getBetragNetto() != null ? gd.getBetragNetto().doubleValue() : null;
-        dto.betragBrutto = gd.getBetragBrutto() != null ? gd.getBetragBrutto().doubleValue() : null;
-        dto.bezahlt = Boolean.TRUE.equals(gd.getBezahlt());
-        dto.bezahltAm = gd.getBezahltAm();
-        dto.bereitsGezahlt = Boolean.TRUE.equals(gd.getBereitsGezahlt());
-        dto.zahlungsart = gd.getZahlungsart();
-        dto.genehmigt = Boolean.TRUE.equals(gd.getGenehmigt());
-        dto.darfGenehmigen = darfGenehmigen;
-
-        // Skonto-Felder
-        dto.skontoTage = gd.getSkontoTage();
-        dto.skontoProzent = gd.getSkontoProzent() != null ? gd.getSkontoProzent().doubleValue() : null;
-        dto.nettoTage = gd.getNettoTage();
-        dto.tatsaechlichGezahlt = gd.getTatsaechlichGezahlt() != null ? gd.getTatsaechlichGezahlt().doubleValue()
-                : null;
-        dto.mitSkonto = Boolean.TRUE.equals(gd.getMitSkonto());
-
-        // Skonto-Frist und verbleibende Tage berechnen
-        if (gd.getSkontoTage() != null && gd.getDokumentDatum() != null && !dto.bezahlt) {
-            dto.skontoFrist = gd.getDokumentDatum().plusDays(gd.getSkontoTage());
-            long verbleibend = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), dto.skontoFrist);
-            dto.skontoVerbleibendeTage = (int) verbleibend;
-            dto.skontoAbgelaufen = verbleibend < 0;
-        }
-
-        if (gd.getDokument() != null) {
-            dto.dokumentId = gd.getDokument().getId();
-            dto.dateiname = gd.getDokument().getEffektiverDateiname();
-            dto.originalXmlUrl = ERechnungLinks.originalXmlUrl(gd.getDokument());
-            dto.lesefassung = gd.getDokument().isLesefassung();
-
-            if (gd.getDokument().getLieferant() != null) {
-                dto.lieferantId = gd.getDokument().getLieferant().getId();
-                dto.lieferantName = gd.getDokument().getLieferant().getLieferantenname();
-            }
-
-            // PDF-URL zusammenbauen
-            if (gd.getDokument().getAttachment() != null) {
-                // Dokument aus Email-Attachment - verwende Unified Email API
-                var att = gd.getDokument().getAttachment();
-                if (att.getEmail() != null) {
-                    dto.pdfUrl = "/api/emails/" + att.getEmail().getId() +
-                            "/attachments/" + att.getId();
-                }
-            } else if (gd.getDokument().getGespeicherterDateiname() != null) {
-                // Manuell hochgeladenes Dokument
-                dto.pdfUrl = "/api/lieferanten/" + dto.lieferantId +
-                        "/dokumente/" + gd.getDokument().getId() + "/download";
-            }
-        }
-
-        // Überfällig berechnen
-        if (dto.zahlungsziel != null && !dto.bezahlt) {
-            dto.ueberfaellig = LocalDate.now().isAfter(dto.zahlungsziel);
-        }
-
-        // Referenznummer für Gutschriften
-        dto.referenzNummer = gd.getReferenzNummer();
-        if (gd.getDokument() != null && gd.getDokument().getTyp() != null) {
-            dto.typ = gd.getDokument().getTyp().name();
-        }
-        dto.fehlendeAngaben = EingangsrechnungPruefhinweise.fuer(gd);
-
-        return dto;
-    }
-
-    /**
-     * DTO für Eingangsrechnung mit Skonto-Informationen.
-     */
-    public static class EingangsrechnungDto {
-        public Long id;
-        public Long dokumentId;
-        public Long lieferantId;
-        public String lieferantName;
-        public String dokumentNummer;
-        public LocalDate dokumentDatum;
-        public LocalDate zahlungsziel;
-        public Double betragNetto;
-        public Double betragBrutto;
-        public boolean bezahlt;
-        public LocalDate bezahltAm;
-        public boolean bereitsGezahlt;
-        public String zahlungsart;
-        public String dateiname;
-        public String pdfUrl;
-        /**
-         * Download der Original-XML einer E-Rechnung (wie {@code LieferantDokumentDto.Response}) –
-         * {@code null}, wenn zum Beleg keine XML gespeichert ist.
-         */
-        public String originalXmlUrl;
-        /** {@code true}: Das angezeigte PDF hat das Programm aus der XML erzeugt (Lesefassung). */
-        public boolean lesefassung;
-        public boolean ueberfaellig;
-        public boolean genehmigt;
-        public boolean darfGenehmigen; // true wenn Abteilung das Flag darfRechnungenGenehmigen hat
-
-        // Neu für Gutschriften-Hierarchie
-        public String referenzNummer;
-        public String typ; // RECHNUNG oder GUTSCHRIFT
-
-        // Skonto-Felder
-        public Integer skontoTage;
-        public Double skontoProzent;
-        public Integer nettoTage;
-        public LocalDate skontoFrist;
-        public Integer skontoVerbleibendeTage; // Positive = noch Zeit, Negative = abgelaufen
-        public boolean skontoAbgelaufen;
-        public Double tatsaechlichGezahlt;
-        public boolean mitSkonto;
-
-        /**
-         * „Bitte prüfen“: fehlende oder unstimmige Angaben, nie {@code null}, leer = alles da
-         * (feste Texte aus {@link EingangsrechnungPruefhinweise}).
-         */
-        public List<String> fehlendeAngaben = List.of();
     }
 }

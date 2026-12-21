@@ -38,7 +38,7 @@ Ein Klick auf einen Lieferanten unter **Vorlagen & Stammdaten → Lieferanten** 
 - „Artikel“: Artikel, für die dieser Lieferant einen Preis hat,
 - „Lieferzeit Ø“: aus den Auftragsbestätigungen berechnet.
 
-Reiter: „E-Mail-Verlauf“ (alle E-Mails des Lieferanten nach Verläufen, zuerst 25, „Mehr laden“ holt die nächsten; Suche und Filter durchsuchen alle; nur lesen), „Ansprechpartner“ (siehe unten), „Anrufe“ (nur mit dem Recht „Anrufe & Anrufbeantworter“; Anrufe und Nachrichten wie bei Kunden, zuerst 50, „Mehr laden“ holt die nächsten; ein Link wie `/lieferanten?lieferantId=3&anruf=90` öffnet den Reiter mit diesem Anruf hervorgehoben, wie bei Kunden beschrieben), „Dokumente“, „Artikelnummern“ (nur wenn es neue Artikelnummern zuzuordnen gibt, siehe unten), „Notizen“ und „Reklamationen“. Rechts stehen die „Kontaktdaten“ mit „Standard-Kostenstelle“, „Bezahlung“ und einer Karte des Standorts.
+Reiter: „E-Mail-Verlauf“ (alle E-Mails des Lieferanten nach Verläufen, zuerst 25, „Mehr laden“ holt die nächsten; Suche und Filter durchsuchen alle; nur lesen), „Ansprechpartner“ (siehe unten), „Bankdaten“ (Bankverbindungen, siehe unten), „Anrufe“ (nur mit dem Recht „Anrufe & Anrufbeantworter“; Anrufe und Nachrichten wie bei Kunden, zuerst 50, „Mehr laden“ holt die nächsten; ein Link wie `/lieferanten?lieferantId=3&anruf=90` öffnet den Reiter mit diesem Anruf hervorgehoben, wie bei Kunden beschrieben), „Dokumente“, „Artikelnummern“ (nur wenn es neue Artikelnummern zuzuordnen gibt, siehe unten), „Notizen“ und „Reklamationen“. Rechts stehen die „Kontaktdaten“ mit „Standard-Kostenstelle“, „Bezahlung“ und einer Karte des Standorts.
 
 ## Ansprechpartner eines Lieferanten
 
@@ -54,6 +54,15 @@ Was im Hintergrund passiert: Telefon- und Handynummern der Ansprechpartner kennt
 Früher gab es beim Lieferanten nur ein Feld „Vertreter“. Was dort stand, steht jetzt als Ansprechpartner mit der Aufgabe „Vertreter“ im Reiter.
 
 In der Handy-App stehen die Ansprechpartner beim Lieferanten unter „Ansprechpartner“ mit Knöpfen zum Anrufen und Mailen. Angezeigt werden Name, Aufgabe, Telefon und E-Mail; sie werden für die Nutzung ohne Netz auf dem Gerät gespeichert, Notizen nicht. Ändern lassen sich die Ansprechpartner nur am PC.
+
+## Bankverbindungen eines Lieferanten
+
+Im Reiter „Bankdaten“ stehen die Konten, auf die du an den Lieferanten überweist. Die Zahl am Reiter zählt die aktiven.
+
+- **Von selbst:** Beim Einlesen jeder Rechnung (E-Rechnung oder KI) vergleicht das Programm die IBAN auf der Rechnung mit den gespeicherten. Eine neue IBAN wird als „Nicht bestätigt“ eingetragen (gelber Rahmen), und die Rechnung bekommt in den offenen Posten den Hinweis „Bitte prüfen“. Die Karte zeigt, woher die IBAN kommt und wann sie zuletzt auf einer Rechnung stand.
+- **Bestätigen:** Ruf beim Lieferanten unter der bekannten Nummer an (nicht unter der auf der Rechnung) und lass dir die IBAN bestätigen. Dann „Bestätigen“ klicken und die Rückfrage mit „Ja, telefonisch geprüft“ beantworten. Die Karte zeigt danach, wann und von wem bestätigt wurde. Nur bestätigte Bankverbindungen kommen in eine Sammelüberweisung. So landet eine gefälschte Rechnung mit fremder IBAN nicht unbemerkt in der Überweisung. Bestätigen dürfen alle, die „Rechnungen genehmigen“ dürfen.
+- **Von Hand anlegen:** „Bankverbindung hinzufügen“: IBAN (Pflicht), BIC, Bank, Kontoinhaber (leer = Name des Lieferanten) und „Standard für Überweisungen“ (gilt, wenn auf einer Rechnung keine IBAN steht; festlegen dürfen das nur alle, die „Rechnungen genehmigen“ dürfen). Die IBAN wird beim Tippen in Vierergruppen geschrieben und geprüft: Länge je Land und Prüfziffer. Ein Tippfehler wird am Feld erklärt, „Speichern“ bleibt bis dahin gesperrt. Was du von Hand einträgst, gilt als bestätigt, wenn du bestätigen darfst; sonst muss es jemand mit diesem Recht bestätigen.
+- **Bearbeiten und Deaktivieren:** Der Stift ändert die Angaben. Änderst du die IBAN, gilt dasselbe wie beim Anlegen. Ohne dieses Recht hebt auch eine Änderung von BIC oder Kontoinhaber die Bestätigung auf; der Dialog sagt das vorher. „Deaktivieren“ nimmt ein altes Konto aus den Überweisungen; die Karte wird blass und rutscht nach unten, „Aktivieren“ holt sie zurück. Ohne das Recht „Rechnungen genehmigen“ ist sie danach wieder nicht bestätigt; das Programm fragt vorher nach. Gelöscht wird nichts.
 
 ## Neue Artikelnummern zuordnen (Preise aus Belegen)
 

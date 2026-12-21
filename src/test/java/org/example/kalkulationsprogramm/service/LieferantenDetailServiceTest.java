@@ -41,6 +41,7 @@ class LieferantenDetailServiceTest {
     @Mock private LieferantNotizRepository notizRepository;
     @Mock private LieferantenArtikelPreiseRepository artikelpreisRepository;
     @Mock private LieferantAnsprechpartnerUebersicht ansprechpartnerUebersicht;
+    @Mock private org.example.kalkulationsprogramm.repository.LieferantBankverbindungRepository bankverbindungRepository;
 
     private LieferantenDetailService service;
 
@@ -48,7 +49,7 @@ class LieferantenDetailServiceTest {
     void setUp() {
         service = new LieferantenDetailService(lieferantenRepository, emailRepository, emailReiterRepository,
                 artikelpreisMapper, lieferantDokumentService, geschaeftsdokumentRepository, notizRepository,
-                artikelpreisRepository, ansprechpartnerUebersicht);
+                artikelpreisRepository, ansprechpartnerUebersicht, bankverbindungRepository);
     }
 
     private Lieferanten erstelleLieferant(Long id) {
@@ -76,6 +77,7 @@ class LieferantenDetailServiceTest {
             when(lieferantDokumentService.zaehleDokumente(1L)).thenReturn(3L);
             when(notizRepository.countByLieferantId(1L)).thenReturn(2L);
             when(ansprechpartnerUebersicht.anzahl(1L)).thenReturn(4L);
+            when(bankverbindungRepository.countByLieferantIdAndAktivTrue(1L)).thenReturn(2L);
 
             LieferantDetailDto result = service.loadStammdaten(1L);
 
@@ -84,6 +86,7 @@ class LieferantenDetailServiceTest {
             assertThat(result.getDokumenteAnzahl()).isEqualTo(3L);
             assertThat(result.getNotizenAnzahl()).isEqualTo(2L);
             assertThat(result.getAnsprechpartnerAnzahl()).isEqualTo(4L);
+            assertThat(result.getBankverbindungAnzahl()).isEqualTo(2L);
             assertThat(result.getArtikelpreise()).isNull();
             assertThat(result.getDokumente()).isNull();
             assertThat(result.getNotizen()).isNull();

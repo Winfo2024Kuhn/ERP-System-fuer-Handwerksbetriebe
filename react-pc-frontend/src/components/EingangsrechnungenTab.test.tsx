@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from './ui/toast';
 import { ConfirmProvider } from './ui/confirm-dialog';
 import EingangsrechnungenTab from './EingangsrechnungenTab';
+import { KEINE_VERBINDUNG } from '../lib/apiFehler';
 
 // Der echte Bearbeiten-Dialog lädt PDF und Sperre; hier zählt nur, dass Speichern die Liste neu lädt.
 vi.mock('./LieferantDokumentModal', () => ({
@@ -112,7 +113,7 @@ describe('EingangsrechnungenTab – Fehler beim Speichern und Laden', () => {
     const listenAbrufe = (fetchMock: ReturnType<typeof stubFetch>) =>
         fetchMock.mock.calls.filter(([url]) => String(url) === '/api/offene-posten/eingang').length;
 
-    it('zeigt beim Bezahlt-Haken die Meldung vom Server und lädt die Liste neu', async () => {
+    it('zeigt beim Bezahlt-Haken die Meldung vom Server und lässt den Dialog mit dem Betrag offen', async () => {
         const user = userEvent.setup();
         const fetchMock = stubFetch(async () => new Response(
             JSON.stringify({ status: 409, message: 'Jemand anders hat diese Daten gerade gespeichert.' }),
@@ -121,15 +122,18 @@ describe('EingangsrechnungenTab – Fehler beim Speichern und Laden', () => {
         renderTab();
 
         await user.click(await screen.findByRole('checkbox', { name: 'Offen' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Wie viel hast du bezahlt?' });
+        expect(within(dialog).getByLabelText('Gezahlter Betrag (brutto)')).toHaveValue('119,00');
+        // Erst der Dialog speichert, der Haken allein schickt nichts.
+        expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+        await user.click(within(dialog).getByRole('button', { name: 'Als bezahlt markieren' }));
 
         expect(await screen.findByText('Jemand anders hat diese Daten gerade gespeichert.')).toBeInTheDocument();
         const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT');
         expect(String(put?.[0])).toBe('/api/offene-posten/eingang/1/bezahlt');
-        expect(put?.[1]?.body).toBe(JSON.stringify({ bezahlt: true }));
-        await waitFor(() => expect(listenAbrufe(fetchMock)).toBe(2));
-        const haken = await screen.findByRole('checkbox', { name: 'Offen' });
-        expect(haken).not.toBeChecked();
-        expect(haken).toBeEnabled();
+        expect(JSON.parse(String(put?.[1]?.body))).toEqual({ bezahlt: true, gezahltBrutto: 119 });
+        expect(screen.getByRole('dialog', { name: 'Wie viel hast du bezahlt?' })).toBeInTheDocument();
+        expect(within(dialog).getByLabelText('Gezahlter Betrag (brutto)')).toHaveValue('119,00');
     });
 
     it('nimmt beim Genehmigen einen deutschen Ersatztext statt Springs Statustext', async () => {
@@ -154,12 +158,12 @@ describe('EingangsrechnungenTab – Fehler beim Speichern und Laden', () => {
         renderTab();
 
         await user.click(await screen.findByRole('checkbox', { name: 'Offen' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Wie viel hast du bezahlt?' });
+        await user.click(within(dialog).getByRole('button', { name: 'Als bezahlt markieren' }));
 
-        expect(await screen.findByText(
-            'Die Rechnung konnte nicht als bezahlt markiert werden. Bitte die Verbindung prüfen und es noch einmal versuchen.'
-        )).toBeInTheDocument();
+        expect(await screen.findByText(KEINE_VERBINDUNG)).toBeInTheDocument();
         expect(listenAbrufe(fetchMock)).toBe(1);
-        expect(screen.getByRole('checkbox', { name: 'Offen' })).toBeEnabled();
+        expect(within(dialog).getByRole('button', { name: 'Als bezahlt markieren' })).toBeEnabled();
     });
 
     it('zeigt einen Ladefehler als Fehler und nicht als „alles bezahlt“', async () => {
@@ -374,5 +378,31 @@ describe('EingangsrechnungenTab – Bitte prüfen', () => {
 
         expect(await screen.findByRole('button', { name: 'Rechnung RE-1001 bearbeiten' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Rechnung RE-1002 öffnen' })).toBeInTheDocument();
+    });
+});
+
+describe('EingangsrechnungenTab – Gutschriften', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('hakt eine Gutschrift direkt ab, ohne nach einem Betrag zu fragen', async () => {
+        const user = userEvent.setup();
+        const gutschrift = {
+            ...rechnung, id: 5, typ: 'GUTSCHRIFT', dokumentNummer: 'GS-1001', betragNetto: -50, betragBrutto: -59.5,
+            vorschlagGezahltBrutto: null, betragMitSkonto: null,
+        };
+        const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
+            init?.method === 'PUT' ? new Response(JSON.stringify({ ...gutschrift, bezahlt: true })) : new Response(JSON.stringify([gutschrift])));
+        vi.stubGlobal('fetch', fetchMock);
+        renderTab();
+
+        await user.click(await screen.findByRole('checkbox', { name: 'Offen' }));
+
+        await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(true));
+        const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT');
+        expect(String(put?.[0])).toBe('/api/offene-posten/eingang/5/bezahlt');
+        expect(JSON.parse(String(put?.[1]?.body))).toEqual({ bezahlt: true });
+        expect(screen.queryByRole('dialog', { name: 'Wie viel hast du bezahlt?' })).not.toBeInTheDocument();
     });
 });

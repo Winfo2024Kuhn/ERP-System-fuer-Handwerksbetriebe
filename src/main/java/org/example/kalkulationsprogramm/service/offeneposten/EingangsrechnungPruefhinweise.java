@@ -13,6 +13,9 @@ import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
  *
  * <p>Texte und Reihenfolge sind Teil der API ({@code EingangsrechnungDto.fehlendeAngaben}).
  * Bezahlte Rechnungen haben nie Hinweise, bei Gutschriften entfallen die Zahlungsziel-Punkte.
+ * Zeigt die Rechnung auf eine neue, unbestätigte Bankverbindung (Issue #546), kommt
+ * „Neue Bankverbindung – bitte beim Lieferanten telefonisch prüfen“ als letzter Punkt dazu, nennt sie
+ * eine deaktivierte, „Rechnung nennt eine deaktivierte Bankverbindung – bitte beim Lieferanten prüfen“.
  *
  * <p>„Zahlungsziel liegt nicht nach dem Rechnungsdatum“ kommt nur, wenn das Zahlungsziel
  * <em>vor</em> dem Rechnungsdatum liegt. Am Rechnungsdatum selbst ist es in Ordnung („sofort
@@ -26,12 +29,35 @@ public final class EingangsrechnungPruefhinweise {
     static final String ZAHLUNGSZIEL_FEHLT = "Zahlungsziel fehlt";
     static final String ZAHLUNGSZIEL_NICHT_NACH_DATUM = "Zahlungsziel liegt nicht nach dem Rechnungsdatum";
     static final String WERTE_UNSICHER = "Automatisch gelesene Werte unsicher";
+    static final String NEUE_BANKVERBINDUNG = "Neue Bankverbindung – bitte beim Lieferanten telefonisch prüfen";
+    static final String DEAKTIVIERTE_BANKVERBINDUNG =
+            "Rechnung nennt eine deaktivierte Bankverbindung – bitte beim Lieferanten prüfen";
+
+    /** Was die Bankverbindung auf der Rechnung für die Hinweise bedeutet. */
+    public enum Bankverbindung {
+        /** keine oder eine bestätigte, aktive */
+        OK,
+        /** aktiv, aber noch nicht bestätigt */
+        NEU,
+        /** deaktiviert */
+        DEAKTIVIERT
+    }
 
     private EingangsrechnungPruefhinweise() {
     }
 
-    /** Die Hinweise zu einer Rechnung; nie {@code null}, leer = alles da. */
+    /** Die Hinweise zu einer Rechnung ohne Blick auf die Bankverbindung; nie {@code null}. */
     public static List<String> fuer(LieferantGeschaeftsdokument gd) {
+        return fuer(gd, Bankverbindung.OK);
+    }
+
+    /**
+     * Die Hinweise zu einer Rechnung; nie {@code null}, leer = alles da.
+     *
+     * @param bankverbindung was die Bankverbindung auf der Rechnung bedeutet (der Aufrufer weiß das aus
+     *        den gesammelt geladenen Verbindungen)
+     */
+    public static List<String> fuer(LieferantGeschaeftsdokument gd, Bankverbindung bankverbindung) {
         List<String> hinweise = new ArrayList<>();
         if (Boolean.TRUE.equals(gd.getBezahlt()) || Boolean.TRUE.equals(gd.getBereitsGezahlt())) {
             return hinweise;
@@ -54,6 +80,11 @@ public final class EingangsrechnungPruefhinweise {
         }
         if (Boolean.TRUE.equals(gd.getManuellePruefungErforderlich())) {
             hinweise.add(WERTE_UNSICHER);
+        }
+        if (bankverbindung == Bankverbindung.NEU) {
+            hinweise.add(NEUE_BANKVERBINDUNG);
+        } else if (bankverbindung == Bankverbindung.DEAKTIVIERT) {
+            hinweise.add(DEAKTIVIERTE_BANKVERBINDUNG);
         }
         return hinweise;
     }

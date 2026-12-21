@@ -14,6 +14,7 @@ import org.example.kalkulationsprogramm.controller.KassenbuchungController;
 import org.example.kalkulationsprogramm.controller.KostenstelleController;
 import org.example.kalkulationsprogramm.controller.KostenstellenAuswertungController;
 import org.example.kalkulationsprogramm.controller.OffenePostenController;
+import org.example.kalkulationsprogramm.controller.SammelueberweisungController;
 import org.example.kalkulationsprogramm.controller.RechnungsuebersichtController;
 import org.example.kalkulationsprogramm.controller.SachkontoController;
 import org.example.kalkulationsprogramm.controller.SteuerberaterExportController;
@@ -37,7 +38,7 @@ import org.springframework.util.AntPathMatcher;
 class FinanzenSperreAbdeckungTest {
 
     private static final List<Class<?>> FINANZEN_CONTROLLER = List.of(
-            OffenePostenController.class, RechnungsuebersichtController.class,
+            OffenePostenController.class, SammelueberweisungController.class, RechnungsuebersichtController.class,
             BelegController.class, BelegListeController.class, SachkontoController.class, ZahlungsartController.class,
             KasseShortcutController.class, KassenbuchController.class, KassenbuchungController.class,
             SteuerberaterExportController.class,

@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.domain;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -9,6 +10,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
@@ -106,7 +108,23 @@ public class LieferantGeschaeftsdokument {
     @Column(precision = 12, scale = 2)
     private BigDecimal tatsaechlichGezahlt;
 
-    private Boolean mitSkonto = false; // true wenn Skonto genutzt wurde
+    private Boolean mitSkonto = false; // true wenn weniger als brutto gezahlt wurde (Skonto, Kürzung)
+
+    /**
+     * Das Programm hat die Rechnung selbst als bezahlt gesetzt und dabei einen Betrag mit Skonto
+     * nur vorgeschlagen (V472): Die Offenen Posten zeigen „Betrag bestätigen“. Jedes Speichern des
+     * Betrags von Hand und das Herausnehmen des Hakens setzen es zurück.
+     */
+    @Column(nullable = false)
+    private Boolean gezahltBestaetigen = false;
+
+    /**
+     * Bankverbindung, die auf der Rechnung stand (Abgleich beim Einlesen, V472). {@code null} = die
+     * Rechnung nannte keine (gültige) IBAN; überwiesen wird dann auf die bestätigte Standard-Verbindung.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "bankverbindung_id")
+    private LieferantBankverbindung bankverbindung;
 
     // Lagerbestellung-Flag (Bestellung ohne Projekt-Zuordnung)
     @Column(nullable = false)
@@ -148,6 +166,13 @@ public class LieferantGeschaeftsdokument {
      */
     @Transient
     private LieferantDokumentTyp preisTyp;
+
+    /**
+     * Beim Einlesen erkanntes Empfängerkonto (ZUGFeRD, XRechnung, KI) – nur für den
+     * Bankverbindungs-Abgleich in derselben Analyse, nicht gespeichert.
+     */
+    @Transient
+    private GelesenesBankkonto gelesenesBankkonto;
 
     /**
      * {@code true}, sobald JPA den Datensatz aus der Datenbank geladen hat. Neu
@@ -197,6 +222,12 @@ public class LieferantGeschaeftsdokument {
      * Eine Neu-Analyse oder ein zweiter Vorauskasse-Lauf auf einem gespeicherten
      * Datensatz ändert den Zahlstatus nicht – sonst käme ein von Hand
      * herausgenommener Haken zurück.
+     * <p>Gezahlter Betrag (Issue #545), nur wenn noch keiner eingetragen ist: ohne Skonto der
+     * Bruttobetrag; mit Skonto der Vorschlag zum Stichtag {@code heute} (Rechnungseingang) und
+     * {@link #gezahltBestaetigen} – bei Skonto fragt die Oberfläche immer nach. Beträge und
+     * Skonto müssen deshalb <em>vor</em> diesem Aufruf gesetzt sein. Gutschriften bekommen keinen
+     * Betrag ({@link #istGutschrift()}); steht der Typ erst danach fest, räumt
+     * {@link #verwirfGezahltenBetrag()} auf.
      */
     public void markiereAutomatischBezahlt(LocalDate heute) {
         if (!istNeuAngelegt()) {
@@ -207,6 +238,106 @@ public class LieferantGeschaeftsdokument {
         if (this.bezahltAm == null) {
             this.bezahltAm = this.dokumentDatum != null ? this.dokumentDatum : heute;
         }
+        if (this.tatsaechlichGezahlt == null && this.betragBrutto != null && !istGutschrift()) {
+            this.tatsaechlichGezahlt = vorschlagGezahlt(heute);
+            this.mitSkonto = tatsaechlichGezahlt.compareTo(betragBrutto) < 0;
+            this.gezahltBestaetigen = hatSkonto();
+        }
+    }
+
+    /**
+     * Gutschrift: Belegtyp GUTSCHRIFT oder negativer Bruttobetrag. Bei Gutschriften wird kein
+     * gezahlter Betrag erfasst (Issue #545) – sie mindern über ihren eigenen Betrag.
+     */
+    public boolean istGutschrift() {
+        boolean typGutschrift = dokument != null && dokument.getTyp() == LieferantDokumentTyp.GUTSCHRIFT;
+        return typGutschrift || (betragBrutto != null && betragBrutto.signum() < 0);
+    }
+
+    /** Gezahlten Betrag, Skonto-Marke und „Betrag bestätigen“ leeren; der Haken „bezahlt“ bleibt. */
+    public void verwirfGezahltenBetrag() {
+        this.tatsaechlichGezahlt = null;
+        this.mitSkonto = false;
+        this.gezahltBestaetigen = false;
+    }
+
+    /**
+     * Zeigt die Rechnung auf eine Bankverbindung, die nicht zum Lieferanten ihres Dokuments gehört
+     * (Lieferant gewechselt oder keiner), wird der Verweis entfernt – sonst sperrte die Sammelüberweisung
+     * mit falschem Grund oder nähme das Konto des alten Lieferanten. Vergleicht nur IDs, lädt keinen Proxy.
+     */
+    public void entferneFremdeBankverbindung() {
+        if (bankverbindung == null) {
+            return;
+        }
+        Long lieferantId = dokument == null || dokument.getLieferant() == null ? null
+                : dokument.getLieferant().getId();
+        Long kontoLieferantId = bankverbindung.getLieferant() == null ? null : bankverbindung.getLieferant().getId();
+        if (lieferantId == null || !lieferantId.equals(kontoLieferantId)) {
+            bankverbindung = null;
+        }
+    }
+
+    /** Die Rechnung nennt Skonto (Prozentsatz über 0). */
+    public boolean hatSkonto() {
+        return skontoProzent != null && skontoProzent.signum() > 0;
+    }
+
+    /** Letzter Tag mit Skonto (Rechnungsdatum + Skonto-Tage) oder {@code null}. */
+    public LocalDate skontoFrist() {
+        return dokumentDatum != null && skontoTage != null ? dokumentDatum.plusDays(skontoTage) : null;
+    }
+
+    /**
+     * Bruttobetrag minus Skonto (auf Cent gerundet), unabhängig von der Frist; ohne Skonto und bei
+     * Gutschriften {@code null}.
+     */
+    public BigDecimal betragMitSkonto() {
+        if (betragBrutto == null || !hatSkonto() || istGutschrift()) {
+            return null;
+        }
+        BigDecimal abzug = betragBrutto.multiply(skontoProzent).divide(BigDecimal.valueOf(100), 2,
+                RoundingMode.HALF_UP);
+        return betragBrutto.subtract(abzug).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Vorschlag für den gezahlten Betrag zum {@code stichtag}: mit Skonto, wenn die Frist bis
+     * dahin noch läuft, sonst brutto; ohne Bruttobetrag und bei Gutschriften {@code null}.
+     */
+    public BigDecimal vorschlagGezahlt(LocalDate stichtag) {
+        if (istGutschrift()) {
+            return null;
+        }
+        LocalDate frist = skontoFrist();
+        BigDecimal mitSkonto = betragMitSkonto();
+        if (mitSkonto != null && frist != null && !stichtag.isAfter(frist)) {
+            return mitSkonto;
+        }
+        return betragBrutto;
+    }
+
+    /** Haken „bezahlt“ von Hand mit dem tatsächlich gezahlten Bruttobetrag (schon geprüft). */
+    public void bezahleVonHand(BigDecimal gezahltBrutto, LocalDate am) {
+        setzeBezahltVonHand(true);
+        this.bezahltAm = am;
+        aendereGezahlt(gezahltBrutto);
+    }
+
+    /** Betrag einer schon bezahlten Rechnung ändern; das Bezahldatum bleibt. */
+    public void aendereGezahlt(BigDecimal gezahltBrutto) {
+        this.tatsaechlichGezahlt = gezahltBrutto;
+        this.mitSkonto = betragBrutto != null && gezahltBrutto != null && gezahltBrutto.compareTo(betragBrutto) < 0;
+        this.gezahltBestaetigen = false;
+    }
+
+    /** Haken „bezahlt“ heraus: Datum, Betrag, Skonto und „Betrag bestätigen“ werden leer. */
+    public void nimmBezahltZurueck() {
+        setzeBezahltVonHand(false);
+        this.bezahltAm = null;
+        this.tatsaechlichGezahlt = null;
+        this.mitSkonto = false;
+        this.gezahltBestaetigen = false;
     }
 
     /**

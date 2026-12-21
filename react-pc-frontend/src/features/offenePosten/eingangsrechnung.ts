@@ -37,6 +37,22 @@ export interface Eingangsrechnung extends ERechnungAngaben {
      * Leer = alles da. Ältere Antworten ohne das Feld gelten als leer.
      */
     fehlendeAngaben?: string[] | null;
+    /** Vorschlag für „Wie viel hast du bezahlt?“: Skonto-Betrag, solange die Frist läuft, sonst brutto. */
+    vorschlagGezahltBrutto?: number | null;
+    /** `null` = kann in die Sammelüberweisung; sonst ein fertiger Satz vom Server („Noch nicht genehmigt“ …). */
+    ueberweisungSperrgrund?: string | null;
+    /** Automatisch bezahlt, obwohl Skonto möglich war: Der gezahlte Betrag soll bestätigt werden. */
+    gezahltBestaetigen?: boolean;
+    /** Betrag mit Skonto, vom Server auf den Cent gerechnet; `null` = kein Skonto. */
+    betragMitSkonto?: number | null;
+}
+
+/**
+ * Gutschriften bekommen keinen gezahlten Betrag: Haken ohne Dialog, keine „gezahlt“-Anzeige.
+ * Wie im Backend zählt auch ein negativer Betrag als Gutschrift.
+ */
+export function istGutschrift(rechnung: Partial<Pick<Eingangsrechnung, 'typ' | 'betragBrutto'>>): boolean {
+    return rechnung.typ === 'GUTSCHRIFT' || (rechnung.betragBrutto ?? 0) < 0;
 }
 
 type PruefAngaben = Pick<Eingangsrechnung, 'bezahlt' | 'fehlendeAngaben'>;
@@ -76,4 +92,33 @@ export function formatDate(isoText: string | undefined | null): string {
 export function formatEuro(value: number | undefined | null): string {
     if (value == null || !Number.isFinite(value)) return '–';
     return new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+}
+
+/** Rechnung mit ihren Gutschriften (nach Datum), wie sie in der Tabelle untereinander stehen. */
+export interface RechnungsGruppe {
+    item: Eingangsrechnung;
+    children: Eingangsrechnung[];
+}
+
+/**
+ * Hängt Gutschriften unter die Rechnung, auf die sie verweisen (`referenzNummer` = Rechnungsnummer).
+ * Gutschriften ohne gefundene Rechnung stehen als eigene Zeile am Ende.
+ */
+export function gruppiereMitGutschriften(items: readonly Eingangsrechnung[]): RechnungsGruppe[] {
+    const nummern = new Set(items.map(item => item.dokumentNummer).filter(Boolean));
+    const kinder = new Map<string, Eingangsrechnung[]>();
+    const wurzeln: Eingangsrechnung[] = [];
+    for (const item of items) {
+        if (item.typ === 'GUTSCHRIFT' && item.referenzNummer) {
+            kinder.set(item.referenzNummer, [...(kinder.get(item.referenzNummer) ?? []), item]);
+        } else {
+            wurzeln.push(item);
+        }
+    }
+    kinder.forEach((liste, nummer) => { if (!nummern.has(nummer)) wurzeln.push(...liste); });
+    const zeit = (item: Eingangsrechnung) => (item.dokumentDatum ? new Date(item.dokumentDatum).getTime() : 0);
+    return wurzeln.map(item => ({
+        item,
+        children: [...(kinder.get(item.dokumentNummer) ?? [])].sort((a, b) => zeit(a) - zeit(b)),
+    }));
 }

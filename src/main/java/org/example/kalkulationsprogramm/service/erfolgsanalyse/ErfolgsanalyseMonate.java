@@ -116,12 +116,29 @@ public class ErfolgsanalyseMonate {
         return jeMonat;
     }
 
-    /** Mit Skonto: tatsächlich gezahlter Bruttobetrag auf netto zurückgerechnet, sonst der Nettobetrag. */
+    /**
+     * Ist ein gezahlter Betrag eingetragen (Issue #545: immer, nicht nur bei Skonto), zählt er,
+     * auf netto zurückgerechnet: gezahlt × netto / brutto, wenn beide da sind, sonst
+     * gezahlt / (1 + MwSt-Satz der Rechnung, sonst 19 %). Ohne gezahlten Betrag und bei Gutschriften
+     * (negativer Nettobetrag, kein gezahlter Betrag) der Nettobetrag.
+     */
     private static double netto(LieferantGeschaeftsdokument gd) {
-        if (Boolean.TRUE.equals(gd.getMitSkonto()) && gd.getTatsaechlichGezahlt() != null) {
-            double mwst = gd.getMwstSatz() != null ? gd.getMwstSatz().doubleValue() : REGEL_MWST;
-            return gd.getTatsaechlichGezahlt().doubleValue() / (1 + mwst);
+        if (gd.getTatsaechlichGezahlt() == null || gd.istGutschrift()) {
+            return gd.getBetragNetto() != null ? gd.getBetragNetto().doubleValue() : 0d;
         }
-        return gd.getBetragNetto() != null ? gd.getBetragNetto().doubleValue() : 0d;
+        double gezahlt = gd.getTatsaechlichGezahlt().doubleValue();
+        if (gd.getBetragNetto() != null && gd.getBetragBrutto() != null && gd.getBetragBrutto().signum() != 0) {
+            return gezahlt * gd.getBetragNetto().doubleValue() / gd.getBetragBrutto().doubleValue();
+        }
+        return gezahlt / (1 + mwstAnteil(gd));
+    }
+
+    /** MwSt als Anteil (0,19); ältere Daten mit 19 statt 0,19 werden mitverstanden. */
+    private static double mwstAnteil(LieferantGeschaeftsdokument gd) {
+        if (gd.getMwstSatz() == null) {
+            return REGEL_MWST;
+        }
+        double satz = gd.getMwstSatz().doubleValue();
+        return satz > 1 ? satz / 100 : satz;
     }
 }

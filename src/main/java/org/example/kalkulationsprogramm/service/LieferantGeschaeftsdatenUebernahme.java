@@ -69,6 +69,10 @@ public final class LieferantGeschaeftsdatenUebernahme {
         setze(vollstaendig, dezimal(req.tatsaechlichGezahlt), gd::setTatsaechlichGezahlt);
         Boolean mitSkonto = vollstaendig ? Boolean.valueOf(Boolean.TRUE.equals(req.mitSkonto)) : req.mitSkonto;
         setze(vollstaendig, mitSkonto, gd::setMitSkonto);
+        if (vollstaendig) {
+            // Von Hand geprüfte Zahlungsangaben: „Betrag bestätigen“ (automatisch bezahlt mit Skonto) entfällt.
+            gd.setGezahltBestaetigen(false);
+        }
 
         // 4. Haken "bezahlt" – nach "Bezahlt am", damit ein geleertes Datum zu heute wird
         if (req.bezahlt != null) {
