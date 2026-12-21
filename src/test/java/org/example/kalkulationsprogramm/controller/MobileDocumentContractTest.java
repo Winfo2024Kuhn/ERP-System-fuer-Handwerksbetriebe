@@ -31,6 +31,7 @@ class MobileDocumentContractTest {
     @Mock BildVorschauService thumbnails;
     @Mock BelegZugriff belege;
     @Mock AnfrageService anfragen;
+    @Mock AnfrageSuche anfrageSuche;
     @Mock LieferantenDetailService lieferantenDetails;
     @InjectMocks ProjektController projects;
     @InjectMocks AnfrageController enquiries;
@@ -79,7 +80,7 @@ class MobileDocumentContractTest {
     }
     @Test void anfragenListeLiefertMobilNurOffeneAnfragenOhneBetragUndBegrenzt() {
         var offen = anfrage(1L, false); var fertig = anfrage(2L, true); var dritte = anfrage(3L, false);
-        when(anfragen.suche(null, null, null, null, null, false)).thenReturn(List.of(offen, fertig, dritte));
+        when(anfrageSuche.suche(null, null, null, null, null, false)).thenReturn(List.of(offen, fertig, dritte));
         List<?> liste = enquiries.liste(null, null, null, null, null, null, false, 1);
         assertThat(liste).hasSize(1).first().isInstanceOf(org.example.kalkulationsprogramm.dto.Anfrage.AnfrageMobilDto.class);
         var mobil = (org.example.kalkulationsprogramm.dto.Anfrage.AnfrageMobilDto) liste.get(0);

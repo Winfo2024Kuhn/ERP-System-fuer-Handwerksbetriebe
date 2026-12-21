@@ -14,12 +14,11 @@ import java.util.Optional;
 import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.dto.Anfrage.AnfrageErstellenDto;
+import org.example.kalkulationsprogramm.mapper.AnfrageDtoMapper;
 import org.example.kalkulationsprogramm.repository.AnfrageDokumentRepository;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.junit.jupiter.api.Test;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -30,16 +29,13 @@ class AnfrageServiceDatenschutzTest {
 
     private final AnfrageRepository anfrageRepository = mock(AnfrageRepository.class);
     private final KundeRepository kundeRepository = mock(KundeRepository.class);
-    private final AnfrageService service = new AnfrageService(anfrageRepository, mock(DateiSpeicherService.class),
-            mock(AnfrageDokumentRepository.class), kundeRepository,
-            mock(org.example.kalkulationsprogramm.repository.EmailRepository.class), mock(org.example.kalkulationsprogramm.repository.EmailReiterRepository.class),
-            mock(org.example.kalkulationsprogramm.repository.ProjektRepository.class),
-            mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class),
-            null, mock(org.springframework.context.ApplicationEventPublisher.class),
-            mock(AusgangsGeschaeftsDokumentService.class), mock(DokumentFreigabeService.class),
-            new TransactionTemplate(mock(PlatformTransactionManager.class)),
+    private final AnfrageService service = new AnfrageService(anfrageRepository,
+                mock(DateiSpeicherService.class),
+                kundeRepository,
+                mock(org.example.kalkulationsprogramm.repository.EmailReiterRepository.class),
+                mock(org.springframework.context.ApplicationEventPublisher.class),
                 mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
-                mock(org.example.kalkulationsprogramm.service.terminkalender.AnfrageKalenderBereinigung.class));
+                new AnfrageDtoMapper(mock(AnfrageDokumentRepository.class), mock(AusgangsGeschaeftsDokumentService.class)));
 
     private Kunde gesperrterKunde() {
         Kunde kunde = new Kunde();

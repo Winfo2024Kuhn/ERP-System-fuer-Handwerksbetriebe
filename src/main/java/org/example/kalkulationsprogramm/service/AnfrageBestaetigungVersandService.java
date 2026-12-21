@@ -175,7 +175,7 @@ public class AnfrageBestaetigungVersandService {
                 email.setBody(EmailHtmlSanitizer.htmlToPlainText(htmlBody));
                 email.setSentAt(LocalDateTime.now());
                 email.setRead(true);
-                // Sperrt das Löschen der Anfrage nicht – siehe AnfrageService.loescheAnfrage.
+                // Sperrt das Löschen der Anfrage nicht – siehe AnfrageLoeschService.loescheAnfrage.
                 email.setAutomatischeBestaetigung(true);
                 // Rein lokaler Ausgangsdatensatz: kein IMAP-Ordner und keine
                 // serverseitige Sent-Kopie. Der Gesendet-Filter nutzt direction=OUT.
