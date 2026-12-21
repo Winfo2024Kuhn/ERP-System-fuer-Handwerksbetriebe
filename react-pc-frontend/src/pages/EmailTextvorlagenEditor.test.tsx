@@ -119,6 +119,24 @@ describe('EmailTextvorlagenEditor – Mailtexte für Dokumente', () => {
         expect(await screen.findByText('Vorlage gelöscht.')).toBeInTheDocument();
     });
 
+    it('zeigt nach einem Ladefehler „Erneut laden“ und lädt die Liste damit nach', async () => {
+        const standard = fetchMock.getMockImplementation()!;
+        let kaputt = true;
+        fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+            url === '/api/email-textvorlagen' && kaputt ? Promise.resolve(antwort(null, 500)) : standard(url, init)
+        );
+        const user = userEvent.setup();
+        rendere();
+
+        expect(await screen.findByText('Mailtexte konnten nicht geladen werden.')).toBeInTheDocument();
+        expect(screen.getByText('Die Mailtexte konnten nicht geladen werden. Prüfe die Verbindung und lade neu.')).toBeInTheDocument();
+        kaputt = false;
+        await user.click(screen.getByRole('button', { name: 'Erneut laden' }));
+
+        expect(await screen.findByRole('heading', { name: 'Rechnung Standard' })).toBeInTheDocument();
+        expect(screen.queryByText('Mailtexte konnten nicht geladen werden.')).toBeNull();
+    });
+
     it('meldet ein 403 vom Server verständlich', async () => {
         loeschStatus = 403;
         const user = userEvent.setup();

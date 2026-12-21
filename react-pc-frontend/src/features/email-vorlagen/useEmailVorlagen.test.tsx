@@ -30,6 +30,9 @@ function huelle({ children }: { children: ReactNode }) {
   );
 }
 
+const LADEFEHLER = 'Die Mailtexte konnten nicht geladen werden. Prüfe die Verbindung und lade neu.';
+const METAFEHLER = 'Dokumenttypen und Platzhalter konnten nicht geladen werden. Prüfe die Verbindung und lade die Seite neu.';
+
 let fetchMock: ReturnType<typeof vi.fn>;
 let speicherStatus = 200;
 let loeschStatus = 204;
@@ -192,6 +195,85 @@ describe('useEmailVorlagen', () => {
 
     expect(await screen.findByText(meldung)).toBeInTheDocument();
     expect(result.current.selectedId).toBe(1);
+  });
+
+  it.each([
+    ['Netzwerkfehler', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['HTTP-Fehler', () => Promise.resolve(antwort({ message: 'kaputt' }, 500))]
+  ])('meldet per Toast, wenn die Mailtexte nicht laden (%s), und merkt sich den Fehler', async (_fall, liste) => {
+    const standard = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      url === '/api/email-textvorlagen' && !init ? liste() : standard(url, init)
+    );
+    const { result } = renderHook(() => useEmailVorlagen(), { wrapper: huelle });
+
+    expect(await screen.findByText(LADEFEHLER)).toBeInTheDocument();
+    expect(result.current.ladeFehler).toBe(true);
+    expect(result.current.templates).toEqual([]);
+  });
+
+  it('nimmt die gelöschte Vorlage aus der Liste und behält den Rest, wenn das Nachladen scheitert', async () => {
+    const user = userEvent.setup();
+    const ZWEITE: EmailTemplate = { ...VORLAGE, id: 2, dokumentTyp: 'ANGEBOT', name: 'Angebot Standard' };
+    const standard = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      url === '/api/email-textvorlagen' && !init ? Promise.resolve(antwort([VORLAGE, ZWEITE])) : standard(url, init)
+    );
+    const { result } = renderHook(() => useEmailVorlagen(), { wrapper: huelle });
+    await waitFor(() => expect(result.current.templates).toHaveLength(2));
+    expect(result.current.ladeFehler).toBe(false);
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      Promise.resolve(init?.method === 'DELETE' ? antwort(null, 204) : antwort({ message: 'kaputt' }, 503))
+    );
+
+    let laeuft: Promise<void> = Promise.resolve();
+    act(() => {
+      laeuft = result.current.deleteTemplate(VORLAGE);
+    });
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Löschen' }));
+    await act(() => laeuft);
+
+    expect(await screen.findByText(LADEFEHLER)).toBeInTheDocument();
+    expect(result.current.templates.map((t) => t.id)).toEqual([2]);
+  });
+
+  it('lädt nach einem Fehler über neuLaden erneut', async () => {
+    const standard = fetchMock.getMockImplementation()!;
+    let kaputt = true;
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      url === '/api/email-textvorlagen' && !init && kaputt ? Promise.resolve(antwort(null, 500)) : standard(url, init)
+    );
+    const { result } = renderHook(() => useEmailVorlagen(), { wrapper: huelle });
+    await waitFor(() => expect(result.current.ladeFehler).toBe(true));
+
+    kaputt = false;
+    await act(() => result.current.neuLaden());
+
+    expect(result.current.ladeFehler).toBe(false);
+    expect(result.current.templates).toHaveLength(1);
+  });
+
+  it.each([
+    ['Dokumenttypen', '/api/email-textvorlagen/dokumenttypen'],
+    ['Platzhalter', '/api/email-textvorlagen/placeholders']
+  ])('meldet per Toast, wenn %s nicht laden', async (_fall, kaputt) => {
+    const standard = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      url === kaputt ? Promise.resolve(antwort(null, 500)) : standard(url, init)
+    );
+    renderHook(() => useEmailVorlagen(), { wrapper: huelle });
+
+    expect(await screen.findByText(METAFEHLER)).toBeInTheDocument();
+  });
+
+  it('meldet einen Netzwerkfehler bei Dokumenttypen und Platzhaltern nur einmal', async () => {
+    const standard = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      url === '/api/email-textvorlagen' ? standard(url, init) : Promise.reject(new TypeError('Failed to fetch'))
+    );
+    renderHook(() => useEmailVorlagen(), { wrapper: huelle });
+
+    expect(await screen.findAllByText(METAFEHLER)).toHaveLength(1);
   });
 
   it('ignoriert Vorlagen ohne ID beim Löschen', async () => {

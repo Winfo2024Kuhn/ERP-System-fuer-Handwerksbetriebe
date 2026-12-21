@@ -16,6 +16,8 @@ export default function EmailTextvorlagenEditor() {
   const darfAendern = useOptionalAuth()?.isAdmin ?? false;
   const {
     templates,
+    ladeFehler,
+    neuLaden,
     selectedId,
     setSelectedId,
     editing,
@@ -101,6 +103,8 @@ export default function EmailTextvorlagenEditor() {
           templates={templates}
           aktiveVorlage={activeTemplate}
           bearbeitet={Boolean(editing)}
+          ladeFehler={ladeFehler}
+          onNeuLaden={neuLaden}
           dokumenttypLabel={dokumenttypLabel}
           dokumenttypKategorie={dokumenttypKategorie}
           onSelect={(template) => {
@@ -144,8 +148,8 @@ export default function EmailTextvorlagenEditor() {
               <Mail className="w-12 h-12 text-slate-200 mx-auto mb-3" />
               <p className="text-slate-500">
                 {darfAendern
-                  ? 'Wählen Sie eine Vorlage aus oder erstellen Sie eine neue.'
-                  : 'Wählen Sie eine Vorlage aus.'}
+                  ? 'Wähle eine Vorlage aus oder erstelle eine neue.'
+                  : 'Wähle eine Vorlage aus.'}
               </p>
             </Card>
           )}

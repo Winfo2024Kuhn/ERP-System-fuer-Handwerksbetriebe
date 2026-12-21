@@ -202,8 +202,8 @@ export function VorlageFormular({
             />
           </div>
           <p className="text-xs text-slate-400">
-            Tipp: Klicken Sie auf einen Platzhalter-Button, um ihn an der Cursor-Position
-            einzufügen. Über „Button“ in der Werkzeugleiste fügen Sie einen auffälligen
+            Tipp: Klick auf einen Platzhalter-Button, um ihn an der Cursor-Position
+            einzufügen. Über „Button“ in der Werkzeugleiste fügst du einen auffälligen
             Link-Button ein, z. B. zur Google-Bewertung.
           </p>
         </div>
