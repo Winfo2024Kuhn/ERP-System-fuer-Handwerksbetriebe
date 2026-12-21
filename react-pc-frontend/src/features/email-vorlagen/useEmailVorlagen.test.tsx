@@ -208,7 +208,8 @@ describe('useEmailVorlagen', () => {
     const { result } = renderHook(() => useEmailVorlagen(), { wrapper: huelle });
 
     expect(await screen.findByText(LADEFEHLER)).toBeInTheDocument();
-    expect(result.current.ladeFehler).toBe(true);
+    // Der Toast kann vor dem Hook-Render erscheinen: auf den Zustand warten.
+    await waitFor(() => expect(result.current.ladeFehler).toBe(true));
     expect(result.current.templates).toEqual([]);
   });
 
