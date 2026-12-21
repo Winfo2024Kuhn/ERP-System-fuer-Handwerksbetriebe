@@ -100,7 +100,7 @@ Im Onlinebanking die Datei hochladen (bei vielen Banken unter „Vorlage Sammel�
 
 **Nicht ankreuzbar** ist eine Rechnung, wenn sie schon bezahlt ist, eine Gutschrift ist, noch nicht genehmigt ist, per Lastschrift, Vorauskasse oder Karte bezahlt wird, kein Betrag da ist, der Lieferant keine Bankverbindung hat, die Bankverbindung noch nicht bestätigt oder deaktiviert ist oder der Lieferant mehrere Bankverbindungen ohne Standard hat. Der genaue Grund kommt vom Programm. Der Grund steht, wenn du mit der Maus über den Haken fährst. Gutschriften werden nicht mit Rechnungen verrechnet.
 
-**Vorher nötig:** Unter **Firma** müssen Firmenname und IBAN deines Kontos stehen. Fehlt etwas, zeigt der Dialog einen roten Hinweis mit „Firmendaten öffnen“. Die Bankverbindungen der Lieferanten pflegst du in der Lieferantenansicht im Reiter „Bankverbindungen“ (siehe Anleitung „Lieferanten“).
+**Vorher nötig:** Unter **Firma** müssen Firmenname und IBAN deines Kontos stehen. Fehlt etwas, zeigt der Dialog einen roten Hinweis mit „Firmendaten öffnen“. Die Bankverbindungen der Lieferanten pflegst du in der Lieferantenansicht im Reiter „Bankdaten“ (siehe Anleitung „Lieferanten“).
 
 Die Sammelüberweisung und das Bestätigen neuer Bankverbindungen dürfen alle, die „Rechnungen genehmigen“ dürfen.
 

@@ -27,7 +27,7 @@ export function ZuPruefenHinweis({ anzahl }: { anzahl: number }) {
             <HintergrundInfo
                 titel="Bitte prüfen"
                 hintergrund="Das Programm liest Lieferanten-Rechnungen automatisch aus: aus der E-Rechnung oder per KI aus dem PDF. Fehlt dabei ein wichtiger Wert (Rechnungsnummer, Datum, Betrag, Zahlungsziel), liegt das Zahlungsziel nicht nach dem Rechnungsdatum, war sich die KI unsicher oder nennt die Rechnung eine neue, noch nicht bestätigte oder eine deaktivierte Bankverbindung, wird sie gelb markiert."
-                wirkung="Es wird nichts automatisch geändert. Öffne die Rechnung, ergänze oder korrigiere die Werte und speichere. Dann verschwindet die Markierung von selbst. Eine neue oder deaktivierte Bankverbindung prüfst du telefonisch beim Lieferanten und bestätigst bzw. aktivierst sie dort im Reiter „Bankverbindungen“. Bezahlte Rechnungen werden nicht markiert."
+                wirkung="Es wird nichts automatisch geändert. Öffne die Rechnung, ergänze oder korrigiere die Werte und speichere. Dann verschwindet die Markierung von selbst. Eine neue oder deaktivierte Bankverbindung prüfst du telefonisch beim Lieferanten und bestätigst bzw. aktivierst sie dort im Reiter „Bankdaten“. Bezahlte Rechnungen werden nicht markiert."
             />
         </div>
     );

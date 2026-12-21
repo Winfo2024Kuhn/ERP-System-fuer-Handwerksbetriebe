@@ -38,7 +38,7 @@ Ein Klick auf einen Lieferanten unter **Vorlagen & Stammdaten → Lieferanten** 
 - „Artikel“: Artikel, für die dieser Lieferant einen Preis hat,
 - „Lieferzeit Ø“: aus den Auftragsbestätigungen berechnet.
 
-Reiter: „E-Mail-Verlauf“ (alle E-Mails des Lieferanten nach Verläufen, zuerst 25, „Mehr laden“ holt die nächsten; Suche und Filter durchsuchen alle; nur lesen), „Ansprechpartner“ (siehe unten), „Bankverbindungen“ (siehe unten), „Anrufe“ (nur mit dem Recht „Anrufe & Anrufbeantworter“; Anrufe und Nachrichten wie bei Kunden, zuerst 50, „Mehr laden“ holt die nächsten; ein Link wie `/lieferanten?lieferantId=3&anruf=90` öffnet den Reiter mit diesem Anruf hervorgehoben, wie bei Kunden beschrieben), „Dokumente“, „Artikelnummern“ (nur wenn es neue Artikelnummern zuzuordnen gibt, siehe unten), „Notizen“ und „Reklamationen“. Rechts stehen die „Kontaktdaten“ mit „Standard-Kostenstelle“, „Bezahlung“ und einer Karte des Standorts.
+Reiter: „E-Mail-Verlauf“ (alle E-Mails des Lieferanten nach Verläufen, zuerst 25, „Mehr laden“ holt die nächsten; Suche und Filter durchsuchen alle; nur lesen), „Ansprechpartner“ (siehe unten), „Bankdaten“ (Bankverbindungen, siehe unten), „Anrufe“ (nur mit dem Recht „Anrufe & Anrufbeantworter“; Anrufe und Nachrichten wie bei Kunden, zuerst 50, „Mehr laden“ holt die nächsten; ein Link wie `/lieferanten?lieferantId=3&anruf=90` öffnet den Reiter mit diesem Anruf hervorgehoben, wie bei Kunden beschrieben), „Dokumente“, „Artikelnummern“ (nur wenn es neue Artikelnummern zuzuordnen gibt, siehe unten), „Notizen“ und „Reklamationen“. Rechts stehen die „Kontaktdaten“ mit „Standard-Kostenstelle“, „Bezahlung“ und einer Karte des Standorts.
 
 ## Ansprechpartner eines Lieferanten
 
@@ -57,7 +57,7 @@ In der Handy-App stehen die Ansprechpartner beim Lieferanten unter „Ansprechpa
 
 ## Bankverbindungen eines Lieferanten
 
-Im Reiter „Bankverbindungen“ stehen die Konten, auf die du an den Lieferanten überweist. Die Zahl am Reiter zählt die aktiven.
+Im Reiter „Bankdaten“ stehen die Konten, auf die du an den Lieferanten überweist. Die Zahl am Reiter zählt die aktiven.
 
 - **Von selbst:** Beim Einlesen jeder Rechnung (E-Rechnung oder KI) vergleicht das Programm die IBAN auf der Rechnung mit den gespeicherten. Eine neue IBAN wird als „Nicht bestätigt“ eingetragen (gelber Rahmen), und die Rechnung bekommt in den offenen Posten den Hinweis „Bitte prüfen“. Die Karte zeigt, woher die IBAN kommt und wann sie zuletzt auf einer Rechnung stand.
 - **Bestätigen:** Ruf beim Lieferanten unter der bekannten Nummer an (nicht unter der auf der Rechnung) und lass dir die IBAN bestätigen. Dann „Bestätigen“ klicken und die Rückfrage mit „Ja, telefonisch geprüft“ beantworten. Die Karte zeigt danach, wann und von wem bestätigt wurde. Nur bestätigte Bankverbindungen kommen in eine Sammelüberweisung. So landet eine gefälschte Rechnung mit fremder IBAN nicht unbemerkt in der Überweisung. Bestätigen dürfen alle, die „Rechnungen genehmigen“ dürfen.

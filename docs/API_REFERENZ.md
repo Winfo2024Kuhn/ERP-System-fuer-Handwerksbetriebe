@@ -677,7 +677,7 @@ Fehler: 400 „Bitte einen Nachnamen eintragen.“, „Die E-Mail-Adresse ist un
 
 **Basis-URL:** `/api/lieferanten/{lieferantId}/bankverbindungen`
 
-Bankverbindungen eines Lieferanten (Reiter „Bankverbindungen“, höchstens 50, ohne Seiten). Bestätigen und „sofort bestätigt anlegen“ nur mit `darfRechnungenGenehmigen`. Neue IBANs aus eingelesenen Rechnungen (ZUGFeRD, XRechnung, KI) kommen unbestätigt dazu und erscheinen in der Glocke (`BANKVERBINDUNG_NEU`). Kein Löschen.
+Bankverbindungen eines Lieferanten (Reiter „Bankdaten“, höchstens 50, ohne Seiten). Bestätigen und „sofort bestätigt anlegen“ nur mit `darfRechnungenGenehmigen`. Neue IBANs aus eingelesenen Rechnungen (ZUGFeRD, XRechnung, KI) kommen unbestätigt dazu und erscheinen in der Glocke (`BANKVERBINDUNG_NEU`). Kein Löschen.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|

@@ -19,7 +19,7 @@ interface DialogStand {
     runde: number;
 }
 
-/** Reiter „Bankverbindungen“ der Lieferanten-Detailansicht. Lädt erst beim Öffnen. */
+/** Reiter „Bankdaten“ (Bankverbindungen) der Lieferanten-Detailansicht. Lädt erst beim Öffnen. */
 export function LieferantBankverbindungenTab({ lieferantId, onAnzahl }: Props) {
     const titelId = useId();
     const daten = useLieferantBankverbindungen(lieferantId);

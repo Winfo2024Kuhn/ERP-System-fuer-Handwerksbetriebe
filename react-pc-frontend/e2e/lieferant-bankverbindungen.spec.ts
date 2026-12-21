@@ -4,7 +4,7 @@ import { stubbeOffeneArtikelnummern } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
- * Reiter „Bankverbindungen“ in der Lieferanten-Detailansicht: IBAN-Prüfung beim
+ * Reiter „Bankdaten“ (Bankverbindungen) in der Lieferanten-Detailansicht: IBAN-Prüfung beim
  * Anlegen und Bestätigen nach Rückfrage. /api ist gestubbt, nur Dummy-Daten (DSGVO).
  */
 
@@ -82,7 +82,7 @@ async function stubbeLieferant(page: Page, start: Bankverbindung[]) {
     await stubbeOffeneArtikelnummern(page);
 }
 
-const reiter = (page: Page) => page.getByRole('tab', { name: /Bankverbindungen/ });
+const reiter = (page: Page) => page.getByRole('tab', { name: /Bankdaten/ });
 
 test('neue IBAN aus einer Rechnung nach Rückfrage bestätigen', async ({ page }, testInfo) => {
     await stubbeLieferant(page, [BESTAETIGT, NEU_AUS_RECHNUNG]);
@@ -91,7 +91,7 @@ test('neue IBAN aus einer Rechnung nach Rückfrage bestätigen', async ({ page }
     const neu = page.getByRole('listitem', { name: 'DE02 1203 0000 0000 2020 51' });
     await expect(neu).toContainText('Nicht bestätigt');
     await expect(page.getByRole('status').filter({ hasText: '1 Bankverbindung ist noch nicht bestätigt.' })).toBeVisible();
-    await expect(reiter(page)).toHaveText(/Bankverbindungen\s*2/);
+    await expect(reiter(page)).toHaveText(/Bankdaten\s*2/);
     await designPruefung(page, testInfo, 'lieferant-bankverbindungen-liste', {
         primaerAktion: page.getByRole('button', { name: 'Bankverbindung hinzufügen' }),
     });
@@ -118,7 +118,7 @@ test('Bankverbindung von Hand anlegen: IBAN wird geprüft, bevor gespeichert wir
     await stubbeLieferant(page, []);
     await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=bankverbindungen`);
     await expect(page.getByText('Noch keine Bankverbindung.', { exact: false })).toBeVisible();
-    await expect(reiter(page)).toHaveText(/Bankverbindungen\s*0/);
+    await expect(reiter(page)).toHaveText(/Bankdaten\s*0/);
     await designPruefung(page, testInfo, 'lieferant-bankverbindungen-leer', {
         primaerAktion: page.getByRole('button', { name: 'Bankverbindung hinzufügen' }),
     });
@@ -146,5 +146,5 @@ test('Bankverbindung von Hand anlegen: IBAN wird geprüft, bevor gespeichert wir
     expect((await angelegt).postDataJSON()).toMatchObject({ iban: 'DE89370400440532013000', bic: 'COBADEFFXXX' });
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('listitem', { name: 'DE89 3704 0044 0532 0130 00' })).toBeVisible();
-    await expect(reiter(page)).toHaveText(/Bankverbindungen\s*1/);
+    await expect(reiter(page)).toHaveText(/Bankdaten\s*1/);
 });

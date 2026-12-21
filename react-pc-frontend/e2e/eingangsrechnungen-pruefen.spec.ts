@@ -56,7 +56,10 @@ test('markiert zu prüfende Rechnungen gelb und erklärt die Markierung', async 
     await expect(normal.getByText('Bitte prüfen')).toHaveCount(0);
 
     // Gründe bleiben innerhalb ihrer Zelle (kein Lauf in die Nachbarspalte).
-    const zelle = rot.locator('td').nth(1);
+    // Die Zelle über ihren Inhalt finden, nicht über die Spaltennummer: mit Recht auf
+    // Überweisungen steht vorn eine Auswahlspalte, dann wäre nth(1) die Lieferantenspalte.
+    const zelle = rot.locator('td').filter({ has: page.locator('li') });
+    await expect(zelle).toHaveCount(1);
     const zellRand = await zelle.evaluate(el => el.getBoundingClientRect().right);
     for (const text of await rot.locator('li').all()) {
         expect(await text.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(zellRand);

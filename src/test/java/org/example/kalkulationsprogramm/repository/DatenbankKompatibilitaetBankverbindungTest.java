@@ -2,93 +2,101 @@ package org.example.kalkulationsprogramm.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.Date;
-import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.Statement;
-import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import org.example.kalkulationsprogramm.config.FlywayStartSetupConfig;
+import org.example.kalkulationsprogramm.domain.LieferantBankverbindung;
+import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
+import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
+import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.service.preisuebernahme.PreisBelegTestdaten;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+import jakarta.persistence.EntityManager;
 
 /**
- * V472 und das native Anlegen unbestätigter Bankverbindungen auf echtem PostgreSQL: Migration zweimal
- * (idempotent), {@code ON CONFLICT DO NOTHING} legt dieselbe IBAN kein zweites Mal an, Löschen einer
- * Verbindung lässt die Rechnung stehen. Läuft in einem eigenen Schema, das am Ende wieder verschwindet.
- * Nur Dummy-Daten.
+ * V472 und das native Anlegen unbestätigter Bankverbindungen auf echtem PostgreSQL: {@code ON CONFLICT
+ * DO NOTHING} legt dieselbe IBAN kein zweites Mal an, Löschen einer Verbindung lässt die Rechnung stehen
+ * ({@code ON DELETE SET NULL}).
+ *
+ * <p>Läuft auf dem echten, von Flyway migrierten Schema in einer zurückgerollten Transaktion. In der CI
+ * teilen sich alle {@code DatenbankKompatibilitaet*Test} eine Datenbank: Deshalb legt der Test seinen
+ * eigenen Lieferanten und seine eigene Rechnung an und zählt nur deren Zeilen. Dass V472 einen zweiten
+ * Lauf übersteht, prüft {@link DatenbankKompatibilitaetMigrationenTest} für alle Migrationen. Nur
+ * Dummy-Daten.
  */
+@DataJpaTest(showSql = false, properties = { "spring.jpa.hibernate.ddl-auto=validate",
+        "spring.flyway.enabled=true", "spring.flyway.baseline-on-migrate=true", "spring.flyway.out-of-order=true",
+        "spring.flyway.validate-on-migrate=false", "spring.jpa.show-sql=false" })
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import(FlywayStartSetupConfig.class)
 @EnabledIfSystemProperty(named = "kompat.db.url", matches = "jdbc:postgresql:.*")
 class DatenbankKompatibilitaetBankverbindungTest {
 
-    private static final Path V472 = Path.of("src", "main", "resources", "db", "postgresql", "migration",
-            "V472__lieferant_bankverbindung_gezahlt_bestaetigen.sql");
+    private static final String IBAN = "DE02120300000000202051";
+
+    @DynamicPropertySource
+    static void datenbank(DynamicPropertyRegistry r) {
+        KompatibilitaetsDatenbank.eintragen(r);
+    }
+
+    @Autowired
+    LieferantBankverbindungRepository bankverbindungen;
+
+    @Autowired
+    EntityManager em;
 
     @Test
-    @DisplayName("V472 läuft zweimal, das Anlegen ist bei gleicher IBAN still und die Rechnung überlebt das Löschen")
-    void migrationUndAnlegen() throws Exception {
-        String migration = Files.readString(V472, StandardCharsets.UTF_8);
-        try (Connection verbindung = DriverManager.getConnection(System.getProperty("kompat.db.url"),
-                System.getProperty("kompat.db.user", "kompat"), System.getProperty("kompat.db.pass", "kompat"));
-                Statement befehl = verbindung.createStatement()) {
-            befehl.execute("DROP SCHEMA IF EXISTS kompat_v472 CASCADE");
-            befehl.execute("CREATE SCHEMA kompat_v472");
-            befehl.execute("SET search_path TO kompat_v472");
-            try {
-                befehl.execute("CREATE TABLE lieferanten (id BIGSERIAL PRIMARY KEY, lieferantenname VARCHAR(255))");
-                befehl.execute("CREATE TABLE lieferant_geschaeftsdokument (id BIGINT PRIMARY KEY)");
-                befehl.execute("INSERT INTO lieferanten (lieferantenname) VALUES ('Max Mustermann GmbH')");
-                befehl.execute("INSERT INTO lieferant_geschaeftsdokument (id) VALUES (1)");
+    @DisplayName("Anlegen ist bei gleicher IBAN still, und die Rechnung überlebt das Löschen der Verbindung")
+    void anlegenUndLoeschen() {
+        PreisBelegTestdaten daten = new PreisBelegTestdaten(em);
+        Lieferanten lieferant = daten.lieferant("Max Mustermann GmbH");
+        LieferantGeschaeftsdokument rechnung = daten
+                .beleg(lieferant, LieferantDokumentTyp.RECHNUNG, "RE-KOMPAT-472", LocalDate.of(2026, 12, 20))
+                .getGeschaeftsdaten();
+        em.flush();
+        Long lieferantId = lieferant.getId();
+        Long rechnungId = rechnung.getId();
 
-                befehl.execute(migration);
-                befehl.execute(migration);
+        assertThat(legeAn(lieferantId)).isEqualTo(1);
+        assertThat(legeAn(lieferantId)).isZero();
+        assertThat(bankverbindungen.countByLieferantId(lieferantId)).isEqualTo(1);
+        LieferantBankverbindung angelegt = bankverbindungen.findByLieferantIdAndIban(lieferantId, IBAN)
+                .orElseThrow();
+        assertThat(zahl("SELECT COUNT(*) FROM lieferant_bankverbindung WHERE lieferant_id = :id "
+                + "AND bestaetigt = FALSE AND aktiv = TRUE AND standard = FALSE", lieferantId)).isEqualTo(1);
+        assertThat(zahl("SELECT COUNT(*) FROM lieferant_geschaeftsdokument WHERE id = :id "
+                + "AND gezahlt_bestaetigen = FALSE", rechnungId)).isEqualTo(1);
 
-                assertThat(legeAn(verbindung)).isEqualTo(1);
-                assertThat(legeAn(verbindung)).isZero();
-                assertThat(zahl(befehl, "SELECT COUNT(*) FROM lieferant_bankverbindung")).isEqualTo(1);
-                assertThat(zahl(befehl, "SELECT COUNT(*) FROM lieferant_bankverbindung WHERE bestaetigt = FALSE "
-                        + "AND aktiv = TRUE AND standard = FALSE")).isEqualTo(1);
-                assertThat(zahl(befehl, "SELECT COUNT(*) FROM lieferant_geschaeftsdokument "
-                        + "WHERE gezahlt_bestaetigen = FALSE")).isEqualTo(1);
+        em.createNativeQuery("UPDATE lieferant_geschaeftsdokument SET bankverbindung_id = :bv WHERE id = :id")
+                .setParameter("bv", angelegt.getId())
+                .setParameter("id", rechnungId)
+                .executeUpdate();
+        em.createNativeQuery("DELETE FROM lieferant_bankverbindung WHERE id = :id")
+                .setParameter("id", angelegt.getId())
+                .executeUpdate();
+        em.clear();
 
-                befehl.execute("UPDATE lieferant_geschaeftsdokument SET bankverbindung_id = "
-                        + "(SELECT id FROM lieferant_bankverbindung)");
-                befehl.execute("DELETE FROM lieferant_bankverbindung");
-                assertThat(zahl(befehl, "SELECT COUNT(*) FROM lieferant_geschaeftsdokument "
-                        + "WHERE bankverbindung_id IS NULL")).isEqualTo(1);
-            } finally {
-                befehl.execute("SET search_path TO public");
-                befehl.execute("DROP SCHEMA kompat_v472 CASCADE");
-            }
-        }
+        assertThat(zahl("SELECT COUNT(*) FROM lieferant_geschaeftsdokument WHERE id = :id "
+                + "AND bankverbindung_id IS NULL", rechnungId)).isEqualTo(1);
+        assertThat(bankverbindungen.countByLieferantId(lieferantId)).isZero();
     }
 
-    /** Das native SQL aus {@link LieferantBankverbindungRepositoryErweiterungImpl}, Named-Params als {@code ?}. */
-    private static int legeAn(Connection verbindung) throws Exception {
-        String sql = LieferantBankverbindungRepositoryErweiterungImpl.UPSERT.replaceAll(":[a-zA-Z]++", "?");
-        try (PreparedStatement anlegen = verbindung.prepareStatement(sql)) {
-            anlegen.setLong(1, 1L);
-            anlegen.setString(2, "DE02120300000000202051");
-            anlegen.setString(3, "BYLADEM1001");
-            anlegen.setString(4, "Max Mustermann");
-            anlegen.setDate(5, Date.valueOf(LocalDate.of(2026, 12, 20)));
-            anlegen.setString(6, "ZUGFERD");
-            anlegen.setTimestamp(7, Timestamp.valueOf(LocalDateTime.of(2026, 12, 20, 10, 0)));
-            return anlegen.executeUpdate();
-        }
+    private int legeAn(Long lieferantId) {
+        return bankverbindungen.legeUnbestaetigtAn(lieferantId, IBAN, "BYLADEM1001", "Max Mustermann", "ZUGFERD",
+                LocalDate.of(2026, 12, 20), LocalDateTime.of(2026, 12, 20, 10, 0));
     }
 
-    private static long zahl(Statement befehl, String sql) throws Exception {
-        try (ResultSet zeile = befehl.executeQuery(sql)) {
-            zeile.next();
-            return zeile.getLong(1);
-        }
+    private long zahl(String sql, Long id) {
+        return ((Number) em.createNativeQuery(sql).setParameter("id", id).getSingleResult()).longValue();
     }
 }
