@@ -110,7 +110,7 @@ export default function TemplateGallery({ templates, onCreateNew, onEdit, onDupl
                         <Search className="w-8 h-8 text-slate-400" />
                     </div>
                     <p className="text-lg font-medium text-slate-700">Keine Vorlagen gefunden</p>
-                    <p className="text-sm text-slate-500 mt-1">Passen Sie Suche oder Filter an</p>
+                    <p className="text-sm text-slate-500 mt-1">Pass Suche oder Filter an</p>
                 </div>
             )}
 
@@ -119,12 +119,12 @@ export default function TemplateGallery({ templates, onCreateNew, onEdit, onDupl
                     <div className="w-20 h-20 rounded-2xl bg-rose-50 flex items-center justify-center mb-4">
                         <LayoutTemplate className="w-10 h-10 text-rose-400" />
                     </div>
-                    <p className="text-lg font-medium text-slate-700">Noch keine Vorlagen erstellt</p>
+                    <p className="text-lg font-medium text-slate-700">Noch keine Vorlagen</p>
                     <p className="text-sm text-slate-500 mt-1 max-w-sm">
-                        Legen Sie Ihre erste Dokumentvorlage an und verwenden Sie sie für Anfragen, Rechnungen und mehr.
+                        Leg deine erste Dokumentvorlage an und verwende sie für Anfragen, Rechnungen und mehr.
                     </p>
                     <Button size="sm" className="mt-4" onClick={onCreateNew}>
-                        <Plus className="w-4 h-4 mr-1" />Erste Vorlage erstellen
+                        <Plus className="w-4 h-4 mr-1" />Neue Vorlage
                     </Button>
                 </div>
             )}

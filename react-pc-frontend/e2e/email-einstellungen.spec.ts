@@ -74,7 +74,7 @@ test('E-Mail-Einstellungen über die Menüleiste öffnen und Abwesenheit für Po
     await inhalt(page).getByRole('button', { name: /Erste Abwesenheit planen/ }).click();
 
     const postfaecher = page.getByRole('group', { name: 'Gilt für diese Postfächer' });
-    const eigenes = postfaecher.getByRole('checkbox', { name: /max\.mustermann@example\.com.*Ihr Postfach/ });
+    const eigenes = postfaecher.getByRole('checkbox', { name: /max\.mustermann@example\.com.*Dein Postfach/ });
     const allgemein = postfaecher.getByRole('checkbox', { name: /info@example\.com/ });
     await expect(eigenes).toBeChecked();
     await expect(allgemein).not.toBeChecked();
@@ -122,7 +122,7 @@ test('Ohne wählbares Postfach: Hinweis statt Auswahl, „Neue Abwesenheit“ ge
     await page.goto('/email-einstellungen');
     await inhalt(page).getByRole('button', { name: /Abwesenheitsnotizen/ }).click();
 
-    await expect(inhalt(page).getByText('Für Sie ist kein Postfach eingerichtet. Bitte den Admin fragen.')).toBeVisible();
+    await expect(inhalt(page).getByText('Für dich ist kein Postfach eingerichtet. Bitte den Admin fragen.')).toBeVisible();
     await expect(inhalt(page).getByRole('button', { name: /Erste Abwesenheit planen/ })).toBeDisabled();
     await designPruefung(page, info, 'email-einstellungen-kein-postfach');
 });

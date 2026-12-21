@@ -76,7 +76,7 @@ export function AnfrageFristKarte({ gespeichert, onSpeichern }: AnfrageFristKart
             description={<p>Zu jeder Anfrage über die Website steht im Kalender ein Termin, bis wann sich jemand beim Kunden melden sollte.</p>}
         >
             <fieldset disabled={speichert} aria-label="Frist für Website-Anfragen" className="min-w-0 max-w-3xl space-y-4">
-                <Schalter an={entwurf.aktiv} onChange={aktiv => setze({ aktiv })} beschriftung="Rückmelde-Termin automatisch anlegen" />
+                <Schalter an={entwurf.aktiv} onChange={aktiv => setze({ aktiv })} beschriftung="Rückmelde-Termin automatisch eintragen" />
 
                 <div className="space-y-2">
                     <p className="flex flex-wrap items-center gap-2 text-sm text-slate-800">

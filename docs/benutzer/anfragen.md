@@ -19,7 +19,7 @@ Die Anfragen stehen als Karten, 12 pro Seite. Jede Karte zeigt Bauvorhaben, Kund
 ## Neue Anfrage anlegen
 
 1. **Projektmanagement → Anfragen** → „Neue Anfrage“.
-2. Im Fenster „Neue Anfrage anlegen“ unter „Kunde“ den Kunden suchen oder mit „Neuen Kunden anlegen“ neu erfassen.
+2. Im Fenster „Neue Anfrage“ unter „Kunde“ den Kunden suchen oder mit „Neuer Kunde“ neu erfassen.
 3. „Bauvorhaben“ eintragen (Pflicht).
 4. Bei Bedarf die Projektadresse („Kundenadresse übernehmen“ oder von Hand) und weitere E-Mail-Adressen ergänzen, z. B. die des Architekten.
 5. „Anfrage anlegen“. Die neue Anfrage steht dann in der Liste.
@@ -52,7 +52,7 @@ Reiter:
 
 ## Angebot schreiben und verschicken
 
-1. In der Anfrage (**Projektmanagement → Anfragen**) Reiter „Geschäftsdokumente“ → „Dokument erstellen“ → „Angebot“.
+1. In der Anfrage (**Projektmanagement → Anfragen**) Reiter „Geschäftsdokumente“ → „Neues Dokument“ → „Angebot“.
 2. Das Angebot öffnet sich im Dokument-Editor in einem neuen Tab. Positionen, Texte und Rabatte fügt man dort genauso ein wie bei Rechnungen (siehe [Rechnungen schreiben und stornieren](rechnungen.md), Abschnitt „Rechnung im Editor ausfüllen“).
 3. Zum Verschicken im Editor auf „E-Mail“ klicken und das PDF-Format wählen. Trägt das Angebot ein älteres Datum, steht darüber „Datum oben auf dem Dokument“: „Heute“ ist vorausgewählt, „Bisheriges Datum behalten“ lässt das alte stehen, „Anderes Datum …“ öffnet den Kalender. Das Datum lässt sich später im Editor noch ändern.
 4. Bei „Wie lange soll der Annahme-Link gültig sein?“ 7, 14, 21 oder 30 Tage oder ein eigenes Datum wählen, dann „Weiter zum E-Mail-Versand“.

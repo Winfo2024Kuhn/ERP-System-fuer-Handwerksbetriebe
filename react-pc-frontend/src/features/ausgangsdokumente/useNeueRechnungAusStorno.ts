@@ -5,7 +5,7 @@ import { KEINE_VERBINDUNG, leseFehlermeldung } from '../../lib/apiFehler';
 import type { AusgangsGeschaeftsDokument } from '../../types';
 import { oeffneDokumentImEditor } from './dokumentOeffnen';
 
-export const NEU_AUS_STORNO_FEHLER = 'Die neue Rechnung konnte nicht angelegt werden.';
+export const NEU_AUS_STORNO_FEHLER = 'Die neue Rechnung konnte nicht erstellt werden.';
 
 export interface NeueRechnungAusStornoOptionen {
     /** Projekt oder Anfrage, in der die Liste steht; geht mit in die Editor-Adresse. */
@@ -15,7 +15,7 @@ export interface NeueRechnungAusStornoOptionen {
 }
 
 /**
- * „Als neue Rechnung übernehmen“: legt aus einer stornierten Rechnung einen Rechnungsentwurf
+ * „Neue Rechnung daraus erstellen“: legt aus einer stornierten Rechnung einen Rechnungsentwurf
  * mit denselben Inhalten an (`POST /api/ausgangs-dokumente/{id}/neu-aus-storno`) und öffnet ihn
  * im Dokumenteditor. Während der Anfrage ist jeder weitere Aufruf gesperrt (Doppelklick).
  */
@@ -55,7 +55,7 @@ export function useNeueRechnungAusStorno(optionen: NeueRechnungAusStornoOptionen
                 return;
             }
             const entwurf = await res.json() as AusgangsGeschaeftsDokument;
-            toast.success(`Neue Rechnung ${entwurf.dokumentNummer} als Entwurf angelegt.`);
+            toast.success(`Neue Rechnung ${entwurf.dokumentNummer} als Entwurf erstellt.`);
             oeffnen(entwurf);
             optionenRef.current.neuLaden();
         } catch {

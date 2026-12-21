@@ -20,10 +20,10 @@ function zeigeNeueRechnung(dok: AusgangsGeschaeftsDokument, laeuft = false) {
 }
 
 describe('NeueRechnungMenueEintrag', () => {
-    it('bietet an einer stornierten Rechnung „Als neue Rechnung übernehmen“ an', async () => {
+    it('bietet an einer stornierten Rechnung „Neue Rechnung daraus erstellen“ an', async () => {
         const { onAnlegen } = zeigeNeueRechnung(STORNIERT);
 
-        await userEvent.click(screen.getByRole('button', { name: 'Als neue Rechnung übernehmen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Neue Rechnung daraus erstellen' }));
 
         expect(onAnlegen).toHaveBeenCalledWith(STORNIERT);
     });
@@ -43,7 +43,7 @@ describe('NeueRechnungMenueEintrag', () => {
     it('öffnet den vorhandenen Ersatz statt einen zweiten anzulegen', async () => {
         const { onAnlegen, onOeffnen } = zeigeNeueRechnung({ ...STORNIERT, ersetztDurchId: 20, ersetztDurchNummer: 'RE-2026-020' });
 
-        expect(screen.queryByRole('button', { name: 'Als neue Rechnung übernehmen' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Neue Rechnung daraus erstellen' })).not.toBeInTheDocument();
         await userEvent.click(screen.getByRole('button', { name: 'Ersatz öffnen (RE-2026-020)' }));
 
         expect(onOeffnen).toHaveBeenCalledWith(20);
@@ -55,7 +55,7 @@ describe('NeueRechnungMenueEintrag', () => {
         const onAnlegen = vi.fn();
         const { rerender } = render(<NeueRechnungMenueEintrag dok={storno} vorgaengerTyp="RECHNUNG" laeuft={false} onAnlegen={onAnlegen} onOeffnen={vi.fn()} />);
 
-        await userEvent.click(screen.getByRole('button', { name: 'Als neue Rechnung übernehmen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Neue Rechnung daraus erstellen' }));
         expect(onAnlegen).toHaveBeenCalledWith(storno);
 
         rerender(<NeueRechnungMenueEintrag dok={{ ...storno, ersetztDurchId: 20, ersetztDurchNummer: 'RE-2026-020' }} vorgaengerTyp="RECHNUNG" laeuft={false} onAnlegen={onAnlegen} onOeffnen={vi.fn()} />);
@@ -68,7 +68,7 @@ describe('NeueRechnungMenueEintrag', () => {
     it('ist gesperrt und zeigt den Ladezustand, solange die neue Rechnung angelegt wird', () => {
         zeigeNeueRechnung(STORNIERT, true);
 
-        const knopf = screen.getByRole('button', { name: /neue Rechnung wird angelegt/ });
+        const knopf = screen.getByRole('button', { name: /neue Rechnung wird erstellt/ });
         expect(knopf).toBeDisabled();
         expect(knopf).toHaveAttribute('aria-busy', 'true');
     });

@@ -95,7 +95,7 @@ describe('TelefonPage', () => {
     it('zeigt ohne Recht nur einen freundlichen Hinweis und lädt keine Daten', async () => {
         const fetchMock = stubbeTelefon({ darf: false });
         zeige();
-        expect(await screen.findByText('Anrufe sind für Sie nicht freigeschaltet')).toBeInTheDocument();
+        expect(await screen.findByText('Anrufe sind für dich nicht freigeschaltet')).toBeInTheDocument();
         expect(aufrufe(fetchMock, '/api/telefon/status')).toHaveLength(0);
         expect(aufrufe(fetchMock, '/api/telefon/anrufe')).toHaveLength(0);
     });
@@ -111,7 +111,7 @@ describe('TelefonPage', () => {
         stubbeTelefon({ status: { ...STATUS, eingerichtet: false } });
         zeige();
         expect(await screen.findByText('Noch nicht eingerichtet – bitte an den Administrator wenden.')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Jetzt abholen/ })).toBeDisabled();
+        expect(screen.getByRole('button', { name: /Anrufe abrufen/ })).toBeDisabled();
     });
 
     it('zeigt dezent das Telefon an diesem Rechner und lässt es auch ohne Administrator-Rechte ändern', async () => {
@@ -123,14 +123,14 @@ describe('TelefonPage', () => {
 
         const dialog = await screen.findByRole('dialog', { name: 'Welches Telefon steht an diesem Rechner?' });
         fireEvent.click(await within(dialog).findByRole('radio', { name: 'DECT: Mobilteil Büro' }));
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
 
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         expect(screen.getByText(/Telefon an diesem Rechner:/)).toHaveTextContent('Telefon an diesem Rechner: DECT: Mobilteil Büro');
         expect(window.localStorage.getItem('telefon.waehlTelefon')).toBe('DECT: Mobilteil Büro');
-        expect(screen.getByRole('button', { name: 'Telefon an diesem Rechner ändern' })).toHaveTextContent('Ändern');
-        // Keine zweite Hauptaktion: „Jetzt abholen“ bleibt der einzige gefüllte Knopf.
-        expect(screen.getByRole('button', { name: 'Telefon an diesem Rechner ändern' })).not.toHaveClass('bg-rose-600');
+        expect(screen.getByRole('button', { name: 'Telefon an diesem Rechner wechseln' })).toHaveTextContent('Wechseln');
+        // Keine zweite Hauptaktion: „Anrufe abrufen“ bleibt der einzige gefüllte Knopf.
+        expect(screen.getByRole('button', { name: 'Telefon an diesem Rechner wechseln' })).not.toHaveClass('bg-rose-600');
         window.localStorage.clear();
     });
 
@@ -165,7 +165,7 @@ describe('TelefonPage', () => {
         expect(within(tabelle).getByText('Nummer unterdrückt')).toBeInTheDocument();
         expect(within(tabelle).getByText('Baustelle Nord')).toBeInTheDocument();
         expect(within(tabelle).getByRole('button', { name: /Nachricht von .* anhören/ })).toBeInTheDocument();
-        expect(screen.getByText(/Zuletzt abgeholt:/)).toBeInTheDocument();
+        expect(screen.getByText(/Zuletzt abgerufen:/)).toBeInTheDocument();
     });
 
     it('filtert nach Verpasst und Unbekannt und übernimmt ?art=VERPASST', async () => {
@@ -235,7 +235,7 @@ describe('TelefonPage', () => {
         const fetchMock = stubbeTelefon();
         zeige();
         await screen.findByRole('table');
-        fireEvent.click(screen.getByRole('button', { name: /Jetzt abholen/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Anrufe abrufen/ }));
         expect(await screen.findByText('Abgeholt: 3 neue Anrufe, 1 neue Nachricht.')).toBeInTheDocument();
         expect(aufrufe(fetchMock, '/api/telefon/abholen', 'POST')).toHaveLength(1);
     });

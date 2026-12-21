@@ -27,7 +27,7 @@ describe('EmailButtonDialog', () => {
 
     it('Vorhandener Button mit eigener Adresse wird vorbelegt und zeigt "Aendern"', async () => {
         const { onUebernehmen } = renderDialog({ vorhanden: { text: 'Zur Webseite', href: 'https://example.com/a' } });
-        expect(screen.getByText('Button ändern')).toBeInTheDocument();
+        expect(screen.getByText('Button bearbeiten')).toBeInTheDocument();
         expect(screen.getByLabelText('Beschriftung')).toHaveValue('Zur Webseite');
         expect(screen.getByRole('radio', { name: /Eigene Adresse/ })).toHaveAttribute('aria-checked', 'true');
         expect(screen.getByLabelText('Internet-Adresse')).toHaveValue('https://example.com/a');

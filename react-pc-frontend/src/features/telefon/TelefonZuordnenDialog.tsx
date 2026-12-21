@@ -187,8 +187,8 @@ export function TelefonZuordnenDialog<T extends TelefonAnruf | Sprachnachricht>(
                             <p className="break-words font-semibold text-slate-900">{gewaehlt.name}</p>
                             {gewaehlt.zusatz && <p className="break-words text-sm text-slate-500">{gewaehlt.zusatz}</p>}
                         </div>
-                        <Button type="button" variant="ghost" size="sm" onClick={() => setSuchfensterOffen(true)}>
-                            Ändern
+                        <Button type="button" variant="ghost" size="sm" onClick={() => setSuchfensterOffen(true)} aria-label="Zuordnung wechseln">
+                            Wechseln
                         </Button>
                     </div>
                 ) : (

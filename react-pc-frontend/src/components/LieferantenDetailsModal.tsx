@@ -150,7 +150,7 @@ function LieferantenDetailsInhalt({
                             </button>
                         </div>
                         <p className="text-sm text-slate-500 mb-3">
-                            Was Sie {zeitraum} bei welchem Lieferanten eingekauft haben – die Grafik zeigt nur die zehn größten.
+                            Was du {zeitraum} bei welchem Lieferanten eingekauft hast – die Grafik zeigt nur die zehn größten.
                         </p>
 
                         <div className="flex flex-col sm:flex-row gap-2">
@@ -179,7 +179,7 @@ function LieferantenDetailsInhalt({
                             <div className="mt-3 flex items-start gap-2 p-3 rounded-lg bg-slate-50 border border-slate-200">
                                 <Package className="w-4 h-4 text-slate-400 mt-0.5 flex-shrink-0" aria-hidden="true" />
                                 <p className="text-sm text-slate-600">
-                                    Bei <span className="font-medium text-slate-900">{ohneUmsatz}</span> haben Sie {zeitraum} nichts eingekauft.
+                                    Bei <span className="font-medium text-slate-900">{ohneUmsatz}</span> hast du {zeitraum} nichts eingekauft.
                                 </p>
                                 <button
                                     onClick={() => setOhneUmsatz(null)}

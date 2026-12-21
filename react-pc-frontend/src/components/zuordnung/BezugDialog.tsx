@@ -22,7 +22,7 @@ export function ZuschlagBezugInfo({ className }: { className?: string }) {
                 <p>
                     Beim Auslesen achtet die KI darauf, ob ein Zuschlag auf der Rechnung zu bestimmten Positionen gehört –
                     zum Beispiel ‚Legierungszuschlag zu Pos. 3‘ oder ein Zuschlag direkt unter einem Artikel. Das steht dann
-                    hier schon drin. Sie können es jederzeit ändern.
+                    hier schon drin. Du kannst es jederzeit ändern.
                 </p>
             </InfoAbschnitt>
             <InfoAbschnitt titel="Was bewirkt das?">

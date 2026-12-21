@@ -72,7 +72,7 @@ export function KostenpositionenView({ mietobjektId }: KostenpositionenViewProps
     };
 
     const handleNew = () => {
-        if (centers.length === 0) { toast.warning('Erst Kostenstellen anlegen!'); return; }
+        if (centers.length === 0) { toast.warning('Bitte zuerst eine Kostenstelle hinzufügen.'); return; }
         setDrafts({ jahr: filterYear || String(currentYear), betrag: '0', faktor: '' });
         setEditing({
             id: 0,
@@ -90,7 +90,7 @@ export function KostenpositionenView({ mietobjektId }: KostenpositionenViewProps
     const handleCopyFromVorjahr = async () => {
         const targetYear = Number(filterYear);
         if (!targetYear) {
-            toast.warning('Bitte wählen Sie zuerst das Zieljahr im Filter aus, um Daten vom Vorjahr zu kopieren.');
+            toast.warning('Bitte wähle zuerst das Zieljahr im Filter aus, um Daten vom Vorjahr zu kopieren.');
             return;
         }
         if (!await confirmDialog({ title: "Kostenpositionen kopieren", message: `Sollen alle Kostenpositionen aus dem Jahr ${targetYear - 1} in das Jahr ${targetYear} kopiert werden? Bereits vorhandene Einträge im Zieljahr bleiben erhalten.`, variant: "info", confirmLabel: "Kopieren" })) {
@@ -127,7 +127,7 @@ export function KostenpositionenView({ mietobjektId }: KostenpositionenViewProps
         } catch { toast.error('Kostenposition konnte nicht gespeichert werden.'); } finally { setSaving(false); }
     };
 
-    const del = async (id: number) => { if (await confirmDialog({ title: 'Löschen', message: 'Möchten Sie diesen Eintrag wirklich löschen?', variant: 'danger', confirmLabel: 'Löschen' })) try { await MietabrechnungService.deleteKostenposition(id); loadData(); } catch { toast.error('Kostenposition konnte nicht gelöscht werden.'); } };
+    const del = async (id: number) => { if (await confirmDialog({ title: 'Löschen', message: 'Willst du diesen Eintrag wirklich löschen?', variant: 'danger', confirmLabel: 'Löschen' })) try { await MietabrechnungService.deleteKostenposition(id); loadData(); } catch { toast.error('Kostenposition konnte nicht gelöscht werden.'); } };
 
     // Filtering
     const yearNum = Number(filterYear) || null;

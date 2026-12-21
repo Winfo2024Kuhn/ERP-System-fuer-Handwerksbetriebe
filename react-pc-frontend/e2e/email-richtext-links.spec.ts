@@ -76,8 +76,8 @@ test('Neue Mail: Text markieren, Link mit eigenem Text einfügen, ändern und se
     await expect(linkLeiste).toContainText('onedrive.example.com/f/c/0123abcd/');
     await expect(linkLeiste.getByTitle(FREIGABE_ALT)).toBeVisible();
     await designPruefung(page, info, 'email-link-leiste');
-    await linkLeiste.getByRole('button', { name: 'Link ändern' }).click();
-    const aendern = page.getByRole('dialog', { name: 'Link ändern' });
+    await linkLeiste.getByRole('button', { name: 'Link bearbeiten' }).click();
+    const aendern = page.getByRole('dialog', { name: 'Link bearbeiten' });
     await expect(aendern.getByRole('textbox', { name: 'Angezeigter Text' })).toHaveValue('Hier klicken');
     await aendern.getByRole('textbox', { name: 'Link-Adresse' }).fill(FREIGABE_NEU);
     await aendern.getByRole('button', { name: 'Übernehmen' }).click();

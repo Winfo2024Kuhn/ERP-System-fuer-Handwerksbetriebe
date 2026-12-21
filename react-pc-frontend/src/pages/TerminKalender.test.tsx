@@ -79,7 +79,7 @@ describe('Terminuhrzeiten im eigenen Eingabefeld', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(schreibAufrufe()).toHaveLength(1));
         expect(JSON.parse(schreibAufrufe()[0][1].body)).toMatchObject({ startZeit: '09:05:00', endeZeit: '10:15:00' });
-        await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Termin angelegt.'));
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Termin gespeichert.'));
         // Nach dem Speichern: Dialog zu, Kalender neu geladen.
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     });

@@ -285,7 +285,7 @@ describe('EmailComposeForm – Text, Signatur und KI', () => {
     it('erklärt per Info-Knopf, was an die KI geht', async () => {
         render(<EmailComposeForm onClose={() => {}} />);
         await userEvent.click(screen.getByRole('button', { name: /Mehr zu: Text mit KI überarbeiten/ }));
-        expect(await screen.findByText(/Ihr Text geht samt Formatierung an die KI/)).toBeInTheDocument();
+        expect(await screen.findByText(/Dein Text geht samt Formatierung an die KI/)).toBeInTheDocument();
         expect(screen.getByText(/Grußformel und Name lässt sie weg/)).toBeInTheDocument();
         expect(screen.getByText(/ohne typische KI-Floskeln\. Zahlen, Termine und Namen übernimmt sie unverändert\./)).toBeInTheDocument();
     });

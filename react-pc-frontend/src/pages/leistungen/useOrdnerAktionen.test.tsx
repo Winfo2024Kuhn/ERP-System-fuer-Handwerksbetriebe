@@ -50,7 +50,7 @@ describe('useOrdnerAktionen', () => {
         expect(result.current.neuerOrdner).toBeNull();
         expect(neuLaden).toHaveBeenCalled();
         expect(waehle).toHaveBeenCalledWith(7);
-        expect(await screen.findByText('Ordner „Edelstahl“ angelegt – 2 Leistungen sind mitgewandert.')).toBeInTheDocument();
+        expect(await screen.findByText('Ordner „Edelstahl“ gespeichert – 2 Leistungen sind mitgewandert.')).toBeInTheDocument();
     });
 
     it('Hauptordner ohne Leistungen: einfache Meldung', async () => {
@@ -58,7 +58,7 @@ describe('useOrdnerAktionen', () => {
         const { result } = zeige();
         await act(() => result.current.ordnerAnlegen(null, 'Dach'));
         expect(legeOrdnerAn).toHaveBeenCalledWith({ name: 'Dach', parentId: null, leistungenMitnehmen: false });
-        expect(await screen.findByText('Ordner „Dach“ angelegt.')).toBeInTheDocument();
+        expect(await screen.findByText('Ordner „Dach“ gespeichert.')).toBeInTheDocument();
     });
 
     it('benennt um und übernimmt den Ordner', async () => {
@@ -79,7 +79,7 @@ describe('useOrdnerAktionen', () => {
         await act(() => result.current.bildAblegen(4, new File(['x'], 'holz.png', { type: 'image/png' })));
         expect(speichereOrdner).toHaveBeenCalledWith(4, expect.objectContaining({ bild: expect.any(File) }));
         expect(ersetzeOrdner).toHaveBeenCalled();
-        expect(await screen.findByText('Bild für „Holzbau“ übernommen.')).toBeInTheDocument();
+        expect(await screen.findByText('Bild für „Holzbau“ gespeichert.')).toBeInTheDocument();
 
         vi.mocked(speichereOrdner).mockRejectedValueOnce(new Error('Bild zu groß für den Server.'));
         await act(() => result.current.bildAblegen(4, new File(['x'], 'holz.png', { type: 'image/png' })));

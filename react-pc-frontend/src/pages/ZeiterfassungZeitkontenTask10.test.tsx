@@ -31,7 +31,7 @@ describe('ZeiterfassungZeitkonten Task 10', () => {
     async function oeffneMehrfachdialog(user: ReturnType<typeof userEvent.setup>) {
         renderSeite();
         await screen.findByText('Werkstatt Vollzeit');
-        await user.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+        await user.click(screen.getByRole('button', { name: 'Werkstatt Vollzeit bearbeiten' }));
         await user.click(screen.getByRole('button', { name: 'Speichern' }));
         await screen.findByText(/Vorlagenänderung übernehmen/);
     }
@@ -75,9 +75,30 @@ describe('ZeiterfassungZeitkonten Task 10', () => {
         expect(await screen.findByText(/2 bereits gebuchte Abwesenheitsgutschrift/)).toBeInTheDocument();
         expect(screen.getByText(/Urlaub bleibt gebucht/)).toBeInTheDocument();
     });
+    it('zeigt im Übernahme-Dialog „Abbrechen“, bis gespeichert ist, danach „Schließen“', async () => {
+        const user = userEvent.setup();
+        fetchMock.mockImplementation((input: RequestInfo | URL) => {
+            const url = String(input);
+            if (url === '/api/zeitverwaltung/zeitkonten') return Promise.resolve(json([status]));
+            if (url.startsWith('/api/zeitverwaltung/zeitkontenmodelle')) return Promise.resolve(json(url.endsWith('zeitkontenmodelle') ? [modell] : modell));
+            if (url.endsWith('/vorschau')) return Promise.resolve(json(ergebnis));
+            if (url.endsWith('/zeitkonten/uebernehmen')) return Promise.resolve(json([{ ...ergebnis, gespeichert: true }]));
+            return Promise.resolve(json(modell));
+        });
+        await oeffneMehrfachdialog(user);
+        expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Schließen' })).not.toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Vorschau' }));
+        await user.click(await screen.findByRole('checkbox', { name: 'Max Mustermann auswählen' }));
+        await user.click(screen.getByRole('button', { name: 'Für Auswahl speichern' }));
+        expect(await screen.findByText('Übernahme abgeschlossen.')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Schließen' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Abbrechen' })).not.toBeInTheDocument();
+    });
+
     it('behält Null-Leerzustände und deutsche Stunden bis zur vollständig geprüften Übernahme',async()=>{
         const user=userEvent.setup();renderSeite();await screen.findByText('Werkstatt Vollzeit');
-        await user.click(screen.getByRole('button',{name:'Arbeitszeit ändern'}));
+        await user.click(screen.getByRole('button',{name:'Arbeitszeit bearbeiten'}));
         const montag=screen.getByRole('textbox',{name:'Montag Stunden'});expect(montag).toHaveValue('8');
         const samstag=screen.getByRole('textbox',{name:'Samstag Stunden'});await user.click(samstag);expect(samstag).toHaveValue('');
         await user.click(screen.getByRole('button',{name:'Vorschau laden'}));expect(fetchMock.mock.calls.some(c=>String(c[0]).endsWith('/vorschau'))).toBe(false);

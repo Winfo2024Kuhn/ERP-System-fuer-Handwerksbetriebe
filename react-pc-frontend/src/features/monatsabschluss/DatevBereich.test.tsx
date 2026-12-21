@@ -83,7 +83,7 @@ it('erklärt per Info-Knopf, was „Für DATEV exportieren“ tut und dass nicht
  render(view(ids, false));
  fireEvent.click(screen.getByRole('button', { name: 'Mehr zu: Für DATEV exportieren' }));
  const info = screen.getByRole('dialog', { name: 'Für DATEV exportieren' });
- expect(within(info).getByText(/Danach laden Sie eine LODAS-Textdatei herunter/)).toBeVisible();
+ expect(within(info).getByText(/Danach lädst du eine LODAS-Textdatei herunter/)).toBeVisible();
  expect(within(info).getByText(/Es wird nichts automatisch verschickt/)).toBeVisible();
  expect(requests).toHaveLength(0);
 });

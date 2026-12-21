@@ -176,7 +176,7 @@ test('Lange Krankheit ueber das Menue erreichen, Karte aufklappen und die Zeitle
     // Ueberlauf, keine ueberlappenden interaktiven Elemente, Primaeraktion
     // ("Krankmeldung anlegen") ohne Scrollen sichtbar, kein gekuerzter Text.
     await designPruefung(page, testInfo, 'lange-krankheit-details', {
-        primaerAktion: page.getByRole('button', { name: 'Krankmeldung anlegen' }),
+        primaerAktion: page.getByRole('button', { name: 'Neue Krankmeldung' }),
         strengePruefungen: true,
     });
 });

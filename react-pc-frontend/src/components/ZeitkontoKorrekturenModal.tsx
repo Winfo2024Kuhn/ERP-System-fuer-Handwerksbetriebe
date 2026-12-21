@@ -294,7 +294,7 @@ export function ZeitkontoKorrekturenModal({
                     {/* Add Form */}
                     {showAddForm && (
                         <div className="mt-6 p-4 bg-slate-50 rounded-lg border border-slate-200">
-                            <h3 className="text-sm font-semibold text-slate-700 mb-4">Neue Korrektur hinzufügen</h3>
+                            <h3 className="text-sm font-semibold text-slate-700 mb-4">Neue Korrektur</h3>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>

@@ -184,15 +184,15 @@ test('Ordner anlegen, Unterordner anlegen, umbenennen, verschieben und löschen'
     await page.getByRole('button', { name: 'Neuer Ordner' }).click();
     const neu = page.getByRole('dialog', { name: 'Neuer Ordner' });
     await neu.getByLabel('Name des Ordners *').fill('Zertifikate');
-    await neu.getByRole('button', { name: 'Ordner anlegen' }).click();
-    await expect(page.getByText('Ordner „Zertifikate“ angelegt.')).toBeVisible();
+    await neu.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByText('Ordner „Zertifikate“ gespeichert.')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Zertifikate', level: 2 })).toBeVisible();
 
-    await menue('Zertifikate', 'Unterordner anlegen');
-    const unter = page.getByRole('dialog', { name: 'Unterordner anlegen' });
+    await menue('Zertifikate', 'Neuer Unterordner');
+    const unter = page.getByRole('dialog', { name: 'Neuer Unterordner' });
     await expect(unter).toContainText('Der neue Ordner kommt in „Zertifikate“.');
     await unter.getByLabel('Name des Ordners *').fill('Schweißen');
-    await unter.getByRole('button', { name: 'Ordner anlegen' }).click();
+    await unter.getByRole('button', { name: 'Speichern' }).click();
     await expect(baum.getByRole('treeitem', { name: /^Schweißen,/ })).toHaveAttribute('aria-selected', 'true');
 
     await menue('Schweißen', 'Umbenennen');

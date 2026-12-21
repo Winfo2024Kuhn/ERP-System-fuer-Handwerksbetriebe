@@ -239,6 +239,8 @@ export default function SaldenPage({ syncStatus, onSync }: SaldenPageProps) {
                             loadSaldo();
                             if (onSync) onSync();
                         }}
+                        aria-label="Neu laden"
+                        title="Neu laden"
                         className="ml-auto p-2 text-slate-500 hover:text-rose-600 active:scale-95 transition-transform"
                     >
                         <RefreshCw className={`w-5 h-5 ${loading || syncStatus === 'syncing' ? 'animate-sync-spin text-rose-600' : 'text-slate-500'}`} />

@@ -467,7 +467,7 @@ describe('ZuordnungModal – Aufteilung nach Positionen', () => {
         expect(knopf).toBeDisabled();
         expect(knopf).toHaveAccessibleDescription(KI_AUS_ERKLAERUNG);
         expect(knopf.parentElement).toHaveAttribute('title', KI_AUS_ERKLAERUNG);
-        expect(screen.getByText(/Teilen Sie die Rechnung\s+stattdessen „Prozentual“ oder „Absolut“ auf/)).toBeInTheDocument();
+        expect(screen.getByText(/Teil die Rechnung\s+stattdessen „Prozentual“ oder „Absolut“ auf/)).toBeInTheDocument();
         expect(screen.queryByText(/Die KI liest Artikel, Mengen und Preise/)).not.toBeInTheDocument();
 
         fireEvent.click(knopf);

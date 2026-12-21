@@ -299,10 +299,10 @@ export function CreateArticleModal({ onClose, onSave, vorbelegung }: CreateArtic
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
             });
-            if (!res.ok) throw new Error(await leseFehlermeldung(res, "Artikel konnte nicht angelegt werden."));
+            if (!res.ok) throw new Error(await leseFehlermeldung(res, "Artikel konnte nicht gespeichert werden."));
             artikel = await res.json();
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Artikel konnte nicht angelegt werden.");
+            toast.error(err instanceof Error ? err.message : "Artikel konnte nicht gespeichert werden.");
             console.error(err);
             sendet.current = false;
             setLoading(false);
@@ -325,8 +325,8 @@ export function CreateArticleModal({ onClose, onSave, vorbelegung }: CreateArtic
             toast.warning(`${fehlgeschlagen.map((n) => `„${n}“`).join(", ")} konnten nicht hochgeladen werden – du kannst sie auf der Artikelseite nachreichen.`);
         }
         toast.success(artikel.artikelnummer
-            ? `Artikel ${artikel.artikelnummer} ist angelegt.`
-            : "Der Artikel ist angelegt.");
+            ? `Artikel ${artikel.artikelnummer} gespeichert.`
+            : "Artikel gespeichert.");
         onSave(artikel);
     };
 
@@ -350,7 +350,7 @@ export function CreateArticleModal({ onClose, onSave, vorbelegung }: CreateArtic
         >
             <DialogContent>
                 <DialogHeader className="pr-10">
-                    <DialogTitle id="artikel-anlegen-titel" className="text-xl text-slate-900">Neuen Artikel anlegen</DialogTitle>
+                    <DialogTitle id="artikel-anlegen-titel" className="text-xl text-slate-900">Neuer Artikel</DialogTitle>
                     <DialogDescription>
                         Nur der Name ist Pflicht. Alles andere kannst du gleich oder später auf der Artikelseite ergänzen.
                     </DialogDescription>
@@ -643,7 +643,7 @@ export function CreateArticleModal({ onClose, onSave, vorbelegung }: CreateArtic
                         className="bg-rose-600 hover:bg-rose-700 text-white"
                     >
                         {loading && <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" />}
-                        {loading ? "Wird angelegt …" : "Artikel anlegen"}
+                        {loading ? "Wird gespeichert …" : "Artikel speichern"}
                     </Button>
                 </DialogFooter>
             </DialogContent>

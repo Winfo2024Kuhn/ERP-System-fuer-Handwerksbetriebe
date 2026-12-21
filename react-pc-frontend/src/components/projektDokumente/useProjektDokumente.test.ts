@@ -87,7 +87,7 @@ describe('useProjektDokumente', () => {
 
         bestaetigen.mockResolvedValueOnce(true);
         await act(() => result.current.loeschen(result.current.documents[0]));
-        expect(bestaetigen).toHaveBeenLastCalledWith(expect.objectContaining({ variant: 'danger', message: 'Möchten Sie "Aufmass.pdf" wirklich löschen?' }));
+        expect(bestaetigen).toHaveBeenLastCalledWith(expect.objectContaining({ variant: 'danger', message: 'Willst du "Aufmass.pdf" wirklich löschen?' }));
         expect(fetchMock).toHaveBeenCalledWith('/api/projekte/5/dokumente/1', { method: 'DELETE' });
         expect(result.current.documents).toEqual([]);
         expect(result.current.deletingIds.size).toBe(0);

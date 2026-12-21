@@ -46,7 +46,7 @@ describe('useNeueRechnungAusStorno', () => {
         await act(() => result.current.anlegen(STORNIERT));
 
         expect(fetchMock).toHaveBeenCalledWith('/api/ausgangs-dokumente/14/neu-aus-storno', { method: 'POST' });
-        expect(await screen.findByText('Neue Rechnung RE-2026-020 als Entwurf angelegt.')).toBeInTheDocument();
+        expect(await screen.findByText('Neue Rechnung RE-2026-020 als Entwurf erstellt.')).toBeInTheDocument();
         expect(openMock).toHaveBeenCalledWith('/dokument-editor?projektId=7&dokumentId=20', '_blank');
         expect(neuLaden).toHaveBeenCalledTimes(1);
         expect(result.current.laeuftFuer).toBeNull();
@@ -93,7 +93,7 @@ describe('useNeueRechnungAusStorno', () => {
 
         await act(() => result.current.anlegen(STORNIERT));
 
-        expect(await screen.findByText('Die neue Rechnung konnte nicht angelegt werden.')).toBeInTheDocument();
+        expect(await screen.findByText('Die neue Rechnung konnte nicht erstellt werden.')).toBeInTheDocument();
     });
 
     it('meldet, wenn der Server nicht erreichbar ist', async () => {

@@ -114,7 +114,7 @@ describe('ArbeitsbeginnAbschnitt', () => {
         render(<ArbeitsbeginnAbschnitt daten={{ vorzeitigerBeginn: false, akzeptiertAm: '2026-10-13T09:30:00' }} />);
         expect(screen.getByText('Erst nach Ablauf der Widerrufsfrist beginnen (bis 27.10.2026).')).toHaveClass('bg-amber-50');
         await userEvent.click(screen.getByRole('button', { name: /Arbeitsbeginn und Widerrufsfrist/ }));
-        expect(await screen.findByText(/bekommen Sie für die geleistete Arbeit kein Geld/)).toBeInTheDocument();
+        expect(await screen.findByText(/bekommst\s+du für die geleistete Arbeit kein Geld/)).toBeInTheDocument();
     });
 
     it('zeigt sofortigen Beginn grün', () => {

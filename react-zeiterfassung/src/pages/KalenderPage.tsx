@@ -105,7 +105,7 @@ export default function KalenderPage({ token, syncStatus, onSync }: KalenderPage
                     <button
                         type="button"
                         onClick={aktualisieren}
-                        aria-label="Aktualisieren"
+                        aria-label="Neu laden"
                         className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-rose-500"
                     >
                         <RefreshCw aria-hidden="true" className={`h-5 w-5 ${laedt || syncStatus === 'syncing' ? 'animate-sync-spin text-rose-600' : 'text-slate-500'}`} />

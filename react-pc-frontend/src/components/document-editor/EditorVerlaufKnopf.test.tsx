@@ -31,7 +31,7 @@ describe('EditorVerlaufKnopf', () => {
     it('meldet, wenn das Speichern vorher scheitert, und öffnet den Verlauf trotzdem', async () => {
         zeige(vi.fn().mockRejectedValue(new Error('weg')));
         await userEvent.click(screen.getByRole('button', { name: 'Verlauf und Stände' }));
-        expect(await screen.findByText('Ihre letzten Änderungen konnten nicht gespeichert werden. Der Verlauf zeigt den zuletzt gespeicherten Inhalt.')).toBeInTheDocument();
+        expect(await screen.findByText('Deine letzten Änderungen konnten nicht gespeichert werden. Der Verlauf zeigt den zuletzt gespeicherten Inhalt.')).toBeInTheDocument();
         expect(await screen.findByRole('dialog', { name: /Verlauf/ })).toBeInTheDocument();
     });
 });

@@ -52,8 +52,8 @@ describe('einheitVorschlaege', () => {
 
 describe('einheitPruefen', () => {
     it('verlangt eine Einheit', () => {
-        expect(einheitPruefen('')).toBe('Bitte geben Sie eine Einheit an, z. B. m, Std oder km.');
-        expect(einheitPruefen('   ')).toBe('Bitte geben Sie eine Einheit an, z. B. m, Std oder km.');
+        expect(einheitPruefen('')).toBe('Bitte gib eine Einheit an, z. B. m, Std oder km.');
+        expect(einheitPruefen('   ')).toBe('Bitte gib eine Einheit an, z. B. m, Std oder km.');
     });
 
     it('erlaubt bis 20 Zeichen nach dem Trimmen', () => {
@@ -70,7 +70,7 @@ describe('einheitPruefen zählt Zeichen wie der Server', () => {
     });
 
     it('prüft die bereinigte Einheit', () => {
-        expect(einheitPruefen('\u200B\t')).toBe('Bitte geben Sie eine Einheit an, z. B. m, Std oder km.');
+        expect(einheitPruefen('\u200B\t')).toBe('Bitte gib eine Einheit an, z. B. m, Std oder km.');
     });
 });
 

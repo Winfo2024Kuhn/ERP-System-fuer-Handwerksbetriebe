@@ -37,7 +37,7 @@ export function MailFormatLeiste({ editor, className }: MailFormatLeisteProps) {
                 onClick={() => editor.formatiere('underline')}
             />
             <LeistenKnopf
-                titel={aktiv.link ? 'Link ändern' : 'Link einfügen'}
+                titel={aktiv.link ? 'Link bearbeiten' : 'Link einfügen'}
                 icon={Link2}
                 kuerzel={kuerzel('K')}
                 aktiv={aktiv.link}

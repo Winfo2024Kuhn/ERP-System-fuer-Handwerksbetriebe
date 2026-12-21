@@ -16,7 +16,7 @@ export interface DokumentAktionsMenueProps {
     /** Abschnitt nach „Öffnen“, der vom Ort abhängt: Folgedokumente im Projekt, „Umwandeln in“ in der Anfrage. */
     folgedokumente?: ReactNode;
     onGutschrift: (dok: AusgangsGeschaeftsDokument) => void;
-    /** „Als neue Rechnung übernehmen“ bzw. „Ersatz öffnen“ (siehe `NeueRechnungMenueEintrag`). */
+    /** „Neue Rechnung daraus erstellen“ bzw. „Ersatz öffnen“ (siehe `NeueRechnungMenueEintrag`). */
     neueRechnung: {
         vorgaengerTyp?: AusgangsGeschaeftsDokumentTyp;
         laeuft: boolean;

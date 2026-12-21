@@ -154,7 +154,7 @@ export function OrdnerZeile({ refSetzen, ...props }: OrdnerZeileProps) {
                     {!drueber && (
                         <span className={cn('shrink-0 items-center gap-0.5', aktionenSichtbar ? 'flex' : 'hidden group-hover/zeile:flex group-focus-within/zeile:flex')}>
                             <ZeilenKnopf
-                                label={`Unterordner in „${ordner.name}“ anlegen`}
+                                label={`Neuer Unterordner in „${ordner.name}“`}
                                 tabIndex={aktiv ? 0 : -1}
                                 onClick={() => { props.onAufklappen(ordner.id, true); props.onNeuerOrdner(ordner.id); }}
                             >

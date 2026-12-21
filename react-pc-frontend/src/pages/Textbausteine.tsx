@@ -66,7 +66,7 @@ export default function Textbausteine() {
         <PageLayout
             ribbonCategory="Vorlagen & Stammdaten"
             title="Textbausteine"
-            subtitle="Fertige Texte für Angebote, Rechnungen und Mahnungen. Die rosa Stellen füllt das Programm im Dokument automatisch – hier sehen Sie ein Beispiel."
+            subtitle="Fertige Texte für Angebote, Rechnungen und Mahnungen. Die rosa Stellen füllt das Programm im Dokument automatisch – hier siehst du ein Beispiel."
             actions={(
                 <Button size="sm" onClick={neuAnlegen} disabled={laedt}>
                     <Plus className="h-4 w-4" aria-hidden="true" /> Neuer Textbaustein

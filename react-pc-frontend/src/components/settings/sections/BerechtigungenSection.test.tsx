@@ -37,7 +37,7 @@ it('zeigt 403 beim Speichern und meldet keinen Erfolg', async () => {
 it('unterscheidet Ladefehler von einer leeren Abteilungsliste', async () => {
     fetchMock.mockResolvedValue({ ok: false }); render(<BerechtigungenSection />);
     expect(await screen.findByRole('alert')).toBeVisible();
-    expect(screen.queryByText(/Noch keine Abteilungen angelegt/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Noch keine Abteilungen\./)).not.toBeInTheDocument();
 });
 it('speichert das Recht "Anrufe & Anrufbeantworter" wie das Abschlussrecht', async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => [{ ...abteilung, darfTelefonSehen: undefined }] });
@@ -175,7 +175,7 @@ it('zeigt die Karte „Abteilungen“ ganz oben, vor der Postfach-Karte', async 
 it('verweist bei leerer Liste auf die Karte „Abteilungen“ statt auf die Arbeitsgänge', async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => [] });
     render(<BerechtigungenSection />);
-    expect(await screen.findByText(/Noch keine Abteilungen angelegt\. Legen Sie oben in der Karte „Abteilungen“ die erste an/)).toBeInTheDocument();
+    expect(await screen.findByText(/Noch keine Abteilungen\. Füg oben in der Karte „Abteilungen“ die erste hinzu/)).toBeInTheDocument();
     expect(screen.queryByText(/Arbeitsgänge/)).not.toBeInTheDocument();
 });
 it('lädt nach einer Änderung an den Abteilungen leise nach: neue Karte erscheint, ungespeicherte Häkchen bleiben', async () => {

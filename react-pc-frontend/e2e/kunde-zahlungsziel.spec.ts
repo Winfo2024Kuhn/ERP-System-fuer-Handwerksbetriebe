@@ -74,14 +74,14 @@ test.describe('Kunde: Zahlungsziel ändern (#289)', () => {
         const feld = page.getByLabel('Zahlungsziel (Tage)');
         // Zu lang: eigene Meldung, nichts gespeichert.
         await feld.fill('366');
-        await page.getByRole('button', { name: 'Aktualisieren' }).click();
+        await page.getByRole('button', { name: 'Speichern' }).click();
         await expect(page.getByText('Das Zahlungsziel muss zwischen 1 und 365 Tagen liegen.')).toBeVisible();
         expect(gespeichert).toHaveLength(0);
 
         await feld.fill('');
         await expect(feld).toHaveValue('');
         await feld.fill('14');
-        await page.getByRole('button', { name: 'Aktualisieren' }).click();
+        await page.getByRole('button', { name: 'Speichern' }).click();
 
         await expect(page.getByText('14 Tage')).toBeVisible();
         expect(gespeichert).toHaveLength(1);

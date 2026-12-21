@@ -41,7 +41,7 @@ export function MonatsExportDialog({ offen, onClose }: { offen: boolean; onClose
                         <Calendar className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" aria-hidden="true" />
                         <span>
                             Das PDF zeigt das Kassen-Konto als T-Konto (Eingang | Ausgang) mit Anfangs- und
-                            Endsaldo. Übergeben Sie es zusammen mit dem Ordner der Belegfotos an den Steuerberater.
+                            Endsaldo. Gib es zusammen mit dem Ordner der Belegfotos an den Steuerberater.
                         </span>
                     </div>
                     <div className="grid grid-cols-2 gap-3">

@@ -199,7 +199,7 @@ describe('FesteTexteBereich', () => {
         await user.click(within(dialog).getByRole('button', { name: 'Auf Standardtext zurücksetzen' }));
         // Erst abbrechen: nichts passiert.
         const frage = await screen.findByRole('dialog', { name: 'Auf Standardtext zurücksetzen?' });
-        expect(frage).toHaveTextContent('Ihre bisherigen Fassungen bleiben erhalten.');
+        expect(frage).toHaveTextContent('Deine bisherigen Fassungen bleiben erhalten.');
         await user.click(within(frage).getByRole('button', { name: 'Abbrechen' }));
         expect(server.aufrufe.some(a => a.pfad.endsWith('/standard'))).toBe(false);
 

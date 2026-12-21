@@ -59,7 +59,7 @@ describe('KundeAnlegenForm – vorgeschlagene Ortsvorwahl', () => {
     it('speichert eine unberührte Vorwahl nicht als Telefonnummer', async () => {
         const { onSuccess } = await fuelleKundeAus();
 
-        await userEvent.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Kunde speichern' }));
 
         await waitFor(() => expect(onSuccess).toHaveBeenCalled());
         expect(gesendet).toHaveLength(1);
@@ -71,7 +71,7 @@ describe('KundeAnlegenForm – vorgeschlagene Ortsvorwahl', () => {
         const { telefon, onSuccess } = await fuelleKundeAus();
         fireEvent.change(telefon, { target: { value: '0931 123456' } });
 
-        await userEvent.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Kunde speichern' }));
 
         await waitFor(() => expect(onSuccess).toHaveBeenCalled());
         expect(gesendet[0].telefon).toBe('0931 123456');
@@ -86,7 +86,7 @@ describe('KundeAnlegenForm – Zahlungsziel', () => {
         expect(feld).toHaveValue('');
         fireEvent.change(feld, { target: { value: '30' } });
 
-        await userEvent.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Kunde speichern' }));
 
         await waitFor(() => expect(onSuccess).toHaveBeenCalled());
         expect(gesendet[0].zahlungsziel).toBe(30);
@@ -96,7 +96,7 @@ describe('KundeAnlegenForm – Zahlungsziel', () => {
         const { onSuccess } = await fuelleKundeAus();
         fireEvent.change(screen.getByLabelText('Zahlungsziel (Tage)'), { target: { value: '' } });
 
-        await userEvent.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Kunde speichern' }));
 
         expect(await screen.findByText('Das Zahlungsziel muss zwischen 1 und 365 Tagen liegen.')).toBeInTheDocument();
         expect(onSuccess).not.toHaveBeenCalled();
@@ -110,7 +110,7 @@ describe('KundeAnlegenForm – Kundenart', () => {
         expect(screen.getByRole('radio', { name: /Privatkunde/ })).toHaveAttribute('aria-checked', 'true');
         expect(screen.queryByLabelText('Leitweg-ID')).not.toBeInTheDocument();
 
-        await userEvent.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Kunde speichern' }));
 
         await waitFor(() => expect(onSuccess).toHaveBeenCalled());
         expect(gesendet[0]).toMatchObject({ kundenart: 'PRIVAT', ustIdNr: null, leitwegId: null });
@@ -124,7 +124,7 @@ describe('KundeAnlegenForm – Kundenart', () => {
         await user.type(screen.getByLabelText('Leitweg-ID'), '04011000-1234512345-06');
         expect(screen.getByText('Firma', { selector: 'span.truncate' })).toBeInTheDocument();
 
-        await user.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+        await user.click(screen.getByRole('button', { name: 'Kunde speichern' }));
 
         await waitFor(() => expect(onSuccess).toHaveBeenCalled());
         expect(gesendet[0]).toMatchObject({ kundenart: 'OEFFENTLICH', leitwegId: '04011000-1234512345-06', ustIdNr: null, anrede: 'FIRMA' });
@@ -136,7 +136,7 @@ describe('KundeAnlegenForm – Kundenart', () => {
         await user.click(screen.getByRole('radio', { name: /Firma/ }));
         await user.type(screen.getByLabelText('Firmenname *'), 'Mustermann GmbH');
         await user.type(screen.getByLabelText('USt-IdNr.'), 'de 123 456 789');
-        await user.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+        await user.click(screen.getByRole('button', { name: 'Kunde speichern' }));
         await waitFor(() => expect(onSuccess).toHaveBeenCalled());
         expect(gesendet[0]).toMatchObject({ kundenart: 'FIRMA', ustIdNr: 'DE123456789', leitwegId: null });
     });
@@ -147,7 +147,7 @@ describe('KundeAnlegenForm – Kundenart', () => {
         await user.click(screen.getByRole('radio', { name: /Öffentlicher Auftraggeber/ }));
         await user.type(screen.getByLabelText('Name der Behörde / Einrichtung *'), 'Stadt Musterstadt');
         await user.type(screen.getByLabelText('Leitweg-ID'), '04011000-1234512345-07');
-        await user.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+        await user.click(screen.getByRole('button', { name: 'Kunde speichern' }));
         expect(await screen.findAllByText(LEITWEG_FEHLER)).toHaveLength(2);
         expect(gesendet).toHaveLength(0);
         expect(onSuccess).not.toHaveBeenCalled();
@@ -158,7 +158,7 @@ describe('KundeAnlegenForm – Kundenart', () => {
         postAntwort = { status: 400, body: { status: 400, message: LEITWEG_FEHLER } };
         const onSuccess = zeigeFormular();
         await user.type(screen.getByLabelText('Kundenname *'), 'Max Mustermann');
-        await user.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+        await user.click(screen.getByRole('button', { name: 'Kunde speichern' }));
         expect(await screen.findByRole('alert')).toHaveTextContent(LEITWEG_FEHLER);
         expect(onSuccess).not.toHaveBeenCalled();
     });
@@ -172,7 +172,7 @@ describe('KundeAnlegenForm – Ladezustand', () => {
             : antwort({ kundennummer: 'K-2001', duplikate: [] }))));
         zeigeFormular();
         await user.type(screen.getByLabelText('Kundenname *'), 'Max Mustermann');
-        await user.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+        await user.click(screen.getByRole('button', { name: 'Kunde speichern' }));
         expect(await screen.findByRole('button', { name: 'Speichert …' })).toBeDisabled();
     });
 });

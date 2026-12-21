@@ -55,7 +55,7 @@ export function TerminDialog({ datum, termin, mitarbeiter, eigeneMitarbeiterId, 
                 toast.error(await leseFehlermeldung(res, 'Termin konnte nicht gespeichert werden.'));
                 return;
             }
-            toast.success(termin ? 'Termin gespeichert.' : 'Termin angelegt.');
+            toast.success('Termin gespeichert.');
             onGespeichert();
         } catch {
             toast.error('Termin konnte nicht gespeichert werden. Bitte die Verbindung prüfen.');

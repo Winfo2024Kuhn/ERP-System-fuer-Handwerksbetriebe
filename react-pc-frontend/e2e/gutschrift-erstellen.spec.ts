@@ -116,13 +116,13 @@ test('Teil-Gutschrift zu einer gebuchten Rechnung anlegen und im Editor öffnen'
 
     // Info-Button erklärt Hintergrund und Wirkung, nichts abgeschnitten.
     await dialog.getByRole('button', { name: 'Mehr zu: Gutschrift' }).click();
-    await expect(page.getByText(/mit Nummer GU-… angelegt/)).toBeInViewport({ ratio: 1 });
-    await designPruefung(page, testInfo, 'gutschrift-dialog-info', { primaerAktion: dialog.getByRole('button', { name: 'Gutschrift anlegen' }) });
+    await expect(page.getByText(/mit Nummer GU-… erstellt/)).toBeInViewport({ ratio: 1 });
+    await designPruefung(page, testInfo, 'gutschrift-dialog-info', { primaerAktion: dialog.getByRole('button', { name: 'Gutschrift erstellen' }) });
     await page.keyboard.press('Escape');
-    await expect(page.getByText(/mit Nummer GU-… angelegt/)).toBeHidden();
+    await expect(page.getByText(/mit Nummer GU-… erstellt/)).toBeHidden();
 
     const popupPromise = page.waitForEvent('popup');
-    await dialog.getByRole('button', { name: 'Gutschrift anlegen' }).click();
+    await dialog.getByRole('button', { name: 'Gutschrift erstellen' }).click();
     const editor = await popupPromise;
     await expect.poll(() => editor.url()).toContain('/dokument-editor?projektId=7&dokumentId=990');
     await editor.close();

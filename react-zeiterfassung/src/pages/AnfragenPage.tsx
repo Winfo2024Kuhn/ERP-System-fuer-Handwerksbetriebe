@@ -48,7 +48,7 @@ export default function AnfragenPage({ mitarbeiter, syncStatus, onSync }: Anfrag
                 untertitel={anfrage?.kundenName}
                 onZurueck={() => anfrage ? auswahl.zurueck() : navigate('/')}
                 aktualisieren={anfrage ? undefined : {
-                    label: 'Anfragen aktualisieren',
+                    label: 'Anfragen neu laden',
                     onClick: () => onSync?.(),
                     dreht: liste.laedt || syncStatus === 'syncing',
                 }}

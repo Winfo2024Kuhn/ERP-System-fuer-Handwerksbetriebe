@@ -56,7 +56,7 @@ describe('ZurueckrufenKnopf', () => {
         fireEvent.click(await within(dialog).findByRole('radio', { name: 'LAN: PC Büro' }));
         fireEvent.click(within(dialog).getByRole('button', { name: 'Anrufen' }));
 
-        expect(await screen.findByText('Ihr Telefon klingelt – abnehmen, dann wird verbunden.')).toBeInTheDocument();
+        expect(await screen.findByText('Dein Telefon klingelt – abnehmen, dann wird verbunden.')).toBeInTheDocument();
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(window.localStorage.getItem(WAEHL_TELEFON_SCHLUESSEL)).toBe('LAN: PC Büro');
 

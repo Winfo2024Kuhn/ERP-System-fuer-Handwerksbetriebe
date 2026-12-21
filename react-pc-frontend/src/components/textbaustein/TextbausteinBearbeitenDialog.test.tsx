@@ -53,7 +53,7 @@ describe('TextbausteinBearbeitenDialog', () => {
     it('verlangt einen Namen, bevor gespeichert wird', async () => {
         const { onSpeichern } = zeige(neuerEntwurf());
         fireEvent.click(within(dialog()).getByRole('button', { name: 'Speichern' }));
-        expect(await within(dialog()).findByText('Bitte geben Sie einen Namen ein.')).toBeInTheDocument();
+        expect(await within(dialog()).findByText('Bitte gib einen Namen ein.')).toBeInTheDocument();
         expect(screen.getByLabelText(/Name/)).toHaveAttribute('aria-invalid', 'true');
         expect(onSpeichern).not.toHaveBeenCalled();
     });

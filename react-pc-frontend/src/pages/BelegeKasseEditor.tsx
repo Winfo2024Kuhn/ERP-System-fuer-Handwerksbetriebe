@@ -66,7 +66,7 @@ export default function BelegeKasseEditor() {
                 <div className="flex items-center gap-2">
                     <Button variant="outline" onClick={belegeAktualisieren} disabled={belegListe.laedt}>
                         <RefreshCw className={belegListe.laedt ? 'w-4 h-4 mr-2 motion-safe:animate-spin' : 'w-4 h-4 mr-2'} aria-hidden="true" />
-                        Aktualisieren
+                        Neu laden
                     </Button>
                     {activeTab === 'kasse' && (
                         <Button variant="outline" onClick={() => setMonatsExportOpen(true)}

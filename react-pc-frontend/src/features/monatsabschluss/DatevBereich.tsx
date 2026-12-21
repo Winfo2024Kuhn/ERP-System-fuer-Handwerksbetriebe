@@ -20,8 +20,8 @@ function DatevExportInfo() {
         <InfoAbschnitt titel="Was passiert im Hintergrund?">
             <ol className="list-decimal space-y-0.5 pl-4">
                 <li>Vorprüfung: Das Programm prüft die ausgewählten, abgeschlossenen Monate und die DATEV-Einstellungen.</li>
-                <li>Datei: Danach laden Sie eine LODAS-Textdatei herunter.</li>
-                <li>Steuerbüro: Sie geben die Datei Ihrem Steuerbüro, das sie in DATEV importiert.</li>
+                <li>Datei: Danach lädst du eine LODAS-Textdatei herunter.</li>
+                <li>Steuerbüro: Du gibst die Datei deinem Steuerbüro, das sie in DATEV importiert.</li>
             </ol>
         </InfoAbschnitt>
         <InfoAbschnitt titel="Gut zu wissen">

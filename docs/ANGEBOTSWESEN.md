@@ -25,7 +25,7 @@ Die Nummer wird beim ersten Speichern vergeben (Format `{Kürzel}-JJJJ/MM/NNNNN`
 
 - Pro Anfrage bzw. Projekt gibt es **höchstens ein Angebot** – es ist das erste Dokument des Vorgangs (Basisdokument).
 - Jedes **weitere** Basisdokument muss ein **Nachtragsangebot** sein (nur im Projekt).
-- Im Projekt ist „Angebot“ im Dialog „Dokument erstellen“ dann ausgegraut („Es existiert bereits ein Basisdokument – weitere nur als Nachtragsangebot“). In der Anfrage ist der Knopf „Dokument erstellen“ ganz gesperrt, sobald es ein Basisdokument gibt.
+- Im Projekt ist „Angebot“ im Dialog „Neues Dokument“ dann ausgegraut („Es existiert bereits ein Basisdokument – weitere nur als Nachtragsangebot“). In der Anfrage ist der Knopf „Neues Dokument“ ganz gesperrt, sobald es ein Basisdokument gibt.
 - Ein Nachtragsangebot ohne vorhandenes Angebot lehnt der Server ab („Ein Nachtragsangebot benötigt ein bestehendes Angebot als Basisdokument.“).
 
 ### 1.3 Wichtige Felder (Auszug aus `AusgangsGeschaeftsDokument`)
@@ -45,10 +45,10 @@ Die Nummer wird beim ersten Speichern vergeben (Format `{Kürzel}-JJJJ/MM/NNNNN`
 
 ## 2. Angebot erstellen und bearbeiten
 
-### 2.1 So legen Sie ein Angebot an
+### 2.1 So legst du ein Angebot an
 
 1. **Anfrage** öffnen (Projektmanagement → Aufträge → Anfragen) oder **Projekt** öffnen.
-2. Reiter **„Geschäftsdokumente“** → Knopf **„Dokument erstellen“**.
+2. Reiter **„Geschäftsdokumente“** → Knopf **„Neues Dokument“**.
 3. **„Angebot“** wählen (im Projekt bei Bedarf **„Nachtragsangebot“**).
 4. Der **Dokument-Editor** öffnet sich in einem neuen Tab.
 
@@ -84,9 +84,9 @@ Bei der digitalen Annahme wählt der Kunde die gewünschten Optionen; je Alterna
 ### 2.4 Bearbeitbarkeit
 
 - Angebote werden **nie gebucht** und bleiben bearbeitbar – auch nach dem Versand (Verhandlungsspielraum).
-- **Gesperrt** ist ein Angebot erst, wenn der Kunde es **digital angenommen** hat (Plakette „Verbindlich“). Für Änderungen danach legen Sie im Projekt ein Nachtragsangebot an.
+- **Gesperrt** ist ein Angebot erst, wenn der Kunde es **digital angenommen** hat (Plakette „Verbindlich“). Für Änderungen danach legst du im Projekt ein Nachtragsangebot an.
 - **Löschen** ist nur möglich, solange das Angebot noch nicht per E-Mail versendet wurde – mit Pflicht-Begründung (siehe `DOKUMENTEN_LIFECYCLE.md`).
-- Öffnet ein Kollege dasselbe Dokument, sieht er nur den aktuellen Stand („… bearbeitet das gerade — Sie sehen den aktuellen Stand.“).
+- Öffnet ein Kollege dasselbe Dokument, sieht er nur den aktuellen Stand („… bearbeitet das gerade — du siehst den aktuellen Stand.“).
 
 ---
 

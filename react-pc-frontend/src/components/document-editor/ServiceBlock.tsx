@@ -270,7 +270,7 @@ export function ServiceBlock({
                             size="sm"
                             onClick={(e) => { e.stopPropagation(); onInStammdatenSpeichern(block.id); }}
                             aria-label="In Stammdaten speichern"
-                            title="Weicht von der gespeicherten Leistung ab – in den Stammdaten ändern oder neu anlegen"
+                            title="Weicht von der gespeicherten Leistung ab – in den Stammdaten speichern"
                             className="h-7 px-2 gap-1 text-xs font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-md"
                         >
                             <BookmarkPlus className="w-3.5 h-3.5" aria-hidden="true" />

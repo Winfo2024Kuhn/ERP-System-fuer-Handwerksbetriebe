@@ -380,7 +380,7 @@ export function BeitraegeTab({ onNeuerBeitrag, neuLadenSignal = 0 }: BeitraegeTa
                 <div className="bg-white border border-slate-200 rounded-xl flex items-center justify-center text-slate-400 min-h-[400px]">
                     <div className="text-center">
                         <Globe className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                        <p>Links einen Beitrag wählen oder einen neuen anlegen.</p>
+                        <p>Links einen Beitrag wählen oder „Neuer Beitrag“ klicken.</p>
                     </div>
                 </div>
             ) : (

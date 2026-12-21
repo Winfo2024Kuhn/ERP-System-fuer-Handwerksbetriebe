@@ -343,7 +343,7 @@ test.describe('E-Mail-Reiter beim Kunden', () => {
         await page.getByRole('button', { name: 'Mehr zu: E-Mails des Kunden' }).click();
         const info = page.getByRole('dialog', { name: 'E-Mails des Kunden' });
         await expect(info.getByText(/aus allen Projekten und Anfragen dieses Kunden/)).toBeVisible();
-        await expect(info.getByText(/Die finden Sie im E-Mail-Center\./)).toBeVisible();
+        await expect(info.getByText(/Die findest du im E-Mail-Center\./)).toBeVisible();
         await expect(info).toBeInViewport({ ratio: 1 });
         await designPruefung(page, testInfo, 'emails-tab-kunde-info');
         await page.keyboard.press('Escape');

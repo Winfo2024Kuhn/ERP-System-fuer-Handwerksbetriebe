@@ -58,7 +58,7 @@ test('Tätigkeit wählen: „Ändern“ startet die neue Buchung auf dem gewähl
 
     await page.getByRole('button', { name: 'Tätigkeit' }).click()
     await expect(page.getByRole('heading', { name: 'Tätigkeit wählen' })).toBeVisible()
-    await page.getByRole('button', { name: 'Ändern' }).click()
+    await page.getByRole('button', { name: 'Projekt wechseln' }).click()
     await page.getByRole('button', { name: /Carport Musterweg/ }).click()
     // Zurück in der Tätigkeitsliste – das gewählte Projekt steht oben
     await expect(page.getByText('Carport Musterweg')).toBeVisible()

@@ -127,7 +127,7 @@ export function einheitVorschlaege(eingabe: string): EinheitVorschlag[] {
 /** Fehlermeldung zur Eingabe oder `null`, wenn sie gespeichert werden kann. */
 export function einheitPruefen(eingabe: string): string | null {
     const einheit = bereinigeEinheit(eingabe);
-    if (!einheit) return 'Bitte geben Sie eine Einheit an, z. B. m, Std oder km.';
+    if (!einheit) return 'Bitte gib eine Einheit an, z. B. m, Std oder km.';
     if (zeichenAnzahl(einheit) > MAX_EINHEIT_LAENGE) return `Die Einheit darf höchstens ${MAX_EINHEIT_LAENGE} Zeichen lang sein.`;
     return null;
 }

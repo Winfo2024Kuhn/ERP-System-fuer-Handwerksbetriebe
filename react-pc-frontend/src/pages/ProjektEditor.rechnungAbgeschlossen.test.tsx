@@ -93,7 +93,7 @@ describe('ProjektEditor – Rechnungs-Dialog bei abgeschlossenem Auftrag', () =>
         expect(within(dialog).getByRole('status')).toHaveTextContent(
             'Dieser Auftrag ist mit Rechnung RE-2026-0042 abgeschlossen.'
         );
-        expect(within(dialog).getByRole('status')).toHaveTextContent('Eine Auftragsbestätigung können Sie weiterhin anlegen.');
+        expect(within(dialog).getByRole('status')).toHaveTextContent('Eine Auftragsbestätigung kannst du weiterhin erstellen.');
         expect(within(dialog).queryByText('Rechnungstyp wählen')).not.toBeInTheDocument();
         expect(within(dialog).queryByRole('button', { name: /^Rechnung erstellen$/ })).not.toBeInTheDocument();
     });

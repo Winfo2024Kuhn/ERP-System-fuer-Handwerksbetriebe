@@ -22,7 +22,7 @@ export function UebersichtAuswertung({ jahr, onJahr, onWaehlen, keineOrdner }: U
             <div className="rounded-lg border border-dashed border-slate-200 p-10 text-center">
                 <BarChart3 className="mx-auto mb-2 h-10 w-10 text-rose-200" aria-hidden="true" />
                 <p className="font-medium text-slate-700">Noch keine Ordner angelegt.</p>
-                <p className="mt-1 text-sm text-slate-500">Legen Sie links mit „+ Ordner“ den ersten an – z. B. „Metallbau“ oder „Treppen“.</p>
+                <p className="mt-1 text-sm text-slate-500">Leg links mit „+ Ordner“ den ersten an – z. B. „Metallbau“ oder „Treppen“.</p>
             </div>
         );
     }

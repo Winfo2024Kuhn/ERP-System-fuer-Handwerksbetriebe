@@ -73,7 +73,7 @@ function filterAusAdresse(params: URLSearchParams): Filter {
 
 interface AnrufListeProps {
     anrufbeantworter: Anrufbeantworter[];
-    /** Wird nach „Jetzt abholen“ hochgezählt – dann lädt die Liste neu. */
+    /** Wird nach „Anrufe abrufen“ hochgezählt – dann lädt die Liste neu. */
     aktualisierung: number;
 }
 
@@ -157,7 +157,7 @@ export function AnrufListe({ anrufbeantworter, aktualisierung }: AnrufListeProps
         : filter === 'verpasst' ? `Keine verpassten Anrufe${vonArt}${amTag}.`
             : filter === 'offen' ? 'Keine offenen Rückrufe – alles erledigt.'
                 : filter === 'unbekannt' ? `Keine Anrufe von unbekannten Nummern${amTag}.`
-                    : tag || kontaktart ? `Keine Anrufe${vonArt}${amTag}.` : 'Noch keine Anrufe abgeholt.';
+                    : tag || kontaktart ? `Keine Anrufe${vonArt}${amTag}.` : 'Noch keine Anrufe abgerufen.';
 
     return (
         <div className="space-y-4">

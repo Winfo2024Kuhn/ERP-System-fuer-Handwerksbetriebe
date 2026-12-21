@@ -144,7 +144,7 @@ export function KiFunktionWahl({ id, funktion, einstellungen, modellListe, onAen
                         {speichert === 'uebernehmen'
                             ? <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />
                             : <Check aria-hidden="true" className="h-4 w-4" />}
-                        Übernehmen
+                        Speichern
                     </Button>
                 </span>
             </div>

@@ -59,6 +59,6 @@ test('Task 8: Arbeitszeit bewusst einrichten und Vorschau prüfen', async ({ pag
     await page.getByText('Vorschau', { exact: true }).scrollIntoViewIfNeeded();
 
     await designPruefung(page, testInfo, 'mitarbeiter-arbeitszeit-vorschau-task8', {
-        primaerAktion: page.getByRole('button', { name: 'Jetzt übernehmen' }),
+        primaerAktion: page.getByRole('button', { name: 'Speichern' }),
     });
 });

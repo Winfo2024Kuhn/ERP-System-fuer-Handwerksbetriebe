@@ -41,7 +41,7 @@ describe('StaendeListe', () => {
     it('zeigt den Leer-Zustand, solange es noch gar keinen Stand gibt', async () => {
         fetchMock.mockResolvedValue(jsonAntwort(200, staendeSeite({ staende: [], gesamt: 0, offeneAenderungen: null })));
         zeige();
-        expect(await screen.findByText(/Noch kein Stand\. Ein Stand entsteht, sobald Sie das Dokument drucken, als PDF speichern oder per E-Mail verschicken\./)).toBeInTheDocument();
+        expect(await screen.findByText(/Noch kein Stand\. Ein Stand entsteht, sobald du das Dokument druckst, als PDF speicherst oder per E-Mail verschickst\./)).toBeInTheDocument();
     });
 
     it('zeigt einen Fehler-Zustand mit „Erneut versuchen“ und einen Toast', async () => {
@@ -100,7 +100,7 @@ describe('StaendeListe', () => {
 
         const dialog = await screen.findByRole('dialog');
         expect(within(dialog).getByText(/Stand 3 vom 12\.11\.2026, 14:32 Uhr/)).toBeInTheDocument();
-        expect(within(dialog).getByText(/Gespeicherte, noch nicht exportierte Änderungen sichert das Programm vorher als eigenen Stand\./)).toBeInTheDocument();
+        expect(within(dialog).getByText(/Gespeicherte, noch nicht exportierte Änderungen speichert das Programm vorher als eigenen Stand\./)).toBeInTheDocument();
         await userEvent.click(within(dialog).getByRole('button', { name: 'Stand wiederherstellen' }));
 
         await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
@@ -165,6 +165,6 @@ describe('StaendeListe', () => {
         zeige({ id: DOK_ID });
         const knopf = await screen.findByRole('button', { name: 'Stand 3 wiederherstellen' });
         expect(knopf).toBeDisabled();
-        expect(knopf).toHaveAccessibleDescription('Das Dokument lässt sich nicht mehr ändern (gebucht, angenommen oder storniert). Ältere Stände können Sie nur ansehen.');
+        expect(knopf).toHaveAccessibleDescription('Das Dokument lässt sich nicht mehr ändern (gebucht, angenommen oder storniert). Ältere Stände kannst du nur ansehen.');
     });
 });

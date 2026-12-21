@@ -101,10 +101,10 @@ describe('EinheitEingabe', () => {
     });
 
     it('zeigt Fehler am Feld und meldet ihn über aria-invalid', () => {
-        render(<EinheitEingabe id="e" aria-label="Einheit" value="" onChange={() => {}} error="Bitte geben Sie eine Einheit an." />);
+        render(<EinheitEingabe id="e" aria-label="Einheit" value="" onChange={() => {}} error="Bitte gib eine Einheit an." />);
         const feld = screen.getByRole('combobox', { name: 'Einheit' });
         expect(feld).toHaveAttribute('aria-invalid', 'true');
-        expect(feld).toHaveAccessibleDescription('Bitte geben Sie eine Einheit an.');
+        expect(feld).toHaveAccessibleDescription('Bitte gib eine Einheit an.');
     });
 
     it('gesperrt öffnet keine Liste', async () => {

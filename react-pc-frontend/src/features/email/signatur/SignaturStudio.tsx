@@ -251,9 +251,9 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
         for (const b of benutzer) {
             if (!b.active && String(b.id) !== besitzer) continue;
             bekannt.add(b.id);
-            optionen.push({ value: String(b.id), label: b.id === user?.id ? `${b.displayName} (Sie)` : b.displayName });
+            optionen.push({ value: String(b.id), label: b.id === user?.id ? `${b.displayName} (du)` : b.displayName });
         }
-        if (user && !bekannt.has(user.id)) optionen.push({ value: String(user.id), label: `${user.displayName} (Sie)` });
+        if (user && !bekannt.has(user.id)) optionen.push({ value: String(user.id), label: `${user.displayName} (du)` });
         if (signatur?.besitzerId != null && !bekannt.has(signatur.besitzerId) && signatur.besitzerId !== user?.id) {
             optionen.push({ value: String(signatur.besitzerId), label: signatur.besitzerName ?? `Benutzer ${signatur.besitzerId}` });
         }
@@ -269,7 +269,7 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
         if (htmlRoh.trim() !== formularHtml.trim()) {
             const ok = await confirm({
                 title: 'Zurück zum Formular?',
-                message: 'Die Signatur wird dann wieder aus dem Formular erzeugt. Ihre Änderungen am HTML-Code gehen dabei verloren.',
+                message: 'Die Signatur wird dann wieder aus dem Formular erzeugt. Deine Änderungen am HTML-Code gehen dabei verloren.',
                 confirmLabel: 'Zum Formular wechseln',
                 variant: 'warning',
             });
@@ -292,7 +292,7 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
         if (!erste) return;
         const ok = await confirm({
             title: 'Mit Firmen-Vorlage neu gestalten?',
-            message: 'Aussehen und Firmenangaben kommen dann aus der Firmen-Vorlage Ihres Betriebs. Ihre persönlichen Angaben bleiben. '
+            message: 'Aussehen und Firmenangaben kommen dann aus der Firmen-Vorlage deines Betriebs. Deine persönlichen Angaben bleiben. '
                 + 'Beim Speichern ersetzt das neue Ergebnis die bisherige Signatur.',
             confirmLabel: 'Neu gestalten',
             variant: 'info',
@@ -308,7 +308,7 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
     const neuGestalten = async () => {
         const ok = await confirm({
             title: 'Mit Vorlage neu gestalten?',
-            message: 'Sie gestalten die Signatur mit einer Vorlage neu. Beim Speichern ersetzt das neue Ergebnis die bisherige Signatur.',
+            message: 'Du gestaltest die Signatur mit einer Vorlage neu. Beim Speichern ersetzt das neue Ergebnis die bisherige Signatur.',
             confirmLabel: 'Neu gestalten',
             variant: 'info',
         });
@@ -322,7 +322,7 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
         if (geaendert) {
             const ok = await confirm({
                 title: 'Änderungen verwerfen?',
-                message: 'Sie haben Änderungen, die noch nicht gespeichert sind. Wirklich ohne Speichern zurück?',
+                message: 'Du hast Änderungen, die noch nicht gespeichert sind. Wirklich ohne Speichern zurück?',
                 confirmLabel: 'Verwerfen',
                 variant: 'warning',
             });
@@ -338,7 +338,7 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
         const leer = modus === 'formular'
             ? !hatInhalt(daten)
             : !stripHtmlTags(htmlRoh).trim() && !/<img\b/i.test(htmlRoh);
-        if (leer) return 'Die Signatur ist noch leer. Bitte mindestens Ihren Namen eintragen.';
+        if (leer) return 'Die Signatur ist noch leer. Bitte mindestens deinen Namen eintragen.';
         if (new Blob([html]).size > MAX_HTML_BYTES) {
             return 'Die Signatur ist zu groß (mehr als 3 MB). Bitte kleinere Bilder hochladen oder Bilder als Link einbinden.';
         }
@@ -367,7 +367,7 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
         try {
             const gespeichert = await speichereSignatur(body);
             toast.success(alsStandard
-                ? 'Signatur gespeichert und als Ihre Standard-Signatur gesetzt.'
+                ? 'Signatur gespeichert und als deine Standard-Signatur gesetzt.'
                 : 'Signatur gespeichert.');
             onGespeichert(gespeichert);
         } catch (err) {
@@ -384,8 +384,8 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
         }
         try {
             const ergebnis = await kopiereSignatur(html);
-            if (ergebnis === 'formatiert') toast.success('Signatur kopiert. Sie können sie jetzt z. B. in Outlook einfügen.');
-            else toast.info('Signatur nur als Text kopiert – Ihr Browser unterstützt kein formatiertes Kopieren.');
+            if (ergebnis === 'formatiert') toast.success('Signatur kopiert. Du kannst sie jetzt z. B. in Outlook einfügen.');
+            else toast.info('Signatur nur als Text kopiert – dein Browser unterstützt kein formatiertes Kopieren.');
         } catch (err) {
             toast.error(err instanceof Error ? err.message : 'Signatur konnte nicht kopiert werden.');
         }
@@ -407,8 +407,8 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
                     <h2 className="text-2xl font-bold text-slate-900">{signatur ? 'Signatur bearbeiten' : 'Neue Signatur gestalten'}</h2>
                     <p className="mt-1 text-sm text-slate-500">
                         {gesperrt
-                            ? 'Ihre persönlichen Angaben eintragen – Aussehen und Firmenangaben kommen aus der Firmen-Vorlage. Rechts sehen Sie sofort das Ergebnis.'
-                            : 'Vorlage wählen, Angaben eintragen – rechts sehen Sie sofort, wie die Signatur in der E-Mail aussieht.'}
+                            ? 'Deine persönlichen Angaben eintragen – Aussehen und Firmenangaben kommen aus der Firmen-Vorlage. Rechts siehst du sofort das Ergebnis.'
+                            : 'Vorlage wählen, Angaben eintragen – rechts siehst du sofort, wie die Signatur in der E-Mail aussieht.'}
                     </p>
                 </div>
                 <Button variant="outline" onClick={abbrechen} disabled={beschaeftigt}>
@@ -430,7 +430,7 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
                                     placeholder="z. B. Standard oder Kurz für Antworten"
                                     onChange={(e) => { setName(e.target.value); setGeaendert(true); }}
                                 />
-                                <p className="mt-1 text-xs text-slate-500">Nur für Sie zum Wiederfinden – erscheint nicht in der E-Mail.</p>
+                                <p className="mt-1 text-xs text-slate-500">Nur für dich zum Wiederfinden – erscheint nicht in der E-Mail.</p>
                             </div>
                             {isAdmin && (
                                 <div>
@@ -461,8 +461,8 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
                     {ohneVorlage && modus === 'html' && (
                         <div className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center" role="status">
                             <p className="flex-1 text-sm text-amber-900">
-                                Diese Signatur wurde ohne Vorlage angelegt und lässt sich nur als HTML-Code bearbeiten.
-                                Mit einer Vorlage gestalten Sie sie bequem über das Formular neu.
+                                Diese Signatur wurde ohne Vorlage gestaltet und lässt sich nur als HTML-Code bearbeiten.
+                                Mit einer Vorlage gestaltest du sie bequem über das Formular neu.
                             </p>
                             <div className="flex shrink-0 flex-wrap gap-2">
                                 {angebotFirmenVorlage && (
@@ -480,8 +480,8 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
                     {angebotFirmenVorlage && !(ohneVorlage && modus === 'html') && (
                         <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center" role="status">
                             <p className="flex-1 text-sm text-slate-700">
-                                Ihr Betrieb hat eine Firmen-Vorlage. Diese Signatur ist frei gestaltet und bleibt so, wie sie ist –
-                                auf Wunsch übernehmen Sie das Aussehen der Firmen-Vorlage.
+                                Dein Betrieb hat eine Firmen-Vorlage. Diese Signatur ist frei gestaltet und bleibt so, wie sie ist –
+                                auf Wunsch übernimmst du das Aussehen der Firmen-Vorlage.
                             </p>
                             <Button variant="outline" size="sm" onClick={mitFirmenVorlageNeuGestalten} className="shrink-0">
                                 <Building2 className="h-4 w-4" aria-hidden="true" /> Mit Firmen-Vorlage neu gestalten
@@ -499,18 +499,18 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
                                         <InfoButton titel="Was ist die Firmen-Vorlage?">
                                             <InfoAbschnitt titel="Was passiert im Hintergrund?">
                                                 <p>
-                                                    Ihr Betrieb hat das Aussehen der Signaturen festgelegt: Aufbau, Farbe, Schrift,
+                                                    Dein Betrieb hat das Aussehen der Signaturen festgelegt: Aufbau, Farbe, Schrift,
                                                     Logo, Banner, Firmenangaben, Slogan, Kleingedrucktes und soziale Netzwerke.
                                                 </p>
                                             </InfoAbschnitt>
                                             <InfoAbschnitt titel="Was bewirkt das?">
                                                 <p>
-                                                    Sie tragen nur Ihre persönlichen Angaben ein: Name, Position, Abteilung,
+                                                    Du trägst nur deine persönlichen Angaben ein: Name, Position, Abteilung,
                                                     Telefon, Mobil, E-Mail und Foto. So sehen alle Signaturen im Betrieb gleich aus.
                                                 </p>
                                                 <p>
-                                                    Ändert der Betrieb die Vorlage, bekommt Ihre Signatur das neue Aussehen,
-                                                    sobald Sie sie das nächste Mal öffnen und speichern.
+                                                    Ändert der Betrieb die Vorlage, bekommt deine Signatur das neue Aussehen,
+                                                    sobald du sie das nächste Mal öffnest und speicherst.
                                                 </p>
                                             </InfoAbschnitt>
                                         </InfoButton>
@@ -541,7 +541,7 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
 
                             <Abschnitt titel="Zur Person" icon={<UserRound className="h-4 w-4" />}>
                                 <div className="grid gap-4 sm:grid-cols-2">
-                                    <Feld label="Ihr Name" wert={daten.name} onChange={(v) => aendere('name', v)} placeholder="z. B. Max Mustermann" />
+                                    <Feld label="Dein Name" wert={daten.name} onChange={(v) => aendere('name', v)} placeholder="z. B. Max Mustermann" />
                                     <Feld label="Position" wert={daten.position} onChange={(v) => aendere('position', v)} placeholder="z. B. Metallbaumeister" />
                                     <Feld label="Abteilung" wert={daten.abteilung} onChange={(v) => aendere('abteilung', v)} placeholder="z. B. Technische Planung" />
                                     <Feld label="Firma" gesperrt={gesperrt} wert={daten.firma} onChange={(v) => aendere('firma', v)} placeholder="z. B. Mustermann Metallbau GmbH" />
@@ -566,19 +566,19 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
                                     <InfoButton titel="Bild als Link oder hochladen?">
                                         <InfoAbschnitt titel="Was passiert im Hintergrund?">
                                             <p>
-                                                <strong>Link:</strong> Das Bild bleibt z. B. auf Ihrer Website oder in Dropbox.
+                                                <strong>Link:</strong> Das Bild bleibt z. B. auf deiner Website oder in Dropbox.
                                                 Das E-Mail-Programm des Kunden lädt es beim Öffnen von dort.
                                                 Dropbox-Links werden automatisch so angepasst, dass das Bild direkt angezeigt wird.
                                             </p>
                                             <p>
-                                                <strong>Hochladen:</strong> Das Bild wird in Ihrem Browser verkleinert und
+                                                <strong>Hochladen:</strong> Das Bild wird in deinem Browser verkleinert und
                                                 direkt in die Signatur gespeichert. Es wird nichts extra auf den Server gelegt.
                                             </p>
                                         </InfoAbschnitt>
                                         <InfoAbschnitt titel="Was bewirkt das?">
                                             <p>
                                                 Hochgeladene Bilder sind immer sichtbar, machen jede E-Mail aber etwas größer.
-                                                Wenn Sie die Signatur über die Zwischenablage in Outlook einfügen, zeigt
+                                                Wenn du die Signatur über die Zwischenablage in Outlook einfügst, zeigt
                                                 Outlook hochgeladene Bilder teils nicht an – dann besser einen Link verwenden.
                                             </p>
                                         </InfoAbschnitt>
@@ -587,7 +587,7 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
                             >
                                 <div className="space-y-3">
                                     {info.bilder.foto && (
-                                        <BildFeld art="foto" label="Foto von Ihnen" hinweis="Am besten ein quadratisches Porträt." wert={daten.fotoUrl} onChange={(v) => aendere('fotoUrl', v)} />
+                                        <BildFeld art="foto" label="Foto von dir" hinweis="Am besten ein quadratisches Porträt." wert={daten.fotoUrl} onChange={(v) => aendere('fotoUrl', v)} />
                                     )}
                                     {info.bilder.logo && (
                                         <BildFeld art="logo" label="Firmenlogo" gesperrt={gesperrt} hinweis="PNG mit durchsichtigem Hintergrund sieht am besten aus." wert={daten.logoUrl} onChange={(v) => aendere('logoUrl', v)} />
@@ -599,7 +599,7 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
                                         </>
                                     )}
                                     {((!info.bilder.foto && daten.fotoUrl) || (!info.bilder.logo && daten.logoUrl) || (!info.bilder.banner && daten.bannerUrl)) && (
-                                        <p className="text-xs text-slate-500">Die Vorlage „{info.titel}“ zeigt nicht alle Bilder. Ihre Bilder bleiben aber gespeichert.</p>
+                                        <p className="text-xs text-slate-500">Die Vorlage „{info.titel}“ zeigt nicht alle Bilder. Deine Bilder bleiben aber gespeichert.</p>
                                     )}
                                 </div>
                             </Abschnitt>
@@ -673,8 +673,8 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
                         <Abschnitt titel="HTML-Code" icon={<Code className="h-4 w-4" />}>
                             {!ohneVorlage && (
                                 <p className="mb-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-                                    Sie bearbeiten den Code direkt. Wechseln Sie zurück zum Formular, wird die Signatur
-                                    wieder aus dem Formular erzeugt – Ihre Änderungen am Code gehen dann verloren.
+                                    Du bearbeitest den Code direkt. Wechselst du zurück zum Formular, wird die Signatur
+                                    wieder aus dem Formular erzeugt – deine Änderungen am Code gehen dann verloren.
                                 </p>
                             )}
                             <Label htmlFor={idHtml} className="text-slate-700">HTML der Signatur</Label>
@@ -694,7 +694,7 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
                         <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-slate-300 px-4 py-3">
                             <div>
                                 <p className="text-sm font-medium text-slate-800">Für Profis: HTML direkt bearbeiten</p>
-                                <p className="text-xs text-slate-500">Nur nötig, wenn Sie etwas ändern möchten, das das Formular nicht kann.</p>
+                                <p className="text-xs text-slate-500">Nur nötig, wenn du etwas ändern willst, das das Formular nicht kann.</p>
                             </div>
                             <button
                                 type="button"
@@ -755,7 +755,7 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
                                             <SignaturVorschau html={vorschauHtml} titel="Vorschau der Signatur" />
                                         ) : (
                                             <p className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-xs text-slate-400">
-                                                Hier erscheint Ihre Signatur, sobald Sie etwas eintragen.
+                                                Hier erscheint deine Signatur, sobald du etwas einträgst.
                                             </p>
                                         )}
                                     </div>
@@ -775,11 +775,11 @@ export function SignaturStudio({ signatur, firmenVorlagen = [], firmenVorlagenFe
                         </Button>
                         <InfoButton titel="Was ist die Standard-Signatur?">
                             <InfoAbschnitt titel="Was passiert im Hintergrund?">
-                                <p>Die Signatur wird für Ihren Benutzer als Standard hinterlegt. Jeder Benutzer hat höchstens eine.</p>
+                                <p>Die Signatur wird für deinen Benutzer als Standard hinterlegt. Jeder Benutzer hat höchstens eine.</p>
                             </InfoAbschnitt>
                             <InfoAbschnitt titel="Was bewirkt das?">
                                 <p>
-                                    Beim Schreiben einer neuen E-Mail wird Ihre Standard-Signatur automatisch eingefügt.
+                                    Beim Schreiben einer neuen E-Mail wird deine Standard-Signatur automatisch eingefügt.
                                     Bereits verschickte E-Mails bleiben unverändert.
                                 </p>
                             </InfoAbschnitt>

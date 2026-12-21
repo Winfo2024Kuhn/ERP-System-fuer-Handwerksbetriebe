@@ -91,7 +91,7 @@ In der Lieferantenansicht, Reiter „Dokumente“:
 In der Lieferantenansicht, Reiter „Dokumente“ → „Dokument importieren“:
 1. Ein PDF oder XML wählen. Mit eingerichteter KI liest das Programm die Angaben selbst aus. Ohne KI liest es nur E-Rechnungen; bei anderen Dateien die Angaben von Hand eintragen. Bei einer XML erscheint links gleich die Lesefassung, damit die Rechnung vor dem Speichern lesbar ist (siehe „E-Rechnung vom Lieferanten“ unten). Gespeichert ist zu diesem Zeitpunkt noch nichts.
 2. Angaben prüfen: „Dokumenttyp“, „Dokumentnummer“ (Pflicht), „Dokumentdatum“, Beträge, „Zahlungsziel“, „Bestellnummer“, „Zahlungsart“, „Referenznummer“, Skonto und „Bereits bezahlt“.
-3. „Importieren & Speichern“.
+3. „Speichern“.
 
 Eine Dokumentnummer, die es bei diesem Lieferanten schon gibt, lehnt das Programm ab. Bei Lieferanten mit „Wird immer im Voraus bezahlt“ setzt das Programm „Bereits bezahlt“ beim Hochladen selbst. Wer den Haken im Import von Hand setzt, bekommt als Zahltag das Rechnungsdatum (ohne Datum: heute).
 
@@ -115,7 +115,7 @@ In der Lieferantenansicht, Reiter „Dokumente“, auf den Stift oben rechts an 
 - **Betrag:** den Steuersatz wählen (19 %, 7 %, 0 %) und einen Betrag eintragen, wahlweise brutto oder netto. Den anderen Betrag und die MwSt rechnet das Programm und zeigt sie darunter. Stehen mehrere Steuersätze auf der Rechnung (z. B. eine Vignette mit 22 % und 19 %), „Gemischt“ wählen und Netto und Brutto von der Rechnung abschreiben.
 - **Zahlung** (nur Rechnungen und Gutschriften): „Zahlbar in … Tagen“, das Datum dahinter rechnet das Programm ab dem Rechnungsdatum. Skonto in einer Zeile: Prozent und Tage, Betrag und letzter Tag stehen dahinter.
 - **Bereits bezahlt:** Haken setzen, dann „Bezahlt am“ (vorbelegt mit heute) und die Zahlungsart wählen. Der gezahlte Betrag ist das Brutto, mit „Mit Skonto bezahlt“ abzüglich Skonto. Nur wenn wirklich etwas anderes überwiesen wurde, über „Betrag weicht ab“ den Betrag eintragen.
-- **Zuordnung:** über „Projekt“ oder „Kostenstelle“ die Ziele wählen. Projekte stehen mit Nummer, Bauvorhaben und Kunde da, z. B. „2026/11/09600 – Handlauf Außenbereich (Mustermann)“. Ein Ziel bekommt 100 %, bei mehreren werden Prozent oder Euro eingetragen, das letzte bekommt den Rest. Bei Kostenstellen lassen sich die Kosten über mehrere Jahre verteilen. War die Rechnung nach Positionen aufgeteilt, steht das dort mit „Aufteilung ändern“; mit „Nach Positionen …“ lässt sich jede Position einem Projekt zuordnen.
+- **Zuordnung:** über „Projekt“ oder „Kostenstelle“ die Ziele wählen. Projekte stehen mit Nummer, Bauvorhaben und Kunde da, z. B. „2026/11/09600 – Handlauf Außenbereich (Mustermann)“. Ein Ziel bekommt 100 %, bei mehreren werden Prozent oder Euro eingetragen, das letzte bekommt den Rest. Bei Kostenstellen lassen sich die Kosten über mehrere Jahre verteilen. War die Rechnung nach Positionen aufgeteilt, steht das dort mit „Aufteilung bearbeiten“; mit „Nach Positionen …“ lässt sich jede Position einem Projekt zuordnen.
 - Bei Werkstoffzeugnissen stehen statt Betrag und Zuordnung Werkstoff, Charge und Abmessung.
 
 „Speichern“ sichert alle Angaben und die Zuordnung zusammen; eine Meldung bestätigt das. Was nicht angefasst wurde, bleibt genau so gespeichert, z. B. ein Zahlungsziel ohne Rechnungsdatum oder krumme Beträge. Wird eine bestehende Zuordnung ganz entfernt, steht das im Abschnitt, und beim Speichern fragt das Programm nach. Geht nur die Zuordnung schief, sagt eine Meldung das, die übrigen Angaben sind dann schon gespeichert. An der Karte steht die Zuordnung danach als „Fuhrpark 100 % · 29,51 €“.
@@ -138,7 +138,7 @@ Im Fenster „Dokument bearbeiten“ (Stift am Beleg) im Abschnitt „Zuordnung�
 
 ## Reklamation an einen Lieferanten
 
-In der Lieferantenansicht, Reiter „Reklamationen“ → „Neue Reklamation“: Grund beschreiben, bei Bedarf den Lieferschein suchen und Fotos hinzufügen, dann „Reklamation erstellen“. Mit „Per E-Mail melden“ gehen Beschreibung, Fotos und Lieferschein an den Lieferanten. Ist die Sache erledigt, „Abschließen“.
+In der Lieferantenansicht, Reiter „Reklamationen“ → „Neue Reklamation“: Grund beschreiben, bei Bedarf den Lieferschein suchen und Fotos hinzufügen, dann „Reklamation speichern“. Mit „Per E-Mail melden“ gehen Beschreibung, Fotos und Lieferschein an den Lieferanten. Ist die Sache erledigt, „Abschließen“.
 
 ## Beleg löschen
 

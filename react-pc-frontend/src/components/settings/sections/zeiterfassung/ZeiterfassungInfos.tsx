@@ -23,7 +23,7 @@ export function UrlaubEintrittsjahrInfo() {
             <InfoAbschnitt titel={WIRKUNG}>
                 <ul className="list-disc space-y-0.5 pl-4">
                     <li>Gilt für alle Mitarbeiter mit Eintrittsdatum – für Urlaubsanträge, Resturlaub und den Übertrag ins nächste Jahr. Ausgerechnete Überträge früherer Jahre können sich dadurch ändern, gebuchte Urlaubstage nicht.</li>
-                    <li>„Immer anteilig“ nur wählen, wenn Ihre Arbeitsverträge oder Ihr Tarifvertrag das vorsehen. Im Zweifel beim Steuerbüro oder der Innung nachfragen.</li>
+                    <li>„Immer anteilig“ nur wählen, wenn deine Arbeitsverträge oder dein Tarifvertrag das vorsehen. Im Zweifel beim Steuerbüro oder der Innung nachfragen.</li>
                     <li>Beim Mitarbeiter steht neben dem Urlaubsanspruch, wie er zustande kommt.</li>
                 </ul>
             </InfoAbschnitt>
@@ -44,12 +44,12 @@ export function ResturlaubInfo() {
             <InfoAbschnitt titel={WIRKUNG}>
                 <ul className="list-disc space-y-0.5 pl-4">
                     <li>Resturlaub, Urlaubsanträge und Kalender rechnen mit dieser Regel. Die Handy-App erinnert zwei Monate vorher an den Verfall.</li>
-                    <li>Beim Mitarbeiter können Sie den übernommenen Rest von Hand ändern, z. B. wenn früher auf Papier geplant wurde.</li>
+                    <li>Beim Mitarbeiter kannst du den übernommenen Rest von Hand ändern, z. B. wenn früher auf Papier geplant wurde.</li>
                     <li>Der Rest wird immer neu ausgerechnet: Wer später Urlaub im alten Jahr nachträgt oder den Jahresurlaub eines Mitarbeiters ändert, ändert damit auch den Übertrag.</li>
                     <li>Wurde im alten Jahr mehr Urlaub genommen als da war, wird nichts abgezogen – der Übertrag ist dann 0.</li>
-                    <li>Gesetzlich verfällt der Rest nur, wenn Sie Ihre Leute rechtzeitig und konkret darauf hingewiesen haben, wie viel Urlaub noch offen ist und wann er verfällt – sonst bleibt er erhalten. Die Erinnerung in der Handy-App hilft dabei, ein schriftlicher Hinweis vom Betrieb ist sicherer.</li>
-                    <li>Ein Verfallstag vor dem 31. März ist nur erlaubt, wenn Ihr Tarifvertrag das vorsieht.</li>
-                    <li>Wie viel Urlaub es im Eintrittsjahr gibt, legen Sie in der Karte „Urlaub im Eintrittsjahr“ fest.</li>
+                    <li>Gesetzlich verfällt der Rest nur, wenn du deine Leute rechtzeitig und konkret darauf hingewiesen hast, wie viel Urlaub noch offen ist und wann er verfällt – sonst bleibt er erhalten. Die Erinnerung in der Handy-App hilft dabei, ein schriftlicher Hinweis vom Betrieb ist sicherer.</li>
+                    <li>Ein Verfallstag vor dem 31. März ist nur erlaubt, wenn dein Tarifvertrag das vorsieht.</li>
+                    <li>Wie viel Urlaub es im Eintrittsjahr gibt, legst du in der Karte „Urlaub im Eintrittsjahr“ fest.</li>
                     <li>Gebuchte Urlaubstage ändern sich nicht. Den ersten Übertrag gibt es ins Jahr nach dem Update.</li>
                 </ul>
             </InfoAbschnitt>
@@ -70,7 +70,7 @@ export function StartDerZeiterfassungInfo() {
             <InfoAbschnitt titel={WIRKUNG}>
                 <ul className="list-disc space-y-0.5 pl-4">
                     <li>Monate davor erscheinen nicht mehr als „abschließen“. Der Monat des Einführungstags selbst schon.</li>
-                    <li>Gebuchte Zeiten und schon abgeschlossene Monate bleiben, wie sie sind. Frühere Monate können Sie im Monatsabschluss weiter von Hand prüfen.</li>
+                    <li>Gebuchte Zeiten und schon abgeschlossene Monate bleiben, wie sie sind. Frühere Monate kannst du im Monatsabschluss weiter von Hand prüfen.</li>
                     <li>Leer lassen heißt: keine Grenze.</li>
                 </ul>
             </InfoAbschnitt>
@@ -107,13 +107,13 @@ export function DatevEinrichtenInfo() {
             <InfoAbschnitt titel={HINTERGRUND}>
                 <p>
                     Es wird nichts automatisch an DATEV geschickt. Im Monatsabschluss erstellt „Für DATEV
-                    exportieren“ nach einer Vorprüfung eine LODAS-Textdatei. Die importiert Ihr Steuerbüro.
+                    exportieren“ nach einer Vorprüfung eine LODAS-Textdatei. Die importiert dein Steuerbüro.
                 </p>
             </InfoAbschnitt>
             <InfoAbschnitt titel={WIRKUNG}>
                 <ul className="list-disc space-y-0.5 pl-4">
                     <li>Jede Änderung hier macht eine laufende Vorprüfung ungültig – danach im Monatsabschluss neu prüfen.</li>
-                    <li>Ändern dürfen nur Admins. Exportieren darf, wer Monate abschließen darf.</li>
+                    <li>Bearbeiten dürfen nur Admins. Exportieren darf, wer Monate abschließen darf.</li>
                 </ul>
             </InfoAbschnitt>
         </InfoButton>
@@ -138,7 +138,7 @@ export function PersonalnummerInfo() {
         <InfoButton titel="Personalnummer">
             <InfoAbschnitt titel={WIRKUNG}>
                 <ul className="list-disc space-y-0.5 pl-4">
-                    <li>Muss genau mit der Nummer im DATEV-Programm Ihres Steuerbüros übereinstimmen. Führende Nullen bleiben erhalten.</li>
+                    <li>Muss genau mit der Nummer im DATEV-Programm deines Steuerbüros übereinstimmen. Führende Nullen bleiben erhalten.</li>
                     <li>Ohne Personalnummer kann der Mitarbeiter nicht exportiert werden und bekommt keine eigene Soll/Ist-Auswahl.</li>
                 </ul>
             </InfoAbschnitt>

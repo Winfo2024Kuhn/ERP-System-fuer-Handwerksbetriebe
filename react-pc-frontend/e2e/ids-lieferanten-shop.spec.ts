@@ -171,7 +171,7 @@ test.describe('Lieferanten-Shops – Dokumenteditor', () => {
         await page.getByRole('button', { name: 'Einfügen', exact: true }).click();
         const menue = page.getByRole('menu');
         await expect(menue.getByRole('menuitem', { name: /Material aus Artikelstamm/ })).toContainText('Artikel, die schon im Programm gepflegt sind');
-        await expect(menue.getByRole('menuitem', { name: /Material aus Lieferanten-Shop/ })).toContainText('Muster Großhandel GmbH – aktuelle Einkaufspreise holen');
+        await expect(menue.getByRole('menuitem', { name: /Material aus Lieferanten-Shop/ })).toContainText('Muster Großhandel GmbH – aktuelle Einkaufspreise abrufen');
         await designPruefung(page, info, 'ids-material-menue');
         await menue.getByRole('menuitem', { name: /Material aus Lieferanten-Shop/ }).click();
         const dialog = page.getByRole('dialog', { name: /Aus Lieferanten-Shop übernehmen/ });
@@ -206,8 +206,8 @@ test.describe('Lieferanten-Shops – Dokumenteditor', () => {
         await dialog.getByRole('button', { name: 'In Dokument einfügen' }).click();
 
         // Artikelstamm
-        await expect(dialog.getByRole('checkbox', { name: 'Preis aktualisieren' })).toBeChecked();
-        await expect(dialog.getByRole('button', { name: /^Als Artikel anlegen…/ })).toHaveCount(2);
+        await expect(dialog.getByRole('checkbox', { name: 'Neuen Preis speichern' })).toBeChecked();
+        await expect(dialog.getByRole('button', { name: /^Neuer Artikel…/ })).toHaveCount(2);
         await designPruefung(page, info, 'ids-dialog-artikelstamm');
         await dialog.getByRole('button', { name: 'Überspringen' }).click();
         await expect(dialog).toBeHidden();
@@ -251,7 +251,7 @@ test.describe('Lieferanten-Shops – Dokumenteditor', () => {
 
         // Weitere Artikel holen: neuer Shop-Tab, Hinweis oben im Dialog.
         const zweiterTabKommt = page.waitForEvent('popup');
-        await dialog.getByRole('button', { name: 'Weitere Artikel aus dem Shop holen', exact: true }).click();
+        await dialog.getByRole('button', { name: 'Weitere Artikel aus dem Shop abrufen', exact: true }).click();
         const zweiterTab = await zweiterTabKommt;
         const hinweis = dialog.getByRole('group', { name: 'Weiterer Shop-Besuch' });
         await expect(hinweis).toContainText('Der Shop von Muster Großhandel GmbH ist offen');
@@ -310,32 +310,32 @@ test.describe('Lieferanten-Shops – Dokumenteditor', () => {
         await dialog.getByRole('button', { name: 'In Dokument einfügen' }).click();
 
         // Schritt 4: Silikon bekommt einen neuen Preis, der Mörtel ist unbekannt.
-        await expect(dialog.getByRole('checkbox', { name: 'Preis aktualisieren' })).toBeChecked();
-        await dialog.getByRole('button', { name: 'Als Artikel anlegen… („Injektionsmörtel“)' }).click();
+        await expect(dialog.getByRole('checkbox', { name: 'Neuen Preis speichern' })).toBeChecked();
+        await dialog.getByRole('button', { name: 'Neuer Artikel… („Injektionsmörtel“)' }).click();
 
-        const fenster = page.getByRole('dialog', { name: 'Neuen Artikel anlegen' });
+        const fenster = page.getByRole('dialog', { name: 'Neuer Artikel' });
         await expect(fenster.getByRole('note')).toContainText('Vom Lieferanten-Shop übernommen.');
         const name = fenster.getByLabel('Produktname *');
         await expect(name).toHaveValue('Injektionsmörtel');
         await expect(name).toBeFocused();
-        await designPruefung(page, info, 'ids-artikel-anlegen-vorbelegt', { primaerAktion: fenster.getByRole('button', { name: 'Artikel anlegen' }) });
+        await designPruefung(page, info, 'ids-artikel-anlegen-vorbelegt', { primaerAktion: fenster.getByRole('button', { name: 'Artikel speichern' }) });
         await name.fill('Injektionsmörtel Vinylester 300 ml');
         await fenster.getByRole('button', { name: 'Kategorie wählen' }).click();
         await page.getByText('Dichtstoffe', { exact: true }).click();
         await expect(fenster.getByRole('button', { name: 'Dichtstoffe' })).toBeVisible();
-        await fenster.getByRole('button', { name: 'Artikel anlegen' }).click();
+        await fenster.getByRole('button', { name: 'Artikel speichern' }).click();
 
         await expect(fenster).toBeHidden();
-        await expect(dialog.getByText('Angelegt als A-000501')).toBeVisible();
-        await expect(dialog.getByRole('button', { name: /^Als Artikel anlegen…/ })).toHaveCount(0);
+        await expect(dialog.getByText('Gespeichert als A-000501')).toBeVisible();
+        await expect(dialog.getByRole('button', { name: /^Neuer Artikel…/ })).toHaveCount(0);
         expect(angelegt).toEqual([expect.objectContaining({
             produktname: 'Injektionsmörtel Vinylester 300 ml', externeArtikelnummer: '0903 200', lieferantId: 9,
             preis: 10, verrechnungseinheit: 'STUECK', preiseinheit: 'Stk', kategorieId: 3, preisQuelle: 'IDS_SHOP',
         })]);
         await designPruefung(page, info, 'ids-dialog-artikelstamm-angelegt');
 
-        // „Übernehmen“ schickt nur noch die Preis-Aktualisierung.
-        await dialog.getByRole('button', { name: 'Übernehmen' }).click();
+        // „Speichern“ schickt nur noch die Preis-Aktualisierung.
+        await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
         await expect(dialog).toBeHidden();
         expect(stub.artikelstammAufrufe).toBe(1);
         expect(stub.artikelstammAuftraege).toEqual([{ aktualisieren: [{ index: 0, einkaufspreis: 4 }], neuAnlegen: [] }]);

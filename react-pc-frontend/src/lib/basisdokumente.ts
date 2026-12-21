@@ -37,7 +37,7 @@ export function basisdokumentSperre(typ: string, dokumente: readonly BasisFelder
     if (typ === 'NACHTRAGSANGEBOT') {
         return aktive.some(d => d.typ === 'ANGEBOT')
             ? { gesperrt: false }
-            : { gesperrt: true, grund: 'Zuerst ein Angebot anlegen' };
+            : { gesperrt: true, grund: 'Zuerst ein Angebot erstellen' };
     }
     if (aktive.length === 0) {
         return { gesperrt: false };

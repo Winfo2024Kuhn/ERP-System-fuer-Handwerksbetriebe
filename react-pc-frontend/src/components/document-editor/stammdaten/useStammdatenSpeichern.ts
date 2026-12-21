@@ -83,7 +83,7 @@ export function useStammdatenSpeichern({ blocks, isLocked, leistungen, setLeistu
         setOffen(null);
         setLeistungen(vorher => ersetzeOderAnhaengen(vorher, leistung));
         if (art.modus === 'aendern') {
-            toast.success(`Leistung „${leistung.name}“ in den Stammdaten geändert.`);
+            toast.success(`Leistung „${leistung.name}“ in den Stammdaten gespeichert.`);
             return;
         }
         if (id && !isLocked) verknuepfe(id, { leistungId: leistung.id, kategorieId: art.ordner.id }, 'Als neue Leistung gespeichert');

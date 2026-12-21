@@ -121,10 +121,10 @@ Zusätzlich zeigen Angebote den Freigabe-Status („Angenommen · Datum“, „W
 
 Damit zwei Personen nicht gleichzeitig dasselbe Dokument überschreiben:
 
-- Wer ein gespeichertes Dokument im Dokument-Editor öffnet, bekommt automatisch die **Bearbeitungssperre** (`DatensatzLock`, Typ `AUSGANG`), sofern sie frei ist. Kollegen sehen dann: „*Name* bearbeitet das gerade — Sie sehen den aktuellen Stand.“ und lesen nur mit.
-- Mit **„Fertig“** geben Sie die Sperre frei, mit **„Bearbeiten“** holen Sie sie wieder. Beim Schließen des Editors (X) wird gespeichert und freigegeben; schließt der Browser den Tab nicht selbst, erscheint ein Hinweis, dass Sie den Tab jetzt schließen können.
-- Nach **5 Minuten ohne Aktivität** wird automatisch gespeichert und freigegeben. 60 Sekunden vorher erscheint: „Wird in 60 Sekunden freigegeben — bewegen Sie die Maus, um weiterzuarbeiten.“
-- Zusätzlich trägt jedes Dokument eine **Versionsnummer**. Hat inzwischen jemand anderes gespeichert, wird der Speicherversuch abgelehnt (HTTP 409): „Jemand anders hat … gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden.“
+- Wer ein gespeichertes Dokument im Dokument-Editor öffnet, bekommt automatisch die **Bearbeitungssperre** (`DatensatzLock`, Typ `AUSGANG`), sofern sie frei ist. Kollegen sehen dann: „*Name* bearbeitet das gerade — du siehst den aktuellen Stand.“ und lesen nur mit.
+- Mit **„Fertig“** gibst du die Sperre frei, mit **„Bearbeiten“** holst du sie wieder. Beim Schließen des Editors (X) wird gespeichert und freigegeben; schließt der Browser den Tab nicht selbst, erscheint ein Hinweis, dass du den Tab jetzt schließen kannst.
+- Nach **5 Minuten ohne Aktivität** wird automatisch gespeichert und freigegeben. 60 Sekunden vorher erscheint: „Wird in 60 Sekunden freigegeben — beweg die Maus, um weiterzuarbeiten.“
+- Zusätzlich trägt jedes Dokument eine **Versionsnummer**. Hat inzwischen jemand anderes gespeichert, wird der Speicherversuch abgelehnt (HTTP 409): „Jemand anders hat … gerade gespeichert. Deine Änderungen wurden nicht gespeichert — bitte neu laden.“
 - Speichern (`PUT /api/ausgangs-dokumente/{id}`) ist nur mit gehaltener Sperre möglich.
 
 Im Editor lassen sich die letzten bis zu **20 Änderungsschritte** rückgängig machen bzw. wiederholen (Strg+Z / Strg+Y). Gesperrte Dokumente bieten das nicht an.

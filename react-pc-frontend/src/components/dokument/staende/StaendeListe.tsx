@@ -101,7 +101,7 @@ export function StaendeListe({ dokumentId, dokumentNummer, dokument, imEditor = 
                     {keinStand ? (
                         <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-sm text-slate-600">
                             <History className="mx-auto mb-2 w-6 h-6 text-slate-400" aria-hidden="true" />
-                            Noch kein Stand. Ein Stand entsteht, sobald Sie das Dokument drucken, als PDF speichern oder per E-Mail verschicken.
+                            Noch kein Stand. Ein Stand entsteht, sobald du das Dokument druckst, als PDF speicherst oder per E-Mail verschickst.
                         </div>
                     ) : (
                         <div className="space-y-3">

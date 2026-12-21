@@ -42,9 +42,9 @@ function KeinRecht() {
             <AlertCircle className="w-12 h-12 mx-auto mb-3 text-amber-500" aria-hidden="true" />
             <p className="font-medium text-amber-900">Keine Berechtigung für Belege</p>
             <p className="text-sm mt-2 text-amber-800 max-w-md mx-auto">
-                Ihr Benutzer darf Belege nicht sehen. Ein Administrator kann Ihre Abteilung unter
+                Dein Benutzer darf Belege nicht sehen. Ein Administrator kann deine Abteilung unter
                 {' '}<strong>Einstellungen → Abteilungen & Rechte</strong> für Belege freischalten.
-                Prüfen Sie auch, ob Ihr Login mit einem Mitarbeiter verknüpft ist (gleiche E-Mail).
+                Prüf auch, ob dein Login mit einem Mitarbeiter verknüpft ist (gleiche E-Mail).
             </p>
         </Card>
     );

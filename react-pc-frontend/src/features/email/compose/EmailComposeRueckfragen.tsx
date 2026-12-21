@@ -84,7 +84,7 @@ export function AdresseSpeichernDialog({ stand, kundeId, zuordnung }: AdresseSpe
                         </p>
                     </div>
                 </div>
-                <p className="text-sm text-slate-600 mb-4">Möchten Sie diese E-Mail-Adresse für zukünftige Verwendung speichern?</p>
+                <p className="text-sm text-slate-600 mb-4">Willst du diese E-Mail-Adresse für später speichern?</p>
                 <div className="flex flex-col gap-2">
                     {kundeId && <SpeichernKnopf stand={stand} ziel="kunde" text="Beim Kunden speichern" />}
                     {zuordnung?.typ === 'PROJEKT' && <SpeichernKnopf stand={stand} ziel="projekt" text="Als Projekt-E-Mail speichern" />}

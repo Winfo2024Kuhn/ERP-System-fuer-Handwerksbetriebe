@@ -2,7 +2,7 @@ import { monatsName } from '../../../lib/datum';
 import { berechneErfolg, letzterGezaehlterMonat, type ErfolgsSumme } from '../erfolgsRechnung';
 import type { MonatsumsatzDto } from '../erfolgsanalyseTypen';
 
-/** Die zwei Spalten von „So stehen Sie gerade“: ein Monat und das Jahr bis heute. */
+/** Die zwei Spalten von „So stehst du gerade“: ein Monat und das Jahr bis heute. */
 export interface StandSpalten {
     monatTitel: string;
     jahrTitel: string;
@@ -18,7 +18,7 @@ interface Zeitraum {
 }
 
 /**
- * Rechnet die Übersicht „So stehen Sie gerade“. Ohne Monatswahl zeigt die erste Spalte
+ * Rechnet die Übersicht „So stehst du gerade“. Ohne Monatswahl zeigt die erste Spalte
  * den aktuellen Monat (in abgeschlossenen Jahren den Dezember). Die zweite Spalte zählt
  * das Jahr bis zum aktuellen Monat, damit feste Kosten künftiger Monate nicht mitzählen.
  */

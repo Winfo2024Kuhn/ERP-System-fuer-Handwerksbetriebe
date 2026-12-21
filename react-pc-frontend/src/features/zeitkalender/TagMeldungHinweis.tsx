@@ -7,13 +7,13 @@ const HINWEISE: Record<TagLinkAnlass, { titel: string; text: string; hintergrund
         titel: 'Überschneidung Handy/Büro',
         text: 'Hier haben sich Handy- und Büro-Zeiten überschnitten. Die betroffenen Einträge sind markiert.',
         hintergrund: 'Das Handy hat Zeiten für diesen Tag geschickt, oft später, weil es ohne Netz gestempelt hat. Wo sie sich mit Einträgen aus dem Büro überschnitten, hat das Programm die Handy-Zeit behalten und den Büro-Eintrag gekürzt, geteilt oder entfernt.',
-        wirkung: 'Die markierten Einträge sind die betroffenen. Stimmen die Büro-Zeiten, korrigieren Sie sie hier wie gewohnt. Jede Änderung steht im Änderungsprotokoll. Einträge in abgeschlossenen Monaten ändert das Programm nie von selbst.',
+        wirkung: 'Die markierten Einträge sind die betroffenen. Stimmen die Büro-Zeiten, korrigierst du sie hier wie gewohnt. Jede Änderung steht im Änderungsprotokoll. Einträge in abgeschlossenen Monaten ändert das Programm nie von selbst.',
     },
     'ohne-feierabend': {
         titel: 'Zeiten ohne Feierabend',
         text: 'Hier fehlt ein Feierabend. Das Ende wurde automatisch gesetzt.',
         hintergrund: 'Wurde am Handy kein Feierabend gestempelt, beendet das Programm die Buchung abends automatisch mit einer geschätzten Uhrzeit. Kommt der echte Feierabend später noch vom Handy, ersetzt er diese Zeit.',
-        wirkung: 'Die geschätzte Zeit zählt bis dahin voll in die Stunden. Überschneidet sie sich mit anderen Einträgen (ebenfalls markiert), zählen diese Stunden doppelt. Tragen Sie das echte Ende hier ein.',
+        wirkung: 'Die geschätzte Zeit zählt bis dahin voll in die Stunden. Überschneidet sie sich mit anderen Einträgen (ebenfalls markiert), zählen diese Stunden doppelt. Trag das echte Ende hier ein.',
     },
 };
 

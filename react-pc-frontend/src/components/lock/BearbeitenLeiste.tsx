@@ -39,7 +39,7 @@ export interface BearbeitenLeisteProps {
     bearbeitenGesperrtGrund?: string;
     /**
      * true, wenn die aufrufende Seite GERADE den Lesen-Modus ohne fremden
-     * Halter zeigt -- steuert den ruhigen Hinweis "Sie lesen nur mit.", der
+     * Halter zeigt -- steuert den ruhigen Hinweis "Du liest nur mit.", der
      * sonst die linke Haelfte der Leiste leer liesse (Design-Review-Befund
      * zu Abschnitt 6). Bewusst ein expliziter Prop statt einer Ableitung
      * aus modus/kannBearbeiten: 'idle' (frisch freigegeben) und
@@ -70,7 +70,7 @@ export interface BearbeitenLeisteProps {
  * eigenstaendiger Timer, der mit dem ersten aus dem Takt geraet).
  *
  * Reihenfolge im Markup (Design-Review zu Abschnitt 6, Nachschaerfung):
- * die drei Status-Baender ("Sie lesen nur mit.", Countdown, Verbindung weg)
+ * die drei Status-Baender ("Du liest nur mit.", Countdown, Verbindung weg)
  * stehen VOR dem Umschalt-Knopf. Nach dem Knopf folgt hoechstens noch der
  * unsichtbare `sr-only`-Beschreibungs-Span fuer `aria-describedby`
  * (`bearbeitenGesperrtGrund`) -- der nimmt keinen Platz ein und zaehlt fuer
@@ -104,7 +104,7 @@ export function BearbeitenLeiste({
     return (
         <div className="flex flex-wrap items-center gap-3">
             {modus === 'lesen' && zeigeNurLesenHinweis && (
-                <p className="text-sm text-slate-500">Sie lesen nur mit.</p>
+                <p className="text-sm text-slate-500">Du liest nur mit.</p>
             )}
 
             {verbleibendeSekunden !== null && (
@@ -114,7 +114,7 @@ export function BearbeitenLeiste({
                     className="flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-800"
                 >
                     <Timer className="w-4 h-4 shrink-0 text-amber-600" aria-hidden="true" />
-                    {`Wird in ${verbleibendeSekunden} Sekunden freigegeben — bewegen Sie die Maus, um weiterzuarbeiten.`}
+                    {`Wird in ${verbleibendeSekunden} Sekunden freigegeben — beweg die Maus, um weiterzuarbeiten.`}
                 </div>
             )}
 
@@ -124,7 +124,7 @@ export function BearbeitenLeiste({
                     className="flex items-center gap-1.5 rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700"
                 >
                     <WifiOff className="w-4 h-4 shrink-0 text-red-600" aria-hidden="true" />
-                    Verbindung weg — Ihre Änderungen sind noch nicht gespeichert.
+                    Verbindung weg — deine Änderungen sind noch nicht gespeichert.
                 </div>
             )}
 

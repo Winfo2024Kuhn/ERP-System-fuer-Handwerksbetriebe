@@ -41,7 +41,7 @@ describe('SignaturStudio – neue Signatur', () => {
     it('füllt Name und Firmendaten vor und zeigt sie in der Live-Vorschau', async () => {
         zeige();
         await studioDa();
-        await waitFor(() => expect(feld('Ihr Name').value).toBe('Max Mustermann'));
+        await waitFor(() => expect(feld('Dein Name').value).toBe('Max Mustermann'));
         await waitFor(() => expect(feld('Firma').value).toBe('Mustermann Metallbau GmbH'));
         expect(feld('Telefon').value).toBe('0931 123456');
         expect(feld('Adresse').value).toBe('Musterstraße 1, 12345 Musterstadt');
@@ -54,7 +54,7 @@ describe('SignaturStudio – neue Signatur', () => {
     it('Live-Vorschau aktualisiert sich beim Tippen und beim Vorlagen-Wechsel', async () => {
         const { user } = zeige();
         await studioDa();
-        await waitFor(() => expect(feld('Ihr Name').value).toBe('Max Mustermann'));
+        await waitFor(() => expect(feld('Dein Name').value).toBe('Max Mustermann'));
         await user.type(feld('Position'), 'Metallbaumeister');
         await waitFor(() => expect(vorschau()).toContain('Metallbaumeister'));
 
@@ -67,9 +67,9 @@ describe('SignaturStudio – neue Signatur', () => {
     it('Vorschau ist abgeschottet: sandbox ohne Skripte und CSP', async () => {
         const { user } = zeige();
         await studioDa();
-        await waitFor(() => expect(feld('Ihr Name').value).toBe('Max Mustermann'));
-        await user.clear(feld('Ihr Name'));
-        await user.type(feld('Ihr Name'), '<img src=x onerror=alert(1)>');
+        await waitFor(() => expect(feld('Dein Name').value).toBe('Max Mustermann'));
+        await user.clear(feld('Dein Name'));
+        await user.type(feld('Dein Name'), '<img src=x onerror=alert(1)>');
         const iframe = screen.getByTitle('Vorschau der Signatur');
         expect(iframe.getAttribute('sandbox')).toBe('allow-same-origin');
         await waitFor(() => expect(vorschau()).toContain('&lt;img src=x onerror=alert(1)&gt;'));
@@ -98,17 +98,17 @@ describe('SignaturStudio – neue Signatur', () => {
     it('„Speichern & als meine Standard-Signatur“ schickt alsStandard: true', async () => {
         const { mock, user } = zeige();
         await studioDa();
-        await waitFor(() => expect(feld('Ihr Name').value).toBe('Max Mustermann'));
+        await waitFor(() => expect(feld('Dein Name').value).toBe('Max Mustermann'));
         await user.click(screen.getByRole('button', { name: /Speichern & als meine Standard-Signatur/ }));
         await waitFor(() => expect(aufrufe(mock, '/api/email/signatures', 'POST')).toHaveLength(1));
         expect(gesendeterBody(mock).alsStandard).toBe(true);
-        expect(await screen.findByText('Signatur gespeichert und als Ihre Standard-Signatur gesetzt.')).toBeInTheDocument();
+        expect(await screen.findByText('Signatur gespeichert und als deine Standard-Signatur gesetzt.')).toBeInTheDocument();
     });
 
     it('prüft vorher: ohne Namen der Signatur kein Speichern', async () => {
         const { mock, user } = zeige();
         await studioDa();
-        await waitFor(() => expect(feld('Ihr Name').value).toBe('Max Mustermann'));
+        await waitFor(() => expect(feld('Dein Name').value).toBe('Max Mustermann'));
         await user.clear(feld('Name der Signatur'));
         await user.click(screen.getByRole('button', { name: 'Speichern' }));
         expect(await screen.findByText('Bitte der Signatur einen Namen geben, z. B. „Standard“.')).toBeInTheDocument();
@@ -120,17 +120,17 @@ describe('SignaturStudio – neue Signatur', () => {
             extra: (url) => (url.pathname === '/api/firma' ? new Response(null, { status: 204 }) : undefined),
         });
         await studioDa();
-        await waitFor(() => expect(feld('Ihr Name').value).toBe('Max Mustermann'));
-        await user.clear(feld('Ihr Name'));
+        await waitFor(() => expect(feld('Dein Name').value).toBe('Max Mustermann'));
+        await user.clear(feld('Dein Name'));
         await user.click(screen.getByRole('button', { name: 'Speichern' }));
-        expect(await screen.findByText('Die Signatur ist noch leer. Bitte mindestens Ihren Namen eintragen.')).toBeInTheDocument();
+        expect(await screen.findByText('Die Signatur ist noch leer. Bitte mindestens deinen Namen eintragen.')).toBeInTheDocument();
         expect(aufrufe(mock, '/api/email/signatures', 'POST')).toHaveLength(0);
     });
 
     it('Fehler vom Server: deutsche Meldung als Toast, Studio bleibt offen', async () => {
         const { user, onGespeichert } = zeige({ speichern: { status: 400, body: { message: 'Ein eingebettetes Bild ist größer als 1 MB.' } } });
         await studioDa();
-        await waitFor(() => expect(feld('Ihr Name').value).toBe('Max Mustermann'));
+        await waitFor(() => expect(feld('Dein Name').value).toBe('Max Mustermann'));
         await user.click(screen.getByRole('button', { name: 'Speichern' }));
         expect(await screen.findByText('Ein eingebettetes Bild ist größer als 1 MB.')).toBeInTheDocument();
         expect(onGespeichert).not.toHaveBeenCalled();
@@ -139,7 +139,7 @@ describe('SignaturStudio – neue Signatur', () => {
     it('Abbrechen ohne Änderungen schließt sofort, mit Änderungen erst nach Rückfrage', async () => {
         const { user, onAbbrechen } = zeige();
         await studioDa();
-        await waitFor(() => expect(feld('Ihr Name').value).toBe('Max Mustermann'));
+        await waitFor(() => expect(feld('Dein Name').value).toBe('Max Mustermann'));
         await user.click(screen.getByRole('button', { name: 'Abbrechen' }));
         expect(onAbbrechen).toHaveBeenCalledTimes(1);
 
@@ -157,9 +157,9 @@ describe('SignaturStudio – neue Signatur', () => {
         await studioDa();
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write, writeText: vi.fn() } });
         vi.stubGlobal('ClipboardItem', class { constructor(public daten: Record<string, Blob>) {} });
-        await waitFor(() => expect(feld('Ihr Name').value).toBe('Max Mustermann'));
+        await waitFor(() => expect(feld('Dein Name').value).toBe('Max Mustermann'));
         await user.click(screen.getByRole('button', { name: 'In Zwischenablage kopieren' }));
-        expect(await screen.findByText('Signatur kopiert. Sie können sie jetzt z. B. in Outlook einfügen.')).toBeInTheDocument();
+        expect(await screen.findByText('Signatur kopiert. Du kannst sie jetzt z. B. in Outlook einfügen.')).toBeInTheDocument();
         expect(write).toHaveBeenCalledTimes(1);
     });
 
@@ -176,7 +176,7 @@ describe('SignaturStudio – neue Signatur', () => {
     it('Bilder-Felder passen zur Vorlage; ungültiger Link wird angemahnt, Dropbox-Link aufbereitet', async () => {
         const { user } = zeige();
         await studioDa();
-        expect(screen.getByRole('group', { name: 'Foto von Ihnen' })).toBeInTheDocument();
+        expect(screen.getByRole('group', { name: 'Foto von dir' })).toBeInTheDocument();
         expect(screen.queryByRole('group', { name: 'Banner' })).toBeNull();
 
         const logo = screen.getByLabelText('Firmenlogo: Link zum Bild');
@@ -190,7 +190,7 @@ describe('SignaturStudio – neue Signatur', () => {
 
         await user.click(screen.getByRole('radio', { name: /Mit Banner/ }));
         expect(screen.getByRole('group', { name: 'Banner' })).toBeInTheDocument();
-        expect(screen.queryByRole('group', { name: 'Foto von Ihnen' })).toBeNull();
+        expect(screen.queryByRole('group', { name: 'Foto von dir' })).toBeNull();
     });
 
     it('Bild hochladen: unerlaubter Dateityp gibt eine Meldung', async () => {
@@ -209,7 +209,7 @@ describe('SignaturStudio – Admin', () => {
         const { mock, user } = zeige({ admin: true });
         await studioDa();
         const auswahl = await screen.findByRole('combobox', { name: /Gehört zu/ });
-        await waitFor(() => expect(auswahl).toHaveTextContent('Erika Admin (Sie)'));
+        await waitFor(() => expect(auswahl).toHaveTextContent('Erika Admin (du)'));
         await waitFor(() => expect(aufrufe(mock, '/api/frontend-users')).toHaveLength(1));
         await user.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(aufrufe(mock, '/api/email/signatures', 'POST')).toHaveLength(1));
@@ -258,7 +258,7 @@ describe('SignaturStudio – HTML-Modus', () => {
         await studioDa();
         const code = screen.getByLabelText('HTML der Signatur') as HTMLTextAreaElement;
         expect(code.value).toBe('<p>Alte Signatur</p>');
-        expect(screen.getByText(/ohne Vorlage angelegt/)).toBeInTheDocument();
+        expect(screen.getByText(/ohne Vorlage gestaltet/)).toBeInTheDocument();
         expect(screen.queryByRole('switch')).toBeNull();
         await user.type(code, '<p>Neu</p>');
         await waitFor(() => expect(vorschau()).toContain('<p>Neu</p>'));
@@ -272,7 +272,7 @@ describe('SignaturStudio – HTML-Modus', () => {
         await studioDa();
         await user.click(screen.getByRole('button', { name: /Mit Vorlage neu gestalten/ }));
         await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Neu gestalten' }));
-        await waitFor(() => expect(feld('Ihr Name').value).toBe('Max Mustermann'));
+        await waitFor(() => expect(feld('Dein Name').value).toBe('Max Mustermann'));
         await waitFor(() => expect(feld('Firma').value).toBe('Mustermann Metallbau GmbH'));
         await user.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(aufrufe(mock, '/api/email/signatures', 'POST')).toHaveLength(1));
@@ -347,7 +347,7 @@ describe('SignaturStudio – Mitarbeiter mit Firmen-Vorlage', () => {
         expect(screen.queryByRole('switch', { name: 'HTML direkt bearbeiten' })).toBeNull();
 
         // Vorbelegt: eigener Name und Telefon der Vorlage – keine anderen persönlichen Angaben der Vorlage
-        expect(feld('Ihr Name').value).toBe('Max Mustermann');
+        expect(feld('Dein Name').value).toBe('Max Mustermann');
         expect(feld('Telefon').value).toBe('0931 555000');
         expect(feld('Position').value).toBe('');
         expect(feld('E-Mail').value).toBe('');
@@ -367,7 +367,7 @@ describe('SignaturStudio – Mitarbeiter mit Firmen-Vorlage', () => {
         expect(within(logo).getByText('Vom Betrieb festgelegt')).toBeInTheDocument();
         expect(within(logo).queryByRole('button', { name: 'Bild hochladen' })).toBeNull();
         expect(screen.queryByLabelText('Firmenlogo: Link zum Bild')).toBeNull();
-        for (const name of ['Ihr Name', 'Position', 'Abteilung', 'Telefon', 'Mobil', 'E-Mail']) expect(feld(name)).toBeEnabled();
+        for (const name of ['Dein Name', 'Position', 'Abteilung', 'Telefon', 'Mobil', 'E-Mail']) expect(feld(name)).toBeEnabled();
 
         await user.type(feld('Position'), 'Metallbaumeister');
         await user.clear(feld('Telefon'));
@@ -466,7 +466,7 @@ describe('SignaturStudio – Mitarbeiter mit Firmen-Vorlage', () => {
         await user.click(screen.getByRole('button', { name: /Mit Firmen-Vorlage neu gestalten/ }));
         await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Neu gestalten' }));
         await waitFor(() => expect(feld('Firma').value).toBe('Mustermann Metallbau GmbH – Hauptsitz'));
-        expect(feld('Ihr Name').value).toBe('Max Mustermann');
+        expect(feld('Dein Name').value).toBe('Max Mustermann');
         expect(screen.queryByLabelText('HTML der Signatur')).toBeNull();
     });
 

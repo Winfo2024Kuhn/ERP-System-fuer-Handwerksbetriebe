@@ -230,15 +230,15 @@ describe('Vorhandenen Link bearbeiten', () => {
         mitLink();
         const leiste = screen.getByRole('toolbar', { name: 'Link' });
         expect(leiste).toHaveTextContent('alt.example.com/freigabe');
-        for (const name of ['Link ändern', 'Link öffnen', 'Link entfernen']) {
+        for (const name of ['Link bearbeiten', 'Link öffnen', 'Link entfernen']) {
             expect(within(leiste).getByRole('button', { name })).toBeInTheDocument();
         }
     });
 
     it('ändert Text und Adresse über den Dialog', async () => {
         const { editor, onInput } = mitLink();
-        await userEvent.click(linkLeiste().getByRole('button', { name: 'Link ändern' }));
-        const dialog = await screen.findByRole('dialog', { name: 'Link ändern' });
+        await userEvent.click(linkLeiste().getByRole('button', { name: 'Link bearbeiten' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Link bearbeiten' });
         const text = within(dialog).getByLabelText('Angezeigter Text');
         expect(text).toHaveValue('alter Link');
         expect(within(dialog).getByLabelText('Link-Adresse')).toHaveValue('https://alt.example.com/freigabe');
@@ -261,10 +261,10 @@ describe('Vorhandenen Link bearbeiten', () => {
         expect(screen.getByRole('button', { name: 'Unterstrichen' })).toHaveAttribute('aria-pressed', 'false');
     });
 
-    it('Strg+K im Link öffnet „Link ändern“', async () => {
+    it('Strg+K im Link öffnet „Link bearbeiten“', async () => {
         const { editor } = mitLink();
         fireEvent.keyDown(editor, { key: 'K', metaKey: true });
-        expect(await screen.findByRole('dialog', { name: 'Link ändern' })).toBeInTheDocument();
+        expect(await screen.findByRole('dialog', { name: 'Link bearbeiten' })).toBeInTheDocument();
     });
 
     it('entfernt den Link, der Text bleibt', async () => {
@@ -298,11 +298,11 @@ describe('Vorhandenen Link bearbeiten', () => {
         expect(screen.queryByRole('toolbar', { name: 'Link' })).not.toBeInTheDocument();
     });
 
-    it('Link-Knopf der Leiste heißt im Link „Link ändern“ und ist gedrückt', () => {
+    it('Link-Knopf der Leiste heißt im Link „Link bearbeiten“ und ist gedrückt', () => {
         mitLink();
-        const knopf = within(screen.getByRole('toolbar', { name: 'Formatierung' })).getByRole('button', { name: 'Link ändern' });
+        const knopf = within(screen.getByRole('toolbar', { name: 'Formatierung' })).getByRole('button', { name: 'Link bearbeiten' });
         expect(knopf).toHaveAttribute('aria-pressed', 'true');
-        expect(knopf.getAttribute('title')).toMatch(/^Link ändern/);
+        expect(knopf.getAttribute('title')).toMatch(/^Link bearbeiten/);
     });
 
     it('Tab aus der Leiste verlässt das Feld, Shift+Tab geht zurück ins Feld', () => {
@@ -314,7 +314,7 @@ describe('Vorhandenen Link bearbeiten', () => {
         editor.focus();
 
         fireEvent.keyDown(editor, { key: 'Tab' });
-        const aendern = linkLeiste().getByRole('button', { name: 'Link ändern' });
+        const aendern = linkLeiste().getByRole('button', { name: 'Link bearbeiten' });
         expect(aendern).toHaveFocus();
         fireEvent.keyDown(aendern, { key: 'Tab' });
         expect(screen.getByRole('button', { name: 'Weiter' })).toHaveFocus();
@@ -329,7 +329,7 @@ describe('Vorhandenen Link bearbeiten', () => {
         expect(screen.queryByRole('toolbar', { name: 'Link' })).not.toBeInTheDocument();
         fireEvent.mouseUp(editor);
         fireEvent.keyDown(editor, { key: 'Tab' });
-        fireEvent.keyDown(linkLeiste().getByRole('button', { name: 'Link ändern' }), { key: 'Tab', shiftKey: true });
+        fireEvent.keyDown(linkLeiste().getByRole('button', { name: 'Link bearbeiten' }), { key: 'Tab', shiftKey: true });
         expect(editor).toHaveFocus();
         act(() => { document.dispatchEvent(new Event('selectionchange')); });
         expect(screen.queryByRole('toolbar', { name: 'Link' })).not.toBeInTheDocument();
@@ -339,7 +339,7 @@ describe('Vorhandenen Link bearbeiten', () => {
         const { editor } = mitLink();
         editor.focus();
         fireEvent.keyDown(editor, { key: 'Tab' });
-        expect(linkLeiste().getByRole('button', { name: 'Link ändern' })).toHaveFocus();
+        expect(linkLeiste().getByRole('button', { name: 'Link bearbeiten' })).toHaveFocus();
     });
 });
 

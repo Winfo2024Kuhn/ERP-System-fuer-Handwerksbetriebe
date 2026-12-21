@@ -10,9 +10,9 @@ import type { SatzVergleichZeile, StundensatzErgebnis } from './stundensatzTypen
 export function SatzVergleichKarte({ ergebnis }: { ergebnis: StundensatzErgebnis }) {
     const { satzVergleich, anzahlZuNiedrig } = ergebnis;
     return (
-        <SchrittKarte titel="Ihre Sätze im Vergleich" info={<SatzVergleichInfo />} className="xl:col-span-2">
+        <SchrittKarte titel="Deine Sätze im Vergleich" info={<SatzVergleichInfo />} className="xl:col-span-2">
             {ergebnis.verkaufspreisProStunde <= 0 ? (
-                <LeerHinweis text="Sobald es einen Verkaufspreis gibt, steht hier der Vergleich mit Ihren Arbeitsgängen." />
+                <LeerHinweis text="Sobald es einen Verkaufspreis gibt, steht hier der Vergleich mit deinen Arbeitsgängen." />
             ) : satzVergleich.length === 0 ? (
                 <LeerHinweis text="Noch keine Arbeitsgänge zum Vergleichen." />
             ) : (

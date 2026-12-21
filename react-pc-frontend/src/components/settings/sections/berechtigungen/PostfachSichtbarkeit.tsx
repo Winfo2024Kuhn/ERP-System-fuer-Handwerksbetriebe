@@ -189,7 +189,7 @@ export function PostfachSichtbarkeit({
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {([
                     { alle: true, titel: 'Alle im Betrieb', text: 'Jeder, der sich im Programm anmeldet, sieht die Mails.' },
-                    { alle: false, titel: 'Nur bestimmte', text: 'Nur die Abteilungen und Benutzer, die Sie anhaken.' },
+                    { alle: false, titel: 'Nur bestimmte', text: 'Nur die Abteilungen und Benutzer, die du anhakst.' },
                 ] as const).map(option => {
                     const an = wert.sichtbarFuerAlle === option.alle;
                     return (
@@ -227,7 +227,7 @@ export function PostfachSichtbarkeit({
                             eintraege={abteilungsEintraege}
                             gewaehlt={wert.abteilungIds}
                             onUmschalten={(abteilungId) => onChange({ ...wert, abteilungIds: umschalten(wert.abteilungIds, abteilungId) })}
-                            leerText="Noch keine Abteilungen angelegt."
+                            leerText="Noch keine Abteilungen."
                             fehlerText="Abteilungen konnten nicht geladen werden."
                             disabled={disabled}
                         />
@@ -240,7 +240,7 @@ export function PostfachSichtbarkeit({
                             eintraege={benutzerEintraege}
                             gewaehlt={wert.benutzerIds}
                             onUmschalten={(benutzerId) => onChange({ ...wert, benutzerIds: umschalten(wert.benutzerIds, benutzerId) })}
-                            leerText="Noch keine Benutzer angelegt."
+                            leerText="Noch keine Benutzer."
                             fehlerText="Benutzer konnten nicht geladen werden."
                             disabled={disabled}
                         />

@@ -183,7 +183,7 @@ describe('keineWeitereRechnungHinweis', () => {
         const hinweis = keineWeitereRechnungHinweis({ restbetrag: 0, abschliessendeRechnungNummer: 'RE-2026-0042' });
         expect(hinweis).toContain('Dieser Auftrag ist mit Rechnung RE-2026-0042 abgeschlossen.');
         expect(hinweis).toContain('storniert oder ihr Entwurf gelöscht');
-        expect(hinweis).toContain('Eine Auftragsbestätigung können Sie weiterhin anlegen.');
+        expect(hinweis).toContain('Eine Auftragsbestätigung kannst du weiterhin erstellen.');
     });
 
     it('meldet ohne abschliessende Rechnung den aufgebrauchten Restbetrag wie bisher', () => {

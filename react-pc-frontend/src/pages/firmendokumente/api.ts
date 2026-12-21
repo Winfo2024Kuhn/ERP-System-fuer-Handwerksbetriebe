@@ -25,7 +25,7 @@ export async function ladeOrdner(): Promise<FirmenOrdner[]> {
 export function legeOrdnerAn(name: string, parentId: number | null): Promise<FirmenOrdner> {
     return apiJson(`${BASIS}/ordner`, {
         method: 'POST', headers: JSON_KOPF, body: JSON.stringify({ name, parentId }),
-    }, 'Der Ordner konnte nicht angelegt werden.');
+    }, 'Der Ordner konnte nicht gespeichert werden.');
 }
 
 export function benenneOrdnerUm(ordnerId: number, name: string): Promise<FirmenOrdner> {

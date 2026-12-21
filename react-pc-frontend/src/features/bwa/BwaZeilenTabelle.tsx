@@ -57,7 +57,7 @@ export function BwaZeilenTabelle({ positionen, speichert, onGruppe, onAendern, o
                             </td>
                             <td className="py-2 pl-3">
                                 <div className="flex justify-end gap-1">
-                                    <IconKnopf label={`Zeile ${zeilenName(p)} ändern`} onClick={() => onAendern(p)} disabled={speichert}>
+                                    <IconKnopf label={`Zeile ${zeilenName(p)} bearbeiten`} onClick={() => onAendern(p)} disabled={speichert}>
                                         <Pencil aria-hidden="true" className="h-4 w-4" />
                                     </IconKnopf>
                                     <IconKnopf label={`Zeile ${zeilenName(p)} löschen`} onClick={() => onLoeschen(p)} disabled={speichert} gefahr>

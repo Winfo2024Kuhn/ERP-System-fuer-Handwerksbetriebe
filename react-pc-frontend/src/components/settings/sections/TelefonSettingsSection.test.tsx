@@ -125,8 +125,8 @@ describe('TelefonSettingsSection', () => {
         expect(await screen.findByText('verbunden')).toBeInTheDocument();
         expect(screen.getByLabelText('Zeitraum (Tage)')).toHaveValue('365');
         fireEvent.change(screen.getByLabelText('Zeitraum (Tage)'), { target: { value: '90' } });
-        fireEvent.click(screen.getByRole('button', { name: /Ältere Anrufe nachholen/ }));
-        expect(await screen.findByText('120 Anrufe und 4 Nachrichten nachgeholt, 2 nachträglich zugeordnet.')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: /Ältere Anrufe abrufen/ }));
+        expect(await screen.findByText('120 Anrufe und 4 Nachrichten abgerufen, 2 nachträglich zugeordnet.')).toBeInTheDocument();
         const [url] = aufrufe(fetchMock, '/api/telefon/admin/nachholen', 'POST')[0];
         expect(new URL(String(url), 'http://localhost').searchParams.get('tage')).toBe('90');
     });
@@ -136,7 +136,7 @@ describe('TelefonSettingsSection', () => {
         zeige();
         await screen.findByText('verbunden');
         fireEvent.change(screen.getByLabelText('Zeitraum (Tage)'), { target: { value: '1000' } });
-        fireEvent.click(screen.getByRole('button', { name: /Ältere Anrufe nachholen/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Ältere Anrufe abrufen/ }));
         expect(await screen.findByText('Bitte eine ganze Zahl zwischen 1 und 999 Tagen angeben.')).toBeInTheDocument();
         expect(aufrufe(fetchMock, '/api/telefon/admin/nachholen', 'POST')).toHaveLength(0);
     });
@@ -146,13 +146,13 @@ describe('TelefonSettingsSection', () => {
         zeige();
         expect(await screen.findByRole('heading', { name: 'Telefon an diesem Rechner' })).toBeInTheDocument();
         expect(screen.getByText(/Noch kein Telefon ausgewählt/)).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'So telefonieren Sie am PC mit Headset' })).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.getByRole('button', { name: 'So telefonierst du am PC mit Headset' })).toHaveAttribute('aria-expanded', 'false');
     });
 
     it('zeigt die Kurzanleitung für die FRITZ!Box', async () => {
         stubbe();
         zeige();
-        const anleitung = await screen.findByRole('complementary', { name: 'So richten Sie die FRITZ!Box ein' });
+        const anleitung = await screen.findByRole('complementary', { name: 'So richtest du die FRITZ!Box ein' });
         expect(within(anleitung).getByText('#96*5*')).toBeInTheDocument();
         expect(within(anleitung).getByText(/Zugriff für Anwendungen zulassen/)).toBeInTheDocument();
     });

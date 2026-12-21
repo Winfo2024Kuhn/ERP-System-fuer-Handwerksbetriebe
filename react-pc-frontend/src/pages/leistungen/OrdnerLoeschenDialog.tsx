@@ -64,7 +64,7 @@ export function OrdnerLoeschenDialog({ pruefung, ordner, ziele, ordnerVon, onAbb
                 <DialogHeader className="pr-10">
                     <DialogTitle id={titelId}>„{name}“ wird noch verwendet</DialogTitle>
                     <DialogDescription>
-                        In diesem Ordner steckt noch etwas. Damit nichts verloren geht, entscheiden Sie, was damit passieren soll.
+                        In diesem Ordner steckt noch etwas. Damit nichts verloren geht, entscheide, was damit passieren soll.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -114,7 +114,7 @@ export function OrdnerLoeschenDialog({ pruefung, ordner, ziele, ordnerVon, onAbb
                                 {modus === 'UMZIEHEN' && (
                                     <div className="mt-3 space-y-2">
                                         {keinZiel ? (
-                                            <p className="text-sm text-slate-600">Es gibt keinen passenden Ziel-Ordner. Legen Sie zuerst einen an oder löschen Sie den Ordner mit Inhalt.</p>
+                                            <p className="text-sm text-slate-600">Es gibt keinen passenden Ziel-Ordner. Leg zuerst einen an oder lösch den Ordner mit Inhalt.</p>
                                         ) : (
                                             <OrdnerZielAuswahl ziele={ziele} wert={zielId} onWahl={setZielId} beschriftung="Ziel-Ordner" />
                                         )}

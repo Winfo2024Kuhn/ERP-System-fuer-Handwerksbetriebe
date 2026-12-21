@@ -37,14 +37,14 @@ export function OnlineAnnahmeDialog({ isOpen, dokumentBezeichnung, onClose, onWa
                             </InfoAbschnitt>
                             <InfoAbschnitt titel="Was bewirkt das?">
                                 <p>
-                                    Bei „Nein“ bekommt der Kunde nur das PDF. Er sagt Ihnen dann wie gewohnt per Mail
+                                    Bei „Nein“ bekommt der Kunde nur das PDF. Er sagt dir dann wie gewohnt per Mail
                                     oder Telefon zu. Das PDF ist in beiden Fällen dasselbe.
                                 </p>
                             </InfoAbschnitt>
                         </InfoButton>
                     </div>
                     <DialogDescription>
-                        Sie können das bei jedem Versand neu entscheiden.
+                        Du kannst das bei jedem Versand neu entscheiden.
                     </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-2">
@@ -67,7 +67,7 @@ export function OnlineAnnahmeDialog({ isOpen, dokumentBezeichnung, onClose, onWa
                         <FileText className="mt-0.5 h-5 w-5 flex-shrink-0 text-slate-500" aria-hidden="true" />
                         <span>
                             <span className="block text-sm font-semibold text-slate-900">Nein, nur das PDF schicken</span>
-                            <span className="block text-xs text-slate-500">Ohne Link – der Kunde sagt Ihnen direkt Bescheid.</span>
+                            <span className="block text-xs text-slate-500">Ohne Link – der Kunde sagt dir direkt Bescheid.</span>
                         </span>
                     </button>
                 </div>

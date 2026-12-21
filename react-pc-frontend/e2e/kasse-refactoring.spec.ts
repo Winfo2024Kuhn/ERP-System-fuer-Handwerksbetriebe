@@ -209,7 +209,7 @@ test('Belege & Kasse: vier Tabs, Journal, Pruefen-Dialog und Shortcuts bleiben b
     await page.getByRole('button', { name: /Werkzeugkauf Baumarkt/ }).first().click();
     const modalTitel = page.getByRole('heading', { name: 'Beleg prüfen & validieren', exact: true });
     await expect(modalTitel).toBeVisible();
-    const uebernehmenButton = page.getByRole('button', { name: 'Prüfen & Übernehmen' });
+    const uebernehmenButton = page.getByRole('button', { name: 'Prüfen & speichern' });
     await expect(uebernehmenButton).toBeVisible();
 
     // Nachbesserung (Orchestrator, nach Task 9): BelegDetailModal.tsx traegt

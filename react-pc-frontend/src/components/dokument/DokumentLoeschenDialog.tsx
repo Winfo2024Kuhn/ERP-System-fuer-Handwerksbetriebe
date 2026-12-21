@@ -95,7 +95,7 @@ export function DokumentLoeschenDialog({
                 </DialogHeader>
                 <div className="space-y-4 py-2">
                     <p className="text-sm text-slate-600">
-                        Möchten Sie <span className="font-semibold">{dokumentNummer}</span> wirklich löschen?
+                        Möchtest du <span className="font-semibold">{dokumentNummer}</span> wirklich löschen?
                     </p>
                     <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">
                         <strong>Steuerprüfungs-Hinweis:</strong> Die Löschung wird mit Begründung,

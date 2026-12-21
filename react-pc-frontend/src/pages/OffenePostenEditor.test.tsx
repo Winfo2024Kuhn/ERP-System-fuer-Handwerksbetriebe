@@ -44,7 +44,7 @@ const listenAbrufe = (fetchMock: ReturnType<typeof stubFetch>) =>
 it('bietet kein manuelles Erfassen von Ausgangsrechnungen mehr an', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => [] })));
     zeigeSeite();
-    expect(await screen.findByRole('button', { name: /aktualisieren/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /neu laden/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /manuell erfassen/i })).not.toBeInTheDocument();
 });
 
@@ -173,7 +173,7 @@ it('bestätigt das Abhaken und sagt, wo man es zurücknimmt', async () => {
     stubServer();
     zeigeSeite();
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Bezahlt' }));
-    expect(await screen.findByText('Als bezahlt markiert. Über „Bezahlte anzeigen“ können Sie den Haken wieder herausnehmen.')).toBeInTheDocument();
+    expect(await screen.findByText('Als bezahlt markiert. Über „Bezahlte anzeigen“ kannst du den Haken wieder herausnehmen.')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('RE-2026-001')).not.toBeInTheDocument());
 });
 

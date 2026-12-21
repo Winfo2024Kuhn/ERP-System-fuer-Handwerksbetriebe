@@ -189,7 +189,7 @@ export function speichereKiSchluessel(typ: KiAnbieterTyp, apiKey: string): Promi
 }
 
 export function entferneKiSchluessel(typ: KiAnbieterTyp): Promise<KiEinstellungen> {
-    return stand(anbieterPfad(typ, 'schluessel'), { method: 'DELETE' }, 'Der Schlüssel konnte nicht entfernt werden.');
+    return stand(anbieterPfad(typ, 'schluessel'), { method: 'DELETE' }, 'Der Schlüssel konnte nicht gelöscht werden.');
 }
 
 export function speichereKiModelle(typ: KiAnbieterTyp, modelle: KiModellAuswahl): Promise<KiEinstellungen> {

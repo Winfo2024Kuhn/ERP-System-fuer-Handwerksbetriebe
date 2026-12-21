@@ -118,7 +118,7 @@ export function OpenFileLauncherKarte({ gespeicherteAdresse, ungespeichert, cont
     const hinweis = ungespeichert
         ? 'Bitte erst speichern – das Hilfsprogramm bekommt die gespeicherte Adresse.'
         : !bereit
-            ? 'Tragen Sie oben zuerst die Netzwerk-Adresse ein (z. B. \\\\server\\zeichnungen) und speichern Sie.'
+            ? 'Trag oben zuerst die Netzwerk-Adresse ein (z. B. \\\\server\\zeichnungen) und speichere sie.'
             : null;
 
     const windowsHerunterladen = async () => {
@@ -196,8 +196,8 @@ export function OpenFileLauncherKarte({ gespeicherteAdresse, ungespeichert, cont
                 <div className="mb-4 flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
                     <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                     <p>
-                        Sie nutzen das Programm gerade über http. Das Hilfsprogramm für Windows funktioniert, hält sich so
-                        aber nicht selbst aktuell; den Befehl für den Mac gibt es nur über https. Richten Sie es über die
+                        Du nutzt das Programm gerade über http. Das Hilfsprogramm für Windows funktioniert, hält sich so
+                        aber nicht selbst aktuell; den Befehl für den Mac gibt es nur über https. Richte es über die
                         https-Adresse ein (z. B. die Tailscale-Adresse), dann aktualisiert es sich von selbst.
                     </p>
                 </div>
@@ -415,7 +415,7 @@ function OpenFileLauncherInfo() {
         <InfoButton titel="Dateien direkt am PC öffnen">
             <InfoAbschnitt titel="Was passiert im Hintergrund?">
                 <p>
-                    Das Hilfsprogramm kennt den gemeinsamen Ordner und dieses Programm. Klicken Sie in einem Projekt auf
+                    Das Hilfsprogramm kennt den gemeinsamen Ordner und dieses Programm. Klickst du in einem Projekt auf
                     eine Excel-, HiCAD- oder Tenado-Datei, öffnet es sie direkt aus dem Ordner. Danach prüft es kurz, ob
                     es eine neuere Fassung gibt – die holt es nur über https und nur, wenn dieses Programm sie
                     unterschrieben hat.

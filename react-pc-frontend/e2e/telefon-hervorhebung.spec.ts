@@ -33,7 +33,7 @@ test('Link auf einen älteren Anruf zeigt ihn oben hervorgehoben, auch nach „M
     await expect(erste).toBeInViewport();
     await expect(inhalt(page).getByText('51 von 55 angezeigt')).toBeVisible();
 
-    await designPruefung(page, info, 'telefon-hervorhebung-aelterer-anruf', { primaerAktion: page.getByRole('button', { name: 'Jetzt abholen' }) });
+    await designPruefung(page, info, 'telefon-hervorhebung-aelterer-anruf', { primaerAktion: page.getByRole('button', { name: 'Anrufe abrufen' }) });
 
     await inhalt(page).getByRole('button', { name: 'Mehr laden' }).click();
     await expect(inhalt(page).getByText('55 von 55 angezeigt')).toBeVisible();

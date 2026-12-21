@@ -117,7 +117,7 @@ export default function FormularwesenMain() {
             <PageLayout
                 ribbonCategory="Vorlagen-Center"
                 title="FORMULARWESEN"
-                subtitle="Erstellen und verwalten Sie Dokumentvorlagen für Anfragen, Rechnungen und mehr."
+                subtitle="Dokumentvorlagen für Anfragen, Rechnungen und mehr gestalten und verwalten."
                 actions={
                     <Button size="sm" onClick={handleCreateNew}>
                         <Plus className="w-4 h-4 mr-1" />Neue Vorlage

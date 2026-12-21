@@ -20,7 +20,7 @@ export const hatEingerichtetesZeitkonto = (status: ZeitkontoStatus | null) =>
     status?.fuehrtZeitkonto === true && (status.eingerichtet === true || status.istGeschaeftsfuehrer === true)
 
 export const zeitkontoHinweis = (status: ZeitkontoStatus | null) =>
-    status?.hinweis || 'Für Sie ist noch keine Arbeitszeit eingerichtet.'
+    status?.hinweis || 'Für dich ist noch keine Arbeitszeit eingerichtet.'
 
 /** Nur eine vollständige Antwort (beide Schalter als echte Wahrheitswerte) taugt als Entscheidung. */
 export const istVollstaendigerZeitkontoStatus = (wert: unknown): wert is ZeitkontoStatus =>

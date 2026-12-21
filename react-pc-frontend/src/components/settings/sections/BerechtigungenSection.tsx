@@ -162,13 +162,13 @@ function KostenstellenInfo() {
         <InfoButton titel="Kostenstellen verwalten">
             <InfoAbschnitt titel="Was passiert im Hintergrund?">
                 <p>
-                    Wer in dieser Abteilung ist, darf auf der Seite Kostenstellen neue Kostenstellen anlegen, sie umbenennen, löschen und
+                    Wer in dieser Abteilung ist, darf auf der Seite Kostenstellen neue Kostenstellen eintragen, sie umbenennen, löschen und
                     gelöschte wiederherstellen. Administratoren dürfen das immer.
                 </p>
             </InfoAbschnitt>
             <InfoAbschnitt titel="Was bewirkt das?">
                 <p>
-                    Ohne dieses Recht sieht man die Kostenstellen und ihre Kosten weiterhin, aber keine Knöpfe zum Ändern. Buchungen, die
+                    Ohne dieses Recht sieht man die Kostenstellen und ihre Kosten weiterhin, aber keine Knöpfe zum Bearbeiten. Buchungen, die
                     schon einer Kostenstelle zugeordnet sind, ändern sich dadurch nicht.
                 </p>
             </InfoAbschnitt>
@@ -311,7 +311,7 @@ export function BerechtigungenSection() {
                     title="Rechte pro Abteilung"
                     description={
                         <>
-                            <p>Hier legen Sie fest, was die Mitarbeiter einer Abteilung sehen und tun dürfen.</p>
+                            <p>Hier legst du fest, was die Mitarbeiter einer Abteilung sehen und tun dürfen.</p>
                             <p>
                                 <strong className="font-medium text-slate-700">Sehen:</strong> Der Mitarbeiter sieht diese Dokumente in der App.{' '}
                                 <strong className="font-medium text-slate-700">Scannen:</strong> Er darf sie auch hochladen – das schließt „Sehen“ mit ein.
@@ -327,7 +327,7 @@ export function BerechtigungenSection() {
                     )}
                     {!loadError && abteilungen.length === 0 && (
                         <p className="text-sm text-slate-500">
-                            Noch keine Abteilungen angelegt. Legen Sie oben in der Karte „Abteilungen“ die erste an – danach erscheint sie hier mit ihren Rechten. Beim Mitarbeiter weisen Sie die Abteilung anschließend nur noch zu.
+                            Noch keine Abteilungen. Füg oben in der Karte „Abteilungen“ die erste hinzu – danach erscheint sie hier mit ihren Rechten. Beim Mitarbeiter weist du die Abteilung anschließend nur noch zu.
                         </p>
                     )}
                 </SettingsCard>
@@ -407,7 +407,7 @@ export function BerechtigungenSection() {
                                         <RechtZeile checked={abt.darfKostenstellenVerwalten} disabled={sperre}
                                             onChange={() => schalte(abt.abteilungId, 'darfKostenstellenVerwalten')}
                                             titel="Kostenstellen verwalten"
-                                            erklaerung="Darf Kostenstellen anlegen, umbenennen, löschen und gelöschte wiederherstellen."
+                                            erklaerung="Darf neue Kostenstellen eintragen, umbenennen, löschen und gelöschte wiederherstellen."
                                             info={<KostenstellenInfo />} />
                                     </Gruppe>
 

@@ -58,7 +58,7 @@ describe('Kundeneditor – Geburtstag beim Bearbeiten', () => {
         await user.click(await screen.findByRole('button', { name: /Bearbeiten/ }));
 
         expect(await screen.findByLabelText('Geburtstag')).toHaveTextContent('17.12.1980');
-        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(gespeichert).toHaveLength(1));
         expect(gespeichert[0].geburtstag).toBe('1980-12-17');
     });
@@ -86,7 +86,7 @@ describe('Kundeneditor – Geburtstag beim Bearbeiten', () => {
         await user.clear(eingabe);
         await user.type(eingabe, '24.12.1975');
         await user.click(screen.getByRole('button', { name: 'Übernehmen' }));
-        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
 
         await waitFor(() => expect(gespeichert).toHaveLength(1));
         expect(gespeichert[0].geburtstag).toBe('1975-12-24');
@@ -98,13 +98,13 @@ describe('Kundeneditor – Geburtstag beim Bearbeiten', () => {
         renderSeite();
         await user.click(await screen.findByText('Max Mustermann'));
         await user.click(await screen.findByRole('button', { name: /Bearbeiten/ }));
-        await user.click(await screen.findByRole('button', { name: 'Aktualisieren' }));
+        await user.click(await screen.findByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(gespeichert).toHaveLength(1));
         expect(await screen.findByText('Geburtstag: 17.12.')).toBeInTheDocument();
 
         await user.click(screen.getByRole('button', { name: /Bearbeiten/ }));
         expect(await screen.findByLabelText('Geburtstag')).toHaveTextContent('17.12.1980');
-        await user.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(gespeichert).toHaveLength(2));
         expect(gespeichert[1].geburtstag).toBe('1980-12-17');
     });

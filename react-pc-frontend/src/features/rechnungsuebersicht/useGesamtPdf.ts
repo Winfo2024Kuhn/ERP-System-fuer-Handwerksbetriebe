@@ -29,7 +29,7 @@ export function useGesamtPdf(eingangsrechnungen: EingangsrechnungDto[]) {
 
     const exportieren = async (ausgangIds: number[], eingangIds: number[], dateiname: string) => {
         if (ausgangIds.length === 0 && eingangIds.length === 0) {
-            toast.warning('Bitte wählen Sie mindestens eine Rechnung aus.');
+            toast.warning('Bitte mindestens eine Rechnung auswählen.');
             return;
         }
         setExportiert(true);

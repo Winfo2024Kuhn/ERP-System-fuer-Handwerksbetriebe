@@ -92,7 +92,7 @@ test('Artikelübersicht: ohne das Recht gibt es keinen Knopf und keine Abfrage d
     const { aufrufe } = await stubApi(page, false);
     await page.goto('/artikel');
 
-    await expect(page.getByRole('button', { name: /Kategorien anlegen/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Kategorien bearbeiten/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Aufschläge/ })).toHaveCount(0);
     expect(aufrufe).toEqual([]);
 });

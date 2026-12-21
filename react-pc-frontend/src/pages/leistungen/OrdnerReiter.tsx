@@ -83,7 +83,7 @@ export function OrdnerReiter({ ordner, onSpeichern, onUngespeichert }: OrdnerRei
 
     const speichern = async () => {
         if (!entwurf.name.trim()) {
-            const meldung = 'Bitte geben Sie dem Ordner einen Namen.';
+            const meldung = 'Bitte gib dem Ordner einen Namen.';
             setFehler(meldung);
             toast.error(meldung);
             return;
@@ -125,7 +125,7 @@ export function OrdnerReiter({ ordner, onSpeichern, onUngespeichert }: OrdnerRei
                         {ungespeichert ? 'Nicht gespeichert' : 'Alles gespeichert'}
                     </span>
                     <Button size="sm" variant="outline" onClick={verwerfen} disabled={sendet || !ungespeichert}>
-                        <Undo2 className="h-4 w-4" aria-hidden="true" /> Abbrechen
+                        <Undo2 className="h-4 w-4" aria-hidden="true" /> Verwerfen
                     </Button>
                     <Button size="sm" onClick={() => void speichern()} disabled={sendet || !ungespeichert}>
                         {sendet ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}

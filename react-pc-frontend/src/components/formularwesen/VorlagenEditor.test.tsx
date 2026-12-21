@@ -86,7 +86,7 @@ describe('VorlagenEditor', () => {
         const user = userEvent.setup();
         starte();
         await user.click(screen.getByRole('radio', { name: 'Form A' }));
-        expect(screen.queryByText('Gilt für diese Vorlage – zum Übernehmen speichern.')).not.toBeInTheDocument();
+        expect(screen.queryByText('Gilt für diese Vorlage, sobald du sie speicherst.')).not.toBeInTheDocument();
         // Bei Form A sitzt das Fenster höher – die Anschrift (y = 120 pt) liegt jetzt im Fenster, aber in der Vermerkzone.
         expect(hinweis()).toHaveAttribute('data-status', 'zusatzzone');
         await user.click(screen.getByRole('button', { name: 'Speichern' }));
@@ -181,7 +181,7 @@ describe('VorlagenEditor', () => {
         expect(within(vorschau).getByTestId('anschrift-hinweis')).toHaveTextContent('Anschrift sitzt im Fenster');
 
         await user.click(within(vorschau).getByRole('radio', { name: 'Form A' }));
-        expect(within(vorschau).getByText('Gilt für diese Vorlage – zum Übernehmen speichern.')).toBeInTheDocument();
+        expect(within(vorschau).getByText('Gilt für diese Vorlage, sobald du sie speicherst.')).toBeInTheDocument();
         await user.click(within(vorschau).getByRole('radio', { name: 'Form B' }));
 
         await user.click(within(vorschau).getByRole('switch', { name: 'Norm-Hilfslinien' }));

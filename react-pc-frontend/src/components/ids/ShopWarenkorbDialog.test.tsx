@@ -274,32 +274,32 @@ describe('ShopWarenkorbDialog – Artikelstamm', () => {
         return t;
     }
 
-    it('wählt „Preis aktualisieren“ vor und bietet für unbekannte Artikel „Als Artikel anlegen…“', () => {
+    it('wählt „Neuen Preis speichern“ vor und bietet für unbekannte Artikel „Neuer Artikel…“', () => {
         bisStamm();
         expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent('Artikelstamm');
         expect(screen.getByText(/3,50 €/)).toBeInTheDocument();
-        expect(screen.getByRole('checkbox', { name: 'Preis aktualisieren' })).toBeChecked();
+        expect(screen.getByRole('checkbox', { name: 'Neuen Preis speichern' })).toBeChecked();
         expect(screen.getAllByRole('checkbox')).toHaveLength(1);
         expect(screen.getByText('Noch nicht im Artikelstamm')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Als Artikel anlegen… („Injektionsmörtel“)' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Neuer Artikel… („Injektionsmörtel“)' })).toBeInTheDocument();
         expect(screen.getByText(/Preis unverändert/)).toBeInTheDocument();
     });
 
-    it('erklärt per Info-Button, was „Preis aktualisieren“ und „Als Artikel anlegen…“ tun', () => {
+    it('erklärt per Info-Button, was „Neuen Preis speichern“ und „Neuer Artikel…“ tun', () => {
         bisStamm();
-        fireEvent.click(screen.getByRole('button', { name: 'Mehr zu: Artikelstamm aktualisieren' }));
-        const info = screen.getByRole('dialog', { name: 'Artikelstamm aktualisieren' });
+        fireEvent.click(screen.getByRole('button', { name: 'Mehr zu: Im Artikelstamm speichern' }));
+        const info = screen.getByRole('dialog', { name: 'Im Artikelstamm speichern' });
         expect(info).toHaveTextContent('der alte bleibt im Preisverlauf');
-        expect(info).toHaveTextContent('öffnet das gewohnte Anlegen-Fenster, vorausgefüllt mit Bezeichnung, Lieferanten-Nummer, Preis und Einheit');
+        expect(info).toHaveTextContent('öffnet das gewohnte Fenster für einen neuen Artikel, vorausgefüllt mit Bezeichnung, Lieferanten-Nummer, Preis und Einheit');
         expect(info).toHaveTextContent('Das Dokument ändert sich dadurch nicht mehr.');
     });
 
-    it('„Als Artikel anlegen…“ öffnet das Anlegen-Fenster vorausgefüllt und zeigt danach die neue Nummer', async () => {
+    it('„Neuer Artikel…“ öffnet das Anlegen-Fenster vorausgefüllt und zeigt danach die neue Nummer', async () => {
         const t = bisPreise();
         // Bezeichnung umformuliert, Preis vom Shop unverändert
         fireEvent.change(screen.getByLabelText('Bezeichnung von Artikel 0903 200'), { target: { value: 'Injektionsmörtel 300 ml' } });
         fireEvent.click(screen.getByRole('button', { name: /In Dokument einfügen/ }));
-        fireEvent.click(screen.getByRole('button', { name: /^Als Artikel anlegen…/ }));
+        fireEvent.click(screen.getByRole('button', { name: /^Neuer Artikel…/ }));
 
         expect(screen.getByRole('dialog', { name: 'Neuen Artikel anlegen' })).toBeInTheDocument();
         expect(anlegenFenster).toHaveBeenLastCalledWith({
@@ -315,8 +315,8 @@ describe('ShopWarenkorbDialog – Artikelstamm', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Fenster speichern' }));
         expect(screen.queryByRole('dialog', { name: 'Neuen Artikel anlegen' })).not.toBeInTheDocument();
-        expect(screen.getByText('Angelegt als A-000123')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /^Als Artikel anlegen…/ })).not.toBeInTheDocument();
+        expect(screen.getByText('Gespeichert als A-000123')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Neuer Artikel…/ })).not.toBeInTheDocument();
         expect(uebernimmIdsArtikelstamm).not.toHaveBeenCalled();
         expect(t.onSchliessen).not.toHaveBeenCalled();
     });
@@ -325,55 +325,55 @@ describe('ShopWarenkorbDialog – Artikelstamm', () => {
         bisPreise();
         fireEvent.change(screen.getByLabelText('Einkaufspreis von „Injektionsmörtel“'), { target: { value: '12,5' } });
         fireEvent.click(screen.getByRole('button', { name: /In Dokument einfügen/ }));
-        fireEvent.click(screen.getByRole('button', { name: /^Als Artikel anlegen…/ }));
+        fireEvent.click(screen.getByRole('button', { name: /^Neuer Artikel…/ }));
         expect(anlegenFenster).toHaveBeenLastCalledWith(expect.objectContaining({ preis: 12.5, preisQuelle: 'MANUELL' }));
     });
 
     it('Abbrechen im Anlegen-Fenster ändert nichts', () => {
         bisStamm();
-        fireEvent.click(screen.getByRole('button', { name: /^Als Artikel anlegen…/ }));
+        fireEvent.click(screen.getByRole('button', { name: /^Neuer Artikel…/ }));
         fireEvent.click(screen.getByRole('button', { name: 'Fenster abbrechen' }));
         expect(screen.queryByRole('dialog', { name: 'Neuen Artikel anlegen' })).not.toBeInTheDocument();
         expect(screen.getByText('Noch nicht im Artikelstamm')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /^Als Artikel anlegen…/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Neuer Artikel…/ })).toBeInTheDocument();
     });
 
-    it('„Übernehmen“ sendet nur die Preis-Aktualisierungen und schließt', async () => {
+    it('„Speichern“ sendet nur die Preis-Aktualisierungen und schließt', async () => {
         uebernimmIdsArtikelstamm.mockResolvedValue({ aktualisiert: 1, angelegt: 0, unveraendert: 1, artikelIds: {} });
         const { onSchliessen } = bisStamm();
-        fireEvent.click(screen.getByRole('button', { name: /^Übernehmen/ }));
+        fireEvent.click(screen.getByRole('button', { name: /^Speichern/ }));
         await waitFor(() => expect(onSchliessen).toHaveBeenCalled());
         expect(uebernimmIdsArtikelstamm).toHaveBeenCalledWith(42, {
             aktualisieren: [{ index: 0, einkaufspreis: 4 }],
             neuAnlegen: [],
         });
-        expect(await screen.findByText('1 Preis aktualisiert.')).toBeInTheDocument();
+        expect(await screen.findByText('1 neuer Preis gespeichert.')).toBeInTheDocument();
     });
 
-    it('zeigt „Fertig“, wenn es nichts zu aktualisieren gibt', () => {
+    it('zeigt „Schließen“, wenn es nichts zu aktualisieren gibt', () => {
         const { onSchliessen } = bisPreise({ ...VORGANG, positionen: [VORGANG.positionen[1]] });
         fireEvent.click(screen.getByRole('button', { name: /In Dokument einfügen/ }));
-        expect(screen.queryByRole('button', { name: /^Übernehmen/ })).not.toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Fertig' }));
+        expect(screen.queryByRole('button', { name: /^Speichern/ })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Schließen' }));
         expect(onSchliessen).toHaveBeenCalled();
     });
 
     it('zeigt Fehler und bleibt offen; „Überspringen“ schließt ohne Aufruf', async () => {
         uebernimmIdsArtikelstamm.mockRejectedValue(new Error('Der Artikelstamm ist gerade gesperrt.'));
         const { onSchliessen } = bisStamm();
-        fireEvent.click(screen.getByRole('button', { name: /^Übernehmen/ }));
+        fireEvent.click(screen.getByRole('button', { name: /^Speichern/ }));
         expect(await screen.findByText('Der Artikelstamm ist gerade gesperrt.')).toBeInTheDocument();
         expect(onSchliessen).not.toHaveBeenCalled();
         fireEvent.click(screen.getByRole('button', { name: 'Überspringen' }));
         expect(onSchliessen).toHaveBeenCalled();
     });
 
-    it('sperrt „Übernehmen“ ohne Haken mit Erklärung', () => {
+    it('sperrt „Speichern“ ohne Haken mit Erklärung', () => {
         bisStamm();
-        fireEvent.click(screen.getByRole('checkbox', { name: 'Preis aktualisieren' }));
-        const knopf = screen.getByRole('button', { name: /^Übernehmen/ });
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Neuen Preis speichern' }));
+        const knopf = screen.getByRole('button', { name: /^Speichern/ });
         expect(knopf).toBeDisabled();
-        expect(knopf).toHaveAttribute('title', expect.stringMatching(/mindestens einen Haken bei „Preis aktualisieren“/));
+        expect(knopf).toHaveAttribute('title', expect.stringMatching(/mindestens einen Haken bei „Neuen Preis speichern“/));
     });
 });
 
@@ -404,7 +404,7 @@ describe('ShopWarenkorbDialog – Artikel aus der Liste nehmen', () => {
 
         expect(screen.getByText('Keine Artikel mehr in der Liste')).toBeInTheDocument();
         expect(screen.queryByRole('table')).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Weitere Artikel aus dem Shop holen' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Weitere Artikel aus dem Shop abrufen' })).toBeEnabled();
         const einfuegen = screen.getByRole('button', { name: /In Dokument einfügen/ });
         expect(einfuegen).toBeDisabled();
         expect(einfuegen).toHaveAttribute('title', expect.stringMatching(/Keine Artikel in der Liste/));
@@ -424,7 +424,7 @@ describe('ShopWarenkorbDialog – Artikel aus der Liste nehmen', () => {
 describe('ShopWarenkorbDialog – weitere Artikel aus dem Shop', () => {
     /** Startet den zweiten Besuch und lässt ihn bis „wartet“ laufen. */
     function zweiterBesuchWartet(t: ReturnType<typeof bisPreise>) {
-        fireEvent.click(screen.getByRole('button', { name: 'Weitere Artikel aus dem Shop holen' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Weitere Artikel aus dem Shop abrufen' }));
         besuch.phase = 'wartet';
         besuch.vorgang = null;
         t.neu();
@@ -438,8 +438,8 @@ describe('ShopWarenkorbDialog – weitere Artikel aus dem Shop', () => {
 
     it('erklärt per Info-Button, was passiert', () => {
         bisPreise();
-        fireEvent.click(screen.getByRole('button', { name: 'Mehr zu: Weitere Artikel holen' }));
-        const info = screen.getByRole('dialog', { name: 'Weitere Artikel holen' });
+        fireEvent.click(screen.getByRole('button', { name: 'Mehr zu: Weitere Artikel abrufen' }));
+        const info = screen.getByRole('dialog', { name: 'Weitere Artikel abrufen' });
         expect(info).toHaveTextContent('neuer Besuch, wieder 60 Minuten gültig');
         expect(info).toHaveTextContent('Was du oben schon geändert hast, bleibt erhalten. Im Shop wird nichts bestellt.');
     });
@@ -453,7 +453,7 @@ describe('ShopWarenkorbDialog – weitere Artikel aus dem Shop', () => {
         expect(besuch.starte).toHaveBeenLastCalledWith(7);
         const hinweis = screen.getByRole('group', { name: 'Weiterer Shop-Besuch' });
         expect(hinweis).toHaveTextContent('Der Shop von Muster Großhandel ist offen – weitere Artikel dort zusammenstellen und „Warenkorb übernehmen“ klicken.');
-        expect(screen.getByRole('button', { name: 'Weitere Artikel aus dem Shop holen' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Weitere Artikel aus dem Shop abrufen' })).toBeDisabled();
         expect(screen.getByRole('button', { name: /In Dokument einfügen/ })).toBeDisabled();
         // Die Liste bleibt beim Warten sichtbar und bearbeitbar.
         expect(bezeichnungen()).toHaveLength(3);
@@ -487,7 +487,7 @@ describe('ShopWarenkorbDialog – weitere Artikel aus dem Shop', () => {
             .toBeInTheDocument();
         expect(bezeichnungen()).toEqual(['Silikon-Kartusche', 'Injektionsmörtel', 'Schraube 6x100']);
         expect(screen.queryByRole('group', { name: 'Weiterer Shop-Besuch' })).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Weitere Artikel aus dem Shop holen' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Weitere Artikel aus dem Shop abrufen' })).toBeEnabled();
     });
 
     it('nimmt bei Fehler ohne Text eine verständliche Ersatzmeldung', async () => {
@@ -511,7 +511,7 @@ describe('ShopWarenkorbDialog – weitere Artikel aus dem Shop', () => {
 
     it('zeigt beim Öffnen „wird geöffnet“', () => {
         const t = bisPreise();
-        fireEvent.click(screen.getByRole('button', { name: 'Weitere Artikel aus dem Shop holen' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Weitere Artikel aus dem Shop abrufen' }));
         besuch.phase = 'startet';
         besuch.vorgang = null;
         t.neu();
@@ -529,16 +529,16 @@ describe('ShopWarenkorbDialog – weitere Artikel aus dem Shop', () => {
         zweiterBesuchKommtAn(t);
         fireEvent.click(screen.getByRole('button', { name: /In Dokument einfügen/ }));
 
-        expect(screen.getAllByRole('checkbox', { name: 'Preis aktualisieren' })).toHaveLength(2);
-        expect(screen.getAllByRole('button', { name: /^Als Artikel anlegen…/ })).toHaveLength(1);
-        fireEvent.click(screen.getByRole('button', { name: /^Übernehmen/ }));
+        expect(screen.getAllByRole('checkbox', { name: 'Neuen Preis speichern' })).toHaveLength(2);
+        expect(screen.getAllByRole('button', { name: /^Neuer Artikel…/ })).toHaveLength(1);
+        fireEvent.click(screen.getByRole('button', { name: /^Speichern/ }));
 
         await waitFor(() => expect(t.onSchliessen).toHaveBeenCalled());
         expect(uebernimmIdsArtikelstamm.mock.calls).toEqual([
             [42, { aktualisieren: [{ index: 0, einkaufspreis: 4 }], neuAnlegen: [] }],
             [43, { aktualisieren: [{ index: 1, einkaufspreis: 0.1 }], neuAnlegen: [] }],
         ]);
-        expect(await screen.findByText('2 Preise aktualisiert.')).toBeInTheDocument();
+        expect(await screen.findByText('2 neue Preise gespeichert.')).toBeInTheDocument();
     });
 
     it('schickt nach einem Teil-Fehler nur den fehlenden Teil erneut', async () => {
@@ -550,15 +550,15 @@ describe('ShopWarenkorbDialog – weitere Artikel aus dem Shop', () => {
         zweiterBesuchWartet(t);
         zweiterBesuchKommtAn(t);
         fireEvent.click(screen.getByRole('button', { name: /In Dokument einfügen/ }));
-        fireEvent.click(screen.getByRole('button', { name: /^Übernehmen/ }));
+        fireEvent.click(screen.getByRole('button', { name: /^Speichern/ }));
 
-        expect(await screen.findByText('Der Artikelstamm ist gerade gesperrt. Schon erledigt: 1 Preis aktualisiert.')).toBeInTheDocument();
+        expect(await screen.findByText('Der Artikelstamm ist gerade gesperrt. Schon erledigt: 1 neuer Preis gespeichert.')).toBeInTheDocument();
         expect(t.onSchliessen).not.toHaveBeenCalled();
-        await waitFor(() => expect(screen.getByRole('button', { name: /^Übernehmen/ })).toBeEnabled());
+        await waitFor(() => expect(screen.getByRole('button', { name: /^Speichern/ })).toBeEnabled());
 
-        fireEvent.click(screen.getByRole('button', { name: /^Übernehmen/ }));
+        fireEvent.click(screen.getByRole('button', { name: /^Speichern/ }));
         await waitFor(() => expect(t.onSchliessen).toHaveBeenCalled());
         expect(uebernimmIdsArtikelstamm.mock.calls.map((c) => c[0])).toEqual([42, 43, 43]);
-        expect(await screen.findByText('2 Preise aktualisiert.')).toBeInTheDocument();
+        expect(await screen.findByText('2 neue Preise gespeichert.')).toBeInTheDocument();
     });
 });

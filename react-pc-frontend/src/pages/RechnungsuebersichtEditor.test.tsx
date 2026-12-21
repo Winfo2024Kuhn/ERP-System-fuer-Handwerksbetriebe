@@ -11,7 +11,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 it('bietet kein Hochladen von Rechnungen mehr an – das läuft über Belege & Kasse', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => [] })));
     render(<ToastProvider><RechnungsuebersichtEditor /></ToastProvider>);
-    expect(await screen.findByRole('button', { name: /aktualisieren/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /neu laden/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /hochladen/i })).not.toBeInTheDocument();
     expect(document.querySelector('input[type=file]')).toBeNull();
 });
@@ -122,5 +122,5 @@ it('meldet einen Ladefehler per Toast statt still zu bleiben', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) })));
     render(<ToastProvider><RechnungsuebersichtEditor /></ToastProvider>);
-    expect(await screen.findByText('Die Rechnungen konnten nicht geladen werden. Bitte „Aktualisieren“ klicken.')).toBeInTheDocument();
+    expect(await screen.findByText('Die Rechnungen konnten nicht geladen werden. Bitte „Neu laden“ klicken.')).toBeInTheDocument();
 });

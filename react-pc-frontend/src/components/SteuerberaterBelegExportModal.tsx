@@ -537,7 +537,7 @@ ${sig}
                     ) : steuerberaterListe.length === 0 ? (
                         <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-sm">
                             Es ist noch kein Steuerberater hinterlegt. Bitte unter <strong>Firma → Steuerberater</strong>
-                            einen Kontakt mit mindestens einem Ansprechpartner anlegen.
+                            einen Kontakt mit mindestens einem Ansprechpartner eintragen.
                         </div>
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

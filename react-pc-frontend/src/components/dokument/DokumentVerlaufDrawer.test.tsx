@@ -137,7 +137,7 @@ describe('DokumentVerlaufDrawer', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Annahme-Nachweis' }));
         expect(await screen.findByText(/Die Auftragsbestätigung zeigt den Nachweis des Angebots/)).toBeInTheDocument();
         expect(screen.getByText(/jedes Häkchen mit seinem genauen Wortlaut/)).toBeInTheDocument();
-        expect(screen.getByText(/vergleichen Sie den Hash hier mit dem in der Mail des Kunden/)).toBeInTheDocument();
+        expect(screen.getByText(/vergleichst du den Hash hier mit dem in der Mail des Kunden/)).toBeInTheDocument();
     });
 
     it('nennt bei älteren Annahmen ohne Angabe ausdrücklich, dass nichts gespeichert ist', async () => {

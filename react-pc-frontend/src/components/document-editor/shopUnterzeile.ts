@@ -9,5 +9,5 @@ export function shopUnterzeile(lieferantenNamen: string[] = []): string {
         : namen.length === 1 ? namen[0]
             : namen.length === 2 ? `${namen[0]} & ${namen[1]}`
                 : `${namen[0]}, ${namen[1]} & weitere`;
-    return `${wer} – aktuelle Einkaufspreise holen`;
+    return `${wer} – aktuelle Einkaufspreise abrufen`;
 }

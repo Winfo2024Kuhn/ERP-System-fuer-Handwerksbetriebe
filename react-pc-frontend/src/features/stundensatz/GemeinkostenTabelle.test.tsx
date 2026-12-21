@@ -71,7 +71,7 @@ describe('GemeinkostenTabelle', () => {
         zeichne(testErgebnis({
             gemeinkostenZeilen: [{ schluessel: 'BWA:RAUM', bezeichnung: 'Miete, Strom & Werkstatt', betragAutomatisch: 14400, betragEigen: null, betrag: 14400, quelle: 'FESTE_KOSTEN', gestreckt: false, fehltVermutlich: false }],
         }));
-        expect(within(screen.getByRole('row', { name: /Miete, Strom & Werkstatt/ })).getByText('aus Ihren festen Kosten')).toBeVisible();
+        expect(within(screen.getByRole('row', { name: /Miete, Strom & Werkstatt/ })).getByText('aus deinen festen Kosten')).toBeVisible();
     });
 
     it('erklärt den Privatanteil an Fahrzeugen und Telefon', () => {

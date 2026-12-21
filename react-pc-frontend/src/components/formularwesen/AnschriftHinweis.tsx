@@ -8,7 +8,7 @@ const TEXTE: Record<AnschriftStatus, string> = {
     passt: 'Anschrift sitzt im Fenster',
     zusatzzone: 'Die Anschrift rutscht in die Zeilen für die Rücksendeangabe. Im Fenster ist sie zu sehen, nach DIN 5008 gehört sie aber darunter.',
     'ragt-heraus': 'Die Anschrift ragt aus dem Fenster – im Umschlag wäre sie teilweise verdeckt.',
-    'keine-anschrift': 'Auf Seite 1 gibt es noch keine Anschrift. Fügen Sie links den Baustein „Anschrift“ hinzu – er landet direkt im Fenster.',
+    'keine-anschrift': 'Auf Seite 1 gibt es noch keine Anschrift. Füg links den Baustein „Anschrift“ hinzu – er landet direkt im Fenster.',
 };
 
 interface AnschriftHinweisProps {
@@ -54,7 +54,7 @@ export function AnschriftHinweis({ status, onInsFenster, kompakt = false, classN
                             <p>Setzt den Anschrift-Baustein genau auf die Anschriftzone nach DIN 5008.</p>
                         </InfoAbschnitt>
                         <InfoAbschnitt titel="Was bewirkt das?">
-                            <p>Gilt für diese Vorlage und damit für alle Dokumente, die sie verwenden. Mit Rückgängig holen Sie die alte Position zurück.</p>
+                            <p>Gilt für diese Vorlage und damit für alle Dokumente, die sie verwenden. Mit Rückgängig holst du die alte Position zurück.</p>
                         </InfoAbschnitt>
                     </InfoButton>
                 </span>

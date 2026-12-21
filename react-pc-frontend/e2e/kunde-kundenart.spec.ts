@@ -67,7 +67,7 @@ test.describe('Kunde: Kundenart und Leitweg-ID', () => {
         });
 
         await page.getByRole('button', { name: 'Neuer Kunde' }).click();
-        const dialog = page.getByRole('dialog', { name: 'Neuen Kunden anlegen' });
+        const dialog = page.getByRole('dialog', { name: 'Neuer Kunde' });
         await expect(dialog.getByRole('radio', { name: /Privatkunde/ })).toHaveAttribute('aria-checked', 'true');
         await expect(dialog.getByRole('textbox', { name: 'Leitweg-ID' })).toHaveCount(0);
 

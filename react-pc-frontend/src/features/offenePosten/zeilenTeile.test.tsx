@@ -11,7 +11,7 @@ describe('GezahltAnzeige', () => {
     it('zeigt den abweichenden Betrag als Knopf zum Ändern', async () => {
         const onAendern = vi.fn();
         render(<GezahltAnzeige item={bezahlt} gesperrt={false} onAendern={onAendern} />);
-        await userEvent.click(screen.getByRole('button', { name: /Gezahlten Betrag ändern/ }));
+        await userEvent.click(screen.getByRole('button', { name: /Gezahlten Betrag bearbeiten/ }));
         expect(screen.getByText(/gezahlt: 1\.166,20/)).toBeInTheDocument();
         expect(onAendern).toHaveBeenCalled();
     });

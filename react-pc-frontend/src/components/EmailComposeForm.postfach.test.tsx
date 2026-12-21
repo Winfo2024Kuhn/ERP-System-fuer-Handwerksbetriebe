@@ -78,7 +78,7 @@ describe('EmailComposeForm – Senden von (neue Mail)', () => {
         render(<EmailComposeForm onClose={() => {}} onSuccess={onSuccess} initialRecipient="kunde@example.org" initialSubject="Angebot Treppe" />);
 
         const auswahl = await screen.findByRole('combobox', { name: 'Senden von' });
-        await waitFor(() => expect(auswahl).toHaveTextContent('Max Mustermann <max@musterbetrieb.example> – Ihr Postfach'));
+        await waitFor(() => expect(auswahl).toHaveTextContent('Max Mustermann <max@musterbetrieb.example> – Dein Postfach'));
         await userEvent.click(auswahl);
         await userEvent.click(screen.getByRole('option', { name: 'rechnungen@musterbetrieb.example' }));
         await sende();
@@ -139,7 +139,7 @@ describe('EmailComposeForm – fester Absender bei Antwort und Weiterleitung', (
             antwortPostfach={{ id: 3, emailAdresse: 'info@musterbetrieb.example', anzeigename: 'Musterbetrieb' }} />);
 
         expect(await screen.findByTestId('absender-fest')).toHaveTextContent('Musterbetrieb <info@musterbetrieb.example>');
-        expect(screen.getByText('Antworten gehen über das Postfach raus, in dem die Mail ankam – sonst über Ihr eigenes Postfach oder das Hauptpostfach.')).toBeInTheDocument();
+        expect(screen.getByText('Antworten gehen über das Postfach raus, in dem die Mail ankam – sonst über dein eigenes Postfach oder das Hauptpostfach.')).toBeInTheDocument();
         expect(screen.queryByRole('combobox', { name: 'Senden von' })).not.toBeInTheDocument();
         // Antworten können nicht einzeln verschickt werden.
         expect(screen.queryByLabelText(/Als Rundmail verschicken/)).not.toBeInTheDocument();
@@ -174,7 +174,7 @@ describe('EmailComposeForm – fester Absender bei Antwort und Weiterleitung', (
         render(<EmailComposeForm onClose={() => {}} weitergeleitetVonEmailId={5} initialSubject="Fwd: Treppe"
             antwortPostfach={{ id: 7, emailAdresse: 'max@musterbetrieb.example', anzeigename: null }} />);
         expect(await screen.findByTestId('absender-fest')).toHaveTextContent('max@musterbetrieb.example');
-        expect(screen.getByText('Weiterleitungen gehen über das Postfach raus, in dem die Mail ankam – sonst über Ihr eigenes Postfach oder das Hauptpostfach.')).toBeInTheDocument();
+        expect(screen.getByText('Weiterleitungen gehen über das Postfach raus, in dem die Mail ankam – sonst über dein eigenes Postfach oder das Hauptpostfach.')).toBeInTheDocument();
         await userEvent.type(screen.getByRole('textbox', { name: 'Empfänger' }), 'kollege@example.org');
         await sende();
         await waitFor(() => expect(gesendet[0]?.url).toBe('/api/emails/send'));
@@ -361,7 +361,7 @@ describe('EmailComposeForm – Einzelversand', () => {
         expect(screen.getByText('28 verschickt, 2 nicht: kaputt@example.org, voll@example.org')).toBeInTheDocument();
         expect(onClose).not.toHaveBeenCalled();
 
-        await userEvent.click(screen.getByRole('button', { name: 'Fertig' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Schließen' }));
         expect(onSuccess).toHaveBeenCalled();
         expect(onClose).toHaveBeenCalled();
     });

@@ -38,14 +38,14 @@ describe('Anmeldeseite: „Konto anlegen“ nur beim allerersten Benutzer', () =
         zeige();
         await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/auth/bootstrap-status'));
         expect(screen.getByRole('button', { name: /Anmelden/ })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Konto anlegen/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Neues Konto/ })).not.toBeInTheDocument();
     });
 
     it('bietet „Konto anlegen“ an, solange noch kein Benutzer existiert', async () => {
         stubStatus(async () => ({ ok: true, json: async () => ({ hasLoginUsers: false, setupRequired: true }) }));
         auth.register.mockResolvedValue({ success: true });
         zeige();
-        fireEvent.click(await screen.findByRole('button', { name: /Konto anlegen/ }));
+        fireEvent.click(await screen.findByRole('button', { name: /Neues Konto/ }));
         expect(screen.getByRole('button', { name: /Konto erstellen/ })).toBeInTheDocument();
     });
 
@@ -53,14 +53,14 @@ describe('Anmeldeseite: „Konto anlegen“ nur beim allerersten Benutzer', () =
         stubStatus(async () => ({ ok: true, json: async () => ({ hasLoginUsers: false, setupRequired: true }) }));
         auth.register.mockResolvedValue({ success: true });
         const { container } = zeige();
-        fireEvent.click(await screen.findByRole('button', { name: /Konto anlegen/ }));
+        fireEvent.click(await screen.findByRole('button', { name: /Neues Konto/ }));
         const felder = container.querySelectorAll('input');
         fireEvent.change(felder[0], { target: { value: 'Max Mustermann' } });
         fireEvent.change(felder[1], { target: { value: 'max.mustermann' } });
         fireEvent.change(felder[2], { target: { value: 'geheim-genug' } });
         fireEvent.click(screen.getByRole('button', { name: /Konto erstellen/ }));
         await waitFor(() => expect(toast.success).toHaveBeenCalled());
-        expect(screen.queryByRole('button', { name: /Konto anlegen/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Neues Konto/ })).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Anmelden/ })).toBeInTheDocument();
     });
 
@@ -69,14 +69,14 @@ describe('Anmeldeseite: „Konto anlegen“ nur beim allerersten Benutzer', () =
         zeige();
         await waitFor(() => expect(fetchMock).toHaveBeenCalled());
         expect(screen.getByRole('button', { name: /Anmelden/ })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Konto anlegen/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Neues Konto/ })).not.toBeInTheDocument();
     });
 
     it('zeigt nur das Anmelden bei einer Fehlerantwort', async () => {
         stubStatus(async () => ({ ok: false, status: 500, json: async () => ({}) }));
         zeige();
         await waitFor(() => expect(screen.getByRole('button', { name: /Anmelden/ })).toBeInTheDocument());
-        expect(screen.queryByRole('button', { name: /Konto anlegen/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Neues Konto/ })).not.toBeInTheDocument();
     });
 });
 

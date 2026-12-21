@@ -87,26 +87,26 @@ test('Feste Kosten fehlen: Vorschlag des Steuerberaters übernehmen, Gewinn sink
     await expect(karte(page, 'Gewinn')).toHaveText(/55\.000,00\s€/);
     const hinweis = inhalt(page).getByRole('status').filter({ hasText: 'Feste Kosten fehlen noch' });
     await expect(hinweis).toHaveText(/Feste Kosten fehlen noch\. Der Gewinn ist dadurch zu hoch\./);
-    const stand = inhalt(page).getByRole('region', { name: 'So stehen Sie gerade' });
-    await expect(stand).toContainText(/Zum Vergleich: Ihr Steuerberater bis November 2026: 49\.500,00\s€\. Das Programm bis November: 55\.000,00\s€\./);
+    const stand = inhalt(page).getByRole('region', { name: 'So stehst du gerade' });
+    await expect(stand).toContainText(/Zum Vergleich: dein Steuerberater bis November 2026: 49\.500,00\s€\. Das Programm bis November: 55\.000,00\s€\./);
     await designPruefung(page, info, 'erfolgsanalyse-feste-kosten-fehlen', {
         primaerAktion: inhalt(page).getByRole('button', { name: 'Filtern' }),
     });
 
     await hinweis.getByRole('button', { name: 'Jetzt eintragen' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Was zahlen Sie regelmäßig ohne Rechnung?' });
+    const dialog = page.getByRole('dialog', { name: 'Was zahlst du regelmäßig ohne Rechnung?' });
     await expect(dialog.getByText(/Noch keine festen Kosten eingetragen/)).toBeVisible();
-    const vorschlaege = dialog.getByRole('region', { name: /Vorschläge von Ihrem Steuerberater/ });
+    const vorschlaege = dialog.getByRole('region', { name: /Vorschläge von deinem Steuerberater/ });
     await expect(vorschlaege.getByRole('listitem', { name: 'Strom, Gas & Wasser' }))
-        .toContainText('Kommt meist als Rechnung. Nur übernehmen, wenn keine Rechnung im Programm ist.');
+        .toContainText('Kommt meist als Rechnung. Nur speichern, wenn keine Rechnung im Programm ist.');
     const versicherung = vorschlaege.getByRole('listitem', { name: 'Versicherungen' });
     await expect(versicherung).toContainText(/bis November: 5\.500,00\s€ → ca\. 500,00\s€ im Monat/);
     await designPruefung(page, info, 'feste-kosten-dialog-leer', {
-        primaerAktion: versicherung.getByRole('button', { name: 'Übernehmen' }),
+        primaerAktion: versicherung.getByRole('button', { name: 'Speichern' }),
     });
 
-    await versicherung.getByRole('button', { name: 'Übernehmen' }).click();
-    await expect(page.getByText('„Versicherungen“ übernommen.')).toBeVisible();
+    await versicherung.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByText('„Versicherungen“ gespeichert.')).toBeVisible();
     await expect(versicherung).toHaveCount(0);
     const zeile = dialog.getByRole('group', { name: 'Versicherungen' });
     await expect(zeile.getByRole('textbox', { name: 'Betrag' })).toHaveValue('500,00');
@@ -125,7 +125,7 @@ test('Feste Kosten fehlen: Vorschlag des Steuerberaters übernehmen, Gewinn sink
     await expect(page.getByText('„Miete“ gespeichert.')).toBeVisible();
     await expect(dialog).toContainText(/Zusammen: ca\. 1\.750,00\s€ im Monat/);
 
-    await dialog.getByRole('button', { name: 'Fertig' }).click();
+    await dialog.getByRole('button', { name: 'Schließen', exact: true }).click();
     await expect(dialog).toHaveCount(0);
 
     // 55.000 − 11 × 1.750 = 35.750

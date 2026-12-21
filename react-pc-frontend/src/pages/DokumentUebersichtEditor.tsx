@@ -250,7 +250,7 @@ export default function DokumentUebersichtEditor() {
             actions={
                 <Button variant="outline" size="sm" onClick={loadData} disabled={loading}>
                     <RefreshCw className={`w-4 h-4 mr-1 ${loading ? 'animate-spin' : ''}`} />
-                    Aktualisieren
+                    Neu laden
                 </Button>
             }
         >
@@ -541,7 +541,7 @@ function AusgangsTabelle({ loading, daten, onOpen, onMahnVorschau }: AusgangsTab
             <Card className="p-8 text-center border-0 shadow-sm rounded-xl">
                 <FileText className="w-10 h-10 mx-auto mb-2 text-slate-300" />
                 <p className="text-sm font-medium text-slate-600">Keine Ausgangs-Dokumente gefunden.</p>
-                <p className="text-xs mt-1 text-slate-400">Passen Sie die Filter an oder erstellen Sie ein Dokument im Projekt.</p>
+                <p className="text-xs mt-1 text-slate-400">Pass die Filter an oder erstelle ein Dokument im Projekt.</p>
             </Card>
         );
     }

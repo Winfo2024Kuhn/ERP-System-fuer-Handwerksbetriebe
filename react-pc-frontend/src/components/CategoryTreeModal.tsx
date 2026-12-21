@@ -322,7 +322,7 @@ export const CategoryTreeModal: React.FC<CategoryTreeModalProps> = ({
             });
 
             if (!res.ok) {
-                throw new Error('Kategorie konnte nicht angelegt werden.');
+                throw new Error('Kategorie konnte nicht hinzugefügt werden.');
             }
 
             setLoading(true);
@@ -341,10 +341,10 @@ export const CategoryTreeModal: React.FC<CategoryTreeModalProps> = ({
 
             setFormBezeichnung('');
             onCategoryCreated?.();
-            toast.success('Kategorie erfolgreich angelegt.');
+            toast.success('Kategorie hinzugefügt.');
         } catch (err) {
             console.error(err);
-            toast.error('Kategorie konnte nicht angelegt werden.');
+            toast.error('Kategorie konnte nicht hinzugefügt werden.');
         } finally {
             setSaving(false);
         }
@@ -364,7 +364,7 @@ export const CategoryTreeModal: React.FC<CategoryTreeModalProps> = ({
                     <div>
                         <h3 className="font-semibold text-lg text-slate-900">{modalTitle}</h3>
                         {isManageMode && (
-                            <p className="text-sm text-slate-500">Kategorien können hier rekursiv als Ordnerstruktur angelegt werden.</p>
+                            <p className="text-sm text-slate-500">Hier fügst du Kategorien als Ordner und Unterordner hinzu.</p>
                         )}
                     </div>
                     <button
@@ -442,8 +442,8 @@ export const CategoryTreeModal: React.FC<CategoryTreeModalProps> = ({
                                         {saving
                                             ? 'Speichert...'
                                             : selectedNode
-                                                ? 'Unterkategorie anlegen'
-                                                : 'Hauptkategorie anlegen'}
+                                                ? 'Unterkategorie hinzufügen'
+                                                : 'Hauptkategorie hinzufügen'}
                                     </Button>
                                     <Button variant="outline" size="sm" onClick={onClose}>
                                         <X className="w-4 h-4 mr-2" /> Schließen

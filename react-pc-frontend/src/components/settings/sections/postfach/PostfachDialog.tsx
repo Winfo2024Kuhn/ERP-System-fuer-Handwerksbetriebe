@@ -177,7 +177,7 @@ export function PostfachDialog({
     /** Prüft alles vor dem Senden; liefert eine Meldung oder `null`. */
     const pruefe = (): string | null => {
         if (!adresse) return 'Bitte die E-Mail-Adresse des Postfachs eintragen.';
-        if (!siehtWieAdresseAus(adresse)) return 'Bitte eine gültige E-Mail-Adresse eintragen, z. B. info@ihre-firma.de.';
+        if (!siehtWieAdresseAus(adresse)) return 'Bitte eine gültige E-Mail-Adresse eintragen, z. B. info@deine-firma.de.';
         if (serverPflicht) {
             if (!formular.smtpHost.trim() || !formular.smtpPort.trim()) return 'Bitte Server und Port für den Versand (SMTP) eintragen.';
             if (!formular.imapHost.trim() || !formular.imapPort.trim()) return 'Bitte Server und Port für den Abruf (IMAP) eintragen.';
@@ -232,7 +232,7 @@ export function PostfachDialog({
                 return;
             }
             const gespeichert = await res.json() as PostfachDto;
-            toast.success(bearbeiten ? 'Postfach gespeichert.' : 'Postfach angelegt.');
+            toast.success('Postfach gespeichert.');
             onSaved(gespeichert);
         } catch {
             const text = 'Verbindung zum Server fehlgeschlagen. Postfach wurde nicht gespeichert.';
@@ -349,7 +349,7 @@ export function PostfachDialog({
         event.preventDefault();
         const ok = await confirm({
             title: 'Änderungen verwerfen?',
-            message: 'Sie haben noch nicht gespeichert. Trotzdem zu „Abteilungen & Rechte“ wechseln?',
+            message: 'Du hast noch nicht gespeichert. Trotzdem zu „Abteilungen & Rechte“ wechseln?',
             confirmLabel: 'Verwerfen',
             cancelLabel: 'Weiter bearbeiten',
             variant: 'warning',
@@ -369,7 +369,7 @@ export function PostfachDialog({
                         {bearbeiten
                             ? postfach.emailAdresse
                             : serverPflicht
-                                ? 'Tragen Sie Adresse, Passwort und die Server-Angaben Ihres E-Mail-Anbieters ein.'
+                                ? 'Trag Adresse, Passwort und die Server-Angaben deines E-Mail-Anbieters ein.'
                                 : 'Meist genügen Adresse und Passwort – die Server-Angaben sind vom Hauptpostfach vorausgefüllt.'}
                     </p>
                 </DialogHeader>
@@ -388,7 +388,7 @@ export function PostfachDialog({
                                 id={feldId('adresse')}
                                 type="email"
                                 autoComplete="off"
-                                placeholder="info@ihre-firma.de"
+                                placeholder="info@deine-firma.de"
                                 value={formular.emailAdresse}
                                 onChange={(e) => setze('emailAdresse', e.target.value)}
                             />
@@ -436,7 +436,7 @@ export function PostfachDialog({
                                 <span className="font-medium text-slate-900">Hauptpostfach</span>
                                 <span className="block text-xs text-slate-500">
                                     {istGespeichertesHauptpostfach
-                                        ? 'Das ist Ihr Hauptpostfach. Um das zu ändern, ein anderes Postfach als Hauptpostfach markieren.'
+                                        ? 'Das ist dein Hauptpostfach. Um das zu ändern, ein anderes Postfach als Hauptpostfach markieren.'
                                         : hauptpostfachGesperrtDurchAuslaufen
                                             ? AUSLAUFEND_KEIN_HAUPTPOSTFACH
                                             : 'Darüber geht alles raus, wofür kein anderes Postfach passt. Es gibt genau eins – ein bisheriges Hauptpostfach verliert den Haken.'}
@@ -462,7 +462,7 @@ export function PostfachDialog({
                                             Rechnungen, Mahnungen, Angebote und Auftragsbestätigungen gehen über dieses
                                             Postfach raus. Das hilft, wenn solche Mails beim Kunden im Spam landen: Bei einer
                                             Freemail-Adresse (t-online, GMX, Web.de) gehören die Echtheitsnachweise dem
-                                            Anbieter, nicht Ihnen. Mit einem Postfach auf der eigenen Domain fällt dieser
+                                            Anbieter, nicht dir. Mit einem Postfach auf der eigenen Domain fällt dieser
                                             Nachteil weg. Ist kein Postfach dafür markiert, nimmt das System das Hauptpostfach.
                                         </>
                                     )}
@@ -501,7 +501,7 @@ export function PostfachDialog({
                             <span>
                                 <span className="font-medium text-slate-900">Läuft aus</span>
                                 <span className="block text-xs text-slate-500">
-                                    {auslaufenGesperrtGrund ?? 'Mails kommen hier weiter an. Antworten gehen über das Hauptpostfach raus, und für neue Mails ist es nicht mehr wählbar. So gewöhnen sich Ihre Kunden an die neue Adresse.'}
+                                    {auslaufenGesperrtGrund ?? 'Mails kommen hier weiter an. Antworten gehen über das Hauptpostfach raus, und für neue Mails ist es nicht mehr wählbar. So gewöhnen sich deine Kunden an die neue Adresse.'}
                                 </span>
                             </span>
                         </label>
@@ -510,7 +510,7 @@ export function PostfachDialog({
                     <p className="flex items-start gap-1.5 text-xs text-slate-500" data-testid="postfach-sichtbarkeit-hinweis">
                         <Eye className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>
-                            Wer dieses Postfach sehen darf, legen Sie unter{' '}
+                            Wer dieses Postfach sehen darf, legst du unter{' '}
                             <a href="#berechtigungen" onClick={(e) => void zuDenBerechtigungen(e)} className="font-medium text-rose-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded">
                                 Einstellungen → Abteilungen & Rechte
                             </a>{' '}
@@ -540,11 +540,11 @@ export function PostfachDialog({
                             </button>
                             <InfoButton titel="Server-Einstellungen">
                                 <InfoAbschnitt titel="Was passiert im Hintergrund?">
-                                    <p>Mit diesen Angaben holt das Programm regelmäßig neue E-Mails ab (Posteingang, IMAP) und verschickt Ihre E-Mails (Postausgang, SMTP).</p>
+                                    <p>Mit diesen Angaben ruft das Programm regelmäßig neue E-Mails ab (Posteingang, IMAP) und verschickt deine E-Mails (Postausgang, SMTP).</p>
                                 </InfoAbschnitt>
                                 <InfoAbschnitt titel="Was bewirkt das?">
-                                    <p>Ohne diese Angaben werden keine E-Mails abgerufen oder verschickt. Die Werte nennt Ihr E-Mail-Anbieter (oft auf seiner Hilfeseite unter „IMAP/SMTP“).</p>
-                                    <p className="mt-1">Legen Sie später weitere Postfächer an, sind dort die Angaben des Hauptpostfachs schon eingetragen. Liegt ein Postfach bei einem anderen Anbieter, ändern Sie sie dort einfach.</p>
+                                    <p>Ohne diese Angaben werden keine E-Mails abgerufen oder verschickt. Die Werte nennt dein E-Mail-Anbieter (oft auf seiner Hilfeseite unter „IMAP/SMTP“).</p>
+                                    <p className="mt-1">Richtest du später weitere Postfächer ein, sind dort die Angaben des Hauptpostfachs schon eingetragen. Liegt ein Postfach bei einem anderen Anbieter, änderst du sie dort einfach.</p>
                                 </InfoAbschnitt>
                             </InfoButton>
                         </div>
@@ -646,7 +646,7 @@ export function PostfachDialog({
                                     </Label>
                                     <InfoButton titel="Spam-Ordner">
                                         <InfoAbschnitt titel="Was passiert im Hintergrund?">
-                                            <p>Die meisten Mail-Anbieter kennzeichnen ihren Spam-Ordner. Das ERP findet ihn dann von selbst. Gibt es mehrere oder heißt er bei Ihrem Anbieter anders, wählen Sie ihn hier aus.</p>
+                                            <p>Die meisten Mail-Anbieter kennzeichnen ihren Spam-Ordner. Das ERP findet ihn dann von selbst. Gibt es mehrere oder heißt er bei deinem Anbieter anders, wähl ihn hier aus.</p>
                                         </InfoAbschnitt>
                                         <InfoAbschnitt titel="Was bewirkt das?">
                                             <p>Nur in diesen Ordner verschiebt das ERP Spam. Posteingang, Papierkorb, Gesendet und Entwürfe stehen nicht zur Wahl – dort bliebe die Mail im Posteingang oder würde vom Anbieter gelöscht.</p>

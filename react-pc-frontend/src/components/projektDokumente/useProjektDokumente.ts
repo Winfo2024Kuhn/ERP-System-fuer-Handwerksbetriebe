@@ -102,7 +102,7 @@ export function useProjektDokumente({ projektId, anfrageId }: Bezug) {
     };
 
     const loeschen = async (doc: ProjektDokument) => {
-        if (!await confirmDialog({ title: "Datei löschen", message: `Möchten Sie "${doc.originalDateiname}" wirklich löschen?`, variant: "danger", confirmLabel: "Löschen" })) return;
+        if (!await confirmDialog({ title: "Datei löschen", message: `Willst du "${doc.originalDateiname}" wirklich löschen?`, variant: "danger", confirmLabel: "Löschen" })) return;
         setDeletingIds(prev => new Set(prev).add(doc.id));
         try {
             const res = await fetch(`${apiBasePath.replace('/dokumente', '')}/dokumente/${doc.id}`, { method: 'DELETE' });

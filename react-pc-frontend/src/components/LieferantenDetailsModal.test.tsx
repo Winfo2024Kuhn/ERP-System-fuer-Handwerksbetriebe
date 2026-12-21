@@ -193,12 +193,12 @@ describe('LieferantenDetailsModal', () => {
         await user.click(screen.getByRole('button', { name: 'Aus Lieferantenliste' }));
         await user.click(await screen.findByRole('button', { name: /Beispiel Ohne Umsatz GmbH/ }));
 
-        const hinweis = await screen.findByText(/haben Sie 2026 nichts eingekauft/);
+        const hinweis = await screen.findByText(/hast du 2026 nichts eingekauft/);
         expect(hinweis).toBeInTheDocument();
         // Die Liste bleibt vollständig – der Lieferant taucht darin ja nicht auf
         expect(screen.getByText('12 Lieferanten')).toBeInTheDocument();
 
         await user.click(screen.getByRole('button', { name: 'Hinweis ausblenden' }));
-        expect(screen.queryByText(/haben Sie 2026 nichts eingekauft/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/hast du 2026 nichts eingekauft/)).not.toBeInTheDocument();
     });
 });

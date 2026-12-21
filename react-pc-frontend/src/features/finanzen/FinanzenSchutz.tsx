@@ -12,8 +12,8 @@ export function FinanzenSchutz({ children }: { children: ReactNode }) {
         <BereichSchutz
             gehoertDazu={istFinanzenPfad}
             darf={useFinanzenSichtbarkeit()}
-            titel="Finanzen & Controlling ist für Ihren Zugang ausgeblendet."
-            text="Fragen Sie Ihren Administrator, wenn Sie den Bereich brauchen."
+            titel="Finanzen & Controlling ist für deinen Zugang ausgeblendet."
+            text="Frag deinen Administrator, wenn du den Bereich brauchst."
         >
             {children}
         </BereichSchutz>

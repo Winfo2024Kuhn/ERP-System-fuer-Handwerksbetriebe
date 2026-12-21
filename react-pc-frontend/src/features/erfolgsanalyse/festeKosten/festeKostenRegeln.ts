@@ -3,7 +3,7 @@ import { parseDecimal } from '../../../lib/dezimalZahl';
 import { monatsName } from '../../../lib/datum';
 import type { FesteKostenDto, FesteKostenEingabe, FesteKostenEntwurf, FesteKostenVorschlag, Rhythmus } from './festeKostenTypen';
 
-/** Reine Regeln des Dialogs „Was zahlen Sie regelmäßig ohne Rechnung?“ (Vorbelegung, Prüfung, Auswahllisten). */
+/** Reine Regeln des Dialogs „Was zahlst du regelmäßig ohne Rechnung?“ (Vorbelegung, Prüfung, Auswahllisten). */
 
 export interface Schnellknopf {
     name: string;

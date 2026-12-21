@@ -41,8 +41,8 @@ export function GezahltAnzeige({ item, gesperrt, onAendern }: Props) {
             type="button"
             onClick={onAendern}
             disabled={gesperrt}
-            title="Gezahlten Betrag ändern"
-            aria-label={`Gezahlten Betrag ändern: ${formatEur(betrag)}`}
+            title="Gezahlten Betrag bearbeiten"
+            aria-label={`Gezahlten Betrag bearbeiten: ${formatEur(betrag)}`}
             className="group mt-0.5 inline-flex items-center gap-1 rounded text-xs font-normal text-emerald-700 hover:text-emerald-900 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:opacity-60"
         >
             <span className="tabular-nums">gezahlt: {formatEur(betrag)}</span>

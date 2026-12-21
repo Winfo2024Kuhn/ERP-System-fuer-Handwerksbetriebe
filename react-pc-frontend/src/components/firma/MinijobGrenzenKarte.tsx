@@ -101,7 +101,7 @@ function GrenzenTabelle({ grenzen, onAendern, onGeloescht }: { grenzen: MinijobG
                             <td className="px-4 py-2 font-medium text-slate-900">{datum}</td>
                             <td className="px-4 py-2 text-right tabular-nums text-slate-900">{formatEur(g.betragMonat)}</td>
                             <td className="px-4 py-2 text-right">
-                                <Button variant="ghost" size="sm" aria-label={`Minijob-Grenze ab ${datum} ändern`} title="Ändern" onClick={() => onAendern(g)}><Edit2 className="h-4 w-4" /></Button>
+                                <Button variant="ghost" size="sm" aria-label={`Minijob-Grenze ab ${datum} bearbeiten`} title="Bearbeiten" onClick={() => onAendern(g)}><Edit2 className="h-4 w-4" /></Button>
                                 <Button variant="ghost" size="sm" aria-label={`Minijob-Grenze ab ${datum} löschen`} title="Löschen" disabled={loescht === g.id} onClick={() => void loeschen(g)} className="text-red-600 hover:text-red-700"><Trash2 className="h-4 w-4" /></Button>
                             </td>
                         </tr>

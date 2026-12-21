@@ -24,7 +24,7 @@ export async function leseFehlermeldung(res: Response, ersatz: string): Promise<
 }
 
 /** Meldung, wenn der Server gar nicht erreichbar ist. */
-export const KEINE_VERBINDUNG = 'Keine Verbindung zum Server. Bitte prüfen Sie die Verbindung und versuchen Sie es erneut.';
+export const KEINE_VERBINDUNG = 'Keine Verbindung zum Server. Bitte prüf die Verbindung und versuch es erneut.';
 
 /**
  * `fetch` mit verständlichen Fehlern: Jeder Fehlschlag wirft einen `Error` mit

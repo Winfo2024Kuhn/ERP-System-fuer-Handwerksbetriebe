@@ -281,7 +281,7 @@ test.describe('Mitarbeiter-Detailseite: Reiterleiste (Task 7) + Kopfzeile (Regre
         // fuer die Uebersicht selbst -- bisher nie gelaufen.
         await designPruefung(page, testInfo, 'mitarbeiter-uebersicht', {
             strengePruefungen: true,
-            primaerAktion: page.getByRole('button', { name: 'Neu' }),
+            primaerAktion: page.getByRole('button', { name: 'Neuer Mitarbeiter' }),
         });
 
         await nachnameZeile.click();

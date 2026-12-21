@@ -210,7 +210,7 @@ test.describe('BearbeitenLeiste - Design-Review-Nachschaerfung', () => {
 
         const band = dialog(page).getByRole('alert');
         await expect(band).toBeVisible();
-        await expect(band).toHaveText('Verbindung weg — Ihre Änderungen sind noch nicht gespeichert.');
+        await expect(band).toHaveText('Verbindung weg — deine Änderungen sind noch nicht gespeichert.');
         await expect(dialog(page).getByRole('status')).toHaveCount(0);
 
         const nachher = await fertig.boundingBox();

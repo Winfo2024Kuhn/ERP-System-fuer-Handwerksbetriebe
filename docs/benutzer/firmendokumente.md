@@ -4,7 +4,7 @@ Unter **Vorlagen & Stammdaten → Firmendokumente** liegen Prüfberichte, Gefäh
 
 ## Ordner anlegen und öffnen
 
-- „Neuer Ordner“ oben im Baum legt einen Hauptordner an. Über das „…“-Menü eines Ordners gibt es „Unterordner anlegen“, „Umbenennen“, „Verschieben …“ und „Löschen“.
+- „Neuer Ordner“ oben im Baum legt einen Hauptordner an. Über das „…“-Menü eines Ordners gibt es „Neuer Unterordner“, „Umbenennen“, „Verschieben …“ und „Löschen“.
 - Ein Klick auf einen Ordner im Baum öffnet ihn rechts. Dort stehen wie im Explorer zuerst seine Unterordner und darunter die Dateien. Ein Klick auf einen Unterordner öffnet ihn.
 - Ganz oben im Baum steht „Übersicht“ mit allen Dokumenten, die überfällig oder in den nächsten 30 Tagen fällig sind. Die Suche oben rechts findet Dokumente in allen Ordnern. Übersicht und Suche zeigen nur Dokumente, keine Ordner.
 

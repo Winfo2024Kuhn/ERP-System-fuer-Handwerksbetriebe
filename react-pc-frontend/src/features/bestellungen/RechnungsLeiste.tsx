@@ -58,7 +58,7 @@ export function RechnungsLeiste({ rechnungen, aktivId, onWaehlen, autoFokus }: R
                     <InfoAbschnitt titel="Was bewirkt das?">
                         <p>
                             Die Bestellung wechselt erst in den Reiter ‚Erledigt‘, wenn jede Rechnung zugeordnet oder als
-                            Lagerbestellung markiert ist. Schon zugeordnete Rechnungen können Sie hier ansehen und ändern.
+                            Lagerbestellung markiert ist. Schon zugeordnete Rechnungen kannst du hier ansehen und ändern.
                         </p>
                     </InfoAbschnitt>
                 </InfoButton>

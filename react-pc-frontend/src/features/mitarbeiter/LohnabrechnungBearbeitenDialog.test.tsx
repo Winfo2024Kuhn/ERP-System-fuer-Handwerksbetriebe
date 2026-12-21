@@ -82,7 +82,7 @@ describe('LohnabrechnungBearbeitenDialog', () => {
         await userEvent.type(bruttoFeld(), '2.978,80');
         await userEvent.click(speichernKnopf());
 
-        expect(await screen.findByText('Lohnabrechnung für Max Mustermann, November 2026 geändert.')).toBeVisible();
+        expect(await screen.findByText('Lohnabrechnung für Max Mustermann, November 2026 gespeichert.')).toBeVisible();
         expect(puts()[0].url).toBe('/api/lohnabrechnungen/5');
         const form = puts()[0].init?.body as FormData;
         expect([...form.keys()]).toEqual(['bruttolohn']);

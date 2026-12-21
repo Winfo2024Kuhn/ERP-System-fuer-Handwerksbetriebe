@@ -58,7 +58,7 @@ describe('Ersteinrichtung', () => {
         stubbe(SMTP_LEER);
         await zeige();
 
-        expect(screen.getByText(/bitte richten Sie jetzt den E-Mail-Server ein/)).toHaveTextContent(
+        expect(screen.getByText(/bitte richte jetzt den E-Mail-Server ein/)).toHaveTextContent(
             'KI-Funktionen sind freiwillig – ohne Schlüssel bleiben sie aus, alles andere funktioniert.',
         );
         expect(screen.getByText(/Sobald der E-Mail-Server vollständig gespeichert ist/)).toBeInTheDocument();

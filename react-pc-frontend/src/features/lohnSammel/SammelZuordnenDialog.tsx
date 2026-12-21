@@ -43,7 +43,7 @@ export function SammelZuordnenDialog({ heute = new Date(), onGespeichert, onSchl
                         jahr={{ wert: s.zeitraum.jahr, optionen: jahrOptionenNachtrag(heute), onWahl: jahr => s.waehleZeitraum({ jahr }) }} />
                     {s.kiLiest && <KiLiestAnzeige />}
                     {!s.kiLiest && s.hinweis && <KiHinweis text={s.hinweis} />}
-                    {!s.datei && <p className="text-sm text-slate-600">Legen Sie die Sammel-PDF rechts ab. Danach steht hier je Mitarbeiter eine Zeile.</p>}
+                    {!s.datei && <p className="text-sm text-slate-600">Leg die Sammel-PDF rechts ab. Danach steht hier je Mitarbeiter eine Zeile.</p>}
                     {s.datei && !s.kiLiest && <SammelZeilen id={id} s={s} />}
                 </>
             )}

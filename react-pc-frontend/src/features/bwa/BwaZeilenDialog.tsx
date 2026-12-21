@@ -88,7 +88,7 @@ export function BwaZeilenDialog({ bwaId, onSchliessen }: BwaZeilenDialogProps) {
                     </div>
                 )}
                 <DialogFooter>
-                    <Button onClick={schliessen} disabled={speichert}>Fertig</Button>
+                    <Button onClick={schliessen} disabled={speichert}>Schließen</Button>
                 </DialogFooter>
             </DialogContent>
             {formular !== undefined && (
@@ -108,7 +108,7 @@ function LeerZustand({ nichtGelesen }: { nichtGelesen: boolean }) {
             <FileWarning aria-hidden="true" className="h-5 w-5 shrink-0 text-slate-500" />
             {nichtGelesen
                 ? 'Diese Datei konnte nicht gelesen werden. Bitte die Kostenzeilen von Hand eintragen.'
-                : 'Noch keine Kostenzeilen. Mit „Zeile hinzufügen“ tragen Sie die Konten aus der BWA ein.'}
+                : 'Noch keine Kostenzeilen. Mit „Zeile hinzufügen“ trägst du die Konten aus der BWA ein.'}
         </div>
     );
 }

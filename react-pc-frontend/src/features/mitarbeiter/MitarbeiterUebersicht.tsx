@@ -41,7 +41,7 @@ export function MitarbeiterUebersicht({ liste, abteilungen, onNeu, onOeffnen }: 
                     <MitarbeiterFilter suche={liste.suche} abteilungId={liste.abteilungId} status={liste.status} abteilungen={abteilungen}
                         onSuche={liste.setzeSuche} onFilter={liste.setzeFilter} />
                     <Button onClick={onNeu}>
-                        <Plus aria-hidden className="w-4 h-4" /> Neu
+                        <Plus aria-hidden className="w-4 h-4" /> Neuer Mitarbeiter
                     </Button>
                 </div>
             </div>

@@ -49,7 +49,7 @@ export function GeloeschteKostenstellen({ kostenstellen, wiederherstellendeId, o
                     <InfoAbschnitt titel="Was bewirkt das?">
                         <p>
                             Bisherige Buchungen bleiben ihr zugeordnet. Mit „Wiederherstellen“ ist sie sofort wieder überall
-                            da, samt alten Buchungen. Wird eine neue Kostenstelle mit dem Namen einer gelöschten angelegt,
+                            da, samt alten Buchungen. Wird eine neue Kostenstelle mit dem Namen einer gelöschten gespeichert,
                             wird automatisch die alte wiederhergestellt.
                         </p>
                     </InfoAbschnitt>

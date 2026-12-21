@@ -58,7 +58,7 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
             .catch(() => {
                 // Bereits geladene Zeilen bleiben stehen; ohne Daten zeigt die Seite eine Fehlerkarte.
                 setLadeFehler(true);
-                toast.error('Die Eingangsrechnungen konnten nicht geladen werden. Bitte auf „Aktualisieren“ klicken.');
+                toast.error('Die Eingangsrechnungen konnten nicht geladen werden. Bitte auf „Neu laden“ klicken.');
             })
             .finally(() => {
                 setLoading(false);
@@ -193,7 +193,7 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
                 <p className="text-xs mt-1 text-slate-500">Die Liste ist deshalb leer – das heißt nicht, dass alles bezahlt ist.</p>
                 <Button variant="outline" size="sm" className="mt-4" onClick={loadData}>
                     <RefreshCw className="w-4 h-4 mr-1" />
-                    Aktualisieren
+                    Neu laden
                 </Button>
             </Card>
         );
@@ -222,7 +222,7 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
                 </label>
                 <Button variant="outline" size="sm" onClick={loadData}>
                     <RefreshCw className="w-4 h-4 mr-1" />
-                    Aktualisieren
+                    Neu laden
                 </Button>
             </div>
 

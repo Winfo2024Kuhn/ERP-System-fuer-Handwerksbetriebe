@@ -51,7 +51,7 @@ describe('LieferantDokumentImportModal – ohne KI-Schlüssel', () => {
     it('verspricht keine KI-Analyse, sondern nennt E-Rechnungen und das Eintragen von Hand', async () => {
         await zeige(false);
 
-        expect(screen.getByText(/E-Rechnungen werden automatisch gelesen, bei allen anderen Dokumenten tragen Sie die Angaben von Hand ein/)).toBeInTheDocument();
+        expect(screen.getByText(/E-Rechnungen werden automatisch gelesen, bei allen anderen Dokumenten trägst du die Angaben von Hand ein/)).toBeInTheDocument();
         expect(screen.queryByText(/per KI analysiert/)).not.toBeInTheDocument();
     });
 

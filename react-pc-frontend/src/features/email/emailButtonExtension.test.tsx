@@ -86,7 +86,7 @@ describe('E-Mail-Button im TiptapEditor', () => {
   it('ändert Beschriftung eines vorhandenen Buttons', async () => {
     const { container } = zeige(GESPEICHERT);
 
-    fireEvent.click(await screen.findByRole('button', { name: /Ändern/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Bearbeiten/ }));
     expect(screen.getByLabelText('Beschriftung')).toHaveValue('Jetzt Bewertung abgeben');
     fireEvent.change(screen.getByLabelText('Beschriftung'), { target: { value: 'Bewerten Sie uns' } });
     fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));

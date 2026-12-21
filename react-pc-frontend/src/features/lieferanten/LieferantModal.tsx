@@ -138,8 +138,8 @@ export function LieferantModal({ lieferant, onClose, onSave }: { lieferant: Lief
                                         <span className="text-slate-400">Keine zugewiesen</span>
                                     )}
                                 </div>
-                                <Button type="button" variant="outline" onClick={() => setShowKostenstelleModal(true)}>
-                                    {formData.standardKostenstelleName ? "Ändern" : "Auswählen"}
+                                <Button type="button" variant="outline" onClick={() => setShowKostenstelleModal(true)} aria-label={formData.standardKostenstelleName ? "Kostenstelle wechseln" : "Kostenstelle auswählen"}>
+                                    {formData.standardKostenstelleName ? "Wechseln" : "Auswählen"}
                                 </Button>
                                 {formData.standardKostenstelleId != null && (
                                     <Button

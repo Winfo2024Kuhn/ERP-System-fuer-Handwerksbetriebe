@@ -80,7 +80,7 @@ export default function RechnungsuebersichtEditor() {
                     )}
                     <Button variant="outline" size="sm" onClick={() => void neuLaden()} disabled={laedt}>
                         <RefreshCw className={cn('w-4 h-4 mr-1', laedt && 'motion-safe:animate-spin')} />
-                        Aktualisieren
+                        Neu laden
                     </Button>
                 </div>
             }

@@ -41,5 +41,5 @@ export async function kopiereSignatur(html: string): Promise<KopierErgebnis> {
         await clipboard.writeText(text);
         return 'nurText';
     }
-    throw new Error('Ihr Browser erlaubt das Kopieren nicht. Bitte die Signatur in der Vorschau markieren und kopieren.');
+    throw new Error('Dein Browser erlaubt das Kopieren nicht. Bitte die Signatur in der Vorschau markieren und kopieren.');
 }

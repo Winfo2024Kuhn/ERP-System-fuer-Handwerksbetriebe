@@ -408,7 +408,7 @@ export default function ErfolgsanalyseEditor() {
                     setStatistiken(stats);
                 } else {
                     setStatistiken(null);
-                    toast.error('Die Zahlen für Umsatz und Gewinn konnten nicht geladen werden. Bitte „Aktualisieren“ klicken.');
+                    toast.error('Die Zahlen für Umsatz und Gewinn konnten nicht geladen werden. Bitte „Neu laden“ klicken.');
                 }
 
                 if (liefkostenRes.ok) {
@@ -442,7 +442,7 @@ export default function ErfolgsanalyseEditor() {
             })
             .catch(() => {
                 setStatistiken(null);
-                toast.error('Die Erfolgsanalyse konnte nicht geladen werden. Bitte Verbindung prüfen und „Aktualisieren“ klicken.');
+                toast.error('Die Erfolgsanalyse konnte nicht geladen werden. Bitte Verbindung prüfen und „Neu laden“ klicken.');
             })
             .finally(() => {
                 setLoading(false);
@@ -745,7 +745,7 @@ export default function ErfolgsanalyseEditor() {
             actions={
                 <Button onClick={neuLaden} variant="outline" size="sm" className="border-rose-300 text-rose-700 hover:bg-rose-50" disabled={loading}>
                     {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <RefreshCw className="w-4 h-4 mr-2" />}
-                    Aktualisieren
+                    Neu laden
                 </Button>
             }
         >

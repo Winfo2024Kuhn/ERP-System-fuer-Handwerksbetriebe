@@ -443,7 +443,7 @@ export default function UrlaubsantragPage({ mitarbeiter, syncStatus, onSync }: U
                     </button>
                     <h1 className="text-lg font-bold text-slate-900">Abwesenheit</h1>
                     <button
-                        onClick={() => onSync && onSync()}
+                        onClick={() => onSync && onSync()} aria-label="Neu laden" title="Neu laden"
                         className="ml-auto p-2 hover:bg-slate-100 rounded-lg transition-all active:scale-95"
                     >
                         <RefreshCw className={`w-5 h-5 ${loading || syncStatus === 'syncing' ? 'animate-sync-spin text-rose-600' : 'text-slate-500'}`} />
@@ -802,7 +802,7 @@ export default function UrlaubsantragPage({ mitarbeiter, syncStatus, onSync }: U
                             </div>
 
                             <p className="text-sm text-slate-600">
-                                Möchten Sie den Antrag trotzdem absenden?
+                                Willst du den Antrag trotzdem absenden?
                             </p>
                         </div>
 

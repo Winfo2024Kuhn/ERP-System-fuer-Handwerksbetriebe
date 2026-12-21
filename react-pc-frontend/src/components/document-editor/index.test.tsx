@@ -1147,7 +1147,7 @@ describe('DocumentEditor – Tab schließen (X-Button-Ablauf)', () => {
         // (kein "Name aus Inhalt" fuer die Rolle status), aber ein blosses
         // getByRole('status') faende IMMER zuerst die von dnd-kit.
         const hinweis = await screen.findByText(
-            /können diesen Tab jetzt schließen/,
+            /kannst diesen Tab jetzt schließen/,
             undefined,
             { timeout: 2000 },
         );
@@ -1973,7 +1973,7 @@ describe('DocumentEditor – Leistung in Stammdaten speichern', () => {
 
         await waitFor(() => expect(screen.queryByRole('dialog', { name: DIALOG })).not.toBeInTheDocument());
         expect(knopf()).not.toBeInTheDocument();
-        expect(await screen.findByText('Leistung „Geländer montieren, V4A“ in den Stammdaten geändert.')).toBeInTheDocument();
+        expect(await screen.findByText('Leistung „Geländer montieren, V4A“ in den Stammdaten gespeichert.')).toBeInTheDocument();
         const put = fetchMock.mock.calls.find(([url, init]) => url === '/api/leistungen/7' && (init as RequestInit | undefined)?.method === 'PUT');
         expect(JSON.parse((put![1] as RequestInit).body as string)).toMatchObject({ name: 'Geländer montieren, V4A', folderId: 12 });
         expect(fetchMock.mock.calls.some(([url, init]) => url === '/api/leistungen' && (init as RequestInit | undefined)?.method === 'POST')).toBe(false);

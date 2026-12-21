@@ -77,7 +77,7 @@ describe('AbteilungenVerwaltenKarte', () => {
     it('zeigt einen leeren Zustand und einen Ladefehler unterscheidbar', async () => {
         stubbeServer([]);
         zeige();
-        expect(await screen.findByText('Noch keine Abteilung angelegt.')).toBeInTheDocument();
+        expect(await screen.findByText('Noch keine Abteilung.')).toBeInTheDocument();
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
@@ -86,13 +86,13 @@ describe('AbteilungenVerwaltenKarte', () => {
         zeige();
         expect(await screen.findByRole('alert')).toHaveTextContent('Abteilungen konnten nicht geladen werden.');
         expect(screen.getByRole('button', { name: /Erneut laden/ })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Abteilung anlegen/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Abteilung hinzufügen/ })).not.toBeInTheDocument();
     });
 
-    it('sperrt „Abteilung anlegen“, solange kein Name eingetragen ist', async () => {
+    it('sperrt „Abteilung hinzufügen“, solange kein Name eingetragen ist', async () => {
         const fetchMock = stubbeServer([]);
         zeige();
-        const knopf = await screen.findByRole('button', { name: /Abteilung anlegen/ });
+        const knopf = await screen.findByRole('button', { name: /Abteilung hinzufügen/ });
         expect(knopf).toBeDisabled();
         const user = userEvent.setup();
         await user.type(screen.getByRole('textbox', { name: 'Name der neuen Abteilung' }), '   ');
@@ -107,13 +107,13 @@ describe('AbteilungenVerwaltenKarte', () => {
         const onGeaendert = zeige();
         const user = userEvent.setup();
         await user.type(await screen.findByRole('textbox', { name: 'Name der neuen Abteilung' }), '  Montage ');
-        await user.click(screen.getByRole('button', { name: /Abteilung anlegen/ }));
+        await user.click(screen.getByRole('button', { name: /Abteilung hinzufügen/ }));
 
         expect(await screen.findByText('Montage')).toBeInTheDocument();
         const [url, init] = aufrufe(fetchMock, 'POST')[0];
         expect(url).toBe('/api/abteilungen');
         expect(JSON.parse(String(init?.body))).toEqual({ name: 'Montage' });
-        expect(toast.success).toHaveBeenCalledWith('Abteilung „Montage“ angelegt.');
+        expect(toast.success).toHaveBeenCalledWith('Abteilung „Montage“ hinzugefügt.');
         expect(onGeaendert).toHaveBeenCalledTimes(1);
         expect(screen.getByRole('textbox', { name: 'Name der neuen Abteilung' })).toHaveValue('');
     });
@@ -134,7 +134,7 @@ describe('AbteilungenVerwaltenKarte', () => {
         const onGeaendert = zeige();
         const user = userEvent.setup();
         await user.type(await screen.findByRole('textbox', { name: 'Name der neuen Abteilung' }), 'Montage');
-        await user.click(screen.getByRole('button', { name: /Abteilung anlegen/ }));
+        await user.click(screen.getByRole('button', { name: /Abteilung hinzufügen/ }));
         await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('Eine Abteilung „Montage“ gibt es schon.'));
         expect(toast.success).not.toHaveBeenCalled();
         expect(onGeaendert).not.toHaveBeenCalled();
@@ -147,7 +147,7 @@ describe('AbteilungenVerwaltenKarte', () => {
         zeige();
         const user = userEvent.setup();
         await user.type(await screen.findByRole('textbox', { name: 'Name der neuen Abteilung' }), 'Montage{Enter}');
-        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Abteilung konnte nicht angelegt werden.'));
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Abteilung konnte nicht hinzugefügt werden.'));
     });
 
     it('meldet eine fehlende Verbindung beim Anlegen', async () => {
@@ -155,7 +155,7 @@ describe('AbteilungenVerwaltenKarte', () => {
         zeige();
         const user = userEvent.setup();
         await user.type(await screen.findByRole('textbox', { name: 'Name der neuen Abteilung' }), 'Montage{Enter}');
-        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Verbindung zum Server fehlgeschlagen. Abteilung wurde nicht angelegt.'));
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Verbindung zum Server fehlgeschlagen. Abteilung wurde nicht hinzugefügt.'));
     });
 
     it('benennt per Enter um und meldet die Änderung', async () => {
@@ -233,7 +233,7 @@ describe('AbteilungenVerwaltenKarte', () => {
         await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Abteilung „Montage“ gelöscht.'));
         expect(aufrufe(fetchMock, 'DELETE')[0][0]).toBe('/api/abteilungen/4');
         expect(onGeaendert).toHaveBeenCalledTimes(1);
-        expect(await screen.findByText('Noch keine Abteilung angelegt.')).toBeInTheDocument();
+        expect(await screen.findByText('Noch keine Abteilung.')).toBeInTheDocument();
     });
 
     it('löscht nicht, wenn die Bestätigung abgebrochen wird', async () => {

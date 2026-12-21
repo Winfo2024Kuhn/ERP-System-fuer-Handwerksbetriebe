@@ -92,10 +92,10 @@ function AnnahmeNachweisImVerlauf({ nachweis }: { nachweis: FreigabeAuditErgebni
                     </InfoAbschnitt>
                     <InfoAbschnitt titel="Was bewirkt das?">
                         <p>
-                            Im Streitfall vergleichen Sie den Hash hier mit dem in der Mail des Kunden und mit dem
+                            Im Streitfall vergleichst du den Hash hier mit dem in der Mail des Kunden und mit dem
                             Eintrag „Digital angenommen“ im Verlauf. Stimmen alle drei überein, gehören Mail und Nachweis
-                            zur selben Annahme. Außerdem sehen Sie sofort,
-                            ob Sie vor Ablauf der Widerrufsfrist beginnen dürfen. Die Auftragsbestätigung zeigt den
+                            zur selben Annahme. Außerdem siehst du sofort,
+                            ob du vor Ablauf der Widerrufsfrist beginnen darfst. Die Auftragsbestätigung zeigt den
                             Nachweis des Angebots, aus dem sie entstanden ist.
                         </p>
                     </InfoAbschnitt>

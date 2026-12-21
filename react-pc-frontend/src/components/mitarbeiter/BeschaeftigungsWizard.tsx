@@ -107,7 +107,7 @@ export function BeschaeftigungsWizard({ value, onChange, grenzeZeigen = true }: 
                         ]}
                     />
                     <p className="text-xs text-slate-500">
-                        Steht deine Krankenkasse nicht in der Liste? Dann lege sie unter „Firma → Lohn-Stammdaten" an.
+                        Steht deine Krankenkasse nicht in der Liste? Dann trag sie unter „Firma → Lohn-Stammdaten“ mit „Neue Krankenkasse“ ein.
                     </p>
                 </div>
             )}

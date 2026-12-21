@@ -192,7 +192,7 @@ export function speichereIdsZugang(lieferantId: number, daten: IdsZugangSpeicher
 
 export async function entferneIdsZugang(lieferantId: number): Promise<void> {
     await anfrage(`${BASIS}/einstellungen/zugaenge/${encodeURIComponent(lieferantId)}`,
-        'Der Shop-Zugang konnte nicht entfernt werden.', { method: 'DELETE' });
+        'Der Shop-Zugang konnte nicht gelöscht werden.', { method: 'DELETE' });
 }
 
 /**
@@ -217,5 +217,5 @@ export function ladeIdsVorgang(vorgangId: number): Promise<IdsVorgang> {
 
 export function uebernimmIdsArtikelstamm(vorgangId: number, auftrag: IdsArtikelstammAuftrag): Promise<IdsArtikelstammErgebnis> {
     return holeJson(`${BASIS}/vorgaenge/${encodeURIComponent(vorgangId)}/artikelstamm`,
-        'Der Artikelstamm konnte nicht aktualisiert werden.', jsonInit('POST', auftrag));
+        'Die Preise konnten nicht im Artikelstamm gespeichert werden.', jsonInit('POST', auftrag));
 }

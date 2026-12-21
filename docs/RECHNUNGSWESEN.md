@@ -5,9 +5,9 @@
 Dieses Dokument beschreibt den vollständigen Rechnungsprozess im Kalkulationsprogramm – von der Erstellung über die Nummerierung und PDF-Generierung bis zum Versand, zur Buchung und zu den Offenen Posten.
 
 **Kurz für die Praxis:**
-- Rechnungen schreiben Sie im **Projekt** → Reiter **„Geschäftsdokumente“** → Angebot bzw. Auftragsbestätigung anklicken → **„Rechnung erstellen“** (oder „Dokument erstellen“ → „Rechnung“, wenn es noch kein anderes Dokument gibt).
+- Rechnungen schreibst du im **Projekt** → Reiter **„Geschäftsdokumente“** → Angebot bzw. Auftragsbestätigung anklicken → **„Rechnung erstellen“** (oder „Neues Dokument“ → „Rechnung“, wenn es noch kein anderes Dokument gibt).
 - Eine Rechnung wird beim **Drucken („Drucken & Buchen“)**, beim **PDF-Export** oder beim **E-Mail-Versand** automatisch **gebucht und gesperrt**. Danach kann sie nur noch storniert werden.
-- Alle versendeten Rechnungen finden Sie unter Finanzen & Controlling → Buchhaltung → **„Rechnungen“**, unbezahlte unter **„Offene Posten“**.
+- Alle versendeten Rechnungen findest du unter Finanzen & Controlling → Buchhaltung → **„Rechnungen“**, unbezahlte unter **„Offene Posten“**.
 
 ---
 
@@ -30,7 +30,7 @@ Alle ausgehenden Geschäftsdokumente werden in der Entity `AusgangsGeschaeftsDok
 
 Stornierte Dokumente sind immer gesperrt.
 
-**Gutschriften** entstehen nur als Folgedokument einer gebuchten, nicht stornierten Rechnung (`RECHNUNG`, `TEILRECHNUNG`, `ABSCHLAGSRECHNUNG`, `SCHLUSSRECHNUNG`). Der Dialog „Dokument erstellen“ bietet sie bewusst nicht an; der Weg führt über das Aktionsmenü der Rechnung → „Gutschrift erstellen“ (Projekt-Dokumentliste und Dokumentbaum). Der Dialog lädt `GET /api/ausgangs-dokumente/{rechnungId}/gutschrift-rahmen` (Rechnungsbetrag, bereits gutgeschrieben, höchstens noch möglich) und legt per `POST /api/ausgangs-dokumente` mit `typ: GUTSCHRIFT` und `vorgaengerId` an:
+**Gutschriften** entstehen nur als Folgedokument einer gebuchten, nicht stornierten Rechnung (`RECHNUNG`, `TEILRECHNUNG`, `ABSCHLAGSRECHNUNG`, `SCHLUSSRECHNUNG`). Der Dialog „Neues Dokument“ bietet sie bewusst nicht an; der Weg führt über das Aktionsmenü der Rechnung → „Gutschrift erstellen“ (Projekt-Dokumentliste und Dokumentbaum). Der Dialog lädt `GET /api/ausgangs-dokumente/{rechnungId}/gutschrift-rahmen` (Rechnungsbetrag, bereits gutgeschrieben, höchstens noch möglich) und legt per `POST /api/ausgangs-dokumente` mit `typ: GUTSCHRIFT` und `vorgaengerId` an:
 
 - **Ganze Rechnung:** ohne `positionenJson` – der Server übernimmt Positionen und Text der Rechnung, im Editor anpassbar.
 - **Teilbetrag:** das Frontend schickt `positionenJson` mit genau einer Leistungsposition „Gutschrift zu Rechnung RE-…: Grund“ (Menge 1, Einheit `psch`, Einzelpreis = Netto-Betrag, positiv).

@@ -26,21 +26,21 @@ Die Adresse der Handy-App steht unter **Einstellungen → Zeiterfassung**, Karte
 
 ## Arbeitszeit-Vorlagen anlegen
 
-Unter **Zeiterfassung → Zeitkonten**, Karte „Arbeitszeit-Vorlagen“ → „Vorlage anlegen“:
+Unter **Zeiterfassung → Zeitkonten**, Karte „Arbeitszeit-Vorlagen“ → „Neue Vorlage“:
 - „Bezeichnung“, z. B. „Werkstatt Vollzeit“,
 - Stunden für „Montag“ bis „Sonntag“,
 - optional „Spätestes Ende“: Läuft eine Buchung darüber hinaus, beendet das Programm sie automatisch und meldet das in der Glocke („Kein Feierabend gestempelt“).
 
-Eine geänderte Vorlage gilt nicht von selbst: Nach dem Speichern öffnet sich „Vorlagenänderung übernehmen“. Dort „Gültig ab“ wählen, bei den betroffenen Mitarbeitern „Vorschau“ laden, anhaken und „Für Auswahl übernehmen“. Eine Vorlage, die schon einmal jemandem zugewiesen war, lässt sich nicht mehr löschen.
+Eine geänderte Vorlage gilt nicht von selbst: Nach dem Speichern öffnet sich „Vorlagenänderung übernehmen“. Dort „Gültig ab“ wählen, bei den betroffenen Mitarbeitern „Vorschau“ laden, anhaken und „Für Auswahl speichern“. Eine Vorlage, die schon einmal jemandem zugewiesen war, lässt sich nicht mehr löschen.
 
 ## Arbeitszeit eines Mitarbeiters ändern
 
-Unter **Zeiterfassung → Zeitkonten**, Karte „Mitarbeiter mit Zeitkonto“, beim Mitarbeiter „Arbeitszeit ändern“ (oder beim Mitarbeiter selbst „Arbeitszeit einrichten“):
+Unter **Zeiterfassung → Zeitkonten**, Karte „Mitarbeiter mit Zeitkonto“, beim Mitarbeiter „Arbeitszeit bearbeiten“ (oder beim Mitarbeiter selbst „Arbeitszeit einrichten“):
 
 1. „Gültig ab“ wählen.
 2. Eine Vorlage wählen oder „Individuelle Arbeitszeit“ und die Stunden je Wochentag eintragen.
 3. „Vorschau laden“ – sie zeigt je Monat, wie sich das Soll ändert.
-4. „Übernehmen“.
+4. „Speichern“.
 
 Ab dem Stichtag gilt die neue Arbeitszeit, frühere Zeiten bleiben erhalten. Abgeschlossene Monate ändern sich nie; liegt ab dem Stichtag schon ein abgeschlossener Monat, einen späteren Tag wählen oder den Monat erst wieder öffnen. Schon gebuchte Urlaubs- und Krankheitsstunden passen sich nicht an.
 
@@ -53,7 +53,7 @@ Unter **Zeiterfassung → Feiertage** stehen die Feiertage des gewählten Jahres
 Administratoren können je Feiertag:
 - „Halber Tag“ einschalten: Der Tag bleibt ein Arbeitstag mit vollem Soll, gutgeschrieben wird die Hälfte (z. B. Heiligabend, Silvester).
 - „Gilt bei uns“ ausschalten: für Feiertage, die nur in einem Teil des Bundeslands gelten (z. B. Mariä Himmelfahrt). Der Tag zählt dann als normaler Arbeitstag und ist mit „Abgeschaltet“ markiert.
-- mit „Eigenen Feiertag hinzufügen“ einen Betriebsfeiertag anlegen (Datum, Bezeichnung, optional halber Tag). Eigene Feiertage lassen sich wieder löschen, gesetzliche nur abschalten.
+- mit „Neuer Feiertag“ einen Betriebsfeiertag anlegen (Datum, Bezeichnung, optional halber Tag). Eigene Feiertage lassen sich wieder löschen, gesetzliche nur abschalten.
 
 „Feiertage neu generieren“ lädt das angezeigte und das folgende Jahr neu; eigene Feiertage und Einstellungen wie „Halber Tag“ oder „Abgeschaltet“ bleiben erhalten.
 
@@ -108,7 +108,7 @@ Stimmt der ausgerechnete Rest nicht (z. B. weil früher auf Papier geplant wurde
 
 Unter **Zeiterfassung → Lange Krankheit** behält man längere Krankheiten im Blick: erst „Lohnfortzahlung durch den Betrieb“ (42 Tage), dann „Krankengeld der Krankenkasse“, dann „Wiedereingliederung“. Die Krankheitstage selbst kommen weiter aus dem Kalender oder der Krankmeldung in der App.
 
-1. „Krankmeldung anlegen“: Mitarbeiter, „Beginn“; „Lohnfortzahlung bis“ schlägt das Programm vor. In die interne Notiz keine Diagnosen eintragen.
+1. „Neue Krankmeldung“: Mitarbeiter, „Beginn“; „Lohnfortzahlung bis“ schlägt das Programm vor. In die interne Notiz keine Diagnosen eintragen.
 2. Ist die Lohnfortzahlung vorbei, auf der Karte „Auf Krankengeld umstellen“. Im Fenster „Krankengeld ab“ steht schon der Tag nach dem Ende der Lohnfortzahlung; bei Bedarf ändern und „Umstellen“ wählen. Die Lohnfortzahlung endet dann automatisch am Vortag.
 3. Für die Wiedereingliederung unter „Details“ im „Stufenplan“ Stunden pro Tag hinterlegen; sie ersetzen dann das Tagessoll.
 4. Zum Schluss „Wieder voll im Einsatz“. Eine falsche Meldung lässt sich mit „Zurücknehmen“ verwerfen.

@@ -358,7 +358,7 @@ const KundenAuswahlView: React.FC<{
                         <p className="text-slate-500 mb-4">Keine Kunden gefunden</p>
                         <Button onClick={onCreateNew} className="bg-rose-600 text-white hover:bg-rose-700">
                             <Plus className="w-4 h-4 mr-2" />
-                            Neuen Kunden anlegen
+                            Neuer Kunde
                         </Button>
                     </div>
                 ) : (
@@ -389,7 +389,7 @@ const KundenAuswahlView: React.FC<{
                 <div className="pt-3 border-t border-slate-100">
                     <Button onClick={onCreateNew} variant="outline" className="w-full">
                         <Plus className="w-4 h-4 mr-2" />
-                        Neuen Kunden anlegen
+                        Neuer Kunde
                     </Button>
                 </div>
             )}
@@ -548,7 +548,7 @@ const AnfrageErstellenModal: React.FC<AnfrageErstellenModalProps> = ({
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-4 max-h-[90vh] overflow-hidden flex flex-col" onClick={e => e.stopPropagation()}>
                 <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-rose-50">
                     <h2 className="text-lg font-semibold text-slate-900">
-                        {isEditMode ? 'Anfrage bearbeiten' : 'Neue Anfrage anlegen'}
+                        {isEditMode ? 'Anfrage bearbeiten' : 'Neue Anfrage'}
                     </h2>
                     <Button variant="ghost" size="sm" onClick={onClose}>
                         <X className="w-5 h-5" />
@@ -595,8 +595,9 @@ const AnfrageErstellenModal: React.FC<AnfrageErstellenModalProps> = ({
                                             variant="outline"
                                             onClick={() => setSubView('selectKunde')}
                                             className="border-rose-300 text-rose-700 hover:bg-rose-100"
+                                            aria-label="Kunde wechseln"
                                         >
-                                            Ändern
+                                            Wechseln
                                         </Button>
                                     </div>
                                 ) : (
@@ -606,7 +607,7 @@ const AnfrageErstellenModal: React.FC<AnfrageErstellenModalProps> = ({
                                         className="w-full justify-start text-slate-500 border-dashed"
                                     >
                                         <PlusCircle className="w-4 h-4 mr-2" />
-                                        Kunde auswählen oder anlegen...
+                                        Kunde auswählen …
                                     </Button>
                                 )}
                             </div>
@@ -681,7 +682,7 @@ const AnfrageErstellenModal: React.FC<AnfrageErstellenModalProps> = ({
                     <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-200 bg-slate-50">
                         <Button variant="outline" onClick={onClose} disabled={saving}>Abbrechen</Button>
                         <Button onClick={handleSubmit} disabled={saving || !selectedKunde} className="bg-rose-600 text-white hover:bg-rose-700">
-                            {saving ? 'Speichern...' : (isEditMode ? 'Änderungen speichern' : 'Anfrage anlegen')}
+                            {saving ? 'Speichern...' : (isEditMode ? 'Änderungen speichern' : 'Speichern')}
                         </Button>
                     </div>
                 )}
@@ -847,7 +848,7 @@ const AnfrageDetailView: React.FC<AnfrageDetailViewProps> = ({ anfrage, onBack, 
     };
 
     const handleDeleteNotiz = async (notizId: number) => {
-        if (!await confirmDialog({ title: 'Notiz löschen', message: 'Möchten Sie diese Notiz wirklich löschen?', variant: 'danger', confirmLabel: 'Löschen' })) return;
+        if (!await confirmDialog({ title: 'Notiz löschen', message: 'Möchtest du diese Notiz wirklich löschen?', variant: 'danger', confirmLabel: 'Löschen' })) return;
         try {
             const res = await fetch(`/api/anfragen/${anfrage.id}/notizen/${notizId}`, {
                 method: 'DELETE',
@@ -1760,7 +1761,7 @@ export default function AnfrageEditor() {
         <PageLayout
             ribbonCategory="Anfragemanagement"
             title="ANFRAGENÜBERSICHT"
-            subtitle="Übersicht und Verwaltung Ihrer Anfragen."
+            subtitle="Übersicht und Verwaltung deiner Anfragen."
             actions={
                 <>
                     <Button size="sm" onClick={() => setShowCreateModal(true)} className="bg-rose-600 text-white hover:bg-rose-700">
@@ -1769,7 +1770,7 @@ export default function AnfrageEditor() {
                     </Button>
                     <Button variant="outline" size="sm" onClick={() => loadAnfragen()}>
                         <RefreshCw className={cn("w-4 h-4 mr-2", loading && "animate-spin")} />
-                        Aktualisieren
+                        Neu laden
                     </Button>
                 </>
             }

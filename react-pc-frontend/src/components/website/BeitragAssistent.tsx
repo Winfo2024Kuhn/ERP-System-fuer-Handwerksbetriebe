@@ -126,7 +126,7 @@ export function BeitragAssistent({ offen, onAbbrechen, onFertig }: BeitragAssist
         let uebertragen = 0;
 
         try {
-            setFortschritt('Beitrag wird angelegt...');
+            setFortschritt('Beitrag wird gespeichert …');
             const angelegt = await legeBeitragAn({
                 title: stand.titel.trim(),
                 excerpt: stand.kurzbeschreibung.trim(),
@@ -173,12 +173,12 @@ export function BeitragAssistent({ offen, onAbbrechen, onFertig }: BeitragAssist
                 // was steht, und die Kennung fuer den Rest der Sitzung
                 // gesperrt halten (siehe istTeilabbruch weiter unten).
                 setTeilfehler(
-                    `Der Beitrag wurde als Entwurf angelegt, aber nicht alles ging durch. `
+                    `Der Beitrag wurde als Entwurf gespeichert, aber nicht alles ging durch. `
                     + `${uebertragen} von ${auswahl.length} ${auswahl.length === 1 ? 'Bild' : 'Bildern'} `
                     + `wurde übertragen. Du kannst im Editor weitermachen. `
                     + `(${fehlertext(e)})`);
             } else {
-                setTeilfehler(`Der Beitrag konnte nicht angelegt werden. ${fehlertext(e)}`);
+                setTeilfehler(`Der Beitrag konnte nicht gespeichert werden. ${fehlertext(e)}`);
             }
         } finally {
             setSpeichert(false);

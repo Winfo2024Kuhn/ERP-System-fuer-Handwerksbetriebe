@@ -77,7 +77,7 @@ export const PrivatanteilInfo = ({ className }: { className?: string }) => (
 
 export const SatzVergleichInfo = () => (
     <Info
-        titel="Ihre Sätze im Vergleich"
+        titel="Deine Sätze im Vergleich"
         hintergrund="Der Vorschlag je Arbeitsgang ist der Verkaufspreis pro Stunde plus Auf- oder Abschlag seiner Abteilung. Daneben steht der Satz, der für das Jahr gerade eingetragen ist. Zu niedrig heißt: Es ist noch keiner eingetragen oder er liegt unter dem Vorschlag."
         wirkung="Die Liste ändert nichts. Erst „Nur zu niedrige Sätze erhöhen“ oder „Auf alle Arbeitsgänge übernehmen“ trägt Sätze ein. Schon gespeicherte Angebote und Rechnungen behalten ihre Preise."
     />

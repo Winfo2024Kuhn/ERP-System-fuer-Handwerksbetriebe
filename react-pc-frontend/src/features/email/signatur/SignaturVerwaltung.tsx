@@ -152,9 +152,9 @@ export function SignaturVerwaltung({ signaturen, laedt, ladeFehler, neuLaden }: 
 
     const loeschen = async (sig: SignaturDto) => {
         const zusatz = (sig.defaultSignature
-            ? ' Sie ist Ihre Standard-Signatur – neue E-Mails bekommen dann nicht mehr automatisch eine Signatur.'
+            ? ' Sie ist deine Standard-Signatur – neue E-Mails bekommen dann nicht mehr automatisch eine Signatur.'
             : '') + (sig.firmenVorlage
-            ? ' Sie ist eine Firmen-Vorlage – Mitarbeiter können daraus dann keine neuen Signaturen mehr erstellen.'
+            ? ' Sie ist eine Firmen-Vorlage – Mitarbeiter können daraus dann keine neuen Signaturen mehr gestalten.'
             : '');
         const ok = await confirm({
             title: 'Signatur löschen',
@@ -172,7 +172,7 @@ export function SignaturVerwaltung({ signaturen, laedt, ladeFehler, neuLaden }: 
         if (!festgelegteStandard) return true;
         return confirm({
             title: 'Festgelegte Signatur abwählen?',
-            message: `„${festgelegteStandard.name}“ hat der Betrieb für Sie festgelegt. Wenn Sie sie abwählen, sehen Sie sie danach nicht mehr in Ihrer Liste.`,
+            message: `„${festgelegteStandard.name}“ hat der Betrieb für dich festgelegt. Wenn du sie abwählst, siehst du sie danach nicht mehr in deiner Liste.`,
             confirmLabel: 'Abwählen',
             variant: 'warning',
         });
@@ -180,19 +180,19 @@ export function SignaturVerwaltung({ signaturen, laedt, ladeFehler, neuLaden }: 
 
     const keinStandardMehr = async (sig: SignaturDto) => {
         if (!(await abwahlBestaetigt())) return;
-        await fuehreAus(`${sig.id}:standard`, entferneStandardSignatur, 'Sie haben jetzt keine Standard-Signatur mehr.');
+        await fuehreAus(`${sig.id}:standard`, entferneStandardSignatur, 'Du hast jetzt keine Standard-Signatur mehr.');
     };
 
     const alsStandard = async (sig: SignaturDto) => {
         if (!(await abwahlBestaetigt())) return;
-        await fuehreAus(`${sig.id}:standard`, () => setzeStandardSignatur(sig.id), `„${sig.name}“ ist jetzt Ihre Standard-Signatur.`);
+        await fuehreAus(`${sig.id}:standard`, () => setzeStandardSignatur(sig.id), `„${sig.name}“ ist jetzt deine Standard-Signatur.`);
     };
 
     // Als Vorlage taugt nur eine Signatur mit Formulardaten – sonst wüsste das Studio nicht, was gesperrt ist.
     const alsFirmenVorlage = (sig: SignaturDto) => fuehreAus(`${sig.id}:firmenvorlage`, async () => {
         const voll = await ladeSignatur(sig.id);
         if (!leseVorlageDaten(voll.vorlageDaten)) {
-            throw new Error(`„${sig.name}“ wurde ohne Vorlage angelegt und eignet sich nicht als Firmen-Vorlage. `
+            throw new Error(`„${sig.name}“ wurde ohne Vorlage gestaltet und eignet sich nicht als Firmen-Vorlage. `
                 + 'Bitte zuerst bearbeiten und „Mit Vorlage neu gestalten“.');
         }
         await setzeFirmenVorlage(sig.id);
@@ -254,8 +254,8 @@ export function SignaturVerwaltung({ signaturen, laedt, ladeFehler, neuLaden }: 
                     <p className="mt-1 text-sm text-slate-500">
                         {isAdmin
                             ? 'Alle Signaturen im Betrieb. Jeder Benutzer sieht nur seine eigenen.'
-                            : 'Ihre Signaturen. Die Standard-Signatur kommt automatisch unter jede neue E-Mail.'}
-                        {!isAdmin && hatFirmenVorlagen && ' Neue Signaturen erstellen Sie aus der Firmen-Vorlage Ihres Betriebs.'}
+                            : 'Deine Signaturen. Die Standard-Signatur kommt automatisch unter jede neue E-Mail.'}
+                        {!isAdmin && hatFirmenVorlagen && ' Neue Signaturen gestaltest du aus der Firmen-Vorlage deines Betriebs.'}
                     </p>
                 </div>
                 {signaturen.length > 0 && (
@@ -309,12 +309,12 @@ export function SignaturVerwaltung({ signaturen, laedt, ladeFehler, neuLaden }: 
                             <p className="mt-1 text-sm text-amber-900">
                                 <strong>Bitte einrichten:</strong> Die System-Signatur „{systemSignatur?.name}“ enthält noch
                                 den Platzhalter-Text. Solange er nicht ersetzt ist, gehen automatische E-Mails ohne Signatur
-                                raus. Klicken Sie bei dieser Signatur auf „Bearbeiten“.
+                                raus. Klick bei dieser Signatur auf „Bearbeiten“.
                             </p>
                         )}
                         {!systemSignatur && (
                             <p className="mt-1 text-sm text-rose-800">
-                                <strong>Keine System-Signatur gesetzt.</strong> Legen Sie eine Signatur an und klicken Sie
+                                <strong>Keine System-Signatur gesetzt.</strong> Gestalte eine Signatur und klick
                                 unten auf „Als System-Signatur“.
                             </p>
                         )}
@@ -333,7 +333,7 @@ export function SignaturVerwaltung({ signaturen, laedt, ladeFehler, neuLaden }: 
                             <InfoButton titel="Was ist eine Firmen-Vorlage?">
                                 <InfoAbschnitt titel="Was passiert im Hintergrund?">
                                     <p>
-                                        Mitarbeiter ohne Admin-Rechte erstellen neue Signaturen dann nur noch aus einer
+                                        Mitarbeiter ohne Admin-Rechte gestalten neue Signaturen dann nur noch aus einer
                                         Firmen-Vorlage. Aufbau, Farbe, Schrift, Logo, Banner, Firmenangaben, Slogan,
                                         Kleingedrucktes und soziale Netzwerke kommen aus der Vorlage. Name, Position,
                                         Abteilung, Telefon, Mobil, E-Mail und Foto trägt jeder selbst ein.
@@ -341,7 +341,7 @@ export function SignaturVerwaltung({ signaturen, laedt, ladeFehler, neuLaden }: 
                                 </InfoAbschnitt>
                                 <InfoAbschnitt titel="Was bewirkt das?">
                                     <p>
-                                        Alle Signaturen im Betrieb sehen gleich aus. Ändern Sie eine Firmen-Vorlage, bekommen
+                                        Alle Signaturen im Betrieb sehen gleich aus. Änderst du eine Firmen-Vorlage, bekommen
                                         die Mitarbeiter das neue Aussehen, sobald sie ihre Signatur das nächste Mal öffnen
                                         und speichern.
                                     </p>
@@ -355,7 +355,7 @@ export function SignaturVerwaltung({ signaturen, laedt, ladeFehler, neuLaden }: 
                         <p className="mt-1 text-sm text-slate-600">
                             {hatFirmenVorlagen
                                 ? <>Aktiv: <span className="font-semibold text-slate-900">{firmenVorlagen.map((v) => v.name).join(', ')}</span></>
-                                : 'Noch keine Firmen-Vorlage – Mitarbeiter gestalten ihre Signatur frei. Klicken Sie bei einer Signatur auf „Als Firmen-Vorlage“.'}
+                                : 'Noch keine Firmen-Vorlage – Mitarbeiter gestalten ihre Signatur frei. Klick bei einer Signatur auf „Als Firmen-Vorlage“.'}
                         </p>
                     </div>
                 </div>
@@ -398,21 +398,21 @@ export function SignaturVerwaltung({ signaturen, laedt, ladeFehler, neuLaden }: 
                     </div>
                     <h3 className="mb-1 text-lg font-semibold text-slate-900">Noch keine Signatur</h3>
                     <p className="mx-auto mb-5 max-w-md text-sm text-slate-500">
-                        Mit dem Signatur-Studio gestalten Sie in wenigen Minuten eine professionelle E-Mail-Signatur –
+                        Mit dem Signatur-Studio gestaltest du in wenigen Minuten eine professionelle E-Mail-Signatur –
                         Vorlage wählen, Angaben eintragen, fertig. Ganz ohne HTML-Kenntnisse.
                     </p>
                     <Button onClick={() => void neueSignatur()} disabled={aktion === 'neu'}>
                         {aktion === 'neu'
                             ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
                             : <Plus className="h-4 w-4" aria-hidden="true" />}
-                        Signatur erstellen
+                        Neue Signatur
                     </Button>
                 </div>
             ) : sichtbar.length === 0 ? (
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-500">
-                    Sie haben noch keine eigene Signatur.{' '}
+                    Du hast noch keine eigene Signatur.{' '}
                     <button type="button" onClick={() => void neueSignatur()} disabled={aktion === 'neu'} className="font-medium text-rose-700 underline-offset-2 hover:underline">
-                        Jetzt eine erstellen
+                        Neue Signatur gestalten
                     </button>
                 </div>
             ) : (
@@ -440,19 +440,19 @@ export function SignaturVerwaltung({ signaturen, laedt, ladeFehler, neuLaden }: 
                                         </Badge>
                                     )}
                                     {sig.firmenVorlage && (
-                                        <Badge className="border-slate-300 bg-slate-100 text-slate-700" title="Mitarbeiter erstellen ihre Signatur aus dieser Vorlage">
+                                        <Badge className="border-slate-300 bg-slate-100 text-slate-700" title="Mitarbeiter gestalten ihre Signatur aus dieser Vorlage">
                                             <Building2 className="h-3 w-3" aria-hidden="true" /> Firmen-Vorlage
                                         </Badge>
                                     )}
                                     {sig.nurLesen && (
-                                        <Badge className="border-slate-300 bg-slate-100 text-slate-700" title="Ändern kann sie nur ein Admin">
+                                        <Badge className="border-slate-300 bg-slate-100 text-slate-700" title="Bearbeiten kann sie nur ein Admin">
                                             <Lock className="h-3 w-3" aria-hidden="true" /> Vom Betrieb festgelegt
                                         </Badge>
                                     )}
                                     {isAdmin && (
                                         <Badge className="border-slate-200 bg-slate-50 text-slate-600">
                                             <UserRound className="h-3 w-3" aria-hidden="true" />
-                                            {sig.eigene ? 'Ihre Signatur' : sig.besitzerId == null ? 'ohne Besitzer' : `gehört: ${sig.besitzerName ?? 'unbekannt'}`}
+                                            {sig.eigene ? 'Deine Signatur' : sig.besitzerId == null ? 'ohne Besitzer' : `gehört: ${sig.besitzerName ?? 'unbekannt'}`}
                                         </Badge>
                                     )}
                                 </div>
@@ -463,8 +463,8 @@ export function SignaturVerwaltung({ signaturen, laedt, ladeFehler, neuLaden }: 
                                 </div>
                                 {sig.nurLesen && (
                                     <p className="border-t border-slate-100 bg-slate-50 px-4 py-2 text-xs text-slate-600">
-                                        Diese Signatur hat der Betrieb für Sie festgelegt.
-                                        {hatFirmenVorlagen && ' Erstellen Sie Ihre eigene aus der Firmen-Vorlage.'}
+                                        Diese Signatur hat der Betrieb für dich festgelegt.
+                                        {hatFirmenVorlagen && ' Deine eigene gestaltest du aus der Firmen-Vorlage.'}
                                     </p>
                                 )}
                                 <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-4 py-3">
@@ -497,7 +497,7 @@ export function SignaturVerwaltung({ signaturen, laedt, ladeFehler, neuLaden }: 
                                             size="sm"
                                             variant="ghost"
                                             disabled={beschaeftigt}
-                                            onClick={() => fuehreAus(`${sig.id}:system`, () => setzeSystemSignatur(sig.id), 'System-Signatur aktualisiert.')}
+                                            onClick={() => fuehreAus(`${sig.id}:system`, () => setzeSystemSignatur(sig.id), `„${sig.name}“ ist jetzt die System-Signatur.`)}
                                         >
                                             <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Als System-Signatur
                                         </Button>

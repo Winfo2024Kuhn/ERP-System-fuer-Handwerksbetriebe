@@ -6,8 +6,8 @@ import { HintergrundInfo } from '../../ui/info-button';
 export type StammdatenModus = 'aendern' | 'neu';
 
 const TEXTE = {
-    leistung: { aendern: 'Gespeicherte Leistung ändern', neu: 'Als neue Leistung speichern' },
-    textbaustein: { aendern: 'Gespeicherten Textbaustein ändern', neu: 'Als neuen Textbaustein speichern' },
+    leistung: { aendern: 'Gespeicherte Leistung überschreiben', neu: 'Als neue Leistung speichern' },
+    textbaustein: { aendern: 'Gespeicherten Textbaustein überschreiben', neu: 'Als neuen Textbaustein speichern' },
 } as const;
 
 interface StammdatenSpeicherWahlProps {
@@ -41,7 +41,7 @@ export function StammdatenSpeicherWahl({ art, modus, onModus, aendernGesperrt, g
             />
             <HintergrundInfo
                 titel="Was heißt „in Stammdaten speichern“?"
-                hintergrund="Die Leistung bzw. der Textbaustein wird in Ihren Stammdaten gespeichert. „Ändern“ überschreibt den gespeicherten Eintrag, „neu“ legt einen zusätzlichen an und lässt den alten stehen."
+                hintergrund="Die Leistung bzw. der Textbaustein wird in deinen Stammdaten gespeichert. „Überschreiben“ ersetzt den gespeicherten Eintrag, „neu“ legt einen zusätzlichen an und lässt den alten stehen."
                 wirkung="Beim nächsten Einfügen erscheint der neue Stand. Angebote und Rechnungen, die es schon gibt, bleiben unverändert, auch dieses Dokument."
             />
         </div>

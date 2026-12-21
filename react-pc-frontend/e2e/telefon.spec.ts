@@ -22,9 +22,9 @@ test.describe('Telefon – Anrufe', () => {
         await expect(tabelle.getByRole('link', { name: 'Max Mustermann' })).toBeVisible();
         await expect(tabelle.getByText('AB Nacht')).toBeVisible();
         await expect(tabelle.getByText('Mögliche Kontakte:')).toBeVisible();
-        await expect(inhalt(page).getByText(/Zuletzt abgeholt:/)).toBeVisible();
+        await expect(inhalt(page).getByText(/Zuletzt abgerufen:/)).toBeVisible();
 
-        await designPruefung(page, info, 'telefon-anrufe', { primaerAktion: page.getByRole('button', { name: 'Jetzt abholen' }) });
+        await designPruefung(page, info, 'telefon-anrufe', { primaerAktion: page.getByRole('button', { name: 'Anrufe abrufen' }) });
 
         // Filter "Verpasst"
         await page.getByRole('button', { name: 'Verpasst', exact: true }).click();
@@ -384,7 +384,7 @@ test.describe('Telefon – Einstellungen und Rechte', () => {
         await expect(page.getByRole('link', { name: /Anrufe|Anrufbeantworter/ })).toHaveCount(0);
 
         await page.goto('/telefon/anrufe');
-        await expect(page.getByText('Anrufe sind für Sie nicht freigeschaltet')).toBeVisible();
+        await expect(page.getByText('Anrufe sind für dich nicht freigeschaltet')).toBeVisible();
         await designPruefung(page, info, 'telefon-ohne-recht');
         expect(liveAnfragen).toEqual([]);
     });
@@ -392,7 +392,7 @@ test.describe('Telefon – Einstellungen und Rechte', () => {
 
 test.describe('Telefon – Zurückrufen', () => {
     const SCHLUESSEL = 'telefon.waehlTelefon';
-    const KLINGELT = 'Ihr Telefon klingelt – abnehmen, dann wird verbunden.';
+    const KLINGELT = 'Dein Telefon klingelt – abnehmen, dann wird verbunden.';
     const AUSWAHL = 'Welches Telefon steht an diesem Rechner?';
 
     /** Setzt „Telefon an diesem Rechner" vor dem Laden der Seite (wie nach einer früheren Auswahl). */
@@ -535,21 +535,21 @@ test.describe('Telefon – Zurückrufen', () => {
         expect(stub.mitschrift.find((m) => m.pfad === '/api/telefon/anrufen')?.body).toEqual({ telefon: 'LAN: PC Büro', nummer: '0931 1234567' });
     });
 
-    test('Telefon-Seite: auch ohne Administrator-Rechte das Telefon an diesem Rechner ändern', async ({ page }, info) => {
+    test('Telefon-Seite: auch ohne Administrator-Rechte das Telefon an diesem Rechner wechseln', async ({ page }, info) => {
         await telefonGespeichert(page, 'LAN: PC Büro');
         const stub = await stubbeTelefonApi(page, { admin: false });
         await page.goto('/telefon/anrufe');
         const zeile = inhalt(page).getByText('Telefon an diesem Rechner:');
         await expect(zeile).toBeVisible();
         await expect(zeile).toContainText('LAN: PC Büro');
-        const aendern = inhalt(page).getByRole('button', { name: 'Telefon an diesem Rechner ändern' });
+        const aendern = inhalt(page).getByRole('button', { name: 'Telefon an diesem Rechner wechseln' });
         await designPruefung(page, info, 'telefon-zurueckrufen-seite-telefon', { primaerAktion: aendern });
 
         await aendern.click();
         const dialog = page.getByRole('dialog', { name: AUSWAHL });
         await expect(dialog.getByRole('radio', { name: 'LAN: PC Büro' })).toHaveAttribute('aria-checked', 'true');
         await dialog.getByRole('radio', { name: 'DECT: Mobilteil Büro' }).click();
-        await dialog.getByRole('button', { name: 'Übernehmen' }).click();
+        await dialog.getByRole('button', { name: 'Speichern' }).click();
         await expect(dialog).toBeHidden();
         await expect(zeile).toContainText('DECT: Mobilteil Büro');
         expect(await gespeichertesTelefon(page)).toBe('DECT: Mobilteil Büro');
@@ -603,7 +603,7 @@ test.describe('Telefon – Zurückrufen', () => {
         await expect(schalter).not.toBeChecked();
     });
 
-    test('Einstellungen: Telefon an diesem Rechner wählen, ändern und zurücksetzen', async ({ page }, info) => {
+    test('Einstellungen: Telefon an diesem Rechner wählen, wechseln und zurücksetzen', async ({ page }, info) => {
         await stubbeTelefonApi(page);
         await page.goto('/einstellungen#telefon');
         const karte = page.locator('div').filter({ has: page.getByRole('heading', { name: 'Telefon an diesem Rechner' }) }).last();
@@ -612,20 +612,20 @@ test.describe('Telefon – Zurückrufen', () => {
         await karte.getByRole('button', { name: 'Telefon auswählen' }).click();
         const dialog = page.getByRole('dialog', { name: AUSWAHL });
         await dialog.getByRole('radio', { name: 'LAN: PC Büro' }).click();
-        await dialog.getByRole('button', { name: 'Übernehmen' }).click();
+        await dialog.getByRole('button', { name: 'Speichern' }).click();
         await expect(dialog).toBeHidden();
         await expect(karte.getByText('LAN: PC Büro')).toBeVisible();
 
-        await karte.getByRole('button', { name: 'So telefonieren Sie am PC mit Headset' }).click();
+        await karte.getByRole('button', { name: 'So telefonierst du am PC mit Headset' }).click();
         const anleitung = page.getByRole('list', { name: 'Anleitung: am PC mit Headset telefonieren' });
         await expect(anleitung.getByRole('listitem')).toHaveCount(6);
         await anleitung.scrollIntoViewIfNeeded();
         await designPruefung(page, info, 'telefon-einstellungen-dieser-rechner', { ganzeSeite: true });
 
-        await karte.getByRole('button', { name: 'Ändern' }).click();
+        await karte.getByRole('button', { name: 'Telefon wechseln' }).click();
         await expect(dialog.getByRole('radio', { name: 'LAN: PC Büro' })).toHaveAttribute('aria-checked', 'true');
         await dialog.getByRole('radio', { name: 'DECT: Mobilteil Büro' }).click();
-        await dialog.getByRole('button', { name: 'Übernehmen' }).click();
+        await dialog.getByRole('button', { name: 'Speichern' }).click();
         await expect(karte.getByText('DECT: Mobilteil Büro')).toBeVisible();
         expect(await gespeichertesTelefon(page)).toBe('DECT: Mobilteil Büro');
 

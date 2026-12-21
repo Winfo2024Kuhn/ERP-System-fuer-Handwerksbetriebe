@@ -157,6 +157,8 @@ export default function AbwesenheitenPage({ mitarbeiter, syncStatus, onSync }: A
                     <h1 className="text-lg font-bold text-slate-900">Meine Abwesenheiten</h1>
                     <button
                         onClick={() => onSync && onSync()}
+                        aria-label="Neu laden"
+                        title="Neu laden"
                         className="ml-auto p-2 hover:bg-slate-100 rounded-lg transition-all active:scale-95"
                     >
                         <RefreshCw className={`w-5 h-5 ${loading || syncStatus === 'syncing' ? 'animate-sync-spin text-rose-600' : 'text-slate-500'}`} />

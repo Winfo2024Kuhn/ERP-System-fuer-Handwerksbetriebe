@@ -45,7 +45,7 @@ export function ArbeitszeitStatus({ zeitkonto, darfZeiterfassung, istGeschaeftsf
                 <div className="rounded-md bg-rose-50 border border-rose-100 p-3 text-xs text-rose-800">
                     <p className="font-semibold">Hinweis für Geschäftsführer:</p>
                     <p className="mt-0.5 text-slate-600">
-                        Als Geschäftsführer müssen Sie keine Arbeitszeit einrichten. Sie können Zeiten projektbezogen erfassen, ohne dass Soll-Stunden oder Monatsabschlüsse berechnet werden. Das Einrichten einer Arbeitszeit ist vollkommen optional.
+                        Als Geschäftsführer musst du keine Arbeitszeit einrichten. Du kannst Zeiten projektbezogen erfassen, ohne dass Soll-Stunden oder Monatsabschlüsse berechnet werden. Das Einrichten einer Arbeitszeit ist vollkommen optional.
                     </p>
                 </div>
             )}
@@ -60,7 +60,7 @@ export function ArbeitszeitStatus({ zeitkonto, darfZeiterfassung, istGeschaeftsf
                 {status.fuehrtZeitkonto ? (
                     <>
                         <Button type="button" size="sm" variant="outline" onClick={zeitkonto.oeffnen} disabled={beschaeftigt} className="border-rose-300 text-rose-700 hover:bg-rose-50">
-                            {status.aktuell ? 'Arbeitszeit ändern' : (istGeschaeftsfuehrer ? 'Arbeitszeit optional einrichten' : 'Arbeitszeit einrichten')}
+                            {status.aktuell ? 'Arbeitszeit bearbeiten' : (istGeschaeftsfuehrer ? 'Arbeitszeit optional einrichten' : 'Arbeitszeit einrichten')}
                         </Button>
                         <Button type="button" size="sm" variant="ghost" onClick={() => void zeitkonto.ausschalten()} disabled={beschaeftigt} className="text-rose-700 hover:bg-rose-50">
                             Arbeitszeit ausschalten

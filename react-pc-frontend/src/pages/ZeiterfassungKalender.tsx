@@ -609,7 +609,7 @@ export default function ZeiterfassungKalender() {
                                 disabled={loading}
                             >
                                 {loading ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <RefreshCw className="w-4 h-4 mr-1" />}
-                                Aktualisieren
+                                Neu laden
                             </Button>
                         </div>
 
@@ -758,7 +758,7 @@ export default function ZeiterfassungKalender() {
                                                         <p className="mt-1">Urlaub, der im Vorjahr übrig war, wird mitgenommen und zuerst verbraucht. Was bis zum Verfallstag (Einstellungen → Zeiterfassung) nicht genommen ist, fällt weg.</p>
                                                     </InfoAbschnitt>
                                                     <InfoAbschnitt titel="Was bewirkt das?">
-                                                        <p>Der Resturlaub ist Jahresanspruch plus Übertrag aus dem Vorjahr minus verfallene, genommene und geplante Tage plus Korrekturen – genau diese Zahl prüft das Programm, wenn ein neuer Urlaubsantrag kommt. Den Übertrag ändern Sie beim Mitarbeiter.</p>
+                                                        <p>Der Resturlaub ist Jahresanspruch plus Übertrag aus dem Vorjahr minus verfallene, genommene und geplante Tage plus Korrekturen – genau diese Zahl prüft das Programm, wenn ein neuer Urlaubsantrag kommt. Den Übertrag änderst du beim Mitarbeiter.</p>
                                                     </InfoAbschnitt>
                                                 </InfoButton>
                                             </p>
@@ -1030,10 +1030,10 @@ export default function ZeiterfassungKalender() {
                                     </p>
                                     <p className="text-xs text-slate-500 mt-2">
                                         {abschlussRecht === true
-                                            ? 'Um Buchungen zu bearbeiten, setzen Sie bitte den Monatsabschluss zurück. Alternativ können Sie die bestehenden Buchungen im Nur-Lese-Modus ansehen.'
+                                            ? 'Um Buchungen zu bearbeiten, setz bitte den Monatsabschluss zurück. Alternativ kannst du die bestehenden Buchungen im Nur-Lese-Modus ansehen.'
                                             : abschlussRecht === false
-                                                ? 'Zum Zurücksetzen fehlt Ihnen das Abschlussrecht – bitte wenden Sie sich an jemanden mit diesem Recht. Die bestehenden Buchungen können Sie im Nur-Lese-Modus ansehen.'
-                                                : 'Die bestehenden Buchungen können Sie im Nur-Lese-Modus ansehen.'}
+                                                ? 'Zum Zurücksetzen fehlt dir das Abschlussrecht – bitte wende dich an jemanden mit diesem Recht. Die bestehenden Buchungen kannst du im Nur-Lese-Modus ansehen.'
+                                                : 'Die bestehenden Buchungen kannst du im Nur-Lese-Modus ansehen.'}
                                     </p>
                                 </div>
                             </div>

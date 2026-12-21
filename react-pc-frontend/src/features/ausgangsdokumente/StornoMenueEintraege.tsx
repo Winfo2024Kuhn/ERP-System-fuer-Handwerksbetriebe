@@ -17,7 +17,7 @@ export interface NeueRechnungMenueEintragProps {
 }
 
 /**
- * Eintrag an einer stornierten Rechnung und an ihrer Stornorechnung: „Als neue Rechnung übernehmen“
+ * Eintrag an einer stornierten Rechnung und an ihrer Stornorechnung: „Neue Rechnung daraus erstellen“
  * (der Server nimmt bei einer Stornorechnung deren Original), oder – wenn es
  * den Ersatz schon gibt – „Ersatz öffnen (RE-…)“. Sonst nichts.
  */
@@ -43,7 +43,7 @@ export function NeueRechnungMenueEintrag({ dok, vorgaengerTyp, laeuft, onAnlegen
                     {laeuft
                         ? <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" />
                         : <CopyPlus className="w-4 h-4" aria-hidden="true" />}
-                    {laeuft ? 'Die neue Rechnung wird angelegt …' : 'Als neue Rechnung übernehmen'}
+                    {laeuft ? 'Die neue Rechnung wird erstellt …' : 'Neue Rechnung daraus erstellen'}
                 </button>
             )}
         </>

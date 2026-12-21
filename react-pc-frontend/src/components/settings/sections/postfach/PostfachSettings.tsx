@@ -105,9 +105,9 @@ export function PostfachSettings({ onSaved }: { onSaved?: () => void }) {
             title="Postfächer"
             description={
                 <p>
-                    Jedes Postfach ist ein echtes E-Mail-Konto Ihres Betriebs, z. B. info@, rechnungen@
-                    oder max@. Das System holt neue Mails aus allen eingeschalteten Postfächern ab und
-                    verschickt aus ihnen. Wer welches Postfach als eigenes hat, legen Sie bei den
+                    Jedes Postfach ist ein echtes E-Mail-Konto deines Betriebs, z. B. info@, rechnungen@
+                    oder max@. Das System ruft neue Mails aus allen eingeschalteten Postfächern ab und
+                    verschickt aus ihnen. Wer welches Postfach als eigenes hat, legst du bei den
                     Benutzern fest.
                 </p>
             }
@@ -132,7 +132,7 @@ export function PostfachSettings({ onSaved }: { onSaved?: () => void }) {
                     <Inbox className="h-8 w-8 text-slate-400" aria-hidden="true" />
                     <p className="font-medium text-slate-700">Noch kein Postfach eingerichtet.</p>
                     <p className="max-w-md text-sm text-slate-500">
-                        Legen Sie zuerst Ihr Hauptpostfach an, z. B. info@ihre-firma.de. Darüber laufen
+                        Richte zuerst dein Hauptpostfach ein, z. B. info@deine-firma.de. Darüber laufen
                         alle Mails, für die kein anderes Postfach passt.
                     </p>
                 </div>

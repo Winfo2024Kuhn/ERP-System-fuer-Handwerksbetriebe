@@ -14,9 +14,9 @@ export function ProduktiveStundenHinweis({ zeile }: { zeile: StundenZeile }) {
     if (!zeile.istGeschaeftsfuehrer || zeile.keineVerkaufbarenStunden) return null;
     const angabe = zeile.produktiveStundenProWoche;
     const link = (
-        <Link to={produktiveStundenLink(zeile.mitarbeiterId)} className={LINK} aria-label={`Stunden pro Woche ${angabe === null ? 'angeben' : 'ändern'} für ${zeile.name}`}>
+        <Link to={produktiveStundenLink(zeile.mitarbeiterId)} className={LINK} aria-label={`Stunden pro Woche ${angabe === null ? 'angeben' : 'bearbeiten'} für ${zeile.name}`}>
             <PencilLine aria-hidden="true" className="h-3.5 w-3.5" />
-            {angabe === null ? 'Angeben' : 'Ändern'}
+            {angabe === null ? 'Angeben' : 'Bearbeiten'}
         </Link>
     );
 
@@ -38,8 +38,8 @@ export function ProduktiveStundenHinweis({ zeile }: { zeile: StundenZeile }) {
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
             <span>
                 {zeile.stundenAusWochenangabe
-                    ? `aus Ihrer Angabe: ${wochenstundenText(angabe)}`
-                    : `Ihre Angabe: ${wochenstundenText(angabe)}, gezählt werden die Zeitbuchungen`}
+                    ? `aus deiner Angabe: ${wochenstundenText(angabe)}`
+                    : `Deine Angabe: ${wochenstundenText(angabe)}, gezählt werden die Zeitbuchungen`}
             </span>
             <ProduktiveStundenInfo />
             {link}

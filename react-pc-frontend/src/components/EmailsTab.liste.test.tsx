@@ -220,7 +220,7 @@ describe('EmailsTab – Erklärung im Kunden-Reiter', () => {
         expect(reiterAufrufe()).toEqual(['/api/emails/reiter/kunde/3?page=0&size=25']);
         fireEvent.click(screen.getByRole('button', { name: /E-Mails des Kunden/ }));
         expect(screen.getByText(/Hier stehen die E-Mails aus allen Projekten und Anfragen dieses Kunden\./)).toBeInTheDocument();
-        expect(screen.getByText(/Die finden Sie im E-Mail-Center\./)).toBeInTheDocument();
+        expect(screen.getByText(/Die findest du im E-Mail-Center\./)).toBeInTheDocument();
     });
 
     it('zeigt in Projekt, Anfrage und Lieferant keine Erklärung', () => {

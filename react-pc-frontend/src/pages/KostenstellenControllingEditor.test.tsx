@@ -85,7 +85,7 @@ describe('Kostenstellen-Übersicht: Anzeige und Filter', () => {
         expect(screen.getByText('im Vorjahr keine Kosten')).toBeInTheDocument();
         expect(screen.getByText('1.500,00 €')).toBeInTheDocument();
         expect(screen.getByText('+500,00 € zum Vorjahr (+50 %)')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Aktualisieren/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Neu laden/ })).not.toBeInTheDocument();
     });
 
     it('verlinkt jede Karte auf die Detailseite und nimmt Jahr und Monat mit', async () => {
@@ -147,8 +147,8 @@ describe('Kostenstellen-Übersicht: Anzeige und Filter', () => {
         stubbe({ darf: true, auswertung: [] });
         zeige();
         expect(await screen.findByText('Noch keine Kostenstellen.')).toBeInTheDocument();
-        expect(await screen.findByRole('button', { name: 'Kostenstelle anlegen' })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Standard anlegen' })).toBeInTheDocument();
+        expect(await screen.findAllByRole('button', { name: 'Neue Kostenstelle' })).toHaveLength(2);
+        expect(screen.getByRole('button', { name: 'Neue Standard-Kostenstellen' })).toBeInTheDocument();
     });
 
     it('zeigt einen Namen mit HTML als Text und führt nichts aus', async () => {
@@ -168,7 +168,7 @@ describe('Kostenstellen-Übersicht: Rechte und Aktionen', () => {
         expect(await screen.findByText('Werkstatt')).toBeInTheDocument();
         await waitFor(() => expect(aufrufe(fetchMock, '/api/firma/kostenstellen/berechtigung')).toHaveLength(1));
         expect(screen.queryByRole('button', { name: /Neue Kostenstelle/ })).not.toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Standard anlegen/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Neue Standard-Kostenstellen/ })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Werkstatt bearbeiten' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Werkstatt löschen' })).not.toBeInTheDocument();
         expect(screen.queryByText('Gelöschte Kostenstellen')).not.toBeInTheDocument();

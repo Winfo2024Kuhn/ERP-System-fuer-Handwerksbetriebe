@@ -59,7 +59,7 @@ describe('ZeiterfassungZeitkonten – Issue #270', () => {
 
     it('zeigt die Salden der Monats-Vorschau mit Dezimalkomma', async () => {
         const user = userEvent.setup(); renderSeite(); await screen.findByText('Max Mustermann');
-        await user.click(screen.getByRole('button', { name: /Arbeitszeit ändern/i }));
+        await user.click(screen.getByRole('button', { name: /Arbeitszeit bearbeiten/i }));
         await user.click(screen.getByRole('button', { name: 'Vorschau laden' }));
         expect(await screen.findByText('10,5 h → 8,25 h')).toBeVisible();
         expect(screen.getByText('1,33 h → — h')).toBeVisible();

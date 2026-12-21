@@ -13,7 +13,7 @@ export const KalkulationssatzInfo = () => (
 export const BeitraegeJeJahrInfo = () => (
     <HintergrundInfo
         titel="Beiträge je Jahr"
-        hintergrund="Die Löhne je Jahr zählt das Programm aus Ihren Lohnabrechnungen zusammen. Hochgerechnet heißt: Löhne mal Satz, so wie ohne Bescheid gerechnet würde. Den echten Beitrag schickt die BG einmal im Jahr mit dem Beitragsbescheid, meist im Frühjahr für das Vorjahr."
+        hintergrund="Die Löhne je Jahr zählt das Programm aus deinen Lohnabrechnungen zusammen. Hochgerechnet heißt: Löhne mal Satz, so wie ohne Bescheid gerechnet würde. Den echten Beitrag schickt die BG einmal im Jahr mit dem Beitragsbescheid, meist im Frühjahr für das Vorjahr."
         wirkung="Ist für ein Jahr ein Bescheid eingetragen, zählt die Erfolgsanalyse für dieses Jahr genau den Betrag aus dem Bescheid, verteilt nach den Löhnen der Monate. Der Stundensatz-Rechner nimmt den Satz aus dem Bescheid, auch für die folgenden Jahre ohne eigenen Bescheid."
     />
 );
@@ -29,7 +29,7 @@ export const BeitragInfo = () => (
 export const LohnsummeInfo = () => (
     <HintergrundInfo
         titel="Lohnsumme laut Bescheid"
-        hintergrund="Vorausgefüllt mit den Bruttolöhnen aus Ihren Lohnabrechnungen. Die BG zählt je Person nur bis zu einer Obergrenze (Höchstjahresarbeitsverdienst), deshalb steht auf dem Bescheid oft eine kleinere Summe."
+        hintergrund="Vorausgefüllt mit den Bruttolöhnen aus deinen Lohnabrechnungen. Die BG zählt je Person nur bis zu einer Obergrenze (Höchstjahresarbeitsverdienst), deshalb steht auf dem Bescheid oft eine kleinere Summe."
         wirkung="Beitrag geteilt durch diese Lohnsumme ergibt den Satz, mit dem künftig kalkuliert wird. Mit der Summe vom Bescheid stimmt der Satz am genauesten."
     />
 );
@@ -37,7 +37,7 @@ export const LohnsummeInfo = () => (
 export const KiAuslesenInfo = () => (
     <HintergrundInfo
         titel="Mit KI auslesen"
-        hintergrund="Die PDF geht an den KI-Anbieter aus Ihren Einstellungen. Die KI liest Jahr, Beitrag und Lohnsumme und füllt die Felder aus. Gespeichert wird erst, wenn Sie auf „Speichern“ klicken."
+        hintergrund="Die PDF geht an den KI-Anbieter aus deinen Einstellungen. Die KI liest Jahr, Beitrag und Lohnsumme und füllt die Felder aus. Gespeichert wird erst, wenn du auf „Speichern“ klickst."
         wirkung="Spart das Abtippen. Bitte die Werte mit dem Bescheid vergleichen."
     />
 );

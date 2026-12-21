@@ -11,7 +11,7 @@ import type { Zeitkonto } from './useZeitkonto';
 
 const stunden = (wert: number) => wert.toLocaleString('de-DE', { minimumFractionDigits: 2 });
 
-/** Dialog „Arbeitszeit ändern/einrichten“: Stichtag, Vorlage, eigene Zeiten, Vorschau und Übernehmen. */
+/** Dialog „Arbeitszeit bearbeiten/einrichten“: Stichtag, Vorlage, eigene Zeiten, Vorschau und Speichern. */
 export function ArbeitszeitDialog({ zeitkonto }: { zeitkonto: Zeitkonto }) {
     const { status, modelle, wechsel } = zeitkonto;
     const { vorlageId, abweichung, vorschau, laedt } = wechsel;
@@ -19,7 +19,7 @@ export function ArbeitszeitDialog({ zeitkonto }: { zeitkonto: Zeitkonto }) {
         <Dialog open={zeitkonto.arbeitszeitOffen} onOpenChange={zeitkonto.aendereOffen}>
             <DialogContent className="max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
                 <DialogHeader>
-                    <DialogTitle>Arbeitszeit {status?.eingerichtet ? 'ändern' : 'einrichten'}</DialogTitle>
+                    <DialogTitle>Arbeitszeit {status?.eingerichtet ? 'bearbeiten' : 'einrichten'}</DialogTitle>
                 </DialogHeader>
                 <div className="min-h-0 flex-1 overflow-y-auto pr-1 space-y-5 py-2">
                     <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
@@ -82,7 +82,7 @@ export function ArbeitszeitDialog({ zeitkonto }: { zeitkonto: Zeitkonto }) {
                     )}
                     {vorschau && !vorschau.gespeichert && (
                         <Button type="button" onClick={() => void wechsel.uebernehmen()} disabled={laedt} className="bg-rose-600 text-white hover:bg-rose-700">
-                            {laedt ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null} Jetzt übernehmen
+                            {laedt ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null} Speichern
                         </Button>
                     )}
                 </DialogFooter>

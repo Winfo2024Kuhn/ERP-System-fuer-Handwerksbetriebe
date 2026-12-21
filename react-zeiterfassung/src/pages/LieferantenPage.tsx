@@ -33,7 +33,7 @@ export default function LieferantenPage({ syncStatus, onSync }: LieferantenPageP
                 untertitel={ausgewaehlt?.eigeneKundennummer ? `Kd.-Nr. ${ausgewaehlt.eigeneKundennummer}` : null}
                 onZurueck={() => ausgewaehlt ? setSearchParams({}) : navigate('/')}
                 aktualisieren={ausgewaehlt ? undefined : {
-                    label: 'Lieferanten aktualisieren',
+                    label: 'Lieferanten neu laden',
                     onClick: () => onSync?.(),
                     dreht: laedt || syncStatus === 'syncing',
                 }}

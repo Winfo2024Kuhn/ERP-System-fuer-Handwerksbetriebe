@@ -74,9 +74,9 @@ test('Hilfsprogramm für Windows herunterladen und Befehl für den Mac erstellen
     await expect(page.getByText('Nur bei dieser Datei aus dem ERP: Warnt Windows', { exact: false })).toBeVisible();
     await expect(page.getByText('ohne Download und ohne Warnung von macOS', { exact: false })).toBeVisible();
     await expect(page.getByText('Administrator-Rechte sind nicht nötig.', { exact: false })).toHaveCount(2);
-    await expect(page.getByText(/Bitte erst speichern|Tragen Sie oben zuerst/)).toHaveCount(0);
+    await expect(page.getByText(/Bitte erst speichern|Trag oben zuerst/)).toHaveCount(0);
     // vite preview läuft auf http: der dezente Hinweis zur https-Adresse steht in der Karte.
-    await expect(page.getByText('Sie nutzen das Programm gerade über http.', { exact: false })).toBeVisible();
+    await expect(page.getByText('Du nutzt das Programm gerade über http.', { exact: false })).toBeVisible();
     await designPruefung(page, info, 'einstellungen-dateien-oeffnen-karte', { primaerAktion: windows });
 
     // Info-Knopf an der Überschrift erklärt Hintergrund und Wirkung.
@@ -136,7 +136,7 @@ test('Ohne Netzwerk-Adresse bleiben die Knöpfe gesperrt, bis sie gespeichert is
     await expect(feld).toHaveValue('');
     const windows = page.getByRole('button', { name: 'Für Windows herunterladen' });
     const mac = page.getByRole('button', { name: 'Befehl für Mac erstellen' });
-    await expect(page.getByText('Tragen Sie oben zuerst die Netzwerk-Adresse ein', { exact: false })).toBeVisible();
+    await expect(page.getByText('Trag oben zuerst die Netzwerk-Adresse ein', { exact: false })).toBeVisible();
     await expect(windows).toBeDisabled();
     await expect(mac).toBeDisabled();
 
@@ -159,7 +159,7 @@ test('Ordner-Freigabe des ERP: Adresse übernehmen und speichern, Windows-Anleit
     await expect(feld).toHaveValue('\\\\BUERO-PC\\Zeichnungen');
     const hinweis = page.getByRole('region', { name: 'Ordner-Freigabe des ERP ist eingeschaltet' });
     await expect(hinweis).toContainText(freigabe);
-    await expect(page.getByRole('button', { name: 'So geben Sie den Ordner im Netzwerk frei' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'So gibst du den Ordner im Netzwerk frei' })).toHaveCount(0);
     await expect(page.getByLabel('Ordner auf diesem Rechner')).toHaveValue(freigabePfad);
     await expect(hinweis.getByText('So würden die Links ins Leere zeigen', { exact: false })).toHaveCount(0);
     // Gespeichert ist noch die alte Adresse: die Einrichtung hätte die Zugangsdaten noch nicht dabei.

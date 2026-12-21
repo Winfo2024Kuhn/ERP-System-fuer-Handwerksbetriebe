@@ -73,7 +73,7 @@ describe('TextbausteinStammdatenDialog', () => {
         const fetchMock = stubFetch(() => antwort({ ...SAUBER, placeholders: [], dokumenttypen: ['Angebot'] }));
         const { onGespeichert, onSchliessen } = zeige(SAUBER, SAUBER_HTML);
         const dialog = await fenster();
-        expect(within(dialog).getByRole('radio', { name: 'Gespeicherten Textbaustein ändern' })).toHaveAttribute('aria-checked', 'true');
+        expect(within(dialog).getByRole('radio', { name: 'Gespeicherten Textbaustein überschreiben' })).toHaveAttribute('aria-checked', 'true');
         expect(screen.getByLabelText(/Name/)).toHaveValue('Statik');
         await waitFor(() => expect(dialog.querySelector('.ProseMirror [data-platzhalter-chip="{{ZAHLUNGSZIEL}}"]')).not.toBeNull());
 
@@ -110,7 +110,7 @@ describe('TextbausteinStammdatenDialog', () => {
         stubFetch(() => antwort({}));
         zeige(null);
         const dialog = await fenster();
-        const aendern = within(dialog).getByRole('radio', { name: 'Gespeicherten Textbaustein ändern' });
+        const aendern = within(dialog).getByRole('radio', { name: 'Gespeicherten Textbaustein überschreiben' });
         expect(aendern).toHaveAttribute('aria-disabled', 'true');
         expect(within(dialog).getByRole('radio', { name: 'Als neuen Textbaustein speichern' })).toHaveAttribute('aria-checked', 'true');
         expect(screen.getByLabelText(/Name/)).toHaveValue('');
@@ -130,7 +130,7 @@ describe('TextbausteinStammdatenDialog', () => {
         const dialog = await fenster();
         expect(within(dialog).getByRole('radio', { name: 'Als neuen Textbaustein speichern' })).toHaveAttribute('aria-checked', 'true');
 
-        fireEvent.click(within(dialog).getByRole('radio', { name: 'Gespeicherten Textbaustein ändern' }));
+        fireEvent.click(within(dialog).getByRole('radio', { name: 'Gespeicherten Textbaustein überschreiben' }));
         fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
         const rueckfrage = await screen.findByText(
             'Im Text stehen jetzt echte Werte statt der Platzhalter Anrede, Kundenname. Diese Werte erscheinen dann in allen künftigen Dokumenten. Trotzdem überschreiben?',

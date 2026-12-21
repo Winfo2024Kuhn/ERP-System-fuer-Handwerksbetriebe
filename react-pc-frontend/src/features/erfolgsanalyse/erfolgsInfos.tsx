@@ -7,7 +7,7 @@ export function UmsatzVerlaufInfo() {
         <HintergrundInfo
             titel="Wie wird der Umsatz gezählt?"
             hintergrund="Als Umsatz zählen alle Kundenrechnungen, die gebucht oder verschickt sind. Jede zählt mit ihrem Nettobetrag im Monat des Rechnungsdatums, auch wenn sie noch nicht bezahlt ist. Gutschriften ziehen ab. Wird eine Rechnung storniert, zieht die Stornorechnung den Betrag im Monat des Stornos wieder ab."
-            wirkung="Die Summe eines Monats ist dieselbe wie in der Rechnungsübersicht (netto). Welche Rechnungen noch nicht bezahlt sind, sehen Sie unter „Offene Posten“. Die Umsatzsteuer ist nicht enthalten, weil sie ans Finanzamt geht."
+            wirkung="Die Summe eines Monats ist dieselbe wie in der Rechnungsübersicht (netto). Welche Rechnungen noch nicht bezahlt sind, siehst du unter „Offene Posten“. Die Umsatzsteuer ist nicht enthalten, weil sie ans Finanzamt geht."
         />
     );
 }
@@ -27,7 +27,7 @@ export function KommtNochReinInfo() {
         <HintergrundInfo
             titel="Kommt noch rein"
             hintergrund="Summe aller Kundenrechnungen, die noch nicht als bezahlt markiert sind, egal aus welchem Jahr."
-            wirkung="Im Umsatz und im Gewinn oben sind sie schon enthalten, weil dort jede gestellte Rechnung zählt. Hier sehen Sie, wie viel Geld davon noch aufs Konto kommt, mit Umsatzsteuer."
+            wirkung="Im Umsatz und im Gewinn oben sind sie schon enthalten, weil dort jede gestellte Rechnung zählt. Hier siehst du, wie viel Geld davon noch aufs Konto kommt, mit Umsatzsteuer."
         />
     );
 }
@@ -35,8 +35,8 @@ export function KommtNochReinInfo() {
 export function SteuerberaterVergleichInfo() {
     return (
         <HintergrundInfo
-            titel="Zum Vergleich: Ihr Steuerberater"
-            hintergrund="Das Programm liest aus der neuesten Auswertung Ihres Steuerberaters das Ergebnis vor Steuern seit Jahresbeginn."
+            titel="Zum Vergleich: dein Steuerberater"
+            hintergrund="Das Programm liest aus der neuesten Auswertung deines Steuerberaters das Ergebnis vor Steuern seit Jahresbeginn."
             wirkung="Kleine Unterschiede sind normal: Das Programm zählt Rechnungen nach Rechnungsdatum, der Steuerberater nach Buchung. Abschreibungen für große Anschaffungen bucht er oft erst zum Jahresende, dann sinkt sein Ergebnis noch. Verglichen werden dieselben Monate. Ist der Unterschied groß, fehlen meist feste Kosten."
         />
     );

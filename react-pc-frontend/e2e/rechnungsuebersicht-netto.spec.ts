@@ -52,7 +52,7 @@ test('Rechnungsübersicht: netto groß, brutto klein, Gesamtsumme netto mit Erkl
     await expect(page.getByRole('group', { name: 'Offen' })).toContainText(/1\.000,00\s€ netto/);
 
     await designPruefung(page, info, 'rechnungsuebersicht-netto', {
-        primaerAktion: page.getByRole('button', { name: 'Aktualisieren' }),
+        primaerAktion: page.getByRole('button', { name: 'Neu laden' }),
     });
 
     await gesamt.getByRole('button', { name: 'Mehr zu: Gesamtsumme' }).click();
@@ -71,6 +71,6 @@ test('Rechnungsübersicht: netto groß, brutto klein, Gesamtsumme netto mit Erkl
     await expect(page.getByRole('columnheader', { name: 'Brutto' })).toHaveCount(0);
     await expect(page.getByRole('group', { name: 'Gesamtsumme' })).toContainText(/200,00\s€297,50\s€ brutto.*1 Rechnung ohne Nettobetrag fehlt darin/);
     await designPruefung(page, info, 'rechnungsuebersicht-netto-eingang', {
-        primaerAktion: page.getByRole('button', { name: 'Aktualisieren' }),
+        primaerAktion: page.getByRole('button', { name: 'Neu laden' }),
     });
 });

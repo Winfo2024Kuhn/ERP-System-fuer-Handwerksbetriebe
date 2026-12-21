@@ -34,11 +34,11 @@ export function OrdnerDialoge({ dialog, baum, istAdmin, onSchliessen, onVerschie
         const eltern = dialog.eltern;
         return (
             <OrdnerNameDialog
-                titel={eltern ? 'Unterordner anlegen' : 'Neuer Ordner'}
+                titel={eltern ? 'Neuer Unterordner' : 'Neuer Ordner'}
                 beschreibung={eltern ? `Der neue Ordner kommt in „${eltern.name}“.` : 'Der neue Ordner kommt auf die oberste Ebene.'}
-                knopfText="Ordner anlegen"
+                knopfText="Speichern"
                 onAbbrechen={onSchliessen}
-                onSpeichern={(name) => legeOrdnerAn(name, eltern?.id ?? null).then((neu) => onFertig(neu, `Ordner „${neu.name}“ angelegt.`))}
+                onSpeichern={(name) => legeOrdnerAn(name, eltern?.id ?? null).then((neu) => onFertig(neu, `Ordner „${neu.name}“ gespeichert.`))}
             />
         );
     }

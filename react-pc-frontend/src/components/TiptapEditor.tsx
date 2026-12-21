@@ -354,7 +354,7 @@ export const TiptapToolbar: React.FC<{ editor: ReturnType<typeof useEditor> | nu
     if (!editor || editor.isDestroyed) {
         return (
             <div className="flex flex-wrap gap-1 items-center bg-slate-100 border border-slate-200 rounded-lg px-3 py-2">
-                <span className="text-slate-400 text-sm">Klicken Sie auf einen Textblock zum Bearbeiten...</span>
+                <span className="text-slate-400 text-sm">Klick auf einen Textblock, um ihn zu bearbeiten …</span>
             </div>
         );
     }

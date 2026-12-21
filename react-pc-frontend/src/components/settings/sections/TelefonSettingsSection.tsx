@@ -184,10 +184,10 @@ export function TelefonSettingsSection({ onSaved }: { onSaved?: () => void }) {
         try {
             const ergebnis = await holeAeltereNach(anzahlTage);
             setNachholErgebnis(ergebnis);
-            if (!ergebnis.erfolgreich) toast.error(ergebnis.meldung || 'Ältere Anrufe konnten nicht nachgeholt werden.');
+            if (!ergebnis.erfolgreich) toast.error(ergebnis.meldung || 'Ältere Anrufe konnten nicht abgerufen werden.');
             window.dispatchEvent(new Event('notifications:refresh'));
         } catch (e) {
-            toast.error(e instanceof Error ? e.message : 'Ältere Anrufe konnten nicht nachgeholt werden.');
+            toast.error(e instanceof Error ? e.message : 'Ältere Anrufe konnten nicht abgerufen werden.');
         } finally {
             setHoltNach(false);
         }
@@ -196,7 +196,7 @@ export function TelefonSettingsSection({ onSaved }: { onSaved?: () => void }) {
     const nachholText = useMemo(() => {
         if (!nachholErgebnis) return null;
         if (!nachholErgebnis.erfolgreich) return nachholErgebnis.meldung;
-        return `${nachholErgebnis.neueAnrufe} Anrufe und ${nachholErgebnis.neueSprachnachrichten} Nachrichten nachgeholt`
+        return `${nachholErgebnis.neueAnrufe} Anrufe und ${nachholErgebnis.neueSprachnachrichten} Nachrichten abgerufen`
             + (nachholErgebnis.nachtraeglichZugeordnet > 0 ? `, ${nachholErgebnis.nachtraeglichZugeordnet} nachträglich zugeordnet.` : '.');
     }, [nachholErgebnis]);
 
@@ -239,7 +239,7 @@ export function TelefonSettingsSection({ onSaved }: { onSaved?: () => void }) {
                             />
                             <span>
                                 <span className="block font-medium text-slate-900">Telefon-Anbindung aktiv</span>
-                                <span className="block text-xs text-slate-500">Aus: Es wird nichts mehr von der FRITZ!Box abgeholt, vorhandene Anrufe bleiben erhalten.</span>
+                                <span className="block text-xs text-slate-500">Aus: Es wird nichts mehr von der FRITZ!Box abgerufen, vorhandene Anrufe bleiben erhalten.</span>
                             </span>
                         </label>
 
@@ -303,7 +303,7 @@ export function TelefonSettingsSection({ onSaved }: { onSaved?: () => void }) {
                         {abs.length > 0 && (
                             <fieldset>
                                 <legend className="text-sm font-semibold text-slate-900">Anrufbeantworter</legend>
-                                <p className="mb-2 text-xs text-slate-500">Angehakte Anrufbeantworter werden abgeholt. Den Namen sehen alle in der Liste, z. B. „AB Tag“.</p>
+                                <p className="mb-2 text-xs text-slate-500">Angehakte Anrufbeantworter werden abgerufen. Den Namen sehen alle in der Liste, z. B. „AB Tag“.</p>
                                 <div className="space-y-2">
                                     {abs.map((ab) => (
                                         <div key={ab.index} className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 px-3 py-2">
@@ -356,7 +356,7 @@ export function TelefonSettingsSection({ onSaved }: { onSaved?: () => void }) {
                 <SettingsCard icon={<Activity className="h-5 w-5 text-rose-600" />} title="Stand">
                     <dl className="grid gap-3 text-sm sm:grid-cols-3">
                         <div>
-                            <dt className="text-xs text-slate-500">Zuletzt abgeholt</dt>
+                            <dt className="text-xs text-slate-500">Zuletzt abgerufen</dt>
                             <dd className="font-medium text-slate-900">{stand?.letzteAbholung ? formatWann(stand.letzteAbholung) : 'noch nie'}</dd>
                         </div>
                         <div>
@@ -376,8 +376,8 @@ export function TelefonSettingsSection({ onSaved }: { onSaved?: () => void }) {
 
                 <SettingsCard
                     icon={<History className="h-5 w-5 text-rose-600" />}
-                    title="Ältere Anrufe nachholen"
-                    description={<p>Holt einmalig Anrufe der letzten Tage und alle Nachrichten vom Anrufbeantworter, die noch nicht im Programm sind.</p>}
+                    title="Ältere Anrufe abrufen"
+                    description={<p>Ruft einmalig Anrufe der letzten Tage und alle Nachrichten vom Anrufbeantworter ab, die noch nicht im Programm sind.</p>}
                 >
                     <div className="flex flex-wrap items-end gap-3">
                         <div className="w-40">
@@ -387,7 +387,7 @@ export function TelefonSettingsSection({ onSaved }: { onSaved?: () => void }) {
                         <Button variant="outline" onClick={nachholen} disabled={holtNach || !stand?.aktiv}
                             title={!stand?.aktiv ? 'Erst die Telefon-Anbindung aktivieren und speichern' : undefined}>
                             {holtNach ? <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" /> : <History aria-hidden="true" className="h-4 w-4" />}
-                            {holtNach ? 'Wird nachgeholt …' : 'Ältere Anrufe nachholen'}
+                            {holtNach ? 'Wird abgerufen …' : 'Ältere Anrufe abrufen'}
                         </Button>
                     </div>
                     {nachholText && (
@@ -400,7 +400,7 @@ export function TelefonSettingsSection({ onSaved }: { onSaved?: () => void }) {
                 <Card className="p-6 xl:sticky xl:top-4">
                     <h3 id="telefon-anleitung-titel" className="mb-3 flex items-center gap-2 text-base font-semibold text-slate-900">
                         <BookOpen aria-hidden="true" className="h-5 w-5 text-rose-600" />
-                        So richten Sie die FRITZ!Box ein
+                        So richtest du die FRITZ!Box ein
                     </h3>
                     <ol className="space-y-4 text-sm text-slate-600">
                         <li className="flex gap-3">

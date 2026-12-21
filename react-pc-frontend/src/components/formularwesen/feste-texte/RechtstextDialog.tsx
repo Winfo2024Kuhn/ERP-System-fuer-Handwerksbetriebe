@@ -41,9 +41,9 @@ function meldung(fehler: unknown, ersatz: string): string {
 
 /** Prüft den Text vor Speichern und Vorschau so, wie es auch das Backend tut. */
 function pruefeText(html: string): string | null {
-    if (!htmlToText(html).trim()) return 'Der Text ist leer. Bitte geben Sie einen Text ein.';
+    if (!htmlToText(html).trim()) return 'Der Text ist leer. Bitte gib einen Text ein.';
     if (html.length > MAX_ZEICHEN) {
-        return `Der Text ist zu lang (höchstens ${MAX_ZEICHEN.toLocaleString('de-DE')} Zeichen). Bitte kürzen Sie ihn.`;
+        return `Der Text ist zu lang (höchstens ${MAX_ZEICHEN.toLocaleString('de-DE')} Zeichen). Bitte kürze ihn.`;
     }
     return null;
 }
@@ -129,7 +129,7 @@ export function RechtstextDialog({ art, bezeichnung, onClose, onAktualisiert }: 
         if (geaendert) {
             const verwerfen = await confirm({
                 title: 'Änderungen verwerfen?',
-                message: 'Sie haben den Text geändert, aber noch nicht gespeichert. Beim Schließen gehen die Änderungen verloren.',
+                message: 'Du hast den Text geändert, aber noch nicht gespeichert. Beim Schließen gehen die Änderungen verloren.',
                 confirmLabel: 'Verwerfen',
                 cancelLabel: 'Weiter bearbeiten',
                 variant: 'warning',
@@ -167,8 +167,8 @@ export function RechtstextDialog({ art, bezeichnung, onClose, onAktualisiert }: 
         const ja = await confirm({
             title: 'Auf Standardtext zurücksetzen?',
             message: 'Der mitgelieferte Text nach dem gesetzlichen Muster gilt dann ab sofort als neue Fassung mit heutigem Stand. '
-                + 'Ihre bisherigen Fassungen bleiben erhalten.'
-                + (geaendert ? ' Ihre ungespeicherten Änderungen gehen dabei verloren.' : ''),
+                + 'Deine bisherigen Fassungen bleiben erhalten.'
+                + (geaendert ? ' Deine ungespeicherten Änderungen gehen dabei verloren.' : ''),
             confirmLabel: 'Zurücksetzen',
             cancelLabel: 'Abbrechen',
             variant: 'warning',

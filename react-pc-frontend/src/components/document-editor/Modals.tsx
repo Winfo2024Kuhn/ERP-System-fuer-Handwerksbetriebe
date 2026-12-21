@@ -25,7 +25,7 @@ export function AddTypeDialog({
     onPick,
     onClose,
     title = 'Was hinzufügen?',
-    description = 'Wählen Sie, welches Element an dieser Stelle eingefügt werden soll.',
+    description = 'Wähle, welches Element an dieser Stelle eingefügt werden soll.',
 }: {
     onPick: (type: 'LEISTUNG' | 'STUNDENSATZ' | 'TEXTBAUSTEIN') => void;
     onClose: () => void;
@@ -173,7 +173,7 @@ export function UnsavedChangesModal({
                     </div>
                 </div>
                 <p className="text-sm text-slate-600 mb-6 leading-relaxed">
-                    Möchten Sie die Änderungen speichern, bevor Sie den Editor verlassen?
+                    Möchtest du die Änderungen speichern, bevor du den Editor verlässt?
                 </p>
                 <div className="flex gap-2.5">
                     <Button

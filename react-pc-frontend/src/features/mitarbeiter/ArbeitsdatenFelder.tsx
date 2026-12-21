@@ -168,7 +168,7 @@ export function ArbeitsdatenFelder({ formular, onChange, abteilungen, darfLohnSe
                             <p className="text-xs text-slate-500 mt-1">
                                 {formular.istGeschaeftsfuehrer
                                     ? 'Für Geschäftsführer ist die Arbeitszeit optional. Projektbezogenes Stempeln ist auch ohne Arbeitszeitkonto möglich.'
-                                    : 'Ausschalten, wenn diese Person nicht stempelt, zum Beispiel als Chef. Die Arbeitszeit richten Sie nach dem Anlegen bewusst ein.'}
+                                    : 'Ausschalten, wenn diese Person nicht stempelt, zum Beispiel als Chef. Die Arbeitszeit richtest du nach dem Speichern bewusst ein.'}
                             </p>
                         </div>
                     </label>

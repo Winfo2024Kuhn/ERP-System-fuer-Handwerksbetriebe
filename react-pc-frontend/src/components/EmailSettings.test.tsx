@@ -93,7 +93,7 @@ describe('EmailSettings – Abwesenheitsnotiz pro Postfach', () => {
         await user.click(await screen.findByRole('button', { name: /Neue Abwesenheit/ }));
 
         const gruppe = postfachGruppe();
-        const eigenes = await within(gruppe).findByRole('checkbox', { name: /max\.mustermann@example\.com.*Ihr Postfach/ });
+        const eigenes = await within(gruppe).findByRole('checkbox', { name: /max\.mustermann@example\.com.*Dein Postfach/ });
         expect(eigenes).toBeChecked();
         expect(within(gruppe).getByRole('checkbox', { name: /info@example\.com/ })).not.toBeChecked();
         expect(within(gruppe).getAllByRole('checkbox')).toHaveLength(2);
@@ -259,16 +259,16 @@ describe('EmailSettings – Abwesenheitsnotiz pro Postfach', () => {
     it('keine wählbaren Postfächer: Hinweis und „Neue Abwesenheit“ gesperrt', async () => {
         stubbe({ waehlbar: [] });
         await zeigeAbwesenheiten();
-        expect(await screen.findByText('Für Sie ist kein Postfach eingerichtet. Bitte den Admin fragen.')).toBeInTheDocument();
+        expect(await screen.findByText('Für dich ist kein Postfach eingerichtet. Bitte den Admin fragen.')).toBeInTheDocument();
         const knopf = screen.getByRole('button', { name: /Neue Abwesenheit/ });
         expect(knopf).toBeDisabled();
-        expect(knopf.parentElement).toHaveAttribute('title', 'Für Sie ist kein Postfach eingerichtet. Bitte den Admin fragen.');
+        expect(knopf.parentElement).toHaveAttribute('title', 'Für dich ist kein Postfach eingerichtet. Bitte den Admin fragen.');
     });
 
     it('keine Notizen und keine wählbaren Postfächer: auch „Erste Abwesenheit planen“ gesperrt', async () => {
         stubbe({ waehlbar: [], notizen: [] });
         await zeigeAbwesenheiten();
-        await screen.findByText('Für Sie ist kein Postfach eingerichtet. Bitte den Admin fragen.');
+        await screen.findByText('Für dich ist kein Postfach eingerichtet. Bitte den Admin fragen.');
         expect(screen.getByRole('button', { name: /Erste Abwesenheit planen/ })).toBeDisabled();
     });
 

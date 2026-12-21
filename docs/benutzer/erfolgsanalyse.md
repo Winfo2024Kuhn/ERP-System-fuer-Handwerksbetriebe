@@ -18,7 +18,7 @@ Oben stehen Gewinn, „Umsatz (netto)“ und Ausgaben, darunter die Ausgaben ein
 
 Miete, Versicherungen, Kfz-Steuer, Bankgebühren und Ähnliches gehen oft vom Konto ab, ohne dass eine Rechnung ins Programm kommt. Damit der Gewinn trotzdem stimmt, trägt man sie einmal ein:
 
-1. Auf die Karte **Feste Kosten** klicken (oder, solange noch nichts eingetragen ist, im gelben Hinweis „Feste Kosten fehlen noch. Der Gewinn ist dadurch zu hoch.“ auf „Jetzt eintragen“). Es öffnet sich „Was zahlen Sie regelmäßig ohne Rechnung?“.
+1. Auf die Karte **Feste Kosten** klicken (oder, solange noch nichts eingetragen ist, im gelben Hinweis „Feste Kosten fehlen noch. Der Gewinn ist dadurch zu hoch.“ auf „Jetzt eintragen“). Es öffnet sich „Was zahlst du regelmäßig ohne Rechnung?“.
 2. Einen Schnellknopf wählen (Miete, Versicherungen, Kfz-Steuer …) oder „Eigene …“. Es erscheint eine neue Zeile.
 3. „Wofür“, „Betrag“, „Wie oft“ (jeden Monat, alle 3 Monate, einmal im Jahr), „Ab“ und bei Bedarf „Bis“ ausfüllen. Ohne Ende steht „läuft weiter“.
 4. „Speichern“ in der Zeile. Gespeicherte Zeilen zeigen „Gespeichert“; ändert man etwas, erscheint „Speichern“ wieder.
@@ -29,16 +29,16 @@ Beträge alle 3 Monate oder einmal im Jahr verteilt das Programm gleichmäßig a
 
 ### Vorschläge vom Steuerberater
 
-Liegt eine Summen- und Saldenliste des Steuerberaters im Programm, stehen im Fenster unter „Vorschläge von Ihrem Steuerberater“ die Konten daraus, zum Beispiel „bis November: 5.500,00 € → ca. 500,00 € im Monat“. „Übernehmen“ legt den Betrag als monatliche Kosten ab Januar an. Bei Konten, die meist als Rechnung kommen, steht „Kommt meist als Rechnung. Nur übernehmen, wenn keine Rechnung im Programm ist.“ Übernommene Konten verschwinden aus den Vorschlägen.
+Liegt eine Summen- und Saldenliste des Steuerberaters im Programm, stehen im Fenster unter „Vorschläge von deinem Steuerberater“ die Konten daraus, zum Beispiel „bis November: 5.500,00 € → ca. 500,00 € im Monat“. „Speichern“ legt den Betrag als monatliche Kosten ab Januar an. Bei Konten, die meist als Rechnung kommen, steht „Kommt meist als Rechnung. Nur speichern, wenn keine Rechnung im Programm ist.“ Übernommene Konten verschwinden aus den Vorschlägen.
 
-Die festen Kosten zählen auch im [Stundensatz-Rechner](stundensatz-rechner.md): Hat eine Kostengruppe weder einen Wert aus der BWA noch einen eigenen, nimmt er die festen Kosten des Jahres („aus Ihren festen Kosten“).
+Die festen Kosten zählen auch im [Stundensatz-Rechner](stundensatz-rechner.md): Hat eine Kostengruppe weder einen Wert aus der BWA noch einen eigenen, nimmt er die festen Kosten des Jahres („aus deinen festen Kosten“).
 
-## So stehen Sie gerade
+## So stehst du gerade
 
 Die Karte unter den Kennzahlen zeigt wie ein Kontoauszug den Umsatz („gestellte Rechnungen, netto“), was abging und was übrig bleibt: links der gewählte Monat (ohne Wahl der aktuelle), rechts das Jahr bis heute. Darunter:
 
 - **Kommt noch rein:** Summe der offenen Kundenrechnungen mit Umsatzsteuer („brutto“), egal aus welchem Jahr. Im Umsatz und im Gewinn sind sie schon enthalten; hier steht, wie viel Geld davon noch aufs Konto kommt.
-- **Zum Vergleich: Ihr Steuerberater:** das Ergebnis aus seiner neuesten Auswertung des Jahres und daneben, was das Programm für dieselben Monate rechnet (zum Beispiel „bis November“). Ohne Recht auf Löhne steht nur der Wert des Steuerberaters da.
+- **Zum Vergleich: dein Steuerberater:** das Ergebnis aus seiner neuesten Auswertung des Jahres und daneben, was das Programm für dieselben Monate rechnet (zum Beispiel „bis November“). Ohne Recht auf Löhne steht nur der Wert des Steuerberaters da.
 
 ## Wer sieht die Erfolgsanalyse?
 

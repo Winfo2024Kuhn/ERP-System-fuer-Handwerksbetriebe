@@ -50,7 +50,7 @@ export function trageBescheidEin(w: BescheidWerte, datei: File): Promise<BgBesch
 /** Korrigieren; ohne neue PDF bleibt die bisherige. Der alte Stand wird frühere Fassung. */
 export function korrigiereBescheid(bescheidId: number, w: BescheidWerte, datei: File | null): Promise<BgBescheid> {
     return apiJson<BgBescheid>(`${BESCHEIDE}/${id(bescheidId)}`, { method: 'PUT', body: formular(w, datei) },
-        'Der Bescheid konnte nicht korrigiert werden.');
+        'Der Bescheid konnte nicht gespeichert werden.');
 }
 
 export function ladeFassungen(bescheidId: number, seite: number, groesse: number, signal?: AbortSignal): Promise<ListenSeite<BgFassung>> {

@@ -236,22 +236,22 @@ function SchluesselBereich({ anbieter, verschluesselungBereit, onAenderung }: Be
 
     const entfernen = async () => {
         const ok = await confirm({
-            title: `Schlüssel für ${anbieter.name} entfernen?`,
+            title: `Schlüssel für ${anbieter.name} löschen?`,
             message: `Danach kann ${anbieter.name} nicht mehr genutzt werden, bis du wieder einen Schlüssel speicherst. `
                 + 'Die Funktionen springen auf einen Ersatz um oder sind aus. Schon ausgelesene Daten bleiben erhalten.',
-            confirmLabel: 'Schlüssel entfernen',
+            confirmLabel: 'Schlüssel löschen',
             variant: 'danger',
         });
         if (!ok) return;
         setRemoving(true);
         try {
             const stand = await entferneKiSchluessel(anbieter.typ);
-            toast.success(`Schlüssel für ${anbieter.name} entfernt.`);
+            toast.success(`Schlüssel für ${anbieter.name} gelöscht.`);
             setApiKey('');
             setTestResult(null);
             onAenderung(stand);
         } catch (e) {
-            toast.error(e instanceof Error ? e.message : 'Der Schlüssel konnte nicht entfernt werden.');
+            toast.error(e instanceof Error ? e.message : 'Der Schlüssel konnte nicht gelöscht werden.');
         } finally {
             setRemoving(false);
         }
@@ -330,13 +330,13 @@ function SchluesselBereich({ anbieter, verschluesselungBereit, onAenderung }: Be
                         size="sm"
                         onClick={() => void entfernen()}
                         disabled={beschaeftigt}
-                        aria-label={`Schlüssel für ${anbieter.name} entfernen`}
+                        aria-label={`Schlüssel für ${anbieter.name} löschen`}
                         className="text-red-600 hover:bg-red-50 hover:text-red-700"
                     >
                         {removing
                             ? <Loader2 aria-hidden="true" className="w-4 h-4 motion-safe:animate-spin" />
                             : <Trash2 aria-hidden="true" className="w-4 h-4" />}
-                        {removing ? 'Wird entfernt …' : 'Schlüssel entfernen'}
+                        {removing ? 'Wird gelöscht …' : 'Schlüssel löschen'}
                     </Button>
                 </div>
             )}

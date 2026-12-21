@@ -26,7 +26,7 @@ export function EditorVerlaufKnopf({ dokument, vorOeffnen }: Props) {
             await vorOeffnen();
         } catch {
             // Der Verlauf geht trotzdem auf; er zeigt dann den zuletzt gespeicherten Inhalt.
-            toast.error('Ihre letzten Änderungen konnten nicht gespeichert werden. Der Verlauf zeigt den zuletzt gespeicherten Inhalt.');
+            toast.error('Deine letzten Änderungen konnten nicht gespeichert werden. Der Verlauf zeigt den zuletzt gespeicherten Inhalt.');
         } finally {
             setSpeichert(false);
         }

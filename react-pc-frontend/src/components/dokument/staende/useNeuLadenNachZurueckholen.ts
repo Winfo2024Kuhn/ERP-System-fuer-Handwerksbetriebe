@@ -26,7 +26,7 @@ export function useNeuLadenNachZurueckholen(dokumentId: number | undefined, hatU
             const verworfen = hatUngespeichertRef.current?.() ?? false;
             setSchluessel((s) => s + 1);
             if (verworfen) {
-                toast.warning(`Stand ${ereignis.standNummer} wurde wiederhergestellt. Ihre letzten, noch nicht gespeicherten Eingaben in diesem Fenster wurden verworfen.`);
+                toast.warning(`Stand ${ereignis.standNummer} wurde wiederhergestellt. Deine letzten, noch nicht gespeicherten Eingaben in diesem Fenster wurden verworfen.`);
             } else {
                 toast.success(`Stand ${ereignis.standNummer} wurde wiederhergestellt. Das Dokument ist neu geladen.`);
             }

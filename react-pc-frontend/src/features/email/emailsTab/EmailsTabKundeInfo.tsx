@@ -13,7 +13,7 @@ export function EmailsTabKundeInfo() {
             <InfoAbschnitt titel="Was bewirkt das?">
                 <p>
                     E-Mails, die noch keinem Projekt und keiner Anfrage zugeordnet sind, stehen hier nicht.
-                    Die finden Sie im E-Mail-Center. Neue E-Mails und Antworten schreiben Sie im Projekt
+                    Die findest du im E-Mail-Center. Neue E-Mails und Antworten schreibst du im Projekt
                     oder in der Anfrage.
                 </p>
             </InfoAbschnitt>

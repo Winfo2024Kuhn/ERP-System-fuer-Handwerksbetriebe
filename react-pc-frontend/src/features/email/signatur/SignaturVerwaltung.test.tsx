@@ -56,13 +56,13 @@ describe('Signatur-Liste – Benutzer', () => {
         expect(screen.queryByText('System-Signatur für automatische E-Mails')).toBeNull();
         expect(screen.queryByRole('button', { name: /Als System-Signatur/ })).toBeNull();
         expect(screen.queryByRole('group', { name: 'Signaturen filtern' })).toBeNull();
-        expect(screen.queryByText('Ihre Signatur')).toBeNull();
+        expect(screen.queryByText('Deine Signatur')).toBeNull();
     });
 
     it('leerer Zustand: großer Knopf öffnet das Studio, nach dem Speichern wieder die Liste', async () => {
         const { mock, user } = await zeige({ signaturen: [] });
         expect(await screen.findByText('Noch keine Signatur')).toBeInTheDocument();
-        await user.click(screen.getByRole('button', { name: 'Signatur erstellen' }));
+        await user.click(screen.getByRole('button', { name: 'Neue Signatur' }));
         expect(await screen.findByRole('heading', { name: 'Neue Signatur gestalten' })).toBeInTheDocument();
         await waitFor(() => expect((screen.getByLabelText('Firma') as HTMLInputElement).value).toBe('Mustermann Metallbau GmbH'));
         await user.click(screen.getByRole('button', { name: 'Speichern' }));
@@ -73,7 +73,7 @@ describe('Signatur-Liste – Benutzer', () => {
 
     it('Reiterwechsel zu den Abwesenheitsnotizen verliert das offene Studio nicht', async () => {
         const { user } = await zeige({ signaturen: [] });
-        await user.click(await screen.findByRole('button', { name: 'Signatur erstellen' }));
+        await user.click(await screen.findByRole('button', { name: 'Neue Signatur' }));
         await user.type(await screen.findByLabelText('Position'), 'Metallbaumeister');
         await user.click(screen.getByRole('button', { name: /Abwesenheitsnotizen/ }));
         expect(screen.getByLabelText('Position')).not.toBeVisible();
@@ -100,7 +100,7 @@ describe('Signatur-Liste – Benutzer', () => {
 
         await user.click(screen.getByRole('button', { name: 'Signatur „Standard“ löschen' }));
         dialog = await screen.findByRole('dialog');
-        expect(within(dialog).getByText(/Sie ist Ihre Standard-Signatur/)).toBeInTheDocument();
+        expect(within(dialog).getByText(/Sie ist deine Standard-Signatur/)).toBeInTheDocument();
         await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));
         await waitFor(() => expect(aufrufe(mock, '/api/email/signatures/1', 'DELETE')).toHaveLength(1));
         expect(await screen.findByText('Signatur gelöscht.')).toBeInTheDocument();
@@ -110,7 +110,7 @@ describe('Signatur-Liste – Benutzer', () => {
         const { mock, user } = await zeige({ signaturen: [EIGENE_STANDARD, EIGENE_KURZ] });
         await user.click(within(karte('Kurz für Antworten')).getByRole('button', { name: 'Als Standard' }));
         await waitFor(() => expect(aufrufe(mock, '/api/email/signatures/2/standard', 'PUT')).toHaveLength(1));
-        expect(await screen.findByText('„Kurz für Antworten“ ist jetzt Ihre Standard-Signatur.')).toBeInTheDocument();
+        expect(await screen.findByText('„Kurz für Antworten“ ist jetzt deine Standard-Signatur.')).toBeInTheDocument();
 
         await user.click(within(karte('Standard')).getByRole('button', { name: 'Nicht mehr Standard' }));
         await waitFor(() => expect(aufrufe(mock, '/api/email/signatures/standard', 'DELETE')).toHaveLength(1));
@@ -154,7 +154,7 @@ describe('Signatur-Liste – Admin', () => {
         expect(within(karte('Automatische E-Mails')).getByText('System-Signatur')).toBeInTheDocument();
         expect(within(karte('Automatische E-Mails')).getByText('ohne Besitzer')).toBeInTheDocument();
         expect(within(karte('Moritz')).getByText('gehört: Moritz Muster')).toBeInTheDocument();
-        expect(within(karte('Kurz für Antworten')).getByText('Ihre Signatur')).toBeInTheDocument();
+        expect(within(karte('Kurz für Antworten')).getByText('Deine Signatur')).toBeInTheDocument();
 
         // System-Signatur kann nicht gelöscht werden
         expect(screen.getByRole('button', { name: 'Signatur „Automatische E-Mails“ löschen' })).toBeDisabled();
@@ -172,7 +172,7 @@ describe('Signatur-Liste – Admin', () => {
         const { mock, user } = await zeige({ admin: true, signaturen: [SYSTEM, KOLLEGE] });
         await user.click(within(karte('Moritz')).getByRole('button', { name: 'Als System-Signatur' }));
         await waitFor(() => expect(aufrufe(mock, '/api/email/signatures/4/system-default', 'PUT')).toHaveLength(1));
-        expect(await screen.findByText('System-Signatur aktualisiert.')).toBeInTheDocument();
+        expect(await screen.findByText(/ist jetzt die System-Signatur\./)).toBeInTheDocument();
     });
 
     it('Platzhalter-System-Signatur: Hinweis zum Einrichten; ohne System-Signatur: Warnung', async () => {
@@ -188,8 +188,8 @@ describe('Signatur-Liste – Admin', () => {
     it('Filter „Meine“ ohne eigene Signatur: Hinweis mit Knopf', async () => {
         const { user } = await zeige({ admin: true, signaturen: [KOLLEGE] });
         await user.click(within(screen.getByRole('group', { name: 'Signaturen filtern' })).getByRole('button', { name: /Meine/ }));
-        expect(screen.getByText(/Sie haben noch keine eigene Signatur/)).toBeInTheDocument();
-        await user.click(screen.getByRole('button', { name: 'Jetzt eine erstellen' }));
+        expect(screen.getByText(/Du hast noch keine eigene Signatur/)).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Neue Signatur gestalten' }));
         expect(await screen.findByRole('heading', { name: 'Neue Signatur gestalten' })).toBeInTheDocument();
     });
 });
@@ -212,12 +212,12 @@ describe('Signatur-Liste – Firmen-Vorlagen (Mitarbeiter)', () => {
         expect(within(k).getByText('Vom Betrieb festgelegt')).toBeInTheDocument();
         expect(within(k).getByText('Meine Standard-Signatur')).toBeInTheDocument();
         expect(within(k).getByTitle('Vorschau der Signatur Vom Büro')).toBeInTheDocument();
-        await waitFor(() => expect(within(k).getByText(/Diese Signatur hat der Betrieb für Sie festgelegt\. Erstellen Sie Ihre eigene aus der Firmen-Vorlage\./)).toBeInTheDocument());
+        await waitFor(() => expect(within(k).getByText(/Diese Signatur hat der Betrieb für dich festgelegt\. Deine eigene gestaltest du aus der Firmen-Vorlage\./)).toBeInTheDocument());
         expect(within(k).queryByRole('button', { name: 'Bearbeiten' })).toBeNull();
         expect(within(k).queryByRole('button', { name: /löschen/ })).toBeNull();
         // Eigene Signaturen bleiben normal bedienbar
         expect(within(karte('Kurz für Antworten')).getByRole('button', { name: 'Bearbeiten' })).toBeInTheDocument();
-        expect(screen.getByText(/Neue Signaturen erstellen Sie aus der Firmen-Vorlage Ihres Betriebs/)).toBeInTheDocument();
+        expect(screen.getByText(/Neue Signaturen gestaltest du aus der Firmen-Vorlage deines Betriebs/)).toBeInTheDocument();
         // Keine Admin-Knöpfe für Firmen-Vorlagen
         expect(screen.queryByRole('button', { name: /Als Firmen-Vorlage/ })).toBeNull();
         expect(screen.queryByText('Firmen-Vorlagen für Mitarbeiter')).toBeNull();
@@ -225,7 +225,7 @@ describe('Signatur-Liste – Firmen-Vorlagen (Mitarbeiter)', () => {
         // Abwählen nur nach Rückfrage – danach ist die festgelegte Signatur aus der Liste verschwunden
         await user.click(within(k).getByRole('button', { name: 'Nicht mehr Standard' }));
         const dialog = await screen.findByRole('dialog', { name: /Festgelegte Signatur abwählen\?/ });
-        expect(within(dialog).getByText(/sehen Sie sie danach nicht mehr in Ihrer Liste/)).toBeInTheDocument();
+        expect(within(dialog).getByText(/siehst du sie danach nicht mehr in deiner Liste/)).toBeInTheDocument();
         await user.click(within(dialog).getByRole('button', { name: 'Abwählen' }));
         await waitFor(() => expect(aufrufe(mock, '/api/email/signatures/standard', 'DELETE')).toHaveLength(1));
     });
@@ -247,14 +247,14 @@ describe('Signatur-Liste – Firmen-Vorlagen (Mitarbeiter)', () => {
         const dialog = await screen.findByRole('dialog', { name: /Festgelegte Signatur abwählen\?/ });
         await user.click(within(dialog).getByRole('button', { name: 'Abwählen' }));
         await waitFor(() => expect(aufrufe(mock, '/api/email/signatures/2/standard', 'PUT')).toHaveLength(1));
-        expect(await screen.findByText('„Kurz für Antworten“ ist jetzt Ihre Standard-Signatur.')).toBeInTheDocument();
+        expect(await screen.findByText('„Kurz für Antworten“ ist jetzt deine Standard-Signatur.')).toBeInTheDocument();
     });
 
     it('ohne Firmen-Vorlage: Hinweis ohne zweiten Satz', async () => {
         await zeige({ signaturen: [ZUGEWIESEN] });
         const k = karte('Vom Büro');
-        expect(within(k).getByText('Diese Signatur hat der Betrieb für Sie festgelegt.')).toBeInTheDocument();
-        expect(screen.queryByText(/Neue Signaturen erstellen Sie aus der Firmen-Vorlage/)).toBeNull();
+        expect(within(k).getByText('Diese Signatur hat der Betrieb für dich festgelegt.')).toBeInTheDocument();
+        expect(screen.queryByText(/Neue Signaturen gestaltest du aus der Firmen-Vorlage/)).toBeNull();
     });
 
     it('„Neue Signatur“ öffnet das Studio direkt mit der Firmen-Vorlage', async () => {
@@ -324,6 +324,6 @@ describe('Signatur-Liste – Firmen-Vorlagen (Admin)', () => {
         const { user } = await zeige({ admin: true, signaturen: [SYSTEM, FIRMEN_VORLAGE], firmenVorlagen: [FIRMEN_VORLAGE] });
         await user.click(screen.getByRole('button', { name: 'Signatur „Hauptsitz“ löschen' }));
         const dialog = await screen.findByRole('dialog');
-        expect(within(dialog).getByText(/Mitarbeiter können daraus dann keine neuen Signaturen mehr erstellen/)).toBeInTheDocument();
+        expect(within(dialog).getByText(/Mitarbeiter können daraus dann keine neuen Signaturen mehr gestalten/)).toBeInTheDocument();
     });
 });

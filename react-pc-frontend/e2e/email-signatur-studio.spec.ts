@@ -108,13 +108,13 @@ test('Signatur mit Vorlage erstellen, Foto hochladen und als Standard speichern'
     await expect(inhalt(page).getByText('Noch keine Signatur')).toBeVisible();
     // Normale Benutzer sehen den System-Signatur-Hinweis nicht.
     await expect(inhalt(page).getByText('System-Signatur für automatische E-Mails')).toHaveCount(0);
-    await designPruefung(page, info, 'signatur-liste-leer', { primaerAktion: inhalt(page).getByRole('button', { name: 'Signatur erstellen' }) });
+    await designPruefung(page, info, 'signatur-liste-leer', { primaerAktion: inhalt(page).getByRole('button', { name: 'Neue Signatur' }) });
 
-    await inhalt(page).getByRole('button', { name: 'Signatur erstellen' }).click();
+    await inhalt(page).getByRole('button', { name: 'Neue Signatur' }).click();
     await expect(inhalt(page).getByRole('heading', { name: 'Neue Signatur gestalten' })).toBeVisible();
 
     // Vorausgefüllt aus Anmeldung und Firmendaten
-    await expect(inhalt(page).getByLabel('Ihr Name')).toHaveValue('Max Mustermann');
+    await expect(inhalt(page).getByLabel('Dein Name')).toHaveValue('Max Mustermann');
     await expect(inhalt(page).getByLabel('Firma')).toHaveValue('Mustermann Metallbau GmbH');
 
     await expect(inhalt(page).getByRole('radio', { name: /Klassisch mit Foto/ })).toHaveAttribute('aria-checked', 'true');
@@ -186,7 +186,7 @@ test('Admin sieht alle Signaturen mit Besitzer und legt eine Signatur ohne Besit
 
     await inhalt(page).getByRole('button', { name: 'Neue Signatur' }).click();
     const gehoert = inhalt(page).getByRole('combobox', { name: /Gehört zu/ });
-    await expect(gehoert).toContainText('Erika Admin (Sie)');
+    await expect(gehoert).toContainText('Erika Admin (du)');
     await gehoert.click();
     await page.getByRole('option', { name: 'Niemand – nur Admins sehen sie' }).click();
     await inhalt(page).getByLabel('Name der Signatur').fill('Info-Postfach');
@@ -232,7 +232,7 @@ test('Mitarbeiter erstellt seine Signatur aus der Firmen-Vorlage', async ({ page
     // Bisher zugewiesene Standard-Signatur: sichtbar, aber nicht änderbar
     const zugewiesen = inhalt(page).getByRole('listitem').filter({ hasText: 'Vom Büro' });
     await expect(zugewiesen.getByText('Vom Betrieb festgelegt')).toBeVisible();
-    await expect(zugewiesen.getByText('Erstellen Sie Ihre eigene aus der Firmen-Vorlage.', { exact: false })).toBeVisible();
+    await expect(zugewiesen.getByText('Deine eigene gestaltest du aus der Firmen-Vorlage.', { exact: false })).toBeVisible();
     await expect(zugewiesen.getByRole('button', { name: 'Bearbeiten' })).toHaveCount(0);
     await expect(zugewiesen.getByRole('button', { name: /löschen/ })).toHaveCount(0);
     await expect(zugewiesen.getByRole('button', { name: 'Nicht mehr Standard' })).toBeVisible();
@@ -243,7 +243,7 @@ test('Mitarbeiter erstellt seine Signatur aus der Firmen-Vorlage', async ({ page
     // Sortiert nach Name: „Filiale Nord“ zuerst
     const auswahl = inhalt(page).getByRole('combobox', { name: 'Welche Firmen-Vorlage?' });
     await expect(auswahl).toContainText('Filiale Nord');
-    await expect(inhalt(page).getByLabel('Ihr Name')).toHaveValue('Max Mustermann');
+    await expect(inhalt(page).getByLabel('Dein Name')).toHaveValue('Max Mustermann');
     await expect(inhalt(page).getByLabel('Telefon')).toHaveValue('040 777000');
     await expect(inhalt(page).getByLabel('Position')).toHaveValue('');
     await expect(inhalt(page).getByLabel('Firma')).toBeDisabled();

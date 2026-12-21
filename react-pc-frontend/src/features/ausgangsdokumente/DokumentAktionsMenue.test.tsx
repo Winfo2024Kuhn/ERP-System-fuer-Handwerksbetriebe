@@ -81,7 +81,7 @@ describe('DokumentAktionsMenue', () => {
         const p = zeige({ dok: storniert, neueRechnung: { laeuft: false, onAnlegen, onOeffnen: vi.fn() } });
 
         expect(screen.queryByRole('button', { name: 'Gutschrift erstellen' })).not.toBeInTheDocument();
-        await userEvent.click(screen.getByRole('button', { name: 'Als neue Rechnung übernehmen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Neue Rechnung daraus erstellen' }));
         expect(onAnlegen).toHaveBeenCalledWith(storniert);
         expect(p.onSchliessen).not.toHaveBeenCalled();
 

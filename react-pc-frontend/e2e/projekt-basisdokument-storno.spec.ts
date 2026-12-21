@@ -72,8 +72,8 @@ async function stubProjektApi(page: Page, dokumente: unknown[]) {
 
 async function oeffneDokumentErstellen(page: Page) {
     await page.goto(`/projekte?projektId=${PROJEKT_ID}&tab=geschaeftsdokumente`);
-    await page.getByRole('button', { name: 'Dokument erstellen' }).click();
-    const dialog = page.getByRole('dialog').filter({ hasText: 'Welche Art von Dokument möchten Sie erstellen?' });
+    await page.getByRole('button', { name: 'Neues Dokument' }).click();
+    const dialog = page.getByRole('dialog').filter({ hasText: 'Welche Art von Dokument möchtest du erstellen?' });
     await expect(dialog).toBeVisible();
     return dialog;
 }

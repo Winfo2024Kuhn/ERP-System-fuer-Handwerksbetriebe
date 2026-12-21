@@ -155,7 +155,7 @@ test('Resturlaub: gesetzlicher Standard, eigener Verfallstag und „verfällt ni
     await ueberschrift.evaluate(el => el.scrollIntoView({ block: 'start' }));
     await expect(page.getByText('Gespeichert: Resturlaub verfällt nach dem 31. März des Folgejahres.')).toBeVisible();
     await expect(page.getByRole('radio', { name: /Resturlaub wird übertragen und verfällt/ })).toBeChecked();
-    await expect(page.getByText(/Gesetzlich verfällt Resturlaub am 31\. März – aber nur, wenn Sie Ihre Leute vorher/)).toBeVisible();
+    await expect(page.getByText(/Gesetzlich verfällt Resturlaub am 31\. März – aber nur, wenn du deine Leute vorher/)).toBeVisible();
     const speichern = page.getByRole('button', { name: /Regel speichern/ });
     await expect(speichern).toBeDisabled();
     await designPruefung(page, info, 'einstellungen-resturlaub-standard', { primaerAktion: page.getByRole('combobox', { name: 'Verfallsmonat' }) });
@@ -205,7 +205,7 @@ test('Urlaub im Eintrittsjahr: Gesetz als Standard, „immer anteilig“ laut Ve
     await page.keyboard.press('Escape');
 
     await page.getByRole('radio', { name: /Immer anteilig/ }).check();
-    await expect(page.getByText(/Nur wählen, wenn Ihr Arbeitsvertrag oder Tarifvertrag/)).toBeVisible();
+    await expect(page.getByText(/Nur wählen, wenn dein Arbeitsvertrag oder Tarifvertrag/)).toBeVisible();
     await speichern.click();
     await expect(page.getByText('Regel für den Urlaub im Eintrittsjahr gespeichert.')).toBeVisible();
     await expect(speichern).toBeDisabled();

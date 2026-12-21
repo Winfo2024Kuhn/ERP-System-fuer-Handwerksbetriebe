@@ -37,17 +37,17 @@ describe('LeistungenReiter', () => {
         // Startwert: Kurzform der Ordner-Einheit.
         expect(within(formular()).getByRole('combobox', { name: /^Einheit/ })).toHaveValue('m');
 
-        await userEvent.click(within(formular()).getByRole('button', { name: 'Leistung anlegen' }));
-        expect(within(formular()).getByText(/Bitte geben Sie der Leistung einen Namen\./)).toBeInTheDocument();
+        await userEvent.click(within(formular()).getByRole('button', { name: 'Speichern' }));
+        expect(within(formular()).getByText(/Bitte gib der Leistung einen Namen\./)).toBeInTheDocument();
         expect(props.onSpeichern).not.toHaveBeenCalled();
 
         await userEvent.type(within(formular()).getByLabelText('Name *'), 'Handlauf Eiche');
         await userEvent.type(within(formular()).getByLabelText('Preis in € *'), '89,5');
-        await userEvent.click(within(formular()).getByRole('button', { name: 'Leistung anlegen' }));
+        await userEvent.click(within(formular()).getByRole('button', { name: 'Speichern' }));
         expect(props.onSpeichern).toHaveBeenCalledWith(expect.objectContaining({
             id: undefined, name: 'Handlauf Eiche', preis: 89.5, einheit: 'm', ordnerId: 2,
         }));
-        expect(await screen.findByText('Leistung „Handlauf Eiche“ angelegt.')).toBeInTheDocument();
+        expect(await screen.findByText('Leistung „Handlauf Eiche“ gespeichert.')).toBeInTheDocument();
     });
 
     it('nimmt eine eigene Einheit an, verlangt sie aber und speichert sie ohne Leerzeichen', async () => {
@@ -62,7 +62,7 @@ describe('LeistungenReiter', () => {
         await userEvent.click(within(formular()).getByRole('button', { name: 'Speichern' }));
         expect(props.onSpeichern).not.toHaveBeenCalled();
         expect(einheit).toHaveAttribute('aria-invalid', 'true');
-        expect(within(formular()).getAllByText(/Bitte geben Sie eine Einheit an, z\. B\. m, Std oder km\./).length).toBeGreaterThan(0);
+        expect(within(formular()).getAllByText(/Bitte gib eine Einheit an, z\. B\. m, Std oder km\./).length).toBeGreaterThan(0);
 
         await userEvent.type(einheit, ' Sack ');
         expect(einheit).not.toHaveAttribute('aria-invalid');
@@ -80,7 +80,7 @@ describe('LeistungenReiter', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Neue Leistung' }));
         await userEvent.type(within(formular()).getByLabelText('Name *'), 'Handlauf');
         await userEvent.type(within(formular()).getByLabelText('Preis in € *'), '12,');
-        await userEvent.click(within(formular()).getByRole('button', { name: 'Leistung anlegen' }));
+        await userEvent.click(within(formular()).getByRole('button', { name: 'Speichern' }));
         expect(props.onSpeichern).not.toHaveBeenCalled();
         expect(screen.getAllByText(/als vollständige Zahl mit Dezimalkomma/).length).toBeGreaterThan(0);
     });
@@ -142,6 +142,6 @@ describe('LeistungenReiter', () => {
     it('erklärt einen leeren Ordner', () => {
         zeige({ ordner: o(5, 'Tore', null), baum: baueBaum([...ORDNER, o(5, 'Tore', null)]) });
         expect(screen.getByText('In diesem Ordner gibt es noch keine Leistungen.')).toBeInTheDocument();
-        expect(screen.getByText('Wählen Sie links eine Leistung aus oder legen Sie eine neue an.')).toBeInTheDocument();
+        expect(screen.getByText('Wähle links eine Leistung aus oder leg eine neue an.')).toBeInTheDocument();
     });
 });

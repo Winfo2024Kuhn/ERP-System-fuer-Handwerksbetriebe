@@ -177,9 +177,9 @@ export function ArbeitsbeginnAbschnitt({ daten, ohneAngabeHinweis = false }: {
                         </InfoAbschnitt>
                         <InfoAbschnitt titel="Was bewirkt das?">
                             <p>
-                                Mit Zustimmung dürfen Sie sofort Material bestellen und beginnen. Ohne Zustimmung
-                                erst nach Ablauf der Frist: Fangen Sie früher an und der Kunde widerruft, bekommen
-                                Sie für die geleistete Arbeit kein Geld. Der Auftrag selbst ist in beiden Fällen
+                                Mit Zustimmung darfst du sofort Material bestellen und beginnen. Ohne Zustimmung
+                                erst nach Ablauf der Frist: Fängst du früher an und der Kunde widerruft, bekommst
+                                du für die geleistete Arbeit kein Geld. Der Auftrag selbst ist in beiden Fällen
                                 erteilt. Bei Firmenkunden gibt es kein Widerrufsrecht – dann spielt die Angabe keine
                                 Rolle.
                             </p>

@@ -45,7 +45,7 @@ export function wiederherstellenSperrgrund(
     stand: Pick<StandEintrag, 'aktuell'>,
 ): string | null {
     if (dokumentBearbeitbar === false) {
-        return 'Das Dokument lässt sich nicht mehr ändern (gebucht, angenommen oder storniert). Ältere Stände können Sie nur ansehen.';
+        return 'Das Dokument lässt sich nicht mehr ändern (gebucht, angenommen oder storniert). Ältere Stände kannst du nur ansehen.';
     }
     if (stand.aktuell) return 'Dieser Stand entspricht schon dem aktuellen Inhalt.';
     return null;
@@ -56,5 +56,5 @@ export function standAnsichtText(stand: Pick<StandEintrag, 'nummer' | 'festgehal
     const von = stand.festgehaltenVon
         ? `, ${stand.art === 'VOR_WIEDERHERSTELLEN' ? 'gesichert' : 'exportiert'} von ${stand.festgehaltenVon}`
         : '';
-    return `Sie sehen Stand ${stand.nummer} vom ${formatiereStandZeit(stand.festgehaltenAm)}${von}. Dieser Stand ist eingefroren.`;
+    return `Du siehst Stand ${stand.nummer} vom ${formatiereStandZeit(stand.festgehaltenAm)}${von}. Dieser Stand ist eingefroren.`;
 }

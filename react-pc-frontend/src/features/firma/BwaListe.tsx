@@ -58,7 +58,7 @@ function BwaKarte({ bwa, onOeffnen }: { bwa: Bwa; onOeffnen: () => void }) {
             <span className="flex w-full items-start justify-between gap-2">
                 <span className="min-w-0">
                     <span className="block font-semibold text-slate-900">{bwaTitel(bwa)}</span>
-                    <span className="block text-xs text-slate-500">{bwa.steuerberaterName || (bwa.herkunft === 'HAND' ? 'von Hand angelegt' : 'hochgeladen')}</span>
+                    <span className="block text-xs text-slate-500">{bwa.steuerberaterName || (bwa.herkunft === 'HAND' ? 'von Hand eingetragen' : 'hochgeladen')}</span>
                 </span>
                 <FileText aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" />
             </span>

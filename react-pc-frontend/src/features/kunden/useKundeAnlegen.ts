@@ -136,8 +136,8 @@ export function useKundeAnlegen(onSuccess: (kunde: Kunde) => void) {
             onSuccess(await res.json());
         } catch (err) {
             toast.error(err instanceof Error && err.message
-                ? `Kunde konnte nicht angelegt werden: ${err.message}`
-                : 'Kunde konnte nicht angelegt werden.');
+                ? `Kunde konnte nicht gespeichert werden: ${err.message}`
+                : 'Kunde konnte nicht gespeichert werden.');
         } finally {
             setSaving(false);
         }

@@ -50,8 +50,8 @@ describe('SchrittLeute', () => {
         render(<MemoryRouter><SchrittLeute ergebnis={testErgebnis({
             bgSatz: { prozent: 2.14, quelle: 'BESCHEID', bescheidJahr: 2025, gewerkName: null },
         })} /></MemoryRouter>);
-        expect(screen.getByText(/^BG-Satz 2,14\s%/)).toHaveTextContent('aus Ihrem Bescheid für 2025');
-        expect(screen.getByRole('link', { name: 'BG-Satz ändern' })).toHaveAttribute('href', '/firma?reiter=unfallversicherung');
+        expect(screen.getByText(/^BG-Satz 2,14\s%/)).toHaveTextContent('aus deinem Bescheid für 2025');
+        expect(screen.getByRole('link', { name: 'BG-Satz bearbeiten' })).toHaveAttribute('href', '/firma?reiter=unfallversicherung');
     });
 
     it('zeigt ohne BG-Satz-Angabe keine Zeile', () => {

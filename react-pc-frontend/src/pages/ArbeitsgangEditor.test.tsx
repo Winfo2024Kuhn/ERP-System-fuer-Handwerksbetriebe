@@ -45,7 +45,7 @@ describe('ArbeitsgangEditor – Abteilungen nur noch zur Auswahl', () => {
 
         const link = screen.getByRole('link', { name: 'Einstellungen → Abteilungen & Rechte' });
         expect(link).toHaveAttribute('href', '/einstellungen#berechtigungen');
-        expect(link.closest('p')).toHaveTextContent('Abteilungen legen Sie unter Einstellungen → Abteilungen & Rechte an, benennen sie dort um oder löschen sie.');
+        expect(link.closest('p')).toHaveTextContent('Abteilungen legst du unter Einstellungen → Abteilungen & Rechte an, benennst sie dort um oder löschst sie.');
 
         // Arbeitsgänge anlegen bleibt auf der Seite.
         expect(screen.getByRole('textbox', { name: 'Bezeichnung' })).toBeInTheDocument();

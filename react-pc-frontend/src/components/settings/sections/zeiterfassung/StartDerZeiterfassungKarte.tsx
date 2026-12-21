@@ -105,7 +105,7 @@ export function StartDerZeiterfassungKarte({ onSaved }: { onSaved?: () => void }
             info={<StartDerZeiterfassungInfo />}
             description={
                 <p>
-                    Ab welchem Tag erfasst Ihr Betrieb Arbeitszeiten mit diesem Programm? Monate davor
+                    Ab welchem Tag erfasst dein Betrieb Arbeitszeiten mit diesem Programm? Monate davor
                     müssen nicht abgeschlossen werden und tauchen unter „Zeiten prüfen“ nicht mehr auf.
                 </p>
             }

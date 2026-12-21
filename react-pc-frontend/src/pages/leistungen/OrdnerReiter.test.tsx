@@ -49,7 +49,7 @@ describe('OrdnerReiter', () => {
         const { onSpeichern } = zeige();
         await userEvent.clear(screen.getByLabelText('Name *'));
         await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
-        expect(screen.getByText('Bitte geben Sie dem Ordner einen Namen.', { selector: 'p[role="alert"]' })).toBeInTheDocument();
+        expect(screen.getByText('Bitte gib dem Ordner einen Namen.', { selector: 'p[role="alert"]' })).toBeInTheDocument();
         expect(onSpeichern).not.toHaveBeenCalled();
     });
 
@@ -62,7 +62,7 @@ describe('OrdnerReiter', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
         expect(await screen.findByText('Der Ordner konnte nicht gespeichert werden.', { selector: 'p[role="alert"]' })).toBeInTheDocument();
 
-        await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Verwerfen' }));
         expect(name).toHaveValue('Geländer');
         expect(document.querySelector('p[role="alert"]')).toBeNull();
     });

@@ -76,20 +76,20 @@ test.describe('Neues Projekt aus Anfrage', () => {
         await page.goto('/projekte');
 
         await page.getByRole('button', { name: 'Neues Projekt' }).click();
-        await expect(page.getByRole('heading', { name: 'Neues Projekt anlegen' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Neues Projekt' })).toBeVisible();
         await page.getByText(ANFRAGE.bauvorhaben, { exact: true }).click();
         await expect(page.getByText(`Basierend auf Anfrage: ${ANFRAGE.anfragesnummer}`)).toBeVisible();
 
-        await page.getByRole('button', { name: 'Projekt anlegen' }).click();
+        await page.getByRole('button', { name: 'Projekt speichern' }).click();
 
         await expect(page.getByText(UEBERNAHME_FEHLGESCHLAGEN)).toBeVisible();
-        await expect(page.getByRole('heading', { name: 'Neues Projekt anlegen' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Neues Projekt' })).toBeVisible();
         expect(anlegeVersuche).toHaveLength(1);
         expect(anlegeVersuche[0]).toMatchObject({ anfrageIds: [ANFRAGE.id] });
         await designPruefung(page, testInfo, 'projekt-aus-anfrage-uebernahme-fehlgeschlagen');
     });
 
-    test('„Ohne Anfrage anlegen“ nach gewählter Anfrage übernimmt die Anfrage nicht', async ({ page }, testInfo) => {
+    test('„Ohne Anfrage“ nach gewählter Anfrage übernimmt die Anfrage nicht', async ({ page }, testInfo) => {
         const anlegeVersuche: unknown[] = [];
         await stubProjektAusAnfrage(page, anlegeVersuche);
         await page.goto('/projekte');
@@ -100,14 +100,14 @@ test.describe('Neues Projekt aus Anfrage', () => {
         await expect(page.getByText(`(${KUNDE.kundennummer})`)).toBeVisible();
         await designPruefung(page, testInfo, 'projekt-aus-anfrage-hinweis');
 
-        await page.getByRole('button', { name: 'Ohne Anfrage anlegen' }).click();
+        await page.getByRole('button', { name: 'Ohne Anfrage' }).click();
         await expect(page.getByText('Basierend auf Anfrage')).toHaveCount(0);
         await expect(page.getByText('Kein Kunde ausgewählt')).toBeVisible();
 
         await page.getByPlaceholder('z.B. Neubau Einfamilienhaus').fill('Carport Musterweg');
         await page.getByRole('button', { name: 'Kunde auswählen' }).click();
         await page.getByText(KUNDE.name, { exact: true }).click();
-        await page.getByRole('button', { name: 'Projekt anlegen' }).click();
+        await page.getByRole('button', { name: 'Projekt speichern' }).click();
 
         await expect.poll(() => anlegeVersuche.length).toBe(1);
         expect(anlegeVersuche[0]).not.toHaveProperty('anfrageIds');

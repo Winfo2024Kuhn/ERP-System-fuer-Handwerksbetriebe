@@ -41,7 +41,7 @@ export function GesperrtHinweis({ halterName, seit, className }: GesperrtHinweis
             <Lock className="w-4 h-4 text-rose-600 shrink-0" aria-hidden="true" />
             <span>
                 <span className="font-semibold text-slate-900">{wer}</span>
-                {` bearbeitet das gerade — Sie sehen den aktuellen Stand.${zusatz}`}
+                {` bearbeitet das gerade — du siehst den aktuellen Stand.${zusatz}`}
             </span>
         </div>
     );

@@ -104,8 +104,8 @@ export function MailLinkLeiste({ id, link, onAendern, onEntfernen, onZurueck, on
             <Link2 aria-hidden className="h-4 w-4 shrink-0 text-slate-400" />
             <span className="mr-1 whitespace-nowrap text-slate-700" title={href}>{kurzeAdresse(href)}</span>
             <Button type="button" variant="ghost" size="sm" onMouseDown={auswahlBehalten} onClick={onAendern}
-                aria-label="Link ändern" title="Text oder Adresse ändern" className="h-8 min-h-8 gap-1 px-2 focus-visible:ring-inset focus-visible:ring-offset-0">
-                <Pencil aria-hidden className="h-4 w-4" />Ändern
+                aria-label="Link bearbeiten" title="Text oder Adresse bearbeiten" className="h-8 min-h-8 gap-1 px-2 focus-visible:ring-inset focus-visible:ring-offset-0">
+                <Pencil aria-hidden className="h-4 w-4" />Bearbeiten
             </Button>
             <Button type="button" variant="ghost" size="sm" onMouseDown={auswahlBehalten} onClick={oeffnen}
                 aria-label="Link öffnen" title="In neuem Tab öffnen" className="h-8 min-h-8 w-8 px-0 text-slate-600 focus-visible:ring-inset focus-visible:ring-offset-0">

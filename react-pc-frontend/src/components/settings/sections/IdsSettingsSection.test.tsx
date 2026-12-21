@@ -81,7 +81,7 @@ describe('IdsSettingsSection', () => {
     it('ändert einen Zugang – leeres Passwortfeld wird nicht gesendet', async () => {
         const fetchMock = stubFetch();
         zeige();
-        fireEvent.click(await screen.findByRole('button', { name: 'Zugang für Muster Großhandel ändern' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Zugang für Muster Großhandel bearbeiten' }));
         expect(screen.getByLabelText('Shop-Adresse (URL)')).toHaveValue('https://ids.muster.example/einstieg');
         expect(screen.getByLabelText(/^Passwort/, { selector: 'input' })).toHaveValue('');
         fireEvent.change(screen.getByLabelText('Kundennummer (kndnr)'), { target: { value: '54321' } });
@@ -121,7 +121,7 @@ describe('IdsSettingsSection', () => {
     it('schickt das Passwort unverändert (Punkt und Leerzeichen am Ende bleiben) und das gewählte Verfahren', async () => {
         const fetchMock = stubFetch();
         zeige();
-        fireEvent.click(await screen.findByRole('button', { name: 'Zugang für Muster Großhandel ändern' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Zugang für Muster Großhandel bearbeiten' }));
         expect(screen.getByRole('radio', { name: 'IDS-Connect 2.5 (Standard)' })).toHaveAttribute('aria-checked', 'true');
         fireEvent.click(screen.getByRole('radio', { name: 'Nur Zugangsfelder (wie Würth-Zugangsblatt)' }));
         expect(screen.getByLabelText('Benutzername (name_kunde)')).toBeInTheDocument();
@@ -141,7 +141,7 @@ describe('IdsSettingsSection', () => {
     it('erlaubt http:// für den Übungs-Shop auf diesem Rechner', async () => {
         const fetchMock = stubFetch();
         zeige();
-        fireEvent.click(await screen.findByRole('button', { name: 'Zugang für Muster Großhandel ändern' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Zugang für Muster Großhandel bearbeiten' }));
         fireEvent.change(screen.getByLabelText('Shop-Adresse (URL)'), { target: { value: 'http://localhost:9000/ids' } });
         fireEvent.click(screen.getByRole('button', { name: /Zugang speichern/ }));
         await waitFor(() => expect(aufrufe(fetchMock, 'PUT')).toHaveLength(1));
@@ -152,16 +152,16 @@ describe('IdsSettingsSection', () => {
         stubFetch({ verschluesselung: false });
         zeige();
         expect(await screen.findByText('Passwörter können noch nicht gespeichert werden.')).toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Zugang für Muster Großhandel ändern' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Zugang für Muster Großhandel bearbeiten' }));
         expect(screen.getByLabelText(/^Passwort/, { selector: 'input' })).toBeDisabled();
         expect(screen.getByText(/Passwort gesperrt, bis der Verschlüsselungsschlüssel eingerichtet ist/)).toBeInTheDocument();
     });
 
-    it('entfernt einen Zugang erst nach Rückfrage', async () => {
+    it('löscht einen Zugang erst nach Rückfrage', async () => {
         const fetchMock = stubFetch();
         zeige();
-        fireEvent.click(await screen.findByRole('button', { name: 'Zugang für Muster Großhandel entfernen' }));
-        fireEvent.click(await screen.findByRole('button', { name: 'Entfernen' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Zugang für Muster Großhandel löschen' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Löschen' }));
         await waitFor(() => expect(aufrufe(fetchMock, 'DELETE')).toHaveLength(1));
         expect(aufrufe(fetchMock, 'DELETE')[0][0]).toBe('/api/ids/einstellungen/zugaenge/7');
     });

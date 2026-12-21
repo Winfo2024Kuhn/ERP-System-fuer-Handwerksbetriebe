@@ -66,7 +66,7 @@ export default function FirstLoginSetupPage() {
                             <p className="text-sm font-semibold text-rose-600 uppercase tracking-wide">Erstanmeldung</p>
                             <h1 className="text-2xl md:text-3xl font-bold text-slate-900">SYSTEM EINRICHTEN</h1>
                             <p className="text-slate-500 mt-1">
-                                Hallo {user?.displayName || 'Administrator'}, bitte richten Sie jetzt den E-Mail-Server ein.
+                                Hallo {user?.displayName || 'Administrator'}, bitte richte jetzt den E-Mail-Server ein.
                                 KI-Funktionen sind freiwillig – ohne Schlüssel bleiben sie aus, alles andere funktioniert.
                                 Alles lässt sich später unter Einstellungen ändern.
                             </p>

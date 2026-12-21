@@ -11,7 +11,7 @@ interface Optionen {
     modelle: Zeitkontenmodell[];
     bearbeitenOffen: boolean;
     arbeitszeitOffen: boolean;
-    /** Übernommener Stand des Zeitkontos (nach „Jetzt übernehmen“). */
+    /** Übernommener Stand des Zeitkontos (nach „Speichern“). */
     onStatus: (status: ZeitkontoStatus) => void;
 }
 
@@ -111,9 +111,9 @@ export function useArbeitszeitWechsel({ status, modelle, bearbeitenOffen, arbeit
             const ergebnis = await wechselUebernehmen(status.mitarbeiterId, wechsel);
             onStatus(ergebnis.zeitkonto);
             setVorschau(ergebnis);
-            toast.success('Arbeitszeit wurde übernommen.');
+            toast.success('Arbeitszeit gespeichert.');
         } catch (error) {
-            const message = error instanceof Error ? error.message : 'Die Arbeitszeit konnte nicht übernommen werden.';
+            const message = error instanceof Error ? error.message : 'Die Arbeitszeit konnte nicht gespeichert werden.';
             setFehler(message);
             toast.error(message);
         } finally {

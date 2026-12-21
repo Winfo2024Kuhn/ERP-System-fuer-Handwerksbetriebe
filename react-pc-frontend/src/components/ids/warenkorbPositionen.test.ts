@@ -149,7 +149,7 @@ describe('pruefeZeilen', () => {
 
     it('verlangt mindestens eine Zeile in der Liste', () => {
         expect(pruefeZeilen([])).toEqual({
-            gueltig: false, meldung: 'Keine Artikel in der Liste – bitte erst Artikel aus dem Shop holen.',
+            gueltig: false, meldung: 'Keine Artikel in der Liste – bitte erst Artikel aus dem Shop abrufen.',
         });
     });
 
@@ -245,9 +245,9 @@ describe('baueSammelBlock', () => {
 
 describe('artikelstammErgebnisText / stammAktionFuer', () => {
     it('fasst das Ergebnis in einem Satz zusammen', () => {
-        expect(artikelstammErgebnisText({ aktualisiert: 2, angelegt: 1 })).toBe('2 Preise aktualisiert, 1 Artikel angelegt.');
-        expect(artikelstammErgebnisText({ aktualisiert: 1, angelegt: 0 })).toBe('1 Preis aktualisiert.');
-        expect(artikelstammErgebnisText({ aktualisiert: 0, angelegt: 3 })).toBe('3 Artikel angelegt.');
+        expect(artikelstammErgebnisText({ aktualisiert: 2, angelegt: 1 })).toBe('2 neue Preise gespeichert, 1 neuer Artikel gespeichert.');
+        expect(artikelstammErgebnisText({ aktualisiert: 1, angelegt: 0 })).toBe('1 neuer Preis gespeichert.');
+        expect(artikelstammErgebnisText({ aktualisiert: 0, angelegt: 3 })).toBe('3 neue Artikel gespeichert.');
         expect(artikelstammErgebnisText({ aktualisiert: 0, angelegt: 0 })).toBe('Im Artikelstamm hat sich nichts geändert.');
     });
 

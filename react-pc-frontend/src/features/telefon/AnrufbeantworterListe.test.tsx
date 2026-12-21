@@ -50,7 +50,7 @@ describe('AnrufbeantworterListe', () => {
         expect(screen.queryByRole('button', { name: 'Mehr laden' })).toBeNull();
     });
 
-    it('lädt nach „Jetzt abholen“ die erste Seite neu', async () => {
+    it('lädt nach „Anrufe abrufen“ die erste Seite neu', async () => {
         const fetchMock = stubbeFetch((url) => (url.pathname === '/api/telefon/sprachnachrichten' ? seitenAntwort([nachricht({ id: 11 })], 1) : undefined));
         const { rerender } = zeigeTelefonListe(<AnrufbeantworterListe anrufbeantworter={[]} aktualisierung={0} />);
         await screen.findByRole('list', { name: 'Nachrichten auf dem Anrufbeantworter' });

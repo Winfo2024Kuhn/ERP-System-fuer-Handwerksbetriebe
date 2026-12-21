@@ -44,11 +44,11 @@ export function KundeDuplikatBestaetigungModal({
                             <h2 className="text-lg font-bold text-amber-900">Möglicher Doppel-Eintrag</h2>
                             <p className="text-sm text-amber-800 mt-0.5">
                                 Es gibt bereits {duplikate.length === 1 ? 'einen Kunden' : `${duplikate.length} Kunden`} mit
-                                ähnlichen Daten. Möchten Sie den bestehenden Kunden nutzen?
+                                ähnlichen Daten. Möchtest du den bestehenden Kunden nutzen?
                             </p>
                         </div>
                     </div>
-                    <button onClick={onAbbrechen} className="p-1 hover:bg-amber-100 rounded-full">
+                    <button onClick={onAbbrechen} aria-label="Abbrechen" title="Abbrechen" className="p-1 hover:bg-amber-100 rounded-full">
                         <X className="w-5 h-5 text-amber-700" />
                     </button>
                 </div>
@@ -141,7 +141,7 @@ export function KundeDuplikatBestaetigungModal({
                         onClick={onTrotzdemAnlegen}
                         className="border-amber-300 text-amber-800 hover:bg-amber-50"
                     >
-                        Trotzdem neu anlegen
+                        Trotzdem speichern
                     </Button>
                 </div>
             </div>

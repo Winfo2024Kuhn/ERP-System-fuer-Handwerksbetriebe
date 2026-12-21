@@ -12,7 +12,7 @@ interface Props {
 }
 
 /**
- * „Vorschläge von Ihrem Steuerberater“: Konten aus seiner neuesten Auswertung, die noch
+ * „Vorschläge von deinem Steuerberater“: Konten aus seiner neuesten Auswertung, die noch
  * nicht als feste Kosten eingetragen sind. Ohne Vorschläge bleibt der Bereich weg.
  */
 export function SteuerberaterVorschlaege({ antwort, onUebernehmen, uebernimmtGerade }: Props) {
@@ -24,7 +24,7 @@ export function SteuerberaterVorschlaege({ antwort, onUebernehmen, uebernimmtGer
     return (
         <section aria-labelledby={titelId} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
             <h4 id={titelId} className="text-sm font-semibold text-slate-900">
-                Vorschläge von Ihrem Steuerberater
+                Vorschläge von deinem Steuerberater
                 <span className="font-normal text-slate-600"> (Auswertung bis {bisMonat} {quelle.jahr})</span>
             </h4>
             <ul className="mt-2 divide-y divide-slate-200">
@@ -40,13 +40,13 @@ export function SteuerberaterVorschlaege({ antwort, onUebernehmen, uebernimmtGer
                                 {v.meistMitRechnung && (
                                     <p className="mt-1 flex items-center gap-1.5 text-xs text-amber-800">
                                         <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden />
-                                        Kommt meist als Rechnung. Nur übernehmen, wenn keine Rechnung im Programm ist.
+                                        Kommt meist als Rechnung. Nur speichern, wenn keine Rechnung im Programm ist.
                                     </p>
                                 )}
                             </div>
                             <Button type="button" variant="outline" size="sm" disabled={laeuft} aria-busy={laeuft || undefined} onClick={() => onUebernehmen(v, quelle.jahr)}>
                                 {laeuft && <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden />}
-                                Übernehmen
+                                Speichern
                             </Button>
                         </li>
                     );

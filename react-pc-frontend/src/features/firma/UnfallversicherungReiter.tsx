@@ -40,7 +40,7 @@ export function UnfallversicherungReiter({ firma, gewerke, aendern, speichert, o
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <h3 className="text-lg font-semibold text-slate-900">Gewerk &amp; Unfallversicherung</h3>
-                        <p className="mt-1 text-sm text-slate-600">Ihr Gewerk bestimmt die Berufsgenossenschaft (BG) und einen Standard-Satz, bis Sie einen Bescheid eintragen.</p>
+                        <p className="mt-1 text-sm text-slate-600">Dein Gewerk bestimmt die Berufsgenossenschaft (BG) und einen Standard-Satz, bis du einen Bescheid einträgst.</p>
                     </div>
                     <FirmaSpeichernKnopf speichert={speichert} onSpeichern={speichern} ladeAnzeige="text" variante="outline" />
                 </div>

@@ -57,7 +57,7 @@ test('Mistral wählen, Schlüssel eintragen, Modell je Funktion festlegen – di
     await expect(page.getByRole('region', { name: 'KI-Funktionen sind an' })).toContainText('Alle KI-Funktionen laufen – 1 über Mistral, 2 über einen Ersatz-Anbieter.');
 
     // 3. Für Rechnungen ein eigenes, gründlicheres Modell festlegen: Ändern → Mistral → Modell suchen.
-    await dokumente.getByRole('button', { name: 'Ändern: Rechnungen, Lieferscheine und Belege auslesen' }).click();
+    await dokumente.getByRole('button', { name: 'Bearbeiten: Rechnungen, Lieferscheine und Belege auslesen' }).click();
     const segmente = dokumente.getByRole('radiogroup', { name: /Anbieter für/ });
     await expect(segmente.getByRole('radio', { name: /Standard \(Mistral\)/ })).toHaveAttribute('aria-checked', 'true');
     await segmente.getByRole('radio', { name: /^Mistral/ }).click();
@@ -70,7 +70,7 @@ test('Mistral wählen, Schlüssel eintragen, Modell je Funktion festlegen – di
     await designPruefung(page, info, 'ki-anbieter-funktion-modellsuche');
     await dokumente.getByRole('option', { name: /Mistral Large/ }).click();
     await expect(modellWahl).toContainText('Mistral Large (mistral-large-latest)');
-    await dokumente.getByRole('button', { name: 'Übernehmen' }).click();
+    await dokumente.getByRole('button', { name: 'Speichern' }).click();
     await expect(dokumente).toContainText('Eigene Wahl: Mistral · mistral-large-latest');
     await expect(dokumente).toContainText('Läuft');
     expect(ki.aenderungen.at(-1)).toEqual({

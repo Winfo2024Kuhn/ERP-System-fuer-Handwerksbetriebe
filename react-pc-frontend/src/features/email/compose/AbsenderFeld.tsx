@@ -23,8 +23,8 @@ export function AbsenderFeld({ inline, absender, absenderFest, weiterleitung, fe
                 inline={inline}
                 postfach={festesPostfach}
                 hinweis={weiterleitung
-                    ? 'Weiterleitungen gehen über das Postfach raus, in dem die Mail ankam – sonst über Ihr eigenes Postfach oder das Hauptpostfach.'
-                    : 'Antworten gehen über das Postfach raus, in dem die Mail ankam – sonst über Ihr eigenes Postfach oder das Hauptpostfach.'}
+                    ? 'Weiterleitungen gehen über das Postfach raus, in dem die Mail ankam – sonst über dein eigenes Postfach oder das Hauptpostfach.'
+                    : 'Antworten gehen über das Postfach raus, in dem die Mail ankam – sonst über dein eigenes Postfach oder das Hauptpostfach.'}
             />
         );
     }

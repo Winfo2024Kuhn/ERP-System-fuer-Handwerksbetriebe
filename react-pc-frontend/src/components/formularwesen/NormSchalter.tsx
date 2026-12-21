@@ -39,7 +39,7 @@ export function NormInfo() {
             <InfoAbschnitt titel="Was bewirkt das?">
                 <p>
                     Form B ist der übliche Geschäftsbrief (Anschrift weiter unten, mehr Platz für den Briefkopf),
-                    Form A setzt die Anschrift höher. Nehmen Sie die Form, für die Ihr Briefpapier gedruckt ist.
+                    Form A setzt die Anschrift höher. Nimm die Form, für die dein Briefpapier gedruckt ist.
                     Die Umstellung verschiebt keine Bausteine.
                 </p>
             </InfoAbschnitt>

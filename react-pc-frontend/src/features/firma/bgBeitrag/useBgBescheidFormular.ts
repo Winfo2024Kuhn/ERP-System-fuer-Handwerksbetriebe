@@ -69,7 +69,7 @@ export function useBgBescheidFormular({ modus, heute, onGespeichert, onSchliesse
                 const r = vorschlagAnwenden(werteRef.current, beruehrt.current, v);
                 const ersetzen = r.konflikte.length > 0 && await confirm({
                     title: 'Werte der KI übernehmen?',
-                    message: `Die KI hat bei ${r.konflikte.map(f => FELD_NAMEN[f]).join(' und ')} andere Werte gelesen als Sie eingetragen haben. Sollen die Werte der KI Ihre Eingaben ersetzen?`,
+                    message: `Die KI hat bei ${r.konflikte.map(f => FELD_NAMEN[f]).join(' und ')} andere Werte gelesen, als du eingetragen hast. Sollen die Werte der KI deine Eingaben ersetzen?`,
                     confirmLabel: 'Werte der KI übernehmen', cancelLabel: 'Eigene Werte behalten', variant: 'info', standardFokus: 'abbrechen',
                 });
                 const endgueltig = ersetzen ? vorschlagAnwenden(werteRef.current, [], v) : r;
@@ -115,7 +115,7 @@ export function useBgBescheidFormular({ modus, heute, onGespeichert, onSchliesse
         const anfrage = bescheid ? korrigiereBescheid(bescheid.id, pruefung.werte, datei) : trageBescheidEin(pruefung.werte, datei as File);
         anfrage
             .then(gespeichert => {
-                toast.success(`BG-Bescheid für ${pruefung.werte.jahr} ${bescheid ? 'korrigiert' : 'gespeichert'}.`);
+                toast.success(`BG-Bescheid für ${pruefung.werte.jahr} gespeichert.`);
                 setSendet(false);
                 onGespeichert(gespeichert);
                 onSchliessen();

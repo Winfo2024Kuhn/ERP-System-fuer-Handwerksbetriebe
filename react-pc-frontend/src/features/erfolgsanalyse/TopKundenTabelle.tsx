@@ -26,7 +26,7 @@ const SPALTEN: Spalte[] = [
             <HintergrundInfo
                 titel="Ergebnis laut Nachkalkulation"
                 hintergrund="Vom Umsatz des Kunden werden die gebuchten Stunden mal Stundensatz und das Material der Projekte abgezogen, wie in der Nachkalkulation."
-                wirkung="Die Zahl zeigt, ob sich die Aufträge mit Ihrem Stundensatz gerechnet haben. Sie ist ein kalkulierter Wert und lässt sich nicht zum Gewinn oben aufaddieren."
+                wirkung="Die Zahl zeigt, ob sich die Aufträge mit deinem Stundensatz gerechnet haben. Sie ist ein kalkulierter Wert und lässt sich nicht zum Gewinn oben aufaddieren."
             />
         ),
     },

@@ -129,7 +129,7 @@ function AktuellesDokumentSeite() {
 
     const gesperrtDurchAnderen = hatId && lock.status === 'locked-by-other';
     const zeigeFehler = hatId && lock.status === 'error';
-    // "Sie lesen nur mit.": eigenes "Fertig" (idle nach Freigabe), NICHT der
+    // "Du liest nur mit.": eigenes "Fertig" (idle nach Freigabe), NICHT der
     // kurze idle-artige Zwischenzustand direkt nach dem Anlegen (siehe oben)
     // und NICHT die Fremdsperre (die hat ihren eigenen Hinweis).
     const zeigeNurLesenHinweis = hatId && !optimistischEditierbarNachAnlage && lock.status === 'idle';

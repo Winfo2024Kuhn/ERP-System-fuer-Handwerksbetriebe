@@ -49,7 +49,7 @@ describe('wiederherstellenSperrgrund', () => {
 
     it('stützt sich allein auf „bearbeitbar“ vom Server', () => {
         expect(wiederherstellenSperrgrund(false, { aktuell: false }))
-            .toBe('Das Dokument lässt sich nicht mehr ändern (gebucht, angenommen oder storniert). Ältere Stände können Sie nur ansehen.');
+            .toBe('Das Dokument lässt sich nicht mehr ändern (gebucht, angenommen oder storniert). Ältere Stände kannst du nur ansehen.');
     });
 
     it('sperrt den Stand, der schon dem aktuellen Inhalt entspricht', () => {
@@ -65,7 +65,7 @@ describe('standAnsichtText', () => {
     const basis = { nummer: 3, festgehaltenAm: '2026-11-12T14:32:00', festgehaltenVon: 'Max Mustermann', art: 'EXPORT' as const };
 
     it('nennt Stand, Zeit und wer exportiert hat', () => {
-        expect(standAnsichtText(basis)).toBe('Sie sehen Stand 3 vom 12.11.2026, 14:32 Uhr, exportiert von Max Mustermann. Dieser Stand ist eingefroren.');
+        expect(standAnsichtText(basis)).toBe('Du siehst Stand 3 vom 12.11.2026, 14:32 Uhr, exportiert von Max Mustermann. Dieser Stand ist eingefroren.');
     });
 
     it('sagt bei einer Sicherung vor dem Wiederherstellen „gesichert von“', () => {
@@ -73,6 +73,6 @@ describe('standAnsichtText', () => {
     });
 
     it('lässt den Namen weg, wenn keiner bekannt ist', () => {
-        expect(standAnsichtText({ ...basis, festgehaltenVon: null })).toBe('Sie sehen Stand 3 vom 12.11.2026, 14:32 Uhr. Dieser Stand ist eingefroren.');
+        expect(standAnsichtText({ ...basis, festgehaltenVon: null })).toBe('Du siehst Stand 3 vom 12.11.2026, 14:32 Uhr. Dieser Stand ist eingefroren.');
     });
 });

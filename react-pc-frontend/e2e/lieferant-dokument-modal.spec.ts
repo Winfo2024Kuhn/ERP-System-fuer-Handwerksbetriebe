@@ -185,7 +185,7 @@ test.describe('LieferantDokumentModal - Sperr-Fundament', () => {
         // Haelfte der Leiste leer (Design-Review-Befund zu Abschnitt 6). Kein
         // title/aria-describedby auf "Bearbeiten", weil der Knopf hier normal
         // anklickbar ist (kein Grund zu erklaeren).
-        await expect(dialog(page).getByText('Sie lesen nur mit.')).toBeVisible();
+        await expect(dialog(page).getByText('Du liest nur mit.')).toBeVisible();
         await expect(bearbeiten).not.toHaveAttribute('title');
 
         await designPruefung(page, testInfo, 'lieferant-modal-lesen-hinweis', { primaerAktion: bearbeiten });

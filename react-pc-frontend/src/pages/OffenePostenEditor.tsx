@@ -64,10 +64,10 @@ const beschreibeFaelligkeit = (isoText: string | undefined | null): {
 function BezahltInfo() {
     return <InfoButton titel="Haken „Bezahlt“">
         <InfoAbschnitt titel="Was passiert im Hintergrund?">
-            <p>Die Rechnung wird als bezahlt gespeichert und verschwindet aus den offenen Posten (über „Bezahlte anzeigen“ sehen Sie sie weiter). Danach prüft das Programm das ganze Projekt: Sind alle Rechnungen geschrieben und gebucht, ist keine mehr offen und deckt das bezahlte Geld den Auftragspreis, gilt das Projekt als bezahlt und wird automatisch beendet.</p>
+            <p>Die Rechnung wird als bezahlt gespeichert und verschwindet aus den offenen Posten (über „Bezahlte anzeigen“ siehst du sie weiter). Danach prüft das Programm das ganze Projekt: Sind alle Rechnungen geschrieben und gebucht, ist keine mehr offen und deckt das bezahlte Geld den Auftragspreis, gilt das Projekt als bezahlt und wird automatisch beendet.</p>
         </InfoAbschnitt>
         <InfoAbschnitt titel="Was bewirkt das?">
-            <p>Die Rechnung selbst (Betrag, PDF) ändert sich nicht, und der Kunde bekommt nichts geschickt. Haben Sie das Projekt von Hand beendet oder wieder geöffnet, bleibt es dabei.</p>
+            <p>Die Rechnung selbst (Betrag, PDF) ändert sich nicht, und der Kunde bekommt nichts geschickt. Hast du das Projekt von Hand beendet oder wieder geöffnet, bleibt es dabei.</p>
         </InfoAbschnitt>
     </InfoButton>;
 }
@@ -79,7 +79,7 @@ function BezahlteAnzeigenInfo() {
             <p>Zeigt zusätzlich die Kundenrechnungen der letzten 12 Monate, die schon als bezahlt markiert sind. Stornierte Rechnungen erscheinen hier nicht.</p>
         </InfoAbschnitt>
         <InfoAbschnitt titel="Was bewirkt das?">
-            <p>Nehmen Sie den Haken „Bezahlt“ heraus, ist die Rechnung wieder offen: Sie steht wieder in den offenen Posten, kann wieder gemahnt werden, und ein Projekt, das dadurch nicht mehr voll bezahlt ist, gilt wieder als offen. Die Rechnung selbst und ihre Nummer bleiben unverändert.</p>
+            <p>Nimmst du den Haken „Bezahlt“ heraus, ist die Rechnung wieder offen: Sie steht wieder in den offenen Posten, kann wieder gemahnt werden, und ein Projekt, das dadurch nicht mehr voll bezahlt ist, gilt wieder als offen. Die Rechnung selbst und ihre Nummer bleiben unverändert.</p>
         </InfoAbschnitt>
     </InfoButton>;
 }
@@ -302,7 +302,7 @@ export default function OffenePostenEditor() {
         if (!gespeichert) return;
         // Der Toast kann keine Knöpfe – deshalb der Hinweis, wo man den Haken zurücknimmt.
         if (currentValue) toast.success('Die Rechnung ist wieder offen.');
-        else toast.success('Als bezahlt markiert. Über „Bezahlte anzeigen“ können Sie den Haken wieder herausnehmen.', 6000);
+        else toast.success('Als bezahlt markiert. Über „Bezahlte anzeigen“ kannst du den Haken wieder herausnehmen.', 6000);
     };
 
     const navigate = useNavigate();
@@ -486,7 +486,7 @@ export default function OffenePostenEditor() {
                 activeTab === 'ausgang' ? (
                     <Button variant="outline" size="sm" onClick={aktualisieren} disabled={loading}>
                         <RefreshCw className={`w-4 h-4 mr-1 ${loading ? 'animate-spin' : ''}`} />
-                        Aktualisieren
+                        Neu laden
                     </Button>
                 ) : null
             }

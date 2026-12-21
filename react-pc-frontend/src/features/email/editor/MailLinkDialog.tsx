@@ -14,7 +14,7 @@ interface MailLinkDialogProps {
 }
 
 /**
- * Dialog „Link einfügen“ bzw. „Link ändern“: angezeigter Text frei wählbar,
+ * Dialog „Link einfügen“ bzw. „Link bearbeiten“: angezeigter Text frei wählbar,
  * die Adresse liegt dahinter. Nur Web- und E-Mail-Adressen; ohne Schema wird
  * `https://` ergänzt. Wird nur gerendert, solange er offen ist.
  */
@@ -24,7 +24,7 @@ export function MailLinkDialog({ stand, onUebernehmen, onSchliessen }: MailLinkD
     const [adresse, setAdresse] = useState(stand.href);
     const [fehler, setFehler] = useState<string | null>(null);
     const neu = stand.modus === 'neu';
-    const titel = neu ? 'Link einfügen' : 'Link ändern';
+    const titel = neu ? 'Link einfügen' : 'Link bearbeiten';
     const adresseFehlt = !adresse.trim();
 
     const absenden = (event: FormEvent) => {
@@ -68,7 +68,7 @@ export function MailLinkDialog({ stand, onUebernehmen, onSchliessen }: MailLinkD
                                 <InfoAbschnitt titel="Was bewirkt das?">
                                     <p>
                                         Jeder, der die E-Mail hat, kann den Link öffnen. Wer eine OneDrive-Datei sehen oder
-                                        bearbeiten darf, legen Sie in OneDrive bei der Freigabe fest, nicht hier.
+                                        bearbeiten darf, legst du in OneDrive bei der Freigabe fest, nicht hier.
                                     </p>
                                 </InfoAbschnitt>
                             </InfoButton>

@@ -115,7 +115,7 @@ describe('LeistungStammdatenDialog – gespeicherte Leistung ändern', () => {
         stubFetch(() => antwort({}));
         zeige();
         expect(screen.getByRole('dialog', { name: 'In Stammdaten speichern' })).toBeInTheDocument();
-        expect(screen.getByRole('radio', { name: 'Gespeicherte Leistung ändern' })).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByRole('radio', { name: 'Gespeicherte Leistung überschreiben' })).toHaveAttribute('aria-checked', 'true');
         expect(screen.getByText(/Bleibt im Ordner/)).toHaveTextContent('Geländer > Edelstahl');
         expect(screen.queryByRole('group', { name: 'Ordner wählen' })).not.toBeInTheDocument();
     });
@@ -206,7 +206,7 @@ describe('LeistungStammdatenDialog – als neue Leistung speichern', () => {
         zeige({ block: { ...block, unit: 'Quadratmeter  Wandfläche\u200B' } });
         await warteAufVorauswahl();
 
-        const hinweis = 'Die Einheit „Quadratmeter Wandfläche“ ist länger als 20 Zeichen. Bitte kürzen Sie sie in der Position.';
+        const hinweis = 'Die Einheit „Quadratmeter Wandfläche“ ist länger als 20 Zeichen. Bitte kürze sie in der Position.';
         expect(screen.getByText(hinweis)).toBeInTheDocument();
         expect(speichernKnopf()).toBeDisabled();
         expect(speichernKnopf().closest('[title]')).toHaveAttribute('title', hinweis);
@@ -245,7 +245,7 @@ describe('LeistungStammdatenDialog – als neue Leistung speichern', () => {
         fireEvent.change(screen.getByRole('textbox', { name: /Name der Leistung/ }), { target: { value: '   ' } });
 
         expect(speichernKnopf()).toBeDisabled();
-        expect(screen.getByText('Bitte geben Sie der Leistung einen Namen.')).toBeInTheDocument();
+        expect(screen.getByText('Bitte gib der Leistung einen Namen.')).toBeInTheDocument();
         fireEvent.click(speichernKnopf());
         expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
     });
@@ -271,7 +271,7 @@ describe('LeistungStammdatenDialog – als neue Leistung speichern', () => {
         fireEvent.click(screen.getByRole('radio', { name: 'Als neue Leistung speichern' }));
 
         expect(await screen.findByText('Edelstahl')).toBeInTheDocument();
-        expect(screen.getByTestId('speicherziel')).toHaveTextContent('Bitte wählen Sie einen Ordner der untersten Ebene.');
+        expect(screen.getByTestId('speicherziel')).toHaveTextContent('Bitte wähle einen Ordner der untersten Ebene.');
         expect(speichernKnopf()).toBeDisabled();
 
         // Ein Ordner mit Unterordnern klappt per Klick nur zu, wird aber nicht Ziel.

@@ -6,9 +6,9 @@ Dieses Dokument beschreibt die Zahlungsverfolgung im Kalkulationsprogramm – vo
 
 **Kurz für die Praxis:**
 - Menü: Finanzen & Controlling → Buchhaltung → **„Offene Posten“** (Seite „Offene Posten – Übersicht aller unbezahlten Rechnungen“).
-- Reiter **„Ausgangsrechnungen“**: Ihre Rechnungen an Kunden. Ist das Geld da, setzen Sie das Häkchen **„Bezahlt“**.
-- Reiter **„Eingangsrechnungen“**: Rechnungen Ihrer Lieferanten – genehmigen und als bezahlt markieren.
-- Automatische Zahlungserinnerungen und Mahnungen schalten Sie unter Administration → **Firma** → „Automatisches Mahnverfahren“ ein.
+- Reiter **„Ausgangsrechnungen“**: deine Rechnungen an Kunden. Ist das Geld da, setzt du das Häkchen **„Bezahlt“**.
+- Reiter **„Eingangsrechnungen“**: Rechnungen deiner Lieferanten – genehmigen und als bezahlt markieren.
+- Automatische Zahlungserinnerungen und Mahnungen schaltest du unter Administration → **Firma** → „Automatisches Mahnverfahren“ ein.
 
 ---
 
@@ -69,7 +69,7 @@ Wird eine Rechnung **storniert**, wird ihr Offener Posten automatisch als bezahl
 - Kacheln: **Offene Summe**, **Rechnungen**, **Überfällig**, **Mit Mahnung**
 - Spalten: Projekt, Kunde, Rechnungsnr., Datum, Versandt, Fällig, Tage („noch X Tage“, „Heute fällig“, „Überfällig seit X Tagen“), Betrag, Dokument, Status („Bezahlt“)
 - Mahnungen stehen eingerückt unter der jeweiligen Rechnung
-- Knopf **„Aktualisieren“**
+- Knopf **„Neu laden“**
 
 ### 3.2 Rechnungen nacherfassen (derzeit ohne Oberfläche)
 

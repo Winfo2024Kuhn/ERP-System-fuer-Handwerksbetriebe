@@ -197,12 +197,12 @@ export default function Langzeitkrankmeldungen() {
                 body: JSON.stringify({ typ: 'KRANKENGELD', vonDatum, bisDatum: null, stundenProTag: null }),
             });
             if (await pruefeAntwort(res)) return;
-            if (!res.ok) throw new Error(await fehlertextAus(res, 'Die Phase konnte nicht angelegt werden.'));
+            if (!res.ok) throw new Error(await fehlertextAus(res, 'Die Phase konnte nicht gespeichert werden.'));
             toast.success('Auf Krankengeld umgestellt.');
             setKrankengeldDialog(null);
             await ladeDetail(meldung.id);
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : 'Die Phase konnte nicht angelegt werden.');
+            toast.error(err instanceof Error ? err.message : 'Die Phase konnte nicht gespeichert werden.');
         } finally {
             setAktionLaeuftId(null);
         }
@@ -213,7 +213,7 @@ export default function Langzeitkrankmeldungen() {
         const bestaetigt = await confirm({
             title: 'Wieder voll im Einsatz',
             message: `${meldung.mitarbeiterName} ab ${formatDatum(heute)} als "Wieder voll im Einsatz" markieren? Die Krankmeldung wird damit abgeschlossen.`,
-            confirmLabel: 'Bestätigen',
+            confirmLabel: 'Abschließen',
             cancelLabel: 'Abbrechen',
             variant: 'warning',
         });
@@ -340,13 +340,13 @@ export default function Langzeitkrankmeldungen() {
                     notiz: neuNotiz || null,
                 }),
             });
-            if (!res.ok) throw new Error(await fehlertextAus(res, 'Die Krankmeldung konnte nicht angelegt werden.'));
-            toast.success('Krankmeldung angelegt.');
+            if (!res.ok) throw new Error(await fehlertextAus(res, 'Die Krankmeldung konnte nicht gespeichert werden.'));
+            toast.success('Krankmeldung gespeichert.');
             setAnlegenOffen(false);
             resetAnlegenForm();
             await neuLaden();
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : 'Die Krankmeldung konnte nicht angelegt werden.');
+            toast.error(err instanceof Error ? err.message : 'Die Krankmeldung konnte nicht gespeichert werden.');
         } finally {
             setAnlegenSpeichert(false);
         }
@@ -381,7 +381,7 @@ export default function Langzeitkrankmeldungen() {
                         className="bg-rose-600 text-white border border-rose-600 hover:bg-rose-700"
                         size="sm"
                     >
-                        <Plus className="w-4 h-4" aria-hidden="true" /> Krankmeldung anlegen
+                        <Plus className="w-4 h-4" aria-hidden="true" /> Neue Krankmeldung
                     </Button>
                 </div>
             </div>
@@ -656,7 +656,7 @@ export default function Langzeitkrankmeldungen() {
             >
                 <DialogContent className="sm:max-w-[480px]">
                     <DialogHeader>
-                        <DialogTitle>Krankmeldung anlegen</DialogTitle>
+                        <DialogTitle>Neue Krankmeldung</DialogTitle>
                         <DialogDescription>Erfasst den Beginn der Lohnfortzahlung — die weiteren Phasen kommen später dazu.</DialogDescription>
                     </DialogHeader>
 

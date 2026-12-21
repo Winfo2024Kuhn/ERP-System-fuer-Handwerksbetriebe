@@ -33,7 +33,7 @@ describe('TelefonAuswahlDialog', () => {
 
         const dialog = screen.getByRole('dialog', { name: 'Welches Telefon steht an diesem Rechner?' });
         expect(within(dialog).getByText(/Die Auswahl gilt nur für diesen Rechner\./)).toBeInTheDocument();
-        expect(within(dialog).getByText(/^Wählen Sie das Telefon, das an diesem Rechner klingeln soll/)).toBeInTheDocument();
+        expect(within(dialog).getByText(/^Wähl das Telefon, das an diesem Rechner klingeln soll/)).toBeInTheDocument();
         expect(within(dialog).getByRole('status', { name: 'Telefone werden geladen' })).toBeInTheDocument();
 
         const liste = await within(dialog).findByRole('radiogroup', { name: 'Telefon wählen' });
@@ -67,7 +67,7 @@ describe('TelefonAuswahlDialog', () => {
         stubbeFetch((url) => (url.pathname === '/api/telefon/telefone' ? antwort([]) : undefined));
         zeige();
         expect(await screen.findByText(/In der FRITZ!Box ist noch kein Telefon eingerichtet/)).toBeInTheDocument();
-        expect(screen.getByText(/So telefonieren Sie am PC mit Headset/)).toBeInTheDocument();
+        expect(screen.getByText(/So telefonierst du am PC mit Headset/)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Anrufen' })).toBeDisabled();
     });
 

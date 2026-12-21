@@ -60,7 +60,7 @@ export function NotizenReiter({ mitarbeiterId, daten }: { mitarbeiterId: number;
             <Dialog open={dialogOffen} onOpenChange={setDialogOffen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Neue Notiz erstellen</DialogTitle>
+                        <DialogTitle>Neue Notiz</DialogTitle>
                     </DialogHeader>
                     <div className="py-4">
                         <textarea

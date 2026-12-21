@@ -355,7 +355,7 @@ export default function EmailSettings() {
         : postfachStatus === 'fehler'
             ? 'Postfächer konnten nicht geladen werden. Bitte Seite neu laden.'
             : keinPostfachWaehlbar
-                ? 'Für Sie ist kein Postfach eingerichtet. Bitte den Admin fragen.'
+                ? 'Für dich ist kein Postfach eingerichtet. Bitte den Admin fragen.'
                 : null;
 
     // Neue Notiz: Vorlage-Text mit Signatur, eigenes Postfach schon angehakt.
@@ -652,7 +652,7 @@ ${signatureHtml}`;
                             className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"
                         >
                             <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-                            <span>Für Sie ist kein Postfach eingerichtet. Bitte den Admin fragen.</span>
+                            <span>Für dich ist kein Postfach eingerichtet. Bitte den Admin fragen.</span>
                         </div>
                     )}
 
@@ -758,7 +758,7 @@ ${signatureHtml}`;
                                             <InfoAbschnitt titel="Was bewirkt das?">
                                                 <p>
                                                     E-Mails an nicht angehakte Postfächer bekommen keine automatische Antwort.
-                                                    Wählbar sind Ihr eigenes Postfach und die allgemeinen Postfächer des
+                                                    Wählbar sind dein eigenes Postfach und die allgemeinen Postfächer des
                                                     Betriebs (z. B. info@) – Admins können alle Postfächer wählen.
                                                 </p>
                                                 <p>
@@ -789,7 +789,7 @@ ${signatureHtml}`;
                                     ) : waehlbarePostfaecher.length === 0 ? (
                                         <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
                                             <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-                                            <span>Für Sie ist kein Postfach eingerichtet. Bitte den Admin fragen.</span>
+                                            <span>Für dich ist kein Postfach eingerichtet. Bitte den Admin fragen.</span>
                                         </div>
                                     ) : (
                                         <div className="space-y-1.5">
@@ -816,7 +816,7 @@ ${signatureHtml}`;
                                                             <span className="font-medium break-all">{postfach.emailAdresse}</span>
                                                             {postfach.eigenes && (
                                                                 <span className="ml-2 inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-xs font-medium text-rose-700">
-                                                                    Ihr Postfach
+                                                                    Dein Postfach
                                                                 </span>
                                                             )}
                                                             {name && (

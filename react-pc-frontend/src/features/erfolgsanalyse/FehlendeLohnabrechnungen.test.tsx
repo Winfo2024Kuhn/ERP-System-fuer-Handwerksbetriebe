@@ -62,7 +62,7 @@ describe('FehlendeLohnabrechnungen', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Fehlende Lohnabrechnungen' }));
         expect(await screen.findByText(/ab seinem Eintritt für jeden abgelaufenen Monat eine Lohnabrechnung mit Bruttolohn erwartet/)).toBeVisible();
         expect(screen.getByText(/„Kein Lohn in diesem Monat“ nimmt den Eintrag aus der Liste, zum Beispiel bei unbezahltem Urlaub/)).toBeVisible();
-        expect(screen.getByText(/Fehlt bei einem Mitarbeiter das Eintrittsdatum, wird er ab Januar erwartet\. Tragen Sie das Eintrittsdatum beim Mitarbeiter ein, dann verschwinden die Monate davor\. Der Inhaber wird nicht erwartet\./)).toBeVisible();
+        expect(screen.getByText(/Fehlt bei einem Mitarbeiter das Eintrittsdatum, wird er ab Januar erwartet\. Trag das Eintrittsdatum beim Mitarbeiter ein, dann verschwinden die Monate davor\. Der Inhaber wird nicht erwartet\./)).toBeVisible();
     });
 
     it('zeigt bei vielen Einträgen erst fünf und klappt den Rest auf', async () => {

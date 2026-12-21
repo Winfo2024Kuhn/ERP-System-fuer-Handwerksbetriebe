@@ -96,7 +96,7 @@ test.describe('Dokument – Stände', () => {
             context.waitForEvent('page'),
             dialog.getByRole('article', { name: 'Stand 3' }).getByRole('link', { name: 'Im Editor ansehen' }).click(),
         ]);
-        await expect(ansicht.getByText('Sie sehen Stand 3 vom 12.11.2026, 14:32 Uhr, exportiert von Max Mustermann. Dieser Stand ist eingefroren.')).toBeVisible();
+        await expect(ansicht.getByText('Du siehst Stand 3 vom 12.11.2026, 14:32 Uhr, exportiert von Max Mustermann. Dieser Stand ist eingefroren.')).toBeVisible();
         await expect(ansicht.getByText(/Alter Weg 3/)).toBeVisible();
         await expect(ansicht.getByText('Rabatt 5,00 %')).toBeVisible();
         for (const name of ['PDF', 'E-Mail', 'Speichern', 'Verlauf']) {
@@ -113,7 +113,7 @@ test.describe('Dokument – Stände', () => {
         // 3. Wiederherstellen
         await ansicht.getByRole('button', { name: 'Stand 3 wiederherstellen' }).click();
         const frage = ansicht.getByRole('dialog', { name: 'Stand 3 wiederherstellen?' });
-        await expect(frage.getByText(/Gespeicherte, noch nicht exportierte Änderungen sichert das Programm vorher als eigenen Stand/)).toBeVisible();
+        await expect(frage.getByText(/Gespeicherte, noch nicht exportierte Änderungen speichert das Programm vorher als eigenen Stand/)).toBeVisible();
         await designPruefung(ansicht, testInfo, 'staende-bestaetigung', {
             primaerAktion: frage.getByRole('button', { name: 'Stand wiederherstellen' }),
         });

@@ -6,28 +6,28 @@ describe('GesperrtHinweis', () => {
     it('zeigt den exakten Wortlaut mit Namen des Bearbeiters', () => {
         const { container } = render(<GesperrtHinweis halterName="Max Mustermann" />);
         expect(container.textContent).toBe(
-            'Max Mustermann bearbeitet das gerade — Sie sehen den aktuellen Stand.',
+            'Max Mustermann bearbeitet das gerade — du siehst den aktuellen Stand.',
         );
     });
 
     it('zeigt den exakten Fallback-Wortlaut ohne Namen ("Ein Kollege")', () => {
         const { container } = render(<GesperrtHinweis />);
         expect(container.textContent).toBe(
-            'Ein Kollege bearbeitet das gerade — Sie sehen den aktuellen Stand.',
+            'Ein Kollege bearbeitet das gerade — du siehst den aktuellen Stand.',
         );
     });
 
     it('faellt auf "Ein Kollege" zurueck, wenn halterName nur Leerraum ist', () => {
         const { container } = render(<GesperrtHinweis halterName="   " />);
         expect(container.textContent).toBe(
-            'Ein Kollege bearbeitet das gerade — Sie sehen den aktuellen Stand.',
+            'Ein Kollege bearbeitet das gerade — du siehst den aktuellen Stand.',
         );
     });
 
     it('haengt den optionalen Minuten-Zusatz exakt an, wenn seit gesetzt ist', () => {
         const { container } = render(<GesperrtHinweis halterName="Erika Mustermann" seit="5" />);
         expect(container.textContent).toBe(
-            'Erika Mustermann bearbeitet das gerade — Sie sehen den aktuellen Stand. Seit 5 Min.',
+            'Erika Mustermann bearbeitet das gerade — du siehst den aktuellen Stand. Seit 5 Min.',
         );
     });
 

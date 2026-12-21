@@ -41,7 +41,7 @@ describe('useAnrufen', () => {
         await waitFor(() => expect(aufrufe(fetchMock, '/api/telefon/anrufen', 'POST')).toHaveLength(1));
         const body = JSON.parse(String(aufrufe(fetchMock, '/api/telefon/anrufen', 'POST')[0][1]?.body));
         expect(body).toEqual({ telefon: 'LAN: PC Büro', nummer: '0931 1234567' });
-        expect(await screen.findByText('Ihr Telefon klingelt – abnehmen, dann wird verbunden.')).toBeInTheDocument();
+        expect(await screen.findByText('Dein Telefon klingelt – abnehmen, dann wird verbunden.')).toBeInTheDocument();
     });
 
     it('ruft mit gespeichertem Telefon sofort an und sperrt Doppelklicks, solange es läuft', async () => {
@@ -58,7 +58,7 @@ describe('useAnrufen', () => {
 
         await act(async () => { freigeben(antwort(undefined, 204)); });
         await waitFor(() => expect(result.current.laeuft).toBe(false));
-        expect(screen.getByText('Ihr Telefon klingelt – abnehmen, dann wird verbunden.')).toBeInTheDocument();
+        expect(screen.getByText('Dein Telefon klingelt – abnehmen, dann wird verbunden.')).toBeInTheDocument();
     });
 
     it('meldet einen Fehler der FRITZ!Box genau mit dem Text vom Server', async () => {

@@ -28,7 +28,7 @@ export function PrintOptionsModal({ onCancel, onConfirm, allowFinalization = tru
                     </div>
                     <div className="flex-1">
                         <h3 id={titelId} className="text-base font-bold text-slate-900">Druckoptionen</h3>
-                        <p className="text-sm text-slate-500 mt-1">Wählen Sie die gewünschten Einstellungen.</p>
+                        <p className="text-sm text-slate-500 mt-1">Wähle die gewünschten Einstellungen.</p>
                     </div>
                 </div>
 

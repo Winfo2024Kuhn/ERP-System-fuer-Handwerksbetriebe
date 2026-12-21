@@ -87,21 +87,21 @@ test('Feiertage: halber Tag umschalten, eigenen Feiertag anlegen und wieder lös
     await designPruefung(page, testInfo, 'feiertage-info-gilt-bei-uns', { strengePruefungen: false });
     await page.keyboard.press('Escape');
 
-    await designPruefung(page, testInfo, 'feiertage-liste', { primaerAktion: page.getByRole('button', { name: 'Eigenen Feiertag hinzufügen' }) });
+    await designPruefung(page, testInfo, 'feiertage-liste', { primaerAktion: page.getByRole('button', { name: 'Neuer Feiertag' }) });
 
     await halbNeujahr.click();
     await expect(halbNeujahr).toHaveAttribute('aria-checked', 'true');
     expect(puts).toEqual([{ halbTag: true, aktiv: true }]);
 
-    await page.getByRole('button', { name: 'Eigenen Feiertag hinzufügen' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Eigenen Feiertag hinzufügen' });
+    await page.getByRole('button', { name: 'Neuer Feiertag' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Neuer Feiertag' });
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Datum' }).click();
     await page.getByRole('button', { name: `02.${monat}.${jahr}` }).click();
     await dialog.getByRole('textbox', { name: 'Bezeichnung *' }).fill('Betriebsausflug');
     await dialog.getByRole('switch', { name: 'Halber Tag' }).click();
-    await designPruefung(page, testInfo, 'feiertage-neu-dialog', { primaerAktion: dialog.getByRole('button', { name: 'Hinzufügen' }) });
-    await dialog.getByRole('button', { name: 'Hinzufügen' }).click();
+    await designPruefung(page, testInfo, 'feiertage-neu-dialog', { primaerAktion: dialog.getByRole('button', { name: 'Speichern' }) });
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText('Betriebsausflug', { exact: true })).toBeVisible();
     expect(posts).toEqual([{ datum: `${jahr}-${monat}-02`, bezeichnung: 'Betriebsausflug', halbTag: true }]);

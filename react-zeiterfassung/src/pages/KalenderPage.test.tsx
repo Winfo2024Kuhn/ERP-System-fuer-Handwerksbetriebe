@@ -179,7 +179,7 @@ describe('KalenderPage', () => {
         expect(new Set(aufrufe).size).toBe(10)
     })
 
-    it('„Aktualisieren“ lädt neu und stößt den Sync an, „Zurück“ führt zur Übersicht', async () => {
+    it('„Neu laden“ lädt neu und stößt den Sync an, „Zurück“ führt zur Übersicht', async () => {
         const mock = fetchMock()
         vi.stubGlobal('fetch', mock)
         const onSync = vi.fn()
@@ -187,7 +187,7 @@ describe('KalenderPage', () => {
         await screen.findByRole('button', { name: /Donnerstag, 3\. September 2026, 2 Einträge/ })
         const vorher = mock.mock.calls.length
 
-        fireEvent.click(screen.getByRole('button', { name: 'Aktualisieren' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Neu laden' }))
         expect(onSync).toHaveBeenCalledTimes(1)
         await screen.findByRole('button', { name: /Donnerstag, 3\. September 2026, 2 Einträge/ })
         await waitFor(() => expect(mock.mock.calls.length).toBe(vorher * 2))
@@ -196,7 +196,7 @@ describe('KalenderPage', () => {
         expect(await screen.findByText('Startseite')).toBeInTheDocument()
     })
 
-    it('„Aktualisieren“ während des Ladens verwirft die alte Antwort', async () => {
+    it('„Neu laden“ während des Ladens verwirft die alte Antwort', async () => {
         let septemberAufrufe = 0
         const basis = fetchMock()
         const langsamZuerst = vi.fn(async (input: RequestInfo | URL) => {
@@ -214,7 +214,7 @@ describe('KalenderPage', () => {
         vi.stubGlobal('fetch', langsamZuerst)
         renderKalender()
         await waitFor(() => expect(septemberAufrufe).toBe(1))
-        fireEvent.click(screen.getByRole('button', { name: 'Aktualisieren' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Neu laden' }))
         expect(await screen.findByRole('button', { name: /Donnerstag, 3\. September 2026, 1 Eintrag/ })).toBeInTheDocument()
         // Die alte Antwort trifft erst jetzt ein und darf den frischen Stand nicht überschreiben.
         await new Promise(resolve => setTimeout(resolve, 200))

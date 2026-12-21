@@ -184,7 +184,7 @@ test('Journal zeigt sieben Spalten, Serverbestände und Stornos und öffnet eine
     await page.getByRole('button', { name: /Werkzeugkauf Baumarkt/ }).click();
     await expect(page.getByRole('heading', { name: 'Beleg prüfen & validieren', exact: true })).toBeVisible();
     await designPruefung(page, info, 'kassenbuch-journal-beleg', {
-        primaerAktion: page.getByRole('button', { name: 'Prüfen & Übernehmen' }),
+        primaerAktion: page.getByRole('button', { name: 'Prüfen & speichern' }),
     });
 });
 

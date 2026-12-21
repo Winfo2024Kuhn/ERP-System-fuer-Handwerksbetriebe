@@ -4,7 +4,7 @@
 
 Dieses Dokument beschreibt das Anfragewesen im Kalkulationsprogramm – von der Erstellung einer Anfrage über Tagebuch-Einträge, Bilder und Geschäftsdokumente bis zur Übernahme in ein Projekt.
 
-Eine **Anfrage** ist der Vorgang, bevor ein Auftrag feststeht: Ein Kunde meldet sich, Sie besichtigen, schreiben ein Angebot. Wird daraus ein Auftrag, entsteht ein **Projekt** – die Anfrage geht dabei vollständig im Projekt auf und wird anschließend gelöscht (siehe Abschnitt 6).
+Eine **Anfrage** ist der Vorgang, bevor ein Auftrag feststeht: Ein Kunde meldet sich, du besichtigst, schreibst ein Angebot. Wird daraus ein Auftrag, entsteht ein **Projekt** – die Anfrage geht dabei vollständig im Projekt auf und wird anschließend gelöscht (siehe Abschnitt 6).
 
 > **Hinweis zur Begriffswelt:** Früher hieß dieser Vorgang im Code „Angebot“. Heute ist die *Anfrage* der Vorgang und das *Angebot* ein Geschäftsdokument innerhalb der Anfrage bzw. des Projekts (siehe `ANGEBOTSWESEN.md`).
 
@@ -14,13 +14,13 @@ Eine **Anfrage** ist der Vorgang, bevor ein Auftrag feststeht: Ein Kunde meldet 
 
 **Menü:** Projektmanagement → Aufträge → **Anfragen** (Seite „ANFRAGENÜBERSICHT“).
 
-| Was Sie tun möchten | So geht's |
+| Was du tun möchtest | So geht's |
 |---|---|
 | Neue Anfrage anlegen | Knopf **„Neue Anfrage“** → Kunde auswählen (oder neu anlegen) → Bauvorhaben, Adresse, E-Mail-Adressen usw. eintragen → speichern. Ohne gewählten Kunden lässt sich nicht speichern. |
 | Anfragen finden | Filter oben: **Freitext** (Bauvorhaben, Kunde …), **Jahr**, **Angebots-Status** (Alle / Angebot angenommen / Wartet auf Kunden / Link abgelaufen), **Status** (Nur offene / Nur beendete / Offene und beendete), **Herkunft** (Alle / Über die Webseite / Selbst angelegt), **Sortierung** (Neueste zuerst / Älteste zuerst). Gefiltert wird sofort, „Filter zurücksetzen“ stellt alles zurück. Standard: nur offene Anfragen, neueste zuerst. |
 | Anfrage als erledigt markieren | Häkchen **„Beendet“** auf der Anfrage-Karte („Als beendet markieren“). |
 | Anfrage ändern | Anfrage öffnen → **„Bearbeiten“**. |
-| Angebot schreiben | Anfrage öffnen → Reiter **„Geschäftsdokumente“** → **„Dokument erstellen“** → „Angebot“. Der Dokument-Editor öffnet sich in einem neuen Tab. |
+| Angebot schreiben | Anfrage öffnen → Reiter **„Geschäftsdokumente“** → **„Neues Dokument“** → „Angebot“. Der Dokument-Editor öffnet sich in einem neuen Tab. |
 | Notiz / Fotos festhalten | Reiter **„Tagebuch“** → **„Neuer Eintrag“**. |
 | Dateien ablegen | Reiter **„Dateien“**. |
 | Aus der Anfrage ein Projekt machen | Siehe Abschnitt 6 (Projekt anlegen → „Von Anfrage übernehmen“, im Projekt „mit Anfrage zusammenführen“ oder automatisch bei digitaler Angebotsannahme). |
@@ -210,7 +210,7 @@ Anfrage gespeichert mit E-Mail "info@firma.de"
 
 | Weg | Wo in der Oberfläche | Was passiert |
 |---|---|---|
-| **Projekt aus Anfrage anlegen** | Projekte → „Neues Projekt“ → Reiter **„Von Anfrage übernehmen“** → Anfrage wählen → „Projekt anlegen“ | Formular wird mit Kunde, Bauvorhaben, Adresse und E-Mails der Anfrage vorbefüllt; Produktkategorien werden aus Auftragsbestätigung bzw. Angebot vorgeschlagen |
+| **Projekt aus Anfrage anlegen** | Projekte → „Neues Projekt“ → Reiter **„Von Anfrage übernehmen“** → Anfrage wählen → „Projekt speichern“ | Formular wird mit Kunde, Bauvorhaben, Adresse und E-Mails der Anfrage vorbefüllt; Produktkategorien werden aus Auftragsbestätigung bzw. Angebot vorgeschlagen |
 | **Anfrage mit bestehendem Projekt zusammenführen** | Projekt öffnen → **„mit Anfrage zusammenführen“** | Nur möglich, wenn das Projekt noch keine eigenen Ausgangsgeschäftsdokumente hat, Projekt und Anfrage denselben Kunden haben und die Anfrage noch keinem Projekt zugeordnet ist |
 | **Automatisch bei digitaler Angebotsannahme** | – (läuft im Hintergrund) | Nimmt der Kunde ein Angebot einer Anfrage digital an, legt das System selbst ein Projekt an (Auftragsnummer automatisch, Projektart „Pauschalpreis“, Kategorien aus dem Angebot) und erzeugt die Auftragsbestätigung (siehe `ANGEBOTSWESEN.md`) |
 

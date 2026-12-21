@@ -145,9 +145,9 @@ export function LeistungenReiter(props: LeistungenReiterProps) {
         if (!entwurf) return;
         const preis = validateDecimalInput(entwurf.preis, { label: 'den Preis', required: true, min: 0 });
         const meldungen: string[] = [];
-        if (!entwurf.name.trim()) meldungen.push('Bitte geben Sie der Leistung einen Namen.');
-        if (!htmlZuEinzeiler(entwurf.beschreibung)) meldungen.push('Bitte beschreiben Sie die Leistung – der Text steht später im Angebot.');
-        if (!entwurf.ordnerId) meldungen.push('Bitte wählen Sie einen Ordner.');
+        if (!entwurf.name.trim()) meldungen.push('Bitte gib der Leistung einen Namen.');
+        if (!htmlZuEinzeiler(entwurf.beschreibung)) meldungen.push('Bitte beschreib die Leistung – der Text steht später im Angebot.');
+        if (!entwurf.ordnerId) meldungen.push('Bitte wähle einen Ordner.');
         setPreisFehler(preis.valid ? undefined : preis.message);
         if (!preis.valid) meldungen.push(preis.message);
         const einheitMeldung = einheitPruefen(entwurf.einheit);
@@ -169,7 +169,7 @@ export function LeistungenReiter(props: LeistungenReiterProps) {
                 einheit: bereinigeEinheit(entwurf.einheit),
                 ordnerId: Number(entwurf.ordnerId),
             });
-            toast.success(entwurf.id === undefined ? `Leistung „${gespeichert.name}“ angelegt.` : 'Leistung gespeichert.');
+            toast.success(entwurf.id === undefined ? `Leistung „${gespeichert.name}“ gespeichert.` : 'Leistung gespeichert.');
             bearbeiten(gespeichert);
         } catch (err) {
             const meldung = err instanceof Error ? err.message : 'Die Leistung konnte nicht gespeichert werden.';
@@ -279,7 +279,7 @@ export function LeistungenReiter(props: LeistungenReiterProps) {
                 {!sichtbarerEntwurf ? (
                     <div className="flex h-full min-h-[16rem] flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 p-8 text-center">
                         <FilePlus className="mb-3 h-10 w-10 text-slate-300" aria-hidden="true" />
-                        <p className="text-sm text-slate-500">Wählen Sie links eine Leistung aus{istBlatt ? ' oder legen Sie eine neue an' : ''}.</p>
+                        <p className="text-sm text-slate-500">Wähle links eine Leistung aus{istBlatt ? ' oder leg eine neue an' : ''}.</p>
                     </div>
                 ) : (
                     <div className="space-y-4 rounded-lg border border-slate-200 p-4">
@@ -295,7 +295,7 @@ export function LeistungenReiter(props: LeistungenReiterProps) {
                                 </Button>
                                 <Button size="sm" onClick={() => void speichern()} disabled={sendet}>
                                     {sendet ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}
-                                    {sichtbarerEntwurf.id === undefined ? 'Leistung anlegen' : 'Speichern'}
+                                    Speichern
                                 </Button>
                             </div>
                         </div>

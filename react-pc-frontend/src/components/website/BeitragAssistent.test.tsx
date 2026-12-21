@@ -198,7 +198,7 @@ describe('BeitragAssistent', () => {
         await durchlaufen(user);
         await user.click(screen.getByRole('button', { name: 'Als Entwurf speichern' }));
 
-        expect(await screen.findByText(/als Entwurf angelegt/i)).toBeInTheDocument();
+        expect(await screen.findByText(/als Entwurf gespeichert/i)).toBeInTheDocument();
         expect(screen.getByText(/0 von 1 Bild/i)).toBeInTheDocument();
         expect(bilderRufe).toBe(1);
     });
@@ -222,7 +222,7 @@ describe('BeitragAssistent', () => {
         render(<BeitragAssistent offen onAbbrechen={vi.fn()} onFertig={vi.fn()} />);
         await durchlaufen(user);
         await user.click(screen.getByRole('button', { name: 'Als Entwurf speichern' }));
-        await screen.findByText(/als Entwurf angelegt/i);
+        await screen.findByText(/als Entwurf gespeichert/i);
 
         expect(beitraegePosts).toBe(1);
 
@@ -255,7 +255,7 @@ describe('BeitragAssistent', () => {
         render(<BeitragAssistent offen onAbbrechen={onAbbrechen} onFertig={onFertig} />);
         await durchlaufen(user);
         await user.click(screen.getByRole('button', { name: 'Als Entwurf speichern' }));
-        await screen.findByText(/als Entwurf angelegt/i);
+        await screen.findByText(/als Entwurf gespeichert/i);
 
         await user.click(screen.getByRole('button', { name: 'Im Editor weitermachen' }));
 
@@ -286,7 +286,7 @@ describe('BeitragAssistent', () => {
         render(<BeitragAssistent offen onAbbrechen={onAbbrechen} onFertig={onFertig} />);
         await durchlaufen(user);
         await user.click(screen.getByRole('button', { name: 'Als Entwurf speichern' }));
-        await screen.findByText(/als Entwurf angelegt/i);
+        await screen.findByText(/als Entwurf gespeichert/i);
 
         await user.click(screen.getByRole('button', { name: 'Assistent schließen' }));
 

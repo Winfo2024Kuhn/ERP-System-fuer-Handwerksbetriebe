@@ -35,8 +35,8 @@ describe('FinanzenSchutz', () => {
         stubbe(false);
         for (const pfad of [...FINANZEN_PFADE, '/kostenstellen/3']) {
             const { unmount } = zeige(pfad);
-            expect(await screen.findByText('Finanzen & Controlling ist für Ihren Zugang ausgeblendet.')).toBeInTheDocument();
-            expect(screen.getByText('Fragen Sie Ihren Administrator, wenn Sie den Bereich brauchen.')).toBeInTheDocument();
+            expect(await screen.findByText('Finanzen & Controlling ist für deinen Zugang ausgeblendet.')).toBeInTheDocument();
+            expect(screen.getByText('Frag deinen Administrator, wenn du den Bereich brauchst.')).toBeInTheDocument();
             expect(screen.queryByText('Seiteninhalt')).toBeNull();
             unmount();
         }

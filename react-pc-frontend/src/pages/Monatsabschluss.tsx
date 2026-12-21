@@ -154,7 +154,7 @@ export default function Monatsabschluss() {
             <div>
                 <p className="text-sm font-semibold text-rose-600 uppercase tracking-wide">Zeiterfassung</p>
                 <h1 className="text-3xl font-bold text-slate-900">MONATSABSCHLUSS</h1>
-                <p className="text-slate-500 mt-1">Zeiten prüfen und den Monatsstand für Ihre Mitarbeiter festhalten.</p>
+                <p className="text-slate-500 mt-1">Zeiten prüfen und den Monatsstand für deine Mitarbeiter festhalten.</p>
             </div>
         </header>
         {recht === null ? <p role="status" className="motion-safe:animate-pulse rounded-lg bg-slate-100 p-6">Abschlussrecht wird geprüft …</p> : !recht ? <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-rose-800">{fehler || 'Keine Berechtigung für den Monatsabschluss. Bitte die Administration um das Abschlussrecht bitten.'}</p> : <>
@@ -173,7 +173,7 @@ export default function Monatsabschluss() {
                 <p className="font-medium text-slate-700">{auswahl.length} ausgewählt</p>
                 {recht && <div title={grund}><Button size="sm" className="bg-rose-600 hover:bg-rose-700 text-white" disabled={!!grund || !daten} onClick={abschliessen}><FileCheck aria-hidden="true" className="w-4 h-4 mr-2" />{busy ? 'Abschluss läuft …' : 'Monat jetzt abschließen'}</Button></div>}
             </div>
-            <Button variant="outline" size="sm" disabled={laedt || busy} onClick={() => { generation.current++; setAuswahl([]); setRevision(v => v + 1); }}><RefreshCw aria-hidden="true" className="w-4 h-4 mr-2" />Aktualisieren</Button>
+            <Button variant="outline" size="sm" disabled={laedt || busy} onClick={() => { generation.current++; setAuswahl([]); setRevision(v => v + 1); }}><RefreshCw aria-hidden="true" className="w-4 h-4 mr-2" />Neu laden</Button>
         </div>
         <DatevBereich auswahl={laedt || busy || !daten ? [] : auswahl} mitarbeiter={mitarbeiter} darfEinrichten={isAdmin} />
         {laedt ? <p role="status" className="bg-slate-100 rounded-lg p-8 motion-safe:animate-pulse">Monatsdaten werden geladen …</p> : daten && <section className="bg-white border border-slate-200 rounded-lg shadow-sm p-4 space-y-4" aria-label="Monatsübersicht">

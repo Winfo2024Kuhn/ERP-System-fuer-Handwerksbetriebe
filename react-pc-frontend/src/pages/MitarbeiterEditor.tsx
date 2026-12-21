@@ -116,7 +116,7 @@ export default function MitarbeiterEditor() {
             if (!formData.id) {
                 setSelectedMitarbeiter(mitAktuellemZeitkonto);
                 setView('DETAIL');
-                toast.info('Mitarbeiter angelegt. Arbeitszeit können Sie jetzt bewusst einrichten.');
+                toast.info('Mitarbeiter gespeichert. Die Arbeitszeit kannst du jetzt bewusst einrichten.');
             } else {
                 toast.success('Mitarbeiter gespeichert.');
             }

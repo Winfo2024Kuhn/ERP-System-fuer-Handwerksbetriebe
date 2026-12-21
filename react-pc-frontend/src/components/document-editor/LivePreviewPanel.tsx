@@ -290,7 +290,7 @@ export function LivePreviewPanel({ previewUrl, loading, stale, onRefresh, isOpen
                     <button onClick={handleDownload} disabled={!previewUrl} className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-40" title="Herunterladen">
                         <Download className="w-3.5 h-3.5 text-slate-400" />
                     </button>
-                    <button onClick={onRefresh} disabled={loading} className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-40" title="Aktualisieren">
+                    <button onClick={onRefresh} disabled={loading} className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-40" title="Vorschau neu laden">
                         <RefreshCw className={cn("w-3.5 h-3.5 text-slate-400", loading && "animate-spin")} />
                     </button>
                 </div>

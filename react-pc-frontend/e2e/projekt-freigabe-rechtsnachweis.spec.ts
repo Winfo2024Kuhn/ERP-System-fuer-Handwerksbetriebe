@@ -133,7 +133,7 @@ test('Annahme-Beweis zeigt Name, Checkliste, Wartepflicht und vollen Hash, Info 
     await designPruefung(page, testInfo, 'annahme-beweis-dialog');
 
     await dialog.getByRole('button', { name: /Arbeitsbeginn und Widerrufsfrist/ }).click();
-    await popoverImFenster(page, /bekommen Sie für die geleistete Arbeit kein Geld/);
+    await popoverImFenster(page, /bekommst\s+du für die geleistete Arbeit kein Geld/);
     if (process.env.E2E_SCREENSHOTS) {
         await page.screenshot({ path: `test-results/rechtsnachweis-${test.info().project.name}.png` });
     }

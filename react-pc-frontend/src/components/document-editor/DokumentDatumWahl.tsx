@@ -58,7 +58,7 @@ export function DokumentDatumWahl({ gespeichertesDatum, heute, wert, onChange, i
                     <InfoAbschnitt titel="Was bewirkt das?">
                         <p>
                             Eine Rechnung wird dabei gebucht, danach lässt sich ihr Datum nicht mehr ändern. Bei
-                            Angeboten und Auftragsbestätigungen können Sie das Datum später noch anpassen. Entwürfe
+                            Angeboten und Auftragsbestätigungen kannst du das Datum später noch anpassen. Entwürfe
                             mit Wasserzeichen ändern das Datum nicht.
                         </p>
                     </InfoAbschnitt>

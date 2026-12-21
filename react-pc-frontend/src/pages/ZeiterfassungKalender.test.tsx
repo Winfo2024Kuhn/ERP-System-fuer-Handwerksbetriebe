@@ -577,7 +577,7 @@ describe('Monatsabschluss zurücksetzen nur mit Recht (#269)', () => {
 
         const dialog = screen.getByRole('dialog', { name: 'Monatsabschluss ist festgeschrieben' });
         expect(within(dialog).queryByRole('button', { name: /Monatsabschluss zurücksetzen/ })).not.toBeInTheDocument();
-        expect(within(dialog).getByText(/fehlt Ihnen das Abschlussrecht/)).toBeInTheDocument();
+        expect(within(dialog).getByText(/fehlt dir das Abschlussrecht/)).toBeInTheDocument();
 
         fireEvent.click(within(dialog).getByRole('button', { name: /Nur ansehen/ }));
         expect(screen.getByRole('dialog', { name: 'Tageserfassung' })).toBeVisible();
@@ -596,8 +596,8 @@ describe('Monatsabschluss-Recht wird noch geprüft', () => {
 
         const dialog = screen.getByRole('dialog', { name: 'Monatsabschluss ist festgeschrieben' });
         expect(within(dialog).queryByRole('button', { name: /Monatsabschluss zurücksetzen/ })).not.toBeInTheDocument();
-        expect(within(dialog).queryByText(/fehlt Ihnen das Abschlussrecht/)).not.toBeInTheDocument();
-        expect(within(dialog).getByText('Die bestehenden Buchungen können Sie im Nur-Lese-Modus ansehen.')).toBeInTheDocument();
+        expect(within(dialog).queryByText(/fehlt dir das Abschlussrecht/)).not.toBeInTheDocument();
+        expect(within(dialog).getByText('Die bestehenden Buchungen kannst du im Nur-Lese-Modus ansehen.')).toBeInTheDocument();
     });
 });
 
