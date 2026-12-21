@@ -29,8 +29,9 @@ interface Props {
 /**
  * Reiterleiste der Lieferanten-Detailansicht. Der offene Reiter steht in der URL,
  * nicht im lokalen State. flex-wrap + min-w-0 statt overflow-x-auto: eine versteckt
- * scrollende Reiterleiste ist keine Loesung, lieber umbrechen lassen. Kurze Texte und
- * knappe Abstaende, damit die sechs Standard-Reiter auf 14 Zoll in eine Zeile passen.
+ * scrollende Reiterleiste ist keine Loesung, lieber umbrechen lassen. Kurze Texte,
+ * knappe Abstaende und unter 2xl (1536 px) nur am offenen Reiter ein Symbol, damit die
+ * sechs Standard-Reiter auf 14 Zoll in eine Zeile passen (auch mit Linux-Schriften in der CI).
  */
 export function LieferantReiterLeiste({ aktiv, onWechsel, mitAnrufen, mitArtikelnummern, zaehler }: Props) {
     const sichtbar = REITER.filter(r => (mitAnrufen || r.id !== 'anrufe') && (mitArtikelnummern || r.id !== 'artikelnummern'));
@@ -51,7 +52,7 @@ export function LieferantReiterLeiste({ aktiv, onWechsel, mitAnrufen, mitArtikel
                                 : "text-slate-500 hover:text-slate-700"
                         )}
                     >
-                        <Icon className="w-4 h-4" />
+                        <Icon className={cn("w-4 h-4 shrink-0", aktiv !== id && "hidden 2xl:block")} aria-hidden="true" />
                         {text}
                         {anzahl !== undefined && (
                             <span className="text-xs bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full tabular-nums">
