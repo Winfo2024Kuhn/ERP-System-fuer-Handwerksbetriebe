@@ -140,6 +140,7 @@ Dieselbe Handlung heißt überall im Programm gleich, auf dem PC und auf dem Han
 | Anzeige mit dem aktuellen Stand vom Server füllen | **Neu laden** | Aktualisieren, Holen, Abrufen, Refresh |
 | Daten von außen ins Programm holen (E-Mails, Lieferantenpreise, Anrufliste) | **Abrufen** („E-Mails abrufen“) | Holen, Nachholen, Importieren, Synchronisieren |
 | In den Bearbeiten-Zustand wechseln | **Bearbeiten** | Ändern, Editieren |
+| Statt eines gewählten Werts einen anderen auswählen (Kunde, Telefon, Zuordnung, Projekt) | **Wechseln** (aria-label „Kunde wechseln“) | Ändern, Anders wählen |
 | Neuen eigenständigen Eintrag beginnen | **Neuer/Neue/Neues …** („Neuer Kunde“) | „… anlegen“, „… erstellen“, „Hinzufügen“ |
 | Etwas zu einem bestehenden Eintrag dazugeben (Position, Bild, Kategorie) | **… hinzufügen** | „… anlegen“, „Neu“ |
 | Aus einem Dokument ein anderes machen (Angebot → Rechnung) | **… erstellen** („Rechnung erstellen“) | „… anlegen“, „Umwandeln“, „Generieren“ |
