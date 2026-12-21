@@ -455,9 +455,9 @@ export function LieferantDokumentImportModal({
                                     {/* File Info */}
                                     <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg border border-slate-100">
                                         <FileText className="w-8 h-8 text-rose-500" />
-                                        <div className="flex-1 overflow-hidden">
+                                        <div className="min-w-0 flex-1">
                                             <p className="font-medium text-slate-900 truncate">{file?.name}</p>
-                                            <div className="flex items-center gap-2 text-xs text-slate-500">
+                                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
                                                 <span>{(file!.size / 1024).toFixed(1)} KB</span>
                                                 {/* „KEINE“ heißt: nichts gelesen – das erklärt der Hinweis unten in Alltagssprache. */}
                                                 {analyseQuelle && analyseQuelle !== 'KEINE' && (
