@@ -35,6 +35,8 @@ class MobileDocumentContractTest {
     @Mock LieferantenDetailService lieferantenDetails;
     @InjectMocks ProjektController projects;
     @InjectMocks AnfrageController enquiries;
+    @InjectMocks AnfrageNotizController enquiryNotes;
+    @InjectMocks AnfrageDokumentController enquiryFiles;
     @InjectMocks LieferantenController suppliers;
     @InjectMocks LieferantDokumentAbrufController supplierDocuments;
     @InjectMocks LieferantBildController supplierPictures;
@@ -49,7 +51,10 @@ class MobileDocumentContractTest {
         // Echter Service: Der handelnde Mitarbeiter kommt aus dem Token (MobilePrincipal), nicht aus Headern.
         var angemeldet = new AngemeldeterMitarbeiterService(profiles, employees);
         org.springframework.test.util.ReflectionTestUtils.setField(projects, "angemeldeterMitarbeiter", angemeldet);
-        org.springframework.test.util.ReflectionTestUtils.setField(enquiries, "angemeldeterMitarbeiter", angemeldet);
+        org.springframework.test.util.ReflectionTestUtils.setField(enquiryNotes, "angemeldeterMitarbeiter", angemeldet);
+        org.springframework.test.util.ReflectionTestUtils.setField(enquiryFiles, "angemeldeterMitarbeiter", angemeldet);
+        org.springframework.test.util.ReflectionTestUtils.setField(enquiryFiles, "anfrageDokumentMapper",
+            new org.example.kalkulationsprogramm.mapper.AnfrageDokumentMapper(files));
         // Echter Zugriffs-Service: prüft, dass der Header-Token (MobilePrincipal) die Abteilungsrechte des Mitarbeiters bekommt.
         org.springframework.test.util.ReflectionTestUtils.setField(suppliers, "dokumentZugriffService",
             new LieferantDokumentZugriffService(belege, documents));
@@ -71,11 +76,11 @@ class MobileDocumentContractTest {
         var image = new AnfrageDokument(); image.setId(1L); image.setAnfrage(parent); image.setDokumentGruppe(DokumentGruppe.BILDER); image.setGespeicherterDateiname("bild.jpg");
         var secret = new AnfrageDokument(); secret.setId(2L); secret.setAnfrage(parent); secret.setDokumentGruppe(DokumentGruppe.DIVERSE_DOKUMENTE); secret.setGespeicherterDateiname("intern.pdf");
         when(files.holeDokumenteZuAnfrage(1L)).thenReturn(List.of(image, secret));
-        assertThat(enquiries.listeDokumente(1L, null).getBody()).extracting("id").containsExactly(1L);
+        assertThat(enquiryFiles.listeDokumente(1L, null).getBody()).extracting("id").containsExactly(1L);
     }
     @Test void mobileUploadsKoennenKeineInterneDokumentgruppeBefuellen() {
         assertThat(projects.uploadDokument(1L, List.of(), DokumentGruppe.DIVERSE_DOKUMENTE, null, auth()).getStatusCode().value()).isEqualTo(403);
-        assertThat(enquiries.uploadDokument(1L, List.of(), null, auth()).getStatusCode().value()).isEqualTo(403);
+        assertThat(enquiryFiles.uploadDokument(1L, List.of(), null, auth()).getStatusCode().value()).isEqualTo(403);
         verifyNoInteractions(files);
     }
     @Test void anfragenListeLiefertMobilNurOffeneAnfragenOhneBetragUndBegrenzt() {
@@ -126,7 +131,7 @@ class MobileDocumentContractTest {
         var svg = new org.springframework.mock.web.MockMultipartFile("datei", "bild.svg", "image/svg+xml", "<svg/>".getBytes());
         var html = new org.springframework.mock.web.MockMultipartFile("datei", "bild.html", "text/html", "<p>".getBytes());
         assertThat(projects.uploadDokument(1L, List.of(svg), DokumentGruppe.BILDER, null, auth()).getStatusCode().value()).isEqualTo(400);
-        assertThat(enquiries.uploadDokument(1L, List.of(html), DokumentGruppe.BILDER, auth()).getStatusCode().value()).isEqualTo(400);
+        assertThat(enquiryFiles.uploadDokument(1L, List.of(html), DokumentGruppe.BILDER, auth()).getStatusCode().value()).isEqualTo(400);
         verifyNoInteractions(files);
     }
     @Test void anfrageNotizenVerbergenDesktopOnlyUndFremdePrivateNotizen() {
@@ -135,7 +140,7 @@ class MobileDocumentContractTest {
         var visible = note(1L, parent, me, true, true);
         when(notes.findByAnfrageIdOrderByErstelltAmDesc(1L)).thenReturn(List.of(visible,
             note(2L,parent,me,false,false),note(3L,parent,other,true,true)));
-        assertThat(enquiries.getNotizen(1L, auth()).getBody()).extracting("id").containsExactly(1L);
+        assertThat(enquiryNotes.getNotizen(1L, auth()).getBody()).extracting("id").containsExactly(1L);
     }
     @Test void direkterLieferantenDownloadPrueftDasDokumentTypRecht() {
         var supplier = new Lieferanten(); supplier.setId(1L);
@@ -192,7 +197,7 @@ class MobileDocumentContractTest {
         SecurityContextHolder.clearContext();
         var secret = new AnfrageDokument(); secret.setId(2L); secret.setDokumentGruppe(DokumentGruppe.DIVERSE_DOKUMENTE); secret.setGespeicherterDateiname("intern.pdf");
         when(files.holeDokumenteZuAnfrage(1L)).thenReturn(List.of(secret));
-        assertThat(enquiries.listeDokumente(1L,null).getBody()).extracting("id").containsExactly(2L);
+        assertThat(enquiryFiles.listeDokumente(1L,null).getBody()).extracting("id").containsExactly(2L);
     }
     private Mitarbeiter employee(Long id) { var m = new Mitarbeiter(); m.setId(id); m.setVorname("Max"); m.setNachname("Mustermann"); return m; }
     private ProjektNotiz projektNote(Long id, Projekt parent, Mitarbeiter author, boolean mobile, boolean privateNote) {

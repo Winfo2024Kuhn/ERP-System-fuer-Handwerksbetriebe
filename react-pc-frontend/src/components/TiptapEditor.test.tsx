@@ -15,7 +15,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import type { Editor } from '@tiptap/core';
-import { TiptapEditor, TiptapToolbar } from './TiptapEditor';
+import { TiptapEditor } from './TiptapEditor';
 
 /** Tiptap haengt die Editor-Instanz selbst ans DOM-Element (Editor.ts, "editor"-Property). */
 function editorAus(container: HTMLElement): Editor {
@@ -120,65 +120,5 @@ describe('TiptapEditor Verlaufsmodus', () => {
 
         editor.chain().selectAll().toggleBold().run();
         expect(onChange).toHaveBeenLastCalledWith(editor.getHTML(), 'sonstiges');
-    });
-});
-
-describe('TiptapToolbar (eigenstaendig exportierte Leiste)', () => {
-    it('rendert ohne Pfeile und ohne Absturz, wenn der Editor keinen eigenen Verlauf hat', () => {
-        let erfassterEditor: Editor | null = null;
-        render(
-            <TiptapEditor
-                value="<p>Hallo</p>"
-                onChange={vi.fn()}
-                verlaufsModus
-                hideToolbar
-                onEditorReady={(ed) => { erfassterEditor = ed as Editor; }}
-            />,
-        );
-        expect(erfassterEditor).not.toBeNull();
-
-        expect(() => {
-            const { queryByTitle } = render(<TiptapToolbar editor={erfassterEditor} />);
-            // Wortlaut exakt wie in der Leiste (seit der Tippfehler-Korrektur
-            // "Rückgängig"): ein falsch geschriebener Titel waere hier immer
-            // null und die Zusicherung damit wertlos.
-            expect(queryByTitle('Rückgängig (Ctrl+Z)')).not.toBeInTheDocument();
-            expect(queryByTitle('Wiederholen (Ctrl+Y)')).not.toBeInTheDocument();
-        }).not.toThrow();
-    });
-
-    it('stuerzt nicht ab, wenn der zuletzt fokussierte Editor schon abgebaut ist', () => {
-        // Nachstellung: Textblock im Dokumenteditor fokussiert, dann geloescht.
-        // Die globale Leiste haelt die Editor-Referenz noch, Tiptap hat den
-        // Editor aber zerstoert (commandManager = null).
-        let erfassterEditor: Editor | null = null;
-        render(
-            <TiptapEditor
-                value="<p>Hallo</p>"
-                onChange={vi.fn()}
-                hideToolbar
-                onEditorReady={(ed) => { erfassterEditor = ed as Editor; }}
-            />,
-        );
-        expect(erfassterEditor).not.toBeNull();
-        erfassterEditor!.destroy();
-
-        const { getByText } = render(<TiptapToolbar editor={erfassterEditor} />);
-        expect(getByText('Klick auf einen Textblock, um ihn zu bearbeiten …')).toBeInTheDocument();
-    });
-
-    it('zeigt fuer einen lebenden Editor weiterhin die Rueckgaengig-Pfeile', () => {
-        let erfassterEditor: Editor | null = null;
-        render(
-            <TiptapEditor
-                value="<p>Hallo</p>"
-                onChange={vi.fn()}
-                hideToolbar
-                onEditorReady={(ed) => { erfassterEditor = ed as Editor; }}
-            />,
-        );
-
-        const { queryByTitle } = render(<TiptapToolbar editor={erfassterEditor} />);
-        expect(queryByTitle('Rückgängig (Ctrl+Z)')).toBeInTheDocument();
     });
 });

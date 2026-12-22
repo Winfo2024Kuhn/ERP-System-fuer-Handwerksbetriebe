@@ -2,7 +2,7 @@ import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo, for
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { Pencil, Plus, Check, X } from 'lucide-react';
 import { useEditor } from '@tiptap/react';
-import { TiptapToolbar } from '../TiptapEditor';
+import { TiptapToolbar } from '../tiptap/TiptapToolbar';
 import type { TiptapAenderungsArt } from '../tiptapVerlauf';
 import { useDokumentVerlauf, type DokumentStand, type VerlaufsZiel, type VerlaufsMeldung } from './useDokumentVerlauf';
 import { useVerlaufTastatur } from './useVerlaufTastatur';
