@@ -259,11 +259,27 @@ Die Rechte hängen nicht an festen Abteilungsnummern, sondern an Haken je Abteil
 
 | Recht | Wirkung |
 |---|---|
-| **„Rechnungen genehmigen“** | „Sieht alle Eingangsrechnungen und kann sie genehmigen.“ |
-| **„Genehmigte Rechnungen sehen“** | „Sieht nur schon genehmigte Eingangsrechnungen (Buchhaltung).“ |
+| **„Rechnungen genehmigen“** | „Sieht alle Eingangsrechnungen, kann sie genehmigen und überweisen.“ |
+| **„Genehmigte Rechnungen sehen“** | „Sieht nur schon genehmigte Eingangsrechnungen und kann sie überweisen und als bezahlt markieren (Buchhaltung).“ |
 | keins von beiden | sieht unter Offene Posten keine Eingangsrechnungen |
 
 Zusätzlich legt die Tabelle „Dokumente & Belege“ je Abteilung und Dokumentart fest, was jemand **„Sehen“** und **„Scannen“** darf. Administratoren sehen alle Dokumentarten, brauchen zum Genehmigen aber ebenfalls das Abteilungsrecht. Ohne Recht zeigt die Spalte „Genehmigt“ den Hinweis „Nur mit dem Abteilungsrecht „Rechnungen genehmigen““. Lehnt der Server das Genehmigen trotzdem ab (Recht inzwischen entzogen), erklärt eine Meldung, dass das Recht je Abteilung unter Einstellungen → Abteilungen & Rechte vergeben wird.
+
+### 6.3 Nach der Freigabe gesperrt
+
+Die Rechnungsdaten einer genehmigten Rechnung oder Gutschrift ändert nur, wer „Rechnungen genehmigen“ darf. Alle anderen bekommen beim Speichern 403 „Diese Rechnung ist schon freigegeben. Ändern dürfen sie nur Mitarbeiter, die Rechnungen genehmigen dürfen.“ und es wird nichts gespeichert. Sonst ließe sich nach der Prüfung der Betrag ändern, den die Buchhaltung überweist.
+
+| Gesperrt | Weiter für alle frei |
+|---|---|
+| Nummer, Datum, Netto, Brutto, MwSt-Satz, Zahlungsziel (auch in Tagen), Skonto, Belegtyp, Lieferant, Bankverbindung der Rechnung; Zahlungsart, solange die Rechnung offen ist | „Bezahlt“, Bezahlt am, gezahlter Betrag, Liefertermin, Bestell- und Referenznummer, Projekt- und Kostenstellen-Zuordnung; Zahlungsart, wenn die Rechnung als bezahlt gespeichert wird |
+
+- Abgelehnt wird nur eine echte Änderung (100 = 100,00, leer = nicht gesetzt); der Dialog schickt immer alle Felder mit. Den MwSt-Satz leitet der Dialog aus Netto und Brutto ab: Sind beide da und unverändert, zählt er nicht.
+- **Neu auslesen** einer freigegebenen Rechnung: ohne Recht 403. Die Admin-Läufe „alle Dokumente neu auslesen“ und „Doppel löschen“ überspringen sie ohne Recht (`uebersprungen`).
+- **Andere Datei mit derselben Nummer** (z. B. nachgereichte E-Rechnung): Beim Einlesen bekommt ein vorhandener Beleg sonst die genaueren Werte aus der E-Rechnung. Eine freigegebene Rechnung bleibt dabei immer unverändert.
+- **Höchstbetrag:** Ohne „Rechnungen genehmigen“ lässt sich in der Sammelüberweisung höchstens der Rechnungsbetrag überweisen und als bezahlt markieren (400 „Der Betrag darf nicht höher sein als der Rechnungsbetrag.“).
+- **Bekannte Grenze:** Speichert jemand ohne „Rechnungen genehmigen“ die Rechnung als bezahlt, ändert dabei die Zahlungsart und nimmt „Bezahlt“ danach zurück, ist aus einer Lastschrift eine Überweisung geworden. Betrag und bestätigtes Konto bleiben geschützt.
+
+Die Regel steht nur in `FreigegebeneRechnungSperre` (Höchstbetrag: `GezahltBetrag.pruefeHoechstensRechnung`).
 
 ---
 
@@ -380,10 +396,10 @@ In Offene Posten › Eingangsrechnungen zeigen die Spalten „Fällig“, „Sko
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/{dokumentId}` | Ein Dokument laden |
-| `PUT` | `/{dokumentId}` | Typ und Geschäftsdaten ändern (inkl. bezahlt/Skonto; nicht Genehmigung). Braucht die Bearbeitungssperre, sonst 409. `null` = unverändert; mit `geschaeftsdaten.zahlungsangabenVollstaendig: true` (Dialog „Dokument bearbeiten“) löschen `null`/leerer Text die Zahlungsangaben (Zahlungsziel, Netto-/Skonto-Tage, Skonto-Prozent, Zahlungsart, Bezahlt am, tatsächlich gezahlt, mit Skonto, MwSt-Satz). |
+| `PUT` | `/{dokumentId}` | Typ und Geschäftsdaten ändern (inkl. bezahlt/Skonto; nicht Genehmigung). Braucht die Bearbeitungssperre, sonst 409; bei freigegebenen Rechnungen siehe 6.3. `null` = unverändert; mit `geschaeftsdaten.zahlungsangabenVollstaendig: true` (Dialog „Dokument bearbeiten“) löschen `null`/leerer Text die Zahlungsangaben (Zahlungsziel, Netto-/Skonto-Tage, Skonto-Prozent, Zahlungsart, Bezahlt am, tatsächlich gezahlt, mit Skonto, MwSt-Satz). |
 | `DELETE` | `/{dokumentId}` | Dokument löschen (nur Admin). Rechnungen und Gutschriften sind aus GoBD-Gründen gesperrt (422) – vorher den Typ auf „Sonstiges“ ändern. |
 | `GET` | `/{dokumentId}/download` | Dokument herunterladen |
-| `POST` | `/{dokumentId}/reanalyze` | Ein Dokument neu auslesen |
+| `POST` | `/{dokumentId}/reanalyze` | Ein Dokument neu auslesen (freigegebene Rechnung: siehe 6.3) |
 | `POST` | `/lieferant/{lieferantId}/reanalyze` | Alle Dokumente eines Lieferanten neu auslesen (Admin) |
 | `POST` | `/relink-all` | Dokumentenketten aller Lieferanten neu abgleichen (Admin) |
 | `POST` | `/lieferant/{lieferantId}/relink` | Dokumentenketten eines Lieferanten neu abgleichen (Admin) |

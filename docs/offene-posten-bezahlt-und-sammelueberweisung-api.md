@@ -5,8 +5,30 @@ Beträge in Euro als JSON-Zahl mit höchstens 2 Nachkommastellen. Datum als `yyy
 Fehler: `400 {message}` in Handwerker-Sprache, `401`, `403 {message}`, `404`.
 
 **Recht „Rechnungen genehmigen“** = dieselbe Prüfung wie heute bei `PATCH /api/offene-posten/eingang/{id}/genehmigen`
-(`darfGenehmigen` im `EingangsrechnungDto`). Es gilt für: Bankverbindung bestätigen, Bankverbindung als bestätigt
-anlegen, Sammelüberweisung (Vorschau, Datei, Sammel-Bezahlt). Ohne Recht → `403 {message: "Das dürfen nur Mitarbeiter, die Rechnungen genehmigen dürfen."}`.
+(`darfGenehmigen` im `EingangsrechnungDto`). Es gilt für: Rechnung genehmigen, Bankverbindung bestätigen, Bankverbindung
+als bestätigt anlegen, Standard-Bankverbindung festlegen, Glocke `BANKVERBINDUNG_NEU`. Ohne Recht →
+`403 {message: "Das dürfen nur Mitarbeiter, die Rechnungen genehmigen dürfen."}` (Standard festlegen: eigener Satz, siehe B).
+
+**Sammelüberweisung (Vorschau, Datei, Sammel-Bezahlt): „Genehmigte Rechnungen sehen“ oder „Rechnungen genehmigen“.**
+Ablauf im Betrieb: Der Werkstattmeister prüft und genehmigt die Rechnung, die Buchhaltung lädt danach die Datei für die
+Bank herunter, ohne selbst genehmigen zu dürfen. Ohne beide Rechte →
+`403 {message: "Das dürfen nur Mitarbeiter, die Eingangsrechnungen sehen oder genehmigen dürfen."}`.
+- Mit „genehmigen“: alle Rechnungen; nicht genehmigte erscheinen in der Vorschau mit Sperrgrund „Noch nicht genehmigt“.
+- Mit nur „sehen“: nicht genehmigte Rechnungen gibt es für den Aufrufer nicht, auch nicht über eine direkte ID (Vorschau
+  und Datei lassen sie weg wie unbekannte, Sammel-Bezahlt zählt sie als übersprungen).
+- **Drei Haken je Abteilung** braucht die Buchhaltung dafür (Einstellungen → Abteilungen & Rechte):
+  1. Eingangsrechnungen → „Genehmigte Rechnungen sehen“ (oder „Rechnungen genehmigen“);
+  2. „Finanzen & Controlling“ (`darfFinanzenSehen`), sonst 403 für alles unter `/api/offene-posten/**`;
+  3. Dokumente & Belege → Rechnung „Sehen“ (Dokumenttyp-Recht), sonst gibt es die Rechnungen für den Aufrufer nicht:
+     Vorschau leer, Datei 400 „Keine der ausgewählten Rechnungen kann überwiesen werden.“, Sammel-Bezahlt überspringt sie.
+- Nicht genehmigte Rechnungen und unbestätigte Bankverbindungen kommen nie in die Datei.
+- **Höchstbetrag ohne „Rechnungen genehmigen“:** In `POST …/sammelueberweisung` und `POST …/bezahlt-sammel` darf der Betrag
+  je Rechnung höchstens `betragBrutto` sein, sonst `400 {message: "Der Betrag darf nicht höher sein als der Rechnungsbetrag."}`.
+  Es entsteht keine Datei bzw. keine Rechnung wird als bezahlt markiert. Geprüft werden nur Rechnungen, die der Aufrufer
+  sieht und die überweisbar sind; alle anderen fallen wie bisher still weg. Mit „genehmigen“ ist auch mehr erlaubt.
+- **Nach der Freigabe gesperrt:** Rechnungsdaten einer genehmigten Rechnung ändert über `PUT /api/lieferant-dokumente/{id}`
+  nur, wer genehmigen darf, sonst `403 {message: "Diese Rechnung ist schon freigegeben. Ändern dürfen sie nur Mitarbeiter,
+  die Rechnungen genehmigen dürfen."}`. Felder und Ausnahmen: `docs/LIEFERANTEN_DOKUMENTEN.md`, Abschnitt 6.3.
 
 ---
 
@@ -121,6 +143,8 @@ und noch nicht bezahlt ist. Glocke: eigene Quelle für unbestätigte, aktive Ban
 
 ## C. Sammelüberweisung (#546)
 
+Recht für alle drei Endpunkte: „Genehmigte Rechnungen sehen“ oder „Rechnungen genehmigen“ (siehe oben).
+
 `EingangsrechnungDto` bekommt:
 - `vorschlagGezahltBrutto` (number|null): Skonto-Betrag, wenn die Skontofrist heute noch läuft, sonst `betragBrutto`;
   bei Gutschriften `null`.
@@ -153,7 +177,8 @@ Body: `{ "ids": number[] (1–200), "ausfuehrungsdatum": "yyyy-MM-dd" }` (heute 
 - `betrag`: Brutto minus Skonto, wenn `ausfuehrungsdatum` ≤ Skontofrist, sonst brutto.
 - `anzahl`/`summe` nur über Posten ohne `sperrgrund`.
 - `auftraggeberFehler`: „In den Firmendaten fehlt die eigene IBAN.“ bzw. „… ist ungültig.“ oder `null`.
-- Unbekannte/nicht sichtbare ids werden weggelassen (gleiche Sichtbarkeit wie `GET /eingang`).
+- Unbekannte/nicht sichtbare ids werden weggelassen (gleiche Sichtbarkeit wie `GET /eingang`: mit nur „sehen“ auch nicht
+  genehmigte).
 
 Die Vorschau liefert zusätzlich je Posten `betragBrutto` (voller Betrag) und `skontoBetrag` (number|null, Betrag mit Skonto,
 wenn die Rechnung Skonto hat – unabhängig von der Frist) sowie `skontoProzent` und `skontoFrist`, damit das Frontend die
@@ -165,7 +190,7 @@ Skonto-Betrag vorbelegt und änderbar. Die Datei wird mit den (ggf. geänderten)
 ### `POST /api/offene-posten/eingang/sammelueberweisung` → 200 Datei
 Body: `{ "ausfuehrungsdatum": "yyyy-MM-dd", "posten": [ { "id": number, "betrag"?: number } ] }` (1–200 Posten).
 `betrag` fehlt → berechneter Betrag wie in der Vorschau; gesetzt → > 0 und ≤ 99.999.999,99, 2 Nachkommastellen, sonst 400
-„Bitte gib für jede Rechnung einen Betrag über 0 € ein.“ Posten mit Sperrgrund werden weggelassen. Antwort `application/xml`, `Content-Disposition: attachment; filename="Sammelueberweisung_<ausfuehrungsdatum>.xml"`.
+„Bitte gib für jede Rechnung einen Betrag über 0 € ein.“ Posten mit Sperrgrund und nicht sichtbare (wie in der Vorschau) werden weggelassen. Antwort `application/xml`, `Content-Disposition: attachment; filename="Sammelueberweisung_<ausfuehrungsdatum>.xml"`.
 SEPA pain.001.001.09 (Namespace `urn:iso:std:iso:20022:tech:xsd:pain.001.001.09`), eine `PmtInf`, ein `CdtTrfTxInf` je Posten
 ohne Sperrgrund. Auftraggeber aus `Firmeninformation` (Name, IBAN, BIC falls vorhanden). Empfänger = `kontoinhaber`, sonst Lieferantenname
 (max. 70 Zeichen); Verwendungszweck = Rechnungsnummer + „ Kd-Nr <eigeneKundennummer>“ (max. 140). Texte auf den SEPA-Zeichensatz

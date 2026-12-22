@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -18,7 +18,9 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
+import org.example.kalkulationsprogramm.domain.Abteilung;
 import org.example.kalkulationsprogramm.domain.BankverbindungQuelle;
 import org.example.kalkulationsprogramm.domain.Firmeninformation;
 import org.example.kalkulationsprogramm.domain.LieferantBankverbindung;
@@ -26,11 +28,14 @@ import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.offeneposten.SammelueberweisungAnfrage;
 import org.example.kalkulationsprogramm.dto.offeneposten.SammelueberweisungVorschauAnfrage;
 import org.example.kalkulationsprogramm.repository.FirmeninformationRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
+import org.example.kalkulationsprogramm.service.FrontendUserProfileService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
+import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungenJeLieferant;
 import org.example.kalkulationsprogramm.service.offeneposten.RechnungsGenehmigungRecht;
 import org.example.kalkulationsprogramm.service.offeneposten.UeberweisungsPruefung;
@@ -47,7 +52,7 @@ class SammelueberweisungServiceTest {
 
     private LieferantGeschaeftsdokumentRepository repository;
     private LieferantDokumentZugriffService zugriff;
-    private RechnungsGenehmigungRecht recht;
+    private AnmeldeCodes anmeldeCodes;
     private BankverbindungenJeLieferant verbindungen;
     private FirmeninformationRepository firma;
     private SammelueberweisungService service;
@@ -59,7 +64,9 @@ class SammelueberweisungServiceTest {
     void setUp() {
         repository = mock(LieferantGeschaeftsdokumentRepository.class);
         zugriff = mock(LieferantDokumentZugriffService.class);
-        recht = mock(RechnungsGenehmigungRecht.class);
+        anmeldeCodes = mock(AnmeldeCodes.class);
+        var recht = new RechnungsGenehmigungRecht(anmeldeCodes, mock(FrontendUserProfileService.class));
+        rechte(true, false);
         verbindungen = mock(BankverbindungenJeLieferant.class);
         firma = mock(FirmeninformationRepository.class);
         Clock clock = Clock.fixed(HEUTE.atTime(10, 15).atZone(ZoneId.systemDefault()).toInstant(),
@@ -87,6 +94,18 @@ class SammelueberweisungServiceTest {
         konto.setAktiv(true);
         konto.setQuelle(BankverbindungQuelle.HAND);
         when(verbindungen.fuer(anyCollection())).thenReturn(Map.of(7L, List.of(konto)));
+    }
+
+    /** Der Aufrufer (Token „t“) mit den Haken seiner Abteilung; das Recht selbst ist echt. */
+    private void rechte(boolean genehmigen, boolean sehen) {
+        var abteilung = new Abteilung();
+        abteilung.setDarfRechnungenGenehmigen(genehmigen);
+        abteilung.setDarfRechnungenSehen(sehen);
+        var mitarbeiter = new Mitarbeiter();
+        mitarbeiter.setVorname("Max");
+        mitarbeiter.setNachname("Mustermann");
+        mitarbeiter.getAbteilungen().add(abteilung);
+        when(anmeldeCodes.findeAktiven("t")).thenReturn(Optional.of(mitarbeiter));
     }
 
     private LieferantGeschaeftsdokument rechnung(long id, String brutto) {
@@ -176,13 +195,85 @@ class SammelueberweisungServiceTest {
     }
 
     @Test
-    void ohneRechtVerboten() {
-        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, RechnungsGenehmigungRecht.KEIN_RECHT))
-                .when(recht).pruefeGenehmigen(any(), any());
+    void ohneSehenUndGenehmigenVerboten() {
+        rechte(false, false);
 
         assertThatThrownBy(() -> service.vorschau(new SammelueberweisungVorschauAnfrage(List.of(1L), HEUTE), "t", null))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+                .isInstanceOfSatisfying(ResponseStatusException.class, SammelueberweisungServiceTest::istOhneRecht);
+        assertThatThrownBy(() -> service.datei(dateiAnfrage(1L), "t", null))
+                .isInstanceOfSatisfying(ResponseStatusException.class, SammelueberweisungServiceTest::istOhneRecht);
+        verifyNoInteractions(repository);
+    }
+
+    private static void istOhneRecht(ResponseStatusException e) {
+        assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(e.getReason())
+                .isEqualTo("Das dürfen nur Mitarbeiter, die Eingangsrechnungen sehen oder genehmigen dürfen.");
+    }
+
+    private static SammelueberweisungAnfrage dateiAnfrage(Long... ids) {
+        return new SammelueberweisungAnfrage(HEUTE, Stream.of(ids)
+                .map(id -> new SammelueberweisungAnfrage.Posten(id, null)).toList());
+    }
+
+    /** Buchhaltung: „Genehmigte Rechnungen sehen“ reicht – nicht genehmigte gibt es für sie nicht. */
+    @Test
+    void nurSehenBekommtGenehmigteAberKeineNichtGenehmigten() {
+        rechte(false, true);
+        var offen = rechnung(2, "50.00");
+        offen.setGenehmigt(false);
+        var unklar = rechnung(3, "60.00");
+        unklar.setGenehmigt(null);
+        gibt(rechnung(1, "100.00"), offen, unklar);
+
+        var vorschau = service.vorschau(new SammelueberweisungVorschauAnfrage(List.of(1L, 2L, 3L), HEUTE), "t", null);
+        String xml = new String(service.datei(dateiAnfrage(1L, 2L, 3L), "t", null).inhalt(), StandardCharsets.UTF_8);
+
+        assertThat(vorschau.posten()).extracting(p -> p.id()).containsExactly(1L);
+        assertThat(vorschau.anzahl()).isEqualTo(1);
+        assertThat(vorschau.summe()).isEqualByComparingTo("100.00");
+        assertThat(xml).contains("<NbOfTxs>1</NbOfTxs>").contains("RE-1").doesNotContain("RE-2", "RE-3");
+    }
+
+    @Test
+    void nurSehenOhneGenehmigteRechnungErzeugtKeineDatei() {
+        rechte(false, true);
+        var offen = rechnung(2, "50.00");
+        offen.setGenehmigt(false);
+        gibt(offen);
+
+        assertThatThrownBy(() -> service.datei(dateiAnfrage(2L), "t", null))
+                .hasMessageContaining(SammelueberweisungService.NICHTS_UEBERWEISBAR);
+    }
+
+    @Test
+    void nurSehenOhneDokumenttypRechtRechnungBekommtNichts() {
+        rechte(false, true);
+        when(zugriff.sichtbareTypen(any(), any())).thenReturn(Optional.of(EnumSet.of(LieferantDokumentTyp.LIEFERSCHEIN)));
+        gibt(rechnung(1, "100.00"));
+
+        var vorschau = service.vorschau(new SammelueberweisungVorschauAnfrage(List.of(1L), HEUTE), "t", null);
+
+        assertThat(vorschau.posten()).isEmpty();
+        assertThat(vorschau.anzahl()).isZero();
+        assertThatThrownBy(() -> service.datei(dateiAnfrage(1L), "t", null))
+                .isInstanceOfSatisfying(ResponseStatusException.class, e -> {
+                    assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(e.getReason()).isEqualTo(SammelueberweisungService.NICHTS_UEBERWEISBAR);
+                });
+    }
+
+    @Test
+    void nurSehenBekommtUnbestaetigteBankverbindungGesperrt() {
+        rechte(false, true);
+        konto.setBestaetigt(false);
+        gibt(rechnung(1, "100.00"));
+
+        var vorschau = service.vorschau(new SammelueberweisungVorschauAnfrage(List.of(1L), HEUTE), "t", null);
+
+        assertThat(vorschau.posten().get(0).sperrgrund()).isNotNull();
+        assertThatThrownBy(() -> service.datei(dateiAnfrage(1L), "t", null))
+                .hasMessageContaining(SammelueberweisungService.NICHTS_UEBERWEISBAR);
     }
 
     @Test
@@ -268,5 +359,39 @@ class SammelueberweisungServiceTest {
         var vorschau = service.vorschau(new SammelueberweisungVorschauAnfrage(List.of(1L), HEUTE), "t", null);
 
         assertThat(vorschau.posten().get(0).sperrgrund()).isEqualTo(UeberweisungsPruefung.GUTSCHRIFT);
+    }
+
+    @Test
+    void dateiOhneGenehmigungsrechtHoechstensRechnungsbetrag() {
+        rechte(false, true);
+        var nichtGenehmigt = rechnung(2, "50.00");
+        nichtGenehmigt.setGenehmigt(false);
+        gibt(rechnung(1, "100.00"), nichtGenehmigt);
+
+        assertThatThrownBy(() -> service.datei(betraege("100.01", "50.00"), "t", null))
+                .isInstanceOfSatisfying(ResponseStatusException.class, e -> {
+                    assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(e.getReason()).isEqualTo("Der Betrag darf nicht höher sein als der Rechnungsbetrag.");
+                });
+
+        // Rechnung 2 sieht der Aufrufer nicht: keine Meldung zu ihrem Betrag, sie fehlt nur in der Datei.
+        assertThat(xml(betraege("100", "999.00"))).contains("<NbOfTxs>1</NbOfTxs>").contains(">100.00<");
+    }
+
+    @Test
+    void dateiMitGenehmigungsrechtAuchMehrAlsRechnungsbetrag() {
+        gibt(rechnung(1, "100.00"));
+
+        assertThat(xml(betraege("100.01", null))).contains(">100.01<");
+    }
+
+    private String xml(SammelueberweisungAnfrage anfrage) {
+        return new String(service.datei(anfrage, "t", null).inhalt(), StandardCharsets.UTF_8);
+    }
+
+    private static SammelueberweisungAnfrage betraege(String erster, String zweiter) {
+        return new SammelueberweisungAnfrage(HEUTE, List.of(
+                new SammelueberweisungAnfrage.Posten(1L, new BigDecimal(erster)),
+                new SammelueberweisungAnfrage.Posten(2L, zweiter == null ? null : new BigDecimal(zweiter))));
     }
 }

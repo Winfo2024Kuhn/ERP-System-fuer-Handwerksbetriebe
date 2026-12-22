@@ -31,6 +31,7 @@ import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
 import org.example.kalkulationsprogramm.service.LieferantGeschaeftsdatenUebernahme;
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
+import org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ContentDisposition;
@@ -69,6 +70,7 @@ public class LieferantDokumentController {
     private final org.example.kalkulationsprogramm.repository.EmailAttachmentRepository emailAttachmentRepository;
     private final DatensatzLockService dokumentLockService;
     private final LieferantDokumentDateiService dokumentDateiService;
+    private final FreigegebeneRechnungSperre freigabeSperre;
 
     private FrontendUserPrincipal principal(Authentication authentication) {
         if (authentication == null || authentication.getPrincipal() == null) {
@@ -84,7 +86,8 @@ public class LieferantDokumentController {
      * Aktualisiert ein Lieferanten-Dokument und dessen Geschäftsdaten.
      * Speichern setzt voraus, dass der Caller das Soft-Lock haelt — sonst
      * 409 Conflict, damit nicht zwei Bueromitarbeiter parallel an derselben
-     * Eingangsrechnung arbeiten.
+     * Eingangsrechnung arbeiten. Rechnungsdaten einer freigegebenen Rechnung: siehe
+     * {@link FreigegebeneRechnungSperre} (403).
      */
     @PutMapping("/{dokumentId}")
     @Transactional
@@ -113,6 +116,7 @@ public class LieferantDokumentController {
         }
 
         List<Object> kettenMerkmaleVorher = kettenMerkmale(dokument);
+        var standVorher = freigabeSperre.merke(dokument);
 
         // Dokumenttyp aktualisieren – nie auf einen Typ, den der Aufrufer selbst nicht sehen darf
         if (request.typ != null) {
@@ -140,6 +144,8 @@ public class LieferantDokumentController {
             // Prüft Datum und Textlängen (sonst 400) und übernimmt die Felder
             LieferantGeschaeftsdatenUebernahme.uebernimm(request.geschaeftsdaten, gd, LocalDate.now());
         }
+
+        freigabeSperre.pruefeAenderung(standVorher, dokument, null, authentication);
 
         // Speichern
         geschaeftsdokumentRepository.save(gd);
@@ -191,15 +197,18 @@ public class LieferantDokumentController {
     /**
      * Re-analysiert alle Dokumente eines Lieferanten.
      * Nützlich, um nach Verbesserungen am Extractor/KI alle Dokumente neu zu
-     * verarbeiten.
+     * verarbeiten. Freigegebene Rechnungen überspringt der Lauf, wenn der Aufrufer nicht
+     * genehmigen darf ({@link FreigegebeneRechnungSperre}).
      */
     @PostMapping("/lieferant/{lieferantId}/reanalyze")
-    public ResponseEntity<Map<String, Object>> reanalyzeByLieferant(@PathVariable Long lieferantId) {
+    public ResponseEntity<Map<String, Object>> reanalyzeByLieferant(@PathVariable Long lieferantId,
+            Authentication authentication) {
         log.info("Starte Re-Analyse aller Dokumente für Lieferant {}", lieferantId);
 
         // Nur IDs laden um Session-Konflikte zu vermeiden
-        List<Long> dokumentIds = dokumentRepository.findByLieferantIdOrderByUploadDatumDesc(lieferantId)
-                .stream()
+        List<LieferantDokument> alle = dokumentRepository.findByLieferantIdOrderByUploadDatumDesc(lieferantId);
+        List<Long> dokumentIds = alle.stream()
+                .filter(d -> !freigabeSperre.istGesperrt(d, null, authentication))
                 .map(LieferantDokument::getId)
                 .toList();
 
@@ -231,9 +240,10 @@ public class LieferantDokumentController {
 
         return ResponseEntity.ok(Map.of(
                 "lieferantId", lieferantId,
-                "gesamt", dokumentIds.size(),
+                "gesamt", alle.size(),
                 "erfolgreich", erfolgreich,
-                "fehlgeschlagen", fehlgeschlagen));
+                "fehlgeschlagen", fehlgeschlagen,
+                "uebersprungen", alle.size() - dokumentIds.size()));
     }
 
     /**
@@ -259,7 +269,8 @@ public class LieferantDokumentController {
     }
 
     /**
-     * Re-analysiert ein einzelnes Dokument.
+     * Re-analysiert ein einzelnes Dokument. Eine freigegebene Rechnung nur mit dem Recht
+     * „Rechnungen genehmigen“, sonst 403 ({@link FreigegebeneRechnungSperre}).
      */
     @PostMapping("/{dokumentId}/reanalyze")
     public ResponseEntity<LieferantDokumentDto.Response> reanalyzeDokument(@PathVariable Long dokumentId,
@@ -275,6 +286,7 @@ public class LieferantDokumentController {
         if (dokument == null || !sichtbareTypen.get().contains(dokument.getTyp())) {
             return ResponseEntity.notFound().build();
         }
+        freigabeSperre.pruefeAustausch(dokument, token, authentication);
 
         try {
             var result = analyseService.analysiereDokument(dokument);
@@ -570,11 +582,12 @@ public class LieferantDokumentController {
 
     /**
      * Löscht alle doppelten Dokumente. Pro dokumentNummer + Lieferant wird nur das
-     * älteste (kleinste ID) behalten – alle anderen werden gelöscht.
+     * älteste (kleinste ID) behalten – alle anderen werden gelöscht. Freigegebene Rechnungen
+     * bleiben stehen, wenn der Aufrufer nicht genehmigen darf.
      */
     @DeleteMapping("/duplicates")
     @Transactional
-    public ResponseEntity<Map<String, Object>> deleteDuplicates() {
+    public ResponseEntity<Map<String, Object>> deleteDuplicates(Authentication authentication) {
         log.info("Starte Duplikat-Bereinigung...");
 
         List<Object[]> duplicates = geschaeftsdokumentRepository.findAllDuplicates();
@@ -597,6 +610,7 @@ public class LieferantDokumentController {
         }
 
         int geloescht = 0;
+        int uebersprungen = 0;
         int fehler = 0;
 
         for (var entry : gruppen.entrySet()) {
@@ -606,7 +620,9 @@ public class LieferantDokumentController {
                 Long idToDelete = ids.get(i);
                 try {
                     var dokument = dokumentRepository.findById(idToDelete).orElse(null);
-                    if (dokument != null) {
+                    if (freigabeSperre.istGesperrt(dokument, null, authentication)) {
+                        uebersprungen++;
+                    } else if (dokument != null) {
                         log.info("Lösche Duplikat: ID={}, DokNr={}, Lieferant={}", 
                                 idToDelete, entry.getKey().split("_")[1],
                                 dokument.getLieferant() != null ? dokument.getLieferant().getLieferantenname() : "?");
@@ -643,6 +659,7 @@ public class LieferantDokumentController {
         return ResponseEntity.ok(Map.of(
                 "message", geloescht + " Duplikate gelöscht",
                 "geloescht", geloescht,
+                "uebersprungen", uebersprungen,
                 "fehler", fehler,
                 "gruppenBereinigt", gruppen.size()));
     }

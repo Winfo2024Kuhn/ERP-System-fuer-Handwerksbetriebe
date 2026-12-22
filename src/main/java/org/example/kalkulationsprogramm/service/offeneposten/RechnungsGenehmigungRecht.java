@@ -22,6 +22,10 @@ import lombok.RequiredArgsConstructor;
  * Eine Stelle für Offene Posten (Liste, Genehmigen), Sammelüberweisung und das Bestätigen von
  * Lieferanten-Bankverbindungen.
  *
+ * <p>Genehmigen und Bankverbindungen bestätigen braucht „genehmigen“ ({@link #pruefeGenehmigen}). Für die
+ * Sammelüberweisung reicht eines der beiden Rechte ({@link #pruefeSehenOderGenehmigen}): Der Meister
+ * genehmigt die Rechnung, die Buchhaltung überweist sie.
+ *
  * <p>Der Mitarbeiter kommt aus dem Handy-Anmeldecode ({@code X-Auth-Token}, nur aktive) oder aus der
  * PC-Anmeldung (Profil → Mitarbeiter). Ohne Mitarbeiter gibt es kein Recht.
  */
@@ -31,6 +35,10 @@ public class RechnungsGenehmigungRecht {
 
     /** 403-Meldung für alle Aktionen, die das Recht „Rechnungen genehmigen“ brauchen. */
     public static final String KEIN_RECHT = "Das dürfen nur Mitarbeiter, die Rechnungen genehmigen dürfen.";
+
+    /** 403-Meldung der Sammelüberweisung, wenn weder „sehen“ noch „genehmigen“ da ist. */
+    public static final String KEIN_LESERECHT =
+            "Das dürfen nur Mitarbeiter, die Eingangsrechnungen sehen oder genehmigen dürfen.";
 
     private final AnmeldeCodes anmeldeCodes;
     private final FrontendUserProfileService frontendUserProfileService;
@@ -84,6 +92,18 @@ public class RechnungsGenehmigungRecht {
         if (!darfGenehmigen(token, authentication)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, KEIN_RECHT);
         }
+    }
+
+    /**
+     * Die Sicht des Aufrufers, wenn er Eingangsrechnungen sehen oder genehmigen darf; sonst 403 mit
+     * {@link #KEIN_LESERECHT}. Der Aufrufer filtert geladene Rechnungen mit {@link Sicht#zeigt}.
+     */
+    public Sicht pruefeSehenOderGenehmigen(String token, Authentication authentication) {
+        Sicht sicht = sicht(token, authentication);
+        if (!sicht.darfGenehmigen() && !sicht.darfSehen()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, KEIN_LESERECHT);
+        }
+        return sicht;
     }
 
     private static boolean hat(Mitarbeiter mitarbeiter, Function<Abteilung, Boolean> haken) {

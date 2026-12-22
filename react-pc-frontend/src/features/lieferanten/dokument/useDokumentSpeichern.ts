@@ -25,9 +25,9 @@ interface Optionen {
 
 const SPEICHERN_FEHLER = 'Das Dokument konnte nicht gespeichert werden.';
 
-/** Bei 400 sagt der Server in Klartext, was nicht passt; sonst der allgemeine Text. */
+/** Bei 400 und 403 (z. B. Rechnung schon freigegeben) sagt der Server in Klartext, was nicht passt; sonst der allgemeine Text. */
 async function serverMeldung(res: Response): Promise<string> {
-    if (res.status !== 400) return SPEICHERN_FEHLER;
+    if (res.status !== 400 && res.status !== 403) return SPEICHERN_FEHLER;
     const body = await res.json().catch(() => null);
     return body && typeof body.message === 'string' && body.message.trim() ? body.message : SPEICHERN_FEHLER;
 }

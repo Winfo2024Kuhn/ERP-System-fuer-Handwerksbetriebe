@@ -133,11 +133,11 @@ Die Rechte werden unter Einstellungen → **Berechtigungen** pro Abteilung verge
 
 | Recht | Wirkung |
 |---|---|
-| **Rechnungen genehmigen** | Sieht alle Eingangsrechnungen, kann genehmigen |
-| **Genehmigte Rechnungen sehen** | Sieht nur genehmigte Eingangsrechnungen |
+| **Rechnungen genehmigen** | Sieht alle Eingangsrechnungen, kann sie genehmigen und überweisen (Sammelüberweisung; in die Datei kommen nur genehmigte) |
+| **Genehmigte Rechnungen sehen** | Sieht nur genehmigte Eingangsrechnungen, kann sie überweisen (Sammelüberweisung) und als bezahlt markieren |
 | keines von beiden | Sieht keine Eingangsrechnungen |
 
-Zusätzlich gilt, welche Lieferanten-Dokumenttypen die Abteilung überhaupt sehen darf. Typische Aufteilung: Büro genehmigt, Buchhaltung sieht nur Genehmigtes.
+Zusätzlich gilt, welche Lieferanten-Dokumenttypen die Abteilung überhaupt sehen darf. Typische Aufteilung: Büro genehmigt, Buchhaltung sieht nur Genehmigtes und überweist es.
 
 ### 4.2 Genehmigungsprozess
 

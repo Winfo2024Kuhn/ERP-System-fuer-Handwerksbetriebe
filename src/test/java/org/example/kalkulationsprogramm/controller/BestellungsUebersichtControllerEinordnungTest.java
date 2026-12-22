@@ -638,22 +638,15 @@ class BestellungsUebersichtControllerEinordnungTest {
     }
 
     @Test
-    void geschaeftsdatenEinesNichtSichtbarenTypsGeben404UndWerdenNichtGeaendert() {
+    void geschaeftsdatenEinesNichtSichtbarenTypsGeben404() {
         sichtbar(LieferantDokumentTyp.LIEFERSCHEIN);
         LieferantGeschaeftsdokument gd = geschaeftsdaten(LocalDate.of(2026, 9, 1));
         gd.setId(5L);
         gd.setDokumentNummer("RE-1");
         gd.setDokument(dokument(5L, LieferantDokumentTyp.RECHNUNG));
         when(geschaeftsdokumentRepository.findById(5L)).thenReturn(java.util.Optional.of(gd));
-        var aenderung = new BestellungsUebersichtController.GeschaeftsdatenDto();
-        aenderung.dokumentNummer = "RE-GEAENDERT";
 
         assertThat(controller.getGeschaeftsdaten(5L, null, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(controller.updateGeschaeftsdaten(5L, aenderung, null, null).getStatusCode())
-                .isEqualTo(HttpStatus.NOT_FOUND);
-
-        assertThat(gd.getDokumentNummer()).isEqualTo("RE-1");
-        org.mockito.Mockito.verify(geschaeftsdokumentRepository, org.mockito.Mockito.never()).save(any());
     }
 
     @Test
@@ -681,22 +674,5 @@ class BestellungsUebersichtControllerEinordnungTest {
 
         assertThat(controller.getZuordnungen(5L, null, null).getBody()).isEmpty();
         org.mockito.Mockito.verifyNoInteractions(projektAnteilRepository);
-    }
-
-    @Test
-    void geschaeftsdatenVonHandGespeichertNehmenDieMarkierungUnsichererWerteWeg() {
-        sichtbar(LieferantDokumentTyp.RECHNUNG);
-        LieferantGeschaeftsdokument gd = geschaeftsdaten(LocalDate.of(2026, 9, 1));
-        gd.setId(5L);
-        gd.setManuellePruefungErforderlich(true);
-        gd.setDokument(dokument(5L, LieferantDokumentTyp.RECHNUNG));
-        when(geschaeftsdokumentRepository.findById(5L)).thenReturn(java.util.Optional.of(gd));
-        var aenderung = new BestellungsUebersichtController.GeschaeftsdatenDto();
-        aenderung.dokumentNummer = "MM-2026-0001";
-
-        assertThat(controller.updateGeschaeftsdaten(5L, aenderung, null, null).getStatusCode())
-                .isEqualTo(HttpStatus.OK);
-
-        assertThat(gd.getManuellePruefungErforderlich()).isFalse();
     }
 }

@@ -1,9 +1,11 @@
 package org.example.kalkulationsprogramm.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -25,10 +27,12 @@ import org.example.kalkulationsprogramm.config.CloudflareAccessJwtFilter;
 import org.example.kalkulationsprogramm.config.FrontendUserDetailsService;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import org.example.kalkulationsprogramm.config.SecurityConfig;
+import org.example.kalkulationsprogramm.domain.Abteilung;
 import org.example.kalkulationsprogramm.domain.BankverbindungQuelle;
 import org.example.kalkulationsprogramm.domain.FrontendUserRole;
 import org.example.kalkulationsprogramm.domain.LieferantBankverbindung;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.repository.LieferantBankverbindungRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.service.lieferantbankverbindung.LieferantBankverbindungService;
@@ -253,6 +257,24 @@ class LieferantBankverbindungControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.bestaetigt").value(true))
                 .andExpect(jsonPath("$.bestaetigtVon").value("Max Mustermann"));
+    }
+
+    /** „Genehmigte Rechnungen sehen“ reicht für die Sammelüberweisung, nie zum Bestätigen eines Kontos. */
+    @Test
+    void nurRechnungenSehenDarfNichtBestaetigen() throws Exception {
+        var verbindung = vorhandene();
+        var buchhaltung = new Abteilung();
+        buchhaltung.setDarfRechnungenSehen(true);
+        var max = new Mitarbeiter();
+        max.getAbteilungen().add(buchhaltung);
+        given(recht.mitarbeiter(any(), any())).willReturn(max);
+        doCallRealMethod().when(recht).darfGenehmigen(any(), any());
+        doCallRealMethod().when(recht).pruefeGenehmigen(any(), any());
+
+        mvc.perform(post(BASIS + "/3/bestaetigen").with(buero()).with(csrf()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(RechnungsGenehmigungRecht.KEIN_RECHT));
+        assertThat(verbindung.isBestaetigt()).isFalse();
     }
 
     @Test

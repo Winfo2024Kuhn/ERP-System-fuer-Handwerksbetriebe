@@ -48,6 +48,7 @@ import org.example.kalkulationsprogramm.service.ki.KiFunktion;
 import org.example.kalkulationsprogramm.service.ki.KiModellStufe;
 import org.example.kalkulationsprogramm.service.ki.KiNichtVerfuegbar;
 import org.example.kalkulationsprogramm.service.ki.KiTeil;
+import org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre;
 import org.hibernate.Hibernate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -1142,10 +1143,13 @@ public class DokumentAnalyseService {
             // die eigenen per orphanRemoval löschen.
             LieferantGeschaeftsdokument partner = findePartnerMitGleicherNummer(freshDokument, geschaeftsdaten);
             List<AusgelesenePosition> partnerPositionen = null;
+            // Eine freigegebene Rechnung ändert keine andere Datei (auch kein Upload mit gleicher Nummer).
+            boolean verbesserePartner = partner != null && istStrukturiert(geschaeftsdaten)
+                    && !FreigegebeneRechnungSperre.istFreigegeben(partner.getDokument());
             if (partner != null) {
                 log.info("Dokumentnummer {} gibt es schon (ID={}). Gleiche die Daten ab.",
                         geschaeftsdaten.getDokumentNummer(), partner.getId());
-                if (istStrukturiert(geschaeftsdaten)) {
+                if (verbesserePartner) {
                     // ZUGFeRD/XML ist verlässlicher: der Partner bekommt die besseren Werte
                     uebernimmKopfdaten(geschaeftsdaten, partner);
                     if (geschaeftsdaten.getAiConfidence() != null && (partner.getAiConfidence() == null
@@ -1155,7 +1159,7 @@ public class DokumentAnalyseService {
                     if (!istStrukturiert(partner)) {
                         partnerPositionen = ausgelesenePositionen;
                     }
-                } else if (istStrukturiert(partner)) {
+                } else if (!istStrukturiert(geschaeftsdaten) && istStrukturiert(partner)) {
                     // KI-Ergebnis: die Kopfdaten des strukturierten Partners haben Vorrang
                     uebernimmKopfdaten(partner, geschaeftsdaten);
                 }
@@ -1186,7 +1190,7 @@ public class DokumentAnalyseService {
             // IBAN der Rechnung mit den Bankverbindungen des Lieferanten abgleichen (neu → unbestätigt).
             bankverbindungAbgleich.gleicheAb(geschaeftsdaten, freshDokument, gelesenesKonto);
             // PDF+XML-Paar: der KI-Partner zeigt auf das Konto aus der verlässlicheren E-Rechnung.
-            if (partner != null && istStrukturiert(geschaeftsdaten) && geschaeftsdaten.getBankverbindung() != null) {
+            if (verbesserePartner && geschaeftsdaten.getBankverbindung() != null) {
                 partner.setBankverbindung(geschaeftsdaten.getBankverbindung());
             }
 
@@ -1208,7 +1212,7 @@ public class DokumentAnalyseService {
             // Positionen erst jetzt: sie brauchen die ID der Geschaeftsdaten (@MapsId)
             // und den endgueltigen Typ. Formulare/SONSTIG bekommen keine.
             positionService.ersetzePositionen(savedGeschaeftsdaten, freshDokument.getTyp(), ausgelesenePositionen);
-            if (partner != null && istStrukturiert(geschaeftsdaten)) {
+            if (verbesserePartner) {
                 speichereVerbessertenPartner(partner, freshDokument.getTyp(), partnerPositionen);
             }
 

@@ -45,7 +45,7 @@ interface Mitschrift {
 }
 
 /** Stubbt die Seite; bezahlte Rechnungen verschwinden wie beim Backend aus der Liste. */
-async function stubbeApi(page: Page, sperrgrundInVorschau: string | null = null, rechnungen: object[] = [MIT_SKONTO, OHNE_SKONTO, GESPERRT]): Promise<Mitschrift> {
+async function stubbeApi(page: Page, sperrgrundInVorschau: string | null = null, rechnungen: object[] = [MIT_SKONTO, OHNE_SKONTO, GESPERRT], admin = true): Promise<Mitschrift> {
     const offen = new Map((rechnungen as { id: number }[]).map(r => [r.id, { ...r }]));
     const mitschrift: Mitschrift = { bezahlt: [], datei: [], sammelBezahlt: [] };
     await page.route('**/api/**', (route) => {
@@ -53,7 +53,7 @@ async function stubbeApi(page: Page, sperrgrundInVorschau: string | null = null,
         const pfad = new URL(anfrage.url()).pathname;
         const methode = anfrage.method();
         if (pfad === '/api/auth/me') {
-            return json(route, { id: 1, username: 'max.buero', displayName: 'Max Mustermann', active: true, roles: ['USER'], admin: true, requiresInitialSetup: false });
+            return json(route, { id: 1, username: 'max.buero', displayName: 'Max Mustermann', active: true, roles: ['USER'], admin, requiresInitialSetup: false });
         }
         if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
         if (pfad === '/api/firma') return json(route, {});
@@ -207,6 +207,33 @@ test('Sammelüberweisung: auswählen, Betrag anpassen, Datei laden, als bezahlt 
     }]);
     await expect(zeile(page, 'ER-2026-011')).toHaveCount(0);
     await expect(leiste).toBeHidden();
+});
+
+test('Buchhaltung ohne Genehmigungsrecht: Haken setzen, Datei laden, als bezahlt markieren', async ({ page }, testInfo) => {
+    // Recht „Genehmigte Rechnungen sehen“: nur freigegebene Rechnungen, alle mit darfGenehmigen=false.
+    const nurSehen = [MIT_SKONTO, OHNE_SKONTO, GESPERRT].map(r => ({ ...r, darfGenehmigen: false }));
+    const mitschrift = await stubbeApi(page, null, nurSehen, false);
+    await page.goto('/offeneposten?tab=eingang');
+
+    // Genehmigen bleibt gesperrt, Überweisen geht.
+    await expect(zeile(page, 'ER-2026-012').getByRole('checkbox', { name: 'Genehmigung zurücknehmen' })).toBeDisabled();
+    await expect(zeile(page, 'ER-2026-013').getByRole('checkbox', { name: 'ER-2026-013 für Überweisung auswählen' })).toBeDisabled();
+    await zeile(page, 'ER-2026-012').getByRole('checkbox', { name: 'ER-2026-012 für Überweisung auswählen' }).check();
+    const leiste = page.getByRole('region', { name: 'Ausgewählte Rechnungen' });
+    const knopf = leiste.getByRole('button', { name: 'Überweisung herunterladen', exact: true });
+    await designPruefung(page, testInfo, 'sammelueberweisung-buchhaltung', { primaerAktion: knopf });
+
+    await knopf.click();
+    const dialog = page.getByRole('dialog', { name: 'Sammelüberweisung' });
+    const download = page.waitForEvent('download');
+    await dialog.getByRole('button', { name: 'Datei herunterladen', exact: true }).click();
+    expect((await download).suggestedFilename()).toMatch(/^Sammelueberweisung_\d{4}-\d{2}-\d{2}\.xml$/);
+    expect(mitschrift.datei).toEqual([expect.objectContaining({ posten: [{ id: 12, betrag: 595 }] })]);
+
+    await dialog.getByRole('button', { name: 'Als bezahlt markieren' }).click();
+    await expect(meldungen(page).getByText('1 Rechnung als bezahlt markiert.')).toBeVisible();
+    expect(mitschrift.sammelBezahlt).toEqual([expect.objectContaining({ posten: [{ id: 12, gezahltBrutto: 595 }] })]);
+    await expect(zeile(page, 'ER-2026-012')).toHaveCount(0);
 });
 
 test('Sammelüberweisung: ein langer Sperrgrund vom Server bricht sauber um und sperrt den Download', async ({ page }, testInfo) => {

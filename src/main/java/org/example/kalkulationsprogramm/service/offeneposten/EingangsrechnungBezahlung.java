@@ -93,14 +93,16 @@ public class EingangsrechnungBezahlung {
     }
 
     /**
-     * Alle Posten als bezahlt markieren (Recht „Rechnungen genehmigen“), in einer Transaktion. Erst wird
-     * alles geprüft, dann geschrieben. Übersprungen werden unbekannte und nicht sichtbare Rechnungen und
-     * alle, die die {@link UeberweisungsPruefung} jetzt sperrt (schon bezahlt, inzwischen nicht mehr
-     * genehmigt, Bankverbindung geändert …) – sie stehen dann weiter in den Offenen Posten.
+     * Alle Posten als bezahlt markieren (Recht „Genehmigte Rechnungen sehen“ oder „Rechnungen
+     * genehmigen“), in einer Transaktion. Erst wird alles geprüft, dann geschrieben. Übersprungen werden
+     * unbekannte und nicht sichtbare Rechnungen (mit nur „sehen“ auch nicht genehmigte) und alle, die
+     * die {@link UeberweisungsPruefung} jetzt sperrt (schon bezahlt, inzwischen nicht mehr genehmigt,
+     * Bankverbindung geändert …) – sie stehen dann weiter in den Offenen Posten. Ohne Genehmigungsrecht
+     * höchstens der Rechnungsbetrag ({@link GezahltBetrag#pruefeHoechstensRechnung}).
      */
     @Transactional
     public SammelBezahltErgebnis bezahltSammel(SammelBezahltAnfrage anfrage, String token, Authentication auth) {
-        recht.pruefeGenehmigen(token, auth);
+        RechnungsGenehmigungRecht.Sicht sicht = recht.pruefeSehenOderGenehmigen(token, auth);
         SammelAuswahl.pruefeAnzahl(anfrage == null ? null : anfrage.posten());
         LocalDate am = pruefeBezahltAm(anfrage.bezahltAm());
         for (SammelBezahltAnfrage.Posten posten : anfrage.posten()) {
@@ -111,14 +113,21 @@ public class EingangsrechnungBezahlung {
         Map<Long, LieferantGeschaeftsdokument> geladen = repository
                 .findAllById(new LinkedHashSet<>(anfrage.posten().stream().map(SammelBezahltAnfrage.Posten::id)
                         .toList()))
-                .stream().filter(gd -> istSichtbar(gd, sichtbar))
+                .stream().filter(gd -> sicht.zeigt(gd) && istSichtbar(gd, sichtbar))
                 .collect(Collectors.toMap(LieferantGeschaeftsdokument::getId, Function.identity(), (a, b) -> a));
         Map<Long, List<LieferantBankverbindung>> jeLieferant = bankverbindungen.fuer(geladen.values());
+        geladen.values().removeIf(gd -> UeberweisungsPruefung.pruefe(gd,
+                BankverbindungenJeLieferant.aktiveFuer(jeLieferant, gd)).sperrgrund() != null);
+        for (SammelBezahltAnfrage.Posten posten : anfrage.posten()) {
+            if (geladen.containsKey(posten.id())) {
+                GezahltBetrag.pruefeHoechstensRechnung(posten.gezahltBrutto(), geladen.get(posten.id()), sicht);
+            }
+        }
         int anzahl = 0;
         for (SammelBezahltAnfrage.Posten posten : anfrage.posten()) {
-            LieferantGeschaeftsdokument gd = geladen.get(posten.id());
-            if (gd == null || UeberweisungsPruefung.pruefe(gd,
-                    BankverbindungenJeLieferant.aktiveFuer(jeLieferant, gd)).sperrgrund() != null) {
+            // Herausnehmen: Eine doppelte ID zählt nur einmal, danach ist die Rechnung schon bezahlt.
+            LieferantGeschaeftsdokument gd = geladen.remove(posten.id());
+            if (gd == null) {
                 continue;
             }
             gd.bezahleVonHand(posten.gezahltBrutto().setScale(2), am);

@@ -556,9 +556,9 @@ Was jemand sieht, regeln die Abteilungsrechte `darfRechnungenSehen` und `darfRec
 | `GET` | `/eingang/alle` | Alle Eingangsrechnungen, auch bezahlte |
 | `PUT` | `/eingang/{id}/bezahlt` | Haken „Bezahlt“: `{bezahlt, gezahltBrutto?}`; ohne Betrag gilt `vorschlagGezahltBrutto` (Skonto, wenn die Frist heute läuft, sonst brutto). Gutschriften nur Haken (mit Betrag 400). Sichtbarkeit wie `GET /eingang`, sonst 404. Antwort `EingangsrechnungDto` (mit `betragMitSkonto`) |
 | `PATCH` | `/eingang/{id}/gezahlt` | Gezahlten Betrag einer bezahlten Rechnung ändern `{gezahltBrutto}` (setzt „Betrag bestätigen“ zurück; Gutschrift 400; Sichtbarkeit wie oben) |
-| `POST` | `/eingang/sammelueberweisung/vorschau` | Vorschau der Sammelüberweisung (nur mit `darfRechnungenGenehmigen`) |
-| `POST` | `/eingang/sammelueberweisung` | SEPA-Datei pain.001.001.09 zum Hochladen ins Online-Banking; speichert nichts |
-| `POST` | `/eingang/bezahlt-sammel` | Mehrere Rechnungen mit Betrag als bezahlt markieren; prüft jede noch einmal wie die Vorschau → `{anzahl, uebersprungen}` |
+| `POST` | `/eingang/sammelueberweisung/vorschau` | Vorschau der Sammelüberweisung (mit `darfRechnungenSehen` oder `darfRechnungenGenehmigen`, sonst 403; mit nur „sehen“ fehlen nicht genehmigte Rechnungen) |
+| `POST` | `/eingang/sammelueberweisung` | SEPA-Datei pain.001.001.09 zum Hochladen ins Online-Banking; speichert nichts (Rechte wie Vorschau; ohne `darfRechnungenGenehmigen` höchstens der Rechnungsbetrag, sonst 400) |
+| `POST` | `/eingang/bezahlt-sammel` | Mehrere Rechnungen mit Betrag als bezahlt markieren; prüft jede noch einmal wie die Vorschau → `{anzahl, uebersprungen}` (Rechte und Höchstbetrag wie bei der Datei) |
 
 Details, Sperrgründe und Fehlermeldungen: `docs/offene-posten-bezahlt-und-sammelueberweisung-api.md`.
 | `PATCH` | `/eingang/{id}/genehmigen` | Eingangsrechnung genehmigen (nur mit `darfRechnungenGenehmigen`) |
@@ -740,17 +740,17 @@ Löschen (jedes DELETE) nur für Admins.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `PUT` | `/{dokumentId}` | Dokument und Geschäftsdaten ändern (nur mit Bearbeitungssperre, sonst `409`). Felder mit `null` bleiben unverändert. Mit `geschaeftsdaten.zahlungsangabenVollstaendig: true` werden `zahlungsziel`, `nettoTage`, `skontoTage`, `skontoProzent`, `zahlungsart`, `bezahltAm`, `tatsaechlichGezahlt`, `mitSkonto` und `mwstSatz` 1:1 übernommen – `null` bzw. leerer Text löscht sie (z. B. kein einheitlicher MwSt-Satz). `bezahlt: false` setzt auch `bereitsGezahlt` zurück; `bezahlt: true` ohne Datum → Bezahlt am = heute. |
-| `POST` | `/lieferant/{lieferantId}/reanalyze` | Alle Dokumente eines Lieferanten neu per KI lesen *(nur Admin)* |
+| `PUT` | `/{dokumentId}` | Dokument und Geschäftsdaten ändern (nur mit Bearbeitungssperre, sonst `409`; Rechnungsdaten einer freigegebenen Rechnung nur mit `darfRechnungenGenehmigen`, sonst `403`, siehe `docs/LIEFERANTEN_DOKUMENTEN.md` 6.3). Felder mit `null` bleiben unverändert. Mit `geschaeftsdaten.zahlungsangabenVollstaendig: true` werden `zahlungsziel`, `nettoTage`, `skontoTage`, `skontoProzent`, `zahlungsart`, `bezahltAm`, `tatsaechlichGezahlt`, `mitSkonto` und `mwstSatz` 1:1 übernommen – `null` bzw. leerer Text löscht sie (z. B. kein einheitlicher MwSt-Satz). `bezahlt: false` setzt auch `bereitsGezahlt` zurück; `bezahlt: true` ohne Datum → Bezahlt am = heute. |
+| `POST` | `/lieferant/{lieferantId}/reanalyze` | Alle Dokumente eines Lieferanten neu per KI lesen; `uebersprungen` zählt freigegebene Rechnungen, wenn das Recht „genehmigen“ fehlt *(nur Admin)* |
 | `GET` | `/{dokumentId}` | Einzelnes Dokument mit Geschäftsdaten und Verknüpfungen |
-| `POST` | `/{dokumentId}/reanalyze` | Ein Dokument neu per KI lesen |
+| `POST` | `/{dokumentId}/reanalyze` | Ein Dokument neu per KI lesen (freigegebene Rechnung ohne `darfRechnungenGenehmigen` → 403) |
 | `POST` | `/relink-all` | Fehlende Belegketten-Verknüpfungen aller Lieferanten ergänzen *(nur Admin)* |
 | `POST` | `/lieferant/{lieferantId}/relink` | Dasselbe für einen Lieferanten *(nur Admin)* |
 | `POST` | `/process-assigned-emails` | Anhänge aller Lieferanten-Mails zu Dokumenten machen (KI) *(nur Admin)* |
 | `POST` | `/process-email/{emailId}` | Anhänge einer Mail verarbeiten *(nur Admin)* |
 | `POST` | `/lieferant/{lieferantId}/process-emails` | Anhänge aller Mails eines Lieferanten verarbeiten *(nur Admin)* |
 | `GET` | `/duplicates` | Doppelte Dokumente anzeigen (gleiche Nummer und Lieferant) *(nur Admin)* |
-| `DELETE` | `/duplicates` | Doppelte Dokumente löschen, das älteste bleibt *(nur Admin)* |
+| `DELETE` | `/duplicates` | Doppelte Dokumente löschen, das älteste bleibt; freigegebene Rechnungen bleiben ohne Recht „genehmigen“ stehen (`uebersprungen`) *(nur Admin)* |
 | `DELETE` | `/{id}` | Dokument löschen *(nur Admin)* |
 | `GET` | `/{dokumentId}/download` | Dokument über seine ID herunterladen |
 
@@ -824,8 +824,7 @@ Belegketten (Bestellung, AB, Lieferschein, Rechnung), Kostenstellen und Projektz
 | `POST` | `/rechnung-hochladen` | Papierrechnung zu einer Bestellung hochladen (wird im Hintergrund gelesen) |
 | `POST` | `/ausblenden` | Kette aus der Übersicht ausblenden |
 | `POST` | `/einblenden` | Ausgeblendete Kette wieder einblenden |
-| `GET` | `/geschaeftsdaten/{dokId}` | Geschäftsdaten eines Dokuments zum Bearbeiten |
-| `PUT` | `/geschaeftsdaten/{dokId}` | Geschäftsdaten ändern |
+| `GET` | `/geschaeftsdaten/{dokId}` | Geschäftsdaten eines Dokuments für das Zuordnungs-Fenster (ändern: `PUT /api/lieferant-dokumente/{dokumentId}`) |
 | `GET` | `/kostenstellen` | Aktive Kostenstellen |
 | `GET` | `/belege-offen` | Belege ohne Kostenstellen-Zuordnung (nicht aus dem Mail-Import) |
 | `GET` | `/belegdaten/{belegId}` | Daten eines Belegs für die Zuordnung |
@@ -2430,7 +2429,7 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 16b | `BelegBuchhaltungController` | `/api/buchhaltung` | 5 | 14 |
 | 16a | `BelegListeController` | `/api/buchhaltung` | 2 | 14 |
 | 17 | `BestellungController` | `/api/bestellungen` | 4 | 7 |
-| 18 | `BestellungsUebersichtController` | `/api/bestellungen-uebersicht` | 21 | 7 |
+| 18 | `BestellungsUebersichtController` | `/api/bestellungen-uebersicht` | 20 | 7 |
 | 19 | `BwaController` | `/api/bwa` | 12 | 13 |
 | 20 | `DateiController` | `/api/dokumente`, `/api/images` (ohne Klassen-Mapping) | 4 | 19 |
 | 21 | `DatensatzLockController` | `/api/datensatz-locks` | 3 | 1 |

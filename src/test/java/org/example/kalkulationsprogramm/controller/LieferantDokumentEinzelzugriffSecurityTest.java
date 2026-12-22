@@ -108,6 +108,8 @@ class LieferantDokumentEinzelzugriffSecurityTest {
     @MockitoBean
     private LieferantDokumentDateiService dokumentDateiService;
     @MockitoBean
+    private org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre freigabeSperre;
+    @MockitoBean
     private FrontendUserDetailsService frontendUserDetailsService;
 
     // ---------------------------------------------------------------- Helfer

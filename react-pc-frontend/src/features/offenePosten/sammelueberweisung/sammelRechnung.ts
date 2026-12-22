@@ -1,6 +1,6 @@
 import { formatEur, rundeAufCent } from '../../../lib/dezimalZahl';
 import { isoDatum } from '../../../lib/datum';
-import { betragEntwurf, pruefeGezahlt } from '../bezahlt/gezahltBetrag';
+import { betragEntwurf, mehrAlsRechnung, pruefeGezahlt } from '../bezahlt/gezahltBetrag';
 
 /** Ein Posten aus `POST /api/offene-posten/eingang/sammelueberweisung/vorschau`. */
 export interface VorschauPosten {
@@ -60,8 +60,11 @@ export interface SammelPruefung {
     anzahl: number;
 }
 
-/** Prüft alle Beträge der überweisbaren Posten (Regeln wie beim Bezahlt-Dialog). */
-export function pruefeSammel(posten: readonly VorschauPosten[], entwuerfe: BetragEntwuerfe): SammelPruefung {
+/**
+ * Prüft alle Beträge der überweisbaren Posten (Regeln wie beim Bezahlt-Dialog). Mehr als den
+ * Rechnungsbetrag überweist nur, wer Rechnungen genehmigen darf (`canApprove`); der Server prüft das auch.
+ */
+export function pruefeSammel(posten: readonly VorschauPosten[], entwuerfe: BetragEntwuerfe, canApprove: boolean): SammelPruefung {
     const ergebnis: SammelPruefung = { fehler: {}, posten: [], summe: 0, anzahl: 0 };
     for (const p of posten) {
         if (p.sperrgrund) continue;
@@ -69,6 +72,8 @@ export function pruefeSammel(posten: readonly VorschauPosten[], entwuerfe: Betra
         const geprueft = pruefeGezahlt(entwuerfe[p.id]?.text ?? '');
         if ('fehler' in geprueft) {
             ergebnis.fehler[p.id] = geprueft.fehler;
+        } else if (!canApprove && mehrAlsRechnung(geprueft.wert, p.betragBrutto)) {
+            ergebnis.fehler[p.id] = 'Höchstens der Rechnungsbetrag.';
         } else {
             ergebnis.posten.push({ id: p.id, betrag: geprueft.wert });
             ergebnis.summe += geprueft.wert;
@@ -89,8 +94,20 @@ export function downloadSperrgrund({ vorschau, veraltet, anzahl, fehlerAnzahl }:
     if (veraltet) return 'Die Übersicht wird für das neue Datum geladen …';
     if (vorschau.auftraggeberFehler) return vorschau.auftraggeberFehler;
     if (anzahl === 0) return 'Keine der ausgewählten Rechnungen kann überwiesen werden.';
-    if (fehlerAnzahl > 0) return 'Bitte gib für jede Rechnung einen Betrag über 0 € ein.';
+    if (fehlerAnzahl > 0) return 'Bitte prüfe die rot markierten Beträge.';
     return null;
+}
+
+/**
+ * Hinweis, wenn der Server gewählte Rechnungen ganz weglässt: ohne Genehmigungsrecht
+ * fehlen Rechnungen, deren Freigabe inzwischen zurückgenommen wurde. `null` = alle da.
+ */
+export function fehlendeHinweis(ids: readonly number[], posten: readonly VorschauPosten[]): string | null {
+    const fehlend = new Set(ids).size - posten.length;
+    if (fehlend <= 0) return null;
+    return fehlend === 1
+        ? '1 Rechnung ist nicht mehr freigegeben oder nicht mehr da und bleibt draußen.'
+        : `${fehlend} Rechnungen sind nicht mehr freigegeben oder nicht mehr da und bleiben draußen.`;
 }
 
 /** Ausführungsdatum: heute bis in 90 Tagen (wie der Server). */

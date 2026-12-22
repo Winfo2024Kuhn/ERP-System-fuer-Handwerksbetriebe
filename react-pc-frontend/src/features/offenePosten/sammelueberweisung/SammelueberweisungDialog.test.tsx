@@ -9,6 +9,9 @@ import type { SammelVorschau, VorschauPosten } from './sammelRechnung';
 
 vi.mock('../../../lib/herunterladen', () => ({ starteDownload: vi.fn() }));
 
+const { anmeldung } = vi.hoisted(() => ({ anmeldung: { isAdmin: false } }));
+vi.mock('../../../auth/AuthContext', () => ({ useOptionalAuth: () => anmeldung }));
+
 const Rahmen = ({ children }: { children: ReactNode }) => <MemoryRouter><ToastProvider>{children}</ToastProvider></MemoryRouter>;
 
 const posten = (id: number, teil: Partial<VorschauPosten> = {}): VorschauPosten => ({
@@ -20,6 +23,7 @@ const posten = (id: number, teil: Partial<VorschauPosten> = {}): VorschauPosten 
 let antwort: SammelVorschau;
 
 beforeEach(() => {
+    anmeldung.isAdmin = false;
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() }));
     antwort = {
         posten: [posten(1), posten(2, { sperrgrund: 'Bankverbindung noch nicht bestätigt', iban: null, betrag: 50, betragBrutto: 50, skontoBetrag: null, skontoProzent: null })],
@@ -39,7 +43,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('SammelueberweisungDialog', () => {
     it('zeigt Beträge als Eingabe, gesperrte Rechnungen mit Grund und führt zum zweiten Schritt', async () => {
         const onSchliessen = vi.fn();
-        render(<SammelueberweisungDialog ids={[1, 2]} onSchliessen={onSchliessen} onBezahltMarkiert={vi.fn()} />, { wrapper: Rahmen });
+        render(<SammelueberweisungDialog canApprove={false} ids={[1, 2]} onSchliessen={onSchliessen} onBezahltMarkiert={vi.fn()} />, { wrapper: Rahmen });
 
         const dialog = await screen.findByRole('dialog', { name: 'Sammelüberweisung' });
         const betrag = await within(dialog).findByRole('textbox', { name: 'Betrag für ER-1' });
@@ -59,14 +63,70 @@ describe('SammelueberweisungDialog', () => {
         expect(onSchliessen).toHaveBeenCalled();
     });
 
-    it('sperrt den Download, wenn in den Firmendaten die IBAN fehlt, und verlinkt die Firmendaten', async () => {
+    it('sperrt den Download, wenn in den Firmendaten die IBAN fehlt, und verlinkt Admins die Firmendaten', async () => {
+        anmeldung.isAdmin = true;
         antwort = { ...antwort, auftraggeberFehler: 'In den Firmendaten fehlt die eigene IBAN.' };
-        render(<SammelueberweisungDialog ids={[1]} onSchliessen={vi.fn()} onBezahltMarkiert={vi.fn()} />, { wrapper: Rahmen });
+        render(<SammelueberweisungDialog canApprove={false} ids={[1]} onSchliessen={vi.fn()} onBezahltMarkiert={vi.fn()} />, { wrapper: Rahmen });
         const hinweis = await screen.findByRole('alert');
         expect(hinweis).toHaveTextContent('In den Firmendaten fehlt die eigene IBAN.');
         expect(within(hinweis).getByRole('link', { name: 'Firmendaten öffnen' })).toHaveAttribute('href', '/firma');
         const knopf = screen.getByRole('button', { name: 'Datei herunterladen' });
         expect(knopf).toBeDisabled();
         expect(knopf).toHaveAccessibleDescription('In den Firmendaten fehlt die eigene IBAN.');
+    });
+
+    it('verweist ohne Admin-Recht auf einen Admin statt auf die gesperrte Seite „Firma“', async () => {
+        antwort = { ...antwort, auftraggeberFehler: 'In den Firmendaten fehlt die eigene IBAN.' };
+        render(<SammelueberweisungDialog canApprove={false} ids={[1]} onSchliessen={vi.fn()} onBezahltMarkiert={vi.fn()} />, { wrapper: Rahmen });
+
+        const hinweis = await screen.findByRole('alert');
+        expect(hinweis).toHaveTextContent('Ein Admin kann das unter „Firma“ eintragen.');
+        expect(within(hinweis).queryByRole('link')).not.toBeInTheDocument();
+    });
+
+    it('sagt, wenn eine gewählte Rechnung nicht mehr freigegeben ist, und lässt den Rest herunterladen', async () => {
+        render(<SammelueberweisungDialog canApprove={false} ids={[1, 2, 3]} onSchliessen={vi.fn()} onBezahltMarkiert={vi.fn()} />, { wrapper: Rahmen });
+
+        expect(await screen.findByText('1 Rechnung ist nicht mehr freigegeben oder nicht mehr da und bleibt draußen.')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Datei herunterladen' })).toBeEnabled();
+    });
+
+    it('zeigt statt einer leeren Tabelle nur den Hinweis und sperrt den Download, wenn alle weg sind', async () => {
+        antwort = { ...antwort, posten: [], anzahl: 0, summe: 0 };
+        render(<SammelueberweisungDialog canApprove={false} ids={[1, 2]} onSchliessen={vi.fn()} onBezahltMarkiert={vi.fn()} />, { wrapper: Rahmen });
+
+        expect(await screen.findByText('2 Rechnungen sind nicht mehr freigegeben oder nicht mehr da und bleiben draußen.')).toBeInTheDocument();
+        expect(screen.queryByRole('table')).not.toBeInTheDocument();
+        const knopf = screen.getByRole('button', { name: 'Datei herunterladen' });
+        expect(knopf).toBeDisabled();
+        expect(knopf).toHaveAccessibleDescription('Keine der ausgewählten Rechnungen kann überwiesen werden.');
+    });
+
+    it('sperrt ohne Genehmigungsrecht Beträge über dem Rechnungsbetrag', async () => {
+        render(<SammelueberweisungDialog canApprove={false} ids={[1, 2]} onSchliessen={vi.fn()} onBezahltMarkiert={vi.fn()} />, { wrapper: Rahmen });
+        const betrag = await screen.findByRole('textbox', { name: 'Betrag für ER-1' });
+        await userEvent.clear(betrag);
+        await userEvent.type(betrag, '1190,01');
+
+        expect(screen.getByText('Höchstens der Rechnungsbetrag.')).toBeInTheDocument();
+        expect(screen.queryByText('Mehr als der Rechnungsbetrag')).not.toBeInTheDocument();
+        const knopf = screen.getByRole('button', { name: 'Datei herunterladen' });
+        expect(knopf).toBeDisabled();
+        expect(knopf).toHaveAccessibleDescription('Bitte prüfe die rot markierten Beträge.');
+
+        await userEvent.clear(betrag);
+        await userEvent.type(betrag, '1190');
+        expect(knopf).toBeEnabled();
+    });
+
+    it('warnt mit Genehmigungsrecht nur, wenn der Betrag über dem Rechnungsbetrag liegt', async () => {
+        render(<SammelueberweisungDialog canApprove ids={[1, 2]} onSchliessen={vi.fn()} onBezahltMarkiert={vi.fn()} />, { wrapper: Rahmen });
+        const betrag = await screen.findByRole('textbox', { name: 'Betrag für ER-1' });
+        await userEvent.clear(betrag);
+        await userEvent.type(betrag, '1200');
+
+        expect(screen.getByText('Mehr als der Rechnungsbetrag')).toBeInTheDocument();
+        expect(screen.queryByText('Höchstens der Rechnungsbetrag.')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Datei herunterladen' })).toBeEnabled();
     });
 });

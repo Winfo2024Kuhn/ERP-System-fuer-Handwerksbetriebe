@@ -3,7 +3,6 @@ package org.example.kalkulationsprogramm.service.offeneposten;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -20,17 +19,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.example.kalkulationsprogramm.domain.Abteilung;
 import org.example.kalkulationsprogramm.domain.BankverbindungQuelle;
 import org.example.kalkulationsprogramm.domain.LieferantBankverbindung;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.offeneposten.BezahltAnfrage;
 import org.example.kalkulationsprogramm.dto.offeneposten.SammelBezahltAnfrage;
 import org.example.kalkulationsprogramm.dto.offeneposten.SammelBezahltErgebnis;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
+import org.example.kalkulationsprogramm.service.FrontendUserProfileService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
+import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungenJeLieferant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,7 +47,7 @@ class EingangsrechnungBezahlungTest {
     private static final LocalDate HEUTE = LocalDate.of(2026, 12, 20);
 
     private LieferantGeschaeftsdokumentRepository repository;
-    private RechnungsGenehmigungRecht recht;
+    private AnmeldeCodes anmeldeCodes;
     private LieferantDokumentZugriffService zugriff;
     private EingangsrechnungBezahlung bezahlung;
     private LieferantGeschaeftsdokument gd;
@@ -55,12 +58,13 @@ class EingangsrechnungBezahlungTest {
     void setUp() {
         repository = mock(LieferantGeschaeftsdokumentRepository.class);
         zugriff = mock(LieferantDokumentZugriffService.class);
-        recht = mock(RechnungsGenehmigungRecht.class);
+        anmeldeCodes = mock(AnmeldeCodes.class);
+        var recht = new RechnungsGenehmigungRecht(anmeldeCodes, mock(FrontendUserProfileService.class));
         Clock clock = Clock.fixed(HEUTE.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
         BankverbindungenJeLieferant verbindungen = mock(BankverbindungenJeLieferant.class);
         bezahlung = new EingangsrechnungBezahlung(repository, zugriff, recht, mock(EingangsrechnungAnzeige.class),
                 verbindungen, clock);
-        when(recht.sicht(any(), any())).thenReturn(new RechnungsGenehmigungRecht.Sicht(true, true));
+        rechte(true, true);
         konto = new LieferantBankverbindung();
         konto.setId(9L);
         konto.setIban("DE02120300000000202051");
@@ -89,6 +93,18 @@ class EingangsrechnungBezahlungTest {
         gd.setSkontoTage(10);
         when(repository.findById(1L)).thenReturn(Optional.of(gd));
         bestand.put(1L, gd);
+    }
+
+    /** Der Aufrufer (Token „t“) mit den Haken seiner Abteilung; das Recht selbst ist echt. */
+    private void rechte(boolean genehmigen, boolean sehen) {
+        var abteilung = new Abteilung();
+        abteilung.setDarfRechnungenGenehmigen(genehmigen);
+        abteilung.setDarfRechnungenSehen(sehen);
+        var mitarbeiter = new Mitarbeiter();
+        mitarbeiter.setVorname("Max");
+        mitarbeiter.setNachname("Mustermann");
+        mitarbeiter.getAbteilungen().add(abteilung);
+        when(anmeldeCodes.findeAktiven("t")).thenReturn(Optional.of(mitarbeiter));
     }
 
     @Test
@@ -228,7 +244,7 @@ class EingangsrechnungBezahlungTest {
 
     @Test
     void nurSehenDarfNurGenehmigteBezahltSetzen() {
-        when(recht.sicht(any(), any())).thenReturn(new RechnungsGenehmigungRecht.Sicht(false, true));
+        rechte(false, true);
         gd.setGenehmigt(false);
         assertThatThrownBy(() -> bezahlung.setzeBezahlt(1L, new BezahltAnfrage(true, null), "t", null))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
@@ -244,7 +260,7 @@ class EingangsrechnungBezahlungTest {
 
     @Test
     void ohneLeserechtGibtEsDieRechnungNicht() {
-        when(recht.sicht(any(), any())).thenReturn(new RechnungsGenehmigungRecht.Sicht(false, false));
+        rechte(false, false);
 
         assertThatThrownBy(() -> bezahlung.setzeBezahlt(1L, new BezahltAnfrage(true, null), "t", null))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
@@ -270,13 +286,79 @@ class EingangsrechnungBezahlungTest {
     }
 
     @Test
-    void sammelBezahltOhneRecht403() {
-        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, RechnungsGenehmigungRecht.KEIN_RECHT))
-                .when(recht).pruefeGenehmigen(any(), any());
+    void sammelBezahltOhneSehenUndGenehmigen403() {
+        rechte(false, false);
 
         assertThatThrownBy(() -> bezahlung.bezahltSammel(new SammelBezahltAnfrage(HEUTE,
                 List.of(new SammelBezahltAnfrage.Posten(1L, BigDecimal.TEN))), "t", null))
-                .hasMessageContaining(RechnungsGenehmigungRecht.KEIN_RECHT);
+                .isInstanceOfSatisfying(ResponseStatusException.class, e -> {
+                    assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+                    assertThat(e.getReason()).isEqualTo(
+                            "Das dürfen nur Mitarbeiter, die Eingangsrechnungen sehen oder genehmigen dürfen.");
+                });
         verify(repository, never()).save(any());
+    }
+
+    /** Buchhaltung: genehmigte markieren geht, nicht genehmigte zählen als übersprungen. */
+    @Test
+    void sammelBezahltMitNurSehenUeberspringtNichtGenehmigte() {
+        rechte(false, true);
+        var anfrage = new SammelBezahltAnfrage(HEUTE, List.of(new SammelBezahltAnfrage.Posten(1L, BigDecimal.TEN)));
+        gd.setGenehmigt(false);
+
+        assertThat(bezahlung.bezahltSammel(anfrage, "t", null)).isEqualTo(new SammelBezahltErgebnis(0, 1));
+        assertThat(gd.getBezahlt()).isNotEqualTo(Boolean.TRUE);
+
+        gd.setGenehmigt(true);
+        assertThat(bezahlung.bezahltSammel(anfrage, "t", null)).isEqualTo(new SammelBezahltErgebnis(1, 0));
+        assertThat(gd.getBezahlt()).isTrue();
+        assertThat(gd.getTatsaechlichGezahlt()).isEqualByComparingTo("10.00");
+    }
+
+    @Test
+    void sammelBezahltOhneDokumenttypRechtRechnungUeberspringtAlles() {
+        rechte(false, true);
+        when(zugriff.sichtbareTypen(any(), any())).thenReturn(Optional.of(EnumSet.of(LieferantDokumentTyp.LIEFERSCHEIN)));
+
+        var ergebnis = bezahlung.bezahltSammel(new SammelBezahltAnfrage(HEUTE,
+                List.of(new SammelBezahltAnfrage.Posten(1L, BigDecimal.TEN))), "t", null);
+
+        assertThat(ergebnis).isEqualTo(new SammelBezahltErgebnis(0, 1));
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void sammelBezahltOhneGenehmigungsrechtHoechstensRechnungsbetrag() {
+        rechte(false, true);
+        var zweite = new LieferantGeschaeftsdokument();
+        zweite.setId(2L);
+        zweite.setDokument(gd.getDokument());
+        zweite.setGenehmigt(true);
+        zweite.setBetragBrutto(new BigDecimal("50.00"));
+        bestand.put(2L, zweite);
+        var zuHoch = new SammelBezahltAnfrage(HEUTE, List.of(
+                new SammelBezahltAnfrage.Posten(1L, new BigDecimal("1190")),
+                new SammelBezahltAnfrage.Posten(2L, new BigDecimal("50.01"))));
+
+        assertThatThrownBy(() -> bezahlung.bezahltSammel(zuHoch, "t", null))
+                .isInstanceOfSatisfying(ResponseStatusException.class, e -> {
+                    assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(e.getReason()).isEqualTo("Der Betrag darf nicht höher sein als der Rechnungsbetrag.");
+                });
+        assertThat(gd.getBezahlt()).isFalse();
+        verify(repository, never()).save(any());
+
+        // Nicht sichtbare Rechnung: still übersprungen, die Meldung verriete sonst ihren Betrag.
+        zweite.setGenehmigt(false);
+        assertThat(bezahlung.bezahltSammel(zuHoch, "t", null)).isEqualTo(new SammelBezahltErgebnis(1, 1));
+    }
+
+    @Test
+    void sammelBezahltMitGenehmigungsrechtAuchMehrAlsRechnungsbetrag() {
+        rechte(true, false);
+
+        assertThat(bezahlung.bezahltSammel(new SammelBezahltAnfrage(HEUTE,
+                List.of(new SammelBezahltAnfrage.Posten(1L, new BigDecimal("1200")))), "t", null))
+                .isEqualTo(new SammelBezahltErgebnis(1, 0));
     }
 }

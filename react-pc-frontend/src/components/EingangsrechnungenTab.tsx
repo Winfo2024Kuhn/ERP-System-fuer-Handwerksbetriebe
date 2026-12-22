@@ -155,7 +155,8 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
 
     // Backend filtert bereits nach den Abteilungsrechten:
     // - „Rechnungen genehmigen“ sieht alle
-    // - „Genehmigte Rechnungen sehen“ sieht nur genehmigte
+    // - „Genehmigte Rechnungen sehen“ sieht nur genehmigte (Buchhaltung)
+    // Beide dürfen die Überweisungsdatei laden; canApprove regelt das Genehmigen und Beträge über dem Rechnungsbetrag.
     const zuPruefenCount = zuPruefenAnzahl(items);
 
     const renderRow = (item: Eingangsrechnung, isChild: boolean) => (
@@ -171,7 +172,7 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
             onBezahlt={toggleBezahlt}
             onGenehmigt={toggleGenehmigt}
             onGezahltAendern={rechnung => bezahltDialog.oeffnen(rechnung, 'aendern')}
-            auswahl={canApprove ? { gewaehlt: auswahl.istGewaehlt(item.id), onUmschalten: () => auswahl.umschalten(item.id) } : undefined}
+            auswahl={{ gewaehlt: auswahl.istGewaehlt(item.id), onUmschalten: () => auswahl.umschalten(item.id) }}
         />
     );
 
@@ -235,9 +236,7 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
             ) : (
                 <EingangsrechnungenTabelle
                     items={items}
-                    kopfAuswahl={canApprove
-                        ? <KopfAuswahlHaken zustand={auswahl.kopf} ueberweisbar={auswahl.ueberweisbar} onUmschalten={auswahl.alleUmschalten} />
-                        : null}
+                    kopfAuswahl={<KopfAuswahlHaken zustand={auswahl.kopf} ueberweisbar={auswahl.ueberweisbar} onUmschalten={auswahl.alleUmschalten} />}
                     renderZeile={renderRow}
                 />
             )}
@@ -247,6 +246,7 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
             {sammelIds && (
                 <SammelueberweisungDialog
                     ids={sammelIds}
+                    canApprove={canApprove}
                     onSchliessen={() => setSammelIds(null)}
                     onBezahltMarkiert={() => { auswahl.aufheben(); void ladeListe(); }}
                 />

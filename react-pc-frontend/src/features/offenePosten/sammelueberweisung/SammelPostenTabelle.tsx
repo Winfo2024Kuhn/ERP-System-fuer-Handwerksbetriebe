@@ -75,7 +75,7 @@ function PostenZeile({ posten: p, entwurf, fehler, onBetrag }: {
                             />
                             <span aria-hidden className="pointer-events-none absolute right-2.5 top-0 flex h-9 items-center text-sm text-slate-500">€</span>
                         </div>
-                        {wert !== null && mehrAlsRechnung(wert, p.betragBrutto) && (
+                        {!fehler && wert !== null && mehrAlsRechnung(wert, p.betragBrutto) && (
                             <p className="text-xs text-amber-700">Mehr als der Rechnungsbetrag</p>
                         )}
                         {p.skontoBetrag != null && p.skontoBetrag < p.betragBrutto && (
