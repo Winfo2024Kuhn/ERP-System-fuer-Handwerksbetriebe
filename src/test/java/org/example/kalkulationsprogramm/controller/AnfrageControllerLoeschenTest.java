@@ -12,8 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.repository.AnfrageDokumentRepository;
-import org.example.kalkulationsprogramm.repository.AnfrageNotizBildRepository;
-import org.example.kalkulationsprogramm.repository.AnfrageNotizRepository;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
@@ -22,13 +20,9 @@ import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.service.AnfrageLoeschService;
 import org.example.kalkulationsprogramm.service.AnfrageService;
 import org.example.kalkulationsprogramm.service.AnfrageSuche;
-import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.example.kalkulationsprogramm.service.DateiSpeicherService;
 import org.example.kalkulationsprogramm.service.DokumentFreigabeService;
-import org.example.kalkulationsprogramm.service.PdfAiExtractorService;
-import org.example.kalkulationsprogramm.service.ZugferdErstellService;
-import org.example.kalkulationsprogramm.service.ZugferdExtractorService;
 import org.example.kalkulationsprogramm.service.terminkalender.AnfrageKalenderBereinigung;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -42,12 +36,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 class AnfrageControllerLoeschenTest {
 
     private MockMvc loeschMvc(AnfrageLoeschService loeschService) {
-        AnfrageController controller = new AnfrageController(mock(AnfrageService.class),
-                mock(AusgangsGeschaeftsDokumentService.class), mock(DateiSpeicherService.class),
-                mock(ZugferdErstellService.class), mock(ZugferdExtractorService.class),
-                mock(PdfAiExtractorService.class), mock(KundeRepository.class), mock(AnfrageNotizRepository.class),
-                mock(AnfrageNotizBildRepository.class), mock(AngemeldeterMitarbeiterService.class),
-                mock(DokumentFreigabeService.class), loeschService, mock(AnfrageSuche.class));
+        AnfrageController controller = new AnfrageController(mock(AnfrageService.class), mock(AusgangsGeschaeftsDokumentService.class),
+                mock(KundeRepository.class), mock(DokumentFreigabeService.class),
+                loeschService, mock(AnfrageSuche.class));
         return MockMvcBuilders.standaloneSetup(controller).build();
     }
 

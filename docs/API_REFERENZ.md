@@ -229,27 +229,42 @@ Den früheren `AngebotController` unter `/api/angebote` gibt es nicht mehr; Ange
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/freigabe-status` | Jüngste digitale Freigabe (Angebot/AB) je Anfrage (`ids`) |
-| `POST` | `/zugferd/extract` | Rechnungsdaten aus einer hochgeladenen (ZUGFeRD-)PDF lesen |
-| `POST` | `/zugferd/extract-ai` | PDF per KI auslesen (Anfrage oder Auftragsbestätigung) |
 | `POST` | `/` | Anfrage anlegen (JSON) |
 | `POST` | `/` | Anfrage mit Bild anlegen (multipart) |
-| `POST` | `/{anfrageID}/dokumente` | Dokumente zur Anfrage hochladen |
-| `POST` | `/{anfrageID}/zugferd` | ZUGFeRD-PDF aus PDF und Rechnungsdaten erzeugen |
-| `GET` | `/{anfrageID}/dokumente` | Dokumente der Anfrage (optional `gruppe`) |
-| `GET` | `/{anfrageID}/email-dokumente` | Versendbare Dokumente (Anfrage, AB) für den Mail-Dialog |
-| `DELETE` | `/{anfrageID}/dokumente/{dokumentID}` | Dokument der Anfrage löschen |
 | `GET` | `/` | Anfragen suchen, ohne Seiten (wenn kein `page` mitkommt) |
 | `GET` | `/` | Anfragen seitenweise (sobald `page` gesetzt ist), mit Filtern für Freigabe, Status, Herkunft und Sortierung |
 | `GET` | `/jahre` | Jahre mit Anfragen (für den Filter) |
 | `DELETE` | `/{id}` | Anfrage löschen (`cascadeKunde=true` löscht den Kunden mit, wenn möglich) |
 | `PUT` | `/{id}` | Anfrage ändern (JSON) |
 | `PATCH` | `/{id}/kurzbeschreibung` | Kurzbeschreibung ändern (reiner Text) |
+| `PATCH` | `/{id}/abgeschlossen` | Haken „Beendet“ setzen oder entfernen (`abgeschlossen`), ohne andere Felder zu ändern |
 | `PUT` | `/{id}` | Anfrage mit Bild ändern (multipart) |
 | `GET` | `/{id}` | Einzelne Anfrage, mit `emailAnzahl` (Zahl der E-Mail-Verläufe für den Reiter; die Mails selbst: `GET /api/emails/reiter/anfrage/{id}`) |
 | `GET` | `/{id}/projekt-vorlage` | Daten zum Anlegen eines Projekts aus der Anfrage |
 | `GET` | `/{id}/produktkategorien-vorschlag` | Produktkategorien aus Angebot/AB als Vorschlag für das Projekt |
-| `GET` | `/{anfrageId}/notizen` | Notizen der Anfrage |
 | `POST` | `/{anfrageId}/emails` | E-Mail-Adresse zur Anfrage hinzufügen |
+
+### AnfrageDokumentController
+
+**Basis-URL:** `/api/anfragen`
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `POST` | `/zugferd/extract` | Rechnungsdaten aus einer hochgeladenen (ZUGFeRD-)PDF lesen |
+| `POST` | `/zugferd/extract-ai` | PDF per KI auslesen (Anfrage oder Auftragsbestätigung) |
+| `POST` | `/{anfrageID}/dokumente` | Dokumente zur Anfrage hochladen |
+| `POST` | `/{anfrageID}/zugferd` | ZUGFeRD-PDF aus PDF und Rechnungsdaten erzeugen |
+| `GET` | `/{anfrageID}/dokumente` | Dokumente der Anfrage (optional `gruppe`) |
+| `GET` | `/{anfrageID}/email-dokumente` | Versendbare Dokumente (Anfrage, AB) für den Mail-Dialog |
+| `DELETE` | `/{anfrageID}/dokumente/{dokumentID}` | Dokument der Anfrage löschen |
+
+### AnfrageNotizController
+
+**Basis-URL:** `/api/anfragen`
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/{anfrageId}/notizen` | Notizen der Anfrage |
 | `POST` | `/{anfrageId}/notizen` | Notiz anlegen |
 | `PATCH` | `/{anfrageId}/notizen/{notizId}` | Notiz ändern |
 | `DELETE` | `/{anfrageId}/notizen/{notizId}` | Notiz löschen |
@@ -2395,7 +2410,9 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 2 | `AbteilungController` | `/api/abteilungen` | 4 | 8 |
 | 3 | `AbwesenheitController` | `/api/abwesenheit` | 4 | 12 |
 | 4 | `AnalyticsSnapshotIngressController` | `/api/internal/analytics-snapshot` | 1 | 20 |
-| 5 | `AnfrageController` | `/api/anfragen` | 27 | 2 |
+| 5 | `AnfrageController` | `/api/anfragen` | 15 | 2 |
+| 5a | `AnfrageDokumentController` | `/api/anfragen` | 7 | 2 |
+| 5b | `AnfrageNotizController` | `/api/anfragen` | 6 | 2 |
 | 6 | `AnfrageFunnelController` | `/api/internal/anfrage` | 2 | 20 |
 | 7 | `ArbeitsgangController` | `/api/arbeitsgaenge` (Klassen-Mapping nur `/api`) | 5 | 8 |
 | 8 | `ArbeitszeitartController` | `/api/arbeitszeitarten` | 7 | 8 |
