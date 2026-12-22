@@ -2011,6 +2011,32 @@ class DokumentAnalyseServiceTest {
         }
 
         @Test
+        @org.junit.jupiter.api.DisplayName("Freigegebene Rechnung mit gleicher Nummer: eine andere Datei aendert sie nicht")
+        void zugferdAendertFreigegebenenPartnerNicht() throws Exception {
+            LieferantDokument pdf = musterDokument(619L);
+            pdf.setTyp(LieferantDokumentTyp.RECHNUNG);
+            LieferantGeschaeftsdokument eigene = vorhandeneDaten(pdf);
+            eigene.setId(619L);
+            LieferantGeschaeftsdokument freigegeben = partnerDaten(719L, "RE-2026-0619", "AI");
+            freigegeben.setBetragBrutto(new BigDecimal("100.00"));
+            freigegeben.setGenehmigt(true);
+            org.mockito.Mockito.doAnswer(a -> {
+                LieferantGeschaeftsdokument gd = a.getArgument(0);
+                gd.setBankverbindung(new org.example.kalkulationsprogramm.domain.LieferantBankverbindung());
+                return null;
+            }).when(bankverbindungAbgleich).gleicheAb(org.mockito.ArgumentMatchers.same(eigene), any(), any());
+            stelleZugferdBereit(pdf, zugferdRechnung("RE-2026-0619", "Rechnung"));
+
+            serviceMitEchtemMapper.analysiereDokument(pdf);
+
+            assertThat(eigene.getBetragBrutto()).isEqualByComparingTo("119.00");
+            assertThat(freigegeben.getBetragBrutto()).isEqualByComparingTo("100.00");
+            assertThat(freigegeben.getBankverbindung()).isNull();
+            verify(lieferantGeschaeftsdokumentRepository, never())
+                    .saveAndFlush(org.mockito.ArgumentMatchers.same(freigegeben));
+        }
+
+        @Test
         @org.junit.jupiter.api.DisplayName("PDF+XML-Paar: der KI-Partner zeigt auf die Bankverbindung aus der E-Rechnung")
         void zugferdGibtKiPartnerDieGeleseneBankverbindung() throws Exception {
             LieferantDokument pdf = musterDokument(620L);

@@ -43,14 +43,16 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Sammelüberweisung für die Bank (Issue #546): Vorschau der ausgewählten Eingangsrechnungen und die
- * SEPA-Datei (pain.001.001.09) zum Hochladen ins Online-Banking. Nur mit dem Recht „Rechnungen
- * genehmigen“.
+ * SEPA-Datei (pain.001.001.09) zum Hochladen ins Online-Banking. Mit dem Recht „Genehmigte Rechnungen
+ * sehen“ oder „Rechnungen genehmigen“; wer nur „sehen“ hat, für den gibt es nicht genehmigte Rechnungen
+ * hier nicht – auch nicht über eine direkte ID.
  *
  * <p>Je Rechnung prüft {@link UeberweisungsPruefung}, ob sie überwiesen werden darf und auf welches Konto;
- * unbestätigte Bankverbindungen und Gutschriften kommen nie in die Datei. Der Betrag ist der mit Skonto,
- * wenn das Ausführungsdatum bis zur Skontofrist reicht, sonst brutto – in der Datei darf er je Rechnung
- * geändert sein. Es wird nichts gespeichert und nichts an eine Bank gesendet; „bezahlt“ setzt erst
- * {@code POST …/bezahlt-sammel}. Nicht sichtbare oder unbekannte Rechnungen werden weggelassen.
+ * nicht genehmigte Rechnungen, unbestätigte Bankverbindungen und Gutschriften kommen nie in die Datei.
+ * Der Betrag ist der mit Skonto, wenn das Ausführungsdatum bis zur Skontofrist reicht, sonst brutto – in
+ * der Datei darf er je Rechnung geändert sein. Es wird nichts gespeichert und nichts an eine Bank gesendet;
+ * „bezahlt“ setzt erst {@code POST …/bezahlt-sammel}. Nicht sichtbare oder unbekannte Rechnungen werden
+ * weggelassen.
  */
 @Slf4j
 @Service
@@ -88,12 +90,12 @@ public class SammelueberweisungService {
     @Transactional(readOnly = true)
     public SammelueberweisungVorschauDto vorschau(SammelueberweisungVorschauAnfrage anfrage, String token,
             Authentication auth) {
-        recht.pruefeGenehmigen(token, auth);
+        RechnungsGenehmigungRecht.Sicht sicht = recht.pruefeSehenOderGenehmigen(token, auth);
         List<Long> ids = anfrage == null ? null : anfrage.ids();
         SammelAuswahl.pruefeAnzahl(ids);
         ids.forEach(SammelAuswahl::pruefeId);
         LocalDate datum = SammelAuswahl.pruefeAusfuehrungsdatum(anfrage.ausfuehrungsdatum(), LocalDate.now(clock));
-        List<Posten> posten = ermittle(ids, datum, Map.of(), token, auth);
+        List<Posten> posten = ermittle(ids, datum, Map.of(), sicht, token, auth);
         SepaAuftraggeber auftraggeber = auftraggeber();
         List<Posten> ueberweisbar = posten.stream().filter(Posten::ueberweisbar).toList();
         return new SammelueberweisungVorschauDto(posten.stream().map(SammelueberweisungService::alsDto).toList(),
@@ -103,7 +105,7 @@ public class SammelueberweisungService {
 
     @Transactional(readOnly = true)
     public Datei datei(SammelueberweisungAnfrage anfrage, String token, Authentication auth) {
-        recht.pruefeGenehmigen(token, auth);
+        RechnungsGenehmigungRecht.Sicht sicht = recht.pruefeSehenOderGenehmigen(token, auth);
         List<SammelueberweisungAnfrage.Posten> auswahl = anfrage == null ? null : anfrage.posten();
         SammelAuswahl.pruefeAnzahl(auswahl);
         Map<Long, BigDecimal> betraege = new LinkedHashMap<>();
@@ -119,11 +121,12 @@ public class SammelueberweisungService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, auftraggeber.fehler());
         }
         List<Long> ids = auswahl.stream().map(SammelueberweisungAnfrage.Posten::id).toList();
-        List<Posten> ueberweisbar = ermittle(ids, datum, betraege, token, auth).stream()
+        List<Posten> ueberweisbar = ermittle(ids, datum, betraege, sicht, token, auth).stream()
                 .filter(Posten::ueberweisbar).toList();
         if (ueberweisbar.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, NICHTS_UEBERWEISBAR);
         }
+        ueberweisbar.forEach(p -> GezahltBetrag.pruefeHoechstensRechnung(p.betrag(), p.gd(), sicht));
         byte[] xml = SepaXmlSchreiber.schreibe(auftrag(auftraggeber, datum, ueberweisbar));
         try {
             schemaPruefung.pruefe(xml);
@@ -136,12 +139,12 @@ public class SammelueberweisungService {
     }
 
     /** Lädt die sichtbaren Rechnungen in der Reihenfolge der Auswahl (doppelte IDs einmal) und prüft sie. */
-    private List<Posten> ermittle(List<Long> ids, LocalDate datum, Map<Long, BigDecimal> geaendert, String token,
-            Authentication auth) {
+    private List<Posten> ermittle(List<Long> ids, LocalDate datum, Map<Long, BigDecimal> geaendert,
+            RechnungsGenehmigungRecht.Sicht sicht, String token, Authentication auth) {
         Set<LieferantDokumentTyp> sichtbar = zugriffService.sichtbareTypen(token, auth)
                 .orElseGet(() -> EnumSet.noneOf(LieferantDokumentTyp.class));
         Map<Long, LieferantGeschaeftsdokument> geladen = repository.findAllById(new LinkedHashSet<>(ids)).stream()
-                .filter(gd -> EingangsrechnungBezahlung.istSichtbar(gd, sichtbar))
+                .filter(gd -> sicht.zeigt(gd) && EingangsrechnungBezahlung.istSichtbar(gd, sichtbar))
                 .collect(Collectors.toMap(LieferantGeschaeftsdokument::getId, Function.identity(), (a, b) -> a));
         Map<Long, List<LieferantBankverbindung>> jeLieferant = verbindungen.fuer(geladen.values());
         List<Posten> posten = new ArrayList<>();

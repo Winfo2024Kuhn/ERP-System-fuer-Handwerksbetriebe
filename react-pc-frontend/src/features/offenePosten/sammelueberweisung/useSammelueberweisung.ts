@@ -19,9 +19,9 @@ export interface SammelExport {
  * Ablauf im Dialog „Sammelüberweisung“: Schritt 1 Übersicht prüfen und Datei herunterladen,
  * Schritt 2 (sobald `export` gesetzt ist) die Rechnungen als bezahlt markieren oder später.
  */
-export function useSammelueberweisung(ids: readonly number[], startDatum: string, onFertig: () => void) {
+export function useSammelueberweisung(ids: readonly number[], startDatum: string, canApprove: boolean, onFertig: () => void) {
     const toast = useToast();
-    const vorschau = useSammelVorschau(ids, startDatum);
+    const vorschau = useSammelVorschau(ids, startDatum, canApprove);
     const [exportStand, setExportStand] = useState<SammelExport | null>(null);
     const [arbeitet, setArbeitet] = useState<'datei' | 'bezahlt' | null>(null);
     const laeuft = useRef(false);

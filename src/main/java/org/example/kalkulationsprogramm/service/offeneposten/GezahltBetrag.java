@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.service.offeneposten;
 
 import java.math.BigDecimal;
 
+import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -14,6 +15,8 @@ public final class GezahltBetrag {
     public static final String MELDUNG = "Bitte gib einen Betrag über 0 € ein.";
     public static final String MELDUNG_JE_RECHNUNG = "Bitte gib für jede Rechnung einen Betrag über 0 € ein.";
 
+    public static final String HOEHER_ALS_RECHNUNG = "Der Betrag darf nicht höher sein als der Rechnungsbetrag.";
+
     static final BigDecimal HOECHSTENS = new BigDecimal("99999999.99");
 
     private GezahltBetrag() {
@@ -25,6 +28,19 @@ public final class GezahltBetrag {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, meldung);
         }
         return betrag.setScale(2);
+    }
+
+    /**
+     * Höchstbetrag beim Überweisen: Wer nicht genehmigen darf (Buchhaltung), überweist höchstens den
+     * freigegebenen Bruttobetrag, sonst 400. Nur für Rechnungen aufrufen, die der Aufrufer sehen darf –
+     * die Meldung verriete sonst ihren Betrag.
+     */
+    public static void pruefeHoechstensRechnung(BigDecimal betrag, LieferantGeschaeftsdokument gd,
+            RechnungsGenehmigungRecht.Sicht sicht) {
+        if (!sicht.darfGenehmigen() && betrag != null && gd.getBetragBrutto() != null
+                && betrag.compareTo(gd.getBetragBrutto()) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, HOEHER_ALS_RECHNUNG);
+        }
     }
 
     public static boolean istGueltig(BigDecimal betrag) {

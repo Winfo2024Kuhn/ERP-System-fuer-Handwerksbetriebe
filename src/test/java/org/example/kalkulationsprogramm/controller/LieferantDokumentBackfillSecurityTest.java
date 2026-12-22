@@ -69,6 +69,8 @@ class LieferantDokumentBackfillSecurityTest {
     @MockitoBean
     private org.example.kalkulationsprogramm.service.LieferantDokumentDateiService dokumentDateiService;
     @MockitoBean
+    private org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre freigabeSperre;
+    @MockitoBean
     private FrontendUserDetailsService frontendUserDetailsService;
 
     @ParameterizedTest

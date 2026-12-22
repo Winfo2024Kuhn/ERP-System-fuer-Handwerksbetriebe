@@ -1,13 +1,15 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, FileDown, Loader2, RefreshCw } from 'lucide-react';
+import { useOptionalAuth } from '../../../auth/AuthContext';
 import { Button } from '../../../components/ui/button';
 import { DatePicker } from '../../../components/ui/datepicker';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
+import { WarnHinweis } from '../../../components/pdfDialog/WarnHinweis';
 import { Schrittleiste } from '../../../components/ui/schrittleiste';
 import { heuteIso } from '../../../lib/datum';
 import { formatIban } from '../../../lib/iban';
-import { anzahlUndSumme, ausfuehrungsGrenzen } from './sammelRechnung';
+import { anzahlUndSumme, ausfuehrungsGrenzen, fehlendeHinweis } from './sammelRechnung';
 import { SammelErgebnis } from './SammelErgebnis';
 import { SammelPostenTabelle } from './SammelPostenTabelle';
 import { UeberweisungInfo } from './UeberweisungInfo';
@@ -20,19 +22,24 @@ const SCHRITTE = [
 
 interface Props {
     ids: readonly number[];
+    /** Darf Rechnungen genehmigen: nur dann ist mehr als der Rechnungsbetrag erlaubt (mit Warnung). */
+    canApprove: boolean;
     onSchliessen: () => void;
     /** Nach „Als bezahlt markieren“: Liste neu laden, Auswahl leeren. */
     onBezahltMarkiert: () => void;
 }
 
 /** Dialog „Sammelüberweisung“: Ausführungsdatum, Beträge je Rechnung, Datei laden, danach als bezahlt markieren. */
-export function SammelueberweisungDialog({ ids, onSchliessen, onBezahltMarkiert }: Props) {
+export function SammelueberweisungDialog({ ids, canApprove, onSchliessen, onBezahltMarkiert }: Props) {
     const id = useId();
+    // Die Seite „Firma“ sehen nur Admins; für alle anderen führte der Link ins Leere.
+    const istAdmin = useOptionalAuth()?.isAdmin ?? false;
     const [grenzen] = useState(() => ausfuehrungsGrenzen(new Date()));
-    const sammel = useSammelueberweisung(ids, heuteIso(), () => { onBezahltMarkiert(); onSchliessen(); });
+    const sammel = useSammelueberweisung(ids, heuteIso(), canApprove, () => { onBezahltMarkiert(); onSchliessen(); });
     const { vorschau, pruefung, sperrgrund, export: fertig, arbeitet } = sammel;
 
     const schliessen = (auf: boolean) => { if (!auf && !arbeitet) onSchliessen(); };
+    const fehlend = vorschau ? fehlendeHinweis(ids, vorschau.posten) : null;
     const gesperrtAnzahl = vorschau ? vorschau.posten.length - pruefung.anzahl : 0;
 
     return (
@@ -68,11 +75,13 @@ export function SammelueberweisungDialog({ ids, onSchliessen, onBezahltMarkiert 
                         {vorschau?.auftraggeberFehler && (
                             <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
                                 <AlertCircle aria-hidden className="h-5 w-5 shrink-0" />
-                                <span className="flex-1">{vorschau.auftraggeberFehler} Ohne sie kann die Bank die Datei nicht annehmen.</span>
-                                <Link to="/firma" className="font-semibold text-red-800 underline underline-offset-2 hover:text-red-900">Firmendaten öffnen</Link>
+                                <span className="flex-1">{vorschau.auftraggeberFehler} Ohne sie kann die Bank die Datei nicht annehmen.{!istAdmin && ' Ein Admin kann das unter „Firma“ eintragen.'}</span>
+                                {istAdmin && <Link to="/firma" className="font-semibold text-red-800 underline underline-offset-2 hover:text-red-900">Firmendaten öffnen</Link>}
                             </div>
                         )}
-                        <div className="-m-1 min-h-0 flex-1 overflow-y-auto p-1">
+                        {fehlend && <WarnHinweis text={fehlend} ansage />}
+                        {/* Sind alle Rechnungen weg, steht nur der Hinweis da, keine leere Tabelle. */}
+                        {vorschau?.posten.length !== 0 && <div className="-m-1 min-h-0 flex-1 overflow-y-auto p-1">
                             <div className="overflow-hidden rounded-lg border border-slate-200">
                                 {vorschau ? (
                                     <SammelPostenTabelle posten={vorschau.posten} entwuerfe={sammel.entwuerfe} fehler={pruefung.fehler}
@@ -90,7 +99,7 @@ export function SammelueberweisungDialog({ ids, onSchliessen, onBezahltMarkiert 
                                     <PlatzhalterZeilen anzahl={Math.min(ids.length, 5)} />
                                 )}
                             </div>
-                        </div>
+                        </div>}
                     </div>
                 )}
 

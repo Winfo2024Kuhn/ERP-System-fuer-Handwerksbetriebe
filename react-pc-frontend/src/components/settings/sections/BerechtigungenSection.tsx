@@ -378,11 +378,11 @@ export function BerechtigungenSection() {
                                         <RechtZeile checked={abt.darfRechnungenGenehmigen} disabled={sperre}
                                             onChange={() => schalte(abt.abteilungId, 'darfRechnungenGenehmigen')}
                                             titel="Rechnungen genehmigen"
-                                            erklaerung="Sieht alle Eingangsrechnungen und kann sie genehmigen." />
+                                            erklaerung="Sieht alle Eingangsrechnungen, kann sie genehmigen und überweisen." />
                                         <RechtZeile checked={abt.darfRechnungenSehen} disabled={sperre}
                                             onChange={() => schalte(abt.abteilungId, 'darfRechnungenSehen')}
                                             titel="Genehmigte Rechnungen sehen"
-                                            erklaerung="Sieht nur schon genehmigte Eingangsrechnungen (Buchhaltung)." />
+                                            erklaerung="Sieht nur schon genehmigte Eingangsrechnungen und kann sie überweisen und als bezahlt markieren (Buchhaltung)." />
                                     </Gruppe>
 
                                     <Gruppe icon={<BarChart3 className="h-4 w-4 text-rose-600" />} titel="Finanzen & Controlling">

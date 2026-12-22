@@ -113,12 +113,12 @@ class SammelueberweisungControllerTest {
     @Test
     void ohneRecht403MitSatz() throws Exception {
         given(service.vorschau(any(), any(), any()))
-                .willThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, RechnungsGenehmigungRecht.KEIN_RECHT));
+                .willThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, RechnungsGenehmigungRecht.KEIN_LESERECHT));
 
         mvc.perform(post(BASIS + "/sammelueberweisung/vorschau").with(buero()).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(VORSCHAU))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value(RechnungsGenehmigungRecht.KEIN_RECHT));
+                .andExpect(jsonPath("$.message").value(RechnungsGenehmigungRecht.KEIN_LESERECHT));
     }
 
     @Test

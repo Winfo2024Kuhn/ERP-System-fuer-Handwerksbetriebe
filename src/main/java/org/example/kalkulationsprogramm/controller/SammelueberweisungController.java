@@ -23,7 +23,8 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Sammelüberweisung der Offenen Posten (Issue #546): Vorschau, SEPA-Datei für das Online-Banking und
- * danach „alle als bezahlt markieren“. Alles nur mit dem Recht „Rechnungen genehmigen“ (403 sonst);
+ * danach „alle als bezahlt markieren“. Mit dem Recht „Genehmigte Rechnungen sehen“ oder
+ * „Rechnungen genehmigen“ (403 sonst); mit nur „sehen“ zählen allein genehmigte Rechnungen.
  * Regeln in {@link SammelueberweisungService} und {@link EingangsrechnungBezahlung}.
  */
 @RestController

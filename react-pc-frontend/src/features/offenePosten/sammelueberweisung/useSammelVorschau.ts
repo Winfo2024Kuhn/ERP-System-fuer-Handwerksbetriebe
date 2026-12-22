@@ -13,7 +13,7 @@ const ENTPRELLUNG_MS = 300;
  * späte Antworten werden verworfen. Beträge stehen als Text im Feld; unberührte folgen der neuen
  * Übersicht (Skonto ja/nein), selbst geänderte bleiben stehen.
  */
-export function useSammelVorschau(ids: readonly number[], startDatum: string) {
+export function useSammelVorschau(ids: readonly number[], startDatum: string, canApprove: boolean) {
     const toast = useToast();
     const [datum, setDatum] = useState(startDatum);
     const entprellt = useEntprellterWert(datum, ENTPRELLUNG_MS);
@@ -35,7 +35,7 @@ export function useSammelVorschau(ids: readonly number[], startDatum: string) {
     }, []);
 
     const posten = geladen.daten?.posten;
-    const pruefung = useMemo(() => pruefeSammel(posten ?? [], entwuerfe), [posten, entwuerfe]);
+    const pruefung = useMemo(() => pruefeSammel(posten ?? [], entwuerfe, canApprove), [posten, entwuerfe, canApprove]);
 
     return {
         datum,

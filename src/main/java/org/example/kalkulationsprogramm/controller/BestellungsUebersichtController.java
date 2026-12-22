@@ -303,7 +303,8 @@ public class BestellungsUebersichtController {
     }
 
     /**
-     * Gibt die Geschäftsdaten eines Dokuments für die Bearbeitung zurück.
+     * Gibt die Geschäftsdaten eines Dokuments für das Zuordnungs-Fenster zurück. Geändert werden sie nur über
+     * {@code PUT /api/lieferant-dokumente/{dokumentId}}.
      */
     @GetMapping("/geschaeftsdaten/{dokId}")
     public ResponseEntity<GeschaeftsdatenDto> getGeschaeftsdaten(@PathVariable Long dokId,
@@ -338,47 +339,6 @@ public class BestellungsUebersichtController {
         }
 
         return ResponseEntity.ok(dto);
-    }
-
-    /**
-     * Aktualisiert die Geschäftsdaten eines Dokuments.
-     */
-    @PutMapping("/geschaeftsdaten/{dokId}")
-    @Transactional
-    public ResponseEntity<GeschaeftsdatenDto> updateGeschaeftsdaten(
-            @PathVariable Long dokId,
-            @RequestBody GeschaeftsdatenDto dto,
-            @RequestParam(value = "token", required = false) String token,
-            Authentication auth) {
-
-        var sichtbareTypen = zugriffService.sichtbareTypen(token, auth);
-        if (sichtbareTypen.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        var gd = geschaeftsdokumentRepository.findById(dokId).orElse(null);
-        if (gd == null || !istSichtbar(gd, sichtbareTypen.get())) {
-            return ResponseEntity.notFound().build();
-        }
-
-        if (dto.dokumentNummer != null)
-            gd.setDokumentNummer(dto.dokumentNummer);
-        if (dto.dokumentDatum != null)
-            gd.setDokumentDatum(dto.dokumentDatum);
-        if (dto.betragNetto != null)
-            gd.setBetragNetto(dto.betragNetto);
-        if (dto.betragBrutto != null)
-            gd.setBetragBrutto(dto.betragBrutto);
-        if (dto.mwstSatz != null)
-            gd.setMwstSatz(dto.mwstSatz);
-        if (dto.liefertermin != null)
-            gd.setLiefertermin(dto.liefertermin);
-        if (dto.bestellnummer != null)
-            gd.setBestellnummer(dto.bestellnummer);
-        gd.alsVonHandGeprueftMarkieren();
-
-        geschaeftsdokumentRepository.save(gd);
-
-        return getGeschaeftsdaten(dokId, token, auth);
     }
 
     /**

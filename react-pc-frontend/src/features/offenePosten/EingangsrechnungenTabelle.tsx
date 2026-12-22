@@ -22,8 +22,8 @@ const SPALTEN: { text: string; ausrichtung: keyof typeof AUSRICHTUNG }[] = [
 
 interface Props {
     items: readonly Eingangsrechnung[];
-    /** Kopf-Haken der Auswahlspalte; `null` = keine Auswahlspalte. */
-    kopfAuswahl: ReactNode | null;
+    /** Kopf-Haken der Auswahlspalte. */
+    kopfAuswahl: ReactNode;
     renderZeile: (item: Eingangsrechnung, istGutschrift: boolean) => ReactNode;
 }
 
@@ -36,7 +36,7 @@ export function EingangsrechnungenTabelle({ items, kopfAuswahl, renderZeile }: P
                 <table className="w-full">
                     <thead>
                         <tr className="bg-slate-50 border-b border-slate-200">
-                            {kopfAuswahl !== null && <th className="w-10 py-2 pl-3 pr-0 text-left">{kopfAuswahl}</th>}
+                            <th className="w-10 py-2 pl-3 pr-0 text-left">{kopfAuswahl}</th>
                             {SPALTEN.map(({ text, ausrichtung }) => (
                                 <th key={text} className={cn(KOPF, AUSRICHTUNG[ausrichtung])}>{text}</th>
                             ))}

@@ -23,8 +23,8 @@ export interface EingangsrechnungZeileProps {
     onGenehmigt: (id: number, aktuell: boolean) => void;
     /** Gezahlten Betrag einer bezahlten Rechnung ändern bzw. bestätigen. */
     onGezahltAendern: (item: Eingangsrechnung) => void;
-    /** Ankreuzen für die Sammelüberweisung; ohne Wert gibt es keine Spalte (kein Recht). */
-    auswahl?: { gewaehlt: boolean; onUmschalten: () => void };
+    /** Ankreuzen für die Sammelüberweisung. */
+    auswahl: { gewaehlt: boolean; onUmschalten: () => void };
 }
 
 /** Eine Zeile im Reiter „Eingangsrechnungen“ der offenen Posten. */
@@ -38,16 +38,14 @@ export function EingangsrechnungZeile({
             data-zu-pruefen={gruende.length > 0 || undefined}
             className={cn('align-top transition-colors', zeilenHintergrund(item, isChild))}
         >
-            {auswahl && (
-                <td className="w-10 py-3 pl-3 pr-0 align-top">
-                    <AuswahlHaken
-                        nummer={item.dokumentNummer || `Rechnung ${item.id}`}
-                        sperrgrund={item.ueberweisungSperrgrund === undefined ? 'Kann gerade nicht überwiesen werden.' : item.ueberweisungSperrgrund}
-                        gewaehlt={auswahl.gewaehlt}
-                        onUmschalten={auswahl.onUmschalten}
-                    />
-                </td>
-            )}
+            <td className="w-10 py-3 pl-3 pr-0 align-top">
+                <AuswahlHaken
+                    nummer={item.dokumentNummer || `Rechnung ${item.id}`}
+                    sperrgrund={item.ueberweisungSperrgrund === undefined ? 'Kann gerade nicht überwiesen werden.' : item.ueberweisungSperrgrund}
+                    gewaehlt={auswahl.gewaehlt}
+                    onUmschalten={auswahl.onUmschalten}
+                />
+            </td>
             {/* Lieferant */}
             <td className="px-4 py-3 text-sm">
                 {!isChild ? (

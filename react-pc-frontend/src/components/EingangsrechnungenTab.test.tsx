@@ -7,6 +7,8 @@ import { ConfirmProvider } from './ui/confirm-dialog';
 import EingangsrechnungenTab from './EingangsrechnungenTab';
 import { KEINE_VERBINDUNG } from '../lib/apiFehler';
 
+vi.mock('../lib/herunterladen', () => ({ starteDownload: vi.fn() }));
+
 // Der echte Bearbeiten-Dialog lädt PDF und Sperre; hier zählt nur, dass Speichern die Liste neu lädt.
 vi.mock('./LieferantDokumentModal', () => ({
     default: ({ isOpen, onSave }: { isOpen: boolean; onSave?: (dok: object, info: object) => void }) =>
@@ -404,5 +406,90 @@ describe('EingangsrechnungenTab – Gutschriften', () => {
         expect(String(put?.[0])).toBe('/api/offene-posten/eingang/5/bezahlt');
         expect(JSON.parse(String(put?.[1]?.body))).toEqual({ bezahlt: true });
         expect(screen.queryByRole('dialog', { name: 'Wie viel hast du bezahlt?' })).not.toBeInTheDocument();
+    });
+});
+
+describe('EingangsrechnungenTab – Sammelüberweisung für die Buchhaltung', () => {
+    // Mit dem Recht „Genehmigte Rechnungen sehen“ liefert der Server nur genehmigte, alle mit darfGenehmigen=false.
+    const frei = {
+        ...rechnung, id: 1, genehmigt: true, darfGenehmigen: false, vorschlagGezahltBrutto: 119, ueberweisungSperrgrund: null,
+    };
+    const ohneBestaetigteBank = {
+        ...frei, id: 2, dokumentNummer: 'RE-1002', ueberweisungSperrgrund: 'Bankverbindung noch nicht bestätigt',
+    };
+    const vorschau = {
+        posten: [{
+            id: 1, lieferantName: 'Musterstahl GmbH', dokumentNummer: 'RE-1001', betrag: 119, betragBrutto: 119,
+            skontoBetrag: null, skontoProzent: null, skontoFrist: null, mitSkonto: false,
+            iban: 'DE02120300000000202051', kontoinhaber: 'Musterstahl GmbH', verwendungszweck: 'Rechnung RE-1001', sperrgrund: null,
+        }],
+        anzahl: 1, summe: 119, auftraggeberName: 'Mustermann Metallbau', auftraggeberIban: 'AT611904300234573201', auftraggeberFehler: null,
+    };
+
+    const zeigeMit = (eintraege: object[]) => {
+        const fetchMock = vi.fn<typeof fetch>(async (input) => {
+            const url = String(input);
+            if (url.endsWith('/sammelueberweisung/vorschau')) return new Response(JSON.stringify(vorschau));
+            if (url.endsWith('/sammelueberweisung')) return new Response('<Document/>');
+            if (url.endsWith('/bezahlt-sammel')) return new Response(JSON.stringify({ anzahl: 1, uebersprungen: 0 }));
+            return new Response(JSON.stringify(eintraege));
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        renderTab();
+        return fetchMock;
+    };
+
+    beforeEach(() => {
+        vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() }));
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('lässt ohne Genehmigungsrecht ankreuzen, herunterladen und als bezahlt markieren', async () => {
+        const user = userEvent.setup();
+        const fetchMock = zeigeMit([frei]);
+
+        await user.click(await screen.findByRole('checkbox', { name: 'RE-1001 für Überweisung auswählen' }));
+        const leiste = screen.getByRole('region', { name: 'Ausgewählte Rechnungen' });
+        expect(leiste).toHaveTextContent('1 Rechnung');
+        await user.click(within(leiste).getByRole('button', { name: 'Überweisung herunterladen' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Sammelüberweisung' });
+        await within(dialog).findByRole('textbox', { name: 'Betrag für RE-1001' });
+        await user.click(within(dialog).getByRole('button', { name: 'Datei herunterladen' }));
+        await user.click(await within(dialog).findByRole('button', { name: 'Als bezahlt markieren' }));
+
+        expect(await screen.findByText('1 Rechnung als bezahlt markiert.')).toBeInTheDocument();
+        const gesendet = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/bezahlt-sammel'));
+        expect(JSON.parse(String(gesendet?.[1]?.body)).posten).toEqual([{ id: 1, gezahltBrutto: 119 }]);
+    });
+
+    it('lässt den Genehmigt-Haken ohne Genehmigungsrecht gesperrt', async () => {
+        zeigeMit([frei]);
+
+        const genehmigt = await screen.findByRole('checkbox', { name: 'Genehmigung zurücknehmen' });
+        expect(genehmigt).toBeDisabled();
+        expect(genehmigt.closest('label')).toHaveAttribute('title', 'Nur mit dem Abteilungsrecht „Rechnungen genehmigen“');
+    });
+
+    it('sperrt auch hier Zeilen mit Grund, der Kopf-Haken nimmt nur die überweisbaren', async () => {
+        const user = userEvent.setup();
+        zeigeMit([frei, ohneBestaetigteBank]);
+
+        const gesperrt = await screen.findByRole('checkbox', { name: 'RE-1002 für Überweisung auswählen' });
+        expect(gesperrt).toBeDisabled();
+        expect(gesperrt).toHaveAccessibleDescription('Bankverbindung noch nicht bestätigt');
+        await user.click(screen.getByRole('checkbox', { name: 'Alle überweisbaren Rechnungen auswählen' }));
+
+        expect(screen.getByRole('checkbox', { name: 'RE-1001 für Überweisung auswählen' })).toBeChecked();
+        expect(screen.getByRole('region', { name: 'Ausgewählte Rechnungen' })).toHaveTextContent('1 Rechnung');
+    });
+
+    it('bietet mit Genehmigungsrecht Ankreuzen und Genehmigen an', async () => {
+        zeigeMit([{ ...frei, darfGenehmigen: true }]);
+
+        expect(await screen.findByRole('checkbox', { name: 'RE-1001 für Überweisung auswählen' })).toBeEnabled();
+        expect(screen.getByRole('checkbox', { name: 'Genehmigung zurücknehmen' })).toBeEnabled();
     });
 });

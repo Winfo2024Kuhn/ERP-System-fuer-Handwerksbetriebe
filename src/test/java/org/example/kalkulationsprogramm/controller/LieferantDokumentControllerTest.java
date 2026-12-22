@@ -94,6 +94,9 @@ class LieferantDokumentControllerTest {
     private EmailAttachmentRepository emailAttachmentRepository;
 
     @MockitoBean
+    private org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre freigabeSperre;
+
+    @MockitoBean
     private DatensatzLockService dokumentLockService;
 
     @MockitoBean

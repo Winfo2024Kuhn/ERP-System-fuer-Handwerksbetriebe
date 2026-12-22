@@ -122,6 +122,8 @@ In der Lieferantenansicht, Reiter „Dokumente“, auf den Stift oben rechts an 
 
 Wurde die Rechnung beim Eingang als bezahlt markiert (Lieferant mit „Vorauskasse“, Lastschrift, Kreditkarte, PayPal o. Ä. oder Haken beim Import), steht unter „Bereits bezahlt“ der Hinweis „Beim Eingang als bezahlt markiert (Zahlungsart: …)“. Haken rausnehmen und speichern, dann steht die Rechnung wieder in den Offenen Posten. Das bleibt so, auch wenn die Rechnung später neu ausgelesen wird. Das (i) neben dem Haken erklärt das.
 
+**Schon freigegebene Rechnung:** Nummer, Datum, Beträge und die übrigen Rechnungsdaten darf nur noch ändern, wer Rechnungen genehmigen darf. Bei allen anderen meldet das Programm beim Speichern „Diese Rechnung ist schon freigegeben. …“ und speichert nichts; die Eingaben bleiben stehen. Die Zuordnung zu Projekten und Kostenstellen und „Bereits bezahlt“ gehen weiterhin.
+
 Es kann immer nur eine Person einen Beleg bearbeiten. Arbeitet gerade jemand daran, steht dort sein Name, und die Felder sind gesperrt.
 
 ## Rechnung, Lieferschein und Auftragsbestätigung verbinden

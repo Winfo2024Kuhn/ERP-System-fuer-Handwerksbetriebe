@@ -394,7 +394,7 @@ Die Rechte werden unter Einstellungen → **Berechtigungen** pro Abteilung verge
 | Recht | Wirkung |
 |---|---|
 | **Rechnungen genehmigen** (`darfRechnungenGenehmigen`) | Sieht alle Eingangsrechnungen und kann sie genehmigen (`genehmigt = true`) |
-| **Genehmigte Rechnungen sehen** (`darfRechnungenSehen`) | Sieht nur bereits genehmigte Eingangsrechnungen |
+| **Genehmigte Rechnungen sehen** (`darfRechnungenSehen`) | Sieht nur bereits genehmigte Eingangsrechnungen und kann sie per Sammelüberweisung bezahlen (Datei für die Bank herunterladen, als bezahlt markieren) |
 | keines von beiden | Sieht keine Eingangsrechnungen in den Offenen Posten |
 
 Typische Aufteilung: Büro genehmigt, Buchhaltung sieht nur Genehmigtes. Noch nicht genehmigte Rechnungen lassen sich im vollwertigen Bearbeitungsdialog öffnen, genehmigte nur noch in der PDF-Vorschau.

@@ -32,7 +32,7 @@ public class EingangsrechnungDto {
     public boolean lesefassung;
     public boolean ueberfaellig;
     public boolean genehmigt;
-    /** Recht „Rechnungen genehmigen“ (gilt auch für Sammelüberweisung und Bankverbindung bestätigen). */
+    /** Recht „Rechnungen genehmigen“ (gilt auch für Bankverbindung bestätigen). */
     public boolean darfGenehmigen;
 
     // Gutschriften-Hierarchie

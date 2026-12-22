@@ -285,7 +285,7 @@ Welche Dokumentarten jemand in der Übersicht sieht, richtet sich nach den Recht
 | `POST` | `/abhaengen` | „Gehört nicht dazu“: Verknüpfungen eines Dokuments lösen |
 | `POST` | `/rechnung-hochladen` | Papierrechnung zu einer Bestellung hochladen |
 | `POST` | `/ausblenden`, `/einblenden` | Kette aus- bzw. wieder einblenden |
-| `GET` / `PUT` | `/geschaeftsdaten/{dokId}` | Geschäftsdaten eines Dokuments lesen / ändern |
+| `GET` | `/geschaeftsdaten/{dokId}` | Geschäftsdaten eines Dokuments lesen |
 | `POST` | `/zuordnen` | Rechnung anteilig Projekten und Kostenstellen zuordnen |
 | `POST` | `/lagerbestellung/{dokId}` | Rechnung als Lagerbestellung markieren |
 | `DELETE` | `/zuordnung/{dokId}` | Zuordnung einer Rechnung aufheben |

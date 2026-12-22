@@ -233,3 +233,10 @@ it('lädt den Haken „Darf Löhne & Lohnabrechnungen sehen“, speichert ihn mi
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
     expect(JSON.parse(fetchMock.mock.calls.find(c => c[1]?.method === 'PUT')![1].body)).toMatchObject({ darfLohnSehen: false });
 });
+
+it('erklärt bei den Eingangsrechnungen, wer genehmigen und wer nur überweisen darf', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => [abteilung] });
+    render(<BerechtigungenSection />);
+    expect(await screen.findByText('Sieht alle Eingangsrechnungen, kann sie genehmigen und überweisen.')).toBeInTheDocument();
+    expect(screen.getByText('Sieht nur schon genehmigte Eingangsrechnungen und kann sie überweisen und als bezahlt markieren (Buchhaltung).')).toBeInTheDocument();
+});

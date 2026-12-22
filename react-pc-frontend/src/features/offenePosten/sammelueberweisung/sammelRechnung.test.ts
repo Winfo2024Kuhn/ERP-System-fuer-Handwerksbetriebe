@@ -3,6 +3,7 @@ import {
     ausfuehrungsGrenzen,
     downloadSperrgrund,
     entwuerfeNachVorschau,
+    fehlendeHinweis,
     pruefeSammel,
     type SammelVorschau,
     type VorschauPosten,
@@ -34,14 +35,26 @@ describe('pruefeSammel', () => {
         const ergebnis = pruefeSammel(
             [posten(1), posten(2), posten(3, { sperrgrund: 'Noch nicht genehmigt' })],
             { 1: { text: '98,50', eigen: true }, 2: { text: '100,00', eigen: false } },
+            false,
         );
         expect(ergebnis).toEqual({ fehler: {}, posten: [{ id: 1, betrag: 98.5 }, { id: 2, betrag: 100 }], summe: 198.5, anzahl: 2 });
     });
     it('meldet leere oder falsche Beträge je Posten und zählt sie nicht mit', () => {
-        const ergebnis = pruefeSammel([posten(1), posten(2)], { 1: { text: '', eigen: true }, 2: { text: '20', eigen: true } });
+        const ergebnis = pruefeSammel([posten(1), posten(2)], { 1: { text: '', eigen: true }, 2: { text: '20', eigen: true } }, false);
         expect(ergebnis.fehler).toEqual({ 1: 'Bitte gib einen Betrag über 0 € ein.' });
         expect(ergebnis.summe).toBe(20);
         expect(ergebnis.anzahl).toBe(2);
+    });
+    it('erlaubt mehr als den Rechnungsbetrag nur mit dem Recht „Rechnungen genehmigen“', () => {
+        const entwuerfe = { 1: { text: '100,01', eigen: true }, 2: { text: '100,00', eigen: true } };
+        const ohne = pruefeSammel([posten(1), posten(2)], entwuerfe, false);
+        expect(ohne.fehler).toEqual({ 1: 'Höchstens der Rechnungsbetrag.' });
+        expect(ohne.posten).toEqual([{ id: 2, betrag: 100 }]);
+        expect(ohne.summe).toBe(100);
+
+        const mit = pruefeSammel([posten(1), posten(2)], entwuerfe, true);
+        expect(mit.fehler).toEqual({});
+        expect(mit.summe).toBe(200.01);
     });
 });
 
@@ -60,7 +73,22 @@ describe('downloadSperrgrund', () => {
         expect(downloadSperrgrund({ ...frei, vorschau: { ...vorschau, auftraggeberFehler: 'In den Firmendaten fehlt die eigene IBAN.' } }))
             .toBe('In den Firmendaten fehlt die eigene IBAN.');
         expect(downloadSperrgrund({ ...frei, anzahl: 0 })).toBe('Keine der ausgewählten Rechnungen kann überwiesen werden.');
-        expect(downloadSperrgrund({ ...frei, fehlerAnzahl: 1 })).toBe('Bitte gib für jede Rechnung einen Betrag über 0 € ein.');
+        expect(downloadSperrgrund({ ...frei, fehlerAnzahl: 1 })).toBe('Bitte prüfe die rot markierten Beträge.');
+    });
+});
+
+describe('fehlendeHinweis', () => {
+    it('schweigt, wenn alle gewählten Rechnungen in der Übersicht stehen', () => {
+        expect(fehlendeHinweis([1, 2], [posten(1), posten(2, { sperrgrund: 'Schon bezahlt' })])).toBeNull();
+    });
+    it('nennt, wie viele Rechnungen der Server weggelassen hat', () => {
+        expect(fehlendeHinweis([1, 2], [posten(1)]))
+            .toBe('1 Rechnung ist nicht mehr freigegeben oder nicht mehr da und bleibt draußen.');
+        expect(fehlendeHinweis([1, 2], []))
+            .toBe('2 Rechnungen sind nicht mehr freigegeben oder nicht mehr da und bleiben draußen.');
+    });
+    it('zählt doppelt gewählte Rechnungen nur einmal', () => {
+        expect(fehlendeHinweis([1, 1], [posten(1)])).toBeNull();
     });
 });
 

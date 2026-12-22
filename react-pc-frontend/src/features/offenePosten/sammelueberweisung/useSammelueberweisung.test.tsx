@@ -57,7 +57,7 @@ afterEach(() => {
 
 describe('useSammelueberweisung', () => {
     it('lädt die Übersicht, belegt die Beträge vor und rechnet die Summe', async () => {
-        const { result } = renderHook(() => useSammelueberweisung([1, 2], '2026-12-22', vi.fn()), { wrapper });
+        const { result } = renderHook(() => useSammelueberweisung([1, 2], '2026-12-22', false, vi.fn()), { wrapper });
         await waitFor(() => expect(result.current.vorschau).not.toBeNull());
         const anfrage = JSON.parse(fetchMock.mock.calls[0][1].body);
         expect(anfrage).toEqual({ ids: [1, 2], ausfuehrungsdatum: '2026-12-22' });
@@ -67,7 +67,7 @@ describe('useSammelueberweisung', () => {
     });
 
     it('lädt beim neuen Datum neu und behält eigene Eingaben', async () => {
-        const { result } = renderHook(() => useSammelueberweisung([1, 2], '2026-12-22', vi.fn()), { wrapper });
+        const { result } = renderHook(() => useSammelueberweisung([1, 2], '2026-12-22', false, vi.fn()), { wrapper });
         await waitFor(() => expect(result.current.vorschau).not.toBeNull());
         act(() => result.current.setzeBetrag(2, '80,00'));
         act(() => result.current.setzeDatum('2027-01-05'));
@@ -79,7 +79,7 @@ describe('useSammelueberweisung', () => {
 
     it('lädt die Datei mit den eingetragenen Beträgen und markiert danach als bezahlt', async () => {
         const onFertig = vi.fn();
-        const { result } = renderHook(() => useSammelueberweisung([1, 2], '2026-12-22', onFertig), { wrapper });
+        const { result } = renderHook(() => useSammelueberweisung([1, 2], '2026-12-22', false, onFertig), { wrapper });
         await waitFor(() => expect(result.current.sperrgrund).toBeNull());
         act(() => result.current.setzeBetrag(1, '97,50'));
 
@@ -101,7 +101,7 @@ describe('useSammelueberweisung', () => {
 
     it('nennt Rechnungen, die der Server beim Bezahlt-Markieren übersprungen hat', async () => {
         sammelAntwort = { anzahl: 1, uebersprungen: 1 };
-        const { result } = renderHook(() => useSammelueberweisung([1, 2], '2026-12-22', vi.fn()), { wrapper });
+        const { result } = renderHook(() => useSammelueberweisung([1, 2], '2026-12-22', false, vi.fn()), { wrapper });
         await waitFor(() => expect(result.current.sperrgrund).toBeNull());
         await act(async () => { await result.current.herunterladen(); });
         await act(async () => { await result.current.alsBezahltMarkieren(); });
@@ -110,7 +110,7 @@ describe('useSammelueberweisung', () => {
     });
 
     it('meldet einen Fehler beim Erstellen der Datei und bleibt im ersten Schritt', async () => {
-        const { result } = renderHook(() => useSammelueberweisung([1, 2], '2026-12-22', vi.fn()), { wrapper });
+        const { result } = renderHook(() => useSammelueberweisung([1, 2], '2026-12-22', false, vi.fn()), { wrapper });
         await waitFor(() => expect(result.current.sperrgrund).toBeNull());
         fetchMock.mockImplementationOnce(async () => json({ message: 'In den Firmendaten fehlt die eigene IBAN.' }, 400));
         await act(async () => { await result.current.herunterladen(); });
