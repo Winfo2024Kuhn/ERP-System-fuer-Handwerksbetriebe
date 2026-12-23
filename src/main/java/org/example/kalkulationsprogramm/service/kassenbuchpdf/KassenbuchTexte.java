@@ -7,6 +7,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Locale;
 
+import static org.example.kalkulationsprogramm.service.pdf.PdfBerichtBausteine.joinNonEmpty;
+
 /**
  * Texte und Beträge, wie sie im Kassenbuch-PDF stehen (deutsche Zahlen, Gegenkonto,
  * Verwendungszweck, Kategorie). Gemeinsam für Journal, Belegbilder und Kopf des PDFs.
@@ -44,16 +46,6 @@ public final class KassenbuchTexte {
     public static String kurz(String hash) {
         if (hash == null || hash.length() < 16) return nullToEmpty(hash);
         return hash.substring(0, 8) + "…" + hash.substring(hash.length() - 8);
-    }
-
-    public static String joinNonEmpty(String sep, String... parts) {
-        StringBuilder sb = new StringBuilder();
-        for (String p : parts) {
-            if (p == null || p.isBlank()) continue;
-            if (sb.length() > 0) sb.append(sep);
-            sb.append(p.trim());
-        }
-        return sb.toString();
     }
 
     static String verwendungszweck(Beleg b) {

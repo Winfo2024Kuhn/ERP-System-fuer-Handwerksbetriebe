@@ -95,11 +95,20 @@ public final class PdfDesignPruefung {
     /** Kleines PNG als Platzhalter-Firmenlogo. */
     public static Image testLogo() {
         try {
+            return Image.getInstance(testBild());
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Dasselbe PNG als Bytes, z. B. für ein Schnittbild auf der Platte. */
+    public static byte[] testBild() {
+        try {
             BufferedImage bild = new BufferedImage(40, 20, BufferedImage.TYPE_INT_RGB);
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             ImageIO.write(bild, "png", out);
-            return Image.getInstance(out.toByteArray());
-        } catch (Exception e) {
+            return out.toByteArray();
+        } catch (IOException e) {
             throw new IllegalStateException(e);
         }
     }

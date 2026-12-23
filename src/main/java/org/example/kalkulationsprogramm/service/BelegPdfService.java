@@ -6,7 +6,6 @@ import org.openpdf.text.DocumentException;
 import org.openpdf.text.Element;
 import org.openpdf.text.Font;
 import org.openpdf.text.FontFactory;
-import org.openpdf.text.Image;
 import org.openpdf.text.PageSize;
 import org.openpdf.text.Paragraph;
 import org.openpdf.text.Phrase;
@@ -37,6 +36,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.Firmeninformation;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.repository.FirmeninformationRepository;
+import org.example.kalkulationsprogramm.service.pdf.PdfBriefkopf;
 import org.example.kalkulationsprogramm.service.pdf.PdfDesign;
 import org.example.kalkulationsprogramm.service.pdf.PdfFirmenDesign;
 import org.springframework.beans.factory.annotation.Value;
@@ -58,8 +58,8 @@ import org.springframework.stereotype.Service;
  * Der Hash landet stattdessen ueber {@code Beleg.dateiHash} an der Buchung,
  * genau dort, wo ihn auch ein gescannter Beleg hat.</p>
  *
- * <p>Layout ist bewusst an {@link BelegeKasseExportPdfService} angelehnt (gleicher
- * Briefkopf, gleiche OpenPDF-Bibliothek). Logo und Firmenfarbe (Titel) kommen aus
+ * <p>Den Briefkopf teilt sich dieser Service über {@link PdfBriefkopf} mit dem Kassenbuch
+ * ({@link BelegeKasseExportPdfService}). Logo und Firmenfarbe (Titel) kommen aus
  * {@link PdfFirmenDesign}; ohne hinterlegte Farbe bleibt es beim bisherigen Rot.
  * Dieser Service kennt {@code Beleg} nicht und arbeitet ausschliesslich mit den
  * beiden Daten-Records.</p>
@@ -192,7 +192,7 @@ public class BelegPdfService {
 
         PdfDesign design = pdfFirmenDesign.laden();
         Firmeninformation firma = firmeninformationRepository.findFirmeninformation().orElse(null);
-        addBriefkopf(doc, firma, design.logo());
+        PdfBriefkopf.addBriefkopf(doc, firma, design.logo());
         addTitel(doc, titel, design);
         addWerteTabelle(doc, zeilen);
         addFusstext(doc, fusstext);
@@ -203,80 +203,6 @@ public class BelegPdfService {
 
         doc.close();
         return out.toByteArray();
-    }
-
-    /**
-     * Briefkopf mit Firmenlogo (aus dem Firmendesign) links und Firmenstammdaten
-     * rechts. Fallbacks: kein Logo hinterlegt: nur Firmen-Text rechts (bewusst kein
-     * Software-Logo als Ersatz). Keine Firmeninformation in der DB: nur das Logo.
-     * Beides fehlt: stillschweigend ueberspringen -- PDF bleibt valide.
-     */
-    private void addBriefkopf(Document doc, Firmeninformation firma, Image firmenlogo) throws DocumentException {
-        Image logo = firmenlogo == null ? null : Image.getInstance(firmenlogo);
-        if (logo == null && firma == null) {
-            return;
-        }
-        PdfPTable kopf = new PdfPTable(new float[]{2f, 5f});
-        kopf.setWidthPercentage(100);
-        kopf.setSpacingAfter(8f);
-
-        PdfPCell logoCell = new PdfPCell();
-        logoCell.setBorder(Rectangle.NO_BORDER);
-        logoCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-        if (logo != null) {
-            logo.scaleToFit(140, 70);
-            logoCell.addElement(logo);
-        }
-        kopf.addCell(logoCell);
-
-        PdfPCell infoCell = new PdfPCell();
-        infoCell.setBorder(Rectangle.NO_BORDER);
-        infoCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
-        infoCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-
-        if (firma != null) {
-            Font firmenname = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 13, TEXT_DARK);
-            Font line       = FontFactory.getFont(FontFactory.HELVETICA, 9, TEXT_CELL);
-            Font lineMuted  = FontFactory.getFont(FontFactory.HELVETICA, 8, TEXT_MUTED);
-
-            addRightLine(infoCell, firma.getFirmenname(), firmenname);
-            addRightLine(infoCell, joinNonEmpty(" ", firma.getStrasse()), line);
-            addRightLine(infoCell, joinNonEmpty(" ", firma.getPlz(), firma.getOrt()), line);
-            String kontakt = joinNonEmpty(" · ",
-                    prefix("Tel. ", firma.getTelefon()),
-                    prefix("", firma.getEmail()),
-                    prefix("", firma.getWebsite()));
-            addRightLine(infoCell, kontakt, lineMuted);
-            String steuer = joinNonEmpty(" · ",
-                    prefix("St.-Nr. ", firma.getSteuernummer()),
-                    prefix("USt-IdNr. ", firma.getUstIdNr()));
-            addRightLine(infoCell, steuer, lineMuted);
-        }
-        kopf.addCell(infoCell);
-
-        doc.add(kopf);
-    }
-
-    private void addRightLine(PdfPCell cell, String text, Font font) {
-        if (text == null || text.isBlank()) return;
-        Paragraph p = new Paragraph(text, font);
-        p.setAlignment(Element.ALIGN_RIGHT);
-        cell.addElement(p);
-    }
-
-    private String joinNonEmpty(String sep, String... parts) {
-        StringBuilder sb = new StringBuilder();
-        for (String p : parts) {
-            if (p == null || p.isBlank()) continue;
-            if (sb.length() > 0) sb.append(sep);
-            sb.append(p.trim());
-        }
-        return sb.toString();
-    }
-
-    private String prefix(String prefix, String value) {
-        if (value == null || value.isBlank()) return null;
-        return prefix + value.trim();
     }
 
     /** Titel ("Quittung", "Ersatzbeleg") in der Firmenfarbe. */

@@ -18,6 +18,7 @@ import java.util.Optional;
 
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegKategorie;
+import org.example.kalkulationsprogramm.domain.Firmeninformation;
 import org.example.kalkulationsprogramm.domain.KassenbuchMonatsabschluss;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
@@ -169,6 +170,26 @@ class BelegeKasseExportPdfServiceTest {
         assertThat(text).contains("ACHTUNG: Das Änderungsprotokoll weist eine Lücke oder Veränderung auf.")
                 .contains("VORLÄUFIG – dieser Monat ist noch nicht abgeschlossen.")
                 .doesNotContain("unversehrt");
+    }
+
+    @Test
+    void briefkopfNenntAnschriftKontaktUndSteuerangaben() throws Exception {
+        Firmeninformation firma = new Firmeninformation();
+        firma.setFirmenname("Musterbetrieb GmbH");
+        firma.setPlz("12345");
+        firma.setOrt("Musterstadt");
+        firma.setTelefon("0123 456");
+        firma.setEmail("info@example.com");
+        firma.setSteuernummer("12/345/678");
+        firma.setUstIdNr("DE123456789");
+        when(firmeninformationRepository.findFirmeninformation()).thenReturn(Optional.of(firma));
+        pruefkette(true);
+        when(pdfFirmenDesign.laden()).thenReturn(PdfDesign.aus(null, null, null));
+        when(belegRepository.findGeprueftImZeitraumNachNummer(any(), any())).thenReturn(List.of());
+        when(abschlussRepository.findByJahrAndMonat(anyInt(), anyInt())).thenReturn(Optional.empty());
+
+        assertThat(text(erzeuge())).contains("Musterbetrieb GmbH 12345 Musterstadt "
+                + "Tel. 0123 456 · info@example.com St.-Nr. 12/345/678 · USt-IdNr. DE123456789");
     }
 
     /** Text aller Seiten, Zeilenumbrüche zu Leerzeichen, damit umbrochene Sätze vergleichbar bleiben. */

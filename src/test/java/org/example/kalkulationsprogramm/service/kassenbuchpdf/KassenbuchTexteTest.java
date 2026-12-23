@@ -21,7 +21,6 @@ class KassenbuchTexteTest {
         assertThat(KassenbuchTexte.kuerze("Tür", 5)).isEqualTo("Tür");
         assertThat(KassenbuchTexte.kurz("0123456789abcdef0123")).isEqualTo("01234567…cdef0123");
         assertThat(KassenbuchTexte.kurz("kurz")).isEqualTo("kurz");
-        assertThat(KassenbuchTexte.joinNonEmpty(" · ", "a", null, " ", "b ")).isEqualTo("a · b");
     }
 
     @Test

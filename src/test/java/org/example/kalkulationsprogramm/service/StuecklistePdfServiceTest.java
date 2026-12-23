@@ -9,7 +9,9 @@ import org.example.kalkulationsprogramm.service.pdf.PdfDesign;
 import org.example.kalkulationsprogramm.service.pdf.PdfDesignPruefung;
 import org.example.kalkulationsprogramm.service.pdf.PdfFarben;
 import org.example.kalkulationsprogramm.service.pdf.PdfFirmenDesign;
+import org.example.kalkulationsprogramm.service.pdf.SchnittbildPdfZellen;
 import org.mockito.Mockito;
+import org.springframework.core.io.ByteArrayResource;
 
 import java.awt.Color;
 
@@ -76,11 +78,35 @@ class StuecklistePdfServiceTest {
         return design;
     }
 
+    @Test
+    void schnittbildErscheintAlsBildMitForm() throws Exception {
+        Schnittbilder c1 = new Schnittbilder();
+        c1.setBildUrlSchnittbild("/api/images/c1.png");
+        SchnittbilderRepository schnittbilder = Mockito.mock(SchnittbilderRepository.class);
+        Mockito.when(schnittbilder.findByForm("C1")).thenReturn(c1);
+        DateiSpeicherService dateien = Mockito.mock(DateiSpeicherService.class);
+        Mockito.when(dateien.ladeBildAlsResource("c1.png"))
+                .thenReturn(new ByteArrayResource(PdfDesignPruefung.testBild()));
+
+        byte[] pdf = stueckliste(design(null, null), schnittbilder, dateien);
+
+        assertEquals(1, PdfDesignPruefung.anzahlBilder(pdf), "nur für C1 ist ein Bild hinterlegt");
+        String text;
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            text = new org.apache.pdfbox.text.PDFTextStripper().getText(doc).replaceAll("\\s++", " ");
+        }
+        assertTrue(text.contains("Form C1"), text);
+        assertTrue(text.contains("Form Z9"), text);
+    }
+
     private static byte[] stueckliste(PdfFirmenDesign design) {
+        return stueckliste(design, Mockito.mock(SchnittbilderRepository.class), Mockito.mock(DateiSpeicherService.class));
+    }
+
+    private static byte[] stueckliste(PdfFirmenDesign design, SchnittbilderRepository schnittbilderRepository,
+                                      DateiSpeicherService dateiSpeicherService) {
         ProjektRepository projektRepository = Mockito.mock(ProjektRepository.class);
         ArtikelInProjektRepository aipRepo = Mockito.mock(ArtikelInProjektRepository.class);
-        SchnittbilderRepository schnittbilderRepository = Mockito.mock(SchnittbilderRepository.class);
-        DateiSpeicherService dateiSpeicherService = Mockito.mock(DateiSpeicherService.class);
 
         Projekt p = new Projekt();
         p.setId(10L);
@@ -111,6 +137,7 @@ class StuecklistePdfServiceTest {
         aip.setStueckzahl(5);
         aip.setMeter(new BigDecimal("12.5"));
         aip.setKommentar("Zuschnitt");
+        aip.setSchnittForm("C1");
 
         ArtikelInProjekt zweite = new ArtikelInProjekt();
         zweite.setId(100L);
@@ -118,10 +145,12 @@ class StuecklistePdfServiceTest {
         zweite.setArtikel(art);
         zweite.setStueckzahl(2);
         zweite.setMeter(new BigDecimal("3"));
+        zweite.setSchnittForm("Z9");
 
         Mockito.when(aipRepo.findByProjekt_Id(10L)).thenReturn(List.of(aip, zweite));
 
-        StuecklistePdfService service = new StuecklistePdfService(projektRepository, aipRepo, schnittbilderRepository, dateiSpeicherService, design);
+        StuecklistePdfService service = new StuecklistePdfService(projektRepository, aipRepo,
+                new SchnittbildPdfZellen(schnittbilderRepository, dateiSpeicherService), design);
         return service.generateForProjekt(10L);
     }
 }
