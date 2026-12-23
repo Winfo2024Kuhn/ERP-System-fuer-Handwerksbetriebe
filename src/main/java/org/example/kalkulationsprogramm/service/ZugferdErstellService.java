@@ -8,6 +8,7 @@ import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdArtikelPosition;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdBelegverweis;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
 import org.example.kalkulationsprogramm.exception.FirmenstammdatenUnvollstaendigException;
+import org.example.kalkulationsprogramm.service.steuer.Bauleistung13b;
 import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
 import org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeufer;
@@ -136,6 +137,9 @@ public class ZugferdErstellService {
      * Steuersatz, Abzüge auf Belegebene. Die Summen rechnet Mustang aus den Zeilen. Vom Käufer
      * kommen Leitweg-ID als Käuferreferenz (BT-10, ohne sie lehnen Behördenportale ab) und USt-IdNr.
      * (BT-48) aus dem gespeicherten Kunden ({@link ZugferdKaeufer}); fehlen sie, fehlen die Elemente.
+     *
+     * @throws ResponseStatusException 400 bei 0 % ohne Grund und bei § 13b UStG ohne gültige USt-IdNr.
+     *                                 des Käufers
      */
     Invoice baueRechnung(ZugferdDaten daten, TradeParty seller, ZugferdKaeufer kaeufer) {
         Invoice invoice = new Invoice();
@@ -173,6 +177,10 @@ public class ZugferdErstellService {
                 daten.getSteuerart() != null ? DokumentSteuer.fuer(daten.getSteuerart())
                         : steuerartErmittlung.fuerDokumentnummer(daten.getRechnungsnummer(), null),
                 daten.getMwstSatz());
+        if (steuer.art() == Steuerart.BAULEISTUNG_13B && kaeufer.ustIdNr() == null) {
+            // Ohne BT-48 wäre das XML ungültig (BR-AE-02), auch bei Storno und Gutschrift
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, Bauleistung13b.KEINE_UST_ID_NR);
+        }
         List<ZugferdArtikelPosition> positionen = daten.getArtikelPositionen();
         if (positionen == null || positionen.isEmpty()) {
             // Ohne Positionen eine Sammelposition mit dem Nettobetrag; die USt rechnet das Format selbst obendrauf.

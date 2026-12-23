@@ -12,7 +12,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { ClosureBlock as EchterClosureBlock } from './ClosureBlock';
-import { KLEINUNTERNEHMER, REGEL } from './steuer/steuerTestHilfe';
+import { BAULEISTUNG, KLEINUNTERNEHMER, REGEL } from './steuer/steuerTestHilfe';
 import type { ClosureSummary } from './helpers';
 
 /** Mit 19 % Umsatzsteuer, wenn der Test nichts anderes sagt. */
@@ -349,6 +349,15 @@ describe('ClosureBlock – Kleinunternehmer', () => {
         expect(screen.getByText('Zahlbetrag').parentElement!.parentElement).toHaveTextContent('2.200,00 €');
         expect(screen.getAllByText(HINWEIS)).toHaveLength(1);
         expect(screen.queryByText(/netto|brutto|USt\b(?!G)/i)).not.toBeInTheDocument();
+    });
+
+    it('§ 13b: ein Betrag, Pflichtsatz unter der Summe, darunter der Schalter', () => {
+        render(<ClosureBlock steuer={BAULEISTUNG} summary={summaryFuer(1000)} steuerSchalter={<button type="button">Schalter</button>} />);
+
+        expect(screen.getAllByText('1.000,00 €')).toHaveLength(1);
+        const satz = screen.getByText('Steuerschuldnerschaft des Leistungsempfängers (§ 13b UStG).');
+        expect(satz.compareDocumentPosition(screen.getByRole('button', { name: 'Schalter' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(screen.queryByText(/netto|brutto|19 %/i)).not.toBeInTheDocument();
     });
 
     it('zeigt keine Summe, solange die Steuerart nicht feststeht', () => {

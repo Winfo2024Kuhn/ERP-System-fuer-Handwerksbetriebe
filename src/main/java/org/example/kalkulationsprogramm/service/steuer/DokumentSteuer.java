@@ -43,16 +43,25 @@ public record DokumentSteuer(Steuerart steuerart, BigDecimal satz) {
 
     /**
      * Umsatzsteuer, mit der ein Kunde ein Dokument digital angenommen hat. Die Freigabe friert beim
-     * Versand nur den Satz ein; die Steuerart dazu kommt vom Dokument, solange dessen Satz noch
-     * passt. Wurde das Dokument nach dem Versand umgestellt, zählt der eingefrorene Satz.
+     * Versand Steuerart und Satz ein; beides zählt, auch wenn das Dokument danach umgestellt wurde.
      *
+     * <p>Alt-Freigaben (vor V475) kennen nur den Satz. Dann kommt die Steuerart vom Dokument, solange
+     * dessen Satz noch passt, sonst ist es die erste Steuerart mit diesem Satz. § 13b UStG wird es mit
+     * eingefrorenem Satz nie: Die Art gab es damals nicht, der Kunde hat sie also nie angenommen.
+     *
+     * @param eingefroreneArt   Steuerart der Freigabe; {@code null} bei Alt-Freigaben
      * @param eingefrorenerSatz Satz der Freigabe; {@code null} bei Alt-Freigaben
      * @param dokument          Quelldokument; {@code null}, wenn es nicht mehr da ist
      */
-    public static DokumentSteuer angenommen(BigDecimal eingefrorenerSatz, AusgangsGeschaeftsDokument dokument) {
+    public static DokumentSteuer angenommen(Steuerart eingefroreneArt, BigDecimal eingefrorenerSatz,
+                                            AusgangsGeschaeftsDokument dokument) {
+        if (eingefroreneArt != null) {
+            return new DokumentSteuer(eingefroreneArt, eingefrorenerSatz);
+        }
         if (dokument != null) {
             DokumentSteuer jetzt = aus(dokument);
-            if (eingefrorenerSatz == null || jetzt.satz.compareTo(eingefrorenerSatz) == 0) {
+            if (eingefrorenerSatz == null || (jetzt.steuerart != Steuerart.BAULEISTUNG_13B
+                    && jetzt.satz.compareTo(eingefrorenerSatz) == 0)) {
                 return jetzt;
             }
         }

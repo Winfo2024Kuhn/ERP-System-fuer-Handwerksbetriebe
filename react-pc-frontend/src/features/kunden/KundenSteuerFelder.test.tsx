@@ -72,6 +72,7 @@ describe('KundenSteuerFelder', () => {
         fireEvent.click(screen.getByRole('button', { name: /Leitweg-ID/ }));
         expect(screen.getByText(/Käuferreferenz/)).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: /USt-IdNr\./ }));
-        expect(screen.getByText(/§ 13b/)).toBeInTheDocument();
+        expect(screen.getByText(/Bauleistungen an Baubetriebe \(§ 13b\)/)).toBeInTheDocument();
+        expect(screen.queryByText(/später/)).not.toBeInTheDocument();
     });
 });

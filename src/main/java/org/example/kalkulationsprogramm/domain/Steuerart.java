@@ -12,19 +12,25 @@ import java.util.Optional;
 public enum Steuerart {
 
     /** Regelbesteuerung mit 19 % Umsatzsteuer. */
-    REGEL("0.19", null, "S"),
+    REGEL("0.19", null, "S", "Regelbesteuerung"),
 
     /** § 19 UStG: Auf keinem Dokument darf Umsatzsteuer stehen (sonst Steuerschuld nach § 14c UStG). */
-    KLEINUNTERNEHMER("0", "Steuerfrei als Kleinunternehmer nach § 19 UStG.", "E");
+    KLEINUNTERNEHMER("0", "Steuerfrei als Kleinunternehmer nach § 19 UStG.", "E", "Kleinunternehmer"),
+
+    /** § 13b UStG: Bauleistung an einen Betrieb, der selbst baut; er führt die Umsatzsteuer ab. */
+    BAULEISTUNG_13B("0", "Steuerschuldnerschaft des Leistungsempfängers (§ 13b UStG).", "AE",
+            "Bauleistung § 13b");
 
     private final BigDecimal satz;
     private final String hinweis;
     private final String xmlKategorie;
+    private final String kurzname;
 
-    Steuerart(String satz, String hinweis, String xmlKategorie) {
+    Steuerart(String satz, String hinweis, String xmlKategorie, String kurzname) {
         this.satz = new BigDecimal(satz);
         this.hinweis = hinweis;
         this.xmlKategorie = xmlKategorie;
+        this.kurzname = kurzname;
     }
 
     /** Steuersatz als Anteil, z. B. {@code 0.19}. */
@@ -37,7 +43,7 @@ public enum Steuerart {
         return hinweis;
     }
 
-    /** Umsatzsteuer-Kategorie der E-Rechnung (UNTDID 5305), z. B. {@code S} oder {@code E}. */
+    /** Umsatzsteuer-Kategorie der E-Rechnung (UNTDID 5305), z. B. {@code S}, {@code E} oder {@code AE}. */
     public String getXmlKategorie() {
         return xmlKategorie;
     }
@@ -45,6 +51,14 @@ public enum Steuerart {
     /** Steht auf dem Dokument eine Zeile „Umsatzsteuer“? Sonst fehlen auch „netto“ und „brutto“. */
     public boolean weistSteuerAus() {
         return satz.signum() != 0;
+    }
+
+    /**
+     * Umsatzsteuer für Verlauf und Vergleich: der Satz, ohne ausgewiesene Steuer
+     * „keine (Kleinunternehmer)“ bzw. „keine (Bauleistung § 13b)“.
+     */
+    public String bezeichnung(String satzText) {
+        return weistSteuerAus() ? satzText : "keine (" + kurzname + ")";
     }
 
     /** Steuerart zur Firmeneinstellung „Kleinunternehmer (§ 19 UStG)“. */

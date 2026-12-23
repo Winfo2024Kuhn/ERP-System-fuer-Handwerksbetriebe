@@ -17,6 +17,7 @@ import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
 import org.example.kalkulationsprogramm.domain.Firmeninformation;
 import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.domain.SteuerartVorschlagGrund;
+import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.BauleistungDto;
 import org.example.kalkulationsprogramm.repository.AusgangsDokumentStandRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.repository.FirmeninformationRepository;
@@ -35,8 +36,14 @@ import lombok.RequiredArgsConstructor;
  *       Ersatzrechnung lässt sich danach umstellen wie jeder andere Entwurf.</li>
  *   <li>Gibt es im selben Vorgang schon eine gestellte, nicht stornierte Rechnung, gilt deren
  *       Steuerart, sonst ginge die Schlussrechnung nicht auf.</li>
+ *   <li>Sonst erbt ein neues Dokument die Bauleistung nach § 13b UStG von seinem Vorgänger (Angebot →
+ *       Auftragsbestätigung → Rechnung), solange die Firma kein Kleinunternehmer ist. Ob der Kunde noch
+ *       passt, prüft erst das Buchen.</li>
  *   <li>Sonst gilt die Firmeneinstellung „Kleinunternehmer (§ 19 UStG)“.</li>
  * </ol>
+ *
+ * <p>§ 13b schaltet der Nutzer je Dokument ein ({@link BauleistungDto}); die Firmeneinstellung ergibt
+ * sie nie. Die Bedingungen am Kunden stehen in {@link Bauleistung13b}.
  */
 @Service
 @RequiredArgsConstructor
@@ -64,12 +71,14 @@ public class SteuerartErmittlung {
     /**
      * Was der Editor zum Umstellen anbietet.
      *
-     * @param vorschlag  Steuerart, auf die sich das noch änderbare Dokument umstellen lässt; sonst {@code null}
-     * @param grund      woher der Vorschlag kommt; {@code null} ohne Vorschlag
-     * @param sperrgrund warum das Umstellen trotzdem nicht geht; {@code null}, wenn es geht
+     * @param vorschlag   Steuerart, auf die sich das noch änderbare Dokument umstellen lässt; sonst {@code null}
+     * @param grund       woher der Vorschlag kommt; {@code null} ohne Vorschlag
+     * @param sperrgrund  warum das Umstellen trotzdem nicht geht; {@code null}, wenn es geht
+     * @param bauleistung Schalter „Bauleistung an Baubetrieb (§ 13b)“; {@code null} = kein Schalter
      */
-    public record Umstellung(Steuerart vorschlag, SteuerartVorschlagGrund grund, String sperrgrund) {
-        private static final Umstellung KEINE = new Umstellung(null, null, null);
+    public record Umstellung(Steuerart vorschlag, SteuerartVorschlagGrund grund, String sperrgrund,
+                             BauleistungDto bauleistung) {
+        private static final Umstellung KEINE = new Umstellung(null, null, null, null);
     }
 
     /** Steuerart der Firmeneinstellung; ohne Firmendaten die Regelbesteuerung. */
@@ -94,7 +103,12 @@ public class SteuerartErmittlung {
 
     /** Steuerart für ein neues Dokument unter {@code vorgaenger} ({@code null} = ohne Vorgänger). */
     public Steuerart fuerNeuesDokument(AusgangsGeschaeftsDokument vorgaenger) {
-        return bindendeImVorgang(vorgaenger, null).orElseGet(this::aktuell);
+        return bindendeImVorgang(vorgaenger, null).orElseGet(() -> {
+            Steuerart firma = aktuell();
+            boolean erbtBauleistung = firma == Steuerart.REGEL && vorgaenger != null
+                    && vorgaenger.getSteuerart() == Steuerart.BAULEISTUNG_13B;
+            return erbtBauleistung ? Steuerart.BAULEISTUNG_13B : firma;
+        });
     }
 
     /**
@@ -129,42 +143,72 @@ public class SteuerartErmittlung {
 
     /**
      * Bietet das Umstellen an. Zuerst zählt der Vorgang: Weicht das Dokument von der schon gestellten
-     * Rechnung ab, führt der Vorschlag dorthin zurück. Sonst zählt die Firmeneinstellung.
+     * Rechnung ab, führt der Vorschlag dorthin zurück. Sonst zählt die Firmeneinstellung; eine
+     * bewusst eingeschaltete Bauleistung nach § 13b UStG verträgt sich mit der Regelbesteuerung und
+     * löst keinen Vorschlag aus.
      */
     public Umstellung umstellung(AusgangsGeschaeftsDokument dokument) {
         if (istSteuerFest(dokument) || !istUmstellbar(dokument)) {
             return Umstellung.KEINE;
         }
+        Steuerart jetzt = dokument.getSteuerart();
+        Steuerart firma = aktuell();
         Optional<Steuerart> bindend = bindendeImVorgang(dokument, dokument.getId());
-        if (bindend.isPresent() && bindend.get() != dokument.getSteuerart()) {
-            return new Umstellung(bindend.get(), SteuerartVorschlagGrund.VORGANG, null);
+        BauleistungDto bauleistung = schalter(dokument, firma, bindend);
+        if (bindend.isPresent() && bindend.get() != jetzt) {
+            return new Umstellung(bindend.get(), SteuerartVorschlagGrund.VORGANG,
+                    sperrgrund(dokument, bindend.get(), bindend), bauleistung);
         }
-        Steuerart ziel = aktuell();
-        if (dokument.getSteuerart() == ziel) {
-            return Umstellung.KEINE;
+        if (jetzt == firma || (jetzt == Steuerart.BAULEISTUNG_13B && firma == Steuerart.REGEL)) {
+            return new Umstellung(null, null, null, bauleistung);
         }
-        return new Umstellung(ziel, dokument.getErsatzFuer() != null ? SteuerartVorschlagGrund.ERSATZRECHNUNG
-                : SteuerartVorschlagGrund.FIRMENEINSTELLUNG, bindend.isPresent() ? SPERRGRUND_ANDERE_RECHNUNG : null);
+        return new Umstellung(firma, dokument.getErsatzFuer() != null ? SteuerartVorschlagGrund.ERSATZRECHNUNG
+                : SteuerartVorschlagGrund.FIRMENEINSTELLUNG, sperrgrund(dokument, firma, bindend), bauleistung);
+    }
+
+    /** Schalter für § 13b; beim Kleinunternehmer nie, dort führt nur der Vorschlag von § 13b zurück. */
+    private static BauleistungDto schalter(AusgangsGeschaeftsDokument dokument, Steuerart firma,
+                                           Optional<Steuerart> bindend) {
+        if (firma != Steuerart.REGEL) {
+            return null;
+        }
+        boolean aktiv = dokument.getSteuerart() == Steuerart.BAULEISTUNG_13B;
+        return new BauleistungDto(aktiv,
+                sperrgrund(dokument, aktiv ? Steuerart.REGEL : Steuerart.BAULEISTUNG_13B, bindend));
     }
 
     /**
      * Darf das Dokument auf {@code ziel} umgestellt werden? Erlaubt ist die Steuerart der gestellten
-     * Rechnung im Vorgang, ohne solche Rechnung die der Firmeneinstellung.
+     * Rechnung im Vorgang, die der Firmeneinstellung und bei Regelbesteuerung zusätzlich § 13b UStG.
+     * Ein Kleinunternehmer kommt von § 13b also nie auf 19 % (Steuerschuld nach § 14c UStG). Ob etwas
+     * im Weg steht, sagt {@link #sperrgrund}.
      */
     public boolean istErlaubtesZiel(AusgangsGeschaeftsDokument dokument, Steuerart ziel) {
-        return bindendeImVorgang(dokument, dokument.getId()).filter(art -> art == ziel).isPresent()
-                || ziel == aktuell();
+        Steuerart firma = aktuell();
+        return ziel == firma
+                || (ziel == Steuerart.BAULEISTUNG_13B && firma == Steuerart.REGEL)
+                || bindendeImVorgang(dokument, dokument.getId()).filter(art -> art == ziel).isPresent();
     }
 
     /**
      * Prüft vor dem Buchen und Verschicken einer Rechnung, ob ihre Umsatzsteuer zur schon gestellten
-     * Rechnung im Vorgang passt. Storno, Gutschrift und alles, was keine Rechnung ist, bleibt frei.
+     * Rechnung im Vorgang passt und bei § 13b UStG der Kunde alle Angaben hat. Storno, Gutschrift und
+     * alles, was keine Rechnung ist, bleibt frei.
      *
-     * @throws ResponseStatusException 400, wenn im Vorgang schon anders abgerechnet wurde
+     * @throws ResponseStatusException 400, wenn im Vorgang schon anders abgerechnet wurde oder am Kunden
+     *                                 etwas für § 13b fehlt
      */
     public void pruefeBuchbar(AusgangsGeschaeftsDokument dokument) {
-        if (BINDENDE_TYPEN.contains(dokument.getTyp()) && sperrgrund(dokument, dokument.getSteuerart()) != null) {
+        if (!BINDENDE_TYPEN.contains(dokument.getTyp())) {
+            return;
+        }
+        if (sperrgrund(dokument, dokument.getSteuerart()) != null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, NICHT_BUCHBAR);
+        }
+        String fehltAmKunden = dokument.getSteuerart() == Steuerart.BAULEISTUNG_13B
+                ? Bauleistung13b.kundenSperrgrund(dokument) : null;
+        if (fehltAmKunden != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, fehltAmKunden);
         }
     }
 
@@ -179,10 +223,20 @@ public class SteuerartErmittlung {
         return dokument.istBearbeitbar() && !GestellteRechnungen.istGestellt(dokument);
     }
 
-    /** Grund gegen das Umstellen auf {@code ziel}: Im Vorgang wurde schon anders abgerechnet. */
+    /**
+     * Grund gegen das Umstellen auf {@code ziel}: Im Vorgang wurde schon anders abgerechnet, oder zum
+     * Einschalten von § 13b UStG fehlt etwas am Kunden. {@code null}, wenn nichts im Weg steht.
+     */
     public String sperrgrund(AusgangsGeschaeftsDokument dokument, Steuerart ziel) {
-        return bindendeImVorgang(dokument, dokument.getId()).filter(art -> art != ziel)
-                .map(art -> SPERRGRUND_ANDERE_RECHNUNG).orElse(null);
+        return sperrgrund(dokument, ziel, bindendeImVorgang(dokument, dokument.getId()));
+    }
+
+    private static String sperrgrund(AusgangsGeschaeftsDokument dokument, Steuerart ziel, Optional<Steuerart> bindend) {
+        if (bindend.isPresent() && bindend.get() != ziel) {
+            return SPERRGRUND_ANDERE_RECHNUNG;
+        }
+        boolean einschalten = ziel == Steuerart.BAULEISTUNG_13B && dokument.getSteuerart() != ziel;
+        return einschalten ? Bauleistung13b.kundenSperrgrund(dokument) : null;
     }
 
     /**

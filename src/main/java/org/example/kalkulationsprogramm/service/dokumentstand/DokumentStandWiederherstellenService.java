@@ -7,6 +7,7 @@ import org.example.kalkulationsprogramm.domain.AusgangsDokumentStandArt;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
 import org.example.kalkulationsprogramm.domain.SperrbarerTyp;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentResponseDto;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentUpdateDto;
 import org.example.kalkulationsprogramm.repository.AusgangsDokumentStandRepository;
@@ -31,7 +32,8 @@ import lombok.extern.slf4j.Slf4j;
  * <ol>
  *   <li>Prüfen: Stand gehört zum Dokument (404), keine andere Person hält die Bearbeiten-Sperre
  *       (409), Dokument noch änderbar (400), Stand nicht schon der aktuelle Inhalt (400), die
- *       Umsatzsteuer des Stands passt zur gestellten Rechnung im Vorgang (400).</li>
+ *       Umsatzsteuer des Stands passt zur gestellten Rechnung im Vorgang, bei § 13b UStG zum Kunden
+ *       und beim Kleinunternehmer zur Firmeneinstellung (400).</li>
  *   <li>Nicht exportierte Änderungen als Stand {@link AusgangsDokumentStandArt#VOR_WIEDERHERSTELLEN}
  *       sichern – so geht nichts verloren.</li>
  *   <li>Inhalt übernehmen (Betreff, Positionen, HTML, Netto, Umsatzsteuer, Zahlungsziel, Rechnungsadresse;
@@ -56,6 +58,8 @@ public class DokumentStandWiederherstellenService {
             + "Bitte warten, bis sie es schließt.";
     static final String NICHT_UEBERNOMMEN = "Dieser Stand ließ sich nicht übernehmen. Bitte das Dokument neu "
             + "laden und es noch einmal versuchen.";
+    static final String ANDERS_ALS_FIRMA = "Dieser Stand hat eine andere Umsatzsteuer, als unter Firma eingestellt "
+            + "ist. Er lässt sich nicht wiederherstellen.";
     private static final DateTimeFormatter ZEIT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     private final AusgangsDokumentStandRepository standRepository;
@@ -86,7 +90,7 @@ public class DokumentStandWiederherstellenService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, SCHON_AKTUELL);
         }
 
-        pruefeSteuerDesVorgangs(dokument, stand);
+        pruefeSteuer(dokument, stand);
 
         standService.festhalten(dokument, AusgangsDokumentStandArt.VOR_WIEDERHERSTELLEN, benutzerId, null);
         uebernimmLeereFelder(dokument, stand);
@@ -100,10 +104,18 @@ public class DokumentStandWiederherstellenService {
         return dokumentService.findById(dokumentId);
     }
 
-    /** Holt der Stand eine andere Umsatzsteuer zurück, gilt derselbe Sperrgrund wie beim Umstellen. */
-    private void pruefeSteuerDesVorgangs(AusgangsGeschaeftsDokument dokument, AusgangsDokumentStand stand) {
+    /**
+     * Holt der Stand eine andere Umsatzsteuer zurück, gilt derselbe Sperrgrund wie beim Umstellen. Ein
+     * Kleinunternehmer kommt so nie wieder zu 19 % (§ 14c UStG) oder § 13b, außer eine gestellte Rechnung
+     * im Vorgang bindet diese Art. Ohne Kleinunternehmer darf der Stand von der Einstellung abweichen.
+     */
+    private void pruefeSteuer(AusgangsGeschaeftsDokument dokument, AusgangsDokumentStand stand) {
         if (stand.getSteuerart() == dokument.getSteuerart()) {
             return;
+        }
+        if (steuerartErmittlung.aktuell() == Steuerart.KLEINUNTERNEHMER
+                && !steuerartErmittlung.istErlaubtesZiel(dokument, stand.getSteuerart())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ANDERS_ALS_FIRMA);
         }
         String sperrgrund = steuerartErmittlung.sperrgrund(dokument, stand.getSteuerart());
         if (sperrgrund != null) {

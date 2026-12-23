@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { istSteuerfrei, type Umsatzsteuer } from '../../lib/umsatzsteuer';
 import { FolderOpen, Layers, Percent } from 'lucide-react';
 import { formatCurrency, normalisiereRabattProzent, rabattBetrag as berechneRabattBetrag } from './helpers';
@@ -10,6 +11,8 @@ interface ClosureBlockProps {
     summary: ClosureSummary;
     /** Umsatzsteuer des Dokuments; `null`, solange sie nicht feststeht: dann keine Summe. */
     steuer: Umsatzsteuer | null;
+    /** Schalter für § 13b, direkt unter der Gesamtsumme. */
+    steuerSchalter?: ReactNode;
     /** Dokumenttyp (ABSCHLAGSRECHNUNG, TEILRECHNUNG, SCHLUSSRECHNUNG etc.) */
     dokumentTyp?: string;
     /** Abschlagsbetrag netto (nur bei ABSCHLAGSRECHNUNG) */
@@ -49,7 +52,7 @@ interface ClosureBlockProps {
     onAbschlussZeileAendern?: (schluessel: AbschlussZeileSchluessel, neu: AbschlussZeileAnpassung | undefined) => void;
 }
 
-export function ClosureBlock({ summary, steuer, dokumentTyp, abschlagBetragNetto, abschlagInfo, bereitsAbgerechnetDurchAndere, abrechnungsPositionen, basisdokumentBetragNetto, globalRabatt, firmenfarbe, differenzHinweis, schliesstAuftragAb, balkenAnzeigen = true, onBalkenAnzeigenChange, abschlussZeilen, onAbschlussZeileAendern }: ClosureBlockProps) {
+export function ClosureBlock({ summary, steuer, steuerSchalter, dokumentTyp, abschlagBetragNetto, abschlagInfo, bereitsAbgerechnetDurchAndere, abrechnungsPositionen, basisdokumentBetragNetto, globalRabatt, firmenfarbe, differenzHinweis, schliesstAuftragAb, balkenAnzeigen = true, onBalkenAnzeigenChange, abschlussZeilen, onAbschlussZeileAendern }: ClosureBlockProps) {
     // Pauschalrabatt: `summary.gesamtNetto` enthaelt nur die Positions-Rabatte.
     // Der Abschluss muss den Betrag zeigen, der auch berechnet und versendet wird.
     const rabattProzent = normalisiereRabattProzent(globalRabatt);
@@ -169,6 +172,8 @@ export function ClosureBlock({ summary, steuer, dokumentTyp, abschlagBetragNetto
                     <p className="text-xs text-slate-400 italic">Keine Leistungen vorhanden</p>
                 </div>
             )}
+
+            {steuerSchalter}
 
             {stand?.anzeigen && (
                 <Abrechnungsstand

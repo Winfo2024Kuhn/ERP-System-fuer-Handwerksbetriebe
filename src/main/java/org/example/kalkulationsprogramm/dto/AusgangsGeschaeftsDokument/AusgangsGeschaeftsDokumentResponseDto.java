@@ -35,6 +35,8 @@ public class AusgangsGeschaeftsDokumentResponseDto {
     private SteuerartVorschlagGrund steuerartVorschlagGrund;
     /** Nur im Einzelabruf: warum das Umstellen trotz Vorschlag nicht geht; sonst {@code null}. */
     private String steuerartSperrgrund;
+    /** Nur im Einzelabruf: Schalter „Bauleistung an Baubetrieb (§ 13b)“; {@code null} = kein Schalter. */
+    private BauleistungDto bauleistung;
     private BigDecimal mwstBetrag;
     private Integer abschlagsNummer;
     private Integer zahlungszielTage;

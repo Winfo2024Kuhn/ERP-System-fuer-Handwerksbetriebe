@@ -19,19 +19,18 @@ interface SteuerLeisteProps {
     beschaeftigt?: boolean;
     /** Das Dokument lässt sich gerade nur lesen. */
     umstellenGesperrt: boolean;
-    onUmstellen: () => void;
+    onUmstellen: (steuerart: Steuerart) => void;
 }
 
 /** Was unter Firma eingestellt ist, wenn das Dokument davon abweicht. */
-const FIRMA_EINSTELLUNG: Record<Steuerart, string> = {
-    KLEINUNTERNEHMER: 'Unter Firma ist Kleinunternehmer eingestellt.',
-    REGEL: 'Unter Firma ist Kleinunternehmer nicht eingestellt.',
-};
+const firmaEinstellung = (vorschlag: Steuerart) =>
+    `Unter Firma ist Kleinunternehmer ${vorschlag === 'KLEINUNTERNEHMER' ? '' : 'nicht '}eingestellt.`;
 
-/** Welche Rechnung es im Auftrag schon gibt, wenn der Vorgang den Ausschlag gibt. */
-const RECHNUNG_IM_AUFTRAG: Record<Steuerart, string> = {
-    KLEINUNTERNEHMER: 'ohne Umsatzsteuer',
+/** Mit Paragraf, weil es zwei Gründe für „ohne“ gibt. */
+const MIT_ODER_OHNE: Record<Steuerart, string> = {
     REGEL: 'mit Umsatzsteuer',
+    KLEINUNTERNEHMER: 'ohne Umsatzsteuer (§ 19)',
+    BAULEISTUNG_13B: 'ohne Umsatzsteuer (§ 13b)',
 };
 
 /** Warum hier etwas umzustellen ist. Der Satz kommt vom Dokument, alte Belege haben z. B. 16 %. */
@@ -39,13 +38,13 @@ function hinweisText(steuer: Umsatzsteuer, vorschlag: Steuerart, grund: Steuerar
     const satz = istSteuerfrei(steuer) ? null : formatProzent(steuer.satz * 100);
     switch (grund) {
         case 'VORGANG':
-            return `In diesem Auftrag gibt es schon eine Rechnung ${RECHNUNG_IM_AUFTRAG[vorschlag]}. Stell dieses Dokument genauso ein.`;
+            return `In diesem Auftrag gibt es schon eine Rechnung ${MIT_ODER_OHNE[vorschlag]}. Stell dieses Dokument genauso ein.`;
         case 'ERSATZRECHNUNG':
             return `${satz
                 ? `Diese Rechnung hat die ${satz} Umsatzsteuer der stornierten Rechnung übernommen.`
-                : 'Diese Rechnung ist ohne Umsatzsteuer, wie die stornierte Rechnung.'} ${FIRMA_EINSTELLUNG[vorschlag]}`;
+                : `Diese Rechnung ist ${MIT_ODER_OHNE[steuer.steuerart]}, wie die stornierte Rechnung.`} ${firmaEinstellung(vorschlag)}`;
         default:
-            return `Dieses Dokument rechnet noch ${satz ? `mit ${satz} Umsatzsteuer` : 'ohne Umsatzsteuer'}. ${FIRMA_EINSTELLUNG[vorschlag]}`;
+            return `Dieses Dokument rechnet noch ${satz ? `mit ${satz} Umsatzsteuer` : MIT_ODER_OHNE[steuer.steuerart]}. ${firmaEinstellung(vorschlag)}`;
     }
 }
 
@@ -81,7 +80,7 @@ export function SteuerLeiste({ steuer, fehler, onNeuLaden, vorschlag, vorschlagG
                 <p>{hinweisText(steuer, vorschlag, vorschlagGrund)}</p>
                 {grund && <p id={grundId} className="font-medium">{grund}</p>}
             </div>
-            <Button variant="outline" size="sm" onClick={onUmstellen} disabled={stelltUm || beschaeftigt || !!grund} aria-describedby={grund ? grundId : undefined}>
+            <Button variant="outline" size="sm" onClick={() => onUmstellen(vorschlag)} disabled={stelltUm || beschaeftigt || !!grund} aria-describedby={grund ? grundId : undefined}>
                 {stelltUm && <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />}
                 Umsatzsteuer umstellen
             </Button>

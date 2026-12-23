@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentAudit;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentAuditRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.service.nummern.NummernBeschreibung;
@@ -162,8 +163,12 @@ public class SteuerpruefungZ3ExportService {
 
         s.append("Spalte Steuerart (dokumente.csv und audit.csv)\n");
         s.append("----------------------------------------------\n");
-        s.append("REGEL             : Umsatzsteuer zum Satz des Dokuments (MwStSatz)\n");
-        s.append("KLEINUNTERNEHMER  : ohne Umsatzsteuer, steuerfrei nach § 19 UStG\n\n");
+        for (Steuerart art : Steuerart.values()) {
+            s.append(String.format("%-18s: ", art.name())).append(art.weistSteuerAus()
+                    ? "Umsatzsteuer zum Satz des Dokuments (MwStSatz)"
+                    : "ohne Umsatzsteuer:\n" + " ".repeat(20) + art.getHinweis()).append('\n');
+        }
+        s.append('\n');
 
         s.append("Hash-Kette (Manipulationsschutz)\n");
         s.append("--------------------------------\n");

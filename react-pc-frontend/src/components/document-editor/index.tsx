@@ -100,9 +100,13 @@ import { baueAbrechnungsverlaufRequest, brauchtAbrechnungsverlauf, ladeAbrechnun
 import { useDifferenzHinweis } from './abschluss/useDifferenzHinweis';
 import { useVorschauMarker } from './vorschau/useVorschauMarker';
 import { fehlerText, leseServerSatz } from '../../lib/apiFehler';
+import { BauleistungSchalter } from './steuer/BauleistungSchalter';
+import { bauleistungLage } from './steuer/bauleistungLage';
 import { SteuerLeiste } from './steuer/SteuerLeiste';
 import { STEUER_FEHLT, useDokumentSteuer, versandSperre } from './steuer/useDokumentSteuer';
 import { ladeSteuerangaben } from './steuer/steuerNachladen';
+import { useSteuerangabenAuffrischen } from './steuer/useSteuerangabenAuffrischen';
+import { useSpeicherReihenfolge } from './steuer/useSpeicherReihenfolge';
 import { useSteuerartUmstellen } from './steuer/useSteuerartUmstellen';
 import { SeparatorBlock } from './SeparatorBlock';
 import { SectionHeaderBlock } from './SectionHeaderBlock';
@@ -1255,7 +1259,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     const speicherKonfliktRef = useRef(false);
     /** In diesem Tab wurde schon gespeichert (fuer den Hinweis nach dem Schliessen). */
     const hatGespeichertRef = useRef(false);
-    const handleSave = useCallback(async (): Promise<AusgangsGeschaeftsDokument | null> => {
+    const speichereJetzt = useCallback(async (): Promise<AusgangsGeschaeftsDokument | null> => {
         if (isLocked) return null;
         setSaving(true);
         // Adresse EINMAL zum Start festhalten: sie geht so in den Request und
@@ -1456,6 +1460,8 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [dokument, dokumentTyp, datum, betreff, blocks, projektId, anfrageId, isLocked, syncDocumentIdInUrl, konfliktMeldung, bereitsAbgerechnetDurchAndere, globalRabatt, balkenAnzeigen, abschlussZeilen, andereAktiveRechnungen]);
 
+    // Nie gleichzeitig mit dem Umstellen der Umsatzsteuer speichern (Versionskonflikt).
+    const { speichern: handleSave, ohneSpeichern, speichernWartet } = useSpeicherReihenfolge(speichereJetzt);
     const { lage, sichern } = useOffeneAenderungen({ geaendert: hasUnsavedChanges, festgeschrieben, nurLesen: isLocked, speichern: handleSave });
 
     // Imperatives Handle fuer die Seite (Task 7a, Issue #82): der
@@ -1488,7 +1494,8 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
         // zuruecksetzt, das Dirty-Flag loeschen und die geaenderte Adresse
         // bzw. das geaenderte Zahlungsziel ginge beim Schliessen verloren.
         setHasUnsavedChanges(currentState !== lastSavedStateRef.current || adresseGeaendert || zahlungszielGeaendert);
-    }, [blocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, adresseGeaendert, zahlungszielGeaendert]);
+    // `saving`: nach dem Speichern neu vergleichen, sonst gaelte waehrenddessen Getipptes als gespeichert.
+    }, [blocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, adresseGeaendert, zahlungszielGeaendert, saving]);
 
     // --- Auto-Save ---
     useEffect(() => {
@@ -1496,12 +1503,12 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
         const intervalId = setInterval(() => {
             const persistedBlocks = blocks.filter(b => b.id !== CLOSURE_BLOCK_ID);
             const currentState = baueDokumentSignatur({ blocks: persistedBlocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen });
-            if ((currentState !== lastSavedStateRef.current || adresseGeaendert || zahlungszielGeaendert) && !saving && !speicherKonfliktRef.current) {
+            if ((currentState !== lastSavedStateRef.current || adresseGeaendert || zahlungszielGeaendert) && !saving && !speichernWartet() && !speicherKonfliktRef.current) {
                 handleSave();
             }
         }, 10000);
         return () => clearInterval(intervalId);
-    }, [blocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, saving, isLocked, handleSave, adresseGeaendert, zahlungszielGeaendert]);
+    }, [blocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, saving, isLocked, handleSave, speichernWartet, adresseGeaendert, zahlungszielGeaendert]);
 
     // --- Tab schliessen (X-Button-Ablauf, Issue #82) ---
     // Feste Reihenfolge laut Spec: (1) Warnung bei ungespeicherten Aenderungen
@@ -2265,13 +2272,15 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     const { steuer, fehler: steuerFehler, leseSteuer, neuLaden: steuerNeuLaden } =
         useDokumentSteuer({ dokument, istNeu: !dokumentId, dokumentLaedt: loading });
     const steuerUmstellen = useSteuerartUmstellen({
-        dokument, sichern,
+        dokument, sichern, ohneSpeichern,
         onUmgestellt: umgestellt => {
             setDokument(umgestellt);
             setPreviewRefreshToken(t => t + 1);
             notifyDokumentChanged({ projektId, anfrageId, dokumentId: umgestellt.id });
         },
     });
+
+    useSteuerangabenAuffrischen({ dokument, aktiv: !isLocked, setDokument });
 
     const standId = standAnsicht?.id ?? null;
     const createPdfRequest = async (isPreview: boolean, withDraftWatermark: boolean = false) => {
@@ -2702,6 +2711,14 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                 <ClosureBlock
                     summary={closureSummary}
                     steuer={steuer}
+                    steuerSchalter={(
+                        <BauleistungSchalter
+                            lage={bauleistungLage({ dokument, istNeu: !dokumentId, steuer, dokumentTyp, nurLesen: isLocked || !!standAnsicht })}
+                            stelltUm={steuerUmstellen.stelltUm}
+                            beschaeftigt={saving || versand.email.laedt}
+                            onUmstellen={steuerart => { void steuerUmstellen.umstellen(steuerart); }}
+                        />
+                    )}
                     dokumentTyp={dokumentTyp}
                     abschlagBetragNetto={abschlagBetragNetto}
                     abschlagInfo={abschlagInfo}
@@ -2832,7 +2849,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                 kontextInfo={kontextDaten.projektBauvorhaben || kontextDaten.kundenName || ''}
                 isLocked={isLocked}
                 istGebucht={istGebuchteRechnung}
-                saving={saving}
+                saving={saving || steuerUmstellen.stelltUm}
                 lage={lage}
                 dokument={dokument}
                 emailLoading={versand.email.laedt}
@@ -2887,7 +2904,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                 stelltUm={steuerUmstellen.stelltUm}
                 beschaeftigt={saving || versand.email.laedt}
                 umstellenGesperrt={isLocked}
-                onUmstellen={() => { void steuerUmstellen.umstellen(); }}
+                onUmstellen={steuerart => { void steuerUmstellen.umstellen(steuerart); }}
             />
 
             {/* ===== Main Split Pane ===== */}

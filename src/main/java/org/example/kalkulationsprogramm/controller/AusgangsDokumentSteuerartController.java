@@ -26,7 +26,9 @@ public class AusgangsDokumentSteuerartController {
     private final AusgangsDokumentAnfrageHilfe hilfe;
 
     /**
-     * Stellt das Dokument auf die Steuerart der Firmeneinstellung um. Rechte wie beim Speichern:
+     * Stellt das Dokument auf die Steuerart der Firmeneinstellung um oder schaltet die Bauleistung nach
+     * § 13b UStG ein ({@code BAULEISTUNG_13B}) und aus ({@code REGEL}), beides nicht
+     * beim Kleinunternehmer. Rechte wie beim Speichern:
      * 401 ohne Anmeldung, 409 ohne Bearbeiten-Sperre. Fehler als JSON {@code {message}}.
      */
     @PutMapping("/{id}/steuerart")

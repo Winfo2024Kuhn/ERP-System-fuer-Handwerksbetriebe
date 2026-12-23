@@ -181,8 +181,8 @@ Details: `ANFRAGEWESEN.md`.
 |---|---|---|
 | `betragNetto` | `BigDecimal(12,2)` | Nettobetrag |
 | `betragBrutto` | `BigDecimal(12,2)` | Bruttobetrag |
-| `steuerart` | `Steuerart` | `REGEL` oder `KLEINUNTERNEHMER` (§ 19 UStG); trägt Satz, Hinweis und XML-Kategorie |
-| `mwstSatz` | `BigDecimal(5,4)` | Satz als Dezimalzahl (`0.19` für 19 %, `0` beim Kleinunternehmer); folgt der Steuerart |
+| `steuerart` | `Steuerart` | `REGEL`, `KLEINUNTERNEHMER` (§ 19 UStG) oder `BAULEISTUNG_13B` (§ 13b UStG); trägt Satz, Hinweis und XML-Kategorie |
+| `mwstSatz` | `BigDecimal(5,4)` | Satz als Dezimalzahl (`0.19` für 19 %, `0` beim Kleinunternehmer und bei § 13b); folgt der Steuerart |
 
 ### 5.2 Berechnung
 
@@ -206,11 +206,14 @@ Das bestimmt immer der Server (`service/steuer/SteuerartErmittlung`), nie der Br
 
 1. **Storno, Gutschrift und Ersatzrechnung** übernehmen Steuerart und Satz des Originals. Storno und Gutschrift bleiben fest; die Ersatzrechnung lässt sich umstellen wie jeder andere Entwurf (z. B. weil das Original aus Versehen 19 % hatte).
 2. Gibt es im selben Vorgang (Angebot, AB und alle Rechnungen daraus) schon eine **gestellte, nicht stornierte Rechnung**, gilt deren Steuerart.
-3. Sonst gilt die Einstellung „Kleinunternehmer (§ 19 UStG)“ unter Firma.
+3. Sonst erbt ein neues Dokument die **Bauleistung nach § 13b** von seinem Vorgänger (Angebot → AB → Rechnung), solange der Betrieb kein Kleinunternehmer ist. Das gilt auch, wenn am Kunden inzwischen etwas fehlt; das meldet erst das Buchen.
+4. Sonst gilt die Einstellung „Kleinunternehmer (§ 19 UStG)“ unter Firma.
 
 Ausnahme digitale Annahme: Die automatisch erzeugte AB behält die Umsatzsteuer, mit der der Kunde das Angebot angenommen hat; die Rechnung daraus folgt wieder den Regeln oben.
 
 Umschalten unter Firma ändert kein vorhandenes Dokument. Noch änderbare Dokumente lassen sich einzeln umstellen (`PUT /api/ausgangs-dokumente/{id}/steuerart`).
+
+**Bauleistung an Baubetrieb (§ 13b UStG):** schaltet der Betrieb je Dokument ein, nie die Firmeneinstellung. Einschalten geht nur (`service/steuer/Bauleistung13b`), wenn der Betrieb kein Kleinunternehmer ist, der Kunde als Firma angelegt ist und eine gültige USt-IdNr. hat und im Vorgang keine gestellte Rechnung mit anderer Umsatzsteuer dagegensteht. Kunde ist der des Dokuments, sonst der des Projekts, sonst der der Anfrage (`util/kunde/DokumentKunde`). Ausschalten geht immer, außer eine gestellte § 13b-Rechnung bindet den Vorgang. Beim Kleinunternehmer gibt es den Schalter nie, auch nicht an einem alten § 13b-Dokument: Zurück führt dort nur der Vorschlag `KLEINUNTERNEHMER`, denn 19 % dürfte er nicht ausweisen (§ 14c UStG). Nur eine gestellte Rechnung mit 19 % im Vorgang erlaubt `REGEL`. Ob der Kunde selbst Bauleistungen erbringt (Bescheinigung USt 1 TG), prüft das Programm nicht. Den Zustand des Schalters liefert `bauleistung` (`aktiv`, `sperrgrund`; `null` = kein Schalter).
 
 **Was der Server zum Umstellen vorschlägt** (`steuerartVorschlag`, in dieser Reihenfolge):
 
@@ -220,13 +223,15 @@ Umschalten unter Firma ändert kein vorhandenes Dokument. Noch änderbare Dokume
 | Ersatzrechnung weicht von der Firmeneinstellung ab | Firmeneinstellung | `ERSATZRECHNUNG` | wenn eine gestellte Rechnung im Vorgang dagegensteht |
 | Anderes Dokument weicht von der Firmeneinstellung ab | Firmeneinstellung | `FIRMENEINSTELLUNG` | wie oben |
 
-**Sperren:** Eine Rechnung mit anderer Steuerart als die gestellte Rechnung im Vorgang lässt sich nicht buchen, auch nicht über den E-Mail-Versand (`400`, vor jedem Schreiben; der Editor bucht vor dem Senden, es geht also nichts raus). Storno und Gutschrift sind ausgenommen. Ein alter Stand, der eine solche Abweichung zurückbringen würde, lässt sich nicht wiederherstellen. Verglichen wird die Steuerart, nicht der Satz.
+Eine bewusst eingeschaltete Bauleistung nach § 13b löst bei 19 % in der Firmeneinstellung keinen Vorschlag aus, auch nicht an einer Ersatzrechnung. Bindet eine gestellte § 13b-Rechnung und fehlt am Kunden etwas, steht der Grund in `steuerartSperrgrund`.
+
+**Sperren:** Eine Rechnung mit anderer Steuerart als die gestellte Rechnung im Vorgang lässt sich nicht buchen, auch nicht über den E-Mail-Versand (`400`, vor jedem Schreiben; der Editor bucht vor dem Senden, es geht also nichts raus). Eine § 13b-Rechnung lässt sich außerdem nur buchen, wenn der Kunde als Firma mit gültiger USt-IdNr. angelegt ist. Storno und Gutschrift sind von beidem ausgenommen. Eine E-Rechnung mit § 13b gibt es aber für keinen Dokumenttyp ohne die USt-IdNr. (`400`), das normale PDF schon. Ein alter Stand, der eine solche Abweichung zurückbringen würde, lässt sich nicht wiederherstellen; ein § 13b-Stand auch dann nicht, wenn am Kunden etwas fehlt. Ist der Betrieb Kleinunternehmer, bringt ein Stand weder 19 % noch § 13b zurück (§ 14c UStG), außer eine gestellte Rechnung im Vorgang trägt diese Steuerart. Verglichen wird die Steuerart, nicht der Satz. Ein § 13b-Entwurf bleibt nach dem Wechsel zum Kleinunternehmer buchbar: Maßgeblich ist, wann die Leistung erbracht wurde, und eine Leistung aus der Zeit davor wird zu Recht mit § 13b abgerechnet; der gelbe Hinweis schlägt das Umstellen nur vor.
 
 **Altbestand:** Alle Dokumente von vor V474 sind `REGEL`. Ein abweichender gespeicherter Satz (z. B. 16 % aus 2020) bleibt stehen und wird so gedruckt und in die E-Rechnung geschrieben (`service/steuer/DokumentSteuer`), beim Druck eines Stands dessen Satz. Umstellen setzt den Satz der neuen Steuerart. `REGEL` mit 0 %: PDF ja, E-Rechnung nein (kein Befreiungsgrund).
 
 Das gilt auch für noch offene alte Angebote und Auftragsbestätigungen: Sie werden weiter mit ihrem alten Satz gedruckt und lassen sich nicht auf 19 % umstellen, weil ihre Steuerart schon `REGEL` ist. Für einen neuen Auftrag ein neues Angebot anlegen.
 
-**Kleinunternehmer im PDF:** keine Zeile „Umsatzsteuer“, kein „netto“/„brutto“, Gesamtsumme = Summe nach Rabatt, darunter „Steuerfrei als Kleinunternehmer nach § 19 UStG.“
+**Kleinunternehmer und § 13b im PDF:** keine Zeile „Umsatzsteuer“, kein „netto“/„brutto“, Gesamtsumme = Summe nach Rabatt, darunter „Steuerfrei als Kleinunternehmer nach § 19 UStG.“ bzw. „Steuerschuldnerschaft des Leistungsempfängers (§ 13b UStG).“
 
 ### 5.4 Nettopreise und Erfolgsanalyse
 

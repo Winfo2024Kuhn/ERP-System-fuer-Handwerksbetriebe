@@ -74,7 +74,8 @@ public final class DokumentStandVergleich {
     }
 
     private static String umsatzsteuer(DokumentStandInhalt inhalt) {
-        return weistSteuerAus(inhalt) ? StandTextFormat.mwst(inhalt.mwstSatz()) : "keine (Kleinunternehmer)";
+        String satz = StandTextFormat.mwst(inhalt.mwstSatz());
+        return inhalt.steuerart() == null ? satz : inhalt.steuerart().bezeichnung(satz);
     }
 
     private static boolean weistSteuerAus(DokumentStandInhalt inhalt) {

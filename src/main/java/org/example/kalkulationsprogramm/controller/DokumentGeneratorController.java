@@ -286,7 +286,8 @@ public class DokumentGeneratorController {
             return new ResponseEntity<>(zugferdBytes, headers, HttpStatus.OK);
 
         } catch (FirmenstammdatenUnvollstaendigException | ResponseStatusException e) {
-            // Fehlende Firmendaten (422) oder fremder Stand (400): sprechende Antwort über den RestExceptionHandler
+            // Fehlende Firmendaten (422), fremder Stand oder § 13b ohne USt-IdNr. (400):
+            // sprechende Antwort über den RestExceptionHandler
             throw e;
         } catch (Exception e) {
             log.error("Fehler bei ZUGFeRD-PDF-Generierung", e);

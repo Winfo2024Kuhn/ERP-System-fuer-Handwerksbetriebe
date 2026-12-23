@@ -136,7 +136,7 @@ class AusgangsGeschaeftsDokumentServiceSteuerartTest {
 
         AusgangsGeschaeftsDokument ab = service.erstelleZuAngenommenemPreis(
                 neu(AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG, 1L, "3200.00"),
-                DokumentSteuer.angenommen(new BigDecimal("0.19"), angebot));
+                DokumentSteuer.angenommen(null, new BigDecimal("0.19"), angebot));
         assertSteuer(ab, Steuerart.REGEL, "3808.00");
 
         // Die Rechnung daraus folgt wieder der Einstellung

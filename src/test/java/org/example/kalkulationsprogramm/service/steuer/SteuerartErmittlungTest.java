@@ -203,7 +203,9 @@ class SteuerartErmittlungTest {
     private void assertUmstellung(AusgangsGeschaeftsDokument dok, Steuerart vorschlag, SteuerartVorschlagGrund grund,
                                   String sperrgrund) {
         assertThat(ermittlung.umstellung(dok))
-                .isEqualTo(new SteuerartErmittlung.Umstellung(vorschlag, grund, sperrgrund));
+                .extracting(SteuerartErmittlung.Umstellung::vorschlag, SteuerartErmittlung.Umstellung::grund,
+                        SteuerartErmittlung.Umstellung::sperrgrund)
+                .containsExactly(vorschlag, grund, sperrgrund);
     }
 
     @Test

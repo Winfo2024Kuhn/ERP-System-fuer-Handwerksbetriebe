@@ -1,5 +1,5 @@
 import type { KostenstellenSplit } from './components/kasse/KostenstellenSplitsEditor';
-import type { Steuerart, SteuerartVorschlagGrund } from './lib/umsatzsteuer';
+import type { Bauleistung, Steuerart, SteuerartVorschlagGrund } from './lib/umsatzsteuer';
 import type { KundenArt } from './lib/kundenSteuerAngaben';
 
 export interface Kunde {
@@ -1002,6 +1002,8 @@ export interface AusgangsGeschaeftsDokument {
   steuerartVorschlagGrund?: SteuerartVorschlagGrund | null;
   /** Nur im Einzelabruf: warum das Umstellen gerade nicht geht. */
   steuerartSperrgrund?: string | null;
+  /** Nur im Einzelabruf: Schalter für § 13b; null = hier gibt es keinen. */
+  bauleistung?: Bauleistung | null;
   mwstBetrag?: number;
   abschlagsNummer?: number;
   zahlungszielTage?: number;
