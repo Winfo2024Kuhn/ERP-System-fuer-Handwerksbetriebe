@@ -17,6 +17,8 @@ import org.hibernate.PropertyValueException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mockito;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -53,6 +55,16 @@ class ConstraintMessageResolverTest {
     }
 
     // ---------------------------------------------------------------- 23505
+
+    @ParameterizedTest
+    @CsvSource({ "uk_anfrage_anfragenummer,Diese Anfragenummer wurde gerade vergeben. Bitte versuche es noch einmal.",
+            "uk_nummern_kundenzahl,Gerade wurde für denselben Kunden etwas angelegt. Bitte versuche es noch einmal." })
+    @DisplayName("Doppelte Belegnummern: 409 mit Klartext statt Tabellennamen")
+    void doppelteBelegnummer(String name, String meldung) {
+        var detail = resolver.resolve(fehler("ERROR: duplicate key value violates unique constraint \"" + name + "\"", "23505"));
+        assertThat(detail.status()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(detail.userMessage()).isEqualTo(meldung);
+    }
 
     @Test
     @DisplayName("Doppelter Wert: Spalte aus den Metadaten, Wert aus dem Detail")

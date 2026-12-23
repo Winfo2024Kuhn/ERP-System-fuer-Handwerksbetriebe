@@ -61,6 +61,8 @@ import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentKette;
 import org.example.kalkulationsprogramm.service.PdfAiExtractorService;
 import org.example.kalkulationsprogramm.service.erfolgsanalyse.ErfolgsanalyseAbfrage;
+import org.example.kalkulationsprogramm.service.nummern.AuftragsnummerVorschau;
+import org.example.kalkulationsprogramm.service.nummern.StandardAuftragsnummer;
 import org.example.kalkulationsprogramm.service.ProjektManagementService;
 import org.example.kalkulationsprogramm.service.ProjektListenPdfService;
 import org.example.kalkulationsprogramm.service.StuecklistePdfService;
@@ -123,6 +125,7 @@ public class ProjektController {
     private final ZeitbuchungRepository zeitbuchungRepository;
     private final DokumentFreigabeService dokumentFreigabeService;
     private final ErfolgsanalyseAbfrage erfolgsanalyseAbfrage;
+    private final AuftragsnummerVorschau auftragsnummerVorschau;
 
     /**
      * Liefert pro angefragter Projekt-ID die jüngste relevante digitale Freigabe
@@ -1178,6 +1181,9 @@ public class ProjektController {
      * die Herleitung, damit der Anlege-Dialog dem Benutzer erklären kann, wie die Nummer
      * zustande kommt.
      *
+     * <p>Hat der Betrieb ein eigenes Muster eingestellt, kommt die voraussichtliche ganze Nummer
+     * zurück ({@code eigenesMuster}), ohne eine zu verbrauchen.
+     *
      * <p>WICHTIG: Diese Route muss VOR /{id} definiert werden!
      */
     @GetMapping("/naechste-auftragsnummer")
@@ -1187,31 +1193,28 @@ public class ProjektController {
         if (datum == null) {
             datum = LocalDate.now();
         }
-        String prefix = "%d/%02d/".formatted(datum.getYear(), datum.getMonthValue());
-
-        if (kundeId == null) {
-            String auftragsnummer = projektManagementService.generiereNaechsteAuftragsnummer(datum);
-            long zaehler = projektManagementService.getNaechsterAuftragsnummerZaehler(datum);
-            return ResponseEntity.ok(
-                    new NaechsteAuftragsnummerResponse(auftragsnummer, prefix, zaehler, false, false, 0, 0));
-        }
-
         // Unbekannte, negative oder 0-IDs würden sonst einen Kunden-Slot für einen Kunden
         // verbrennen, den es gar nicht gibt — und im Dialog einen Hinweistext über ihn erzeugen.
-        if (!projektManagementService.existiertKunde(kundeId)) {
+        if (kundeId != null && !projektManagementService.existiertKunde(kundeId)) {
             return ResponseEntity.notFound().build();
         }
+        if (auftragsnummerVorschau.eigenesMuster()) {
+            AuftragsnummerVorschau.Ergebnis vorschau = auftragsnummerVorschau.zu(datum, kundeId);
+            return ResponseEntity.ok(new NaechsteAuftragsnummerResponse(
+                    vorschau.auftragsnummer(), "", 0, false, false, 0, 0, true, vorschau.hinweis()));
+        }
 
-        ProjektManagementService.AuftragsnummerVorschlag vorschlag =
-                projektManagementService.ermittleKundenAuftragsnummer(datum, kundeId);
+        StandardAuftragsnummer.Vorschlag vorschlag = auftragsnummerVorschau.standard(datum, kundeId);
         return ResponseEntity.ok(new NaechsteAuftragsnummerResponse(
                 vorschlag.auftragsnummer(),
-                prefix,
+                "%d/%02d/".formatted(datum.getYear(), datum.getMonthValue()),
                 zaehlerAusAuftragsnummer(vorschlag.auftragsnummer()),
                 vorschlag.kundenLogik(),
                 vorschlag.neuerKundeImJahr(),
                 vorschlag.kundenSlot(),
-                vorschlag.auftragImJahr()));
+                vorschlag.auftragImJahr(),
+                false,
+                null));
     }
 
     /**
@@ -1266,9 +1269,13 @@ public class ProjektController {
      * @param neuerKundeImJahr {@code true}, wenn der Kunde in diesem Jahr noch keinen Auftrag hatte
      * @param kundenSlot       Kundennummer im Jahr (NNN)
      * @param auftragImJahr    der wievielte Auftrag dieses Kunden im Jahr (1-basiert)
+     * @param eigenesMuster    {@code true}, wenn der Betrieb ein eigenes Muster eingestellt hat: Dann ist
+     *                         {@code auftragsnummer} nur die Vorschau, vergeben wird beim Speichern
+     * @param hinweis          warum es keine Vorschau gibt (z. B. noch kein Kunde), sonst {@code null}
      */
     public record NaechsteAuftragsnummerResponse(String auftragsnummer, String prefix, long zaehler,
-            boolean kundenLogik, boolean neuerKundeImJahr, int kundenSlot, int auftragImJahr) {
+            boolean kundenLogik, boolean neuerKundeImJahr, int kundenSlot, int auftragImJahr,
+            boolean eigenesMuster, String hinweis) {
     }
 
     public record AuftragsnummerValidierungResponse(boolean verfuegbar, String message) {

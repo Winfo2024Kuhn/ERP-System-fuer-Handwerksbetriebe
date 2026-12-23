@@ -187,7 +187,7 @@ export function ProjektSearchModal({
                                             </div>
                                             <div className="flex items-center gap-2 text-sm text-slate-500">
                                                 {projekt.auftragsnummer && (
-                                                    <span className="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-xs">
+                                                    <span className="min-w-0 font-mono bg-slate-100 px-1.5 py-0.5 rounded text-xs [overflow-wrap:anywhere]">
                                                         {projekt.auftragsnummer}
                                                     </span>
                                                 )}

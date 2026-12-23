@@ -337,12 +337,12 @@ export default function OffenePostenEditor() {
                         {invoice.projektId ? (
                             <button
                                 onClick={() => navigate(`/projekte?projektId=${invoice.projektId}`)}
-                                className="text-rose-600 hover:text-rose-800 hover:underline font-medium transition-colors"
+                                className="block min-w-[7rem] max-w-[16rem] text-left text-rose-600 hover:text-rose-800 hover:underline font-medium transition-colors [overflow-wrap:anywhere]"
                             >
                                 {invoice.projektAuftragsnummer || '–'}
                             </button>
                         ) : (
-                            <span className="text-slate-400">{invoice.projektAuftragsnummer || '–'}</span>
+                            <span className="block min-w-[7rem] max-w-[16rem] text-slate-400 [overflow-wrap:anywhere]">{invoice.projektAuftragsnummer || '–'}</span>
                         )}
                     </td>
                     {/* Kunde */}
@@ -350,7 +350,7 @@ export default function OffenePostenEditor() {
                     {/* Rechnungsnummer */}
                     <td className="px-4 py-3 text-sm text-slate-900">
                         <div className="flex items-center gap-2">
-                            <span>{invoice.rechnungsnummer || '–'}</span>
+                            <span className="block min-w-[9rem] max-w-[16rem] [overflow-wrap:anywhere]">{invoice.rechnungsnummer || '–'}</span>
                             {letzteMahnung && (
                                 <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">
                                     {MAHNSTUFE_LABELS[letzteMahnung.mahnstufe!] || 'Mahnung'}
@@ -442,7 +442,7 @@ export default function OffenePostenEditor() {
                             <td className="px-4 py-3 text-sm text-slate-500">–</td>
                             <td className="px-4 py-3 text-sm text-slate-900">
                                 <div className="flex items-center gap-2">
-                                    <span>{mahnung.rechnungsnummer || '–'}</span>
+                                    <span className="block min-w-[9rem] max-w-[16rem] [overflow-wrap:anywhere]">{mahnung.rechnungsnummer || '–'}</span>
                                 </div>
                             </td>
                             <td className="px-4 py-3 text-sm text-slate-600 whitespace-nowrap">{formatDate(mahnung.rechnungsdatum)}</td>

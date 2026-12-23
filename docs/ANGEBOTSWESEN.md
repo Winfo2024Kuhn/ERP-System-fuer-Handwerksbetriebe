@@ -19,7 +19,7 @@ Dieses Dokument beschreibt das Angebotswesen im Kalkulationsprogramm – vom Sch
 
 Beide verhalten sich gleich: eigener Vorgang mit eigener Auftragsbestätigung und eigenen Rechnungen, digitale Annahme möglich. Das Nachtragsangebot ist für zusätzliche Leistungen gedacht, die nach dem ursprünglichen Angebot dazukommen.
 
-Die Nummer wird beim ersten Speichern vergeben (Format `{Kürzel}-JJJJ/MM/NNNNN`, ein gemeinsamer Monatszähler für alle Dokumenttypen, siehe `RECHNUNGSWESEN.md`).
+Die Nummer wird beim ersten Speichern vergeben (mitgeliefert `{Kürzel}-JJJJ/MM/NNNNN` mit einem gemeinsamen Monatszähler für alle Dokumenttypen, Muster einstellbar, siehe `RECHNUNGSWESEN.md`).
 
 ### 1.2 Regeln für Basisdokumente
 
@@ -32,7 +32,7 @@ Die Nummer wird beim ersten Speichern vergeben (Format `{Kürzel}-JJJJ/MM/NNNNN`
 
 | Feld | Bedeutung für Angebote |
 |---|---|
-| `dokumentNummer` | z. B. `AG-2026/10/00012` – erscheint in der Anfrage auch als „Anfragenummer“ |
+| `dokumentNummer` | z. B. `AG-2026/10/00012`, Muster einstellbar unter Einstellungen → Nummern für Belege. Hat die Anfrage keine eigene Nummer, steht sie dort als „Anfragenummer“, sonst als „Angebotsnummer“ |
 | `betreff` | Betreff/Titel, beim Anlegen aus der Anfrage meist das Bauvorhaben |
 | `positionenJson` | Leistungen, Texte, Bauabschnitte, Wahlpositionen, Rabatt |
 | `betragNetto` / `betragBrutto` / `mwstSatz` | Beträge, MwSt-Standard 19 % |

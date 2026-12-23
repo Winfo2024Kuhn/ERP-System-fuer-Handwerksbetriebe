@@ -34,6 +34,17 @@ describe('AnfrageKopf', () => {
         expect(screen.getByRole('button', { name: /Betrag der Anfrage/ })).toBeInTheDocument();
     });
 
+    it('beschriftet eigene Anfragenummer und Angebotsnummer getrennt', () => {
+        zeige({ anfrage: { id: 8, bauvorhaben: 'X', anfragenummer: 'ANF-2026-7', anfragesnummer: 'AG-2026-43' } });
+        expect(screen.getByText('Anfragenummer ANF-2026-7')).toBeInTheDocument();
+        expect(screen.getByText('Angebotsnummer AG-2026-43')).toBeInTheDocument();
+    });
+
+    it('zeigt die eigene Anfragenummer, solange es noch kein Angebot gibt', () => {
+        zeige({ anfrage: { id: 8, bauvorhaben: 'X', anfragenummer: 'ANF-2026-7' } });
+        expect(screen.getByText('Anfrage ANF-2026-7')).toBeInTheDocument();
+    });
+
     it('lässt Schilder und Zeilen ohne Wert weg', () => {
         zeige({ anfrage: { id: 8, bauvorhaben: 'X' } });
         expect(screen.queryByText(/^Anfrage /)).not.toBeInTheDocument();

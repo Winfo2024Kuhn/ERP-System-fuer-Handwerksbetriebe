@@ -18,9 +18,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.example.kalkulationsprogramm.service.nummern.TestNummern;
 import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
-import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentCounter;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
 import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
 import org.example.kalkulationsprogramm.domain.Kunde;
@@ -35,7 +35,6 @@ import org.example.kalkulationsprogramm.dto.Produktkategroie.KategorieVorschlagD
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentErstellenDto;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentUpdateDto;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
-import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentCounterRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
@@ -57,7 +56,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class AusgangsGeschaeftsDokumentServiceTest {
 
     @Mock private AusgangsGeschaeftsDokumentRepository dokumentRepository;
-    @Mock private AusgangsGeschaeftsDokumentCounterRepository counterRepository;
     @Mock private ProjektRepository projektRepository;
     @Mock private AnfrageRepository anfrageRepository;
     @Mock private KundeRepository kundeRepository;
@@ -75,7 +73,7 @@ class AusgangsGeschaeftsDokumentServiceTest {
         service = new AusgangsGeschaeftsDokumentService(
                 "uploads",
                 dokumentRepository,
-                counterRepository,
+                TestNummern.dokumente(dokumentRepository),
                 projektRepository,
                 anfrageRepository,
                 kundeRepository,
@@ -100,13 +98,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
         rechnung.setGebucht(true);
         when(dokumentRepository.findById(99L)).thenReturn(Optional.of(rechnung));
         dto.setVorgaengerId(99L);
-    }
-
-    private void mockCounterForNummer() {
-        AusgangsGeschaeftsDokumentCounter counter = new AusgangsGeschaeftsDokumentCounter();
-        counter.setZaehler(0L);
-        when(counterRepository.findByMonatKeyForUpdate(any())).thenReturn(Optional.of(counter));
-        when(counterRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     /**
@@ -208,7 +199,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void erstelltDokumentMitKorrekterNummer() {
-            mockCounterForNummer();
             when(dokumentRepository.save(any())).thenAnswer(inv -> {
                 AusgangsGeschaeftsDokument d = inv.getArgument(0);
                 d.setId(1L);
@@ -231,7 +221,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
         @Test
         @org.junit.jupiter.api.DisplayName("Gutschrift nach der Datenschutz-Sperre verlängert die Aufbewahrungsfrist des Kunden")
         void gutschriftVerlaengertFristGesperrterKunde() {
-            mockCounterForNummer();
             when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             Kunde kunde = new Kunde();
             kunde.setId(7L);
@@ -277,7 +266,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
         @Test
         @org.junit.jupiter.api.DisplayName("Gutschrift mit früherem Fristende lässt das Fristende des gesperrten Kunden stehen")
         void fruehereGutschriftVerkuerztFristNicht() {
-            mockCounterForNummer();
             when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             Kunde kunde = new Kunde();
             kunde.setId(7L);
@@ -308,7 +296,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
                 "GUTSCHRIFT, GU"
         })
         void vergibtKorrektesPraefixProTyp(AusgangsGeschaeftsDokumentTyp typ, String praefix) {
-            mockCounterForNummer();
             when(dokumentRepository.save(any())).thenAnswer(inv -> {
                 AusgangsGeschaeftsDokument d = inv.getArgument(0);
                 d.setId(1L);
@@ -330,7 +317,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void berechnetBruttoMitMwstKorrekt() {
-            mockCounterForNummer();
             when(dokumentRepository.save(any())).thenAnswer(inv -> {
                 AusgangsGeschaeftsDokument d = inv.getArgument(0);
                 d.setId(1L);
@@ -349,7 +335,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void uebernimmtKundeAusProjektWennNichtExplizitGesetzt() {
-            mockCounterForNummer();
             Kunde kunde = new Kunde();
             kunde.setId(10L);
             Projekt projekt = new Projekt();
@@ -373,7 +358,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void uebernimmtInhalteVomVorgaenger() {
-            mockCounterForNummer();
             AusgangsGeschaeftsDokument vorgaenger = new AusgangsGeschaeftsDokument();
             vorgaenger.setId(100L);
             vorgaenger.setHtmlInhalt("<p>Vorgänger</p>");
@@ -404,7 +388,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void entferntStandardTextbausteineBeiTypwechselUmwandlung() {
-            mockCounterForNummer();
             AusgangsGeschaeftsDokument vorgaenger = new AusgangsGeschaeftsDokument();
             vorgaenger.setId(101L);
             vorgaenger.setTyp(AusgangsGeschaeftsDokumentTyp.ANGEBOT);
@@ -461,7 +444,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void setztErneuernFlagAuchBeiLegacyArrayFormatUndHebtInObjektFormat() {
-            mockCounterForNummer();
             AusgangsGeschaeftsDokument vorgaenger = new AusgangsGeschaeftsDokument();
             vorgaenger.setId(103L);
             vorgaenger.setTyp(AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG);
@@ -498,7 +480,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
             // ein explizites positionenJson mit (inkl. der alten Standard-Textbausteine
             // des Vorgaengers). Auch dann muessen die Standard-Texte entfernt und das
             // Erneuern-Flag gesetzt werden — nicht nur beim geerbten positionenJson.
-            mockCounterForNummer();
             AusgangsGeschaeftsDokument vorgaenger = new AusgangsGeschaeftsDokument();
             vorgaenger.setId(104L);
             vorgaenger.setTyp(AusgangsGeschaeftsDokumentTyp.ANGEBOT);
@@ -527,7 +508,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void behaeltPositionenJsonBeiGleichemTypUnveraendert() {
-            mockCounterForNummer();
             AusgangsGeschaeftsDokument vorgaenger = new AusgangsGeschaeftsDokument();
             vorgaenger.setId(102L);
             vorgaenger.setTyp(AusgangsGeschaeftsDokumentTyp.ABSCHLAGSRECHNUNG);
@@ -597,7 +577,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
         void erlaubtNeueRechnungWennNurStornierteBasisVorhanden() {
             // Issue #262: Eine direkt angelegte, stornierte Rechnung ist kein aktives
             // Basisdokument mehr — die Prüfung fragt nur nicht stornierte Wurzeln ab.
-            mockCounterForNummer();
             when(dokumentRepository.existsByProjektIdAndVorgaengerIsNullAndStorniertFalse(5L)).thenReturn(false);
             when(dokumentRepository.save(any())).thenAnswer(inv -> {
                 AusgangsGeschaeftsDokument d = inv.getArgument(0);
@@ -617,7 +596,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void erstelltNachtragsangebotAlsEigenesBasisdokumentWennAngebotExistiert() {
-            mockCounterForNummer();
             when(dokumentRepository.existsByProjektIdAndVorgaengerIsNullAndTypAndStorniertFalse(5L, AusgangsGeschaeftsDokumentTyp.ANGEBOT))
                     .thenReturn(true);
             when(dokumentRepository.save(any())).thenAnswer(inv -> {
@@ -696,7 +674,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void erlaubtErsteAuftragsbestaetigungAmAngebot() {
-            mockCounterForNummer();
             AusgangsGeschaeftsDokument angebot = basisdokument(
                     71L, AusgangsGeschaeftsDokumentTyp.ANGEBOT, "2025/01/00011");
             when(dokumentRepository.findById(71L)).thenReturn(Optional.of(angebot));
@@ -719,7 +696,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void erlaubtNeueAuftragsbestaetigungNachStornierterAuftragsbestaetigung() {
-            mockCounterForNummer();
             AusgangsGeschaeftsDokument angebot = basisdokument(
                     72L, AusgangsGeschaeftsDokumentTyp.ANGEBOT, "2025/01/00012");
             when(dokumentRepository.findById(72L)).thenReturn(Optional.of(angebot));
@@ -779,7 +755,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void erlaubtRechnungAmAngebotSolangeKeineAuftragsbestaetigungExistiert() {
-            mockCounterForNummer();
             AusgangsGeschaeftsDokument angebot = basisdokument(
                     62L, AusgangsGeschaeftsDokumentTyp.ANGEBOT, "2025/01/00002");
             when(dokumentRepository.findById(62L)).thenReturn(Optional.of(angebot));
@@ -803,7 +778,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void erlaubtRechnungAnDerAuftragsbestaetigung() {
-            mockCounterForNummer();
             AusgangsGeschaeftsDokument auftragsbestaetigung = basisdokument(
                     63L, AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG, "2025/01/00003");
             when(dokumentRepository.findById(63L)).thenReturn(Optional.of(auftragsbestaetigung));
@@ -835,7 +809,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
             // Der Verlauf der AB kennt die 3.000 EUR nicht — ein erzwungener
             // Wechsel dorthin würde den Restbetrag auf volle 10.000 EUR stellen
             // und den Kunden mit 13.000 EUR belasten. Also bleibt es am Angebot.
-            mockCounterForNummer();
             AusgangsGeschaeftsDokument angebot = basisdokument(
                     64L, AusgangsGeschaeftsDokumentTyp.ANGEBOT, "2025/01/00004");
             when(dokumentRepository.findById(64L)).thenReturn(Optional.of(angebot));
@@ -863,7 +836,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
         void ignoriertStornierteAuftragsbestaetigungBeiDerAbrechnungsbasis() {
             // Eine stornierte AB ist kein aktiver Vorgang — sie darf das Angebot
             // nicht dauerhaft für Rechnungen sperren.
-            mockCounterForNummer();
             AusgangsGeschaeftsDokument angebot = basisdokument(
                     65L, AusgangsGeschaeftsDokumentTyp.ANGEBOT, "2025/01/00005");
             when(dokumentRepository.findById(65L)).thenReturn(Optional.of(angebot));
@@ -937,7 +909,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void nachStornoDerEinfachenRechnungGehtWiederEineRechnung() {
-            mockCounterForNummer();
             AusgangsGeschaeftsDokument angebot = basisdokument(
                     82L, AusgangsGeschaeftsDokumentTyp.ANGEBOT, "AN-2026/10/00006");
             when(dokumentRepository.findById(82L)).thenReturn(Optional.of(angebot));
@@ -956,7 +927,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void auftragsbestaetigungBleibtNachDerEinfachenRechnungMoeglich() {
-            mockCounterForNummer();
             AusgangsGeschaeftsDokument angebot = basisdokument(
                     84L, AusgangsGeschaeftsDokumentTyp.ANGEBOT, "AN-2026/10/00008");
             when(dokumentRepository.findById(84L)).thenReturn(Optional.of(angebot));
@@ -1013,7 +983,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void setztAbschlagsnummerKorrekt() {
-            mockCounterForNummer();
             AusgangsGeschaeftsDokument vorgaenger = new AusgangsGeschaeftsDokument();
             vorgaenger.setId(50L);
             vorgaenger.setBetragNetto(new BigDecimal("10000.00"));
@@ -1040,7 +1009,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void setztDefaultMwstSatzWennNichtGesetzt() {
-            mockCounterForNummer();
             when(dokumentRepository.save(any())).thenAnswer(inv -> {
                 AusgangsGeschaeftsDokument d = inv.getArgument(0);
                 d.setId(1L);
@@ -1058,7 +1026,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void setztDatumAufHeuteWennNichtGesetzt() {
-            mockCounterForNummer();
             when(dokumentRepository.save(any())).thenAnswer(inv -> {
                 AusgangsGeschaeftsDokument d = inv.getArgument(0);
                 d.setId(1L);
@@ -1075,7 +1042,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void setztErstellerAusAnmeldungUndProtokolliertIhn() {
-            mockCounterForNummer();
             when(dokumentRepository.save(any())).thenAnswer(inv -> {
                 AusgangsGeschaeftsDokument d = inv.getArgument(0);
                 d.setId(1L);
@@ -1097,7 +1063,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void ohneAngemeldetenBenutzerBleibtErstellerLeer() {
-            mockCounterForNummer();
             when(dokumentRepository.save(any())).thenAnswer(inv -> {
                 AusgangsGeschaeftsDokument d = inv.getArgument(0);
                 d.setId(1L);
@@ -1131,7 +1096,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void neuesDokumentErbtZuletztGeaenderteAdresseAusProjekt() {
-            mockCounterForNummer();
             mockSave();
             Projekt projekt = new Projekt();
             projekt.setId(5L);
@@ -1150,7 +1114,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void nachtragsangebotErbtBearbeiteteAdresseDesProjekts() {
-            mockCounterForNummer();
             mockSave();
             Projekt projekt = new Projekt();
             projekt.setId(5L);
@@ -1171,7 +1134,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void explizitMitgeschickteAdresseHatVorrangVorVererbung() {
-            mockCounterForNummer();
             mockSave();
             Projekt projekt = new Projekt();
             projekt.setId(5L);
@@ -1190,7 +1152,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void keineVererbungWennKeinDokumentBearbeiteteAdresseHat() {
-            mockCounterForNummer();
             mockSave();
             Projekt projekt = new Projekt();
             projekt.setId(5L);
@@ -1209,7 +1170,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
 
         @Test
         void erbtUeberAnfrageWennKeinProjektVerknuepft() {
-            mockCounterForNummer();
             mockSave();
             Anfrage anfrage = new Anfrage();
             anfrage.setId(7L);
@@ -1231,7 +1191,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
             // Regressionstest: erstellen() übernimmt das Projekt der Anfrage auf
             // das Dokument, BEVOR der Vererbungs-Hook läuft — der Hook muss also
             // im Projekt-Scope suchen, genau wie der GET-Endpoint.
-            mockCounterForNummer();
             mockSave();
             Projekt projekt = new Projekt();
             projekt.setId(5L);
@@ -1336,7 +1295,7 @@ class AusgangsGeschaeftsDokumentServiceTest {
             dokument.setProjekt(projekt);
             when(dokumentRepository.findById(1L)).thenReturn(Optional.of(dokument));
             when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            when(projektDokumentRepository.existsRechnungsnummer(
+            when(projektDokumentRepository.istEigeneRechnungSchonErfasst("2026/03/00001",
                     org.example.kalkulationsprogramm.util.Rechnungsnummern.schreibweisen("2026/03/00001")))
                     .thenReturn(false);
 
@@ -1358,9 +1317,8 @@ class AusgangsGeschaeftsDokumentServiceTest {
             dokument.setProjekt(projekt);
             when(dokumentRepository.findById(1L)).thenReturn(Optional.of(dokument));
             when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            when(projektDokumentRepository.existsRechnungsnummer(
-                    org.example.kalkulationsprogramm.util.Rechnungsnummern.schreibweisen("2026/03/00001")))
-                    .thenReturn(true);
+            when(projektDokumentRepository.istEigeneRechnungSchonErfasst("RE-2026/03/00001",
+                    List.of("re-2026/03/00001", "2026/03/00001"))).thenReturn(true);
 
             service.buchen(1L);
 
@@ -1435,7 +1393,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
         AusgangsGeschaeftsDokumentErstellenDto dto = new AusgangsGeschaeftsDokumentErstellenDto();
         dto.setTyp(AusgangsGeschaeftsDokumentTyp.STORNO);
         dto.setBetragNetto(new BigDecimal("100.00"));
-        mockCounterForNummer();
         when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         AusgangsGeschaeftsDokument result = service.erstellen(dto);
@@ -1475,7 +1432,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
             original.setMwstSatz(new BigDecimal("0.19"));
             original.setGebucht(true);
             when(dokumentRepository.findById(1L)).thenReturn(Optional.of(original));
-            mockCounterForNummer();
             when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(projektDokumentRepository.findAllGeschaeftsdokumente()).thenReturn(Collections.emptyList());
 
@@ -1503,7 +1459,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
             original.setBetragBrutto(brutto);
             original.setGebucht(true);
             when(dokumentRepository.findById(1L)).thenReturn(Optional.of(original));
-            mockCounterForNummer();
             when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(projektDokumentRepository.findAllGeschaeftsdokumente()).thenReturn(Collections.emptyList());
 
@@ -1590,7 +1545,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
             // Keine Gutschriften an den Rechnungen (Storno-Sperre, Issue #223)
             when(dokumentRepository.findByVorgaengerIdOrderByErstelltAmAsc(1L)).thenReturn(List.of());
             when(dokumentRepository.findByVorgaengerIdOrderByErstelltAmAsc(2L)).thenReturn(List.of());
-            mockCounterForNummer();
             when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(projektDokumentRepository.findAllGeschaeftsdokumente()).thenReturn(Collections.emptyList());
 
@@ -1627,7 +1581,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
             when(dokumentRepository.findByVorgaengerIdOrderByErstelltAmAsc(10L))
                     .thenReturn(List.of(abschlag, stornierteSchluss));
             when(dokumentRepository.findByVorgaengerIdOrderByErstelltAmAsc(1L)).thenReturn(List.of());
-            mockCounterForNummer();
             when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(projektDokumentRepository.findAllGeschaeftsdokumente()).thenReturn(Collections.emptyList());
 
@@ -1648,7 +1601,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
             rechnung.setVorgaenger(ab);
 
             when(dokumentRepository.findById(1L)).thenReturn(Optional.of(rechnung));
-            mockCounterForNummer();
             when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(projektDokumentRepository.findAllGeschaeftsdokumente()).thenReturn(Collections.emptyList());
 
@@ -1781,7 +1733,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
             anfrage.setId(5L);
             anfrage.setBauvorhaben("Bauprojekt");
             when(anfrageRepository.findById(5L)).thenReturn(Optional.of(anfrage));
-            mockCounterForNummer();
             when(dokumentRepository.save(any())).thenAnswer(inv -> {
                 AusgangsGeschaeftsDokument d = inv.getArgument(0);
                 d.setId(1L);

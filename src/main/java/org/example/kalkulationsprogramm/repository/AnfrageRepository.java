@@ -165,6 +165,7 @@ public interface AnfrageRepository extends JpaRepository<Anfrage, Long> {
                LEFT JOIN k.kundenEmails e
                LEFT JOIN a.kundenEmails ae
                WHERE LOWER(a.bauvorhaben) LIKE LOWER(CONCAT('%', :query, '%'))
+                  OR LOWER(a.anfragenummer) LIKE LOWER(CONCAT('%', :query, '%'))
                   OR LOWER(k.name) LIKE LOWER(CONCAT('%', :query, '%'))
                   OR LOWER(k.kundennummer) LIKE LOWER(CONCAT('%', :query, '%'))
                   OR LOWER(k.ansprechspartner) LIKE LOWER(CONCAT('%', :query, '%'))
@@ -176,4 +177,6 @@ public interface AnfrageRepository extends JpaRepository<Anfrage, Long> {
                """)
      List<Anfrage> searchByBauvorhabenOrKundeOrEmail(
                @org.springframework.data.repository.query.Param("query") String query);
+
+     boolean existsByAnfragenummer(String anfragenummer);
 }

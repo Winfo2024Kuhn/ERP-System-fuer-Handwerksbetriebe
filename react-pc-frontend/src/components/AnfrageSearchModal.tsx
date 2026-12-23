@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Calendar, ChevronRight, FileText, Loader2, Search, X } from 'lucide-react';
+import { anfrageNummernText } from '../lib/anfrageNummern';
 import type { Anfrage } from '../types';
 
 interface AnfrageSearchModalProps {
@@ -164,9 +165,9 @@ export function AnfrageSearchModal({
                                             {anfrage.bauvorhaben || 'Unbenannte Anfrage'}
                                         </p>
                                         <div className="flex items-center gap-2 text-sm text-slate-500">
-                                            {anfrage.anfragesnummer && (
-                                                <span className="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-xs">
-                                                    {anfrage.anfragesnummer}
+                                            {anfrageNummernText(anfrage) && (
+                                                <span className="min-w-0 font-mono bg-slate-100 px-1.5 py-0.5 rounded text-xs [overflow-wrap:anywhere]">
+                                                    {anfrageNummernText(anfrage)}
                                                 </span>
                                             )}
                                             {anfrage.anlegedatum && (

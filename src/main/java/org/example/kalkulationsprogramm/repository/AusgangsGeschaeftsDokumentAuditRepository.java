@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -20,6 +21,12 @@ public interface AusgangsGeschaeftsDokumentAuditRepository
 
     /** Historie über Dokumentnummer — funktioniert auch nach Hard-Delete. */
     List<AusgangsGeschaeftsDokumentAudit> findByDokumentNummerOrderByGeaendertAmDesc(String dokumentNummer);
+
+    /**
+     * Stand eine dieser Nummern schon einmal im Protokoll? Gelöschte Entwürfe stehen nur noch hier –
+     * ihre Nummern werden trotzdem nie wieder vergeben (GoBD).
+     */
+    boolean existsByDokumentNummerIn(Collection<String> dokumentNummern);
 
     /** Audit-Einträge in einem Zeitraum (für Steuerprüfungs-Export). */
     List<AusgangsGeschaeftsDokumentAudit> findByGeaendertAmBetweenOrderByGeaendertAmAsc(

@@ -31,12 +31,15 @@ class AnfrageMapperTest {
 
         Anfrage anfrage = new Anfrage();
         anfrage.setId(42L);
+        anfrage.setAnfragenummer("AN-2026-0001");
         anfrage.setKunde(kunde);
 
         AnfrageResponseDto dto = mapper.toAnfrageResponseDto(anfrage);
 
         assertThat(dto).isNotNull();
         assertThat(dto.getId()).isEqualTo(42L);
+        assertThat(dto.getAnfragenummer()).isEqualTo("AN-2026-0001");
+        assertThat(dto.getAnfragesnummer()).as("Angebotsnummer ist etwas anderes").isNull();
         assertThat(dto.getKundenId()).isEqualTo(1L);
         assertThat(dto.getKundenName()).isEqualTo("Bauhaus GmbH");
         assertThat(dto.getKundennummer()).isEqualTo("K-001");

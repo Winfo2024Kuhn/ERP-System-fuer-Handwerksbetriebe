@@ -22,6 +22,7 @@ describe('AnfrageSearchModal', () => {
                 kundenId: 5,
                 kundenName: 'Max Mustermann',
                 bauvorhaben: 'Carport',
+                anfragenummer: 'ANF-7',
                 anfragesnummer: 'AN-10',
             },
             {
@@ -54,6 +55,8 @@ describe('AnfrageSearchModal', () => {
 
         await waitFor(() => expect(screen.getByText('Carport')).toBeInTheDocument());
         expect(screen.queryByText('Geländer')).not.toBeInTheDocument();
+
+        expect(screen.getByText('Anfragenummer ANF-7 · Angebotsnummer AN-10')).toBeInTheDocument();
 
         await user.click(screen.getByText('Carport'));
 

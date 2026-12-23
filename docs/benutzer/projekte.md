@@ -47,6 +47,8 @@ Beim Anlegen eines Projekts unter **Projektmanagement → Projekte** schlägt da
 
 Die laufende Zahl lässt sich ändern. Mit „Auftragsnummer manuell vergeben“ lassen sich auch Jahr und Monat ändern. Eine Nummer, die schon vergeben ist, lehnt das Programm ab.
 
+Der Admin kann für die Auftragsnummer ein anderes Muster einstellen, siehe [Nummern für Belege festlegen](einstellungen.md#nummern-für-belege-festlegen). Dann zeigt das Fenster „Neues Projekt“ die voraussichtliche Nummer nur an, und das Programm vergibt sie beim Speichern. Steckt der Kunde in der Nummer, wähl ihn zuerst aus. Mit „Auftragsnummer manuell vergeben“ trägst du eine beliebige eigene Nummer ein. Bestehende Projekte behalten ihre Nummer.
+
 ## Projekt aus einer Anfrage übernehmen
 
 1. **Projektmanagement → Projekte** → „Neues Projekt“, Reiter „Von Anfrage übernehmen“.

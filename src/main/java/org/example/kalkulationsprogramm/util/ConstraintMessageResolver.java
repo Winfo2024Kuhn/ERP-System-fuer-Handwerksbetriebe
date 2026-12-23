@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -38,6 +39,17 @@ public class ConstraintMessageResolver {
     private static final Pattern PG_FK_ZIELTABELLE = Pattern.compile("is not present in table \"([^\"]++)\"", Pattern.CASE_INSENSITIVE);
     // PostgreSQL nennt bei zu langen Texten nur den Typ, nicht die Spalte
     private static final Pattern PG_ZU_LANG = Pattern.compile("value too long for type character(?: varying)?\\((\\d++)\\)", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Belegnummern sind in der Datenbank eindeutig, als letztes Netz hinter der Vergabe. Trifft es doch
+     * jemanden (zwei speichern gleichzeitig), hilft nur ein Satz, was zu tun ist.
+     */
+    private static final Map<String, String> NUMMERN_MELDUNGEN = Map.of(
+            "projekt_auftragsnummer_key", "Diese Auftragsnummer ist schon vergeben. Bitte nimm eine andere.",
+            "ausgangs_geschaeftsdokument_dokument_nummer_key",
+            "Diese Dokumentnummer wurde gerade vergeben. Bitte versuche es noch einmal.",
+            "uk_anfrage_anfragenummer", "Diese Anfragenummer wurde gerade vergeben. Bitte versuche es noch einmal.",
+            "uk_nummern_kundenzahl", "Gerade wurde für denselben Kunden etwas angelegt. Bitte versuche es noch einmal.");
 
     private static final int MAX_VALUE_PREVIEW = 120;
 
@@ -116,6 +128,11 @@ public class ConstraintMessageResolver {
      * betroffenen Spalten inklusive sprechender Labels.
      */
     private ConstraintErrorDetail handleDuplicate(String rawValue, String constraintKey, String technicalMessage) {
+        String nummernMeldung = NUMMERN_MELDUNGEN.get(constraintKey.toLowerCase(Locale.ROOT));
+        if (nummernMeldung != null) {
+            return new ConstraintErrorDetail(HttpStatus.CONFLICT, nummernMeldung, technicalMessage, constraintKey,
+                    Collections.emptyList());
+        }
         String value = truncate(rawValue);
         DatabaseConstraintMetadataService.ConstraintMetadata metadata = metadataService.findConstraint(constraintKey).orElse(null);
         List<FieldErrorDetail> fieldErrors = new ArrayList<>();

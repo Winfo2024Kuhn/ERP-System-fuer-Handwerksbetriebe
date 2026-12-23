@@ -49,8 +49,10 @@ export function DokumentVerlaufDrawer({ open, onOpenChange, dokumentId, dokument
             <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle id={titelId} className="flex items-center gap-2">
-                        <History className="w-5 h-5 text-rose-600" aria-hidden="true" />
-                        Verlauf {dokumentNummer && <span className="text-slate-500 font-normal">– {dokumentNummer}</span>}
+                        <History className="w-5 h-5 shrink-0 text-rose-600" aria-hidden="true" />
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                            Verlauf {dokumentNummer && <span className="text-slate-500 font-normal">– {dokumentNummer}</span>}
+                        </span>
                     </DialogTitle>
                 </DialogHeader>
 

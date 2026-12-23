@@ -54,6 +54,20 @@ class AnfrageRepositorySearchTest {
         }
 
         @Test
+        void sucheFindetDieAnfragenummer() {
+                Anfrage mitNummer = new Anfrage();
+                mitNummer.setBauvorhaben("Tor");
+                mitNummer.setAnfragenummer("AN-2026-0042");
+                Anfrage ohne = new Anfrage();
+                ohne.setBauvorhaben("Zaun");
+                anfrageRepository.saveAllAndFlush(List.of(mitNummer, ohne));
+
+                assertThat(anfrageRepository.searchByBauvorhabenOrKundeOrEmail("an-2026-00")).containsExactly(mitNummer);
+                assertThat(anfrageRepository.existsByAnfragenummer("AN-2026-0042")).isTrue();
+                assertThat(anfrageRepository.existsByAnfragenummer("AN-2026-0043")).isFalse();
+        }
+
+        @Test
         void search_bauvorhaben_does_not_cross_map_umlauts() {
                 Anfrage a1 = new Anfrage();
                 Kunde k1 = new Kunde();

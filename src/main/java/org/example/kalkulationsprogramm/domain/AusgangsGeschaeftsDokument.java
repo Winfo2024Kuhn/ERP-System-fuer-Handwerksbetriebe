@@ -38,10 +38,18 @@ public class AusgangsGeschaeftsDokument {
     private Long version;
 
     /**
-     * Dokumentnummer im Format YYYY/MM/NNNNN, z.B. "2025/01/00001"
+     * Dokumentnummer, vergeben von {@code service.nummern.DokumentNummern} nach der Regel des Betriebs
+     * (ausgeliefert „RE-2026/12/00043“): bis 60 Zeichen plus Endung.
      */
-    @Column(nullable = false, unique = true, length = 20)
+    @Column(nullable = false, unique = true, length = 80)
     private String dokumentNummer;
+
+    /**
+     * Zahl des Vorgangs ohne Präfix und Suffix („2026-1042-2“), die Folgedokumente übernehmen. Nur
+     * gesetzt, wenn der Betrieb die Übernahme eingestellt hatte, als die Nummer vergeben wurde.
+     */
+    @Column(name = "nummer_basis", length = 60)
+    private String nummerBasis;
 
     /**
      * Typ des Dokuments (Anfrage, AB, Rechnung, etc.)

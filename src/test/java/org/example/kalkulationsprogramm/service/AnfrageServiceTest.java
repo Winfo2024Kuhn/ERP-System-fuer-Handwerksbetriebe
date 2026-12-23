@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.service.nummern.TestNummern;
 import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.dto.Anfrage.AnfrageErstellenDto;
@@ -35,7 +36,8 @@ class AnfrageServiceTest {
                 mock(org.example.kalkulationsprogramm.repository.EmailReiterRepository.class),
                 eventPublisher,
                 mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
-                new AnfrageDtoMapper(anfrageDokumentRepository, ausgangsGeschaeftsDokumentService));
+                new AnfrageDtoMapper(anfrageDokumentRepository, ausgangsGeschaeftsDokumentService),
+                TestNummern.anfragen(anfrageRepository));
 
         when(anfrageRepository.save(any(Anfrage.class))).thenAnswer(invocation -> {
             Anfrage a = invocation.getArgument(0);
@@ -75,7 +77,8 @@ class AnfrageServiceTest {
                 reiterRepository,
                 mock(org.springframework.context.ApplicationEventPublisher.class),
                 mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
-                new AnfrageDtoMapper(mock(AnfrageDokumentRepository.class), mock(AusgangsGeschaeftsDokumentService.class)));
+                new AnfrageDtoMapper(mock(AnfrageDokumentRepository.class), mock(AusgangsGeschaeftsDokumentService.class)),
+                TestNummern.anfragen(anfrageRepository));
         Anfrage anfrage = new Anfrage();
         anfrage.setId(5L);
         when(anfrageRepository.findById(5L)).thenReturn(Optional.of(anfrage));
@@ -101,7 +104,8 @@ class AnfrageServiceTest {
                 mock(org.example.kalkulationsprogramm.repository.EmailReiterRepository.class),
                 eventPublisher,
                 mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
-                new AnfrageDtoMapper(anfrageDokumentRepository, ausgangsGeschaeftsDokumentService));
+                new AnfrageDtoMapper(anfrageDokumentRepository, ausgangsGeschaeftsDokumentService),
+                TestNummern.anfragen(anfrageRepository));
 
         when(anfrageRepository.save(any(Anfrage.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(kundeRepository.findById(anyLong())).thenReturn(java.util.Optional.empty());
@@ -235,7 +239,8 @@ class AnfrageServiceTest {
                 mock(org.springframework.context.ApplicationEventPublisher.class),
                 mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
                 new AnfrageDtoMapper(mock(AnfrageDokumentRepository.class),
-                        mock(AusgangsGeschaeftsDokumentService.class)));
+                        mock(AusgangsGeschaeftsDokumentService.class)),
+                TestNummern.anfragen(anfrageRepository));
     }
 
     private Anfrage anfrageMit(long id, LocalDateTime createdAt) {
@@ -246,5 +251,46 @@ class AnfrageServiceTest {
         a.setKunde(k);
         a.setCreatedAt(createdAt);
         return a;
+    }
+
+    /** Fehlt für die eigene Nummer der Kunde, darf kein Bild ohne Anfrage auf der Platte liegen bleiben. */
+    @Test
+    void ohneMoeglicheNummerWirdKeinBildGespeichert() {
+        AnfrageRepository anfrageRepository = mock(AnfrageRepository.class);
+        DateiSpeicherService dateiSpeicherService = mock(DateiSpeicherService.class);
+        KundeRepository kundeRepository = mock(KundeRepository.class);
+        TestNummern nummern = new TestNummern(mock(org.example.kalkulationsprogramm.repository.ProjektRepository.class),
+                mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class), anfrageRepository)
+                .regel(new org.example.kalkulationsprogramm.service.nummern.NummernRegelWerte(
+                        org.example.kalkulationsprogramm.domain.NummernBereich.ANFRAGE,
+                        org.example.kalkulationsprogramm.domain.NummernFormat.MUSTER, "{JJJJ}-{KN}-{NR}", "", "",
+                        org.example.kalkulationsprogramm.domain.NummernZeitraum.JAHR,
+                        org.example.kalkulationsprogramm.domain.NummernZaehlbereich.KUNDE, 1, false, java.util.Map.of()));
+        AnfrageService service = new AnfrageService(anfrageRepository, dateiSpeicherService, kundeRepository,
+                mock(org.example.kalkulationsprogramm.repository.EmailReiterRepository.class),
+                mock(org.springframework.context.ApplicationEventPublisher.class),
+                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
+                new AnfrageDtoMapper(mock(AnfrageDokumentRepository.class), mock(AusgangsGeschaeftsDokumentService.class)),
+                nummern.anfrageNummern);
+        when(anfrageRepository.save(any(Anfrage.class))).thenAnswer(i -> i.getArgument(0));
+        when(dateiSpeicherService.speichereBild(any())).thenReturn("/bilder/tor.jpg");
+        var bild = new org.springframework.mock.web.MockMultipartFile("bild", "tor.jpg", "image/jpeg", new byte[] { 1 });
+        AnfrageErstellenDto dto = new AnfrageErstellenDto();
+        dto.setBauvorhaben("Tor");
+        dto.setAnlegedatum(LocalDate.of(2026, 12, 1));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.erstelleAnfrage(dto, bild))
+                .hasMessageContaining("Bitte zuerst einen Kunden auswählen.");
+        verify(dateiSpeicherService, never()).speichereBild(any());
+        verify(anfrageRepository, never()).save(any());
+
+        Kunde kunde = new Kunde();
+        kunde.setId(7L);
+        kunde.setKundennummer("1042");
+        when(kundeRepository.findById(7L)).thenReturn(Optional.of(kunde));
+        dto.setKundenId(7L);
+        AnfrageResponseDto angelegt = service.erstelleAnfrage(dto, bild);
+        assertThat(angelegt.getAnfragenummer()).isEqualTo("2026-1042-1");
+        assertThat(angelegt.getBildUrl()).isEqualTo("/bilder/tor.jpg");
     }
 }

@@ -350,7 +350,7 @@ export function SteuerpruefungExport() {
                                         {verifyBericht.fehler.map((f, i) => (
                                             <li key={i}>
                                                 <strong>chain_index {f.chainIndex ?? '–'}</strong>{' '}
-                                                (Dokument {f.dokumentNummer}): {f.beschreibung}
+                                                (Dokument <span className="[overflow-wrap:anywhere]">{f.dokumentNummer}</span>): {f.beschreibung}
                                             </li>
                                         ))}
                                     </ul>
@@ -377,6 +377,13 @@ export function SteuerpruefungExport() {
                             <strong>audit.csv</strong> – kompletter Audit-Trail inkl. Hash-Kette
                             (chain_index, previous_hash, entry_hash). Jede Zeile per SHA-256
                             verifizierbar.
+                        </span>
+                    </li>
+                    <li className="flex gap-2">
+                        <span className="text-rose-600">•</span>
+                        <span>
+                            <strong>nummern_protokoll.csv</strong> – alle Änderungen an den Nummern für Belege, auch
+                            von außerhalb des Zeitraums. Dazu die Regel, die beim Export gilt.
                         </span>
                     </li>
                     <li className="flex gap-2">

@@ -1,0 +1,156 @@
+import type { Locator, Page } from '@playwright/test';
+import { test, expect } from './hilfen/test';
+import { designPruefung } from './hilfen/design';
+import { inhalt } from './hilfen/seite';
+import { json } from './hilfen/postfaecher';
+
+/**
+ * System-Einstellungen › „Nummern für Belege“: Format wählen, Vorschau prüfen,
+ * speichern, Protokoll. Backend gestubbt, nur Dummy-Daten (DSGVO).
+ */
+
+type Regel = Record<string, unknown> & { bereich: string; format: string; muster: string; zaehltJe: string; naechsteNummer: number | null };
+
+const PRAEFIXE = [
+    ['ANGEBOT', 'Angebot', 'AG-'], ['NACHTRAGSANGEBOT', 'Nachtragsangebot', 'NA-'], ['AUFTRAGSBESTAETIGUNG', 'Auftragsbestätigung', 'AB-'],
+    ['RECHNUNG', 'Rechnung', 'RE-'], ['TEILRECHNUNG', 'Teilrechnung', 'TR-'], ['ABSCHLAGSRECHNUNG', 'Abschlagsrechnung', 'AR-'],
+    ['SCHLUSSRECHNUNG', 'Schlussrechnung', 'SR-'], ['GUTSCHRIFT', 'Gutschrift', 'GU-'], ['STORNO', 'Stornorechnung', 'ST-'],
+].map(([typ, bezeichnung, praefix]) => ({ typ, bezeichnung, praefix }));
+
+const regel = (bereich: string, teil: Partial<Regel> = {}): Regel => ({
+    bereich, format: 'STANDARD', muster: '', praefix: '', suffix: '', zaehltNeu: 'NIE', zaehltJe: 'BETRIEB', ersteZahl: 1,
+    naechsteNummer: null, folgedokumenteUebernehmen: false, dokumentPraefixe: [], version: 0, ...teil,
+});
+
+function vorschau(entwurf: Regel) {
+    if (entwurf.format === 'MUSTER' && !entwurf.muster.includes('{NR')) {
+        return { gueltig: false, meldung: 'Im Muster fehlt die laufende Zahl.', naechsteNummer: null, zaehlerErklaerung: null, beispiele: [] };
+    }
+    if (entwurf.bereich === 'DOKUMENT') {
+        return {
+            gueltig: true, meldung: null, naechsteNummer: entwurf.naechsteNummer ?? 43,
+            zaehlerErklaerung: 'Zählt jedes Jahr neu bei 1, gemeinsam für den ganzen Betrieb.',
+            beispiele: [
+                { bezeichnung: 'Angebot', nummer: 'AG-2026-0043' },
+                { bezeichnung: 'Auftragsbestätigung', nummer: 'AB-2026-0043' },
+                { bezeichnung: 'Rechnung', nummer: 'RE-2026-0043' },
+                // Längste erlaubte Nummer: 60 Zeichen dürfen die Karte nicht sprengen.
+                { bezeichnung: 'Zweite Teilrechnung', nummer: 'TR-2026-0043'.padEnd(58, 'X') + '-2' },
+            ],
+        };
+    }
+    return {
+        gueltig: true, meldung: null, naechsteNummer: null, zaehlerErklaerung: 'Jeder Kunde behält seine Zahl das ganze Jahr, dahinter zählen seine Aufträge ab 00.',
+        beispiele: [
+            { bezeichnung: 'Erster Auftrag eines Kunden', nummer: '2026/12/09600' },
+            { bezeichnung: 'Zweiter Auftrag desselben Kunden', nummer: '2026/12/09601' },
+            { bezeichnung: 'Erster Auftrag eines anderen Kunden', nummer: '2026/12/09700' },
+        ],
+    };
+}
+
+async function stubbe(page: Page) {
+    const stand = {
+        regeln: [
+            regel('AUFTRAG'),
+            regel('DOKUMENT', { format: 'MUSTER', muster: '{JJJJ}/{MM}/{NR:5}', zaehltNeu: 'MONAT', naechsteNummer: 43, dokumentPraefixe: PRAEFIXE }),
+            regel('ANFRAGE'),
+        ],
+        protokoll: [] as Record<string, unknown>[],
+        gespeichert: [] as Regel[],
+    };
+    await page.route('**/api/**', async (route) => {
+        const anfrage = route.request();
+        const pfad = new URL(anfrage.url()).pathname;
+        if (pfad === '/api/auth/me') {
+            return json(route, { id: 1, username: 'max.admin', displayName: 'Max Mustermann', active: true, roles: ['ADMIN'], admin: true, requiresInitialSetup: false });
+        }
+        if (pfad === '/api/settings/nummern') return json(route, { regeln: stand.regeln });
+        if (pfad === '/api/settings/nummern/protokoll') {
+            return json(route, { eintraege: stand.protokoll, page: 0, size: 10, gesamt: stand.protokoll.length });
+        }
+        if (pfad.startsWith('/api/settings/nummern/')) {
+            const body = anfrage.postDataJSON() as Regel;
+            if (pfad.endsWith('/vorschau')) return json(route, vorschau(body));
+            stand.gespeichert.push(body);
+            const neu = { ...body, naechsteNummer: body.zaehltJe === 'KUNDE' ? null : body.naechsteNummer ?? 43, version: 1 };
+            stand.regeln = stand.regeln.map((r) => (r.bereich === body.bereich ? neu : r));
+            stand.protokoll = [{
+                id: 1, zeitpunkt: '2026-12-23T10:15:00', benutzer: 'Max Mustermann', bereich: body.bereich,
+                beschreibung: 'Muster: {JJJJ}/{MM}/{NR:5} → {JJJJ}-{NR:4}. Zählt neu: jeden Monat → jedes Jahr. Folgedokumente übernehmen die Nummer: nein → ja.',
+            }];
+            return json(route, neu);
+        }
+        return json(route, pfad.startsWith('/api/settings') ? {} : []);
+    });
+    return stand;
+}
+
+/** Pos1/Ende bewegen die Schreibmarke nicht auf jedem System, darum direkt setzen. */
+const setzeMarke = (feld: Locator, wohin: 'anfang' | 'ende') => feld.evaluate((el, ziel) => {
+    const eingabe = el as HTMLInputElement;
+    const marke = ziel === 'ende' ? eingabe.value.length : 0;
+    eingabe.focus();
+    eingabe.setSelectionRange(marke, marke);
+}, wohin);
+
+test('Format für Dokumente wählen, Vorschau sehen, speichern und im Protokoll wiederfinden', async ({ page }, info) => {
+    const stand = await stubbe(page);
+    await page.goto('/einstellungen#nummern');
+    const main = inhalt(page);
+    const speichern = main.getByRole('button', { name: 'Speichern' });
+    await expect(main.getByText('2026/12/09601')).toBeVisible();
+    await expect(speichern).toBeDisabled();
+    await expect(main.getByText('Noch keine Änderungen.', { exact: false })).toBeVisible();
+    await designPruefung(page, info, 'nummern-auftraege', { primaerAktion: speichern });
+
+    await main.getByRole('radio', { name: 'Dokumente' }).click();
+    await main.getByRole('combobox', { name: 'Format' }).click();
+    await page.getByRole('option', { name: /^Mit Jahr \(/ }).click();
+    await expect(main.getByRole('switch', { name: 'Folgedokumente übernehmen die Nummer' })).toBeChecked();
+    await expect(main.getByText('AG-2026-0043')).toBeVisible();
+    await expect(speichern).toBeEnabled();
+    await designPruefung(page, info, 'nummern-dokumente', { primaerAktion: speichern });
+
+    await speichern.click();
+    const frage = page.getByRole('dialog', { name: 'Nummern für Dokumente speichern?' });
+    await expect(frage).toContainText('Gilt nur für neue Belege. Bestehende bleiben unverändert.');
+    await frage.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByText('Nummern für Dokumente gespeichert.')).toBeVisible();
+    await expect(main.getByRole('region', { name: 'Letzte Änderungen' }).getByText(/jeden Monat → jedes Jahr/)).toBeVisible();
+    await expect(speichern).toBeDisabled();
+    expect(stand.gespeichert).toHaveLength(1);
+    expect(stand.gespeichert[0]).toMatchObject({ bereich: 'DOKUMENT', muster: '{JJJJ}-{NR:4}', zaehltNeu: 'JAHR', folgedokumenteUebernehmen: true });
+    await main.getByRole('region', { name: 'Letzte Änderungen' }).scrollIntoViewIfNeeded();
+    await designPruefung(page, info, 'nummern-gespeichert');
+});
+
+test('Eigenes Muster: Bausteine an der Schreibmarke, ungültig sperrt Speichern mit Grund', async ({ page }, info) => {
+    await stubbe(page);
+    await page.goto('/einstellungen#nummern');
+    const main = inhalt(page);
+    const speichern = main.getByRole('button', { name: 'Speichern' });
+    await main.getByRole('button', { name: 'Als eigenes Muster anpassen' }).click();
+    const muster = main.getByLabel('Muster', { exact: true });
+    await expect(muster).toHaveValue('{JJJJ}/{MM}/{KJ:3}{NR:2}');
+    await expect(speichern).toBeEnabled();
+    await designPruefung(page, info, 'nummern-eigenes-muster', { primaerAktion: speichern });
+
+    // Rücktaste löscht einen ganzen Baustein, danach weiter an derselben Stelle.
+    await setzeMarke(muster, 'ende');
+    await muster.press('Backspace');
+    await expect(muster).toHaveValue('{JJJJ}/{MM}/{KJ:3}');
+    await expect(main.getByText('Im Muster fehlt die laufende Zahl.')).toBeVisible();
+    await expect(speichern).toBeDisabled();
+    await expect(speichern).toHaveAttribute('title', 'Im Muster fehlt die laufende Zahl.');
+    await designPruefung(page, info, 'nummern-ungueltig');
+
+    await main.getByRole('button', { name: '- einfügen' }).click();
+    await main.getByRole('button', { name: 'Laufende Zahl 0001 einfügen' }).click();
+    await expect(muster).toHaveValue('{JJJJ}/{MM}/{KJ:3}-{NR:4}');
+    await setzeMarke(muster, 'anfang');
+    await main.getByRole('button', { name: 'Kundennummer einfügen' }).click();
+    await main.getByRole('button', { name: '. einfügen' }).click();
+    await expect(muster).toHaveValue('{KN}.{JJJJ}/{MM}/{KJ:3}-{NR:4}');
+    await expect(speichern).toBeEnabled();
+});

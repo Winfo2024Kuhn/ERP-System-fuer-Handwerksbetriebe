@@ -37,10 +37,11 @@ public enum AusgangsGeschaeftsDokumentTyp {
     }
 
     /**
-     * Nummernkreis-Präfix vor „JJJJ/MM/NNNNN“: AG = Angebot, NA = Nachtragsangebot, AB = Auftragsbestätigung,
+     * Ausgeliefertes Kürzel vor „JJJJ/MM/NNNNN“: AG = Angebot, NA = Nachtragsangebot, AB = Auftragsbestätigung,
      * RE = Rechnung, TR = Teilrechnung, AR = Abschlagsrechnung, SR = Schlussrechnung, GU = Gutschrift,
-     * ST = Storno. Die einzige Stelle dafür – Nummernvergabe ({@code AusgangsGeschaeftsDokumentService})
-     * und Nummernvergleich ({@code util.Rechnungsnummern}) lesen hier.
+     * ST = Storno. Die einzige Stelle dafür: Die ausgelieferte Regel ({@code NummernRegelWerte}) und der
+     * Vergleich alter Nummern ({@code util.Rechnungsnummern}) lesen hier. Welches Kürzel ein neues Dokument
+     * wirklich bekommt, legt der Betrieb in den Einstellungen fest (Issue #519), nie diese Methode.
      *
      * @throws IllegalStateException für die virtuellen Mahn-Typen
      */

@@ -42,6 +42,9 @@ export interface KundeProjektKurz {
 export interface KundeAnfrageKurz {
   id: number;
   bauvorhaben?: string;
+  /** Eigene Nummer der Anfrage; null, wenn der Betrieb für Anfragen keine Nummern vergibt. */
+  anfragenummer?: string | null;
+  /** Nummer des Angebots zur Anfrage (nicht die eigene Nummer der Anfrage). */
   anfragesnummer?: string;
   anlegedatum?: string;
   betrag?: number;
@@ -796,6 +799,9 @@ export interface Anfrage {
   kundenName?: string;
   bauvorhaben: string;
   kundennummer?: string;
+  /** Eigene Nummer der Anfrage; null, wenn der Betrieb für Anfragen keine Nummern vergibt. */
+  anfragenummer?: string | null;
+  /** Nummer des Angebots zur Anfrage (nicht die eigene Nummer der Anfrage). */
   anfragesnummer?: string;
   betrag?: number;
   kundenEmails?: string[];

@@ -62,7 +62,7 @@ public class AusgangsGeschaeftsDokumentAudit {
 
     // ============== Snapshot der Daten zum Zeitpunkt der Aktion ==============
 
-    @Column(name = "dokument_nummer", nullable = false, length = 20)
+    @Column(name = "dokument_nummer", nullable = false, length = 80)
     private String dokumentNummer;
 
     @Enumerated(EnumType.STRING)

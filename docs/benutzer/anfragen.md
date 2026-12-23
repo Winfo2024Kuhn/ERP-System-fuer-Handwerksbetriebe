@@ -6,7 +6,7 @@ Unter **Projektmanagement → Anfragen** stehen alle Kundenanfragen, aus denen n
 
 In **Projektmanagement → Anfragen** wird beim Tippen sofort gefiltert:
 
-- „Freitext“ sucht in Bauvorhaben, Kundenname, Kundennummer, Ansprechpartner, Telefon, Ort und E-Mail-Adressen.
+- „Freitext“ sucht in Bauvorhaben, Kundenname, Kundennummer, Anfragenummer, Ansprechpartner, Telefon, Ort und E-Mail-Adressen.
 - „Jahr“: das Jahr, in dem die Anfrage angelegt wurde.
 - „Angebots-Status“: „Angebot angenommen“, „Wartet auf Kunden“ oder „Link abgelaufen“.
 - „Status“: „Nur offene“ (voreingestellt), „Nur beendete“ oder „Offene und beendete“.
@@ -24,7 +24,7 @@ Die Anfragen stehen als Karten, 12 pro Seite. Jede Karte zeigt Bauvorhaben, Kund
 4. Bei Bedarf die Projektadresse („Kundenadresse übernehmen“ oder von Hand) und weitere E-Mail-Adressen ergänzen, z. B. die des Architekten.
 5. „Anfrage anlegen“. Die neue Anfrage steht dann in der Liste.
 
-Eine eigene Anfragenummer gibt es nicht: Als Nummer der Anfrage gilt die Nummer ihres Angebots. Sie entsteht beim ersten Speichern des Angebots.
+Ohne weitere Einstellung hat eine Anfrage keine eigene Nummer: Als Nummer gilt die ihres Angebots, sie entsteht beim ersten Speichern des Angebots. Der Admin kann eigene Nummern für Anfragen einschalten, siehe [Nummern für Belege festlegen](einstellungen.md#nummern-für-belege-festlegen). Dann bekommt jede neue Anfrage sofort eine Anfragenummer, auch eine von der Webseite. Gibt es zusätzlich ein Angebot, stehen beide da: „Anfragenummer … · Angebotsnummer …“. Ältere Anfragen bekommen nachträglich keine.
 
 ## Anfragen von der Webseite
 
@@ -41,7 +41,7 @@ Die Karte trägt „Webseite · neu“, bis aus der Anfrage ein Projekt wird ode
 
 ## Was zeigt eine Anfrage?
 
-Ein Klick auf eine Anfrage unter **Projektmanagement → Anfragen** öffnet sie. Oben stehen Bauvorhaben, Kunde, Adresse, Anlagedatum, „Brutto“ und „Netto“ sowie die Knöpfe „Bearbeiten“, „Baustellenblatt“ und „Löschen“. „Baustellenblatt“ öffnet in einem neuen Tab ein PDF zum Ausdrucken: oben die Daten der Anfrage (Bauvorhaben, Kunde, Adresse, Kundennummer, heutiges Datum), darunter feines Karopapier für Skizzen und Notizen von Hand beim Aufmaß. Gespeichert wird dabei nichts. Den Betrag gibt man nicht von Hand ein: Er kommt aus dem Angebot bzw. der Auftragsbestätigung. Rechts stehen unter „Anfragedaten“ Kunde, Kundennummer, Ansprechpartner, Kunden-E-Mails, Telefon und die Projektadresse mit Karte.
+Ein Klick auf eine Anfrage unter **Projektmanagement → Anfragen** öffnet sie. Oben stehen Bauvorhaben, Anfragenummer (falls vorhanden), Kunde, Adresse, Anlagedatum, „Brutto“ und „Netto“ sowie die Knöpfe „Bearbeiten“, „Baustellenblatt“ und „Löschen“. „Baustellenblatt“ öffnet in einem neuen Tab ein PDF zum Ausdrucken: oben die Daten der Anfrage (Bauvorhaben, Kunde, Adresse, Kundennummer, heutiges Datum), darunter feines Karopapier für Skizzen und Notizen von Hand beim Aufmaß. Gespeichert wird dabei nichts. Den Betrag gibt man nicht von Hand ein: Er kommt aus dem Angebot bzw. der Auftragsbestätigung. Rechts stehen unter „Anfragedaten“ Kunde, Kundennummer, Ansprechpartner, Kunden-E-Mails, Telefon und die Projektadresse mit Karte.
 
 Reiter:
 - **„E-Mails“:** alle E-Mails zu dieser Anfrage, mit Suche, Filter „Alle“ / „Eingang“ / „Ausgang“, „Neue E-Mail“ und „Antworten“. Antworten sind zu einem Verlauf zusammengefasst; der Verlauf mit der neuesten Nachricht steht oben. Angezeigt werden zuerst 25 Verläufe, „Mehr laden“ holt die nächsten 25 (darunter steht z. B. „25 von 140 angezeigt“). Suche und Filter durchsuchen alle E-Mails, nicht nur die angezeigten; die Suche sucht in Absender, Empfänger, Betreff, Anhangnamen und Text. Ein Klick (oder Tab und Enter) öffnet den ganzen Verlauf, Escape schließt ihn. Beim Antworten steht oben „Antwort“ mit dem Betreff; der Pfeil links oben oder „Zurück zum Verlauf“ unten führen zurück zum Verlauf, die angefangene Antwort bleibt als Entwurf gespeichert. Das X schließt den ganzen Verlauf. Einen Entwurf im Verlauf löscht der Papierkorb daneben; „Rückgängig“ in der Meldung holt ihn einige Sekunden lang zurück.

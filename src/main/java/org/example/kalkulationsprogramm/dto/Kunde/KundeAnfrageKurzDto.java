@@ -11,7 +11,10 @@ import java.time.LocalDate;
 public class KundeAnfrageKurzDto {
     private Long id;
     private String bauvorhaben;
+    /** Nummer des Angebots zur Anfrage. */
     private String anfragesnummer;
+    /** Eigene Nummer der Anfrage, {@code null} ohne eigenes Nummernmuster. */
+    private String anfragenummer;
     private LocalDate anlegedatum;
     private BigDecimal betrag;
 }

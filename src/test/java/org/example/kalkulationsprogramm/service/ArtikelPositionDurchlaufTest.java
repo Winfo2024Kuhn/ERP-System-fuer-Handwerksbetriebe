@@ -1,9 +1,9 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.service.nummern.TestNummern;
 import org.example.kalkulationsprogramm.service.dokumentbetrag.PositionenNetto;
 import org.example.kalkulationsprogramm.dto.Freigabe.FreigabePositionDto;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
-import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentCounterRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
@@ -75,7 +75,6 @@ class ArtikelPositionDurchlaufTest {
             ]}""";
 
     @Mock private AusgangsGeschaeftsDokumentRepository dokumentRepository;
-    @Mock private AusgangsGeschaeftsDokumentCounterRepository counterRepository;
     @Mock private ProjektRepository projektRepository;
     @Mock private AnfrageRepository anfrageRepository;
     @Mock private KundeRepository kundeRepository;
@@ -93,7 +92,7 @@ class ArtikelPositionDurchlaufTest {
         service = new AusgangsGeschaeftsDokumentService(
                 "uploads",
                 dokumentRepository,
-                counterRepository,
+                TestNummern.dokumente(dokumentRepository),
                 projektRepository,
                 anfrageRepository,
                 kundeRepository,

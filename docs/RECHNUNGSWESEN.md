@@ -49,29 +49,25 @@ Positionen werden positiv erfasst; der Server speichert `betragNetto`/`betragBru
 
 Beispiele: `AG-2026/10/00001`, `AB-2026/10/00002`, `RE-2026/10/00042`, `ST-2026/10/00043`, `GU-2026/10/00044` (Gutschrift)
 
-Die Nummer wird beim ersten Speichern vergeben. Das Kürzel zeigt den Typ (siehe Tabelle oben).
+Die Nummer wird beim ersten Speichern vergeben. Das ist das **mitgelieferte Muster**. Unter Einstellungen → „Nummern für Belege“ legt der Betrieb Muster, Kürzel, Text dahinter und Zählweise selbst fest (nur Admins).
 
-### 2.2 Counter-Logik
+### 2.2 Vergabe
 
-Die Nummernvergabe erfolgt über die Entity `AusgangsGeschaeftsDokumentCounter` (Tabelle `ausgangs_geschaeftsdokument_counter`):
+Zuständig ist das Paket `service/nummern/`, für Dokumente `DokumentNummern.vergib(dokument)`:
 
-| Feld | Beschreibung |
-|---|---|
-| `monatKey` | Schlüssel im Format `JJJJ/MM`, z. B. `2026/10` |
-| `zaehler` | Fortlaufender Zähler pro Monat, startet bei 0 |
+1. Geltende Regel laden (`NummernRegeln`, Tabelle `nummern_regel`).
+2. Übernehmen Folgedokumente die Zahl und hat ein Vorgänger eine (`nummer_basis`), wird sie übernommen; bei Bedarf mit Endung `-2`, `-3` …
+3. Sonst den Zähler des Zeitraums (`nummern_zaehler`) mit **Zeilensperre** holen. Fehlt er, wird er angelegt, auch bei zwei gleichzeitigen Aufrufen.
+4. Zahl in das Muster einsetzen. Ist sie im Bestand oder im Prüfprotokoll schon vergeben, kommt die nächste.
+5. Kürzel des Typs davor, Text dahinter.
 
-**Wichtig:** Es gibt **einen gemeinsamen Zähler pro Monat für alle Dokumenttypen**. Die laufende Nummer ist deshalb über Angebote, Auftragsbestätigungen und Rechnungen hinweg fortlaufend – Rechnungsnummern allein sind innerhalb eines Monats nicht lückenlos aufeinanderfolgend.
+Alles läuft in der Transaktion, die das Dokument speichert: Scheitert das Speichern, ist keine Nummer verbraucht.
 
-Das Präfix je Typ (AG, NA, AB, RE, TR, AR, SR, GU, ST) steht an genau einer Stelle: `AusgangsGeschaeftsDokumentTyp.praefix()`. Weil der Zähler gemeinsam ist, ist „2025/03/00012“ ohne Präfix dasselbe Dokument wie „RE-2025/03/00012“. `util.Rechnungsnummern` vergleicht deshalb mit und ohne Präfix und verhindert neue Doppel im Offene-Posten-Center (Nacherfassen, Buchen, ZUGFeRD-Upload; Issue #503). Bekäme jeder Typ einen eigenen Zähler, müsste dieser Vergleich mit geändert werden. Ältere Doppel bleiben stehen; Migration V464 hat ihnen den Bezahlt-Haken des bezahlten Zwillings im selben Projekt gegeben.
+**Wichtig:** Mitgeliefert gibt es **einen gemeinsamen Zähler pro Monat für alle Dokumenttypen**. Rechnungsnummern allein sind deshalb nicht lückenlos aufeinanderfolgend.
 
-**Ablauf der Nummernvergabe in `generiereNummer()`:**
-1. Aktuellen Monat als Key bestimmen (`YearMonth.now()`)
-2. Counter-Datensatz mit **pessimistischem Lock** laden (`findByMonatKeyForUpdate`)
-3. Falls kein Counter existiert: neuen Counter mit Zähler 0 anlegen
-4. Zähler um 1 erhöhen
-5. Nummer formatieren: `String.format("%s-%s/%05d", praefix, monatKey, zaehler)`
+**Vergleich mit den Offenen Posten (`util.Rechnungsnummern`, Issue #503):** Nur im mitgelieferten Format `JJJJ/MM/NNNNN` ist „2025/03/00012“ ohne Kürzel dasselbe Dokument wie „RE-2025/03/00012“. Mit eigenem Muster können `RE-2026-7` und `TR-2026-7` zwei echte Rechnungen sein, deshalb zählt dort nur dieselbe Nummer. Beim Buchen (`ProjektDokumentRepository.istEigeneRechnungSchonErfasst`) gilt der Posten als vorhanden, wenn er exakt gleich heißt. Eine andere Schreibweise (Groß-/Kleinschreibung, ohne Kürzel) zählt nur, wenn dahinter kein anderes eigenes Dokument steht, die Zahl ohne Kürzel außerdem nur, wenn keine andere eigene Rechnung sie trägt. Kürzel, die sich nur in Groß-/Kleinschreibung unterscheiden, lehnen die Einstellungen ab. Ältere Doppel bleiben stehen; Migration V464 hat ihnen den Bezahlt-Haken des bezahlten Zwillings im selben Projekt gegeben.
 
-**Thread-Sicherheit:** Durch pessimistisches Locking auf DB-Ebene sind parallele Anfragen serialisiert – keine doppelten Nummern möglich.
+Mehr dazu, auch zu Lücken und Protokoll: `GOBD_COMPLIANCE.md`, Abschnitt 7.
 
 ---
 

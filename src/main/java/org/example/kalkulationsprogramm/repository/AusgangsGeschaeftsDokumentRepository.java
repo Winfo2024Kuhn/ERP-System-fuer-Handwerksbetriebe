@@ -44,6 +44,19 @@ public interface AusgangsGeschaeftsDokumentRepository extends JpaRepository<Ausg
      */
     Optional<AusgangsGeschaeftsDokument> findByDokumentNummer(String dokumentNummer);
 
+    /** Trägt schon ein Dokument eine dieser Nummern? */
+    boolean existsByDokumentNummerIn(Collection<String> dokumentNummern);
+
+    /** Gehört diese Zahl schon zu einem Vorgang, dessen Folgedokumente sie übernehmen? */
+    boolean existsByNummerBasis(String nummerBasis);
+
+    /**
+     * Sperrt das erste Dokument mit dieser Zahl: Zwei gleichzeitig angelegte Folgedokumente desselben
+     * Vorgangs suchen ihre Endung (-2, -3 …) dann nacheinander.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<AusgangsGeschaeftsDokument> findFirstByNummerBasisOrderByIdAsc(String nummerBasis);
+
     /**
      * Findet alle Nachfolger-Dokumente eines Vorgängers, sortiert nach Erstellungszeitpunkt
      */

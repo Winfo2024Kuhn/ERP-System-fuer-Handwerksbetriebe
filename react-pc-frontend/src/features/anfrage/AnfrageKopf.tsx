@@ -4,11 +4,12 @@ import { InfoAbschnitt, InfoButton } from '../../components/ui/info-button';
 import { BaustellenblattKnopf } from '../../components/BaustellenblattKnopf';
 import { Kennzahl } from '../../components/vorgangKopf/Kennzahl';
 import { VorgangKopfKarte, type KopfZeile } from '../../components/vorgangKopf/VorgangKopfKarte';
+import { anfrageNummern } from '../../lib/anfrageNummern';
 import type { AnfrageDetail } from '../../types';
 
 export interface AnfrageKopfProps {
     anfrage: Pick<AnfrageDetail,
-        'id' | 'bauvorhaben' | 'anfragesnummer' | 'projektId' | 'kundenName'
+        'id' | 'bauvorhaben' | 'anfragenummer' | 'anfragesnummer' | 'projektId' | 'kundenName'
         | 'projektStrasse' | 'projektPlz' | 'projektOrt' | 'anlegedatum' | 'betrag'>;
     onBack: () => void;
     onEdit: () => void;
@@ -40,6 +41,7 @@ function BetragInfo() {
 /** Kopf der Anfrage-Detailseite: Titel, Anfrage-/Projektnummer, Betrag und Knöpfe. */
 export function AnfrageKopf({ anfrage, onBack, onEdit, onLoeschen }: AnfrageKopfProps) {
     const adresse = [anfrage.projektStrasse, anfrage.projektPlz, anfrage.projektOrt].filter(Boolean).join(', ');
+    const nummern = anfrageNummern(anfrage);
     const zeilen: KopfZeile[] = [];
     if (anfrage.kundenName) zeilen.push({ schluessel: 'kunde', symbol: User, text: anfrage.kundenName });
     if (adresse) zeilen.push({ schluessel: 'adresse', symbol: MapPin, text: adresse });
@@ -51,9 +53,11 @@ export function AnfrageKopf({ anfrage, onBack, onEdit, onLoeschen }: AnfrageKopf
             symbol={FileText}
             titel={anfrage.bauvorhaben}
             schilder={<>
-                {anfrage.anfragesnummer && (
-                    <span className={`${SCHILD} bg-rose-50 text-rose-700 border-rose-200`}>Anfrage {anfrage.anfragesnummer}</span>
-                )}
+                {nummern.map(({ bezeichnung, nummer }) => (
+                    <span key={bezeichnung} className={`${SCHILD} min-w-0 max-w-full [overflow-wrap:anywhere] bg-rose-50 text-rose-700 border-rose-200`}>
+                        {nummern.length > 1 ? bezeichnung : 'Anfrage'} {nummer}
+                    </span>
+                ))}
                 {anfrage.projektId && (
                     <span className={`${SCHILD} bg-green-50 text-green-700 border-green-200`}>Projekt #{anfrage.projektId}</span>
                 )}

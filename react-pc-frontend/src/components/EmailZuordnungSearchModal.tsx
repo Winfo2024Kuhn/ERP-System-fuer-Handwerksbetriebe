@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Briefcase, ChevronRight, FileText, Loader2, Search, X } from 'lucide-react';
+import { anfrageNummernText } from '../lib/anfrageNummern';
 import { Button } from './ui/button';
 
 /** Zuordnung einer E-Mail zu einem Projekt oder einer Anfrage. */
@@ -23,6 +24,7 @@ interface ProjektTreffer {
 interface AnfrageTreffer {
     id: number;
     bauvorhaben?: string;
+    anfragenummer?: string | null;
     anfragesnummer?: string;
     kundenName?: string;
 }
@@ -102,7 +104,7 @@ export function EmailZuordnungSearchModal({
                 typ: 'ANFRAGE',
                 id: anfrage.id,
                 titel: anfrage.bauvorhaben || 'Unbenannte Anfrage',
-                nummer: anfrage.anfragesnummer,
+                nummer: anfrageNummernText(anfrage) || undefined,
                 kunde: anfrage.kundenName,
             }));
 
@@ -283,7 +285,7 @@ export function EmailZuordnungSearchModal({
                                             </div>
                                             <div className="flex items-center gap-2 text-sm text-slate-500">
                                                 {eintrag.nummer && (
-                                                    <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs">
+                                                    <span className="min-w-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs [overflow-wrap:anywhere]">
                                                         {eintrag.nummer}
                                                     </span>
                                                 )}

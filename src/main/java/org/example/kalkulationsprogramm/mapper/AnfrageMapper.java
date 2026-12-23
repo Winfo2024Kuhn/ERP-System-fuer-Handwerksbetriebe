@@ -18,6 +18,7 @@ public class AnfrageMapper {
         }
         AnfrageResponseDto dto = new AnfrageResponseDto();
         dto.setId(a.getId());
+        dto.setAnfragenummer(a.getAnfragenummer());
         if (a.getKunde() != null) {
             dto.setKundenId(a.getKunde().getId());
             dto.setKundenName(a.getKunde().getName());

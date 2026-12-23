@@ -35,6 +35,13 @@ public class Anfrage {
 
     private LocalDate anlegedatum;
 
+    /**
+     * Eigene Nummer der Anfrage, vergeben beim Anlegen, wenn der Betrieb dafür ein Muster eingestellt hat;
+     * sonst {@code null}. Nicht verwechseln mit der Nummer des Angebots zur Anfrage.
+     */
+    @Column(name = "anfragenummer", length = 60)
+    private String anfragenummer;
+
     // Optionales Profilbild für Anfrages-Kacheln
     private String bildUrl;
 

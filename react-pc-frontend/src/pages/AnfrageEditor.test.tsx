@@ -11,6 +11,8 @@ const mockAnfragen = Array.from({ length: 13 }, (_, i) => ({
     id: i + 1,
     bauvorhaben: `Dachsanierung Musterweg ${i + 1}`,
     kundenName: 'Max Mustermann',
+    // Nur die erste Anfrage hat eine eigene Nummer; die übrigen sehen aus wie bisher.
+    anfragenummer: i === 0 ? 'ANF-2026-0001' : null,
     anfragesnummer: `AG-2026/07/${String(i + 1).padStart(5, '0')}`,
     betrag: 1585.08,
     anlegedatum: '2026-07-28',
@@ -94,6 +96,12 @@ describe('AnfrageEditor – Anfragenliste', () => {
 
     afterEach(() => {
         vi.restoreAllMocks();
+    });
+
+    it('beschriftet die eigene Anfragenummer neben der Angebotsnummer, ohne eigene bleibt die Karte wie bisher', async () => {
+        renderAnfrageEditor();
+        expect(await screen.findByText('Anfragenummer ANF-2026-0001 · Angebotsnummer AG-2026/07/00001')).toBeInTheDocument();
+        expect(screen.getByText('AG-2026/07/00002')).toBeInTheDocument();
     });
 
     it('schickt den Angebots-Status als Filter ans Backend, statt nur die geladene Seite auszudünnen', async () => {

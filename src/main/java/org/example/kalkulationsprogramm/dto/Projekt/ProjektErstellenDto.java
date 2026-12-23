@@ -25,6 +25,11 @@ public class ProjektErstellenDto {
     private List<String> kundenEmails;
     private String kurzbeschreibung;
     private String auftragsnummer;
+    /**
+     * {@code true}: Der Server vergibt die Auftragsnummer beim Speichern, {@link #auftragsnummer} wird
+     * ignoriert. Wirkt nur beim Anlegen und nur mit eigenem Nummernmuster des Betriebs.
+     */
+    private Boolean auftragsnummerAutomatisch;
     private LocalDate anlegedatum;
     private LocalDate abschlussdatum;
     /**

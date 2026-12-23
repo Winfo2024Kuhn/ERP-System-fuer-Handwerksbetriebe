@@ -251,7 +251,8 @@ public class AnfrageBestaetigungVersandService {
         ctx.put("ANFRAGE_DATUM", anfrage.getAnlegedatum() != null
                 ? anfrage.getAnlegedatum().format(DATUM_DE)
                 : "");
-        ctx.put("ANFRAGENUMMER", anfrage.getId() != null ? anfrage.getId().toString() : "");
+        ctx.put("ANFRAGENUMMER", anfrage.getAnfragenummer() != null ? anfrage.getAnfragenummer()
+                : anfrage.getId() != null ? anfrage.getId().toString() : "");
         setzeAntwortfrist(ctx, anfrage);
         return ctx;
     }

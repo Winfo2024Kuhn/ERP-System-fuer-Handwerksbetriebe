@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Brain, CalendarDays, Check, Clock, FolderOpen, Mail, Phone, Shield, ShoppingCart } from 'lucide-react';
+import { Brain, CalendarDays, Check, Clock, FolderOpen, Hash, Mail, Phone, Shield, ShoppingCart } from 'lucide-react';
 import { EmailSettingsSection } from './sections/EmailSettingsSection';
 import { DateiOrdnerSection } from './sections/DateiOrdnerSection';
 import { KiSettingsSection } from './sections/KiSettingsSection';
@@ -8,6 +8,8 @@ import { KalenderSettingsSection } from './sections/KalenderSettingsSection';
 import { TelefonSettingsSection } from './sections/TelefonSettingsSection';
 import { BerechtigungenSection } from './sections/BerechtigungenSection';
 import { IdsSettingsSection } from './sections/IdsSettingsSection';
+import { NummernSettingsSection } from './sections/NummernSettingsSection';
+import { useReiterInAdresse } from './useReiterInAdresse';
 import { useOptionalAuth } from '../../auth/AuthContext';
 
 /**
@@ -24,7 +26,7 @@ import { useOptionalAuth } from '../../auth/AuthContext';
  * mehr an.</p>
  */
 
-type TabId = 'email' | 'dateien' | 'ki' | 'zeiterfassung' | 'kalender' | 'telefon' | 'ids' | 'berechtigungen';
+type TabId = 'email' | 'dateien' | 'ki' | 'zeiterfassung' | 'kalender' | 'nummern' | 'telefon' | 'ids' | 'berechtigungen';
 
 interface TabDefinition {
     id: TabId;
@@ -40,6 +42,7 @@ const TABS: TabDefinition[] = [
     { id: 'ki', label: 'KI-Funktionen', icon: <Brain className="w-4 h-4" /> },
     { id: 'zeiterfassung', label: 'Zeiterfassung', icon: <Clock className="w-4 h-4" /> },
     { id: 'kalender', label: 'Kalender', icon: <CalendarDays className="w-4 h-4" />, nurAdmin: true },
+    { id: 'nummern', label: 'Nummern für Belege', icon: <Hash className="w-4 h-4" />, nurAdmin: true },
     { id: 'telefon', label: 'Telefon', icon: <Phone className="w-4 h-4" /> },
     { id: 'ids', label: 'Lieferanten-Shops', icon: <ShoppingCart className="w-4 h-4" />, nurAdmin: true },
     { id: 'berechtigungen', label: 'Abteilungen & Rechte', icon: <Shield className="w-4 h-4" /> },
@@ -47,42 +50,6 @@ const TABS: TabDefinition[] = [
 
 /** Welche Bereiche sind fertig eingerichtet — für die Häkchen an den Reitern. */
 type SetupStatus = Partial<Record<TabId, boolean>>;
-
-function istGueltigerTab(value: string, tabs: TabDefinition[]): value is TabId {
-    return tabs.some((tab) => tab.id === value);
-}
-
-/**
- * Merkt sich den offenen Reiter in der Adresszeile (z.B. `/einstellungen#ki`).
- *
- * <p>Bewusst `replaceState` statt `pushState`: Sonst müsste man den
- * Zurück-Knopf für jeden angetippten Reiter einmal extra drücken, um die
- * Seite überhaupt zu verlassen. So bleibt die Adresse trotzdem teilbar und
- * ein Lesezeichen landet im richtigen Reiter.</p>
- */
-function useTabInHash(tabs: TabDefinition[]): [TabId, (tab: TabId) => void] {
-    const [activeTab, setActiveTab] = useState<TabId>(() => {
-        const raw = window.location.hash.replace(/^#/, '');
-        return istGueltigerTab(raw, tabs) ? raw : 'email';
-    });
-
-    // Links wie „Einstellungen → Abteilungen & Rechte“ (`href="#berechtigungen"`) wechseln den Reiter über die Adresse.
-    useEffect(() => {
-        const beiHashWechsel = () => {
-            const raw = window.location.hash.replace(/^#/, '');
-            if (istGueltigerTab(raw, tabs)) setActiveTab(raw);
-        };
-        window.addEventListener('hashchange', beiHashWechsel);
-        return () => window.removeEventListener('hashchange', beiHashWechsel);
-    }, [tabs]);
-
-    const wechsleTab = useCallback((tab: TabId) => {
-        setActiveTab(tab);
-        window.history.replaceState(null, '', `${window.location.pathname}#${tab}`);
-    }, []);
-
-    return [activeTab, wechsleTab];
-}
 
 /**
  * Holt nur, was für die Häkchen nötig ist. Die Bereiche laden ihre
@@ -146,7 +113,8 @@ export function SystemSetupConfigurator({ onSaved }: SystemSetupConfiguratorProp
     // Die Seite ist ohnehin nur für Administratoren; Admin-Reiter bleiben trotzdem ohne Anmeldung unsichtbar.
     const istAdmin = !!useOptionalAuth()?.isAdmin;
     const tabs = useMemo(() => TABS.filter((tab) => !tab.nurAdmin || istAdmin), [istAdmin]);
-    const [activeTab, wechsleTab] = useTabInHash(tabs);
+    const tabIds = useMemo(() => tabs.map((tab) => tab.id), [tabs]);
+    const { aktiv: activeTab, wechsle: wechsleTab, setVerlassenPruefung } = useReiterInAdresse(tabIds, 'email');
     const [status, setStatus] = useState<SetupStatus>({});
     // Hochzählen erzwingt ein erneutes Laden der Häkchen nach dem Speichern.
     const [statusVersion, setStatusVersion] = useState(0);
@@ -175,8 +143,7 @@ export function SystemSetupConfigurator({ onSaved }: SystemSetupConfiguratorProp
         event.preventDefault();
         const richtung = event.key === 'ArrowRight' ? 1 : -1;
         const nächster = tabs[(index + richtung + tabs.length) % tabs.length];
-        wechsleTab(nächster.id);
-        tabRefs.current[nächster.id]?.focus();
+        wechsleTab(nächster.id, () => tabRefs.current[nächster.id]?.focus());
     };
 
     return (
@@ -235,6 +202,7 @@ export function SystemSetupConfigurator({ onSaved }: SystemSetupConfiguratorProp
                 {activeTab === 'ki' && <KiSettingsSection onSaved={handleSaved} />}
                 {activeTab === 'zeiterfassung' && <ZeiterfassungSection onSaved={handleSaved} />}
                 {activeTab === 'kalender' && istAdmin && <KalenderSettingsSection onSaved={handleSaved} />}
+                {activeTab === 'nummern' && istAdmin && <NummernSettingsSection onVerlassenPruefen={setVerlassenPruefung} />}
                 {activeTab === 'telefon' && <TelefonSettingsSection onSaved={handleSaved} />}
                 {activeTab === 'ids' && istAdmin && <IdsSettingsSection onSaved={handleSaved} />}
                 {activeTab === 'berechtigungen' && <BerechtigungenSection />}

@@ -98,6 +98,7 @@ class FreigabeCodeIntegrationTest
     @MockitoBean private DateiSpeicherService dateiSpeicherService;
     @MockitoBean private AutoAuftragsbestaetigungVersandService autoAuftragsbestaetigungVersandService;
     @MockitoBean private ProjektManagementService projektManagementService;
+    @MockitoBean private org.example.kalkulationsprogramm.service.nummern.AuftragsNummern auftragsNummern;
     @MockitoBean private TaskExecutor taskExecutor;
 
     @Autowired private DokumentFreigabeRepository repository;

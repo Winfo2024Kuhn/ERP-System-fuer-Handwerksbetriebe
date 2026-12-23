@@ -97,8 +97,11 @@ class StornoNeuauflageServiceTest {
     private AusgangsGeschaeftsDokument neuerEntwurf(AusgangsGeschaeftsDokumentTyp typ) {
         AusgangsGeschaeftsDokument neu = dokument(20L, typ, "RE-2026-020");
         neu.setPositionenJson("{\"blocks\":[],\"standardTextbausteineErneuern\":true}");
-        given(dokumentService.erstellen(any(AusgangsGeschaeftsDokumentErstellenDto.class), eq(42L), eq("10.0.0.1")))
-                .willReturn(neu);
+        given(dokumentService.erstellen(any(AusgangsGeschaeftsDokumentErstellenDto.class), eq(42L), eq("10.0.0.1"), any()))
+                .willAnswer(i -> {
+                    neu.setErsatzFuer(i.getArgument(3)); // setzt erstellen() schon vor der Nummernvergabe
+                    return neu;
+                });
         given(dokumentRepository.saveAndFlush(neu)).willReturn(neu);
         return neu;
     }
@@ -121,7 +124,7 @@ class StornoNeuauflageServiceTest {
 
         ArgumentCaptor<AusgangsGeschaeftsDokumentErstellenDto> captor =
                 ArgumentCaptor.forClass(AusgangsGeschaeftsDokumentErstellenDto.class);
-        verify(dokumentService).erstellen(captor.capture(), eq(42L), eq("10.0.0.1"));
+        verify(dokumentService).erstellen(captor.capture(), eq(42L), eq("10.0.0.1"), org.mockito.ArgumentMatchers.same(original));
         AusgangsGeschaeftsDokumentErstellenDto dto = captor.getValue();
         assertThat(dto.getTyp()).isEqualTo(AusgangsGeschaeftsDokumentTyp.TEILRECHNUNG);
         assertThat(dto.getVorgaengerId()).isEqualTo(5L);
@@ -166,7 +169,7 @@ class StornoNeuauflageServiceTest {
 
         ArgumentCaptor<AusgangsGeschaeftsDokumentErstellenDto> captor =
                 ArgumentCaptor.forClass(AusgangsGeschaeftsDokumentErstellenDto.class);
-        verify(dokumentService).erstellen(captor.capture(), anyLong(), any());
+        verify(dokumentService).erstellen(captor.capture(), anyLong(), any(), any());
         assertThat(captor.getValue().getVorgaengerId()).isNull();
         verify(dokumentService, never()).getAbrechnungsverlauf(anyLong());
     }
@@ -185,7 +188,7 @@ class StornoNeuauflageServiceTest {
 
         ArgumentCaptor<AusgangsGeschaeftsDokumentErstellenDto> captor =
                 ArgumentCaptor.forClass(AusgangsGeschaeftsDokumentErstellenDto.class);
-        verify(dokumentService).erstellen(captor.capture(), anyLong(), any());
+        verify(dokumentService).erstellen(captor.capture(), anyLong(), any(), any());
         assertThat(captor.getValue().getBetragNetto()).isEqualByComparingTo("1800.00");
         assertThat(captor.getValue().getPositionenJson()).isEqualTo(POSITIONEN);
         assertThat(neu.getBetragNetto()).as("Betrag aus erstellen() (Restbetrag) bleibt").isEqualByComparingTo("1800.00");
@@ -258,7 +261,7 @@ class StornoNeuauflageServiceTest {
     @DisplayName("Regel aus erstellen() ohne Status (z. B. Restbetrag) → 400 mit deren Meldung")
     void regelOhneStatusWird400() {
         stornierteRechnung(AusgangsGeschaeftsDokumentTyp.TEILRECHNUNG);
-        given(dokumentService.erstellen(any(), anyLong(), any()))
+        given(dokumentService.erstellen(any(), anyLong(), any(), any()))
                 .willThrow(new IllegalStateException("Der Rechnungsbetrag (1000.00 €) übersteigt den verfügbaren Restbetrag (0.00 €)."));
 
         erwarteStatus(() -> service.neuAusStorno(14L, 42L, null), HttpStatus.BAD_REQUEST,
@@ -269,7 +272,7 @@ class StornoNeuauflageServiceTest {
     @DisplayName("IllegalStateException aus erstellen() (Vorgang abgeschlossen) → 400 mit deren Meldung")
     void vorgangAbgeschlossenWird400() {
         stornierteRechnung(AusgangsGeschaeftsDokumentTyp.RECHNUNG);
-        given(dokumentService.erstellen(any(), anyLong(), any()))
+        given(dokumentService.erstellen(any(), anyLong(), any(), any()))
                 .willThrow(new IllegalStateException("Zu AB-2026-003 gibt es schon die Rechnung RE-2026-019."));
 
         erwarteStatus(() -> service.neuAusStorno(14L, 42L, null), HttpStatus.BAD_REQUEST,
@@ -281,7 +284,7 @@ class StornoNeuauflageServiceTest {
     void statusMeldungBleibt() {
         stornierteRechnung(AusgangsGeschaeftsDokumentTyp.RECHNUNG);
         ResponseStatusException gesperrt = new ResponseStatusException(HttpStatus.CONFLICT, "Der Kunde ist gesperrt.");
-        given(dokumentService.erstellen(any(), anyLong(), any())).willThrow(gesperrt);
+        given(dokumentService.erstellen(any(), anyLong(), any(), any())).willThrow(gesperrt);
 
         assertThatThrownBy(() -> service.neuAusStorno(14L, 42L, null)).isSameAs(gesperrt);
     }
@@ -291,7 +294,7 @@ class StornoNeuauflageServiceTest {
     void allgemeineRuntimeExceptionBleibt() {
         stornierteRechnung(AusgangsGeschaeftsDokumentTyp.RECHNUNG);
         RuntimeException technisch = new RuntimeException("intern");
-        given(dokumentService.erstellen(any(), anyLong(), any())).willThrow(technisch);
+        given(dokumentService.erstellen(any(), anyLong(), any(), any())).willThrow(technisch);
 
         assertThatThrownBy(() -> service.neuAusStorno(14L, 42L, null)).isSameAs(technisch);
     }
@@ -300,7 +303,7 @@ class StornoNeuauflageServiceTest {
     @DisplayName("Technische Fehler (z. B. NullPointerException) werden nicht als 400 mit interner Meldung ausgegeben")
     void technischerFehlerBleibt() {
         stornierteRechnung(AusgangsGeschaeftsDokumentTyp.RECHNUNG);
-        given(dokumentService.erstellen(any(), anyLong(), any())).willThrow(new NullPointerException("intern"));
+        given(dokumentService.erstellen(any(), anyLong(), any(), any())).willThrow(new NullPointerException("intern"));
 
         assertThatThrownBy(() -> service.neuAusStorno(14L, 42L, null)).isInstanceOf(NullPointerException.class);
     }
@@ -319,7 +322,7 @@ class StornoNeuauflageServiceTest {
 
         ArgumentCaptor<AusgangsGeschaeftsDokumentErstellenDto> captor =
                 ArgumentCaptor.forClass(AusgangsGeschaeftsDokumentErstellenDto.class);
-        verify(dokumentService).erstellen(captor.capture(), anyLong(), any());
+        verify(dokumentService).erstellen(captor.capture(), anyLong(), any(), any());
         assertThat(captor.getValue().getBetragNetto()).as("kein Betrag → keine Restbetrags-Prüfung").isNull();
         assertThat(captor.getValue().getPositionenJson()).as("keine Positionen → keine Prüfung über die Summe").isNull();
         assertThat(captor.getValue().getHtmlInhalt()).isEqualTo("<p>Rechnung</p>");
@@ -343,7 +346,7 @@ class StornoNeuauflageServiceTest {
         assertThat(neu.getAbschlagsNummer()).isEqualTo(1);
         ArgumentCaptor<AusgangsGeschaeftsDokumentErstellenDto> captor =
                 ArgumentCaptor.forClass(AusgangsGeschaeftsDokumentErstellenDto.class);
-        verify(dokumentService).erstellen(captor.capture(), anyLong(), any());
+        verify(dokumentService).erstellen(captor.capture(), anyLong(), any(), any());
         assertThat(captor.getValue().getBetragNetto()).as("Abschlag weiter mit Restbetrags-Prüfung").isEqualByComparingTo("1000.00");
     }
 

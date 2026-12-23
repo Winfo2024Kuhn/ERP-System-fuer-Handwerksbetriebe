@@ -6,12 +6,12 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.example.kalkulationsprogramm.service.nummern.TestNummern;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
-import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentCounterRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
@@ -38,8 +38,6 @@ class AusgangsGeschaeftsDokumentServiceBezahltTest {
     @Mock
     private AusgangsGeschaeftsDokumentRepository dokumentRepository;
 
-    @Mock
-    private AusgangsGeschaeftsDokumentCounterRepository counterRepository;
 
     @Mock
     private ProjektRepository projektRepository;
@@ -78,7 +76,7 @@ class AusgangsGeschaeftsDokumentServiceBezahltTest {
         service = new AusgangsGeschaeftsDokumentService(
                 tempDir.toString(),
                 dokumentRepository,
-                counterRepository,
+                TestNummern.dokumente(dokumentRepository),
                 projektRepository,
                 anfrageRepository,
                 kundeRepository,

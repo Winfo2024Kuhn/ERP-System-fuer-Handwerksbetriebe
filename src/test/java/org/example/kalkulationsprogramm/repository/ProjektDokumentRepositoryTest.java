@@ -256,6 +256,97 @@ class ProjektDokumentRepositoryTest {
         assertThat(projektDokumentRepository.existsRechnungsnummer(null)).isFalse();
     }
 
+    /** Issue #519: Folgedokumente übernehmen die Nummer – TR und SR teilen sich dann den Rest. */
+    @Test
+    void eigeneRechnungenMitVerschiedenemKuerzelVerdraengenSichNie() {
+        Projekt projekt = createProjekt("AN-519");
+        projektRepository.saveAndFlush(projekt);
+        erfasseEigene(projekt, "TR-2026-1042-2");
+        erfasseEigene(projekt, "TR-2026/12/00043");
+
+        assertThat(schonErfasst("SR-2026-1042-2")).isFalse();
+        assertThat(schonErfasst("SR-2026/12/00043")).isFalse();
+        // Leeres Präfix: die eigene Rechnung heißt wie der Rest der Teilrechnung
+        assertThat(schonErfasst("2026-1042-2")).isFalse();
+        assertThat(schonErfasst("2026/12/00043")).isFalse();
+        assertThat(schonErfasst("TR-2026/12/00043")).isTrue();
+    }
+
+    @Test
+    void eigeneRechnungOhneKuerzelVerdraengtKeineTeilrechnung() {
+        Projekt projekt = createProjekt("AN-519L");
+        projektRepository.saveAndFlush(projekt);
+        erfasseEigene(projekt, "2026/12/00043");
+
+        assertThat(schonErfasst("TR-2026/12/00043")).isFalse();
+    }
+
+    @Test
+    void vonHandErfassteNackteNummerZaehltWeiterAlsDieselbeRechnung() {
+        Projekt projekt = createProjekt("AN-503");
+        projektRepository.saveAndFlush(projekt);
+        projektDokumentRepository.saveAndFlush(geschaeftsdokument(projekt, "2026/12/00044", "Rechnung", false));
+
+        assertThat(schonErfasst("RE-2026/12/00044")).isTrue();
+    }
+
+    /** „R-“ für Rechnungen, „r-“ für Teilrechnungen: zwei Forderungen, die sich nur in der Schreibung unterscheiden. */
+    @Test
+    void andereSchreibungVerdraengtKeinenPostenWennEinEigenesDokumentDahintersteht() {
+        Projekt projekt = createProjekt("AN-519S");
+        projektRepository.saveAndFlush(projekt);
+        erfasseEigene(projekt, "R-2026-7");
+        eigenesDokument("r-2026-7", null, AusgangsGeschaeftsDokumentTyp.TEILRECHNUNG);
+
+        assertThat(schonErfasst("r-2026-7")).isFalse();
+        assertThat(schonErfasst("R-2026-7")).isTrue();
+        // Von Hand klein erfasst, kein eigenes Dokument dahinter: dieselbe Rechnung (#503)
+        projektDokumentRepository.saveAndFlush(geschaeftsdokument(projekt, "re-2026/12/00050", "Rechnung", false));
+        assertThat(schonErfasst("RE-2026/12/00050")).isTrue();
+    }
+
+    /** Die nackte Nummer könnte zu jeder der Rechnungen gehören: Dann bekommt lieber jede ihren Posten. */
+    @Test
+    void nackteNummerZaehltNurWennKeineAndereRechnungDieselbeZahlTraegt() {
+        Projekt projekt = createProjekt("AN-519N");
+        projektRepository.saveAndFlush(projekt);
+        for (String zahl : List.of("2026/12/00045", "2026/12/00046", "2026/12/00047")) {
+            projektDokumentRepository.saveAndFlush(geschaeftsdokument(projekt, zahl, "Rechnung", false));
+            eigenesDokument("RE-" + zahl, zahl, AusgangsGeschaeftsDokumentTyp.RECHNUNG);
+        }
+        eigenesDokument("TR-2026/12/00045", null, AusgangsGeschaeftsDokumentTyp.TEILRECHNUNG);
+        // eigenes Kürzel: nur an der übernommenen Zahl zu erkennen
+        eigenesDokument("Teil-2026/12/00046", "2026/12/00046", AusgangsGeschaeftsDokumentTyp.TEILRECHNUNG);
+        // Angebot und Storno sind keine zweite Forderung
+        eigenesDokument("AG-2026/12/00047", "2026/12/00047", AusgangsGeschaeftsDokumentTyp.ANGEBOT);
+        eigenesDokument("ST-2026/12/00047", "2026/12/00047", AusgangsGeschaeftsDokumentTyp.STORNO);
+
+        assertThat(schonErfasst("RE-2026/12/00045")).isFalse();
+        assertThat(schonErfasst("TR-2026/12/00045")).isFalse();
+        assertThat(schonErfasst("RE-2026/12/00046")).isFalse();
+        assertThat(schonErfasst("RE-2026/12/00047")).isTrue();
+    }
+
+    private void eigenesDokument(String nummer, String basis, AusgangsGeschaeftsDokumentTyp typ) {
+        AusgangsGeschaeftsDokument dokument = new AusgangsGeschaeftsDokument();
+        dokument.setDokumentNummer(nummer);
+        dokument.setNummerBasis(basis);
+        dokument.setTyp(typ);
+        dokument.setDatum(LocalDate.of(2026, 12, 1));
+        ausgangsGeschaeftsDokumentRepository.saveAndFlush(dokument);
+    }
+
+    private boolean schonErfasst(String nummer) {
+        return projektDokumentRepository.istEigeneRechnungSchonErfasst(nummer,
+                org.example.kalkulationsprogramm.util.Rechnungsnummern.schreibweisen(nummer));
+    }
+
+    /** Offener Posten samt Ausgangsdokument, wie nach dem Buchen. */
+    private void erfasseEigene(Projekt projekt, String nummer) {
+        eigenesDokument(nummer, null, AusgangsGeschaeftsDokumentTyp.RECHNUNG);
+        projektDokumentRepository.saveAndFlush(geschaeftsdokument(projekt, nummer, "Rechnung", false));
+    }
+
     private Projekt createProjekt(String auftragsnummer) {
         Kunde kunde = new Kunde();
         kunde.setName("Kunde");

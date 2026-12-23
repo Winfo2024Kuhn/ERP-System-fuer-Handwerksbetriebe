@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.service;
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.Firmeninformation;
 import org.example.kalkulationsprogramm.repository.FirmeninformationRepository;
+import org.example.kalkulationsprogramm.service.nummern.NummernBeschreibung;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,7 +22,8 @@ import java.time.format.DateTimeFormatter;
  * <p>Der Text wird bewusst aus dem Code heraus erzeugt und nicht als
  * Word-Datei gepflegt: so beschreibt er immer genau das Verfahren, das
  * diese Software tatsaechlich anwendet. Was hier steht, ist im Code
- * durchgesetzt -- Sperren, Protokoll, Nummernvergabe.</p>
+ * durchgesetzt -- Sperren, Protokoll, Nummernvergabe. Der Abschnitt ueber die
+ * Nummern beschreibt die gerade eingestellten Regeln ({@link NummernBeschreibung}).</p>
  *
  * <p>Geschrieben in normaler Sprache, nicht in Buchhalter-Deutsch. Der
  * Betriebsinhaber muss das Papier im Zweifel selbst erklaeren koennen.</p>
@@ -33,6 +35,7 @@ public class VerfahrensdokumentationService {
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     private final FirmeninformationRepository firmeninformationRepository;
+    private final NummernBeschreibung nummernBeschreibung;
 
     @Transactional(readOnly = true)
     public String erzeugeText() {
@@ -238,6 +241,9 @@ public class VerfahrensdokumentationService {
         s.append("Bewusst nicht enthalten sind Bankumsätze: Das Programm kennt nur die Kasse,\n");
         s.append("keine Kontoauszüge. Der Steuerberater holt sich die Bankbuchungen weiterhin\n");
         s.append("selbst vom Kontoauszug; Beleg und Zahlstatus dazu stehen in Datei 03.\n\n");
+
+        abschnitt(s, "11. WIE DOKUMENTE UND RECHNUNGEN IHRE NUMMER BEKOMMEN");
+        s.append(nummernBeschreibung.verfahren()).append('\n');
 
         trenner(s);
         s.append("Diese Verfahrensdokumentation wird bei jeder Änderung des Verfahrens\n");
