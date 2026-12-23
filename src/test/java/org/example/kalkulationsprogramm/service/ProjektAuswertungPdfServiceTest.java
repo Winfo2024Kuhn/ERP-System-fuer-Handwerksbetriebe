@@ -139,6 +139,22 @@ class ProjektAuswertungPdfServiceTest {
         }
 
         @Test
+        @DisplayName("Buchung ohne Startzeit bricht den Bericht nicht ab und zählt 0 Stunden")
+        void buchungOhneStartzeit() throws Exception {
+            Zeitbuchung ohneStart = vollstaendigeBuchung();
+            ohneStart.setMitarbeiter(mitarbeiter("Erika", "Beispiel", Qualifikation.MEISTER));
+            ohneStart.setStartZeit(null);
+            when(zeitbuchungRepository.findByProjektId(1L)).thenReturn(List.of(ohneStart, vollstaendigeBuchung()));
+            when(pdfFirmenDesign.laden()).thenReturn(PdfDesign.aus(null, null, "Musterbetrieb GmbH"));
+
+            erzeugt = service.generatePdf(1L, null, null, "datum", "asc", "arbeitsgang");
+
+            assertThat(extrahiereText(erzeugt))
+                    .containsSubsequence("Max Mustermann", "Erika Beispiel")
+                    .contains("4.00 h");
+        }
+
+        @Test
         @DisplayName("Firmenlogo kommt aus dem Firmendesign")
         void logoWirdGeladen() throws Exception {
             when(zeitbuchungRepository.findByProjektId(1L)).thenReturn(List.of(vollstaendigeBuchung()));

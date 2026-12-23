@@ -179,6 +179,52 @@ describe('ErfolgsanalyseEditor: Zeitraum', () => {
         expect(screen.getByText(/Was du März 2026 bei welchem Lieferanten/)).toBeInTheDocument();
     });
 
+    // Der erste Abruf (ganzes Jahr) antwortet erst, wenn der Monat schon gewählt und geladen ist.
+    it.each([
+        ['eine Antwort', () => antwort([{ name: 'Veralteter Lieferant', bestellungen: 1, netto: 1 }])],
+        ['ein Fehler', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ])('verwirft %s zum vorigen Zeitraum, wenn sie zu spät kommt', async (_, spaeteAntwort) => {
+        let spaet = () => {};
+        const warten = new Promise<void>(r => { spaet = r; });
+        let abruf = 0;
+        stubbe({
+            [PFADE.lieferanten]: async () => {
+                abruf += 1;
+                if (abruf > 1) return antwort(LIEFERANTEN);
+                await warten;
+                return spaeteAntwort();
+            },
+        });
+        const { container } = zeichne();
+        const user = userEvent.setup();
+        await user.click(screen.getByRole('combobox'));
+        await user.click(screen.getByRole('option', { name: 'März' }));
+        await screen.findByRole('heading', { name: 'Regionale Verteilung' });
+
+        await act(async () => { spaet(); await new Promise(r => setTimeout(r, 0)); });
+
+        expect(diagramm('Bar: Gesamtkosten (Netto €)').data.labels).not.toContain('Veralteter Lieferant');
+        expect(screen.queryByText(/Die Erfolgsanalyse konnte nicht geladen werden/)).toBeNull();
+        expect(screen.getByRole('heading', { name: 'Entwicklung: Umsatz & Gewinn' })).toBeInTheDocument();
+        expect(spinner(container)).toBeNull();
+    });
+
+    it('zeigt die Ladeanzeige weiter, wenn nur die Antwort zum vorigen Zeitraum da ist', async () => {
+        const fertig: (() => void)[] = [];
+        stubbe({ [PFADE.website]: () => new Promise<Response>(r => { fertig.push(() => r(antwort(WEBSITE))); }) });
+        const { container } = zeichne();
+        const user = userEvent.setup();
+        await user.click(screen.getByRole('combobox'));
+        await user.click(screen.getByRole('option', { name: 'März' }));
+        await waitFor(() => expect(fertig).toHaveLength(2));
+
+        await act(async () => { fertig[0](); await new Promise(r => setTimeout(r, 0)); });
+        expect(spinner(container)).not.toBeNull();
+
+        await act(async () => fertig[1]());
+        expect(await screen.findByRole('heading', { name: 'Regionale Verteilung' })).toBeInTheDocument();
+    });
+
     it('setzt mit „Reset“ auf das laufende Jahr ohne Monat zurück', async () => {
         const { mock, user } = await zeichneGeladen();
         await user.click(screen.getByRole('combobox'));
@@ -231,6 +277,21 @@ describe('ErfolgsanalyseEditor: Zeitraum', () => {
         expect(screen.getByRole('img', { name: MIT_ZUSATZ })).toBeInTheDocument();
         await act(async () => fertig());
         expect(screen.getByRole('heading', { name: 'Top 10 Lieferanten + 1' })).toBeInTheDocument();
+    });
+
+    it('lädt bei „Rückgängig“ nach einem Monatswechsel den gewählten Monat, nicht den alten Zeitraum', async () => {
+        const { mock, user } = await zeichneGeladen();
+        await user.click(screen.getByRole('button', { name: 'Für Max Mustermann im April 2026 keinen Lohn erwarten' }));
+        const rueckgaengig = await screen.findByRole('button', { name: 'Rückgängig' });
+        await user.click(screen.getByRole('combobox'));
+        await user.click(screen.getByRole('option', { name: 'März' }));
+        await screen.findByRole('heading', { name: 'Regionale Verteilung' });
+        mock.mockClear();
+
+        await user.click(rueckgaengig);
+
+        await waitFor(() => expect(abrufe(mock).some(url => url.startsWith(PFADE.statistiken))).toBe(true));
+        expect(abrufe(mock).filter(url => url.startsWith(PFADE.statistiken))).toEqual([`${PFADE.statistiken}?jahr=2026&monat=3`]);
     });
 });
 

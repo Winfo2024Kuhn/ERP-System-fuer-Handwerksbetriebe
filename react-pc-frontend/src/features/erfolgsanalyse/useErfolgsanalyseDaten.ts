@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '../../components/ui/toast';
 import type {
     KostenstelleVergleich, LieferantenkostenJahr, LieferantPerformance, UmsatzStatistiken, WebsiteAnalyticsSnapshotDto,
@@ -33,8 +33,14 @@ export function useErfolgsanalyseDaten(jahr: number, monat: string) {
         setHervorgehobenerRang(null);
     }
 
+    // Nur der jüngste Abruf darf Zahlen, Meldung und Ladeanzeige setzen. Sonst überschreibt nach einem
+    // schnellen Zeitraumwechsel die späte Antwort zum alten Zeitraum die neuen Zahlen.
+    const letzterAbruf = useRef(0);
+
     // Lade Daten (als Promise-Kette: Zustand wird erst gesetzt, wenn die Antworten da sind)
     const loadData = useCallback(() => {
+        const nummer = ++letzterAbruf.current;
+        const istUeberholt = () => nummer !== letzterAbruf.current;
         const params = new URLSearchParams({ jahr: jahr.toString() });
         if (monat) params.append('monat', monat);
         const zeitraum = params.toString();
@@ -47,54 +53,39 @@ export function useErfolgsanalyseDaten(jahr: number, monat: string) {
             fetch(`/api/bestellungen-uebersicht/kostenstellen/auswertung?${zeitraum}`),
         ])
             .then(async ([statsRes, liefkostenRes, liefPerfRes, websiteRes, kostenstellenRes]) => {
-                if (statsRes.ok) {
-                    const stats = await statsRes.json();
-                    setStatistiken(stats);
-                } else {
-                    setStatistiken(null);
+                const stats: UmsatzStatistiken | null = statsRes.ok ? await statsRes.json() : null;
+                const liefkosten: unknown = liefkostenRes.ok ? await liefkostenRes.json() : null;
+                const liefPerf: unknown = liefPerfRes.ok ? await liefPerfRes.json() : null;
+                // 204 No Content -> noch kein Snapshot vorhanden
+                const website: WebsiteAnalyticsSnapshotDto | null =
+                    websiteRes.ok && websiteRes.status !== 204 ? await websiteRes.json() : null;
+                const kostenstellen: unknown = kostenstellenRes.ok ? await kostenstellenRes.json() : null;
+                if (istUeberholt()) return;
+
+                setStatistiken(stats);
+                if (!statsRes.ok) {
                     toast.error('Die Zahlen für Umsatz und Gewinn konnten nicht geladen werden. Bitte „Neu laden“ klicken.');
                 }
-
-                if (liefkostenRes.ok) {
-                    const liefkosten = await liefkostenRes.json();
-                    setLieferantenkostenJahre(Array.isArray(liefkosten) ? liefkosten : []);
-                }
-
-                if (liefPerfRes.ok) {
-                    const liefPerf = await liefPerfRes.json();
-                    setLieferantPerformance(Array.isArray(liefPerf) ? liefPerf : []);
-                }
-
-                if (websiteRes.ok) {
-                    // 204 No Content -> noch kein Snapshot vorhanden
-                    if (websiteRes.status === 204) {
-                        setWebsiteAnalytics(null);
-                    } else {
-                        const snap: WebsiteAnalyticsSnapshotDto = await websiteRes.json();
-                        setWebsiteAnalytics(snap);
-                    }
-                } else {
-                    setWebsiteAnalytics(null);
-                }
-
-                if (kostenstellenRes.ok) {
-                    const ks = await kostenstellenRes.json();
-                    setKostenstellenVergleich(Array.isArray(ks) ? ks : []);
-                } else {
-                    setKostenstellenVergleich([]);
-                }
+                if (liefkostenRes.ok) setLieferantenkostenJahre(Array.isArray(liefkosten) ? liefkosten : []);
+                if (liefPerfRes.ok) setLieferantPerformance(Array.isArray(liefPerf) ? liefPerf : []);
+                setWebsiteAnalytics(website);
+                setKostenstellenVergleich(Array.isArray(kostenstellen) ? kostenstellen : []);
             })
             .catch(() => {
+                if (istUeberholt()) return;
                 setStatistiken(null);
                 toast.error('Die Erfolgsanalyse konnte nicht geladen werden. Bitte Verbindung prüfen und „Neu laden“ klicken.');
             })
             .finally(() => {
-                setLoading(false);
+                if (!istUeberholt()) setLoading(false);
             });
     }, [jahr, monat, toast]);
 
-    // Initial laden
+    // Wer später nachlädt (z. B. „Rückgängig“ im Toast nach einem Zeitraumwechsel), hält noch die alte
+    // Funktion in der Hand. Über den Ref lädt er trotzdem den Zeitraum, der jetzt gewählt ist.
+    const aktuellesLaden = useRef(loadData);
     useEffect(() => {
+        aktuellesLaden.current = loadData;
         void loadData();
     }, [loadData]);
 
@@ -115,6 +106,6 @@ export function useErfolgsanalyseDaten(jahr: number, monat: string) {
         setHervorgehobenerRang,
         zeitraumSchluessel,
         neuLaden,
-        stillNachladen: () => void loadData(),
+        stillNachladen: () => void aktuellesLaden.current(),
     };
 }

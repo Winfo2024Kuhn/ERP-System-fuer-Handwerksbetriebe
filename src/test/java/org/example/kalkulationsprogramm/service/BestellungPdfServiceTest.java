@@ -10,6 +10,8 @@ import org.example.kalkulationsprogramm.service.pdf.PdfFarben;
 import org.example.kalkulationsprogramm.service.pdf.PdfFirmenDesign;
 import org.example.kalkulationsprogramm.service.pdf.SchnittbildPdfZellen;
 import org.mockito.Mockito;
+import org.openpdf.text.pdf.PdfReader;
+import org.openpdf.text.pdf.parser.PdfTextExtractor;
 import org.springframework.core.io.ByteArrayResource;
 
 import java.awt.Color;
@@ -121,6 +123,18 @@ class BestellungPdfServiceTest {
         } finally {
             Files.deleteIfExists(pdf);
         }
+    }
+
+    @Test
+    void hinweisAnDenLieferantenIstSaubererTextOhnePluszeichen() throws Exception {
+        String text;
+        try (PdfReader reader = new PdfReader(bestellungFuerLieferant(design(null, null)))) {
+            text = new PdfTextExtractor(reader).getTextFromPage(1).replaceAll("\\s+", " ");
+        }
+
+        assertTrue(text.contains("wenn möglich – zusammengefasst werden"), text);
+        assertTrue(text.contains("auch bei mehreren Bestellungen. Die benötigten Meter"), text);
+        assertFalse(text.contains("+"), text);
     }
 
     @Test
