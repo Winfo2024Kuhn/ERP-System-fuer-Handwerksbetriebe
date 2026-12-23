@@ -26,9 +26,11 @@
 
 ## Worum es geht
 
-Entstanden ist das Programm im Metallbaubetrieb meines Vaters. Es deckt den Ablauf eines Handwerksbetriebs von der Kundenanfrage bis zur bezahlten Schlussrechnung ab und rechnet dabei laufend nach, ob ein Auftrag Geld verdient. Die Oberfläche spricht die Sprache der Werkstatt, nicht die der Buchhaltung.
+Das Handwerkerprogramm ist ein kostenloses Open-Source-ERP für Handwerksbetriebe. Ich, Marvin Kuhn, Metallbaumeister aus Würzburg, habe es für den Metallbaubetrieb meines Vaters entwickelt. Es deckt den Ablauf eines Handwerksbetriebs von der Kundenanfrage bis zur bezahlten Schlussrechnung ab und rechnet dabei laufend nach, ob ein Auftrag Geld verdient. Die Oberfläche spricht die Sprache der Werkstatt, nicht die der Buchhaltung.
 
 Es läuft selbst gehostet im Firmennetz, die Daten bleiben im Betrieb. Die Mitarbeiter stempeln über eine Web-App auf dem Handy, die auch ohne Netz funktioniert.
+
+Funktionen, Fragen und Antworten sowie Hilfe bei der Einrichtung: [Website zum Handwerkerprogramm](https://winfo2024kuhn.github.io/erp-fuer-handwerksbetriebe/).
 
 ## Ausprobieren
 
@@ -134,4 +136,6 @@ Issues sind willkommen.
 
 ## Lizenz
 
-[AGPL v3](LICENSE). Nutzen, ändern und weitergeben ist erlaubt, auch im eigenen Betrieb. Wer eine geänderte Version als Dienst für andere anbietet, muss den Quellcode offenlegen. Eine kommerzielle Lizenz ohne diese Pflicht gibt es auf Anfrage. Verwendete Bibliotheken: [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+Copyright (C) 2026 Marvin Kuhn (Winfo2024Kuhn)
+
+Dieses Programm ist freie Software unter der [GNU Affero General Public License, Version 3](LICENSE) (AGPL v3), ohne jede Gewährleistung. Nutzen, ändern und weitergeben ist erlaubt, auch im eigenen Betrieb. Wer eine geänderte Version als Dienst für andere anbietet, muss den Quellcode offenlegen. Eine kommerzielle Lizenz ohne diese Pflicht gibt es auf Anfrage. Verwendete Bibliotheken: [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
