@@ -1,5 +1,7 @@
 # Installation & Einrichtung
 
+> Einrichtung lieber machen lassen? Anfrage über [handwerkerprogramm.com](https://handwerkerprogramm.com/anfrage/).
+
 > **Ziel:** Vom Download bis zum laufenden ERP-System in wenigen Minuten – ohne Vorkenntnisse.
 >
 > Die Datenbank ist immer **PostgreSQL 16**. Sie läuft als eigener Docker-Container und wird beim ersten Start automatisch eingerichtet.

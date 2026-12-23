@@ -9,6 +9,10 @@
 </p>
 
 <p align="center">
+  <a href="https://handwerkerprogramm.com/"><strong>handwerkerprogramm.com</strong></a> · <a href="#ausprobieren">Ausprobieren</a> · <a href="#installation">Installation</a> · <a href="https://handwerkerprogramm.com/anfrage/">Einrichtung anfragen</a>
+</p>
+
+<p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-AGPL_v3-blue" alt="AGPL v3" /></a>
   <img src="https://img.shields.io/badge/Java-25-orange?logo=openjdk" alt="Java 25" />
   <img src="https://img.shields.io/badge/Spring_Boot-4.1-6DB33F?logo=springboot&logoColor=white" alt="Spring Boot 4.1" />
@@ -30,7 +34,7 @@ Das Handwerkerprogramm ist ein kostenloses Open-Source-ERP für Handwerksbetrieb
 
 Es läuft selbst gehostet im Firmennetz, die Daten bleiben im Betrieb. Die Mitarbeiter stempeln über eine Web-App auf dem Handy, die auch ohne Netz funktioniert.
 
-Funktionen, Fragen und Antworten sowie Hilfe bei der Einrichtung: [Website zum Handwerkerprogramm](https://winfo2024kuhn.github.io/erp-fuer-handwerksbetriebe/).
+Funktionen, Fragen und Antworten sowie Hilfe bei der Einrichtung: [Website zum Handwerkerprogramm](https://handwerkerprogramm.com/).
 
 ## Ausprobieren
 
@@ -81,6 +85,8 @@ Die Demo ist ein erfundener Metallbaubetrieb: 3 Anfragen, 5 laufende und 30 abge
 </p>
 
 ## Installation
+
+**Einrichten lassen:** Wer nicht selbst installieren möchte, kann die Einrichtung auf [handwerkerprogramm.com](https://handwerkerprogramm.com/anfrage/) anfragen.
 
 **Im Betrieb (Windows-PC oder Linux-Server):** Ordner [`deployment/docker-server`](deployment/docker-server) auf den Rechner kopieren, unter Windows `Einrichten.cmd` doppelklicken, unter Linux `sudo ./einrichten.sh` ausführen. Das richtet PostgreSQL, das ERP, einen Updater und eine Netzsperre ein. Der Updater sichert jede Nacht um 2 Uhr die Datenbank (auf Wunsch zusätzlich mit den Dateien auf eine externe Festplatte oder in einen Cloud-Ordner), spielt um 3 Uhr neue Versionen ein, sichert davor noch einmal und rollt bei Fehlern zurück. Die Netzsperre lässt das ERP ins Internet (Mail, KI, Website), aber nicht ins übrige Firmennetz. Das ERP selbst kommt als fertiges Image aus der GitHub Container Registry. Anleitung: [EINRICHTEN.md](deployment/docker-server/EINRICHTEN.md).
 
