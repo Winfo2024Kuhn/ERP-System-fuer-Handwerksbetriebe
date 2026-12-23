@@ -14,13 +14,14 @@ import { KEINE_VERSCHIEBUNG } from './keineVerschiebung';
 import { useZiehZustand } from './ziehZustand';
 import { calculateSectionSubtotal, formatCurrency, gruppiereFuerAnzeige } from './helpers';
 import type { TiptapAenderungsArt } from '../tiptapVerlauf';
+import type { ChipArt } from './chip/chipPlatzhalter';
 import type { DocBlock, EditorInstance } from './types';
 
 /** Was ein Textbaustein im Bauabschnitt vom Editor braucht (wie auf oberster Ebene). */
 export interface TextAnbindung {
     prepareContent: (text: string) => string;
     serializeContent: (html: string) => string;
-    onZahlungszielChipClick?: (anchor: DOMRect) => void;
+    onChipClick?: (art: ChipArt, anker: DOMRect) => void;
     onInStammdatenSpeichern?: (id: string) => void;
 }
 
@@ -121,7 +122,7 @@ export function SectionHeaderBlock({
                         onEditorFocus={onEditorFocus}
                         prepareContent={textAnbindung?.prepareContent ?? (t => t)}
                         serializeContent={textAnbindung?.serializeContent ?? (h => h)}
-                        onZahlungszielChipClick={textAnbindung?.onZahlungszielChipClick}
+                        onChipClick={textAnbindung?.onChipClick}
                         onAddBelow={onAddBelow}
                         verlaufsModus={verlaufsModus}
                         onInStammdatenSpeichern={textAnbindung?.onInStammdatenSpeichern}

@@ -28,7 +28,7 @@ Dateien in diesem Ordner:
 6. **Systemschrift**, keine Webfonts.
 7. **`rounded-lg`** ist Standard, `rounded-2xl` für Dialoge, `rounded-3xl` für Handy-Sheets.
 8. **`shadow-sm`** für Karten, `shadow-lg` bei Hover, Glühen nur bei Hero/Kennzahl.
-9. **Drei Chip-Arten:** indigo Platzhalter, gelb Vorschauwert, rose *anklickbares* Zahlungsziel. Nur das letzte ist klickbar.
+9. **Drei Chip-Arten:** indigo Platzhalter, gelb Vorschauwert, rose *anklickbar* (Zahlungsziel, Leistungsdatum). Nur der rose Chip ist klickbar.
 10. **Nie eine leere Box beim Laden.** Skeleton (`motion-safe:animate-pulse`) → einblenden → `ImageOff`-Kachel bei Fehler.
 11. **Keine Zierbewegung; Rest hinter `motion-safe:`**; Icon-Knöpfe mit `aria-label` (+ `aria-expanded` beim Auf-/Zuklappen).
 12. **PDF-Maße des Dokumenteditors nicht nach Gefühl ändern** (10pt / 1.3 / 2pt spiegelt den PDF-Dienst).

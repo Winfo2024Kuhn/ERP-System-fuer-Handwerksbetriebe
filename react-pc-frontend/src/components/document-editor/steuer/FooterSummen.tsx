@@ -48,6 +48,7 @@ export function FooterSummen({ nettosumme, globalRabatt, istRestbetrag, steuer, 
     }
 
     const mwst = steuerBetrag(nachRabatt, steuer.satz);
+    const satz = formatProzent(steuer.satz * 100);
     return (
         <>
             <Wert name={`Netto${rest}`} betrag={nettosumme} />
@@ -58,25 +59,26 @@ export function FooterSummen({ nettosumme, globalRabatt, istRestbetrag, steuer, 
                     <span className="font-medium text-slate-600">{formatCurrency(nachRabatt)} €</span>
                 </div>
             )}
-            <Wert name={`MwSt ${formatProzent(steuer.satz * 100)}`} betrag={mwst} className="text-slate-500" />
+            {/* Mit Rabatt stehen vier Beträge da; auf schmalen Bildschirmen weicht die MwSt und steht dann nur am Brutto. */}
+            <Wert name={`MwSt ${satz}`} betrag={mwst} className="text-slate-500" rahmen={hatRabatt ? 'max-[1359px]:hidden' : undefined} />
             <Trenner />
-            <Endbetrag name="Brutto" betrag={nachRabatt + mwst} />
+            <Endbetrag name="Brutto" betrag={nachRabatt + mwst} titel={hatRabatt ? `enthält ${formatCurrency(mwst)}\u00a0€ MwSt (${satz})` : undefined} />
         </>
     );
 }
 
-function Wert({ name, betrag, className = 'font-medium text-slate-600' }: { name: string; betrag: number; className?: string }) {
+function Wert({ name, betrag, className = 'font-medium text-slate-600', rahmen }: { name: string; betrag: number; className?: string; rahmen?: string }) {
     return (
-        <div className="flex items-center gap-1.5">
+        <div className={cn('flex items-center gap-1.5', rahmen)}>
             <span className="text-slate-400">{name}:</span>
             <span className={className}>{formatCurrency(betrag)} €</span>
         </div>
     );
 }
 
-function Endbetrag({ name, betrag }: { name: string; betrag: number }) {
+function Endbetrag({ name, betrag, titel }: { name: string; betrag: number; titel?: string }) {
     return (
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5" title={titel}>
             <span className="font-bold text-slate-700">{name}:</span>
             <span className="font-bold text-rose-600">{formatCurrency(betrag)} €</span>
         </div>

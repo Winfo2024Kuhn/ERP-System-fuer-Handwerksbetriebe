@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { loesePlatzhalterAuf, type PlatzhalterQuelle } from './platzhalterAufloesen';
+import { KEINE_LEISTUNGSZEIT } from './leistung/leistungszeit';
 import type { KontextDaten } from './types';
 
 function quelle(kontext: KontextDaten = {}, weitere: Partial<PlatzhalterQuelle> = {}): PlatzhalterQuelle {
@@ -9,6 +10,7 @@ function quelle(kontext: KontextDaten = {}, weitere: Partial<PlatzhalterQuelle> 
         dokumentNummer: 'AN-2026-0001',
         datumIso: '2026-11-04',
         betreff: 'Geländer Treppenhaus',
+        leistung: KEINE_LEISTUNGSZEIT,
         ...weitere,
     };
 }
@@ -105,8 +107,19 @@ describe('loesePlatzhalterAuf: übrige Platzhalter unverändert', () => {
 
     it('löst Zahlungsziel auf oder lässt es auf Wunsch stehen', () => {
         expect(loesePlatzhalterAuf('{{ZAHLUNGSZIEL_TAGE}} Tage bis {{ZAHLUNGSZIEL}}', quelle(kontext))).toBe('14 Tage bis 18.11.2026');
-        expect(loesePlatzhalterAuf('{{ZAHLUNGSZIEL_TAGE}} Tage bis {{ZAHLUNGSZIEL}}', quelle(kontext), { zahlungszielPlatzhalterBehalten: true }))
+        expect(loesePlatzhalterAuf('{{ZAHLUNGSZIEL_TAGE}} Tage bis {{ZAHLUNGSZIEL}}', quelle(kontext), { chipPlatzhalterBehalten: true }))
             .toBe('{{ZAHLUNGSZIEL_TAGE}} Tage bis {{ZAHLUNGSZIEL}}');
+    });
+
+    it('löst das Leistungsdatum als Tag, Zeitraum oder leer auf und lässt es auf Wunsch stehen', () => {
+        const text = 'Leistungsdatum: {{ leistungsdatum }}';
+        expect(loesePlatzhalterAuf(text, quelle({}, { leistung: { von: '2026-12-05', bis: null } }))).toBe('Leistungsdatum: 05.12.2026');
+        expect(loesePlatzhalterAuf(text, quelle({}, { leistung: { von: '2026-12-01', bis: '2026-12-15' } })))
+            .toBe('Leistungsdatum: 01.12.2026 bis 15.12.2026');
+        expect(loesePlatzhalterAuf(text, quelle())).toBe('Leistungsdatum: ');
+        expect(loesePlatzhalterAuf('{{LEISTUNGSDATUM}}', quelle(), { chipPlatzhalterBehalten: true })).toBe('{{LEISTUNGSDATUM}}');
+        // „Datum wählen“ ist nur die Beschriftung des Chips und darf nie im PDF stehen.
+        expect(loesePlatzhalterAuf('am <span data-leistungsdatum-chip="datum">Datum wählen</span>', quelle())).toBe('am ');
     });
 
     it('wandelt einen Zahlungsziel-Chip zurück und löst ihn neu auf', () => {

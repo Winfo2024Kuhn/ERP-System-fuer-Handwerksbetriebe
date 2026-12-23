@@ -40,6 +40,9 @@ export interface AusgangsDokumentStand {
     storniert: boolean;
     digitalAngenommen?: boolean;
     zahlungszielTage: number;
+    /** Tag der Arbeit bzw. Beginn und Ende (ISO); ohne Angabe nichts eingetragen. */
+    leistungsdatum?: string | null;
+    leistungsdatumBis?: string | null;
     /** Umsatzsteuer des Dokuments, wie der Server sie liefert. */
     steuerart: Steuerart;
     mwstSatz: number;

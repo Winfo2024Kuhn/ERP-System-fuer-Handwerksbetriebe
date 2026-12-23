@@ -1,9 +1,10 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, type ReactNode } from 'react';
 import { ZahlungszielTageEingabe } from './ZahlungszielTageEingabe';
 import { Calendar, User, Hash, Building2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import type { Umsatzsteuer } from '../../lib/umsatzsteuer';
 import { FooterSummen } from './steuer/FooterSummen';
+import { LeistungsdatumFuss, type LeistungsdatumFussProps } from './leistung/LeistungsdatumFuss';
 
 const MONTHS = [
     'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
@@ -37,6 +38,8 @@ interface SummenFooterProps {
      * Liefert zurück, ob der Wert übernommen wurde. Fehlt = read-only.
      */
     onZahlungszielChange?: (tage: number) => Promise<boolean>;
+    /** Leistungsdatum, nur bei Rechnungen, Gutschrift und Storno; fehlt = nicht anzeigen. */
+    leistung?: LeistungsdatumFussProps;
     /**
      * Gutschrift: Positionen werden positiv erfasst, der Server speichert die
      * Beträge aber als Minus. Der Hinweis erklärt, warum hier kein Minus steht.
@@ -44,7 +47,7 @@ interface SummenFooterProps {
     istGutschrift?: boolean;
 }
 
-export function SummenFooter({ nettosumme, steuer, steuerFehler = false, blockCount, dokumentTypLabel, datum, kundennummer, projektnummer, betreff, isLocked, onDatumChange, globalRabatt, istRestbetrag, zahlungsziel, zahlungszielDatum, onZahlungszielChange, istGutschrift }: SummenFooterProps) {
+export function SummenFooter({ nettosumme, steuer, steuerFehler = false, blockCount, dokumentTypLabel, datum, kundennummer, projektnummer, betreff, isLocked, onDatumChange, globalRabatt, istRestbetrag, zahlungsziel, zahlungszielDatum, onZahlungszielChange, leistung, istGutschrift }: SummenFooterProps) {
     const formattedDatum = datum ? new Date(datum).toLocaleDateString('de-DE') : '–';
 
     // Inline calendar state (opens upward)
@@ -92,7 +95,7 @@ export function SummenFooter({ nettosumme, steuer, steuerFehler = false, blockCo
     return (
         <div data-testid="summenzeile" className="bg-white border-t border-slate-200 px-4 h-9 flex items-center justify-between text-[11px] flex-shrink-0">
             {/* Left: document info + Kopfdaten */}
-            <div className="flex items-center gap-2.5 text-slate-400 min-w-0 overflow-visible">
+            <div className="flex flex-1 items-center gap-2.5 text-slate-400 min-w-0 overflow-visible">
                 <span className="font-semibold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded text-[10px] flex-shrink-0">
                     {dokumentTypLabel}
                 </span>
@@ -155,35 +158,12 @@ export function SummenFooter({ nettosumme, steuer, steuerFehler = false, blockCo
                         </div>
                     )}
                 </div>
-                {kundennummer && (
+                {leistung && (
                     <>
                         <span className="text-slate-300">|</span>
-                        <div className="flex items-center gap-1 flex-shrink-0">
-                            <User className="w-3 h-3" />
-                            <span>KD {kundennummer}</span>
-                        </div>
+                        <LeistungsdatumFuss {...leistung} />
                     </>
                 )}
-                {projektnummer && (
-                    <>
-                        <span className="text-slate-300">|</span>
-                        <div className="flex items-center gap-1 flex-shrink-0">
-                            <Hash className="w-3 h-3" />
-                            <span>Projektnummer {projektnummer}</span>
-                        </div>
-                    </>
-                )}
-                {betreff && (
-                    <>
-                        <span className="text-slate-300">|</span>
-                        <div className="flex items-center gap-1 min-w-0">
-                            <Building2 className="w-3 h-3 flex-shrink-0" />
-                            <span className="truncate max-w-[200px]">{betreff}</span>
-                        </div>
-                    </>
-                )}
-                <span className="text-slate-300">|</span>
-                <span className="flex-shrink-0">{blockCount} {blockCount === 1 ? 'Block' : 'Blöcke'}</span>
                 {zahlungsziel !== undefined && (
                     <>
                         <span className="text-slate-300">|</span>
@@ -199,22 +179,50 @@ export function SummenFooter({ nettosumme, steuer, steuerFehler = false, blockCo
                                 <span className="text-slate-700">{zahlungsziel}</span>
                             )}
                             <span className="text-slate-500">Tage</span>
-                            {zahlungszielDatum && (
-                                <span className="text-slate-400">= fällig {zahlungszielDatum}</span>
-                            )}
                         </div>
                     </>
                 )}
+                {/* Was nicht mehr passt, rutscht in die nächste, verdeckte Zeile: So fällt ein
+                    Eintrag ganz weg, statt Zahlungsziel, Leistungsdatum oder Beträge zu verdrängen. */}
+                <div data-testid="summenzeile-nebenangaben" data-kuerzung-erlaubt className="-ml-2.5 flex h-9 min-w-0 flex-1 flex-wrap content-start gap-x-2.5 overflow-hidden">
+                    {/* Hält die erste Zeile offen, sonst stünde dort immer ein Eintrag, auch ein zu breiter. */}
+                    <span aria-hidden="true" className="h-9 w-0" />
+                    {zahlungsziel !== undefined && zahlungszielDatum && (
+                        <span className="flex h-9 flex-shrink-0 items-center whitespace-nowrap text-slate-400">= fällig {zahlungszielDatum}</span>
+                    )}
+                    {kundennummer && (
+                        <Nebenangabe>
+                            <User className="w-3 h-3" />
+                            <span>KD {kundennummer}</span>
+                        </Nebenangabe>
+                    )}
+                    {projektnummer && (
+                        <Nebenangabe>
+                            <Hash className="w-3 h-3" />
+                            <span>Projektnummer {projektnummer}</span>
+                        </Nebenangabe>
+                    )}
+                    {betreff && (
+                        <Nebenangabe>
+                            <Building2 className="w-3 h-3 flex-shrink-0" />
+                            <span className="truncate max-w-[200px]" title={betreff} data-kuerzung-erlaubt>{betreff}</span>
+                        </Nebenangabe>
+                    )}
+                    <Nebenangabe>
+                        <span>{blockCount} {blockCount === 1 ? 'Block' : 'Blöcke'}</span>
+                    </Nebenangabe>
+                </div>
             </div>
 
             {/* Right: summen */}
-            <div className="flex items-center gap-4 flex-shrink-0">
+            <div className="ml-4 flex items-center gap-4 flex-shrink-0">
                 {istGutschrift && (
                     <span
                         className="font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded text-[10px]"
                         title="Beträge hier positiv eintragen. Beim Speichern zählt die Gutschrift als Minus und mindert den offenen Betrag der Rechnung."
                     >
-                        Wird als Gutschrift (Minus) gebucht
+                        <span className="hidden 2xl:inline">Wird als Gutschrift (Minus) gebucht</span>
+                        <span className="2xl:hidden">Zählt als Minus</span>
                     </span>
                 )}
                 <FooterSummen
@@ -225,6 +233,16 @@ export function SummenFooter({ nettosumme, steuer, steuerFehler = false, blockCo
                     steuerFehler={steuerFehler}
                 />
             </div>
+        </div>
+    );
+}
+
+/** Eintrag mit Trennstrich davor, für Angaben, die bei wenig Platz wegfallen dürfen. */
+function Nebenangabe({ children }: { children: ReactNode }) {
+    return (
+        <div className="flex h-9 flex-shrink-0 items-center gap-2.5 whitespace-nowrap">
+            <span className="text-slate-300">|</span>
+            <div className="flex items-center gap-1">{children}</div>
         </div>
     );
 }

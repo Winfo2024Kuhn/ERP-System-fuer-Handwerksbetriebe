@@ -1,6 +1,7 @@
 import type { AusgangsGeschaeftsDokumentTyp } from '../../../types';
 import { EmailComposeModal } from '../../EmailComposeModal';
 import { DokumentDatumWahl } from '../DokumentDatumWahl';
+import { LeistungFrage, LeistungHinweis } from '../leistung/LeistungFrage';
 import { EmailFormatDialog } from '../EmailFormatDialog';
 import { EmailValidityDialog } from '../EmailValidityDialog';
 import { OnlineAnnahmeDialog } from '../OnlineAnnahmeDialog';
@@ -22,8 +23,14 @@ interface VersandDialogeProps {
 
 /** Alle Dialoge rund um Drucken, PDF herunterladen und E-Mail senden. */
 export function VersandDialoge({ versand, dokumentTyp, istRechnung, kontextDaten, betreff, emailBetreff, projektId, anfrageId }: VersandDialogeProps) {
-    const { versandDatum, druck, pdfExport, email, mailfenster } = versand;
-    const datumWahl = versandDatum.wahlProps && <DokumentDatumWahl {...versandDatum.wahlProps} />;
+    const { versandDatum, versandLeistung, druck, pdfExport, email, mailfenster } = versand;
+    const datumWahl = (
+        <>
+            {versandDatum.wahlProps && <DokumentDatumWahl {...versandDatum.wahlProps} />}
+            {versandLeistung.wahlProps && <LeistungFrage {...versandLeistung.wahlProps} rechnungsdatum={versandDatum.datum} />}
+            {versandLeistung.hinweis && <LeistungHinweis />}
+        </>
+    );
     const buchtBeimSenden = mailfenster.buchungBeimSenden;
 
     return (

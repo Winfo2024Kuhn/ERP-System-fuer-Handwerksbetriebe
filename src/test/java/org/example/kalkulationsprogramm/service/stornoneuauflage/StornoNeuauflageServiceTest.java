@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Optional;
 
 import org.example.kalkulationsprogramm.domain.Anfrage;
@@ -78,6 +79,8 @@ class StornoNeuauflageServiceTest {
         original.setBetragNetto(new BigDecimal("1000.00"));
         original.setMwstSatz(new BigDecimal("0.07"));
         original.setZahlungszielTage(21);
+        original.setLeistungsdatum(LocalDate.of(2026, 12, 1));
+        original.setLeistungsdatumBis(LocalDate.of(2026, 12, 15));
         original.setHtmlInhalt("<p>Rechnung</p>");
         original.setPositionenJson(POSITIONEN);
         original.setRechnungsadresseOverride("Max Mustermann\nMusterweg 1\n12345 Musterstadt");
@@ -132,6 +135,8 @@ class StornoNeuauflageServiceTest {
         assertThat(dto.getBetreff()).isEqualTo(original.getBetreff());
         assertThat(dto.getBetragNetto()).isEqualByComparingTo("1000.00");
         assertThat(dto.getZahlungszielTage()).isEqualTo(21);
+        assertThat(dto.getLeistungsdatum()).isEqualTo(LocalDate.of(2026, 12, 1));
+        assertThat(dto.getLeistungsdatumBis()).isEqualTo(LocalDate.of(2026, 12, 15));
         assertThat(dto.getHtmlInhalt()).isEqualTo("<p>Rechnung</p>");
         assertThat(dto.getPositionenJson()).isEqualTo(POSITIONEN);
         assertThat(dto.getRechnungsadresseOverride()).isEqualTo(original.getRechnungsadresseOverride());

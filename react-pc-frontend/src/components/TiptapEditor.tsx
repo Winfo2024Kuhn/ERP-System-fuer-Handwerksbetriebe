@@ -7,7 +7,7 @@ import Highlight from '@tiptap/extension-highlight';
 import { TextStyle } from '@tiptap/extension-text-style';
 import Color from '@tiptap/extension-color';
 import Underline from '@tiptap/extension-underline';
-import { ZahlungszielChip } from './document-editor/zahlungszielChipExtension';
+import { GESCHUETZTE_CHIPS } from './document-editor/chip/geschuetzterChip';
 import { aenderungsArtVon, setzeInhaltVonAussen, type TiptapAenderungsArt } from './tiptapVerlauf';
 import { EmailButton, type EmailButtonAttribute } from '../features/email/emailButtonExtension';
 import { EmailButtonDialog } from '../features/email/EmailButtonDialog';
@@ -93,7 +93,7 @@ export const TiptapEditor: React.FC<TiptapEditorProps> = ({ value, onChange, hid
                 inline: true,
                 allowBase64: true,
             }),
-            ZahlungszielChip,
+            ...GESCHUETZTE_CHIPS,
             ...(emailButtons
                 ? [EmailButton.configure({
                     onBearbeiten: (vorhanden, pos) => setButtonDialog({ pos, vorhanden }),

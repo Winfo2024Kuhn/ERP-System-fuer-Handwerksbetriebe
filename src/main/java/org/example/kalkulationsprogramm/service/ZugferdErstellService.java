@@ -155,7 +155,10 @@ public class ZugferdErstellService {
                 ? daten.getRechnungsdatum()
                 : LocalDate.now();
         invoice.setIssueDate(toDate(issueDate));
-        if (daten.getLeistungsdatum() != null) {
+        if (daten.getLeistungsdatumBis() != null) {
+            // Zeitraum (BG-14) statt Liefertag (BT-72): nur eine der beiden Angaben
+            invoice.setDetailedDeliveryPeriod(toDate(daten.getLeistungsdatum()), toDate(daten.getLeistungsdatumBis()));
+        } else if (daten.getLeistungsdatum() != null) {
             invoice.setDeliveryDate(toDate(daten.getLeistungsdatum()));
         }
         if (daten.getFaelligkeitsdatum() != null) {

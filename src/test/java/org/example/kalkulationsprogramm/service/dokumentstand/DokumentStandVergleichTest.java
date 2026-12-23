@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.service.dokumentstand;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -10,11 +11,12 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.example.kalkulationsprogramm.domain.Steuerart;
+import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
 
 class DokumentStandVergleichTest {
 
     private static DokumentStandInhalt inhalt(String positionenJson) {
-        return new DokumentStandInhalt("Geländer Musterstraße", null, new BigDecimal("0.19"), Steuerart.REGEL, 14, null, positionenJson);
+        return new DokumentStandInhalt("Geländer Musterstraße", null, new BigDecimal("0.19"), Steuerart.REGEL, 14, null, positionenJson, Leistungszeitraum.LEER);
     }
 
     private static String service(String id, String pos, String titel, double menge, String einheit, double preis) {
@@ -140,8 +142,8 @@ class DokumentStandVergleichTest {
     @Test
     @DisplayName("Kopfdaten: Betreff, Zahlungsziel, Rechnungsadresse, MwSt")
     void kopfdaten() {
-        DokumentStandInhalt alt = new DokumentStandInhalt("alt", null, new BigDecimal("0.19"), Steuerart.REGEL, 14, "Max Mustermann", "{}");
-        DokumentStandInhalt neu = new DokumentStandInhalt("neu", null, new BigDecimal("0.07"), Steuerart.REGEL, 30, "Erika Mustermann", "{}");
+        DokumentStandInhalt alt = new DokumentStandInhalt("alt", null, new BigDecimal("0.19"), Steuerart.REGEL, 14, "Max Mustermann", "{}", Leistungszeitraum.LEER);
+        DokumentStandInhalt neu = new DokumentStandInhalt("neu", null, new BigDecimal("0.07"), Steuerart.REGEL, 30, "Erika Mustermann", "{}", Leistungszeitraum.LEER);
         assertThat(DokumentStandVergleich.aenderungen(alt, neu)).containsExactly(
                 "Betreff: „alt“ → „neu“",
                 "Zahlungsziel: 14 → 30 Tage",
@@ -153,9 +155,9 @@ class DokumentStandVergleichTest {
     @DisplayName("Summe netto steht als letzte Zeile")
     void summeNettoZuletzt() {
         DokumentStandInhalt alt = new DokumentStandInhalt("x", new BigDecimal("1200.00"), null, Steuerart.REGEL, null, null,
-                json(service("a", "1", "Tor", 1, "Stk", 1200)));
+                json(service("a", "1", "Tor", 1, "Stk", 1200)), Leistungszeitraum.LEER);
         DokumentStandInhalt neu = new DokumentStandInhalt("x", new BigDecimal("1140"), null, Steuerart.REGEL, null, null,
-                "{\"blocks\":[" + service("a", "1", "Tor", 1, "Stk", 1200) + "],\"globalRabatt\":5}");
+                "{\"blocks\":[" + service("a", "1", "Tor", 1, "Stk", 1200) + "],\"globalRabatt\":5}", Leistungszeitraum.LEER);
         assertThat(DokumentStandVergleich.aenderungen(alt, neu))
                 .containsExactly("Rabatt 5 % gegeben", "Summe netto: 1.200,00 € → 1.140,00 €");
     }
@@ -164,11 +166,11 @@ class DokumentStandVergleichTest {
     @DisplayName("Umstellung auf Kleinunternehmer: verständlicher Satz, Summe ohne „netto“ erst danach")
     void umsatzsteuerUmgestellt() {
         DokumentStandInhalt mit = new DokumentStandInhalt("x", new BigDecimal("100"), new BigDecimal("0.19"),
-                Steuerart.REGEL, null, null, "{}");
+                Steuerart.REGEL, null, null, "{}", Leistungszeitraum.LEER);
         DokumentStandInhalt ohne = new DokumentStandInhalt("x", new BigDecimal("100"), BigDecimal.ZERO,
-                Steuerart.KLEINUNTERNEHMER, null, null, "{}");
+                Steuerart.KLEINUNTERNEHMER, null, null, "{}", Leistungszeitraum.LEER);
         DokumentStandInhalt ohneTeurer = new DokumentStandInhalt("x", new BigDecimal("120"), BigDecimal.ZERO,
-                Steuerart.KLEINUNTERNEHMER, null, null, "{}");
+                Steuerart.KLEINUNTERNEHMER, null, null, "{}", Leistungszeitraum.LEER);
         assertThat(DokumentStandVergleich.aenderungen(mit, ohne))
                 .containsExactly("Umsatzsteuer: 19 % → keine (Kleinunternehmer)");
         assertThat(DokumentStandVergleich.aenderungen(ohne, ohneTeurer)).last()
@@ -179,11 +181,11 @@ class DokumentStandVergleichTest {
     @DisplayName("Bauleistung § 13b eingeschaltet: Verlauf nennt den Grund, Fingerabdruck unterscheidet 0 % von 0 %")
     void bauleistungEingeschaltet() {
         DokumentStandInhalt mit = new DokumentStandInhalt("x", new BigDecimal("100"), new BigDecimal("0.19"),
-                Steuerart.REGEL, null, null, "{}");
+                Steuerart.REGEL, null, null, "{}", Leistungszeitraum.LEER);
         DokumentStandInhalt bauleistung = new DokumentStandInhalt("x", new BigDecimal("100"), BigDecimal.ZERO,
-                Steuerart.BAULEISTUNG_13B, null, null, "{}");
+                Steuerart.BAULEISTUNG_13B, null, null, "{}", Leistungszeitraum.LEER);
         DokumentStandInhalt klein = new DokumentStandInhalt("x", new BigDecimal("100"), BigDecimal.ZERO,
-                Steuerart.KLEINUNTERNEHMER, null, null, "{}");
+                Steuerart.KLEINUNTERNEHMER, null, null, "{}", Leistungszeitraum.LEER);
         assertThat(DokumentStandVergleich.aenderungen(mit, bauleistung))
                 .containsExactly("Umsatzsteuer: 19 % → keine (Bauleistung § 13b)");
         assertThat(DokumentStandVergleich.aenderungen(bauleistung, klein))
@@ -195,14 +197,14 @@ class DokumentStandVergleichTest {
     @DisplayName("Fingerabdruck alter Stände bleibt gleich, nur Kleinunternehmer ändert ihn")
     void fingerabdruckAlterStaende() throws Exception {
         DokumentStandInhalt regel = new DokumentStandInhalt("Tor", new BigDecimal("100.00"), new BigDecimal("0.1900"),
-                Steuerart.REGEL, 14, null, "{ \"a\": 1 }");
+                Steuerart.REGEL, 14, null, "{ \"a\": 1 }", Leistungszeitraum.LEER);
         // Von Hand nach der Regel gebildet, die vor der Kleinunternehmer-Einstellung galt
         String frueher = String.join("\u001f", "Tor", "100", "0.19", "14", "", "{\"a\":1}");
         String erwartet = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
                 .digest(frueher.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         assertThat(regel.fingerabdruck()).isEqualTo(erwartet);
         assertThat(new DokumentStandInhalt("Tor", new BigDecimal("100.00"), new BigDecimal("0.1900"),
-                Steuerart.KLEINUNTERNEHMER, 14, null, "{ \"a\": 1 }").fingerabdruck()).isNotEqualTo(erwartet);
+                Steuerart.KLEINUNTERNEHMER, 14, null, "{ \"a\": 1 }", Leistungszeitraum.LEER).fingerabdruck()).isNotEqualTo(erwartet);
     }
 
     @Test
@@ -211,9 +213,9 @@ class DokumentStandVergleichTest {
         String neuBloecke = IntStream.rangeClosed(1, 37)
                 .mapToObj(i -> service("p" + i, String.valueOf(i), "Teil " + i, 1, "Stk", 1))
                 .collect(Collectors.joining(","));
-        DokumentStandInhalt alt = new DokumentStandInhalt("x", BigDecimal.ZERO, null, Steuerart.REGEL, null, null, json());
+        DokumentStandInhalt alt = new DokumentStandInhalt("x", BigDecimal.ZERO, null, Steuerart.REGEL, null, null, json(), Leistungszeitraum.LEER);
         DokumentStandInhalt neu = new DokumentStandInhalt("x", new BigDecimal("37"), null, Steuerart.REGEL, null, null,
-                "{\"blocks\":[" + neuBloecke + "]}");
+                "{\"blocks\":[" + neuBloecke + "]}", Leistungszeitraum.LEER);
         List<String> saetze = DokumentStandVergleich.aenderungen(alt, neu);
         assertThat(saetze).hasSize(32);
         assertThat(saetze.get(29)).isEqualTo("Pos. 30 „Teil 30“ hinzugefügt");
@@ -276,5 +278,25 @@ class DokumentStandVergleichTest {
         List<String> saetze = DokumentStandVergleich.aenderungen(inhalt(json()),
                 inhalt(json(service("a", "1", "<script>alert(1)</script>Tor", 1, "Stk", 1))));
         assertThat(saetze).singleElement().satisfies(s -> assertThat(s).doesNotContain("<script>"));
+    }
+
+    @Test
+    @DisplayName("Leistungsdatum: Tag, Zeitraum und „nicht eingetragen“, direkt nach dem Zahlungsziel")
+    void leistungsdatum() {
+        LocalDate erster = LocalDate.of(2026, 12, 1);
+        LocalDate fuenfzehnter = LocalDate.of(2026, 12, 15);
+        assertThat(DokumentStandVergleich.aenderungen(mitLeistung(14, Leistungszeitraum.tag(fuenfzehnter)),
+                mitLeistung(30, new Leistungszeitraum(erster, fuenfzehnter)))).containsExactly(
+                "Zahlungsziel: 14 → 30 Tage", "Leistungsdatum: 15.12.2026 → 01.12.2026 bis 15.12.2026");
+        assertThat(DokumentStandVergleich.aenderungen(mitLeistung(14, Leistungszeitraum.LEER),
+                mitLeistung(14, Leistungszeitraum.tag(erster))))
+                .containsExactly("Leistungsdatum: nicht eingetragen → 01.12.2026");
+        assertThat(DokumentStandVergleich.aenderungen(mitLeistung(14, Leistungszeitraum.tag(erster)),
+                mitLeistung(14, Leistungszeitraum.LEER)))
+                .containsExactly("Leistungsdatum: 01.12.2026 → nicht eingetragen");
+    }
+
+    private static DokumentStandInhalt mitLeistung(int zahlungsziel, Leistungszeitraum leistung) {
+        return new DokumentStandInhalt("x", null, null, Steuerart.REGEL, zahlungsziel, null, "{}", leistung);
     }
 }

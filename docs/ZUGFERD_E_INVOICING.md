@@ -1,6 +1,6 @@
 # ZUGFeRD & E-Invoicing – Elektronische Rechnungsstellung
 
-> Stand: 23.12.2026 – Bauleistung nach § 13b UStG: Kategorie AE, 0 % und Pflichtsatz. Kleinunternehmer (§ 19 UStG): Kategorie E, 0 % und Befreiungsgrund. Stand 17.12.2026 – Käufer-USt-IdNr. (BT-48) und Leitweg-ID (BT-10) aus dem Kunden. Stand 12.10.2026 – Export mit echten Positionen, Steuersatz je Position, Zahlungsziel und Käuferanschrift; mit dem Mustang-Validator geprüft (PDF/A-3 und EN 16931 gültig).
+> Stand: 23.12.2026 – Leistungsdatum als Tag (BT-72) oder Zeitraum (BG-14) aus dem Dokument. Bauleistung nach § 13b UStG: Kategorie AE, 0 % und Pflichtsatz. Kleinunternehmer (§ 19 UStG): Kategorie E, 0 % und Befreiungsgrund. Stand 17.12.2026 – Käufer-USt-IdNr. (BT-48) und Leitweg-ID (BT-10) aus dem Kunden. Stand 12.10.2026 – Export mit echten Positionen, Steuersatz je Position, Zahlungsziel und Käuferanschrift; mit dem Mustang-Validator geprüft (PDF/A-3 und EN 16931 gültig).
 
 ## Übersicht
 
@@ -83,7 +83,8 @@ ZugferdDaten ausRechnung(RechnungDto rechnung)
 | Schlussrechnung | Abrechnungsverlauf mit Basisdokument | jede bereits gestellte Rechnung wird ein Abzug auf Belegebene („Bereits berechnet: Abschlagsrechnung Nr. …“) und ein Verweis auf die Vorrechnung (BG-3, Nummer und Datum) – wie im PDF nur mit Basisdokument. |
 | Käufer (BG-7/BG-8) | Kundenname, Kundennummer, Rechnungsanschrift | Die Anschrift ist im Editor Freitext; der Mapper zerlegt sie: letzte Zeile mit PLZ + Ort, darüber die Straße, alle übrigen Zeilen werden Adresszusatz. Land aus Kennzeichen (`A-1010 Wien`, `E-28001 Madrid`) oder einer Länderzeile direkt unter dem Ort (`Schweiz`), sonst **DE** (BR-11). Eine erste Zeile gleich dem Kundennamen wird übersprungen; fehlt der Name: „Kunde“. |
 | Fälligkeit (BT-9) | `zahlungszielTage` | Rechnungsdatum + Zahlungsziel; ohne Angabe **8 Tage** wie der Editor (`DEFAULT_ZAHLUNGSZIEL_TAGE`). Zahlungsbedingung (BT-20) auf Deutsch: „Zahlbar bis 11.11.2026.“ Nur für Rechnung, Teil-, Abschlags- und Schlussrechnung und nur, wenn etwas zu zahlen ist. Angebot, Auftragsbestätigung, Gutschrift und Storno mit positivem Betrag bekommen stattdessen „Keine Zahlung fällig.“ (BR-CO-25 verlangt eine der beiden Angaben). |
-| Leistungsdatum (BT-72) | `leistungsDatum` | `ActualDeliverySupplyChainEvent` |
+| Leistungsdatum, ein Tag (BT-72) | `leistungsDatum` | `ActualDeliverySupplyChainEvent`, kein `BillingSpecifiedPeriod`. Nichts eingetragen: Rechnungsdatum (Rückfall nur in `ZugferdRechnungMapper`). |
+| Leistungszeitraum (BG-14, BT-73/BT-74) | `leistungsDatum`, `leistungsDatumBis` | `BillingSpecifiedPeriod` mit `StartDateTime` und `EndDateTime` auf Belegebene, kein `ActualDeliverySupplyChainEvent`. |
 | Käuferreferenz (BT-10) | Leitweg-ID des Kunden (nur öffentlicher Auftraggeber) | `BuyerReference` über `Invoice.setReferenceNumber`. Ohne sie lehnen Behördenportale die Rechnung ab. Fehlt sie, fehlt das Element; die E-Rechnung entsteht trotzdem. |
 | USt-IdNr. des Käufers (BT-48) | USt-IdNr. des Kunden (Firma, öffentlicher Auftraggeber) | `SpecifiedTaxRegistration` mit `schemeID="VA"` über `TradeParty.setVATID`; fehlt sie, fehlt das Element. |
 | Verkäufer (BG-4) | Firmendaten | Name, Straße, PLZ, Ort, Land `DE`, USt-IdNr. und/oder Steuernummer (ohne USt-IdNr. dient die Steuernummer zugleich als Kennung, BR-CO-26), Kontakt (Geschäftsführer bzw. Firmenname, Telefon, E-Mail), Bankverbindung (IBAN, BIC), falls hinterlegt |
@@ -273,7 +274,7 @@ Der Dateiname wird nur genutzt, um den Dokumenttyp zu erraten – er ist keine e
 | Dokumentnummer | Invoice Number (BT-1) |
 | Dokumenttyp | Invoice Type Code (BT-3): 380, Gutschrift/Storno 381 |
 | Rechnungsdatum | Issue Date (BT-2) |
-| Leistungsdatum | Actual Delivery Date (BT-72) |
+| Leistungsdatum | Actual Delivery Date (BT-72) oder Invoicing Period (BG-14) |
 | Rechnungsdatum + Zahlungsziel | Due Date (BT-9), Payment Terms (BT-20) |
 | Kundenname, Kundennummer | Buyer Name (BT-44), Buyer ID (BT-46) |
 | Leitweg-ID des Kunden (gespeichert) | Buyer Reference (BT-10) |
@@ -344,7 +345,7 @@ Rechnungen an Privatkunden (B2C) sind nicht betroffen. Fristen und Ausnahmen (z.
 - **Schlussrechnung als Nachlass:** Die Vorrechnungen stehen als Abzug auf Belegebene (BG-20) plus Verweis (BG-3) im XML. Das ist gültig und betragsgleich mit dem PDF; manche Empfängersysteme buchen einen BG-20-Abzug aber als Preisnachlass. Alternativen wären negative Positionen je Vorrechnung oder „bereits gezahlt“ (BT-113) – fachlich offen. Der PDF-Hinweis auf die in den Vorrechnungen enthaltene Umsatzsteuer (§14 Abs. 5 UStG) steht nicht im XML.
 - **Mehrere Vorrechnungs-Verweise (BG-3):** Der Mustang-Validator (ZUGFeRD 2.3.3) akzeptiert sie. Ältere CII-Fassungen (ZUGFeRD 2.1/2.2) erlauben nur einen – mit dem KoSIT-Validator noch nicht gegengeprüft.
 - **Dokumentart:** Abschlags- und Schlussrechnung laufen als 380; die Bau-Codes 875/877 wären genauer. Der Editor bietet das ZUGFeRD-Format für jeden Dokumenttyp an, auch für Angebot und Auftragsbestätigung – die bekommen dann eine gültige E-Rechnung (380) mit „Keine Zahlung fällig.“, obwohl sie keine Rechnungen sind.
-- **Leistungsdatum:** Der Editor schickt als Leistungsdatum das Rechnungsdatum; PDF und XML zeigen deshalb beide dieses Datum.
+- **Leistungsdatum nicht eingetragen:** Das XML nennt dann das Rechnungsdatum (BT-72). Ein PDF mit Briefvorlage zeigt an `{{LEISTUNGSDATUM}}` dagegen nichts; der Server lehnt das Buchen deshalb nicht ab.
 - **XRechnung (reines XML für Behörden)** wird nicht erzeugt.
 
 ---
@@ -359,7 +360,8 @@ Rechnungen an Privatkunden (B2C) sind nicht betroffen. Fristen und Ausnahmen (z.
 | `typeCode` | `String` | Roher UNTDID-1001-Code aus der XML (nur beim Lesen) |
 | `rechnungsnummer` | `String` | Rechnungsnummer |
 | `rechnungsdatum` | `LocalDate` | Rechnungsdatum |
-| `leistungsdatum` | `LocalDate` | Leistungsdatum (nur beim Erstellen) |
+| `leistungsdatum` | `LocalDate` | Tag der Leistung (BT-72) oder Beginn des Zeitraums (BT-73); nur beim Erstellen |
+| `leistungsdatumBis` | `LocalDate` | Ende des Zeitraums (BT-74); `null` = einzelner Tag; nur beim Erstellen |
 | `faelligkeitsdatum` | `LocalDate` | Fälligkeitsdatum |
 | `zahlungsbedingung` | `String` | Zahlungsbedingung ohne Fälligkeit, etwa „Keine Zahlung fällig.“ (nur beim Erstellen) |
 | `betrag` | `BigDecimal` | Bruttobetrag |

@@ -22,6 +22,7 @@ import org.example.kalkulationsprogramm.service.RechnungPdfService.Abrechnungsve
 import org.example.kalkulationsprogramm.service.RechnungPdfService.ContentBlockDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.KopfdatenDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.RechnungDto;
+import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
 import org.example.kalkulationsprogramm.util.RabattRechner;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Element;
@@ -79,7 +80,10 @@ public class ZugferdRechnungMapper {
         daten.setGeschaeftsdokumentart(kopf.dokumentTyp());
         daten.setRechnungsnummer(kopf.rechnungsnummer());
         daten.setRechnungsdatum(kopf.rechnungsDatum());
-        daten.setLeistungsdatum(kopf.leistungsDatum());
+        // Nichts eingetragen: Die E-Rechnung nennt wie bisher das Rechnungsdatum
+        Leistungszeitraum leistung = kopf.leistung().oderTag(kopf.rechnungsDatum());
+        daten.setLeistungsdatum(leistung.von());
+        daten.setLeistungsdatumBis(leistung.bis());
         daten.setKundenName(kopf.kundenName());
         daten.setKundennummer(kopf.kundennummer());
         uebernimmAnschrift(daten, kopf.kundenName(), kopf.kundenAdresse());

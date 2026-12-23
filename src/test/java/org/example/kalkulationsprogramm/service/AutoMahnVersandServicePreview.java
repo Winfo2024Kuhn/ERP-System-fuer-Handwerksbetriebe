@@ -14,6 +14,7 @@ import org.example.kalkulationsprogramm.service.RechnungPdfService.ContentBlockD
 import org.example.kalkulationsprogramm.service.RechnungPdfService.KopfdatenDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.LayoutDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.RechnungDto;
+import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
 import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.junit.jupiter.api.Test;
 
@@ -108,7 +109,7 @@ class AutoMahnVersandServicePreview
         KopfdatenDto kopfdaten = new KopfdatenDto(
                 mahnNummer,
                 heute,
-                heute,
+                Leistungszeitraum.LEER,
                 kunde.getName(),
                 baueAdresseAusKunde(kunde),
                 typLabel + " — Rechnung " + rechnung.getDokumentid(),

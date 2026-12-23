@@ -216,11 +216,13 @@ body {
 }
 
 /* ========================================
-   Zahlungsziel-Chip (geschützter Platzhalter im Textbaustein)
+   Zahlungsziel- und Leistungsdatum-Chip (geschützte Platzhalter im Textbaustein,
+   siehe components/document-editor/chip/chipPlatzhalter.ts)
    Styling bewusst per Attribut-Selektor statt class im HTML,
    damit editor.getHTML() dem serialisierten Markup entspricht.
    ======================================== */
-[data-zahlungsziel-chip] {
+[data-zahlungsziel-chip],
+[data-leistungsdatum-chip] {
   display: inline-block;
   padding: 0 6px;
   border-radius: 6px;
@@ -234,9 +236,17 @@ body {
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-[data-zahlungsziel-chip]:hover {
+[data-zahlungsziel-chip]:hover,
+[data-leistungsdatum-chip]:hover {
   background-color: #ffe4e6; /* rose-100 */
   border-color: #fda4af; /* rose-300 */
+}
+
+/* Gesperrtes Dokument: Der Chip ist nur Text, also kein Zeiger und kein Hover. */
+.tiptap-editor-content[contenteditable="false"] :is([data-zahlungsziel-chip], [data-leistungsdatum-chip]) {
+  cursor: default;
+  background-color: #fff1f2; /* rose-50 */
+  border-color: #fecdd3; /* rose-200 */
 }
 
 /* Platzhalter-Chip in Textbausteinen (Karte und Editor, siehe

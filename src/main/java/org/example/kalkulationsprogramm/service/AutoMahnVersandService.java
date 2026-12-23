@@ -37,6 +37,7 @@ import org.example.kalkulationsprogramm.service.RechnungPdfService.ContentBlockD
 import org.example.kalkulationsprogramm.service.RechnungPdfService.KopfdatenDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.LayoutDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.RechnungDto;
+import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
 import org.example.kalkulationsprogramm.service.mail.SentMailArchiver;
 import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.example.kalkulationsprogramm.util.Briefanrede;
@@ -371,7 +372,8 @@ public class AutoMahnVersandService
         LocalDate neuesFaelligkeitsdatum = heute.plusDays(
                 Math.max(1, firma.getMahnverfahrenNeuesZahlungszielTage()));
 
-        Map<String, String> ctx = bauePlatzhalterKontext(rechnung, stufe, typLabel,
+        AusgangsGeschaeftsDokument angemahnt = angemahnt(rechnung);
+        Map<String, String> ctx = bauePlatzhalterKontext(rechnung, angemahnt, stufe, typLabel,
                 mahnNummer, heute, neuesFaelligkeitsdatum, tageUeberfaellig);
 
         EmailService.EmailContent mailInhalt = emailTextTemplateService.render(stufe.name(), ctx);
@@ -382,7 +384,7 @@ public class AutoMahnVersandService
             return false;
         }
 
-        byte[] pdfBytes = generierePdf(rechnung, typLabel, mahnNummer, heute,
+        byte[] pdfBytes = generierePdf(rechnung, angemahnt, typLabel, mahnNummer, heute,
                 neuesFaelligkeitsdatum, tageUeberfaellig, ctx);
 
         Path tempPdf = null;
@@ -536,10 +538,11 @@ public class AutoMahnVersandService
 
         String typLabel = labelFuer(stufe);
         String mahnNummer = generiereMahnNummer(rechnung, stufe);
-        Map<String, String> ctx = bauePlatzhalterKontext(rechnung, stufe, typLabel,
+        AusgangsGeschaeftsDokument angemahnt = angemahnt(rechnung);
+        Map<String, String> ctx = bauePlatzhalterKontext(rechnung, angemahnt, stufe, typLabel,
                 mahnNummer, heute, neuesFaelligkeitsdatum, tageUeberfaellig);
 
-        return generierePdf(rechnung, typLabel, mahnNummer, heute,
+        return generierePdf(rechnung, angemahnt, typLabel, mahnNummer, heute,
                 neuesFaelligkeitsdatum, tageUeberfaellig, ctx);
     }
 
@@ -595,10 +598,11 @@ public class AutoMahnVersandService
 
         String typLabel = labelFuer(stufe);
         String mahnNummer = generiereMahnNummer(rechnung, stufe);
-        Map<String, String> ctx = bauePlatzhalterKontext(rechnung, stufe, typLabel,
+        AusgangsGeschaeftsDokument angemahnt = angemahnt(rechnung);
+        Map<String, String> ctx = bauePlatzhalterKontext(rechnung, angemahnt, stufe, typLabel,
                 mahnNummer, heute, neuesFaelligkeitsdatum, tageUeberfaellig);
 
-        return generierePdf(rechnung, typLabel, mahnNummer, heute,
+        return generierePdf(rechnung, angemahnt, typLabel, mahnNummer, heute,
                 neuesFaelligkeitsdatum, tageUeberfaellig, ctx);
     }
 
@@ -636,6 +640,7 @@ public class AutoMahnVersandService
      * Konfiguration funktioniert.</p>
      */
     private byte[] generierePdf(ProjektGeschaeftsdokument rechnung,
+                                AusgangsGeschaeftsDokument angemahnt,
                                 String typLabel,
                                 String mahnNummer,
                                 LocalDate heute,
@@ -646,7 +651,7 @@ public class AutoMahnVersandService
         KopfdatenDto kopfdaten = new KopfdatenDto(
                 mahnNummer,
                 heute,
-                heute,
+                leistungVon(angemahnt),
                 ctx.getOrDefault("KUNDENNAME", ""),
                 ctx.getOrDefault("KUNDENADRESSE", ""),
                 typLabel + " — Rechnung " + nullSafe(rechnung.getDokumentid()),
@@ -682,16 +687,25 @@ public class AutoMahnVersandService
                 null,                                // kein Betrag-Override — der Summen-Block wird
                                                      // bei Mahnungen ohnehin unterdrückt (RechnungSummenPdf)
                 null,
-                steuerVon(rechnung));
+                steuerVon(angemahnt));
         return rechnungPdfService.generatePdfBytes(dto);
     }
 
-    /** Umsatzsteuer der angemahnten Rechnung; Altrechnungen ohne Ausgangsdokument sind immer regelbesteuert. */
-    private DokumentSteuer steuerVon(ProjektGeschaeftsdokument rechnung)
+    /** Das Ausgangsdokument zur angemahnten Rechnung; Altrechnungen haben keins ({@code null}). */
+    private AusgangsGeschaeftsDokument angemahnt(ProjektGeschaeftsdokument rechnung)
     {
-        return ausgangsGeschaeftsDokumentRepository.findByDokumentNummer(rechnung.getDokumentid())
-                .map(DokumentSteuer::aus)
-                .orElseGet(() -> DokumentSteuer.fuer(Steuerart.REGEL));
+        return ausgangsGeschaeftsDokumentRepository.findByDokumentNummer(rechnung.getDokumentid()).orElse(null);
+    }
+
+    private static Leistungszeitraum leistungVon(AusgangsGeschaeftsDokument angemahnt)
+    {
+        return angemahnt != null ? Leistungszeitraum.von(angemahnt) : Leistungszeitraum.LEER;
+    }
+
+    /** Altrechnungen ohne Ausgangsdokument sind immer regelbesteuert. */
+    private static DokumentSteuer steuerVon(AusgangsGeschaeftsDokument angemahnt)
+    {
+        return angemahnt != null ? DokumentSteuer.aus(angemahnt) : DokumentSteuer.fuer(Steuerart.REGEL);
     }
 
     /**
@@ -893,6 +907,7 @@ public class AutoMahnVersandService
     // ======================= Kontext / Helpers =======================
 
     private static Map<String, String> bauePlatzhalterKontext(ProjektGeschaeftsdokument rechnung,
+                                                                AusgangsGeschaeftsDokument angemahnt,
                                                                 Mahnstufe stufe,
                                                                 String typLabel,
                                                                 String mahnNummer,
@@ -924,6 +939,7 @@ public class AutoMahnVersandService
         ctx.put("RECHNUNGSNUMMER", nullSafe(rechnung.getDokumentid()));
         ctx.put("DOKUMENTTYP", typLabel);
         ctx.put("DATUM", heute.format(DATUM_FORMAT));
+        ctx.put("LEISTUNGSDATUM", leistungVon(angemahnt).text());
         ctx.put("BETRAG", formatBetrag(rechnung.getOffenerBetrag()));
         ctx.put("BETREFF", typLabel + " — Rechnung " + nullSafe(rechnung.getDokumentid()));
         // Zahlungsziel = neue Mahn-Frist (so verstanden der Empfänger das Wort)

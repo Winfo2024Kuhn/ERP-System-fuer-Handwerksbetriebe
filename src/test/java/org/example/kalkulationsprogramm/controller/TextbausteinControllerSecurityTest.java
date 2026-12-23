@@ -94,7 +94,7 @@ class TextbausteinControllerSecurityTest {
     void platzhalterMitBeispielUndGruppe() throws Exception {
         mvc.perform(get("/api/textbausteine/placeholders"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(16))
+                .andExpect(jsonPath("$.length()").value(17))
                 .andExpect(jsonPath("$[1].token").value("{{KUNDENNAME}}"))
                 .andExpect(jsonPath("$[1].label").value("Kundenname"))
                 .andExpect(jsonPath("$[1].beschreibung").value("Name bzw. Firma des Kunden"))

@@ -23,6 +23,7 @@ import org.example.kalkulationsprogramm.service.RechnungPdfService.FormBlockDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.KopfdatenDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.LayoutDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.RechnungDto;
+import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
 import org.example.kalkulationsprogramm.service.mail.SentMailArchiver;
 import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.example.kalkulationsprogramm.util.Briefanrede;
@@ -653,6 +654,7 @@ public class AutoAuftragsbestaetigungVersandService
         ctx.put("RECHNUNGSNUMMER", nullSafe(ab.getDokumentNummer()));
         ctx.put("DOKUMENTTYP", "Auftragsbestätigung");
         ctx.put("DATUM", ab.getDatum() != null ? ab.getDatum().format(DATUM_FORMAT) : "");
+        ctx.put("LEISTUNGSDATUM", Leistungszeitraum.von(ab).text());
         ctx.put("BETREFF", nullSafe(ab.getBetreff()));
         ctx.put("BAUVORHABEN", nullSafe(ermittleBauvorhaben(ab)));
         ctx.put("PROJEKTNUMMER", nullSafe(ermittleProjektnummer(ab)));
@@ -927,7 +929,7 @@ public class AutoAuftragsbestaetigungVersandService
         return new KopfdatenDto(
                 ab.getDokumentNummer(),
                 ab.getDatum() != null ? ab.getDatum() : LocalDate.now(),
-                ab.getDatum() != null ? ab.getDatum() : LocalDate.now(),
+                Leistungszeitraum.von(ab),
                 kunde != null ? kunde.getName() : null,
                 kundenAdresse,
                 ab.getBetreff(),

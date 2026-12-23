@@ -10,8 +10,8 @@ import java.util.Objects;
  * hat – z. B. „Pos. 3 „Geländer“ gelöscht“, „Rabatt 5 % gegeben“, „Preis Pos. 2: 120,00 € → 95,00 €“.
  *
  * <p>Reine Klasse ohne Spring und Datenbank. Reihenfolge der Sätze: Kopfdaten (Betreff,
- * Zahlungsziel, Umsatzsteuer, Rechnungsadresse), Bauabschnitte, Positionen, Texte, Reihenfolge,
- * Gesamtrabatt. Höchstens {@value #MAX_SAETZE} Sätze, der Rest wird gezählt; eine geänderte
+ * Zahlungsziel, Leistungsdatum, Umsatzsteuer, Rechnungsadresse), Bauabschnitte, Positionen, Texte,
+ * Reihenfolge, Gesamtrabatt. Höchstens {@value #MAX_SAETZE} Sätze, der Rest wird gezählt; eine geänderte
  * Netto-Summe steht immer als letzte Zeile. Kaputtes JSON führt nie zu einer Ausnahme.</p>
  */
 public final class DokumentStandVergleich {
@@ -65,12 +65,19 @@ public final class DokumentStandVergleich {
         if (!Objects.equals(a.zahlungszielTage(), n.zahlungszielTage())) {
             saetze.add("Zahlungsziel: " + tage(a.zahlungszielTage()) + " → " + tage(n.zahlungszielTage()) + " Tage");
         }
+        if (!a.leistung().equals(n.leistung())) {
+            saetze.add("Leistungsdatum: " + leistung(a) + " → " + leistung(n));
+        }
         if (a.steuerart() != n.steuerart() || !gleich(a.mwstSatz(), n.mwstSatz())) {
             saetze.add("Umsatzsteuer: " + umsatzsteuer(a) + " → " + umsatzsteuer(n));
         }
         if (!text(a.rechnungsadresseOverride()).equals(text(n.rechnungsadresseOverride()))) {
             saetze.add("Rechnungsadresse geändert");
         }
+    }
+
+    private static String leistung(DokumentStandInhalt inhalt) {
+        return inhalt.leistung().istLeer() ? "nicht eingetragen" : inhalt.leistung().text();
     }
 
     private static String umsatzsteuer(DokumentStandInhalt inhalt) {

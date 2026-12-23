@@ -59,6 +59,7 @@ public class FormularTemplateService {
             "{{KUNDENNAME}}",
             "{{KUNDENNUMMER}}",
             "{{DATUM}}",
+            "{{LEISTUNGSDATUM}}",
             "{{SEITENZAHL}}",
             "{{DOKUMENTTYP}}");
 

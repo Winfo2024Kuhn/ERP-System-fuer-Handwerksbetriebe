@@ -151,6 +151,8 @@ public class StornoNeuauflageService {
         dto.setBetreff(original.getBetreff());
         dto.setBetragNetto(ohneBetragspruefung ? null : betragFuerPruefung(original));
         dto.setZahlungszielTage(original.getZahlungszielTage());
+        dto.setLeistungsdatum(original.getLeistungsdatum());
+        dto.setLeistungsdatumBis(original.getLeistungsdatumBis());
         dto.setHtmlInhalt(original.getHtmlInhalt());
         dto.setPositionenJson(ohneBetragspruefung ? null : original.getPositionenJson());
         dto.setRechnungsadresseOverride(original.getRechnungsadresseOverride());

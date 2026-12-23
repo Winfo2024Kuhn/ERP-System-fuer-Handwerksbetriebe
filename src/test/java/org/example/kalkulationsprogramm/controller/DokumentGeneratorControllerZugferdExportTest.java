@@ -135,7 +135,7 @@ class DokumentGeneratorControllerZugferdExportTest {
     }
 
     private static KopfdatenRequest kopf(String nummer, Integer zahlungszielTage) {
-        return new KopfdatenRequest(nummer, "2026-10-12", "2026-10-05", "Max Mustermann",
+        return new KopfdatenRequest(nummer, "2026-10-12", "2026-10-05", null, "Max Mustermann",
                 "Musterweg 7\n54321 Beispielstadt", "Badsanierung", "K-1001", null, null, null, null, null,
                 zahlungszielTage);
     }
@@ -452,7 +452,7 @@ class DokumentGeneratorControllerZugferdExportTest {
         void ueberlangeUndSchadhafteEingabenErgebenTrotzdemEineGueltigeERechnung() throws Exception {
             when(firmeninformationService.getFirmeninformation()).thenReturn(musterbetrieb());
             String lang = "Fliesen ".repeat(1_500); // 12.000 Zeichen
-            KopfdatenRequest kopf = new KopfdatenRequest("RE-2026-0042", "2026-10-12", "2026-10-05",
+            KopfdatenRequest kopf = new KopfdatenRequest("RE-2026-0042", "2026-10-12", "2026-10-05", null,
                     "<script>alert(1)</script>", lang + "\n'; DROP TABLE x; --\n54321 Beispielstadt", "Bad", "K-1001",
                     null, null, null, null, null, 14);
             List<DocBlockRequest> bloecke = List.of(new DocBlockRequest("1", "SERVICE", null, "1",

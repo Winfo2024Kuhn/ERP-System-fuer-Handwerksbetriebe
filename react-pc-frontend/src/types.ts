@@ -1007,6 +1007,10 @@ export interface AusgangsGeschaeftsDokument {
   mwstBetrag?: number;
   abschlagsNummer?: number;
   zahlungszielTage?: number;
+  /** Tag der Arbeit bzw. Beginn (ISO); null = nichts eingetragen. */
+  leistungsdatum?: string | null;
+  /** Ende des Zeitraums (ISO); null = ein einzelner Tag. */
+  leistungsdatumBis?: string | null;
   versandDatum?: string;
   // Status
   gebucht: boolean;
@@ -1071,6 +1075,8 @@ export interface AusgangsGeschaeftsDokumentErstellen {
   betreff?: string;
   betragNetto?: number;
   zahlungszielTage?: number;
+  leistungsdatum: string | null;
+  leistungsdatumBis: string | null;
   htmlInhalt?: string;
   positionenJson?: string;
   projektId?: number;

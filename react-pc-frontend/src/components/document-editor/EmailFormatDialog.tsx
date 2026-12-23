@@ -14,7 +14,7 @@ interface EmailFormatDialogProps {
     pdfLabel?: string;
     zugferdLabel?: string;
     loadingText?: string;
-    /** Frage „Datum oben auf dem Dokument“ über der Formatwahl. */
+    /** Fragen zu Datum und Leistungsdatum über der Formatwahl. */
     datumWahl?: ReactNode;
     /** Warum gerade kein Format gewählt werden kann (z. B. Datum fehlt). */
     gesperrtGrund?: string | null;
@@ -27,7 +27,7 @@ export function EmailFormatDialog({ isOpen, onClose, onSelect, loading, title, d
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-            <div role="dialog" aria-modal="true" aria-labelledby={titelId} className="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 overflow-hidden" onClick={e => e.stopPropagation()}>
+            <div role="dialog" aria-modal="true" aria-labelledby={titelId} className="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 max-h-[calc(100vh-2rem)] overflow-y-auto" onClick={e => e.stopPropagation()}>
                 {/* Header */}
                 <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
                     <h3 id={titelId} className="text-base font-semibold text-slate-900">{title || 'Dokument per E-Mail senden'}</h3>

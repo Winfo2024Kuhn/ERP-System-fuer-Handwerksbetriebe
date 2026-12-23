@@ -12,6 +12,7 @@ import org.example.kalkulationsprogramm.service.AutoAuftragsbestaetigungVersandS
 import org.example.kalkulationsprogramm.service.RechnungPdfService.ContentBlockDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.KopfdatenDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.RechnungDto;
+import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
 import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.junit.jupiter.api.Test;
 
@@ -74,7 +75,7 @@ class AutoAuftragsbestaetigungVersandServicePreview {
         KopfdatenDto kopfdaten = new KopfdatenDto(
                 ab.getDokumentNummer(),
                 ab.getDatum(),
-                ab.getDatum(),
+                Leistungszeitraum.von(ab),
                 ab.getKunde() != null ? ab.getKunde().getName() : null,
                 baueAdresseAusKunde(ab.getKunde()),
                 ab.getBetreff(),

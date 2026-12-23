@@ -14,6 +14,7 @@ import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.repository.AusgangsDokumentOffeneBearbeitungRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsDokumentStandRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
+import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -144,6 +145,7 @@ public class DokumentStandService {
         stand.setSteuerart(dokument.getSteuerart());
         stand.setMwstSatz(dokument.getMwstSatz());
         stand.setZahlungszielTage(dokument.getZahlungszielTage());
+        Leistungszeitraum.von(dokument).setzeAn(stand);
         stand.setRechnungsadresseOverride(dokument.getRechnungsadresseOverride());
         stand.setPositionenJson(dokument.getPositionenJson());
         stand.setHtmlInhalt(dokument.getHtmlInhalt());

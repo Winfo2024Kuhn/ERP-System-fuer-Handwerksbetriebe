@@ -23,6 +23,7 @@ function stand(teil: Partial<StandDetail> = {}): StandDetail {
         id: 3, nummer: 3, art: 'EXPORT', festgehaltenAm: '2026-11-12T14:32:00', festgehaltenVon: 'Max Mustermann',
         bearbeitetVon: [], betragNetto: 950, steuerart: 'REGEL', aenderungen: [], wiederhergestelltAusNummer: null, aktuell: false,
         pdfVorhanden: true, betreff: 'Geländer Edelstahl', datum: '2026-11-12', mwstSatz: 0.19, zahlungszielTage: 14,
+        leistungsdatum: null, leistungsdatumBis: null,
         rechnungsadresseOverride: null,
         positionenJson: JSON.stringify({ blocks: [{ id: 'alt', type: 'SERVICE' }], globalRabatt: 5 }),
         htmlInhalt: '<p>alt</p>', dokumentBearbeitbar: true,
@@ -47,6 +48,14 @@ describe('ueberlagereDokumentMitStand', () => {
         expect(ergebnis.id).toBe(5);
         expect(ergebnis.kundenName).toBe('Max Mustermann');
         expect(DOKUMENT.betreff).toBe('Geländer neu');
+    });
+
+    it('zeigt das Leistungsdatum des Stands, nicht das heutige', () => {
+        const heute = { ...DOKUMENT, leistungsdatum: '2026-12-20', leistungsdatumBis: '2026-12-22' };
+        const mitTag = ueberlagereDokumentMitStand(heute, stand({ leistungsdatum: '2026-11-10' }));
+        expect([mitTag.leistungsdatum, mitTag.leistungsdatumBis]).toEqual(['2026-11-10', null]);
+        const ohne = ueberlagereDokumentMitStand(heute, stand());
+        expect([ohne.leistungsdatum, ohne.leistungsdatumBis]).toEqual([null, null]);
     });
 
     it('setzt die Adresse des Stands auch als angezeigte Adresse (Dokument ohne Kunde und Projekt)', () => {

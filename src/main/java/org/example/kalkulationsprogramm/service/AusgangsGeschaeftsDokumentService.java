@@ -56,6 +56,7 @@ import org.example.kalkulationsprogramm.repository.ProduktkategorieRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
+import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -244,6 +245,7 @@ public class AusgangsGeschaeftsDokumentService {
         dokument.setBetreff(dto.getBetreff());
         dokument.setBetragNetto(dto.getBetragNetto());
         dokument.setZahlungszielTage(dto.getZahlungszielTage());
+        Leistungszeitraum.geprueft(dto.getLeistungsdatum(), dto.getLeistungsdatumBis()).setzeAn(dokument);
         dokument.setHtmlInhalt(dto.getHtmlInhalt());
         dokument.setPositionenJson(dto.getPositionenJson());
         dokument.setRechnungsadresseOverride(dto.getRechnungsadresseOverride());
@@ -557,6 +559,8 @@ public class AusgangsGeschaeftsDokumentService {
             throw new RuntimeException("Dokument ist gesperrt und kann nicht mehr bearbeitet werden.");
         }
 
+        // Wie die Anschrift: Der gesendete Wert gilt immer, null löscht
+        Leistungszeitraum.geprueft(dto.getLeistungsdatum(), dto.getLeistungsdatumBis()).setzeAn(dokument);
         if (dto.getBetreff() != null) dokument.setBetreff(dto.getBetreff());
         if (dto.getDatum() != null) dokument.setDatum(dto.getDatum());
         if (dto.getBetragNetto() != null) dokument.setBetragNetto(dto.getBetragNetto());
@@ -933,6 +937,7 @@ public class AusgangsGeschaeftsDokumentService {
                 + " (zu " + originalTypLabel + " " + original.getDokumentNummer() + ")");
 
         storno.setRechnungsadresseOverride(original.getRechnungsadresseOverride());
+        Leistungszeitraum.von(original).setzeAn(storno);
 
         // Stornos mindern den Umsatz unabhängig vom Vorzeichen des Originals. Das Storno einer
         // Gutschrift hebt deren Minderung auf und steht deshalb positiv.
@@ -1064,7 +1069,8 @@ public class AusgangsGeschaeftsDokumentService {
      * Neue Gutschrift zu einer Rechnung. Kunde, Projekt, Anfrage, Rechnungsanschrift und
      * Steuersatz kommen immer von der Rechnung (§ 17 UStG: berichtigt wird zum Satz des
      * ursprünglichen Umsatzes). Der Betrag kommt aus den eigenen Positionen, ohne sie ist es
-     * die ganze Rechnung. Das Minus setzt {@link #normalisiereStornobetraege}.
+     * die ganze Rechnung. Das Leistungsdatum ist nur vorbelegt und bleibt änderbar.
+     * Das Minus setzt {@link #normalisiereStornobetraege}.
      */
     private void bereiteGutschriftVor(AusgangsGeschaeftsDokument gutschrift, AusgangsGeschaeftsDokument rechnung,
             String eigenePositionenJson) {
@@ -1072,6 +1078,9 @@ public class AusgangsGeschaeftsDokumentService {
         dokumentRepository.sperreZumGutschreiben(rechnung.getId());
         pruefeGutschriftBasis(rechnung);
         uebernehmeRechnungsbezug(gutschrift, rechnung);
+        if (Leistungszeitraum.von(gutschrift).istLeer()) {
+            Leistungszeitraum.von(rechnung).setzeAn(gutschrift);
+        }
         BigDecimal netto = eigenePositionenJson != null
                 ? PositionenNetto.ausJson(eigenePositionenJson)
                 : rechnung.getBetragNetto();
@@ -2172,6 +2181,8 @@ public class AusgangsGeschaeftsDokumentService {
         dto.setStorniertAm(dokument.getStorniertAm());
         dto.setDigitalAngenommen(dokument.isDigitalAngenommen());
         dto.setZahlungszielTage(dokument.getZahlungszielTage());
+        dto.setLeistungsdatum(dokument.getLeistungsdatum());
+        dto.setLeistungsdatumBis(dokument.getLeistungsdatumBis());
         dto.setVersandDatum(dokument.getVersandDatum());
         dto.setBearbeitbar(dokument.istBearbeitbar());
         dto.setWiederherstellungsZaehler(dokument.getWiederherstellungsZaehler());

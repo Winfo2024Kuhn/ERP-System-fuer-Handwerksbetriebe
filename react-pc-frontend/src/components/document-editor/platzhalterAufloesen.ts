@@ -1,6 +1,8 @@
 import { AUSGANGS_GESCHAEFTSDOKUMENT_TYPEN } from '../../types';
 import { anredeText, briefanrede } from '../../lib/briefanrede';
-import { DEFAULT_ZAHLUNGSZIEL_TAGE, berechneZahlungszielDatum, chipHtmlToZahlungszielPlaceholder } from './helpers';
+import { chipsZuPlatzhaltern } from './chip/chipPlatzhalter';
+import { DEFAULT_ZAHLUNGSZIEL_TAGE, berechneZahlungszielDatum } from './helpers';
+import { leistungszeitText, type Leistungszeit } from './leistung/leistungszeit';
 import type { KontextDaten } from './types';
 
 /** Alles, woraus die Platzhalter eines Dokuments ihre Werte nehmen. */
@@ -11,17 +13,18 @@ export interface PlatzhalterQuelle {
     /** Dokumentdatum `YYYY-MM-DD`; fehlt es, gilt heute. */
     datumIso: string | undefined;
     betreff: string;
+    leistung: Leistungszeit;
 }
 
 export interface PlatzhalterOptionen {
     /** Ohne Dokumentnummer „VORSCHAU“ (Standard) statt „ENTWURF“ einsetzen. */
     vorschau?: boolean;
     /**
-     * {{ZAHLUNGSZIEL}} und {{ZAHLUNGSZIEL_TAGE}} stehen lassen, damit der
-     * Editor sie als geschützte Chips zeigt, statt sie als Klartext
-     * einzufrieren. PDF und Vorschau lösen beide zu aktuellen Werten auf.
+     * {{ZAHLUNGSZIEL}}, {{ZAHLUNGSZIEL_TAGE}} und {{LEISTUNGSDATUM}} stehen
+     * lassen, damit der Editor sie als geschützte Chips zeigt, statt sie als
+     * Klartext einzufrieren. PDF und Vorschau lösen sie zu aktuellen Werten auf.
      */
-    zahlungszielPlatzhalterBehalten?: boolean;
+    chipPlatzhalterBehalten?: boolean;
 }
 
 /**
@@ -35,7 +38,7 @@ export interface PlatzhalterOptionen {
 const PLATZHALTER = /\{\{\s*anrede\s*\}\}(?:\s|&nbsp;)*\{\{\s*(ansprechpartner|kundenname)\s*\}\}|\{\{\s*([a-zA-Z0-9_äöüÄÖÜß]+)\s*\}\}/gi;
 
 function baueWerte(quelle: PlatzhalterQuelle, optionen: PlatzhalterOptionen): Record<string, string> {
-    const { kontext, dokumentTyp, dokumentNummer, datumIso, betreff } = quelle;
+    const { kontext, dokumentTyp, dokumentNummer, datumIso, betreff, leistung } = quelle;
     const dokumentTypLabel = AUSGANGS_GESCHAEFTSDOKUMENT_TYPEN.find(t => t.value === dokumentTyp)?.label || dokumentTyp;
     const nummer = dokumentNummer || ((optionen.vorschau ?? true) ? 'VORSCHAU' : 'ENTWURF');
     const zahlungszielTage = kontext.zahlungsziel ?? DEFAULT_ZAHLUNGSZIEL_TAGE;
@@ -56,9 +59,10 @@ function baueWerte(quelle: PlatzhalterQuelle, optionen: PlatzhalterOptionen): Re
         BEZUGSDOKUMENTNUMMER: kontext.bezugsdokument || '',
         BEZUGSDOKUMENTTYP: kontext.bezugsdokumentTyp || '',
         BEZUGSDOKUMENTDATUM: kontext.bezugsdokumentDatum || '',
-        ...(optionen.zahlungszielPlatzhalterBehalten ? {} : {
+        ...(optionen.chipPlatzhalterBehalten ? {} : {
             ZAHLUNGSZIEL: berechneZahlungszielDatum(datumIso, zahlungszielTage),
             ZAHLUNGSZIEL_TAGE: String(zahlungszielTage),
+            LEISTUNGSDATUM: leistungszeitText(leistung),
         }),
     };
 }
@@ -75,9 +79,9 @@ function baueWerte(quelle: PlatzhalterQuelle, optionen: PlatzhalterOptionen): Re
  */
 export function loesePlatzhalterAuf(text: string, quelle: PlatzhalterQuelle, optionen: PlatzhalterOptionen = {}): string {
     if (!text) return text;
-    // Defensiv: Steht ein Zahlungsziel-Chip im Inhalt, zuerst zurück zum
-    // Platzhalter, damit im PDF immer das aktuelle Datum steht.
-    const normalisiert = chipHtmlToZahlungszielPlaceholder(text);
+    // Defensiv: Steht ein geschützter Chip im Inhalt, zuerst zurück zum
+    // Platzhalter, damit im PDF immer der aktuelle Wert steht.
+    const normalisiert = chipsZuPlatzhaltern(text);
     const werte = baueWerte(quelle, optionen);
     return normalisiert.replace(PLATZHALTER, (treffer, paarName: string | undefined, schluessel: string | undefined) => {
         if (paarName) return briefanrede(quelle.kontext.anrede, werte[paarName.toUpperCase()]);
