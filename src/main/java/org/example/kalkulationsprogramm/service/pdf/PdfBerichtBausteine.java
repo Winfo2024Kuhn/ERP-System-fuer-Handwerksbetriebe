@@ -45,6 +45,17 @@ public final class PdfBerichtBausteine {
         return wert.setScale(1, RoundingMode.HALF_UP).signum() < 0 ? "-" + text : text;
     }
 
+    /** Verbindet die nicht leeren Teile (ohne Leerraum am Rand) mit {@code sep}, z. B. „12345 Musterstadt“. */
+    public static String joinNonEmpty(String sep, String... parts) {
+        StringBuilder sb = new StringBuilder();
+        for (String p : parts) {
+            if (p == null || p.isBlank()) continue;
+            if (sb.length() > 0) sb.append(sep);
+            sb.append(p.trim());
+        }
+        return sb.toString();
+    }
+
     public static Font schrift(float groesse, int stil, Color farbe) {
         return PdfSchriften.brieftext(groesse, stil, farbe);
     }
@@ -113,6 +124,13 @@ public final class PdfBerichtBausteine {
         zelle.setPadding(4.5f);
         zelle.setBorderColor(PdfDesign.RAHMEN);
         zelle.setBorderWidth(0.5f);
+        return zelle;
+    }
+
+    /** Einfache Textzelle mit den Standardwerten von OpenPDF (schwarzer Rahmen, linksbündig oben). */
+    public static PdfPCell schlichteZelle(String text, Font schrift, Color hintergrund) {
+        PdfPCell zelle = new PdfPCell(new Phrase(text != null ? text : "", schrift));
+        zelle.setBackgroundColor(hintergrund);
         return zelle;
     }
 

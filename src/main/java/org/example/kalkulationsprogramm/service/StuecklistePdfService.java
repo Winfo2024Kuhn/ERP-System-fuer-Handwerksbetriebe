@@ -11,10 +11,10 @@ import lombok.AllArgsConstructor;
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.repository.ArtikelInProjektRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
-import org.example.kalkulationsprogramm.repository.SchnittbilderRepository;
 import org.example.kalkulationsprogramm.service.pdf.PdfBerichtBausteine;
 import org.example.kalkulationsprogramm.service.pdf.PdfDesign;
 import org.example.kalkulationsprogramm.service.pdf.PdfFirmenDesign;
+import org.example.kalkulationsprogramm.service.pdf.SchnittbildPdfZellen;
 import org.springframework.stereotype.Service;
 
 import java.awt.Color;
@@ -25,12 +25,14 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
+
+import static org.example.kalkulationsprogramm.service.pdf.PdfBerichtBausteine.schlichteZelle;
 
 /**
  * Stückliste eines Projekts als PDF. Logo und Firmenfarbe (Titel, Tabellenkopf) kommen aus
  * {@link PdfFirmenDesign}; ohne hinterlegte Farbe das bisherige Rot (#dc2626).
+ * Die Zelle „Form“ mit dem Schnittbild-Symbol baut {@link SchnittbildPdfZellen}.
  */
 @Service
 @AllArgsConstructor
@@ -38,14 +40,11 @@ public class StuecklistePdfService {
 
     private final ProjektRepository projektRepository;
     private final ArtikelInProjektRepository artikelInProjektRepository;
-    private final SchnittbilderRepository schnittbilderRepository;
-    private final DateiSpeicherService dateiSpeicherService;
+    private final SchnittbildPdfZellen schnittbildPdfZellen;
     private final PdfFirmenDesign pdfFirmenDesign;
 
     /** Graue Wechsel- und Summenzeile – bewusst neutral, nicht in der Firmenfarbe. */
     private static final Color WECHSELZEILE = new Color(245, 245, 245);
-    private static final byte[] NO_IMAGE = new byte[0];
-    private final Map<String, byte[]> schnittbildIconCache = new ConcurrentHashMap<>();
 
     public byte[] generateForProjekt(Long projektId) {
         Projekt projekt = projektRepository.findById(projektId)
@@ -127,17 +126,17 @@ public class StuecklistePdfService {
                         for (ArtikelInProjekt aip : list) {
                             Color bg = alternate ? altBg : Color.WHITE;
                             Artikel a = aip.getArtikel();
-                            table.addCell(makeCell(nvl(a.getExterneArtikelnummer()), cellFont, bg));
-                            table.addCell(makeCell(nvl(a.getProduktname()), cellFont, bg));
-                            table.addCell(makeCell(a.getWerkstoff() != null ? nvl(a.getWerkstoff().getName()) : "", cellFont, bg));
-                            table.addCell(makeCell(aip.getStueckzahl() != null ? String.valueOf(aip.getStueckzahl()) : "", cellFont, bg));
-                            table.addCell(makeCell(calcMmPerStueck(aip), cellFont, bg));
+                            table.addCell(schlichteZelle(nvl(a.getExterneArtikelnummer()), cellFont, bg));
+                            table.addCell(schlichteZelle(nvl(a.getProduktname()), cellFont, bg));
+                            table.addCell(schlichteZelle(a.getWerkstoff() != null ? nvl(a.getWerkstoff().getName()) : "", cellFont, bg));
+                            table.addCell(schlichteZelle(aip.getStueckzahl() != null ? String.valueOf(aip.getStueckzahl()) : "", cellFont, bg));
+                            table.addCell(schlichteZelle(calcMmPerStueck(aip), cellFont, bg));
                             String gesamtM = aip.getMeter() != null ? stripZeros(aip.getMeter()) : "";
-                            table.addCell(makeCell(gesamtM, cellFont, bg));
-                            table.addCell(makeCutCell(aip.getSchnittForm(), cellFont, bg));
-                            table.addCell(makeCell(nvl(aip.getAnschnittWinkelLinks()), cellFont, bg));
-                            table.addCell(makeCell(nvl(aip.getAnschnittWinkelRechts()), cellFont, bg));
-                            table.addCell(makeCell(nvl(aip.getKommentar()), cellFont, bg));
+                            table.addCell(schlichteZelle(gesamtM, cellFont, bg));
+                            table.addCell(schnittbildPdfZellen.zelle(aip.getSchnittForm(), cellFont, bg));
+                            table.addCell(schlichteZelle(nvl(aip.getAnschnittWinkelLinks()), cellFont, bg));
+                            table.addCell(schlichteZelle(nvl(aip.getAnschnittWinkelRechts()), cellFont, bg));
+                            table.addCell(schlichteZelle(nvl(aip.getKommentar()), cellFont, bg));
                             table.addCell(makeCheckboxCell(cellFont, bg));
                             table.addCell(makeCheckboxCell(cellFont, bg));
                             table.addCell(makeCheckboxCell(cellFont, bg));
@@ -175,17 +174,17 @@ public class StuecklistePdfService {
                         // Gesamtmeter unter "Ges. (m)", Kilo und Mantelfläche über Form bis Kommentar,
                         // die drei Abhak-Spalten bleiben leer.
                         Font sumFont = PdfBerichtBausteine.schrift(8, Font.BOLD, Color.BLACK);
-                        table.addCell(makeCell("", cellFont, altBg));
-                        table.addCell(makeCell("Summe", sumFont, altBg));
-                        for (int i = 0; i < 3; i++) table.addCell(makeCell("", cellFont, altBg));
-                        table.addCell(makeCell(stripZeros(totalM), sumFont, altBg));
+                        table.addCell(schlichteZelle("", cellFont, altBg));
+                        table.addCell(schlichteZelle("Summe", sumFont, altBg));
+                        for (int i = 0; i < 3; i++) table.addCell(schlichteZelle("", cellFont, altBg));
+                        table.addCell(schlichteZelle(stripZeros(totalM), sumFont, altBg));
                         // Kein „Σ“: Die CP1252-Schrift des PDFs kennt es nicht und ließe es still weg.
                         String sumComment = "Summe kg: " + (totalKg.compareTo(BigDecimal.ZERO) == 0 ? "0" : stripZeros(totalKg))
                                 + " | Summe Mant.: " + (totalMantel.compareTo(BigDecimal.ZERO) == 0 ? "0" : stripZeros(totalMantel)) + " m²";
-                        PdfPCell summen = makeCell(sumComment, sumFont, altBg);
+                        PdfPCell summen = schlichteZelle(sumComment, sumFont, altBg);
                         summen.setColspan(4);
                         table.addCell(summen);
-                        for (int i = 0; i < 3; i++) table.addCell(makeCell("", cellFont, altBg));
+                        for (int i = 0; i < 3; i++) table.addCell(schlichteZelle("", cellFont, altBg));
                         doc.add(table);
                     } else {
                         table = new PdfPTable(new float[]{2f, 4f, 2f, 1.5f, 1.2f, 1.2f, 1.2f, 2f, 1.3f, 1.3f, 1.8f});
@@ -201,15 +200,15 @@ public class StuecklistePdfService {
                         for (ArtikelInProjekt aip : list) {
                             Color bg = alternate ? altBg : Color.WHITE;
                             Artikel a = aip.getArtikel();
-                            table.addCell(makeCell(nvl(a.getExterneArtikelnummer()), cellFont, bg));
-                            table.addCell(makeCell(nvl(a.getProduktname()), cellFont, bg));
+                            table.addCell(schlichteZelle(nvl(a.getExterneArtikelnummer()), cellFont, bg));
+                            table.addCell(schlichteZelle(nvl(a.getProduktname()), cellFont, bg));
                             String katName = a.getKategorie() != null ? nvl(a.getKategorie().getBeschreibung()) : "";
-                            table.addCell(makeCell(katName, cellFont, bg));
-                            table.addCell(makeCell(formatMengeAllgemein(aip), cellFont, bg));
-                            table.addCell(makeCutCell(aip.getSchnittForm(), cellFont, bg));
-                            table.addCell(makeCell(nvl(aip.getAnschnittWinkelLinks()), cellFont, bg));
-                            table.addCell(makeCell(nvl(aip.getAnschnittWinkelRechts()), cellFont, bg));
-                            table.addCell(makeCell(nvl(aip.getKommentar()), cellFont, bg));
+                            table.addCell(schlichteZelle(katName, cellFont, bg));
+                            table.addCell(schlichteZelle(formatMengeAllgemein(aip), cellFont, bg));
+                            table.addCell(schnittbildPdfZellen.zelle(aip.getSchnittForm(), cellFont, bg));
+                            table.addCell(schlichteZelle(nvl(aip.getAnschnittWinkelLinks()), cellFont, bg));
+                            table.addCell(schlichteZelle(nvl(aip.getAnschnittWinkelRechts()), cellFont, bg));
+                            table.addCell(schlichteZelle(nvl(aip.getKommentar()), cellFont, bg));
                             table.addCell(makeCheckboxCell(cellFont, bg));
                             table.addCell(makeCheckboxCell(cellFont, bg));
                             table.addCell(makeCheckboxCell(cellFont, bg));
@@ -244,27 +243,6 @@ public class StuecklistePdfService {
         } catch (Exception e) {
             throw new RuntimeException("PDF generation failed", e);
         }
-        try {
-            java.io.InputStream refIs = StuecklistePdfService.class.getResourceAsStream("/static/Schnittbilder_Formstahl_Kuhn Copy.pdf");
-            if (refIs != null) {
-                org.openpdf.text.pdf.PdfReader mainReader = new org.openpdf.text.pdf.PdfReader(baos.toByteArray());
-                org.openpdf.text.pdf.PdfReader refReader = new org.openpdf.text.pdf.PdfReader(refIs);
-                java.io.ByteArrayOutputStream mergedOut = new java.io.ByteArrayOutputStream();
-                org.openpdf.text.Document merged = new org.openpdf.text.Document();
-                org.openpdf.text.pdf.PdfCopy copy = PdfWriterFabrik.kopie(merged, mergedOut);
-                merged.open();
-                for (int i = 1; i <= mainReader.getNumberOfPages(); i++) {
-                    copy.addPage(copy.getImportedPage(mainReader, i));
-                }
-                for (int i = 1; i <= refReader.getNumberOfPages(); i++) {
-                    copy.addPage(copy.getImportedPage(refReader, i));
-                }
-                merged.close();
-                mainReader.close();
-                refReader.close();
-                return mergedOut.toByteArray();
-            }
-        } catch (Exception ignored) {}
         return baos.toByteArray();
     }
 
@@ -273,83 +251,6 @@ public class StuecklistePdfService {
     private String stripZeros(BigDecimal v) {
         if (v == null) return "";
         return v.stripTrailingZeros().toPlainString();
-    }
-
-    private PdfPCell makeCutCell(String form, Font font, Color bg) {
-        if (form == null || form.isBlank()) {
-            return makeCell("", font, bg);
-        }
-        byte[] imageBytes = loadSchnittbildIcon(form);
-        if (imageBytes == null) {
-            return makeCell("Form " + form, font, bg);
-        }
-        try {
-            Image icon = Image.getInstance(imageBytes);
-            icon.scaleToFit(26f, 26f);
-            icon.setAlignment(Element.ALIGN_CENTER);
-            PdfPCell cell = new PdfPCell();
-            cell.setBackgroundColor(bg);
-            cell.setHorizontalAlignment(Element.ALIGN_CENTER);
-            cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-            cell.setPadding(2f);
-            cell.addElement(icon);
-            Paragraph label = new Paragraph("Form " + form, PdfBerichtBausteine.schrift(6, Font.NORMAL, Color.BLACK));
-            label.setAlignment(Element.ALIGN_CENTER);
-            cell.addElement(label);
-            return cell;
-        } catch (Exception e) {
-            return makeCell("Form " + form, font, bg);
-        }
-    }
-
-    private byte[] loadSchnittbildIcon(String form) {
-        byte[] cached = schnittbildIconCache.get(form);
-        if (cached != null) {
-            return cached == NO_IMAGE ? null : cached;
-        }
-        byte[] loaded = fetchSchnittbildIcon(form);
-        schnittbildIconCache.put(form, loaded != null ? loaded : NO_IMAGE);
-        return loaded;
-    }
-
-    private byte[] fetchSchnittbildIcon(String form) {
-        try {
-            var entity = schnittbilderRepository.findByForm(form);
-            if (entity == null) {
-                return null;
-            }
-            String bildUrl = entity.getBildUrlSchnittbild();
-            String dateiname = extractFilename(bildUrl);
-            if (dateiname == null) {
-                return null;
-            }
-            var resource = dateiSpeicherService.ladeBildAlsResource(dateiname);
-            try (var in = resource.getInputStream()) {
-                return in.readAllBytes();
-            }
-        } catch (Exception ignored) {
-            return null;
-        }
-    }
-
-    private String extractFilename(String bildUrl) {
-        if (bildUrl == null || bildUrl.isBlank()) {
-            return null;
-        }
-        String cleaned = bildUrl;
-        int query = cleaned.indexOf('?');
-        if (query >= 0) {
-            cleaned = cleaned.substring(0, query);
-        }
-        int idx = cleaned.lastIndexOf('/');
-        String name = idx >= 0 ? cleaned.substring(idx + 1) : cleaned;
-        return name.isBlank() ? null : name;
-    }
-
-    private PdfPCell makeCell(String text, Font font, Color bg) {
-        PdfPCell cell = new PdfPCell(new Phrase(text != null ? text : "", font));
-        cell.setBackgroundColor(bg);
-        return cell;
     }
 
     private PdfPCell makeCheckboxCell(Font font, Color bg) {

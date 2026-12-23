@@ -3,9 +3,12 @@ package org.example.kalkulationsprogramm.service.pdf;
 import org.example.kalkulationsprogramm.util.PdfWriterFabrik;
 import org.junit.jupiter.api.Test;
 import org.openpdf.text.Document;
+import org.openpdf.text.Font;
 import org.openpdf.text.Image;
 import org.openpdf.text.Paragraph;
+import org.openpdf.text.pdf.PdfPCell;
 
+import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 
 import java.math.BigDecimal;
@@ -21,6 +24,24 @@ class PdfBerichtBausteineTest {
         assertThat(PdfBerichtBausteine.zahl(new BigDecimal("-3.5"))).isEqualTo("-3,5");
         assertThat(PdfBerichtBausteine.zahl(new BigDecimal("-0.01"))).isEqualTo("0,0");
         assertThat(PdfBerichtBausteine.zahl(null)).isEmpty();
+    }
+
+    @Test
+    void leereTeileBekommenKeinTrennzeichen() {
+        assertThat(PdfBerichtBausteine.joinNonEmpty(" · ", "a", null, " ", "b ")).isEqualTo("a · b");
+        assertThat(PdfBerichtBausteine.joinNonEmpty(" ", null, "")).isEmpty();
+    }
+
+    @Test
+    void schlichteZelleOhneTextBleibtLeerMitHintergrund() {
+        Font schrift = PdfBerichtBausteine.schrift(8, Font.NORMAL, Color.BLACK);
+
+        PdfPCell leer = PdfBerichtBausteine.schlichteZelle(null, schrift, Color.WHITE);
+        PdfPCell mitText = PdfBerichtBausteine.schlichteZelle("Rohr", schrift, Color.LIGHT_GRAY);
+
+        assertThat(leer.getPhrase().getContent()).isEmpty();
+        assertThat(mitText.getPhrase().getContent()).isEqualTo("Rohr");
+        assertThat(mitText.getBackgroundColor()).isEqualTo(Color.LIGHT_GRAY);
     }
 
     @Test

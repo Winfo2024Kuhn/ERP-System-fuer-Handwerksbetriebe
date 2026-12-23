@@ -312,4 +312,21 @@ class BelegPdfServiceTest {
         assertTrue(PdfDesignPruefung.enthaeltFarbe(pdf, PdfFarben.STANDARD_AKZENT));
         assertEquals(0, PdfDesignPruefung.anzahlBilder(pdf), "Ohne hinterlegtes Logo kein Ersatzlogo");
     }
+
+    @Test
+    void quittung_briefkopfNenntKontaktUndSteuerangaben() throws Exception {
+        Firmeninformation firma = firmaMitDaten();
+        firma.setTelefon("0123 456");
+        firma.setEmail("info@example.com");
+        firma.setSteuernummer("12/345/678");
+        firma.setUstIdNr("DE123456789");
+        when(firmeninformationRepository.findFirmeninformation()).thenReturn(Optional.of(firma));
+
+        ErzeugtesPdf ergebnis = service.erzeugeQuittung(quittungDaten(new BigDecimal("119.00")));
+
+        String text = extractText(tempDir.resolve("belege").resolve(ergebnis.gespeicherterDateiname()));
+        assertTrue(text.contains("12345 Musterstadt"), text);
+        assertTrue(text.contains("Tel. 0123 456 · info@example.com"), text);
+        assertTrue(text.contains("St.-Nr. 12/345/678 · USt-IdNr. DE123456789"), text);
+    }
 }

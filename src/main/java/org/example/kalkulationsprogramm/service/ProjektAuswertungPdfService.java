@@ -1,63 +1,61 @@
 package org.example.kalkulationsprogramm.service;
 
-import org.example.kalkulationsprogramm.util.PdfWriterFabrik;
-import org.openpdf.text.*;
-import org.openpdf.text.Font;
-import org.openpdf.text.Rectangle;
-import org.openpdf.text.pdf.PdfPCell;
-import org.openpdf.text.pdf.PdfPTable;
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
-import org.example.kalkulationsprogramm.domain.Produktkategorie;
 import org.example.kalkulationsprogramm.domain.Zeitbuchung;
 import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
 import org.example.kalkulationsprogramm.service.pdf.PdfBerichtBausteine;
 import org.example.kalkulationsprogramm.service.pdf.PdfDesign;
 import org.example.kalkulationsprogramm.service.pdf.PdfFirmenDesign;
+import org.example.kalkulationsprogramm.service.regieberichtpdf.RegieberichtGruppierung;
+import org.example.kalkulationsprogramm.service.regieberichtpdf.RegieberichtHinweise;
+import org.example.kalkulationsprogramm.util.PdfWriterFabrik;
+import org.openpdf.text.Document;
+import org.openpdf.text.Element;
+import org.openpdf.text.Font;
+import org.openpdf.text.FontFactory;
+import org.openpdf.text.PageSize;
+import org.openpdf.text.Paragraph;
+import org.openpdf.text.Phrase;
+import org.openpdf.text.Rectangle;
+import org.openpdf.text.pdf.PdfPCell;
+import org.openpdf.text.pdf.PdfPTable;
 import org.springframework.stereotype.Service;
 
-import java.awt.*;
+import java.awt.Color;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * Regiebericht / Zeitnachweis eines Projekts als PDF. Logo und Firmenfarbe (Titel,
  * Tabellenkopf, Gesamtstunden, Kurzhinweis) kommen aus {@link PdfFirmenDesign}.
+ *
+ * <p>Diese Klasse lädt die Buchungen und setzt das PDF zusammen. Gruppieren und Sortieren
+ * erledigt {@link RegieberichtGruppierung}, die Hinweise zur Lohnabrechnung baut
+ * {@link RegieberichtHinweise}.</p>
  */
 @Service
 @RequiredArgsConstructor
 public class ProjektAuswertungPdfService {
 
-    /**
-     * Formaler Verbindlichkeitshinweis: erklaert dem Empfaenger, warum die
-     * ausgewiesenen Zeiten belastbar sind – sie sind dieselben Zeiten, die der
-     * Lohnabrechnung der eingesetzten Mitarbeiter zugrunde liegen.
-     */
-    private static final String VERBINDLICHKEITS_HINWEIS_TITEL =
-            "Verbindlichkeit der ausgewiesenen Zeiten";
+    private static final DateTimeFormatter DATUM = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+    private static final DateTimeFormatter DATUM_KURZ = DateTimeFormatter.ofPattern("dd.MM.yy");
+    private static final DateTimeFormatter UHRZEIT = DateTimeFormatter.ofPattern("HH:mm");
 
-    private static final String VERBINDLICHKEITS_HINWEIS_TEXT =
-            "Die in diesem Regiebericht aufgeführten Arbeitszeiten stammen unmittelbar aus der "
-            + "elektronischen Zeiterfassung und sind identisch mit den Zeiten, die der Lohnabrechnung "
-            + "der eingesetzten Mitarbeiter zugrunde liegen. Es handelt sich somit nicht um eine "
-            + "gesonderte Aufstellung für Abrechnungszwecke, sondern um denselben Datenbestand, der "
-            + "auch gegenüber den Mitarbeitern vergütet wird. Jede Buchung ist einem namentlich "
-            + "benannten Mitarbeiter, einem Datum sowie einer Anfangs- und Endzeit zugeordnet und wird "
-            + "revisionssicher und unveränderbar protokolliert (GoBD-konforme Aufzeichnung). Eine "
-            + "nachträgliche Erhöhung der Zeiten allein zu Abrechnungszwecken ist damit ausgeschlossen. "
-            + "Die vorstehende Aufstellung gilt daher als gültiger Nachweis der tatsächlich erbrachten "
-            + "Arbeitsleistung.";
-
-    /** Kurzfassung des Hinweises für den Seitenkopf. */
-    private static final String VERBINDLICHKEITS_HINWEIS_KURZ =
-            "Die ausgewiesenen Zeiten entsprechen exakt den Zeiten, die der Lohnabrechnung der "
-            + "eingesetzten Mitarbeiter zugrunde liegen.";
+    private static final String[] SPALTEN = { "Mitarbeiter", "Qualifikation", "Arbeitsgang", "Produktkategorie",
+            "Datum", "Start", "Ende", "Std." };
+    private static final float[] SPALTENBREITEN = { 2.2f, 1.8f, 2f, 3f, 1.6f, 1.2f, 1.2f, 1.1f };
 
     private final ZeitbuchungRepository zeitbuchungRepository;
     private final PdfFirmenDesign pdfFirmenDesign;
@@ -83,20 +81,7 @@ public class ProjektAuswertungPdfService {
     public Path generatePdf(Long projektId, LocalDate von, LocalDate bis, Long mitarbeiterId,
                             String sortField, String sortDir, String groupBy) {
 
-        List<Zeitbuchung> alleBuchungen = zeitbuchungRepository.findByProjektId(projektId).stream()
-                .filter(b -> mitarbeiterId == null
-                        || (b.getMitarbeiter() != null && mitarbeiterId.equals(b.getMitarbeiter().getId())))
-                .filter(b -> {
-                    if (von == null && bis == null) return true;
-                    LocalDate d = b.getStartZeit() != null ? b.getStartZeit().toLocalDate() : null;
-                    if (d == null) return false;
-                    if (von != null && d.isBefore(von)) return false;
-                    if (bis != null && d.isAfter(bis)) return false;
-                    return true;
-                })
-                .sorted(Comparator.comparing(Zeitbuchung::getStartZeit))
-                .collect(Collectors.toList());
-
+        List<Zeitbuchung> alleBuchungen = ladeBuchungen(projektId, von, bis, mitarbeiterId);
         if (alleBuchungen.isEmpty()) {
             throw new RuntimeException("Keine Buchungen für diesen Zeitraum gefunden.");
         }
@@ -106,16 +91,8 @@ public class ProjektAuswertungPdfService {
         String kunde = reference.getProjekt().getKunde();
         String auftrag = reference.getProjekt().getAuftragsnummer();
 
-        // Dynamische Gruppierung
         String effectiveGroupBy = groupBy == null ? "arbeitsgang" : groupBy;
-        Map<String, List<Zeitbuchung>> gruppen = alleBuchungen.stream()
-                .collect(Collectors.groupingBy(b -> resolveGroupKey(b, effectiveGroupBy)));
-
-        // Gruppen sortiert nach Schlüssel
-        Map<String, List<Zeitbuchung>> sortierteGruppen = new LinkedHashMap<>();
-        gruppen.entrySet().stream()
-                .sorted(Map.Entry.comparingByKey())
-                .forEach(e -> sortierteGruppen.put(e.getKey(), e.getValue()));
+        Map<String, List<Zeitbuchung>> gruppen = RegieberichtGruppierung.gruppiere(alleBuchungen, effectiveGroupBy);
 
         try {
             Path dir = Path.of("uploads");
@@ -125,237 +102,29 @@ public class ProjektAuswertungPdfService {
             PdfWriterFabrik.writer(doc, Files.newOutputStream(temp));
             doc.open();
 
-            Font subTitleFont = FontFactory.getFont(FontFactory.HELVETICA, 12, new Color(100, 100, 100));
-
             // Titelzeile in Firmenfarbe links, Firmenlogo rechts oben
             PdfDesign design = pdfFirmenDesign.laden();
             PdfBerichtBausteine.kopf(doc, design, "REGIEBERICHT / ZEITNACHWEIS",
-                    "Gruppiert nach: " + groupByLabel(effectiveGroupBy));
-
-            PdfPTable headerTable = new PdfPTable(2);
-            headerTable.setWidthPercentage(100);
-            headerTable.addCell(noBorderCell("Bauvorhaben: " + bauvorhaben, subTitleFont));
-            headerTable.addCell(noBorderCell("Kunde: " + kunde, subTitleFont));
-            headerTable.addCell(noBorderCell("Auftrag: " + (auftrag != null ? auftrag : "-"), subTitleFont));
-            headerTable.addCell(noBorderCell(
-                    "Datum: " + LocalDate.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy")), subTitleFont));
-            doc.add(headerTable);
+                    "Gruppiert nach: " + RegieberichtGruppierung.groupByLabel(effectiveGroupBy));
+            addProjektdaten(doc, bauvorhaben, kunde, auftrag);
+            addZeitraum(doc, von, bis);
+            if (mitarbeiterId != null) {
+                addMitarbeiter(doc, alleBuchungen);
+            }
+            doc.add(RegieberichtHinweise.buildKurzHinweis(design));
             doc.add(new Paragraph(" "));
 
-            if (von != null || bis != null) {
-                String zeitraum = "Zeitraum: "
-                        + (von != null ? von.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) : "Anfang")
-                        + " – "
-                        + (bis != null ? bis.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) : "Ende");
-                doc.add(new Paragraph(zeitraum, subTitleFont));
-                doc.add(new Paragraph(" "));
+            BigDecimal gesamtStunden = BigDecimal.ZERO;
+            Map<String, Long> gesamtMinutenJeQualifikation = new HashMap<>();
+            for (Map.Entry<String, List<Zeitbuchung>> gruppe : gruppen.entrySet()) {
+                List<Zeitbuchung> sortiert = sortiere(gruppe.getValue(), sortField, sortDir);
+                gesamtStunden = gesamtStunden.add(
+                        addGruppe(doc, design, gruppe.getKey(), sortiert, gesamtMinutenJeQualifikation));
             }
+            addGesamtsummen(doc, design, gesamtMinutenJeQualifikation, gesamtStunden);
 
-            Mitarbeiter gefiltert = mitarbeiterId == null ? null
-                    : alleBuchungen.stream().map(Zeitbuchung::getMitarbeiter).filter(java.util.Objects::nonNull)
-                            .findFirst().orElse(null);
-            if (gefiltert != null) {
-                doc.add(new Paragraph("Mitarbeiter: " + gefiltert.getVorname() + " " + gefiltert.getNachname(),
-                        subTitleFont));
-                doc.add(new Paragraph(" "));
-            }
-
-            doc.add(buildKurzHinweis(design));
-            doc.add(new Paragraph(" "));
-
-            Font cellFont = PdfBerichtBausteine.schrift(9, Font.NORMAL, PdfDesign.TEXT_ZELLE);
-            Font sumFont = PdfBerichtBausteine.schrift(9, Font.BOLD, PdfDesign.TEXT_ZELLE);
-            Color rowAlt = design.akzentHell();
-            Color borderColor = PdfDesign.RAHMEN;
-            Color sumBg = PdfDesign.SUMME_HINTERGRUND;
-
-            DateTimeFormatter dateFmt = DateTimeFormatter.ofPattern("dd.MM.yy");
-            DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("HH:mm");
-
-            BigDecimal totalHoursAll = BigDecimal.ZERO;
-            Map<String, Long> globalQualifikationMinutes = new HashMap<>();
-
-            for (Map.Entry<String, List<Zeitbuchung>> entry : sortierteGruppen.entrySet()) {
-                String groupLabel = entry.getKey();
-                List<Zeitbuchung> bookings = new ArrayList<>(entry.getValue());
-
-                // Sortierung
-                Comparator<Zeitbuchung> comparator = buildComparator(sortField);
-                if ("desc".equalsIgnoreCase(sortDir)) comparator = comparator.reversed();
-                bookings.sort(comparator);
-
-                Font activityFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 11, new Color(30, 41, 59));
-                Paragraph groupP = new Paragraph(groupLabel, activityFont);
-                groupP.setSpacingBefore(8f);
-                doc.add(groupP);
-                doc.add(new Paragraph(" ", FontFactory.getFont(FontFactory.HELVETICA, 6)));
-
-                // 8 Spalten: Mitarbeiter | Qualifikation | Arbeitsgang | Produktkategorie | Datum | Start | Ende | Std.
-                PdfPTable table = new PdfPTable(new float[]{ 2.2f, 1.8f, 2f, 3f, 1.6f, 1.2f, 1.2f, 1.1f });
-                table.setWidthPercentage(100);
-                table.setSpacingBefore(4f);
-
-                String[] headers = { "Mitarbeiter", "Qualifikation", "Arbeitsgang", "Produktkategorie",
-                        "Datum", "Start", "Ende", "Std." };
-                for (String h : headers) {
-                    table.addCell(PdfBerichtBausteine.kopfZelle(h, design, Element.ALIGN_LEFT));
-                }
-
-                long groupMinutes = 0;
-                boolean alt = false;
-                Map<String, Long> groupQualifikationMinutes = new HashMap<>();
-
-                for (Zeitbuchung b : bookings) {
-                    Color bg = alt ? rowAlt : Color.WHITE;
-
-                    String mitarbeiter = b.getMitarbeiter() != null
-                            ? b.getMitarbeiter().getVorname() + " " + b.getMitarbeiter().getNachname()
-                            : "Unbekannt";
-
-                    String qualifikation = "–";
-                    if (b.getMitarbeiter() != null && b.getMitarbeiter().getQualifikation() != null) {
-                        qualifikation = b.getMitarbeiter().getQualifikation().getBezeichnung();
-                    }
-
-                    String arbeitsgang = b.getArbeitsgangStundensatz() != null
-                            && b.getArbeitsgangStundensatz().getArbeitsgang() != null
-                            ? b.getArbeitsgangStundensatz().getArbeitsgang().getBeschreibung()
-                            : (b.getArbeitsgang() != null ? b.getArbeitsgang().getBeschreibung() : "–");
-
-                    String kategoriePfad = "–";
-                    if (b.getProjektProduktkategorie() != null
-                            && b.getProjektProduktkategorie().getProduktkategorie() != null) {
-                        kategoriePfad = buildKategoriePfad(b.getProjektProduktkategorie().getProduktkategorie());
-                    }
-
-                    String datum = b.getStartZeit() != null ? b.getStartZeit().format(dateFmt) : "";
-                    String start = b.getStartZeit() != null ? b.getStartZeit().format(timeFmt) : "";
-                    String ende = b.getEndeZeit() != null ? b.getEndeZeit().format(timeFmt) : "";
-
-                    long mins = 0;
-                    if (b.getStartZeit() != null && b.getEndeZeit() != null) {
-                        mins = java.time.Duration.between(b.getStartZeit(), b.getEndeZeit()).toMinutes();
-                    }
-                    groupMinutes += mins;
-                    groupQualifikationMinutes.merge(qualifikation, mins, (a, b2) -> a + b2);
-                    globalQualifikationMinutes.merge(qualifikation, mins, (a, b2) -> a + b2);
-
-                    String dauer = "%.2f".formatted((double) mins / 60.0);
-
-                    table.addCell(makeModernCell(mitarbeiter, cellFont, bg, borderColor));
-                    table.addCell(makeModernCell(qualifikation, cellFont, bg, borderColor));
-                    table.addCell(makeModernCell(arbeitsgang, cellFont, bg, borderColor));
-                    table.addCell(makeModernCell(kategoriePfad, cellFont, bg, borderColor));
-                    table.addCell(makeModernCell(datum, cellFont, bg, borderColor));
-                    table.addCell(makeModernCell(start, cellFont, bg, borderColor));
-                    table.addCell(makeModernCell(ende, cellFont, bg, borderColor));
-                    table.addCell(makeModernCell(dauer, cellFont, bg, borderColor));
-
-                    alt = !alt;
-                }
-
-                BigDecimal groupHours = new BigDecimal(groupMinutes).divide(new BigDecimal(60), 2,
-                        java.math.RoundingMode.HALF_UP);
-                totalHoursAll = totalHoursAll.add(groupHours);
-
-                // Qualifikations-Summenzeilen
-                for (Map.Entry<String, Long> qe : groupQualifikationMinutes.entrySet()) {
-                    BigDecimal qh = new BigDecimal(qe.getValue()).divide(new BigDecimal(60), 2,
-                            java.math.RoundingMode.HALF_UP);
-
-                    PdfPCell qLabel = new PdfPCell(new Phrase("Summe " + qe.getKey() + "stunden", cellFont));
-                    qLabel.setColspan(7);
-                    qLabel.setHorizontalAlignment(Element.ALIGN_RIGHT);
-                    qLabel.setBackgroundColor(Color.WHITE);
-                    qLabel.setPaddingTop(6f); qLabel.setPaddingBottom(6f); qLabel.setPaddingRight(12f);
-                    qLabel.setBorder(Rectangle.BOTTOM);
-                    qLabel.setBorderColor(borderColor); qLabel.setBorderWidth(0.5f);
-                    table.addCell(qLabel);
-
-                    PdfPCell qVal = new PdfPCell(new Phrase(qh + " h", cellFont));
-                    qVal.setBackgroundColor(Color.WHITE);
-                    qVal.setPaddingTop(6f); qVal.setPaddingBottom(6f); qVal.setPaddingLeft(8f);
-                    qVal.setBorder(Rectangle.BOTTOM);
-                    qVal.setBorderColor(borderColor); qVal.setBorderWidth(0.5f);
-                    table.addCell(qVal);
-                }
-
-                // Gruppengesamtzeile
-                PdfPCell sumLabel = new PdfPCell(new Phrase("Summe " + groupLabel, sumFont));
-                sumLabel.setColspan(7);
-                sumLabel.setHorizontalAlignment(Element.ALIGN_RIGHT);
-                sumLabel.setBackgroundColor(sumBg);
-                sumLabel.setPaddingTop(10f); sumLabel.setPaddingBottom(10f); sumLabel.setPaddingRight(12f);
-                sumLabel.setBorder(Rectangle.NO_BORDER);
-                table.addCell(sumLabel);
-
-                PdfPCell sumVal = new PdfPCell(new Phrase(groupHours + " h", sumFont));
-                sumVal.setBackgroundColor(sumBg);
-                sumVal.setPaddingTop(10f); sumVal.setPaddingBottom(10f); sumVal.setPaddingLeft(8f);
-                sumVal.setBorder(Rectangle.NO_BORDER);
-                table.addCell(sumVal);
-
-                doc.add(table);
-                doc.add(new Paragraph(" "));
-            }
-
-            // Gesamttabelle
-            PdfPTable totalTable = new PdfPTable(2);
-            totalTable.setWidths(new float[]{ 3f, 1f });
-            totalTable.setWidthPercentage(50);
-            totalTable.setHorizontalAlignment(Element.ALIGN_RIGHT);
-            totalTable.setSpacingBefore(16f);
-
-            Font totalLabelFont = PdfBerichtBausteine.schrift(11, Font.NORMAL, PdfDesign.TEXT_ZELLE);
-            Font totalFont = PdfBerichtBausteine.schrift(14, Font.BOLD, design.akzent());
-            Color totalRowBg = design.akzentHell();
-
-            for (Map.Entry<String, Long> qe : globalQualifikationMinutes.entrySet()) {
-                BigDecimal qh = new BigDecimal(qe.getValue()).divide(new BigDecimal(60), 2,
-                        java.math.RoundingMode.HALF_UP);
-
-                PdfPCell lc = new PdfPCell(new Phrase("Summe " + qe.getKey() + "stunden:", totalLabelFont));
-                lc.setBackgroundColor(totalRowBg);
-                lc.setHorizontalAlignment(Element.ALIGN_RIGHT);
-                lc.setPaddingTop(8f); lc.setPaddingBottom(8f);
-                lc.setPaddingRight(12f); lc.setPaddingLeft(16f);
-                lc.setBorder(Rectangle.NO_BORDER);
-                totalTable.addCell(lc);
-
-                PdfPCell vc = new PdfPCell(new Phrase(qh + " h", totalLabelFont));
-                vc.setBackgroundColor(totalRowBg);
-                vc.setHorizontalAlignment(Element.ALIGN_RIGHT);
-                vc.setPaddingTop(8f); vc.setPaddingBottom(8f); vc.setPaddingRight(16f);
-                vc.setBorder(Rectangle.NO_BORDER);
-                totalTable.addCell(vc);
-            }
-
-            PdfPCell totalLabelCell = new PdfPCell(new Phrase("Gesamtstunden:", totalFont));
-            totalLabelCell.setBackgroundColor(totalRowBg);
-            totalLabelCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
-            totalLabelCell.setPaddingTop(12f); totalLabelCell.setPaddingBottom(12f);
-            totalLabelCell.setPaddingRight(12f); totalLabelCell.setPaddingLeft(16f);
-            totalLabelCell.setBorder(Rectangle.NO_BORDER);
-            totalTable.addCell(totalLabelCell);
-
-            PdfPCell totalValCell = new PdfPCell(new Phrase(totalHoursAll + " h", totalFont));
-            totalValCell.setBackgroundColor(totalRowBg);
-            totalValCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
-            totalValCell.setPaddingTop(12f); totalValCell.setPaddingBottom(12f);
-            totalValCell.setPaddingRight(16f);
-            totalValCell.setBorder(Rectangle.NO_BORDER);
-            totalTable.addCell(totalValCell);
-
-            doc.add(totalTable);
-
-            doc.add(buildVerbindlichkeitsHinweis());
-
-            doc.add(new Paragraph(" "));
-            Font footerFont = FontFactory.getFont(FontFactory.HELVETICA, 9, new Color(148, 163, 184));
-            Paragraph footer = new Paragraph(
-                    "Dieses Dokument wurde maschinell erstellt und ist ohne Unterschrift gültig.", footerFont);
-            footer.setAlignment(Element.ALIGN_CENTER);
-            doc.add(footer);
+            doc.add(RegieberichtHinweise.buildVerbindlichkeitsHinweis());
+            addFusszeile(doc);
 
             doc.close();
             return temp;
@@ -365,142 +134,247 @@ public class ProjektAuswertungPdfService {
         }
     }
 
-    String resolveGroupKey(Zeitbuchung b, String groupBy) {
-        return switch (groupBy) {
-            case "qualifikation" -> b.getMitarbeiter() != null && b.getMitarbeiter().getQualifikation() != null
-                    ? b.getMitarbeiter().getQualifikation().getBezeichnung()
-                    : "Keine Qualifikation";
-            case "mitarbeiter" -> b.getMitarbeiter() != null
-                    ? b.getMitarbeiter().getVorname() + " " + b.getMitarbeiter().getNachname()
-                    : "Unbekannter Mitarbeiter";
-            case "datum" -> b.getStartZeit() != null
-                    ? b.getStartZeit().toLocalDate().format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
-                    : "Kein Datum";
-            case "produktkategorie" -> b.getProjektProduktkategorie() != null
-                    && b.getProjektProduktkategorie().getProduktkategorie() != null
-                    ? buildKategoriePfad(b.getProjektProduktkategorie().getProduktkategorie())
-                    : "Keine Kategorie";
-            default -> // arbeitsgang
-                b.getArbeitsgangStundensatz() != null && b.getArbeitsgangStundensatz().getArbeitsgang() != null
-                        ? b.getArbeitsgangStundensatz().getArbeitsgang().getBeschreibung()
-                        : (b.getArbeitsgang() != null ? b.getArbeitsgang().getBeschreibung() : "Sonstiges");
-        };
+    // ===================== Buchungen =====================
+
+    private List<Zeitbuchung> ladeBuchungen(Long projektId, LocalDate von, LocalDate bis, Long mitarbeiterId) {
+        return zeitbuchungRepository.findByProjektId(projektId).stream()
+                .filter(b -> mitarbeiterId == null
+                        || (b.getMitarbeiter() != null && mitarbeiterId.equals(b.getMitarbeiter().getId())))
+                .filter(b -> imZeitraum(b, von, bis))
+                .sorted(Comparator.comparing(Zeitbuchung::getStartZeit))
+                .toList();
     }
 
-    String groupByLabel(String groupBy) {
-        return switch (groupBy) {
-            case "qualifikation" -> "Qualifikation";
-            case "mitarbeiter" -> "Mitarbeiter";
-            case "datum" -> "Datum";
-            case "produktkategorie" -> "Produktkategorie";
-            default -> "Arbeitsgang";
-        };
+    private static boolean imZeitraum(Zeitbuchung b, LocalDate von, LocalDate bis) {
+        if (von == null && bis == null) return true;
+        if (b.getStartZeit() == null) return false;
+        LocalDate tag = b.getStartZeit().toLocalDate();
+        return (von == null || !tag.isBefore(von)) && (bis == null || !tag.isAfter(bis));
     }
 
-    String buildKategoriePfad(Produktkategorie kategorie) {
-        if (kategorie == null) return "–";
-        Deque<String> parts = new ArrayDeque<>();
-        Produktkategorie current = kategorie;
-        while (current != null) {
-            parts.addFirst(current.getBezeichnung());
-            current = current.getUebergeordneteKategorie();
+    private static List<Zeitbuchung> sortiere(List<Zeitbuchung> buchungen, String sortField, String sortDir) {
+        Comparator<Zeitbuchung> comparator = RegieberichtGruppierung.buildComparator(sortField);
+        if ("desc".equalsIgnoreCase(sortDir)) comparator = comparator.reversed();
+        List<Zeitbuchung> sortiert = new ArrayList<>(buchungen);
+        sortiert.sort(comparator);
+        return sortiert;
+    }
+
+    private static long minuten(Zeitbuchung b) {
+        if (b.getStartZeit() == null || b.getEndeZeit() == null) return 0;
+        return Duration.between(b.getStartZeit(), b.getEndeZeit()).toMinutes();
+    }
+
+    private static BigDecimal stunden(long minuten) {
+        return new BigDecimal(minuten).divide(new BigDecimal(60), 2, RoundingMode.HALF_UP);
+    }
+
+    // ===================== Kopf und Fuß =====================
+
+    private static Font kopfSchrift() {
+        return FontFactory.getFont(FontFactory.HELVETICA, 12, new Color(100, 100, 100));
+    }
+
+    private static void addProjektdaten(Document doc, String bauvorhaben, String kunde, String auftrag) {
+        Font schrift = kopfSchrift();
+        PdfPTable table = new PdfPTable(2);
+        table.setWidthPercentage(100);
+        table.addCell(noBorderCell("Bauvorhaben: " + bauvorhaben, schrift));
+        table.addCell(noBorderCell("Kunde: " + kunde, schrift));
+        table.addCell(noBorderCell("Auftrag: " + (auftrag != null ? auftrag : "-"), schrift));
+        table.addCell(noBorderCell("Datum: " + LocalDate.now().format(DATUM), schrift));
+        doc.add(table);
+        doc.add(new Paragraph(" "));
+    }
+
+    private static void addZeitraum(Document doc, LocalDate von, LocalDate bis) {
+        if (von == null && bis == null) return;
+        String zeitraum = "Zeitraum: " + (von != null ? von.format(DATUM) : "Anfang")
+                + " – " + (bis != null ? bis.format(DATUM) : "Ende");
+        doc.add(new Paragraph(zeitraum, kopfSchrift()));
+        doc.add(new Paragraph(" "));
+    }
+
+    private static void addMitarbeiter(Document doc, List<Zeitbuchung> buchungen) {
+        Mitarbeiter m = buchungen.stream().map(Zeitbuchung::getMitarbeiter).filter(Objects::nonNull)
+                .findFirst().orElse(null);
+        if (m == null) return;
+        doc.add(new Paragraph("Mitarbeiter: " + m.getVorname() + " " + m.getNachname(), kopfSchrift()));
+        doc.add(new Paragraph(" "));
+    }
+
+    private static void addFusszeile(Document doc) {
+        doc.add(new Paragraph(" "));
+        Font footerFont = FontFactory.getFont(FontFactory.HELVETICA, 9, new Color(148, 163, 184));
+        Paragraph footer = new Paragraph(
+                "Dieses Dokument wurde maschinell erstellt und ist ohne Unterschrift gültig.", footerFont);
+        footer.setAlignment(Element.ALIGN_CENTER);
+        doc.add(footer);
+    }
+
+    // ===================== Gruppen =====================
+
+    /**
+     * Überschrift, Tabelle und Summen einer Gruppe; zählt die Minuten je Qualifikation in
+     * {@code gesamtMinuten} mit.
+     *
+     * @return Stunden der Gruppe, auf zwei Stellen gerundet
+     */
+    private static BigDecimal addGruppe(Document doc, PdfDesign design, String titel, List<Zeitbuchung> buchungen,
+                                        Map<String, Long> gesamtMinuten) {
+        Paragraph ueberschrift = new Paragraph(titel,
+                FontFactory.getFont(FontFactory.HELVETICA_BOLD, 11, new Color(30, 41, 59)));
+        ueberschrift.setSpacingBefore(8f);
+        doc.add(ueberschrift);
+        doc.add(new Paragraph(" ", FontFactory.getFont(FontFactory.HELVETICA, 6)));
+
+        PdfPTable table = new PdfPTable(SPALTENBREITEN);
+        table.setWidthPercentage(100);
+        table.setSpacingBefore(4f);
+        for (String spalte : SPALTEN) {
+            table.addCell(PdfBerichtBausteine.kopfZelle(spalte, design, Element.ALIGN_LEFT));
         }
-        return String.join("/", parts);
+
+        long gruppenMinuten = 0;
+        boolean alt = false;
+        Map<String, Long> minutenJeQualifikation = new HashMap<>();
+        for (Zeitbuchung b : buchungen) {
+            String qualifikation = qualifikation(b);
+            long minuten = minuten(b);
+            gruppenMinuten += minuten;
+            minutenJeQualifikation.merge(qualifikation, minuten, Long::sum);
+            gesamtMinuten.merge(qualifikation, minuten, Long::sum);
+            addBuchung(table, b, alt ? design.akzentHell() : Color.WHITE);
+            alt = !alt;
+        }
+
+        BigDecimal gruppenStunden = stunden(gruppenMinuten);
+        addGruppenSummen(table, titel, minutenJeQualifikation, gruppenStunden);
+        doc.add(table);
+        doc.add(new Paragraph(" "));
+        return gruppenStunden;
     }
 
-    Comparator<Zeitbuchung> buildComparator(String sortField) {
-        return switch (sortField == null ? "datum" : sortField) {
-            case "mitarbeiter" -> Comparator.comparing(
-                    b -> b.getMitarbeiter() != null
-                            ? b.getMitarbeiter().getNachname() + " " + b.getMitarbeiter().getVorname() : "",
-                    Comparator.nullsLast(Comparator.naturalOrder()));
-            case "arbeitsgang" -> Comparator.comparing(
-                    b -> b.getArbeitsgangStundensatz() != null
-                            && b.getArbeitsgangStundensatz().getArbeitsgang() != null
-                            ? b.getArbeitsgangStundensatz().getArbeitsgang().getBeschreibung()
-                            : (b.getArbeitsgang() != null ? b.getArbeitsgang().getBeschreibung() : ""),
-                    Comparator.nullsLast(Comparator.naturalOrder()));
-            case "dauer" -> Comparator.comparing(b -> {
-                if (b.getStartZeit() == null || b.getEndeZeit() == null) return 0L;
-                return java.time.Duration.between(b.getStartZeit(), b.getEndeZeit()).toMinutes();
-            }, Comparator.nullsLast(Comparator.naturalOrder()));
-            case "produktkategorie" -> Comparator.comparing(
-                    b -> b.getProjektProduktkategorie() != null
-                            && b.getProjektProduktkategorie().getProduktkategorie() != null
-                            ? buildKategoriePfad(b.getProjektProduktkategorie().getProduktkategorie()) : "",
-                    Comparator.nullsLast(Comparator.naturalOrder()));
-            default -> // datum
-                Comparator.comparing(b -> b.getStartZeit(),
-                        Comparator.nullsLast(Comparator.naturalOrder()));
+    private static void addBuchung(PdfPTable table, Zeitbuchung b, Color bg) {
+        String[] werte = {
+                b.getMitarbeiter() != null
+                        ? b.getMitarbeiter().getVorname() + " " + b.getMitarbeiter().getNachname() : "Unbekannt",
+                qualifikation(b),
+                arbeitsgang(b),
+                kategoriePfad(b),
+                b.getStartZeit() != null ? b.getStartZeit().format(DATUM_KURZ) : "",
+                b.getStartZeit() != null ? b.getStartZeit().format(UHRZEIT) : "",
+                b.getEndeZeit() != null ? b.getEndeZeit().format(UHRZEIT) : "",
+                "%.2f".formatted(minuten(b) / 60.0)
         };
+        Font schrift = PdfBerichtBausteine.schrift(9, Font.NORMAL, PdfDesign.TEXT_ZELLE);
+        for (String wert : werte) {
+            PdfPCell cell = new PdfPCell(new Phrase(wert, schrift));
+            cell.setBackgroundColor(bg);
+            cell.setPaddingTop(7f);
+            cell.setPaddingBottom(7f);
+            cell.setPaddingLeft(6f);
+            cell.setPaddingRight(6f);
+            table.addCell(mitUnterlinie(cell));
+        }
     }
 
-    private PdfPCell makeModernCell(String text, Font font, Color bg, Color borderColor) {
+    private static String qualifikation(Zeitbuchung b) {
+        return b.getMitarbeiter() != null && b.getMitarbeiter().getQualifikation() != null
+                ? b.getMitarbeiter().getQualifikation().getBezeichnung() : "–";
+    }
+
+    private static String arbeitsgang(Zeitbuchung b) {
+        if (b.getArbeitsgangStundensatz() != null && b.getArbeitsgangStundensatz().getArbeitsgang() != null) {
+            return b.getArbeitsgangStundensatz().getArbeitsgang().getBeschreibung();
+        }
+        return b.getArbeitsgang() != null ? b.getArbeitsgang().getBeschreibung() : "–";
+    }
+
+    private static String kategoriePfad(Zeitbuchung b) {
+        return b.getProjektProduktkategorie() == null ? "–"
+                : RegieberichtGruppierung.buildKategoriePfad(b.getProjektProduktkategorie().getProduktkategorie());
+    }
+
+    // ===================== Summen =====================
+
+    private static void addGruppenSummen(PdfPTable table, String titel, Map<String, Long> minutenJeQualifikation,
+                                         BigDecimal gruppenStunden) {
+        Font cellFont = PdfBerichtBausteine.schrift(9, Font.NORMAL, PdfDesign.TEXT_ZELLE);
+        for (Map.Entry<String, Long> q : minutenJeQualifikation.entrySet()) {
+            table.addCell(mitUnterlinie(
+                    gruppenLabel("Summe " + q.getKey() + "stunden", cellFont, Color.WHITE, 6f)));
+            table.addCell(mitUnterlinie(gruppenWert(stunden(q.getValue()) + " h", cellFont, Color.WHITE, 6f)));
+        }
+        Font sumFont = PdfBerichtBausteine.schrift(9, Font.BOLD, PdfDesign.TEXT_ZELLE);
+        table.addCell(gruppenLabel("Summe " + titel, sumFont, PdfDesign.SUMME_HINTERGRUND, 10f));
+        table.addCell(gruppenWert(gruppenStunden + " h", sumFont, PdfDesign.SUMME_HINTERGRUND, 10f));
+    }
+
+    private static PdfPCell gruppenLabel(String text, Font font, Color bg, float abstand) {
+        PdfPCell cell = summenZelle(text, font, bg, abstand);
+        cell.setColspan(SPALTEN.length - 1);
+        cell.setHorizontalAlignment(Element.ALIGN_RIGHT);
+        cell.setPaddingRight(12f);
+        return cell;
+    }
+
+    private static PdfPCell gruppenWert(String text, Font font, Color bg, float abstand) {
+        PdfPCell cell = summenZelle(text, font, bg, abstand);
+        cell.setPaddingLeft(8f);
+        return cell;
+    }
+
+    private static void addGesamtsummen(Document doc, PdfDesign design, Map<String, Long> minutenJeQualifikation,
+                                        BigDecimal gesamtStunden) {
+        PdfPTable table = new PdfPTable(2);
+        table.setWidths(new float[]{ 3f, 1f });
+        table.setWidthPercentage(50);
+        table.setHorizontalAlignment(Element.ALIGN_RIGHT);
+        table.setSpacingBefore(16f);
+
+        Font labelFont = PdfBerichtBausteine.schrift(11, Font.NORMAL, PdfDesign.TEXT_ZELLE);
+        for (Map.Entry<String, Long> q : minutenJeQualifikation.entrySet()) {
+            addGesamtzeile(table, "Summe " + q.getKey() + "stunden:", stunden(q.getValue()), labelFont, design, 8f);
+        }
+        Font totalFont = PdfBerichtBausteine.schrift(14, Font.BOLD, design.akzent());
+        addGesamtzeile(table, "Gesamtstunden:", gesamtStunden, totalFont, design, 12f);
+        doc.add(table);
+    }
+
+    private static void addGesamtzeile(PdfPTable table, String text, BigDecimal stunden, Font font,
+                                       PdfDesign design, float abstand) {
+        PdfPCell label = summenZelle(text, font, design.akzentHell(), abstand);
+        label.setHorizontalAlignment(Element.ALIGN_RIGHT);
+        label.setPaddingRight(12f);
+        label.setPaddingLeft(16f);
+        table.addCell(label);
+
+        PdfPCell wert = summenZelle(stunden + " h", font, design.akzentHell(), abstand);
+        wert.setHorizontalAlignment(Element.ALIGN_RIGHT);
+        wert.setPaddingRight(16f);
+        table.addCell(wert);
+    }
+
+    // ===================== Zellen =====================
+
+    private static PdfPCell summenZelle(String text, Font font, Color bg, float abstandObenUnten) {
         PdfPCell cell = new PdfPCell(new Phrase(text, font));
         cell.setBackgroundColor(bg);
-        cell.setPaddingTop(7f); cell.setPaddingBottom(7f);
-        cell.setPaddingLeft(6f); cell.setPaddingRight(6f);
+        cell.setPaddingTop(abstandObenUnten);
+        cell.setPaddingBottom(abstandObenUnten);
+        cell.setBorder(Rectangle.NO_BORDER);
+        return cell;
+    }
+
+    private static PdfPCell mitUnterlinie(PdfPCell cell) {
         cell.setBorder(Rectangle.BOTTOM);
-        cell.setBorderColor(borderColor);
+        cell.setBorderColor(PdfDesign.RAHMEN);
         cell.setBorderWidth(0.5f);
         return cell;
     }
 
-    /**
-     * Schmale Hinweiszeile direkt unter dem Dokumentenkopf: macht bereits auf der
-     * ersten Bildschirmhoehe deutlich, dass die Zeiten an die Lohnabrechnung gekoppelt sind.
-     */
-    private PdfPTable buildKurzHinweis(PdfDesign design) {
-        Font kurzFont = PdfBerichtBausteine.schrift(9, Font.BOLD, design.akzent());
-
-        PdfPTable table = new PdfPTable(1);
-        table.setWidthPercentage(100);
-
-        PdfPCell cell = new PdfPCell(new Phrase(VERBINDLICHKEITS_HINWEIS_KURZ, kurzFont));
-        cell.setBackgroundColor(design.akzentHell());
-        cell.setBorder(Rectangle.LEFT);
-        cell.setBorderColor(design.akzent());
-        cell.setBorderWidth(3f);
-        cell.setPaddingTop(8f);
-        cell.setPaddingBottom(8f);
-        cell.setPaddingLeft(10f);
-        cell.setPaddingRight(10f);
-        table.addCell(cell);
-        return table;
-    }
-
-    /**
-     * Formaler Verbindlichkeitshinweis am Dokumentenende: begruendet die Gueltigkeit
-     * der Aufstellung ueber die Kopplung an die Lohnabrechnung und den Audit-Trail.
-     */
-    private PdfPTable buildVerbindlichkeitsHinweis() {
-        Font hinweisTitelFont = PdfBerichtBausteine.schrift(10, Font.BOLD, PdfDesign.TEXT_DUNKEL);
-        Font hinweisTextFont = PdfBerichtBausteine.schrift(8.5f, Font.NORMAL, new Color(71, 85, 105));
-
-        Paragraph titel = new Paragraph(VERBINDLICHKEITS_HINWEIS_TITEL, hinweisTitelFont);
-        titel.setSpacingAfter(4f);
-
-        Paragraph text = new Paragraph(VERBINDLICHKEITS_HINWEIS_TEXT, hinweisTextFont);
-        text.setAlignment(Element.ALIGN_JUSTIFIED);
-        text.setLeading(11f);
-
-        PdfPCell cell = new PdfPCell();
-        cell.setBackgroundColor(new Color(248, 250, 252));
-        cell.setBorder(Rectangle.BOX);
-        cell.setBorderColor(new Color(226, 232, 240));
-        cell.setBorderWidth(0.75f);
-        cell.setPadding(10f);
-        cell.addElement(titel);
-        cell.addElement(text);
-
-        PdfPTable table = new PdfPTable(1);
-        table.setWidthPercentage(100);
-        table.setSpacingBefore(10f);
-        table.addCell(cell);
-        return table;
-    }
-
-    private PdfPCell noBorderCell(String text, Font font) {
+    private static PdfPCell noBorderCell(String text, Font font) {
         PdfPCell cell = new PdfPCell(new Phrase(text, font));
         cell.setBorder(Rectangle.NO_BORDER);
         cell.setPadding(4f);

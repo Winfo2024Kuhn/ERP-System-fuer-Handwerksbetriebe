@@ -3,10 +3,6 @@ package org.example.kalkulationsprogramm.service;
 import org.example.kalkulationsprogramm.util.PdfWriterFabrik;
 import org.openpdf.text.*;
 import org.openpdf.text.Font;
-import org.openpdf.text.Image;
-import org.openpdf.text.Rectangle;
-import org.openpdf.text.pdf.PdfPCell;
-import org.openpdf.text.pdf.PdfPTable;
 
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.Beleg;
@@ -20,6 +16,7 @@ import org.example.kalkulationsprogramm.repository.KassenbuchMonatsabschlussRepo
 import org.example.kalkulationsprogramm.repository.KassenzaehlungRepository;
 import org.example.kalkulationsprogramm.service.kassenbuchpdf.KassenbuchBelegbilderPdf;
 import org.example.kalkulationsprogramm.service.kassenbuchpdf.KassenbuchJournalPdf;
+import org.example.kalkulationsprogramm.service.pdf.PdfBriefkopf;
 import org.example.kalkulationsprogramm.service.pdf.PdfDesign;
 import org.example.kalkulationsprogramm.service.pdf.PdfFirmenDesign;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,7 +34,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-import static org.example.kalkulationsprogramm.service.kassenbuchpdf.KassenbuchTexte.joinNonEmpty;
 import static org.example.kalkulationsprogramm.service.kassenbuchpdf.KassenbuchTexte.kurz;
 import static org.example.kalkulationsprogramm.service.kassenbuchpdf.KassenbuchTexte.nullSafe;
 import static org.example.kalkulationsprogramm.service.kassenbuchpdf.KassenbuchTexte.nullToEmpty;
@@ -65,8 +61,9 @@ import static org.example.kalkulationsprogramm.service.kassenbuchpdf.KassenbuchT
  * beliebigen Tag zu sehen, was in der Kasse liegen musste. Die
  * Soll-/Haben-Summen stehen jetzt kompakt im Summenblock darunter.</p>
  *
- * <p>Dieser Service setzt das PDF nur zusammen: Journal, Summenblock und
- * Kassenstürze baut {@link KassenbuchJournalPdf}, den Belegbilder-Anhang
+ * <p>Dieser Service setzt das PDF nur zusammen: Den Briefkopf baut
+ * {@link PdfBriefkopf}, Journal, Summenblock und Kassenstürze baut
+ * {@link KassenbuchJournalPdf}, den Belegbilder-Anhang
  * {@link KassenbuchBelegbilderPdf}. Logo und Firmenfarbe kommen aus
  * {@link PdfFirmenDesign}; die Statusfarben (abgeschlossen grün, vorläufig rot)
  * bleiben fest ({@link PdfDesign#ERFOLG}, {@link PdfDesign#WARNUNG}).</p>
@@ -87,7 +84,6 @@ public class BelegeKasseExportPdfService {
 
     private static final Color TEXT_DARK   = PdfDesign.TEXT_DUNKEL;
     private static final Color TEXT_MUTED  = PdfDesign.TEXT_GEDAEMPFT;
-    private static final Color TEXT_CELL   = PdfDesign.TEXT_ZELLE;
     private static final Color FOOTER_GREY = new Color(148, 163, 184); // slate-400
 
     private static final DateTimeFormatter TS_FMT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
@@ -118,7 +114,7 @@ public class BelegeKasseExportPdfService {
 
             PdfDesign design = pdfFirmenDesign.laden();
             Firmeninformation firma = firmeninformationRepository.findFirmeninformation().orElse(null);
-            addBriefkopf(doc, firma, design.logo());
+            PdfBriefkopf.addBriefkopf(doc, firma, design.logo());
             addTitle(doc, ym, ersteller, design);
 
             // Anfangsbestand: Stand am Vortag des Monatsanfangs. Der
@@ -144,74 +140,6 @@ public class BelegeKasseExportPdfService {
     }
 
     // ===================== Abschnitte =====================
-
-    /**
-     * Briefkopf mit Firmenlogo (aus dem Firmendesign) links und Firmenstammdaten
-     * rechts. Der Steuerberater sieht damit auf einen Blick, von welcher Firma der
-     * Export stammt.
-     *
-     * Fallbacks:
-     *  - Kein Logo hinterlegt: nur Firmen-Text rechts (bewusst kein Software-Logo als Ersatz).
-     *  - Keine Firmeninformation in der DB: nur das Logo.
-     *  - Beides fehlt: stillschweigend ueberspringen — PDF bleibt valide.
-     */
-    private void addBriefkopf(Document doc, Firmeninformation firma, Image firmenlogo) throws DocumentException {
-        Image logo = firmenlogo == null ? null : Image.getInstance(firmenlogo);
-        if (logo == null && firma == null) {
-            return; // nichts zu zeigen, Title-Section folgt direkt
-        }
-        PdfPTable kopf = new PdfPTable(new float[]{ 2f, 5f });
-        kopf.setWidthPercentage(100);
-        kopf.setSpacingAfter(8f);
-
-        PdfPCell logoCell = new PdfPCell();
-        logoCell.setBorder(Rectangle.NO_BORDER);
-        logoCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-        if (logo != null) {
-            logo.scaleToFit(140, 70);
-            logoCell.addElement(logo);
-        }
-        kopf.addCell(logoCell);
-
-        PdfPCell infoCell = new PdfPCell();
-        infoCell.setBorder(Rectangle.NO_BORDER);
-        infoCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
-        infoCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-
-        if (firma != null) {
-            Font firmenname = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 13, TEXT_DARK);
-            Font line       = FontFactory.getFont(FontFactory.HELVETICA, 9, TEXT_CELL);
-            Font lineMuted  = FontFactory.getFont(FontFactory.HELVETICA, 8, TEXT_MUTED);
-
-            addRightLine(infoCell, firma.getFirmenname(), firmenname);
-            addRightLine(infoCell, joinNonEmpty(" ", firma.getStrasse()), line);
-            addRightLine(infoCell, joinNonEmpty(" ", firma.getPlz(), firma.getOrt()), line);
-            String kontakt = joinNonEmpty(" · ",
-                    prefix("Tel. ",     firma.getTelefon()),
-                    prefix("",          firma.getEmail()),
-                    prefix("",          firma.getWebsite()));
-            addRightLine(infoCell, kontakt, lineMuted);
-            String steuer = joinNonEmpty(" · ",
-                    prefix("St.-Nr. ",  firma.getSteuernummer()),
-                    prefix("USt-IdNr. ", firma.getUstIdNr()));
-            addRightLine(infoCell, steuer, lineMuted);
-        }
-        kopf.addCell(infoCell);
-
-        doc.add(kopf);
-    }
-
-    private void addRightLine(PdfPCell cell, String text, Font font) {
-        if (text == null || text.isBlank()) return;
-        Paragraph p = new Paragraph(text, font);
-        p.setAlignment(Element.ALIGN_RIGHT);
-        cell.addElement(p);
-    }
-
-    private String prefix(String prefix, String value) {
-        if (value == null || value.isBlank()) return null;
-        return prefix + value.trim();
-    }
 
     /**
      * Titelblock. Enthaelt bewusst auch Erstellungszeitpunkt und Ersteller:

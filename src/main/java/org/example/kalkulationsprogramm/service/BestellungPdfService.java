@@ -3,17 +3,15 @@ package org.example.kalkulationsprogramm.service;
 import org.example.kalkulationsprogramm.util.PdfWriterFabrik;
 import org.openpdf.text.*;
 import org.openpdf.text.Font;
-import org.openpdf.text.Image;
-import org.openpdf.text.pdf.PdfPCell;
 import org.openpdf.text.pdf.PdfPTable;
 import org.openpdf.text.pdf.PdfWriter;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.dto.Bestellung.BestellungResponseDto;
-import org.example.kalkulationsprogramm.repository.SchnittbilderRepository;
 import org.example.kalkulationsprogramm.service.pdf.PdfBerichtBausteine;
 import org.example.kalkulationsprogramm.service.pdf.PdfDesign;
 import org.example.kalkulationsprogramm.service.pdf.PdfFirmenDesign;
+import org.example.kalkulationsprogramm.service.pdf.SchnittbildPdfZellen;
 import org.springframework.stereotype.Service;
 
 import java.awt.*;
@@ -25,12 +23,14 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
+
+import static org.example.kalkulationsprogramm.service.pdf.PdfBerichtBausteine.schlichteZelle;
 
 /**
  * Bestell-PDFs für Lieferanten und Projekte. Logo und Firmenfarbe (Titel, Tabellenkopf)
  * kommen aus {@link PdfFirmenDesign}; ohne hinterlegte Farbe das bisherige Rot (#dc2626).
+ * Die Zelle „Form“ mit dem Schnittbild-Symbol baut {@link SchnittbildPdfZellen}.
  */
 @Slf4j
 @Service
@@ -38,14 +38,11 @@ import java.util.stream.Collectors;
 public class BestellungPdfService {
 
     private final BestellungService bestellungService;
-    private final SchnittbilderRepository schnittbilderRepository;
-    private final DateiSpeicherService dateiSpeicherService;
+    private final SchnittbildPdfZellen schnittbildPdfZellen;
     private final PdfFirmenDesign pdfFirmenDesign;
 
     /** Graue Wechselzeile – bewusst neutral, nicht in der Firmenfarbe. */
     private static final Color WECHSELZEILE = new Color(245, 245, 245);
-    private static final byte[] NO_IMAGE = new byte[0];
-    private final Map<String, byte[]> schnittbildIconCache = new ConcurrentHashMap<>();
 
     public Path generatePdfForLieferant(Long lieferantId) {
         List<BestellungResponseDto> alle = bestellungService.findeOffeneBestellungen();
@@ -93,48 +90,24 @@ public class BestellungPdfService {
                 boolean alternate = false;
                 for (BestellungResponseDto b : entry.getValue()) {
                     Color bg = alternate ? altBg : Color.WHITE;
-                    table.addCell(makeCell(b.getProjektNummer(), cellFont, bg));
-                    table.addCell(makeCell(b.getKundenName(), cellFont, bg));
-                    table.addCell(makeCell(b.getExterneArtikelnummer(), cellFont, bg));
-                    table.addCell(makeCell(b.getProduktname(), cellFont, bg));
-                    table.addCell(makeCell(b.getProdukttext(), cellFont, bg));
-                    table.addCell(makeCutCell(b.getSchnittForm(), cellFont, bg));
-                    table.addCell(makeCell(b.getAnschnittWinkelLinks(), cellFont, bg));
-                    table.addCell(makeCell(b.getAnschnittWinkelRechts(), cellFont, bg));
-                    table.addCell(makeCell(b.getKommentar(), cellFont, bg));
-                    table.addCell(makeCell(b.getWerkstoffName(), cellFont, bg));
-                    table.addCell(makeCell(b.getKategorieName(), cellFont, bg));
-                    table.addCell(makeCell(formatMenge(b), cellFont, bg));
+                    table.addCell(schlichteZelle(b.getProjektNummer(), cellFont, bg));
+                    table.addCell(schlichteZelle(b.getKundenName(), cellFont, bg));
+                    table.addCell(schlichteZelle(b.getExterneArtikelnummer(), cellFont, bg));
+                    table.addCell(schlichteZelle(b.getProduktname(), cellFont, bg));
+                    table.addCell(schlichteZelle(b.getProdukttext(), cellFont, bg));
+                    table.addCell(schnittbildPdfZellen.zelle(b.getSchnittForm(), cellFont, bg));
+                    table.addCell(schlichteZelle(b.getAnschnittWinkelLinks(), cellFont, bg));
+                    table.addCell(schlichteZelle(b.getAnschnittWinkelRechts(), cellFont, bg));
+                    table.addCell(schlichteZelle(b.getKommentar(), cellFont, bg));
+                    table.addCell(schlichteZelle(b.getWerkstoffName(), cellFont, bg));
+                    table.addCell(schlichteZelle(b.getKategorieName(), cellFont, bg));
+                    table.addCell(schlichteZelle(formatMenge(b), cellFont, bg));
                     alternate = !alternate;
                 }
                 doc.add(table);
                 doc.add(new Paragraph(" ", cellFont));
             }
             doc.close();
-            // Statische Schnittbild-PDF-Seiten am Ende anhängen
-            try {
-                var mainReader = new org.openpdf.text.pdf.PdfReader(Files.readAllBytes(temp));
-                var refIs = BestellungPdfService.class
-                        .getResourceAsStream("/static/Schnittbilder_Formstahl_Kuhn Copy.pdf");
-                if (refIs != null) {
-                    Path merged = Files.createTempFile(dir, "bestellung-merged-", ".pdf.html");
-                    var refReader = new org.openpdf.text.pdf.PdfReader(refIs);
-                    var mergedDoc = new org.openpdf.text.Document();
-                    var copy = PdfWriterFabrik.kopie(mergedDoc, Files.newOutputStream(merged));
-                    mergedDoc.open();
-                    for (int i = 1; i <= mainReader.getNumberOfPages(); i++) {
-                        copy.addPage(copy.getImportedPage(mainReader, i));
-                    }
-                    for (int i = 1; i <= refReader.getNumberOfPages(); i++) {
-                        copy.addPage(copy.getImportedPage(refReader, i));
-                    }
-                    mergedDoc.close();
-                    mainReader.close();
-                    refReader.close();
-                    Files.move(merged, temp, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                }
-            } catch (Exception ignored) {
-            }
             try {
                 Files.writeString(temp, "\nBauvorhaben:\nRechnungen separat pro Auftrag\n", StandardOpenOption.APPEND);
             } catch (IOException ignored) {
@@ -205,45 +178,21 @@ public class BestellungPdfService {
                 boolean alternate = false;
                 for (BestellungResponseDto b : entry.getValue()) {
                     Color bg = alternate ? altBg : Color.WHITE;
-                    table.addCell(makeCell(b.getExterneArtikelnummer(), cellFont, bg));
-                    table.addCell(makeCell(b.getProduktname(), cellFont, bg));
-                    table.addCell(makeCell(b.getProdukttext(), cellFont, bg));
-                    table.addCell(makeCutCell(b.getSchnittForm(), cellFont, bg));
-                    table.addCell(makeCell(b.getAnschnittWinkelLinks(), cellFont, bg));
-                    table.addCell(makeCell(b.getAnschnittWinkelRechts(), cellFont, bg));
-                    table.addCell(makeCell(b.getWerkstoffName(), cellFont, bg));
-                    table.addCell(makeCell(b.getKommentar(), cellFont, bg));
-                    table.addCell(makeCell(formatMenge(b), cellFont, bg));
+                    table.addCell(schlichteZelle(b.getExterneArtikelnummer(), cellFont, bg));
+                    table.addCell(schlichteZelle(b.getProduktname(), cellFont, bg));
+                    table.addCell(schlichteZelle(b.getProdukttext(), cellFont, bg));
+                    table.addCell(schnittbildPdfZellen.zelle(b.getSchnittForm(), cellFont, bg));
+                    table.addCell(schlichteZelle(b.getAnschnittWinkelLinks(), cellFont, bg));
+                    table.addCell(schlichteZelle(b.getAnschnittWinkelRechts(), cellFont, bg));
+                    table.addCell(schlichteZelle(b.getWerkstoffName(), cellFont, bg));
+                    table.addCell(schlichteZelle(b.getKommentar(), cellFont, bg));
+                    table.addCell(schlichteZelle(formatMenge(b), cellFont, bg));
                     alternate = !alternate;
                 }
                 doc.add(table);
                 doc.add(new Paragraph(" ", cellFont));
             }
             doc.close();
-            // Statische Schnittbild-PDF-Seiten am Ende anhängen
-            try {
-                var mainReader = new org.openpdf.text.pdf.PdfReader(Files.readAllBytes(temp));
-                var refIs = BestellungPdfService.class
-                        .getResourceAsStream("/static/Schnittbilder_Formstahl_Kuhn Copy.pdf");
-                if (refIs != null) {
-                    Path merged = Files.createTempFile(dir, "bestellung-merged-", ".pdf.html");
-                    var refReader = new org.openpdf.text.pdf.PdfReader(refIs);
-                    var mergedDoc = new org.openpdf.text.Document();
-                    var copy = PdfWriterFabrik.kopie(mergedDoc, Files.newOutputStream(merged));
-                    mergedDoc.open();
-                    for (int i = 1; i <= mainReader.getNumberOfPages(); i++) {
-                        copy.addPage(copy.getImportedPage(mainReader, i));
-                    }
-                    for (int i = 1; i <= refReader.getNumberOfPages(); i++) {
-                        copy.addPage(copy.getImportedPage(refReader, i));
-                    }
-                    mergedDoc.close();
-                    mainReader.close();
-                    refReader.close();
-                    Files.move(merged, temp, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                }
-            } catch (Exception ignored) {
-            }
             try {
                 Files.writeString(temp, "\nBauvorhaben:\nRechnungen separat pro Auftrag\n", StandardOpenOption.APPEND);
             } catch (IOException ignored) {
@@ -262,83 +211,6 @@ public class BestellungPdfService {
         } catch (IOException e) {
             throw new RuntimeException("PDF generation failed", e);
         }
-    }
-
-    private PdfPCell makeCutCell(String form, Font font, Color bg) {
-        if (form == null || form.isBlank()) {
-            return makeCell("", font, bg);
-        }
-        byte[] bytes = loadSchnittbildIcon(form);
-        if (bytes == null) {
-            return makeCell("Form " + form, font, bg);
-        }
-        try {
-            Image icon = Image.getInstance(bytes);
-            icon.scaleToFit(26f, 26f);
-            icon.setAlignment(Image.ALIGN_CENTER);
-            PdfPCell cell = new PdfPCell();
-            cell.setBackgroundColor(bg);
-            cell.setHorizontalAlignment(Element.ALIGN_CENTER);
-            cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-            cell.setPadding(2f);
-            cell.addElement(icon);
-            Paragraph label = new Paragraph("Form " + form, PdfBerichtBausteine.schrift(6, Font.NORMAL, Color.BLACK));
-            label.setAlignment(Element.ALIGN_CENTER);
-            cell.addElement(label);
-            return cell;
-        } catch (Exception e) {
-            return makeCell("Form " + form, font, bg);
-        }
-    }
-
-    private byte[] loadSchnittbildIcon(String form) {
-        byte[] cached = schnittbildIconCache.get(form);
-        if (cached != null) {
-            return cached == NO_IMAGE ? null : cached;
-        }
-        byte[] loaded = fetchSchnittbildIcon(form);
-        schnittbildIconCache.put(form, loaded != null ? loaded : NO_IMAGE);
-        return loaded;
-    }
-
-    private byte[] fetchSchnittbildIcon(String form) {
-        try {
-            var entity = schnittbilderRepository.findByForm(form);
-            if (entity == null) {
-                return null;
-            }
-            String bildUrl = entity.getBildUrlSchnittbild();
-            String name = extractFilename(bildUrl);
-            if (name == null) {
-                return null;
-            }
-            var resource = dateiSpeicherService.ladeBildAlsResource(name);
-            try (var in = resource.getInputStream()) {
-                return in.readAllBytes();
-            }
-        } catch (Exception ignored) {
-            return null;
-        }
-    }
-
-    private String extractFilename(String url) {
-        if (url == null || url.isBlank()) {
-            return null;
-        }
-        String cleaned = url;
-        int queryIdx = cleaned.indexOf('?');
-        if (queryIdx >= 0) {
-            cleaned = cleaned.substring(0, queryIdx);
-        }
-        int slash = cleaned.lastIndexOf('/');
-        String name = slash >= 0 ? cleaned.substring(slash + 1) : cleaned;
-        return name.isBlank() ? null : name;
-    }
-
-    private PdfPCell makeCell(String text, Font font, Color bg) {
-        PdfPCell cell = new PdfPCell(new Phrase(text != null ? text : "", font));
-        cell.setBackgroundColor(bg);
-        return cell;
     }
 
     private String formatMenge(BestellungResponseDto b) {

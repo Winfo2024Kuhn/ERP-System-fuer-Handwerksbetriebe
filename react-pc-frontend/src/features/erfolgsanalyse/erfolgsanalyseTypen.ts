@@ -1,6 +1,6 @@
 /**
- * Antwort-Typen von `GET /api/projekte/umsatz/statistiken`, soweit die
- * Erfolgsrechnung (Kennzahlen, Verlauf, Top-Kunden) sie braucht.
+ * Antwort-Typen der Erfolgsanalyse: `GET /api/projekte/umsatz/statistiken` (`UmsatzStatistiken`)
+ * und die übrigen vier Abrufe aus `useErfolgsanalyseDaten`.
  */
 
 export interface MonatsumsatzDto {
@@ -66,3 +66,81 @@ export interface TopKundeDto {
 
 export type KundenSortFeld = 'kundenName' | 'umsatzNetto' | 'projektAnzahl' | 'ergebnisNachkalkulation';
 export type SortRichtung = 'asc' | 'desc';
+
+export interface KategorieUmsatzVergleich {
+    kategorie: string;
+    letztesJahr: number;
+    diesesJahr: number;
+    verrechnungseinheit?: string;
+}
+
+export interface KostenstelleVergleich {
+    id: number;
+    bezeichnung: string;
+    typ: string;
+    summeDiesesJahr: number;
+    summeVorjahr: number;
+    anzahlDiesesJahr: number;
+}
+
+export interface ConversionRateDto {
+    jahr: number;
+    anfragenGesamt: number;
+    anfragenZuProjekt: number;
+    conversionRate: number;
+}
+
+export interface OrtHeatmapDto {
+    ort: string;
+    plz: string;
+    projekte: number;
+    umsatz: number;
+    anteil: number;
+}
+
+export interface LieferantenkostenJahr {
+    jahr: number;
+    bestellungen: number;
+    netto: number;
+}
+
+export interface LieferantPerformance {
+    name: string;
+    bestellungen: number;
+    netto: number;
+}
+
+export interface UmsatzStatistiken {
+    kategorien: KategorieUmsatzVergleich[];
+    monatsUmsaetze: MonatsumsatzDto[];
+    konversion: ConversionRateDto;
+    ortHeatmap: OrtHeatmapDto[];
+    topKunden: TopKundeDto[];
+    /** `null`: der Benutzer darf keine Löhne sehen. */
+    fehlendeLohnabrechnungen?: FehlendeLohnabrechnung[] | null;
+    keineLohnabrechnungenImJahr?: boolean | null;
+    offeneKundenrechnungen?: OffeneKundenrechnungen | null;
+    bwaAbgleich?: BwaAbgleich | null;
+}
+
+export interface WebsiteAnalyticsSnapshotDto {
+    schemaVersion: number;
+    snapshotDate: string;
+    generatedAt: string;
+    receivedAt: string;
+    totals: {
+        visitors: number;
+        pageviews: number;
+        leadsPhone: number;
+        leadsMail: number;
+        submissions: number;
+    };
+    visitorsToday: number;
+    visitorsYesterday: number;
+    conversion: number;
+    funnel: { name: string; label: string; count: number }[];
+    topPages: { path: string; count: number }[];
+    devices: { device: string; count: number }[];
+    browsers: { browser: string; count: number }[];
+    cities: { city: string; country: string; count: number }[];
+}

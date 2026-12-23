@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.domain.Schnittbilder;
 import org.example.kalkulationsprogramm.dto.Bestellung.BestellungResponseDto;
 import org.junit.jupiter.api.Test;
 import org.example.kalkulationsprogramm.repository.SchnittbilderRepository;
@@ -7,7 +8,9 @@ import org.example.kalkulationsprogramm.service.pdf.PdfDesign;
 import org.example.kalkulationsprogramm.service.pdf.PdfDesignPruefung;
 import org.example.kalkulationsprogramm.service.pdf.PdfFarben;
 import org.example.kalkulationsprogramm.service.pdf.PdfFirmenDesign;
+import org.example.kalkulationsprogramm.service.pdf.SchnittbildPdfZellen;
 import org.mockito.Mockito;
+import org.springframework.core.io.ByteArrayResource;
 
 import java.awt.Color;
 
@@ -34,9 +37,7 @@ class BestellungPdfServiceTest {
         dto.setEinheit("Stk");
         Mockito.when(bestellungService.findeOffeneBestellungen()).thenReturn(List.of(dto));
 
-        SchnittbilderRepository schnittbilderRepository = Mockito.mock(SchnittbilderRepository.class);
-        DateiSpeicherService dateiSpeicherService = Mockito.mock(DateiSpeicherService.class);
-        BestellungPdfService service = new BestellungPdfService(bestellungService, schnittbilderRepository, dateiSpeicherService, design(null, null));
+        BestellungPdfService service = new BestellungPdfService(bestellungService, ohneSchnittbilder(), design(null, null));
         Path pdf = service.generatePdfForLieferant(1L);
         assertTrue(Files.size(pdf) > 0);
         String content = Files.readString(pdf, StandardCharsets.ISO_8859_1);
@@ -59,9 +60,7 @@ class BestellungPdfServiceTest {
         dto.setEinheit("Stk");
         Mockito.when(bestellungService.findeOffeneBestellungen()).thenReturn(List.of(dto));
 
-        SchnittbilderRepository schnittbilderRepository = Mockito.mock(SchnittbilderRepository.class);
-        DateiSpeicherService dateiSpeicherService = Mockito.mock(DateiSpeicherService.class);
-        BestellungPdfService service = new BestellungPdfService(bestellungService, schnittbilderRepository, dateiSpeicherService, design(null, null));
+        BestellungPdfService service = new BestellungPdfService(bestellungService, ohneSchnittbilder(), design(null, null));
         Path pdf = service.generatePdfForLieferant(null);
         assertTrue(Files.size(pdf) > 0);
         Files.deleteIfExists(pdf);
@@ -82,9 +81,7 @@ class BestellungPdfServiceTest {
         dto.setEinheit("Stk");
         Mockito.when(bestellungService.findeOffeneBestellungen()).thenReturn(List.of(dto));
 
-        SchnittbilderRepository schnittbilderRepository = Mockito.mock(SchnittbilderRepository.class);
-        DateiSpeicherService dateiSpeicherService = Mockito.mock(DateiSpeicherService.class);
-        BestellungPdfService service = new BestellungPdfService(bestellungService, schnittbilderRepository, dateiSpeicherService, design(null, null));
+        BestellungPdfService service = new BestellungPdfService(bestellungService, ohneSchnittbilder(), design(null, null));
         Path pdf = service.generatePdfForProjekt(7L);
         assertTrue(Files.size(pdf) > 0);
         Files.deleteIfExists(pdf);
@@ -96,6 +93,11 @@ class BestellungPdfServiceTest {
         PdfFirmenDesign design = Mockito.mock(PdfFirmenDesign.class);
         Mockito.when(design.laden()).thenReturn(PdfDesign.aus(farbe, logo, "Musterbetrieb GmbH"));
         return design;
+    }
+
+    private static SchnittbildPdfZellen ohneSchnittbilder() {
+        return new SchnittbildPdfZellen(Mockito.mock(SchnittbilderRepository.class),
+                Mockito.mock(DateiSpeicherService.class));
     }
 
     private static byte[] bestellungFuerLieferant(PdfFirmenDesign design) throws Exception {
@@ -112,7 +114,7 @@ class BestellungPdfServiceTest {
         zweite.setProduktname("Produkt 2");
         Mockito.when(bestellungService.findeOffeneBestellungen()).thenReturn(List.of(dto, zweite));
         BestellungPdfService service = new BestellungPdfService(bestellungService,
-                Mockito.mock(SchnittbilderRepository.class), Mockito.mock(DateiSpeicherService.class), design);
+                ohneSchnittbilder(), design);
         Path pdf = service.generatePdfForLieferant(1L);
         try {
             return Files.readAllBytes(pdf);
@@ -138,5 +140,56 @@ class BestellungPdfServiceTest {
 
         assertTrue(PdfDesignPruefung.enthaeltFarbe(pdf, PdfFarben.STANDARD_AKZENT));
         assertEquals(0, PdfDesignPruefung.anzahlBilder(pdf));
+    }
+
+    @Test
+    void schnittbildErscheintAlsBildMitFormInBeidenBestellPdfs() throws Exception {
+        BestellungService bestellungService = Mockito.mock(BestellungService.class);
+        BestellungResponseDto mitBild = zuschnitt("C1");
+        BestellungResponseDto ohneBild = zuschnitt("Z9");
+        Mockito.when(bestellungService.findeOffeneBestellungen()).thenReturn(List.of(mitBild, ohneBild));
+        BestellungPdfService service = new BestellungPdfService(bestellungService,
+                new SchnittbildPdfZellen(schnittbilder(), schnittbildDateien()), design(null, null));
+
+        for (Path datei : List.of(service.generatePdfForLieferant(1L), service.generatePdfForProjekt(7L))) {
+            byte[] pdf = Files.readAllBytes(datei);
+            Files.delete(datei);
+            assertEquals(1, PdfDesignPruefung.anzahlBilder(pdf), "nur für C1 ist ein Bild hinterlegt");
+            String text = text(pdf);
+            assertTrue(text.contains("Form C1"), text);
+            assertTrue(text.contains("Form Z9"), text);
+        }
+    }
+
+    private static BestellungResponseDto zuschnitt(String form) {
+        BestellungResponseDto dto = new BestellungResponseDto();
+        dto.setLieferantId(1L);
+        dto.setProjektId(7L);
+        dto.setProjektName("Projekt A");
+        dto.setRootKategorieId(1);
+        dto.setProduktname("Rohr");
+        dto.setSchnittForm(form);
+        return dto;
+    }
+
+    private static SchnittbilderRepository schnittbilder() {
+        Schnittbilder c1 = new Schnittbilder();
+        c1.setBildUrlSchnittbild("/api/images/c1.png");
+        SchnittbilderRepository repository = Mockito.mock(SchnittbilderRepository.class);
+        Mockito.when(repository.findByForm("C1")).thenReturn(c1);
+        return repository;
+    }
+
+    private static DateiSpeicherService schnittbildDateien() {
+        DateiSpeicherService dateien = Mockito.mock(DateiSpeicherService.class);
+        Mockito.when(dateien.ladeBildAlsResource("c1.png"))
+                .thenReturn(new ByteArrayResource(PdfDesignPruefung.testBild()));
+        return dateien;
+    }
+
+    private static String text(byte[] pdf) throws Exception {
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            return new org.apache.pdfbox.text.PDFTextStripper().getText(doc).replaceAll("\\s++", " ");
+        }
     }
 }
