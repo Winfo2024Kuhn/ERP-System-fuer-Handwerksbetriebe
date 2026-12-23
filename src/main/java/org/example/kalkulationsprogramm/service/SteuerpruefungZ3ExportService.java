@@ -6,6 +6,8 @@ import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentAudit;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentAuditRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
+import org.example.kalkulationsprogramm.service.nummern.NummernBeschreibung;
+import org.example.kalkulationsprogramm.util.CsvText;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,7 +30,9 @@ import java.util.zip.ZipOutputStream;
  * <ul>
  *   <li>{@code dokumente.csv} – alle Ausgangsdokumente im Zeitraum.</li>
  *   <li>{@code audit.csv} – kompletter Audit-Trail (mit Hash-Kette) im Zeitraum.</li>
- *   <li>{@code INFO.txt} – Erklärung für den Prüfer (was ist drin, wie verifiziert man).</li>
+ *   <li>{@code nummern_protokoll.csv} – alle Änderungen an den Nummern-Einstellungen, unabhängig vom
+ *       Zeitraum: Sonst fehlte die Erklärung, warum Nummern anders aussehen als früher.</li>
+ *   <li>{@code INFO.txt} – Erklärung für den Prüfer (was ist drin, geltendes Nummernmuster, wie verifiziert man).</li>
  *   <li>{@code manifest.sha256} – SHA-256 jeder Datei und der ZIP-Inhalte.</li>
  * </ul>
  *
@@ -45,6 +49,7 @@ public class SteuerpruefungZ3ExportService {
     private final AusgangsGeschaeftsDokumentRepository dokumentRepository;
     private final AusgangsGeschaeftsDokumentAuditRepository auditRepository;
     private final AuditChainVerifier verifier;
+    private final NummernBeschreibung nummernBeschreibung;
 
     @Transactional(readOnly = true)
     public byte[] erzeugeZip(LocalDate von, LocalDate bis) throws IOException {
@@ -60,14 +65,16 @@ public class SteuerpruefungZ3ExportService {
 
         String dokumenteCsv = buildDokumenteCsv(dokumente);
         String auditCsv = buildAuditCsv(audits);
+        String nummernProtokollCsv = nummernBeschreibung.protokollCsv();
         String info = buildInfoText(von, bis, dokumente.size(), audits.size(), verifyBericht);
-        String manifest = buildManifest(dokumenteCsv, auditCsv, info);
+        String manifest = buildManifest(dokumenteCsv, auditCsv, nummernProtokollCsv, info);
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(out, StandardCharsets.UTF_8)) {
             writeEntry(zip, "INFO.txt", info);
             writeEntry(zip, "dokumente.csv", dokumenteCsv);
             writeEntry(zip, "audit.csv", auditCsv);
+            writeEntry(zip, "nummern_protokoll.csv", nummernProtokollCsv);
             writeEntry(zip, "manifest.sha256", manifest);
         }
         return out.toByteArray();
@@ -87,10 +94,10 @@ public class SteuerpruefungZ3ExportService {
            .append("VersandDatum;KundeId;ProjektId;VorgaengerNummer;ErstelltAm\n");
 
         for (AusgangsGeschaeftsDokument d : dokumente) {
-            csv.append(esc(d.getDokumentNummer())).append(';');
+            csv.append(CsvText.zelle(d.getDokumentNummer())).append(';');
             csv.append(d.getTyp() != null ? d.getTyp().name() : "").append(';');
             csv.append(d.getDatum() != null ? d.getDatum().toString() : "").append(';');
-            csv.append(esc(d.getBetreff())).append(';');
+            csv.append(CsvText.zelle(d.getBetreff())).append(';');
             csv.append(d.getBetragNetto() != null ? d.getBetragNetto().toPlainString() : "").append(';');
             csv.append(d.getBetragBrutto() != null ? d.getBetragBrutto().toPlainString() : "").append(';');
             csv.append(d.getMwstSatz() != null ? d.getMwstSatz().toPlainString() : "").append(';');
@@ -102,7 +109,7 @@ public class SteuerpruefungZ3ExportService {
             csv.append(d.getVersandDatum() != null ? d.getVersandDatum().toString() : "").append(';');
             csv.append(d.getKunde() != null ? d.getKunde().getId() : "").append(';');
             csv.append(d.getProjekt() != null ? d.getProjekt().getId() : "").append(';');
-            csv.append(d.getVorgaenger() != null ? esc(d.getVorgaenger().getDokumentNummer()) : "").append(';');
+            csv.append(d.getVorgaenger() != null ? CsvText.zelle(d.getVorgaenger().getDokumentNummer()) : "").append(';');
             csv.append(d.getErstelltAm() != null ? d.getErstelltAm().format(TS) : "").append('\n');
         }
         return csv.toString();
@@ -118,7 +125,7 @@ public class SteuerpruefungZ3ExportService {
             csv.append(a.getChainIndex() != null ? a.getChainIndex().toString() : "").append(';');
             csv.append(a.getGeaendertAm().format(TS)).append(';');
             csv.append(a.getAktion().name()).append(';');
-            csv.append(esc(a.getDokumentNummer())).append(';');
+            csv.append(CsvText.zelle(a.getDokumentNummer())).append(';');
             csv.append(a.getTyp().name()).append(';');
             csv.append(a.getBetragNetto() != null ? a.getBetragNetto().toPlainString() : "").append(';');
             csv.append(a.getBetragBrutto() != null ? a.getBetragBrutto().toPlainString() : "").append(';');
@@ -126,8 +133,8 @@ public class SteuerpruefungZ3ExportService {
             csv.append(a.isStorniert()).append(';');
             csv.append(a.isDigitalAngenommen()).append(';');
             csv.append(a.getGeaendertVon() != null ? a.getGeaendertVon().getId() : "").append(';');
-            csv.append(esc(a.getAenderungsgrund())).append(';');
-            csv.append(esc(a.getIpAdresse())).append(';');
+            csv.append(CsvText.zelle(a.getAenderungsgrund())).append(';');
+            csv.append(CsvText.zelle(a.getIpAdresse())).append(';');
             csv.append(a.getInhaltHash() != null ? a.getInhaltHash() : "").append(';');
             csv.append(a.getPreviousHash() != null ? a.getPreviousHash() : "").append(';');
             csv.append(a.getEntryHash() != null ? a.getEntryHash() : "").append('\n');
@@ -147,6 +154,8 @@ public class SteuerpruefungZ3ExportService {
         s.append("------\n");
         s.append("dokumente.csv     : ").append(anzahlDokumente).append(" Ausgangsdokumente (Rechnungen, Angebote, Storno usw.)\n");
         s.append("audit.csv         : ").append(anzahlAudits).append(" Audit-Einträge mit Hash-Kette\n");
+        s.append("nummern_protokoll.csv : alle Änderungen am Muster der Nummern, auch vor dem\n");
+        s.append("                    Zeitraum\n");
         s.append("manifest.sha256   : SHA-256 jeder Datei dieses Pakets\n\n");
 
         s.append("Hash-Kette (Manipulationsschutz)\n");
@@ -175,12 +184,19 @@ public class SteuerpruefungZ3ExportService {
         }
         s.append("\n");
 
+        s.append("Muster der Nummern (Stand zum Export)\n");
+        s.append("-------------------------------------\n");
+        s.append(nummernBeschreibung.geltendeRegeln());
+        s.append("Frühere Regeln und wer sie wann geändert hat: nummern_protokoll.csv.\n");
+        s.append("Ist die Datei leer, galt immer das mitgelieferte Muster.\n\n");
+
         s.append("Anleitung für den Prüfer\n");
         s.append("------------------------\n");
-        s.append("1. dokumente.csv und audit.csv sind UTF-8, Trennzeichen Semikolon.\n");
+        s.append("1. Alle CSV-Dateien sind UTF-8, Trennzeichen Semikolon.\n");
         s.append("   Direkt in IDEA, Excel oder eine SQL-Datenbank importierbar.\n");
-        s.append("2. Lückenlose Nummerierung prüfen: in dokumente.csv die DokumentNummer\n");
-        s.append("   nach Monat sortieren — innerhalb eines Monats darf keine Nummer fehlen.\n");
+        s.append("2. Vollständigkeit der Nummern prüfen: Jede Nummer kommt genau einmal vor.\n");
+        s.append("   Fehlen Zahlen, hat das einen dieser Gründe (Stand zum Export):\n");
+        s.append(nummernBeschreibung.lueckengruende());
         s.append("3. Hash-Kette prüfen (optional):\n");
         s.append("   a) audit.csv nach ChainIndex aufsteigend sortieren.\n");
         s.append("   b) Erste Zeile: previous_hash muss leer sein.\n");
@@ -196,13 +212,14 @@ public class SteuerpruefungZ3ExportService {
         return s.toString();
     }
 
-    private String buildManifest(String dokumenteCsv, String auditCsv, String info) {
+    private String buildManifest(String dokumenteCsv, String auditCsv, String nummernProtokollCsv, String info) {
         StringBuilder m = new StringBuilder();
         m.append("# SHA-256 Manifest des Steuerprüfungs-Pakets\n");
         m.append("# Format: <hex>  <dateiname>\n");
         m.append(sha256(info)).append("  INFO.txt\n");
         m.append(sha256(dokumenteCsv)).append("  dokumente.csv\n");
         m.append(sha256(auditCsv)).append("  audit.csv\n");
+        m.append(sha256(nummernProtokollCsv)).append("  nummern_protokoll.csv\n");
         return m.toString();
     }
 
@@ -218,11 +235,5 @@ public class SteuerpruefungZ3ExportService {
         } catch (NoSuchAlgorithmException e) {
             return "";
         }
-    }
-
-    private String esc(String s) {
-        if (s == null) return "";
-        String escaped = s.replace("\"", "\"\"").replace("\r", " ").replace("\n", " ").replace(";", ",");
-        return "\"" + escaped + "\"";
     }
 }

@@ -195,7 +195,7 @@ function Vorrechnungen({ positionen, bereitsAbgerechnet, farbe }: { positionen?:
                                     {TYP_LABELS[pos.typ] || pos.typ}
                                     {pos.abschlagsNummer ? ` #${pos.abschlagsNummer}` : ''}
                                 </span>
-                                <p className="text-xs font-medium text-slate-600 truncate">
+                                <p className="text-xs font-medium text-slate-600 [overflow-wrap:anywhere]">
                                     {pos.dokumentNummer}
                                     {pos.datum && (
                                         <span className="text-slate-400 ml-1.5">vom {new Date(pos.datum).toLocaleDateString('de-DE')}</span>

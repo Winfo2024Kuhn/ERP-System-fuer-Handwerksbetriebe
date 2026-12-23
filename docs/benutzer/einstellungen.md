@@ -1,6 +1,6 @@
 # Einstellungen, Firma und Benutzer
 
-Die Grundeinrichtung des Programms darf nur ein Admin vornehmen. Er findet sie unter **Vorlagen & Stammdaten → Einstellungen** (Reiter „E-Mail“, „Dateien“, „KI-Funktionen“, „Zeiterfassung“, „Telefon“, „Lieferanten-Shops“, „Abteilungen & Rechte“), unter **Vorlagen & Stammdaten → Firma** und oben rechts im Benutzermenü unter „Benutzer verwalten“. Für alle anderen Benutzer sind diese Menüpunkte ausgeblendet. Jeder Reiter speichert für sich; ein grünes Häkchen am Reiter heißt „Eingerichtet“.
+Die Grundeinrichtung des Programms darf nur ein Admin vornehmen. Er findet sie unter **Vorlagen & Stammdaten → Einstellungen** (Reiter „E-Mail“, „Dateien“, „KI-Funktionen“, „Zeiterfassung“, „Kalender“, „Nummern für Belege“, „Telefon“, „Lieferanten-Shops“, „Abteilungen & Rechte“), unter **Vorlagen & Stammdaten → Firma** und oben rechts im Benutzermenü unter „Benutzer verwalten“. Für alle anderen Benutzer sind diese Menüpunkte ausgeblendet. Jeder Reiter speichert für sich; ein grünes Häkchen am Reiter heißt „Eingerichtet“.
 
 ## Ersteinrichtung
 
@@ -120,6 +120,38 @@ Unter **Einstellungen → Kalender** (nur Admins):
 
 Die Info-Knöpfe neben „Website-Anfragen“ und „Wer sieht was im Kalender“ erklären, was im Hintergrund passiert.
 
+## Nummern für Belege festlegen
+
+Unter **Einstellungen → Nummern für Belege** (nur Admin) legst du fest, wie neue Nummern aussehen und wie sie hochzählen. Aufträge, Dokumente (Angebote, Rechnungen usw.) und Anfragen stellst du getrennt ein. Wer nichts ändert, bekommt weiter dieselben Nummern wie bisher.
+
+1. Oben „Aufträge“, „Dokumente“ oder „Anfragen“ wählen.
+2. Bei „Format“ ein fertiges Format wählen:
+
+| Format | Beispiel | Zählt neu |
+| --- | --- | --- |
+| „Wie bisher“ (nur Aufträge) | 2026/11/09600 | jedes Jahr, für jeden Kunden |
+| „Keine eigene Nummer (wie bisher)“ (nur Anfragen) | – | – |
+| „Bisheriges Format“ (nur Dokumente) | 2026/11/00042 | jeden Monat |
+| „Einfach hochzählen“ | 42 | nie |
+| „Mit Jahr“ | 2026-0042 | jedes Jahr |
+| „Mit Jahr und Monat“ | 2026-11-0042 | jeden Monat |
+| „Mit Kundennummer“ | 2026-10023-1 | jedes Jahr, für jeden Kunden |
+| „Kunde im Jahr + laufende Zahl“ | 2026/11/09600 | jedes Jahr, für jeden Kunden |
+
+3. Nach Wunsch einen „Text davor“ (z. B. `A-`) und einen „Text dahinter“ eintragen. Bei Dokumenten hat jede Dokumentart ihren eigenen Text davor, z. B. `RE-` für die Rechnung. Alle diese Felder dürfen leer bleiben.
+4. Rechts zeigt „So sieht es aus“ Beispiele. Geht ein Muster nicht, steht dort der Grund, und „Speichern“ bleibt gesperrt.
+5. „Speichern“ und die Rückfrage bestätigen. Das gilt nur für neue Belege, bestehende Nummern ändern sich nicht.
+
+**Eigenes Muster:** „Als eigenes Muster anpassen“ übernimmt das gewählte Format in das Feld „Muster“. Die Bausteine darunter (Jahr, Monat, Kundennummer, Kunde im Jahr, Laufende Zahl, Trennzeichen) landen per Klick dort, wo der Cursor steht. Die laufende Zahl muss genau einmal vorkommen. Dazu stellst du ein, wann die Zahl neu beginnt („Zählt neu“), ob sie für den ganzen Betrieb oder für jeden Kunden zählt („Zählt getrennt“) und ob sie bei 0 oder 1 anfängt.
+
+**Kunde im Jahr:** Der erste Kunde im Jahr bekommt 001, der nächste neue Kunde 002. Diese Zahl behält er das ganze Jahr.
+
+**Nächste Nummer:** Kommst du von einem anderen Programm, trag hier ein, bei welcher Zahl es weitergeht. Kleiner als eine schon vergebene Nummer geht nicht. Zählt das Programm für jeden Kunden getrennt, gibt es das Feld nicht.
+
+**Folgedokumente übernehmen die Nummer** (nur Dokumente): Angebot, Auftragsbestätigung und Rechnung, die auseinander entstehen, bekommen dieselbe Zahl und nur einen anderen Text davor. Gibt es die Nummer schon, etwa bei der zweiten Teilrechnung, kommt hinten `-2` dran.
+
+Jede Nummer wird nur einmal vergeben, auch wenn du einen Entwurf löschst. Lücken sind erlaubt, wenn du sie erklären kannst. Unter „Letzte Änderungen“ steht, wer wann was umgestellt hat. Dieses Protokoll lässt sich nicht ändern oder löschen und gehört zum Prüfpaket für das Finanzamt.
+
 ## Telefon (FRITZ!Box) anbinden
 
 Unter **Einstellungen → Telefon**:
@@ -151,7 +183,7 @@ Unter **Vorlagen & Stammdaten → Firma**, Reiter „Firmendaten“: Firmenlogo 
 
 Die „Firmenfarbe“ färbt auf Rechnungen den Fortschrittsbalken im Abrechnungsstand und die kleinen Nettobeträge. In den PDF-Berichten erscheinen Überschriften, Tabellenköpfe und hervorgehobene Werte in dieser Farbe: Report Centre, Belege, Kassenbuch, Bestellungen, Projekt-Auswertung, Projektliste und Stückliste. Ohne eingetragene Farbe bleibt es beim bisherigen Rot.
 
-Weitere Reiter: „Lohn-Stammdaten“ (Krankenkassen, SV-Sätze, Minijob-Grenze, Gewerke; siehe [Lohn beim Mitarbeiter](mitarbeiter-lohn.md#minijob-grenze-pflegen)), „Unfallversicherung“ (siehe unten), „Steuerberater“ (Kontakte für die Stundenübermittlung) und „Steuerprüfung“ (Prüfpaket für das Finanzamt).
+Weitere Reiter: „Lohn-Stammdaten“ (Krankenkassen, SV-Sätze, Minijob-Grenze, Gewerke; siehe [Lohn beim Mitarbeiter](mitarbeiter-lohn.md#minijob-grenze-pflegen)), „Unfallversicherung“ (siehe unten), „Steuerberater“ (Kontakte für die Stundenübermittlung) und „Steuerprüfung“ (Prüfpaket für das Finanzamt). Im Prüfpaket liegt auch `nummern_protokoll.csv` mit allen Änderungen an den Nummern für Belege, dazu die Regel, die beim Export gilt.
 
 ### Unfallversicherung (BG-Beitrag)
 

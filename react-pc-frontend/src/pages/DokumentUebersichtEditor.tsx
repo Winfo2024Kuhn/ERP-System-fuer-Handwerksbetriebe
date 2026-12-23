@@ -593,8 +593,8 @@ function AusgangsTabelle({ loading, daten, onOpen, onMahnVorschau }: AusgangsTab
                                         {AUSGANGS_TYP_LABEL[d.typ] ?? d.typ}
                                     </span>
                                 </td>
-                                <td className="px-4 py-3 text-sm text-slate-900 font-medium whitespace-nowrap">
-                                    {d.dokumentNummer || '–'}
+                                <td className="px-4 py-3 text-sm text-slate-900 font-medium">
+                                    <span className="block min-w-[9rem] max-w-[16rem] [overflow-wrap:anywhere]">{d.dokumentNummer || '–'}</span>
                                 </td>
                                 <td className="px-4 py-3 text-sm text-slate-600 whitespace-nowrap">
                                     {formatDate(d.datum)}

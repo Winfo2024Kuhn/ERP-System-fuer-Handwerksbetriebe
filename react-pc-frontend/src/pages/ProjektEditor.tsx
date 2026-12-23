@@ -1812,7 +1812,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                                                                 </span>
                                                             )}
                                                         </div>
-                                                        <p className="font-semibold text-slate-900 group-hover:text-rose-700 transition-colors">
+                                                        <p className="font-semibold text-slate-900 group-hover:text-rose-700 transition-colors break-words">
                                                             {dok.dokumentNummer}
                                                         </p>
                                                         {dok.betreff && (
@@ -2320,7 +2320,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                                     {/* Basisdokument Betrag */}
                                     <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
                                         <div className="flex justify-between items-center">
-                                            <span className="text-sm text-slate-600">Basisdokument ({abrechnungsverlauf.basisdokumentNummer})</span>
+                                            <span className="min-w-0 text-sm text-slate-600 [overflow-wrap:anywhere]">Basisdokument ({abrechnungsverlauf.basisdokumentNummer})</span>
                                             <span className="text-base font-bold text-slate-900">
                                                 {formatCurrency(abrechnungsverlauf.basisdokumentBetragNetto)}
                                             </span>
@@ -2348,7 +2348,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                                                                 {posTypConfig?.label || pos.typ}
                                                                 {pos.abschlagsNummer ? ` #${pos.abschlagsNummer}` : ''}
                                                             </span>
-                                                            <span className="text-slate-600">{pos.dokumentNummer}</span>
+                                                            <span className="min-w-0 text-slate-600 [overflow-wrap:anywhere]">{pos.dokumentNummer}</span>
                                                             <span className="text-slate-400">{new Date(pos.datum).toLocaleDateString('de-DE')}</span>
                                                         </div>
                                                         <span className={cn("font-medium", pos.storniert ? "text-red-400" : "text-slate-900")}>
@@ -3225,8 +3225,8 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                         <div className="my-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                             <p className="font-semibold break-words">{selectedMergeAnfrage.bauvorhaben || 'Unbenannte Anfrage'}</p>
                             <p className="mt-1">
-                                {selectedMergeAnfrage.anfragesnummer
-                                    ? `Anfrage ${selectedMergeAnfrage.anfragesnummer} wird nach erfolgreicher Übernahme dauerhaft gelöscht.`
+                                {selectedMergeAnfrage.anfragenummer || selectedMergeAnfrage.anfragesnummer
+                                    ? `Anfrage ${selectedMergeAnfrage.anfragenummer || selectedMergeAnfrage.anfragesnummer} wird nach erfolgreicher Übernahme dauerhaft gelöscht.`
                                     : 'Diese Anfrage wird nach erfolgreicher Übernahme dauerhaft gelöscht.'}
                             </p>
                         </div>

@@ -144,6 +144,7 @@ public class KundenDetailService {
                     dto.setId(anfrage.getId());
                     dto.setBauvorhaben(anfrage.getBauvorhaben());
                     dto.setAnfragesnummer(resolveAnfragesnummer(anfrage));
+                    dto.setAnfragenummer(anfrage.getAnfragenummer());
                     dto.setAnlegedatum(anfrage.getAnlegedatum());
                     dto.setBetrag(anfrage.getBetrag());
                     return dto;

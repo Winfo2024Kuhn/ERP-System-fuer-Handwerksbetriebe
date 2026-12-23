@@ -7,6 +7,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import org.example.kalkulationsprogramm.dto.kostenstellen.KostenstellenBuchungDto;
+import org.example.kalkulationsprogramm.util.CsvText;
 
 /**
  * Baut die Buchungsliste einer Kostenstelle als CSV für Excel: UTF-8 mit BOM, Trennzeichen
@@ -36,9 +37,9 @@ public final class KostenstellenBuchungenCsv {
         zeilenende(csv);
         for (KostenstellenBuchungDto b : buchungen) {
             zelle(csv, b.datum() == null ? "" : DATUM.format(b.datum()));
-            zelle(csv, entschaerft(b.lieferantName()));
-            zelle(csv, entschaerft(b.nummer()));
-            zelle(csv, entschaerft(b.beschreibung()));
+            zelle(csv, CsvText.ohneFormel(b.lieferantName()));
+            zelle(csv, CsvText.ohneFormel(b.nummer()));
+            zelle(csv, CsvText.ohneFormel(b.beschreibung()));
             zelle(csv, "LIEFERANT_DOKUMENT".equals(b.quelle()) ? "Lieferantenrechnung" : "Beleg & Kasse");
             zelle(csv, zahl(b.betrag()));
             zelle(csv, zahl(b.betragImZeitraum()));
@@ -78,18 +79,6 @@ public final class KostenstellenBuchungenCsv {
 
     private static void zeilenende(StringBuilder csv) {
         csv.append("\r\n");
-    }
-
-    private static String entschaerft(String text) {
-        if (text == null || text.isEmpty()) {
-            return "";
-        }
-        // Excel übergeht führenden Leerraum: " =1+1" wäre sonst weiter eine Formel
-        String ohneLeerraum = text.stripLeading();
-        char erstes = text.charAt(0);
-        boolean formel = erstes == '\t' || erstes == '\r'
-                || (!ohneLeerraum.isEmpty() && "=+-@".indexOf(ohneLeerraum.charAt(0)) >= 0);
-        return formel ? "'" + text : text;
     }
 
     private static String zahl(BigDecimal betrag) {

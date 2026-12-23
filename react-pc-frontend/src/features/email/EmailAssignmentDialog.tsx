@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../componen
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { useToast } from '../../components/ui/toast';
+import { anfrageNummernText } from '../../lib/anfrageNummern';
 
 /** Wohin eine E-Mail von Hand zugeordnet werden kann. */
 export type ZuordnungsZiel = 'projekt' | 'anfrage' | 'lieferant';
@@ -33,6 +34,7 @@ interface SuchTreffer {
     name?: string;
     kunde?: string;
     kundenName?: string;
+    anfragenummer?: string | null;
     anfragesnummer?: string;
 }
 
@@ -273,7 +275,7 @@ export function AssignModal({ isOpen, onClose, onAssign, emailSubject, emailId, 
                                 >
                                     <p className="font-medium text-slate-900">{item.bauvorhaben || item.name || item.kundenName}</p>
                                     {(item.kunde || item.kundenName) && <p className="text-sm text-slate-500">{item.kunde || item.kundenName}</p>}
-                                    {item.anfragesnummer && <p className="text-xs text-slate-400">{item.anfragesnummer}</p>}
+                                    {anfrageNummernText(item) && <p className="text-xs text-slate-400 [overflow-wrap:anywhere]">{anfrageNummernText(item)}</p>}
                                 </button>
                             ))
                         )}

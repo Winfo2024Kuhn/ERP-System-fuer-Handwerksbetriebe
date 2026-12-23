@@ -7,6 +7,7 @@ import jakarta.persistence.LockModeType;
 
 import org.example.kalkulationsprogramm.domain.ProjektDokument;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
+import org.example.kalkulationsprogramm.util.Rechnungsnummern;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -130,6 +131,45 @@ public interface ProjektDokumentRepository extends JpaRepository<ProjektDokument
     return schreibweisen != null && !schreibweisen.isEmpty()
         && existsRechnungsnummerInSchreibweisen(schreibweisen);
   }
+
+  /**
+   * Hat die eigene Rechnung {@code nummer} schon einen Offenen Posten? Der Betrieb wählt Kürzel frei
+   * oder lässt sie weg, „2026/12/00007“ und „TR-2026/12/00007“ können darum zwei Forderungen sein und
+   * dürfen sich nie verdrängen (Issue #519). Deshalb zählt:
+   * <ul>
+   *   <li>die exakt gleiche Nummer immer,</li>
+   *   <li>dieselbe Nummer in anderer Groß-/Kleinschreibung nur, wenn dahinter kein eigenes Dokument steht,</li>
+   *   <li>dieselbe Zahl ohne oder mit anderem Kürzel (von Hand erfasst, Issue #503) nur, wenn außerdem
+   *       keine andere eigene Rechnung diese Zahl trägt – sonst ist offen, zu welcher der Eintrag gehört.</li>
+   * </ul>
+   *
+   * @param schreibweisen aus {@code util.Rechnungsnummern.schreibweisen} zu derselben Nummer
+   */
+  default boolean istEigeneRechnungSchonErfasst(String nummer, java.util.Collection<String> schreibweisen) {
+    return nummer != null && schreibweisen != null && !schreibweisen.isEmpty()
+        && existsEigeneRechnungInSchreibweisen(nummer, schreibweisen, Rechnungsnummern.ohneTypKuerzel(nummer),
+            Rechnungsnummern.mitGleicherZahl(nummer));
+  }
+
+  /** Nur über {@link #istEigeneRechnungSchonErfasst(String, java.util.Collection)} aufrufen (Leer-Prüfung). */
+  @Query("""
+      SELECT CASE WHEN COUNT(g) > 0 THEN true ELSE false END FROM ProjektGeschaeftsdokument g
+      WHERE g.dokumentid = :nummer
+         OR (LOWER(g.dokumentid) IN :schreibweisen
+             AND NOT EXISTS (SELECT 1 FROM AusgangsGeschaeftsDokument d WHERE d.dokumentNummer = g.dokumentid)
+             AND (LOWER(g.dokumentid) = LOWER(:nummer)
+                  OR NOT EXISTS (SELECT 1 FROM AusgangsGeschaeftsDokument a
+                      WHERE a.dokumentNummer <> :nummer
+                        AND a.typ IN (
+                              org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp.RECHNUNG,
+                              org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp.TEILRECHNUNG,
+                              org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp.ABSCHLAGSRECHNUNG,
+                              org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp.SCHLUSSRECHNUNG)
+                        AND (a.nummerBasis = :zahl OR LOWER(a.dokumentNummer) IN :gleicheZahl))))
+      """)
+  boolean existsEigeneRechnungInSchreibweisen(@Param("nummer") String nummer,
+      @Param("schreibweisen") java.util.Collection<String> schreibweisen, @Param("zahl") String zahl,
+      @Param("gleicheZahl") java.util.Collection<String> gleicheZahl);
 
   /** Nur über {@link #existsRechnungsnummer(java.util.Collection)} aufrufen (Leer-Prüfung). */
   @Query("SELECT CASE WHEN COUNT(g) > 0 THEN true ELSE false END FROM ProjektGeschaeftsdokument g "

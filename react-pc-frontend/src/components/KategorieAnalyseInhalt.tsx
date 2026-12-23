@@ -303,7 +303,7 @@ export function KategorieAnalyseInhalt({ kategorieId, jahr, className }: Kategor
                                     {daten.projekte.map((p) => (
                                         <tr key={p.id} className="border-b border-slate-50 last:border-0">
                                             <td className="px-5 py-2.5 font-medium text-slate-800">
-                                                {p.auftragsnummer}
+                                                <span className="inline-block max-w-[16rem] align-middle [overflow-wrap:anywhere]">{p.auftragsnummer}</span>
                                                 {p.ausreisser && (
                                                     <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-xs bg-amber-50 text-amber-700 border border-amber-200">Ausreißer</span>
                                                 )}

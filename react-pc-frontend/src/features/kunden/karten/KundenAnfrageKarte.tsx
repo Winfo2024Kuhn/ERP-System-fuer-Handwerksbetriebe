@@ -1,5 +1,6 @@
 import React from 'react';
 import { Card } from '../../../components/ui/card';
+import { anfrageNummernText } from '../../../lib/anfrageNummern';
 import type { KundeAnfrageKurz } from '../../../types';
 import { KartenMetaZeilen } from './KartenMetaZeilen';
 
@@ -15,7 +16,7 @@ export const KundenAnfrageKarte: React.FC<{ anfrage: KundeAnfrageKurz; onOpen: (
             <h3 className="font-semibold text-slate-900 line-clamp-2 text-base" title={anfrage.bauvorhaben} data-kuerzung-erlaubt>
                 {anfrage.bauvorhaben || 'Unbenannt'}
             </h3>
-            <KartenMetaZeilen nummer={anfrage.anfragesnummer} datum={anfrage.anlegedatum} betrag={anfrage.betrag} />
+            <KartenMetaZeilen nummer={anfrageNummernText(anfrage)} datum={anfrage.anlegedatum} betrag={anfrage.betrag} />
         </div>
     </Card>
 );

@@ -299,7 +299,7 @@ export function DokumentHierarchie({
                                     return null;
                                 })()}
                             </div>
-                            <p className="font-semibold text-slate-900 group-hover:text-rose-700 transition-colors">
+                            <p className="font-semibold text-slate-900 group-hover:text-rose-700 transition-colors break-words">
                                 {dok.dokumentNummer}
                             </p>
                             {dok.betreff && (

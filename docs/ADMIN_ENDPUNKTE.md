@@ -33,7 +33,7 @@ Platzhalter in `{...}` (z. B. `{lieferantId}`) durch die echte ID ersetzen.
 | Spam-Auswertung der letzten 30 Tage (Zahlen: von Hand korrigiert, automatisch aussortiert, KI-Prüfungen, offene „Vielleicht Spam“; `?tage=1…365`) | `http://localhost:8080/api/emails/spam-auswertung` | nur Admin |
 | Ist die KI-Mailzuordnung (Gemini) an? | `http://localhost:8080/api/email-ki/status` | angemeldet |
 | Kassenbuch-Protokoll auf Veränderungen prüfen | `http://localhost:8080/api/buchhaltung/kassenbuch/pruefung` | Abteilungsrecht „Belege sehen“ |
-| GoBD-Verfahrensdokumentation herunterladen (.txt) | `http://localhost:8080/api/buchhaltung/kassenbuch/verfahrensdokumentation` | Abteilungsrecht „Belege sehen“ |
+| GoBD-Verfahrensdokumentation herunterladen (.txt), mit den eingestellten Nummernregeln | `http://localhost:8080/api/buchhaltung/kassenbuch/verfahrensdokumentation` | Abteilungsrecht „Belege sehen“ |
 
 ---
 
@@ -266,6 +266,8 @@ await fetch('/api/zeitverwaltung/saldo-cache/warmup',{method:'POST',headers:{'X-
   Endpunkten oben betrifft das:
   - alles unter `/api/admin/**` (Projekte, Werkstoffzeugnisse,
     Händler-Rechnungen, `reprocess-attachments`)
+  - alles unter `/api/settings/**` (Einstellungen, auch
+    `/api/settings/nummern` für die Nummern der Belege)
   - `POST /api/emails/admin/**` (Verläufe bereinigen, Dateinamen, XML durch PDF)
   - `GET /api/lieferant-dokumente/duplicates` und jedes
     `DELETE /api/lieferant-dokumente/**`

@@ -57,6 +57,9 @@ import org.example.kalkulationsprogramm.repository.ProduktkategorieRepository;
 import org.example.kalkulationsprogramm.repository.ProjektNotizRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
+import org.example.kalkulationsprogramm.service.nummern.AuftragsNummern;
+import org.example.kalkulationsprogramm.service.nummern.NummernFehler;
+import org.example.kalkulationsprogramm.service.nummern.NummernKunde;
 import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -112,6 +115,7 @@ ProjektManagementService {
     private final KalenderEintragRepository kalenderEintragRepository;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
     private final ProjektpreisService projektpreisService;
+    private final AuftragsNummern auftragsNummern;
 
     @lombok.Setter(onMethod_ = @org.springframework.beans.factory.annotation.Autowired)
     private AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
@@ -137,7 +141,8 @@ ProjektManagementService {
             EmailReiterRepository emailReiterRepository,
             KalenderEintragRepository kalenderEintragRepository,
             org.springframework.context.ApplicationEventPublisher eventPublisher,
-            ProjektpreisService projektpreisService) {
+            ProjektpreisService projektpreisService,
+            AuftragsNummern auftragsNummern) {
         this.projektRepository = projektRepository;
         this.anfrageNotizRepository = anfrageNotizRepository;
         this.projektNotizRepository = projektNotizRepository;
@@ -156,6 +161,7 @@ ProjektManagementService {
         this.emailReiterRepository = emailReiterRepository;
         this.kalenderEintragRepository = kalenderEintragRepository;
         this.eventPublisher = eventPublisher;
+        this.auftragsNummern = auftragsNummern;
         this.projektpreisService = projektpreisService;
     }
 
@@ -370,6 +376,11 @@ ProjektManagementService {
             }
         }
 
+        boolean vergibtServerDieNummer = Boolean.TRUE.equals(dto.getAuftragsnummerAutomatisch())
+                && auftragsNummern.eigenesMuster();
+        if (vergibtServerDieNummer && dto.getKundenId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, NummernFehler.KUNDE_FEHLT);
+        }
         ensureProjektHatZugewiesenenKunden(dto, null);
         Kunde ausgewaehlterKunde = prepareProjektKunde(dto);
 
@@ -378,7 +389,10 @@ ProjektManagementService {
             neuesProjekt.setKundenId(ausgewaehlterKunde);
         }
 
-        if (pruefeAuftragsnummer(dto.getAuftragsnummer())) {
+        if (vergibtServerDieNummer) {
+            // Erst jetzt und in dieser Transaktion: Eine angezeigte Vorschau verbraucht nichts
+            neuesProjekt.setAuftragsnummer(auftragsNummern.vergib(dto.getAnlegedatum(), NummernKunde.von(ausgewaehlterKunde)));
+        } else if (pruefeAuftragsnummer(dto.getAuftragsnummer())) {
             neuesProjekt.setAuftragsnummer(dto.getAuftragsnummer());
         }
         neuesProjekt.setBauvorhaben(dto.getBauvorhaben());
@@ -1353,96 +1367,6 @@ ProjektManagementService {
     }
 
     /**
-     * Generiert die nächste Auftragsnummer im Format YYYY/MM/XXXXX
-     * basierend auf dem Anlegedatum.
-     * 
-     * @param anlegedatum Das Datum für die Auftragsnummer (bestimmt Jahr und
-     *                    Monat)
-     * @return Die nächste verfügbare Auftragsnummer
-     */
-    public String generiereNaechsteAuftragsnummer(LocalDate anlegedatum) {
-        if (anlegedatum == null) {
-            anlegedatum = LocalDate.now();
-        }
-
-        String prefix = "%d/%02d/".formatted(anlegedatum.getYear(), anlegedatum.getMonthValue());
-
-        List<String> existingNumbers = projektRepository.findAuftragsnummernByPrefix(prefix);
-
-        long nextCounter = 1;
-        if (!existingNumbers.isEmpty()) {
-            // Die höchste Nummer finden und um 1 erhöhen
-            String highest = existingNumbers.getFirst(); // Bereits absteigend sortiert
-            String counterPart = highest.substring(prefix.length());
-            try {
-                nextCounter = Long.parseLong(counterPart) + 1;
-            } catch (NumberFormatException e) {
-                // Falls das Parsen fehlschlägt, bei 1 anfangen
-                nextCounter = 1;
-            }
-        }
-
-        return "%s%05d".formatted(prefix, nextCounter);
-    }
-
-    /**
-     * Generiert eine kundenspezifische Auftragsnummer für die Anfrage→Projekt-Konvertierung
-     * nach digitaler Angebots-Annahme.
-     *
-     * <p>Format: {@code YYYY/MM/NNNCC}
-     * <ul>
-     *   <li>{@code YYYY} – Jahr aus {@code anlegedatum}</li>
-     *   <li>{@code MM}   – Monat aus {@code anlegedatum}</li>
-     *   <li>{@code NNN}  – Kunden-Slot innerhalb des Jahres (001–999):
-     *       Erste Bestellung eines Kunden im Jahr → neuer Slot. Folgebestellungen
-     *       desselben Kunden im selben Jahr behalten den Slot.</li>
-     *   <li>{@code CC}   – Laufende Auftragsnummer dieses Kunden im Jahr (00–99).</li>
-     * </ul>
-     *
-     * <p>Beispiele:
-     * <ul>
-     *   <li>Erster Auftrag von Kunde A (neu im Jahr) im Januar 2026 → {@code 2026/01/00100}</li>
-     *   <li>Zweiter Auftrag von Kunde A im Mai 2026 → {@code 2026/05/00101}</li>
-     *   <li>Erster Auftrag von Kunde B im Mai 2026 → {@code 2026/05/00200}</li>
-     * </ul>
-     *
-     * <p>Fallback auf {@link #generiereNaechsteAuftragsnummer(LocalDate)}, wenn:
-     * <ul>
-     *   <li>{@code kundeId == null} (kein Kunde verknüpft)</li>
-     *   <li>Slot- oder Auftragszähler die Grenzen überschreitet (NNN > 999 / CC > 99)</li>
-     *   <li>Die berechnete Nummer bereits vergeben ist (Race-Condition-Schutz)</li>
-     * </ul>
-     */
-    public String generiereKundenAuftragsnummer(LocalDate anlegedatum, Long kundeId) {
-        return ermittleKundenAuftragsnummer(anlegedatum, kundeId).auftragsnummer();
-    }
-
-    /**
-     * Ergebnis der kundenspezifischen Auftragsnummern-Vergabe — inklusive der Herleitung,
-     * damit das Frontend dem Benutzer erklären kann, warum die vorgeschlagene Nummer so lautet.
-     *
-     * @param auftragsnummer   die vorgeschlagene Nummer
-     * @param kundenLogik      {@code true}, wenn die Nummer nach dem Schema {@code YYYY/MM/NNNCC}
-     *                         vergeben wurde; {@code false} beim Fallback auf die rein
-     *                         fortlaufende Nummer (kein Kunde, Überlauf oder Kollision)
-     * @param neuerKundeImJahr {@code true}, wenn der Kunde in diesem Jahr noch keinen Auftrag hatte
-     * @param kundenSlot       die Kundennummer im Jahr (NNN), {@code 0} ohne Kundenlogik
-     * @param auftragImJahr    der wievielte Auftrag des Kunden in diesem Jahr (1-basiert,
-     *                         also {@code CC + 1}), {@code 0} ohne Kundenlogik
-     */
-    public record AuftragsnummerVorschlag(
-            String auftragsnummer,
-            boolean kundenLogik,
-            boolean neuerKundeImJahr,
-            int kundenSlot,
-            int auftragImJahr) {
-
-        static AuftragsnummerVorschlag fallback(String auftragsnummer) {
-            return new AuftragsnummerVorschlag(auftragsnummer, false, false, 0, 0);
-        }
-    }
-
-    /**
      * Prüft, ob es den Kunden gibt. Der Auftragsnummer-Vorschlag darf für eine unbekannte
      * ID keinen Kunden-Slot verbrennen und keinen Hinweistext über einen Kunden erfinden,
      * den es nicht gibt.
@@ -1452,141 +1376,6 @@ ProjektManagementService {
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public boolean existiertKunde(Long kundeId) {
         return kundeId != null && kundeId > 0 && kundeRepository.existsById(kundeId);
-    }
-
-    /**
-     * Wie {@link #generiereKundenAuftragsnummer(LocalDate, Long)}, liefert zusätzlich die
-     * Herleitung der Nummer für den Hinweistext im Anlege-Dialog.
-     */
-    public AuftragsnummerVorschlag ermittleKundenAuftragsnummer(LocalDate anlegedatum, Long kundeId) {
-        if (anlegedatum == null) {
-            anlegedatum = LocalDate.now();
-        }
-        if (kundeId == null) {
-            return AuftragsnummerVorschlag.fallback(generiereNaechsteAuftragsnummer(anlegedatum));
-        }
-
-        String jahrPrefix = "%d/".formatted(anlegedatum.getYear());
-        String monatPrefix = "%d/%02d/".formatted(anlegedatum.getYear(), anlegedatum.getMonthValue());
-
-        List<String> kundenAuftraege =
-                projektRepository.findAuftragsnummernByKundeAndYearPrefix(kundeId, jahrPrefix);
-
-        int nnn;
-        int cc;
-        boolean neuerKundeImJahr;
-
-        if (!kundenAuftraege.isEmpty()) {
-            // Kunde hat in diesem Jahr bereits Aufträge → existierenden Slot wiederverwenden,
-            // höchstes CC ermitteln und +1.
-            //
-            // Der Slot stammt aus der höchsten Nummer des Kunden (Liste kommt absteigend sortiert
-            // aus dem Repository). Weichen mehrere Nummern eines Kunden im Slot voneinander ab —
-            // etwa weil eine Nummer von Hand vergeben wurde — gewinnt so immer dieselbe, statt
-            // je nach DB-Reihenfolge zu springen. Das höchste CC wird über alle Nummern gesucht,
-            // damit auch bei gemischten Slots keine Nummer doppelt vergeben wird.
-            Integer slotFromKunde = null;
-            int hoechstesCc = -1;
-            for (String nr : kundenAuftraege) {
-                int[] parsed = parseSlotUndCc(nr, jahrPrefix);
-                if (parsed == null) {
-                    continue;
-                }
-                if (slotFromKunde == null) {
-                    slotFromKunde = parsed[0];
-                }
-                if (parsed[1] > hoechstesCc) {
-                    hoechstesCc = parsed[1];
-                }
-            }
-            if (slotFromKunde == null || hoechstesCc < 0 || hoechstesCc >= 99) {
-                return AuftragsnummerVorschlag.fallback(generiereNaechsteAuftragsnummer(anlegedatum));
-            }
-            nnn = slotFromKunde;
-            cc = hoechstesCc + 1;
-            neuerKundeImJahr = false;
-        } else {
-            // Neuer Kunden-Slot im Jahr → höchste vorhandene NNN-Komponente + 1.
-            // Hinweis: Bestandsdaten aus der alten reinen Fortlauf-Logik (z.B. "2026/01/00007")
-            // werden vom Parser als Slot=000, CC=07 interpretiert. Das ist bewusst akzeptiert:
-            // - Slot-Vergabe für neue Kunden bleibt korrekt (Start bei 001, Konflikte verhindert
-            //   der existsByAuftragsnummer-Fallback unten und der UNIQUE-Constraint der DB).
-            // - Bestandskunden bleiben semantisch im "Legacy-Slot 000" — eine Migration der
-            //   Alt-Auftragsnummern ist GoBD-relevant und daher nicht gewünscht.
-            List<String> alleAuftraegeImJahr = projektRepository.findAuftragsnummernByYearPrefix(jahrPrefix);
-            int hoechsterSlot = 0;
-            for (String nr : alleAuftraegeImJahr) {
-                int[] parsed = parseSlotUndCc(nr, jahrPrefix);
-                if (parsed != null && parsed[0] > hoechsterSlot) {
-                    hoechsterSlot = parsed[0];
-                }
-            }
-            if (hoechsterSlot >= 999) {
-                return AuftragsnummerVorschlag.fallback(generiereNaechsteAuftragsnummer(anlegedatum));
-            }
-            nnn = hoechsterSlot + 1;
-            cc = 0;
-            neuerKundeImJahr = true;
-        }
-
-        String kandidat = "%s%03d%02d".formatted(monatPrefix, nnn, cc);
-        if (projektRepository.existsByAuftragsnummer(kandidat)) {
-            // Sehr unwahrscheinlich (Race oder Altdaten-Kollision) – sicherer Fallback.
-            return AuftragsnummerVorschlag.fallback(generiereNaechsteAuftragsnummer(anlegedatum));
-        }
-        return new AuftragsnummerVorschlag(kandidat, true, neuerKundeImJahr, nnn, cc + 1);
-    }
-
-    /**
-     * Parst eine Auftragsnummer im Format {@code YYYY/MM/NNNCC} und liefert
-     * {@code int[]{NNN, CC}} oder {@code null}, wenn das Format nicht passt
-     * (z.B. Bestandsdaten mit abweichender Stellenzahl).
-     */
-    private static int[] parseSlotUndCc(String auftragsnummer, String jahrPrefix) {
-        if (auftragsnummer == null || jahrPrefix == null || !auftragsnummer.startsWith(jahrPrefix)) {
-            return null;
-        }
-        String rest = auftragsnummer.substring(jahrPrefix.length());
-        int slash = rest.indexOf('/');
-        if (slash < 0) {
-            return null;
-        }
-        String zaehler = rest.substring(slash + 1);
-        if (zaehler.length() != 5) {
-            return null;
-        }
-        try {
-            int nnn = Integer.parseInt(zaehler.substring(0, 3));
-            int cc = Integer.parseInt(zaehler.substring(3, 5));
-            return new int[]{nnn, cc};
-        } catch (NumberFormatException ex) {
-            return null;
-        }
-    }
-
-    /**
-     * Gibt nur den Zähler-Teil (XXXXX) für eine Auftragsnummer zurück.
-     */
-    public long getNaechsterAuftragsnummerZaehler(LocalDate anlegedatum) {
-        if (anlegedatum == null) {
-            anlegedatum = LocalDate.now();
-        }
-
-        String prefix = "%d/%02d/".formatted(anlegedatum.getYear(), anlegedatum.getMonthValue());
-
-        List<String> existingNumbers = projektRepository.findAuftragsnummernByPrefix(prefix);
-
-        if (existingNumbers.isEmpty()) {
-            return 1;
-        }
-
-        String highest = existingNumbers.getFirst();
-        String counterPart = highest.substring(prefix.length());
-        try {
-            return Long.parseLong(counterPart) + 1;
-        } catch (NumberFormatException e) {
-            return 1;
-        }
     }
 
     /**

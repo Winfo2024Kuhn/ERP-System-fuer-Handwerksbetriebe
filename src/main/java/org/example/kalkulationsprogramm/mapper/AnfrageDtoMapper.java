@@ -55,6 +55,7 @@ public class AnfrageDtoMapper {
             // Anrede als String-Name des Enum übertragen
             dto.setKundenAnrede(a.getKunde().getAnrede() != null ? a.getKunde().getAnrede().name() : null);
         }
+        dto.setAnfragenummer(a.getAnfragenummer());
         dto.setBauvorhaben(a.getBauvorhaben());
 
         dto.setBetrag(a.getBetrag());

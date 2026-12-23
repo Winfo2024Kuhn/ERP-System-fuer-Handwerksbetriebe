@@ -320,30 +320,50 @@ Jede Zeitbuchung enthält einen `idempotencyKey` (UUID). Vor dem Speichern wird 
 
 ## 7. Fortlaufende Nummerierung
 
-### 7.1 Format
+Muster und Zählweise legt der Betrieb selbst fest (Einstellungen → **„Nummern für Belege“**, nur Admins). Ohne Änderung gilt das mitgelieferte Muster.
 
-Dokumentnummern folgen dem Format: **`{KÜRZEL}-JJJJ/MM/NNNNN`**
+### 7.1 Mitgeliefertes Muster
+
+Dokumentnummern: **`{KÜRZEL}-JJJJ/MM/NNNNN`**, zum Beispiel `RE-2026/03/00001`.
 
 Kürzel: `AG` Angebot, `NA` Nachtragsangebot, `AB` Auftragsbestätigung, `RE` Rechnung, `TR` Teilrechnung, `AR` Abschlagsrechnung, `SR` Schlussrechnung, `GU` Gutschrift, `ST` Stornorechnung.
 
-Beispiel: `RE-2026/03/00001`
+Aufträge: `JJJJ/MM/NNNCC` (Kunde im Jahr + Auftrag dieses Kunden). Anfragen haben ohne Umstellung keine eigene Nummer.
 
-### 7.2 Implementierung
+### 7.2 Vergabe
 
-- Separate Counter-Tabelle `ausgangs_geschaeftsdokument_counter` mit Key `JJJJ/MM`
-- Thread-sichere Nummernvergabe durch **pessimistisches Locking** (`findByMonatKeyForUpdate`)
-- **Ein gemeinsamer Zähler pro Monat für alle Dokumenttypen** – das Kürzel unterscheidet nur den Typ
-- Die Nummer wird beim Anlegen vergeben und nie wiederverwendet; die Dokumentnummer ist in der Datenbank eindeutig
+| Tabelle | Inhalt |
+|---|---|
+| `nummern_regel`, `nummern_dokument_praefix` | Muster, Zählweise und Kürzel je Bereich (Aufträge, Dokumente, Anfragen) |
+| `nummern_zaehler` | Nächste Zahl je Zeitraum und Kunde (0 = ganzer Betrieb), dazu die höchste **wirklich** vergebene |
+| `nummern_kundenzahl` | „Kunde im Jahr“: der wievielte Kunde des Jahres |
+| `nummern_protokoll` | Alle Änderungen an den Einstellungen (nur anhängbar) |
 
-**Lücken und ihre Erklärung:** Weil alle Typen einen Zähler teilen, sind z. B. Rechnungsnummern allein nicht lückenlos aufeinanderfolgend (dazwischen liegen Angebote, ABs usw.). Wird ein Entwurf gelöscht, fehlt seine Nummer ebenfalls. Jede Nummer lässt sich aber über den Audit-Trail erklären: `dokumente.csv` und `audit.csv` im Z3-Paket enthalten alle Dokumente und alle Löschungen, und `GET /api/ausgangs-dokumente/historie/nummer/{dokumentNummer}` zeigt den Verlauf auch für gelöschte Entwürfe.
+- Die Nummer entsteht in derselben Transaktion wie das Dokument, unter einer **Zeilensperre** auf dem Zähler. Scheitert das Speichern, ist keine Nummer verbraucht.
+- **Mitgeliefert zählen alle Dokumenttypen gemeinsam je Monat.** Das Kürzel unterscheidet nur den Typ.
+- **Eine Dokumentnummer wird nie zweimal vergeben.** Vor jeder Vergabe sieht das Programm in den Dokumenten **und** im Prüfprotokoll nach. Auch die Nummer eines gelöschten Entwurfs kommt nicht wieder. Der eindeutige Index auf `dokument_nummer` ist das letzte Netz.
+- Die nächste Nummer lässt sich nur über die höchste wirklich vergebene setzen, nie darunter.
+- **Folgedokumente übernehmen die Zahl** (abschaltbar, mitgeliefert aus): Angebot `AG-2026-7`, Auftragsbestätigung `AB-2026-7`, Rechnung `RE-2026-7`. Weitere Dokumente derselben Art bekommen `-2`, `-3` … Das gilt auch für Gutschrift, Storno und die neue Rechnung aus einer stornierten.
+- Passen die Stellen nicht mehr (z. B. `{NR:2}` nach 99), wird die Nummer länger, nie doppelt.
 
-### 7.3 Monatliche Zähler-Einheit
+**Lücken und ihre Erklärung:**
 
-| Monat-Key | Zähler | Nächstes Dokument (z. B. Rechnung) |
-|---|---|---|
-| `2026/01` | 12 | `RE-2026/01/00013` |
-| `2026/02` | 5 | `RE-2026/02/00006` |
-| `2026/03` | 0 | `RE-2026/03/00001` |
+1. Je nach eingestellter Regel:
+   - Jedes Dokument mit eigener Zahl (mitgeliefert): Alle Typen teilen sich eine Zählung. Zwischen zwei Rechnungen liegen Angebote, Auftragsbestätigungen usw.
+   - Folgedokumente übernehmen die Zahl: Wurde aus dem Angebot 8 kein Auftrag, gibt es keine Rechnung mit der Zahl 8. Das Angebot steht in `dokumente.csv`, wenn sein Datum in den Prüfungszeitraum fällt.
+   - Zählung je Kunde: Vollständigkeit lässt sich nur je Kunde prüfen.
+2. Ein Entwurf wurde gelöscht: Seine Nummer steht als `GELOESCHT` im Prüfprotokoll.
+3. Der Betrieb hat die nächste Nummer höher gesetzt oder das Muster geändert: Das steht in `nummern_protokoll`.
+
+`dokumente.csv`, `audit.csv` und `nummern_protokoll.csv` im Z3-Paket decken alle Fälle ab. Verfahrensdokumentation und `INFO.txt` nennen den Grund, der zur geltenden Regel passt (`NummernBeschreibung.lueckengruende`). `GET /api/ausgangs-dokumente/historie/nummer/{dokumentNummer}` zeigt den Verlauf auch für gelöschte Entwürfe.
+
+### 7.3 Änderungsprotokoll der Einstellungen
+
+Jede Änderung wird mit Zeitpunkt, Benutzer, Bereich und altem → neuem Wert festgehalten, zum Beispiel „Muster: {JJJJ}/{MM}/{NR:5} → {JJJJ}-{NR}“. Speichern ohne echte Änderung schreibt nichts. Das Programm kann Einträge weder ändern noch löschen (`NummernProtokollRepository` kennt nur Anhängen und Lesen). Das Protokoll ist nicht Teil der Hash-Kette.
+
+### 7.4 Umstellung auf eigene Nummern (V473)
+
+Migration `V473__nummern_fuer_belege` ändert **keine** Nummernfolge: Die Monatszähler laufen beim alten Stand weiter, die mitgelieferten Regeln ergeben genau die bisherigen Nummern. `dokument_nummer` wurde auf 80 Zeichen verbreitert; Inhalte und Prüfsummen des Audit-Logs bleiben unverändert, die Hash-Kette bleibt prüfbar (`DatenbankKompatibilitaetNummernTest`).
 
 ---
 
@@ -457,8 +477,11 @@ Der Endpoint `GET /api/ausgangs-dokumente/audit/z3-paket?von=JJJJ-MM-TT&bis=JJJJ
 |---|---|
 | `dokumente.csv` | Alle Ausgangs-Geschäftsdokumente im Zeitraum (Stammdaten) |
 | `audit.csv` | Vollständiger Audit-Log mit Hash-Kette (chain_index, previous_hash, entry_hash) |
-| `INFO.txt` | Erklärung des Formats, Prüfanleitung für Steuerprüfer |
+| `nummern_protokoll.csv` | Alle Änderungen an den Nummern-Einstellungen, unabhängig vom Zeitraum |
+| `INFO.txt` | Erklärung des Formats, beim Export geltendes Nummernmuster, Prüfanleitung für Steuerprüfer |
 | `manifest.sha256` | SHA-256-Prüfsummen aller Dateien im Paket |
+
+Freitext (Betreff, Begründung, Namen) steht in Anführungszeichen und bekommt ein Hochkomma davor, wenn er mit `=`, `+`, `-` oder `@` beginnt (`util.CsvText`, keine Formeln in Excel). Beträge bleiben Zahlen, auch negative.
 
 Weitere Endpunkte: `GET /api/ausgangs-dokumente/audit/export?von=…&bis=…` (nur CSV) und `GET /api/ausgangs-dokumente/audit/anzahl?von=…&bis=…` (Anzahl der Einträge für die Vorschau).
 
@@ -536,6 +559,8 @@ Dieser Abschnitt dokumentiert offene Punkte transparent, weil GoBD-Compliance nu
 
 **Aktueller Stand:** Dieses Dokument (`GOBD_COMPLIANCE.md`) zusammen mit `DOKUMENTEN_LIFECYCLE.md`, `RECHNUNGSWESEN.md` und `KASSE_BUCHHALTUNG.md` ist die technische Verfahrensdokumentation des Vorsystems.
 
+Die im Programm erzeugte Verfahrensdokumentation (Kasse und Belege, `VerfahrensdokumentationService`) beschreibt in Abschnitt 11 die **gerade eingestellten** Nummernregeln und warum Zahlen fehlen können.
+
 **Empfehlung:** Betriebe sollten zusätzlich eine **betriebliche Verfahrensdokumentation** führen, die beschreibt:
 
 - Welche Belege wo entstehen (ERP / Kassenprogramm / E-Mail-Postfach)
@@ -560,7 +585,7 @@ Diese betriebliche Verfahrensdokumentation ist nicht Teil der Software, sondern 
 | Unveränderbarkeit | `gebucht`-/`digitalAngenommen`-Flag + `istBearbeitbar()` | `AusgangsGeschaeftsDokument` |
 | Löschverbot | Validierung in `loeschen()`, Audit-Eintrag `GELOESCHT` vor jeder Löschung | `AusgangsGeschaeftsDokumentService` |
 | Storno statt Löschung | `stornieren()` erstellt Gegendokument | `AusgangsGeschaeftsDokumentService` |
-| Fortlaufende Nummerierung | Gemeinsamer Monatszähler mit pessimistischem Lock, Kürzel je Typ | `AusgangsGeschaeftsDokumentCounter` |
+| Fortlaufende Nummerierung | Einstellbares Muster, Zeilensperre je Zähler, nie doppelt, Änderungen protokolliert | `service/nummern/DokumentNummern`, `NummernProtokoll` |
 | Beweis der Kundenannahme | Snapshot + Hash beim Versand und bei der Annahme, Bestätigungscode | `DokumentFreigabe` |
 | Schutz vor gleichzeitigem Überschreiben | Bearbeitungssperre + Versionsnummer (HTTP 409) | `DatensatzLock`, `@Version` |
 | Audit-Trail Zeitbuchungen | Immutable Snapshots pro Version | `ZeitbuchungAudit` |

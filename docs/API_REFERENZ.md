@@ -283,7 +283,7 @@ Den früheren `AngebotController` unter `/api/angebote` gibt es nicht mehr; Ange
 |---|---|---|
 | `GET` | `/freigabe-status` | Jüngste digitale Freigabe (Angebot/AB) je Projekt (`ids`) |
 | `POST` | `/` | Projekt mit Bild und Dokumenten anlegen (multipart) |
-| `POST` | `/` | Projekt anlegen (JSON) |
+| `POST` | `/` | Projekt anlegen (JSON). Mit `auftragsnummerAutomatisch: true` vergibt der Server die Nummer beim Speichern (nur bei eigenem Muster; eine mitgeschickte zählt dann nicht) |
 | `POST` | `/{projektId}/anfragen/{anfrageId}/zusammenfuehren` | Anfrage in das Projekt übernehmen (`409` bei Konflikt) |
 | `GET` | `/{projektID}/stueckliste.pdf` | Stückliste als PDF |
 | `PUT` | `/{projektID}` | Projekt mit Bild ändern (multipart) |
@@ -319,7 +319,7 @@ Den früheren `AngebotController` unter `/api/angebote` gibt es nicht mehr; Ange
 | `GET` | `/export-pdf` | PDF-Liste aller nicht beendeten Projekte (Vorschau im Browser) |
 | `GET` | `/simple` | Schlanke Projektliste für Auswahlfelder |
 | `GET` | `/suche` | Schnellsuche (höchstens 10 Treffer) für die Bestellungs-Zuordnung |
-| `GET` | `/naechste-auftragsnummer` | Nächste freie Auftragsnummer (optional je Kunde) |
+| `GET` | `/naechste-auftragsnummer` | Voraussichtliche Auftragsnummer (`datum`, `kundeId`), verbraucht nichts. Mit eigenem Muster `eigenesMuster: true`: `auftragsnummer` ist nur eine Vorschau, `prefix` leer; fehlt der nötige Kunde, ist sie leer und `hinweis` sagt warum |
 | `GET` | `/auftragsnummer-verfuegbar` | Ist eine Auftragsnummer noch frei? |
 | `GET` | `/{id}` | Einzelnes Projekt, mit `emailAnzahl` (Zahl der E-Mail-Verläufe für den Reiter, auch in den Antworten der Änderungs-Aufrufe; die Mails selbst: `GET /api/emails/reiter/projekt/{id}`) |
 | `GET` | `/{projektId}/notizen` | Notizen des Projekts (neueste zuerst) |
@@ -459,7 +459,7 @@ Prüfprotokoll (GoBD) der Ausgangsdokumente.
 | `GET` | `/export` | Prüfprotokoll eines Zeitraums als CSV (mit Hash-Kette) |
 | `GET` | `/anzahl` | Anzahl Einträge im Zeitraum |
 | `GET` | `/verify` | Hash-Kette prüfen (intakt oder erste Bruchstelle) |
-| `GET` | `/z3-paket` | GoBD-Paket (ZIP) für die Datenträgerüberlassung an den Prüfer |
+| `GET` | `/z3-paket` | GoBD-Paket (ZIP) für die Datenträgerüberlassung an den Prüfer, mit `nummern_protokoll.csv` (alle Änderungen an den Nummern-Einstellungen) |
 
 ### DokumentGeneratorController
 
@@ -2256,6 +2256,19 @@ Ganzer Pfad `/api/settings/**` nur für Admins.
 | `PUT` | `/datei-ordner` | Datei-Ordner speichern *(nur Admin)* |
 | `POST` | `/datei-ordner/test` | Ordner prüfen (anlegen, Schreibrechte) *(nur Admin)* |
 | `POST` | `/datei-ordner/freigeben` | Gespeicherten Ordner im Netzwerk freigeben *(nur Admin)* |
+
+### NummernEinstellungenController
+
+**Basis-URL:** `/api/settings/nummern` *(nur Admin)*. Einstellungen → „Nummern für Belege“. `{bereich}`: `AUFTRAG`, `DOKUMENT`, `ANFRAGE`.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `` | `regeln[]` in fester Reihenfolge: `bereich`, `format` (`STANDARD`/`MUSTER`), `muster`, `praefix`, `suffix`, `zaehltNeu` (`NIE`/`JAHR`/`MONAT`), `zaehltJe` (`BETRIEB`/`KUNDE`), `ersteZahl`, `naechsteNummer` (nur bei Zählung je Betrieb; `null`, wenn 10.000 Zahlen am Stück belegt sind), `folgedokumenteUebernehmen`, `dokumentPraefixe[]`, `version` |
+| `PUT` | `/{bereich}` | Regel speichern, liefert den neuen Stand. `400` bei ungültigem Muster oder zu kleiner nächster Nummer, `409`, wenn inzwischen jemand anders gespeichert hat |
+| `POST` | `/{bereich}/vorschau` | Entwurf prüfen, ohne zu speichern oder eine Nummer zu verbrauchen: `gueltig`, `meldung`, `naechsteNummer`, `zaehlerErklaerung`, `beispiele[]`. Ein fachlich ungültiger Entwurf ist kein `400`, sondern `gueltig: false`. Ist keine freie Zahl in Sicht, bleibt `gueltig: true` mit `beispiele: []` und einem Hinweis in `zaehlerErklaerung`; eine eingetippte höhere Zahl lässt sich speichern |
+| `GET` | `/protokoll` | Wer hat wann was geändert, neueste zuerst (`page`, `size` höchstens 50): `eintraege[]`, `gesamt`. Nur lesbar |
+
+Bausteine im Muster: `{JJJJ}`, `{JJ}`, `{MM}`, `{KN}` (Kundennummer), `{KJ}` bis `{KJ:9}` (Kunde im Jahr), `{NR}` bis `{NR:9}` (laufende Zahl, genau einmal). Dazwischen Buchstaben, Ziffern und `- / . _`.
 
 ### KiEinstellungenController
 

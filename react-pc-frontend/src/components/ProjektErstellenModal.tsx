@@ -1,12 +1,14 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from './ui/button';
-import { X, Search, FileText, PlusCircle, Building2, User, Hash, MapPin, ChevronLeft, Plus, Check, Folder, Trash2, RefreshCw, Info } from 'lucide-react';
+import { X, Search, FileText, PlusCircle, Building2, User, MapPin, ChevronLeft, Plus, Check, Folder, Trash2, RefreshCw } from 'lucide-react';
 import { CategoryMultiSelectModal } from './CategoryMultiSelectModal';
 import { EmailListInput } from './EmailListInput';
 import { AddressAutocomplete } from './AddressAutocomplete';
 import { KundeAnlegenForm } from './KundeAnlegenForm';
 import type { Kunde, Anfrage } from '../types';
-import { baueAuftragsnummerHinweis, type NaechsteAuftragsnummerResponse } from './auftragsnummerHinweis';
+import { AuftragsnummerFeld } from '../features/projekt/auftragsnummer/AuftragsnummerFeld';
+import { useAuftragsnummer } from '../features/projekt/auftragsnummer/useAuftragsnummer';
+import { anfrageNummernText } from '../lib/anfrageNummern';
 import type { ProjektBearbeiten } from '../lib/projektBearbeiten';
 
 interface SelectedCategory {
@@ -164,9 +166,6 @@ const KundenAuswahlView: React.FC<{
     );
 };
 
-/** Auftragsnummer im Format YYYY/MM/XXXXX (Prefix und Zähler als Gruppen). */
-const AUFTRAGSNUMMER_MUSTER = /^(\d{4}\/\d{2}\/)(\d+)$/;
-
 export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
     isOpen,
     onClose,
@@ -202,101 +201,13 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
     // Projekt beendet (manuelles Schließen)
     const [abgeschlossen, setAbgeschlossen] = useState(false);
 
-    // Auftragsnummer: Prefix (YYYY/MM/) + Zähler (XXXXX)
-    const [auftragsnummerPrefix, setAuftragsnummerPrefix] = useState('');
-    const [auftragsnummerZaehler, setAuftragsnummerZaehler] = useState('');
-    const [auftragsnummerError, setAuftragsnummerError] = useState<string | null>(null);
-    const [validatingAuftragsnummer, setValidatingAuftragsnummer] = useState(false);
-    // Erklärung zur vorgeschlagenen Nummer (nur bei Kundenbezug befüllt)
-    const [auftragsnummerHinweis, setAuftragsnummerHinweis] = useState<string | null>(null);
-    // Laufende Nummer des jüngsten Vorschlag-Requests — ältere Antworten werden verworfen.
-    const letzteNummernAnfrage = useRef(0);
-    // Zuletzt vorgeschlagener Zähler: weicht das Feld davon ab, passt der Hinweis nicht mehr.
-    const [vorgeschlagenerZaehler, setVorgeschlagenerZaehler] = useState<string | null>(null);
-
-    // Manuelle Auftragsnummervergabe: Prefix editierbar
-    const [manuelleAuftragsnummer, setManuelleAuftragsnummer] = useState(false);
-    const [prefixJahr, setPrefixJahr] = useState('');
-    const [prefixMonat, setPrefixMonat] = useState('');
+    const auftragsnummer = useAuftragsnummer({ isOpen, projekt: editProjekt, kunde: selectedKunde });
 
     // Zusätzliche E-Mail-Adressen (über Kunden-E-Mails hinaus)
     const [zusaetzlicheEmails, setZusaetzlicheEmails] = useState<string[]>([]);
 
     // Manual form fields
     const [formData, setFormData] = useState<ProjektErstellenPayload>({ ...LEERES_FORMULAR });
-
-    // Nächste Auftragsnummer laden. Mit kundeId folgt der Vorschlag der Kunden-Syntax
-    // (YYYY/MM/NNNCC) und wir erklären dem Benutzer darunter, wie sie zustande kommt.
-    // Bewusst ohne Dependencies: die Funktion hängt am Reset-Effect, der bei einer
-    // instabilen Referenz das halb ausgefüllte Formular leeren würde. Kunde und Name
-    // kommen deshalb als Argumente herein statt aus dem State.
-    const loadNaechsteAuftragsnummer = useCallback((kundeId?: number | string | null, kundeName?: string) => {
-        // Beim Öffnen aus einer Anfrage laufen zwei Ladevorgänge fast gleichzeitig los (einmal
-        // ohne, einmal mit Kunde). Ohne Reihenfolge-Schutz könnte die kundenlose Antwort zuletzt
-        // eintreffen und die Kunden-Nummer samt Hinweis wieder überschreiben.
-        const meineAnfrage = ++letzteNummernAnfrage.current;
-        const today = new Date().toISOString().split('T')[0];
-        const params = new URLSearchParams({ datum: today });
-        if (kundeId) params.append('kundeId', String(kundeId));
-        return fetch(`/api/projekte/naechste-auftragsnummer?${params.toString()}`)
-            .then(async (res) => {
-                if (meineAnfrage !== letzteNummernAnfrage.current) return;
-                if (!res.ok) return;
-                const data: NaechsteAuftragsnummerResponse = await res.json();
-                if (meineAnfrage !== letzteNummernAnfrage.current) return;
-                const zaehler = String(data.zaehler).padStart(5, '0');
-                setAuftragsnummerPrefix(data.prefix);
-                setAuftragsnummerZaehler(zaehler);
-                setVorgeschlagenerZaehler(zaehler);
-                setAuftragsnummerHinweis(baueAuftragsnummerHinweis(data, kundeName));
-            })
-            .catch((err: unknown) => {
-                console.error('Fehler beim Laden der Auftragsnummer:', err);
-                if (meineAnfrage === letzteNummernAnfrage.current) {
-                    setAuftragsnummerHinweis(null);
-                }
-            });
-    }, []);
-
-    // Auftragsnummer validieren
-    const validateAuftragsnummer = useCallback(async (nummer: string, projektId?: number) => {
-        if (!nummer) {
-            setAuftragsnummerError(null);
-            return true;
-        }
-
-        setValidatingAuftragsnummer(true);
-        try {
-            const params = new URLSearchParams({ auftragsnummer: nummer });
-            if (projektId) params.append('projektId', String(projektId));
-
-            const res = await fetch(`/api/projekte/auftragsnummer-verfuegbar?${params.toString()}`);
-            if (res.ok) {
-                const data = await res.json();
-                if (!data.verfuegbar) {
-                    setAuftragsnummerError(data.message || 'Diese Auftragsnummer ist bereits vergeben.');
-                    return false;
-                }
-                setAuftragsnummerError(null);
-                return true;
-            }
-        } catch (err) {
-            console.error('Fehler bei Validierung:', err);
-        } finally {
-            setValidatingAuftragsnummer(false);
-        }
-        return true;
-    }, []);
-
-    // Auftragsnummer aus Prefix + Zähler zusammensetzen
-    const getFullAuftragsnummer = useCallback(() => {
-        // Bei manueller Vergabe: Prefix aus prefixJahr/prefixMonat bauen
-        const effectivePrefix = manuelleAuftragsnummer
-            ? `${prefixJahr}/${prefixMonat.padStart(2, '0')}/`
-            : auftragsnummerPrefix;
-        if (!effectivePrefix || !auftragsnummerZaehler) return '';
-        return `${effectivePrefix}${auftragsnummerZaehler.padStart(5, '0')}`;
-    }, [manuelleAuftragsnummer, prefixJahr, prefixMonat, auftragsnummerPrefix, auftragsnummerZaehler]);
 
     // Load Anfragen
     const loadAnfragen = useCallback(async () => {
@@ -330,7 +241,7 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
     }, [isOpen, mode, subView, filterJahr, filterSuche, loadAnfragen]);
 
     // Reset form when closing OR initialize when opening in edit mode.
-    // Zustand wird beim Rendern angepasst; die Auftragsnummer lädt der Effekt darunter.
+    // Zustand wird beim Rendern angepasst; um die Auftragsnummer kümmert sich useAuftragsnummer.
     const [formularStand, setFormularStand] = useState<{ isOpen: boolean; editProjekt: typeof editProjekt } | null>(null);
     if (!formularStand || formularStand.isOpen !== isOpen || formularStand.editProjekt !== editProjekt) {
         setFormularStand({ isOpen, editProjekt });
@@ -342,14 +253,6 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
             setUseKundeAdresse(false);
             setSelectedCategories([]);
             setShowCategoryModal(false);
-            setAuftragsnummerPrefix('');
-            setAuftragsnummerZaehler('');
-            setAuftragsnummerError(null);
-            setAuftragsnummerHinweis(null);
-            setVorgeschlagenerZaehler(null);
-            setManuelleAuftragsnummer(false);
-            setPrefixJahr('');
-            setPrefixMonat('');
             setAbgeschlossen(false);
             setZusaetzlicheEmails([]);
             setFormData({ ...LEERES_FORMULAR });
@@ -377,14 +280,6 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
                     name: editProjekt.kunde,
                     kundennummer: editProjekt.kundennummer,
                 });
-            }
-
-            // Auftragsnummer parsen (YYYY/MM/XXXXX)
-            // (nicht im erwarteten Format: der Effekt unten lädt die nächste Nummer)
-            const match = (editProjekt.auftragsnummer || '').match(AUFTRAGSNUMMER_MUSTER);
-            if (match) {
-                setAuftragsnummerPrefix(match[1]);
-                setAuftragsnummerZaehler(match[2]);
             }
 
             setFormData({
@@ -426,32 +321,6 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
             setError(null);
         }
     }
-
-    // Neues Projekt (oder Bestandsnummer in fremdem Format): nächste Auftragsnummer laden.
-    useEffect(() => {
-        if (!isOpen) return;
-        if (editProjekt && AUFTRAGSNUMMER_MUSTER.test(editProjekt.auftragsnummer || '')) return;
-        void loadNaechsteAuftragsnummer();
-    }, [isOpen, editProjekt, loadNaechsteAuftragsnummer]);
-
-    // Sobald der Kunde feststeht (direkt gewählt oder über eine Anfrage), die Nummer nach der
-    // Kunden-Syntax neu vorschlagen: gleicher Kunde im selben Jahr behält seine Kundennummer und
-    // zählt hinten hoch, ein neuer Kunde bekommt die nächste freie Kundennummer.
-    // Im Edit-Modus bleibt die vergebene Nummer unangetastet (GoBD), bei manueller Vergabe
-    // ebenso — dort hat der Benutzer die Nummer bewusst selbst in der Hand.
-    const nummerNachKundeFuer = isOpen && !isEditMode && !manuelleAuftragsnummer && selectedKunde?.id
-        ? `${selectedKunde.id}|${selectedKunde.name}`
-        : null;
-    const [letzteNummerNachKundeFuer, setLetzteNummerNachKundeFuer] = useState<string | null>(null);
-    if (nummerNachKundeFuer !== letzteNummerNachKundeFuer) {
-        setLetzteNummerNachKundeFuer(nummerNachKundeFuer);
-        if (nummerNachKundeFuer) setAuftragsnummerError(null);
-    }
-    useEffect(() => {
-        if (!isOpen || isEditMode || manuelleAuftragsnummer) return;
-        if (!selectedKunde?.id) return;
-        void loadNaechsteAuftragsnummer(selectedKunde.id, selectedKunde.name);
-    }, [isOpen, isEditMode, manuelleAuftragsnummer, selectedKunde?.id, selectedKunde?.name, loadNaechsteAuftragsnummer]);
 
     // Beim Auswählen einer Anfrage: Produktkategorien aus AB/Angebot vorschlagen
     // (immer Leaf-Kategorien, AB hat Vorrang vor Angebot). Im Edit-Modus nicht überschreiben.
@@ -566,9 +435,6 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
         setSelectedCategories([]);
         setUseKundeAdresse(false);
         setFormData({ ...LEERES_FORMULAR });
-        setAuftragsnummerError(null);
-        // Die vorgeschlagene Nummer folgte dem Kunden der Anfrage – ohne Kunden neu vorschlagen.
-        if (!manuelleAuftragsnummer) loadNaechsteAuftragsnummer();
     };
 
     // When Kunde is selected manually, update formData
@@ -625,9 +491,8 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
     const validateForm = (): string | null => {
         if (!formData.bauvorhaben?.trim()) return 'Bitte Bauvorhaben angeben';
         if (!selectedKunde) return 'Bitte Kunde auswählen';
-        const fullAuftragsnummer = getFullAuftragsnummer();
-        if (!fullAuftragsnummer) return 'Bitte Auftragsnummer angeben';
-        if (auftragsnummerError) return auftragsnummerError;
+        if (!auftragsnummer.nummer && !auftragsnummer.vergibtServer) return 'Bitte Auftragsnummer angeben';
+        if (auftragsnummer.fehler) return auftragsnummer.fehler;
         return null;
     };
 
@@ -639,8 +504,7 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
         }
 
         // Auftragsnummer nochmal validieren
-        const fullAuftragsnummer = getFullAuftragsnummer();
-        const isValid = await validateAuftragsnummer(fullAuftragsnummer, editProjekt?.id);
+        const isValid = await auftragsnummer.pruefen();
         if (!isValid) {
             setError('Die Auftragsnummer ist bereits vergeben. Bitte wähl eine andere.');
             return;
@@ -657,7 +521,7 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
                 ...(!isEditMode && mode === 'select' && selectedAnfrage
                     ? { anfrageIds: [selectedAnfrage.id] }
                     : {}),
-                auftragsnummer: fullAuftragsnummer, // Volle Auftragsnummer verwenden
+                ...auftragsnummer.payload,
                 kunde: selectedKunde!.name,
                 kundennummer: selectedKunde!.kundennummer,
                 kundenId: selectedKunde!.id,
@@ -836,8 +700,8 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
                                                         {anfrage.kundenName || 'Kein Kunde'} • {anfrage.kundennummer}
                                                     </p>
                                                 </div>
-                                                <div className="text-right">
-                                                    <p className="text-sm font-medium text-rose-600">{anfrage.anfragesnummer}</p>
+                                                <div className="min-w-0 max-w-[60%] text-right">
+                                                    <p className="text-sm font-medium text-rose-600 [overflow-wrap:anywhere]">{anfrageNummernText(anfrage)}</p>
                                                     {anfrage.betrag && (
                                                         <p className="text-sm text-slate-500">{anfrage.betrag.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })}</p>
                                                     )}
@@ -857,7 +721,7 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
                                 <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl mb-4">
                                     <p className="text-sm text-rose-700">
                                         <FileText className="w-4 h-4 inline-block mr-2" />
-                                        Basierend auf Anfrage: <strong>{selectedAnfrage.anfragesnummer}</strong> – {selectedAnfrage.bauvorhaben}
+                                        Basierend auf Anfrage: <strong className="[overflow-wrap:anywhere]">{anfrageNummernText(selectedAnfrage)}</strong> – {selectedAnfrage.bauvorhaben}
                                     </p>
                                     <p className="text-xs text-slate-500 mt-1">
                                         Nach dem Anlegen gehört die Anfrage zum Projekt und steht nicht mehr in der Anfragenliste.
@@ -912,120 +776,7 @@ export const ProjektErstellenModal: React.FC<ProjektErstellenModalProps> = ({
                                         className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500"
                                     />
                                 </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">
-                                        <Hash className="w-4 h-4 inline-block mr-1" />
-                                        Auftragsnummer *
-                                    </label>
-                                    <div className="flex items-center gap-1">
-                                        {manuelleAuftragsnummer ? (
-                                            <>
-                                                {/* Jahr (editierbar) */}
-                                                <input
-                                                    type="text"
-                                                    value={prefixJahr}
-                                                    onChange={e => {
-                                                        const val = e.target.value.replace(/\D/g, '').slice(0, 4);
-                                                        setPrefixJahr(val);
-                                                        setAuftragsnummerError(null);
-                                                    }}
-                                                    placeholder="YYYY"
-                                                    className="w-16 px-2 py-2 border border-slate-200 rounded-l-lg focus:outline-none focus:ring-2 focus:ring-rose-500 font-mono text-sm text-center"
-                                                />
-                                                <span className="text-slate-400">/</span>
-                                                {/* Monat (editierbar) */}
-                                                <input
-                                                    type="text"
-                                                    value={prefixMonat}
-                                                    onChange={e => {
-                                                        const val = e.target.value.replace(/\D/g, '').slice(0, 2);
-                                                        setPrefixMonat(val);
-                                                        setAuftragsnummerError(null);
-                                                    }}
-                                                    placeholder="MM"
-                                                    className="w-12 px-2 py-2 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500 font-mono text-sm text-center"
-                                                />
-                                                <span className="text-slate-400">/</span>
-                                            </>
-                                        ) : (
-                                            /* Prefix (nicht editierbar) */
-                                            <span className="px-3 py-2 bg-slate-100 border border-slate-200 rounded-l-lg text-slate-600 font-mono text-sm whitespace-nowrap">
-                                                {auftragsnummerPrefix || 'YYYY/MM/'}
-                                            </span>
-                                        )}
-                                        {/* Zähler (immer editierbar) */}
-                                        <input
-                                            type="text"
-                                            value={auftragsnummerZaehler}
-                                            onChange={e => {
-                                                const val = e.target.value.replace(/\D/g, '').slice(0, 5);
-                                                setAuftragsnummerZaehler(val);
-                                                setAuftragsnummerError(null);
-                                            }}
-                                            onBlur={async () => {
-                                                // Automatisch auf 5 Stellen auffüllen
-                                                if (auftragsnummerZaehler.length > 0 && auftragsnummerZaehler.length < 5) {
-                                                    setAuftragsnummerZaehler(auftragsnummerZaehler.padStart(5, '0'));
-                                                }
-                                                // Validieren
-                                                const fullNummer = getFullAuftragsnummer();
-                                                if (fullNummer) {
-                                                    await validateAuftragsnummer(fullNummer, editProjekt?.id);
-                                                }
-                                            }}
-                                            placeholder="00001"
-                                            className={`flex-1 px-3 py-2 border focus:outline-none focus:ring-2 focus:ring-rose-500 font-mono ${manuelleAuftragsnummer ? '' : 'rounded-r-lg'} ${auftragsnummerError
-                                                ? 'border-red-400 bg-red-50'
-                                                : 'border-slate-200'
-                                                }`}
-                                        />
-                                        {manuelleAuftragsnummer && (
-                                            <span className="w-1"></span>
-                                        )}
-                                        {validatingAuftragsnummer && (
-                                            <span className="text-slate-400 text-sm">Prüfe...</span>
-                                        )}
-                                    </div>
-                                    {auftragsnummerError && (
-                                        <p className="text-xs text-red-600 mt-1">{auftragsnummerError}</p>
-                                    )}
-                                    {/* Erklärt die vorgeschlagene Nummer, solange sie nicht von Hand
-                                        vergeben wird und keine Fehlermeldung im Weg steht. */}
-                                    {auftragsnummerHinweis && !auftragsnummerError && !manuelleAuftragsnummer
-                                        && auftragsnummerZaehler === vorgeschlagenerZaehler && (
-                                            <p className="flex items-start gap-1.5 text-xs text-rose-700 bg-rose-50 border border-rose-100 rounded-lg px-2.5 py-2 mt-1.5">
-                                                <Info className="w-4 h-4 mt-px shrink-0" />
-                                                <span>{auftragsnummerHinweis}</span>
-                                            </p>
-                                        )}
-                                    {/* Checkbox für manuelle Vergabe */}
-                                    <label className="flex items-center gap-2 mt-2 cursor-pointer">
-                                        <input
-                                            type="checkbox"
-                                            checked={manuelleAuftragsnummer}
-                                            onChange={(e) => {
-                                                const checked = e.target.checked;
-                                                setManuelleAuftragsnummer(checked);
-                                                if (checked) {
-                                                    // Aktuelle Werte aus Prefix übernehmen
-                                                    const now = new Date();
-                                                    setPrefixJahr(auftragsnummerPrefix ? auftragsnummerPrefix.split('/')[0] : String(now.getFullYear()));
-                                                    setPrefixMonat(auftragsnummerPrefix ? auftragsnummerPrefix.split('/')[1] : String(now.getMonth() + 1).padStart(2, '0'));
-                                                } else {
-                                                    // Bei Deaktivierung: zurück auf den automatischen
-                                                    // Vorschlag — mit Kunde, damit wieder die
-                                                    // Kunden-Syntax greift statt der reinen Fortlaufnummer.
-                                                    loadNaechsteAuftragsnummer(selectedKunde?.id, selectedKunde?.name);
-                                                    setPrefixJahr('');
-                                                    setPrefixMonat('');
-                                                }
-                                                setAuftragsnummerError(null);
-                                            }}
-                                            className="w-4 h-4 text-rose-600 border-slate-300 rounded focus:ring-rose-500"
-                                        />
-                                        <span className="text-sm text-slate-600">Auftragsnummer manuell vergeben</span>
-                                    </label>
-                                </div>
+                                <AuftragsnummerFeld steuerung={auftragsnummer} />
                             </div>
 
                             {/* Der Auftragspreis wird nicht von Hand gepflegt: Er ergibt sich

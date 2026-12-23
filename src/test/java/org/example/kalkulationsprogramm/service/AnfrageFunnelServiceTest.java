@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.service.nummern.TestNummern;
 import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.AnfrageNotiz;
 import org.example.kalkulationsprogramm.domain.Kunde;
@@ -70,7 +71,7 @@ class AnfrageFunnelServiceTest {
                 new AnfrageFunnelKunde(kundeRepository, kundennummerService), anfrageRepository,
                 anfrageNotizRepository, mitarbeiterRepository, dateiSpeicherService,
                 spamFilterService, bestaetigungVersandService, webPushService, taskExecutor,
-                antwortFristService
+                antwortFristService, TestNummern.anfragen(anfrageRepository)
         );
 
         systemMitarbeiter = new Mitarbeiter();

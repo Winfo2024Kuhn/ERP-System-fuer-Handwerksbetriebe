@@ -15,7 +15,10 @@ public class AnfrageResponseDto {
     private String kundenName;
     private String bauvorhaben;
     private String kundennummer;
+    /** Nummer des Angebots zur Anfrage. */
     private String anfragesnummer;
+    /** Eigene Nummer der Anfrage, {@code null} ohne eigenes Nummernmuster. */
+    private String anfragenummer;
     private BigDecimal betrag;
     private List<String> kundenEmails;
     private LocalDate emailVersandDatum;

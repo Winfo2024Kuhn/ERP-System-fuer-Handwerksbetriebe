@@ -1,13 +1,12 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.service.nummern.TestNummern;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
-import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentCounter;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentErstellenDto;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentUpdateDto;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
-import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentCounterRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
@@ -44,7 +43,6 @@ import static org.mockito.Mockito.*;
 class AusgangsGeschaeftsDokumentServiceGutschriftTest {
 
     @Mock private AusgangsGeschaeftsDokumentRepository dokumentRepository;
-    @Mock private AusgangsGeschaeftsDokumentCounterRepository counterRepository;
     @Mock private ProjektRepository projektRepository;
     @Mock private AnfrageRepository anfrageRepository;
     @Mock private KundeRepository kundeRepository;
@@ -63,19 +61,12 @@ class AusgangsGeschaeftsDokumentServiceGutschriftTest {
 
     @BeforeEach
     void setUp() {
-        service = new AusgangsGeschaeftsDokumentService("uploads", dokumentRepository, counterRepository,
+        service = new AusgangsGeschaeftsDokumentService("uploads", dokumentRepository, TestNummern.dokumente(dokumentRepository),
                 projektRepository, anfrageRepository, kundeRepository, frontendUserProfileRepository,
                 leistungRepository, produktkategorieRepository, projektDokumentRepository, zeitbuchungRepository,
                 auditService,
                 new ProjektpreisService(dokumentRepository, projektRepository, anfrageRepository,
                         projektDokumentRepository));
-    }
-
-    private void nummernkreis() {
-        AusgangsGeschaeftsDokumentCounter counter = new AusgangsGeschaeftsDokumentCounter();
-        counter.setZaehler(0L);
-        when(counterRepository.findByMonatKeyForUpdate(any())).thenReturn(Optional.of(counter));
-        when(counterRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     private static AusgangsGeschaeftsDokument rechnung() {
@@ -171,7 +162,6 @@ class AusgangsGeschaeftsDokumentServiceGutschriftTest {
         @Test
         void ganzeRechnung_uebernimmtBetragUndSpeichertMinus() {
             when(dokumentRepository.findById(1L)).thenReturn(Optional.of(rechnung()));
-            nummernkreis();
             when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
             AusgangsGeschaeftsDokument g = service.erstellen(neueGutschrift(1L));
@@ -188,7 +178,6 @@ class AusgangsGeschaeftsDokumentServiceGutschriftTest {
         @Test
         void teilbetrag_ausEigenenPositionen() {
             when(dokumentRepository.findById(1L)).thenReturn(Optional.of(rechnung()));
-            nummernkreis();
             when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             AusgangsGeschaeftsDokumentErstellenDto dto = neueGutschrift(1L);
             dto.setPositionenJson(TEILBETRAG_100);
@@ -226,7 +215,6 @@ class AusgangsGeschaeftsDokumentServiceGutschriftTest {
             org.example.kalkulationsprogramm.domain.Kunde fremd = new org.example.kalkulationsprogramm.domain.Kunde();
             fremd.setId(8L);
             when(kundeRepository.findById(8L)).thenReturn(Optional.of(fremd));
-            nummernkreis();
             when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             AusgangsGeschaeftsDokumentErstellenDto dto = neueGutschrift(1L);
             dto.setKundeId(8L);
@@ -333,7 +321,7 @@ class AusgangsGeschaeftsDokumentServiceGutschriftTest {
             assertThat(op.getOffenerBetrag()).isEqualByComparingTo("1071.00");
             assertThat(op.isBezahlt()).isFalse();
             verify(projektDokumentRepository).save(op);
-            verify(projektDokumentRepository, never()).existsRechnungsnummer(any());
+            verify(projektDokumentRepository, never()).istEigeneRechnungSchonErfasst(any(), any());
         }
 
         @Test
@@ -378,7 +366,6 @@ class AusgangsGeschaeftsDokumentServiceGutschriftTest {
         void gutschrift_stornoStehtPositivUndRechnungIstWiederOffen() {
             AusgangsGeschaeftsDokument g = gutschrift(5, rechnung(), "-1000.00", "-1190.00", true);
             when(dokumentRepository.findById(5L)).thenReturn(Optional.of(g));
-            nummernkreis();
             when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             ProjektGeschaeftsdokument op = offenerPosten("1190.00", "1190.00", true);
             when(projektDokumentRepository.findGeschaeftsdokumenteByDokumentid("RE-2026/10/00001")).thenReturn(List.of(op));
@@ -399,7 +386,6 @@ class AusgangsGeschaeftsDokumentServiceGutschriftTest {
         void teilgutschrift_vonHandBezahlteRechnungBleibtBezahlt() {
             AusgangsGeschaeftsDokument g = gutschrift(5, rechnung(), "-100.00", "-119.00", true);
             when(dokumentRepository.findById(5L)).thenReturn(Optional.of(g));
-            nummernkreis();
             when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             ProjektGeschaeftsdokument op = offenerPosten("1190.00", "119.00", true);
             when(projektDokumentRepository.findGeschaeftsdokumenteByDokumentid("RE-2026/10/00001")).thenReturn(List.of(op));

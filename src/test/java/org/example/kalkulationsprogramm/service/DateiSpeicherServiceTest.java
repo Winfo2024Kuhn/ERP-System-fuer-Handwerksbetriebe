@@ -478,7 +478,7 @@ class DateiSpeicherServiceTest {
         daten.setBetrag(BigDecimal.TEN);
         when(zugferd.extract(anyString(), anyString())).thenReturn(daten);
         when(dokRepo.existsRechnungsnummer(
-                org.example.kalkulationsprogramm.util.Rechnungsnummern.schreibweisen("RE-2024/03/12345")))
+                org.example.kalkulationsprogramm.util.Rechnungsnummern.schreibweisen("2024/03/12345")))
                 .thenReturn(true);
         when(dokRepo.save(any(ProjektDokument.class))).thenAnswer(invocation -> invocation.getArgument(0));
         String path = ordner.toString();

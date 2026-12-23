@@ -6,8 +6,6 @@ import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
-import java.time.YearMonth;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -24,7 +22,6 @@ import java.util.stream.Collectors;
 
 import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
-import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentCounter;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
 import org.example.kalkulationsprogramm.domain.DokumentGruppe;
 import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
@@ -41,12 +38,12 @@ import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsG
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.StornoHinweisDto;
 import org.example.kalkulationsprogramm.dto.Freigabe.FreigabePositionDto;
 import org.example.kalkulationsprogramm.dto.Produktkategroie.KategorieVorschlagDto;
+import org.example.kalkulationsprogramm.service.nummern.DokumentNummern;
 import org.example.kalkulationsprogramm.service.dokumentbetrag.DokumentBetrag;
 import org.example.kalkulationsprogramm.service.dokumentbetrag.PositionenNetto;
 import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import org.example.kalkulationsprogramm.util.LeistungsPositionen;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
-import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentCounterRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
@@ -84,7 +81,7 @@ public class AusgangsGeschaeftsDokumentService {
     private final Path dokumentenSpeicherplatz;
 
     private final AusgangsGeschaeftsDokumentRepository dokumentRepository;
-    private final AusgangsGeschaeftsDokumentCounterRepository counterRepository;
+    private final DokumentNummern dokumentNummern;
     private final ProjektRepository projektRepository;
     private final AnfrageRepository anfrageRepository;
     private final KundeRepository kundeRepository;
@@ -99,7 +96,7 @@ public class AusgangsGeschaeftsDokumentService {
     public AusgangsGeschaeftsDokumentService(
             @Value("${file.upload-dir}") String uploadDir,
             AusgangsGeschaeftsDokumentRepository dokumentRepository,
-            AusgangsGeschaeftsDokumentCounterRepository counterRepository,
+            DokumentNummern dokumentNummern,
             ProjektRepository projektRepository,
             AnfrageRepository anfrageRepository,
             KundeRepository kundeRepository,
@@ -112,7 +109,7 @@ public class AusgangsGeschaeftsDokumentService {
             ProjektpreisService projektpreisService) {
         this.dokumentenSpeicherplatz = Path.of(uploadDir).toAbsolutePath().normalize();
         this.dokumentRepository = dokumentRepository;
-        this.counterRepository = counterRepository;
+        this.dokumentNummern = dokumentNummern;
         this.projektRepository = projektRepository;
         this.anfrageRepository = anfrageRepository;
         this.kundeRepository = kundeRepository;
@@ -179,6 +176,19 @@ public class AusgangsGeschaeftsDokumentService {
     @Transactional
     public AusgangsGeschaeftsDokument erstellen(AusgangsGeschaeftsDokumentErstellenDto dto,
             Long erstelltVonId, String ipAdresse) {
+        return erstellen(dto, erstelltVonId, ipAdresse, null);
+    }
+
+    /**
+     * Wie {@link #erstellen(AusgangsGeschaeftsDokumentErstellenDto, Long, String)} für den Ersatz einer
+     * stornierten Rechnung.
+     *
+     * @param ersatzFuer die stornierte Rechnung; steht vor der Nummernvergabe fest, weil der Ersatz deren
+     *                   Zahl übernimmt, wenn der Betrieb das so eingestellt hat; sonst {@code null}
+     */
+    @Transactional
+    public AusgangsGeschaeftsDokument erstellen(AusgangsGeschaeftsDokumentErstellenDto dto,
+            Long erstelltVonId, String ipAdresse, AusgangsGeschaeftsDokument ersatzFuer) {
         // Basisdokument-Regeln (Dokumente ohne Vorgänger = eigene Wurzel-Vorgänge):
         //   - Das ERSTE Basisdokument ist das ANGEBOT (max. eines pro Projekt/Anfrage).
         //   - Jedes WEITERE Basisdokument muss ein NACHTRAGSANGEBOT sein und setzt
@@ -362,8 +372,9 @@ public class AusgangsGeschaeftsDokumentService {
                     .ifPresent(dokument::setErstelltVon);
         }
 
-        // Dokumentnummer generieren
-        dokument.setDokumentNummer(generiereNummer(dokument.getTyp()));
+        // Nummer zuletzt: Sie kann Kunde, Vorgänger und Ersatz-Bezug brauchen
+        dokument.setErsatzFuer(ersatzFuer);
+        dokumentNummern.vergib(dokument);
 
         normalisiereStornobetraege(dokument);
         AusgangsGeschaeftsDokument saved = dokumentRepository.save(dokument);
@@ -878,7 +889,11 @@ public class AusgangsGeschaeftsDokumentService {
         AusgangsGeschaeftsDokument storno = new AusgangsGeschaeftsDokument();
         storno.setTyp(AusgangsGeschaeftsDokumentTyp.STORNO);
         storno.setDatum(LocalDate.now());
-        storno.setDokumentNummer(generiereNummer(AusgangsGeschaeftsDokumentTyp.STORNO));
+        storno.setVorgaenger(original);
+        storno.setProjekt(original.getProjekt());
+        storno.setAnfrage(original.getAnfrage());
+        storno.setKunde(original.getKunde());
+        dokumentNummern.vergib(storno);
 
         // Betreff: "Stornorechnung XXXX (zu Rechnung YYYY)"
         String originalTypLabel = switch (original.getTyp()) {
@@ -892,10 +907,6 @@ public class AusgangsGeschaeftsDokumentService {
         storno.setBetreff("Stornorechnung " + storno.getDokumentNummer()
                 + " (zu " + originalTypLabel + " " + original.getDokumentNummer() + ")");
 
-        storno.setVorgaenger(original);
-        storno.setProjekt(original.getProjekt());
-        storno.setAnfrage(original.getAnfrage());
-        storno.setKunde(original.getKunde());
         storno.setRechnungsadresseOverride(original.getRechnungsadresseOverride());
 
         // Stornos mindern den Umsatz unabhängig vom Vorzeichen des Originals. Das Storno einer
@@ -1201,8 +1212,9 @@ public class AusgangsGeschaeftsDokumentService {
         }
 
         // Prüfen ob bereits ein Eintrag mit dieser Nummer existiert – auch ohne Typ-Kürzel, etwa von Hand
-        // nacherfasst oder aus einer hochgeladenen E-Rechnung (Issue #503).
-        if (projektDokumentRepository.existsRechnungsnummer(
+        // nacherfasst oder aus einer hochgeladenen E-Rechnung (Issue #503). Andere eigene Rechnungen mit
+        // derselben Zahl (TR-…, SR-…) zählen nicht (Issue #519).
+        if (projektDokumentRepository.istEigeneRechnungSchonErfasst(dokument.getDokumentNummer(),
                 Rechnungsnummern.schreibweisen(dokument.getDokumentNummer()))) {
             log.info("Offener-Posten-Eintrag für {} existiert bereits, überspringe.",
                     dokument.getDokumentNummer());
@@ -1997,31 +2009,6 @@ public class AusgangsGeschaeftsDokumentService {
         throw new IllegalStateException(
                 "Zu " + vorgaenger.getDokumentNummer() + " gibt es bereits eine Auftragsbestätigung. "
                         + "Bitte legen Sie die Rechnung dort an.");
-    }
-
-    /**
-     * Generiert eine neue Dokumentnummer im Format {PREFIX}-YYYY/MM/NNNNN.
-     * Thread-sicher durch pessimistisches Locking. Gemeinsamer Monatszähler für alle Typen.
-     */
-    private String generiereNummer(AusgangsGeschaeftsDokumentTyp typ) {
-        YearMonth now = YearMonth.now();
-        String monatKey = now.format(DateTimeFormatter.ofPattern("yyyy/MM"));
-
-        // Counter mit Lock holen oder neu anlegen
-        AusgangsGeschaeftsDokumentCounter counter = counterRepository.findByMonatKeyForUpdate(monatKey)
-                .orElseGet(() -> {
-                    AusgangsGeschaeftsDokumentCounter neuerCounter = new AusgangsGeschaeftsDokumentCounter();
-                    neuerCounter.setMonatKey(monatKey);
-                    neuerCounter.setZaehler(0L);
-                    return counterRepository.save(neuerCounter);
-                });
-
-        // Zähler erhöhen
-        counter.setZaehler(counter.getZaehler() + 1);
-        counterRepository.save(counter);
-
-        // Nummer formatieren: {PREFIX}-YYYY/MM/NNNNN
-        return String.format("%s-%s/%05d", typ.praefix(), monatKey, counter.getZaehler());
     }
 
     /**

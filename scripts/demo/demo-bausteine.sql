@@ -14,10 +14,11 @@ CREATE OR REPLACE FUNCTION pg_temp.demo_auftragsnummer(datum date) RETURNS text 
 $f$ LANGUAGE sql;
 
 CREATE OR REPLACE FUNCTION pg_temp.demo_rechnungsnummer(praefix text, datum date) RETURNS text AS $f$
-    INSERT INTO ausgangs_geschaeftsdokument_counter (monat_key, zaehler)
-    VALUES (to_char(datum, 'YYYY/MM'), 1)
-    ON CONFLICT (monat_key) DO UPDATE SET zaehler = ausgangs_geschaeftsdokument_counter.zaehler + 1
-    RETURNING praefix || '-' || monat_key || '/' || lpad(zaehler::text, 5, '0');
+    INSERT INTO nummern_zaehler (bereich, zeitraum, kunde_id, naechste, hoechste_vergebene)
+    VALUES ('DOKUMENT', to_char(datum, 'YYYY/MM'), 0, 2, 1)
+    ON CONFLICT (bereich, zeitraum, kunde_id) DO UPDATE
+        SET naechste = nummern_zaehler.naechste + 1, hoechste_vergebene = nummern_zaehler.naechste
+    RETURNING praefix || '-' || zeitraum || '/' || lpad(hoechste_vergebene::text, 5, '0');
 $f$ LANGUAGE sql;
 
 CREATE OR REPLACE FUNCTION pg_temp.demo_ma(p_vorname text) RETURNS bigint AS $f$

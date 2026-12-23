@@ -236,7 +236,8 @@ public class EmailAutoAssignmentService {
 
         // Anfragen mit passender Email
         result.anfragen = anfrageRepository.findByKundenEmail(emailLower).stream()
-                .map(a -> new EntityOption(a.getId(), a.getBauvorhaben(), "ANFRAGE", null, "A-" + a.getId()))
+                .map(a -> new EntityOption(a.getId(), a.getBauvorhaben(), "ANFRAGE", null,
+                        a.getAnfragenummer() != null ? a.getAnfragenummer() : "A-" + a.getId()))
                 .collect(Collectors.toList());
 
         return result;

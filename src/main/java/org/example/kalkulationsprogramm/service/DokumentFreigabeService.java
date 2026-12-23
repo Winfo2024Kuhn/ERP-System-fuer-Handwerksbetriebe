@@ -23,6 +23,8 @@ import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRep
 import org.example.kalkulationsprogramm.repository.DokumentFreigabeRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.service.dokumentbetrag.PositionenNetto;
+import org.example.kalkulationsprogramm.service.nummern.AuftragsNummern;
+import org.example.kalkulationsprogramm.service.nummern.NummernKunde;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.stereotype.Service;
@@ -100,6 +102,7 @@ public class DokumentFreigabeService
     private final AnfrageRepository anfrageRepository;
     private final TaskExecutor taskExecutor;
     private final FreigabeCodeService freigabeCodeService;
+    private final AuftragsNummern auftragsNummern;
 
     @Value("${freigabe.hash.salt:CHANGE_ME_LOCAL_ONLY}")
     private String hashSalt;
@@ -1281,11 +1284,14 @@ public class DokumentFreigabeService
         dto.setAnfrageIds(List.of(anfrageId));
         LocalDate heute = LocalDate.now();
         dto.setAnlegedatum(heute);
-        // Auftragsnummer folgt der festen Logik YYYY/MM/NNNCC: NNN = Kunden-Slot im Jahr,
-        // CC = laufender Auftrag dieses Kunden im Jahr. Folgeaufträge desselben Kunden
-        // im selben Jahr teilen sich den Slot, neue Kunden bekommen den nächsten Slot.
-        Long kundeIdFuerNummer = anfrage.getKunde() != null ? anfrage.getKunde().getId() : null;
-        dto.setAuftragsnummer(projektManagementService.generiereKundenAuftragsnummer(heute, kundeIdFuerNummer));
+        // Auftragsnummer nach der Einstellung des Betriebs. Ist nach eigenem Muster gerade keine möglich,
+        // gilt die mitgelieferte: Die Annahme des Kunden darf nie an der Nummer scheitern.
+        if (auftragsNummern.automatischMoeglich(heute, NummernKunde.von(anfrage.getKunde()))) {
+            dto.setAuftragsnummerAutomatisch(true);
+        } else {
+            Long kundeIdFuerNummer = anfrage.getKunde() != null ? anfrage.getKunde().getId() : null;
+            dto.setAuftragsnummer(auftragsNummern.standard(heute, kundeIdFuerNummer).auftragsnummer());
+        }
         dto.setProjektArt("PAUSCHAL");
 
         // Produktkategorien-Mapping aus Angebot/AB ableiten — gleiche Logik wie

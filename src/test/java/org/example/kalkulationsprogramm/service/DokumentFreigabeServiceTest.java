@@ -67,6 +67,8 @@ class DokumentFreigabeServiceTest {
     private org.springframework.core.task.TaskExecutor taskExecutor;
     @Mock
     private FreigabeCodeService freigabeCodeService;
+    @Mock
+    private org.example.kalkulationsprogramm.service.nummern.AuftragsNummern auftragsNummern;
 
     @InjectMocks
     private DokumentFreigabeService service;

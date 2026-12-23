@@ -589,7 +589,7 @@ class OffenePostenControllerTest {
             projekt.setId(5L);
             given(projektRepository.findById(5L)).willReturn(Optional.of(projekt));
             given(projektDokumentRepository.existsRechnungsnummer(
-                    org.example.kalkulationsprogramm.util.Rechnungsnummern.schreibweisen("RE-2025/03/00012")))
+                    org.example.kalkulationsprogramm.util.Rechnungsnummern.schreibweisen("2025/03/00012")))
                     .willReturn(true);
 
             mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders

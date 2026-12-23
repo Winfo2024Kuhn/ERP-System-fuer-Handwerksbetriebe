@@ -103,7 +103,9 @@ Gebuchte, angenommene oder stornierte Dokumente lassen sich nicht mehr ändern; 
 
 ## Rechnungsnummer
 
-Die Nummer wird beim Anlegen vergeben, nicht erst beim Buchen. Über „Neues Dokument“ angelegte Rechnungen bekommen sie beim ersten Speichern; bis dahin steht im Editor „Neues Dokument“. Die Nummer sieht so aus: `RE-2026/10/00042` (Kürzel, Jahr, Monat, laufende Nummer). Kürzel: RE Rechnung, AR Abschlagsrechnung, TR Teilrechnung, SR Schlussrechnung, ST Stornorechnung.
+Die Nummer wird beim Anlegen vergeben, nicht erst beim Buchen. Über „Neues Dokument“ angelegte Rechnungen bekommen sie beim ersten Speichern; bis dahin steht im Editor „Neues Dokument“. Ohne weitere Einstellung sieht die Nummer so aus: `RE-2026/10/00042` (Kürzel, Jahr, Monat, laufende Nummer). Kürzel: RE Rechnung, AR Abschlagsrechnung, TR Teilrechnung, SR Schlussrechnung, ST Stornorechnung.
+
+Muster, Kürzel und Zählweise stellt der Admin unter [Nummern für Belege](einstellungen.md#nummern-für-belege-festlegen) ein. Dort lässt sich auch festlegen, dass Auftragsbestätigung und Rechnung die Zahl des Angebots übernehmen. Eine Nummer wird nie ein zweites Mal vergeben, auch nicht nach dem Löschen eines Entwurfs.
 
 ## Abschlagsrechnung schreiben
 
@@ -145,7 +147,7 @@ Eine Rechnung, die noch nicht gebucht oder verschickt ist, lässt sich löschen:
 2. Die gebuchte Rechnung anklicken und im Menü „Stornieren“ wählen.
 3. Die Rückfrage „Rechnung stornieren“ mit „Stornieren“ bestätigen. Das lässt sich nicht rückgängig machen.
 
-Danach ist die Rechnung als „Storniert“ markiert, und unter ihr hängt eine Stornorechnung (Nummer mit ST) mit Minusbetrag. Die Stornorechnung ist sofort gebucht. Die stornierte Rechnung verschwindet aus den offenen Posten.
+Danach ist die Rechnung als „Storniert“ markiert, und unter ihr hängt eine Stornorechnung (Kürzel ohne Umstellung: ST) mit Minusbetrag. Die Stornorechnung ist sofort gebucht. Die stornierte Rechnung verschwindet aus den offenen Posten.
 
 Stornieren geht nur bei gebuchten Rechnungen und Gutschriften. Einen Entwurf löscht man stattdessen. Stornorechnungen selbst lassen sich nicht stornieren. Einen anderen Weg zum Stornieren gibt es nicht – weder im Editor noch in den Übersichten.
 
@@ -158,7 +160,7 @@ Eine Gutschrift gehört immer zu einer Rechnung. Über „Neues Dokument“ gibt
 3. Im Fenster „Gutschrift erstellen“ stehen „Rechnungsbetrag“, „Bereits gutgeschrieben“ und „Höchstens noch möglich“. Dann wählen:
    - **„Ganze Rechnung gutschreiben“:** alle Positionen der Rechnung werden übernommen. Im Editor lassen sich Positionen noch löschen oder ändern. Gibt es zur Rechnung schon eine Gutschrift, geht nur noch ein Teilbetrag.
    - **„Teilbetrag gutschreiben“:** „Betrag netto in Euro“ (z. B. 100,00) und „Grund“ eintragen. Der Grund steht auf der Gutschrift („Gutschrift zu Rechnung RE-…: Grund“).
-4. „Gutschrift erstellen“. Die Gutschrift (Nummer mit GU) öffnet sich im Dokument-Editor.
+4. „Gutschrift erstellen“. Die Gutschrift (Kürzel ohne Umstellung: GU) öffnet sich im Dokument-Editor.
 5. Im Editor die Beträge **positiv** lassen – unten steht „Wird als Gutschrift (Minus) gebucht“. Dann wie eine Rechnung festschreiben und verschicken.
 
 Was die Gutschrift bewirkt:
@@ -186,7 +188,7 @@ Der stornierte Betrag ist wieder frei. Am schnellsten geht es mit „Neue Rechnu
 
 Typischer Fall: Rechnung RE-2026-014 hatte einen Tippfehler und wurde storniert. Statt alles neu abzutippen:
 
-1. Direkt nach dem Stornieren in der Meldung „Stornorechnung … wurde erstellt“ auf **„Neue Rechnung daraus erstellen“** klicken. Oder später: im Projekt (Reiter „Geschäftsdokumente“) die stornierte Rechnung oder ihre Stornorechnung (Nummer mit ST) anklicken und im Menü **„Neue Rechnung daraus erstellen“** wählen. Beide Wege führen zum selben Ergebnis.
+1. Direkt nach dem Stornieren in der Meldung „Stornorechnung … wurde erstellt“ auf **„Neue Rechnung daraus erstellen“** klicken. Oder später: im Projekt (Reiter „Geschäftsdokumente“) die stornierte Rechnung oder ihre Stornorechnung (Kürzel ohne Umstellung: ST) anklicken und im Menü **„Neue Rechnung daraus erstellen“** wählen. Beide Wege führen zum selben Ergebnis.
 2. Es entsteht ein Rechnungsentwurf mit eigener Nummer und dem heutigen Datum. Die Meldung „Neue Rechnung RE-… als Entwurf erstellt.“ erscheint, und der Entwurf öffnet sich im Dokument-Editor.
 3. Den Fehler korrigieren, dann wie gewohnt festschreiben und verschicken.
 

@@ -1,8 +1,8 @@
 /**
- * Auftragsnummern folgen der Syntax YYYY/MM/NNNCC:
+ * Ohne eigenes Muster (Einstellungen → „Nummern für Belege“) folgen Auftragsnummern der Syntax YYYY/MM/NNNCC:
  * NNN = Kundennummer innerhalb des Jahres, CC = laufender Auftrag dieses Kunden im Jahr.
  *
- * Diese Datei liegt bewusst neben dem ProjektErstellenModal statt darin: eine
+ * Diese Datei liegt bewusst neben `AuftragsnummerFeld` statt darin: eine
  * Komponenten-Datei darf nur Komponenten exportieren (react-refresh/only-export-components).
  */
 
@@ -19,6 +19,13 @@ export interface NaechsteAuftragsnummerResponse {
     kundenSlot: number;
     /** Der wievielte Auftrag dieses Kunden im Jahr (1-basiert) */
     auftragImJahr: number;
+    /**
+     * true, wenn der Betrieb ein eigenes Muster eingestellt hat. Dann ist `auftragsnummer` nur die
+     * voraussichtliche Nummer; vergeben wird sie erst beim Speichern.
+     */
+    eigenesMuster?: boolean;
+    /** Was für die Vorschau noch fehlt, z. B. „Bitte zuerst einen Kunden auswählen.“ (nur bei eigenem Muster). */
+    hinweis?: string | null;
 }
 
 /**

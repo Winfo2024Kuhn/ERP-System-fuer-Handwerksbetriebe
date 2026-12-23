@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.kalkulationsprogramm.service.nummern.AnfrageNummern;
 import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.AnfrageNotiz;
 import org.example.kalkulationsprogramm.domain.AnfrageNotizBild;
@@ -71,6 +72,7 @@ public class AnfrageFunnelService {
     private final WebPushService webPushService;
     private final TaskExecutor taskExecutor;
     private final AnfrageAntwortFristService antwortFristService;
+    private final AnfrageNummern anfrageNummern;
 
     @Transactional
     public Anfrage verarbeiteFunnelAnfrage(AnfrageFunnelRequestDto dto, List<MultipartFile> bilder) {
@@ -83,6 +85,7 @@ public class AnfrageFunnelService {
         Kunde kunde = funnelKunde.findeOderErstelle(dto, email);
 
         Anfrage anfrage = erstelleAnfrage(dto, kunde, email);
+        anfrageNummern.vergibWennMoeglich(anfrage);
         anfrage = anfrageRepository.save(anfrage);
 
         AnfrageNotiz notiz = erstelleNotiz(dto, anfrage, systemMitarbeiter, bilder);

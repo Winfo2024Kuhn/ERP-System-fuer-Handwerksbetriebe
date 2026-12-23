@@ -113,7 +113,7 @@ also nicht doppelt. Die alte Tabelle `projekt_geschaeftsdokument` (dort stehen m
 „2025/03/00012“) bleiben stehen – es wird nichts gelöscht. Migration `V464__rechnungsdoppel_bezahlt_angleichen`
 gibt dem Doppel ohne Kürzel einmalig den Bezahlt-Haken seines bezahlten Zwillings im selben Projekt, damit die
 Rechnung nicht mehr unter „Kommt noch rein“ und im Mahnlauf auftaucht. Neue Doppel verhindert
-`util.Rechnungsnummern` (Vergleich mit und ohne Kürzel) beim Nacherfassen, beim Buchen und beim ZUGFeRD-Upload.
+`util.Rechnungsnummern` (im mitgelieferten Format Vergleich mit und ohne Kürzel, bei eigenem Muster nur die gleiche Nummer) beim Nacherfassen, beim Buchen und beim ZUGFeRD-Upload.
 
 Gerechnet wird in `service/erfolgsanalyse/` (früher `DateiSpeicherService.holeUmsatzStatistiken`):
 

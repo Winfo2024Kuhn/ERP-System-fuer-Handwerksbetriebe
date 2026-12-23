@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.service.nummern.TestNummern;
 import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.domain.Materialkosten;
@@ -91,7 +92,8 @@ class ProjektManagementServiceMaterialkostenTest {
                 projektMapper, anfrageRepository, ausgangsGeschaeftsDokumentRepository, zeitbuchungRepository,
                 artikelRepository, artikelInProjektRepository, projektPersistenceService,
                 lieferantenRepository, emailRepository, emailReiterRepository, kalenderEintragRepository, eventPublisher,
-                org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class));
+                org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
+                TestNummern.auftraege(projektRepository));
     }
 
     // ==================== Erfassen ====================

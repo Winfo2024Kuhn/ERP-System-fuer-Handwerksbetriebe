@@ -30,7 +30,9 @@ Im Kopf stehen Bauvorhaben, Anfragenummer, Kunde, Adresse, Anlagedatum, Brutto- 
 
 **Status in der Liste:** „Offen“ oder „Beendet“. Bei älteren Datensätzen mit verknüpftem Projekt erscheint „Projekt erstellt“.
 
-**Anfragenummer:** Eine Anfrage hat keinen eigenen Nummernkreis. Als Anfragenummer wird die Dokumentnummer des Angebots dieser Anfrage angezeigt (z. B. `AG-2026/10/00012`). Solange es kein Angebot gibt, bleibt die Nummer leer.
+**Anfragenummer (`anfragenummer`):** Mitgeliefert hat eine Anfrage keine eigene Nummer. Als Anfragenummer erscheint dann die Dokumentnummer ihres Angebots (`anfragesnummer`, z. B. `AG-2026/10/00012`); ohne Angebot bleibt sie leer. Legt der Betrieb unter Einstellungen → „Nummern für Belege“ ein Muster für Anfragen fest (z. B. `AN-2026-0001`), bekommt jede **neue** Anfrage beim Anlegen eine eigene Nummer, im Büro und über das Webseiten-Formular. Bestehende Anfragen bleiben ohne.
+
+Braucht das Muster die Kundennummer und sie fehlt, meldet das Büro „Bitte zuerst einen Kunden auswählen.“. Das Webseiten-Formular scheitert nie daran: Die Anfrage kommt dann ohne Nummer an.
 
 ---
 
@@ -43,6 +45,7 @@ Im Kopf stehen Bauvorhaben, Anfragenummer, Kunde, Adresse, Anlagedatum, Brutto- 
 | `id` | `Long` | Primärschlüssel |
 | `version` | `Long` | Versionsnummer (optimistisches Sperren): Speichern zwei Personen gleichzeitig, wird der zweite Speicherversuch mit HTTP 409 abgelehnt |
 | `bauvorhaben` | `String` | Name des Bauvorhabens |
+| `anfragenummer` | `String(60)` | Eigene Nummer nach dem eingestellten Muster, eindeutig; leer, wenn beim Anlegen keines eingestellt war |
 | `betrag` | `BigDecimal` | Bruttobetrag der Anfrage. Wird automatisch aus den Geschäftsdokumenten übernommen (Auftragsbestätigung bzw. noch nicht bestätigte Angebote + Nachtragsangebote), sobald diese einen Preis liefern; ohne Dokumente bleibt ein von Hand erfasster Betrag stehen |
 | `anlegedatum` | `LocalDate` | Anlagedatum (Auto-Setzung bei Persistierung, falls leer) |
 | `emailVersandDatum` | `LocalDate` | Datum, an dem zur Anfrage eine E-Mail versendet wurde |
@@ -378,8 +381,8 @@ Diese Endpunkte werden von der PC-Oberfläche derzeit nicht aufgerufen; Angebote
 ### 10.8 Suchoptionen
 
 Die Suche unterstützt:
-- **Freitextsuche** (`q`): Über Bauvorhaben, Kundenname oder E-Mail
-- **Strukturierte Suche**: Jahr, Kundenname (`kundenname` oder `kunde`), Bauvorhaben, Anfragenummer (`anfragesnummer`)
+- **Freitextsuche** (`q`): Über Bauvorhaben, Anfragenummer (`anfragenummer`), Kundenname oder E-Mail
+- **Strukturierte Suche**: Jahr, Kundenname (`kundenname` oder `kunde`), Bauvorhaben, Angebotsnummer (`anfragesnummer`)
 - **Filter**: `nurOhneProjekt` (nur Anfragen ohne verknüpftes Projekt)
 - **Nur Seitenliste**: `freigabe` (all/accepted/pending/expired), `status` (offen/beendet/alle), `herkunft` (webseite/manuell/alle), `sortierung` (neu/alt); Seitengröße Standard 12, höchstens 100
 
@@ -391,7 +394,7 @@ Die Suche unterstützt:
 |---|---|---|
 | Anfrage-CRUD | Vollständiger Lebenszyklus mit Bild-Support, Versionsnummer gegen gleichzeitiges Speichern | `Anfrage`, `AnfrageService` |
 | Suche & Liste | Freitext, Felder, Jahr, Angebots-Status, offen/beendet, Webseite/manuell; Seitenliste gefiltert und sortiert vor dem Seitenschnitt | `AnfrageSuche` |
-| Antwort-DTO | Kundendaten, E-Mails, Anfragesnummer (Ausgangsdokument vor hochgeladenem Dokument) | `AnfrageDtoMapper` |
+| Antwort-DTO | Kundendaten, E-Mails, eigene Anfragenummer, Angebotsnummer `anfragesnummer` (Ausgangsdokument vor hochgeladenem Dokument) | `AnfrageDtoMapper` |
 | Kunden-E-Mails | ElementCollection, deduplizierte Zusammenführung | `anfrage_kunden_emails` |
 | Tagebuch | 1:N Notizen mit 1:N Bildern, Privacy-Logik | `AnfrageNotiz`, `AnfrageNotizBild` |
 | Beendet | `abgeschlossen`-Flag für erledigte Anfragen | `Anfrage` |

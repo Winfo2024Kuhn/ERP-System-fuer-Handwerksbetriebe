@@ -20,6 +20,7 @@ import org.example.kalkulationsprogramm.service.DokumentFreigabeService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.example.kalkulationsprogramm.service.PdfAiExtractorService;
 import org.example.kalkulationsprogramm.service.ProjektManagementService;
+import org.example.kalkulationsprogramm.service.nummern.AuftragsnummerVorschau;
 import org.example.kalkulationsprogramm.service.ProjektListenPdfService;
 import org.example.kalkulationsprogramm.service.StuecklistePdfService;
 import org.example.kalkulationsprogramm.service.ZugferdErstellService;
@@ -64,6 +65,9 @@ class ProjektControllerTest {
 
         @Autowired
         private MockMvc mockMvc;
+
+        @MockitoBean
+        private AuftragsnummerVorschau auftragsnummerVorschau;
 
         @MockitoBean
         private DateiSpeicherService dateiSpeicherService;
@@ -1291,5 +1295,52 @@ class ProjektControllerTest {
                                 .param("monat", "<script>alert(1)</script>"))
                                 .andExpect(status().isBadRequest());
                 org.mockito.Mockito.verifyNoInteractions(dateiSpeicherService, erfolgsanalyseAbfrage);
+        }
+
+        @Test
+        void naechsteAuftragsnummer_MitgeliefertBehaeltDieAltenFelder() throws Exception {
+                when(auftragsnummerVorschau.standard(java.time.LocalDate.of(2026, 12, 23), null)).thenReturn(
+                                new org.example.kalkulationsprogramm.service.nummern.StandardAuftragsnummer.Vorschlag(
+                                                "2026/12/09601", true, false, 96, 2));
+                mockMvc.perform(get("/api/projekte/naechste-auftragsnummer").param("datum", "2026-12-23"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.auftragsnummer").value("2026/12/09601"))
+                                .andExpect(jsonPath("$.prefix").value("2026/12/"))
+                                .andExpect(jsonPath("$.zaehler").value(9601))
+                                .andExpect(jsonPath("$.kundenLogik").value(true))
+                                .andExpect(jsonPath("$.eigenesMuster").value(false))
+                                .andExpect(jsonPath("$.hinweis").value(org.hamcrest.Matchers.nullValue()));
+        }
+
+        @Test
+        void naechsteAuftragsnummer_EigenesMusterLiefertVorschauOderHinweis() throws Exception {
+                java.time.LocalDate tag = java.time.LocalDate.of(2026, 12, 23);
+                when(auftragsnummerVorschau.eigenesMuster()).thenReturn(true);
+                when(projektManagementService.existiertKunde(5L)).thenReturn(true);
+                when(auftragsnummerVorschau.zu(tag, 5L)).thenReturn(new AuftragsnummerVorschau.Ergebnis("A-1042-1", null));
+                when(auftragsnummerVorschau.zu(tag, null)).thenReturn(
+                                new AuftragsnummerVorschau.Ergebnis("", "Bitte zuerst einen Kunden auswählen."));
+
+                mockMvc.perform(get("/api/projekte/naechste-auftragsnummer").param("datum", "2026-12-23").param("kundeId", "5"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.auftragsnummer").value("A-1042-1"))
+                                .andExpect(jsonPath("$.prefix").value(""))
+                                .andExpect(jsonPath("$.zaehler").value(0))
+                                .andExpect(jsonPath("$.kundenLogik").value(false))
+                                .andExpect(jsonPath("$.eigenesMuster").value(true));
+                mockMvc.perform(get("/api/projekte/naechste-auftragsnummer").param("datum", "2026-12-23"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.auftragsnummer").value(""))
+                                .andExpect(jsonPath("$.hinweis").value("Bitte zuerst einen Kunden auswählen."));
+        }
+
+        @Test
+        void naechsteAuftragsnummer_UnbekannterKunde404UndUngueltigeEingaben400() throws Exception {
+                mockMvc.perform(get("/api/projekte/naechste-auftragsnummer").param("kundeId", "999"))
+                                .andExpect(status().isNotFound());
+                mockMvc.perform(get("/api/projekte/naechste-auftragsnummer").param("kundeId", "1; DROP TABLE projekt"))
+                                .andExpect(status().isBadRequest());
+                mockMvc.perform(get("/api/projekte/naechste-auftragsnummer").param("datum", "<script>alert(1)</script>"))
+                                .andExpect(status().isBadRequest());
         }
 }

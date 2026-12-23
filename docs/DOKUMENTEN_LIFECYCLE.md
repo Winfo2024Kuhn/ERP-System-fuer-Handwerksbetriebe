@@ -430,7 +430,8 @@ Unabhängig davon:
 |---|---|
 | `AusgangsGeschaeftsDokument` | Zentrale Entity für alle ausgehenden Geschäftsdokumente |
 | `AusgangsGeschaeftsDokumentTyp` | Enum der Dokumenttypen (9 echte Typen + 3 virtuelle Mahn-Typen) |
-| `AusgangsGeschaeftsDokumentCounter` | Counter-Tabelle für Nummernvergabe (ein Zähler pro Monat) |
+| `NummernRegel`, `NummernZaehler` | Muster und Zählerstände der Nummern (Einstellungen → „Nummern für Belege“, siehe `RECHNUNGSWESEN.md` Abschnitt 2) |
+| `NummernProtokoll` | Unveränderliches Protokoll aller Änderungen an diesen Einstellungen |
 | `AusgangsGeschaeftsDokumentAudit` | Unveränderlicher Audit-Trail mit Hash-Kette |
 | `DokumentFreigabe` | Digitale Annahme von Angeboten |
 | `DatensatzLock` | Bearbeitungssperre (Typ `AUSGANG` bzw. `EINGANG`) |

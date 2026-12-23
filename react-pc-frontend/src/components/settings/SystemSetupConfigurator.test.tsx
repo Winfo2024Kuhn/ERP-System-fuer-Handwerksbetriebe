@@ -4,6 +4,14 @@ import { SystemSetupConfigurator } from './SystemSetupConfigurator';
 import { ToastProvider } from '../ui/toast';
 import { ConfirmProvider } from '../ui/confirm-dialog';
 import { kiEinstellungen } from '../../features/ki/kiTestdaten';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { useOptionalAuth } from '../../auth/AuthContext';
+import { testRegel, testVorschau } from './sections/nummern/nummernTestdaten';
+
+vi.mock('../../auth/AuthContext', async (original) => ({
+    ...await original<typeof import('../../auth/AuthContext')>(),
+    useOptionalAuth: vi.fn(() => null),
+}));
 
 interface StubOptions {
     /** Zugangsdaten des Haupt-Postfachs für die Häkchen-Prüfung (Dummy-Daten, DSGVO). */
@@ -31,6 +39,10 @@ function stubFetch(options: StubOptions = {}) {
             return json({ success: true, message: 'Ordner gefunden und beschreibbar: C:\\Zeichnungen' });
         if (url.includes('/api/settings/datei-ordner'))
             return json({ pfad: 'C:\\Zeichnungen', networkUrl: '', konfiguriert: false });
+        if (url.includes('/api/settings/nummern/protokoll')) return json({ eintraege: [], page: 0, size: 10, gesamt: 0 });
+        if (url.includes('/vorschau')) return json(testVorschau());
+        if (url.includes('/api/settings/nummern'))
+            return json({ regeln: [testRegel('AUFTRAG'), testRegel('DOKUMENT'), testRegel('ANFRAGE')] });
         return json({});
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -164,5 +176,35 @@ describe('SystemSetupConfigurator – Telefon', () => {
         await oeffneReiter(/Telefon/);
         expect(await screen.findByText('Telefon (FRITZ!Box)')).toBeInTheDocument();
         expect(window.location.hash).toBe('#telefon');
+    });
+});
+
+describe('SystemSetupConfigurator – Nummern für Belege', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.mocked(useOptionalAuth).mockReturnValue(null);
+        resetHash();
+    });
+
+    it('zeigt den Reiter nur Administratoren', () => {
+        stubFetch();
+        renderConfigurator();
+        expect(screen.queryByRole('tab', { name: 'Nummern für Belege' })).not.toBeInTheDocument();
+    });
+
+    it('fragt beim Reiterwechsel nach, wenn Änderungen nicht gespeichert sind', async () => {
+        vi.mocked(useOptionalAuth).mockReturnValue({ isAdmin: true } as ReturnType<typeof useOptionalAuth>);
+        stubFetch();
+        const router = createMemoryRouter([{ path: '/', element: <SystemSetupConfigurator /> }]);
+        render(<ToastProvider><ConfirmProvider><RouterProvider router={router} /></ConfirmProvider></ToastProvider>);
+        await oeffneReiter(/Nummern für Belege/);
+        expect(window.location.hash).toBe('#nummern');
+        fireEvent.click(await screen.findByRole('button', { name: 'Als eigenes Muster anpassen' }));
+
+        await oeffneReiter(/Telefon/);
+        expect(await screen.findByRole('dialog', { name: 'Änderungen verwerfen?' })).toBeInTheDocument();
+        expect(screen.getByRole('tab', { name: /Nummern für Belege/ })).toHaveAttribute('aria-selected', 'true');
+        fireEvent.click(screen.getByRole('button', { name: 'Verwerfen und wechseln' }));
+        expect(await screen.findByText('Telefon (FRITZ!Box)')).toBeInTheDocument();
     });
 });

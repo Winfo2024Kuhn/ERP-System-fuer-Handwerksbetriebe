@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.example.kalkulationsprogramm.service.nummern.AnfrageNummern;
 import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.EmailBezug;
 import org.example.kalkulationsprogramm.domain.Kunde;
@@ -36,6 +37,7 @@ public class AnfrageService {
     private final ApplicationEventPublisher eventPublisher;
     private final ProjektpreisService projektpreisService;
     private final AnfrageDtoMapper anfrageDtoMapper;
+    private final AnfrageNummern anfrageNummern;
 
     public AnfrageResponseDto erstelleAnfrage(AnfrageErstellenDto dto) {
         return erstelleAnfrage(dto, null);
@@ -56,18 +58,17 @@ public class AnfrageService {
         if (dto.getAbgeschlossen() != null) {
             anfrage.setAbgeschlossen(dto.getAbgeschlossen());
         }
-        if (imageFile != null && !imageFile.isEmpty()) {
-            String bildWebPfad = dateiSpeicherService.speichereBild(imageFile);
-            anfrage.setBildUrl(bildWebPfad);
-        }
-
         // Anfrage-spezifische E-Mail-Adressen persistieren
         if (dto.getKundenEmails() != null && !dto.getKundenEmails().isEmpty()) {
             anfrage.getKundenEmails().clear();
             anfrage.getKundenEmails().addAll(dto.getKundenEmails());
         }
 
-        anfrageRepository.save(anfrage);
+        anfrageNummern.speichereMitNummer(anfrage, neu -> {
+            if (imageFile != null && !imageFile.isEmpty()) {
+                neu.setBildUrl(dateiSpeicherService.speichereBild(imageFile));
+            }
+        });
         publishEmailBackfillEvent(anfrage, dto, true);
 
         return anfrageDtoMapper.zuDto(anfrage);

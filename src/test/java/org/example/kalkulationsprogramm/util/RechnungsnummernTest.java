@@ -42,8 +42,19 @@ class RechnungsnummernTest {
                 .contains("2025/03/00012", "re-2025/03/00012", "sr-2025/03/00012", "st-2025/03/00012")
                 .hasSize(10)
                 .doesNotHaveDuplicates();
+    }
+
+    @Test
+    void mitKuerzelZaehltNurDieNummerSelbstUndDieNackteNummer() {
+        // Issue #519: „RE-…“ und „SR-…“ sind verschiedene Rechnungen, sobald Folgedokumente die Nummer übernehmen.
         assertThat(Rechnungsnummern.schreibweisen("RE-2025/03/00012"))
-                .containsExactlyInAnyOrderElementsOf(Rechnungsnummern.schreibweisen("2025/03/00012"));
+                .containsExactly("re-2025/03/00012", "2025/03/00012");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "TR-2026-1042-2", "SR-2026-1042-2", "2026-1042-2", "RE-43", "RE-2026/12/0043", "RE-2026/12/00043-2" })
+    void eigenesNummernmusterWirdNurExaktVerglichen(String nummer) {
+        assertThat(Rechnungsnummern.schreibweisen(nummer)).containsExactly(nummer.toLowerCase(java.util.Locale.ROOT));
     }
 
     @ParameterizedTest

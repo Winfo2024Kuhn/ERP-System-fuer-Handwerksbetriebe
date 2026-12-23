@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.service.nummern.TestNummern;
 import org.example.kalkulationsprogramm.domain.Abteilung;
 import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.AnfrageDokument;
@@ -128,7 +129,8 @@ class ProjektManagementServiceTest {
                 anfrageRepository, ausgangsGeschaeftsDokumentRepository, ZeitbuchungRepository,
                 artikelRepository, artikelInProjektRepository, projektPersistenceService,
                 lieferantenRepository, emailRepository, emailReiterRepository, kalenderEintragRepository, eventPublisher,
-                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class));
+                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
+                TestNummern.auftraege(projektRepository));
         service.setAusgangsGeschaeftsDokumentService(ausgangsGeschaeftsDokumentService);
     }
 
@@ -959,171 +961,6 @@ class ProjektManagementServiceTest {
         verify(anfrageRepository, never()).delete(any());
     }
 
-    // ---------------------------------------------------------------------------------------
-    // generiereKundenAuftragsnummer – Auftragsnummer-Logik nach digitaler Angebots-Annahme.
-    // Format YYYY/MM/NNNCC: NNN = Kunden-Slot im Jahr, CC = Auftrags-Zähler dieses Kunden im Jahr.
-    // ---------------------------------------------------------------------------------------
-
-    @Test
-    void generiereKundenAuftragsnummer_neuerKundeOhneVorAuftraege_startetMitErstemSlotUndCcNull() {
-        LocalDate datum = LocalDate.of(2026, 5, 20);
-        when(projektRepository.findAuftragsnummernByKundeAndYearPrefix(42L, "2026/"))
-                .thenReturn(List.of());
-        when(projektRepository.findAuftragsnummernByYearPrefix("2026/"))
-                .thenReturn(List.of());
-        when(projektRepository.existsByAuftragsnummer("2026/05/00100")).thenReturn(false);
-
-        String nummer = service.generiereKundenAuftragsnummer(datum, 42L);
-
-        assertEquals("2026/05/00100", nummer);
-    }
-
-    @Test
-    void generiereKundenAuftragsnummer_bestehenderKundeImSelbenJahr_behaeltSlotUndZaehltCcHoch() {
-        LocalDate datum = LocalDate.of(2026, 5, 20);
-        when(projektRepository.findAuftragsnummernByKundeAndYearPrefix(42L, "2026/"))
-                .thenReturn(List.of("2026/01/00100"));
-        when(projektRepository.existsByAuftragsnummer("2026/05/00101")).thenReturn(false);
-
-        String nummer = service.generiereKundenAuftragsnummer(datum, 42L);
-
-        assertEquals("2026/05/00101", nummer);
-    }
-
-    @Test
-    void generiereKundenAuftragsnummer_neuerKundeBeiBelegtenSlots_vergibtNaechstenFreienSlot() {
-        LocalDate datum = LocalDate.of(2026, 5, 20);
-        when(projektRepository.findAuftragsnummernByKundeAndYearPrefix(43L, "2026/"))
-                .thenReturn(List.of());
-        when(projektRepository.findAuftragsnummernByYearPrefix("2026/"))
-                .thenReturn(List.of("2026/01/00100", "2026/05/00101"));
-        when(projektRepository.existsByAuftragsnummer("2026/05/00200")).thenReturn(false);
-
-        String nummer = service.generiereKundenAuftragsnummer(datum, 43L);
-
-        assertEquals("2026/05/00200", nummer);
-    }
-
-    @Test
-    void generiereKundenAuftragsnummer_ohneKundeId_faelltAufAlteFortlaufendeNummerZurueck() {
-        LocalDate datum = LocalDate.of(2026, 5, 20);
-        when(projektRepository.findAuftragsnummernByPrefix("2026/05/"))
-                .thenReturn(List.of());
-
-        String nummer = service.generiereKundenAuftragsnummer(datum, null);
-
-        assertEquals("2026/05/00001", nummer);
-    }
-
-    @Test
-    void generiereKundenAuftragsnummer_ccUeberlauf_faelltAufAlteFortlaufendeNummerZurueck() {
-        LocalDate datum = LocalDate.of(2026, 5, 20);
-        when(projektRepository.findAuftragsnummernByKundeAndYearPrefix(42L, "2026/"))
-                .thenReturn(List.of("2026/01/00199"));
-        when(projektRepository.findAuftragsnummernByPrefix("2026/05/"))
-                .thenReturn(List.of("2026/05/00050"));
-
-        String nummer = service.generiereKundenAuftragsnummer(datum, 42L);
-
-        assertEquals("2026/05/00051", nummer);
-    }
-
-    @Test
-    void generiereKundenAuftragsnummer_kollidierendeNummer_faelltAufAlteFortlaufendeNummerZurueck() {
-        LocalDate datum = LocalDate.of(2026, 5, 20);
-        when(projektRepository.findAuftragsnummernByKundeAndYearPrefix(42L, "2026/"))
-                .thenReturn(List.of());
-        when(projektRepository.findAuftragsnummernByYearPrefix("2026/"))
-                .thenReturn(List.of());
-        when(projektRepository.existsByAuftragsnummer("2026/05/00100")).thenReturn(true);
-        when(projektRepository.findAuftragsnummernByPrefix("2026/05/"))
-                .thenReturn(List.of("2026/05/00100"));
-
-        String nummer = service.generiereKundenAuftragsnummer(datum, 42L);
-
-        assertEquals("2026/05/00101", nummer);
-    }
-
-    @Test
-    void generiereKundenAuftragsnummer_nnnUeberlauf_faelltAufAlteFortlaufendeNummerZurueck() {
-        LocalDate datum = LocalDate.of(2026, 5, 20);
-        when(projektRepository.findAuftragsnummernByKundeAndYearPrefix(99L, "2026/"))
-                .thenReturn(List.of());
-        when(projektRepository.findAuftragsnummernByYearPrefix("2026/"))
-                .thenReturn(List.of("2026/01/99900"));
-        when(projektRepository.findAuftragsnummernByPrefix("2026/05/"))
-                .thenReturn(List.of("2026/05/00010"));
-
-        String nummer = service.generiereKundenAuftragsnummer(datum, 99L);
-
-        assertEquals("2026/05/00011", nummer);
-    }
-
-    @Test
-    void generiereKundenAuftragsnummer_ignoriertNichtParsbareBestandsnummern() {
-        LocalDate datum = LocalDate.of(2026, 5, 20);
-        // Bestandsdaten in unerwarteten Formaten dürfen die Slot-Vergabe nicht stören.
-        when(projektRepository.findAuftragsnummernByKundeAndYearPrefix(42L, "2026/"))
-                .thenReturn(List.of());
-        when(projektRepository.findAuftragsnummernByYearPrefix("2026/"))
-                .thenReturn(List.of("2026/01/ABCDE", "2026/01/1234", "2026/01/00200"));
-        when(projektRepository.existsByAuftragsnummer("2026/05/00300")).thenReturn(false);
-
-        String nummer = service.generiereKundenAuftragsnummer(datum, 42L);
-
-        assertEquals("2026/05/00300", nummer);
-    }
-
-    @Test
-    void generiereKundenAuftragsnummer_kundeMitAbweichendenSlots_nimmtSlotDerHoechstenNummer() {
-        LocalDate datum = LocalDate.of(2026, 5, 20);
-        // Repository liefert absteigend sortiert. Weichen die Slots eines Kunden voneinander ab
-        // (z.B. weil eine Nummer von Hand vergeben wurde), muss die höchste gewinnen — sonst
-        // springt der Vorschlag je nach DB-Reihenfolge zwischen den Slots.
-        when(projektRepository.findAuftragsnummernByKundeAndYearPrefix(42L, "2026/"))
-                .thenReturn(List.of("2026/03/01201", "2026/01/00700"));
-        when(projektRepository.existsByAuftragsnummer("2026/05/01202")).thenReturn(false);
-
-        String nummer = service.generiereKundenAuftragsnummer(datum, 42L);
-
-        assertEquals("2026/05/01202", nummer);
-    }
-
-    @Test
-    void ermittleKundenAuftragsnummer_neuerKunde_liefertHerleitungFuerHinweistext() {
-        LocalDate datum = LocalDate.of(2026, 5, 20);
-        when(projektRepository.findAuftragsnummernByKundeAndYearPrefix(42L, "2026/"))
-                .thenReturn(List.of());
-        when(projektRepository.findAuftragsnummernByYearPrefix("2026/"))
-                .thenReturn(List.of("2026/01/00100"));
-        when(projektRepository.existsByAuftragsnummer("2026/05/00200")).thenReturn(false);
-
-        var vorschlag = service.ermittleKundenAuftragsnummer(datum, 42L);
-
-        assertEquals("2026/05/00200", vorschlag.auftragsnummer());
-        assertTrue(vorschlag.kundenLogik());
-        assertTrue(vorschlag.neuerKundeImJahr());
-        assertEquals(2, vorschlag.kundenSlot());
-        assertEquals(1, vorschlag.auftragImJahr());
-    }
-
-    @Test
-    void ermittleKundenAuftragsnummer_bestandskunde_zaehltAuftragImJahrHoch() {
-        LocalDate datum = LocalDate.of(2026, 5, 20);
-        when(projektRepository.findAuftragsnummernByKundeAndYearPrefix(42L, "2026/"))
-                .thenReturn(List.of("2026/03/00701", "2026/01/00700"));
-        when(projektRepository.existsByAuftragsnummer("2026/05/00702")).thenReturn(false);
-
-        var vorschlag = service.ermittleKundenAuftragsnummer(datum, 42L);
-
-        assertEquals("2026/05/00702", vorschlag.auftragsnummer());
-        assertTrue(vorschlag.kundenLogik());
-        assertFalse(vorschlag.neuerKundeImJahr());
-        assertEquals(7, vorschlag.kundenSlot());
-        // Zwei Aufträge vorhanden → das hier ist der dritte.
-        assertEquals(3, vorschlag.auftragImJahr());
-    }
-
     @Test
     void existiertKunde_lehntUngueltigeIdsOhneDatenbankzugriffAb() {
         // Negative Werte und 0 dürfen gar nicht erst zur Datenbank durchgereicht werden.
@@ -1140,20 +977,6 @@ class ProjektManagementServiceTest {
 
         assertFalse(service.existiertKunde(Long.MAX_VALUE));
         assertTrue(service.existiertKunde(42L));
-    }
-
-    @Test
-    void ermittleKundenAuftragsnummer_ohneKunde_meldetKeineKundenlogik() {
-        LocalDate datum = LocalDate.of(2026, 5, 20);
-        when(projektRepository.findAuftragsnummernByPrefix("2026/05/"))
-                .thenReturn(List.of());
-
-        var vorschlag = service.ermittleKundenAuftragsnummer(datum, null);
-
-        assertEquals("2026/05/00001", vorschlag.auftragsnummer());
-        assertFalse(vorschlag.kundenLogik());
-        assertEquals(0, vorschlag.kundenSlot());
-        assertEquals(0, vorschlag.auftragImJahr());
     }
 }
 

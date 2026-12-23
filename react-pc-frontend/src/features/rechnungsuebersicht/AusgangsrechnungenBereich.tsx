@@ -74,13 +74,13 @@ export function AusgangsrechnungenBereich({ rechnungen, laedt, auswahl, onVorsch
                         <td className="px-4 py-3">
                             <AuswahlKaestchen checked={auswahl.ids.has(r.id)} onChange={() => auswahl.umschalten(r.id)} label={`${r.dokumentid || 'Rechnung'} auswählen`} />
                         </td>
-                        <td className="px-4 py-3 text-sm text-rose-600 font-medium">{r.projektAuftragsnummer || '–'}</td>
+                        <td className="px-4 py-3 text-sm text-rose-600 font-medium"><span className="block min-w-[7rem] max-w-[16rem] [overflow-wrap:anywhere]">{r.projektAuftragsnummer || '–'}</span></td>
                         <td className="px-4 py-3 text-sm text-slate-600">{r.projektKunde || '–'}</td>
                         <td className="px-4 py-3 text-sm text-slate-900 font-medium">
                             {r.editorUrl ? (
                                 <a href={r.editorUrl} target="_blank" rel="noopener noreferrer"
                                     aria-label={`${r.dokumentid} im Dokumenteditor öffnen`}
-                                    className="text-rose-600 hover:underline">
+                                    className="block min-w-[9rem] max-w-[16rem] [overflow-wrap:anywhere] text-rose-600 hover:underline">
                                     {r.dokumentid || '–'}
                                 </a>
                             ) : r.dokumentid || '–'}

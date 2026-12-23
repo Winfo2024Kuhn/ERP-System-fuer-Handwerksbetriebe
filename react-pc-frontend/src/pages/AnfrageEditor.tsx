@@ -27,6 +27,7 @@ import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Select } from "../components/ui/select-custom";
 import { cn } from "../lib/utils";
+import { anfrageNummern, anfrageNummernText } from '../lib/anfrageNummern';
 import { DetailLayout } from "../components/DetailLayout";
 import { EmailsTab } from "../components/EmailsTab";
 import { Input } from "../components/ui/input";
@@ -256,12 +257,12 @@ function AnfrageCard({ anfrage, onClick, onToggleAbgeschlossen, freigabe }: {
                 </div>
 
                 <div className="space-y-1 pt-2 border-t border-slate-50 mt-auto">
-                    {anfrage.anfragesnummer && (
+                    {anfrageNummernText(anfrage) && (
                         <div className="flex items-center gap-2 text-sm text-slate-600">
                             <FileText className="w-4 h-4 text-slate-400 shrink-0" />
                             {/* min-w-0 + break-words statt truncate (Task 12, Einheitlichkeit):
                                 gleiche Rezeptur wie die Projekt-Uebersichtskarte. */}
-                            <span className="min-w-0 break-words">{anfrage.anfragesnummer}</span>
+                            <span className="min-w-0 break-words">{anfrageNummernText(anfrage)}</span>
                         </div>
                     )}
                     <div className="flex items-center gap-2 text-sm text-slate-600">
@@ -1344,10 +1345,12 @@ const AnfrageDetailView: React.FC<AnfrageDetailViewProps> = ({ anfrage, onBack, 
                         <p className="font-medium text-slate-900 break-words">{anfrage.kundenAnsprechpartner}</p>
                     </div>
                 )}
-                <div className="p-3 bg-slate-50 rounded-lg">
-                    <p className="text-xs text-slate-500">Anfragenummer</p>
-                    <p className="font-medium text-slate-900 break-words">{anfrage.anfragesnummer || '-'}</p>
-                </div>
+                {(anfrageNummern(anfrage).length ? anfrageNummern(anfrage) : [{ bezeichnung: 'Anfragenummer', nummer: '-' }]).map(({ bezeichnung, nummer }) => (
+                    <div key={bezeichnung} className="p-3 bg-slate-50 rounded-lg">
+                        <p className="text-xs text-slate-500">{bezeichnung}</p>
+                        <p className="font-medium text-slate-900 break-words">{nummer}</p>
+                    </div>
+                ))}
                 <div className="p-3 bg-slate-50 rounded-lg">
                     <p className="text-xs text-slate-500">Anlagedatum</p>
                     <p className="font-medium text-slate-900 break-words">{formatDate(anfrage.anlegedatum)}</p>
