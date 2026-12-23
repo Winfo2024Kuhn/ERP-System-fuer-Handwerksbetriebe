@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { createMemoryRouter, Outlet, RouterProvider, useLocation } from 'react-router-dom';
 import { ToastProvider } from '../components/ui/toast';
 import { ConfirmProvider } from '../components/ui/confirm-dialog';
 import ArtikelEditor from './ArtikelEditor';
@@ -85,19 +85,15 @@ function AdressSpion() {
 }
 
 function renderArtikelEditor(startAdresse = '/artikel') {
-    return render(
-        <MemoryRouter initialEntries={[startAdresse]}>
-            <ConfirmProvider>
-                <ToastProvider>
-                    <AdressSpion />
-                    <Routes>
-                        <Route path="/artikel" element={<ArtikelEditor />} />
-                        <Route path="/artikel/:id" element={<div>Detailseite</div>} />
-                    </Routes>
-                </ToastProvider>
-            </ConfirmProvider>
-        </MemoryRouter>
-    );
+    // Data-Router wie in der App: Das Fenster „Aufschläge“ hält damit Seitenwechsel an.
+    const router = createMemoryRouter([{
+        element: <><AdressSpion /><Outlet /></>,
+        children: [
+            { path: '/artikel', element: <ArtikelEditor /> },
+            { path: '/artikel/:id', element: <div>Detailseite</div> },
+        ],
+    }], { initialEntries: [startAdresse] });
+    return render(<ConfirmProvider><ToastProvider><RouterProvider router={router} /></ToastProvider></ConfirmProvider>);
 }
 
 describe('ArtikelEditor – Pagination und Filter', () => {
@@ -336,17 +332,34 @@ describe('ArtikelEditor – Aufschläge nur mit Recht', () => {
         expect(fetchMock.mock.calls.some(([u]) => u === '/api/aufschlaege')).toBe(false);
     });
 
-    it('zeigt mit dem Recht den Knopf; er öffnet das Fenster mit den Aufschlägen und schließt es wieder', async () => {
+    it('zeigt mit dem Recht den Knopf; das Fenster geht auf und mit „Abbrechen“ wieder zu, ohne die Liste neu zu laden', async () => {
         darfAufschlaege = true;
         const user = userEvent.setup();
         renderArtikelEditor();
 
         await user.click(await screen.findByRole('button', { name: /^Aufschläge/ }));
         const fenster = await screen.findByRole('dialog', { name: 'Aufschläge' });
-        expect(await within(fenster).findByLabelText('Aufschlag in Prozent')).toHaveValue('20');
+        expect(await within(fenster).findByLabelText('Aufschlag in Prozent für alle Artikel')).toHaveValue('20');
+        const vorher = listenRequests().length;
 
-        await user.click(within(fenster).getByRole('button', { name: 'Schließen' }));
+        await user.click(within(fenster).getByRole('button', { name: 'Abbrechen' }));
         await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Aufschläge' })).toBeNull());
+        expect(listenRequests()).toHaveLength(vorher);
+    });
+
+    it('nach dem Speichern schließt das Fenster und die Liste lädt mit den neuen Preisen', async () => {
+        darfAufschlaege = true;
+        const user = userEvent.setup();
+        renderArtikelEditor();
+        await user.click(await screen.findByRole('button', { name: /^Aufschläge/ }));
+        const fenster = await screen.findByRole('dialog', { name: 'Aufschläge' });
+        await user.type(await within(fenster).findByLabelText('Aufschlag in Prozent für alle Artikel'), ',5');
+        const vorher = listenRequests().length;
+
+        await user.click(within(fenster).getByRole('button', { name: 'Speichern' }));
+
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Aufschläge' })).toBeNull());
+        await waitFor(() => expect(listenRequests().length).toBeGreaterThan(vorher));
     });
 });
 

@@ -31,8 +31,37 @@ export function baueBaum<T extends BaumOrdner>(ordner: readonly T[]): Baum<T> {
         liste.push(o);
         kinder.set(eltern, liste);
     }
+    loeseKreise(ordner, byId, kinder);
     for (const liste of kinder.values()) liste.sort(nachName);
     return { byId, kinder };
+}
+
+/** Kaputte Daten (A in B, B in A): Solche Ordner wären von oben nicht erreichbar. Je Kreis kommt einer nach oben, damit keiner verschwindet. */
+function loeseKreise<T extends BaumOrdner>(ordner: readonly T[], byId: Map<number, T>, kinder: Map<number | null, T[]>) {
+    const erreichbar = new Set<number>();
+    const markiere = (start: readonly T[]) => {
+        const stapel = [...start];
+        for (let o = stapel.pop(); o; o = stapel.pop()) {
+            if (erreichbar.has(o.id)) continue;
+            erreichbar.add(o.id);
+            stapel.push(...(kinder.get(o.id) ?? []));
+        }
+    };
+    markiere(kinder.get(null) ?? []);
+    for (const o of ordner) {
+        if (erreichbar.has(o.id)) continue;
+        // Nach oben laufen, bis sich ein Ordner wiederholt: Der liegt sicher im Kreis und hängt nicht nur daran.
+        const gesehen = new Set<number>();
+        let imKreis = o;
+        while (!gesehen.has(imKreis.id)) {
+            gesehen.add(imKreis.id);
+            imKreis = byId.get(imKreis.parentId as number) as T;
+        }
+        const eltern = imKreis.parentId as number;
+        kinder.set(eltern, (kinder.get(eltern) ?? []).filter((k) => k.id !== imKreis.id));
+        kinder.set(null, [...(kinder.get(null) ?? []), imKreis]);
+        markiere([imKreis]);
+    }
 }
 
 export function kinderVon<T extends BaumOrdner>(baum: Baum<T>, id: number | null): T[] {

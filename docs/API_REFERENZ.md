@@ -992,9 +992,17 @@ Lieferanten-Shop öffnen und den Warenkorb abholen (Dokumenteditor, später Besc
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/berechtigung` | Darf der angemeldete Benutzer die Aufschläge ändern? (`{“darfAendern”: true/false}`, für jeden angemeldeten Benutzer) |
-| `GET` | `/` | Allgemeiner Aufschlag und je Artikelkategorie der eigene und der geltende Aufschlag *(Recht „Aufschläge ändern” oder Admin, sonst 403)* |
-| `PUT` | `/allgemein` | Allgemeinen Aufschlag setzen, `prozent` leer = keiner (0 bis 999,99; 400 sonst) *(Recht oder Admin)* |
-| `PUT` | `/kategorien/{id}` | Aufschlag einer Kategorie setzen, `prozent` leer = keiner; 404 bei unbekannter Kategorie *(Recht oder Admin)* |
+| `GET` | `/` | Allgemeiner Aufschlag und alle Artikelkategorien mit ihrem eigenen Aufschlag *(Recht „Aufschläge ändern“ oder Admin, sonst 403)* |
+| `PUT` | `/` | Mehrere Aufschläge auf einmal speichern, alles oder nichts; Antwort wie `GET /` *(Recht oder Admin, sonst 403)* |
+
+**`GET /`** liefert `{"allgemein": 15.00, "kategorien": [{"id": 7, "oberkategorieId": null, "name": "Blech", "prozent": 20.00}]}`, sortiert nach Name (ohne Groß-/Kleinschreibung), dann ID. `null` bei `allgemein` und `prozent` heißt: kein eigener Aufschlag. Den Ordnerbaum und den geltenden (geerbten) Aufschlag bildet die Oberfläche. Ohne Seiten, weil der Baum alle Kategorien braucht und ihre Zahl fachlich begrenzt ist.
+
+**`PUT /`** nimmt `{"allgemein": {"prozent": 15.5}, "kategorien": [{"id": 7, "prozent": 20}, {"id": 9, "prozent": null}]}`:
+
+- Fehlt `allgemein` (oder ist es `null`), bleibt der allgemeine Aufschlag unverändert. `{"prozent": null}` löscht ihn.
+- Nur die mitgeschickten Kategorien ändern sich; `prozent` leer = kein eigener Aufschlag. `0` ist ein eigener Wert und etwas anderes als leer.
+- 400 bei Werten außerhalb von 0 bis 999,99, bei fehlender und bei doppelter `id`; 404 bei unbekannter Kategorie („Einen der Ordner gibt es nicht mehr. …“; die Oberfläche lädt die Liste dann neu und behält die übrigen Eingaben). Zahlen mit mehr als 10 Nachkommastellen oder extremer Zehnerpotenz (`1e-100000000`) ergeben ebenfalls 400. In jedem Fehlerfall wird nichts gespeichert.
+- Werte werden auf 2 Nachkommastellen gerundet. Bestehende Dokumente ändern sich nicht. Der Aufschlag am einzelnen Artikel wird am Artikel gepflegt.
 
 ### WerkstoffController
 

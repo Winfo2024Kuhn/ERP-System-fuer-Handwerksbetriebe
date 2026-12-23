@@ -52,22 +52,29 @@ Gut zu wissen:
 - Artikelnummer und EAN dürfen nur bei einem Artikel vorkommen. Gibt es sie schon, meldet das Programm es mit Klartext. Die EAN wird auf die richtige Prüfziffer kontrolliert (erlaubt sind 8, 12, 13 oder 14 Ziffern).
 - Die Maske merkt sich den Stand, mit dem sie geladen wurde. Hat jemand den Artikel inzwischen geändert, wird das Speichern abgelehnt („Bitte die Seite neu laden“), damit keine Änderung unbemerkt überschrieben wird.
 - Eine andere Einheit rechnet bereits eingetragene Mengen **nicht** um. Bestehende Angebote und Rechnungen bleiben unverändert. Das (i) an der Einheit erklärt es.
-- Nicht geändert werden Angebotstexte und Aufschlag („Angebotsfelder“), Lieferanten, Preise und Dokumente. Dafür gibt es die eigenen Reiter.
+- Nicht geändert werden Angebotstexte und Aufschlag (Reiter „Für Angebote“), Lieferanten, Preise und Dokumente. Dafür gibt es die eigenen Reiter.
 - Die „Beschreibung (intern)“ darf höchstens 255 Zeichen lang sein.
 - Die Suche findet den Artikel nach dem Ändern unter den neuen Angaben, auch über die EAN.
 
 ## Aufschläge einstellen
 
-In **Vorlagen & Stammdaten → Artikel** gibt es den Knopf **„Aufschläge“**. Ihn sehen nur Benutzer, deren Abteilung das Recht „Aufschläge ändern“ hat (Einstellungen → Abteilungen & Rechte) sowie Administratoren. Das Fenster zeigt:
+In **Vorlagen & Stammdaten → Artikel** gibt es den Knopf **„Aufschläge“**. Ihn sehen nur Benutzer, deren Abteilung das Recht „Aufschläge ändern“ hat (Einstellungen → Abteilungen & Rechte), sowie Administratoren.
 
-- **„Allgemeiner Aufschlag“:** Prozent auf den Einkaufspreis für alle Artikel, die weder einen eigenen noch eine Kategorie mit Aufschlag haben. Leer lassen heißt: kein allgemeiner Aufschlag.
-- **„Aufschlag je Kategorie“:** je Kategorie ein eigener Aufschlag. Leer lassen heißt: kein eigener. Die Spalte „Es gilt“ zeigt, was für die Artikel der Kategorie am Ende gilt, z. B. „25 % (von „Stahl“)“.
+Das Fenster zeigt deine Artikelkategorien als Ordner. Der Aufschlag eines Ordners gilt für alles darin. Ganz oben steht „Alle Artikel“: Dieser Aufschlag gilt überall, wo kein Ordner einen eigenen hat.
 
-Es gilt immer der **genaueste** Aufschlag: erst der am Artikel („Angebotsfelder“), dann der der Kategorie (hat sie keinen, der der nächsten Oberkategorie), zuletzt der allgemeine. 0 Prozent ist ein eigener Wert (zum Beispiel für Durchlaufposten), leer heißt „nicht eingestellt“. Ist nirgends einer eingestellt, übernimmt das Programm den Einkaufspreis unverändert und warnt „ohne Aufschlag“.
+1. Ordner aufklappen (Klick auf den Namen) oder über „Ordner suchen“ finden. „Alle aufklappen“ und „Alle zuklappen“ wirken auf den ganzen Baum.
+2. In der Spalte „Aufschlag“ die Prozent eintragen, zum Beispiel 20 bei „Betriebsstoffe“. Die Spalte „Aus 100 € Einkauf werden“ rechnet sofort mit: „120,00 €“, bei den Unterordnern „120,00 € (wie Betriebsstoffe)“.
+3. Unten einmal „Speichern“. Es werden alle Änderungen zusammen gespeichert, danach schließt das Fenster.
 
-- Erlaubt sind 0 bis 999,99 Prozent, mit Komma.
-- Der Preisvorschlag auf der Artikelseite und beim Einfügen von Material in ein Angebot oder eine Rechnung ändert sich sofort. Bereits erstellte Dokumente bleiben unverändert.
-- Nach dem Update ändert sich nichts, bis jemand einen Aufschlag einstellt.
+Gut zu wissen:
+
+- **Feld leer** heißt: Es gilt der Aufschlag vom Ordner darüber, sonst der von „Alle Artikel“. Der geltende Wert steht grau im Feld. **0** ist ein eigener Wert (zum Beispiel für Durchlaufposten).
+- Steht rechts gelb „100,00 €, ohne Aufschlag“, ist nirgends etwas eingestellt. Das Programm nimmt dann den Einkaufspreis.
+- „2 Unterordner mit eigenem Aufschlag“ an einem zugeklappten Ordner heißt: Diese Unterordner behalten ihren Aufschlag, auch wenn du den Ordner darüber änderst.
+- Erlaubt sind 0 bis 999,99 Prozent, mit Komma und höchstens zwei Stellen dahinter. Stimmt eine Eingabe nicht, wird nichts gespeichert und das Programm springt zu der Zeile.
+- Unten links steht, wie viele Änderungen offen sind. Sind welche davon zugeklappt oder durch die Suche ausgeblendet, holt „… davon ausgeblendet, anzeigen“ sie her. Beim Schließen oder Verlassen der Seite mit offenen Änderungen fragt das Programm nach.
+- **Einzelne Artikel** änderst du auf der Artikelseite im Reiter „Für Angebote“. Ihr Aufschlag geht immer vor.
+- Der neue Preisvorschlag gilt nach dem Speichern auf der Artikelseite und beim Einfügen von Material in Angebote und Rechnungen. Positionen, die schon in Angeboten oder Rechnungen stehen, bleiben, wie sie sind.
 
 ## Werkstoffe pflegen
 
