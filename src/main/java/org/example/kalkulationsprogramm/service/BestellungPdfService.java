@@ -44,6 +44,13 @@ public class BestellungPdfService {
     /** Graue Wechselzeile – bewusst neutral, nicht in der Firmenfarbe. */
     private static final Color WECHSELZEILE = new Color(245, 245, 245);
 
+    /** Steht oben auf beiden Bestell-PDFs (je Lieferant und je Projekt). */
+    private static final String HINWEIS_AN_LIEFERANT =
+            "Bitte stellen Sie je Auftrag eine separate Rechnung aus. "
+                    + "Lieferungen können – wenn möglich – zusammengefasst werden; idealerweise erfolgt eine Gesamtsendung, "
+                    + "auch bei mehreren Bestellungen. Die benötigten Meter je Profil entnehmen Sie der Anfrage. "
+                    + "Bitte optimieren Sie die Zuschnitte auf Ihre Lagerlängen.\n";
+
     public Path generatePdfForLieferant(Long lieferantId) {
         List<BestellungResponseDto> alle = bestellungService.findeOffeneBestellungen();
         List<BestellungResponseDto> items = alle.stream()
@@ -63,12 +70,7 @@ public class BestellungPdfService {
             PdfDesign design = pdfFirmenDesign.laden();
             PdfBerichtBausteine.logo(doc, design, 150, 70);
             doc.add(new Paragraph(" "));
-            String infoText = "Bitte stellen Sie je Auftrag eine separate Rechnung aus. Lieferungen können – wenn möglich – +"
-                    +
-                    "zusammengefasst werden; idealerweise erfolgt eine Gesamtsendung, auch bei mehreren Bestellungen.+"
-                    +
-                    " Die benötigten Meter je Profil entnehmen Sie der Anfrage. Bitte optimieren Sie die Zuschnitte auf Ihre Lagerlängen.\n";
-            Paragraph info = new Paragraph(infoText, FontFactory.getFont(FontFactory.HELVETICA, 10));
+            Paragraph info = new Paragraph(HINWEIS_AN_LIEFERANT, FontFactory.getFont(FontFactory.HELVETICA, 10));
             info.setSpacingAfter(15f);
             doc.add(info);
 
@@ -150,12 +152,7 @@ public class BestellungPdfService {
             PdfDesign design = pdfFirmenDesign.laden();
             PdfBerichtBausteine.logo(doc, design, 150, 70);
             doc.add(new Paragraph(" "));
-            String infoText = "Bitte stellen Sie je Auftrag eine separate Rechnung aus. " +
-                    "Lieferungen können – wenn möglich – zusammengefasst werden; idealerweise erfolgt eine Gesamtsendung, "
-                    +
-                    "auch bei mehreren Bestellungen. Die benötigten Meter je Profil entnehmen Sie der Anfrage. " +
-                    "Bitte optimieren Sie die Zuschnitte auf Ihre Lagerlängen.\n";
-            Paragraph info = new Paragraph(infoText, FontFactory.getFont(FontFactory.HELVETICA, 10));
+            Paragraph info = new Paragraph(HINWEIS_AN_LIEFERANT, FontFactory.getFont(FontFactory.HELVETICA, 10));
             info.setSpacingAfter(15f);
             doc.add(info);
 

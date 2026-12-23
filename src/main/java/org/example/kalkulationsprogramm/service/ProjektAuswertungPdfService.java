@@ -141,7 +141,8 @@ public class ProjektAuswertungPdfService {
                 .filter(b -> mitarbeiterId == null
                         || (b.getMitarbeiter() != null && mitarbeiterId.equals(b.getMitarbeiter().getId())))
                 .filter(b -> imZeitraum(b, von, bis))
-                .sorted(Comparator.comparing(Zeitbuchung::getStartZeit))
+                .sorted(Comparator.comparing(Zeitbuchung::getStartZeit,
+                        Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
     }
 
