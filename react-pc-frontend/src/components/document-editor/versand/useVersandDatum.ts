@@ -37,14 +37,15 @@ export interface VersandDatum {
  * synchron gesetzt, damit Speichern und PDF-Anfrage im selben Tick den neuen
  * Wert lesen.
  */
-export function useVersandDatum({ datumRef, setDatum, isLocked, istRechnung, zahlungszielTage }: Optionen): VersandDatum {
+export function useVersandDatum({ datumRef, setDatum, isLocked, istRechnung, zahlungszielTage }: Optionen) {
     const [frage, setFrage] = useState<{ gespeichertesDatum: string; heute: string } | null>(null);
     const [wahl, setWahl] = useState<DatumWahl>(DATUM_WAHL_START);
     /** Gespeichertes Datum beim Öffnen; gilt, wenn nicht gefragt wird. */
     const [datumBeimStart, setDatumBeimStart] = useState('');
     const zielRef = useRef<string | null>(null);
 
-    const beginne = (entwurf: boolean) => {
+    /** @returns das bisherige Datum, wenn danach gefragt wird, sonst null. */
+    const beginne = (entwurf: boolean): string | null => {
         const heute = heuteIso();
         const gespeichertesDatum = datumRef.current;
         const fragen = mussDatumFragen({ gespeichertesDatum, heute, gesperrt: isLocked, entwurf });
@@ -52,6 +53,7 @@ export function useVersandDatum({ datumRef, setDatum, isLocked, istRechnung, zah
         setDatumBeimStart(gespeichertesDatum);
         setWahl(DATUM_WAHL_START);
         zielRef.current = fragen ? heute : null;
+        return fragen ? gespeichertesDatum : null;
     };
 
     const aendere = (neu: DatumWahl) => {
@@ -80,5 +82,5 @@ export function useVersandDatum({ datumRef, setDatum, isLocked, istRechnung, zah
         fehler: frage ? datumWahlFehler(wahl, frage.gespeichertesDatum, frage.heute, istRechnung) : null,
         beginne,
         uebernehmen,
-    };
+    } satisfies VersandDatum;
 }

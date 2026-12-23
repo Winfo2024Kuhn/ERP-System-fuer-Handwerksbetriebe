@@ -14,6 +14,10 @@ public class AusgangsGeschaeftsDokumentUpdateDto {
     private String betreff;
     private BigDecimal betragNetto;
     private Integer zahlungszielTage;
+    /** Tag oder Beginn der Arbeiten. Der gesendete Wert gilt immer: {@code null} löscht den Eintrag. */
+    private LocalDate leistungsdatum;
+    /** Ende der Arbeiten; {@code null} = einzelner Tag. Der gesendete Wert gilt immer. */
+    private LocalDate leistungsdatumBis;
     private String htmlInhalt;
     private String positionenJson;
 

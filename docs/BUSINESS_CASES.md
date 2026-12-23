@@ -108,6 +108,7 @@ Handwerksbetriebe kämpfen mit dezentralen Papierprozessen, fehlender Projektkos
 - `{{KUNDENNAME}}`
 - `{{KUNDENADRESSE}}`
 - `{{BAUVORHABEN}}`
+- `{{LEISTUNGSDATUM}}` (Tag oder „01.12.2026 bis 15.12.2026“)
 - `{{ZAHLUNGSZIEL}}`
 
 **Dokumenttypen:** Angebot, Nachtragsangebot, Auftragsbestätigung, Rechnung, Teil-, Abschlags- und Schlussrechnung, Gutschrift, Storno, Zahlungserinnerung, 1. und 2. Mahnung

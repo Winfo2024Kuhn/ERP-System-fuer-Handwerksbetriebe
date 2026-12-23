@@ -162,7 +162,7 @@ Details: `ANFRAGEWESEN.md`.
 
 `POST /api/ausgangs-dokumente/{id}/neu-aus-storno` (kein Body, `StornoNeuauflageService`). Aus einer **stornierten** Rechnung, Teil-, Abschlags- oder Schlussrechnung entsteht mit einem Klick ein bearbeitbarer Entwurf mit denselben Inhalten, damit nach einem Storno wegen eines Tippfehlers nichts neu abgetippt werden muss. Statt der stornierten Rechnung darf `{id}` auch ihre **Stornorechnung** sein; dann gilt deren Vorgänger als Vorlage (Ergebnis identisch). Ist dieser Vorgänger keine Rechnung (Storno einer Gutschrift) → `400`, fehlt er → `404`.
 
-- **Übernommen:** Typ, `positionenJson` (samt Vor-/Nachtexten, unverändert), `htmlInhalt`, `betreff`, `betragNetto`, Steuerart und `mwstSatz` (Brutto neu gerechnet), `zahlungszielTage`, `rechnungsadresseOverride`, Kunde, Projekt, Anfrage. Eine Abschlagsrechnung behält ihre **Abschlagsnummer** (Ersatz für Nr. 1 ist wieder „1. Abschlagsrechnung“).
+- **Übernommen:** Typ, `positionenJson` (samt Vor-/Nachtexten, unverändert), `htmlInhalt`, `betreff`, `betragNetto`, Steuerart und `mwstSatz` (Brutto neu gerechnet), `zahlungszielTage`, `leistungsdatum`/`leistungsdatumBis`, `rechnungsadresseOverride`, Kunde, Projekt, Anfrage. Eine Abschlagsrechnung behält ihre **Abschlagsnummer** (Ersatz für Nr. 1 ist wieder „1. Abschlagsrechnung“).
 - **Neu:** Nummer, Datum heute, nicht gebucht, nicht versandt, nicht storniert.
 - **Abschlagsnummern danach:** Eine stornierte Abschlagsrechnung, die einen Ersatz hat, zählt bei der Nummer des nächsten neuen Abschlags nicht mit (`countByVorgaengerIdAndTyp`). Nach „Nr. 1 storniert + Ersatz Nr. 1“ wird der nächste neue Abschlag Nr. 2. Eine stornierte ohne Ersatz zählt wie bisher mit. Im Abrechnungsverlauf stehen die stornierte Nr. 1 (als storniert, ohne Betrag in der Summe) und der Ersatz Nr. 1 untereinander.
 - **Kette:** Vorgänger ist der Vorgänger der stornierten Rechnung (AB/Angebot). Eine eigenständige Rechnung ohne Vorgänger bekommt einen Ersatz ohne Vorgänger; die stornierte zählt dabei nicht als vorhandenes Basisdokument.
@@ -254,6 +254,18 @@ Die Rechnungsadresse kommt standardmäßig aus den **Kundenstammdaten** (Entity 
 - `rechnungsadresseOverride` gesetzt → Override-Adresse verwenden
 - `rechnungsadresseOverride` leer → Adresse aus Kunde laden
 - **Vererbung:** Ein neues Dokument im selben Projekt (bzw. derselben Anfrage) erbt die zuletzt bearbeitete Anschrift. Danach hat jedes Dokument seine eigene, unabhängig änderbare Kopie.
+
+### 6.3 Leistungsdatum
+
+Tag oder Zeitraum, in dem die Arbeit ausgeführt wurde (§ 14 UStG): `leistungsdatum` (Tag oder Beginn) und `leistungsdatumBis` (Ende, `null` = einzelner Tag), seit V476. Bestehende Dokumente bleiben leer. Prüfen, Übernehmen und Schreiben als Text macht nur `service/leistungsdatum/Leistungszeitraum`.
+
+- **Eingabe:** Ende ohne Beginn und Ende vor Beginn werden abgelehnt (`400`), gleicher Tag wird zum einzelnen Tag, Daten in der Zukunft sind erlaubt. Beim Speichern gilt immer der gesendete Wert, `null` löscht ihn.
+- **Übernahme:** Stornorechnung, Gutschrift (nur beim Anlegen, ein eigener Wert geht vor) und Ersatzrechnung nehmen den Wert der Rechnung; Gutschrift und Ersatzrechnung lassen sich danach ändern. Normale Folgedokumente (z. B. AB → Rechnung) übernehmen nichts.
+- **PDF:** Der Platzhalter `{{LEISTUNGSDATUM}}` wird „15.12.2026“ oder „01.12.2026 bis 15.12.2026“, ohne Eintrag leer. Ohne Briefvorlage druckt das PDF „Leistungsdatum: …“ und nimmt ohne Eintrag das Rechnungsdatum. Eine Mahnung ohne Briefvorlage lässt die Zeile ohne Eintrag weg.
+- **E-Rechnung:** Tag = BT-72, Zeitraum = BG-14, ohne Eintrag das Rechnungsdatum (`docs/ZUGFERD_E_INVOICING.md`).
+- **Automatische Dokumente:** Die automatische Auftragsbestätigung setzt ihren eigenen Wert ein, die Mahnung den der angemahnten Rechnung, sonst nichts.
+- **Buchen** ohne Leistungsdatum lehnt der Server nicht ab; danach ist es wie alles andere gesperrt.
+- **Stände:** gehört zum Inhalt (festhalten, wiederherstellen, vergleichen). In den Fingerabdruck geht es nur ein, wenn etwas eingetragen ist, damit ältere Fingerabdrücke gültig bleiben.
 
 ---
 
@@ -523,6 +535,7 @@ Ausgewählte Rechnungen (Eingang und/oder Ausgang) können als zusammengefügtes
 - `positionenJson` – Positionen als JSON
 - `betragNetto` – Nettobetrag (Umsatzsteuer und Brutto bestimmt der Server, siehe 5.3)
 - `zahlungszielTage` – Zahlungsziel in Tagen
+- `leistungsdatum`, `leistungsdatumBis` – Tag oder Zeitraum der Arbeiten (6.3)
 - `vorgaengerId` – Vorgänger-Dokument für die Kette
 - `erstelltVonId` – Ersteller
 - `rechnungsadresseOverride` – Optionaler Adress-Override
@@ -531,6 +544,7 @@ Ausgewählte Rechnungen (Eingang und/oder Ausgang) können als zusammengefügtes
 - Alle wesentlichen Felder der Entity + berechnete Felder (`mwstBetrag`, bei Bedarf aus Positionen berechnete Beträge)
 - `bearbeitbar` – Flag, ob das Dokument bearbeitet werden darf
 - `gebucht`, `storniert`, `digitalAngenommen`, `versandDatum`
+- `leistungsdatum`, `leistungsdatumBis` – immer dabei, `null` = nichts eingetragen
 - `projektBauvorhaben`, `projektnummer` – Daten des verknüpften Projekts
 - `kundennummer`, `kundenName`, `rechnungsadresse` – Kundendaten
 - `vorgaengerNummer` – Dokumentnummer des Vorgängers

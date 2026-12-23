@@ -157,7 +157,7 @@ class AusgangsDokumentStandControllerTest {
     @DisplayName("Detail: Inhalt des Stands; fremder Stand 404 mit Meldung")
     void detail() throws Exception {
         StandDetailDto detail = StandDetailDto.aus(eintrag(), "Geländer", LocalDate.of(2026, 11, 3),
-                BigDecimal.ZERO, 14, null, "{\"blocks\":[]}", "<p>x</p>", true);
+                BigDecimal.ZERO, 14, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 15), null, "{\"blocks\":[]}", "<p>x</p>", true);
         given(abfrage.detail(7L, 11L)).willReturn(detail);
         given(abfrage.detail(7L, 99L)).willThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Diesen Stand gibt es nicht."));
 
@@ -165,6 +165,8 @@ class AusgangsDokumentStandControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.betreff").value("Geländer"))
                 .andExpect(jsonPath("$.datum").value("2026-11-03"))
+                .andExpect(jsonPath("$.leistungsdatum").value("2026-12-01"))
+                .andExpect(jsonPath("$.leistungsdatumBis").value("2026-12-15"))
                 .andExpect(jsonPath("$.steuerart").value("KLEINUNTERNEHMER"))
                 .andExpect(jsonPath("$.mwstSatz").value(0))
                 .andExpect(jsonPath("$.steuerHinweis").value("Steuerfrei als Kleinunternehmer nach § 19 UStG."))

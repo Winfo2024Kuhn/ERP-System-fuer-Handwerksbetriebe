@@ -48,6 +48,8 @@ public class TextbausteinKatalogService {
             p("{{DOKUMENTTYP}}", "Dokumentart", "Art des Dokuments", "Rechnung", DOKUMENT),
             p("{{DOKUMENTNUMMER}}", "Dokumentnummer", "Nummer des Dokuments", "RE-2026-0108", DOKUMENT),
             p("{{DATUM}}", "Datum", "Datum des Dokuments", "15.03.2026", DOKUMENT),
+            p("{{LEISTUNGSDATUM}}", "Leistungsdatum", "Tag oder Zeitraum, in dem die Arbeit ausgeführt wurde. "
+                    + "Im Dokument anklicken und eintragen.", "15.03.2026", DOKUMENT),
             p("{{SEITENZAHL}}", "Seitenzahl", "Seitenangabe im Dokument", "Seite 1 von 2", DOKUMENT),
             p("{{PROJEKTNUMMER}}", "Projektnummer", "Nummer des Projekts", "P-2026-017", PROJEKT),
             p("{{BAUVORHABEN}}", "Bauvorhaben", "Name des Bauvorhabens bzw. Projekts", "Neubau Carport", PROJEKT),

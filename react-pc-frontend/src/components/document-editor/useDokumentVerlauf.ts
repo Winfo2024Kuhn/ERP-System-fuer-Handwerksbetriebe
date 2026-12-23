@@ -13,6 +13,7 @@ import {
 } from '../../lib/aenderungsVerlauf';
 import type { DocBlock } from './types';
 import type { AbschlussZeilen } from './abschluss/abschlussZeilen';
+import type { Leistungszeit } from './leistung/leistungszeit';
 
 /**
  * Bindet den generischen Aenderungsverlauf (`src/lib/aenderungsVerlauf.ts`) an
@@ -32,6 +33,7 @@ export interface DokumentStand {
     balkenAnzeigen: boolean;
     /** Eigene Texte bzw. ausgeblendete Zeilen im Abrechnungsstand; {} = automatisch. */
     abschlussZeilen: AbschlussZeilen;
+    leistung: Leistungszeit;
 }
 
 /** Wohin die UI nach einem Rueckgaengig/Wiederholen scrollen bzw. welches Feld sie fokussieren soll. */

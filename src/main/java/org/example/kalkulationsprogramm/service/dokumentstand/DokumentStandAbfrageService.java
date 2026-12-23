@@ -61,8 +61,9 @@ public class DokumentStandAbfrageService {
         AusgangsDokumentStand s = ladeStand(dokumentId, standId);
         boolean aktuell = DokumentStandInhalt.von(dokument).fingerabdruck().equals(s.getInhaltFingerabdruck());
         return StandDetailDto.aus(mapper.eintrag(s, aktuell), s.getBetreff(), s.getDatum(),
-                DokumentSteuer.aus(s).satz(), s.getZahlungszielTage(), s.getRechnungsadresseOverride(),
-                s.getPositionenJson(), s.getHtmlInhalt(), dokument.istBearbeitbar());
+                DokumentSteuer.aus(s).satz(), s.getZahlungszielTage(), s.getLeistungsdatum(),
+                s.getLeistungsdatumBis(), s.getRechnungsadresseOverride(), s.getPositionenJson(), s.getHtmlInhalt(),
+                dokument.istBearbeitbar());
     }
 
     /** Das beim Export dieses Stands gespeicherte PDF; 404, wenn es nicht (mehr) da ist. */

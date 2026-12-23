@@ -40,7 +40,7 @@ class TextbausteinKatalogServiceTest {
     void platzhalterVollstaendig() {
         List<TextbausteinPlatzhalterDto> liste = katalog.platzhalter();
 
-        assertThat(liste).hasSize(16);
+        assertThat(liste).hasSize(17);
         assertThat(liste).allSatisfy(p -> {
             assertThat(p.token()).matches("\\{\\{[A-Za-z_]++}}");
             assertThat(p.label()).isNotBlank();
@@ -79,5 +79,17 @@ class TextbausteinKatalogServiceTest {
         assertThat(ansprechpartner.beschreibung()).contains("{{Anrede}}");
         // Texte für Nutzer: keine Gedankenstriche als Satzzeichen.
         assertThat(katalog.platzhalter()).allSatisfy(p -> assertThat(p.beschreibung()).doesNotContain("–"));
+    }
+
+    @Test
+    @DisplayName("Leistungsdatum steht direkt hinter dem Datum")
+    void leistungsdatumNachDatum() {
+        List<TextbausteinPlatzhalterDto> liste = katalog.platzhalter();
+        List<String> tokens = liste.stream().map(TextbausteinPlatzhalterDto::token).toList();
+        int stelle = tokens.indexOf("{{LEISTUNGSDATUM}}");
+
+        assertThat(stelle).isPositive().isEqualTo(tokens.indexOf("{{DATUM}}") + 1);
+        assertThat(liste.get(stelle).label()).isEqualTo("Leistungsdatum");
+        assertThat(liste.get(stelle).gruppe()).isEqualTo(liste.get(stelle - 1).gruppe());
     }
 }

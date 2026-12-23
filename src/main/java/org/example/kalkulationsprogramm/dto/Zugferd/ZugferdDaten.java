@@ -30,8 +30,10 @@ public class ZugferdDaten {
     private String rechnungsnummer;
     private LocalDate rechnungsdatum;
     private LocalDate faelligkeitsdatum;
-    /** Leistungsdatum (BT-72), Pflichtangabe nach §14 UStG. */
+    /** Tag der Leistung (BT-72) oder, mit {@link #leistungsdatumBis}, Beginn des Zeitraums (BT-73); §14 UStG. */
     private LocalDate leistungsdatum;
+    /** Ende des Leistungszeitraums (BT-74); {@code null} = einzelner Tag. */
+    private LocalDate leistungsdatumBis;
     /**
      * Zahlungsbedingung (BT-20) für Belege ohne Fälligkeit, etwa „Keine Zahlung fällig.“ auf einer
      * Gutschrift. Mit {@link #faelligkeitsdatum} schreibt die E-Rechnung „Zahlbar bis …“.

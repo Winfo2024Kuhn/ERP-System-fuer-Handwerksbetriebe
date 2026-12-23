@@ -3,6 +3,7 @@ import { TiptapEditor } from '../TiptapEditor';
 import { KartenAktion, KartenAktionsLeiste } from './KartenAktionen';
 import { cn } from '../../lib/utils';
 import type { TiptapAenderungsArt } from '../tiptapVerlauf';
+import { CHIP_SELEKTOR, chipArtVon, type ChipArt } from './chip/chipPlatzhalter';
 import type { DocBlock, EditorInstance } from './types';
 
 interface TextBlockProps {
@@ -15,12 +16,12 @@ interface TextBlockProps {
     onRemove: (id: string) => void;
     onFocus: (blockId: string) => void;
     onEditorFocus: (editor: EditorInstance | null) => void;
-    /** Bereitet block.content fuer den Editor auf: {{ZAHLUNGSZIEL}} → Chip, restliche Platzhalter → Klartext. */
+    /** Bereitet block.content fuer den Editor auf: geschuetzte Platzhalter ({{ZAHLUNGSZIEL}} …) → Chip, restliche Platzhalter → Klartext. */
     prepareContent: (text: string) => string;
-    /** Serialisiert Editor-HTML zurueck fuer block.content: Chip → {{ZAHLUNGSZIEL}}. */
+    /** Serialisiert Editor-HTML zurueck fuer block.content: Chip → Platzhalter. */
     serializeContent: (html: string) => string;
-    /** Klick auf den Zahlungsziel-Chip: oeffnet das Bearbeitungs-Popover (Anker = Chip-Position). */
-    onZahlungszielChipClick?: (anchor: DOMRect) => void;
+    /** Klick auf einen Chip: oeffnet das passende Popover (Anker = Chip-Position). */
+    onChipClick?: (art: ChipArt, anker: DOMRect) => void;
     /** Optional: oeffnet den AddTypeDialog mit dieser Karte als Anker (Insert direkt darunter). */
     onAddBelow?: (anchorId: string) => void;
     /** Standard false. Siehe TiptapEditorProps.verlaufsModus. */
@@ -43,7 +44,7 @@ export function TextBlock({
     onEditorFocus,
     prepareContent,
     serializeContent,
-    onZahlungszielChipClick,
+    onChipClick,
     onAddBelow,
     verlaufsModus,
     onInStammdatenSpeichern,
@@ -63,19 +64,20 @@ export function TextBlock({
                 // aktiven Textbaustein geht beim Fokussieren des Editors
                 // verloren, das Popover braeuchte dann zwei Klicks.
                 if (e.button !== 0) return;
-                if (isLocked || !onZahlungszielChipClick) return;
+                if (isLocked || !onChipClick) return;
                 // Der Chip ist `contenteditable="false"`, weshalb ProseMirror den
                 // Editor-Bereich als Ziel meldet — deshalb zusaetzlich ueber die
                 // Klickposition suchen. `elementFromPoint` gibt es in jsdom nicht,
                 // daher optional aufrufen (und erst nach den Wachen oben, damit
                 // normales Tippen keinen Treffertest ausloest).
-                const chip = (e.target as HTMLElement).closest?.('[data-zahlungsziel-chip]')
-                    ?? document.elementFromPoint?.(e.clientX, e.clientY)?.closest('[data-zahlungsziel-chip]');
-                if (!chip) return;
+                const chip = (e.target as HTMLElement).closest?.(CHIP_SELEKTOR)
+                    ?? document.elementFromPoint?.(e.clientX, e.clientY)?.closest(CHIP_SELEKTOR);
+                const art = chip && chipArtVon(chip);
+                if (!art) return;
                 // Ohne das holt sich der Editor beim Loslassen den Fokus und das
                 // frisch geoeffnete Eingabefeld im Popover verliert ihn sofort wieder.
                 e.preventDefault();
-                onZahlungszielChipClick(chip.getBoundingClientRect());
+                onChipClick(art, chip.getBoundingClientRect());
             }}
             onClick={() => onFocus(block.id)}
         >

@@ -72,6 +72,21 @@ class DokumentStandServiceTest {
     }
 
     @Test
+    @DisplayName("Der Stand hält das Leistungsdatum fest")
+    void leistungsdatumImStand() {
+        AusgangsGeschaeftsDokument d = dokument();
+        d.setLeistungsdatum(LocalDate.of(2026, 12, 1));
+        d.setLeistungsdatumBis(LocalDate.of(2026, 12, 15));
+        when(dokumentRepository.sperreZumFesthalten(7L)).thenReturn(Optional.of(d));
+        when(standRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        AusgangsDokumentStand stand = service.festhaltenNachExport(7L, 42L, "abc.pdf").orElseThrow();
+
+        assertThat(stand.getLeistungsdatum()).isEqualTo(LocalDate.of(2026, 12, 1));
+        assertThat(stand.getLeistungsdatumBis()).isEqualTo(LocalDate.of(2026, 12, 15));
+    }
+
+    @Test
     @DisplayName("Erster Export: Stand 1 „Erste Fassung“ mit Inhalt, Bearbeitern und PDF")
     void ersterStand() {
         AusgangsGeschaeftsDokument d = dokument();

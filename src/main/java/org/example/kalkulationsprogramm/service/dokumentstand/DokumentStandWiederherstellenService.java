@@ -16,6 +16,7 @@ import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentAuditService;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.example.kalkulationsprogramm.service.DatensatzLockService;
+import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
 import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
 import org.springframework.http.HttpStatus;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -36,8 +37,8 @@ import lombok.extern.slf4j.Slf4j;
  *       und beim Kleinunternehmer zur Firmeneinstellung (400).</li>
  *   <li>Nicht exportierte Änderungen als Stand {@link AusgangsDokumentStandArt#VOR_WIEDERHERSTELLEN}
  *       sichern – so geht nichts verloren.</li>
- *   <li>Inhalt übernehmen (Betreff, Positionen, HTML, Netto, Umsatzsteuer, Zahlungsziel, Rechnungsadresse;
- *       das Datum bleibt) über {@link AusgangsGeschaeftsDokumentService#aktualisieren}, damit
+ *   <li>Inhalt übernehmen (Betreff, Positionen, HTML, Netto, Umsatzsteuer, Zahlungsziel, Leistungsdatum,
+ *       Rechnungsadresse; das Datum bleibt) über {@link AusgangsGeschaeftsDokumentService#aktualisieren}, damit
  *       Brutto, Projekt-/Anfragepreis und Produktkategorien wie beim Speichern nachgezogen werden.</li>
  *   <li>Wiederherstellungs-Zähler des Dokuments +1: Ein Editor mit älterem Zähler kann den
  *       zurückgeholten Inhalt danach nicht mehr überschreiben ({@link WiederherstellungsZaehlerPruefung}).</li>
@@ -146,6 +147,7 @@ public class DokumentStandWiederherstellenService {
         dokument.setBetragNetto(stand.getBetragNetto());
         dokument.wendeSteuerAn(stand.getSteuerart(), stand.getMwstSatz());
         dokument.setZahlungszielTage(stand.getZahlungszielTage());
+        Leistungszeitraum.von(stand).setzeAn(dokument);
         dokument.setHtmlInhalt(stand.getHtmlInhalt());
         dokument.setPositionenJson(stand.getPositionenJson());
         dokument.setRechnungsadresseOverride(stand.getRechnungsadresseOverride());
@@ -156,6 +158,8 @@ public class DokumentStandWiederherstellenService {
         dto.setBetreff(stand.getBetreff());
         dto.setBetragNetto(stand.getBetragNetto());
         dto.setZahlungszielTage(stand.getZahlungszielTage());
+        dto.setLeistungsdatum(stand.getLeistungsdatum());
+        dto.setLeistungsdatumBis(stand.getLeistungsdatumBis());
         dto.setHtmlInhalt(stand.getHtmlInhalt());
         dto.setPositionenJson(stand.getPositionenJson());
         dto.setRechnungsadresseOverride(stand.getRechnungsadresseOverride());

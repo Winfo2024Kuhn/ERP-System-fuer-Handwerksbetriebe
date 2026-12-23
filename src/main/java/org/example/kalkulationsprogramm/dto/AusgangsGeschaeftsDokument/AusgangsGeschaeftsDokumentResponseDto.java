@@ -40,6 +40,10 @@ public class AusgangsGeschaeftsDokumentResponseDto {
     private BigDecimal mwstBetrag;
     private Integer abschlagsNummer;
     private Integer zahlungszielTage;
+    /** Tag oder Beginn der Arbeiten; {@code null} = nichts eingetragen. */
+    private LocalDate leistungsdatum;
+    /** Ende der Arbeiten; {@code null} = einzelner Tag. */
+    private LocalDate leistungsdatumBis;
     private LocalDate versandDatum;
 
     // Status

@@ -71,15 +71,13 @@ public final class RechnungSummenPdf {
      * @return leer bei Mahnungen: Dort steht der offene Betrag schon in der Forderungs-Box
      */
     public static Optional<PdfPTable> tabelle(List<ContentBlockDto> bloecke, RechnungDto daten) {
-        String dokumentTyp = daten.kopfdaten().dokumentTyp();
-        if (dokumentTyp != null
-                && (dokumentTyp.contains("Mahnung") || dokumentTyp.equalsIgnoreCase("Zahlungserinnerung"))) {
+        if (daten.kopfdaten().istMahnung()) {
             return Optional.empty();
         }
         // Immer drei Spalten: Bezeichnung | Prozent | Betrag
         PdfPTable summen = new PdfPTable(new float[] { 6f, 2f, 2f });
         summen.setWidthPercentage(100);
-        new RechnungSummenPdf(bloecke, daten).fuelle(summen, daten.abrechnungsverlauf(), dokumentTyp);
+        new RechnungSummenPdf(bloecke, daten).fuelle(summen, daten.abrechnungsverlauf(), daten.kopfdaten().dokumentTyp());
         return Optional.of(zusammengehalten(summen));
     }
 

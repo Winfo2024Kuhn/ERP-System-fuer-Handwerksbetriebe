@@ -28,6 +28,16 @@ describe('PropertiesSidebar', () => {
         expect(p.onAendern).toHaveBeenLastCalledWith('t', { content: 'Neu' }, 'inhalt-t');
     });
 
+    it('bietet das Leistungsdatum direkt nach dem Datum an', () => {
+        const p = zeige();
+        const datum = screen.getByRole('button', { name: 'datum' });
+        const leistungsdatum = screen.getByRole('button', { name: 'leistungsdatum' });
+        expect(datum.nextElementSibling).toBe(leistungsdatum);
+        expect(leistungsdatum).toHaveAttribute('title', 'Beispiel: 15.03.2026');
+        fireEvent.click(leistungsdatum);
+        expect(p.onAendern).toHaveBeenCalledWith('t', { content: expect.stringContaining('{{LEISTUNGSDATUM}}') });
+    });
+
     it('Schrift: fett und Größe schreiben den Druckstil aus', async () => {
         const user = userEvent.setup();
         const p = zeige();

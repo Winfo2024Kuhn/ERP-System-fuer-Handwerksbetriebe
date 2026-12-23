@@ -194,6 +194,17 @@ public class AusgangsGeschaeftsDokument {
     @org.hibernate.annotations.OnDelete(action = org.hibernate.annotations.OnDeleteAction.SET_NULL)
     private AusgangsGeschaeftsDokument ersatzFuer;
 
+    // --- Leistungsdatum ---
+
+    /**
+     * Tag oder Beginn der Arbeiten (§ 14 UStG); {@code null} = nichts eingetragen. Prüfen, Übernehmen
+     * und Anzeigen nur über {@link org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum}.
+     */
+    private LocalDate leistungsdatum;
+
+    /** Ende der Arbeiten; {@code null} = einzelner Tag. */
+    private LocalDate leistungsdatumBis;
+
     // --- Zahlungsverfolgung ---
 
     /**

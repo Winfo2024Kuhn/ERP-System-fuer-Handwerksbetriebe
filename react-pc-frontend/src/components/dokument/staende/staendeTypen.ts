@@ -49,6 +49,9 @@ export interface StandDetail extends StandEintrag {
     datum: string | null;
     mwstSatz: number | null;
     steuerHinweis?: string | null;
+    /** Tag der Arbeit bzw. Beginn und Ende (null = ein Tag), ISO; null = nichts eingetragen. */
+    leistungsdatum: string | null;
+    leistungsdatumBis: string | null;
     zahlungszielTage: number | null;
     rechnungsadresseOverride: string | null;
     positionenJson: string | null;

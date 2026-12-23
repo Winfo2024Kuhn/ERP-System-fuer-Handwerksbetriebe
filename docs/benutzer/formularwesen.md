@@ -37,6 +37,10 @@ Für die Begrüßung `{{Anrede}} {{Ansprechpartner}},` schreiben (statt `{{Anspr
 
 `{{Anrede}}` allein ergibt nur den Anfang, z. B. „Sehr geehrter Herr“, bei Firmen „Sehr geehrte Damen und Herren“.
 
+### Leistungsdatum im Textbaustein
+
+`{{LEISTUNGSDATUM}}` steht für den Tag oder Zeitraum, in dem die Arbeit ausgeführt wurde, z. B. „Leistungsdatum: {{LEISTUNGSDATUM}}“. Im Dokument klickst du die Stelle an und trägst das Datum ein, siehe [Rechnungen](rechnungen.md). Der Platzhalter geht auch in der Vorlage selbst. Ist nichts eingetragen, bleibt die Stelle im PDF leer.
+
 ## Widerrufsbelehrung bearbeiten
 
 Nimmt ein Kunde ein Angebot online an, schickt das Programm automatisch die Auftragsbestätigung. Die Widerrufsbelehrung hängt als PDF daran, zusammen mit dem Muster-Widerrufsformular und der Erklärung des Kunden zum Beginn der Arbeiten.

@@ -97,6 +97,14 @@ public class AusgangsDokumentStand {
     @Column(name = "zahlungsziel_tage")
     private Integer zahlungszielTage;
 
+    /** Tag oder Beginn der Arbeiten; {@code null} = nichts eingetragen (auch bei älteren Ständen). */
+    @Column(name = "leistungsdatum")
+    private LocalDate leistungsdatum;
+
+    /** Ende der Arbeiten; {@code null} = einzelner Tag. */
+    @Column(name = "leistungsdatum_bis")
+    private LocalDate leistungsdatumBis;
+
     @Column(name = "rechnungsadresse_override", length = 500)
     private String rechnungsadresseOverride;
 

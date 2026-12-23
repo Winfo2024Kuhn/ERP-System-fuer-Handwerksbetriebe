@@ -106,7 +106,7 @@ class DokumentGeneratorControllerBauleistungTest {
     }
 
     private static KopfdatenRequest kopf(String nummer, Integer zahlungszielTage) {
-        return new KopfdatenRequest(nummer, "2026-10-12", "2026-10-05", "Max Mustermann",
+        return new KopfdatenRequest(nummer, "2026-10-12", "2026-10-05", null, "Max Mustermann",
                 "Musterweg 7\n54321 Beispielstadt", "Badsanierung", "K-1001", null, null, null, null, null,
                 zahlungszielTage);
     }

@@ -88,7 +88,7 @@ describe('TextBlock Verlaufsmodus', () => {
     });
 });
 
-describe('TextBlock Zahlungsziel-Chip', () => {
+describe('TextBlock geschützte Chips', () => {
     // Der Chip oeffnet das Bearbeitungs-Popover. Erkannt wird er beim
     // mousedown, weil der erste Klick in einen noch nicht aktiven Textbaustein
     // sonst beim Fokussieren des Editors verloren geht.
@@ -99,51 +99,61 @@ describe('TextBlock Zahlungsziel-Chip', () => {
     };
 
     function renderMitChip(ueberschreibungen: Partial<typeof props> = {}) {
-        const onZahlungszielChipClick = vi.fn();
+        const onChipClick = vi.fn();
         render(
             <TextBlock
                 {...props}
                 block={chipBlock}
-                onZahlungszielChipClick={onZahlungszielChipClick}
+                onChipClick={onChipClick}
                 {...ueberschreibungen}
             />
         );
-        return { onZahlungszielChipClick };
+        return { onChipClick };
     }
 
     it('meldet einen Klick auf den Chip mit dessen Position', () => {
-        const { onZahlungszielChipClick } = renderMitChip();
+        const { onChipClick } = renderMitChip();
 
         fireEvent.mouseDown(document.querySelector('[data-zahlungsziel-chip]')!, { button: 0 });
 
-        expect(onZahlungszielChipClick).toHaveBeenCalledTimes(1);
-        expect(onZahlungszielChipClick.mock.calls[0][0]).toHaveProperty('bottom');
+        expect(onChipClick).toHaveBeenCalledTimes(1);
+        expect(onChipClick).toHaveBeenCalledWith('zahlungsziel', expect.objectContaining({ bottom: expect.any(Number) }));
+    });
+
+    it('meldet beim Leistungsdatum-Chip dessen Art', () => {
+        const { onChipClick } = renderMitChip({
+            block: { ...chipBlock, content: '<p>Am <span data-leistungsdatum-chip="datum">Datum wählen</span></p>' },
+        });
+
+        fireEvent.mouseDown(document.querySelector('[data-leistungsdatum-chip]')!, { button: 0 });
+
+        expect(onChipClick).toHaveBeenCalledWith('leistungsdatum', expect.anything());
     });
 
     it('meldet nichts bei einem Klick auf normalen Text', () => {
         // Sonst ginge der Cursor im Textbaustein verloren.
-        const { onZahlungszielChipClick } = renderMitChip();
+        const { onChipClick } = renderMitChip();
 
         fireEvent.mouseDown(screen.getByTestId('tiptap'), { button: 0 });
 
-        expect(onZahlungszielChipClick).not.toHaveBeenCalled();
+        expect(onChipClick).not.toHaveBeenCalled();
     });
 
     it('meldet nichts bei einem gesperrten Dokument', () => {
-        const { onZahlungszielChipClick } = renderMitChip({ isLocked: true });
+        const { onChipClick } = renderMitChip({ isLocked: true });
 
         fireEvent.mouseDown(document.querySelector('[data-zahlungsziel-chip]')!, { button: 0 });
 
-        expect(onZahlungszielChipClick).not.toHaveBeenCalled();
+        expect(onChipClick).not.toHaveBeenCalled();
     });
 
     it('meldet nichts bei einem Klick mit der rechten Maustaste', () => {
         // Sonst stuenden Popover und Kontextmenue gleichzeitig offen.
-        const { onZahlungszielChipClick } = renderMitChip();
+        const { onChipClick } = renderMitChip();
 
         fireEvent.mouseDown(document.querySelector('[data-zahlungsziel-chip]')!, { button: 2 });
 
-        expect(onZahlungszielChipClick).not.toHaveBeenCalled();
+        expect(onChipClick).not.toHaveBeenCalled();
     });
 });
 

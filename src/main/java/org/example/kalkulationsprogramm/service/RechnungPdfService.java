@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
 import org.example.kalkulationsprogramm.util.PdfWriterFabrik;
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
@@ -221,7 +222,7 @@ public class RechnungPdfService {
     public record KopfdatenDto(
             String rechnungsnummer,
             LocalDate rechnungsDatum,
-            LocalDate leistungsDatum,
+            Leistungszeitraum leistung,
             String kundenName,
             String kundenAdresse,
             String betreff,
@@ -234,11 +235,21 @@ public class RechnungPdfService {
             String bezugsdokumentDatum,
             Integer zahlungszielTage) {
 
+        public KopfdatenDto {
+            leistung = leistung == null ? Leistungszeitraum.LEER : leistung;
+        }
+
+        /** Zahlungserinnerung oder Mahnung: verweist nur auf eine Rechnung, ist selbst keine. */
+        public boolean istMahnung() {
+            return dokumentTyp != null
+                    && (dokumentTyp.contains("Mahnung") || dokumentTyp.equalsIgnoreCase("Zahlungserinnerung"));
+        }
+
         /** Abwärtskompatibel: ohne die neuen Felder */
         public KopfdatenDto(String rechnungsnummer, LocalDate rechnungsDatum, LocalDate leistungsDatum,
                             String kundenName, String kundenAdresse, String betreff, String kundennummer,
                             String dokumentTyp, String bezugsdokument, String projektnummer, String bauvorhaben) {
-            this(rechnungsnummer, rechnungsDatum, leistungsDatum, kundenName, kundenAdresse, betreff,
+            this(rechnungsnummer, rechnungsDatum, Leistungszeitraum.tag(leistungsDatum), kundenName, kundenAdresse, betreff,
                     kundennummer, dokumentTyp, bezugsdokument, projektnummer, bauvorhaben, null, null, null);
         }
     }
@@ -1570,9 +1581,11 @@ public class RechnungPdfService {
         infoText.add(new Chunk(kopf.rechnungsnummer() + "\n", FONT_NORMAL));
         infoText.add(new Chunk("Datum: ", FONT_BOLD));
         infoText.add(new Chunk(kopf.rechnungsDatum().format(fmt) + "\n", FONT_NORMAL));
-        if (kopf.leistungsDatum() != null) {
+        // Das Datum einer Mahnung ist nicht der Leistungstag: ohne Eintrag keine Zeile
+        Leistungszeitraum leistung = kopf.istMahnung() ? kopf.leistung() : kopf.leistung().oderTag(kopf.rechnungsDatum());
+        if (!leistung.istLeer()) {
             infoText.add(new Chunk("Leistungsdatum: ", FONT_BOLD));
-            infoText.add(new Chunk(kopf.leistungsDatum().format(fmt), FONT_NORMAL));
+            infoText.add(new Chunk(leistung.text(), FONT_NORMAL));
         }
         info.addElement(infoText);
         info.go();
@@ -1777,6 +1790,7 @@ public class RechnungPdfService {
      *   {{KUNDENADRESSE}}        → Vollständige Kundenadresse (mehrzeilig)
      *   {{KUNDENNAME}}           → Kundenname
      *   {{DATUM}}                → Rechnungs-/Dokumentdatum
+     *   {{LEISTUNGSDATUM}}       → Tag oder Zeitraum der Arbeiten, leer wenn nichts eingetragen ist
      *   {{DOKUMENTTYP}}          → Typ des Dokuments (Rechnung, Anfrage, etc.)
      *   {{BEZUGSDOKUMENT}}       → Bezugsdokument-Nummer
      *   {{BEZUGSDOKUMENTNUMMER}} → Alias für BEZUGSDOKUMENT
@@ -1803,6 +1817,7 @@ public class RechnungPdfService {
         placeholders.put("KUNDENADRESSE",        nullSafe(kopf.kundenAdresse()));
         placeholders.put("KUNDENNAME",           nullSafe(kopf.kundenName()));
         placeholders.put("DATUM",                kopf.rechnungsDatum() != null ? kopf.rechnungsDatum().format(fmt) : "");
+        placeholders.put("LEISTUNGSDATUM",       kopf.leistung().text());
         placeholders.put("DOKUMENTTYP",          nullSafe(kopf.dokumentTyp()));
         placeholders.put("BEZUGSDOKUMENT",       nullSafe(kopf.bezugsdokument()));
         placeholders.put("BEZUGSDOKUMENTNUMMER", nullSafe(kopf.bezugsdokument()));

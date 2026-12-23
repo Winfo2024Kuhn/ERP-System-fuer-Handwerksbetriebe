@@ -4,6 +4,7 @@ import { DEFAULT_ZAHLUNGSZIEL_TAGE } from '../../lib/zahlungsziel';
 import { htmlZuEinzeiler } from '../../lib/htmlSanitizer';
 import { bereinigeEinheit, gleicheEinheit } from '../../lib/einheiten';
 import { abschlussZeilenSpeicherwert, type AbschlussZeilen } from './abschluss/abschlussZeilen';
+import { leistungszeitFelder, type Leistungszeit } from './leistung/leistungszeit';
 
 interface AdresseKundeLike {
     name?: string;
@@ -69,15 +70,7 @@ export const extractBoldFromHtml = (html: string): boolean => {
     return /<(strong|b)\b/i.test(html) || /font-weight:\s*(bold|700|800|900)/i.test(html);
 };
 
-// --- Zahlungsziel-Chip: geschützter Platzhalter in Textbausteinen ---
-// {{ZAHLUNGSZIEL}} (Fälligkeitsdatum) und {{ZAHLUNGSZIEL_TAGE}} (Anzahl Tage)
-// werden im Editor als nicht editierbare Chips gerendert und beim Speichern
-// wieder als Platzhalter serialisiert, damit die Werte nie als Klartext
-// "einfrieren" und immer aus Rechnungsdatum + Zahlungsziel-Tagen folgen.
-
-export const ZAHLUNGSZIEL_PLACEHOLDER = '{{ZAHLUNGSZIEL}}';
-export const ZAHLUNGSZIEL_TAGE_PLACEHOLDER = '{{ZAHLUNGSZIEL_TAGE}}';
-
+// --- Zahlungsziel ---
 // Standard (8 Tage, § 286 BGB laesst freie Vereinbarung zu) und Grenzen
 // 1-365 Tage gelten fuer alle Zahlungsziel-Eingaben; sie liegen in
 // lib/zahlungsziel.ts und werden hier fuer den Editor weitergereicht.
@@ -90,46 +83,6 @@ export { DEFAULT_ZAHLUNGSZIEL_TAGE, MIN_ZAHLUNGSZIEL_TAGE, MAX_ZAHLUNGSZIEL_TAGE
  * kommen, und das soll eine bewusste Entscheidung sein, kein Vertipper.
  */
 export const ZAHLUNGSZIEL_NACHFRAGE_AB_TAGEN = DEFAULT_ZAHLUNGSZIEL_TAGE;
-
-/** Matcht {{ZAHLUNGSZIEL}} (case-insensitive, mit Leerraum), aber NICHT {{ZAHLUNGSZIEL_TAGE}}. */
-const ZAHLUNGSZIEL_PLACEHOLDER_REGEX = /\{\{\s*ZAHLUNGSZIEL\s*\}\}/gi;
-
-/** Matcht {{ZAHLUNGSZIEL_TAGE}} (case-insensitive, mit Leerraum). */
-const ZAHLUNGSZIEL_TAGE_PLACEHOLDER_REGEX = /\{\{\s*ZAHLUNGSZIEL_TAGE\s*\}\}/gi;
-
-/**
- * Matcht den vom Editor gerenderten Chip-Span (Attribut-Reihenfolge tolerant)
- * und fängt den Attributwert ("datum" | "tage" | legacy "true") als Gruppe 1.
- *
- * Annahme: Der Chip ist ein Tiptap-Atom-Node OHNE Kind-Elemente (siehe
- * zahlungszielChipExtension.ts) — `[\s\S]*?` bis zum ersten </span> ist daher
- * sicher. Sollte der Chip jemals verschachteltes Markup enthalten, muss diese
- * Regex auf einen echten Parser umgestellt werden.
- */
-const ZAHLUNGSZIEL_CHIP_REGEX = /<span[^>]*data-zahlungsziel-chip(?:="([^"]*)")?[^>]*>[\s\S]*?<\/span>/gi;
-
-/**
- * Ersetzt beide Zahlungsziel-Platzhalter durch Chip-Spans, die die Tiptap-
- * Extension als geschützte Atom-Nodes parst. Muss exakt das HTML erzeugen, das
- * editor.getHTML() für den Node liefert (sonst Sync-Loop im TiptapEditor).
- */
-export function zahlungszielPlaceholderToChipHtml(html: string, displayDatum: string, displayTage: string): string {
-    if (!html) return html;
-    return html
-        .replace(ZAHLUNGSZIEL_TAGE_PLACEHOLDER_REGEX, `<span data-zahlungsziel-chip="tage">${displayTage}</span>`)
-        .replace(ZAHLUNGSZIEL_PLACEHOLDER_REGEX, `<span data-zahlungsziel-chip="datum">${displayDatum}</span>`);
-}
-
-/**
- * Serialisiert Chip-Spans zurück zu ihrem Platzhalter (für block.content /
- * Persistenz). Der Attributwert bestimmt den Platzhalter; legacy "true"
- * (Chips aus der ersten Chip-Version) wird als Datum interpretiert.
- */
-export function chipHtmlToZahlungszielPlaceholder(html: string): string {
-    if (!html) return html;
-    return html.replace(ZAHLUNGSZIEL_CHIP_REGEX, (_match, variante) =>
-        variante === 'tage' ? ZAHLUNGSZIEL_TAGE_PLACEHOLDER : ZAHLUNGSZIEL_PLACEHOLDER);
-}
 
 /**
  * Fälligkeitsdatum als deutsche Datums-Anzeige: Dokumentdatum + Zahlungsziel-Tage.
@@ -892,6 +845,8 @@ export interface DokumentSignaturDaten {
     balkenAnzeigen: boolean;
     /** Fehlt oder leer = alles automatisch, zaehlt dann nicht mit (Bestandsrechnungen). */
     abschlussZeilen?: AbschlussZeilen;
+    /** Fehlt oder leer = nichts eingetragen, zaehlt dann nicht mit. */
+    leistung?: Leistungszeit;
 }
 
 /**
@@ -920,6 +875,7 @@ export function baueDokumentSignatur(daten: DokumentSignaturDaten): string {
         globalRabatt: daten.globalRabatt,
         balkenAnzeigen: daten.balkenAnzeigen,
         ...signaturAbschlussZeilen(daten.abschlussZeilen),
+        ...(daten.leistung?.von ? leistungszeitFelder(daten.leistung) : {}),
     });
 }
 

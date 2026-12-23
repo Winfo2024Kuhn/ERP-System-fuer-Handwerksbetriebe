@@ -69,6 +69,8 @@ class DokumentStandWiederherstellenServiceTest {
         dokument.setBetreff("Jetzt");
         dokument.setDatum(LocalDate.of(2026, 11, 17));
         dokument.setZahlungszielTage(30);
+        dokument.setLeistungsdatum(LocalDate.of(2026, 11, 10));
+        dokument.setLeistungsdatumBis(LocalDate.of(2026, 11, 12));
         dokument.setPositionenJson("{\"blocks\":[]}");
 
         stand = new AusgangsDokumentStand();
@@ -81,6 +83,7 @@ class DokumentStandWiederherstellenServiceTest {
         stand.setBetragNetto(new BigDecimal("95.00"));
         stand.setMwstSatz(new BigDecimal("0.19"));
         stand.setZahlungszielTage(null);
+        stand.setLeistungsdatum(LocalDate.of(2026, 11, 2));
         stand.setRechnungsadresseOverride("Max Mustermann\nMusterweg 1");
         stand.setPositionenJson("{\"blocks\":[{\"id\":\"a\",\"type\":\"SERVICE\"}]}");
         stand.setHtmlInhalt("<p>früher</p>");
@@ -119,8 +122,12 @@ class DokumentStandWiederherstellenServiceTest {
         assertThat(dto.getValue().getBetragNetto()).isEqualByComparingTo("95.00");
         assertThat(dto.getValue().getHtmlInhalt()).isEqualTo("<p>früher</p>");
         assertThat(dto.getValue().getRechnungsadresseOverride()).isEqualTo("Max Mustermann\nMusterweg 1");
+        assertThat(dto.getValue().getLeistungsdatum()).isEqualTo(LocalDate.of(2026, 11, 2));
+        assertThat(dto.getValue().getLeistungsdatumBis()).isNull();
         // Leere Felder des Stands werden auch leer übernommen (aktualisieren übergeht null).
         assertThat(dokument.getZahlungszielTage()).isNull();
+        assertThat(dokument.getLeistungsdatum()).isEqualTo(LocalDate.of(2026, 11, 2));
+        assertThat(dokument.getLeistungsdatumBis()).isNull();
         assertThat(dokument.getDatum()).isEqualTo(LocalDate.of(2026, 11, 17));
         assertThat(dokument.getWiederherstellungsZaehler()).isEqualTo(1);
     }
@@ -225,6 +232,8 @@ class DokumentStandWiederherstellenServiceTest {
         dokument.setBetragNetto(stand.getBetragNetto());
         dokument.setMwstSatz(stand.getMwstSatz());
         dokument.setZahlungszielTage(null);
+        dokument.setLeistungsdatum(stand.getLeistungsdatum());
+        dokument.setLeistungsdatumBis(null);
         dokument.setRechnungsadresseOverride(stand.getRechnungsadresseOverride());
         dokument.setPositionenJson(stand.getPositionenJson());
         assertThatThrownBy(() -> service.wiederherstellen(7L, 11L, 42L, null))

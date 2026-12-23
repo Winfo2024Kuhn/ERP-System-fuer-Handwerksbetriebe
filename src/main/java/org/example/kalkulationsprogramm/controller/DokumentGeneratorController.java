@@ -17,6 +17,7 @@ import org.example.kalkulationsprogramm.service.RechnungPdfService.KopfdatenDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.LayoutDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.RechnungDto;
 import org.example.kalkulationsprogramm.service.ZugferdErstellService;
+import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
 import org.example.kalkulationsprogramm.service.rechnungpdf.AbschlussZeileAnpassung;
 import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
 import org.example.kalkulationsprogramm.util.DruckTextBegrenzung;
@@ -134,7 +135,8 @@ public class DokumentGeneratorController {
     public record KopfdatenRequest(
             String dokumentnummer,
             String rechnungsDatum, // ISO-String "2024-12-10"
-            String leistungsDatum,
+            String leistungsDatum, // Tag oder Beginn der Arbeiten (ISO); null = nichts eingetragen
+            String leistungsDatumBis, // Ende der Arbeiten (ISO); null = einzelner Tag
             String kundenName,
             String kundenAdresse,
             String betreff,
@@ -333,7 +335,8 @@ public class DokumentGeneratorController {
         KopfdatenDto kopfdaten = new KopfdatenDto(
                 request.kopfdaten().dokumentnummer(),
                 parseDate(request.kopfdaten().rechnungsDatum()),
-                parseDate(request.kopfdaten().leistungsDatum()),
+                Leistungszeitraum.ausText(request.kopfdaten().leistungsDatum(),
+                        request.kopfdaten().leistungsDatumBis()),
                 request.kopfdaten().kundenName(),
                 request.kopfdaten().kundenAdresse(),
                 request.kopfdaten().betreff(),

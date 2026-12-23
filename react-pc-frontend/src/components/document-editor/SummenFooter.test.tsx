@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import { SummenFooter } from './SummenFooter';
 import { KLEINUNTERNEHMER, REGEL } from './steuer/steuerTestHilfe';
 
@@ -51,5 +52,32 @@ describe('SummenFooter', () => {
 
         rerender(<SummenFooter {...basis} steuer={null} steuerFehler />);
         expect(screen.getByText('Summe fehlt: Umsatzsteuer nicht geladen')).toBeInTheDocument();
+    });
+
+    describe('Leistungsdatum', () => {
+        it('steht nur da, wenn der Editor es übergibt', () => {
+            render(<SummenFooter {...basis} />);
+            expect(screen.queryByText('Leistungsdatum:')).not.toBeInTheDocument();
+        });
+
+        it('öffnet auf Klick die Auswahl an seiner Stelle', async () => {
+            const onOeffnen = vi.fn();
+            render(<SummenFooter {...basis} isLocked={false} leistung={{ wert: { von: '2026-12-01', bis: '2026-12-15' }, onOeffnen }} />);
+            await userEvent.click(screen.getByRole('button', { name: 'Leistungsdatum: 01.12.2026 bis 15.12.2026' }));
+            expect(onOeffnen).toHaveBeenCalledWith(expect.objectContaining({ bottom: expect.any(Number) }));
+        });
+
+        it('ohne Eintrag: „Datum wählen“', () => {
+            render(<SummenFooter {...basis} leistung={{ wert: { von: null, bis: null }, onOeffnen: vi.fn() }} />);
+            expect(screen.getByRole('button', { name: 'Leistungsdatum: Datum wählen' })).toBeInTheDocument();
+        });
+
+        it('gesperrt: nur Text', () => {
+            const { rerender } = render(<SummenFooter {...basis} leistung={{ wert: { von: '2026-12-15', bis: null } }} />);
+            expect(screen.getByText('15.12.2026')).toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /Leistungsdatum/ })).not.toBeInTheDocument();
+            rerender(<SummenFooter {...basis} leistung={{ wert: { von: null, bis: null } }} />);
+            expect(screen.getByText('nicht eingetragen')).toBeInTheDocument();
+        });
     });
 });

@@ -82,7 +82,7 @@ import '@fontsource/open-sans/latin-400-italic.css';
 import '@fontsource/open-sans/latin-700.css';
 import '@fontsource/open-sans/latin-700-italic.css';
 import '@fontsource/montserrat/latin-600.css';
-import { blocksToHtml, calculateNetto, extractBoldFromHtml, getAllServiceBlocks, flattenBlocksForPdf, buildPositionMap, gruppiereFuerAnzeige, computeClosureSummary, zahlungszielPlaceholderToChipHtml, chipHtmlToZahlungszielPlaceholder, berechneZahlungszielDatum, DEFAULT_ZAHLUNGSZIEL_TAGE, MIN_ZAHLUNGSZIEL_TAGE, MAX_ZAHLUNGSZIEL_TAGE, ZAHLUNGSZIEL_NACHFRAGE_AB_TAGEN, defaultsLabelKandidaten, mussAufBezugsdokumentWarten, mussAufKontextWarten, repariereLeeresBezugsdatumInStandardtext, parseBlocksAusPositionenJson, baueDokumentSignatur, anzeigeEinheitDerLeistung } from './helpers';
+import { blocksToHtml, calculateNetto, extractBoldFromHtml, getAllServiceBlocks, flattenBlocksForPdf, buildPositionMap, gruppiereFuerAnzeige, computeClosureSummary, berechneZahlungszielDatum, DEFAULT_ZAHLUNGSZIEL_TAGE, MIN_ZAHLUNGSZIEL_TAGE, MAX_ZAHLUNGSZIEL_TAGE, ZAHLUNGSZIEL_NACHFRAGE_AB_TAGEN, defaultsLabelKandidaten, mussAufBezugsdokumentWarten, mussAufKontextWarten, repariereLeeresBezugsdatumInStandardtext, parseBlocksAusPositionenJson, baueDokumentSignatur, anzeigeEinheitDerLeistung } from './helpers';
 import { schliesstEinfacheRechnungAuftragAb } from '../../lib/abrechnungsverlauf';
 import { AlternativGruppeBox } from './AlternativGruppeBox';
 import { AlternativGruppeDialog } from './AlternativGruppeDialog';
@@ -113,6 +113,13 @@ import { SectionHeaderBlock } from './SectionHeaderBlock';
 import { SortableBlock } from './SortableBlock';
 import { SummenFooter } from './SummenFooter';
 import { ZahlungszielTageEingabe } from './ZahlungszielTageEingabe';
+import { AnkerPopover } from './chip/AnkerPopover';
+import type { Anker } from './chip/ankerLage';
+import { chipsZuPlatzhaltern, platzhalterZuChips, type ChipArt } from './chip/chipPlatzhalter';
+import { LeistungsdatumPopover } from './leistung/LeistungsdatumPopover';
+import { zeigtLeistungsdatum } from './leistung/leistungFrageRegeln';
+import { LEISTUNGSDATUM_FEHLT, LEISTUNGSDATUM_WAEHLEN, leistungszeitAus, leistungszeitFelder, leistungszeitText, type Leistungszeit } from './leistung/leistungszeit';
+import { useLeistungsdatum } from './leistung/useLeistungsdatum';
 import { LivePreviewPanel } from './LivePreviewPanel';
 import { UngespeichertDialog } from './schliessen/UngespeichertDialog';
 import { useOffeneAenderungen } from './schliessen/useOffeneAenderungen';
@@ -294,6 +301,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // / createPdfRequest verwenden, bevor der nächste React-Render passiert).
     const datumRef = useRef(datum);
     useEffect(() => { datumRef.current = datum; }, [datum]);
+    const { leistung, leistungRef, setzeLeistung, merkeBewusst, istBewusst, vorlageMitPlatzhalter, merkeVorlage } = useLeistungsdatum();
     const [blocks, setBlocks] = useState<DocBlock[]>([]);
     // Synchroner Spiegel + Ref-first-Setter (Vorbild datumRef/kontextDatenRef
     // unten): der Dokumentverlauf liest den Stand synchron aus Refs, bevor der
@@ -548,13 +556,15 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
         rechnungsadresse: kontextDatenRef.current.rechnungsadresse ?? '',
         balkenAnzeigen: balkenAnzeigenRef.current,
         abschlussZeilen: abschlussZeilenRef.current,
-    }), [kontextDatenRef, abschlussZeilenRef]);
+        leistung: leistungRef.current,
+    }), [kontextDatenRef, abschlussZeilenRef, leistungRef]);
 
     const schreibeStand = useCallback((werte: Partial<DokumentStand>) => {
         if (werte.blocks !== undefined) setzeBlocks(werte.blocks);
         if (werte.globalRabatt !== undefined) setzeGlobalRabatt(werte.globalRabatt);
         if (werte.balkenAnzeigen !== undefined) setzeBalkenAnzeigen(werte.balkenAnzeigen);
         if (werte.abschlussZeilen !== undefined) setzeAbschlussZeilen(werte.abschlussZeilen);
+        if (werte.leistung !== undefined) setzeLeistung(werte.leistung);
         if (werte.datum !== undefined) {
             datumRef.current = werte.datum;
             setDatum(werte.datum);
@@ -585,7 +595,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
             }
             setzeKontextDaten(naechste);
         }
-    }, [setzeBlocks, setzeGlobalRabatt, setzeBalkenAnzeigen, setzeAbschlussZeilen, setzeKontextDaten, kontextDatenRef, adresseUserEditedRef, zahlungszielUserEditedRef]);
+    }, [setzeBlocks, setzeGlobalRabatt, setzeBalkenAnzeigen, setzeAbschlussZeilen, setzeLeistung, setzeKontextDaten, kontextDatenRef, adresseUserEditedRef, zahlungszielUserEditedRef]);
 
     const verlauf = useDokumentVerlauf({ leseStand, schreibeStand, gesperrt: isLocked });
 
@@ -619,19 +629,19 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     }, []);
 
     // --- Placeholders ---
-    // keepZahlungszielPlatzhalter: laesst {{ZAHLUNGSZIEL}} und {{ZAHLUNGSZIEL_TAGE}}
-    // als Platzhalter stehen (Editor-Chips); PDF/Vorschau loesen beide auf.
-    // `datum` wird über `datumRef.current` gelesen (synchron gebumptes
-    // Versanddatum), bleibt aber in den Deps, damit Vorschau und PDF bei
+    // chipsBehalten: laesst die geschuetzten Platzhalter (chip/chipPlatzhalter.ts)
+    // fuer den Editor stehen; PDF/Vorschau loesen sie auf.
+    // `datum` und `leistung` werden ueber ihre Refs gelesen (synchron vor dem
+    // Versand gesetzt), bleiben aber in den Deps, damit Vorschau und PDF bei
     // DatePicker-Änderungen neu erzeugt werden.
-    const replacePlaceholders = useCallback((text: string, isPreview: boolean = true, keepZahlungszielPlatzhalter: boolean = false): string =>
+    const replacePlaceholders = useCallback((text: string, isPreview: boolean = true, chipsBehalten: boolean = false): string =>
         loesePlatzhalterAuf(
             text,
-            { kontext: kontextDaten, dokumentTyp, dokumentNummer, datumIso: datumRef.current, betreff },
-            { vorschau: isPreview, zahlungszielPlatzhalterBehalten: keepZahlungszielPlatzhalter },
+            { kontext: kontextDaten, dokumentTyp, dokumentNummer, datumIso: datumRef.current, betreff, leistung: leistungRef.current },
+            { vorschau: isPreview, chipPlatzhalterBehalten: chipsBehalten },
         ),
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    [kontextDaten, dokumentTyp, dokumentNummer, datum, betreff]);
+    [kontextDaten, dokumentTyp, dokumentNummer, datum, betreff, leistung]);
 
     // --- Zahlungsziel: geschuetzter Chip in Textbausteinen ---
     // {{ZAHLUNGSZIEL}} bleibt in block.content erhalten (friert nicht als
@@ -646,25 +656,24 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
 
     /**
      * block.content → Editor-HTML: erst alle uebrigen Platzhalter aufloesen
-     * (Zahlungsziel-Platzhalter bleiben stehen), dann beide Zahlungsziel-
-     * Platzhalter in geschuetzte Chips wandeln. Die Reihenfolge ist wichtig:
+     * (geschuetzte bleiben stehen), dann diese in Chips wandeln. Die Reihenfolge ist wichtig:
      * replacePlaceholders normalisiert Chip-HTML defensiv zurueck zum
      * Platzhalter — liefe es NACH der Chip-Erzeugung, wuerde es den frisch
      * erzeugten Chip sofort wieder zerstoeren (Bug: Zahlungsziel stand als
      * Klartext im Editor statt als Chip).
      */
     const prepareEditorContent = useCallback(
-        (text: string) => zahlungszielPlaceholderToChipHtml(
-            replacePlaceholders(text, true, true),
-            zahlungszielDatumDisplay,
-            String(zahlungszielTage)
-        ),
-        [replacePlaceholders, zahlungszielDatumDisplay, zahlungszielTage]
+        (text: string) => platzhalterZuChips(replacePlaceholders(text, true, true), {
+            ZAHLUNGSZIEL: zahlungszielDatumDisplay,
+            ZAHLUNGSZIEL_TAGE: String(zahlungszielTage),
+            LEISTUNGSDATUM: leistungszeitText(leistung) || (isLocked ? LEISTUNGSDATUM_FEHLT : LEISTUNGSDATUM_WAEHLEN),
+        }),
+        [replacePlaceholders, zahlungszielDatumDisplay, zahlungszielTage, leistung, isLocked]
     );
 
     /** Editor-HTML → block.content: Chip wieder als Platzhalter serialisieren. */
     const serializeEditorContent = useCallback(
-        (html: string) => chipHtmlToZahlungszielPlaceholder(html),
+        (html: string) => chipsZuPlatzhaltern(html),
         []
     );
 
@@ -717,42 +726,20 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
         return true;
     }, [isLocked, toast, confirm, verlauf]);
 
-    /** Position des Chip-Bearbeitungs-Popovers (null = geschlossen). */
-    const [zahlungszielPopover, setZahlungszielPopover] = useState<{ top: number; left: number } | null>(null);
-    const zahlungszielPopoverRef = useRef<HTMLDivElement>(null);
+    /** Offenes Popover zu einem Chip bzw. zum Leistungsdatum in der Summenzeile. */
+    const [chipPopover, setChipPopover] = useState<{ art: ChipArt; anker: Anker } | null>(null);
+    const oeffneChipPopover = useCallback((art: ChipArt, anker: Anker) => setChipPopover({ art, anker }), []);
+    const schliesseChipPopover = useCallback(() => setChipPopover(null), []);
 
-    useEffect(() => {
-        if (!zahlungszielPopover) return;
-        const handler = (e: MouseEvent) => {
-            const ziel = e.target as HTMLElement;
-            // Ein Chip zaehlt nicht als "draussen": dasselbe mousedown oeffnet
-            // das Popover gerade und laeuft danach bis hierher weiter (es wuerde
-            // sich sonst im selben Moment wieder schliessen), und ein zweiter
-            // Chip im selben Textbaustein setzt es nur um.
-            if (ziel.closest?.('[data-zahlungsziel-chip]')) return;
-            if (zahlungszielPopoverRef.current && !zahlungszielPopoverRef.current.contains(ziel)) {
-                setZahlungszielPopover(null);
-            }
-        };
-        // Escape schliesst das Popover; der Entwurf im Feld wird davon unabhaengig
-        // verworfen (siehe ZahlungszielTageEingabe).
-        const escHandler = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') setZahlungszielPopover(null);
-        };
-        document.addEventListener('mousedown', handler);
-        document.addEventListener('keydown', escHandler);
-        return () => {
-            document.removeEventListener('mousedown', handler);
-            document.removeEventListener('keydown', escHandler);
-        };
-    }, [zahlungszielPopover]);
-
-    const handleZahlungszielChipClick = useCallback((anchor: DOMRect) => {
-        setZahlungszielPopover({
-            top: anchor.bottom + 8,
-            left: Math.max(8, Math.min(anchor.left, window.innerWidth - 280)),
+    const handleLeistungChange = useCallback((neu: Leistungszeit) => {
+        merkeBewusst(neu);
+        verlauf.aendern({
+            bezeichnung: 'Leistungsdatum geändert',
+            berechne: () => ({ leistung: neu }),
+            buendelSchluessel: 'kopf:leistungsdatum',
+            ziel: null,
         });
-    }, []);
+    }, [verlauf, merkeBewusst]);
 
     // --- GAEB Import ---
     const handleGaebImportClick = () => {
@@ -875,6 +862,8 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     // steht, fragt der erste Dialog beim endgültigen Versand (DokumentDatumWahl).
                     setDatum(data.datum);
                     datumRef.current = data.datum;
+                    const geladeneLeistung = leistungszeitAus(data);
+                    setzeLeistung(geladeneLeistung);
                     // Kunde/Projekt/Anfrage und Vorgaenger: abwarten, damit umgewandelte
                     // Standardtexte nicht mit leerem {{BEZUGSDOKUMENTDATUM}} entstehen.
                     await ladeKontextFuerDokument(data);
@@ -944,6 +933,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                         globalRabatt: loadedGlobalRabatt,
                         balkenAnzeigen: geladenerBalken,
                         abschlussZeilen: geladeneAbschlussZeilen,
+                        leistung: geladeneLeistung,
                     });
                     lastSavedStateRef.current = geladeneSignatur;
                     geladenTimer.starte(() => {
@@ -1277,6 +1267,8 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
         // angezeigte Wert fest ein. Fuer Rechnungen ist genau das richtig — im
         // PDF steht dann derselbe Wert wie in der Faelligkeit.
         const gesendetesZahlungsziel = kontextDatenRef.current.zahlungsziel;
+        // Ebenfalls festhalten; `null` geht bewusst mit und loescht den Wert auf dem Server.
+        const gesendeteLeistung = leistungRef.current;
         const zahlungszielUnveraendert = () => kontextDatenRef.current.zahlungsziel === gesendetesZahlungsziel;
         try {
             // CLOSURE-Marker wird NICHT persistiert: er ist ein UI-Konstrukt, der per
@@ -1318,6 +1310,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     htmlInhalt,
                     positionenJson: positionenData,
                     zahlungszielTage: gesendetesZahlungsziel,
+                    ...leistungszeitFelder(gesendeteLeistung),
                     wiederherstellungsZaehler: dokument.wiederherstellungsZaehler,
                     // Nur mitschicken wenn User die Adresse bewusst geändert hat.
                     // Ueber das Ref lesen, nicht ueber den State — siehe kontextDatenRef.
@@ -1363,7 +1356,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     setDokument(updated);
                     setDokumentNummer(updated.dokumentNummer);
                     syncDocumentIdInUrl(updated.id);
-                    const currentState = baueDokumentSignatur({ blocks: persistedBlocks, datum: datumRef.current, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen });
+                    const currentState = baueDokumentSignatur({ blocks: persistedBlocks, datum: datumRef.current, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung: gesendeteLeistung });
                     lastSavedStateRef.current = currentState;
                     hatGespeichertRef.current = true;
                     setHasUnsavedChanges(false);
@@ -1395,6 +1388,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     htmlInhalt,
                     positionenJson: positionenData,
                     zahlungszielTage: gesendetesZahlungsziel,
+                    ...leistungszeitFelder(gesendeteLeistung),
                     projektId,
                     anfrageId,
                     // Hat der User die Adresse schon vor dem ersten Speichern bearbeitet,
@@ -1426,7 +1420,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     setDokument(created);
                     setDokumentNummer(created.dokumentNummer);
                     syncDocumentIdInUrl(created.id);
-                    const currentState = baueDokumentSignatur({ blocks: persistedBlocks, datum: datumRef.current, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen });
+                    const currentState = baueDokumentSignatur({ blocks: persistedBlocks, datum: datumRef.current, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung: gesendeteLeistung });
                     lastSavedStateRef.current = currentState;
                     hatGespeichertRef.current = true;
                     setHasUnsavedChanges(false);
@@ -1484,7 +1478,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // Einfuegen/Entfernen des Markers nicht als "ungespeicherte Aenderung" zaehlt.
     useEffect(() => {
         const persistedBlocks = blocks.filter(b => b.id !== CLOSURE_BLOCK_ID);
-        const currentState = baueDokumentSignatur({ blocks: persistedBlocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen });
+        const currentState = baueDokumentSignatur({ blocks: persistedBlocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung });
         if (lastSavedStateRef.current === '') {
             lastSavedStateRef.current = currentState;
             return;
@@ -1495,20 +1489,20 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
         // bzw. das geaenderte Zahlungsziel ginge beim Schliessen verloren.
         setHasUnsavedChanges(currentState !== lastSavedStateRef.current || adresseGeaendert || zahlungszielGeaendert);
     // `saving`: nach dem Speichern neu vergleichen, sonst gaelte waehrenddessen Getipptes als gespeichert.
-    }, [blocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, adresseGeaendert, zahlungszielGeaendert, saving]);
+    }, [blocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung, adresseGeaendert, zahlungszielGeaendert, saving]);
 
     // --- Auto-Save ---
     useEffect(() => {
         if (isLocked) return;
         const intervalId = setInterval(() => {
             const persistedBlocks = blocks.filter(b => b.id !== CLOSURE_BLOCK_ID);
-            const currentState = baueDokumentSignatur({ blocks: persistedBlocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen });
+            const currentState = baueDokumentSignatur({ blocks: persistedBlocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung });
             if ((currentState !== lastSavedStateRef.current || adresseGeaendert || zahlungszielGeaendert) && !saving && !speichernWartet() && !speicherKonfliktRef.current) {
                 handleSave();
             }
         }, 10000);
         return () => clearInterval(intervalId);
-    }, [blocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, saving, isLocked, handleSave, speichernWartet, adresseGeaendert, zahlungszielGeaendert]);
+    }, [blocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung, saving, isLocked, handleSave, speichernWartet, adresseGeaendert, zahlungszielGeaendert]);
 
     // --- Tab schliessen (X-Button-Ablauf, Issue #82) ---
     // Feste Reihenfolge laut Spec: (1) Warnung bei ungespeicherten Aenderungen
@@ -1643,9 +1637,9 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     const textAnbindung = useMemo(() => ({
         prepareContent: prepareEditorContent,
         serializeContent: serializeEditorContent,
-        onZahlungszielChipClick: handleZahlungszielChipClick,
+        onChipClick: oeffneChipPopover,
         onInStammdatenSpeichern: isLocked ? undefined : stammdaten.oeffneTextbaustein,
-    }), [prepareEditorContent, serializeEditorContent, handleZahlungszielChipClick, isLocked, stammdaten.oeffneTextbaustein]);
+    }), [prepareEditorContent, serializeEditorContent, oeffneChipPopover, isLocked, stammdaten.oeffneTextbaustein]);
 
     const einDialogOffenOhneVersand = showUnsavedWarning || showAddTypeDialog || showTextbausteinPicker
         || showLeistungPicker || showStundensatzPicker || showRabattDialog || stammdaten.dialogOffen
@@ -2154,7 +2148,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
             // Datum aus dem Ref. Sonst meldet die Change-Detection direkt nach
             // dem Buchen eine Abweichung, die niemand mehr speichern kann.
             const persistedBlocks = blocks.filter(b => b.id !== CLOSURE_BLOCK_ID);
-            const currentState = baueDokumentSignatur({ blocks: persistedBlocks, datum: datumRef.current, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen });
+            const currentState = baueDokumentSignatur({ blocks: persistedBlocks, datum: datumRef.current, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung: leistungRef.current });
             lastSavedStateRef.current = currentState;
             setHasUnsavedChanges(false);
             // Muessen mit zurueck: nach dem Buchen ist das Dokument gesperrt und
@@ -2257,9 +2251,11 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                 content: b.content || '',
                 styles: b.styles
             }));
+            merkeVorlage(layoutBlocks);
             return { layoutBlocks, backgroundImage, backgroundImagePage2 };
         } catch (error) {
             console.error('Error fetching template:', error);
+            merkeVorlage(null);
             return { layoutBlocks: [], backgroundImage: null, backgroundImagePage2: null };
         }
     };
@@ -2402,7 +2398,9 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
         const kopfdaten = {
             dokumentnummer: dokumentNummer || (isPreview ? 'VORSCHAU' : 'ENTWURF'),
             rechnungsDatum: datumRef.current,
-            leistungsDatum: datumRef.current,
+            // Ohne Eintrag null: Dann nimmt der Server das Rechnungsdatum.
+            leistungsDatum: leistungRef.current.von,
+            leistungsDatumBis: leistungRef.current.bis,
             kundenName: kontextDaten.kundenName || 'Musterkunde',
             kundenAdresse: kontextDaten.rechnungsadresse || '',
             betreff: betreff,
@@ -2475,7 +2473,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // schon im selben Commit.)
     const { schluessel: vorschauInhalt, geaendert: vorschauInhaltGeaendert } = useVorschauMarker(
         {
-            blocks, datum, betreff, dokumentTyp, kontextDaten, dokumentNummer, balkenAnzeigen, abschlussZeilen,
+            blocks, datum, betreff, dokumentTyp, kontextDaten, dokumentNummer, balkenAnzeigen, abschlussZeilen, leistung,
             globalRabatt, abschlagBetragNetto, abschlagInfo, isLocked, steuerart: steuer?.steuerart, standId,
         },
         () => { if (showPreview && previewUrl) setPreviewStale(true); },
@@ -2681,7 +2679,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     onEditorFocus={markiereEditorFokussiert}
                     prepareContent={prepareEditorContent}
                     serializeContent={serializeEditorContent}
-                    onZahlungszielChipClick={handleZahlungszielChipClick}
+                    onChipClick={oeffneChipPopover}
                     onAddBelow={handleAddBelow}
                     onInStammdatenSpeichern={isLocked ? undefined : stammdaten.oeffneTextbaustein}
                     verlaufsModus
@@ -2750,6 +2748,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // Drucken, PDF herunterladen, per E-Mail senden (samt Datum oben auf dem Dokument).
     const versand = useDokumentVersand({
         datumRef, setDatum, isLocked, zahlungszielTage,
+        leistung: { leistungRef, setzeLeistung, istBewusst, vorlageMitPlatzhalter, blocks },
         dokument, setDokument, dokumentTyp, dokumentNummer, betreff, kontextDaten, zahlbetragNetto: zahlbetrag.netto, leseSteuer, projektId, anfrageId,
         lage, sichern, istRechnung: showFinalizationPrompt, handleSave, createPdfRequest, bucheDokument,
         verlaufLeeren: verlauf.leeren, standAnsicht: !!standAnsicht,
@@ -3040,18 +3039,13 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                 zahlungsziel={zahlungszielTage}
                 zahlungszielDatum={zahlungszielDatumDisplay}
                 onZahlungszielChange={isLocked ? undefined : handleZahlungszielChange}
+                leistung={zeigtLeistungsdatum(dokumentTyp)
+                    ? { wert: leistung, onOeffnen: isLocked ? undefined : anker => oeffneChipPopover('leistungsdatum', anker) }
+                    : undefined}
             />
 
-            {/* Zahlungsziel-Chip Popover */}
-            {zahlungszielPopover && (
-                <div
-                    ref={zahlungszielPopoverRef}
-                    style={{ position: 'fixed', top: zahlungszielPopover.top, left: zahlungszielPopover.left, zIndex: 200 }}
-                    className="w-64 rounded-lg border border-rose-200 bg-white p-3 shadow-xl"
-                    role="dialog"
-                    aria-labelledby="zahlungsziel-popover-titel"
-                >
-                    <p id="zahlungsziel-popover-titel" className="text-xs font-semibold text-slate-700 mb-2">Zahlungsziel</p>
+            {chipPopover?.art === 'zahlungsziel' && !isLocked && (
+                <AnkerPopover anker={chipPopover.anker} titel="Zahlungsziel" breite={272} onSchliessen={schliesseChipPopover}>
                     <div className="flex items-center gap-2">
                         <ZahlungszielTageEingabe
                             tage={zahlungszielTage}
@@ -3060,9 +3054,12 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                             autoFocus
                         />
                         <span className="text-xs text-slate-500">Tage</span>
-                        <span className="text-xs text-slate-400">=&nbsp;fällig {zahlungszielDatumDisplay}</span>
+                        <span className="text-xs text-slate-500">=&nbsp;fällig {zahlungszielDatumDisplay}</span>
                     </div>
-                </div>
+                </AnkerPopover>
+            )}
+            {chipPopover?.art === 'leistungsdatum' && !isLocked && (
+                <LeistungsdatumPopover anker={chipPopover.anker} leistung={leistung} onAendern={handleLeistungChange} onSchliessen={schliesseChipPopover} />
             )}
 
             {/* Modals */}

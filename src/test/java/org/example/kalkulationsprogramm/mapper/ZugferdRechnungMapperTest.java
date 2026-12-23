@@ -16,6 +16,7 @@ import org.example.kalkulationsprogramm.service.RechnungPdfService.Abrechnungsve
 import org.example.kalkulationsprogramm.service.RechnungPdfService.ContentBlockDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.KopfdatenDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.RechnungDto;
+import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
 import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,7 @@ class ZugferdRechnungMapperTest {
     private static final LocalDate LEISTUNGSDATUM = LocalDate.of(2026, 10, 5);
 
     private static KopfdatenDto kopf(String dokumentTyp, String anschrift, Integer zahlungszielTage) {
-        return new KopfdatenDto("RE-2026-0042", RECHNUNGSDATUM, LEISTUNGSDATUM, "Max Mustermann", anschrift,
+        return new KopfdatenDto("RE-2026-0042", RECHNUNGSDATUM, Leistungszeitraum.tag(LEISTUNGSDATUM), "Max Mustermann", anschrift,
                 "Bad", "K-1001", dokumentTyp, null, null, null, null, null, zahlungszielTage);
     }
 
@@ -400,7 +401,7 @@ class ZugferdRechnungMapperTest {
     class GutschriftBezug {
 
         private KopfdatenDto kopfMitBezug(String typ, String bezug, String bezugDatum) {
-            return new KopfdatenDto("GU-2026/10/00001", RECHNUNGSDATUM, LEISTUNGSDATUM, "Max Mustermann", null,
+            return new KopfdatenDto("GU-2026/10/00001", RECHNUNGSDATUM, Leistungszeitraum.tag(LEISTUNGSDATUM), "Max Mustermann", null,
                     "Gutschrift", "K-1001", typ, bezug, null, null, "Rechnung", bezugDatum, null);
         }
 

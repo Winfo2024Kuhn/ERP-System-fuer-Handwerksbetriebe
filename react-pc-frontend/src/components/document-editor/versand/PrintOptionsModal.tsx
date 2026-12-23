@@ -8,7 +8,7 @@ interface PrintOptionsModalProps {
     onConfirm: (options: DruckOptionen) => void;
     /** Rechnungen: endgültig drucken, buchen und sperren. */
     allowFinalization?: boolean;
-    /** Frage „Datum oben auf dem Dokument“, nur beim endgültigen Druck. */
+    /** Fragen zu Datum und Leistungsdatum, nur beim endgültigen Druck. */
     datumWahl?: ReactNode;
     /** Warum gerade nicht gedruckt werden kann (z. B. Datum fehlt). */
     gesperrtGrund?: string | null;
@@ -21,7 +21,7 @@ export function PrintOptionsModal({ onCancel, onConfirm, allowFinalization = tru
 
     return (
         <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm flex items-center justify-center">
-            <div role="dialog" aria-modal="true" aria-labelledby={titelId} className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md mx-4 border border-slate-100">
+            <div role="dialog" aria-modal="true" aria-labelledby={titelId} className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md mx-4 max-h-[calc(100vh-2rem)] overflow-y-auto border border-slate-100">
                 <div className="flex items-start gap-4">
                     <div className="p-2.5 bg-rose-50 rounded-xl flex-shrink-0">
                         <Printer className="w-5 h-5 text-rose-600" />

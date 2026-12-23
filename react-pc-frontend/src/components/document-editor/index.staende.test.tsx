@@ -46,6 +46,7 @@ const STAND: StandDetail = {
     id: 3, nummer: 3, art: 'EXPORT', festgehaltenAm: '2026-01-05T14:32:00', festgehaltenVon: 'Max Mustermann',
     bearbeitetVon: [], betragNetto: 950, steuerart: 'REGEL', aenderungen: ['Erste Fassung'], wiederhergestelltAusNummer: null,
     aktuell: false, pdfVorhanden: true, betreff: 'Geländer Edelstahl', datum: '2026-01-05', mwstSatz: 0.19,
+    leistungsdatum: '2026-01-02', leistungsdatumBis: null,
     zahlungszielTage: 21, rechnungsadresseOverride: ALTE_ADRESSE,
     positionenJson: JSON.stringify({ blocks: [], globalRabatt: 0, standardTextbausteineErneuern: true }),
     htmlInhalt: '', dokumentBearbeitbar: true,
@@ -170,6 +171,7 @@ describe('DocumentEditor – Ansicht eines Stands', () => {
             expect(kopfdaten.rechnungsDatum).toBe('2026-01-05');
             expect(kopfdaten.betreff).toBe('Geländer Edelstahl');
             expect(kopfdaten.zahlungszielTage).toBe(21);
+            expect(kopfdaten).toMatchObject({ leistungsDatum: '2026-01-02', leistungsDatumBis: null });
         } finally {
             vi.useRealTimers();
         }

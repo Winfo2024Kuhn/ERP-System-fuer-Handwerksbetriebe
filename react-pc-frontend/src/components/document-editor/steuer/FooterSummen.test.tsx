@@ -12,6 +12,13 @@ describe('FooterSummen', () => {
         expect(screen.queryByText('Gesamt:')).not.toBeInTheDocument();
     });
 
+    it('nennt mit Rabatt die MwSt auch am Brutto, weil sie bei wenig Platz wegfällt', () => {
+        const { rerender } = render(<FooterSummen nettosumme={1000} globalRabatt={10} steuer={REGEL} steuerFehler={false} />);
+        expect(screen.getByText('Brutto:').closest('[title]')?.getAttribute('title')).toMatch(/^enthält 171,00\s€ MwSt \(19\s%\)$/);
+        rerender(<FooterSummen nettosumme={1000} steuer={REGEL} steuerFehler={false} />);
+        expect(screen.getByText('Brutto:').closest('[title]')).toBeNull();
+    });
+
     it('zeigt als Kleinunternehmer nur den Gesamtbetrag', () => {
         render(<FooterSummen nettosumme={1000} steuer={KLEINUNTERNEHMER} steuerFehler={false} />);
         expect(screen.getByText('Gesamt:')).toBeInTheDocument();

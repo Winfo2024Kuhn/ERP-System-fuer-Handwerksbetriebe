@@ -28,6 +28,7 @@ const PLATZHALTER = [
     { token: '{{DOKUMENTTYP}}', label: 'Dokumentart', beschreibung: 'Art des Dokuments', beispiel: 'Rechnung', gruppe: 'Dokument' },
     { token: '{{DOKUMENTNUMMER}}', label: 'Dokumentnummer', beschreibung: 'Nummer des Dokuments', beispiel: 'RE-2026-0108', gruppe: 'Dokument' },
     { token: '{{DATUM}}', label: 'Datum', beschreibung: 'Datum des Dokuments', beispiel: '15.03.2026', gruppe: 'Dokument' },
+    { token: '{{LEISTUNGSDATUM}}', label: 'Leistungsdatum', beschreibung: 'Tag oder Zeitraum, in dem die Arbeit ausgeführt wurde. Im Dokument anklicken und eintragen.', beispiel: '15.03.2026', gruppe: 'Dokument' },
     { token: '{{SEITENZAHL}}', label: 'Seitenzahl', beschreibung: 'Seite im Dokument', beispiel: 'Seite 1 von 2', gruppe: 'Dokument' },
     { token: '{{PROJEKTNUMMER}}', label: 'Projektnummer', beschreibung: 'Nummer des Projekts', beispiel: 'P-2026-017', gruppe: 'Projekt' },
     { token: '{{BAUVORHABEN}}', label: 'Bauvorhaben', beschreibung: 'Bauvorhaben des Projekts', beispiel: 'Neubau Carport', gruppe: 'Projekt' },
