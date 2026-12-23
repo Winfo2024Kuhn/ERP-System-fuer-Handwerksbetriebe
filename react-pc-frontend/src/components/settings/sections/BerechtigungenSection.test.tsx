@@ -123,7 +123,7 @@ it('lädt das Recht "Aufschläge ändern", erklärt es im Info-Popover und speic
     render(<BerechtigungenSection />);
     const checkbox = await screen.findByRole('checkbox', { name: /Aufschläge ändern/ });
     expect(checkbox).not.toBeChecked();
-    expect(screen.getByText(/den allgemeinen Aufschlag und den Aufschlag je Kategorie einstellen/)).toBeInTheDocument();
+    expect(screen.getByText(/den Aufschlag für alle Artikel und für ganze Artikelkategorien einstellen/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Mehr zu: Aufschläge ändern/ }));
     expect(await screen.findByText(/Der Aufschlag direkt am Artikel kann weiterhin jeder Benutzer/)).toBeVisible();

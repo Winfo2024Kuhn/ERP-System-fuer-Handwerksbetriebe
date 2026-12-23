@@ -34,6 +34,15 @@ describe('baueBaum', () => {
         expect(kinderVon(baum, 99)).toEqual([]);
     });
 
+    it('verliert bei Ordnern, die sich im Kreis enthalten, keinen: einer aus dem Kreis steht oben', () => {
+        // Anbau hängt am Kreis A ↔ B, Selbst enthält sich selbst.
+        const baum = baueBaum([o(3, 'Anbau', 1), o(1, 'A', 2), o(2, 'B', 1), o(4, 'Selbst', 4), o(5, 'Normal', null)]);
+        const alle = alleInReihenfolge(baum);
+        expect(alle.map((z) => z.ordner.id).sort()).toEqual([1, 2, 3, 4, 5]);
+        expect(kinderVon(baum, null).map((x) => x.name)).toEqual(['A', 'Normal', 'Selbst']);
+        expect(alle.find((z) => z.ordner.id === 3)?.ebene).toBe(1);
+    });
+
     it('kommt mit einer leeren Liste aus', () => {
         const baum = baueBaum([]);
         expect(kinderVon(baum, null)).toEqual([]);
@@ -56,7 +65,6 @@ describe('Beziehungen', () => {
 
     it('übersteht Zyklen in kaputten Daten', () => {
         const kaputt = baueBaum([o(1, 'A', 2), o(2, 'B', 1)]);
-        // Beide haben einen bekannten Eltern-Ordner – keiner ist oben, aber nichts hängt sich auf.
         expect([...nachfahren(kaputt, 1)].sort()).toEqual([2]);
         expect(ordnerKette(kaputt, 1).map((x) => x.id)).toEqual([2, 1]);
     });

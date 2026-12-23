@@ -2,7 +2,6 @@ package org.example.kalkulationsprogramm.service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -35,6 +34,8 @@ public class AufschlagService {
     static final String ALLGEMEIN_SCHLUESSEL = "kalkulation.aufschlag.allgemein";
     /** Wie beim Aufschlag am Artikel: höchstens 999,99 Prozent. */
     static final BigDecimal MAX_PROZENT = new BigDecimal("999.99");
+    /** Zahlen wie 1e-100000000 liegen im erlaubten Bereich, das Runden würde aber sehr lange rechnen. */
+    private static final int MAX_SKALA = 10;
     private static final int MAX_TIEFE = 30;
 
     private final SystemSettingsService einstellungen;
@@ -45,11 +46,19 @@ public class AufschlagService {
     /** Der geltende Aufschlag und woher er kommt; {@code quellenName} ist bei einer Kategorie deren Name. */
     public record Wirksam(BigDecimal prozent, Quelle quelle, String quellenName) { }
 
-    /** Eine Kategorie mit eigenem Aufschlag ({@code prozent}, leer = keiner) und dem, was für ihre Artikel gilt. */
-    public record KategorieZeile(Integer id, Integer oberkategorieId, String pfad, BigDecimal prozent, BigDecimal wirksamProzent, Quelle wirksamQuelle,
-            String wirksamVon) { }
+    /** Eine Kategorie mit ihrem <b>eigenen</b> Aufschlag; {@code prozent} leer = keiner. Was von oben geerbt wird, bildet die Oberfläche im Ordnerbaum. */
+    public record KategorieZeile(Integer id, Integer oberkategorieId, String name, BigDecimal prozent) { }
 
     public record Uebersicht(BigDecimal allgemein, List<KategorieZeile> kategorien) { }
+
+    /** Was gespeichert werden soll. {@code allgemein} leer = unverändert; {@code kategorien} enthält nur die geänderten (leer = keine). */
+    public record Aenderungen(AllgemeinAenderung allgemein, List<KategorieAenderung> kategorien) { }
+
+    /** {@code prozent} leer löscht den allgemeinen Aufschlag. */
+    public record AllgemeinAenderung(BigDecimal prozent) { }
+
+    /** {@code prozent} leer = kein eigener Aufschlag mehr. */
+    public record KategorieAenderung(Integer id, BigDecimal prozent) { }
 
     @Transactional(readOnly = true)
     public Wirksam wirksamer(Artikel artikel) {
@@ -96,37 +105,51 @@ public class AufschlagService {
         }
     }
 
+    /** Alle Kategorien, ohne Seiten: Der Ordnerbaum braucht sie alle, und ihre Zahl ist fachlich begrenzt. */
     @Transactional(readOnly = true)
     public Uebersicht uebersicht() {
-        List<Kategorie> alle = kategorien.findAll();
-        Map<Integer, Kategorie> nachId = new HashMap<>();
-        alle.forEach(k -> nachId.put(k.getId(), k));
-        List<KategorieZeile> zeilen = new ArrayList<>();
-        BigDecimal allgemein = allgemein();
-        for (Kategorie k : alle) {
-            Wirksam w = ausKategorieOderAllgemein(k, () -> allgemein);
-            Kategorie eltern = k.getParentKategorie();
-            zeilen.add(new KategorieZeile(k.getId(), eltern == null ? null : eltern.getId(), pfad(k), k.getVerkaufsaufschlagProzent(), w.prozent(), w.quelle(),
-                    w.quellenName()));
+        List<KategorieZeile> zeilen = kategorien.findAlleAufschlagZeilen().stream()
+                .map(z -> new KategorieZeile(z.id(), z.oberkategorieId(), name(z.id(), z.beschreibung()), z.prozent()))
+                .sorted(Comparator.comparing((KategorieZeile z) -> z.name().toLowerCase(Locale.ROOT)).thenComparing(KategorieZeile::id))
+                .toList();
+        return new Uebersicht(allgemein(), zeilen);
+    }
+
+    /** Speichert alle Änderungen zusammen oder keine: Erst wird alles geprüft, dann geschrieben. */
+    @Transactional
+    public Uebersicht speichere(Aenderungen aenderungen) {
+        List<KategorieAenderung> jeKategorie = aenderungen.kategorien() == null ? List.of() : aenderungen.kategorien();
+        if (aenderungen.allgemein() != null) {
+            pruefe(aenderungen.allgemein().prozent());
         }
-        zeilen.sort(Comparator.comparing((KategorieZeile z) -> z.pfad().toLowerCase(Locale.ROOT)));
-        return new Uebersicht(allgemein, zeilen);
-    }
+        Map<Integer, Kategorie> betroffene = pruefeUndLade(jeKategorie);
 
-    @Transactional
-    public Uebersicht setzeAllgemein(BigDecimal prozent) {
-        pruefe(prozent);
-        einstellungen.save(ALLGEMEIN_SCHLUESSEL, prozent == null ? "" : prozent.setScale(2, RoundingMode.HALF_UP).toPlainString(), "Allgemeiner Aufschlag in Prozent auf den Einkaufspreis");
+        if (aenderungen.allgemein() != null) {
+            BigDecimal prozent = gerundet(aenderungen.allgemein().prozent());
+            einstellungen.save(ALLGEMEIN_SCHLUESSEL, prozent == null ? "" : prozent.toPlainString(), "Allgemeiner Aufschlag in Prozent auf den Einkaufspreis");
+        }
+        jeKategorie.forEach(a -> betroffene.get(a.id()).setVerkaufsaufschlagProzent(gerundet(a.prozent())));
+        kategorien.saveAll(betroffene.values());
         return uebersicht();
     }
 
-    @Transactional
-    public Uebersicht setzeKategorie(Integer kategorieId, BigDecimal prozent) {
-        pruefe(prozent);
-        Kategorie k = kategorien.findById(kategorieId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Die Kategorie gibt es nicht."));
-        k.setVerkaufsaufschlagProzent(prozent == null ? null : prozent.setScale(2, RoundingMode.HALF_UP));
-        kategorien.save(k);
-        return uebersicht();
+    private Map<Integer, Kategorie> pruefeUndLade(List<KategorieAenderung> aenderungen) {
+        Set<Integer> ids = new HashSet<>();
+        for (KategorieAenderung a : aenderungen) {
+            if (a == null || a.id() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bei einem Aufschlag fehlt der Ordner. Lade das Fenster neu.");
+            }
+            if (!ids.add(a.id())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ein Ordner kommt doppelt vor. Lade das Fenster neu.");
+            }
+            pruefe(a.prozent());
+        }
+        Map<Integer, Kategorie> gefunden = new HashMap<>();
+        kategorien.findAllById(ids).forEach(k -> gefunden.put(k.getId(), k));
+        if (gefunden.size() < ids.size()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Einen der Ordner gibt es nicht mehr. Deine übrigen Eingaben sind noch da, speichere noch einmal.");
+        }
+        return gefunden;
     }
 
     private Wirksam ausKategorieOderAllgemein(Kategorie start, Supplier<BigDecimal> allgemeinQuelle) {
@@ -134,7 +157,7 @@ public class AufschlagService {
         Kategorie k = start;
         for (int tiefe = 0; k != null && tiefe < MAX_TIEFE && gesehen.add(k.getId()); tiefe++) {
             if (k.getVerkaufsaufschlagProzent() != null) {
-                return new Wirksam(k.getVerkaufsaufschlagProzent(), Quelle.KATEGORIE, name(k));
+                return new Wirksam(k.getVerkaufsaufschlagProzent(), Quelle.KATEGORIE, name(k.getId(), k.getBeschreibung()));
             }
             k = k.getParentKategorie();
         }
@@ -142,21 +165,16 @@ public class AufschlagService {
         return allgemein != null ? new Wirksam(allgemein, Quelle.ALLGEMEIN, null) : new Wirksam(null, Quelle.KEINER, null);
     }
 
-    private static String name(Kategorie k) {
-        return k.getBeschreibung() == null || k.getBeschreibung().isBlank() ? "Kategorie " + k.getId() : k.getBeschreibung().strip();
+    private static String name(Integer id, String beschreibung) {
+        return beschreibung == null || beschreibung.isBlank() ? "Kategorie " + id : beschreibung.strip();
     }
 
-    private static String pfad(Kategorie k) {
-        List<String> teile = new ArrayList<>();
-        Set<Integer> gesehen = new HashSet<>();
-        for (Kategorie x = k; x != null && gesehen.add(x.getId()) && teile.size() < MAX_TIEFE; x = x.getParentKategorie()) {
-            teile.add(0, name(x));
-        }
-        return String.join(" › ", teile);
+    private static BigDecimal gerundet(BigDecimal prozent) {
+        return prozent == null ? null : prozent.setScale(2, RoundingMode.HALF_UP);
     }
 
     private static void pruefe(BigDecimal prozent) {
-        if (prozent != null && (prozent.signum() < 0 || prozent.compareTo(MAX_PROZENT) > 0)) {
+        if (prozent != null && (Math.abs((long) prozent.scale()) > MAX_SKALA || prozent.signum() < 0 || prozent.compareTo(MAX_PROZENT) > 0)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Der Aufschlag muss zwischen 0 und 999,99 Prozent liegen.");
         }
     }

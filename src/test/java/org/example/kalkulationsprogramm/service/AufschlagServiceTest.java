@@ -2,24 +2,37 @@ package org.example.kalkulationsprogramm.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 
 import org.example.kalkulationsprogramm.domain.Artikel;
 import org.example.kalkulationsprogramm.domain.Kategorie;
+import org.example.kalkulationsprogramm.repository.KategorieAufschlagZeile;
 import org.example.kalkulationsprogramm.repository.KategorieRepository;
+import org.example.kalkulationsprogramm.service.AufschlagService.Aenderungen;
+import org.example.kalkulationsprogramm.service.AufschlagService.AllgemeinAenderung;
+import org.example.kalkulationsprogramm.service.AufschlagService.KategorieAenderung;
+import org.example.kalkulationsprogramm.service.AufschlagService.KategorieZeile;
 import org.example.kalkulationsprogramm.service.AufschlagService.Quelle;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 class AufschlagServiceTest {
@@ -48,8 +61,7 @@ class AufschlagServiceTest {
     @BeforeEach
     void setUp() {
         when(einstellungen.get(anyString(), any())).thenAnswer(a -> gespeichert.getOrDefault(a.<String>getArgument(0), a.getArgument(1)));
-        org.mockito.Mockito.doAnswer(a -> { gespeichert.put(a.getArgument(0), a.getArgument(1)); return null; }).when(einstellungen).save(anyString(), any(), any());
-        when(kategorien.save(any(Kategorie.class))).thenAnswer(a -> a.getArgument(0));
+        doAnswer(a -> { gespeichert.put(a.getArgument(0), a.getArgument(1)); return null; }).when(einstellungen).save(anyString(), any(), any());
         service = new AufschlagService(einstellungen, kategorien);
     }
 
@@ -100,56 +112,143 @@ class AufschlagServiceTest {
     }
 
     @Test
-    void uebersichtZeigtPfadEigenenUndGeltendenAufschlag() {
-        Kategorie stahl = kategorie(1, "Stahl", null, "25");
+    void uebersichtNenntNurDenEigenenAufschlagUndSortiertNachNameOhneGrossKlein() {
+        Kategorie stahl = kategorie(1, "stahl", null, "25");
         Kategorie rohre = kategorie(2, "Rohre", stahl, null);
-        Kategorie alu = kategorie(3, "Alu", null, null);
-        when(kategorien.findAll()).thenReturn(List.of(rohre, alu, stahl));
+        Kategorie alu = kategorie(3, "Alu", null, "0");
+        Kategorie rohreAlu = kategorie(4, "rohre", alu, null);
+        Kategorie ohneName = kategorie(5, " ", null, null);
+        bestand(rohreAlu, rohre, ohneName, stahl, alu);
         gespeichert.put(AufschlagService.ALLGEMEIN_SCHLUESSEL, "15.00");
 
         var u = service.uebersicht();
 
         assertThat(u.allgemein()).isEqualByComparingTo("15");
-        assertThat(u.kategorien()).extracting(z -> z.pfad()).containsExactly("Alu", "Stahl", "Stahl › Rohre");
-        var zeileRohre = u.kategorien().get(2);
-        assertThat(zeileRohre.prozent()).isNull();
-        assertThat(zeileRohre.wirksamProzent()).isEqualByComparingTo("25");
-        assertThat(zeileRohre.wirksamVon()).isEqualTo("Stahl");
-        assertThat(u.kategorien().get(0).wirksamQuelle()).isEqualTo(Quelle.ALLGEMEIN);
+        assertThat(u.kategorien()).containsExactly(
+                new KategorieZeile(3, null, "Alu", new BigDecimal("0")),
+                new KategorieZeile(5, null, "Kategorie 5", null),
+                new KategorieZeile(2, 1, "Rohre", null),
+                new KategorieZeile(4, 3, "rohre", null),
+                new KategorieZeile(1, null, "stahl", new BigDecimal("25")));
     }
 
     @Test
-    void speichernPrueftBereichUndLeerBedeutetKeinAufschlag() {
-        service.setzeAllgemein(new BigDecimal("12.5"));
-        assertThat(gespeichert.get(AufschlagService.ALLGEMEIN_SCHLUESSEL)).isEqualTo("12.50");
-        service.setzeAllgemein(null);
+    void mehrereAenderungenWerdenZusammenGespeichertUndGerundet() {
+        Kategorie betriebsstoffe = kategorie(1, "Betriebsstoffe", null, null);
+        Kategorie reiniger = kategorie(2, "Reinigungsmittel", betriebsstoffe, "30");
+        Kategorie blech = kategorie(3, "Blech", null, "12");
+        Kategorie rohre = kategorie(4, "Rohre", null, null);
+        bestand(betriebsstoffe, reiniger, blech, rohre);
+
+        var u = service.speichere(new Aenderungen(new AllgemeinAenderung(new BigDecimal("15.005")),
+                List.of(aenderung(1, "20.555"), aenderung(2, null), aenderung(4, "0"))));
+
+        assertThat(gespeichert.get(AufschlagService.ALLGEMEIN_SCHLUESSEL)).isEqualTo("15.01");
+        assertThat(betriebsstoffe.getVerkaufsaufschlagProzent()).isEqualTo(new BigDecimal("20.56"));
+        assertThat(reiniger.getVerkaufsaufschlagProzent()).as("leer = kein eigener Aufschlag").isNull();
+        assertThat(rohre.getVerkaufsaufschlagProzent()).as("0 ist ein eigener Wert, nicht leer").isEqualTo(new BigDecimal("0.00"));
+        assertThat(blech.getVerkaufsaufschlagProzent()).as("nicht mitgeschickt = unverändert").isEqualTo(new BigDecimal("12"));
+        assertThat(u.allgemein()).isEqualByComparingTo("15.01");
+        assertThat(u.kategorien()).extracting(KategorieZeile::name).containsExactly("Betriebsstoffe", "Blech", "Reinigungsmittel", "Rohre");
+        verify(kategorien, never()).findById(any());
+    }
+
+    @Test
+    void fehlenderAllgemeinerAufschlagBleibtLeererWirdGeloescht() {
+        gespeichert.put(AufschlagService.ALLGEMEIN_SCHLUESSEL, "20.00");
+
+        service.speichere(new Aenderungen(null, null));
+        assertThat(service.allgemein()).isEqualByComparingTo("20");
+        service.speichere(new Aenderungen(null, List.of()));
+        assertThat(service.allgemein()).isEqualByComparingTo("20");
+        verify(einstellungen, never()).save(any(), any(), any());
+
+        service.speichere(new Aenderungen(new AllgemeinAenderung(BigDecimal.ZERO), null));
+        assertThat(service.allgemein()).as("0 Prozent ist eingestellt").isEqualByComparingTo("0");
+
+        service.speichere(new Aenderungen(new AllgemeinAenderung(null), null));
         assertThat(service.allgemein()).isNull();
-
-        Kategorie rohre = kategorie(2, "Rohre", null, "30");
-        when(kategorien.findById(2)).thenReturn(Optional.of(rohre));
-        when(kategorien.findAll()).thenReturn(List.of(rohre));
-        service.setzeKategorie(2, null);
-        assertThat(rohre.getVerkaufsaufschlagProzent()).isNull();
-        verify(kategorien).save(rohre);
-
-        assertThatThrownBy(() -> service.setzeAllgemein(new BigDecimal("-1"))).isInstanceOf(ResponseStatusException.class).hasMessageContaining("0 und 999,99");
-        assertThatThrownBy(() -> service.setzeKategorie(2, new BigDecimal("1000"))).isInstanceOf(ResponseStatusException.class).hasMessageContaining("0 und 999,99");
-        assertThatThrownBy(() -> service.setzeKategorie(99, BigDecimal.ONE)).isInstanceOf(ResponseStatusException.class).hasMessageContaining("Kategorie");
-        assertThat(rohre.getVerkaufsaufschlagProzent()).as("ein abgelehnter Wert ändert nichts").isNull();
     }
 
     @Test
     void dieGrenzenGeltenWieBeimAufschlagAmArtikel() {
-        service.setzeAllgemein(new BigDecimal("999.99"));
-        service.setzeAllgemein(BigDecimal.ZERO);
-        assertThat(service.allgemein()).isEqualByComparingTo("0");
-        assertThatThrownBy(() -> service.setzeAllgemein(new BigDecimal("999.991"))).isInstanceOf(ResponseStatusException.class);
+        Kategorie rohre = kategorie(2, "Rohre", null, null);
+        bestand(rohre);
+
+        service.speichere(new Aenderungen(new AllgemeinAenderung(new BigDecimal("999.99")), List.of(aenderung(2, "999.99"))));
+
+        assertThat(service.allgemein()).isEqualByComparingTo("999.99");
+        assertThat(rohre.getVerkaufsaufschlagProzent()).isEqualByComparingTo("999.99");
     }
 
     @Test
-    void dasSpeichernWirdBeiAbgelehnterKategorieNichtAusgefuehrt() {
-        assertThatThrownBy(() -> service.setzeKategorie(0, new BigDecimal("-5"))).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(() -> service.setzeKategorie(Integer.MAX_VALUE, BigDecimal.TEN)).isInstanceOf(ResponseStatusException.class);
-        org.mockito.Mockito.verify(kategorien, org.mockito.Mockito.never()).save(any());
+    void einUngueltigerWertVerhindertAlles() {
+        for (String wert : List.of("-0.01", "999.991", "1000")) {
+            wirdAbgelehntOhneZuSpeichern(new Aenderungen(new AllgemeinAenderung(new BigDecimal(wert)), List.of(aenderung(1, "20"))),
+                    HttpStatus.BAD_REQUEST, "Der Aufschlag muss zwischen 0 und 999,99 Prozent liegen.");
+            wirdAbgelehntOhneZuSpeichern(new Aenderungen(new AllgemeinAenderung(BigDecimal.TEN), List.of(aenderung(1, "20"), aenderung(2, wert))),
+                    HttpStatus.BAD_REQUEST, "Der Aufschlag muss zwischen 0 und 999,99 Prozent liegen.");
+        }
+    }
+
+    @Test
+    void extremeNachkommastellenWerdenSofortAbgelehntStattLangeGerechnet() {
+        for (String wert : List.of("1e-100000000", "1e-11", "0e-100000000", "1e100000000")) {
+            assertTimeoutPreemptively(Duration.ofSeconds(2), () -> {
+                wirdAbgelehntOhneZuSpeichern(new Aenderungen(new AllgemeinAenderung(new BigDecimal(wert)), null),
+                        HttpStatus.BAD_REQUEST, "Der Aufschlag muss zwischen 0 und 999,99 Prozent liegen.");
+                wirdAbgelehntOhneZuSpeichern(new Aenderungen(null, List.of(aenderung(1, wert))),
+                        HttpStatus.BAD_REQUEST, "Der Aufschlag muss zwischen 0 und 999,99 Prozent liegen.");
+            }, wert);
+        }
+        for (String wert : List.of("15.5", "0", "20.00", "1E+2", "15.0000000000")) {
+            service.speichere(new Aenderungen(new AllgemeinAenderung(new BigDecimal(wert)), null));
+            assertThat(service.allgemein()).isEqualByComparingTo(wert);
+        }
+    }
+
+    @Test
+    void fehlendeDoppelteOderUnbekannteKategorieVerhindertAlles() {
+        var allgemein = new AllgemeinAenderung(BigDecimal.TEN);
+        wirdAbgelehntOhneZuSpeichern(new Aenderungen(allgemein, List.of(aenderung(1, "20"), aenderung(null, "5"))),
+                HttpStatus.BAD_REQUEST, "Bei einem Aufschlag fehlt der Ordner. Lade das Fenster neu.");
+        wirdAbgelehntOhneZuSpeichern(new Aenderungen(allgemein, Arrays.asList(aenderung(1, "20"), null)),
+                HttpStatus.BAD_REQUEST, "Bei einem Aufschlag fehlt der Ordner. Lade das Fenster neu.");
+        wirdAbgelehntOhneZuSpeichern(new Aenderungen(allgemein, List.of(aenderung(1, "20"), aenderung(1, "25"))),
+                HttpStatus.BAD_REQUEST, "Ein Ordner kommt doppelt vor. Lade das Fenster neu.");
+        for (int unbekannt : new int[] {0, -1, 99, Integer.MAX_VALUE}) {
+            wirdAbgelehntOhneZuSpeichern(new Aenderungen(allgemein, List.of(aenderung(1, "20"), aenderung(unbekannt, "5"))),
+                    HttpStatus.NOT_FOUND, "Einen der Ordner gibt es nicht mehr. Deine übrigen Eingaben sind noch da, speichere noch einmal.");
+        }
+    }
+
+    private void wirdAbgelehntOhneZuSpeichern(Aenderungen aenderungen, HttpStatus status, String meldung) {
+        Kategorie eins = kategorie(1, "Stahl", null, "7");
+        Kategorie zwei = kategorie(2, "Rohre", eins, null);
+        bestand(eins, zwei);
+
+        assertThatThrownBy(() -> service.speichere(aenderungen)).isInstanceOfSatisfying(ResponseStatusException.class, e -> {
+            assertThat(e.getStatusCode()).isEqualTo(status);
+            assertThat(e.getReason()).isEqualTo(meldung);
+        });
+
+        assertThat(eins.getVerkaufsaufschlagProzent()).isEqualByComparingTo("7");
+        assertThat(zwei.getVerkaufsaufschlagProzent()).isNull();
+        verify(einstellungen, never()).save(any(), any(), any());
+        verify(kategorien, never()).saveAll(any());
+    }
+
+    private void bestand(Kategorie... vorhanden) {
+        when(kategorien.findAlleAufschlagZeilen()).thenAnswer(a -> Stream.of(vorhanden).map(k -> new KategorieAufschlagZeile(k.getId(),
+                k.getParentKategorie() == null ? null : k.getParentKategorie().getId(), k.getBeschreibung(), k.getVerkaufsaufschlagProzent())).toList());
+        doAnswer(a -> {
+            Set<Integer> gesucht = new HashSet<>();
+            a.<Iterable<Integer>>getArgument(0).forEach(gesucht::add);
+            return Stream.of(vorhanden).filter(k -> gesucht.contains(k.getId())).toList();
+        }).when(kategorien).findAllById(any());
+    }
+
+    private static KategorieAenderung aenderung(Integer id, String prozent) {
+        return new KategorieAenderung(id, prozent == null ? null : new BigDecimal(prozent));
     }
 }

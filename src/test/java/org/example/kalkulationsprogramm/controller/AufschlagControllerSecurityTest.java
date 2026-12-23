@@ -52,38 +52,35 @@ class AufschlagControllerSecurityTest {
     @MockitoBean private FrontendUserProfileRepository frontendUserProfileRepository;
 
     private static final String BASIS = "/api/aufschlaege";
-    private static final String KOERPER = "{\"prozent\":10}";
+    private static final String KOERPER = "{\"allgemein\":{\"prozent\":10},\"kategorien\":[{\"id\":1,\"prozent\":20}]}";
 
     @Test
-    @DisplayName("Ohne Anmeldung: 401 bei Berechtigung, Übersicht und Änderungen")
+    @DisplayName("Ohne Anmeldung: 401 bei Berechtigung, Übersicht und Speichern")
     void ohneAnmeldung() throws Exception {
         mockMvc.perform(get(BASIS + "/berechtigung")).andExpect(status().isUnauthorized());
         mockMvc.perform(get(BASIS)).andExpect(status().isUnauthorized());
-        mockMvc.perform(put(BASIS + "/allgemein").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(KOERPER)).andExpect(status().isUnauthorized());
-        mockMvc.perform(put(BASIS + "/kategorien/1").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(KOERPER)).andExpect(status().isUnauthorized());
+        mockMvc.perform(put(BASIS).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(KOERPER)).andExpect(status().isUnauthorized());
         verifyNoInteractions(service, berechtigung);
     }
 
     @Test
     @WithMockUser
-    @DisplayName("Angemeldet, aber ohne CSRF-Token: Änderungen werden mit 403 abgelehnt")
+    @DisplayName("Angemeldet, aber ohne CSRF-Token: Speichern wird mit 403 abgelehnt")
     void ohneCsrf() throws Exception {
-        mockMvc.perform(put(BASIS + "/allgemein").contentType(MediaType.APPLICATION_JSON).content(KOERPER)).andExpect(status().isForbidden());
-        mockMvc.perform(put(BASIS + "/kategorien/1").contentType(MediaType.APPLICATION_JSON).content(KOERPER)).andExpect(status().isForbidden());
+        mockMvc.perform(put(BASIS).contentType(MediaType.APPLICATION_JSON).content(KOERPER)).andExpect(status().isForbidden());
         verifyNoInteractions(service);
     }
 
     @Test
     @WithMockUser
-    @DisplayName("Angemeldet mit CSRF-Token, aber ohne das Recht: Übersicht und Änderungen werden mit 403 abgelehnt, nur die Berechtigung ist abrufbar")
+    @DisplayName("Angemeldet mit CSRF-Token, aber ohne das Recht: Übersicht und Speichern werden mit 403 abgelehnt, nur die Berechtigung ist abrufbar")
     void ohneRecht() throws Exception {
         given(berechtigung.darfAendern(any())).willReturn(false);
         doThrow(new AccessDeniedException("Du darfst die Aufschläge nicht ändern.")).when(berechtigung).verlange(any());
 
         mockMvc.perform(get(BASIS + "/berechtigung")).andExpect(status().isOk());
         mockMvc.perform(get(BASIS)).andExpect(status().isForbidden());
-        mockMvc.perform(put(BASIS + "/allgemein").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(KOERPER)).andExpect(status().isForbidden());
-        mockMvc.perform(put(BASIS + "/kategorien/1").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(KOERPER)).andExpect(status().isForbidden());
+        mockMvc.perform(put(BASIS).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(KOERPER)).andExpect(status().isForbidden());
         verifyNoInteractions(service);
     }
 
@@ -92,9 +89,9 @@ class AufschlagControllerSecurityTest {
     @DisplayName("Angemeldet, mit CSRF-Token und mit dem Recht: es geht")
     void mitRecht() throws Exception {
         given(service.uebersicht()).willReturn(new Uebersicht(null, List.of()));
-        given(service.setzeAllgemein(any())).willReturn(new Uebersicht(null, List.of()));
+        given(service.speichere(any())).willReturn(new Uebersicht(null, List.of()));
 
         mockMvc.perform(get(BASIS)).andExpect(status().isOk());
-        mockMvc.perform(put(BASIS + "/allgemein").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(KOERPER)).andExpect(status().isOk());
+        mockMvc.perform(put(BASIS).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(KOERPER)).andExpect(status().isOk());
     }
 }

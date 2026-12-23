@@ -23,11 +23,11 @@ interface Props {
     onSpeichern: () => void;
 }
 
-/** Was gilt, wenn am Artikel selbst kein Aufschlag steht: der der Kategorie, sonst der allgemeine. */
+/** Was gilt, wenn am Artikel selbst kein Aufschlag steht: der der Kategorie, sonst der für alle Artikel. */
 function geltenderAufschlagText(a: Artikel): string {
     const prozent = a.wirksamProzent == null ? "" : `${formatZahl(a.wirksamProzent, 2)} %`;
     if (a.wirksamQuelle === "KATEGORIE") return `Leer: es gilt ${prozent} von „${a.wirksamVon || "Kategorie"}“.`;
-    if (a.wirksamQuelle === "ALLGEMEIN") return `Leer: es gilt der allgemeine Aufschlag von ${prozent}.`;
+    if (a.wirksamQuelle === "ALLGEMEIN") return `Leer: es gilt ${prozent} von „Alle Artikel“.`;
     return "Leer: es gilt kein Aufschlag, der Preis ist der Einkaufspreis.";
 }
 
