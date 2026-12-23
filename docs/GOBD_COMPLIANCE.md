@@ -438,7 +438,7 @@ storniertAm | digitalAngenommen | inhaltHash | geaendertVon (Id) |
 geaendertAm | aenderungsgrund | ipAdresse [ | steuerart ]
 ```
 
-`steuerart` hängt nur dann hinten dran, wenn sie von `REGEL` abweicht (Kleinunternehmer, V474). So bleiben alle früheren Hashes gültig, und eine nachträgliche Änderung der Steuerart fällt trotzdem auf.
+`steuerart` hängt nur dann hinten dran, wenn sie von `REGEL` abweicht (Kleinunternehmer V474, Bauleistung nach § 13b). So bleiben alle früheren Hashes gültig, und eine nachträgliche Änderung der Steuerart fällt trotzdem auf.
 
 `inhaltHash` ist der SHA-256 des HTML-Inhalts (`htmlInhalt`) zum Zeitpunkt der Aktion. Der Hash wird über die **gespeicherte** Form des Eintrags berechnet, damit er beim Prüfen exakt reproduzierbar ist.
 
@@ -477,7 +477,7 @@ Der Endpoint `GET /api/ausgangs-dokumente/audit/z3-paket?von=JJJJ-MM-TT&bis=JJJJ
 
 | Datei im ZIP | Inhalt |
 |---|---|
-| `dokumente.csv` | Alle Ausgangs-Geschäftsdokumente im Zeitraum (Stammdaten), letzte Spalte `Steuerart` (`REGEL`, `KLEINUNTERNEHMER`; in `INFO.txt` erklärt) |
+| `dokumente.csv` | Alle Ausgangs-Geschäftsdokumente im Zeitraum (Stammdaten), letzte Spalte `Steuerart` (`REGEL`, `KLEINUNTERNEHMER`, `BAULEISTUNG_13B`; in `INFO.txt` erklärt) |
 | `audit.csv` | Vollständiger Audit-Log mit Hash-Kette (chain_index, previous_hash, entry_hash), letzte Spalte `Steuerart` |
 | `nummern_protokoll.csv` | Alle Änderungen an den Nummern-Einstellungen, unabhängig vom Zeitraum |
 | `INFO.txt` | Erklärung des Formats, beim Export geltendes Nummernmuster, Prüfanleitung für Steuerprüfer |

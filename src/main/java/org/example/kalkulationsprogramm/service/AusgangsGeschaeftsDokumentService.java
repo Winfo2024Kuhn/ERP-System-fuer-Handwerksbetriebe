@@ -1544,7 +1544,8 @@ public class AusgangsGeschaeftsDokumentService {
 
     /**
      * Findet ein Dokument nach ID. Nur hier steht, ob es sich auf die aktuelle Umsatzsteuer der
-     * Firma umstellen lässt; in Listen wären das Abfragen je Zeile.
+     * Firma oder auf eine Bauleistung nach § 13b UStG umstellen lässt; in Listen wären
+     * das Abfragen je Zeile.
      */
     public AusgangsGeschaeftsDokumentResponseDto findById(Long id) {
         return ErsatzBezuege.ergaenze(dokumentRepository.findById(id)
@@ -1554,6 +1555,7 @@ public class AusgangsGeschaeftsDokumentService {
                     dto.setSteuerartVorschlag(umstellung.vorschlag());
                     dto.setSteuerartVorschlagGrund(umstellung.grund());
                     dto.setSteuerartSperrgrund(umstellung.sperrgrund());
+                    dto.setBauleistung(umstellung.bauleistung());
                     return dto;
                 })
                 .orElse(null), dokumentRepository::findeErsatzBezuege);

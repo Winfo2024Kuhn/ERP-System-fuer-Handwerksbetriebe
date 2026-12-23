@@ -22,9 +22,10 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Stellt ein noch änderbares Ausgangsdokument auf die Umsatzsteuer der gestellten Rechnung im
- * Vorgang bzw. der Firmeneinstellung um. Der Nettobetrag bleibt, der Bruttobetrag und die Preise
- * von Projekt und Anfrage werden neu gerechnet; die Änderung steht mit Bearbeiter im GoBD-Verlauf.
- * Ist die Steuerart schon die gewünschte, passiert nichts.
+ * Vorgang bzw. der Firmeneinstellung um oder schaltet die Bauleistung nach § 13b UStG ein und aus.
+ * Der Nettobetrag bleibt, der Bruttobetrag und die Preise von Projekt und Anfrage werden neu
+ * gerechnet; die Änderung steht mit Bearbeiter im GoBD-Verlauf. Ist die Steuerart schon die
+ * gewünschte, passiert nichts.
  */
 @Service
 @RequiredArgsConstructor
@@ -100,7 +101,7 @@ public class SteuerartUmstellungService {
     }
 
     private static String bezeichnung(DokumentSteuer steuer) {
-        return steuer.weistSteuerAus() ? steuer.prozentText() + " %" : "keine (Kleinunternehmer)";
+        return steuer.steuerart().bezeichnung(steuer.prozentText() + " %");
     }
 
     private static ResponseStatusException ungueltig(String meldung) {

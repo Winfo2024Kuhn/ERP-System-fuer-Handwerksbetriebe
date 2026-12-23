@@ -77,7 +77,7 @@ export const KundenSteuerFelder: React.FC<KundenSteuerFelderProps> = ({ kundenar
                 <HintergrundInfo
                     titel="USt-IdNr."
                     hintergrund="Die Nummer kommt in die E-Rechnung als Umsatzsteuer-ID des Kunden."
-                    wirkung="Sie ist freiwillig. Wichtig wird sie bei Kunden im EU-Ausland und später bei Bauleistungen an Baufirmen (§ 13b). Steht auf Briefkopf oder Rechnung des Kunden."
+                    wirkung="Sie ist freiwillig. Du brauchst sie bei Kunden im EU-Ausland und bei Bauleistungen an Baubetriebe (§ 13b). Ohne sie lässt sich § 13b im Dokument nicht einschalten. Steht auf Briefkopf oder Rechnung des Kunden."
                 />
             )}
         />

@@ -48,7 +48,7 @@ Rechts in der Leiste: der Speicherstand („Gespeichert“ oder „Ungespeichert
 - **Textbausteine im Bauabschnitt** lassen sich wie alle anderen bearbeiten und löschen. „Aus Bauabschnitt entfernen“ holt sie wieder auf die oberste Ebene, direkt hinter den Abschnitt; eine Entweder-Oder-Variante bringt ihre ganze Gruppe mit.
 - **In Stammdaten speichern:** Weicht eine eingefügte Leistung von der gespeicherten ab, erscheint an der Karte „In Stammdaten speichern“. Auch jeder Textbaustein hat diesen Knopf in seiner Aktionsleiste oben rechts. Im Fenster wählen: „Gespeicherte Leistung überschreiben“ bzw. „Gespeicherten Textbaustein überschreiben“ ersetzt den Eintrag in den Stammdaten (die Leistung bleibt in ihrem Ordner); „Als neue Leistung speichern“ bzw. „Als neuen Textbaustein speichern“ legt einen zusätzlichen Eintrag an, bei Leistungen mit Wahl des Ordners. Die Einheit der Position geht unverändert mit (z. B. „h“ oder „Psch“); ist sie länger als 20 Zeichen, ist „Speichern“ gesperrt, bis sie in der Position gekürzt ist. Angebote und Rechnungen, die es schon gibt, bleiben unverändert, auch das offene Dokument. Standen im gespeicherten Textbaustein Platzhalter (z. B. Kundenname), die im Dokument schon durch echte Werte ersetzt sind, weist ein gelber Hinweis darauf hin; vorgeschlagen ist dann „Als neuen Textbaustein speichern“, und wer trotzdem „ändern“ wählt, wird vor dem Überschreiben noch einmal gefragt.
 - **Zahlungsziel:** unten in der Summenzeile „Zahlungsziel: … Tage = fällig …“. Erlaubt sind 1 bis 365 Tage; bei mehr als 8 Tagen fragt das Programm nach („Langes Zahlungsziel“).
-- **Umsatzsteuer:** 19 %. Unten stehen „Netto:“, „MwSt 19 %:“ und „Brutto:“. Alte Belege zeigen ihren eigenen Satz, z. B. 16 %. Als Kleinunternehmer steht dort nur „Gesamt:“, siehe [Umsatzsteuer und Kleinunternehmer](#umsatzsteuer-und-kleinunternehmer).
+- **Umsatzsteuer:** 19 %. Unten stehen „Netto:“, „MwSt 19 %:“ und „Brutto:“. Alte Belege zeigen ihren eigenen Satz, z. B. 16 %. Als Kleinunternehmer steht dort nur „Gesamt:“, siehe [Umsatzsteuer und Kleinunternehmer](#umsatzsteuer-und-kleinunternehmer), genauso bei einer [Bauleistung an einen Baubetrieb](#bauleistung-an-baubetrieb--13b).
 - **Rabatt:** Knopf „Rabatt“ (neben „Einfügen“) – für einzelne Positionen oder als Pauschalrabatt auf das ganze Dokument.
 - **Andere Rechnungsadresse:** über „Rechnungsadresse bearbeiten“.
 - Gespeichert wird alle 10 Sekunden automatisch. Oben rechts steht dann „Gespeichert“. Gibt es Änderungen, steht dort „Ungespeichert“ und der Knopf „Speichern“; Strg + S speichert immer. „Fertig“ speichert ebenfalls und gibt das Dokument dann für andere frei; klappt das Speichern nicht, bleibst du in der Bearbeitung. Beim Schließen fragt das Programm nur nach, wenn du etwas geändert hast. Gebuchte, stornierte und online angenommene Dokumente schließen ohne Rückfrage, dort gibt es nichts zu speichern. „Nicht gespeichert“ heißt: Du hast etwas geändert, bearbeitest das Dokument aber gerade nicht mehr. Klick oben auf „Bearbeiten“, sobald es frei ist, sonst gehen die Änderungen beim Schließen verloren.
@@ -69,7 +69,28 @@ Wurde im Auftrag schon anders abgerechnet, als du umstellen willst, ist der Knop
 
 Solange umgestellt wird, sind PDF, Drucken und E-Mail kurz gesperrt. Ändert sich die Umsatzsteuer, während das Mailfenster offen ist, geht die E-Mail mit dem alten PDF nicht raus. Schließ dann das Mailfenster, lade die Seite neu und öffne die E-Mail noch einmal.
 
-**Umsatzsteuer nicht geladen:** Kann das Programm die Einstellung nicht laden, zeigt der Editor keine Summe, und PDF und Versand bleiben gesperrt. Mit „Neu laden“ noch einmal versuchen.
+### Bauleistung an Baubetrieb (§ 13b)
+
+Arbeitest du als Handwerker für einen anderen Baubetrieb, führt dein Kunde die Umsatzsteuer selbst ans Finanzamt ab. Das gilt nur, wenn er selbst Bauleistungen erbringt. Lass dir dafür seine Bescheinigung USt 1 TG vom Finanzamt geben.
+
+So geht es im Angebot, in der Auftragsbestätigung oder in der Rechnung:
+1. Im Block „Abschluss“ unter der Gesamtsumme den Schalter **„Bauleistung an Baubetrieb (§ 13b)“** einschalten. Offene Änderungen werden dabei zuerst gespeichert.
+2. Aus 1.000,00 € netto und 1.190,00 € brutto wird ein Betrag: 1.000,00 €. Darunter und auf dem PDF steht der Satz „Steuerschuldnerschaft des Leistungsempfängers (§ 13b UStG).“, auch in der E-Rechnung.
+
+Was du aus dem Dokument erstellst, übernimmt die Einstellung: Aus einem Angebot mit § 13b wird eine Rechnung mit § 13b. Mit demselben Schalter geht es wieder zurück auf 19 %. Bereits verschickte Rechnungen ändern sich nicht. Ein Nachtragsangebot startet immer mit 19 %, dort musst du den Schalter neu einschalten. Stellst du ein Angebot nach dem Verschicken um, gilt für den offenen Online-Link weiter die alte Umsatzsteuer, bis du das Angebot neu verschickst.
+
+Lässt sich der Schalter nicht umlegen, steht der Grund darunter:
+- „Speichere das Dokument zuerst.“: Das Dokument ist neu und noch nie gespeichert.
+- „Wähl zuerst einen Kunden aus.“
+- „Geht nur bei Kunden, die als Firma angelegt sind.“: Beim Kunden die Kundenart „Firma“ wählen, siehe [Kunden](kunden.md).
+- „Beim Kunden fehlt die USt-IdNr. Trag sie beim Kunden ein.“ Das geht in einem zweiten Tab: Kommst du danach zum Dokument zurück, ist der Schalter frei.
+- „In diesem Auftrag gibt es schon eine Rechnung mit anderer Umsatzsteuer. …“
+
+Fehlt die USt-IdNr. später wieder oder ist der Kunde keine Firma mehr, lässt sich die Rechnung weder buchen noch verschicken, bis das beim Kunden stimmt. Keinen Schalter gibt es bei Kleinunternehmern, bei Storno und Gutschrift (sie übernehmen die Umsatzsteuer der Rechnung), bei verschickten und gebuchten Rechnungen und solange du das Dokument nur ansiehst.
+
+### Umsatzsteuer nicht geladen
+
+Kann das Programm die Einstellung nicht laden, zeigt der Editor keine Summe, und PDF und Versand bleiben gesperrt. Mit „Neu laden“ noch einmal versuchen.
 
 ## Material aus dem Lieferanten-Shop einfügen
 
@@ -128,7 +149,7 @@ Muster, Kürzel und Zählweise stellt der Admin unter [Nummern für Belege](eins
 
 1. Unter **Projektmanagement → Projekte** im Reiter „Geschäftsdokumente“ die Auftragsbestätigung (oder das Angebot) anklicken → „Rechnung erstellen“.
 2. Karte „Abschlagsrechnung“ wählen.
-3. Unter „Abschlagsbetrag“ einstellen, wie der Betrag gemeint ist: „Netto absolut“, „Brutto absolut“ oder „Prozentual“ (Prozent der Netto-Auftragssumme). Darunter steht der Betrag in Euro netto. Ohne Umsatzsteuer (Kleinunternehmer) gibt es nur „Betrag“ und „Prozentual“.
+3. Unter „Abschlagsbetrag“ einstellen, wie der Betrag gemeint ist: „Netto absolut“, „Brutto absolut“ oder „Prozentual“ (Prozent der Netto-Auftragssumme). Darunter steht der Betrag in Euro netto. Ohne Umsatzsteuer (Kleinunternehmer oder § 13b) gibt es nur „Betrag“ und „Prozentual“.
 4. „Rechnung erstellen“. Ist der Betrag höher als der Restbetrag, lässt sich nicht bestätigen.
 
 Der Abschlagsbetrag lässt sich im Editor nicht mehr ändern. Für einen anderen Betrag den Entwurf löschen und neu anlegen.

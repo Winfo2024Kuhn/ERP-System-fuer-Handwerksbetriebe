@@ -1,5 +1,6 @@
 import type { BrowserContext, Page, Route } from '@playwright/test';
 import { isoDatum } from '../../src/lib/datum';
+import type { Bauleistung, Steuerart, SteuerartVorschlagGrund } from '../../src/lib/umsatzsteuer';
 
 /**
  * Stubbt alle /api-Routen, die die Seite /dokument-editor beim Oeffnen und
@@ -40,13 +41,15 @@ export interface AusgangsDokumentStand {
     digitalAngenommen?: boolean;
     zahlungszielTage: number;
     /** Umsatzsteuer des Dokuments, wie der Server sie liefert. */
-    steuerart: 'REGEL' | 'KLEINUNTERNEHMER';
+    steuerart: Steuerart;
     mwstSatz: number;
     steuerHinweis: string | null;
     /** Ziel zum Umstellen und warum (Auftrag, stornierte Rechnung oder Firma). */
-    steuerartVorschlag?: 'REGEL' | 'KLEINUNTERNEHMER' | null;
-    steuerartVorschlagGrund?: 'VORGANG' | 'ERSATZRECHNUNG' | 'FIRMENEINSTELLUNG' | null;
+    steuerartVorschlag?: Steuerart | null;
+    steuerartVorschlagGrund?: SteuerartVorschlagGrund | null;
     steuerartSperrgrund?: string | null;
+    /** Schalter „Bauleistung an Baubetrieb (§ 13b)“; ohne Angabe kein Schalter. */
+    bauleistung?: Bauleistung | null;
     /** Dokument haengt direkt am Kunden (kein Projekt): Editor laedt /api/kunden/{id}. */
     kundeId?: number;
 }

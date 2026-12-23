@@ -63,7 +63,7 @@ Nimmt ein Kunde ein Angebot digital an, legt das Programm das Projekt selbst an 
 
 Ein geöffnetes Projekt unter **Projektmanagement → Projekte** zeigt oben Bauvorhaben, „Bezahlt“ oder „Offen“, Kunde, Adresse und Auftragsnummer sowie die Knöpfe „Bearbeiten“, „Baustellenblatt“ und „mit Anfrage zusammenführen“. Daneben stehen:
 
-- **„Brutto“** und **„Netto“**: die Auftragssumme mit und ohne Umsatzsteuer. Ohne Umsatzsteuer (Kleinunternehmer) steht dort nur **„Preis“**.
+- **„Brutto“** und **„Netto“**: die Auftragssumme mit und ohne Umsatzsteuer. Ohne Umsatzsteuer (Kleinunternehmer oder Bauleistung nach § 13b) steht dort nur **„Preis“**.
 - **„Arbeitskosten“**: gebuchte Stunden mal Stundensatz der Tätigkeit.
 - **„Material“**: von Hand erfasste Materialkosten, Artikel aus dem Projekt und zugeordnete Lieferantenrechnungen.
 - **„Gewinn“**: Netto minus Arbeitskosten minus Material.

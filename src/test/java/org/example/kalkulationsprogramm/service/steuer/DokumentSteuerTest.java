@@ -69,7 +69,7 @@ class DokumentSteuerTest {
 
     @Test
     void nachDemVersandUmgestellt_zaehltDerAngenommeneSatz() {
-        DokumentSteuer steuer = DokumentSteuer.angenommen(new BigDecimal("0.1900"),
+        DokumentSteuer steuer = DokumentSteuer.angenommen(null, new BigDecimal("0.1900"),
                 dokument(Steuerart.KLEINUNTERNEHMER, "0"));
 
         assertThat(steuer).isEqualTo(new DokumentSteuer(Steuerart.REGEL, new BigDecimal("0.1900")));
@@ -78,16 +78,44 @@ class DokumentSteuerTest {
     @Test
     void angenommenMitNullProzent_dokumentEntscheidetUeberDenGrund() {
         BigDecimal nullProzent = new BigDecimal("0.0000");
-        assertThat(DokumentSteuer.angenommen(nullProzent, null).steuerart()).isEqualTo(Steuerart.KLEINUNTERNEHMER);
-        assertThat(DokumentSteuer.angenommen(nullProzent, dokument(Steuerart.REGEL, "0.00")).steuerart())
+        assertThat(DokumentSteuer.angenommen(null, nullProzent, null).steuerart()).isEqualTo(Steuerart.KLEINUNTERNEHMER);
+        assertThat(DokumentSteuer.angenommen(null, nullProzent, dokument(Steuerart.REGEL, "0.00")).steuerart())
                 .isEqualTo(Steuerart.REGEL);
     }
 
     @Test
+    void eingefroreneSteuerartGewinnt_auchNachDemUmstellen() {
+        BigDecimal nullProzent = new BigDecimal("0.0000");
+        assertThat(DokumentSteuer.angenommen(Steuerart.BAULEISTUNG_13B, nullProzent, null).steuerart())
+                .isEqualTo(Steuerart.BAULEISTUNG_13B);
+        assertThat(DokumentSteuer.angenommen(Steuerart.BAULEISTUNG_13B, nullProzent,
+                dokument(Steuerart.KLEINUNTERNEHMER, "0")).steuerart()).isEqualTo(Steuerart.BAULEISTUNG_13B);
+        assertThat(DokumentSteuer.angenommen(Steuerart.REGEL, new BigDecimal("0.1600"),
+                dokument(Steuerart.BAULEISTUNG_13B, "0")))
+                .isEqualTo(new DokumentSteuer(Steuerart.REGEL, new BigDecimal("0.1600")));
+    }
+
+    @Test
+    void altFreigabeMitNullProzentOhneDokumentBleibtKleinunternehmer() {
+        // Eine § 13b-Freigabe trägt immer ihre Steuerart; ohne Angabe kann es nur § 19 gewesen sein
+        assertThat(DokumentSteuer.angenommen(null, new BigDecimal("0.0000"), null).steuerart())
+                .isEqualTo(Steuerart.KLEINUNTERNEHMER);
+        assertThat(DokumentSteuer.angenommen(null, new BigDecimal("0.1900"),
+                dokument(Steuerart.BAULEISTUNG_13B, "0")).satz()).isEqualByComparingTo("0.19");
+    }
+
+    @Test
+    void altFreigabeMitNullProzentWirdNieBauleistung_auchWennDasDokumentEsJetztIst() {
+        // Vor V475 gab es § 13b nicht: Der Kunde hat nie eine Bauleistung nach § 13b angenommen
+        assertThat(DokumentSteuer.angenommen(null, new BigDecimal("0.0000"),
+                dokument(Steuerart.BAULEISTUNG_13B, "0"))).isEqualTo(DokumentSteuer.fuer(Steuerart.KLEINUNTERNEHMER));
+    }
+
+    @Test
     void altFreigabeOhneSatzNimmtDasDokument_ohneDokumentDieRegelbesteuerung() {
-        assertThat(DokumentSteuer.angenommen(null, dokument(Steuerart.KLEINUNTERNEHMER, "0")).satz())
+        assertThat(DokumentSteuer.angenommen(null, null, dokument(Steuerart.KLEINUNTERNEHMER, "0")).satz())
                 .isEqualByComparingTo("0");
-        assertThat(DokumentSteuer.angenommen(null, null)).isEqualTo(DokumentSteuer.fuer(Steuerart.REGEL));
-        assertThat(DokumentSteuer.angenommen(new BigDecimal("0.07"), null).satz()).isEqualByComparingTo("0.07");
+        assertThat(DokumentSteuer.angenommen(null, null, null)).isEqualTo(DokumentSteuer.fuer(Steuerart.REGEL));
+        assertThat(DokumentSteuer.angenommen(null, new BigDecimal("0.07"), null).satz()).isEqualByComparingTo("0.07");
     }
 }

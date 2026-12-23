@@ -80,12 +80,14 @@ interface Einstellungen {
     pdfSpeichernOk?: boolean;
     /** Hält die Mailvorlage zurück, bis der Test sie freigibt. */
     vorlageWartet?: Promise<void>;
+    /** Der Server lehnt die E-Rechnung mit diesem Satz ab. */
+    eRechnungFehler?: string;
     /** Antwort von /api/kunden/7 (Dokument mit kundeId 7). */
     kunde?: Record<string, unknown>;
 }
 
 function mockFetch({
-    dokument: abweichung = {}, abzuloesende = [], buchenOk = true, nettoNachBuchung, nachBuchung, buchenFehler, pdfSpeichernOk = true, vorlageWartet = Promise.resolve(), kunde,
+    dokument: abweichung = {}, abzuloesende = [], buchenOk = true, nettoNachBuchung, nachBuchung, buchenFehler, pdfSpeichernOk = true, vorlageWartet = Promise.resolve(), eRechnungFehler, kunde,
 }: Einstellungen = {}) {
     const dokument = { ...basisDokument, ...abweichung };
     let stand: Record<string, unknown> = { ...dokument };
@@ -111,6 +113,9 @@ function mockFetch({
         if (url === '/api/ausgangs-dokumente/1/abzuloesende-freigaben') return jsonAntwort(abzuloesende);
         if (url === '/api/email/template') return vorlageWartet.then(() => jsonAntwort({ subject: 'Betreff', body: '<p>Hallo</p>' }));
         if (url === '/api/kunden/7' && kunde) return jsonAntwort(kunde);
+        if (url === '/api/dokument-generator/zugferd-pdf' && eRechnungFehler) {
+            return Promise.resolve(new Response(JSON.stringify({ message: eRechnungFehler }), { status: 400, headers: { 'content-type': 'application/json' } }));
+        }
         if (url.startsWith('/api/dokument-generator/')) return pdfAntwort();
         if (url.startsWith('/api/formulare/templates/selection')) return jsonAntwort({ templateName: null });
         return jsonAntwort([]);
@@ -558,5 +563,38 @@ describe('Buchen einer einfachen Rechnung, die den Auftrag abschliesst', () => {
         // Export speichert schon selbst vor dem Buchen; das Nachtragen darf
         // kein zweites Speichern ausloesen.
         expect(puts()).toHaveLength(1);
+    });
+});
+
+describe('E-Rechnung, die der Server ablehnt', () => {
+    const GRUND = 'Beim Kunden fehlt die USt-IdNr. Trag sie beim Kunden ein.';
+
+    it('Mailfenster: sagt den Grund und geht nicht mit dem alten PDF auf', async () => {
+        const user = userEvent.setup();
+        starte({ eRechnungFehler: GRUND });
+        // Vorher war das Mailfenster schon einmal mit dem normalen PDF offen.
+        await emailStarten(user);
+        await screen.findByTestId('mailfenster');
+        await act(async () => { mailfenster.props!.onClose(); });
+        await kopfAktion(user, 'Versenden', /Per E-Mail senden/);
+        await user.click(await screen.findByText('ZUGFeRD PDF'));
+
+        expect(await screen.findByText(new RegExp(GRUND))).toBeInTheDocument();
+        expect(aufrufeAn('/api/dokument-generator/zugferd-pdf')).toHaveLength(1);
+        expect(screen.queryByTestId('mailfenster')).not.toBeInTheDocument();
+        expect(aufrufeAn('/api/ausgangs-dokumente/1/buchen')).toHaveLength(0);
+    });
+
+    it('Herunterladen: sagt den Grund und lädt nichts herunter', async () => {
+        const user = userEvent.setup();
+        starte({ dokument: { gebucht: true }, eRechnungFehler: GRUND });
+        await warteAufEditor();
+        await kopfAktion(user, 'Versenden', /PDF herunterladen/);
+        const herunterladen = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => { });
+        await user.click(await screen.findByText('ZUGFeRD PDF'));
+        expect(await screen.findByText(new RegExp(GRUND))).toBeInTheDocument();
+        expect(aufrufeAn('/api/dokument-generator/zugferd-pdf')).toHaveLength(1);
+        expect(herunterladen).not.toHaveBeenCalled();
+        herunterladen.mockRestore();
     });
 });

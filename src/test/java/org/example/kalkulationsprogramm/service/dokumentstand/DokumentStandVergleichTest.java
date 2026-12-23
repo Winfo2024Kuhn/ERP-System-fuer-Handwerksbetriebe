@@ -176,6 +176,22 @@ class DokumentStandVergleichTest {
     }
 
     @Test
+    @DisplayName("Bauleistung § 13b eingeschaltet: Verlauf nennt den Grund, Fingerabdruck unterscheidet 0 % von 0 %")
+    void bauleistungEingeschaltet() {
+        DokumentStandInhalt mit = new DokumentStandInhalt("x", new BigDecimal("100"), new BigDecimal("0.19"),
+                Steuerart.REGEL, null, null, "{}");
+        DokumentStandInhalt bauleistung = new DokumentStandInhalt("x", new BigDecimal("100"), BigDecimal.ZERO,
+                Steuerart.BAULEISTUNG_13B, null, null, "{}");
+        DokumentStandInhalt klein = new DokumentStandInhalt("x", new BigDecimal("100"), BigDecimal.ZERO,
+                Steuerart.KLEINUNTERNEHMER, null, null, "{}");
+        assertThat(DokumentStandVergleich.aenderungen(mit, bauleistung))
+                .containsExactly("Umsatzsteuer: 19 % → keine (Bauleistung § 13b)");
+        assertThat(DokumentStandVergleich.aenderungen(bauleistung, klein))
+                .containsExactly("Umsatzsteuer: keine (Bauleistung § 13b) → keine (Kleinunternehmer)");
+        assertThat(bauleistung.fingerabdruck()).isNotEqualTo(klein.fingerabdruck());
+    }
+
+    @Test
     @DisplayName("Fingerabdruck alter Stände bleibt gleich, nur Kleinunternehmer ändert ihn")
     void fingerabdruckAlterStaende() throws Exception {
         DokumentStandInhalt regel = new DokumentStandInhalt("Tor", new BigDecimal("100.00"), new BigDecimal("0.1900"),

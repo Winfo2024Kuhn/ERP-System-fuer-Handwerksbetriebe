@@ -7,7 +7,7 @@
  */
 
 /** Kommt eine weitere Art dazu, verlangen WEIST_STEUER_AUS und KURZ_VERMERK ihre Angaben. */
-export type Steuerart = 'REGEL' | 'KLEINUNTERNEHMER';
+export type Steuerart = 'REGEL' | 'KLEINUNTERNEHMER' | 'BAULEISTUNG_13B';
 
 /**
  * Warum der Server vorschlägt, ein Dokument umzustellen: Im Auftrag wurde schon anders
@@ -23,10 +23,18 @@ export interface Umsatzsteuer {
     hinweis: string | null;
 }
 
+/** Schalter „Bauleistung an Baubetrieb (§ 13b)“ am Dokument, wie der Server ihn vorgibt. */
+export interface Bauleistung {
+    aktiv: boolean;
+    /** Warum das Umschalten gerade nicht geht; null = es geht. */
+    sperrgrund: string | null;
+}
+
 /** Kurzer Vermerk für enge Stellen (Summenzeile unten im Editor). */
 const KURZ_VERMERK: Record<Steuerart, string | null> = {
     REGEL: null,
     KLEINUNTERNEHMER: 'ohne Umsatzsteuer (§ 19 UStG)',
+    BAULEISTUNG_13B: 'ohne Umsatzsteuer (§ 13b UStG)',
 };
 
 export const kurzVermerk = (steuerart: Steuerart): string | null => KURZ_VERMERK[steuerart];
@@ -35,6 +43,7 @@ export const kurzVermerk = (steuerart: Steuerart): string | null => KURZ_VERMERK
 const WEIST_STEUER_AUS: Record<Steuerart, boolean> = {
     REGEL: true,
     KLEINUNTERNEHMER: false,
+    BAULEISTUNG_13B: false,
 };
 
 /**

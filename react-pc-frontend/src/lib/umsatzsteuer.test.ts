@@ -45,6 +45,14 @@ describe('mitSteuer und nettoAusBrutto', () => {
     });
 });
 
+describe('Bauleistung an Baubetrieb (§ 13b)', () => {
+    it('rechnet wie beim Kleinunternehmer mit einem Betrag, hat aber einen eigenen Vermerk', () => {
+        expect(istSteuerfrei({ steuerart: 'BAULEISTUNG_13B' })).toBe(true);
+        expect(kurzVermerk('BAULEISTUNG_13B')).toBe('ohne Umsatzsteuer (§ 13b UStG)');
+        expect(kurzVermerk('KLEINUNTERNEHMER')).toBe('ohne Umsatzsteuer (§ 19 UStG)');
+    });
+});
+
 describe('steuerAusDokument', () => {
     it('liest Art, Satz und Hinweis aus dem Dokument', () => {
         expect(steuerAusDokument({ steuerart: 'KLEINUNTERNEHMER', mwstSatz: 0, steuerHinweis: 'Steuerfrei als Kleinunternehmer nach § 19 UStG.' }))

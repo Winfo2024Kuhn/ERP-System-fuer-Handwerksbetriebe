@@ -31,7 +31,7 @@ import org.openpdf.text.pdf.PdfPTable;
  * {@link AbrechnungsverlaufPdfDto#differenzZeile()} umbenennen oder ausblenden. Ausblenden
  * entfernt nur die Zeile, die Betraege bleiben gleich — die Spalte geht dann bewusst nicht mehr auf.
  *
- * <p>Ohne Umsatzsteuer (Kleinunternehmer) gibt es nur einen Betrag je Zeile, keine Woerter
+ * <p>Ohne Umsatzsteuer (Kleinunternehmer, § 13b UStG) gibt es nur einen Betrag je Zeile, keine Woerter
  * „netto“/„brutto“ und unter dem Zahlbetrag den Hinweis der Steuerart.
  */
 public final class RechnungAbrechnungsstandPdf {

@@ -147,6 +147,16 @@ public class DokumentFreigabe
     private BigDecimal mwstSatz;
 
     /**
+     * Steuerart zum Versand-Zeitpunkt. 0 % können mehrere Gründe haben, deshalb reicht
+     * {@link #mwstSatz} allein nicht. NULL bei Alt-Freigaben (vor V475); dann leitet
+     * {@code DokumentSteuer.angenommen} sie aus Satz und Dokument ab,
+     * bei eingefrorenem Satz nie § 13b UStG.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 30)
+    private Steuerart steuerart;
+
+    /**
      * HMAC-SHA256 über UUID und den zuletzt verschickten Bestätigungscode. Der Code
      * selbst wird nie gespeichert. NULL = kein gültiger Code offen (nie angefordert,
      * bereits verbraucht oder nach zu vielen Fehlversuchen gesperrt).

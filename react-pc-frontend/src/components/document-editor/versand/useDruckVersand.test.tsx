@@ -3,6 +3,7 @@ import { act, renderHook, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../ui/toast';
 import { halteStandFest } from '../../dokument/staende/staendeApi';
+import { druckePdf, erzeugePdf } from './pdfAblage';
 import type { VersandKontext } from './versandTypen';
 import { useDruckVersand } from './useDruckVersand';
 
@@ -26,7 +27,7 @@ async function drucke(abweichung: Partial<VersandKontext>) {
     return k;
 }
 
-beforeEach(() => vi.mocked(halteStandFest).mockClear());
+beforeEach(() => { vi.mocked(halteStandFest).mockClear(); vi.mocked(druckePdf).mockClear(); });
 
 describe('useDruckVersand', () => {
     it('hält den gedruckten Stand fest', async () => {
@@ -38,6 +39,13 @@ describe('useDruckVersand', () => {
         await drucke({ lage: 'nichtSpeicherbar' });
         expect(halteStandFest).not.toHaveBeenCalled();
         expect(await screen.findByText(/^Der Ausdruck steht nicht im Verlauf/)).toBeInTheDocument();
+    });
+
+    it('zeigt den Satz des Servers und druckt nichts, wenn er das PDF ablehnt', async () => {
+        vi.mocked(erzeugePdf).mockRejectedValueOnce(new Error('Beim Kunden fehlt die USt-IdNr. Trag sie beim Kunden ein.'));
+        await drucke({});
+        expect(await screen.findByText(/Beim Kunden fehlt die USt-IdNr\. Trag sie beim Kunden ein\./)).toBeInTheDocument();
+        expect(druckePdf).not.toHaveBeenCalled();
     });
 
     it('bucht eine Rechnung nicht, wenn das Speichern scheitert', async () => {

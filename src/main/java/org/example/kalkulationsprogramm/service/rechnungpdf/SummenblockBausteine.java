@@ -212,7 +212,7 @@ public final class SummenblockBausteine {
         sumTable.addCell(linie);
     }
 
-    /** Pflichthinweis unter der Summe, z.B. zur Kleinunternehmerregelung; ohne Hinweis passiert nichts. */
+    /** Pflichthinweis unter der Summe, z.B. Kleinunternehmer oder § 13b UStG; ohne Hinweis passiert nichts. */
     public static void steuerHinweis(PdfPTable sumTable, DokumentSteuer steuer) {
         if (steuer.hinweis() == null) {
             return;

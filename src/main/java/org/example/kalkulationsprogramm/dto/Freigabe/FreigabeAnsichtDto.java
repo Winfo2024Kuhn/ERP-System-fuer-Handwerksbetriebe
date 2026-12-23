@@ -50,8 +50,9 @@ public class FreigabeAnsichtDto
     private BigDecimal mwstProzent;
 
     /**
-     * Pflichthinweis, wenn keine Umsatzsteuer anfällt (Kleinunternehmer nach § 19 UStG), sonst
-     * {@code null}. Mit Hinweis zeigt die Seite keine Steuerzeile und kein „netto“/„brutto“.
+     * Pflichthinweis, wenn keine Umsatzsteuer anfällt (Kleinunternehmer nach § 19 UStG,
+     * Bauleistung nach § 13b UStG), sonst {@code null}. Mit Hinweis zeigt die Seite keine
+     * Steuerzeile und kein „netto“/„brutto“.
      */
     private String steuerHinweis;
 

@@ -255,7 +255,7 @@ Antworten mit einer Anfrage tragen neben `betrag` (brutto) auch `betragNetto`; b
 | `POST` | `/zugferd/extract` | Rechnungsdaten aus einer hochgeladenen (ZUGFeRD-)PDF lesen |
 | `POST` | `/zugferd/extract-ai` | PDF per KI auslesen (Anfrage oder Auftragsbestätigung) |
 | `POST` | `/{anfrageID}/dokumente` | Dokumente zur Anfrage hochladen |
-| `POST` | `/{anfrageID}/zugferd` | ZUGFeRD-PDF aus PDF und Rechnungsdaten erzeugen |
+| `POST` | `/{anfrageID}/zugferd` | ZUGFeRD-PDF aus PDF und Rechnungsdaten erzeugen; `400` `{message}` wie `/api/dokument-generator/zugferd-pdf` |
 | `GET` | `/{anfrageID}/dokumente` | Dokumente der Anfrage (optional `gruppe`) |
 | `GET` | `/{anfrageID}/email-dokumente` | Versendbare Dokumente (Anfrage, AB) für den Mail-Dialog |
 | `DELETE` | `/{anfrageID}/dokumente/{dokumentID}` | Dokument der Anfrage löschen |
@@ -306,7 +306,7 @@ Antworten mit einem Projekt tragen neben `bruttoPreis` auch `nettoPreis`; beim K
 | `DELETE` | `/{projektID}` | Projekt löschen |
 | `POST` | `/zugferd/extract` | Rechnungsdaten aus einer (ZUGFeRD-)PDF lesen |
 | `POST` | `/zugferd/extract-ai` | PDF per KI auslesen, bei Fehler Standard-Auslesung |
-| `POST` | `/{projektID}/zugferd` | ZUGFeRD-PDF aus PDF und Rechnungsdaten erzeugen |
+| `POST` | `/{projektID}/zugferd` | ZUGFeRD-PDF aus PDF und Rechnungsdaten erzeugen; `400` `{message}` wie `/api/dokument-generator/zugferd-pdf` |
 | `POST` | `/{projektID}/dokumente` | Dokumente zum Projekt hochladen |
 | `GET` | `/{projektID}/dokumente` | Dokumente des Projekts |
 | `GET` | `/{projektID}/rechnungen` | Rechnungen des Projekts |
@@ -401,7 +401,7 @@ Angebote, Auftragsbestätigungen, Rechnungen, Mahnungen usw. als Ausgangsdokumen
 |---|---|---|
 | `GET` | `/freigabe-status` | Jüngste digitale Freigabe je Dokument (`ids`) |
 | `GET` | `/{id}/freigabe-audit` | Nachweis einer angenommenen Freigabe (E-Mail, IP, Zeit, Hash) |
-| `GET` | `/{id}` | Einzelnes Dokument. Wie alle Antworten mit diesem Dokument (auch die Listen) mit `ersatzFuerId`/`ersatzFuerNummer` bzw. `ersetztDurchId`/`ersetztDurchNummer` („Neue Rechnung aus Storno“; `ersetztDurch…` auch an der Stornorechnung; sonst `null`). Umsatzsteuer: `steuerart` (`REGEL`, `KLEINUNTERNEHMER`), `mwstSatz` (Anteil, nie `null`), `steuerHinweis` (Pflichttext oder `null`). Nur hier und in Antworten auf `POST`/`PUT`: `steuerartVorschlag` (worauf sich das noch änderbare Dokument umstellen lässt, sonst `null`), `steuerartVorschlagGrund` (`VORGANG`: die gestellte Rechnung im Auftrag hat diese Steuerart; `ERSATZRECHNUNG` bzw. `FIRMENEINSTELLUNG`: kommt aus der Einstellung unter Firma; `null` ohne Vorschlag) und `steuerartSperrgrund` (warum das Umstellen nicht geht) |
+| `GET` | `/{id}` | Einzelnes Dokument. Wie alle Antworten mit diesem Dokument (auch die Listen) mit `ersatzFuerId`/`ersatzFuerNummer` bzw. `ersetztDurchId`/`ersetztDurchNummer` („Neue Rechnung aus Storno“; `ersetztDurch…` auch an der Stornorechnung; sonst `null`). Umsatzsteuer: `steuerart` (`REGEL`, `KLEINUNTERNEHMER`, `BAULEISTUNG_13B`), `mwstSatz` (Anteil, nie `null`), `steuerHinweis` (Pflichttext oder `null`). Nur hier und in Antworten auf `POST`/`PUT`: `steuerartVorschlag` (worauf sich das noch änderbare Dokument umstellen lässt, sonst `null`), `steuerartVorschlagGrund` (`VORGANG`: die gestellte Rechnung im Auftrag hat diese Steuerart; `ERSATZRECHNUNG` bzw. `FIRMENEINSTELLUNG`: kommt aus der Einstellung unter Firma; `null` ohne Vorschlag), `steuerartSperrgrund` (warum das Umstellen nicht geht) und `bauleistung` (Schalter „Bauleistung an Baubetrieb (§ 13b)“: `{aktiv, sperrgrund}`; `sperrgrund` = warum er sich gerade nicht umlegen lässt, sonst `null`; `bauleistung` selbst ist `null`, wenn es keinen Schalter gibt: Betrieb ist Kleinunternehmer (auch bei einem § 13b-Dokument), Storno/Gutschrift, nicht mehr änderbar) |
 | `GET` | `/projekt/{projektId}` | Alle Dokumente eines Projekts |
 | `GET` | `/anfrage/{anfrageId}` | Alle Dokumente einer Anfrage |
 | `GET` | `/projekt/{projektId}/geerbte-rechnungsadresse` | Zuletzt bearbeitete Rechnungsanschrift im Projekt (zum Vorbelegen) |
@@ -421,7 +421,7 @@ Angebote, Auftragsbestätigungen, Rechnungen, Mahnungen usw. als Ausgangsdokumen
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `PUT` | `/{id}/steuerart` | Dokument auf die Umsatzsteuer der gestellten Rechnung im Auftrag oder der Firmeneinstellung umstellen (siehe `steuerartVorschlag`). Body `{ "steuerart": "KLEINUNTERNEHMER" }`, Antwort wie `GET /{id}`. Der Nettobetrag bleibt, Brutto sowie Projekt- und Anfragepreis werden neu gerechnet, Eintrag im Prüfprotokoll; gleiche Steuerart = keine Änderung. Rechte wie `PUT /{id}` (`401`, `409` ohne Bearbeitungssperre). `404` „Dokument nicht gefunden.“ `400` `{message}`: ungültiger Wert, Wert passt weder zur gestellten Rechnung im Auftrag noch zur Einstellung unter Firma, Dokument schon verschickt oder gebucht, Storno/Gutschrift (hängt am Original), im Auftrag gibt es schon eine Rechnung mit anderer Umsatzsteuer |
+| `PUT` | `/{id}/steuerart` | Dokument auf die Umsatzsteuer der gestellten Rechnung im Auftrag oder der Firmeneinstellung umstellen (siehe `steuerartVorschlag`) oder § 13b ein- (`BAULEISTUNG_13B`) und ausschalten (`REGEL`); beides nicht beim Kleinunternehmer (`400`), außer die gestellte Rechnung im Auftrag hat diese Steuerart. Body `{ "steuerart": "KLEINUNTERNEHMER" }`, Antwort wie `GET /{id}`. Der Nettobetrag bleibt, Brutto sowie Projekt- und Anfragepreis werden neu gerechnet, Eintrag im Prüfprotokoll; gleiche Steuerart = keine Änderung. Rechte wie `PUT /{id}` (`401`, `409` ohne Bearbeitungssperre). `404` „Dokument nicht gefunden.“ `400` `{message}`: ungültiger Wert, Wert passt weder zur gestellten Rechnung im Auftrag noch zur Einstellung unter Firma, Dokument schon verschickt oder gebucht, Storno/Gutschrift (hängt am Original), im Auftrag gibt es schon eine Rechnung mit anderer Umsatzsteuer. Beim Einschalten von § 13b zusätzlich „Wähl zuerst einen Kunden aus.“, „Geht nur bei Kunden, die als Firma angelegt sind.“, „Beim Kunden fehlt die USt-IdNr. Trag sie beim Kunden ein.“ – dieselben Texte kommen beim Buchen und beim Buchen nach dem E-Mail-Versand einer § 13b-Rechnung |
 
 ### AusgangsDokumentPdfController
 
@@ -458,7 +458,7 @@ Versionsverlauf eines Ausgangsdokuments („Stände wie bei git“). Ein Stand e
 | `POST` | `/festhalten` | Stand ohne PDF festhalten (Drucken und PDF-Knopf bei Angebot, Nachtragsangebot, AB – diese Wege rufen `pdf-speichern` nicht auf). Gleiche Regeln wie nach `pdf-speichern`, Benutzer aus der Anmeldung, keine Sperre nötig. Antwort `{festgehalten, stand}`; bei gleichem Inhalt `festgehalten=false`, `stand=null`. `404`, wenn das Dokument fehlt |
 | `GET` | `/{standId}` | Ein Stand mit Inhalt (`betreff, datum, steuerart, mwstSatz, steuerHinweis, zahlungszielTage, rechnungsadresseOverride, positionenJson, htmlInhalt`) und `dokumentBearbeitbar` (ob das aktuelle Dokument noch geändert werden darf); `404`, wenn er nicht zu diesem Dokument gehört |
 | `GET` | `/{standId}/pdf` | Das beim Export gespeicherte PDF (inline); `404`, wenn es nicht aufbewahrt ist |
-| `POST` | `/{standId}/wiederherstellen` | Inhalt des Stands wieder zum aktuellen machen (Datum bleibt). Nicht exportierte Änderungen werden vorher als Stand `VOR_WIEDERHERSTELLEN` gesichert; Eintrag im Prüfprotokoll. Erhöht `wiederherstellungsZaehler` des Dokuments um 1 (ein Editor mit altem Zähler kann danach nicht mehr überschreiben). Antwort wie `PUT /{id}`. `400` Umsatzsteuer des Stands passt nicht zur gestellten Rechnung im Auftrag, gebucht/angenommen/storniert, Stand schon aktuell oder Übernahme fehlgeschlagen, `404` unbekannter Stand, `409` andere Person hält die Bearbeitungssperre |
+| `POST` | `/{standId}/wiederherstellen` | Inhalt des Stands wieder zum aktuellen machen (Datum bleibt). Nicht exportierte Änderungen werden vorher als Stand `VOR_WIEDERHERSTELLEN` gesichert; Eintrag im Prüfprotokoll. Erhöht `wiederherstellungsZaehler` des Dokuments um 1 (ein Editor mit altem Zähler kann danach nicht mehr überschreiben). Antwort wie `PUT /{id}`. `400` Umsatzsteuer des Stands passt nicht zur gestellten Rechnung im Auftrag oder beim Kleinunternehmer nicht zur Einstellung unter Firma, § 13b-Stand und am Kunden fehlt etwas, gebucht/angenommen/storniert, Stand schon aktuell oder Übernahme fehlgeschlagen, `404` unbekannter Stand, `409` andere Person hält die Bearbeitungssperre |
 
 ### AusgangsGeschaeftsDokumentAuditController
 
@@ -484,7 +484,7 @@ Prüfprotokoll (GoBD) der Ausgangsdokumente.
 | `GET` | `/zugferd-pruefung` | Reichen die Firmendaten für eine E-Rechnung? `204` = ja, sonst `422` mit Meldung |
 | `POST` | `/zugferd-pdf` | ZUGFeRD-PDF (E-Rechnung) erzeugen |
 
-Umsatzsteuer bei `/pdf`, `/preview` und `/zugferd-pdf`: `standId` (gespeicherter Stand wird gedruckt, es gelten dessen Steuerart und Satz; passt er nicht zur Dokumentnummer: `400` „Dieser Stand gehört nicht zum Dokument.“), sonst Steuerart und Satz des gespeicherten Dokuments mit dieser Nummer, sonst `steuerart` aus dem Request, sonst die Firmeneinstellung. `/zugferd-pdf`: `400` `{message}`, wenn das Dokument 0 % Umsatzsteuer ohne Kleinunternehmer trägt (keine gültige E-Rechnung möglich).
+Umsatzsteuer bei `/pdf`, `/preview` und `/zugferd-pdf`: `standId` (gespeicherter Stand wird gedruckt, es gelten dessen Steuerart und Satz; passt er nicht zur Dokumentnummer: `400` „Dieser Stand gehört nicht zum Dokument.“), sonst Steuerart und Satz des gespeicherten Dokuments mit dieser Nummer, sonst `steuerart` aus dem Request, sonst die Firmeneinstellung. `/zugferd-pdf`: `400` `{message}`, wenn das Dokument 0 % Umsatzsteuer ohne Grund (Kleinunternehmer oder § 13b) trägt oder bei § 13b die gültige USt-IdNr. des Kunden fehlt, egal welcher Dokumenttyp (keine gültige E-Rechnung möglich).
 
 ### FormularTemplateController
 
@@ -2207,7 +2207,7 @@ Bereich „Aktuelles“ der Firmen-Website; ganzer Pfad nur für Admins. Ganze B
 |---|---|---|
 | `GET` | `/` | Firmendaten |
 | `PUT` | `/` | Firmendaten speichern *(nur Admin)*. `kleinunternehmer` fehlt oder ist `null`: Einstellung bleibt |
-| `GET` | `/umsatzsteuer` | Umsatzsteuer für neue Dokumente: `{steuerart, satz (Anteil), hinweis}` (alle Angemeldeten) |
+| `GET` | `/umsatzsteuer` | Umsatzsteuer für neue Dokumente: `{steuerart, satz (Anteil), hinweis}`, nie `BAULEISTUNG_13B` (alle Angemeldeten) |
 | `POST` | `/logo` | Firmenlogo hochladen (PNG, JPEG, WebP) *(nur Admin)* |
 | `GET` | `/logo` | Firmenlogo (alle Angemeldeten) |
 | `DELETE` | `/logo` | Firmenlogo löschen *(nur Admin)* |
@@ -2419,7 +2419,7 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/{uuid}` | Daten für die Freigabe-Seite (Status `PENDING`, `ACCEPTED`, `EXPIRED`, `REVOKED`). `steuerHinweis`: Pflichttext statt der Umsatzsteuer-Zeile oder `null` |
+| `GET` | `/{uuid}` | Daten für die Freigabe-Seite (Status `PENDING`, `ACCEPTED`, `EXPIRED`, `REVOKED`). `steuerHinweis`: Pflichttext statt der Umsatzsteuer-Zeile (Kleinunternehmer oder § 13b, wie beim Versand) oder `null` |
 | `GET` | `/{uuid}/pdf` | PDF zur Freigabe (nur solange sie nicht abgelaufen ist) |
 | `DELETE` | `/{uuid}/pdf` | PDF vom abgelaufenen oder zurückgezogenen Link lösen (`204`); die Datei bleibt im ERP. Offen oder angenommen: `409`, unbekannt: `404` |
 | `POST` | `/{uuid}/code` | Sechsstelligen Bestätigungscode an den Kunden schicken |

@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { SteuerLeiste } from './SteuerLeiste';
-import { KLEINUNTERNEHMER, REGEL } from './steuerTestHilfe';
+import { BAULEISTUNG, KLEINUNTERNEHMER, REGEL } from './steuerTestHilfe';
 
 const basis = {
     steuer: REGEL, fehler: null, onNeuLaden: vi.fn(),
@@ -35,22 +35,33 @@ describe('SteuerLeiste', () => {
 
     it('bietet auch den Weg zurück an', () => {
         render(<SteuerLeiste {...basis} steuer={KLEINUNTERNEHMER} vorschlag="REGEL" />);
-        expect(screen.getByText('Dieses Dokument rechnet noch ohne Umsatzsteuer. Unter Firma ist Kleinunternehmer nicht eingestellt.')).toBeInTheDocument();
+        expect(screen.getByText('Dieses Dokument rechnet noch ohne Umsatzsteuer (§ 19). Unter Firma ist Kleinunternehmer nicht eingestellt.')).toBeInTheDocument();
     });
 
     it.each([
         ['ERSATZRECHNUNG', 'KLEINUNTERNEHMER', 0.19, 'Diese Rechnung hat die 19 % Umsatzsteuer der stornierten Rechnung übernommen. Unter Firma ist Kleinunternehmer eingestellt.'],
         ['ERSATZRECHNUNG', 'KLEINUNTERNEHMER', 0.16, 'Diese Rechnung hat die 16 % Umsatzsteuer der stornierten Rechnung übernommen. Unter Firma ist Kleinunternehmer eingestellt.'],
-        ['ERSATZRECHNUNG', 'REGEL', 0, 'Diese Rechnung ist ohne Umsatzsteuer, wie die stornierte Rechnung. Unter Firma ist Kleinunternehmer nicht eingestellt.'],
-        ['VORGANG', 'KLEINUNTERNEHMER', 0.19, 'In diesem Auftrag gibt es schon eine Rechnung ohne Umsatzsteuer. Stell dieses Dokument genauso ein.'],
+        ['ERSATZRECHNUNG', 'REGEL', 0, 'Diese Rechnung ist ohne Umsatzsteuer (§ 19), wie die stornierte Rechnung. Unter Firma ist Kleinunternehmer nicht eingestellt.'],
+        ['VORGANG', 'KLEINUNTERNEHMER', 0.19, 'In diesem Auftrag gibt es schon eine Rechnung ohne Umsatzsteuer (§ 19). Stell dieses Dokument genauso ein.'],
         ['VORGANG', 'REGEL', 0, 'In diesem Auftrag gibt es schon eine Rechnung mit Umsatzsteuer. Stell dieses Dokument genauso ein.'],
         ['FIRMENEINSTELLUNG', 'KLEINUNTERNEHMER', 0.1353, 'Dieses Dokument rechnet noch mit 13,53 % Umsatzsteuer. Unter Firma ist Kleinunternehmer eingestellt.'],
-        ['FIRMENEINSTELLUNG', 'REGEL', 0, 'Dieses Dokument rechnet noch ohne Umsatzsteuer. Unter Firma ist Kleinunternehmer nicht eingestellt.'],
+        ['FIRMENEINSTELLUNG', 'REGEL', 0, 'Dieses Dokument rechnet noch ohne Umsatzsteuer (§ 19). Unter Firma ist Kleinunternehmer nicht eingestellt.'],
     ] as const)('nennt den Grund %s mit Ziel %s (Satz %s)', (vorschlagGrund, vorschlag, satz, text) => {
         const steuer = satz === 0 ? KLEINUNTERNEHMER : { ...REGEL, satz };
         render(<SteuerLeiste {...basis} steuer={steuer} vorschlag={vorschlag} vorschlagGrund={vorschlagGrund} />);
         expect(screen.getByText(text)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Umsatzsteuer umstellen' })).toBeEnabled();
+    });
+
+    it.each([
+        ['VORGANG', REGEL, 'BAULEISTUNG_13B', 'In diesem Auftrag gibt es schon eine Rechnung ohne Umsatzsteuer (§ 13b). Stell dieses Dokument genauso ein.'],
+        ['VORGANG', BAULEISTUNG, 'REGEL', 'In diesem Auftrag gibt es schon eine Rechnung mit Umsatzsteuer. Stell dieses Dokument genauso ein.'],
+        ['VORGANG', BAULEISTUNG, 'KLEINUNTERNEHMER', 'In diesem Auftrag gibt es schon eine Rechnung ohne Umsatzsteuer (§ 19). Stell dieses Dokument genauso ein.'],
+        ['ERSATZRECHNUNG', BAULEISTUNG, 'KLEINUNTERNEHMER', 'Diese Rechnung ist ohne Umsatzsteuer (§ 13b), wie die stornierte Rechnung. Unter Firma ist Kleinunternehmer eingestellt.'],
+        ['FIRMENEINSTELLUNG', BAULEISTUNG, 'KLEINUNTERNEHMER', 'Dieses Dokument rechnet noch ohne Umsatzsteuer (§ 13b). Unter Firma ist Kleinunternehmer eingestellt.'],
+    ] as const)('§ 13b: Grund %s nennt den Paragrafen, damit „ohne“ eindeutig ist', (vorschlagGrund, steuer, vorschlag, text) => {
+        render(<SteuerLeiste {...basis} steuer={steuer} vorschlag={vorschlag} vorschlagGrund={vorschlagGrund} />);
+        expect(screen.getByText(text)).toBeInTheDocument();
     });
 
     it('sperrt den Knopf mit sichtbarem Sperrgrund', () => {

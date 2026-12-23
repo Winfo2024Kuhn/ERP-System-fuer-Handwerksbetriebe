@@ -15,7 +15,7 @@ interface Props {
  * Betrag „netto groß, brutto klein darunter“ (Nutzerentscheid 12.12.2026): Der Betrieb rechnet
  * netto, der Bruttobetrag steht nur zur Kontrolle klein und grau darunter. Fehlt netto (Altdaten),
  * wird brutto zum Hauptwert und als „brutto“ gekennzeichnet; fehlt beides, steht „–“. Ohne
- * Umsatzsteuer (netto = brutto, z. B. Kleinunternehmer) steht der Betrag nur einmal da.
+ * Umsatzsteuer (netto = brutto, z. B. Kleinunternehmer oder § 13b) steht der Betrag nur einmal da.
  * Vorzeichen (Gutschrift, Storno) werden unverändert übernommen. Rechtsbündig mit `tabular-nums`.
  */
 export function BetragNettoBrutto({ netto, brutto, groesse = 'normal', className }: Props) {

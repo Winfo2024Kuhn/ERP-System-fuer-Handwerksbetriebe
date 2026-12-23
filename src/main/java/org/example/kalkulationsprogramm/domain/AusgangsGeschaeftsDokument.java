@@ -84,7 +84,7 @@ public class AusgangsGeschaeftsDokument {
     @Column(precision = 5, scale = 4)
     private BigDecimal mwstSatz;
 
-    /** Grund für den Satz (Regelbesteuerung, Kleinunternehmer); {@link #mwstSatz} folgt ihr. */
+    /** Grund für den Satz (Regelbesteuerung, Kleinunternehmer, Bauleistung § 13b); {@link #mwstSatz} folgt ihr. */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private Steuerart steuerart = Steuerart.REGEL;

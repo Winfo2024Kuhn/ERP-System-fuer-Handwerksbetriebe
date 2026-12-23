@@ -48,7 +48,7 @@ public final class DokumentBetrag {
 
     /**
      * Steuersatz des Dokuments, sonst des Vorgängers, sonst der Steuerart. Ein Dokument ohne
-     * Umsatzsteuer (Kleinunternehmer) bekommt nie den Satz des Vorgängers.
+     * Umsatzsteuer (Kleinunternehmer, § 13b UStG) bekommt nie den Satz des Vorgängers.
      */
     public static BigDecimal mwstSatz(AusgangsGeschaeftsDokument dokument) {
         return DokumentSteuer.aus(dokument).satz();

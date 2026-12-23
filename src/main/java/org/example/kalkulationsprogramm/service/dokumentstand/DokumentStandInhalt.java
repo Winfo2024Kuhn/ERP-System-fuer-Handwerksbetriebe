@@ -41,8 +41,8 @@ public record DokumentStandInhalt(String betreff, BigDecimal betragNetto, BigDec
     /**
      * SHA-256 (hex, 64 Zeichen) über den normalisierten Inhalt: Beträge ohne nachlaufende Nullen,
      * JSON ohne Leerraum-Unterschiede. Leerer Text und {@code null} zählen gleich. Die Steuerart
-     * zählt nur mit, wenn sie von der Regelbesteuerung abweicht: Fingerabdrücke von Ständen aus der
-     * Zeit vor der Kleinunternehmer-Einstellung bleiben so gültig.
+     * zählt nur mit, wenn sie von der Regelbesteuerung abweicht (Kleinunternehmer, § 13b UStG):
+     * Fingerabdrücke von Ständen aus der Zeit vor der Kleinunternehmer-Einstellung bleiben so gültig.
      */
     public String fingerabdruck() {
         String text = String.join(TRENNER,

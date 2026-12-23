@@ -159,7 +159,8 @@ public class AnfrageDokumentController {
 
             return ResponseEntity.status(HttpStatus.CREATED).body(dto);
         } catch (FirmenstammdatenUnvollstaendigException | ResponseStatusException e) {
-            // Fehlende Firmendaten oder 0 % ohne Grund: sprechende Antwort über den RestExceptionHandler
+            // Fehlende Firmendaten, 0 % ohne Grund oder § 13b ohne USt-IdNr.:
+            // sprechende Antwort über den RestExceptionHandler
             throw e;
         } catch (Exception e) {
             log.error("ZUGFeRD-Erstellung für Anfrage {} fehlgeschlagen", anfrageID, e);

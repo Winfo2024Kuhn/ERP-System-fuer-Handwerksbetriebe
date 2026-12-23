@@ -205,6 +205,11 @@ class SteuerpruefungZ3ExportServiceTest {
         assertThat(zeilen.get(1)).endsWith(";REGEL");
         assertThat(zeilen.get(2)).endsWith(";KLEINUNTERNEHMER");
         assertThat(paket.get("audit.csv").lines().findFirst().orElseThrow()).endsWith(";Steuerart");
-        assertThat(paket.get("INFO.txt")).contains("Spalte Steuerart (dokumente.csv und audit.csv)");
+        assertThat(paket.get("INFO.txt")).contains("Spalte Steuerart (dokumente.csv und audit.csv)",
+                "REGEL             : Umsatzsteuer zum Satz des Dokuments (MwStSatz)",
+                "KLEINUNTERNEHMER  : ohne Umsatzsteuer:\n"
+                        + "                    Steuerfrei als Kleinunternehmer nach § 19 UStG.",
+                "BAULEISTUNG_13B   : ohne Umsatzsteuer:\n"
+                        + "                    Steuerschuldnerschaft des Leistungsempfängers (§ 13b UStG).");
     }
 }
