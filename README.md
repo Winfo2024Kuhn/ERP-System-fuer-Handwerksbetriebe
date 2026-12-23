@@ -30,7 +30,7 @@ Das Handwerkerprogramm ist ein kostenloses Open-Source-ERP für Handwerksbetrieb
 
 Es läuft selbst gehostet im Firmennetz, die Daten bleiben im Betrieb. Die Mitarbeiter stempeln über eine Web-App auf dem Handy, die auch ohne Netz funktioniert.
 
-Funktionen, Fragen und Antworten sowie Hilfe bei der Einrichtung: [Website zum Handwerkerprogramm](https://winfo2024kuhn.github.io/erp-fuer-handwerksbetriebe/).
+Funktionen, Fragen und Antworten sowie Hilfe bei der Einrichtung: [Website zum Handwerkerprogramm](https://handwerkerprogramm.com/).
 
 ## Ausprobieren
 
