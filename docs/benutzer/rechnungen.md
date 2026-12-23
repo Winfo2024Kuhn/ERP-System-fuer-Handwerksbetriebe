@@ -48,11 +48,28 @@ Rechts in der Leiste: der Speicherstand („Gespeichert“ oder „Ungespeichert
 - **Textbausteine im Bauabschnitt** lassen sich wie alle anderen bearbeiten und löschen. „Aus Bauabschnitt entfernen“ holt sie wieder auf die oberste Ebene, direkt hinter den Abschnitt; eine Entweder-Oder-Variante bringt ihre ganze Gruppe mit.
 - **In Stammdaten speichern:** Weicht eine eingefügte Leistung von der gespeicherten ab, erscheint an der Karte „In Stammdaten speichern“. Auch jeder Textbaustein hat diesen Knopf in seiner Aktionsleiste oben rechts. Im Fenster wählen: „Gespeicherte Leistung überschreiben“ bzw. „Gespeicherten Textbaustein überschreiben“ ersetzt den Eintrag in den Stammdaten (die Leistung bleibt in ihrem Ordner); „Als neue Leistung speichern“ bzw. „Als neuen Textbaustein speichern“ legt einen zusätzlichen Eintrag an, bei Leistungen mit Wahl des Ordners. Die Einheit der Position geht unverändert mit (z. B. „h“ oder „Psch“); ist sie länger als 20 Zeichen, ist „Speichern“ gesperrt, bis sie in der Position gekürzt ist. Angebote und Rechnungen, die es schon gibt, bleiben unverändert, auch das offene Dokument. Standen im gespeicherten Textbaustein Platzhalter (z. B. Kundenname), die im Dokument schon durch echte Werte ersetzt sind, weist ein gelber Hinweis darauf hin; vorgeschlagen ist dann „Als neuen Textbaustein speichern“, und wer trotzdem „ändern“ wählt, wird vor dem Überschreiben noch einmal gefragt.
 - **Zahlungsziel:** unten in der Summenzeile „Zahlungsziel: … Tage = fällig …“. Erlaubt sind 1 bis 365 Tage; bei mehr als 8 Tagen fragt das Programm nach („Langes Zahlungsziel“).
-- **Mehrwertsteuer:** fest 19 %. Unten stehen „Netto:“, „MwSt:“ und „Brutto:“.
+- **Umsatzsteuer:** 19 %. Unten stehen „Netto:“, „MwSt 19 %:“ und „Brutto:“. Alte Belege zeigen ihren eigenen Satz, z. B. 16 %. Als Kleinunternehmer steht dort nur „Gesamt:“, siehe [Umsatzsteuer und Kleinunternehmer](#umsatzsteuer-und-kleinunternehmer).
 - **Rabatt:** Knopf „Rabatt“ (neben „Einfügen“) – für einzelne Positionen oder als Pauschalrabatt auf das ganze Dokument.
 - **Andere Rechnungsadresse:** über „Rechnungsadresse bearbeiten“.
-- Gespeichert wird alle 10 Sekunden automatisch. Oben rechts steht dann „Gespeichert“. Gibt es Änderungen, steht dort „Ungespeichert“ und der Knopf „Speichern“; Strg + S speichert immer.
+- Gespeichert wird alle 10 Sekunden automatisch. Oben rechts steht dann „Gespeichert“. Gibt es Änderungen, steht dort „Ungespeichert“ und der Knopf „Speichern“; Strg + S speichert immer. „Fertig“ speichert ebenfalls und gibt das Dokument dann für andere frei; klappt das Speichern nicht, bleibst du in der Bearbeitung. Beim Schließen fragt das Programm nur nach, wenn du etwas geändert hast. Gebuchte, stornierte und online angenommene Dokumente schließen ohne Rückfrage, dort gibt es nichts zu speichern. „Nicht gespeichert“ heißt: Du hast etwas geändert, bearbeitest das Dokument aber gerade nicht mehr. Klick oben auf „Bearbeiten“, sobald es frei ist, sonst gehen die Änderungen beim Schließen verloren.
 - Rechts steht die „Vorschau“. Solange die Rechnung nicht festgeschrieben ist, trägt sie den Aufdruck „VORSCHAU / ENTWURF“.
+
+## Umsatzsteuer und Kleinunternehmer
+
+Jedes Dokument merkt sich, ob es mit 19 % Umsatzsteuer oder ohne rechnet. Neue Dokumente richten sich nach dem Schalter „Kleinunternehmer (§ 19 UStG)“ unter [Firma](einstellungen.md#firmendaten-pflegen).
+
+Ohne Umsatzsteuer zeigt der Editor unten nur „Gesamt:“ mit dem Vermerk „ohne Umsatzsteuer (§ 19 UStG)“. Im Abschluss und auf dem PDF steht der Satz „Steuerfrei als Kleinunternehmer nach § 19 UStG.“ Der Betrag in der E-Mail an den Kunden ist immer der Zahlbetrag aus dem PDF, also nach Rabatt und ohne frühere Abschläge.
+
+**Umstellen:** Passt die Umsatzsteuer eines Entwurfs nicht, steht oben ein gelber Hinweis mit dem Grund und dem Knopf „Umsatzsteuer umstellen“. Offene Änderungen werden dabei zuerst gespeichert, danach stehen die neuen Summen da. Den Hinweis gibt es in drei Fällen:
+- Unter Firma ist inzwischen etwas anderes eingestellt.
+- Die Rechnung ist eine „Neue Rechnung aus Storno“. Sie übernimmt zuerst die Umsatzsteuer der stornierten Rechnung.
+- Im Auftrag gibt es schon eine Rechnung mit anderer Umsatzsteuer. Stell die neue genauso ein: Vorher lässt sie sich weder buchen noch verschicken.
+
+Wurde im Auftrag schon anders abgerechnet, als du umstellen willst, ist der Knopf gesperrt. Daneben steht dann: „In diesem Auftrag gibt es schon eine Rechnung mit anderer Umsatzsteuer. Klär das bitte mit deinem Steuerberater.“ Verschickte und gebuchte Rechnungen zeigen keinen Hinweis, sie bleiben, wie sie sind.
+
+Solange umgestellt wird, sind PDF, Drucken und E-Mail kurz gesperrt. Ändert sich die Umsatzsteuer, während das Mailfenster offen ist, geht die E-Mail mit dem alten PDF nicht raus. Schließ dann das Mailfenster, lade die Seite neu und öffne die E-Mail noch einmal.
+
+**Umsatzsteuer nicht geladen:** Kann das Programm die Einstellung nicht laden, zeigt der Editor keine Summe, und PDF und Versand bleiben gesperrt. Mit „Neu laden“ noch einmal versuchen.
 
 ## Material aus dem Lieferanten-Shop einfügen
 
@@ -92,7 +109,7 @@ Für jedes Angebot, jede Auftragsbestätigung und jede Rechnung hält das Progra
 
 **Verlauf öffnen:** im Dokument-Editor oben rechts der Knopf „Verlauf und Stände“ (Uhr mit Pfeil). Ungespeicherte Änderungen speichert das Programm vorher. Ebenso vor dem Drucken, damit der Stand dem Gedruckten entspricht. Im Projekt geht es auch über das Menü an der Dokumentkarte → „Verlauf anzeigen“. Der Verlauf hat zwei Reiter:
 
-- **„Stände“** (Standard): oben der Kasten „Seit dem letzten Export geändert“ mit dem, was noch nicht gedruckt oder verschickt ist. Darunter je Stand eine Karte, der neueste zuerst: „Stand 3“, Datum und Uhrzeit, „exportiert von …“, „bearbeitet von …“ (wer dazwischen geändert hat) und der Nettobetrag. Die Karte zeigt nur, was sich gegenüber dem vorigen Export geändert hat, z. B. „Pos. 3 „Geländer Edelstahl“ gelöscht“ oder „Rabatt 5 % gegeben“. Bei vielen Änderungen stehen erst fünf da, der Rest über „Alle … Änderungen anzeigen“. „aktueller Inhalt“ heißt: Das Dokument sieht gerade genau so aus. Weitere Stände kommen über „Mehr laden“.
+- **„Stände“** (Standard): oben der Kasten „Seit dem letzten Export geändert“ mit dem, was noch nicht gedruckt oder verschickt ist. Darunter je Stand eine Karte, der neueste zuerst: „Stand 3“, Datum und Uhrzeit, „exportiert von …“, „bearbeitet von …“ (wer dazwischen geändert hat) und der Betrag (netto; bei einem Stand ohne Umsatzsteuer steht „ohne Umsatzsteuer (§ 19 UStG)“ darunter). Die Karte zeigt nur, was sich gegenüber dem vorigen Export geändert hat, z. B. „Pos. 3 „Geländer Edelstahl“ gelöscht“ oder „Rabatt 5 % gegeben“. Bei vielen Änderungen stehen erst fünf da, der Rest über „Alle … Änderungen anzeigen“. „aktueller Inhalt“ heißt: Das Dokument sieht gerade genau so aus. Weitere Stände kommen über „Mehr laden“.
 - **„Protokoll“**: das lückenlose Protokoll aller Aktionen für die Steuerprüfung (wie bisher).
 
 **Stand ansehen:** „Im Editor ansehen“ öffnet den Stand in einem neuen Tab, schreibgeschützt. Oben steht „Du siehst Stand 3 vom …, exportiert von …. Dieser Stand ist eingefroren.“ Drucken, PDF und E-Mail gibt es dort nicht. „Zum aktuellen Stand“ wechselt zum bearbeitbaren Dokument. „PDF“ an der Karte zeigt das PDF, das damals rausgegangen ist (wenn eines gespeichert wurde).
@@ -111,7 +128,7 @@ Muster, Kürzel und Zählweise stellt der Admin unter [Nummern für Belege](eins
 
 1. Unter **Projektmanagement → Projekte** im Reiter „Geschäftsdokumente“ die Auftragsbestätigung (oder das Angebot) anklicken → „Rechnung erstellen“.
 2. Karte „Abschlagsrechnung“ wählen.
-3. Unter „Abschlagsbetrag“ einstellen, wie der Betrag gemeint ist: „Netto absolut“, „Brutto absolut“ oder „Prozentual“ (Prozent der Netto-Auftragssumme). Darunter steht der Betrag in Euro netto.
+3. Unter „Abschlagsbetrag“ einstellen, wie der Betrag gemeint ist: „Netto absolut“, „Brutto absolut“ oder „Prozentual“ (Prozent der Netto-Auftragssumme). Darunter steht der Betrag in Euro netto. Ohne Umsatzsteuer (Kleinunternehmer) gibt es nur „Betrag“ und „Prozentual“.
 4. „Rechnung erstellen“. Ist der Betrag höher als der Restbetrag, lässt sich nicht bestätigen.
 
 Der Abschlagsbetrag lässt sich im Editor nicht mehr ändern. Für einen anderen Betrag den Entwurf löschen und neu anlegen.
@@ -159,7 +176,7 @@ Eine Gutschrift gehört immer zu einer Rechnung. Über „Neues Dokument“ gibt
 2. Die gebuchte Rechnung anklicken und im Menü „Gutschrift erstellen“ wählen.
 3. Im Fenster „Gutschrift erstellen“ stehen „Rechnungsbetrag“, „Bereits gutgeschrieben“ und „Höchstens noch möglich“. Dann wählen:
    - **„Ganze Rechnung gutschreiben“:** alle Positionen der Rechnung werden übernommen. Im Editor lassen sich Positionen noch löschen oder ändern. Gibt es zur Rechnung schon eine Gutschrift, geht nur noch ein Teilbetrag.
-   - **„Teilbetrag gutschreiben“:** „Betrag netto in Euro“ (z. B. 100,00) und „Grund“ eintragen. Der Grund steht auf der Gutschrift („Gutschrift zu Rechnung RE-…: Grund“).
+   - **„Teilbetrag gutschreiben“:** „Betrag netto in Euro“ (z. B. 100,00; bei einer Rechnung ohne Umsatzsteuer „Betrag in Euro“) und „Grund“ eintragen. Der Grund steht auf der Gutschrift („Gutschrift zu Rechnung RE-…: Grund“).
 4. „Gutschrift erstellen“. Die Gutschrift (Kürzel ohne Umstellung: GU) öffnet sich im Dokument-Editor.
 5. Im Editor die Beträge **positiv** lassen – unten steht „Wird als Gutschrift (Minus) gebucht“. Dann wie eine Rechnung festschreiben und verschicken.
 
@@ -192,7 +209,7 @@ Typischer Fall: Rechnung RE-2026-014 hatte einen Tippfehler und wurde storniert.
 2. Es entsteht ein Rechnungsentwurf mit eigener Nummer und dem heutigen Datum. Die Meldung „Neue Rechnung RE-… als Entwurf erstellt.“ erscheint, und der Entwurf öffnet sich im Dokument-Editor.
 3. Den Fehler korrigieren, dann wie gewohnt festschreiben und verschicken.
 
-Übernommen werden alle Positionen mit Leistungen und Textbausteinen, Texte, Betreff, Rechnungsanschrift, Zahlungsziel und der Bezug zu Auftrag und Kunde. Das geht auch, wenn die stornierte Rechnung ohne Angebot oder Auftragsbestätigung davor direkt über „Dokument erstellen“ angelegt wurde. Die stornierte Rechnung und ihre Stornorechnung bleiben unverändert.
+Übernommen werden alle Positionen mit Leistungen und Textbausteinen, Texte, Betreff, Rechnungsanschrift, Zahlungsziel und der Bezug zu Auftrag und Kunde. Auch die Umsatzsteuer kommt zuerst aus der stornierten Rechnung; passt sie nicht mehr, lässt sie sich im Entwurf [umstellen](#umsatzsteuer-und-kleinunternehmer). Das geht auch, wenn die stornierte Rechnung ohne Angebot oder Auftragsbestätigung davor direkt über „Dokument erstellen“ angelegt wurde. Die stornierte Rechnung und ihre Stornorechnung bleiben unverändert.
 
 In der Dokumentliste steht danach an der neuen Rechnung „Ersatz für RE-2026-014“ (mit (i) zur Erklärung) und an der stornierten Rechnung sowie an ihrer Stornorechnung „Ersetzt durch RE-…“. Ein Klick auf die Nummer öffnet das jeweilige Dokument. Zu jeder stornierten Rechnung gibt es höchstens eine neue Rechnung: Gibt es sie schon, heißt der Menüeintrag „Ersatz öffnen (RE-…)“. Wird der Entwurf gelöscht, lässt sich die stornierte Rechnung wieder als Vorlage nutzen.
 
@@ -208,7 +225,7 @@ Ist der Kunde ein öffentlicher Auftraggeber (Kundenart beim [Kunden](kunden.md)
 
 Unter **Finanzen & Controlling → Rechnungen** stehen alle gebuchten und stornierten Rechnungen, nach „Jahr:“ und „Monat:“ gefiltert, mit Suche („Suchen nach Nr, Betrag, Name...“). Reiter „Ausgangsrechnungen“ (an Kunden) und „Eingangsrechnungen“ (von Lieferanten). Oben stehen „Gesamtsumme“, „Rechnungen“, „Offen“ und „Bezahlt“.
 
-Alle Beträge stehen **netto** in der Spalte „Betrag (netto)“: groß der Nettobetrag, klein darunter der Bruttobetrag, zum Beispiel „1.000,00 €“ und darunter „1.190,00 € brutto“. Gutschriften und Stornorechnungen sind negativ; eine Stornorechnung steht im Monat ihres Datums (Stornotag), nicht unbedingt im Monat der stornierten Rechnung. Die „Gesamtsumme“ zählt die Nettobeträge aller angezeigten Rechnungen zusammen (brutto klein darunter), Gutschriften und Stornorechnungen ziehen ab; das (i) daneben erklärt das. Bei den Kundenrechnungen ist sie dieselbe Zahl wie der Umsatz in der [Erfolgsanalyse](erfolgsanalyse.md) für denselben Zeitraum. Unter „Offen“ steht, wie viel davon netto noch offen ist. Fehlt bei einer älteren Rechnung der Nettobetrag, steht der Bruttobetrag mit dem Zusatz „brutto“ da und die Kachel meldet „1 Rechnung ohne Nettobetrag fehlt darin“.
+Alle Beträge stehen **netto** in der Spalte „Betrag (netto)“: groß der Nettobetrag, klein darunter der Bruttobetrag, zum Beispiel „1.000,00 €“ und darunter „1.190,00 € brutto“. Ohne Umsatzsteuer steht der Betrag nur einmal da. Gutschriften und Stornorechnungen sind negativ; eine Stornorechnung steht im Monat ihres Datums (Stornotag), nicht unbedingt im Monat der stornierten Rechnung. Die „Gesamtsumme“ zählt die Nettobeträge aller angezeigten Rechnungen zusammen (brutto klein darunter), Gutschriften und Stornorechnungen ziehen ab; das (i) daneben erklärt das. Bei den Kundenrechnungen ist sie dieselbe Zahl wie der Umsatz in der [Erfolgsanalyse](erfolgsanalyse.md) für denselben Zeitraum. Unter „Offen“ steht, wie viel davon netto noch offen ist. Fehlt bei einer älteren Rechnung der Nettobetrag, steht der Bruttobetrag mit dem Zusatz „brutto“ da und die Kachel meldet „1 Rechnung ohne Nettobetrag fehlt darin“.
 
 Mehrere Rechnungen anhaken und mit „Gesamt-PDF“ in eine Datei packen. Entwürfe stehen hier nicht. Anlegen und stornieren geht nur im Projekt.
 

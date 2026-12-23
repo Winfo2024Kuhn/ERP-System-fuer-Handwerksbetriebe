@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -12,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import tools.jackson.databind.json.JsonMapper;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -24,11 +26,17 @@ import org.example.kalkulationsprogramm.controller.DokumentGeneratorController.G
 import org.example.kalkulationsprogramm.controller.DokumentGeneratorController.KopfdatenRequest;
 import org.example.kalkulationsprogramm.dto.FirmeninformationDto;
 import org.example.kalkulationsprogramm.controller.advice.RestExceptionHandler;
+import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.exception.FirmenstammdatenUnvollstaendigException;
 import org.example.kalkulationsprogramm.mapper.ZugferdRechnungMapper;
+import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.service.FirmeninformationService;
 import org.example.kalkulationsprogramm.service.RechnungPdfService;
 import org.example.kalkulationsprogramm.service.ZugferdErstellService;
+import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
+import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
+import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -46,6 +54,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import tools.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
 
 /**
  * Ende zu Ende: Anfrage aus dem Editor → sichtbares PDF mit eingebetteter E-Rechnung. Jede
@@ -68,13 +77,22 @@ class DokumentGeneratorControllerZugferdExportTest {
 
     @BeforeEach
     void setUp() {
-        controller = new DokumentGeneratorController(new RechnungPdfService(),
-                new ZugferdErstellService(firmeninformationService,
-                new org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeuferErmittlung(
-                        org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class))), new ZugferdRechnungMapper());
+        controller = controller(Steuerart.REGEL);
         mvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new RestExceptionHandler(null))
                 .build();
+    }
+
+    private DokumentGeneratorController controller(Steuerart einstellung) {
+        return controller(TestSteuer.ermittlung(einstellung));
+    }
+
+    private DokumentGeneratorController controller(SteuerartErmittlung ermittlung) {
+        return new DokumentGeneratorController(new RechnungPdfService(),
+                new ZugferdErstellService(firmeninformationService,
+                new org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeuferErmittlung(
+                        org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class)), ermittlung),
+                new ZugferdRechnungMapper(), ermittlung);
     }
 
     private static FirmeninformationDto musterbetrieb() {
@@ -148,7 +166,7 @@ class DokumentGeneratorControllerZugferdExportTest {
                 leistung("3", "Bedarfsposition Abdichtung", 1, "psch", 100, null, true));
 
         Export export = exportiere(new GeneratePdfRequest("RECHNUNG", "Standard", kopf("RE-2026-0042", 30),
-                List.of(), bloecke, null, null, null, 5.0, null, null, null));
+                List.of(), bloecke, null, null, null, 5.0, null, null, null, null, null));
 
         assertGueltig(export);
         // 534,94 + 35,00 = 569,94 − Rabatt 28,50 = 541,44 netto + 102,87 USt = 644,31
@@ -168,7 +186,7 @@ class DokumentGeneratorControllerZugferdExportTest {
                 List.of(), AUFTRAGSPOSITIONEN, null, null, null, null,
                 verlauf(new AbrechnungspositionRequest("AR-2026-0001", "ABSCHLAGSRECHNUNG", "2026-09-15", 600.0, 1),
                         new AbrechnungspositionRequest("AR-2026-0002", "ABSCHLAGSRECHNUNG", "2026-09-29", 400.0, 2)),
-                null, null));
+                null, null, null, null));
 
         assertGueltig(export);
         // 1951,25 − 1000,00 = 951,25 netto + 180,74 USt = 1131,99
@@ -184,7 +202,7 @@ class DokumentGeneratorControllerZugferdExportTest {
     void abschlagsrechnungFordertDenFestenBetrag_ohneZahlungszielGeltenAchtTage() throws Exception {
         Export export = exportiere(new GeneratePdfRequest("ABSCHLAGSRECHNUNG", "Standard", kopf("AR-2026-0001", null),
                 List.of(), AUFTRAGSPOSITIONEN, null, null, null, null, verlauf(), 1000.0,
-                new AbschlagInfoRequest("prozent", 50.0)));
+                new AbschlagInfoRequest("prozent", 50.0), null, null));
 
         assertGueltig(export);
         assertThat(export.xml()).contains("<ram:Name>Abschlagsrechnung</ram:Name>",
@@ -198,13 +216,13 @@ class DokumentGeneratorControllerZugferdExportTest {
     @Test
     void stornoUndAngebotSindGueltig_ohneZahlungsziel() throws Exception {
         Export storno = exportiere(new GeneratePdfRequest("STORNO", "Standard", kopf("ST-2026-0001", 14),
-                List.of(), AUFTRAGSPOSITIONEN, null, null, null, null, null, null, null));
+                List.of(), AUFTRAGSPOSITIONEN, null, null, null, null, null, null, null, null, null));
         assertGueltig(storno);
         assertThat(storno.xml()).contains("<ram:TypeCode>381</ram:TypeCode>", "Keine Zahlung fällig.")
                 .doesNotContain("DueDateDateTime");
 
         Export angebot = exportiere(new GeneratePdfRequest("ANGEBOT", "Standard", kopf("AN-2026-0001", 14),
-                List.of(), AUFTRAGSPOSITIONEN, null, null, null, null, null, null, null));
+                List.of(), AUFTRAGSPOSITIONEN, null, null, null, null, null, null, null, null, null));
         assertGueltig(angebot);
         assertThat(angebot.xml()).contains("Keine Zahlung fällig.").doesNotContain("DueDateDateTime");
     }
@@ -214,7 +232,7 @@ class DokumentGeneratorControllerZugferdExportTest {
         Export export = exportiere(new GeneratePdfRequest("SCHLUSSRECHNUNG", "Standard", kopf("RE-2026-0050", 14),
                 List.of(), AUFTRAGSPOSITIONEN, null, null, null, null,
                 verlauf(new AbrechnungspositionRequest("AR-2026-0001", "ABSCHLAGSRECHNUNG", "2026-09-15", 600.0, 1)),
-                null, null));
+                null, null, null, null));
 
         assertGueltig(export);
         assertThat(export.xml()).contains("<ram:InvoiceReferencedDocument>",
@@ -222,14 +240,171 @@ class DokumentGeneratorControllerZugferdExportTest {
     }
 
     @Nested
+    class Kleinunternehmer {
+
+        private static final String HINWEIS = "Steuerfrei als Kleinunternehmer nach § 19 UStG.";
+
+        @BeforeEach
+        void einstellung() {
+            controller = controller(Steuerart.KLEINUNTERNEHMER);
+        }
+
+        private void assertOhneSteuer(Export export, String zahlbetrag, String gedruckt) {
+            assertGueltig(export);
+            assertThat(export.xml()).contains("<ram:CategoryCode>E</ram:CategoryCode>",
+                            "<ram:ExemptionReason>" + HINWEIS + "</ram:ExemptionReason>",
+                            "<ram:DuePayableAmount>" + zahlbetrag + "</ram:DuePayableAmount>")
+                    .doesNotContain("<ram:CategoryCode>S</ram:CategoryCode>",
+                            "<ram:RateApplicablePercent>19");
+            assertThat(export.pdfText()).contains(gedruckt, HINWEIS).doesNotContain("Umsatzsteuer");
+        }
+
+        @Test
+        void rechnungIstSteuerfreiUndImPdfGleichHoch() throws Exception {
+            Export export = exportiere(new GeneratePdfRequest("RECHNUNG", "Standard", kopf("RE-2026-0042", 14),
+                    List.of(), List.of(leistung("1", "Geländer", 1, "psch", 3200, null, false)), null, null, null,
+                    null, null, null, null, null, null));
+
+            assertOhneSteuer(export, "3200.00", "3.200,00");
+        }
+
+        @Test
+        void mitPauschalrabatt_istAuchDerAbzugSteuerfrei() throws Exception {
+            Export export = exportiere(new GeneratePdfRequest("RECHNUNG", "Standard", kopf("RE-2026-0042", 14),
+                    List.of(), List.of(leistung("1", "Geländer", 1, "psch", 3200, null, false)), null, null, null,
+                    10.0, null, null, null, null, null));
+
+            assertOhneSteuer(export, "2880.00", "2.880,00");
+        }
+
+        @Test
+        void schlussrechnungMitVorrechnungen() throws Exception {
+            Export export = exportiere(new GeneratePdfRequest("SCHLUSSRECHNUNG", "Standard", kopf("RE-2026-0050", 14),
+                    List.of(), AUFTRAGSPOSITIONEN, null, null, null, null,
+                    verlauf(new AbrechnungspositionRequest("AR-2026-0001", "ABSCHLAGSRECHNUNG", "2026-09-15", 600.0, 1)),
+                    null, null, null, null));
+
+            assertOhneSteuer(export, "1351.25", "1.351,25");
+        }
+
+        @Test
+        void gespeichertesDokumentGewinntGegenDenRequest() throws Exception {
+            AusgangsGeschaeftsDokument alt = new AusgangsGeschaeftsDokument();
+            alt.wendeSteuerartAn(Steuerart.REGEL);
+            AusgangsGeschaeftsDokumentRepository dokumente = mock(AusgangsGeschaeftsDokumentRepository.class);
+            when(dokumente.findByDokumentNummer("RE-2025-0001")).thenReturn(Optional.of(alt));
+            controller = controller(TestSteuer.ermittlung(Steuerart.KLEINUNTERNEHMER, dokumente));
+
+            Export export = exportiere(new GeneratePdfRequest("RECHNUNG", "Standard", kopf("RE-2025-0001", 14),
+                    List.of(), List.of(leistung("1", "Geländer", 1, "psch", 1000, null, false)), null, null, null,
+                    null, null, null, null, Steuerart.KLEINUNTERNEHMER, null));
+
+            assertGueltig(export);
+            assertThat(export.xml()).contains("<ram:DuePayableAmount>1190.00</ram:DuePayableAmount>");
+            assertThat(export.pdfText()).contains("1.190,00", "Umsatzsteuer").doesNotContain(HINWEIS);
+        }
+
+        @Test
+        void standDruckNimmtDieSteuerDesStands() throws Exception {
+            // Dokument inzwischen umgestellt (Kleinunternehmer), der alte Stand hatte 19 %
+            SteuerartErmittlung ermittlung = mock(SteuerartErmittlung.class);
+            when(ermittlung.fuerAusdruck("AN-2026-0001", 5L, null))
+                    .thenReturn(DokumentSteuer.fuer(Steuerart.REGEL));
+            controller = controller(ermittlung);
+
+            Export export = exportiere(new GeneratePdfRequest("ANGEBOT", "Standard", kopf("AN-2026-0001", 14),
+                    List.of(), List.of(leistung("1", "Geländer", 1, "psch", 1000, null, false)), null, null, null,
+                    null, null, null, null, null, 5L));
+
+            assertGueltig(export);
+            assertThat(export.pdfText()).contains("1.190,00");
+            assertThat(export.xml()).contains("<ram:GrandTotalAmount>1190.00</ram:GrandTotalAmount>");
+        }
+    }
+
+    /** Gespeicherte Dokumente mit einem anderen Satz als dem der Steuerart, z. B. 16 % aus 2020. */
+    @Nested
+    class Altsatz {
+
+        private static final String NUMMER = "RE-2020-0001";
+
+        private void gespeichertMit(String satz) {
+            AusgangsGeschaeftsDokument alt = new AusgangsGeschaeftsDokument();
+            alt.wendeSteuerAn(Steuerart.REGEL, new BigDecimal(satz));
+            AusgangsGeschaeftsDokumentRepository dokumente = mock(AusgangsGeschaeftsDokumentRepository.class);
+            when(dokumente.findByDokumentNummer(NUMMER)).thenReturn(Optional.of(alt));
+            controller = controller(TestSteuer.ermittlung(Steuerart.REGEL, dokumente));
+        }
+
+        private GeneratePdfRequest anfrage() {
+            return new GeneratePdfRequest("RECHNUNG", "Standard", kopf(NUMMER, 14), List.of(),
+                    List.of(leistung("1", "Geländer", 1, "psch", 1000, null, false)), null, null, null, 10.0, null,
+                    null, null, null, null);
+        }
+
+        @Test
+        void sechzehnProzentStehenImPdfUndInJederZeileDesXml() throws Exception {
+            gespeichertMit("0.1600");
+
+            Export export = exportiere(anfrage());
+
+            assertGueltig(export);
+            assertThat(export.pdfText()).contains("Umsatzsteuer 16 %", "1.044,00").doesNotContain("19 %");
+            assertThat(export.xml()).contains("<ram:RateApplicablePercent>16.00</ram:RateApplicablePercent>",
+                    "<ram:DuePayableAmount>1044.00</ram:DuePayableAmount>").doesNotContain("RateApplicablePercent>19");
+        }
+
+        @Test
+        void krummerSatzStehtMitKommaImPdfUndGenauImXml() throws Exception {
+            gespeichertMit("0.1353");
+
+            Export export = exportiere(anfrage());
+
+            assertGueltig(export);
+            assertThat(export.pdfText()).contains("Umsatzsteuer 13,53 %", "1.021,77");
+            assertThat(export.xml()).contains("<ram:RateApplicablePercent>13.53</ram:RateApplicablePercent>",
+                    "<ram:DuePayableAmount>1021.77</ram:DuePayableAmount>");
+        }
+
+        @Test
+        void nullProzentOhneGrundGibtEinPdfAberKeineERechnung() throws Exception {
+            gespeichertMit("0.0000");
+            when(firmeninformationService.getFirmeninformation()).thenReturn(musterbetrieb());
+            MockMvc alt = MockMvcBuilders.standaloneSetup(controller)
+                    .setControllerAdvice(new RestExceptionHandler(null)).build();
+            String inhalt = UeberHttp.JSON.writeValueAsString(anfrage());
+
+            alt.perform(post("/api/dokument-generator/pdf").contentType(MediaType.APPLICATION_JSON).content(inhalt))
+                    .andExpect(status().isOk());
+            alt.perform(post("/api/dokument-generator/zugferd-pdf").contentType(MediaType.APPLICATION_JSON)
+                            .content(inhalt))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("0 % Umsatzsteuer")));
+        }
+    }
+
+    @Nested
     class UeberHttp {
+
+        @Test
+        void fremderStandGibt400MitMeldung() throws Exception {
+            for (String pfad : List.of("pdf", "preview", "zugferd-pdf")) {
+                mvc.perform(post("/api/dokument-generator/" + pfad)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(JSON.writeValueAsString(new GeneratePdfRequest("RECHNUNG", "Standard",
+                                        kopf("RE-2026-0042", 14), List.of(), AUFTRAGSPOSITIONEN, null, null, null, null,
+                                        null, null, null, null, 99L))))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.message").value("Dieser Stand gehört nicht zum Dokument."));
+            }
+        }
 
         private static final ObjectMapper JSON = JsonMapper.builderWithJackson2Defaults().build();
 
         private GeneratePdfRequest rechnung(KopfdatenRequest kopf, List<DocBlockRequest> bloecke,
                 AbrechnungsverlaufRequest verlauf) {
             return new GeneratePdfRequest("RECHNUNG", "Standard", kopf, List.of(), bloecke, null, null, null, null,
-                    verlauf, null, null);
+                    verlauf, null, null, null, null);
         }
 
         @Test
@@ -304,7 +479,7 @@ class DokumentGeneratorControllerZugferdExportTest {
         when(firmeninformationService.getFirmeninformation()).thenReturn(new FirmeninformationDto());
 
         assertThatThrownBy(() -> controller.generateZugferdPdf(new GeneratePdfRequest("RECHNUNG", "Standard",
-                kopf("RE-2026-0042", 14), List.of(), AUFTRAGSPOSITIONEN, null, null, null, null, null, null, null)))
+                kopf("RE-2026-0042", 14), List.of(), AUFTRAGSPOSITIONEN, null, null, null, null, null, null, null, null, null)))
                 .isInstanceOf(FirmenstammdatenUnvollstaendigException.class);
     }
 }

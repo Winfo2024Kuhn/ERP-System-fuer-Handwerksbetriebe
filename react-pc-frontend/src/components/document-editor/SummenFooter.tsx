@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { formatCurrency, rabattBetrag as berechneRabattBetrag } from './helpers';
 import { ZahlungszielTageEingabe } from './ZahlungszielTageEingabe';
 import { Calendar, User, Hash, Building2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import type { Umsatzsteuer } from '../../lib/umsatzsteuer';
+import { FooterSummen } from './steuer/FooterSummen';
 
 const MONTHS = [
     'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
@@ -12,6 +13,10 @@ const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
 interface SummenFooterProps {
     nettosumme: number;
+    /** Umsatzsteuer des Dokuments; `null`, solange sie nicht feststeht. */
+    steuer: Umsatzsteuer | null;
+    /** Die Umsatzsteuer konnte nicht geladen werden. */
+    steuerFehler?: boolean;
     blockCount: number;
     dokumentTypLabel: string;
     datum: string;
@@ -39,14 +44,7 @@ interface SummenFooterProps {
     istGutschrift?: boolean;
 }
 
-export function SummenFooter({ nettosumme, blockCount, dokumentTypLabel, datum, kundennummer, projektnummer, betreff, isLocked, onDatumChange, globalRabatt, istRestbetrag, zahlungsziel, zahlungszielDatum, onZahlungszielChange, istGutschrift }: SummenFooterProps) {
-    const hasGlobalRabatt = (globalRabatt ?? 0) > 0;
-    // Zentrale Rundung wie im PDF und beim Speichern — sonst zeigt der Footer einen
-    // anderen Cent-Betrag als das versendete Dokument.
-    const rabattBetrag = berechneRabattBetrag(nettosumme, globalRabatt);
-    const nettoNachRabatt = nettosumme - rabattBetrag;
-    const mwstBetrag = nettoNachRabatt * 0.19;
-    const bruttosumme = nettoNachRabatt + mwstBetrag;
+export function SummenFooter({ nettosumme, steuer, steuerFehler = false, blockCount, dokumentTypLabel, datum, kundennummer, projektnummer, betreff, isLocked, onDatumChange, globalRabatt, istRestbetrag, zahlungsziel, zahlungszielDatum, onZahlungszielChange, istGutschrift }: SummenFooterProps) {
     const formattedDatum = datum ? new Date(datum).toLocaleDateString('de-DE') : '–';
 
     // Inline calendar state (opens upward)
@@ -219,26 +217,13 @@ export function SummenFooter({ nettosumme, blockCount, dokumentTypLabel, datum, 
                         Wird als Gutschrift (Minus) gebucht
                     </span>
                 )}
-                <div className="flex items-center gap-1.5">
-                    <span className="text-slate-400">Netto{istRestbetrag ? ' (Rest)' : ''}:</span>
-                    <span className="font-medium text-slate-600">{formatCurrency(nettosumme)} €</span>
-                </div>
-                {hasGlobalRabatt && (
-                    <div className="flex items-center gap-1.5">
-                        <span className="text-rose-500 text-[10px] font-semibold">−{globalRabatt}%</span>
-                        <span className="text-slate-300">→</span>
-                        <span className="font-medium text-slate-600">{formatCurrency(nettoNachRabatt)} €</span>
-                    </div>
-                )}
-                <div className="flex items-center gap-1.5">
-                    <span className="text-slate-400">MwSt:</span>
-                    <span className="text-slate-500">{formatCurrency(mwstBetrag)} €</span>
-                </div>
-                <div className="h-3 w-px bg-slate-200" />
-                <div className="flex items-center gap-1.5">
-                    <span className="font-bold text-slate-700">Brutto:</span>
-                    <span className="font-bold text-rose-600">{formatCurrency(bruttosumme)} €</span>
-                </div>
+                <FooterSummen
+                    nettosumme={nettosumme}
+                    globalRabatt={globalRabatt}
+                    istRestbetrag={istRestbetrag}
+                    steuer={steuer}
+                    steuerFehler={steuerFehler}
+                />
             </div>
         </div>
     );

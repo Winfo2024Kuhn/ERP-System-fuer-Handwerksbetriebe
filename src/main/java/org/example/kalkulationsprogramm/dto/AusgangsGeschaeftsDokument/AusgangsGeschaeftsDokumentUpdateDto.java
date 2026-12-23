@@ -13,7 +13,6 @@ public class AusgangsGeschaeftsDokumentUpdateDto {
     private LocalDate datum;
     private String betreff;
     private BigDecimal betragNetto;
-    private BigDecimal mwstSatz;
     private Integer zahlungszielTage;
     private String htmlInhalt;
     private String positionenJson;

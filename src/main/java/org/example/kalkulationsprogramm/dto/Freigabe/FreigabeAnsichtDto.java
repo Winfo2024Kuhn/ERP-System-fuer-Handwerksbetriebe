@@ -49,6 +49,12 @@ public class FreigabeAnsichtDto
     /** MwSt-Satz in Prozent (z.B. 19.0) für die Live-Berechnung der Endsumme im Frontend. */
     private BigDecimal mwstProzent;
 
+    /**
+     * Pflichthinweis, wenn keine Umsatzsteuer anfällt (Kleinunternehmer nach § 19 UStG), sonst
+     * {@code null}. Mit Hinweis zeigt die Seite keine Steuerzeile und kein „netto“/„brutto“.
+     */
+    private String steuerHinweis;
+
     /** true, wenn das Dokument wählbare Alternativpositionen enthält. */
     private boolean hatAlternativen;
 

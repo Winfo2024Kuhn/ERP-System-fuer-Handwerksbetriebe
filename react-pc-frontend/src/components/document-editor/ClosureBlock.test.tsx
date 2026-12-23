@@ -10,8 +10,14 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { ClosureBlock } from './ClosureBlock';
+import type { ComponentProps } from 'react';
+import { ClosureBlock as EchterClosureBlock } from './ClosureBlock';
+import { KLEINUNTERNEHMER, REGEL } from './steuer/steuerTestHilfe';
 import type { ClosureSummary } from './helpers';
+
+/** Mit 19 % Umsatzsteuer, wenn der Test nichts anderes sagt. */
+const ClosureBlock = (props: Omit<ComponentProps<typeof EchterClosureBlock>, 'steuer'> & Partial<Pick<ComponentProps<typeof EchterClosureBlock>, 'steuer'>>) =>
+    <EchterClosureBlock steuer={REGEL} {...props} />;
 
 const summary: ClosureSummary = {
     sections: [],
@@ -298,5 +304,57 @@ describe('ClosureBlock – einfache Rechnung und eigene Zeilen', () => {
         expect(screen.getByText('Zahlbetrag')).toBeInTheDocument();
         expect(screen.getAllByText(/7\.710,90 €/).length).toBeGreaterThanOrEqual(2);
         expect(screen.getByText(/\+\s*1\.280,14 €/)).toBeInTheDocument();
+    });
+});
+
+/** § 19 UStG: keine Steuerzeile, kein „netto“/„brutto“, darunter der Satz vom Dokument. */
+describe('ClosureBlock – Kleinunternehmer', () => {
+    const summaryFuer = (gesamtNetto: number): ClosureSummary => ({
+        gesamtNetto, sections: [], sonstigeTotal: gesamtNetto, hasSonstige: true,
+    });
+    const HINWEIS = 'Steuerfrei als Kleinunternehmer nach § 19 UStG.';
+
+    it('3.200 € bleiben 3.200 €, mit dem Hinweis unter der Summe', () => {
+        render(<ClosureBlock steuer={KLEINUNTERNEHMER} summary={summaryFuer(3200)} dokumentTyp="ANGEBOT" />);
+
+        expect(screen.getByText('Gesamtsumme')).toBeInTheDocument();
+        expect(screen.getByText('3.200,00 €')).toBeInTheDocument();
+        expect(screen.getByText(HINWEIS)).toBeInTheDocument();
+        expect(screen.queryByText(/netto|brutto|USt\b(?!G)/i)).not.toBeInTheDocument();
+    });
+
+    it('nennt mit Rabatt Zwischensumme, Rabatt und Gesamtsumme nach Rabatt ohne „Netto“', () => {
+        render(<ClosureBlock steuer={KLEINUNTERNEHMER} summary={summaryFuer(1000)} globalRabatt={10} />);
+
+        expect(screen.getByText('Zwischensumme')).toBeInTheDocument();
+        expect(screen.getByText('Gesamtsumme nach Rabatt')).toBeInTheDocument();
+        expect(screen.getByText('900,00 €')).toBeInTheDocument();
+        expect(screen.queryByText(/netto/i)).not.toBeInTheDocument();
+    });
+
+    it('Schlussrechnung mit Vorrechnung: jede Zeile nur mit einem Betrag, Hinweis einmal unter dem Zahlbetrag', () => {
+        render(
+            <ClosureBlock
+                steuer={KLEINUNTERNEHMER}
+                summary={summaryFuer(3200)}
+                dokumentTyp="SCHLUSSRECHNUNG"
+                basisdokumentBetragNetto={3200}
+                bereitsAbgerechnetDurchAndere={1000}
+                abrechnungsPositionen={[{ dokumentNummer: 'RE-2026-0001', typ: 'ABSCHLAGSRECHNUNG', datum: '2026-10-01', betragNetto: 1000, abschlagsNummer: 1 }]}
+            />
+        );
+
+        expect(screen.getByText('− 1.000,00 €')).toBeInTheDocument();
+        expect(screen.getByText('− 2.200,00 €')).toBeInTheDocument();
+        expect(screen.getByText('Zahlbetrag').parentElement!.parentElement).toHaveTextContent('2.200,00 €');
+        expect(screen.getAllByText(HINWEIS)).toHaveLength(1);
+        expect(screen.queryByText(/netto|brutto|USt\b(?!G)/i)).not.toBeInTheDocument();
+    });
+
+    it('zeigt keine Summe, solange die Steuerart nicht feststeht', () => {
+        render(<ClosureBlock steuer={null} summary={summaryFuer(3200)} dokumentTyp="SCHLUSSRECHNUNG" basisdokumentBetragNetto={3200} />);
+
+        expect(screen.getByText('Die Summe erscheint, sobald die Umsatzsteuer geladen ist.')).toBeInTheDocument();
+        expect(screen.queryByText(/Gesamtsumme|Zahlbetrag/)).not.toBeInTheDocument();
     });
 });

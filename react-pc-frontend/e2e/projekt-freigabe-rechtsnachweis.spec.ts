@@ -22,7 +22,7 @@ async function stubApi(page: Page, audit: Record<string, unknown>, mitAuftragsbe
     const projekt = {
         id: PROJEKT_ID, bauvorhaben: 'Geländer Musterstraße', kunde: 'Max Mustermann', kundenId: 3,
         kundennummer: 'K-1003', auftragsnummer: '2026/10/00007', anlegedatum: '2026-10-01',
-        bruttoPreis: 5000, bezahlt: false, abgeschlossen: false, kundenEmails: [],
+        bruttoPreis: 5000, nettoPreis: 4201.68, bezahlt: false, abgeschlossen: false, kundenEmails: [],
         kundeDto: { id: 3, name: 'Max Mustermann', kundennummer: 'K-1003', kundenEmails: [] },
         projektArt: 'PAUSCHAL', materialkosten: [], artikel: [], produktkategorien: [], zeiten: [], emails: [],
     };

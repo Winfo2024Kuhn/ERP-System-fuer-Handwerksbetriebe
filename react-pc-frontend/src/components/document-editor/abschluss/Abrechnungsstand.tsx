@@ -2,7 +2,8 @@ import { useId } from 'react';
 import { FileText, MinusCircle, PlusCircle, Receipt } from 'lucide-react';
 import { InfoButton } from '../../ui/info-button';
 import { formatCurrency } from '../helpers';
-import { abschlagUnterzeile, mitSteuer, type AbschlagInfo, type Abrechnungsstand as Stand } from './abrechnungsstandRechnung';
+import { mitSteuer } from '../../../lib/umsatzsteuer';
+import { abschlagUnterzeile, type AbschlagInfo, type Abrechnungsstand as Stand } from './abrechnungsstandRechnung';
 import { AbschlussZeile } from './AbschlussZeile';
 import type { AbschlussZeileAnpassung, AbschlussZeilen, AbschlussZeileSchluessel } from './abschlussZeilen';
 
@@ -39,6 +40,8 @@ const SYMBOL = 'w-7 h-7 rounded-md flex items-center justify-center flex-shrink-
 
 interface AbrechnungsstandProps {
     stand: Stand;
+    /** Satz unter dem Zahlbetrag, wenn das Dokument keine Umsatzsteuer hat. */
+    steuerHinweis?: string | null;
     abrechnungsPositionen?: AbrechnungsPosition[];
     firmenfarbe?: string | null;
     differenzHinweis?: string | null;
@@ -51,21 +54,26 @@ interface AbrechnungsstandProps {
     onAbschlussZeileAendern?: (schluessel: AbschlussZeileSchluessel, neu: AbschlussZeileAnpassung | undefined) => void;
 }
 
-/** Brutto groß, netto klein in Firmenfarbe darunter — wie im PDF. */
-function Betrag({ brutto, netto, farbe, className = 'text-sm font-bold text-slate-900' }: { brutto: string; netto: string; farbe: string; className?: string }) {
+/** Brutto groß, netto klein in Firmenfarbe darunter — wie im PDF. Ohne Umsatzsteuer nur der eine Betrag. */
+function Betrag({ brutto, netto, farbe, className = 'text-sm font-bold text-slate-900' }: { brutto: string; netto: string | null; farbe: string; className?: string }) {
     return (
         <span className={`${className} text-right tabular-nums block`}>
             {brutto}
-            <span className="block text-[10px] font-medium" style={{ color: farbe }}>{netto}</span>
+            {netto && <span className="block text-[10px] font-medium" style={{ color: farbe }}>{netto}</span>}
         </span>
     );
 }
 
+/** Unterzeile „netto …“; ohne Umsatzsteuer entfällt sie, weil es nur einen Betrag gibt. */
+const nettoZeileFuer = (satz: number) => (netto: number, zusatz = '') =>
+    satz === 0 ? null : `netto ${formatCurrency(netto)} €${zusatz}`;
+
 /** Abrechnungsstand: Auftragssumme, gestellte Rechnungen, diese Rechnung, Differenz, Rest, Zahlbetrag. */
-export function Abrechnungsstand({ stand, abrechnungsPositionen, firmenfarbe, differenzHinweis, abschlagInfo, balkenAnzeigen, onBalkenAnzeigenChange, abschlussZeilen, onAbschlussZeileAendern }: AbrechnungsstandProps) {
+export function Abrechnungsstand({ stand, steuerHinweis, abrechnungsPositionen, firmenfarbe, differenzHinweis, abschlagInfo, balkenAnzeigen, onBalkenAnzeigenChange, abschlussZeilen, onAbschlussZeileAendern }: AbrechnungsstandProps) {
     // Eigene ID pro Instanz: zwei Abschlüsse dürfen sich label/for nicht kapern.
     const balkenCheckboxId = useId();
     const farbe = /^#[0-9a-fA-F]{6}$/.test(firmenfarbe || '') ? firmenfarbe as string : FIRMENFARBE_STANDARD;
+    const nettoZeile = nettoZeileFuer(stand.satz);
     const aendern = (schluessel: AbschlussZeileSchluessel) => onAbschlussZeileAendern
         ? (neu: AbschlussZeileAnpassung | undefined) => onAbschlussZeileAendern(schluessel, neu)
         : undefined;
@@ -115,10 +123,10 @@ export function Abrechnungsstand({ stand, abrechnungsPositionen, firmenfarbe, di
                         <div className={`${SYMBOL} bg-slate-200`}><FileText className="w-3.5 h-3.5 text-slate-500" /></div>
                         <span className="text-xs font-medium text-slate-600">Auftragssumme</span>
                     </div>
-                    <Betrag brutto={`${formatCurrency(stand.auftragBrutto)} €`} netto={`netto ${formatCurrency(stand.auftragNetto)} €`} farbe={farbe} />
+                    <Betrag brutto={`${formatCurrency(stand.auftragBrutto)} €`} netto={nettoZeile(stand.auftragNetto)} farbe={farbe} />
                 </div>
 
-                <Vorrechnungen positionen={abrechnungsPositionen} bereitsAbgerechnet={stand.bereitsAbgerechnet} farbe={farbe} />
+                <Vorrechnungen positionen={abrechnungsPositionen} bereitsAbgerechnet={stand.bereitsAbgerechnet} satz={stand.satz} farbe={farbe} />
 
                 <AbschlussZeile
                     symbol={<div className={`${SYMBOL} bg-slate-200`}><Receipt className="w-3.5 h-3.5 text-slate-500" /></div>}
@@ -126,7 +134,7 @@ export function Abrechnungsstand({ stand, abrechnungsPositionen, firmenfarbe, di
                     automatischeUnterzeile={abschlagUnterzeile(stand, abschlagInfo)}
                     anpassung={abschlussZeilen?.dieseRechnung}
                     onAendern={aendern('dieseRechnung')}
-                    betrag={<Betrag brutto={`− ${formatCurrency(stand.dieseBrutto)} €`} netto={`netto ${formatCurrency(stand.dieseNetto)} €`} farbe={farbe} />}
+                    betrag={<Betrag brutto={`− ${formatCurrency(stand.dieseBrutto)} €`} netto={nettoZeile(stand.dieseNetto)} farbe={farbe} />}
                 />
 
                 {stand.zeigeDifferenz && (
@@ -145,7 +153,7 @@ export function Abrechnungsstand({ stand, abrechnungsPositionen, firmenfarbe, di
                         betrag={(
                             <Betrag
                                 brutto={`${stand.differenzEntfallen ? '−' : '+'} ${formatCurrency(stand.differenzBrutto)} €`}
-                                netto={`netto ${formatCurrency(Math.abs(stand.differenzNetto))} €`}
+                                netto={nettoZeile(Math.abs(stand.differenzNetto))}
                                 farbe={farbe}
                                 className={`text-sm font-bold ${stand.differenzEntfallen ? 'text-slate-600' : 'text-rose-700'}`}
                             />
@@ -156,7 +164,7 @@ export function Abrechnungsstand({ stand, abrechnungsPositionen, firmenfarbe, di
                 {stand.zeigeRest && (
                     <div className={`${ZEILE} bg-white border-slate-200`}>
                         <span className="text-xs font-semibold text-slate-700">Noch offen nach dieser Rechnung</span>
-                        <Betrag brutto={`${formatCurrency(stand.restBrutto)} €`} netto={`netto ${formatCurrency(stand.restNetto)} €`} farbe={farbe} />
+                        <Betrag brutto={`${formatCurrency(stand.restBrutto)} €`} netto={nettoZeile(stand.restNetto)} farbe={farbe} />
                     </div>
                 )}
 
@@ -167,21 +175,23 @@ export function Abrechnungsstand({ stand, abrechnungsPositionen, firmenfarbe, di
                     </div>
                     <Betrag
                         brutto={`${formatCurrency(stand.dieseBrutto)} €`}
-                        netto={`netto ${formatCurrency(stand.dieseNetto)} € + ${formatCurrency(stand.dieseSteuer)} € USt`}
+                        netto={nettoZeile(stand.dieseNetto, ` + ${formatCurrency(stand.dieseSteuer)} € USt`)}
                         farbe={farbe}
                         className="text-base font-bold text-slate-900"
                     />
                 </div>
+                {steuerHinweis && <p className="px-3 text-xs text-slate-600">{steuerHinweis}</p>}
             </div>
         </div>
     );
 }
 
 /** Bereits gestellte Rechnungen, einzeln; ohne Einzelpositionen die Summe. */
-function Vorrechnungen({ positionen, bereitsAbgerechnet, farbe }: { positionen?: AbrechnungsPosition[]; bereitsAbgerechnet: number; farbe: string }) {
+function Vorrechnungen({ positionen, bereitsAbgerechnet, satz, farbe }: { positionen?: AbrechnungsPosition[]; bereitsAbgerechnet: number; satz: number; farbe: string }) {
+    const nettoZeile = nettoZeileFuer(satz);
     const symbol = <div className={`${SYMBOL} bg-amber-100`}><Receipt className="w-3.5 h-3.5 text-amber-600" /></div>;
     const betrag = (netto: number) => (
-        <Betrag brutto={`− ${formatCurrency(mitSteuer(netto))} €`} netto={`netto ${formatCurrency(netto)} €`} farbe={farbe} className="text-sm font-bold text-amber-700" />
+        <Betrag brutto={`− ${formatCurrency(mitSteuer(netto, satz))} €`} netto={nettoZeile(netto)} farbe={farbe} className="text-sm font-bold text-amber-700" />
     );
     if (positionen && positionen.length > 0) {
         return (

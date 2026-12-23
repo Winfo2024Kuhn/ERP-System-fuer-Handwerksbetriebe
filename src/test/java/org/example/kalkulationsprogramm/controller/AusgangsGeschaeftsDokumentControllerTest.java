@@ -289,7 +289,6 @@ class AusgangsGeschaeftsDokumentControllerTest {
             AusgangsGeschaeftsDokumentErstellenDto dto = new AusgangsGeschaeftsDokumentErstellenDto();
             dto.setTyp(AusgangsGeschaeftsDokumentTyp.RECHNUNG);
             dto.setBetragNetto(new BigDecimal("1000.00"));
-            dto.setMwstSatz(new BigDecimal("19.00"));
 
             mockMvc.perform(post("/api/ausgangs-dokumente")
                             .contentType(MediaType.APPLICATION_JSON)

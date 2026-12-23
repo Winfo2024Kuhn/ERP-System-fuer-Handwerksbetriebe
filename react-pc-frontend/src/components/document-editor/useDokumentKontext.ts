@@ -15,7 +15,7 @@ interface Parameter {
     anfrageId?: number;
     /** Typ beim Öffnen (Folgedokumente einer Anfrage beziehen sich auf sie). */
     dokumentTyp: string;
-    /** Betreff aus Projekt bzw. Anfrage übernehmen (nur neue Dokumente). */
+    /** Betreff aus Projekt bzw. Anfrage übernehmen. Läuft nur für neue Dokumente. */
     setzeBetreff: (betreff: string) => void;
 }
 
@@ -68,7 +68,8 @@ export function useDokumentKontext({ dokumentId, projektId, anfrageId, dokumentT
                 // Gespeichertes Dokument: dessen Zahlungsziel setzt ladeFuerDokument;
                 // kaeme diese Antwort zuletzt an, stuende sonst der Kunden-Standard da.
                 // `dokumentId` aus der Closure -- der Effekt haengt bewusst nur an
-                // projektId/anfrageId.
+                // projektId/anfrageId. Aus demselben Grund behält es seinen Betreff:
+                // sonst stünde dort der Projektname und würde automatisch gespeichert.
                 const optionen = () => ({
                     geerbteAdresse,
                     adresseBehalten: adresseUserEditedRef.current,
@@ -78,14 +79,14 @@ export function useDokumentKontext({ dokumentId, projektId, anfrageId, dokumentT
                     const projekt = await holeJson<ProjektKontextAntwort>(`/api/projekte/${projektId}`);
                     if (projekt) {
                         setKontextDaten(prev => neuerKontextAusProjekt(prev, projekt, optionen()));
-                        setzeBetreff(projekt.bauvorhaben || '');
+                        if (!dokumentId) setzeBetreff(projekt.bauvorhaben || '');
                     }
                 } else if (anfrageId) {
                     const anfrage = await holeJson<AnfrageKontextAntwort>(`/api/anfragen/${anfrageId}`);
                     if (anfrage) {
                         const anfrageAlsBezug = !dokumentId && dokumentTyp !== 'ANGEBOT';
                         setKontextDaten(prev => neuerKontextAusAnfrage(prev, anfrage, { ...optionen(), anfrageAlsBezug }));
-                        setzeBetreff(anfrage.bauvorhaben || '');
+                        if (!dokumentId) setzeBetreff(anfrage.bauvorhaben || '');
                     }
                 }
             } catch (err) {

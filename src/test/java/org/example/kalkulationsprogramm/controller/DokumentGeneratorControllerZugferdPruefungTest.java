@@ -9,10 +9,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 
 import org.example.kalkulationsprogramm.controller.advice.RestExceptionHandler;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.exception.FirmenstammdatenUnvollstaendigException;
 import org.example.kalkulationsprogramm.mapper.ZugferdRechnungMapper;
 import org.example.kalkulationsprogramm.service.RechnungPdfService;
 import org.example.kalkulationsprogramm.service.ZugferdErstellService;
+import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
@@ -29,7 +31,7 @@ class DokumentGeneratorControllerZugferdPruefungTest {
         zugferdErstellService = mock(ZugferdErstellService.class);
         DokumentGeneratorController controller =
                 new DokumentGeneratorController(mock(RechnungPdfService.class), zugferdErstellService,
-                        new ZugferdRechnungMapper());
+                        new ZugferdRechnungMapper(), TestSteuer.ermittlung(Steuerart.REGEL));
         mvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new RestExceptionHandler(null))
                 .build();

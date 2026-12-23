@@ -10,8 +10,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.FirmeninformationDto;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
+import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeufer;
 import org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeuferErmittlung;
 import org.junit.jupiter.api.Test;
@@ -30,7 +32,7 @@ class ZugferdKaeuferXmlTest {
 
     private final FirmeninformationService firmeninformationService = mock(FirmeninformationService.class);
     private final ZugferdKaeuferErmittlung ermittlung = mock(ZugferdKaeuferErmittlung.class);
-    private final ZugferdErstellService service = new ZugferdErstellService(firmeninformationService, ermittlung);
+    private final ZugferdErstellService service = new ZugferdErstellService(firmeninformationService, ermittlung, TestSteuer.ermittlung(Steuerart.REGEL));
 
     private static FirmeninformationDto musterbetrieb() {
         FirmeninformationDto firma = new FirmeninformationDto();

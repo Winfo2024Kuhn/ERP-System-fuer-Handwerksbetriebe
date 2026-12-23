@@ -104,6 +104,10 @@ export const TiptapEditor: React.FC<TiptapEditorProps> = ({ value, onChange, hid
         content: value,
         editable: !readOnly,
         onUpdate: ({ editor: ed, transaction, appendedTransactions }) => {
+            // setEditable meldet beim Öffnen und Sperren ein Update ohne Textänderung.
+            // Weitergereicht, schriebe es Tiptaps umformatiertes HTML zurück und ein
+            // nur geöffneter Text gälte als geändert (und würde automatisch gespeichert).
+            if (!transaction.docChanged && !appendedTransactions.some(t => t.docChanged)) return;
             onChange(ed.getHTML(), verlaufsModus ? aenderungsArtVon(transaction, appendedTransactions) : 'sonstiges');
         },
         editorProps: {

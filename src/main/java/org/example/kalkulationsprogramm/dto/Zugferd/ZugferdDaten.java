@@ -1,6 +1,9 @@
 package org.example.kalkulationsprogramm.dto.Zugferd;
 
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBankverbindung;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -62,6 +65,12 @@ public class ZugferdDaten {
      * {@code ZugferdErstellService} versteht beides.
      */
     private BigDecimal mwstSatz;
+    /**
+     * Umsatzsteuer der E-Rechnung, im Dokument-Editor schon bestimmt wie im sichtbaren PDF. {@code null} (Upload): ermittelt
+     * {@code ZugferdErstellService} sie über Dokumentnummer und Firmeneinstellung. Nie vom Browser.
+     */
+    @JsonIgnore
+    private Steuerart steuerart;
     private Boolean bereitsGezahlt = false; // true wenn laut XML schon bezahlt (z.B. Amazon, Vorauskasse)
     private Integer skontoTage;
     private BigDecimal skontoProzent;

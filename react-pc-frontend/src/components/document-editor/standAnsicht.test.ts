@@ -21,8 +21,8 @@ const DOKUMENT: AusgangsGeschaeftsDokument = {
 function stand(teil: Partial<StandDetail> = {}): StandDetail {
     return {
         id: 3, nummer: 3, art: 'EXPORT', festgehaltenAm: '2026-11-12T14:32:00', festgehaltenVon: 'Max Mustermann',
-        bearbeitetVon: [], betragNetto: 950, aenderungen: [], wiederhergestelltAusNummer: null, aktuell: false,
-        pdfVorhanden: true, betreff: 'Geländer Edelstahl', datum: '2026-11-12', mwstSatz: 19, zahlungszielTage: 14,
+        bearbeitetVon: [], betragNetto: 950, steuerart: 'REGEL', aenderungen: [], wiederhergestelltAusNummer: null, aktuell: false,
+        pdfVorhanden: true, betreff: 'Geländer Edelstahl', datum: '2026-11-12', mwstSatz: 0.19, zahlungszielTage: 14,
         rechnungsadresseOverride: null,
         positionenJson: JSON.stringify({ blocks: [{ id: 'alt', type: 'SERVICE' }], globalRabatt: 5 }),
         htmlInhalt: '<p>alt</p>', dokumentBearbeitbar: true,
@@ -41,7 +41,6 @@ describe('ueberlagereDokumentMitStand', () => {
         expect(ergebnis.betreff).toBe('Geländer Edelstahl');
         expect(ergebnis.datum).toBe('2026-11-12');
         expect(ergebnis.zahlungszielTage).toBe(14);
-        expect(ergebnis.mwstSatz).toBe(19);
         // Kein Override im Stand: Editor nimmt wieder die Adresse aus dem Kundenstamm.
         expect(ergebnis.rechnungsadresseOverride).toBeUndefined();
         // Stammdaten des Dokuments bleiben.
@@ -57,6 +56,12 @@ describe('ueberlagereDokumentMitStand', () => {
         );
         expect(ergebnis.rechnungsadresseOverride).toBe('Max Mustermann\nAlter Weg 3');
         expect(ergebnis.rechnungsadresse).toBe('Max Mustermann\nAlter Weg 3');
+    });
+
+    it('zeigt die Umsatzsteuer des Stands, auch wenn das Dokument inzwischen umgestellt ist', () => {
+        const heute = { ...DOKUMENT, steuerart: 'KLEINUNTERNEHMER' as const, mwstSatz: 0, steuerHinweis: 'Steuerfrei als Kleinunternehmer nach § 19 UStG.' };
+        expect(ueberlagereDokumentMitStand(heute, stand({ steuerart: 'REGEL', mwstSatz: 0.19, steuerHinweis: null })))
+            .toMatchObject({ steuerart: 'REGEL', mwstSatz: 0.19, steuerHinweis: null });
     });
 
     it('lässt das alte Format (reines Block-Array) unangetastet', () => {

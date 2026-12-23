@@ -675,6 +675,23 @@ class ProjektControllerTest {
                                 .andExpect(status().isBadRequest());
         }
 
+        @Test
+        void erzeugeZugferd_mitNullProzentOhneGrund_reichtDieMeldungDurch() throws Exception {
+                when(zugferdErstellService.erzeuge(org.mockito.ArgumentMatchers.anyString(),
+                                org.mockito.ArgumentMatchers.any()))
+                                .thenThrow(new org.springframework.web.server.ResponseStatusException(
+                                                org.springframework.http.HttpStatus.BAD_REQUEST, "0 % ohne Grund"));
+
+                mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                                .multipart("/api/projekte/1/zugferd")
+                                .file(new org.springframework.mock.web.MockMultipartFile(
+                                                "datei", "rechnung.pdf", "application/pdf", new byte[] { 1, 2, 3 }))
+                                .file(new org.springframework.mock.web.MockMultipartFile(
+                                                "zugferdDaten", "", "application/json", "{}".getBytes())))
+                                .andExpect(status().isBadRequest())
+                                .andExpect(jsonPath("$.message").value("0 % ohne Grund"));
+        }
+
         // ==================== Identität kommt aus der Anmeldung, nie aus Headern ====================
 
         private static org.example.kalkulationsprogramm.domain.Mitarbeiter mitarbeiter(long id, String vorname) {

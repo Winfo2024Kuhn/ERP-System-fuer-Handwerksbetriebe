@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.service.erfolgsanalyse;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import org.example.kalkulationsprogramm.domain.Materialkosten;
@@ -7,6 +8,7 @@ import org.example.kalkulationsprogramm.domain.Produktkategorie;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.domain.ProjektProduktkategorie;
 import org.example.kalkulationsprogramm.domain.Zeitbuchung;
+import org.example.kalkulationsprogramm.service.steuer.ProjektNettopreise;
 
 /**
  * Kalkulatorische Kennzahlen eines Projekts für die Erfolgsanalyse (rein, ohne Spring):
@@ -14,20 +16,18 @@ import org.example.kalkulationsprogramm.domain.Zeitbuchung;
  */
 final class ProjektNachkalkulation {
 
-    /** Brutto = Netto × 1,19: der Auftragspreis steht brutto am Projekt. */
-    private static final double REGEL_STEUERFAKTOR = 1.19;
-
     private ProjektNachkalkulation() {
     }
 
     /**
-     * Auftragspreis netto (brutto ÷ 1,19) minus Stunden × Arbeitsgang-Stundensatz minus Material.
-     * Kalkulatorisch, kein abgeflossenes Geld.
+     * Auftragspreis netto minus Stunden × Arbeitsgang-Stundensatz minus Material. Kalkulatorisch,
+     * kein abgeflossenes Geld.
+     *
+     * @param nettopreise rechnen den Bruttopreis des Projekts auf netto um
      */
-    static double gewinn(Projekt projekt) {
-        double netto = projekt.getBruttoPreis() == null ? 0d
-                : projekt.getBruttoPreis().doubleValue() / REGEL_STEUERFAKTOR;
-        return netto - arbeitskosten(projekt.getZeitbuchungen()) - materialkosten(projekt.getMaterialkosten());
+    static double gewinn(Projekt projekt, ProjektNettopreise nettopreise) {
+        BigDecimal netto = nettopreise.fuer(projekt.getId(), projekt.getBruttoPreis());
+        return (netto == null ? 0d : netto.doubleValue()) - arbeitskosten(projekt.getZeitbuchungen()) - materialkosten(projekt.getMaterialkosten());
     }
 
     private static double arbeitskosten(List<Zeitbuchung> zeiten) {

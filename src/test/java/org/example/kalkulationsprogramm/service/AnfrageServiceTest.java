@@ -1,8 +1,10 @@
 package org.example.kalkulationsprogramm.service;
 
 import org.example.kalkulationsprogramm.service.nummern.TestNummern;
+import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.Kunde;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.Anfrage.AnfrageErstellenDto;
 import org.example.kalkulationsprogramm.mapper.AnfrageDtoMapper;
 import org.example.kalkulationsprogramm.dto.Anfrage.AnfrageResponseDto;
@@ -36,7 +38,7 @@ class AnfrageServiceTest {
                 mock(org.example.kalkulationsprogramm.repository.EmailReiterRepository.class),
                 eventPublisher,
                 mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
-                new AnfrageDtoMapper(anfrageDokumentRepository, ausgangsGeschaeftsDokumentService),
+                new AnfrageDtoMapper(anfrageDokumentRepository, ausgangsGeschaeftsDokumentService, TestSteuer.nettopreise(Steuerart.REGEL)),
                 TestNummern.anfragen(anfrageRepository));
 
         when(anfrageRepository.save(any(Anfrage.class))).thenAnswer(invocation -> {
@@ -77,7 +79,7 @@ class AnfrageServiceTest {
                 reiterRepository,
                 mock(org.springframework.context.ApplicationEventPublisher.class),
                 mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
-                new AnfrageDtoMapper(mock(AnfrageDokumentRepository.class), mock(AusgangsGeschaeftsDokumentService.class)),
+                new AnfrageDtoMapper(mock(AnfrageDokumentRepository.class), mock(AusgangsGeschaeftsDokumentService.class), TestSteuer.nettopreise(Steuerart.REGEL)),
                 TestNummern.anfragen(anfrageRepository));
         Anfrage anfrage = new Anfrage();
         anfrage.setId(5L);
@@ -104,7 +106,7 @@ class AnfrageServiceTest {
                 mock(org.example.kalkulationsprogramm.repository.EmailReiterRepository.class),
                 eventPublisher,
                 mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
-                new AnfrageDtoMapper(anfrageDokumentRepository, ausgangsGeschaeftsDokumentService),
+                new AnfrageDtoMapper(anfrageDokumentRepository, ausgangsGeschaeftsDokumentService, TestSteuer.nettopreise(Steuerart.REGEL)),
                 TestNummern.anfragen(anfrageRepository));
 
         when(anfrageRepository.save(any(Anfrage.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -239,7 +241,7 @@ class AnfrageServiceTest {
                 mock(org.springframework.context.ApplicationEventPublisher.class),
                 mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
                 new AnfrageDtoMapper(mock(AnfrageDokumentRepository.class),
-                        mock(AusgangsGeschaeftsDokumentService.class)),
+                        mock(AusgangsGeschaeftsDokumentService.class), TestSteuer.nettopreise(Steuerart.REGEL)),
                 TestNummern.anfragen(anfrageRepository));
     }
 
@@ -270,7 +272,7 @@ class AnfrageServiceTest {
                 mock(org.example.kalkulationsprogramm.repository.EmailReiterRepository.class),
                 mock(org.springframework.context.ApplicationEventPublisher.class),
                 mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
-                new AnfrageDtoMapper(mock(AnfrageDokumentRepository.class), mock(AusgangsGeschaeftsDokumentService.class)),
+                new AnfrageDtoMapper(mock(AnfrageDokumentRepository.class), mock(AusgangsGeschaeftsDokumentService.class), TestSteuer.nettopreise(Steuerart.REGEL)),
                 nummern.anfrageNummern);
         when(anfrageRepository.save(any(Anfrage.class))).thenAnswer(i -> i.getArgument(0));
         when(dateiSpeicherService.speichereBild(any())).thenReturn("/bilder/tor.jpg");

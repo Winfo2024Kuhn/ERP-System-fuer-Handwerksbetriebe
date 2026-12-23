@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '../ui/toast';
 import { ConfirmProvider } from '../ui/confirm-dialog';
 import DocumentEditor from './index';
+import { DOKUMENT_MIT_STEUER } from './steuer/steuerTestHilfe';
 import type { DocumentEditorHandle } from './types';
 
 /**
@@ -34,6 +35,7 @@ const dokument = {
         globalRabatt: 0,
     }),
     kundenName: 'Max Mustermann',
+    ...DOKUMENT_MIT_STEUER,
     gebucht: false,
     storniert: false,
 };

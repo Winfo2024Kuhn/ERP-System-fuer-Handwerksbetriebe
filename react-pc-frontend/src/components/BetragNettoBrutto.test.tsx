@@ -33,6 +33,18 @@ describe('BetragNettoBrutto', () => {
         expect(ohneLeerzeichen(container.textContent)).toBe('100,00 €');
     });
 
+    it('zeigt einen Betrag ohne Umsatzsteuer nur einmal, ohne den Zusatz „brutto“', () => {
+        const { container, rerender } = render(<BetragNettoBrutto netto={3_200} brutto={3_200} />);
+        expect(ohneLeerzeichen(container.textContent)).toBe('3.200,00 €');
+
+        // Summe aus vielen Beträgen: gleich auf den Cent genügt.
+        rerender(<BetragNettoBrutto netto={0.1 + 0.2} brutto={0.3} groesse="gross" />);
+        expect(ohneLeerzeichen(container.textContent)).toBe('0,30 €');
+
+        rerender(<BetragNettoBrutto netto={-50} brutto={-50} />);
+        expect(ohneLeerzeichen(container.textContent)).toBe('-50,00 €');
+    });
+
     it('zeigt einen Strich, wenn beide Beträge fehlen', () => {
         const { container } = render(<BetragNettoBrutto netto={null} brutto={null} />);
 

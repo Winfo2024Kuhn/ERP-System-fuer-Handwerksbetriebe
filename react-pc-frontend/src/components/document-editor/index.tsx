@@ -82,7 +82,7 @@ import '@fontsource/open-sans/latin-400-italic.css';
 import '@fontsource/open-sans/latin-700.css';
 import '@fontsource/open-sans/latin-700-italic.css';
 import '@fontsource/montserrat/latin-600.css';
-import { blocksToHtml, calculateNetto, calculateNettoNachRabatt, extractBoldFromHtml, getAllServiceBlocks, flattenBlocksForPdf, buildPositionMap, gruppiereFuerAnzeige, computeClosureSummary, zahlungszielPlaceholderToChipHtml, chipHtmlToZahlungszielPlaceholder, berechneZahlungszielDatum, DEFAULT_ZAHLUNGSZIEL_TAGE, MIN_ZAHLUNGSZIEL_TAGE, MAX_ZAHLUNGSZIEL_TAGE, ZAHLUNGSZIEL_NACHFRAGE_AB_TAGEN, defaultsLabelKandidaten, mussAufBezugsdokumentWarten, mussAufKontextWarten, repariereLeeresBezugsdatumInStandardtext, parseBlocksAusPositionenJson, baueDokumentSignatur, anzeigeEinheitDerLeistung } from './helpers';
+import { blocksToHtml, calculateNetto, extractBoldFromHtml, getAllServiceBlocks, flattenBlocksForPdf, buildPositionMap, gruppiereFuerAnzeige, computeClosureSummary, zahlungszielPlaceholderToChipHtml, chipHtmlToZahlungszielPlaceholder, berechneZahlungszielDatum, DEFAULT_ZAHLUNGSZIEL_TAGE, MIN_ZAHLUNGSZIEL_TAGE, MAX_ZAHLUNGSZIEL_TAGE, ZAHLUNGSZIEL_NACHFRAGE_AB_TAGEN, defaultsLabelKandidaten, mussAufBezugsdokumentWarten, mussAufKontextWarten, repariereLeeresBezugsdatumInStandardtext, parseBlocksAusPositionenJson, baueDokumentSignatur, anzeigeEinheitDerLeistung } from './helpers';
 import { schliesstEinfacheRechnungAuftragAb } from '../../lib/abrechnungsverlauf';
 import { AlternativGruppeBox } from './AlternativGruppeBox';
 import { AlternativGruppeDialog } from './AlternativGruppeDialog';
@@ -95,16 +95,24 @@ import { TextBlock } from './TextBlock';
 import { ClosureBlock } from './ClosureBlock';
 import { abschlussZeileAuftrag, useAbschlussZeilen } from './abschluss/useAbschlussZeilen';
 import { abschlussZeilenSpeicherwert, normalisiereAbschlussZeilen, type AbschlussZeilen } from './abschluss/abschlussZeilen';
+import { berechneZahlbetrag } from './abschluss/abrechnungsstandRechnung';
 import { baueAbrechnungsverlaufRequest, brauchtAbrechnungsverlauf, ladeAbrechnungsverlaufFuerPdf, type PdfAbrechnungsverlauf } from './abschluss/abrechnungsverlaufRequest';
 import { useDifferenzHinweis } from './abschluss/useDifferenzHinweis';
 import { useVorschauMarker } from './vorschau/useVorschauMarker';
+import { fehlerText, leseServerSatz } from '../../lib/apiFehler';
+import { SteuerLeiste } from './steuer/SteuerLeiste';
+import { STEUER_FEHLT, useDokumentSteuer, versandSperre } from './steuer/useDokumentSteuer';
+import { ladeSteuerangaben } from './steuer/steuerNachladen';
+import { useSteuerartUmstellen } from './steuer/useSteuerartUmstellen';
 import { SeparatorBlock } from './SeparatorBlock';
 import { SectionHeaderBlock } from './SectionHeaderBlock';
 import { SortableBlock } from './SortableBlock';
 import { SummenFooter } from './SummenFooter';
 import { ZahlungszielTageEingabe } from './ZahlungszielTageEingabe';
 import { LivePreviewPanel } from './LivePreviewPanel';
-import { UnsavedChangesModal, TextbausteinPickerModal, LeistungPickerModal, StundensatzPickerModal, AddTypeDialog } from './Modals';
+import { UngespeichertDialog } from './schliessen/UngespeichertDialog';
+import { useOffeneAenderungen } from './schliessen/useOffeneAenderungen';
+import { TextbausteinPickerModal, LeistungPickerModal, StundensatzPickerModal, AddTypeDialog } from './Modals';
 import { LeistungStammdatenDialog } from './stammdaten/LeistungStammdatenDialog';
 import { TextbausteinStammdatenDialog } from './stammdaten/TextbausteinStammdatenDialog';
 import { useStammdatenSpeichern } from './stammdaten/useStammdatenSpeichern';
@@ -122,7 +130,7 @@ import { VersandDialoge } from './versand/VersandDialoge';
 import { formatDatum, heuteIso } from '../../lib/datum';
 import { useToast } from '../ui/toast';
 import { useConfirm } from '../ui/confirm-dialog';
-import { TabSchliessenHinweis } from '../lock/TabSchliessenHinweis';
+import { TabSchliessenHinweis, type SchliessAusgang } from '../lock/TabSchliessenHinweis';
 import { useKonfliktMeldung } from '../lock/useKonfliktMeldung';
 import { scrolleMittigInDenBlick } from '../../lib/scrollInDenBlick';
 import { useEinmalTimer } from '../../hooks/useEinmalTimer';
@@ -522,12 +530,8 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // `readOnly` kommt zusaetzlich von der Seite: haelt sie gerade kein Lock
     // (z.B. ein Kollege bearbeitet den Datensatz), darf hier trotzdem nur
     // gelesen werden -- der Editor haelt selbst kein Lock mehr, siehe unten.
-    const isLocked = !!(
-        readOnly ||
-        dokument?.storniert ||
-        dokument?.digitalAngenommen ||
-        istGebuchteRechnung
-    );
+    const festgeschrieben = !!(dokument?.storniert || dokument?.digitalAngenommen || istGebuchteRechnung);
+    const isLocked = !!readOnly || festgeschrieben;
     const currentDokumentTyp = dokument?.typ ?? dokumentTyp;
     const showFinalizationPrompt = invoiceTypes.includes(currentDokumentTyp);
 
@@ -593,15 +597,11 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     }, [isLocked]);
 
     /**
-     * Befund aus dem Abschnitt-1-Review: der setEditable-Effekt in
-     * TiptapEditor.tsx feuert beim Mounten EIN onChange mit Tiptaps
-     * normalisiertem HTML (z.B. '' -> '<p></p>'), bevor der Nutzer irgendetwas
-     * getan hat. Ohne dieses Gate waere das schon beim blossen Oeffnen eines
-     * Dokuments ein Verlaufsschritt, den niemand ausgeloest hat. Gate ueber
-     * den Fokus: nur eine Editor-Instanz, die der Nutzer nachweislich
-     * fokussiert hat (siehe markiereEditorFokussiert), darf einen Schritt
-     * erzeugen -- alles andere (Mount-Aufruf, ein spaeterer erneuter
-     * setEditable-Trigger vor dem ersten Fokus) laeuft automatisch durch.
+     * Eine Aenderung am Tiptap-Text ist nur dann ein Verlaufsschritt, wenn der
+     * Nutzer genau diesen Editor nachweislich fokussiert hat (siehe
+     * markiereEditorFokussiert). Alles andere (z. B. ein ohne Klick
+     * hineingezogenes Bild) laeuft ohne Schritt durch. Dass blosses Oeffnen
+     * keine Aenderung meldet, stellt TiptapEditor selbst sicher.
      * Betrifft nur content/description (die einzigen Tiptap-Felder); alle
      * anderen Felder (title/quantity/...) sind normale kontrollierte Inputs
      * ohne dieses Mount-Verhalten.
@@ -1253,6 +1253,8 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
 
     // --- Save ---
     const speicherKonfliktRef = useRef(false);
+    /** In diesem Tab wurde schon gespeichert (fuer den Hinweis nach dem Schliessen). */
+    const hatGespeichertRef = useRef(false);
     const handleSave = useCallback(async (): Promise<AusgangsGeschaeftsDokument | null> => {
         if (isLocked) return null;
         setSaving(true);
@@ -1283,15 +1285,10 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
             // Projekt-Dokumentliste, Offene Posten, Projekt-Bruttopreis und die
             // Rechnungs-E-Mail lesen ausschliesslich diesen Wert — ein nur in
             // positionenJson abgelegter globalRabatt kaeme dort nie an.
-            const blockNetto = calculateNettoNachRabatt(persistedBlocks, globalRabatt);
-            // Für Schlussrechnung: effektiven Restbetrag verwenden (Blocksumme minus bereits abgerechnete)
-            let betragNetto = blockNetto;
-            if (dokumentTyp === 'SCHLUSSRECHNUNG' && bereitsAbgerechnetDurchAndere !== null) {
-                betragNetto = blockNetto - bereitsAbgerechnetDurchAndere;
-            } else if (dokumentTyp === 'ABSCHLAGSRECHNUNG' && abschlagBetragNetto !== null) {
-                // Abschlagsrechnung: benutzerdefinierten Abschlagsbetrag verwenden
-                betragNetto = abschlagBetragNetto;
-            }
+            const betragNetto = berechneZahlbetrag({
+                dokumentTyp, positionenNetto: calculateNetto(persistedBlocks), globalRabatt,
+                abschlagBetragNetto, bereitsAbgerechnetDurchAndere,
+            }).netto;
             // Abgeleitetes Kennzeichen mitspeichern, damit die Rechnung auch nach
             // dem Buchen (gesperrt) weiter als abschliessend druckt. Unbekannte
             // Zahl anderer Rechnungen (Verlauf nicht geladen) = weglassen statt raten.
@@ -1364,6 +1361,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     syncDocumentIdInUrl(updated.id);
                     const currentState = baueDokumentSignatur({ blocks: persistedBlocks, datum: datumRef.current, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen });
                     lastSavedStateRef.current = currentState;
+                    hatGespeichertRef.current = true;
                     setHasUnsavedChanges(false);
                     // Gespeicherten Stand spiegeln: wird direkt danach gebucht, stimmt
                     // der Nachdruck im gesperrten Zustand ohne Neuladen.
@@ -1426,6 +1424,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     syncDocumentIdInUrl(created.id);
                     const currentState = baueDokumentSignatur({ blocks: persistedBlocks, datum: datumRef.current, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen });
                     lastSavedStateRef.current = currentState;
+                    hatGespeichertRef.current = true;
                     setHasUnsavedChanges(false);
                     // Gespeicherten Stand spiegeln: wird direkt danach gebucht, stimmt
                     // der Nachdruck im gesperrten Zustand ohne Neuladen.
@@ -1457,22 +1456,22 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [dokument, dokumentTyp, datum, betreff, blocks, projektId, anfrageId, isLocked, syncDocumentIdInUrl, konfliktMeldung, bereitsAbgerechnetDurchAndere, globalRabatt, balkenAnzeigen, abschlussZeilen, andereAktiveRechnungen]);
 
+    const { lage, sichern } = useOffeneAenderungen({ geaendert: hasUnsavedChanges, festgeschrieben, nurLesen: isLocked, speichern: handleSave });
+
     // Imperatives Handle fuer die Seite (Task 7a, Issue #82): der
     // Untaetigkeits-Timer der Seite (useIdleTimer + useDatensatzLock) darf
     // die Sperre erst freigeben, NACHDEM ungespeicherte Aenderungen
     // gespeichert wurden -- "niemals freigeben, solange ungespeicherte
     // Aenderungen im Editor liegen" (Spec). Ohne ungespeicherte Aenderungen
     // ist es bewusst ein No-op (kein Leerlauf-Request bei jedem Idle-Ablauf
-    // eines rein lesend offenen Dokuments). `isLocked` zusaetzlich geprueft,
-    // weil `handleSave` selbst bei isLocked ohnehin `null` liefert (siehe
-    // oben) -- der fruehe Ausstieg hier spart den Aufruf ganz.
+    // eines rein lesend offenen Dokuments).
     useImperativeHandle(ref, () => ({
-        hatUngespeicherteAenderungen: () => hasUnsavedChanges && !isLocked,
+        hatUngespeicherteAenderungen: () => lage !== 'gespeichert',
         speichernFuerFreigabe: async () => {
-            if (isLocked || !hasUnsavedChanges) return;
-            await handleSave();
+            if (lage === 'offen') return !!(await handleSave());
+            return lage === 'gespeichert';
         },
-    }), [isLocked, hasUnsavedChanges, handleSave]);
+    }), [lage, handleSave]);
 
     // --- Change Detection ---
     // CLOSURE-Marker beim State-Vergleich ausblenden, damit das automatische
@@ -1506,7 +1505,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
 
     // --- Tab schliessen (X-Button-Ablauf, Issue #82) ---
     // Feste Reihenfolge laut Spec: (1) Warnung bei ungespeicherten Aenderungen
-    // (siehe handleClose/UnsavedChangesModal), (2) speichern, (3) Sperre der
+    // (siehe handleClose/UngespeichertDialog), (2) speichern, (3) Sperre der
     // Seite aktiv freigeben, (4) Tab schliessen versuchen, (5) existiert der
     // Tab danach noch (z.B. macOS Safari blockiert window.close() aus
     // Skripten): ruhige Vollbild-Seite statt des Editors zeigen.
@@ -1515,7 +1514,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // nicht verdrahtet haben) bleibt das bisherige Verhalten unveraendert --
     // die Seite entscheidet ueber `onClose`, ob sie per `navigate(-1)`
     // zurueckgeht oder den Tab schliesst (siehe DocumentEditorProps).
-    const [zeigeTabSchliessenHinweis, setZeigeTabSchliessenHinweis] = useState(false);
+    const [schliessAusgang, setSchliessAusgang] = useState<SchliessAusgang | null>(null);
     const mountedRef = useRef(true);
     // Haelt die Timer-Id des 150ms-Waits unten fest, damit sie beim Unmount
     // (z.B. weil ein Elternteil den Editor doch noch wegnimmt, bevor der
@@ -1534,7 +1533,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
         };
     }, []);
 
-    const tabSchliessen = useCallback(async () => {
+    const tabSchliessen = useCallback(async (ausgang: SchliessAusgang) => {
         if (!onLockFreigeben) {
             onClose();
             return;
@@ -1551,22 +1550,19 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
         // ausgefuehrt (z.B. macOS Safari, wenn das Skript den Tab nicht
         // zweifelsfrei selbst geoeffnet hat). Existiert die Komponente nach
         // kurzer Wartezeit noch, zeigen wir statt stumm nichts zu tun eine
-        // Bestaetigung, dass Speichern und Freigeben trotzdem geklappt haben.
+        // Bestaetigung, was mit den Aenderungen passiert ist.
         tabSchliessenTimerRef.current = window.setTimeout(() => {
             tabSchliessenTimerRef.current = null;
-            if (mountedRef.current) setZeigeTabSchliessenHinweis(true);
+            if (mountedRef.current) setSchliessAusgang(ausgang);
         }, 150);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [onClose, onLockFreigeben]);
 
     // --- Close Handler ---
     const handleClose = useCallback(() => {
-        if (hasUnsavedChanges) {
-            setShowUnsavedWarning(true);
-        } else {
-            void tabSchliessen();
-        }
-    }, [hasUnsavedChanges, tabSchliessen]);
+        if (lage === 'gespeichert') void tabSchliessen(hatGespeichertRef.current ? 'gespeichert' : 'nichtsOffen');
+        else setShowUnsavedWarning(true);
+    }, [lage, tabSchliessen]);
 
     // --- Keyboard Shortcut ---
     useEffect(() => {
@@ -2136,14 +2132,13 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
             const kennzeichenNachtragen = andereAktiveRechnungen !== null
                 && schliesstEinfacheRechnungAuftragAb(dokumentTyp, andereAktiveRechnungen, false)
                 && !gespeichertSchliesstAuftragAbRef.current;
-            if (hasUnsavedChanges || kennzeichenNachtragen) {
-                const gespeichert = await handleSave();
-                if (!gespeichert) return null;
-            }
+            const gesichert = await sichern(kennzeichenNachtragen);
+            if (!gesichert.ok || (kennzeichenNachtragen && !gesichert.dokument)) return null;
             const bookRes = await fetch(`/api/ausgangs-dokumente/${dokument.id}/buchen`, { method: 'POST' });
             if (!bookRes.ok) {
-                const errText = await bookRes.text();
-                throw new Error(errText || 'Buchung fehlgeschlagen');
+                const angaben = await ladeSteuerangaben(dokument.id);
+                if (angaben) setDokument(d => d && { ...d, ...angaben });
+                throw new Error(await leseServerSatz(bookRes, 'Bitte versuch es noch einmal.'));
             }
             const updated = await bookRes.json();
             setDokument(updated); // State sofort aktualisieren → UI sperrt instant
@@ -2164,7 +2159,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
             return updated as AusgangsGeschaeftsDokument;
         } catch (err) {
             console.error('Fehler beim Buchen:', err);
-            toast.error('Dokument konnte nicht gebucht werden\n' + (err instanceof Error ? 'Antwort vom Server ' + err.message : ''));
+            toast.error(`Dokument konnte nicht gebucht werden.\n${fehlerText(err, '')}`);
             return null;
         }
     };
@@ -2267,6 +2262,18 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
         basisdokumentBlocks, basisdokumentBetragNetto, blocks, globalRabatt,
     });
 
+    const { steuer, fehler: steuerFehler, leseSteuer, neuLaden: steuerNeuLaden } =
+        useDokumentSteuer({ dokument, istNeu: !dokumentId, dokumentLaedt: loading });
+    const steuerUmstellen = useSteuerartUmstellen({
+        dokument, sichern,
+        onUmgestellt: umgestellt => {
+            setDokument(umgestellt);
+            setPreviewRefreshToken(t => t + 1);
+            notifyDokumentChanged({ projektId, anfrageId, dokumentId: umgestellt.id });
+        },
+    });
+
+    const standId = standAnsicht?.id ?? null;
     const createPdfRequest = async (isPreview: boolean, withDraftWatermark: boolean = false) => {
         const { layoutBlocks, backgroundImage, backgroundImagePage2 } = await fetchTemplateData(dokumentTyp);
 
@@ -2425,6 +2432,9 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
 
         return {
             dokumentTyp,
+            steuerart: leseSteuer().steuerart,
+            // Ansicht eines Stands: Das Backend nimmt dessen Umsatzsteuer, nicht die des heutigen Dokuments.
+            standId,
             templateName: isPreview ? 'preview' : 'default',
             kopfdaten,
             layoutBlocks: filledLayoutBlocks,
@@ -2434,7 +2444,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
             backgroundImagePage2: backgroundImagePage2,
             // Ein expliziter betragNetto (Abschlagsrechnung) ist bereits der Endbetrag.
             // Dann darf der Prozentsatz NICHT mitgehen, sonst zieht
-            // RechnungPdfService#addSummenBlock den Rabatt ein zweites Mal ab.
+            // RechnungSummenPdf den Rabatt ein zweites Mal ab.
             // Gleiche Weiche wie in AutoAuftragsbestaetigungVersandService#buildPdfBytes.
             globalRabattProzent: (globalRabatt > 0 && expliziterNettoBetrag === undefined) ? globalRabatt : null,
             abrechnungsverlauf,
@@ -2457,7 +2467,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     const { schluessel: vorschauInhalt, geaendert: vorschauInhaltGeaendert } = useVorschauMarker(
         {
             blocks, datum, betreff, dokumentTyp, kontextDaten, dokumentNummer, balkenAnzeigen, abschlussZeilen,
-            globalRabatt, abschlagBetragNetto, abschlagInfo, isLocked,
+            globalRabatt, abschlagBetragNetto, abschlagInfo, isLocked, steuerart: steuer?.steuerart, standId,
         },
         () => { if (showPreview && previewUrl) setPreviewStale(true); },
     );
@@ -2467,7 +2477,10 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // Erzeugt die Vorschau. Die Ladeanzeige zu Beginn setzt der Aufrufer
     // (handlePreview, Startwert beim Öffnen, Render-Anpassung nach dem Speichern),
     // damit in den Effekten unten kein setState synchron läuft.
+    const steuerBekannt = steuer !== null;
     const erzeugeVorschau = useCallback(() => {
+        // Ohne Umsatzsteuer kein PDF: Die Vorschau startet, sobald sie feststeht.
+        if (!steuerBekannt) return Promise.resolve();
         // Laufende Nummer je Anfrage: bei zwei ueberlappenden Renderings darf
         // nicht die zuerst gestartete, aber spaeter eintreffende Antwort
         // gewinnen — sonst springt die Vorschau auf einen aelteren Stand
@@ -2575,22 +2588,19 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // When preview panel is shown for the first time, trigger an immediate preview
     const prevShowPreview = useRef(false);
     useEffect(() => {
-        if (showPreview && !prevShowPreview.current) {
+        const zeigen = showPreview && steuerBekannt;
+        if (zeigen && !prevShowPreview.current) {
             // Ladeanzeige: Startwert von previewLoading (Vorschau ist von Anfang an offen).
             void erzeugeVorschau();
         }
-        prevShowPreview.current = showPreview;
+        prevShowPreview.current = zeigen;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [showPreview]);
+    }, [showPreview, steuerBekannt]);
 
     // --- Computed values ---
-    const blockNettosumme = calculateNetto(blocks);
-    // Effektive Nettosumme: für Schlussrechnung = Blocksumme minus bereits abgerechnete
-    const nettosumme = (dokumentTyp === 'SCHLUSSRECHNUNG' && bereitsAbgerechnetDurchAndere !== null)
-        ? blockNettosumme - bereitsAbgerechnetDurchAndere
-        : (dokumentTyp === 'ABSCHLAGSRECHNUNG' && abschlagBetragNetto !== null)
-            ? abschlagBetragNetto
-            : blockNettosumme;
+    const zahlbetrag = berechneZahlbetrag({
+        dokumentTyp, positionenNetto: calculateNetto(blocks), globalRabatt, abschlagBetragNetto, bereitsAbgerechnetDurchAndere,
+    });
     const dokumentTypLabel = AUSGANGS_GESCHAEFTSDOKUMENT_TYPEN.find(t => t.value === dokumentTyp)?.label || dokumentTyp;
 
     // --- Position map & closure summary (computed from blocks) ---
@@ -2691,6 +2701,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
             {block.type === 'CLOSURE' && closureSummary.gesamtNetto > 0 && (
                 <ClosureBlock
                     summary={closureSummary}
+                    steuer={steuer}
                     dokumentTyp={dokumentTyp}
                     abschlagBetragNetto={abschlagBetragNetto}
                     abschlagInfo={abschlagInfo}
@@ -2722,8 +2733,8 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // Drucken, PDF herunterladen, per E-Mail senden (samt Datum oben auf dem Dokument).
     const versand = useDokumentVersand({
         datumRef, setDatum, isLocked, zahlungszielTage,
-        dokument, setDokument, dokumentTyp, dokumentNummer, betreff, kontextDaten, nettosumme, projektId, anfrageId,
-        hasUnsavedChanges, istRechnung: showFinalizationPrompt, handleSave, createPdfRequest, bucheDokument,
+        dokument, setDokument, dokumentTyp, dokumentNummer, betreff, kontextDaten, zahlbetragNetto: zahlbetrag.netto, leseSteuer, projektId, anfrageId,
+        lage, sichern, istRechnung: showFinalizationPrompt, handleSave, createPdfRequest, bucheDokument,
         verlaufLeeren: verlauf.leeren, standAnsicht: !!standAnsicht,
     });
 
@@ -2749,8 +2760,8 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // Tab-Schliess-Ablauf abgeschlossen (gespeichert + Sperre freigegeben),
     // aber window.close() hat nicht gegriffen: statt des Editors nur noch
     // die Bestaetigung zeigen, siehe tabSchliessen() oben.
-    if (zeigeTabSchliessenHinweis) {
-        return <TabSchliessenHinweis />;
+    if (schliessAusgang) {
+        return <TabSchliessenHinweis ausgang={schliessAusgang} />;
     }
 
     // --- Render ---
@@ -2822,9 +2833,10 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                 isLocked={isLocked}
                 istGebucht={istGebuchteRechnung}
                 saving={saving}
-                hasUnsavedChanges={hasUnsavedChanges}
+                lage={lage}
                 dokument={dokument}
                 emailLoading={versand.email.laedt}
+                versandSperrgrund={versandSperre({ steuer, stelltUm: steuerUmstellen.stelltUm, istRechnung: showFinalizationPrompt, dokument: standAnsicht ? null : dokument })}
                 onClose={handleClose}
                 onSave={handleSave}
                 onOpenTextbausteinPicker={() => {
@@ -2861,8 +2873,21 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                 verlauf={verlaufKnoepfeProps}
                 nurAnsehen={!!standAnsicht}
                 verlaufKnopf={dokument?.id && !standAnsicht ? (
-                    <EditorVerlaufKnopf dokument={dokument} vorOeffnen={async () => { if (!isLocked && hasUnsavedChanges) await handleSave(); }} />
+                    <EditorVerlaufKnopf dokument={dokument} vorOeffnen={async () => { if (lage === 'offen') await handleSave(); }} />
                 ) : undefined}
+            />
+
+            <SteuerLeiste
+                steuer={steuer}
+                fehler={steuerFehler}
+                onNeuLaden={steuerNeuLaden}
+                vorschlag={standAnsicht ? null : dokument?.steuerartVorschlag ?? null}
+                vorschlagGrund={dokument?.steuerartVorschlagGrund ?? null}
+                sperrgrund={dokument?.steuerartSperrgrund ?? null}
+                stelltUm={steuerUmstellen.stelltUm}
+                beschaeftigt={saving || versand.email.laedt}
+                umstellenGesperrt={isLocked}
+                onUmstellen={() => { void steuerUmstellen.umstellen(); }}
             />
 
             {/* ===== Main Split Pane ===== */}
@@ -2965,13 +2990,16 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     loading={previewLoading}
                     stale={previewStale}
                     onRefresh={handlePreview}
+                    sperrgrund={steuerFehler ? STEUER_FEHLT : null}
                     isOpen={true}
                 />
             </div>
 
             {/* ===== Footer Status Bar ===== */}
             <SummenFooter
-                nettosumme={nettosumme}
+                nettosumme={zahlbetrag.vorRabatt}
+                steuer={steuer}
+                steuerFehler={steuerFehler !== null}
                 blockCount={blocks.length}
                 dokumentTypLabel={dokumentTypLabel}
                 datum={datum}
@@ -2989,7 +3017,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                         ziel: null,
                     });
                 }}
-                globalRabatt={globalRabatt}
+                globalRabatt={zahlbetrag.rabattProzent}
                 istRestbetrag={bereitsAbgerechnetDurchAndere !== null && bereitsAbgerechnetDurchAndere > 0}
                 istGutschrift={dokumentTyp === 'GUTSCHRIFT'}
                 zahlungsziel={zahlungszielTage}
@@ -3032,11 +3060,12 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                 anfrageId={anfrageId}
             />
             {showUnsavedWarning && (
-                <UnsavedChangesModal
+                <UngespeichertDialog
+                    speicherbar={lage !== 'nichtSpeicherbar'}
                     onCancel={() => setShowUnsavedWarning(false)}
                     onDiscard={() => {
                         setShowUnsavedWarning(false);
-                        void tabSchliessen();
+                        void tabSchliessen('verworfen');
                     }}
                     onSaveAndClose={async () => {
                         // Nur schliessen, wenn das Speichern wirklich geklappt
@@ -3046,7 +3075,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                         const gespeichert = await handleSave();
                         if (!gespeichert) return;
                         setShowUnsavedWarning(false);
-                        void tabSchliessen();
+                        void tabSchliessen('gespeichert');
                     }}
                 />
             )}

@@ -2,6 +2,8 @@ package org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument;
 
 import lombok.Data;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
+import org.example.kalkulationsprogramm.domain.Steuerart;
+import org.example.kalkulationsprogramm.domain.SteuerartVorschlagGrund;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -22,7 +24,17 @@ public class AusgangsGeschaeftsDokumentResponseDto {
     // Beträge
     private BigDecimal betragNetto;
     private BigDecimal betragBrutto;
+    /** Gespeicherter Steuersatz als Anteil, z. B. 0.19; nie {@code null} (Rückfall: Satz der Steuerart). */
     private BigDecimal mwstSatz;
+    private Steuerart steuerart;
+    /** Pflichthinweis unter der Summe; {@code null} bei Regelbesteuerung. */
+    private String steuerHinweis;
+    /** Nur im Einzelabruf: Steuerart, auf die sich das Dokument umstellen lässt; sonst {@code null}. */
+    private Steuerart steuerartVorschlag;
+    /** Woher der Vorschlag kommt; {@code null} ohne Vorschlag. */
+    private SteuerartVorschlagGrund steuerartVorschlagGrund;
+    /** Nur im Einzelabruf: warum das Umstellen trotz Vorschlag nicht geht; sonst {@code null}. */
+    private String steuerartSperrgrund;
     private BigDecimal mwstBetrag;
     private Integer abschlagsNummer;
     private Integer zahlungszielTage;

@@ -27,6 +27,7 @@ import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.Leistung;
 import org.example.kalkulationsprogramm.domain.Produktkategorie;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.domain.Verrechnungseinheit;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.StornoHinweisDto;
@@ -44,6 +45,7 @@ import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
 import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
+import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -84,7 +86,8 @@ class AusgangsGeschaeftsDokumentServiceTest {
                 zeitbuchungRepository,
                 auditService,
                 new ProjektpreisService(dokumentRepository, projektRepository, anfrageRepository,
-                        projektDokumentRepository));
+                        projektDokumentRepository),
+                TestSteuer.ermittlung(Steuerart.REGEL, dokumentRepository));
     }
 
     /** Gutschriften gehören zu einer gebuchten Rechnung (Issue #223). */
@@ -326,7 +329,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
             AusgangsGeschaeftsDokumentErstellenDto dto = new AusgangsGeschaeftsDokumentErstellenDto();
             dto.setTyp(AusgangsGeschaeftsDokumentTyp.RECHNUNG);
             dto.setBetragNetto(new BigDecimal("1000.00"));
-            dto.setMwstSatz(new BigDecimal("0.19"));
 
             AusgangsGeschaeftsDokument result = service.erstellen(dto);
 
@@ -1244,7 +1246,6 @@ class AusgangsGeschaeftsDokumentServiceTest {
             AusgangsGeschaeftsDokumentUpdateDto dto = new AusgangsGeschaeftsDokumentUpdateDto();
             dto.setBetreff("Neu");
             dto.setBetragNetto(new BigDecimal("2000.00"));
-            dto.setMwstSatz(new BigDecimal("0.19"));
 
             AusgangsGeschaeftsDokument result = service.aktualisieren(1L, dto);
 

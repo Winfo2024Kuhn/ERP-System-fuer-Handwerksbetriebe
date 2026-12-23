@@ -31,6 +31,7 @@ import org.example.kalkulationsprogramm.domain.Produktkategorie;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.ProjektProduktkategorie;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AbrechnungsverlaufDto;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentErstellenDto;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentResponseDto;
@@ -42,6 +43,9 @@ import org.example.kalkulationsprogramm.service.nummern.DokumentNummern;
 import org.example.kalkulationsprogramm.service.dokumentbetrag.DokumentBetrag;
 import org.example.kalkulationsprogramm.service.dokumentbetrag.PositionenNetto;
 import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
+import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
+import org.example.kalkulationsprogramm.service.steuer.SteuerRechnung;
+import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
 import org.example.kalkulationsprogramm.util.LeistungsPositionen;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
@@ -92,6 +96,7 @@ public class AusgangsGeschaeftsDokumentService {
     private final ZeitbuchungRepository zeitbuchungRepository;
     private final AusgangsGeschaeftsDokumentAuditService auditService;
     private final ProjektpreisService projektpreisService;
+    private final SteuerartErmittlung steuerartErmittlung;
 
     public AusgangsGeschaeftsDokumentService(
             @Value("${file.upload-dir}") String uploadDir,
@@ -106,7 +111,8 @@ public class AusgangsGeschaeftsDokumentService {
             ProjektDokumentRepository projektDokumentRepository,
             ZeitbuchungRepository zeitbuchungRepository,
             AusgangsGeschaeftsDokumentAuditService auditService,
-            ProjektpreisService projektpreisService) {
+            ProjektpreisService projektpreisService,
+            SteuerartErmittlung steuerartErmittlung) {
         this.dokumentenSpeicherplatz = Path.of(uploadDir).toAbsolutePath().normalize();
         this.dokumentRepository = dokumentRepository;
         this.dokumentNummern = dokumentNummern;
@@ -120,6 +126,7 @@ public class AusgangsGeschaeftsDokumentService {
         this.zeitbuchungRepository = zeitbuchungRepository;
         this.auditService = auditService;
         this.projektpreisService = projektpreisService;
+        this.steuerartErmittlung = steuerartErmittlung;
     }
 
     /** Rechnungstypen, die im Abrechnungsverlauf berücksichtigt werden */
@@ -189,6 +196,22 @@ public class AusgangsGeschaeftsDokumentService {
     @Transactional
     public AusgangsGeschaeftsDokument erstellen(AusgangsGeschaeftsDokumentErstellenDto dto,
             Long erstelltVonId, String ipAdresse, AusgangsGeschaeftsDokument ersatzFuer) {
+        return erstellen(dto, erstelltVonId, ipAdresse, ersatzFuer, null);
+    }
+
+    /**
+     * Auftragsbestätigung zu einem digital angenommenen Angebot: Der Preis, den der Kunde
+     * angenommen hat, zählt. Sie trägt deshalb die Umsatzsteuer des angenommenen Angebots, auch wenn
+     * die Firmeneinstellung inzwischen anders steht. Die Rechnung daraus folgt wieder der Einstellung.
+     */
+    @Transactional
+    public AusgangsGeschaeftsDokument erstelleZuAngenommenemPreis(AusgangsGeschaeftsDokumentErstellenDto dto,
+            DokumentSteuer angenommen) {
+        return erstellen(dto, null, null, null, angenommen);
+    }
+
+    private AusgangsGeschaeftsDokument erstellen(AusgangsGeschaeftsDokumentErstellenDto dto, Long erstelltVonId,
+            String ipAdresse, AusgangsGeschaeftsDokument ersatzFuer, DokumentSteuer angenommen) {
         // Basisdokument-Regeln (Dokumente ohne Vorgänger = eigene Wurzel-Vorgänge):
         //   - Das ERSTE Basisdokument ist das ANGEBOT (max. eines pro Projekt/Anfrage).
         //   - Jedes WEITERE Basisdokument muss ein NACHTRAGSANGEBOT sein und setzt
@@ -216,20 +239,14 @@ public class AusgangsGeschaeftsDokumentService {
         AusgangsGeschaeftsDokument dokument = new AusgangsGeschaeftsDokument();
 
         dokument.setTyp(dto.getTyp());
+        dokument.setErsatzFuer(ersatzFuer);
         dokument.setDatum(dto.getDatum() != null ? dto.getDatum() : LocalDate.now());
         dokument.setBetreff(dto.getBetreff());
         dokument.setBetragNetto(dto.getBetragNetto());
-        dokument.setMwstSatz(dto.getMwstSatz() != null ? dto.getMwstSatz() : new BigDecimal("0.19"));
         dokument.setZahlungszielTage(dto.getZahlungszielTage());
         dokument.setHtmlInhalt(dto.getHtmlInhalt());
         dokument.setPositionenJson(dto.getPositionenJson());
         dokument.setRechnungsadresseOverride(dto.getRechnungsadresseOverride());
-
-        // Bruttobetrag berechnen
-        if (dto.getBetragNetto() != null && dokument.getMwstSatz() != null) {
-            BigDecimal mwst = dto.getBetragNetto().multiply(dokument.getMwstSatz());
-            dokument.setBetragBrutto(dto.getBetragNetto().add(mwst).setScale(2, RoundingMode.HALF_UP));
-        }
 
         // Verknüpfungen setzen
         if (dto.getProjektId() != null) {
@@ -333,6 +350,15 @@ public class AusgangsGeschaeftsDokumentService {
             }
         }
 
+        // Umsatzsteuer erst jetzt: Sie hängt vom Vorgang (Vorgänger, schon gestellte Rechnungen) ab.
+        steuerartErmittlung.setzeFuerNeues(dokument);
+        if (angenommen != null) {
+            dokument.wendeSteuerAn(angenommen.steuerart(), angenommen.satz());
+        }
+        if (dokument.getBetragNetto() != null) {
+            dokument.setBetragBrutto(bruttoAusNetto(dokument.getBetragNetto(), dokument));
+        }
+
         // Bearbeitete Rechnungsanschrift übernehmen: Hat der User in einem
         // Dokument dieses Vorgangs (z.B. dem Angebot) die Rechnungsanschrift
         // geändert, erbt jedes NEUE Dokument die zuletzt geänderte Fassung.
@@ -373,7 +399,6 @@ public class AusgangsGeschaeftsDokumentService {
         }
 
         // Nummer zuletzt: Sie kann Kunde, Vorgänger und Ersatz-Bezug brauchen
-        dokument.setErsatzFuer(ersatzFuer);
         dokumentNummern.vergib(dokument);
 
         normalisiereStornobetraege(dokument);
@@ -535,7 +560,6 @@ public class AusgangsGeschaeftsDokumentService {
         if (dto.getBetreff() != null) dokument.setBetreff(dto.getBetreff());
         if (dto.getDatum() != null) dokument.setDatum(dto.getDatum());
         if (dto.getBetragNetto() != null) dokument.setBetragNetto(dto.getBetragNetto());
-        if (dto.getMwstSatz() != null) dokument.setMwstSatz(dto.getMwstSatz());
         if (dto.getZahlungszielTage() != null) dokument.setZahlungszielTage(dto.getZahlungszielTage());
         if (dto.getHtmlInhalt() != null) dokument.setHtmlInhalt(dto.getHtmlInhalt());
         if (dto.getPositionenJson() != null) dokument.setPositionenJson(dto.getPositionenJson());
@@ -556,9 +580,8 @@ public class AusgangsGeschaeftsDokumentService {
         }
 
         // Bruttobetrag neu berechnen
-        if (dokument.getBetragNetto() != null && dokument.getMwstSatz() != null) {
-            BigDecimal mwst = dokument.getBetragNetto().multiply(dokument.getMwstSatz());
-            dokument.setBetragBrutto(dokument.getBetragNetto().add(mwst).setScale(2, RoundingMode.HALF_UP));
+        if (dokument.getBetragNetto() != null) {
+            dokument.setBetragBrutto(bruttoAusNetto(dokument.getBetragNetto(), dokument));
         }
 
         normalisiereStornobetraege(dokument);
@@ -640,6 +663,7 @@ public class AusgangsGeschaeftsDokumentService {
             return dokument;
         }
 
+        steuerartErmittlung.pruefeBuchbar(dokument);
         var bearbeiter = bearbeiterId != null
                 ? frontendUserProfileRepository.findById(bearbeiterId).orElse(null)
                 : null;
@@ -691,7 +715,7 @@ public class AusgangsGeschaeftsDokumentService {
         }
 
         dokument.setBetragNetto(neuNetto);
-        dokument.setBetragBrutto(bruttoAusNetto(neuNetto, dokument.getMwstSatz()));
+        dokument.setBetragBrutto(bruttoAusNetto(neuNetto, dokument));
         dokumentRepository.save(dokument);
         String alterBetrag = altNetto != null ? altNetto.toPlainString() : "(kein Betrag gespeichert)";
         log.info("Schlussrechnung {}: Betrag vor dem Buchen angepasst, netto {} -> {}",
@@ -736,6 +760,7 @@ public class AusgangsGeschaeftsDokumentService {
                 ? frontendUserProfileRepository.findById(bearbeiterId).orElse(null)
                 : null;
         if (!warBereitsGebucht && !istNichtBuchbar) {
+            steuerartErmittlung.pruefeBuchbar(dokument);
             uebernehmeAktuellenSchlussrechnungsbetrag(dokument, bearbeiter, ipAdresse);
             pruefeGutschriftVorDemBuchen(dokument);
         }
@@ -918,7 +943,7 @@ public class AusgangsGeschaeftsDokumentService {
             storno.setBetragNetto(DokumentBetragsvorzeichen.alsMinderung(original.getBetragNetto()));
             storno.setBetragBrutto(DokumentBetragsvorzeichen.alsMinderung(original.getBetragBrutto()));
         }
-        storno.setMwstSatz(original.getMwstSatz());
+        storno.uebernimmSteuerVon(original);
 
         // Inhalt und Positionen vom Original übernehmen für PDF-Generierung
         storno.setHtmlInhalt(original.getHtmlInhalt());
@@ -1015,18 +1040,18 @@ public class AusgangsGeschaeftsDokumentService {
         AusgangsGeschaeftsDokument rechnung = dokumentRepository.findById(rechnungId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Die Rechnung wurde nicht gefunden."));
         pruefeGutschriftBasis(rechnung);
-        BigDecimal mwst = rechnung.getMwstSatz() != null ? rechnung.getMwstSatz() : new BigDecimal("0.19");
         BigDecimal rechnungNetto = betragOderNull(rechnung.getBetragNetto());
         BigDecimal rechnungBrutto = rechnung.getBetragBrutto() != null
                 ? rechnung.getBetragBrutto().abs()
-                : bruttoAusNetto(rechnungNetto, mwst);
+                : bruttoAusNetto(rechnungNetto, rechnung);
         List<AusgangsGeschaeftsDokument> gutschriften = gueltigeGutschriften(rechnung, null);
         BigDecimal bereitsNetto = summe(gutschriften, AusgangsGeschaeftsDokument::getBetragNetto);
         BigDecimal bereitsBrutto = summe(gutschriften, AusgangsGeschaeftsDokument::getBetragBrutto);
         BigDecimal hoechstensNetto = rechnungNetto.subtract(bereitsNetto).max(BigDecimal.ZERO);
         BigDecimal hoechstensBrutto = rechnungBrutto.subtract(bereitsBrutto).max(BigDecimal.ZERO);
         return new GutschriftRahmenDto(rechnung.getId(), rechnung.getDokumentNummer(), rechnungBrutto,
-                rechnungNetto, bereitsBrutto, bereitsNetto, hoechstensNetto, hoechstensBrutto, mwst);
+                rechnungNetto, bereitsBrutto, bereitsNetto, hoechstensNetto, hoechstensBrutto,
+                DokumentBetrag.mwstSatz(rechnung));
     }
 
     /** Antwort von {@link #gutschriftRahmen(Long)}; alle Beträge positiv. */
@@ -1052,7 +1077,6 @@ public class AusgangsGeschaeftsDokumentService {
                 : rechnung.getBetragNetto();
         gutschrift.setBetragNetto(netto != null ? netto.abs() : null);
         if (gutschrift.getBetragNetto() != null) {
-            gutschrift.setBetragBrutto(bruttoAusNetto(gutschrift.getBetragNetto().abs(), gutschrift.getMwstSatz()));
             pruefeGutschriftHoechstbetrag(rechnung, gutschrift.getBetragNetto().abs(), null);
         }
         if (gutschrift.getBetreff() == null || gutschrift.getBetreff().isBlank()) {
@@ -1071,9 +1095,7 @@ public class AusgangsGeschaeftsDokumentService {
         gutschrift.setProjekt(rechnung.getProjekt());
         gutschrift.setAnfrage(rechnung.getAnfrage());
         gutschrift.setRechnungsadresseOverride(rechnung.getRechnungsadresseOverride());
-        if (rechnung.getMwstSatz() != null) {
-            gutschrift.setMwstSatz(rechnung.getMwstSatz());
-        }
+        gutschrift.uebernimmSteuerVon(rechnung);
     }
 
     /** Eine Gutschrift gibt es nur zu einer gebuchten, nicht stornierten Rechnung. */
@@ -1429,6 +1451,7 @@ public class AusgangsGeschaeftsDokumentService {
                 : mahnung.getUploadDatum());
         dto.setBetreff(mahnstufeLabel(stufe) + " zu Rechnung " + originalRechnung.getDokumentNummer());
         dto.setBetragBrutto(mahnung.getBruttoBetrag());
+        uebernimmSteuer(dto, originalRechnung);
         dto.setVersandDatum(mahnung.getEmailVersandDatum());
         dto.setVorgaengerId(vorgaengerId);
         dto.setVorgaengerNummer(vorgaengerNummer);
@@ -1520,11 +1543,19 @@ public class AusgangsGeschaeftsDokumentService {
     }
 
     /**
-     * Findet ein Dokument nach ID.
+     * Findet ein Dokument nach ID. Nur hier steht, ob es sich auf die aktuelle Umsatzsteuer der
+     * Firma umstellen lässt; in Listen wären das Abfragen je Zeile.
      */
     public AusgangsGeschaeftsDokumentResponseDto findById(Long id) {
         return ErsatzBezuege.ergaenze(dokumentRepository.findById(id)
-                .map(this::toResponseDto)
+                .map(dokument -> {
+                    AusgangsGeschaeftsDokumentResponseDto dto = toResponseDto(dokument);
+                    SteuerartErmittlung.Umstellung umstellung = steuerartErmittlung.umstellung(dokument);
+                    dto.setSteuerartVorschlag(umstellung.vorschlag());
+                    dto.setSteuerartVorschlagGrund(umstellung.grund());
+                    dto.setSteuerartSperrgrund(umstellung.sperrgrund());
+                    return dto;
+                })
                 .orElse(null), dokumentRepository::findeErsatzBezuege);
     }
 
@@ -1631,12 +1662,25 @@ public class AusgangsGeschaeftsDokumentService {
     /**
      * Berechnet den Abrechnungsverlauf für ein Basisdokument.
      * Listet alle Rechnungen auf, die aus diesem Dokument erstellt wurden,
-     * und berechnet den verbleibenden Restbetrag.
+     * und berechnet den verbleibenden Restbetrag. Dazu die Umsatzsteuer, die die nächste Rechnung
+     * aus diesem Vorgang bekommt.
      */
     public AbrechnungsverlaufDto getAbrechnungsverlauf(Long basisdokumentId) {
-        AusgangsGeschaeftsDokument basis = dokumentRepository.findById(basisdokumentId)
-                .orElseThrow(() -> new RuntimeException("Basisdokument nicht gefunden: " + basisdokumentId));
+        AusgangsGeschaeftsDokument basis = ladeBasisdokument(basisdokumentId);
+        AbrechnungsverlaufDto verlauf = berechneAbrechnungsverlauf(basis);
+        Steuerart naechste = steuerartErmittlung.fuerNeuesDokument(basis);
+        verlauf.setNaechsteSteuerart(naechste);
+        verlauf.setNaechsterSteuersatz(naechste.getSatz());
+        return verlauf;
+    }
 
+    private AusgangsGeschaeftsDokument ladeBasisdokument(Long id) {
+        return dokumentRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Basisdokument nicht gefunden: " + id));
+    }
+
+    private AbrechnungsverlaufDto berechneAbrechnungsverlauf(AusgangsGeschaeftsDokument basis) {
+        Long basisdokumentId = basis.getId();
         AbrechnungsverlaufDto verlauf = new AbrechnungsverlaufDto();
         verlauf.setBasisdokumentId(basis.getId());
         verlauf.setBasisdokumentNummer(basis.getDokumentNummer());
@@ -1725,7 +1769,7 @@ public class AusgangsGeschaeftsDokumentService {
      *                               die übrigen aus {@code erstellen}; die Controller machen daraus 400)
      */
     private void validateRechnungsbetrag(Long vorgaengerId, BigDecimal neuerBetrag) {
-        AbrechnungsverlaufDto verlauf = getAbrechnungsverlauf(vorgaengerId);
+        AbrechnungsverlaufDto verlauf = berechneAbrechnungsverlauf(ladeBasisdokument(vorgaengerId));
         BigDecimal restbetrag = verlauf.getRestbetrag();
 
         // Toleranz von 0.01 für Rundungsdifferenzen
@@ -2053,7 +2097,7 @@ public class AusgangsGeschaeftsDokumentService {
         if (!dokument.istBearbeitbar() && dokument.getBetragNetto() != null) {
             return null;
         }
-        AbrechnungsverlaufDto verlauf = getAbrechnungsverlauf(dokument.getVorgaenger().getId());
+        AbrechnungsverlaufDto verlauf = berechneAbrechnungsverlauf(ladeBasisdokument(dokument.getVorgaenger().getId()));
         // Was die ANDEREN, nicht stornierten Rechnungen am Vorgänger schon abgerechnet haben.
         // Direkt über die IDs statt "Summe minus eigener Betrag": Fehlt der gespeicherte
         // eigene Betrag, zaehlt der Verlauf ihn aus den Positionen – die Differenz waere falsch.
@@ -2075,9 +2119,16 @@ public class AusgangsGeschaeftsDokumentService {
         return null;
     }
 
-    /** Brutto = Netto + MwSt, auf Cent gerundet; ohne Satz gelten 19 %. */
-    private static BigDecimal bruttoAusNetto(BigDecimal netto, BigDecimal mwstSatz) {
-        return DokumentBetrag.bruttoAusNetto(netto, mwstSatz);
+    private static void uebernimmSteuer(AusgangsGeschaeftsDokumentResponseDto dto, AusgangsGeschaeftsDokument dokument) {
+        DokumentSteuer steuer = DokumentSteuer.aus(dokument);
+        dto.setSteuerart(steuer.steuerart());
+        dto.setMwstSatz(steuer.satz());
+        dto.setSteuerHinweis(steuer.hinweis());
+    }
+
+    /** Brutto zum Nettobetrag mit dem Steuersatz des Dokuments. */
+    private static BigDecimal bruttoAusNetto(BigDecimal netto, AusgangsGeschaeftsDokument dokument) {
+        return SteuerRechnung.brutto(netto, DokumentBetrag.mwstSatz(dokument));
     }
 
     /**
@@ -2107,10 +2158,10 @@ public class AusgangsGeschaeftsDokumentService {
         dto.setBetragNetto(netto);
 
         // Bruttobetrag: immer aus aktuellem Netto berechnen für Konsistenz
-        BigDecimal brutto = netto != null ? bruttoAusNetto(netto, dokument.getMwstSatz()) : dokument.getBetragBrutto();
+        BigDecimal brutto = netto != null ? bruttoAusNetto(netto, dokument) : dokument.getBetragBrutto();
         dto.setBetragBrutto(brutto);
 
-        dto.setMwstSatz(dokument.getMwstSatz());
+        uebernimmSteuer(dto, dokument);
         dto.setMwstBetrag(dokument.getMwstBetrag());
         dto.setAbschlagsNummer(dokument.getAbschlagsNummer());
         dto.setGebucht(dokument.isGebucht());

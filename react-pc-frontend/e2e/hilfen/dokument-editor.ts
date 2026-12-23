@@ -39,6 +39,14 @@ export interface AusgangsDokumentStand {
     storniert: boolean;
     digitalAngenommen?: boolean;
     zahlungszielTage: number;
+    /** Umsatzsteuer des Dokuments, wie der Server sie liefert. */
+    steuerart: 'REGEL' | 'KLEINUNTERNEHMER';
+    mwstSatz: number;
+    steuerHinweis: string | null;
+    /** Ziel zum Umstellen und warum (Auftrag, stornierte Rechnung oder Firma). */
+    steuerartVorschlag?: 'REGEL' | 'KLEINUNTERNEHMER' | null;
+    steuerartVorschlagGrund?: 'VORGANG' | 'ERSATZRECHNUNG' | 'FIRMENEINSTELLUNG' | null;
+    steuerartSperrgrund?: string | null;
     /** Dokument haengt direkt am Kunden (kein Projekt): Editor laedt /api/kunden/{id}. */
     kundeId?: number;
 }
@@ -63,6 +71,9 @@ export const BEISPIEL_DOKUMENT: AusgangsDokumentStand = {
     gebucht: false,
     storniert: false,
     zahlungszielTage: 14,
+    steuerart: 'REGEL',
+    mwstSatz: 0.19,
+    steuerHinweis: null,
 };
 
 /** Was der Stub waehrend eines Tests mitgeschrieben hat. */
@@ -104,6 +115,7 @@ export async function stubbeDokumentEditorApi(
     }));
 
     await page.route('**/api/firma', route => json(route, {}));
+    await page.route('**/api/firma/umsatzsteuer', route => json(route, { steuerart: 'REGEL', satz: 0.19, hinweis: null }));
 
     // Seiten-Lock (useDatensatzLock) -- muss bedient werden, sonst haengt die
     // Seite auf "wird geoeffnet".

@@ -61,6 +61,17 @@ class AusgangsGeschaeftsDokumentAuditCanonicalTest {
         assertThat(trennzeichen).isEqualTo(ERWARTETE_FELDANZAHL - 1);
     }
 
+    @Test
+    void alteEintraegeBehaltenIhrenHash_undDieSteuerartIstGeschuetzt() {
+        AusgangsGeschaeftsDokumentAudit a = vollAusgefuellt();
+        String vorher = a.canonicalForm();
+        a.setSteuerart(Steuerart.REGEL);
+        assertThat(a.canonicalForm()).as("Regelbesteuerung ändert alte Hashes nicht").isEqualTo(vorher);
+
+        a.setSteuerart(Steuerart.KLEINUNTERNEHMER);
+        assertThat(a.canonicalForm()).isEqualTo(vorher + "|KLEINUNTERNEHMER");
+    }
+
     private AusgangsGeschaeftsDokumentAudit vollAusgefuellt() {
         AusgangsGeschaeftsDokumentAudit a = new AusgangsGeschaeftsDokumentAudit();
         a.setChainIndex(5L);

@@ -82,7 +82,7 @@ async function stubProjektApi(page: Page, mitStorno = false, nochNichtStorniert 
             return json(route, {
                 id: PROJEKT_ID, bauvorhaben: 'Geländer Musterstraße', kunde: 'Max Mustermann', kundenId: 3,
                 kundennummer: 'K-1003', auftragsnummer: 'A-2026-0007', anlegedatum: '2026-08-15',
-                bruttoPreis: 1190, bezahlt: false, abgeschlossen: false, kundenEmails: [],
+                bruttoPreis: 1190, nettoPreis: 1000, bezahlt: false, abgeschlossen: false, kundenEmails: [],
                 materialkosten: [], artikel: [], produktkategorien: [], zeiten: [], emails: [],
             });
         }

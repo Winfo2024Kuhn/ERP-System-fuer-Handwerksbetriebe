@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.Produktkategorie;
@@ -16,6 +17,7 @@ import org.example.kalkulationsprogramm.domain.Verrechnungseinheit;
 import org.example.kalkulationsprogramm.dto.Projekt.KategoriePerformanceDto;
 import org.example.kalkulationsprogramm.dto.Projekt.KategorieUmsatzVergleichDto;
 import org.example.kalkulationsprogramm.dto.Projekt.OrtHeatmapDto;
+import org.example.kalkulationsprogramm.service.steuer.ProjektNettopreise;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -23,6 +25,8 @@ import org.junit.jupiter.api.Test;
  * Rechnungen, nur Rechnungen mit Projekt.
  */
 class KategorieRechnungenTest {
+
+    private static final ProjektNettopreise REGEL = new ProjektNettopreise(Map.of(), new BigDecimal("0.19"));
 
     private static final Produktkategorie GELAENDER = kategorie("Geländer", null);
     private static final Produktkategorie TREPPEN = kategorie("Treppen", null);
@@ -90,7 +94,7 @@ class KategorieRechnungenTest {
         List<KategoriePerformanceDto> ergebnis = KategoriePerformanceRechnung.berechne(
                 List.of(rechnung(1000, eins), rechnung(-200, eins), rechnung(500, ohneKategorie),
                         rechnung(99, null)),
-                List.of(rechnung(700, vorjahr)));
+                List.of(rechnung(700, vorjahr)), REGEL);
 
         KategoriePerformanceDto gelaender = ergebnis.stream()
                 .filter(k -> k.getKategorieName().equals("Geländer")).findFirst().orElseThrow();
@@ -102,7 +106,7 @@ class KategorieRechnungenTest {
         assertThat(gelaender.getStueckzahlVorjahr()).isEqualTo(1);
         assertThat(ergebnis).extracting(KategoriePerformanceDto::getKategorieName)
                 .containsExactly("Geländer", "Ohne Kategorie");
-        assertThat(KategoriePerformanceRechnung.berechne(List.of(), List.of())).isEmpty();
+        assertThat(KategoriePerformanceRechnung.berechne(List.of(), List.of(), REGEL)).isEmpty();
     }
 
     @Test

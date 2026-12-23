@@ -11,6 +11,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -37,10 +38,10 @@ import org.openpdf.text.pdf.PdfWriter;
 import org.example.kalkulationsprogramm.service.rechnungpdf.AbschlussZeileAnpassung;
 import org.example.kalkulationsprogramm.service.rechnungpdf.RechnungAbrechnungsstandPdf;
 import org.example.kalkulationsprogramm.service.rechnungpdf.RechnungPdfStil;
-import org.example.kalkulationsprogramm.service.rechnungpdf.SummenblockBausteine;
+import org.example.kalkulationsprogramm.service.rechnungpdf.RechnungSummenPdf;
+import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.example.kalkulationsprogramm.util.HtmlKlartext;
 import org.example.kalkulationsprogramm.util.PdfSchriften;
-import org.example.kalkulationsprogramm.util.RabattRechner;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -101,42 +102,12 @@ public class RechnungPdfService {
             BigDecimal globalRabattProzent, // Globaler Rabatt in % auf das gesamte Dokument
             AbrechnungsverlaufPdfDto abrechnungsverlauf, // Abrechnungsverlauf für Abzüge
             BigDecimal betragNetto, // Überschreibt berechnete Nettosumme (z.B. für Abschlagsrechnungen)
-            AbschlagInfoPdfDto abschlagInfo) { // Info zum Abschlag-Eingabemodus
+            AbschlagInfoPdfDto abschlagInfo, // Info zum Abschlag-Eingabemodus
+            /** Steuerart und gespeicherter Satz des Dokuments. Pflicht: Fehlte sie, druckte das PDF still 19 %. */
+            DokumentSteuer steuer) {
 
-        // Backwards-compatible constructor without abschlagInfo
-        public RechnungDto(LayoutDto layout, KopfdatenDto kopfdaten, List<ContentBlockDto> contentBlocks,
-                           List<FormBlockDto> formBlocks, String schlusstext,
-                           String backgroundImagePage1, String backgroundImagePage2,
-                           BigDecimal globalRabattProzent, AbrechnungsverlaufPdfDto abrechnungsverlauf,
-                           BigDecimal betragNetto) {
-            this(layout, kopfdaten, contentBlocks, formBlocks, schlusstext,
-                 backgroundImagePage1, backgroundImagePage2, globalRabattProzent, abrechnungsverlauf, betragNetto, null);
-        }
-
-        // Backwards-compatible constructor without betragNetto
-        public RechnungDto(LayoutDto layout, KopfdatenDto kopfdaten, List<ContentBlockDto> contentBlocks,
-                           List<FormBlockDto> formBlocks, String schlusstext,
-                           String backgroundImagePage1, String backgroundImagePage2,
-                           BigDecimal globalRabattProzent, AbrechnungsverlaufPdfDto abrechnungsverlauf) {
-            this(layout, kopfdaten, contentBlocks, formBlocks, schlusstext,
-                 backgroundImagePage1, backgroundImagePage2, globalRabattProzent, abrechnungsverlauf, null, null);
-        }
-
-        // Backwards-compatible constructor without abrechnungsverlauf
-        public RechnungDto(LayoutDto layout, KopfdatenDto kopfdaten, List<ContentBlockDto> contentBlocks,
-                           List<FormBlockDto> formBlocks, String schlusstext,
-                           String backgroundImagePage1, String backgroundImagePage2,
-                           BigDecimal globalRabattProzent) {
-            this(layout, kopfdaten, contentBlocks, formBlocks, schlusstext,
-                 backgroundImagePage1, backgroundImagePage2, globalRabattProzent, null, null, null);
-        }
-
-        // Backwards-compatible constructor without globalRabattProzent
-        public RechnungDto(LayoutDto layout, KopfdatenDto kopfdaten, List<ContentBlockDto> contentBlocks,
-                           List<FormBlockDto> formBlocks, String schlusstext,
-                           String backgroundImagePage1, String backgroundImagePage2) {
-            this(layout, kopfdaten, contentBlocks, formBlocks, schlusstext,
-                 backgroundImagePage1, backgroundImagePage2, null, null, null, null);
+        public RechnungDto {
+            Objects.requireNonNull(steuer, "steuer");
         }
     }
 
@@ -364,19 +335,17 @@ public class RechnungPdfService {
                     List<ContentBlockDto> serviceBlocks = data.contentBlocks().subList(0, lastServiceIdx + 1);
                     List<ContentBlockDto> trailingBlocks = data.contentBlocks().subList(lastServiceIdx + 1, data.contentBlocks().size());
 
-                    addMixedContent(ct, serviceBlocks, data.globalRabattProzent(), data.abrechnungsverlauf(), data.kopfdaten().dokumentTyp());
-                    addSummenBlock(ct, data.contentBlocks(), data.globalRabattProzent(), data.abrechnungsverlauf(), data.betragNetto(), data.kopfdaten().dokumentTyp(), data.abschlagInfo());
-                    addMixedContent(ct, trailingBlocks, data.globalRabattProzent(), data.abrechnungsverlauf(), data.kopfdaten().dokumentTyp());
+                    addMixedContent(ct, serviceBlocks, data);
+                    addSummenBlock(ct, data.contentBlocks(), data);
+                    addMixedContent(ct, trailingBlocks, data);
                 } else {
                     // Keine nachfolgenden Textblöcke - normaler Ablauf
-                    addMixedContent(ct, data.contentBlocks(), data.globalRabattProzent(), data.abrechnungsverlauf(), data.kopfdaten().dokumentTyp());
-                    addSummenBlock(ct, data.contentBlocks(), data.globalRabattProzent(), data.abrechnungsverlauf(), data.betragNetto(), data.kopfdaten().dokumentTyp(), data.abschlagInfo());
+                    addMixedContent(ct, data.contentBlocks(), data);
+                    addSummenBlock(ct, data.contentBlocks(), data);
                 }
             } else {
                 // CLOSURE vorhanden oder keine Blöcke - Summenblock wird in addMixedContent gehandelt.
-                // betragNetto + abschlagInfo durchreichen, damit Abschlags-/Schlussrechnungen
-                // ihren korrekten Nettobetrag und Eingabe-Hint behalten (sonst Regression!).
-                addMixedContent(ct, data.contentBlocks(), data.globalRabattProzent(), data.abrechnungsverlauf(), data.kopfdaten().dokumentTyp(), data.betragNetto(), data.abschlagInfo());
+                addMixedContent(ct, data.contentBlocks(), data);
             }
 
             addSchlusstext(ct, data.schlusstext());
@@ -487,17 +456,7 @@ public class RechnungPdfService {
      * SECTION_HEADER erzeugt eine Bauabschnitt-Überschrift.
      * SUBTOTAL erzeugt eine Zwischensumme der vorherigen SERVICE-Blöcke bis zum letzten SECTION_HEADER/SUBTOTAL.
      */
-    private void addMixedContent(ColumnText ct, List<ContentBlockDto> blocks, BigDecimal globalRabattProzent, AbrechnungsverlaufPdfDto abrechnungsverlauf, String dokumentTyp) throws DocumentException {
-        addMixedContent(ct, blocks, globalRabattProzent, abrechnungsverlauf, dokumentTyp, null, null);
-    }
-
-    /**
-     * Erweiterte Variante: Reicht overrideBetragNetto und abschlagInfo an den
-     * CLOSURE-Branch durch. Diese werden vom Summenblock nur bei Abschlags-/
-     * Schlussrechnungen ausgewertet (overrideBetragNetto != null) und sind fuer
-     * normale Rechnungen unkritisch. Backwards-kompatibel via 5-args-Delegate.
-     */
-    private void addMixedContent(ColumnText ct, List<ContentBlockDto> blocks, BigDecimal globalRabattProzent, AbrechnungsverlaufPdfDto abrechnungsverlauf, String dokumentTyp, BigDecimal overrideBetragNetto, AbschlagInfoPdfDto abschlagInfo) throws DocumentException {
+    private void addMixedContent(ColumnText ct, List<ContentBlockDto> blocks, RechnungDto data) throws DocumentException {
         if (blocks == null || blocks.isEmpty()) return;
 
         NumberFormat nf = NumberFormat.getNumberInstance(Locale.GERMANY);
@@ -538,15 +497,11 @@ public class RechnungPdfService {
                 // falls die Uebersicht spaeter pro Dokumenttyp/Template aktiviert wird.
 
                 // 3. Add Sums (calculating totals up to this point).
-                // overrideBetragNetto und abschlagInfo durchreichen, damit Abschlags-/
-                // Schlussrechnungen ihren hinterlegten Nettobetrag und Eingabe-Hint
-                // im PDF behalten (sonst wuerde die Summe aus den Positionen statt
-                // aus dem hinterlegten betragNetto berechnet).
                 List<ContentBlockDto> blocksBefore = new java.util.ArrayList<>();
                 for (int k = 0; k < i; k++) {
                     blocksBefore.add(blocks.get(k));
                 }
-                addSummenBlock(ct, blocksBefore, globalRabattProzent, abrechnungsverlauf, overrideBetragNetto, dokumentTyp, abschlagInfo);
+                addSummenBlock(ct, blocksBefore, data);
 
                 // 3. Render Closure Text (if any) as standalone Paragraph
                 if (block.text() != null && !block.text().isBlank()) {
@@ -1414,224 +1369,10 @@ public class RechnungPdfService {
     // addLeistungsTabelle REMOVED - replaced by addMixedContent with inline service
     // rows
 
-    /**
-     * Rendert den Summenblock (Netto, MwSt, Brutto) am Ende der Positionen.
-     * Wichtig: Dieser Block wird als Einheit zusammengehalten und nicht über Seiten verteilt.
-     * 
-     * LÖSUNG: Alles in eine einzige Tabellenzelle wrappen, damit OpenPDF es
-     * als atomare Einheit behandelt und nie zerstückelt.
-     */
-    private void addSummenBlock(ColumnText ct, List<ContentBlockDto> blocks, BigDecimal globalRabattProzent, AbrechnungsverlaufPdfDto abrechnungsverlauf, BigDecimal overrideBetragNetto, String dokumentTyp) throws DocumentException {
-        addSummenBlock(ct, blocks, globalRabattProzent, abrechnungsverlauf, overrideBetragNetto, dokumentTyp, null);
+    /** Hängt den Summenblock an; er zählt die Positionen aus {@code blocks} (siehe {@link RechnungSummenPdf}). */
+    private void addSummenBlock(ColumnText ct, List<ContentBlockDto> blocks, RechnungDto data) {
+        RechnungSummenPdf.tabelle(blocks, data).ifPresent(ct::addElement);
     }
-
-    private void addSummenBlock(ColumnText ct, List<ContentBlockDto> blocks, BigDecimal globalRabattProzent, AbrechnungsverlaufPdfDto abrechnungsverlauf, BigDecimal overrideBetragNetto, String dokumentTyp, AbschlagInfoPdfDto abschlagInfo) throws DocumentException {
-        // Mahnungen brauchen keinen Summen-Block: der offene Betrag steht schon
-        // prominent in der Forderungs-Box im Inhalt — eine weitere Netto/USt/
-        // Zahlbetrag-Tabelle wäre redundant und verwirrend.
-        boolean isMahnung = dokumentTyp != null
-                && (dokumentTyp.contains("Mahnung") || dokumentTyp.equalsIgnoreCase("Zahlungserinnerung"));
-        if (isMahnung) {
-            return;
-        }
-
-        // Nettosumme aus allen SERVICE-Blöcken berechnen (exclude optional)
-        BigDecimal positionenNetto = BigDecimal.ZERO;
-        for (ContentBlockDto block : blocks) {
-            if (block.isService() && block.gesamt() != null && !block.optional()) {
-                positionenNetto = positionenNetto.add(block.gesamt());
-            }
-        }
-
-        // Ist Abschlagsrechnung? (overrideBetragNetto gesetzt)
-        boolean isAbschlag = overrideBetragNetto != null;
-
-        // Für Abschlagsrechnungen: override betragNetto verwenden
-        BigDecimal netto = isAbschlag ? overrideBetragNetto : positionenNetto;
-
-        // Mit Basisdokument (Angebot/Auftragsbestaetigung) zeigt der Summenblock den Abrechnungsstand.
-        boolean hasBasisdokument = abrechnungsverlauf != null && abrechnungsverlauf.basisdokumentBetragNetto() != null
-                && abrechnungsverlauf.basisdokumentBetragNetto().compareTo(BigDecimal.ZERO) > 0;
-
-        // Globalen Rabatt anwenden falls vorhanden. Rundung zentral ueber RabattRechner,
-        // damit gespeicherter Betrag, ZUGFeRD-Betrag und diese Anzeige nicht um einen
-        // Cent auseinanderlaufen.
-        boolean hasGlobalRabatt = RabattRechner.normalisiereProzent(globalRabattProzent) != null;
-        BigDecimal rabattBetrag = RabattRechner.rabattBetrag(netto, globalRabattProzent);
-        BigDecimal nettoNachRabatt = RabattRechner.nettoNachRabatt(netto, globalRabattProzent);
-
-        // MwSt und Brutto berechnen (auf Basis des rabattierten Netto)
-        BigDecimal mwstSatz = new BigDecimal("0.19");
-        BigDecimal mwst = nettoNachRabatt.multiply(mwstSatz).setScale(2, java.math.RoundingMode.HALF_UP);
-        BigDecimal brutto = nettoNachRabatt.add(mwst);
-
-        // Formatierung
-        NumberFormat nf = NumberFormat.getNumberInstance(Locale.GERMANY);
-        nf.setMinimumFractionDigits(2);
-        nf.setMaximumFractionDigits(2);
-
-        Color textColor = PdfSchriften.TEXTFARBE;
-        Font normalFont = PdfSchriften.brieftext(10, Font.NORMAL, textColor);
-
-        // === WRAPPER-TABELLE für Summenblock ===
-        PdfPTable wrapperTable = new PdfPTable(1);
-        wrapperTable.setWidthPercentage(100);
-        wrapperTable.setSpacingBefore(15f);
-        wrapperTable.setSpacingAfter(10f);
-        wrapperTable.setKeepTogether(true);
-        wrapperTable.setSplitLate(true);
-        wrapperTable.setSplitRows(false);
-
-        // === Innere Summentabelle (immer 3 Spalten: Label | Prozent | Betrag) ===
-        PdfPTable sumTable = new PdfPTable(new float[] { 6f, 2f, 2f });
-        sumTable.setWidthPercentage(100);
-
-        if (hasBasisdokument) {
-            // === ABRECHNUNGSSTAND + ZU ZAHLEN === (eigene Klasse, rechnet und setzt die Zeilen)
-            RechnungAbrechnungsstandPdf.fuelle(sumTable, new RechnungAbrechnungsstandPdf.Eingabe(
-                    abrechnungsverlauf, dokumentTyp, isAbschlag, netto,
-                    hasGlobalRabatt ? globalRabattProzent : null, rabattBetrag, nettoNachRabatt, abschlagInfo));
-        } else {
-            // === STANDARD FLOW: Netto + MwSt + Gesamt (ohne Basisdokument) ===
-
-            // Trennlinie. Der Abrechnungsstand-Zweig oben bringt seine eigene Linie
-            // unter der Abschnittsueberschrift mit und braucht diese hier nicht.
-            PdfPCell lineCell = new PdfPCell();
-            lineCell.setBorder(Rectangle.TOP);
-            lineCell.setBorderColor(AKZENTFARBE);
-            lineCell.setBorderWidth(LINIE_STAERKE);
-            lineCell.setColspan(3);
-            lineCell.setFixedHeight(8f);
-            sumTable.addCell(lineCell);
-
-            // Abschlagsrechnung: Gesamtauftragssumme anzeigen (aus Positionensumme)
-            if (isAbschlag && positionenNetto.compareTo(BigDecimal.ZERO) > 0) {
-                PdfPCell gesamtLabel = new PdfPCell(new Phrase("Gesamtauftragssumme (netto)", normalFont));
-                gesamtLabel.setBorder(Rectangle.NO_BORDER);
-                gesamtLabel.setPaddingTop(6f);
-                gesamtLabel.setPaddingBottom(3f);
-                gesamtLabel.setColspan(2);
-                sumTable.addCell(gesamtLabel);
-
-                PdfPCell gesamtValue = new PdfPCell(new Phrase(nf.format(positionenNetto) + " €", normalFont));
-                gesamtValue.setBorder(Rectangle.NO_BORDER);
-                gesamtValue.setPaddingTop(6f);
-                gesamtValue.setPaddingBottom(3f);
-                gesamtValue.setHorizontalAlignment(Element.ALIGN_RIGHT);
-                sumTable.addCell(gesamtValue);
-            }
-
-            // Nettosumme (für Abschlag = Abschlagsbetrag)
-            String nettoLabelText = isAbschlag ? "Abschlagsbetrag (netto)" : "Nettosumme";
-            PdfPCell nettoLabel = new PdfPCell(new Phrase(nettoLabelText, normalFont));
-            nettoLabel.setBorder(Rectangle.NO_BORDER);
-            nettoLabel.setPaddingTop(6f);
-            nettoLabel.setPaddingBottom(3f);
-            sumTable.addCell(nettoLabel);
-
-            PdfPCell emptyCell1 = new PdfPCell(new Phrase("", normalFont));
-            emptyCell1.setBorder(Rectangle.NO_BORDER);
-            sumTable.addCell(emptyCell1);
-
-            PdfPCell nettoValue = new PdfPCell(new Phrase(nf.format(nettoNachRabatt) + " €", normalFont));
-            nettoValue.setBorder(Rectangle.NO_BORDER);
-            nettoValue.setPaddingTop(6f);
-            nettoValue.setPaddingBottom(3f);
-            nettoValue.setHorizontalAlignment(Element.ALIGN_RIGHT);
-            sumTable.addCell(nettoValue);
-
-            // Abschlag-Typ Hinweis (prozentual / brutto)
-            if (isAbschlag && abschlagInfo != null && abschlagInfo.eingabeWert() != null) {
-                Font hintFont = PdfSchriften.brieftext(8, Font.ITALIC, TEXT_GEDAEMPFT);
-                String hint = null;
-                if ("prozent".equals(abschlagInfo.modus())) {
-                    String prozentStr = abschlagInfo.eingabeWert().stripTrailingZeros().toPlainString().replace('.', ',');
-                    hint = "(ca. " + prozentStr + "% der Gesamtsumme)";
-                } else if ("brutto".equals(abschlagInfo.modus())) {
-                    hint = "(Eingabe: " + nf.format(abschlagInfo.eingabeWert()) + " € brutto)";
-                }
-                if (hint != null) {
-                    PdfPCell hintCell = new PdfPCell(new Phrase(hint, hintFont));
-                    hintCell.setBorder(Rectangle.NO_BORDER);
-                    hintCell.setPaddingTop(0f);
-                    hintCell.setPaddingBottom(3f);
-                    hintCell.setPaddingLeft(8f);
-                    hintCell.setColspan(3);
-                    sumTable.addCell(hintCell);
-                }
-            }
-
-            // Globaler Rabatt (falls vorhanden)
-            if (hasGlobalRabatt) {
-                Font rabattFont = PdfSchriften.brieftext(10, Font.ITALIC, AKZENTFARBE);
-
-                PdfPCell rabattLabel = new PdfPCell(new Phrase("Rabatt", rabattFont));
-                rabattLabel.setBorder(Rectangle.NO_BORDER);
-                rabattLabel.setPaddingTop(3f);
-                rabattLabel.setPaddingBottom(3f);
-                sumTable.addCell(rabattLabel);
-
-                PdfPCell rabattPercentCell = new PdfPCell(new Phrase(nf.format(globalRabattProzent) + " %", rabattFont));
-                rabattPercentCell.setBorder(Rectangle.NO_BORDER);
-                rabattPercentCell.setPaddingTop(3f);
-                rabattPercentCell.setPaddingBottom(3f);
-                rabattPercentCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
-                sumTable.addCell(rabattPercentCell);
-
-                PdfPCell rabattValueCell = new PdfPCell(new Phrase("-" + nf.format(rabattBetrag) + " €", rabattFont));
-                rabattValueCell.setBorder(Rectangle.NO_BORDER);
-                rabattValueCell.setPaddingTop(3f);
-                rabattValueCell.setPaddingBottom(3f);
-                rabattValueCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
-                sumTable.addCell(rabattValueCell);
-            }
-
-            // Umsatzsteuer
-            PdfPCell mwstLabel = new PdfPCell(new Phrase("Umsatzsteuer", normalFont));
-            mwstLabel.setBorder(Rectangle.NO_BORDER);
-            mwstLabel.setPaddingTop(3f);
-            mwstLabel.setPaddingBottom(3f);
-            sumTable.addCell(mwstLabel);
-
-            PdfPCell mwstPercent = new PdfPCell(new Phrase("19 %", normalFont));
-            mwstPercent.setBorder(Rectangle.NO_BORDER);
-            mwstPercent.setPaddingTop(3f);
-            mwstPercent.setPaddingBottom(3f);
-            mwstPercent.setHorizontalAlignment(Element.ALIGN_RIGHT);
-            sumTable.addCell(mwstPercent);
-
-            PdfPCell mwstValue = new PdfPCell(new Phrase(nf.format(mwst) + " €", normalFont));
-            mwstValue.setBorder(Rectangle.NO_BORDER);
-            mwstValue.setPaddingTop(3f);
-            mwstValue.setPaddingBottom(3f);
-            mwstValue.setHorizontalAlignment(Element.ALIGN_RIGHT);
-            sumTable.addCell(mwstValue);
-
-            // Leere Trennzeile
-            PdfPCell spacer = new PdfPCell(new Phrase("", normalFont));
-            spacer.setBorder(Rectangle.NO_BORDER);
-            spacer.setFixedHeight(6f);
-            spacer.setColspan(3);
-            sumTable.addCell(spacer);
-
-            // Gesamtsumme bzw. Zahlbetrag: fett ohne Hintergrund
-            SummenblockBausteine.gesamtZeile(sumTable, isAbschlag ? "Zahlbetrag" : "Gesamtsumme",
-                    nf.format(brutto) + " €");
-
-            // Abschlusslinie nach Gesamtsumme
-            SummenblockBausteine.abschlussLinie(sumTable);
-        }
-
-        // Sum-Table in Wrapper einfügen
-        PdfPCell wrapperCell = new PdfPCell(sumTable);
-        wrapperCell.setBorder(Rectangle.NO_BORDER);
-        wrapperCell.setPadding(0);
-        wrapperTable.addCell(wrapperCell);
-
-        ct.addElement(wrapperTable);
-
-    }
-
 
     /**
      * Rendert die Bauabschnitt-Übersicht im CLOSURE-Block.

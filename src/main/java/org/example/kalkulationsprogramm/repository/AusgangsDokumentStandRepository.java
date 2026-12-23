@@ -20,7 +20,7 @@ public interface AusgangsDokumentStandRepository extends JpaRepository<AusgangsD
      */
     @Query(value = "SELECT new org.example.kalkulationsprogramm.repository.AusgangsDokumentStandZeile("
             + "s.id, s.nummer, s.art, s.festgehaltenAm, s.festgehaltenVonId, s.bearbeitetVonIds, s.betragNetto, "
-            + "s.aenderungen, s.wiederhergestelltAusNummer, s.inhaltFingerabdruck, s.pdfDateiname) "
+            + "s.steuerart, s.aenderungen, s.wiederhergestelltAusNummer, s.inhaltFingerabdruck, s.pdfDateiname) "
             + "FROM AusgangsDokumentStand s WHERE s.dokumentId = :dokumentId ORDER BY s.nummer DESC",
             countQuery = "SELECT COUNT(s) FROM AusgangsDokumentStand s WHERE s.dokumentId = :dokumentId")
     Page<AusgangsDokumentStandZeile> findeSeite(@Param("dokumentId") Long dokumentId, Pageable pageable);

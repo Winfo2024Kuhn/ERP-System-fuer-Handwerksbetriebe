@@ -21,6 +21,8 @@ public class FirmeninformationDto {
     private String ustIdNr;
     private String handelsregister;
     private String handelsregisterNummer;
+    /** Kleinunternehmer nach § 19 UStG. Beim Lesen immer gesetzt, null beim Speichern = unverändert. */
+    private Boolean kleinunternehmer;
     private String bankName;
     private String iban;
     private String bic;

@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.service;
 
 import org.example.kalkulationsprogramm.service.nummern.TestNummern;
 import org.example.kalkulationsprogramm.service.dokumentbetrag.PositionenNetto;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.Freigabe.FreigabePositionDto;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
@@ -14,6 +15,7 @@ import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.ContentBlockDto;
 import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
+import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -103,7 +105,8 @@ class ArtikelPositionDurchlaufTest {
                 zeitbuchungRepository,
                 auditService,
                 new ProjektpreisService(dokumentRepository, projektRepository, anfrageRepository,
-                        projektDokumentRepository));
+                        projektDokumentRepository),
+                TestSteuer.ermittlung(Steuerart.REGEL, dokumentRepository));
     }
 
     @Test

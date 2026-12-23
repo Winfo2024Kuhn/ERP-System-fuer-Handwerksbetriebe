@@ -25,6 +25,7 @@ export const DUMMY_ANFRAGE_DETAIL = {
     kundennummer: 'K-1003',
     anfragesnummer: 'AG-2026/09/00009',
     betrag: 84500,
+    betragNetto: 71008.4,
     // Adresse bleibt bewusst leer: sonst rendert GoogleMapsEmbed ein echtes
     // <iframe src="https://www.google.com/maps?..."> -- ein Netzwerkzugriff,
     // den dieser rein gestubbte Test nicht braucht (siehe gleicher Kommentar

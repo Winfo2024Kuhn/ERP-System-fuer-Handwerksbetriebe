@@ -68,7 +68,7 @@ const PROJEKT = {
     kundennummer: 'K-1003',
     auftragsnummer: 'A-2026-0008',
     anlegedatum: '2026-03-01',
-    bruttoPreis: 9800,
+    bruttoPreis: 9800, nettoPreis: 8235.29,
     bezahlt: false,
     abgeschlossen: false,
     kundenEmails: [],

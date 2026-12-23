@@ -106,7 +106,7 @@ export function VersandDialoge({ versand, dokumentTyp, istRechnung, kontextDaten
                 initialRecipient={kontextDaten.kundenEmails?.[0]}
                 initialSubject={emailBetreff}
                 initialBody={mailfenster.text}
-                vorDemSenden={buchtBeimSenden ? mailfenster.bucheVorDemSenden : undefined}
+                vorDemSenden={mailfenster.vorDemSenden}
                 anhangVorschauGesperrt={buchtBeimSenden
                     ? 'Vorschau und Download erst nach dem Senden: Die Rechnung wird beim Senden gebucht.'
                     : undefined}

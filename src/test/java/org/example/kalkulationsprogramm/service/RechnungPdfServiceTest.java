@@ -2,7 +2,9 @@ package org.example.kalkulationsprogramm.service;
 
 import org.openpdf.text.pdf.PdfReader;
 import org.openpdf.text.pdf.parser.PdfTextExtractor;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.*;
+import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -219,7 +221,7 @@ class RechnungPdfServiceTest {
         List<FormBlockDto> formBlocks = createRealisticFormBlocks(kopf, false);
         LayoutDto layout = RechnungPdfService.createLayoutFromFormBlocks(formBlocks, 595f, 842f);
         byte[] pdf = service.generatePdfBytes(
-                new RechnungDto(layout, kopf, createTestContentBlocks(), formBlocks, "Danke!", null, null));
+                new RechnungDto(layout, kopf, createTestContentBlocks(), formBlocks, "Danke!", null, null, null, null, null, null, DokumentSteuer.fuer(Steuerart.REGEL)));
 
         assertEquals("%PDF-1.7\n", new String(pdf, 0, 9, StandardCharsets.ISO_8859_1));
     }
@@ -232,7 +234,7 @@ class RechnungPdfServiceTest {
             KopfdatenDto kopf = createTestKopfdaten();
             List<FormBlockDto> formBlocks = createRealisticFormBlocks(kopf, false);
             LayoutDto layout = RechnungPdfService.createLayoutFromFormBlocks(formBlocks, 595f, 842f);
-            return new RechnungDto(layout, kopf, createTestContentBlocks(), formBlocks, "Danke!", null, null);
+            return new RechnungDto(layout, kopf, createTestContentBlocks(), formBlocks, "Danke!", null, null, null, null, null, null, DokumentSteuer.fuer(Steuerart.REGEL));
         }
 
         @Test
@@ -276,7 +278,7 @@ class RechnungPdfServiceTest {
             KopfdatenDto kopf = createTestKopfdaten();
             LayoutDto layout = RechnungPdfService.createLayoutFromFormBlocks(formBlocks, 595f, 842f);
             RechnungDto dto = new RechnungDto(
-                    layout, kopf, createTestContentBlocks(), formBlocks, "Danke!", null, null);
+                    layout, kopf, createTestContentBlocks(), formBlocks, "Danke!", null, null, null, null, null, null, DokumentSteuer.fuer(Steuerart.REGEL));
             return service.generatePdfBytes(dto);
         }
 
@@ -325,7 +327,7 @@ class RechnungPdfServiceTest {
 
             RechnungDto dto = new RechnungDto(
                     layout, kopf, createTestContentBlocks(), formBlocks,
-                    "Vielen Dank für Ihren Auftrag!", null, null);
+                    "Vielen Dank für Ihren Auftrag!", null, null, null, null, null, null, DokumentSteuer.fuer(Steuerart.REGEL));
 
             String text = generateAndExtractText(dto);
             System.out.println("=== EXTRAHIERTER PDF-TEXT ===");
@@ -373,7 +375,7 @@ class RechnungPdfServiceTest {
 
             RechnungDto dto = new RechnungDto(
                     layout, kopf, List.of(), formBlocks,
-                    null, null, null);
+                    null, null, null, null, null, null, null, DokumentSteuer.fuer(Steuerart.REGEL));
 
             String text = generateAndExtractText(dto);
             System.out.println("=== VORSCHAU PDF-TEXT ===");
@@ -399,7 +401,7 @@ class RechnungPdfServiceTest {
 
             RechnungDto dto = new RechnungDto(
                     layout, kopf, List.of(), formBlocks,
-                    null, null, null);
+                    null, null, null, null, null, null, null, DokumentSteuer.fuer(Steuerart.REGEL));
 
             String text = generateAndExtractText(dto);
             System.out.println("=== PLATZHALTER PDF-TEXT ===");
@@ -447,7 +449,7 @@ class RechnungPdfServiceTest {
             );
 
             LayoutDto layout = RechnungPdfService.createLayoutFromFormBlocks(formBlocks, 595f, 842f);
-            RechnungDto dto = new RechnungDto(layout, kopf, List.of(), formBlocks, null, null, null);
+            RechnungDto dto = new RechnungDto(layout, kopf, List.of(), formBlocks, null, null, null, null, null, null, null, DokumentSteuer.fuer(Steuerart.REGEL));
 
             // Darf nicht abstürzen bei null-Werten
             byte[] pdfBytes = service.generatePdfBytes(dto);
@@ -496,7 +498,7 @@ class RechnungPdfServiceTest {
             LayoutDto layout = RechnungPdfService.createLayoutFromFormBlocks(formBlocks, 595f, 842f);
             RechnungDto dto = new RechnungDto(
                     layout, kopf, List.of(), formBlocks,
-                    null, null, null);
+                    null, null, null, null, null, null, null, DokumentSteuer.fuer(Steuerart.REGEL));
 
             String text = generateAndExtractText(dto);
             System.out.println("=== WATERMARK TEST PDF-TEXT ===");
@@ -527,7 +529,7 @@ class RechnungPdfServiceTest {
 
             RechnungDto dto = new RechnungDto(
                     layout, kopf, createTestContentBlocks(), formBlocks,
-                    "Vielen Dank!", null, null);
+                    "Vielen Dank!", null, null, null, null, null, null, DokumentSteuer.fuer(Steuerart.REGEL));
 
             String text = generateAndExtractText(dto);
 
@@ -589,7 +591,7 @@ class RechnungPdfServiceTest {
                     optional, null, null, alternativGruppe));
 
             RechnungDto dto = new RechnungDto(
-                    layout, createTestKopfdaten(), blocks, formBlocks, "Schlusstext", null, null);
+                    layout, createTestKopfdaten(), blocks, formBlocks, "Schlusstext", null, null, null, null, null, null, DokumentSteuer.fuer(Steuerart.REGEL));
 
             return generateAndExtractText(dto);
         }
@@ -795,7 +797,7 @@ class RechnungPdfServiceTest {
             LayoutDto layout = RechnungPdfService.createLayoutFromFormBlocks(formBlocks, 595f, 842f);
             RechnungDto dto = new RechnungDto(
                     layout, kopf, createTestContentBlocks(), formBlocks,
-                    "Vielen Dank!", null, null);
+                    "Vielen Dank!", null, null, null, null, null, null, DokumentSteuer.fuer(Steuerart.REGEL));
 
             String text = generateAndExtractText(dto);
             System.out.println("=== REAL TEMPLATE PDF-TEXT ===");
@@ -860,7 +862,7 @@ class RechnungPdfServiceTest {
             LayoutDto layout = RechnungPdfService.createLayoutFromFormBlocks(formBlocks, 595f, 842f);
             RechnungDto dto = new RechnungDto(
                     layout, kopf, createTestContentBlocks(), formBlocks,
-                    "Danke!", null, null);
+                    "Danke!", null, null, null, null, null, null, DokumentSteuer.fuer(Steuerart.REGEL));
 
             String text = generateAndExtractText(dto);
             System.out.println("=== SEITENZAHL PDF-TEXT ===");
@@ -897,7 +899,7 @@ class RechnungPdfServiceTest {
             LayoutDto layout = RechnungPdfService.createLayoutFromFormBlocks(formBlocks, 595f, 842f);
             RechnungDto dto = new RechnungDto(
                     layout, kopf, createTestContentBlocks(), formBlocks,
-                    "Danke!", null, null);
+                    "Danke!", null, null, null, null, null, null, DokumentSteuer.fuer(Steuerart.REGEL));
 
             String text = generateAndExtractText(dto);
             System.out.println("=== TYPED SEITENZAHL PDF-TEXT ===");
@@ -1036,7 +1038,7 @@ class RechnungPdfServiceTest {
             // 5. RechnungDto zusammenbauen
             RechnungDto dto = new RechnungDto(
                     layout, kopf, contentBlocks, formBlocks,
-                    "Vielen Dank für Ihren Auftrag!", null, null);
+                    "Vielen Dank für Ihren Auftrag!", null, null, null, null, null, null, DokumentSteuer.fuer(Steuerart.REGEL));
 
             // 6. PDF generieren und Text extrahieren
             String text = generateAndExtractText(dto);
@@ -1153,7 +1155,7 @@ class RechnungPdfServiceTest {
                     null, // globalRabattProzent
                     null, // abrechnungsverlauf
                     abschlagBetrag,
-                    abschlagInfo);
+                    abschlagInfo, DokumentSteuer.fuer(Steuerart.REGEL));
 
             // Act
             String text = generateAndExtractText(dto);
@@ -1190,7 +1192,7 @@ class RechnungPdfServiceTest {
 
             RechnungDto dto = new RechnungDto(
                     layout, kopf, contentBlocks, formBlocks,
-                    null, null, null, null, null, null, null);
+                    null, null, null, null, null, null, null, DokumentSteuer.fuer(Steuerart.REGEL));
 
             String text = generateAndExtractText(dto);
 
@@ -1262,7 +1264,7 @@ class RechnungPdfServiceTest {
             LayoutDto layout = RechnungPdfService.createLayoutFromFormBlocks(formBlocks, 595f, 842f);
             return generateAndExtractText(new RechnungDto(
                     layout, kopf, contentBlocks, formBlocks,
-                    null, null, null, null, verlauf, null, null));
+                    null, null, null, null, verlauf, null, null, DokumentSteuer.fuer(Steuerart.REGEL)));
         }
 
         @Test
@@ -1420,7 +1422,7 @@ class RechnungPdfServiceTest {
             LayoutDto layout = RechnungPdfService.createLayoutFromFormBlocks(formBlocks, 595f, 842f);
             return generateAndExtractText(new RechnungDto(
                     layout, kopf, contentBlocks, formBlocks,
-                    null, null, null, null, verlauf, abschlagNetto, null));
+                    null, null, null, null, verlauf, abschlagNetto, null, DokumentSteuer.fuer(Steuerart.REGEL)));
         }
 
         @Test

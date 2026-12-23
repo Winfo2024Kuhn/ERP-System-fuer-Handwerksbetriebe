@@ -1,6 +1,6 @@
 # Erfolgsanalyse
 
-Unter **Finanzen & Controlling → Erfolgsanalyse** steht, wie der Betrieb gerade dasteht. Alle Beträge sind netto, ohne Umsatzsteuer. Gerechnet wird mit echtem Geld: Umsatz aus gestellten Kundenrechnungen (netto) minus bezahlte Eingangsrechnungen, gezahlte Löhne und feste Kosten. Stunden mal Stundensatz zählen hier nicht, das bleibt Sache der Nachkalkulation je Projekt.
+Unter **Finanzen & Controlling → Erfolgsanalyse** steht, wie der Betrieb gerade dasteht. Alle Beträge sind netto, ohne Umsatzsteuer. Ausnahme: Ist unter „Firma“ [Kleinunternehmer](einstellungen.md#firmendaten-pflegen) eingestellt, zählen Eingangsrechnungen mit Umsatzsteuer, für alle Jahre. Gerechnet wird mit echtem Geld: Umsatz aus gestellten Kundenrechnungen (netto) minus bezahlte Eingangsrechnungen, gezahlte Löhne und feste Kosten. Stunden mal Stundensatz zählen hier nicht, das bleibt Sache der Nachkalkulation je Projekt.
 
 Oben „Geschäftsjahr“ und „Monat“ wählen und „Filtern“. Ohne Monat gilt das ganze Jahr. Im laufenden Jahr zählen nur die Monate bis heute, damit feste Kosten künftiger Monate den Gewinn nicht schon jetzt drücken.
 
@@ -37,7 +37,7 @@ Die festen Kosten zählen auch im [Stundensatz-Rechner](stundensatz-rechner.md):
 
 Die Karte unter den Kennzahlen zeigt wie ein Kontoauszug den Umsatz („gestellte Rechnungen, netto“), was abging und was übrig bleibt: links der gewählte Monat (ohne Wahl der aktuelle), rechts das Jahr bis heute. Darunter:
 
-- **Kommt noch rein:** Summe der offenen Kundenrechnungen mit Umsatzsteuer („brutto“), egal aus welchem Jahr. Im Umsatz und im Gewinn sind sie schon enthalten; hier steht, wie viel Geld davon noch aufs Konto kommt.
+- **Kommt noch rein:** Summe der offenen Kundenrechnungen, so wie sie der Kunde bezahlt („brutto“, bei Rechnungen ohne Umsatzsteuer der volle Betrag), egal aus welchem Jahr. Im Umsatz und im Gewinn sind sie schon enthalten; hier steht, wie viel Geld davon noch aufs Konto kommt.
 - **Zum Vergleich: dein Steuerberater:** das Ergebnis aus seiner neuesten Auswertung des Jahres und daneben, was das Programm für dieselben Monate rechnet (zum Beispiel „bis November“). Ohne Recht auf Löhne steht nur der Wert des Steuerberaters da.
 
 ## Wer sieht die Erfolgsanalyse?

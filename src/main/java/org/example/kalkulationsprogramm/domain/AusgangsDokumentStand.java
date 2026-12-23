@@ -90,6 +90,10 @@ public class AusgangsDokumentStand {
     @Column(name = "mwst_satz", precision = 5, scale = 4)
     private BigDecimal mwstSatz;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private Steuerart steuerart = Steuerart.REGEL;
+
     @Column(name = "zahlungsziel_tage")
     private Integer zahlungszielTage;
 

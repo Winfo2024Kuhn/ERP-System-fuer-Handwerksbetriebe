@@ -1,12 +1,14 @@
 package org.example.kalkulationsprogramm.service;
 
 import org.example.kalkulationsprogramm.domain.*;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.Bestellung.BestellungResponseDto;
 import org.example.kalkulationsprogramm.mapper.AnfrageMapper;
 import org.example.kalkulationsprogramm.mapper.KundeMapper;
 import org.example.kalkulationsprogramm.mapper.ProduktkategorieMapper;
 import org.example.kalkulationsprogramm.mapper.ProjektMapper;
 import org.example.kalkulationsprogramm.repository.ArtikelInProjektRepository;
+import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -181,7 +183,7 @@ class BestellungServiceTest {
      */
     private static BigDecimal sichtbarerGesamtpreis(ArtikelInProjekt aip) {
         ProjektMapper mapper = new ProjektMapper(new ProduktkategorieMapper(), new AnfrageMapper(),
-                mock(KundeMapper.class));
+                mock(KundeMapper.class), TestSteuer.nettopreise(Steuerart.REGEL));
         Projekt projekt = new Projekt();
         projekt.getArtikelInProjekt().add(aip);
         return mapper.toProjektResponseDto(projekt).getArtikel().getFirst().getGesamtpreis();

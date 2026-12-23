@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiAnfrage, apiJson, fehlerText, KEINE_VERBINDUNG, leseFehlermeldung } from './apiFehler';
+import { apiAnfrage, apiJson, fehlerText, KEINE_VERBINDUNG, leseFehlermeldung, leseServerSatz } from './apiFehler';
 
 const antwort = (body: string, status = 400) => new Response(body, { status });
 
@@ -62,5 +62,18 @@ describe('fehlerText', () => {
     it('nimmt die Meldung eines Error, sonst den Ersatztext', () => {
         expect(fehlerText(new Error('Ordner fehlt.'), 'Ersatz')).toBe('Ordner fehlt.');
         expect(fehlerText('kaputt', 'Ersatz')).toBe('Ersatz');
+    });
+});
+
+describe('leseServerSatz', () => {
+    it('nimmt die Meldung aus JSON und einen reinen Text', async () => {
+        await expect(leseServerSatz(antwort('{"status":400,"message":"Stell erst um."}'), 'Ersatz')).resolves.toBe('Stell erst um.');
+        await expect(leseServerSatz(antwort('Dokument ist schon gebucht.'), 'Ersatz')).resolves.toBe('Dokument ist schon gebucht.');
+    });
+
+    it('zeigt nie rohes JSON, HTML oder nichts', async () => {
+        for (const body of ['', '  ', '{"timestamp":"x","path":"/a","error":"Bad Request"}', '<html><body>502</body></html>']) {
+            await expect(leseServerSatz(antwort(body), 'Ersatz')).resolves.toBe('Ersatz');
+        }
     });
 });

@@ -20,6 +20,8 @@ public class AnfrageResponseDto {
     /** Eigene Nummer der Anfrage, {@code null} ohne eigenes Nummernmuster. */
     private String anfragenummer;
     private BigDecimal betrag;
+    /** {@link #betrag} ohne Umsatzsteuer; {@code null} ohne Betrag. Beim Kleinunternehmer gleich. */
+    private BigDecimal betragNetto;
     private List<String> kundenEmails;
     private LocalDate emailVersandDatum;
     private Long projektId;

@@ -29,6 +29,7 @@ import org.example.kalkulationsprogramm.config.SecurityConfig;
 import org.example.kalkulationsprogramm.config.ZeiterfassungSecurityFilter;
 import org.example.kalkulationsprogramm.domain.AusgangsDokumentStandArt;
 import org.example.kalkulationsprogramm.domain.FrontendUserRole;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.AusgangsDokumentStand.StandDetailDto;
 import org.example.kalkulationsprogramm.dto.AusgangsDokumentStand.StandEintragDto;
 import org.example.kalkulationsprogramm.dto.AusgangsDokumentStand.StandSeiteDto;
@@ -91,8 +92,8 @@ class AusgangsDokumentStandControllerTest {
 
     private static StandEintragDto eintrag() {
         return new StandEintragDto(11L, 1, AusgangsDokumentStandArt.EXPORT, LocalDateTime.of(2026, 11, 17, 10, 0),
-                "Max Mustermann", List.of("Erika Mustermann"), new BigDecimal("100.00"), List.of("Erste Fassung"),
-                null, true, false);
+                "Max Mustermann", List.of("Erika Mustermann"), new BigDecimal("100.00"),
+                Steuerart.KLEINUNTERNEHMER, List.of("Erste Fassung"), null, true, false);
     }
 
     @Test
@@ -105,6 +106,7 @@ class AusgangsDokumentStandControllerTest {
                 .andExpect(jsonPath("$.staende[0].art").value("EXPORT"))
                 .andExpect(jsonPath("$.staende[0].festgehaltenAm").value("2026-11-17T10:00:00"))
                 .andExpect(jsonPath("$.staende[0].bearbeitetVon[0]").value("Erika Mustermann"))
+                .andExpect(jsonPath("$.staende[0].steuerart").value("KLEINUNTERNEHMER"))
                 .andExpect(jsonPath("$.staende[0].aktuell").value(true))
                 .andExpect(jsonPath("$.staende[0].pdfVorhanden").value(false))
                 .andExpect(jsonPath("$.gesamt").value(1))
@@ -155,7 +157,7 @@ class AusgangsDokumentStandControllerTest {
     @DisplayName("Detail: Inhalt des Stands; fremder Stand 404 mit Meldung")
     void detail() throws Exception {
         StandDetailDto detail = StandDetailDto.aus(eintrag(), "Geländer", LocalDate.of(2026, 11, 3),
-                new BigDecimal("0.19"), 14, null, "{\"blocks\":[]}", "<p>x</p>", true);
+                BigDecimal.ZERO, 14, null, "{\"blocks\":[]}", "<p>x</p>", true);
         given(abfrage.detail(7L, 11L)).willReturn(detail);
         given(abfrage.detail(7L, 99L)).willThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Diesen Stand gibt es nicht."));
 
@@ -163,6 +165,9 @@ class AusgangsDokumentStandControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.betreff").value("Geländer"))
                 .andExpect(jsonPath("$.datum").value("2026-11-03"))
+                .andExpect(jsonPath("$.steuerart").value("KLEINUNTERNEHMER"))
+                .andExpect(jsonPath("$.mwstSatz").value(0))
+                .andExpect(jsonPath("$.steuerHinweis").value("Steuerfrei als Kleinunternehmer nach § 19 UStG."))
                 .andExpect(jsonPath("$.positionenJson").value("{\"blocks\":[]}"))
                 .andExpect(jsonPath("$.nummer").value(1))
                 .andExpect(jsonPath("$.dokumentBearbeitbar").value(true));

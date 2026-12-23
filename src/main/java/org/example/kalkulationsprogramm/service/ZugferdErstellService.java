@@ -1,15 +1,18 @@
 package org.example.kalkulationsprogramm.service;
 
 import lombok.RequiredArgsConstructor;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.FirmeninformationDto;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdAbzug;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdArtikelPosition;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdBelegverweis;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
 import org.example.kalkulationsprogramm.exception.FirmenstammdatenUnvollstaendigException;
-import org.example.kalkulationsprogramm.util.EinheitenCode;
+import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
+import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
 import org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeufer;
 import org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeuferErmittlung;
+import org.example.kalkulationsprogramm.util.EinheitenCode;
 import org.example.kalkulationsprogramm.util.RabattRechner;
 import org.example.kalkulationsprogramm.util.kunde.KundenSteuerAngaben;
 import org.mustangproject.Allowance;
@@ -23,7 +26,9 @@ import org.mustangproject.ReferencedDocument;
 import org.mustangproject.TradeParty;
 import org.mustangproject.ZUGFeRD.ZUGFeRDExporterFromA3;
 import org.mustangproject.ZUGFeRD.model.DocumentCodeTypeConstants;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -45,16 +50,58 @@ public class ZugferdErstellService {
     /** Firmeninformation kennt kein Länderfeld – der Betrieb sitzt in Deutschland. */
     private static final String LAENDERCODE_DEUTSCHLAND = "DE";
 
-    /** Regelsteuersatz in Prozent, wenn die Daten keinen Satz mitbringen. */
-    private static final BigDecimal STANDARD_MWST_SATZ = new BigDecimal("19");
-
     private static final DateTimeFormatter DATUM_DEUTSCH = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
+    static final String NULL_PROZENT_OHNE_GRUND = "Auf diesem Dokument stehen 0 % Umsatzsteuer ohne Angabe eines "
+            + "Grundes. Daraus lässt sich keine gültige E-Rechnung erstellen. Nimm bitte das normale PDF.";
 
     /** Dokumentarten, die als Gutschrift (UNTDID 1001: 381) ausgestellt werden. */
     private static final Set<String> GUTSCHRIFTARTEN = Set.of("gutschrift", "stornorechnung", "storno");
 
     private final FirmeninformationService firmeninformationService;
     private final ZugferdKaeuferErmittlung kaeuferErmittlung;
+    private final SteuerartErmittlung steuerartErmittlung;
+
+    /**
+     * Umsatzsteuer der Rechnung im XML: Kategorie (BT-151), Satz und Befreiungsgrund (BT-120). Ohne
+     * Umsatzsteuer gilt 0 % für jede Zeile und jeden Abzug, egal welcher Satz daran steht.
+     */
+    private record Umsatzsteuer(Steuerart art, BigDecimal rechnungsSatz) {
+
+        /**
+         * @throws ResponseStatusException 400 bei Regelbesteuerung mit 0 %: Die Kategorie S verlangt
+         *                                 einen Satz über 0 (BR-S-05), das XML wäre ungültig
+         */
+        static Umsatzsteuer aus(DokumentSteuer steuer, BigDecimal satzDerDaten) {
+            BigDecimal satz = steuer.weistSteuerAus() && satzDerDaten != null
+                    ? alsProzent(satzDerDaten) : steuer.prozent();
+            if (steuer.weistSteuerAus() && satz.signum() == 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, NULL_PROZENT_OHNE_GRUND);
+            }
+            return new Umsatzsteuer(steuer.steuerart(), satz);
+        }
+
+        BigDecimal satz(BigDecimal eigenerSatz) {
+            return art.weistSteuerAus() && eigenerSatz != null ? alsProzent(eigenerSatz) : rechnungsSatz;
+        }
+
+        Product auf(Product product, BigDecimal eigenerSatz) {
+            product.setVATPercent(satz(eigenerSatz));
+            if (!art.weistSteuerAus()) {
+                product.setTaxCategoryCode(art.getXmlKategorie());
+                product.setTaxExemptionReason(art.getHinweis());
+            }
+            return product;
+        }
+
+        void auf(Charge abzugOderZuschlag, BigDecimal eigenerSatz) {
+            abzugOderZuschlag.setTaxPercent(satz(eigenerSatz));
+            if (!art.weistSteuerAus()) {
+                abzugOderZuschlag.setTaxCategoryCode(art.getXmlKategorie());
+                abzugOderZuschlag.setTaxExemptionReason(art.getHinweis());
+            }
+        }
+    }
 
     private static Date toDate(LocalDate ld) {
         return ld == null ? null : Date.from(ld.atStartOfDay(ZoneId.systemDefault()).toInstant());
@@ -65,6 +112,7 @@ public class ZugferdErstellService {
         TradeParty seller = baueVerkaeufer(firmeninformationService.getFirmeninformation());
         // USt-IdNr. und Leitweg-ID des Käufers aus dem gespeicherten Kunden des Dokuments
         ZugferdKaeufer kaeufer = kaeuferErmittlung.fuerDokumentnummer(daten.getRechnungsnummer());
+        Invoice rechnung = baueRechnung(daten, seller, kaeufer);
         try {
             Path ziel = Files.createTempFile("zugferd-", ".pdf.html");
 
@@ -73,7 +121,7 @@ public class ZugferdErstellService {
                     .setCreator("Kalkulationsprogramm")
                     .setProducer("Kalkulationsprogramm")
                     .load(originalPdfPath)) {
-                exporter.setTransaction(baueRechnung(daten, seller, kaeufer));
+                exporter.setTransaction(rechnung);
                 exporter.export(ziel.toString());
             }
 
@@ -121,23 +169,26 @@ public class ZugferdErstellService {
             invoice.setReferenceNumber(kaeufer.leitwegId());
         }
 
-        BigDecimal rechnungsSatz = alsProzent(daten.getMwstSatz());
+        Umsatzsteuer steuer = Umsatzsteuer.aus(
+                daten.getSteuerart() != null ? DokumentSteuer.fuer(daten.getSteuerart())
+                        : steuerartErmittlung.fuerDokumentnummer(daten.getRechnungsnummer(), null),
+                daten.getMwstSatz());
         List<ZugferdArtikelPosition> positionen = daten.getArtikelPositionen();
         if (positionen == null || positionen.isEmpty()) {
             // Ohne Positionen eine Sammelposition mit dem Nettobetrag; die USt rechnet das Format selbst obendrauf.
             Product product = new Product();
             product.setName(normalizeDokumentenart(daten.getGeschaeftsdokumentart()));
             product.setUnit(EinheitenCode.EINHEIT);
-            product.setVATPercent(rechnungsSatz);
-            invoice.addItem(new Item(product, ermittleNetto(daten, rechnungsSatz), BigDecimal.ONE));
+            steuer.auf(product, null);
+            invoice.addItem(new Item(product, ermittleNetto(daten, steuer.rechnungsSatz()), BigDecimal.ONE));
         } else {
             for (ZugferdArtikelPosition position : positionen) {
-                invoice.addItem(bauePosition(position, rechnungsSatz));
+                invoice.addItem(bauePosition(position, steuer));
             }
         }
         if (daten.getAbzuege() != null) {
             for (ZugferdAbzug abzug : daten.getAbzuege()) {
-                fuegeAbzugHinzu(invoice, abzug, rechnungsSatz);
+                fuegeAbzugHinzu(invoice, abzug, steuer);
             }
         }
         if (daten.getVorrechnungen() != null) {
@@ -156,7 +207,7 @@ public class ZugferdErstellService {
      * Den Abzug bemessen wir so, dass genau der Zeilenbetrag aus dem PDF herauskommt – der
      * Positionsrabatt ist dort schon nach der festen Rundungsregel abgezogen.
      */
-    private static Item bauePosition(ZugferdArtikelPosition position, BigDecimal rechnungsSatz) {
+    private static Item bauePosition(ZugferdArtikelPosition position, Umsatzsteuer steuer) {
         BigDecimal menge = position.getMenge() != null ? position.getMenge() : BigDecimal.ONE;
         BigDecimal einzelpreis = position.getEinzelpreis() != null ? position.getEinzelpreis() : BigDecimal.ZERO;
         if (einzelpreis.signum() < 0) {
@@ -175,7 +226,7 @@ public class ZugferdErstellService {
             product.setSellerAssignedID(position.getExterneArtikelnummer().trim());
         }
         product.setUnit(EinheitenCode.unEceCode(position.getMengeneinheit()));
-        product.setVATPercent(position.getMwstSatz() != null ? alsProzent(position.getMwstSatz()) : rechnungsSatz);
+        steuer.auf(product, position.getMwstSatz());
 
         Item item = new Item(product, einzelpreis, menge);
         if (position.getGesamtpreisNetto() != null) {
@@ -196,17 +247,22 @@ public class ZugferdErstellService {
      * Mustang fasst Abzüge mit gleichem Steuersatz im XML zu einem zusammen und reiht die
      * Gründe aneinander; die Beträge bleiben richtig.
      */
-    private static void fuegeAbzugHinzu(Invoice invoice, ZugferdAbzug abzug, BigDecimal rechnungsSatz) {
+    private static void fuegeAbzugHinzu(Invoice invoice, ZugferdAbzug abzug, Umsatzsteuer steuer) {
         if (abzug == null || abzug.betragNetto() == null || abzug.betragNetto().signum() == 0) {
             return;
         }
         BigDecimal betrag = abzug.betragNetto().setScale(2, RoundingMode.HALF_UP);
-        BigDecimal satz = abzug.mwstSatz() != null ? alsProzent(abzug.mwstSatz()) : rechnungsSatz;
         String grund = !istLeer(abzug.grund()) ? abzug.grund().trim() : betrag.signum() > 0 ? "Nachlass" : "Zuschlag";
         if (betrag.signum() > 0) {
-            invoice.addAllowance(new Allowance(betrag).setReason(grund).setTaxPercent(satz));
+            Allowance nachlass = new Allowance(betrag);
+            nachlass.setReason(grund);
+            steuer.auf(nachlass, abzug.mwstSatz());
+            invoice.addAllowance(nachlass);
         } else {
-            invoice.addCharge(new Charge(betrag.negate()).setReason(grund).setTaxPercent(satz));
+            Charge zuschlag = new Charge(betrag.negate());
+            zuschlag.setReason(grund);
+            steuer.auf(zuschlag, abzug.mwstSatz());
+            invoice.addCharge(zuschlag);
         }
     }
 
@@ -331,12 +387,9 @@ public class ZugferdErstellService {
     /**
      * Steuersatz in Prozent (19). Im Programm kommt der Satz auch als Anteil vor (0.19, z. B. aus
      * dem ZUGFeRD-Extractor) – Werte zwischen 0 und 1 werden deshalb als Anteil gelesen, statt eine
-     * Rechnung mit 0,19 % USt zu erzeugen. Ohne Angabe gilt der Regelsatz.
+     * Rechnung mit 0,19 % USt zu erzeugen.
      */
     static BigDecimal alsProzent(BigDecimal satz) {
-        if (satz == null) {
-            return STANDARD_MWST_SATZ;
-        }
         if (satz.signum() > 0 && satz.compareTo(BigDecimal.ONE) < 0) {
             return satz.multiply(new BigDecimal("100")).stripTrailingZeros();
         }

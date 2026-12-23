@@ -195,6 +195,7 @@ public class AusgangsGeschaeftsDokumentAuditService {
         map.put("typ", a.getTyp().name());
         map.put("betragNetto", a.getBetragNetto());
         map.put("betragBrutto", a.getBetragBrutto());
+        map.put("steuerart", a.getSteuerart().name());
         map.put("gebucht", a.isGebucht());
         map.put("storniert", a.isStorniert());
         map.put("digitalAngenommen", a.isDigitalAngenommen());

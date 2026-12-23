@@ -11,6 +11,16 @@ interface LivePreviewPanelProps {
     stale: boolean;
     onRefresh: () => void;
     isOpen: boolean;
+    /** Warum es gerade keine Vorschau geben kann; ersetzt dann das Lade-Skelett. */
+    sperrgrund?: string | null;
+}
+
+/** Grauer Streifen zwischen zwei Seiten: Weiß auf Weiß sähe der Seitenrand wie eine Lücke im Text aus. */
+function seitenwechsel(): HTMLElement {
+    const streifen = document.createElement('div');
+    streifen.dataset.seitenwechsel = '';
+    streifen.className = 'h-4 border-y border-slate-300 bg-slate-200';
+    return streifen;
 }
 
 /**
@@ -21,7 +31,7 @@ interface LivePreviewPanelProps {
  * - HiDPI-Support für scharfe Darstellung
  * - Fallback auf iframe falls PDF.js nicht geladen ist
  */
-export function LivePreviewPanel({ previewUrl, loading, stale, onRefresh, isOpen }: LivePreviewPanelProps) {
+export function LivePreviewPanel({ previewUrl, loading, stale, onRefresh, isOpen, sperrgrund }: LivePreviewPanelProps) {
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const canvasContainerRef = useRef<HTMLDivElement>(null);
     const pdfDocRef = useRef<any>(null);
@@ -127,10 +137,8 @@ export function LivePreviewPanel({ previewUrl, loading, stale, onRefresh, isOpen
                     const wrapper = document.createElement('div');
                     wrapper.style.background = 'white';
                     wrapper.style.lineHeight = '0';
-                    if (i < doc.numPages) {
-                        wrapper.style.marginBottom = '2px';
-                    }
                     wrapper.appendChild(canvas);
+                    if (i > 1) container.appendChild(seitenwechsel());
                     container.appendChild(wrapper);
 
                     // Rendern
@@ -290,14 +298,16 @@ export function LivePreviewPanel({ previewUrl, loading, stale, onRefresh, isOpen
                     <button onClick={handleDownload} disabled={!previewUrl} className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-40" title="Herunterladen">
                         <Download className="w-3.5 h-3.5 text-slate-400" />
                     </button>
-                    <button onClick={onRefresh} disabled={loading} className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-40" title="Vorschau neu laden">
+                    <button onClick={onRefresh} disabled={loading || !!sperrgrund} className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-40" title="Vorschau neu laden">
                         <RefreshCw className={cn("w-3.5 h-3.5 text-slate-400", loading && "animate-spin")} />
                     </button>
                 </div>
             </div>
 
             {/* Content-Bereich */}
-            {useFallback ? (
+            {sperrgrund ? (
+                <p className="flex-1 p-6 text-center text-sm text-slate-600">{sperrgrund}</p>
+            ) : useFallback ? (
                 /* Fallback: iframe mit weißem Hintergrund */
                 <div className="flex-1 relative" style={{ background: 'white' }}>
                     {/* Skelett bleibt, bis ALLES stabil ist: kein Fetch läuft, nichts ist stale,

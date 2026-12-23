@@ -23,6 +23,22 @@ export async function leseFehlermeldung(res: Response, ersatz: string): Promise<
     return ersatz;
 }
 
+/**
+ * Wie {@link leseFehlermeldung}, nimmt aber auch einen reinen Text als Antwort: Manche
+ * Endpunkte (z. B. `/buchen`) schicken den Satz ohne JSON. Rohes JSON oder HTML zeigt es nie.
+ */
+export async function leseServerSatz(res: Response, ersatz: string): Promise<string> {
+    const text = (await res.text().catch(() => '')).trim();
+    if (!text || text.startsWith('<')) return ersatz;
+    try {
+        const daten: unknown = JSON.parse(text);
+        if (typeof daten === 'string' && daten.trim()) return daten;
+    } catch {
+        return text;
+    }
+    return leseFehlermeldung(new Response(text), ersatz);
+}
+
 /** Meldung, wenn der Server gar nicht erreichbar ist. */
 export const KEINE_VERBINDUNG = 'Keine Verbindung zum Server. Bitte prüf die Verbindung und versuch es erneut.';
 

@@ -66,6 +66,23 @@ class FirmeninformationServiceTest {
     }
 
     @Test
+    void kleinunternehmer_fehlendesFeldAendertNichts() {
+        assertEquals(Boolean.FALSE, service.getFirmeninformation().getKleinunternehmer());
+
+        FirmeninformationDto an = new FirmeninformationDto();
+        an.setFirmenname("Musterbetrieb");
+        an.setKleinunternehmer(true);
+        assertEquals(Boolean.TRUE, service.speichern(an).getKleinunternehmer());
+
+        FirmeninformationDto ohneFeld = new FirmeninformationDto();
+        ohneFeld.setFirmenname("Musterbetrieb");
+        assertEquals(Boolean.TRUE, service.speichern(ohneFeld).getKleinunternehmer());
+
+        an.setKleinunternehmer(false);
+        assertEquals(Boolean.FALSE, service.speichern(an).getKleinunternehmer());
+    }
+
+    @Test
     void speichereLogoDatei_speichertAlsLogoPng() throws IOException {
         MockMultipartFile datei = new MockMultipartFile(
                 "datei", "whatever.png", MediaType.IMAGE_PNG_VALUE, MINI_PNG);

@@ -1,7 +1,6 @@
 package org.example.kalkulationsprogramm.service.projektpreis;
 
 import java.math.BigDecimal;
-import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -10,7 +9,6 @@ import java.util.stream.Collectors;
 
 import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
-import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
@@ -36,13 +34,6 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 @RequiredArgsConstructor
 public class ProjektpreisService {
-
-    /** Rechnungstypen, die zur Rechnungssumme des Auftragspreises zählen (ohne Gutschrift und Storno). */
-    private static final Set<AusgangsGeschaeftsDokumentTyp> RECHNUNGEN = EnumSet.of(
-            AusgangsGeschaeftsDokumentTyp.RECHNUNG,
-            AusgangsGeschaeftsDokumentTyp.TEILRECHNUNG,
-            AusgangsGeschaeftsDokumentTyp.ABSCHLAGSRECHNUNG,
-            AusgangsGeschaeftsDokumentTyp.SCHLUSSRECHNUNG);
 
     private final AusgangsGeschaeftsDokumentRepository dokumentRepository;
     private final ProjektRepository projektRepository;
@@ -143,7 +134,7 @@ public class ProjektpreisService {
         // daher werden Storno-Dokumente (negative Beträge) NICHT mehr abgezogen,
         // um doppelte Berücksichtigung zu vermeiden.
         BigDecimal summeInterneRechnungen = aktive.stream()
-                .filter(d -> RECHNUNGEN.contains(d.getTyp()))
+                .filter(Auftragspreis::istRechnung)
                 .map(d -> d.getBetragBrutto() != null ? d.getBetragBrutto() : BigDecimal.ZERO)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
@@ -152,7 +143,7 @@ public class ProjektpreisService {
         // nicht drin, käme der stornierte Betrag über den Umweg der "nacherfassten"
         // Rechnungen wieder in den Auftragspreis zurück.
         Set<String> bekannteRechnungsnummern = alleDokumente.stream()
-                .filter(d -> RECHNUNGEN.contains(d.getTyp()))
+                .filter(Auftragspreis::istRechnung)
                 .map(AusgangsGeschaeftsDokument::getDokumentNummer)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
@@ -195,7 +186,7 @@ public class ProjektpreisService {
         boolean alleRechnungenGeschrieben = massgeblicherPreis.compareTo(BigDecimal.ZERO) > 0
                 && summeRechnungen.compareTo(preisMitToleranz) >= 0;
         boolean ungebuchteRechnungVorhanden = aktive.stream()
-                .anyMatch(d -> RECHNUNGEN.contains(d.getTyp()) && !d.isGebucht());
+                .anyMatch(d -> Auftragspreis.istRechnung(d) && !d.isGebucht());
         boolean keineOffenenPosten = !projektDokumentRepository.existsOffenePostenByProjektId(projektId);
         BigDecimal bezahlteSumme = projektDokumentRepository.sumBezahlteRechnungenByProjektId(projektId);
         boolean vollstaendigBezahlt = alleRechnungenGeschrieben

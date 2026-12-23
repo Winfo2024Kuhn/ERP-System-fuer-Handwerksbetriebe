@@ -13,6 +13,7 @@ import {
     User,
     X,
 } from 'lucide-react';
+import { DokumentBetrag } from './dokument/DokumentBetrag';
 import { DokumentLoeschenDialog } from './dokument/DokumentLoeschenDialog';
 import { GutschriftErstellenDialog } from './GutschriftErstellenDialog';
 import { DokumentVerlaufDrawer } from './dokument/DokumentVerlaufDrawer';
@@ -44,11 +45,6 @@ const TYP_COLORS: Record<string, string> = {
     'GUTSCHRIFT': 'bg-green-50 text-green-700 border-green-200',
     'STORNO': 'bg-red-50 text-red-700 border-red-200',
 };
-
-const formatCurrency = (val: number | null | undefined) =>
-    val !== null && val !== undefined
-        ? new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(val)
-        : '-';
 
 // ============ Baum-Typen ============
 
@@ -330,22 +326,7 @@ export function DokumentHierarchie({
                             </div>
                         </div>
                         <div className="text-right shrink-0">
-                            {dok.betragNetto !== undefined && dok.betragNetto !== null ? (
-                                <>
-                                    <p className="text-lg font-bold text-slate-900">
-                                        {formatCurrency(dok.betragNetto)}
-                                    </p>
-                                    <p className="text-xs text-slate-400">netto</p>
-                                    {dok.betragBrutto !== undefined && dok.betragBrutto !== null && (
-                                        <>
-                                            <p className="text-sm font-semibold text-slate-600 mt-0.5">
-                                                {formatCurrency(dok.betragBrutto)}
-                                            </p>
-                                            <p className="text-xs text-slate-400">brutto</p>
-                                        </>
-                                    )}
-                                </>
-                            ) : null}
+                            <DokumentBetrag dokument={dok} />
                         </div>
                     </div>
                     {/* Außerhalb des verblassten Inhalts: bleibt an stornierten Karten voll lesbar. */}

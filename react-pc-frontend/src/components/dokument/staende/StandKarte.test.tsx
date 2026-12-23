@@ -32,6 +32,17 @@ describe('StandKarte', () => {
         expect(within(karte).getByText(/1\.234,50\s€/)).toHaveClass('tabular-nums');
     });
 
+    it('nennt den Betrag mit Umsatzsteuer „netto“', () => {
+        zeige();
+        expect(screen.getByText('netto')).toBeInTheDocument();
+    });
+
+    it('zeigt bei einem Stand ohne Umsatzsteuer kein „netto“', () => {
+        zeige({ steuerart: 'KLEINUNTERNEHMER' });
+        expect(screen.queryByText(/netto/)).not.toBeInTheDocument();
+        expect(screen.getByText('ohne Umsatzsteuer (§ 19 UStG)')).toBeInTheDocument();
+    });
+
     it('kennzeichnet aktuellen Inhalt, Sicherung vor dem Wiederherstellen und wiederhergestellte Stände', () => {
         zeige({ aktuell: true, art: 'VOR_WIEDERHERSTELLEN', wiederhergestelltAusNummer: 2 });
         expect(screen.getByText('aktueller Inhalt')).toBeInTheDocument();

@@ -91,7 +91,7 @@ public class SteuerpruefungZ3ExportService {
         StringBuilder csv = new StringBuilder();
         csv.append("DokumentNummer;Typ;Datum;Betreff;BetragNetto;BetragBrutto;MwStSatz;")
            .append("Gebucht;GebuchtAm;Storniert;StorniertAm;DigitalAngenommen;")
-           .append("VersandDatum;KundeId;ProjektId;VorgaengerNummer;ErstelltAm\n");
+           .append("VersandDatum;KundeId;ProjektId;VorgaengerNummer;ErstelltAm;Steuerart\n");
 
         for (AusgangsGeschaeftsDokument d : dokumente) {
             csv.append(CsvText.zelle(d.getDokumentNummer())).append(';');
@@ -110,7 +110,8 @@ public class SteuerpruefungZ3ExportService {
             csv.append(d.getKunde() != null ? d.getKunde().getId() : "").append(';');
             csv.append(d.getProjekt() != null ? d.getProjekt().getId() : "").append(';');
             csv.append(d.getVorgaenger() != null ? CsvText.zelle(d.getVorgaenger().getDokumentNummer()) : "").append(';');
-            csv.append(d.getErstelltAm() != null ? d.getErstelltAm().format(TS) : "").append('\n');
+            csv.append(d.getErstelltAm() != null ? d.getErstelltAm().format(TS) : "").append(';');
+            csv.append(d.getSteuerart().name()).append('\n');
         }
         return csv.toString();
     }
@@ -119,7 +120,7 @@ public class SteuerpruefungZ3ExportService {
         StringBuilder csv = new StringBuilder();
         csv.append("ChainIndex;Zeitpunkt;Aktion;DokumentNummer;Typ;BetragNetto;BetragBrutto;")
            .append("Gebucht;Storniert;DigitalAngenommen;BearbeiterId;Begruendung;IpAdresse;")
-           .append("InhaltHash;PreviousHash;EntryHash\n");
+           .append("InhaltHash;PreviousHash;EntryHash;Steuerart\n");
 
         for (AusgangsGeschaeftsDokumentAudit a : audits) {
             csv.append(a.getChainIndex() != null ? a.getChainIndex().toString() : "").append(';');
@@ -137,7 +138,8 @@ public class SteuerpruefungZ3ExportService {
             csv.append(CsvText.zelle(a.getIpAdresse())).append(';');
             csv.append(a.getInhaltHash() != null ? a.getInhaltHash() : "").append(';');
             csv.append(a.getPreviousHash() != null ? a.getPreviousHash() : "").append(';');
-            csv.append(a.getEntryHash() != null ? a.getEntryHash() : "").append('\n');
+            csv.append(a.getEntryHash() != null ? a.getEntryHash() : "").append(';');
+            csv.append(a.getSteuerart().name()).append('\n');
         }
         return csv.toString();
     }
@@ -157,6 +159,11 @@ public class SteuerpruefungZ3ExportService {
         s.append("nummern_protokoll.csv : alle Änderungen am Muster der Nummern, auch vor dem\n");
         s.append("                    Zeitraum\n");
         s.append("manifest.sha256   : SHA-256 jeder Datei dieses Pakets\n\n");
+
+        s.append("Spalte Steuerart (dokumente.csv und audit.csv)\n");
+        s.append("----------------------------------------------\n");
+        s.append("REGEL             : Umsatzsteuer zum Satz des Dokuments (MwStSatz)\n");
+        s.append("KLEINUNTERNEHMER  : ohne Umsatzsteuer, steuerfrei nach § 19 UStG\n\n");
 
         s.append("Hash-Kette (Manipulationsschutz)\n");
         s.append("--------------------------------\n");

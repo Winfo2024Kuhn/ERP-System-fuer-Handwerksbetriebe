@@ -80,14 +80,6 @@ class DokumentBetragTest {
         assertThat(DokumentBetrag.brutto(ab)).isNull();
     }
 
-    @Test
-    void bruttoAusNettoRundetAufCent() {
-        assertThat(DokumentBetrag.bruttoAusNetto(new BigDecimal("10.01"), new BigDecimal("0.19")))
-                .isEqualByComparingTo("11.91");
-        assertThat(DokumentBetrag.bruttoAusNetto(new BigDecimal("10.00"), null))
-                .isEqualByComparingTo("11.90");
-    }
-
     private static AusgangsGeschaeftsDokument ab(String positionen, BigDecimal mwst) {
         AusgangsGeschaeftsDokument d = new AusgangsGeschaeftsDokument();
         d.setTyp(AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG);

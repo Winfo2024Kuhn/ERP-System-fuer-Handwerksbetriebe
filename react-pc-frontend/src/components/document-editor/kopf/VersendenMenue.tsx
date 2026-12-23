@@ -5,12 +5,14 @@ import { MenueEintrag } from './MenueEintrag';
 
 interface VersendenMenueProps {
     emailLoading: boolean;
+    /** Warum gerade nichts verschickt werden kann; steht dann an den gesperrten Einträgen. */
+    sperrgrund?: string | null;
     onSendEmail: () => void;
     onExport: () => void;
 }
 
 /** „Versenden“: die eine Hauptaktion der Leiste – per E-Mail oder als PDF. */
-export function VersendenMenue({ emailLoading, onSendEmail, onExport }: VersendenMenueProps) {
+export function VersendenMenue({ emailLoading, sperrgrund, onSendEmail, onExport }: VersendenMenueProps) {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -23,10 +25,10 @@ export function VersendenMenue({ emailLoading, onSendEmail, onExport }: Versende
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-72">
-                <MenueEintrag Icon={Mail} label="Per E-Mail senden" beschreibung="Dokument als PDF an den Kunden mailen"
-                    onSelect={onSendEmail} disabled={emailLoading} />
-                <MenueEintrag Icon={Download} label="PDF herunterladen" beschreibung="Fertiges Dokument als PDF speichern"
-                    onSelect={onExport} />
+                <MenueEintrag Icon={Mail} label="Per E-Mail senden" beschreibung={sperrgrund ?? 'Dokument als PDF an den Kunden mailen'}
+                    onSelect={onSendEmail} disabled={emailLoading || !!sperrgrund} />
+                <MenueEintrag Icon={Download} label="PDF herunterladen" beschreibung={sperrgrund ?? 'Fertiges Dokument als PDF speichern'}
+                    onSelect={onExport} disabled={!!sperrgrund} />
             </DropdownMenuContent>
         </DropdownMenu>
     );

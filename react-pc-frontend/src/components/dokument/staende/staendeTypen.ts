@@ -1,3 +1,5 @@
+import type { Steuerart } from '../../../lib/umsatzsteuer';
+
 /**
  * Stände eines Ausgangsdokuments („Versionskontrolle wie bei git“): Bei jedem
  * Export (Drucken, PDF speichern, E-Mail) hält das Backend den Inhalt fest.
@@ -18,6 +20,8 @@ export interface StandEintrag {
     festgehaltenVon: string | null;
     bearbeitetVon: string[];
     betragNetto: number | null;
+    /** Umsatzsteuer dieses Stands, nicht die des heutigen Dokuments. */
+    steuerart: Steuerart;
     /** Fertige Sätze; der erste Stand hat ["Erste Fassung"]. */
     aenderungen: string[];
     wiederhergestelltAusNummer: number | null;
@@ -44,6 +48,7 @@ export interface StandDetail extends StandEintrag {
     /** ISO-Datum des Dokuments zum Zeitpunkt des Stands. */
     datum: string | null;
     mwstSatz: number | null;
+    steuerHinweis?: string | null;
     zahlungszielTage: number | null;
     rechnungsadresseOverride: string | null;
     positionenJson: string | null;

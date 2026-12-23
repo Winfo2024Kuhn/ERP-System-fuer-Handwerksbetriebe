@@ -145,7 +145,7 @@ describe('AnnahmeNachweisDetails', () => {
         expect(screen.getByText('Mitbeauftragte Wahlpositionen')).toBeInTheDocument();
         expect(screen.getByText('3.2 Geländer Edelstahl')).toBeInTheDocument();
         expect(screen.getByText('4.1 Handlauf beidseitig')).toBeInTheDocument();
-        expect(screen.getByText('Verbindlicher Betrag (brutto)')).toBeInTheDocument();
+        expect(screen.getByText('Verbindlicher Endbetrag')).toBeInTheDocument();
         expect(screen.getByText(/4\.950,50\s€/)).toBeInTheDocument();
     });
 

@@ -15,6 +15,7 @@ import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentAuditService;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.example.kalkulationsprogramm.service.DatensatzLockService;
+import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
 import org.springframework.http.HttpStatus;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
@@ -29,10 +30,11 @@ import lombok.extern.slf4j.Slf4j;
  *
  * <ol>
  *   <li>Prüfen: Stand gehört zum Dokument (404), keine andere Person hält die Bearbeiten-Sperre
- *       (409), Dokument noch änderbar (400), Stand nicht schon der aktuelle Inhalt (400).</li>
+ *       (409), Dokument noch änderbar (400), Stand nicht schon der aktuelle Inhalt (400), die
+ *       Umsatzsteuer des Stands passt zur gestellten Rechnung im Vorgang (400).</li>
  *   <li>Nicht exportierte Änderungen als Stand {@link AusgangsDokumentStandArt#VOR_WIEDERHERSTELLEN}
  *       sichern – so geht nichts verloren.</li>
- *   <li>Inhalt übernehmen (Betreff, Positionen, HTML, Netto, MwSt, Zahlungsziel, Rechnungsadresse;
+ *   <li>Inhalt übernehmen (Betreff, Positionen, HTML, Netto, Umsatzsteuer, Zahlungsziel, Rechnungsadresse;
  *       das Datum bleibt) über {@link AusgangsGeschaeftsDokumentService#aktualisieren}, damit
  *       Brutto, Projekt-/Anfragepreis und Produktkategorien wie beim Speichern nachgezogen werden.</li>
  *   <li>Wiederherstellungs-Zähler des Dokuments +1: Ein Editor mit älterem Zähler kann den
@@ -63,6 +65,7 @@ public class DokumentStandWiederherstellenService {
     private final AusgangsGeschaeftsDokumentService dokumentService;
     private final AusgangsGeschaeftsDokumentAuditService auditService;
     private final DatensatzLockService lockService;
+    private final SteuerartErmittlung steuerartErmittlung;
 
     @Transactional
     public AusgangsGeschaeftsDokumentResponseDto wiederherstellen(Long dokumentId, Long standId, Long benutzerId,
@@ -83,6 +86,8 @@ public class DokumentStandWiederherstellenService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, SCHON_AKTUELL);
         }
 
+        pruefeSteuerDesVorgangs(dokument, stand);
+
         standService.festhalten(dokument, AusgangsDokumentStandArt.VOR_WIEDERHERSTELLEN, benutzerId, null);
         uebernimmLeereFelder(dokument, stand);
         dokument.setWiederherstellungsZaehler(dokument.getWiederherstellungsZaehler() + 1);
@@ -93,6 +98,17 @@ public class DokumentStandWiederherstellenService {
         auditService.protokolliereAenderung(gespeichert, bearbeiter, "Stand " + stand.getNummer() + " vom "
                 + stand.getFestgehaltenAm().format(ZEIT) + " wiederhergestellt", ip);
         return dokumentService.findById(dokumentId);
+    }
+
+    /** Holt der Stand eine andere Umsatzsteuer zurück, gilt derselbe Sperrgrund wie beim Umstellen. */
+    private void pruefeSteuerDesVorgangs(AusgangsGeschaeftsDokument dokument, AusgangsDokumentStand stand) {
+        if (stand.getSteuerart() == dokument.getSteuerart()) {
+            return;
+        }
+        String sperrgrund = steuerartErmittlung.sperrgrund(dokument, stand.getSteuerart());
+        if (sperrgrund != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, sperrgrund);
+        }
     }
 
     /** Fachliche Meldungen ({@link ResponseStatusException}, Versionskonflikt) bleiben, alles andere wird 400. */
@@ -116,7 +132,7 @@ public class DokumentStandWiederherstellenService {
     private static void uebernimmLeereFelder(AusgangsGeschaeftsDokument dokument, AusgangsDokumentStand stand) {
         dokument.setBetreff(stand.getBetreff());
         dokument.setBetragNetto(stand.getBetragNetto());
-        dokument.setMwstSatz(stand.getMwstSatz());
+        dokument.wendeSteuerAn(stand.getSteuerart(), stand.getMwstSatz());
         dokument.setZahlungszielTage(stand.getZahlungszielTage());
         dokument.setHtmlInhalt(stand.getHtmlInhalt());
         dokument.setPositionenJson(stand.getPositionenJson());
@@ -127,7 +143,6 @@ public class DokumentStandWiederherstellenService {
         AusgangsGeschaeftsDokumentUpdateDto dto = new AusgangsGeschaeftsDokumentUpdateDto();
         dto.setBetreff(stand.getBetreff());
         dto.setBetragNetto(stand.getBetragNetto());
-        dto.setMwstSatz(stand.getMwstSatz());
         dto.setZahlungszielTage(stand.getZahlungszielTage());
         dto.setHtmlInhalt(stand.getHtmlInhalt());
         dto.setPositionenJson(stand.getPositionenJson());

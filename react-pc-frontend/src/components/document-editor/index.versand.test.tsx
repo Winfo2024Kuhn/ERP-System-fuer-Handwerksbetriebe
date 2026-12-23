@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '../ui/toast';
 import { ConfirmProvider } from '../ui/confirm-dialog';
 import DocumentEditor from './index';
+import { DOKUMENT_MIT_STEUER } from './steuer/steuerTestHilfe';
 import type { EmailComposeModal } from '../EmailComposeModal';
 import { heuteIso } from '../../lib/datum';
 import { kopfAktion } from './kopfleisteTestHilfe';
@@ -44,6 +45,7 @@ const basisDokument = {
     positionenJson: JSON.stringify({ blocks: [], globalRabatt: 0 }),
     kundenName: 'Max Mustermann',
     kundenEmails: ['max.mustermann@example.com'],
+    ...DOKUMENT_MIT_STEUER,
     gebucht: false,
     storniert: false,
     zahlungszielTage: 14,
@@ -71,32 +73,43 @@ interface Einstellungen {
     buchenOk?: boolean;
     /** Nettobetrag, den der Server beim Buchen übernimmt (Schlussrechnung). Standard: unverändert. */
     nettoNachBuchung?: number;
+    /** Weitere Felder, die der Server nach dem Buchen anders meldet. */
+    nachBuchung?: Record<string, unknown>;
+    /** Antworttext von /buchen, wenn es scheitert. */
+    buchenFehler?: { text: string; danach?: Record<string, unknown> };
     pdfSpeichernOk?: boolean;
+    /** Hält die Mailvorlage zurück, bis der Test sie freigibt. */
+    vorlageWartet?: Promise<void>;
     /** Antwort von /api/kunden/7 (Dokument mit kundeId 7). */
     kunde?: Record<string, unknown>;
 }
 
 function mockFetch({
-    dokument: abweichung = {}, abzuloesende = [], buchenOk = true, nettoNachBuchung, pdfSpeichernOk = true, kunde,
+    dokument: abweichung = {}, abzuloesende = [], buchenOk = true, nettoNachBuchung, nachBuchung, buchenFehler, pdfSpeichernOk = true, vorlageWartet = Promise.resolve(), kunde,
 }: Einstellungen = {}) {
     const dokument = { ...basisDokument, ...abweichung };
     let stand: Record<string, unknown> = { ...dokument };
+    let abgelehnt = false;
     return vi.fn((url: string, init?: RequestInit) => {
         if (url === '/api/ausgangs-dokumente/1' && init?.method === 'PUT') {
             stand = { ...stand, ...JSON.parse(init.body as string) };
             return jsonAntwort(stand);
         }
-        if (url === '/api/ausgangs-dokumente/1') return jsonAntwort(dokument);
+        if (url === '/api/ausgangs-dokumente/1') return jsonAntwort(abgelehnt ? { ...stand, ...buchenFehler?.danach } : stand);
+        if (url === '/api/ausgangs-dokumente/1/buchen' && buchenFehler) {
+            abgelehnt = true;
+            return Promise.resolve(new Response(buchenFehler.text, { status: 400 }));
+        }
         if (url === '/api/ausgangs-dokumente/1/buchen') {
             return buchenOk
-                ? jsonAntwort({ ...stand, gebucht: true, ...(nettoNachBuchung != null ? { betragNetto: nettoNachBuchung } : {}) })
+                ? jsonAntwort({ ...stand, gebucht: true, ...nachBuchung, ...(nettoNachBuchung != null ? { betragNetto: nettoNachBuchung } : {}) })
                 : jsonAntwort('Buchung abgelehnt', false, 400);
         }
         if (url === '/api/ausgangs-dokumente/1/pdf-speichern') {
             return pdfSpeichernOk ? jsonAntwort({ dateiname: 'abc.pdf' }) : jsonAntwort('Platte voll', false, 500);
         }
         if (url === '/api/ausgangs-dokumente/1/abzuloesende-freigaben') return jsonAntwort(abzuloesende);
-        if (url === '/api/email/template') return jsonAntwort({ subject: 'Betreff', body: '<p>Hallo</p>' });
+        if (url === '/api/email/template') return vorlageWartet.then(() => jsonAntwort({ subject: 'Betreff', body: '<p>Hallo</p>' }));
         if (url === '/api/kunden/7' && kunde) return jsonAntwort(kunde);
         if (url.startsWith('/api/dokument-generator/')) return pdfAntwort();
         if (url.startsWith('/api/formulare/templates/selection')) return jsonAntwort({ templateName: null });
@@ -180,6 +193,18 @@ describe('PDF-Export einer Rechnung', () => {
         expect(index('/api/ausgangs-dokumente/1/buchen')).toBeLessThan(index('/api/dokument-generator/pdf'));
     });
 
+    it('meldet ein abgelehntes Buchen genau einmal, mit dem Satz des Servers', async () => {
+        const user = userEvent.setup();
+        starte({ buchenFehler: { text: 'Stell die Umsatzsteuer erst um.' } });
+        await pdfExportStarten(user);
+        const warnung = await screen.findByRole('dialog', { name: 'Dokument exportieren?' });
+        await user.click(within(warnung).getByRole('button', { name: 'Exportieren & Buchen' }));
+
+        expect(await screen.findByText(/Dokument konnte nicht gebucht werden/)).toHaveTextContent('Stell die Umsatzsteuer erst um.');
+        expect(screen.queryByText(/Export fehlgeschlagen/)).not.toBeInTheDocument();
+        expect(aufrufeAn('/api/dokument-generator/pdf')).toHaveLength(0);
+    });
+
     it('fragt bei einer schon gebuchten Rechnung nicht nach', async () => {
         const user = userEvent.setup();
         starte({ dokument: { gebucht: true } });
@@ -254,10 +279,70 @@ describe('E-Mail-Versand einer Rechnung', () => {
         await act(async () => { ergebnis = await mailfenster.props!.vorDemSenden!(); });
 
         expect(ergebnis?.weiter).toBe(false);
-        expect(await screen.findByText(/Betrag der Rechnung hat sich beim Buchen geändert/)).toHaveTextContent(/Die Rechnung ist jetzt gebucht/);
+        expect(await screen.findByText(/Betrag der Rechnung hat sich inzwischen geändert/)).toHaveTextContent(/Die Rechnung ist jetzt gebucht/);
         expect(aufrufeAn('/api/ausgangs-dokumente/1/buchen')).toHaveLength(1);
         // Das alte PDF wird nicht als Rechnungs-PDF abgelegt.
         expect(aufrufeAn('/api/ausgangs-dokumente/1/pdf-speichern')).toHaveLength(0);
+    });
+
+    it.each([
+        ['die Umsatzsteuer', { steuerart: 'KLEINUNTERNEHMER', mwstSatz: 0, betragBrutto: 1000 }, /Die Umsatzsteuer der Rechnung wurde inzwischen geändert/],
+        ['der Bruttobetrag', { betragBrutto: 1160, mwstSatz: 0.16 }, /Die Umsatzsteuer der Rechnung wurde inzwischen geändert/],
+    ])('verschickt das alte PDF nicht, wenn sich %s geändert hat', async (_was, nachBuchung, text) => {
+        const user = userEvent.setup();
+        starte({ dokument: { betragBrutto: 1190 }, nachBuchung });
+        await emailStarten(user);
+        await screen.findByTestId('mailfenster');
+
+        let ergebnis: Awaited<ReturnType<NonNullable<MailfensterProps['vorDemSenden']>>> | undefined;
+        await act(async () => { ergebnis = await mailfenster.props!.vorDemSenden!(); });
+
+        expect(ergebnis?.weiter).toBe(false);
+        expect(await screen.findByText(text)).toHaveTextContent(/Die Rechnung ist jetzt gebucht/);
+        expect(aufrufeAn('/api/ausgangs-dokumente/1/pdf-speichern')).toHaveLength(0);
+    });
+
+    it('lehnt der Server das Buchen ab, kommt sein Satz an, das Mailfenster bleibt offen und das Umstellen wird angeboten', async () => {
+        const user = userEvent.setup();
+        const grund = 'In diesem Auftrag gibt es schon eine Rechnung mit anderer Umsatzsteuer. Stell die Umsatzsteuer erst um.';
+        starte({
+            buchenFehler: {
+                text: JSON.stringify({ status: 400, message: grund }),
+                danach: { steuerartVorschlag: 'KLEINUNTERNEHMER', steuerartVorschlagGrund: 'VORGANG' },
+            },
+        });
+        await emailStarten(user);
+        await screen.findByTestId('mailfenster');
+
+        let ergebnis: Awaited<ReturnType<NonNullable<MailfensterProps['vorDemSenden']>>> | undefined;
+        await act(async () => { ergebnis = await mailfenster.props!.vorDemSenden!(); });
+
+        expect(ergebnis?.weiter).toBe(false);
+        const meldung = await screen.findByText(/Dokument konnte nicht gebucht werden/);
+        expect(meldung).toHaveTextContent(grund);
+        expect(meldung).not.toHaveTextContent(/[{}]/);
+        expect(screen.getByTestId('mailfenster')).toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: 'Umsatzsteuer umstellen' })).toBeEnabled();
+    });
+
+    it('sperrt „Umsatzsteuer umstellen“, solange die E-Mail vorbereitet wird', async () => {
+        const user = userEvent.setup();
+        let freigeben = () => { };
+        starte({
+            dokument: { steuerartVorschlag: 'KLEINUNTERNEHMER', steuerartVorschlagGrund: 'FIRMENEINSTELLUNG' },
+            vorlageWartet: new Promise<void>(fertig => { freigeben = fertig; }),
+        });
+        const umstellen = await screen.findByRole('button', { name: 'Umsatzsteuer umstellen' });
+        expect(umstellen).toBeEnabled();
+        await emailStarten(user);
+
+        // Gespeichert und PDF erzeugt, nur die Vorlage fehlt noch.
+        await waitFor(() => expect(aufrufeAn('/api/email/template')).toHaveLength(1));
+        expect(screen.getByRole('button', { name: 'Umsatzsteuer umstellen', hidden: true })).toBeDisabled();
+
+        freigeben();
+        await screen.findByTestId('mailfenster');
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Umsatzsteuer umstellen', hidden: true })).toBeEnabled());
     });
 
     it('sendet trotzdem, wenn nur das Ablegen des PDFs scheitert, und warnt', async () => {
@@ -314,7 +399,8 @@ describe('E-Mail-Versand eines Angebots', () => {
         await screen.findByTestId('mailfenster');
         expect(screen.queryByText('Wie lange soll der Annahme-Link gültig sein?')).not.toBeInTheDocument();
         expect(templateAnfrage().mitFreigabe).toBe(false);
-        expect(mailfenster.props?.vorDemSenden).toBeUndefined();
+        expect(await mailfenster.props!.vorDemSenden!()).toEqual({ weiter: true });
+        expect(aufrufeAn('/api/ausgangs-dokumente/1/buchen')).toHaveLength(0);
         expect(mailfenster.props?.freigabenAbloesenFuerDokumentId).toBeUndefined();
         expect(mailfenster.props?.entwurfSpeichern).toBe(true);
     });

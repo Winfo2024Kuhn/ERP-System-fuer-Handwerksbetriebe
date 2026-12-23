@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '../ui/toast';
 import { ConfirmProvider } from '../ui/confirm-dialog';
 import DocumentEditor from './index';
+import { DOKUMENT_MIT_STEUER } from './steuer/steuerTestHilfe';
 import type { EmailComposeModal } from '../EmailComposeModal';
 import { formatDatum, heuteIso, isoDatum } from '../../lib/datum';
 import { kopfAktion } from './kopfleisteTestHilfe';
@@ -42,6 +43,7 @@ const basisDokument = {
     positionenJson: JSON.stringify({ blocks: [], globalRabatt: 0 }),
     kundenName: 'Max Mustermann',
     kundenEmails: ['max.mustermann@example.com'],
+    ...DOKUMENT_MIT_STEUER,
     gebucht: false,
     storniert: false,
     zahlungszielTage: 14,

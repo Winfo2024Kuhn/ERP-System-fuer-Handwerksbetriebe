@@ -2,7 +2,9 @@ package org.example.kalkulationsprogramm.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
+import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.example.kalkulationsprogramm.testsupport.LogMitschnitt;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -240,7 +242,7 @@ class ZugferdExtractorServiceTest {
 
             return new ZugferdErstellService(firmaService,
                     new org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeuferErmittlung(
-                            org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class))).erzeuge(erzeugeBasisPdf().toString(), daten);
+                            org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class)), TestSteuer.ermittlung(Steuerart.REGEL)).erzeuge(erzeugeBasisPdf().toString(), daten);
         }
 
         /**
@@ -339,7 +341,7 @@ class ZugferdExtractorServiceTest {
             org.mockito.Mockito.when(firmaService.getFirmeninformation()).thenReturn(firma);
             return new ZugferdErstellService(firmaService,
                     new org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeuferErmittlung(
-                            org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class))).erzeuge(
+                            org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class)), TestSteuer.ermittlung(Steuerart.REGEL)).erzeuge(
                     erzeugeBasisPdf().toString(), daten);
         }
 

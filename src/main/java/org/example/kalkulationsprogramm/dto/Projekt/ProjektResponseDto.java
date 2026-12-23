@@ -33,6 +33,8 @@ public class ProjektResponseDto {
 
     private String bildUrl;
     private BigDecimal bruttoPreis;
+    /** {@link #bruttoPreis} ohne Umsatzsteuer; {@code null} ohne Preis. Beim Kleinunternehmer gleich. */
+    private BigDecimal nettoPreis;
     private List<MaterialkostenResponseDto> materialkosten;
     private List<ArtikelInProjektResponseDto> artikel;
     private List<MaterialKilogrammDto> kilogrammProMaterial;

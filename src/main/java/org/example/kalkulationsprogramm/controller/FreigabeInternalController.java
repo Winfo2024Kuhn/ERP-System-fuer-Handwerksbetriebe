@@ -284,6 +284,7 @@ public class FreigabeInternalController
                     .basisNetto(ansicht.basisNetto())
                     .basisBrutto(ansicht.basisBrutto())
                     .mwstProzent(ansicht.mwstProzent())
+                    .steuerHinweis(ansicht.steuerHinweis())
                     .hatAlternativen(ansicht.hatAlternativen())
                     .globalRabattProzent(ansicht.globalRabattProzent());
         }

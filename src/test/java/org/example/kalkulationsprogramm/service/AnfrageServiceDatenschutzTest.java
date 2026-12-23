@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.service;
 
 import org.example.kalkulationsprogramm.service.nummern.TestNummern;
+import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -14,6 +15,7 @@ import java.util.Optional;
 
 import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.Kunde;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.Anfrage.AnfrageErstellenDto;
 import org.example.kalkulationsprogramm.mapper.AnfrageDtoMapper;
 import org.example.kalkulationsprogramm.repository.AnfrageDokumentRepository;
@@ -36,7 +38,7 @@ class AnfrageServiceDatenschutzTest {
                 mock(org.example.kalkulationsprogramm.repository.EmailReiterRepository.class),
                 mock(org.springframework.context.ApplicationEventPublisher.class),
                 mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
-                new AnfrageDtoMapper(mock(AnfrageDokumentRepository.class), mock(AusgangsGeschaeftsDokumentService.class)),
+                new AnfrageDtoMapper(mock(AnfrageDokumentRepository.class), mock(AusgangsGeschaeftsDokumentService.class), TestSteuer.nettopreise(Steuerart.REGEL)),
                 TestNummern.anfragen(anfrageRepository));
 
     private Kunde gesperrterKunde() {

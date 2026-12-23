@@ -13,6 +13,7 @@ import org.example.kalkulationsprogramm.dto.AusgangsDokumentStand.StandSeiteDto;
 import org.example.kalkulationsprogramm.repository.AusgangsDokumentStandRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsDokumentStandZeile;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
+import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -59,9 +60,9 @@ public class DokumentStandAbfrageService {
         AusgangsGeschaeftsDokument dokument = ladeDokument(dokumentId);
         AusgangsDokumentStand s = ladeStand(dokumentId, standId);
         boolean aktuell = DokumentStandInhalt.von(dokument).fingerabdruck().equals(s.getInhaltFingerabdruck());
-        return StandDetailDto.aus(mapper.eintrag(s, aktuell), s.getBetreff(), s.getDatum(), s.getMwstSatz(),
-                s.getZahlungszielTage(), s.getRechnungsadresseOverride(), s.getPositionenJson(), s.getHtmlInhalt(),
-                dokument.istBearbeitbar());
+        return StandDetailDto.aus(mapper.eintrag(s, aktuell), s.getBetreff(), s.getDatum(),
+                DokumentSteuer.aus(s).satz(), s.getZahlungszielTage(), s.getRechnungsadresseOverride(),
+                s.getPositionenJson(), s.getHtmlInhalt(), dokument.istBearbeitbar());
     }
 
     /** Das beim Export dieses Stands gespeicherte PDF; 404, wenn es nicht (mehr) da ist. */

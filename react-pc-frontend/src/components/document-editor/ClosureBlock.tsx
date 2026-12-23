@@ -1,3 +1,4 @@
+import { istSteuerfrei, type Umsatzsteuer } from '../../lib/umsatzsteuer';
 import { FolderOpen, Layers, Percent } from 'lucide-react';
 import { formatCurrency, normalisiereRabattProzent, rabattBetrag as berechneRabattBetrag } from './helpers';
 import type { ClosureSummary } from './helpers';
@@ -7,6 +8,8 @@ import type { AbschlussZeileAnpassung, AbschlussZeilen, AbschlussZeileSchluessel
 
 interface ClosureBlockProps {
     summary: ClosureSummary;
+    /** Umsatzsteuer des Dokuments; `null`, solange sie nicht feststeht: dann keine Summe. */
+    steuer: Umsatzsteuer | null;
     /** Dokumenttyp (ABSCHLAGSRECHNUNG, TEILRECHNUNG, SCHLUSSRECHNUNG etc.) */
     dokumentTyp?: string;
     /** Abschlagsbetrag netto (nur bei ABSCHLAGSRECHNUNG) */
@@ -46,7 +49,7 @@ interface ClosureBlockProps {
     onAbschlussZeileAendern?: (schluessel: AbschlussZeileSchluessel, neu: AbschlussZeileAnpassung | undefined) => void;
 }
 
-export function ClosureBlock({ summary, dokumentTyp, abschlagBetragNetto, abschlagInfo, bereitsAbgerechnetDurchAndere, abrechnungsPositionen, basisdokumentBetragNetto, globalRabatt, firmenfarbe, differenzHinweis, schliesstAuftragAb, balkenAnzeigen = true, onBalkenAnzeigenChange, abschlussZeilen, onAbschlussZeileAendern }: ClosureBlockProps) {
+export function ClosureBlock({ summary, steuer, dokumentTyp, abschlagBetragNetto, abschlagInfo, bereitsAbgerechnetDurchAndere, abrechnungsPositionen, basisdokumentBetragNetto, globalRabatt, firmenfarbe, differenzHinweis, schliesstAuftragAb, balkenAnzeigen = true, onBalkenAnzeigenChange, abschlussZeilen, onAbschlussZeileAendern }: ClosureBlockProps) {
     // Pauschalrabatt: `summary.gesamtNetto` enthaelt nur die Positions-Rabatte.
     // Der Abschluss muss den Betrag zeigen, der auch berechnet und versendet wird.
     const rabattProzent = normalisiereRabattProzent(globalRabatt);
@@ -56,7 +59,8 @@ export function ClosureBlock({ summary, dokumentTyp, abschlagBetragNetto, abschl
     const rabattBetrag = hasRabatt ? berechneRabattBetrag(summary.gesamtNetto, rabattProzent) : 0;
     const gesamtNettoEffektiv = summary.gesamtNetto - rabattBetrag;
     const showBreakdown = summary.sections.length > 0;
-    const stand = berechneAbrechnungsstand({
+    const stand = steuer && berechneAbrechnungsstand({
+        satz: steuer.satz,
         dokumentTyp,
         positionenNetto: summary.gesamtNetto,
         gesamtNettoEffektiv,
@@ -65,14 +69,19 @@ export function ClosureBlock({ summary, dokumentTyp, abschlagBetragNetto, abschl
         basisdokumentBetragNetto,
         schliesstAuftragAb,
     });
-    const summenZeilen = (
+    const summenZeilen = steuer ? (
         <Gesamtsumme
+            steuerfrei={istSteuerfrei(steuer)}
+            // Steht darunter noch der Zahlbetrag, gehört der Hinweis dorthin.
+            steuerHinweis={stand?.anzeigen ? null : steuer.hinweis}
             hasRabatt={hasRabatt}
             gesamtNetto={summary.gesamtNetto}
             rabattProzent={rabattProzent}
             rabattBetrag={rabattBetrag}
             gesamtNettoEffektiv={gesamtNettoEffektiv}
         />
+    ) : (
+        <p className="px-3 py-2 text-xs text-slate-600">Die Summe erscheint, sobald die Umsatzsteuer geladen ist.</p>
     );
 
     return (
@@ -161,9 +170,10 @@ export function ClosureBlock({ summary, dokumentTyp, abschlagBetragNetto, abschl
                 </div>
             )}
 
-            {stand.anzeigen && (
+            {stand?.anzeigen && (
                 <Abrechnungsstand
                     stand={stand}
+                    steuerHinweis={steuer?.hinweis}
                     abrechnungsPositionen={abrechnungsPositionen}
                     firmenfarbe={firmenfarbe}
                     differenzHinweis={differenzHinweis}
@@ -179,6 +189,8 @@ export function ClosureBlock({ summary, dokumentTyp, abschlagBetragNetto, abschl
 }
 
 interface GesamtsummeProps {
+    steuerfrei: boolean;
+    steuerHinweis: string | null;
     hasRabatt: boolean;
     gesamtNetto: number;
     rabattProzent: number;
@@ -186,14 +198,15 @@ interface GesamtsummeProps {
     gesamtNettoEffektiv: number;
 }
 
-/** Zwischensumme und Rabatt (falls vorhanden) und die Gesamtsumme netto. */
-function Gesamtsumme({ hasRabatt, gesamtNetto, rabattProzent, rabattBetrag, gesamtNettoEffektiv }: GesamtsummeProps) {
+/** Zwischensumme und Rabatt (falls vorhanden) und die Gesamtsumme, mit Umsatzsteuer als „Netto“. */
+function Gesamtsumme({ steuerfrei, steuerHinweis, hasRabatt, gesamtNetto, rabattProzent, rabattBetrag, gesamtNettoEffektiv }: GesamtsummeProps) {
+    const netto = steuerfrei ? '' : ' Netto';
     return (
         <>
             {hasRabatt && (
                 <>
                     <div className="flex items-center justify-between px-3 py-2 bg-white rounded-lg border border-slate-100">
-                        <span className="text-xs font-medium text-slate-600">Zwischensumme Netto</span>
+                        <span className="text-xs font-medium text-slate-600">{`Zwischensumme${netto}`}</span>
                         <span className="text-sm font-semibold text-slate-700">
                             {formatCurrency(gesamtNetto)} €
                         </span>
@@ -215,12 +228,13 @@ function Gesamtsumme({ hasRabatt, gesamtNetto, rabattProzent, rabattBetrag, gesa
             )}
             <div className="flex items-center justify-between px-3 py-2.5 bg-rose-50 border border-rose-200 rounded-lg">
                 <span className="text-xs font-bold text-rose-700 uppercase tracking-wide">
-                    {hasRabatt ? 'Gesamtsumme Netto nach Rabatt' : 'Gesamtsumme Netto'}
+                    {`Gesamtsumme${netto}${hasRabatt ? ' nach Rabatt' : ''}`}
                 </span>
                 <span className="text-base font-bold text-slate-900">
                     {formatCurrency(gesamtNettoEffektiv)} €
                 </span>
             </div>
+            {steuerHinweis && <p className="px-3 text-xs text-slate-600">{steuerHinweis}</p>}
         </>
     );
 }

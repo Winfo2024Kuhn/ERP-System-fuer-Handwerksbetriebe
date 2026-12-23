@@ -14,6 +14,7 @@ import java.util.List;
 
 import org.example.kalkulationsprogramm.domain.Beschaeftigungsart;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.Projekt.FehlendeLohnabrechnungDto;
 import org.example.kalkulationsprogramm.dto.Projekt.MonatsumsatzDto;
 import org.example.kalkulationsprogramm.dto.Projekt.UmsatzStatistikDto;
@@ -22,6 +23,7 @@ import org.example.kalkulationsprogramm.repository.LohnsummeJeMonat;
 import org.example.kalkulationsprogramm.dto.bgbescheid.BgSatzHerkunft;
 import org.example.kalkulationsprogramm.service.lohn.LohnnebenkostenSaetze;
 import org.example.kalkulationsprogramm.service.lohn.SvSaetze;
+import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -38,7 +40,7 @@ class ErfolgsanalyseMonateTest {
         eingangsrechnungen = mock(LieferantGeschaeftsdokumentRepository.class);
         lohnkosten = mock(ErfolgsanalyseLohnkosten.class);
         luecken = mock(FehlendeLohnabrechnungenLader.class);
-        erfolgsanalyse = new ErfolgsanalyseMonate(eingangsrechnungen, lohnkosten, luecken);
+        erfolgsanalyse = new ErfolgsanalyseMonate(eingangsrechnungen, lohnkosten, luecken, TestSteuer.ermittlung(Steuerart.REGEL));
         when(luecken.fuer(anyInt(), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new FehlendeLohnabrechnungen.Ergebnis(List.of(), false));
         when(lohnkosten.fuerJahr(anyInt())).thenAnswer(inv -> LohnkostenJahr.aus(inv.getArgument(0), List.of(),
@@ -134,6 +136,28 @@ class ErfolgsanalyseMonateTest {
         // 6000 + 1166,20 / 1,19 = 6000 + 980; die offene Rechnung zählt nicht
         assertThat(maerz.getLieferantenkosten()).isEqualTo(6980.00, offset(0.001));
         assertThat(maerz.getLieferantenkostenVorjahr()).isEqualTo(4000.00, offset(0.001));
+    }
+
+    @Test
+    void kleinunternehmerZaehltEingangsrechnungenMitUmsatzsteuer() {
+        erfolgsanalyse = new ErfolgsanalyseMonate(eingangsrechnungen, lohnkosten, luecken,
+                TestSteuer.ermittlung(Steuerart.KLEINUNTERNEHMER));
+        LieferantGeschaeftsdokument gezahlt = eingangsrechnung(2026, 3, "1000.00", true);
+        gezahlt.setBetragBrutto(new BigDecimal("1190.00"));
+        gezahlt.setTatsaechlichGezahlt(new BigDecimal("1166.20"));
+        LieferantGeschaeftsdokument mitBrutto = eingangsrechnung(2026, 3, "100.00", true);
+        mitBrutto.setBetragBrutto(new BigDecimal("107.00"));
+        LieferantGeschaeftsdokument nurNetto = eingangsrechnung(2026, 3, "200.00", true);
+        LieferantGeschaeftsdokument gutschrift = eingangsrechnung(2026, 3, "-50.00", true);
+        gutschrift.setBetragBrutto(new BigDecimal("-59.50"));
+        eingangsrechnungenImJahr(2026, gezahlt, mitBrutto, nurNetto, gutschrift);
+        eingangsrechnungenImJahr(2025, eingangsrechnung(2025, 3, "100.00", true));
+
+        MonatsumsatzDto maerz = monate(2026, null, List.of(), List.of(), false).get(2);
+
+        // 1166,20 gezahlt + 107 brutto + 200 × 1,19 − 59,50; das Vorjahr nach heutiger Einstellung
+        assertThat(maerz.getLieferantenkosten()).isEqualTo(1451.70, offset(0.001));
+        assertThat(maerz.getLieferantenkostenVorjahr()).isEqualTo(119.00, offset(0.001));
     }
 
     @Test

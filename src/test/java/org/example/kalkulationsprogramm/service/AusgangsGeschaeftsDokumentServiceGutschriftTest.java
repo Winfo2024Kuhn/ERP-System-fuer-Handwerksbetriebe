@@ -4,6 +4,7 @@ import org.example.kalkulationsprogramm.service.nummern.TestNummern;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentErstellenDto;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentUpdateDto;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
@@ -16,6 +17,7 @@ import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
 import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
+import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -66,7 +68,8 @@ class AusgangsGeschaeftsDokumentServiceGutschriftTest {
                 leistungRepository, produktkategorieRepository, projektDokumentRepository, zeitbuchungRepository,
                 auditService,
                 new ProjektpreisService(dokumentRepository, projektRepository, anfrageRepository,
-                        projektDokumentRepository));
+                        projektDokumentRepository),
+                TestSteuer.ermittlung(Steuerart.REGEL, dokumentRepository));
     }
 
     private static AusgangsGeschaeftsDokument rechnung() {
@@ -218,7 +221,6 @@ class AusgangsGeschaeftsDokumentServiceGutschriftTest {
             when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             AusgangsGeschaeftsDokumentErstellenDto dto = neueGutschrift(1L);
             dto.setKundeId(8L);
-            dto.setMwstSatz(new BigDecimal("0.19"));
             dto.setPositionenJson(TEILBETRAG_100);
 
             AusgangsGeschaeftsDokument g = service.erstellen(dto);
@@ -280,7 +282,6 @@ class AusgangsGeschaeftsDokumentServiceGutschriftTest {
             when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             AusgangsGeschaeftsDokumentUpdateDto dto = new AusgangsGeschaeftsDokumentUpdateDto();
             dto.setBetragNetto(new BigDecimal("999.00"));
-            dto.setMwstSatz(new BigDecimal("0.07"));
 
             AusgangsGeschaeftsDokument gespeichert = service.aktualisieren(5L, dto);
 

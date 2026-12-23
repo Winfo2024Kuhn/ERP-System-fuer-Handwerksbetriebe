@@ -9,9 +9,11 @@ import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.example.kalkulationsprogramm.controller.advice.RestExceptionHandler;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.mapper.ZugferdRechnungMapper;
 import org.example.kalkulationsprogramm.service.RechnungPdfService;
 import org.example.kalkulationsprogramm.service.ZugferdErstellService;
+import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -31,7 +33,7 @@ class DokumentGeneratorControllerAbschlussZeilenTest {
     @BeforeEach
     void setUp() {
         DokumentGeneratorController controller = new DokumentGeneratorController(new RechnungPdfService(),
-                mock(ZugferdErstellService.class), new ZugferdRechnungMapper());
+                mock(ZugferdErstellService.class), new ZugferdRechnungMapper(), TestSteuer.ermittlung(Steuerart.REGEL));
         mvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new RestExceptionHandler(null))
                 .build();

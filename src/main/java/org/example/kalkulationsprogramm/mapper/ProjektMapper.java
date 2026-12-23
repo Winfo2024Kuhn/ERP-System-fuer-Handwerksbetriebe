@@ -10,6 +10,7 @@ import org.example.kalkulationsprogramm.dto.Projekt.ProjektResponseDto;
 
 import org.example.kalkulationsprogramm.dto.ProjektProduktkategorie.ProjektProduktkategorieResponseDto;
 import org.example.kalkulationsprogramm.dto.ProjektZeit.ZeitResponseDto;
+import org.example.kalkulationsprogramm.service.steuer.Nettopreise;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -21,6 +22,7 @@ public class ProjektMapper {
     private final ProduktkategorieMapper produktkategorieMapper;
     private final AnfrageMapper anfrageMapper;
     private final KundeMapper kundeMapper;
+    private final Nettopreise nettopreise;
 
     public ProjektResponseDto toProjektResponseDto(Projekt projekt) {
         if (projekt == null) {
@@ -164,17 +166,23 @@ public class ProjektMapper {
             List<AnfrageResponseDto> anfrageDtos = projekt.getAnfragen().stream()
                     .map(anfrageMapper::toAnfrageResponseDto)
                     .toList();
+            nettopreise.ergaenzeAnfragen(anfrageDtos);
             dto.setAnfragen(anfrageDtos);
         }
+        nettopreise.ergaenzeProjekte(List.of(dto));
         // Emails are now handled via separate API / Endpoint
         // if (projekt.getEmails() != null) { ... }
         return dto;
     }
 
-    public ProjektResponseDto toProjektListeDto(Projekt projekt) {
-        if (projekt == null) {
-            return null;
-        }
+    /** Schlanke DTOs für Listen, ohne E-Mails und Kilogramm; Nettopreise gesammelt geladen. */
+    public List<ProjektResponseDto> toProjektListe(List<Projekt> projekte) {
+        List<ProjektResponseDto> dtos = projekte.stream().map(this::toProjektListeDto).toList();
+        nettopreise.ergaenzeProjekte(dtos);
+        return dtos;
+    }
+
+    private ProjektResponseDto toProjektListeDto(Projekt projekt) {
         ProjektResponseDto dto = new ProjektResponseDto();
         dto.setId(projekt.getId());
         dto.setBauvorhaben(projekt.getBauvorhaben());

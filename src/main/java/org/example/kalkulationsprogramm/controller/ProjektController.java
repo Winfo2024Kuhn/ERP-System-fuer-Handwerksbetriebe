@@ -464,8 +464,8 @@ public class ProjektController {
             ProjektDokumentResponseDto dto = mappeDokumentZuDto(dokument);
 
             return ResponseEntity.status(HttpStatus.CREATED).body(dto);
-        } catch (FirmenstammdatenUnvollstaendigException e) {
-            // Fehlende Firmendaten: sprechende 422-Antwort über den RestExceptionHandler
+        } catch (FirmenstammdatenUnvollstaendigException | ResponseStatusException e) {
+            // Fehlende Firmendaten oder 0 % ohne Grund: sprechende Antwort über den RestExceptionHandler
             throw e;
         } catch (Exception e) {
             log.warn("ZUGFeRD-Erstellung für Projekt {} fehlgeschlagen", projektID, e);

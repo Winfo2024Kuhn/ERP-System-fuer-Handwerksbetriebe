@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -17,13 +18,18 @@ import org.example.kalkulationsprogramm.domain.DokumentFreigabe;
 import org.example.kalkulationsprogramm.domain.FreigabeStatus;
 import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.Projekt;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.Anfrage.AnfrageListenFilter;
 import org.example.kalkulationsprogramm.dto.Anfrage.AnfrageResponseDto;
 import org.example.kalkulationsprogramm.dto.Anfrage.AnfrageSeiteResponseDto;
 import org.example.kalkulationsprogramm.mapper.AnfrageDtoMapper;
 import org.example.kalkulationsprogramm.repository.AnfrageDokumentRepository;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
+import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
+import org.example.kalkulationsprogramm.service.steuer.Nettopreise;
+import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.junit.jupiter.api.Test;
+import java.math.BigDecimal;
 
 /** Suche und Seitenliste der Anfragen ({@link AnfrageSuche}). */
 class AnfrageSucheTest {
@@ -35,7 +41,7 @@ class AnfrageSucheTest {
     private AnfrageSuche neueSuche(AnfrageRepository anfrageRepository,
             DokumentFreigabeService dokumentFreigabeService) {
         AnfrageDtoMapper mapper = new AnfrageDtoMapper(mock(AnfrageDokumentRepository.class),
-                mock(AusgangsGeschaeftsDokumentService.class));
+                mock(AusgangsGeschaeftsDokumentService.class), TestSteuer.nettopreise(Steuerart.REGEL));
         return new AnfrageSuche(anfrageRepository, dokumentFreigabeService, mapper);
     }
 
@@ -332,5 +338,23 @@ class AnfrageSucheTest {
         DokumentFreigabe freigabe = new DokumentFreigabe();
         freigabe.setStatus(status);
         return freigabe;
+    }
+
+    @Test
+    void sucheLaedtDieDokumenteFuerAlleTrefferInEinerAbfrage() {
+        AnfrageRepository anfrageRepository = mock(AnfrageRepository.class);
+        List<Anfrage> viele = java.util.stream.LongStream.rangeClosed(1, 30)
+                .mapToObj(id -> anfrageMit(id, LocalDateTime.of(2024, 1, 1, 0, 0))).toList();
+        viele.forEach(a -> a.setBetrag(new BigDecimal("119.00")));
+        when(anfrageRepository.searchByBauvorhabenOrKundeOrEmail("Tor")).thenReturn(viele);
+        AusgangsGeschaeftsDokumentRepository dokumente = mock(AusgangsGeschaeftsDokumentRepository.class);
+        AnfrageSuche service = new AnfrageSuche(anfrageRepository, mock(DokumentFreigabeService.class),
+                new AnfrageDtoMapper(mock(AnfrageDokumentRepository.class), mock(AusgangsGeschaeftsDokumentService.class),
+                        new Nettopreise(dokumente, TestSteuer.ermittlung(Steuerart.REGEL, dokumente))));
+
+        assertThat(service.suche(null, null, null, null, "Tor", false)).hasSize(30)
+                .allSatisfy(a -> assertThat(a.getBetragNetto()).isEqualByComparingTo("100.00"));
+
+        verify(dokumente, times(1)).findePreisDokumenteJeAnfrage(org.mockito.ArgumentMatchers.any());
     }
 }

@@ -17,7 +17,7 @@ export interface FreigabeRechtsnachweisDaten {
     knopfText: string | null;
     /** Wortlaut des freiwilligen Häkchens zum Arbeitsbeginn; `null` bei älteren Annahmen. */
     vorzeitigerBeginnText: string | null;
-    /** Verbindlicher Bruttobetrag; nur gesetzt, wenn Wahlpositionen mitbeauftragt wurden. */
+    /** Was der Kunde zahlt (mit Umsatzsteuer, falls es welche gibt); nur gesetzt, wenn Wahlpositionen mitbeauftragt wurden. */
     akzeptierterBetrag: number | null;
     /** Mitbeauftragte Wahlpositionen, z. B. „3.2 Geländer Edelstahl“; leer = keine. */
     mitbeauftragteAlternativen: string[];

@@ -9,6 +9,7 @@ import { useKiFunktionAktiv } from '../features/ki/useKiAktiv';
 import { useDatensatzLock } from '../components/lock/useDatensatzLock';
 import { GesperrtHinweis } from '../components/lock/GesperrtHinweis';
 import { BearbeitenLeiste } from '../components/lock/BearbeitenLeiste';
+import { useFertigMitSpeichern } from '../components/lock/useFertigMitSpeichern';
 import { useIdleTimer } from '../hooks/useIdleTimer';
 import { useToast } from '../components/ui/toast';
 import type { AusgangsGeschaeftsDokumentTyp } from '../types';
@@ -167,6 +168,12 @@ function AktuellesDokumentSeite() {
         },
     });
 
+    // „Fertig“ speichert auf demselben Weg, behaelt die Sperre aber, wenn das scheitert.
+    const fertigKnopf = useFertigMitSpeichern(
+        async () => (await editorRef.current?.speichernFuerFreigabe()) ?? true,
+        lock.onFertig,
+    );
+
     // Der X-Button-Ablauf im Editor (tabSchliessen(), siehe document-editor/
     // index.tsx) ruft NACH dem Speichern genau diesen Prop auf, BEVOR er
     // window.close() versucht -- danach zeigt der Editor bei Bedarf
@@ -177,8 +184,8 @@ function AktuellesDokumentSeite() {
     // aktiven "Bearbeiten"-Knopf sichtbar, direkt UEBER dieser Bestaetigung
     // (kein Layout-Ueberlapp, aber ein widerspruechlicher, ablenkender
     // zweiter Kopf: "Sie koennen schliessen" + ein Knopf, der wieder oeffnet).
-    // Ein normales "Fertig" (BearbeitenLeiste.onFertig, direkt an
-    // lock.onFertig gebunden, siehe unten) durchlaeuft diesen Wrapper NICHT
+    // Ein normales "Fertig" (BearbeitenLeiste.onFertig, siehe
+    // useFertigMitSpeichern) durchlaeuft diesen Wrapper NICHT
     // -- dort bleibt die Leiste bewusst sichtbar (Spec: "'lesen' nach eigenem
     // Fertig ⇒ ... Leiste mit zeigeNurLesenHinweis").
     const [schliesstGerade, setSchliesstGerade] = useState(false);
@@ -299,7 +306,8 @@ function AktuellesDokumentSeite() {
                         bearbeitenGesperrtGrund={zeigeFehler ? LOCK_FEHLER_TEXT : undefined}
                         zeigeNurLesenHinweis={zeigeNurLesenHinweis}
                         onBearbeiten={lock.onBearbeiten}
-                        onFertig={lock.onFertig}
+                        onFertig={() => { void fertigKnopf.fertig(); }}
+                        fertigLaeuft={fertigKnopf.laeuft}
                     />
                 </div>
             )}

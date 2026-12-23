@@ -2,7 +2,7 @@ import { Calendar, Edit2, FileText, MapPin, Trash2, User } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { InfoAbschnitt, InfoButton } from '../../components/ui/info-button';
 import { BaustellenblattKnopf } from '../../components/BaustellenblattKnopf';
-import { Kennzahl } from '../../components/vorgangKopf/Kennzahl';
+import { PreisKennzahlen } from '../../components/vorgangKopf/PreisKennzahlen';
 import { VorgangKopfKarte, type KopfZeile } from '../../components/vorgangKopf/VorgangKopfKarte';
 import { anfrageNummern } from '../../lib/anfrageNummern';
 import type { AnfrageDetail } from '../../types';
@@ -10,7 +10,7 @@ import type { AnfrageDetail } from '../../types';
 export interface AnfrageKopfProps {
     anfrage: Pick<AnfrageDetail,
         'id' | 'bauvorhaben' | 'anfragenummer' | 'anfragesnummer' | 'projektId' | 'kundenName'
-        | 'projektStrasse' | 'projektPlz' | 'projektOrt' | 'anlegedatum' | 'betrag'>;
+        | 'projektStrasse' | 'projektPlz' | 'projektOrt' | 'anlegedatum' | 'betrag' | 'betragNetto'>;
     onBack: () => void;
     onEdit: () => void;
     onLoeschen: () => void;
@@ -63,10 +63,7 @@ export function AnfrageKopf({ anfrage, onBack, onEdit, onLoeschen }: AnfrageKopf
                 )}
             </>}
             zeilen={zeilen}
-            kennzahlen={<>
-                <Kennzahl titel="Brutto" betrag={anfrage.betrag} info={<BetragInfo />} />
-                <Kennzahl titel="Netto" betrag={(anfrage.betrag || 0) / 1.19} />
-            </>}
+            kennzahlen={<PreisKennzahlen brutto={anfrage.betrag} netto={anfrage.betragNetto} info={<BetragInfo />} />}
             aktionen={<>
                 <Button variant="outline" onClick={onEdit}>
                     <Edit2 className="w-4 h-4 mr-2" /> Bearbeiten

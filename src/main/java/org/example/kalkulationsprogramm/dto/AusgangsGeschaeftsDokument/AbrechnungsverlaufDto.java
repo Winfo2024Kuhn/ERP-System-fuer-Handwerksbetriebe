@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument;
 
 import lombok.Data;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -49,6 +50,12 @@ public class AbrechnungsverlaufDto {
      * haengt). {@code null}, solange noch abgerechnet werden kann.
      */
     private String abschliessendeRechnungNummer;
+
+    /** Umsatzsteuer, die die nächste Rechnung aus diesem Vorgang bekommt. */
+    private Steuerart naechsteSteuerart;
+
+    /** Satz zu {@link #naechsteSteuerart} als Anteil, z. B. 0.19. */
+    private BigDecimal naechsterSteuersatz;
 
     /** Block-IDs aus positionenJson, die bereits in nicht-stornierten Teilrechnungen abgerechnet wurden */
     private Set<String> bereitsAbgerechneteBlockIds;

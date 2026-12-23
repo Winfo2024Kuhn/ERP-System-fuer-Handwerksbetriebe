@@ -263,4 +263,22 @@ public interface AusgangsGeschaeftsDokumentRepository extends JpaRepository<Ausg
             + "AND d.storniert = false AND d.typ IN :typen AND d.id > :nachId ORDER BY d.id ASC")
     List<Long> findIdsOhneBruttoBetrag(@Param("typen") Collection<AusgangsGeschaeftsDokumentTyp> typen,
             @Param("nachId") long nachId, org.springframework.data.domain.Pageable seite);
+
+    /**
+     * Alles, was der Nettopreis je Projekt aus den Dokumenten braucht, für viele Projekte auf einmal
+     * und ohne Texte. Stornierte sind dabei, weil die Kette Angebot → AB → Rechnung über sie laufen
+     * kann; aussortiert werden sie in {@code NettoAusDokumenten}. Positionen nur, wo der Betrag fehlt.
+     */
+    @Query("SELECT new org.example.kalkulationsprogramm.repository.PreisDokumentZeile(d.projekt.id, d.id, d.typ, v.id, "
+            + "v.typ, d.storniert, d.gebucht, d.versandDatum, d.betragNetto, d.betragBrutto, d.steuerart, d.mwstSatz, "
+            + "CASE WHEN d.betragBrutto IS NULL THEN d.positionenJson ELSE NULL END) "
+            + "FROM AusgangsGeschaeftsDokument d LEFT JOIN d.vorgaenger v WHERE d.projekt.id IN :ids ORDER BY d.id ASC")
+    List<PreisDokumentZeile> findePreisDokumenteJeProjekt(@Param("ids") Collection<Long> ids);
+
+    /** Wie {@link #findePreisDokumenteJeProjekt}, je Anfrage. */
+    @Query("SELECT new org.example.kalkulationsprogramm.repository.PreisDokumentZeile(d.anfrage.id, d.id, d.typ, v.id, "
+            + "v.typ, d.storniert, d.gebucht, d.versandDatum, d.betragNetto, d.betragBrutto, d.steuerart, d.mwstSatz, "
+            + "CASE WHEN d.betragBrutto IS NULL THEN d.positionenJson ELSE NULL END) "
+            + "FROM AusgangsGeschaeftsDokument d LEFT JOIN d.vorgaenger v WHERE d.anfrage.id IN :ids ORDER BY d.id ASC")
+    List<PreisDokumentZeile> findePreisDokumenteJeAnfrage(@Param("ids") Collection<Long> ids);
 }

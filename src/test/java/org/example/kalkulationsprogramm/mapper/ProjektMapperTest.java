@@ -5,8 +5,10 @@ import org.example.kalkulationsprogramm.domain.ArtikelInProjekt;
 import org.example.kalkulationsprogramm.domain.LieferantenArtikelPreise;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.domain.ProjektArt;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.domain.Verrechnungseinheit;
 import org.example.kalkulationsprogramm.dto.Projekt.ProjektResponseDto;
+import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -17,7 +19,7 @@ import static org.mockito.Mockito.mock;
 class ProjektMapperTest {
 
     private final ProjektMapper mapper = new ProjektMapper(new ProduktkategorieMapper(),
-            new AnfrageMapper(), mock(KundeMapper.class));
+            new AnfrageMapper(), mock(KundeMapper.class), TestSteuer.nettopreise(Steuerart.REGEL));
 
     @Test
     void mapsKilogrammOnArtikel() {

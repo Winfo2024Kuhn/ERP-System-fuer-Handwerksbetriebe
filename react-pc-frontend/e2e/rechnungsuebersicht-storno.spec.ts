@@ -39,7 +39,10 @@ test('zeigt Stornos, verrechnet die Monatssumme und exportiert die Ausgangsdokum
     await expect(storno).toContainText(/-100,00\s€-119,00\s€ brutto/);
     await expect(storno).toContainText('Storno');
     await expect(page.getByRole('row').filter({ hasText: 'RE-2026/09/00001' })).toContainText('Storniert');
-    await expect(page.getByRole('group', { name: 'Gesamtsumme' })).toContainText(/0,00\s€0,00\s€ brutto/);
+    // Rechnung und Storno heben sich auf: netto = brutto = 0, der Betrag steht nur einmal da.
+    const gesamtsumme = page.getByRole('group', { name: 'Gesamtsumme' });
+    await expect(gesamtsumme).toContainText(/0,00\s€/);
+    await expect(gesamtsumme).not.toContainText('brutto');
     await expect(page.getByRole('link', { name: 'ST-2026/09/00001 im Dokumenteditor öffnen' })).toHaveAttribute('href', '/dokument-editor?dokumentId=42&dokumentTyp=STORNO');
     const popupPromise = page.waitForEvent('popup');
     await page.getByRole('link', { name: 'ST-2026/09/00001 im Dokumenteditor öffnen' }).click();

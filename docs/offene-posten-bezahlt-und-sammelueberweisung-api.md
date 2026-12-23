@@ -70,7 +70,7 @@ Läuft Skonto, steht darunter „Rechnungsbetrag 1.190,00 € · mit 2 % Skonto 
 
 ### Erfolgsanalyse
 `ErfolgsanalyseMonate` nutzt **immer** `tatsaechlichGezahlt`, wenn gesetzt (nicht nur bei `mitSkonto`), zurückgerechnet auf
-netto: `gezahlt × betragNetto / betragBrutto`, wenn beide da; sonst `gezahlt / (1 + mwstSatz/100)`, sonst 19 %.
+netto: `gezahlt × betragNetto / betragBrutto`, wenn beide da; sonst `gezahlt / (1 + mwstSatz/100)`, sonst 19 %. Ist der Betrieb Kleinunternehmer, zählt der gezahlte Betrag voll (siehe `RECHNUNGSWESEN.md` 5.4).
 Gutschriften zählen immer mit ihrem (negativen) `betragNetto`.
 
 ---

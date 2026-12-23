@@ -24,6 +24,11 @@ import org.example.kalkulationsprogramm.service.rechnung.GestellteRechnungen;
  */
 public final class Auftragspreis {
 
+    /** Rechnungstypen, die zur Rechnungssumme des Auftragspreises zählen (ohne Gutschrift und Storno). */
+    private static final Set<AusgangsGeschaeftsDokumentTyp> RECHNUNGEN = Set.of(
+            AusgangsGeschaeftsDokumentTyp.RECHNUNG, AusgangsGeschaeftsDokumentTyp.TEILRECHNUNG,
+            AusgangsGeschaeftsDokumentTyp.ABSCHLAGSRECHNUNG, AusgangsGeschaeftsDokumentTyp.SCHLUSSRECHNUNG);
+
     /** Rechnungstypen, die einen Vorgang abschließen: danach kommt keine Rechnung mehr. */
     private static final Set<AusgangsGeschaeftsDokumentTyp> ABSCHLIESSEND = Set.of(
             AusgangsGeschaeftsDokumentTyp.RECHNUNG, AusgangsGeschaeftsDokumentTyp.SCHLUSSRECHNUNG);
@@ -43,23 +48,25 @@ public final class Auftragspreis {
      * nicht 0.</p>
      */
     public static BigDecimal vorgangsPreis(List<AusgangsGeschaeftsDokument> aktive) {
+        return vorgangsDokumente(aktive).stream().map(Auftragspreis::betrag).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Die Dokumente, aus denen {@link #vorgangsPreis} besteht: alle ABs und die Angebote ohne AB. */
+    static List<AusgangsGeschaeftsDokument> vorgangsDokumente(List<AusgangsGeschaeftsDokument> aktive) {
         Set<Object> ersetzteBasis = new HashSet<>();
-        BigDecimal summeAb = BigDecimal.ZERO;
         for (AusgangsGeschaeftsDokument d : aktive) {
-            if (d.getTyp() == AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG) {
-                summeAb = summeAb.add(betrag(d));
-                if (d.getVorgaenger() != null) {
-                    ersetzteBasis.add(schluessel(d.getVorgaenger()));
-                }
+            if (istAuftragsbestaetigung(d) && d.getVorgaenger() != null) {
+                ersetzteBasis.add(schluessel(d.getVorgaenger()));
             }
         }
-        BigDecimal summeOffeneBasis = BigDecimal.ZERO;
-        for (AusgangsGeschaeftsDokument d : aktive) {
-            if (istBasis(d) && !ersetzteBasis.contains(schluessel(d))) {
-                summeOffeneBasis = summeOffeneBasis.add(betrag(d));
-            }
-        }
-        return summeAb.add(summeOffeneBasis);
+        return aktive.stream()
+                .filter(d -> istAuftragsbestaetigung(d) || istBasis(d) && !ersetzteBasis.contains(schluessel(d)))
+                .toList();
+    }
+
+    /** Zählt das Dokument zur Rechnungssumme (ohne Gutschrift und Storno)? */
+    static boolean istRechnung(AusgangsGeschaeftsDokument dokument) {
+        return RECHNUNGEN.contains(dokument.getTyp());
     }
 
     /**
@@ -75,7 +82,7 @@ public final class Auftragspreis {
         Set<Object> abgerechnet = new HashSet<>();
         boolean abschlussRechnung = false;
         for (AusgangsGeschaeftsDokument d : aktive) {
-            if (istBasis(d) || d.getTyp() == AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG) {
+            if (istBasis(d) || istAuftragsbestaetigung(d)) {
                 AusgangsGeschaeftsDokument wurzel = wurzel(d);
                 vorgaenge.add(schluessel(wurzel != null ? wurzel : d));
             } else if (istAbschliessendeRechnung(d)) {
@@ -106,6 +113,10 @@ public final class Auftragspreis {
                 || d.getTyp() == AusgangsGeschaeftsDokumentTyp.NACHTRAGSANGEBOT;
     }
 
+    private static boolean istAuftragsbestaetigung(AusgangsGeschaeftsDokument d) {
+        return d.getTyp() == AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG;
+    }
+
     private static boolean istAbschliessendeRechnung(AusgangsGeschaeftsDokument d) {
         return ABSCHLIESSEND.contains(d.getTyp()) && !d.isStorniert() && GestellteRechnungen.istGestellt(d);
     }
@@ -122,7 +133,7 @@ public final class Auftragspreis {
             if (istBasis(d)) {
                 return d;
             }
-            if (d.getTyp() == AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG) {
+            if (istAuftragsbestaetigung(d)) {
                 oberste = d;
             }
             d = d.getVorgaenger();

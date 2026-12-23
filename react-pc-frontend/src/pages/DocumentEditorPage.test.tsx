@@ -24,7 +24,7 @@ import DocumentEditorPage from './DocumentEditorPage';
  */
 
 const mockState = vi.hoisted(() => ({
-    speichernSpy: vi.fn(async () => {}),
+    speichernSpy: vi.fn(async () => true),
     mountCount: 0,
 }));
 
@@ -129,7 +129,7 @@ function renderSeite(pfad: string) {
 
 describe('DocumentEditorPage', () => {
     beforeEach(() => {
-        mockState.speichernSpy = vi.fn(async () => {});
+        mockState.speichernSpy = vi.fn(async () => true);
         mockState.mountCount = 0;
     });
 
@@ -361,12 +361,48 @@ describe('DocumentEditorPage', () => {
         });
     });
 
+    describe('„Fertig“ speichert zuerst', () => {
+        async function oeffne() {
+            const freigeben = vi.fn();
+            global.fetch = buildFetchMock({ onDelete: freigeben }) as unknown as typeof fetch;
+            renderSeite(`/dokument-editor?dokumentId=${DOKUMENT_ID}&dokumentTyp=RECHNUNG`);
+            return { freigeben, fertig: await screen.findByRole('button', { name: 'Fertig' }) };
+        }
+
+        it('gibt erst nach dem Speichern frei; ein Doppelklick speichert nur einmal', async () => {
+            let gespeichert: (ok: boolean) => void = () => { };
+            mockState.speichernSpy = vi.fn(() => new Promise<boolean>(fertig => { gespeichert = fertig; }));
+            const { freigeben, fertig } = await oeffne();
+
+            act(() => { fertig.click(); fertig.click(); });
+            fireEvent.click(fertig);
+            expect(mockState.speichernSpy).toHaveBeenCalledTimes(1);
+            expect(fertig).toBeDisabled();
+            expect(freigeben).not.toHaveBeenCalled();
+
+            await act(async () => gespeichert(true));
+            expect(await screen.findByRole('button', { name: 'Bearbeiten' })).toBeEnabled();
+            expect(freigeben).toHaveBeenCalledTimes(1);
+        });
+
+        it('behält die Sperre, wenn das Speichern scheitert', async () => {
+            mockState.speichernSpy = vi.fn(async () => false);
+            const { freigeben, fertig } = await oeffne();
+            await act(async () => fertig.click());
+
+            expect(freigeben).not.toHaveBeenCalled();
+            expect(screen.getByRole('button', { name: 'Fertig' })).toBeEnabled();
+            expect(screen.getByTestId('mock-editor')).toHaveAttribute('data-readonly', 'false');
+        });
+    });
+
     describe('Untaetigkeits-Timer', () => {
         it('speichert VOR dem Freigeben (Reihenfolge per Spy) und faellt danach in den Lesen-Modus zurueck', async () => {
             vi.useFakeTimers();
             const reihenfolge: string[] = [];
             mockState.speichernSpy = vi.fn(async () => {
                 reihenfolge.push('speichern');
+                return true;
             });
             const fetchMock = buildFetchMock({ onDelete: () => reihenfolge.push('freigeben') });
             global.fetch = fetchMock as unknown as typeof fetch;

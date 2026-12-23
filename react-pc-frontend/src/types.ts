@@ -1,4 +1,5 @@
 import type { KostenstellenSplit } from './components/kasse/KostenstellenSplitsEditor';
+import type { Steuerart, SteuerartVorschlagGrund } from './lib/umsatzsteuer';
 import type { KundenArt } from './lib/kundenSteuerAngaben';
 
 export interface Kunde {
@@ -615,6 +616,8 @@ export interface Projekt {
   anlegedatum?: string;
   abschlussdatum?: string;
   bruttoPreis?: number;
+  /** Auftragssumme ohne Umsatzsteuer, vom Server gerechnet. */
+  nettoPreis?: number | null;
   bezahlt: boolean;
   abgeschlossen?: boolean;
   strasse?: string;
@@ -804,6 +807,8 @@ export interface Anfrage {
   /** Nummer des Angebots zur Anfrage (nicht die eigene Nummer der Anfrage). */
   anfragesnummer?: string;
   betrag?: number;
+  /** Betrag ohne Umsatzsteuer, vom Server gerechnet. */
+  betragNetto?: number | null;
   kundenEmails?: string[];
   emailVersandDatum?: string;
   projektId?: number;
@@ -985,7 +990,18 @@ export interface AusgangsGeschaeftsDokument {
   betreff?: string;
   betragNetto?: number;
   betragBrutto?: number;
+  /** Art der Umsatzsteuer; bestimmt der Server. */
+  steuerart?: Steuerart;
+  /** Anteil, z. B. 0,19. */
   mwstSatz?: number;
+  /** Satz für das Dokument ohne Umsatzsteuer, z. B. „Steuerfrei als Kleinunternehmer …“. */
+  steuerHinweis?: string | null;
+  /** Nur im Einzelabruf: Ziel zum Umstellen, wenn das Dokument abweicht und umstellbar wäre. */
+  steuerartVorschlag?: Steuerart | null;
+  /** Warum der Server das Umstellen vorschlägt; null ohne Vorschlag. */
+  steuerartVorschlagGrund?: SteuerartVorschlagGrund | null;
+  /** Nur im Einzelabruf: warum das Umstellen gerade nicht geht. */
+  steuerartSperrgrund?: string | null;
   mwstBetrag?: number;
   abschlagsNummer?: number;
   zahlungszielTage?: number;
@@ -1052,7 +1068,6 @@ export interface AusgangsGeschaeftsDokumentErstellen {
   datum?: string;
   betreff?: string;
   betragNetto?: number;
-  mwstSatz?: number;
   zahlungszielTage?: number;
   htmlInhalt?: string;
   positionenJson?: string;
@@ -1060,18 +1075,6 @@ export interface AusgangsGeschaeftsDokumentErstellen {
   anfrageId?: number;
   kundeId?: number;
   vorgaengerId?: number;
-  // Rechnungsadresse-Override (nur für dieses Dokument)
-  rechnungsadresseOverride?: string;
-}
-
-export interface AusgangsGeschaeftsDokumentUpdate {
-  datum?: string;
-  betreff?: string;
-  betragNetto?: number;
-  mwstSatz?: number;
-  zahlungszielTage?: number;
-  htmlInhalt?: string;
-  positionenJson?: string;
   // Rechnungsadresse-Override (nur für dieses Dokument)
   rechnungsadresseOverride?: string;
 }
@@ -1108,6 +1111,9 @@ export interface AbrechnungsverlaufDto {
    * moeglich, restbetrag ist dann 0. Fehlt bei aelteren Backends.
    */
   abschliessendeRechnungNummer?: string | null;
+  /** Umsatzsteuer, die die nächste Rechnung aus diesem Vorgang bekommt. */
+  naechsteSteuerart?: Steuerart;
+  naechsterSteuersatz?: number;
 }
 
 // ===== Belege & Kasse =====

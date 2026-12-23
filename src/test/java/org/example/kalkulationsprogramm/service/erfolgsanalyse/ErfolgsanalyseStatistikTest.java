@@ -12,8 +12,10 @@ import java.util.List;
 
 import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.Projekt;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.Projekt.ConversionRateDto;
 import org.example.kalkulationsprogramm.dto.Projekt.UmsatzStatistikDto;
+import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +32,7 @@ class ErfolgsanalyseStatistikTest {
         rechnungen = mock(ErfolgsanalyseRechnungen.class);
         monate = mock(ErfolgsanalyseMonate.class);
         konversion = mock(KonversionRechnung.class);
-        statistik = new ErfolgsanalyseStatistik(rechnungen, monate, konversion);
+        statistik = new ErfolgsanalyseStatistik(rechnungen, monate, konversion, TestSteuer.nettopreise(Steuerart.REGEL));
     }
 
     private static UmsatzRechnung rechnung(int jahr, int monat, double netto) {
