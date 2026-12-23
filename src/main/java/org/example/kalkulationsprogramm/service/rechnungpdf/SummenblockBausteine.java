@@ -9,6 +9,7 @@ import java.awt.Color;
 import java.text.NumberFormat;
 import java.util.Locale;
 
+import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.example.kalkulationsprogramm.util.PdfSchriften;
 import org.openpdf.text.Chunk;
 import org.openpdf.text.Element;
@@ -209,6 +210,20 @@ public final class SummenblockBausteine {
         linie.setColspan(3);
         linie.setFixedHeight(2f);
         sumTable.addCell(linie);
+    }
+
+    /** Pflichthinweis unter der Summe, z.B. zur Kleinunternehmerregelung; ohne Hinweis passiert nichts. */
+    public static void steuerHinweis(PdfPTable sumTable, DokumentSteuer steuer) {
+        if (steuer.hinweis() == null) {
+            return;
+        }
+        PdfPCell hinweis = new PdfPCell(new Phrase(steuer.hinweis(),
+                PdfSchriften.brieftext(9, Font.NORMAL, PdfSchriften.TEXTFARBE)));
+        hinweis.setBorder(Rectangle.NO_BORDER);
+        hinweis.setColspan(3);
+        hinweis.setPaddingTop(4f);
+        hinweis.setPaddingBottom(3f);
+        sumTable.addCell(hinweis);
     }
 
     /** Mischt eine Farbe mit Weiss — 0f bleibt die Farbe, 1f ist reines Weiss. */

@@ -1,7 +1,6 @@
 package org.example.kalkulationsprogramm.service.stornoneuauflage;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.EnumSet;
 import java.util.Set;
 
@@ -12,7 +11,9 @@ import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRep
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentAuditService;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
+import org.example.kalkulationsprogramm.service.dokumentbetrag.DokumentBetrag;
 import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
+import org.example.kalkulationsprogramm.service.steuer.SteuerRechnung;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -149,7 +150,6 @@ public class StornoNeuauflageService {
         dto.setTyp(original.getTyp());
         dto.setBetreff(original.getBetreff());
         dto.setBetragNetto(ohneBetragspruefung ? null : betragFuerPruefung(original));
-        dto.setMwstSatz(original.getMwstSatz());
         dto.setZahlungszielTage(original.getZahlungszielTage());
         dto.setHtmlInhalt(original.getHtmlInhalt());
         dto.setPositionenJson(ohneBetragspruefung ? null : original.getPositionenJson());
@@ -205,9 +205,7 @@ public class StornoNeuauflageService {
         }
         if (original.getBetragNetto() != null && original.getTyp() != AusgangsGeschaeftsDokumentTyp.SCHLUSSRECHNUNG) {
             neu.setBetragNetto(original.getBetragNetto());
-            BigDecimal satz = neu.getMwstSatz() != null ? neu.getMwstSatz() : new BigDecimal("0.19");
-            neu.setBetragBrutto(original.getBetragNetto().add(original.getBetragNetto().multiply(satz))
-                    .setScale(2, RoundingMode.HALF_UP));
+            neu.setBetragBrutto(SteuerRechnung.brutto(original.getBetragNetto(), DokumentBetrag.mwstSatz(neu)));
         }
         try {
             dokumentRepository.saveAndFlush(neu);

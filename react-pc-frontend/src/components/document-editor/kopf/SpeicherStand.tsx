@@ -1,17 +1,19 @@
 import { Check, Save } from 'lucide-react';
 import { Button } from '../../ui/button';
+import type { AenderungsLage } from '../schliessen/offeneAenderungen';
 
 interface SpeicherStandProps {
     saving: boolean;
-    hasUnsavedChanges: boolean;
+    lage: AenderungsLage;
     onSave: () => void;
 }
 
 /**
  * Zeigt, ob alles gespeichert ist. Der Editor speichert von selbst; der Knopf
- * „Speichern“ erscheint nur, solange etwas offen ist (Strg+S geht immer).
+ * „Speichern“ erscheint nur, solange etwas offen ist (Strg+S geht immer). Wird
+ * das Dokument gerade nur gelesen, fehlt er: Speichern ginge dann nicht.
  */
-export function SpeicherStand({ saving, hasUnsavedChanges, onSave }: SpeicherStandProps) {
+export function SpeicherStand({ saving, lage, onSave }: SpeicherStandProps) {
     if (saving) {
         return (
             <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500" role="status">
@@ -20,7 +22,7 @@ export function SpeicherStand({ saving, hasUnsavedChanges, onSave }: SpeicherSta
             </span>
         );
     }
-    if (!hasUnsavedChanges) {
+    if (lage === 'gespeichert') {
         return (
             <span className="inline-flex items-center gap-1 text-[11px] text-slate-400" title="Alle Änderungen sind gespeichert">
                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
@@ -32,13 +34,13 @@ export function SpeicherStand({ saving, hasUnsavedChanges, onSave }: SpeicherSta
         <span className="inline-flex items-center gap-1">
             <span className="inline-flex items-center gap-1 text-[11px] text-amber-700">
                 <span className="w-1.5 h-1.5 bg-amber-400 rounded-full" aria-hidden="true" />
-                Ungespeichert
+                {lage === 'offen' ? 'Ungespeichert' : 'Nicht gespeichert'}
             </span>
-            <Button variant="ghost" size="sm" onClick={onSave} title="Speichern (Strg+S)"
+            {lage === 'offen' && <Button variant="ghost" size="sm" onClick={onSave} title="Speichern (Strg+S)"
                 className="h-7 px-2 text-[11px] gap-1 rounded-md text-slate-600 hover:text-slate-900">
                 <Save className="w-3 h-3" aria-hidden="true" />
                 Speichern
-            </Button>
+            </Button>}
         </span>
     );
 }

@@ -435,8 +435,10 @@ chain_index | dokumentId | aktion | dokumentNummer | typ | datum | betreff |
 betragNetto | betragBrutto | mwstSatz | abschlagsNummer | projektId | anfrageId |
 kundeId | vorgaengerId | versandDatum | gebucht | gebuchtAm | storniert |
 storniertAm | digitalAngenommen | inhaltHash | geaendertVon (Id) |
-geaendertAm | aenderungsgrund | ipAdresse
+geaendertAm | aenderungsgrund | ipAdresse [ | steuerart ]
 ```
+
+`steuerart` hängt nur dann hinten dran, wenn sie von `REGEL` abweicht (Kleinunternehmer, V474). So bleiben alle früheren Hashes gültig, und eine nachträgliche Änderung der Steuerart fällt trotzdem auf.
 
 `inhaltHash` ist der SHA-256 des HTML-Inhalts (`htmlInhalt`) zum Zeitpunkt der Aktion. Der Hash wird über die **gespeicherte** Form des Eintrags berechnet, damit er beim Prüfen exakt reproduzierbar ist.
 
@@ -475,15 +477,15 @@ Der Endpoint `GET /api/ausgangs-dokumente/audit/z3-paket?von=JJJJ-MM-TT&bis=JJJJ
 
 | Datei im ZIP | Inhalt |
 |---|---|
-| `dokumente.csv` | Alle Ausgangs-Geschäftsdokumente im Zeitraum (Stammdaten) |
-| `audit.csv` | Vollständiger Audit-Log mit Hash-Kette (chain_index, previous_hash, entry_hash) |
+| `dokumente.csv` | Alle Ausgangs-Geschäftsdokumente im Zeitraum (Stammdaten), letzte Spalte `Steuerart` (`REGEL`, `KLEINUNTERNEHMER`; in `INFO.txt` erklärt) |
+| `audit.csv` | Vollständiger Audit-Log mit Hash-Kette (chain_index, previous_hash, entry_hash), letzte Spalte `Steuerart` |
 | `nummern_protokoll.csv` | Alle Änderungen an den Nummern-Einstellungen, unabhängig vom Zeitraum |
 | `INFO.txt` | Erklärung des Formats, beim Export geltendes Nummernmuster, Prüfanleitung für Steuerprüfer |
 | `manifest.sha256` | SHA-256-Prüfsummen aller Dateien im Paket |
 
 Freitext (Betreff, Begründung, Namen) steht in Anführungszeichen und bekommt ein Hochkomma davor, wenn er mit `=`, `+`, `-` oder `@` beginnt (`util.CsvText`, keine Formeln in Excel). Beträge bleiben Zahlen, auch negative.
 
-Weitere Endpunkte: `GET /api/ausgangs-dokumente/audit/export?von=…&bis=…` (nur CSV) und `GET /api/ausgangs-dokumente/audit/anzahl?von=…&bis=…` (Anzahl der Einträge für die Vorschau).
+Weitere Endpunkte: `GET /api/ausgangs-dokumente/audit/export?von=…&bis=…` (nur CSV, ebenfalls mit `Steuerart` als letzter Spalte) und `GET /api/ausgangs-dokumente/audit/anzahl?von=…&bis=…` (Anzahl der Einträge für die Vorschau).
 
 ### 10.7 Welche Aktionen protokolliert werden
 

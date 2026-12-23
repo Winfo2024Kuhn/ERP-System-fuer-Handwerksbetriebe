@@ -1,4 +1,4 @@
-import { Check, Pencil, Timer, WifiOff } from 'lucide-react';
+import { Check, Loader2, Pencil, Timer, WifiOff } from 'lucide-react';
 import { useId } from 'react';
 import { Button } from '../ui/button';
 
@@ -55,6 +55,8 @@ export interface BearbeitenLeisteProps {
     onBearbeiten: () => void;
     /** Klick auf den Fertig-Knopf (im Bearbeiten-Modus). */
     onFertig: () => void;
+    /** „Fertig“ speichert gerade noch: Knopf gesperrt, mit Ladekreis. */
+    fertigLaeuft?: boolean;
 }
 
 /**
@@ -94,6 +96,7 @@ export function BearbeitenLeiste({
     zeigeNurLesenHinweis = false,
     onBearbeiten,
     onFertig,
+    fertigLaeuft = false,
 }: BearbeitenLeisteProps) {
     const gesperrtGrundId = useId();
     // Ein Grund wird nur gezeigt, wenn der Knopf tatsaechlich deaktiviert
@@ -153,8 +156,11 @@ export function BearbeitenLeiste({
                     size="sm"
                     className="border-rose-300 text-rose-700 hover:bg-rose-50"
                     onClick={onFertig}
+                    disabled={fertigLaeuft}
                 >
-                    <Check className="w-4 h-4" aria-hidden="true" />
+                    {fertigLaeuft
+                        ? <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" />
+                        : <Check className="w-4 h-4" aria-hidden="true" />}
                     Fertig
                 </Button>
             )}

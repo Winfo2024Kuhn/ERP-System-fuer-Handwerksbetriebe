@@ -21,7 +21,7 @@ const zustand = vi.hoisted(() => ({ mounts: 0, ungespeichert: false }));
 vi.mock('../components/DocumentEditor', () => ({
     default: forwardRef(function MockDocumentEditor(props: Record<string, unknown>, ref: unknown) {
         useImperativeHandle(ref as never, () => ({
-            speichernFuerFreigabe: async () => {},
+            speichernFuerFreigabe: async () => true,
             hatUngespeicherteAenderungen: () => zustand.ungespeichert,
         }));
         useEffect(() => {
@@ -40,8 +40,8 @@ vi.mock('../components/DocumentEditor', () => ({
 
 const STAND = {
     id: 3, nummer: 3, art: 'EXPORT', festgehaltenAm: '2026-11-12T14:32:00', festgehaltenVon: 'Max Mustermann',
-    bearbeitetVon: [], betragNetto: 950, aenderungen: ['Erste Fassung'], wiederhergestelltAusNummer: null,
-    aktuell: false, pdfVorhanden: true, betreff: 'Geländer Edelstahl', datum: '2026-11-12', mwstSatz: 19,
+    bearbeitetVon: [], betragNetto: 950, steuerart: 'REGEL', aenderungen: ['Erste Fassung'], wiederhergestelltAusNummer: null,
+    aktuell: false, pdfVorhanden: true, betreff: 'Geländer Edelstahl', datum: '2026-11-12', mwstSatz: 0.19,
     zahlungszielTage: 14, rechnungsadresseOverride: null, positionenJson: '{"blocks":[]}', htmlInhalt: '',
     dokumentBearbeitbar: true,
 };

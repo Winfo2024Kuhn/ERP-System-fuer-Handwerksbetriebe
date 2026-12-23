@@ -9,7 +9,7 @@ function zeige(teil: Partial<AnfrageKopfProps> = {}) {
         anfrage: {
             id: 8, bauvorhaben: 'Vordach Musterweg', anfragesnummer: 'AN-2026-008', projektId: 12,
             kundenName: 'Max Mustermann', projektStrasse: 'Musterweg 2', projektPlz: '12345', projektOrt: 'Musterstadt',
-            anlegedatum: '2026-03-02', betrag: 1190,
+            anlegedatum: '2026-03-02', betrag: 1190, betragNetto: 1000,
         },
         onBack: vi.fn(),
         onEdit: vi.fn(),
@@ -34,6 +34,13 @@ describe('AnfrageKopf', () => {
         expect(screen.getByRole('button', { name: /Betrag der Anfrage/ })).toBeInTheDocument();
     });
 
+    it('zeigt ohne Umsatzsteuer nur den Preis', () => {
+        zeige({ anfrage: { id: 8, bauvorhaben: 'X', betrag: 3200, betragNetto: 3200 } });
+        expect(screen.getByText('Preis')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Betrag der Anfrage/ })).toBeInTheDocument();
+        expect(screen.queryByText(/^(Brutto|Netto)$/)).not.toBeInTheDocument();
+    });
+
     it('beschriftet eigene Anfragenummer und Angebotsnummer getrennt', () => {
         zeige({ anfrage: { id: 8, bauvorhaben: 'X', anfragenummer: 'ANF-2026-7', anfragesnummer: 'AG-2026-43' } });
         expect(screen.getByText('Anfragenummer ANF-2026-7')).toBeInTheDocument();
@@ -49,7 +56,7 @@ describe('AnfrageKopf', () => {
         zeige({ anfrage: { id: 8, bauvorhaben: 'X' } });
         expect(screen.queryByText(/^Anfrage /)).not.toBeInTheDocument();
         expect(screen.queryByText(/^Projekt #/)).not.toBeInTheDocument();
-        expect(screen.getAllByText(/0,00\s€/)).toHaveLength(2);
+        expect(screen.getAllByText(/0,00\s€/)).toHaveLength(1);
     });
 
     it('Knöpfe in der Reihenfolge Bearbeiten, Baustellenblatt, Löschen und mit den richtigen Handlern', async () => {

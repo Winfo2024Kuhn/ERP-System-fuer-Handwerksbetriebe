@@ -1,5 +1,6 @@
 import { BundeslandAuswahl } from '../../components/firma/BundeslandAuswahl';
 import { FirmaTextFeld } from './FirmaTextFeld';
+import { KleinunternehmerSchalter } from './KleinunternehmerSchalter';
 import type { FirmaAendern, FirmenEntwurf } from './firmaTypen';
 
 // Abschnitte „Allgemeine Daten“, „Steuerliche Angaben“ und „Bankverbindung“
@@ -40,6 +41,7 @@ export function SteuerlicheAngabenKarte({ firma, aendern }: Props) {
             <FirmaTextFeld label="USt-IdNr." feld="ustIdNr" firma={firma} aendern={aendern} />
             <FirmaTextFeld label="Handelsregister" feld="handelsregister" firma={firma} aendern={aendern} placeholder="z.B. Amtsgericht Würzburg" />
             <FirmaTextFeld label="Handelsregister-Nr." feld="handelsregisterNummer" firma={firma} aendern={aendern} placeholder="z.B. HRB 12345" />
+            <KleinunternehmerSchalter an={firma.kleinunternehmer === true} onChange={kleinunternehmer => aendern({ kleinunternehmer })} />
         </div>
     );
 }

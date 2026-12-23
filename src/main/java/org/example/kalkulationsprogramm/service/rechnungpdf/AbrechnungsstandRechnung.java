@@ -3,6 +3,8 @@ package org.example.kalkulationsprogramm.service.rechnungpdf;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
+import org.example.kalkulationsprogramm.service.steuer.SteuerRechnung;
+
 /**
  * Rechnet die Betraege des Abschnitts „Abrechnungsstand“ auf Rechnungen mit Bezug zu Angebot
  * oder Auftragsbestaetigung. Reine Klasse ohne Spring und ohne PDF.
@@ -18,15 +20,15 @@ import java.math.RoundingMode;
  *                           schon ohne die Vorrechnungen)
  * @param schliesstAuftragAb Rechnung schliesst den Auftrag ab (Schlussrechnung bzw. einfache
  *                           Rechnung ueber den ganzen Auftrag)
+ * @param steuersatz         Umsatzsteuersatz dieser Rechnung als Anteil; gilt auch fuer Auftrag und
+ *                           Vorrechnungen, denn im selben Vorgang bleibt die Steuerart gleich
  */
 public record AbrechnungsstandRechnung(
         BigDecimal auftragNetto,
         BigDecimal vorrechnungenNetto,
         BigDecimal dieseNetto,
-        boolean schliesstAuftragAb) {
-
-    /** Umsatzsteuersatz des Rechnungs-PDFs. */
-    public static final BigDecimal MWST_SATZ = new BigDecimal("0.19");
+        boolean schliesstAuftragAb,
+        BigDecimal steuersatz) {
 
     private static final BigDecimal CENT = new BigDecimal("0.01");
     private static final BigDecimal HUNDERT = new BigDecimal("100");
@@ -37,26 +39,18 @@ public record AbrechnungsstandRechnung(
      */
     public static AbrechnungsstandRechnung fuer(BigDecimal auftragNetto, BigDecimal vorrechnungenNetto,
                                                 BigDecimal nettoNachRabatt, boolean schlussrechnung,
-                                                boolean schliesstAuftragAb) {
+                                                boolean schliesstAuftragAb, BigDecimal steuersatz) {
         BigDecimal diese = schlussrechnung ? nettoNachRabatt.subtract(vorrechnungenNetto) : nettoNachRabatt;
-        return new AbrechnungsstandRechnung(auftragNetto, vorrechnungenNetto, diese, schliesstAuftragAb);
+        return new AbrechnungsstandRechnung(auftragNetto, vorrechnungenNetto, diese, schliesstAuftragAb, steuersatz);
     }
 
-    /** Umsatzsteuer zu einem Nettobetrag, kaufmaennisch auf Cent gerundet. */
-    public static BigDecimal steuer(BigDecimal netto) {
-        return netto.multiply(MWST_SATZ).setScale(2, RoundingMode.HALF_UP);
-    }
-
-    /** Bruttobetrag zu einem Nettobetrag, Steuer kaufmaennisch auf Cent gerundet. */
-    public static BigDecimal brutto(BigDecimal netto) {
-        if (netto == null) {
-            return BigDecimal.ZERO;
-        }
-        return netto.add(steuer(netto));
+    /** Bruttobetrag zu einem Nettobetrag; nur die Steuer wird gerundet, damit die Zeilen aufgehen. */
+    public BigDecimal brutto(BigDecimal netto) {
+        return netto.add(SteuerRechnung.steuer(netto, steuersatz));
     }
 
     public BigDecimal dieseSteuer() {
-        return steuer(dieseNetto);
+        return SteuerRechnung.steuer(dieseNetto, steuersatz);
     }
 
     public BigDecimal dieseBrutto() {

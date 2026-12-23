@@ -684,7 +684,7 @@ test.describe('ProjektEditor: zwei stille Kuerzungen im Rechnungs-Dialog (Nachar
                 return json(route, {
                     bereitsAbgerechneteBlockIds: [], positionen: [],
                     restbetrag: abschliessendeRechnungNummer ? 0 : 1000, basisdokumentBetragNetto: 1000,
-                    abschliessendeRechnungNummer,
+                    abschliessendeRechnungNummer, naechsteSteuerart: 'REGEL', naechsterSteuersatz: 0.19,
                 });
             }
             if (pfad === `/api/ausgangs-dokumente/${ANGEBOT_ID}`) {

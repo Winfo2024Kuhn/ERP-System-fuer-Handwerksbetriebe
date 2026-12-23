@@ -18,6 +18,7 @@ import org.example.kalkulationsprogramm.service.AuditChainVerifier;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentAuditService;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
+import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
 import org.example.kalkulationsprogramm.util.Rechnungsnummern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,7 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
         "spring.flyway.validate-on-migrate=false", "spring.jpa.show-sql=false" })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({ FlywayStartSetupConfig.class, AusgangsGeschaeftsDokumentAuditService.class, AuditChainVerifier.class,
-        AusgangsGeschaeftsDokumentService.class, ProjektpreisService.class,
+        AusgangsGeschaeftsDokumentService.class, ProjektpreisService.class, SteuerartErmittlung.class,
         NummernAufPostgres.Nummern.class })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @EnabledIfSystemProperty(named = "kompat.db.url", matches = "jdbc:postgresql:.*")

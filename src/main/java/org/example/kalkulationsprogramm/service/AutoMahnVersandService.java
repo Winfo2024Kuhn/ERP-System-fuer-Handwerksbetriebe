@@ -26,6 +26,7 @@ import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.Mahnstufe;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.domain.Textbaustein;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
@@ -37,6 +38,7 @@ import org.example.kalkulationsprogramm.service.RechnungPdfService.KopfdatenDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.LayoutDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.RechnungDto;
 import org.example.kalkulationsprogramm.service.mail.SentMailArchiver;
+import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.example.kalkulationsprogramm.util.Briefanrede;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -678,9 +680,18 @@ public class AutoMahnVersandService
                 null,                                // kein globaler Rabatt
                 null,                                // kein Abrechnungsverlauf
                 null,                                // kein Betrag-Override — der Summen-Block wird
-                                                     // bei Mahnungen ohnehin unterdrückt (RechnungPdfService)
-                null);
+                                                     // bei Mahnungen ohnehin unterdrückt (RechnungSummenPdf)
+                null,
+                steuerVon(rechnung));
         return rechnungPdfService.generatePdfBytes(dto);
+    }
+
+    /** Umsatzsteuer der angemahnten Rechnung; Altrechnungen ohne Ausgangsdokument sind immer regelbesteuert. */
+    private DokumentSteuer steuerVon(ProjektGeschaeftsdokument rechnung)
+    {
+        return ausgangsGeschaeftsDokumentRepository.findByDokumentNummer(rechnung.getDokumentid())
+                .map(DokumentSteuer::aus)
+                .orElseGet(() -> DokumentSteuer.fuer(Steuerart.REGEL));
     }
 
     /**

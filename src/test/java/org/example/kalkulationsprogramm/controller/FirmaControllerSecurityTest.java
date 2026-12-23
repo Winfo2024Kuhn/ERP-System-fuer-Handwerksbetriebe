@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
@@ -12,11 +13,13 @@ import java.util.List;
 import org.example.kalkulationsprogramm.config.CloudflareAccessJwtFilter;
 import org.example.kalkulationsprogramm.config.FrontendUserDetailsService;
 import org.example.kalkulationsprogramm.config.SecurityConfig;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.FirmeninformationDto;
 import org.example.kalkulationsprogramm.dto.SteuerberaterKontaktDto;
 import org.example.kalkulationsprogramm.service.EmailAbsenderService;
 import org.example.kalkulationsprogramm.service.FirmeninformationService;
 import org.example.kalkulationsprogramm.service.SteuerberaterKontaktService;
+import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.BDDMockito;
@@ -64,6 +67,9 @@ class FirmaControllerSecurityTest {
     private MockMvc mockMvc;
 
     @MockitoBean
+    private SteuerartErmittlung steuerartErmittlung;
+
+    @MockitoBean
     private FirmeninformationService firmeninformationService;
 
     @MockitoBean
@@ -108,6 +114,30 @@ class FirmaControllerSecurityTest {
 
         mockMvc.perform(get("/api/firma"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("Jeder Angemeldete liest die Umsatzsteuer für neue Dokumente")
+    void umsatzsteuerLesen() throws Exception {
+        BDDMockito.given(steuerartErmittlung.aktuell()).willReturn(Steuerart.REGEL, Steuerart.KLEINUNTERNEHMER);
+
+        mockMvc.perform(get("/api/firma/umsatzsteuer"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.steuerart").value("REGEL"))
+                .andExpect(jsonPath("$.satz").value(0.19))
+                .andExpect(jsonPath("$.hinweis").isEmpty());
+        mockMvc.perform(get("/api/firma/umsatzsteuer"))
+                .andExpect(jsonPath("$.steuerart").value("KLEINUNTERNEHMER"))
+                .andExpect(jsonPath("$.satz").value(0))
+                .andExpect(jsonPath("$.hinweis").value("Steuerfrei als Kleinunternehmer nach § 19 UStG."));
+    }
+
+    @Test
+    @DisplayName("Ohne Anmeldung keine Umsatzsteuer-Auskunft")
+    void umsatzsteuerAnonymGesperrt() throws Exception {
+        mockMvc.perform(get("/api/firma/umsatzsteuer")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(steuerartErmittlung);
     }
 
     @Test

@@ -25,6 +25,8 @@ import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.service.dokumentbetrag.PositionenNetto;
 import org.example.kalkulationsprogramm.service.nummern.AuftragsNummern;
 import org.example.kalkulationsprogramm.service.nummern.NummernKunde;
+import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
+import org.example.kalkulationsprogramm.service.steuer.SteuerRechnung;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.stereotype.Service;
@@ -881,10 +883,11 @@ public class DokumentFreigabeService
         // ohne Snapshot greifen ersatzweise auf das Live-Dokument zurück.
         String json = freigabe.getPositionenSnapshot();
         BigDecimal basisNetto = freigabe.getBasisNetto();
-        BigDecimal mwst = freigabe.getMwstSatz();
+        BigDecimal eingefrorenerSatz = freigabe.getMwstSatz();
+        AusgangsGeschaeftsDokument dok = null;
         if (json == null)
         {
-            AusgangsGeschaeftsDokument dok = ausgangsGeschaeftsDokumentRepository
+            dok = ausgangsGeschaeftsDokumentRepository
                     .findById(freigabe.getQuellDokumentId()).orElse(null);
             if (dok == null || dok.getPositionenJson() == null)
             {
@@ -892,7 +895,7 @@ public class DokumentFreigabeService
             }
             json = dok.getPositionenJson();
             basisNetto = dok.getBetragNetto();
-            mwst = dok.getMwstSatz();
+            eingefrorenerSatz = null;
         }
 
         // Tamper-Schutz: nur IDs übernehmen, die im Snapshot tatsächlich als optionale
@@ -935,13 +938,13 @@ public class DokumentFreigabeService
         Set<String> idSet = new HashSet<>(gueltig);
         // Verbindlicher Betrag = Snapshot-Basis (betragNetto ohne Optionale, vom Frontend per
         // calculateNetto gerechnet) + Delta der gewählten Alternativen (gleiche Top-Level+
-        // 1-Ebene-Traversierung inkl. Rabatt). mwst ist der Faktor (z.B. 0,19), kein Prozent.
+        // 1-Ebene-Traversierung inkl. Rabatt).
         BigDecimal basis = basisNetto != null ? basisNetto : BigDecimal.ZERO;
         BigDecimal deltaNetto = ausgangsGeschaeftsDokumentService
                 .summeAusgewaehlterAlternativenNetto(json, idSet);
-        BigDecimal m = mwst != null ? mwst : new BigDecimal("0.19");
         BigDecimal nettoGesamt = basis.add(deltaNetto);
-        BigDecimal bruttoGesamt = nettoGesamt.add(nettoGesamt.multiply(m)).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal bruttoGesamt = SteuerRechnung.brutto(nettoGesamt,
+                DokumentSteuer.angenommen(eingefrorenerSatz, dok).satz());
 
         String auswahlJson;
         try
@@ -976,9 +979,10 @@ public class DokumentFreigabeService
         BigDecimal basisNetto = f.getBasisNetto();
         BigDecimal basisBrutto = f.getDokumentBetrag();
         BigDecimal mwst = f.getMwstSatz();
+        AusgangsGeschaeftsDokument dok = null;
         if (json == null)
         {
-            AusgangsGeschaeftsDokument dok = ausgangsGeschaeftsDokumentRepository
+            dok = ausgangsGeschaeftsDokumentRepository
                     .findById(f.getQuellDokumentId()).orElse(null);
             if (dok == null || dok.getPositionenJson() == null)
             {
@@ -994,6 +998,11 @@ public class DokumentFreigabeService
         {
             return null;
         }
+        if (dok == null && mwst != null && mwst.signum() == 0)
+        {
+            // Warum 0 %? Das weiß nur das Dokument: Kleinunternehmer oder Altbestand ohne Hinweis
+            dok = ausgangsGeschaeftsDokumentRepository.findById(f.getQuellDokumentId()).orElse(null);
+        }
         boolean hatAlternativen = !ausgangsGeschaeftsDokumentService
                 .sammleOptionaleAlternativIds(json).isEmpty();
         BigDecimal mwstProzent = mwst != null ? mwst.multiply(new BigDecimal("100")) : null;
@@ -1003,13 +1012,16 @@ public class DokumentFreigabeService
         BigDecimal globalRabattProzent =
                 PositionenNetto.globalRabattProzent(json);
         return new FreigabePositionsAnsicht(positionen, basisNetto, basisBrutto, mwstProzent,
-                hatAlternativen, globalRabattProzent);
+                DokumentSteuer.angenommen(mwst, dok).hinweis(), hatAlternativen, globalRabattProzent);
     }
 
-    /** Kundensichere Positions-Ansicht inkl. Basisbeträge und MwSt-Satz für die Freigabe-Seite. */
+    /**
+     * Kundensichere Positions-Ansicht inkl. Basisbeträge, MwSt-Satz und Steuerhinweis
+     * (z.B. Kleinunternehmer, sonst {@code null}) für die Freigabe-Seite.
+     */
     public record FreigabePositionsAnsicht(List<FreigabePositionDto> positionen, BigDecimal basisNetto,
-                                           BigDecimal basisBrutto, BigDecimal mwstProzent, boolean hatAlternativen,
-                                           BigDecimal globalRabattProzent) {}
+                                           BigDecimal basisBrutto, BigDecimal mwstProzent, String steuerHinweis,
+                                           boolean hatAlternativen, BigDecimal globalRabattProzent) {}
 
     /**
      * Wenn die akzeptierte Freigabe zu einem AusgangsGeschaeftsDokument vom Typ ANGEBOT gehört
@@ -1110,7 +1122,6 @@ public class DokumentFreigabeService
             BigDecimal deltaNetto = ausgangsGeschaeftsDokumentService
                     .summeAusgewaehlterAlternativenNetto(snapshotJson, gewaehlt);
             dto.setBetragNetto(basisNetto.add(deltaNetto));
-            dto.setMwstSatz(freigabe.getMwstSatz() != null ? freigabe.getMwstSatz() : angebot.getMwstSatz());
         }
         else
         {
@@ -1121,10 +1132,10 @@ public class DokumentFreigabeService
             BigDecimal netto = angebot.getBetragNetto() != null ? angebot.getBetragNetto()
                     : PositionenNetto.ausJson(angebot.getPositionenJson());
             dto.setBetragNetto(netto);
-            dto.setMwstSatz(angebot.getMwstSatz());
         }
 
-        AusgangsGeschaeftsDokument ab = ausgangsGeschaeftsDokumentService.erstellen(dto);
+        AusgangsGeschaeftsDokument ab = ausgangsGeschaeftsDokumentService.erstelleZuAngenommenemPreis(dto,
+                DokumentSteuer.angenommen(freigabe.getMwstSatz(), angebot));
 
         // Standard-Vor-/Nachtexte des Angebots gegen die der Auftragsbestätigung
         // tauschen. Der Typwechsel in erstellen() hat die Angebots-Texte nur
@@ -1745,8 +1756,9 @@ public class DokumentFreigabeService
         }
         if (f.getAkzeptierterBetrag() != null)
         {
-            text.append(" Verbindlicher Betrag (brutto): ")
-                    .append(f.getAkzeptierterBetrag().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString().replace('.', ','))
+            boolean mitSteuer = DokumentSteuer.angenommen(f.getMwstSatz(), null).weistSteuerAus();
+            text.append(mitSteuer ? " Verbindlicher Betrag (brutto): " : " Verbindlicher Betrag: ")
+                    .append(f.getAkzeptierterBetrag().setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ','))
                     .append(" €.");
         }
         if (f.getHashAcceptance() != null)

@@ -1260,25 +1260,13 @@ ProjektManagementService {
         Sort sort = Sort.by(Sort.Direction.DESC, "anlegedatum");
         PageRequest pageRequest = PageRequest.of(page, size, sort);
         Page<Projekt> result = projektRepository.findAll(spec, pageRequest);
-        List<ProjektResponseDto> projekte = result.stream()
-                .map(this::mappeFuerListe)
-                .collect(Collectors.toList());
-        return new PageImpl<>(projekte, pageRequest, result.getTotalElements());
+        return new PageImpl<>(projektMapper.toProjektListe(result.getContent()), pageRequest, result.getTotalElements());
     }
 
     /** Alle Jahre mit angelegten Projekten – füllt das Jahres-Dropdown der Projektsuche. */
     public List<Integer> verfuegbareAnlegeJahre() {
         List<Integer> jahre = projektRepository.findDistinctAnlegedatumJahre();
         return jahre != null ? jahre : List.of();
-    }
-
-    /**
-     * Optimierte Mapping-Methode für Listenansichten.
-     * Vermeidet N+1 Queries für E-Mails und Kilogramm-Statistiken,
-     * die in der Übersicht nicht benötigt werden.
-     */
-    private ProjektResponseDto mappeFuerListe(Projekt projekt) {
-        return projektMapper.toProjektListeDto(projekt);
     }
 
     @Transactional

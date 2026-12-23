@@ -13,6 +13,6 @@ describe('UmsatzVerlaufInfo', () => {
         expect(screen.getByText(/unter „Offene Posten“/)).toBeVisible();
         expect(screen.queryByText(/ – /)).toBeNull();
         expect(screen.getByText(/dieselbe wie in der Rechnungsübersicht \(netto\)/)).toBeVisible();
-        expect(screen.getByText(/Die Umsatzsteuer ist nicht enthalten, weil sie ans Finanzamt geht\./)).toBeVisible();
+        expect(screen.getByText(/Als Kleinunternehmer berechnest du keine, dann zählt der volle Rechnungsbetrag\./)).toBeVisible();
     });
 });

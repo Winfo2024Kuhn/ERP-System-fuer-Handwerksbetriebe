@@ -1,6 +1,6 @@
 # ZUGFeRD & E-Invoicing – Elektronische Rechnungsstellung
 
-> Stand: 17.12.2026 – Käufer-USt-IdNr. (BT-48) und Leitweg-ID (BT-10) aus dem Kunden. Stand 12.10.2026 – Export mit echten Positionen, Steuersatz je Position, Zahlungsziel und Käuferanschrift; mit dem Mustang-Validator geprüft (PDF/A-3 und EN 16931 gültig).
+> Stand: 23.12.2026 – Kleinunternehmer (§ 19 UStG): Kategorie E, 0 % und Befreiungsgrund. Stand 17.12.2026 – Käufer-USt-IdNr. (BT-48) und Leitweg-ID (BT-10) aus dem Kunden. Stand 12.10.2026 – Export mit echten Positionen, Steuersatz je Position, Zahlungsziel und Käuferanschrift; mit dem Mustang-Validator geprüft (PDF/A-3 und EN 16931 gültig).
 
 ## Übersicht
 
@@ -75,7 +75,7 @@ ZugferdDaten ausRechnung(RechnungDto rechnung)
 | Dokumentart (BT-3) | Dokumenttyp im Editor | Gutschrift und Stornorechnung → 381 (Gutschrift), alles andere → 380 (Rechnung) |
 | Positionen (BG-25) | jede berechnete `SERVICE`-Position bis zum Abschluss-Block (`CLOSURE`) | eine Zeile je Position: Titel (BT-153), Langtext ohne HTML mit Absätzen als Zeilen (BT-154), Menge, Einzelpreis, Zeilenbetrag aus dem PDF. Alternativ-/Bedarfspositionen (`optional`) und alles hinter dem Abschluss-Block zählen wie im PDF nicht mit. |
 | Einheit (BT-130) | Freitext der Position | `EinheitenCode`: Stk → H87, m/lfm → MTR, m² → MTK, m³ → MTQ, h/Std → HUR, kg → KGM, psch → LS … Unbekanntes → C62 („Einheit“). |
-| Steuersatz | je Position (`ZugferdArtikelPosition.mwstSatz`) | Mustang bildet die Steueraufschlüsselung je Satz (BG-23). Editor und PDF kennen heute nur 19 % – deshalb liefert der Mapper überall 19 %. |
+| Steuersatz | je Position (`ZugferdArtikelPosition.mwstSatz`) | Mustang bildet die Steueraufschlüsselung je Satz (BG-23). Satz und Kategorie kommen aus `DokumentSteuer` (Steuerart und gespeicherter Satz des Dokuments), wie im PDF: `REGEL` = S mit dem gespeicherten Satz (19 %, Altbestand z. B. 16 %), `KLEINUNTERNEHMER` = E mit 0 % und Befreiungsgrund (BT-120) „Steuerfrei als Kleinunternehmer nach § 19 UStG.“ an jeder Position **und** jedem Abzug. Der Browser bestimmt sie nie: Gespeicherter Stand (`standId`) vor gespeichertem Dokument (über die Nummer) vor `steuerart` im Request vor Firmeneinstellung. |
 | Positionsrabatt | `rabattProzent` / Zeilenbetrag | Abzug auf Zeilenebene (BG-27) mit Grund „Rabatt 10 %“. Bemessen als `round2(Menge × Preis) − Zeilenbetrag`, damit genau der gedruckte Betrag entsteht. |
 | Negativer Einzelpreis | z. B. „Material vom Kunden gestellt, −50 €“ | BR-27 verbietet negative Preise → positiver Preis, negative Menge; der Betrag bleibt gleich. |
 | Pauschalrabatt | `globalRabattProzent` | Abzug auf Belegebene (BG-20), Betrag über `RabattRechner` wie die Rabattzeile im PDF. |
@@ -101,7 +101,7 @@ Ohne Positionen erzeugt `ZugferdErstellService` eine Sammelposition über `betra
 
 ### 1.6 Prüfung
 
-- **Validator:** `DokumentGeneratorControllerZugferdExportTest` erzeugt Rechnung, Schlussrechnung, Abschlagsrechnung, Storno und Angebot über den echten Controller-Weg, prüft sie mit dem Mustang-Validator (PDF/A-3 und Schematron EN 16931 / ZUGFeRD 2.3.3) und gleicht den Zahlbetrag im XML mit dem Text des gedruckten PDFs ab. `ZugferdErstellServiceTest` prüft gemischte Sätze (7 % und 19 %), Positionsrabatt, negative Preise, Abzüge und Zuschläge sowie Vorrechnungs-Verweise.
+- **Validator:** `DokumentGeneratorControllerZugferdExportTest` erzeugt Rechnung, Schlussrechnung, Abschlagsrechnung, Storno und Angebot über den echten Controller-Weg, prüft sie mit dem Mustang-Validator (PDF/A-3 und Schematron EN 16931 / ZUGFeRD 2.3.3) und gleicht den Zahlbetrag im XML mit dem Text des gedruckten PDFs ab; dieselben Prüfungen laufen für Kleinunternehmer (Rechnung, Rabatt, Schlussrechnung mit Vorrechnungen) und für alte Sätze (16 %, 13,53 %). `ZugferdErstellServiceTest` prüft gemischte Sätze (7 % und 19 %), Positionsrabatt, negative Preise, Abzüge und Zuschläge sowie Vorrechnungs-Verweise.
 - `ZugferdKaeuferXmlTest` prüft BT-10 und BT-48 im XML (und dass ohne Angaben keine leeren Elemente entstehen) samt Validator, `ZugferdKaeuferErmittlungTest` den Weg Dokument → Kunde.
 - **Übrige Hinweise des Validators** stammen aus den XRechnung-/PEPPOL-Regeln (XRechnung-Kennung BT-24, elektronische Adresse des Käufers). Die Leitweg-ID (BT-10) schreibt das ERP seit V470 für öffentliche Auftraggeber mit hinterlegter Leitweg-ID.
 - Bekannte Grenzen: siehe Abschnitt 6.4.
@@ -335,7 +335,10 @@ Rechnungen an Privatkunden (B2C) sind nicht betroffen. Fristen und Ausnahmen (z.
 
 ### 6.4 Bekannte Einschränkungen der erzeugten E-Rechnung
 
-- **Nur 19 %:** Editor, PDF-Summenblock und Mapper rechnen fest mit 19 %. 7 %, 0 % (Kleinunternehmer, §19 UStG) oder §13b (Steuerschuld des Leistungsempfängers) brauchen zuerst ein Feld im Editor und eine Aufschlüsselung im PDF; die E-Rechnung übernimmt den Satz je Position dann schon. Für 0 % bräuchte es zusätzlich die passende Steuerkategorie (E/AE statt S).
+- **Nur 19 % oder Kleinunternehmer:** Mehr Arten kennt `Steuerart` nicht. 7 % oder § 13b (Steuerschuld des Leistungsempfängers) brauchen einen neuen Wert dort (Satz, Hinweis, XML-Kategorie, z. B. AE) und ihre Fachregeln; gemischte Sätze zusätzlich eine Aufschlüsselung im PDF.
+- **0 % ohne Kleinunternehmer:** Kategorie S verlangt einen Satz über 0. Solche Dokumente (Altbestand) lehnt `ZugferdErstellService` mit `400` und verständlicher Meldung ab; das normale PDF geht.
+- **Abzüge mit anderem Satz:** Der Abrechnungsstand rechnet alle Zeilen mit dem Satz des gedruckten Dokuments, auch Vorrechnungen mit 16 %.
+- **PDF über die Upload-Endpunkte:** `/api/anfragen|projekte/{id}/zugferd` nehmen Steuerart und Satz des Dokuments mit dieser Nummer, sonst die Firmeneinstellung. Was auf dem hochgeladenen PDF steht, wird nicht geprüft.
 - **Abzüge zusammengefasst:** Mustang fasst Abzüge mit gleichem Steuersatz im XML zu einem zusammen und reiht die Gründe aneinander. Die Beträge stimmen.
 - **Schlussrechnung als Nachlass:** Die Vorrechnungen stehen als Abzug auf Belegebene (BG-20) plus Verweis (BG-3) im XML. Das ist gültig und betragsgleich mit dem PDF; manche Empfängersysteme buchen einen BG-20-Abzug aber als Preisnachlass. Alternativen wären negative Positionen je Vorrechnung oder „bereits gezahlt“ (BT-113) – fachlich offen. Der PDF-Hinweis auf die in den Vorrechnungen enthaltene Umsatzsteuer (§14 Abs. 5 UStG) steht nicht im XML.
 - **Mehrere Vorrechnungs-Verweise (BG-3):** Der Mustang-Validator (ZUGFeRD 2.3.3) akzeptiert sie. Ältere CII-Fassungen (ZUGFeRD 2.1/2.2) erlauben nur einen – mit dem KoSIT-Validator noch nicht gegengeprüft.

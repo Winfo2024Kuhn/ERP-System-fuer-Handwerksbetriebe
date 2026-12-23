@@ -131,7 +131,6 @@ class StornoNeuauflageServiceTest {
         assertThat(dto.getDatum()).as("Datum heute setzt erstellen()").isNull();
         assertThat(dto.getBetreff()).isEqualTo(original.getBetreff());
         assertThat(dto.getBetragNetto()).isEqualByComparingTo("1000.00");
-        assertThat(dto.getMwstSatz()).isEqualByComparingTo("0.07");
         assertThat(dto.getZahlungszielTage()).isEqualTo(21);
         assertThat(dto.getHtmlInhalt()).isEqualTo("<p>Rechnung</p>");
         assertThat(dto.getPositionenJson()).isEqualTo(POSITIONEN);

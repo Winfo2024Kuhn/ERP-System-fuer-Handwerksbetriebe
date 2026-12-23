@@ -1,5 +1,8 @@
 import type { AusgangsGeschaeftsDokument, AusgangsGeschaeftsDokumentTyp } from '../../../types';
+import type { Umsatzsteuer } from '../../../lib/umsatzsteuer';
 import type { KontextDaten } from '../types';
+import type { AenderungsLage } from '../schliessen/offeneAenderungen';
+import type { Sichern } from '../schliessen/useOffeneAenderungen';
 import type { VersandDatum } from './useVersandDatum';
 
 /** Teil der PDF-Anfrage, den die Versandwege selbst anfassen. */
@@ -20,10 +23,16 @@ export interface VersandKontext {
     dokumentNummer: string;
     betreff: string;
     kontextDaten: KontextDaten;
-    nettosumme: number;
+    /** Was der Kunde zahlt, netto: nach Rabatt und Vorrechnungen (berechneZahlbetrag). */
+    zahlbetragNetto: number;
+    /** Aktuelle Umsatzsteuer; wirft mit lesbarem Grund, solange sie fehlt. */
+    leseSteuer: () => Umsatzsteuer;
     projektId?: number;
     anfrageId?: number;
-    hasUnsavedChanges: boolean;
+    /** Speichert offene Änderungen; bei `ok: false` nicht weitermachen, der Grund ist gemeldet. */
+    sichern: Sichern;
+    /** Stand der offenen Änderungen. */
+    lage: AenderungsLage;
     /** Rechnungstyp: wird beim endgültigen Versand gebucht und gesperrt. */
     istRechnung: boolean;
     /** Liest das Datum aus dem synchronen Spiegel, nicht aus dem State. */

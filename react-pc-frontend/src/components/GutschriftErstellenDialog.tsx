@@ -6,6 +6,7 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { InfoButton } from './ui/info-button';
 import { useToast } from './ui/toast';
+import { anteilAlsSatz, mitSteuer } from '../lib/umsatzsteuer';
 import { cn } from '../lib/utils';
 import { formatEur, parseDecimal } from '../lib/dezimalZahl';
 import { GUTSCHRIFT_GRUND_MAX, baueTeilGutschriftPositionen, heuteIso } from './gutschriftPositionen';
@@ -51,9 +52,6 @@ async function leseMeldung(res: Response, ersatz: string): Promise<string> {
 
 /** Cent-genau vergleichen, damit 119,00 nicht an 118,99999 scheitert. */
 const inCent = (betrag: number) => Math.round(betrag * 100);
-
-/** MwSt-Satz kommt als Anteil (0,19); zur Sicherheit auch Prozent (19) annehmen. */
-const alsAnteil = (satz: number) => (satz > 1 ? satz / 100 : satz);
 
 /**
  * Legt zu einer gebuchten Rechnung eine Gutschrift an – entweder über die
@@ -117,8 +115,11 @@ export function GutschriftErstellenDialog({ rechnung, onClose, onErstellt, proje
     const nichtsMehrMoeglich = rahmen !== null && inCent(rahmen.hoechstensNetto) <= 0;
     const ganzGesperrt = rahmen !== null && rahmen.bereitsGutgeschriebenNetto > 0;
     const betragWert = parseDecimal(betrag);
-    const bruttoVorschau = rahmen && betragWert !== null && betragWert > 0
-        ? betragWert * (1 + alsAnteil(rahmen.mwstSatz))
+    const steuersatz = rahmen ? anteilAlsSatz(rahmen.mwstSatz) : 0;
+    // Ohne Umsatzsteuer gibt es nur einen Betrag, also kein „netto“ und kein „brutto“.
+    const netto = steuersatz === 0 ? '' : ' netto';
+    const bruttoVorschau = rahmen && steuersatz > 0 && betragWert !== null && betragWert > 0
+        ? mitSteuer(betragWert, steuersatz)
         : null;
 
     // Projekt bzw. Anfrage wie bei der Rechnung, damit die Gutschrift dort erscheint.
@@ -136,7 +137,7 @@ export function GutschriftErstellenDialog({ rechnung, onClose, onErstellt, proje
         } else if (Math.abs(wert * 100 - inCent(wert)) > 1e-6) {
             neu.betrag = 'Bitte höchstens zwei Nachkommastellen eingeben.';
         } else if (inCent(wert) > inCent(rahmen.hoechstensNetto)) {
-            neu.betrag = `Höchstens ${formatEur(rahmen.hoechstensNetto)} netto sind noch möglich.`;
+            neu.betrag = `Höchstens ${formatEur(rahmen.hoechstensNetto)}${netto} sind noch möglich.`;
         }
         const grundText = grund.trim();
         if (!grundText) neu.grund = 'Bitte einen Grund eingeben, z. B. „Preisnachlass wegen Kratzer am Geländer“.';
@@ -241,17 +242,17 @@ export function GutschriftErstellenDialog({ rechnung, onClose, onErstellt, proje
                         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
                             <dt className="text-slate-500">Rechnungsbetrag</dt>
                             <dd className="text-right font-medium tabular-nums text-slate-900">
-                                {formatEur(rahmen.rechnungNetto)} netto
-                                <span className="block text-xs font-normal text-slate-500">{formatEur(rahmen.rechnungBrutto)} brutto</span>
+                                {formatEur(rahmen.rechnungNetto)}{netto}
+                                {netto && <span className="block text-xs font-normal text-slate-500">{formatEur(rahmen.rechnungBrutto)} brutto</span>}
                             </dd>
                             <dt className="text-slate-500">Bereits gutgeschrieben</dt>
                             <dd className="text-right tabular-nums text-slate-700">
-                                {formatEur(rahmen.bereitsGutgeschriebenNetto)} netto
+                                {formatEur(rahmen.bereitsGutgeschriebenNetto)}{netto}
                             </dd>
                             <dt className="font-medium text-slate-700">Höchstens noch möglich</dt>
                             <dd className="text-right font-semibold tabular-nums text-slate-900" data-testid="gutschrift-hoechstens">
-                                {formatEur(rahmen.hoechstensNetto)} netto
-                                <span className="block text-xs font-normal text-slate-500">{formatEur(rahmen.hoechstensBrutto)} brutto</span>
+                                {formatEur(rahmen.hoechstensNetto)}{netto}
+                                {netto && <span className="block text-xs font-normal text-slate-500">{formatEur(rahmen.hoechstensBrutto)} brutto</span>}
                             </dd>
                         </dl>
 
@@ -306,7 +307,7 @@ export function GutschriftErstellenDialog({ rechnung, onClose, onErstellt, proje
                         {!nichtsMehrMoeglich && umfang === 'TEIL' && (
                             <div className="space-y-3">
                                 <div className="space-y-1.5">
-                                    <Label htmlFor={betragId}>Betrag netto in Euro *</Label>
+                                    <Label htmlFor={betragId}>{`Betrag${netto} in Euro *`}</Label>
                                     <Input
                                         id={betragId}
                                         inputMode="decimal"
@@ -320,7 +321,7 @@ export function GutschriftErstellenDialog({ rechnung, onClose, onErstellt, proje
                                         {fehler.betrag
                                             ?? (bruttoVorschau !== null
                                                 ? `Das sind ${formatEur(bruttoVorschau)} brutto. Höchstens ${formatEur(rahmen.hoechstensNetto)} netto.`
-                                                : `Höchstens ${formatEur(rahmen.hoechstensNetto)} netto.`)}
+                                                : `Höchstens ${formatEur(rahmen.hoechstensNetto)}${netto}.`)}
                                     </p>
                                 </div>
                                 <div className="space-y-1.5">

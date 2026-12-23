@@ -162,7 +162,7 @@ Details: `ANFRAGEWESEN.md`.
 
 `POST /api/ausgangs-dokumente/{id}/neu-aus-storno` (kein Body, `StornoNeuauflageService`). Aus einer **stornierten** Rechnung, Teil-, Abschlags- oder Schlussrechnung entsteht mit einem Klick ein bearbeitbarer Entwurf mit denselben Inhalten, damit nach einem Storno wegen eines Tippfehlers nichts neu abgetippt werden muss. Statt der stornierten Rechnung darf `{id}` auch ihre **Stornorechnung** sein; dann gilt deren Vorgänger als Vorlage (Ergebnis identisch). Ist dieser Vorgänger keine Rechnung (Storno einer Gutschrift) → `400`, fehlt er → `404`.
 
-- **Übernommen:** Typ, `positionenJson` (samt Vor-/Nachtexten, unverändert), `htmlInhalt`, `betreff`, `betragNetto`, `mwstSatz` (Brutto neu gerechnet), `zahlungszielTage`, `rechnungsadresseOverride`, Kunde, Projekt, Anfrage. Eine Abschlagsrechnung behält ihre **Abschlagsnummer** (Ersatz für Nr. 1 ist wieder „1. Abschlagsrechnung“).
+- **Übernommen:** Typ, `positionenJson` (samt Vor-/Nachtexten, unverändert), `htmlInhalt`, `betreff`, `betragNetto`, Steuerart und `mwstSatz` (Brutto neu gerechnet), `zahlungszielTage`, `rechnungsadresseOverride`, Kunde, Projekt, Anfrage. Eine Abschlagsrechnung behält ihre **Abschlagsnummer** (Ersatz für Nr. 1 ist wieder „1. Abschlagsrechnung“).
 - **Neu:** Nummer, Datum heute, nicht gebucht, nicht versandt, nicht storniert.
 - **Abschlagsnummern danach:** Eine stornierte Abschlagsrechnung, die einen Ersatz hat, zählt bei der Nummer des nächsten neuen Abschlags nicht mit (`countByVorgaengerIdAndTyp`). Nach „Nr. 1 storniert + Ersatz Nr. 1“ wird der nächste neue Abschlag Nr. 2. Eine stornierte ohne Ersatz zählt wie bisher mit. Im Abrechnungsverlauf stehen die stornierte Nr. 1 (als storniert, ohne Betrag in der Summe) und der Ersatz Nr. 1 untereinander.
 - **Kette:** Vorgänger ist der Vorgänger der stornierten Rechnung (AB/Angebot). Eine eigenständige Rechnung ohne Vorgänger bekommt einen Ersatz ohne Vorgänger; die stornierte zählt dabei nicht als vorhandenes Basisdokument.
@@ -173,7 +173,7 @@ Details: `ANFRAGEWESEN.md`.
 
 ---
 
-## 5. MwSt-Berechnung
+## 5. Umsatzsteuer
 
 ### 5.1 Felder
 
@@ -181,7 +181,8 @@ Details: `ANFRAGEWESEN.md`.
 |---|---|---|
 | `betragNetto` | `BigDecimal(12,2)` | Nettobetrag |
 | `betragBrutto` | `BigDecimal(12,2)` | Bruttobetrag |
-| `mwstSatz` | `BigDecimal(5,4)` | MwSt-Satz als Dezimalzahl (z. B. `0.19` für 19 %) |
+| `steuerart` | `Steuerart` | `REGEL` oder `KLEINUNTERNEHMER` (§ 19 UStG); trägt Satz, Hinweis und XML-Kategorie |
+| `mwstSatz` | `BigDecimal(5,4)` | Satz als Dezimalzahl (`0.19` für 19 %, `0` beim Kleinunternehmer); folgt der Steuerart |
 
 ### 5.2 Berechnung
 
@@ -197,9 +198,40 @@ betragNetto.multiply(mwstSatz)
 
 Bei Stornorechnungen werden Netto und Brutto immer als Minderung (negativ) gespeichert.
 
-### 5.3 Standardwert
+Gerechnet wird nur in `service/steuer/SteuerRechnung`, nie mit einem festen Satz.
 
-Falls kein `mwstSatz` angegeben wird, gilt der Default: **19 %** (`0.19`) – beim Erstellen im Service und zusätzlich per `@PrePersist`.
+### 5.3 Welche Umsatzsteuer bekommt ein Dokument?
+
+Das bestimmt immer der Server (`service/steuer/SteuerartErmittlung`), nie der Browser:
+
+1. **Storno, Gutschrift und Ersatzrechnung** übernehmen Steuerart und Satz des Originals. Storno und Gutschrift bleiben fest; die Ersatzrechnung lässt sich umstellen wie jeder andere Entwurf (z. B. weil das Original aus Versehen 19 % hatte).
+2. Gibt es im selben Vorgang (Angebot, AB und alle Rechnungen daraus) schon eine **gestellte, nicht stornierte Rechnung**, gilt deren Steuerart.
+3. Sonst gilt die Einstellung „Kleinunternehmer (§ 19 UStG)“ unter Firma.
+
+Ausnahme digitale Annahme: Die automatisch erzeugte AB behält die Umsatzsteuer, mit der der Kunde das Angebot angenommen hat; die Rechnung daraus folgt wieder den Regeln oben.
+
+Umschalten unter Firma ändert kein vorhandenes Dokument. Noch änderbare Dokumente lassen sich einzeln umstellen (`PUT /api/ausgangs-dokumente/{id}/steuerart`).
+
+**Was der Server zum Umstellen vorschlägt** (`steuerartVorschlag`, in dieser Reihenfolge):
+
+| Lage | Vorschlag | `steuerartVorschlagGrund` | `steuerartSperrgrund` |
+|---|---|---|---|
+| Weicht von der gestellten, nicht stornierten Rechnung im Vorgang ab | deren Steuerart, auch gegen die Firmeneinstellung | `VORGANG` | – |
+| Ersatzrechnung weicht von der Firmeneinstellung ab | Firmeneinstellung | `ERSATZRECHNUNG` | wenn eine gestellte Rechnung im Vorgang dagegensteht |
+| Anderes Dokument weicht von der Firmeneinstellung ab | Firmeneinstellung | `FIRMENEINSTELLUNG` | wie oben |
+
+**Sperren:** Eine Rechnung mit anderer Steuerart als die gestellte Rechnung im Vorgang lässt sich nicht buchen, auch nicht über den E-Mail-Versand (`400`, vor jedem Schreiben; der Editor bucht vor dem Senden, es geht also nichts raus). Storno und Gutschrift sind ausgenommen. Ein alter Stand, der eine solche Abweichung zurückbringen würde, lässt sich nicht wiederherstellen. Verglichen wird die Steuerart, nicht der Satz.
+
+**Altbestand:** Alle Dokumente von vor V474 sind `REGEL`. Ein abweichender gespeicherter Satz (z. B. 16 % aus 2020) bleibt stehen und wird so gedruckt und in die E-Rechnung geschrieben (`service/steuer/DokumentSteuer`), beim Druck eines Stands dessen Satz. Umstellen setzt den Satz der neuen Steuerart. `REGEL` mit 0 %: PDF ja, E-Rechnung nein (kein Befreiungsgrund).
+
+Das gilt auch für noch offene alte Angebote und Auftragsbestätigungen: Sie werden weiter mit ihrem alten Satz gedruckt und lassen sich nicht auf 19 % umstellen, weil ihre Steuerart schon `REGEL` ist. Für einen neuen Auftrag ein neues Angebot anlegen.
+
+**Kleinunternehmer im PDF:** keine Zeile „Umsatzsteuer“, kein „netto“/„brutto“, Gesamtsumme = Summe nach Rabatt, darunter „Steuerfrei als Kleinunternehmer nach § 19 UStG.“
+
+### 5.4 Nettopreise und Erfolgsanalyse
+
+- **Projekt- und Anfragepreis netto** (`nettoPreis`, `betragNetto`) rechnet nur `service/steuer/Nettopreise`: das Netto der Dokumente, die auch den Bruttopreis bestimmen (gleiche Auswahl wie `ProjektpreisService`, umgesetzt in `service/projektpreis/NettoAusDokumenten`). Beispiel: AB 1.000 €/1.190 € mit 19 % und dazu ein Abschlag 500 € als Kleinunternehmer ergibt netto 1.000 €. Passt der gespeicherte Bruttopreis zu keiner Auswahl, gilt das Verhältnis netto/brutto der Dokumente; ohne Dokumente der Satz der Firmeneinstellung. Eine Abfrage je Liste.
+- **Erfolgsanalyse:** Beim Kleinunternehmer zählen Eingangsrechnungen mit Umsatzsteuer (gezahlter Betrag, sonst brutto, sonst netto + Satz), weil es keine Vorsteuer zurückgibt. Es gilt die heutige Einstellung für alle Jahre.
 
 ---
 
@@ -484,7 +516,7 @@ Ausgewählte Rechnungen (Eingang und/oder Ausgang) können als zusammengefügtes
 - `betreff` – Betreff/Titel
 - `htmlInhalt` – HTML-Inhalt
 - `positionenJson` – Positionen als JSON
-- `betragNetto`, `mwstSatz` – Beträge (Brutto wird berechnet)
+- `betragNetto` – Nettobetrag (Umsatzsteuer und Brutto bestimmt der Server, siehe 5.3)
 - `zahlungszielTage` – Zahlungsziel in Tagen
 - `vorgaengerId` – Vorgänger-Dokument für die Kette
 - `erstelltVonId` – Ersteller

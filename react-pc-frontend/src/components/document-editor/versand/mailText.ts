@@ -1,12 +1,15 @@
 import { heuteIso } from '../../../lib/datum';
+import { mitSteuer } from '../../../lib/umsatzsteuer';
 import { DEFAULT_ZAHLUNGSZIEL_TAGE } from '../helpers';
 import { faelligkeitIso } from './versandRegeln';
 import type { VersandKontext } from './versandTypen';
 
 type MailTextKontext = Pick<VersandKontext,
-    'dokumentTyp' | 'dokumentNummer' | 'betreff' | 'kontextDaten' | 'nettosumme' | 'anfrageId' | 'leseDatum'>;
+    'dokumentTyp' | 'dokumentNummer' | 'betreff' | 'kontextDaten' | 'zahlbetragNetto' | 'anfrageId' | 'leseDatum'>;
 
 interface MailTextAngaben {
+    /** Umsatzsteuersatz des Dokuments als Anteil. */
+    steuersatz: number;
     dokumentId: number | null;
     pdfDateiname: string | null;
     gueltigkeitTage: number | null;
@@ -35,8 +38,8 @@ export async function ladeMailText(k: MailTextKontext, angaben: MailTextAngaben)
                 dokumentnummer: k.dokumentNummer || '',
                 rechnungsdatum,
                 faelligkeitsdatum: faelligkeitIso(rechnungsdatum, zahlungszielTage),
-                betrag: k.nettosumme
-                    ? `${(k.nettosumme * 1.19).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
+                betrag: k.zahlbetragNetto
+                    ? `${mitSteuer(k.zahlbetragNetto, angaben.steuersatz).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
                     : undefined,
                 dokumentId: angaben.dokumentId,
                 isAnfrage: !!k.anfrageId,

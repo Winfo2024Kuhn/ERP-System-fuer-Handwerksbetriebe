@@ -22,6 +22,7 @@ import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
 import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
 import org.example.kalkulationsprogramm.domain.SperrbarerTyp;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentResponseDto;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentUpdateDto;
 import org.example.kalkulationsprogramm.repository.AusgangsDokumentStandRepository;
@@ -30,6 +31,7 @@ import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentAuditService;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.example.kalkulationsprogramm.service.DatensatzLockService;
+import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -51,6 +53,7 @@ class DokumentStandWiederherstellenServiceTest {
     @Mock AusgangsGeschaeftsDokumentService dokumentService;
     @Mock AusgangsGeschaeftsDokumentAuditService auditService;
     @Mock DatensatzLockService lockService;
+    @Mock SteuerartErmittlung steuerartErmittlung;
 
     private DokumentStandWiederherstellenService service;
     private AusgangsGeschaeftsDokument dokument;
@@ -59,7 +62,7 @@ class DokumentStandWiederherstellenServiceTest {
     @BeforeEach
     void setUp() {
         service = new DokumentStandWiederherstellenService(standRepository, dokumentRepository, benutzerRepository,
-                standService, dokumentService, auditService, lockService);
+                standService, dokumentService, auditService, lockService, steuerartErmittlung);
         dokument = new AusgangsGeschaeftsDokument();
         dokument.setId(7L);
         dokument.setTyp(AusgangsGeschaeftsDokumentTyp.ANGEBOT);
@@ -120,6 +123,19 @@ class DokumentStandWiederherstellenServiceTest {
         assertThat(dokument.getZahlungszielTage()).isNull();
         assertThat(dokument.getDatum()).isEqualTo(LocalDate.of(2026, 11, 17));
         assertThat(dokument.getWiederherstellungsZaehler()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Umsatzsteuer des Stands kommt mit zurück, auch wenn das Dokument umgestellt wurde")
+    void steuerartDesStands() {
+        standGefunden();
+        dokument.wendeSteuerartAn(Steuerart.KLEINUNTERNEHMER);
+        when(dokumentService.aktualisieren(eq(7L), any())).thenReturn(dokument);
+
+        service.wiederherstellen(7L, 11L, 42L, null);
+
+        assertThat(dokument.getSteuerart()).isEqualTo(Steuerart.REGEL);
+        assertThat(dokument.getMwstSatz()).isEqualByComparingTo("0.19");
     }
 
     @Test
@@ -217,5 +233,24 @@ class DokumentStandWiederherstellenServiceTest {
                     assertThat(e.getReason()).isEqualTo("Dieser Stand ist bereits der aktuelle Inhalt.");
                 });
         verify(auditService, never()).protokolliereAenderung(any(), any(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("Stand mit anderer Umsatzsteuer als die gestellte Rechnung im Auftrag: 400, nichts wird gesichert")
+    void steuerPasstNichtZumVorgang() {
+        standGefunden();
+        dokument.wendeSteuerartAn(Steuerart.KLEINUNTERNEHMER);
+        when(steuerartErmittlung.sperrgrund(dokument, Steuerart.REGEL))
+                .thenReturn(SteuerartErmittlung.SPERRGRUND_ANDERE_RECHNUNG);
+
+        assertThatThrownBy(() -> service.wiederherstellen(7L, 11L, 42L, null))
+                .isInstanceOfSatisfying(ResponseStatusException.class, e -> {
+                    assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(e.getReason()).isEqualTo(SteuerartErmittlung.SPERRGRUND_ANDERE_RECHNUNG);
+                });
+
+        assertThat(dokument.getSteuerart()).isEqualTo(Steuerart.KLEINUNTERNEHMER);
+        verify(standService, never()).festhalten(any(), any(), any(), any());
+        verify(dokumentService, never()).aktualisieren(any(), any());
     }
 }

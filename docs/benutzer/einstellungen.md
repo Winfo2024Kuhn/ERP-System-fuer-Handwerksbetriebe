@@ -179,7 +179,17 @@ Was im Hintergrund passiert: Das Passwort wird verschlüsselt gespeichert (mit d
 
 ## Firmendaten pflegen
 
-Unter **Vorlagen & Stammdaten → Firma**, Reiter „Firmendaten“: Firmenlogo (erscheint auf allen PDFs), Firmenname, Adresse, Kontaktdaten, „Bewertungs-Link (Google)“, „Firmenfarbe“, „Steuerliche Angaben“ (Steuernummer, USt-IdNr.), „Bankverbindung“ und das „Automatisches Mahnverfahren“ (siehe [Offene Posten und Mahnungen](offene-posten-und-mahnungen.md)). Ohne Steuernummer oder USt-IdNr. lassen sich keine E-Rechnungen erstellen.
+Unter **Vorlagen & Stammdaten → Firma**, Reiter „Firmendaten“: Firmenlogo (erscheint auf allen PDFs), Firmenname, Adresse, Kontaktdaten, „Bewertungs-Link (Google)“, „Firmenfarbe“, „Steuerliche Angaben“ (Steuernummer, USt-IdNr., Schalter „Kleinunternehmer (§ 19 UStG)“), „Bankverbindung“ und das „Automatisches Mahnverfahren“ (siehe [Offene Posten und Mahnungen](offene-posten-und-mahnungen.md)). Ohne Steuernummer oder USt-IdNr. lassen sich keine E-Rechnungen erstellen.
+
+**Kleinunternehmer (§ 19 UStG):** Der Schalter steht in „Steuerliche Angaben“ und ist aus, solange du nichts änderst. Nach dem Umschalten fragt „Speichern“ noch einmal nach. Ist er an:
+- Neue Angebote, Auftragsbestätigungen und Rechnungen entstehen ohne Umsatzsteuer. Darauf steht nur ein Gesamtbetrag und der Satz „Steuerfrei als Kleinunternehmer nach § 19 UStG.“
+- Bestehende Dokumente bleiben, wie sie sind. Entwürfe lassen sich im Editor mit „Umsatzsteuer umstellen“ umstellen, siehe [Rechnungen](rechnungen.md#umsatzsteuer-und-kleinunternehmer).
+- Storno und Gutschrift behalten die Umsatzsteuer der Rechnung, zu der sie gehören.
+- Gibt es im Auftrag schon eine Rechnung mit Umsatzsteuer, bekommt die nächste sie auch. Eine „Neue Rechnung aus Storno“ übernimmt sie zuerst, lässt sich aber umstellen.
+- Nimmt ein Kunde ein altes Angebot mit 19 % online an, geht die Auftragsbestätigung mit 19 % raus.
+- In der Erfolgsanalyse zählen Eingangsrechnungen mit Umsatzsteuer, weil du sie nicht vom Finanzamt zurückbekommst. Das gilt dort für alle Jahre.
+
+Schalt das nur ein, wenn du beim Finanzamt als Kleinunternehmer geführt wirst.
 
 Die „Firmenfarbe“ färbt auf Rechnungen den Fortschrittsbalken im Abrechnungsstand und die kleinen Nettobeträge. In den PDF-Berichten erscheinen Überschriften, Tabellenköpfe und hervorgehobene Werte in dieser Farbe: Report Centre, Belege, Kassenbuch, Bestellungen, Projekt-Auswertung, Projektliste und Stückliste. Ohne eingetragene Farbe bleibt es beim bisherigen Rot.
 

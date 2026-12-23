@@ -133,7 +133,7 @@ export function WasBestaetigtAbschnitt({ daten }: { daten: FreigabeRechtsnachwei
                 </NachweisZeile>
             )}
             {betrag != null && (
-                <NachweisZeile label="Verbindlicher Betrag (brutto)">
+                <NachweisZeile label="Verbindlicher Endbetrag">
                     <span className="font-medium tabular-nums">{formatiereBetrag(betrag)}</span>
                 </NachweisZeile>
             )}

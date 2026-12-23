@@ -11,6 +11,7 @@ import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
@@ -21,6 +22,7 @@ import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
 import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
+import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -87,8 +89,8 @@ class AusgangsGeschaeftsDokumentServiceBezahltTest {
                 zeitbuchungRepository,
                 auditService,
                 new ProjektpreisService(dokumentRepository, projektRepository, anfrageRepository,
-                        projektDokumentRepository)
-        );
+                        projektDokumentRepository),
+                TestSteuer.ermittlung(Steuerart.REGEL, dokumentRepository));
     }
 
     /**

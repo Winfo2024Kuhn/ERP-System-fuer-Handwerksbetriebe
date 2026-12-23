@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '../ui/toast';
 import { ConfirmProvider } from '../ui/confirm-dialog';
 import DocumentEditor from './index';
+import { DOKUMENT_MIT_STEUER } from './steuer/steuerTestHilfe';
 import type { StandDetail } from '../dokument/staende/staendeTypen';
 import { kopfAktion } from './kopfleisteTestHilfe';
 
@@ -34,6 +35,7 @@ const dokument = {
     kundenName: 'Max Mustermann',
     rechnungsadresse: ADRESSE,
     rechnungsadresseOverride: ADRESSE,
+    ...DOKUMENT_MIT_STEUER,
     gebucht: false,
     storniert: false,
     bearbeitbar: true,
@@ -42,8 +44,8 @@ const dokument = {
 
 const STAND: StandDetail = {
     id: 3, nummer: 3, art: 'EXPORT', festgehaltenAm: '2026-01-05T14:32:00', festgehaltenVon: 'Max Mustermann',
-    bearbeitetVon: [], betragNetto: 950, aenderungen: ['Erste Fassung'], wiederhergestelltAusNummer: null,
-    aktuell: false, pdfVorhanden: true, betreff: 'Geländer Edelstahl', datum: '2026-01-05', mwstSatz: 19,
+    bearbeitetVon: [], betragNetto: 950, steuerart: 'REGEL', aenderungen: ['Erste Fassung'], wiederhergestelltAusNummer: null,
+    aktuell: false, pdfVorhanden: true, betreff: 'Geländer Edelstahl', datum: '2026-01-05', mwstSatz: 0.19,
     zahlungszielTage: 21, rechnungsadresseOverride: ALTE_ADRESSE,
     positionenJson: JSON.stringify({ blocks: [], globalRabatt: 0, standardTextbausteineErneuern: true }),
     htmlInhalt: '', dokumentBearbeitbar: true,
@@ -162,7 +164,9 @@ describe('DocumentEditor – Ansicht eines Stands', () => {
             expect(putAufrufe(fetchMock)).toHaveLength(0);
             const vorschauen = fetchMock.mock.calls.filter(([url]) => url === '/api/dokument-generator/preview');
             expect(vorschauen.length).toBeGreaterThan(0);
-            const { kopfdaten } = JSON.parse((vorschauen.at(-1)![1] as RequestInit).body as string);
+            const { kopfdaten, standId } = JSON.parse((vorschauen.at(-1)![1] as RequestInit).body as string);
+            // Das Backend nimmt dann die Umsatzsteuer dieses Stands, nicht die des heutigen Dokuments.
+            expect(standId).toBe(STAND.id);
             expect(kopfdaten.rechnungsDatum).toBe('2026-01-05');
             expect(kopfdaten.betreff).toBe('Geländer Edelstahl');
             expect(kopfdaten.zahlungszielTage).toBe(21);

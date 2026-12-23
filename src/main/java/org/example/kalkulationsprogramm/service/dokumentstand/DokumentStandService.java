@@ -141,6 +141,7 @@ public class DokumentStandService {
         stand.setBetreff(dokument.getBetreff());
         stand.setDatum(dokument.getDatum());
         stand.setBetragNetto(dokument.getBetragNetto());
+        stand.setSteuerart(dokument.getSteuerart());
         stand.setMwstSatz(dokument.getMwstSatz());
         stand.setZahlungszielTage(dokument.getZahlungszielTage());
         stand.setRechnungsadresseOverride(dokument.getRechnungsadresseOverride());

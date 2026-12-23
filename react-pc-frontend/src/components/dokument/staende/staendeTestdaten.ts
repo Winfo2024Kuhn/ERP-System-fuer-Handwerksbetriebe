@@ -10,6 +10,7 @@ export function standEintrag(teil: Partial<StandEintrag> = {}): StandEintrag {
         festgehaltenVon: 'Max Mustermann',
         bearbeitetVon: ['Erika Musterfrau'],
         betragNetto: 1234.5,
+        steuerart: 'REGEL',
         aenderungen: ['Pos. 3 „Geländer Edelstahl“ gelöscht', 'Rabatt 5 % gegeben'],
         wiederhergestelltAusNummer: null,
         aktuell: false,

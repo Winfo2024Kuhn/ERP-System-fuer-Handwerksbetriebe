@@ -511,7 +511,7 @@ class FreigabeInternalControllerTest {
         given(freigabeService.findByUuidUndAktualisiereStatus("uuid-ansicht")).willReturn(java.util.Optional.of(f));
         given(freigabeService.ladePositionsAnsicht(f)).willReturn(new DokumentFreigabeService.FreigabePositionsAnsicht(
                 List.of(), new java.math.BigDecimal("100.00"), new java.math.BigDecimal("119.00"),
-                new java.math.BigDecimal("19.0"), true, null));
+                new java.math.BigDecimal("19.0"), null, true, null));
 
         mockMvc.perform(get("/api/internal/freigabe/uuid-ansicht"))
                 .andExpect(status().isOk())
@@ -519,6 +519,20 @@ class FreigabeInternalControllerTest {
                 .andExpect(jsonPath("$.pdfPfad").value("/api/internal/freigabe/uuid-ansicht/pdf"))
                 .andExpect(jsonPath("$.basisBrutto").value(119.00))
                 .andExpect(jsonPath("$.hatAlternativen").value(true));
+    }
+
+    @Test
+    void ansicht_kleinunternehmer_liefertHinweisUndNullProzent() throws Exception {
+        DokumentFreigabe f = ansichtFreigabe("uuid-klein", FreigabeStatus.PENDING);
+        given(freigabeService.findByUuidUndAktualisiereStatus("uuid-klein")).willReturn(java.util.Optional.of(f));
+        given(freigabeService.ladePositionsAnsicht(f)).willReturn(new DokumentFreigabeService.FreigabePositionsAnsicht(
+                List.of(), new java.math.BigDecimal("3200.00"), new java.math.BigDecimal("3200.00"),
+                java.math.BigDecimal.ZERO, "Steuerfrei als Kleinunternehmer nach § 19 UStG.", false, null));
+
+        mockMvc.perform(get("/api/internal/freigabe/uuid-klein"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mwstProzent").value(0))
+                .andExpect(jsonPath("$.steuerHinweis").value("Steuerfrei als Kleinunternehmer nach § 19 UStG."));
     }
 
     @Test

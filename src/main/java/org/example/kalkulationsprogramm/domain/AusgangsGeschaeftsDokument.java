@@ -84,6 +84,11 @@ public class AusgangsGeschaeftsDokument {
     @Column(precision = 5, scale = 4)
     private BigDecimal mwstSatz;
 
+    /** Grund für den Satz (Regelbesteuerung, Kleinunternehmer); {@link #mwstSatz} folgt ihr. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private Steuerart steuerart = Steuerart.REGEL;
+
     /**
      * Für Abschlagsrechnungen: Nummer innerhalb der Rechnungskette (1, 2, 3...)
      */
@@ -241,7 +246,7 @@ public class AusgangsGeschaeftsDokument {
             datum = LocalDate.now();
         }
         if (mwstSatz == null) {
-            mwstSatz = new BigDecimal("0.19");
+            mwstSatz = steuerart.getSatz();
         }
     }
 
@@ -251,6 +256,25 @@ public class AusgangsGeschaeftsDokument {
     }
 
     // --- Helper Methods ---
+
+    /** Setzt Steuerart und passenden Satz zusammen; die Beträge rechnet der Aufrufer neu. */
+    public void wendeSteuerartAn(Steuerart neu) {
+        wendeSteuerAn(neu, null);
+    }
+
+    /** Wie {@link #wendeSteuerartAn}, behält aber einen abweichenden Altsatz; {@code null} = Satz der Steuerart. */
+    public void wendeSteuerAn(Steuerart neu, BigDecimal satz) {
+        steuerart = neu;
+        mwstSatz = satz != null ? satz : neu.getSatz();
+    }
+
+    /**
+     * Übernimmt Steuerart und Satz genau so vom Original (Storno, Gutschrift, Ersatzrechnung), auch
+     * wenn die Firmeneinstellung inzwischen anders steht.
+     */
+    public void uebernimmSteuerVon(AusgangsGeschaeftsDokument original) {
+        wendeSteuerAn(original.getSteuerart(), original.getMwstSatz());
+    }
 
     /**
      * Berechnet den MwSt-Betrag aus Netto und MwSt-Satz

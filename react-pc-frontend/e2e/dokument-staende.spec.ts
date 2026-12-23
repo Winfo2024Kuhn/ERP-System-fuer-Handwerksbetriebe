@@ -16,7 +16,7 @@ function json(route: Route, body: unknown, status = 200) {
 
 const STAND_3 = {
     id: 3, nummer: 3, art: 'EXPORT', festgehaltenAm: '2026-11-12T14:32:00', festgehaltenVon: 'Max Mustermann',
-    bearbeitetVon: ['Erika Musterfrau'], betragNetto: 1234.5,
+    bearbeitetVon: ['Erika Musterfrau'], betragNetto: 1234.5, steuerart: 'REGEL',
     aenderungen: [
         'Pos. 3 „Geländer Edelstahl“ gelöscht', 'Rabatt 5 % gegeben', 'Preis Pos. 2: 120,00 € → 95,00 €',
         'Menge Pos. 1: 2 → 3 Stück', 'Betreff geändert', 'Zahlungsziel: 14 → 30 Tage', 'Pos. 5 „Montage“ neu',
@@ -29,12 +29,12 @@ const STAND_4 = {
     wiederhergestelltAusNummer: null,
 };
 const STAND_1 = {
-    ...STAND_3, id: 1, nummer: 1, festgehaltenAm: '2026-11-02T08:00:00', bearbeitetVon: [], betragNetto: 1300,
+    ...STAND_3, id: 1, nummer: 1, festgehaltenAm: '2026-11-02T08:00:00', bearbeitetVon: [], betragNetto: 1300, steuerart: 'KLEINUNTERNEHMER',
     aenderungen: ['Erste Fassung'],
 };
 
 const STAND_3_DETAIL = {
-    ...STAND_3, betreff: 'Geländer Edelstahl', datum: '2026-11-12', mwstSatz: 19, zahlungszielTage: 14,
+    ...STAND_3, betreff: 'Geländer Edelstahl', datum: '2026-11-12', mwstSatz: 0.19, steuerHinweis: null, zahlungszielTage: 14,
     rechnungsadresseOverride: 'Max Mustermann\nAlter Weg 3\n12345 Musterstadt',
     positionenJson: JSON.stringify({
         blocks: [
@@ -82,6 +82,7 @@ test.describe('Dokument – Stände', () => {
         await expect(dialog.getByRole('region', { name: 'Seit dem letzten Export geändert' })).toBeVisible();
         await expect(dialog.getByText('aktueller Inhalt')).toBeVisible();
         await expect(dialog.getByRole('button', { name: 'Stand 4 wiederherstellen' })).toBeDisabled();
+        await expect(dialog.getByRole('article', { name: 'Stand 1', exact: true }).getByText('ohne Umsatzsteuer (§ 19 UStG)')).toBeVisible();
         await designPruefung(page, testInfo, 'staende-verlauf');
 
         await dialog.getByRole('button', { name: 'Alle 7 Änderungen anzeigen' }).click();

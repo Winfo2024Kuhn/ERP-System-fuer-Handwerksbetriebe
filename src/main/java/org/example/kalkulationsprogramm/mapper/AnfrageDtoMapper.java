@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.mapper;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.example.kalkulationsprogramm.domain.Anfrage;
@@ -10,6 +11,7 @@ import org.example.kalkulationsprogramm.domain.AnfrageGeschaeftsdokument;
 import org.example.kalkulationsprogramm.dto.Anfrage.AnfrageResponseDto;
 import org.example.kalkulationsprogramm.repository.AnfrageDokumentRepository;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
+import org.example.kalkulationsprogramm.service.steuer.Nettopreise;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
@@ -25,12 +27,25 @@ public class AnfrageDtoMapper {
 
     private final AnfrageDokumentRepository anfrageDokumentRepository;
     private final AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
+    private final Nettopreise nettopreise;
+
+    /** Antwort-DTO einer einzelnen Anfrage; für mehrere {@link #zuDtos} nehmen. */
+    public AnfrageResponseDto zuDto(Anfrage anfrage) {
+        return zuDtos(List.of(anfrage)).getFirst();
+    }
+
+    /** Antwort-DTOs in derselben Reihenfolge; die Nettobeträge werden gesammelt geladen. */
+    public List<AnfrageResponseDto> zuDtos(List<Anfrage> anfragen) {
+        List<AnfrageResponseDto> dtos = anfragen.stream().map(this::ohneNetto).toList();
+        nettopreise.ergaenzeAnfragen(dtos);
+        return dtos;
+    }
 
     /**
      * Baut das Antwort-DTO. Die Anfragesnummer kommt aus dem Ausgangsdokument, sonst aus einem
      * hochgeladenen Anfrage-Dokument.
      */
-    public AnfrageResponseDto zuDto(Anfrage a) {
+    private AnfrageResponseDto ohneNetto(Anfrage a) {
         AnfrageResponseDto dto = new AnfrageResponseDto();
         dto.setId(a.getId());
         if (a.getKunde() != null) {

@@ -12,6 +12,8 @@ export interface Firmeninformation {
     website: string;
     steuernummer: string;
     ustIdNr: string;
+    /** § 19 UStG: neue Ausgangsdokumente entstehen ohne Umsatzsteuer. */
+    kleinunternehmer?: boolean;
     handelsregister: string;
     handelsregisterNummer: string;
     bankName: string;

@@ -11,6 +11,7 @@ import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentAuditService;
 import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
+import org.example.kalkulationsprogramm.service.steuer.SteuerRechnung;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -162,7 +163,7 @@ public class FehlendeDokumentbetraegeNachtrag {
             log.warn("[Betragsnachtrag] Dokument {} hat weder Betrag noch lesbare Positionen", id);
             return Schritt.OHNE_BETRAG;
         }
-        BigDecimal brutto = DokumentBetrag.bruttoAusNetto(netto, DokumentBetrag.mwstSatz(dokument));
+        BigDecimal brutto = SteuerRechnung.brutto(netto, DokumentBetrag.mwstSatz(dokument));
         boolean gesperrt = !dokument.istBearbeitbar();
         dokument.setBetragNetto(netto);
         dokument.setBetragBrutto(brutto);

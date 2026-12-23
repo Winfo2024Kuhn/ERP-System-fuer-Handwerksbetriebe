@@ -98,7 +98,7 @@ const DUMMY_PROJEKT = {
     kundennummer: 'K-1003',
     auftragsnummer: 'A-2026-0005',
     anlegedatum: '2026-01-15',
-    bruttoPreis: 125000,
+    bruttoPreis: 125000, nettoPreis: 105042.02,
     bezahlt: false,
     abgeschlossen: false,
     kundenEmails: [],

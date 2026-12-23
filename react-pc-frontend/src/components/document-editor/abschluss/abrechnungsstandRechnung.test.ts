@@ -3,9 +3,10 @@
  * wie RechnungPdfService, sonst zeigen Editor und PDF Verschiedenes.
  */
 import { describe, it, expect } from 'vitest';
-import { abrechnungsstandSichtbar, abschlagUnterzeile, berechneAbrechnungsstand, mitSteuer } from './abrechnungsstandRechnung';
+import { abrechnungsstandSichtbar, abschlagUnterzeile, berechneAbrechnungsstand, berechneZahlbetrag } from './abrechnungsstandRechnung';
 
 const basis = {
+    satz: 0.19,
     positionenNetto: 0,
     gesamtNettoEffektiv: 0,
     abschlagBetragNetto: null,
@@ -13,6 +14,35 @@ const basis = {
     basisdokumentBetragNetto: null,
     schliesstAuftragAb: false,
 };
+
+describe('berechneZahlbetrag (netto, wie „Zu zahlen“ im PDF)', () => {
+    const eingabe = { positionenNetto: 1000, globalRabatt: 10, abschlagBetragNetto: null, bereitsAbgerechnetDurchAndere: null };
+
+    it('Rechnung, Angebot und Teilrechnung: Positionen abzüglich Pauschalrabatt', () => {
+        for (const dokumentTyp of ['RECHNUNG', 'ANGEBOT', 'TEILRECHNUNG']) {
+            expect(berechneZahlbetrag({ ...eingabe, dokumentTyp, bereitsAbgerechnetDurchAndere: 300 }))
+                .toEqual({ vorRabatt: 1000, rabattProzent: 10, netto: 900 });
+        }
+    });
+
+    it('Abschlagsrechnung: Der Abschlag ist schon der Endbetrag, ohne Rabatt', () => {
+        expect(berechneZahlbetrag({ ...eingabe, dokumentTyp: 'ABSCHLAGSRECHNUNG', abschlagBetragNetto: 300 }))
+            .toEqual({ vorRabatt: 300, rabattProzent: 0, netto: 300 });
+        // Auch wenn der Abschlag zufällig der ganzen Summe nach Rabatt entspricht.
+        expect(berechneZahlbetrag({ ...eingabe, dokumentTyp: 'ABSCHLAGSRECHNUNG', abschlagBetragNetto: 900 }))
+            .toEqual({ vorRabatt: 900, rabattProzent: 0, netto: 900 });
+    });
+
+    it('Schlussrechnung: erst Rabatt auf alle Positionen, dann die Vorrechnungen abziehen', () => {
+        expect(berechneZahlbetrag({ ...eingabe, dokumentTyp: 'SCHLUSSRECHNUNG', bereitsAbgerechnetDurchAndere: 300 }))
+            .toEqual({ vorRabatt: 600, rabattProzent: 0, netto: 600 });
+    });
+
+    it('Schlussrechnung ohne Vorrechnungen zeigt den Rabatt wie eine Rechnung', () => {
+        expect(berechneZahlbetrag({ ...eingabe, dokumentTyp: 'SCHLUSSRECHNUNG', bereitsAbgerechnetDurchAndere: 0 }))
+            .toEqual({ vorRabatt: 1000, rabattProzent: 10, netto: 900 });
+    });
+});
 
 describe('berechneAbrechnungsstand – einfache Rechnung', () => {
     it('zeigt den Abrechnungsstand, wenn sie den Auftrag abschliesst', () => {
@@ -86,7 +116,7 @@ describe('berechneAbrechnungsstand – Zeile „Noch offen“ wie im PDF', () =>
 });
 
 describe('abschlagUnterzeile (wie im PDF)', () => {
-    const stand = (dieseNetto: number, auftragNetto: number) => ({ istAbschlag: true, dieseNetto, auftragNetto });
+    const stand = (dieseNetto: number, auftragNetto: number) => ({ istAbschlag: true, dieseNetto, auftragNetto, satz: 0.19 });
 
     it('nennt den eingegebenen Prozentsatz ohne unnoetige Nullen', () => {
         expect(abschlagUnterzeile(stand(300, 1000), { modus: 'prozent', eingabeWert: 30 })).toBe('ca. 30 % der Auftragssumme');
@@ -97,13 +127,17 @@ describe('abschlagUnterzeile (wie im PDF)', () => {
         expect(abschlagUnterzeile(stand(1000, 5000), { modus: 'brutto', eingabeWert: 1190 })).toBe('Eingabe: 1.190,00 € brutto');
     });
 
+    it('spricht ohne Umsatzsteuer nie von brutto, sondern nennt den Anteil', () => {
+        expect(abschlagUnterzeile({ ...stand(1000, 5000), satz: 0 }, { modus: 'brutto', eingabeWert: 1190 })).toBe('ca. 20 % der Auftragssumme');
+    });
+
     it('rechnet sonst den Anteil auf eine Nachkommastelle', () => {
         expect(abschlagUnterzeile(stand(1000, 3000), null)).toBe('ca. 33,3 % der Auftragssumme');
         expect(abschlagUnterzeile(stand(1500, 3000), { modus: 'netto', eingabeWert: 1500 })).toBe('ca. 50 % der Auftragssumme');
     });
 
     it('hat ohne Abschlag oder Auftragssumme keine Unterzeile', () => {
-        expect(abschlagUnterzeile({ istAbschlag: false, dieseNetto: 1, auftragNetto: 2 }, null)).toBeNull();
+        expect(abschlagUnterzeile({ istAbschlag: false, dieseNetto: 1, auftragNetto: 2, satz: 0.19 }, null)).toBeNull();
         expect(abschlagUnterzeile(stand(100, 0), null)).toBeNull();
     });
 });
@@ -116,9 +150,12 @@ describe('abrechnungsstandSichtbar', () => {
     });
 });
 
-describe('mitSteuer', () => {
-    it('rundet halbe Cent wie BigDecimal HALF_UP', () => {
-        expect(mitSteuer(42.5)).toBeCloseTo(50.58, 2);
-        expect(mitSteuer(-42.5)).toBeCloseTo(-50.58, 2);
+describe('berechneAbrechnungsstand – Kleinunternehmer', () => {
+    it('Schlussrechnung mit Vorrechnung: Beträge ohne Steueraufschlag, der Rest geht auf', () => {
+        const stand = berechneAbrechnungsstand({
+            ...basis, satz: 0, dokumentTyp: 'SCHLUSSRECHNUNG',
+            positionenNetto: 3200, gesamtNettoEffektiv: 3200, basisdokumentBetragNetto: 3200, bereitsAbgerechnetDurchAndere: 1000,
+        });
+        expect(stand).toMatchObject({ auftragBrutto: 3200, dieseNetto: 2200, dieseSteuer: 0, dieseBrutto: 2200, restBrutto: 0, zeigeDifferenz: false });
     });
 });

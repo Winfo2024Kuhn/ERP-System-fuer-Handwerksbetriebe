@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { Archive, CheckCircle2, ExternalLink, FileText, RotateCcw } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { cn } from '../../../lib/utils';
+import { kurzVermerk } from '../../../lib/umsatzsteuer';
 import { formatiereNetto, formatiereStandZeit, standEditorUrl } from './standFormat';
 import { WiederherstellenKnopf } from './WiederherstellenKnopf';
 import type { StandEintrag } from './staendeTypen';
@@ -85,7 +86,7 @@ export function StandKarte({ dokumentId, stand, sperrgrund, laeuft, onPdf, onWie
                 </div>
                 <div className="shrink-0 text-right">
                     <div className="text-sm font-semibold text-slate-900 tabular-nums">{formatiereNetto(stand.betragNetto)}</div>
-                    <div className="text-xs text-slate-500">netto</div>
+                    <div className="text-xs text-slate-500">{kurzVermerk(stand.steuerart) ?? 'netto'}</div>
                 </div>
             </div>
 

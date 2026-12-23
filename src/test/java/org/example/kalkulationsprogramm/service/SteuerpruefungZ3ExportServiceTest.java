@@ -29,6 +29,7 @@ import org.example.kalkulationsprogramm.domain.NummernFormat;
 import org.example.kalkulationsprogramm.domain.NummernProtokoll;
 import org.example.kalkulationsprogramm.domain.NummernZaehlbereich;
 import org.example.kalkulationsprogramm.domain.NummernZeitraum;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentAuditRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.service.nummern.NummernRegelWerte;
@@ -188,5 +189,22 @@ class SteuerpruefungZ3ExportServiceTest {
         a.setBetragBrutto(new BigDecimal("-119.00"));
         a.setAenderungsgrund(grund);
         return a;
+    }
+
+    @Test
+    void steuerartStehtInDerLetztenSpalteUndWirdErklaert() throws IOException {
+        AusgangsGeschaeftsDokument ohneSteuer = rechnung("RE-2026-2");
+        ohneSteuer.wendeSteuerartAn(Steuerart.KLEINUNTERNEHMER);
+        when(dokumente.findByDatumBetweenOrderByDatumDesc(VON, BIS))
+                .thenReturn(List.of(rechnung("RE-2026-1"), ohneSteuer));
+
+        Map<String, String> paket = paket();
+
+        List<String> zeilen = paket.get("dokumente.csv").lines().toList();
+        assertThat(zeilen.getFirst()).endsWith(";Steuerart");
+        assertThat(zeilen.get(1)).endsWith(";REGEL");
+        assertThat(zeilen.get(2)).endsWith(";KLEINUNTERNEHMER");
+        assertThat(paket.get("audit.csv").lines().findFirst().orElseThrow()).endsWith(";Steuerart");
+        assertThat(paket.get("INFO.txt")).contains("Spalte Steuerart (dokumente.csv und audit.csv)");
     }
 }

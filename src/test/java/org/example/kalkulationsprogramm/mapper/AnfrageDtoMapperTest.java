@@ -12,9 +12,11 @@ import org.example.kalkulationsprogramm.domain.AnfrageGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Anrede;
 import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.Projekt;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.Anfrage.AnfrageResponseDto;
 import org.example.kalkulationsprogramm.repository.AnfrageDokumentRepository;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
+import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.junit.jupiter.api.Test;
 
 /** Antwort-DTO einer Anfrage ({@link AnfrageDtoMapper}). */
@@ -22,7 +24,7 @@ class AnfrageDtoMapperTest {
 
     private final AnfrageDokumentRepository dokumente = mock(AnfrageDokumentRepository.class);
     private final AusgangsGeschaeftsDokumentService ausgangsDokumente = mock(AusgangsGeschaeftsDokumentService.class);
-    private final AnfrageDtoMapper mapper = new AnfrageDtoMapper(dokumente, ausgangsDokumente);
+    private final AnfrageDtoMapper mapper = new AnfrageDtoMapper(dokumente, ausgangsDokumente, TestSteuer.nettopreise(Steuerart.REGEL));
 
     private Anfrage anfrage() {
         Kunde kunde = new Kunde();

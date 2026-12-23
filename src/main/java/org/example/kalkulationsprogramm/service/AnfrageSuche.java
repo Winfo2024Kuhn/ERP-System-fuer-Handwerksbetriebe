@@ -52,9 +52,8 @@ public class AnfrageSuche {
             String anfragesnummer,
             String q,
             boolean nurOhneProjekt) {
-        return findeGefiltert(jahr, kundenname, bauvorhaben, anfragesnummer, q, nurOhneProjekt).stream()
-                .map(anfrageDtoMapper::zuDto)
-                .collect(Collectors.toList());
+        return anfrageDtoMapper.zuDtos(
+                findeGefiltert(jahr, kundenname, bauvorhaben, anfragesnummer, q, nurOhneProjekt));
     }
 
     /**
@@ -97,13 +96,8 @@ public class AnfrageSuche {
         int gesamt = alle.size();
         int von = Math.min(seite * seitenGroesse, gesamt);
         int bis = Math.min(von + seitenGroesse, gesamt);
-        List<AnfrageResponseDto> mapped = alle.subList(von, bis).stream()
-                .map(a -> {
-                    AnfrageResponseDto dto = anfrageDtoMapper.zuDto(a);
-                    dto.setAusWebseite(a.getId() != null && webseitenIds.contains(a.getId()));
-                    return dto;
-                })
-                .collect(Collectors.toList());
+        List<AnfrageResponseDto> mapped = anfrageDtoMapper.zuDtos(alle.subList(von, bis));
+        mapped.forEach(dto -> dto.setAusWebseite(dto.getId() != null && webseitenIds.contains(dto.getId())));
 
         return new AnfrageSeiteResponseDto(mapped, gesamt, seite, seitenGroesse);
     }

@@ -6,6 +6,7 @@ import { VerlaufKnoepfe, type VerlaufKnoepfeProps } from './VerlaufKnoepfe';
 import { EinfuegenMenue } from './kopf/EinfuegenMenue';
 import { KOPF_KNOPF } from './kopf/MenueEintrag';
 import { SpeicherStand } from './kopf/SpeicherStand';
+import type { AenderungsLage } from './schliessen/offeneAenderungen';
 import { VersendenMenue } from './kopf/VersendenMenue';
 import { WeitereAktionenMenue } from './kopf/WeitereAktionenMenue';
 
@@ -21,9 +22,12 @@ interface DocumentEditorHeaderProps {
      */
     istGebucht: boolean;
     saving: boolean;
-    hasUnsavedChanges: boolean;
+    /** Stand der offenen Änderungen (siehe schliessen/offeneAenderungen). */
+    lage: AenderungsLage;
     dokument: AusgangsGeschaeftsDokument | null;
     emailLoading: boolean;
+    /** Warum Drucken und Versenden gerade gesperrt sind (z. B. Umsatzsteuer nicht geladen). */
+    versandSperrgrund?: string | null;
     onClose: () => void;
     onSave: () => void;
     onOpenTextbausteinPicker: () => void;
@@ -70,9 +74,10 @@ export function DocumentEditorHeader({
     isLocked,
     istGebucht,
     saving,
-    hasUnsavedChanges,
+    lage,
     dokument,
     emailLoading,
+    versandSperrgrund,
     onClose,
     onSave,
     onOpenTextbausteinPicker,
@@ -172,15 +177,16 @@ export function DocumentEditorHeader({
                     className="hidden"
                     accept=".xml,.x83,.gaeb"
                 />
-                {!isLocked && <SpeicherStand saving={saving} hasUnsavedChanges={hasUnsavedChanges} onSave={onSave} />}
+                {(!isLocked || lage === 'nichtSpeicherbar') && <SpeicherStand saving={saving} lage={lage} onSave={onSave} />}
                 {verlaufKnopf}
                 <WeitereAktionenMenue
                     onGaebImport={isLocked ? undefined : onGaebImport}
                     onPrint={nurAnsehen ? undefined : onPrint}
                     onSendDraft={nurAnsehen ? undefined : onSendDraft}
                     emailLoading={emailLoading}
+                    sperrgrund={versandSperrgrund}
                 />
-                {!nurAnsehen && <VersendenMenue emailLoading={emailLoading} onSendEmail={onSendEmail} onExport={onExport} />}
+                {!nurAnsehen && <VersendenMenue emailLoading={emailLoading} sperrgrund={versandSperrgrund} onSendEmail={onSendEmail} onExport={onExport} />}
             </div>
         </div>
     );

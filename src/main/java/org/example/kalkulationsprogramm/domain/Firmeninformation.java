@@ -51,6 +51,13 @@ public class Firmeninformation {
     private String handelsregister;
     private String handelsregisterNummer;
 
+    /**
+     * Kleinunternehmer nach § 19 UStG: Neue Angebote, Auftragsbestätigungen und Rechnungen haben
+     * keine Umsatzsteuer. Bestehende Dokumente ändert der Schalter nicht (siehe {@link Steuerart}).
+     */
+    @Column(name = "kleinunternehmer", nullable = false)
+    private boolean kleinunternehmer = false;
+
     // Bankverbindung
     private String bankName;
     private String iban;

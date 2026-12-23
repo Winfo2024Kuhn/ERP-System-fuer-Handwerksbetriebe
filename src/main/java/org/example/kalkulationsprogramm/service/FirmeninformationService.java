@@ -96,6 +96,9 @@ public class FirmeninformationService {
         fi.setUstIdNr(dto.getUstIdNr());
         fi.setHandelsregister(dto.getHandelsregister());
         fi.setHandelsregisterNummer(dto.getHandelsregisterNummer());
+        if (dto.getKleinunternehmer() != null) {
+            fi.setKleinunternehmer(dto.getKleinunternehmer());
+        }
         fi.setBankName(dto.getBankName());
         fi.setIban(dto.getIban());
         fi.setBic(dto.getBic());
@@ -320,6 +323,7 @@ public class FirmeninformationService {
         FirmeninformationDto dto = new FirmeninformationDto();
         dto.setId(fi.getId());
         dto.setFirmenname(fi.getFirmenname());
+        dto.setKleinunternehmer(fi.isKleinunternehmer());
         dto.setStrasse(fi.getStrasse());
         dto.setPlz(fi.getPlz());
         dto.setOrt(fi.getOrt());

@@ -7,11 +7,13 @@ import org.example.kalkulationsprogramm.domain.DokumentFreigabe;
 import org.example.kalkulationsprogramm.domain.FreigabeQuellTyp;
 import org.example.kalkulationsprogramm.domain.FreigabeStatus;
 import org.example.kalkulationsprogramm.domain.Kunde;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.repository.AnfrageDokumentRepository;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.repository.DokumentFreigabeRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
+import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.example.kalkulationsprogramm.util.EmailHtmlSanitizer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -275,7 +277,7 @@ class DokumentFreigabeServiceTest {
                 .thenReturn(positionenJson);
         when(ausgangsGeschaeftsDokumentService.markiereAlternativenAlsBeauftragt(eq(positionenJson), any()))
                 .thenReturn("{\"merged\":true}");
-        when(ausgangsGeschaeftsDokumentService.erstellen(any())).thenReturn(null);
+        when(ausgangsGeschaeftsDokumentService.erstelleZuAngenommenemPreis(any(), any())).thenReturn(null);
 
         // "fremd-999" ist nicht optional → muss verworfen werden (Tamper-Schutz).
         DokumentFreigabe result = service.akzeptiere(
@@ -291,7 +293,7 @@ class DokumentFreigabeServiceTest {
         // AB wurde mit den zusammengeführten Positionen und neuem Netto (1200) erzeugt.
         ArgumentCaptor<AusgangsGeschaeftsDokumentErstellenDto> captor =
                 ArgumentCaptor.forClass(AusgangsGeschaeftsDokumentErstellenDto.class);
-        verify(ausgangsGeschaeftsDokumentService).erstellen(captor.capture());
+        verify(ausgangsGeschaeftsDokumentService).erstelleZuAngenommenemPreis(captor.capture(), any());
         assertThat(captor.getValue().getPositionenJson()).isEqualTo("{\"merged\":true}");
         assertThat(captor.getValue().getBetragNetto()).isEqualByComparingTo("1200.00");
         assertThat(captor.getValue().getTyp()).isEqualTo(AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG);
@@ -318,7 +320,7 @@ class DokumentFreigabeServiceTest {
                 .thenReturn("{\"bereinigt\":true}");
         when(ausgangsGeschaeftsDokumentService.summeAusgewaehlterAlternativenNetto(eq(positionenJson), any()))
                 .thenReturn(BigDecimal.ZERO);
-        when(ausgangsGeschaeftsDokumentService.erstellen(any())).thenReturn(null);
+        when(ausgangsGeschaeftsDokumentService.erstelleZuAngenommenemPreis(any(), any())).thenReturn(null);
 
         DokumentFreigabe result = service.akzeptiere(
                 "uuid-fremd", "1.2.3.4", "UA", "max@mustermann.de",
@@ -333,7 +335,7 @@ class DokumentFreigabeServiceTest {
         // sonst blieben die abgelehnten Zusatzpositionen in der verbindlichen AB stehen.
         ArgumentCaptor<AusgangsGeschaeftsDokumentErstellenDto> captor =
                 ArgumentCaptor.forClass(AusgangsGeschaeftsDokumentErstellenDto.class);
-        verify(ausgangsGeschaeftsDokumentService).erstellen(captor.capture());
+        verify(ausgangsGeschaeftsDokumentService).erstelleZuAngenommenemPreis(captor.capture(), any());
         assertThat(captor.getValue().getPositionenJson()).isEqualTo("{\"bereinigt\":true}");
     }
 
@@ -368,7 +370,7 @@ class DokumentFreigabeServiceTest {
                 .thenReturn(snapshotJson);
         when(ausgangsGeschaeftsDokumentService.markiereAlternativenAlsBeauftragt(eq(snapshotJson), any()))
                 .thenReturn("{\"merged\":true}");
-        when(ausgangsGeschaeftsDokumentService.erstellen(any())).thenReturn(null);
+        when(ausgangsGeschaeftsDokumentService.erstelleZuAngenommenemPreis(any(), any())).thenReturn(null);
 
         DokumentFreigabe result = service.akzeptiere(
                 "uuid-snap", "1.2.3.4", "UA", "max@mustermann.de",
@@ -381,7 +383,7 @@ class DokumentFreigabeServiceTest {
         // AB-Positionen + Netto stammen aus dem Snapshot (1000 + 200), nicht aus 9999.
         ArgumentCaptor<AusgangsGeschaeftsDokumentErstellenDto> captor =
                 ArgumentCaptor.forClass(AusgangsGeschaeftsDokumentErstellenDto.class);
-        verify(ausgangsGeschaeftsDokumentService).erstellen(captor.capture());
+        verify(ausgangsGeschaeftsDokumentService).erstelleZuAngenommenemPreis(captor.capture(), any());
         assertThat(captor.getValue().getPositionenJson()).isEqualTo("{\"merged\":true}");
         assertThat(captor.getValue().getBetragNetto()).isEqualByComparingTo("1200.00");
     }
@@ -599,7 +601,7 @@ class DokumentFreigabeServiceTest {
         AusgangsGeschaeftsDokument ab = new AusgangsGeschaeftsDokument();
         ab.setId(777L);
         ab.setTyp(AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG);
-        when(ausgangsGeschaeftsDokumentService.erstellen(any())).thenReturn(ab);
+        when(ausgangsGeschaeftsDokumentService.erstelleZuAngenommenemPreis(any(), any())).thenReturn(ab);
 
         org.mockito.Mockito.doAnswer(inv -> { ((Runnable) inv.getArgument(0)).run(); return null; })
                 .when(taskExecutor).execute(any());
@@ -659,7 +661,7 @@ class DokumentFreigabeServiceTest {
         ab.setId(778L);
         ab.setTyp(AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG);
         ab.setKunde(kunde);
-        when(ausgangsGeschaeftsDokumentService.erstellen(any())).thenReturn(ab);
+        when(ausgangsGeschaeftsDokumentService.erstelleZuAngenommenemPreis(any(), any())).thenReturn(ab);
 
         org.mockito.Mockito.doAnswer(inv -> { ((Runnable) inv.getArgument(0)).run(); return null; })
                 .when(taskExecutor).execute(any());
@@ -709,7 +711,7 @@ class DokumentFreigabeServiceTest {
         ab.setId(779L);
         ab.setTyp(AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG);
         ab.setDokumentNummer("AB-2026-0001");
-        when(ausgangsGeschaeftsDokumentService.erstellen(any())).thenReturn(ab);
+        when(ausgangsGeschaeftsDokumentService.erstelleZuAngenommenemPreis(any(), any())).thenReturn(ab);
 
         org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
         try {
@@ -1154,7 +1156,7 @@ class DokumentFreigabeServiceTest {
         AusgangsGeschaeftsDokument ab = new AusgangsGeschaeftsDokument();
         ab.setId(124L);
         ab.setTyp(AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG);
-        when(ausgangsGeschaeftsDokumentService.erstellen(any())).thenReturn(ab);
+        when(ausgangsGeschaeftsDokumentService.erstelleZuAngenommenemPreis(any(), any())).thenReturn(ab);
 
         service.akzeptiere("uuid-verlauf", "192.0.2.10", "UA", "max@example.com",
                 "Max", "Mustermann", "Max Mustermann", null,
@@ -1165,9 +1167,10 @@ class DokumentFreigabeServiceTest {
         // Ohne Wahlpositionen erbt die AB den Betrag des Angebots – sonst stünde im Verlauf „–“.
         ArgumentCaptor<AusgangsGeschaeftsDokumentErstellenDto> dto =
                 ArgumentCaptor.forClass(AusgangsGeschaeftsDokumentErstellenDto.class);
-        verify(ausgangsGeschaeftsDokumentService).erstellen(dto.capture());
+        ArgumentCaptor<DokumentSteuer> steuer = ArgumentCaptor.forClass(DokumentSteuer.class);
+        verify(ausgangsGeschaeftsDokumentService).erstelleZuAngenommenemPreis(dto.capture(), steuer.capture());
         assertThat(dto.getValue().getBetragNetto()).isEqualByComparingTo("1000.00");
-        assertThat(dto.getValue().getMwstSatz()).isEqualByComparingTo("0.19");
+        assertThat(steuer.getValue().satz()).isEqualByComparingTo("0.19");
 
         // Beide Verlaufseinträge nennen, ob der Kunde einen früheren Beginn verlangt hat.
         ArgumentCaptor<String> angebotText = ArgumentCaptor.forClass(String.class);
@@ -1315,6 +1318,33 @@ class DokumentFreigabeServiceTest {
     }
 
     @Test
+    void positionsAnsicht_kleinunternehmer_liefertHinweisUndKeineSteuer() {
+        DokumentFreigabe freigabe = pendingFreigabe("uuid-klein");
+        freigabe.setQuellTyp(org.example.kalkulationsprogramm.domain.FreigabeQuellTyp.AUSGANGS_DOKUMENT);
+        freigabe.setQuellDokumentId(123L);
+        freigabe.setPositionenSnapshot("{\"blocks\":[]}");
+        freigabe.setBasisNetto(new BigDecimal("3200.00"));
+        freigabe.setDokumentBetrag(new BigDecimal("3200.00"));
+        freigabe.setMwstSatz(new BigDecimal("0.0000"));
+        when(ausgangsGeschaeftsDokumentService.baueKundenPositionen(any())).thenReturn(List.of());
+        AusgangsGeschaeftsDokument angebot = new AusgangsGeschaeftsDokument();
+        angebot.wendeSteuerartAn(Steuerart.KLEINUNTERNEHMER);
+        when(ausgangsGeschaeftsDokumentRepository.findById(123L)).thenReturn(Optional.of(angebot));
+
+        var ansicht = service.ladePositionsAnsicht(freigabe);
+
+        assertThat(ansicht.mwstProzent()).isEqualByComparingTo("0");
+        assertThat(ansicht.steuerHinweis()).isEqualTo("Steuerfrei als Kleinunternehmer nach § 19 UStG.");
+
+        // Altbestand mit 0 % ohne Kleinunternehmer: kein Hinweis auf § 19
+        angebot.wendeSteuerAn(Steuerart.REGEL, new BigDecimal("0.0000"));
+        assertThat(service.ladePositionsAnsicht(freigabe).steuerHinweis()).isNull();
+
+        freigabe.setMwstSatz(new BigDecimal("0.1900"));
+        assertThat(service.ladePositionsAnsicht(freigabe).steuerHinweis()).isNull();
+    }
+
+    @Test
     void akzeptiere_angebotOhneBetrag_abRechnetNettoAusPositionenUndUebernimmtMwst() {
         DokumentFreigabe pending = pendingFreigabe("uuid-ohne-betrag");
         when(repository.findByUuid("uuid-ohne-betrag")).thenReturn(Optional.of(pending));
@@ -1328,17 +1358,18 @@ class DokumentFreigabeServiceTest {
         angebot.setMwstSatz(new BigDecimal("0.07"));
         when(ausgangsGeschaeftsDokumentRepository.findById(123L)).thenReturn(Optional.of(angebot));
         when(ausgangsGeschaeftsDokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(ausgangsGeschaeftsDokumentService.erstellen(any())).thenReturn(null);
+        when(ausgangsGeschaeftsDokumentService.erstelleZuAngenommenemPreis(any(), any())).thenReturn(null);
 
         service.akzeptiere("uuid-ohne-betrag", "192.0.2.10", "UA", "max@example.com",
                 "Max", "Mustermann", "Max Mustermann");
 
         ArgumentCaptor<AusgangsGeschaeftsDokumentErstellenDto> dto =
                 ArgumentCaptor.forClass(AusgangsGeschaeftsDokumentErstellenDto.class);
-        verify(ausgangsGeschaeftsDokumentService).erstellen(dto.capture());
+        ArgumentCaptor<DokumentSteuer> steuer = ArgumentCaptor.forClass(DokumentSteuer.class);
+        verify(ausgangsGeschaeftsDokumentService).erstelleZuAngenommenemPreis(dto.capture(), steuer.capture());
         assertThat(dto.getValue().getBetragNetto()).isEqualByComparingTo("500.00");
         // Ermäßigter Satz des Angebots statt Standard 19 %
-        assertThat(dto.getValue().getMwstSatz()).isEqualByComparingTo("0.07");
+        assertThat(steuer.getValue().satz()).isEqualByComparingTo("0.07");
     }
 
     @Test

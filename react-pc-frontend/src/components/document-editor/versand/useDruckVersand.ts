@@ -4,6 +4,8 @@ import { druckePdf, erzeugePdf, legePdfAb } from './pdfAblage';
 import { halteStandFest } from '../../dokument/staende/staendeApi';
 import type { VersandKontext } from './versandTypen';
 
+const STAND_FEHLT = 'Der Ausdruck steht nicht im Verlauf: Deine letzten Änderungen sind nicht gespeichert, weil du das Dokument gerade nicht bearbeitest.';
+
 export interface DruckOptionen {
     withBackground: boolean;
     isFinal: boolean;
@@ -32,9 +34,10 @@ export function useDruckVersand(k: VersandKontext) {
             const endgueltig = optionen.isFinal || k.istRechnung;
             if (endgueltig) {
                 k.versandDatum.uebernehmen();
-                await k.handleSave();
+                if (!(await k.sichern(true)).ok) return;
                 if (!k.dokument?.id) throw new Error('Dokument muss zuerst gespeichert werden');
-                if (!(await k.bucheDokument())) throw new Error('Buchung fehlgeschlagen');
+                // Den Grund hat bucheDokument schon gemeldet.
+                if (!(await k.bucheDokument())) return;
             }
 
             const anfrage = await k.createPdfRequest(!endgueltig);
@@ -52,7 +55,8 @@ export function useDruckVersand(k: VersandKontext) {
             } else if (k.dokument?.id && !k.standAnsicht) {
                 // Druck ohne PDF-Ablage: Stand für den Verlauf festhalten. Er soll dem
                 // Gedruckten entsprechen, also offene Änderungen vorher speichern.
-                if (!k.hasUnsavedChanges || await k.handleSave()) await halteStandFest(k.dokument.id, toast.warning);
+                if (k.lage === 'nichtSpeicherbar') toast.warning(STAND_FEHLT);
+                else if ((await k.sichern()).ok) await halteStandFest(k.dokument.id, toast.warning);
             }
             druckePdf(pdf);
             // Verlauf-Reset nur beim endgültigen Druck, der Vorschau-Druck lässt ihn stehen.

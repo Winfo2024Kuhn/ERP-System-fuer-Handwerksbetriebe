@@ -7,10 +7,12 @@ import org.example.kalkulationsprogramm.domain.Anrede;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
 import org.example.kalkulationsprogramm.domain.Kunde;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.service.AutoAuftragsbestaetigungVersandService.VorlagenDaten;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.ContentBlockDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.KopfdatenDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.RechnungDto;
+import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
@@ -102,7 +104,7 @@ class AutoAuftragsbestaetigungVersandServicePreview {
                 null,
                 ab.getBetragNetto(),
                 null
-        );
+        , DokumentSteuer.fuer(Steuerart.REGEL));
 
         byte[] pdf = new RechnungPdfService().generatePdfBytes(dto);
 

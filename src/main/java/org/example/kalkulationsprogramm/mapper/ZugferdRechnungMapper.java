@@ -34,7 +34,7 @@ import org.springframework.stereotype.Component;
 /**
  * Baut aus den Daten, aus denen das sichtbare PDF entsteht, die Daten der eingebetteten
  * E-Rechnung. Die Beträge folgen genau dem Summenblock im PDF
- * ({@code RechnungPdfService#addSummenBlock}) – XML und Papier müssen auf den Cent übereinstimmen:
+ * ({@code RechnungSummenPdf}) – XML und Papier müssen auf den Cent übereinstimmen:
  * <ul>
  * <li>Jede berechnete Position bis zum Abschluss-Block wird eine Rechnungszeile mit ihrem
  *     Zeilenbetrag aus dem PDF; Alternativ- und Bedarfspositionen zählen wie dort nicht mit.</li>
@@ -45,9 +45,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class ZugferdRechnungMapper {
-
-    /** Wie im PDF-Summenblock und in der Editor-Vorschau (ClosureBlock.tsx): fest 19 %. */
-    static final BigDecimal MWST_SATZ_PROZENT = new BigDecimal("19");
 
     /** Zahlungsziel, das der Editor ohne Angabe druckt (helpers.ts#DEFAULT_ZAHLUNGSZIEL_TAGE). */
     static final int STANDARD_ZAHLUNGSZIEL_TAGE = 8;
@@ -86,7 +83,10 @@ public class ZugferdRechnungMapper {
         daten.setKundenName(kopf.kundenName());
         daten.setKundennummer(kopf.kundennummer());
         uebernimmAnschrift(daten, kopf.kundenName(), kopf.kundenAdresse());
-        daten.setMwstSatz(MWST_SATZ_PROZENT);
+        // Steuerart und Satz sind dieselben wie im PDF-Summenblock
+        BigDecimal satz = rechnung.steuer().prozent();
+        daten.setSteuerart(rechnung.steuer().steuerart());
+        daten.setMwstSatz(satz);
 
         // Das PDF summiert nur bis zum Abschluss-Block (CLOSURE); was danach steht, ist Schlusstext.
         BigDecimal positionenNetto = BigDecimal.ZERO;
@@ -97,7 +97,7 @@ public class ZugferdRechnungMapper {
             }
             if (block.isService() && block.gesamt() != null && !block.optional()) {
                 positionenNetto = positionenNetto.add(block.gesamt());
-                positionen.add(alsPosition(block));
+                positionen.add(alsPosition(block, satz));
             }
         }
 
@@ -108,7 +108,7 @@ public class ZugferdRechnungMapper {
         BigDecimal rabatt = RabattRechner.rabattBetrag(netto, rechnung.globalRabattProzent());
         if (rabatt.signum() != 0) {
             daten.getAbzuege().add(new ZugferdAbzug(RabattRechner.rabattText(rechnung.globalRabattProzent()),
-                    rabatt, MWST_SATZ_PROZENT));
+                    rabatt, satz));
         }
         BigDecimal zahlbetragNetto = RabattRechner.normalisiereBetrag(netto).subtract(rabatt);
 
@@ -120,7 +120,7 @@ public class ZugferdRechnungMapper {
         if ("Schlussrechnung".equalsIgnoreCase(kopf.dokumentTyp()) && hatBasisdokument && verlauf.positionen() != null) {
             for (AbrechnungspositionPdfDto vorher : verlauf.positionen()) {
                 if (vorher.betragNetto() != null && vorher.betragNetto().signum() != 0) {
-                    daten.getAbzuege().add(new ZugferdAbzug(abzugsText(vorher), vorher.betragNetto(), MWST_SATZ_PROZENT));
+                    daten.getAbzuege().add(new ZugferdAbzug(abzugsText(vorher), vorher.betragNetto(), satz));
                     zahlbetragNetto = zahlbetragNetto.subtract(vorher.betragNetto());
                 }
                 if (!istLeer(vorher.dokumentNummer())) {
@@ -152,11 +152,11 @@ public class ZugferdRechnungMapper {
         return daten;
     }
 
-    private static ZugferdArtikelPosition alsPosition(ContentBlockDto block) {
+    private static ZugferdArtikelPosition alsPosition(ContentBlockDto block, BigDecimal satz) {
         ZugferdArtikelPosition position = new ZugferdArtikelPosition(null, bezeichnung(block), block.menge(),
                 block.einheit(), block.einzelpreis(), null, block.gesamt());
         position.setBeschreibung(ohneHtml(block.beschreibungHtml()));
-        position.setMwstSatz(MWST_SATZ_PROZENT);
+        position.setMwstSatz(satz);
         position.setRabattProzent(block.rabattProzent());
         return position;
     }
@@ -178,7 +178,7 @@ public class ZugferdRechnungMapper {
             }
             position.setBeschreibung(bezug.toString());
         }
-        position.setMwstSatz(MWST_SATZ_PROZENT);
+        position.setMwstSatz(rechnung.steuer().prozent());
         return position;
     }
 

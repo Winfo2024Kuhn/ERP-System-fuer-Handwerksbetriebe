@@ -10,6 +10,7 @@ import java.util.TreeSet;
 import org.example.kalkulationsprogramm.domain.Produktkategorie;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.dto.Projekt.KategoriePerformanceDto;
+import org.example.kalkulationsprogramm.service.steuer.ProjektNettopreise;
 
 /**
  * Umsatz und Ergebnis je Hauptkategorie (rein, ohne Spring), Jahr gegen Vorjahr. Umsatz = Nettosumme der
@@ -24,10 +25,15 @@ final class KategoriePerformanceRechnung {
     private KategoriePerformanceRechnung() {
     }
 
-    /** Beide Listen bereits auf den gewählten Zeitraum (Jahr oder Monat) begrenzt. */
-    static List<KategoriePerformanceDto> berechne(List<UmsatzRechnung> dieses, List<UmsatzRechnung> vorjahr) {
-        Map<String, Kategorie> jetzt = jeKategorie(dieses);
-        Map<String, Kategorie> davor = jeKategorie(vorjahr);
+    /**
+     * Beide Listen bereits auf den gewählten Zeitraum (Jahr oder Monat) begrenzt.
+     *
+     * @param nettopreise rechnen den Bruttopreis der Projekte auf netto um
+     */
+    static List<KategoriePerformanceDto> berechne(List<UmsatzRechnung> dieses, List<UmsatzRechnung> vorjahr,
+            ProjektNettopreise nettopreise) {
+        Map<String, Kategorie> jetzt = jeKategorie(dieses, nettopreise);
+        Map<String, Kategorie> davor = jeKategorie(vorjahr, nettopreise);
         Set<String> namen = new TreeSet<>(jetzt.keySet());
         namen.addAll(davor.keySet());
         return namen.stream().map(name -> {
@@ -45,7 +51,7 @@ final class KategoriePerformanceRechnung {
         }).toList();
     }
 
-    private static Map<String, Kategorie> jeKategorie(List<UmsatzRechnung> rechnungen) {
+    private static Map<String, Kategorie> jeKategorie(List<UmsatzRechnung> rechnungen, ProjektNettopreise nettopreise) {
         Map<String, Kategorie> ergebnis = new LinkedHashMap<>();
         for (UmsatzRechnung rechnung : rechnungen) {
             Projekt projekt = rechnung.projekt();
@@ -56,7 +62,7 @@ final class KategoriePerformanceRechnung {
             kategorie.umsatz += rechnung.netto();
             if (projekt.getId() == null || kategorie.projektIds.add(projekt.getId())) {
                 kategorie.stueckzahl++;
-                kategorie.gewinn += ProjektNachkalkulation.gewinn(projekt);
+                kategorie.gewinn += ProjektNachkalkulation.gewinn(projekt, nettopreise);
             }
         }
         return ergebnis;

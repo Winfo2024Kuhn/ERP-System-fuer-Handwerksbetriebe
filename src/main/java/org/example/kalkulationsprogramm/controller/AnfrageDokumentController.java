@@ -23,6 +23,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -157,8 +158,8 @@ public class AnfrageDokumentController {
             AnfrageDokumentResponseDto dto = anfrageDokumentMapper.toDto(dokument);
 
             return ResponseEntity.status(HttpStatus.CREATED).body(dto);
-        } catch (FirmenstammdatenUnvollstaendigException e) {
-            // Fehlende Firmendaten: sprechende 422-Antwort über den RestExceptionHandler
+        } catch (FirmenstammdatenUnvollstaendigException | ResponseStatusException e) {
+            // Fehlende Firmendaten oder 0 % ohne Grund: sprechende Antwort über den RestExceptionHandler
             throw e;
         } catch (Exception e) {
             log.error("ZUGFeRD-Erstellung für Anfrage {} fehlgeschlagen", anfrageID, e);

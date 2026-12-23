@@ -4,9 +4,11 @@ import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.dto.Feiertag.FeiertageVorschauDto;
 import org.example.kalkulationsprogramm.dto.FirmeninformationDto;
 import org.example.kalkulationsprogramm.dto.SteuerberaterKontaktDto;
+import org.example.kalkulationsprogramm.dto.UmsatzsteuerDto;
 import org.example.kalkulationsprogramm.service.FeiertageVorschauService;
 import org.example.kalkulationsprogramm.service.FirmeninformationService;
 import org.example.kalkulationsprogramm.service.SteuerberaterKontaktService;
+import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -27,6 +29,7 @@ public class FirmaController {
     private final FirmeninformationService firmeninformationService;
     private final SteuerberaterKontaktService steuerberaterKontaktService;
     private final FeiertageVorschauService feiertageVorschauService;
+    private final SteuerartErmittlung steuerartErmittlung;
 
     // ==================== FIRMENINFORMATION ====================
 
@@ -38,6 +41,15 @@ public class FirmaController {
     @PutMapping
     public ResponseEntity<FirmeninformationDto> speichernFirmeninformation(@RequestBody FirmeninformationDto dto) {
         return ResponseEntity.ok(firmeninformationService.speichern(dto));
+    }
+
+    /**
+     * Welche Umsatzsteuer neue Dokumente bekommen. Liest jeder Angemeldete, weil Editor, Projekte
+     * und Anfragen den Satz zum Rechnen brauchen.
+     */
+    @GetMapping("/umsatzsteuer")
+    public ResponseEntity<UmsatzsteuerDto> umsatzsteuer() {
+        return ResponseEntity.ok(UmsatzsteuerDto.aus(steuerartErmittlung.aktuell()));
     }
 
     /**

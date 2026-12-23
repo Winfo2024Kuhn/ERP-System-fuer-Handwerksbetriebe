@@ -50,6 +50,57 @@ describe('useFirmaDaten', () => {
     });
 });
 
+describe('useFirmaDaten – Kleinunternehmer umschalten', () => {
+    async function vorbereiten(gespeichert: boolean, neu: boolean) {
+        const fetchMock = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) =>
+            antwort(init?.body ? JSON.parse(String(init.body)) : { id: 1, firmenname: 'Mustermann GmbH', kleinunternehmer: gespeichert }));
+        vi.stubGlobal('fetch', fetchMock);
+        const { result } = renderHook(() => useFirmaDaten(), { wrapper });
+        await act(() => result.current.ladeFirma());
+        act(() => result.current.aendern({ kleinunternehmer: neu }));
+        const gesendet = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT').map(([, init]) => JSON.parse(String(init.body)));
+        return { result, gesendet };
+    }
+
+    it('fragt vor dem Einschalten nach und speichert erst nach „Speichern“', async () => {
+        const user = userEvent.setup();
+        const { result, gesendet } = await vorbereiten(false, true);
+        let fertig: Promise<boolean> = Promise.resolve(false);
+        act(() => { fertig = result.current.speichern(); });
+
+        expect(await screen.findByText(/Neue Angebote, Auftragsbestätigungen und Rechnungen entstehen ohne Umsatzsteuer\./)).toBeInTheDocument();
+        expect(screen.getByText(/Bestehende Dokumente bleiben, wie sie sind\./)).toHaveTextContent(
+            /Ausnahmen: .*schon eine Rechnung mit Umsatzsteuer.*Rechnung aus Storno.*Auftragsbestätigung.*online annimmt/);
+        expect(gesendet()).toHaveLength(0);
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
+        await act(async () => { expect(await fertig).toBe(true); });
+        expect(gesendet()[0]).toMatchObject({ kleinunternehmer: true });
+
+        // Danach gilt der neue Stand: noch einmal speichern fragt nicht mehr.
+        await act(async () => { expect(await result.current.speichern()).toBe(true); });
+        expect(gesendet()).toHaveLength(2);
+    });
+
+    it('Abbrechen speichert nichts und lässt die Eingabe stehen', async () => {
+        const user = userEvent.setup();
+        const { result, gesendet } = await vorbereiten(true, false);
+        let fertig: Promise<boolean> = Promise.resolve(true);
+        act(() => { fertig = result.current.speichern(); });
+
+        expect(await screen.findByText(/Neue Angebote, Auftragsbestätigungen und Rechnungen entstehen wieder mit Umsatzsteuer\./)).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Abbrechen' }));
+        await act(async () => { expect(await fertig).toBe(false); });
+        expect(gesendet()).toHaveLength(0);
+        expect(result.current.firma?.kleinunternehmer).toBe(false);
+    });
+
+    it('fragt nicht, wenn sich daran nichts geändert hat', async () => {
+        const { result, gesendet } = await vorbereiten(true, true);
+        await act(async () => { expect(await result.current.speichern()).toBe(true); });
+        expect(gesendet()).toHaveLength(1);
+    });
+});
+
 describe('useFirmenLogo', () => {
     it('lehnt falschen Dateityp und zu große Dateien ohne Anfrage ab', async () => {
         const fetchMock = vi.fn();

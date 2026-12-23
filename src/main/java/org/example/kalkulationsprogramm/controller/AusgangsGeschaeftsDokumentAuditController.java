@@ -61,7 +61,7 @@ public class AusgangsGeschaeftsDokumentAuditController {
         StringBuilder csv = new StringBuilder();
         csv.append("ChainIndex;Zeitpunkt;Aktion;DokumentNummer;Typ;BetragNetto;BetragBrutto;")
            .append("Gebucht;Storniert;DigitalAngenommen;BearbeiterId;Begruendung;IpAdresse;")
-           .append("InhaltHash;PreviousHash;EntryHash\n");
+           .append("InhaltHash;PreviousHash;EntryHash;Steuerart\n");
 
         for (AusgangsGeschaeftsDokumentAudit a : eintraege) {
             csv.append(a.getChainIndex() != null ? a.getChainIndex().toString() : "").append(';');
@@ -79,7 +79,8 @@ public class AusgangsGeschaeftsDokumentAuditController {
             csv.append(esc(a.getIpAdresse())).append(';');
             csv.append(a.getInhaltHash() != null ? a.getInhaltHash() : "").append(';');
             csv.append(a.getPreviousHash() != null ? a.getPreviousHash() : "").append(';');
-            csv.append(a.getEntryHash() != null ? a.getEntryHash() : "").append('\n');
+            csv.append(a.getEntryHash() != null ? a.getEntryHash() : "").append(';');
+            csv.append(a.getSteuerart().name()).append('\n');
         }
 
         String filename = "audit_ausgangsdokumente_" + von + "_bis_" + bis + ".csv";

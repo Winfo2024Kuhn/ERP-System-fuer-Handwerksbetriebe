@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '../ui/toast';
 import { ConfirmProvider } from '../ui/confirm-dialog';
 import DocumentEditor from './index';
+import { DOKUMENT_MIT_STEUER } from './steuer/steuerTestHilfe';
 
 /**
  * Karten im Bauabschnitt über die echte Oberfläche: herausholen (mit
@@ -31,6 +32,7 @@ const dokument = {
     id: 1, typ: 'ANGEBOT', dokumentNummer: 'AG-2026/11/00001', datum: '2026-11-05', betreff: 'Rohbau',
     betragNetto: 100, htmlInhalt: '', positionenJson: JSON.stringify({ blocks: BLOECKE, globalRabatt: 0 }),
     kundenName: 'Max Mustermann', rechnungsadresse: ADRESSE, rechnungsadresseOverride: ADRESSE,
+    ...DOKUMENT_MIT_STEUER,
     gebucht: false, storniert: false, bearbeitbar: true, zahlungszielTage: 14,
 };
 

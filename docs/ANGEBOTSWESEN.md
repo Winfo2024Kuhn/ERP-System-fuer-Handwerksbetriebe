@@ -35,7 +35,7 @@ Die Nummer wird beim ersten Speichern vergeben (mitgeliefert `{Kürzel}-JJJJ/MM/
 | `dokumentNummer` | z. B. `AG-2026/10/00012`, Muster einstellbar unter Einstellungen → Nummern für Belege. Hat die Anfrage keine eigene Nummer, steht sie dort als „Anfragenummer“, sonst als „Angebotsnummer“ |
 | `betreff` | Betreff/Titel, beim Anlegen aus der Anfrage meist das Bauvorhaben |
 | `positionenJson` | Leistungen, Texte, Bauabschnitte, Wahlpositionen, Rabatt |
-| `betragNetto` / `betragBrutto` / `mwstSatz` | Beträge, MwSt-Standard 19 % |
+| `betragNetto` / `betragBrutto` / `mwstSatz` / `steuerart` | Beträge und Umsatzsteuer (19 % oder Kleinunternehmer, siehe `RECHNUNGSWESEN.md` 5.3) |
 | `anfrage` / `projekt` / `kunde` | Zuordnung |
 | `versandDatum` | Gesetzt beim endgültigen E-Mail-Versand |
 | `digitalAngenommen` | `true` nach digitaler Annahme → Angebot ist **verbindlich und gesperrt** |

@@ -114,7 +114,8 @@ class FlywayMigrationenTest {
             Map.entry("V470__kunde_kundenart_ustid_leitweg.sql", -1145996734),
             Map.entry("V471__lieferant_artikelnummer_ignoriert.sql", -910258882),
             Map.entry("V472__lieferant_bankverbindung_gezahlt_bestaetigen.sql", 382773879),
-            Map.entry("V473__nummern_fuer_belege.sql", -454780129));
+            Map.entry("V473__nummern_fuer_belege.sql", -454780129),
+            Map.entry("V474__steuerart_kleinunternehmer.sql", 1379141286));
 
     private static final char BOM = 0xFEFF;
 

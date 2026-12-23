@@ -83,6 +83,11 @@ public class AusgangsGeschaeftsDokumentAudit {
     @Column(name = "mwst_satz", precision = 5, scale = 4)
     private BigDecimal mwstSatz;
 
+    /** Steuerart des Dokuments; geht nur als Abweichung von REGEL in den Hash ein. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30, columnDefinition = "VARCHAR(30)")
+    private Steuerart steuerart = Steuerart.REGEL;
+
     @Column(name = "abschlags_nummer")
     private Integer abschlagsNummer;
 
@@ -173,6 +178,7 @@ public class AusgangsGeschaeftsDokumentAudit {
         audit.setBetragNetto(d.getBetragNetto());
         audit.setBetragBrutto(d.getBetragBrutto());
         audit.setMwstSatz(d.getMwstSatz());
+        audit.setSteuerart(d.getSteuerart());
         audit.setAbschlagsNummer(d.getAbschlagsNummer());
 
         audit.setProjektId(d.getProjekt() != null ? d.getProjekt().getId() : null);
@@ -205,6 +211,10 @@ public class AusgangsGeschaeftsDokumentAudit {
      * stabil bleiben — sonst wird die ganze Kette ungültig. Felder werden mit
      * {@code |} getrennt, NULLs als leerer String, Zeitstempel ISO-8601 in
      * Mikrosekundenpräzision.
+     *
+     * <p>Die Steuerart kam später dazu (V474) und hängt nur bei einem anderen Wert als
+     * {@link Steuerart#REGEL} hinten dran: Alle älteren Einträge tragen REGEL und behalten damit
+     * ihren Hash, eine nachträglich geänderte Steuerart fällt trotzdem auf.
      */
     public String canonicalForm() {
         StringBuilder sb = new StringBuilder(512);
@@ -234,6 +244,9 @@ public class AusgangsGeschaeftsDokumentAudit {
         sb.append(geaendertAm != null ? geaendertAm.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME) : "").append('|');
         sb.append(emptyIfNull(aenderungsgrund)).append('|');
         sb.append(emptyIfNull(ipAdresse));
+        if (steuerart != Steuerart.REGEL) {
+            sb.append('|').append(steuerart);
+        }
         return sb.toString();
     }
 

@@ -24,6 +24,7 @@ import org.example.kalkulationsprogramm.service.RechnungPdfService.KopfdatenDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.LayoutDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.RechnungDto;
 import org.example.kalkulationsprogramm.service.mail.SentMailArchiver;
+import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.example.kalkulationsprogramm.util.Briefanrede;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Element;
@@ -740,7 +741,7 @@ public class AutoAuftragsbestaetigungVersandService
         // Ein explizit gesetzter betragNetto (Fall "Kunde hat Alternativen mitbeauftragt",
         // siehe DokumentFreigabeService) enthaelt den Rabatt bereits. Dann darf der
         // Prozentsatz NICHT zusaetzlich mitgegeben werden, sonst zieht
-        // RechnungPdfService#addSummenBlock ihn ein zweites Mal ab.
+        // RechnungSummenPdf ihn ein zweites Mal ab.
         BigDecimal expliziterNetto = ab.getBetragNetto();
         BigDecimal globalRabatt = expliziterNetto != null
                 ? null
@@ -757,7 +758,8 @@ public class AutoAuftragsbestaetigungVersandService
                 globalRabatt,                  // Pauschalrabatt aus dem Angebot
                 null,                          // Abrechnungsverlauf
                 expliziterNetto,               // expliziter Netto-Betrag → AB übernimmt den Wert vom Angebot
-                null);
+                null,
+                DokumentSteuer.aus(ab));
         return rechnungPdfService.generatePdfBytes(dto);
     }
 

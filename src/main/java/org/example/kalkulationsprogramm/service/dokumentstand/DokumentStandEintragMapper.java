@@ -41,7 +41,7 @@ public class DokumentStandEintragMapper {
         for (AusgangsDokumentStandZeile z : zeilen) {
             liste.add(new StandEintragDto(z.id(), z.nummer(), z.art(), z.festgehaltenAm(),
                     namen.get(z.festgehaltenVonId()), namenListe(z.bearbeitetVonIds(), namen), z.betragNetto(),
-                    DokumentStandJson.leseSaetze(z.aenderungen()), z.wiederhergestelltAusNummer(),
+                    z.steuerart(), DokumentStandJson.leseSaetze(z.aenderungen()), z.wiederhergestelltAusNummer(),
                     aktuellerAbdruck.equals(z.inhaltFingerabdruck()), pdfAblage.finde(z.pdfDateiname()).isPresent()));
         }
         return liste;
@@ -54,7 +54,7 @@ public class DokumentStandEintragMapper {
         Map<Long, String> namen = namen(ids);
         return new StandEintragDto(s.getId(), s.getNummer(), s.getArt(), s.getFestgehaltenAm(),
                 namen.get(s.getFestgehaltenVonId()), namenListe(s.getBearbeitetVonIds(), namen), s.getBetragNetto(),
-                DokumentStandJson.leseSaetze(s.getAenderungen()), s.getWiederhergestelltAusNummer(), aktuell,
+                s.getSteuerart(), DokumentStandJson.leseSaetze(s.getAenderungen()), s.getWiederhergestelltAusNummer(), aktuell,
                 pdfAblage.finde(s.getPdfDateiname()).isPresent());
     }
 

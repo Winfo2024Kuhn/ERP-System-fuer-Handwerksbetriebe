@@ -110,8 +110,9 @@ export interface DocumentEditorHandle {
      * Speicher-Roundtrip, bevor sie sich aufloest, damit der Aufrufer
      * (die Seite) erst DANACH die Sperre freigibt: "niemals freigeben,
      * solange ungespeicherte Aenderungen im Editor liegen".
+     * Liefert false, wenn danach noch etwas offen ist (Grund ist gemeldet).
      */
-    speichernFuerFreigabe: () => Promise<void>;
+    speichernFuerFreigabe: () => Promise<boolean>;
 }
 
 export interface KontextDaten {

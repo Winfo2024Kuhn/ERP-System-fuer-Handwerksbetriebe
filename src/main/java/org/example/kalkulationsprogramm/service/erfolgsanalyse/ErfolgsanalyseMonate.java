@@ -8,6 +8,7 @@ import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.dto.Projekt.MonatsumsatzDto;
 import org.example.kalkulationsprogramm.dto.Projekt.UmsatzStatistikDto;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
+import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
@@ -20,7 +21,9 @@ import lombok.RequiredArgsConstructor;
  *       Stornos mindern den Umsatz ihres Monats.</li>
  *   <li>Eingangsrechnungen netto: bezahlte Rechnungen und Gutschriften von Lieferanten nach
  *       Rechnungsdatum (für die Vorsteuer maßgeblich), jede genau einmal – auch wenn sie einem
- *       Projekt zugeordnet ist. Mit Skonto zählt der gezahlte Betrag, auf netto zurückgerechnet.</li>
+ *       Projekt zugeordnet ist. Mit Skonto zählt der gezahlte Betrag, auf netto zurückgerechnet.
+ *       Kleinunternehmer bekommen keine Vorsteuer zurück: Bei ihnen zählt der volle Betrag mit
+ *       Umsatzsteuer. Maßgeblich ist die heutige Firmeneinstellung, auch für frühere Jahre.</li>
  *   <li>Lohnkosten: tatsächlich gezahlte Löhne aus den Lohnabrechnungen ({@link LohnkostenJahr}),
  *       nur für Admins und Geschäftsführung.</li>
  *   <li>Fehlende Lohnabrechnungen je Mitarbeiter und Monat ({@link FehlendeLohnabrechnungen}),
@@ -36,6 +39,7 @@ public class ErfolgsanalyseMonate {
     private final LieferantGeschaeftsdokumentRepository lieferantGeschaeftsdokumentRepository;
     private final ErfolgsanalyseLohnkosten erfolgsanalyseLohnkosten;
     private final FehlendeLohnabrechnungenLader fehlendeLohnabrechnungen;
+    private final SteuerartErmittlung steuerartErmittlung;
 
     /**
      * Füllt die Monatswerte und – nur mit Lohnrecht – die fehlenden Lohnabrechnungen in die Statistik.
@@ -66,8 +70,10 @@ public class ErfolgsanalyseMonate {
         boolean mitLohn = luecken != null;
         double[] umsatz = umsatzJeMonat(rechnungen);
         double[] umsatzVorjahr = umsatzJeMonat(rechnungenVorjahr);
-        double[] eingang = eingangsrechnungenJeMonat(jahr);
-        double[] eingangVorjahr = eingangsrechnungenJeMonat(jahr - 1);
+        // Ohne Vorsteuerabzug kostet eine Eingangsrechnung den vollen Betrag
+        boolean brutto = !steuerartErmittlung.aktuell().weistSteuerAus();
+        double[] eingang = eingangsrechnungenJeMonat(jahr, brutto);
+        double[] eingangVorjahr = eingangsrechnungenJeMonat(jahr - 1, brutto);
         LohnkostenJahr lohn = mitLohn ? erfolgsanalyseLohnkosten.fuerJahr(jahr) : null;
         LohnkostenJahr lohnVorjahr = mitLohn ? erfolgsanalyseLohnkosten.fuerJahr(jahr - 1) : null;
 
@@ -104,13 +110,13 @@ public class ErfolgsanalyseMonate {
         return jeMonat;
     }
 
-    private double[] eingangsrechnungenJeMonat(int jahr) {
+    private double[] eingangsrechnungenJeMonat(int jahr, boolean brutto) {
         double[] jeMonat = new double[13];
         List<LieferantGeschaeftsdokument> docs = lieferantGeschaeftsdokumentRepository
                 .findRechnungenByDatumBetween(LocalDate.of(jahr, 1, 1), LocalDate.of(jahr, 12, 31));
         for (LieferantGeschaeftsdokument gd : docs) {
             if (Boolean.TRUE.equals(gd.getBezahlt()) && gd.getDokumentDatum() != null) {
-                jeMonat[gd.getDokumentDatum().getMonthValue()] += netto(gd);
+                jeMonat[gd.getDokumentDatum().getMonthValue()] += brutto ? brutto(gd) : netto(gd);
             }
         }
         return jeMonat;
@@ -131,6 +137,20 @@ public class ErfolgsanalyseMonate {
             return gezahlt * gd.getBetragNetto().doubleValue() / gd.getBetragBrutto().doubleValue();
         }
         return gezahlt / (1 + mwstAnteil(gd));
+    }
+
+    /**
+     * Voller Betrag mit Umsatzsteuer: gezahlter Betrag, sonst (auch bei Gutschriften) der
+     * Bruttobetrag, sonst netto + Umsatzsteuer der Rechnung.
+     */
+    private static double brutto(LieferantGeschaeftsdokument gd) {
+        if (gd.getTatsaechlichGezahlt() != null && !gd.istGutschrift()) {
+            return gd.getTatsaechlichGezahlt().doubleValue();
+        }
+        if (gd.getBetragBrutto() != null) {
+            return gd.getBetragBrutto().doubleValue();
+        }
+        return gd.getBetragNetto() != null ? gd.getBetragNetto().doubleValue() * (1 + mwstAnteil(gd)) : 0d;
     }
 
     /** MwSt als Anteil (0,19); ältere Daten mit 19 statt 0,19 werden mitverstanden. */

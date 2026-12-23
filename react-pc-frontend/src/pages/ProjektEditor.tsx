@@ -57,6 +57,10 @@ import { useToast } from '../components/ui/toast';
 import { useConfirm } from '../components/ui/confirm-dialog';
 import type { DocBlock } from '../components/document-editor/types';
 import { TeilrechnungPositionRow, getAllServiceBlocks, zeroOutUnselectedBlocks } from '../components/TeilrechnungPositionRow';
+import { AbschlagEingabe } from '../features/projekt/AbschlagEingabe';
+import { nettoZusatz } from '../lib/umsatzsteuer';
+import { abschlagNetto, type AbschlagModus } from '../features/projekt/abschlagRechnung';
+import { DokumentBetrag } from '../components/dokument/DokumentBetrag';
 import { serviceLineTotal, nettoNachGlobalRabatt, calculateNettoNachRabatt } from '../components/document-editor/helpers';
 import { onDokumentChanged } from '../lib/dokumentChannel';
 import { basisdokumentSperre } from '../lib/basisdokumente';
@@ -304,18 +308,15 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
     const [bereitsAbgerechneteBlockIds, setBereitsAbgerechneteBlockIds] = useState<Set<string>>(new Set());
 
     // Abschlagsrechnung Eingabemodus
-    const [abschlagsEingabeModus, setAbschlagsEingabeModus] = useState<'netto' | 'brutto' | 'prozent'>('netto');
+    const [abschlagsEingabeModus, setAbschlagsEingabeModus] = useState<AbschlagModus>('netto');
 
     // Abschlagsrechnung: berechneter Nettobetrag
-    const berechneterAbschlagNetto = useMemo(() => {
-        const val = parseFloat(abschlagsBetrag);
-        if (isNaN(val) || val <= 0) return 0;
-        if (abschlagsEingabeModus === 'netto') return val;
-        if (abschlagsEingabeModus === 'brutto') return val / 1.19;
-        // prozent
-        const basis = abrechnungsverlauf?.basisdokumentBetragNetto ?? rechnungBasisDok?.betragNetto ?? 0;
-        return basis * (val / 100);
-    }, [abschlagsBetrag, abschlagsEingabeModus, abrechnungsverlauf, rechnungBasisDok]);
+    const berechneterAbschlagNetto = abschlagNetto(
+        abschlagsEingabeModus,
+        abschlagsBetrag,
+        abrechnungsverlauf?.basisdokumentBetragNetto ?? rechnungBasisDok?.betragNetto ?? 0,
+        abrechnungsverlauf?.naechsterSteuersatz,
+    );
 
     // Teilrechnung: Summe der gewählten Positionen
     const teilrechnungSelectedSum = useMemo(() => {
@@ -1065,9 +1066,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
     // Gesamte Materialkosten inkl. Eingangsrechnungen
     const gesamtMaterialkosten = materialkostenSum + artikelkosten + eingangsrechnungenSum;
 
-    const nettoPreis = useMemo(() => {
-        return (projekt.bruttoPreis || 0) / 1.19;
-    }, [projekt.bruttoPreis]);
+    const nettoPreis = projekt.nettoPreis ?? 0;
 
     // Gewinn = Nettopreis - Arbeitskosten - Materialkosten/Artikel/Eingangsrechnungen
     const gewinn = useMemo(() => {
@@ -1088,7 +1087,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
         <ProjektKopf
             projekt={projekt}
             adresse={adresse}
-            zahlen={{ brutto: projekt.bruttoPreis, netto: nettoPreis, arbeitskosten, material: gesamtMaterialkosten, gewinn }}
+            zahlen={{ brutto: projekt.bruttoPreis, netto: projekt.nettoPreis, arbeitskosten, material: gesamtMaterialkosten, gewinn }}
             onBack={onBack}
             onEdit={onEdit}
             onZusammenfuehren={openAnfrageMergeDialog}
@@ -1849,22 +1848,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                                                         </div>
                                                     </div>
                                                     <div className="text-right shrink-0">
-                                                        {dok.betragNetto !== undefined && dok.betragNetto !== null ? (
-                                                            <>
-                                                                <p className="text-lg font-bold text-slate-900">
-                                                                    {formatCurrency(dok.betragNetto)}
-                                                                </p>
-                                                                <p className="text-xs text-slate-400">netto</p>
-                                                                {dok.betragBrutto !== undefined && dok.betragBrutto !== null && (
-                                                                    <>
-                                                                        <p className="text-sm font-semibold text-slate-600 mt-0.5">
-                                                                            {formatCurrency(dok.betragBrutto)}
-                                                                        </p>
-                                                                        <p className="text-xs text-slate-400">brutto</p>
-                                                                    </>
-                                                                )}
-                                                            </>
-                                                        ) : null}
+                                                        <DokumentBetrag dokument={dok} />
                                                     </div>
                                                 </div>
                                                 {/* Außerhalb des verblassten Inhalts: bleibt an stornierten Karten voll lesbar. */}
@@ -2478,56 +2462,15 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
 
                                     {/* Betrag Eingabe für Abschlagsrechnung */}
                                     {rechnungTyp === 'ABSCHLAGSRECHNUNG' && (
-                                        <div className="space-y-3 p-4 bg-slate-50 rounded-xl border border-slate-200">
-                                            <Label className="text-sm font-semibold text-slate-700 uppercase tracking-wide">
-                                                Abschlagsbetrag
-                                            </Label>
-                                            <div className="grid grid-cols-3 gap-2">
-                                                {([
-                                                    { value: 'netto' as const, label: 'Netto absolut' },
-                                                    { value: 'brutto' as const, label: 'Brutto absolut' },
-                                                    { value: 'prozent' as const, label: 'Prozentual' },
-                                                ]).map(m => (
-                                                    <button
-                                                        key={m.value}
-                                                        onClick={() => { setAbschlagsEingabeModus(m.value); setAbschlagsBetrag(''); }}
-                                                        className={cn(
-                                                            "px-3 py-2 rounded-lg border text-sm font-medium transition-all",
-                                                            abschlagsEingabeModus === m.value
-                                                                ? "border-rose-400 bg-rose-50 text-rose-700"
-                                                                : "border-slate-200 text-slate-600 hover:border-slate-300"
-                                                        )}
-                                                    >
-                                                        {m.label}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                            <div className="relative">
-                                                <Input
-                                                    type="number"
-                                                    step={abschlagsEingabeModus === 'prozent' ? '1' : '0.01'}
-                                                    min="0"
-                                                    max={abschlagsEingabeModus === 'prozent' ? '100' : undefined}
-                                                    value={abschlagsBetrag}
-                                                    onChange={e => setAbschlagsBetrag(e.target.value)}
-                                                    placeholder={abschlagsEingabeModus === 'prozent' ? '0' : '0,00'}
-                                                    className="pr-8 rounded-lg bg-white"
-                                                />
-                                                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">
-                                                    {abschlagsEingabeModus === 'prozent' ? '%' : '€'}
-                                                </span>
-                                            </div>
-                                            {berechneterAbschlagNetto > 0 && abschlagsEingabeModus !== 'netto' && (
-                                                <p className="text-xs text-slate-500">
-                                                    = {formatCurrency(berechneterAbschlagNetto)} netto
-                                                </p>
-                                            )}
-                                            {abrechnungsverlauf && berechneterAbschlagNetto > abrechnungsverlauf.restbetrag && (
-                                                <p className="text-xs text-red-600">
-                                                    Betrag übersteigt den verfügbaren Restbetrag ({formatCurrency(abrechnungsverlauf.restbetrag)})
-                                                </p>
-                                            )}
-                                        </div>
+                                        <AbschlagEingabe
+                                            modus={abschlagsEingabeModus}
+                                            eingabe={abschlagsBetrag}
+                                            netto={berechneterAbschlagNetto}
+                                            steuersatz={abrechnungsverlauf?.naechsterSteuersatz}
+                                            restbetrag={abrechnungsverlauf?.restbetrag}
+                                            onModus={modus => { setAbschlagsEingabeModus(modus); setAbschlagsBetrag(''); }}
+                                            onEingabe={setAbschlagsBetrag}
+                                        />
                                     )}
 
                                     {/* Schlussrechnung Info */}
@@ -2702,7 +2645,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                                                             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Abrechnungsübersicht</p>
                                                             <div className="space-y-1 text-sm">
                                                                 <div className="flex justify-between text-slate-600">
-                                                                    <span>Gesamtauftragssumme (netto)</span>
+                                                                    <span>Gesamtauftragssumme{nettoZusatz(abrechnungsverlauf.naechsterSteuersatz)}</span>
                                                                     <span className="font-medium">{formatCurrency(abrechnungsverlauf.basisdokumentBetragNetto)}</span>
                                                                 </div>
                                                                 {abrechnungsverlauf.positionen.filter((p: AbrechnungspositionDto) => !p.storniert).map((pos: AbrechnungspositionDto) => {

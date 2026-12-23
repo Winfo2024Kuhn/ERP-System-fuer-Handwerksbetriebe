@@ -7,9 +7,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.AbrechnungspositionPdfDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.AbrechnungsverlaufPdfDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.AbschlagInfoPdfDto;
+import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.example.kalkulationsprogramm.util.PdfWriterFabrik;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -48,7 +50,7 @@ class RechnungAbrechnungsstandPdfTest {
         PdfPTable tabelle = new PdfPTable(new float[] { 6f, 2f, 2f });
         tabelle.setWidthPercentage(100);
         RechnungAbrechnungsstandPdf.fuelle(tabelle, new RechnungAbrechnungsstandPdf.Eingabe(
-                verlauf, typ, abschlag, betrag, null, BigDecimal.ZERO, betrag, info));
+                verlauf, typ, abschlag, betrag, null, BigDecimal.ZERO, betrag, info, DokumentSteuer.fuer(Steuerart.REGEL)));
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             Document dokument = new Document();

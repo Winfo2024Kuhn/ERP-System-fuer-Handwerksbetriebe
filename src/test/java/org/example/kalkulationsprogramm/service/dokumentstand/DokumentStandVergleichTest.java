@@ -9,11 +9,12 @@ import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 
 class DokumentStandVergleichTest {
 
     private static DokumentStandInhalt inhalt(String positionenJson) {
-        return new DokumentStandInhalt("Geländer Musterstraße", null, new BigDecimal("0.19"), 14, null, positionenJson);
+        return new DokumentStandInhalt("Geländer Musterstraße", null, new BigDecimal("0.19"), Steuerart.REGEL, 14, null, positionenJson);
     }
 
     private static String service(String id, String pos, String titel, double menge, String einheit, double preis) {
@@ -139,24 +140,53 @@ class DokumentStandVergleichTest {
     @Test
     @DisplayName("Kopfdaten: Betreff, Zahlungsziel, Rechnungsadresse, MwSt")
     void kopfdaten() {
-        DokumentStandInhalt alt = new DokumentStandInhalt("alt", null, new BigDecimal("0.19"), 14, "Max Mustermann", "{}");
-        DokumentStandInhalt neu = new DokumentStandInhalt("neu", null, new BigDecimal("0.07"), 30, "Erika Mustermann", "{}");
+        DokumentStandInhalt alt = new DokumentStandInhalt("alt", null, new BigDecimal("0.19"), Steuerart.REGEL, 14, "Max Mustermann", "{}");
+        DokumentStandInhalt neu = new DokumentStandInhalt("neu", null, new BigDecimal("0.07"), Steuerart.REGEL, 30, "Erika Mustermann", "{}");
         assertThat(DokumentStandVergleich.aenderungen(alt, neu)).containsExactly(
                 "Betreff: „alt“ → „neu“",
                 "Zahlungsziel: 14 → 30 Tage",
-                "MwSt.: 19 % → 7 %",
+                "Umsatzsteuer: 19 % → 7 %",
                 "Rechnungsadresse geändert");
     }
 
     @Test
     @DisplayName("Summe netto steht als letzte Zeile")
     void summeNettoZuletzt() {
-        DokumentStandInhalt alt = new DokumentStandInhalt("x", new BigDecimal("1200.00"), null, null, null,
+        DokumentStandInhalt alt = new DokumentStandInhalt("x", new BigDecimal("1200.00"), null, Steuerart.REGEL, null, null,
                 json(service("a", "1", "Tor", 1, "Stk", 1200)));
-        DokumentStandInhalt neu = new DokumentStandInhalt("x", new BigDecimal("1140"), null, null, null,
+        DokumentStandInhalt neu = new DokumentStandInhalt("x", new BigDecimal("1140"), null, Steuerart.REGEL, null, null,
                 "{\"blocks\":[" + service("a", "1", "Tor", 1, "Stk", 1200) + "],\"globalRabatt\":5}");
         assertThat(DokumentStandVergleich.aenderungen(alt, neu))
                 .containsExactly("Rabatt 5 % gegeben", "Summe netto: 1.200,00 € → 1.140,00 €");
+    }
+
+    @Test
+    @DisplayName("Umstellung auf Kleinunternehmer: verständlicher Satz, Summe ohne „netto“ erst danach")
+    void umsatzsteuerUmgestellt() {
+        DokumentStandInhalt mit = new DokumentStandInhalt("x", new BigDecimal("100"), new BigDecimal("0.19"),
+                Steuerart.REGEL, null, null, "{}");
+        DokumentStandInhalt ohne = new DokumentStandInhalt("x", new BigDecimal("100"), BigDecimal.ZERO,
+                Steuerart.KLEINUNTERNEHMER, null, null, "{}");
+        DokumentStandInhalt ohneTeurer = new DokumentStandInhalt("x", new BigDecimal("120"), BigDecimal.ZERO,
+                Steuerart.KLEINUNTERNEHMER, null, null, "{}");
+        assertThat(DokumentStandVergleich.aenderungen(mit, ohne))
+                .containsExactly("Umsatzsteuer: 19 % → keine (Kleinunternehmer)");
+        assertThat(DokumentStandVergleich.aenderungen(ohne, ohneTeurer)).last()
+                .isEqualTo("Summe: 100,00 € → 120,00 €");
+    }
+
+    @Test
+    @DisplayName("Fingerabdruck alter Stände bleibt gleich, nur Kleinunternehmer ändert ihn")
+    void fingerabdruckAlterStaende() throws Exception {
+        DokumentStandInhalt regel = new DokumentStandInhalt("Tor", new BigDecimal("100.00"), new BigDecimal("0.1900"),
+                Steuerart.REGEL, 14, null, "{ \"a\": 1 }");
+        // Von Hand nach der Regel gebildet, die vor der Kleinunternehmer-Einstellung galt
+        String frueher = String.join("\u001f", "Tor", "100", "0.19", "14", "", "{\"a\":1}");
+        String erwartet = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(frueher.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        assertThat(regel.fingerabdruck()).isEqualTo(erwartet);
+        assertThat(new DokumentStandInhalt("Tor", new BigDecimal("100.00"), new BigDecimal("0.1900"),
+                Steuerart.KLEINUNTERNEHMER, 14, null, "{ \"a\": 1 }").fingerabdruck()).isNotEqualTo(erwartet);
     }
 
     @Test
@@ -165,8 +195,8 @@ class DokumentStandVergleichTest {
         String neuBloecke = IntStream.rangeClosed(1, 37)
                 .mapToObj(i -> service("p" + i, String.valueOf(i), "Teil " + i, 1, "Stk", 1))
                 .collect(Collectors.joining(","));
-        DokumentStandInhalt alt = new DokumentStandInhalt("x", BigDecimal.ZERO, null, null, null, json());
-        DokumentStandInhalt neu = new DokumentStandInhalt("x", new BigDecimal("37"), null, null, null,
+        DokumentStandInhalt alt = new DokumentStandInhalt("x", BigDecimal.ZERO, null, Steuerart.REGEL, null, null, json());
+        DokumentStandInhalt neu = new DokumentStandInhalt("x", new BigDecimal("37"), null, Steuerart.REGEL, null, null,
                 "{\"blocks\":[" + neuBloecke + "]}");
         List<String> saetze = DokumentStandVergleich.aenderungen(alt, neu);
         assertThat(saetze).hasSize(32);

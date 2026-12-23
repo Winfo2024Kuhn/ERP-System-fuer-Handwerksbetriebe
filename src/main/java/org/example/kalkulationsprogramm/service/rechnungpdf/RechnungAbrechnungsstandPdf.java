@@ -12,6 +12,7 @@ import java.util.Locale;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.AbrechnungspositionPdfDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.AbrechnungsverlaufPdfDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.AbschlagInfoPdfDto;
+import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.example.kalkulationsprogramm.util.PdfSchriften;
 import org.openpdf.text.Font;
 import org.openpdf.text.Phrase;
@@ -29,6 +30,9 @@ import org.openpdf.text.pdf.PdfPTable;
  * {@link AbrechnungsverlaufPdfDto#dieseRechnungZeile()} bzw.
  * {@link AbrechnungsverlaufPdfDto#differenzZeile()} umbenennen oder ausblenden. Ausblenden
  * entfernt nur die Zeile, die Betraege bleiben gleich — die Spalte geht dann bewusst nicht mehr auf.
+ *
+ * <p>Ohne Umsatzsteuer (Kleinunternehmer) gibt es nur einen Betrag je Zeile, keine Woerter
+ * „netto“/„brutto“ und unter dem Zahlbetrag den Hinweis der Steuerart.
  */
 public final class RechnungAbrechnungsstandPdf {
 
@@ -45,10 +49,12 @@ public final class RechnungAbrechnungsstandPdf {
      * @param rabattBetrag    Rabatt in Euro
      * @param nettoNachRabatt Netto nach dem Gesamtrabatt
      * @param abschlagInfo    wie der Abschlag eingegeben wurde, darf {@code null} sein
+     * @param steuer          Umsatzsteuer des Dokuments
      */
     public record Eingabe(AbrechnungsverlaufPdfDto verlauf, String dokumentTyp, boolean abschlag,
                           BigDecimal nettoVorRabatt, BigDecimal rabattProzent, BigDecimal rabattBetrag,
-                          BigDecimal nettoNachRabatt, AbschlagInfoPdfDto abschlagInfo) {
+                          BigDecimal nettoNachRabatt, AbschlagInfoPdfDto abschlagInfo,
+                          DokumentSteuer steuer) {
     }
 
     private final Eingabe eingabe;
@@ -64,7 +70,8 @@ public final class RechnungAbrechnungsstandPdf {
         this.schlussrechnung = "Schlussrechnung".equalsIgnoreCase(eingabe.dokumentTyp());
         this.hatVorrechnungen = verlauf.positionen() != null && !verlauf.positionen().isEmpty();
         this.rechnung = AbrechnungsstandRechnung.fuer(verlauf.basisdokumentBetragNetto(), summeVorrechnungen(),
-                eingabe.nettoNachRabatt(), schlussrechnung, schliesstAuftragAb());
+                eingabe.nettoNachRabatt(), schlussrechnung, schliesstAuftragAb(),
+                eingabe.steuer().satz());
     }
 
     /** Haengt „Abrechnungsstand“ und „Zu zahlen“ an die dreispaltige Summentabelle an. */
@@ -128,7 +135,7 @@ public final class RechnungAbrechnungsstandPdf {
         }
         BigDecimal auftragNetto = rechnung.auftragNetto();
         SummenblockBausteine.uebersichtsZeile(sumTable, "Auftragssumme", basisZeile,
-                euro(AbrechnungsstandRechnung.brutto(auftragNetto)), "netto " + euro(auftragNetto), false);
+                euro(rechnung.brutto(auftragNetto)), nettoZeile(auftragNetto), false);
     }
 
     /**
@@ -141,7 +148,7 @@ public final class RechnungAbrechnungsstandPdf {
         for (AbrechnungspositionPdfDto pos : vorrechnungenListe()) {
             nummer++;
             BigDecimal posNetto = netto(pos);
-            BigDecimal posBrutto = AbrechnungsstandRechnung.brutto(posNetto);
+            BigDecimal posBrutto = rechnung.brutto(posNetto);
             summeBrutto = summeBrutto.add(posBrutto);
 
             String typLabel = pos.typ() != null && !pos.typ().isBlank() ? pos.typ() : "Rechnung";
@@ -153,7 +160,7 @@ public final class RechnungAbrechnungsstandPdf {
             String datumsZeile = pos.datum() != null ? "vom " + pos.datum().format(DATUM) : null;
 
             SummenblockBausteine.uebersichtsZeile(sumTable, bezeichnung, datumsZeile,
-                    "- " + euro(posBrutto), "netto " + euro(posNetto), false);
+                    "- " + euro(posBrutto), nettoZeile(posNetto), false);
         }
         return summeBrutto;
     }
@@ -168,10 +175,10 @@ public final class RechnungAbrechnungsstandPdf {
         SummenblockBausteine.uebersichtsZeile(sumTable,
                 AbschlussZeileAnpassung.bezeichnungOder(anpassung, automatisch),
                 AbschlussZeileAnpassung.unterzeileOder(anpassung, abschlagUnterzeile()),
-                "- " + euro(rechnung.dieseBrutto()), "netto " + euro(rechnung.dieseNetto()), false);
+                "- " + euro(rechnung.dieseBrutto()), nettoZeile(rechnung.dieseNetto()), false);
     }
 
-    /** Wie der Abschlag zustande kam — das ersetzt die frueheren freistehenden Hinweiszeilen. */
+    /** Wie der Abschlag zustande kam — bei 0 % immer der Anteil am Auftrag. */
     private String abschlagUnterzeile() {
         if (!eingabe.abschlag()) {
             return null;
@@ -182,7 +189,7 @@ public final class RechnungAbrechnungsstandPdf {
                 String prozent = info.eingabeWert().stripTrailingZeros().toPlainString().replace('.', ',');
                 return "ca. " + prozent + " % der Auftragssumme";
             }
-            if ("brutto".equals(info.modus())) {
+            if ("brutto".equals(info.modus()) && eingabe.steuer().satz().signum() != 0) {
                 return "Eingabe: " + euro(info.eingabeWert()) + " brutto";
             }
         }
@@ -210,8 +217,8 @@ public final class RechnungAbrechnungsstandPdf {
         SummenblockBausteine.uebersichtsZeile(sumTable,
                 AbschlussZeileAnpassung.bezeichnungOder(anpassung, entfallen ? "Nicht angefallen" : "Zusätzliche Leistungen"),
                 AbschlussZeileAnpassung.unterzeileOder(anpassung, hinweis),
-                (entfallen ? "- " : "+ ") + euro(AbrechnungsstandRechnung.brutto(betragNetto)),
-                "netto " + euro(betragNetto), false);
+                (entfallen ? "- " : "+ ") + euro(rechnung.brutto(betragNetto)),
+                nettoZeile(betragNetto), false);
     }
 
     /**
@@ -230,7 +237,7 @@ public final class RechnungAbrechnungsstandPdf {
         }
         SummenblockBausteine.trennLinie(sumTable);
         SummenblockBausteine.uebersichtsZeile(sumTable, "Noch offen", null,
-                euro(AbrechnungsstandRechnung.brutto(restNetto)), "netto " + euro(restNetto), true);
+                euro(rechnung.brutto(restNetto)), nettoZeile(restNetto), true);
     }
 
     private void zuZahlen(PdfPTable sumTable, BigDecimal vorRechnungenBrutto) {
@@ -241,15 +248,27 @@ public final class RechnungAbrechnungsstandPdf {
         // Rabatt getrennt ausweisen, damit der Nettobetrag nachvollziehbar bleibt. Bei der
         // Schlussrechnung ergibt sich der Betrag aus dem offenen Rest, dort greift er nicht.
         if (eingabe.rabattProzent() != null && !schlussrechnung) {
-            SummenblockBausteine.zahlZeile(sumTable, "Nettobetrag vor Rabatt", null,
+            SummenblockBausteine.zahlZeile(sumTable, mitSteuer() ? "Nettobetrag vor Rabatt" : "Zwischensumme", null,
                     euro(eingabe.nettoVorRabatt()), normalFont, boldFont);
             Font rabattFont = PdfSchriften.brieftext(10, Font.ITALIC, AKZENTFARBE);
             SummenblockBausteine.zahlZeile(sumTable, "Rabatt", nf.format(eingabe.rabattProzent()) + " %",
                     "- " + euro(eingabe.rabattBetrag()), rabattFont, rabattFont);
         }
 
+        if (mitSteuer()) {
+            nettoUndSteuer(sumTable, vorRechnungenBrutto, normalFont, boldFont);
+        }
+
+        SummenblockBausteine.trennLinie(sumTable);
+        SummenblockBausteine.gesamtZeile(sumTable, "Zahlbetrag", euro(rechnung.dieseBrutto()));
+        SummenblockBausteine.abschlussLinie(sumTable);
+        SummenblockBausteine.steuerHinweis(sumTable, eingabe.steuer());
+    }
+
+    private void nettoUndSteuer(PdfPTable sumTable, BigDecimal vorRechnungenBrutto, Font normalFont, Font boldFont) {
         SummenblockBausteine.zahlZeile(sumTable, "Nettobetrag", null, euro(rechnung.dieseNetto()), normalFont, boldFont);
-        SummenblockBausteine.zahlZeile(sumTable, "Umsatzsteuer", "19 %", euro(rechnung.dieseSteuer()), normalFont, boldFont);
+        SummenblockBausteine.zahlZeile(sumTable, "Umsatzsteuer", eingabe.steuer().prozentText() + " %",
+                euro(rechnung.dieseSteuer()), normalFont, boldFont);
 
         // Schlussrechnung: §14 Abs. 5 UStG verlangt, dass die Steuer auf die bereits
         // abgerechneten Betraege erkennbar ist.
@@ -264,10 +283,15 @@ public final class RechnungAbrechnungsstandPdf {
             hinweis.setPaddingBottom(3f);
             sumTable.addCell(hinweis);
         }
+    }
 
-        SummenblockBausteine.trennLinie(sumTable);
-        SummenblockBausteine.gesamtZeile(sumTable, "Zahlbetrag", euro(rechnung.dieseBrutto()));
-        SummenblockBausteine.abschlussLinie(sumTable);
+    private boolean mitSteuer() {
+        return eingabe.steuer().weistSteuerAus();
+    }
+
+    /** Kleine Zeile unter dem Betrag; ohne Umsatzsteuer entfaellt sie, dort gibt es nur einen Betrag. */
+    private String nettoZeile(BigDecimal netto) {
+        return mitSteuer() ? "netto " + euro(netto) : null;
     }
 
     private String euro(BigDecimal betrag) {

@@ -1,4 +1,5 @@
-import { formatCurrency } from '../helpers';
+import { mitSteuer, steuerBetrag } from '../../../lib/umsatzsteuer';
+import { formatCurrency, nettoNachGlobalRabatt, normalisiereRabattProzent } from '../helpers';
 
 /**
  * Rechenweg des Abrechnungsstands im Block "Abschluss" (aus ClosureBlock
@@ -7,24 +8,56 @@ import { formatCurrency } from '../helpers';
  */
 
 /**
- * Steuer zu einem Nettobetrag, fest 19 % wie im PDF.
- *
- * In Cent rechnen, nicht mit 0,19 multiplizieren: 42,50 * 0,19 ergibt in
- * Gleitkomma 8,074999... und rundet auf 8,07, während das PDF mit BigDecimal
- * HALF_UP auf 8,08 kommt. Math.round rundet negative Halbe zur Null hin,
- * BigDecimal HALF_UP von ihr weg, deshalb über den Betrag runden und das
- * Vorzeichen wieder dranhängen.
+ * Netto, das dieses Dokument berechnet (AbrechnungsstandRechnung#fuer im Backend).
+ * Abschlag: der eingegebene Betrag ist schon der Endbetrag, ohne Rabatt.
+ * Schlussrechnung: nur, was in ihr steht, abzueglich der gestellten Rechnungen,
+ * nicht der rechnerische Rest. Nicht auf 0 begrenzen (ueberzahlter Auftrag).
  */
-export function steuerBetrag(netto: number): number {
-    const steuerCent = Math.round(netto * 100) * 19 / 100;
-    return (Math.sign(steuerCent) * Math.round(Math.abs(steuerCent))) / 100;
+function dieseRechnungNetto(e: {
+    dokumentTyp?: string;
+    /** Positionssumme nach Pauschalrabatt. */
+    nettoNachRabatt: number;
+    abschlagBetragNetto?: number | null;
+    bereitsAbgerechnetDurchAndere?: number | null;
+}): number {
+    if (e.dokumentTyp === 'ABSCHLAGSRECHNUNG' && e.abschlagBetragNetto != null) return e.abschlagBetragNetto;
+    if (e.dokumentTyp === 'SCHLUSSRECHNUNG') return e.nettoNachRabatt - (e.bereitsAbgerechnetDurchAndere ?? 0);
+    return e.nettoNachRabatt;
 }
 
-export function mitSteuer(netto: number): number {
-    return netto + steuerBetrag(netto);
+export interface Zahlbetrag {
+    /** Netto vor dem Pauschalrabatt; ohne ausgewiesenen Rabatt gleich `netto`. */
+    vorRabatt: number;
+    /** Pauschalrabatt in Prozent, der an `vorRabatt` abgezogen wird; 0 = keiner. */
+    rabattProzent: number;
+    /** Was das Dokument berechnet, wie „Zu zahlen“ im PDF. */
+    netto: number;
+}
+
+/**
+ * Nettobetrag, den der Kunde mit diesem Dokument zahlt. Speichern, Fusszeile und
+ * E-Mail nehmen nur diese Funktion, damit ueberall derselbe Betrag steht wie im PDF.
+ */
+export function berechneZahlbetrag(e: {
+    dokumentTyp?: string;
+    /** Positionssumme ohne Pauschalrabatt. */
+    positionenNetto: number;
+    globalRabatt?: number | null;
+    abschlagBetragNetto?: number | null;
+    bereitsAbgerechnetDurchAndere?: number | null;
+}): Zahlbetrag {
+    const nettoNachRabatt = nettoNachGlobalRabatt(e.positionenNetto, e.globalRabatt);
+    const netto = dieseRechnungNetto({ ...e, nettoNachRabatt });
+    // Beim Abschlag und nach Abzug von Vorrechnungen steckt der Rabatt schon im Betrag.
+    const istAbschlag = e.dokumentTyp === 'ABSCHLAGSRECHNUNG' && e.abschlagBetragNetto != null;
+    return !istAbschlag && netto === nettoNachRabatt
+        ? { vorRabatt: e.positionenNetto, rabattProzent: normalisiereRabattProzent(e.globalRabatt), netto }
+        : { vorRabatt: netto, rabattProzent: 0, netto };
 }
 
 export interface AbrechnungsstandEingabe {
+    /** Umsatzsteuersatz des Dokuments als Anteil; 0 = ohne Umsatzsteuer. */
+    satz: number;
     dokumentTyp?: string;
     /** Positionssumme ohne Pauschalrabatt (summary.gesamtNetto). */
     positionenNetto: number;
@@ -38,6 +71,7 @@ export interface AbrechnungsstandEingabe {
 }
 
 export interface Abrechnungsstand {
+    satz: number;
     anzeigen: boolean;
     istAbschlag: boolean;
     auftragNetto: number;
@@ -91,16 +125,16 @@ function zahl(wert: number, max: number): string {
 
 /**
  * Unterzeile der Abschlagsrechnung wie im PDF (RechnungAbrechnungsstandPdf#abschlagUnterzeile):
- * eingegebener Prozentsatz, eingegebener Bruttobetrag oder der gerechnete Anteil.
+ * eingegebener Prozentsatz, eingegebener Bruttobetrag (nur mit Umsatzsteuer) oder der gerechnete Anteil.
  */
 export function abschlagUnterzeile(
-    stand: Pick<Abrechnungsstand, 'istAbschlag' | 'dieseNetto' | 'auftragNetto'>,
+    stand: Pick<Abrechnungsstand, 'istAbschlag' | 'dieseNetto' | 'auftragNetto' | 'satz'>,
     info: AbschlagInfo | null | undefined,
 ): string | null {
     if (!stand.istAbschlag) return null;
     if (info && info.eingabeWert != null) {
         if (info.modus === 'prozent') return `ca. ${String(info.eingabeWert).replace('.', ',')} % der Auftragssumme`;
-        if (info.modus === 'brutto') return `Eingabe: ${formatCurrency(info.eingabeWert)} € brutto`;
+        if (info.modus === 'brutto' && stand.satz > 0) return `Eingabe: ${formatCurrency(info.eingabeWert)} € brutto`;
     }
     if (stand.auftragNetto <= 0) return null;
     const anteil = Math.round((stand.dieseNetto * 100 / stand.auftragNetto) * 10) / 10;
@@ -116,15 +150,8 @@ export function berechneAbrechnungsstand(e: AbrechnungsstandEingabe): Abrechnung
     const auftragNetto = e.basisdokumentBetragNetto ?? e.gesamtNettoEffektiv;
     const bereitsAbgerechnet = e.bereitsAbgerechnetDurchAndere ?? 0;
 
-    // Abschlag: der eingegebene Betrag ist schon der Endbetrag (kein Rabatt).
-    // Schlussrechnung: nur, was in ihr steht, abzueglich der gestellten Rechnungen,
-    // nicht der rechnerische Rest. Nicht auf 0 begrenzen (ueberzahlter Auftrag).
-    const dieseNetto = istAbschlag
-        ? (e.abschlagBetragNetto ?? 0)
-        : istSchluss
-            ? e.gesamtNettoEffektiv - bereitsAbgerechnet
-            : e.gesamtNettoEffektiv;
-    const dieseSteuer = steuerBetrag(dieseNetto);
+    const dieseNetto = dieseRechnungNetto({ ...e, nettoNachRabatt: e.gesamtNettoEffektiv });
+    const dieseSteuer = steuerBetrag(dieseNetto, e.satz);
 
     // Differenz als Ausgleichsgroesse, damit die Spalte immer aufgeht:
     // > 0 Leistungen entfallen, < 0 Zusatzleistungen. Nur mit Auftragssumme.
@@ -143,10 +170,11 @@ export function berechneAbrechnungsstand(e: AbrechnungsstandEingabe): Abrechnung
             : 0;
 
     return {
+        satz: e.satz,
         anzeigen,
         istAbschlag,
         auftragNetto,
-        auftragBrutto: mitSteuer(auftragNetto),
+        auftragBrutto: mitSteuer(auftragNetto, e.satz),
         bereitsAbgerechnet,
         dieseLabel: dieseLabelFuer(istAbschlag, e.dokumentTyp),
         dieseNetto,
@@ -155,9 +183,9 @@ export function berechneAbrechnungsstand(e: AbrechnungsstandEingabe): Abrechnung
         zeigeDifferenz: Math.abs(differenzNetto) >= 0.01,
         differenzNetto,
         differenzEntfallen: differenzNetto > 0,
-        differenzBrutto: mitSteuer(Math.abs(differenzNetto)),
+        differenzBrutto: mitSteuer(Math.abs(differenzNetto), e.satz),
         restNetto,
-        restBrutto: mitSteuer(restNetto),
+        restBrutto: mitSteuer(restNetto, e.satz),
         // Wie im PDF: rechnet die Rechnung alles ohne Vorrechnung ab, ist der Rest
         // per Definition 0 und die Zeile entfaellt.
         zeigeRest: istAbschlag || istSchluss || bereitsAbgerechnet > 0 || Math.abs(restNetto) >= 0.01,

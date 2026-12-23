@@ -4,6 +4,7 @@ import org.example.kalkulationsprogramm.dto.FirmeninformationDto;
 import org.example.kalkulationsprogramm.service.EmailAbsenderService;
 import org.example.kalkulationsprogramm.service.FirmeninformationService;
 import org.example.kalkulationsprogramm.service.SteuerberaterKontaktService;
+import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -32,6 +33,9 @@ class FirmaControllerLogoTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean
+    private SteuerartErmittlung steuerartErmittlung;
 
     @MockitoBean
     private FirmeninformationService firmeninformationService;

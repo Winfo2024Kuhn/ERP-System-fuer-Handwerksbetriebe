@@ -1,15 +1,22 @@
 import { useRef, useState } from 'react';
-import { AUSGANGS_GESCHAEFTSDOKUMENT_TYPEN } from '../../../types';
+import { AUSGANGS_GESCHAEFTSDOKUMENT_TYPEN, type AusgangsGeschaeftsDokument } from '../../../types';
 import { notifyDokumentChanged } from '../../../lib/dokumentChannel';
 import { useToast } from '../../ui/toast';
 import type { VorDemSendenErgebnis } from '../../../features/email/compose/emailComposeTypen';
-import { betragGeaendert, brauchtBuchungsWarnung } from '../helpers';
+import { steuerAusDokument } from '../../../lib/umsatzsteuer';
+import { apiJson, leseServerSatz } from '../../../lib/apiFehler';
+import { brauchtBuchungsWarnung } from '../helpers';
 import { pruefeVorERechnung } from '../eRechnungPruefung';
 import type { PdfFormat } from '../EmailFormatDialog';
 import { erzeugePdf, legePdfAb, pdfEndpunkt } from './pdfAblage';
 import { ladeMailText } from './mailText';
+import { abweichungVomPdf, pdfStandAus, pdfVeraltetMeldung, type PdfStand } from './pdfStand';
 import { legtPdfBeimMailenAb, mailPdfDateiname } from './versandRegeln';
 import type { VersandKontext } from './versandTypen';
+
+const VERMERK_FEHLT = 'Die E-Mail ist verschickt, der Versand konnte aber nicht am Dokument vermerkt werden.';
+
+const PRUEFUNG_FEHLT = 'Die E-Mail wurde nicht gesendet: Es ließ sich nicht prüfen, ob das PDF noch zum Dokument passt. Bitte versuch es noch einmal.';
 
 /** Dateiname aus der Antwort von pdf-speichern; unlesbare Antwort hält den Versand nicht auf. */
 async function dateinameAusAntwort(res: Response): Promise<string | null> {
@@ -40,8 +47,8 @@ export function useMailfenster(k: VersandKontext) {
     /** Rechnung: gebucht wird erst beim Klick auf „E-Mail senden“. */
     const [buchungBeimSenden, setBuchungBeimSenden] = useState(false);
     const buchungsPdfRef = useRef<Blob | null>(null);
-    /** Nettobetrag laut Server beim Erzeugen dieses PDFs – Vergleich nach dem Buchen. */
-    const buchungsPdfNettoRef = useRef<number | null>(null);
+    /** Umsatzsteuer und Beträge beim Erzeugen dieses PDFs – Vergleich vor und nach dem Buchen. */
+    const pdfStandRef = useRef<PdfStand | null>(null);
     // Ref statt State: muss synchron zwischen „PDF erzeugt“ und „Mail gesendet“ halten.
     // Nur ohne Entwurf darf der Versand vermerkt werden.
     const warEntwurfRef = useRef(false);
@@ -60,10 +67,11 @@ export function useMailfenster(k: VersandKontext) {
             // Speichern liefert die aktuelle ID (React-State ist async).
             let dokumentId = k.dokument?.id ?? null;
             let stand = k.dokument;
-            if (!k.dokument?.id || k.hasUnsavedChanges || !entwurf) {
-                const gespeichert = await k.handleSave();
-                if (gespeichert?.id) dokumentId = gespeichert.id;
-                if (gespeichert) stand = gespeichert;
+            const gesichert = await k.sichern(!entwurf || !k.dokument?.id);
+            if (!gesichert.ok) return false;
+            if (gesichert.dokument) {
+                stand = gesichert.dokument;
+                dokumentId = stand.id;
             }
             // Rechnungen werden erst beim Senden gebucht (bucheVorDemSenden). Das PDF passt
             // trotzdem: Datum und Nummer stehen nach dem Speichern fest.
@@ -73,7 +81,7 @@ export function useMailfenster(k: VersandKontext) {
             const pdf = await erzeugePdf(pdfEndpunkt(format), anfrage);
 
             buchungsPdfRef.current = buchtBeimSenden ? pdf : null;
-            buchungsPdfNettoRef.current = buchtBeimSenden ? stand?.betragNetto ?? null : null;
+            pdfStandRef.current = stand && pdfStandAus(stand);
             let pdfDateiname: string | null = null;
             if (dokumentId && legtPdfBeimMailenAb({ entwurf, buchtBeimSenden, dokumentTyp: k.dokumentTyp, istRechnung: k.istRechnung })) {
                 const res = await legePdfAb(dokumentId, pdf);
@@ -82,7 +90,7 @@ export function useMailfenster(k: VersandKontext) {
 
             const typLabel = AUSGANGS_GESCHAEFTSDOKUMENT_TYPEN.find(t => t.value === k.dokumentTyp)?.label || k.dokumentTyp;
             const dateiname = mailPdfDateiname({ typLabel, nummer: k.dokumentNummer, format, entwurf });
-            const mailText = await ladeMailText(k, { dokumentId, pdfDateiname, gueltigkeitTage, mitFreigabe });
+            const mailText = await ladeMailText(k, { steuersatz: (steuerAusDokument(stand) ?? k.leseSteuer()).satz, dokumentId, pdfDateiname, gueltigkeitTage, mitFreigabe });
 
             warEntwurfRef.current = entwurf;
             setBuchungBeimSenden(buchtBeimSenden);
@@ -102,16 +110,20 @@ export function useMailfenster(k: VersandKontext) {
      * keine Mail raus. Danach wird das PDF für die Offenen Posten abgelegt.
      */
     const bucheVorDemSenden = async (): Promise<VorDemSendenErgebnis> => {
+        // Schon vor dem Buchen veraltet (z. B. Umsatzsteuer umgestellt): gar nicht erst buchen.
+        const vorher = abweichungVomPdf(pdfStandRef.current, k.dokument);
+        if (vorher) {
+            toast.error(pdfVeraltetMeldung(vorher, { gebucht: k.dokument?.gebucht === true, istRechnung: true }));
+            return { weiter: false };
+        }
         const gebucht = await k.bucheDokument();
         if (!gebucht) return { weiter: false };
         // Schlussrechnung: buchen() übernimmt den Betrag zum Buchungszeitpunkt. Weicht er vom
         // PDF ab (z. B. Abschlag inzwischen storniert), passt der Anhang nicht mehr.
-        if (betragGeaendert(buchungsPdfNettoRef.current, gebucht.betragNetto)) {
+        const nachher = abweichungVomPdf(pdfStandRef.current, gebucht);
+        if (nachher) {
             buchungsPdfRef.current = null;
-            toast.error('Der Betrag der Rechnung hat sich beim Buchen geändert (zum Beispiel, weil inzwischen '
-                + 'eine Abschlagsrechnung storniert wurde). Die Rechnung ist jetzt gebucht, die E-Mail wurde aber '
-                + 'nicht gesendet: Das angehängte PDF zeigt noch den alten Betrag. Bitte das Mailfenster schließen, '
-                + 'die Seite neu laden und die E-Mail neu öffnen.');
+            toast.error(pdfVeraltetMeldung(nachher, { gebucht: true, istRechnung: true }));
             return { weiter: false };
         }
         const pdf = buchungsPdfRef.current;
@@ -128,6 +140,25 @@ export function useMailfenster(k: VersandKontext) {
         return { weiter: true, hinweisBeiSendefehler: 'Die Rechnung ist bereits gebucht. Bitte die E-Mail erneut senden.' };
     };
 
+    /**
+     * Alles, was beim Senden nicht gebucht wird (Angebot, AB, Entwurf): Zeigt das PDF noch
+     * den Stand auf dem Server? In einem zweiten Tab kann er umgestellt worden sein.
+     */
+    const pruefeVorDemSenden = async (): Promise<VorDemSendenErgebnis> => {
+        if (!k.dokument?.id) return { weiter: true };
+        try {
+            const aktuell = await apiJson<AusgangsGeschaeftsDokument>(
+                `/api/ausgangs-dokumente/${encodeURIComponent(k.dokument.id)}`, undefined, PRUEFUNG_FEHLT);
+            const abweichung = abweichungVomPdf(pdfStandRef.current, aktuell);
+            if (!abweichung) return { weiter: true };
+            toast.error(pdfVeraltetMeldung(abweichung, { gebucht: false, istRechnung: k.istRechnung }));
+        } catch (err) {
+            console.error('Dokument vor dem Senden nicht prüfbar:', err);
+            toast.error(PRUEFUNG_FEHLT);
+        }
+        return { weiter: false };
+    };
+
     const schliessen = () => {
         setOffen(false);
         setAnhaenge([]);
@@ -135,6 +166,7 @@ export function useMailfenster(k: VersandKontext) {
         warEntwurfRef.current = false;
         setBuchungBeimSenden(false);
         buchungsPdfRef.current = null;
+        pdfStandRef.current = null;
     };
 
     /** Nach dem Senden: Versand vermerken (nicht beim Entwurf) und Verlauf neu starten. */
@@ -147,14 +179,17 @@ export function useMailfenster(k: VersandKontext) {
                     const aktualisiert = await res.json();
                     k.setDokument(aktualisiert);
                     notifyDokumentChanged({ projektId: k.projektId, anfrageId: k.anfrageId, dokumentId: aktualisiert.id });
+                } else {
+                    toast.warning(`${VERMERK_FEHLT} ${await leseServerSatz(res, '')}`.trim());
                 }
             } catch (err) {
                 console.error('Fehler beim Setzen des Versanddatums:', err);
+                toast.warning(VERMERK_FEHLT);
             }
         }
         if (!warEntwurf) k.verlaufLeeren();
         schliessen();
     };
 
-    return { offen, anhaenge, text, buchungBeimSenden, vorbereiten, bucheVorDemSenden, schliessen, gesendet };
+    return { offen, anhaenge, text, buchungBeimSenden, vorbereiten, vorDemSenden: buchungBeimSenden ? bucheVorDemSenden : pruefeVorDemSenden, schliessen, gesendet };
 }

@@ -9,12 +9,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.FirmeninformationDto;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdAbzug;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdArtikelPosition;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdBelegverweis;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
 import org.example.kalkulationsprogramm.exception.FirmenstammdatenUnvollstaendigException;
+import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -36,7 +38,7 @@ class ZugferdErstellServiceTest {
     void setUp() {
         service = new ZugferdErstellService(firmeninformationService,
                 new org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeuferErmittlung(
-                        org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class)));
+                        org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class)), TestSteuer.ermittlung(Steuerart.REGEL));
     }
 
     /** Vollständiger Musterbetrieb – nur Dummy-Daten. */
@@ -203,11 +205,6 @@ class ZugferdErstellServiceTest {
         void nullUndEinsBleibenProzent() {
             assertThat(ZugferdErstellService.alsProzent(BigDecimal.ZERO)).isEqualByComparingTo("0");
             assertThat(ZugferdErstellService.alsProzent(BigDecimal.ONE)).isEqualByComparingTo("1");
-        }
-
-        @Test
-        void ohneAngabeGiltRegelsatz() {
-            assertThat(ZugferdErstellService.alsProzent(null)).isEqualByComparingTo("19");
         }
     }
 

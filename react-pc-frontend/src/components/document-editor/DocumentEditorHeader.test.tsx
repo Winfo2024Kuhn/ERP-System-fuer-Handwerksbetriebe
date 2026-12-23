@@ -23,7 +23,7 @@ function baueProps(
         istGebucht: false,
         saving: false,
         saveSuccess: false,
-        hasUnsavedChanges: false,
+        lage: 'gespeichert',
         previewLoading: false,
         dokument: null,
         emailLoading: false,
@@ -163,14 +163,14 @@ describe('DocumentEditorHeader Speicherstand', () => {
 
     it('zeigt „Ungespeichert“ und den Knopf „Speichern“ bei offenen Änderungen', async () => {
         const onSave = vi.fn();
-        render(<DocumentEditorHeader {...baueProps({ hasUnsavedChanges: true, onSave })} />);
+        render(<DocumentEditorHeader {...baueProps({ lage: 'offen', onSave })} />);
         expect(screen.getByText('Ungespeichert')).toBeInTheDocument();
         await userEvent.click(screen.getByRole('button', { name: /^Speichern/ }));
         expect(onSave).toHaveBeenCalledTimes(1);
     });
 
     it('zeigt während des Speicherns „Speichert …“', () => {
-        render(<DocumentEditorHeader {...baueProps({ hasUnsavedChanges: true, saving: true })} />);
+        render(<DocumentEditorHeader {...baueProps({ lage: 'offen', saving: true })} />);
         expect(screen.getByText('Speichert …')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /^Speichern/ })).not.toBeInTheDocument();
     });

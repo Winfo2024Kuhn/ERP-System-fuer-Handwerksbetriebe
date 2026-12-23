@@ -7,7 +7,7 @@ export function UmsatzVerlaufInfo() {
         <HintergrundInfo
             titel="Wie wird der Umsatz gezählt?"
             hintergrund="Als Umsatz zählen alle Kundenrechnungen, die gebucht oder verschickt sind. Jede zählt mit ihrem Nettobetrag im Monat des Rechnungsdatums, auch wenn sie noch nicht bezahlt ist. Gutschriften ziehen ab. Wird eine Rechnung storniert, zieht die Stornorechnung den Betrag im Monat des Stornos wieder ab."
-            wirkung="Die Summe eines Monats ist dieselbe wie in der Rechnungsübersicht (netto). Welche Rechnungen noch nicht bezahlt sind, siehst du unter „Offene Posten“. Die Umsatzsteuer ist nicht enthalten, weil sie ans Finanzamt geht."
+            wirkung="Die Summe eines Monats ist dieselbe wie in der Rechnungsübersicht (netto). Welche Rechnungen noch nicht bezahlt sind, siehst du unter „Offene Posten“. Umsatzsteuer ist nie enthalten. Als Kleinunternehmer berechnest du keine, dann zählt der volle Rechnungsbetrag."
         />
     );
 }
@@ -27,7 +27,7 @@ export function KommtNochReinInfo() {
         <HintergrundInfo
             titel="Kommt noch rein"
             hintergrund="Summe aller Kundenrechnungen, die noch nicht als bezahlt markiert sind, egal aus welchem Jahr."
-            wirkung="Im Umsatz und im Gewinn oben sind sie schon enthalten, weil dort jede gestellte Rechnung zählt. Hier siehst du, wie viel Geld davon noch aufs Konto kommt, mit Umsatzsteuer."
+            wirkung="Im Umsatz und im Gewinn oben sind sie schon enthalten, weil dort jede gestellte Rechnung zählt. Hier siehst du, wie viel Geld davon noch aufs Konto kommt. Umsatzsteuer ist enthalten, wenn sie auf der Rechnung steht."
         />
     );
 }

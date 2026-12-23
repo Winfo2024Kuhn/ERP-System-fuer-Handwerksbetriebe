@@ -22,7 +22,7 @@ function eingefrorenePositionen(positionenJson: string): string {
 /**
  * Legt den Inhalt eines Stands über das frisch geladene Dokument, damit der Editor
  * den Stand genau so zeigt, wie er exportiert wurde: Positionen (samt Rabatt),
- * Betreff, Datum, MwSt-Satz, Zahlungsziel und Rechnungsadresse. Stammdaten (Kunde,
+ * Betreff, Datum, Umsatzsteuer, Zahlungsziel und Rechnungsadresse. Stammdaten (Kunde,
  * Projekt, Nummer, Status) bleiben die des Dokuments. Ohne Stand kommt das Dokument
  * unverändert zurück.
  */
@@ -35,7 +35,10 @@ export function ueberlagereDokumentMitStand(
         ...dokument,
         betreff: stand.betreff ?? '',
         datum: stand.datum ?? dokument.datum,
-        mwstSatz: stand.mwstSatz ?? dokument.mwstSatz,
+        // Steuerart, Satz und Hinweis gehören zusammen, nie einzeln mischen.
+        steuerart: stand.steuerart,
+        mwstSatz: stand.mwstSatz ?? undefined,
+        steuerHinweis: stand.steuerHinweis ?? null,
         zahlungszielTage: stand.zahlungszielTage ?? dokument.zahlungszielTage,
         // Leer im Stand heißt: damals galt die Adresse aus dem Kundenstamm.
         rechnungsadresseOverride: stand.rechnungsadresseOverride ?? undefined,

@@ -14,6 +14,7 @@ import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentAuditService;
 import org.example.kalkulationsprogramm.service.DokumentBetragsvorzeichen;
 import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
+import org.example.kalkulationsprogramm.service.steuer.SteuerRechnung;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -152,7 +153,7 @@ public class RabattKorrekturlauf {
                 continue;
             }
 
-            BigDecimal neuBrutto = DokumentBetrag.bruttoAusNetto(neuNetto, dokument.getMwstSatz());
+            BigDecimal neuBrutto = SteuerRechnung.brutto(neuNetto, DokumentBetrag.mwstSatz(dokument));
 
             dokument.setBetragNetto(neuNetto);
             dokument.setBetragBrutto(neuBrutto);

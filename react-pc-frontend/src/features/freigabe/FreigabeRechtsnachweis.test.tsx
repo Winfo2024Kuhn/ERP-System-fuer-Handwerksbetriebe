@@ -96,7 +96,7 @@ describe('WasBestaetigtAbschnitt', () => {
     it('zeigt nur die Wahlpositionen, wenn kein Betrag geliefert wird', () => {
         render(<WasBestaetigtAbschnitt daten={{ ...leer, mitbeauftragteAlternativen: ['3.2 Geländer Edelstahl'] }} />);
         expect(screen.getByText('3.2 Geländer Edelstahl')).toBeInTheDocument();
-        expect(screen.queryByText(/Verbindlicher Betrag/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Verbindlicher Endbetrag/)).not.toBeInTheDocument();
     });
 
     it('zeigt nur das Pflicht-Häkchen, wenn zum Arbeitsbeginn nichts gespeichert ist', () => {

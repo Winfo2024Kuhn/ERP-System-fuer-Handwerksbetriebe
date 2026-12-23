@@ -20,7 +20,9 @@ import org.example.kalkulationsprogramm.domain.AusgangsDokumentStand;
 import org.example.kalkulationsprogramm.domain.AusgangsDokumentStandArt;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.AusgangsDokumentStand.StandDetailDto;
+import org.example.kalkulationsprogramm.dto.AusgangsDokumentStand.StandEintragDto;
 import org.example.kalkulationsprogramm.dto.AusgangsDokumentStand.StandSeiteDto;
 import org.example.kalkulationsprogramm.repository.AusgangsDokumentStandRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsDokumentStandZeile;
@@ -69,9 +71,9 @@ class DokumentStandAbfrageServiceTest {
         return p;
     }
 
-    private AusgangsDokumentStandZeile zeile(long id, int nummer, String fingerabdruck, String pdf) {
+    private AusgangsDokumentStandZeile zeile(long id, int nummer, Steuerart art, String fingerabdruck, String pdf) {
         return new AusgangsDokumentStandZeile(id, nummer, AusgangsDokumentStandArt.EXPORT,
-                LocalDateTime.of(2026, 11, 17, 10, 0), 1L, "[2]", new BigDecimal("100"),
+                LocalDateTime.of(2026, 11, 17, 10, 0), 1L, "[2]", new BigDecimal("100"), art,
                 "[\"Erste Fassung\"]", null, fingerabdruck, pdf);
     }
 
@@ -94,7 +96,8 @@ class DokumentStandAbfrageServiceTest {
         String aktuellerAbdruck = DokumentStandInhalt.von(dokument).fingerabdruck();
         when(dokumentRepository.findById(7L)).thenReturn(Optional.of(dokument));
         when(standRepository.findeSeite(eq(7L), any())).thenReturn(new PageImpl<>(
-                List.of(zeile(12L, 2, "x".repeat(64), "fehlt.pdf"), zeile(11L, 1, aktuellerAbdruck, "da.pdf")),
+                List.of(zeile(12L, 2, Steuerart.KLEINUNTERNEHMER, "x".repeat(64), "fehlt.pdf"),
+                        zeile(11L, 1, Steuerart.REGEL, aktuellerAbdruck, "da.pdf")),
                 PageRequest.of(0, 2), 3));
         when(benutzerRepository.findAllById(any())).thenReturn(
                 List.of(benutzer(1L, "Max Mustermann"), benutzer(2L, "Erika Mustermann")));
@@ -113,6 +116,8 @@ class DokumentStandAbfrageServiceTest {
         assertThat(seite.staende().get(1).festgehaltenVon()).isEqualTo("Max Mustermann");
         assertThat(seite.staende().get(1).bearbeitetVon()).containsExactly("Erika Mustermann");
         assertThat(seite.staende().get(1).aenderungen()).containsExactly("Erste Fassung");
+        assertThat(seite.staende()).extracting(StandEintragDto::steuerart)
+                .containsExactly(Steuerart.KLEINUNTERNEHMER, Steuerart.REGEL);
         assertThat(seite.offeneAenderungen()).containsExactly("Betreff: „Zaun“ → „Tor“");
         verify(benutzerRepository).findAllById(any());
     }
@@ -179,6 +184,9 @@ class DokumentStandAbfrageServiceTest {
         assertThat(detail.htmlInhalt()).isEqualTo("<p>Zaun</p>");
         assertThat(detail.festgehaltenVon()).isEqualTo("Max Mustermann");
         assertThat(detail.aktuell()).isFalse();
+        // Ohne gespeicherten Satz zählt der Satz der Steuerart
+        assertThat(stand.getMwstSatz()).isNull();
+        assertThat(detail.mwstSatz()).isEqualByComparingTo("0.19");
         assertThat(detail.dokumentBearbeitbar()).isTrue();
         dokument.setStorniert(true);
         assertThat(service.detail(7L, 11L).dokumentBearbeitbar()).isFalse();

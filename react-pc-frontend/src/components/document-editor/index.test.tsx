@@ -9,6 +9,7 @@ import { ToastProvider } from '../ui/toast';
 import { ConfirmProvider } from '../ui/confirm-dialog';
 import { useDatensatzLock } from '../lock/useDatensatzLock';
 import DocumentEditor from './index';
+import { DOKUMENT_MIT_STEUER } from './steuer/steuerTestHilfe';
 import { scrolleMittigInDenBlick } from '../../lib/scrollInDenBlick';
 import type { DocumentEditorHandle } from './types';
 import { heuteIso } from '../../lib/datum';
@@ -41,6 +42,7 @@ const dokumentAntwort = {
     kundennummer: 'K-4711',
     rechnungsadresse: ALTE_ADRESSE,
     rechnungsadresseOverride: ALTE_ADRESSE,
+    ...DOKUMENT_MIT_STEUER,
     gebucht: false,
     storniert: false,
     zahlungszielTage: 14,
@@ -254,6 +256,7 @@ function mockFetchNeuesDokument() {
                 betragNetto: dto.betragNetto,
                 htmlInhalt: dto.htmlInhalt,
                 positionenJson: dto.positionenJson,
+                ...DOKUMENT_MIT_STEUER,
                 gebucht: false,
                 storniert: false,
             };

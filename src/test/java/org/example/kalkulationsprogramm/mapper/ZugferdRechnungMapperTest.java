@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdAbzug;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdArtikelPosition;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdBelegverweis;
@@ -15,6 +16,7 @@ import org.example.kalkulationsprogramm.service.RechnungPdfService.Abrechnungsve
 import org.example.kalkulationsprogramm.service.RechnungPdfService.ContentBlockDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.KopfdatenDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.RechnungDto;
+import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -45,7 +47,7 @@ class ZugferdRechnungMapperTest {
             AbrechnungsverlaufPdfDto verlauf, String betragNetto) {
         return new RechnungDto(null, kopf, bloecke, List.of(), null, null, null,
                 globalRabatt != null ? new BigDecimal(globalRabatt) : null, verlauf,
-                betragNetto != null ? new BigDecimal(betragNetto) : null, null);
+                betragNetto != null ? new BigDecimal(betragNetto) : null, null, DokumentSteuer.fuer(Steuerart.REGEL));
     }
 
     private static AbrechnungsverlaufPdfDto verlauf(String basisNetto, AbrechnungspositionPdfDto... vorher) {

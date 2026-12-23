@@ -129,6 +129,17 @@ describe('GutschriftErstellenDialog', () => {
         expect(onClose).toHaveBeenCalled();
     });
 
+    it('spricht ohne Umsatzsteuer nicht von netto und brutto', async () => {
+        mocken({ ...rahmenStandard, rechnungBrutto: 1000, hoechstensBrutto: 1000, mwstSatz: 0 });
+        oeffnen();
+
+        await screen.findByText('Höchstens noch möglich');
+        await userEvent.click(screen.getByRole('radio', { name: /Teilbetrag gutschreiben/ }));
+        await userEvent.type(screen.getByLabelText('Betrag in Euro *'), '100');
+        expect(screen.getByText(/^Höchstens 1\.000,00\s€\.$/)).toBeInTheDocument();
+        expect(screen.queryByText(/netto|brutto/)).not.toBeInTheDocument();
+    });
+
     it('baut für einen Teilbetrag eine einzige positive Position mit Grund', async () => {
         mocken(rahmenStandard);
         oeffnen();

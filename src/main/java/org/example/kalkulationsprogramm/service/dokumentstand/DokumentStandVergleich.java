@@ -10,7 +10,7 @@ import java.util.Objects;
  * hat – z. B. „Pos. 3 „Geländer“ gelöscht“, „Rabatt 5 % gegeben“, „Preis Pos. 2: 120,00 € → 95,00 €“.
  *
  * <p>Reine Klasse ohne Spring und Datenbank. Reihenfolge der Sätze: Kopfdaten (Betreff,
- * Zahlungsziel, MwSt, Rechnungsadresse), Bauabschnitte, Positionen, Texte, Reihenfolge,
+ * Zahlungsziel, Umsatzsteuer, Rechnungsadresse), Bauabschnitte, Positionen, Texte, Reihenfolge,
  * Gesamtrabatt. Höchstens {@value #MAX_SAETZE} Sätze, der Rest wird gezählt; eine geänderte
  * Netto-Summe steht immer als letzte Zeile. Kaputtes JSON führt nie zu einer Ausnahme.</p>
  */
@@ -45,7 +45,7 @@ public final class DokumentStandVergleich {
             PositionenVergleich.vergleiche(alt, neu, saetze);
         }
 
-        String summe = summe(vorher.betragNetto(), nachher.betragNetto());
+        String summe = summe(vorher, nachher);
         if (saetze.isEmpty() && summe == null && !vorher.fingerabdruck().equals(nachher.fingerabdruck())) {
             saetze.add("Gestaltung geändert");
         }
@@ -65,19 +65,30 @@ public final class DokumentStandVergleich {
         if (!Objects.equals(a.zahlungszielTage(), n.zahlungszielTage())) {
             saetze.add("Zahlungsziel: " + tage(a.zahlungszielTage()) + " → " + tage(n.zahlungszielTage()) + " Tage");
         }
-        if (!gleich(a.mwstSatz(), n.mwstSatz())) {
-            saetze.add("MwSt.: " + StandTextFormat.mwst(a.mwstSatz()) + " → " + StandTextFormat.mwst(n.mwstSatz()));
+        if (a.steuerart() != n.steuerart() || !gleich(a.mwstSatz(), n.mwstSatz())) {
+            saetze.add("Umsatzsteuer: " + umsatzsteuer(a) + " → " + umsatzsteuer(n));
         }
         if (!text(a.rechnungsadresseOverride()).equals(text(n.rechnungsadresseOverride()))) {
             saetze.add("Rechnungsadresse geändert");
         }
     }
 
-    private static String summe(BigDecimal alt, BigDecimal neu) {
+    private static String umsatzsteuer(DokumentStandInhalt inhalt) {
+        return weistSteuerAus(inhalt) ? StandTextFormat.mwst(inhalt.mwstSatz()) : "keine (Kleinunternehmer)";
+    }
+
+    private static boolean weistSteuerAus(DokumentStandInhalt inhalt) {
+        return inhalt.steuerart() == null || inhalt.steuerart().weistSteuerAus();
+    }
+
+    private static String summe(DokumentStandInhalt vorher, DokumentStandInhalt nachher) {
+        BigDecimal alt = vorher.betragNetto();
+        BigDecimal neu = nachher.betragNetto();
         if (alt == null || neu == null || alt.compareTo(neu) == 0) {
             return null;
         }
-        return "Summe netto: " + StandTextFormat.betrag(alt) + " → " + StandTextFormat.betrag(neu);
+        String titel = weistSteuerAus(vorher) || weistSteuerAus(nachher) ? "Summe netto: " : "Summe: ";
+        return titel + StandTextFormat.betrag(alt) + " → " + StandTextFormat.betrag(neu);
     }
 
     private static List<String> begrenze(List<String> saetze) {

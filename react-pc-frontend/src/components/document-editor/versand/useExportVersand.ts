@@ -47,8 +47,9 @@ export function useExportVersand(k: VersandKontext) {
                 if (!weiter) return;
             }
             k.versandDatum.uebernehmen();
-            await k.handleSave();
-            if (buchen && !(await k.bucheDokument())) throw new Error('Buchung fehlgeschlagen');
+            if (!(await k.sichern(true)).ok) return;
+            // Den Grund hat bucheDokument schon gemeldet.
+            if (buchen && !(await k.bucheDokument())) return;
 
             const anfrage = await k.createPdfRequest(false);
             if (!anfrage) throw new Error('Konnte PDF-Anfrage nicht erstellen');

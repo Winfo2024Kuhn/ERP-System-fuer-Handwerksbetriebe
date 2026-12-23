@@ -74,7 +74,7 @@ Die `SecurityConfig` hat fünf Filterketten, geprüft in dieser Reihenfolge:
 - `PUT /api/abteilungen/*/berechtigungen`
 - `POST /api/abteilungen`, `PUT /api/abteilungen/*`, `DELETE /api/abteilungen/*` (Abteilungen anlegen, umbenennen, löschen)
 - `GET` und `PUT /api/firmendokumente/ordner/*/rechte` (wer welchen obersten Ordner der Firmendokumente sehen oder ändern darf; Vertrag in [`firmendokumente-api.md`](firmendokumente-api.md))
-- `/api/firma/**` – außer lesend `GET /api/firma`, `GET /api/firma/logo`,
+- `/api/firma/**` – außer lesend `GET /api/firma`, `GET /api/firma/umsatzsteuer`, `GET /api/firma/logo`,
   `GET /api/firma/steuerberater` und `GET /api/firma/steuerberater/*`, die dürfen alle Angemeldeten
 - `/api/settings/**`, `/api/frontend-users/**`, `/api/postfaecher/**`
 - `PUT /api/email/signatures/*/system-default`,
@@ -226,6 +226,8 @@ Bearbeitungssperre, damit nicht zwei Personen gleichzeitig dasselbe Dokument bea
 
 Den früheren `AngebotController` unter `/api/angebote` gibt es nicht mehr; Angebote hängen an Anfragen bzw. sind Ausgangsdokumente (Abschnitt 5).
 
+Antworten mit einer Anfrage tragen neben `betrag` (brutto) auch `betragNetto`; beim Kleinunternehmer sind beide gleich.
+
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/freigabe-status` | Jüngste digitale Freigabe (Angebot/AB) je Anfrage (`ids`) |
@@ -278,6 +280,8 @@ Den früheren `AngebotController` unter `/api/angebote` gibt es nicht mehr; Ange
 ### ProjektController
 
 **Basis-URL:** `/api/projekte`
+
+Antworten mit einem Projekt tragen neben `bruttoPreis` auch `nettoPreis`; beim Kleinunternehmer sind beide gleich.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
@@ -397,19 +401,27 @@ Angebote, Auftragsbestätigungen, Rechnungen, Mahnungen usw. als Ausgangsdokumen
 |---|---|---|
 | `GET` | `/freigabe-status` | Jüngste digitale Freigabe je Dokument (`ids`) |
 | `GET` | `/{id}/freigabe-audit` | Nachweis einer angenommenen Freigabe (E-Mail, IP, Zeit, Hash) |
-| `GET` | `/{id}` | Einzelnes Dokument. Wie alle Antworten mit diesem Dokument (auch die Listen) mit `ersatzFuerId`/`ersatzFuerNummer` bzw. `ersetztDurchId`/`ersetztDurchNummer` („Neue Rechnung aus Storno“; `ersetztDurch…` auch an der Stornorechnung; sonst `null`) |
+| `GET` | `/{id}` | Einzelnes Dokument. Wie alle Antworten mit diesem Dokument (auch die Listen) mit `ersatzFuerId`/`ersatzFuerNummer` bzw. `ersetztDurchId`/`ersetztDurchNummer` („Neue Rechnung aus Storno“; `ersetztDurch…` auch an der Stornorechnung; sonst `null`). Umsatzsteuer: `steuerart` (`REGEL`, `KLEINUNTERNEHMER`), `mwstSatz` (Anteil, nie `null`), `steuerHinweis` (Pflichttext oder `null`). Nur hier und in Antworten auf `POST`/`PUT`: `steuerartVorschlag` (worauf sich das noch änderbare Dokument umstellen lässt, sonst `null`), `steuerartVorschlagGrund` (`VORGANG`: die gestellte Rechnung im Auftrag hat diese Steuerart; `ERSATZRECHNUNG` bzw. `FIRMENEINSTELLUNG`: kommt aus der Einstellung unter Firma; `null` ohne Vorschlag) und `steuerartSperrgrund` (warum das Umstellen nicht geht) |
 | `GET` | `/projekt/{projektId}` | Alle Dokumente eines Projekts |
 | `GET` | `/anfrage/{anfrageId}` | Alle Dokumente einer Anfrage |
 | `GET` | `/projekt/{projektId}/geerbte-rechnungsadresse` | Zuletzt bearbeitete Rechnungsanschrift im Projekt (zum Vorbelegen) |
 | `GET` | `/anfrage/{anfrageId}/geerbte-rechnungsadresse` | Dasselbe für eine Anfrage |
-| `POST` | `/` | Dokument anlegen; holt gleich die Bearbeitungssperre |
+| `POST` | `/` | Dokument anlegen; holt gleich die Bearbeitungssperre. Die Umsatzsteuer bestimmt der Server (`SteuerartErmittlung`), ein `mwstSatz` im Body wird nicht beachtet (auch nicht bei `PUT`) |
 | `PUT` | `/{id}` | Dokument ändern (nur ungebucht und mit Bearbeitungssperre, sonst `409`). Erzeugt keinen Stand, merkt sich nur den Bearbeiter für den nächsten Stand. Optional `wiederherstellungsZaehler` (Wert aus `GET /{id}`): weicht er ab, wurde das Dokument inzwischen auf einen älteren Stand zurückgesetzt → `409` `{message}`, nichts gespeichert. Antwort und `GET /{id}` liefern `wiederherstellungsZaehler` |
-| `POST` | `/{id}/buchen` | Dokument buchen, danach ist es gesperrt |
-| `POST` | `/{id}/email-versendet` | Nach dem Mail-Versand buchen und Versanddatum setzen |
+| `POST` | `/{id}/buchen` | Dokument buchen, danach ist es gesperrt. `400` „In diesem Auftrag gibt es schon eine Rechnung mit anderer Umsatzsteuer. Stell die Umsatzsteuer erst um.“, wenn die Rechnung davon abweicht (nicht bei Storno und Gutschrift); es wird nichts gespeichert |
+| `POST` | `/{id}/email-versendet` | Nach dem Mail-Versand buchen und Versanddatum setzen. `400` wie bei `/buchen`; der Editor bucht deshalb schon vor dem Senden |
 | `DELETE` | `/{id}` | Entwurf mit Begründung (`begruendung`) löschen, Eintrag im Prüfprotokoll (nicht wenn gebucht, versandt, digital angenommen oder storniert) |
 | `GET` | `/{id}/historie` | Änderungsverlauf (Prüfprotokoll) eines Dokuments |
 | `GET` | `/historie/nummer/{dokumentNummer}` | Verlauf über die Dokumentnummer, auch für gelöschte Dokumente |
-| `GET` | `/{id}/abrechnungsverlauf` | Bisherige Rechnungen und Restbetrag zu einem Basisdokument |
+| `GET` | `/{id}/abrechnungsverlauf` | Bisherige Rechnungen und Restbetrag zu einem Basisdokument, dazu `naechsteSteuerart` und `naechsterSteuersatz` (Anteil): was die nächste Rechnung aus diesem Vorgang bekommt |
+
+### AusgangsDokumentSteuerartController
+
+**Basis-URL:** `/api/ausgangs-dokumente`
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `PUT` | `/{id}/steuerart` | Dokument auf die Umsatzsteuer der gestellten Rechnung im Auftrag oder der Firmeneinstellung umstellen (siehe `steuerartVorschlag`). Body `{ "steuerart": "KLEINUNTERNEHMER" }`, Antwort wie `GET /{id}`. Der Nettobetrag bleibt, Brutto sowie Projekt- und Anfragepreis werden neu gerechnet, Eintrag im Prüfprotokoll; gleiche Steuerart = keine Änderung. Rechte wie `PUT /{id}` (`401`, `409` ohne Bearbeitungssperre). `404` „Dokument nicht gefunden.“ `400` `{message}`: ungültiger Wert, Wert passt weder zur gestellten Rechnung im Auftrag noch zur Einstellung unter Firma, Dokument schon verschickt oder gebucht, Storno/Gutschrift (hängt am Original), im Auftrag gibt es schon eine Rechnung mit anderer Umsatzsteuer |
 
 ### AusgangsDokumentPdfController
 
@@ -442,11 +454,11 @@ Versionsverlauf eines Ausgangsdokuments („Stände wie bei git“). Ein Stand e
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/?page=0&size=25` | Seite der Stände, neueste zuerst (`size` 1–50, `page` ≥ 0). Antwort `{staende, gesamt, seite, seitenGroesse, hatMehr, offeneAenderungen, dokumentBearbeitbar}`; `offeneAenderungen` = Änderungen des aktuellen Inhalts gegenüber dem neuesten Stand (`[]` gleich, `null` noch kein Stand). Eintrag: `{id, nummer, art (EXPORT \| VOR_WIEDERHERSTELLEN), festgehaltenAm, festgehaltenVon, bearbeitetVon[], betragNetto, aenderungen[], wiederhergestelltAusNummer, aktuell, pdfVorhanden}` |
+| `GET` | `/?page=0&size=25` | Seite der Stände, neueste zuerst (`size` 1–50, `page` ≥ 0). Antwort `{staende, gesamt, seite, seitenGroesse, hatMehr, offeneAenderungen, dokumentBearbeitbar}`; `offeneAenderungen` = Änderungen des aktuellen Inhalts gegenüber dem neuesten Stand (`[]` gleich, `null` noch kein Stand). Eintrag: `{id, nummer, art (EXPORT \| VOR_WIEDERHERSTELLEN), festgehaltenAm, festgehaltenVon, bearbeitetVon[], betragNetto, steuerart (Umsatzsteuer dieses Stands, nie null), aenderungen[], wiederhergestelltAusNummer, aktuell, pdfVorhanden}` |
 | `POST` | `/festhalten` | Stand ohne PDF festhalten (Drucken und PDF-Knopf bei Angebot, Nachtragsangebot, AB – diese Wege rufen `pdf-speichern` nicht auf). Gleiche Regeln wie nach `pdf-speichern`, Benutzer aus der Anmeldung, keine Sperre nötig. Antwort `{festgehalten, stand}`; bei gleichem Inhalt `festgehalten=false`, `stand=null`. `404`, wenn das Dokument fehlt |
-| `GET` | `/{standId}` | Ein Stand mit Inhalt (`betreff, datum, mwstSatz, zahlungszielTage, rechnungsadresseOverride, positionenJson, htmlInhalt`) und `dokumentBearbeitbar` (ob das aktuelle Dokument noch geändert werden darf); `404`, wenn er nicht zu diesem Dokument gehört |
+| `GET` | `/{standId}` | Ein Stand mit Inhalt (`betreff, datum, steuerart, mwstSatz, steuerHinweis, zahlungszielTage, rechnungsadresseOverride, positionenJson, htmlInhalt`) und `dokumentBearbeitbar` (ob das aktuelle Dokument noch geändert werden darf); `404`, wenn er nicht zu diesem Dokument gehört |
 | `GET` | `/{standId}/pdf` | Das beim Export gespeicherte PDF (inline); `404`, wenn es nicht aufbewahrt ist |
-| `POST` | `/{standId}/wiederherstellen` | Inhalt des Stands wieder zum aktuellen machen (Datum bleibt). Nicht exportierte Änderungen werden vorher als Stand `VOR_WIEDERHERSTELLEN` gesichert; Eintrag im Prüfprotokoll. Erhöht `wiederherstellungsZaehler` des Dokuments um 1 (ein Editor mit altem Zähler kann danach nicht mehr überschreiben). Antwort wie `PUT /{id}`. `400` gebucht/angenommen/storniert, Stand schon aktuell oder Übernahme fehlgeschlagen, `404` unbekannter Stand, `409` andere Person hält die Bearbeitungssperre |
+| `POST` | `/{standId}/wiederherstellen` | Inhalt des Stands wieder zum aktuellen machen (Datum bleibt). Nicht exportierte Änderungen werden vorher als Stand `VOR_WIEDERHERSTELLEN` gesichert; Eintrag im Prüfprotokoll. Erhöht `wiederherstellungsZaehler` des Dokuments um 1 (ein Editor mit altem Zähler kann danach nicht mehr überschreiben). Antwort wie `PUT /{id}`. `400` Umsatzsteuer des Stands passt nicht zur gestellten Rechnung im Auftrag, gebucht/angenommen/storniert, Stand schon aktuell oder Übernahme fehlgeschlagen, `404` unbekannter Stand, `409` andere Person hält die Bearbeitungssperre |
 
 ### AusgangsGeschaeftsDokumentAuditController
 
@@ -456,7 +468,7 @@ Prüfprotokoll (GoBD) der Ausgangsdokumente.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/export` | Prüfprotokoll eines Zeitraums als CSV (mit Hash-Kette) |
+| `GET` | `/export` | Prüfprotokoll eines Zeitraums als CSV (mit Hash-Kette, letzte Spalte `Steuerart`) |
 | `GET` | `/anzahl` | Anzahl Einträge im Zeitraum |
 | `GET` | `/verify` | Hash-Kette prüfen (intakt oder erste Bruchstelle) |
 | `GET` | `/z3-paket` | GoBD-Paket (ZIP) für die Datenträgerüberlassung an den Prüfer, mit `nummern_protokoll.csv` (alle Änderungen an den Nummern-Einstellungen) |
@@ -471,6 +483,8 @@ Prüfprotokoll (GoBD) der Ausgangsdokumente.
 | `POST` | `/preview` | PDF-Vorschau (im Browser statt Download) |
 | `GET` | `/zugferd-pruefung` | Reichen die Firmendaten für eine E-Rechnung? `204` = ja, sonst `422` mit Meldung |
 | `POST` | `/zugferd-pdf` | ZUGFeRD-PDF (E-Rechnung) erzeugen |
+
+Umsatzsteuer bei `/pdf`, `/preview` und `/zugferd-pdf`: `standId` (gespeicherter Stand wird gedruckt, es gelten dessen Steuerart und Satz; passt er nicht zur Dokumentnummer: `400` „Dieser Stand gehört nicht zum Dokument.“), sonst Steuerart und Satz des gespeicherten Dokuments mit dieser Nummer, sonst `steuerart` aus dem Request, sonst die Firmeneinstellung. `/zugferd-pdf`: `400` `{message}`, wenn das Dokument 0 % Umsatzsteuer ohne Kleinunternehmer trägt (keine gültige E-Rechnung möglich).
 
 ### FormularTemplateController
 
@@ -2187,12 +2201,13 @@ Bereich „Aktuelles“ der Firmen-Website; ganzer Pfad nur für Admins. Ganze B
 
 **Basis-URL:** `/api/firma`
 
-`/api/firma/**` ist Admin-Sache. Lesen dürfen alle Angemeldeten nur `GET /api/firma`, `GET /api/firma/logo`, `GET /api/firma/steuerberater` und `GET /api/firma/steuerberater/{id}`.
+`/api/firma/**` ist Admin-Sache. Lesen dürfen alle Angemeldeten nur `GET /api/firma`, `GET /api/firma/umsatzsteuer`, `GET /api/firma/logo`, `GET /api/firma/steuerberater` und `GET /api/firma/steuerberater/{id}`.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/` | Firmendaten |
-| `PUT` | `/` | Firmendaten speichern *(nur Admin)* |
+| `PUT` | `/` | Firmendaten speichern *(nur Admin)*. `kleinunternehmer` fehlt oder ist `null`: Einstellung bleibt |
+| `GET` | `/umsatzsteuer` | Umsatzsteuer für neue Dokumente: `{steuerart, satz (Anteil), hinweis}` (alle Angemeldeten) |
 | `POST` | `/logo` | Firmenlogo hochladen (PNG, JPEG, WebP) *(nur Admin)* |
 | `GET` | `/logo` | Firmenlogo (alle Angemeldeten) |
 | `DELETE` | `/logo` | Firmenlogo löschen *(nur Admin)* |
@@ -2404,7 +2419,7 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/{uuid}` | Daten für die Freigabe-Seite (Status `PENDING`, `ACCEPTED`, `EXPIRED`, `REVOKED`) |
+| `GET` | `/{uuid}` | Daten für die Freigabe-Seite (Status `PENDING`, `ACCEPTED`, `EXPIRED`, `REVOKED`). `steuerHinweis`: Pflichttext statt der Umsatzsteuer-Zeile oder `null` |
 | `GET` | `/{uuid}/pdf` | PDF zur Freigabe (nur solange sie nicht abgelaufen ist) |
 | `DELETE` | `/{uuid}/pdf` | PDF vom abgelaufenen oder zurückgezogenen Link lösen (`204`); die Datei bleibt im ERP. Offen oder angenommen: `409`, unbekannt: `404` |
 | `POST` | `/{uuid}/code` | Sechsstelligen Bestätigungscode an den Kunden schicken |
@@ -2443,6 +2458,7 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 12a | `AusgangsDokumentStandController` | `/api/ausgangs-dokumente/{id}/staende` | 5 | 5 |
 | 12b | `AusgangsDokumentStornoController` | `/api/ausgangs-dokumente` | 2 | 5 |
 | 12c | `AusgangsDokumentPdfController` | `/api/ausgangs-dokumente` | 3 | 5 |
+| 12d | `AusgangsDokumentSteuerartController` | `/api/ausgangs-dokumente` | 1 | 5 |
 | 13 | `AuthController` | `/api/auth` | 4 | 1 |
 | 14 | `BeitraegeController` | `/api/beitraege` | 10 | 17 |
 | 15 | `BeitragKiController` | `/api/beitraege/ki` | 1 | 17 |
@@ -2470,7 +2486,7 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 34 | `EmailTextTemplateController` | `/api/email-textvorlagen` | 7 | 9 |
 | 35 | `EntityLastAccessedController` | `/api/last-accessed` | 2 | 1 |
 | 36 | `FaviconController` | `/favicon.ico` (ohne Klassen-Mapping) | 1 | 19 |
-| 37 | `FirmaController` | `/api/firma` | 17 | 18 |
+| 37 | `FirmaController` | `/api/firma` | 18 | 18 |
 | 37a | `BgBescheidController` | `/api/firma` (`/bg-beitraege/**`, `/bg-satz`, `/bg-bescheide/**`) | 9 | 18 |
 | 38 | `FormularTemplateController` | `/api/formulare` (ohne Klassen-Mapping) | 17 | 5 |
 | 39 | `FreigabeInternalController` | `/api/internal/freigabe` | 5 | 20 |

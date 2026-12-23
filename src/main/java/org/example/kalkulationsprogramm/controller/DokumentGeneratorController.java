@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
 import org.example.kalkulationsprogramm.exception.FirmenstammdatenUnvollstaendigException;
 import org.example.kalkulationsprogramm.mapper.ZugferdRechnungMapper;
@@ -17,6 +18,7 @@ import org.example.kalkulationsprogramm.service.RechnungPdfService.LayoutDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.RechnungDto;
 import org.example.kalkulationsprogramm.service.ZugferdErstellService;
 import org.example.kalkulationsprogramm.service.rechnungpdf.AbschlussZeileAnpassung;
+import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
 import org.example.kalkulationsprogramm.util.DruckTextBegrenzung;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -28,6 +30,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -45,6 +48,7 @@ public class DokumentGeneratorController {
     private final RechnungPdfService rechnungPdfService;
     private final ZugferdErstellService zugferdErstellService;
     private final ZugferdRechnungMapper zugferdRechnungMapper;
+    private final SteuerartErmittlung steuerartErmittlung;
 
     // ======================= Request DTOs =======================
 
@@ -63,7 +67,17 @@ public class DokumentGeneratorController {
             Double globalRabattProzent, // Globaler Rabatt in % (0-100)
             AbrechnungsverlaufRequest abrechnungsverlauf, // Abrechnungsverlauf für Rechnungsabzüge
             Double betragNetto, // Überschreibt berechnete Nettosumme (z.B. für Abschlagsrechnungen)
-            AbschlagInfoRequest abschlagInfo) { // Info zum Abschlag-Eingabemodus
+            AbschlagInfoRequest abschlagInfo, // Info zum Abschlag-Eingabemodus
+            /**
+             * Umsatzsteuer für Dokumente, die noch nicht gespeichert sind; {@code null} = Firmeneinstellung.
+             * Ist die Dokumentnummer schon gespeichert, zählt immer die Steuerart des Dokuments.
+             */
+            Steuerart steuerart,
+            /**
+             * Gespeicherter Stand, der gedruckt wird; dann gilt dessen Umsatzsteuer statt der heutigen
+             * des Dokuments. Gehört er nicht zur Dokumentnummer: 400. {@code null} = aktueller Inhalt.
+             */
+            Long standId) {
     }
 
     public record AbschlagInfoRequest(
@@ -195,6 +209,9 @@ public class DokumentGeneratorController {
             log.info("PDF {} erfolgreich generiert ({} bytes)", filename, pdfBytes.length);
             return new ResponseEntity<>(pdfBytes, headers, HttpStatus.OK);
 
+        } catch (ResponseStatusException e) {
+            // Fachliche Meldung (Stand gehört nicht zum Dokument): als JSON {message} über den RestExceptionHandler
+            throw e;
         } catch (Exception e) {
             log.error("Fehler bei PDF-Generierung", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
@@ -268,8 +285,8 @@ public class DokumentGeneratorController {
             log.info("ZUGFeRD-PDF {} erfolgreich generiert ({} bytes)", filename, zugferdBytes.length);
             return new ResponseEntity<>(zugferdBytes, headers, HttpStatus.OK);
 
-        } catch (FirmenstammdatenUnvollstaendigException e) {
-            // Fehlende Firmendaten: sprechende 422-Antwort über den RestExceptionHandler
+        } catch (FirmenstammdatenUnvollstaendigException | ResponseStatusException e) {
+            // Fehlende Firmendaten (422) oder fremder Stand (400): sprechende Antwort über den RestExceptionHandler
             throw e;
         } catch (Exception e) {
             log.error("Fehler bei ZUGFeRD-PDF-Generierung", e);
@@ -460,7 +477,8 @@ public class DokumentGeneratorController {
                 globalRabatt,
                 abrechnungsverlaufPdf,
                 request.betragNetto() != null ? BigDecimal.valueOf(request.betragNetto()) : null,
-                abschlagInfoPdf);
+                abschlagInfoPdf,
+                steuerartErmittlung.fuerAusdruck(kopfdaten.rechnungsnummer(), request.standId(), request.steuerart()));
         return rechnungDto;
     }
 
