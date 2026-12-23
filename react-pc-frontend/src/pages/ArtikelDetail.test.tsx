@@ -347,14 +347,14 @@ describe('ArtikelDetail', () => {
         expect(await screen.findByTestId('aufschlag-wirksam')).toHaveTextContent('Leer: es gilt 25 % von „Stahl“.');
     });
 
-    it('nennt den allgemeinen Aufschlag und schweigt, wenn der Artikel einen eigenen hat', async () => {
+    it('nennt den Aufschlag für alle Artikel und schweigt, wenn der Artikel einen eigenen hat', async () => {
         mockFetchDetail({
             artikel: { id: 9, produktname: 'Rundrohr', preisHinweis: 'OK', wirksamProzent: 20, wirksamQuelle: 'ALLGEMEIN' },
             lieferanten: [],
             preisverlauf: [],
         });
         const { unmount } = render(<ArtikelDetail />, { wrapper: Wrapper });
-        expect(await screen.findByTestId('aufschlag-wirksam')).toHaveTextContent('Leer: es gilt der allgemeine Aufschlag von 20 %.');
+        expect(await screen.findByTestId('aufschlag-wirksam')).toHaveTextContent('Leer: es gilt 20 % von „Alle Artikel“.');
         unmount();
 
         mockFetchDetail({

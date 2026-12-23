@@ -143,13 +143,13 @@ function AufschlaegeInfo() {
         <InfoButton titel="Aufschläge ändern">
             <InfoAbschnitt titel="Was passiert im Hintergrund?">
                 <p>
-                    Mitarbeiter dieser Abteilung sehen in der Artikelübersicht den Knopf „Aufschläge“ und dürfen dort den allgemeinen Aufschlag und
-                    den Aufschlag je Kategorie ändern. Administratoren dürfen das immer. Gehört ein Mitarbeiter zu mehreren Abteilungen, reicht ein Haken.
+                    Mitarbeiter dieser Abteilung sehen in der Artikelübersicht den Knopf „Aufschläge“ und dürfen dort den Aufschlag für
+                    alle Artikel und für ganze Artikelkategorien ändern. Administratoren dürfen das immer. Gehört ein Mitarbeiter zu mehreren Abteilungen, reicht ein Haken.
                 </p>
             </InfoAbschnitt>
             <InfoAbschnitt titel="Was bewirkt das?">
                 <p>
-                    Ohne dieses Recht sehen und ändern andere den allgemeinen Aufschlag und die Aufschläge der Kategorien nicht. Der Aufschlag direkt am Artikel kann weiterhin jeder Benutzer
+                    Ohne dieses Recht sehen und ändern andere diese Aufschläge nicht. Der Aufschlag direkt am Artikel kann weiterhin jeder Benutzer
                     ändern. Der Preisvorschlag ändert sich nach einer Änderung sofort; bereits erstellte Angebote und Rechnungen bleiben unverändert.
                 </p>
             </InfoAbschnitt>
@@ -402,7 +402,7 @@ export function BerechtigungenSection() {
                                         <RechtZeile checked={abt.darfAufschlaegeAendern} disabled={sperre}
                                             onChange={() => schalte(abt.abteilungId, 'darfAufschlaegeAendern')}
                                             titel="Aufschläge ändern"
-                                            erklaerung="Darf in der Artikelübersicht den allgemeinen Aufschlag und den Aufschlag je Kategorie einstellen."
+                                            erklaerung="Darf in der Artikelübersicht den Aufschlag für alle Artikel und für ganze Artikelkategorien einstellen."
                                             info={<AufschlaegeInfo />} />
                                         <RechtZeile checked={abt.darfKostenstellenVerwalten} disabled={sperre}
                                             onChange={() => schalte(abt.abteilungId, 'darfKostenstellenVerwalten')}

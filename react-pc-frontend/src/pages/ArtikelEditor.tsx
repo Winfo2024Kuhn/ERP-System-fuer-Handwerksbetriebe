@@ -8,7 +8,7 @@ import { CategoryTreeModal } from "../components/CategoryTreeModal";
 import { CreateArticleModal } from "../components/CreateArticleModal";
 import { PageLayout } from "../components/layout/PageLayout";
 import { ArtikelSuche, type ArtikelSucheHandle } from "../components/artikel/ArtikelSuche";
-import { AufschlagPflege } from "../components/artikel/AufschlagPflege";
+import { AufschlaegeDialog } from "../features/aufschlaege/AufschlaegeDialog";
 import { useDarfAufschlaegeAendern } from "../features/aufschlaege/useDarfAufschlaegeAendern";
 import { WerkstoffPflege } from "../components/artikel/WerkstoffPflege";
 
@@ -19,7 +19,6 @@ export default function ArtikelEditor() {
     // Filterleiste und Trefferliste stecken in ArtikelSuche - dieselbe Suche nutzt
     // das Auswahlfenster im Dokument-Editor. Hier bleibt nur das Seitengeruest.
     const sucheRef = useRef<ArtikelSucheHandle>(null);
-    const aufschlaegeGeaendert = useRef(false);
     // Der Aktualisieren-Knopf steht in der Kopfzeile, die Liste eine Ebene tiefer:
     // Damit sein Spinner mitlaeuft, meldet die Suche ihren Ladezustand herauf.
     const [loading, setLoading] = useState(false);
@@ -30,11 +29,6 @@ export default function ArtikelEditor() {
     // Aufschläge sind eine Preisregel: Knopf und Fenster gibt es nur für Benutzer mit dem Recht „Aufschläge ändern“
     const darfAufschlaegeAendern = useDarfAufschlaegeAendern();
     const [showAufschlaege, setShowAufschlaege] = useState(false);
-    // Nach dem Schließen zeigt die Liste die neuen Preisvorschläge, aber nur, wenn wirklich etwas gespeichert wurde.
-    const schliesseAufschlaege = (offen: boolean) => {
-        setShowAufschlaege(offen);
-        if (!offen && aufschlaegeGeaendert.current) { aufschlaegeGeaendert.current = false; sucheRef.current?.neuLaden(); }
-    };
     // Werkstoffe gehören nur zu Artikeln und werden deshalb hier neben den Kategorien gepflegt
     const [showWerkstoffe, setShowWerkstoffe] = useState(false);
     // Nach Änderungen an den Werkstoffen lädt die Suche ihre Filterlisten neu (die Filter selbst stehen in der Adresszeile und bleiben)
@@ -117,21 +111,12 @@ export default function ArtikelEditor() {
                     onClose={() => setShowCategoryManagerModal(false)}
                 />
             )}
-            {darfAufschlaegeAendern && (
-                <Dialog open={showAufschlaege} onOpenChange={schliesseAufschlaege} className="w-full max-w-5xl max-h-[90vh]" aria-labelledby="artikel-aufschlaege-titel">
-                    <DialogContent>
-                        <DialogHeader>
-                            <DialogTitle id="artikel-aufschlaege-titel">Aufschläge</DialogTitle>
-                            <DialogDescription>Wie viel Prozent auf den Einkaufspreis kommen, damit der Verkaufspreis stimmt.</DialogDescription>
-                        </DialogHeader>
-                        <div className="min-h-0 flex-1 overflow-y-auto -m-1 p-1">
-                            {showAufschlaege && <AufschlagPflege onGeaendert={() => { aufschlaegeGeaendert.current = true; }} />}
-                        </div>
-                        <DialogFooter>
-                            <Button variant="outline" size="sm" onClick={() => schliesseAufschlaege(false)}>Schließen</Button>
-                        </DialogFooter>
-                    </DialogContent>
-                </Dialog>
+            {darfAufschlaegeAendern && showAufschlaege && (
+                <AufschlaegeDialog
+                    onSchliessen={() => setShowAufschlaege(false)}
+                    // Die Liste zeigt danach die neuen Preisvorschläge.
+                    onGespeichert={() => { setShowAufschlaege(false); sucheRef.current?.neuLaden(); }}
+                />
             )}
             <Dialog open={showWerkstoffe} onOpenChange={(offen) => { if (offen) setShowWerkstoffe(true); else werkstoffFensterSchliessen(); }} className="w-full max-w-5xl max-h-[90vh]" aria-labelledby="artikel-werkstoffe-titel">
                 <DialogContent>
