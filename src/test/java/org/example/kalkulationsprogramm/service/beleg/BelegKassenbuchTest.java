@@ -75,4 +75,14 @@ class BelegKassenbuchTest {
         assertThat(r.getSaldoEnde()).isEqualByComparingTo("0.00");
         assertThat(r.getBewegungen()).isEmpty();
     }
+
+    @Test
+    @DisplayName("Festgeschriebener Altbeleg mit 0,19 steht mit 19 Prozent im Kassenbuch")
+    void altsatzInProzent() {
+        Beleg alt = geprueft(1L, BelegKategorie.KASSE_AUSGABE, LocalDate.of(2026, 1, 5), new BigDecimal("11.90"));
+        alt.setMwstSatz(new BigDecimal("0.19"));
+        given(belegRepository.findValidierteByKategorien(any(), anyList())).willReturn(List.of(alt));
+
+        assertThat(kassenbuch.kassenbuch(null, null).getBewegungen().get(0).getMwstSatz()).isEqualByComparingTo("19");
+    }
 }

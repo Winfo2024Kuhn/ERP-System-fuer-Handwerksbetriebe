@@ -9,6 +9,7 @@ import org.example.kalkulationsprogramm.dto.Projekt.MonatsumsatzDto;
 import org.example.kalkulationsprogramm.dto.Projekt.UmsatzStatistikDto;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
+import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
@@ -155,10 +156,6 @@ public class ErfolgsanalyseMonate {
 
     /** MwSt als Anteil (0,19); ältere Daten mit 19 statt 0,19 werden mitverstanden. */
     private static double mwstAnteil(LieferantGeschaeftsdokument gd) {
-        if (gd.getMwstSatz() == null) {
-            return REGEL_MWST;
-        }
-        double satz = gd.getMwstSatz().doubleValue();
-        return satz > 1 ? satz / 100 : satz;
+        return gd.getMwstSatz() == null ? REGEL_MWST : MwstSatz.alsAnteil(gd.getMwstSatz()).doubleValue();
     }
 }

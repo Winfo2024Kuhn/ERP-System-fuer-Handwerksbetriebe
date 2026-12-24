@@ -13,6 +13,7 @@ import org.example.kalkulationsprogramm.dto.KassenbuchAbschlussDto;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.KassenbuchMonatsabschlussRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
+import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -275,7 +276,7 @@ public class KassenbuchAbschlussService {
         storno.setAusgangsrechnungId(original.getAusgangsrechnungId());
         storno.setAufteilungsModus(original.getAufteilungsModus());
         storno.setZahlungsart(original.getZahlungsart());
-        storno.setMwstSatz(original.getMwstSatz());
+        storno.setMwstSatz(MwstSatz.alsProzent(original.getMwstSatz())); // Altbelege tragen 0.19
         storno.setSachkonto(original.getSachkonto());
         storno.setKostenstelle(original.getKostenstelle());
         storno.setLieferant(original.getLieferant());

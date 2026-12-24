@@ -21,15 +21,17 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Lieferant im Prüf-Dialog: Erst mit Lieferant entsteht das Lieferanten-Dokument zur Bestellkette. */
+/** Prüf-Dialog: Lieferant (erst damit entsteht das Lieferanten-Dokument zur Bestellkette) und MwSt-Satz. */
 @ExtendWith(MockitoExtension.class)
 class BelegBearbeitungTest {
 
@@ -90,5 +92,50 @@ class BelegBearbeitungTest {
         req.setLieferantId(6L);
         bearbeitung.aendern(12L, req, null);
         verify(zuordnungService, never()).uebernehmeScannerBelegNachCommit(any());
+    }
+
+    @Test
+    void alterDialogSchicktAnteil_stehtAlsProzentAmBelegUndImVerlauf() {
+        Beleg beleg = belegMitSatz("7", false);
+
+        bearbeitung.aendern(13L, satz("0.19"), null);
+
+        assertThat(beleg.getMwstSatz()).isEqualByComparingTo("19");
+        verify(auditService).protokolliereAenderung(eq(beleg), any(), eq("MwSt-Satz: 7 → 19.00"), any());
+    }
+
+    @Test
+    void alterDialogSchicktDenselbenSatzAlsAnteil_istKeineAenderung() {
+        Beleg beleg = belegMitSatz("19", false);
+
+        bearbeitung.aendern(13L, satz("0.19"), null);
+
+        assertThat(beleg.getMwstSatz()).isEqualByComparingTo("19");
+        verify(auditService, never()).protokolliereAenderung(any(), any(), any(), any());
+    }
+
+    @Test
+    void festgeschriebenerAltbelegBehaeltSeinenSatz() {
+        Beleg beleg = belegMitSatz("0.19", true);
+
+        bearbeitung.aendern(13L, satz("0.19"), null);
+
+        assertThat(beleg.getMwstSatz()).isEqualByComparingTo("0.19");
+        verify(auditService, never()).protokolliereAenderung(any(), any(), any(), any());
+    }
+
+    private Beleg belegMitSatz(String satz, boolean festgeschrieben) {
+        Beleg beleg = new Beleg();
+        beleg.setId(13L);
+        beleg.setMwstSatz(new BigDecimal(satz));
+        beleg.setFestgeschrieben(festgeschrieben);
+        when(belegRepository.findById(13L)).thenReturn(Optional.of(beleg));
+        return beleg;
+    }
+
+    private static BelegDto.UpdateRequest satz(String satz) {
+        var req = new BelegDto.UpdateRequest();
+        req.setMwstSatz(new BigDecimal(satz));
+        return req;
     }
 }

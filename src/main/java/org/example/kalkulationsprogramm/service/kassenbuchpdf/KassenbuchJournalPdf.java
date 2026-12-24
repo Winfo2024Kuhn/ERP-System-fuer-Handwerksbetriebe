@@ -4,6 +4,7 @@ import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.Kassenzaehlung;
 import org.example.kalkulationsprogramm.service.pdf.PdfBerichtBausteine;
 import org.example.kalkulationsprogramm.service.pdf.PdfDesign;
+import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.openpdf.text.Document;
 import org.openpdf.text.DocumentException;
 import org.openpdf.text.Element;
@@ -142,7 +143,7 @@ public final class KassenbuchJournalPdf {
         t.addCell(zelle(verwendungszweck(b), bg, Element.ALIGN_LEFT));
         t.addCell(zelle(gegenkonto(b), bg, Element.ALIGN_LEFT));
         t.addCell(zelle(kuerze(b.getZahlungsart(), 12), bg, Element.ALIGN_LEFT));
-        t.addCell(zelle(b.getMwstSatz() != null ? formatProzent(b.getMwstSatz()) : "–", bg, Element.ALIGN_RIGHT));
+        t.addCell(zelle(b.getMwstSatz() != null ? formatProzent(MwstSatz.alsProzent(b.getMwstSatz())) : "–", bg, Element.ALIGN_RIGHT));
         BigDecimal mwst = mwstBetrag(b);
         t.addCell(zelle(mwst != null ? formatEuro(mwst) : "–", bg, Element.ALIGN_RIGHT));
         t.addCell(zelle(ausgang ? "" : formatEuro(brutto), bg, Element.ALIGN_RIGHT));

@@ -16,6 +16,8 @@ import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
@@ -82,6 +84,20 @@ class BestellungsUebersichtControllerBelegZuordnungTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         verifyNoInteractions(belegRepository);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"19", "0.19"})
+    void belegdatenLiefernDenMwstSatzAlsAnteilWieDieGeschaeftsdaten(String amBeleg) {
+        autorisiereBearbeitung();
+        when(belegService.darfSehen(any())).thenReturn(true);
+        Beleg beleg = beleg(10L);
+        beleg.setMwstSatz(new BigDecimal(amBeleg));
+        when(belegRepository.findById(10L)).thenReturn(Optional.of(beleg));
+
+        var response = controller.getBelegdaten(10L, null, null);
+
+        assertThat(response.getBody().mwstSatz).isEqualByComparingTo("0.19");
     }
 
     @Test

@@ -428,6 +428,19 @@ class KassenbuchAbschlussServiceTest {
     }
 
     @Test
+    @DisplayName("Storno eines Altbelegs mit 0,19 traegt 19 Prozent, das Original bleibt unveraendert")
+    void stornoTraegtMwstSatzInProzent() {
+        Beleg original = beleg(51L, BelegKategorie.KASSE_AUSGABE, "119.00");
+        original.setMwstSatz(new BigDecimal("0.19"));
+        bereiteStornoVor(original);
+
+        Beleg storno = service.storniere(51L, "Doppelt erfasst", maxMustermann, null);
+
+        assertThat(storno.getMwstSatz()).isEqualByComparingTo("19");
+        assertThat(original.getMwstSatz()).isEqualTo(new BigDecimal("0.19"));
+    }
+
+    @Test
     @DisplayName("Storno ohne Rechnungsverknuepfung veraendert keine Kundenrechnung")
     void stornoOhneRechnungLaesstZahlungsstatusUnberuehrt() {
         Beleg original = beleg(51L, BelegKategorie.KASSE_EINNAHME, "119.00");

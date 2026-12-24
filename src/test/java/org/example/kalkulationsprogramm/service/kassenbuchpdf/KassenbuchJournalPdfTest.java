@@ -67,6 +67,14 @@ class KassenbuchJournalPdfTest {
                 .doesNotContain("Kassenstürze", "nicht bar bezahlt");
     }
 
+    @Test
+    void altsatzAlsAnteilStehtInProzentImJournal() throws Exception {
+        Beleg alt = beleg(1L, BelegKategorie.KASSE_AUSGABE, "11.90", "Tanken");
+        alt.setMwstSatz(new BigDecimal("0.19"));
+
+        assertThat(text(List.of(alt), BigDecimal.ZERO, List.of())).contains("19 %").doesNotContain("0,19 %");
+    }
+
     private static String text(List<Beleg> belege, BigDecimal anfang, List<Kassenzaehlung> zaehlungen)
             throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();

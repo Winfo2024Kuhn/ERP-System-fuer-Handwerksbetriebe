@@ -23,6 +23,7 @@ import org.example.kalkulationsprogramm.service.BelegZuordnungService;
 import org.example.kalkulationsprogramm.service.KasseSaldoService;
 import org.example.kalkulationsprogramm.service.KassenbuchGesperrtException;
 import org.example.kalkulationsprogramm.service.KassenbuchSchreibschutz;
+import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -227,8 +228,10 @@ public class BelegBearbeitung {
             beleg.setBetragBrutto(req.getBetragBrutto());
         }
         if (req.getMwstSatz() != null) {
-            aenderungen.merke("MwSt-Satz", beleg.getMwstSatz(), req.getMwstSatz());
-            beleg.setMwstSatz(req.getMwstSatz());
+            // Ein alter Dialog schickt noch 0,19. Festgeschriebene Altbelege behalten ihren Satz genau so, wie er ist.
+            BigDecimal satz = beleg.istFestgeschrieben() ? req.getMwstSatz() : MwstSatz.alsProzent(req.getMwstSatz());
+            aenderungen.merke("MwSt-Satz", beleg.getMwstSatz(), satz);
+            beleg.setMwstSatz(satz);
         }
         if (req.getZahlungsart() != null) {
             aenderungen.merke("Zahlungsart", beleg.getZahlungsart(), req.getZahlungsart());

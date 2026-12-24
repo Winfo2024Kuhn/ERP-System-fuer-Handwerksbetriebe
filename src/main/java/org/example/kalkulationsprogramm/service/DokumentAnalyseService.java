@@ -49,6 +49,7 @@ import org.example.kalkulationsprogramm.service.ki.KiModellStufe;
 import org.example.kalkulationsprogramm.service.ki.KiNichtVerfuegbar;
 import org.example.kalkulationsprogramm.service.ki.KiTeil;
 import org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre;
+import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.hibernate.Hibernate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -934,7 +935,7 @@ public class DokumentAnalyseService {
                 builder.betragBrutto(new java.math.BigDecimal(json.get("betragBrutto").asString("")));
             }
             if (json.has("mwstSatz") && !json.get("mwstSatz").isNull()) {
-                builder.mwstSatz(new java.math.BigDecimal(json.get("mwstSatz").asString("")));
+                builder.mwstSatz(MwstSatz.alsAnteil(new BigDecimal(json.get("mwstSatz").asString(""))));
             }
 
             // Zahlungsziel
@@ -1541,11 +1542,8 @@ public class DokumentAnalyseService {
                     "TaxBasisTotalAmount", "TaxExclusiveAmount", "ram:TaxBasisTotalAmount"));
 
             // MwSt-Satz (z.B. 19.00 -> 0.19, konsistent zur ZUGFeRD-Extraktion).
-            BigDecimal mwstSatz = parseXmlBetrag(extractXmlValue(xmlContent,
-                    "RateApplicablePercent", "ApplicablePercent", "Percent", "ram:RateApplicablePercent"));
-            if (mwstSatz != null && mwstSatz.compareTo(BigDecimal.ONE) > 0) {
-                mwstSatz = mwstSatz.movePointLeft(2);
-            }
+            BigDecimal mwstSatz = MwstSatz.alsAnteil(parseXmlBetrag(extractXmlValue(xmlContent,
+                    "RateApplicablePercent", "ApplicablePercent", "Percent", "ram:RateApplicablePercent")));
             if (mwstSatz != null) {
                 gd.setMwstSatz(mwstSatz);
             }
@@ -2564,7 +2562,7 @@ public class DokumentAnalyseService {
                 gd.setBetragBrutto(new BigDecimal(json.get("betragBrutto").asString("")));
             }
             if (json.has("mwstSatz") && !json.get("mwstSatz").isNull()) {
-                gd.setMwstSatz(new BigDecimal(json.get("mwstSatz").asString("")));
+                gd.setMwstSatz(MwstSatz.alsAnteil(new BigDecimal(json.get("mwstSatz").asString(""))));
             }
 
             // Liefertermin

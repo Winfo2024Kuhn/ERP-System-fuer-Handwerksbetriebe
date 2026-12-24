@@ -12,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
 public interface BelegRepository extends JpaRepository<Beleg, Long> {
@@ -237,4 +238,27 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
            "ORDER BY b.laufendeNummer ASC NULLS FIRST, b.belegDatum ASC NULLS FIRST, b.id ASC")
     List<Beleg> findGeprueftImZeitraumNachNummer(@Param("von") LocalDate von,
                                                  @Param("bis") LocalDate bis);
+
+    // ===================== MwSt-Satz als Anteil statt Prozent (Issue #577) =====================
+
+    /** Nicht festgeschriebene Belege, die selbst oder an einer Position einen der Sätze tragen. */
+    @Query("SELECT b.id FROM Beleg b "
+           + "WHERE b.festgeschrieben = false "
+           + "  AND (b.mwstSatz IN :saetze "
+           + "    OR EXISTS (SELECT p.id FROM BelegPosition p WHERE p.beleg = b AND p.mwstSatz IN :saetze)) "
+           + "ORDER BY b.id")
+    List<Long> findIdsOffenerMitMwstSatz(@Param("saetze") Collection<BigDecimal> saetze);
+
+    /** Nicht festgeschriebene Belege mit einem Satz zwischen 0 und 1 (Beleg oder Position), der keiner der Sätze ist. */
+    @Query("SELECT b.id FROM Beleg b "
+           + "WHERE b.festgeschrieben = false "
+           + "  AND ((b.mwstSatz > 0 AND b.mwstSatz < 1 AND b.mwstSatz NOT IN :saetze) "
+           + "    OR EXISTS (SELECT p.id FROM BelegPosition p WHERE p.beleg = b "
+           + "               AND p.mwstSatz > 0 AND p.mwstSatz < 1 AND p.mwstSatz NOT IN :saetze)) "
+           + "ORDER BY b.id")
+    List<Long> findIdsOffenerMitUnklaremMwstSatz(@Param("saetze") Collection<BigDecimal> saetze);
+
+    /** Festgeschriebene mit 0,19 statt 19: bleiben so, die Ausgaben rechnen den Satz um. */
+    @Query("SELECT COUNT(b) FROM Beleg b WHERE b.festgeschrieben = true AND b.mwstSatz > 0 AND b.mwstSatz < 1")
+    long countFestgeschriebeneMitMwstSatzAlsAnteil();
 }

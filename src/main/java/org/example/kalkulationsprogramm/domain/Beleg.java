@@ -143,6 +143,7 @@ public class Beleg {
     @Column(name = "betrag_brutto", precision = 15, scale = 2)
     private BigDecimal betragBrutto;
 
+    /** In Prozent (19, nicht 0,19) – umrechnen nur über {@code util/MwstSatz}. Festgeschriebene Altbelege können 0,19 tragen (Issue #577). */
     @Column(name = "mwst_satz", precision = 5, scale = 2)
     private BigDecimal mwstSatz;
 

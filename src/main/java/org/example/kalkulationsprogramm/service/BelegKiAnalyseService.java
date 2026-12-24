@@ -11,6 +11,7 @@ import org.example.kalkulationsprogramm.domain.BelegKiAnalyseStatus;
 import org.example.kalkulationsprogramm.domain.BelegPosition;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
+import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -108,7 +109,7 @@ public class BelegKiAnalyseService {
             beleg.setBelegDatum(ergebnis.getDokumentDatum());
             beleg.setBetragNetto(ergebnis.getBetragNetto());
             beleg.setBetragBrutto(ergebnis.getBetragBrutto());
-            beleg.setMwstSatz(ergebnis.getMwstSatz());
+            beleg.setMwstSatz(MwstSatz.alsProzent(ergebnis.getMwstSatz())); // KI liefert 0.19
             beleg.setZahlungsart(ZahlungsartMapper.zuStammdaten(ergebnis.getZahlungsart()));
 
             // Unveraenderte KI-Lesung getrennt von den korrigierbaren Geschaeftsdaten sichern.
@@ -258,7 +259,7 @@ public class BelegKiAnalyseService {
             p.setEinheit(textOrNull(n.path("einheit")));
             p.setEinzelpreis(numericOrNull(n.path("einzelpreis")));
             p.setBetragBrutto(numericOrNull(n.path("betragBrutto")));
-            p.setMwstSatz(numericOrNull(n.path("mwstSatz")));
+            p.setMwstSatz(MwstSatz.alsProzent(numericOrNull(n.path("mwstSatz"))));
             p.setIstFuerFirma(false);
             ergebnis.add(p);
         }

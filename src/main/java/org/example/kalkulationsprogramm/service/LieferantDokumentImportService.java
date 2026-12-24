@@ -20,6 +20,7 @@ import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
+import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -159,7 +160,7 @@ public class LieferantDokumentImportService {
         daten.setDokumentDatum(request.getDokumentDatum());
         daten.setBetragNetto(request.getBetragNetto());
         daten.setBetragBrutto(request.getBetragBrutto());
-        daten.setMwstSatz(request.getMwstSatz());
+        daten.setMwstSatz(MwstSatz.alsAnteil(request.getMwstSatz()));
         daten.setLiefertermin(request.getLiefertermin());
         daten.setZahlungsziel(request.getZahlungsziel());
         daten.setBestellnummer(request.getBestellnummer());

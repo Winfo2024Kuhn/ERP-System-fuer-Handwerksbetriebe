@@ -8,6 +8,7 @@ import java.util.function.Consumer;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.dto.LieferantGeschaeftsdatenAenderung;
 import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
+import org.example.kalkulationsprogramm.util.MwstSatz;
 
 /**
  * Übernimmt eine Änderung aus „Dokument bearbeiten“
@@ -59,7 +60,7 @@ public final class LieferantGeschaeftsdatenUebernahme {
 
         // 3. Zahlungsangaben
         boolean vollstaendig = Boolean.TRUE.equals(req.zahlungsangabenVollstaendig);
-        setze(vollstaendig, dezimal(req.mwstSatz), gd::setMwstSatz);
+        setze(vollstaendig, MwstSatz.alsAnteil(dezimal(req.mwstSatz)), gd::setMwstSatz);
         setze(vollstaendig, vollstaendig ? leerAlsNull(zahlungsart) : zahlungsart, gd::setZahlungsart);
         setze(vollstaendig, zahlungsziel, gd::setZahlungsziel);
         setze(vollstaendig, req.skontoTage, gd::setSkontoTage);

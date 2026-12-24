@@ -50,8 +50,9 @@ public class LieferantGeschaeftsdokument {
     @Column(precision = 12, scale = 2)
     private BigDecimal betragBrutto;
 
+    /** Als Anteil (0,19 für 19 %), anders als am {@code Beleg} – umrechnen nur über {@code util/MwstSatz}. */
     @Column(precision = 5, scale = 4)
-    private BigDecimal mwstSatz; // z.B. 0.19 für 19%
+    private BigDecimal mwstSatz;
 
     // Lieferanten-spezifische Felder
     private LocalDate liefertermin;
