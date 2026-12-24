@@ -313,8 +313,9 @@ jobs:
           fi
           { echo "### Sicherheits-Scan: hohe und kritische Luecken"; echo '```'; head -c 900000 "$scan/bericht.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-          trivy --skip-db-update --skip-java-db-update --severity CRITICAL --ignore-unfixed --exit-code 2 --format table
-          ergebnis=$?
+          # "|| ergebnis=$?": GitHub startet bash mit -e, sonst endet der Schritt hier ohne Meldung
+          ergebnis=0
+          trivy --skip-db-update --skip-java-db-update --severity CRITICAL --ignore-unfixed --exit-code 2 --format table || ergebnis=$?
           case "$ergebnis" in
             0) echo "Keine kritische Luecke mit verfuegbarer Korrektur." ;;
             2) if [ "$SPERRE" = "ja" ]; then
