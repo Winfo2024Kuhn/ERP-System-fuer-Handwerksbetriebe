@@ -362,23 +362,13 @@ Gezählt wird nach Anlegedatum. Weil übernommene Anfragen gelöscht werden, ste
 |---|---|---|
 | `POST` | `/api/anfragen/{id}/emails` | Eine E-Mail-Adresse zur Anfrage hinzufügen |
 
-### 10.6 ZUGFeRD (Altfunktionen)
-
-| Methode | Pfad | Beschreibung |
-|---|---|---|
-| `POST` | `/api/anfragen/zugferd/extract` | ZUGFeRD-Daten aus einem hochgeladenen PDF lesen |
-| `POST` | `/api/anfragen/zugferd/extract-ai` | Daten per KI aus einem PDF lesen (Standard-Dokumenttyp „Angebot“) |
-| `POST` | `/api/anfragen/{id}/zugferd` | ZUGFeRD-PDF aus hochgeladenem PDF + Daten erzeugen und an der Anfrage ablegen |
-
-Diese Endpunkte werden von der PC-Oberfläche derzeit nicht aufgerufen; Angebote entstehen im Dokument-Editor.
-
-### 10.7 Webseiten-Anfragen
+### 10.6 Webseiten-Anfragen
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `POST` | `/api/internal/anfrage` | Eingang vom Webseiten-Formular (Multipart: Teil `anfrage` als JSON, Teil `bilder` optional; oder reines JSON) |
 
-### 10.8 Suchoptionen
+### 10.7 Suchoptionen
 
 Die Suche unterstützt:
 - **Freitextsuche** (`q`): Über Bauvorhaben, Anfragenummer (`anfragenummer`), Kundenname oder E-Mail

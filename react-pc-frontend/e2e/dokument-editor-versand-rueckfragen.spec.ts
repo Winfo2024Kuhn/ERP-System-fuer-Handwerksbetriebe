@@ -50,7 +50,6 @@ test.describe('Dokument-Editor – Rückfragen vor Export und Versand', () => {
         await oeffneDokumentEditor(page);
 
         await kopfAktion(page, 'Versenden', /Per E-Mail senden/);
-        await page.getByText('PDF-Datei als E-Mail-Anhang versenden').click();
 
         const rueckfrage = page.getByRole('dialog', { name: 'Alter Online-Link wird ungültig' });
         await expect(rueckfrage).toContainText('Der Online-Link zu Angebot AG-2026-0001 wird damit ungültig');

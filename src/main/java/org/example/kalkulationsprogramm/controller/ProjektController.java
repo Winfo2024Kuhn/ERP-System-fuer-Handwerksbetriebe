@@ -3,7 +3,6 @@ package org.example.kalkulationsprogramm.controller;
 import org.example.kalkulationsprogramm.config.MobilePrincipal;
 import org.example.kalkulationsprogramm.service.MobileObjectAccessService;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Files;
@@ -44,8 +43,6 @@ import org.example.kalkulationsprogramm.dto.Projekt.ProjektResponseDto;
 import org.example.kalkulationsprogramm.dto.Projekt.ProjektSearchResponseDto;
 import org.example.kalkulationsprogramm.dto.Projekt.UmsatzStatistikDto;
 import org.example.kalkulationsprogramm.dto.ProjektProduktkategorie.ProjektProduktkategorieErfassenDto;
-import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
-import org.example.kalkulationsprogramm.exception.FirmenstammdatenUnvollstaendigException;
 import org.example.kalkulationsprogramm.mapper.ProduktkategorieMapper;
 import org.example.kalkulationsprogramm.exception.NotFoundException;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentProjektAnteilRepository;
@@ -66,8 +63,6 @@ import org.example.kalkulationsprogramm.service.nummern.StandardAuftragsnummer;
 import org.example.kalkulationsprogramm.service.ProjektManagementService;
 import org.example.kalkulationsprogramm.service.ProjektListenPdfService;
 import org.example.kalkulationsprogramm.service.StuecklistePdfService;
-import org.example.kalkulationsprogramm.service.ZugferdErstellService;
-import org.example.kalkulationsprogramm.service.ZugferdExtractorService;
 import org.example.kalkulationsprogramm.util.Briefanrede;
 import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -109,8 +104,6 @@ public class ProjektController {
     private final DateiSpeicherService dateiSpeicherService;
     private final ProjektManagementService projektManagementService;
     private final ProjektListenPdfService projektListenPdfService;
-    private final ZugferdExtractorService zugferdExtractorService;
-    private final ZugferdErstellService zugferdErstellService;
     private final ProduktkategorieMapper produktkategorieMapper;
     private final StuecklistePdfService stuecklistePdfService;
     private final PdfAiExtractorService pdfAiExtractorService;
@@ -377,117 +370,6 @@ public class ProjektController {
         return ResponseEntity.noContent().build();
     }
 
-    @PostMapping(value = "/zugferd/extract", consumes = { MediaType.MULTIPART_FORM_DATA_VALUE })
-    public ResponseEntity<ZugferdDaten> extractZugferd(@RequestParam("datei") MultipartFile datei) {
-        try {
-            Path temp = Files.createTempFile("zugferd-", ".pdf.html");
-            Files.copy(datei.getInputStream(), temp, StandardCopyOption.REPLACE_EXISTING);
-            ZugferdDaten daten = zugferdExtractorService.extract(temp.toString(), datei.getOriginalFilename());
-            Files.deleteIfExists(temp);
-            return ResponseEntity.ok(daten);
-        } catch (IOException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
-        }
-    }
-
-    /**
-     * KI-gestützte PDF-Analyse. Versucht Dokumentdaten mittels Ollama zu
-     * extrahieren.
-     * Bei Fehler wird auf Standard-Extraktion zurückgefallen.
-     */
-    @PostMapping(value = "/zugferd/extract-ai", consumes = { MediaType.MULTIPART_FORM_DATA_VALUE })
-    public ResponseEntity<ZugferdDaten> extractZugferdWithAi(@RequestParam("datei") MultipartFile datei) {
-        try {
-            Path temp = Files.createTempFile("zugferd-ai-", ".pdf");
-            Files.copy(datei.getInputStream(), temp, StandardCopyOption.REPLACE_EXISTING);
-
-            // Versuche KI-Analyse
-            java.util.Optional<ZugferdDaten> aiResult = pdfAiExtractorService.analyze(temp.toString());
-
-            ZugferdDaten daten;
-            if (aiResult.isPresent()) {
-                daten = aiResult.get();
-                // Falls Dokumenttyp leer, versuche aus Dateiname zu ermitteln
-                if (daten.getGeschaeftsdokumentart() == null || daten.getGeschaeftsdokumentart().isBlank()) {
-                    daten.setGeschaeftsdokumentart(detectDocTypeFromFilename(datei.getOriginalFilename()));
-                }
-            } else {
-                // Fallback auf Standard-Extraktion
-                daten = zugferdExtractorService.extract(temp.toString(), datei.getOriginalFilename());
-            }
-
-            Files.deleteIfExists(temp);
-            return ResponseEntity.ok(daten);
-        } catch (IOException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
-        }
-    }
-
-    private String detectDocTypeFromFilename(String filename) {
-        if (filename == null)
-            return "Rechnung";
-        String lower = filename.toLowerCase();
-        if (lower.contains("angebot"))
-            return "Angebot";
-        if (lower.contains("auftragsbestätigung") || lower.contains("auftragsbestaetigung") || lower.contains("ab_"))
-            return "Auftragsbestätigung";
-        if (lower.contains("mahnung")) {
-            if (lower.contains("2.") || lower.contains("zweite"))
-                return "2. Mahnung";
-            return "1. Mahnung";
-        }
-        if (lower.contains("zahlungserinnerung"))
-            return "Zahlungserinnerung";
-        return "Rechnung";
-    }
-
-    @PostMapping(value = "/{projektID}/zugferd", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ProjektDokumentResponseDto> erzeugeZugferd(
-            @PathVariable Long projektID,
-            @RequestPart("datei") MultipartFile pdf,
-            @RequestPart("zugferdDaten") ZugferdDaten daten) {
-        Path original = null;
-        Path zugferdPfad = null;
-        try {
-            original = Files.createTempFile("zugferd-original-", ".pdf.html");
-            Files.copy(pdf.getInputStream(), original, StandardCopyOption.REPLACE_EXISTING);
-
-            // Das hochgeladene PDF zeigt nur einen Betrag: eine Sammelposition daraus. Positionen,
-            // Abzüge und Verweise aus der Anfrage würden das XML vom PDF lösen.
-            daten.setArtikelPositionen(new ArrayList<>());
-            daten.setAbzuege(new ArrayList<>());
-            daten.setVorrechnungen(new ArrayList<>());
-            zugferdPfad = zugferdErstellService.erzeuge(original.toString(), daten);
-
-            ProjektGeschaeftsdokument dokument = dateiSpeicherService
-                    .speichereZugferdDatei(zugferdPfad, pdf.getOriginalFilename(), projektID, daten);
-            ProjektDokumentResponseDto dto = mappeDokumentZuDto(dokument);
-
-            return ResponseEntity.status(HttpStatus.CREATED).body(dto);
-        } catch (FirmenstammdatenUnvollstaendigException | ResponseStatusException e) {
-            // Fehlende Firmendaten, 0 % ohne Grund oder § 13b ohne USt-IdNr.:
-            // sprechende Antwort über den RestExceptionHandler
-            throw e;
-        } catch (Exception e) {
-            log.warn("ZUGFeRD-Erstellung für Projekt {} fehlgeschlagen", projektID, e);
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(null);
-        } finally {
-            loescheTempDatei(original);
-            loescheTempDatei(zugferdPfad);
-        }
-    }
-
-    private static void loescheTempDatei(Path datei) {
-        if (datei == null) {
-            return;
-        }
-        try {
-            Files.deleteIfExists(datei);
-        } catch (java.io.IOException ignored) {
-            // Temp-Aufräumen darf die Antwort nicht kippen
-        }
-    }
-
     // Projektdokumente hochladen
     @PostMapping(value = "/{projektID}/dokumente", consumes = { MediaType.MULTIPART_FORM_DATA_VALUE })
     public ResponseEntity<List<ProjektDokumentResponseDto>> uploadDokument(@PathVariable Long projektID,
@@ -537,7 +419,7 @@ public class ProjektController {
             Files.copy(datei.getInputStream(), temp, StandardCopyOption.REPLACE_EXISTING);
 
             // Nutze Standard-Analyse (Rechnungs-Prompt) um Typ, Datum, Kunde zu erkennen
-            var dataOpt = pdfAiExtractorService.analyze(temp.toString(), "RECHNUNG");
+            var dataOpt = pdfAiExtractorService.analyze(temp.toString());
             Files.deleteIfExists(temp);
 
             if (dataOpt.isPresent()) {

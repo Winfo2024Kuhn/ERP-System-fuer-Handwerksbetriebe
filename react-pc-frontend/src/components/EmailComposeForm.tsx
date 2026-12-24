@@ -41,7 +41,7 @@ export function EmailComposeForm(props: EmailComposeFormProps) {
         weitergeleitetVonEmailId: initialWeitergeleitetVonEmailId, weiterleitungsAnhaenge, antwortPostfach,
         initialAttachments, geschaeftsdokument: initialGeschaeftsdokument = false, onSuccess, draftId: initialDraftId,
         zuordnungWaehlbar = false, variant = 'default', kopf = 'eigen', schliessenText = 'Schließen', onKopfDaten,
-        vorDemSenden, anhangVorschauGesperrt, entwurfSpeichern = true, freigabenAbloesenFuerDokumentId,
+        vorDemSenden, anhangVorschauGesperrt, anhangHinweis, entwurfSpeichern = true, freigabenAbloesenFuerDokumentId,
         pflichtanhangHinweis, erfolgsMeldung = 'E-Mail wurde gesendet.',
     } = props;
     const inline = variant !== 'modal';
@@ -219,6 +219,7 @@ export function EmailComposeForm(props: EmailComposeFormProps) {
                     {automatisch.length > 0 && (
                         <AutomatischAngehaengt
                             beschriftung={automatisch.length === 1 ? automatisch[0].name : `${automatisch.length} Dateien automatisch angehängt`}
+                            hinweis={anhangHinweis}
                             vorschauGesperrt={anhangVorschauGesperrt}
                             erstesPdf={uploadedFiles.find(eintrag => eintrag.file.type === 'application/pdf')}
                             onPdfVorschau={vorschau.zeigePdf}

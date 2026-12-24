@@ -252,10 +252,7 @@ Antworten mit einer Anfrage tragen neben `betrag` (brutto) auch `betragNetto`; b
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `POST` | `/zugferd/extract` | Rechnungsdaten aus einer hochgeladenen (ZUGFeRD-)PDF lesen |
-| `POST` | `/zugferd/extract-ai` | PDF per KI auslesen (Anfrage oder Auftragsbestätigung) |
 | `POST` | `/{anfrageID}/dokumente` | Dokumente zur Anfrage hochladen |
-| `POST` | `/{anfrageID}/zugferd` | ZUGFeRD-PDF aus PDF und Rechnungsdaten erzeugen; `400` `{message}` wie `/api/dokument-generator/zugferd-pdf` |
 | `GET` | `/{anfrageID}/dokumente` | Dokumente der Anfrage (optional `gruppe`) |
 | `GET` | `/{anfrageID}/email-dokumente` | Versendbare Dokumente (Anfrage, AB) für den Mail-Dialog |
 | `DELETE` | `/{anfrageID}/dokumente/{dokumentID}` | Dokument der Anfrage löschen |
@@ -304,9 +301,6 @@ Antworten mit einem Projekt tragen neben `bruttoPreis` auch `nettoPreis`; beim K
 | `DELETE` | `/{projektID}/produktkategorien/{kategorieID}` | Produktkategorie aus dem Projekt entfernen |
 | `GET` | `/{projektID}/produktkategorien/{ppkId}/referenziert` | Hängen Zeitbuchungen an dieser Projekt-Kategorie? |
 | `DELETE` | `/{projektID}` | Projekt löschen |
-| `POST` | `/zugferd/extract` | Rechnungsdaten aus einer (ZUGFeRD-)PDF lesen |
-| `POST` | `/zugferd/extract-ai` | PDF per KI auslesen, bei Fehler Standard-Auslesung |
-| `POST` | `/{projektID}/zugferd` | ZUGFeRD-PDF aus PDF und Rechnungsdaten erzeugen; `400` `{message}` wie `/api/dokument-generator/zugferd-pdf` |
 | `POST` | `/{projektID}/dokumente` | Dokumente zum Projekt hochladen |
 | `GET` | `/{projektID}/dokumente` | Dokumente des Projekts |
 | `GET` | `/{projektID}/rechnungen` | Rechnungen des Projekts |
@@ -482,9 +476,11 @@ Prüfprotokoll (GoBD) der Ausgangsdokumente.
 | `POST` | `/pdf` | PDF aus Dokumentdaten erzeugen |
 | `POST` | `/preview` | PDF-Vorschau (im Browser statt Download) |
 | `GET` | `/zugferd-pruefung` | Reichen die Firmendaten für eine E-Rechnung? `204` = ja, sonst `422` mit Meldung |
-| `POST` | `/zugferd-pdf` | ZUGFeRD-PDF (E-Rechnung) erzeugen |
+| `POST` | `/zugferd-pdf` | ZUGFeRD-PDF (E-Rechnung) erzeugen, nur für Rechnungen, Gutschriften und Stornos |
 
-Umsatzsteuer bei `/pdf`, `/preview` und `/zugferd-pdf`: `standId` (gespeicherter Stand wird gedruckt, es gelten dessen Steuerart und Satz; passt er nicht zur Dokumentnummer: `400` „Dieser Stand gehört nicht zum Dokument.“), sonst Steuerart und Satz des gespeicherten Dokuments mit dieser Nummer, sonst `steuerart` aus dem Request, sonst die Firmeneinstellung. `/zugferd-pdf`: `400` `{message}`, wenn das Dokument 0 % Umsatzsteuer ohne Grund (Kleinunternehmer oder § 13b) trägt oder bei § 13b die gültige USt-IdNr. des Kunden fehlt, egal welcher Dokumenttyp (keine gültige E-Rechnung möglich).
+`/zugferd-pdf` lehnt vor jeder Arbeit mit `400` `{message}` ab, wenn `dokumentTyp` keine Rechnung, Teil-, Abschlags-, Schlussrechnung, Gutschrift oder kein Storno ist („Eine E-Rechnung gibt es nur für Rechnungen, Gutschriften und Stornos. Nimm bitte das normale PDF.“), sonst wenn `layoutBlocks` einen Block mit `type` oder `id` gleich `watermark` enthält („Aus einem Entwurf lässt sich keine E-Rechnung erstellen. Nimm bitte das normale PDF.“). `/pdf` und `/preview` gehen für alle Dokumentarten und Entwürfe.
+
+Umsatzsteuer bei `/pdf`, `/preview` und `/zugferd-pdf`: `standId` (gespeicherter Stand wird gedruckt, es gelten dessen Steuerart und Satz; passt er nicht zur Dokumentnummer: `400` „Dieser Stand gehört nicht zum Dokument.“), sonst Steuerart und Satz des gespeicherten Dokuments mit dieser Nummer, sonst `steuerart` aus dem Request, sonst die Firmeneinstellung. `/zugferd-pdf`: `400` `{message}`, wenn das Dokument 0 % Umsatzsteuer ohne Grund (Kleinunternehmer oder § 13b) trägt oder bei § 13b die gültige USt-IdNr. des Kunden fehlt, auch bei Storno und Gutschrift (keine gültige E-Rechnung möglich).
 
 Leistungsdatum in `kopfdaten`: `leistungsDatum` (Tag oder Beginn) und `leistungsDatumBis` (Ende), ISO oder `null`. `{{LEISTUNGSDATUM}}` in der Briefvorlage wird „15.12.2026“ bzw. „01.12.2026 bis 15.12.2026“, ohne Angabe leer; ohne Briefvorlage und in der E-Rechnung steht dann das Rechnungsdatum. `400` `{message}` bei unlesbarem Datum, Ende ohne Beginn oder Ende vor Beginn.
 

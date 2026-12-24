@@ -31,8 +31,11 @@ export interface VersandLeistung {
     hinweis: boolean;
     /** Grund, warum mit der aktuellen Wahl nicht weitergemacht werden kann. */
     fehler: string | null;
-    /** @param bisherigesDatum Datum oben, wenn der Dialog auch danach fragt, sonst null. */
-    beginne: (entwurf: boolean, bisherigesDatum: string | null) => void;
+    /**
+     * @param bisherigesDatum Datum oben, wenn der Dialog auch danach fragt, sonst null.
+     * @returns true, wenn der Dialog nach dem Leistungsdatum fragt oder darauf hinweist.
+     */
+    beginne: (entwurf: boolean, bisherigesDatum: string | null) => boolean;
     /** Unmittelbar vor Speichern und PDF, wenn das Rechnungsdatum feststeht. */
     uebernehmen: (rechnungsdatum: string) => void;
 }
@@ -56,8 +59,9 @@ export function useLeistungFrage({ leistungRef, setzeLeistung, istBewusst, vorla
 
     const beginne = (alsEntwurf: boolean, bisherigesDatum: string | null) => {
         const jetzt = leistungRef.current;
+        const lageJetzt = { ...lage, leistung: jetzt, entwurf: alsEntwurf };
         const vorauswahl = vorauswahlDerFrage(
-            { ...lage, leistung: jetzt, entwurf: alsEntwurf },
+            lageJetzt,
             { antwort: antwortRef.current, bewusst: istBewusst(jetzt), bisherigesDatum },
         );
         setEntwurf(alsEntwurf);
@@ -65,6 +69,7 @@ export function useLeistungFrage({ leistungRef, setzeLeistung, istBewusst, vorla
         setFragt(!!vorauswahl);
         setWahl(vorauswahl ?? LEISTUNG_WAHL_START);
         wahlRef.current = vorauswahl;
+        return !!vorauswahl || nurInERechnung(lageJetzt);
     };
 
     const uebernehmen = (rechnungsdatum: string) => {

@@ -36,6 +36,8 @@ interface EmailComposeModalProps {
     vorDemSenden?: () => Promise<VorDemSendenErgebnis>;
     /** Siehe EmailComposeForm: Vorschau/Download der angehängten Datei sperren, Hinweis zeigen. */
     anhangVorschauGesperrt?: string;
+    /** Siehe EmailComposeForm: kurzer Satz zur automatisch angehängten Datei. */
+    anhangHinweis?: string;
     /** Siehe EmailComposeForm: `false` = kein automatischer Entwurf. */
     entwurfSpeichern?: boolean;
     /** Siehe EmailComposeForm: offene Online-Links anderer Angebote beim Senden ablösen. */
@@ -62,6 +64,7 @@ export default function EmailComposeModal({
     onSuccess,
     vorDemSenden,
     anhangVorschauGesperrt,
+    anhangHinweis,
     entwurfSpeichern,
     freigabenAbloesenFuerDokumentId,
     pflichtanhangHinweis,
@@ -92,6 +95,7 @@ export default function EmailComposeModal({
                     onSuccess={onSuccess || (() => window.location.reload())}
                     vorDemSenden={vorDemSenden}
                     anhangVorschauGesperrt={anhangVorschauGesperrt}
+                    anhangHinweis={anhangHinweis}
                     entwurfSpeichern={entwurfSpeichern}
                     freigabenAbloesenFuerDokumentId={freigabenAbloesenFuerDokumentId}
                     pflichtanhangHinweis={pflichtanhangHinweis}

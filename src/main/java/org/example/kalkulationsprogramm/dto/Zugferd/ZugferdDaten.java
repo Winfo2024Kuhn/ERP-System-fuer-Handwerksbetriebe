@@ -3,8 +3,6 @@ package org.example.kalkulationsprogramm.dto.Zugferd;
 import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBankverbindung;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
-
 import lombok.Getter;
 import lombok.Setter;
 
@@ -17,7 +15,6 @@ import java.util.List;
 @Setter
 public class ZugferdDaten {
     private String kundenName;
-    private String email;
 
     // Käuferanschrift (BG-8). Ohne Land gilt Deutschland – EN 16931 verlangt den Ländercode (BR-11).
     private String kundenStrasse;
@@ -39,7 +36,7 @@ public class ZugferdDaten {
      * Gutschrift. Mit {@link #faelligkeitsdatum} schreibt die E-Rechnung „Zahlbar bis …“.
      */
     private String zahlungsbedingung;
-    /** Bruttobetrag (Gesamtsumme inkl. USt). Für die E-Rechnung zählt {@link #betragNetto}, falls gesetzt. */
+    /** Bruttobetrag (Gesamtsumme inkl. USt), nur beim Lesen und für Mahnungen; beim Erstellen zählen die Positionen. */
     private BigDecimal betrag;
     private String anrede;
     private String kundennummer;
@@ -60,18 +57,14 @@ public class ZugferdDaten {
     private String mahnstufe;
 
     // Erweiterte Felder für Zahlungskonditionen
-    /** Nettobetrag. Fehlt er, rechnet die E-Rechnung ihn aus {@link #betrag} und {@link #mwstSatz} zurück. */
+    /** Nettobetrag, nur beim Lesen. */
     private BigDecimal betragNetto;
     /**
-     * Steuersatz. Der Extractor liefert ihn als Anteil (0.19), der Dokument-Editor in Prozent (19);
-     * {@code ZugferdErstellService} versteht beides.
+     * Steuersatz: beim Lesen als Anteil (0.19, {@code ZugferdExtractorService}), beim Erstellen in
+     * Prozent (19, {@code ZugferdRechnungMapper}).
      */
     private BigDecimal mwstSatz;
-    /**
-     * Umsatzsteuer der E-Rechnung, im Dokument-Editor schon bestimmt wie im sichtbaren PDF. {@code null} (Upload): ermittelt
-     * {@code ZugferdErstellService} sie über Dokumentnummer und Firmeneinstellung. Nie vom Browser.
-     */
-    @JsonIgnore
+    /** Umsatzsteuer der E-Rechnung wie im sichtbaren PDF; Pflicht beim Erstellen, {@code null} beim Lesen. */
     private Steuerart steuerart;
     private Boolean bereitsGezahlt = false; // true wenn laut XML schon bezahlt (z.B. Amazon, Vorauskasse)
     private Integer skontoTage;
@@ -84,7 +77,7 @@ public class ZugferdDaten {
 
     /**
      * Positionen: beim Lesen die Zeilen aus dem ZUGFeRD-XML, beim Erstellen die Rechnungspositionen.
-     * Ohne Positionen erstellt {@code ZugferdErstellService} eine Sammelposition über den Nettobetrag.
+     * Ohne Positionen erstellt {@code ZugferdErstellService} eine Zeile über 0 €.
      */
     private List<ZugferdArtikelPosition> artikelPositionen = new ArrayList<>();
 

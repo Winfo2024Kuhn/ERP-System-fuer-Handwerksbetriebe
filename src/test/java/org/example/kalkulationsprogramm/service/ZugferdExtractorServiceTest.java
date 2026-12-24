@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
-import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.example.kalkulationsprogramm.testsupport.LogMitschnitt;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -25,6 +24,21 @@ class ZugferdExtractorServiceTest {
      */
     @org.junit.jupiter.api.io.TempDir
     static java.nio.file.Path tempDir;
+
+    /** Erzeugt E-Rechnungen des Musterbetriebs für die Rundreise (nur Dummy-Daten). */
+    private static ZugferdErstellService ersteller() {
+        var firma = new org.example.kalkulationsprogramm.dto.FirmeninformationDto();
+        firma.setFirmenname("Musterbetrieb GmbH");
+        firma.setStrasse("Musterstraße 1");
+        firma.setPlz("12345");
+        firma.setOrt("Musterstadt");
+        firma.setUstIdNr("DE123456789");
+        var firmaService = org.mockito.Mockito.mock(FirmeninformationService.class);
+        org.mockito.Mockito.when(firmaService.getFirmeninformation()).thenReturn(firma);
+        return new ZugferdErstellService(firmaService,
+                new org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeuferErmittlung(
+                        org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class)));
+    }
 
     private static java.nio.file.Path erzeugeBasisPdf() throws Exception {
         java.nio.file.Path basis = java.nio.file.Files.createTempFile(tempDir, "basis-", ".pdf");
@@ -227,22 +241,14 @@ class ZugferdExtractorServiceTest {
             daten.setRechnungsnummer("RE-2026-TEST");
             daten.setRechnungsdatum(java.time.LocalDate.of(2026, 6, 2));
             daten.setKundenName("Max Mustermann");
-            daten.setBetrag(new java.math.BigDecimal("119.00"));
+            daten.setSteuerart(Steuerart.REGEL);
+            daten.setMwstSatz(new java.math.BigDecimal("19"));
+            daten.getArtikelPositionen().add(new org.example.kalkulationsprogramm.dto.Zugferd.ZugferdArtikelPosition(
+                    null, "Anfahrt", java.math.BigDecimal.ONE, "psch", new java.math.BigDecimal("100.00"), null, null));
             daten.setGeschaeftsdokumentart("Rechnung");
             // KEIN Fälligkeitsdatum -> im XML fehlt DueDateDateTime (bereits bezahlt)
 
-            var firma = new org.example.kalkulationsprogramm.dto.FirmeninformationDto();
-            firma.setFirmenname("Musterbetrieb GmbH");
-            firma.setStrasse("Musterstraße 1");
-            firma.setPlz("12345");
-            firma.setOrt("Musterstadt");
-            firma.setUstIdNr("DE123456789");
-            var firmaService = org.mockito.Mockito.mock(FirmeninformationService.class);
-            org.mockito.Mockito.when(firmaService.getFirmeninformation()).thenReturn(firma);
-
-            return new ZugferdErstellService(firmaService,
-                    new org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeuferErmittlung(
-                            org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class)), TestSteuer.ermittlung(Steuerart.REGEL)).erzeuge(erzeugeBasisPdf().toString(), daten);
+            return ersteller().erzeuge(erzeugeBasisPdf().toString(), daten);
         }
 
         /**
@@ -329,19 +335,11 @@ class ZugferdExtractorServiceTest {
             daten.setRechnungsdatum(java.time.LocalDate.of(2026, 10, 12));
             daten.setFaelligkeitsdatum(java.time.LocalDate.of(2026, 10, 26));
             daten.setKundenName("Max Mustermann");
+            daten.setSteuerart(Steuerart.REGEL);
+            daten.setMwstSatz(new java.math.BigDecimal("19"));
             daten.getArtikelPositionen().addAll(positionen);
 
-            var firma = new org.example.kalkulationsprogramm.dto.FirmeninformationDto();
-            firma.setFirmenname("Musterbetrieb GmbH");
-            firma.setStrasse("Musterstraße 1");
-            firma.setPlz("12345");
-            firma.setOrt("Musterstadt");
-            firma.setUstIdNr("DE123456789");
-            var firmaService = org.mockito.Mockito.mock(FirmeninformationService.class);
-            org.mockito.Mockito.when(firmaService.getFirmeninformation()).thenReturn(firma);
-            return new ZugferdErstellService(firmaService,
-                    new org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeuferErmittlung(
-                            org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class)), TestSteuer.ermittlung(Steuerart.REGEL)).erzeuge(
+            return ersteller().erzeuge(
                     erzeugeBasisPdf().toString(), daten);
         }
 

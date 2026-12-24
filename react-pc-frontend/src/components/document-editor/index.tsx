@@ -6,6 +6,7 @@ import { TiptapToolbar } from '../tiptap/TiptapToolbar';
 import type { TiptapAenderungsArt } from '../tiptapVerlauf';
 import { useDokumentVerlauf, type DokumentStand, type VerlaufsZiel, type VerlaufsMeldung } from './useDokumentVerlauf';
 import { useVerlaufTastatur } from './useVerlaufTastatur';
+import { useSpeichernTaste } from './useSpeichernTaste';
 import {
     type AusgangsGeschaeftsDokument,
     type AusgangsGeschaeftsDokumentTyp,
@@ -269,7 +270,7 @@ function RechnungsadresseBlock({
 }
 
 const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(function DocumentEditor(
-    { projektId, anfrageId, dokumentId, initialDokumentTyp, onClose, readOnly = false, onLockFreigeben, standAnsicht },
+    { projektId, anfrageId, dokumentId, initialDokumentTyp, onClose, readOnly = false, onLockFreigeben, onVersandLaeuft, standAnsicht },
     ref
 ) {
     const toast = useToast();
@@ -1491,19 +1492,6 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // `saving`: nach dem Speichern neu vergleichen, sonst gaelte waehrenddessen Getipptes als gespeichert.
     }, [blocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung, adresseGeaendert, zahlungszielGeaendert, saving]);
 
-    // --- Auto-Save ---
-    useEffect(() => {
-        if (isLocked) return;
-        const intervalId = setInterval(() => {
-            const persistedBlocks = blocks.filter(b => b.id !== CLOSURE_BLOCK_ID);
-            const currentState = baueDokumentSignatur({ blocks: persistedBlocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung });
-            if ((currentState !== lastSavedStateRef.current || adresseGeaendert || zahlungszielGeaendert) && !saving && !speichernWartet() && !speicherKonfliktRef.current) {
-                handleSave();
-            }
-        }, 10000);
-        return () => clearInterval(intervalId);
-    }, [blocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung, saving, isLocked, handleSave, speichernWartet, adresseGeaendert, zahlungszielGeaendert]);
-
     // --- Tab schliessen (X-Button-Ablauf, Issue #82) ---
     // Feste Reihenfolge laut Spec: (1) Warnung bei ungespeicherten Aenderungen
     // (siehe handleClose/UngespeichertDialog), (2) speichern, (3) Sperre der
@@ -1564,19 +1552,6 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
         if (lage === 'gespeichert') void tabSchliessen(hatGespeichertRef.current ? 'gespeichert' : 'nichtsOffen');
         else setShowUnsavedWarning(true);
     }, [lage, tabSchliessen]);
-
-    // --- Keyboard Shortcut ---
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-                e.preventDefault();
-                if (!isLocked && !saving) handleSave();
-            }
-
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [handleSave, isLocked, saving]);
 
     // Gesperrt: offene Editoren, Picker und Dialoge beim Rendern schließen.
     const [warGesperrt, setWarGesperrt] = useState(isLocked);
@@ -2713,7 +2688,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                         <BauleistungSchalter
                             lage={bauleistungLage({ dokument, istNeu: !dokumentId, steuer, dokumentTyp, nurLesen: isLocked || !!standAnsicht })}
                             stelltUm={steuerUmstellen.stelltUm}
-                            beschaeftigt={saving || versand.email.laedt}
+                            beschaeftigt={saving || versand.laeuft}
                             onUmstellen={steuerart => { void steuerUmstellen.umstellen(steuerart); }}
                         />
                     )}
@@ -2753,6 +2728,23 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
         lage, sichern, istRechnung: showFinalizationPrompt, handleSave, createPdfRequest, bucheDokument,
         verlaufLeeren: verlauf.leeren, standAnsicht: !!standAnsicht,
     });
+
+    // --- Auto-Save --- (nicht, solange das PDF entsteht: Der festgehaltene Stand muss dazu passen.)
+    useEffect(() => {
+        if (isLocked || versand.laeuft) return;
+        const intervalId = setInterval(() => {
+            const persistedBlocks = blocks.filter(b => b.id !== CLOSURE_BLOCK_ID);
+            const currentState = baueDokumentSignatur({ blocks: persistedBlocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung });
+            if ((currentState !== lastSavedStateRef.current || adresseGeaendert || zahlungszielGeaendert) && !saving && !speichernWartet() && !speicherKonfliktRef.current) {
+                handleSave();
+            }
+        }, 10000);
+        return () => clearInterval(intervalId);
+    }, [blocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung, saving, isLocked, versand.laeuft, handleSave, speichernWartet, adresseGeaendert, zahlungszielGeaendert]);
+
+    useSpeichernTaste({ gesperrt: isLocked || saving || versand.laeuft, speichern: handleSave });
+    // Die Seite sperrt solange „Fertig“ und das Verlassen.
+    useEffect(() => { onVersandLaeuft?.(versand.laeuft); return () => onVersandLaeuft?.(false); }, [versand.laeuft, onVersandLaeuft]);
 
     useVerlaufTastatur({
         aktiv: !isLocked && !einDialogOffenOhneVersand && !versand.dialogOffen,
@@ -2851,7 +2843,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                 saving={saving || steuerUmstellen.stelltUm}
                 lage={lage}
                 dokument={dokument}
-                emailLoading={versand.email.laedt}
+                versandLaeuft={versand.laeuft}
                 versandSperrgrund={versandSperre({ steuer, stelltUm: steuerUmstellen.stelltUm, istRechnung: showFinalizationPrompt, dokument: standAnsicht ? null : dokument })}
                 onClose={handleClose}
                 onSave={handleSave}
@@ -2881,8 +2873,8 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                 onOpenRabattDialog={() => setShowRabattDialog(true)}
                 onExport={() => { void versand.pdfExport.oeffnen(); }}
                 onPrint={() => { void versand.druck.oeffnen(); }}
-                onSendEmail={() => versand.email.starte(false)}
-                onSendDraft={() => versand.email.starte(true)}
+                onSendEmail={() => { void versand.email.starte(false); }}
+                onSendDraft={() => { void versand.email.starte(true); }}
                 onGaebImport={handleGaebImportClick}
                 fileInputRef={fileInputRef}
                 onFileChange={handleFileChange}
@@ -2901,7 +2893,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                 vorschlagGrund={dokument?.steuerartVorschlagGrund ?? null}
                 sperrgrund={dokument?.steuerartSperrgrund ?? null}
                 stelltUm={steuerUmstellen.stelltUm}
-                beschaeftigt={saving || versand.email.laedt}
+                beschaeftigt={saving || versand.laeuft}
                 umstellenGesperrt={isLocked}
                 onUmstellen={steuerart => { void steuerUmstellen.umstellen(steuerart); }}
             />
@@ -2909,7 +2901,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
             {/* ===== Main Split Pane ===== */}
             <div className="flex-1 flex overflow-hidden relative">
                 {/* Editor Area */}
-                <div ref={editorWurzelRef} className="flex-1 flex flex-col overflow-hidden min-w-0 transition-all duration-500 ease-in-out">
+                <div ref={editorWurzelRef} inert={versand.laeuft} className="flex-1 flex flex-col overflow-hidden min-w-0 transition-all duration-500 ease-in-out">
                     {/* Ansage fuer Screenreader nach Rückgängig/Wiederholen. Bewusst OHNE
                         role="status": e2e/hilfen/design.ts sammelt [role="status"] fuer die
                         Ueberschneidungs-Pruefung ein, ein sr-only-Element wuerde dort als
@@ -3013,6 +3005,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
 
             {/* ===== Footer Status Bar ===== */}
             <SummenFooter
+                gesperrt={versand.laeuft}
                 nettosumme={zahlbetrag.vorRabatt}
                 steuer={steuer}
                 steuerFehler={steuerFehler !== null}
@@ -3044,7 +3037,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     : undefined}
             />
 
-            {chipPopover?.art === 'zahlungsziel' && !isLocked && (
+            {chipPopover?.art === 'zahlungsziel' && !isLocked && !versand.laeuft && (
                 <AnkerPopover anker={chipPopover.anker} titel="Zahlungsziel" breite={272} onSchliessen={schliesseChipPopover}>
                     <div className="flex items-center gap-2">
                         <ZahlungszielTageEingabe
@@ -3058,7 +3051,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     </div>
                 </AnkerPopover>
             )}
-            {chipPopover?.art === 'leistungsdatum' && !isLocked && (
+            {chipPopover?.art === 'leistungsdatum' && !isLocked && !versand.laeuft && (
                 <LeistungsdatumPopover anker={chipPopover.anker} leistung={leistung} onAendern={handleLeistungChange} onSchliessen={schliesseChipPopover} />
             )}
 

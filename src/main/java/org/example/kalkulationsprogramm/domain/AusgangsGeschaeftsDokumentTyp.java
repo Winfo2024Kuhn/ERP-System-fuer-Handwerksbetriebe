@@ -37,6 +37,18 @@ public enum AusgangsGeschaeftsDokumentTyp {
     }
 
     /**
+     * Gibt es diese Dokumentart als E-Rechnung (ZUGFeRD)? Nur Rechnungen, Gutschrift und Storno: Die Buchhaltung
+     * des Kunden liest den Datensatz als Rechnung (380) oder Gutschrift (381), ein Angebot darf dort nie landen.
+     */
+    public boolean erlaubtERechnung() {
+        return switch (this) {
+            case RECHNUNG, TEILRECHNUNG, ABSCHLAGSRECHNUNG, SCHLUSSRECHNUNG, GUTSCHRIFT, STORNO -> true;
+            case ANGEBOT, NACHTRAGSANGEBOT, AUFTRAGSBESTAETIGUNG,
+                    ZAHLUNGSERINNERUNG, ERSTE_MAHNUNG, ZWEITE_MAHNUNG -> false;
+        };
+    }
+
+    /**
      * Ausgeliefertes Kürzel vor „JJJJ/MM/NNNNN“: AG = Angebot, NA = Nachtragsangebot, AB = Auftragsbestätigung,
      * RE = Rechnung, TR = Teilrechnung, AR = Abschlagsrechnung, SR = Schlussrechnung, GU = Gutschrift,
      * ST = Storno. Die einzige Stelle dafür: Die ausgelieferte Regel ({@code NummernRegelWerte}) und der

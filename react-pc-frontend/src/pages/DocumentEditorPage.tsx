@@ -10,6 +10,7 @@ import { useDatensatzLock } from '../components/lock/useDatensatzLock';
 import { GesperrtHinweis } from '../components/lock/GesperrtHinweis';
 import { BearbeitenLeiste } from '../components/lock/BearbeitenLeiste';
 import { useFertigMitSpeichern } from '../components/lock/useFertigMitSpeichern';
+import { useSeitenSperre } from '../components/document-editor/versand/useSeitenSperre';
 import { useIdleTimer } from '../hooks/useIdleTimer';
 import { useToast } from '../components/ui/toast';
 import type { AusgangsGeschaeftsDokumentTyp } from '../types';
@@ -151,6 +152,8 @@ function AktuellesDokumentSeite() {
     // automatischen Freigeben (Untaetigkeit) zum Speichern zu bringen. Siehe
     // DocumentEditorHandle (types.ts) und Kontext-Log, Abweichung vom Plan.
     const editorRef = useRef<DocumentEditorHandle>(null);
+
+    const seitenSperre = useSeitenSperre();
 
     // Untaetigkeits-Timer: nur waehrend WIRKLICH bearbeitet wird (echter,
     // nicht der optimistische Modus) -- ein rein lesend geoeffnetes,
@@ -308,6 +311,7 @@ function AktuellesDokumentSeite() {
                         onBearbeiten={lock.onBearbeiten}
                         onFertig={() => { void fertigKnopf.fertig(); }}
                         fertigLaeuft={fertigKnopf.laeuft}
+                        fertigGesperrtGrund={seitenSperre.sperrgrund}
                     />
                 </div>
             )}
@@ -330,6 +334,7 @@ function AktuellesDokumentSeite() {
                     initialDokumentTyp={dokumentTyp as AusgangsGeschaeftsDokumentTyp | undefined}
                     onClose={handleClose}
                     readOnly={readOnly}
+                    onVersandLaeuft={seitenSperre.setVersandLaeuft}
                     onLockFreigeben={hatId ? onLockFreigebenFuerSchliessen : undefined}
                 />
             </div>

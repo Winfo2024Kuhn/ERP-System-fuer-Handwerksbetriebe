@@ -91,7 +91,7 @@ class DokumentGeneratorControllerZugferdExportTest {
         return new DokumentGeneratorController(new RechnungPdfService(),
                 new ZugferdErstellService(firmeninformationService,
                 new org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeuferErmittlung(
-                        org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class)), ermittlung),
+                        org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class))),
                 new ZugferdRechnungMapper(), ermittlung);
     }
 
@@ -214,17 +214,25 @@ class DokumentGeneratorControllerZugferdExportTest {
     }
 
     @Test
-    void stornoUndAngebotSindGueltig_ohneZahlungsziel() throws Exception {
-        Export storno = exportiere(new GeneratePdfRequest("STORNO", "Standard", kopf("ST-2026-0001", 14),
-                List.of(), AUFTRAGSPOSITIONEN, null, null, null, null, null, null, null, null, null));
-        assertGueltig(storno);
-        assertThat(storno.xml()).contains("<ram:TypeCode>381</ram:TypeCode>", "Keine Zahlung fällig.")
-                .doesNotContain("DueDateDateTime");
+    void stornoUndGutschriftSindGueltig_ohneZahlungsziel() throws Exception {
+        for (String typ : List.of("STORNO", "GUTSCHRIFT")) {
+            Export export = exportiere(new GeneratePdfRequest(typ, "Standard", kopf("ST-2026-0001", 14),
+                    List.of(), AUFTRAGSPOSITIONEN, null, null, null, null, null, null, null, null, null));
+            assertGueltig(export);
+            assertThat(export.xml()).as(typ).contains("<ram:TypeCode>381</ram:TypeCode>", "Keine Zahlung fällig.")
+                    .doesNotContain("DueDateDateTime");
+        }
+    }
 
-        Export angebot = exportiere(new GeneratePdfRequest("ANGEBOT", "Standard", kopf("AN-2026-0001", 14),
-                List.of(), AUFTRAGSPOSITIONEN, null, null, null, null, null, null, null, null, null));
-        assertGueltig(angebot);
-        assertThat(angebot.xml()).contains("Keine Zahlung fällig.").doesNotContain("DueDateDateTime");
+    @Test
+    void rechnungOhneBerechnetePositionen_nenntDieDokumentartMitNullEuro() throws Exception {
+        Export export = exportiere(new GeneratePdfRequest("RECHNUNG", "Standard", kopf("RE-2026-0042", 14), List.of(),
+                List.of(leistung("1", "Bedarfsposition", 1, "psch", 100, null, true)), null, null, null, null, null,
+                null, null, null, null));
+
+        assertGueltig(export);
+        assertThat(export.xml()).contains("<ram:Name>Rechnung</ram:Name>",
+                "<ram:LineTotalAmount>0.00</ram:LineTotalAmount>", "<ram:DuePayableAmount>0.00</ram:DuePayableAmount>");
     }
 
     @Test
@@ -308,11 +316,11 @@ class DokumentGeneratorControllerZugferdExportTest {
         void standDruckNimmtDieSteuerDesStands() throws Exception {
             // Dokument inzwischen umgestellt (Kleinunternehmer), der alte Stand hatte 19 %
             SteuerartErmittlung ermittlung = mock(SteuerartErmittlung.class);
-            when(ermittlung.fuerAusdruck("AN-2026-0001", 5L, null))
+            when(ermittlung.fuerAusdruck("RE-2026-0001", 5L, null))
                     .thenReturn(DokumentSteuer.fuer(Steuerart.REGEL));
             controller = controller(ermittlung);
 
-            Export export = exportiere(new GeneratePdfRequest("ANGEBOT", "Standard", kopf("AN-2026-0001", 14),
+            Export export = exportiere(new GeneratePdfRequest("RECHNUNG", "Standard", kopf("RE-2026-0001", 14),
                     List.of(), List.of(leistung("1", "Geländer", 1, "psch", 1000, null, false)), null, null, null,
                     null, null, null, null, null, 5L));
 

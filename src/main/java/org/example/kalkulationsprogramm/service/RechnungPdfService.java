@@ -40,6 +40,7 @@ import org.example.kalkulationsprogramm.service.rechnungpdf.AbschlussZeileAnpass
 import org.example.kalkulationsprogramm.service.rechnungpdf.RechnungAbrechnungsstandPdf;
 import org.example.kalkulationsprogramm.service.rechnungpdf.RechnungPdfStil;
 import org.example.kalkulationsprogramm.service.rechnungpdf.RechnungSummenPdf;
+import org.example.kalkulationsprogramm.service.rechnungpdf.Wasserzeichen;
 import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.example.kalkulationsprogramm.util.HtmlKlartext;
 import org.example.kalkulationsprogramm.util.PdfSchriften;
@@ -1871,8 +1872,7 @@ public class RechnungPdfService {
             if ("table".equals(block.type())) continue;
 
             // ── Watermark-Erkennung: NUR explizite Watermark-Blöcke (ID oder Typ) ──
-            boolean isWatermark = "watermark".equals(block.type())
-                    || "watermark".equals(block.id());
+            boolean isWatermark = Wasserzeichen.ist(block.id(), block.type());
 
             // ── Seitenfilter: Watermarks auf allen Seiten, Rest nur auf zugehöriger Seite ──
             if (block.page() != templatePage && !isWatermark) {

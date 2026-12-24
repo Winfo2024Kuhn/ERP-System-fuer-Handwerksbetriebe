@@ -151,16 +151,17 @@ async function warteAufEditor() {
     await waitFor(() => expect(aufrufeAn('/api/ausgangs-dokumente/1').length).toBeGreaterThan(0));
 }
 
-async function pdfExportStarten(user: ReturnType<typeof userEvent.setup>) {
+/** `direkt`: Angebote überspringen das Formatfenster (keine E-Rechnung, nichts zu fragen). */
+async function pdfExportStarten(user: ReturnType<typeof userEvent.setup>, direkt = false) {
     await warteAufEditor();
     await kopfAktion(user, 'Versenden', /PDF herunterladen/);
-    await user.click(await screen.findByText('Standard PDF-Datei herunterladen'));
+    if (!direkt) await user.click(await screen.findByText('Standard PDF-Datei herunterladen'));
 }
 
-async function emailStarten(user: ReturnType<typeof userEvent.setup>) {
+async function emailStarten(user: ReturnType<typeof userEvent.setup>, direkt = false) {
     await warteAufEditor();
     await kopfAktion(user, 'Versenden', /Per E-Mail senden/);
-    await user.click(await screen.findByText('PDF-Datei als E-Mail-Anhang versenden'));
+    if (!direkt) await user.click(await screen.findByText('PDF-Datei als E-Mail-Anhang versenden'));
 }
 
 beforeEach(() => {
@@ -222,7 +223,7 @@ describe('PDF-Export einer Rechnung', () => {
     it('fragt bei einem Angebot nicht nach – es wird nicht gebucht', async () => {
         const user = userEvent.setup();
         starte({ dokument: { typ: 'ANGEBOT', dokumentNummer: 'AG-2026-0002' } });
-        await pdfExportStarten(user);
+        await pdfExportStarten(user, true);
 
         await waitFor(() => expect(aufrufeAn('/api/dokument-generator/pdf')).toHaveLength(1));
         expect(screen.queryByRole('dialog', { name: 'Dokument exportieren?' })).not.toBeInTheDocument();
@@ -396,7 +397,7 @@ describe('E-Mail-Versand eines Angebots', () => {
     it('„Nein“ verschickt ohne Link: keine Gültigkeitsfrage, mitFreigabe=false', async () => {
         const user = userEvent.setup();
         starte({ dokument: angebot });
-        await emailStarten(user);
+        await emailStarten(user, true);
 
         const wahl = await screen.findByRole('dialog', { name: /online annehmen können/ });
         await user.click(within(wahl).getByRole('button', { name: /Nein, nur das PDF schicken/ }));
@@ -416,7 +417,7 @@ describe('E-Mail-Versand eines Angebots', () => {
             dokument: { ...angebot, kundeId: 7 },
             kunde: { name: 'Landkreis Musterstadt', anrede: 'DAMEN_HERREN', ansprechpartner: '' },
         });
-        await emailStarten(user);
+        await emailStarten(user, true);
         const wahl = await screen.findByRole('dialog', { name: /online annehmen können/ });
         await user.click(within(wahl).getByRole('button', { name: /Nein, nur das PDF schicken/ }));
         await screen.findByTestId('mailfenster');
@@ -429,7 +430,7 @@ describe('E-Mail-Versand eines Angebots', () => {
     it('schickt ohne hinterlegte Anrede null statt eines fertigen Texts', async () => {
         const user = userEvent.setup();
         starte({ dokument: angebot });
-        await emailStarten(user);
+        await emailStarten(user, true);
         const wahl = await screen.findByRole('dialog', { name: /online annehmen können/ });
         await user.click(within(wahl).getByRole('button', { name: /Nein, nur das PDF schicken/ }));
         await screen.findByTestId('mailfenster');
@@ -440,7 +441,7 @@ describe('E-Mail-Versand eines Angebots', () => {
     it('„Ja“ fragt nach der Gültigkeit und verschickt mit Link', async () => {
         const user = userEvent.setup();
         starte({ dokument: angebot });
-        await emailStarten(user);
+        await emailStarten(user, true);
 
         const wahl = await screen.findByRole('dialog', { name: /online annehmen können/ });
         await user.click(within(wahl).getByRole('button', { name: /Ja, mit Link zum Annehmen/ }));
@@ -458,7 +459,7 @@ describe('E-Mail-Versand eines Angebots', () => {
             dokument: angebot,
             abzuloesende: [{ dokumentId: 2, dokumentNummer: 'AG-2026-0001', dokumentArt: 'Angebot' }],
         });
-        await emailStarten(user);
+        await emailStarten(user, true);
 
         expect(await screen.findByText(/Der Online-Link zu Angebot AG-2026-0001 wird damit ungültig/)).toBeInTheDocument();
         await user.click(screen.getByRole('button', { name: 'Trotzdem fortfahren' }));
@@ -478,7 +479,7 @@ describe('E-Mail-Versand eines Angebots', () => {
             dokument: angebot,
             abzuloesende: [{ dokumentId: 1, dokumentNummer: 'AG-2026-0002', dokumentArt: 'Angebot', diesesDokument: true }],
         });
-        await emailStarten(user);
+        await emailStarten(user, true);
 
         expect(await screen.findByText(/Der bisherige Online-Link zu diesem Angebot wird damit ungültig/)).toBeInTheDocument();
         await user.click(screen.getByRole('button', { name: 'Trotzdem fortfahren' }));
@@ -495,7 +496,7 @@ describe('E-Mail-Versand eines Angebots', () => {
             dokument: angebot,
             abzuloesende: [{ dokumentId: 2, dokumentNummer: 'AG-2026-0001', dokumentArt: 'Angebot' }],
         });
-        await emailStarten(user);
+        await emailStarten(user, true);
 
         const rueckfrage = await screen.findByRole('dialog', { name: 'Alter Online-Link wird ungültig' });
         await user.click(within(rueckfrage).getByRole('button', { name: 'Abbrechen' }));
@@ -534,10 +535,8 @@ describe('Buchen einer einfachen Rechnung, die den Auftrag abschliesst', () => {
     }
 
     async function exportierenUndBuchen(user: ReturnType<typeof userEvent.setup>) {
-        await warteAufEditor();
         await waitFor(() => expect(aufrufeAn('/api/ausgangs-dokumente/10/abrechnungsverlauf').length).toBeGreaterThan(0));
-        await kopfAktion(user, 'Versenden', /PDF herunterladen/);
-        await user.click(await screen.findByText('Standard PDF-Datei herunterladen'));
+        await pdfExportStarten(user);
         const warnung = await screen.findByRole('dialog', { name: 'Dokument exportieren?' });
         await user.click(within(warnung).getByRole('button', { name: 'Exportieren & Buchen' }));
         await waitFor(() => expect(aufrufeAn('/api/ausgangs-dokumente/1/buchen')).toHaveLength(1));

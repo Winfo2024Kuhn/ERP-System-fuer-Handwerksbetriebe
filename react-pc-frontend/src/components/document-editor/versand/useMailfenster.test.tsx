@@ -96,6 +96,18 @@ describe('useMailfenster', () => {
         });
     });
 
+    it.each<[string, Partial<VersandKontext>, boolean, RegExp]>([
+        ['Angebot', { dokumentTyp: 'ANGEBOT', istRechnung: false }, false, /Eine E-Rechnung gibt es nur für Rechnungen/],
+        ['Entwurf einer Rechnung', {}, true, /Aus einem Entwurf lässt sich keine E-Rechnung erstellen/],
+    ])('%s: fordert keine E-Rechnung an, auch wenn das Format hereingereicht wird', async (_name, abweichung, entwurf, meldung) => {
+        const { result } = renderHook(() => useMailfenster({ ...kontext(RECHNUNG), ...abweichung }), { wrapper: Huelle });
+        await act(async () => { expect(await result.current.vorbereiten({ ...MAIL, format: 'zugferd', entwurf })).toBe(false); });
+
+        expect(fetch).not.toHaveBeenCalled();
+        expect(await screen.findByText(meldung)).toBeInTheDocument();
+        expect(result.current.offen).toBe(false);
+    });
+
     it('öffnet das Mailfenster nicht, wenn offene Änderungen nicht gespeichert werden konnten', async () => {
         const { result } = renderHook(() => useMailfenster({ ...kontext(RECHNUNG), sichern: () => Promise.resolve({ ok: false }) }), { wrapper: Huelle });
         await act(async () => { expect(await result.current.vorbereiten(MAIL)).toBe(false); });

@@ -12,13 +12,14 @@ import type { OriginalMail } from './useOriginalMail';
 
 interface AutomatischAngehaengtProps {
     beschriftung: string;
+    hinweis?: string;
     vorschauGesperrt?: string;
     erstesPdf?: UploadedFile;
     onPdfVorschau: (datei: File) => void;
 }
 
 /** Hinweis „Automatisch angehängt“ (z. B. Rechnung aus dem Dokument-Editor) mit PDF-Vorschau. */
-export function AutomatischAngehaengt({ beschriftung, vorschauGesperrt, erstesPdf, onPdfVorschau }: AutomatischAngehaengtProps) {
+export function AutomatischAngehaengt({ beschriftung, hinweis, vorschauGesperrt, erstesPdf, onPdfVorschau }: AutomatischAngehaengtProps) {
     return (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 shadow-sm">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -28,6 +29,7 @@ export function AutomatischAngehaengt({ beschriftung, vorschauGesperrt, erstesPd
                         Automatisch angehängt
                     </p>
                     <p className="mt-1 text-sm text-rose-700/90 break-words">{beschriftung}</p>
+                    {hinweis && <p className="mt-1 text-xs text-slate-600">{hinweis}</p>}
                 </div>
                 {vorschauGesperrt ? (
                     <p className="max-w-sm text-xs text-rose-700/90" data-testid="anhang-vorschau-gesperrt">{vorschauGesperrt}</p>

@@ -81,37 +81,6 @@ public class PdfAiExtractorService {
             Antworte NUR mit dem JSON, nichts anderes.
             """;
 
-    private static final String SYSTEM_PROMPT_OFFER = """
-            Du bist ein präziser Dokumentenanalysator für Angebote und Auftragsbestätigungen eines Handwerksbetriebs.
-
-            !!! KRITISCHE PRÜFUNG: DOKUMENT-GÜLTIGKEIT !!!
-            Prüfe das Dokument EXTREM SORGFÄLTIG auf Wasserzeichen oder großflächige Texte wie "Abschrift", "Kopie", "Entwurf" oder "Duplikat".
-            Falls erkannt, hänge zwingend " (Kopie)" an den Dokumenttyp an.
-
-            DOKUMENTTYP-ERKENNUNG:
-            - "Angebot" wenn "Angebot" oder "Angebotsnummer" vorkommt
-            - "Auftragsbestätigung" wenn "Auftragsbestätigung" oder "AB-" vorkommt
-
-            EXTRAHIERE FOLGENDE DATEN:
-            - Nummer: Angebotsnummer (z.B. 2025/AG/001) oder AB-Nummer
-            - Datum: Angebotsdatum oder Datum der Auftragsbestätigung
-            - Betrag: Gesamtbetrag Brutto
-            - Kundenname und Kundennummer
-
-            Gib deine Antwort NUR als gültiges JSON zurück.
-            Format:
-            {
-              "dokumenttyp": "Dokumenttyp (ggf. mit Vermerk ' (Kopie)')",
-              "dokumentnummer": "die Nummer",
-              "datum": "YYYY-MM-DD",
-              "betrag": 1234.56,
-              "kundenName": "Name des Kunden",
-              "kundenNummer": "Kundennummer"
-            }
-            "rechnungsdatum" entspricht dabei dem Angebotsdatum.
-            Antworte NUR mit dem JSON.
-            """;
-
     private static final int MAX_TEXT_LENGTH = 15_000;
     private static final int PDF_RENDER_DPI = 150;
 
@@ -137,23 +106,15 @@ public class PdfAiExtractorService {
      * Analysiert einen PDF-Pfad mittels KI und extrahiert Dokumentdaten.
      */
     public Optional<ZugferdDaten> analyze(String pdfPath) {
-        return analyze(pdfPath, "RECHNUNG");
-    }
-
-    public Optional<ZugferdDaten> analyze(String pdfPath, String docType) {
-        String prompt = (docType != null && docType.toLowerCase().contains("angebot"))
-                ? SYSTEM_PROMPT_OFFER
-                : SYSTEM_PROMPT_INVOICE;
-
         if ("ollama".equalsIgnoreCase(aiBackend)) {
-            return analyzeWithOllama(pdfPath, prompt);
+            return analyzeWithOllama(pdfPath);
         }
-        return analyzeWithKi(pdfPath, prompt);
+        return analyzeWithKi(pdfPath);
     }
 
     // ==================== KI-Anbieter (PDF direkt) ====================
 
-    private Optional<ZugferdDaten> analyzeWithKi(String pdfPath, String systemPrompt) {
+    private Optional<ZugferdDaten> analyzeWithKi(String pdfPath) {
         if (!kiDienst.verfuegbar(KiFunktion.DOKUMENT_ANALYSE)) {
             log.warn("[PdfAI/KI] Keine KI für das Auslesen von Dokumenten eingerichtet.");
             return Optional.empty();
@@ -169,7 +130,7 @@ public class PdfAiExtractorService {
             // Ohne Pfad: der Dateiname trägt Namen aus den Rechnungen (DSGVO).
             log.info("[PdfAI/KI] PDF geladen ({} KB)", pdfBytes.length / 1024);
 
-            KiAnfrage anfrage = KiAnfrage.mitAnweisung(systemPrompt)
+            KiAnfrage anfrage = KiAnfrage.mitAnweisung(SYSTEM_PROMPT_INVOICE)
                     .nutzer(KiTeil.datei(pdfBytes, "application/pdf"),
                             KiTeil.text("Analysiere dieses PDF-Dokument und extrahiere die Daten gemäß den Anweisungen."))
                     .temperatur(0.1)
@@ -204,17 +165,17 @@ public class PdfAiExtractorService {
 
     // ==================== OLLAMA (Fallback) ====================
 
-    private Optional<ZugferdDaten> analyzeWithOllama(String pdfPath, String systemPrompt) {
+    private Optional<ZugferdDaten> analyzeWithOllama(String pdfPath) {
         if (useVision) {
-            Optional<ZugferdDaten> visionResult = analyzeWithOllamaVision(pdfPath, systemPrompt);
+            Optional<ZugferdDaten> visionResult = analyzeWithOllamaVision(pdfPath);
             if (visionResult.isPresent()) {
                 return visionResult;
             }
         }
-        return analyzeWithOllamaText(pdfPath, systemPrompt);
+        return analyzeWithOllamaText(pdfPath);
     }
 
-    private Optional<ZugferdDaten> analyzeWithOllamaVision(String pdfPath, String systemPrompt) {
+    private Optional<ZugferdDaten> analyzeWithOllamaVision(String pdfPath) {
         try {
             String base64Image = convertPdfToBase64Image(pdfPath);
             if (base64Image == null)
@@ -227,7 +188,7 @@ public class PdfAiExtractorService {
         }
     }
 
-    private Optional<ZugferdDaten> analyzeWithOllamaText(String pdfPath, String systemPrompt) {
+    private Optional<ZugferdDaten> analyzeWithOllamaText(String pdfPath) {
         try {
             String pdfText = extractTextFromPdf(pdfPath);
             if (pdfText == null || pdfText.isBlank())
@@ -237,14 +198,14 @@ public class PdfAiExtractorService {
                 pdfText = pdfText.substring(0, MAX_TEXT_LENGTH);
             }
 
-            return callOllamaChat(pdfText, systemPrompt);
+            return callOllamaChat(pdfText);
         } catch (Exception e) {
             log.warn("[PdfAI/Ollama] Fehler: {}", e.getMessage());
             return Optional.empty();
         }
     }
 
-    private Optional<ZugferdDaten> callOllamaChat(String pdfText, String systemPrompt) {
+    private Optional<ZugferdDaten> callOllamaChat(String pdfText) {
         try {
             ObjectNode payload = objectMapper.createObjectNode();
             payload.put("model", "llama3.2");
@@ -254,7 +215,7 @@ public class PdfAiExtractorService {
 
             ObjectNode systemNode = messages.addObject();
             systemNode.put("role", "system");
-            systemNode.put("content", systemPrompt);
+            systemNode.put("content", SYSTEM_PROMPT_INVOICE);
 
             ObjectNode userNode = messages.addObject();
             userNode.put("role", "user");

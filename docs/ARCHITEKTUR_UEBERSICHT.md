@@ -220,7 +220,7 @@ Details: [MOBILE_TOKEN_SECURITY.md](MOBILE_TOKEN_SECURITY.md).
 
 - **Zweck:** Elektronische Rechnungen erstellen und lesen
 - **Bibliothek:** Mustang (Java ZUGFeRD Library)
-- **Services:** `ZugferdErstellService`, `ZugferdExtractorService`, `ZugferdConverterService`
+- **Services:** `ZugferdErstellService`, `ZugferdExtractorService`, `ERechnungErlaubnis` (E-Rechnung nur für Rechnungen, Gutschriften und Stornos)
 - **Standard:** ZUGFeRD 2 / Factur-X / PDF/A-3
 
 ### 5.4 KI-Hilfe: Wissen über das Programm (RAG)

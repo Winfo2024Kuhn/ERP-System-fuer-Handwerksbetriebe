@@ -40,8 +40,10 @@ test.describe('Dokument-Editor – Datum beim Versand', () => {
         const wahl = dialog.getByRole('radiogroup', { name: 'Datum oben auf dem Dokument' });
         await expect(wahl.getByRole('radio', { name: /^Heute/ })).toHaveAttribute('aria-checked', 'true');
         await designPruefung(page, testInfo, 'versand-datum-email', {
-            primaerAktion: dialog.getByRole('button', { name: /Standard PDF/ }),
+            primaerAktion: dialog.getByRole('button', { name: 'Weiter' }),
         });
+        // Beim Angebot gibt es kein Format zu wählen, nur die Frage und einen Weg weiter.
+        await expect(dialog.getByText(/ZUGFeRD|Standard PDF|Format/)).toHaveCount(0);
 
         await dialog.getByRole('button', { name: 'Mehr zu: Datum oben auf dem Dokument' }).click();
         await expect(page.getByText('Entwürfe mit Wasserzeichen ändern das Datum nicht.')).toBeVisible();
@@ -49,7 +51,7 @@ test.describe('Dokument-Editor – Datum beim Versand', () => {
         await page.keyboard.press('Escape');
 
         await wahl.getByRole('radio', { name: `Bisheriges Datum behalten (${ALS_TEXT})` }).click();
-        await dialog.getByRole('button', { name: /Standard PDF/ }).click();
+        await dialog.getByRole('button', { name: 'Weiter' }).click();
         await page.getByRole('dialog', { name: /online annehmen können/ })
             .getByRole('button', { name: /Nein, nur das PDF schicken/ }).click();
 
