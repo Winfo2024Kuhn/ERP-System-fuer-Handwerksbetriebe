@@ -22,6 +22,7 @@ import org.example.kalkulationsprogramm.repository.KostenstelleRepository;
 import org.example.kalkulationsprogramm.repository.BelegKostenstellenAnteilRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.KasseEinstellungRepository;
+import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -238,8 +239,7 @@ public class KassenbuchungService {
         if (req.getAusgangsrechnungId() != null && art != Art.GELD_EINGENOMMEN) {
             throw new IllegalArgumentException("Eine Kundenrechnung kann nur bei Geld eingenommen zugeordnet werden");
         }
-        if (req.getMwstSatz() != null && List.of(BigDecimal.ZERO, new BigDecimal("7"), new BigDecimal("19"))
-                .stream().noneMatch(s -> s.compareTo(req.getMwstSatz()) == 0)) {
+        if (req.getMwstSatz() != null && !MwstSatz.istBekannterProzentsatz(req.getMwstSatz())) {
             throw new IllegalArgumentException("Mehrwertsteuer muss 0, 7 oder 19 Prozent sein");
         }
         if (datei != null && !datei.isEmpty() && (art != Art.GELD_AUSGEGEBEN || ersatz)) {

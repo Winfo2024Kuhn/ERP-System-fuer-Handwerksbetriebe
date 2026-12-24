@@ -27,11 +27,8 @@ import org.springframework.web.server.ResponseStatusException;
  * Storno → neue Rechnung gegen eine echte Datenbank, ohne umschließende Test-Transaktion (wie im
  * Betrieb). Ruft die Services in derselben Reihenfolge wie die Controller.
  */
-// Eigene In-Memory-Datenbank: Die geteilte "testdb" wird per create-drop von jedem Spring-Kontext beim
-// Schließen geleert. Räumt der Kontext-Cache einen anderen Kontext ab, fehlten sonst hier die Tabellen.
 @SpringBootTest(properties = { "spring.jpa.hibernate.ddl-auto=create-drop", "file.mail-attachment-dir=attachments",
-        "file.upload-dir=target/test-storno-neuauflage-uploads",
-        "spring.datasource.url=jdbc:h2:mem:storno-neuauflage-it;DB_CLOSE_DELAY=-1" })
+        "file.upload-dir=target/test-storno-neuauflage-uploads" })
 class StornoNeuauflageIntegrationTest {
 
     private static final String POSITIONEN = "{\"blocks\":["

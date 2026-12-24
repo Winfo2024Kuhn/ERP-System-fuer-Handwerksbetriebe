@@ -48,4 +48,12 @@ class KassenbuchTexteTest {
             assertThat(KassenbuchTexte.kategorieLabel(k)).isNotBlank();
         }
     }
+
+    @Test
+    void altsatzAlsAnteilZaehltAlsProzent() {
+        Beleg b = new Beleg();
+        b.setBetragBrutto(new BigDecimal("119.00"));
+        b.setMwstSatz(new BigDecimal("0.19"));
+        assertThat(KassenbuchTexte.mwstBetrag(b)).isEqualByComparingTo("19.00");
+    }
 }

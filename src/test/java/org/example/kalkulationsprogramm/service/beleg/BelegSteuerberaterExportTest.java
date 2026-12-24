@@ -48,6 +48,17 @@ class BelegSteuerberaterExportTest {
         assertThat(result).extracting(BelegDto.SteuerberaterExportEntry::getBelegId).containsExactly(1L, 2L, 3L, 4L);
     }
 
+    @Test
+    @DisplayName("Festgeschriebener Altbeleg mit 0,19 steht mit 19 Prozent in der Liste")
+    void altsatzInProzent() {
+        LocalDate tag = LocalDate.of(2026, 5, 1);
+        Beleg alt = beleg(1L, BelegKategorie.KASSE_AUSGABE, 2, "11.90");
+        alt.setMwstSatz(new BigDecimal("0.19"));
+        given(belegRepository.findValidierteImZeitraumFuerExport(tag, tag)).willReturn(List.of(alt));
+
+        assertThat(export.eintraege(tag, tag).get(0).getMwstSatz()).isEqualByComparingTo("19");
+    }
+
     private static Beleg beleg(Long id, BelegKategorie kategorie, int tag, String brutto) {
         return geprueft(id, kategorie, LocalDate.of(2026, 5, tag), new BigDecimal(brutto));
     }

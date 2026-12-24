@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.example.kalkulationsprogramm.util.ProjektKennzeichen;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import lombok.RequiredArgsConstructor;
@@ -388,7 +389,7 @@ public class BestellungsUebersichtController {
         dto.dokumentDatum = beleg.getBelegDatum();
         dto.betragNetto = effektiverBelegNettoBetrag(beleg);
         dto.betragBrutto = effektiverBelegBruttoBetrag(beleg);
-        dto.mwstSatz = beleg.getMwstSatz();
+        dto.mwstSatz = MwstSatz.alsAnteil(beleg.getMwstSatz());
         if (beleg.getLieferant() != null) {
             dto.lieferantId = beleg.getLieferant().getId();
             dto.lieferantName = beleg.getLieferant().getLieferantenname();
@@ -826,6 +827,7 @@ public class BestellungsUebersichtController {
         public LocalDate dokumentDatum;
         public BigDecimal betragNetto;
         public BigDecimal betragBrutto;
+        /** Immer als Anteil (0,19), auch bei Belegen, die Prozent speichern. */
         public BigDecimal mwstSatz;
         public LocalDate liefertermin;
         public String bestellnummer;

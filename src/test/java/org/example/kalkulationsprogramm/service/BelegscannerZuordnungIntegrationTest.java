@@ -242,4 +242,28 @@ class BelegscannerZuordnungIntegrationTest {
         bearbeitung.aendern(belegId, req, null);
         tx.executeWithoutResult(status -> assertThat(dokumentRepository.findAll()).hasSize(2));
     }
+
+    @Test
+    void mwstSatzImPruefDialogKorrigiertUndDannLieferantGewaehlt_eingangsrechnungEntsteht() {
+        Long[] ids = lieferantMitLieferschein();
+        Long ohneLieferant = beleg(null);
+        var ki = kiRechnung();
+        ki.setMwstSatz(new BigDecimal("0.19"));
+        doReturn(ki).when(analyseSpy).analyzeFile(any(), anyString());
+        belegKiAnalyseService.analysiereBelegAsync(ohneLieferant);
+
+        BelegDto.UpdateRequest satz = new BelegDto.UpdateRequest();
+        satz.setMwstSatz(new BigDecimal("19"));
+        bearbeitung.aendern(ohneLieferant, satz, null);
+        BelegDto.UpdateRequest lieferant = new BelegDto.UpdateRequest();
+        lieferant.setLieferantId(ids[0]);
+        bearbeitung.aendern(ohneLieferant, lieferant, null);
+
+        tx.executeWithoutResult(status -> {
+            assertThat(belegRepository.findById(ohneLieferant).orElseThrow().getMwstSatz()).isEqualByComparingTo("19");
+            // Vor der Umrechnung sprengte 19 die Spalte numeric(5,4), und die Rechnung fehlte still.
+            LieferantDokument neu = dokumentRepository.findByBelegId(ohneLieferant).orElseThrow();
+            assertThat(neu.getGeschaeftsdaten().getMwstSatz()).isEqualByComparingTo("0.19");
+        });
+    }
 }

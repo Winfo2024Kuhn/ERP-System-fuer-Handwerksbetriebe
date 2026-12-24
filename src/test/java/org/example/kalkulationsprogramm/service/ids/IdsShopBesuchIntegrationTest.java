@@ -29,10 +29,7 @@ import org.springframework.boot.test.context.SpringBootTest;
  * im Betrieb (Open-in-View ist aus). Fängt nachgeladene Daten außerhalb der Transaktion ab, die
  * gemockte Tests nicht sehen.
  */
-// Eigene In-Memory-Datenbank: Die geteilte "testdb" wird per create-drop von jedem Spring-Kontext beim
-// Schließen geleert. Räumt der Kontext-Cache einen anderen Kontext ab, fehlten sonst hier die Tabellen.
-@SpringBootTest(properties = { "spring.jpa.hibernate.ddl-auto=create-drop", "file.mail-attachment-dir=attachments",
-        "spring.datasource.url=jdbc:h2:mem:ids-shopbesuch-it;DB_CLOSE_DELAY=-1" })
+@SpringBootTest(properties = { "spring.jpa.hibernate.ddl-auto=create-drop", "file.mail-attachment-dir=attachments" })
 class IdsShopBesuchIntegrationTest {
 
     @Autowired private IdsShopBesuchService shopBesuch;

@@ -277,4 +277,19 @@ class BelegZuordnungServiceTest {
         verify(analyseService).analysiereDokument(verweis.capture());
         assertThat(verweis.getValue().getId()).isEqualTo(55L);
     }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"19, 0.19", "7.00, 0.07", "0.19, 0.19", "0, 0"})
+    void mwstSatzDesBelegsStehtAnDerLieferantenrechnungAlsAnteil(String prozent, String anteil) {
+        Beleg beleg = beleg(LieferantDokumentTyp.RECHNUNG, lieferant);
+        beleg.setMwstSatz(new BigDecimal(prozent));
+        when(dokumentRepository.findByBelegId(7L)).thenReturn(Optional.empty());
+        speichernMitId();
+
+        LieferantDokument ld = service.uebernehmeScannerBeleg(beleg, null).orElseThrow();
+
+        assertThat(ld.getGeschaeftsdaten().getMwstSatz()).isEqualByComparingTo(anteil);
+        // Der Beleg selbst bleibt in Prozent.
+        assertThat(beleg.getMwstSatz()).isEqualByComparingTo(prozent);
+    }
 }

@@ -7,6 +7,7 @@ import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.KassenbuchMonatsabschlussRepository;
+import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -93,7 +94,7 @@ public class BelegKassenbuch {
                     .sachkontoNummer(b.getSachkonto() != null ? b.getSachkonto().getNummer() : null)
                     .sachkontoBezeichnung(b.getSachkonto() != null ? b.getSachkonto().getBezeichnung() : null)
                     .zahlungsart(b.getZahlungsart())
-                    .mwstSatz(b.getMwstSatz())
+                    .mwstSatz(MwstSatz.alsProzent(b.getMwstSatz()))
                     .mwstBetrag(differenzMwst(b))
                     .stornoFuerBelegId(b.getStornoFuerBelegId())
                     .storniertDurchBelegId(b.getStorniertDurchBelegId())

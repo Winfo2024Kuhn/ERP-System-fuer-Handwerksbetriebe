@@ -78,6 +78,16 @@ class LieferantGeschaeftsdatenUebernahmeTest {
         assertThat(gd.getDokumentNummer()).isEqualTo("RE-1");
     }
 
+    @ParameterizedTest
+    @ValueSource(doubles = {19, 0.19})
+    void mwstSatzWirdAlsAnteilGespeichert(double gesendet) {
+        var gd = new LieferantGeschaeftsdokument();
+
+        uebernimm(aenderung(r -> r.mwstSatz = gesendet), gd);
+
+        assertThat(gd.getMwstSatz()).isEqualByComparingTo("0.19");
+    }
+
     @Test
     void ohneVollstaendigBleibtNullUnveraendert() {
         var gd = new LieferantGeschaeftsdokument();

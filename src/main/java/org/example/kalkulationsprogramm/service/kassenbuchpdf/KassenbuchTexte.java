@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.service.kassenbuchpdf;
 
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegKategorie;
+import org.example.kalkulationsprogramm.util.MwstSatz;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -82,7 +83,7 @@ public final class KassenbuchTexte {
         if (netto != null) {
             return brutto.subtract(netto).setScale(2, RoundingMode.HALF_UP);
         }
-        BigDecimal satz = b.getMwstSatz();
+        BigDecimal satz = MwstSatz.alsProzent(b.getMwstSatz());
         if (satz == null || satz.signum() <= 0) return null;
         BigDecimal faktor = BigDecimal.ONE.add(satz.divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_UP));
         BigDecimal errechnetesNetto = brutto.divide(faktor, 2, RoundingMode.HALF_UP);

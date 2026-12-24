@@ -57,6 +57,7 @@ public class BelegPosition {
     @Column(name = "betrag_brutto", precision = 15, scale = 2)
     private BigDecimal betragBrutto;
 
+    /** In Prozent (19, nicht 0,19) wie am Beleg – umrechnen nur über {@code util/MwstSatz}. */
     @Column(name = "mwst_satz", precision = 5, scale = 2)
     private BigDecimal mwstSatz;
 

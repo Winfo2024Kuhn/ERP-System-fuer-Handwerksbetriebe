@@ -14,6 +14,7 @@ import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
+import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.stereotype.Service;
@@ -190,7 +191,7 @@ public class BelegZuordnungService {
         lgd.setDokumentDatum(beleg.getBelegDatum());
         lgd.setBetragNetto(beleg.getBetragNetto());
         lgd.setBetragBrutto(beleg.getBetragBrutto());
-        lgd.setMwstSatz(beleg.getMwstSatz());
+        lgd.setMwstSatz(MwstSatz.alsAnteil(beleg.getMwstSatz())); // Beleg: Prozent, Rechnung: Anteil
         lgd.setZahlungsart(beleg.getZahlungsart());
         if (ergebnis != null) {
             lgd.setSkontoTage(ergebnis.getSkontoTage());

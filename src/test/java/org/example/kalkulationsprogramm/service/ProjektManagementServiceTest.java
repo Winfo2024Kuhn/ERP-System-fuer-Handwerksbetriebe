@@ -980,10 +980,7 @@ class ProjektManagementServiceTest {
     }
 }
 
-// Eigene In-Memory-Datenbank: Die geteilte "testdb" wird per create-drop von jedem Spring-Kontext beim
-// Schließen geleert. Räumt der Kontext-Cache einen anderen Kontext ab, fehlten sonst hier die Tabellen.
-@SpringBootTest(properties = { "spring.jpa.hibernate.ddl-auto=create-drop", "file.mail-attachment-dir=attachments",
-        "spring.datasource.url=jdbc:h2:mem:projekt-management-it;DB_CLOSE_DELAY=-1" })
+@SpringBootTest(properties = { "spring.jpa.hibernate.ddl-auto=create-drop", "file.mail-attachment-dir=attachments" })
 class ProjektManagementServiceIntegrationTest {
 
     @Autowired
