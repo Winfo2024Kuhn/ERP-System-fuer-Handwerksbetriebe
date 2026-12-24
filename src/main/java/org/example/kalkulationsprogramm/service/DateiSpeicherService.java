@@ -19,7 +19,6 @@ import org.example.kalkulationsprogramm.domain.AnfrageDokument;
 import org.example.kalkulationsprogramm.domain.AnfrageGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Dokument;
 import org.example.kalkulationsprogramm.domain.DokumentGruppe;
-import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.domain.Mahnstufe;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
@@ -32,7 +31,6 @@ import org.example.kalkulationsprogramm.exception.NotFoundException;
 import org.example.kalkulationsprogramm.mapper.ProduktkategorieMapper;
 import org.example.kalkulationsprogramm.repository.AnfrageDokumentRepository;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
-import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.ProduktkategorieRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
@@ -66,7 +64,6 @@ public class DateiSpeicherService {
     private final Path bilderSpeicherplatz;
     private final Path schnittbilderSpeicherplatz;
     private final ProduktkategorieRepository produktkategorieRepository;
-    private final KundeRepository kundeRepository;
     private final ZugferdExtractorService zugferdExtractorService;
     private final ProduktkategorieMapper produktkategorieMapper;
     private final String networkDriveLetter;
@@ -101,7 +98,6 @@ public class DateiSpeicherService {
             AnfrageDokumentRepository anfrageDokumentRepository,
             AnfrageRepository anfrageRepository,
             ProduktkategorieRepository produktkategorieRepository,
-            KundeRepository kundeRepository,
             ZugferdExtractorService zugferdExtractorService,
             ProduktkategorieMapper produktkategorieMapper,
             SystemSettingsService systemSettingsService,
@@ -118,7 +114,6 @@ public class DateiSpeicherService {
         this.bilderSpeicherplatz = Path.of(iconUploadDir).toAbsolutePath().normalize();
         this.schnittbilderSpeicherplatz = Path.of(cutawayImagesDir).toAbsolutePath().normalize();
         this.produktkategorieRepository = produktkategorieRepository;
-        this.kundeRepository = kundeRepository;
         this.zugferdExtractorService = zugferdExtractorService;
         this.produktkategorieMapper = produktkategorieMapper;
         this.networkDriveLetter = networkDriveLetter != null ? networkDriveLetter.trim() : "";
@@ -476,89 +471,6 @@ public class DateiSpeicherService {
         dokument.setBezahlt(false);
         ProjektGeschaeftsdokument gespeichertesDokument = (ProjektGeschaeftsdokument) dokumentRepository.save(dokument);
         aktualisiereProjektFinanzstatus(projektID);
-        return gespeichertesDokument;
-    }
-
-    public AnfrageGeschaeftsdokument speichereAnfragesZugferdDatei(Path zugferdPfad,
-            String originalDateiname,
-            Long anfrageID,
-            ZugferdDaten daten) {
-        Anfrage anfrage = anfrageRepository.findById(anfrageID)
-                .orElseThrow(() -> new RuntimeException("Anfrage nicht gefunden!"));
-        String gespeicherterDateiname = generiereEinzigartigenDateinamen(originalDateiname);
-        Path zielPfad = resolveAndValidate(this.anfragenSpeicherplatz, gespeicherterDateiname);
-        try {
-            Files.copy(zugferdPfad, zielPfad, StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            throw new RuntimeException("Datei konnte nicht gespeichert werden.", e);
-        }
-
-        AnfrageGeschaeftsdokument dokument = new AnfrageGeschaeftsdokument();
-        dokument.setAnfrage(anfrage);
-        dokument.setOriginalDateiname(originalDateiname);
-        dokument.setGespeicherterDateiname(gespeicherterDateiname);
-        dokument.setDateityp("application/pdf");
-        try {
-            dokument.setDateigroesse(Files.size(zielPfad));
-        } catch (IOException ignored) {
-        }
-        dokument.setUploadDatum(LocalDate.now());
-        dokument.setDokumentGruppe(DokumentGruppe.GESCHAEFTSDOKUMENTE);
-
-        String dokumentart = normalizeGeschaeftsdokumentart(daten.getGeschaeftsdokumentart());
-        if (istRechnung(dokumentart)) {
-            dokumentart = "Angebot";
-        }
-
-        // DokumentID: verwende rechnungsnummer, falls null verwende Dateinamen als
-        // Fallback
-        String dokumentId = daten.getRechnungsnummer();
-        if (dokumentId == null || dokumentId.isBlank()) {
-            // Fallback: Dateiname ohne Erweiterung als ID
-            String base = originalDateiname;
-            int dot = base.lastIndexOf('.');
-            if (dot > 0) {
-                base = base.substring(0, dot);
-            }
-            dokumentId = base;
-        }
-        dokument.setDokumentid(dokumentId);
-        dokument.setGeschaeftsdokumentart(dokumentart);
-        dokument.setBruttoBetrag(daten.getBetrag());
-
-        AnfrageGeschaeftsdokument gespeichertesDokument = (AnfrageGeschaeftsdokument) anfrageDokumentRepository
-                .save(dokument);
-
-        boolean geaendert = false;
-        if (daten.getBetrag() != null) {
-            anfrage.setBetrag(daten.getBetrag());
-            geaendert = true;
-        }
-
-        if (daten.getKundennummer() != null && !daten.getKundennummer().isBlank()) {
-            var existingKunde = kundeRepository.findByKundennummerIgnoreCase(daten.getKundennummer());
-            if (existingKunde.isPresent()) {
-                anfrage.setKunde(existingKunde.get());
-                geaendert = true;
-            } else {
-                if (daten.getKundenName() != null && !daten.getKundenName().isBlank()) {
-                    Kunde k = new Kunde();
-                    k.setName(daten.getKundenName());
-                    k.setKundennummer(daten.getKundennummer());
-                    try {
-                        k = kundeRepository.save(k);
-                        anfrage.setKunde(k);
-                        geaendert = true;
-                    } catch (Exception e) {
-                        // Ignore
-                    }
-                }
-            }
-        }
-
-        if (geaendert) {
-            anfrageRepository.save(anfrage);
-        }
         return gespeichertesDokument;
     }
 

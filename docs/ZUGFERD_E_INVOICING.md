@@ -1,13 +1,14 @@
 # ZUGFeRD & E-Invoicing – Elektronische Rechnungsstellung
 
-> Stand: 23.12.2026 – Leistungsdatum als Tag (BT-72) oder Zeitraum (BG-14) aus dem Dokument. Bauleistung nach § 13b UStG: Kategorie AE, 0 % und Pflichtsatz. Kleinunternehmer (§ 19 UStG): Kategorie E, 0 % und Befreiungsgrund. Stand 17.12.2026 – Käufer-USt-IdNr. (BT-48) und Leitweg-ID (BT-10) aus dem Kunden. Stand 12.10.2026 – Export mit echten Positionen, Steuersatz je Position, Zahlungsziel und Käuferanschrift; mit dem Mustang-Validator geprüft (PDF/A-3 und EN 16931 gültig).
+> Stand: 24.12.2026 – E-Rechnung nur für Rechnungen, Gutschriften und Stornos, nie aus einem Entwurf; die alten Upload-Endpunkte sind weg. Stand 23.12.2026 – Leistungsdatum als Tag (BT-72) oder Zeitraum (BG-14) aus dem Dokument. Bauleistung nach § 13b UStG: Kategorie AE, 0 % und Pflichtsatz. Kleinunternehmer (§ 19 UStG): Kategorie E, 0 % und Befreiungsgrund. Stand 17.12.2026 – Käufer-USt-IdNr. (BT-48) und Leitweg-ID (BT-10) aus dem Kunden. Stand 12.10.2026 – Export mit echten Positionen, Steuersatz je Position, Zahlungsziel und Käuferanschrift; mit dem Mustang-Validator geprüft (PDF/A-3 und EN 16931 gültig).
 
 ## Übersicht
 
 Dieses Dokument beschreibt die Implementierung der elektronischen Rechnungsstellung (E-Invoicing) im Kalkulationsprogramm nach dem ZUGFeRD-Standard. Das System unterstützt sowohl das **Erstellen** von ZUGFeRD-Hybrid-PDFs (PDF mit eingebettetem XML) als auch das **Lesen** von ZUGFeRD-PDFs und XML-E-Rechnungen (XRechnung, ZUGFeRD-XML).
 
 **Kurz für die Praxis:**
-- E-Rechnung verschicken: im Dokument-Editor auf **„E-Mail“** oder **„PDF“** klicken und **„ZUGFeRD PDF“** wählen („PDF mit maschinenlesbaren Rechnungsdaten (EN 16931)“).
+- E-Rechnung verschicken: bei einer Rechnung, Gutschrift oder einem Storno im Dokument-Editor auf **„E-Mail“** oder **„PDF“** klicken und **„ZUGFeRD PDF“** wählen („PDF mit maschinenlesbaren Rechnungsdaten (EN 16931)“).
+- Angebot, Nachtragsangebot, Auftragsbestätigung und jeder Entwurf mit Wasserzeichen gibt es nur als normales PDF. Ist dabei auch sonst nichts zu fragen (kein Datum, kein Leistungsdatum), entfällt das Formatfenster.
 - Vorher müssen die Firmendaten vollständig sein (Vorlagen & Stammdaten → Administration → **Firma** → Reiter „Firmendaten“): Firmenname, Straße, Postleitzahl, Ort und Umsatzsteuer-ID oder Steuernummer. Fehlt etwas, meldet das Programm z. B. „Für die E-Rechnung fehlen Angaben zu Ihrem Betrieb: Postleitzahl. Bitte unter „Firma“ ergänzen.“ – und die Rechnung wird **nicht** gebucht.
 - Die E-Rechnung enthält dieselben Positionen und Beträge wie das gedruckte PDF, die Kundenanschrift aus dem Adressfeld und das Zahlungsziel des Dokuments.
 - E-Rechnungen von Lieferanten (ZUGFeRD-PDF oder XML) werden beim Eingang automatisch ausgelesen – ganz ohne KI.
@@ -31,6 +32,7 @@ Erstellt ZUGFeRD-konforme Hybrid-PDFs, die sowohl menschenlesbares PDF als auch 
 
 ```
 Dokument-Editor: "E-Mail" oder "PDF" → Format "ZUGFeRD PDF"
+(nur Rechnungstypen, Gutschrift und Storno, nicht als Entwurf)
     │
     ▼
 GET /api/dokument-generator/zugferd-pruefung
@@ -41,6 +43,7 @@ Rechnung buchen & sperren (nur Rechnungstypen)
     │
     ▼
 POST /api/dokument-generator/zugferd-pdf
+    │  0. ERechnungErlaubnis.pruefe(): Dokumentart erlaubt, kein Entwurf? Sonst 400, es entsteht nichts
     │  1. DokumentGeneratorController.baueRechnungDto(): ein RechnungDto
     │     (Kopfdaten, Blöcke mit Zeilenbeträgen, Rabatt, Abrechnungsverlauf)
     │  2. RechnungPdfService.generatePdfBytes(rechnungDto) → sichtbares PDF (OpenPDF)
@@ -51,6 +54,16 @@ POST /api/dokument-generator/zugferd-pdf
     ▼
 ZUGFeRD-Hybrid-PDF (PDF/A-3 + eingebettetes XML) als Download bzw. E-Mail-Anhang
 ```
+
+**Wann es eine E-Rechnung gibt** (`service/zugferd/ERechnungErlaubnis`, geprüft vor jeder Arbeit):
+
+| Fall | Antwort |
+|---|---|
+| Rechnung, Teil-, Abschlags-, Schlussrechnung, Gutschrift, Storno | E-Rechnung |
+| Angebot, Nachtragsangebot, Auftragsbestätigung, Mahnungen, unbekannte oder fehlende Dokumentart | `400` „Eine E-Rechnung gibt es nur für Rechnungen, Gutschriften und Stornos. Nimm bitte das normale PDF.“ |
+| Entwurf oder Vorschau (`layoutBlocks` enthält einen Block mit `type` oder `id` gleich `watermark`; dieselbe Regel wie beim Drucken, `service/rechnungpdf/Wasserzeichen`) | `400` „Aus einem Entwurf lässt sich keine E-Rechnung erstellen. Nimm bitte das normale PDF.“ |
+
+Trifft beides zu, gewinnt die Meldung zur Dokumentart. Welche Arten erlaubt sind, steht nur in `AusgangsGeschaeftsDokumentTyp.erlaubtERechnung()`. Der Grund: Der Datensatz sagt immer „Rechnung“ (380) oder „Gutschrift“ (381), auch wenn auf dem PDF „Angebot“ oder „ENTWURF“ steht; die Buchhaltung des Kunden könnte ihn buchen. `/pdf` und `/preview` drucken alle Dokumentarten und Entwürfe wie bisher.
 
 PDF und XML entstehen aus **demselben** `RechnungDto`. Der Mapper rechnet die Beträge genau wie der Summenblock im PDF (`RechnungPdfService#addSummenBlock` bzw. mit Basisdokument `RechnungAbrechnungsstandPdf`/`AbrechnungsstandRechnung`) – XML und Papier stimmen auf den Cent überein.
 
@@ -72,7 +85,7 @@ ZugferdDaten ausRechnung(RechnungDto rechnung)
 | Bereich | Quelle | Umsetzung |
 |---|---|---|
 | Rechnungsnummer, -datum | Dokumentnummer und -datum | fehlt das Datum: heute |
-| Dokumentart (BT-3) | Dokumenttyp im Editor | Gutschrift und Stornorechnung → 381 (Gutschrift), alles andere → 380 (Rechnung) |
+| Dokumentart (BT-3) | Dokumenttyp im Editor | Gutschrift und Stornorechnung → 381 (Gutschrift), Rechnung, Teil-, Abschlags- und Schlussrechnung → 380 (Rechnung). Andere Arten kommen nicht bis hierher (Abschnitt 1.3) |
 | Positionen (BG-25) | jede berechnete `SERVICE`-Position bis zum Abschluss-Block (`CLOSURE`) | eine Zeile je Position: Titel (BT-153), Langtext ohne HTML mit Absätzen als Zeilen (BT-154), Menge, Einzelpreis, Zeilenbetrag aus dem PDF. Alternativ-/Bedarfspositionen (`optional`) und alles hinter dem Abschluss-Block zählen wie im PDF nicht mit. |
 | Einheit (BT-130) | Freitext der Position | `EinheitenCode`: Stk → H87, m/lfm → MTR, m² → MTK, m³ → MTQ, h/Std → HUR, kg → KGM, psch → LS … Unbekanntes → C62 („Einheit“). |
 | Steuersatz | je Position (`ZugferdArtikelPosition.mwstSatz`) | Mustang bildet die Steueraufschlüsselung je Satz (BG-23). Satz und Kategorie kommen aus `DokumentSteuer` (Steuerart und gespeicherter Satz des Dokuments), wie im PDF: `REGEL` = S mit dem gespeicherten Satz (19 %, Altbestand z. B. 16 %), `KLEINUNTERNEHMER` = E mit 0 % und Befreiungsgrund (BT-120) „Steuerfrei als Kleinunternehmer nach § 19 UStG.“ an jeder Position **und** jedem Abzug, `BAULEISTUNG_13B` = AE mit 0 % und „Steuerschuldnerschaft des Leistungsempfängers (§ 13b UStG).“, ebenso an Positionen und Abzügen. AE verlangt die USt-IdNr. des Käufers (BR-AE-02); ohne sie lehnt `ZugferdErstellService` jede § 13b-E-Rechnung mit `400` ab (Abschnitt 1.5). Der Browser bestimmt sie nie: Gespeicherter Stand (`standId`) vor gespeichertem Dokument (über die Nummer) vor `steuerart` im Request vor Firmeneinstellung. |
@@ -82,7 +95,7 @@ ZugferdDaten ausRechnung(RechnungDto rechnung)
 | Abschlagsrechnung | fester `betragNetto` | **eine** Zeile über den Abschlag („zu Auftragsbestätigung Nr. … vom …“); die Auftragspositionen im PDF zeigen nur den Auftrag. |
 | Schlussrechnung | Abrechnungsverlauf mit Basisdokument | jede bereits gestellte Rechnung wird ein Abzug auf Belegebene („Bereits berechnet: Abschlagsrechnung Nr. …“) und ein Verweis auf die Vorrechnung (BG-3, Nummer und Datum) – wie im PDF nur mit Basisdokument. |
 | Käufer (BG-7/BG-8) | Kundenname, Kundennummer, Rechnungsanschrift | Die Anschrift ist im Editor Freitext; der Mapper zerlegt sie: letzte Zeile mit PLZ + Ort, darüber die Straße, alle übrigen Zeilen werden Adresszusatz. Land aus Kennzeichen (`A-1010 Wien`, `E-28001 Madrid`) oder einer Länderzeile direkt unter dem Ort (`Schweiz`), sonst **DE** (BR-11). Eine erste Zeile gleich dem Kundennamen wird übersprungen; fehlt der Name: „Kunde“. |
-| Fälligkeit (BT-9) | `zahlungszielTage` | Rechnungsdatum + Zahlungsziel; ohne Angabe **8 Tage** wie der Editor (`DEFAULT_ZAHLUNGSZIEL_TAGE`). Zahlungsbedingung (BT-20) auf Deutsch: „Zahlbar bis 11.11.2026.“ Nur für Rechnung, Teil-, Abschlags- und Schlussrechnung und nur, wenn etwas zu zahlen ist. Angebot, Auftragsbestätigung, Gutschrift und Storno mit positivem Betrag bekommen stattdessen „Keine Zahlung fällig.“ (BR-CO-25 verlangt eine der beiden Angaben). |
+| Fälligkeit (BT-9) | `zahlungszielTage` | Rechnungsdatum + Zahlungsziel; ohne Angabe **8 Tage** wie der Editor (`DEFAULT_ZAHLUNGSZIEL_TAGE`). Zahlungsbedingung (BT-20) auf Deutsch: „Zahlbar bis 11.11.2026.“ Nur für Rechnung, Teil-, Abschlags- und Schlussrechnung und nur, wenn etwas zu zahlen ist. Gutschrift und Storno mit positivem Betrag bekommen stattdessen „Keine Zahlung fällig.“ (BR-CO-25 verlangt eine der beiden Angaben). |
 | Leistungsdatum, ein Tag (BT-72) | `leistungsDatum` | `ActualDeliverySupplyChainEvent`, kein `BillingSpecifiedPeriod`. Nichts eingetragen: Rechnungsdatum (Rückfall nur in `ZugferdRechnungMapper`). |
 | Leistungszeitraum (BG-14, BT-73/BT-74) | `leistungsDatum`, `leistungsDatumBis` | `BillingSpecifiedPeriod` mit `StartDateTime` und `EndDateTime` auf Belegebene, kein `ActualDeliverySupplyChainEvent`. |
 | Käuferreferenz (BT-10) | Leitweg-ID des Kunden (nur öffentlicher Auftraggeber) | `BuyerReference` über `Invoice.setReferenceNumber`. Ohne sie lehnen Behördenportale die Rechnung ab. Fehlt sie, fehlt das Element; die E-Rechnung entsteht trotzdem. |
@@ -91,22 +104,23 @@ ZugferdDaten ausRechnung(RechnungDto rechnung)
 
 Netto, Steuer und Brutto (BT-106 … BT-115) rechnet Mustang aus den Zeilen und Abzügen.
 
-**Käufer-Steuerangaben kommen vom Server, nicht vom Browser:** `service/zugferd/ZugferdKaeuferErmittlung` sucht das Ausgangsdokument über die Rechnungsnummer (`dokument_nummer` ist eindeutig) und nimmt dessen Kunden (Rechnungsadresse), ohne ihn den Kunden des Projekts, sonst den der Anfrage. `ZugferdKaeufer.aus(kunde)` liefert nach Kundenart: Privat → nichts, Firma → USt-IdNr., öffentlich → USt-IdNr. und Leitweg-ID; nur Werte, die die Prüfung in `util/kunde/KundenSteuerAngaben` bestehen. Name und Anschrift bleiben wie bisher aus dem Editor, damit sie zum PDF passen. Gilt für alle drei Wege über `erzeuge(…)`; bei den alten Upload-Endpunkten nur, wenn die mitgeschickte Rechnungsnummer ein Ausgangsdokument ist.
+**Käufer-Steuerangaben kommen vom Server, nicht vom Browser:** `service/zugferd/ZugferdKaeuferErmittlung` sucht das Ausgangsdokument über die Rechnungsnummer (`dokument_nummer` ist eindeutig) und nimmt dessen Kunden (Rechnungsadresse), ohne ihn den Kunden des Projekts, sonst den der Anfrage. `ZugferdKaeufer.aus(kunde)` liefert nach Kundenart: Privat → nichts, Firma → USt-IdNr., öffentlich → USt-IdNr. und Leitweg-ID; nur Werte, die die Prüfung in `util/kunde/KundenSteuerAngaben` bestehen. Name und Anschrift bleiben wie bisher aus dem Editor, damit sie zum PDF passen.
 
-Ohne Positionen erzeugt `ZugferdErstellService` eine Sammelposition über `betragNetto` – fehlt der, wird er aus `betrag` und `mwstSatz` zurückgerechnet. Die alten Endpunkte `/api/anfragen|projekte/{id}/zugferd` nutzen immer diesen Weg: Positionen, Abzüge und Verweise aus der Client-Anfrage verwerfen sie, weil das hochgeladene PDF nur einen Betrag zeigt.
+Hat die Rechnung keine berechnete Position (etwa nur Bedarfspositionen), schreibt `ZugferdErstellService` eine Zeile mit der Dokumentart als Namen und 0,00 €, denn das XML braucht mindestens eine Zeile (BR-16).
 
 **Prüfung der Firmendaten (`baueVerkaeufer`)** – fehlt etwas, wird mit `FirmenstammdatenUnvollstaendigException` (HTTP 422) abgebrochen:
 - Firmenname, Straße, Postleitzahl, Ort
 - Umsatzsteuer-ID **oder** Steuernummer
 - Eine angegebene USt-IdNr. muss mit dem Ländercode beginnen (Format `DE123456789`, bei DE genau neun Ziffern) – dieselbe Prüfung wie beim Kunden (`KundenSteuerAngaben`)
-- **§ 13b UStG:** Fehlt die gültige USt-IdNr. des Kunden, entsteht keine E-Rechnung, sondern `400` „Beim Kunden fehlt die USt-IdNr. Trag sie beim Kunden ein.“ Das gilt für jeden Dokumenttyp, auch Entwurf, Storno und Gutschrift. Sonst ginge ein beim Vorbereiten der E-Mail erzeugtes PDF ohne BT-48 noch raus, nachdem die Nummer nachgetragen wurde. Buchen bzw. Stornieren bleibt für Storno und Gutschrift frei, und das normale PDF geht immer. E-Rechnungen entstehen nur auf Knopfdruck (`/zugferd-pdf` und die beiden Upload-Endpunkte), nie in einem automatischen Ablauf.
+- **§ 13b UStG:** Fehlt die gültige USt-IdNr. des Kunden, entsteht keine E-Rechnung, sondern `400` „Beim Kunden fehlt die USt-IdNr. Trag sie beim Kunden ein.“ Das gilt auch für Storno und Gutschrift. Sonst ginge ein beim Vorbereiten der E-Mail erzeugtes PDF ohne BT-48 noch raus, nachdem die Nummer nachgetragen wurde. Buchen bzw. Stornieren bleibt für Storno und Gutschrift frei, und das normale PDF geht immer. E-Rechnungen entstehen nur auf Knopfdruck über `/zugferd-pdf`, nie in einem automatischen Ablauf.
 
 ### 1.6 Prüfung
 
-- **Validator:** `DokumentGeneratorControllerZugferdExportTest` erzeugt Rechnung, Schlussrechnung, Abschlagsrechnung, Storno und Angebot über den echten Controller-Weg, prüft sie mit dem Mustang-Validator (PDF/A-3 und Schematron EN 16931 / ZUGFeRD 2.3.3) und gleicht den Zahlbetrag im XML mit dem Text des gedruckten PDFs ab; dieselben Prüfungen laufen für Kleinunternehmer (Rechnung, Rabatt, Schlussrechnung mit Vorrechnungen) und für alte Sätze (16 %, 13,53 %). `DokumentGeneratorControllerBauleistungTest` prüft dasselbe für § 13b (Rechnung, Rabatt, Abschlag, Schlussrechnung mit Abzug, Storno) und die `400` ohne USt-IdNr. des Kunden. `ZugferdErstellServiceTest` prüft gemischte Sätze (7 % und 19 %), Positionsrabatt, negative Preise, Abzüge und Zuschläge sowie Vorrechnungs-Verweise.
+- **Validator:** `DokumentGeneratorControllerZugferdExportTest` erzeugt Rechnung (auch ohne berechnete Position), Schlussrechnung, Abschlagsrechnung, Storno und Gutschrift über den echten Controller-Weg, prüft sie mit dem Mustang-Validator (PDF/A-3 und Schematron EN 16931 / ZUGFeRD 2.3.3) und gleicht den Zahlbetrag im XML mit dem Text des gedruckten PDFs ab; dieselben Prüfungen laufen für Kleinunternehmer (Rechnung, Rabatt, Schlussrechnung mit Vorrechnungen) und für alte Sätze (16 %, 13,53 %). `DokumentGeneratorControllerBauleistungTest` prüft dasselbe für § 13b (Rechnung, Rabatt, Abschlag, Schlussrechnung mit Abzug, Storno) und die `400` ohne USt-IdNr. des Kunden. `ZugferdErstellServiceTest` prüft gemischte Sätze (7 % und 19 %), Positionsrabatt, negative Preise, Abzüge und Zuschläge sowie Vorrechnungs-Verweise.
+- `ERechnungErlaubnisTest` und `DokumentGeneratorControllerERechnungErlaubnisTest` prüfen jede erlaubte und verbotene Dokumentart, Entwürfe und dass bei einer Ablehnung nichts erzeugt wird.
 - `ZugferdKaeuferXmlTest` prüft BT-10 und BT-48 im XML (und dass ohne Angaben keine leeren Elemente entstehen) samt Validator, `ZugferdKaeuferErmittlungTest` den Weg Dokument → Kunde.
 - **Übrige Hinweise des Validators** stammen aus den XRechnung-/PEPPOL-Regeln (XRechnung-Kennung BT-24, elektronische Adresse des Käufers). Die Leitweg-ID (BT-10) schreibt das ERP seit V470 für öffentliche Auftraggeber mit hinterlegter Leitweg-ID.
-- Bekannte Grenzen: siehe Abschnitt 6.4.
+- Bekannte Grenzen: siehe Abschnitt 5.4.
 
 ---
 
@@ -188,35 +202,9 @@ Die Positionen fließen in die Preisübernahme für den Artikelstamm – aber nu
 
 ---
 
-## 3. Konvertierung (`ZugferdConverterService`)
+## 3. Auslese-Kette bei Eingangsrechnungen
 
-### 3.1 Zweck
-
-Baut ein `ZugferdDaten`-Objekt aus einem Projekt-Offenen-Posten. **Hinweis:** Der Service wird von keiner anderen Klasse aufgerufen und ist zur Entfernung vorgeschlagen; ausgehende E-Rechnungen entstehen über `DokumentGeneratorController` und `ZugferdRechnungMapper` (siehe Abschnitt 1.3).
-
-### 3.2 Methode
-
-```java
-ZugferdDaten convertRechnung(Projekt projekt, ProjektGeschaeftsdokument rechnung)
-```
-
-### 3.3 Mapping
-
-| Interne Daten | ZUGFeRD-Feld |
-|---|---|
-| `rechnung.getDokumentid()` | `rechnungsnummer` |
-| `rechnung.getRechnungsdatum()` | `rechnungsdatum` |
-| `rechnung.getFaelligkeitsdatum()` | `faelligkeitsdatum` |
-| `rechnung.getBruttoBetrag()` | `betrag` |
-| `rechnung.getGeschaeftsdokumentart()` | `geschaeftsdokumentart` |
-| `projekt.getKunde()` | `kundenName` |
-| `projekt.getKundennummer()` | `kundennummer` |
-
----
-
-## 4. Auslese-Kette bei Eingangsrechnungen
-
-### 4.1 Priorisierte Extraktionsmethoden (`DokumentAnalyseService`)
+### 3.1 Priorisierte Extraktionsmethoden (`DokumentAnalyseService`)
 
 ```
 [1] PDF mit eingebettetem ZUGFeRD-XML?
@@ -250,7 +238,7 @@ Der Dateiname wird nur genutzt, um den Dokumenttyp zu erraten – er ist keine e
 
 `verifiziert` heißt „strukturiert gelesen, nicht geschätzt“ (siehe `LieferantGeschaeftsdokument`). Gelesen wird das Feld derzeit nirgends.
 
-### 4.2 Vergleich der Methoden
+### 3.2 Vergleich der Methoden
 
 | Methode | Zuverlässigkeit | Auto-Verifiziert | Geschwindigkeit |
 |---|---|---|---|
@@ -258,16 +246,16 @@ Der Dateiname wird nur genutzt, um den Dokumenttyp zu erraten – er ist keine e
 | XML | ★★★★☆ | ✅ Ja | ⚡ Schnell |
 | KI (Gemini) | ★★★☆☆ | ❌ Nein | 🐢 Langsam (API-Call) |
 
-### 4.3 Wo E-Rechnungen ankommen
+### 3.3 Wo E-Rechnungen ankommen
 
 - **E-Mail-Anhänge** von Lieferanten (PDF oder XML) werden automatisch als Lieferanten-Dokument abgelegt und ausgelesen. XML + PDF derselben Mail werden ein Beleg; eine XML allein bekommt eine Lesefassung.
 - **Lieferanten** → Dokumente hochladen (auch `.xml`; die XML bleibt Original, angezeigt wird die Lesefassung)
 
 ---
 
-## 5. Feldmapping
+## 4. Feldmapping
 
-### 5.1 Ausgehend (Editor → ZUGFeRD)
+### 4.1 Ausgehend (Editor → ZUGFeRD)
 
 | Editor / `RechnungDto` | ZUGFeRD-Feld |
 |---|---|
@@ -286,7 +274,7 @@ Der Dateiname wird nur genutzt, um den Dokumenttyp zu erraten – er ist keine e
 | bereits gestellte Rechnungen | Preceding Invoice Reference (BG-3) |
 | Firmendaten | Seller (BG-4), Payment Instructions (BG-16) |
 
-### 5.2 Eingehend (ZUGFeRD → `LieferantGeschaeftsdokument`)
+### 4.2 Eingehend (ZUGFeRD → `LieferantGeschaeftsdokument`)
 
 | ZUGFeRD-Feld | Internes Feld |
 |---|---|
@@ -307,9 +295,9 @@ Der Dateiname wird nur genutzt, um den Dokumenttyp zu erraten – er ist keine e
 
 ---
 
-## 6. Gesetzliche Anforderungen
+## 5. Gesetzliche Anforderungen
 
-### 6.1 E-Rechnungspflicht
+### 5.1 E-Rechnungspflicht
 
 | Zeitraum | Pflicht | Bereich |
 |---|---|---|
@@ -320,7 +308,7 @@ Der Dateiname wird nur genutzt, um den Dokumenttyp zu erraten – er ist keine e
 
 Rechnungen an Privatkunden (B2C) sind nicht betroffen. Fristen und Ausnahmen (z. B. Kleinbetragsrechnungen) im Zweifel mit dem Steuerberater klären.
 
-### 6.2 Unterstützte Formate
+### 5.2 Unterstützte Formate
 
 | Format | Beschreibung | Status |
 |---|---|---|
@@ -328,31 +316,30 @@ Rechnungen an Privatkunden (B2C) sind nicht betroffen. Fristen und Ausnahmen (z.
 | **Factur-X** | Französisch-deutsches Pendant zu ZUGFeRD | ✅ Lesen (gleiche Basis) |
 | **XRechnung** | Reines XML-Format (kein PDF) | ⚠️ Nur Lesen (CII und UBL), mit erzeugter Lesefassung als PDF; Erstellen nicht möglich |
 
-### 6.3 Anforderungen an E-Rechnungen
+### 5.3 Anforderungen an E-Rechnungen
 
 - **Strukturierte Daten**: Maschinenlesbares XML mit Pflichtfeldern
 - **Integrität**: PDF/A-3 Standard für Langzeitarchivierung
 - **Vollständigkeit**: Rechnungsnummer, Datum, Leistungsdatum, Positionen, Beträge, MwSt, Empfänger mit Anschrift
 - **Normenkonformität**: EN 16931 (europäische Norm für elektronische Rechnungen)
 
-### 6.4 Bekannte Einschränkungen der erzeugten E-Rechnung
+### 5.4 Bekannte Einschränkungen der erzeugten E-Rechnung
 
 - **Nur 19 %, Kleinunternehmer oder § 13b:** Mehr Arten kennt `Steuerart` nicht. 7 % braucht einen neuen Wert dort (Satz, Hinweis, XML-Kategorie) und seine Fachregeln; gemischte Sätze zusätzlich eine Aufschlüsselung im PDF.
 - **0 % ohne Grund (weder Kleinunternehmer noch § 13b):** Kategorie S verlangt einen Satz über 0. Solche Dokumente (Altbestand) lehnt `ZugferdErstellService` mit `400` und verständlicher Meldung ab; das normale PDF geht.
 - **Abzüge mit anderem Satz:** Der Abrechnungsstand rechnet alle Zeilen mit dem Satz des gedruckten Dokuments, auch Vorrechnungen mit 16 %.
-- **PDF über die Upload-Endpunkte:** `/api/anfragen|projekte/{id}/zugferd` nehmen Steuerart und Satz des Dokuments mit dieser Nummer, sonst die Firmeneinstellung. Was auf dem hochgeladenen PDF steht, wird nicht geprüft.
 - **Abzüge zusammengefasst:** Mustang fasst Abzüge mit gleichem Steuersatz im XML zu einem zusammen und reiht die Gründe aneinander. Die Beträge stimmen.
 - **Schlussrechnung als Nachlass:** Die Vorrechnungen stehen als Abzug auf Belegebene (BG-20) plus Verweis (BG-3) im XML. Das ist gültig und betragsgleich mit dem PDF; manche Empfängersysteme buchen einen BG-20-Abzug aber als Preisnachlass. Alternativen wären negative Positionen je Vorrechnung oder „bereits gezahlt“ (BT-113) – fachlich offen. Der PDF-Hinweis auf die in den Vorrechnungen enthaltene Umsatzsteuer (§14 Abs. 5 UStG) steht nicht im XML.
 - **Mehrere Vorrechnungs-Verweise (BG-3):** Der Mustang-Validator (ZUGFeRD 2.3.3) akzeptiert sie. Ältere CII-Fassungen (ZUGFeRD 2.1/2.2) erlauben nur einen – mit dem KoSIT-Validator noch nicht gegengeprüft.
-- **Dokumentart:** Abschlags- und Schlussrechnung laufen als 380; die Bau-Codes 875/877 wären genauer. Der Editor bietet das ZUGFeRD-Format für jeden Dokumenttyp an, auch für Angebot und Auftragsbestätigung – die bekommen dann eine gültige E-Rechnung (380) mit „Keine Zahlung fällig.“, obwohl sie keine Rechnungen sind.
+- **Dokumentart:** Abschlags- und Schlussrechnung laufen als 380; die Bau-Codes 875/877 wären genauer.
 - **Leistungsdatum nicht eingetragen:** Das XML nennt dann das Rechnungsdatum (BT-72). Ein PDF mit Briefvorlage zeigt an `{{LEISTUNGSDATUM}}` dagegen nichts; der Server lehnt das Buchen deshalb nicht ab.
 - **XRechnung (reines XML für Behörden)** wird nicht erzeugt.
 
 ---
 
-## 7. Datenmodell (`ZugferdDaten`)
+## 6. Datenmodell (`ZugferdDaten`)
 
-### 7.1 Hauptfelder
+### 6.1 Hauptfelder
 
 | Feld | Typ | Beschreibung |
 |---|---|---|
@@ -364,25 +351,25 @@ Rechnungen an Privatkunden (B2C) sind nicht betroffen. Fristen und Ausnahmen (z.
 | `leistungsdatumBis` | `LocalDate` | Ende des Zeitraums (BT-74); `null` = einzelner Tag; nur beim Erstellen |
 | `faelligkeitsdatum` | `LocalDate` | Fälligkeitsdatum |
 | `zahlungsbedingung` | `String` | Zahlungsbedingung ohne Fälligkeit, etwa „Keine Zahlung fällig.“ (nur beim Erstellen) |
-| `betrag` | `BigDecimal` | Bruttobetrag |
-| `betragNetto` | `BigDecimal` | Nettobetrag |
-| `mwstSatz` | `BigDecimal` | MwSt-Satz (Extractor: Anteil 0.19, Dokument-Editor: Prozent 19 – der Erstell-Service versteht beides) |
+| `betrag` | `BigDecimal` | Bruttobetrag (nur beim Lesen) |
+| `betragNetto` | `BigDecimal` | Nettobetrag (nur beim Lesen) |
+| `mwstSatz` | `BigDecimal` | MwSt-Satz: beim Lesen als Anteil (0.19), beim Erstellen in Prozent (19) |
 | `kundenName` | `String` | Kundenname |
 | `kundennummer` | `String` | Kundennummer |
 | `kundenStrasse`, `kundenAdresszusatz`, `kundenPlz`, `kundenOrt`, `kundenLand` | `String` | Käuferanschrift; `kundenLand` als ISO-Code, leer = DE |
-| `email`, `anrede` | `String` | Kontaktangaben (`email` wird beim Erstellen elektronische Adresse des Käufers) |
+| `email`, `anrede` | `String` | Kontaktangaben |
 | `bestellnummer` | `String` | Eigene Bestellnummer |
 | `referenzNummer` | `String` | Referenz des Lieferanten |
 | `bereitsGezahlt` | `Boolean` | Laut XML bereits bezahlt |
 | `skontoProzent` | `BigDecimal` | Skonto-Prozentsatz |
 | `skontoTage` | `Integer` | Skontotage |
 | `nettoTage` | `Integer` | Netto-Zahlungsziel |
-| `referenzDokumentId`, `mahnstufe` | `Long`, `String` | Für hochgeladene Mahnungen |
+| `referenzDokumentId`, `mahnstufe` | `Long`, `String` | Für Mahnungen (`AutoMahnVersandService`) |
 | `artikelPositionen` | `List<ZugferdArtikelPosition>` | Einzelpositionen |
 | `abzuege` | `List<ZugferdAbzug>` | Abzüge auf die ganze Rechnung (nur beim Erstellen) |
 | `vorrechnungen` | `List<ZugferdBelegverweis>` | Verweise auf vorausgegangene Rechnungen, BG-3 (nur beim Erstellen) |
 
-### 7.2 Hilfstypen
+### 6.2 Hilfstypen
 
 `record ZugferdAbzug(String grund, BigDecimal betragNetto, BigDecimal mwstSatz)` – Abzug auf Belegebene (BG-20), bei negativem Betrag Zuschlag (BG-21). Ohne Grund steht „Nachlass“ bzw. „Zuschlag“, ohne Satz gilt der Satz der Rechnung.
 
@@ -390,41 +377,33 @@ Rechnungen an Privatkunden (B2C) sind nicht betroffen. Fristen und Ausnahmen (z.
 
 ---
 
-## 8. API-Referenz
+## 7. API-Referenz
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/api/dokument-generator/zugferd-pruefung` | Firmendaten für E-Rechnung prüfen (204 oder 422) |
-| `POST` | `/api/dokument-generator/zugferd-pdf` | ZUGFeRD-PDF aus dem Dokument-Editor erzeugen |
+| `POST` | `/api/dokument-generator/zugferd-pdf` | ZUGFeRD-PDF aus dem Dokument-Editor erzeugen; `400` bei anderer Dokumentart oder Entwurf (Abschnitt 1.3) |
 | `GET` | `/api/lieferanten/{lieferantId}/dokumente/{dokumentId}/original-xml` | Original-XML einer eingegangenen E-Rechnung herunterladen (immer als Download) |
 | `POST` | `/api/lieferanten/{id}/dokumente/lesefassung` | Vorschau: XML hochladen, Lesefassung als PDF zurück; speichert nichts |
 | `POST` | `/api/emails/admin/backfill-xml-to-pdf` | Nachlauf für den Altbestand (nur Admin) |
-| `POST` | `/api/anfragen/zugferd/extract` | ZUGFeRD-Daten aus PDF extrahieren |
-| `POST` | `/api/anfragen/zugferd/extract-ai` | KI-basierte Extraktion aus PDF |
-| `POST` | `/api/anfragen/{anfrageID}/zugferd` | ZUGFeRD-PDF (Sammelposition) aus hochgeladenem PDF + Daten an einer Anfrage ablegen |
-| `POST` | `/api/projekte/zugferd/extract` | ZUGFeRD-Daten aus PDF extrahieren (Projekt-Kontext) |
-| `POST` | `/api/projekte/zugferd/extract-ai` | KI-basierte Extraktion (Projekt-Kontext) |
-| `POST` | `/api/projekte/{projektID}/zugferd` | ZUGFeRD-PDF (Sammelposition) aus hochgeladenem PDF + Daten an einem Projekt ablegen |
-
-Die Endpunkte unter `/api/anfragen` und `/api/projekte` stammen aus dem früheren Upload-Weg und werden von der PC-Oberfläche derzeit nicht aufgerufen (zur Entfernung vorgeschlagen). Die frühere Basis `/api/angebote` gibt es nicht mehr.
 
 ---
 
-## 9. Services-Übersicht
+## 8. Services-Übersicht
 
 | Klasse | Verantwortung |
 |---|---|
 | `ZugferdErstellService` | ZUGFeRD-Hybrid-PDF erstellen (Mustang-Bibliothek), Firmendaten prüfen |
+| `ERechnungErlaubnis` | Für welche Dokumentarten es eine E-Rechnung gibt, nie aus einem Entwurf |
 | `ZugferdRechnungMapper` | Editor-Daten (`RechnungDto`) → `ZugferdDaten`, Beträge wie im PDF |
 | `EinheitenCode` | Einheit aus dem Editor → UN/ECE-Code |
 | `RabattRechner` | Rabattbetrag und Rabatt-Text („Rabatt 2,5 %“) für PDF und E-Rechnung |
 | `ZugferdExtractorService` | ZUGFeRD-Daten aus eingehenden PDFs extrahieren |
-| `ZugferdConverterService` | `ZugferdDaten` aus einem Projekt-Offenen-Posten bauen (ohne Aufrufer, zur Entfernung vorgeschlagen) |
 | `DokumentAnalyseService` | Auslese-Kette ZUGFeRD → XML → KI für Lieferanten-Dokumente |
 | `ERechnungLesefassung` | XML-E-Rechnung → lesbares PDF mit Vermerk auf jeder Seite |
 | `AnhangPaarung` | Welche PDF einer Mail gehört zur XML (Dateiname, PDF-Text, genau ein Paar) |
 | `ERechnungBelegDateien` | Anzeige-Datei, Original-XML und Lesefassung am Beleg setzen; Lesefassung durch späteres PDF ersetzen |
 | `ERechnungNachlauf` | Altbestand blockweise umstellen |
 | `ERechnungLinks` | Download-Link und Dateiname der Original-XML |
-| `PdfAiExtractorService` | PDF-Inhaltsextraktion per KI (Gemini, Ausweichlösung Ollama) |
+| `PdfAiExtractorService` | Liest hochgeladene Scans am Projekt per KI aus, um sie zu benennen (KI-Anbieter aus den Einstellungen, Ausweichlösung Ollama) |
 | `RechnungPdfService` | Erzeugt das sichtbare PDF, in das das XML eingebettet wird |

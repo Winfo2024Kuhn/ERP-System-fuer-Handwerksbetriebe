@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-/** Nummernkreis-Präfix je Dokumenttyp: die eine Stelle für Nummernvergabe und Nummernvergleich. */
+/** Nummernkreis-Präfix je Dokumenttyp und welche Arten es als E-Rechnung gibt. */
 class AusgangsGeschaeftsDokumentTypTest {
 
     @Test
@@ -29,5 +29,16 @@ class AusgangsGeschaeftsDokumentTypTest {
     void mahnTypenHabenKeinenNummernkreis(AusgangsGeschaeftsDokumentTyp typ) {
         assertThat(typ.hatNummernkreis()).isFalse();
         assertThatThrownBy(typ::praefix).isInstanceOf(IllegalStateException.class);
+    }
+
+    @ParameterizedTest
+    @EnumSource(AusgangsGeschaeftsDokumentTyp.class)
+    void eRechnungNurFuerRechnungenGutschriftUndStorno(AusgangsGeschaeftsDokumentTyp typ) {
+        boolean erwartet = switch (typ) {
+            case RECHNUNG, TEILRECHNUNG, ABSCHLAGSRECHNUNG, SCHLUSSRECHNUNG, GUTSCHRIFT, STORNO -> true;
+            case ANGEBOT, NACHTRAGSANGEBOT, AUFTRAGSBESTAETIGUNG,
+                    ZAHLUNGSERINNERUNG, ERSTE_MAHNUNG, ZWEITE_MAHNUNG -> false;
+        };
+        assertThat(typ.erlaubtERechnung()).isEqualTo(erwartet);
     }
 }

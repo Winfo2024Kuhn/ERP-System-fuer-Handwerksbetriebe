@@ -149,7 +149,7 @@ describe('PDF herunterladen', () => {
         await kopfAktion(user, 'Versenden', /PDF herunterladen/);
         expect(within(datumWahl()!).getByRole('radio', { name: `Heute (${formatDatum(HEUTE)})` }))
             .toHaveAttribute('aria-checked', 'true');
-        await user.click(screen.getByText('Standard PDF-Datei herunterladen'));
+        await user.click(screen.getByRole('button', { name: 'PDF herunterladen' }));
 
         await waitFor(() => expect(koerperAn('/api/dokument-generator/pdf')).toHaveLength(1));
         expect(gespeicherteDaten()).toContain(HEUTE);
@@ -161,7 +161,7 @@ describe('PDF herunterladen', () => {
         await starte();
         await kopfAktion(user, 'Versenden', /PDF herunterladen/);
         await user.click(screen.getByRole('radio', { name: `Bisheriges Datum behalten (${formatDatum(VOR_ZWEI_WOCHEN)})` }));
-        await user.click(screen.getByText('Standard PDF-Datei herunterladen'));
+        await user.click(screen.getByRole('button', { name: 'PDF herunterladen' }));
 
         await waitFor(() => expect(koerperAn('/api/dokument-generator/pdf')).toHaveLength(1));
         expect(gespeicherteDaten()).not.toContain(HEUTE);
@@ -172,7 +172,8 @@ describe('PDF herunterladen', () => {
         const user = userEvent.setup();
         await starte({ datum: HEUTE });
         await kopfAktion(user, 'Versenden', /PDF herunterladen/);
-        await screen.findByText('Standard PDF-Datei herunterladen');
+        // Beim Angebot gibt es auch kein Format zu wählen, der Download startet gleich.
+        await waitFor(() => expect(pdfAnfragen('/api/dokument-generator/pdf')).toHaveLength(1));
         expect(datumWahl()).not.toBeInTheDocument();
     });
 
@@ -204,7 +205,7 @@ describe('E-Mail senden', () => {
         await starte();
         await kopfAktion(user, 'Versenden', /Per E-Mail senden/);
         await user.click(screen.getByRole('radio', { name: /Bisheriges Datum behalten/ }));
-        await user.click(screen.getByText('PDF-Datei als E-Mail-Anhang versenden'));
+        await user.click(screen.getByRole('button', { name: 'Weiter' }));
         const wahl = await screen.findByRole('dialog', { name: /online annehmen können/ });
         await user.click(within(wahl).getByRole('button', { name: /Nein, nur das PDF schicken/ }));
 
@@ -221,7 +222,7 @@ describe('E-Mail senden', () => {
         await user.click(screen.getByRole('radio', { name: 'Anderes Datum …' }));
         await user.click(screen.getByRole('button', { name: 'Anderes Datum' }));
         await user.type(await screen.findByLabelText('Datum eingeben'), '01.10.2026{Enter}');
-        await user.click(screen.getByText('PDF-Datei als E-Mail-Anhang versenden'));
+        await user.click(screen.getByRole('button', { name: 'Weiter' }));
         const wahl = await screen.findByRole('dialog', { name: /online annehmen können/ });
         await user.click(within(wahl).getByRole('button', { name: /Nein, nur das PDF schicken/ }));
 
@@ -235,7 +236,7 @@ describe('E-Mail senden', () => {
         vi.spyOn(console, 'warn').mockImplementation(() => { });
         await starte({}, { pdfAblageOhneJson: true });
         await kopfAktion(user, 'Versenden', /Per E-Mail senden/);
-        await user.click(screen.getByText('PDF-Datei als E-Mail-Anhang versenden'));
+        await user.click(screen.getByRole('button', { name: 'Weiter' }));
         const wahl = await screen.findByRole('dialog', { name: /online annehmen können/ });
         await user.click(within(wahl).getByRole('button', { name: /Nein, nur das PDF schicken/ }));
 
@@ -247,11 +248,8 @@ describe('E-Mail senden', () => {
         const user = userEvent.setup();
         await starte();
         await kopfAktion(user, 'Weitere Aktionen', /Entwurf senden/);
-        await screen.findByText('PDF-Datei als E-Mail-Anhang versenden');
-        expect(datumWahl()).not.toBeInTheDocument();
-        await user.click(screen.getByText('PDF-Datei als E-Mail-Anhang versenden'));
-
         await screen.findByTestId('mailfenster');
+        expect(datumWahl()).not.toBeInTheDocument();
         expect(gespeicherteDaten()).not.toContain(HEUTE);
         expect(pdfDatum('/api/dokument-generator/pdf')).toBe(VOR_ZWEI_WOCHEN);
     });

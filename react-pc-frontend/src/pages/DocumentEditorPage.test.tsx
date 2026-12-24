@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { MemoryRouter, useSearchParams } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider, useSearchParams } from 'react-router-dom';
 import { ToastProvider } from '../components/ui/toast';
 import DocumentEditorPage from './DocumentEditorPage';
 
@@ -39,6 +39,7 @@ vi.mock('../components/DocumentEditor', () => ({
         const [, setSearchParams] = useSearchParams();
         const onLockFreigeben = props.onLockFreigeben as (() => Promise<void>) | undefined;
         const onClose = props.onClose as () => void;
+        const onVersandLaeuft = props.onVersandLaeuft as (laeuft: boolean) => void;
         return (
             <div
                 data-testid="mock-editor"
@@ -66,6 +67,8 @@ vi.mock('../components/DocumentEditor', () => ({
                     <button onClick={() => void onLockFreigeben()}>LockFreigebenAufrufen</button>
                 )}
                 <button onClick={onClose}>SchliessenFallback</button>
+                <button onClick={() => onVersandLaeuft(true)}>Versand startet</button>
+                <button onClick={() => onVersandLaeuft(false)}>Versand fertig</button>
             </div>
         );
     }),
@@ -118,13 +121,16 @@ function buildFetchMock(szenario: FetchSzenario = {}) {
 }
 
 function renderSeite(pfad: string) {
-    return render(
-        <MemoryRouter initialEntries={[pfad]}>
-            <ToastProvider>
-                <DocumentEditorPage />
-            </ToastProvider>
-        </MemoryRouter>
+    const router = createMemoryRouter([
+        { path: '/dokument-editor', element: <DocumentEditorPage /> },
+        { path: '*', element: <p>Andere Seite</p> },
+    ], { initialEntries: ['/projekte', pfad] });
+    const ansicht = render(
+        <ToastProvider>
+            <RouterProvider router={router} />
+        </ToastProvider>
     );
+    return { ...ansicht, router };
 }
 
 describe('DocumentEditorPage', () => {
@@ -441,5 +447,53 @@ describe('DocumentEditorPage', () => {
             expect(screen.queryByText(/Wird in \d+ Sekunden freigegeben/)).not.toBeInTheDocument();
             expect(mockState.speichernSpy).not.toHaveBeenCalled();
         });
+    });
+});
+
+describe('DocumentEditorPage, solange ein PDF entsteht', () => {
+    const GRUND = 'Geht gleich wieder. Gerade entsteht ein PDF.';
+    const klick = (name: string) => act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
+
+    beforeEach(() => { vi.stubGlobal('fetch', buildFetchMock()); });
+    afterEach(() => { vi.unstubAllGlobals(); });
+
+    it('sperrt „Fertig“ mit Grund und warnt beim Schließen des Tabs', async () => {
+        renderSeite('/dokument-editor?dokumentId=1');
+        const fertig = await screen.findByRole('button', { name: 'Fertig' });
+        const verlassen = () => {
+            const ereignis = new Event('beforeunload', { cancelable: true });
+            window.dispatchEvent(ereignis);
+            return ereignis.defaultPrevented;
+        };
+
+        await klick('Versand startet');
+        expect(fertig).toBeDisabled();
+        expect(fertig).toHaveAttribute('title', GRUND);
+        expect(verlassen()).toBe(true);
+
+        await klick('Versand fertig');
+        expect(fertig).toBeEnabled();
+        expect(verlassen()).toBe(false);
+    });
+
+    it('hält „Zurück“ an und sagt warum; danach geht es wieder', async () => {
+        const { router } = renderSeite('/dokument-editor?dokumentId=1');
+        await screen.findByRole('button', { name: 'Fertig' });
+
+        await klick('Versand startet');
+        await act(async () => { await router.navigate(-1); });
+        expect(await screen.findByText(GRUND)).toBeInTheDocument();
+        expect(screen.getByTestId('mock-editor')).toBeInTheDocument();
+
+        await klick('Versand fertig');
+        await act(async () => { await router.navigate(-1); });
+        expect(await screen.findByText('Andere Seite')).toBeInTheDocument();
+    });
+
+    it('ein neues Dokument bekommt seine Nummer trotzdem in die Adresse', async () => {
+        renderSeite('/dokument-editor?dokumentTyp=ANGEBOT');
+        await klick('Versand startet');
+        await klick('Simuliere Anlegen');
+        await waitFor(() => expect(screen.getByTestId('mock-editor')).toHaveAttribute('data-dokument-id', '1'));
     });
 });

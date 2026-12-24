@@ -24,8 +24,12 @@ export interface VersandDatum {
     datum: string;
     /** Grund, warum mit der aktuellen Wahl nicht weitergemacht werden kann. */
     fehler: string | null;
-    /** Beim Öffnen des ersten Versand-Dialogs: Frage vorbereiten, Vorauswahl heute. */
-    beginne: (entwurf: boolean) => void;
+    /**
+     * Beim Start eines Versands: Fragen vorbereiten, Vorauswahl heute.
+     * @returns true, wenn der erste Dialog etwas zu fragen oder zu sagen hat. Der State
+     * dazu steht erst nach dem nächsten Rendern.
+     */
+    beginne: (entwurf: boolean) => boolean;
     /** Unmittelbar vor Speichern und PDF: gewähltes Datum ins Dokument schreiben. */
     uebernehmen: () => void;
 }
@@ -82,5 +86,5 @@ export function useVersandDatum({ datumRef, setDatum, isLocked, istRechnung, zah
         fehler: frage ? datumWahlFehler(wahl, frage.gespeichertesDatum, frage.heute, istRechnung) : null,
         beginne,
         uebernehmen,
-    } satisfies VersandDatum;
+    } satisfies Omit<VersandDatum, 'beginne'> & { beginne: unknown };
 }

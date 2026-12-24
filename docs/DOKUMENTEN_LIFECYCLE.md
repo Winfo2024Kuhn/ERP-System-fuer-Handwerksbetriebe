@@ -463,8 +463,7 @@ Unabhängig davon:
 | `AusgangsGeschaeftsDokumentAuditService` | Audit-Einträge mit Hash-Kette |
 | `DokumentFreigabeService` | Digitale Annahme, Auto-Projekt, Auto-Auftragsbestätigung |
 | `RechnungPdfService` | PDF-Generierung mit OpenPDF |
-| `ZugferdErstellService` | ZUGFeRD-PDF erstellen |
+| `ZugferdErstellService` | ZUGFeRD-PDF erstellen (nur Rechnungen, Gutschrift und Storno, nie aus einem Entwurf) |
 | `ZugferdExtractorService` | ZUGFeRD-Daten aus PDFs extrahieren |
 | `DokumentAnalyseService` | Analyse von Lieferanten-Dokumenten (ZUGFeRD → XML → KI) |
 | `AutoMahnVersandService` | Automatische Zahlungserinnerungen und Mahnungen |
-| `ZugferdConverterService` | Baut `ZugferdDaten` aus einem Projekt-Offenen-Posten (derzeit ohne Aufrufer) |

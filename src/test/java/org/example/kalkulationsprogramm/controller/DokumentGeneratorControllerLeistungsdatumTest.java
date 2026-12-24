@@ -73,7 +73,7 @@ class DokumentGeneratorControllerLeistungsdatumTest {
         AusgangsGeschaeftsDokumentRepository dokumente = mock(AusgangsGeschaeftsDokumentRepository.class);
         SteuerartErmittlung ermittlung = TestSteuer.ermittlung(Steuerart.REGEL, dokumente);
         return new DokumentGeneratorController(new RechnungPdfService(),
-                new ZugferdErstellService(firma, new ZugferdKaeuferErmittlung(dokumente), ermittlung),
+                new ZugferdErstellService(firma, new ZugferdKaeuferErmittlung(dokumente)),
                 new ZugferdRechnungMapper(), ermittlung);
     }
 

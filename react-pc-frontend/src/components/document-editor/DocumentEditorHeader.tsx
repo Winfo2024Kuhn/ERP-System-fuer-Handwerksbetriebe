@@ -4,7 +4,7 @@ import { Button } from '../ui/button';
 import type { AusgangsGeschaeftsDokument } from './types';
 import { VerlaufKnoepfe, type VerlaufKnoepfeProps } from './VerlaufKnoepfe';
 import { EinfuegenMenue } from './kopf/EinfuegenMenue';
-import { KOPF_KNOPF } from './kopf/MenueEintrag';
+import { KOPF_KNOPF, PDF_ENTSTEHT } from './kopf/MenueEintrag';
 import { SpeicherStand } from './kopf/SpeicherStand';
 import type { AenderungsLage } from './schliessen/offeneAenderungen';
 import { VersendenMenue } from './kopf/VersendenMenue';
@@ -25,7 +25,8 @@ interface DocumentEditorHeaderProps {
     /** Stand der offenen Änderungen (siehe schliessen/offeneAenderungen). */
     lage: AenderungsLage;
     dokument: AusgangsGeschaeftsDokument | null;
-    emailLoading: boolean;
+    /** Gerade entsteht ein PDF zum Herunterladen oder Mailen. */
+    versandLaeuft: boolean;
     /** Warum Drucken und Versenden gerade gesperrt sind (z. B. Umsatzsteuer nicht geladen). */
     versandSperrgrund?: string | null;
     onClose: () => void;
@@ -76,7 +77,7 @@ export function DocumentEditorHeader({
     saving,
     lage,
     dokument,
-    emailLoading,
+    versandLaeuft,
     versandSperrgrund,
     onClose,
     onSave,
@@ -107,8 +108,10 @@ export function DocumentEditorHeader({
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
                 <button
                     onClick={onClose}
+                    disabled={versandLaeuft}
                     aria-label="Editor schließen"
-                    className="p-1.5 hover:bg-slate-100 rounded-md transition-colors flex-shrink-0"
+                    title={versandLaeuft ? PDF_ENTSTEHT : 'Editor schließen'}
+                    className="p-1.5 hover:bg-slate-100 rounded-md transition-colors flex-shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     <X className="w-4 h-4 text-slate-400" />
                 </button>
@@ -143,8 +146,8 @@ export function DocumentEditorHeader({
                 </span>
             </div>
 
-            {/* Mitte: Einfügen und Rabatt */}
-            <div className="flex items-center gap-1 flex-shrink-0">
+            {/* Mitte: Einfügen und Rabatt. Gesperrt, solange ein PDF entsteht: Es soll zum Inhalt passen. */}
+            <div className="flex items-center gap-1 flex-shrink-0" inert={versandLaeuft}>
                 {verlauf && !isLocked && (<>
                     <VerlaufKnoepfe {...verlauf} />
                     <div className="w-px h-5 bg-slate-200 mx-0.5" />
@@ -177,16 +180,18 @@ export function DocumentEditorHeader({
                     className="hidden"
                     accept=".xml,.x83,.gaeb"
                 />
-                {(!isLocked || lage === 'nichtSpeicherbar') && <SpeicherStand saving={saving} lage={lage} onSave={onSave} />}
-                {verlaufKnopf}
+                <div className="flex items-center gap-1" inert={versandLaeuft}>
+                    {(!isLocked || lage === 'nichtSpeicherbar') && <SpeicherStand saving={saving} lage={lage} onSave={onSave} />}
+                    {verlaufKnopf}
+                </div>
                 <WeitereAktionenMenue
                     onGaebImport={isLocked ? undefined : onGaebImport}
                     onPrint={nurAnsehen ? undefined : onPrint}
                     onSendDraft={nurAnsehen ? undefined : onSendDraft}
-                    emailLoading={emailLoading}
+                    laeuft={versandLaeuft}
                     sperrgrund={versandSperrgrund}
                 />
-                {!nurAnsehen && <VersendenMenue emailLoading={emailLoading} sperrgrund={versandSperrgrund} onSendEmail={onSendEmail} onExport={onExport} />}
+                {!nurAnsehen && <VersendenMenue laeuft={versandLaeuft} sperrgrund={versandSperrgrund} onSendEmail={onSendEmail} onExport={onExport} />}
             </div>
         </div>
     );

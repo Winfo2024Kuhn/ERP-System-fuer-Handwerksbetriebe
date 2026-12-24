@@ -19,7 +19,9 @@ import org.example.kalkulationsprogramm.service.RechnungPdfService.RechnungDto;
 import org.example.kalkulationsprogramm.service.ZugferdErstellService;
 import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
 import org.example.kalkulationsprogramm.service.rechnungpdf.AbschlussZeileAnpassung;
+import org.example.kalkulationsprogramm.service.rechnungpdf.Wasserzeichen;
 import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
+import org.example.kalkulationsprogramm.service.zugferd.ERechnungErlaubnis;
 import org.example.kalkulationsprogramm.util.DruckTextBegrenzung;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -250,13 +252,16 @@ public class DokumentGeneratorController {
 
     /**
      * POST /api/dokument-generator/zugferd-pdf
-     * Generiert ein ZUGFeRD-PDF (PDF mit eingebetteten maschinenlesbaren Rechnungsdaten).
+     * Generiert ein ZUGFeRD-PDF (PDF mit eingebetteten maschinenlesbaren Rechnungsdaten). Nur für
+     * Rechnungen, Gutschriften und Stornos und nie aus einem Entwurf, sonst 400 ({@link ERechnungErlaubnis}).
      */
     @PostMapping("/zugferd-pdf")
     public ResponseEntity<byte[]> generateZugferdPdf(@RequestBody GeneratePdfRequest request) {
         Path tempPdf = null;
         Path zugferdPdf = null;
         try {
+            // Vor jeder Arbeit: kein PDF und keine Temp-Datei für ein Angebot oder einen Entwurf
+            ERechnungErlaubnis.pruefe(request.dokumentTyp(), hatWasserzeichen(request.layoutBlocks()));
             log.info("ZUGFeRD-PDF-Generierung für {} gestartet", request.dokumentTyp());
 
             // 1. Dieselben Daten für das sichtbare PDF und die eingebettete E-Rechnung
@@ -288,8 +293,8 @@ public class DokumentGeneratorController {
             return new ResponseEntity<>(zugferdBytes, headers, HttpStatus.OK);
 
         } catch (FirmenstammdatenUnvollstaendigException | ResponseStatusException e) {
-            // Fehlende Firmendaten (422), fremder Stand oder § 13b ohne USt-IdNr. (400):
-            // sprechende Antwort über den RestExceptionHandler
+            // Keine E-Rechnung für Angebot oder Entwurf (400), fehlende Firmendaten (422),
+            // fremder Stand oder § 13b ohne USt-IdNr. (400): sprechende Antwort über den RestExceptionHandler
             throw e;
         } catch (Exception e) {
             log.error("Fehler bei ZUGFeRD-PDF-Generierung", e);
@@ -302,6 +307,10 @@ public class DokumentGeneratorController {
     }
 
     // ======================= Helper Methods =======================
+
+    private static boolean hatWasserzeichen(List<FormBlockRequest> layoutBlocks) {
+        return layoutBlocks != null && layoutBlocks.stream().anyMatch(b -> Wasserzeichen.ist(b.id(), b.type()));
+    }
 
     /**
      * Baut aus der Anfrage des Editors die Daten, aus denen das PDF entsteht. Die E-Rechnung

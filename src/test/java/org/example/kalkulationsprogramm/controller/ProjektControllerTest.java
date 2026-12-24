@@ -23,8 +23,6 @@ import org.example.kalkulationsprogramm.service.ProjektManagementService;
 import org.example.kalkulationsprogramm.service.nummern.AuftragsnummerVorschau;
 import org.example.kalkulationsprogramm.service.ProjektListenPdfService;
 import org.example.kalkulationsprogramm.service.StuecklistePdfService;
-import org.example.kalkulationsprogramm.service.ZugferdErstellService;
-import org.example.kalkulationsprogramm.service.ZugferdExtractorService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -77,12 +75,6 @@ class ProjektControllerTest {
 
         @MockitoBean
         private ProjektListenPdfService projektListenPdfService;
-
-        @MockitoBean
-        private ZugferdExtractorService zugferdExtractorService;
-
-        @MockitoBean
-        private ZugferdErstellService zugferdErstellService;
 
         @MockitoBean
         private ProduktkategorieMapper produktkategorieMapper;
@@ -640,56 +632,17 @@ class ProjektControllerTest {
                                 .andExpect(jsonPath("$[0].dokumentenKetteVerbindungen").isEmpty());
         }
 
-        @Test
-        void erzeugeZugferd_ohneVollstaendigeFirmendaten_liefert422MitLesbarerMeldung() throws Exception {
-                when(zugferdErstellService.erzeuge(org.mockito.ArgumentMatchers.anyString(),
-                                org.mockito.ArgumentMatchers.any()))
-                                .thenThrow(new org.example.kalkulationsprogramm.exception.FirmenstammdatenUnvollstaendigException(
-                                                "die E-Rechnung", List.of("Straße", "Ort")));
-
+        /** E-Rechnungen entstehen nur noch im Dokument-Editor, nicht aus hochgeladenen PDFs. */
+        @org.junit.jupiter.params.ParameterizedTest
+        @org.junit.jupiter.params.provider.ValueSource(strings = { "zugferd/extract", "zugferd/extract-ai", "1/zugferd" })
+        void alteZugferdUploadWegeGibtEsNichtMehr(String pfad) throws Exception {
                 mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                                .multipart("/api/projekte/1/zugferd")
-                                .file(new org.springframework.mock.web.MockMultipartFile(
-                                                "datei", "rechnung.pdf", "application/pdf", new byte[] { 1, 2, 3 }))
-                                .file(new org.springframework.mock.web.MockMultipartFile(
-                                                "zugferdDaten", "", "application/json",
-                                                "{\"kundenName\":\"Max Mustermann\"}".getBytes())))
-                                .andExpect(status().isUnprocessableEntity())
-                                .andExpect(jsonPath("$.message").value(
-                                                org.hamcrest.Matchers.containsString("Straße, Ort")));
-        }
-
-        @Test
-        void erzeugeZugferd_beiAnderemFehler_liefert400() throws Exception {
-                when(zugferdErstellService.erzeuge(org.mockito.ArgumentMatchers.anyString(),
-                                org.mockito.ArgumentMatchers.any()))
-                                .thenThrow(new RuntimeException("ZUGFeRD Erstellung fehlgeschlagen"));
-
-                mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                                .multipart("/api/projekte/1/zugferd")
-                                .file(new org.springframework.mock.web.MockMultipartFile(
-                                                "datei", "rechnung.pdf", "application/pdf", new byte[] { 1, 2, 3 }))
-                                .file(new org.springframework.mock.web.MockMultipartFile(
-                                                "zugferdDaten", "", "application/json",
-                                                "{\"kundenName\":\"Max Mustermann\"}".getBytes())))
-                                .andExpect(status().isBadRequest());
-        }
-
-        @Test
-        void erzeugeZugferd_mitNullProzentOhneGrund_reichtDieMeldungDurch() throws Exception {
-                when(zugferdErstellService.erzeuge(org.mockito.ArgumentMatchers.anyString(),
-                                org.mockito.ArgumentMatchers.any()))
-                                .thenThrow(new org.springframework.web.server.ResponseStatusException(
-                                                org.springframework.http.HttpStatus.BAD_REQUEST, "0 % ohne Grund"));
-
-                mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                                .multipart("/api/projekte/1/zugferd")
+                                .multipart("/api/projekte/" + pfad)
                                 .file(new org.springframework.mock.web.MockMultipartFile(
                                                 "datei", "rechnung.pdf", "application/pdf", new byte[] { 1, 2, 3 }))
                                 .file(new org.springframework.mock.web.MockMultipartFile(
                                                 "zugferdDaten", "", "application/json", "{}".getBytes())))
-                                .andExpect(status().isBadRequest())
-                                .andExpect(jsonPath("$.message").value("0 % ohne Grund"));
+                                .andExpect(status().isNotFound());
         }
 
         // ==================== Identität kommt aus der Anmeldung, nie aus Headern ====================

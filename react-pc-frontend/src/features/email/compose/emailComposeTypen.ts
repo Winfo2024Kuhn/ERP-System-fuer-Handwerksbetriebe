@@ -93,6 +93,8 @@ export interface EmailComposeFormProps {
      * am Buchen vorbei herunterladen).
      */
     anhangVorschauGesperrt?: string;
+    /** Kurzer Satz unter dem Namen der automatisch angehängten Datei (z. B. PDF mit Wasserzeichen). */
+    anhangHinweis?: string;
     /**
      * `false`: kein automatischer Entwurf. Nötig, wenn beim Senden noch etwas
      * passieren muss (Buchen, alte Online-Links ablösen) – ein später aus der

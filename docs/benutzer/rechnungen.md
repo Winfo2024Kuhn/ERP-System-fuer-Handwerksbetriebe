@@ -118,7 +118,7 @@ Eine Rechnung wird **gebucht** (festgeschrieben), sobald sie das Haus verlässt.
 
 - **„⋯ Weitere Aktionen“ → „Drucken“** → „Drucken & Buchen“. Das Fenster warnt vorher: „Das Dokument wird beim Drucken automatisch gebucht und gesperrt.“
 - **„Versenden“ → „PDF herunterladen“** → „Standard PDF“ oder „ZUGFeRD PDF“. Das Fenster „Dokument exportieren?“ warnt vorher, „Exportieren & Buchen“ bucht.
-- **„Versenden“ → „Per E-Mail senden“** → Format wählen. Gebucht wird erst beim Klick auf „E-Mail senden“. Wer das E-Mail-Fenster ohne Senden schließt, hat nichts gebucht.
+- **„Versenden“ → „Per E-Mail senden“** → „Standard PDF“ oder „ZUGFeRD PDF“. Gebucht wird erst beim Klick auf „E-Mail senden“. Wer das E-Mail-Fenster ohne Senden schließt, hat nichts gebucht.
 
 **Datum oben auf der Rechnung:** Trägt die Rechnung ein anderes Datum als heute, fragt das erste Fenster (Druckoptionen bzw. Formatwahl) unter „Datum oben auf dem Dokument“ nach. „Heute“ ist vorausgewählt, daneben gibt es „Bisheriges Datum behalten“ und „Anderes Datum …“. Darunter steht „Zahlbar bis …“. Ein Datum in der Zukunft geht bei Rechnungen nicht, ein älteres schon. Das gewählte Datum steht oben im PDF, und das Zahlungsziel zählt ab diesem Tag. Beim Öffnen im Editor bleibt das gespeicherte Datum stehen.
 
@@ -126,7 +126,7 @@ Eine Rechnung wird **gebucht** (festgeschrieben), sobald sie das Haus verlässt.
 
 Nach dem Buchen trägt die Rechnung das Zeichen „Gebucht“, die Bearbeiten-Knöpfe verschwinden, und sie erscheint unter **Finanzen & Controlling → Offene Posten**. Drucken, PDF und E-Mail gehen weiterhin.
 
-**Erst zur Ansicht schicken:** „⋯ Weitere Aktionen“ → „Entwurf senden“ verschickt die Rechnung per E-Mail mit dem Aufdruck „ENTWURF“. Sie bleibt offen und änderbar.
+**Erst zur Ansicht schicken:** „⋯ Weitere Aktionen“ → „Entwurf senden“ verschickt die Rechnung per E-Mail mit dem Aufdruck „ENTWURF“. Das E-Mail-Fenster öffnet sich gleich, denn einen Entwurf gibt es nur als normales PDF. Die Rechnung bleibt offen und änderbar.
 
 ## Stände und Verlauf (wie eine Versionsgeschichte)
 
@@ -242,9 +242,13 @@ Für Gutschriften und das Storno einer Gutschrift gibt es diesen Weg nicht. Lehn
 
 ## E-Rechnung (ZUGFeRD)
 
-Bei „PDF“ und „E-Mail“ im Dokument-Editor „ZUGFeRD PDF“ wählen („PDF mit maschinenlesbaren Rechnungsdaten“). Dafür müssen die eigenen Firmendaten vollständig sein: Firmenname, Straße, PLZ, Ort und Umsatzsteuer-ID oder Steuernummer. Fehlt etwas, nennt das Programm die Angaben; ein Admin ergänzt sie unter **Vorlagen & Stammdaten → Firma**. Eine reine XRechnung (nur XML) gibt es nicht.
+Eine E-Rechnung ist ein PDF, in dem die Rechnungsdaten zusätzlich so stehen, dass die Buchhaltung deines Kunden sie automatisch einlesen kann. Wähl dafür im Dokument-Editor unter „Versenden“ → „PDF herunterladen“ oder „Per E-Mail senden“ das „ZUGFeRD PDF“.
 
-Ist der Kunde ein öffentlicher Auftraggeber (Kundenart beim [Kunden](kunden.md)) und fehlt seine Leitweg-ID, lehnt das Rechnungsportal der Behörde die Rechnung wahrscheinlich ab. Beim Herunterladen („PDF“) fragt das Programm deshalb vorher nach: „Abbrechen“ bucht nichts, „Trotzdem erstellen“ bucht und erzeugt die E-Rechnung. Beim Versand per E-Mail erscheint nur ein gelber Hinweis, die Mail lässt sich vor dem Senden noch prüfen. Am besten die Leitweg-ID vorher beim Kunden nachtragen.
+Das gibt es für Rechnungen, Teil-, Abschlags- und Schlussrechnungen, Gutschriften und Stornos. Angebote, Nachtragsangebote, Auftragsbestätigungen und Entwürfe verschickst du als normales PDF. Sonst könnte die Buchhaltung deines Kunden ein Angebot oder einen Entwurf als echte Rechnung buchen. Deshalb fragt das Programm bei diesen Dokumenten auch nicht nach dem Format: Trägt das Dokument das heutige Datum, startet der Download gleich.
+
+Für die E-Rechnung müssen die eigenen Firmendaten vollständig sein: Firmenname, Straße, PLZ, Ort und Umsatzsteuer-ID oder Steuernummer. Fehlt etwas, nennt das Programm die Angaben; ein Admin ergänzt sie unter **Vorlagen & Stammdaten → Firma**. Eine reine XRechnung (nur XML) gibt es nicht.
+
+Ist der Kunde ein öffentlicher Auftraggeber (Kundenart beim [Kunden](kunden.md)) und fehlt seine Leitweg-ID, lehnt das Rechnungsportal der Behörde die Rechnung wahrscheinlich ab. Beim Herunterladen fragt das Programm deshalb vorher nach: „Abbrechen“ bucht nichts, „Trotzdem erstellen“ bucht und erzeugt die E-Rechnung. Beim Versand per E-Mail erscheint nur ein gelber Hinweis, die Mail lässt sich vor dem Senden noch prüfen. Am besten die Leitweg-ID vorher beim Kunden nachtragen.
 
 ## Wo sehe ich alle Rechnungen?
 

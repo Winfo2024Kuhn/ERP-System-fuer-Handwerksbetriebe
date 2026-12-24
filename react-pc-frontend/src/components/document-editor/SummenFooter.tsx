@@ -25,6 +25,8 @@ interface SummenFooterProps {
     projektnummer?: string;
     betreff?: string;
     isLocked?: boolean;
+    /** Kurz nicht bedienbar (ein PDF entsteht), sieht aber gleich aus. */
+    gesperrt?: boolean;
     onDatumChange?: (value: string) => void;
     globalRabatt?: number;
     /** If true, the amounts shown are the effective rest (after deducting previous invoices) */
@@ -47,7 +49,7 @@ interface SummenFooterProps {
     istGutschrift?: boolean;
 }
 
-export function SummenFooter({ nettosumme, steuer, steuerFehler = false, blockCount, dokumentTypLabel, datum, kundennummer, projektnummer, betreff, isLocked, onDatumChange, globalRabatt, istRestbetrag, zahlungsziel, zahlungszielDatum, onZahlungszielChange, leistung, istGutschrift }: SummenFooterProps) {
+export function SummenFooter({ nettosumme, steuer, steuerFehler = false, blockCount, dokumentTypLabel, datum, kundennummer, projektnummer, betreff, isLocked, gesperrt = false, onDatumChange, globalRabatt, istRestbetrag, zahlungsziel, zahlungszielDatum, onZahlungszielChange, leistung, istGutschrift }: SummenFooterProps) {
     const formattedDatum = datum ? new Date(datum).toLocaleDateString('de-DE') : '–';
 
     // Inline calendar state (opens upward)
@@ -93,7 +95,7 @@ export function SummenFooter({ nettosumme, steuer, steuerFehler = false, blockCo
     const canEditDatum = !isLocked && !!onDatumChange;
 
     return (
-        <div data-testid="summenzeile" className="bg-white border-t border-slate-200 px-4 h-9 flex items-center justify-between text-[11px] flex-shrink-0">
+        <div data-testid="summenzeile" inert={gesperrt} className="bg-white border-t border-slate-200 px-4 h-9 flex items-center justify-between text-[11px] flex-shrink-0">
             {/* Left: document info + Kopfdaten */}
             <div className="flex flex-1 items-center gap-2.5 text-slate-400 min-w-0 overflow-visible">
                 <span className="font-semibold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded text-[10px] flex-shrink-0">

@@ -5,11 +5,14 @@ import { abloesungsFrage, brauchtAnnahmeLinkAbfrage, istAngebotsTyp, type Abzulo
 import { fehlermeldungAusAntwort } from '../eRechnungPruefung';
 import type { PdfFormat } from '../EmailFormatDialog';
 import type { MailVorbereitung } from './useMailfenster';
+import { useDirektVersand } from './useDirektVersand';
+import { eRechnungMoeglich } from './versandRegeln';
 import type { VersandKontext } from './versandTypen';
 
 /**
- * Dialogfolge vor dem Mailfenster: Formatwahl (mit Datum), bei Angeboten die
- * Ablösung alter Online-Links, „online annehmen?“ und die Gültigkeit.
+ * Dialogfolge vor dem Mailfenster: Formatwahl bzw. Datumsfrage (entfällt, wenn es
+ * nichts zu wählen und zu fragen gibt), bei Angeboten die Ablösung alter
+ * Online-Links, „online annehmen?“ und die Gültigkeit.
  * `entwurf`: PDF mit Wasserzeichen, nichts gebucht, Datum bleibt.
  */
 export function useEmailVersand(k: VersandKontext, vorbereiten: (v: MailVorbereitung) => Promise<boolean>) {
@@ -24,12 +27,6 @@ export function useEmailVersand(k: VersandKontext, vorbereiten: (v: MailVorberei
     const [laedt, setLaedt] = useState(false);
     /** Angebot: bestätigt, dass offene Links anderer Angebote beim Senden ungültig werden. */
     const [abloesenFuerDokumentId, setAbloesenFuerDokumentId] = useState<number | null>(null);
-
-    const starte = (alsEntwurf: boolean) => {
-        setEntwurf(alsEntwurf);
-        k.versandDatum.beginne(alsEntwurf);
-        setFormatOffen(true);
-    };
 
     const oeffneMail = async (format: PdfFormat, tage: number | null, mitFreigabe = true) => {
         setLaedt(true);
@@ -91,8 +88,21 @@ export function useEmailVersand(k: VersandKontext, vorbereiten: (v: MailVorberei
             setAnnahmeOffen(true);
             return;
         }
-        void oeffneMail(format, null);
+        await oeffneMail(format, null);
     };
+
+    const direkt = useDirektVersand(() => formatGewaehlt('pdf'));
+
+    const starte = (alsEntwurf: boolean) => direkt.starte(async () => {
+        const mitERechnung = eRechnungMoeglich(k.dokumentTyp, alsEntwurf);
+        // Vorher speichern, damit PDF und Anhang schon die Nummer tragen. Scheitert das, ist der Grund gemeldet.
+        if (!mitERechnung && !k.dokument?.id && !(await k.handleSave())) return false;
+        setEntwurf(alsEntwurf);
+        const fragt = k.versandDatum.beginne(alsEntwurf);
+        const mitFenster = fragt || mitERechnung;
+        if (mitFenster) setFormatOffen(true);
+        return !mitFenster;
+    });
 
     const annahmeGewaehlt = (mitOnlineAnnahme: boolean) => {
         setAnnahmeOffen(false);
@@ -133,7 +143,7 @@ export function useEmailVersand(k: VersandKontext, vorbereiten: (v: MailVorberei
     };
 
     return {
-        entwurf, formatOffen, annahmeOffen, gueltigkeitOffen, gueltigkeitTage, laedt, abloesenFuerDokumentId,
+        entwurf, formatOffen, annahmeOffen, gueltigkeitOffen, gueltigkeitTage, laedt: laedt || direkt.laeuft, abloesenFuerDokumentId,
         starte, formatGewaehlt, annahmeGewaehlt, gueltigkeitBestaetigt, abbrechen, zuruecksetzen,
     };
 }

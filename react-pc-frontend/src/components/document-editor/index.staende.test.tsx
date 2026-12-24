@@ -185,7 +185,7 @@ describe('DocumentEditor – Export hält einen Stand fest', () => {
         await waitFor(() => expect(screen.getByText(/Musterweg 1/)).toBeInTheDocument(), { timeout: 3000 });
 
         await kopfAktion(user, 'Versenden', /PDF herunterladen/);
-        await user.click(await screen.findByText('Standard PDF-Datei herunterladen'));
+        await user.click(await screen.findByRole('button', { name: 'PDF herunterladen' }));
 
         await waitFor(() => expect(aufrufe(fetchMock, '/staende/festhalten')).toHaveLength(1));
         expect((aufrufe(fetchMock, '/staende/festhalten')[0][1] as RequestInit).method).toBe('POST');
@@ -214,7 +214,7 @@ describe('DocumentEditor – Export hält einen Stand fest', () => {
         const vorher = vi.mocked(global.URL.createObjectURL).mock.calls.length;
 
         await kopfAktion(user, 'Versenden', /PDF herunterladen/);
-        await user.click(await screen.findByText('Standard PDF-Datei herunterladen'));
+        await user.click(await screen.findByRole('button', { name: 'PDF herunterladen' }));
 
         expect(await screen.findByText('Der Stand für den Verlauf konnte nicht festgehalten werden.')).toBeInTheDocument();
         await waitFor(() => expect(vi.mocked(global.URL.createObjectURL).mock.calls.length).toBeGreaterThan(vorher));
@@ -293,7 +293,7 @@ describe('DocumentEditor – erst speichern, dann Stand festhalten', () => {
         await adresseAendern(user);
 
         await kopfAktion(user, 'Versenden', /PDF herunterladen/);
-        await user.click(await screen.findByText('Standard PDF-Datei herunterladen'));
+        await user.click(await screen.findByRole('button', { name: 'PDF herunterladen' }));
 
         await waitFor(() => expect(aufrufe(fetchMock, '/staende/festhalten')).toHaveLength(1));
         const put = index(fetchMock, (u, i) => u === '/api/ausgangs-dokumente/1' && i?.method === 'PUT');

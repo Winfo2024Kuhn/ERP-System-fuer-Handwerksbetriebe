@@ -8,6 +8,7 @@ import { OnlineAnnahmeDialog } from '../OnlineAnnahmeDialog';
 import type { KontextDaten } from '../types';
 import { ExportWarningModal } from './ExportWarningModal';
 import { PrintOptionsModal } from './PrintOptionsModal';
+import { eRechnungMoeglich } from './versandRegeln';
 import type { DokumentVersand } from './useDokumentVersand';
 
 interface VersandDialogeProps {
@@ -31,6 +32,8 @@ export function VersandDialoge({ versand, dokumentTyp, istRechnung, kontextDaten
             {versandLeistung.hinweis && <LeistungHinweis />}
         </>
     );
+    // Der Entwurf kommt ohne dieses Fenster aus, deshalb zählt nur die Dokumentart.
+    const mitERechnung = eRechnungMoeglich(dokumentTyp, false);
     const buchtBeimSenden = mailfenster.buchungBeimSenden;
 
     return (
@@ -51,7 +54,8 @@ export function VersandDialoge({ versand, dokumentTyp, istRechnung, kontextDaten
                 title="PDF exportieren"
                 description="Wähle das Format für den Download:"
                 pdfLabel="Standard PDF-Datei herunterladen"
-                zugferdLabel="PDF mit maschinenlesbaren Rechnungsdaten (EN 16931)"
+                mitERechnung={mitERechnung}
+                weiterText="PDF herunterladen"
                 loadingText="PDF wird exportiert…"
                 datumWahl={datumWahl}
                 gesperrtGrund={versandDatum.fehler}
@@ -70,11 +74,8 @@ export function VersandDialoge({ versand, dokumentTyp, istRechnung, kontextDaten
                 onClose={email.abbrechen}
                 onSelect={format => { void email.formatGewaehlt(format); }}
                 loading={email.laedt}
-                title={email.entwurf ? 'Entwurf per E-Mail senden' : undefined}
-                description={email.entwurf
-                    ? 'Das PDF wird mit Wasserzeichen „ENTWURF“ verschickt. Das Dokument bleibt offen und änderbar.'
-                    : undefined}
-                loadingText={email.entwurf ? 'Entwurfs-PDF wird erstellt…' : undefined}
+                mitERechnung={mitERechnung}
+                weiterText="Weiter"
                 datumWahl={datumWahl}
                 gesperrtGrund={versandDatum.fehler}
             />
@@ -116,6 +117,9 @@ export function VersandDialoge({ versand, dokumentTyp, istRechnung, kontextDaten
                 vorDemSenden={mailfenster.vorDemSenden}
                 anhangVorschauGesperrt={buchtBeimSenden
                     ? 'Vorschau und Download erst nach dem Senden: Die Rechnung wird beim Senden gebucht.'
+                    : undefined}
+                anhangHinweis={email.entwurf
+                    ? 'Das PDF trägt das Wasserzeichen „ENTWURF“. Das Dokument bleibt offen und änderbar.'
                     : undefined}
                 pflichtanhangHinweis={buchtBeimSenden
                     ? 'Das Rechnungs-PDF muss angehängt bleiben, denn die Rechnung wird beim Senden gebucht. '

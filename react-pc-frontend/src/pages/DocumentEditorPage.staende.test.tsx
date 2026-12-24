@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle } from 'react';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
 import { ToastProvider } from '../components/ui/toast';
 import { ConfirmProvider } from '../components/ui/confirm-dialog';
 import * as kanal from '../lib/dokumentChannel';
@@ -89,14 +89,11 @@ function Adresse() {
 
 function zeige(pfad: string) {
     return render(
-        <MemoryRouter initialEntries={[pfad]}>
-            <ToastProvider>
-                <ConfirmProvider>
-                    <DocumentEditorPage />
-                    <Adresse />
-                </ConfirmProvider>
-            </ToastProvider>
-        </MemoryRouter>,
+        <ToastProvider>
+            <ConfirmProvider>
+                <RouterProvider router={createMemoryRouter([{ path: '*', element: <><DocumentEditorPage /><Adresse /></> }], { initialEntries: [pfad] })} />
+            </ConfirmProvider>
+        </ToastProvider>,
     );
 }
 

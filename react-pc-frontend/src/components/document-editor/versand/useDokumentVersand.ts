@@ -29,7 +29,10 @@ export function useDokumentVersand({ datumRef, setDatum, isLocked, zahlungszielT
     const versandDatum: VersandDatum = {
         ...datum,
         fehler: datum.fehler ?? versandLeistung.fehler,
-        beginne: entwurf => { versandLeistung.beginne(entwurf, datum.beginne(entwurf)); },
+        beginne: entwurf => {
+            const bisherigesDatum = datum.beginne(entwurf);
+            return versandLeistung.beginne(entwurf, bisherigesDatum) || bisherigesDatum !== null;
+        },
         uebernehmen: () => { datum.uebernehmen(); versandLeistung.uebernehmen(datumRef.current); },
     };
     const kontext: VersandKontext = { ...rest, versandDatum, leseDatum: () => datumRef.current };
@@ -38,10 +41,13 @@ export function useDokumentVersand({ datumRef, setDatum, isLocked, zahlungszielT
     const mailfenster = useMailfenster(kontext);
     const email = useEmailVersand(kontext, mailfenster.vorbereiten);
 
-    const dialogOffen = druck.offen || pdfExport.formatOffen || pdfExport.warnungOffen || email.formatOffen
+    /** Ein Dokument wird gerade zum Herunterladen oder Mailen vorbereitet. */
+    const laeuft = pdfExport.laedt || email.laedt;
+    /** Sperrt Rückgängig/Wiederholen: auch ohne Fenster, solange das PDF entsteht. */
+    const dialogOffen = laeuft || druck.offen || pdfExport.formatOffen || pdfExport.warnungOffen || email.formatOffen
         || email.annahmeOffen || email.gueltigkeitOffen || mailfenster.offen;
 
-    return { versandDatum, versandLeistung, druck, pdfExport, mailfenster, email, dialogOffen };
+    return { laeuft, versandDatum, versandLeistung, druck, pdfExport, mailfenster, email, dialogOffen };
 }
 
 export type DokumentVersand = ReturnType<typeof useDokumentVersand>;
