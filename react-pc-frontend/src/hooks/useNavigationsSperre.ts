@@ -7,9 +7,10 @@ export interface NavigationsSperreOptionen {
     /**
      * Wird beim angehaltenen Wechsel einmal aufgerufen. `true` lässt den Wechsel
      * durch, `false` bleibt auf der Seite (z. B. Rückfrage „Verwerfen?“ oder
-     * erst den Entwurf sichern).
+     * erst den Entwurf sichern). `signal` bricht ab, wenn der Wechsel sich vorher
+     * erledigt hat, z. B. weil ein anderer ihn ersetzt.
      */
-    entscheiden: () => Promise<boolean>;
+    entscheiden: (signal: AbortSignal) => Promise<boolean>;
     /** Beim Schließen oder Neuladen des Browserfensters die Browser-Warnung zeigen. */
     beimSchliessenWarnen?: boolean;
 }
@@ -32,12 +33,12 @@ export function useNavigationsSperre({ sperren, entscheiden, beimSchliessenWarne
 
     useEffect(() => {
         if (blocker.state !== 'blocked') return;
-        let gueltig = true;
-        void entscheidenRef.current().then((weiter) => {
-            if (!gueltig) return;
+        const abbruch = new AbortController();
+        void entscheidenRef.current(abbruch.signal).then((weiter) => {
+            if (abbruch.signal.aborted) return;
             if (weiter) blocker.proceed(); else blocker.reset();
         });
-        return () => { gueltig = false; };
+        return () => abbruch.abort();
     }, [blocker]);
 
     useEffect(() => {

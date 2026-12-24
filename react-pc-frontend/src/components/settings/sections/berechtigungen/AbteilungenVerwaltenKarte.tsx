@@ -5,7 +5,8 @@ import { Input } from '../../../ui/input';
 import { InfoAbschnitt, InfoButton } from '../../../ui/info-button';
 import { useConfirm } from '../../../ui/confirm-dialog';
 import { useToast } from '../../../ui/toast';
-import { SettingsCard } from '../../settingsUi';
+import { ThemenKarte } from '../../../themen/ThemenKarte';
+import { useUngespeichert } from '../../../themen/useUngespeichert';
 
 interface Abteilung {
     id: number;
@@ -13,7 +14,7 @@ interface Abteilung {
 }
 
 interface AbteilungenVerwaltenKarteProps {
-    /** Nach jedem Anlegen, Umbenennen oder Löschen – damit die Rechte-Karten darunter nachziehen. */
+    /** Nach jedem Anlegen, Umbenennen oder Löschen – damit Verzeichnis und Rechte nachziehen. */
     onGeaendert: () => void;
 }
 
@@ -55,13 +56,13 @@ function AbteilungenInfo() {
             <InfoAbschnitt titel="Was passiert im Hintergrund?">
                 <p>
                     Eine Abteilung fasst Mitarbeiter zusammen, z. B. Werkstatt, Montage oder Büro. Jede Abteilung hat
-                    darunter ihre eigenen Rechte. Beim Mitarbeiter wählst du aus, zu welcher Abteilung er gehört, und
+                    ihre eigenen Rechte. Beim Mitarbeiter wählst du aus, zu welcher Abteilung er gehört, und
                     jeder Arbeitsgang gehört ebenfalls zu einer Abteilung.
                 </p>
             </InfoAbschnitt>
             <InfoAbschnitt titel="Was bewirkt das?">
                 <p>
-                    Umbenennen ändert nur den Namen – Mitarbeiter, Arbeitsgänge und Rechte bleiben zugeordnet. Löschen
+                    Umbenennen ändert nur den Namen. Mitarbeiter, Arbeitsgänge und Rechte bleiben zugeordnet. Löschen
                     geht erst, wenn kein Mitarbeiter und kein Arbeitsgang mehr dazugehört. Dabei verschwinden auch die
                     Rechte der Abteilung und ihre Freigaben für E-Mail-Postfächer. Bereits gebuchte Zeiten bleiben
                     unverändert.
@@ -75,7 +76,7 @@ function AbteilungenInfo() {
  * Einstellungen → Abteilungen & Rechte: Abteilungen anlegen, umbenennen und löschen.
  *
  * <p>Lädt `GET /api/abteilungen` selbst. Nach jeder Änderung meldet sie sich über
- * `onGeaendert`, damit unter „Rechte pro Abteilung“ sofort die passende Karte
+ * `onGeaendert`, damit im Verzeichnis sofort der passende Eintrag
  * erscheint, umbenannt wird oder verschwindet. Fehlermeldungen des Servers
  * (z. B. „gibt es schon“, „noch zugeordnet“) werden wörtlich angezeigt.</p>
  */
@@ -89,6 +90,8 @@ export function AbteilungenVerwaltenKarte({ onGeaendert }: AbteilungenVerwaltenK
     const [bearbeitung, setBearbeitung] = useState<{ id: number; name: string } | null>(null);
     /** Welche Aktion gerade läuft – sperrt alle Knöpfe gegen Doppelklicks. */
     const [laeuft, setLaeuft] = useState<'anlegen' | `umbenennen-${number}` | `loeschen-${number}` | null>(null);
+    const umbenannt = bearbeitung && bearbeitung.name.trim() !== abteilungen.find((a) => a.id === bearbeitung.id)?.name;
+    useUngespeichert(!!umbenannt || neuerName.trim() !== '', { was: 'den Abteilungen', speichert: laeuft !== null });
     const zeilenRefs = useRef<Record<number, HTMLLIElement | null>>({});
     const fokusZurueckAn = useRef<number | null>(null);
 
@@ -196,7 +199,7 @@ export function AbteilungenVerwaltenKarte({ onGeaendert }: AbteilungenVerwaltenK
         if (laeuft) return;
         const ok = await confirm({
             title: 'Abteilung löschen?',
-            message: `„${abteilung.name}“ wird gelöscht – mit ihren Rechten und Freigaben für E-Mail-Postfächer. Das geht nur, wenn kein Mitarbeiter und kein Arbeitsgang mehr dazugehört.`,
+            message: `„${abteilung.name}“ wird gelöscht, mit ihren Rechten und Freigaben für E-Mail-Postfächer. Das geht nur, wenn kein Mitarbeiter und kein Arbeitsgang mehr dazugehört.`,
             confirmLabel: 'Löschen',
             cancelLabel: 'Abbrechen',
             variant: 'danger',
@@ -231,16 +234,11 @@ export function AbteilungenVerwaltenKarte({ onGeaendert }: AbteilungenVerwaltenK
     const nameLeer = !neuerName.trim();
 
     return (
-        <SettingsCard
+        <ThemenKarte
             icon={<Building2 className="h-5 w-5 text-rose-600" aria-hidden="true" />}
-            title="Abteilungen"
+            titel="Abteilungen"
             info={<AbteilungenInfo />}
-            description={
-                <p>
-                    Trag hier deine Abteilungen ein, z. B. Werkstatt, Montage oder Büro. Für jede Abteilung stellst
-                    du weiter unten ein, was ihre Mitarbeiter sehen und tun dürfen.
-                </p>
-            }
+            satz="Trag hier deine Abteilungen ein, z. B. Werkstatt, Montage oder Büro. Jede bekommt links im Verzeichnis ihre eigenen Rechte."
         >
             {laedt ? (
                 <div className="space-y-2" aria-busy="true" aria-label="Abteilungen werden geladen">
@@ -252,7 +250,7 @@ export function AbteilungenVerwaltenKarte({ onGeaendert }: AbteilungenVerwaltenK
                     <Button variant="outline" size="sm" onClick={() => { setLaedt(true); void laden(); }}
                         className="border-rose-300 text-rose-700 hover:bg-rose-100">
                         <RefreshCw className="h-4 w-4" />
-                        Erneut laden
+                        Neu laden
                     </Button>
                 </div>
             ) : abteilungen.length === 0 ? (
@@ -262,7 +260,7 @@ export function AbteilungenVerwaltenKarte({ onGeaendert }: AbteilungenVerwaltenK
                     <p className="max-w-md text-sm text-slate-500">Füg unten die erste hinzu.</p>
                 </div>
             ) : (
-                <ul className="space-y-2" aria-label="Abteilungen">
+                <ul className="grid gap-2 xl:grid-cols-2" aria-label="Abteilungen">
                     {abteilungen.map(abteilung => {
                         const imUmbenennen = bearbeitung?.id === abteilung.id;
                         const speichert = laeuft === `umbenennen-${abteilung.id}`;
@@ -285,7 +283,7 @@ export function AbteilungenVerwaltenKarte({ onGeaendert }: AbteilungenVerwaltenK
                                         <Button size="sm" onClick={() => void umbenennen(abteilung)}
                                             disabled={speichert || !bearbeitung.name.trim()}
                                             title={!bearbeitung.name.trim() ? NAME_FEHLT : undefined}>
-                                            {speichert ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                                            {speichert ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" /> : <Check className="h-4 w-4" />}
                                             Speichern
                                         </Button>
                                         <Button variant="outline" size="sm" onClick={() => bearbeitungBeenden(abteilung.id)} disabled={speichert}>
@@ -309,7 +307,7 @@ export function AbteilungenVerwaltenKarte({ onGeaendert }: AbteilungenVerwaltenK
                                             onClick={() => void loeschen(abteilung)}
                                             disabled={laeuft !== null}
                                             aria-label={`„${abteilung.name}“ löschen`} title="Löschen">
-                                            {loescht ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                                            {loescht ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" /> : <Trash2 className="h-4 w-4" />}
                                         </Button>
                                     </>
                                 )}
@@ -340,11 +338,11 @@ export function AbteilungenVerwaltenKarte({ onGeaendert }: AbteilungenVerwaltenK
                         disabled={nameLeer || laeuft !== null}
                         title={nameLeer ? 'Erst einen Namen eingeben.' : undefined}
                         className="sm:self-center">
-                        {laeuft === 'anlegen' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                        {laeuft === 'anlegen' ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" /> : <Plus className="h-4 w-4" />}
                         Abteilung hinzufügen
                     </Button>
                 </div>
             )}
-        </SettingsCard>
+        </ThemenKarte>
     );
 }

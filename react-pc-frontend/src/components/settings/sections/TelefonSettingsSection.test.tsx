@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../ui/toast';
 import { ConfirmProvider } from '../../ui/confirm-dialog';
+import { BereichProbe } from '../testHilfen';
 import { TelefonSettingsSection } from './TelefonSettingsSection';
 import { antwort, aufrufe, stubbeFetch } from '../../../features/telefon/telefonTestdaten';
 import type { TelefonEinstellungen } from '../../../features/telefon/types';
@@ -53,8 +54,8 @@ function stubbe(stand: Partial<TelefonEinstellungen> = {}) {
     );
 }
 
-function zeige() {
-    return render(<ToastProvider><ConfirmProvider><TelefonSettingsSection /></ConfirmProvider></ToastProvider>);
+function zeige(thema?: string) {
+    return render(<ToastProvider><ConfirmProvider><BereichProbe Bereich={TelefonSettingsSection} thema={thema} /></ConfirmProvider></ToastProvider>);
 }
 
 describe('TelefonSettingsSection', () => {
@@ -78,7 +79,7 @@ describe('TelefonSettingsSection', () => {
         expect(screen.getByRole('textbox', { name: 'Name für Anrufbeantworter 2' })).toHaveValue('AB Nacht');
         fireEvent.change(screen.getByRole('textbox', { name: 'Name für Anrufbeantworter 1' }), { target: { value: 'AB Werkstatt' } });
 
-        fireEvent.click(screen.getByRole('button', { name: /Telefon-Einstellungen speichern/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(aufrufe(fetchMock, '/api/telefon/einstellungen', 'PUT')).toHaveLength(1));
         const body = JSON.parse(String(aufrufe(fetchMock, '/api/telefon/einstellungen', 'PUT')[0][1]?.body));
         expect(body).toEqual({
@@ -92,13 +93,14 @@ describe('TelefonSettingsSection', () => {
             aufbewahrungSprachnachrichtenMonate: 12,
         });
         expect(await screen.findByText('Telefon-Einstellungen gespeichert.')).toBeInTheDocument();
+        expect(screen.getByText('Alles gespeichert')).toBeInTheDocument();
     });
 
     it('schickt ein neu eingegebenes Passwort mit', async () => {
         const fetchMock = stubbe({ passwortGesetzt: false });
         zeige();
         fireEvent.change(await screen.findByLabelText('Passwort'), { target: { value: 'geheim-123' } });
-        fireEvent.click(screen.getByRole('button', { name: /Telefon-Einstellungen speichern/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(aufrufe(fetchMock, '/api/telefon/einstellungen', 'PUT')).toHaveLength(1));
         expect(JSON.parse(String(aufrufe(fetchMock, '/api/telefon/einstellungen', 'PUT')[0][1]?.body)).passwort).toBe('geheim-123');
     });
@@ -106,9 +108,10 @@ describe('TelefonSettingsSection', () => {
     it('lehnt eine ungültige Aufbewahrung vor dem Speichern ab', async () => {
         const fetchMock = stubbe();
         zeige();
-        fireEvent.change(await screen.findByLabelText('Anrufe aufbewahren (Monate)'), { target: { value: '500' } });
-        fireEvent.click(screen.getByRole('button', { name: /Telefon-Einstellungen speichern/ }));
-        expect(await screen.findByText('Aufbewahrung bitte als ganze Zahl zwischen 1 und 120 Monaten angeben.')).toBeInTheDocument();
+        fireEvent.change(await screen.findByLabelText('Anrufe (Monate)'), { target: { value: '500' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+        expect(await screen.findByText(/Aufbewahrung bitte als ganze Zahl zwischen 1 und 120 Monaten angeben\./)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
         expect(aufrufe(fetchMock, '/api/telefon/einstellungen', 'PUT')).toHaveLength(0);
     });
 
@@ -123,6 +126,7 @@ describe('TelefonSettingsSection', () => {
         const fetchMock = stubbe();
         zeige();
         expect(await screen.findByText('verbunden')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('link', { name: /Ältere Anrufe abrufen/ }));
         expect(screen.getByLabelText('Zeitraum (Tage)')).toHaveValue('365');
         fireEvent.change(screen.getByLabelText('Zeitraum (Tage)'), { target: { value: '90' } });
         fireEvent.click(screen.getByRole('button', { name: /Ältere Anrufe abrufen/ }));
@@ -133,8 +137,8 @@ describe('TelefonSettingsSection', () => {
 
     it('lehnt beim Nachholen mehr als 999 Tage ab, wie das Backend', async () => {
         const fetchMock = stubbe();
-        zeige();
-        await screen.findByText('verbunden');
+        zeige('abrufen');
+        await screen.findByLabelText('Zeitraum (Tage)');
         fireEvent.change(screen.getByLabelText('Zeitraum (Tage)'), { target: { value: '1000' } });
         fireEvent.click(screen.getByRole('button', { name: /Ältere Anrufe abrufen/ }));
         expect(await screen.findByText('Bitte eine ganze Zahl zwischen 1 und 999 Tagen angeben.')).toBeInTheDocument();
@@ -143,23 +147,29 @@ describe('TelefonSettingsSection', () => {
 
     it('enthält den Bereich „Telefon an diesem Rechner“ mit Anleitung für das Headset', async () => {
         stubbe();
-        zeige();
+        zeige('rechner');
         expect(await screen.findByRole('heading', { name: 'Telefon an diesem Rechner' })).toBeInTheDocument();
         expect(screen.getByText(/Noch kein Telefon ausgewählt/)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'So telefonierst du am PC mit Headset' })).toHaveAttribute('aria-expanded', 'false');
     });
 
-    it('zeigt die Kurzanleitung für die FRITZ!Box', async () => {
+    it('zeigt die Kurzanleitung für die FRITZ!Box offen, solange nichts eingerichtet ist, sonst zugeklappt', async () => {
+        stubbe({ aktiv: false, passwortGesetzt: false });
+        const { unmount } = zeige();
+        const knopf = await screen.findByRole('button', { name: 'So richtest du die FRITZ!Box ein' });
+        expect(knopf).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.getByText('#96*5*')).toBeInTheDocument();
+        expect(screen.getByText(/Zugriff für Anwendungen zulassen/)).toBeInTheDocument();
+        unmount();
+
         stubbe();
         zeige();
-        const anleitung = await screen.findByRole('complementary', { name: 'So richtest du die FRITZ!Box ein' });
-        expect(within(anleitung).getByText('#96*5*')).toBeInTheDocument();
-        expect(within(anleitung).getByText(/Zugriff für Anwendungen zulassen/)).toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: 'So richtest du die FRITZ!Box ein' })).toHaveAttribute('aria-expanded', 'false');
     });
 
     it('enthält den Bereich „FRITZ!Box-Telefonbuch“', async () => {
         stubbe();
-        zeige();
+        zeige('telefonbuch');
         expect(await screen.findByRole('checkbox', { name: /Kontakte ins FRITZ!Box-Telefonbuch übertragen/ })).not.toBeChecked();
     });
 });

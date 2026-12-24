@@ -44,7 +44,7 @@ test('Firma: Kleinunternehmer einschalten, nachfragen und speichern', async ({ p
         }
         return json(route, []);
     });
-    await page.goto('/firma');
+    await page.goto('/firma?reiter=firma&unterreiter=steuer');
 
     const schalter = page.getByRole('switch', { name: 'Kleinunternehmer (§ 19 UStG)' });
     await expect(schalter).not.toBeChecked();

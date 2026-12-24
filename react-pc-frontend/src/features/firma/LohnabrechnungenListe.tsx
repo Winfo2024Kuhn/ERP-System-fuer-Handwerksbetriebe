@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Calendar, Eye, FileStack, FileText, Pencil } from 'lucide-react';
 import DocumentPreviewModal from '../../components/DocumentPreviewModal';
+import { ThemenKarte } from '../../components/themen/ThemenKarte';
 import { Button } from '../../components/ui/button';
 import { Label } from '../../components/ui/label';
 import { Select } from '../../components/ui/select-custom';
@@ -21,90 +22,96 @@ interface Props {
     steuerberater: SteuerberaterKontakt[];
 }
 
-/** Unterreiter „Lohnabrechnungen im System“: Filter, Seiten, PDF ansehen und jede Abrechnung direkt bearbeiten. */
+/** Thema „Lohnabrechnungen im System“: Filter, Seiten, PDF ansehen und jede Abrechnung direkt bearbeiten. */
 export function LohnabrechnungenListe({ unterlagen, steuerberater }: Props) {
     const { lohnabrechnungen, lohnGesamt, lohnLaedt, lohnFehler } = unterlagen;
     const [sammelOffen, setSammelOffen] = useState(false);
     const [vorschau, setVorschau] = useState<Lohnabrechnung | null>(null);
     const [bearbeiten, setBearbeiten] = useState<Lohnabrechnung | null>(null);
     return (
-        <div className="space-y-4">
-            <UnterlagenFilter
-                jahr={unterlagen.jahr}
-                verfuegbareJahre={unterlagen.verfuegbareJahre}
-                onJahr={unterlagen.setJahr}
-                anzahlText={trefferText(lohnGesamt, 'Lohnabrechnung', 'Lohnabrechnungen')}
-            >
-                <div className="w-48">
-                    <Label htmlFor="lohnabrechnungen-monat">Monat</Label>
-                    <Select
-                        id="lohnabrechnungen-monat"
-                        value={unterlagen.monat}
-                        onChange={unterlagen.setMonat}
-                        options={MONAT_OPTIONEN}
-                    />
-                </div>
-                <div className="w-64">
-                    <Label htmlFor="lohnabrechnungen-steuerberater">Steuerberater</Label>
-                    <Select
-                        id="lohnabrechnungen-steuerberater"
-                        value={unterlagen.steuerberaterFilter}
-                        onChange={unterlagen.setSteuerberaterFilter}
-                        options={[
-                            { value: 'ALL', label: 'Alle anzeigen' },
-                            ...steuerberater.map(sb => ({ value: sb.id.toString(), label: sb.name }))
-                        ]}
-                    />
-                </div>
+        <ThemenKarte
+            titel="Lohnabrechnungen im System"
+            aktion={(
                 <Button variant="outline" onClick={() => setSammelOffen(true)}>
                     <FileStack aria-hidden className="h-4 w-4" />
                     Sammel-PDF zuordnen
                 </Button>
-            </UnterlagenFilter>
-            {sammelOffen && (
-                <SammelZuordnenDialog
-                    onGespeichert={() => {
-                        unterlagen.ladeLohnabrechnungenNeu();
-                        void unterlagen.ladeJahre();
-                    }}
-                    onSchliessen={() => setSammelOffen(false)}
-                />
             )}
+        >
+            <div className="space-y-4">
+                <UnterlagenFilter
+                    jahr={unterlagen.jahr}
+                    verfuegbareJahre={unterlagen.verfuegbareJahre}
+                    onJahr={unterlagen.setJahr}
+                    anzahlText={trefferText(lohnGesamt, 'Lohnabrechnung', 'Lohnabrechnungen')}
+                >
+                    <div className="w-48">
+                        <Label htmlFor="lohnabrechnungen-monat">Monat</Label>
+                        <Select
+                            id="lohnabrechnungen-monat"
+                            value={unterlagen.monat}
+                            onChange={unterlagen.setMonat}
+                            options={MONAT_OPTIONEN}
+                        />
+                    </div>
+                    <div className="w-64">
+                        <Label htmlFor="lohnabrechnungen-steuerberater">Steuerberater</Label>
+                        <Select
+                            id="lohnabrechnungen-steuerberater"
+                            value={unterlagen.steuerberaterFilter}
+                            onChange={unterlagen.setSteuerberaterFilter}
+                            options={[
+                                { value: 'ALL', label: 'Alle anzeigen' },
+                                ...steuerberater.map(sb => ({ value: sb.id.toString(), label: sb.name }))
+                            ]}
+                        />
+                    </div>
+                </UnterlagenFilter>
+                {sammelOffen && (
+                    <SammelZuordnenDialog
+                        onGespeichert={() => {
+                            unterlagen.ladeLohnabrechnungenNeu();
+                            void unterlagen.ladeJahre();
+                        }}
+                        onSchliessen={() => setSammelOffen(false)}
+                    />
+                )}
 
-            <LohnabrechnungenInhalt
-                lohnabrechnungen={lohnabrechnungen}
-                laedt={lohnLaedt}
-                fehler={lohnFehler}
-                onNeuLaden={unterlagen.ladeLohnabrechnungenNeu}
-                onVorschau={setVorschau}
-                onBearbeiten={setBearbeiten}
-            />
-            {lohnGesamt > 0 && (
-                <SeitenLeiste
-                    seite={unterlagen.lohnSeite}
-                    seitenGroesse={LOHNABRECHNUNGEN_JE_SEITE}
-                    gesamt={lohnGesamt}
-                    einheit={lohnGesamt === 1 ? 'Lohnabrechnung' : 'Lohnabrechnungen'}
+                <LohnabrechnungenInhalt
+                    lohnabrechnungen={lohnabrechnungen}
                     laedt={lohnLaedt}
-                    onSeite={unterlagen.setLohnSeite}
+                    fehler={lohnFehler}
+                    onNeuLaden={unterlagen.ladeLohnabrechnungenNeu}
+                    onVorschau={setVorschau}
+                    onBearbeiten={setBearbeiten}
                 />
-            )}
-            {bearbeiten && (
-                // Neu laden hält Jahr, Monat, Steuerberater und Seite: nur der Listenstand zählt hoch.
-                <LohnabrechnungBearbeitenDialog
-                    lohnabrechnung={bearbeiten}
-                    onGespeichert={unterlagen.ladeLohnabrechnungenNeu}
-                    onSchliessen={() => setBearbeiten(null)}
-                />
-            )}
-            {vorschau?.hatPdf && vorschau.downloadUrl && (
-                <DocumentPreviewModal
-                    doc={{ url: vorschau.downloadUrl, title: `Lohnabrechnung ${vorschau.mitarbeiterName} ${lohnabrechnungTitel(vorschau)}` }}
-                    isPdf={true}
-                    onClose={() => setVorschau(null)}
-                />
-            )}
-        </div>
+                {lohnGesamt > 0 && (
+                    <SeitenLeiste
+                        seite={unterlagen.lohnSeite}
+                        seitenGroesse={LOHNABRECHNUNGEN_JE_SEITE}
+                        gesamt={lohnGesamt}
+                        einheit={lohnGesamt === 1 ? 'Lohnabrechnung' : 'Lohnabrechnungen'}
+                        laedt={lohnLaedt}
+                        onSeite={unterlagen.setLohnSeite}
+                    />
+                )}
+                {bearbeiten && (
+                    // Neu laden hält Jahr, Monat, Steuerberater und Seite: nur der Listenstand zählt hoch.
+                    <LohnabrechnungBearbeitenDialog
+                        lohnabrechnung={bearbeiten}
+                        onGespeichert={unterlagen.ladeLohnabrechnungenNeu}
+                        onSchliessen={() => setBearbeiten(null)}
+                    />
+                )}
+                {vorschau?.hatPdf && vorschau.downloadUrl && (
+                    <DocumentPreviewModal
+                        doc={{ url: vorschau.downloadUrl, title: `Lohnabrechnung ${vorschau.mitarbeiterName} ${lohnabrechnungTitel(vorschau)}` }}
+                        isPdf={true}
+                        onClose={() => setVorschau(null)}
+                    />
+                )}
+            </div>
+        </ThemenKarte>
     );
 }
 
@@ -130,7 +137,7 @@ function LohnabrechnungenInhalt({ lohnabrechnungen, laedt, fehler, onNeuLaden, o
         return (
             <div className="flex flex-col items-center gap-3 py-12 text-sm text-slate-600 bg-slate-50 rounded-lg border border-dashed border-slate-200">
                 Lohnabrechnungen konnten nicht geladen werden.
-                <Button variant="outline" size="sm" onClick={onNeuLaden}>Erneut versuchen</Button>
+                <Button variant="outline" size="sm" onClick={onNeuLaden}>Neu laden</Button>
             </div>
         );
     }

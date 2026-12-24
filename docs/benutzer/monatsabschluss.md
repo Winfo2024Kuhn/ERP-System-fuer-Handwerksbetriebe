@@ -6,7 +6,7 @@ Geschäftsführer und Mitarbeiter ohne Zeiterfassung haben keinen Monatsabschlus
 
 ## Ab wann abgeschlossen werden muss
 
-Die Glocke erinnert unter „Zeiten prüfen“ an Monate, die noch nicht abgeschlossen sind. Hat der Betrieb die Zeiterfassung erst später eingeführt, unter **Einstellungen → Zeiterfassung** im Feld „Zeiterfassung eingeführt am“ (Karte „Start der Zeiterfassung“) das Datum eintragen. Monate davor müssen dann nicht mehr abgeschlossen werden; der Monat des Einführungstags selbst schon. Ohne Datum gilt das Eintrittsdatum bzw. die erste Buchung jedes Mitarbeiters.
+Die Glocke erinnert unter „Zeiten prüfen“ an Monate, die noch nicht abgeschlossen sind. Hat der Betrieb die Zeiterfassung erst später eingeführt, unter **Einstellungen → Zeiterfassung → Start der Zeiterfassung** im Feld „Zeiterfassung eingeführt am“ das Datum eintragen. Monate davor müssen dann nicht mehr abgeschlossen werden; der Monat des Einführungstags selbst schon. Ohne Datum gilt das Eintrittsdatum bzw. die erste Buchung jedes Mitarbeiters.
 
 ## Zeiten prüfen und auswählen
 

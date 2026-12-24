@@ -2,6 +2,7 @@ import { type Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { listenSeite, stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
+import { firmaThema } from './hilfen/firma';
 
 const ARBEITSZEIT = {
     montagStunden: 8, dienstagStunden: 8, mittwochStunden: 8, donnerstagStunden: 8,
@@ -95,11 +96,14 @@ test('Systemeingaben Task9: Firmenfarbe und ganze Mahntage', async ({ page }, te
         if (path === '/api/firma/bg-beitraege') return json(route, { eintraege: [], gesamt: 0, seite: 0, seitenGroesse: 10 });
         return json(route, []);
     });
-    await page.goto('/firma');
+    await page.goto('/firma?reiter=firma&unterreiter=mahnverfahren');
     const days = page.getByRole('textbox', { name: 'Tage nach Fälligkeit' });
     await days.fill(''); await page.getByRole('button', { name: 'Speichern', exact: true }).click(); expect(saves).toHaveLength(0);
     await days.fill('8,5'); await page.getByRole('button', { name: 'Speichern', exact: true }).click(); expect(saves).toHaveLength(0);
-    await days.fill('8');
+    await days.fill('8'); await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect.poll(() => saves.length).toBe(1); expect(saves[0]).toMatchObject({ tageBisZahlungserinnerung: 8, firmenfarbe: '#500010' });
+    await expect(page.getByText('Alles gespeichert')).toBeVisible();
+    await firmaThema(page, /^Logo und Firmenfarbe/).click();
     await page.getByRole('button', { name: 'Firmenfarbe wählen', exact: true }).click();
     const palette = page.getByRole('dialog', { name: 'Firmenfarbe wählen auswählen' });
     await expect(palette).toBeVisible();
@@ -107,8 +111,9 @@ test('Systemeingaben Task9: Firmenfarbe und ganze Mahntage', async ({ page }, te
     await page.screenshot({ path: testInfo.outputPath('firmenfarbe.png') });
     await palette.getByRole('button', { name: 'Rose (#e11d48)' }).click();
     await page.getByRole('button', { name: 'Speichern', exact: true }).click();
-    await expect.poll(() => saves.length).toBe(1); expect(saves[0]).toMatchObject({ tageBisZahlungserinnerung: 8, firmenfarbe: '#e11d48' });
-    await page.getByRole('button', { name: /Unfallversicherung/ }).click();
+    await expect.poll(() => saves.length).toBe(2); expect(saves[1]).toMatchObject({ tageBisZahlungserinnerung: 8, firmenfarbe: '#e11d48' });
+    await expect(page.getByText('Alles gespeichert')).toBeVisible();
+    await page.getByRole('tab', { name: /Unfallversicherung/ }).click();
     const percent = page.getByRole('textbox', { name: 'Eigener Satz, solange kein Bescheid vorliegt' });
     await percent.click(); await expect(percent).toHaveValue(''); await percent.fill('8,5');
     await expect(page.locator('input[type="number"],input[type="color"],select')).toHaveCount(0);

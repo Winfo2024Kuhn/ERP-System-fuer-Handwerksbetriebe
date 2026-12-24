@@ -60,12 +60,8 @@ async function stubbe(
 
 test('Hilfsprogramm für Windows herunterladen und Befehl für den Mac erstellen', async ({ page }, info) => {
     const downloadAufrufe = await stubbe(page);
-    await page.goto('/einstellungen#dateien');
+    await page.goto('/einstellungen#dateien/oeffnen');
 
-    // Erst die Daten: das Feld zeigt die gespeicherte Netzwerk-Adresse.
-    await expect(page.getByLabel('Netzwerk-Adresse für Kollegen (optional)')).toHaveValue('\\\\server\\zeichnungen');
-    // Ganze Karte ins Bild: bis zum letzten Satz der Mac-Beschreibung rollen.
-    await page.getByText('mit dem Programm, das dort dafür eingestellt ist.', { exact: false }).scrollIntoViewIfNeeded();
     await expect(page.getByRole('heading', { name: 'Dateien direkt am PC öffnen' })).toBeInViewport();
     const windows = page.getByRole('button', { name: 'Für Windows herunterladen' });
     const mac = page.getByRole('button', { name: 'Befehl für Mac erstellen' });
@@ -74,7 +70,7 @@ test('Hilfsprogramm für Windows herunterladen und Befehl für den Mac erstellen
     await expect(page.getByText('Nur bei dieser Datei aus dem ERP: Warnt Windows', { exact: false })).toBeVisible();
     await expect(page.getByText('ohne Download und ohne Warnung von macOS', { exact: false })).toBeVisible();
     await expect(page.getByText('Administrator-Rechte sind nicht nötig.', { exact: false })).toHaveCount(2);
-    await expect(page.getByText(/Bitte erst speichern|Trag oben zuerst/)).toHaveCount(0);
+    await expect(page.getByText(/noch nicht gespeichert|Trag zuerst/)).toHaveCount(0);
     // vite preview läuft auf http: der dezente Hinweis zur https-Adresse steht in der Karte.
     await expect(page.getByText('Du nutzt das Programm gerade über http.', { exact: false })).toBeVisible();
     await designPruefung(page, info, 'einstellungen-dateien-oeffnen-karte', { primaerAktion: windows });
@@ -106,7 +102,7 @@ test('Hilfsprogramm für Windows herunterladen und Befehl für den Mac erstellen
     await expect(befehlFeld).toHaveValue(MAC_BEFEHL);
     await expect(page.getByText('Am Mac das Programm „Terminal“ öffnen', { exact: false })).toBeVisible();
     await expect(page.getByText('Befehl einfügen (⌘ + V) und Enter drücken.')).toBeVisible();
-    await expect(page.getByText('Warten, bis „Fertig!“ erscheint – dann kann das Fenster zu.')).toBeVisible();
+    await expect(page.getByText('Warten, bis „Fertig!“ erscheint. Dann kann das Fenster zu.')).toBeVisible();
     await expect(page.getByText('Der Befehl gilt 10 Minuten und nur ein einziges Mal.', { exact: false })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Kopieren' })).toBeVisible();
     const neuerBefehl = page.getByRole('button', { name: 'Neuen Befehl erstellen' });
@@ -134,17 +130,19 @@ test('Ohne Netzwerk-Adresse bleiben die Knöpfe gesperrt, bis sie gespeichert is
 
     const feld = page.getByLabel('Netzwerk-Adresse für Kollegen (optional)');
     await expect(feld).toHaveValue('');
+    await page.getByRole('link', { name: 'Dateien am PC öffnen' }).click();
     const windows = page.getByRole('button', { name: 'Für Windows herunterladen' });
     const mac = page.getByRole('button', { name: 'Befehl für Mac erstellen' });
-    await expect(page.getByText('Trag oben zuerst die Netzwerk-Adresse ein', { exact: false })).toBeVisible();
+    await expect(page.getByText('Trag zuerst unter „Ablageort“ die Netzwerk-Adresse ein', { exact: false })).toBeVisible();
     await expect(windows).toBeDisabled();
     await expect(mac).toBeDisabled();
 
     // Getippt, aber nicht gespeichert: weiterhin gesperrt, mit Hinweis aufs Speichern.
+    await page.getByRole('link', { name: /Ablageort/ }).click();
     await feld.fill('\\\\server\\zeichnungen');
-    await expect(page.getByText('Bitte erst speichern – das Hilfsprogramm bekommt die gespeicherte Adresse.')).toBeVisible();
+    await page.getByRole('link', { name: 'Dateien am PC öffnen' }).click();
+    await expect(page.getByText('Die neue Netzwerk-Adresse ist noch nicht gespeichert.', { exact: false })).toBeVisible();
     await expect(windows).toBeDisabled();
-    await page.getByText('mit dem Programm, das dort dafür eingestellt ist.', { exact: false }).scrollIntoViewIfNeeded();
     await designPruefung(page, info, 'einstellungen-dateien-oeffnen-ungespeichert');
     expect(downloadAufrufe).toEqual([]);
 });
@@ -162,9 +160,6 @@ test('Ordner-Freigabe des ERP: Adresse übernehmen und speichern, Windows-Anleit
     await expect(page.getByRole('button', { name: 'So gibst du den Ordner im Netzwerk frei' })).toHaveCount(0);
     await expect(page.getByLabel('Ordner auf diesem Rechner')).toHaveValue(freigabePfad);
     await expect(hinweis.getByText('So würden die Links ins Leere zeigen', { exact: false })).toHaveCount(0);
-    // Gespeichert ist noch die alte Adresse: die Einrichtung hätte die Zugangsdaten noch nicht dabei.
-    const launcherErstSpeichern = page.getByText('Erst oben die Adresse der Ordner-Freigabe eintragen und speichern', { exact: false });
-    await expect(launcherErstSpeichern).toBeVisible();
     const eintragen = hinweis.getByRole('button', { name: 'Diese Adresse eintragen' });
     await designPruefung(page, info, 'einstellungen-dateien-container-freigabe', { primaerAktion: eintragen });
 
@@ -174,7 +169,7 @@ test('Ordner-Freigabe des ERP: Adresse übernehmen und speichern, Windows-Anleit
     const erklaerung = page.getByRole('dialog', { name: 'Ordner-Freigabe des ERP' });
     await expect(erklaerung).toContainText('Das ERP-Paket bringt eine eigene Ordner-Freigabe mit.');
     await expect(erklaerung).toContainText('nur im eigenen Tailscale-Netz erreichbar');
-    await expect(erklaerung).toContainText('nur der Weg dorthin ändert sich');
+    await expect(erklaerung).toContainText('Nur der Weg dorthin ändert sich');
     await designPruefung(page, info, 'einstellungen-dateien-container-freigabe-info');
     expect(await erklaerung.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
     await page.keyboard.press('Escape');
@@ -184,14 +179,22 @@ test('Ordner-Freigabe des ERP: Adresse übernehmen und speichern, Windows-Anleit
     await expect(feld).toHaveValue(freigabe);
     await expect(hinweis.getByText('Eingetragen')).toBeVisible();
     await expect(eintragen).toHaveCount(0);
-    await expect(page.getByText('Bitte erst speichern – das Hilfsprogramm bekommt die gespeicherte Adresse.')).toBeVisible();
-    await launcherErstSpeichern.scrollIntoViewIfNeeded();
+    // Gespeichert ist noch die alte Adresse: die Einrichtung hätte die Zugangsdaten noch nicht dabei.
+    await page.getByRole('link', { name: 'Dateien am PC öffnen' }).click();
+    const launcherErstSpeichern = page.getByText('Trag erst unter „Ablageort“ die Adresse der Ordner-Freigabe ein und speichere sie.', { exact: false });
+    await expect(launcherErstSpeichern).toBeVisible();
+    await expect(page.getByText('Die neue Netzwerk-Adresse ist noch nicht gespeichert.', { exact: false })).toBeVisible();
     await designPruefung(page, info, 'einstellungen-dateien-container-freigabe-eingetragen');
 
+    // Zurück zum Ablageort: die Eingabe ist noch da und lässt sich speichern.
+    await page.getByRole('link', { name: /Ablageort/ }).click();
+    await expect(feld).toHaveValue(freigabe);
     const speichern = page.waitForRequest((req) => req.method() === 'PUT' && new URL(req.url()).pathname === '/api/settings/datei-ordner');
-    await page.getByRole('button', { name: 'Datei-Ordner speichern' }).click();
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click();
     expect((await speichern).postDataJSON()).toEqual({ pfad: freigabePfad, networkUrl: freigabe });
-    await expect(page.getByText(/Bitte erst speichern/)).toHaveCount(0);
+    await expect(page.getByText('Alles gespeichert')).toBeVisible();
+    await page.getByRole('link', { name: 'Dateien am PC öffnen' }).click();
+    await expect(page.getByText(/noch nicht gespeichert/)).toHaveCount(0);
     // Jetzt ist die Adresse der Freigabe gespeichert: die Einrichtung bringt Benutzer und Passwort mit.
     await expect(page.getByText('Benutzer und Passwort für den Ordner stecken schon in der Einrichtung', { exact: false })).toBeVisible();
     await expect(launcherErstSpeichern).toHaveCount(0);

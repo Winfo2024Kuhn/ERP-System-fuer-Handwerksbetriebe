@@ -39,7 +39,7 @@ describe('SteuerberaterDialog', () => {
         expect(d.getByLabelText('Haupt-E-Mail (für die Erkennung von BWA und Lohnabrechnungen) *')).toBeInTheDocument();
         expect(d.getByLabelText('Gültig ab')).toBeInTheDocument();
         expect(d.getByLabelText('Gültig bis')).toBeInTheDocument();
-        const haken = d.getByRole('checkbox', { name: 'Auch andere E-Mail-Adressen der Kanzlei erkennen' });
+        const haken = d.getByRole('switch', { name: 'Auch andere E-Mail-Adressen der Kanzlei erkennen' });
         expect(haken).not.toHaveAttribute('title');
         expect(haken).not.toHaveAttribute('aria-label');
         expect(d.getByRole('button', { name: /Mehr zu/ })).toBeInTheDocument();
@@ -102,28 +102,28 @@ describe('SteuerberaterDialog', () => {
         expect(await screen.findByText('Steuerberater gespeichert.')).toBeVisible();
         expect(screen.queryByRole('dialog', { name: 'Neuer Steuerberater' })).toBeNull();
     });
-    it('erklärt im Info-Button, dass der Haken bei Freemail-Adressen nicht greift', async () => {
+    it('erklärt im Info-Button, dass der Schalter bei Freemail-Adressen nicht greift', async () => {
         const user = userEvent.setup();
         rendern();
         await user.click(screen.getByRole('button', { name: 'Öffnen' }));
         const dialog = screen.getByRole('dialog', { name: 'Neuer Steuerberater' });
         await user.click(within(dialog).getByRole('button', { name: /Mehr zu/ }));
         expect(await screen.findByText(/Bei Adressen von gmx\.de, web\.de, gmail\.com, t-online\.de/)).toBeVisible();
-        expect(screen.getByText(/Ohne Haken werden nur die Haupt-E-Mail und die weiteren E-Mail-Adressen ausgewertet\./)).toBeVisible();
+        expect(screen.getByText(/Ausgeschaltet werden nur die Haupt-E-Mail und die weiteren E-Mail-Adressen ausgewertet\./)).toBeVisible();
         expect(screen.getByText(/von der Haupt-E-Mail oder einer der weiteren E-Mail-Adressen/)).toBeVisible();
     });
 
-    it('zeigt bei Freemail-Haupt-E-Mail und gesetztem Haken einen Hinweis', async () => {
+    it('zeigt bei Freemail-Haupt-E-Mail und eingeschaltetem Schalter einen Hinweis', async () => {
         const user = userEvent.setup();
         rendern();
         await user.click(screen.getByRole('button', { name: 'Öffnen' }));
         const d = within(screen.getByRole('dialog', { name: 'Neuer Steuerberater' }));
-        const hinweis = /gilt der Haken nicht/;
+        const hinweis = /gilt der Schalter nicht/;
         await user.type(d.getByLabelText(/^Haupt-E-Mail/), 'max.mustermann@gmx.de');
         expect(d.getByText(hinweis)).toHaveTextContent(
-            'Die Haupt-E-Mail liegt bei einem freien Anbieter. Dort gilt der Haken nicht, erkannt werden nur die eingetragenen Adressen.',
+            'Die Haupt-E-Mail liegt bei einem freien Anbieter. Dort gilt der Schalter nicht, erkannt werden nur die eingetragenen Adressen.',
         );
-        await user.click(d.getByRole('checkbox', { name: 'Auch andere E-Mail-Adressen der Kanzlei erkennen' }));
+        await user.click(d.getByRole('switch', { name: 'Auch andere E-Mail-Adressen der Kanzlei erkennen' }));
         expect(d.queryByText(hinweis)).toBeNull();
     });
 
@@ -132,6 +132,6 @@ describe('SteuerberaterDialog', () => {
         rendern();
         await user.click(screen.getByRole('button', { name: 'Bearbeiten öffnen' }));
         const d = within(screen.getByRole('dialog', { name: 'Steuerberater bearbeiten' }));
-        expect(d.queryByText(/gilt der Haken nicht/)).toBeNull();
+        expect(d.queryByText(/gilt der Schalter nicht/)).toBeNull();
     });
 });

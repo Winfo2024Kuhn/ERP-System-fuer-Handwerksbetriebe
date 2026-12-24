@@ -3,7 +3,9 @@ import { AlertCircle, CheckCircle2, CircleSlash, Clock, Eye, Inbox, Mail, Pencil
 import { Button } from '../../../ui/button';
 import { useToast } from '../../../ui/toast';
 import { useConfirm } from '../../../ui/confirm-dialog';
-import { SectionLoading, SettingsCard } from '../../settingsUi';
+import { SectionLoading } from '../../settingsUi';
+import { ThemenKarte } from '../../../themen/ThemenKarte';
+import { HintergrundInfo } from '../../../ui/info-button';
 import { parseErrorMessage } from '../../settingsApi';
 import { cn } from '../../../../lib/utils';
 import {
@@ -97,34 +99,25 @@ export function PostfachSettings({ onSaved }: { onSaved?: () => void }) {
         }
     };
 
-    if (laedt) return <SectionLoading />;
-
     return (
-        <SettingsCard
+        <ThemenKarte
             icon={<Mail className="h-5 w-5 text-rose-600" aria-hidden="true" />}
-            title="Postfächer"
-            description={
-                <p>
-                    Jedes Postfach ist ein echtes E-Mail-Konto deines Betriebs, z. B. info@, rechnungen@
-                    oder max@. Das System ruft neue Mails aus allen eingeschalteten Postfächern ab und
-                    verschickt aus ihnen. Wer welches Postfach als eigenes hat, legst du bei den
-                    Benutzern fest.
-                </p>
-            }
-        >
-            <div className="mb-4 flex justify-end">
-                <Button size="sm" onClick={() => oeffneDialog(null)}>
-                    <Plus className="h-4 w-4" />
+            titel="Postfächer"
+            info={<PostfaecherInfo />}
+            satz="Alle E-Mail-Konten deines Betriebs, z. B. info@, rechnungen@ oder max@."
+            aktion={!laedt && (
+                <Button onClick={() => oeffneDialog(null)}>
+                    <Plus className="h-4 w-4" aria-hidden="true" />
                     Neues Postfach
                 </Button>
-            </div>
-
-            {ladeFehler ? (
+            )}
+        >
+            {laedt ? <SectionLoading /> : ladeFehler ? (
                 <div role="alert" className="flex flex-col items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 sm:flex-row sm:items-center sm:justify-between">
                     <span className="flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden="true" />{ladeFehler}</span>
                     <Button variant="outline" size="sm" onClick={() => void laden()}>
                         <RefreshCw className="h-4 w-4" />
-                        Erneut laden
+                        Neu laden
                     </Button>
                 </div>
             ) : postfaecher.length === 0 ? (
@@ -143,7 +136,7 @@ export function PostfachSettings({ onSaved }: { onSaved?: () => void }) {
                         const StatusIcon = statusStil[status.art].icon;
                         const sichtbar = beschreibeSichtbarkeit(postfach);
                         return (
-                            <li key={postfach.id} className={cn('flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between',
+                            <li key={postfach.id} className={cn('flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start sm:justify-between',
                                 !postfach.aktiv && 'bg-slate-50/70')}>
                                 <div className="min-w-0 flex-1 space-y-1">
                                     <div className="flex flex-wrap items-center gap-2">
@@ -166,43 +159,45 @@ export function PostfachSettings({ onSaved }: { onSaved?: () => void }) {
                                         )}
                                     </div>
                                     {postfach.anzeigename && <p className="text-sm text-slate-600">{postfach.anzeigename}</p>}
-                                    <p className={cn('flex items-start gap-1.5 text-xs', statusStil[status.art].klasse)}>
-                                        <StatusIcon className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                        <span>{status.text}</span>
-                                    </p>
-                                    <p className="flex items-start gap-1.5 text-xs text-slate-500">
-                                        <Users className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                        <span>
-                                            {postfach.zugewieseneBenutzer.length > 0
-                                                ? postfach.zugewieseneBenutzer.map(b => b.displayName).join(', ')
-                                                : 'Keinem Benutzer als eigenes Postfach zugeordnet'}
-                                        </span>
-                                    </p>
-                                    <p className="flex items-start gap-1.5 text-xs text-slate-500" title={sichtbar.vollstaendig}
-                                        data-testid="postfach-sichtbarkeit">
-                                        <Eye className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                        <span className="min-w-0">
-                                            Sichtbar: {sichtbar.text}
-                                            {sichtbar.weitere > 0 && (
-                                                <>
-                                                    <span aria-hidden="true" className="ml-1 rounded-full bg-slate-100 px-1.5 py-px font-medium text-slate-600">
-                                                        +{sichtbar.weitere}
-                                                    </span>
-                                                    <span className="sr-only">, insgesamt: {sichtbar.vollstaendig}</span>
-                                                </>
-                                            )}
-                                            {!immerFuerAlleSichtbar(postfach) && (
-                                                <>
-                                                    {' · '}
-                                                    <a href="#berechtigungen"
-                                                        aria-label={`Sichtbarkeit von ${postfach.emailAdresse} unter Abteilungen & Rechte ändern`}
-                                                        className="font-medium text-rose-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded">
-                                                        ändern
-                                                    </a>
-                                                </>
-                                            )}
-                                        </span>
-                                    </p>
+                                    <div className="flex flex-wrap gap-x-5 gap-y-1">
+                                        <p className={cn('flex items-start gap-1.5 text-xs', statusStil[status.art].klasse)}>
+                                            <StatusIcon className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                            <span>{status.text}</span>
+                                        </p>
+                                        <p className="flex items-start gap-1.5 text-xs text-slate-500">
+                                            <Users className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                            <span>
+                                                {postfach.zugewieseneBenutzer.length > 0
+                                                    ? postfach.zugewieseneBenutzer.map(b => b.displayName).join(', ')
+                                                    : 'Keinem Benutzer als eigenes Postfach zugeordnet'}
+                                            </span>
+                                        </p>
+                                        <p className="flex items-start gap-1.5 text-xs text-slate-500" title={sichtbar.vollstaendig}
+                                            data-testid="postfach-sichtbarkeit">
+                                            <Eye className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                            <span className="min-w-0">
+                                                Sichtbar: {sichtbar.text}
+                                                {sichtbar.weitere > 0 && (
+                                                    <>
+                                                        <span aria-hidden="true" className="ml-1 rounded-full bg-slate-100 px-1.5 py-px font-medium text-slate-600">
+                                                            +{sichtbar.weitere}
+                                                        </span>
+                                                        <span className="sr-only">, insgesamt: {sichtbar.vollstaendig}</span>
+                                                    </>
+                                                )}
+                                                {!immerFuerAlleSichtbar(postfach) && (
+                                                    <>
+                                                        {' · '}
+                                                        <a href="#berechtigungen/postfaecher"
+                                                            aria-label={`Sichtbarkeit von ${postfach.emailAdresse} unter Abteilungen & Rechte ändern`}
+                                                            className="font-medium text-rose-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded">
+                                                            ändern
+                                                        </a>
+                                                    </>
+                                                )}
+                                            </span>
+                                        </p>
+                                    </div>
                                 </div>
                                 <div className="flex shrink-0 gap-1">
                                     <Button variant="ghost" size="sm" onClick={() => oeffneDialog(postfach)}
@@ -237,6 +232,16 @@ export function PostfachSettings({ onSaved }: { onSaved?: () => void }) {
                     onSaved={() => void nachSpeichern()}
                 />
             )}
-        </SettingsCard>
+        </ThemenKarte>
+    );
+}
+
+function PostfaecherInfo() {
+    return (
+        <HintergrundInfo
+            titel="Postfächer"
+            hintergrund="Jedes Postfach ist ein echtes E-Mail-Konto deines Betriebs. Das System ruft neue Mails aus allen eingeschalteten Postfächern ab und verschickt aus ihnen."
+            wirkung="Wer welches Postfach als eigenes hat, legst du bei den Benutzern fest. Wer die Mails eines Postfachs sieht, legst du unter „Abteilungen & Rechte“ fest."
+        />
     );
 }

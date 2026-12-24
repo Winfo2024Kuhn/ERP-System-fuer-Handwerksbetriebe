@@ -81,11 +81,11 @@ describe('AbteilungenVerwaltenKarte', () => {
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
-    it('meldet einen Ladefehler mit „Erneut laden“', async () => {
+    it('meldet einen Ladefehler mit „Neu laden“', async () => {
         vi.stubGlobal('fetch', vi.fn(async () => json({}, 500)));
         zeige();
         expect(await screen.findByRole('alert')).toHaveTextContent('Abteilungen konnten nicht geladen werden.');
-        expect(screen.getByRole('button', { name: /Erneut laden/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Neu laden/ })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Abteilung hinzufügen/ })).not.toBeInTheDocument();
     });
 

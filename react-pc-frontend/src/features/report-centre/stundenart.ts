@@ -9,7 +9,7 @@ import type { InfoText } from './berichtTypen';
 export type Stundenart = 'SOLL' | 'IST';
 
 /** Pfad der Einstellung (Reiter Zeiterfassung). */
-export const STUNDENART_EINSTELLUNG_PFAD = '/einstellungen#zeiterfassung';
+export const STUNDENART_EINSTELLUNG_PFAD = '/einstellungen#zeiterfassung/steuerberater';
 
 /** „Sollstunden“ / „Iststunden“. */
 export function stundenartName(art: Stundenart): string {

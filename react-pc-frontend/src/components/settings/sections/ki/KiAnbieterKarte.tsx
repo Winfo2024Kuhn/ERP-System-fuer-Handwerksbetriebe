@@ -21,6 +21,7 @@ import {
     testeKiAnbieter,
 } from '../../../../features/ki/kiEinstellungenApi';
 import type { KiAnbieter, KiEinstellungen, KiFaehigkeit, KiModellAuswahl } from '../../../../features/ki/kiEinstellungenApi';
+import { useUngespeichert } from '../../../themen/useUngespeichert';
 import { KiModelleInfo, KiSchluesselInfo } from './kiInfos';
 import { KiModellSuche } from './KiModellSuche';
 import type { KiModellListeZustand } from '../../../../features/ki/useKiModellListe';
@@ -95,7 +96,7 @@ export const KiAnbieterKarte = forwardRef<HTMLButtonElement, KiAnbieterKarteProp
                 }}
                 onKeyDown={onPfeilTaste}
                 className={cn(
-                    'flex w-full items-start gap-3 rounded-t-lg p-4 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rose-500',
+                    'flex w-full items-start gap-3 rounded-t-lg px-4 py-2.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rose-500',
                     gewaehlt ? 'bg-rose-50/60 cursor-default' : 'hover:bg-slate-50 cursor-pointer',
                     wahlGesperrt && !gewaehlt && 'cursor-wait',
                 )}
@@ -149,7 +150,7 @@ export const KiAnbieterKarte = forwardRef<HTMLButtonElement, KiAnbieterKarteProp
                     </span>
                     <span id={beschreibungId} className="mt-1 block text-sm text-slate-500">
                         {anbieter.beschreibung}
-                        <span className="mt-2 block text-xs text-slate-600">
+                        <span className="mt-1 block text-xs text-slate-600">
                             <span className="font-medium text-slate-700">Kann: </span>
                             {anbieter.faehigkeiten.length > 0 ? anbieter.faehigkeiten.map(faehigkeitText).join(', ') : '–'}
                         </span>
@@ -163,7 +164,7 @@ export const KiAnbieterKarte = forwardRef<HTMLButtonElement, KiAnbieterKarteProp
                 </span>
             </button>
 
-            <div className="space-y-4 border-t border-slate-100 p-4">
+            <div className="space-y-2 border-t border-slate-100 px-4 py-2.5">
                 <SchluesselBereich anbieter={anbieter} verschluesselungBereit={verschluesselungBereit} onAenderung={onAenderung} />
                 <ModelleBereich anbieter={anbieter} onAenderung={onAenderung} modellListe={modellListe} />
             </div>
@@ -203,6 +204,7 @@ function SchluesselBereich({ anbieter, verschluesselungBereit, onAenderung }: Be
     const gesperrt = anbieter.schluesselVerschluesselt && !verschluesselungBereit;
     const sperrHinweisId = `${id}-sperre`;
     const beschaeftigt = saving || removing;
+    useUngespeichert(apiKey.trim() !== '', { was: `dem Schlüssel für ${anbieter.name}`, speichert: saving });
 
     const speichern = () => {
         const wert = apiKey.trim();
@@ -272,7 +274,7 @@ function SchluesselBereich({ anbieter, verschluesselungBereit, onAenderung }: Be
                     Der Server ist noch nicht für verschlüsselte Zugangsdaten eingerichtet. Bitte den Betreuer des Programms fragen.
                 </p>
             )}
-            <div className="flex flex-col gap-2 lg:flex-row lg:items-end">
+            <div className="flex flex-col gap-2">
                 <PasswordField
                     id={`${id}-schluessel`}
                     label={`Schlüssel für ${anbieter.name}`}
@@ -283,7 +285,6 @@ function SchluesselBereich({ anbieter, verschluesselungBereit, onAenderung }: Be
                     disabled={gesperrt}
                     beschreibungId={gesperrt ? sperrHinweisId : undefined}
                     info={anbieter.schluesselVerschluesselt ? <KiSchluesselInfo anbieterName={anbieter.name} /> : undefined}
-                    className="flex-1 lg:max-w-md"
                 />
                 <div className="flex flex-wrap gap-2">
                     <span title={testGrund}>
@@ -307,6 +308,20 @@ function SchluesselBereich({ anbieter, verschluesselungBereit, onAenderung }: Be
                             {saving ? 'Wird gespeichert …' : 'Schlüssel speichern'}
                         </Button>
                     </span>
+                    {anbieter.schluesselGesetzt && (
+                        <Button
+                            variant="ghost"
+                            onClick={() => void entfernen()}
+                            disabled={beschaeftigt}
+                            aria-label={`Schlüssel für ${anbieter.name} löschen`}
+                            title="Schlüssel löschen"
+                            className="ml-auto px-2.5 text-red-600 hover:bg-red-50 hover:text-red-700"
+                        >
+                            {removing
+                                ? <Loader2 aria-hidden="true" className="w-4 h-4 motion-safe:animate-spin" />
+                                : <Trash2 aria-hidden="true" className="w-4 h-4" />}
+                        </Button>
+                    )}
                 </div>
             </div>
 
@@ -316,29 +331,11 @@ function SchluesselBereich({ anbieter, verschluesselungBereit, onAenderung }: Be
                 <p role="alert" className="mt-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
                     <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>
-                        Der gespeicherte Schlüssel lässt sich auf diesem Server nicht entschlüsseln – meist, weil der
+                        Der gespeicherte Schlüssel lässt sich auf diesem Server nicht entschlüsseln, meist weil der
                         Server neu aufgesetzt oder umgezogen wurde. Bitte den Schlüssel oben neu eintragen. Bis dahin
                         ist {anbieter.name} aus, und kein anderer Anbieter springt dafür ein.
                     </span>
                 </p>
-            )}
-
-            {anbieter.schluesselGesetzt && (
-                <div className="mt-2">
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => void entfernen()}
-                        disabled={beschaeftigt}
-                        aria-label={`Schlüssel für ${anbieter.name} löschen`}
-                        className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                    >
-                        {removing
-                            ? <Loader2 aria-hidden="true" className="w-4 h-4 motion-safe:animate-spin" />
-                            : <Trash2 aria-hidden="true" className="w-4 h-4" />}
-                        {removing ? 'Wird gelöscht …' : 'Schlüssel löschen'}
-                    </Button>
-                </div>
             )}
         </div>
     );
@@ -398,6 +395,7 @@ function ModelleFormular({ id, anbieter, onAenderung, modellListe }: ModelleProp
     const [speichert, setSpeichert] = useState<'speichern' | 'zuruecksetzen' | null>(null);
 
     const geaendert = anbieter.modelle.some((m) => (entwurf[m.stufe] ?? '').trim() !== modellFeldwert(m));
+    useUngespeichert(geaendert, { was: `den Modellen für ${anbieter.name}`, speichert: speichert !== null });
 
     const senden = (auswahl: KiModellAuswahl, art: 'speichern' | 'zuruecksetzen') => {
         setSpeichert(art);
@@ -428,7 +426,7 @@ function ModelleFormular({ id, anbieter, onAenderung, modellListe }: ModelleProp
 
     return (
         <div id={id} className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="space-y-3">
                 {anbieter.modelle.map((m) => {
                     const feldId = `${id}-${m.stufe}`;
                     return (

@@ -1,3 +1,4 @@
+import { firmaPfad } from '../firma/firmaThemen';
 import { produktiveStundenLink } from '../mitarbeiter/produktiveStunden';
 import type { DatenLuecke } from './stundensatzTypen';
 
@@ -13,7 +14,7 @@ export function behebenZiel(luecke: DatenLuecke, jahr: number): BehebenZiel | nu
             return { pfad: '/zeitkonten', text: 'Arbeitszeit hinterlegen' };
         case 'LOHNABRECHNUNGEN_FEHLEN':
         case 'LOHNABRECHNUNGEN_UNVOLLSTAENDIG':
-            return { pfad: '/firma?reiter=steuerberater&unterreiter=lohnabrechnungen', text: 'Lohnabrechnungen ansehen' };
+            return { pfad: firmaPfad('steuerberater', 'lohnabrechnungen'), text: 'Lohnabrechnungen ansehen' };
         case 'ZEITBUCHUNGEN_FEHLEN': {
             const parameter = new URLSearchParams({ mitarbeiterId: String(luecke.mitarbeiterId), jahr: String(jahr) });
             return { pfad: `/zeitbuchungen?${parameter.toString()}`, text: 'Zeiten ansehen' };

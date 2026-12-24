@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/ui/toast';
 import { ConfirmProvider } from '../../components/ui/confirm-dialog';
 import { ABFRAGE_ABSTAND_MS, TelefonbuchAbgleichEinstellung } from './TelefonbuchAbgleichEinstellung';
+import { MitEinstellung } from '../../components/settings/testHilfen';
+import { ladeTelefonbuchStatus } from './api';
 import { antwort, aufrufe, stubbeFetch } from './telefonTestdaten';
 import type { TelefonbuchAbgleichErgebnis, TelefonbuchStatus } from './types';
 
@@ -66,7 +68,11 @@ function stubbe(stand: Partial<TelefonbuchStatus> = {}, optionen: { ergebnis?: T
 
 function zeige(telefonAnbindungAktiv?: boolean) {
     return render(
-        <ToastProvider><ConfirmProvider><TelefonbuchAbgleichEinstellung telefonAnbindungAktiv={telefonAnbindungAktiv} /></ConfirmProvider></ToastProvider>,
+        <ToastProvider><ConfirmProvider>
+            <MitEinstellung lade={ladeTelefonbuchStatus}>
+                {(einstellung) => <TelefonbuchAbgleichEinstellung einstellung={einstellung} telefonAnbindungAktiv={telefonAnbindungAktiv} />}
+            </MitEinstellung>
+        </ConfirmProvider></ToastProvider>,
     );
 }
 
@@ -227,10 +233,10 @@ describe('TelefonbuchAbgleichEinstellung', () => {
         await waitFor(() => expect(schalter).not.toBeChecked());
     });
 
-    it('zeigt einen Ladefehler mit „Erneut laden“', async () => {
+    it('zeigt einen Ladefehler mit „Neu laden“', async () => {
         stubbeFetch(() => antwort({ message: 'Keine Verbindung zum Server.' }, 500));
         zeige();
-        expect(await screen.findByRole('button', { name: 'Erneut laden' })).toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: 'Neu laden' })).toBeInTheDocument();
         // einmal im Bereich, einmal als Toast
         expect(screen.getAllByText('Keine Verbindung zum Server.')).toHaveLength(2);
     });

@@ -4,6 +4,7 @@ import { Button } from '../../../ui/button';
 import { HintergrundInfo } from '../../../ui/info-button';
 import { Input } from '../../../ui/input';
 import { useToast } from '../../../ui/toast';
+import { useUngespeichert } from '../../../themen/useUngespeichert';
 import { cn } from '../../../../lib/utils';
 import { pruefeTageslimit, speichereKiTageslimit } from '../../../../features/ki/kiEinstellungenApi';
 import type { KiEinstellungen, KiFunktion } from '../../../../features/ki/kiEinstellungenApi';
@@ -29,6 +30,7 @@ export function SpamTagesgrenze({ funktion, onAenderung }: Props) {
     const [fehler, setFehler] = useState<string | null>(null);
     const [speichert, setSpeichert] = useState(false);
     const geaendert = entwurf.trim() !== gespeichert;
+    useUngespeichert(geaendert, { was: 'der Tagesgrenze', speichert });
 
     const speichern = (ereignis?: FormEvent) => {
         ereignis?.preventDefault();

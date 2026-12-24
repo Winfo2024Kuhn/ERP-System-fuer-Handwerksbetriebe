@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useEinstellung } from '../../useEinstellung';
+import { ladePostfaecher } from './postfachRechte';
 import { PostfachSichtbarkeitKarte } from './PostfachSichtbarkeitKarte';
 import { ToastProvider } from '../../../ui/toast';
 import type { PostfachDto } from '../../../../features/email/postfach';
 
 /**
- * Einstellungen → Abteilungen & Rechte: „E-Mail-Postfächer – wer sieht welches Postfach?“
+ * Einstellungen → Abteilungen & Rechte: „Wer sieht welches E-Mail-Postfach?“
  * Nur Dummy-Daten (DSGVO).
  */
 
@@ -68,17 +70,19 @@ const aufrufe = (fetchMock: ReturnType<typeof stubFetch>, url: string) =>
     fetchMock.mock.calls.filter(([u]) => String(u) === url).length;
 
 /** Der Fehlerkasten der Karte (der Toast hat ebenfalls role="alert"). */
-const ladefehlerKasten = async () => (await screen.findByRole('button', { name: /Erneut laden/ })).closest('[role="alert"]');
+const ladefehlerKasten = async () => (await screen.findByRole('button', { name: /Neu laden/ })).closest('[role="alert"]');
 
-const renderKarte = () => render(<ToastProvider><PostfachSichtbarkeitKarte /></ToastProvider>);
+function Probe() {
+    return <PostfachSichtbarkeitKarte einstellung={useEinstellung('postfaecher', ladePostfaecher, 'Postfächer konnten nicht geladen werden.')} />;
+}
+const renderKarte = () => render(<ToastProvider><Probe /></ToastProvider>);
 
 async function zeile(adresse: string) {
     const liste = await screen.findByRole('list', { name: 'Sichtbarkeit der Postfächer' });
     return within(liste).getAllByRole('listitem').find(li => li.textContent?.includes(adresse))!;
 }
 const gruppe = (el: HTMLElement, name: 'Abteilungen' | 'Benutzer') => within(el).getByRole('group', { name });
-const speichernKnopf = (el: HTMLElement, adresse: string) =>
-    within(el).getByRole('button', { name: `Sichtbarkeit für ${adresse} speichern` });
+const speichernKnopf = () => screen.getByRole('button', { name: /^Speichern/ });
 
 afterEach(() => {
     vi.unstubAllGlobals();
@@ -89,7 +93,7 @@ describe('PostfachSichtbarkeitKarte – Anzeige', () => {
         stubFetch([info, max, werkstatt]);
         renderKarte();
 
-        expect(screen.getByText('E-Mail-Postfächer – wer sieht welches Postfach?')).toBeInTheDocument();
+        expect(screen.getByText('Wer sieht welches E-Mail-Postfach?')).toBeInTheDocument();
         const haupt = await zeile('info@musterbetrieb.example');
         expect(within(haupt).getByText('Das Hauptpostfach sieht jeder im Betrieb.')).toBeInTheDocument();
         expect(within(haupt).getByText('Hauptpostfach')).toBeInTheDocument();
@@ -99,8 +103,9 @@ describe('PostfachSichtbarkeitKarte – Anzeige', () => {
         const aus = await zeile('werkstatt@musterbetrieb.example');
         expect(within(aus).getByText('ausgeschaltet')).toHaveAttribute('title',
             'Solange es ausgeschaltet ist, sehen nur Admins seine Mails. Die Auswahl gilt wieder, sobald es eingeschaltet ist.');
-        expect(screen.getByText(/Mails, die einem Projekt, einer Anfrage oder einem Lieferanten zugeordnet sind, sieht jeder in diesen Reitern\./))
-            .toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Wer sieht welches E-Mail-Postfach?' }));
+        expect(screen.getByRole('dialog', { name: 'Wer sieht welches E-Mail-Postfach?' }))
+            .toHaveTextContent('Mails, die einem Projekt, einer Anfrage oder einem Lieferanten zugeordnet sind, sieht jeder in diesen Reitern.');
         expect(within(aus).getByRole('radio', { name: /Alle im Betrieb/ })).toBeChecked();
         expect(within(aus).getByRole('radio', { name: /Alle im Betrieb/ })).toBeEnabled();
     });
@@ -130,9 +135,9 @@ describe('PostfachSichtbarkeitKarte – Anzeige', () => {
         // Ausgeschaltete Benutzer nur, wenn angehakt.
         expect(within(gruppe(z, 'Benutzer')).queryByText('Moritz Muster')).not.toBeInTheDocument();
 
-        const knopf = speichernKnopf(z, 'max@musterbetrieb.example');
+        const knopf = speichernKnopf();
         expect(knopf).toBeDisabled();
-        expect(knopf).toHaveAttribute('title', 'Noch nichts geändert – erst Auswahl oder Häkchen ändern.');
+        expect(knopf).toHaveAttribute('title', 'Du hast noch nichts geändert.');
     });
 
     it('lädt Abteilungen und Benutzer nur, wenn ein Postfach auf „Nur bestimmte“ steht – und nur einmal', async () => {
@@ -152,7 +157,7 @@ describe('PostfachSichtbarkeitKarte – Anzeige', () => {
         expect(aufrufe(fetchMock, '/api/abteilungen/berechtigungen')).toBe(1);
         expect(aufrufe(fetchMock, '/api/frontend-users')).toBe(1);
         expect(within(gruppe(lager, 'Abteilungen')).getByText('keine gewählt')).toBeInTheDocument();
-        expect(within(lager).getByText(/Noch nichts angehakt – dann sehen es nur diese\./)).toBeInTheDocument();
+        expect(within(lager).getByText(/Noch nichts angehakt, dann sehen es nur diese\./)).toBeInTheDocument();
     });
 });
 
@@ -212,7 +217,7 @@ describe('PostfachSichtbarkeitKarte – Speichern', () => {
         await user.click(within(benutzer).getByRole('checkbox', { name: 'Erika Musterfrau' }));
         expect(within(abteilungen).getByText('2 gewählt')).toBeInTheDocument();
 
-        const knopf = speichernKnopf(z, 'max@musterbetrieb.example');
+        const knopf = speichernKnopf();
         expect(knopf).toBeEnabled();
         expect(knopf).not.toHaveAttribute('title');
         await user.click(knopf);
@@ -222,7 +227,7 @@ describe('PostfachSichtbarkeitKarte – Speichern', () => {
         }));
         expect(await screen.findByText('Sichtbarkeit für max@musterbetrieb.example gespeichert.')).toBeInTheDocument();
         // Gespeicherter Stand = Antwort → nichts mehr zu speichern.
-        await waitFor(() => expect(speichernKnopf(z, 'max@musterbetrieb.example')).toBeDisabled());
+        await waitFor(() => expect(speichernKnopf()).toBeDisabled());
         expect(within(abteilungen).getByRole('checkbox', { name: 'Werkstatt' })).toBeChecked();
     });
 
@@ -240,13 +245,13 @@ describe('PostfachSichtbarkeitKarte – Speichern', () => {
         renderKarte();
         const z = await zeile('max@musterbetrieb.example');
         await user.click(within(z).getByRole('radio', { name: /Alle im Betrieb/ }));
-        await user.click(speichernKnopf(z, 'max@musterbetrieb.example'));
+        await user.click(speichernKnopf());
 
         expect(await screen.findByText('Sichtbarkeit für max@musterbetrieb.example gespeichert.')).toBeInTheDocument();
         await waitFor(() => expect(aufrufe(fetchMock, '/api/postfaecher')).toBe(2));
         const neu = await zeile('max@musterbetrieb.example');
         await waitFor(() => expect(within(neu).getByRole('radio', { name: /Alle im Betrieb/ })).toBeChecked());
-        expect(speichernKnopf(neu, 'max@musterbetrieb.example')).toBeDisabled();
+        expect(speichernKnopf()).toBeDisabled();
     });
 
     it('zurückgenommene Änderung sperrt den Knopf wieder (Reihenfolge egal)', async () => {
@@ -256,11 +261,11 @@ describe('PostfachSichtbarkeitKarte – Speichern', () => {
         const z = await zeile('max@musterbetrieb.example');
         const abteilungen = gruppe(z, 'Abteilungen');
         await user.click(await within(abteilungen).findByRole('checkbox', { name: 'Büro' }));
-        expect(speichernKnopf(z, 'max@musterbetrieb.example')).toBeEnabled();
+        expect(speichernKnopf()).toBeEnabled();
         await user.click(within(abteilungen).getByRole('checkbox', { name: 'Büro' }));
-        expect(speichernKnopf(z, 'max@musterbetrieb.example')).toBeDisabled();
+        expect(speichernKnopf()).toBeDisabled();
         await user.click(within(z).getByRole('radio', { name: /Alle im Betrieb/ }));
-        expect(speichernKnopf(z, 'max@musterbetrieb.example')).toBeEnabled();
+        expect(speichernKnopf()).toBeEnabled();
     });
 
     it('zeigt 400-Meldungen als Toast und an der Zeile; neue Änderung blendet den Hinweis aus', async () => {
@@ -270,12 +275,12 @@ describe('PostfachSichtbarkeitKarte – Speichern', () => {
         renderKarte();
         const z = await zeile('max@musterbetrieb.example');
         await user.click(await within(gruppe(z, 'Abteilungen')).findByRole('checkbox', { name: 'Montage' }));
-        await user.click(speichernKnopf(z, 'max@musterbetrieb.example'));
+        await user.click(speichernKnopf());
 
         expect(await within(z).findByRole('alert')).toHaveTextContent('Diese Abteilung gibt es nicht (mehr).');
-        expect(screen.getAllByText('Diese Abteilung gibt es nicht (mehr).')).toHaveLength(2);
+        await waitFor(() => expect(screen.getAllByText('Diese Abteilung gibt es nicht (mehr).')).toHaveLength(2));
         // Die Änderung bleibt stehen – man kann es erneut versuchen.
-        expect(speichernKnopf(z, 'max@musterbetrieb.example')).toBeEnabled();
+        expect(speichernKnopf()).toBeEnabled();
         await user.click(within(gruppe(z, 'Abteilungen')).getByRole('checkbox', { name: 'Werkstatt' }));
         expect(within(z).queryByRole('alert')).not.toBeInTheDocument();
     });
@@ -291,33 +296,44 @@ describe('PostfachSichtbarkeitKarte – Speichern', () => {
         renderKarte();
         const z = await zeile('max@musterbetrieb.example');
         await user.click(within(z).getByRole('radio', { name: /Nur bestimmte/ }));
-        await user.click(speichernKnopf(z, 'max@musterbetrieb.example'));
+        await user.click(speichernKnopf());
         expect(await within(z).findByRole('alert')).toHaveTextContent('Sichtbarkeit konnte nicht gespeichert werden.');
 
         netzwerk = true;
-        await user.click(speichernKnopf(z, 'max@musterbetrieb.example'));
+        await user.click(speichernKnopf());
         expect(await within(z).findByText('Verbindung zum Server fehlgeschlagen. Sichtbarkeit wurde nicht gespeichert.')).toBeInTheDocument();
     });
 
-    it('sperrt während des Speicherns alle Speichern-Knöpfe und die Häkchen der Zeile', async () => {
+    it('speichert mehrere geänderte Postfächer mit einem Klick und sperrt solange alles', async () => {
         const user = userEvent.setup();
         let freigeben: () => void = () => {};
         const zweites = { ...max, id: 9, emailAdresse: 'lager@musterbetrieb.example' };
-        stubFetch([info, max, zweites], (url) => (url === '/api/postfaecher/5/sichtbarkeit'
-            ? new Promise<Antwort>(resolve => { freigeben = () => resolve({ body: { ...max, sichtbarFuerAlle: true } }); })
-            : undefined));
+        const fetchMock = stubFetch([info, max, zweites], (url) => {
+            if (url === '/api/postfaecher/5/sichtbarkeit') {
+                return new Promise<Antwort>(resolve => { freigeben = () => resolve({ body: { ...max, sichtbarFuerAlle: true } }); });
+            }
+            return url === '/api/postfaecher/9/sichtbarkeit' ? { status: 400, body: { message: 'Gerade gesperrt.' } } : undefined;
+        });
         renderKarte();
         const z = await zeile('max@musterbetrieb.example');
         const lager = await zeile('lager@musterbetrieb.example');
         await user.click(within(z).getByRole('radio', { name: /Alle im Betrieb/ }));
         await user.click(within(lager).getByRole('radio', { name: /Alle im Betrieb/ }));
-        await user.click(speichernKnopf(z, 'max@musterbetrieb.example'));
+        await user.click(speichernKnopf());
 
-        expect(within(z).getByRole('button', { name: /speichern/ })).toHaveTextContent('Wird gespeichert …');
+        expect(screen.getByText('Wird gespeichert …')).toBeInTheDocument();
         expect(within(z).getByRole('radio', { name: /Nur bestimmte/ })).toBeDisabled();
-        expect(speichernKnopf(lager, 'lager@musterbetrieb.example')).toBeDisabled();
+        expect(within(lager).getByRole('radio', { name: /Nur bestimmte/ })).toBeDisabled();
+        expect(speichernKnopf()).toBeDisabled();
         freigeben();
-        await waitFor(() => expect(speichernKnopf(lager, 'lager@musterbetrieb.example')).toBeEnabled());
+        // Das zweite Postfach wurde abgelehnt: Seine Änderung bleibt stehen, das erste ist gespeichert.
+        expect(await within(lager).findByRole('alert')).toHaveTextContent('Gerade gesperrt.');
+        expect(within(z).queryByRole('alert')).not.toBeInTheDocument();
+        expect(speichernKnopf()).toBeEnabled();
+        expect(bodyVon(fetchMock, '/api/postfaecher/9/sichtbarkeit')).toMatchObject({ sichtbarFuerAlle: true });
+        await user.click(speichernKnopf());
+        await waitFor(() => expect(aufrufe(fetchMock, '/api/postfaecher/9/sichtbarkeit')).toBe(2));
+        expect(aufrufe(fetchMock, '/api/postfaecher/5/sichtbarkeit')).toBe(1);
     });
 });
 
@@ -325,7 +341,7 @@ describe('PostfachSichtbarkeitKarte – Lade-, Leer- und Fehlerzustände', () =>
     it('zeigt beim Laden Platzhalter statt eines leeren Kastens', () => {
         vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
         renderKarte();
-        expect(screen.getByLabelText('Postfächer werden geladen')).toHaveAttribute('aria-busy', 'true');
+        expect(screen.getByText('Lade Einstellungen ...')).toBeInTheDocument();
     });
 
     it('verweist ohne Postfächer auf Einstellungen → E-Mail', async () => {
@@ -342,9 +358,10 @@ describe('PostfachSichtbarkeitKarte – Lade-, Leer- und Fehlerzustände', () =>
             ? { status: 403, body: { message: 'Nur für Administratoren.' } } : undefined));
         renderKarte();
         expect(await ladefehlerKasten()).toHaveTextContent('Nur für Administratoren.');
-        expect(screen.getAllByText('Nur für Administratoren.')).toHaveLength(2);
+        // Im Kasten und als Toast; der Toast kommt einen Render später.
+        await waitFor(() => expect(screen.getAllByText('Nur für Administratoren.')).toHaveLength(2));
         kaputt = false;
-        await user.click(screen.getByRole('button', { name: /Erneut laden/ }));
+        await user.click(screen.getByRole('button', { name: /Neu laden/ }));
         expect(await screen.findByText('Das Hauptpostfach sieht jeder im Betrieb.')).toBeInTheDocument();
     });
 
@@ -367,7 +384,7 @@ describe('PostfachSichtbarkeitKarte – Lade-, Leer- und Fehlerzustände', () =>
         expect(await within(gruppe(z, 'Benutzer')).findByRole('checkbox', { name: 'Max Mustermann' })).toBeChecked();
 
         kaputt = false;
-        await user.click(within(abteilungen).getByRole('button', { name: /Erneut laden/ }));
+        await user.click(within(abteilungen).getByRole('button', { name: /Neu laden/ }));
         expect(await within(abteilungen).findByRole('checkbox', { name: 'Büro' })).toBeChecked();
         expect(aufrufe(fetchMock, '/api/abteilungen/berechtigungen')).toBe(2);
     });
@@ -379,30 +396,6 @@ describe('PostfachSichtbarkeitKarte – Lade-, Leer- und Fehlerzustände', () =>
         renderKarte();
         const z = await zeile('max@musterbetrieb.example');
         await user.click(within(z).getByRole('radio', { name: /Nur bestimmte/ }));
-        expect(await within(gruppe(z, 'Benutzer')).findByRole('alert')).toHaveTextContent(/^Benutzer konnten nicht geladen werden\.Erneut laden$/);
-    });
-});
-
-describe('PostfachSichtbarkeitKarte – nach Änderung einer Abteilung', () => {
-    it('lädt Postfächer und Abteilungsliste leise neu, sobald der Stand hochgezählt wird', async () => {
-        let abteilungen = ABTEILUNGEN;
-        const fetchMock = stubFetch([info, max], (url) => (url === '/api/abteilungen/berechtigungen' ? { body: abteilungen } : undefined));
-        const { rerender } = render(<ToastProvider><PostfachSichtbarkeitKarte abteilungenStand={0} /></ToastProvider>);
-
-        const maxZeile = await zeile('max@musterbetrieb.example');
-        expect(await within(gruppe(maxZeile, 'Abteilungen')).findByRole('checkbox', { name: /Montage/ })).toBeInTheDocument();
-        expect(aufrufe(fetchMock, '/api/postfaecher')).toBe(1);
-        expect(aufrufe(fetchMock, '/api/abteilungen/berechtigungen')).toBe(1);
-
-        // Montage gelöscht, Lager neu angelegt
-        abteilungen = [...ABTEILUNGEN.filter(a => a.abteilungId !== 4), { abteilungId: 9, abteilungName: 'Lager', berechtigungen: [] }];
-        rerender(<ToastProvider><PostfachSichtbarkeitKarte abteilungenStand={1} /></ToastProvider>);
-
-        const neueZeile = await zeile('max@musterbetrieb.example');
-        expect(await within(gruppe(neueZeile, 'Abteilungen')).findByRole('checkbox', { name: /Lager/ })).toBeInTheDocument();
-        expect(within(gruppe(neueZeile, 'Abteilungen')).queryByRole('checkbox', { name: /Montage/ })).not.toBeInTheDocument();
-        expect(aufrufe(fetchMock, '/api/postfaecher')).toBe(2);
-        expect(aufrufe(fetchMock, '/api/abteilungen/berechtigungen')).toBe(2);
-        expect(screen.queryByLabelText('Postfächer werden geladen')).not.toBeInTheDocument();
+        expect(await within(gruppe(z, 'Benutzer')).findByRole('alert')).toHaveTextContent(/^Benutzer konnten nicht geladen werden\.Neu laden$/);
     });
 });

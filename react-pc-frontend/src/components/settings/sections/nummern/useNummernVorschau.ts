@@ -17,8 +17,8 @@ export interface VorschauStand {
 export const ohneNummer = (regel: NummernRegel) => regel.bereich === 'ANFRAGE' && regel.format === 'STANDARD';
 
 /** Vorschau vom Server zum Entwurf, 300 ms nach der letzten Eingabe. Späte Antworten werden verworfen. */
-export function useNummernVorschau(entwurf: NummernEntwurf | null): VorschauStand {
-    const schluessel = !entwurf || ohneNummer(entwurf.regel) ? null : JSON.stringify(regelFuerServer(entwurf));
+export function useNummernVorschau(entwurf: NummernEntwurf): VorschauStand {
+    const schluessel = ohneNummer(entwurf.regel) ? null : JSON.stringify(regelFuerServer(entwurf));
     const entprellt = useEntprellterWert(schluessel, 300);
     const { daten, laedt, veraltet, fehler, neuLaden } = useGeladeneDaten(
         entprellt,
@@ -28,7 +28,7 @@ export function useNummernVorschau(entwurf: NummernEntwurf | null): VorschauStan
         },
         () => {}, // Der Fehler steht in der Vorschau-Karte, ein Toast je Eingabe wäre Lärm.
     );
-    const passt = schluessel !== null && daten?.bereich === entwurf?.regel.bereich;
+    const passt = schluessel !== null && daten?.bereich === entwurf.regel.bereich;
     return {
         vorschau: passt ? daten?.vorschau ?? null : null,
         aktuell: schluessel === null || (schluessel === entprellt && !laedt && !veraltet && !fehler),

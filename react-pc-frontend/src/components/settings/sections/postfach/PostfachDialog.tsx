@@ -354,7 +354,7 @@ export function PostfachDialog({
             cancelLabel: 'Weiter bearbeiten',
             variant: 'warning',
         });
-        if (ok) window.location.hash = 'berechtigungen';
+        if (ok) window.location.hash = 'berechtigungen/postfaecher';
     };
 
     return (
@@ -370,7 +370,7 @@ export function PostfachDialog({
                             ? postfach.emailAdresse
                             : serverPflicht
                                 ? 'Trag Adresse, Passwort und die Server-Angaben deines E-Mail-Anbieters ein.'
-                                : 'Meist genügen Adresse und Passwort – die Server-Angaben sind vom Hauptpostfach vorausgefüllt.'}
+                                : 'Meist genügen Adresse und Passwort. Die Server-Angaben sind vom Hauptpostfach vorausgefüllt.'}
                     </p>
                 </DialogHeader>
 
@@ -399,7 +399,7 @@ export function PostfachDialog({
                             value={formular.passwort}
                             onChange={(wert) => setze('passwort', wert)}
                             isSet={passwortGesetzt}
-                            isSetPlaceholder="✓ gesetzt – leer lassen = unverändert"
+                            isSetPlaceholder="✓ gesetzt, leer lassen = unverändert"
                             placeholder="Passwort des Postfachs"
                         />
                     </div>
@@ -439,7 +439,7 @@ export function PostfachDialog({
                                         ? 'Das ist dein Hauptpostfach. Um das zu ändern, ein anderes Postfach als Hauptpostfach markieren.'
                                         : hauptpostfachGesperrtDurchAuslaufen
                                             ? AUSLAUFEND_KEIN_HAUPTPOSTFACH
-                                            : 'Darüber geht alles raus, wofür kein anderes Postfach passt. Es gibt genau eins – ein bisheriges Hauptpostfach verliert den Haken.'}
+                                            : 'Darüber geht alles raus, wofür kein anderes Postfach passt. Es gibt genau eins, ein bisheriges Hauptpostfach verliert den Haken.'}
                                 </span>
                             </span>
                         </label>
@@ -511,7 +511,7 @@ export function PostfachDialog({
                         <Eye className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>
                             Wer dieses Postfach sehen darf, legst du unter{' '}
-                            <a href="#berechtigungen" onClick={(e) => void zuDenBerechtigungen(e)} className="font-medium text-rose-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded">
+                            <a href="#berechtigungen/postfaecher" onClick={(e) => void zuDenBerechtigungen(e)} className="font-medium text-rose-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded">
                                 Einstellungen → Abteilungen & Rechte
                             </a>{' '}
                             fest.
@@ -634,7 +634,7 @@ export function PostfachDialog({
                                         <p>Alle zwei Minuten schaut das ERP nach Mails, die es als Spam erkannt hat oder die jemand mit „Spam“ markiert hat. Diese verschiebt es auf dem Mail-Server aus dem Posteingang in den Spam-Ordner. Klickt jemand „Kein Spam“, holt das ERP die Mail dort wieder in den Posteingang.</p>
                                     </InfoAbschnitt>
                                     <InfoAbschnitt titel="Was bewirkt das?">
-                                        <p>Die Mail verschwindet auch am Handy, in Outlook und im Webmail aus dem Posteingang. Gelöscht wird dabei nichts. Mails, die einem Projekt, einem Lieferanten oder einer Anfrage zugeordnet sind, und Mails in Unterordnern bleiben, wo sie sind. Ist der Haken aus, verschiebt das ERP keinen neuen Spam mehr – „Kein Spam“ holt schon verschobene Mails aber weiterhin zurück.</p>
+                                        <p>Die Mail verschwindet auch am Handy, in Outlook und im Webmail aus dem Posteingang. Gelöscht wird dabei nichts. Mails, die einem Projekt, einem Lieferanten oder einer Anfrage zugeordnet sind, und Mails in Unterordnern bleiben, wo sie sind. Ist der Haken aus, verschiebt das ERP keinen neuen Spam mehr. „Kein Spam“ holt schon verschobene Mails aber weiterhin zurück.</p>
                                     </InfoAbschnitt>
                                 </InfoButton>
                             </div>
@@ -649,7 +649,7 @@ export function PostfachDialog({
                                             <p>Die meisten Mail-Anbieter kennzeichnen ihren Spam-Ordner. Das ERP findet ihn dann von selbst. Gibt es mehrere oder heißt er bei deinem Anbieter anders, wähl ihn hier aus.</p>
                                         </InfoAbschnitt>
                                         <InfoAbschnitt titel="Was bewirkt das?">
-                                            <p>Nur in diesen Ordner verschiebt das ERP Spam. Posteingang, Papierkorb, Gesendet und Entwürfe stehen nicht zur Wahl – dort bliebe die Mail im Posteingang oder würde vom Anbieter gelöscht.</p>
+                                            <p>Nur in diesen Ordner verschiebt das ERP Spam. Posteingang, Papierkorb, Gesendet und Entwürfe stehen nicht zur Wahl, dort bliebe die Mail im Posteingang oder würde vom Anbieter gelöscht.</p>
                                         </InfoAbschnitt>
                                     </InfoButton>
                                 </div>
@@ -689,7 +689,7 @@ export function PostfachDialog({
                                                         className="inline-flex items-center gap-1 rounded font-medium text-rose-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
                                                     >
                                                         <RotateCw className="h-3 w-3" aria-hidden="true" />
-                                                        Erneut versuchen
+                                                        Neu laden
                                                     </button>
                                                 </p>
                                             )}

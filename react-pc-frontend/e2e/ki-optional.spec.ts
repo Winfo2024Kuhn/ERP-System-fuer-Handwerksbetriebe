@@ -115,6 +115,7 @@ test('Einstellungen → KI-Funktionen sagt klar „KI-Funktionen sind aus“ und
     const status = page.getByRole('region', { name: 'KI-Funktionen sind aus' });
     await expect(status).toBeVisible();
     await expect(status).toContainText('Das Programm funktioniert trotzdem vollständig');
+    await status.getByRole('button', { name: 'Was ohne Schlüssel wegfällt' }).click();
     await expect(status).toContainText('Spracheingabe in der Handy-App');
     await expect(page.getByText('Freiwillig.')).toBeVisible();
     await designPruefung(page, info, 'ki-optional-einstellungen-aus', { ganzeSeite: true });

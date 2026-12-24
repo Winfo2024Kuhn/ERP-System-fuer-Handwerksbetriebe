@@ -100,7 +100,7 @@ Ob Soll- oder Iststunden übermittelt werden, legt ein Admin unter **Einstellung
 
 **Anrede in der Mail:** Die Nachricht beginnt mit der Anrede des gewählten Ansprechpartners, z. B. „Sehr geehrte Frau Musterfrau,“. Wer unter „Empfänger“ eine andere Adresse wählt oder eintippt, bekommt die Anrede dazu: Gehört die Adresse einem Ansprechpartner des Steuerberaters, springt die Auswahl „Ansprechpartner“ auf ihn und die Anrede wird persönlich. Gehört sie keinem (z. B. die Haupt-E-Mail der Kanzlei), steht „Sehr geehrte Damen und Herren,“ da. Getauscht wird nur die Anredezeile; was im übrigen Text schon geändert wurde, bleibt stehen. Wurde die Anrede von Hand umgeschrieben oder gelöscht, ändert das Programm sie nicht mehr.
 
-Den Steuerberater mit Ansprechpartnern legt ein Admin unter **Vorlagen & Stammdaten → Firma**, Reiter „Steuerberater“ an. Wer mit DATEV arbeitet, nutzt stattdessen den [DATEV-Export](datev-lodas-export.md).
+Den Steuerberater mit Ansprechpartnern legt ein Admin unter **Vorlagen & Stammdaten → Firma → Steuerberater → Kontakte** an. Wer mit DATEV arbeitet, nutzt stattdessen den [DATEV-Export](datev-lodas-export.md).
 
 ## Bericht für Mitarbeiter
 

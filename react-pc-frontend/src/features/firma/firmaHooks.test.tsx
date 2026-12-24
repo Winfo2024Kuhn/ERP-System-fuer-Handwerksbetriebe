@@ -50,6 +50,64 @@ describe('useFirmaDaten', () => {
     });
 });
 
+describe('useFirmaDaten – Ungespeichertes', () => {
+    async function geladen() {
+        vi.stubGlobal('fetch', vi.fn().mockImplementation(async (_url: string, init?: RequestInit) =>
+            antwort(init?.body ? JSON.parse(String(init.body)) : { id: 1, firmenname: 'Mustermann GmbH', logoDateiname: 'alt.png' })));
+        const { result } = renderHook(() => useFirmaDaten(), { wrapper });
+        await act(() => result.current.ladeFirma());
+        return result;
+    }
+
+    it('merkt Änderungen, verwirft sie auf den gespeicherten Stand und ist nach dem Speichern sauber', async () => {
+        const result = await geladen();
+        expect(result.current.ungespeichert).toBe(false);
+        act(() => result.current.aendern({ ort: 'Musterstadt' }));
+        expect(result.current.ungespeichert).toBe(true);
+        expect(result.current.gespeichert?.ort).toBeUndefined();
+
+        act(() => result.current.verwerfen());
+        expect(result.current.ungespeichert).toBe(false);
+        expect(result.current.firma?.ort).toBeUndefined();
+
+        act(() => result.current.aendern({ ort: 'Musterstadt' }));
+        await act(() => result.current.speichern());
+        expect(result.current.ungespeichert).toBe(false);
+        expect(result.current.gespeichert?.ort).toBe('Musterstadt');
+    });
+
+    it('verwirft auch mit einer älteren Funktion auf den Stand nach dem Speichern', async () => {
+        const result = await geladen();
+        act(() => result.current.aendern({ ort: 'Musterstadt' }));
+        const vorDemSpeichern = result.current.verwerfen;
+        await act(() => result.current.speichern());
+        act(() => vorDemSpeichern());
+        expect(result.current.firma?.ort).toBe('Musterstadt');
+        expect(result.current.ungespeichert).toBe(false);
+    });
+
+    it('zählt ein neues Logo nicht als ungespeichert und lässt es beim Verwerfen stehen', async () => {
+        const result = await geladen();
+        act(() => result.current.aendern({ ort: 'Musterstadt' }));
+        act(() => result.current.logoGeaendert('neu.png'));
+        act(() => result.current.verwerfen());
+        expect(result.current.firma?.logoDateiname).toBe('neu.png');
+        expect(result.current.ungespeichert).toBe(false);
+        act(() => result.current.logoGeaendert(''));
+        expect(result.current.firma?.logoDateiname).toBe('');
+        expect(result.current.ungespeichert).toBe(false);
+    });
+
+    it('sagt der Seite, welches Feld die Prüfung angehalten hat', async () => {
+        const result = await geladen();
+        const beiFehler = vi.fn();
+        act(() => result.current.aendern({ firmenfarbe: 'rot' }));
+        await act(() => result.current.speichern(beiFehler));
+        expect(beiFehler).toHaveBeenCalledWith('firmenfarbe');
+        expect(await screen.findByText('Bitte eine gültige Firmenfarbe eingeben, z. B. #500010.')).toBeVisible();
+    });
+});
+
 describe('useFirmaDaten – Kleinunternehmer umschalten', () => {
     async function vorbereiten(gespeichert: boolean, neu: boolean) {
         const fetchMock = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) =>

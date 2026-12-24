@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
+import { firmaThema } from './hilfen/firma';
 
 /**
  * Firma → Steuerberater → „Lohnabrechnungen im System“ → „Sammel-PDF zuordnen“: Sammel-PDF ablegen,
@@ -90,8 +91,8 @@ test('Sammel-PDF ablegen, Zeilen prüfen und alle zusammen speichern', async ({ 
     const stand: Stand = { liste: [], gesendet: [], vorschlagFrei: new Promise(r => { freigeben = r; }) };
     await stubbe(page, stand);
     await page.goto('/firma');
-    await page.getByRole('button', { name: 'Steuerberater (1)' }).click();
-    await page.getByRole('button', { name: 'Lohnabrechnungen im System' }).click();
+    await page.getByRole('tab', { name: 'Steuerberater 1' }).click();
+    await firmaThema(page, 'Lohnabrechnungen im System').click();
     await page.getByRole('button', { name: 'Sammel-PDF zuordnen' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Sammel-PDF zuordnen' });
@@ -148,8 +149,8 @@ test('Lohnabrechnung direkt in der Liste korrigieren, Filter und Seite bleiben',
     };
     await stubbe(page, stand);
     await page.goto('/firma');
-    await page.getByRole('button', { name: 'Steuerberater (1)' }).click();
-    await page.getByRole('button', { name: 'Lohnabrechnungen im System' }).click();
+    await page.getByRole('tab', { name: 'Steuerberater 1' }).click();
+    await firmaThema(page, 'Lohnabrechnungen im System').click();
     await page.getByRole('combobox', { name: 'Monat' }).click();
     await page.getByRole('option', { name: 'März' }).click();
     await page.getByRole('button', { name: 'Weiter' }).click();

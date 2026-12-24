@@ -51,7 +51,7 @@ describe('BundeslandAuswahl', () => {
         expect(screen.queryByText(/Laut Postleitzahl/)).not.toBeInTheDocument();
         await user.type(screen.getByRole('textbox', { name: 'PLZ' }), '9');
 
-        expect(await screen.findByText('Laut Postleitzahl 97259 liegt euer Betrieb in Bayern.')).toBeVisible();
+        expect(await screen.findByText('Laut Postleitzahl 97259 liegt dein Betrieb in Bayern.')).toBeVisible();
         // Entprellt: die PLZ-Abfrage kommt erst nach der letzten Ziffer, nicht je Tastendruck.
         expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('plz=')).length).toBe(1);
         expect(String(fetchMock.mock.calls.at(-1)?.[0])).toContain('bundesland=NW');

@@ -16,6 +16,8 @@ interface PageLayoutProps {
     children: React.ReactNode;
     /** Optional className for the wrapper */
     className?: string;
+    /** Weniger Abstand um den Seitenkopf, damit eine volle Einstellungsseite auf 14 Zoll passt. */
+    kompakt?: boolean;
 }
 
 /**
@@ -29,13 +31,14 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
     titelInfo,
     actions,
     children,
-    className
+    className,
+    kompakt = false,
 }) => {
     return (
-        <div className={cn("w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6", className)}>
+        <div className={cn("w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8", kompakt ? "-mb-4 -mt-2 space-y-4" : "py-8 space-y-6", className)}>
             {/* Standardized Header - only render if title is present */}
             {title && (
-                <div className="flex flex-col md:flex-row justify-between gap-4 md:items-end mb-8 border-b border-transparent">
+                <div className={cn("flex flex-col md:flex-row justify-between gap-4 md:items-end border-b border-transparent", kompakt ? "mb-4" : "mb-8")}>
                     <div>
                         {ribbonCategory && (
                             <p className="text-sm font-semibold text-rose-600 uppercase tracking-wide">

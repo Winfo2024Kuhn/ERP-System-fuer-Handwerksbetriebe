@@ -4,6 +4,8 @@
  * `GET /api/kalender/anfrage-frist/vorschau?bisWerktage=n` (nur Admin).
  */
 
+import type { ThemenGruppe } from '../../../themen/themen';
+
 /** Arten, für die man festlegt, wer sie im Kalender sieht (feste Reihenfolge wie der Server). */
 export type SichtArt = 'URLAUB' | 'KRANKHEIT' | 'FORTBILDUNG_ZEITAUSGLEICH' | 'GEBURTSTAG_MITARBEITER' | 'GEBURTSTAG_KONTAKTE';
 
@@ -55,6 +57,22 @@ export function pruefeFrist(von: string, bis: string): string | null {
 export function fristText(von: number, bis: number): string {
     if (von === bis) return `${bis} ${bis === 1 ? 'Werktag' : 'Werktage'}`;
     return `${von}–${bis} Werktage`;
+}
+
+/** Themen des Reiters „Kalender“ mit ihrem Stand; ohne geladene Einstellungen nur die Namen. */
+export function kalenderThemen(stand: KalenderEinstellungen | null): ThemenGruppe[] {
+    const eingeschraenkt = stand?.sichtregeln.filter(r => r.nurAbteilungen).length ?? 0;
+    const sichtText = eingeschraenkt ? `${eingeschraenkt} von ${SICHT_ARTEN.length} Arten eingeschränkt` : 'nichts eingeschränkt';
+    return [{ eintraege: [
+        { id: 'anfragen', label: 'Website-Anfragen', stand: stand ? anfragenStand(stand.anfrageFrist) : undefined },
+        { id: 'sichtbarkeit', label: 'Wer sieht was', stand: stand ? sichtText : undefined },
+    ] }];
+}
+
+function anfragenStand({ aktiv, vonWerktage, bisWerktage }: AnfrageFrist): string {
+    if (!aktiv) return 'kein Termin im Kalender';
+    const einTag = vonWerktage === 1 && bisWerktage === 1;
+    return `Antwort in ${fristText(vonWerktage, bisWerktage)}${einTag ? '' : 'n'}`;
 }
 
 /** „Kommt heute eine Anfrage, steht der Termin am Freitag, 18.12.“ */

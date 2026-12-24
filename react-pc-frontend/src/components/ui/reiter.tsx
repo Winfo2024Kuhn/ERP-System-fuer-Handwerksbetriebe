@@ -32,11 +32,17 @@ function reiterIds(idPrefix: string, id: string) {
 interface ReiterProps<T extends string> {
     reiter: ReiterEintrag<T>[];
     aktiv: T;
-    onWechsel: (id: T) => void;
+    /**
+     * Wechselt den Reiter. Kann eine Rückfrage den Wechsel verhindern, liefert sie
+     * `false` (auch als Promise): Der Tastaturfokus wandert dann nicht mit.
+     */
+    onWechsel: (id: T) => void | boolean | Promise<boolean>;
     /** Worum es in der Leiste geht, z. B. „Bereiche des Artikels“. */
     ariaLabel: string;
     /** Eindeutiger Vorsatz für die IDs, falls mehrere Leisten auf einer Seite stehen. */
     idPrefix: string;
+    /** Schmalere Reiter, wenn viele in eine Zeile sollen. */
+    dicht?: boolean;
     className?: string;
 }
 
@@ -46,7 +52,7 @@ interface ReiterProps<T extends string> {
  * der aktive Reiter liegt in der Tab-Reihenfolge (die übrigen erreicht man
  * per Pfeiltaste). Den Inhalt zeigt {@link ReiterPanel}.
  */
-export function Reiter<T extends string>({ reiter, aktiv, onWechsel, ariaLabel, idPrefix, className }: ReiterProps<T>) {
+export function Reiter<T extends string>({ reiter, aktiv, onWechsel, ariaLabel, idPrefix, dicht = false, className }: ReiterProps<T>) {
     const knoepfe = useRef<(HTMLButtonElement | null)[]>([]);
 
     const beiTaste = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -57,8 +63,10 @@ export function Reiter<T extends string>({ reiter, aktiv, onWechsel, ariaLabel, 
         else if (event.key === 'End') ziel = reiter.length - 1;
         else return;
         event.preventDefault();
-        onWechsel(reiter[ziel].id);
-        knoepfe.current[ziel]?.focus();
+        const ergebnis = onWechsel(reiter[ziel].id);
+        const fokussiere = (weiter: void | boolean) => { if (weiter !== false) knoepfe.current[ziel]?.focus(); };
+        if (ergebnis instanceof Promise) void ergebnis.then(fokussiere);
+        else fokussiere(ergebnis);
     };
 
     return (
@@ -80,7 +88,7 @@ export function Reiter<T extends string>({ reiter, aktiv, onWechsel, ariaLabel, 
                         onClick={() => onWechsel(r.id)}
                         onKeyDown={(e) => beiTaste(e, index)}
                         className={cn(
-                            'flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors -mb-px',
+                            'flex items-center text-sm font-medium border-b-2 transition-colors -mb-px', dicht ? 'gap-1.5 px-2 py-2.5' : 'gap-2 px-4 py-3',
                             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rose-500 rounded-t-md',
                             istAktiv
                                 ? 'border-rose-600 text-rose-700'
@@ -98,23 +106,26 @@ export function Reiter<T extends string>({ reiter, aktiv, onWechsel, ariaLabel, 
                                 {r.anzahl}
                             </span>
                         )}
-                        {r.kennzeichen?.art === 'haken' && (
-                            <span title={r.kennzeichen.text}
-                                className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-emerald-100 text-emerald-700">
-                                <Check className="w-3 h-3" aria-hidden="true" />
-                                <span className="sr-only">{r.kennzeichen.text}</span>
-                            </span>
-                        )}
-                        {r.kennzeichen?.art === 'punkt' && (
-                            <span title={r.kennzeichen.text} className="inline-flex items-center">
-                                <span className="w-2 h-2 rounded-full bg-amber-500" aria-hidden="true" />
-                                <span className="sr-only">{r.kennzeichen.text}</span>
-                            </span>
-                        )}
+                        {r.kennzeichen && <Kennzeichen {...r.kennzeichen} />}
                     </button>
                 );
             })}
         </div>
+    );
+}
+
+/** Häkchen oder Punkt mit Text für Tooltip und Screenreader, siehe {@link ReiterKennzeichen}. */
+export function Kennzeichen({ art, text }: ReiterKennzeichen) {
+    return art === 'haken' ? (
+        <span title={text} className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <Check className="h-3 w-3" aria-hidden="true" />
+            <span className="sr-only">{text}</span>
+        </span>
+    ) : (
+        <span title={text} className="inline-flex shrink-0 items-center">
+            <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
+            <span className="sr-only">{text}</span>
+        </span>
     );
 }
 

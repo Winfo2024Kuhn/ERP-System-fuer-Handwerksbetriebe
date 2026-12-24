@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
+import { firmaThema } from './hilfen/firma';
 
 /**
  * Firma → Unfallversicherung, je Ablauf ein Test: Bescheid mit PDF eintragen (Zeile und Kasten zeigen ihn, Seiten
@@ -122,16 +123,19 @@ test('BG-Bescheid mit PDF eintragen: Zeile und Kasten zeigen den Bescheid, Seite
     const kasten = page.getByRole('region', { name: 'Satz für die Kalkulation' });
     await expect(kasten.getByText('Standard für Metallbau, noch kein Bescheid eingetragen')).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Eigener Satz, solange kein Bescheid vorliegt' })).toBeVisible();
-    const vorjahr = page.getByRole('row', { name: new RegExp(`^${VORJAHR}`) });
-    await expect(vorjahr.getByText('noch offen')).toBeVisible();
-    const eintragen = page.getByRole('button', { name: 'Bescheid eintragen', exact: true });
-    await designPruefung(page, testInfo, 'bg-bescheid-reiter-vorher', { primaerAktion: eintragen });
+    await designPruefung(page, testInfo, 'bg-bescheid-satz-vorher', { primaerAktion: page.getByRole('button', { name: 'Speichern', exact: true }) });
 
     // Erklärung zum Satz geöffnet: nichts abgeschnitten.
     await kasten.getByRole('button', { name: 'Mehr zu: Satz für die Kalkulation' }).click();
     await expect(page.getByRole('dialog', { name: 'Satz für die Kalkulation' }).getByText(/aus dem letzten Bescheid davor/)).toBeVisible();
     await designPruefung(page, testInfo, 'bg-bescheid-info-satz');
     await page.keyboard.press('Escape');
+
+    await firmaThema(page, 'Beiträge je Jahr').click();
+    const vorjahr = page.getByRole('row', { name: new RegExp(`^${VORJAHR}`) });
+    await expect(vorjahr.getByText('noch offen')).toBeVisible();
+    const eintragen = page.getByRole('button', { name: 'Bescheid eintragen', exact: true });
+    await designPruefung(page, testInfo, 'bg-bescheid-reiter-vorher', { primaerAktion: eintragen });
 
     // Eintragen von Hand: Jahr und Lohnsumme kommen vorbelegt, KI erst mit PDF.
     await eintragen.click();
@@ -153,11 +157,9 @@ test('BG-Bescheid mit PDF eintragen: Zeile und Kasten zeigen den Bescheid, Seite
     expect(stand.gesendet[0]).toContain('3786.00');
     expect(stand.gesendet[0]).toContain('176900.00');
 
-    // Nachher: Zeile mit Beitrag und Satz, Kasten nennt den Bescheid, eigener Satz weg.
+    // Nachher: Zeile mit Beitrag und Satz.
     await expect(vorjahr.getByText('3.786,00 €')).toBeVisible();
     await expect(vorjahr.getByText('2,14 %')).toBeVisible();
-    await expect(kasten.getByText(`aus deinem Bescheid für ${VORJAHR}`)).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Eigener Satz, solange kein Bescheid vorliegt' })).toHaveCount(0);
     await designPruefung(page, testInfo, 'bg-bescheid-reiter-nachher', { primaerAktion: eintragen, ganzeSeite: true });
 
     // Seiten: zwölf Jahre, zehn je Seite.
@@ -166,10 +168,15 @@ test('BG-Bescheid mit PDF eintragen: Zeile und Kasten zeigen den Bescheid, Seite
     await expect(page.getByText('Seite 2 von 2 · 12 Jahre')).toBeVisible();
     await expect(page.getByRole('row', { name: new RegExp(`^${JAHR - 11}`) })).toBeVisible();
     await expect(page.getByRole('row', { name: new RegExp(`^${VORJAHR}`) })).toHaveCount(0);
+
+    // Der Kasten nennt jetzt den Bescheid, der eigene Satz ist weg.
+    await firmaThema(page, /^Gewerk und Satz/).click();
+    await expect(kasten.getByText(`aus deinem Bescheid für ${VORJAHR}`)).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Eigener Satz, solange kein Bescheid vorliegt' })).toHaveCount(0);
 });
 
 async function oeffneEintragenMitPdf(page: Page) {
-    await page.goto('/firma?reiter=unfallversicherung');
+    await page.goto('/firma?reiter=unfallversicherung&unterreiter=beitraege');
     await page.getByRole('button', { name: 'Bescheid eintragen', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'BG-Bescheid eintragen' });
     await expect(dialog.getByRole('textbox', { name: 'Lohnsumme laut Bescheid in €' })).toHaveValue('176.900,00');
@@ -207,7 +214,7 @@ test('Mit KI auslesen fragt nach, wenn der eigene Eintrag abweicht', async ({ pa
 test('Korrigieren ohne neue PDF legt eine frühere Fassung an, deren PDF sich öffnen lässt', async ({ page }, testInfo) => {
     const stand = neuerStand({ mitBescheid: true });
     await stubbe(page, stand);
-    await page.goto('/firma?reiter=unfallversicherung');
+    await page.goto('/firma?reiter=unfallversicherung&unterreiter=beitraege');
     const vorjahr = page.getByRole('row', { name: new RegExp(`^${VORJAHR}`) });
     await expect(vorjahr.getByText('3.786,00 €')).toBeVisible();
     await expect(vorjahr.getByRole('button', { name: /frühere Fassung/ })).toHaveCount(0);

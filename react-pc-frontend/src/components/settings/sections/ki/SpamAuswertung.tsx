@@ -74,7 +74,7 @@ export function SpamAuswertung() {
                     <CircleAlert aria-hidden="true" className="h-4 w-4 shrink-0 text-red-600" />
                     <span className="min-w-0 flex-1">{zustand.meldung}</span>
                     <Button type="button" variant="outline" size="sm" onClick={neuLaden}>
-                        <RefreshCw aria-hidden="true" className="h-4 w-4" />Erneut laden
+                        <RefreshCw aria-hidden="true" className="h-4 w-4" />Neu laden
                     </Button>
                 </div>
             )}

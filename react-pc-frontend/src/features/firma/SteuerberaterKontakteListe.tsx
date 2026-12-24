@@ -1,6 +1,6 @@
 import { Edit2, Plus, Trash2 } from 'lucide-react';
+import { ThemenKarte } from '../../components/themen/ThemenKarte';
 import { Button } from '../../components/ui/button';
-import { Card } from '../../components/ui/card';
 import { formatDatum } from '../../lib/datum';
 import type { SteuerberaterKontakt } from './firmaTypen';
 
@@ -11,31 +11,30 @@ interface Props {
     onLoeschen: (sb: SteuerberaterKontakt) => void;
 }
 
-/** Unterreiter „Kontakte“: Steuerberater als Karten mit Bearbeiten/Löschen. */
+/** Thema „Kontakte“: Steuerberater als Karten mit Bearbeiten/Löschen. */
 export function SteuerberaterKontakteListe({ steuerberater, onNeu, onBearbeiten, onLoeschen }: Props) {
     return (
-        <div className="space-y-4">
-            <div className="flex justify-between items-center">
-                <p className="text-slate-500 text-sm">
-                    Steuerberater-Kontakte für die automatische Erkennung von BWA und Lohnabrechnungen
-                </p>
+        <ThemenKarte
+            titel="Kontakte"
+            satz="Von diesen Adressen erkennt das Programm BWA und Lohnabrechnungen automatisch."
+            aktion={(
                 <Button onClick={onNeu}>
-                    <Plus aria-hidden="true" className="w-4 h-4 mr-2" />
+                    <Plus aria-hidden="true" className="h-4 w-4" />
                     Neuer Steuerberater
                 </Button>
-            </div>
-
+            )}
+        >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {steuerberater.map(sb => (
                     <SteuerberaterKarte key={sb.id} sb={sb} onBearbeiten={onBearbeiten} onLoeschen={onLoeschen} />
                 ))}
                 {steuerberater.length === 0 && (
-                    <div className="col-span-2 text-center py-8 text-slate-400">
+                    <div className="col-span-full rounded-lg border border-dashed border-slate-200 bg-slate-50 py-8 text-center text-sm text-slate-600">
                         Noch keine Steuerberater eingetragen
                     </div>
                 )}
             </div>
-        </div>
+        </ThemenKarte>
     );
 }
 
@@ -47,13 +46,13 @@ interface KarteProps {
 
 function SteuerberaterKarte({ sb, onBearbeiten, onLoeschen }: KarteProps) {
     return (
-        <Card className="p-4">
+        <div className="rounded-lg border border-slate-200 p-4">
             <div className="flex justify-between items-start">
                 <div>
                     <h4 className="font-semibold text-slate-900">{sb.name}</h4>
                     <p className="text-sm text-slate-500">{sb.email}</p>
                     {sb.ansprechpartner && (
-                        <p className="text-sm text-slate-400">Ansprechpartner: {sb.ansprechpartner}</p>
+                        <p className="text-sm text-slate-600">Ansprechpartner: {sb.ansprechpartner}</p>
                     )}
                     <div className="flex gap-4 mt-2 text-xs text-slate-500">
                         <div>
@@ -98,6 +97,6 @@ function SteuerberaterKarte({ sb, onBearbeiten, onLoeschen }: KarteProps) {
                     </span>
                 )}
             </div>
-        </Card>
+        </div>
     );
 }

@@ -155,7 +155,7 @@ test('Hauptpostfach wechseln: der Haken wandert, das alte verliert ihn', async (
 
     await page.getByRole('button', { name: 'Postfach rechnungen@musterbetrieb.example bearbeiten' }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByPlaceholder('✓ gesetzt – leer lassen = unverändert')).toBeVisible();
+    await expect(dialog.getByPlaceholder('✓ gesetzt, leer lassen = unverändert')).toBeVisible();
     await dialog.getByRole('checkbox', { name: /^Hauptpostfach/ }).check();
     await designPruefung(page, info, 'postfach-dialog-bearbeiten', { primaerAktion: dialog.getByRole('button', { name: 'Speichern' }) });
     await dialog.getByRole('button', { name: 'Speichern' }).click();

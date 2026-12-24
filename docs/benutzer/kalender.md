@@ -56,7 +56,7 @@ Unter **Projektmanagement → Kalender** stehen außer den Terminen:
 - die Geburtstage der Mitarbeiter, der Kunden und der Ansprechpartner bei Lieferanten (Feld „Geburtstag“ beim Kunden bzw. im Ansprechpartner),
 - zu jeder Anfrage über die Website ein pinker, ganztägiger Termin „Rückmeldung: …“ am letzten Tag der Frist (einstellbar unter **Einstellungen → Kalender**). Schreibt jemand dem Kunden selbst eine E-Mail oder schickt ihm ein Dokument, wird die Anfrage auf „Beendet“ gesetzt oder zum Projekt, streicht das Programm den Termin von selbst durch.
 
-Wer was davon sieht, legt ein Admin unter **Einstellungen → Kalender**, Karte „Wer sieht was im Kalender“ fest (siehe [Einstellungen](einstellungen.md)). Admin und Geschäftsführung sehen immer alles, jeder sieht seine eigenen Einträge. Wer Krankheit nicht sehen darf, sieht kranke Kollegen nur als „Abwesend“ ohne Grund und Notiz; bei den anderen Arten fehlt der Eintrag dann ganz. Das gilt am PC und in der Handy-App gleich.
+Wer was davon sieht, legt ein Admin unter **Einstellungen → Kalender → Wer sieht was** fest (siehe [Einstellungen](einstellungen.md)). Admin und Geschäftsführung sehen immer alles, jeder sieht seine eigenen Einträge. Wer Krankheit nicht sehen darf, sieht kranke Kollegen nur als „Abwesend“ ohne Grund und Notiz; bei den anderen Arten fehlt der Eintrag dann ganz. Das gilt am PC und in der Handy-App gleich.
 
 Abwesenheiten kommen aus der Zeiterfassung (Feiertage aus dem eingestellten Bundesland) und lassen sich im Kalender nicht ändern.
 

@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Brain, CalendarDays, Check, Clock, FolderOpen, Hash, Mail, Phone, Shield, ShoppingCart } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Brain, CalendarDays, Clock, FolderOpen, Hash, Mail, Phone, Shield, ShoppingCart } from 'lucide-react';
 import { EmailSettingsSection } from './sections/EmailSettingsSection';
 import { DateiOrdnerSection } from './sections/DateiOrdnerSection';
 import { KiSettingsSection } from './sections/KiSettingsSection';
@@ -9,43 +9,40 @@ import { TelefonSettingsSection } from './sections/TelefonSettingsSection';
 import { BerechtigungenSection } from './sections/BerechtigungenSection';
 import { IdsSettingsSection } from './sections/IdsSettingsSection';
 import { NummernSettingsSection } from './sections/NummernSettingsSection';
+import type { BereichProps } from './BereichThemen';
 import { useReiterInAdresse } from './useReiterInAdresse';
+import { UngespeichertBereich } from '../themen/UngespeichertBereich';
+import { useUngespeichertWache } from '../themen/useUngespeichert';
+import { Reiter, ReiterPanel, type ReiterEintrag } from '../ui/reiter';
 import { useOptionalAuth } from '../../auth/AuthContext';
 
 /**
- * Die System-Einstellungen als Reiter statt als eine endlose Rolle.
- *
- * <p>Vorher standen acht fachlich unabhängige Blöcke — Postfach, Absender,
- * Rechnungs-Postfach, Server, Datei-Ordner, KI-Key, Webseiten-Anfragen,
- * Zeiterfassung — untereinander in einer einzigen Komponente. Wer ein Feld
- * suchte, musste an allen anderen vorbeiscrollen. Jetzt trägt jeder Reiter
- * genau ein Thema, und ein Häkchen zeigt, was schon eingerichtet ist.</p>
+ * Die System-Einstellungen: oben die Reiter, links die Themen des offenen
+ * Reiters, rechts genau ein Thema.
  *
  * <p>Jeder Bereich lädt und speichert selbst. Diese Datei kennt nur die
- * Reiter — dadurch fasst eine Änderung am E-Mail-Bereich die anderen nicht
- * mehr an.</p>
+ * Reiter, die Adresse und die eine Rückfrage bei Ungespeichertem. Eine neue
+ * Einstellung wird ein Thema im passenden Bereich, nie eine weitere Karte
+ * darunter.</p>
  */
 
 type TabId = 'email' | 'dateien' | 'ki' | 'zeiterfassung' | 'kalender' | 'nummern' | 'telefon' | 'ids' | 'berechtigungen';
 
-interface TabDefinition {
-    id: TabId;
-    label: string;
-    icon: React.ReactNode;
+interface TabDefinition extends ReiterEintrag<TabId> {
     /** Nur für Administratoren sichtbar (zusätzlich zur Sperre der ganzen Seite). */
     nurAdmin?: boolean;
 }
 
 const TABS: TabDefinition[] = [
-    { id: 'email', label: 'E-Mail', icon: <Mail className="w-4 h-4" /> },
-    { id: 'dateien', label: 'Dateien', icon: <FolderOpen className="w-4 h-4" /> },
-    { id: 'ki', label: 'KI-Funktionen', icon: <Brain className="w-4 h-4" /> },
-    { id: 'zeiterfassung', label: 'Zeiterfassung', icon: <Clock className="w-4 h-4" /> },
-    { id: 'kalender', label: 'Kalender', icon: <CalendarDays className="w-4 h-4" />, nurAdmin: true },
-    { id: 'nummern', label: 'Nummern für Belege', icon: <Hash className="w-4 h-4" />, nurAdmin: true },
-    { id: 'telefon', label: 'Telefon', icon: <Phone className="w-4 h-4" /> },
-    { id: 'ids', label: 'Lieferanten-Shops', icon: <ShoppingCart className="w-4 h-4" />, nurAdmin: true },
-    { id: 'berechtigungen', label: 'Abteilungen & Rechte', icon: <Shield className="w-4 h-4" /> },
+    { id: 'email', label: 'E-Mail', icon: <Mail className="h-4 w-4" aria-hidden="true" /> },
+    { id: 'dateien', label: 'Dateien', icon: <FolderOpen className="h-4 w-4" aria-hidden="true" /> },
+    { id: 'ki', label: 'KI-Funktionen', icon: <Brain className="h-4 w-4" aria-hidden="true" /> },
+    { id: 'zeiterfassung', label: 'Zeiterfassung', icon: <Clock className="h-4 w-4" aria-hidden="true" /> },
+    { id: 'kalender', label: 'Kalender', icon: <CalendarDays className="h-4 w-4" aria-hidden="true" />, nurAdmin: true },
+    { id: 'nummern', label: 'Nummern für Belege', icon: <Hash className="h-4 w-4" aria-hidden="true" />, nurAdmin: true },
+    { id: 'telefon', label: 'Telefon', icon: <Phone className="h-4 w-4" aria-hidden="true" /> },
+    { id: 'ids', label: 'Lieferanten-Shops', icon: <ShoppingCart className="h-4 w-4" aria-hidden="true" />, nurAdmin: true },
+    { id: 'berechtigungen', label: 'Abteilungen & Rechte', icon: <Shield className="h-4 w-4" aria-hidden="true" /> },
 ];
 
 /** Welche Bereiche sind fertig eingerichtet — für die Häkchen an den Reitern. */
@@ -114,11 +111,11 @@ export function SystemSetupConfigurator({ onSaved }: SystemSetupConfiguratorProp
     const istAdmin = !!useOptionalAuth()?.isAdmin;
     const tabs = useMemo(() => TABS.filter((tab) => !tab.nurAdmin || istAdmin), [istAdmin]);
     const tabIds = useMemo(() => tabs.map((tab) => tab.id), [tabs]);
-    const { aktiv: activeTab, wechsle: wechsleTab, setVerlassenPruefung } = useReiterInAdresse(tabIds, 'email');
+    const wache = useUngespeichertWache();
+    const { aktiv, thema, wechsle } = useReiterInAdresse(tabIds, 'email', wache.darfVerlassen);
     const [status, setStatus] = useState<SetupStatus>({});
     // Hochzählen erzwingt ein erneutes Laden der Häkchen nach dem Speichern.
     const [statusVersion, setStatusVersion] = useState(0);
-    const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
 
     useEffect(() => {
         let abgebrochen = false;
@@ -137,76 +134,34 @@ export function SystemSetupConfigurator({ onSaved }: SystemSetupConfiguratorProp
         onSaved?.();
     }, [onSaved]);
 
-    /** Pfeiltasten wandern durch die Reiter, wie es bei Reitern üblich ist. */
-    const handleTabKeyDown = (event: React.KeyboardEvent, index: number) => {
-        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
-        event.preventDefault();
-        const richtung = event.key === 'ArrowRight' ? 1 : -1;
-        const nächster = tabs[(index + richtung + tabs.length) % tabs.length];
-        wechsleTab(nächster.id, () => tabRefs.current[nächster.id]?.focus());
-    };
+    const reiter = tabs.map(({ id, label, icon }): ReiterEintrag<TabId> => ({
+        id, label, icon, kennzeichen: status[id] ? { art: 'haken', text: 'Eingerichtet' } : undefined,
+    }));
+    const bereich: BereichProps = { thema, onThema: (neu) => { void wechsle(aktiv, neu); }, onSaved: handleSaved };
 
     return (
-        <div>
-            <div role="tablist" aria-label="Bereiche der Einstellungen" className="flex flex-wrap items-center gap-1 border-b border-slate-200 mb-6">
-                {tabs.map((tab, index) => {
-                    const aktiv = activeTab === tab.id;
-                    const eingerichtet = status[tab.id];
-                    return (
-                        <button
-                            key={tab.id}
-                            ref={(el) => {
-                                tabRefs.current[tab.id] = el;
-                            }}
-                            role="tab"
-                            id={`settings-tab-${tab.id}`}
-                            aria-selected={aktiv}
-                            aria-controls={`settings-panel-${tab.id}`}
-                            tabIndex={aktiv ? 0 : -1}
-                            onClick={() => wechsleTab(tab.id)}
-                            onKeyDown={(e) => handleTabKeyDown(e, index)}
-                            className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors -mb-px ${
-                                aktiv
-                                    ? 'border-rose-600 text-rose-700'
-                                    : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-200'
-                            }`}
-                        >
-                            {tab.icon}
-                            {tab.label}
-                            {eingerichtet && (
-                                <span
-                                    title="Eingerichtet"
-                                    className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-emerald-100 text-emerald-700"
-                                >
-                                    <Check className="w-3 h-3" />
-                                    <span className="sr-only">Eingerichtet</span>
-                                </span>
-                            )}
-                        </button>
-                    );
-                })}
-            </div>
-
-            {/*
-                Nur der offene Reiter wird gebaut. Dadurch fragt die Seite beim
-                Aufruf auch nur dessen Einstellungen ab statt aller acht Bereiche
-                auf einmal.
-            */}
-            <div
-                role="tabpanel"
-                id={`settings-panel-${activeTab}`}
-                aria-labelledby={`settings-tab-${activeTab}`}
-            >
-                {activeTab === 'email' && <EmailSettingsSection onSaved={handleSaved} />}
-                {activeTab === 'dateien' && <DateiOrdnerSection onSaved={handleSaved} />}
-                {activeTab === 'ki' && <KiSettingsSection onSaved={handleSaved} />}
-                {activeTab === 'zeiterfassung' && <ZeiterfassungSection onSaved={handleSaved} />}
-                {activeTab === 'kalender' && istAdmin && <KalenderSettingsSection onSaved={handleSaved} />}
-                {activeTab === 'nummern' && istAdmin && <NummernSettingsSection onVerlassenPruefen={setVerlassenPruefung} />}
-                {activeTab === 'telefon' && <TelefonSettingsSection onSaved={handleSaved} />}
-                {activeTab === 'ids' && istAdmin && <IdsSettingsSection onSaved={handleSaved} />}
-                {activeTab === 'berechtigungen' && <BerechtigungenSection />}
-            </div>
-        </div>
+        <UngespeichertBereich wache={wache}>
+            <Reiter
+                reiter={reiter}
+                aktiv={aktiv}
+                // Der offene Reiter bleibt beim offenen Thema, statt auf sein erstes zurückzuspringen.
+                onWechsel={(ziel) => ziel === aktiv || wechsle(ziel)}
+                ariaLabel="Bereiche der Einstellungen"
+                idPrefix="einstellungen"
+                dicht
+            />
+            {/* Nur der offene Reiter wird gebaut, damit die Seite nicht alle Einstellungen auf einmal abfragt. */}
+            <ReiterPanel idPrefix="einstellungen" id={aktiv}>
+                {aktiv === 'email' && <EmailSettingsSection {...bereich} />}
+                {aktiv === 'dateien' && <DateiOrdnerSection {...bereich} />}
+                {aktiv === 'ki' && <KiSettingsSection {...bereich} />}
+                {aktiv === 'zeiterfassung' && <ZeiterfassungSection {...bereich} />}
+                {aktiv === 'kalender' && istAdmin && <KalenderSettingsSection {...bereich} />}
+                {aktiv === 'nummern' && istAdmin && <NummernSettingsSection {...bereich} />}
+                {aktiv === 'telefon' && <TelefonSettingsSection {...bereich} />}
+                {aktiv === 'ids' && istAdmin && <IdsSettingsSection {...bereich} />}
+                {aktiv === 'berechtigungen' && <BerechtigungenSection {...bereich} />}
+            </ReiterPanel>
+        </UngespeichertBereich>
     );
 }

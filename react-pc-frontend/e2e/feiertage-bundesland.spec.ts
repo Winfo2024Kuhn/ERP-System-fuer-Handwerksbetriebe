@@ -141,9 +141,9 @@ test('Firmendaten: Bundesland aus der Postleitzahl vorschlagen, übernehmen und 
     await page.goto('/firma');
     const auswahl = page.getByRole('combobox', { name: 'Bundesland' });
     await expect(auswahl).toHaveText(/Nordrhein-Westfalen/);
-    await page.getByText('PLZ', { exact: true }).locator('xpath=following-sibling::input[1]').fill('97259');
+    await page.getByRole('textbox', { name: 'PLZ' }).fill('97259');
 
-    const hinweis = page.getByText('Laut Postleitzahl 97259 liegt euer Betrieb in Bayern.');
+    const hinweis = page.getByText('Laut Postleitzahl 97259 liegt dein Betrieb in Bayern.');
     await expect(hinweis).toBeVisible();
     await hinweis.scrollIntoViewIfNeeded();
     await designPruefung(page, testInfo, 'firma-bundesland-vorschlag', { strengePruefungen: false });

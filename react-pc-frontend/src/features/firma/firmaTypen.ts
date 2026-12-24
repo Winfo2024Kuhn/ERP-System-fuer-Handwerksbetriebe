@@ -41,6 +41,8 @@ export interface Firmeninformation {
 
 /** Zahlenfelder, die im Formular als Text (Dezimalkomma) bearbeitet werden. */
 export type FirmenZahlenFeld = 'tageBisZahlungserinnerung' | 'tageBisErsteMahnung' | 'tageBisZweiteMahnung' | 'mahnverfahrenNeuesZahlungszielTage' | 'bgSatzOverride';
+/** Felder, die beim Speichern geprüft werden. */
+export type FirmenPruefFeld = FirmenZahlenFeld | 'firmenfarbe';
 export type FirmenEntwurf = Omit<Firmeninformation, FirmenZahlenFeld> & Record<FirmenZahlenFeld, string>;
 /** Ändert einzelne Felder des Entwurfs. */
 export type FirmaAendern = (teil: Partial<FirmenEntwurf>) => void;

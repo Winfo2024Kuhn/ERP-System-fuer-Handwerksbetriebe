@@ -55,8 +55,8 @@ export default function FirstLoginSetupPage() {
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 py-8 px-4 md:px-8">
-            <div className="max-w-5xl mx-auto space-y-6">
+        <div className="min-h-screen bg-slate-50 py-6 px-4 md:px-8">
+            <div className="max-w-7xl mx-auto space-y-6">
                 <Card className="p-6 border-rose-100 shadow-lg">
                     <div className="flex items-start gap-3">
                         <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
@@ -67,7 +67,7 @@ export default function FirstLoginSetupPage() {
                             <h1 className="text-2xl md:text-3xl font-bold text-slate-900">SYSTEM EINRICHTEN</h1>
                             <p className="text-slate-500 mt-1">
                                 Hallo {user?.displayName || 'Administrator'}, bitte richte jetzt den E-Mail-Server ein.
-                                KI-Funktionen sind freiwillig – ohne Schlüssel bleiben sie aus, alles andere funktioniert.
+                                KI-Funktionen sind freiwillig: Ohne Schlüssel bleiben sie aus, alles andere funktioniert.
                                 Alles lässt sich später unter Einstellungen ändern.
                             </p>
                         </div>

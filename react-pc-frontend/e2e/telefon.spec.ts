@@ -343,7 +343,7 @@ test.describe('Telefon – Einstellungen und Rechte', () => {
         await page.getByRole('checkbox', { name: '0931 1111111' }).check();
         await designPruefung(page, info, 'telefon-einstellungen', { ganzeSeite: true });
 
-        await page.getByRole('button', { name: /Telefon-Einstellungen speichern/ }).click();
+        await page.getByRole('button', { name: 'Speichern', exact: true }).click();
         await expect(page.getByText('Telefon-Einstellungen gespeichert.')).toBeVisible();
         const gespeichert = stub.mitschrift.find((m) => m.methode === 'PUT')?.body as Record<string, unknown>;
         expect(gespeichert.passwort).toBeNull();
@@ -569,10 +569,8 @@ test.describe('Telefon – Zurückrufen', () => {
 
     test('Einstellungen: Kontakte ins FRITZ!Box-Telefonbuch übertragen, abgleichen und beim Ausschalten löschen', async ({ page }, info) => {
         const stub = await stubbeTelefonApi(page);
-        await page.goto('/einstellungen#telefon');
-        const karte = page.locator('div')
-            .filter({ has: page.getByRole('heading', { name: 'FRITZ!Box-Telefonbuch' }) })
-            .filter({ has: page.getByRole('checkbox', { name: /Kontakte ins FRITZ!Box-Telefonbuch übertragen/ }) }).last();
+        await page.goto('/einstellungen#telefon/telefonbuch');
+        const karte = page.getByRole('region', { name: 'FRITZ!Box-Telefonbuch' });
         const schalter = karte.getByRole('checkbox', { name: /Kontakte ins FRITZ!Box-Telefonbuch übertragen/ });
         await expect(schalter).not.toBeChecked();
         await expect(karte.getByRole('button', { name: 'Jetzt abgleichen' })).toBeDisabled();
@@ -605,8 +603,8 @@ test.describe('Telefon – Zurückrufen', () => {
 
     test('Einstellungen: Telefon an diesem Rechner wählen, wechseln und zurücksetzen', async ({ page }, info) => {
         await stubbeTelefonApi(page);
-        await page.goto('/einstellungen#telefon');
-        const karte = page.locator('div').filter({ has: page.getByRole('heading', { name: 'Telefon an diesem Rechner' }) }).last();
+        await page.goto('/einstellungen#telefon/rechner');
+        const karte = page.getByRole('region', { name: 'Telefon an diesem Rechner' });
         await expect(karte.getByText(/Noch kein Telefon ausgewählt/)).toBeVisible();
 
         await karte.getByRole('button', { name: 'Telefon auswählen' }).click();

@@ -47,8 +47,8 @@ Die Mahnung bekommt die Rechnungsnummer mit Endung `-Z` (Zahlungserinnerung), `-
 
 Das darf nur ein Admin:
 
-1. **Vorlagen & Stammdaten → Firma**, Reiter „Firmendaten“, Abschnitt „Automatisches Mahnverfahren“.
-2. Häkchen „Aktiv“ setzen.
+1. **Vorlagen & Stammdaten → Firma → Firmendaten → Mahnverfahren**.
+2. „Automatisch mahnen“ einschalten.
 3. Die Abstände eintragen: „Tage nach Fälligkeit“ (bis zur Zahlungserinnerung), „Tage nach der Zahlungserinnerung“ (bis zur 1. Mahnung) und „Tage nach der 1. Mahnung“ (bis zur 2. Mahnung). Voreingestellt sind je 7 Tage.
 4. Unter „Neues Zahlungsziel auf der Mahnung (Tage)“ festlegen, wie viel Zeit der Kunde auf jeder Mahnung noch bekommt.
 

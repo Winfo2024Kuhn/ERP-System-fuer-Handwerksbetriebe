@@ -41,7 +41,7 @@ async function stubbe(page: Page, optionen: { admin: boolean }) {
 
 test('Haken „Zeiterfassung im Menü sehen“ wegnehmen, speichern und im Info-Popover nachlesen', async ({ page }, info) => {
     const puts = await stubbe(page, { admin: true });
-    await page.goto('/einstellungen#berechtigungen');
+    await page.goto('/einstellungen#berechtigungen/abteilung-2');
 
     const haken = page.getByRole('checkbox', { name: /Zeiterfassung im Menü sehen/ });
     await expect(haken).toBeChecked();
@@ -58,7 +58,7 @@ test('Haken „Zeiterfassung im Menü sehen“ wegnehmen, speichern und im Info-
 
     await haken.uncheck();
     await page.getByRole('button', { name: 'Speichern', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Gespeichert', exact: true })).toBeVisible();
+    await expect(page.getByText('Alles gespeichert')).toBeVisible();
     expect(puts).toHaveLength(1);
     expect(puts[0]).toMatchObject({ darfZeiterfassungSehen: false, darfMonatAbschliessen: false });
     await designPruefung(page, info, 'zeiterfassung-sichtbarkeit-haken');

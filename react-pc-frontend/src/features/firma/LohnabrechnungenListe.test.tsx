@@ -53,7 +53,7 @@ describe('LohnabrechnungenListe', () => {
 
         const mitFehler = { ...unterlagen([]), lohnFehler: true } as ReturnType<typeof useSteuerberaterUnterlagen>;
         rerender(<LohnabrechnungenListe steuerberater={[]} unterlagen={mitFehler} />);
-        await userEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Neu laden' }));
         expect(mitFehler.ladeLohnabrechnungenNeu).toHaveBeenCalled();
 
         rerender(<LohnabrechnungenListe steuerberater={[]} unterlagen={unterlagen([])} />);

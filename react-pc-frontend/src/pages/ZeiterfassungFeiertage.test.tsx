@@ -57,6 +57,7 @@ describe('ZeiterfassungFeiertage', () => {
         const user = userEvent.setup();
         renderSeite();
         expect(await screen.findByRole('heading', { name: `Feiertage in Bayern ${jahr}` })).toBeVisible();
+        expect(screen.getByRole('link', { name: 'Firma' })).toHaveAttribute('href', '/firma?reiter=firma&unterreiter=anschrift');
         expect(screen.queryByText(/Greußenheim/)).not.toBeInTheDocument();
         expect(screen.queryByText(/Bayerische Feiertage/)).not.toBeInTheDocument();
         expect(await screen.findByText('Neujahr')).toBeVisible();

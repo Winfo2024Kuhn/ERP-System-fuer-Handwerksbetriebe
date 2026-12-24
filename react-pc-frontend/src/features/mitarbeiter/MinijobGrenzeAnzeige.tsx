@@ -3,6 +3,7 @@ import { heuteIso } from '../../lib/datum';
 import { formatEur } from '../../lib/dezimalZahl';
 import { gueltigeGrenze } from './minijobGrenzen';
 import { useMinijobGrenzen } from './useMinijobGrenzen';
+import { firmaPfad } from '../firma/firmaThemen';
 
 /**
  * „Zurzeit 603,00 € im Monat“: die heute gültige Minijob-Grenze aus den
@@ -16,7 +17,7 @@ export function MinijobGrenzeAnzeige({ ersatz }: { ersatz: number | null }) {
         <div className="rounded-md border border-slate-200 bg-slate-50 p-2 text-sm text-slate-700">
             {betrag != null
                 ? <>Zurzeit <span className="font-semibold tabular-nums text-slate-900">{formatEur(betrag)}</span> im Monat, laut Firma → Lohn-Stammdaten.</>
-                : <>Für heute ist keine Minijob-Grenze eingetragen. <Link className="font-medium text-rose-700 underline hover:text-rose-800" to="/firma?reiter=lohn-stammdaten">Grenze eintragen</Link></>}
+                : <>Für heute ist keine Minijob-Grenze eingetragen. <Link className="font-medium text-rose-700 underline hover:text-rose-800" to={firmaPfad('lohn-stammdaten', 'minijob')}>Grenze eintragen</Link></>}
         </div>
     );
 }

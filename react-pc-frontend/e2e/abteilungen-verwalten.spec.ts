@@ -4,7 +4,7 @@ import { designPruefung } from './hilfen/design';
 
 /**
  * Einstellungen → Abteilungen & Rechte: Abteilung anlegen, umbenennen und löschen.
- * Eine neue Abteilung erscheint sofort darunter als eigene Karte unter
+ * Eine neue Abteilung steht sofort links im Verzeichnis unter
  * „Rechte pro Abteilung“. Die Arbeitsgänge-Seite verweist nur noch hierher.
  * Backend gestubbt (kleiner Speicher-Server), nur Dummy-Daten.
  */
@@ -59,14 +59,15 @@ async function stubbe(page: Page, { admin = true }: { admin?: boolean } = {}) {
     });
 }
 
-test('Abteilung anlegen, umbenennen und löschen – die Rechte-Karte folgt sofort', async ({ page }, info) => {
+test('Abteilung anlegen, umbenennen und löschen – das Verzeichnis der Rechte folgt sofort', async ({ page }, info) => {
     await stubbe(page);
     await page.goto('/einstellungen#berechtigungen');
 
     await expect(page.getByRole('tab', { name: /Abteilungen & Rechte/ })).toHaveAttribute('aria-selected', 'true');
     const liste = page.getByRole('list', { name: 'Abteilungen' });
+    const rechteListe = page.getByRole('list', { name: 'Rechte je Abteilung' });
     await expect(liste.getByText('Büro')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Büro' })).toBeVisible();
+    await expect(rechteListe.getByRole('link', { name: 'Büro' })).toBeVisible();
 
     // Info neben der Überschrift
     await page.getByRole('button', { name: 'Mehr zu: Abteilungen' }).click();
@@ -76,12 +77,11 @@ test('Abteilung anlegen, umbenennen und löschen – die Rechte-Karte folgt sofo
     await page.keyboard.press('Escape');
     await expect(popover).toBeHidden();
 
-    // Anlegen → erscheint in der Liste und als eigene Rechte-Karte
+    // Anlegen → erscheint in der Liste und links unter den Rechten
     await page.getByRole('textbox', { name: 'Name der neuen Abteilung' }).fill('Montage');
     await page.getByRole('button', { name: 'Abteilung hinzufügen' }).click();
     await expect(liste.getByText('Montage')).toBeVisible();
-    const montageKarte = page.getByRole('heading', { name: 'Montage' });
-    await expect(montageKarte).toBeVisible();
+    await expect(rechteListe.getByRole('link', { name: 'Montage' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Name der neuen Abteilung' })).toHaveValue('');
     await designPruefung(page, info, 'abteilungen-verwalten-liste');
 
@@ -92,8 +92,8 @@ test('Abteilung anlegen, umbenennen und löschen – die Rechte-Karte folgt sofo
     await designPruefung(page, info, 'abteilungen-verwalten-umbenennen');
     await feld.fill('Außenmontage');
     await feld.press('Enter');
-    await expect(page.getByRole('heading', { name: 'Außenmontage' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Montage', exact: true })).toHaveCount(0);
+    await expect(rechteListe.getByRole('link', { name: 'Außenmontage' })).toBeVisible();
+    await expect(rechteListe.getByRole('link', { name: /^Montage/ })).toHaveCount(0);
 
     // Löschen gesperrt (409): Meldung des Servers erscheint wörtlich
     await page.getByRole('button', { name: '„Büro“ löschen' }).click();
@@ -101,10 +101,10 @@ test('Abteilung anlegen, umbenennen und löschen – die Rechte-Karte folgt sofo
     await expect(page.getByText('„Büro“ kann nicht gelöscht werden: 1 Mitarbeiter ist noch zugeordnet.', { exact: false })).toBeVisible();
     await expect(liste.getByText('Büro')).toBeVisible();
 
-    // Löschen erlaubt: Zeile und Rechte-Karte verschwinden
+    // Löschen erlaubt: Zeile und Rechte-Eintrag verschwinden
     await page.getByRole('button', { name: '„Außenmontage“ löschen' }).click();
     await page.getByRole('dialog', { name: 'Abteilung löschen?' }).getByRole('button', { name: 'Löschen' }).click();
-    await expect(page.getByRole('heading', { name: 'Außenmontage' })).toHaveCount(0);
+    await expect(rechteListe.getByRole('link', { name: 'Außenmontage' })).toHaveCount(0);
     await expect(liste.getByText('Außenmontage')).toHaveCount(0);
 });
 

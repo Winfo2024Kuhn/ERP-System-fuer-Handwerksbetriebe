@@ -31,17 +31,22 @@ test('Mistral wählen, Schlüssel eintragen, Modell je Funktion festlegen – di
     const gruppe = page.getByRole('radiogroup', { name: 'KI-Anbieter wählen' });
     const mistral = gruppe.getByRole('radio', { name: 'Mistral' });
     await expect(gruppe.getByRole('radio', { name: 'Google Gemini' })).toHaveAttribute('aria-checked', 'true');
+    const oeffne = (thema: 'Anbieter' | 'Funktionen') => page.getByRole('navigation', { name: /KI/ }).getByRole('link', { name: new RegExp(`^${thema}`) }).click();
     const liste = page.getByRole('list', { name: 'KI-Funktionen' });
     const sprache = liste.getByRole('listitem', { name: 'Spracheingabe in der Handy-App' });
     const dokumente = liste.getByRole('listitem', { name: 'Rechnungen, Lieferscheine und Belege auslesen' });
+    await oeffne('Funktionen');
     await expect(sprache).toContainText('Läuft');
+    await oeffne('Anbieter');
 
     // 1. Mistral wählen – noch ohne Schlüssel: deutlicher Hinweis, alles läuft über den Ersatz.
     await mistral.click();
     await expect(mistral).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByRole('note')).toContainText('Für Mistral ist noch kein Schlüssel hinterlegt.');
+    await oeffne('Funktionen');
     await expect(dokumente).toContainText('Ersatz');
     await expect(dokumente).toContainText('Google Gemini');
+    await oeffne('Anbieter');
     expect(ki.aenderungen[0]).toEqual({ methode: 'PUT', pfad: '/api/settings/ki', body: { anbieter: 'MISTRAL', ersatzErlaubt: true } });
 
     // 2. Schlüssel für Mistral eintragen: Dokumente laufen über Mistral, Sprache bleibt beim Ersatz.
@@ -50,11 +55,12 @@ test('Mistral wählen, Schlüssel eintragen, Modell je Funktion festlegen – di
     await karte.getByRole('button', { name: 'Schlüssel speichern' }).click();
     await expect(karte).toContainText('Schlüssel hinterlegt');
     await expect(page.getByRole('note')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'KI-Funktionen sind an' })).toContainText('Alle KI-Funktionen laufen: 1 über Mistral, 2 über einen Ersatz-Anbieter.');
+    await oeffne('Funktionen');
     await expect(dokumente).toContainText('Läuft');
     await expect(dokumente).toContainText('mistral-medium-latest');
     await expect(sprache).toContainText('Ersatz');
     await expect(sprache).toContainText('Mistral kann das in diesem Programm noch nicht. Es springt Google Gemini ein.');
-    await expect(page.getByRole('region', { name: 'KI-Funktionen sind an' })).toContainText('Alle KI-Funktionen laufen – 1 über Mistral, 2 über einen Ersatz-Anbieter.');
 
     // 3. Für Rechnungen ein eigenes, gründlicheres Modell festlegen: Ändern → Mistral → Modell suchen.
     await dokumente.getByRole('button', { name: 'Bearbeiten: Rechnungen, Lieferscheine und Belege auslesen' }).click();
@@ -77,13 +83,15 @@ test('Mistral wählen, Schlüssel eintragen, Modell je Funktion festlegen – di
         methode: 'PUT', pfad: '/api/settings/ki/funktionen/DOKUMENT_ANALYSE', body: { anbieter: 'MISTRAL', modell: 'mistral-large-latest' },
     });
 
-    // 4. Erweitert: Standard-Modelle aufklappen – ganze Seite prüfen.
-    await karte.getByRole('button', { name: 'Erweitert: Standard-Modelle' }).click();
-    await expect(karte.getByLabel('Gründlich', { exact: true })).toContainText('Standard (mistral-large-latest)');
-    await designPruefung(page, info, 'ki-anbieter-mistral-gewaehlt', { ganzeSeite: true });
-
-    // 5. Info zur Funktionsliste: nichts abgeschnitten, auch weiter unten auf der Seite.
+    // 4. Info zur Funktionsliste: nichts abgeschnitten.
     await page.getByRole('button', { name: 'Mehr zu: Welche Funktion nutzt was?' }).click();
     await expect(page.getByRole('dialog', { name: 'Welche Funktion nutzt was?' })).toContainText('„Ersatz“: Dein Anbieter kann das noch nicht');
     await designPruefung(page, info, 'ki-anbieter-info-funktionsliste');
+    await page.keyboard.press('Escape');
+
+    // 5. Erweitert: Standard-Modelle aufklappen – ganze Seite prüfen.
+    await oeffne('Anbieter');
+    await karte.getByRole('button', { name: 'Erweitert: Standard-Modelle' }).click();
+    await expect(karte.getByLabel('Gründlich', { exact: true })).toContainText('Standard (mistral-large-latest)');
+    await designPruefung(page, info, 'ki-anbieter-mistral-gewaehlt', { ganzeSeite: true });
 });

@@ -83,72 +83,72 @@ export function BundeslandAuswahl({ value, onChange, plz }: Props) {
     const zeigeVorschau = vorschau && vorschau.bundesland === gewaehlt ? vorschau : null;
 
     return (
-        <div className="space-y-2">
-            <div className="flex items-center gap-1">
-                <Label htmlFor="firma-bundesland">Bundesland</Label>
-                <BundeslandInfo />
-                {passt && (
-                    <span className="ml-1 inline-flex items-center gap-1 text-xs text-slate-600">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-rose-600" aria-hidden="true" /> passt zur Postleitzahl
-                    </span>
-                )}
+        <div className="grid items-end gap-x-6 gap-y-3 md:grid-cols-2">
+            <div className="space-y-2">
+                <div className="flex items-center gap-1">
+                    <Label htmlFor="firma-bundesland">Bundesland</Label>
+                    <BundeslandInfo />
+                    {passt && (
+                        <span className="ml-1 inline-flex items-center gap-1 text-xs text-slate-600">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> passt zur Postleitzahl
+                        </span>
+                    )}
+                </div>
+                <Select
+                    id="firma-bundesland"
+                    aria-label="Bundesland"
+                    value={gewaehlt}
+                    onChange={onChange}
+                    options={BUNDESLAND_OPTIONEN}
+                />
             </div>
-            <Select
-                id="firma-bundesland"
-                aria-label="Bundesland"
-                value={gewaehlt}
-                onChange={onChange}
-                options={BUNDESLAND_OPTIONEN}
-            />
+            {zeigeVorschau && (
+                <button
+                    type="button"
+                    aria-expanded={offen}
+                    aria-controls={listeId}
+                    onClick={() => setOffen(o => !o)}
+                    className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rose-500"
+                >
+                    <span className="flex items-center gap-2">
+                        <CalendarDays className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                        Feiertage {zeigeVorschau.jahr} in {zeigeVorschau.bundeslandName} ({zeigeVorschau.feiertage.length})
+                    </span>
+                    <ChevronDown className={cn('h-4 w-4 shrink-0 text-slate-400 motion-safe:transition-transform', offen && 'rotate-180')} aria-hidden="true" />
+                </button>
+            )}
             {vorschlag && vorschlagName && !passt && (
-                <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 md:col-span-2">
                     <p className="flex items-center gap-2">
                         <MapPin className="h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
-                        Laut Postleitzahl {plzSauber} liegt euer Betrieb in {vorschlagName}.
+                        Laut Postleitzahl {plzSauber} liegt dein Betrieb in {vorschlagName}.
                     </p>
                     <Button variant="outline" size="sm" onClick={() => onChange(vorschlag)}>Übernehmen</Button>
                 </div>
             )}
-            {zeigeVorschau && (
-                <div className="rounded-lg border border-slate-200">
-                    <button
-                        type="button"
-                        aria-expanded={offen}
-                        aria-controls={listeId}
-                        onClick={() => setOffen(o => !o)}
-                        className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rose-500"
-                    >
-                        <span className="flex items-center gap-2">
-                            <CalendarDays className="h-4 w-4 text-slate-400" aria-hidden="true" />
-                            Feiertage {zeigeVorschau.jahr} in {zeigeVorschau.bundeslandName} ({zeigeVorschau.feiertage.length})
-                        </span>
-                        <ChevronDown className={cn('h-4 w-4 text-slate-400 motion-safe:transition-transform', offen && 'rotate-180')} aria-hidden="true" />
-                    </button>
-                    {offen && (
-                        <div id={listeId} className="space-y-3 border-t border-slate-100 px-3 py-2">
-                            <ul className="divide-y divide-slate-100 text-sm">
-                                {zeigeVorschau.feiertage.map(f => (
-                                    <li key={`${f.datum}-${f.bezeichnung}`} className="flex gap-3 py-1.5">
-                                        <span className="w-28 shrink-0 tabular-nums text-slate-500">
-                                            {new Date(`${f.datum}T00:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })}
-                                        </span>
-                                        <span className="text-slate-800">{f.bezeichnung}</span>
-                                    </li>
-                                ))}
-                            </ul>
-                            {zeigeVorschau.hinweise.length > 0 && (
-                                <div className="space-y-1 text-xs text-slate-500">
-                                    {zeigeVorschau.hinweise.map(hinweis => <p key={hinweis}>{hinweis}</p>)}
-                                </div>
-                            )}
-                            <Link to="/feiertage" className="inline-block text-sm font-medium text-rose-700 underline underline-offset-2 hover:text-rose-800">
-                                Feiertage anpassen
-                            </Link>
+            {zeigeVorschau && offen && (
+                <div id={listeId} className="space-y-3 rounded-lg border border-slate-200 px-3 py-2 md:col-span-2">
+                    <ul className="gap-x-8 text-sm md:columns-2">
+                        {zeigeVorschau.feiertage.map(f => (
+                            <li key={`${f.datum}-${f.bezeichnung}`} className="flex break-inside-avoid gap-3 border-b border-slate-100 py-1.5">
+                                <span className="w-28 shrink-0 tabular-nums text-slate-500">
+                                    {new Date(`${f.datum}T00:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })}
+                                </span>
+                                <span className="text-slate-800">{f.bezeichnung}</span>
+                            </li>
+                        ))}
+                    </ul>
+                    {zeigeVorschau.hinweise.length > 0 && (
+                        <div className="space-y-1 text-xs text-slate-500">
+                            {zeigeVorschau.hinweise.map(hinweis => <p key={hinweis}>{hinweis}</p>)}
                         </div>
                     )}
+                    <Link to="/feiertage" className="inline-block text-sm font-medium text-rose-700 underline underline-offset-2 hover:text-rose-800">
+                        Feiertage anpassen
+                    </Link>
                 </div>
             )}
-            {fehler && <p className="text-xs text-slate-500">Die Feiertage für dieses Bundesland konnten gerade nicht geladen werden.</p>}
+            {fehler && <p className="text-xs text-slate-500 md:col-span-2">Die Feiertage für dieses Bundesland konnten gerade nicht geladen werden.</p>}
         </div>
     );
 }

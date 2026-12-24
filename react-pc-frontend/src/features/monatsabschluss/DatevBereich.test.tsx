@@ -31,7 +31,7 @@ beforeEach(() => {
 it('führt Admins über „DATEV einrichten“ in die Einstellungen statt ein Formular aufzuklappen', () => {
  render(view());
  const link = screen.getByRole('link', { name: 'DATEV einrichten' });
- expect(link).toHaveAttribute('href', '/einstellungen#zeiterfassung');
+ expect(link).toHaveAttribute('href', '/einstellungen#zeiterfassung/datev');
  fireEvent.click(link);
  expect(screen.queryByRole('textbox', { name: 'Beraternummer' })).not.toBeInTheDocument();
  expect(screen.queryByText('DATEV richtet ein Admin unter Einstellungen → Zeiterfassung ein.')).not.toBeInTheDocument();
@@ -61,7 +61,7 @@ it('weist bei fehlender Berater- oder Mandantennummer auf die Einstellungen hin 
  const page = render(view()); fireEvent.click(screen.getByRole('button', { name: 'Für DATEV exportieren' }));
  const dialog = await screen.findByRole('dialog', { name: 'DATEV-Export prüfen' });
  expect(await within(dialog).findByText(/Beraternummer und Mandantennummer fehlen noch/)).toBeVisible();
- expect(within(dialog).getByRole('link', { name: 'Jetzt in den Einstellungen eintragen' })).toHaveAttribute('href', '/einstellungen#zeiterfassung');
+ expect(within(dialog).getByRole('link', { name: 'Jetzt in den Einstellungen eintragen' })).toHaveAttribute('href', '/einstellungen#zeiterfassung/datev');
  expect(within(dialog).getByRole('button', { name: 'Vorprüfung starten' })).toBeDisabled();
  expect(requests.some(r => r.url.endsWith('/vorpruefung'))).toBe(false);
  page.unmount(); render(view(ids, false)); fireEvent.click(screen.getByRole('button', { name: 'Für DATEV exportieren' }));

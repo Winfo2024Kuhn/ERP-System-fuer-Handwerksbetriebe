@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../ui/toast';
+import { BereichProbe } from '../testHilfen';
 import { DateiOrdnerSection } from './DateiOrdnerSection';
 
 const FREIGABE = '\\\\erp-dateien.example.ts.net\\CADdrawings';
@@ -11,8 +12,11 @@ const HINWEIS = 'Ordner-Freigabe des ERP ist eingeschaltet';
 const ANLEITUNG = 'So gibst du den Ordner im Netzwerk frei';
 const EINTRAGEN = 'Diese Adresse eintragen';
 const ORDNER_WARNUNG = 'So würden die Links ins Leere zeigen.';
+const ERST_SPEICHERN = 'Die neue Netzwerk-Adresse ist noch nicht gespeichert. Das Hilfsprogramm bekommt die gespeicherte Adresse.';
 const LAUNCHER_SATZ = 'Benutzer und Passwort für den Ordner stecken schon in der Einrichtung';
-const LAUNCHER_ERST_SPEICHERN = 'Erst oben die Adresse der Ordner-Freigabe eintragen und speichern';
+const LAUNCHER_ERST_SPEICHERN = 'Trag erst unter „Ablageort“ die Adresse der Ordner-Freigabe ein und speichere sie';
+
+const oeffne = (thema: string) => fireEvent.click(screen.getByRole('link', { name: new RegExp(`^${thema}`) }));
 
 describe('DateiOrdnerSection – Ordner-Freigabe aus dem ERP-Paket', () => {
     let antwort: Record<string, unknown>;
@@ -44,7 +48,7 @@ describe('DateiOrdnerSection – Ordner-Freigabe aus dem ERP-Paket', () => {
     });
 
     function zeige() {
-        return render(<ToastProvider><DateiOrdnerSection /></ToastProvider>);
+        return render(<ToastProvider><BereichProbe Bereich={DateiOrdnerSection} /></ToastProvider>);
     }
 
     it('verhält sich ohne Freigabe wie bisher: kein Hinweis, Windows-Anleitung da', async () => {
@@ -55,6 +59,8 @@ describe('DateiOrdnerSection – Ordner-Freigabe aus dem ERP-Paket', () => {
         expect(screen.queryByText(HINWEIS)).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: EINTRAGEN })).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: ANLEITUNG })).toBeInTheDocument();
+        oeffne('Dateien am PC öffnen');
+        expect(await screen.findByRole('heading', { name: 'Dateien direkt am PC öffnen' })).toBeInTheDocument();
         expect(screen.queryByText(LAUNCHER_SATZ, { exact: false })).not.toBeInTheDocument();
         expect(screen.queryByText(LAUNCHER_ERST_SPEICHERN, { exact: false })).not.toBeInTheDocument();
     });
@@ -80,7 +86,8 @@ describe('DateiOrdnerSection – Ordner-Freigabe aus dem ERP-Paket', () => {
         expect(screen.queryByText(ORDNER_WARNUNG, { exact: false })).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: EINTRAGEN })).toBeInTheDocument();
         // Gespeichert ist noch die alte Adresse: die Karte sagt, dass erst gespeichert werden muss.
-        expect(screen.getByText(LAUNCHER_ERST_SPEICHERN, { exact: false })).toBeInTheDocument();
+        oeffne('Dateien am PC öffnen');
+        expect(await screen.findByText(LAUNCHER_ERST_SPEICHERN, { exact: false })).toBeInTheDocument();
         expect(screen.queryByText(LAUNCHER_SATZ, { exact: false })).not.toBeInTheDocument();
     });
 
@@ -109,8 +116,13 @@ describe('DateiOrdnerSection – Ordner-Freigabe aus dem ERP-Paket', () => {
         expect(screen.queryByRole('button', { name: EINTRAGEN })).not.toBeInTheDocument();
         expect(screen.getByText('Eingetragen')).toBeInTheDocument();
         // Eingetragen heißt noch nicht gespeichert: die Hilfsprogramm-Karte erinnert ans Speichern.
-        expect(screen.getByText('Bitte erst speichern – das Hilfsprogramm bekommt die gespeicherte Adresse.')).toBeInTheDocument();
+        oeffne('Dateien am PC öffnen');
+        expect(await screen.findByText(ERST_SPEICHERN)).toBeInTheDocument();
         expect(gesendet).toBeNull();
+        // Der Themenwechsel wirft die getippte Adresse nicht weg.
+        oeffne('Ablageort');
+        expect(await screen.findByLabelText(FELD)).toHaveValue(FREIGABE);
+        expect(screen.getByText('Ungespeicherte Änderungen', { selector: '[role=status] *' })).toBeInTheDocument();
     });
 
     it('erkennt Adresse und Ordner auch mit anderer Schreibweise, Leerzeichen und Schrägstrich am Ende als eingetragen', async () => {
@@ -125,12 +137,14 @@ describe('DateiOrdnerSection – Ordner-Freigabe aus dem ERP-Paket', () => {
         zeige();
 
         fireEvent.click(await screen.findByRole('button', { name: EINTRAGEN }));
-        fireEvent.click(screen.getByRole('button', { name: /Datei-Ordner speichern/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
         await waitFor(() => expect(gesendet).toEqual({ pfad: FREIGABE_PFAD, networkUrl: FREIGABE }));
-        await waitFor(() => expect(screen.queryByText(/Bitte erst speichern/)).not.toBeInTheDocument());
+        expect(await screen.findByText('Alles gespeichert')).toBeInTheDocument();
+        oeffne('Dateien am PC öffnen');
         // Jetzt ist genau die Adresse der Freigabe gespeichert: die Zugangsdaten kommen mit der Einrichtung.
-        expect(screen.getByText(LAUNCHER_SATZ, { exact: false })).toBeInTheDocument();
+        expect(await screen.findByText(LAUNCHER_SATZ, { exact: false })).toBeInTheDocument();
+        expect(screen.queryByText(ERST_SPEICHERN)).not.toBeInTheDocument();
         expect(screen.queryByText(LAUNCHER_ERST_SPEICHERN, { exact: false })).not.toBeInTheDocument();
     });
 
@@ -149,8 +163,10 @@ describe('DateiOrdnerSection – Ordner-Freigabe aus dem ERP-Paket', () => {
 
         // Der Ordner bleibt, wie er ist – auch beim Speichern.
         expect(screen.getByLabelText('Ordner auf diesem Rechner')).toHaveValue('C:\\Zeichnungen');
-        fireEvent.click(screen.getByRole('button', { name: /Datei-Ordner speichern/ }));
-        await waitFor(() => expect(gesendet).toEqual({ pfad: 'C:\\Zeichnungen', networkUrl: ALTE_ADRESSE }));
+        expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+        fireEvent.change(screen.getByLabelText(FELD), { target: { value: '\\\\BUERO-PC\\Neu' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+        await waitFor(() => expect(gesendet).toEqual({ pfad: 'C:\\Zeichnungen', networkUrl: '\\\\BUERO-PC\\Neu' }));
     });
 
     it('zeigt auch bei schon eingetragener Adresse kein „Eingetragen“, solange der Ordner abweicht', async () => {
@@ -169,5 +185,12 @@ describe('DateiOrdnerSection – Ordner-Freigabe aus dem ERP-Paket', () => {
         const hinweis = await screen.findByRole('region', { name: HINWEIS });
         expect(within(hinweis).getByText('Eingetragen')).toBeInTheDocument();
         expect(within(hinweis).queryByText(ORDNER_WARNUNG, { exact: false })).not.toBeInTheDocument();
+    });
+
+    it('sperrt „Speichern“ mit Grund, solange kein Ordner eingetragen ist', async () => {
+        zeige();
+        fireEvent.change(await screen.findByLabelText('Ordner auf diesem Rechner'), { target: { value: ' ' } });
+        expect(screen.getByText(/Trag einen Ordner ein/)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
     });
 });

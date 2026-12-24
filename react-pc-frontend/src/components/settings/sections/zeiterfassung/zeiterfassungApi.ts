@@ -30,6 +30,16 @@ export interface SteuerberaterStundenart {
     stundenart: 'SOLL' | 'IST' | null;
 }
 
+/**
+ * Wie die Handys von unterwegs an die Zeiterfassung kommen: mit der Tailscale-App (Standard) oder über
+ * Tailscale Funnel ohne App. Ist der Funnel nicht freigegeben, weist das ERP solche Anfragen ab.
+ */
+export interface ZugangStand {
+    funnelFreigegeben: boolean;
+    letzteFunnelAnfrage: string | null;
+    letzteFunnelAnfrageAbgewiesen: boolean;
+}
+
 /** Mitarbeiter für die Personalnummern-Tabelle. */
 export interface MitarbeiterEintrag {
     id: number;
@@ -87,6 +97,10 @@ export const zeiterfassungApi = {
         anfrage<SteuerberaterStundenart>('/api/settings/steuerberater-stundenart', 'Die Stunden für den Steuerberater konnten nicht geladen werden.'),
     speichereSteuerberaterStundenart: (stundenart: 'SOLL' | 'IST') =>
         anfrage<SteuerberaterStundenart>('/api/settings/steuerberater-stundenart', 'Die Stunden für den Steuerberater konnten nicht gespeichert werden.', schreiben({ stundenart })),
+    ladeZugang: () =>
+        anfrage<ZugangStand>('/api/settings/zeiterfassung-zugang', 'Die Einstellung konnte nicht geladen werden.'),
+    speichereZugang: (funnelFreigegeben: boolean) =>
+        anfrage<ZugangStand>('/api/settings/zeiterfassung-zugang', 'Speichern fehlgeschlagen.', schreiben({ funnelFreigegeben })),
     ladeDatev: () =>
         anfrage<Konfiguration>('/api/settings/datev', 'Die DATEV-Einstellungen konnten nicht geladen werden.'),
     speichereDatev: (konfiguration: Konfiguration) =>

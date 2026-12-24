@@ -46,7 +46,7 @@ function SatzAnzeige({ satz, laedt, fehler, onErneut }: Props) {
             <p role="alert" className="text-sm text-rose-700">{fehler ?? 'Der Satz konnte nicht geladen werden.'}</p>
             <Button variant="outline" size="sm" onClick={onErneut}>
                 <RefreshCw aria-hidden className="h-4 w-4" />
-                Erneut versuchen
+                Neu laden
             </Button>
         </div>
     );

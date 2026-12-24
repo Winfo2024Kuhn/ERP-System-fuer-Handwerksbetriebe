@@ -67,7 +67,7 @@ function HaekchenListe({
                     <Button type="button" variant="outline" size="sm" onClick={liste.neuLaden}
                         className="border-rose-300 text-rose-700 hover:bg-rose-100">
                         <RefreshCw className="h-4 w-4" />
-                        Erneut laden
+                        Neu laden
                     </Button>
                 </div>
             ) : liste.status !== 'fertig' ? (
@@ -250,7 +250,7 @@ export function PostfachSichtbarkeit({
                         <span>
                             Der Inhaber des Postfachs und Admins sehen es immer.
                             {nichtsGewaehlt && listenFertig && (
-                                <span className="text-amber-700"> Noch nichts angehakt – dann sehen es nur diese.</span>
+                                <span className="text-amber-700"> Noch nichts angehakt, dann sehen es nur diese.</span>
                             )}
                         </span>
                     </p>

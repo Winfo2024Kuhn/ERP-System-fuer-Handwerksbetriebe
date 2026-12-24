@@ -144,7 +144,7 @@ test('Sichtbarkeit unter Berechtigungen: Postfach auf „Nur bestimmte“, Abtei
     await expect(rechnungenZeile.getByRole('button')).toHaveCount(0);
 
     const zeile = karte.getByRole('listitem').filter({ hasText: 'max@musterbetrieb.example' });
-    const speichern = zeile.getByRole('button', { name: 'Sichtbarkeit für max@musterbetrieb.example speichern' });
+    const speichern = page.getByRole('button', { name: 'Speichern', exact: true });
     await expect(speichern).toBeDisabled();
     await zeile.getByRole('radio', { name: /Nur bestimmte/ }).check();
     await expect(zeile.getByText('Der Inhaber des Postfachs und Admins sehen es immer.')).toBeVisible();
@@ -160,8 +160,6 @@ test('Sichtbarkeit unter Berechtigungen: Postfach auf „Nur bestimmte“, Abtei
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');
     await expect(abteilungen.getByRole('checkbox', { name: 'Büro' })).toBeFocused();
-    // Der Speichern-Knopf steht unter den Häkchen der Zeile – so weit scrollt man beim Anhaken ohnehin.
-    await speichern.scrollIntoViewIfNeeded();
     await designPruefung(page, info, 'postfach-sichtbarkeit-berechtigungen', { primaerAktion: speichern });
 
     await speichern.click();

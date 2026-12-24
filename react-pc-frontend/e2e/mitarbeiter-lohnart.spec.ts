@@ -2,6 +2,7 @@ import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { listenSeite, stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
+import { firmaThema } from './hilfen/firma';
 
 /**
  * Lohn am Mitarbeiter (Lohnart) und Minijob-Grenze unter Firma → Lohn-Stammdaten.
@@ -84,7 +85,7 @@ test('Minijobberin auf Minijob-Grenze stellen, als Büro markieren und speichern
 test('Neue Minijob-Grenze unter Firma → Lohn-Stammdaten eintragen', async ({ page }, info) => {
     const schreibvorgaenge = await stubbe(page);
     await page.goto('/firma?reiter=lohn-stammdaten');
-    await page.getByRole('button', { name: 'Minijob-Grenze' }).click();
+    await firmaThema(page, 'Minijob-Grenze').click();
     await expect(page.getByRole('row', { name: /01\.01\.2026/ })).toContainText('603,00');
     await page.getByRole('button', { name: 'Mehr zu: Minijob-Grenze' }).click();
     await expect(page.getByRole('dialog', { name: 'Minijob-Grenze' })).toContainText('meist zum 1. Januar');

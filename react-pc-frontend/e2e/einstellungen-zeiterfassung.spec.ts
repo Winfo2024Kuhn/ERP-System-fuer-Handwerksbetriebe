@@ -105,14 +105,10 @@ test('Start der Zeiterfassung: Datum wählen, speichern und wieder entfernen', a
     await page.goto('/einstellungen#zeiterfassung');
 
     await expect(page.getByRole('tab', { name: 'Zeiterfassung' })).toHaveAttribute('aria-selected', 'true');
-    // Die Karte ist der innerste Kasten, der Überschrift UND Datumsfeld enthält.
-    const karte = page.locator('div')
-        .filter({ has: page.getByRole('heading', { name: 'Start der Zeiterfassung' }) })
-        .filter({ has: page.getByRole('button', { name: 'Zeiterfassung eingeführt am' }) })
-        .last();
-    await expect(karte.getByText('Noch kein Datum gespeichert – alle Monate mit Zeiten müssen abgeschlossen werden.')).toBeVisible();
+    const karte = page.getByRole('region', { name: 'Start der Zeiterfassung' });
+    await expect(karte.getByText('Noch kein Datum gespeichert: Alle Monate mit Zeiten müssen abgeschlossen werden.')).toBeVisible();
     const feld = page.getByRole('button', { name: 'Zeiterfassung eingeführt am' });
-    const speichern = page.getByRole('button', { name: /Start speichern/ });
+    const speichern = page.getByRole('button', { name: 'Speichern', exact: true });
     await expect(speichern).toBeDisabled();
     await designPruefung(page, info, 'einstellungen-zeiterfassung-oben', { primaerAktion: feld });
 
@@ -141,22 +137,20 @@ test('Start der Zeiterfassung: Datum wählen, speichern und wieder entfernen', a
     await designPruefung(page, info, 'einstellungen-zeiterfassung-start-gespeichert', { primaerAktion: feld });
 
     await page.getByRole('button', { name: /Datum entfernen/ }).click();
-    await expect(feld).toHaveText('Kein Datum – keine Grenze');
+    await expect(feld).toHaveText('Kein Datum, keine Grenze');
     await speichern.click();
-    await expect(page.getByText('Datum entfernt – es gibt keine Grenze mehr.')).toBeVisible();
+    await expect(page.getByText('Datum entfernt. Es gibt keine Grenze mehr.')).toBeVisible();
     expect(mitschrift.startPuts).toEqual([{ eingefuehrtAm: '2025-03-01' }, { eingefuehrtAm: null }]);
 });
 
 test('Resturlaub: gesetzlicher Standard, eigener Verfallstag und „verfällt nicht“', async ({ page }, info) => {
     const mitschrift = await stubbe(page, { start: null, config: LEER });
-    await page.goto('/einstellungen#zeiterfassung');
+    await page.goto('/einstellungen#zeiterfassung/resturlaub');
 
-    const ueberschrift = page.getByRole('heading', { name: 'Resturlaub ins neue Jahr' });
-    await ueberschrift.evaluate(el => el.scrollIntoView({ block: 'start' }));
     await expect(page.getByText('Gespeichert: Resturlaub verfällt nach dem 31. März des Folgejahres.')).toBeVisible();
     await expect(page.getByRole('radio', { name: /Resturlaub wird übertragen und verfällt/ })).toBeChecked();
-    await expect(page.getByText(/Gesetzlich verfällt Resturlaub am 31\. März – aber nur, wenn du deine Leute vorher/)).toBeVisible();
-    const speichern = page.getByRole('button', { name: /Regel speichern/ });
+    await expect(page.getByText(/Gesetzlich verfällt Resturlaub am 31\. März, aber nur, wenn du deine Leute vorher/)).toBeVisible();
+    const speichern = page.getByRole('button', { name: 'Speichern', exact: true });
     await expect(speichern).toBeDisabled();
     await designPruefung(page, info, 'einstellungen-resturlaub-standard', { primaerAktion: page.getByRole('combobox', { name: 'Verfallsmonat' }) });
 
@@ -189,13 +183,11 @@ test('Resturlaub: gesetzlicher Standard, eigener Verfallstag und „verfällt ni
 
 test('Urlaub im Eintrittsjahr: Gesetz als Standard, „immer anteilig“ laut Vertrag', async ({ page }, info) => {
     const mitschrift = await stubbe(page, { start: null, config: LEER });
-    await page.goto('/einstellungen#zeiterfassung');
+    await page.goto('/einstellungen#zeiterfassung/eintrittsjahr');
 
-    const ueberschrift = page.getByRole('heading', { name: 'Urlaub im Eintrittsjahr' });
-    await ueberschrift.evaluate(el => el.scrollIntoView({ block: 'start' }));
     const gesetz = page.getByRole('radio', { name: /Voller Urlaub bei Eintritt bis 1\. Juli/ });
     await expect(gesetz).toBeChecked();
-    const speichern = page.getByRole('button', { name: /Eintrittsjahr speichern/ });
+    const speichern = page.getByRole('button', { name: 'Speichern', exact: true });
     await expect(speichern).toBeDisabled();
     await designPruefung(page, info, 'einstellungen-eintrittsjahr-standard', { primaerAktion: gesetz });
 
@@ -215,8 +207,9 @@ test('Urlaub im Eintrittsjahr: Gesetz als Standard, „immer anteilig“ laut Ve
 
 test('DATEV einrichten: Nummern, Soll/Ist für Betrieb und Mitarbeiter, Lohnarten und Versionskonflikt', async ({ page }, info) => {
     const mitschrift = await stubbe(page, { start: '2025-03-01', config: LEER, konfliktBeimErstenSpeichern: true });
-    await page.goto('/einstellungen#zeiterfassung');
+    await page.goto('/einstellungen#zeiterfassung/datev');
 
+    const oeffne = (teil: string) => page.getByRole('radiogroup', { name: 'Teil der DATEV-Einstellungen' }).getByRole('radio', { name: teil }).click();
     const berater = page.getByRole('textbox', { name: 'Beraternummer' });
     await expect(berater).toBeEmpty();
     await expect(page.getByRole('radio', { name: /Ist-Stunden \(tatsächlich gearbeitet\)/ })).toBeChecked();
@@ -226,7 +219,6 @@ test('DATEV einrichten: Nummern, Soll/Ist für Betrieb und Mitarbeiter, Lohnarte
     await page.getByRole('textbox', { name: 'Mandantennummer' }).fill('0012');
     await page.getByRole('radio', { name: /Soll-Stunden \(laut Arbeitszeitkonto\)/ }).check();
     await expect(page.getByRole('note')).toContainText('nichts wird doppelt gezählt');
-    await page.getByRole('heading', { name: 'Stunden ans Steuerbüro & DATEV' }).evaluate(el => el.scrollIntoView({ block: 'start' }));
     await designPruefung(page, info, 'einstellungen-datev-oben', { primaerAktion: berater });
 
     // Erklärung zu Soll/Ist direkt an der Frage; Klick daneben schließt.
@@ -237,6 +229,7 @@ test('DATEV einrichten: Nummern, Soll/Ist für Betrieb und Mitarbeiter, Lohnarte
     await page.getByRole('heading', { name: 'DATEV-Zugang' }).click();
     await expect(stundenInfo).toHaveCount(0);
 
+    await oeffne('Lohnarten');
     for (const label of ['Arbeit', 'Feiertage', 'Urlaub', 'Krankheit', 'Fortbildung', 'Zeitausgleich', 'Krankengeld', 'Wiedereingliederung']) {
         await page.getByRole('combobox', { name: `Export für ${label}`, exact: true }).click();
         if (label === 'Arbeit') {
@@ -247,6 +240,9 @@ test('DATEV einrichten: Nummern, Soll/Ist für Betrieb und Mitarbeiter, Lohnarte
         }
     }
 
+    await designPruefung(page, info, 'einstellungen-datev-lohnarten');
+
+    await oeffne('Mitarbeiter');
     // Info in der Tabellenspalte: läuft rechts nicht aus dem Fenster.
     await page.getByRole('button', { name: 'Mehr zu: Personalnummer' }).click();
     await expect(page.getByRole('dialog', { name: 'Personalnummer' })).toContainText('keine eigene Soll/Ist-Auswahl');
@@ -261,12 +257,11 @@ test('DATEV einrichten: Nummern, Soll/Ist für Betrieb und Mitarbeiter, Lohnarte
     await maxStunden.click();
     await designPruefung(page, info, 'einstellungen-datev-stundenauswahl');
     await page.getByRole('option', { name: 'Ist-Stunden', exact: true }).click();
-    await expect(page.getByText('Es gibt ungespeicherte Änderungen.')).toBeVisible();
+    await expect(page.getByText('Ungespeicherte Änderungen')).toBeVisible();
 
-    const speichern = page.getByRole('button', { name: /DATEV-Einstellungen speichern/ });
+    const speichern = page.getByRole('button', { name: 'Speichern', exact: true });
     await speichern.scrollIntoViewIfNeeded();
     await designPruefung(page, info, 'einstellungen-datev-formular', { primaerAktion: speichern });
-    await page.screenshot({ path: info.outputPath('einstellungen-datev-ganz.png'), fullPage: true });
 
     // Erster Versuch: jemand anderes hat inzwischen gespeichert.
     await speichern.click();
@@ -275,6 +270,7 @@ test('DATEV einrichten: Nummern, Soll/Ist für Betrieb und Mitarbeiter, Lohnarte
         .filter({ has: page.getByRole('button', { name: /Neu laden/ }) });
     await expect(alarm).toBeVisible();
     await expect(page.getByTestId('toast-container')).toContainText('Die DATEV-Einstellungen wurden geändert. Bitte neu laden.');
+    await oeffne('Zugang & Stunden');
     await expect(berater).toHaveValue('001234');
     await designPruefung(page, info, 'einstellungen-datev-konflikt');
     // Der Entwurf wurde bis hierher nicht still überschrieben – neu geladen wird erst auf Klick.
@@ -287,12 +283,13 @@ test('DATEV einrichten: Nummern, Soll/Ist für Betrieb und Mitarbeiter, Lohnarte
     await berater.fill('001234');
     await page.getByRole('textbox', { name: 'Mandantennummer' }).fill('0012');
     await page.getByRole('radio', { name: /Soll-Stunden \(laut Arbeitszeitkonto\)/ }).check();
+    await oeffne('Mitarbeiter');
     await page.getByRole('textbox', { name: 'Personalnummer für Max Mustermann' }).fill('00014');
     await maxStunden.click();
     await page.getByRole('option', { name: 'Ist-Stunden', exact: true }).click();
     await speichern.click();
     await expect(page.getByText('DATEV-Einstellungen gespeichert.')).toBeVisible();
-    await expect(page.getByText('Alle Änderungen sind gespeichert.')).toBeVisible();
+    await expect(page.getByText('Alles gespeichert')).toBeVisible();
 
     const gespeichert = mitschrift.datevPuts.at(-1)!;
     expect(gespeichert.version).toBe(4);
@@ -302,12 +299,12 @@ test('DATEV einrichten: Nummern, Soll/Ist für Betrieb und Mitarbeiter, Lohnarte
     expect(mitschrift.datevPuts[0].zuordnungen.filter(z => z.ausgeschlossen)).toHaveLength(7);
 });
 
-test('Monatsabschluss führt über „DATEV einrichten“ direkt in diesen Reiter', async ({ page }) => {
+test('Monatsabschluss führt über „DATEV einrichten“ direkt zum Thema DATEV', async ({ page }) => {
     await stubbe(page, { start: null, config: LEER });
     await stubbeZeiterfassungSichtbarkeit(page);
     await page.goto('/monatsabschluss');
     await page.getByRole('link', { name: 'DATEV einrichten', exact: true }).click();
-    await expect(page).toHaveURL(/\/einstellungen#zeiterfassung$/);
+    await expect(page).toHaveURL(/\/einstellungen#zeiterfassung\/datev$/);
     await expect(page.getByRole('tab', { name: 'Zeiterfassung' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('heading', { name: 'Stunden ans Steuerbüro & DATEV' })).toBeVisible();
 });

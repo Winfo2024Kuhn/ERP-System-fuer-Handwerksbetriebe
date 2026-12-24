@@ -7,6 +7,7 @@ import type { SegmentOption } from '../../../ui/segment-auswahl';
 import { anbieterName, grundNichtMoeglich, speichereKiFunktion } from '../../../../features/ki/kiEinstellungenApi';
 import type { KiEinstellungen, KiFunktion } from '../../../../features/ki/kiEinstellungenApi';
 import type { KiModellListeZustand } from '../../../../features/ki/useKiModellListe';
+import { useUngespeichert } from '../../../themen/useUngespeichert';
 import { KiModellSuche } from './KiModellSuche';
 import { KiFunktionWahlInfo } from './kiInfos';
 
@@ -28,7 +29,7 @@ interface KiFunktionWahlProps {
  *
  * <p>Wenige Anbieter → Segmente statt Klapp-Menü; viele Modelle → Suche.
  * Anbieter, die die Funktion nicht können, bleiben sichtbar, sind aber
- * gesperrt und sagen warum. Gespeichert wird erst mit „Übernehmen“, weil
+ * gesperrt und sagen warum. Gespeichert wird erst mit „Speichern“, weil
  * Anbieter und Modell zusammengehören.</p>
  */
 export function KiFunktionWahl({ id, funktion, einstellungen, modellListe, onAenderung, onSchliessen }: KiFunktionWahlProps) {
@@ -41,7 +42,7 @@ export function KiFunktionWahl({ id, funktion, einstellungen, modellListe, onAen
 
     const standardName = anbieterName(einstellungen, einstellungen.anbieter);
     const optionen: SegmentOption[] = [
-        { wert: STANDARD, text: `Standard (${standardName})`, zusatz: 'folgt der Wahl oben' },
+        { wert: STANDARD, text: `Standard (${standardName})`, zusatz: 'folgt dem gewählten Anbieter' },
         ...einstellungen.anbieterListe.map((a) => ({
             wert: a.typ,
             text: a.name,
@@ -54,6 +55,7 @@ export function KiFunktionWahl({ id, funktion, einstellungen, modellListe, onAen
 
     const vorher = { anbieter: funktion.eigeneWahl?.anbieter ?? STANDARD, modell: funktion.eigeneWahl?.modell ?? '' };
     const geaendert = anbieter !== vorher.anbieter || (anbieter !== STANDARD && modell.trim() !== vorher.modell);
+    useUngespeichert(geaendert, { was: `„${funktion.name}“`, speichert: speichert !== null });
 
     // Ist dieser Anbieter gerade wirksam und ohne eigenes Modell, kennen wir sein Standard-Modell für die Funktion.
     const standardModell = funktion.anbieter === anbieter && !funktion.eigeneWahl?.modell ? funktion.modell : null;
@@ -69,7 +71,7 @@ export function KiFunktionWahl({ id, funktion, einstellungen, modellListe, onAen
                 const neu = stand.funktionen.find((f) => f.funktion === funktion.funktion);
                 const wohin = neu?.anbieterName
                     ? `${neu.anbieterName}${neu.modell ? ` · ${neu.modell}` : ''}`
-                    : 'keinen Anbieter – die Funktion ist aus';
+                    : 'keinen Anbieter, die Funktion ist also aus';
                 toast.success(`„${funktion.name}“ läuft jetzt über ${wohin}.`);
                 onAenderung(stand);
                 onSchliessen();
@@ -123,7 +125,7 @@ export function KiFunktionWahl({ id, funktion, einstellungen, modellListe, onAen
             )}
             {anbieter === STANDARD && (
                 <p className="mt-3 text-sm text-slate-600">
-                    Die Funktion folgt dem oben gewählten Anbieter ({standardName}) mit dessen Standard-Modell.
+                    Die Funktion folgt dem gewählten KI-Anbieter ({standardName}) mit dessen Standard-Modell.
                 </p>
             )}
 

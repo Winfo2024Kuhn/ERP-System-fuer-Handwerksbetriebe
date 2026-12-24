@@ -1,11 +1,13 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../ui/toast';
+import { BereichProbe } from '../testHilfen';
 import { OpenFileLauncherKarte } from './OpenFileLauncherKarte';
 import { DateiOrdnerSection } from './DateiOrdnerSection';
 
 const ADRESSE = '\\\\server\\zeichnungen';
 const FREIGABE = '\\\\erp-dateien.example.ts.net\\CADdrawings';
+const ERST_SPEICHERN = 'Die neue Netzwerk-Adresse ist noch nicht gespeichert. Das Hilfsprogramm bekommt die gespeicherte Adresse.';
 const WINDOWS = 'Für Windows herunterladen';
 const MAC = 'Befehl für Mac erstellen';
 const MAC_NEU = 'Neuen Befehl erstellen';
@@ -16,6 +18,7 @@ function zeigeKarte(gespeicherteAdresse: string, ungespeichert = false, containe
     return render(
         <ToastProvider>
             <OpenFileLauncherKarte
+                stand={{ laedt: false, fehler: null, neuLaden: () => undefined }}
                 gespeicherteAdresse={gespeicherteAdresse}
                 ungespeichert={ungespeichert}
                 containerFreigabe={containerFreigabe}
@@ -64,14 +67,14 @@ describe('OpenFileLauncherKarte', () => {
 
         expect(screen.getByRole('button', { name: WINDOWS })).toBeDisabled();
         expect(screen.getByRole('button', { name: MAC })).toBeDisabled();
-        expect(screen.getByText(/Trag oben zuerst die Netzwerk-Adresse ein \(z\. B\. \\\\server\\zeichnungen\) und speichere sie\./)).toBeInTheDocument();
+        expect(screen.getByText(/Trag zuerst unter „Ablageort“ die Netzwerk-Adresse ein \(z\. B\. \\\\server\\zeichnungen\) und speichere sie\./)).toBeInTheDocument();
     });
 
     it('sperrt die Knöpfe auch bei einem Ordner ohne Netzwerk-Adresse (z. B. C:\\Zeichnungen)', () => {
         zeigeKarte('C:\\Zeichnungen');
 
         expect(screen.getByRole('button', { name: WINDOWS })).toBeDisabled();
-        expect(screen.getByText(/Trag oben zuerst die Netzwerk-Adresse ein/)).toBeInTheDocument();
+        expect(screen.getByText(/Trag zuerst unter „Ablageort“ die Netzwerk-Adresse ein/)).toBeInTheDocument();
     });
 
     it('gibt die Knöpfe frei, sobald eine Netzwerk-Adresse gespeichert ist', () => {
@@ -116,16 +119,16 @@ describe('OpenFileLauncherKarte', () => {
         zeigeKarte(' \\\\ERP-DATEIEN.example.ts.net\\CADdrawings ', false, FREIGABE);
 
         expect(screen.getByText(
-            'Benutzer und Passwort für den Ordner stecken schon in der Einrichtung – am PC muss niemand etwas eintippen.',
+            'Benutzer und Passwort für den Ordner stecken schon in der Einrichtung. Am PC muss niemand etwas eintippen.',
         )).toBeInTheDocument();
-        expect(screen.queryByText(/Erst oben die Adresse der Ordner-Freigabe/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Trag erst unter „Ablageort“ die Adresse/)).not.toBeInTheDocument();
     });
 
     it('bittet erst um die Adresse der Ordner-Freigabe, solange eine andere gespeichert ist', () => {
         zeigeKarte(ADRESSE, false, FREIGABE);
 
         expect(screen.getByText(
-            'Erst oben die Adresse der Ordner-Freigabe eintragen und speichern – dann bringt die Einrichtung Benutzer und Passwort gleich mit.',
+            'Trag erst unter „Ablageort“ die Adresse der Ordner-Freigabe ein und speichere sie. Dann bringt die Einrichtung Benutzer und Passwort gleich mit.',
         )).toBeInTheDocument();
         expect(screen.queryByText(/Benutzer und Passwort für den Ordner stecken/)).not.toBeInTheDocument();
     });
@@ -142,14 +145,14 @@ describe('OpenFileLauncherKarte', () => {
         zeigeKarte(ADRESSE);
 
         expect(screen.getByText(
-            /Die Datei löscht sich nach der Einrichtung selbst – für\s+jeden PC neu herunterladen und nicht weitergeben\./,
+            /Die Datei löscht sich nach der Einrichtung selbst\. Lade sie für\s+jeden PC neu herunter und gib sie nicht weiter\./,
         )).toBeInTheDocument();
     });
 
     it('weist auf eine ungespeicherte Änderung hin', () => {
         zeigeKarte(ADRESSE, true);
 
-        expect(screen.getByText('Bitte erst speichern – das Hilfsprogramm bekommt die gespeicherte Adresse.')).toBeInTheDocument();
+        expect(screen.getByText(ERST_SPEICHERN)).toBeInTheDocument();
     });
 
     it('lädt die Windows-Datei mit der Adresse dieses Programms herunter', async () => {
@@ -262,8 +265,8 @@ describe('OpenFileLauncherKarte – Befehl für den Mac', () => {
         expect(feld).toHaveAttribute('readonly');
         expect(screen.getByText('Am Mac das Programm „Terminal“ öffnen: ⌘ + Leertaste drücken, „Terminal“ tippen, Enter.')).toBeInTheDocument();
         expect(screen.getByText('Befehl einfügen (⌘ + V) und Enter drücken.')).toBeInTheDocument();
-        expect(screen.getByText('Warten, bis „Fertig!“ erscheint – dann kann das Fenster zu.')).toBeInTheDocument();
-        expect(screen.getByText(/^Der Befehl gilt 10 Minuten und nur ein einziges Mal\. Danach – oder wenn das Terminal\s+„error: 404“ meldet – einfach einen neuen erstellen\.$/)).toBeInTheDocument();
+        expect(screen.getByText('Warten, bis „Fertig!“ erscheint. Dann kann das Fenster zu.')).toBeInTheDocument();
+        expect(screen.getByText(/^Der Befehl gilt 10 Minuten und nur ein einziges Mal\. Erstell danach einen neuen,\s+auch wenn das Terminal „error: 404“ meldet\.$/)).toBeInTheDocument();
         expect(screen.queryByText(/ohne Download und ohne Warnung von macOS/)).not.toBeInTheDocument();
         await waitFor(() => expect(screen.getByRole('button', { name: MAC_NEU })).toBeEnabled());
         expect(screen.queryByRole('button', { name: MAC })).not.toBeInTheDocument();
@@ -386,7 +389,7 @@ describe('OpenFileLauncherKarte – Befehl für den Mac', () => {
 
         fireEvent.click(screen.getByRole('button', { name: MAC }));
 
-        expect(await screen.findByText('Der Befehl konnte nicht erstellt werden – Server nicht erreichbar.')).toBeInTheDocument();
+        expect(await screen.findByText('Der Befehl konnte nicht erstellt werden. Der Server ist nicht erreichbar.')).toBeInTheDocument();
         expect(screen.queryByLabelText('Befehl für das Terminal')).not.toBeInTheDocument();
     });
 
@@ -400,6 +403,11 @@ describe('OpenFileLauncherKarte – Befehl für den Mac', () => {
         expect(erklaerung).toHaveTextContent('Über das Terminal gibt es diese Sperre nicht.');
     });
 });
+
+async function oeffne(thema: string) {
+    fireEvent.click(screen.getByRole('link', { name: new RegExp(`^${thema}`) }));
+    await screen.findByRole('heading', { name: thema === 'Ablageort' ? 'Wo sollen Zeichnungen und Dateien liegen?' : 'Dateien direkt am PC öffnen' });
+}
 
 describe('DateiOrdnerSection mit Hilfsprogramm-Karte', () => {
     let gespeichert: { pfad: string; networkUrl: string };
@@ -422,27 +430,34 @@ describe('DateiOrdnerSection mit Hilfsprogramm-Karte', () => {
     });
 
     it('gibt die Knöpfe erst frei, wenn die getippte Netzwerk-Adresse gespeichert ist', async () => {
-        render(<ToastProvider><DateiOrdnerSection /></ToastProvider>);
+        render(<ToastProvider><BereichProbe Bereich={DateiOrdnerSection} /></ToastProvider>);
 
-        const feld = await screen.findByLabelText('Netzwerk-Adresse für Kollegen (optional)');
+        await screen.findByLabelText('Netzwerk-Adresse für Kollegen (optional)');
+        await oeffne('Dateien am PC öffnen');
         expect(screen.getByRole('button', { name: WINDOWS })).toBeDisabled();
 
-        fireEvent.change(feld, { target: { value: ADRESSE } });
-        expect(screen.getByText('Bitte erst speichern – das Hilfsprogramm bekommt die gespeicherte Adresse.')).toBeInTheDocument();
+        await oeffne('Ablageort');
+        fireEvent.change(screen.getByLabelText('Netzwerk-Adresse für Kollegen (optional)'), { target: { value: ADRESSE } });
+        await oeffne('Dateien am PC öffnen');
+        expect(screen.getByText(ERST_SPEICHERN)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: WINDOWS })).toBeDisabled();
 
-        fireEvent.click(screen.getByRole('button', { name: /Datei-Ordner speichern/ }));
-
+        await oeffne('Ablageort');
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+        expect(await screen.findByText('Alles gespeichert')).toBeInTheDocument();
+        await oeffne('Dateien am PC öffnen');
         await waitFor(() => expect(screen.getByRole('button', { name: WINDOWS })).toBeEnabled());
-        expect(screen.queryByText(/Bitte erst speichern/)).not.toBeInTheDocument();
+        expect(screen.queryByText(ERST_SPEICHERN)).not.toBeInTheDocument();
         expect(gespeichert.networkUrl).toBe(ADRESSE);
     });
 
     it('übernimmt eine schon gespeicherte Netzwerk-Adresse beim Laden', async () => {
         gespeichert = { pfad: 'C:\\Zeichnungen', networkUrl: ADRESSE };
-        render(<ToastProvider><DateiOrdnerSection /></ToastProvider>);
+        render(<ToastProvider><BereichProbe Bereich={DateiOrdnerSection} /></ToastProvider>);
 
+        await screen.findByLabelText('Netzwerk-Adresse für Kollegen (optional)');
+        await oeffne('Dateien am PC öffnen');
         expect(await screen.findByRole('button', { name: MAC })).toBeEnabled();
-        expect(screen.queryByText(/Bitte erst speichern/)).not.toBeInTheDocument();
+        expect(screen.queryByText(ERST_SPEICHERN)).not.toBeInTheDocument();
     });
 });

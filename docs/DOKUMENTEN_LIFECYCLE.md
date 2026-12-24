@@ -208,7 +208,7 @@ Im Editor lassen sich die letzten bis zu **20 Änderungsschritte** rückgängig 
 | `BELEG` | Buchhaltungs-Belege (Kasse, Privatentnahme, Bank, Einmalbelege) – steuert die Rechte für das Beleg-Modul |
 | `WERKSTOFFZEUGNIS` | Abnahmeprüfzeugnis/Werkszeugnis zum Lieferschein (Werkstoff, Charge) |
 
-Welche Abteilung welche Typen sehen bzw. scannen darf, wird unter Einstellungen → **Berechtigungen** festgelegt.
+Welche Abteilung welche Typen sehen bzw. scannen darf, wird unter Einstellungen → **Abteilungen & Rechte** festgelegt.
 
 ### 2.3 Datenextraktions-Kette
 
@@ -389,7 +389,7 @@ Details zu Skonto und Mahnwesen: `ZAHLUNGSVERKEHR.md`.
 
 ### 6.1 Rechte pro Abteilung
 
-Die Rechte werden unter Einstellungen → **Berechtigungen** pro Abteilung vergeben:
+Die Rechte werden unter Einstellungen → **Abteilungen & Rechte** pro Abteilung vergeben:
 
 | Recht | Wirkung |
 |---|---|

@@ -2,7 +2,7 @@ import { useId, useRef, useState, type ComponentType } from 'react';
 import { ArrowLeftRight, CheckCircle2, CircleHelp, ListChecks, PowerOff, SlidersHorizontal } from 'lucide-react';
 import { Button } from '../../../ui/button';
 import { cn } from '../../../../lib/utils';
-import { SettingsCard } from '../../settingsUi';
+import { ThemenKarte } from '../../../themen/ThemenKarte';
 import { anbieterName, faehigkeitText } from '../../../../features/ki/kiEinstellungenApi';
 import type { KiEinstellungen, KiFunktion, KiFunktionStatus } from '../../../../features/ki/kiEinstellungenApi';
 import type { KiModellListeZustand } from '../../../../features/ki/useKiModellListe';
@@ -84,16 +84,11 @@ export function KiFunktionenListe({ einstellungen, modellListe, onAenderung }: K
     // Höchstens eine Funktion gleichzeitig im Bearbeiten – so bleibt die Liste übersichtlich.
     const [offen, setOffen] = useState<string | null>(null);
     return (
-        <SettingsCard
+        <ThemenKarte
             icon={<ListChecks className="w-5 h-5 text-rose-600" />}
-            title="Welche Funktion nutzt was?"
+            titel="Welche Funktion nutzt was?"
             info={<KiFunktionenListeInfo />}
-            description={
-                <p>
-                    So laufen die KI-Funktionen gerade – mit Anbieter und Modell. Mit „Bearbeiten“ legst du für eine
-                    Funktion einen eigenen Anbieter oder ein eigenes Modell fest.
-                </p>
-            }
+            satz="So laufen die KI-Funktionen gerade. Mit „Bearbeiten“ legst du für eine Funktion einen eigenen Anbieter oder ein eigenes Modell fest."
         >
             {funktionen.length === 0 ? (
                 <p className="rounded-lg border border-dashed border-slate-200 p-4 text-sm text-slate-500">
@@ -117,7 +112,7 @@ export function KiFunktionenListe({ einstellungen, modellListe, onAenderung }: K
                     </ul>
                 </>
             )}
-        </SettingsCard>
+        </ThemenKarte>
     );
 }
 

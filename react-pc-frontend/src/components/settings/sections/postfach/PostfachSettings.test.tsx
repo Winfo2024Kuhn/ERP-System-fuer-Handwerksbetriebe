@@ -99,7 +99,7 @@ describe('PostfachSettings – Liste', () => {
 
         expect(await screen.findByText('Nur für Administratoren.', { selector: 'span' })).toBeInTheDocument();
         fehler = false;
-        await userEvent.click(screen.getByRole('button', { name: /Erneut laden/ }));
+        await userEvent.click(screen.getByRole('button', { name: /Neu laden/ }));
         expect(await screen.findByText('info@musterbetrieb.example')).toBeInTheDocument();
     });
 
@@ -287,7 +287,7 @@ describe('PostfachSettings – Bearbeiten', () => {
         await user.click(await screen.findByRole('button', { name: 'Postfach rechnungen@musterbetrieb.example bearbeiten' }));
         const dialog = await screen.findByRole('dialog');
         expect(within(dialog).getByText('Postfach bearbeiten')).toBeInTheDocument();
-        expect(within(dialog).getByLabelText(/Passwort/, { selector: 'input' })).toHaveAttribute('placeholder', '✓ gesetzt – leer lassen = unverändert');
+        expect(within(dialog).getByLabelText(/Passwort/, { selector: 'input' })).toHaveAttribute('placeholder', '✓ gesetzt, leer lassen = unverändert');
         expect(within(dialog).getByRole('checkbox', { name: /Für Rechnungen & Mahnungen/ })).toBeChecked();
         await user.click(within(dialog).getByRole('button', { name: /^Server-Einstellungen/ }));
         // Abweichender Benutzername bleibt sichtbar.
@@ -477,7 +477,7 @@ describe('PostfachSettings – Sichtbarkeit', () => {
         expect(zeile).toHaveTextContent('Sichtbar: Büro, Max Mustermann, Erika Musterfrau+1');
         expect(zeile).toHaveAttribute('title', 'Büro, Max Mustermann, Erika Musterfrau, Moritz Muster');
         expect(within(buero).getByRole('link', { name: 'Sichtbarkeit von buero@musterbetrieb.example unter Abteilungen & Rechte ändern' }))
-            .toHaveAttribute('href', '#berechtigungen');
+            .toHaveAttribute('href', '#berechtigungen/postfaecher');
     });
 
     it('zeigt beim Postfach für Rechnungen & Mahnungen „Sichtbar: alle“ ohne Link', async () => {
@@ -501,7 +501,7 @@ describe('PostfachSettings – Sichtbarkeit', () => {
         expect(within(dialog).queryByText('Wer darf es sehen?')).not.toBeInTheDocument();
         expect(within(dialog).getByTestId('postfach-sichtbarkeit-hinweis'))
             .toHaveTextContent('Wer dieses Postfach sehen darf, legst du unter Einstellungen → Abteilungen & Rechte fest.');
-        expect(within(dialog).getByRole('link', { name: 'Einstellungen → Abteilungen & Rechte' })).toHaveAttribute('href', '#berechtigungen');
+        expect(within(dialog).getByRole('link', { name: 'Einstellungen → Abteilungen & Rechte' })).toHaveAttribute('href', '#berechtigungen/postfaecher');
         // Keine Häkchen-Listen mehr nötig.
         expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/abteilungen/berechtigungen')).toBe(false);
 
@@ -529,7 +529,7 @@ describe('PostfachDialog – Link zu den Berechtigungen', () => {
         const dialog = await oeffneMax(user);
         await user.click(within(dialog).getByRole('link', { name: 'Einstellungen → Abteilungen & Rechte' }));
         expect(screen.queryByText('Änderungen verwerfen?')).not.toBeInTheDocument();
-        await waitFor(() => expect(window.location.hash).toBe('#berechtigungen'));
+        await waitFor(() => expect(window.location.hash).toBe('#berechtigungen/postfaecher'));
     });
 
     it('fragt bei ungespeicherten Änderungen nach; „Weiter bearbeiten“ lässt Dialog und Eingaben stehen', async () => {
@@ -555,7 +555,7 @@ describe('PostfachDialog – Link zu den Berechtigungen', () => {
         await user.click(within(dialog).getByRole('checkbox', { name: /Für Rechnungen & Mahnungen/ }));
         await user.click(within(dialog).getByRole('link', { name: 'Einstellungen → Abteilungen & Rechte' }));
         await user.click(await screen.findByRole('button', { name: 'Verwerfen' }));
-        await waitFor(() => expect(window.location.hash).toBe('#berechtigungen'));
+        await waitFor(() => expect(window.location.hash).toBe('#berechtigungen/postfaecher'));
     });
 });
 
@@ -756,7 +756,7 @@ describe('PostfachDialog – Spam auf dem Server', () => {
         expect(screen.getByRole('option', { name: 'Alter Spam' })).toBeInTheDocument();
         await user.keyboard('{Escape}');
 
-        await user.click(within(dialog).getByRole('button', { name: 'Erneut versuchen' }));
+        await user.click(within(dialog).getByRole('button', { name: 'Neu laden' }));
         await waitFor(() => expect(within(dialog).queryByTestId('spam-ordner-ladefehler')).not.toBeInTheDocument());
         expect(ordnerAbrufe(fetchMock)).toBe(2);
         await user.click(auswahl);

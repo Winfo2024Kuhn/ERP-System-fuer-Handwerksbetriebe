@@ -7,6 +7,7 @@ import { lohnQuelleText } from './stundensatzFormat';
 import { formatEur } from '../../lib/dezimalZahl';
 import { bgSatzZeile, type BgSatzInfo } from '../../lib/bgSatz';
 import { NIE_GESCHAETZTE_LOHN_QUELLEN, type DatenLuecke, type StundensatzErgebnis } from './stundensatzTypen';
+import { firmaPfad } from '../firma/firmaThemen';
 
 /** Schritt 1 „Meine Leute“: Lohnkosten je Person und fehlende Daten. */
 export function SchrittLeute({ ergebnis }: { ergebnis: StundensatzErgebnis }) {
@@ -81,7 +82,7 @@ function BgSatzHinweis({ satz }: { satz: BgSatzInfo }) {
         <p className="mt-3 text-sm text-slate-600">
             {bgSatzZeile(satz)}
             {' · '}
-            <Link to="/firma?reiter=unfallversicherung" aria-label="BG-Satz bearbeiten"
+            <Link to={firmaPfad('unfallversicherung', 'gewerk')} aria-label="BG-Satz bearbeiten"
                 className="font-medium text-rose-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded">
                 bearbeiten
             </Link>
