@@ -30,8 +30,11 @@ import org.springframework.boot.test.context.SpringBootTest;
  * Speichern erzeugt keinen Stand, Export schon (nur bei Änderung), Wiederherstellen sichert offene
  * Änderungen und schreibt den Audit. Ruft die Services in derselben Reihenfolge wie die Controller.
  */
+// Eigene In-Memory-Datenbank: Die geteilte "testdb" wird per create-drop von jedem Spring-Kontext beim
+// Schließen geleert. Räumt der Kontext-Cache einen anderen Kontext ab, fehlten sonst hier die Tabellen.
 @SpringBootTest(properties = { "spring.jpa.hibernate.ddl-auto=create-drop", "file.mail-attachment-dir=attachments",
-        "file.upload-dir=target/test-dokumentstand-uploads" })
+        "file.upload-dir=target/test-dokumentstand-uploads",
+        "spring.datasource.url=jdbc:h2:mem:dokumentstand-it;DB_CLOSE_DELAY=-1" })
 class DokumentStandIntegrationTest {
 
     private static final String POSITIONEN = "{\"blocks\":[{\"id\":\"a\",\"type\":\"SERVICE\",\"pos\":\"1\","

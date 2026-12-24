@@ -31,8 +31,11 @@ import org.springframework.boot.test.context.SpringBootTest;
  * „Folgedokumente übernehmen die Nummer“ durch die echten Services: anlegen, buchen, stornieren, Ersatz.
  * Dieselben Eigenschaften wie {@code StornoNeuauflageIntegrationTest}, damit beide einen Kontext teilen.
  */
+// Eigene In-Memory-Datenbank: Die geteilte "testdb" wird per create-drop von jedem Spring-Kontext beim
+// Schließen geleert. Räumt der Kontext-Cache einen anderen Kontext ab, fehlten sonst hier die Tabellen.
 @SpringBootTest(properties = { "spring.jpa.hibernate.ddl-auto=create-drop", "file.mail-attachment-dir=attachments",
-        "file.upload-dir=target/test-storno-neuauflage-uploads" })
+        "file.upload-dir=target/test-storno-neuauflage-uploads",
+        "spring.datasource.url=jdbc:h2:mem:storno-neuauflage-it;DB_CLOSE_DELAY=-1" })
 class NummernUebernahmeIntegrationTest {
 
     private static final String JAHR = String.valueOf(LocalDate.now().getYear());
