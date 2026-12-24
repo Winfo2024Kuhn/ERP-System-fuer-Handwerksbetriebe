@@ -95,7 +95,7 @@ class DokumentGeneratorControllerBauleistungTest {
         when(firma.getFirmeninformation()).thenReturn(musterbetrieb());
         SteuerartErmittlung ermittlung = TestSteuer.ermittlung(Steuerart.REGEL, dokumente);
         return new DokumentGeneratorController(new RechnungPdfService(),
-                new ZugferdErstellService(firma, new ZugferdKaeuferErmittlung(dokumente), ermittlung),
+                new ZugferdErstellService(firma, new ZugferdKaeuferErmittlung(dokumente)),
                 new ZugferdRechnungMapper(), ermittlung);
     }
 
@@ -169,9 +169,9 @@ class DokumentGeneratorControllerBauleistungTest {
         assertThat(storno.xml()).contains("<ram:TypeCode>381</ram:TypeCode>");
     }
 
-    /** Ohne BT-48 wäre das XML ungültig (BR-AE-02): kein Dokumenttyp ist ausgenommen, das normale PDF geht. */
+    /** Ohne BT-48 wäre das XML ungültig (BR-AE-02): auch Storno und Gutschrift sind nicht ausgenommen, das normale PDF geht. */
     @ParameterizedTest
-    @ValueSource(strings = {"RECHNUNG", "SCHLUSSRECHNUNG", "STORNO", "GUTSCHRIFT", "ANGEBOT"})
+    @ValueSource(strings = {"RECHNUNG", "SCHLUSSRECHNUNG", "STORNO", "GUTSCHRIFT"})
     void ohneUstIdNrDesKundenKeineERechnung_normalesPdfGeht(String typ) throws Exception {
         for (String ustIdNr : new String[] { null, " ", "DE12" }) {
             DokumentGeneratorController controller = controller(ustIdNr);

@@ -84,6 +84,8 @@ export interface DocumentEditorProps {
      * bisherige Verhalten von `onClose` unveraendert.
      */
     onLockFreigeben?: () => Promise<void>;
+    /** Gerade entsteht ein PDF zum Herunterladen oder Mailen: Die Seite soll solange nichts freigeben oder verlassen. */
+    onVersandLaeuft?: (laeuft: boolean) => void;
     /**
      * Ansicht eines festgehaltenen Stands (neuer Tab, schreibgeschuetzt): Der Editor
      * laedt das Dokument wie sonst und legt den Inhalt des Stands darueber

@@ -1,27 +1,19 @@
 package org.example.kalkulationsprogramm.controller;
 
 import java.math.BigDecimal;
-import java.nio.file.Files;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import org.example.kalkulationsprogramm.domain.AnfrageDokument;
 import org.example.kalkulationsprogramm.domain.AnfrageGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.DokumentGruppe;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.Anfrage.AnfrageDokumentResponseDto;
-import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
-import org.example.kalkulationsprogramm.exception.FirmenstammdatenUnvollstaendigException;
 import org.example.kalkulationsprogramm.mapper.AnfrageDokumentMapper;
 import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
 import org.example.kalkulationsprogramm.service.DateiSpeicherService;
-import org.example.kalkulationsprogramm.service.PdfAiExtractorService;
-import org.example.kalkulationsprogramm.service.ZugferdErstellService;
-import org.example.kalkulationsprogramm.service.ZugferdExtractorService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockMultipartFile;
@@ -41,20 +33,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Dokumente einer Anfrage und E-Rechnung (ZUGFeRD) unter {@code /api/anfragen}. */
+/** Dokumente einer Anfrage unter {@code /api/anfragen}. */
 class AnfrageDokumentControllerTest {
 
     private static AnfrageDokumentController neuerController(AngemeldeterMitarbeiterService angemeldet,
-            DateiSpeicherService dateiSpeicher, ZugferdErstellService zugferdErstellService) {
-        return neuerController(angemeldet, dateiSpeicher, zugferdErstellService,
-                mock(ZugferdExtractorService.class), mock(PdfAiExtractorService.class));
-    }
-
-    private static AnfrageDokumentController neuerController(AngemeldeterMitarbeiterService angemeldet,
-            DateiSpeicherService dateiSpeicher, ZugferdErstellService zugferdErstellService,
-            ZugferdExtractorService zugferdExtractorService, PdfAiExtractorService pdfAiExtractorService) {
-        return new AnfrageDokumentController(dateiSpeicher, zugferdErstellService, zugferdExtractorService,
-                pdfAiExtractorService, angemeldet, new AnfrageDokumentMapper(dateiSpeicher));
+            DateiSpeicherService dateiSpeicher) {
+        return new AnfrageDokumentController(dateiSpeicher, angemeldet, new AnfrageDokumentMapper(dateiSpeicher));
     }
 
     private static Mitarbeiter mitarbeiter(long id) {
@@ -66,38 +50,10 @@ class AnfrageDokumentControllerTest {
     }
 
     @Test
-    void erzeugeZugferdReichtFehlendeFirmendatenDurch() {
-        ZugferdErstellService zugferdErstellService = mock(ZugferdErstellService.class);
-        AnfrageDokumentController controller = neuerController(mock(AngemeldeterMitarbeiterService.class),
-                mock(DateiSpeicherService.class), zugferdErstellService);
-        when(zugferdErstellService.erzeuge(anyString(), any()))
-                .thenThrow(new FirmenstammdatenUnvollstaendigException("die E-Rechnung", List.of("Ort")));
-        MockMultipartFile pdf = new MockMultipartFile("datei", "a.pdf", "application/pdf", new byte[] { 1 });
-
-        assertThrows(FirmenstammdatenUnvollstaendigException.class,
-                () -> controller.erzeugeZugferd(1L, pdf, new ZugferdDaten()));
-    }
-
-    @Test
-    void erzeugeZugferdMeldetAndereFehlerMitText() {
-        ZugferdErstellService zugferdErstellService = mock(ZugferdErstellService.class);
-        AnfrageDokumentController controller = neuerController(mock(AngemeldeterMitarbeiterService.class),
-                mock(DateiSpeicherService.class), zugferdErstellService);
-        when(zugferdErstellService.erzeuge(anyString(), any()))
-                .thenThrow(new RuntimeException("ZUGFeRD Erstellung fehlgeschlagen"));
-        MockMultipartFile pdf = new MockMultipartFile("datei", "a.pdf", "application/pdf", new byte[] { 1 });
-
-        ResponseEntity<?> response = controller.erzeugeZugferd(1L, pdf, new ZugferdDaten());
-
-        assertEquals(400, response.getStatusCode().value());
-        assertEquals(Map.of("message", "Die E-Rechnung konnte nicht erstellt werden."), response.getBody());
-    }
-
-    @Test
     void dokumentHochladenSpeichertAngemeldetenMitarbeiterAlsHochlader() {
         AngemeldeterMitarbeiterService angemeldet = mock(AngemeldeterMitarbeiterService.class);
         DateiSpeicherService dateiSpeicher = mock(DateiSpeicherService.class);
-        AnfrageDokumentController controller = uploadController(angemeldet, dateiSpeicher);
+        AnfrageDokumentController controller = neuerController(angemeldet, dateiSpeicher);
         var max = mitarbeiter(7L);
         var auth = mock(Authentication.class);
         when(angemeldet.handelnderMitarbeiter(auth)).thenReturn(Optional.of(max));
@@ -115,7 +71,7 @@ class AnfrageDokumentControllerTest {
     void dokumentHochladenOhneZugeordnetenMitarbeiterSpeichertOhneHochlader() {
         AngemeldeterMitarbeiterService angemeldet = mock(AngemeldeterMitarbeiterService.class);
         DateiSpeicherService dateiSpeicher = mock(DateiSpeicherService.class);
-        AnfrageDokumentController controller = uploadController(angemeldet, dateiSpeicher);
+        AnfrageDokumentController controller = neuerController(angemeldet, dateiSpeicher);
         var auth = mock(Authentication.class);
         when(angemeldet.handelnderMitarbeiter(auth)).thenReturn(Optional.empty());
         when(dateiSpeicher.speichereAnfragesDatei(any(), eq(1L), any(), any())).thenAnswer(inv -> gespeichertesDokument());
@@ -134,7 +90,7 @@ class AnfrageDokumentControllerTest {
     void tabellenUndZeichnungenBekommenNetzwerkPfadZumDirektenOeffnen(String endung) {
         AngemeldeterMitarbeiterService angemeldet = mock(AngemeldeterMitarbeiterService.class);
         DateiSpeicherService dateiSpeicher = mock(DateiSpeicherService.class);
-        AnfrageDokumentController controller = uploadController(angemeldet, dateiSpeicher);
+        AnfrageDokumentController controller = neuerController(angemeldet, dateiSpeicher);
         var auth = mock(Authentication.class);
         when(angemeldet.handelnderMitarbeiter(auth)).thenReturn(Optional.empty());
         var dokument = gespeichertesDokument();
@@ -157,7 +113,7 @@ class AnfrageDokumentControllerTest {
     void pdfBekommtKeinenNetzwerkPfad() {
         AngemeldeterMitarbeiterService angemeldet = mock(AngemeldeterMitarbeiterService.class);
         DateiSpeicherService dateiSpeicher = mock(DateiSpeicherService.class);
-        AnfrageDokumentController controller = uploadController(angemeldet, dateiSpeicher);
+        AnfrageDokumentController controller = neuerController(angemeldet, dateiSpeicher);
         var auth = mock(Authentication.class);
         when(angemeldet.handelnderMitarbeiter(auth)).thenReturn(Optional.empty());
         when(dateiSpeicher.speichereAnfragesDatei(any(), eq(1L), any(), any())).thenAnswer(inv -> gespeichertesDokument());
@@ -175,11 +131,6 @@ class AnfrageDokumentControllerTest {
         return (AnfrageDokumentResponseDto) ((List<?>) antwort.getBody()).get(0);
     }
 
-    private AnfrageDokumentController uploadController(AngemeldeterMitarbeiterService angemeldet,
-            DateiSpeicherService dateiSpeicher) {
-        return neuerController(angemeldet, dateiSpeicher, mock(ZugferdErstellService.class));
-    }
-
     private static AnfrageDokument gespeichertesDokument() {
         var dokument = new AnfrageDokument();
         dokument.setId(5L);
@@ -191,11 +142,8 @@ class AnfrageDokumentControllerTest {
     // ==================== Dokumente über HTTP: Felder, Filter, Sortierung ====================
 
     private final DateiSpeicherService dateien = mock(DateiSpeicherService.class);
-    private final ZugferdErstellService zugferdErsteller = mock(ZugferdErstellService.class);
-    private final ZugferdExtractorService zugferdLeser = mock(ZugferdExtractorService.class);
-    private final PdfAiExtractorService kiLeser = mock(PdfAiExtractorService.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(neuerController(
-            mock(AngemeldeterMitarbeiterService.class), dateien, zugferdErsteller, zugferdLeser, kiLeser)).build();
+            mock(AngemeldeterMitarbeiterService.class), dateien)).build();
 
     private static <T extends AnfrageDokument> T dokument(T dokument, long id, String name, String typ, LocalDate datum) {
         dokument.setId(id);
@@ -323,58 +271,12 @@ class AnfrageDokumentControllerTest {
         return new MockMultipartFile("datei", name, "application/pdf", new byte[] { 1 });
     }
 
-    @Test
-    void zugferdAuslesenReichtDateinamenDurch() throws Exception {
-        var daten = new ZugferdDaten();
-        daten.setGeschaeftsdokumentart("Rechnung");
-        when(zugferdLeser.extract(anyString(), eq("a.pdf"))).thenReturn(daten);
-
-        mvc.perform(multipart("/api/anfragen/zugferd/extract").file(pdf("a.pdf")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.geschaeftsdokumentart").value("Rechnung"));
-    }
-
+    /** E-Rechnungen entstehen nur noch im Dokument-Editor, nicht aus hochgeladenen PDFs. */
     @ParameterizedTest
-    @CsvSource({ "AB_12.pdf, Auftragsbestätigung", "Auftragsbestaetigung.pdf, Auftragsbestätigung",
-            "Halle.pdf, Angebot" })
-    void kiAuslesenOhneDokumentartNimmtSieAusDemDateinamen(String name, String art) throws Exception {
-        when(kiLeser.analyze(anyString(), eq("Angebot"))).thenReturn(Optional.of(new ZugferdDaten()));
-
-        mvc.perform(multipart("/api/anfragen/zugferd/extract-ai").file(pdf(name)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.geschaeftsdokumentart").value(art));
-        verifyNoInteractions(zugferdLeser);
-    }
-
-    @Test
-    void kiAuslesenOhneErgebnisFaelltAufZugferdZurueck() throws Exception {
-        var daten = new ZugferdDaten();
-        daten.setGeschaeftsdokumentart("Angebot");
-        when(kiLeser.analyze(anyString(), eq("Rechnung"))).thenReturn(Optional.empty());
-        when(zugferdLeser.extract(anyString(), eq("a.pdf"))).thenReturn(daten);
-
-        mvc.perform(multipart("/api/anfragen/zugferd/extract-ai").file(pdf("a.pdf")).param("dokumentTyp", "Rechnung"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.geschaeftsdokumentart").value("Angebot"));
-        verify(kiLeser).analyze(anyString(), eq("Rechnung"));
-    }
-
-    @Test
-    void erzeugeZugferdSpeichertErgebnisOhnePositionenUndRaeumtTempDateiAuf() throws Exception {
-        var ergebnis = Files.createTempFile("zugferd-test-", ".pdf");
-        var daten = new ZugferdDaten();
-        when(zugferdErsteller.erzeuge(anyString(), eq(daten))).thenReturn(ergebnis);
-        when(dateien.speichereAnfragesZugferdDatei(ergebnis, "a.pdf", 1L, daten))
-                .thenReturn(angebot(8L, "a.pdf", null));
-
-        var antwort = neuerController(mock(AngemeldeterMitarbeiterService.class), dateien, zugferdErsteller)
-                .erzeugeZugferd(1L, pdf("a.pdf"), daten);
-
-        assertEquals(201, antwort.getStatusCode().value());
-        assertEquals(8L, ((AnfrageDokumentResponseDto) antwort.getBody()).getId());
-        assertEquals(List.of(), daten.getArtikelPositionen());
-        assertEquals(List.of(), daten.getAbzuege());
-        assertEquals(List.of(), daten.getVorrechnungen());
-        assertFalse(Files.exists(ergebnis));
+    @ValueSource(strings = { "zugferd/extract", "zugferd/extract-ai", "1/zugferd" })
+    void alteZugferdUploadWegeGibtEsNichtMehr(String pfad) throws Exception {
+        mvc.perform(multipart("/api/anfragen/" + pfad).file(pdf("a.pdf"))
+                        .file(new MockMultipartFile("zugferdDaten", "", "application/json", "{}".getBytes())))
+                .andExpect(status().isNotFound());
     }
 }

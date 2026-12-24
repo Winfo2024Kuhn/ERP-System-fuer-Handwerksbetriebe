@@ -26,7 +26,7 @@ function baueProps(
         lage: 'gespeichert',
         previewLoading: false,
         dokument: null,
-        emailLoading: false,
+        versandLaeuft: false,
         onClose: vi.fn(),
         onSave: vi.fn(),
         onOpenTextbausteinPicker: vi.fn(),
@@ -201,11 +201,15 @@ describe('DocumentEditorHeader Weitere Aktionen und Versenden', () => {
         expect(props.onExport).toHaveBeenCalledTimes(1);
     });
 
-    it('sperrt E-Mail und Entwurf, solange eine E-Mail vorbereitet wird', async () => {
-        render(<DocumentEditorHeader {...baueProps({ emailLoading: true })} />);
-        const versenden = await oeffneMenue(/Versenden/);
-        expect(within(versenden).getByRole('menuitem', { name: /Per E-Mail senden/ })).toHaveAttribute('aria-disabled', 'true');
-        expect(within(versenden).getByRole('menuitem', { name: /PDF herunterladen/ })).not.toHaveAttribute('aria-disabled');
+    it('zeigt am Knopf, dass ein PDF entsteht, und sperrt so lange alles, was eins erzeugt', async () => {
+        render(<DocumentEditorHeader {...baueProps({ versandLaeuft: true })} />);
+        expect(screen.queryByRole('button', { name: 'Versenden' })).not.toBeInTheDocument();
+        const versenden = await oeffneMenue(/Wird vorbereitet/);
+        for (const name of [/Per E-Mail senden/, /PDF herunterladen/]) {
+            const eintrag = within(versenden).getByRole('menuitem', { name });
+            expect(eintrag).toHaveAttribute('aria-disabled', 'true');
+            expect(eintrag).toHaveTextContent('Geht gleich wieder. Gerade entsteht ein PDF.');
+        }
     });
 
     it('zeigt in der Stand-Ansicht weder Drucken, Entwurf noch Versenden', () => {
@@ -236,4 +240,16 @@ describe('DocumentEditorHeader – lange Dokumentnummer', () => {
         rerender(<DocumentEditorHeader {...baueProps({ dokumentNummer: '', kontextInfo: '' })} />);
         expect(screen.getByRole('heading', { name: 'Neues Dokument' })).toHaveAttribute('title', 'Neues Dokument');
     });
+});
+
+it('sperrt Schließen und den GAEB-Import mit Grund, solange ein PDF entsteht', async () => {
+    const grund = 'Geht gleich wieder. Gerade entsteht ein PDF.';
+    render(<DocumentEditorHeader {...baueProps({ versandLaeuft: true })} />);
+
+    const schliessen = screen.getByRole('button', { name: 'Editor schließen' });
+    expect(schliessen).toBeDisabled();
+    expect(schliessen).toHaveAttribute('title', grund);
+    const eintrag = within(await oeffneMenue('Weitere Aktionen')).getByRole('menuitem', { name: /GAEB importieren/ });
+    expect(eintrag).toHaveAttribute('aria-disabled', 'true');
+    expect(eintrag).toHaveTextContent(grund);
 });

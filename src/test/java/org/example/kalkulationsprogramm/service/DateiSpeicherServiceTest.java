@@ -23,7 +23,6 @@ import org.example.kalkulationsprogramm.exception.NotFoundException;
 import org.example.kalkulationsprogramm.mapper.ProduktkategorieMapper;
 import org.example.kalkulationsprogramm.repository.AnfrageDokumentRepository;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
-import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.ProduktkategorieRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
@@ -70,12 +69,11 @@ class DateiSpeicherServiceTest {
         AnfrageDokumentRepository anfrageDokRepo = mock(AnfrageDokumentRepository.class);
         AnfrageRepository anfrageRepo = mock(AnfrageRepository.class);
         ProduktkategorieRepository prodRepo = mock(ProduktkategorieRepository.class);
-        KundeRepository kundeRepo = mock(KundeRepository.class);
         ZugferdExtractorService zugferd = mock(ZugferdExtractorService.class);
         ProduktkategorieMapper mapper = mock(ProduktkategorieMapper.class);
         String path = localRoot.toString();
         return new DateiSpeicherService(path, path, path, path, "",
-                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, kundeRepo, zugferd, mapper,
+                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settingsMock(path, networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
                 mock(ProjektpreisService.class));
     }
@@ -87,7 +85,7 @@ class DateiSpeicherServiceTest {
         return new DateiSpeicherService(path, path, path, path, "",
                 mock(ProjektDokumentRepository.class), mock(ProjektRepository.class),
                 mock(AnfrageDokumentRepository.class), mock(AnfrageRepository.class),
-                mock(ProduktkategorieRepository.class), mock(KundeRepository.class),
+                mock(ProduktkategorieRepository.class),
                 mock(ZugferdExtractorService.class), mock(ProduktkategorieMapper.class),
                 settingsMock(path, ""), mock(AusgangsGeschaeftsDokumentService.class), preisAutomatik);
     }
@@ -147,7 +145,6 @@ class DateiSpeicherServiceTest {
         AnfrageDokumentRepository anfrageDokRepo = mock(AnfrageDokumentRepository.class);
         AnfrageRepository anfrageRepo = mock(AnfrageRepository.class);
         ProduktkategorieRepository prodRepo = mock(ProduktkategorieRepository.class);
-        KundeRepository kundeRepo = mock(KundeRepository.class);
         ZugferdExtractorService zugferd = mock(ZugferdExtractorService.class);
         ProduktkategorieMapper mapper = mock(ProduktkategorieMapper.class);
         AusgangsGeschaeftsDokumentService preisAutomatik = mock(AusgangsGeschaeftsDokumentService.class);
@@ -155,7 +152,7 @@ class DateiSpeicherServiceTest {
         DateiSpeicherService service = new DateiSpeicherService(
                 docRoot.toString(), offerRoot.toString(), iconRoot.toString(),
                 iconRoot.toString(), "",
-                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, kundeRepo, zugferd, mapper,
+                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settingsMock(hicadRoot.toString(), networkUrl), preisAutomatik,
                 mock(ProjektpreisService.class));
         return new ServiceSetup(service, dokRepo, projRepo, preisAutomatik, docRoot);
@@ -212,12 +209,11 @@ class DateiSpeicherServiceTest {
         AnfrageDokumentRepository anfrageDokRepo = mock(AnfrageDokumentRepository.class);
         AnfrageRepository anfrageRepo = mock(AnfrageRepository.class);
         ProduktkategorieRepository prodRepo = mock(ProduktkategorieRepository.class);
-        KundeRepository kundeRepo = mock(KundeRepository.class);
         ZugferdExtractorService zugferd = mock(ZugferdExtractorService.class);
         ProduktkategorieMapper mapper = mock(ProduktkategorieMapper.class);
         String path = temp.toString();
         DateiSpeicherService service = new DateiSpeicherService(path, path, path, path, "",
-                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, kundeRepo, zugferd, mapper,
+                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settingsMock(path, networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
                 mock(ProjektpreisService.class));
 
@@ -259,7 +255,6 @@ class DateiSpeicherServiceTest {
         AnfrageDokumentRepository anfrageDokRepo = mock(AnfrageDokumentRepository.class);
         AnfrageRepository anfrageRepo = mock(AnfrageRepository.class);
         ProduktkategorieRepository prodRepo = mock(ProduktkategorieRepository.class);
-        KundeRepository kundeRepo = mock(KundeRepository.class);
         ZugferdExtractorService zugferd = mock(ZugferdExtractorService.class);
         ProduktkategorieMapper mapper = mock(ProduktkategorieMapper.class);
 
@@ -275,7 +270,7 @@ class DateiSpeicherServiceTest {
         DateiSpeicherService service = new DateiSpeicherService(
                 docRoot.toString(), offerRoot.toString(), iconRoot.toString(),
                 iconRoot.toString(), "",
-                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, kundeRepo, zugferd, mapper,
+                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settingsMock(hicadRoot.toString(), networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
                 mock(ProjektpreisService.class));
 
@@ -303,7 +298,6 @@ class DateiSpeicherServiceTest {
         AnfrageDokumentRepository anfrageDokRepo = mock(AnfrageDokumentRepository.class);
         AnfrageRepository anfrageRepo = mock(AnfrageRepository.class);
         ProduktkategorieRepository prodRepo = mock(ProduktkategorieRepository.class);
-        KundeRepository kundeRepo = mock(KundeRepository.class);
         ZugferdExtractorService zugferd = mock(ZugferdExtractorService.class);
         ProduktkategorieMapper mapper = mock(ProduktkategorieMapper.class);
 
@@ -319,7 +313,7 @@ class DateiSpeicherServiceTest {
         DateiSpeicherService service = new DateiSpeicherService(
                 docRoot.toString(), offerRoot.toString(), iconRoot.toString(),
                 iconRoot.toString(), "",
-                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, kundeRepo, zugferd, mapper,
+                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settingsMock(hicadRoot.toString(), networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
                 mock(ProjektpreisService.class));
 
@@ -347,7 +341,7 @@ class DateiSpeicherServiceTest {
                 offerRoot.toString(), offerRoot.toString(), iconRoot.toString(),
                 iconRoot.toString(), "",
                 mock(ProjektDokumentRepository.class), mock(ProjektRepository.class), anfrageDokRepo, anfrageRepo,
-                mock(ProduktkategorieRepository.class), mock(KundeRepository.class),
+                mock(ProduktkategorieRepository.class),
                 mock(ZugferdExtractorService.class), mock(ProduktkategorieMapper.class),
                 settingsMock(iconRoot.toString(), ""), mock(AusgangsGeschaeftsDokumentService.class),
                 mock(ProjektpreisService.class));
@@ -377,7 +371,6 @@ class DateiSpeicherServiceTest {
         AnfrageDokumentRepository anfrageDokRepo = mock(AnfrageDokumentRepository.class);
         AnfrageRepository anfrageRepo = mock(AnfrageRepository.class);
         ProduktkategorieRepository prodRepo = mock(ProduktkategorieRepository.class);
-        KundeRepository kundeRepo = mock(KundeRepository.class);
         ZugferdExtractorService zugferd = mock(ZugferdExtractorService.class);
         ProduktkategorieMapper mapper = mock(ProduktkategorieMapper.class);
 
@@ -393,7 +386,7 @@ class DateiSpeicherServiceTest {
         DateiSpeicherService service = new DateiSpeicherService(
                 docRoot.toString(), offerRoot.toString(), iconRoot.toString(),
                 iconRoot.toString(), "",
-                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, kundeRepo, zugferd, mapper,
+                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settingsMock(hicadRoot.toString(), networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
                 mock(ProjektpreisService.class));
 
@@ -422,7 +415,6 @@ class DateiSpeicherServiceTest {
         AnfrageDokumentRepository anfrageDokRepo = mock(AnfrageDokumentRepository.class);
         AnfrageRepository anfrageRepo = mock(AnfrageRepository.class);
         ProduktkategorieRepository prodRepo = mock(ProduktkategorieRepository.class);
-        KundeRepository kundeRepo = mock(KundeRepository.class);
         ZugferdExtractorService zugferd = mock(ZugferdExtractorService.class);
         ProduktkategorieMapper mapper = mock(ProduktkategorieMapper.class);
 
@@ -446,7 +438,7 @@ class DateiSpeicherServiceTest {
         DateiSpeicherService service = new DateiSpeicherService(
                 docRoot.toString(), offerRoot.toString(), iconRoot.toString(),
                 iconRoot.toString(), "",
-                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, kundeRepo, zugferd, mapper,
+                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settingsMock(hicadRoot.toString(), networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
                 mock(ProjektpreisService.class));
 
@@ -484,7 +476,7 @@ class DateiSpeicherServiceTest {
         String path = ordner.toString();
         DateiSpeicherService service = new DateiSpeicherService(path, path, path, path, "",
                 dokRepo, projRepo, mock(AnfrageDokumentRepository.class), mock(AnfrageRepository.class),
-                mock(ProduktkategorieRepository.class), mock(KundeRepository.class), zugferd,
+                mock(ProduktkategorieRepository.class), zugferd,
                 mock(ProduktkategorieMapper.class), settingsMock(path, ""), mock(AusgangsGeschaeftsDokumentService.class),
                 mock(ProjektpreisService.class));
 
@@ -508,7 +500,6 @@ class DateiSpeicherServiceTest {
         AnfrageDokumentRepository anfrageDokRepo = mock(AnfrageDokumentRepository.class);
         AnfrageRepository anfrageRepo = mock(AnfrageRepository.class);
         ProduktkategorieRepository prodRepo = mock(ProduktkategorieRepository.class);
-        KundeRepository kundeRepo = mock(KundeRepository.class);
         ZugferdExtractorService zugferd = mock(ZugferdExtractorService.class);
         ProduktkategorieMapper mapper = mock(ProduktkategorieMapper.class);
 
@@ -532,7 +523,7 @@ class DateiSpeicherServiceTest {
         DateiSpeicherService service = new DateiSpeicherService(
                 docRoot.toString(), offerRoot.toString(), iconRoot.toString(),
                 iconRoot.toString(), "",
-                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, kundeRepo, zugferd, mapper,
+                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settingsMock(hicadRoot.toString(), networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
                 mock(ProjektpreisService.class));
 
@@ -559,7 +550,6 @@ class DateiSpeicherServiceTest {
         AnfrageDokumentRepository anfrageDokRepo = mock(AnfrageDokumentRepository.class);
         AnfrageRepository anfrageRepo = mock(AnfrageRepository.class);
         ProduktkategorieRepository prodRepo = mock(ProduktkategorieRepository.class);
-        KundeRepository kundeRepo = mock(KundeRepository.class);
         ZugferdExtractorService zugferd = mock(ZugferdExtractorService.class);
         ProduktkategorieMapper mapper = mock(ProduktkategorieMapper.class);
 
@@ -576,7 +566,7 @@ class DateiSpeicherServiceTest {
         DateiSpeicherService service = new DateiSpeicherService(
                 docRoot.toString(), offerRoot.toString(), iconRoot.toString(),
                 iconRoot.toString(), "",
-                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, kundeRepo, zugferd, mapper,
+                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settingsMock(hicadRoot.toString(), networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
                 mock(ProjektpreisService.class));
 
@@ -608,7 +598,6 @@ class DateiSpeicherServiceTest {
         AnfrageDokumentRepository anfrageDokRepo = mock(AnfrageDokumentRepository.class);
         AnfrageRepository anfrageRepo = mock(AnfrageRepository.class);
         ProduktkategorieRepository prodRepo = mock(ProduktkategorieRepository.class);
-        KundeRepository kundeRepo = mock(KundeRepository.class);
         ZugferdExtractorService zugferd = mock(ZugferdExtractorService.class);
         ProduktkategorieMapper mapper = mock(ProduktkategorieMapper.class);
 
@@ -624,7 +613,7 @@ class DateiSpeicherServiceTest {
 
         DateiSpeicherService service = new DateiSpeicherService(
                 docRoot.toString(), docRoot.toString(), iconRoot.toString(), iconRoot.toString(), "",
-                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, kundeRepo, zugferd, mapper,
+                dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settings, mock(AusgangsGeschaeftsDokumentService.class),
                 mock(ProjektpreisService.class));
 

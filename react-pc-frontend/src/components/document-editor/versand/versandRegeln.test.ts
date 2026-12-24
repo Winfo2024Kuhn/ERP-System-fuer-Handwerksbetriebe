@@ -1,5 +1,27 @@
 import { describe, it, expect } from 'vitest';
-import { exportDateiname, faelligkeitIso, legtPdfBeimMailenAb, mailPdfDateiname } from './versandRegeln';
+import type { AusgangsGeschaeftsDokumentTyp } from '../../../types';
+import { eRechnungMoeglich, exportDateiname, faelligkeitIso, legtPdfBeimMailenAb, mailPdfDateiname, pruefeFormat } from './versandRegeln';
+
+describe('eRechnungMoeglich', () => {
+    it.each<AusgangsGeschaeftsDokumentTyp>(['RECHNUNG', 'TEILRECHNUNG', 'ABSCHLAGSRECHNUNG', 'SCHLUSSRECHNUNG', 'GUTSCHRIFT', 'STORNO'])(
+        '%s: ja, aber nie als Entwurf', typ => {
+            expect(eRechnungMoeglich(typ, false)).toBe(true);
+            expect(eRechnungMoeglich(typ, true)).toBe(false);
+        });
+
+    it.each<AusgangsGeschaeftsDokumentTyp>(['ANGEBOT', 'NACHTRAGSANGEBOT', 'AUFTRAGSBESTAETIGUNG', 'ZAHLUNGSERINNERUNG'])('%s: nein', typ => {
+        expect(eRechnungMoeglich(typ, false)).toBe(false);
+    });
+});
+
+describe('pruefeFormat', () => {
+    it('lässt das normale PDF immer durch, die E-Rechnung nur bei Rechnungen', () => {
+        expect(() => pruefeFormat('pdf', 'ANGEBOT', true)).not.toThrow();
+        expect(() => pruefeFormat('zugferd', 'RECHNUNG', false)).not.toThrow();
+        expect(() => pruefeFormat('zugferd', 'ANGEBOT', false)).toThrow('Eine E-Rechnung gibt es nur für Rechnungen, Gutschriften und Stornos.');
+        expect(() => pruefeFormat('zugferd', 'RECHNUNG', true)).toThrow('Aus einem Entwurf lässt sich keine E-Rechnung erstellen.');
+    });
+});
 
 describe('faelligkeitIso', () => {
     it('zählt das Zahlungsziel in lokaler Zeit dazu, auch über den Jahreswechsel', () => {
@@ -20,8 +42,8 @@ describe('Dateinamen', () => {
 
     it('benennt den Mail-Anhang lesbar, Entwürfe mit Vorsilbe', () => {
         expect(mailPdfDateiname({ typLabel: 'Angebot', nummer: 'AG-1', format: 'pdf', entwurf: false })).toBe('Angebot_AG-1.pdf');
-        expect(mailPdfDateiname({ typLabel: 'Rechnung', nummer: '', format: 'zugferd', entwurf: true }))
-            .toBe('ENTWURF_ZUGFeRD_Rechnung_Entwurf.pdf');
+        expect(mailPdfDateiname({ typLabel: 'Rechnung', nummer: 'RE-1', format: 'zugferd', entwurf: false })).toBe('ZUGFeRD_Rechnung_RE-1.pdf');
+        expect(mailPdfDateiname({ typLabel: 'Rechnung', nummer: '', format: 'pdf', entwurf: true })).toBe('ENTWURF_Rechnung_Entwurf.pdf');
     });
 });
 

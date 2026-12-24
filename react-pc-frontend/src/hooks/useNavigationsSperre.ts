@@ -20,8 +20,9 @@ export interface NavigationsSperreOptionen {
  * es weitergeht. Braucht einen Data-Router (`createBrowserRouter`).
  *
  * Genutzt von „Leistungen & Kategorien“ (Rückfrage bei ungespeicherten
- * Änderungen), dem Fenster „Aufschläge“ (ebenso) und dem E-Mail-Center
- * (Entwurf vor dem Wechsel sichern).
+ * Änderungen), dem Fenster „Aufschläge“ (ebenso), dem E-Mail-Center
+ * (Entwurf vor dem Wechsel sichern) und dem Dokument-Editor (solange ein PDF
+ * entsteht).
  */
 export function useNavigationsSperre({ sperren, entscheiden, beimSchliessenWarnen = false }: NavigationsSperreOptionen) {
     const blocker = useBlocker(sperren);

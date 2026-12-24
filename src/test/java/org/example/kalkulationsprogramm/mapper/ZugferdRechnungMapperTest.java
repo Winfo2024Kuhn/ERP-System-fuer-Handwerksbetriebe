@@ -99,8 +99,8 @@ class ZugferdRechnungMapperTest {
         }
 
         @Test
-        void angebotGutschriftUndStornoBekommenKeinZahlungsziel_sondernDenHinweisKeineZahlung() {
-            for (String art : new String[] { "Angebot", "Auftragsbestätigung", "Gutschrift", "Stornorechnung", " ", null }) {
+        void gutschriftUndStornoBekommenKeinZahlungsziel_sondernDenHinweisKeineZahlung() {
+            for (String art : new String[] { "Gutschrift", "Stornorechnung", " ", null }) {
                 ZugferdDaten daten = MAPPER.ausRechnung(rechnung(kopf(art, null, 14), wartung, null, null, null));
                 assertThat(daten.getFaelligkeitsdatum()).as(art).isNull();
                 // BR-CO-25: ein positiver Betrag braucht Fälligkeit oder Zahlungsbedingung

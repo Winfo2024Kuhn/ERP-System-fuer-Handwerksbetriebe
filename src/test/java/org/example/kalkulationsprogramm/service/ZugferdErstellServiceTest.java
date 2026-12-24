@@ -16,7 +16,6 @@ import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdArtikelPosition;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdBelegverweis;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
 import org.example.kalkulationsprogramm.exception.FirmenstammdatenUnvollstaendigException;
-import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -38,7 +37,7 @@ class ZugferdErstellServiceTest {
     void setUp() {
         service = new ZugferdErstellService(firmeninformationService,
                 new org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeuferErmittlung(
-                        org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class)), TestSteuer.ermittlung(Steuerart.REGEL));
+                        org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository.class)));
     }
 
     /** Vollständiger Musterbetrieb – nur Dummy-Daten. */
@@ -189,26 +188,6 @@ class ZugferdErstellServiceTest {
     }
 
     @Nested
-    class Steuersatz {
-
-        @Test
-        void prozentBleibtUnveraendert() {
-            assertThat(ZugferdErstellService.alsProzent(new BigDecimal("7"))).isEqualByComparingTo("7");
-        }
-
-        @Test
-        void anteilWirdZuProzent() {
-            assertThat(ZugferdErstellService.alsProzent(new BigDecimal("0.07"))).isEqualByComparingTo("7");
-        }
-
-        @Test
-        void nullUndEinsBleibenProzent() {
-            assertThat(ZugferdErstellService.alsProzent(BigDecimal.ZERO)).isEqualByComparingTo("0");
-            assertThat(ZugferdErstellService.alsProzent(BigDecimal.ONE)).isEqualByComparingTo("1");
-        }
-    }
-
-    @Nested
     class Erzeugen {
 
         @Test
@@ -230,7 +209,7 @@ class ZugferdErstellServiceTest {
             ZugferdDaten daten = new ZugferdDaten();
             daten.setRechnungsnummer("RE-2025-001");
             daten.setKundenName("Max Mustermann");
-            daten.setBetrag(new BigDecimal("1190.00"));
+            mitEinerPosition(daten, "1000.00");
 
             assertThatThrownBy(() -> service.erzeuge("nicht/existierend.pdf", daten))
                     .isInstanceOf(RuntimeException.class)
@@ -241,8 +220,13 @@ class ZugferdErstellServiceTest {
         void wirftExceptionBeiUngueltigemPfadUndLeerenDaten() {
             when(firmeninformationService.getFirmeninformation()).thenReturn(musterbetrieb());
 
-            assertThatThrownBy(() -> service.erzeuge("/tmp/nonexistent.pdf", new ZugferdDaten()))
-                    .isInstanceOf(RuntimeException.class);
+            ZugferdDaten daten = new ZugferdDaten();
+            daten.setSteuerart(Steuerart.REGEL);
+            daten.setMwstSatz(new BigDecimal("19"));
+
+            assertThatThrownBy(() -> service.erzeuge("/tmp/nonexistent.pdf", daten))
+                    .isInstanceOf(RuntimeException.class)
+                    .hasMessageContaining("ZUGFeRD Erstellung fehlgeschlagen");
         }
 
         @Test
@@ -253,7 +237,7 @@ class ZugferdErstellServiceTest {
             ZugferdDaten daten = new ZugferdDaten();
             daten.setRechnungsnummer("RE-2025-001");
             daten.setKundenName("Max Mustermann");
-            daten.setBetrag(new BigDecimal("1190.00"));
+            mitEinerPosition(daten, "1000.00");
 
             Path ergebnis = service.erzeuge(quelle.toString(), daten);
 
@@ -284,7 +268,7 @@ class ZugferdErstellServiceTest {
                 daten.setFaelligkeitsdatum(java.time.LocalDate.of(2025, 1, 29));
                 daten.setKundenName("Max Mustermann");
                 daten.setGeschaeftsdokumentart("Rechnung");
-                daten.setBetrag(new BigDecimal("119.00"));
+                mitEinerPosition(daten, "100.00");
 
                 Path ergebnis = service.erzeuge(quelle.toString(), daten);
                 try {
@@ -312,47 +296,27 @@ class ZugferdErstellServiceTest {
         }
 
         @Test
-        void bruttoBetragWirdEinmalAlsNettoPlusNeunzehnProzentAusgewiesen(@TempDir Path dir) throws Exception {
-            ZugferdDaten daten = new ZugferdDaten();
-            daten.setRechnungsnummer("RE-2025-001");
-            daten.setKundenName("Max Mustermann");
-            daten.setBetrag(new BigDecimal("119.00"));
+        void fehlendeSteuerangabenWerdenBeimNamenGenannt() {
+            when(firmeninformationService.getFirmeninformation()).thenReturn(musterbetrieb());
+            ZugferdDaten ohneSteuerart = rechnungAnMaxMustermann();
+            ohneSteuerart.setSteuerart(null);
+            ZugferdDaten ohneSatz = rechnungAnMaxMustermann();
+            ohneSatz.setMwstSatz(null);
 
-            String xml = erzeugeUndLiesXml(dir, daten);
-
-            assertThat(xml).containsPattern("<ram:TaxBasisTotalAmount>100\\.00<")
-                    .containsPattern("<ram:GrandTotalAmount>119\\.00<")
-                    .containsPattern("<ram:DuePayableAmount>119\\.00<");
+            assertThatThrownBy(() -> service.erzeuge("egal.pdf", ohneSteuerart))
+                    .isInstanceOf(NullPointerException.class).hasMessage("E-Rechnung ohne Steuerart (ZugferdDaten.steuerart)");
+            assertThatThrownBy(() -> service.erzeuge("egal.pdf", ohneSatz))
+                    .isInstanceOf(NullPointerException.class).hasMessage("E-Rechnung ohne Steuersatz (ZugferdDaten.mwstSatz)");
         }
 
+        /** Nichts berechnet (z. B. nur Bedarfspositionen): eine Zeile mit der Dokumentart über 0 € (BR-16). */
         @Test
-        void nettoUndSteuersatzAusDenDatenWerdenUebernommen(@TempDir Path dir) throws Exception {
-            ZugferdDaten daten = new ZugferdDaten();
-            daten.setRechnungsnummer("RE-2025-002");
-            daten.setKundenName("Max Mustermann");
-            daten.setBetragNetto(new BigDecimal("100.00"));
-            daten.setMwstSatz(new BigDecimal("7"));
-            daten.setBetrag(new BigDecimal("107.00"));
+        void ohnePositionenEineZeileUeberNullEuro(@TempDir Path dir) throws Exception {
+            String xml = erzeugeUndLiesXml(dir, rechnungAnMaxMustermann());
 
-            String xml = erzeugeUndLiesXml(dir, daten);
-
-            assertThat(xml).containsPattern("<ram:TaxBasisTotalAmount>100\\.00<")
-                    .containsPattern("<ram:GrandTotalAmount>107\\.00<");
-        }
-
-        @Test
-        void steuersatzAlsAnteilWirdAlsProzentGelesen(@TempDir Path dir) throws Exception {
-            ZugferdDaten daten = new ZugferdDaten();
-            daten.setRechnungsnummer("RE-2025-003");
-            daten.setKundenName("Max Mustermann");
-            daten.setMwstSatz(new BigDecimal("0.19"));
-            daten.setBetrag(new BigDecimal("119.00"));
-
-            String xml = erzeugeUndLiesXml(dir, daten);
-
-            assertThat(xml).containsPattern("<ram:RateApplicablePercent>19(\\.0+)?<")
-                    .containsPattern("<ram:TaxBasisTotalAmount>100\\.00<")
-                    .containsPattern("<ram:GrandTotalAmount>119\\.00<");
+            assertThat(xml).containsOnlyOnce("<ram:IncludedSupplyChainTradeLineItem>")
+                    .contains("<ram:Name>Rechnung</ram:Name>", "<ram:GrandTotalAmount>0.00</ram:GrandTotalAmount>")
+                    .containsPattern("<ram:RateApplicablePercent>19(\\.0+)?<");
         }
 
         /** Erzeugt die E-Rechnung und liefert XML und Validator-Bericht. */
@@ -378,6 +342,12 @@ class ZugferdErstellServiceTest {
             return position;
         }
 
+        private static void mitEinerPosition(ZugferdDaten daten, String netto) {
+            daten.setSteuerart(Steuerart.REGEL);
+            daten.setMwstSatz(new BigDecimal("19"));
+            daten.getArtikelPositionen().add(position("Anfahrt", "1", "psch", netto, netto, null));
+        }
+
         private static ZugferdDaten rechnungAnMaxMustermann() {
             ZugferdDaten daten = new ZugferdDaten();
             daten.setRechnungsnummer("RE-2026-0042");
@@ -390,6 +360,7 @@ class ZugferdErstellServiceTest {
             daten.setKundenStrasse("Musterweg 7");
             daten.setKundenPlz("54321");
             daten.setKundenOrt("Beispielstadt");
+            daten.setSteuerart(Steuerart.REGEL);
             daten.setMwstSatz(new BigDecimal("19"));
             return daten;
         }
@@ -401,7 +372,7 @@ class ZugferdErstellServiceTest {
             fliesen.setRabattProzent(new BigDecimal("10"));
             fliesen.setBeschreibung("inkl. Kleber");
             daten.getArtikelPositionen().add(fliesen);
-            daten.getArtikelPositionen().add(position("Fachbuch Fliesenpflege", "1", "Stk", "20.00", "20.00", "0.07"));
+            daten.getArtikelPositionen().add(position("Fachbuch Fliesenpflege", "1", "Stk", "20.00", "20.00", "7"));
 
             String[] ergebnis = erzeugeUndPruefe(dir, daten);
             String xml = ergebnis[0];
@@ -447,7 +418,7 @@ class ZugferdErstellServiceTest {
             daten.setKundenName("<script>alert(1)</script>");
             daten.setKundennummer(" ");
             daten.setKundenLand("at");
-            daten.setBetrag(new BigDecimal("119.00"));
+            mitEinerPosition(daten, "100.00");
 
             String xml = erzeugeUndPruefe(dir, daten)[0];
 

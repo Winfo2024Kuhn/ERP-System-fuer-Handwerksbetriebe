@@ -12,8 +12,8 @@ import java.time.LocalDate;
 
 import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.FirmeninformationDto;
+import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdArtikelPosition;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
-import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeufer;
 import org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeuferErmittlung;
 import org.junit.jupiter.api.Test;
@@ -32,7 +32,7 @@ class ZugferdKaeuferXmlTest {
 
     private final FirmeninformationService firmeninformationService = mock(FirmeninformationService.class);
     private final ZugferdKaeuferErmittlung ermittlung = mock(ZugferdKaeuferErmittlung.class);
-    private final ZugferdErstellService service = new ZugferdErstellService(firmeninformationService, ermittlung, TestSteuer.ermittlung(Steuerart.REGEL));
+    private final ZugferdErstellService service = new ZugferdErstellService(firmeninformationService, ermittlung);
 
     private static FirmeninformationDto musterbetrieb() {
         FirmeninformationDto firma = new FirmeninformationDto();
@@ -55,8 +55,10 @@ class ZugferdKaeuferXmlTest {
         daten.setKundenStrasse("Rathausplatz 1");
         daten.setKundenPlz("54321");
         daten.setKundenOrt("Musterstadt");
-        daten.setBetragNetto(new BigDecimal("100.00"));
+        daten.setSteuerart(Steuerart.REGEL);
         daten.setMwstSatz(new BigDecimal("19"));
+        daten.getArtikelPositionen().add(new ZugferdArtikelPosition(null, "Geländer montieren", BigDecimal.ONE, "psch",
+                new BigDecimal("100.00"), null, null));
         return daten;
     }
 

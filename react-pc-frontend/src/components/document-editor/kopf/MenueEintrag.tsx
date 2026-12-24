@@ -25,5 +25,8 @@ export function MenueEintrag({ Icon, label, beschreibung, onSelect, disabled }: 
     );
 }
 
+/** Warum Drucken und Versenden gesperrt sind, solange schon ein PDF entsteht. */
+export const PDF_ENTSTEHT = 'Geht gleich wieder. Gerade entsteht ein PDF.';
+
 /** Gleiche Optik für alle Knöpfe der Editor-Kopfleiste. */
 export const KOPF_KNOPF = 'h-7 px-2 text-[11px] gap-1 rounded-md text-slate-600 hover:text-slate-900';

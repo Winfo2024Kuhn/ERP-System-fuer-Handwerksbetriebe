@@ -9,8 +9,6 @@ import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdBelegverweis;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
 import org.example.kalkulationsprogramm.exception.FirmenstammdatenUnvollstaendigException;
 import org.example.kalkulationsprogramm.service.steuer.Bauleistung13b;
-import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
-import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
 import org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeufer;
 import org.example.kalkulationsprogramm.service.zugferd.ZugferdKaeuferErmittlung;
 import org.example.kalkulationsprogramm.util.EinheitenCode;
@@ -42,6 +40,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -61,7 +60,6 @@ public class ZugferdErstellService {
 
     private final FirmeninformationService firmeninformationService;
     private final ZugferdKaeuferErmittlung kaeuferErmittlung;
-    private final SteuerartErmittlung steuerartErmittlung;
 
     /**
      * Umsatzsteuer der Rechnung im XML: Kategorie (BT-151), Satz und Befreiungsgrund (BT-120). Ohne
@@ -73,17 +71,17 @@ public class ZugferdErstellService {
          * @throws ResponseStatusException 400 bei Regelbesteuerung mit 0 %: Die Kategorie S verlangt
          *                                 einen Satz über 0 (BR-S-05), das XML wäre ungültig
          */
-        static Umsatzsteuer aus(DokumentSteuer steuer, BigDecimal satzDerDaten) {
-            BigDecimal satz = steuer.weistSteuerAus() && satzDerDaten != null
-                    ? alsProzent(satzDerDaten) : steuer.prozent();
-            if (steuer.weistSteuerAus() && satz.signum() == 0) {
+        static Umsatzsteuer aus(ZugferdDaten daten) {
+            Objects.requireNonNull(daten.getSteuerart(), "E-Rechnung ohne Steuerart (ZugferdDaten.steuerart)");
+            Objects.requireNonNull(daten.getMwstSatz(), "E-Rechnung ohne Steuersatz (ZugferdDaten.mwstSatz)");
+            if (daten.getSteuerart().weistSteuerAus() && daten.getMwstSatz().signum() == 0) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, NULL_PROZENT_OHNE_GRUND);
             }
-            return new Umsatzsteuer(steuer.steuerart(), satz);
+            return new Umsatzsteuer(daten.getSteuerart(), daten.getMwstSatz());
         }
 
         BigDecimal satz(BigDecimal eigenerSatz) {
-            return art.weistSteuerAus() && eigenerSatz != null ? alsProzent(eigenerSatz) : rechnungsSatz;
+            return art.weistSteuerAus() && eigenerSatz != null ? eigenerSatz : rechnungsSatz;
         }
 
         Product auf(Product product, BigDecimal eigenerSatz) {
@@ -176,22 +174,19 @@ public class ZugferdErstellService {
             invoice.setReferenceNumber(kaeufer.leitwegId());
         }
 
-        Umsatzsteuer steuer = Umsatzsteuer.aus(
-                daten.getSteuerart() != null ? DokumentSteuer.fuer(daten.getSteuerart())
-                        : steuerartErmittlung.fuerDokumentnummer(daten.getRechnungsnummer(), null),
-                daten.getMwstSatz());
+        Umsatzsteuer steuer = Umsatzsteuer.aus(daten);
         if (steuer.art() == Steuerart.BAULEISTUNG_13B && kaeufer.ustIdNr() == null) {
             // Ohne BT-48 wäre das XML ungültig (BR-AE-02), auch bei Storno und Gutschrift
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, Bauleistung13b.KEINE_UST_ID_NR);
         }
         List<ZugferdArtikelPosition> positionen = daten.getArtikelPositionen();
         if (positionen == null || positionen.isEmpty()) {
-            // Ohne Positionen eine Sammelposition mit dem Nettobetrag; die USt rechnet das Format selbst obendrauf.
+            // Nichts berechnet (z. B. nur Bedarfspositionen): Das XML braucht trotzdem eine Zeile (BR-16), über 0 €
             Product product = new Product();
             product.setName(normalizeDokumentenart(daten.getGeschaeftsdokumentart()));
             product.setUnit(EinheitenCode.EINHEIT);
             steuer.auf(product, null);
-            invoice.addItem(new Item(product, ermittleNetto(daten, steuer.rechnungsSatz()), BigDecimal.ONE));
+            invoice.addItem(new Item(product, BigDecimal.ZERO, BigDecimal.ONE));
         } else {
             for (ZugferdArtikelPosition position : positionen) {
                 invoice.addItem(bauePosition(position, steuer));
@@ -303,9 +298,6 @@ public class ZugferdErstellService {
         buyer.setCountry(istLeer(daten.getKundenLand())
                 ? LAENDERCODE_DEUTSCHLAND
                 : daten.getKundenLand().trim().toUpperCase(Locale.ROOT));
-        if (!istLeer(daten.getEmail())) {
-            buyer.setEmail(daten.getEmail().trim());
-        }
         if (kaeufer.ustIdNr() != null) {
             buyer.setVATID(kaeufer.ustIdNr());
         }
@@ -380,31 +372,6 @@ public class ZugferdErstellService {
             seller.addBankDetails(bank);
         }
         return seller;
-    }
-
-    /**
-     * Nettobetrag der Sammelposition: der ausgewiesene Nettobetrag, sonst wird er aus dem
-     * Bruttobetrag ({@link ZugferdDaten#getBetrag()}) und dem Steuersatz zurückgerechnet.
-     */
-    private static BigDecimal ermittleNetto(ZugferdDaten daten, BigDecimal mwstSatz) {
-        if (daten.getBetragNetto() != null) {
-            return daten.getBetragNetto().setScale(2, RoundingMode.HALF_UP);
-        }
-        BigDecimal brutto = daten.getBetrag() != null ? daten.getBetrag() : BigDecimal.ZERO;
-        BigDecimal faktor = BigDecimal.ONE.add(mwstSatz.divide(new BigDecimal("100"), 6, RoundingMode.HALF_UP));
-        return brutto.divide(faktor, 2, RoundingMode.HALF_UP);
-    }
-
-    /**
-     * Steuersatz in Prozent (19). Im Programm kommt der Satz auch als Anteil vor (0.19, z. B. aus
-     * dem ZUGFeRD-Extractor) – Werte zwischen 0 und 1 werden deshalb als Anteil gelesen, statt eine
-     * Rechnung mit 0,19 % USt zu erzeugen.
-     */
-    static BigDecimal alsProzent(BigDecimal satz) {
-        if (satz.signum() > 0 && satz.compareTo(BigDecimal.ONE) < 0) {
-            return satz.multiply(new BigDecimal("100")).stripTrailingZeros();
-        }
-        return satz;
     }
 
     private static boolean istLeer(String wert) {

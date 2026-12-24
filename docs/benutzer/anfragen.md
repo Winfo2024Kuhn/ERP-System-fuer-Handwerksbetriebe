@@ -54,11 +54,11 @@ Reiter:
 
 1. In der Anfrage (**Projektmanagement → Anfragen**) Reiter „Geschäftsdokumente“ → „Neues Dokument“ → „Angebot“.
 2. Das Angebot öffnet sich im Dokument-Editor in einem neuen Tab. Positionen, Texte und Rabatte fügt man dort genauso ein wie bei Rechnungen (siehe [Rechnungen schreiben und stornieren](rechnungen.md), Abschnitt „Rechnung im Editor ausfüllen“).
-3. Zum Verschicken im Editor auf „E-Mail“ klicken und das PDF-Format wählen. Trägt das Angebot ein älteres Datum, steht darüber „Datum oben auf dem Dokument“: „Heute“ ist vorausgewählt, „Bisheriges Datum behalten“ lässt das alte stehen, „Anderes Datum …“ öffnet den Kalender. Das Datum lässt sich später im Editor noch ändern.
-4. Bei „Wie lange soll der Annahme-Link gültig sein?“ 7, 14, 21 oder 30 Tage oder ein eigenes Datum wählen, dann „Weiter zum E-Mail-Versand“.
+3. Zum Verschicken im Editor „Versenden“ → „Per E-Mail senden“ wählen. Ein Format musst du nicht aussuchen, Angebote gehen immer als normales PDF raus. Trägt das Angebot ein älteres Datum, fragt das Programm zuerst nach dem „Datum oben auf dem Dokument“: „Heute“ ist vorausgewählt, „Bisheriges Datum behalten“ lässt das alte stehen, „Anderes Datum …“ öffnet den Kalender. Das Datum lässt sich später im Editor noch ändern.
+4. Entscheide, ob der Kunde das Angebot online annehmen kann: „Ja, mit Link zum Annehmen“ oder „Nein, nur das PDF schicken“. Mit Link bei „Wie lange soll der Annahme-Link gültig sein?“ 7, 14, 21 oder 30 Tage oder ein eigenes Datum wählen, dann „Weiter zum E-Mail-Versand“.
 5. Empfänger, Betreff und Text prüfen und „E-Mail senden“. Die E-Mail steht danach im Reiter „E-Mails“.
 
-Pro Anfrage gibt es ein Angebot. Ein Angebot bleibt änderbar, bis der Kunde es annimmt. „Entwurf“ im Editor verschickt das Angebot zur Ansicht mit dem Aufdruck „ENTWURF“ und ohne Annahme-Link.
+Pro Anfrage gibt es ein Angebot. Ein Angebot bleibt änderbar, bis der Kunde es annimmt. „⋯ Weitere Aktionen“ → „Entwurf senden“ verschickt das Angebot zur Ansicht mit dem Aufdruck „ENTWURF“ und ohne Annahme-Link.
 
 ## Was passiert, wenn der Kunde das Angebot digital annimmt?
 

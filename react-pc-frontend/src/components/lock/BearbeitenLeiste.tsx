@@ -57,6 +57,8 @@ export interface BearbeitenLeisteProps {
     onFertig: () => void;
     /** „Fertig“ speichert gerade noch: Knopf gesperrt, mit Ladekreis. */
     fertigLaeuft?: boolean;
+    /** Warum „Fertig“ gerade nicht geht (z. B. ein PDF entsteht): Knopf gesperrt, Grund als Tooltip. */
+    fertigGesperrtGrund?: string;
 }
 
 /**
@@ -97,6 +99,7 @@ export function BearbeitenLeiste({
     onBearbeiten,
     onFertig,
     fertigLaeuft = false,
+    fertigGesperrtGrund,
 }: BearbeitenLeisteProps) {
     const gesperrtGrundId = useId();
     // Ein Grund wird nur gezeigt, wenn der Knopf tatsaechlich deaktiviert
@@ -156,7 +159,8 @@ export function BearbeitenLeiste({
                     size="sm"
                     className="border-rose-300 text-rose-700 hover:bg-rose-50"
                     onClick={onFertig}
-                    disabled={fertigLaeuft}
+                    disabled={fertigLaeuft || !!fertigGesperrtGrund}
+                    title={fertigGesperrtGrund}
                 >
                     {fertigLaeuft
                         ? <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" />

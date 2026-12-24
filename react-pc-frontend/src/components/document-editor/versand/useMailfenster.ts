@@ -11,7 +11,7 @@ import type { PdfFormat } from '../EmailFormatDialog';
 import { erzeugePdf, legePdfAb, pdfEndpunkt } from './pdfAblage';
 import { ladeMailText } from './mailText';
 import { abweichungVomPdf, pdfStandAus, pdfVeraltetMeldung, type PdfStand } from './pdfStand';
-import { legtPdfBeimMailenAb, mailPdfDateiname } from './versandRegeln';
+import { legtPdfBeimMailenAb, mailPdfDateiname, pruefeFormat } from './versandRegeln';
 import type { VersandKontext } from './versandTypen';
 
 const VERMERK_FEHLT = 'Die E-Mail ist verschickt, der Versand konnte aber nicht am Dokument vermerkt werden.';
@@ -56,6 +56,7 @@ export function useMailfenster(k: VersandKontext) {
     /** @returns true, wenn das Mailfenster offen ist. Fehler zeigt ein Toast. */
     const vorbereiten = async ({ format, gueltigkeitTage, mitFreigabe, entwurf }: MailVorbereitung): Promise<boolean> => {
         try {
+            pruefeFormat(format, k.dokumentTyp, entwurf);
             // Fehlende Leitweg-ID nur als Hinweis: Die Mail lässt sich vor dem Senden noch prüfen.
             if (format === 'zugferd') {
                 await pruefeVorERechnung(k.kontextDaten.kundeId, hinweis => {

@@ -25,7 +25,7 @@ public class ZugferdArtikelPosition {
     // Nur beim Erstellen einer E-Rechnung:
     /** Langtext der Position (BT-154), ohne HTML. */
     private String beschreibung;
-    /** Steuersatz dieser Position, in Prozent (19) oder als Anteil (0.19); {@code null} = Satz der Rechnung. */
+    /** Steuersatz dieser Position in Prozent (19); {@code null} = Satz der Rechnung. */
     private BigDecimal mwstSatz;
     /** Positionsrabatt in Prozent – nur für den Text des Abzugs; der Betrag folgt aus {@link #gesamtpreisNetto}. */
     private BigDecimal rabattProzent;

@@ -217,7 +217,6 @@ describe('Rückfrage vor dem Buchen', () => {
         ['Abschlagsrechnung ohne Platzhalter', { typ: 'ABSCHLAGSRECHNUNG', positionenJson: OHNE_PLATZHALTER }, false],
         ['Abschlagsrechnung mit Platzhalter nur in der Vorlage', { typ: 'ABSCHLAGSRECHNUNG', positionenJson: OHNE_PLATZHALTER }, true, 'Leistungsdatum: {{LEISTUNGSDATUM}}'],
         ['Abschlagsrechnung mit Platzhalter', { typ: 'ABSCHLAGSRECHNUNG' }, true],
-        ['Angebot', { typ: 'ANGEBOT' }, false],
         ['Rechnung mit Leistungsdatum', { leistungsdatum: '2026-12-15' }, false],
         ['gebuchte Rechnung', { gebucht: true }, false],
     ])('%s', async (_name, abweichung, fragt, vorlagentext?: string) => {
@@ -228,13 +227,20 @@ describe('Rückfrage vor dem Buchen', () => {
         expect(!!frage()).toBe(fragt);
     });
 
+    it('Angebot fragt nie und lädt gleich herunter', async () => {
+        const user = userEvent.setup();
+        await starte({ typ: 'ANGEBOT' });
+        await kopfAktion(user, 'Versenden', /PDF herunterladen/);
+        await waitFor(() => expect(pdfAnfragen('/api/dokument-generator/pdf')).toHaveLength(1));
+        expect(frage()).not.toBeInTheDocument();
+    });
+
     it('Entwurf mit Wasserzeichen fragt nie und lässt das Feld leer', async () => {
         const user = userEvent.setup();
         await starte();
         await kopfAktion(user, 'Weitere Aktionen', /Entwurf senden/);
-        await user.click(await screen.findByText('PDF-Datei als E-Mail-Anhang versenden'));
-        expect(frage()).not.toBeInTheDocument();
         await screen.findByTestId('mailfenster');
+        expect(frage()).not.toBeInTheDocument();
         expect((pdfAnfragen('/api/dokument-generator/pdf')[0].kopfdaten as Record<string, unknown>).leistungsDatum).toBeNull();
         expect(gespeichert().filter(b => b.leistungsdatum)).toEqual([]);
     });

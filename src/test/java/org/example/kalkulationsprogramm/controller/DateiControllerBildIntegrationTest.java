@@ -24,7 +24,6 @@ import javax.imageio.ImageIO;
 import org.example.kalkulationsprogramm.mapper.ProduktkategorieMapper;
 import org.example.kalkulationsprogramm.repository.AnfrageDokumentRepository;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
-import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.ProduktkategorieRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
@@ -91,7 +90,7 @@ class DateiControllerBildIntegrationTest {
                 bilderOrdner.toString(), bilderOrdner.toString(), "",
                 mock(ProjektDokumentRepository.class), mock(ProjektRepository.class),
                 mock(AnfrageDokumentRepository.class), mock(AnfrageRepository.class),
-                mock(ProduktkategorieRepository.class), mock(KundeRepository.class),
+                mock(ProduktkategorieRepository.class),
                 mock(ZugferdExtractorService.class), mock(ProduktkategorieMapper.class),
                 einstellungen, mock(AusgangsGeschaeftsDokumentService.class),
                 mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class));

@@ -96,10 +96,12 @@ Bei der digitalen Annahme wählt der Kunde die gewünschten Optionen; je Alterna
 
 | Knopf | Was passiert |
 |---|---|
-| **E-Mail** | Bei älterem Dokumentdatum im selben Fenster „Datum oben auf dem Dokument“ wählen (Vorauswahl heute), Format wählen (**„Standard PDF“** oder **„ZUGFeRD PDF“**) → bei Angeboten zusätzlich die Gültigkeit des Annahme-Links wählen → E-Mail verfassen und senden. Danach wird das Versanddatum gesetzt. |
+| **E-Mail** | Bei älterem Dokumentdatum im selben Fenster „Datum oben auf dem Dokument“ wählen (Vorauswahl heute), bei Angeboten zusätzlich die Gültigkeit des Annahme-Links wählen → E-Mail verfassen und senden. Danach wird das Versanddatum gesetzt. |
 | **Entwurf** | „Entwurf mit Wasserzeichen senden – Dokument bleibt offen und änderbar“. Das PDF trägt das Wasserzeichen „ENTWURF“, es entsteht **kein** Annahme-Link und kein Versanddatum, das Dokumentdatum bleibt. |
 | **Drucken** | Drucken, wahlweise „Mit Hintergrund drucken“ (Briefkopf und Hintergrundbild). Angebote werden dabei nicht gebucht. |
-| **PDF** | PDF herunterladen (Standard oder ZUGFeRD). |
+| **PDF** | PDF herunterladen. |
+
+Für Angebot, Nachtragsangebot und Auftragsbestätigung gibt es nur das normale PDF. Eine E-Rechnung („ZUGFeRD PDF“) bietet das Programm nur bei Rechnungen, Gutschriften und Stornos an, sonst könnte die Buchhaltung des Kunden das Angebot als Rechnung buchen. Ist nichts zu fragen (z. B. kein Datum), geht es ohne Zwischenfenster weiter.
 
 Beim endgültigen Versand, Drucken oder PDF-Export wird das Dokumentdatum auf den heutigen Tag gesetzt.
 
