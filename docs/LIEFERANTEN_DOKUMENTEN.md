@@ -174,7 +174,7 @@ Die Geschäftsdaten teilen sich den Primärschlüssel mit dem Dokument (`@MapsId
 | `dokumentNummer` | `String` | Rechnungs-/Dokumentnummer |
 | `dokumentDatum` | `LocalDate` | Datum des Dokuments |
 | `betragNetto` / `betragBrutto` | `BigDecimal` | Beträge (bei Gutschriften negativ) |
-| `mwstSatz` | `BigDecimal` | MwSt-Satz |
+| `mwstSatz` | `BigDecimal` | MwSt-Satz als Anteil (`0.19`) |
 | `liefertermin` | `LocalDate` | Liefertermin |
 | `bestellnummer` | `String` | Eigene Bestellnummer (Referenz) |
 | `referenzNummer` | `String` | Externe Referenznummer; beim Werkstoffzeugnis die Lieferschein-Nummer |

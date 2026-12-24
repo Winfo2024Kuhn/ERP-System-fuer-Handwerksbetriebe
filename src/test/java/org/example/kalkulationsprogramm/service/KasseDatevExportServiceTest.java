@@ -181,6 +181,36 @@ class KasseDatevExportServiceTest {
         assertThat(zeilen(parameter(List.of(), Map.of(), false))[0].split(";", -1)[20]).isEqualTo("0");
     }
 
+    @ParameterizedTest
+    @CsvSource({"KASSE_AUSGABE,0.19,9", "KASSE_AUSGABE,0.07,8", "KASSE_EINNAHME,0.19,3", "KASSE_EINNAHME,0.07,2"})
+    void festgeschriebenerAltbelegMitAnteilBekommtSteuerschluesselUndBleibtUnveraendert(BelegKategorie kategorie,
+            String satz, String bu) {
+        Beleg b = beleg(1, kategorie, "119", "100", satz, "4930");
+        String[] row = zeilen(parameter(List.of(b), Map.of(), true))[2].split(";", -1);
+        assertThat(row[8]).isEqualTo(bu);
+        assertThat(row[13]).doesNotContain("PRÜFEN");
+        assertThat(b.getMwstSatz()).isEqualTo(new BigDecimal(satz));
+    }
+
+    @Test
+    void unbekannterSteuersatzWirdBeimExportTrotzLueckenMarkiert() {
+        Beleg b = beleg(1, BelegKategorie.KASSE_AUSGABE, "116", "100", "16", "4930");
+        String[] row = zeilen(parameter(List.of(b), Map.of(), true))[2].split(";", -1);
+        assertThat(row[8]).isEmpty();
+        assertThat(row[13]).startsWith("\"PRÜFEN: ");
+        assertThat(zeilen(parameter(List.of(b), Map.of(), false))[2].split(";", -1)[13]).doesNotContain("PRÜFEN");
+    }
+
+    @Test
+    void ohneSatzOderOhneSteuerWirdNichtsMarkiert() {
+        Beleg ohneSatz = beleg(1, BelegKategorie.KASSE_AUSGABE, "119", "100", "19", "4930");
+        ohneSatz.setMwstSatz(null);
+        Beleg privat = beleg(2, BelegKategorie.PRIVATENTNAHME, "119", "100", "16", null);
+        Beleg transfer = beleg(3, BelegKategorie.KASSE_EINNAHME, "119", "100", "16", null);
+        transfer.setQuelle(BelegQuelle.TRANSFER);
+        assertThat(service.erzeugeCsv(parameter(List.of(ohneSatz, privat, transfer), Map.of(), true))).doesNotContain("PRÜFEN");
+    }
+
     private String[] zeilen(KasseDatevExportService.Parameter p) { return service.erzeugeCsv(p).split("\r\n"); }
 
     private static KasseDatevExportService.Parameter parameter(List<Beleg> belege,

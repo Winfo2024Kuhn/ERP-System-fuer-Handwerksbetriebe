@@ -183,7 +183,7 @@ Jede Änderung an einem Beleg landet in einer verketteten Protokollkette (`Beleg
 | `04_Belege/` | die Originaldateien, benannt nach laufender Nummer, Belegdatum und Lieferant |
 | `LIESMICH.txt` | Klartext-Erklärung, was in welcher Datei steht, Kontenrahmen, Kassen-/Bankkonto, Hinweis auf die Verfahrensdokumentation |
 
-**Vorprüfung.** Vor dem Export prüft `SteuerberaterExportService.pruefe`, ob im Monat Belege ohne Sachkonto oder ohne Zahlungsart stecken (Bank- und Privatbewegungen brauchen keine Zahlungsart). `GET /api/buchhaltung/steuerberater/vorpruefung` liefert die Liste der offenen Punkte und ob Berater- oder Mandantennummer fehlen; das Fenster zeigt sie mit Link zum Beleg („… Belege sind noch nicht fertig geprüft.“). `GET /paket` antwortet bei offenen Punkten mit HTTP 409, solange nicht `trotzdem=true` gesetzt ist (Knopf „Trotzdem erstellen“). Bei einem Export trotz offener Punkte bleibt das Konto in der CSV leer, und der Buchungstext bekommt das Präfix „PRÜFEN: “. Fehlende Berater- oder Mandantennummer blockieren den Export nicht.
+**Vorprüfung.** Vor dem Export prüft `SteuerberaterExportService.pruefe`, ob im Monat Belege ohne Sachkonto oder ohne Zahlungsart stecken (Bank- und Privatbewegungen brauchen keine Zahlungsart) und ob eine Kassen-Einnahme oder -Ausgabe einen anderen MwSt-Satz als 0, 7 oder 19 % trägt („MwSt-Satz prüfen“). Ein leerer Satz wird nicht gemeldet, Privat- und Umbuchungen sind ausgenommen. Festgeschriebene Belege mit z. B. 16 oder 20 % lassen sich nicht mehr ändern und werden deshalb bei jedem Export ihres Monats erneut gemeldet („Trotzdem erstellen“). `GET /api/buchhaltung/steuerberater/vorpruefung` liefert die Liste der offenen Punkte und ob Berater- oder Mandantennummer fehlen; das Fenster zeigt sie mit Link zum Beleg („… Belege sind noch nicht fertig geprüft.“). `GET /paket` antwortet bei offenen Punkten mit HTTP 409, solange nicht `trotzdem=true` gesetzt ist (Knopf „Trotzdem erstellen“). Bei einem Export trotz offener Punkte bleibt das fehlende Konto bzw. der Steuerschlüssel in der CSV leer, und der Buchungstext bekommt das Präfix „PRÜFEN: “. Fehlende Berater- oder Mandantennummer blockieren den Export nicht.
 
 **Bewusst nicht dabei: Bank- und Kreditkartenbuchungen.** Das Programm kennt keine Bankumsätze — die holt sich der Steuerberater weiterhin selbst vom Kontoauszug. Ob und wann eine Eingangsrechnung bezahlt wurde, steht trotzdem in Datei 03, damit beim Abgleich nichts fehlt.
 
@@ -199,7 +199,7 @@ Die Oberfläche zeigt im Reiter „Kassenbuch“ eine fortlaufende Journal-Tabel
 Beleg
  ├─ belegKategorie         : BelegKategorie (Enum)
  ├─ status                 : BelegStatus (NEU | VALIDIERT | VERWORFEN)
- ├─ betragBrutto / betragNetto / mwstSatz
+ ├─ betragBrutto / betragNetto / mwstSatz (Prozent: 19)
  ├─ zahlungsart            : String (Klartext, z. B. "Bar")
  ├─ sachkonto              : FK Sachkonto
  ├─ kostenstelle           : FK Kostenstelle (optional)
@@ -235,6 +235,15 @@ Kassenzaehlung: stichtag, gezaehlterBestand, rechnerischerBestand, differenz,
 KassenbuchMonatsabschluss: jahr, monat, anfangsbestand, endbestand, Summen,
                 erste/letzte laufende Nummer, Hash der Protokollkette
 ```
+
+**Einheit des MwSt-Satzes.** Am Beleg und an seinen Positionen steht Prozent (`19`), an der Lieferantenrechnung (`LieferantGeschaeftsdokument.mwstSatz`) der Anteil (`0.19`), auch die KI liefert den Anteil. Umgerechnet wird nur über `util/MwstSatz` (`alsProzent`, `alsAnteil`). Ausnahme ist der `ZugferdExtractorService`: Die E-Rechnung liefert immer Prozent, er teilt deshalb selbst durch 100.
+
+**Altbestand (Issue #577).** Bis zur Korrektur schrieb der Belegscanner 0,19 statt 19 an den Beleg. `MwstSatzNachlauf` berichtigt das bei jedem Start im Hintergrund (idempotent, abschaltbar mit `beleg.mwstsatz.nachlauf-on-start=false`):
+- Nicht festgeschriebene Belege und ihre Positionen werden auf Prozent umgestellt, je Beleg mit einem Eintrag im Prüfprotokoll („Automatische Korrektur: …“, ohne Bearbeiter). Umgerechnet wird nur, was eindeutig ist: 0,07 → 7 und 0,19 → 19.
+- Andere Werte zwischen 0 und 1 waren beim Speichern schon gerundet (10,7 % stand als 0,11 da). Sie bleiben, wie sie sind; ihre Beleg-IDs stehen bei jedem Start als „MwSt-Satz unklar, bitte prüfen“ im Log.
+- Lieferantenrechnungen mit einem Satz ab 1 werden auf den Anteil umgestellt, auch genehmigte.
+- Festgeschriebene Belege bleiben unverändert. Kassenbuch, Kassenbuch-PDF, Steuerberater-Liste und DATEV-Datei zeigen 0,07 und 0,19 trotzdem richtig als 7 und 19 % (ein früher gerundetes 0,11 erscheint als 11 %, auch wenn es 10,7 % war), eine Stornobuchung bekommt ihn in Prozent. Detaildialog und Belegliste zeigen dagegen den gespeicherten Wert, bei festgeschriebenen Altbelegen also weiter 0,19, wo das Kassenbuch 19 zeigt.
+- Beträge ändern sich nie. Bei Mischbelegen kann der Firmenanteil (netto) mit dem falschen Satz gerechnet sein; dann steht „Firmenanteil netto bitte prüfen“ im Prüfprotokoll des Belegs und eine Warnung mit der Beleg-ID im Log.
 
 Historische Migrationen (heute im Basis-Schema): **V302** (Beleg-Tabelle), **V303** (Sachkonto), **V307** (Standard-Sachkonten Handwerker), **V308** (Zahlungsart-Stammdaten), **V309** (Typen für Beleg+Sachkonto), **V310** (Privateinlage-Kategorie), **V312–V313** (Kostenstellen-Splits & KI-Vorschläge), **V318** (Anteile-Detail), **V319–V320** (Kasse-Einstellungen + Ehegattengehalt-Vereinfachung), **V372** (Kassenbuchungen und Export: neue `beleg`- und `kasse_einstellung`-Spalten, Backfill der Zahlungsart-Werte auf Klartext). Neue Änderungen kommen als eigene Migration nach `db/postgresql/migration/` (ab V407).
 

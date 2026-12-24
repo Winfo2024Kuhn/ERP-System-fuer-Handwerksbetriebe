@@ -5,6 +5,7 @@ import org.example.kalkulationsprogramm.domain.BelegKategorie;
 import org.example.kalkulationsprogramm.domain.BelegKostenstellenAnteil;
 import org.example.kalkulationsprogramm.domain.KasseEinstellung;
 import org.example.kalkulationsprogramm.domain.Kostenstelle;
+import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -49,7 +50,7 @@ public class KasseDatevExportService {
         for (Beleg b : belege) {
             var konten = BuchungssatzAbleitung.ableitenKonten(b, p.einstellung());
             String text = b.getBeschreibung();
-            if (p.trotzLueckenExportieren() && (konten.sollKontoNr() == null || konten.habenKontoNr() == null)) {
+            if (p.trotzLueckenExportieren() && (konten.sollKontoNr() == null || konten.habenKontoNr() == null || istMwstSatzUnklar(b))) {
                 text = "PRÜFEN: " + (text == null ? "" : text);
             }
             BigDecimal brutto = geld(b.getBetragBrutto());
@@ -141,16 +142,30 @@ public class KasseDatevExportService {
         return String.join(";", f) + "\r\n";
     }
 
-    private static String steuer(Beleg b) {
-        if (BuchungssatzAbleitung.istDatevTransfer(b) || b.getMwstSatz() == null) return "";
+    /**
+     * Kassen-Einnahme oder -Ausgabe mit einem Satz, für den es keinen Steuerschlüssel gibt (nicht 0, 7 oder 19 %).
+     * Ohne Satz sowie bei Privat- und Umbuchungen gibt es nichts zu prüfen.
+     */
+    static boolean istMwstSatzUnklar(Beleg b) {
+        return brauchtSteuerschluessel(b) && !MwstSatz.istBekannterProzentsatz(MwstSatz.alsProzent(b.getMwstSatz()));
+    }
+
+    private static boolean brauchtSteuerschluessel(Beleg b) {
         BelegKategorie k = b.getBelegKategorie();
-        if (k != BelegKategorie.KASSE_EINNAHME && k != BelegKategorie.KASSE_AUSGABE) return "";
-        boolean ausgabe = k == BelegKategorie.KASSE_AUSGABE;
+        return b.getMwstSatz() != null && !BuchungssatzAbleitung.istDatevTransfer(b)
+                && (k == BelegKategorie.KASSE_EINNAHME || k == BelegKategorie.KASSE_AUSGABE);
+    }
+
+    private static String steuer(Beleg b) {
+        if (!brauchtSteuerschluessel(b)) return "";
+        boolean ausgabe = b.getBelegKategorie() == BelegKategorie.KASSE_AUSGABE;
         // Storno kehrt die Kategorie um, muss aber dieselbe Steuerart wie das
         // Original rückgängig machen (Vorsteuer bleibt Vorsteuer).
         if (b.getStornoFuerBelegId() != null) ausgabe = !ausgabe;
-        if (b.getMwstSatz().compareTo(BigDecimal.valueOf(19)) == 0) return ausgabe ? "9" : "3";
-        if (b.getMwstSatz().compareTo(BigDecimal.valueOf(7)) == 0) return ausgabe ? "8" : "2";
+        // Festgeschriebene Altbelege tragen noch 0,19 statt 19 (Issue #577) und dürfen nicht geändert werden.
+        BigDecimal prozent = MwstSatz.alsProzent(b.getMwstSatz());
+        if (prozent.compareTo(BigDecimal.valueOf(19)) == 0) return ausgabe ? "9" : "3";
+        if (prozent.compareTo(BigDecimal.valueOf(7)) == 0) return ausgabe ? "8" : "2";
         return "";
     }
 

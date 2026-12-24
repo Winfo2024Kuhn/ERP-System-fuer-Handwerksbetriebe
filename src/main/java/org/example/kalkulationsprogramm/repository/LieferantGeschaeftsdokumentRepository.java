@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.repository;
 
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -244,4 +245,13 @@ public interface LieferantGeschaeftsdokumentRepository extends JpaRepository<Lie
                         ") " +
                         "ORDER BY d.lieferant_id, gd.dokument_nummer, gd.id")
         java.util.List<Object[]> findAllDuplicates();
+
+        /** Sätze, die als Prozent (7) statt als Anteil (0,07) gespeichert sind (Issue #577). */
+        @Query("SELECT DISTINCT gd.mwstSatz FROM LieferantGeschaeftsdokument gd WHERE gd.mwstSatz >= 1")
+        List<java.math.BigDecimal> findMwstSaetzeInProzent();
+
+        /** Ersetzt einen Satz durch einen anderen, ohne sonst etwas an den Rechnungen anzufassen. */
+        @Modifying
+        @Query("UPDATE LieferantGeschaeftsdokument gd SET gd.mwstSatz = :neu WHERE gd.mwstSatz = :alt")
+        int ersetzeMwstSatz(@Param("alt") java.math.BigDecimal alt, @Param("neu") java.math.BigDecimal neu);
 }

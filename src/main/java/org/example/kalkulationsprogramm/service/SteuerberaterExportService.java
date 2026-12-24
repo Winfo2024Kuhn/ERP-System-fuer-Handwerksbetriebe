@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.dto.SteuerberaterPaketDto;
 import org.example.kalkulationsprogramm.repository.*;
+import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -88,10 +89,12 @@ public class SteuerberaterExportService {
                 && !Boolean.TRUE.equals(b.getIstUmbuchung())
                 && b.getBelegKategorie() != BelegKategorie.PRIVATEINLAGE
                 && b.getBelegKategorie() != BelegKategorie.PRIVATENTNAHME;
-        if (!konto && !zahlungsart) return Optional.empty();
-        String fehlt = konto && zahlungsart ? "Konto und Zahlungsart fehlen" : konto ? "Konto fehlt" : "Zahlungsart fehlt";
+        List<String> punkte = new ArrayList<>();
+        if (konto || zahlungsart) punkte.add(konto && zahlungsart ? "Konto und Zahlungsart fehlen" : konto ? "Konto fehlt" : "Zahlungsart fehlt");
+        if (KasseDatevExportService.istMwstSatzUnklar(b)) punkte.add("MwSt-Satz prüfen");
+        if (punkte.isEmpty()) return Optional.empty();
         String bezeichnung = b.getLieferant() == null ? b.getBeschreibung() : b.getLieferant().getLieferantenname();
-        return Optional.of(SteuerberaterPaketDto.OffenerPunkt.builder().belegId(b.getId()).belegDatum(b.getBelegDatum()).bezeichnung(bezeichnung).wasFehlt(fehlt).build());
+        return Optional.of(SteuerberaterPaketDto.OffenerPunkt.builder().belegId(b.getId()).belegDatum(b.getBelegDatum()).bezeichnung(bezeichnung).wasFehlt(String.join(", ", punkte)).build());
     }
     private static boolean fehlend(String value) { return value == null || value.isBlank(); }
     private static List<Long> ids(List<Beleg> belege) { return belege.stream().map(Beleg::getId).filter(Objects::nonNull).toList(); }
@@ -102,7 +105,7 @@ public class SteuerberaterExportService {
             String bezahlt = gd != null && Boolean.TRUE.equals(gd.getBezahlt()) && gd.getBezahltAm() != null ? gd.getBezahltAm().format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) : "offen";
             csv.append(esc(String.valueOf(b.getLaufendeNummer()))).append(';').append(esc(String.valueOf(b.getBelegDatum()))).append(';')
                     .append(esc(b.getLieferant() == null ? b.getBeschreibung() : b.getLieferant().getLieferantenname())).append(';')
-                    .append(geld(b.getBuchungsbetragNetto())).append(';').append(geld(b.getMwstSatz())).append(';').append(geld(b.getBuchungsbetragBrutto())).append(';')
+                    .append(geld(b.getBuchungsbetragNetto())).append(';').append(geld(MwstSatz.alsProzent(b.getMwstSatz()))).append(';').append(geld(b.getBuchungsbetragBrutto())).append(';')
                     .append(esc(b.getSachkonto() == null ? "" : b.getSachkonto().getNummer())).append(';')
                     .append(esc(b.getKostenstelle() == null ? "" : b.getKostenstelle().getBezeichnung())).append(';').append(esc(b.getZahlungsart())).append(';').append(esc(bezahlt)).append("\r\n");
         } return csv.toString();

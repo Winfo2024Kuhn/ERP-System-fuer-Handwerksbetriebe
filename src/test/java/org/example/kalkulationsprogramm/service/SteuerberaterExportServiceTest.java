@@ -77,6 +77,39 @@ class SteuerberaterExportServiceTest {
         assertThat(result.getOffenePunkte()).extracting(SteuerberaterPaketDto.OffenerPunkt::getWasFehlt).containsExactly("Zahlungsart fehlt");
     }
 
+    @Test
+    void vorpruefungMeldetUnbekanntenMwstSatz() {
+        Beleg nurSatz = beleg(1L, "a.pdf", "Musterbaustoffe GmbH"); nurSatz.setMwstSatz(new BigDecimal("16"));
+        Beleg konto = beleg(2L, "b.pdf", "Musterbaustoffe GmbH"); konto.setMwstSatz(new BigDecimal("16")); konto.setSachkonto(null);
+        Beleg alles = beleg(3L, "c.pdf", "Musterbaustoffe GmbH"); alles.setMwstSatz(new BigDecimal("16")); alles.setSachkonto(null); alles.setZahlungsart("");
+
+        assertThat(service(List.of(nurSatz, konto, alles)).pruefe(2026, 9).getOffenePunkte())
+                .extracting(SteuerberaterPaketDto.OffenerPunkt::getWasFehlt)
+                .containsExactly("MwSt-Satz prüfen", "Konto fehlt, MwSt-Satz prüfen", "Konto und Zahlungsart fehlen, MwSt-Satz prüfen");
+    }
+
+    @Test
+    void vorpruefungLaesstBekannteFehlendeUndSteuerfreieBuchungenInRuhe() {
+        Beleg alt = beleg(1L, "a.pdf", "Musterbaustoffe GmbH"); alt.setMwstSatz(new BigDecimal("0.19"));
+        Beleg ohne = beleg(2L, "b.pdf", "Musterbaustoffe GmbH"); ohne.setMwstSatz(null);
+        Beleg privat = beleg(3L, "c.pdf", "Musterbaustoffe GmbH"); privat.setBelegKategorie(BelegKategorie.PRIVATENTNAHME); privat.setMwstSatz(new BigDecimal("16"));
+        Beleg transfer = beleg(4L, "d.pdf", "Musterbaustoffe GmbH"); transfer.setQuelle(BelegQuelle.TRANSFER); transfer.setMwstSatz(new BigDecimal("16"));
+        Beleg bank = beleg(5L, "e.pdf", "Musterbaustoffe GmbH"); bank.setBelegKategorie(BelegKategorie.BANK); bank.setMwstSatz(new BigDecimal("16"));
+
+        assertThat(service(List.of(alt, ohne, privat, transfer, bank)).pruefe(2026, 9).getOffenePunkte()).isEmpty();
+    }
+
+    @Test
+    void eingangsrechnungsListeZeigtFestgeschriebenenAltsatzInProzent() throws Exception {
+        Beleg alt = beleg(1L, "a.pdf", "Musterbaustoffe GmbH"); alt.setMwstSatz(new BigDecimal("0.19")); alt.setFestgeschrieben(true);
+
+        Map<String, String> entries = unzip(service(List.of(alt)).erzeugeZip(2026, 9, new Mitarbeiter(), false));
+
+        String liste = entries.entrySet().stream().filter(e -> e.getKey().contains("03_Eingangsrechnungen")).findFirst().orElseThrow().getValue();
+        assertThat(liste).contains(";10;19,00;11,90;").doesNotContain("0,19");
+        assertThat(alt.getMwstSatz()).isEqualTo(new BigDecimal("0.19"));
+    }
+
     private BelegKostenstellenAnteilRepository anteile;
     private LieferantDokumentRepository lieferantDokumente;
 

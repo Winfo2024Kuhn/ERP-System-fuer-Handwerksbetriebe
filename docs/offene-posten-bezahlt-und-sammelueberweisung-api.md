@@ -70,7 +70,7 @@ Läuft Skonto, steht darunter „Rechnungsbetrag 1.190,00 € · mit 2 % Skonto 
 
 ### Erfolgsanalyse
 `ErfolgsanalyseMonate` nutzt **immer** `tatsaechlichGezahlt`, wenn gesetzt (nicht nur bei `mitSkonto`), zurückgerechnet auf
-netto: `gezahlt × betragNetto / betragBrutto`, wenn beide da; sonst `gezahlt / (1 + mwstSatz/100)`, sonst 19 %. Ist der Betrieb Kleinunternehmer, zählt der gezahlte Betrag voll (siehe `RECHNUNGSWESEN.md` 5.4).
+netto: `gezahlt × betragNetto / betragBrutto`, wenn beide da; sonst `gezahlt / (1 + mwstSatz)` (Satz als Anteil, siehe unten), sonst 19 %. Ist der Betrieb Kleinunternehmer, zählt der gezahlte Betrag voll (siehe `RECHNUNGSWESEN.md` 5.4).
 Gutschriften zählen immer mit ihrem (negativen) `betragNetto`.
 
 ---
@@ -209,7 +209,7 @@ denselben Sperrgründen wie die Vorschau geprüft: schon bezahlte, unbekannte, n
 ## Umsetzung im Backend: Präzisierungen zum Vertrag
 
 - **MwSt-Satz:** `mwstSatz` steht in der Datenbank als Anteil (`0.19`), nicht als Prozent. Die Erfolgsanalyse rechnet
-  deshalb `gezahlt / (1 + mwstSatz)`; Werte über 1 gelten als Prozent (`19` → `0.19`). Fehlt der Satz, 19 %.
+  deshalb `gezahlt / (1 + mwstSatz)`; Werte ab 1 gelten als Prozent (`19` → `0.19`). Fehlt der Satz, 19 %.
 - **Mehrere bestätigte Bankverbindungen ohne Standard** (und keine an der Rechnung): eigener Sperrgrund
   „Mehrere Bankverbindungen – bitte eine als Standard festlegen“ – das Programm rät nicht, welches Konto gemeint ist.
 - **Nur unbestätigte aktive Verbindungen:** Sperrgrund „Bankverbindung noch nicht bestätigt“.

@@ -112,6 +112,7 @@ class LieferantDokumentImportServiceTest {
         var request = new LieferantDokumentDto.ImportRequest();
         request.setDokumentNummer("RE-1");
         request.setBetragBrutto(new BigDecimal("119.00"));
+        request.setMwstSatz(new BigDecimal("19"));
 
         LieferantDokument dokument = service.importiere(lieferant(), LieferantDokumentTyp.RECHNUNG, pdf, request, "tok");
 
@@ -119,6 +120,7 @@ class LieferantDokumentImportServiceTest {
         assertThat(dokument.getGespeicherterDateiname()).isEqualTo("uuid.pdf");
         LieferantGeschaeftsdokument daten = dokument.getGeschaeftsdaten();
         assertThat(daten.getDokumentNummer()).isEqualTo("RE-1");
+        assertThat(daten.getMwstSatz()).isEqualByComparingTo("0.19");
         assertThat(daten.getAiConfidence()).isEqualTo(1.0);
         assertThat(daten.getDatenquelle()).isEqualTo("XML");
         assertThat(daten.getVerifiziert()).isTrue();

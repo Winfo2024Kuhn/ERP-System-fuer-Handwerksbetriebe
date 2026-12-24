@@ -7,6 +7,7 @@ import org.example.kalkulationsprogramm.domain.BelegPosition;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.repository.BelegPositionRepository;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
+import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -73,7 +74,7 @@ public class BelegSteuerberaterExport {
                 .betragNetto(netto)
                 .betragBrutto(brutto)
                 .betragMwst(mwst)
-                .mwstSatz(b.getMwstSatz())
+                .mwstSatz(MwstSatz.alsProzent(b.getMwstSatz()))
                 .notiz(b.getNotiz())
                 .beschreibung(b.getBeschreibung())
                 .aufteilungsModus(b.getAufteilungsModus() != null ? b.getAufteilungsModus().name() : null)

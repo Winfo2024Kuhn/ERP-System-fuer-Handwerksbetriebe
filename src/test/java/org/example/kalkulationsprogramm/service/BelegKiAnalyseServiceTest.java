@@ -432,6 +432,74 @@ class BelegKiAnalyseServiceTest {
                 .isEqualTo("BAR".equals(kiCode) ? "Bar" : "Überweisung");
     }
 
+    @ParameterizedTest
+    @CsvSource({"0.19, 19", "0.07, 7", "0.107, 10.7", "19, 19", "0, 0"})
+    @DisplayName("MwSt-Satz der KI (Anteil) steht am Beleg in Prozent, an der Eingangsrechnung als Anteil")
+    void mwstSatz_amBelegInProzent(String kiSatz, String prozent) {
+        Beleg beleg = beleg(7L, lieferant(42L, "Musterbetrieb GmbH"));
+        given(lieferantDokumentRepository.save(any(LieferantDokument.class)))
+                .willAnswer(inv -> inv.getArgument(0));
+
+        analysiere(beleg, LieferantDokumentDto.AnalyzeResponse.builder()
+                .dokumentTyp(LieferantDokumentTyp.RECHNUNG)
+                .mwstSatz(new BigDecimal(kiSatz))
+                .build());
+
+        assertThat(beleg.getMwstSatz()).isEqualByComparingTo(prozent);
+        ArgumentCaptor<LieferantGeschaeftsdokument> rechnung =
+                ArgumentCaptor.forClass(LieferantGeschaeftsdokument.class);
+        verify(lieferantGeschaeftsdokumentRepository).save(rechnung.capture());
+        assertThat(rechnung.getValue().getMwstSatz())
+                .isEqualByComparingTo(new BigDecimal(prozent).movePointLeft(2));
+    }
+
+    @Test
+    @DisplayName("Tankbon mit 19 %: KI liefert 0.19, die DATEV-Zeile bekommt Schluessel 9")
+    void tankbon_bekommtImDatevExportDenSteuerschluessel() {
+        Beleg beleg = beleg(7L, null);
+        analysiere(beleg, LieferantDokumentDto.AnalyzeResponse.builder()
+                .dokumentTyp(LieferantDokumentTyp.RECHNUNG)
+                .dokumentDatum(LocalDate.of(2026, 8, 2))
+                .betragBrutto(new BigDecimal("119.00"))
+                .mwstSatz(new BigDecimal("0.19"))
+                .zahlungsart("BAR")
+                .build());
+
+        String csv = new KasseDatevExportService().erzeugeCsv(new KasseDatevExportService.Parameter(
+                java.time.YearMonth.of(2026, 8), java.util.List.of(beleg), java.util.Map.of(), null,
+                "Max Mustermann", "Musterbetrieb GmbH", java.time.LocalDateTime.of(2026, 9, 1, 8, 0), false));
+
+        assertThat(beleg.getMwstSatz()).isEqualByComparingTo("19");
+        assertThat(csv.split("\r\n")[2].split(";", -1)[8]).isEqualTo("9");
+    }
+
+    @Test
+    @DisplayName("Positionen eines Mischbons stehen in Prozent, auch wenn die KI einen Anteil liefert")
+    void positionen_mwstSatzInProzent(@org.junit.jupiter.api.io.TempDir java.nio.file.Path uploads) throws Exception {
+        java.nio.file.Files.createDirectories(uploads.resolve("belege"));
+        java.nio.file.Files.writeString(uploads.resolve("belege/UUID_abc.pdf"), "pdf");
+        setField("uploadPath", uploads.toString());
+        BelegSplitService splitService = org.mockito.Mockito.mock(BelegSplitService.class);
+        setField("belegSplitService", splitService);
+        Beleg beleg = beleg(7L, null);
+        beleg.setAufteilungsModus(org.example.kalkulationsprogramm.domain.BelegAufteilungsModus.TEILWEISE);
+        given(dokumentAnalyseService.rufKiMitPrompt(any(), anyString(), anyString())).willReturn("""
+                {"positionen":[{"beschreibung":"Schrauben","betragBrutto":11.90,"mwstSatz":0.19},
+                 {"beschreibung":"Brot","betragBrutto":2.14,"mwstSatz":7.00}, {"beschreibung":"Pfand","betragBrutto":0.25}]}
+                """);
+
+        analysiere(beleg, analyzeResponseRechnung("RE-MUSTER-001"));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<java.util.List<org.example.kalkulationsprogramm.domain.BelegPosition>> positionen =
+                ArgumentCaptor.forClass(java.util.List.class);
+        verify(splitService).speicherePositionen(any(), positionen.capture());
+        assertThat(positionen.getValue()).hasSize(3);
+        assertThat(positionen.getValue().get(0).getMwstSatz()).isEqualByComparingTo("19");
+        assertThat(positionen.getValue().get(1).getMwstSatz()).isEqualByComparingTo("7");
+        assertThat(positionen.getValue().get(2).getMwstSatz()).isNull();
+    }
+
     private void analysiere(Beleg beleg, LieferantDokumentDto.AnalyzeResponse ergebnis) {
         given(belegRepository.findById(beleg.getId())).willReturn(Optional.of(beleg));
         given(dokumentAnalyseService.analyzeFile(any(), anyString())).willReturn(ergebnis);
