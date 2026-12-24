@@ -3,7 +3,8 @@ import { AlertTriangle, Check, Eye, Users } from 'lucide-react';
 import { HintergrundInfo } from '../../../ui/info-button';
 import { SegmentAuswahl } from '../../../ui/segment-auswahl';
 import { cn } from '../../../../lib/utils';
-import { SaveButton, SettingsCard } from '../../settingsUi';
+import { KartenFuss } from '../../../themen/KartenFuss';
+import { ThemenKarte } from '../../../themen/ThemenKarte';
 import { SICHT_ARTEN, type KalenderEinstellungen, type Sichtregel } from './kalenderEinstellungen';
 import type { Abteilung } from './useKalenderEinstellungen';
 
@@ -53,13 +54,14 @@ export function SichtregelnKarte({ gespeichert, abteilungen, onSpeichern }: Sich
     };
 
     return (
-        <SettingsCard
+        <ThemenKarte
             icon={<Eye aria-hidden="true" className="h-5 w-5 text-rose-600" />}
-            title="Wer sieht was im Kalender"
+            titel="Wer sieht was im Kalender"
             info={<SichtInfo />}
-            description={<p>Admin und Geschäftsführung sehen immer alles, jeder sieht seine eigenen Einträge. Für alle anderen legst du hier fest, was sie sehen.</p>}
+            satz="Admin und Geschäftsführung sehen immer alles, jeder sieht seine eigenen Einträge. Für alle anderen legst du es hier fest."
+            fuss={<KartenFuss geaendert={geaendert} speichert={speichert} onSpeichern={() => void speichern()} />}
         >
-            <fieldset disabled={speichert} aria-label="Wer sieht was im Kalender" className="min-w-0 max-w-4xl">
+            <fieldset disabled={speichert} aria-label="Wer sieht was im Kalender" className="min-w-0">
                 <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
                     {SICHT_ARTEN.map(({ art, text }) => {
                         const regel = entwurf.find(r => r.art === art);
@@ -72,12 +74,8 @@ export function SichtregelnKarte({ gespeichert, abteilungen, onSpeichern }: Sich
                         );
                     })}
                 </ul>
-                <SaveButton onClick={() => void speichern()} saving={speichert} disabled={!geaendert}
-                    title={!geaendert ? 'Keine Änderung zum Speichern.' : undefined}>
-                    Sichtbarkeit speichern
-                </SaveButton>
             </fieldset>
-        </SettingsCard>
+        </ThemenKarte>
     );
 }
 
@@ -92,7 +90,7 @@ interface SichtZeileProps {
 /** Eine Art: Name links, „Alle | Nur Abteilungen“ rechts, darunter bei Bedarf die Abteilungen. */
 function SichtZeile({ text, regel, abteilungen, onUmfang, onAbteilung }: SichtZeileProps) {
     return (
-        <div role="group" aria-label={text} className="space-y-3 px-4 py-3">
+        <div role="group" aria-label={text} className="space-y-2 px-4 py-1.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="text-sm font-medium text-slate-900">{text}</span>
                 <SegmentAuswahl

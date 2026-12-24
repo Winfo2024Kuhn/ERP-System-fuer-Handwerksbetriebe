@@ -80,9 +80,9 @@ export function KiModellSuche({
     // Nur warnen, wenn der Anbieter es ausdrücklich verneint (null = er sagt es nicht).
     const warnungen = [
         braucht.includes('BILD') && gewaehlt?.bilder === false
-            ? `Dieses Modell kann laut ${anbieter.name} keine Bilder lesen – diese Funktion braucht das.` : null,
+            ? `Dieses Modell kann laut ${anbieter.name} keine Bilder lesen, diese Funktion braucht das.` : null,
         braucht.includes('AUDIO') && gewaehlt?.ton === false
-            ? `Dieses Modell kann laut ${anbieter.name} keinen Ton verstehen – diese Funktion braucht das.` : null,
+            ? `Dieses Modell kann laut ${anbieter.name} keinen Ton verstehen, diese Funktion braucht das.` : null,
     ].filter((warnung): warnung is string => !!warnung);
 
     const filterLeiste = (
@@ -112,7 +112,7 @@ export function KiModellSuche({
             <span>{modellListe.fehler}</span>
             <Button variant="outline" size="sm" onClick={() => { modellListe.verwerfen(); modellListe.laden(); }}>
                 <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
-                Erneut laden
+                Neu laden
             </Button>
         </div>
     ) : modellListe.hinweise.length > 0 ? (
@@ -122,11 +122,11 @@ export function KiModellSuche({
     ) : null;
 
     const keineTreffer = modellListe.status === 'fehler'
-        ? 'Keine Liste vom Anbieter – Namen unten selbst eintragen.'
+        ? 'Keine Liste vom Anbieter. Trag den Namen unten selbst ein.'
         : vomAnbieter.length === 0
             ? (anbieter.schluesselGesetzt
                 ? `${anbieter.name} hat keine Modelle gemeldet.`
-                : `Für ${anbieter.name} ist noch kein Schlüssel hinterlegt – seine Modelle erscheinen erst danach.`)
+                : `Für ${anbieter.name} ist noch kein Schlüssel hinterlegt. Seine Modelle erscheinen erst danach.`)
             : 'Kein Modell passt zu Suche und Filter.';
 
     return (

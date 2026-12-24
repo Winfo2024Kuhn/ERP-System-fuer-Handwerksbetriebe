@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, Edit2, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ThemenKarte } from '../themen/ThemenKarte';
 import { Button } from '../ui/button';
-import { Card } from '../ui/card';
 import { useConfirm } from '../ui/confirm-dialog';
 import { HintergrundInfo } from '../ui/info-button';
 import { LadeAnzeige } from '../ui/lade-anzeige';
@@ -22,23 +22,22 @@ export function MinijobGrenzenKarte() {
     const [entwurf, setEntwurf] = useState<MinijobGrenzeEntwurf | null>(null);
 
     return (
-        <div className="space-y-3">
-            <div className="flex items-center justify-between gap-4">
-                <p className="flex items-center gap-1 text-sm text-slate-500">
-                    <span className="font-semibold text-slate-900">Minijob-Grenze</span>
-                    <MinijobGrenzeInfo />
-                    <span>Höchstbetrag im Monat für Minijobs, je ab dem Datum, ab dem er gilt.</span>
-                </p>
+        <ThemenKarte
+            titel="Minijob-Grenze"
+            info={<MinijobGrenzeInfo />}
+            satz="Höchstbetrag im Monat für Minijobs, je ab dem Datum, ab dem er gilt."
+            aktion={(
                 <Button onClick={() => setEntwurf({ gueltigAb: naechsterJanuar(), betrag: '' })}>
-                    <Plus aria-hidden="true" className="mr-2 h-4 w-4" />Grenze eintragen
+                    <Plus aria-hidden="true" className="h-4 w-4" />Grenze eintragen
                 </Button>
-            </div>
-            <Card className="overflow-hidden p-0">
+            )}
+        >
+            <div className="overflow-hidden rounded-lg border border-slate-200">
                 {zustand.art === 'laedt' && <div className="p-4"><LadeAnzeige text="Minijob-Grenzen werden geladen …" /></div>}
                 {zustand.art === 'fehler' && (
                     <div className="flex flex-wrap items-center justify-between gap-3 p-4">
                         <p className="flex items-center gap-2 text-sm text-slate-700"><AlertTriangle aria-hidden="true" className="h-4 w-4 text-amber-600" />{zustand.meldung}</p>
-                        <Button variant="outline" size="sm" onClick={neuLaden}><RefreshCw aria-hidden="true" className="mr-2 h-4 w-4" />Erneut laden</Button>
+                        <Button variant="outline" size="sm" onClick={neuLaden}><RefreshCw aria-hidden="true" className="mr-2 h-4 w-4" />Neu laden</Button>
                     </div>
                 )}
                 {zustand.art === 'fertig' && (
@@ -48,7 +47,7 @@ export function MinijobGrenzenKarte() {
                         onGeloescht={neuLaden}
                     />
                 )}
-            </Card>
+            </div>
             {entwurf && (
                 <MinijobGrenzeDialog
                     entwurf={entwurf}
@@ -56,7 +55,7 @@ export function MinijobGrenzenKarte() {
                     onGespeichert={() => { setEntwurf(null); neuLaden(); }}
                 />
             )}
-        </div>
+        </ThemenKarte>
     );
 }
 

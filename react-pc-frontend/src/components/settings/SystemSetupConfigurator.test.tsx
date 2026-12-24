@@ -83,7 +83,9 @@ describe('SystemSetupConfigurator – Reiter', () => {
         renderConfigurator();
 
         expect(await screen.findByText('info@musterbetrieb.example')).toBeInTheDocument();
-        expect(screen.getByText('Postfächer')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Postfächer' })).toBeInTheDocument();
+        // Nur ein Thema: kein Verzeichnis, volle Breite.
+        expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
         // Der Datei-Ordner gehört in einen anderen Reiter und darf hier nicht auftauchen.
         expect(screen.queryByText(/Wo sollen Zeichnungen und Dateien liegen/i)).not.toBeInTheDocument();
     });
@@ -100,7 +102,31 @@ describe('SystemSetupConfigurator – Reiter', () => {
         window.history.pushState(null, '', '/#berechtigungen');
         window.dispatchEvent(new HashChangeEvent('hashchange'));
         await waitFor(() => expect(screen.getByRole('tab', { name: /Abteilungen & Rechte/ })).toHaveAttribute('aria-selected', 'true'));
-        expect(await screen.findByText('E-Mail-Postfächer – wer sieht welches Postfach?')).toBeInTheDocument();
+        // Ohne Thema in der Adresse öffnet das erste, mit Thema genau dieses.
+        expect(await screen.findByRole('heading', { name: 'Abteilungen' })).toBeInTheDocument();
+        window.history.pushState(null, '', '/#berechtigungen/postfaecher');
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+        expect(await screen.findByRole('heading', { name: 'Wer sieht welches E-Mail-Postfach?' })).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'Abteilungen' })).not.toBeInTheDocument();
+    });
+
+    it('öffnet ein Thema direkt über die Adresse, Unbekanntes führt zum ersten Thema', async () => {
+        stubFetch();
+        window.history.replaceState(null, '', '/#dateien/oeffnen');
+        const { unmount } = renderConfigurator();
+        expect(await screen.findByRole('heading', { name: 'Dateien direkt am PC öffnen' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: /^Dateien am PC öffnen/ })).toHaveAttribute('aria-current', 'true');
+        unmount();
+
+        window.history.replaceState(null, '', '/#dateien/gibt-es-nicht');
+        renderConfigurator();
+        expect(await screen.findByRole('heading', { name: 'Wo sollen Zeichnungen und Dateien liegen?' })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('link', { name: /^Dateien am PC öffnen/ }));
+        expect(await screen.findByRole('heading', { name: 'Dateien direkt am PC öffnen' })).toBeInTheDocument();
+        expect(window.location.hash).toBe('#dateien/oeffnen');
+        // Klick auf den offenen Reiter ändert nichts.
+        fireEvent.click(screen.getByRole('tab', { name: /Dateien/ }));
+        expect(window.location.hash).toBe('#dateien/oeffnen');
     });
 
     it('merkt sich den offenen Reiter in der Adresszeile', async () => {
@@ -109,9 +135,11 @@ describe('SystemSetupConfigurator – Reiter', () => {
 
         await oeffneReiter(/KI-Funktionen/i);
 
-        expect(await screen.findByText(/Anfragen von der Webseite/i)).toBeInTheDocument();
-        expect(screen.getByRole('radiogroup', { name: 'KI-Anbieter wählen' })).toBeInTheDocument();
+        expect(await screen.findByRole('radiogroup', { name: 'KI-Anbieter wählen' })).toBeInTheDocument();
         expect(window.location.hash).toBe('#ki');
+        fireEvent.click(screen.getByRole('link', { name: /^Webseiten-Anfragen/ }));
+        expect(await screen.findByRole('heading', { name: 'Anfragen von der Webseite' })).toBeInTheDocument();
+        expect(window.location.hash).toBe('#ki/webseite');
     });
 });
 
@@ -204,7 +232,29 @@ describe('SystemSetupConfigurator – Nummern für Belege', () => {
         await oeffneReiter(/Telefon/);
         expect(await screen.findByRole('dialog', { name: 'Änderungen verwerfen?' })).toBeInTheDocument();
         expect(screen.getByRole('tab', { name: /Nummern für Belege/ })).toHaveAttribute('aria-selected', 'true');
-        fireEvent.click(screen.getByRole('button', { name: 'Verwerfen und wechseln' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Verwerfen' }));
         expect(await screen.findByText('Telefon (FRITZ!Box)')).toBeInTheDocument();
+    });
+
+    it('fragt beim Themenwechsel genau einmal; „Abbrechen“ behält Thema und Eingabe', async () => {
+        vi.mocked(useOptionalAuth).mockReturnValue({ isAdmin: true } as ReturnType<typeof useOptionalAuth>);
+        stubFetch();
+        window.history.replaceState(null, '', '/#nummern/auftraege');
+        const router = createMemoryRouter([{ path: '/', element: <SystemSetupConfigurator /> }]);
+        render(<ToastProvider><ConfirmProvider><RouterProvider router={router} /></ConfirmProvider></ToastProvider>);
+        fireEvent.click(await screen.findByRole('button', { name: 'Als eigenes Muster anpassen' }));
+
+        fireEvent.click(screen.getByRole('link', { name: /^Dokumente/ }));
+        expect(await screen.findAllByRole('dialog', { name: 'Änderungen verwerfen?' })).toHaveLength(1);
+        fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' })).not.toBeInTheDocument());
+        expect(window.location.hash).toBe('#nummern/auftraege');
+        expect(screen.getByText('Ungespeicherte Änderungen')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('link', { name: /^Dokumente/ }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Verwerfen' }));
+        expect(await screen.findByRole('heading', { name: 'Nummern für Dokumente' })).toBeInTheDocument();
+        expect(window.location.hash).toBe('#nummern/dokumente');
+        expect(screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' })).not.toBeInTheDocument();
     });
 });

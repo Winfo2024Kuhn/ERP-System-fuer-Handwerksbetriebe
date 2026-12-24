@@ -67,7 +67,7 @@ test.describe('Lieferanten-Shops – Einrichtung', () => {
         await page.getByRole('radio', { name: 'Nur Zugangsfelder (wie Würth-Zugangsblatt)' }).click();
         await designPruefung(page, info, 'ids-einstellungen-formular');
 
-        await page.getByRole('button', { name: 'Zugang speichern' }).click();
+        await page.getByRole('button', { name: 'Speichern', exact: true }).click();
         await expect(page.getByText('Shop-Zugang für Muster Großhandel GmbH gespeichert.')).toBeVisible();
         const liste = page.getByRole('list', { name: 'Shop-Zugänge' });
         await expect(liste.getByText('Muster Großhandel GmbH')).toBeVisible();

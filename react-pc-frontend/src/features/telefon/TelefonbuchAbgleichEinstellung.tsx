@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, BookUser, Loader2, RefreshCw, Trash2 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { useConfirm } from '../../components/ui/confirm-dialog';
 import { InfoAbschnitt, InfoButton } from '../../components/ui/info-button';
 import { useToast } from '../../components/ui/toast';
-import { SettingsCard, TestResultBanner } from '../../components/settings/settingsUi';
+import { EinstellungsKarte } from '../../components/settings/EinstellungsKarte';
+import { TestResultBanner } from '../../components/settings/settingsUi';
 import type { TestResult } from '../../components/settings/settingsApi';
+import type { Einstellung } from '../../components/settings/useEinstellung';
 import { gleicheTelefonbuchAb, ladeTelefonbuchStatus, schalteTelefonbuch } from './api';
 import { formatWann } from './format';
 import type { TelefonbuchAbgleichErgebnis, TelefonbuchStatus } from './types';
@@ -26,44 +28,20 @@ export const ABFRAGE_ABSTAND_MS = 2000;
  * läuft, fragt die Karte alle {@link ABFRAGE_ABSTAND_MS} ms den Stand ab und zeigt
  * danach das Ergebnis.</p>
  *
+ * @param einstellung Stand vom Server, einmal geladen für Verzeichnis und Karte
  * @param telefonAnbindungAktiv gespeicherter Stand der Telefon-Anbindung aus dem
  *        übergeordneten Bereich – damit der Hinweis nach dem Speichern dort sofort stimmt.
  */
-export function TelefonbuchAbgleichEinstellung({ telefonAnbindungAktiv }: { telefonAnbindungAktiv?: boolean }) {
+export function TelefonbuchAbgleichEinstellung({ einstellung, telefonAnbindungAktiv }: { einstellung: Einstellung<TelefonbuchStatus>; telefonAnbindungAktiv?: boolean }) {
+    const { wert: status, setWert: setStatus } = einstellung;
     const toast = useToast();
     const confirm = useConfirm();
-    const [status, setStatus] = useState<TelefonbuchStatus | null>(null);
-    const [laedt, setLaedt] = useState(true);
-    const [ladefehler, setLadefehler] = useState<string | null>(null);
     const [schaltet, setSchaltet] = useState(false);
     const [startet, setStartet] = useState(false);
     /** Nach Klick bzw. Umschalten: Ergebnis zeigen, sobald der Lauf fertig ist. */
     const [wartetAufErgebnis, setWartetAufErgebnis] = useState(false);
     const [abfrageGestoppt, setAbfrageGestoppt] = useState(false);
     const [ergebnis, setErgebnis] = useState<TelefonbuchAbgleichErgebnis | null>(null);
-
-    // Ergebnisse erst in den Promise-Callbacks übernehmen, nicht synchron im Effekt.
-    const ladeStand = useCallback(() =>
-        ladeTelefonbuchStatus()
-            .then((neu) => setStatus(neu))
-            .catch((e: unknown) => {
-                const meldung = e instanceof Error ? e.message : 'Der Stand des FRITZ!Box-Telefonbuchs konnte nicht geladen werden.';
-                setLadefehler(meldung);
-                toast.error(meldung);
-            })
-            .finally(() => setLaedt(false)),
-    [toast]);
-
-    useEffect(() => {
-        void ladeStand();
-    }, [ladeStand]);
-
-    /** „Erneut laden“: Ladeanzeige an, alten Fehler weg, dann neu holen. */
-    const lade = () => {
-        setLaedt(true);
-        setLadefehler(null);
-        return ladeStand();
-    };
 
     const laeuft = !!status?.laeuftGerade;
 
@@ -85,7 +63,7 @@ export function TelefonbuchAbgleichEinstellung({ telefonAnbindungAktiv }: { tele
             abgebrochen = true;
             window.clearTimeout(timer);
         };
-    }, [laeuft, abfrageGestoppt, status, toast]);
+    }, [laeuft, abfrageGestoppt, status, setStatus, toast]);
 
     // Lauf fertig: Ergebnis zeigen …
     if (wartetAufErgebnis && status && !status.laeuftGerade) {
@@ -113,9 +91,10 @@ export function TelefonbuchAbgleichEinstellung({ telefonAnbindungAktiv }: { tele
             });
             if (!ok) return;
         }
+        if (!status) return;
         const vorher = status;
         // Sofort umlegen, damit der Haken nicht hinter dem Klick herhinkt; bei Fehler zurück.
-        setStatus((alt) => (alt ? { ...alt, aktiv } : alt));
+        setStatus({ ...status, aktiv });
         setSchaltet(true);
         setErgebnis(null);
         try {
@@ -173,24 +152,24 @@ export function TelefonbuchAbgleichEinstellung({ telefonAnbindungAktiv }: { tele
         : (loeschungOffen ? 'Löschen jetzt nachholen' : 'Jetzt abgleichen');
 
     return (
-        <SettingsCard
+        <EinstellungsKarte
             icon={<BookUser aria-hidden="true" className="h-5 w-5 text-rose-600" />}
-            title="FRITZ!Box-Telefonbuch"
+            titel="FRITZ!Box-Telefonbuch"
             info={(
                 <InfoButton titel="Kontakte ins FRITZ!Box-Telefonbuch übertragen">
                     <InfoAbschnitt titel="Was passiert im Hintergrund?">
                         <p>
                             Das ERP legt in der FRITZ!Box ein eigenes Telefonbuch „{telefonbuchName}“ an und hält es aktuell:
                             kurz nach jeder Änderung, beim Start des Servers und jede Nacht. Mit dabei sind Kunden, aktive
-                            Lieferanten und Mitarbeiter sowie Steuerberater mit Ansprechpartnern – gesperrte und anonymisierte
-                            Kunden nicht.
+                            Lieferanten und Mitarbeiter sowie Steuerberater mit Ansprechpartnern, aber keine gesperrten
+                            und anonymisierten Kunden.
                         </p>
                     </InfoAbschnitt>
                     <InfoAbschnitt titel="Was bewirkt das?">
                         <p>
                             Bei Anrufen zeigen Telefone und FRITZ!App Fon den Namen. Andere Telefonbücher der FRITZ!Box
                             ändert das ERP nie. Von Hand angelegte Einträge in „{telefonbuchName}“ werden beim nächsten
-                            Abgleich gelöscht – eigene Kontakte bitte in ein anderes Telefonbuch.
+                            Abgleich gelöscht. Leg eigene Kontakte in einem anderen Telefonbuch an.
                         </p>
                         <p>
                             Ausschalten löscht das Telefonbuch „{telefonbuchName}“ aus der FRITZ!Box. Ist sie gerade nicht
@@ -199,105 +178,94 @@ export function TelefonbuchAbgleichEinstellung({ telefonAnbindungAktiv }: { tele
                     </InfoAbschnitt>
                 </InfoButton>
             )}
-            description={<p>Damit Telefone und Handys bei Anrufen den Namen aus dem ERP zeigen.</p>}
+            satz="Damit Telefone und Handys bei Anrufen den Namen aus dem ERP zeigen."
+            stand={einstellung}
         >
-            {laedt ? (
-                <div className="space-y-3" aria-label="Lade Telefonbuch-Stand">
-                    <div className="h-5 w-2/3 rounded bg-slate-100 motion-safe:animate-pulse" />
-                    <div className="h-16 rounded-lg bg-slate-100 motion-safe:animate-pulse" />
-                </div>
-            ) : ladefehler && !status ? (
-                <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 sm:flex-row sm:items-center">
-                    <span className="flex-1">{ladefehler}</span>
-                    <Button variant="outline" size="sm" onClick={() => void lade()}>Erneut laden</Button>
-                </div>
-            ) : (
-                <div className="space-y-4">
-                    <label className="flex cursor-pointer items-start gap-3 select-none">
-                        <input
-                            type="checkbox"
-                            checked={!!status?.aktiv}
-                            disabled={schaltet}
-                            onChange={(e) => void schalten(e.target.checked)}
-                            className="mt-1 h-4 w-4 accent-rose-600 focus:ring-2 focus:ring-rose-500 disabled:cursor-wait"
-                        />
-                        <span>
-                            <span className="flex items-center gap-2 font-medium text-slate-900">
-                                Kontakte ins FRITZ!Box-Telefonbuch übertragen
-                                {schaltet && <Loader2 aria-hidden="true" className="h-4 w-4 text-slate-400 motion-safe:animate-spin" />}
-                            </span>
-                            <span className="block text-xs text-slate-500">
-                                Aus: Es wird nichts mehr übertragen und das Telefonbuch „{telefonbuchName}“ wird aus der FRITZ!Box gelöscht.
-                            </span>
+            <div className="space-y-4">
+                <label className="flex cursor-pointer items-start gap-3 select-none">
+                    <input
+                        type="checkbox"
+                        checked={!!status?.aktiv}
+                        disabled={schaltet}
+                        onChange={(e) => void schalten(e.target.checked)}
+                        className="mt-1 h-4 w-4 accent-rose-600 focus:ring-2 focus:ring-rose-500 disabled:cursor-wait"
+                    />
+                    <span>
+                        <span className="flex items-center gap-2 font-medium text-slate-900">
+                            Kontakte ins FRITZ!Box-Telefonbuch übertragen
+                            {schaltet && <Loader2 aria-hidden="true" className="h-4 w-4 text-slate-400 motion-safe:animate-spin" />}
                         </span>
-                    </label>
+                        <span className="block text-xs text-slate-500">
+                            Aus: Es wird nichts mehr übertragen und das Telefonbuch „{telefonbuchName}“ wird aus der FRITZ!Box gelöscht.
+                        </span>
+                    </span>
+                </label>
 
-                    {status?.aktiv && !anbindungAktiv && (
-                        <p role="note" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                            Die Telefon-Anbindung ist ausgeschaltet. Übertragen wird erst, wenn sie oben aktiviert und gespeichert ist.
-                        </p>
-                    )}
+                {status?.aktiv && !anbindungAktiv && (
+                    <p role="note" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                        Die Telefon-Anbindung ist ausgeschaltet. Übertragen wird erst, wenn sie unter „FRITZ!Box“ aktiviert und gespeichert ist.
+                    </p>
+                )}
 
-                    {loeschungOffen && !laeuft && (
-                        <p role="note" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                            <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                            <span>
-                                Das Telefonbuch „{telefonbuchName}“ ist noch nicht aus der FRITZ!Box gelöscht. Das ERP versucht es
-                                beim nächsten Start, jede Nacht und mit „Löschen jetzt nachholen“ erneut.
-                            </span>
-                        </p>
-                    )}
+                {loeschungOffen && !laeuft && (
+                    <p role="note" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                        <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                        <span>
+                            Das Telefonbuch „{telefonbuchName}“ ist noch nicht aus der FRITZ!Box gelöscht. Das ERP versucht es
+                            beim nächsten Start, jede Nacht und mit „Löschen jetzt nachholen“ erneut.
+                        </span>
+                    </p>
+                )}
 
-                    <ul className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
-                        <li>
-                            In der FRITZ!App Fon und an den Telefonen das Telefonbuch
-                            <strong className="text-slate-900"> „{telefonbuchName}“</strong> auswählen.
-                        </li>
-                        <li>Die Nummern der Mitarbeiter sind dort für alle sichtbar, die das Telefonbuch nutzen.</li>
-                    </ul>
+                <ul className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+                    <li>
+                        In der FRITZ!App Fon und an den Telefonen das Telefonbuch
+                        <strong className="text-slate-900"> „{telefonbuchName}“</strong> auswählen.
+                    </li>
+                    <li>Die Nummern der Mitarbeiter sind dort für alle sichtbar, die das Telefonbuch nutzen.</li>
+                </ul>
 
-                    <dl className="grid gap-3 text-sm sm:grid-cols-3">
-                        <div>
-                            <dt className="text-xs text-slate-500">Zuletzt abgeglichen</dt>
-                            <dd className="font-medium text-slate-900">
-                                {status?.zuletztAbgeglichen ? formatWann(status.zuletztAbgeglichen) : 'noch nie'}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt className="text-xs text-slate-500">Einträge im Telefonbuch</dt>
-                            <dd className="font-medium tabular-nums text-slate-900">{status?.anzahlEintraege ?? 0}</dd>
-                        </div>
-                        <div>
-                            <dt className="text-xs text-slate-500">Letzter Fehler</dt>
-                            <dd className={status?.letzterFehler ? 'break-words font-medium text-rose-700' : 'text-slate-500'}>
-                                {status?.letzterFehler || 'keiner'}
-                            </dd>
-                        </div>
-                    </dl>
-
-                    <div className="flex flex-wrap items-center gap-3">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => void starten()}
-                            disabled={startet || laeuft || !!knopfGesperrt}
-                            title={knopfGesperrt}
-                        >
-                            {startet || laeuft
-                                ? <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />
-                                : loeschungOffen
-                                    ? <Trash2 aria-hidden="true" className="h-4 w-4" />
-                                    : <RefreshCw aria-hidden="true" className="h-4 w-4" />}
-                            {knopfText}
-                        </Button>
-                        {knopfGesperrt && <span className="text-xs text-slate-500">{knopfGesperrt}.</span>}
-                        {laeuft && !knopfGesperrt && (
-                            <span role="status" className="text-xs text-slate-500">Läuft im Hintergrund – du kannst die Seite verlassen.</span>
-                        )}
+                <dl className="grid gap-3 text-sm sm:grid-cols-3">
+                    <div>
+                        <dt className="text-xs text-slate-500">Zuletzt abgeglichen</dt>
+                        <dd className="font-medium text-slate-900">
+                            {status?.zuletztAbgeglichen ? formatWann(status.zuletztAbgeglichen) : 'noch nie'}
+                        </dd>
                     </div>
-                    <TestResultBanner result={ergebnisAnzeige} />
+                    <div>
+                        <dt className="text-xs text-slate-500">Einträge im Telefonbuch</dt>
+                        <dd className="font-medium tabular-nums text-slate-900">{status?.anzahlEintraege ?? 0}</dd>
+                    </div>
+                    <div>
+                        <dt className="text-xs text-slate-500">Letzter Fehler</dt>
+                        <dd className={status?.letzterFehler ? 'break-words font-medium text-rose-700' : 'text-slate-500'}>
+                            {status?.letzterFehler || 'keiner'}
+                        </dd>
+                    </div>
+                </dl>
+
+                <div className="flex flex-wrap items-center gap-3">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void starten()}
+                        disabled={startet || laeuft || !!knopfGesperrt}
+                        title={knopfGesperrt}
+                    >
+                        {startet || laeuft
+                            ? <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />
+                            : loeschungOffen
+                                ? <Trash2 aria-hidden="true" className="h-4 w-4" />
+                                : <RefreshCw aria-hidden="true" className="h-4 w-4" />}
+                        {knopfText}
+                    </Button>
+                    {knopfGesperrt && <span className="text-xs text-slate-500">{knopfGesperrt}.</span>}
+                    {laeuft && !knopfGesperrt && (
+                        <span role="status" className="text-xs text-slate-500">Läuft im Hintergrund, du kannst die Seite verlassen.</span>
+                    )}
                 </div>
-            )}
-        </SettingsCard>
+                <TestResultBanner result={ergebnisAnzeige} />
+            </div>
+        </EinstellungsKarte>
     );
 }

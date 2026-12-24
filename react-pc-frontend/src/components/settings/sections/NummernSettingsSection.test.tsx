@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { createMemoryRouter, Link, RouterProvider } from 'react-router-dom';
 import { ToastProvider } from '../../ui/toast';
 import { ConfirmProvider } from '../../ui/confirm-dialog';
+import { BereichProbeMitWache } from '../testHilfen';
 import { NummernSettingsSection } from './NummernSettingsSection';
 import { testRegel, testVorschau } from './nummern/nummernTestdaten';
 import type { NummernBereich, NummernRegel, NummernVorschau } from './nummern/nummernTypen';
@@ -50,15 +51,20 @@ function server() {
     return s;
 }
 
-const bereich = (name: string) => screen.findByRole('radio', { name });
+const bereich = (name: string) => screen.findByRole('link', { name: new RegExp(`^${name}`) });
 const speichernKnopf = () => screen.getByRole('button', { name: 'Speichern' });
 
-function zeige() {
+function zeige(thema?: string) {
     const router = createMemoryRouter([
-        { path: '/', element: <><NummernSettingsSection onVerlassenPruefen={() => {}} /><Link to="/weg">Andere Seite</Link></> },
+        { path: '/', element: <><BereichProbeMitWache Bereich={NummernSettingsSection} thema={thema} /><Link to="/weg">Andere Seite</Link></> },
         { path: '/weg', element: <p>Woanders</p> },
     ]);
     render(<ToastProvider><ConfirmProvider><RouterProvider router={router} /></ConfirmProvider></ToastProvider>);
+}
+
+async function oeffne(name: string) {
+    fireEvent.click(await bereich(name));
+    await screen.findByRole('heading', { name: `Nummern für ${name}` });
 }
 
 async function waehleFormat(name: RegExp) {
@@ -75,7 +81,8 @@ describe('NummernSettingsSection', () => {
 
     it('zeigt Aufträge „wie bisher“ mit Erklärung, ohne Zählfelder', async () => {
         zeige();
-        expect(await bereich('Aufträge')).toBeChecked();
+        expect(await screen.findByRole('heading', { name: 'Nummern für Aufträge' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: /^Aufträge/ })).toHaveTextContent('Wie bisher');
         expect(screen.getByRole('combobox', { name: 'Format' })).toHaveTextContent('Wie bisher');
         expect(screen.getByText(/Kunde im Jahr, dann der wievielte Auftrag/)).toBeInTheDocument();
         expect(screen.queryByLabelText('Nächste Nummer')).not.toBeInTheDocument();
@@ -109,6 +116,8 @@ describe('NummernSettingsSection', () => {
         expect(await screen.findByText('Nummern für Aufträge gespeichert.')).toBeInTheDocument();
         expect(s.gespeichert[0]).toMatchObject({ bereich: 'AUFTRAG', format: 'MUSTER', muster: '{JJJJ}-{NR:4}', praefix: 'A-', zaehltNeu: 'JAHR', naechsteNummer: null, version: 0 });
         expect(speichernKnopf()).toBeDisabled();
+        expect(await bereich('Aufträge')).toHaveTextContent('Mit Jahr (');
+        expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/protokoll'))).toHaveLength(2);
     });
 
     it('sperrt Speichern bei ungültigem Muster und zeigt die Meldung des Servers', async () => {
@@ -163,25 +172,29 @@ describe('NummernSettingsSection', () => {
         zeige();
         await waehleFormat(/Mit Jahr \(/);
         fireEvent.click(await bereich('Anfragen'));
-        fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Weiter bearbeiten' }));
+        fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Abbrechen' }));
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-        expect(await bereich('Aufträge')).toBeChecked();
+        expect(await bereich('Aufträge')).toHaveAttribute('aria-current', 'true');
 
         fireEvent.click(screen.getByRole('link', { name: 'Andere Seite' }));
         expect(await screen.findByRole('dialog')).toBeInTheDocument();
         expect(screen.queryByText('Woanders')).not.toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Weiter bearbeiten' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
         fireEvent.click(await bereich('Anfragen'));
-        fireEvent.click(await screen.findByRole('button', { name: 'Verwerfen und wechseln' }));
-        await waitFor(() => expect(screen.getByRole('radio', { name: 'Anfragen' })).toBeChecked());
+        fireEvent.click(await screen.findByRole('button', { name: 'Verwerfen' }));
+        expect(await screen.findByRole('heading', { name: 'Nummern für Anfragen' })).toBeInTheDocument();
         expect(screen.getByRole('combobox', { name: 'Format' })).toHaveTextContent('Keine eigene Nummer (wie bisher)');
+        // Verworfen heißt weg: Zurück bei den Aufträgen steht wieder der gespeicherte Stand.
+        await oeffne('Aufträge');
+        expect(await screen.findByRole('combobox', { name: 'Format' })).toHaveTextContent('Wie bisher');
+        expect(speichernKnopf()).toBeDisabled();
     });
 
     it('hat bei Dokumenten einen Text davor je Dokumentart, die nächste Nummer und den Schalter für Folgedokumente', async () => {
         zeige();
-        fireEvent.click(await bereich('Dokumente'));
+        await oeffne('Dokumente');
         const angebot = await screen.findByLabelText('Text davor für Angebot');
         expect(angebot).toHaveValue('AG-');
         const schalter = screen.getByRole('switch', { name: 'Folgedokumente übernehmen die Nummer' });
@@ -200,7 +213,7 @@ describe('NummernSettingsSection', () => {
 
     it('lässt den selbst umgestellten Schalter für Folgedokumente beim Formatwechsel stehen, bis gespeichert ist', async () => {
         zeige();
-        fireEvent.click(await bereich('Dokumente'));
+        await oeffne('Dokumente');
         await waehleFormat(/Mit Jahr \(/);
         const schalter = screen.getByRole('switch', { name: 'Folgedokumente übernehmen die Nummer' });
         expect(schalter).toBeChecked();
@@ -218,7 +231,7 @@ describe('NummernSettingsSection', () => {
     it('lässt „Nächste Nummer“ leer und ausfüllbar, wenn der Server keine freie Zahl vorschlägt', async () => {
         s.vorschau = (regel) => testVorschau({ naechsteNummer: regel.naechsteNummer });
         zeige();
-        fireEvent.click(await bereich('Dokumente'));
+        await oeffne('Dokumente');
         const feld = await screen.findByLabelText('Nächste Nummer');
         await waitFor(() => expect(feld).toHaveValue(''));
         fireEvent.change(feld, { target: { value: '90000' } });
@@ -227,22 +240,23 @@ describe('NummernSettingsSection', () => {
     });
 
     it('zeigt die letzten Änderungen seitenweise und nur zum Lesen', async () => {
-        zeige();
+        zeige('protokoll');
         const liste = await screen.findByRole('region', { name: 'Letzte Änderungen' });
         expect(await within(liste).findByText('Änderung 1')).toBeInTheDocument();
         expect(within(liste).getByText('10 von 12 angezeigt')).toBeInTheDocument();
+        expect(await bereich('Protokoll')).toHaveTextContent('12 Änderungen');
         expect(within(liste).queryByRole('button', { name: /löschen|bearbeiten/i })).not.toBeInTheDocument();
         fireEvent.click(within(liste).getByRole('button', { name: 'Mehr laden' }));
         expect(await within(liste).findByText('Änderung 12')).toBeInTheDocument();
     });
 
-    it('zeigt einen Fehler beim Laden mit „Erneut versuchen“', async () => {
+    it('zeigt einen Fehler beim Laden mit „Neu laden“', async () => {
         const normal = globalThis.fetch;
         vi.stubGlobal('fetch', vi.fn(async () => antwort({ message: 'Server gestört.' }, 500)));
         zeige();
-        const knopf = await screen.findByRole('button', { name: 'Regeln erneut laden' });
+        const knopf = await screen.findByRole('button', { name: 'Neu laden' });
         vi.stubGlobal('fetch', normal);
         fireEvent.click(knopf);
-        expect(await bereich('Aufträge')).toBeInTheDocument();
+        expect(await screen.findByRole('combobox', { name: 'Format' })).toBeInTheDocument();
     });
 });

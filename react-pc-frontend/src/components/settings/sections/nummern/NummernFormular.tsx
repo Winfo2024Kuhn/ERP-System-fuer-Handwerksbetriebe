@@ -39,7 +39,7 @@ export function NummernFormular({ entwurf, onChange, vorschlagNaechste }: Nummer
     };
 
     return (
-        <div className="space-y-5">
+        <div className="space-y-4">
             <div>
                 <Label htmlFor={`${id}-format`}>Format</Label>
                 <div className="flex flex-wrap items-center gap-3">
@@ -49,7 +49,7 @@ export function NummernFormular({ entwurf, onChange, vorschlagNaechste }: Nummer
                         options={formatOptionen(regel.bereich, aktuellesJahr())}
                         value={format}
                         onChange={(wert) => waehleFormat(wert as FormatId)}
-                        className="w-full max-w-md"
+                        className="w-full max-w-sm"
                     />
                     {format !== 'EIGEN' && (
                         <Button variant="outline" onClick={() => waehleFormat('EIGEN')}>

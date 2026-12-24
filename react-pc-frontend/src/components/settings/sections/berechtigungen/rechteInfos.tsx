@@ -1,0 +1,61 @@
+import { InfoAbschnitt, InfoButton } from '../../../ui/info-button';
+
+export function ZeiterfassungSichtbarkeitInfo() {
+    return (
+        <InfoButton titel="Zeiterfassung im Menü sehen">
+            <InfoAbschnitt titel="Was passiert im Hintergrund?">
+                <p>
+                    Mitarbeiter dieser Abteilung sehen am PC den Bereich „Zeiterfassung“ mit Kalender, Urlaubsanträgen,
+                    Monatsabschluss, Lange Krankheit und den übrigen Seiten. Administratoren und die Geschäftsführung
+                    sehen ihn immer. Gehört ein Mitarbeiter zu mehreren Abteilungen, reicht ein Haken.
+                </p>
+            </InfoAbschnitt>
+            <InfoAbschnitt titel="Was bewirkt das?">
+                <p>
+                    Ohne Haken verschwindet der Bereich aus dem Menü, und das Programm gibt die Zeiten, Abwesenheiten und
+                    Urlaubsanträge anderer Mitarbeiter an diesen Zugang auch nicht mehr heraus. Im Termin-Kalender sieht er
+                    kranke Kollegen nur als „Abwesend“. Das Stempeln und Urlaub-Beantragen in der Handy-App bleibt davon
+                    unberührt. Ein PC-Zugang ohne verknüpften Mitarbeiter sieht den Bereich nur als Administrator.
+                </p>
+            </InfoAbschnitt>
+        </InfoButton>
+    );
+}
+
+export function AufschlaegeInfo() {
+    return (
+        <InfoButton titel="Aufschläge ändern">
+            <InfoAbschnitt titel="Was passiert im Hintergrund?">
+                <p>
+                    Mitarbeiter dieser Abteilung sehen in der Artikelübersicht den Knopf „Aufschläge“ und dürfen dort den Aufschlag für
+                    alle Artikel und für ganze Artikelkategorien ändern. Administratoren dürfen das immer. Gehört ein Mitarbeiter zu mehreren Abteilungen, reicht ein Haken.
+                </p>
+            </InfoAbschnitt>
+            <InfoAbschnitt titel="Was bewirkt das?">
+                <p>
+                    Ohne dieses Recht sehen und ändern andere diese Aufschläge nicht. Der Aufschlag direkt am Artikel kann weiterhin jeder Benutzer
+                    ändern. Der Preisvorschlag ändert sich nach einer Änderung sofort; bereits erstellte Angebote und Rechnungen bleiben unverändert.
+                </p>
+            </InfoAbschnitt>
+        </InfoButton>
+    );
+}
+
+export function KostenstellenInfo() {
+    return (
+        <InfoButton titel="Kostenstellen verwalten">
+            <InfoAbschnitt titel="Was passiert im Hintergrund?">
+                <p>
+                    Wer in dieser Abteilung ist, darf auf der Seite Kostenstellen neue Kostenstellen eintragen, sie umbenennen, löschen und
+                    gelöschte wiederherstellen. Administratoren dürfen das immer.
+                </p>
+            </InfoAbschnitt>
+            <InfoAbschnitt titel="Was bewirkt das?">
+                <p>
+                    Ohne dieses Recht sieht man die Kostenstellen und ihre Kosten weiterhin, aber keine Knöpfe zum Bearbeiten. Buchungen, die
+                    schon einer Kostenstelle zugeordnet sind, ändern sich dadurch nicht.
+                </p>
+            </InfoAbschnitt>
+        </InfoButton>
+    );
+}

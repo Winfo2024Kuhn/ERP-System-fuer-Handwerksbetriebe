@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MitEinstellung } from '../../testHilfen';
 import { StartDerZeiterfassungKarte } from './StartDerZeiterfassungKarte';
+import { zeiterfassungApi } from './zeiterfassungApi';
 
 const { toast } = vi.hoisted(() => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('../../../ui/toast', () => ({ useToast: () => toast }));
@@ -41,23 +43,28 @@ function waehleDatum(text: string) {
     fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
 }
 
+/** Karte mit ihrem Ladeweg, wie sie der Reiter zusammensetzt. */
+const Karte = (props: { onSaved?: () => void }) => (
+    <MitEinstellung lade={zeiterfassungApi.ladeStart}>{(einstellung) => <StartDerZeiterfassungKarte einstellung={einstellung} {...props} />}</MitEinstellung>
+);
+
 describe('StartDerZeiterfassungKarte', () => {
     it('zeigt das gespeicherte Datum und was es bedeutet', async () => {
-        render(<StartDerZeiterfassungKarte />);
+        render(<Karte />);
         expect(await screen.findByText('01.03.2025')).toBeVisible();
         expect(screen.getByText('Gespeichert: Zeiterfassung seit 01.03.2025. Monate vor März 2025 müssen nicht abgeschlossen werden.')).toBeVisible();
-        expect(screen.getByRole('button', { name: /Start speichern/ })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
     });
 
     it('speichert ein neues Datum, meldet Erfolg und frischt die Glocke auf', async () => {
         const glocke = vi.fn();
         window.addEventListener('notifications:refresh', glocke);
         const onSaved = vi.fn();
-        render(<StartDerZeiterfassungKarte onSaved={onSaved} />);
+        render(<Karte onSaved={onSaved} />);
         await screen.findByText('01.03.2025');
 
         waehleDatum('15.01.2024');
-        fireEvent.click(screen.getByRole('button', { name: /Start speichern/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
         await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Start der Zeiterfassung gespeichert.'));
         expect(puts).toEqual([{ eingefuehrtAm: '2024-01-15' }]);
@@ -68,27 +75,27 @@ describe('StartDerZeiterfassungKarte', () => {
     });
 
     it('entfernt das Datum erst mit Speichern und schickt dann null', async () => {
-        render(<StartDerZeiterfassungKarte />);
+        render(<Karte />);
         await screen.findByText('01.03.2025');
 
         fireEvent.click(screen.getByRole('button', { name: /Datum entfernen/ }));
         expect(puts).toHaveLength(0);
-        expect(screen.getByText('Kein Datum – keine Grenze')).toBeVisible();
+        expect(screen.getByText('Kein Datum, keine Grenze')).toBeVisible();
         expect(screen.getByRole('button', { name: /Datum entfernen/ })).toBeDisabled();
 
-        fireEvent.click(screen.getByRole('button', { name: /Start speichern/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(puts).toEqual([{ eingefuehrtAm: null }]));
-        expect(toast.success).toHaveBeenCalledWith('Datum entfernt – es gibt keine Grenze mehr.');
-        expect(screen.getByText('Noch kein Datum gespeichert – alle Monate mit Zeiten müssen abgeschlossen werden.')).toBeVisible();
+        expect(toast.success).toHaveBeenCalledWith('Datum entfernt. Es gibt keine Grenze mehr.');
+        expect(screen.getByText('Noch kein Datum gespeichert: Alle Monate mit Zeiten müssen abgeschlossen werden.')).toBeVisible();
     });
 
     it('zeigt die Meldung des Servers bei einem abgelehnten Datum und behält den Entwurf', async () => {
         putAntwort = { status: 400, body: { message: 'Das Datum darf nicht in der Zukunft liegen.' } };
-        render(<StartDerZeiterfassungKarte />);
+        render(<Karte />);
         await screen.findByText('01.03.2025');
 
         waehleDatum('02.02.2025');
-        fireEvent.click(screen.getByRole('button', { name: /Start speichern/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
         expect(await screen.findByRole('alert')).toHaveTextContent('Das Datum darf nicht in der Zukunft liegen.');
         expect(toast.error).toHaveBeenCalledWith('Das Datum darf nicht in der Zukunft liegen.');
@@ -98,17 +105,17 @@ describe('StartDerZeiterfassungKarte', () => {
 
     it('sperrt Tage in der Zukunft schon im Kalender', async () => {
         gespeichert = null;
-        render(<StartDerZeiterfassungKarte />);
-        await screen.findByText('Kein Datum – keine Grenze');
+        render(<Karte />);
+        await screen.findByText('Kein Datum, keine Grenze');
         const morgen = new Date();
         morgen.setDate(morgen.getDate() + 1);
         waehleDatum(morgen.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }));
         expect(screen.getByText(/außerhalb des erlaubten Zeitraums/)).toBeVisible();
-        expect(screen.getByRole('button', { name: /Start speichern/ })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
     });
 
     it('erklärt per Info-Knopf neben der Überschrift, was das Datum bewirkt', async () => {
-        render(<StartDerZeiterfassungKarte />);
+        render(<Karte />);
         await screen.findByText('01.03.2025');
         const knopf = screen.getByRole('button', { name: 'Mehr zu: Start der Zeiterfassung' });
         expect(screen.getByRole('heading', { name: 'Start der Zeiterfassung' })).toBeVisible();
@@ -124,12 +131,12 @@ describe('StartDerZeiterfassungKarte', () => {
 
     it('meldet einen Ladefehler und lädt auf Wunsch erneut', async () => {
         ladeFehler = true;
-        render(<StartDerZeiterfassungKarte />);
+        render(<Karte />);
         expect(await screen.findByRole('alert')).toHaveTextContent('Der Server ist gerade nicht erreichbar.');
-        expect(toast.error).toHaveBeenCalledWith('Der Server ist gerade nicht erreichbar.');
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Der Server ist gerade nicht erreichbar.'));
 
         ladeFehler = false;
-        fireEvent.click(screen.getByRole('button', { name: 'Erneut laden' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Neu laden' }));
         expect(await screen.findByText('01.03.2025')).toBeVisible();
     });
 });

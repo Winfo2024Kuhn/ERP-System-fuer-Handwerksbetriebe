@@ -35,7 +35,7 @@ export function BeitraegeTabelle({ daten, seite, laedt, fehler, onErneut, onSeit
                 <p role="alert" className="text-sm text-rose-800">{fehler ?? 'Die Beiträge je Jahr konnten nicht geladen werden.'}</p>
                 <Button variant="outline" size="sm" onClick={onErneut}>
                     <RefreshCw aria-hidden className="h-4 w-4" />
-                    Erneut versuchen
+                    Neu laden
                 </Button>
             </div>
         );

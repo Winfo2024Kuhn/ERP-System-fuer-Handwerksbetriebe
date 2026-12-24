@@ -21,7 +21,7 @@ export function useKalenderEinstellungen() {
     const toast = useToast();
     const [gespeichert, setGespeichert] = useState<KalenderEinstellungen | null>(null);
     const [abteilungen, setAbteilungen] = useState<Abteilung[]>([]);
-    const [ladeFehler, setLadeFehler] = useState('');
+    const [ladeFehler, setLadeFehler] = useState<string | null>(null);
     const [laedt, setLaedt] = useState(true);
 
     // Ladeanzeige und Fehler setzt `erneutLaden` vorab zurück; beim ersten Laden stimmen die Startwerte.
@@ -35,9 +35,7 @@ export function useKalenderEinstellungen() {
                 setAbteilungen(Array.isArray(liste) ? liste : []);
             })
             .catch((err: unknown) => {
-                const text = fehlerText(err, LADEFEHLER);
-                setLadeFehler(text);
-                toast.error(text);
+                setLadeFehler(fehlerText(err, LADEFEHLER)); // Den Toast zeigt die Karte.
             })
             .finally(() => setLaedt(false)), [toast]);
 
@@ -45,7 +43,7 @@ export function useKalenderEinstellungen() {
 
     const erneutLaden = useCallback(() => {
         setLaedt(true);
-        setLadeFehler('');
+        setLadeFehler(null);
         void laden();
     }, [laden]);
 

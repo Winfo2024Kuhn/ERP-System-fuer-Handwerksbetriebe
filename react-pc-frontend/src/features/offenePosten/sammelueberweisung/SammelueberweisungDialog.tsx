@@ -9,16 +9,21 @@ import { WarnHinweis } from '../../../components/pdfDialog/WarnHinweis';
 import { Schrittleiste } from '../../../components/ui/schrittleiste';
 import { heuteIso } from '../../../lib/datum';
 import { formatIban } from '../../../lib/iban';
-import { anzahlUndSumme, ausfuehrungsGrenzen, fehlendeHinweis } from './sammelRechnung';
+import { anzahlUndSumme, ausfuehrungsGrenzen, fehlendeHinweis, type SammelVorschau } from './sammelRechnung';
 import { SammelErgebnis } from './SammelErgebnis';
 import { SammelPostenTabelle } from './SammelPostenTabelle';
 import { UeberweisungInfo } from './UeberweisungInfo';
 import { useSammelueberweisung } from './useSammelueberweisung';
+import { firmaPfad } from '../../firma/firmaThemen';
 
 const SCHRITTE = [
     { id: 'pruefen', titel: 'Beträge prüfen und Datei laden' },
     { id: 'bezahlt', titel: 'Als bezahlt markieren' },
 ] as const;
+
+/** Wo in der Firma das Fehlende steht: Ist die IBAN da und nur der Name leer, sonst bei der Bankverbindung. */
+const auftraggeberLuecke = ({ auftraggeberIban, auftraggeberName }: SammelVorschau): string =>
+    firmaPfad('firma', auftraggeberIban && !auftraggeberName ? 'anschrift' : 'bank');
 
 interface Props {
     ids: readonly number[];
@@ -76,7 +81,7 @@ export function SammelueberweisungDialog({ ids, canApprove, onSchliessen, onBeza
                             <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
                                 <AlertCircle aria-hidden className="h-5 w-5 shrink-0" />
                                 <span className="flex-1">{vorschau.auftraggeberFehler} Ohne sie kann die Bank die Datei nicht annehmen.{!istAdmin && ' Ein Admin kann das unter „Firma“ eintragen.'}</span>
-                                {istAdmin && <Link to="/firma" className="font-semibold text-red-800 underline underline-offset-2 hover:text-red-900">Firmendaten öffnen</Link>}
+                                {istAdmin && <Link to={auftraggeberLuecke(vorschau)} className="font-semibold text-red-800 underline underline-offset-2 hover:text-red-900">Firmendaten öffnen</Link>}
                             </div>
                         )}
                         {fehlend && <WarnHinweis text={fehlend} ansage />}
@@ -92,7 +97,7 @@ export function SammelueberweisungDialog({ ids, canApprove, onSchliessen, onBeza
                                         <span className="flex-1">{sammel.fehler}</span>
                                         <Button variant="outline" size="sm" onClick={sammel.neuLaden}>
                                             <RefreshCw aria-hidden className="mr-2 h-4 w-4" />
-                                            Erneut laden
+                                            Neu laden
                                         </Button>
                                     </div>
                                 ) : (

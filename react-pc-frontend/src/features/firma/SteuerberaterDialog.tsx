@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { InfoAbschnitt, InfoButton } from '../../components/ui/info-button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
+import { Schalter } from '../../components/ui/schalter';
 import { AnsprechpartnerEditor } from './AnsprechpartnerEditor';
 import { WeitereEmailsEditor } from './WeitereEmailsEditor';
 import { kanzleiHakenGreiftNicht } from './steuerberaterEntwurf';
@@ -81,8 +82,7 @@ export function SteuerberaterDialog({ kontakte }: Props) {
                             />
                         </div>
                     </div>
-                    <KanzleiErkennenHaken
-                        id={`${id}-kanzlei`}
+                    <KanzleiErkennenSchalter
                         checked={entwurf?.autoProcessEmails !== false}
                         onChange={autoProcessEmails => setze({ autoProcessEmails })}
                         freemail={kanzleiHakenGreiftNicht(entwurf)}
@@ -91,7 +91,7 @@ export function SteuerberaterDialog({ kontakte }: Props) {
                 <DialogFooter>
                     <Button variant="outline" disabled={speichert} onClick={() => schliessen(false)}>Abbrechen</Button>
                     <Button disabled={speichert} onClick={() => void kontakte.speichern()}>
-                        {speichert && <Loader2 aria-hidden="true" className="w-4 h-4 mr-2 motion-safe:animate-spin" />}
+                        {speichert && <Loader2 aria-hidden="true" className="w-4 h-4 motion-safe:animate-spin" />}
                         {speichert ? 'Speichert …' : 'Speichern'}
                     </Button>
                 </DialogFooter>
@@ -100,54 +100,52 @@ export function SteuerberaterDialog({ kontakte }: Props) {
     );
 }
 
-interface HakenProps {
-    id: string;
+interface KanzleiErkennenProps {
     checked: boolean;
     onChange: (checked: boolean) => void;
-    /** Haupt-E-Mail bei gmx.de & Co.: Haken greift nicht, Hinweis zeigen. */
+    /** Haupt-E-Mail bei gmx.de & Co.: Der Schalter greift nicht, Hinweis zeigen. */
     freemail: boolean;
 }
 
-/** Haken „Auch andere E-Mail-Adressen der Kanzlei erkennen“ mit Erklärung. */
-function KanzleiErkennenHaken({ id, checked, onChange, freemail }: HakenProps) {
+/** Schalter „Auch andere E-Mail-Adressen der Kanzlei erkennen“ mit Erklärung. */
+function KanzleiErkennenSchalter({ checked, onChange, freemail }: KanzleiErkennenProps) {
+    const hinweisId = useId();
     return (
         <div className="space-y-1">
             <div className="flex items-center gap-2">
-                <input
-                    type="checkbox"
-                    id={id}
-                    checked={checked}
-                    onChange={e => onChange(e.target.checked)}
-                    aria-describedby={freemail ? `${id}-freemail` : undefined}
-                    className="rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+                <Schalter
+                    an={checked}
+                    onChange={onChange}
+                    beschriftung="Auch andere E-Mail-Adressen der Kanzlei erkennen"
+                    beschreibungId={freemail ? hinweisId : undefined}
+                    className="-ml-1"
                 />
-                <Label htmlFor={id}>Auch andere E-Mail-Adressen der Kanzlei erkennen</Label>
                 <InfoButton titel="Andere E-Mail-Adressen der Kanzlei">
                     <InfoAbschnitt titel="Was passiert im Hintergrund?">
                         <p>
                             Kommt eine E-Mail von der Haupt-E-Mail oder einer der weiteren E-Mail-Adressen dieses
                             Steuerberaters, liest das Programm die PDF-Anhänge und legt BWA und Lohnabrechnungen unter
-                            Steuerberater ab. Mit dem Haken gilt das auch für andere Adressen derselben Kanzlei, also
+                            Steuerberater ab. Eingeschaltet gilt das auch für andere Adressen derselben Kanzlei, also
                             mit gleichem Teil nach dem @.
                         </p>
                     </InfoAbschnitt>
                     <InfoAbschnitt titel="Was bewirkt das?">
                         <p>
-                            Ohne Haken werden nur die Haupt-E-Mail und die weiteren E-Mail-Adressen ausgewertet.
+                            Ausgeschaltet werden nur die Haupt-E-Mail und die weiteren E-Mail-Adressen ausgewertet.
                             Bereits abgelegte Unterlagen bleiben unverändert.
                         </p>
                     </InfoAbschnitt>
                     <InfoAbschnitt titel="Freie Anbieter wie gmx.de">
                         <p>
                             Bei Adressen von gmx.de, web.de, gmail.com, t-online.de und anderen freien Anbietern greift
-                            der Haken nicht, damit keine fremden E-Mails als Steuerberater-Post gelten.
+                            der Schalter nicht, damit keine fremden E-Mails als Steuerberater-Post gelten.
                         </p>
                     </InfoAbschnitt>
                 </InfoButton>
             </div>
             {freemail && (
-                <p id={`${id}-freemail`} className="text-xs text-slate-600 pl-6">
-                    Die Haupt-E-Mail liegt bei einem freien Anbieter. Dort gilt der Haken nicht, erkannt werden nur die eingetragenen Adressen.
+                <p id={hinweisId} className="text-xs text-slate-600 pl-12">
+                    Die Haupt-E-Mail liegt bei einem freien Anbieter. Dort gilt der Schalter nicht, erkannt werden nur die eingetragenen Adressen.
                 </p>
             )}
         </div>

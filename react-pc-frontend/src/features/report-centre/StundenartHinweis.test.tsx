@@ -12,7 +12,7 @@ describe('StundenartHinweis', () => {
         auth.wert = { isAdmin: true };
         render(<MemoryRouter><StundenartHinweis art="IST" /></MemoryRouter>);
         expect(screen.getByText(/Übermittelt werden/)).toHaveTextContent('Übermittelt werden: Iststunden');
-        expect(screen.getByRole('link', { name: 'Einstellungen → Zeiterfassung' })).toHaveAttribute('href', '/einstellungen#zeiterfassung');
+        expect(screen.getByRole('link', { name: 'Einstellungen → Zeiterfassung' })).toHaveAttribute('href', '/einstellungen#zeiterfassung/steuerberater');
     });
 
     it('sagt Nicht-Admins, wer es ändern kann – ohne Link und ohne Umschalter', () => {

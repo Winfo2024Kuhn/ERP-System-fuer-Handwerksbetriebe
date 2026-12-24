@@ -14,6 +14,7 @@ import { useAuth } from '../auth/AuthContext';
 import { leseFehlermeldung } from '../lib/apiFehler';
 import { bundeslandName } from '../lib/bundeslaender';
 import { cn } from '../lib/utils';
+import { firmaPfad } from '../features/firma/firmaThemen';
 
 /** Ein Feiertag des eingestellten Bundeslands (API-Vertrag #222). */
 export interface FeiertagDto {
@@ -297,7 +298,7 @@ export default function ZeiterfassungFeiertage() {
                         <p className="text-slate-500 text-sm">
                             Die gesetzlichen Feiertage kommen automatisch.{' '}
                             {isAdmin
-                                ? <>Das Bundesland stellst du unter <Link to="/firma" className="text-rose-700 underline underline-offset-2 hover:text-rose-800">Firma</Link> ein.</>
+                                ? <>Das Bundesland stellst du unter <Link to={firmaPfad('firma', 'anschrift')} className="text-rose-700 underline underline-offset-2 hover:text-rose-800">Firma</Link> ein.</>
                                 : 'Ändern können das nur Administratoren.'}
                         </p>
                     </div>

@@ -6,7 +6,8 @@ import { HintergrundInfo } from '../../../ui/info-button';
 import { Input } from '../../../ui/input';
 import { Schalter } from '../../../ui/schalter';
 import { useToast } from '../../../ui/toast';
-import { SaveButton, SettingsCard } from '../../settingsUi';
+import { KartenFuss } from '../../../themen/KartenFuss';
+import { ThemenKarte } from '../../../themen/ThemenKarte';
 import { beispielText, fristText, pruefeFrist, type AnfrageFrist, type KalenderEinstellungen } from './kalenderEinstellungen';
 import { useFristVorschau } from './useFristVorschau';
 
@@ -37,12 +38,11 @@ export function AnfrageFristKarte({ gespeichert, onSpeichern }: AnfrageFristKart
     const fehler = pruefeFrist(entwurf.von, entwurf.bis);
     const vorschau = useFristVorschau(fehler ? null : Number(entwurf.bis));
     const geaendert = entwurf.aktiv !== basis.aktiv || entwurf.von.trim() !== basis.von || entwurf.bis.trim() !== basis.bis;
-    const sperrGrund = fehler ?? (!geaendert ? 'Keine Änderung zum Speichern.' : undefined);
 
     const setze = (teil: Partial<Entwurf>) => setEntwurf(alt => ({ ...alt, ...teil }));
 
     const speichern = async () => {
-        if (sperrGrund || speichert) return;
+        if (fehler || !geaendert || speichert) return;
         setSpeichert(true);
         const neu = await onSpeichern({
             anfrageFrist: { aktiv: entwurf.aktiv, vonWerktage: Number(entwurf.von), bisWerktage: Number(entwurf.bis) },
@@ -69,13 +69,14 @@ export function AnfrageFristKarte({ gespeichert, onSpeichern }: AnfrageFristKart
     );
 
     return (
-        <SettingsCard
+        <ThemenKarte
             icon={<Inbox aria-hidden="true" className="h-5 w-5 text-rose-600" />}
-            title="Website-Anfragen"
+            titel="Website-Anfragen"
             info={<FristInfo />}
-            description={<p>Zu jeder Anfrage über die Website steht im Kalender ein Termin, bis wann sich jemand beim Kunden melden sollte.</p>}
+            satz="Zu jeder Anfrage über die Website steht im Kalender ein Termin, bis wann sich jemand beim Kunden melden sollte."
+            fuss={<KartenFuss geaendert={geaendert} speichert={speichert} onSpeichern={() => void speichern()} gesperrt={fehler} />}
         >
-            <fieldset disabled={speichert} aria-label="Frist für Website-Anfragen" className="min-w-0 max-w-3xl space-y-4">
+            <fieldset disabled={speichert} aria-label="Frist für Website-Anfragen" className="min-w-0 space-y-4">
                 <Schalter an={entwurf.aktiv} onChange={aktiv => setze({ aktiv })} beschriftung="Rückmelde-Termin automatisch eintragen" />
 
                 <div className="space-y-2">
@@ -95,12 +96,8 @@ export function AnfrageFristKarte({ gespeichert, onSpeichern }: AnfrageFristKart
                 </div>
 
                 <PlatzhalterHinweis frist={fehler ? null : fristText(Number(entwurf.von), Number(entwurf.bis))} />
-
-                <SaveButton onClick={() => void speichern()} saving={speichert} disabled={!!sperrGrund} title={sperrGrund}>
-                    Frist speichern
-                </SaveButton>
             </fieldset>
-        </SettingsCard>
+        </ThemenKarte>
     );
 }
 

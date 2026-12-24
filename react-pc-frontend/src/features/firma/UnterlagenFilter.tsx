@@ -16,7 +16,7 @@ interface Props {
 export function UnterlagenFilter({ jahr, verfuegbareJahre, onJahr, anzahlText, children }: Props) {
     const jahrId = useId();
     return (
-        <div className="flex gap-4 items-end bg-slate-50 p-4 rounded-lg border border-slate-200">
+        <div className="flex flex-wrap items-end gap-4 bg-slate-50 p-4 rounded-lg border border-slate-200">
             <div className="w-48">
                 <Label htmlFor={jahrId}>Jahr</Label>
                 <Select

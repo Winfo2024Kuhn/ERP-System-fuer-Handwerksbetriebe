@@ -24,3 +24,13 @@ export function projektsuche(page: Page) {
 export async function warteAufProjektsuche(page: Page) {
     await expect(projektsuche(page)).toBeVisible();
 }
+
+/**
+ * Gleiche Schriftbreite auf jedem Rechner, für Messungen auf den Pixel. Die
+ * Systemschrift ist auf dem Prüfrechner (Linux) deutlich breiter als auf Mac
+ * und Windows und bricht Texte früher um. Arial und Liberation Sans laufen
+ * gleich breit, eine davon gibt es überall. Nach jedem `goto` neu aufrufen.
+ */
+export async function einheitlicheSchrift(page: Page) {
+    await page.addStyleTag({ content: '* { font-family: "Liberation Sans", Arial, sans-serif !important; }' });
+}

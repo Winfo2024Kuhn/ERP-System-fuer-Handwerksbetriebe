@@ -1,6 +1,7 @@
 import type { Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
+import { firmaThema } from './hilfen/firma';
 
 /**
  * Ein Gewerk, das in den Firmendaten eingetragen ist, laesst sich nicht loeschen.
@@ -45,8 +46,8 @@ test('Gewerk der Firma loeschen: Sperre mit verstaendlichem Grund, Gewerk bleibt
     });
 
     await page.goto('/firma');
-    await page.getByRole('button', { name: 'Lohn-Stammdaten' }).click();
-    await page.getByRole('button', { name: /Gewerke \/ BG/ }).click();
+    await page.getByRole('tab', { name: 'Lohn-Stammdaten' }).click();
+    await firmaThema(page, /^Gewerke/).click();
 
     const loeschen = page.getByRole('button', { name: 'Gewerk Metallbau löschen' });
     await designPruefung(page, testInfo, 'gewerke-liste', { primaerAktion: loeschen });

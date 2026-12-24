@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MitEinstellung } from '../../testHilfen';
 import { SteuerberaterStundenartKarte } from './SteuerberaterStundenartKarte';
+import { zeiterfassungApi } from './zeiterfassungApi';
 
 const { toast } = vi.hoisted(() => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('../../../ui/toast', () => ({ useToast: () => toast }));
@@ -33,48 +35,53 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
+/** Karte mit ihrem Ladeweg, wie sie der Reiter zusammensetzt. */
+const Karte = (props: { onSaved?: () => void }) => (
+    <MitEinstellung lade={zeiterfassungApi.ladeSteuerberaterStundenart}>{(einstellung) => <SteuerberaterStundenartKarte einstellung={einstellung} {...props} />}</MitEinstellung>
+);
+
 describe('SteuerberaterStundenartKarte', () => {
     it('sagt, dass ohne Wahl Sollstunden übermittelt werden, und legt die Wahl beim Speichern fest', async () => {
         const onSaved = vi.fn();
-        render(<SteuerberaterStundenartKarte onSaved={onSaved} />);
-        expect(await screen.findByRole('radio', { name: /Sollstunden – bezahlt nach Vertrag/ })).toBeChecked();
-        expect(screen.getByText('Noch nicht festgelegt – bis dahin werden Sollstunden übermittelt.')).toBeVisible();
-        fireEvent.click(screen.getByRole('button', { name: /Stundenart speichern/ }));
+        render(<Karte onSaved={onSaved} />);
+        expect(await screen.findByRole('radio', { name: /Sollstunden: bezahlt nach Vertrag/ })).toBeChecked();
+        expect(screen.getByText('Noch nicht festgelegt. Bis dahin werden Sollstunden übermittelt.')).toBeVisible();
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(puts).toEqual([{ stundenart: 'SOLL' }]));
         expect(toast.success).toHaveBeenCalledWith('Gespeichert: Der Steuerberater bekommt ab jetzt Sollstunden.');
         expect(onSaved).toHaveBeenCalled();
         expect(screen.queryByText(/Noch nicht festgelegt/)).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Stundenart speichern/ })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
     });
 
     it('wechselt auf Iststunden', async () => {
         gespeichert = { stundenart: 'SOLL' };
-        render(<SteuerberaterStundenartKarte />);
-        const ist = await screen.findByRole('radio', { name: /Iststunden – tatsächlich gearbeitet/ });
+        render(<Karte />);
+        const ist = await screen.findByRole('radio', { name: /Iststunden: tatsächlich gearbeitet/ });
         expect(screen.queryByText(/Noch nicht festgelegt/)).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Stundenart speichern/ })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
         fireEvent.click(ist);
-        fireEvent.click(screen.getByRole('button', { name: /Stundenart speichern/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(puts).toEqual([{ stundenart: 'IST' }]));
         expect(toast.success).toHaveBeenCalledWith('Gespeichert: Der Steuerberater bekommt ab jetzt Iststunden.');
         expect(ist).toBeChecked();
     });
 
     it('erklärt per Info-Knopf, was die Wahl bewirkt', async () => {
-        render(<SteuerberaterStundenartKarte />);
+        render(<Karte />);
         fireEvent.click(await screen.findByRole('button', { name: 'Mehr zu: Stunden für den Steuerberater' }));
         const info = screen.getByRole('dialog', { name: 'Stunden für den Steuerberater' });
         expect(within(info).getByText(/Hier legst du fest, welche/)).toBeInTheDocument();
         expect(within(info).getByText(/Der DATEV-Export hat eine eigene Einstellung/)).toBeInTheDocument();
     });
 
-    it('zeigt einen Ladefehler mit „Erneut laden“', async () => {
+    it('zeigt einen Ladefehler mit „Neu laden“', async () => {
         ladeStatus = 403;
-        render(<SteuerberaterStundenartKarte />);
+        render(<Karte />);
         expect(await screen.findByRole('alert')).toHaveTextContent('Diese Einstellungen dürfen nur Admins ändern.');
-        expect(toast.error).toHaveBeenCalledWith('Diese Einstellungen dürfen nur Admins ändern.');
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Diese Einstellungen dürfen nur Admins ändern.'));
         ladeStatus = 200;
-        fireEvent.click(screen.getByRole('button', { name: 'Erneut laden' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Neu laden' }));
         expect(await screen.findByRole('radio', { name: /Sollstunden/ })).toBeChecked();
     });
 });

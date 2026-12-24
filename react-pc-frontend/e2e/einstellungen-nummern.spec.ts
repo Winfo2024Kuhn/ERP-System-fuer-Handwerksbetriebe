@@ -101,10 +101,9 @@ test('Format für Dokumente wählen, Vorschau sehen, speichern und im Protokoll 
     const speichern = main.getByRole('button', { name: 'Speichern' });
     await expect(main.getByText('2026/12/09601')).toBeVisible();
     await expect(speichern).toBeDisabled();
-    await expect(main.getByText('Noch keine Änderungen.', { exact: false })).toBeVisible();
     await designPruefung(page, info, 'nummern-auftraege', { primaerAktion: speichern });
 
-    await main.getByRole('radio', { name: 'Dokumente' }).click();
+    await main.getByRole('link', { name: 'Dokumente' }).click();
     await main.getByRole('combobox', { name: 'Format' }).click();
     await page.getByRole('option', { name: /^Mit Jahr \(/ }).click();
     await expect(main.getByRole('switch', { name: 'Folgedokumente übernehmen die Nummer' })).toBeChecked();
@@ -117,11 +116,11 @@ test('Format für Dokumente wählen, Vorschau sehen, speichern und im Protokoll 
     await expect(frage).toContainText('Gilt nur für neue Belege. Bestehende bleiben unverändert.');
     await frage.getByRole('button', { name: 'Speichern' }).click();
     await expect(page.getByText('Nummern für Dokumente gespeichert.')).toBeVisible();
-    await expect(main.getByRole('region', { name: 'Letzte Änderungen' }).getByText(/jeden Monat → jedes Jahr/)).toBeVisible();
     await expect(speichern).toBeDisabled();
     expect(stand.gespeichert).toHaveLength(1);
     expect(stand.gespeichert[0]).toMatchObject({ bereich: 'DOKUMENT', muster: '{JJJJ}-{NR:4}', zaehltNeu: 'JAHR', folgedokumenteUebernehmen: true });
-    await main.getByRole('region', { name: 'Letzte Änderungen' }).scrollIntoViewIfNeeded();
+    await main.getByRole('link', { name: /Protokoll der Änderungen/ }).click();
+    await expect(main.getByRole('region', { name: 'Letzte Änderungen' }).getByText(/jeden Monat → jedes Jahr/)).toBeVisible();
     await designPruefung(page, info, 'nummern-gespeichert');
 });
 
@@ -140,7 +139,7 @@ test('Eigenes Muster: Bausteine an der Schreibmarke, ungültig sperrt Speichern 
     await setzeMarke(muster, 'ende');
     await muster.press('Backspace');
     await expect(muster).toHaveValue('{JJJJ}/{MM}/{KJ:3}');
-    await expect(main.getByText('Im Muster fehlt die laufende Zahl.')).toBeVisible();
+    await expect(main.getByText('Im Muster fehlt die laufende Zahl.', { exact: true })).toBeVisible();
     await expect(speichern).toBeDisabled();
     await expect(speichern).toHaveAttribute('title', 'Im Muster fehlt die laufende Zahl.');
     await designPruefung(page, info, 'nummern-ungueltig');

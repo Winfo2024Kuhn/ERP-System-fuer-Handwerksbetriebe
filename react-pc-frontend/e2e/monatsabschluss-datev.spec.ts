@@ -40,7 +40,7 @@ test('DATEV: Einrichten führt Admins in die Einstellungen, Export mit Ausschlü
  await stubbeZeiterfassungSichtbarkeit(page);
  await page.goto('/monatsabschluss'); await page.getByRole('checkbox', { name: 'Max Mustermann auswählen', exact: true }).check();
  const einrichten = page.getByRole('link', { name: 'DATEV einrichten', exact: true });
- await expect(einrichten).toHaveAttribute('href', '/einstellungen#zeiterfassung');
+ await expect(einrichten).toHaveAttribute('href', '/einstellungen#zeiterfassung/datev');
  await expect(page.getByRole('textbox', { name: 'Beraternummer', exact: true })).toHaveCount(0);
  await expect(page.getByText('DATEV richtet ein Admin unter Einstellungen → Zeiterfassung ein.', { exact: true })).toHaveCount(0);
  await designPruefung(page, info, 'monatsabschluss-datev-admin', { primaerAktion: page.getByRole('button', { name: 'Für DATEV exportieren', exact: true }) });

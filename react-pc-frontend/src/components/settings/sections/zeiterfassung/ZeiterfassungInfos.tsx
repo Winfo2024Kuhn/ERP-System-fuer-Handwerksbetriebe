@@ -15,14 +15,14 @@ export function UrlaubEintrittsjahrInfo() {
         <InfoButton titel="Urlaub im Eintrittsjahr">
             <InfoAbschnitt titel={HINTERGRUND}>
                 <ul className="list-disc space-y-0.5 pl-4">
-                    <li>Wer bis einschließlich 1. Juli anfängt, hat die Wartezeit von sechs Monaten noch im selben Jahr erfüllt. Gesetzlich steht ihm dann der volle Urlaub zu – auch der Urlaub, der über das gesetzliche Minimum hinausgeht, solange Arbeits- oder Tarifvertrag nichts anderes sagen.</li>
+                    <li>Wer bis einschließlich 1. Juli anfängt, hat die Wartezeit von sechs Monaten noch im selben Jahr erfüllt. Gesetzlich steht ihm dann der volle Urlaub zu, auch der Urlaub, der über das gesetzliche Minimum hinausgeht, solange Arbeits- oder Tarifvertrag nichts anderes sagen.</li>
                     <li>Wer später anfängt, bekommt ein Zwölftel des Jahresurlaubs je vollem Monat. Halbe Tage und mehr werden aufgerundet.</li>
                     <li>„Immer anteilig“ rechnet auch bei Eintritt bis 1. Juli mit Zwölfteln, gibt aber mindestens den gesetzlichen Mindesturlaub (20 Tage bei 5 Arbeitstagen, 16 bei 4).</li>
                 </ul>
             </InfoAbschnitt>
             <InfoAbschnitt titel={WIRKUNG}>
                 <ul className="list-disc space-y-0.5 pl-4">
-                    <li>Gilt für alle Mitarbeiter mit Eintrittsdatum – für Urlaubsanträge, Resturlaub und den Übertrag ins nächste Jahr. Ausgerechnete Überträge früherer Jahre können sich dadurch ändern, gebuchte Urlaubstage nicht.</li>
+                    <li>Gilt für alle Mitarbeiter mit Eintrittsdatum, und zwar für Urlaubsanträge, Resturlaub und den Übertrag ins nächste Jahr. Ausgerechnete Überträge früherer Jahre können sich dadurch ändern, gebuchte Urlaubstage nicht.</li>
                     <li>„Immer anteilig“ nur wählen, wenn deine Arbeitsverträge oder dein Tarifvertrag das vorsehen. Im Zweifel beim Steuerbüro oder der Innung nachfragen.</li>
                     <li>Beim Mitarbeiter steht neben dem Urlaubsanspruch, wie er zustande kommt.</li>
                 </ul>
@@ -46,10 +46,10 @@ export function ResturlaubInfo() {
                     <li>Resturlaub, Urlaubsanträge und Kalender rechnen mit dieser Regel. Die Handy-App erinnert zwei Monate vorher an den Verfall.</li>
                     <li>Beim Mitarbeiter kannst du den übernommenen Rest von Hand ändern, z. B. wenn früher auf Papier geplant wurde.</li>
                     <li>Der Rest wird immer neu ausgerechnet: Wer später Urlaub im alten Jahr nachträgt oder den Jahresurlaub eines Mitarbeiters ändert, ändert damit auch den Übertrag.</li>
-                    <li>Wurde im alten Jahr mehr Urlaub genommen als da war, wird nichts abgezogen – der Übertrag ist dann 0.</li>
-                    <li>Gesetzlich verfällt der Rest nur, wenn du deine Leute rechtzeitig und konkret darauf hingewiesen hast, wie viel Urlaub noch offen ist und wann er verfällt – sonst bleibt er erhalten. Die Erinnerung in der Handy-App hilft dabei, ein schriftlicher Hinweis vom Betrieb ist sicherer.</li>
+                    <li>Wurde im alten Jahr mehr Urlaub genommen als da war, wird nichts abgezogen. Der Übertrag ist dann 0.</li>
+                    <li>Gesetzlich verfällt der Rest nur, wenn du deine Leute rechtzeitig und konkret darauf hingewiesen hast, wie viel Urlaub noch offen ist und wann er verfällt. Sonst bleibt er erhalten. Die Erinnerung in der Handy-App hilft dabei, ein schriftlicher Hinweis vom Betrieb ist sicherer.</li>
                     <li>Ein Verfallstag vor dem 31. März ist nur erlaubt, wenn dein Tarifvertrag das vorsieht.</li>
-                    <li>Wie viel Urlaub es im Eintrittsjahr gibt, legst du in der Karte „Urlaub im Eintrittsjahr“ fest.</li>
+                    <li>Wie viel Urlaub es im Eintrittsjahr gibt, legst du im Thema „Urlaub im Eintrittsjahr“ fest.</li>
                     <li>Gebuchte Urlaubstage ändern sich nicht. Den ersten Übertrag gibt es ins Jahr nach dem Update.</li>
                 </ul>
             </InfoAbschnitt>
@@ -63,7 +63,7 @@ export function StartDerZeiterfassungInfo() {
             <InfoAbschnitt titel={HINTERGRUND}>
                 <p>
                     Die Glocke („Zeiten prüfen“) sucht für jeden Mitarbeiter alle Monate, die noch nicht
-                    abgeschlossen sind – ab Eintritt bzw. erster Buchung. Mit diesem Datum beginnt die Suche
+                    abgeschlossen sind, ab Eintritt oder erster Buchung. Mit diesem Datum beginnt die Suche
                     frühestens im Monat dieses Tages.
                 </p>
             </InfoAbschnitt>
@@ -84,17 +84,17 @@ export function StundenartInfo() {
             <InfoAbschnitt titel={HINTERGRUND}>
                 <p>
                     Beim DATEV-Export wird der abgeschlossene Monatsstand gelesen. Bei „Soll“ werden vom
-                    Monats-Soll laut Arbeitszeitkonto Urlaub, Krankheit, Feiertage usw. abgezogen – der Rest geht
+                    Monats-Soll laut Arbeitszeitkonto Urlaub, Krankheit, Feiertage usw. abgezogen. Der Rest geht
                     als „Arbeit“ in die Datei. Bei „Ist“ die tatsächlich gestempelten Stunden (ohne Pausen).
                 </p>
             </InfoAbschnitt>
             <InfoAbschnitt titel={WIRKUNG}>
                 <ul className="list-disc space-y-0.5 pl-4">
                     <li>Gilt nur für künftige Exporte, nicht für schon heruntergeladene Dateien.</li>
-                    <li>Urlaub, Krankheit und Feiertage gehen mit ihrer eigenen Lohnart raus. Zusammen mit „Arbeit“ ergibt das bei „Soll“ genau das Soll – nichts wird doppelt gezählt. Steht eine Art auf „Nicht exportieren“, fehlen ihre Stunden in der Datei.</li>
-                    <li>Mitarbeiter ohne Soll (z. B. Aushilfen) auf „Ist“ stellen – sonst zeigt die Vorprüfung ihre Stunden als „wird nicht exportiert“.</li>
+                    <li>Urlaub, Krankheit und Feiertage gehen mit ihrer eigenen Lohnart raus. Zusammen mit „Arbeit“ ergibt das bei „Soll“ genau das Soll, nichts wird doppelt gezählt. Steht eine Art auf „Nicht exportieren“, fehlen ihre Stunden in der Datei.</li>
+                    <li>Mitarbeiter ohne Soll (z. B. Aushilfen) auf „Ist“ stellen, sonst zeigt die Vorprüfung ihre Stunden als „wird nicht exportiert“.</li>
                     <li>Arbeitszeitkonto, Überstunden und Abschlüsse bleiben unverändert.</li>
-                    <li>War DATEV schon vorher eingerichtet, steht hier „Ist“ – so hat der Export bisher gerechnet.</li>
+                    <li>War DATEV schon vorher eingerichtet, steht hier „Ist“. So hat der Export bisher gerechnet.</li>
                 </ul>
             </InfoAbschnitt>
         </InfoButton>
@@ -108,11 +108,14 @@ export function DatevEinrichtenInfo() {
                 <p>
                     Es wird nichts automatisch an DATEV geschickt. Im Monatsabschluss erstellt „Für DATEV
                     exportieren“ nach einer Vorprüfung eine LODAS-Textdatei. Die importiert dein Steuerbüro.
+                    Hier legst du fest, was darin steht.
                 </p>
             </InfoAbschnitt>
             <InfoAbschnitt titel={WIRKUNG}>
                 <ul className="list-disc space-y-0.5 pl-4">
-                    <li>Jede Änderung hier macht eine laufende Vorprüfung ungültig – danach im Monatsabschluss neu prüfen.</li>
+                    <li>Nummern und Lohnarten bitte mit dem Steuerbüro abstimmen. Führende Nullen bleiben erhalten.</li>
+                    <li>Fehlende Angaben kannst du später ergänzen, ohne sie ist aber kein Export möglich.</li>
+                    <li>Jede Änderung hier macht eine laufende Vorprüfung ungültig. Prüf danach im Monatsabschluss neu.</li>
                     <li>Bearbeiten dürfen nur Admins. Exportieren darf, wer Monate abschließen darf.</li>
                 </ul>
             </InfoAbschnitt>
@@ -154,7 +157,7 @@ export function SteuerberaterStundenartInfo() {
             </InfoAbschnitt>
             <InfoAbschnitt titel={WIRKUNG}>
                 <ul className="list-disc space-y-0.5 pl-4">
-                    <li>Sollstunden: Vertragsstunden abzüglich Urlaub, Feiertage, Krankheit und Fortbildung – Überstunden bleiben im Stundenkonto.</li>
+                    <li>Sollstunden: Vertragsstunden abzüglich Urlaub, Feiertage, Krankheit und Fortbildung. Überstunden bleiben im Stundenkonto.</li>
                     <li>Iststunden: die wirklich gebuchte Arbeitszeit ohne Pausen.</li>
                     <li>Die Einstellung gilt für alle, bis ein Admin sie ändert. Der DATEV-Export hat eine eigene Einstellung.</li>
                 </ul>

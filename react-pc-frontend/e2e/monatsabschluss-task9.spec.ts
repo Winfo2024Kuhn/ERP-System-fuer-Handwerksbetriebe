@@ -77,10 +77,11 @@ test('Recht speichern, Glockenlink, Abschluss und Wiederöffnung mit Verlauf', a
     const writes = await stub(page, { allowed: false });
     await stubbeZeiterfassungSichtbarkeit(page);
     await page.goto('/einstellungen#berechtigungen');
+    await page.getByRole('list', { name: 'Rechte je Abteilung' }).getByRole('link').first().click();
     const checkbox = page.getByRole('checkbox', { name: /Monate abschließen und wieder öffnen/ });
     await checkbox.check();
     await page.getByRole('button', { name: 'Speichern', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Gespeichert', exact: true })).toBeVisible();
+    await expect(page.getByText('Alles gespeichert')).toBeVisible();
     await designPruefung(page, info, 'task9-rechte');
     // Die Glocke führt auf die Seite „Benachrichtigungen“, dort „Öffnen“ am Eintrag.
     await page.getByRole('button', { name: /^Benachrichtigungen/ }).click();

@@ -110,6 +110,6 @@ describe('MinijobGrenzenKarte', () => {
         ladenFehlschlagen = true;
         zeichne();
         expect(await screen.findAllByText('Die Minijob-Grenzen konnten nicht geladen werden.')).not.toHaveLength(0);
-        expect(screen.getByRole('button', { name: 'Erneut laden' })).toBeVisible();
+        expect(screen.getByRole('button', { name: 'Neu laden' })).toBeVisible();
     });
 });

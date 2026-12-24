@@ -8,7 +8,7 @@ Dieses Dokument beschreibt die Zahlungsverfolgung im Kalkulationsprogramm – vo
 - Menü: Finanzen & Controlling → Buchhaltung → **„Offene Posten“** (Seite „Offene Posten – Übersicht aller unbezahlten Rechnungen“).
 - Reiter **„Ausgangsrechnungen“**: deine Rechnungen an Kunden. Ist das Geld da, setzt du das Häkchen **„Bezahlt“**.
 - Reiter **„Eingangsrechnungen“**: Rechnungen deiner Lieferanten – genehmigen und als bezahlt markieren.
-- Automatische Zahlungserinnerungen und Mahnungen schaltest du unter Administration → **Firma** → „Automatisches Mahnverfahren“ ein.
+- Automatische Zahlungserinnerungen und Mahnungen schaltest du unter Administration → **Firma** → Firmendaten → „Mahnverfahren“ ein.
 
 ---
 
@@ -129,7 +129,7 @@ Alle vier Eingangs-Endpunkte liefern je Rechnung zusätzlich das E-Rechnungs-Ken
 
 ### 4.1 Sichtbarkeit
 
-Die Rechte werden unter Einstellungen → **Berechtigungen** pro Abteilung vergeben:
+Die Rechte werden unter Einstellungen → **Abteilungen & Rechte** pro Abteilung vergeben:
 
 | Recht | Wirkung |
 |---|---|
@@ -163,11 +163,11 @@ Eingangsrechnung eingegangen
 
 ### 5.2 Automatisches Mahnverfahren einrichten
 
-Vorlagen & Stammdaten → Administration → **Firma** → Reiter „Firmendaten“ → Block **„Automatisches Mahnverfahren“**:
+Vorlagen & Stammdaten → Administration → **Firma** → Reiter „Firmendaten“ → Thema **„Mahnverfahren“**:
 
 | Einstellung | Bedeutung | Vorgabe |
 |---|---|---|
-| **Aktiv** | Mahnverfahren ein/aus | aus |
+| **Automatisch mahnen** | Mahnverfahren ein/aus | aus |
 | **Tage nach Fälligkeit** | Abstand Fälligkeit → Zahlungserinnerung | 7 |
 | **Tage nach der Zahlungserinnerung** | Abstand Zahlungserinnerung → 1. Mahnung | 7 |
 | **Tage nach der 1. Mahnung** | Abstand 1. Mahnung → 2. Mahnung | 7 |

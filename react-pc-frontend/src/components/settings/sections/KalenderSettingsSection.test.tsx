@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BereichProbe } from '../testHilfen';
 import { KalenderSettingsSection } from './KalenderSettingsSection';
 
 const { toast } = vi.hoisted(() => ({ toast: { error: vi.fn(), success: vi.fn() } }));
@@ -35,7 +36,7 @@ beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock);
 });
 
-const zeige = () => render(<MemoryRouter><KalenderSettingsSection /></MemoryRouter>);
+const zeige = (thema?: string) => render(<MemoryRouter><BereichProbe Bereich={KalenderSettingsSection} thema={thema} /></MemoryRouter>);
 const putBody = () => {
     const aufruf = fetchMock.mock.calls.find(([url, init]) => url === '/api/kalender/einstellungen' && init?.method === 'PUT');
     return aufruf ? JSON.parse(String(aufruf[1].body)) : null;
@@ -51,6 +52,7 @@ describe('Einstellungen → Kalender: Website-Anfragen', () => {
         expect(screen.getByText('{{ANTWORTFRIST}}')).toBeInTheDocument();
         expect(screen.getByRole('link', { name: /Mailtexte für Dokumente öffnen/ })).toHaveAttribute('href', '/email-textvorlagen');
         expect(screen.getByRole('button', { name: 'Mehr zu: Website-Anfragen' })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('link', { name: /Wer sieht was/ }));
         expect(screen.getByRole('button', { name: 'Mehr zu: Wer sieht was im Kalender' })).toBeInTheDocument();
     });
 
@@ -59,7 +61,7 @@ describe('Einstellungen → Kalender: Website-Anfragen', () => {
         const von = await screen.findByLabelText('Frist von (Werktage)');
         fireEvent.change(von, { target: { value: '5' } });
         expect(screen.getByRole('alert')).toHaveTextContent('‚Von‘ darf nicht größer als ‚Bis‘ sein.');
-        const knopf = screen.getByRole('button', { name: 'Frist speichern' });
+        const knopf = screen.getByRole('button', { name: 'Speichern' });
         expect(knopf).toBeDisabled();
         expect(knopf).toHaveAttribute('title', '‚Von‘ darf nicht größer als ‚Bis‘ sein.');
 
@@ -71,7 +73,7 @@ describe('Einstellungen → Kalender: Website-Anfragen', () => {
         zeige();
         fireEvent.change(await screen.findByLabelText('Frist bis (Werktage)'), { target: { value: '5' } });
         expect(await screen.findByText('Kommt heute eine Anfrage, steht der Termin am Montag, 21.12.')).toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Frist speichern' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Frist für Website-Anfragen gespeichert.'));
         expect(putBody()).toEqual({ ...EINSTELLUNGEN, anfrageFrist: { aktiv: true, vonWerktage: 3, bisWerktage: 5 } });
     });
@@ -81,7 +83,7 @@ describe('Einstellungen → Kalender: Website-Anfragen', () => {
         await screen.findByText('Kommt heute eine Anfrage, steht der Termin am Freitag, 18.12.');
         fireEvent.click(screen.getByRole('switch', { name: 'Rückmelde-Termin automatisch eintragen' }));
         fetchMock.mockImplementationOnce(() => json({ message: 'Die Frist muss zwischen 1 und 30 Werktagen liegen.' }, false, 400));
-        fireEvent.click(screen.getByRole('button', { name: 'Frist speichern' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Die Frist muss zwischen 1 und 30 Werktagen liegen.'));
     });
 
@@ -104,7 +106,7 @@ describe('Einstellungen → Kalender: Website-Anfragen', () => {
 
 describe('Einstellungen → Kalender: Wer sieht was', () => {
     it('zeigt je Art „Alle | Nur Abteilungen“ und bei „Nur Abteilungen“ die Abteilungen als Chips', async () => {
-        zeige();
+        zeige('sichtbarkeit');
         const krankheit = await screen.findByRole('group', { name: 'Krankheit' });
         expect(within(krankheit).getByRole('radio', { name: 'Nur Abteilungen' })).toHaveAttribute('aria-checked', 'true');
         expect(within(krankheit).getByRole('button', { name: 'Büro' })).toHaveAttribute('aria-pressed', 'true');
@@ -116,13 +118,13 @@ describe('Einstellungen → Kalender: Wer sieht was', () => {
     });
 
     it('speichert gewählte Abteilungen und lässt die Frist unverändert', async () => {
-        zeige();
+        zeige('sichtbarkeit');
         const urlaub = await screen.findByRole('group', { name: 'Urlaub' });
         fireEvent.click(within(urlaub).getByRole('radio', { name: 'Nur Abteilungen' }));
         fireEvent.click(within(urlaub).getByRole('button', { name: 'Werkstatt' }));
         const krankheit = screen.getByRole('group', { name: 'Krankheit' });
         fireEvent.click(within(krankheit).getByRole('button', { name: 'Werkstatt' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Sichtbarkeit speichern' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Sichtbarkeit im Kalender gespeichert.'));
         const body = putBody();
         expect(body.anfrageFrist).toEqual(EINSTELLUNGEN.anfrageFrist);
@@ -131,18 +133,30 @@ describe('Einstellungen → Kalender: Wer sieht was', () => {
     });
 
     it('warnt, wenn bei „Nur Abteilungen“ keine gewählt ist', async () => {
-        zeige();
+        zeige('sichtbarkeit');
         const urlaub = await screen.findByRole('group', { name: 'Urlaub' });
         fireEvent.click(within(urlaub).getByRole('radio', { name: 'Nur Abteilungen' }));
         expect(urlaub).toHaveTextContent('Keine Abteilung gewählt');
     });
 
-    it('zeigt einen Ladefehler mit „Erneut laden“ und Toast', async () => {
+    it('zeigt einen Ladefehler mit „Neu laden“ und Toast', async () => {
         fetchMock.mockImplementationOnce(() => json({ message: 'Nur für Administratoren.' }, false, 403));
         zeige();
         expect(await screen.findByRole('alert')).toHaveTextContent('Nur für Administratoren.');
         expect(toast.error).toHaveBeenCalledWith('Nur für Administratoren.');
-        fireEvent.click(screen.getByRole('button', { name: 'Erneut laden' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Neu laden' }));
         expect(await screen.findByLabelText('Frist von (Werktage)')).toBeInTheDocument();
+    });
+
+    it('zeigt den Stand im Verzeichnis und zieht ihn nach dem Speichern nach', async () => {
+        zeige('sichtbarkeit');
+        const urlaub = await screen.findByRole('group', { name: 'Urlaub' });
+        expect(screen.getByRole('link', { name: /Website-Anfragen/ })).toHaveTextContent('Antwort in 3–4 Werktagen');
+        const eintrag = screen.getByRole('link', { name: /Wer sieht was/ });
+        expect(eintrag).toHaveTextContent('1 von 5 Arten eingeschränkt');
+        fireEvent.click(within(urlaub).getByRole('radio', { name: 'Nur Abteilungen' }));
+        expect(eintrag).toHaveTextContent('1 von 5 Arten eingeschränkt');
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+        await waitFor(() => expect(eintrag).toHaveTextContent('2 von 5 Arten eingeschränkt'));
     });
 });

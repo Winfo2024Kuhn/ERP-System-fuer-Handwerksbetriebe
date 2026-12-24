@@ -1,7 +1,8 @@
-import { Button } from '../../ui/button';
-import { SectionLoading } from '../settingsUi';
+import { BereichThemen, type BereichProps } from '../BereichThemen';
+import { EinstellungsKarte } from '../EinstellungsKarte';
 import { AnfrageFristKarte } from './kalender/AnfrageFristKarte';
 import { SichtregelnKarte } from './kalender/SichtregelnKarte';
+import { kalenderThemen } from './kalender/kalenderEinstellungen';
 import { useKalenderEinstellungen } from './kalender/useKalenderEinstellungen';
 
 /**
@@ -9,18 +10,8 @@ import { useKalenderEinstellungen } from './kalender/useKalenderEinstellungen';
  * wer welche Arten von Einträgen sieht. Beide Karten speichern über
  * `PUT /api/kalender/einstellungen` und lassen den Teil der anderen unverändert.
  */
-export function KalenderSettingsSection({ onSaved }: { onSaved?: () => void }) {
+export function KalenderSettingsSection({ thema, onThema, onSaved }: BereichProps) {
     const { gespeichert, abteilungen, laedt, ladeFehler, erneutLaden, speichern } = useKalenderEinstellungen();
-
-    if (laedt) return <SectionLoading />;
-    if (ladeFehler || !gespeichert) {
-        return (
-            <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-                {ladeFehler || 'Die Kalender-Einstellungen konnten nicht geladen werden.'}
-                <Button variant="outline" size="sm" onClick={erneutLaden}>Erneut laden</Button>
-            </div>
-        );
-    }
 
     const speichernUndMelden: typeof speichern = async (teil, erfolg) => {
         const neu = await speichern(teil, erfolg);
@@ -29,9 +20,13 @@ export function KalenderSettingsSection({ onSaved }: { onSaved?: () => void }) {
     };
 
     return (
-        <div className="space-y-6">
-            <AnfrageFristKarte gespeichert={gespeichert.anfrageFrist} onSpeichern={speichernUndMelden} />
-            <SichtregelnKarte gespeichert={gespeichert.sichtregeln} abteilungen={abteilungen} onSpeichern={speichernUndMelden} />
-        </div>
+        <BereichThemen reiter="kalender" ariaLabel="Themen des Kalenders" gruppen={kalenderThemen(gespeichert)} thema={thema} onThema={onThema}>
+            {(offen) => {
+                if (!gespeichert) return <EinstellungsKarte titel="Kalender" stand={{ laedt, fehler: ladeFehler, neuLaden: erneutLaden }} />;
+                return offen === 'sichtbarkeit'
+                    ? <SichtregelnKarte gespeichert={gespeichert.sichtregeln} abteilungen={abteilungen} onSpeichern={speichernUndMelden} />
+                    : <AnfrageFristKarte gespeichert={gespeichert.anfrageFrist} onSpeichern={speichernUndMelden} />;
+            }}
+        </BereichThemen>
     );
 }

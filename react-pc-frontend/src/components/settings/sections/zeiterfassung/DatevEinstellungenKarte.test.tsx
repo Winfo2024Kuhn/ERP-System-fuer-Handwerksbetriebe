@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MitEinstellung } from '../../testHilfen';
 import { DatevEinstellungenKarte } from './DatevEinstellungenKarte';
+import { normalisiereKonfiguration } from '../../../../features/monatsabschluss/datevRegeln';
+import { zeiterfassungApi } from './zeiterfassungApi';
 import type { Konfiguration } from '../../../../features/monatsabschluss/types';
 
 const { toast } = vi.hoisted(() => ({ toast: { error: vi.fn(), success: vi.fn() } }));
@@ -49,7 +52,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 async function zeige() {
-    render(<DatevEinstellungenKarte />);
+    render(<Karte />);
     return screen.findByRole('textbox', { name: 'Beraternummer' });
 }
 
@@ -58,7 +61,14 @@ async function waehle(combobox: string, option: string) {
     fireEvent.click(await screen.findByRole('option', { name: option }));
 }
 
-const speichern = () => fireEvent.click(screen.getByRole('button', { name: /DATEV-Einstellungen speichern/ }));
+const speichern = () => fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+const ladeDatev = () => zeiterfassungApi.ladeDatev().then(normalisiereKonfiguration);
+const oeffneTeil = (name: 'Zugang & Stunden' | 'Lohnarten' | 'Mitarbeiter') => fireEvent.click(screen.getByRole('radio', { name }));
+/** Karte mit ihrem Ladeweg, wie sie der Reiter zusammensetzt. */
+const Karte = (props: { onSaved?: () => void }) => (
+    <MitEinstellung lade={ladeDatev}>{(einstellung) => <DatevEinstellungenKarte einstellung={einstellung} {...props} />}</MitEinstellung>
+);
 
 describe('DatevEinstellungenKarte', () => {
     it('lädt Nummern mit führenden Nullen, Soll als Betriebsstandard und alle Mitarbeiter', async () => {
@@ -67,26 +77,28 @@ describe('DatevEinstellungenKarte', () => {
         expect(screen.getByRole('textbox', { name: 'Mandantennummer' })).toHaveValue('0012');
         expect(screen.getByRole('radio', { name: /Soll-Stunden \(laut Arbeitszeitkonto\)/ })).toBeChecked();
         expect(screen.getByRole('note')).toHaveTextContent(/Monats-Soll minus Urlaub, Krankheit, Feiertage usw\..*nichts wird doppelt gezählt/);
+        oeffneTeil('Mitarbeiter');
         expect(await screen.findByRole('textbox', { name: 'Personalnummer für Max Mustermann' })).toHaveValue('00014');
         const zeilen = within(screen.getByRole('region', { name: 'Mitarbeiter' })).getAllByRole('row').slice(1);
         expect(zeilen.map(z => within(z).getByRole('rowheader').textContent)).toEqual(['Max Mustermann', 'Erika Mustermann', 'Moritz MusterDeaktiviert']);
-        expect(screen.getByRole('button', { name: /DATEV-Einstellungen speichern/ })).toBeDisabled();
-        expect(screen.getByText('Alle Änderungen sind gespeichert.')).toBeVisible();
+        expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+        expect(screen.getByText('Alles gespeichert')).toBeVisible();
     });
 
     it('speichert Betrieb auf Ist und einen Mitarbeiter abweichend auf Soll', async () => {
         const onSaved = vi.fn();
-        render(<DatevEinstellungenKarte onSaved={onSaved} />);
-        await screen.findByRole('textbox', { name: 'Personalnummer für Erika Mustermann' });
-
-        fireEvent.click(screen.getByRole('radio', { name: /Ist-Stunden \(tatsächlich gearbeitet\)/ }));
+        render(<Karte onSaved={onSaved} />);
+        fireEvent.click(await screen.findByRole('radio', { name: /Ist-Stunden \(tatsächlich gearbeitet\)/ }));
         expect(screen.queryByRole('note')).not.toBeInTheDocument();
+        oeffneTeil('Mitarbeiter');
+        await screen.findByRole('textbox', { name: 'Personalnummer für Erika Mustermann' });
         expect(screen.getByRole('combobox', { name: 'Stunden ans Steuerbüro für Max Mustermann' })).toHaveTextContent('Wie Betrieb (Ist-Stunden)');
         fireEvent.change(screen.getByRole('textbox', { name: 'Personalnummer für Erika Mustermann' }), { target: { value: '00016' } });
         await waehle('Stunden ans Steuerbüro für Erika Mustermann', 'Soll-Stunden');
         // Ein Mitarbeiter auf Soll: der Hinweis zu Urlaub/Krankheit/Feiertagen gilt wieder.
+        oeffneTeil('Zugang & Stunden');
         expect(screen.getByRole('note')).toBeVisible();
-        expect(screen.getByText('Es gibt ungespeicherte Änderungen.')).toBeVisible();
+        expect(screen.getByText('Ungespeicherte Änderungen')).toBeVisible();
 
         speichern();
         await waitFor(() => expect(toast.success).toHaveBeenCalledWith('DATEV-Einstellungen gespeichert.'));
@@ -98,11 +110,12 @@ describe('DatevEinstellungenKarte', () => {
             { mitarbeiterId: 2, personalnummer: '00016', stundenart: 'SOLL' },
         ]);
         expect(onSaved).toHaveBeenCalled();
-        expect(screen.getByText('Alle Änderungen sind gespeichert.')).toBeVisible();
+        expect(screen.getByText('Alles gespeichert')).toBeVisible();
     });
 
     it('sperrt die Stunden-Auswahl ohne Personalnummer und setzt sie beim Leeren zurück', async () => {
         await zeige();
+        oeffneTeil('Mitarbeiter');
         const erika = await screen.findByRole('combobox', { name: 'Stunden ans Steuerbüro für Erika Mustermann' });
         expect(erika).toBeDisabled();
         expect(erika.parentElement?.parentElement).toHaveAttribute('title', 'Bitte zuerst eine Personalnummer eintragen.');
@@ -121,6 +134,7 @@ describe('DatevEinstellungenKarte', () => {
 
     it('übernimmt Lohnarten je Art und lässt „Nicht exportieren“ ohne Lohnart', async () => {
         await zeige();
+        oeffneTeil('Lohnarten');
         await waehle('Export für Urlaub', 'Lohnart zuordnen');
         fireEvent.change(screen.getByRole('textbox', { name: 'Lohnart für Urlaub' }), { target: { value: '0300' } });
         await waehle('Export für Arbeit', 'Nicht exportieren');
@@ -142,6 +156,7 @@ describe('DatevEinstellungenKarte', () => {
 
         fireEvent.change(berater, { target: { value: '001234' } });
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        oeffneTeil('Mitarbeiter');
         fireEvent.change(await screen.findByRole('textbox', { name: 'Personalnummer für Erika Mustermann' }), { target: { value: '14' } });
         speichern();
         expect(puts).toHaveLength(0);
@@ -190,43 +205,72 @@ describe('DatevEinstellungenKarte', () => {
         mitarbeiterFehler = true;
         const berater = await zeige();
         fireEvent.change(berater, { target: { value: '7654' } });
+        oeffneTeil('Mitarbeiter');
         const region = screen.getByRole('region', { name: 'Mitarbeiter' });
         expect(await within(region).findByRole('alert')).toHaveTextContent('Mitarbeiter gerade nicht abrufbar.');
 
         mitarbeiterFehler = false;
-        fireEvent.click(within(region).getByRole('button', { name: 'Erneut laden' }));
+        fireEvent.click(within(region).getByRole('button', { name: 'Neu laden' }));
         expect(await screen.findByRole('textbox', { name: 'Personalnummer für Max Mustermann' })).toBeVisible();
+        oeffneTeil('Zugang & Stunden');
         expect(screen.getByRole('textbox', { name: 'Beraternummer' })).toHaveValue('7654');
         expect(gets).toHaveLength(1);
     });
 
     it('erklärt DATEV, Soll/Ist, „Nicht exportieren“ und Personalnummer per Info-Knopf an Ort und Stelle', async () => {
         await zeige();
-        await screen.findByRole('textbox', { name: 'Personalnummer für Max Mustermann' });
-        const oeffne = (name: string, index = 0) => {
-            fireEvent.click(screen.getAllByRole('button', { name: `Mehr zu: ${name}` })[index]);
+        const oeffne = (name: string) => {
+            fireEvent.click(screen.getByRole('button', { name: `Mehr zu: ${name}` }));
             return screen.getByRole('dialog', { name });
         };
 
         expect(oeffne('DATEV einrichten')).toHaveTextContent('Es wird nichts automatisch an DATEV geschickt.');
+        fireEvent.keyDown(screen.getByRole('dialog', { name: 'DATEV einrichten' }), { key: 'Escape' });
         // Neben der Betriebs-Auswahl und in der Spalte je Mitarbeiter – derselbe Text.
-        expect(screen.getAllByRole('button', { name: 'Mehr zu: Stunden ans Steuerbüro' })).toHaveLength(2);
-        const stunden = oeffne('Stunden ans Steuerbüro', 1);
+        expect(oeffne('Stunden ans Steuerbüro')).toHaveTextContent('nichts wird doppelt gezählt');
+        fireEvent.keyDown(screen.getByRole('dialog', { name: 'Stunden ans Steuerbüro' }), { key: 'Escape' });
+        oeffneTeil('Mitarbeiter');
+        await screen.findByRole('textbox', { name: 'Personalnummer für Max Mustermann' });
+        const stunden = oeffne('Stunden ans Steuerbüro');
         expect(stunden).toHaveTextContent('nichts wird doppelt gezählt');
         expect(stunden).toHaveTextContent('Mitarbeiter ohne Soll (z. B. Aushilfen) auf „Ist“ stellen');
         fireEvent.keyDown(stunden, { key: 'Escape' });
+        oeffneTeil('Lohnarten');
         expect(oeffne('Nicht exportieren')).toHaveTextContent('müssen dort bewusst bestätigt werden');
         fireEvent.keyDown(screen.getByRole('dialog', { name: 'Nicht exportieren' }), { key: 'Escape' });
+        oeffneTeil('Mitarbeiter');
+        await screen.findByRole('textbox', { name: 'Personalnummer für Max Mustermann' });
         expect(oeffne('Personalnummer')).toHaveTextContent('keine eigene Soll/Ist-Auswahl');
         expect(puts).toHaveLength(0);
     });
 
-    it('zeigt einen Ladefehler der Einstellungen mit „Erneut laden“', async () => {
+    it('zeigt einen Ladefehler der Einstellungen mit „Neu laden“', async () => {
         vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input) === '/api/mitarbeiter'
             ? json(MITARBEITER)
             : json({ message: 'Diese Einstellungen dürfen nur Admins ändern.' }, 403)));
-        render(<DatevEinstellungenKarte />);
+        render(<Karte />);
         expect(await screen.findByRole('alert')).toHaveTextContent('Diese Einstellungen dürfen nur Admins ändern.');
-        expect(screen.getByRole('button', { name: 'Erneut laden' })).toBeVisible();
+        expect(screen.getByRole('button', { name: 'Neu laden' })).toBeVisible();
+    });
+
+    it('behält den Entwurf beim Umschalten und öffnet beim Fehler den Teil, in dem er steckt', async () => {
+        fireEvent.change(await zeige(), { target: { value: '7654' } });
+        oeffneTeil('Lohnarten');
+        await waehle('Export für Urlaub', 'Lohnart zuordnen');
+        fireEvent.change(screen.getByRole('textbox', { name: 'Lohnart für Urlaub' }), { target: { value: 'x' } });
+        oeffneTeil('Zugang & Stunden');
+        expect(screen.getByRole('textbox', { name: 'Beraternummer' })).toHaveValue('7654');
+
+        speichern();
+        expect(await screen.findByRole('alert')).toHaveTextContent('Lohnart für Urlaub');
+        expect(screen.getByRole('radio', { name: 'Lohnarten' })).toBeChecked();
+        expect(puts).toHaveLength(0);
+
+        // Auch der Server nennt die Stelle: Personalnummer steht unter „Mitarbeiter“.
+        fireEvent.change(screen.getByRole('textbox', { name: 'Lohnart für Urlaub' }), { target: { value: '0300' } });
+        putAntwort = { status: 400, body: { message: 'Die Personalnummer 00014 ist zu lang.' } };
+        speichern();
+        await waitFor(() => expect(screen.getByRole('radio', { name: 'Mitarbeiter' })).toBeChecked());
+        expect(screen.getByRole('alert')).toHaveTextContent('Die Personalnummer 00014 ist zu lang.');
     });
 });

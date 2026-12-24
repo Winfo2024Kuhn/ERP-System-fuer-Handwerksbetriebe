@@ -10,7 +10,7 @@ import { kategorieName, normalisiereKonfiguration, STUNDENART_TEXT, zugangEinget
 import type { Hinweis, Konfiguration, AuswahlStand, Vorpruefung } from './types';
 
 /** Hier wird DATEV eingerichtet – nur für Admins erreichbar. */
-const DATEV_EINSTELLUNGEN_PFAD = '/einstellungen#zeiterfassung';
+const DATEV_EINSTELLUNGEN_PFAD = '/einstellungen#zeiterfassung/datev';
 const NUR_ADMIN_HINWEIS = 'DATEV richtet ein Admin unter Einstellungen → Zeiterfassung ein.';
 const linkKlasse = 'inline-flex shrink-0 items-center justify-center gap-2 rounded border border-rose-300 bg-white px-3 py-1.5 text-sm text-rose-700 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-1';
 const text = (error: unknown) => error instanceof Error ? error.message : 'Die Anfrage ist fehlgeschlagen. Bitte erneut versuchen.';

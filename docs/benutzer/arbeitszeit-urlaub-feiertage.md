@@ -14,7 +14,7 @@ Damit die Zeiterfassung rechnen kann, braucht jeder Mitarbeiter eine Arbeitszeit
    - „Arbeitszeit erfassen“ (voreingestellt): ausschalten für Personen, die nicht stempeln.
 3. „Speichern“. Danach beim Mitarbeiter „Arbeitszeit einrichten“ wählen (siehe unten).
 
-Abteilungen selbst legt ein Admin unter **Einstellungen → Abteilungen & Rechte**, Karte „Abteilungen“, an.
+Abteilungen selbst legt ein Admin unter **Einstellungen → Abteilungen & Rechte → Abteilungen** an.
 
 ## Handy-App einrichten (QR-Code)
 
@@ -22,7 +22,7 @@ Beim Mitarbeiter (**Vorlagen & Stammdaten → Mitarbeiter**, Mitarbeiter öffnen
 
 Handy verloren oder Code in falschen Händen: im selben Dialog „Neuen Code erstellen“ klicken und die Rückfrage bestätigen. Der alte Code gilt sofort nicht mehr. Ein Handy, das noch mit dem alten Code angemeldet war, meldet sich ab und zeigt „Dieses Handy ist abgemeldet. Bitte im Büro einen neuen QR-Code holen und scannen.“ Bei manchen Codes zeigt das Programm den Code nur einmal direkt nach dem Erstellen an; dann steht im Dialog, dass er jetzt notiert oder gleich am Handy eingegeben werden sollte. Wird ein Code später nicht mehr angezeigt, hilft „Neuen Code erstellen“.
 
-Die Adresse der Handy-App steht unter **Einstellungen → Zeiterfassung**, Karte „Mobile Zeiterfassung“.
+Die Adresse der Handy-App steht unter **Einstellungen → Zeiterfassung → Link und QR-Codes**.
 
 ## Arbeitszeit-Vorlagen anlegen
 
@@ -48,7 +48,7 @@ Ausschalten lässt sich die Arbeitszeit beim Mitarbeiter mit „Arbeitszeit auss
 
 ## Feiertage
 
-Unter **Zeiterfassung → Feiertage** stehen die Feiertage des gewählten Jahres für das Bundesland aus den Firmendaten (**Vorlagen & Stammdaten → Firma**, Feld „Bundesland“). Dort schlägt das Programm das Bundesland anhand der Postleitzahl vor („Übernehmen“) und zeigt aufklappbar, welche Feiertage damit gelten. Die gesetzlichen Feiertage lädt das Programm selbst. Nach einem Wechsel des Bundeslands rechnet es alle noch nicht abgeschlossenen Monate neu; abgeschlossene Monate bleiben unverändert.
+Unter **Zeiterfassung → Feiertage** stehen die Feiertage des gewählten Jahres für das Bundesland aus den Firmendaten (**Vorlagen & Stammdaten → Firma → Firmendaten → Name und Anschrift**, Feld „Bundesland“). Dort schlägt das Programm das Bundesland anhand der Postleitzahl vor („Übernehmen“) und zeigt aufklappbar, welche Feiertage damit gelten. Die gesetzlichen Feiertage lädt das Programm selbst. Nach einem Wechsel des Bundeslands rechnet es alle noch nicht abgeschlossenen Monate neu; abgeschlossene Monate bleiben unverändert.
 
 Administratoren können je Feiertag:
 - „Halber Tag“ einschalten: Der Tag bleibt ein Arbeitstag mit vollem Soll, gutgeschrieben wird die Hälfte (z. B. Heiligabend, Silvester).
@@ -89,7 +89,7 @@ Der Jahresurlaub folgt dem Bundesurlaubsgesetz:
 - Gesetzlicher Mindesturlaub sind 24 Werktage bei einer 6-Tage-Woche, also 20 Tage bei 5 und 16 Tage bei 4 Arbeitstagen. Die Arbeitstage kommen aus der Arbeitszeit des Mitarbeiters (Tage mit Soll-Stunden), ohne Arbeitszeit gilt die 5-Tage-Woche. Liegt der Jahresurlaub darunter, gilt das Minimum.
 - Wer spätestens am 1. Juli anfängt, erfüllt die Wartezeit von sechs Monaten (§ 4 BUrlG) noch im selben Jahr und bekommt den vollen Jahresurlaub – auch den Teil über dem gesetzlichen Minimum, solange Arbeits- oder Tarifvertrag nichts anderes sagen.
 - Wer später anfängt, bekommt ein Zwölftel des Jahresurlaubs je vollem Beschäftigungsmonat bis zum 31.12. Bruchteile ab einem halben Tag werden auf einen ganzen Tag aufgerundet, kleinere auf einen halben Tag (§ 5 Abs. 2 BUrlG).
-- Sehen Arbeits- oder Tarifvertrag auch bei Eintritt bis 1. Juli Zwölftel vor, unter **Einstellungen → Zeiterfassung** in der Karte „Urlaub im Eintrittsjahr“ „Immer anteilig“ wählen. Dann gibt es ein Zwölftel je Monat, bei Eintritt bis 1. Juli aber mindestens den gesetzlichen Mindesturlaub.
+- Sehen Arbeits- oder Tarifvertrag auch bei Eintritt bis 1. Juli Zwölftel vor, unter **Einstellungen → Zeiterfassung → Urlaub im Eintrittsjahr** „Immer anteilig“ wählen. Dann gibt es ein Zwölftel je Monat, bei Eintritt bis 1. Juli aber mindestens den gesetzlichen Mindesturlaub.
 - Beispiele bei 30 Tagen Jahresurlaub und 5-Tage-Woche: Eintritt 15.03. → 30 Tage („immer anteilig“: 22,5 → 23); Eintritt 01.06. → 30 Tage („immer anteilig“: 17,5 → 18, angehoben auf 20); Eintritt 01.08. → 12,5 → 13 Tage.
 - Die Arbeitstage je Woche nimmt das Programm aus der Arbeitszeit des Jahres; gibt es mehrere, zählt die höchste.
 - Ausscheiden im Jahr und Urlaub, den ein früherer Arbeitgeber im selben Jahr schon gewährt hat (§ 6 BUrlG), rechnet das Programm nicht. Diese Tage als Urlaubs-Korrektur abziehen.

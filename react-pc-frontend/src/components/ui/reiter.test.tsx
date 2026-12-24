@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { Reiter, ReiterPanel, type ReiterEintrag } from './reiter';
@@ -87,5 +87,21 @@ describe('Reiter', () => {
         onWechsel.mockClear();
         await user.keyboard('{ArrowDown}a');
         expect(onWechsel).not.toHaveBeenCalled();
+    });
+
+    it('lässt den Fokus stehen, wenn der Wechsel abgelehnt wird, und setzt ihn sonst erst danach', async () => {
+        const user = userEvent.setup();
+        let antwort: (weiter: boolean) => void = () => {};
+        render(<Reiter reiter={REITER} aktiv="eins" ariaLabel="Bereiche" idPrefix="probe"
+            onWechsel={() => new Promise<boolean>((r) => { antwort = r; })} />);
+        const [eins, zwei] = screen.getAllByRole('tab');
+        eins.focus();
+        await user.keyboard('{ArrowRight}');
+        expect(eins).toHaveFocus();
+        await act(async () => antwort(false));
+        expect(eins).toHaveFocus();
+        await user.keyboard('{ArrowRight}');
+        await act(async () => antwort(true));
+        expect(zwei).toHaveFocus();
     });
 });

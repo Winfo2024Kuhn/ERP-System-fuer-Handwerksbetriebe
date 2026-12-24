@@ -48,7 +48,7 @@ function aufrufe(fetchMock: ReturnType<typeof stubFetch>, methode: string) {
 }
 
 function zeige() {
-    return render(<ToastProvider><ConfirmProvider><IdsSettingsSection /></ConfirmProvider></ToastProvider>);
+    return render(<ToastProvider><ConfirmProvider><IdsSettingsSection onThema={() => {}} /></ConfirmProvider></ToastProvider>);
 }
 
 afterEach(() => {
@@ -85,7 +85,7 @@ describe('IdsSettingsSection', () => {
         expect(screen.getByLabelText('Shop-Adresse (URL)')).toHaveValue('https://ids.muster.example/einstieg');
         expect(screen.getByLabelText(/^Passwort/, { selector: 'input' })).toHaveValue('');
         fireEvent.change(screen.getByLabelText('Kundennummer (kndnr)'), { target: { value: '54321' } });
-        fireEvent.click(screen.getByRole('button', { name: /Zugang speichern/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(aufrufe(fetchMock, 'PUT')).toHaveLength(1));
         const [url, init] = aufrufe(fetchMock, 'PUT')[0];
         expect(url).toBe('/api/ids/einstellungen/zugaenge/7');
@@ -94,6 +94,7 @@ describe('IdsSettingsSection', () => {
             kundennummer: '54321', benutzername: 'max.mustermann', passwort: null,
         });
         expect(await screen.findByText('Shop-Zugang für Muster Großhandel gespeichert.')).toBeInTheDocument();
+        expect(await screen.findByRole('list', { name: 'Shop-Zugänge' })).toBeInTheDocument();
     });
 
     it('legt einen neuen Zugang mit Lieferanten-Suche an und prüft die Adresse', async () => {
@@ -101,17 +102,17 @@ describe('IdsSettingsSection', () => {
         zeige();
         expect(await screen.findByText('Noch kein Shop-Zugang eingerichtet.')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: /Shop-Zugang hinzufügen/ }));
-        expect(screen.getByRole('button', { name: /Zugang speichern/ })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
         fireEvent.click(screen.getByRole('button', { name: /Lieferant wählen/ }));
         fireEvent.click(await screen.findByText('Beispiel AG'));
         fireEvent.change(screen.getByLabelText('Shop-Adresse (URL)'), { target: { value: 'http://unsicher.example' } });
         fireEvent.change(screen.getByLabelText(/^Passwort/, { selector: 'input' }), { target: { value: 'Geheim-123' } });
-        fireEvent.click(screen.getByRole('button', { name: /Zugang speichern/ }));
-        expect(await screen.findByText('Die Shop-Adresse muss mit https:// beginnen (http:// nur für Tests auf diesem Rechner).')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+        expect(await screen.findByText(/Die Shop-Adresse muss mit https:\/\/ beginnen \(http:\/\/ nur für Tests auf diesem Rechner\)\./)).toBeInTheDocument();
         expect(aufrufe(fetchMock, 'PUT')).toHaveLength(0);
 
         fireEvent.change(screen.getByLabelText('Shop-Adresse (URL)'), { target: { value: 'https://ids.beispiel.example' } });
-        fireEvent.click(screen.getByRole('button', { name: /Zugang speichern/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(aufrufe(fetchMock, 'PUT')).toHaveLength(1));
         const [url, init] = aufrufe(fetchMock, 'PUT')[0];
         expect(url).toBe('/api/ids/einstellungen/zugaenge/9');
@@ -133,9 +134,20 @@ describe('IdsSettingsSection', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Passwort anzeigen' }));
         expect(passwort).toHaveAttribute('type', 'text');
         expect(passwort).toHaveValue('abc. ');
-        fireEvent.click(screen.getByRole('button', { name: /Zugang speichern/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(aufrufe(fetchMock, 'PUT')).toHaveLength(1));
         expect(JSON.parse(String(aufrufe(fetchMock, 'PUT')[0][1]!.body))).toMatchObject({ passwort: 'abc. ', protokoll: 'IDS_NUR_ZUGANGSFELDER' });
+    });
+
+    it('zeigt das Formular an der Stelle der Liste, „Abbrechen“ führt zurück', async () => {
+        stubFetch();
+        zeige();
+        fireEvent.click(await screen.findByRole('button', { name: 'Zugang für Muster Großhandel bearbeiten' }));
+        expect(screen.getByRole('group', { name: 'Shop-Zugang für Muster Großhandel bearbeiten' })).toHaveFocus();
+        expect(screen.queryByRole('list', { name: 'Shop-Zugänge' })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+        expect(screen.getByRole('list', { name: 'Shop-Zugänge' })).toBeInTheDocument();
+        expect(screen.queryByLabelText('Shop-Adresse (URL)')).not.toBeInTheDocument();
     });
 
     it('erlaubt http:// für den Übungs-Shop auf diesem Rechner', async () => {
@@ -143,7 +155,7 @@ describe('IdsSettingsSection', () => {
         zeige();
         fireEvent.click(await screen.findByRole('button', { name: 'Zugang für Muster Großhandel bearbeiten' }));
         fireEvent.change(screen.getByLabelText('Shop-Adresse (URL)'), { target: { value: 'http://localhost:9000/ids' } });
-        fireEvent.click(screen.getByRole('button', { name: /Zugang speichern/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(aufrufe(fetchMock, 'PUT')).toHaveLength(1));
         expect(JSON.parse(String(aufrufe(fetchMock, 'PUT')[0][1]!.body))).toMatchObject({ shopUrl: 'http://localhost:9000/ids' });
     });
@@ -166,12 +178,12 @@ describe('IdsSettingsSection', () => {
         expect(aufrufe(fetchMock, 'DELETE')[0][0]).toBe('/api/ids/einstellungen/zugaenge/7');
     });
 
-    it('zeigt einen Ladefehler mit „Erneut laden“', async () => {
+    it('zeigt einen Ladefehler mit „Neu laden“', async () => {
         vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 403, message: 'Nur für Administratoren.' }), { status: 403 })));
         zeige();
-        expect(await screen.findByRole('button', { name: 'Erneut laden' })).toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: 'Neu laden' })).toBeInTheDocument();
         expect(screen.getAllByText('Nur für Administratoren.').length).toBeGreaterThan(0);
-        expect(screen.getByRole('button', { name: 'Erneut laden' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Neu laden' })).toBeInTheDocument();
     });
 });
 

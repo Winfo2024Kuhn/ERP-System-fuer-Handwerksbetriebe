@@ -1,6 +1,8 @@
 # Einstellungen, Firma und Benutzer
 
-Die Grundeinrichtung des Programms darf nur ein Admin vornehmen. Er findet sie unter **Vorlagen & Stammdaten → Einstellungen** (Reiter „E-Mail“, „Dateien“, „KI-Funktionen“, „Zeiterfassung“, „Kalender“, „Nummern für Belege“, „Telefon“, „Lieferanten-Shops“, „Abteilungen & Rechte“), unter **Vorlagen & Stammdaten → Firma** und oben rechts im Benutzermenü unter „Benutzer verwalten“. Für alle anderen Benutzer sind diese Menüpunkte ausgeblendet. Jeder Reiter speichert für sich; ein grünes Häkchen am Reiter heißt „Eingerichtet“.
+Die Grundeinrichtung des Programms darf nur ein Admin vornehmen. Er findet sie unter **Vorlagen & Stammdaten → Einstellungen** (Reiter „E-Mail“, „Dateien“, „KI-Funktionen“, „Zeiterfassung“, „Kalender“, „Nummern für Belege“, „Telefon“, „Lieferanten-Shops“, „Abteilungen & Rechte“), unter **Vorlagen & Stammdaten → Firma** und oben rechts im Benutzermenü unter „Benutzer verwalten“. Für alle anderen Benutzer sind diese Menüpunkte ausgeblendet. Ein grünes Häkchen am Reiter heißt „Eingerichtet“.
+
+**So ist die Seite aufgebaut:** Oben wählst du den Reiter, links das Thema, rechts steht immer genau dieses eine Thema. Unter vielen Themen steht links klein der gespeicherte Stand, z. B. „seit 01.03.2025“. Im schmalen Fenster wird aus der Liste links eine Auswahl über dem Thema. „Speichern“ sitzt unten an der Karte und gilt für dieses Thema; links daneben steht „Alles gespeichert“ oder „Ungespeicherte Änderungen“. Wechselst du mit ungespeicherten Änderungen das Thema, den Reiter oder die Seite, fragt das Programm vorher nach. Wird gerade noch gespeichert, wartet der Wechsel, bis das fertig ist; mit „Hier bleiben“ brichst du nur den Wechsel ab, nicht das Speichern. Die Adresse oben im Browser zeigt auf das offene Thema (z. B. `…/einstellungen#zeiterfassung/datev`), du kannst sie als Lesezeichen speichern.
 
 ## Ersteinrichtung
 
@@ -33,13 +35,13 @@ Ein Postfach, das schon E-Mails hat, lässt sich nicht löschen, nur ausschalten
 
 ## Wer sieht welches Postfach?
 
-Unter **Einstellungen → Abteilungen & Rechte**, Karte „E-Mail-Postfächer – wer sieht welches Postfach?“, für jedes Postfach „Alle im Betrieb“ oder „Nur bestimmte“ wählen und bei „Nur bestimmte“ Abteilungen und Benutzer anhaken, dann „Speichern“. Hauptpostfach und Rechnungs-Postfach sieht immer jeder; der Inhaber und Admins sehen ihr Postfach immer.
+Unter **Einstellungen → Abteilungen & Rechte**, Thema „E-Mail-Postfächer“, für jedes Postfach „Alle im Betrieb“ oder „Nur bestimmte“ wählen und bei „Nur bestimmte“ Abteilungen und Benutzer anhaken, dann unten „Speichern“ (gilt für alle geänderten Postfächer auf einmal). Hauptpostfach und Rechnungs-Postfach sieht immer jeder; der Inhaber und Admins sehen ihr Postfach immer.
 
 ## Abteilungen anlegen, umbenennen, löschen
 
-Unter **Einstellungen → Abteilungen & Rechte**, ganz oben die Karte „Abteilungen“:
+Unter **Einstellungen → Abteilungen & Rechte → Abteilungen**:
 
-- **Anlegen:** Namen ins Feld „Neue Abteilung …“ tippen (z. B. „Montage“) und „Abteilung hinzufügen“. Die neue Abteilung erscheint sofort darunter bei „Rechte pro Abteilung“; dort ihre Rechte anhaken. Zwei Abteilungen mit demselben Namen gibt es nicht (Groß-/Kleinschreibung zählt nicht).
+- **Anlegen:** Namen ins Feld „Neue Abteilung …“ tippen (z. B. „Montage“) und „Abteilung hinzufügen“. Die neue Abteilung steht sofort links unter „Rechte je Abteilung“; dort anklicken und ihre Rechte anhaken. Zwei Abteilungen mit demselben Namen gibt es nicht (Groß-/Kleinschreibung zählt nicht).
 - **Umbenennen:** Stift neben der Abteilung. Nur der Name ändert sich; Mitarbeiter, Arbeitsgänge und Rechte bleiben zugeordnet.
 - **Löschen:** Papierkorb. Das geht erst, wenn kein Mitarbeiter (auch kein ausgeschiedener) und kein Arbeitsgang mehr zur Abteilung gehört; sonst sagt das Programm, was noch zugeordnet ist. Mit der Abteilung verschwinden ihre Rechte und ihre Freigaben für E-Mail-Postfächer.
 
@@ -47,7 +49,7 @@ Welcher Mitarbeiter zu welcher Abteilung gehört, legt man beim Mitarbeiter fest
 
 ## Rechte pro Abteilung
 
-Unter **Einstellungen → Abteilungen & Rechte**, Karte „Rechte pro Abteilung“, für jede Abteilung anhaken und „Speichern“:
+Unter **Einstellungen → Abteilungen & Rechte** links bei „Rechte je Abteilung“ die Abteilung anklicken, rechts die Rechte anhaken und „Speichern“:
 
 - **„Dokumente & Belege“:** je Belegart (Angebot, Auftragsbestätigung, Lieferschein, Rechnung, Gutschrift, Sonstiges, Belege für Kasse und Bank, Werkstoffzeugnis) „Sehen“ und „Scannen“ (mit dem Handy hochladen).
 - **„Eingangsrechnungen“:** „Rechnungen genehmigen“ (sieht alle, darf freigeben, Bankverbindungen bestätigen und überweisen) oder „Genehmigte Rechnungen sehen“ (sieht nur freigegebene, darf sie überweisen und als bezahlt markieren, z. B. die Buchhaltung).
@@ -58,7 +60,7 @@ Unter **Einstellungen → Abteilungen & Rechte**, Karte „Rechte pro Abteilung�
 
 Die Rechte wirken über den Mitarbeiter, mit dem ein Benutzer verknüpft ist. Ein Benutzer ohne verknüpften Mitarbeiter bekommt diese Rechte nicht – auch ein Admin braucht für Monatsabschluss und Telefon ein solches Abteilungsrecht.
 
-„Zeiterfassung im Menü sehen“ steuert, wer am PC den Bereich **Zeiterfassung** bekommt: Ohne Haken verschwindet er aus dem Menü, und das Programm gibt Zeiten, Abwesenheiten, Urlaubsanträge, Lange Krankheit und Monatsabschlüsse anderer Mitarbeiter an diesen Zugang nicht mehr heraus. Auch die Arbeitszeit im Mitarbeiter-Stammblatt und die offenen Urlaubsanträge in der Glocke sieht er dann nicht. Im Termin-Kalender sieht er kranke Kollegen nur als „Abwesend“. Administratoren und die Geschäftsführung sehen die Zeiterfassung immer. Nach dem Update ist der Haken bei allen Abteilungen aus: Zunächst sehen nur Administratoren und die Geschäftsführung die Zeiterfassung und die Krankheit anderer. Hake danach die Abteilungen an, die die Zeiterfassung brauchen (meist das Büro). Ebenfalls ohne Zugang sind Zugänge ohne verknüpften Mitarbeiter (außer Admin), Mitarbeiter ohne Abteilung und inaktive Mitarbeiter. Wer „Monate abschließen“ soll, braucht zusätzlich diesen Haken. Die Handy-App (Stempeln, Urlaub beantragen) ist davon nicht betroffen. Abteilungen legt man oben im selben Reiter an (siehe „Abteilungen anlegen, umbenennen, löschen“) und weist sie beim Mitarbeiter zu.
+„Zeiterfassung im Menü sehen“ steuert, wer am PC den Bereich **Zeiterfassung** bekommt: Ohne Haken verschwindet er aus dem Menü, und das Programm gibt Zeiten, Abwesenheiten, Urlaubsanträge, Lange Krankheit und Monatsabschlüsse anderer Mitarbeiter an diesen Zugang nicht mehr heraus. Auch die Arbeitszeit im Mitarbeiter-Stammblatt und die offenen Urlaubsanträge in der Glocke sieht er dann nicht. Im Termin-Kalender sieht er kranke Kollegen nur als „Abwesend“. Administratoren und die Geschäftsführung sehen die Zeiterfassung immer. Nach dem Update ist der Haken bei allen Abteilungen aus: Zunächst sehen nur Administratoren und die Geschäftsführung die Zeiterfassung und die Krankheit anderer. Hake danach die Abteilungen an, die die Zeiterfassung brauchen (meist das Büro). Ebenfalls ohne Zugang sind Zugänge ohne verknüpften Mitarbeiter (außer Admin), Mitarbeiter ohne Abteilung und inaktive Mitarbeiter. Wer „Monate abschließen“ soll, braucht zusätzlich diesen Haken. Die Handy-App (Stempeln, Urlaub beantragen) ist davon nicht betroffen. Abteilungen legt man im selben Reiter unter „Abteilungen“ an (siehe „Abteilungen anlegen, umbenennen, löschen“) und weist sie beim Mitarbeiter zu.
 
 „Darf „Finanzen & Controlling“ sehen“ steuert, wer den Bereich **Finanzen & Controlling** bekommt (Offene Posten, Rechnungen, Belege & Kasse, Mietabrechnung, Erfolgsanalyse, Kostenstellen): Ohne Haken verschwindet er am PC und in der Handy-Ansicht aus dem Menü, und ruft jemand eine dieser Seiten direkt auf, steht dort „Finanzen & Controlling ist für deinen Zugang ausgeblendet.“ Admins und der Geschäftsführer sehen den Bereich immer. Lohnbeträge sieht man damit noch nicht.
 
@@ -66,13 +68,13 @@ Die Rechte wirken über den Mitarbeiter, mit dem ein Benutzer verknüpft ist. Ei
 
 ## Ablageort für Zeichnungen und Tabellen
 
-Unter **Einstellungen → Dateien**, Karte „Wo sollen Zeichnungen und Dateien liegen?“, den „Ordner auf diesem Rechner“ eintragen (z. B. C:\Zeichnungen), mit „Ordner prüfen“ testen und mit „Datei-Ordner speichern“ sichern. Optional die „Netzwerk-Adresse für Kollegen“ (beginnt mit \\). Dort legt das Programm Zeichnungen (HiCAD, Tenado) und Excel-Tabellen aus den Projekten ab. „So gibst du den Ordner im Netzwerk frei“ erklärt die Freigabe unter Windows.
+Unter **Einstellungen → Dateien → Ablageort** den „Ordner auf diesem Rechner“ eintragen (z. B. C:\Zeichnungen), mit „Ordner prüfen“ testen und „Speichern“. Optional die „Netzwerk-Adresse für Kollegen“ (beginnt mit \\). Dort legt das Programm Zeichnungen (HiCAD, Tenado) und Excel-Tabellen aus den Projekten ab. „So gibst du den Ordner im Netzwerk frei“ erklärt die Freigabe unter Windows.
 
 Läuft auf dem Server die **Ordner-Freigabe des ERP** (eingerichtet vom Admin, siehe `deployment/docker-server/README.md`), zeigt die Karte stattdessen den Kasten „Ordner-Freigabe des ERP ist eingeschaltet“ mit der Adresse (z. B. `\\erp-dateien.….ts.net\CADdrawings`). „Diese Adresse eintragen“ klicken und speichern – eine Windows-Freigabe braucht es dann nicht. Der Ordner ist nur über Tailscale erreichbar, im Büro wie unterwegs; die tägliche Sicherung nimmt ihn mit. Sicherheits-Updates für die Freigabe spielt der Server jede Nacht um 4:30 Uhr selbst ein; gibt es etwas Neues, ist der Ordner dann ein bis zwei Minuten nicht erreichbar.
 
 ## Dateien direkt am PC öffnen (Excel, HiCAD, Tenado)
 
-Damit eine Excel-Tabelle oder Zeichnung aus einem Projekt oder einer Anfrage direkt im passenden Programm aufgeht statt im Download-Ordner zu landen, braucht jeder PC einmal ein kleines Hilfsprogramm. Unter **Einstellungen → Dateien**, Karte „Dateien direkt am PC öffnen“, gibt es dafür „Für Windows herunterladen“ und „Befehl für Mac erstellen“ (geht erst, wenn die Netzwerk-Adresse eingetragen und gespeichert ist).
+Damit eine Excel-Tabelle oder Zeichnung aus einem Projekt oder einer Anfrage direkt im passenden Programm aufgeht statt im Download-Ordner zu landen, braucht jeder PC einmal ein kleines Hilfsprogramm. Unter **Einstellungen → Dateien → Dateien am PC öffnen** gibt es dafür „Für Windows herunterladen“ und „Befehl für Mac erstellen“ (geht erst, wenn unter „Ablageort“ die Netzwerk-Adresse eingetragen und gespeichert ist).
 
 - **Windows:** Die heruntergeladene Datei doppelt anklicken. Warnt Windows („Der Computer wurde durch Windows geschützt“), auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken. Administrator-Rechte braucht es nicht.
 - **Mac:** „Befehl für Mac erstellen“ und „Kopieren“ klicken. Am Mac das Programm „Terminal“ öffnen (⌘ + Leertaste, „Terminal“ tippen, Enter), den Befehl einfügen (⌘ + V) und Enter drücken. Fertig ist es, wenn „Fertig!“ erscheint. Der Befehl gilt 10 Minuten und nur einmal; danach (oder wenn das Terminal „error: 404“ meldet) einfach einen neuen erstellen. Den Befehl gibt es nur, wenn das Programm über die https-Adresse geöffnet ist (z. B. die Tailscale-Adresse). Eine heruntergeladene Einrichtungs-Datei würde macOS sperren („Apple konnte nicht überprüfen …“), über das Terminal gibt es diese Sperre nicht. Administrator-Rechte braucht es nicht.
@@ -83,23 +85,24 @@ Beim ersten Klick auf eine Datei fragt der Browser, ob er den Link öffnen darf 
 
 ## KI-Funktionen einschalten
 
-Unter **Einstellungen → KI-Funktionen** einen Schlüssel von Google Gemini eintragen, mit „Schlüssel testen“ prüfen und „Schlüssel speichern“. Die KI ist freiwillig. Ohne Schlüssel fehlen die KI-Hilfe in der Menüleiste, die Text-Verbesserung beim E-Mail-Schreiben, das automatische Auslesen von Belegen (E-Rechnungen liest das Programm trotzdem), der Vorschlag beim Nachtragen einer Lohnabrechnung („Lohnabrechnungen auslesen“) und die Spracheingabe in der Handy-App. Mit Schlüssel gehen Belege, Texte und Sprachaufnahmen zur Verarbeitung an Google; beim Lohn-Vorschlag die ganze PDF und (beim Nachtragen und Korrigieren) der Name der gesuchten Person. Das passiert sofort, wenn man in den Fenstern „Lohnabrechnung nachtragen“, „Lohnabrechnung bearbeiten“ oder „Sammel-PDF zuordnen“ eine PDF ablegt, nicht erst auf Knopfdruck. Eine Sammel-PDF enthält die Lohnabrechnungen aller darin genannten Mitarbeiter, also gehen deren Namen und Lohndaten mit. PDFs ab 14 MB gehen nicht an die KI. Gespeichert wird beim Auslesen nichts. „Schlüssel entfernen“ löscht den gespeicherten Schlüssel; danach sind alle KI-Funktionen aus, schon ausgelesene Daten bleiben erhalten.
+Unter **Einstellungen → KI-Funktionen → Anbieter** den Anbieter wählen, seinen Schlüssel eintragen, mit „Verbindung testen“ prüfen und „Schlüssel speichern“. Was über welchen Anbieter läuft, steht unter „Funktionen“. Die KI ist freiwillig. Ohne Schlüssel fehlen die KI-Hilfe in der Menüleiste, die Text-Verbesserung beim E-Mail-Schreiben, das automatische Auslesen von Belegen (E-Rechnungen liest das Programm trotzdem), der Vorschlag beim Nachtragen einer Lohnabrechnung („Lohnabrechnungen auslesen“) und die Spracheingabe in der Handy-App. Mit Schlüssel gehen Belege, Texte und Sprachaufnahmen zur Verarbeitung an Google; beim Lohn-Vorschlag die ganze PDF und (beim Nachtragen und Korrigieren) der Name der gesuchten Person. Das passiert sofort, wenn man in den Fenstern „Lohnabrechnung nachtragen“, „Lohnabrechnung bearbeiten“ oder „Sammel-PDF zuordnen“ eine PDF ablegt, nicht erst auf Knopfdruck. Eine Sammel-PDF enthält die Lohnabrechnungen aller darin genannten Mitarbeiter, also gehen deren Namen und Lohndaten mit. PDFs ab 14 MB gehen nicht an die KI. Gespeichert wird beim Auslesen nichts. Der Papierkorb neben „Schlüssel speichern“ löscht den gespeicherten Schlüssel; ist kein anderer hinterlegt, danach sind alle KI-Funktionen aus, schon ausgelesene Daten bleiben erhalten.
 
-Zwei KI-Funktionen bleiben auch mit Schlüssel aus, bis man ihren Schalter „Einschalten“ umlegt (mit Rückfrage). Die Zustimmung gilt nur für den gewählten Anbieter; wechselt man ihn, ist der Schalter wieder aus.
+Zwei KI-Funktionen (**KI-Funktionen → Funktionen**) bleiben auch mit Schlüssel aus, bis man ihren Schalter „Einschalten“ umlegt (mit Rückfrage). Die Zustimmung gilt nur für den gewählten Anbieter; wechselt man ihn, ist der Schalter wieder aus.
 
 - „Steuerberater-Auswertungen (BWA) auslesen“: Erst dann geht eine BWA, die der eigene Server nicht lesen konnte, als ganze PDF an den KI-Anbieter, auch mit Lohnkonten. Details: [Stundensatz ausrechnen](stundensatz-rechner.md#bwa-vom-steuerberater).
 - „Unklare E-Mails auf Spam prüfen“: Klare Fälle entscheidet das Programm selbst. Nur bei unklaren E-Mails gehen Absender, Betreff und die ersten rund 1.000 Zeichen Text an den KI-Anbieter, keine Anhänge. E-Mails von bekannten Kunden und Lieferanten gehen nie an die KI. Passt der Absendername nicht zur Adresse, fragt das Programm die KI nicht: Eine neue E-Mail bleibt dann mit „Vielleicht Spam“ im Posteingang. E-Mails, die älter als 3 Tage sind (z. B. beim ersten Abruf eines neuen Postfachs), gehen nie an die KI. Ist sich die KI sicher, sortiert sie die E-Mail in Spam, Newsletter oder Posteingang; wirkt eine E-Mail nach den Regeln schon ziemlich verdächtig, behält sie den Hinweis „Vielleicht Spam“ aber auch dann, wenn die KI sie für echt hält. Sonst bleibt sie mit „Vielleicht Spam“ im Posteingang (siehe [E-Mail-Center](email-center.md#vielleicht-spam)). Unter dem Schalter steht die Tagesgrenze: „Höchstens … Prüfungen pro Tag“, erlaubt sind 0 bis 5.000, gespeichert wird mit „Grenze speichern“. Darunter steht „Heute geprüft: 12 von 200“. Ist die Grenze erreicht, geht bis zum nächsten Tag keine E-Mail mehr an die KI; mit 0 wird die KI nie gefragt. Admins sehen dort außerdem „Erkennung in den letzten 30 Tagen“: wie oft jemand im Betrieb von Hand „Ist Spam“ oder „Kein Spam“ geklickt hat (auch am Hinweis „Vielleicht Spam“), wie viel automatisch aussortiert und von der KI geprüft wurde und wie viele „Vielleicht Spam“ noch offen sind („ansehen“ öffnet den gefilterten Posteingang). Je kleiner diese Zahlen, desto besser trifft die Erkennung; viele Klicks auf „Ist Spam“ heißen, es rutscht zu viel durch.
 
-Auf derselben Seite sortiert „Spaß-Anfragen automatisch aussortieren“ offensichtlichen Unsinn aus dem Anfrageformular der Webseite aus.
+Unter **KI-Funktionen → Webseiten-Anfragen** schaltest du „Spaß-Anfragen automatisch prüfen“ ein. Das Programm achtet dann auf offensichtlichen Unsinn aus dem Anfrageformular der Webseite; abgewiesen oder in der Anfragenliste markiert wird dabei noch nichts.
 
 ## Zeiterfassung einrichten
 
 Unter **Einstellungen → Zeiterfassung**:
-- „Start der Zeiterfassung“ – siehe [Monatsabschluss](monatsabschluss.md).
-- „Stunden ans Steuerbüro & DATEV“ – siehe [DATEV-Export](datev-lodas-export.md).
-- „Mobile Zeiterfassung“ – die Adresse der Handy-App zum Kopieren.
-- „Zugang von unterwegs“ – wie die Handys die App außerhalb des Büros erreichen (empfohlen über die Tailscale-App).
-- „QR-Codes für Mitarbeiter“ – führt zum Mitarbeiter, dort „QR-Code“ (siehe [Arbeitszeit, Urlaub und Feiertage](arbeitszeit-urlaub-feiertage.md)).
+- „Start der Zeiterfassung“: siehe [Monatsabschluss](monatsabschluss.md).
+- „Resturlaub“ und „Urlaub im Eintrittsjahr“: siehe [Arbeitszeit, Urlaub und Feiertage](arbeitszeit-urlaub-feiertage.md).
+- „Stunden für den Steuerberater“: Iststunden oder Sollstunden im monatlichen Versand aus dem Report Centre.
+- „DATEV“: siehe [DATEV-Export](datev-lodas-export.md). Oben rechts in der Karte schaltest du zwischen „Zugang & Stunden“, „Lohnarten“ und „Mitarbeiter“ um; ein „Speichern“ gilt für alle drei.
+- „Link und QR-Codes“: die Adresse der Handy-App zum Kopieren und der Weg zum Mitarbeiter, dort „QR-Code“.
+- „Zugang von unterwegs“: wie die Handys die App außerhalb des Büros erreichen (empfohlen über die Tailscale-App).
 
 ## Kalender: Website-Anfragen und wer was sieht
 
@@ -110,13 +113,13 @@ Unter **Einstellungen → Kalender** (nur Admins):
 - „Antwort innerhalb von [3] bis [4] Werktagen“: Werktage sind Montag bis Freitag ohne Feiertage. Darunter steht ein Beispiel, z. B. „Kommt heute eine Anfrage, steht der Termin am Freitag, 18.12.“. Erlaubt sind 1 bis 30 Werktage, „Von“ nicht größer als „Bis“.
 - Den Termin bekommen alle, deren Abteilung das Recht „Webseiten-Anfragen“ hat; gibt es niemanden, sieht ihn die ganze Firma. Eine geänderte Frist gilt nur für neue Anfragen.
 - Damit die Frist auch in der Bestätigungsmail an den Kunden steht, trägst du im Mailtext `{{ANTWORTFRIST}}` ein (z. B. „3–4 Werktage“); `{{ANTWORTFRIST_DATUM}}` liefert das Datum. „Kopieren“ legt den Platzhalter in die Zwischenablage, „Mailtexte für Dokumente öffnen“ führt zu den Vorlagen.
-- „Frist speichern“.
+- „Speichern“.
 
-**Wer sieht was im Kalender**
+**Wer sieht was** (eigenes Thema links)
 - Je eine Zeile für Urlaub, Krankheit, Fortbildung und Zeitausgleich, Geburtstage der Mitarbeiter sowie Geburtstage von Kunden und Lieferanten.
 - „Alle“ oder „Nur Abteilungen“; bei „Nur Abteilungen“ die Abteilungen anklicken, die es sehen sollen. Ist keine gewählt, sehen es nur Admin, Geschäftsführung und die Person selbst.
 - Admin und Geschäftsführung sehen immer alles, jeder sieht seine eigenen Einträge. Wer Krankheit nicht sehen darf, sieht nur „Abwesend“ ohne Grund und Notiz; bei den anderen Arten fehlt der Eintrag ganz. Das gilt am PC und in der Handy-App gleich.
-- „Sichtbarkeit speichern“.
+- „Speichern“.
 
 Die Info-Knöpfe neben „Website-Anfragen“ und „Wer sieht was im Kalender“ erklären, was im Hintergrund passiert.
 
@@ -124,7 +127,7 @@ Die Info-Knöpfe neben „Website-Anfragen“ und „Wer sieht was im Kalender�
 
 Unter **Einstellungen → Nummern für Belege** (nur Admin) legst du fest, wie neue Nummern aussehen und wie sie hochzählen. Aufträge, Dokumente (Angebote, Rechnungen usw.) und Anfragen stellst du getrennt ein. Wer nichts ändert, bekommt weiter dieselben Nummern wie bisher.
 
-1. Oben „Aufträge“, „Dokumente“ oder „Anfragen“ wählen.
+1. Links „Aufträge“, „Dokumente“ oder „Anfragen“ wählen.
 2. Bei „Format“ ein fertiges Format wählen:
 
 | Format | Beispiel | Zählt neu |
@@ -150,17 +153,17 @@ Unter **Einstellungen → Nummern für Belege** (nur Admin) legst du fest, wie n
 
 **Folgedokumente übernehmen die Nummer** (nur Dokumente): Angebot, Auftragsbestätigung und Rechnung, die auseinander entstehen, bekommen dieselbe Zahl und nur einen anderen Text davor. Gibt es die Nummer schon, etwa bei der zweiten Teilrechnung, kommt hinten `-2` dran.
 
-Jede Nummer wird nur einmal vergeben, auch wenn du einen Entwurf löschst. Lücken sind erlaubt, wenn du sie erklären kannst. Unter „Letzte Änderungen“ steht, wer wann was umgestellt hat. Dieses Protokoll lässt sich nicht ändern oder löschen und gehört zum Prüfpaket für das Finanzamt.
+Jede Nummer wird nur einmal vergeben, auch wenn du einen Entwurf löschst. Lücken sind erlaubt, wenn du sie erklären kannst. Links unter „Protokoll der Änderungen“ steht, wer wann was umgestellt hat. Dieses Protokoll lässt sich nicht ändern oder löschen und gehört zum Prüfpaket für das Finanzamt.
 
 ## Telefon (FRITZ!Box) anbinden
 
-Unter **Einstellungen → Telefon**:
-1. In der FRITZ!Box einen Benutzer anlegen und den Zugriff für Anwendungen zulassen – die rechte Spalte „So richtest du die FRITZ!Box ein“ beschreibt die Schritte.
+Unter **Einstellungen → Telefon → FRITZ!Box**:
+1. In der FRITZ!Box einen Benutzer anlegen und den Zugriff für Anwendungen zulassen. „So richtest du die FRITZ!Box ein“ aufklappen, dort stehen die Schritte.
 2. „Telefon-Anbindung aktiv“ anhaken, „Adresse der FRITZ!Box“, „Benutzer“ und „Passwort“ eintragen.
 3. „Verbindung testen“. Danach die „Geschäftsnummern“ und „Anrufbeantworter“ anhaken, die das Programm abrufen soll.
-4. „Telefon-Einstellungen speichern“.
+4. „Speichern“.
 
-„Ältere Anrufe abrufen“ holt einmalig frühere Anrufe. Unter „Telefon an diesem Rechner“ wählt man, welches Telefon bei „Zurückrufen“ klingelt. Wer die Anrufe sieht, regelt das Abteilungsrecht „Anrufe & Anrufbeantworter“.
+Links gibt es drei weitere Themen. „Ältere Anrufe abrufen“ holt einmalig frühere Anrufe, „FRITZ!Box-Telefonbuch“ überträgt die Kontakte auf die Telefone. Unter „Telefon an diesem Rechner“ wählt man, welches Telefon bei „Zurückrufen“ klingelt. Wer die Anrufe sieht, regelt das Abteilungsrecht „Anrufe & Anrufbeantworter“.
 
 Die Anrufe stehen unter **Kommunikation → Anrufe** (50 auf einmal), die Nachrichten unter **Kommunikation → Anrufbeantworter** (25 auf einmal), „Mehr laden“ holt jeweils die nächsten. Ein Klick auf einen verpassten Anruf oder eine Nachricht in der Glocke öffnet die Liste und hinterlegt den Eintrag rosa. Ist er älter und steht nicht unter den ersten, holt das Programm ihn dazu und zeigt ihn ganz oben. Wechselt man danach den Filter oder Tag, verschwindet die Hervorhebung und die Liste zeigt wieder nur, was zum Filter passt. Ist der Eintrag inzwischen gelöscht, meldet das Programm „Der Anruf wurde nicht gefunden.“ bzw. „Die Nachricht wurde nicht gefunden.“
 
@@ -169,7 +172,7 @@ Die Anrufe stehen unter **Kommunikation → Anrufe** (50 auf einmal), die Nachri
 IDS ist ein Standard der Großhändler (z. B. Würth, Berner, Sonepar). Damit holt man im Dokument-Editor Artikel samt Einkaufspreis direkt aus dem Online-Shop des Lieferanten (siehe [Rechnungen](rechnungen.md#material-aus-dem-lieferanten-shop-einfügen)). Einrichten darf das nur ein Admin, unter **Einstellungen → Lieferanten-Shops**:
 
 1. „Shop-Anbindung nutzen“ einschalten. Ist der Schalter aus, ist der Knopf im Dokument-Editor für alle ausgeblendet; gespeicherte Zugänge bleiben erhalten.
-2. „Zugang hinzufügen“, den Lieferanten wählen und eintragen: **Shop-Adresse** (die Einstiegsadresse für IDS, die der Lieferant mitteilt – nicht die normale Shop-Startseite, beginnt mit `https://`), **Kundennummer**, **Benutzername**, **Passwort**. Die Zugangsdaten bekommt man vom Lieferanten (bei Würth unter „Mein Würth → Kundeneinstellungen → IDS“ oder über den Außendienst).
+2. „Shop-Zugang hinzufügen“, den Lieferanten wählen und eintragen: **Shop-Adresse** (die Einstiegsadresse für IDS, die der Lieferant mitteilt – nicht die normale Shop-Startseite, beginnt mit `https://`), **Kundennummer**, **Benutzername**, **Passwort**. Die Zugangsdaten bekommt man vom Lieferanten (bei Würth unter „Mein Würth → Kundeneinstellungen → IDS“ oder über den Außendienst).
 3. „Eingeschaltet“ anhaken und speichern.
 4. **Feld-Format:** „IDS-Connect 2.5 (Standard)“ passt für die meisten Shops. Steht im Zugangsblatt des Lieferanten nur `kndnr`, `name_kunde`, `pw_kunde` und `hookurl` (so bei Würth), oder meldet der Shop „Parameter ungültig“, „Nur Zugangsfelder“ wählen. Die Rücksprung-Adresse (`hookurl`) setzt das Programm selbst.
 
@@ -179,9 +182,19 @@ Was im Hintergrund passiert: Das Passwort wird verschlüsselt gespeichert (mit d
 
 ## Firmendaten pflegen
 
-Unter **Vorlagen & Stammdaten → Firma**, Reiter „Firmendaten“: Firmenlogo (erscheint auf allen PDFs), Firmenname, Adresse, Kontaktdaten, „Bewertungs-Link (Google)“, „Firmenfarbe“, „Steuerliche Angaben“ (Steuernummer, USt-IdNr., Schalter „Kleinunternehmer (§ 19 UStG)“), „Bankverbindung“ und das „Automatisches Mahnverfahren“ (siehe [Offene Posten und Mahnungen](offene-posten-und-mahnungen.md)). Ohne Steuernummer oder USt-IdNr. lassen sich keine E-Rechnungen erstellen.
+Unter **Vorlagen & Stammdaten → Firma** stehen oben fünf Reiter: „Firmendaten“, „Lohn-Stammdaten“, „Unfallversicherung“, „Steuerberater“ und „Steuerprüfung“. Links steht das Verzeichnis mit den Themen des Reiters, rechts immer genau das Thema, das du gerade bearbeitest. Unter vielen Themen steht klein, was gerade eingetragen ist. In einem schmalen Fenster wird das Verzeichnis zu einer Auswahlliste über dem Inhalt.
 
-**Kleinunternehmer (§ 19 UStG):** Der Schalter steht in „Steuerliche Angaben“ und ist aus, solange du nichts änderst. Nach dem Umschalten fragt „Speichern“ noch einmal nach. Ist er an:
+Der Reiter „Firmendaten“ hat sechs Themen:
+- **Name und Anschrift:** Firmenname, Geschäftsführer oder Inhaber, Adresse und das Bundesland, nach dem sich die Feiertage richten (siehe [Feiertage](arbeitszeit-urlaub-feiertage.md)).
+- **Kontakt:** Telefon, Fax, E-Mail, Website und „Bewertungs-Link (Google)“.
+- **Logo und Firmenfarbe:** Das Logo erscheint auf allen PDFs. Hochladen und Löschen wirken sofort, ohne „Speichern“.
+- **Steuer:** Steuernummer, USt-IdNr., Handelsregister und der Schalter „Kleinunternehmer (§ 19 UStG)“. Ohne Steuernummer oder USt-IdNr. lassen sich keine E-Rechnungen erstellen.
+- **Bankverbindung:** IBAN, Bank und BIC.
+- **Mahnverfahren:** automatische Mahnungen und ihre Abstände (siehe [Offene Posten und Mahnungen](offene-posten-und-mahnungen.md)).
+
+Unten in der Karte steht „Alles gespeichert“ oder „Ungespeicherte Änderungen“. Wechselst du mit ungespeicherten Änderungen das Thema, den Reiter oder die Seite, fragt das Programm nach: „Verwerfen“ setzt alles auf den gespeicherten Stand zurück, „Abbrechen“ lässt dich weiter bearbeiten. Solange gespeichert wird, sind die Felder gesperrt, und ein Wechsel wartet, bis das Speichern fertig ist. Fehlt beim Speichern etwas in einem anderen Thema, öffnet das Programm dieses Thema.
+
+**Kleinunternehmer (§ 19 UStG):** Der Schalter steht im Thema „Steuer“ und ist aus, solange du nichts änderst. Nach dem Umschalten fragt „Speichern“ noch einmal nach. Ist er an:
 - Neue Angebote, Auftragsbestätigungen und Rechnungen entstehen ohne Umsatzsteuer. Darauf steht nur ein Gesamtbetrag und der Satz „Steuerfrei als Kleinunternehmer nach § 19 UStG.“
 - Bestehende Dokumente bleiben, wie sie sind. Entwürfe lassen sich im Editor mit „Umsatzsteuer umstellen“ umstellen, siehe [Rechnungen](rechnungen.md#umsatzsteuer-und-kleinunternehmer).
 - Storno und Gutschrift behalten die Umsatzsteuer der Rechnung, zu der sie gehören.
@@ -193,22 +206,27 @@ Schalt das nur ein, wenn du beim Finanzamt als Kleinunternehmer geführt wirst.
 
 Die „Firmenfarbe“ färbt auf Rechnungen den Fortschrittsbalken im Abrechnungsstand und die kleinen Nettobeträge. In den PDF-Berichten erscheinen Überschriften, Tabellenköpfe und hervorgehobene Werte in dieser Farbe: Report Centre, Belege, Kassenbuch, Bestellungen, Projekt-Auswertung, Projektliste und Stückliste. Ohne eingetragene Farbe bleibt es beim bisherigen Rot.
 
-Weitere Reiter: „Lohn-Stammdaten“ (Krankenkassen, SV-Sätze, Minijob-Grenze, Gewerke; siehe [Lohn beim Mitarbeiter](mitarbeiter-lohn.md#minijob-grenze-pflegen)), „Unfallversicherung“ (siehe unten), „Steuerberater“ (Kontakte für die Stundenübermittlung) und „Steuerprüfung“ (Prüfpaket für das Finanzamt). Im Prüfpaket liegt auch `nummern_protokoll.csv` mit allen Änderungen an den Nummern für Belege, dazu die Regel, die beim Export gilt.
+Die weiteren Reiter:
+- **Lohn-Stammdaten:** Krankenkassen, SV-Sätze, Minijob-Grenze (siehe [Lohn beim Mitarbeiter](mitarbeiter-lohn.md#minijob-grenze-pflegen)) und Gewerke.
+- **Unfallversicherung** und **Steuerberater:** siehe unten.
+- **Steuerprüfung:** „Prüfpaket“ lädt die Daten für das Finanzamt herunter. „Auf Manipulation prüfen“ rechnet nach, ob jemand das Protokoll oder die Buchungen nachträglich verändert hat. Zeitraum und Prüfbericht bleiben stehen, wenn du zwischen beiden Themen wechselst.
+
+Im Prüfpaket liegt auch `nummern_protokoll.csv` mit allen Änderungen an den Nummern für Belege, dazu die Regel, die beim Export gilt.
 
 ### Unfallversicherung (BG-Beitrag)
 
-Im Reiter „Unfallversicherung“ steht oben das **Gewerk**. Es bestimmt die Berufsgenossenschaft (BG) und einen Standard-Satz, z. B. für Metallbau die BGHM. Gewerk und eigener Satz sichert „Speichern“ in dieser Karte.
+Der Reiter „Unfallversicherung“ hat zwei Themen: „Gewerk und Satz“ und „Beiträge je Jahr“. Unter „Gewerk und Satz“ wählst du das **Gewerk**. Es bestimmt die Berufsgenossenschaft (BG) und einen Standard-Satz, z. B. für Metallbau die BGHM. Gewerk und eigener Satz sichert „Speichern“ unten in der Karte.
 
-**Satz für die Kalkulation:** Der Kasten rechts zeigt groß den Satz, mit dem das Programm den BG-Beitrag hochrechnet, im Stundensatz-Rechner und in der Erfolgsanalyse für alle Jahre ohne eigenen Bescheid. Darunter steht, woher er kommt: „aus deinem Bescheid für 2025“, „Standard für Metallbau, noch kein Bescheid eingetragen“ oder „von dir eingetragen“. Solange noch kein Bescheid eingetragen ist, gibt es links das Feld „Eigener Satz, solange kein Bescheid vorliegt“; leer gilt der Standard des Gewerks. Sobald ein Bescheid eingetragen ist, verschwindet das Feld: Für ein Jahr ohne eigenen Bescheid gilt dann der Satz aus dem letzten Bescheid davor; gibt es davor keinen, der aus dem nächsten danach.
+**Satz für die Kalkulation:** Der Kasten zeigt groß den Satz, mit dem das Programm den BG-Beitrag hochrechnet, im Stundensatz-Rechner und in der Erfolgsanalyse für alle Jahre ohne eigenen Bescheid. Darunter steht, woher er kommt: „aus deinem Bescheid für 2025“, „Standard für Metallbau, noch kein Bescheid eingetragen“ oder „von dir eingetragen“. Solange noch kein Bescheid eingetragen ist, gibt es daneben das Feld „Eigener Satz, solange kein Bescheid vorliegt“; leer gilt der Standard des Gewerks. Sobald ein Bescheid eingetragen ist, verschwindet das Feld: Für ein Jahr ohne eigenen Bescheid gilt dann der Satz aus dem letzten Bescheid davor; gibt es davor keinen, der aus dem nächsten danach.
 
-**Beiträge je Jahr:** Die Tabelle zeigt je Jahr (zehn Jahre je Seite, „Weiter“ blättert):
+**Beiträge je Jahr:** Die Tabelle in diesem Thema zeigt je Jahr (zehn Jahre je Seite, „Weiter“ blättert):
 - „Löhne laut Lohnabrechnungen“: die Bruttolöhne aller Lohnabrechnungen des Jahres.
 - „Hochgerechnet“: Löhne mal Satz, so wie ohne Bescheid gerechnet würde; der Satz steht klein darunter.
 - „Laut Bescheid“: der Beitrag aus dem Bescheid, sonst „noch offen“.
 - „Satz laut Bescheid“: Beitrag geteilt durch die Lohnsumme laut Bescheid.
 - „Bescheid“: „Eintragen“ für Jahre ohne Bescheid; mit Bescheid „PDF“ (Vorschau), der Stift zum Korrigieren und, falls es welche gibt, „n frühere Fassungen“.
 
-**Bescheid eintragen:** Den Beitragsbescheid schickt die BG einmal im Jahr, meist im Frühjahr für das Vorjahr. „Bescheid eintragen“ (oder „Eintragen“ in der Zeile) öffnet ein Fenster: rechts die PDF ablegen (Pflicht, bis 20 MB), links Jahr (vorbelegt mit dem Vorjahr bzw. dem Jahr der Zeile), „Beitrag laut Bescheid“ und „Lohnsumme laut Bescheid“. Die Lohnsumme ist mit den Löhnen aus den Lohnabrechnungen des gewählten Jahres vorausgefüllt und passt sich beim Wechsel des Jahres an, solange du sie nicht selbst geändert haben; auf dem Bescheid steht oft eine kleinere Summe, weil die BG je Person nur bis zu einer Obergrenze zählt. Mit der Summe vom Bescheid stimmt der Satz am genauesten. Darunter steht live „Daraus ergibt sich ein Satz von …“. Hat das Jahr schon einen Bescheid, weist ein gelber Hinweis darauf hin: Der bisherige bleibt als frühere Fassung erhalten (z. B. bei einem Korrekturbescheid).
+**Bescheid eintragen:** Den Beitragsbescheid schickt die BG einmal im Jahr, meist im Frühjahr für das Vorjahr. „Bescheid eintragen“ (oder „Eintragen“ in der Zeile) öffnet ein Fenster: rechts die PDF ablegen (Pflicht, bis 20 MB), links Jahr (vorbelegt mit dem Vorjahr bzw. dem Jahr der Zeile), „Beitrag laut Bescheid“ und „Lohnsumme laut Bescheid“. Die Lohnsumme ist mit den Löhnen aus den Lohnabrechnungen des gewählten Jahres vorausgefüllt und passt sich beim Wechsel des Jahres an, solange du sie nicht selbst geändert hast; auf dem Bescheid steht oft eine kleinere Summe, weil die BG je Person nur bis zu einer Obergrenze zählt. Mit der Summe vom Bescheid stimmt der Satz am genauesten. Darunter steht live „Daraus ergibt sich ein Satz von …“. Hat das Jahr schon einen Bescheid, weist ein gelber Hinweis darauf hin: Der bisherige bleibt als frühere Fassung erhalten (z. B. bei einem Korrekturbescheid).
 
 **KI nur auf Wunsch:** Ist eine PDF abgelegt und eine KI für „Lohnabrechnungen auslesen“ eingerichtet, gibt es den Knopf „Mit KI auslesen“. Erst dann geht die PDF an den KI-Anbieter aus den Einstellungen; beim bloßen Ablegen passiert nichts. Die KI füllt Jahr, Beitrag und Lohnsumme, „Von der KI gelesen. Bitte prüfen.“ steht darüber. Selbst geänderte Felder ersetzt sie nur nach Rückfrage. Gespeichert wird erst mit „Bescheid speichern“. Ohne KI fehlt der Knopf, die Felder füllt man von Hand.
 
@@ -218,9 +236,9 @@ Was das bewirkt: Für ein Jahr mit Bescheid zählt die Erfolgsanalyse genau den 
 
 ### Steuerberater
 
-Im Reiter „Steuerberater“ legt „Neuer Steuerberater“ eine Kanzlei an (Name, Telefon, Haupt-E-Mail, weitere Adressen, Ansprechpartner, „Gültig ab“/„Gültig bis“). Pflicht sind Name und Haupt-E-Mail. Die Unterreiter „Lohnabrechnungen im System“ und „BWA / Auswertungen“ zeigen, was schon abgelegt ist, gefiltert nach Jahr bzw. Steuerberater. Lohnabrechnungen lassen sich zusätzlich nach Monat filtern, sie stehen zu 25 je Seite (neuester Monat zuerst), das Auge-Symbol öffnet die PDF als Vorschau im Browser, und der Stift korrigiert Bruttolohn oder PDF direkt in der Liste, siehe [Lohnabrechnung korrigieren](mitarbeiter-lohn.md#lohnabrechnung-korrigieren). Unter „Lohnabrechnungen im System“ legt „Sammel-PDF zuordnen“ eine PDF mit den Abrechnungen aller Mitarbeiter auf einmal ab, mehr dazu unter [Sammel-PDF zuordnen](mitarbeiter-lohn.md#sammel-pdf-zuordnen-alle-mitarbeiter-auf-einmal). Unter „BWA / Auswertungen“ zeigt jede Karte Monat und Jahr, ob die Datei für den Stundensatz zählt (Summen- und Saldenliste) oder nur abgelegt ist (Auswertung), wer sie gelesen hat, die Zahl der Kostenzeilen und ihre Summe. Ein Klick öffnet die Zeilen zum Prüfen und Ändern, „BWA hochladen“ legt eine PDF von Hand ab. Mehr dazu unter [Stundensatz ausrechnen](stundensatz-rechner.md#bwa-vom-steuerberater).
+Im Reiter „Steuerberater“ legt unter „Kontakte“ der Knopf „Neuer Steuerberater“ eine Kanzlei an (Name, Telefon, Haupt-E-Mail, weitere Adressen, Ansprechpartner, „Gültig ab“/„Gültig bis“). Pflicht sind Name und Haupt-E-Mail. Die Themen „Lohnabrechnungen im System“ und „BWA / Auswertungen“ zeigen, was schon abgelegt ist, gefiltert nach Jahr bzw. Steuerberater. Lohnabrechnungen lassen sich zusätzlich nach Monat filtern, sie stehen zu 25 je Seite (neuester Monat zuerst), das Auge-Symbol öffnet die PDF als Vorschau im Browser, und der Stift korrigiert Bruttolohn oder PDF direkt in der Liste, siehe [Lohnabrechnung korrigieren](mitarbeiter-lohn.md#lohnabrechnung-korrigieren). Unter „Lohnabrechnungen im System“ legt „Sammel-PDF zuordnen“ eine PDF mit den Abrechnungen aller Mitarbeiter auf einmal ab, mehr dazu unter [Sammel-PDF zuordnen](mitarbeiter-lohn.md#sammel-pdf-zuordnen-alle-mitarbeiter-auf-einmal). Unter „BWA / Auswertungen“ zeigt jede Karte Monat und Jahr, ob die Datei für den Stundensatz zählt (Summen- und Saldenliste) oder nur abgelegt ist (Auswertung), wer sie gelesen hat, die Zahl der Kostenzeilen und ihre Summe. Ein Klick öffnet die Zeilen zum Prüfen und Ändern, „BWA hochladen“ legt eine PDF von Hand ab. Mehr dazu unter [Stundensatz ausrechnen](stundensatz-rechner.md#bwa-vom-steuerberater).
 
-Was im Hintergrund passiert: Kommt eine E-Mail von der Haupt-E-Mail oder einer der eingetragenen weiteren Adressen eines Steuerberaters, liest das Programm die PDF-Anhänge und legt BWA und Lohnabrechnungen dort ab. Mit dem Haken „Auch andere E-Mail-Adressen der Kanzlei erkennen“ gilt das auch für andere Absender derselben Kanzlei (gleicher Teil nach dem @); auf der Karte steht dann „Ganze Kanzlei wird erkannt“. Ohne Haken zählen nur die Haupt-E-Mail und die weiteren Adressen. Liegt die Kanzlei bei einem allgemeinen Anbieter wie gmx.de, web.de, t-online.de oder gmail.com, erkennt das Programm auch mit Haken nur die Haupt-E-Mail und die eingetragenen weiteren Adressen, nicht alle Absender dieses Anbieters – sonst würde jede fremde Mail von dort als Post vom Steuerberater gelten.
+Was im Hintergrund passiert: Kommt eine E-Mail von der Haupt-E-Mail oder einer der eingetragenen weiteren Adressen eines Steuerberaters, liest das Programm die PDF-Anhänge und legt BWA und Lohnabrechnungen dort ab. Ist der Schalter „Auch andere E-Mail-Adressen der Kanzlei erkennen“ an, gilt das auch für andere Absender derselben Kanzlei (gleicher Teil nach dem @); auf der Karte steht dann „Ganze Kanzlei wird erkannt“. Ausgeschaltet zählen nur die Haupt-E-Mail und die weiteren Adressen. Liegt die Kanzlei bei einem allgemeinen Anbieter wie gmx.de, web.de, t-online.de oder gmail.com, erkennt das Programm auch bei eingeschaltetem Schalter nur die Haupt-E-Mail und die eingetragenen weiteren Adressen, nicht alle Absender dieses Anbieters – sonst würde jede fremde Mail von dort als Post vom Steuerberater gelten.
 
 Löschen fragt nach und nennt den Namen. Der Steuerberater verschwindet aus der Liste, bereits abgelegte Lohnabrechnungen und BWA bleiben erhalten. Neue E-Mails dieser Kanzlei werden danach nicht mehr ausgewertet.
 

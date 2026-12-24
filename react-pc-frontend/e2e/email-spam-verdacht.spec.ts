@@ -169,7 +169,7 @@ test('KI-Einstellungen: Spam-Prüfung mit Tagesgrenze und Auswertung der letzten
         tage: 30, istSpamVonHand: 4, keinSpamVonHand: 1, automatischSpam: 57, kiPruefungen: 23, vielleichtSpamOffen: 2,
     }));
 
-    await page.goto('/einstellungen#ki');
+    await page.goto('/einstellungen#ki/funktionen');
     const spam = page.getByRole('list', { name: 'KI-Funktionen' }).getByRole('listitem', { name: 'Unklare E-Mails auf Spam prüfen' });
     await expect(spam.getByRole('switch', { name: 'Einschalten' })).toHaveAttribute('aria-checked', 'true');
     await expect(spam.getByText('Heute geprüft: 12 von 200')).toBeVisible();

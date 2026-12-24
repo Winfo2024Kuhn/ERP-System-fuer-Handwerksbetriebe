@@ -54,7 +54,7 @@ Der Geschäftsführer hat meist kein Zeitkonto. Damit der Stundensatz-Rechner tr
 
 - **Stundenlohn:** wie bisher. Bei bestehenden Mitarbeitern pflegt man ihn im Reiter „Stundenlohn-Verlauf“, auch rückwirkend.
 - **Fester Monatslohn:** Brutto im Monat, jeden Monat gleich. Pflichtfeld, mehr als 0 €.
-- **Minijob-Grenze:** nur bei Anstellungsart Minijob wählbar. Die Person bekommt in jedem Monat genau die Minijob-Grenze, die unter Firma → Lohn-Stammdaten für diesen Monat eingetragen ist (2026: 603 € im Monat). Steigt die Grenze, gilt ab dem neuen Monat automatisch der neue Betrag. Ist die Anstellungsart nicht mehr Minijob, verlangt das Programm vor dem Speichern eine andere Lohnart.
+- **Minijob-Grenze:** nur bei Anstellungsart Minijob wählbar. Die Person bekommt in jedem Monat genau die Minijob-Grenze, die unter Firma → Lohn-Stammdaten → Minijob-Grenze für diesen Monat eingetragen ist (2026: 603 € im Monat). Steigt die Grenze, gilt ab dem neuen Monat automatisch der neue Betrag. Ist die Anstellungsart nicht mehr Minijob, verlangt das Programm vor dem Speichern eine andere Lohnart.
 
 Bei Geschäftsführern gibt es keine Lohnart: Der Stundensatz-Rechner rechnet dort mit dem Wunschlohn.
 

@@ -1,50 +1,11 @@
 import React, { useState } from 'react';
-import { CheckCircle, Eye, EyeOff, Loader2, Save, XCircle } from 'lucide-react';
-import { Card } from '../ui/card';
+import { CheckCircle, Eye, EyeOff, Loader2, XCircle } from 'lucide-react';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
-import { Button } from '../ui/button';
 import { cn } from '../../lib/utils';
 import type { TestResult } from './settingsApi';
 
-/**
- * Optische Bausteine der Einstellungs-Bereiche.
- *
- * <p>Jeder Bereich (E-Mail, Dateien, KI, Zeiterfassung) lädt und speichert
- * eigenständig. Was sie teilen, ist rein optischer Natur: Karten-Kopf,
- * Passwortfeld mit Auge, Ergebnis-Banner eines Verbindungstests und der
- * Speichern-Knopf. Ohne diese Datei stünde derselbe Markup-Block viermal
- * im Projekt und würde beim nächsten Design-Wechsel viermal auseinanderlaufen.</p>
- */
-
-interface SettingsCardProps {
-    icon: React.ReactNode;
-    title: string;
-    /** Erklärung in Handwerker-Sprache, direkt unter der Überschrift. */
-    description?: React.ReactNode;
-    /** Optionaler Info-Knopf (`InfoButton`) direkt neben der Überschrift. */
-    info?: React.ReactNode;
-    children: React.ReactNode;
-    className?: string;
-}
-
-/** Karte mit Icon, Überschrift und Erklärtext — der Rahmen jedes Bereichs. */
-export function SettingsCard({ icon, title, description, info, children, className }: SettingsCardProps) {
-    const ueberschrift = (
-        <h3 className={cn('text-lg font-semibold text-slate-900 flex items-center gap-2', !info && 'mb-2')}>
-            {icon}
-            {title}
-        </h3>
-    );
-    return (
-        <Card className={cn('p-6', className)}>
-            {/* Der Info-Knopf steht neben, nicht in der Überschrift – sonst hieße die Überschrift für Screenreader „… Mehr zu: …“. */}
-            {info ? <div className="mb-2 flex items-center gap-1.5">{ueberschrift}{info}</div> : ueberschrift}
-            {description && <div className="text-sm text-slate-500 mb-5 space-y-2">{description}</div>}
-            {children}
-        </Card>
-    );
-}
+/** Kleine Bausteine der Einstellungs-Bereiche. Karte und Fußzeile kommen aus `components/themen`. */
 
 interface PasswordFieldProps {
     id: string;
@@ -155,35 +116,6 @@ export function TestResultBanner({ result, className }: { result: TestResult | n
                 <XCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
             )}
             {result.message}
-        </div>
-    );
-}
-
-interface SaveButtonProps {
-    onClick: () => void;
-    saving: boolean;
-    disabled?: boolean;
-    /** Tooltip – bei deaktiviertem Knopf: warum. */
-    title?: string;
-    /** Eindeutiger Name, wenn mehrere Speichern-Knöpfe auf einer Seite stehen. */
-    ariaLabel?: string;
-    children: React.ReactNode;
-}
-
-/** Rechtsbündiger Speichern-Knopf mit Ladekringel während des Speicherns. */
-export function SaveButton({ onClick, saving, disabled, title, ariaLabel, children }: SaveButtonProps) {
-    return (
-        <div className="flex justify-end mt-6">
-            <Button
-                onClick={onClick}
-                disabled={saving || disabled}
-                title={title}
-                aria-label={ariaLabel}
-                className="bg-rose-600 text-white border border-rose-600 hover:bg-rose-700"
-            >
-                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                {children}
-            </Button>
         </div>
     );
 }

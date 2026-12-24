@@ -40,14 +40,14 @@ describe('SpamAuswertung – Erkennung in den letzten 30 Tagen', () => {
         expect(await screen.findByText('In den letzten 30 Tagen gab es noch nichts zu zählen.')).toBeInTheDocument();
     });
 
-    it('zeigt bei einem Fehler einen Hinweis mit „Erneut laden“ und lädt neu', async () => {
+    it('zeigt bei einem Fehler einen Hinweis mit „Neu laden“ und lädt neu', async () => {
         const fetchMock = vi.fn()
             .mockResolvedValueOnce(antwort({ message: 'Die Auswertung konnte nicht geladen werden.' }, 500))
             .mockResolvedValueOnce(antwort(DATEN));
         vi.stubGlobal('fetch', fetchMock);
         zeichne();
         expect(await screen.findByRole('alert')).toHaveTextContent('Die Auswertung konnte nicht geladen werden.');
-        await userEvent.click(screen.getByRole('button', { name: 'Erneut laden' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Neu laden' }));
         expect(await screen.findByRole('list', { name: 'Erkennung in den letzten 30 Tagen' })).toBeInTheDocument();
     });
 

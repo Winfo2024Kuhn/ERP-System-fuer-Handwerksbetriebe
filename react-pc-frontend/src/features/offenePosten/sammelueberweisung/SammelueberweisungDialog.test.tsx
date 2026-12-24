@@ -69,10 +69,18 @@ describe('SammelueberweisungDialog', () => {
         render(<SammelueberweisungDialog canApprove={false} ids={[1]} onSchliessen={vi.fn()} onBezahltMarkiert={vi.fn()} />, { wrapper: Rahmen });
         const hinweis = await screen.findByRole('alert');
         expect(hinweis).toHaveTextContent('In den Firmendaten fehlt die eigene IBAN.');
-        expect(within(hinweis).getByRole('link', { name: 'Firmendaten öffnen' })).toHaveAttribute('href', '/firma');
+        expect(within(hinweis).getByRole('link', { name: 'Firmendaten öffnen' })).toHaveAttribute('href', '/firma?reiter=firma&unterreiter=bank');
         const knopf = screen.getByRole('button', { name: 'Datei herunterladen' });
         expect(knopf).toBeDisabled();
         expect(knopf).toHaveAccessibleDescription('In den Firmendaten fehlt die eigene IBAN.');
+    });
+
+    it('führt zu „Name und Anschrift“, wenn nur der Firmenname fehlt', async () => {
+        anmeldung.isAdmin = true;
+        antwort = { ...antwort, auftraggeberName: null, auftraggeberFehler: 'In den Firmendaten fehlt der Firmenname.' };
+        render(<SammelueberweisungDialog canApprove={false} ids={[1]} onSchliessen={vi.fn()} onBezahltMarkiert={vi.fn()} />, { wrapper: Rahmen });
+        const hinweis = await screen.findByRole('alert');
+        expect(within(hinweis).getByRole('link', { name: 'Firmendaten öffnen' })).toHaveAttribute('href', '/firma?reiter=firma&unterreiter=anschrift');
     });
 
     it('verweist ohne Admin-Recht auf einen Admin statt auf die gesperrte Seite „Firma“', async () => {

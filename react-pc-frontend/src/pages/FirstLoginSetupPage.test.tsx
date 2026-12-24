@@ -59,7 +59,7 @@ describe('Ersteinrichtung', () => {
         await zeige();
 
         expect(screen.getByText(/bitte richte jetzt den E-Mail-Server ein/)).toHaveTextContent(
-            'KI-Funktionen sind freiwillig – ohne Schlüssel bleiben sie aus, alles andere funktioniert.',
+            'KI-Funktionen sind freiwillig: Ohne Schlüssel bleiben sie aus, alles andere funktioniert.',
         );
         expect(screen.getByText(/Sobald der E-Mail-Server vollständig gespeichert ist/)).toBeInTheDocument();
         expect(screen.queryByText(/Gemini API und E-Mail-Server/)).not.toBeInTheDocument();

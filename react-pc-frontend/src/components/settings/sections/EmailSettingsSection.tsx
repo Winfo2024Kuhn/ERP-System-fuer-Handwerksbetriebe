@@ -1,3 +1,4 @@
+import type { BereichProps } from '../BereichThemen';
 import { PostfachSettings } from './postfach/PostfachSettings';
 
 /**
@@ -9,10 +10,6 @@ import { PostfachSettings } from './postfach/PostfachSettings';
  * trägt den Haken „Hauptpostfach“, das Rechnungs-Postfach den Haken „Für
  * Rechnungen &amp; Mahnungen“, und die Server-Angaben stehen je Postfach.</p>
  */
-export function EmailSettingsSection({ onSaved }: { onSaved?: () => void }) {
-    return (
-        <div className="space-y-6">
-            <PostfachSettings onSaved={onSaved} />
-        </div>
-    );
+export function EmailSettingsSection({ onSaved }: BereichProps) {
+    return <PostfachSettings onSaved={onSaved} />;
 }

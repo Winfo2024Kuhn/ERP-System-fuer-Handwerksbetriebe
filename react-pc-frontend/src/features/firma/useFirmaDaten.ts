@@ -1,8 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useConfirm, type ConfirmOptions } from '../../components/ui/confirm-dialog';
 import { useToast } from '../../components/ui/toast';
-import { firmenEntwurf, pruefeFirmenEntwurf } from './firmaEntwurf';
-import type { FirmaAendern, FirmenEntwurf, Firmeninformation, GewerkOption } from './firmaTypen';
+import { firmenEntwurf, istGeaendert, pruefeFirmenEntwurf } from './firmaEntwurf';
+import type { FirmaAendern, FirmenEntwurf, FirmenPruefFeld, Firmeninformation, GewerkOption } from './firmaTypen';
 
 /** Wo trotz neuer Einstellung zuerst die alte Umsatzsteuer gilt. */
 const ausnahmen = (bisher: 'mit' | 'ohne') => `Gibt es im Auftrag schon eine Rechnung ${bisher} Umsatzsteuer, entsteht auch die nächste so, `
@@ -23,15 +23,17 @@ export function useFirmaDaten() {
     const toast = useToast();
     const confirm = useConfirm();
     const showError = toast.error;
-    const [firma, setFirma] = useState<FirmenEntwurf | null>(null);
-    /** Zuletzt gespeicherter Schalterstand; weicht der Entwurf ab, fragt das Speichern nach. */
-    const [kleinunternehmerGespeichert, setKleinunternehmerGespeichert] = useState(false);
+    /**
+     * Entwurf und zuletzt gespeicherter Stand (für „Ungespeichert“, „Verwerfen“ und die Rückfrage zum Kleinunternehmer).
+     * Zusammen gehalten, damit „Verwerfen“ immer den neuesten gespeicherten Stand nimmt.
+     */
+    const [{ firma, gespeichert }, setStand] = useState<{ firma: FirmenEntwurf | null; gespeichert: FirmenEntwurf | null }>({ firma: null, gespeichert: null });
     const [gewerke, setGewerke] = useState<GewerkOption[]>([]);
     const [speichert, setSpeichert] = useState(false);
 
     const setzeGespeichert = useCallback((daten: Firmeninformation) => {
-        setFirma(firmenEntwurf(daten));
-        setKleinunternehmerGespeichert(daten.kleinunternehmer === true);
+        const stand = firmenEntwurf(daten);
+        setStand({ firma: stand, gespeichert: stand });
     }, []);
 
     // Die Ladefunktionen sind Promise-Ketten: Zustand wird erst gesetzt, wenn die Antwort da ist.
@@ -56,17 +58,33 @@ export function useFirmaDaten() {
         }), [showError]);
 
     const aendern: FirmaAendern = useCallback(
-        (teil) => setFirma(prev => (prev ? { ...prev, ...teil } : prev)),
+        (teil) => setStand(prev => (prev.firma ? { ...prev, firma: { ...prev.firma, ...teil } } : prev)),
         [],
     );
 
-    /** Prüft und speichert; `true`, wenn der Server gespeichert hat. */
-    const speichern = async (): Promise<boolean> => {
+    /** Hochladen und Löschen des Logos wirken sofort auf dem Server, also auch auf den gespeicherten Stand. */
+    const logoGeaendert = useCallback((logoDateiname: string) => {
+        const uebernehmen = (prev: FirmenEntwurf | null) => (prev ? { ...prev, logoDateiname } : prev);
+        setStand(prev => ({ firma: uebernehmen(prev.firma), gespeichert: uebernehmen(prev.gespeichert) }));
+    }, []);
+
+    const verwerfen = useCallback(() => setStand(prev => ({ ...prev, firma: prev.gespeichert })), []);
+    const ungespeichert = useMemo(() => !!firma && !!gespeichert && istGeaendert(firma, gespeichert), [firma, gespeichert]);
+
+    /**
+     * Prüft und speichert; `true`, wenn der Server gespeichert hat.
+     * Hält die Prüfung an, bekommt `beiPruefFehler` das Feld (die Seite öffnet dann dessen Thema).
+     */
+    const speichern = async (beiPruefFehler?: (feld: FirmenPruefFeld) => void): Promise<boolean> => {
         if (!firma) return false;
         const pruefung = pruefeFirmenEntwurf(firma);
-        if (!pruefung.ok) { toast.error(pruefung.meldung); return false; }
+        if (!pruefung.ok) {
+            toast.error(pruefung.meldung);
+            beiPruefFehler?.(pruefung.feld);
+            return false;
+        }
         const kleinunternehmer = firma.kleinunternehmer === true;
-        if (kleinunternehmer !== kleinunternehmerGespeichert && !(await confirm(rueckfrageKleinunternehmer(kleinunternehmer)))) return false;
+        if (kleinunternehmer !== (gespeichert?.kleinunternehmer === true) && !(await confirm(rueckfrageKleinunternehmer(kleinunternehmer)))) return false;
         setSpeichert(true);
         try {
             const res = await fetch('/api/firma', {
@@ -90,5 +108,5 @@ export function useFirmaDaten() {
         }
     };
 
-    return { firma, gewerke, speichert, ladeFirma, ladeGewerke, aendern, speichern };
+    return { firma, gespeichert, ungespeichert, gewerke, speichert, ladeFirma, ladeGewerke, aendern, logoGeaendert, verwerfen, speichern };
 }

@@ -63,13 +63,13 @@ test('Einstellungen → Kalender: Frist einstellen und festlegen, wer Urlaub sie
     const von = page.getByLabel('Frist von (Werktage)');
     await von.fill('9');
     await expect(page.getByRole('alert')).toHaveText('‚Von‘ darf nicht größer als ‚Bis‘ sein.');
-    await expect(page.getByRole('button', { name: 'Frist speichern' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled();
     await von.fill('3');
 
     // Bis auf 5: Beispiel rechnet neu, Speichern schickt Frist und unveränderte Regeln.
     await page.getByLabel('Frist bis (Werktage)').fill('5');
     await expect(page.getByText('Kommt heute eine Anfrage, steht der Termin am Montag, 21.12.')).toBeVisible();
-    await page.getByRole('button', { name: 'Frist speichern' }).click();
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect(page.getByText('Frist für Website-Anfragen gespeichert.')).toBeVisible();
     expect(puts).toEqual([{ ...EINSTELLUNGEN, anfrageFrist: { aktiv: true, vonWerktage: 3, bisWerktage: 5 } }]);
 
@@ -79,15 +79,16 @@ test('Einstellungen → Kalender: Frist einstellen und festlegen, wer Urlaub sie
     await designPruefung(page, testInfo, 'einstellungen-kalender-info');
     await page.keyboard.press('Escape');
 
-    // Urlaub nur für die Werkstatt.
+    // Urlaub nur für die Werkstatt: eigenes Thema im Verzeichnis.
+    await page.getByRole('link', { name: /Wer sieht was/ }).click();
+    await expect(page).toHaveURL(/#kalender\/sichtbarkeit$/);
     const urlaub = page.getByRole('group', { name: 'Urlaub' });
     await urlaub.getByRole('radio', { name: 'Nur Abteilungen' }).click();
     await expect(urlaub).toContainText('Keine Abteilung gewählt');
     await urlaub.getByRole('button', { name: 'Werkstatt' }).click();
     await expect(urlaub.getByRole('button', { name: 'Werkstatt' })).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: 'Sichtbarkeit speichern' }).scrollIntoViewIfNeeded();
     await designPruefung(page, testInfo, 'einstellungen-kalender-sichtregeln');
-    await page.getByRole('button', { name: 'Sichtbarkeit speichern' }).click();
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect(page.getByText('Sichtbarkeit im Kalender gespeichert.')).toBeVisible();
     expect(puts).toHaveLength(2);
     expect((puts[1] as typeof EINSTELLUNGEN).sichtregeln[0]).toEqual({ art: 'URLAUB', nurAbteilungen: true, abteilungIds: [1] });
