@@ -1,7 +1,7 @@
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 import { abstandFusszeileUnten, scrollweg, stubbeEinstellungen } from './hilfen/einstellungen';
-import { inhalt } from './hilfen/seite';
+import { einheitlicheSchrift, inhalt } from './hilfen/seite';
 
 /**
  * Aufbau der System-Einstellungen: Reiter oben, Verzeichnis links, rechts genau
@@ -121,6 +121,7 @@ test('Übliche Themen passen auf 14 Zoll ohne Scrollen', async ({ page }) => {
     for (const thema of PASST_AUF_EINEN_SCHIRM) {
         await page.goto('about:blank');
         await page.goto(`/einstellungen#${thema}`);
+        await einheitlicheSchrift(page);
         await expect(inhalt(page).getByRole('heading', { level: 3 }).first()).toBeVisible();
         await expect(inhalt(page).locator('.animate-spin, [class*="animate-pulse"]')).toHaveCount(0);
         const weg = await scrollweg(page);
