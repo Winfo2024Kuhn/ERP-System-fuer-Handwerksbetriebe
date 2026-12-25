@@ -97,8 +97,8 @@ public class LieferantDokumentImportController {
         if (mobile != null && !MobileObjectAccessService.istErlaubterMobilScan(datei)) {
             return ResponseEntity.badRequest().body(Map.of("message", "Bitte ein Foto oder PDF hochladen."));
         }
-        // Duplikat-Prüfung: Dokumentnummer muss pro Lieferant eindeutig sein
-        if (importService.nummerVergeben(id, request.getDokumentNummer())) {
+        // Duplikat-Prüfung: je Lieferant und Dokumentart gibt es jede Nummer nur einmal
+        if (importService.nummerVergeben(id, request.getDokumentNummer(), typ, request.getBetragBrutto())) {
             var ergaenzt = importService.ergaenzeVorhandenenBeleg(id, request.getDokumentNummer(), typ, datei,
                     mobile != null);
             if (ergaenzt.isPresent()) {

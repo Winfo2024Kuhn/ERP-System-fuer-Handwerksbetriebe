@@ -1,0 +1,22 @@
+package org.example.kalkulationsprogramm.dto.Bestellung;
+
+import org.example.kalkulationsprogramm.dto.BelegDto;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+/** Zeile in „Belegkosten zuordnen“. */
+public class BelegZuordnungDto {
+    public Long id;
+    public String belegNummer;
+    public LocalDate belegDatum;
+    public String beschreibung;
+    public BigDecimal betragNetto;
+    public BigDecimal betragBrutto;
+    public String lieferantName;
+    public String originalDateiname;
+    public String mimeType;
+    public String pdfUrl;
+    /** Vorschlag für die Kostenstelle oder {@code null}; wird nie von selbst gespeichert. */
+    public BelegDto.VorschlagDto vorschlagKostenstelle;
+}

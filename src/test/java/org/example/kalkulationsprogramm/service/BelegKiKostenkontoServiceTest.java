@@ -489,23 +489,21 @@ class BelegKiKostenkontoServiceTest {
     }
 
     @Test
-    void projektKostenstelleWirdNichtAutomatischGesetzt() {
-        // Schutz des Bestellungs-Workflows: Projekt-Material darf NIE automatisch
-        // in den Gemeinkosten-Topf wandern, egal wie sicher die KI ist.
+    void kostenstelleBleibtAuchBeiHoechsterSicherheitNurVorschlag() {
+        // Kosten ordnet nur ein Mensch zu, in Bestellungen. Auch bei Fixkosten.
         BelegKiKostenkontoService svc = service();
-        Kostenstelle projekt = new Kostenstelle();
-        projekt.setId(3L);
-        projekt.setBezeichnung("Projekt Halle Nord");
-        projekt.setAktiv(true);
-        projekt.setIstFixkosten(false);
-        projekt.setIstInvestition(false);
-        Mockito.when(kostenstelleRepository.findById(3L)).thenReturn(Optional.of(projekt));
+        Kostenstelle fixkosten = new Kostenstelle();
+        fixkosten.setId(3L);
+        fixkosten.setAktiv(true);
+        fixkosten.setIstFixkosten(true);
+        Mockito.lenient().when(kostenstelleRepository.findById(3L)).thenReturn(Optional.of(fixkosten));
 
         Beleg beleg = new Beleg();
         svc.wendeErgebnisAn(beleg, new BelegKiKostenkontoService.AgentErgebnis(
                 3L, null, new BigDecimal("0.99"), "Stahlprofile"));
 
         assertThat(beleg.getKostenstelle()).isNull();
+        assertThat(beleg.getKiVorgeschlagenerKostenstelleId()).isEqualTo(3L);
     }
 
     @Test

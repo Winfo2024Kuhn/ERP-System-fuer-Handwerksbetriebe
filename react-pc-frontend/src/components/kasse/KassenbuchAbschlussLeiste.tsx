@@ -187,7 +187,7 @@ function MonatsabschlussDialog({ jahr, monat, onClose, onFertig }: {
                     <p className="text-sm text-slate-600">
                         Beim Abschluss bekommt jede geprüfte Buchung dieses Monats ihre dauerhafte
                         Nummer. Danach sind Datum, Betrag, MwSt, Art der Buchung, Zahlungsart und
-                        Verwendungszweck gesperrt. Kontierung (Sachkonto, Kostenstelle) bleibt änderbar.
+                        Verwendungszweck gesperrt. Das Konto kannst du auch danach noch ändern.
                     </p>
 
                     {vorschau.hindernisse.length > 0 && (

@@ -42,16 +42,9 @@ public class BelegDto {
         private String sachkontoBezeichnung;
         private String sachkontoNummer;
         private String sachkontoTyp;
-        // Echte Zuordnung Kostenstelle ("wofuer war die Ausgabe")
-        private Long kostenstelleId;
-        private String kostenstelleBezeichnung;
-        private String kostenstelleTyp;
-        private Boolean kostenstelleIstFixkosten;
         private String kiVorgeschlagenerLieferant;
         private BigDecimal kiConfidence;
-        // KI-Agent-Vorschlag fuer Kostenstelle + Sachkonto (aus DB-Liste gewaehlt)
-        private Long kiVorgeschlagenerKostenstelleId;
-        private String kiVorgeschlagenerKostenstelleBezeichnung;
+        // KI-Agent-Vorschlag fuer das Sachkonto (aus DB-Liste gewaehlt)
         private Long kiVorgeschlagenerSachkontoId;
         private String kiVorgeschlagenerSachkontoBezeichnung;
         private BigDecimal kiKostenkontoConfidence;
@@ -77,10 +70,6 @@ public class BelegDto {
         private BigDecimal betragFirmaBrutto;
         private BigDecimal betragFirmaMwst;
         private List<PositionResponse> positionen;
-        // Kostenstellen-Splits (#60): mehrere Kostenstellen pro Beleg mit
-        // Prozent/Absolut-Verteilung und optionaler Streckung ueber mehrere
-        // Jahre. Wenn leer, gilt weiterhin die Einzel-Kostenstelle (kostenstelleId).
-        private List<KostenstellenSplitDto> kostenstellenSplits;
         // Festschreibung (GoBD): sobald festgeschrieben, sperrt das Frontend
         // Datum, Betrag, MwSt, Art der Buchung, Zahlungsart, Verwendungszweck
         // und Belegnummer. Die Kontierung bleibt bedienbar.
@@ -109,31 +98,11 @@ public class BelegDto {
         private Boolean eingangsrechnungBezahlt;
         private LocalDate eingangsrechnungBezahltAm;
         private VorschlagDto vorschlagSachkonto;
-        private VorschlagDto vorschlagKostenstelle;
-    }
-
-    /**
-     * Ein Kostenstellen-Anteil am Beleg (Issue #60). Beim Speichern reicht
-     * eines von {@code prozent} und {@code absoluterBetrag}; das andere bleibt
-     * null. {@code berechneterBetrag} ist read-only und wird vom Backend
-     * gesetzt. {@code streckungJahre} > 1 streckt den Anteil ueber mehrere
-     * Auswertungsjahre — Default 1 (kein Streck-Effekt).
-     */
-    @Data
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class KostenstellenSplitDto {
-        private Long id;
-        private Long kostenstelleId;
-        private String kostenstelleBezeichnung;
-        private Boolean kostenstelleIstFixkosten;
-        private Integer prozent;
-        private BigDecimal absoluterBetrag;
-        private BigDecimal berechneterBetrag;
-        private String beschreibung;
-        private Integer streckungJahre;
-        private Integer streckungStartJahr;
+        /**
+         * Nur in der Antwort auf das Speichern (PUT), sonst null: OFFENE_POSTEN, BESTELLUNGEN, SCHON_VORHANDEN oder
+         * UNVERAENDERT, siehe {@code service/beleg/BelegUebernahme}.
+         */
+        private String uebernahme;
     }
 
     /**
@@ -226,20 +195,18 @@ public class BelegDto {
         private BigDecimal betragBrutto;
         private BigDecimal mwstSatz;
         private String zahlungsart;
+        // null = unveraendert, 0 oder negativ = Lieferant entfernen
         private Long lieferantId;
+        // RECHNUNG, GUTSCHRIFT, LIEFERSCHEIN, ANGEBOT, AUFTRAGSBESTAETIGUNG oder SONSTIG; null = unveraendert
+        private String dokumentTyp;
         private Long sachkontoId;
-        private Long kostenstelleId;
         private String notiz;
         // Wechsel zwischen VOLLSTAENDIG <-> TEILWEISE am PC moeglich, falls der
         // Buchhalter nachtraeglich umschwenkt (z.B. urspruenglich VOLLSTAENDIG
         // gescannt, jetzt doch nur Teile fuer Firma).
         private String aufteilungsModus;
-        // Kostenstellen-Splits (#60). null = "nicht aenderbar" (Liste bleibt
-        // unveraendert), leere Liste = "alle bestehenden Splits loeschen".
-        private List<KostenstellenSplitDto> kostenstellenSplits;
-        // Zahlungsstatus-Aenderung beim Pruefen (Task 5): "BEZAHLT"/"OFFEN" +
-        // Datum, wenn der Buchhalter eine offene Eingangsrechnung als
-        // bezahlt markiert.
+        // "BEZAHLT"/"OFFEN" + Datum aus dem Pruef-Fenster; schlaegt immer die KI.
+        // OFFEN braucht einen Lieferanten.
         private String zahlungsstatus;
         private LocalDate bezahltAm;
     }

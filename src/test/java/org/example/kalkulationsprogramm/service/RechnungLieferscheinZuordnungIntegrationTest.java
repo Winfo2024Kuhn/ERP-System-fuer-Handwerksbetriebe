@@ -53,6 +53,14 @@ import jakarta.persistence.EntityManager;
 @Import({ DokumentAnalyseService.class, LieferantDokumentAbgleich.class,
         org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich.class, RechnungsVorschlagService.class, KettenVorschlagService.class,
         BelegZuordnungService.class, BelegKiAnalyseService.class, SystemSettingsService.class,
+        org.example.kalkulationsprogramm.service.beleg.BelegKette.class,
+        org.example.kalkulationsprogramm.service.beleg.ScanDokumentAnlage.class,
+        org.example.kalkulationsprogramm.service.beleg.ScanDokumentEntfernung.class,
+        org.example.kalkulationsprogramm.service.beleg.ScanDokumentSperren.class,
+        org.example.kalkulationsprogramm.service.beleg.DoppelSuche.class,
+        org.example.kalkulationsprogramm.service.beleg.BelegKostenUmzug.class,
+        org.example.kalkulationsprogramm.service.beleg.KostenstellenVorschlag.class,
+        LieferantVorauskasseAutoAssigner.class,
         BestellungsUebersichtController.class, BestellungsUebersichtService.class,
         LieferantDokumentPositionService.class, LieferantDokumentPositionLeser.class,
         LieferantDokumentZuordnungService.class, LieferantDokumentDateiService.class,
@@ -84,6 +92,7 @@ class RechnungLieferscheinZuordnungIntegrationTest {
     @Autowired private DokumentAnalyseService analyseService;
     @Autowired private RechnungsVorschlagService vorschlagService;
     @Autowired private BelegKiAnalyseService belegKiAnalyseService;
+    @Autowired private BestellungsUebersichtService uebersichtService;
     @Autowired private SystemSettingsService systemSettingsService;
     @Autowired private BestellungsUebersichtController uebersichtController;
     @Autowired private LieferantDokumentRepository dokumentRepository;
@@ -400,5 +409,27 @@ class RechnungLieferscheinZuordnungIntegrationTest {
 
         assertThat(dokumentRepository.findByBelegId(beleg.getId())).isEmpty();
         assertThat(dokumentRepository.findAll()).hasSize(1);
+    }
+
+    @Test
+    void scansMitLieferantStehenInDerBestelluebersicht_jeNachArt() {
+        Beleg rechnung = beleg(lieferant);
+        doReturn(kiRechnung("Muster GmbH")).when(analyseSpy).analyzeFile(any(), anyString());
+        belegKiAnalyseService.analysiereBelegAsync(rechnung.getId());
+        Beleg angebot = beleg(lieferant);
+        LieferantDokumentDto.AnalyzeResponse kiAngebot = kiRechnung("Muster GmbH");
+        kiAngebot.setDokumentTyp(LieferantDokumentTyp.ANGEBOT);
+        kiAngebot.setDokumentNummer("AN-44000888");
+        kiAngebot.setReferenzNummer(null);
+        doReturn(kiAngebot).when(analyseSpy).analyzeFile(any(), anyString());
+        belegKiAnalyseService.analysiereBelegAsync(angebot.getId());
+        speichern();
+
+        var uebersicht = uebersichtService.ladeUebersicht(EnumSet.allOf(LieferantDokumentTyp.class));
+
+        assertThat(uebersicht.offeneAnfragen()).flatExtracting(k -> k.dokumente()).extracting("dokumentNummer")
+                .containsExactly("AN-44000888");
+        assertThat(uebersicht.abgeschlossen()).flatExtracting(k -> k.dokumente()).extracting("dokumentNummer")
+                .containsExactly("RE-33000777");
     }
 }

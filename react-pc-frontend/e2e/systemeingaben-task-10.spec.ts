@@ -9,7 +9,7 @@ test('Finanzen: Kommawerte, Zahlpflicht, eigene Picker und Kassenmeldungen', asy
     }[] = [];
     const native: string[] = [];
     page.on('dialog', async (d) => { native.push(d.type()); await d.dismiss(); });
-    const beleg = { id: 1, belegNummer: 'TEST-BELEG', belegKategorie: 'SONSTIGER_BELEG', status: 'NEU', kiAnalyseStatus: 'DONE', uploadDatum: '2026-09-09T10:00:00', belegDatum: '2026-09-09', betragBrutto: 0, betragNetto: 10, mwstSatz: 19, zahlungsart: 'Bar', kostenstellenSplits: [{ kostenstelleId: 1, prozent: 0, absoluterBetrag: null, streckungJahre: 1, streckungStartJahr: 2026 }] };
+    const beleg = { id: 1, belegNummer: 'TEST-BELEG', belegKategorie: 'SONSTIGER_BELEG', status: 'NEU', kiAnalyseStatus: 'DONE', uploadDatum: '2026-09-09T10:00:00', belegDatum: '2026-09-09', betragBrutto: 0, betragNetto: 10, mwstSatz: 19, zahlungsart: 'Bar' };
     await page.route('**/api/**', async (route) => {
         const path = new URL(route.request().url()).pathname;
         let body: unknown = [];
@@ -19,8 +19,6 @@ test('Finanzen: Kommawerte, Zahlpflicht, eigene Picker und Kassenmeldungen', asy
             body = listenSeite([beleg], route.request().url());
         if (path === '/api/buchhaltung/belege/1')
             body = beleg;
-        if (path === '/api/bestellungen-uebersicht/kostenstellen')
-            body = [{ id: 1, bezeichnung: 'Testwerkstatt' }];
         if (path === '/api/buchhaltung/kasse/saldo')
             body = { saldo: 400, mindestbestand: 0 };
         if (path === '/api/buchhaltung/kassenbuch')
@@ -62,12 +60,6 @@ test('Finanzen: Kommawerte, Zahlpflicht, eigene Picker und Kassenmeldungen', asy
     await save.click();
     expect(writes).toHaveLength(0);
     await amount.fill('12,50');
-    const split = page.getByRole('textbox', { name: 'Anteil Split 1 (%)' });
-    await split.focus();
-    await expect(split).toHaveValue('');
-    await save.click();
-    expect(writes).toHaveLength(0);
-    await split.fill('100');
     await page.getByRole('button', { name: /Mehr Details/ }).click();
     const netto = page.getByRole('textbox', { name: 'Netto (€)' });
     await netto.focus();

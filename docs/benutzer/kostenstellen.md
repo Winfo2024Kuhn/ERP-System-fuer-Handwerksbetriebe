@@ -1,6 +1,6 @@
 # Kostenstellen
 
-Unter **Finanzen & Controlling → Kostenstellen** steht, wofür der Betrieb Geld ausgibt: je Kostenstelle die Kosten aus Lieferantenrechnungen und aus „Belege & Kasse“, mit Vergleich zum Vorjahr. Die Seite wertet nur aus. Gebucht wird weiterhin am Beleg, über die Zuordnung zu einer Kostenstelle.
+Unter **Finanzen & Controlling → Kostenstellen** steht, wofür der Betrieb Geld ausgibt: je Kostenstelle die Kosten aus Lieferantenrechnungen und aus „Belege & Kasse“, mit Vergleich zum Vorjahr. Die Seite wertet nur aus. Zugeordnet werden Rechnungen und Belege unter **Projektmanagement → Bestellungen**, siehe [Bestellungen](bestellungen.md).
 
 ## Übersicht
 

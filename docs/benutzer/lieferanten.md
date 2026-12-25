@@ -1,6 +1,6 @@
 # Lieferanten
 
-Unter **Vorlagen & Stammdaten → Lieferanten** stehen alle Lieferanten mit ihren Belegen: Angebote, Auftragsbestätigungen, Lieferscheine, Rechnungen und Werkstoffzeugnisse. Die meisten Belege kommen von selbst aus den E-Mails. Jeder angemeldete Benutzer darf Lieferanten anlegen und ändern; welche Belege jemand sieht, hängt an den Rechten seiner Abteilung. Rechnungen von Lieferanten bezahlt man unter [Offene Posten](offene-posten-und-mahnungen.md).
+Unter **Vorlagen & Stammdaten → Lieferanten** stehen alle Lieferanten mit ihren Belegen: Angebote, Auftragsbestätigungen, Lieferscheine, Rechnungen und Werkstoffzeugnisse. Die meisten Belege kommen von selbst aus den E-Mails. Gescannte Belege kommen dazu, sobald in „Belege & Kasse“ der Lieferant eingetragen ist. Jeder angemeldete Benutzer darf Lieferanten anlegen und ändern; welche Belege jemand sieht, hängt an den Rechten seiner Abteilung. Rechnungen von Lieferanten bezahlt man unter [Offene Posten](offene-posten-und-mahnungen.md).
 
 ## Lieferanten finden
 

@@ -301,6 +301,20 @@ export function listenSeite<T>(alle: T[], url: URL | string): { eintraege: T[]; 
 }
 
 /**
+ * Knopf „Belegkosten zuordnen“ auf der Seite Bestellungen: Belege ohne Lieferant, Standard keine.
+ * Ein Auffangnetz mit `[]` ergäbe sonst einen Fehler-Toast. Gesucht wird wie beim Server in
+ * Nummer, Beschreibung und Dateiname. NACH dem Auffangnetz aufrufen.
+ */
+export async function stubbeOffeneBelege(page: Page, belege: () => Record<string, unknown>[] = () => []): Promise<void> {
+    await page.route('**/api/bestellungen-uebersicht/belege-offen?*', route => {
+        const url = new URL(route.request().url());
+        const suche = (url.searchParams.get('suche') ?? '').toLowerCase();
+        const treffer = belege().filter(b => `${b.belegNummer ?? ''} ${b.beschreibung ?? ''} ${b.originalDateiname ?? ''}`.toLowerCase().includes(suche));
+        return json(route, listenSeite(treffer, url));
+    });
+}
+
+/**
  * Reiter „Neue Artikelnummern“ der Lieferanten-Detailansicht: Standard ist eine leere
  * Liste, dann bleibt der Reiter verborgen. Jede Lieferanten-Detailseite lädt die Liste;
  * ein Auffangnetz mit `[]` oder 404 ergäbe sonst einen Fehler-Toast. Wie

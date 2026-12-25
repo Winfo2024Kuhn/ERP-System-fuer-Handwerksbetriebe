@@ -3,15 +3,12 @@ package org.example.kalkulationsprogramm.service.beleg;
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegKategorie;
 import org.example.kalkulationsprogramm.domain.BelegStatus;
-import org.example.kalkulationsprogramm.domain.Kostenstelle;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.mapper.BelegMapper;
 import org.example.kalkulationsprogramm.service.*;
-import org.example.kalkulationsprogramm.repository.BelegKostenstellenAnteilRepository;
 import org.example.kalkulationsprogramm.repository.BelegPositionRepository;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
-import org.example.kalkulationsprogramm.repository.KostenstelleRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
@@ -29,7 +26,6 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -48,13 +44,11 @@ class BelegKasseMindestbestandTest {
     @Mock private BelegRepository belegRepository;
     @Mock private LieferantenRepository lieferantenRepository;
     @Mock private SachkontoRepository sachkontoRepository;
-    @Mock private KostenstelleRepository kostenstelleRepository;
-    @Mock private BelegZuordnungService zuordnungService;
+    @Mock private BelegKette kette;
     @Mock private LieferantDokumentRepository lieferantDokumentRepository;
     @Mock private BelegSplitService belegSplitService;
     @Mock private BelegPositionRepository belegPositionRepository;
     @Mock private KasseSaldoService kasseSaldoService;
-    @Mock private BelegKostenstellenAnteilRepository belegKostenstellenAnteilRepository;
     // Seit der Festschreibung schreibt jeder Vorgang einen Protokolleintrag und
     // prueft, ob der Monat schon abgeschlossen ist. Beides wird hier gemockt --
     // getestet wird es in KassenbuchFestschreibungTest.
@@ -66,14 +60,10 @@ class BelegKasseMindestbestandTest {
 
     @BeforeEach
     void setUp() {
-        BelegMapper mapper = new BelegMapper(lieferantDokumentRepository, kostenstelleRepository, sachkontoRepository,
-                belegPositionRepository, belegKostenstellenAnteilRepository,
-                new BelegVorschlagService(belegRepository, sachkontoRepository, kostenstelleRepository));
+        BelegMapper mapper = new BelegMapper(lieferantDokumentRepository, sachkontoRepository,
+                belegPositionRepository, new BelegVorschlagService(belegRepository, sachkontoRepository));
         bearbeitung = new BelegBearbeitung(belegRepository, lieferantenRepository, sachkontoRepository,
-                kostenstelleRepository, lieferantDokumentRepository, zuordnungService, belegSplitService,
-                kasseSaldoService, auditService, schreibschutz,
-                new BelegKostenstellenAufteilung(belegKostenstellenAnteilRepository, kostenstelleRepository),
-                null, mapper);
+                belegSplitService, kasseSaldoService, auditService, schreibschutz, kette, null, mapper);
         umbuchung = new BelegUmbuchung(belegRepository, sachkontoRepository, kasseSaldoService, auditService, schreibschutz);
 
         org.mockito.Mockito.lenient()
@@ -85,7 +75,7 @@ class BelegKasseMindestbestandTest {
     @DisplayName("updateBeleg: Validierung einer KASSE_AUSGABE unter Mindestbestand -> KasseUnterdeckungException")
     void updateBeleg_kasseAusgabeUnterdeckung_wirftException() {
         Beleg vorher = bar(BelegStatus.NEU, BelegKategorie.KASSE_AUSGABE, "1000.00");
-        given(belegRepository.findById(1L)).willReturn(Optional.of(vorher));
+        given(belegRepository.findByIdZumAendern(1L)).willReturn(Optional.of(vorher));
         given(kasseSaldoService.projiziereSaldo(any(), any(), any(), any()))
                 .willReturn(new BigDecimal("-500.00"));
         org.mockito.Mockito.doThrow(new KasseUnterdeckungException(
@@ -104,7 +94,7 @@ class BelegKasseMindestbestandTest {
     @DisplayName("updateBeleg: Unkritische Aenderung (Status bleibt NEU) -> keine Saldo-Pruefung")
     void updateBeleg_statusBleibtNeu_keinePruefung() {
         Beleg vorher = bar(BelegStatus.NEU, BelegKategorie.KASSE_AUSGABE, "1000.00");
-        given(belegRepository.findById(1L)).willReturn(Optional.of(vorher));
+        given(belegRepository.findByIdZumAendern(1L)).willReturn(Optional.of(vorher));
 
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setBeschreibung("neuer Text");
@@ -117,27 +107,10 @@ class BelegKasseMindestbestandTest {
     }
 
     @Test
-    @DisplayName("updateBeleg: Kassen-Umbuchung kann keine Kostenstelle erhalten")
-    void updateBeleg_kassenUmbuchungMitKostenstelle_wirftException() {
-        Beleg vorher = bar(BelegStatus.NEU, BelegKategorie.PRIVATEINLAGE, "100.00");
-        vorher.setIstUmbuchung(true);
-        given(belegRepository.findById(1L)).willReturn(Optional.of(vorher));
-
-        BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
-        req.setKostenstelleId(7L);
-
-        assertThatThrownBy(() -> bearbeitung.aendern(1L, req, mitarbeiter()))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("keiner Kostenstelle");
-        verify(belegRepository, never()).save(any());
-        verify(belegKostenstellenAnteilRepository, never()).save(any());
-    }
-
-    @Test
     @DisplayName("updateBeleg: Wechsel auf Nicht-Bar-Kategorie -> keine Unterdeckung moeglich")
     void updateBeleg_wechselAufNichtBar_keinePruefung() {
         Beleg vorher = bar(BelegStatus.NEU, BelegKategorie.KASSE_AUSGABE, "1000.00");
-        given(belegRepository.findById(1L)).willReturn(Optional.of(vorher));
+        given(belegRepository.findByIdZumAendern(1L)).willReturn(Optional.of(vorher));
 
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setStatus("VALIDIERT");
@@ -152,7 +125,7 @@ class BelegKasseMindestbestandTest {
     @DisplayName("updateBeleg: validierte KASSE_EINNAHME mit ausreichend Saldo -> ok")
     void updateBeleg_kasseEinnahmeImLimit_speichert() {
         Beleg vorher = bar(BelegStatus.NEU, BelegKategorie.KASSE_EINNAHME, "300.00");
-        given(belegRepository.findById(1L)).willReturn(Optional.of(vorher));
+        given(belegRepository.findByIdZumAendern(1L)).willReturn(Optional.of(vorher));
         given(kasseSaldoService.projiziereSaldo(any(), any(), any(), any()))
                 .willReturn(new BigDecimal("300.00"));
         // assertSaldoMindestens... wirft nicht — Default-Verhalten
@@ -225,138 +198,6 @@ class BelegKasseMindestbestandTest {
 
         assertThatThrownBy(() -> umbuchung.anlegen(req, mitarbeiter()))
                 .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    // ===================== Kostenstellen-Splits-Validierung (Issue #60) =====================
-
-    @Test
-    @DisplayName("Splits: Summe Prozent > 100 -> IllegalArgumentException, kein Split-Save")
-    void splits_prozentSumme_ueberSchreitet100_wirft() {
-        Beleg vorher = bar(BelegStatus.NEU, BelegKategorie.SONSTIGER_BELEG, "100.00");
-        given(belegRepository.findById(1L)).willReturn(Optional.of(vorher));
-
-        BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
-        req.setKostenstellenSplits(java.util.List.of(
-                split(7L, 60, null),
-                split(8L, 50, null)));
-
-        assertThatThrownBy(() -> bearbeitung.aendern(1L, req, mitarbeiter()))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("100%");
-        verify(belegKostenstellenAnteilRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("Splits: Prozent UND Absolut gleichzeitig -> IllegalArgumentException")
-    void splits_prozentUndAbsolutGleichzeitig_wirft() {
-        Beleg vorher = bar(BelegStatus.NEU, BelegKategorie.SONSTIGER_BELEG, "100.00");
-        given(belegRepository.findById(1L)).willReturn(Optional.of(vorher));
-
-        BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
-        req.setKostenstellenSplits(java.util.List.of(split(7L, 50, new BigDecimal("10.00"))));
-
-        assertThatThrownBy(() -> bearbeitung.aendern(1L, req, mitarbeiter()))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("prozent ODER absoluterBetrag");
-        verify(belegKostenstellenAnteilRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("Splits: weder Prozent NOCH Absolut -> IllegalArgumentException")
-    void splits_wederProzentNochAbsolut_wirft() {
-        Beleg vorher = bar(BelegStatus.NEU, BelegKategorie.SONSTIGER_BELEG, "100.00");
-        given(belegRepository.findById(1L)).willReturn(Optional.of(vorher));
-
-        BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
-        req.setKostenstellenSplits(java.util.List.of(split(7L, null, null)));
-
-        assertThatThrownBy(() -> bearbeitung.aendern(1L, req, mitarbeiter()))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("prozent ODER absoluterBetrag");
-    }
-
-    @Test
-    @DisplayName("Splits: ungueltige Kostenstellen-ID -> IllegalArgumentException")
-    void splits_ungueltigeKostenstelle_wirft() {
-        Beleg vorher = bar(BelegStatus.NEU, BelegKategorie.SONSTIGER_BELEG, "100.00");
-        vorher.setBetragNetto(new BigDecimal("84.03"));
-        given(belegRepository.findById(1L)).willReturn(Optional.of(vorher));
-        given(kostenstelleRepository.findById(999L)).willReturn(Optional.empty());
-
-        BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
-        req.setKostenstellenSplits(java.util.List.of(split(999L, 100, null)));
-
-        assertThatThrownBy(() -> bearbeitung.aendern(1L, req, mitarbeiter()))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("existiert nicht");
-    }
-
-    @Test
-    @DisplayName("Splits: ohne kostenstelleId pro Eintrag -> IllegalArgumentException")
-    void splits_ohneKostenstelleId_wirft() {
-        Beleg vorher = bar(BelegStatus.NEU, BelegKategorie.SONSTIGER_BELEG, "100.00");
-        given(belegRepository.findById(1L)).willReturn(Optional.of(vorher));
-
-        BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
-        req.setKostenstellenSplits(java.util.List.of(split(null, 100, null)));
-
-        assertThatThrownBy(() -> bearbeitung.aendern(1L, req, mitarbeiter()))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Kostenstelle pro Split-Eintrag");
-    }
-
-    @Test
-    @DisplayName("Splits: gueltige Liste -> delete-then-insert, berechneter Betrag aus Netto")
-    void splits_gueltig_speichertUndBerechnet() {
-        Beleg vorher = bar(BelegStatus.NEU, BelegKategorie.SONSTIGER_BELEG, "119.00");
-        vorher.setBetragNetto(new BigDecimal("100.00"));
-        vorher.setBelegDatum(LocalDate.of(2026, 3, 15));
-        given(belegRepository.findById(1L)).willReturn(Optional.of(vorher));
-        Kostenstelle ks = new Kostenstelle();
-        ks.setId(7L);
-        ks.setBezeichnung("Werkstatt");
-        given(kostenstelleRepository.findById(7L)).willReturn(Optional.of(ks));
-
-        BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
-        req.setKostenstellenSplits(java.util.List.of(split(7L, 60, null)));
-
-        bearbeitung.aendern(1L, req, mitarbeiter());
-
-        verify(belegKostenstellenAnteilRepository).deleteByBelegId(eq(1L));
-        verify(belegKostenstellenAnteilRepository).save(org.mockito.ArgumentMatchers.argThat(a ->
-                a.getKostenstelle() != null
-                && a.getKostenstelle().getId().equals(7L)
-                && a.getProzent() != null && a.getProzent() == 60
-                // 60% von Netto 100 = 60.00
-                && a.getBerechneterBetrag() != null
-                && a.getBerechneterBetrag().compareTo(new BigDecimal("60.00")) == 0
-                // streckungStartJahr default = belegDatum.year
-                && a.getStreckungStartJahr() != null && a.getStreckungStartJahr() == 2026));
-    }
-
-    @Test
-    @DisplayName("Splits: null-Liste -> keine Aenderung, kein delete")
-    void splits_nullListe_keineAenderung() {
-        Beleg vorher = bar(BelegStatus.NEU, BelegKategorie.SONSTIGER_BELEG, "100.00");
-        given(belegRepository.findById(1L)).willReturn(Optional.of(vorher));
-
-        BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
-        req.setBeschreibung("nur Beschreibung aendern");
-        // kostenstellenSplits = null -> Splits unveraendert lassen
-
-        bearbeitung.aendern(1L, req, mitarbeiter());
-
-        verify(belegKostenstellenAnteilRepository, never()).deleteByBelegId(any());
-        verify(belegKostenstellenAnteilRepository, never()).save(any());
-    }
-
-    private static BelegDto.KostenstellenSplitDto split(Long ksId, Integer prozent, BigDecimal absolut) {
-        BelegDto.KostenstellenSplitDto d = new BelegDto.KostenstellenSplitDto();
-        d.setKostenstelleId(ksId);
-        d.setProzent(prozent);
-        d.setAbsoluterBetrag(absolut);
-        d.setStreckungJahre(1);
-        return d;
     }
 
     // ===================== Helpers =====================

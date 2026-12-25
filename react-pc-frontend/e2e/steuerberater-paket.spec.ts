@@ -136,7 +136,6 @@ test("Steuerberater-Paket erlaubt Export trotz offener Punkte", async ({
     uploadDatum: "2026-08-02T10:00:00",
     betragBrutto: 20,
     zahlungsart: "Bar",
-    kostenstellenSplits: [],
   };
   await stub(
     page,

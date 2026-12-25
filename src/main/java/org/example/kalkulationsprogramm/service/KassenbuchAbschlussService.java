@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.service;
 
 import lombok.RequiredArgsConstructor;
+import org.example.kalkulationsprogramm.service.beleg.BelegKette;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegKategorie;
@@ -64,6 +65,7 @@ public class KassenbuchAbschlussService {
     private final KasseSaldoService kasseSaldoService;
     private final ProjektDokumentRepository projektDokumentRepository;
     private final AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
+    private final BelegKette belegKette;
 
     // ===================== Vorschau =====================
 
@@ -224,6 +226,11 @@ public class KassenbuchAbschlussService {
      * keine Richtung -- dort traegt die Gegenbuchung denselben Betrag mit
      * negativem Vorzeichen, damit sie sich in jeder Auswertung mit dem
      * Original aufhebt.</p>
+     *
+     * <p>Steht der Beleg als Lieferanten-Dokument in den Bestellungen, geht es
+     * dort samt Zuordnung der Kosten heraus, sonst zaehlten die stornierten
+     * Kosten weiter und die Neubuchung gaelte als Doppel. Ist die Rechnung
+     * schon genehmigt, wird nichts storniert (409).</p>
      */
     @Transactional
     public Beleg storniere(Long belegId, String grund, Mitarbeiter bearbeiter, String ipAdresse) {
@@ -233,7 +240,7 @@ public class KassenbuchAbschlussService {
         if (grund.length() > 500) {
             throw new IllegalArgumentException("Stornogrund zu lang (max. 500 Zeichen)");
         }
-        Beleg original = belegRepository.findById(belegId)
+        Beleg original = belegRepository.findByIdZumAendern(belegId)
                 .orElseThrow(() -> new IllegalArgumentException("Beleg nicht gefunden"));
 
         if (!original.istFestgeschrieben()) {
@@ -258,6 +265,9 @@ public class KassenbuchAbschlussService {
                     "Der laufende Monat ist bereits abgeschlossen – es kann nichts mehr hineingebucht werden.",
                     "Die Stornobuchung muss in einen offenen Monat fallen.");
         }
+
+        // Vor der Gegenbuchung: Sie übernimmt die Kostenstelle des Originals.
+        String ausDerKette = belegKette.nimmBeiStornoHeraus(original).orElse(null);
 
         Beleg storno = new Beleg();
         storno.setStatus(BelegStatus.VALIDIERT);
@@ -315,7 +325,7 @@ public class KassenbuchAbschlussService {
         original.setStornoGrund(grund);
         belegRepository.save(original);
 
-        String auditGrund = grund;
+        String auditGrund = ausDerKette == null ? grund : grund + " " + ausDerKette;
         if (originalKategorie == BelegKategorie.KASSE_EINNAHME && original.getAusgangsrechnungId() != null) {
             var dokument = projektDokumentRepository.findById(original.getAusgangsrechnungId()).orElse(null);
             if (dokument instanceof ProjektGeschaeftsdokument rechnung && rechnung.isBezahlt()) {

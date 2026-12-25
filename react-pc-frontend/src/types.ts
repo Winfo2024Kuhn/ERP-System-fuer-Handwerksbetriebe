@@ -1,4 +1,3 @@
-import type { KostenstellenSplit } from './components/kasse/KostenstellenSplitsEditor';
 import type { Bauleistung, Steuerart, SteuerartVorschlagGrund } from './lib/umsatzsteuer';
 import type { KundenArt } from './lib/kundenSteuerAngaben';
 
@@ -1131,11 +1130,7 @@ export interface AbrechnungsverlaufDto {
 // Task 9 (reine Verschiebung, kein Verhalten geaendert): Typen 1:1 aus
 // BelegeKasseEditor.tsx uebernommen, damit alle Kasse-Komponenten (dieser und
 // spaeterer Tasks) von hier importieren statt jede ihre eigene Kopie zu
-// pflegen. `KostenstellenSplit` bleibt in KostenstellenSplitsEditor.tsx
-// definiert und wird hier nur re-exportiert -- sonst driften zwei
-// Definitionen auseinander.
-
-export type { KostenstellenSplit };
+// pflegen.
 
 export type BelegStatus = 'NEU' | 'VALIDIERT' | 'VERWORFEN';
 export type SachkontoTyp = 'AUFWAND' | 'ERTRAG' | 'PRIVAT' | 'NEUTRAL';
@@ -1227,8 +1222,6 @@ export interface Beleg {
   // Ergebnis des Kostenkonto-Agenten. Der Server liefert das schon lange mit
   // (BelegDto.Response) — bis Issue #61 wurde es im UI nur nie angezeigt, der
   // Buchhalter sah nur "KI fertig" und ein leeres Konto-Feld.
-  kiVorgeschlagenerKostenstelleId?: number | null;
-  kiVorgeschlagenerKostenstelleBezeichnung?: string | null;
   kiVorgeschlagenerSachkontoId?: number | null;
   kiVorgeschlagenerSachkontoBezeichnung?: string | null;
   kiKostenkontoConfidence?: number | null;
@@ -1249,8 +1242,6 @@ export interface Beleg {
   betragFirmaBrutto?: number | null;
   betragFirmaMwst?: number | null;
   positionen?: BelegPosition[] | null;
-  // Issue #60: Kostenstellen-Splits (mehrere Kostenstellen pro Beleg).
-  kostenstellenSplits?: KostenstellenSplit[] | null;
   // Festschreibung (GoBD): sobald der Monat abgeschlossen ist, sind Datum,
   // Betrag, MwSt, Art der Buchung, Zahlungsart, Verwendungszweck und
   // Belegnummer gesperrt. Die Kontierung bleibt bedienbar.
@@ -1274,8 +1265,15 @@ export interface Beleg {
   eingangsrechnungBezahlt?: boolean | null;
   eingangsrechnungBezahltAm?: string | null;
   vorschlagSachkonto?: BelegVorschlag | null;
-  vorschlagKostenstelle?: BelegVorschlag | null;
+  /** Nur in der Antwort auf das Speichern gefüllt: Wo der Beleg jetzt steht. */
+  uebernahme?: BelegUebernahme | null;
 }
+
+/**
+ * Was beim Speichern mit einem Beleg samt Lieferant passiert ist: in Offene Posten, in der
+ * Kette unter Bestellungen, Rechnung gab es schon, oder dort bewusst nichts geändert.
+ */
+export type BelegUebernahme = 'OFFENE_POSTEN' | 'BESTELLUNGEN' | 'SCHON_VORHANDEN' | 'UNVERAENDERT';
 
 export interface BelegVorschlag {
   id: number;

@@ -513,11 +513,11 @@ Belege für Kasse und Buchhaltung (Quittungen, Bons, per Handy gescannte Rechnun
 - Nur reine Umbuchungen (`istUmbuchung = true`) dürfen ohne Bilddatei existieren
 - Original-Dateien werden im konfigurierten Upload-Verzeichnis archiviert
 
-Lieferantenrechnungen, Lieferscheine usw., die per E-Mail oder Upload eingehen, liegen als `LieferantDokument` mit der Originaldatei vor (siehe `DOKUMENTEN_LIFECYCLE.md`, Abschnitt 2). Wird eine Rechnung am Handy gescannt, verweist das Lieferanten-Dokument auf den zugehörigen `Beleg`.
+Lieferantenrechnungen, Lieferscheine usw., die per E-Mail oder Upload eingehen, liegen als `LieferantDokument` mit der Originaldatei vor (siehe `DOKUMENTEN_LIFECYCLE.md`, Abschnitt 2). Hat ein gescannter Beleg einen Lieferanten, verweist das Lieferanten-Dokument auf den zugehörigen `Beleg`; der Beleg und seine Datei bleiben auch dann erhalten, wenn das Dokument wieder entfernt wird.
 
 ### 11.2 KI-gestützte Vorerfassung (Status: Vorsortierung, nicht Buchung)
 
-Belege durchlaufen nach dem Upload einen KI-Analyse-Workflow (`BelegKiAnalyseStatus`: PENDING, LAEUFT, DONE, FAILED), der Vorschläge für Lieferant, Kategorie und Aufteilung auf Kostenstellen liefert. Lieferanten-Dokumente werden ebenso vorausgelesen (ZUGFeRD → XML → KI). **Wichtige Einordnung im Sinne der GoBD:**
+Belege durchlaufen nach dem Upload einen KI-Analyse-Workflow (`BelegKiAnalyseStatus`: PENDING, LAEUFT, DONE, FAILED), der Vorschläge für Lieferant, Art, Sachkonto und Kostenstelle liefert. Die Kostenstelle speichert nur ein Mensch, das Sachkonto trägt die KI bei hoher Sicherheit selbst ein. Lieferanten-Dokumente werden ebenso vorausgelesen (ZUGFeRD → XML → KI). **Wichtige Einordnung im Sinne der GoBD:**
 
 - Die KI-Klassifizierung ist eine **Vorsortierung als Komfort-Feature**, keine steuerliche Buchung.
 - Die endgültige Kontierung erfolgt beim Steuerberater in zertifizierter Buchhaltungssoftware.

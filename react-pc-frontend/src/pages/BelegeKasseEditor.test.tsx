@@ -13,7 +13,7 @@ const istListe = (url: unknown) => String(url).startsWith('/api/buchhaltung/bele
 const seite = (eintraege: unknown[]) => ({ eintraege, gesamt: eintraege.length, seite: 0, seitenGroesse: 50 });
 it('prüft den ganzen Beleg vor dem Speichern und übergibt Kommawerte numerisch', async () => {
     const writes: Record<string, unknown>[] = [];
-    const beleg = { id: 1, belegNummer: 'TEST-BELEG', belegKategorie: 'SONSTIGER_BELEG', status: 'NEU', kiAnalyseStatus: 'DONE', uploadDatum: '2026-09-09T10:00:00', belegDatum: '2026-09-09', betragBrutto: 0, betragNetto: 10, mwstSatz: 19, zahlungsart: 'Bar', kostenstellenSplits: [] };
+    const beleg = { id: 1, belegNummer: 'TEST-BELEG', belegKategorie: 'SONSTIGER_BELEG', status: 'NEU', kiAnalyseStatus: 'DONE', uploadDatum: '2026-09-09T10:00:00', belegDatum: '2026-09-09', betragBrutto: 0, betragNetto: 10, mwstSatz: 19, zahlungsart: 'Bar' };
     const fetchMock = vi.fn(async (url, init) => { if (init?.method === 'PUT') {
         writes.push(JSON.parse(init.body));
         return { ok: true, json: async () => beleg };
@@ -53,7 +53,7 @@ it('prüft den ganzen Beleg vor dem Speichern und übergibt Kommawerte numerisch
 });
 it('bucht bei Unterdeckung keine Vorab-Einlage für einen geänderten oder ungültigen Entwurf', async () => {
     const writes: string[] = [];
-    const beleg = { id: 2, belegNummer: 'TEST-KASSE', belegKategorie: 'KASSE_AUSGABE', status: 'NEU', kiAnalyseStatus: 'DONE', uploadDatum: '2026-09-09T10:00:00', belegDatum: '2026-09-09', betragBrutto: 20, zahlungsart: 'Bar', kostenstellenSplits: [] };
+    const beleg = { id: 2, belegNummer: 'TEST-KASSE', belegKategorie: 'KASSE_AUSGABE', status: 'NEU', kiAnalyseStatus: 'DONE', uploadDatum: '2026-09-09T10:00:00', belegDatum: '2026-09-09', betragBrutto: 20, zahlungsart: 'Bar' };
     const fetchMock = vi.fn(async (url, init) => {
         if (init?.method) {
             writes.push(init.method);
@@ -77,10 +77,10 @@ it('bucht bei Unterdeckung keine Vorab-Einlage für einen geänderten oder ungü
     await waitFor(() => expect(writes).toEqual(['PUT', 'PUT']));
 });
 
-it('übernimmt Zahlungsstatus und Split aus dem Detail statt die leeren Listenwerte zu speichern', async () => {
+it('übernimmt den Zahlungsstatus aus dem Detail statt die leeren Listenwerte zu speichern', async () => {
     const writes: Record<string, unknown>[] = [];
-    const liste = { id: 31, belegNummer: 'DETAIL-STATUS', belegKategorie: 'BANK', dokumentTyp: 'RECHNUNG', status: 'NEU', kiAnalyseStatus: 'DONE', uploadDatum: '2026-09-09T10:00:00', belegDatum: '2026-09-09', betragBrutto: 50, zahlungsart: 'Überweisung', kostenstellenSplits: [] };
-    const detail = { ...liste, eingangsrechnungBezahlt: true, eingangsrechnungBezahltAm: '2026-09-08', kostenstellenSplits: [{ kostenstelleId: 7, prozent: 100, absoluterBetrag: null, streckungJahre: 1, streckungStartJahr: 2026 }] };
+    const liste = { id: 31, belegNummer: 'DETAIL-STATUS', belegKategorie: 'BANK', dokumentTyp: 'RECHNUNG', status: 'NEU', kiAnalyseStatus: 'DONE', uploadDatum: '2026-09-09T10:00:00', belegDatum: '2026-09-09', betragBrutto: 50, zahlungsart: 'Überweisung' };
+    const detail = { ...liste, eingangsrechnungBezahlt: true, eingangsrechnungBezahltAm: '2026-09-08' };
     vi.stubGlobal('fetch', vi.fn(async (url, init) => {
         if (init?.method === 'PUT') { writes.push(JSON.parse(init.body)); return { ok: true, json: async () => detail }; }
         return { ok: true, json: async () => istListe(url) ? seite([liste]) : String(url).endsWith('/belege/31') ? detail : [] };
@@ -90,28 +90,12 @@ it('übernimmt Zahlungsstatus und Split aus dem Detail statt die leeren Listenwe
     await waitFor(() => expect(screen.getByRole('radio', { name: /Ja, bezahlt/ })).toBeChecked());
     fireEvent.click(screen.getByRole('button', { name: 'Prüfen & speichern' }));
     await waitFor(() => expect(writes).toHaveLength(1));
-    expect(writes[0]).toMatchObject({ zahlungsstatus: 'BEZAHLT', bezahltAm: '2026-09-08', kostenstellenSplits: [expect.objectContaining({ kostenstelleId: 7, prozent: 100 })] });
-});
-
-it('sendet keine Splits mehr, wenn die einfache Zuordnung gelöscht wird', async () => {
-    const writes: Record<string, unknown>[] = [];
-    const beleg = { id: 32, belegNummer: 'SPLIT-LOESCHEN', belegKategorie: 'BANK', status: 'NEU', kiAnalyseStatus: 'DONE', uploadDatum: '2026-09-09T10:00:00', belegDatum: '2026-09-09', betragBrutto: 50, zahlungsart: 'Bar', kostenstellenSplits: [{ kostenstelleId: 7, prozent: 100, absoluterBetrag: null, streckungJahre: 1, streckungStartJahr: 2026 }] };
-    vi.stubGlobal('fetch', vi.fn(async (url, init) => {
-        if (init?.method === 'PUT') { writes.push(JSON.parse(init.body)); return { ok: true, json: async () => beleg }; }
-        return { ok: true, json: async () => istListe(url) ? seite([beleg]) : String(url).endsWith('/belege/32') ? beleg : String(url).includes('kostenstellen') ? [{ id: 7, bezeichnung: 'Musterbaustelle' }] : [] };
-    }));
-    render(<ToastProvider><BelegeKasseEditor /></ToastProvider>);
-    fireEvent.click(await screen.findByRole('button', { name: /SPLIT-LOESCHEN/ }));
-    const zuordnung = await screen.findByRole('combobox', { name: 'Baustelle oder Bereich' });
-    fireEvent.click(zuordnung); fireEvent.click(screen.getByRole('option', { name: '– keine Zuordnung –' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Prüfen & speichern' }));
-    await waitFor(() => expect(writes).toHaveLength(1));
-    expect(writes[0]?.kostenstellenSplits).toEqual([]);
+    expect(writes[0]).toMatchObject({ zahlungsstatus: 'BEZAHLT', bezahltAm: '2026-09-08' });
 });
 
 it('behält eine vor der verzögerten Detailantwort gewählte Zahlung bei', async () => {
     let liefereDetail: ((value: unknown) => void) | undefined;
-    const beleg = { id: 33, belegNummer: 'ZAHLUNG-BEARBEITET', belegKategorie: 'BANK', dokumentTyp: 'RECHNUNG', status: 'NEU', kiAnalyseStatus: 'DONE', uploadDatum: '2026-09-09T10:00:00', belegDatum: '2026-09-09', betragBrutto: 50, zahlungsart: 'Überweisung', kostenstellenSplits: [] };
+    const beleg = { id: 33, belegNummer: 'ZAHLUNG-BEARBEITET', belegKategorie: 'BANK', dokumentTyp: 'RECHNUNG', status: 'NEU', kiAnalyseStatus: 'DONE', uploadDatum: '2026-09-09T10:00:00', belegDatum: '2026-09-09', betragBrutto: 50, zahlungsart: 'Überweisung' };
     vi.stubGlobal('fetch', vi.fn(async url => ({ ok: true, json: async () => istListe(url) ? seite([beleg]) : String(url).endsWith('/belege/33') ? new Promise(resolve => { liefereDetail = resolve; }) : [] })));
     render(<ToastProvider><BelegeKasseEditor /></ToastProvider>);
     fireEvent.click(await screen.findByRole('button', { name: /ZAHLUNG-BEARBEITET/ }));
@@ -121,7 +105,7 @@ it('behält eine vor der verzögerten Detailantwort gewählte Zahlung bei', asyn
 });
 
 it('zeigt die Detail-Verknüpfung zur Eingangsrechnungsübersicht erst nach dem Nachladen', async () => {
-    const liste = { id: 34, belegNummer: 'DETAIL-LINK', belegKategorie: 'BANK', dokumentTyp: 'RECHNUNG', status: 'NEU', kiAnalyseStatus: 'DONE', uploadDatum: '2026-09-09T10:00:00', belegDatum: '2026-09-09', betragBrutto: 50, zahlungsart: 'Überweisung', kostenstellenSplits: [] };
+    const liste = { id: 34, belegNummer: 'DETAIL-LINK', belegKategorie: 'BANK', dokumentTyp: 'RECHNUNG', status: 'NEU', kiAnalyseStatus: 'DONE', uploadDatum: '2026-09-09T10:00:00', belegDatum: '2026-09-09', betragBrutto: 50, zahlungsart: 'Überweisung' };
     vi.stubGlobal('fetch', vi.fn(async url => ({ ok: true, json: async () => istListe(url) ? seite([liste]) : String(url).endsWith('/belege/34') ? { ...liste, eingangsrechnungId: 77 } : [] })));
     render(<ToastProvider><BelegeKasseEditor /></ToastProvider>);
     fireEvent.click(await screen.findByRole('button', { name: /DETAIL-LINK/ }));

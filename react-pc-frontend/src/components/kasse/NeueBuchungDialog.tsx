@@ -5,6 +5,8 @@ import { DatePicker } from '../ui/datepicker';
 import { DecimalInput } from '../ui/decimal-input';
 import { Dialog, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Select } from '../ui/select-custom';
+import { useToast } from '../ui/toast';
+import { apiJson } from '../../lib/apiFehler';
 import { validateMoneyDraft } from '../../features/finanzen/moneyDrafts';
 import { formatDecimalInput } from '../../lib/numberInput';
 import type { KasseEinstellung, Sachkonto } from '../../types';
@@ -13,20 +15,18 @@ import { formatBetrag } from '../../lib/dezimalZahl';
 import { KACHELN, pflichtfelderFehlen, type BuchungsArt, type KachelDefinition, type NeueBuchungFormular } from './neueBuchungRegeln';
 
 export interface SaldoInfo { saldo: number; mindestbestand: number; }
-interface Kostenstelle { id: number; bezeichnung: string; nummer?: string | null; }
 interface OffeneRechnung { id: number; dokumentNummer: string; datum: string; bruttoBetrag: number; }
 const heute = () => new Date().toISOString().slice(0, 10);
 const icons = { Banknote, ShoppingCart, ArrowDownToLine, ArrowUpFromLine, PiggyBank, Wallet };
 const leer = (): NeueBuchungFormular => ({ betrag: '', datum: heute(), gegenpartei: '', beschreibung: '', sachkontoId: '', grundOhneBeleg: '', keinBelegVorhanden: false });
 
 export function NeueBuchungDialog({ offen, sachkonten, onClose, onGebucht }: { offen: boolean; sachkonten: Sachkonto[]; onClose: () => void; onGebucht: (meldung: string) => void; }) {
+    const toast = useToast();
     const [art, setArt] = useState<BuchungsArt | null>(null);
     const [formular, setFormular] = useState(leer);
     const [mwstSatz, setMwstSatz] = useState(19);
-    const [kostenstelleId, setKostenstelleId] = useState('');
     const [ausgangsrechnungId, setAusgangsrechnungId] = useState('');
     const [datei, setDatei] = useState<File | null>(null);
-    const [kostenstellen, setKostenstellen] = useState<Kostenstelle[]>([]);
     const [rechnungen, setRechnungen] = useState<OffeneRechnung[]>([]);
     const [fehler, setFehler] = useState<string | null>(null);
     const [konflikt, setKonflikt] = useState<SaldoInfo | null>(null);
@@ -35,28 +35,25 @@ export function NeueBuchungDialog({ offen, sachkonten, onClose, onGebucht }: { o
     const kachel = useMemo(() => KACHELN.find(item => item.art === art) ?? null, [art]);
 
     useEffect(() => {
-        if (!offen || !art) return;
+        if (!offen || art !== 'GELD_EINGENOMMEN') return;
         let abgebrochen = false;
-        void Promise.all([
-            fetch('/api/bestellungen-uebersicht/kostenstellen').then(r => r.ok ? r.json() : []).catch(() => []),
-            art === 'GELD_EINGENOMMEN' ? fetch('/api/buchhaltung/kassenbuch/offene-ausgangsrechnungen').then(r => r.ok ? r.json() : []).catch(() => []) : Promise.resolve([]),
-        ]).then(([stellen, offene]) => {
-            if (!abgebrochen) { setKostenstellen(Array.isArray(stellen) ? stellen : []); setRechnungen(Array.isArray(offene) ? offene : []); }
-        });
+        apiJson<OffeneRechnung[]>('/api/buchhaltung/kassenbuch/offene-ausgangsrechnungen', undefined, 'Die offenen Rechnungen konnten nicht geladen werden.')
+            .then(offene => { if (!abgebrochen) setRechnungen(Array.isArray(offene) ? offene : []); })
+            .catch(() => { if (!abgebrochen) toast.error('Die offenen Rechnungen konnten nicht geladen werden.'); });
         return () => { abgebrochen = true; };
-    }, [offen, art]);
+    }, [offen, art, toast]);
 
     const waehleArt = (neu: KachelDefinition) => {
         setArt(neu.art);
         setFormular({ ...leer(), sachkontoId: neu.art === 'GELD_EINGENOMMEN' ? String(sachkonten.find(k => k.nummer === '8400')?.id ?? '') : '' });
-        setMwstSatz(19); setKostenstelleId(''); setAusgangsrechnungId(''); setDatei(null); setFehler(null); setKonflikt(null); setHinweis(null);
+        setMwstSatz(19); setAusgangsrechnungId(''); setDatei(null); setFehler(null); setKonflikt(null); setHinweis(null);
     };
     const schliessen = () => { setArt(null); setFehler(null); setKonflikt(null); setHinweis(null); onClose(); };
     const request = () => {
         const geld = validateMoneyDraft(formular.betrag);
         return { art, belegDatum: formular.datum, betragBrutto: geld.valid ? geld.value : null, mwstSatz: kachel?.brauchtMwst ? mwstSatz : null,
             gegenpartei: formular.gegenpartei.trim() || null, beschreibung: formular.beschreibung.trim() || null,
-            sachkontoId: formular.sachkontoId ? Number(formular.sachkontoId) : null, kostenstelleId: kostenstelleId ? Number(kostenstelleId) : null,
+            sachkontoId: formular.sachkontoId ? Number(formular.sachkontoId) : null,
             ausgangsrechnungId: ausgangsrechnungId ? Number(ausgangsrechnungId) : null, keinBelegVorhanden: formular.keinBelegVorhanden,
             grundOhneBeleg: formular.grundOhneBeleg.trim() || null };
     };
@@ -97,11 +94,11 @@ export function NeueBuchungDialog({ offen, sachkonten, onClose, onGebucht }: { o
             return <button key={item.art} type="button" onClick={() => waehleArt(item)} className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 text-left transition hover:border-rose-300 hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-500">
                 <Icon className="mb-3 h-5 w-5 text-rose-600" /><div className="font-semibold text-slate-900">{item.titel}</div><div className="text-sm text-slate-500">{item.untertitel}</div>
             </button>;
-        })}</div> : <Formular kachel={kachel!} art={art} formular={formular} setFormular={setFormular} mwstSatz={mwstSatz} setMwstSatz={setMwstSatz} sachkonten={sachkonten} kostenstellen={kostenstellen} kostenstelleId={kostenstelleId} setKostenstelleId={setKostenstelleId} rechnungen={rechnungen} ausgangsrechnungId={ausgangsrechnungId} setAusgangsrechnungId={setAusgangsrechnungId} datei={datei} setDatei={setDatei} fehler={fehler} hinweis={hinweis} konflikt={konflikt} saving={saving} onBack={() => { setArt(null); setFehler(null); }} onClose={schliessen} onSubmit={senden} onResolve={loeseUnterdeckung} />}
+        })}</div> : <Formular kachel={kachel!} art={art} formular={formular} setFormular={setFormular} mwstSatz={mwstSatz} setMwstSatz={setMwstSatz} sachkonten={sachkonten} rechnungen={rechnungen} ausgangsrechnungId={ausgangsrechnungId} setAusgangsrechnungId={setAusgangsrechnungId} datei={datei} setDatei={setDatei} fehler={fehler} hinweis={hinweis} konflikt={konflikt} saving={saving} onBack={() => { setArt(null); setFehler(null); }} onClose={schliessen} onSubmit={senden} onResolve={loeseUnterdeckung} />}
     </ModalShell>;
 }
 
-function Formular(props: { kachel: KachelDefinition; art: BuchungsArt; formular: NeueBuchungFormular; setFormular: React.Dispatch<React.SetStateAction<NeueBuchungFormular>>; mwstSatz: number; setMwstSatz: (n: number) => void; sachkonten: Sachkonto[]; kostenstellen: Kostenstelle[]; kostenstelleId: string; setKostenstelleId: (v: string) => void; rechnungen: OffeneRechnung[]; ausgangsrechnungId: string; setAusgangsrechnungId: (v: string) => void; datei: File | null; setDatei: (f: File | null) => void; fehler: string | null; hinweis: string | null; konflikt: SaldoInfo | null; saving: boolean; onBack: () => void; onClose: () => void; onSubmit: () => void; onResolve: () => void; }) {
+function Formular(props: { kachel: KachelDefinition; art: BuchungsArt; formular: NeueBuchungFormular; setFormular: React.Dispatch<React.SetStateAction<NeueBuchungFormular>>; mwstSatz: number; setMwstSatz: (n: number) => void; sachkonten: Sachkonto[]; rechnungen: OffeneRechnung[]; ausgangsrechnungId: string; setAusgangsrechnungId: (v: string) => void; datei: File | null; setDatei: (f: File | null) => void; fehler: string | null; hinweis: string | null; konflikt: SaldoInfo | null; saving: boolean; onBack: () => void; onClose: () => void; onSubmit: () => void; onResolve: () => void; }) {
     const { kachel, art, formular, setFormular } = props;
     return <><Button variant="ghost" size="sm" className="mb-3 text-rose-700 hover:bg-rose-50" onClick={props.onBack}><ArrowLeft className="mr-1 h-4 w-4" /> Zurück</Button>
         <FieldRow label="Betrag (€)"><DecimalInput aria-label="Betrag (€)" value={formular.betrag} onChange={betrag => setFormular(v => ({ ...v, betrag }))} className={modalInputCls} autoFocus /></FieldRow>
@@ -111,7 +108,7 @@ function Formular(props: { kachel: KachelDefinition; art: BuchungsArt; formular:
         {kachel.brauchtKonto && <FieldRow label="Wofür? (Konto)"><Select aria-label="Wofür? (Konto)" value={formular.sachkontoId} onChange={sachkontoId => setFormular(v => ({ ...v, sachkontoId }))} options={[{ value: '', label: '– bitte wählen –' }, ...props.sachkonten.filter(k => k.kontoTyp === kachel.kontoTyp).map(k => ({ value: String(k.id), label: `${k.nummer ?? ''} ${k.bezeichnung}`.trim(), gruppe: k.kontoTyp === 'ERTRAG' ? 'Einnahmen' : 'Ausgaben' }))]} /></FieldRow>}
         {kachel.brauchtMwst && <FieldRow label="Mehrwertsteuer"><div className="flex gap-2">{[19, 7, 0].map(satz => <Button key={satz} type="button" size="sm" variant={props.mwstSatz === satz ? 'default' : 'outline'} disabled={formular.keinBelegVorhanden} className={props.mwstSatz === satz ? 'bg-rose-600 text-white hover:bg-rose-700' : 'border-rose-300 text-rose-700 hover:bg-rose-50'} onClick={() => props.setMwstSatz(satz)}>{satz} %</Button>)}</div></FieldRow>}
         {art === 'GELD_EINGENOMMEN' && <FieldRow label="Zu welcher Rechnung?"><Select aria-label="Zu welcher Rechnung?" value={props.ausgangsrechnungId} onChange={props.setAusgangsrechnungId} options={[{ value: '', label: '– keine Rechnung zuordnen –' }, ...props.rechnungen.map(r => ({ value: String(r.id), label: `${r.dokumentNummer} · ${r.datum} · ${formatBetrag(r.bruttoBetrag)} €` }))]} /><p className="mt-2 rounded-md border border-indigo-200 bg-indigo-50 p-2 text-xs text-indigo-900">Wenn du eine Rechnung wählst, wird sie automatisch als bezahlt markiert.</p></FieldRow>}
-        <FieldRow label="Baustelle / Bereich (optional)"><Select aria-label="Baustelle / Bereich" value={props.kostenstelleId} onChange={props.setKostenstelleId} options={[{ value: '', label: '– keine Auswahl –' }, ...props.kostenstellen.map(k => ({ value: String(k.id), label: `${k.nummer ? `${k.nummer} ` : ''}${k.bezeichnung}` }))]} /></FieldRow>
+        {art === 'GELD_AUSGEGEBEN' && <p className="mb-3 text-sm text-slate-600">Die Baustelle ordnest du danach unter Bestellungen zu.</p>}
         {art === 'GELD_AUSGEGEBEN' && <BelegAuswahl formular={formular} setFormular={setFormular} setMwstSatz={props.setMwstSatz} setDatei={props.setDatei} />}
         {props.fehler && <p role="alert" className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{props.fehler}</p>}{props.hinweis && <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{props.hinweis}</p>}
         {props.konflikt && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><p className="font-medium">Kasse würde auf {formatBetrag(props.konflikt.saldo)} € rutschen.</p><p className="mt-1 text-xs">Mindestbestand: {formatBetrag(props.konflikt.mindestbestand)} €</p><Button size="sm" disabled={props.saving} onClick={props.onResolve} className="mt-2 bg-rose-600 text-white hover:bg-rose-700">Privateinlage in Höhe {formatBetrag(Math.max(0, props.konflikt.mindestbestand - props.konflikt.saldo))} € vorab buchen</Button></div>}

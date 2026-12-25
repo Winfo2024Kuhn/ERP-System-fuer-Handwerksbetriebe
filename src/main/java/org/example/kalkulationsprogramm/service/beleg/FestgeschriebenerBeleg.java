@@ -9,8 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Was an einem festgeschriebenen Beleg noch geändert werden darf: nur die Kontierung (Sachkonto, Kostenstelle,
- * Lieferant, Notiz). Sie ändert weder Betrag noch Kassenbestand, wird protokolliert und muss auch nach dem Abschluss
+ * Was an einem festgeschriebenen Beleg noch geändert werden darf: nur die Kontierung (Sachkonto, Lieferant,
+ * Notiz). Sie ändert weder Betrag noch Kassenbestand, wird protokolliert und muss auch nach dem Abschluss
  * korrigierbar bleiben – sonst kostete jeder Kontierungsfehler zwei Zeilen im Kassenbuch. Alles, was im Kassenbuch
  * steht, ist gesperrt: Wer daran etwas ändern will, storniert und bucht neu.
  */
@@ -55,6 +55,11 @@ final class FestgeschriebenerBeleg {
         }
         if (textWeichtAb(req.getStatus(), beleg.getStatus() != null ? beleg.getStatus().name() : null)) {
             gesperrt.add("Status");
+        }
+
+        if (textWeichtAb(req.getDokumentTyp(),
+                beleg.getDokumentTyp() != null ? beleg.getDokumentTyp().name() : null)) {
+            gesperrt.add("Art des Belegs");
         }
 
         if (!gesperrt.isEmpty()) {

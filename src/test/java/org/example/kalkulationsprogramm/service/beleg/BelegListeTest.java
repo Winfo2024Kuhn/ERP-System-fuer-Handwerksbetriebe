@@ -10,10 +10,7 @@ import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
-import org.example.kalkulationsprogramm.repository.KostenstelleRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
-import org.example.kalkulationsprogramm.domain.Kostenstelle;
-import org.example.kalkulationsprogramm.domain.KostenstellenTyp;
 import org.example.kalkulationsprogramm.domain.Sachkonto;
 import org.example.kalkulationsprogramm.domain.SachkontoTyp;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
@@ -50,7 +47,6 @@ class BelegListeTest {
     @Autowired BelegRepository belege;
     @Autowired LieferantenRepository lieferanten;
     @Autowired LieferantDokumentRepository lieferantDokumente;
-    @Autowired KostenstelleRepository kostenstellen;
     @Autowired SachkontoRepository sachkonten;
     @MockitoBean BelegMapper mapper;
 
@@ -67,8 +63,6 @@ class BelegListeTest {
                     .status(b.getStatus().name())
                     .lieferantName(b.getLieferant() != null ? b.getLieferant().getLieferantenname() : null)
                     .eingangsrechnungId(r != null ? r.getId() : null)
-                    .kiVorgeschlagenerKostenstelleBezeichnung(b.getKiVorgeschlagenerKostenstelleId() != null
-                            ? zusatz.kostenstellen().get(b.getKiVorgeschlagenerKostenstelleId()) : null)
                     .kiVorgeschlagenerSachkontoBezeichnung(b.getKiVorgeschlagenerSachkontoId() != null
                             ? zusatz.sachkonten().get(b.getKiVorgeschlagenerSachkontoId()) : null)
                     .build();
@@ -226,28 +220,22 @@ class BelegListeTest {
     }
 
     @Test
-    @DisplayName("Bezeichnungen der KI-Vorschläge (Kostenstelle, Sachkonto) kommen gesammelt an die Umwandlung")
+    @DisplayName("Bezeichnungen der KI-Vorschläge fürs Sachkonto kommen gesammelt an die Umwandlung")
     void kiVorschlaegeGesammelt() {
-        Kostenstelle k = new Kostenstelle();
-        k.setBezeichnung("Werkstatt Mustermann");
-        k.setTyp(KostenstellenTyp.GEMEINKOSTEN);
-        k = kostenstellen.save(k);
         Sachkonto s = new Sachkonto();
         s.setBezeichnung("Material Mustermann");
         s.setKontoTyp(SachkontoTyp.AUFWAND);
         s = sachkonten.save(s);
         Beleg mitVorschlag = beleg("K1", BelegStatus.NEU, BelegKategorie.UNZUGEORDNET);
-        mitVorschlag.setKiVorgeschlagenerKostenstelleId(k.getId());
         mitVorschlag.setKiVorgeschlagenerSachkontoId(s.getId());
         Beleg geloescht = beleg("K2", BelegStatus.NEU, BelegKategorie.UNZUGEORDNET);
-        geloescht.setKiVorgeschlagenerKostenstelleId(999_999L);
+        geloescht.setKiVorgeschlagenerSachkontoId(999_999L);
         belege.saveAll(List.of(mitVorschlag, geloescht));
 
         List<BelegDto.Response> zeilen = liste.seite("alle", null, 0, 50).eintraege();
 
         assertThat(zeilen).extracting(BelegDto.Response::getBelegNummer).containsExactly("K2", "K1");
-        assertThat(zeilen.get(1).getKiVorgeschlagenerKostenstelleBezeichnung()).isEqualTo("Werkstatt Mustermann");
         assertThat(zeilen.get(1).getKiVorgeschlagenerSachkontoBezeichnung()).isEqualTo("Material Mustermann");
-        assertThat(zeilen.get(0).getKiVorgeschlagenerKostenstelleBezeichnung()).isNull();
+        assertThat(zeilen.get(0).getKiVorgeschlagenerSachkontoBezeichnung()).isNull();
     }
 }

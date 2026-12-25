@@ -33,8 +33,6 @@ import static org.mockito.Mockito.*;
 class KassenbuchungServiceTest {
     @Mock BelegRepository belege;
     @Mock SachkontoRepository konten;
-    @Mock KostenstelleRepository kostenstellen;
-    @Mock BelegKostenstellenAnteilRepository anteile;
     @Mock ProjektDokumentRepository dokumente;
     @Mock KasseSaldoService saldo;
     @Mock KassenbuchSchreibschutz schutz;
@@ -47,7 +45,7 @@ class KassenbuchungServiceTest {
     Mitarbeiter ersteller;
 
     @BeforeEach void setup() {
-        service = new KassenbuchungService(belege, konten, kostenstellen, anteile, dokumente,
+        service = new KassenbuchungService(belege, konten, dokumente,
                 saldo, schutz, audit, pdf, einstellungen, ausgangsDokumente);
         ReflectionTestUtils.setField(service, "uploadPath", upload.toString());
         ersteller = new Mitarbeiter();
@@ -191,26 +189,12 @@ class KassenbuchungServiceTest {
         verifyNoInteractions(schutz, saldo, belege, pdf);
     }
 
-    @Test void umbuchungMitKostenstelleWirdVorDemSpeichernAbgewiesen() {
-        var req = request("EIGENES_GELD_EINGELEGT");
-        req.setKostenstelleId(9L);
-
-        assertThatThrownBy(() -> service.buche(req, null, ersteller))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("keiner Kostenstelle");
-
-        verifyNoInteractions(konten, kostenstellen, schutz, saldo, belege, pdf, audit);
-    }
-
-    @Test void kostenstelleErhaeltVollenNettoAnteilUndRechnungWirdBezahlt() throws Exception {
+    @Test void kundenrechnungWirdBezahlt() throws Exception {
         var req = request("GELD_EINGENOMMEN");
-        req.setKostenstelleId(9L);
         req.setAusgangsrechnungId(7L);
-        var ks = new Kostenstelle(); ks.setId(9L);
         var rechnung = new ProjektGeschaeftsdokument();
         rechnung.setId(7L); rechnung.setGeschaeftsdokumentart("Rechnung");
         rechnung.setDokumentid("R-MUSTER-7"); rechnung.setBruttoBetrag(req.getBetragBrutto());
-        when(kostenstellen.findById(9L)).thenReturn(Optional.of(ks));
         when(dokumente.findGeschaeftsdokumentByIdForUpdate(7L)).thenReturn(Optional.of(rechnung));
         when(konten.findByNummer("8400")).thenReturn(Optional.of(konto("8400")));
         when(pdf.erzeugeQuittung(any())).thenReturn(pdfDatei());
@@ -219,13 +203,6 @@ class KassenbuchungServiceTest {
         assertThat(b.getAusgangsrechnungId()).isEqualTo(7L);
         // Über den gemeinsamen Weg, damit das Projekt sofort "Bezahlt" zeigt.
         verify(ausgangsDokumente).setzeOffenenPostenBezahlt(rechnung, true);
-        assertThat(b.getKostenstelle()).isSameAs(ks);
-        var split = ArgumentCaptor.forClass(BelegKostenstellenAnteil.class);
-        verify(anteile).save(split.capture());
-        assertThat(split.getValue().getBeleg()).isSameAs(b);
-        assertThat(split.getValue().getKostenstelle()).isSameAs(ks);
-        assertThat(split.getValue().getProzent()).isEqualTo(100);
-        assertThat(split.getValue().getBerechneterBetrag()).isEqualByComparingTo("100");
         var daten = ArgumentCaptor.forClass(BelegPdfService.QuittungDaten.class);
         verify(pdf).erzeugeQuittung(daten.capture());
         assertThat(daten.getValue().rechnungsNummer()).isEqualTo("R-MUSTER-7");
@@ -381,7 +358,7 @@ class KassenbuchungServiceTest {
         verifyNoInteractions(schutz, saldo, belege, pdf);
     }
 
-    @ParameterizedTest @ValueSource(strings = {"art", "datum", "gegenpartei", "beschreibung", "notiz", "grund", "steuersatz", "kostenstelle", "rechnung", "konto"})
+    @ParameterizedTest @ValueSource(strings = {"art", "datum", "gegenpartei", "beschreibung", "notiz", "grund", "steuersatz", "rechnung", "konto"})
     void ungueltigeFelderWerdenVorDenBuchhaltungsregelnAbgewiesen(String feld) {
         var req = request("GELD_EINGENOMMEN");
         switch (feld) {
@@ -392,7 +369,6 @@ class KassenbuchungServiceTest {
             case "notiz" -> req.setNotiz("a".repeat(1001));
             case "grund" -> req.setGrundOhneBeleg("a".repeat(256));
             case "steuersatz" -> req.setMwstSatz(new BigDecimal("20"));
-            case "kostenstelle" -> req.setKostenstelleId(-1L);
             case "rechnung" -> req.setAusgangsrechnungId(0L);
             case "konto" -> req.setSachkontoId(-1L);
             default -> throw new AssertionError(feld);

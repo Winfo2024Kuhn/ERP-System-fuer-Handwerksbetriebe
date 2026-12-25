@@ -22,7 +22,6 @@ public class KassenbuchungDto {
         private String gegenpartei;
         private String beschreibung;
         private Long sachkontoId;
-        private Long kostenstelleId;
         private Long ausgangsrechnungId;
         private Boolean keinBelegVorhanden;
         private String grundOhneBeleg;

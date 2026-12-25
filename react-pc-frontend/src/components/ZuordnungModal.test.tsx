@@ -159,7 +159,7 @@ describe('ZuordnungModal – Netto-Berechnung Regression', () => {
         await waitFor(() => expect(screen.getByText('Verteilungsmodus:')).toBeInTheDocument());
         fireEvent.click(screen.getByRole('button', { name: /Absolut/i }));
         fireEvent.change(screen.getAllByRole('spinbutton')[0], { target: { value: '33.33' } });
-        fireEvent.click(screen.getByRole('button', { name: /Zuordnen/i }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
         await waitFor(() => {
             expect(mockFetch).toHaveBeenCalledWith(
@@ -205,7 +205,7 @@ describe('ZuordnungModal – Netto-Berechnung Regression', () => {
         // Hinweis "≈ 100,00 € / Jahr ab 2026" erscheint (300 / 3, Rechnungsjahr 2026)
         await waitFor(() => expect(screen.getByText(/100,00.*\/ Jahr ab 2026/)).toBeInTheDocument());
 
-        fireEvent.click(screen.getByRole('button', { name: /Zuordnen/i }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
         await waitFor(() => {
             expect(mockFetch).toHaveBeenCalledWith(
@@ -243,7 +243,7 @@ describe('ZuordnungModal – Netto-Berechnung Regression', () => {
         render(<ZuordnungModal {...defaultProps} />);
 
         await waitFor(() => expect(screen.getByRole('button', { name: /Absolut/i })).toHaveClass('text-rose-600'));
-        fireEvent.click(screen.getByRole('button', { name: /Zuordnen/i }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
         await waitFor(() => {
             expect(mockFetch).toHaveBeenCalledWith(

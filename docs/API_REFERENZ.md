@@ -644,7 +644,7 @@ Manueller Dokument-Importer (PC und Handy-Scan). Der Controller prüft Lieferant
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `POST` | `/{id}/dokumente/analyze` | Dokument per KI auslesen, ohne zu speichern (Import Schritt 1) |
-| `POST` | `/{id}/dokumente/import` | Dokument mit geprüften Daten speichern (Import Schritt 2). `.xml`: XML bleibt Original, Anzeige ist die Lesefassung; `datenquelle = "XML"` und `verifiziert = true` nur, wenn die Datei als E-Rechnung lesbar war. PDF zu einer Nummer, deren Beleg nur eine Lesefassung zeigt: das PDF ersetzt die Lesefassung (200 mit dem vorhandenen Beleg statt 409). XML zu einer Nummer, deren Beleg noch keine Original-XML hat: die XML wird dort vermerkt, PDF und Geschäftsdaten bleiben (200 mit dem vorhandenen Beleg). Beides nur am PC; Mobil-Scans und alle anderen Fälle bei vorhandener Nummer: 409. Scheitert das Speichern, antwortet der Weg mit 500 und rollt vollständig zurück (kein Beleg, keine Datei) |
+| `POST` | `/{id}/dokumente/import` | Dokument mit geprüften Daten speichern (Import Schritt 2). `.xml`: XML bleibt Original, Anzeige ist die Lesefassung; `datenquelle = "XML"` und `verifiziert = true` nur, wenn die Datei als E-Rechnung lesbar war. PDF zu einer Nummer, deren Beleg nur eine Lesefassung zeigt: das PDF ersetzt die Lesefassung (200 mit dem vorhandenen Beleg statt 409). XML zu einer Nummer, deren Beleg noch keine Original-XML hat: die XML wird dort vermerkt, PDF und Geschäftsdaten bleiben (200 mit dem vorhandenen Beleg). Beides nur am PC; Mobil-Scans und alle anderen Fälle bei vorhandener Nummer: 409. Dieselbe Nummer auf einem Dokument anderer Art stört nicht, ebenso ein Scan über einen anderen Betrag. Scheitert das Speichern, antwortet der Weg mit 500 und rollt vollständig zurück (kein Beleg, keine Datei) |
 
 Die E-Rechnungs-Endpunkte `POST /{id}/dokumente/lesefassung` und `GET /{lieferantId}/dokumente/{dokumentId}/original-xml` liegen im `LieferantERechnungController`:
 
@@ -837,10 +837,10 @@ Belegketten (Bestellung, AB, Lieferschein, Rechnung), Kostenstellen und Projektz
 | `POST` | `/rechnung-hochladen` | Papierrechnung zu einer Bestellung hochladen (wird im Hintergrund gelesen) |
 | `POST` | `/ausblenden` | Kette aus der Übersicht ausblenden |
 | `POST` | `/einblenden` | Ausgeblendete Kette wieder einblenden |
-| `GET` | `/geschaeftsdaten/{dokId}` | Geschäftsdaten eines Dokuments für das Zuordnungs-Fenster (ändern: `PUT /api/lieferant-dokumente/{dokumentId}`) |
+| `GET` | `/geschaeftsdaten/{dokId}` | Geschäftsdaten eines Dokuments für das Zuordnungs-Fenster, bei einem Scan mit `vorschlagKostenstelle`, sonst `null` (ändern: `PUT /api/lieferant-dokumente/{dokumentId}`) |
 | `GET` | `/kostenstellen` | Aktive Kostenstellen |
-| `GET` | `/belege-offen` | Belege ohne Kostenstellen-Zuordnung (nicht aus dem Mail-Import) |
-| `GET` | `/belegdaten/{belegId}` | Daten eines Belegs für die Zuordnung |
+| `GET` | `/belege-offen` | „Belegkosten zuordnen“: Belege mit Kosten, ohne Kostenstelle und ohne Lieferanten-Dokument, seitenweise (siehe unten) |
+| `GET` | `/belegdaten/{belegId}` | Daten eines Belegs für die Zuordnung, mit `vorschlagKostenstelle` |
 | `GET` | `/beleg-zuordnungen/{belegId}` | Kostenstellen-Zuordnungen eines Belegs |
 | `POST` | `/beleg-zuordnen` | Beleg Kostenstellen zuordnen |
 | `POST` | `/zuordnen` | Rechnung anteilig Projekten zuordnen |
@@ -849,6 +849,8 @@ Belegketten (Bestellung, AB, Lieferschein, Rechnung), Kostenstellen und Projektz
 | `GET` | `/zuordnungen/{dokId}` | Zuordnungen eines Dokuments (u. a. `streckungJahre`, `streckungStartJahr`; bei Projekten neben `projektName` (Bauvorhaben) auch `projektAuftragsnummer` und `projektKunde`, bei Kostenstellen und in `/beleg-zuordnungen` immer `null`) |
 
 Die Auswertung der Kostenstellen (`/kostenstellen/auswertung`) und die Buchungen einer Kostenstelle stehen im nächsten Abschnitt. Den früheren Endpunkt `GET /zuordnungen/kostenstelle/{kostenstelleId}` (alle Zuordnungen aller Jahre auf einmal) gibt es nicht mehr; ihn ersetzt `GET /api/kostenstellen-auswertung/{kostenstelleId}/buchungen`.
+
+**„Belegkosten zuordnen“ (`BelegkostenController`, gleiche Basis-URL):** Lesen mit dem Recht „Belege sehen“, `/beleg-zuordnen` mit dem Recht zum Erfassen; ohne Recht 403, ohne Anmeldung 401. `GET /belege-offen?seite=0&groesse=20&suche=` antwortet mit `Seite` (höchstens 100 je Seite, neueste zuerst; `suche` über Nummer, Beschreibung und Dateiname, höchstens 100 Zeichen, sonst 400). Es fehlen Verworfenes, Stornos, Privates und Umbuchungen, Belege mit Lieferanten-Dokument und Doppel (gibt es bei dem Lieferanten schon mit gleicher Nummer, Art und gleichem Bruttobetrag, beim Mischbon Firmenanteil oder voller Betrag; ohne Betrag zählt das gleiche Datum). `POST /beleg-zuordnen` antwortet mit 409 `{message}`, wenn der Beleg inzwischen storniert oder verworfen ist, unter Bestellungen steht (außer als Lieferschein) oder ein Doppel ist; die übrigen Eingabefehler bleiben 400 `{error}`. `vorschlagKostenstelle` ist `{id, bezeichnung, quelle, begruendung}` oder `null`, `quelle` ist `KI`, `LIEFERANT_STANDARD` oder `HISTORIE`; gespeichert wird der Vorschlag nie von selbst.
 
 ### KostenstellenAuswertungController
 
@@ -1913,8 +1915,26 @@ Einzelne Belege. Was jemand darf, regeln die Beleg-Rechte der Abteilung (sehen, 
 | `GET` | `/mobile/belege` | Zuletzt selbst hochgeladene Belege (Handy-App) |
 | `GET` | `/belege/{id}` | Einzelner Beleg |
 | `GET` | `/belege/{id}/datei` | Belegdatei herunterladen |
-| `PUT` | `/belege/{id}` | Beleg ändern |
-| `DELETE` | `/belege/{id}` | Beleg verwerfen, nur solange sein Monat offen ist |
+| `PUT` | `/belege/{id}` | Beleg ändern (Felder siehe unten) |
+| `DELETE` | `/belege/{id}` | Beleg verwerfen, nur solange sein Monat offen ist; 409 `{message}`, wenn seine Rechnung schon genehmigt, reklamiert oder zugeordnet ist |
+
+**`PUT /belege/{id}`:** Nicht gesendete Felder bleiben unverändert. Mit Lieferant steht der Beleg danach als Dokument in den Bestellungen, ohne nicht mehr. Kostenstellen nimmt der Endpunkt nicht mehr an, die gibt es nur unter `/api/bestellungen-uebersicht`.
+
+- `lieferantId`: `0` oder negativ entfernt den Lieferanten; unbekannte ID → 400.
+- `dokumentTyp`: `RECHNUNG`, `GUTSCHRIFT`, `LIEFERSCHEIN`, `ANGEBOT`, `AUFTRAGSBESTAETIGUNG`, `SONSTIG`. Anderes → 400, der schon gespeicherte Wert ist immer erlaubt. Am festgeschriebenen Beleg gesperrt (409 mit `hinweis`).
+- `zahlungsstatus` (`BEZAHLT`, `OFFEN`) mit `bezahltAm`: schlägt die KI, auch ohne erkannte Art. `BEZAHLT` ohne `bezahltAm` nimmt bei Bar, Karte und Kassen-Ausgabe das Belegdatum, sonst heute. `OFFEN` ohne Lieferant → 400 `{message: "Bitte wähle aus, von wem die Rechnung ist."}`.
+- 409 `{message}` ohne `projizierterSaldo`: Lieferant oder Art ändern oder Lieferant entfernen, wenn das Dokument genehmigt, reklamiert oder schon zugeordnet ist (Ausnahme: ein zugeordnetes Angebot oder Lieferschein darf zur Rechnung werden).
+- 409 `{message: "Der neue Betrag ist kleiner als die verteilten Kosten. Pass zuerst die Zuordnung unter Bestellungen an."}`: Fest in Euro verteilte Kosten passen nicht mehr in den neuen Betrag.
+
+`uebernahme` in der Antwort (nur hier gefüllt) sagt, was in den Bestellungen passiert ist:
+
+| Wert | Bedeutung |
+|---|---|
+| `OFFENE_POSTEN` | Rechnung oder Gutschrift ist offen und steht in Offene Posten |
+| `BESTELLUNGEN` | steht in den Bestellungen, nichts offen |
+| `SCHON_VORHANDEN` | Gibt es bei dem Lieferanten schon (gleiche Nummer, Art und gleicher Bruttobetrag; ohne Betrag gleiches Datum), nichts Zweites angelegt. Kostenstellen des Belegs gehen an das vorhandene Dokument oder fallen weg, wenn es schon zugeordnet ist |
+| `UNVERAENDERT` | Rechnung ist genehmigt oder bezahlt, Betrag, Datum, Nummer, MwSt oder Zahlungsart wurden dort nicht übernommen (Lieferant und Art gehen immer mit) |
+| `null` | kein Lieferant oder keine Kosten |
 
 ### BelegBuchhaltungController
 
@@ -1950,7 +1970,7 @@ Belegliste der Seite „Belege & Kasse“. Teilt sich die Basis-URL mit `BelegCo
 | `GET` | `/abschluss/vorschau` | Was ein Monatsabschluss bewirken würde und was ihn noch blockiert |
 | `GET` | `/abschluesse` | Bisherige Monatsabschlüsse |
 | `POST` | `/abschluss` | Monat abschließen: vergibt laufende Nummern, nicht umkehrbar |
-| `POST` | `/belege/{id}/storno` | Festgeschriebenen Beleg per Gegenbuchung stornieren |
+| `POST` | `/belege/{id}/storno` | Festgeschriebenen Beleg per Gegenbuchung stornieren; sein Dokument in den Bestellungen geht samt Zuordnung heraus. 409 `{message}`, wenn die Rechnung genehmigt oder der Lieferschein reklamiert ist |
 | `POST` | `/zaehlungen` | Kassenzählung erfassen |
 | `GET` | `/zaehlungen` | Kassenzählungen (optional Zeitraum) |
 | `GET` | `/zaehlungen/erwartet` | Was laut Kassenbuch in der Kasse liegen müsste (Stichtag) |
@@ -1966,7 +1986,7 @@ Teilt sich die Basis-URL mit dem `KassenbuchController`.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `POST` | `/buchungen` | Kassenbuchung erfassen (multipart, optional mit Beleg) |
+| `POST` | `/buchungen` | Kassenbuchung erfassen (multipart, optional mit Beleg); ohne Kostenstelle, die gibt es unter Bestellungen |
 | `GET` | `/offene-ausgangsrechnungen` | Offene Ausgangsrechnungen (Auswahl beim Buchen) |
 
 ### KasseShortcutController
@@ -2465,7 +2485,8 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 16b | `BelegBuchhaltungController` | `/api/buchhaltung` | 5 | 14 |
 | 16a | `BelegListeController` | `/api/buchhaltung` | 2 | 14 |
 | 17 | `BestellungController` | `/api/bestellungen` | 4 | 7 |
-| 18 | `BestellungsUebersichtController` | `/api/bestellungen-uebersicht` | 20 | 7 |
+| 18 | `BestellungsUebersichtController` | `/api/bestellungen-uebersicht` | 16 | 7 |
+| 18a | `BelegkostenController` | `/api/bestellungen-uebersicht` | 4 | 7 |
 | 19 | `BwaController` | `/api/bwa` | 12 | 13 |
 | 20 | `DateiController` | `/api/dokumente`, `/api/images` (ohne Klassen-Mapping) | 4 | 19 |
 | 21 | `DatensatzLockController` | `/api/datensatz-locks` | 3 | 1 |

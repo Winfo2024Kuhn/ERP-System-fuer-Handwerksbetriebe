@@ -25,3 +25,11 @@ it('zählt nur vollständige ganze Stückzahlen und leert Null beim Fokus', asyn
     fireEvent.click(screen.getByRole('button', { name: 'Zählung festhalten' }));
     await waitFor(() => expect(writes).toEqual([{ stichtag: expect.any(String), stueckelung: { '200': 2 }, bemerkung: null, differenzBuchen: true }]));
 });
+
+it('nennt vor dem Abschluss nur das Konto als weiter änderbar, keine Kostenstelle', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ hindernisse: [], jahr: 2026, monat: 9 }) })));
+    render(<ToastProvider><KassenbuchAbschlussLeiste letzterAbschluss={null} offeneBewegungen={1} onGeaendert={() => { }}/></ToastProvider>);
+    fireEvent.click(screen.getByRole('button', { name: /abschließen/ }));
+    expect(await screen.findByText(/Das Konto kannst du auch danach noch ändern/)).toBeInTheDocument();
+    expect(screen.queryByText(/Kostenstelle/)).not.toBeInTheDocument();
+});

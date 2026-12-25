@@ -27,7 +27,6 @@ async function stub(page: Page, konflikt = false) {
         if (path === '/api/buchhaltung/kassenbuch') return json(route, kassenbuch);
         if (path === '/api/buchhaltung/kasse/saldo') return json(route, { saldo: 100, mindestbestand: 0 });
         if (path === '/api/buchhaltung/kasse/einstellung') return json(route, { id: 1, mindestbestand: 0, ehegattengehaltAktiv: false });
-        if (path === '/api/bestellungen-uebersicht/kostenstellen') return json(route, [{ id: 8, nummer: 'B-1', bezeichnung: 'Musterbaustelle' }]);
         if (path === '/api/buchhaltung/kassenbuch/offene-ausgangsrechnungen') return json(route, [{ id: 7, dokumentNummer: 'RE-7', datum: '2026-09-01', bruttoBetrag: 119 }]);
         if (path === '/api/buchhaltung/kasse/privateinlage' && method === 'POST') return json(route, {});
         if (path === '/api/buchhaltung/kassenbuch/buchungen' && method === 'POST') {
@@ -80,6 +79,7 @@ test('bucht alle sechs Kacheln mit dem neuen Multipart-Endpunkt', async ({ page 
 test('Ausgabe ohne Beleg setzt die Mehrwertsteuer auf 0 und erklärt die Vorsteuer', async ({ page }, info) => {
     await stub(page); await oeffne(page);
     await page.getByRole('button', { name: /^Geld ausgegeben/ }).click();
+    await expect(page.getByText('Die Baustelle ordnest du danach unter Bestellungen zu.')).toBeVisible();
     await page.getByRole('button', { name: 'Kein Beleg vorhanden', exact: true }).click();
     await expect(page.getByText('Ohne Fremdbeleg gibt es keine Vorsteuer.')).toBeVisible();
     await expect(page.getByRole('button', { name: '0 %', exact: true })).toBeDisabled();

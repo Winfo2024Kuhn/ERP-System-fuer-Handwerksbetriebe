@@ -7,6 +7,9 @@ import { KostenstelleSelectModal } from './KostenstelleSelectModal';
 import { useToast } from './ui/toast';
 import { toSafeResourceUrl } from '../lib/htmlSanitizer';
 import { formatBetrag } from '../lib/dezimalZahl';
+import { KEINE_VERBINDUNG, apiAnfrage, fehlerText, leseFehlermeldung } from '../lib/apiFehler';
+import type { BelegVorschlag } from '../types';
+import { VorschlagsChip } from './kasse/VorschlagsChip';
 import { PositionsAufteilung, type AufteilungsZiel } from './zuordnung/PositionsAufteilung';
 import { usePositionsAufteilung } from './zuordnung/usePositionsAufteilung';
 import { zieleAusPositionen, zielSchluessel } from './zuordnung/positionen';
@@ -27,6 +30,8 @@ interface GeschaeftsdatenDto {
     bestellnummer: string | null;
     lieferantId: number | null;
     lieferantName: string | null;
+    /** Nur bei gescannten Belegen: Kostenstelle, die die KI vorschlägt. */
+    vorschlagKostenstelle?: BelegVorschlag | null;
 }
 
 
@@ -107,11 +112,15 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
                     const gd = await gdRes.json();
                     setGeschaeftsdaten(gd);
                     nettoFuerBerechnung = gd.betragNetto ?? 0;
+                } else {
+                    toast.error(await leseFehlermeldung(gdRes, 'Die Daten konnten nicht geladen werden.'));
                 }
                 if (zuordRes.ok) {
                     const geladen = anteileAusZuordnungen(await zuordRes.json(), nettoFuerBerechnung);
                     if (geladen.absolut) setModus('absolut');
                     geladeneAnteile = geladen.anteile;
+                } else if (gdRes.ok) {
+                    toast.error(await leseFehlermeldung(zuordRes, 'Die gespeicherte Zuordnung konnte nicht geladen werden.'));
                 }
                 // Gespeicherte Aufteilung nach Positionen: direkt im Positionsmodus starten
                 // und jedes Ziel der Positionen auch als Ziel in der Liste zeigen.
@@ -126,7 +135,7 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
                 // Kennfarben in Listenreihenfolge fest vergeben
                 setAnteile(geladeneAnteile.map((a, idx) => ({ ...a, farbIndex: idx })));
             })
-            .catch(() => toast.error('Fehler beim Laden der Zuordnungsdaten'))
+            .catch(() => toast.error(KEINE_VERBINDUNG))
             .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [geschaeftsdokumentId, belegId, isBelegZuordnung]);
@@ -255,7 +264,7 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
         try {
             const anteileZumSpeichern = anteileFuerSpeichern(anteile, modus === 'absolut' ? 'absolut' : 'prozent', betragNetto);
 
-            const res = await fetch(isBelegZuordnung
+            await apiAnfrage(isBelegZuordnung
                 ? '/api/bestellungen-uebersicht/beleg-zuordnen'
                 : '/api/bestellungen-uebersicht/zuordnen', {
                 method: 'POST',
@@ -264,14 +273,10 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
                     ...(isBelegZuordnung ? { belegId: targetId } : { geschaeftsdokumentId: targetId }),
                     projektAnteile: anteileZumSpeichern
                 })
-            });
-            if (res.ok) {
-                abschliessen();
-            } else {
-                toast.error('Fehler beim Speichern');
-            }
-        } catch {
-            toast.error('Netzwerkfehler');
+            }, 'Die Zuordnung konnte nicht gespeichert werden.');
+            abschliessen();
+        } catch (err) {
+            toast.error(fehlerText(err, 'Die Zuordnung konnte nicht gespeichert werden.'));
         } finally {
             setSaving(false);
         }
@@ -303,12 +308,16 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
         return null;
     })();
 
+    const vorschlag = geschaeftsdaten?.vorschlagKostenstelle;
+    const vorschlagGewaehlt = vorschlag != null && anteile.some(a => a.kostenstelleId === vorschlag.id);
+
     // Display values: prefer loaded geschaeftsdaten, fallback to props
     const displayDokNr = geschaeftsdaten?.dokumentNummer || dokumentNummer || '–';
     const displayLieferant = geschaeftsdaten?.lieferantName || lieferantName || 'Kein Lieferant angegeben';
     // Nur sichere Quellen (blob:, http(s):, relative Pfade) in href/src – nie javascript: oder data:.
     const displayPdfUrl = toSafeResourceUrl(pdfUrl) || null;
-    const isImagePreview = previewMimeType?.startsWith('image/');
+    // iPhone-Fotos (HEIC) zeigt der Browser nicht; dafür hat die Dokument-Vorschau eine Meldung.
+    const isImagePreview = previewMimeType?.startsWith('image/') && !/hei[cf]/.test(previewMimeType);
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
@@ -333,7 +342,7 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
                     {/* Left: PDF Preview */}
                     <div className={`${nachPositionen ? 'w-1/3' : 'w-1/2'} border-r border-slate-200 bg-slate-100 flex flex-col`}>
                         <div className="px-4 py-2 bg-slate-200 border-b border-slate-300 flex items-center justify-between">
-                            <span className="text-sm font-medium text-slate-700">PDF-Vorschau</span>
+                            <span className="text-sm font-medium text-slate-700">Vorschau</span>
                             {displayPdfUrl && (
                                 <a
                                     href={displayPdfUrl}
@@ -350,12 +359,12 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
                                 isImagePreview ? (
                                     <img src={displayPdfUrl} alt={displayDokNr} className="max-w-full max-h-full rounded-lg shadow bg-white mx-auto" />
                                 ) : (
-                                    <PdfCanvasViewer url={displayPdfUrl} className="w-full h-full min-h-[500px] rounded-lg overflow-y-auto overflow-x-hidden" />
+                                    <PdfCanvasViewer url={displayPdfUrl} herunterladenVorhanden className="w-full h-full min-h-[500px] rounded-lg overflow-y-auto overflow-x-hidden" />
                                 )
                             ) : (
                                 <div className="flex flex-col items-center justify-center h-full text-slate-400">
                                     <FileText className="w-12 h-12 mb-3" />
-                                    <p>Keine PDF-Vorschau verfügbar</p>
+                                    <p>Keine Vorschau verfügbar</p>
                                 </div>
                             )}
                         </div>
@@ -371,11 +380,11 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
                             <>
                                 {/* Metadaten */}
                                 <div className="bg-slate-50 rounded-xl p-4">
-                                    <h4 className={`text-sm font-semibold text-slate-700 ${nachPositionen ? 'mb-2' : 'mb-3'}`}>Rechnungsdaten</h4>
+                                    <h4 className={`text-sm font-semibold text-slate-700 ${nachPositionen ? 'mb-2' : 'mb-3'}`}>{isBelegZuordnung ? 'Belegdaten' : 'Rechnungsdaten'}</h4>
                                     {/* Im Positionsmodus einzeilig, damit mehr Platz für Ziele und Positionen bleibt */}
                                     <div className={`grid ${nachPositionen ? 'grid-cols-4' : 'grid-cols-2'} gap-4 text-sm`}>
                                         <div>
-                                            <span className="text-slate-500">Rechnungsnr.:</span>
+                                            <span className="text-slate-500">{isBelegZuordnung ? 'Belegnummer:' : 'Rechnungsnr.:'}</span>
                                             <p className="font-medium">{geschaeftsdaten?.dokumentNummer || '–'}</p>
                                         </div>
                                         <div>
@@ -446,6 +455,15 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
                                         Kostenstelle...
                                     </Button>
                                 </div>
+
+                                {vorschlag && (
+                                    <VorschlagsChip
+                                        vorschlag={vorschlag}
+                                        aktuelleId={vorschlagGewaehlt ? vorschlag.id : null}
+                                        onUebernehmen={() => addKostenstelle(vorschlag)}
+                                        was="Kostenstelle"
+                                    />
+                                )}
 
                                 {/* Projektsuche – alle Projekte, auch beendete: Lieferanten-Rechnungen kommen oft nach Abschluss */}
                                 <ProjektSearchModal
@@ -590,7 +608,7 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentNummer, 
                             className="bg-rose-600 hover:bg-rose-700 text-white"
                         >
                             {saving ? <RefreshCw className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                            Zuordnen & Abschließen
+                            Speichern
                         </Button>
                     </span>
                 </div>

@@ -240,7 +240,7 @@ Der Dateiname dient nur als Hinweis auf den Dokumenttyp (z. B. „Lieferschein�
 **Kernprinzip: Keine Datei-Duplikation.**
 
 - E-Mail-Anhänge: `LieferantDokument` referenziert `EmailAttachment` über FK (`attachment_id`) – die Datei wird **nicht** kopiert
-- Handy-Scans: `LieferantDokument` verweist auf den zugrunde liegenden `Beleg` (`beleg_id`); Datei und Vorschau kommen aus dem Beleg
+- Gescannte Belege mit Lieferant: `LieferantDokument` verweist auf den zugrunde liegenden `Beleg` (`beleg_id`); Datei und Vorschau kommen aus dem Beleg (Regeln: `LIEFERANTEN_DOKUMENTEN.md` Abschnitt 3.6)
 - Manuelle Uploads: Dateien werden im Upload-Verzeichnis mit UUID-basiertem Namen gespeichert (`gespeicherterDateiname`)
 - Effektiver Dateiname: `getEffektiverDateiname()` priorisiert Attachment, dann Fallback auf `originalDateiname`
 

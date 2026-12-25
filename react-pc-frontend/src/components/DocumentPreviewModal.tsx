@@ -99,6 +99,7 @@ export default function DocumentPreviewModal({ doc, onClose, isPdf: isPdfOverrid
                     {isPdf && sichereUrl ? (
                         <PdfCanvasViewer
                             url={sichereUrl}
+                            herunterladenVorhanden
                             className="w-full h-full overflow-y-auto"
                         />
                     ) : (

@@ -6,7 +6,6 @@ import { Input } from '../components/ui/input';
 import { InfoAbschnitt, InfoButton } from '../components/ui/info-button';
 import { RefreshCw, FileText, FilePlus2, Package, Clock, CheckCircle, AlertCircle, X, FolderOpen, EyeOff, Eye, Archive, Search, ChevronDown, ChevronRight, Check, Sparkles } from 'lucide-react';
 import { useToast } from '../components/ui/toast';
-import { ZuordnungModal as BelegZuordnungModal } from '../components/ZuordnungModal';
 import { useConfirm } from '../components/ui/confirm-dialog';
 import { DokumentSuchenDialog } from '../features/bestellungen/DokumentSuchenDialog';
 import type { VorschlagsTyp } from '../features/bestellungen/kettenVorschlag';
@@ -17,6 +16,7 @@ import {
     type GruppenSchluessel, type LadeParameter, type UebersichtListen,
 } from '../features/bestellungen/bestellungenNachladen';
 import { TREFFER_KLASSEN, formatiereQuote, rechnungVerknuepfen, rueckfrage, trefferStufe, type RechnungsVorschlag } from '../features/bestellungen/rechnungsVorschlag';
+import { BelegkostenKnopf } from '../features/bestellungen/belegkosten/BelegkostenKnopf';
 import { KettenLinie } from '../features/bestellungen/KettenLinie';
 import { KettenZuordnung } from '../features/bestellungen/KettenZuordnung';
 import { anzahlOffeneRechnungen } from '../features/bestellungen/rechnungsLeisteLogik';
@@ -79,27 +79,7 @@ function scrollBereich(element: HTMLElement): HTMLElement | null {
     return (document.scrollingElement as HTMLElement | null) ?? null;
 }
 
-interface BelegZuordnungRef {
-    id: number;
-    belegNummer: string | null;
-    belegDatum: string | null;
-    beschreibung: string | null;
-    betragNetto: number | null;
-    betragBrutto: number | null;
-    lieferantName: string | null;
-    originalDateiname: string | null;
-    mimeType: string | null;
-    pdfUrl: string | null;
-}
-
-
 // ========== Helpers ==========
-const formatDate = (isoText: string | null): string => {
-    if (!isoText) return '–';
-    const date = new Date(isoText);
-    return Number.isNaN(date.getTime()) ? '–' : date.toLocaleDateString('de-DE');
-};
-
 const formatEuro = (value: number | null): string => {
     if (value == null || !Number.isFinite(value)) return '–';
     return value.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -354,70 +334,6 @@ function TabButton({ active, onClick, icon, label, count, attention }: TabButton
 
 // PDF-Vorschau läuft über die globale Komponente ../components/DocumentPreviewModal
 
-interface BelegZuordnungAuswahlModalProps {
-    belege: BelegZuordnungRef[];
-    loading: boolean;
-    onSelect: (beleg: BelegZuordnungRef) => void;
-    onClose: () => void;
-}
-
-function BelegZuordnungAuswahlModal({ belege, loading, onSelect, onClose }: BelegZuordnungAuswahlModalProps) {
-    useEffect(() => {
-        const handleEsc = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
-        };
-        window.addEventListener('keydown', handleEsc);
-        return () => window.removeEventListener('keydown', handleEsc);
-    }, [onClose]);
-
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
-            <Card className="w-full max-w-3xl max-h-[82vh] overflow-hidden bg-white shadow-2xl" onClick={e => e.stopPropagation()}>
-                <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-                    <div>
-                        <h3 className="font-semibold text-slate-900">Belegkosten zuordnen</h3>
-                        <p className="text-sm text-slate-500">Nicht per E-Mail importierte Belege ohne Kostenstelle</p>
-                    </div>
-                    <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100">
-                        <X className="w-5 h-5 text-slate-500" />
-                    </button>
-                </div>
-                <div className="max-h-[65vh] overflow-auto divide-y divide-slate-100">
-                    {loading ? (
-                        <div className="p-10 text-center text-slate-500">
-                            <RefreshCw className="w-6 h-6 mx-auto mb-2 animate-spin" />
-                            Belege werden geladen...
-                        </div>
-                    ) : belege.length === 0 ? (
-                        <div className="p-10 text-center text-slate-500">Keine offenen Belegkosten vorhanden.</div>
-                    ) : (
-                        belege.map(beleg => (
-                            <button
-                                key={beleg.id}
-                                onClick={() => onSelect(beleg)}
-                                className="w-full text-left p-4 hover:bg-rose-50 transition flex items-center justify-between gap-4"
-                            >
-                                <div className="min-w-0">
-                                    <div className="font-medium text-slate-900 truncate">
-                                        {beleg.belegNummer || beleg.originalDateiname || `Beleg #${beleg.id}`}
-                                    </div>
-                                    <div className="text-sm text-slate-500 truncate">
-                                        {beleg.lieferantName || 'Kein Lieferant'} · {formatDate(beleg.belegDatum)} · {beleg.beschreibung || 'Keine Beschreibung'}
-                                    </div>
-                                </div>
-                                <div className="text-right shrink-0">
-                                    <div className="font-semibold text-slate-900">{formatEuro(beleg.betragNetto)} €</div>
-                                    <div className="text-xs text-slate-400">Netto</div>
-                                </div>
-                            </button>
-                        ))
-                    )}
-                </div>
-            </Card>
-        </div>
-    );
-}
-
 // ========== Hauptkomponente ==========
 export default function BestellungenUebersicht() {
     const toast = useToast();
@@ -434,10 +350,8 @@ export default function BestellungenUebersicht() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [busyKetteId, setBusyKetteId] = useState<string | null>(null);
-    const [offeneBelege, setOffeneBelege] = useState<BelegZuordnungRef[]>([]);
-    const [offeneBelegeLoading, setOffeneBelegeLoading] = useState(true);
-    const [showBelegAuswahl, setShowBelegAuswahl] = useState(false);
-    const [selectedBeleg, setSelectedBeleg] = useState<BelegZuordnungRef | null>(null);
+    /** Zählt hoch, wenn der Knopf „Belegkosten zuordnen“ seine Zahl frisch holen soll. */
+    const [belegeStand, setBelegeStand] = useState(0);
 
     // PDF Preview State
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -498,38 +412,13 @@ export default function BestellungenUebersicht() {
         if (modus === 'mehr') setMehrLaedt(true);
         return ladeUebersicht(modus);
     }, [ladeUebersicht]);
+    const stillNeuLaden = useCallback(() => { void loadData('still'); }, [loadData]);
 
     useEffect(() => () => anfrageRef.current?.abort(), []);
 
-    const ladeOffeneBelege = useCallback(() =>
-        fetch('/api/bestellungen-uebersicht/belege-offen')
-            .then(async (res) => {
-                if (res.status === 401 || res.status === 403) {
-                    setOffeneBelege([]);
-                    return;
-                }
-                if (!res.ok) throw new Error('Fehler beim Laden');
-                const json = await res.json();
-                setOffeneBelege(Array.isArray(json) ? json : []);
-            })
-            .catch(() => {
-                toast.error('Belege konnten nicht geladen werden');
-                setOffeneBelege([]);
-            })
-            .finally(() => {
-                setOffeneBelegeLoading(false);
-            }),
-    [toast]);
-
-    const loadOffeneBelege = useCallback(() => {
-        setOffeneBelegeLoading(true);
-        return ladeOffeneBelege();
-    }, [ladeOffeneBelege]);
-
     useEffect(() => {
         void ladeUebersicht('voll');
-        void ladeOffeneBelege();
-    }, [ladeUebersicht, ladeOffeneBelege]);
+    }, [ladeUebersicht]);
 
     // Suche fragt den Server (alle Bestellungen, nicht nur die geladenen) – entprellt, Löschen sofort
     useEffect(() => {
@@ -759,20 +648,12 @@ export default function BestellungenUebersicht() {
                     </p>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-2">
+                    <BelegkostenKnopf stand={belegeStand} onGeaendert={stillNeuLaden} />
                     <Button
                         onClick={() => {
-                            setShowBelegAuswahl(true);
-                            void loadOffeneBelege();
+                            setBelegeStand(stand => stand + 1);
+                            void loadData();
                         }}
-                        variant="outline"
-                        size="sm"
-                        className="gap-2 text-slate-700 border-slate-300 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300"
-                    >
-                        <FileText className="w-4 h-4" />
-                        Belegkosten zuordnen ({offeneBelege.length})
-                    </Button>
-                    <Button
-                        onClick={() => loadData()}
                         disabled={loading}
                         variant="outline"
                         size="sm"
@@ -1016,34 +897,6 @@ export default function BestellungenUebersicht() {
                 <DocumentPreviewModal
                     doc={{ url: previewUrl, title: previewTitle }}
                     onClose={() => setPreviewUrl(null)}
-                />
-            )}
-
-            {showBelegAuswahl && (
-                <BelegZuordnungAuswahlModal
-                    belege={offeneBelege}
-                    loading={offeneBelegeLoading}
-                    onClose={() => setShowBelegAuswahl(false)}
-                    onSelect={(beleg) => {
-                        setSelectedBeleg(beleg);
-                        setShowBelegAuswahl(false);
-                    }}
-                />
-            )}
-
-            {selectedBeleg && (
-                <BelegZuordnungModal
-                    belegId={selectedBeleg.id}
-                    dokumentNummer={selectedBeleg.belegNummer || selectedBeleg.originalDateiname}
-                    lieferantName={selectedBeleg.lieferantName}
-                    pdfUrl={selectedBeleg.pdfUrl}
-                    previewMimeType={selectedBeleg.mimeType}
-                    onClose={() => setSelectedBeleg(null)}
-                    onSuccess={() => {
-                        setSelectedBeleg(null);
-                        void loadOffeneBelege();
-                        void loadData('still');
-                    }}
                 />
             )}
 

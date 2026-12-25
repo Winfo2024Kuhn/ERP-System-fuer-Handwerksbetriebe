@@ -7,7 +7,7 @@ interface VorschlagsChipProps {
     hinweis?: string | null;
     aktuelleId: number | null;
     onUebernehmen: (id: number) => void;
-    was: 'Konto' | 'Baustelle';
+    was: 'Konto' | 'Kostenstelle';
 }
 
 const QUELLE: Record<BelegVorschlag['quelle'], string> = {

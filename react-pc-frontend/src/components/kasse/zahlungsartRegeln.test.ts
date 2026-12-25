@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    folgeSatz, fragtNachZahlung, giltAlsBezahlt, kategorieAusZahlungsart,
+    folgeSatz, fragtNachZahlung, giltAlsBezahlt, istBezahlbar, kategorieAusZahlungsart,
 } from './zahlungsartRegeln';
 
 describe('zahlungsartRegeln', () => {
@@ -27,6 +27,21 @@ describe('zahlungsartRegeln', () => {
         expect(fragtNachZahlung('Bar', 'RECHNUNG')).toBe(false);
         expect(fragtNachZahlung('Überweisung', 'RECHNUNG')).toBe(true);
         expect(fragtNachZahlung('Überweisung', 'LIEFERSCHEIN')).toBe(false);
+    });
+
+    it('fragt bei der Zahlungsart „Rechnung“ immer nach, auch wenn die Art des Belegs unklar ist', () => {
+        expect(fragtNachZahlung('Rechnung', null)).toBe(true);
+        expect(fragtNachZahlung('Rechnung', 'SONSTIG')).toBe(true);
+        expect(fragtNachZahlung('Überweisung', 'SONSTIG')).toBe(false);
+    });
+
+    it.each(['ANGEBOT', 'AUFTRAGSBESTAETIGUNG', 'LIEFERSCHEIN', 'WERKSTOFFZEUGNIS'])('kennt bei %s kein „bezahlt“', (typ) => {
+        expect(fragtNachZahlung('Rechnung', typ)).toBe(false);
+        expect(istBezahlbar(typ)).toBe(false);
+    });
+
+    it.each(['RECHNUNG', 'GUTSCHRIFT', 'SONSTIG', null])('hält %s für bezahlbar', (typ) => {
+        expect(istBezahlbar(typ)).toBe(true);
     });
 
     it('erkennt die sofort bezahlten Zahlungsarten', () => {

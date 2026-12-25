@@ -15,6 +15,7 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
@@ -86,9 +87,23 @@ class LieferantDokumentImportServiceTest {
     @Test
     void nummerVergebenNurMitText() {
         when(geschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(7L, "RE-1")).thenReturn(true);
-        assertThat(service.nummerVergeben(7L, "RE-1")).isTrue();
-        assertThat(service.nummerVergeben(7L, "  ")).isFalse();
-        assertThat(service.nummerVergeben(7L, null)).isFalse();
+        assertThat(service.nummerVergeben(7L, "RE-1", LieferantDokumentTyp.RECHNUNG, null)).isTrue();
+        assertThat(service.nummerVergeben(7L, "  ", LieferantDokumentTyp.RECHNUNG, null)).isFalse();
+        assertThat(service.nummerVergeben(7L, null, LieferantDokumentTyp.RECHNUNG, null)).isFalse();
+    }
+
+    /** Die Auftragsbestätigung „123“ sperrt nicht die Rechnung „123“. */
+    @Test
+    void nummerIstNurFuerDieselbeArtVergeben() {
+        var vorhanden = new LieferantDokument();
+        vorhanden.setTyp(LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG);
+        var daten = new LieferantGeschaeftsdokument();
+        daten.setDokument(vorhanden);
+        when(geschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(7L, "123")).thenReturn(true);
+        when(geschaeftsdokumentRepository.findByLieferantIdAndDokumentNummer(7L, "123")).thenReturn(List.of(daten));
+
+        assertThat(service.nummerVergeben(7L, "123", LieferantDokumentTyp.RECHNUNG, null)).isFalse();
+        assertThat(service.nummerVergeben(7L, "123", LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG, null)).isTrue();
     }
 
     @Test

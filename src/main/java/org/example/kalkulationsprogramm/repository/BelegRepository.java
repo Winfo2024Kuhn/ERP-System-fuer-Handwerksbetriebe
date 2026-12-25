@@ -7,13 +7,16 @@ import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface BelegRepository extends JpaRepository<Beleg, Long> {
 
@@ -35,7 +38,6 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
     @Query(value = "SELECT b FROM Beleg b "
             + "LEFT JOIN FETCH b.lieferant l "
             + "LEFT JOIN FETCH b.sachkonto "
-            + "LEFT JOIN FETCH b.kostenstelle "
             + "LEFT JOIN FETCH b.uploadedBy "
             + "LEFT JOIN FETCH b.validiertVon "
             + LISTEN_FILTER
@@ -59,20 +61,88 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
     /** Zähler für Reiter (z. B. „Eingang“ = {@code NEU}). */
     long countByStatus(BelegStatus status);
 
-    @Query("SELECT b FROM Beleg b "
-           + "LEFT JOIN FETCH b.lieferant "
-           + "LEFT JOIN FETCH b.kostenstelle "
-           + "LEFT JOIN b.sachkonto sk "
-           + "WHERE b.status <> org.example.kalkulationsprogramm.domain.BelegStatus.VERWORFEN "
-           + "  AND (b.istUmbuchung = false OR b.istUmbuchung IS NULL) "
-           + "  AND b.belegKategorie NOT IN (org.example.kalkulationsprogramm.domain.BelegKategorie.PRIVATEINLAGE, org.example.kalkulationsprogramm.domain.BelegKategorie.PRIVATENTNAHME) "
-           + "  AND (b.belegKategorie <> org.example.kalkulationsprogramm.domain.BelegKategorie.KASSE_AUSGABE OR sk.id IS NULL OR sk.nummer <> '4120') "
-           + "  AND b.kostenstelle IS NULL "
-           + "  AND NOT EXISTS (SELECT a.id FROM BelegKostenstellenAnteil a WHERE a.beleg = b) "
-           + "  AND NOT EXISTS (SELECT d.id FROM LieferantDokument d WHERE d.beleg = b "
-           + "    AND d.typ <> org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.LIEFERSCHEIN) "
-           + "ORDER BY b.belegDatum DESC NULLS LAST, b.uploadDatum DESC")
-    List<Beleg> findNichtEmailImportierteOhneKostenstellenZuordnung();
+    /**
+     * Eine Seite von „Belegkosten zuordnen“: Belege, die Kosten tragen, noch keine Kostenstelle haben und nicht als
+     * Lieferanten-Dokument in der Bestellkette stehen. Neueste zuerst. {@code muster} wie bei {@link #findeListe}.
+     */
+    @Query(value = "SELECT b FROM Beleg b LEFT JOIN FETCH b.lieferant l LEFT JOIN FETCH l.standardKostenstelle "
+            + "LEFT JOIN b.sachkonto sk " + BELEGKOSTEN_FILTER
+            + "ORDER BY b.belegDatum DESC NULLS LAST, b.uploadDatum DESC, b.id DESC",
+            countQuery = "SELECT count(b) FROM Beleg b LEFT JOIN b.lieferant l LEFT JOIN b.sachkonto sk "
+                    + BELEGKOSTEN_FILTER)
+    Page<Beleg> findeOhneKostenzuordnung(@Param("muster") String muster, Pageable seite);
+
+    /** Dieselbe Regel wie {@link Beleg#istKostenrelevant()}, ohne Verworfenes und Stornos. */
+    String KOSTENRELEVANT = "b.status <> org.example.kalkulationsprogramm.domain.BelegStatus.VERWORFEN "
+            + "AND b.storniertDurchBelegId IS NULL AND b.stornoFuerBelegId IS NULL "
+            + "AND (b.istUmbuchung = false OR b.istUmbuchung IS NULL) "
+            + "AND b.belegKategorie NOT IN (org.example.kalkulationsprogramm.domain.BelegKategorie.PRIVATEINLAGE, "
+            + "  org.example.kalkulationsprogramm.domain.BelegKategorie.PRIVATENTNAHME) "
+            + "AND (b.belegKategorie <> org.example.kalkulationsprogramm.domain.BelegKategorie.KASSE_AUSGABE "
+            + "  OR sk.id IS NULL OR sk.nummer <> '4120') ";
+
+    /** Ohne Kostenstelle (auch ohne Anteile) und ohne Lieferanten-Dokument, egal welcher Art. */
+    String OHNE_ZUORDNUNG = "AND b.kostenstelle IS NULL "
+            + "AND NOT EXISTS (SELECT a.id FROM BelegKostenstellenAnteil a WHERE a.beleg = b) "
+            + "AND NOT EXISTS (SELECT d.id FROM LieferantDokument d WHERE d.beleg = b) ";
+
+    /** Bruttobetrag, der auf die Firma gebucht wird, wie {@code Beleg.getBuchungsbetragBrutto()}. */
+    String BUCHUNGSBETRAG_BRUTTO = "(CASE WHEN "
+            + "b.aufteilungsModus = org.example.kalkulationsprogramm.domain.BelegAufteilungsModus.TEILWEISE "
+            + "AND b.betragFirmaBrutto IS NOT NULL THEN b.betragFirmaBrutto ELSE b.betragBrutto END)";
+
+    /** Ohne erkannte Art gilt ein Papier als Rechnung. */
+    String IST_RECHNUNG = " IN (org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.RECHNUNG, "
+            + "org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.SONSTIG, "
+            + "org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.BELEG)";
+
+    /**
+     * Dasselbe Papier gibt es beim Lieferanten schon: gleiche Nummer (dort höchstens 50 Zeichen), gleiche Art, gleicher
+     * Bruttobetrag ohne Vorzeichen (beim Mischbon Firmenanteil oder voller Betrag); fehlt ein Betrag, zählt das gleiche Datum. Dieselbe Regel steht in Java in
+     * {@code service/beleg/DokumentMerkmale}, {@code BelegKettenDoppelTest} prüft beide mit denselben Fällen.
+     */
+    String DOPPEL = "EXISTS (SELECT g.id FROM LieferantGeschaeftsdokument g JOIN g.dokument gd "
+            + "  WHERE gd.lieferant = l AND trim(b.belegNummer) <> '' "
+            + "    AND lower(g.dokumentNummer) = lower(substring(trim(b.belegNummer), 1, 50)) "
+            + "    AND (gd.typ = b.dokumentTyp OR (gd.typ IS NULL OR gd.typ" + IST_RECHNUNG + ") "
+            + "      AND (b.dokumentTyp IS NULL OR b.dokumentTyp" + IST_RECHNUNG + ")) "
+            + "    AND (abs(g.betragBrutto) = abs(" + BUCHUNGSBETRAG_BRUTTO + ") "
+            + "      OR abs(g.betragBrutto) = abs(b.betragBrutto) "
+            + "      OR (g.betragBrutto IS NULL OR " + BUCHUNGSBETRAG_BRUTTO + " IS NULL) "
+            + "        AND g.dokumentDatum = b.belegDatum)) ";
+
+    /** Bedingungen von {@link #findeOhneKostenzuordnung}. Doppel fehlen: Ihre Kosten stehen am vorhandenen Dokument. */
+    String BELEGKOSTEN_FILTER = "WHERE " + KOSTENRELEVANT + OHNE_ZUORDNUNG
+            + "AND NOT " + DOPPEL
+            + "AND (:muster IS NULL "
+            + "     OR lower(b.belegNummer) LIKE :muster ESCAPE '\\' "
+            + "     OR lower(b.beschreibung) LIKE :muster ESCAPE '\\' "
+            + "     OR lower(b.originalDateiname) LIKE :muster ESCAPE '\\') ";
+
+    /**
+     * Alte Belege mit Lieferant, die noch weder zugeordnet noch in der Bestellkette sind, blockweise nach ID. Belege,
+     * die gerade ausgelesen werden, fehlen: Die ordnet das Auslesen selbst ein.
+     */
+    @Query("SELECT b.id FROM Beleg b LEFT JOIN b.sachkonto sk WHERE " + KOSTENRELEVANT + OHNE_ZUORDNUNG
+            + "AND b.lieferant IS NOT NULL "
+            + "AND b.belegKategorie <> org.example.kalkulationsprogramm.domain.BelegKategorie.KASSE_EINNAHME "
+            + "AND b.kiAnalyseStatus NOT IN (org.example.kalkulationsprogramm.domain.BelegKiAnalyseStatus.PENDING, "
+            + "  org.example.kalkulationsprogramm.domain.BelegKiAnalyseStatus.LAEUFT) "
+            + "AND b.id > :nachId AND b.id <= :bisId ORDER BY b.id")
+    List<Long> findIdsMitLieferantOhneDokument(@Param("nachId") long nachId, @Param("bisId") long bisId,
+                                               Pageable block);
+
+    /**
+     * Beleg zum Ändern, mit Schreibsperre bis zum Ende der Transaktion. Jeder Weg, der daraus ein Lieferanten-Dokument
+     * anlegt oder es wieder herausnimmt (Prüf-Fenster, Handy, KI, Nachlauf, Storno), lädt zuerst hierüber und erst
+     * danach alles andere. So entstehen weder zwei Dokumente zu einem Beleg noch eine gegenseitige Blockade.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Beleg b WHERE b.id = :id")
+    Optional<Beleg> findByIdZumAendern(@Param("id") Long id);
+
+    @Query("SELECT COALESCE(MAX(b.id), 0) FROM Beleg b")
+    long findeHoechsteId();
 
     /**
      * Liefert die zuletzt vom angegebenen Mitarbeiter hochgeladenen Belege.
@@ -130,18 +200,24 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
                                                        @Param("bis") LocalDate bis);
 
     /**
-     * Liefert die letzten Belege desselben Lieferanten, die schon eine
-     * Kostenstellen-Zuordnung haben — vom KI-Agent als "aehnliche_belege"-Tool
-     * verwendet, um aus historischen Zuordnungen zu lernen.
+     * Die letzten kontierten Belege desselben Lieferanten für das KI-Werkzeug „aehnliche_belege“. Die Kostenstelle
+     * steht am Lieferanten-Dokument des Belegs, bei älteren direkt am Beleg.
      */
-    @Query("SELECT b FROM Beleg b LEFT JOIN FETCH b.kostenstelle LEFT JOIN FETCH b.sachkonto " +
-           "WHERE b.lieferant.id = :lieferantId " +
-           "  AND b.kostenstelle IS NOT NULL " +
-           "ORDER BY b.belegDatum DESC NULLS LAST, b.id DESC")
-    List<Beleg> findAehnlicheBelegeByLieferant(@Param("lieferantId") Long lieferantId,
-                                               org.springframework.data.domain.Pageable pageable);
+    @Query("SELECT new org.example.kalkulationsprogramm.repository.AehnlicherBeleg(b.id, b.belegDatum, "
+           + "  b.beschreibung, b.betragBrutto, COALESCE(ks.id, dks.id), COALESCE(ks.bezeichnung, dks.bezeichnung), "
+           + "  sk.id, sk.bezeichnung) "
+           + "FROM Beleg b LEFT JOIN b.kostenstelle ks LEFT JOIN b.sachkonto sk "
+           + "LEFT JOIN LieferantDokument d ON d.beleg = b "
+           + "LEFT JOIN LieferantDokumentProjektAnteil a ON a.dokument = d AND a.kostenstelle IS NOT NULL "
+           + "LEFT JOIN a.kostenstelle dks "
+           + "WHERE b.lieferant.id = :lieferantId AND b.id <> :ausgenommenId "
+           + "  AND (ks.id IS NOT NULL OR dks.id IS NOT NULL) "
+           + "ORDER BY b.belegDatum DESC NULLS LAST, b.id DESC")
+    List<AehnlicherBeleg> findAehnlicheBelegeByLieferant(@Param("lieferantId") Long lieferantId,
+                                                         @Param("ausgenommenId") Long ausgenommenId,
+                                                         Pageable pageable);
 
-    @Query("SELECT b FROM Beleg b LEFT JOIN FETCH b.sachkonto LEFT JOIN FETCH b.kostenstelle "
+    @Query("SELECT b FROM Beleg b LEFT JOIN FETCH b.sachkonto "
            + "WHERE b.lieferant.id = :lieferantId "
            + "  AND b.status = org.example.kalkulationsprogramm.domain.BelegStatus.VALIDIERT "
            + "  AND b.id <> :ausgenommenId "
@@ -261,4 +337,13 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
     /** Festgeschriebene mit 0,19 statt 19: bleiben so, die Ausgaben rechnen den Satz um. */
     @Query("SELECT COUNT(b) FROM Beleg b WHERE b.festgeschrieben = true AND b.mwstSatz > 0 AND b.mwstSatz < 1")
     long countFestgeschriebeneMitMwstSatzAlsAnteil();
+
+    /** Belege mit direkter, aktiver Kostenstelle je Lieferant ab dem Datum. */
+    @Query("SELECT new org.example.kalkulationsprogramm.repository.KostenstellenHaeufigkeit(l.id, k.id, "
+            + "k.bezeichnung, COUNT(b), MAX(b.belegDatum)) FROM Beleg b JOIN b.kostenstelle k JOIN b.lieferant l "
+            + "WHERE l.id IN :lieferantIds AND k.aktiv = true AND b.belegDatum >= :ab "
+            + "AND b.status <> org.example.kalkulationsprogramm.domain.BelegStatus.VERWORFEN "
+            + "GROUP BY l.id, k.id, k.bezeichnung")
+    List<KostenstellenHaeufigkeit> zaehleKostenstellenJeLieferant(
+            @Param("lieferantIds") Collection<Long> lieferantIds, @Param("ab") LocalDate ab);
 }

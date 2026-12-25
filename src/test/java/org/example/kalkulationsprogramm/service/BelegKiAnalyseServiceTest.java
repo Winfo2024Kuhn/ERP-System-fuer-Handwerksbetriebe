@@ -12,6 +12,12 @@ import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
+import org.example.kalkulationsprogramm.service.beleg.BelegKette;
+import org.example.kalkulationsprogramm.service.beleg.DoppelSuche;
+import org.example.kalkulationsprogramm.service.beleg.BelegKostenUmzug;
+import org.example.kalkulationsprogramm.service.beleg.ScanDokumentAnlage;
+import org.example.kalkulationsprogramm.service.beleg.ScanDokumentEntfernung;
+import org.example.kalkulationsprogramm.service.beleg.ScanDokumentSperren;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
@@ -36,7 +42,6 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
@@ -46,7 +51,7 @@ import static org.mockito.Mockito.verify;
  * Tests fuer die Auto-Erzeugung der Eingangsrechnung aus dem Beleg-Scanner.
  *
  * Kernlogik:
- *  - KI liefert dokumentTyp=RECHNUNG/GUTSCHRIFT + Beleg hat Lieferant ->
+ *  - Beleg hat Lieferant ->
  *    LieferantDokument + LieferantGeschaeftsdokument anlegen, verknuepft mit dem Beleg
  *  - Sonst: kein Auto-LGD
  *  - Doppel-Anlegen verhindern (Re-Analyse, Duplikat-Rechnungsnummer)
@@ -84,10 +89,12 @@ class BelegKiAnalyseServiceTest {
         setField("objectMapper", objectMapper);
         // Echte zentrale Zuordnung mit den Mocks: So prüfen die Tests weiter, was
         // beim Scannen tatsächlich gespeichert wird.
-        setField("zuordnungService", new BelegZuordnungService(dokumentAnalyseService, lieferantDokumentRepository,
-                lieferantGeschaeftsdokumentRepository, belegRepository, objectMapper,
-                org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class),
-                Runnable::run));
+        setField("belegKette", new BelegKette(lieferantDokumentRepository, new DoppelSuche(lieferantGeschaeftsdokumentRepository),
+                new ScanDokumentAnlage(lieferantDokumentRepository, lieferantGeschaeftsdokumentRepository,
+                        org.mockito.Mockito.mock(LieferantVorauskasseAutoAssigner.class), objectMapper),
+                org.mockito.Mockito.mock(ScanDokumentEntfernung.class), org.mockito.Mockito.mock(ScanDokumentSperren.class),
+                org.mockito.Mockito.mock(BelegKostenUmzug.class),
+                org.mockito.Mockito.mock(BelegZuordnungService.class), auditService));
     }
 
     private void setField(String name, Object value) throws Exception {
@@ -106,8 +113,6 @@ class BelegKiAnalyseServiceTest {
         given(dokumentAnalyseService.analyzeFile(any(), anyString()))
                 .willReturn(analyzeResponseRechnung("RE-2026-001"));
         given(lieferantDokumentRepository.findByBelegId(7L)).willReturn(Optional.empty());
-        given(lieferantGeschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(
-                anyLong(), anyString())).willReturn(false);
         // save() echo
         given(lieferantDokumentRepository.save(any(LieferantDokument.class)))
                 .willAnswer(inv -> {
@@ -118,6 +123,13 @@ class BelegKiAnalyseServiceTest {
 
         // ObjectMapper per Reflection einbauen — Mockito InjectMocks injiziert nur @Mock-Felder
         service.analysiereBelegAsync(7L);
+
+        // Erst den Beleg sperren, dann nachsehen, ob es schon ein Dokument gibt (Nachlauf, Prüf-Fenster).
+        var reihenfolge = org.mockito.Mockito.inOrder(dokumentAnalyseService, belegRepository,
+                lieferantDokumentRepository);
+        reihenfolge.verify(dokumentAnalyseService).analyzeFile(any(), anyString());
+        reihenfolge.verify(belegRepository).findByIdZumAendern(7L);
+        reihenfolge.verify(lieferantDokumentRepository).findByBelegId(7L);
 
         // Beleg-Update: dokumentTyp gesetzt, Status DONE
         verify(belegRepository, org.mockito.Mockito.atLeastOnce()).save(any(Beleg.class));
@@ -143,19 +155,23 @@ class BelegKiAnalyseServiceTest {
     }
 
     @Test
-    @DisplayName("KASSENBON (SONSTIG) -> KEIN Auto-LGD")
-    void sonstig_keinAutoLGD() {
+    @DisplayName("KASSENBON (SONSTIG) mit Lieferant -> steht als Rechnung in der Kette")
+    void sonstig_wirdRechnung() {
         Lieferanten lief = lieferant(42L, "Aral Tankstelle");
         Beleg beleg = beleg(7L, lief);
 
         given(belegRepository.findById(7L)).willReturn(Optional.of(beleg));
         given(dokumentAnalyseService.analyzeFile(any(), anyString()))
                 .willReturn(analyzeResponseTyp(LieferantDokumentTyp.SONSTIG, null));
+        given(lieferantDokumentRepository.save(any(LieferantDokument.class))).willAnswer(inv -> inv.getArgument(0));
 
         service.analysiereBelegAsync(7L);
 
-        verify(lieferantDokumentRepository, never()).save(any());
-        verify(lieferantGeschaeftsdokumentRepository, never()).save(any());
+        ArgumentCaptor<LieferantDokument> neu = ArgumentCaptor.forClass(LieferantDokument.class);
+        verify(lieferantDokumentRepository).save(neu.capture());
+        assertThat(neu.getValue().getTyp()).isEqualTo(LieferantDokumentTyp.RECHNUNG);
+        // Am Beleg bleibt stehen, was die KI erkannt hat.
+        assertThat(beleg.getDokumentTyp()).isEqualTo(LieferantDokumentTyp.SONSTIG);
     }
 
     @Test
@@ -204,8 +220,17 @@ class BelegKiAnalyseServiceTest {
         given(dokumentAnalyseService.analyzeFile(any(), anyString()))
                 .willReturn(analyzeResponseRechnung("RE-DUPL"));
         given(lieferantDokumentRepository.findByBelegId(7L)).willReturn(Optional.empty());
-        given(lieferantGeschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(
-                42L, "RE-DUPL")).willReturn(true);
+        LieferantGeschaeftsdokument ausDerMail = new LieferantGeschaeftsdokument();
+        ausDerMail.setId(9L);
+        ausDerMail.setBetragBrutto(new BigDecimal("123.45"));
+        LieferantDokument mailDokument = new LieferantDokument();
+        mailDokument.setId(9L);
+        mailDokument.setLieferant(lief);
+        mailDokument.setTyp(LieferantDokumentTyp.RECHNUNG);
+        mailDokument.setGeschaeftsdaten(ausDerMail);
+        ausDerMail.setDokument(mailDokument);
+        given(lieferantGeschaeftsdokumentRepository.findByLieferantIdAndDokumentNummer(42L, "RE-DUPL"))
+                .willReturn(java.util.List.of(ausDerMail));
 
         service.analysiereBelegAsync(7L);
 

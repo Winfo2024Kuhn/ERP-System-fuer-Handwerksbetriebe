@@ -64,6 +64,10 @@ In **Finanzen & Controlling → Offene Posten** steht jede verschickte Mahnung a
 
 Unter **Projektmanagement → Dokumente**, Reiter „Ausgang“, hat jede Rechnung in der Spalte „Mahn-Vorschau“ die Knöpfe „ZE“, „1.“ und „2.“. Sie zeigen das PDF der jeweiligen Mahnstufe – nur zur Ansicht, nichts wird verschickt.
 
+## Gescannte Rechnung in den Offenen Posten
+
+Eine gescannte Rechnung aus „Belege & Kasse“ steht im Reiter „Eingangsrechnungen“, sobald beim Prüfen ein Lieferant eingetragen und „noch nicht bezahlt“ gewählt ist. Ist sie schon bezahlt, taucht sie hier nicht auf. Mehr dazu unter [Belege & Kasse](belege-und-kasse.md).
+
 ## Lieferantenrechnung als bezahlt markieren
 
 1. **Finanzen & Controlling → Offene Posten**, Reiter „Eingangsrechnungen“.

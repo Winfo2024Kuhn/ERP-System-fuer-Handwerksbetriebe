@@ -235,7 +235,7 @@ denselben Sperrgründen wie die Vorschau geprüft: schon bezahlte, unbekannte, n
 - **Glocke:** Typ `BANKVERBINDUNG_NEU`, Titel „Neue Bankverbindung bei <Lieferant>“, Untertitel „IBAN endet auf 2051 –
   bitte beim Lieferanten telefonisch prüfen“, nur für Mitarbeiter mit dem Recht „Rechnungen genehmigen“.
 - **Nicht abgeglichen** werden Rechnungen, die von Hand über „Dokument hochladen“ mit eingegebenen Daten
-  (`LieferantDokumentImportService`) oder als Scanner-Beleg (`BelegZuordnungService`) entstehen – dort liest niemand
+  (`LieferantDokumentImportService`) oder als Scanner-Beleg (`service/beleg/BelegKette`) entstehen – dort liest niemand
   eine IBAN aus.
 
 Die XSD `src/main/resources/sepa/pain.001.001.09.xsd` stammt unverändert von iso20022.org (siehe `THIRD-PARTY-LICENSES.md`).

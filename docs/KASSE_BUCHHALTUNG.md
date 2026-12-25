@@ -52,7 +52,7 @@ Weitere Regeln aus `KassenbuchungService`:
 - Betrag positiv, höchstens zwei Nachkommastellen; MwSt nur 0, 7 oder 19 %. Bank-, Privat- und Ersatzbeleg-Buchungen haben immer 0 % MwSt.
 - „Von wem?“ / „An wen?“ (`gegenpartei`) höchstens 120 Zeichen.
 - Nur bei „Geld eingenommen“ lässt sich eine Kundenrechnung wählen („Zu welcher Rechnung?“); sie wird dann automatisch als bezahlt markiert.
-- „Baustelle / Bereich (optional)“ setzt eine Kostenstelle (100 %); bei Bank- und Privatbewegungen ist das nicht erlaubt.
+- Eine Baustelle oder Kostenstelle gibt man hier nicht an. Die Ausgabe steht danach unter Bestellungen: mit Lieferant in der Kette, ohne hinter „Belegkosten zuordnen“ ([BESTELLWESEN.md](BESTELLWESEN.md), Abschnitt 7.3).
 - Fehlt ein Standardkonto (z. B. 1200), antwortet das Backend „Konto … fehlt – bitte in den Stammdaten anlegen“.
 
 Die Spalte `quelle` (`beleg.quelle`) hält fest, wie der Beleg entstanden ist: `SCAN` = fotografiert oder hochgeladen, `QUITTUNG` = vom Programm erzeugte Kundenquittung, `EIGENBELEG` = vom Programm erzeugter Ersatzbeleg, `TRANSFER` = Bank↔Kasse oder privat, ohne Fremdbeleg. Jede Kachel legt sofort einen validierten Beleg mit Belegdatei an — auch eine Buchung ohne Fremdbeleg bekommt so ihre eigene Datei und einen Fingerabdruck (SHA-256, `dateiHash`).
@@ -125,9 +125,14 @@ Kassen- und Bankkontonummer stehen nicht fest im Code, sondern in `KasseEinstell
 
 Der DATEV-Writer (`KasseDatevExportService`, unabhängig vom Lohn-Export `DatevExportService`) schreibt für jede Zeile immer das Soll/Haben-Kennzeichen `S`. Die Richtung steckt nicht im Kennzeichen, sondern in der Reihenfolge der Konten: Das erste Konto der Zeile (`ableitenKonten(...).sollKontoNr()`) steht im Soll, das zweite (`.habenKontoNr()`) im Haben.
 
-### Kostenstellen-Splits
+### Kostenstellen
 
-Aufwands-Belege können auf mehrere Kostenstellen aufgeteilt werden (`BelegKostenstellenAnteil`). Beispiel: ein Tankbeleg über 120 € wird zu 60 % auf „Baustelle Müller“ und zu 40 % auf „Werkstatt“ gebucht. Je Anteil gilt entweder ein Prozentsatz oder ein fester Betrag. Das Backend (`BelegKostenstellenAufteilung`, aufgerufen aus `BelegBearbeitung`) prüft: Die Prozent-Anteile dürfen zusammen 100 % nicht überschreiten, die festen Beträge nicht den zu buchenden Nettobetrag. Kassen-Umbuchungen bekommen keine Kostenstelle.
+„Belege & Kasse“ kennt nur das Sachkonto. Kostenstelle und Projekt ordnet man unter Bestellungen zu, auch bei festgeschriebenen Belegen:
+
+- **Ohne Lieferant** hängt die Kostenstelle am Beleg: eine allein als `beleg.kostenstelle`, mehrere als `BelegKostenstellenAnteil` (Prozent oder fester Betrag). `BelegkostenZuordnung` prüft: höchstens 100 % und höchstens der zu buchende Nettobetrag. Kassen-Umbuchungen bekommen keine Kostenstelle.
+- **Mit Lieferant** hängt sie am Lieferanten-Dokument (`LieferantDokumentProjektAnteil`). Bekommt ein Beleg später einen Lieferanten, ziehen seine Anteile dorthin um (`BelegKostenUmzug`).
+
+Die KI trägt bei hoher Sicherheit nur das Sachkonto selbst ein, die Kostenstelle ist immer ein Vorschlag. Das Steuerberater-Paket liest die Kostenstelle vom Beleg oder vom Lieferanten-Dokument (`KostenstellenFuerExport`), Projekte gehen nicht mit.
 
 Mischbelege („Mischbeleg – nur ein Teil ist betrieblich“, z. B. privater Einkauf und Büro-Kaffee auf einem Bon) lassen sich positionsweise aufteilen (`BelegAufteilungsModus.TEILWEISE`). Das Kassenbuch rechnet trotzdem mit dem vollen Betrag, weil das ganze Bargeld abgeflossen ist.
 
@@ -143,7 +148,7 @@ Mischbelege („Mischbeleg – nur ein Teil ist betrieblich“, z. B. privater E
 
 Der Knopf **„<Monat> abschließen“** zeigt vorher eine Vorschau (Kassenstand am Monatsanfang und -ende, „Buchungen, die fest werden“). Der Abschluss
 1. gibt jeder geprüften Buchung des Monats eine dauerhafte, lückenlose Nummer (`laufendeNummer`),
-2. schreibt diese Buchungen fest (`festgeschrieben`): Datum, Betrag, MwSt, Kategorie, Zahlungsart und Verwendungszweck sind danach gesperrt; Sachkonto, Kostenstelle, Lieferant und Notiz bleiben änderbar, jede Änderung wird protokolliert,
+2. schreibt diese Buchungen fest (`festgeschrieben`): Datum, Betrag, MwSt, Kategorie, Zahlungsart, Verwendungszweck und Art des Belegs (Rechnung, Lieferschein …) sind danach gesperrt; Sachkonto, Lieferant und Notiz bleiben änderbar, die Kostenstelle unter Bestellungen; jede Änderung wird protokolliert,
 3. hält Anfangs- und Endbestand fest (`KassenbuchMonatsabschluss`).
 
 Ein abgeschlossener Monat wird nie wieder geöffnet. Der Abschluss ist blockiert, solange
@@ -157,6 +162,8 @@ Vor dem Abschluss zeigt das Kassenbuch eine vorläufige Position in Klammern, da
 ### Storno
 
 Falsch gebuchte, festgeschriebene Belege werden **storniert** (`POST /api/buchhaltung/kassenbuch/belege/{id}/storno`, Fenster „Buchung stornieren“ mit Grund): Eine Gegenbuchung im laufenden Monat hebt den Betrag auf. Das Original bleibt sichtbar und trägt im Kassenbuch die Markierung „Storniert“, die neue Zeile „Gegenbuchung“ (`stornoFuerBelegId`, `storniertDurchBelegId`, `storniertAm`, `stornoGrund`). So verlangt es § 146 Abs. 4 AO. Noch nicht geprüfte Belege lassen sich stattdessen „verwerfen“ (Status `VERWORFEN`, z. B. „Doppelt gescannt“).
+
+Steht der Beleg mit Lieferant in den Bestellungen, geht sein Dokument beim Storno samt Zuordnung der Kosten heraus, damit nur die Neubuchung zählt. Kam das Dokument auch per E-Mail, bleibt es mit seiner Zuordnung und verliert nur die Verbindung zum Beleg. Beides steht im Verlauf, mit jeder entfernten Kostenstelle, jedem Projekt und dem Betrag („… samt Zuordnung der Kosten: Fuhrpark 60,00 €, Werkstatt 40,00 €.“). Ist die Rechnung genehmigt oder der Lieferschein reklamiert, wird nichts storniert (409 mit dem Hinweis, was zuerst zu tun ist). Die Gegenbuchung bekommt nie ein eigenes Dokument.
 
 ### Protokoll und Verfahrensdokumentation
 
@@ -202,8 +209,10 @@ Beleg
  ├─ betragBrutto / betragNetto / mwstSatz (Prozent: 19)
  ├─ zahlungsart            : String (Klartext, z. B. "Bar")
  ├─ sachkonto              : FK Sachkonto
- ├─ kostenstelle           : FK Kostenstelle (optional)
- ├─ kostenstellenAnteile   : BelegKostenstellenAnteil (Splits)
+ ├─ dokumentTyp            : RECHNUNG | GUTSCHRIFT | LIEFERSCHEIN | … (von der KI oder im Prüf-Fenster)
+ ├─ lieferant              : FK Lieferanten (optional; mit Lieferant auch in der Bestellkette)
+ ├─ kostenstelle           : FK Kostenstelle (nur ohne Lieferanten-Dokument)
+ ├─ kostenstellenAnteile   : BelegKostenstellenAnteil (wie kostenstelle, bei mehreren)
  ├─ aufteilungsModus       : VOLLSTAENDIG | TEILWEISE (Mischbeleg)
  ├─ uploadedBy / validiertVon : FK Mitarbeiter
  ├─ quelle                 : BelegQuelle (SCAN | QUITTUNG | EIGENBELEG | TRANSFER)
@@ -266,6 +275,16 @@ Die KI liest am Beleg einen Rohcode (`ki_zahlungsart`), die Stammdaten-Tabelle `
 | `RECHNUNG` | Rechnung | SONSTIGER_BELEG | nein |
 | `SCHECK` | Scheck | BANK | nein |
 | `SONSTIGE`, leer, unbekannt | `null` | `null` | nein |
+
+**Bezahlt oder offen bei Belegen mit Lieferant.** Die Auswahl im Prüf-Fenster (`zahlungsstatus` BEZAHLT/OFFEN) gilt immer, auch bei Belegen ohne erkannte Art. Kommt keine Auswahl (Handy-Scan, KI), gilt die Rechnung beim Anlegen als bezahlt, wenn
+- sie aus der Kasse bezahlt ist (`KASSE_AUSGABE`),
+- ihre Zahlungsart laut Tabelle als bezahlt gilt,
+- die KI „bereits gezahlt“ gelesen hat und niemand die Zahlungsart geändert hat, oder
+- der Lieferant auf „Zahlung im Voraus“ steht.
+
+Sonst ist sie offen. Eine von Hand gewählte „Online-Zahlung“ ohne KI-Code `AMAZON_PAY` gilt nicht als bezahlt.
+
+**Zahldatum:** Wird „bezahlt“ ohne Datum gewählt, zählt bei Kassen-Ausgaben und Zahlungsarten, die laut Tabelle als bezahlt gelten (Bar, EC-Karte …), das Belegdatum, sonst der heutige Tag. Setzt das Programm „bezahlt“ selbst (Handy, KI), ist es immer das Belegdatum; wird das beim Prüfen korrigiert, geht das Zahldatum mit.
 
 `zuStammdaten` akzeptiert zusätzlich die Klartext-Bezeichnungen selbst („Bar“, „Überweisung“, …) und gibt sie unverändert zurück — der Mapper ist damit auch für bereits migrierte Werte idempotent. Die Backfill-`CASE`-Anweisung aus V372 spiegelt exakt diese Tabelle; ändert sich das Mapping, muss `ZahlungsartMapper` **und** eine neue Migration angepasst werden, nie nur eine Seite.
 

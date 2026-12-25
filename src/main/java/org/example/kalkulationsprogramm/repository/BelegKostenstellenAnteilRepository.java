@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
 public interface BelegKostenstellenAnteilRepository extends JpaRepository<BelegKostenstellenAnteil, Long> {
@@ -98,4 +99,14 @@ public interface BelegKostenstellenAnteilRepository extends JpaRepository<BelegK
             + "   AND :jahr < a.streckungStartJahr + a.streckungJahre)"
             + ")")
     List<BelegKostenstellenAnteil> findAktiveFixkostenAnteileImJahr(@Param("jahr") int jahr);
+
+    /** Aufgeteilte Belege je Lieferant und aktiver Kostenstelle ab dem Datum. */
+    @Query("SELECT new org.example.kalkulationsprogramm.repository.KostenstellenHaeufigkeit(l.id, k.id, "
+            + "k.bezeichnung, COUNT(a), MAX(b.belegDatum)) FROM BelegKostenstellenAnteil a "
+            + "JOIN a.kostenstelle k JOIN a.beleg b JOIN b.lieferant l "
+            + "WHERE l.id IN :lieferantIds AND k.aktiv = true AND b.belegDatum >= :ab "
+            + "AND b.status <> org.example.kalkulationsprogramm.domain.BelegStatus.VERWORFEN "
+            + "GROUP BY l.id, k.id, k.bezeichnung")
+    List<KostenstellenHaeufigkeit> zaehleKostenstellenJeLieferant(
+            @Param("lieferantIds") Collection<Long> lieferantIds, @Param("ab") LocalDate ab);
 }
