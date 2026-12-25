@@ -23,7 +23,7 @@ function akte(geburtstag: string | null) {
         geburtstag,
         zahlungsziel: 8,
         kundenEmails: ['max@example.com'],
-        statistik: { projektAnzahl: 0, anfrageAnzahl: 0, emailAdresseAnzahl: 1, gesamtUmsatz: 0, gesamtGewinn: 0 },
+        statistik: { projektAnzahl: 0, anfrageAnzahl: 0, emailAdresseAnzahl: 1, gesamtUmsatz: 0, gesamtErgebnis: 0 },
         emailAnzahl: 0,
         projekte: [],
         anfragen: [],

@@ -8,7 +8,7 @@ function zeige(teil: Partial<ProjektKopfProps> = {}) {
     const props: ProjektKopfProps = {
         projekt: { id: 5, bauvorhaben: 'Geländer Musterstraße', kunde: 'Max Mustermann', auftragsnummer: 'A-2026-0005', bezahlt: false },
         adresse: 'Musterstraße 1, 12345 Musterstadt',
-        zahlen: { brutto: 1190, netto: 1000, arbeitskosten: 300, material: 200, gewinn: 500 },
+        zahlen: { brutto: 1190, netto: 1000, nachkalkulation: { daten: { netto: 1000, arbeitskosten: 300, material: 200, ergebnis: 500 }, laedt: false } },
         onBack: vi.fn(),
         onEdit: vi.fn(),
         onZusammenfuehren: vi.fn(),
@@ -26,17 +26,17 @@ describe('ProjektKopf', () => {
         expect(screen.getByText('Max Mustermann')).toBeInTheDocument();
         expect(screen.getByText('Musterstraße 1, 12345 Musterstadt')).toBeInTheDocument();
         expect(screen.getByText('A-2026-0005')).toBeInTheDocument();
-        for (const titel of ['Brutto', 'Netto', 'Arbeitskosten', 'Material', 'Gewinn']) {
+        for (const titel of ['Brutto', 'Netto', 'Arbeitskosten', 'Material', 'Ergebnis']) {
             expect(screen.getByText(titel)).toBeInTheDocument();
         }
         expect(screen.getByText(/1\.190,00\s€/)).toBeInTheDocument();
         expect(screen.getByText(/500,00\s€/)).toHaveClass('text-green-600');
     });
 
-    it('zeigt negativen Gewinn rot und bezahlte Projekte als „Bezahlt“', () => {
+    it('zeigt negatives Ergebnis rot und bezahlte Projekte als „Bezahlt“', () => {
         zeige({
             projekt: { id: 5, bauvorhaben: 'X', bezahlt: true },
-            zahlen: { brutto: 0, netto: 0, arbeitskosten: 50, material: 0, gewinn: -50 },
+            zahlen: { brutto: 0, netto: 0, nachkalkulation: { daten: { netto: 0, arbeitskosten: 50, material: 0, ergebnis: -50 }, laedt: false } },
         });
         expect(screen.getByText('Bezahlt')).toBeInTheDocument();
         expect(screen.getByText(/-50,00\s€/)).toHaveClass('text-red-600');

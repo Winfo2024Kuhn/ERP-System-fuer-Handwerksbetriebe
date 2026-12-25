@@ -13,7 +13,7 @@ interface Props {
     laedt: boolean;
     offene: OffeneKundenrechnungen | null | undefined;
     bwaAbgleich: BwaAbgleich | null | undefined;
-    /** Gewinn des Programms über dieselben Monate wie die Auswertung des Steuerberaters; `null` ohne Lohnrecht. */
+    /** „Bleibt übrig“ laut Programm über dieselben Monate wie die Auswertung des Steuerberaters; `null` ohne Lohnrecht. */
     programmBisBwa?: number | null;
 }
 
@@ -29,7 +29,7 @@ const ZEILEN: Zeile[] = [
     { titel: '– Material & Einkauf', wert: s => s.einkauf },
     { titel: '– Löhne', wert: s => s.loehne },
     { titel: '– Feste Kosten', unterzeile: 'Miete, Versicherung …', wert: s => s.festeKosten },
-    { titel: '= Bleibt übrig', wert: s => s.gewinn, ergebnis: true },
+    { titel: '= Bleibt übrig', unterzeile: 'vor Steuern', wert: s => s.bleibtUebrig, ergebnis: true },
 ];
 
 function Betrag({ wert, laedt, ergebnis }: { wert: number | null; laedt: boolean; ergebnis?: boolean }) {
@@ -68,7 +68,7 @@ export function SoStehenSieGerade({ spalten, laedt, offene, bwaAbgleich, program
                         <tr key={z.titel} className={cn('border-b border-slate-100', z.ergebnis && 'border-t-2 border-t-slate-300 font-bold')}>
                             <th scope="row" className="py-2 text-left font-normal text-slate-900">
                                 <span className={cn(z.ergebnis && 'font-bold')}>{z.titel}</span>
-                                {z.unterzeile && <span className="ml-2 text-xs text-slate-500">{z.unterzeile}</span>}
+                                {z.unterzeile && <span className="ml-2 text-xs font-normal text-slate-500">{z.unterzeile}</span>}
                             </th>
                             <td className="py-2 text-right"><Betrag wert={spalten ? z.wert(spalten.monat) : null} laedt={zeigeLaden} ergebnis={z.ergebnis} /></td>
                             <td className="py-2 text-right"><Betrag wert={spalten ? z.wert(spalten.bisHeute) : null} laedt={zeigeLaden} ergebnis={z.ergebnis} /></td>

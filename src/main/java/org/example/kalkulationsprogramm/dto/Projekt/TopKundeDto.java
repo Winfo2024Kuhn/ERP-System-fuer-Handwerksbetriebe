@@ -16,8 +16,9 @@ public class TopKundeDto {
     private double umsatzNetto;
     private long projektAnzahl;
     /**
-     * Ergebnis wie in der Nachkalkulation: Umsatz netto der Projekte (Auftragspreis) minus
-     * Stunden × Arbeitsgang-Stundensatz minus Material. Kalkulatorisch, kein abgeflossenes Geld.
+     * Summe der Projektergebnisse laut Nachkalkulation, dieselbe Zahl wie auf der Projektseite:
+     * Auftragspreis netto minus Stunden × Stundensatz minus Material (Handeinträge, Lagerware,
+     * zugeordnete Lieferantenrechnungen). Kalkulatorisch, kein abgeflossenes Geld.
      */
     private double ergebnisNachkalkulation;
 }

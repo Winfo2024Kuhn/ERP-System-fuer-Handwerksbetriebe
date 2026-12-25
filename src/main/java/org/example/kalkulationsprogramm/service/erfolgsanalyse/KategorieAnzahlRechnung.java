@@ -65,7 +65,7 @@ final class KategorieAnzahlRechnung {
             Set<String> namenDesProjekts = new HashSet<>();
             for (ProjektProduktkategorie zuordnung : projekt.getProjektProduktkategorien()) {
                 Produktkategorie ober = zuordnung == null ? null
-                        : ProjektNachkalkulation.oberkategorie(zuordnung.getProduktkategorie());
+                        : oberkategorie(zuordnung.getProduktkategorie());
                 if (ober != null && ober.getBezeichnung() != null && namenDesProjekts.add(ober.getBezeichnung())) {
                     kategorien.putIfAbsent(ober.getBezeichnung(), ober);
                     anzahl.merge(ober.getBezeichnung(), 1L, Long::sum);
@@ -73,5 +73,14 @@ final class KategorieAnzahlRechnung {
             }
         }
         return anzahl;
+    }
+
+    /** Geht von einer Kategorie zur obersten Kategorie hoch. */
+    private static Produktkategorie oberkategorie(Produktkategorie kategorie) {
+        Produktkategorie aktuell = kategorie;
+        while (aktuell != null && aktuell.getUebergeordneteKategorie() != null) {
+            aktuell = aktuell.getUebergeordneteKategorie();
+        }
+        return aktuell;
     }
 }

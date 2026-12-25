@@ -5,8 +5,8 @@ import { designPruefung } from './hilfen/design';
 import { inhalt } from './hilfen/seite';
 
 /**
- * Feste Kosten ohne Rechnung: Hinweis an der Gewinn-Kachel → Dialog → Vorschlag des
- * Steuerberaters übernehmen → Gewinn sinkt. Kein Backend, alle /api-Aufrufe gestubbt,
+ * Feste Kosten ohne Rechnung: Hinweis an der „Bleibt übrig“-Kachel → Dialog → Vorschlag des
+ * Steuerberaters übernehmen → „Bleibt übrig“ sinkt. Kein Backend, alle /api-Aufrufe gestubbt,
  * nur Dummy-Daten. Die Uhr steht auf November 2026 (11 gezählte Monate).
  */
 
@@ -79,14 +79,14 @@ async function stubbeSeite(page: Page) {
 
 const karte = (page: Page, name: string) => inhalt(page).getByRole('group', { name, exact: true });
 
-test('Feste Kosten fehlen: Vorschlag des Steuerberaters übernehmen, Gewinn sinkt', async ({ page }, info) => {
+test('Feste Kosten fehlen: Vorschlag des Steuerberaters übernehmen, „Bleibt übrig“ sinkt', async ({ page }, info) => {
     const gesendet = await stubbeSeite(page);
     await page.goto('/analyse');
 
     // 11 × (10.000 − 2.000 − 3.000) = 55.000
-    await expect(karte(page, 'Gewinn')).toHaveText(/55\.000,00\s€/);
+    await expect(karte(page, 'Bleibt übrig')).toHaveText(/55\.000,00\s€/);
     const hinweis = inhalt(page).getByRole('status').filter({ hasText: 'Feste Kosten fehlen noch' });
-    await expect(hinweis).toHaveText(/Feste Kosten fehlen noch\. Der Gewinn ist dadurch zu hoch\./);
+    await expect(hinweis).toHaveText(/Feste Kosten fehlen noch\. „Bleibt übrig“ ist dadurch zu hoch\./);
     const stand = inhalt(page).getByRole('region', { name: 'So stehst du gerade' });
     await expect(stand).toContainText(/Zum Vergleich: dein Steuerberater bis November 2026: 49\.500,00\s€\. Das Programm bis November: 55\.000,00\s€\./);
     await designPruefung(page, info, 'erfolgsanalyse-feste-kosten-fehlen', {
@@ -130,7 +130,7 @@ test('Feste Kosten fehlen: Vorschlag des Steuerberaters übernehmen, Gewinn sink
 
     // 55.000 − 11 × 1.750 = 35.750
     await expect(karte(page, 'Feste Kosten')).toHaveText(/19\.250,00\s€/);
-    await expect(karte(page, 'Gewinn')).toHaveText(/35\.750,00\s€/);
+    await expect(karte(page, 'Bleibt übrig')).toHaveText(/35\.750,00\s€/);
     await expect(hinweis).toHaveCount(0);
     await expect(stand.getByRole('row', { name: /Feste Kosten/ })).toContainText(/1\.750,00\s€.*19\.250,00\s€/);
     await designPruefung(page, info, 'erfolgsanalyse-feste-kosten-eingetragen', {

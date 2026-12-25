@@ -83,10 +83,6 @@ public class DateiSpeicherService {
     @Setter(onMethod_ = @org.springframework.beans.factory.annotation.Autowired)
     private org.example.kalkulationsprogramm.repository.MitarbeiterDokumentRepository mitarbeiterDokumentRepository;
 
-    // Für Bestellungskosten-Zuordnungen zu Projekten
-    @Setter(onMethod_ = @org.springframework.beans.factory.annotation.Autowired)
-    private org.example.kalkulationsprogramm.repository.LieferantDokumentProjektAnteilRepository lieferantDokumentProjektAnteilRepository;
-
     @Autowired
     public DateiSpeicherService(@Value("${file.upload-dir}") String uploadDir,
             @Value("${file.offer-upload-dir:${file.upload-dir}}") String offerUploadDir,
@@ -558,60 +554,6 @@ public class DateiSpeicherService {
 
     public List<ProjektGeschaeftsdokument> holeRechnungenZuProjekt(Long projektId) {
         return dokumentRepository.findRechnungenByProjektId(projektId);
-    }
-
-    private double berechneProjektArbeitskosten(Projekt projekt) {
-        if (projekt == null || projekt.getId() == null) {
-            return 0d;
-        }
-        Projekt voller = projektRepository.findById(projekt.getId()).orElse(null);
-        if (voller == null) {
-            return 0d;
-        }
-        return voller.getZeitbuchungen() != null ? voller.getZeitbuchungen().stream()
-                .mapToDouble(z -> {
-                    java.math.BigDecimal anzahl = z.getAnzahlInStunden() != null ? z.getAnzahlInStunden()
-                            : java.math.BigDecimal.ZERO;
-                    java.math.BigDecimal satz = z.getArbeitsgangStundensatz() != null
-                            ? z.getArbeitsgangStundensatz().getSatz()
-                            : java.math.BigDecimal.ZERO;
-                    return anzahl.multiply(satz).doubleValue();
-                }).sum() : 0d;
-    }
-
-    private double berechneProjektMaterialkosten(Projekt projekt) {
-        if (projekt == null || projekt.getId() == null) {
-            return 0d;
-        }
-        Projekt voller = projektRepository.findById(projekt.getId()).orElse(null);
-        if (voller == null) {
-            return 0d;
-        }
-        // Manuelle Materialkosten
-        double material = voller.getMaterialkosten() != null ? voller.getMaterialkosten().stream()
-                .mapToDouble(m -> m.getBetrag() != null ? m.getBetrag().doubleValue() : 0d).sum() : 0d;
-
-        // Artikel im Projekt
-        double artikel = voller.getArtikelInProjekt() != null ? voller.getArtikelInProjekt().stream()
-                .mapToDouble(a -> a.getPreisProStueck() != null && a.getStueckzahl() != null
-                        ? a.getPreisProStueck().multiply(BigDecimal.valueOf(a.getStueckzahl())).doubleValue()
-                        : 0d)
-                .sum() : 0d;
-
-        // Zugeordnete Bestellungskosten (Lieferanten-Rechnungen)
-        double bestellungen = 0d;
-        if (lieferantDokumentProjektAnteilRepository != null) {
-            var zuordnungen = lieferantDokumentProjektAnteilRepository.findByProjektId(projekt.getId());
-            bestellungen = zuordnungen.stream()
-                    .mapToDouble(z -> z.getBerechneterBetrag() != null ? z.getBerechneterBetrag().doubleValue() : 0d)
-                    .sum();
-        }
-
-        return material + artikel + bestellungen;
-    }
-
-    public double berechneProjektKosten(Projekt projekt) {
-        return berechneProjektArbeitskosten(projekt) + berechneProjektMaterialkosten(projekt);
     }
 
     public ProjektDokument holeDokument(Long dokumentID) {

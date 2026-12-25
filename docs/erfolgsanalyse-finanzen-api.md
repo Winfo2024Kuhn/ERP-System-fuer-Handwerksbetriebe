@@ -5,10 +5,10 @@ Stand: 08.12.2026 (Migration V462). Ergänzt `docs/stundensatz-rechner-api.md` (
 
 ## Warum
 
-Die Erfolgsanalyse rechnet Gewinn = gestellte Ausgangsrechnungen netto − bezahlte Eingangsrechnungen − Löhne
+Die Erfolgsanalyse rechnet „Bleibt übrig“ = gestellte Ausgangsrechnungen netto − bezahlte Eingangsrechnungen − Löhne
 − feste Kosten (Umsatz seit Issue #503 netto aus allen gestellten Rechnungen, siehe unten). Bis V462 fehlten die Kosten, die ohne Eingangsrechnung vom Konto gehen (Miete, Versicherungen,
-Kfz-Steuer, Grundsteuer, Bankgebühren …) – der Gewinn lag deutlich über dem „Ergebnis vor Steuern“ der BWA. Diese Kosten trägt
-der Inhaber jetzt einmal als **feste Kosten** ein. BWA-Kosten werden **nie pauschal addiert**: Strom, Tanken,
+Kfz-Steuer, Grundsteuer, Bankgebühren …) – der Betrag lag deutlich über dem „Ergebnis vor Steuern“ der BWA. Diese Kosten trägt
+der Inhaber jetzt einmal als **feste Kosten** ein. „Gewinn“ heißt es bewusst nicht: Die Zahl ist vor Steuern und ersetzt die BWA nicht. BWA-Kosten werden **nie pauschal addiert**: Strom, Tanken,
 Telefon, Software kommen meist schon als Eingangsrechnung ins Programm (Doppelzählung).
 
 ## Recht „Finanzen & Controlling“
@@ -122,13 +122,32 @@ Gerechnet wird in `service/erfolgsanalyse/` (früher `DateiSpeicherService.holeU
 | `ErfolgsanalyseStatistik` | Einstieg, lesende Transaktion, Monatsfilter |
 | `ErfolgsanalyseRechnungen` → `UmsatzRechnung` | gestellte Rechnungen eines Jahres laden (Datum, netto, Projekt, Kunde) |
 | `ErfolgsanalyseMonate` | `monatsUmsaetze[]` (`diesesJahr`/`letztesJahr` netto, Einkauf, Löhne) |
-| `TopKundenRechnung` | `topKunden[]`: `umsatzNetto` = Nettosumme je Kunde (Kunde des Dokuments, sonst des Projekts), sortiert danach, höchstens 10; Rechnungen laufender Projekte zählen nicht, Rechnungen ohne Projekt schon. `umsatzBrutto` gibt es nicht mehr |
+| `TopKundenRechnung` | `topKunden[]`: `umsatzNetto` = Nettosumme je Kunde (Kunde des Dokuments, sonst des Projekts), sortiert danach, höchstens 10; Rechnungen laufender Projekte zählen nicht, Rechnungen ohne Projekt schon. `ergebnisNachkalkulation` = Summe der Projektergebnisse aus `ProjektNachkalkulationService` (siehe unten), zwei Nachkommastellen |
 | `OrtHeatmapRechnung` | `ortHeatmap[].umsatz` netto je Ort des Projektkunden, nur Rechnungen mit Projekt |
-| `KategoriePerformanceRechnung` | `kategoriePerformance[].umsatz`/`umsatzVorjahr` netto je Hauptkategorie, nur Rechnungen mit Projekt; `gewinn` wie bisher kalkulatorisch (`ProjektNachkalkulation`) |
 | `KategorieAnzahlRechnung` | `kategorien[]`: Projekte der Rechnungen je Oberkategorie |
 | `KonversionRechnung` | `konversion` (unverändert) |
 
 Mit `monat`: Monatswerte Januar bis zu diesem Monat, Kategorien, Orte und Top-Kunden nur dieser Monat.
+
+### Projektergebnis: eine Rechnung für alle Seiten
+
+`service/nachkalkulation/` rechnet das Ergebnis eines Projekts für Projektseite
+(`GET /api/projekte/{projektID}/nachkalkulation`), Top-Kunden (`topKunden[].ergebnisNachkalkulation`) und
+Kundenakte (`statistik.gesamtErgebnis`, Summe über alle Projekte des Kunden):
+
+`ergebnis = netto − arbeitskosten − material`
+
+- **netto:** Auftragspreis des Projekts netto (`Nettopreise`).
+- **arbeitskosten:** Stunden × Stundensatz des Arbeitsgangs. Buchungen ohne Stunden (laufen noch) oder ohne
+  Satz zählen nicht.
+- **material:** von Hand erfasste Materialkosten + Artikel **aus dem eigenen Lager** + zugeordnete
+  Lieferantendokumente. Bestellte Artikel zählen nicht, sie kommen über die Lieferantenrechnung.
+- **Lieferantendokumente:** Netto × Prozent, je Dokument auf den Cent gerundet; ohne Netto oder bei Aufteilung
+  nach Betrag der gespeicherte Betrag. Dieselbe Regel (`Lieferantenanteile.betrag`) gilt für die Liste
+  `GET /api/projekte/{projektID}/eingangsrechnungen`. Alle Dokumenttypen zählen; steht ein Dokument zweimal am
+  selben Projekt, zählt wie in der Liste die letzte Zuordnung.
+- Gerundet wird erst am Ende auf zwei Stellen, nichts wird gespeichert.
+- Die Top-Kunden rechnen nur mit abgeschlossenen Projekten, die Kundenakte mit allen.
 
 ### Nur mit Finanzen-Recht
 
@@ -141,7 +160,7 @@ Mit `monat`: Monatswerte Januar bis zu diesem Monat, Kategorien, Orte und Top-Ku
 - `bwaAbgleich {jahr, bisMonat, ergebnisVorSteuern} | null`: neueste BWA-Auswertung des Jahres mit gelesenem
   Ergebnis (höchster Monat, Jahreswerte = 12).
 
-Den Gewinn rechnet das Frontend: netto − Einkauf − Löhne − feste Kosten. Nichts wird gespeichert.
+„Bleibt übrig“ rechnet das Frontend: netto − Einkauf − Löhne − feste Kosten. Nichts wird gespeichert.
 
 ## BWA-Ergebnis
 

@@ -64,7 +64,7 @@ export function useErfolgsanalyseDaten(jahr: number, monat: string) {
 
                 setStatistiken(stats);
                 if (!statsRes.ok) {
-                    toast.error('Die Zahlen für Umsatz und Gewinn konnten nicht geladen werden. Bitte „Neu laden“ klicken.');
+                    toast.error('Die Zahlen für Umsatz und Ausgaben konnten nicht geladen werden. Bitte „Neu laden“ klicken.');
                 }
                 if (liefkostenRes.ok) setLieferantenkostenJahre(Array.isArray(liefkosten) ? liefkosten : []);
                 if (liefPerfRes.ok) setLieferantPerformance(Array.isArray(liefPerf) ? liefPerf : []);

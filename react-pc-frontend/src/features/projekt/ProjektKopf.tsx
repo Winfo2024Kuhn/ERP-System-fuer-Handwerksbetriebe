@@ -1,18 +1,18 @@
 import { Briefcase, Edit2, FileText, GitMerge, MapPin, User } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { BaustellenblattKnopf } from '../../components/BaustellenblattKnopf';
-import { Kennzahl } from '../../components/vorgangKopf/Kennzahl';
 import { PreisKennzahlen } from '../../components/vorgangKopf/PreisKennzahlen';
 import { VorgangKopfKarte, type KopfZeile } from '../../components/vorgangKopf/VorgangKopfKarte';
 import { cn } from '../../lib/utils';
 import type { ProjektDetail } from '../../types';
+import { NachkalkulationKennzahlen } from './NachkalkulationKennzahlen';
+import type { NachkalkulationStand } from './useNachkalkulation';
 
 export interface ProjektKopfZahlen {
     brutto?: number | null;
     netto?: number | null;
-    arbeitskosten: number;
-    material: number;
-    gewinn: number;
+    /** Arbeitskosten, Material und Ergebnis vom Server. */
+    nachkalkulation: NachkalkulationStand;
 }
 
 export interface ProjektKopfProps {
@@ -50,9 +50,7 @@ export function ProjektKopf({ projekt, adresse, zahlen, onBack, onEdit, onZusamm
             zeilen={zeilen}
             kennzahlen={<>
                 <PreisKennzahlen brutto={zahlen.brutto} netto={zahlen.netto} />
-                <Kennzahl titel="Arbeitskosten" betrag={zahlen.arbeitskosten} />
-                <Kennzahl titel="Material" betrag={zahlen.material} />
-                <Kennzahl titel="Gewinn" betrag={zahlen.gewinn} wertKlasse={zahlen.gewinn >= 0 ? 'text-green-600' : 'text-red-600'} />
+                <NachkalkulationKennzahlen stand={zahlen.nachkalkulation} />
             </>}
             aktionen={<>
                 <Button variant="outline" onClick={onEdit}>

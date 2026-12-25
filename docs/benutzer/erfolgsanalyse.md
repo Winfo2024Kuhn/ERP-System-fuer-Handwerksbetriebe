@@ -2,23 +2,25 @@
 
 Unter **Finanzen & Controlling → Erfolgsanalyse** steht, wie der Betrieb gerade dasteht. Alle Beträge sind netto, ohne Umsatzsteuer. Ausnahme: Ist unter „Firma“ [Kleinunternehmer](einstellungen.md#firmendaten-pflegen) eingestellt, zählen Eingangsrechnungen mit Umsatzsteuer, für alle Jahre. Gerechnet wird mit echtem Geld: Umsatz aus gestellten Kundenrechnungen (netto) minus bezahlte Eingangsrechnungen, gezahlte Löhne und feste Kosten. Stunden mal Stundensatz zählen hier nicht, das bleibt Sache der Nachkalkulation je Projekt.
 
-Oben „Geschäftsjahr“ und „Monat“ wählen und „Filtern“. Ohne Monat gilt das ganze Jahr. Im laufenden Jahr zählen nur die Monate bis heute, damit feste Kosten künftiger Monate den Gewinn nicht schon jetzt drücken.
+Was nach allen Ausgaben im Betrieb übrig bleibt, heißt hier **„Bleibt übrig“**. Steuern sind davon noch nicht abgezogen. Die Zahl ist ein schneller Überblick und ersetzt nicht die Auswertung des Steuerberaters.
+
+Oben „Geschäftsjahr“ und „Monat“ wählen und „Filtern“. Ohne Monat gilt das ganze Jahr. Im laufenden Jahr zählen nur die Monate bis heute, damit feste Kosten künftiger Monate nicht schon jetzt abgezogen werden.
 
 ## Kennzahlen
 
-Oben stehen Gewinn, „Umsatz (netto)“ und Ausgaben, darunter die Ausgaben einzeln (Einkauf, Löhne, Feste Kosten). Das „i“ an Gewinn, Löhnen und festen Kosten erklärt, woher die Zahl kommt.
+Oben stehen „Bleibt übrig“, „Umsatz (netto)“ und „Ausgaben“, darunter die Ausgaben einzeln (Einkauf, Löhne, Feste Kosten). Das „i“ an „Bleibt übrig“, Löhnen und festen Kosten erklärt, woher die Zahl kommt.
 
-- **Umsatz (netto):** alle Kundenrechnungen, die gebucht oder verschickt sind. Jede zählt mit ihrem Nettobetrag im Monat des Rechnungsdatums, auch wenn sie noch nicht bezahlt ist. Gutschriften ziehen ab. Wird eine Rechnung storniert, zieht die Stornorechnung den Betrag im Monat des Stornos wieder ab. Die Summe eines Monats ist dieselbe wie die „Gesamtsumme“ in der [Rechnungsübersicht](rechnungen.md#wo-sehe-ich-alle-rechnungen) für diesen Monat. Welche Rechnungen noch nicht bezahlt sind, steht unter „Offene Posten“. Das „i“ am Diagramm „Entwicklung: Umsatz & Gewinn“ erklärt das ebenfalls; die Linien dort zeigen den Umsatz netto.
-- **Top 10 Kunden:** zusammengerechnet aus Rechnungen fertiger Projekte und Rechnungen ohne Projekt. Spalte „Umsatz (netto)“, danach ist die Liste zuerst sortiert.
-
-- **Löhne** sieht nur, wer Löhne sehen darf (Admin, Geschäftsführer oder Abteilung mit „Darf Löhne & Lohnabrechnungen sehen“). Alle anderen sehen „Nur mit Recht auf Löhne sichtbar“; Gewinn und Ausgaben fehlen dann ebenfalls.
+- **Bleibt übrig:** Umsatz (netto) minus Ausgaben, vor Steuern. Ausgaben, die nur im Kassenbuch stehen, sind noch nicht enthalten.
+- **Umsatz (netto):** alle Kundenrechnungen, die gebucht oder verschickt sind. Jede zählt mit ihrem Nettobetrag im Monat des Rechnungsdatums, auch wenn sie noch nicht bezahlt ist. Gutschriften ziehen ab. Wird eine Rechnung storniert, zieht die Stornorechnung den Betrag im Monat des Stornos wieder ab. Die Summe eines Monats ist dieselbe wie die „Gesamtsumme“ in der [Rechnungsübersicht](rechnungen.md#wo-sehe-ich-alle-rechnungen) für diesen Monat. Welche Rechnungen noch nicht bezahlt sind, steht unter „Offene Posten“. Das „i“ am Diagramm „Entwicklung: Umsatz und was übrig bleibt“ erklärt das ebenfalls; die Linien dort zeigen den Umsatz netto.
+- **Top 10 Kunden:** zusammengerechnet aus Rechnungen fertiger Projekte und Rechnungen ohne Projekt. Spalte „Umsatz (netto)“, danach ist die Liste zuerst sortiert. „Ergebnis laut Nachkalkulation“ zieht vom Nettopreis der fertigen Projekte die gebuchten Stunden mal Stundensatz und das Material ab, gerechnet wie das „Ergebnis“ [im Projekt](projekte.md#was-zeigt-ein-projekt). Es zählt immer das ganze Projekt, auch wenn nur ein Monat gewählt ist. Das ist ein kalkulierter Wert und lässt sich nicht zu „Bleibt übrig“ dazurechnen.
+- **Löhne** sieht nur, wer Löhne sehen darf (Admin, Geschäftsführer oder Abteilung mit „Darf Löhne & Lohnabrechnungen sehen“). Alle anderen sehen „Nur mit Recht auf Löhne sichtbar“; „Bleibt übrig“ und „Ausgaben“ fehlen dann ebenfalls.
 - Fehlen Lohnabrechnungen, steht darunter eine Liste zum Nachtragen (siehe [Mitarbeiter & Lohn](mitarbeiter-lohn.md)).
 
 ## Feste Kosten ohne Rechnung
 
-Miete, Versicherungen, Kfz-Steuer, Bankgebühren und Ähnliches gehen oft vom Konto ab, ohne dass eine Rechnung ins Programm kommt. Damit der Gewinn trotzdem stimmt, trägt man sie einmal ein:
+Miete, Versicherungen, Kfz-Steuer, Bankgebühren und Ähnliches gehen oft vom Konto ab, ohne dass eine Rechnung ins Programm kommt. Damit „Bleibt übrig“ trotzdem stimmt, trägt man sie einmal ein:
 
-1. Auf die Karte **Feste Kosten** klicken (oder, solange noch nichts eingetragen ist, im gelben Hinweis „Feste Kosten fehlen noch. Der Gewinn ist dadurch zu hoch.“ auf „Jetzt eintragen“). Es öffnet sich „Was zahlst du regelmäßig ohne Rechnung?“.
+1. Auf die Karte **Feste Kosten** klicken (oder, solange noch nichts eingetragen ist, im gelben Hinweis „Feste Kosten fehlen noch. ‚Bleibt übrig‘ ist dadurch zu hoch.“ auf „Jetzt eintragen“). Es öffnet sich „Was zahlst du regelmäßig ohne Rechnung?“.
 2. Einen Schnellknopf wählen (Miete, Versicherungen, Kfz-Steuer …) oder „Eigene …“. Es erscheint eine neue Zeile.
 3. „Wofür“, „Betrag“, „Wie oft“ (jeden Monat, alle 3 Monate, einmal im Jahr), „Ab“ und bei Bedarf „Bis“ ausfüllen. Ohne Ende steht „läuft weiter“.
 4. „Speichern“ in der Zeile. Gespeicherte Zeilen zeigen „Gespeichert“; ändert man etwas, erscheint „Speichern“ wieder.
@@ -35,9 +37,9 @@ Die festen Kosten zählen auch im [Stundensatz-Rechner](stundensatz-rechner.md):
 
 ## So stehst du gerade
 
-Die Karte unter den Kennzahlen zeigt wie ein Kontoauszug den Umsatz („gestellte Rechnungen, netto“), was abging und was übrig bleibt: links der gewählte Monat (ohne Wahl der aktuelle), rechts das Jahr bis heute. Darunter:
+Die Karte unter den Kennzahlen zeigt wie ein Kontoauszug den Umsatz („gestellte Rechnungen, netto“), was abging und was vor Steuern übrig bleibt: links der gewählte Monat (ohne Wahl der aktuelle), rechts das Jahr bis heute. Darunter:
 
-- **Kommt noch rein:** Summe der offenen Kundenrechnungen, so wie sie der Kunde bezahlt („brutto“, bei Rechnungen ohne Umsatzsteuer der volle Betrag), egal aus welchem Jahr. Im Umsatz und im Gewinn sind sie schon enthalten; hier steht, wie viel Geld davon noch aufs Konto kommt.
+- **Kommt noch rein:** Summe der offenen Kundenrechnungen, so wie sie der Kunde bezahlt („brutto“, bei Rechnungen ohne Umsatzsteuer der volle Betrag), egal aus welchem Jahr. Im Umsatz und in „Bleibt übrig“ sind sie schon enthalten; hier steht, wie viel Geld davon noch aufs Konto kommt.
 - **Zum Vergleich: dein Steuerberater:** das Ergebnis aus seiner neuesten Auswertung des Jahres und daneben, was das Programm für dieselben Monate rechnet (zum Beispiel „bis November“). Ohne Recht auf Löhne steht nur der Wert des Steuerberaters da.
 
 ## Wer sieht die Erfolgsanalyse?

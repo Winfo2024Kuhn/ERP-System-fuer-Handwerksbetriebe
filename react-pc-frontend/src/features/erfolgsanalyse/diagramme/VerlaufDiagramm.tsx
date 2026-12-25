@@ -34,13 +34,13 @@ interface Props {
     monat: string;
 }
 
-/** Monatlicher Verlauf: Umsatz, Gewinn (nur mit sichtbaren Löhnen) und Einkauf. */
+/** Monatlicher Verlauf: Umsatz, „Bleibt übrig“ (nur mit sichtbaren Löhnen) und Einkauf. */
 export function VerlaufDiagramm({ monatsUmsaetze, jahr, monat }: Props) {
     const daten = useMemo(() => baueVerlaufDaten(monatsUmsaetze ?? [], letzterGezaehlterMonat(jahr)), [monatsUmsaetze, jahr]);
     return (
         <DiagrammKarte
             symbol={TrendingUp}
-            titel={daten?.mitGewinn ? 'Entwicklung: Umsatz & Gewinn' : 'Entwicklung: Umsatz'}
+            titel={daten?.mitBleibtUebrig ? 'Entwicklung: Umsatz und was übrig bleibt' : 'Entwicklung: Umsatz'}
             info={<UmsatzVerlaufInfo />}
             className="xl:col-span-2"
         >

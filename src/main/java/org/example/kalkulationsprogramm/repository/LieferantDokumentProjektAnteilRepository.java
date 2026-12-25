@@ -5,7 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 
 public interface LieferantDokumentProjektAnteilRepository extends JpaRepository<LieferantDokumentProjektAnteil, Long> {
@@ -41,12 +41,8 @@ public interface LieferantDokumentProjektAnteilRepository extends JpaRepository<
     List<LieferantDokumentProjektAnteil> findByDokumentIdEager(@Param("dokumentId") Long dokumentId);
 
     /**
-     * Findet alle Dokument-Anteile für ein bestimmtes Projekt.
-     */
-    List<LieferantDokumentProjektAnteil> findByProjektId(Long projektId);
-
-    /**
-     * Findet alle Dokument-Anteile für ein Projekt mit eager-loaded Dokument + Geschäftsdaten + Lieferant.
+     * Findet alle Dokument-Anteile für ein Projekt mit eager-loaded Dokument + Geschäftsdaten + Lieferant,
+     * nach ID sortiert (bei doppelter Zuordnung zählt die letzte).
      */
     @Query("SELECT pa FROM LieferantDokumentProjektAnteil pa " +
             "LEFT JOIN FETCH pa.dokument d " +
@@ -55,22 +51,16 @@ public interface LieferantDokumentProjektAnteilRepository extends JpaRepository<
             "LEFT JOIN FETCH d.attachment a " +
             "LEFT JOIN FETCH a.email " +
             "LEFT JOIN FETCH pa.zugeordnetVon " +
-            "WHERE pa.projekt.id = :projektId")
+            "WHERE pa.projekt.id = :projektId ORDER BY pa.id ASC")
     List<LieferantDokumentProjektAnteil> findByProjektIdEager(@Param("projektId") Long projektId);
 
     /**
-     * Berechnet die Summe aller zugeordneten Beträge für ein Projekt.
+     * Was die Nachkalkulation aus den Lieferantendokumenten braucht, für viele Projekte auf einmal. Nach ID
+     * sortiert, damit bei doppelter Zuordnung immer dieselbe zählt.
      */
-    @Query("SELECT COALESCE(SUM(pa.berechneterBetrag), 0) FROM LieferantDokumentProjektAnteil pa WHERE pa.projekt.id = :projektId")
-    BigDecimal sumBerechneterBetragByProjektId(@Param("projektId") Long projektId);
-
-    /**
-     * Findet alle Anteile für ein Projekt, gefiltert nach Dokumenttyp.
-     */
-    @Query("SELECT pa FROM LieferantDokumentProjektAnteil pa " +
-            "WHERE pa.projekt.id = :projektId AND pa.dokument.typ = :typ " +
-            "ORDER BY pa.dokument.uploadDatum DESC")
-    List<LieferantDokumentProjektAnteil> findByProjektIdAndDokumentTyp(
-            @Param("projektId") Long projektId,
-            @Param("typ") org.example.kalkulationsprogramm.domain.LieferantDokumentTyp typ);
+    @Query("SELECT new org.example.kalkulationsprogramm.repository.LieferantenanteilZeile(pa.projekt.id, d.id, "
+            + "pa.prozent, pa.berechneterBetrag, gd.betragNetto) "
+            + "FROM LieferantDokumentProjektAnteil pa JOIN pa.dokument d LEFT JOIN d.geschaeftsdaten gd "
+            + "WHERE pa.projekt.id IN :ids ORDER BY pa.id ASC")
+    List<LieferantenanteilZeile> findLieferantenanteileJeProjekt(@Param("ids") Collection<Long> ids);
 }

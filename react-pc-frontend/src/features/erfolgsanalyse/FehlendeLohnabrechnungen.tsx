@@ -22,7 +22,7 @@ interface Props {
 type Nachtrag = { eintrag: FehlendeLohnabrechnung } | { freiImJahr: true };
 
 const HINTERGRUND = 'Für jeden aktiven Mitarbeiter wird ab seinem Eintritt für jeden abgelaufenen Monat eine Lohnabrechnung mit Bruttolohn erwartet. Normalerweise kommen sie automatisch aus den E-Mails des Steuerberaters. Fehlt bei einem Mitarbeiter das Eintrittsdatum, wird er ab Januar erwartet. Trag das Eintrittsdatum beim Mitarbeiter ein, dann verschwinden die Monate davor. Der Inhaber wird nicht erwartet.';
-const WIRKUNG = 'Solange eine Abrechnung fehlt, fehlt dieser Lohn in den Ausgaben und der Gewinn ist zu hoch. Mit „Nachtragen“ trägst du den Bruttolohn selbst ein, die PDF kannst du dazulegen. „Kein Lohn in diesem Monat“ nimmt den Eintrag aus der Liste, zum Beispiel bei unbezahltem Urlaub.';
+const WIRKUNG = 'Solange eine Abrechnung fehlt, fehlt dieser Lohn in den Ausgaben und „Bleibt übrig“ ist zu hoch. Mit „Nachtragen“ trägst du den Bruttolohn selbst ein, die PDF kannst du dazulegen. „Kein Lohn in diesem Monat“ nimmt den Eintrag aus der Liste, zum Beispiel bei unbezahltem Urlaub.';
 
 /** Hinweis unter den Kennzahlen: welche Lohnabrechnungen fehlen, mit Nachtragen und „Kein Lohn“. */
 export function FehlendeLohnabrechnungen({ eintraege, keineImJahr, jahr, onGeaendert }: Props) {

@@ -2,8 +2,10 @@ import React from 'react';
 import { ArrowLeft, Edit2, MapPin, User } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
+import { HintergrundInfo } from '../../components/ui/info-button';
 import { formatEur } from '../../lib/dezimalZahl';
 import { alsKundenArt } from '../../lib/kundenSteuerAngaben';
+import { cn } from '../../lib/utils';
 import type { KundeDetail } from '../../types';
 import { KundeGesperrtBand, KundeLoeschenKnopf } from './KundeDatenschutz';
 import { KundenArtSchild } from './KundenArtSchild';
@@ -15,6 +17,29 @@ interface KundenDetailKopfProps {
     istAdmin: boolean;
     onGeloescht: () => void;
     onGesperrt: (kunde: KundeDetail) => void;
+}
+
+/** Summe der Nachkalkulationen aller Projekte: grün, im Minus rot; fehlt der Wert, „–“. */
+function ErgebnisKasten({ ergebnis }: { ergebnis?: number | null }) {
+    const ton = ergebnis == null
+        ? { flaeche: 'bg-slate-50 border-slate-100', titel: 'text-slate-500', wert: 'text-slate-900' }
+        : ergebnis < 0
+            ? { flaeche: 'bg-red-50 border-red-100', titel: 'text-red-700', wert: 'text-red-700' }
+            : { flaeche: 'bg-emerald-50 border-emerald-100', titel: 'text-emerald-700', wert: 'text-emerald-900' };
+    return (
+        <div className={cn('p-3 rounded-xl border min-w-[7rem]', ton.flaeche)}>
+            {/* h-4 hält die Zeile so hoch wie beim Gesamtumsatz daneben, obwohl das (i) größer ist. */}
+            <p className={cn('flex h-4 items-center gap-0.5 text-xs uppercase tracking-wide', ton.titel)}>
+                Ergebnis
+                <HintergrundInfo
+                    titel="Ergebnis"
+                    hintergrund="Zusammengezählt werden die Ergebnisse aller Projekte des Kunden, auch der laufenden: Nettopreis minus Stunden mal Stundensatz minus Material."
+                    wirkung="Der Gesamtumsatz daneben ist brutto, das Ergebnis rechnet netto. In der Erfolgsanalyse zählen nur fertige Projekte mit einer Rechnung im gewählten Zeitraum, deshalb kann die Zahl dort anders sein."
+                />
+            </p>
+            <p className={cn('text-lg font-semibold tabular-nums', ton.wert)}>{ergebnis == null ? '–' : formatEur(ergebnis)}</p>
+        </div>
+    );
 }
 
 /**
@@ -52,16 +77,13 @@ export const KundenDetailKopf: React.FC<KundenDetailKopfProps> = ({ kunde, onBac
                     </div>
                 </div>
 
-                {/* shrink-0 + min-w je Kasten hält „Gesamtumsatz“/„Gewinn“ lesbar; die Reihe bricht um statt sich zu quetschen. */}
+                {/* shrink-0 + min-w je Kasten hält „Gesamtumsatz“/„Ergebnis“ lesbar; die Reihe bricht um statt sich zu quetschen. */}
                 <div className="flex flex-wrap gap-4 shrink-0">
                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 min-w-[7rem]">
-                        <p className="text-xs text-slate-500 uppercase tracking-wide">Gesamtumsatz</p>
+                        <p className="text-xs text-slate-500 uppercase tracking-wide">Gesamtumsatz (brutto)</p>
                         <p className="text-lg font-semibold text-slate-900">{formatEur(kunde.statistik?.gesamtUmsatz ?? 0)}</p>
                     </div>
-                    <div className="bg-emerald-50 p-3 rounded-xl border border-emerald-100 min-w-[7rem]">
-                        <p className="text-xs text-emerald-600 uppercase tracking-wide">Gewinn</p>
-                        <p className="text-lg font-semibold text-emerald-900">{formatEur(kunde.statistik?.gesamtGewinn ?? 0)}</p>
-                    </div>
+                    <ErgebnisKasten ergebnis={kunde.statistik?.gesamtErgebnis} />
                 </div>
 
                 {/* ml-auto: beim Umbruch bleibt der Knopfblock rechts. */}

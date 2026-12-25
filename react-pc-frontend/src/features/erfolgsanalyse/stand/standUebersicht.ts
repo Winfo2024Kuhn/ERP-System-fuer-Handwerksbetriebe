@@ -35,9 +35,9 @@ export function standUebersicht(monate: MonatsumsatzDto[], { jahr, monat, heute 
 }
 
 /**
- * Gewinn des Programms von Januar bis `bisMonat`: derselbe Zeitraum wie die Auswertung des
+ * „Bleibt übrig“ laut Programm von Januar bis `bisMonat`: derselbe Zeitraum wie die Auswertung des
  * Steuerberaters, damit der Vergleich passt. `null` ohne Lohnrecht.
  */
-export function gewinnBisMonat(monate: MonatsumsatzDto[], bisMonat: number): number | null {
-    return berechneErfolg(monate, null, bisMonat).gewinn;
+export function bleibtUebrigBisMonat(monate: MonatsumsatzDto[], bisMonat: number): number | null {
+    return berechneErfolg(monate, null, bisMonat).bleibtUebrig;
 }

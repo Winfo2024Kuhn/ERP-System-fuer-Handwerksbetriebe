@@ -60,7 +60,7 @@ Die Bedarfsliste zeigt alle Positionen mit `bestellt = false` (`ArtikelInProjekt
 | `stueckzahl` | `Integer` | Anzahl Stück |
 | `meter` | `BigDecimal` | Gesamtlänge in Metern (bei Profilen Stückzahl × Länge je Stück) |
 | `kilogramm` | `BigDecimal` | Gesamtgewicht in Kilogramm |
-| `preisProStueck` | `BigDecimal` (4 Nachkommastellen) | Zwei Bedeutungen: Preis **je Einheit** (offene Position, Lagerware) oder eingefrorener **Gesamtpreis** (abgehakte Bestellung), siehe `ProjektMapper.ermittleGesamtpreis` |
+| `preisProStueck` | `BigDecimal` (4 Nachkommastellen) | Zwei Bedeutungen: Preis **je Einheit** (offene Position, Lagerware) oder eingefrorener **Gesamtpreis** (abgehakte Bestellung), siehe `ArtikelGesamtpreis.fuer` (`service/nachkalkulation/`) |
 | `hinzugefuegtAm` | `LocalDate` | Tag, an dem die Position ins Projekt kam |
 | `bestellt` | `boolean` | `false` = steht im Bedarf; `true` = bestellt oder aus dem Lager |
 | `ausLager` | `boolean` | Ware kam aus dem eigenen Lager |

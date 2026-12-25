@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { DUMMY_NACHKALKULATION } from './hilfen/projektStub';
 import { designPruefung } from './hilfen/design';
 
 /**
@@ -56,6 +57,7 @@ async function stubApi(page: Page, audit: Record<string, unknown>, mitAuftragsbe
             return json(route, {});
         }
         if (pfad === '/api/projekte' && methode === 'GET') return json(route, { projekte: [], gesamt: 0 });
+        if (pfad === `/api/projekte/${PROJEKT_ID}/nachkalkulation`) return json(route, DUMMY_NACHKALKULATION);
         if (pfad === `/api/projekte/${PROJEKT_ID}`) return json(route, projekt);
         if (pfad === `/api/ausgangs-dokumente/projekt/${PROJEKT_ID}`) {
             return json(route, mitAuftragsbestaetigung ? [angebot, auftragsbestaetigung] : [angebot]);

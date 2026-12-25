@@ -13,6 +13,8 @@ public class KundeStatistikDto {
     private long anfrageAnzahl;
     private long emailAdresseAnzahl;
     private LocalDate letzteAktivitaet;
+    /** Summe der Auftragspreise aller Projekte, brutto. */
     private BigDecimal gesamtUmsatz;
-    private BigDecimal gesamtGewinn;
+    /** Summe der Projektergebnisse laut Nachkalkulation, netto ({@code ProjektErgebnisRechnung}). */
+    private BigDecimal gesamtErgebnis;
 }

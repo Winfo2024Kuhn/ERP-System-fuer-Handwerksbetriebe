@@ -10,6 +10,8 @@ import org.example.kalkulationsprogramm.repository.EmailReiterRepository;
 import org.example.kalkulationsprogramm.repository.KundeNotizRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
+import org.example.kalkulationsprogramm.service.nachkalkulation.ProjektErgebnis;
+import org.example.kalkulationsprogramm.service.nachkalkulation.ProjektNachkalkulationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -37,7 +39,7 @@ public class KundenDetailService {
     private final ProjektRepository projektRepository;
     private final AnfrageRepository anfrageRepository;
     private final EmailReiterRepository emailReiterRepository;
-    private final DateiSpeicherService dateiSpeicherService;
+    private final ProjektNachkalkulationService nachkalkulation;
     private final AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
     private final KundeNotizRepository kundeNotizRepository;
 
@@ -305,16 +307,15 @@ public class KundenDetailService {
         statistik.setEmailAdresseAnzahl(Objects.requireNonNullElse(aggregierteEmails, List.of()).size());
         statistik.setLetzteAktivitaet(resolveLetzteAktivitaet(projekte, anfragen));
         statistik.setGesamtUmsatz(berechneGesamtUmsatz(projekte));
-        statistik.setGesamtGewinn(berechneGesamtGewinn(projekte));
+        statistik.setGesamtErgebnis(berechneGesamtErgebnis(projekte));
         return statistik;
     }
 
-    private BigDecimal berechneGesamtGewinn(List<Projekt> projekte) {
-        BigDecimal umsatz = berechneGesamtUmsatz(projekte);
-        double kosten = Objects.requireNonNullElse(projekte, List.<Projekt>of()).stream()
-                .mapToDouble(dateiSpeicherService::berechneProjektKosten)
-                .sum();
-        return umsatz.subtract(BigDecimal.valueOf(kosten));
+    /** Summe der Projektergebnisse laut Nachkalkulation (netto), dieselbe Rechnung wie auf der Projektseite. */
+    private BigDecimal berechneGesamtErgebnis(List<Projekt> projekte) {
+        return nachkalkulation.fuerProjekte(Objects.requireNonNullElse(projekte, List.of())).values().stream()
+                .map(ProjektErgebnis::ergebnis)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private BigDecimal berechneGesamtUmsatz(List<Projekt> projekte) {

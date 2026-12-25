@@ -127,6 +127,7 @@ class MobileApiPolicyTest {
             "POST, /api/buchhaltung/belege", "DELETE, /api/buchhaltung/mobile/belege/42",
             "PUT, /api/firma", "POST, /api/mahnwesen/lauf", "POST, /api/admin/projekte/wartung",
             "GET, /api/zeiterfassung/projekte/42/verwaltung", "GET, /api/lieferanten/bilder/file/a/b/vorschau",
+            "GET, /api/projekte/42/nachkalkulation", "GET, /api/projekte/42/eingangsrechnungen",
             "GET, /api/projekte/42/notizen/7/geheim", "GET, /api/dokumente/geheim/unterordner/datei.pdf",
             "POST, /api/zeiterfassung/mein/heute", "GET, /api/zeiterfassung/mein/lohn",
             "GET, /api/zeiterfassung/mein/heute/7", "GET, /api/mitarbeiter/7/anmelde-code",

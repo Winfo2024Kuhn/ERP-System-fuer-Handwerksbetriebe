@@ -5,7 +5,7 @@ import { ErfolgsKennzahlen } from './ErfolgsKennzahlen';
 import type { ErfolgsSumme } from './erfolgsRechnung';
 
 const admin: ErfolgsSumme = {
-    netto: 20_000, einkauf: 6_000, loehne: 4_000, festeKosten: 1_000, ausgaben: 11_000, gewinn: 9_000,
+    netto: 20_000, einkauf: 6_000, loehne: 4_000, festeKosten: 1_000, ausgaben: 11_000, bleibtUebrig: 9_000,
 };
 
 const karte = (name: string) => screen.getByRole('group', { name });
@@ -14,7 +14,8 @@ describe('ErfolgsKennzahlen', () => {
     it('zeigt alle Karten mit echtem Geld', () => {
         render(<ErfolgsKennzahlen erfolg={admin} laedt={false} />);
 
-        expect(karte('Gewinn')).toHaveTextContent('9.000,00 €');
+        expect(karte('Bleibt übrig')).toHaveTextContent(/9\.000,00\s€.*Umsatz minus Ausgaben, vor Steuern/);
+        expect(screen.queryByText(/Gewinn|Überschuss/)).toBeNull();
         expect(karte('Umsatz (netto)')).toHaveTextContent('20.000,00 €');
         expect(karte('Umsatz (netto)')).toHaveTextContent('Gestellte Kundenrechnungen');
         expect(screen.queryByRole('group', { name: 'Brutto' })).toBeNull();
@@ -30,22 +31,22 @@ describe('ErfolgsKennzahlen', () => {
         expect(screen.queryByRole('status')).toBeNull();
     });
 
-    it('erklärt Gewinn und Löhne per Info-Knopf', async () => {
+    it('erklärt „Bleibt übrig“ und Löhne per Info-Knopf', async () => {
         render(<ErfolgsKennzahlen erfolg={admin} laedt={false} />);
 
-        await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: So wird der Gewinn gerechnet' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: So wird „Bleibt übrig“ gerechnet' }));
         expect(await screen.findByText(/Vom Umsatz \(netto\) aller gebuchten oder verschickten Kundenrechnungen, auch der noch nicht bezahlten, werden die bezahlten Eingangsrechnungen, die gezahlten Löhne und die festen Kosten abgezogen/)).toBeVisible();
-        expect(await screen.findByText(/Deine eigenen Stunden und die Stundensätze aus der Kalkulation werden hier nicht abgezogen\. Ausgaben, die nur im Kassenbuch stehen, sind noch nicht enthalten\./)).toBeVisible();
+        expect(await screen.findByText(/Deine eigenen Stunden und die Stundensätze aus der Kalkulation werden hier nicht abgezogen\. Ausgaben, die nur im Kassenbuch stehen, sind noch nicht enthalten\. Steuern sind noch nicht abgezogen\. Die Auswertung deines Steuerberaters ersetzt die Zahl nicht\./)).toBeVisible();
         await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Woher kommen die Löhne?' }));
         expect(await screen.findByText(/nach den hinterlegten Sätzen dazugerechnet, nicht aus der Abrechnung abgelesen/)).toBeVisible();
         expect(screen.getByText(/Für Jahre mit eingetragenem BG-Bescheid zählt genau der Beitrag laut Bescheid, verteilt nach den Löhnen der Monate\. Für die anderen Jahre gilt der Satz für die Kalkulation/)).toBeVisible();
         expect(screen.getByText(/Erfasst du Bescheide der Berufsgenossenschaft oder der Krankenkasse zusätzlich als Eingangsrechnung, zählen diese Beträge doppelt/)).toBeVisible();
     });
 
-    it('zeigt ohne Lohnrecht statt Lohn, Ausgaben und Gewinn einen neutralen Hinweis', () => {
-        render(<ErfolgsKennzahlen erfolg={{ ...admin, loehne: null, ausgaben: null, gewinn: null }} laedt={false} />);
+    it('zeigt ohne Lohnrecht statt Lohn, Ausgaben und „Bleibt übrig“ einen neutralen Hinweis', () => {
+        render(<ErfolgsKennzahlen erfolg={{ ...admin, loehne: null, ausgaben: null, bleibtUebrig: null }} laedt={false} />);
 
-        for (const name of ['Gewinn', 'Löhne', 'Ausgaben']) {
+        for (const name of ['Bleibt übrig', 'Löhne', 'Ausgaben']) {
             expect(karte(name)).toHaveTextContent('Nur mit Recht auf Löhne sichtbar');
             expect(karte(name)).not.toHaveTextContent('€');
         }
@@ -55,15 +56,15 @@ describe('ErfolgsKennzahlen', () => {
     it('zeigt beim Laden Platzhalter statt Beträgen', () => {
         render(<ErfolgsKennzahlen erfolg={admin} laedt />);
 
-        expect(karte('Gewinn')).not.toHaveTextContent('€');
-        expect(karte('Gewinn')).toHaveAttribute('aria-busy', 'true');
+        expect(karte('Bleibt übrig')).not.toHaveTextContent('€');
+        expect(karte('Bleibt übrig')).toHaveAttribute('aria-busy', 'true');
     });
 
     it('zeigt ohne Daten einen Strich', () => {
         render(<ErfolgsKennzahlen erfolg={null} laedt={false} />);
 
         expect(karte('Umsatz (netto)')).toHaveTextContent('–');
-        expect(karte('Gewinn')).toHaveTextContent('–');
+        expect(karte('Bleibt übrig')).toHaveTextContent('–');
     });
 
     it('öffnet über die Kachel „Feste Kosten“ den Dialog und erklärt sie', async () => {
@@ -82,19 +83,19 @@ describe('ErfolgsKennzahlen', () => {
         expect(screen.getByText(/Bereits eingetragene Rechnungen ändern sich nicht\./)).toBeVisible();
     });
 
-    it('warnt unter den Kacheln und an der Gewinn-Kachel, solange keine festen Kosten eingetragen sind', async () => {
+    it('warnt unter den Kacheln und an der „Bleibt übrig“-Kachel, solange keine festen Kosten eingetragen sind', async () => {
         const onFesteKosten = vi.fn();
         const { rerender } = render(<ErfolgsKennzahlen erfolg={admin} laedt={false} onFesteKosten={onFesteKosten} festeKostenFehlen />);
 
         const hinweis = screen.getByRole('status');
-        expect(hinweis).toHaveTextContent('Feste Kosten fehlen noch. Der Gewinn ist dadurch zu hoch.');
-        expect(karte('Gewinn')).toHaveAccessibleDescription('Feste Kosten fehlen noch. Der Gewinn ist dadurch zu hoch.');
+        expect(hinweis).toHaveTextContent('Feste Kosten fehlen noch. „Bleibt übrig“ ist dadurch zu hoch.');
+        expect(karte('Bleibt übrig')).toHaveAccessibleDescription('Feste Kosten fehlen noch. „Bleibt übrig“ ist dadurch zu hoch.');
         await userEvent.click(within(hinweis).getByRole('button', { name: 'Jetzt eintragen' }));
         expect(onFesteKosten).toHaveBeenCalledTimes(1);
 
         rerender(<ErfolgsKennzahlen erfolg={admin} laedt={false} onFesteKosten={onFesteKosten} festeKostenFehlen={false} />);
         expect(screen.queryByRole('status')).toBeNull();
-        expect(karte('Gewinn')).not.toHaveAccessibleDescription();
+        expect(karte('Bleibt übrig')).not.toHaveAccessibleDescription();
     });
 
     it('zeigt ohne Finanzen-Recht bei den festen Kosten einen Hinweis', () => {

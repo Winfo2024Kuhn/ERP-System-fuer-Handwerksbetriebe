@@ -7,14 +7,14 @@ import type { StandSpalten } from './standUebersicht';
 
 const summe = (werte: Partial<ErfolgsSumme> = {}): ErfolgsSumme => ({
     netto: 20_000, einkauf: 4_000, loehne: 3_000, festeKosten: 1_000,
-    ausgaben: 8_000, gewinn: 12_000, ...werte,
+    ausgaben: 8_000, bleibtUebrig: 12_000, ...werte,
 });
 
 const SPALTEN: StandSpalten = {
     monatTitel: 'November',
     jahrTitel: 'bis heute (2026)',
     monat: summe(),
-    bisHeute: summe({ netto: 200_000, einkauf: 60_000, loehne: 50_000, festeKosten: 30_000, gewinn: -5_000 }),
+    bisHeute: summe({ netto: 200_000, einkauf: 60_000, loehne: 50_000, festeKosten: 30_000, bleibtUebrig: -5_000 }),
 };
 
 const zeile = (name: RegExp) => screen.getByRole('row', { name });
@@ -32,6 +32,7 @@ describe('SoStehenSieGerade', () => {
         expect(zeile(/Löhne/)).toHaveTextContent(/3\.000,00\s€/);
         expect(zeile(/Feste Kosten/)).toHaveTextContent(/Miete, Versicherung/);
         const bleibt = zeile(/Bleibt übrig/);
+        expect(bleibt).toHaveTextContent(/= Bleibt übrig.*vor Steuern/);
         expect(within(bleibt).getByText(/12\.000,00\s€/)).toHaveClass('text-emerald-700');
         expect(within(bleibt).getByText(/-5\.000,00\s€/)).toHaveClass('text-red-700');
         expect(screen.queryByText(/Kommt noch rein/)).toBeNull();
@@ -41,7 +42,7 @@ describe('SoStehenSieGerade', () => {
 
     it('zeigt ohne Lohnrecht „nicht sichtbar“ statt Lohn und Ergebnis', () => {
         render(<SoStehenSieGerade
-            spalten={{ ...SPALTEN, monat: summe({ loehne: null, ausgaben: null, gewinn: null }) }}
+            spalten={{ ...SPALTEN, monat: summe({ loehne: null, ausgaben: null, bleibtUebrig: null }) }}
             laedt={false} offene={null} bwaAbgleich={null} />);
 
         expect(zeile(/Löhne/)).toHaveTextContent('nicht sichtbar');
@@ -59,7 +60,7 @@ describe('SoStehenSieGerade', () => {
 
         await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Kommt noch rein' }));
         expect(await screen.findByText(/Summe aller Kundenrechnungen, die noch nicht als bezahlt markiert sind/)).toBeVisible();
-        expect(screen.getByText(/Im Umsatz und im Gewinn oben sind sie schon enthalten/)).toBeVisible();
+        expect(screen.getByText(/Im Umsatz und in „Bleibt übrig“ oben sind sie schon enthalten/)).toBeVisible();
         await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Zum Vergleich: dein Steuerberater' }));
         expect(await screen.findByText(/Ist der Unterschied groß, fehlen meist feste Kosten\./)).toBeVisible();
     });

@@ -9,11 +9,11 @@ const eintrag = (monat: number, mitarbeiterId = 4, mitarbeiterName = 'Max Muster
 
 describe('Texte', () => {
     it('zählt in Einzahl und Mehrzahl', () => {
-        expect(kopfText(1)).toBe('Es fehlt 1 Lohnabrechnung. Der Gewinn ist dadurch zu hoch.');
-        expect(kopfText(3)).toBe('Es fehlen 3 Lohnabrechnungen. Der Gewinn ist dadurch zu hoch.');
+        expect(kopfText(1)).toBe('Es fehlt 1 Lohnabrechnung. „Bleibt übrig“ ist dadurch zu hoch.');
+        expect(kopfText(3)).toBe('Es fehlen 3 Lohnabrechnungen. „Bleibt übrig“ ist dadurch zu hoch.');
     });
     it('nennt das Jahr ohne Abrechnungen', () => {
-        expect(keineImJahrText(2025)).toBe('Für 2025 sind keine Lohnabrechnungen hinterlegt. Die Löhne fehlen in den Ausgaben, der Gewinn ist dadurch zu hoch.');
+        expect(keineImJahrText(2025)).toBe('Für 2025 sind keine Lohnabrechnungen hinterlegt. Die Löhne fehlen in den Ausgaben, „Bleibt übrig“ ist dadurch zu hoch.');
     });
     it('beschreibt Zeile und Vermerk mit Monat und Name', () => {
         expect(zeilenText(eintrag(3))).toBe('März 2026 · Max Mustermann');

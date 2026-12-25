@@ -65,8 +65,10 @@ Ein geöffnetes Projekt unter **Projektmanagement → Projekte** zeigt oben Bauv
 
 - **„Brutto“** und **„Netto“**: die Auftragssumme mit und ohne Umsatzsteuer. Ohne Umsatzsteuer (Kleinunternehmer oder Bauleistung nach § 13b) steht dort nur **„Preis“**.
 - **„Arbeitskosten“**: gebuchte Stunden mal Stundensatz der Tätigkeit.
-- **„Material“**: von Hand erfasste Materialkosten, Artikel aus dem Projekt und zugeordnete Lieferantenrechnungen.
-- **„Gewinn“**: Netto minus Arbeitskosten minus Material.
+- **„Material“**: von Hand erfasste Materialkosten, Ware aus dem eigenen Lager und zugeordnete Lieferantenrechnungen. Bestellte Ware zählt erst mit der Rechnung, damit nichts doppelt drinsteht.
+- **„Ergebnis“**: Netto minus Arbeitskosten minus Material. Es zeigt, ob sich der Auftrag mit deinem Stundensatz gerechnet hat. Steuern sind nicht abgezogen. Dieselbe Rechnung steckt in der [Kundenakte](kunden.md#was-zeigt-die-kundenansicht) und in der [Erfolgsanalyse](erfolgsanalyse.md) unter „Top 10 Kunden“. Das „i“ daneben erklärt das auch im Programm.
+
+Wer keine Rechnungen sehen darf, sieht bei „Material“ und „Ergebnis“ „nicht sichtbar“. Steht dort „–“, konnten die Zahlen nicht geladen werden; dann die Seite neu laden.
 
 Darunter die Reiter „Zeiten“, „Material“, „E-Mails“, „Geschäftsdokumente“, „Dateien“, „Beschreibung“ und „Tagebuch“. Rechts stehen unter „Projektdaten“ Kunde, Kundennummer, Ansprechpartner, Auftragsnummer, Anlagedatum, Kunden-E-Mails, Kategorien und die Projektadresse mit Karte.
 

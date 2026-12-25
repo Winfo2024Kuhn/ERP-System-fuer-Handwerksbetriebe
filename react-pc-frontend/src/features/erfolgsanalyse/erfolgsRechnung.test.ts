@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { berechneErfolg, gewinnJeMonat, letzterGezaehlterMonat } from './erfolgsRechnung';
+import { berechneErfolg, bleibtUebrigJeMonat, letzterGezaehlterMonat } from './erfolgsRechnung';
 import type { MonatsumsatzDto } from './erfolgsanalyseTypen';
 
 function monatMit(monat: number, werte: Partial<MonatsumsatzDto> = {}): MonatsumsatzDto {
@@ -29,7 +29,7 @@ describe('berechneErfolg', () => {
         expect(erfolg).not.toHaveProperty('mwst');
     });
 
-    it('rechnet Gewinn = Umsatz netto − Eingangsrechnungen − gezahlte Löhne (ohne feste Kosten)', () => {
+    it('rechnet „Bleibt übrig“ = Umsatz netto − Eingangsrechnungen − gezahlte Löhne (ohne feste Kosten)', () => {
         const maerz = monatMit(3, { diesesJahr: 20_000, lieferantenkosten: 6_000, lohnkosten: 4_000 });
 
         const erfolg = berechneErfolg([maerz], null);
@@ -38,7 +38,7 @@ describe('berechneErfolg', () => {
         expect(erfolg.einkauf).toBeCloseTo(6_000);
         expect(erfolg.loehne).toBeCloseTo(4_000);
         expect(erfolg.ausgaben).toBeCloseTo(10_000);
-        expect(erfolg.gewinn).toBeCloseTo(10_000);
+        expect(erfolg.bleibtUebrig).toBeCloseTo(10_000);
     });
 
     it('summiert übers ganze Jahr, wenn kein Monat gewählt ist', () => {
@@ -50,7 +50,7 @@ describe('berechneErfolg', () => {
         expect(erfolg.netto).toBeCloseTo(20_000);
         expect(erfolg.einkauf).toBeCloseTo(1_500);
         expect(erfolg.loehne).toBeCloseTo(4_500);
-        expect(erfolg.gewinn).toBeCloseTo(14_000);
+        expect(erfolg.bleibtUebrig).toBeCloseTo(14_000);
     });
 
     it('nimmt bei gewähltem Monat nur diesen Monat', () => {
@@ -60,10 +60,10 @@ describe('berechneErfolg', () => {
         ], 2);
 
         expect(erfolg.netto).toBeCloseTo(2_000);
-        expect(erfolg.gewinn).toBeCloseTo(1_200);
+        expect(erfolg.bleibtUebrig).toBeCloseTo(1_200);
     });
 
-    it('zeigt ohne Lohnzahlen (kein Lohnrecht) weder Löhne noch Ausgaben noch Gewinn', () => {
+    it('zeigt ohne Lohnzahlen (kein Lohnrecht) weder Löhne noch Ausgaben noch „Bleibt übrig“', () => {
         const erfolg = berechneErfolg([
             monatMit(1, { diesesJahr: 10_000, lieferantenkosten: 1_000, lohnkosten: 2_000 }),
             monatMit(2, { diesesJahr: 10_000, lieferantenkosten: 1_000, lohnkosten: null }),
@@ -72,26 +72,26 @@ describe('berechneErfolg', () => {
         expect(erfolg.einkauf).toBeCloseTo(2_000);
         expect(erfolg.loehne).toBeNull();
         expect(erfolg.ausgaben).toBeNull();
-        expect(erfolg.gewinn).toBeNull();
+        expect(erfolg.bleibtUebrig).toBeNull();
     });
 
     it('liefert ohne Monate lauter Nullen', () => {
         const erfolg = berechneErfolg([], null);
         expect(erfolg).toEqual({
-            netto: 0, einkauf: 0, loehne: 0, festeKosten: 0, ausgaben: 0, gewinn: 0,
+            netto: 0, einkauf: 0, loehne: 0, festeKosten: 0, ausgaben: 0, bleibtUebrig: 0,
         });
     });
 });
 
 describe('berechneErfolg mit festen Kosten', () => {
-    it('zieht die festen Kosten vom Gewinn ab und zählt sie zu den Ausgaben', () => {
+    it('zieht die festen Kosten von „Bleibt übrig“ ab und zählt sie zu den Ausgaben', () => {
         const erfolg = berechneErfolg([
             monatMit(3, { diesesJahr: 20_000, lieferantenkosten: 6_000, lohnkosten: 4_000, festeKosten: 1_500 }),
         ], null);
 
         expect(erfolg.festeKosten).toBeCloseTo(1_500);
         expect(erfolg.ausgaben).toBeCloseTo(11_500);
-        expect(erfolg.gewinn).toBeCloseTo(8_500);
+        expect(erfolg.bleibtUebrig).toBeCloseTo(8_500);
     });
 
     it('rechnet ohne sichtbare feste Kosten (null) wie mit 0 und meldet sie als nicht sichtbar', () => {
@@ -101,7 +101,7 @@ describe('berechneErfolg mit festen Kosten', () => {
 
         expect(erfolg.festeKosten).toBeNull();
         expect(erfolg.ausgaben).toBeCloseTo(10_000);
-        expect(erfolg.gewinn).toBeCloseTo(10_000);
+        expect(erfolg.bleibtUebrig).toBeCloseTo(10_000);
     });
 
     it('zählt im Jahr nur die Monate bis zum letzten gezählten Monat', () => {
@@ -114,7 +114,7 @@ describe('berechneErfolg mit festen Kosten', () => {
         const bisFebruar = berechneErfolg(monate, null, 2);
 
         expect(bisFebruar.festeKosten).toBeCloseTo(2_000);
-        expect(bisFebruar.gewinn).toBeCloseTo(18_000);
+        expect(bisFebruar.bleibtUebrig).toBeCloseTo(18_000);
         expect(berechneErfolg(monate, 3, 2).festeKosten).toBeCloseTo(1_000);
     });
 });
@@ -130,16 +130,16 @@ describe('letzterGezaehlterMonat', () => {
     });
 });
 
-describe('gewinnJeMonat', () => {
+describe('bleibtUebrigJeMonat', () => {
     it('zieht je Monat die festen Kosten ab und lässt Monate nach dem letzten gezählten leer', () => {
-        expect(gewinnJeMonat([
+        expect(bleibtUebrigJeMonat([
             monatMit(1, { diesesJahr: 10_000, lieferantenkosten: 1_000, lohnkosten: 2_000, festeKosten: 500 }),
             monatMit(2, { festeKosten: 500 }),
         ], 1)).toEqual([expect.closeTo(6_500), null]);
     });
 
     it('rechnet je Monat Netto − Eingangsrechnungen − Löhne, ohne Lohnzahl null', () => {
-        expect(gewinnJeMonat([
+        expect(bleibtUebrigJeMonat([
             monatMit(3, { diesesJahr: 20_000, lieferantenkosten: 6_000, lohnkosten: 4_000 }),
             monatMit(4, { diesesJahr: 10_000, lieferantenkosten: 1_000, lohnkosten: null }),
         ])).toEqual([expect.closeTo(10_000), null]);

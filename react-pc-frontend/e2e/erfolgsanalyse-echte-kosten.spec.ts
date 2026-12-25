@@ -113,12 +113,12 @@ async function stubbeErfolgsanalyse(page: Page, start: Stand) {
 const karte = (page: Page, name: string) => inhalt(page).getByRole('group', { name, exact: true });
 const lohnHinweis = (page: Page) => inhalt(page).getByRole('region', { name: /Lohnabrechnung/ });
 
-test('Erfolgsanalyse als Admin: Gewinn aus echtem Geld, Hinweis auf fehlende Lohnabrechnung, Nachkalkulation getrennt', async ({ page }, info) => {
+test('Erfolgsanalyse als Admin: „Bleibt übrig“ aus echtem Geld, Hinweis auf fehlende Lohnabrechnung, Nachkalkulation getrennt', async ({ page }, info) => {
     await stubbeErfolgsanalyse(page, { admin: true, monate: ADMIN_MONATE, fehlend: FEHLEND });
     await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/analyse');
 
-    await expect(karte(page, 'Gewinn')).toHaveText(/25\.000,00\s€/);
+    await expect(karte(page, 'Bleibt übrig')).toHaveText(/25\.000,00\s€.*Umsatz minus Ausgaben, vor Steuern/);
     // Der Server liefert netto: kein Zurückrechnen, keine Brutto- oder MwSt-Kachel mehr.
     await expect(karte(page, 'Umsatz (netto)')).toHaveText(/45\.000,00\s€.*Gestellte Kundenrechnungen/);
     await expect(karte(page, 'Brutto')).toHaveCount(0);
@@ -130,15 +130,16 @@ test('Erfolgsanalyse als Admin: Gewinn aus echtem Geld, Hinweis auf fehlende Loh
     await expect(stand.getByRole('row', { name: /Umsatz/ })).toContainText(/gestellte Rechnungen, netto/);
     await expect(stand.getByRole('row', { name: /Bleibt übrig/ })).toContainText(/25\.000,00\s€/);
     await expect(stand).toContainText(/Kommt noch rein: 5\.950,00\s€ brutto aus 2 offenen Kundenrechnungen/);
-    await expect(lohnHinweis(page)).toContainText('Es fehlen 3 Lohnabrechnungen. Der Gewinn ist dadurch zu hoch.');
+    await expect(lohnHinweis(page)).toContainText('Es fehlen 3 Lohnabrechnungen. „Bleibt übrig“ ist dadurch zu hoch.');
     await expect(lohnHinweis(page).getByRole('listitem')).toHaveText([
         /April 2026 · Max Mustermann/, /Mai 2026 · Max Mustermann/, /Mai 2026 · Erika Mustermann/,
     ]);
-    await expect(inhalt(page).getByRole('heading', { name: 'Entwicklung: Umsatz & Gewinn' })).toBeVisible();
+    await expect(inhalt(page).getByRole('heading', { name: 'Entwicklung: Umsatz und was übrig bleibt' })).toBeVisible();
 
     const spalte = inhalt(page).getByRole('columnheader', { name: /Ergebnis laut Nachkalkulation/ });
     await expect(spalte).toBeVisible();
-    await expect(inhalt(page).getByRole('columnheader', { name: /^Gewinn/ })).toHaveCount(0);
+    // Das Wort „Gewinn“ kommt auf der Seite nicht mehr vor (die Zahl ist vor Steuern).
+    await expect(inhalt(page).getByText(/Gewinn/)).toHaveCount(0);
     await expect(inhalt(page).getByRole('columnheader', { name: /Umsatz \(netto\)/ })).toHaveAttribute('aria-sort', 'descending');
     await expect(inhalt(page).getByRole('columnheader', { name: /Brutto/ })).toHaveCount(0);
     await expect(inhalt(page).getByRole('row', { name: /Max Mustermann/ })).toContainText('-1.250,00 €');
@@ -147,20 +148,20 @@ test('Erfolgsanalyse als Admin: Gewinn aus echtem Geld, Hinweis auf fehlende Loh
         primaerAktion: inhalt(page).getByRole('button', { name: 'Filtern' }),
     });
 
-    await inhalt(page).getByRole('button', { name: 'Mehr zu: So wird der Gewinn gerechnet' }).click();
-    const erklaerung = page.getByRole('dialog', { name: 'So wird der Gewinn gerechnet' });
+    await inhalt(page).getByRole('button', { name: 'Mehr zu: So wird „Bleibt übrig“ gerechnet' }).click();
+    const erklaerung = page.getByRole('dialog', { name: 'So wird „Bleibt übrig“ gerechnet' });
     await expect(erklaerung).toContainText('Deine eigenen Stunden und die Stundensätze aus der Kalkulation werden hier nicht abgezogen.');
     await expect(erklaerung).toBeInViewport({ ratio: 1 });
-    await page.screenshot({ path: info.outputPath('gewinn-info-offen.png') });
+    await page.screenshot({ path: info.outputPath('bleibt-uebrig-info-offen.png') });
     await page.keyboard.press('Escape');
 
     await spalte.getByRole('button', { name: 'Mehr zu: Ergebnis laut Nachkalkulation' }).click();
     await expect(page.getByRole('dialog', { name: 'Ergebnis laut Nachkalkulation' }))
-        .toContainText('lässt sich nicht zum Gewinn oben aufaddieren');
+        .toContainText('lässt sich nicht zu „Bleibt übrig“ oben dazurechnen');
     await page.screenshot({ path: info.outputPath('nachkalkulation-info-offen.png') });
     await page.keyboard.press('Escape');
 
-    await inhalt(page).getByRole('heading', { name: 'Entwicklung: Umsatz & Gewinn' }).scrollIntoViewIfNeeded();
+    await inhalt(page).getByRole('heading', { name: 'Entwicklung: Umsatz und was übrig bleibt' }).scrollIntoViewIfNeeded();
     await inhalt(page).getByRole('button', { name: 'Mehr zu: Wie wird der Umsatz gezählt?' }).click();
     const umsatzInfo = page.getByRole('dialog', { name: 'Wie wird der Umsatz gezählt?' });
     await expect(umsatzInfo).toContainText('auch wenn sie noch nicht bezahlt ist');
@@ -171,7 +172,7 @@ test('Erfolgsanalyse als Admin: Gewinn aus echtem Geld, Hinweis auf fehlende Loh
     await page.screenshot({ path: info.outputPath('verlauf.png') });
 });
 
-test('Erfolgsanalyse ohne Lohnzahlen: neutraler Hinweis statt Gewinn, keine Gewinn-Linie', async ({ page }, info) => {
+test('Erfolgsanalyse ohne Lohnzahlen: neutraler Hinweis statt Betrag, keine „Bleibt übrig“-Linie', async ({ page }, info) => {
     await stubbeErfolgsanalyse(page, {
         admin: false,
         monate: ADMIN_MONATE.map(m => ({ ...m, lohnkosten: null })),
@@ -182,7 +183,7 @@ test('Erfolgsanalyse ohne Lohnzahlen: neutraler Hinweis statt Gewinn, keine Gewi
     await page.goto('/analyse');
 
     await expect(karte(page, 'Einkauf')).toHaveText(/10\.000,00\s€/);
-    for (const name of ['Gewinn', 'Löhne', 'Ausgaben']) {
+    for (const name of ['Bleibt übrig', 'Löhne', 'Ausgaben']) {
         await expect(karte(page, name)).toContainText('Nur mit Recht auf Löhne sichtbar');
         await expect(karte(page, name)).not.toContainText('€');
     }
@@ -194,7 +195,7 @@ test('Erfolgsanalyse ohne Lohnzahlen: neutraler Hinweis statt Gewinn, keine Gewi
     });
 });
 
-test('Fehlende Lohnabrechnung nachtragen: Liste wird kürzer, Löhne steigen, Gewinn sinkt', async ({ page }, info) => {
+test('Fehlende Lohnabrechnung nachtragen: Liste wird kürzer, Löhne steigen, „Bleibt übrig“ sinkt', async ({ page }, info) => {
     const gesendet = await stubbeErfolgsanalyse(page, { admin: true, monate: ADMIN_MONATE, fehlend: FEHLEND });
     await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/analyse');
@@ -216,7 +217,7 @@ test('Fehlende Lohnabrechnung nachtragen: Liste wird kürzer, Löhne steigen, Ge
     await expect(lohnHinweis(page)).toContainText('Es fehlen 2 Lohnabrechnungen.');
     await expect(lohnHinweis(page).getByText('April 2026 · Max Mustermann')).toHaveCount(0);
     await expect(karte(page, 'Löhne')).toHaveText(/12\.879,80\s€/);
-    await expect(karte(page, 'Gewinn')).toHaveText(/22\.120,20\s€/);
+    await expect(karte(page, 'Bleibt übrig')).toHaveText(/22\.120,20\s€/);
 });
 
 test('Viele fehlende Abrechnungen, langer Name: aufklappen, „Kein Lohn“ und Rückgängig', async ({ page }, info) => {
@@ -256,7 +257,7 @@ test('Jahr ganz ohne Lohnabrechnungen: Hinweis und freies Nachtragen', async ({ 
     await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/analyse');
 
-    await expect(lohnHinweis(page)).toContainText('sind keine Lohnabrechnungen hinterlegt. Die Löhne fehlen in den Ausgaben, der Gewinn ist dadurch zu hoch.');
+    await expect(lohnHinweis(page)).toContainText('sind keine Lohnabrechnungen hinterlegt. Die Löhne fehlen in den Ausgaben, „Bleibt übrig“ ist dadurch zu hoch.');
     await lohnHinweis(page).getByRole('button', { name: 'Lohnabrechnung nachtragen' }).click();
     const dialog = page.getByRole('dialog', { name: 'Lohnabrechnung nachtragen' });
     await expect(dialog.getByRole('combobox', { name: 'Mitarbeiter' })).toBeEnabled();

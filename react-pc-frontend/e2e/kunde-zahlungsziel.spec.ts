@@ -24,7 +24,7 @@ function akte(zahlungsziel: number) {
         name: 'Max Mustermann',
         zahlungsziel,
         kundenEmails: ['max@example.com'],
-        statistik: { projektAnzahl: 1, anfrageAnzahl: 0, emailAdresseAnzahl: 1, gesamtUmsatz: 1000, gesamtGewinn: 200 },
+        statistik: { projektAnzahl: 1, anfrageAnzahl: 0, emailAdresseAnzahl: 1, gesamtUmsatz: 1000, gesamtErgebnis: 200 },
         emailAnzahl: 0,
         projekte: [
             { id: 5, bauvorhaben: 'Carport Mustermann', auftragsnummer: 'A-2026-0005', anlegedatum: '2026-01-15', bezahlt: false, bruttoPreis: 1000 },

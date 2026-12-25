@@ -1,13 +1,9 @@
 package org.example.kalkulationsprogramm.service.erfolgsanalyse;
 
 import java.util.List;
-import java.util.Objects;
-import java.util.stream.Stream;
 
-import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.dto.Projekt.UmsatzStatistikDto;
-import org.example.kalkulationsprogramm.service.steuer.Nettopreise;
-import org.example.kalkulationsprogramm.service.steuer.ProjektNettopreise;
+import org.example.kalkulationsprogramm.service.nachkalkulation.ProjektNachkalkulationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,9 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
  * <ul>
  *   <li>Monatswerte (Umsatz, Eingangsrechnungen, Löhne) für Januar bis zum gewählten Monat:
  *       {@link ErfolgsanalyseMonate}.</li>
- *   <li>Kategorien, Kategorie-Performance, Orte und Top-Kunden: das ganze Jahr oder nur der gewählte
- *       Monat ({@link KategorieAnzahlRechnung}, {@link KategoriePerformanceRechnung},
- *       {@link OrtHeatmapRechnung}, {@link TopKundenRechnung}).</li>
+ *   <li>Kategorien, Orte und Top-Kunden: das ganze Jahr oder nur der gewählte Monat
+ *       ({@link KategorieAnzahlRechnung}, {@link OrtHeatmapRechnung}, {@link TopKundenRechnung}). Das Ergebnis
+ *       der Top-Kunden kommt aus {@link ProjektNachkalkulationService}.</li>
  *   <li>Konversion der Anfragen: {@link KonversionRechnung}.</li>
  * </ul>
  * Rechte (Lohn, Finanzen) entscheidet der Aufrufer {@link ErfolgsanalyseAbfrage}. Nichts wird gespeichert.
@@ -30,14 +26,14 @@ public class ErfolgsanalyseStatistik {
     private final ErfolgsanalyseRechnungen rechnungen;
     private final ErfolgsanalyseMonate monate;
     private final KonversionRechnung konversion;
-    private final Nettopreise nettopreise;
+    private final ProjektNachkalkulationService nachkalkulation;
 
     public ErfolgsanalyseStatistik(ErfolgsanalyseRechnungen rechnungen, ErfolgsanalyseMonate monate,
-            KonversionRechnung konversion, Nettopreise nettopreise) {
+            KonversionRechnung konversion, ProjektNachkalkulationService nachkalkulation) {
         this.rechnungen = rechnungen;
         this.monate = monate;
         this.konversion = konversion;
-        this.nettopreise = nettopreise;
+        this.nachkalkulation = nachkalkulation;
     }
 
     /**
@@ -55,16 +51,12 @@ public class ErfolgsanalyseStatistik {
         List<UmsatzRechnung> zeitraum = nurMonat(dieses, monat);
         List<UmsatzRechnung> zeitraumVorjahr = nurMonat(vorjahr, monat);
 
-        ProjektNettopreise jeProjekt = nettopreise.fuerProjekte(Stream.concat(zeitraum.stream(), zeitraumVorjahr.stream())
-                .map(UmsatzRechnung::projekt).filter(Objects::nonNull).map(Projekt::getId).toList());
-
         UmsatzStatistikDto dto = new UmsatzStatistikDto();
         dto.setKategorien(KategorieAnzahlRechnung.berechne(zeitraum, zeitraumVorjahr));
         monate.fuelle(dto, jahr, monat, dieses, vorjahr, mitLohn);
         dto.setKonversion(konversion.fuer(jahr));
         dto.setOrtHeatmap(OrtHeatmapRechnung.berechne(zeitraum));
-        dto.setKategoriePerformance(KategoriePerformanceRechnung.berechne(zeitraum, zeitraumVorjahr, jeProjekt));
-        dto.setTopKunden(TopKundenRechnung.berechne(zeitraum, jeProjekt));
+        dto.setTopKunden(TopKundenRechnung.berechne(zeitraum, nachkalkulation::fuerProjekte));
         return dto;
     }
 

@@ -60,7 +60,7 @@ export interface TopKundeDto {
     /** Rechnungssumme ohne Umsatzsteuer aus Rechnungen fertiger Projekte und Rechnungen ohne Projekt. */
     umsatzNetto: number;
     projektAnzahl: number;
-    /** Umsatz − gebuchte Stunden × Stundensatz − Projektmaterial (wie die Nachkalkulation). */
+    /** Summe der Projektergebnisse fertiger Projekte: Auftragspreis netto − Stunden × Stundensatz − Material. */
     ergebnisNachkalkulation: number;
 }
 

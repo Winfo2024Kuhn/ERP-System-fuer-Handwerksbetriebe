@@ -102,7 +102,7 @@ export function useFesteKostenZeilen({ gespeichert, neuLaden, onGeaendert }: Opt
         const name = entwurf.bezeichnung.trim() || 'Diese Kosten';
         const ok = await confirm({
             title: 'Feste Kosten löschen?',
-            message: `„${name}“ wird gelöscht und zählt nicht mehr zum Gewinn. Das lässt sich nicht rückgängig machen.`,
+            message: `„${name}“ wird gelöscht und zählt nicht mehr zu den Ausgaben. Das lässt sich nicht rückgängig machen.`,
             confirmLabel: 'Löschen',
             variant: 'danger',
             standardFokus: 'abbrechen',
