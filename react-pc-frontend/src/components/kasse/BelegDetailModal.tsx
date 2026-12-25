@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     AlertCircle, CheckCircle2, ChevronDown, ChevronRight, FileText,
-    Loader2, Lock, Receipt, Save, Trash2, Truck, Undo2,
+    Loader2, Lock, Receipt, Save, Trash2, Undo2,
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Select } from '../ui/select-custom';
 import { LieferantSearchModal, type LieferantSuchErgebnis } from '../LieferantSearchModal';
-import { KostenstellenSplitsEditor, type KostenstellenSplit } from './KostenstellenSplitsEditor';
 import { StornoDialog } from './StornoDialog';
 import { VerwerfenDialog } from './VerwerfenDialog';
 import { nettoAusBrutto, schluesseleAuf } from '../../lib/mwst';
-import type { Beleg, BelegKategorie, Sachkonto, Zahlungsart } from '../../types';
+import type { Beleg, Sachkonto, Zahlungsart } from '../../types';
 import {
     buildSachkontoOptions, buildZahlungsartOptions,
     formatDateTime, gesperrtCls, inputCls,
@@ -22,10 +21,15 @@ import { DecimalInput } from '../ui/decimal-input';
 import { DatePicker } from '../ui/datepicker';
 import { useToast } from '../ui/toast';
 import { formatDecimalInput, validateDecimalInput } from '../../lib/numberInput';
-import { validateKostenstellenSplits } from '../../features/finanzen/kostenstellenDrafts';
 import { validateNumberDrafts } from '../../lib/numberDrafts';
-import { fragtNachZahlung, folgeSatz, giltAlsBezahlt, kategorieAusZahlungsart } from './zahlungsartRegeln';
-import { istEinfacheKostenstellenZuordnung } from './kostenstellenModus';
+import { folgeSatz } from './zahlungsartRegeln';
+import { heuteIso } from '../../lib/datum';
+import { KEINE_VERBINDUNG } from '../../lib/apiFehler';
+import { LieferantAbschnitt, type GewaehlterLieferant } from '../../features/belege/pruefen/LieferantAbschnitt';
+import { PruefAbschnitt } from '../../features/belege/pruefen/PruefAbschnitt';
+import { ZahlungsstandAbschnitt } from '../../features/belege/pruefen/ZahlungsstandAbschnitt';
+import { hatFesteKategorie, kassenstandDanach, kategorieBeimSpeichern, laeuftUeberKasse } from '../../features/belege/pruefen/kassenWirkung';
+import { belegartOptionen, belegartVon, geaenderteBelegart, uebernahmeMeldung, zahlungsFelder, zahlungsRegel, type Zahlungswahl } from '../../features/belege/pruefen/pruefRegeln';
 
 // Task 9 (reine Verschiebung, kein Verhalten geaendert): heutiger
 // BelegDetailModal aus BelegeKasseEditor.tsx (Zeilen 1160-2137) samt
@@ -33,8 +37,11 @@ import { istEinfacheKostenstellenZuordnung } from './kostenstellenModus';
 
 // ===================== Detail / Validierungs-Modal =====================
 
-/** Bar-Belege: nur bei ihnen zeigt der Dialog den Kassenstand. */
-const BAR_KATEGORIEN: BelegKategorie[] = ['KASSE_EINNAHME', 'KASSE_AUSGABE', 'PRIVATENTNAHME', 'PRIVATEINLAGE'];
+/** Zahlungsstand, wie ihn die verknüpfte Rechnung kennt; ohne sie: offen, Datum von heute. */
+const zahlungAus = (beleg: Beleg): Zahlungswahl => ({
+    bezahlt: beleg.eingangsrechnungBezahlt ?? false,
+    bezahltAm: beleg.eingangsrechnungBezahltAm ?? heuteIso(),
+});
 
 export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, onSaved, onDeleted }: {
     beleg: Beleg;
@@ -59,10 +66,8 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
     const [detailBeleg, setDetailBeleg] = useState<Beleg>(beleg);
     const detailsBereit = useRef(false);
     const formularBearbeitet = useRef(false);
-    const splitsBearbeitet = useRef(false);
     const zahlungBearbeitet = useRef(false);
     const [form, setForm] = useState({
-        belegKategorie: beleg.belegKategorie,
         belegDatum: beleg.belegDatum ?? '',
         belegNummer: beleg.belegNummer ?? '',
         beschreibung: beleg.beschreibung ?? '',
@@ -77,15 +82,12 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
     });
     const [zeigeStorno, setZeigeStorno] = useState(false);
     const [zeigeVerwerfen, setZeigeVerwerfen] = useState(false);
-    const [splits, setSplits] = useState<KostenstellenSplit[]>(beleg.kostenstellenSplits ?? []);
-    const [kostenstellen, setKostenstellen] = useState<{ id: number; bezeichnung: string; nummer?: string | null }[]>([]);
-    const [mehrereKostenstellen, setMehrereKostenstellen] = useState(() => !istEinfacheKostenstellenZuordnung(beleg.kostenstellenSplits ?? []));
-    const [kostenstelleId, setKostenstelleId] = useState<number | null>(() => {
-        const erster = beleg.kostenstellenSplits?.[0];
-        return erster && istEinfacheKostenstellenZuordnung(beleg.kostenstellenSplits ?? []) ? erster.kostenstelleId : null;
-    });
-    const [bezahlt, setBezahlt] = useState(beleg.eingangsrechnungBezahlt ?? false);
-    const [bezahltAm, setBezahltAm] = useState(beleg.eingangsrechnungBezahltAm ?? new Date().toISOString().slice(0, 10));
+    /** Selbst gewählte Art des Belegs; `null` = die erkannte Art gilt. */
+    const [belegartWahl, setBelegartWahl] = useState<string | null>(null);
+    const belegart = belegartWahl ?? belegartVon(detailBeleg.dokumentTyp);
+    const [zahlung, setZahlung] = useState<Zahlungswahl>(() => zahlungAus(beleg));
+    const [lieferantFehler, setLieferantFehler] = useState<string | null>(null);
+    const lieferantKnopf = useRef<HTMLButtonElement>(null);
     // Detail-Beleg nachladen (Erklärung oben bei detailBeleg). Steht hinter den
     // Formular-States, weil das Nachladen sie beim ersten Mal vorbelegt.
     // Bewusst nur diese drei Werte als Abhaengigkeit: eine neue `beleg`-Identitaet
@@ -99,48 +101,34 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
         const lade = async () => {
             try {
                 const res = await fetch(`/api/buchhaltung/belege/${belegId}`);
-                if (!res.ok) return;
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const data: Beleg = await res.json();
                 if (cancelled || data.id !== belegId) return;
                 setDetailBeleg(data);
                 if (!detailsBereit.current) {
                     detailsBereit.current = true;
                     if (!formularBearbeitet.current) setForm(f => ({ ...f, zahlungsart: data.zahlungsart ?? '', lieferantId: data.lieferantId ?? null, lieferantName: data.lieferantName ?? '', sachkontoId: data.sachkontoId ?? null }));
-                    if (!splitsBearbeitet.current) {
-                        const neueSplits = data.kostenstellenSplits ?? [];
-                        const einfach = istEinfacheKostenstellenZuordnung(neueSplits);
-                        setSplits(neueSplits); setMehrereKostenstellen(!einfach); setKostenstelleId(einfach ? neueSplits[0]?.kostenstelleId ?? null : null);
-                    }
-                    if (!zahlungBearbeitet.current) {
-                        setBezahlt(data.eingangsrechnungBezahlt ?? false);
-                        setBezahltAm(data.eingangsrechnungBezahltAm ?? new Date().toISOString().slice(0, 10));
-                    }
+                    if (!zahlungBearbeitet.current) setZahlung(zahlungAus(data));
                 }
                 if (kiOffen(data.kiAnalyseStatus)) timer = setTimeout(lade, 4000);
-            } catch (e) {
-                console.error('Beleg-Detail laden fehlgeschlagen', e);
+            } catch {
+                if (!cancelled) toast.error('Die Belegdetails konnten nicht geladen werden. Schließ den Beleg und öffne ihn neu.');
             }
         };
         lade();
 
         return () => { cancelled = true; if (timer) clearTimeout(timer); };
-    }, [belegId]);
-    useEffect(() => {
-        fetch('/api/bestellungen-uebersicht/kostenstellen')
-            .then(r => r.ok ? r.json() : [])
-            .then(data => setKostenstellen(Array.isArray(data) ? data : []))
-            .catch(() => toast.error('Baustellen und Bereiche konnten nicht geladen werden.'));
-    }, [toast]);
+    }, [belegId, toast]);
     const [saving, setSaving] = useState(false);
     const [lieferantPicker, setLieferantPicker] = useState(false);
     const [lieferantStartsuche, setLieferantStartsuche] = useState('');
-    // Seltene Felder (Beleg-Nr., Netto, MwSt-Satz, Zahlungsart, Lieferant, Notiz)
+    // Seltene Felder (Beleg-Nr., Netto, MwSt-Satz, Notiz)
     // sind eingeklappt. Sie standen bisher gleichberechtigt neben Betrag und
     // Datum — dadurch sahen alle 12 Felder gleich wichtig aus und der Dialog
     // erschlug den Nutzer.
     //
-    // Bewusst IMMER zu, auch wenn Werte drinstehen: die KI fuellt Beleg-Nummer
-    // und Zahlungsart bei fast jedem Scan, ein "auf, sobald gefuellt" waere
+    // Bewusst IMMER zu, auch wenn Werte drinstehen: die KI fuellt die Beleg-Nummer
+    // bei fast jedem Scan, ein "auf, sobald gefuellt" waere
     // also praktisch immer auf. Damit trotzdem nichts unsichtbar verschwindet,
     // zeigt der zugeklappte Knopf, wie viele Felder belegt sind.
     const [mehrDetails, setMehrDetails] = useState(false);
@@ -156,35 +144,25 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
         return () => clearTimeout(t);
     }, [validationHint]);
 
-    // Live-Saldo laden, sobald Modal offen — nur fuer Bar-Belege relevant.
-    // Kein Bar-Beleg (mehr): Saldo beim Rendern verwerfen.
-    const istBarBeleg = BAR_KATEGORIEN.includes(form.belegKategorie);
-    const [istBarBelegVorher, setIstBarBelegVorher] = useState(istBarBeleg);
-    if (istBarBeleg !== istBarBelegVorher) {
-        setIstBarBelegVorher(istBarBeleg);
-        if (!istBarBeleg) setSaldoInfo(null);
-    }
+    // Kassenstand nur bei Buchungen, die wirklich über die Kasse laufen. Maßgeblich ist die
+    // gewählte Zahlungsart: Ein als Kassenausgabe abgelegter Scan kann eine Überweisung sein.
+    const kategorie = kategorieBeimSpeichern(beleg, form.zahlungsart);
+    const istKassenbuchung = laeuftUeberKasse(kategorie);
     useEffect(() => {
-        if (!BAR_KATEGORIEN.includes(form.belegKategorie)) return;
+        if (!istKassenbuchung) return;
         fetch('/api/buchhaltung/kasse/saldo')
             .then(r => r.ok ? r.json() : null)
             .then((s) => s && setSaldoInfo(s))
-            .catch(err => console.error('Saldo laden fehlgeschlagen', err));
-    }, [form.belegKategorie]);
+            .catch(() => toast.error('Der Kassenstand konnte nicht geladen werden.'));
+    }, [istKassenbuchung, toast]);
 
     // Live-Projektion: wie sieht der Saldo nach Validierung dieses Belegs aus?
     const projektion = useMemo(() => {
-        if (!saldoInfo) return null;
+        if (!saldoInfo || !istKassenbuchung) return null;
         const checked = validateNumberDrafts({ brutto: form.betragBrutto }, { brutto: { label: 'Betrag', required: true, maxDecimalPlaces: 2 } });
         if (!checked.valid || checked.values.brutto! <= 0) return null;
-        const brutto = checked.values.brutto!;
-        const alt = beleg.status === 'VALIDIERT' && beleg.betragBrutto != null
-            ? (beleg.belegKategorie === 'KASSE_AUSGABE' || beleg.belegKategorie === 'PRIVATENTNAHME'
-                ? -beleg.betragBrutto : beleg.betragBrutto) : 0;
-        const neu = form.belegKategorie === 'KASSE_AUSGABE' || form.belegKategorie === 'PRIVATENTNAHME'
-            ? -brutto : brutto;
-        return saldoInfo.saldo - alt + neu;
-    }, [saldoInfo, form.belegKategorie, form.betragBrutto, beleg.status, beleg.belegKategorie, beleg.betragBrutto]);
+        return kassenstandDanach(saldoInfo.saldo, beleg, kategorie, checked.values.brutto!);
+    }, [saldoInfo, istKassenbuchung, form.betragBrutto, beleg, kategorie]);
 
     const update = <K extends keyof typeof form>(k: K, v: typeof form[K]) => {
         formularBearbeitet.current = true;
@@ -195,10 +173,9 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
     // zugeklappten "Mehr Details"-Knopf, damit gefuellte Werte nicht unsichtbar
     // werden (§8 progressive-disclosure darf nichts verstecken, nur ordnen).
     const offeneDetails = [
-        form.belegNummer, form.zahlungsart, form.notiz,
+        form.belegNummer, form.notiz,
         form.betragNetto === '' ? null : form.betragNetto,
         form.mwstSatz === '' ? null : form.mwstSatz,
-        form.lieferantId,
     ].filter(v => v != null && v !== '').length;
 
     // Brutto → Netto/MwSt aufschluesseln. Rein zur Anzeige; geschrieben wird
@@ -224,9 +201,15 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
         }));
     };
 
+    const zahlungsregel = zahlungsRegel(beleg, belegart, form.zahlungsart, form.lieferantId);
+    // Beim Kassenbon ist der Lieferant freiwillig: Ohne ihn fällt nur die Frage nach der Zahlung weg.
+    const lieferantPflicht = zahlungsRegel(beleg, belegart, form.zahlungsart, null) === 'FRAGE' && !zahlung.bezahlt;
+    // Ohne Pflicht ist die Meldung am Lieferanten überholt.
+    if (lieferantFehler && !lieferantPflicht) setLieferantFehler(null);
+
     const pruefeEntwurf = () => {
         if (!detailsBereit.current) { setValidationHint('Belegdetails werden noch geladen. Bitte kurz warten.'); return null; }
-        const zahlungsartIstOptional = beleg.istUmbuchung || beleg.belegKategorie === 'PRIVATEINLAGE' || beleg.belegKategorie === 'PRIVATENTNAHME';
+        const zahlungsartIstOptional = hatFesteKategorie(beleg);
         if (!form.zahlungsart && !zahlungsartIstOptional) { setValidationHint('Bitte wähle aus, wie bezahlt wurde.'); return null; }
         const numbers = validateNumberDrafts({ betragBrutto: form.betragBrutto, betragNetto: form.betragNetto, mwstSatz: form.mwstSatz }, {
             betragBrutto: { label: 'Betrag', required: true, maxDecimalPlaces: 2 },
@@ -234,11 +217,19 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
             mwstSatz: { label: 'MwSt-Satz', min: 0, max: 100, maxDecimalPlaces: 2 },
         });
         if (!numbers.valid) { setValidationHint(numbers.message); return null; }
-        const einfacheSplits = !mehrereKostenstellen
-            ? kostenstelleId == null ? [] : [{ kostenstelleId, prozent: 100, absoluterBetrag: null, streckungJahre: 1, streckungStartJahr: null }] as KostenstellenSplit[] : splits;
-        const splitResult = validateKostenstellenSplits(einfacheSplits);
-        if (!splitResult.valid) { setValidationHint(splitResult.message); return null; }
-        return { values: numbers.values, splits: splitResult.splits };
+        // Wer eine Rechnung noch bezahlen muss, muss auch wissen, an wen.
+        if (lieferantPflicht && !form.lieferantId) {
+            setLieferantFehler('Bitte wähle aus, von wem die Rechnung ist.');
+            lieferantKnopf.current?.focus();
+            return null;
+        }
+        return { values: numbers.values };
+    };
+
+    const waehleLieferant = ({ id, name }: GewaehlterLieferant) => {
+        formularBearbeitet.current = true;
+        setLieferantFehler(null);
+        setForm(f => ({ ...f, lieferantId: id, lieferantName: name }));
     };
 
     const save = async (alsValidiert: boolean) => {
@@ -249,13 +240,9 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
         setSaving(true);
         setKonflikt(null);
         try {
-            const richtungAusgabe = beleg.belegKategorie !== 'KASSE_EINNAHME';
-            const abgeleiteteKategorie = (beleg.belegKategorie === 'PRIVATEINLAGE' || beleg.belegKategorie === 'PRIVATENTNAHME' || beleg.istUmbuchung)
-                ? beleg.belegKategorie : kategorieAusZahlungsart(form.zahlungsart, richtungAusgabe) ?? form.belegKategorie;
-            const zahlungSichtbar = fragtNachZahlung(form.zahlungsart, beleg.dokumentTyp);
-            const sofortBezahlt = giltAlsBezahlt(form.zahlungsart);
+            const zahlungsstand = zahlungsFelder(zahlungsregel, zahlung, form.belegDatum);
             const body = {
-                belegKategorie: abgeleiteteKategorie,
+                belegKategorie: kategorie,
                 status: alsValidiert ? 'VALIDIERT' : undefined,
                 belegDatum: form.belegDatum || null,
                 belegNummer: form.belegNummer || null,
@@ -264,19 +251,13 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
                 betragBrutto: checked.values.betragBrutto,
                 mwstSatz: checked.values.mwstSatz,
                 zahlungsart: form.zahlungsart || null,
-                zahlungsstatus: zahlungSichtbar || sofortBezahlt ? (sofortBezahlt || bezahlt ? 'BEZAHLT' : 'OFFEN') : undefined,
-                bezahltAm: zahlungSichtbar || sofortBezahlt ? (sofortBezahlt || bezahlt ? bezahltAm : null) : undefined,
+                ...zahlungsstand,
+                // Nur wenn der Nutzer eine andere Art gewählt hat; sonst bleibt die erkannte.
+                dokumentTyp: geaenderteBelegart(belegartWahl, detailBeleg.dokumentTyp),
+                // 0 = Lieferant ausdrücklich entfernt, null = unverändert.
                 lieferantId: form.lieferantId,
                 sachkontoId: form.sachkontoId,
                 notiz: form.notiz || null,
-                kostenstellenSplits: checked.splits.map(s => ({
-                    kostenstelleId: s.kostenstelleId,
-                    prozent: s.prozent,
-                    absoluterBetrag: s.absoluterBetrag,
-                    beschreibung: s.beschreibung || null,
-                    streckungJahre: s.streckungJahre,
-                    streckungStartJahr: s.streckungStartJahr,
-                })),
             };
             const res = await fetch(`/api/buchhaltung/belege/${beleg.id}`, {
                 method: 'PUT',
@@ -285,24 +266,25 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
             });
             if (res.ok) {
                 const updated: Beleg = await res.json();
+                const meldung = uebernahmeMeldung(updated.uebernahme, zahlungsstand.zahlungsstatus === 'BEZAHLT');
+                toast[meldung.art](meldung.text);
                 onSaved(updated);
                 return;
             }
-            if (res.status === 409) {
-                const body409 = await res.json();
+            const fehler = await res.json().catch(() => null);
+            // Nur mit `projizierterSaldo` ist es der Kassen-Konflikt. Alles andere ist eine einfache Meldung.
+            if (res.status === 409 && fehler?.projizierterSaldo != null) {
                 setKonflikt({
-                    projizierterSaldo: Number(body409.projizierterSaldo),
-                    mindestbestand: Number(body409.mindestbestand),
-                    message: body409.message ?? 'Kasse würde unter Mindestbestand fallen',
-                    entwurf: JSON.stringify({ form, splits }),
+                    projizierterSaldo: Number(fehler.projizierterSaldo),
+                    mindestbestand: Number(fehler.mindestbestand),
+                    message: fehler.message ?? 'Kasse würde unter Mindestbestand fallen',
+                    entwurf: JSON.stringify(form),
                 });
                 return;
             }
-            const body400 = await res.json().catch(() => null);
-            toast.error(body400?.message ?? 'Speichern fehlgeschlagen');
-        } catch (e) {
-            console.error(e);
-            toast.error('Netzwerkfehler');
+            toast.error(fehler?.message ?? 'Der Beleg konnte nicht gespeichert werden.');
+        } catch {
+            toast.error(KEINE_VERBINDUNG);
         } finally {
             setSaving(false);
         }
@@ -312,7 +294,7 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
     // Hoehe buchen und dann nochmal speichern.
     const loeseUnterdeckung = async () => {
         if (!konflikt || !pruefeEntwurf()) return;
-        if (konflikt.entwurf !== JSON.stringify({ form, splits })) { await save(true); return; }
+        if (konflikt.entwurf !== JSON.stringify(form)) { await save(true); return; }
         const benoetigt = Math.max(0, konflikt.mindestbestand - konflikt.projizierterSaldo);
         if (benoetigt <= 0) {
             setKonflikt(null);
@@ -320,7 +302,7 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
         }
         setSaving(true);
         try {
-            const heute = new Date().toISOString().slice(0, 10);
+            const heute = heuteIso();
             const res = await fetch('/api/buchhaltung/kasse/privateinlage', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -389,9 +371,9 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
                                 <div>
                                     <p className="font-semibold text-slate-900">Dieser Beleg ist fest gebucht.</p>
                                     <p className="mt-0.5">
-                                        Datum, Betrag, MwSt, Art der Buchung, Zahlungsart und Verwendungszweck
-                                        lassen sich nicht mehr ändern. Sachkonto, Kostenstelle und Notiz schon –
-                                        jede Änderung daran wird protokolliert.
+                                        Datum, Betrag, MwSt, Art des Belegs, Art der Buchung, Zahlungsart und Verwendungszweck
+                                        lassen sich nicht mehr ändern. Konto und Notiz schon.
+                                        Jede Änderung daran wird protokolliert.
                                     </p>
                                     {wurdeStorniert && (
                                         <p className="mt-1 font-medium">
@@ -422,7 +404,7 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
                         <section>
                             <h3 className="text-base font-bold text-slate-900">Wie viel und wann?</h3>
                             <p className="mt-1 text-sm text-slate-600">Prüf Betrag und Datum auf dem Beleg.</p>
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="mt-3 grid grid-cols-2 gap-3">
                             <Field label="Betrag (€)">
                                 <div className="flex items-center gap-2"><DecimalInput aria-label="Betrag (€)" value={form.betragBrutto}
                                     onChange={value => update('betragBrutto', value)}
@@ -474,26 +456,34 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
                                 className={`${inputCls} ${gesperrtCls}`} />
                         </Field>
 
-                        <section>
-                            <h3 className="text-base font-bold text-slate-900">Wie wurde bezahlt?</h3>
-                            <p className="mt-1 text-sm text-slate-600">Die Auswahl legt fest, wo die Buchung landet.</p>
-                            <div className="mt-3 flex items-center gap-2"><Select value={form.zahlungsart} onChange={v => update('zahlungsart', v)} required aria-label="Wie wurde bezahlt?"
+                        <PruefAbschnitt titel="Was ist das für ein Beleg?" text="Prüf, ob die Art stimmt.">
+                            <Select aria-label="Was ist das für ein Beleg?" value={belegart} onChange={setBelegartWahl}
+                                disabled={istFestgeschrieben}
+                                options={belegartOptionen(detailBeleg.dokumentTyp)} />
+                        </PruefAbschnitt>
+                        <PruefAbschnitt titel="Wie wurde bezahlt?" text="Die Auswahl legt fest, wo die Buchung landet.">
+                            <div className="flex items-center gap-2"><Select value={form.zahlungsart} onChange={v => update('zahlungsart', v)} required aria-label="Wie wurde bezahlt?"
                                 disabled={istFestgeschrieben} options={buildZahlungsartOptions(zahlungsarten, form.zahlungsart)} />
                                 {detailBeleg.kiZahlungsart === form.zahlungsart && <KiBadge text="von KI erkannt" />}</div>
                             <p className="mt-2 text-sm text-slate-600">{folgeSatz(form.zahlungsart)}</p>
-                        </section>
-                        {fragtNachZahlung(form.zahlungsart, beleg.dokumentTyp) ? <section>
-                            <h3 className="text-base font-bold text-slate-900">Ist die Rechnung schon bezahlt?</h3>
-                            <p className="mt-1 text-sm text-slate-600">So bleibt offen, ob die Rechnung noch bezahlt werden muss.</p>
-                            <label className="mt-3 flex items-center gap-2 text-sm text-slate-800"><input type="radio" checked={bezahlt} onChange={() => { zahlungBearbeitet.current = true; setBezahlt(true); }} /> Ja, bezahlt am …</label>
-                            {bezahlt && <div className="mt-2 max-w-xs"><DatePicker aria-label="Bezahlt am" value={bezahltAm} onChange={value => { zahlungBearbeitet.current = true; setBezahltAm(value); }} /></div>}
-                            <label className="mt-2 flex items-center gap-2 text-sm text-slate-800"><input type="radio" checked={!bezahlt} onChange={() => { zahlungBearbeitet.current = true; setBezahlt(false); }} /> Nein, noch nicht bezahlt</label>
-                            {detailBeleg.eingangsrechnungId && <a className="mt-3 inline-block text-sm font-medium text-rose-700 hover:underline" target="_blank" rel="noreferrer" href="/rechnungsuebersicht">Zur Eingangsrechnung</a>}
-                        </section> : giltAlsBezahlt(form.zahlungsart) && <p className="text-sm text-slate-600">Bar und EC-Karte gelten als sofort bezahlt.</p>}
-                        <section>
-                            <h3 className="text-base font-bold text-slate-900">Wofür war das?</h3>
-                            <p className="mt-1 text-sm text-slate-600">Wähl das passende Konto.</p>
-                            <div className="mt-3"><VorschlagsChip vorschlag={detailBeleg.vorschlagSachkonto} hinweis={detailBeleg.kiKostenkontoHinweis} aktuelleId={form.sachkontoId} onUebernehmen={id => update('sachkontoId', id)} was="Konto" /></div>
+                            {zahlungsregel === 'SOFORT' && <p className="mt-1 text-sm text-slate-600">Bar und EC-Karte gelten als sofort bezahlt.</p>}
+                        </PruefAbschnitt>
+                        <LieferantAbschnitt
+                            lieferant={{ id: form.lieferantId, name: form.lieferantName }}
+                            onChange={waehleLieferant}
+                            onSuchen={start => { setLieferantStartsuche(start); setLieferantPicker(true); }}
+                            kiName={detailBeleg.kiVorgeschlagenerLieferant}
+                            pflicht={lieferantPflicht}
+                            fehler={lieferantFehler}
+                            knopfRef={lieferantKnopf}
+                        />
+                        {zahlungsregel === 'FRAGE' && (
+                            <ZahlungsstandAbschnitt wahl={zahlung} eingangsrechnungId={detailBeleg.eingangsrechnungId}
+                                onChange={wahl => { zahlungBearbeitet.current = true; setZahlung(wahl); }} />
+                        )}
+                        <PruefAbschnitt titel="Wofür war das?" text="Wähl das passende Konto."
+                            info={{ hintergrund: 'Hier wählst du nur das Konto für die Buchhaltung.', wirkung: 'Baustelle, Projekt und Kostenstelle ordnest du unter Bestellungen zu.' }}>
+                            <VorschlagsChip vorschlag={detailBeleg.vorschlagSachkonto} hinweis={detailBeleg.kiKostenkontoHinweis} aktuelleId={form.sachkontoId} onUebernehmen={id => update('sachkontoId', id)} was="Konto" />
                             <div className="mt-3">
                                 <Select
                                     aria-label="Konto"
@@ -503,22 +493,7 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
                                     options={buildSachkontoOptions(sachkonten)}
                                 />
                             </div>
-                        </section>
-                        <section>
-                            <h3 className="text-base font-bold text-slate-900">Für welche Baustelle / welchen Bereich?</h3>
-                            <p className="mt-1 text-sm text-slate-600">Ordne den Betrag einer Baustelle oder einem Bereich zu.</p>
-                            <div className="mt-3"><VorschlagsChip vorschlag={detailBeleg.vorschlagKostenstelle} aktuelleId={kostenstelleId} onUebernehmen={id => { splitsBearbeitet.current = true; setKostenstelleId(id); setMehrereKostenstellen(false); }} was="Baustelle" /></div>
-                            {mehrereKostenstellen ? <KostenstellenSplitsEditor splits={splits} onChange={next => { splitsBearbeitet.current = true; setSplits(next); }} defaultStartJahr={form.belegDatum ? new Date(form.belegDatum).getFullYear() : new Date().getFullYear()} /> : <>
-                                <div className="mt-3"><Select aria-label="Baustelle oder Bereich" value={kostenstelleId == null ? '' : String(kostenstelleId)} onChange={v => { splitsBearbeitet.current = true; setKostenstelleId(v ? Number(v) : null); }} options={[{ value: '', label: '– keine Zuordnung –' }, ...kostenstellen.map(k => ({ value: String(k.id), label: `${k.nummer ? `${k.nummer} ` : ''}${k.bezeichnung}` }))]} /></div>
-                                <Button type="button" variant="outline" size="sm" className="mt-3 border-rose-300 text-rose-700" onClick={() => setMehrereKostenstellen(true)}>Auf mehrere aufteilen</Button>
-                            </>}
-                        </section>
-                        <section>
-                            <h3 className="text-base font-bold text-slate-900">Von wem war der Beleg?</h3>
-                            <p className="mt-1 text-sm text-slate-600">Wähl den passenden Lieferanten.</p>
-                            <div className="mt-3 flex items-center gap-2"><input type="text" readOnly value={form.lieferantName} placeholder="Kein Lieferant" className={`${inputCls} bg-slate-50`} /><Button variant="outline" type="button" onClick={() => { setLieferantStartsuche(''); setLieferantPicker(true); }}><Truck className="mr-2 h-4 w-4" />Wählen</Button></div>
-                            {detailBeleg.kiVorgeschlagenerLieferant && detailBeleg.kiVorgeschlagenerLieferant !== form.lieferantName && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Am Handy gewählt: {form.lieferantName || 'kein Lieferant'}. Die KI hat gelesen: {detailBeleg.kiVorgeschlagenerLieferant}. <Button type="button" size="sm" variant="outline" className="ml-2 border-amber-300 text-amber-900" onClick={async () => { const name = detailBeleg.kiVorgeschlagenerLieferant!; try { const response = await fetch(`/api/lieferanten?size=100&q=${encodeURIComponent(name)}`); const data = response.ok ? await response.json() : null; const treffer = data?.lieferanten?.find((l: LieferantSuchErgebnis) => l.lieferantenname === name); if (treffer) { update('lieferantId', treffer.id); update('lieferantName', treffer.lieferantenname); } else { setLieferantStartsuche(name); setLieferantPicker(true); } } catch { setLieferantStartsuche(name); setLieferantPicker(true); } }}>Übernehmen</Button></div>}
-                        </section>
+                        </PruefAbschnitt>
 
                         {/* ---------- Alles Seltene eingeklappt (Progressive Disclosure) ---------- */}
 
@@ -577,7 +552,7 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
 
 
                         {/* Live-Saldo-Vorschau + 409-Konflikt-Dialog */}
-                        {saldoInfo && (
+                        {saldoInfo && istKassenbuchung && (
                             <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded p-2 space-y-0.5">
                                 <div>Kassenstand jetzt: <strong>{formatBetrag(saldoInfo.saldo)} €</strong></div>
                                 {projektion != null && (
@@ -592,7 +567,7 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
                                 )}
                             </div>
                         )}
-                        {konflikt && (
+                        {konflikt && istKassenbuchung && (
                             <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-900">
                                 <div className="flex items-start gap-2">
                                     <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
@@ -654,10 +629,9 @@ export function BelegDetailModal({ beleg, sachkonten, zahlungsarten, onClose, on
                     isOpen={lieferantPicker}
                     initialSearch={lieferantStartsuche}
                     onClose={() => { setLieferantPicker(false); setLieferantStartsuche(''); }}
-                    currentLieferantId={form.lieferantId ?? undefined}
+                    currentLieferantId={form.lieferantId || undefined}
                     onSelect={(l: LieferantSuchErgebnis) => {
-                        update('lieferantId', l.id);
-                        update('lieferantName', l.lieferantenname);
+                        waehleLieferant({ id: l.id, name: l.lieferantenname });
                         setLieferantStartsuche('');
                     }}
                 />

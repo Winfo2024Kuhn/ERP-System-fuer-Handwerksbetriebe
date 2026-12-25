@@ -216,7 +216,8 @@ public interface LieferantGeschaeftsdokumentRepository extends JpaRepository<Lie
 
         /**
          * Prüft ob ein Dokument mit der Dokumentnummer bereits beim Lieferanten existiert.
-         * Strikte Prüfung: Pro Lieferant + Dokumentnummer darf nur 1 Dokument existieren.
+         * Nur die Nummer: Ob es dasselbe Papier ist (Art, Betrag bei Scans), entscheidet
+         * {@code service/beleg/DoppelSuche#nummerVergeben}.
          */
         @Query("SELECT CASE WHEN COUNT(gd) > 0 THEN true ELSE false END " +
                         "FROM LieferantGeschaeftsdokument gd " +

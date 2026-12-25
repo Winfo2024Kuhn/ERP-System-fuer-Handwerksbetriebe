@@ -79,7 +79,7 @@ function antwortFuer(url: string): Response {
     }
     if (url.startsWith('/api/bestellungen-uebersicht/zuordnungen/')) return { ok: true, json: async () => [] } as Response;
     if (url.startsWith('/api/bestellungen-uebersicht?')) return { ok: true, json: async () => uebersicht } as Response;
-    if (url.startsWith('/api/bestellungen-uebersicht/belege-offen')) return { ok: true, json: async () => [] } as Response;
+    if (url.startsWith('/api/bestellungen-uebersicht/belege-offen')) return { ok: true, json: async () => ({ eintraege: [], gesamt: 0, seite: 0, seitenGroesse: 20 }) } as Response;
     if (url.startsWith('/api/bestellungen-uebersicht/ketten-vorschlaege')) return { ok: true, json: async () => kettenVorschlaege } as Response;
     if (url === '/api/bestellungen-uebersicht/ketten-verknuepfen') return { ok: true, json: async () => ({ success: true }) } as Response;
     if (url === '/api/bestellungen-uebersicht/abhaengen') return { ok: true, json: async () => ({ geloest: 1 }) } as Response;

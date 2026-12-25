@@ -40,7 +40,7 @@ export function EmailAnhangVorschau({ email, vorschau, onSchliessen }: {
                 </DialogHeader>
                 <div className="flex-1 min-h-0 rounded-lg overflow-y-auto overflow-x-hidden border border-slate-200 bg-slate-100">
                     {vorschau?.type === 'pdf' ? (
-                        <PdfCanvasViewer url={vorschau.url} className="w-full" />
+                        <PdfCanvasViewer url={vorschau.url} herunterladenVorhanden className="w-full" />
                     ) : (
                         <div className="flex items-center justify-center h-full text-center text-slate-500">
                             <File className="w-16 h-16 mx-auto mb-4" />

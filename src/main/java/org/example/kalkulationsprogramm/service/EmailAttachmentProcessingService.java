@@ -5,6 +5,7 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.repository.*;
+import org.example.kalkulationsprogramm.service.beleg.DoppelSuche;
 import org.example.kalkulationsprogramm.service.erechnung.AnhangPaarung;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungNachlauf;
@@ -290,11 +291,15 @@ public class EmailAttachmentProcessingService {
             return false;
         }
 
-        // 2b. Duplikat-Check: Gleiche Dokumentnummer beim selben Lieferanten?
+        // 2b. Duplikat-Check: Gibt es dieses Papier beim Lieferanten schon? Dieselbe Nummer auf einem Dokument
+        // anderer Art (oder auf einem gescannten Bon über einen anderen Betrag) zählt nicht.
         if (geschaeftsdaten != null && geschaeftsdaten.getDokumentNummer() != null
                 && !geschaeftsdaten.getDokumentNummer().isBlank()) {
             boolean duplikat = lieferantGeschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(
-                    lieferantId, geschaeftsdaten.getDokumentNummer());
+                    lieferantId, geschaeftsdaten.getDokumentNummer())
+                    && DoppelSuche.nummerVergeben(lieferantGeschaeftsdokumentRepository
+                            .findByLieferantIdAndDokumentNummer(lieferantId, geschaeftsdaten.getDokumentNummer()),
+                            erkannterTyp(geschaeftsdaten), geschaeftsdaten.getBetragBrutto());
             if (duplikat) {
                 // PDF kommt später: Zeigt der vorhandene Beleg nur die Lesefassung der XML,
                 // wird dieses PDF seine Anzeige-Datei. Sonst ist es ein Duplikat.
@@ -506,6 +511,15 @@ public class EmailAttachmentProcessingService {
             attachment.setLieferantDokument(dokument);
         }
         emailAttachmentRepository.save(attachment);
+    }
+
+    /** Art laut Analyse, sonst laut Nummer (z. B. „RE-…“); {@code null}, wenn beides nichts hergibt. */
+    private LieferantDokumentTyp erkannterTyp(LieferantGeschaeftsdokument daten) {
+        if (daten.getDetectedTyp() != null) {
+            return daten.getDetectedTyp();
+        }
+        LieferantDokumentTyp ausNummer = inferDokumentTyp(daten.getDokumentNummer());
+        return ausNummer == LieferantDokumentTyp.SONSTIG ? null : ausNummer;
     }
 
     private LieferantDokumentTyp inferDokumentTyp(String nummer) {

@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { stubbeOffeneBelege } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 import { bestellungenAntwort } from './hilfen/bestellungen';
 
@@ -70,6 +71,7 @@ test.describe('Bestellungen – Mehr laden und Suche über alle', () => {
     test('zeigt je 25 aktuelle und überfällige, „Mehr laden“ holt den Rest, Info-Knopf erklärt es', async ({ page }, testInfo) => {
         const anfragen: URL[] = [];
         await stubApi(page, anfragen);
+        await stubbeOffeneBelege(page);
         await page.goto('/bestellungen');
 
         await expect(page.getByText('50 von 57 angezeigt')).toBeVisible();
@@ -102,6 +104,7 @@ test.describe('Bestellungen – Mehr laden und Suche über alle', () => {
     test('Suche fragt den Server und findet auch noch nicht geladene Bestellungen', async ({ page }, testInfo) => {
         const anfragen: URL[] = [];
         await stubApi(page, anfragen);
+        await stubbeOffeneBelege(page);
         await page.goto('/bestellungen');
         await expect(karten(page)).toHaveCount(25);
         await expect(page.getByRole('heading', { level: 3, name: 'Musterbau 28 GmbH' })).toHaveCount(0);

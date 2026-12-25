@@ -3,16 +3,13 @@ package org.example.kalkulationsprogramm.service.beleg;
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegKategorie;
 import org.example.kalkulationsprogramm.domain.BelegStatus;
-import org.example.kalkulationsprogramm.domain.Kostenstelle;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.Sachkonto;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.mapper.BelegMapper;
 import org.example.kalkulationsprogramm.service.*;
-import org.example.kalkulationsprogramm.repository.BelegKostenstellenAnteilRepository;
 import org.example.kalkulationsprogramm.repository.BelegPositionRepository;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
-import org.example.kalkulationsprogramm.repository.KostenstelleRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
@@ -55,13 +52,11 @@ class KassenbuchFestschreibungTest {
     @Mock private BelegRepository belegRepository;
     @Mock private LieferantenRepository lieferantenRepository;
     @Mock private SachkontoRepository sachkontoRepository;
-    @Mock private KostenstelleRepository kostenstelleRepository;
-    @Mock private BelegZuordnungService zuordnungService;
+    @Mock private BelegKette kette;
     @Mock private LieferantDokumentRepository lieferantDokumentRepository;
     @Mock private BelegSplitService belegSplitService;
     @Mock private BelegPositionRepository belegPositionRepository;
     @Mock private KasseSaldoService kasseSaldoService;
-    @Mock private BelegKostenstellenAnteilRepository belegKostenstellenAnteilRepository;
     @Mock private BelegAuditService auditService;
     @Mock private KassenbuchSchreibschutz schreibschutz;
 
@@ -72,14 +67,10 @@ class KassenbuchFestschreibungTest {
 
     @BeforeEach
     void setUp() {
-        BelegMapper mapper = new BelegMapper(lieferantDokumentRepository, kostenstelleRepository, sachkontoRepository,
-                belegPositionRepository, belegKostenstellenAnteilRepository,
-                new BelegVorschlagService(belegRepository, sachkontoRepository, kostenstelleRepository));
+        BelegMapper mapper = new BelegMapper(lieferantDokumentRepository, sachkontoRepository,
+                belegPositionRepository, new BelegVorschlagService(belegRepository, sachkontoRepository));
         bearbeitung = new BelegBearbeitung(belegRepository, lieferantenRepository, sachkontoRepository,
-                kostenstelleRepository, lieferantDokumentRepository, zuordnungService, belegSplitService,
-                kasseSaldoService, auditService, schreibschutz,
-                new BelegKostenstellenAufteilung(belegKostenstellenAnteilRepository, kostenstelleRepository),
-                null, mapper);
+                belegSplitService, kasseSaldoService, auditService, schreibschutz, kette, null, mapper);
         umbuchung = new BelegUmbuchung(belegRepository, sachkontoRepository, kasseSaldoService, auditService, schreibschutz);
 
         maxMustermann = new Mitarbeiter();
@@ -97,7 +88,7 @@ class KassenbuchFestschreibungTest {
     @DisplayName("Betrag eines festgeschriebenen Belegs lässt sich nicht ändern")
     void betragIstGesperrt() {
         Beleg beleg = festgeschriebenerBeleg();
-        given(belegRepository.findById(1L)).willReturn(Optional.of(beleg));
+        given(belegRepository.findByIdZumAendern(1L)).willReturn(Optional.of(beleg));
 
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setBetragBrutto(new BigDecimal("999.00"));
@@ -127,7 +118,7 @@ class KassenbuchFestschreibungTest {
     @DisplayName("Die Fehlermeldung sagt, was der Nutzer stattdessen tun kann")
     void fehlermeldungNenntDenAusweg() {
         Beleg beleg = festgeschriebenerBeleg();
-        given(belegRepository.findById(1L)).willReturn(Optional.of(beleg));
+        given(belegRepository.findByIdZumAendern(1L)).willReturn(Optional.of(beleg));
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setBetragBrutto(new BigDecimal("50.00"));
 
@@ -141,7 +132,7 @@ class KassenbuchFestschreibungTest {
     @DisplayName("Unveränderte Werte mitzusenden ist erlaubt – das Frontend schickt immer alles")
     void unveraenderteWerteSindErlaubt() {
         Beleg beleg = festgeschriebenerBeleg();
-        given(belegRepository.findById(1L)).willReturn(Optional.of(beleg));
+        given(belegRepository.findByIdZumAendern(1L)).willReturn(Optional.of(beleg));
 
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setBetragBrutto(new BigDecimal("19.99"));
@@ -156,7 +147,7 @@ class KassenbuchFestschreibungTest {
     @DisplayName("Ein anderer Nachkommastellen-Aufbau desselben Betrags gilt nicht als Änderung")
     void gleicherBetragMitAndererSkalierung() {
         Beleg beleg = festgeschriebenerBeleg();
-        given(belegRepository.findById(1L)).willReturn(Optional.of(beleg));
+        given(belegRepository.findByIdZumAendern(1L)).willReturn(Optional.of(beleg));
 
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setBetragBrutto(new BigDecimal("19.9900"));
@@ -167,30 +158,23 @@ class KassenbuchFestschreibungTest {
     // ===================== Offene Kontierung =====================
 
     @Test
-    @DisplayName("Sachkonto und Kostenstelle bleiben auch nach der Festschreibung änderbar")
+    @DisplayName("Das Sachkonto bleibt auch nach der Festschreibung änderbar")
     void kontierungBleibtOffen() {
         Beleg beleg = festgeschriebenerBeleg();
-        given(belegRepository.findById(1L)).willReturn(Optional.of(beleg));
+        given(belegRepository.findByIdZumAendern(1L)).willReturn(Optional.of(beleg));
 
         Sachkonto neuesKonto = new Sachkonto();
         neuesKonto.setId(9L);
         neuesKonto.setNummer("4930");
         given(sachkontoRepository.findById(9L)).willReturn(Optional.of(neuesKonto));
 
-        Kostenstelle werkstatt = new Kostenstelle();
-        werkstatt.setId(3L);
-        werkstatt.setBezeichnung("Werkstatt");
-        given(kostenstelleRepository.findById(3L)).willReturn(Optional.of(werkstatt));
-
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setSachkontoId(9L);
-        req.setKostenstelleId(3L);
         req.setNotiz("Vom Steuerberater umkontiert");
 
         bearbeitung.aendern(1L, req, maxMustermann);
 
         assertThat(beleg.getSachkonto()).isSameAs(neuesKonto);
-        assertThat(beleg.getKostenstelle()).isSameAs(werkstatt);
         assertThat(beleg.getNotiz()).isEqualTo("Vom Steuerberater umkontiert");
     }
 
@@ -198,28 +182,28 @@ class KassenbuchFestschreibungTest {
     @DisplayName("Jede Änderung an der Kontierung landet mit altem und neuem Wert im Protokoll")
     void kontierungsaenderungWirdProtokolliert() {
         Beleg beleg = festgeschriebenerBeleg();
-        given(belegRepository.findById(1L)).willReturn(Optional.of(beleg));
+        given(belegRepository.findByIdZumAendern(1L)).willReturn(Optional.of(beleg));
 
-        Kostenstelle werkstatt = new Kostenstelle();
-        werkstatt.setId(3L);
-        werkstatt.setBezeichnung("Werkstatt");
-        given(kostenstelleRepository.findById(3L)).willReturn(Optional.of(werkstatt));
+        Sachkonto neuesKonto = new Sachkonto();
+        neuesKonto.setId(9L);
+        neuesKonto.setNummer("4930");
+        given(sachkontoRepository.findById(9L)).willReturn(Optional.of(neuesKonto));
 
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
-        req.setKostenstelleId(3L);
+        req.setSachkontoId(9L);
 
         bearbeitung.aendern(1L, req, maxMustermann);
 
         org.mockito.ArgumentCaptor<String> grund = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(auditService).protokolliereAenderung(any(), any(), grund.capture(), any());
-        assertThat(grund.getValue()).contains("Kostenstelle").contains("Werkstatt");
+        assertThat(grund.getValue()).contains("Sachkonto").contains("4930");
     }
 
     @Test
     @DisplayName("Ein Update ohne echte Änderung erzeugt keinen Protokolleintrag")
     void leerlaufErzeugtKeinRauschen() {
         Beleg beleg = festgeschriebenerBeleg();
-        given(belegRepository.findById(1L)).willReturn(Optional.of(beleg));
+        given(belegRepository.findByIdZumAendern(1L)).willReturn(Optional.of(beleg));
 
         bearbeitung.aendern(1L, new BelegDto.UpdateRequest(), maxMustermann);
 
@@ -232,7 +216,7 @@ class KassenbuchFestschreibungTest {
     @DisplayName("Ein noch nicht festgeschriebener Beleg lässt sich frei korrigieren")
     void offenerBelegBleibtFreiAenderbar() {
         Beleg beleg = offenerBeleg();
-        given(belegRepository.findById(1L)).willReturn(Optional.of(beleg));
+        given(belegRepository.findByIdZumAendern(1L)).willReturn(Optional.of(beleg));
 
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setBetragBrutto(new BigDecimal("25.00"));
@@ -249,7 +233,7 @@ class KassenbuchFestschreibungTest {
     void pruefenWirdProtokolliert() {
         Beleg beleg = offenerBeleg();
         beleg.setStatus(BelegStatus.NEU);
-        given(belegRepository.findById(1L)).willReturn(Optional.of(beleg));
+        given(belegRepository.findByIdZumAendern(1L)).willReturn(Optional.of(beleg));
 
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         req.setStatus("VALIDIERT");
@@ -267,7 +251,7 @@ class KassenbuchFestschreibungTest {
     @DisplayName("Ein festgeschriebener Beleg kann nicht verworfen werden")
     void festgeschriebenerBelegWirdNichtVerworfen() {
         Beleg beleg = festgeschriebenerBeleg();
-        given(belegRepository.findById(1L)).willReturn(Optional.of(beleg));
+        given(belegRepository.findByIdZumAendern(1L)).willReturn(Optional.of(beleg));
 
         assertThatThrownBy(() -> bearbeitung.verwerfen(1L, "Passt nicht", maxMustermann))
                 .isInstanceOf(KassenbuchGesperrtException.class)
@@ -280,7 +264,7 @@ class KassenbuchFestschreibungTest {
     @DisplayName("Ein offener Beleg wird verworfen und der Vorgang protokolliert")
     void offenerBelegWirdVerworfen() {
         Beleg beleg = offenerBeleg();
-        given(belegRepository.findById(1L)).willReturn(Optional.of(beleg));
+        given(belegRepository.findByIdZumAendern(1L)).willReturn(Optional.of(beleg));
 
         boolean ok = bearbeitung.verwerfen(1L, "Doppelt gescannt", maxMustermann);
 
@@ -294,7 +278,7 @@ class KassenbuchFestschreibungTest {
     void doppeltesVerwerfenIstFolgenlos() {
         Beleg beleg = offenerBeleg();
         beleg.setStatus(BelegStatus.VERWORFEN);
-        given(belegRepository.findById(1L)).willReturn(Optional.of(beleg));
+        given(belegRepository.findByIdZumAendern(1L)).willReturn(Optional.of(beleg));
 
         assertThat(bearbeitung.verwerfen(1L, "Nochmal", maxMustermann)).isTrue();
         verify(auditService, never()).protokolliereVerwerfen(any(), any(), anyString(), any());
@@ -326,7 +310,7 @@ class KassenbuchFestschreibungTest {
     private void pruefeGesperrt(java.util.function.Consumer<BelegDto.UpdateRequest> aenderung,
                                 String erwartetesFeld) {
         Beleg beleg = festgeschriebenerBeleg();
-        lenient().when(belegRepository.findById(1L)).thenReturn(Optional.of(beleg));
+        lenient().when(belegRepository.findByIdZumAendern(1L)).thenReturn(Optional.of(beleg));
 
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         aenderung.accept(req);

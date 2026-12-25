@@ -256,7 +256,28 @@ Oben sucht das Feld „Lieferant, Nummer, Betrag oder Datum suchen …“ über 
 
 Die Markierung einer Rechnung als **Lagerbestellung** (kein Projekt nötig) gibt es nur über die API (`POST /lagerbestellung/{dokId}`), nicht als Knopf in der Oberfläche.
 
-Der Knopf **„Belegkosten zuordnen (n)“** im Seitenkopf zeigt Belege aus „Belege & Kasse“, die nicht aus dem E-Mail-Import stammen, und verteilt ihre Kosten ebenso auf Projekte und Kostenstellen.
+### 7.3 Gescannte Belege
+
+Ein Beleg aus „Belege & Kasse“ läuft wie ein Dokument aus einer E-Mail, sobald ein Lieferant daran steht:
+
+| Beleg | Wo er steht |
+|---|---|
+| ohne Lieferant (Tankquittung, Parkschein) | hinter dem Knopf **„Belegkosten zuordnen (n)“** im Seitenkopf; dort bekommt er seine Kostenstelle (Projekte gehen hier nicht) |
+| mit Lieferant | in den Reitern oben, je nach Art als Angebot, Auftragsbestätigung, Lieferschein, Rechnung oder Gutschrift. Ohne erkannte Art gilt er als Rechnung |
+| Rechnung oder Gutschrift mit Lieferant, noch nicht bezahlt | zusätzlich in Offene Posten › Eingangsrechnungen |
+
+- **Lieferant nachgetragen:** Der Beleg wandert in die Kette. Kostenstellen, die er schon hatte, ziehen mit Prozent, Betrag, Verteilung über Jahre und Beschreibung an das Lieferanten-Dokument um. Die Kosten zählen immer genau einmal.
+- **Lieferant entfernt:** Das Dokument verschwindet aus der Kette, der Beleg steht wieder unter „Belegkosten zuordnen“. Ist es schon zugeordnet, genehmigt oder reklamiert, geht das nicht (409).
+- **Lieferant oder Art gewechselt:** Das Dokument geht immer mit, auch wenn die Rechnung schon bezahlt ist, und sucht sich seine Kette neu. Dieselben Sperren wie beim Entfernen gelten auch hier.
+- **Dasselbe Papier gibt es bei dem Lieferanten schon** (die Mail war schneller): Es entsteht kein zweites Dokument, und der Beleg erscheint auch nicht unter „Belegkosten zuordnen“. Dasselbe Papier heißt: gleiche Nummer, gleiche Art und gleicher Bruttobetrag (gehört nur ein Teil des Bons der Firma, genügt der Firmenanteil oder der volle Betrag); steht auf einem der beiden kein Betrag, zählt das gleiche Datum. Zwei Kassenbons „0815“ über 50 € und 100 € sind also zwei Dokumente.
+- **Kosten bei einem Doppel:** Ist das vorhandene Dokument noch nicht zugeordnet, bekommt es die Kostenstellen des Belegs. Sonst fallen sie am Beleg weg. Beides steht im Verlauf des Belegs.
+- **Beleg storniert:** Das Dokument verschwindet samt Zuordnung. Kam es auch per E-Mail, bleibt es stehen. Ist die Rechnung genehmigt, geht das Stornieren erst, wenn die Genehmigung zurückgenommen ist (409).
+- **Gutschriften** stehen mit Minus in der Kette und mindern die Kosten, auch wenn auf dem Papier kein Minus steht.
+- **Beträge** sind der Buchungsbetrag, beim Mischbeleg also nur der Firmenanteil.
+- **Vorschlag für die Kostenstelle:** erst der von der KI, dann die beim Lieferanten hinterlegte, dann die in den letzten zwei Jahren bei ihm häufigste. Gespeichert wird nur, was jemand auswählt.
+- **Nicht in der Kette:** Privates, Umbuchungen, Kasseneinnahmen, Verworfenes und Stornos.
+
+Code: `service/beleg/BelegKette` (anlegen, nachziehen, entfernen), `BelegkostenZuordnung` (Belege ohne Lieferant), `KostenstellenVorschlag`. Einzelheiten zu Korrekturen und Altbestand: [LIEFERANTEN_DOKUMENTEN.md](LIEFERANTEN_DOKUMENTEN.md), Abschnitt 3.6.
 
 Welche Dokumentarten jemand in der Übersicht sieht, richtet sich nach den Rechten seiner Abteilung (Einstellungen › Reiter „Abteilungen & Rechte“, Spalte „Sehen“); Administratoren sehen alle.
 
@@ -284,15 +305,16 @@ Welche Dokumentarten jemand in der Übersicht sieht, richtet sich nach den Recht
 | `POST` | `/abhaengen` | „Gehört nicht dazu“: Verknüpfungen eines Dokuments lösen |
 | `POST` | `/rechnung-hochladen` | Papierrechnung zu einer Bestellung hochladen |
 | `POST` | `/ausblenden`, `/einblenden` | Kette aus- bzw. wieder einblenden |
-| `GET` | `/geschaeftsdaten/{dokId}` | Geschäftsdaten eines Dokuments lesen |
+| `GET` | `/geschaeftsdaten/{dokId}` | Geschäftsdaten eines Dokuments lesen; bei einem Scan mit `vorschlagKostenstelle` |
 | `POST` | `/zuordnen` | Rechnung anteilig Projekten und Kostenstellen zuordnen |
 | `POST` | `/lagerbestellung/{dokId}` | Rechnung als Lagerbestellung markieren |
 | `DELETE` | `/zuordnung/{dokId}` | Zuordnung einer Rechnung aufheben |
 | `GET` | `/zuordnungen/{dokId}` | Bestehende Zuordnungen eines Dokuments |
 | `GET` | `/kostenstellen` | Aktive Kostenstellen |
 | `GET` | `/kostenstellen/auswertung` | Jahresauswertung aller Kostenstellen mit Vorjahresvergleich (liegt im `KostenstellenAuswertungController`; Buchungen einer Kostenstelle: `/api/kostenstellen-auswertung/{id}/…`, siehe `API_REFERENZ.md`) |
-| `GET` | `/belege-offen`, `/belegdaten/{belegId}`, `/beleg-zuordnungen/{belegId}` | Belege für „Belegkosten zuordnen“ |
-| `POST` | `/beleg-zuordnen` | Beleg-Kosten zuordnen |
+| `GET` | `/belege-offen` | Belege für „Belegkosten zuordnen“, seitenweise (`seite`, `groesse`, `suche`; siehe `API_REFERENZ.md`) |
+| `GET` | `/belegdaten/{belegId}`, `/beleg-zuordnungen/{belegId}` | Eckdaten mit Vorschlag bzw. Kostenstellen eines Belegs |
+| `POST` | `/beleg-zuordnen` | Beleg-Kosten auf Kostenstellen verteilen |
 | `GET` | `/positionen/{geschaeftsdokumentId}` | Ausgelesene Positionen eines Dokuments |
 | `POST` | `/positionen/{id}/auslesen`, `/positionen/{id}/vorschau`, `/positionen/{id}/zuordnen` | Positionen auslesen, Aufteilung berechnen, Positionen zuordnen |
 
@@ -337,3 +359,4 @@ Welche Dokumentarten jemand in der Übersicht sieht, richtet sich nach den Recht
 | `BestellungsUebersichtService` | Dokumentenketten bilden und nach Status gruppieren |
 | `RechnungsVorschlagService`, `KettenVorschlagService` | Rechnungs- und Dokumentvorschläge für die Ketten |
 | `LieferantDokumentZuordnungService` | Kosten einer Rechnung auf Projekte und Kostenstellen verteilen |
+| `BelegKette`, `BelegkostenZuordnung`, `KostenstellenVorschlag` (`service/beleg/`) | Gescannte Belege in der Kette bzw. unter „Belegkosten zuordnen“ |

@@ -48,7 +48,7 @@ Handwerksbetriebe kämpfen mit dezentralen Papierprozessen, fehlender Projektkos
 2. XML-Auswertung (XRechnung)
 3. Sonst: Gemini AI zum Auslesen – optional; ohne KI werden E-Rechnungen trotzdem gelesen, alles andere trägt man von Hand ein
 
-**Features:** Automatische Zuordnung zum Lieferanten über die E-Mail, Einordnung in die Dokumentenkette (Angebot → AB → Lieferschein → Rechnung, Gutschrift → Rechnung), Rechnungsvorschläge, Verteilung der Kosten auf Projekte und Kostenstellen, Genehmigung von Eingangsrechnungen
+**Features:** Automatische Zuordnung zum Lieferanten über die E-Mail, Einordnung in die Dokumentenkette (Angebot → AB → Lieferschein → Rechnung, Gutschrift → Rechnung), Rechnungsvorschläge, Verteilung der Kosten auf Projekte und Kostenstellen, Genehmigung von Eingangsrechnungen. Gescannte Belege mit Lieferant laufen genauso, Belege ohne Lieferant bekommen ihre Kostenstelle über „Belegkosten zuordnen“
 
 **Business Value:** Kein manuelles Abtippen von Lieferantenrechnungen mehr
 

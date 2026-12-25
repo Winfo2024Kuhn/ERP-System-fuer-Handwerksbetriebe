@@ -177,7 +177,7 @@ const ZWEI_PROJEKTE = [
 const props = { geschaeftsdokumentId: 1, onClose: vi.fn(), onSuccess: vi.fn() };
 
 const modusKnopf = () => screen.queryByRole('button', { name: /Nach Positionen/ });
-const speichernKnopf = () => screen.getByRole('button', { name: /Zuordnen & Abschließen/ });
+const speichernKnopf = () => screen.getByRole('button', { name: /Speichern/ });
 const postBody = (pfad: string) => {
     const call = mockFetch.mock.calls.find(([url, options]) => String(url).includes(pfad) && options?.method === 'POST');
     return call ? JSON.parse(call[1].body as string) : undefined;

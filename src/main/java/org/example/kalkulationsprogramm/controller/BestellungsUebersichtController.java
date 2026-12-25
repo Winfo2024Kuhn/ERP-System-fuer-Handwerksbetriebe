@@ -5,16 +5,19 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
-import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.example.kalkulationsprogramm.util.ProjektKennzeichen;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.dto.Bestellung.BestellungsUebersichtDto;
+import org.example.kalkulationsprogramm.dto.Bestellung.GeschaeftsdatenDto;
 import org.example.kalkulationsprogramm.dto.Bestellung.KettenVorschlagDto;
+import org.example.kalkulationsprogramm.dto.Bestellung.ProjektAnteil;
+import org.example.kalkulationsprogramm.dto.Bestellung.ZuordnungDto;
 import org.example.kalkulationsprogramm.repository.*;
 import org.example.kalkulationsprogramm.service.BelegAbgelehntException;
 import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
+import org.example.kalkulationsprogramm.service.beleg.KostenstellenVorschlag;
 import org.example.kalkulationsprogramm.service.BestellungsUebersichtService;
 import org.example.kalkulationsprogramm.service.KettenVorschlagService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
@@ -32,13 +35,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.*;
 
 /**
  * REST-Endpoints der Bestellungs-Übersicht: Dokumenten-Ketten, Rechnungs-Vorschläge,
- * Ein-/Ausblenden und Kosten-Zuordnung. Wie die Ketten gebildet, eingeordnet und
+ * Ein-/Ausblenden und Kosten-Zuordnung. Belege ohne Lieferanten-Dokument behandelt der
+ * {@link BelegkostenController}. Wie die Ketten gebildet, eingeordnet und
  * mit Rechnungen abgeglichen werden, steht im {@link BestellungsUebersichtService}.
  */
 @RestController
@@ -51,16 +53,14 @@ public class BestellungsUebersichtController {
     private final LieferantDokumentProjektAnteilRepository projektAnteilRepository;
     private final KostenstelleRepository kostenstelleRepository;
     private final FrontendUserProfileRepository frontendUserProfileRepository;
-    private final BelegRepository belegRepository;
-    private final BelegKostenstellenAnteilRepository belegKostenstellenAnteilRepository;
     private final BelegZugriff belegZugriff;
-    private final org.example.kalkulationsprogramm.service.BelegAuditService belegAuditService;
     private final RechnungsVorschlagService rechnungsVorschlagService;
     private final KettenVorschlagService kettenVorschlagService;
     private final LieferantDokumentService lieferantDokumentService;
     private final BestellungsUebersichtService bestellungsUebersichtService;
     private final LieferantDokumentZuordnungService zuordnungService;
     private final LieferantDokumentZugriffService zugriffService;
+    private final KostenstellenVorschlag kostenstellenVorschlag;
 
     /** Höchstzahl Dokumente einer Kette für die Vorschlagssuche. */
     private static final int MAX_KETTEN_DOKUMENTE = 50;
@@ -305,8 +305,10 @@ public class BestellungsUebersichtController {
 
     /**
      * Gibt die Geschäftsdaten eines Dokuments für das Zuordnungs-Fenster zurück. Geändert werden sie nur über
-     * {@code PUT /api/lieferant-dokumente/{dokumentId}}.
+     * {@code PUT /api/lieferant-dokumente/{dokumentId}}. Aus einem Scan entstandene Dokumente bekommen dazu einen
+     * Vorschlag für die Kostenstelle.
      */
+    @Transactional(readOnly = true)
     @GetMapping("/geschaeftsdaten/{dokId}")
     public ResponseEntity<GeschaeftsdatenDto> getGeschaeftsdaten(@PathVariable Long dokId,
             @RequestParam(value = "token", required = false) String token,
@@ -338,6 +340,10 @@ public class BestellungsUebersichtController {
             dto.lieferantId = gd.getDokument().getLieferant().getId();
             dto.lieferantName = gd.getDokument().getLieferant().getLieferantenname();
         }
+        Beleg beleg = gd.getDokument().getBeleg();
+        if (beleg != null) {
+            dto.vorschlagKostenstelle = kostenstellenVorschlag.fuer(beleg);
+        }
 
         return ResponseEntity.ok(dto);
     }
@@ -351,209 +357,6 @@ public class BestellungsUebersichtController {
                 .map(k -> new KostenstelleDto(k.getId(), k.getBezeichnung(), k.getTyp().name(), k.getBeschreibung()))
                 .toList();
         return ResponseEntity.ok(list);
-    }
-
-    /**
-     * Belege aus Belege & Kasse, die nicht aus dem E-Mail-Import stammen und noch
-     * keine Kostenstellen-Zuordnung haben. Diese Liste liegt fachlich im Einkauf:
-     * hier werden Kosten Projekten/Kostenstellen vorsortiert; Buchhaltung bucht
-     * anschliessend nur noch Konten/Sachkonten.
-     */
-    @GetMapping("/belege-offen")
-    public ResponseEntity<List<BelegZuordnungDto>> getOffeneBelegeZurKostenstellenZuordnung(
-            @RequestParam(value = "token", required = false) String token,
-            Authentication auth) {
-        if (!darfBelegeSehen(token, auth)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-        return ResponseEntity.ok(belegRepository.findNichtEmailImportierteOhneKostenstellenZuordnung().stream()
-                .map(this::toBelegZuordnungDto)
-                .toList());
-    }
-
-    @GetMapping("/belegdaten/{belegId}")
-    public ResponseEntity<GeschaeftsdatenDto> getBelegdaten(
-            @PathVariable Long belegId,
-            @RequestParam(value = "token", required = false) String token,
-            Authentication auth) {
-        if (!darfBelegeSehen(token, auth)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-        Beleg beleg = belegRepository.findById(belegId).orElse(null);
-        if (beleg == null) {
-            return ResponseEntity.notFound().build();
-        }
-        GeschaeftsdatenDto dto = new GeschaeftsdatenDto();
-        dto.id = beleg.getId();
-        dto.dokumentNummer = beleg.getBelegNummer();
-        dto.dokumentDatum = beleg.getBelegDatum();
-        dto.betragNetto = effektiverBelegNettoBetrag(beleg);
-        dto.betragBrutto = effektiverBelegBruttoBetrag(beleg);
-        dto.mwstSatz = MwstSatz.alsAnteil(beleg.getMwstSatz());
-        if (beleg.getLieferant() != null) {
-            dto.lieferantId = beleg.getLieferant().getId();
-            dto.lieferantName = beleg.getLieferant().getLieferantenname();
-        }
-        return ResponseEntity.ok(dto);
-    }
-
-    @GetMapping("/beleg-zuordnungen/{belegId}")
-    public ResponseEntity<List<ZuordnungDto>> getBelegZuordnungen(
-            @PathVariable Long belegId,
-            @RequestParam(value = "token", required = false) String token,
-            Authentication auth) {
-        if (!darfBelegeSehen(token, auth)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-        Beleg beleg = belegRepository.findById(belegId).orElse(null);
-        if (beleg == null) {
-            return ResponseEntity.ok(Collections.emptyList());
-        }
-
-        List<BelegKostenstellenAnteil> splits = belegKostenstellenAnteilRepository.findByBelegId(belegId);
-        if (!splits.isEmpty()) {
-            return ResponseEntity.ok(splits.stream().map(this::toZuordnungDto).toList());
-        }
-
-        if (beleg.getKostenstelle() == null) {
-            return ResponseEntity.ok(Collections.emptyList());
-        }
-
-        return ResponseEntity.ok(List.of(toDirekteBelegZuordnungDto(beleg)));
-    }
-
-    @PostMapping("/beleg-zuordnen")
-    @Transactional
-    public ResponseEntity<?> zuordnenBelegKostenstellen(
-            @RequestBody(required = false) BelegZuordnungRequest request,
-            @RequestParam(value = "token", required = false) String token,
-            Authentication auth) {
-        Mitarbeiter caller = belegZugriff.aufrufer(token, auth);
-        if (caller == null || !belegZugriff.darfScannen(caller)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-        if (request == null || request.belegId == null) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Beleg-ID fehlt"));
-        }
-        Beleg beleg = belegRepository.findById(request.belegId).orElse(null);
-        if (beleg == null) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Beleg nicht gefunden"));
-        }
-        if (!beleg.istKostenrelevant()) {
-            return ResponseEntity.badRequest().body(Map.of(
-                    "error", "Dieser Kassenvorgang kann keiner Kostenstelle zugeordnet werden"));
-        }
-        // Ein Lieferschein aus dem Scanner trägt keine Kosten – nur Rechnung/Gutschrift.
-        if (dokumentRepository.findByBelegId(beleg.getId())
-                .filter(d -> d.getTyp() != LieferantDokumentTyp.LIEFERSCHEIN).isPresent()) {
-            return ResponseEntity.badRequest().body(Map.of(
-                    "error", "Dieser Beleg ist bereits als Lieferanten-Dokument erfasst"));
-        }
-        if (request.projektAnteile == null || request.projektAnteile.isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Keine Kostenstellen-Zuordnung angegeben"));
-        }
-
-        FrontendUserProfile zugeordnetVon = resolveZugeordnetVon(caller, auth);
-
-        BigDecimal nettoBetrag = effektiverBelegNettoBetrag(beleg);
-        BigDecimal bruttoBetrag = effektiverBelegBruttoBetrag(beleg);
-        List<VorbereiteteBelegZuordnung> vorbereiteteZuordnungen = new ArrayList<>();
-        BigDecimal prozentSumme = BigDecimal.ZERO;
-        BigDecimal betragSumme = BigDecimal.ZERO;
-        for (ProjektAnteil anteil : request.projektAnteile) {
-            if (anteil.projektId != null) {
-                return ResponseEntity.badRequest().body(Map.of("error", "Belege ohne E-Mail-Import koennen nur Kostenstellen zugeordnet werden"));
-            }
-            if (anteil.kostenstelleId == null) {
-                return ResponseEntity.badRequest().body(Map.of("error", "Kostenstelle fehlt"));
-            }
-            Kostenstelle ks = kostenstelleRepository.findById(anteil.kostenstelleId).orElse(null);
-            if (ks == null) {
-                return ResponseEntity.badRequest().body(Map.of("error", "Kostenstelle nicht gefunden: " + anteil.kostenstelleId));
-            }
-            if (anteil.prozentanteil != null && anteil.betrag != null) {
-                return ResponseEntity.badRequest().body(Map.of("error", "Nur Prozent oder Betrag angeben"));
-            }
-            if (anteil.prozentanteil != null) {
-                if (anteil.prozentanteil.compareTo(BigDecimal.ZERO) < 0
-                        || anteil.prozentanteil.compareTo(BigDecimal.valueOf(100)) > 0) {
-                    return ResponseEntity.badRequest().body(Map.of("error", "Prozent muss zwischen 0 und 100 liegen"));
-                }
-                prozentSumme = prozentSumme.add(anteil.prozentanteil);
-            } else if (anteil.betrag == null) {
-                return ResponseEntity.badRequest().body(Map.of("error", "Prozent oder Betrag fehlt"));
-            } else {
-                if (anteil.betrag.compareTo(BigDecimal.ZERO) <= 0) {
-                    return ResponseEntity.badRequest().body(Map.of("error", "Betrag muss groesser als 0 sein"));
-                }
-                betragSumme = betragSumme.add(anteil.betrag);
-            }
-            Integer streckungJahre = LieferantDokumentZuordnungService.normalisiereStreckungJahre(anteil.streckungJahre);
-            if (streckungJahre == null) {
-                return ResponseEntity.badRequest().body(Map.of("error", "Streckung darf höchstens 20 Jahre betragen"));
-            }
-            vorbereiteteZuordnungen.add(new VorbereiteteBelegZuordnung(
-                    ks, anteil.prozentanteil, anteil.betrag, anteil.beschreibung, streckungJahre));
-        }
-        if (vorbereiteteZuordnungen.isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Keine gueltige Kostenstellen-Zuordnung angegeben"));
-        }
-        if (prozentSumme.compareTo(BigDecimal.valueOf(100)) > 0) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Summe der Prozent-Anteile darf 100% nicht ueberschreiten"));
-        }
-        if (nettoBetrag != null && betragSumme.compareTo(nettoBetrag) > 0) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Summe der Betraege darf den Belegbetrag nicht ueberschreiten"));
-        }
-
-        belegKostenstellenAnteilRepository.deleteByBelegId(beleg.getId());
-
-        VorbereiteteBelegZuordnung ersteZuordnung = vorbereiteteZuordnungen.get(0);
-        // Der Direkt-Shortcut (Beleg.kostenstelle ohne Split-Entity) kann keine
-        // Streckung speichern — bei Streckung daher immer einen Split anlegen.
-        boolean istVollstaendigeEinzelzuordnung = vorbereiteteZuordnungen.size() == 1
-                && ersteZuordnung.streckungJahre() <= 1
-                && ((ersteZuordnung.prozentanteil() != null
-                        && ersteZuordnung.prozentanteil().compareTo(BigDecimal.valueOf(100)) == 0)
-                    || (ersteZuordnung.prozentanteil() == null
-                        && nettoBetrag != null
-                        && ersteZuordnung.betrag() != null
-                        && ersteZuordnung.betrag().compareTo(nettoBetrag) == 0));
-        if (istVollstaendigeEinzelzuordnung) {
-            beleg.setKostenstelle(ersteZuordnung.kostenstelle());
-            belegRepository.save(beleg);
-            // Auch die Kostenstelle ist Kontierung und damit protokollpflichtig.
-            // Sie bleibt nach der Festschreibung aenderbar -- aber nur, weil
-            // jede Aenderung daran sichtbar bleibt.
-            belegAuditService.protokolliereAenderung(beleg, null,
-                    "Kostenstelle zugeordnet: " + ersteZuordnung.kostenstelle().getBezeichnung(), null);
-            return ResponseEntity.ok(Map.of("success", true, "zuordnungen", 1));
-        }
-
-        beleg.setKostenstelle(null);
-        List<BelegKostenstellenAnteil> neueAnteile = new ArrayList<>();
-        int defaultStartJahr = beleg.getBelegDatum() != null ? beleg.getBelegDatum().getYear() : LocalDate.now().getYear();
-        for (VorbereiteteBelegZuordnung zuordnung : vorbereiteteZuordnungen) {
-            BelegKostenstellenAnteil split = new BelegKostenstellenAnteil();
-            split.setBeleg(beleg);
-            split.setKostenstelle(zuordnung.kostenstelle());
-            split.setBeschreibung(zuordnung.beschreibung());
-            split.setZugeordnetVon(zugeordnetVon);
-            split.setStreckungStartJahr(defaultStartJahr);
-            split.setStreckungJahre(zuordnung.streckungJahre());
-            if (zuordnung.prozentanteil() != null) {
-                split.setProzent(zuordnung.prozentanteil().intValue());
-            } else {
-                split.setAbsoluterBetrag(zuordnung.betrag());
-            }
-            split.berechneAnteil(nettoBetrag, bruttoBetrag);
-            neueAnteile.add(split);
-        }
-
-        belegRepository.save(beleg);
-        belegKostenstellenAnteilRepository.saveAll(neueAnteile);
-        belegAuditService.protokolliereAenderung(beleg, null,
-                "Kostenstellen-Aufteilung neu gesetzt (" + neueAnteile.size() + " Anteile)", null);
-        return ResponseEntity.ok(Map.of("success", true, "zuordnungen", neueAnteile.size()));
     }
 
     /**
@@ -705,99 +508,8 @@ public class BestellungsUebersichtController {
         return dto;
     }
 
-    private ZuordnungDto toZuordnungDto(BelegKostenstellenAnteil a) {
-        ZuordnungDto dto = new ZuordnungDto();
-        dto.id = a.getId();
-        dto.quelle = "BELEG_SPLIT";
-        dto.belegId = a.getBeleg().getId();
-        dto.kostenstelleId = a.getKostenstelle().getId();
-        dto.kostenstelleName = a.getKostenstelle().getBezeichnung();
-        dto.betrag = a.getBerechneterBetrag();
-        dto.prozentanteil = a.getProzent() != null ? BigDecimal.valueOf(a.getProzent()) : null;
-        dto.beschreibung = a.getBeschreibung();
-        dto.streckungJahre = a.getStreckungJahre();
-        dto.streckungStartJahr = a.getStreckungStartJahr();
-        dto.jahresanteil = a.getJahresanteil();
-        dto.zugeordnetAm = a.getZugeordnetAm();
-        if (a.getZugeordnetVon() != null) {
-            dto.zugeordnetVonName = a.getZugeordnetVon().getDisplayName();
-        }
-        Beleg beleg = a.getBeleg();
-        dto.lieferantName = beleg.getLieferant() != null ? beleg.getLieferant().getLieferantenname() : null;
-        dto.bestellnummer = beleg.getBelegNummer();
-        dto.dokumentDatum = beleg.getBelegDatum();
-        return dto;
-    }
-
-    private ZuordnungDto toDirekteBelegZuordnungDto(Beleg beleg) {
-        ZuordnungDto dto = new ZuordnungDto();
-        dto.id = beleg.getId();
-        dto.quelle = "BELEG_DIREKT";
-        dto.belegId = beleg.getId();
-        dto.kostenstelleId = beleg.getKostenstelle().getId();
-        dto.kostenstelleName = beleg.getKostenstelle().getBezeichnung();
-        dto.betrag = effektiverBelegNettoBetrag(beleg);
-        dto.prozentanteil = BigDecimal.valueOf(100);
-        dto.streckungJahre = 1;
-        dto.streckungStartJahr = beleg.getBelegDatum() != null ? beleg.getBelegDatum().getYear() : null;
-        dto.jahresanteil = dto.betrag;
-        dto.beschreibung = beleg.getBeschreibung();
-        dto.zugeordnetAm = beleg.getValidiertAm() != null ? beleg.getValidiertAm() : beleg.getUploadDatum();
-        dto.lieferantName = beleg.getLieferant() != null ? beleg.getLieferant().getLieferantenname() : null;
-        dto.bestellnummer = beleg.getBelegNummer();
-        dto.dokumentDatum = beleg.getBelegDatum();
-        return dto;
-    }
-
-    private BelegZuordnungDto toBelegZuordnungDto(Beleg beleg) {
-        BelegZuordnungDto dto = new BelegZuordnungDto();
-        dto.id = beleg.getId();
-        dto.belegNummer = beleg.getBelegNummer();
-        dto.belegDatum = beleg.getBelegDatum();
-        dto.beschreibung = beleg.getBeschreibung();
-        dto.betragNetto = effektiverBelegNettoBetrag(beleg);
-        dto.betragBrutto = effektiverBelegBruttoBetrag(beleg);
-        dto.lieferantName = beleg.getLieferant() != null ? beleg.getLieferant().getLieferantenname() : null;
-        dto.originalDateiname = beleg.getOriginalDateiname();
-        dto.mimeType = beleg.getMimeType();
-        dto.pdfUrl = "/api/buchhaltung/belege/" + beleg.getId() + "/datei";
-        return dto;
-    }
-
-    // Die Regel "Firmenanteil statt Originalbetrag" liegt jetzt an der
-    // Beleg-Entity, damit PC- und Handy-Pfad garantiert dasselbe rechnen.
-    private BigDecimal effektiverBelegNettoBetrag(Beleg beleg) {
-        return beleg.getBuchungsbetragNetto();
-    }
-
-    private BigDecimal effektiverBelegBruttoBetrag(Beleg beleg) {
-        return beleg.getBuchungsbetragBrutto();
-    }
-
     private static boolean istSichtbar(LieferantGeschaeftsdokument gd, Set<LieferantDokumentTyp> sichtbareTypen) {
         return gd.getDokument() != null && sichtbareTypen.contains(gd.getDokument().getTyp());
-    }
-
-    private boolean darfBelegeSehen(String token, Authentication auth) {
-        Mitarbeiter caller = belegZugriff.aufrufer(token, auth);
-        return caller != null && belegZugriff.darfSehen(caller);
-    }
-
-    private boolean darfBelegeBearbeiten(String token, Authentication auth) {
-        Mitarbeiter caller = belegZugriff.aufrufer(token, auth);
-        return caller != null && belegZugriff.darfScannen(caller);
-    }
-
-    private FrontendUserProfile resolveZugeordnetVon(Mitarbeiter caller, Authentication auth) {
-        return zuordnungService.zugeordnetVon(caller, auth);
-    }
-
-    private record VorbereiteteBelegZuordnung(
-            Kostenstelle kostenstelle,
-            BigDecimal prozentanteil,
-            BigDecimal betrag,
-            String beschreibung,
-            int streckungJahre) {
     }
 
     // ========== DTOs ==========
@@ -821,86 +533,9 @@ public class BestellungsUebersichtController {
             @NotNull @Positive Long dokumentId) {
     }
 
-    public static class GeschaeftsdatenDto {
-        public Long id;
-        public String dokumentNummer;
-        public LocalDate dokumentDatum;
-        public BigDecimal betragNetto;
-        public BigDecimal betragBrutto;
-        /** Immer als Anteil (0,19), auch bei Belegen, die Prozent speichern. */
-        public BigDecimal mwstSatz;
-        public LocalDate liefertermin;
-        public String bestellnummer;
-        public Long lieferantId;
-        public String lieferantName;
-        public Boolean istLagerbestellung;
-    }
-
     public static class ZuordnungRequest {
         public Long geschaeftsdokumentId;
         public List<ProjektAnteil> projektAnteile;
-    }
-
-    public static class BelegZuordnungRequest {
-        public Long belegId;
-        public List<ProjektAnteil> projektAnteile;
-    }
-
-    public static class ProjektAnteil {
-        public Long projektId;
-        public Long kostenstelleId; // Optional
-        public BigDecimal betrag;
-        public BigDecimal prozentanteil;
-        public String beschreibung;
-        /**
-         * Über wie viele Jahre die Kosten verteilt werden sollen (nur Kostenstellen).
-         * Null oder 1 = keine Streckung. Beispiel: Zertifizierung alle 3 Jahre = 3.
-         */
-        public Integer streckungJahre;
-    }
-
-    public static class ZuordnungDto {
-        public Long id;
-        public String quelle;
-        public Long projektId;
-        public String projektName;
-        /** Auftragsnummer des Projekts, sonst {@code null} (auch bei Kostenstellen). */
-        public String projektAuftragsnummer;
-        /** Kundenname des Projekts, sonst {@code null} (auch bei Kostenstellen). */
-        public String projektKunde;
-        public Long kostenstelleId;
-        public String kostenstelleName;
-        public BigDecimal betrag;
-        public BigDecimal prozentanteil;
-        public String beschreibung;
-        public LocalDateTime zugeordnetAm;
-        public String zugeordnetVonName;
-
-        // Kostenstreckung (periodische Gemeinkosten über mehrere Jahre)
-        public Integer streckungJahre;
-        public Integer streckungStartJahr;
-        public BigDecimal jahresanteil;
-
-        // Extra Info
-        public String lieferantName;
-        public String bestellnummer;
-        public LocalDate dokumentDatum;
-        public Long geschaeftsdokumentId;
-        public Long dokumentId;
-        public Long belegId;
-    }
-
-    public static class BelegZuordnungDto {
-        public Long id;
-        public String belegNummer;
-        public LocalDate belegDatum;
-        public String beschreibung;
-        public BigDecimal betragNetto;
-        public BigDecimal betragBrutto;
-        public String lieferantName;
-        public String originalDateiname;
-        public String mimeType;
-        public String pdfUrl;
     }
 
     public record KostenstelleDto(Long id, String bezeichnung, String typ, String beschreibung) {}

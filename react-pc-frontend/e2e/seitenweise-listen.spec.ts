@@ -68,7 +68,7 @@ const BELEGE = Array.from({ length: 60 }, (_, i) => ({
     id: 500 + i, belegKategorie: i % 3 === 0 ? 'KASSE_AUSGABE' : 'BANK', status: 'NEU', kiAnalyseStatus: 'DONE',
     belegDatum: '2026-09-12', belegNummer: `RE-MUSTER-${String(i + 1).padStart(3, '0')}`, beschreibung: 'Material Musterbaustelle',
     betragBrutto: 100 + i, mwstSatz: 19, lieferantName: i % 2 === 0 ? 'Mustermann GmbH' : 'Beispiel Baustoffe KG',
-    uploadDatum: '2026-09-12T08:00:00', originalDateiname: `beleg-${i + 1}.jpg`, kostenstellenSplits: [],
+    uploadDatum: '2026-09-12T08:00:00', originalDateiname: `beleg-${i + 1}.jpg`,
 }));
 
 function json(route: Route, body: unknown, status = 200) {

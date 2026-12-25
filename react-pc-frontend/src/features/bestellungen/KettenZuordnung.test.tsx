@@ -50,7 +50,7 @@ const posts = () => vi.mocked(fetch).mock.calls
 
 const leiste = () => screen.getByRole('group', { name: 'Rechnungen dieser Bestellung' });
 const chip = (nummer: string) => within(leiste()).getByRole('button', { name: new RegExp(`^${nummer}`) });
-const speichern = () => screen.getByRole('button', { name: /Zuordnen & Abschließen/ });
+const speichern = () => screen.getByRole('button', { name: /Speichern/ });
 
 describe('KettenZuordnung – mehrere Rechnungen einer Bestellung', () => {
     beforeEach(() => {

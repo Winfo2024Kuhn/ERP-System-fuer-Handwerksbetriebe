@@ -66,6 +66,94 @@ describe('PdfCanvasViewer', () => {
         return screen.getByRole('button', { name: 'Drucken' });
     }
 
+    it('zeigt einen als Foto gescannten Beleg als Bild statt einer Fehlermeldung', async () => {
+        const jpeg = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16])], { type: 'image/jpeg' });
+        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, blob: async () => jpeg })));
+        render(<PdfCanvasViewer url="/api/lieferant-dokumente/7/download" />);
+        const bild = await screen.findByRole('img', { name: 'Dokument' });
+        expect(bild).toHaveAttribute('src', expect.stringMatching(/^blob:/));
+        expect(screen.queryByTestId('pdf-fallback-error')).not.toBeInTheDocument();
+        // Der Druckweg ist nur für PDFs gebaut.
+        expect(screen.queryByRole('button', { name: 'Drucken' })).not.toBeInTheDocument();
+    });
+
+    /** Liefert je URL eine Datei und zählt die Abrufe. */
+    function dateien(inhalte: Record<string, Blob>) {
+        const abrufe: string[] = [];
+        vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+            abrufe.push(url);
+            return { ok: true, status: 200, blob: async () => inhalte[url] };
+        }));
+        return abrufe;
+    }
+    const foto = () => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16])], { type: 'image/jpeg' });
+    const heic = () => new Blob(['\0\0\0\x18ftypheic'], { type: 'image/heic' });
+
+    it('lädt ein Bild nur einmal und zeigt das nächste PDF wieder normal statt im Ersatzfenster', async () => {
+        stubPdfjs();
+        const abrufe = dateien({ '/foto': foto(), '/rechnung': pdfBlob('%PDF-1.4 test') });
+        const { rerender } = render(<PdfCanvasViewer url="/foto" />);
+        const bildUrl = (await screen.findByRole('img', { name: 'Dokument' })).getAttribute('src');
+        expect(abrufe).toEqual(['/foto']);
+
+        rerender(<PdfCanvasViewer url="/rechnung" />);
+        await druckKnopf();
+        expect(screen.getByRole('button', { name: 'Vergrößern' })).toBeInTheDocument();
+        expect(screen.queryByTitle('PDF Vorschau')).not.toBeInTheDocument();
+        expect(screen.queryByRole('img')).not.toBeInTheDocument();
+        expect(abrufe).toEqual(['/foto', '/rechnung']);
+        expect(revokeObjectURL).toHaveBeenCalledWith(bildUrl);
+    });
+
+    it('zeigt nach einem Ladefehler das nächste PDF wieder normal', async () => {
+        stubPdfjs();
+        vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+            if (url === '/kaputt') throw new TypeError('Failed to fetch');
+            return { ok: true, status: 200, blob: async () => pdfBlob('%PDF-1.4 test') };
+        }));
+        const { rerender } = render(<PdfCanvasViewer url="/kaputt" />);
+        await screen.findByTestId('pdf-fallback-error');
+        rerender(<PdfCanvasViewer url="/rechnung" />);
+        await druckKnopf();
+        expect(screen.queryByTestId('pdf-fallback-error')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Vergrößern' })).toBeInTheDocument();
+    });
+
+    it('lässt eine verspätete Antwort nicht das neuere Dokument überschreiben', async () => {
+        stubPdfjs();
+        let spaet: (wert: unknown) => void = () => {};
+        vi.stubGlobal('fetch', vi.fn((url: string) => url === '/langsam'
+            ? new Promise(r => { spaet = r; })
+            : Promise.resolve({ ok: true, status: 200, blob: async () => pdfBlob('%PDF-1.4 test') })));
+        const { rerender } = render(<PdfCanvasViewer url="/langsam" />);
+        await waitFor(() => expect(fetch).toHaveBeenCalledWith('/langsam'));
+        rerender(<PdfCanvasViewer url="/rechnung" />);
+        await druckKnopf();
+        spaet({ ok: true, status: 200, blob: async () => foto() });
+        await new Promise(r => setTimeout(r, 20));
+        expect(screen.queryByRole('img')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Drucken' })).toBeEnabled();
+    });
+
+    it.each([['mit PDF.js', true], ['ohne PDF.js', false]])('sagt bei einem iPhone-Foto, was zu tun ist (%s)', async (_name, mitPdfjs) => {
+        if (mitPdfjs) stubPdfjs();
+        dateien({ '/heic': heic() });
+        const { unmount } = render(<PdfCanvasViewer url="/heic" herunterladenVorhanden />);
+        expect((await screen.findByRole('alert')).textContent).toBe('Dieses Foto kann hier nicht angezeigt werden. Lade es herunter, um es anzusehen.');
+        unmount();
+        // Ohne Knopf zum Herunterladen kein Rat, dem niemand folgen kann.
+        render(<PdfCanvasViewer url="/heic" />);
+        expect((await screen.findByRole('alert')).textContent).toBe('Dieses Foto kann hier nicht angezeigt werden.');
+    });
+
+    it('zeigt eine HTML-Fehlerseite nie als Bild, auch wenn sie sich als Bild ausgibt', async () => {
+        const html = new Blob(['<html></html>'], { type: 'image/png' });
+        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, blob: async () => html })));
+        render(<PdfCanvasViewer url="/api/lieferant-dokumente/8/download" />);
+        expect(await screen.findByTestId('pdf-fallback-error')).toBeInTheDocument();
+        expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    });
+
     it('bietet standardmäßig einen Drucken-Knopf an', async () => {
         render(<PdfCanvasViewer url="/api/projekte/export-pdf" />);
 

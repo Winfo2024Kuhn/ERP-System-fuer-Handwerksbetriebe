@@ -395,6 +395,28 @@ class BelegControllerTest {
         }
 
         @Test
+        @DisplayName("PUT: Übernahme steht in der Antwort; Sperre am Lieferanten-Dokument → 409 ohne Kassen-Saldo")
+        void uebernahmeUndSperre() throws Exception {
+            Mitarbeiter caller = angemeldet(true, true);
+            given(bearbeitung.aendern(eq(5L), any(), eq(caller)))
+                    .willReturn(BelegDto.Response.builder().id(5L).uebernahme("OFFENE_POSTEN").build());
+            mockMvc.perform(put("/api/buchhaltung/belege/5").contentType(APPLICATION_JSON)
+                            .content("{\"lieferantId\":3,\"dokumentTyp\":\"RECHNUNG\",\"zahlungsstatus\":\"OFFEN\"}")
+                            .principal(testAuth()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.uebernahme").value("OFFENE_POSTEN"));
+
+            given(bearbeitung.aendern(eq(6L), any(), eq(caller))).willThrow(
+                    new org.springframework.web.server.ResponseStatusException(
+                            org.springframework.http.HttpStatus.CONFLICT, "Die Rechnung ist schon genehmigt."));
+            mockMvc.perform(put("/api/buchhaltung/belege/6").contentType(APPLICATION_JSON)
+                            .content("{\"lieferantId\":0}").principal(testAuth()))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.message").value("Die Rechnung ist schon genehmigt."))
+                    .andExpect(jsonPath("$.projizierterSaldo").doesNotExist());
+        }
+
+        @Test
         @DisplayName("PUT: festgeschrieben → 409 mit Hinweis, Kasse zu leer → 409 mit Saldo und Mindestbestand")
         void aendernKonflikte() throws Exception {
             Mitarbeiter caller = angemeldet(true, true);

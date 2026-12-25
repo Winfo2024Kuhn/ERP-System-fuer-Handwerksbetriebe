@@ -1,5 +1,6 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { stubbeOffeneBelege } from './hilfen/api';
 import { designPruefung, keinHorizontalerUeberlauf } from './hilfen/design';
 
 /**
@@ -177,6 +178,7 @@ async function stubApi(page: Page, optionen: Optionen, mitschrift: { pfad: strin
 }
 
 async function oeffneZuordnung(page: Page) {
+    await stubbeOffeneBelege(page);
     await page.goto('/bestellungen');
     await expect(page.getByRole('heading', { name: 'BESTELLUNGEN' })).toBeVisible();
     await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();
@@ -274,7 +276,7 @@ test.describe('Rechnung nach Positionen auf Projekte aufteilen', () => {
         const liste = dialog.getByRole('list', { name: 'Positionen der Rechnung' });
         await expect(liste.getByRole('listitem')).toHaveCount(122);
         await expect(dialog.getByText('Noch 120 Positionen nicht zugeordnet', { exact: true })).toBeVisible();
-        const speichern = dialog.getByRole('button', { name: 'Zuordnen & Abschließen' });
+        const speichern = dialog.getByRole('button', { name: 'Speichern' });
         await expect(speichern).toBeDisabled();
         await expect(dialog.getByText('Noch 120 Positionen nicht zugeordnet.')).toBeVisible();
         await expect(liste.getByRole('listitem', { name: 'Position 121: Frachtkosten' })).toContainText('Gilt für: alle Positionen');
@@ -334,7 +336,7 @@ test.describe('Rechnung nach Positionen auf Projekte aufteilen', () => {
 
         await dialog.getByRole('button', { name: 'Nach Positionen' }).click();
         await expect(dialog.getByText('Für diese Rechnung sind noch keine Positionen ausgelesen.')).toBeVisible();
-        await expect(dialog.getByRole('button', { name: 'Zuordnen & Abschließen' })).toBeDisabled();
+        await expect(dialog.getByRole('button', { name: 'Speichern' })).toBeDisabled();
         await designPruefung(page, testInfo, 'zuordnung-positionen-leer', { primaerAktion: dialog.getByRole('button', { name: 'Positionen auslesen' }) });
 
         await dialog.getByRole('button', { name: 'Positionen auslesen' }).click();
@@ -347,8 +349,8 @@ test.describe('Rechnung nach Positionen auf Projekte aufteilen', () => {
         await expect(dialog.getByRole('list', { name: 'Positionen der Rechnung' }).getByRole('listitem')).toHaveCount(8);
         await expect(dialog.getByText('Alle 8 zugeordnet')).toBeVisible();
         await expect(dialog.getByRole('note')).toContainText('die Rechnung 1.500,00 € netto – die Differenz wird anteilig verteilt.');
-        await expect(dialog.getByRole('button', { name: 'Zuordnen & Abschließen' })).toBeEnabled();
-        await designPruefung(page, testInfo, 'zuordnung-positionen-ausgelesen', { primaerAktion: dialog.getByRole('button', { name: 'Zuordnen & Abschließen' }) });
+        await expect(dialog.getByRole('button', { name: 'Speichern' })).toBeEnabled();
+        await designPruefung(page, testInfo, 'zuordnung-positionen-ausgelesen', { primaerAktion: dialog.getByRole('button', { name: 'Speichern' }) });
     });
 
     test('gespeicherte Aufteilung öffnet direkt im Positionsmodus', async ({ page }) => {
@@ -362,7 +364,7 @@ test.describe('Rechnung nach Positionen auf Projekte aufteilen', () => {
         await expect(dialog.getByRole('button', { name: 'Nach Positionen' })).toHaveClass(/text-rose-600/);
         await expect(dialog.getByRole('combobox', { name: 'Ziel für Position 1', exact: true })).toHaveText('Hallenanbau Mustermann');
         await expect(dialog.getByRole('combobox', { name: 'Ziel für Position 4', exact: true })).toHaveText('Carport Musterfrau');
-        await expect(dialog.getByRole('button', { name: 'Zuordnen & Abschließen' })).toBeEnabled();
+        await expect(dialog.getByRole('button', { name: 'Speichern' })).toBeEnabled();
     });
 
     test('Fracht gehört nur zu einer Position: „Gilt für“ ändern, Vorschau und Summen rechnen neu', async ({ page }, testInfo) => {
@@ -416,7 +418,7 @@ test.describe('Rechnung nach Positionen auf Projekte aufteilen', () => {
         await expect(page.getByRole('dialog', { name: 'Wofür gilt ein Zuschlag?' })).toHaveCount(0);
         await expect(dialog).toBeVisible();
 
-        await dialog.getByRole('button', { name: 'Zuordnen & Abschließen' }).click();
+        await dialog.getByRole('button', { name: 'Speichern' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
         const body = mitschrift[0].body as { positionen: unknown[] };
         expect(body.positionen).toContainEqual({ positionId: 121, bezugPositionIds: [3] });
@@ -433,6 +435,7 @@ test.describe('Rechnung nach Positionen auf Projekte aufteilen', () => {
                 rechnung(22, 'RE-2026-0816', '2026-09-28', { betragBrutto: 595 }),
             ],
         }, mitschrift);
+        await stubbeOffeneBelege(page);
         await page.goto('/bestellungen');
         await expect(page.getByRole('heading', { name: 'BESTELLUNGEN' })).toBeVisible();
         await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();
@@ -447,11 +450,11 @@ test.describe('Rechnung nach Positionen auf Projekte aufteilen', () => {
         await expect(erste.getByText('noch 2 offen')).toBeVisible();
         await erste.getByRole('button', { name: 'Mehr zu: Mehrere Rechnungen zu einer Bestellung' }).click();
         await expect(page.getByRole('dialog', { name: 'Mehrere Rechnungen zu einer Bestellung' })).toContainText('Reiter ‚Erledigt‘');
-        await designPruefung(page, testInfo, 'zuordnung-mehrere-rechnungen', { primaerAktion: erste.getByRole('button', { name: 'Zuordnen & Abschließen' }) });
+        await designPruefung(page, testInfo, 'zuordnung-mehrere-rechnungen', { primaerAktion: erste.getByRole('button', { name: 'Speichern' }) });
         await page.keyboard.press('Escape');
         await expect(page.getByRole('dialog', { name: 'Mehrere Rechnungen zu einer Bestellung' })).toHaveCount(0);
 
-        await erste.getByRole('button', { name: 'Zuordnen & Abschließen' }).click();
+        await erste.getByRole('button', { name: 'Speichern' }).click();
         const zweite = page.getByRole('dialog', { name: 'Rechnung RE-2026-0816' });
         await expect(zweite.getByText('Verteilungsmodus:')).toBeVisible();
         await expect(page.getByText('Rechnung RE-2026-0815 zugeordnet – weiter mit RE-2026-0816.')).toBeVisible();
@@ -459,9 +462,9 @@ test.describe('Rechnung nach Positionen auf Projekte aufteilen', () => {
         await expect(leiste2.getByRole('button', { name: /^RE-2026-0815/ })).toContainText('zugeordnet');
         await expect(leiste2.getByRole('button', { name: /^RE-2026-0816/ })).toHaveAttribute('aria-pressed', 'true');
         await expect(zweite.getByText('noch 1 offen')).toBeVisible();
-        await designPruefung(page, testInfo, 'zuordnung-mehrere-rechnungen-zweite', { primaerAktion: zweite.getByRole('button', { name: 'Zuordnen & Abschließen' }) });
+        await designPruefung(page, testInfo, 'zuordnung-mehrere-rechnungen-zweite', { primaerAktion: zweite.getByRole('button', { name: 'Speichern' }) });
 
-        await zweite.getByRole('button', { name: 'Zuordnen & Abschließen' }).click();
+        await zweite.getByRole('button', { name: 'Speichern' }).click();
         await expect(page.getByRole('dialog', { name: /^Rechnung RE-/ })).toHaveCount(0);
         expect(mitschrift.map(m => [m.pfad, (m.body as { geschaeftsdokumentId: number }).geschaeftsdokumentId])).toEqual([
             ['/api/bestellungen-uebersicht/zuordnen', RECHNUNG_ID],

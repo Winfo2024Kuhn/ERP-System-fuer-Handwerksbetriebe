@@ -5,11 +5,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegKategorie;
 import org.example.kalkulationsprogramm.domain.BelegKiAnalyseStatus;
-import org.example.kalkulationsprogramm.domain.BelegKostenstellenAnteil;
 import org.example.kalkulationsprogramm.domain.BelegQuelle;
 import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.domain.KasseEinstellung;
-import org.example.kalkulationsprogramm.domain.Kostenstelle;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Sachkonto;
@@ -18,8 +16,6 @@ import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.dto.KassenbuchungDto.Art;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
-import org.example.kalkulationsprogramm.repository.KostenstelleRepository;
-import org.example.kalkulationsprogramm.repository.BelegKostenstellenAnteilRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.KasseEinstellungRepository;
 import org.example.kalkulationsprogramm.util.MwstSatz;
@@ -57,8 +53,6 @@ import java.util.UUID;
 public class KassenbuchungService {
     private final BelegRepository belegRepository;
     private final SachkontoRepository sachkontoRepository;
-    private final KostenstelleRepository kostenstelleRepository;
-    private final BelegKostenstellenAnteilRepository belegKostenstellenAnteilRepository;
     private final ProjektDokumentRepository projektDokumentRepository;
     private final KasseSaldoService kasseSaldoService;
     private final KassenbuchSchreibschutz schreibschutz;
@@ -108,15 +102,9 @@ public class KassenbuchungService {
                          Mitarbeiter ersteller, BelegDto.UmbuchungCreateRequest legacy) {
         Art art = validiere(req, datei);
         Ableitung ableitung = leiteAb(art, Boolean.TRUE.equals(req.getKeinBelegVorhanden()));
-        if (ableitung.umbuchung() && req.getKostenstelleId() != null) {
-            throw new IllegalArgumentException("Kassen-Umbuchungen koennen keiner Kostenstelle zugeordnet werden");
-        }
         Sachkonto konto = legacy == null ? ladeKonto(req, art, ableitung)
                 : legacy.getSachkontoId() == null ? null
                 : sachkontoRepository.findById(legacy.getSachkontoId()).orElse(null);
-        Kostenstelle kostenstelle = req.getKostenstelleId() == null ? null
-                : kostenstelleRepository.findById(req.getKostenstelleId())
-                    .orElseThrow(() -> new IllegalArgumentException("Baustelle / Bereich wurde nicht gefunden"));
         ProjektGeschaeftsdokument rechnung = ladeRechnung(req);
 
         // Erst Eingaben, dann abgeschlossenen Monat, dann den Mindestbestand prüfen.
@@ -144,7 +132,6 @@ public class KassenbuchungService {
         beleg.setNotiz(req.getNotiz());
         beleg.setZahlungsart(legacy == null ? "Bar" : legacy.getZahlungsart());
         beleg.setSachkonto(konto);
-        beleg.setKostenstelle(kostenstelle);
         beleg.setAusgangsrechnungId(req.getAusgangsrechnungId());
         LocalDateTime jetzt = LocalDateTime.now();
         beleg.setUploadDatum(jetzt);
@@ -187,14 +174,6 @@ public class KassenbuchungService {
                 beleg.setDateiHash(erzeugt.sha256());
             }
             Beleg gespeichert = belegRepository.save(beleg);
-            if (kostenstelle != null) {
-                BelegKostenstellenAnteil anteil = new BelegKostenstellenAnteil();
-                anteil.setBeleg(gespeichert);
-                anteil.setKostenstelle(kostenstelle);
-                anteil.setProzent(100);
-                anteil.berechneAnteil(beleg.getBetragNetto(), beleg.getBetragBrutto());
-                belegKostenstellenAnteilRepository.save(anteil);
-            }
             if (rechnung != null) {
                 ausgangsGeschaeftsDokumentService.setzeOffenenPostenBezahlt(rechnung, true);
             }
@@ -227,7 +206,6 @@ public class KassenbuchungService {
         laenge(req.getNotiz(), 1000, "Notiz");
         laenge(req.getGrundOhneBeleg(), 255, "Grund ohne Beleg");
         positiveId(req.getSachkontoId(), "Konto");
-        positiveId(req.getKostenstelleId(), "Baustelle / Bereich");
         positiveId(req.getAusgangsrechnungId(), "Rechnung");
         boolean ersatz = Boolean.TRUE.equals(req.getKeinBelegVorhanden());
         if (ersatz && art != Art.GELD_AUSGEGEBEN) {

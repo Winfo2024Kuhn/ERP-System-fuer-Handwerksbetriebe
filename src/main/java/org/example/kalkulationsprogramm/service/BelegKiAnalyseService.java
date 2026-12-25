@@ -10,6 +10,7 @@ import org.example.kalkulationsprogramm.domain.BelegKategorie;
 import org.example.kalkulationsprogramm.domain.BelegKiAnalyseStatus;
 import org.example.kalkulationsprogramm.domain.BelegPosition;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
+import org.example.kalkulationsprogramm.service.beleg.BelegKette;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,7 +40,7 @@ public class BelegKiAnalyseService {
     private final BelegRepository belegRepository;
     private final LieferantenRepository lieferantenRepository;
     private final DokumentAnalyseService dokumentAnalyseService;
-    private final BelegZuordnungService zuordnungService;
+    private final BelegKette belegKette;
     private final BelegKiKostenkontoService kostenkontoService;
     private final BelegSplitService belegSplitService;
     private final BelegAuditService auditService;
@@ -174,9 +175,8 @@ public class BelegKiAnalyseService {
 
             // KI-Agent fuer Kostenstelle + Sachkonto: liest die im System
             // angelegten Optionen aus der Datenbank und schlaegt die passende
-            // Zuordnung vor. High-Confidence-Treffer (>=0.95) werden direkt
-            // gesetzt, damit der Beleg sofort im Verrechnungslohn-Gemeinkosten-
-            // Bucket landet; bei niedriger Confidence bleibt es ein Vorschlag.
+            // Zuordnung vor. Das Sachkonto traegt er bei sehr hoher Sicherheit
+            // selbst ein, die Kostenstelle bleibt immer ein Vorschlag.
             // Best-effort: ein KI-Fehler hier darf die Beleg-Extraktion nicht
             // zurueckdrehen, deshalb nur loggen.
             try {
@@ -197,13 +197,15 @@ public class BelegKiAnalyseService {
                     "Werte automatisch vom Belegbild ausgelesen", null);
 
             // Auto-Erstellung Lieferanten-Dokument:
-            // Wenn KI sagt "RECHNUNG"/"GUTSCHRIFT"/"LIEFERSCHEIN" und ein Lieferant
-            // vorhanden ist (per Mobile-Auswahl oder Namens-Match), legen wir parallel
-            // ein LieferantDokument + LieferantGeschaeftsdokument an und sortieren es
-            // in seine Bestellkette ein. Datei + Vorschau werden weiterhin ueber den
+            // Ist ein Lieferant vorhanden (per Mobile-Auswahl oder Namens-Match),
+            // entsteht das Lieferanten-Dokument in der Bestellkette, wie bei einer
+            // E-Mail (Regeln: BelegKette). Datei + Vorschau werden weiterhin ueber den
             // Beleg-Endpoint ausgeliefert; das LD haelt nur Geschaeftsdaten + Lieferant.
             try {
-                zuordnungService.uebernehmeScannerBeleg(beleg, ergebnis);
+                // Erst jetzt sperren, nicht während des KI-Aufrufs: Der Nachlauf oder das Prüf-Fenster könnten
+                // gerade dasselbe Dokument anlegen.
+                belegRepository.findByIdZumAendern(belegId);
+                belegKette.nachAuslesung(beleg, ergebnis);
             } catch (Exception e) {
                 // Best effort — wenn das fehlschlaegt (z.B. Duplikat), aendern wir nichts
                 // am Beleg. Buchhalter kann manuell nacharbeiten.

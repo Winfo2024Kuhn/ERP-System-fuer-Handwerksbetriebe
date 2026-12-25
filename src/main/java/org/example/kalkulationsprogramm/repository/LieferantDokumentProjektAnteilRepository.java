@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
+import java.time.LocalDate;
 import java.util.List;
 
 public interface LieferantDokumentProjektAnteilRepository extends JpaRepository<LieferantDokumentProjektAnteil, Long> {
@@ -63,4 +64,13 @@ public interface LieferantDokumentProjektAnteilRepository extends JpaRepository<
             + "FROM LieferantDokumentProjektAnteil pa JOIN pa.dokument d LEFT JOIN d.geschaeftsdaten gd "
             + "WHERE pa.projekt.id IN :ids ORDER BY pa.id ASC")
     List<LieferantenanteilZeile> findLieferantenanteileJeProjekt(@Param("ids") Collection<Long> ids);
+
+    /** Zuordnungen je Lieferant und aktiver Kostenstelle an Dokumenten ab dem Datum. */
+    @Query("SELECT new org.example.kalkulationsprogramm.repository.KostenstellenHaeufigkeit(l.id, k.id, "
+            + "k.bezeichnung, COUNT(pa), MAX(g.dokumentDatum)) FROM LieferantDokumentProjektAnteil pa "
+            + "JOIN pa.kostenstelle k JOIN pa.dokument d JOIN d.lieferant l JOIN d.geschaeftsdaten g "
+            + "WHERE l.id IN :lieferantIds AND k.aktiv = true AND g.dokumentDatum >= :ab "
+            + "GROUP BY l.id, k.id, k.bezeichnung")
+    List<KostenstellenHaeufigkeit> zaehleKostenstellenJeLieferant(
+            @Param("lieferantIds") Collection<Long> lieferantIds, @Param("ab") LocalDate ab);
 }

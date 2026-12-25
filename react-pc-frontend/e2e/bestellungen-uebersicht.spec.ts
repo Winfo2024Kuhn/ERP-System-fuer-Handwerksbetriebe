@@ -1,5 +1,6 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { stubbeOffeneBelege } from './hilfen/api';
 import { designPruefung, keinHorizontalerUeberlauf } from './hilfen/design';
 import { bestellungenAntwort } from './hilfen/bestellungen';
 
@@ -157,7 +158,6 @@ async function stubApi(page: Page, mitschrift: Mitschrift, optionen: StubOptione
             return route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF' });
         }
         if (pfad === '/api/bestellungen-uebersicht' && request.method() === 'GET') return json(route, bestellungenAntwort(UEBERSICHT, url, HEUTE));
-        if (pfad === '/api/bestellungen-uebersicht/belege-offen') return json(route, []);
         const positionen = /^\/api\/bestellungen-uebersicht\/positionen\/(\d+)$/.exec(pfad);
         if (positionen) {
             mitschrift.positionenAnfragen.push(Number(positionen[1]));
@@ -204,6 +204,7 @@ async function stubApi(page: Page, mitschrift: Mitschrift, optionen: StubOptione
 function neu(): Mitschrift { return { posts: [], vorschlagAnfragen: [], hochgeladen: [], positionenAnfragen: [] }; }
 
 async function oeffne(page: Page) {
+    await stubbeOffeneBelege(page);
     await page.goto('/bestellungen');
     await expect(page.getByRole('heading', { name: 'BESTELLUNGEN' })).toBeVisible();
 }
@@ -349,6 +350,8 @@ test.describe('Bestellungen – Übersicht', () => {
         await expect(dialog.getByRole('button', { name: 'Rechnung', exact: true })).toHaveAttribute('aria-pressed', 'true');
         // zwei Dokumente in der Bestellung: Reiter zum Umschalten
         await expect(dialog.getByRole('tab')).toHaveCount(2);
+        // Erst prüfen, wenn beide Vorschauen stehen; im Ladezustand liegt der Knopf über der leeren Fläche.
+        await expect(dialog.getByTitle('PDF Vorschau')).toHaveCount(2);
         await designPruefung(page, testInfo, 'bestellungen-rechnung-suchen');
 
         await dialog.getByLabel('Vorschläge durchsuchen').fill('RE-456');

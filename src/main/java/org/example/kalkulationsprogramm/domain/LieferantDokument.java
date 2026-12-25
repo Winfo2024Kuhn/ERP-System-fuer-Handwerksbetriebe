@@ -84,10 +84,9 @@ public class LieferantDokument {
     @JoinColumn(name = "uploaded_by_id")
     private Mitarbeiter uploadedBy;
 
-    // Verknuepfung zum Mobile-Scan: Wenn der Beleg im mobilen Scanner als
-    // RECHNUNG/GUTSCHRIFT mit Lieferant klassifiziert wurde, zeigt dieses
-    // Dokument auf den zugrunde liegenden Beleg-Datensatz. Datei + Vorschau
-    // werden weiterhin ueber den Beleg-Endpoint ausgeliefert.
+    // Verknuepfung zum Scan: Hat ein Beleg aus "Belege & Kasse" einen
+    // Lieferanten, steht er als dieses Dokument in der Bestellkette (Regeln:
+    // service/beleg/BelegKette). Die Datei bleibt am Beleg.
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "beleg_id")
     @OnDelete(action = OnDeleteAction.SET_NULL)

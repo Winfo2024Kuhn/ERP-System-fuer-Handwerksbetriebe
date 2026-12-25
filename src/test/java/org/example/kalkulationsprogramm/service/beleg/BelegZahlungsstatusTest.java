@@ -24,7 +24,6 @@ class BelegZahlungsstatusTest {
     @Mock private LieferantDokumentRepository dokumentRepository;
     @Mock private BelegAuditService auditService;
     @Mock private SachkontoRepository sachkontoRepository;
-    @Mock private KostenstelleRepository kostenstelleRepository;
     private BelegBearbeitung bearbeitung;
     private BelegMapper mapper;
     private Beleg beleg;
@@ -33,17 +32,21 @@ class BelegZahlungsstatusTest {
 
     @BeforeEach
     void setUp() {
-        mapper = new BelegMapper(dokumentRepository, kostenstelleRepository, sachkontoRepository,
-                mock(BelegPositionRepository.class), mock(BelegKostenstellenAnteilRepository.class),
-                new BelegVorschlagService(belegRepository, sachkontoRepository, kostenstelleRepository));
+        mapper = new BelegMapper(dokumentRepository, sachkontoRepository,
+                mock(BelegPositionRepository.class), new BelegVorschlagService(belegRepository, sachkontoRepository));
+        BelegKette kette = new BelegKette(dokumentRepository, mock(DoppelSuche.class),
+                mock(ScanDokumentAnlage.class), mock(ScanDokumentEntfernung.class), mock(ScanDokumentSperren.class), mock(BelegKostenUmzug.class),
+                mock(BelegZuordnungService.class), auditService);
         bearbeitung = new BelegBearbeitung(belegRepository, mock(LieferantenRepository.class), sachkontoRepository,
-                kostenstelleRepository, dokumentRepository, mock(BelegZuordnungService.class), mock(BelegSplitService.class),
-                mock(KasseSaldoService.class), auditService, mock(KassenbuchSchreibschutz.class),
-                new BelegKostenstellenAufteilung(mock(BelegKostenstellenAnteilRepository.class), kostenstelleRepository),
-                mock(BelegAbfrage.class), mapper);
+                mock(BelegSplitService.class), mock(KasseSaldoService.class), auditService,
+                mock(KassenbuchSchreibschutz.class), kette, mock(BelegAbfrage.class), mapper);
         beleg = new Beleg();
         beleg.setId(1L);
         beleg.setDokumentTyp(LieferantDokumentTyp.RECHNUNG);
+        Lieferanten lieferant = new Lieferanten();
+        lieferant.setId(7L);
+        lieferant.setLieferantenname("Musterbaustoffe GmbH");
+        beleg.setLieferant(lieferant);
         rechnung = new LieferantGeschaeftsdokument();
         rechnung.setId(90L);
         pruefer.setId(7L);
@@ -102,6 +105,7 @@ class BelegZahlungsstatusTest {
     @Test
     void kiErkannteBarzahlungIstImPruefDialogBereitsBezahlt() {
         LieferantDokument dokument = new LieferantDokument();
+        dokument.setTyp(LieferantDokumentTyp.RECHNUNG);
         dokument.setGeschaeftsdaten(rechnung);
         when(dokumentRepository.findByBelegId(1L)).thenReturn(Optional.of(dokument));
         rechnung.markiereAutomatischBezahlt(LocalDate.of(2026, 9, 12));
@@ -112,6 +116,7 @@ class BelegZahlungsstatusTest {
     void nurBezahltZaehltImPruefDialog() {
         // Altbestand vor V456: nur der KI-Hinweis, kein Haken -> gilt als offen.
         LieferantDokument dokument = new LieferantDokument();
+        dokument.setTyp(LieferantDokumentTyp.RECHNUNG);
         dokument.setGeschaeftsdaten(rechnung);
         when(dokumentRepository.findByBelegId(1L)).thenReturn(Optional.of(dokument));
         rechnung.setBereitsGezahlt(true);
@@ -130,8 +135,9 @@ class BelegZahlungsstatusTest {
     }
 
     @Test
-    void ohneVerknuepfteRechnungPassiertNichts() {
-        when(belegRepository.findById(1L)).thenReturn(Optional.of(beleg));
+    void ohneLieferantBleibtBezahltOhneFolgen() {
+        beleg.setLieferant(null);
+        when(belegRepository.findByIdZumAendern(1L)).thenReturn(Optional.of(beleg));
         var dto = bearbeitung.aendern(1L, zahlung("BEZAHLT", null), pruefer);
         assertThat(dto.getEingangsrechnungId()).isNull();
         assertThat(dto.getEingangsrechnungBezahlt()).isNull();
@@ -140,7 +146,7 @@ class BelegZahlungsstatusTest {
 
     @Test
     void ohneGeschaeftsdatenPassiertNichts() {
-        when(belegRepository.findById(1L)).thenReturn(Optional.of(beleg));
+        when(belegRepository.findByIdZumAendern(1L)).thenReturn(Optional.of(beleg));
         when(dokumentRepository.findByBelegId(1L)).thenReturn(Optional.of(new LieferantDokument()));
         assertThatCode(() -> bearbeitung.aendern(1L, zahlung("OFFEN", null), pruefer))
                 .doesNotThrowAnyException();
@@ -149,7 +155,7 @@ class BelegZahlungsstatusTest {
 
     @Test
     void ungueltigerZahlungsstatusWirdVorAenderungenAbgewiesen() {
-        when(belegRepository.findById(1L)).thenReturn(Optional.of(beleg));
+        when(belegRepository.findByIdZumAendern(1L)).thenReturn(Optional.of(beleg));
         var req = zahlung("UNBEKANNT", null);
         req.setBeschreibung("Geändert");
         assertThatThrownBy(() -> bearbeitung.aendern(1L, req, pruefer))
@@ -160,7 +166,7 @@ class BelegZahlungsstatusTest {
 
     @Test
     void festschreibungBlockiertKernaenderungenVorZahlung() {
-        when(belegRepository.findById(1L)).thenReturn(Optional.of(beleg));
+        when(belegRepository.findByIdZumAendern(1L)).thenReturn(Optional.of(beleg));
         beleg.setFestgeschrieben(true);
         beleg.setBetragBrutto(new BigDecimal("25.00"));
         var req = zahlung("BEZAHLT", null);
@@ -174,6 +180,7 @@ class BelegZahlungsstatusTest {
     @Test
     void listeNutztBestehendenRechnungsLookupAuchFuerZahlungsdaten() {
         LieferantDokument dokument = new LieferantDokument();
+        dokument.setTyp(LieferantDokumentTyp.RECHNUNG);
         dokument.setGeschaeftsdaten(rechnung);
         rechnung.setBezahlt(true);
         rechnung.setBezahltAm(LocalDate.of(2026, 9, 12));
@@ -186,40 +193,15 @@ class BelegZahlungsstatusTest {
     }
 
     @Test
-    void detailLiefertLieferantenStandardAuchOhneKi() {
-        beleg.setDokumentTyp(null);
-        var lieferant = new Lieferanten();
-        lieferant.setId(7L);
-        lieferant.setLieferantenname("Musterbaustoffe GmbH");
-        var kostenstelle = new Kostenstelle();
-        kostenstelle.setId(8L);
-        kostenstelle.setBezeichnung("Werkstatt");
-        lieferant.setStandardKostenstelle(kostenstelle);
-        beleg.setLieferant(lieferant);
-        var dto = mapper.toDto(beleg, true);
-        assertThat(dto.getVorschlagKostenstelle()).isNotNull();
-        assertThat(dto.getVorschlagKostenstelle().getId()).isEqualTo(8L);
-        assertThat(dto.getVorschlagKostenstelle().getBezeichnung()).isEqualTo("Werkstatt");
-        assertThat(dto.getVorschlagKostenstelle().getQuelle()).isEqualTo("LIEFERANT_STANDARD");
-        assertThat(dto.getVorschlagKostenstelle().getBegruendung()).contains("Musterbaustoffe GmbH");
-        assertThat(beleg.getKostenstelle()).isNull();
-    }
-
-    @Test
     void listeLaedtKeineVorschlaegeNach() {
-        beleg.setDokumentTyp(null);
-        var lieferant = new Lieferanten();
-        lieferant.setId(7L);
-        beleg.setLieferant(lieferant);
         var dto = mapper.toDto(beleg, false);
         assertThat(dto.getVorschlagSachkonto()).isNull();
-        assertThat(dto.getVorschlagKostenstelle()).isNull();
-        verifyNoInteractions(belegRepository, sachkontoRepository, kostenstelleRepository);
+        verifyNoInteractions(belegRepository, sachkontoRepository);
     }
 
     @Test
     void vergleichsdatenSindAuchInDerListeVerfuegbar() {
-        beleg.setDokumentTyp(null);
+        beleg.setLieferant(null);
         beleg.setQuelle(BelegQuelle.QUITTUNG);
         beleg.setGegenpartei("Max Mustermann");
         beleg.setAusgangsrechnungId(15L);
@@ -235,13 +217,14 @@ class BelegZahlungsstatusTest {
         assertThat(dto.getKiBelegdatum()).isEqualTo(LocalDate.of(2026, 9, 12));
         assertThat(dto.getKiBetragBrutto()).isEqualByComparingTo("24.99");
         assertThat(dto.getKiKostenkontoHinweis()).isEqualTo("Bitte prüfen");
-        verifyNoInteractions(belegRepository, sachkontoRepository, kostenstelleRepository, dokumentRepository);
+        verifyNoInteractions(belegRepository, sachkontoRepository, dokumentRepository);
     }
 
     private void verknuepfteRechnung() {
-        when(belegRepository.findById(1L)).thenReturn(Optional.of(beleg));
+        when(belegRepository.findByIdZumAendern(1L)).thenReturn(Optional.of(beleg));
         LieferantDokument dokument = new LieferantDokument();
         dokument.setBeleg(beleg);
+        dokument.setTyp(LieferantDokumentTyp.RECHNUNG);
         dokument.setGeschaeftsdaten(rechnung);
         rechnung.setDokument(dokument);
         when(dokumentRepository.findByBelegId(1L)).thenReturn(Optional.of(dokument));

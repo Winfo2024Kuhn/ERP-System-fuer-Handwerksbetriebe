@@ -4,14 +4,12 @@ import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
-import org.example.kalkulationsprogramm.domain.Kostenstelle;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Sachkonto;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
-import org.example.kalkulationsprogramm.repository.KostenstelleRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
 import org.example.kalkulationsprogramm.mapper.BelegMapper;
@@ -26,14 +24,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
  * Belegliste der Seite „Belege &amp; Kasse“: Ansicht (Reiter Eingang/Alle), Suche und Seitenschnitt laufen
  * in einer Datenbankabfrage, dazu der Zähler für den Reiter „Eingang“. Die Umwandlung
  * ins DTO übernimmt {@link BelegMapper#toListenDto}; alles, was sie je Zeile bräuchte
- * (Eingangsrechnungen, Bezeichnungen der KI-Vorschläge für Kostenstelle/Sachkonto), wird je
+ * (Eingangsrechnungen, Bezeichnungen der KI-Vorschläge fürs Sachkonto), wird je
  * Seite einmal geladen und als {@link BelegListenZusatz} übergeben – keine Abfrage je Beleg.
  */
 @Service
@@ -45,7 +42,6 @@ public class BelegListe {
 
     private final BelegRepository belegRepository;
     private final LieferantDokumentRepository lieferantDokumentRepository;
-    private final KostenstelleRepository kostenstelleRepository;
     private final SachkontoRepository sachkontoRepository;
     private final BelegMapper mapper;
 
@@ -62,10 +58,7 @@ public class BelegListe {
                 SeitenAnfrage.von(seite, groesse, SeitenAnfrage.MAX_GROESSE, Sort.unsorted()));
         List<Beleg> zeilen = treffer.getContent();
         BelegListenZusatz zusatz = new BelegListenZusatz(eingangsrechnungen(zeilen),
-                bezeichnungen(zeilen, Beleg::getKiVorgeschlagenerKostenstelleId, kostenstelleRepository::findAllById,
-                        Kostenstelle::getId, Kostenstelle::getBezeichnung),
-                bezeichnungen(zeilen, Beleg::getKiVorgeschlagenerSachkontoId, sachkontoRepository::findAllById,
-                        Sachkonto::getId, Sachkonto::getBezeichnung));
+                sachkontoBezeichnungen(zeilen));
         return Seite.aus(treffer, b -> mapper.toListenDto(b, zusatz));
     }
 
@@ -75,7 +68,8 @@ public class BelegListe {
         return belegRepository.countByStatus(BelegStatus.NEU);
     }
 
-    private static String suchmuster(String suche) {
+    /** Muster für {@code LIKE} (maskiert, klein) oder {@code null} ohne Suche. */
+    static String suchmuster(String suche) {
         if (suche == null || suche.isBlank()) {
             return null;
         }
@@ -93,21 +87,21 @@ public class BelegListe {
         }
         List<Long> ids = belege.stream().map(Beleg::getId).toList();
         for (LieferantDokument d : lieferantDokumentRepository.findByBelegIds(ids)) {
-            if (d.getGeschaeftsdaten() != null) {
+            if (d.getGeschaeftsdaten() != null && BelegMapper.istEingangsrechnung(d)) {
                 ergebnis.putIfAbsent(d.getBeleg().getId(), d.getGeschaeftsdaten());
             }
         }
         return ergebnis;
     }
 
-    /** Bezeichnungen der KI-vorgeschlagenen Kostenstellen bzw. Sachkonten der Seite, eine Abfrage. */
-    private static <E> Map<Long, String> bezeichnungen(List<Beleg> belege, Function<Beleg, Long> vorschlag,
-            Function<List<Long>, List<E>> laden, Function<E, Long> id, Function<E, String> bezeichnung) {
-        List<Long> ids = belege.stream().map(vorschlag).filter(Objects::nonNull).distinct().toList();
+    /** Bezeichnungen der KI-vorgeschlagenen Sachkonten der Seite, eine Abfrage. */
+    private Map<Long, String> sachkontoBezeichnungen(List<Beleg> belege) {
+        List<Long> ids = belege.stream().map(Beleg::getKiVorgeschlagenerSachkontoId).filter(Objects::nonNull)
+                .distinct().toList();
         if (ids.isEmpty()) {
             return Map.of();
         }
-        return laden.apply(ids).stream().filter(e -> bezeichnung.apply(e) != null)
-                .collect(Collectors.toMap(id, bezeichnung, (a, b) -> a));
+        return sachkontoRepository.findAllById(ids).stream().filter(s -> s.getBezeichnung() != null)
+                .collect(Collectors.toMap(Sachkonto::getId, Sachkonto::getBezeichnung, (a, b) -> a));
     }
 }

@@ -64,6 +64,8 @@ class KassenbuchAbschlussServiceTest {
     @Mock private ProjektDokumentRepository projektDokumentRepository;
     @Mock private AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
 
+    @Mock private org.example.kalkulationsprogramm.service.beleg.BelegKette belegKette;
+
     @InjectMocks private KassenbuchAbschlussService service;
 
     private Mitarbeiter maxMustermann;
@@ -249,7 +251,7 @@ class KassenbuchAbschlussServiceTest {
         original.setFestgeschrieben(true);
         original.setLaufendeNummer(12L);
         original.setBeschreibung("Werkzeug");
-        given(belegRepository.findById(5L)).willReturn(Optional.of(original));
+        given(belegRepository.findByIdZumAendern(5L)).willReturn(Optional.of(original));
         given(abschlussRepository.existsByJahrAndMonat(any(), any())).willReturn(false);
         given(belegRepository.saveAndFlush(any())).willAnswer(i -> {
             Beleg b = i.getArgument(0);
@@ -280,7 +282,7 @@ class KassenbuchAbschlussServiceTest {
         Beleg original = beleg(6L, BelegKategorie.BANK, "200.00");
         original.setFestgeschrieben(true);
         original.setLaufendeNummer(20L);
-        given(belegRepository.findById(6L)).willReturn(Optional.of(original));
+        given(belegRepository.findByIdZumAendern(6L)).willReturn(Optional.of(original));
         given(abschlussRepository.existsByJahrAndMonat(any(), any())).willReturn(false);
         given(belegRepository.saveAndFlush(any())).willAnswer(i -> {
             Beleg b = i.getArgument(0);
@@ -298,7 +300,7 @@ class KassenbuchAbschlussServiceTest {
     @DisplayName("Ein nicht festgeschriebener Beleg wird nicht storniert, sondern normal bearbeitet")
     void offenerBelegWirdNichtStorniert() {
         Beleg original = beleg(7L, BelegKategorie.KASSE_AUSGABE, "10.00");
-        given(belegRepository.findById(7L)).willReturn(Optional.of(original));
+        given(belegRepository.findByIdZumAendern(7L)).willReturn(Optional.of(original));
 
         assertThatThrownBy(() -> service.storniere(7L, "Tippfehler", maxMustermann, null))
                 .isInstanceOf(KassenbuchGesperrtException.class)
@@ -311,7 +313,7 @@ class KassenbuchAbschlussServiceTest {
         Beleg original = beleg(8L, BelegKategorie.KASSE_AUSGABE, "10.00");
         original.setFestgeschrieben(true);
         original.setStorniertDurchBelegId(99L);
-        given(belegRepository.findById(8L)).willReturn(Optional.of(original));
+        given(belegRepository.findByIdZumAendern(8L)).willReturn(Optional.of(original));
 
         assertThatThrownBy(() -> service.storniere(8L, "Nochmal", maxMustermann, null))
                 .isInstanceOf(KassenbuchGesperrtException.class)
@@ -324,7 +326,7 @@ class KassenbuchAbschlussServiceTest {
         Beleg storno = beleg(9L, BelegKategorie.KASSE_EINNAHME, "10.00");
         storno.setFestgeschrieben(true);
         storno.setStornoFuerBelegId(5L);
-        given(belegRepository.findById(9L)).willReturn(Optional.of(storno));
+        given(belegRepository.findByIdZumAendern(9L)).willReturn(Optional.of(storno));
 
         assertThatThrownBy(() -> service.storniere(9L, "Doch nicht", maxMustermann, null))
                 .isInstanceOf(KassenbuchGesperrtException.class)
@@ -498,7 +500,7 @@ class KassenbuchAbschlussServiceTest {
 
     private void bereiteStornoVor(Beleg original) {
         original.setFestgeschrieben(true);
-        given(belegRepository.findById(original.getId())).willReturn(Optional.of(original));
+        given(belegRepository.findByIdZumAendern(original.getId())).willReturn(Optional.of(original));
         LocalDate heute = LocalDate.now();
         given(abschlussRepository.existsByJahrAndMonat(heute.getYear(), heute.getMonthValue()))
                 .willReturn(false);

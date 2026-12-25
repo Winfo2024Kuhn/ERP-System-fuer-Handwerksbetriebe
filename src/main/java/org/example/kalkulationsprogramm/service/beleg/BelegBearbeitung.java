@@ -6,20 +6,17 @@ import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegAufteilungsModus;
 import org.example.kalkulationsprogramm.domain.BelegKategorie;
 import org.example.kalkulationsprogramm.domain.BelegStatus;
-import org.example.kalkulationsprogramm.domain.Kostenstelle;
+import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.Sachkonto;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.mapper.BelegMapper;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
-import org.example.kalkulationsprogramm.repository.KostenstelleRepository;
-import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
 import org.example.kalkulationsprogramm.service.BelegAuditService;
 import org.example.kalkulationsprogramm.service.BelegSplitService;
-import org.example.kalkulationsprogramm.service.BelegZuordnungService;
 import org.example.kalkulationsprogramm.service.KasseSaldoService;
 import org.example.kalkulationsprogramm.service.KassenbuchGesperrtException;
 import org.example.kalkulationsprogramm.service.KassenbuchSchreibschutz;
@@ -28,7 +25,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
@@ -37,7 +33,8 @@ import java.util.Set;
  * Bearbeiten eines Belegs: im Prüf-Dialog am PC ändern und prüfen, die Positionsauswahl Firma/Privat vom Handy
  * speichern und Fehlscans verwerfen. Festgeschriebene Belege ändern nur ihre Kontierung
  * ({@link FestgeschriebenerBeleg}), ein offener Beleg wandert nie in einen abgeschlossenen Monat, und die Kasse fällt
- * nie unter den Mindestbestand. Jede echte Änderung steht im Beleg-Verlauf.
+ * nie unter den Mindestbestand. Jede echte Änderung steht im Beleg-Verlauf. Das Lieferanten-Dokument in der
+ * Bestellkette zieht {@link BelegKette} in derselben Transaktion nach.
  */
 @Service
 @RequiredArgsConstructor
@@ -45,39 +42,45 @@ public class BelegBearbeitung {
 
     private static final int MAX_BEGRUENDUNG = 500;
 
+    /** Arten, die das Prüf-Fenster wählen lässt. */
+    private static final Set<String> WAEHLBARE_ARTEN = Set.of("RECHNUNG", "GUTSCHRIFT", "LIEFERSCHEIN", "ANGEBOT",
+            "AUFTRAGSBESTAETIGUNG", "SONSTIG");
+
     private final BelegRepository belegRepository;
     private final LieferantenRepository lieferantenRepository;
     private final SachkontoRepository sachkontoRepository;
-    private final KostenstelleRepository kostenstelleRepository;
-    private final LieferantDokumentRepository lieferantDokumentRepository;
-    private final BelegZuordnungService zuordnungService;
     private final BelegSplitService belegSplitService;
     private final KasseSaldoService kasseSaldoService;
     private final BelegAuditService auditService;
     private final KassenbuchSchreibschutz schreibschutz;
-    private final BelegKostenstellenAufteilung kostenstellenAufteilung;
+    private final BelegKette kette;
     private final BelegAbfrage abfrage;
     private final BelegMapper mapper;
 
     /**
      * Übernimmt die gesendeten Felder (nicht gesendet = unverändert). Ungültige Art, Aufteilung oder Status lassen
      * das Feld unverändert. Erste Prüfung (Status → VALIDIERT) setzt „geprüft am/von“ und bekommt einen eigenen
-     * Verlaufseintrag.
+     * Verlaufseintrag. Mit Lieferant steht der Beleg danach in der Bestellkette, ohne nicht mehr; was dort passiert
+     * ist, sagt {@code uebernahme} in der Antwort.
      *
      * @return der geänderte Beleg oder {@code null}, wenn es ihn nicht gibt
-     * @throws IllegalArgumentException    ungültiger Zahlungsstatus, Kostenstelle an einem Kassenvorgang, ungültige
-     *                                     Aufteilung (400)
+     * @throws IllegalArgumentException    ungültiger Zahlungsstatus, unbekannte Art, unbekannter Lieferant oder „noch
+     *                                     nicht bezahlt“ ohne Lieferant (400)
      * @throws KassenbuchGesperrtException gesperrtes Feld am festgeschriebenen Beleg oder abgeschlossener Monat (409)
+     * @throws org.springframework.web.server.ResponseStatusException Sperre am Lieferanten-Dokument (409)
      */
     @Transactional
     public BelegDto.Response aendern(Long id, BelegDto.UpdateRequest req, Mitarbeiter validierer) {
-        Beleg beleg = belegRepository.findById(id).orElse(null);
+        Beleg beleg = belegRepository.findByIdZumAendern(id).orElse(null);
         if (beleg == null) {
             return null;
         }
-        if (req.getZahlungsstatus() != null && !Set.of("BEZAHLT", "OFFEN").contains(req.getZahlungsstatus())) {
-            throw new IllegalArgumentException("Zahlungsstatus muss BEZAHLT oder OFFEN sein.");
+        Zahlungswahl zahlungswahl = Zahlungswahl.aus(req);
+        Lieferanten lieferant = lieferantNachher(beleg, req);
+        if (zahlungswahl != null && !zahlungswahl.bezahlt() && lieferant == null) {
+            throw new IllegalArgumentException("Bitte wähle aus, von wem die Rechnung ist.");
         }
+        LieferantDokumentTyp art = artNachher(beleg, req);
         // Erst die Sperren prüfen, bevor irgendein Feld angefasst ist.
         if (beleg.istFestgeschrieben()) {
             FestgeschriebenerBeleg.pruefeNurKontierungGeaendert(beleg, req);
@@ -91,30 +94,21 @@ public class BelegBearbeitung {
         BelegStatus alterStatus = beleg.getStatus();
         BelegKategorie alteKategorie = beleg.getBelegKategorie();
         BigDecimal alterBrutto = beleg.getBetragBrutto();
+        KettenStand vorher = KettenStand.von(beleg);
         BelegAenderungen aenderungen = new BelegAenderungen();
 
         uebernehmeArtUndStatus(beleg, req, validierer, aenderungen);
         uebernehmeBetraege(beleg, req, aenderungen);
-        uebernehmeZahlungsstatus(id, req, aenderungen);
         if (req.getNotiz() != null) {
             aenderungen.merke("Notiz", beleg.getNotiz(), req.getNotiz());
             beleg.setNotiz(req.getNotiz());
         }
-        uebernehmeKontierung(beleg, req, aenderungen);
-        if (!beleg.istKostenrelevant()
-                && ((req.getKostenstelleId() != null && req.getKostenstelleId() > 0)
-                || (req.getKostenstellenSplits() != null && !req.getKostenstellenSplits().isEmpty()))) {
-            throw new IllegalArgumentException("Dieser Kassenvorgang kann keiner Kostenstelle zugeordnet werden");
-        }
+        uebernehmeKontierung(beleg, req, lieferant, art, aenderungen);
 
         pruefeMindestbestand(alterStatus, alteKategorie, alterBrutto, beleg);
         belegRepository.save(beleg);
 
-        // Aufteilung nur, wenn gesendet: null = unverändert, leere Liste = alle Anteile löschen.
-        if (req.getKostenstellenSplits() != null) {
-            kostenstellenAufteilung.ersetze(beleg, req.getKostenstellenSplits());
-            aenderungen.vermerke("Kostenstellen-Aufteilung neu gesetzt");
-        }
+        BelegUebernahme uebernahme = kette.gleicheAb(beleg, vorher, zahlungswahl, aenderungen);
 
         boolean wurdeGeprueft = alterStatus != BelegStatus.VALIDIERT && beleg.getStatus() == BelegStatus.VALIDIERT;
         if (!aenderungen.leer()) {
@@ -123,12 +117,15 @@ public class BelegBearbeitung {
         if (wurdeGeprueft) {
             auditService.protokolliereValidierung(beleg, validierer, null);
         }
-        return mapper.toDto(beleg);
+        BelegDto.Response antwort = mapper.toDto(beleg);
+        antwort.setUebernahme(uebernahme != null ? uebernahme.name() : null);
+        return antwort;
     }
 
     /**
      * Speichert die Positionsauswahl Firma/Privat vom Handy (vollständige Ist-Auswahl) und rechnet die
-     * Firmen-Summen neu. Am Handy nur am eigenen Beleg.
+     * Firmen-Summen neu. Steht der Beleg schon in der Bestellkette, läuft der neue Firmenanteil dorthin weiter. Am
+     * Handy nur am eigenen Beleg.
      */
     @Transactional
     public BelegDto.Response setzePositionsAuswahl(Long belegId, List<Long> firmaPositionIds) {
@@ -137,21 +134,32 @@ public class BelegBearbeitung {
             abfrage.sichtbarerBeleg(belegId);
         }
         Set<Long> ids = firmaPositionIds == null ? Set.of() : Set.copyOf(firmaPositionIds);
-        return mapper.toDto(belegSplitService.aktualisiereAuswahl(belegId, ids));
+        KettenStand vorher = belegRepository.findByIdZumAendern(belegId).map(KettenStand::von).orElse(null);
+        Beleg beleg = belegSplitService.aktualisiereAuswahl(belegId, ids);
+        if (vorher != null) {
+            BelegAenderungen aenderungen = new BelegAenderungen();
+            kette.gleicheAb(beleg, vorher, null, aenderungen);
+            if (!aenderungen.leer()) {
+                auditService.protokolliereAenderung(beleg, null, aenderungen.text(), null);
+            }
+        }
+        return mapper.toDto(beleg);
     }
 
     /**
      * Verwirft einen Beleg (Schrott, Duplikat, Fehlscan) – nur solange er nicht festgeschrieben ist. Die Datei bleibt
-     * liegen; ein Steuerprüfer darf auch sehen, was aussortiert wurde.
+     * liegen; ein Steuerprüfer darf auch sehen, was aussortiert wurde. Aus der Bestellkette verschwindet er.
      *
      * @param grund ohne Begründung steht „keine Begründung angegeben“ im Verlauf
      * @return {@code false}, wenn es den Beleg nicht gibt
      * @throws KassenbuchGesperrtException bei festgeschriebenem Beleg (dann stornieren, 409)
      * @throws IllegalArgumentException    bei mehr als 500 Zeichen Begründung (400)
+     * @throws org.springframework.web.server.ResponseStatusException wenn die Rechnung schon genehmigt oder zugeordnet
+     *                                     ist (409)
      */
     @Transactional
     public boolean verwerfen(Long id, String grund, Mitarbeiter bearbeiter) {
-        Beleg beleg = belegRepository.findById(id).orElse(null);
+        Beleg beleg = belegRepository.findByIdZumAendern(id).orElse(null);
         if (beleg == null) {
             return false;
         }
@@ -170,8 +178,10 @@ public class BelegBearbeitung {
         if (begruendung.length() > MAX_BEGRUENDUNG) {
             throw new IllegalArgumentException("Begründung zu lang (max. 500 Zeichen)");
         }
+        KettenStand vorher = KettenStand.von(beleg);
         beleg.setStatus(BelegStatus.VERWORFEN);
         belegRepository.save(beleg);
+        kette.gleicheAb(beleg, vorher, null, new BelegAenderungen());
         auditService.protokolliereVerwerfen(beleg, bearbeiter, begruendung, null);
         return true;
     }
@@ -239,46 +249,13 @@ public class BelegBearbeitung {
         }
     }
 
-    /**
-     * Die Entscheidung im Prüf-Dialog überschreibt, was KI oder Lieferanten-Vorauskasse an der verknüpften
-     * Eingangsrechnung gesetzt haben. Haken raus setzt auch „bereits gezahlt“ zurück.
-     */
-    private void uebernehmeZahlungsstatus(Long id, BelegDto.UpdateRequest req, BelegAenderungen aenderungen) {
-        if (req.getZahlungsstatus() == null) {
-            return;
-        }
-        lieferantDokumentRepository.findByBelegId(id)
-                .map(d -> d.getGeschaeftsdaten())
-                .ifPresent(rechnung -> {
-                    boolean bezahlt = "BEZAHLT".equals(req.getZahlungsstatus());
-                    LocalDate bezahltAm = bezahlt
-                            ? (req.getBezahltAm() != null ? req.getBezahltAm() : LocalDate.now())
-                            : null;
-                    aenderungen.merke("Bezahlt", rechnung.getBezahlt(), bezahlt);
-                    aenderungen.merke("Bezahlt am", rechnung.getBezahltAm(), bezahltAm);
-                    if (!bezahlt) {
-                        aenderungen.merke("Bereits gezahlt (KI)", rechnung.getBereitsGezahlt(), false);
-                    }
-                    rechnung.setzeBezahltVonHand(bezahlt);
-                    rechnung.setBezahltAm(bezahltAm);
-                    // Beide Entitäten sind verwaltet; JPA schreibt die Geschäftsdaten beim Commit.
-                });
-    }
-
-    private void uebernehmeKontierung(Beleg beleg, BelegDto.UpdateRequest req, BelegAenderungen aenderungen) {
-        if (req.getLieferantId() != null) {
-            Lieferanten l = lieferantenRepository.findById(req.getLieferantId()).orElse(null);
-            aenderungen.merke("Lieferant",
-                    beleg.getLieferant() != null ? beleg.getLieferant().getId() : null,
-                    l != null ? l.getId() : null);
-            beleg.setLieferant(l);
-            // Lieferant erst jetzt gesetzt? Dann entsteht das Lieferanten-Dokument nach dem Commit in eigener
-            // Transaktion – ein Fehler dort macht das Speichern nicht rückgängig, doppelt angelegt wird nichts.
-            if (l != null && beleg.getDokumentTyp() != null
-                    && BelegZuordnungService.istScannerTyp(beleg.getDokumentTyp())) {
-                zuordnungService.uebernehmeScannerBelegNachCommit(beleg.getId());
-            }
-        }
+    private void uebernehmeKontierung(Beleg beleg, BelegDto.UpdateRequest req, Lieferanten lieferant,
+                                      LieferantDokumentTyp art, BelegAenderungen aenderungen) {
+        aenderungen.merke("Lieferant", beleg.getLieferant() != null ? beleg.getLieferant().getId() : null,
+                lieferant != null ? lieferant.getId() : null);
+        beleg.setLieferant(lieferant);
+        aenderungen.merke("Art des Belegs", beleg.getDokumentTyp(), art);
+        beleg.setDokumentTyp(art);
         if (req.getSachkontoId() != null) {
             Sachkonto sk = sachkontoRepository.findById(req.getSachkontoId()).orElse(null);
             aenderungen.merke("Sachkonto",
@@ -286,18 +263,31 @@ public class BelegBearbeitung {
                     sk != null ? sk.getNummer() : null);
             beleg.setSachkonto(sk);
         }
-        // Kostenstelle 0 oder negativ = abwählen, unbekannte ID setzt zurück.
-        if (req.getKostenstelleId() != null) {
-            String vorher = beleg.getKostenstelle() != null ? beleg.getKostenstelle().getBezeichnung() : null;
-            if (req.getKostenstelleId() <= 0L) {
-                beleg.setKostenstelle(null);
-                aenderungen.merke("Kostenstelle", vorher, null);
-            } else {
-                Kostenstelle ks = kostenstelleRepository.findById(req.getKostenstelleId()).orElse(null);
-                aenderungen.merke("Kostenstelle", vorher, ks != null ? ks.getBezeichnung() : null);
-                beleg.setKostenstelle(ks);
-            }
+    }
+
+    /** Lieferant nach dem Speichern: nicht gesendet = wie bisher, 0 oder negativ = keiner. */
+    private Lieferanten lieferantNachher(Beleg beleg, BelegDto.UpdateRequest req) {
+        if (req.getLieferantId() == null) {
+            return beleg.getLieferant();
         }
+        if (req.getLieferantId() <= 0) {
+            return null;
+        }
+        return lieferantenRepository.findById(req.getLieferantId()).orElseThrow(() -> new IllegalArgumentException(
+                "Diesen Lieferanten gibt es nicht mehr. Bitte wähle ihn neu aus."));
+    }
+
+    /** Art nach dem Speichern: nicht gesendet = wie bisher. An festgeschriebenen Belegen ist sie gesperrt. */
+    private static LieferantDokumentTyp artNachher(Beleg beleg, BelegDto.UpdateRequest req) {
+        LieferantDokumentTyp bisher = beleg.getDokumentTyp();
+        String gesendet = req.getDokumentTyp();
+        if (gesendet == null || bisher != null && bisher.name().equals(gesendet)) {
+            return bisher;
+        }
+        if (!WAEHLBARE_ARTEN.contains(gesendet)) {
+            throw new IllegalArgumentException("Diese Art gibt es nicht. Bitte wähle sie neu aus.");
+        }
+        return LieferantDokumentTyp.valueOf(gesendet);
     }
 
     /**

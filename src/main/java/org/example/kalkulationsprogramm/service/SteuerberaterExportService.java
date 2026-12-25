@@ -15,7 +15,6 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -58,10 +57,10 @@ public class SteuerberaterExportService {
         String firma = firmeninformationRepository.findFirmeninformation().map(Firmeninformation::getFirmenname).orElse("Betrieb");
         String exportMonat = String.format("%04d-%02d", jahr, monat);
         String prefix = String.format("%04d-%02d_Kasse_%s/", jahr, monat, dateiname(firma, "Betrieb", 120));
-        Map<Long, List<BelegKostenstellenAnteil>> splits = belegKostenstellenAnteilRepository.findByBelegIds(ids(belege)).stream()
-                .collect(Collectors.groupingBy(a -> a.getBeleg().getId()));
         Map<Long, LieferantDokument> dokumente = lieferantDokumentRepository.findByBelegIds(ids(belege)).stream()
                 .filter(d -> d.getBeleg() != null).collect(Collectors.toMap(d -> d.getBeleg().getId(), d -> d, (a, b) -> a));
+        Map<Long, List<BelegKostenstellenAnteil>> splits = KostenstellenFuerExport.aufteilung(belege,
+                belegKostenstellenAnteilRepository.findByBelegIds(ids(belege)), dokumente);
         Path pdf = null;
         try (ByteArrayOutputStream bytes = new ByteArrayOutputStream(); ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
             pdf = belegeKasseExportPdfService.generatePdf(jahr, monat, ersteller, true);
@@ -69,7 +68,7 @@ public class SteuerberaterExportService {
             KasseDatevExportService.Parameter parameter = new KasseDatevExportService.Parameter(YearMonth.of(jahr, monat), belege, splits,
                     einstellung, "Export", firma, java.time.LocalDateTime.now(), trotzdem);
             write(zip, prefix + "02_Buchungen_DATEV_" + exportMonat + ".csv", datevExportService.erzeugeCsvBytes(parameter));
-            write(zip, prefix + "03_Eingangsrechnungen_" + exportMonat + ".csv", eingangsrechnungen(belege, dokumente).getBytes(StandardCharsets.UTF_8));
+            write(zip, prefix + "03_Eingangsrechnungen_" + exportMonat + ".csv", eingangsrechnungen(belege, dokumente, splits).getBytes(StandardCharsets.UTF_8));
             List<String> fehlende = new ArrayList<>();
             for (Beleg beleg : belege) kopiereBeleg(zip, prefix, beleg, fehlende);
             write(zip, prefix + "LIESMICH.txt", liesmich(einstellung, pruefung, trotzdem, fehlende).getBytes(StandardCharsets.UTF_8));
@@ -98,7 +97,8 @@ public class SteuerberaterExportService {
     }
     private static boolean fehlend(String value) { return value == null || value.isBlank(); }
     private static List<Long> ids(List<Beleg> belege) { return belege.stream().map(Beleg::getId).filter(Objects::nonNull).toList(); }
-    private String eingangsrechnungen(List<Beleg> belege, Map<Long, LieferantDokument> dokumente) {
+    private String eingangsrechnungen(List<Beleg> belege, Map<Long, LieferantDokument> dokumente,
+            Map<Long, List<BelegKostenstellenAnteil>> splits) {
         StringBuilder csv = new StringBuilder("Nr;Datum;Lieferant;Netto;MwSt;Brutto;Konto;Kostenstelle;Zahlungsart;Bezahlt am\r\n");
         for (Beleg b : belege) {
             LieferantGeschaeftsdokument gd = Optional.ofNullable(dokumente.get(b.getId())).map(LieferantDokument::getGeschaeftsdaten).orElse(null);
@@ -107,7 +107,7 @@ public class SteuerberaterExportService {
                     .append(esc(b.getLieferant() == null ? b.getBeschreibung() : b.getLieferant().getLieferantenname())).append(';')
                     .append(geld(b.getBuchungsbetragNetto())).append(';').append(geld(MwstSatz.alsProzent(b.getMwstSatz()))).append(';').append(geld(b.getBuchungsbetragBrutto())).append(';')
                     .append(esc(b.getSachkonto() == null ? "" : b.getSachkonto().getNummer())).append(';')
-                    .append(esc(b.getKostenstelle() == null ? "" : b.getKostenstelle().getBezeichnung())).append(';').append(esc(b.getZahlungsart())).append(';').append(esc(bezahlt)).append("\r\n");
+                    .append(esc(KostenstellenFuerExport.namen(b, splits.getOrDefault(b.getId(), List.of())))).append(';').append(esc(b.getZahlungsart())).append(';').append(esc(bezahlt)).append("\r\n");
         } return csv.toString();
     }
     private void kopiereBeleg(ZipOutputStream zip, String prefix, Beleg b, List<String> fehlende) throws IOException {

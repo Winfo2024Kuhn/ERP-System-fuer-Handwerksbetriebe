@@ -18,6 +18,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.Kostenstelle;
 import org.example.kalkulationsprogramm.domain.Sachkonto;
+import org.example.kalkulationsprogramm.repository.AehnlicherBeleg;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.KostenstelleRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
@@ -57,9 +58,8 @@ import java.util.List;
  * sich verheddert oder kein finale_zuordnung-Tool waehlt, brechen wir ab und
  * lassen den Buchhalter manuell entscheiden.
  *
- * Bei Confidence >= AUTO_APPLY_THRESHOLD wird die echte Kostenstelle gesetzt,
- * sodass der Beleg automatisch in den Gemeinkosten-Topf des Verrechnungslohn-
- * Rechners einfliesst.
+ * Bei Confidence >= AUTO_APPLY_THRESHOLD wird das Sachkonto eingetragen. Die Kostenstelle bleibt immer ein
+ * Vorschlag: Zugeordnet wird sie nur von Hand unter "Bestellungen".
  */
 @Slf4j
 @Service
@@ -67,13 +67,8 @@ import java.util.List;
 public class BelegKiKostenkontoService {
 
     /**
-     * Strenger Schwellwert: nur bei nahezu sicheren Treffern (Tankquittung,
-     * Telefonrechnung, Internet, Strom) wird die Kostenstelle automatisch
-     * zugewiesen. Alles darunter bleibt reiner Vorschlag — der Buchhalter
-     * entscheidet manuell. Material- und Werkstoff-Rechnungen, die einem
-     * Projekt zuzuordnen sind, fallen so automatisch wieder in den
-     * Bestellungs-Workflow ("Einkauf > Bestellungen > Abgeschlossen") und
-     * werden nicht faelschlich in den Gemeinkosten-Topf gebucht.
+     * Strenger Schwellwert: nur bei nahezu sicheren Treffern (Tankquittung, Telefonrechnung) traegt die KI das
+     * Sachkonto selbst ein. Alles darunter bleibt Vorschlag.
      */
     private static final BigDecimal AUTO_APPLY_THRESHOLD = new BigDecimal("0.95");
     private static final int MAX_ITERATIONS = 6;
@@ -262,23 +257,20 @@ public class BelegKiKostenkontoService {
             // Kein Lieferant zugeordnet → leere Liste als Tool-Antwort.
             return arr;
         }
-        List<Beleg> historie = belegRepository.findAehnlicheBelegeByLieferant(
-                beleg.getLieferant().getId(),
-                PageRequest.of(0, AEHNLICHE_BELEGE_LIMIT));
-        for (Beleg h : historie) {
-            if (h.getId() != null && h.getId().equals(beleg.getId())) continue;
+        for (AehnlicherBeleg h : belegRepository.findAehnlicheBelegeByLieferant(beleg.getLieferant().getId(),
+                beleg.getId() != null ? beleg.getId() : 0L, PageRequest.of(0, AEHNLICHE_BELEGE_LIMIT))) {
             ObjectNode o = arr.addObject();
-            o.put("belegId", h.getId());
-            o.put("belegDatum", h.getBelegDatum() != null ? h.getBelegDatum().toString() : null);
-            o.put("beschreibung", safe(h.getBeschreibung()));
-            o.put("betragBrutto", h.getBetragBrutto() != null ? h.getBetragBrutto().toPlainString() : null);
-            if (h.getKostenstelle() != null) {
-                o.put("kostenstelleId", h.getKostenstelle().getId());
-                o.put("kostenstelleBezeichnung", safe(h.getKostenstelle().getBezeichnung()));
+            o.put("belegId", h.belegId());
+            o.put("belegDatum", h.belegDatum() != null ? h.belegDatum().toString() : null);
+            o.put("beschreibung", safe(h.beschreibung()));
+            o.put("betragBrutto", h.betragBrutto() != null ? h.betragBrutto().toPlainString() : null);
+            if (h.kostenstelleId() != null) {
+                o.put("kostenstelleId", h.kostenstelleId());
+                o.put("kostenstelleBezeichnung", safe(h.kostenstelle()));
             }
-            if (h.getSachkonto() != null) {
-                o.put("sachkontoId", h.getSachkonto().getId());
-                o.put("sachkontoBezeichnung", safe(h.getSachkonto().getBezeichnung()));
+            if (h.sachkontoId() != null) {
+                o.put("sachkontoId", h.sachkontoId());
+                o.put("sachkontoBezeichnung", safe(h.sachkonto()));
             }
         }
         return arr;
@@ -334,44 +326,11 @@ public class BelegKiKostenkontoService {
         }
         beleg.setKiKostenkontoBegruendung(begr);
 
-        // Auto-Apply nur unter STRENGEN Bedingungen:
-        //  1. Confidence >= 0.95 (siehe AUTO_APPLY_THRESHOLD).
-        //  2. Gewaehlte Kostenstelle existiert wirklich (KI haette halluziniert?).
-        //  3. Kostenstelle ist Fixkosten ODER Investition. Projekt-Material
-        //     (egal wie sicher die KI ist) darf NIE auto-zugeordnet werden —
-        //     solche Rechnungen muessen im Bestellungs-Workflow bleiben, damit
-        //     der Buchhalter sie einem Projekt zuordnen kann.
         boolean highConfidence = clampedConfidence != null
                 && clampedConfidence.compareTo(AUTO_APPLY_THRESHOLD) >= 0;
-        boolean autoAppliedKostenstelle = false;
-
-        if (highConfidence && ergebnis.kostenstelleId() != null) {
-            Kostenstelle ks = kostenstelleRepository.findById(ergebnis.kostenstelleId()).orElse(null);
-            if (ks != null && ks.isAktiv() && (ks.isIstFixkosten() || ks.isIstInvestition())) {
-                beleg.setKostenstelle(ks);
-                autoAppliedKostenstelle = true;
-            } else if (ks != null) {
-                log.info("Beleg {}: KI-Vorschlag ks={} ({}) ist KEINE aktive Fixkosten/"
-                        + "Investitions-Kostenstelle — kein Auto-Apply, Beleg bleibt "
-                        + "im Bestellungs-Workflow",
-                        beleg.getId(), ks.getId(), ks.getBezeichnung());
-            }
-        }
-        // Sachkonto wird UNABHAENGIG von der Kostenstelle uebernommen. Frueher war
-        // es an autoAppliedKostenstelle gekoppelt — mit dem Effekt, dass eine
-        // Tankquittung mit Confidence 0.97 im Validier-Dialog trotzdem bei
-        // "kein Konto" landete, sobald die Kostenstelle an der Fixkosten-/
-        // Investitions-Pruefung oben scheiterte. Der Vorschlag verschwand dann
-        // stillschweigend, obwohl die KI ihn geliefert hatte.
-        //
-        // Die Entkopplung ist ungefaehrlich: das Sachkonto beantwortet nur
-        // "wofuer war das Geld" und bleibt im Pruef-Dialog frei aenderbar. Es
-        // steuert — anders als die Kostenstelle — NICHT, ob ein Beleg aus dem
-        // Bestellungs-Workflow herausfaellt. Die schuetzende Logik fuer
-        // Projekt-Material oben bleibt davon unberuehrt.
-        //
-        // Zusaetzlich pruefen wir, dass das Sachkonto wirklich aktiv ist (KI darf
-        // kein deaktiviertes Konto setzen, das es in liste_sachkonten nie gab).
+        // Die Kostenstelle setzt die KI nie selbst, auch nicht bei hoher Sicherheit: Sie entscheidet, wo die Kosten
+        // zaehlen, und wird deshalb nur in Bestellungen von Hand gespeichert. Das Sachkonto bleibt im Pruef-Dialog frei
+        // aenderbar. Es muss aktiv sein: Die KI darf keins setzen, das es in liste_sachkonten nie gab.
         boolean autoAppliedSachkonto = false;
         if (highConfidence && ergebnis.sachkontoId() != null && beleg.getSachkonto() == null) {
             Sachkonto sk = sachkontoRepository.findById(ergebnis.sachkontoId())
@@ -383,7 +342,7 @@ public class BelegKiKostenkontoService {
             }
         }
 
-        if (autoAppliedKostenstelle || autoAppliedSachkonto) {
+        if (autoAppliedSachkonto) {
             beleg.setKiKostenkontoHinweis(null);
         } else if (!highConfidence) {
             String confidenceText = clampedConfidence == null ? ""
@@ -395,9 +354,9 @@ public class BelegKiKostenkontoService {
                     "Die KI hat nichts automatisch zugeordnet. Bitte von Hand wählen.");
         }
 
-        log.info("KI-Agent Beleg {}: ks={} sk={} conf={} autoKs={} autoSk={}",
+        log.info("KI-Agent Beleg {}: ks={} sk={} conf={} autoSk={}",
                 beleg.getId(), ergebnis.kostenstelleId(), ergebnis.sachkontoId(),
-                clampedConfidence, autoAppliedKostenstelle, autoAppliedSachkonto);
+                clampedConfidence, autoAppliedSachkonto);
     }
 
     /**

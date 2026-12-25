@@ -1,0 +1,116 @@
+package org.example.kalkulationsprogramm.service.beleg;
+
+import lombok.RequiredArgsConstructor;
+import org.example.kalkulationsprogramm.domain.LieferantDokument;
+import org.example.kalkulationsprogramm.domain.LieferantDokumentProjektAnteil;
+import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
+import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
+import org.example.kalkulationsprogramm.repository.LieferantReklamationRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.util.Objects;
+
+/**
+ * Wann ein Lieferanten-Dokument aus einem Scan weder verschwinden noch Lieferant oder Art wechseln darf: genehmigt,
+ * schon zugeordnet oder reklamiert. Immer 409 mit einer Meldung für den Nutzer; das Speichern des Belegs wird dabei
+ * ganz zurückgenommen, damit Beleg und Dokument nicht auseinanderlaufen.
+ */
+@Component
+@RequiredArgsConstructor
+public class ScanDokumentSperren {
+
+    private final LieferantReklamationRepository reklamationen;
+
+    void pruefeEntfernen(LieferantDokument dokument) {
+        if (istGenehmigt(dokument)) {
+            throw konflikt("Die Rechnung ist schon genehmigt. Der Beleg muss deshalb bei diesem Lieferanten bleiben.");
+        }
+        if (!dokument.getProjektAnteile().isEmpty()) {
+            throw konflikt("Der Beleg ist in Bestellungen schon einem Projekt oder einer Kostenstelle zugeordnet. "
+                    + "Nimm dort zuerst die Zuordnung weg.");
+        }
+        if (reklamationen.existsByLieferscheinId(dokument.getId())) {
+            throw konflikt("Zu diesem Lieferschein gibt es eine Reklamation. Der Beleg muss deshalb bei diesem "
+                    + "Lieferanten bleiben.");
+        }
+    }
+
+    /**
+     * Lieferant oder Art wechseln. Zugeordnete Kosten blockieren, außer das Dokument wird erst durch den Wechsel zur
+     * Rechnung: Dort gehören sie hin.
+     *
+     * @param neueArt Art nach dem Wechsel
+     */
+    void pruefeWechsel(LieferantDokument dokument, boolean lieferantNeu, LieferantDokumentTyp neueArt) {
+        boolean artNeu = dokument.getTyp() != neueArt;
+        if (!lieferantNeu && !artNeu) {
+            return;
+        }
+        if (istGenehmigt(dokument)) {
+            throw konflikt("Die Rechnung ist schon genehmigt. Lieferant und Art lassen sich nicht mehr ändern.");
+        }
+        boolean wirdErstZurRechnung = !KettenStand.istZahlbar(dokument.getTyp()) && KettenStand.istZahlbar(neueArt);
+        if (!dokument.getProjektAnteile().isEmpty() && (lieferantNeu || !wirdErstZurRechnung)) {
+            throw konflikt("Der Beleg ist in Bestellungen schon einem Projekt oder einer Kostenstelle zugeordnet. "
+                    + "Nimm dort zuerst die Zuordnung weg, dann kannst du Lieferant und Art ändern.");
+        }
+        if (reklamationen.existsByLieferscheinId(dokument.getId())) {
+            throw konflikt("Zu diesem Lieferschein gibt es eine Reklamation. Lieferant und Art lassen sich deshalb "
+                    + "nicht mehr ändern.");
+        }
+    }
+
+    /** Storno: Zugeordnete Kosten dürfen mitgehen, sie sollen danach ja nicht mehr zählen. */
+    void pruefeStorno(LieferantDokument dokument) {
+        if (istGenehmigt(dokument)) {
+            throw konflikt("Die Rechnung zu diesem Beleg ist schon genehmigt. Nimm zuerst unter Offene Posten die "
+                    + "Genehmigung zurück, dann kannst du stornieren.");
+        }
+        if (reklamationen.existsByLieferscheinId(dokument.getId())) {
+            throw konflikt("Zu diesem Lieferschein gibt es eine Reklamation. Lösche sie zuerst beim Lieferanten, dann "
+                    + "kannst du stornieren.");
+        }
+    }
+
+    /**
+     * Fest verteilte Eurobeträge müssen in den korrigierten Betrag passen. Geprüft wird nur, was vorher gepasst hat:
+     * Kostenstellen gegen netto, alles zusammen gegen brutto.
+     */
+    void pruefeVerteilteKosten(LieferantDokument dokument, BigDecimal alterNetto, BigDecimal alterBrutto) {
+        LieferantGeschaeftsdokument daten = dokument.getGeschaeftsdaten();
+        if (daten == null) {
+            return;
+        }
+        BigDecimal aufKostenstellen = festVerteilt(dokument, true);
+        BigDecimal insgesamt = festVerteilt(dokument, false);
+        if (passtNichtMehr(aufKostenstellen, alterNetto, daten.getBetragNetto())
+                || passtNichtMehr(insgesamt, alterBrutto, daten.getBetragBrutto())) {
+            throw konflikt("Der neue Betrag ist kleiner als die verteilten Kosten. Pass zuerst die Zuordnung unter "
+                    + "Bestellungen an.");
+        }
+    }
+
+    private static BigDecimal festVerteilt(LieferantDokument dokument, boolean nurKostenstellen) {
+        return dokument.getProjektAnteile().stream()
+                .filter(a -> !nurKostenstellen || a.isKostenstellenZuordnung())
+                .map(LieferantDokumentProjektAnteil::getAbsoluterBetrag).filter(Objects::nonNull)
+                .map(BigDecimal::abs).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static boolean passtNichtMehr(BigDecimal verteilt, BigDecimal alt, BigDecimal neu) {
+        return neu != null && verteilt.compareTo(neu.abs()) > 0
+                && (alt == null || verteilt.compareTo(alt.abs()) <= 0);
+    }
+
+    static boolean istGenehmigt(LieferantDokument dokument) {
+        return dokument.getGeschaeftsdaten() != null
+                && Boolean.TRUE.equals(dokument.getGeschaeftsdaten().getGenehmigt());
+    }
+
+    private static ResponseStatusException konflikt(String meldung) {
+        return new ResponseStatusException(HttpStatus.CONFLICT, meldung);
+    }
+}

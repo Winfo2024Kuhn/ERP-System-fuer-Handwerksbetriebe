@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.service;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -19,6 +20,7 @@ import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
+import org.example.kalkulationsprogramm.service.beleg.DoppelSuche;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
 import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.slf4j.Logger;
@@ -85,10 +87,16 @@ public class LieferantDokumentImportService {
         }
     }
 
-    /** Hat der Lieferant schon ein Dokument mit dieser Nummer? Leere Nummern zählen nie. */
-    public boolean nummerVergeben(Long lieferantId, String dokumentNummer) {
+    /**
+     * Hat der Lieferant dieses Dokument schon ({@link DoppelSuche#nummerVergeben})? Leere Nummern zählen nie, dieselbe
+     * Nummer auf einem Dokument anderer Art stört nicht.
+     */
+    public boolean nummerVergeben(Long lieferantId, String dokumentNummer, LieferantDokumentTyp typ,
+            BigDecimal betragBrutto) {
         return StringUtils.hasText(dokumentNummer)
-                && geschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(lieferantId, dokumentNummer);
+                && geschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(lieferantId, dokumentNummer)
+                && DoppelSuche.nummerVergeben(geschaeftsdokumentRepository.findByLieferantIdAndDokumentNummer(
+                        lieferantId, dokumentNummer), typ, betragBrutto);
     }
 
     /**

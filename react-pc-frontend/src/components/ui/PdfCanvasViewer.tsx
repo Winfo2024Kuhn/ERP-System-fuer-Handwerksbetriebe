@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useEffect, useState } from 'react
 import { ZoomIn, ZoomOut, Maximize2, Printer } from 'lucide-react';
 import { ladePdfjs, oeffnePdf } from '../../lib/pdfjs';
 import { toSafeResourceUrl } from '../../lib/htmlSanitizer';
+import { istBildBlob, istHeicBlob } from '../../lib/bildErkennung';
 import { istPdfBlob, oeffneDruckFenster } from '../../lib/pdfDrucken';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -17,6 +18,16 @@ interface PdfCanvasViewerProps {
      * der GoBD-Pfad "buchen & sperren" hängt am Dokument-Editor, der ein neues PDF erzeugt.
      */
     showPrintButton?: boolean;
+    /** Neben der Vorschau steht ein Knopf zum Herunterladen. Nur dann rät die Meldung dazu. */
+    herunterladenVorhanden?: boolean;
+}
+
+/** Was statt eines PDFs zu sehen ist: ein Bild, die Meldung zum iPhone-Foto oder der Ladefehler. */
+type Ersatz = { art: 'BILD'; bildUrl: string } | { art: 'HEIC' } | { art: 'FEHLER' };
+
+async function ersatzArt(blob: Blob): Promise<Ersatz['art']> {
+    if (await istBildBlob(blob)) return 'BILD';
+    return await istHeicBlob(blob) ? 'HEIC' : 'FEHLER';
 }
 
 const ZOOM_MIN = 0.5;
@@ -47,9 +58,12 @@ function buildSafePdfIframeSrc(rawUrl?: string | null): string | undefined {
  * Drucken: Gedruckt wird das echte PDF (über ein unsichtbares iframe), nicht die
  * Canvas-Vorschau – dadurch bleiben Schrift und Layout in Druckqualität erhalten.
  *
+ * Ist die Datei gar kein PDF, sondern ein Foto (mit dem Handy gescannter Beleg), zeigt sie
+ * das Bild. So öffnen sich Lieferanten-Dokumente überall gleich, egal wie sie ins Programm kamen.
+ *
  * Fallback auf iframe mit ausgeblendetem Toolbar falls PDF.js nicht verfügbar.
  */
-export function PdfCanvasViewer({ url, className, showZoomControls = true, showPrintButton = true }: PdfCanvasViewerProps) {
+export function PdfCanvasViewer({ url, className, showZoomControls = true, showPrintButton = true, herunterladenVorhanden = false }: PdfCanvasViewerProps) {
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const canvasContainerRef = useRef<HTMLDivElement>(null);
     const pdfDocRef = useRef<any>(null);
@@ -69,8 +83,8 @@ export function PdfCanvasViewer({ url, className, showZoomControls = true, showP
     const [readySrc, setReadySrc] = useState<string | null>(null);
     const [useFallback, setUseFallback] = useState(false);
     const [fallbackBlobUrl, setFallbackBlobUrl] = useState<string | null>(null);
-    /** Fallback-Abruf endgültig gescheitert (nicht nur noch am Laden). */
-    const [fallbackFehler, setFallbackFehler] = useState(false);
+    /** Gesetzt, wenn die Datei kein PDF ist oder der Abruf endgültig gescheitert ist. */
+    const [ersatz, setErsatz] = useState<Ersatz | null>(null);
     const [zoom, setZoom] = useState(1);
     const zoomRef = useRef(1);
     // Vor allen übrigen Effekten abgleichen: renderPages liest den Zoom über die Ref.
@@ -131,7 +145,8 @@ export function PdfCanvasViewer({ url, className, showZoomControls = true, showP
                 }
                 container.replaceChildren(frag);
             } catch {
-                setUseFallback(true);
+                // Ein inzwischen abgelöstes Dokument darf das neue nicht in den Ersatzmodus ziehen.
+                if (doc === pdfDocRef.current) setUseFallback(true);
             } finally {
                 renderingRef.current = false;
                 if (rerenderPendingRef.current) {
@@ -142,8 +157,12 @@ export function PdfCanvasViewer({ url, className, showZoomControls = true, showP
         }
     }, []);
 
-    /** Lädt das Dokument (fetch + parse) und rendert es anschließend. */
-    const loadDocument = useCallback((pdfUrl: string) => ladePdfjs().then(async (pdfjsLib) => {
+    /**
+     * Lädt das Dokument (fetch + parse) und rendert es anschließend. Ein Bild wird aus denselben
+     * Bytes gezeigt, ohne zweiten Abruf. `istAktuell` wird false, sobald eine andere URL angezeigt wird.
+     */
+    const loadDocument = useCallback((pdfUrl: string, istAktuell: () => boolean, zeigeErsatz: (blob: Blob) => Promise<void>) => ladePdfjs().then(async (pdfjsLib) => {
+        if (!istAktuell()) return;
         if (!pdfjsLib) {
             setUseFallback(true);
             return;
@@ -159,9 +178,11 @@ export function PdfCanvasViewer({ url, className, showZoomControls = true, showP
             // stehen – PDF.js übernimmt den ArrayBuffer und leert ihn dabei.
             const blob = await response.blob();
             if (!(await istPdfBlob(blob))) {
-                throw new Error('Geladene Datei ist kein gültiges PDF-Dokument.');
+                await zeigeErsatz(blob);
+                return;
             }
             const data = await blob.arrayBuffer();
+            if (!istAktuell()) return;
             pdfBlobRef.current = { src: pdfUrl, blob };
             setReadySrc(pdfUrl);
 
@@ -171,11 +192,12 @@ export function PdfCanvasViewer({ url, className, showZoomControls = true, showP
 
             const loadingTask = oeffnePdf(pdfjsLib, data);
             const doc = await loadingTask.promise;
+            if (!istAktuell()) { void loadingTask.destroy(); return; }
             pdfDocRef.current = doc;
             setPageCount(doc.numPages);
             await renderPages();
         } catch {
-            setUseFallback(true);
+            if (istAktuell()) setUseFallback(true);
         }
     }), [renderPages]);
 
@@ -197,18 +219,36 @@ export function PdfCanvasViewer({ url, className, showZoomControls = true, showP
     /** Ohne Bytes zur aktuell angezeigten URL würde ein leeres Dokument im Drucker landen. */
     const canPrint = readySrc === url;
 
-    // Neue URL: Zoom beim Rendern zurücksetzen (geladen wird im Effekt darunter).
+    // Neue URL: Zoom und Ersatzanzeige beim Rendern zurücksetzen (geladen wird im Effekt darunter).
+    // Ein Bild oder ein Ladefehler sagt nichts über das nächste Dokument.
     const [zoomFuerUrl, setZoomFuerUrl] = useState(url);
     if (zoomFuerUrl !== url) {
         setZoomFuerUrl(url);
-        if (url && !useFallback) setZoom(1);
+        setZoom(1);
+        setErsatz(null);
+        setUseFallback(false);
     }
 
     // Dokument (neu) laden, wenn sich die URL ändert.
     useEffect(() => {
         if (!url) return;
         if (useFallback) return;
-        void loadDocument(url);
+        let abgeloest = false;
+        let bildUrl: string | null = null;
+        void loadDocument(url, () => !abgeloest, async blob => {
+            const art = await ersatzArt(blob);
+            if (abgeloest) return;
+            // Das vorige PDF ist nicht mehr zu sehen und darf später nicht kurz aufblitzen.
+            try { pdfDocRef.current?.destroy(); } catch { /* ok */ }
+            pdfDocRef.current = null;
+            setPageCount(0);
+            if (art === 'BILD') bildUrl = URL.createObjectURL(blob);
+            setErsatz(bildUrl ? { art: 'BILD', bildUrl } : { art: art === 'HEIC' ? 'HEIC' : 'FEHLER' });
+        });
+        return () => {
+            abgeloest = true;
+            if (bildUrl) URL.revokeObjectURL(bildUrl);
+        };
     }, [url, loadDocument, useFallback]);
 
     // Bei Zoom-Änderung nur neu rendern (kein erneuter Fetch).
@@ -251,7 +291,7 @@ export function PdfCanvasViewer({ url, className, showZoomControls = true, showP
     const [fallbackGestartetFuer, setFallbackGestartetFuer] = useState<string | null>(null);
     if (fallbackGestartetFuer !== fallbackFuer) {
         setFallbackGestartetFuer(fallbackFuer);
-        setFallbackFehler(false);
+        setErsatz(null);
         if (fallbackFuer) setReadySrc(null);
     }
 
@@ -264,15 +304,13 @@ export function PdfCanvasViewer({ url, className, showZoomControls = true, showP
             .then(async res => {
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const blob = await res.blob();
-                const isValidPdf = await istPdfBlob(blob);
-                if (!isValidPdf) {
-                    throw new Error('Geladene Datei ist kein gültiges PDF-Dokument.');
-                }
-                return blob;
+                return { blob, art: await istPdfBlob(blob) ? 'PDF' as const : await ersatzArt(blob) };
             })
-            .then(blob => {
+            .then(({ blob, art }) => {
                 if (cancelled) return;
+                if (art === 'HEIC' || art === 'FEHLER') { setErsatz({ art }); return; }
                 createdUrl = URL.createObjectURL(blob);
+                if (art === 'BILD') { setErsatz({ art, bildUrl: createdUrl }); return; }
                 setFallbackBlobUrl(createdUrl);
                 // Der Druck bekommt den Blob, nicht diese URL – die wird beim Aufräumen
                 // freigegeben und würde einen laufenden Druck sonst ins Leere laufen lassen.
@@ -282,7 +320,7 @@ export function PdfCanvasViewer({ url, className, showZoomControls = true, showP
             .catch(() => {
                 if (cancelled) return;
                 setFallbackBlobUrl(null);
-                setFallbackFehler(true);
+                setErsatz({ art: 'FEHLER' });
             });
         return () => {
             cancelled = true;
@@ -324,23 +362,33 @@ export function PdfCanvasViewer({ url, className, showZoomControls = true, showP
         </button>
     );
 
+    if (ersatz?.art === 'BILD') {
+        return (
+            <div className={className || "w-full h-[70vh] rounded-lg overflow-y-auto"} style={{ background: '#f8fafc' }}>
+                <img src={toSafeResourceUrl(ersatz.bildUrl)} alt="Dokument" className="mx-auto block max-w-full" />
+            </div>
+        );
+    }
+    // Nur die Meldung, mittig in der Fläche. Ohne Dokument gibt es nichts zu drucken,
+    // also auch keinen Knopf, der über der Meldung liegen könnte.
+    if (ersatz) {
+        return (
+            <div className={className || "w-full h-[70vh] rounded-lg border border-slate-200 bg-white"}>
+                <div
+                    role="alert"
+                    data-testid="pdf-fallback-error"
+                    className="flex h-full min-h-48 w-full items-center justify-center p-6 text-center text-sm text-slate-600"
+                >
+                    {ersatz.art === 'FEHLER'
+                        ? 'PDF konnte nicht geladen werden.'
+                        : `Dieses Foto kann hier nicht angezeigt werden.${herunterladenVorhanden ? ' Lade es herunter, um es anzusehen.' : ''}`}
+                </div>
+            </div>
+        );
+    }
+
     if (useFallback) {
         const iframeSrc = fallbackBlobUrl ? buildSafePdfIframeSrc(fallbackBlobUrl) : undefined;
-        // Gescheitert: nur die Meldung, mittig in der Fläche. Ohne Dokument gibt es
-        // nichts zu drucken, also auch keinen Knopf, der über der Meldung liegen könnte.
-        if (fallbackFehler) {
-            return (
-                <div className={className || "w-full h-[70vh] rounded-lg border border-slate-200 bg-white"}>
-                    <div
-                        role="alert"
-                        data-testid="pdf-fallback-error"
-                        className="flex h-full min-h-48 w-full items-center justify-center p-6 text-center text-sm text-slate-600"
-                    >
-                        PDF konnte nicht geladen werden.
-                    </div>
-                </div>
-            );
-        }
         return (
             <div className="relative w-full h-full">
                 {showPrintButton && (

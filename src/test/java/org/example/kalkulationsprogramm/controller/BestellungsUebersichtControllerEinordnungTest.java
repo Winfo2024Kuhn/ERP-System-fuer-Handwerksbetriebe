@@ -16,7 +16,6 @@ import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentAbgleich;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.example.kalkulationsprogramm.service.RechnungsVorschlagService;
-import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -67,14 +66,14 @@ class BestellungsUebersichtControllerEinordnungTest {
                 new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build()), dokumentRepository, sperreRepository);
         controller = new BestellungsUebersichtController(
                 dokumentRepository, geschaeftsdokumentRepository, projektAnteilRepository,
-                null, null, null, null, null, null,
+                null, null, null,
                 vorschlagService,
                 kettenVorschlagService,
                 lieferantDokumentService,
                 new BestellungsUebersichtService(dokumentRepository, geschaeftsdokumentRepository,
                         projektAnteilRepository, vorschlagService, kettenVorschlagService),
                 null,
-                zugriffService);
+                zugriffService, null);
         lieferant = new Lieferanten();
         lieferant.setId(1L);
         lieferant.setLieferantenname("Max Mustermann GmbH");

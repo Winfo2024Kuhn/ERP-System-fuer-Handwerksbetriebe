@@ -40,7 +40,19 @@ export function giltAlsBezahlt(zahlungsart: string | null | undefined): boolean 
     return regel(zahlungsart)?.bezahlt === true;
 }
 
-/** true, wenn die Frage "Ist die Rechnung schon bezahlt?" gestellt wird. */
+/** Angebot, Auftragsbestätigung, Lieferschein und Zeugnis bezahlt niemand. */
+const NICHT_BEZAHLBAR = ['ANGEBOT', 'AUFTRAGSBESTAETIGUNG', 'LIEFERSCHEIN', 'WERKSTOFFZEUGNIS'];
+
+/** false bei Arten, die nie „bezahlt“ sein können. Unbekannte Arten zählen als bezahlbar (Kassenbon). */
+export function istBezahlbar(dokumentTyp: string | null | undefined): boolean {
+    return !dokumentTyp || !NICHT_BEZAHLBAR.includes(dokumentTyp);
+}
+
+/**
+ * true, wenn die Frage „Ist die Rechnung schon bezahlt?“ gestellt wird: bei Rechnung und
+ * Gutschrift oder wenn „Rechnung“ als Zahlungsart gewählt ist, nie bei sofort Bezahltem.
+ */
 export function fragtNachZahlung(zahlungsart: string | null | undefined, dokumentTyp: string | null | undefined): boolean {
-    return !giltAlsBezahlt(zahlungsart) && (dokumentTyp === 'RECHNUNG' || dokumentTyp === 'GUTSCHRIFT');
+    if (giltAlsBezahlt(zahlungsart) || !istBezahlbar(dokumentTyp)) return false;
+    return dokumentTyp === 'RECHNUNG' || dokumentTyp === 'GUTSCHRIFT' || zahlungsart?.trim() === 'Rechnung';
 }

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -21,6 +22,7 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailAttachment;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
@@ -41,6 +43,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -288,6 +292,63 @@ class EmailAttachmentERechnungTest {
         assertThat(pdf.getAiProcessed()).isTrue();
         verify(lieferantDokumentRepository, never()).save(any(LieferantDokument.class));
         verify(lieferantDokumentRepository, never()).saveAndFlush(any(LieferantDokument.class));
+    }
+
+    /**
+     * Beim Lieferanten steht dieselbe Nummer schon aus einem Scan. Nur dasselbe Papier ist ein Duplikat, sonst ginge
+     * z. B. die Rechnung verloren, weil die Auftragsbestätigung dieselbe Nummer trägt.
+     */
+    @ParameterizedTest(name = "Scan {0} {1} (voll {2}), Mail {3} {4} -> neues Dokument {5}")
+    @CsvSource({
+            "AUFTRAGSBESTAETIGUNG,119.00,119.00, RECHNUNG,119.00,    true",
+            "LIEFERSCHEIN,,,                     RECHNUNG,119.00,    true",
+            "RECHNUNG,119.00,119.00,             GUTSCHRIFT,-119.00, true",
+            "RECHNUNG,50.00,50.00,               RECHNUNG,100.00,    true",
+            "RECHNUNG,119.00,119.00,             RECHNUNG,119.00,    false",
+            "RECHNUNG,59.50,119.00,              RECHNUNG,119.00,    false",
+            "GUTSCHRIFT,-119.00,119.00,          GUTSCHRIFT,119.00,  false",
+            "RECHNUNG,119.00,119.00,             RECHNUNG,,          false",
+            "RECHNUNG,119.00,119.00,             SONSTIG,119.00,     false",
+            "RECHNUNG,119.00,119.00,             ,119.00,            false",
+            "AUFTRAGSBESTAETIGUNG,119.00,119.00, AUFTRAGSBESTAETIGUNG,119.00, false",
+    })
+    void nummerGibtEsSchonAusEinemScan(LieferantDokumentTyp scanArt, String amDokument, String aufDemPapier,
+            LieferantDokumentTyp mailArt, String mailBrutto, boolean neu) throws Exception {
+        LieferantDokument scan = new LieferantDokument();
+        scan.setId(77L);
+        scan.setTyp(scanArt);
+        scan.setGespeicherterDateiname("uuid_scan.pdf");
+        Beleg beleg = new Beleg();
+        beleg.setBetragBrutto(betrag(aufDemPapier));
+        scan.setBeleg(beleg);
+        LieferantGeschaeftsdokument scanDaten = daten("123", "AI");
+        scanDaten.setBetragBrutto(betrag(amDokument));
+        scanDaten.setDokument(scan);
+        scan.setGeschaeftsdaten(scanDaten);
+        EmailAttachment pdf = pdfAnhang("Dokument.pdf", "Nr. 123");
+        LieferantGeschaeftsdokument ausDerMail = daten("123", "AI");
+        ausDerMail.setDetectedTyp(mailArt);
+        ausDerMail.setBetragBrutto(betrag(mailBrutto));
+        when(dokumentAnalyseService.analyzeAndReturnData(any(Path.class), eq("Dokument.pdf"))).thenReturn(ausDerMail);
+        when(geschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(LIEFERANT_ID, "123")).thenReturn(true);
+        lenient().when(geschaeftsdokumentRepository.findByLieferantIdAndDokumentNummer(LIEFERANT_ID, "123"))
+                .thenReturn(List.of(scanDaten));
+
+        assertThat(service.processLieferantAttachments(email)).isEqualTo(neu ? 1 : 0);
+
+        assertThat(pdf.getAiProcessed()).isTrue();
+        if (neu) {
+            assertThat(gespeicherteDokumente()).singleElement().satisfies(d -> {
+                assertThat(d.getTyp()).isEqualTo(mailArt);
+                assertThat(pdf.getLieferantDokument()).isSameAs(d);
+            });
+        } else {
+            verify(lieferantDokumentRepository, never()).saveAndFlush(any(LieferantDokument.class));
+        }
+    }
+
+    private static BigDecimal betrag(String wert) {
+        return wert == null ? null : new BigDecimal(wert);
     }
 
     private LieferantGeschaeftsdokument vorhandenerPdfBeleg(String originalXml) {

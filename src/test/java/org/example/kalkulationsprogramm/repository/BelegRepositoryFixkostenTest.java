@@ -17,6 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.data.domain.PageRequest;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -85,7 +86,7 @@ class BelegRepositoryFixkostenTest {
         sachkontoRepository.saveAndFlush(andereKategorieAuf4120.getSachkonto());
         belegRepository.saveAndFlush(andereKategorieAuf4120);
 
-        assertThat(belegRepository.findNichtEmailImportierteOhneKostenstellenZuordnung())
+        assertThat(belegRepository.findeOhneKostenzuordnung(null, PageRequest.of(0, 20)))
                 .extracting(Beleg::getId)
                 .containsExactlyInAnyOrder(normalerKostenbeleg.getId(), andereKategorieAuf4120.getId());
     }
