@@ -37,8 +37,8 @@ public class ArtikelInProjekt {
 
     /**
      * Preis je Verrechnungseinheit bzw. eingefrorene Gesamtsumme - siehe
-     * {@link org.example.kalkulationsprogramm.mapper.ProjektMapper} fuer die
-     * beiden Bedeutungen dieses Felds.
+     * {@link org.example.kalkulationsprogramm.service.nachkalkulation.ArtikelGesamtpreis}
+     * fuer die beiden Bedeutungen dieses Felds.
      *
      * <p>Seit Migration V361 auf vier Nachkommastellen (vorher zwei), analog zu
      * V359 fuer {@code LieferantenArtikelPreise.preis}: Kleinteile wie Schrauben

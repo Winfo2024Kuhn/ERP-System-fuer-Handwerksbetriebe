@@ -53,7 +53,7 @@ describe('FehlendeLohnabrechnungen', () => {
 
     it('nennt Anzahl und Einträge und erklärt per Info-Knopf', async () => {
         zeichne([MAERZ]);
-        expect(hinweis()).toHaveTextContent('Es fehlt 1 Lohnabrechnung. Der Gewinn ist dadurch zu hoch.');
+        expect(hinweis()).toHaveTextContent('Es fehlt 1 Lohnabrechnung. „Bleibt übrig“ ist dadurch zu hoch.');
         expect(zeilen()).toHaveLength(1);
         expect(zeilen()[0]).toHaveTextContent('März 2026 · Max Mustermann');
         expect(within(zeilen()[0]).getByRole('button', { name: NACHTRAGEN_MAERZ })).toHaveTextContent('Nachtragen');
@@ -128,7 +128,7 @@ describe('FehlendeLohnabrechnungen', () => {
 
     it('bietet bei einem Jahr ganz ohne Abrechnungen das freie Nachtragen an', async () => {
         zeichne([], true);
-        expect(hinweis()).toHaveTextContent('Für 2026 sind keine Lohnabrechnungen hinterlegt. Die Löhne fehlen in den Ausgaben, der Gewinn ist dadurch zu hoch.');
+        expect(hinweis()).toHaveTextContent('Für 2026 sind keine Lohnabrechnungen hinterlegt. Die Löhne fehlen in den Ausgaben, „Bleibt übrig“ ist dadurch zu hoch.');
         await userEvent.click(screen.getByRole('button', { name: 'Lohnabrechnung nachtragen' }));
         const dialog = screen.getByRole('dialog', { name: 'Lohnabrechnung nachtragen' });
         await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Mitarbeiter' })).toBeEnabled());

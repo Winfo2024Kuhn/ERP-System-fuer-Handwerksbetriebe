@@ -14,7 +14,6 @@ public class UmsatzStatistikDto {
     private List<MonatsumsatzDto> monatsUmsaetze;
     private ConversionRateDto konversion;
     private List<OrtHeatmapDto> ortHeatmap;
-    private List<KategoriePerformanceDto> kategoriePerformance;
     private List<TopKundeDto> topKunden;
     /**
      * Fehlende Lohnabrechnungen je Mitarbeiter und Monat, sortiert nach Monat, dann Name.

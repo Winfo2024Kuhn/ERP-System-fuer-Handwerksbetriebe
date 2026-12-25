@@ -1,7 +1,9 @@
 package org.example.kalkulationsprogramm.service;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -15,6 +17,8 @@ import org.example.kalkulationsprogramm.repository.EmailReiterRepository;
 import org.example.kalkulationsprogramm.repository.KundeNotizRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
+import org.example.kalkulationsprogramm.service.nachkalkulation.ProjektErgebnis;
+import org.example.kalkulationsprogramm.service.nachkalkulation.ProjektNachkalkulationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -31,7 +35,7 @@ class KundenDetailServiceTest {
     @Mock private ProjektRepository projektRepository;
     @Mock private AnfrageRepository anfrageRepository;
     @Mock private EmailReiterRepository emailReiterRepository;
-    @Mock private DateiSpeicherService dateiSpeicherService;
+    @Mock private ProjektNachkalkulationService nachkalkulation;
     @Mock private AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
     @Mock private KundeNotizRepository kundeNotizRepository;
 
@@ -40,7 +44,7 @@ class KundenDetailServiceTest {
     @BeforeEach
     void setUp() {
         service = new KundenDetailService(kundeRepository, projektRepository, anfrageRepository,
-                emailReiterRepository, dateiSpeicherService, ausgangsGeschaeftsDokumentService, kundeNotizRepository);
+                emailReiterRepository, nachkalkulation, ausgangsGeschaeftsDokumentService, kundeNotizRepository);
     }
 
     private Kunde erstelleKunde(Long id) {
@@ -89,6 +93,42 @@ class KundenDetailServiceTest {
             Optional<KundeDetailDto> result = service.loadDetails(999L);
 
             assertThat(result).isEmpty();
+        }
+
+        private ProjektErgebnis ergebnis(String betrag) {
+            BigDecimal egal = BigDecimal.ZERO;
+            return new ProjektErgebnis(egal, egal, egal, new BigDecimal(betrag));
+        }
+
+        @Test
+        void gesamtErgebnisSummiertDieNachkalkulationAllerProjekteUmsatzBleibtBrutto() {
+            Kunde kunde = erstelleKunde(1L);
+            Projekt eins = erstelleProjekt(10L, kunde);
+            eins.setBruttoPreis(new BigDecimal("1190.00"));
+            Projekt zwei = erstelleProjekt(11L, kunde);
+            zwei.setBruttoPreis(new BigDecimal("595.00"));
+            List<Projekt> projekte = List.of(eins, zwei);
+            when(kundeRepository.findById(1L)).thenReturn(Optional.of(kunde));
+            when(projektRepository.findByKundenId_Id(1L)).thenReturn(projekte);
+            setupAnfrageMocks(kunde, projekte, List.of());
+            when(nachkalkulation.fuerProjekte(projekte))
+                    .thenReturn(Map.of(10L, ergebnis("430.55"), 11L, ergebnis("-30.05")));
+
+            var statistik = service.loadDetails(1L).orElseThrow().getStatistik();
+
+            assertThat(statistik.getGesamtErgebnis()).isEqualByComparingTo("400.50");
+            assertThat(statistik.getGesamtUmsatz()).isEqualByComparingTo("1785.00");
+        }
+
+        @Test
+        void ohneProjekteIstDasGesamtErgebnisNull() {
+            Kunde kunde = erstelleKunde(1L);
+            when(kundeRepository.findById(1L)).thenReturn(Optional.of(kunde));
+            when(projektRepository.findByKundenId_Id(1L)).thenReturn(List.of());
+            setupAnfrageMocks(kunde, List.of(), List.of());
+
+            assertThat(service.loadDetails(1L).orElseThrow().getStatistik().getGesamtErgebnis())
+                    .isEqualByComparingTo("0");
         }
 
         @Test

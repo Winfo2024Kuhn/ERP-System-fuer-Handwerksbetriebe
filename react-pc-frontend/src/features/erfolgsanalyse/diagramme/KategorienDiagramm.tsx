@@ -14,7 +14,7 @@ const OPTIONEN = {
 export function KategorienDiagramm({ kategorien, jahr }: { kategorien: KategorieUmsatzVergleich[] | undefined; jahr: number }) {
     const daten = useMemo(() => baueKategorieDaten(kategorien), [kategorien]);
     return (
-        <DiagrammKarte symbol={BarChart3} symbolFarbe="text-emerald-600" titel="Kategorie-Performance" className="lg:col-span-2">
+        <DiagrammKarte symbol={BarChart3} symbolFarbe="text-emerald-600" titel="Projekte je Kategorie" className="lg:col-span-2">
             <div className="h-[280px] w-full relative">
                 {daten ? <Bar key={`kat-perf-${jahr}`} data={daten} options={OPTIONEN} /> : <DiagrammLeer />}
             </div>

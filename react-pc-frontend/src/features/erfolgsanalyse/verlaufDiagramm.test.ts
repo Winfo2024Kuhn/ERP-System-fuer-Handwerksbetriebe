@@ -12,27 +12,27 @@ describe('baueVerlaufDaten', () => {
         expect(baueVerlaufDaten([])).toBeNull();
     });
 
-    it('sortiert nach Monat und rechnet die Gewinn-Linie aus echtem Geld', () => {
+    it('sortiert nach Monat und rechnet die „Bleibt übrig“-Linie aus echtem Geld', () => {
         const daten = baueVerlaufDaten([monat(2, 3_000), monat(1, 2_000)])!;
 
         expect(daten.labels).toEqual(['Januar', 'Februar']);
-        expect(daten.datasets.map(d => d.label)).toEqual(['Umsatz netto dieses Jahr', 'Umsatz netto letztes Jahr', 'Gewinn', 'Einkauf']);
-        const gewinn = daten.datasets.find(d => d.label === 'Gewinn')!;
-        expect(gewinn.data).toEqual([expect.closeTo(7_000), expect.closeTo(6_000)]);
-        expect(daten.mitGewinn).toBe(true);
+        expect(daten.datasets.map(d => d.label)).toEqual(['Umsatz netto dieses Jahr', 'Umsatz netto letztes Jahr', 'Bleibt übrig', 'Einkauf']);
+        const bleibtUebrig = daten.datasets.find(d => d.label === 'Bleibt übrig')!;
+        expect(bleibtUebrig.data).toEqual([expect.closeTo(7_000), expect.closeTo(6_000)]);
+        expect(daten.mitBleibtUebrig).toBe(true);
     });
 
-    it('lässt die Gewinn-Linie weg, wenn die Lohnzahlen nicht sichtbar sind', () => {
+    it('lässt die „Bleibt übrig“-Linie weg, wenn die Lohnzahlen nicht sichtbar sind', () => {
         const daten = baueVerlaufDaten([monat(1, null), monat(2, null)])!;
 
         expect(daten.datasets.map(d => d.label)).toEqual(['Umsatz netto dieses Jahr', 'Umsatz netto letztes Jahr', 'Einkauf']);
-        expect(daten.mitGewinn).toBe(false);
+        expect(daten.mitBleibtUebrig).toBe(false);
     });
 
-    it('zieht feste Kosten vom Gewinn ab und zeigt künftige Monate ohne Gewinn', () => {
+    it('zieht feste Kosten ab und lässt künftige Monate leer', () => {
         const daten = baueVerlaufDaten([monat(1, 2_000, 10_000, 500), monat(2, 0, 0, 500)], 1)!;
 
-        const gewinn = daten.datasets.find(d => d.label === 'Gewinn')!;
-        expect(gewinn.data).toEqual([expect.closeTo(6_500), null]);
+        const bleibtUebrig = daten.datasets.find(d => d.label === 'Bleibt übrig')!;
+        expect(bleibtUebrig.data).toEqual([expect.closeTo(6_500), null]);
     });
 });

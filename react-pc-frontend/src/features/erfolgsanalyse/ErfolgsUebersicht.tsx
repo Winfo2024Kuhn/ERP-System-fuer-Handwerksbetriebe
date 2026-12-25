@@ -7,7 +7,7 @@ import type { BwaAbgleich, MonatsumsatzDto, OffeneKundenrechnungen } from './erf
 import { ladeFesteKostenAnzahl } from './festeKosten/festeKostenApi';
 import { FesteKostenDialog } from './festeKosten/FesteKostenDialog';
 import { SoStehenSieGerade } from './stand/SoStehenSieGerade';
-import { gewinnBisMonat, standUebersicht } from './stand/standUebersicht';
+import { bleibtUebrigBisMonat, standUebersicht } from './stand/standUebersicht';
 
 interface Props {
     monate: MonatsumsatzDto[] | null;
@@ -32,7 +32,7 @@ export function ErfolgsUebersicht({ monate, jahr, monat, laedt, offene, bwaAbgle
 
     const erfolg = useMemo(() => (monate ? berechneErfolg(monate, monat, letzterGezaehlterMonat(jahr)) : null), [monate, monat, jahr]);
     const spalten = useMemo(() => (monate ? standUebersicht(monate, { jahr, monat }) : null), [monate, jahr, monat]);
-    const programmBisBwa = useMemo(() => (monate && bwaAbgleich?.jahr === jahr ? gewinnBisMonat(monate, bwaAbgleich.bisMonat) : null),
+    const programmBisBwa = useMemo(() => (monate && bwaAbgleich?.jahr === jahr ? bleibtUebrigBisMonat(monate, bwaAbgleich.bisMonat) : null),
         [monate, bwaAbgleich, jahr]);
     // `festeKosten = null`: kein Recht auf Finanzen – dann weder laden noch anbieten.
     const darfFesteKosten = !!monate?.length && monate.every((m) => m.festeKosten != null);

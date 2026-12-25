@@ -113,7 +113,7 @@ describe('ErfolgsanalyseEditor: Laden', () => {
     it('meldet, wenn die Statistik nicht kommt, und zeigt die übrigen Auswertungen trotzdem', async () => {
         await zeichneGeladen({ [PFADE.statistiken]: () => antwort({}, 500) });
 
-        expect(screen.getByText('Die Zahlen für Umsatz und Gewinn konnten nicht geladen werden. Bitte „Neu laden“ klicken.')).toBeInTheDocument();
+        expect(screen.getByText('Die Zahlen für Umsatz und Ausgaben konnten nicht geladen werden. Bitte „Neu laden“ klicken.')).toBeInTheDocument();
         expect(screen.getByRole('heading', { name: 'Entwicklung: Umsatz' })).toBeInTheDocument();
         expect(screen.getByText('Daten fehlen')).toBeInTheDocument();
         expect(screen.getByRole('img', { name: 'Bar: Gesamtkosten (Netto €)' })).toBeInTheDocument();
@@ -205,7 +205,7 @@ describe('ErfolgsanalyseEditor: Zeitraum', () => {
 
         expect(diagramm('Bar: Gesamtkosten (Netto €)').data.labels).not.toContain('Veralteter Lieferant');
         expect(screen.queryByText(/Die Erfolgsanalyse konnte nicht geladen werden/)).toBeNull();
-        expect(screen.getByRole('heading', { name: 'Entwicklung: Umsatz & Gewinn' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Entwicklung: Umsatz und was übrig bleibt' })).toBeInTheDocument();
         expect(spinner(container)).toBeNull();
     });
 
@@ -342,7 +342,7 @@ describe('ErfolgsanalyseEditor: Diagramme', () => {
         await zeichneGeladen();
 
         expect(screen.getAllByRole('img').map(d => d.getAttribute('aria-label'))).toEqual([
-            'Line: Umsatz netto dieses Jahr | Umsatz netto letztes Jahr | Gewinn | Einkauf',
+            'Line: Umsatz netto dieses Jahr | Umsatz netto letztes Jahr | Bleibt übrig | Einkauf',
             'Doughnut: Projekte',
             'Chart: Bestellungen | Kosten (Netto €)',
             'Bar: Gesamtkosten (Netto €)',
@@ -355,7 +355,7 @@ describe('ErfolgsanalyseEditor: Diagramme', () => {
         expect(diagramm('Doughnut: Projekte').data.labels).toHaveLength(10);
         expect(diagramm('Chart: Bestellungen | Kosten (Netto €)').data.labels).toEqual(['2024', '2025', '2026']);
         expect(diagramm('Bar: Besucher').options.indexAxis).toBe('y');
-        expect(screen.getByRole('heading', { name: 'Entwicklung: Umsatz & Gewinn' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Entwicklung: Umsatz und was übrig bleibt' })).toBeInTheDocument();
         expect(screen.getByText('62,5 %')).toBeInTheDocument();
         expect(screen.getByText('25 von 40 Projekten')).toBeInTheDocument();
     });

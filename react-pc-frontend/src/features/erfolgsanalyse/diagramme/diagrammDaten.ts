@@ -14,7 +14,7 @@ function baueJahresvergleich(labels: string[], diesesJahr: number[], letztesJahr
     };
 }
 
-/** „Kategorie-Performance“: Menge je Kategorie, Einheit in Klammern. */
+/** „Projekte je Kategorie“: Menge je Kategorie, Einheit in Klammern. */
 export function baueKategorieDaten(kategorien: KategorieUmsatzVergleich[] | null | undefined) {
     if (!kategorien || kategorien.length === 0) return null;
     const labels = kategorien.map(k => {

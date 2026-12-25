@@ -55,7 +55,7 @@ Einen Kunden löschen geht nicht. Einzige Ausnahme: Hängt ein Kunde nur an eine
 
 ## Was zeigt die Kundenansicht?
 
-Ein Klick auf einen Kunden unter **Vorlagen & Stammdaten → Kunden** öffnet seine Ansicht. Oben stehen Name, Kundennummer, Kundenart, Adresse sowie „Gesamtumsatz“ (alle Projekte zusammen) und „Gewinn“ (Umsatz minus Projektkosten).
+Ein Klick auf einen Kunden unter **Vorlagen & Stammdaten → Kunden** öffnet seine Ansicht. Oben stehen Name, Kundennummer, Kundenart, Adresse sowie „Gesamtumsatz (brutto)“ (alle Projekte zusammen, mit Umsatzsteuer) und „Ergebnis“. Das Ergebnis rechnet ohne Umsatzsteuer: Nettopreise minus gebuchte Stunden mal Stundensatz minus Material, genauso wie [im Projekt](projekte.md#was-zeigt-ein-projekt). Es wird deshalb nicht vom Bruttoumsatz daneben abgezogen.
 
 Darunter die Reiter, jeweils mit Anzahl:
 - **E-Mails:** alle E-Mails, die Projekten oder Anfragen des Kunden zugeordnet sind, mit Suche und Filter „Eingang“/„Ausgang“. Antworten sind zu einem Verlauf zusammengefasst; der Verlauf mit der neuesten Nachricht steht oben. Angezeigt werden zuerst 25 Verläufe, „Mehr laden“ holt die nächsten 25 (darunter steht z. B. „25 von 140 angezeigt“). Suche und Filter durchsuchen alle E-Mails, nicht nur die angezeigten; die Suche sucht in Absender, Empfänger, Betreff, Anhangnamen und Text. E-Mails, die noch keinem Projekt und keiner Anfrage zugeordnet sind, stehen hier nicht; die stehen im E-Mail-Center. Neue E-Mails und Antworten schreibt man im Projekt oder in der Anfrage. Das (i) neben dem Filter erklärt das in der Akte.

@@ -16,7 +16,7 @@ interface KarteProps {
     laedt: boolean;
     unterzeile?: string;
     info?: ReactNode;
-    /** Gewinn: grün bzw. rot je nach Vorzeichen. */
+    /** „Bleibt übrig“: grün bzw. rot je nach Vorzeichen. */
     ergebnis?: boolean;
     /** Text, wenn der Betrag nicht sichtbar ist (`wert === null`). */
     nichtSichtbar?: string;
@@ -79,12 +79,12 @@ function Wert({ laedt, wert, ton, nichtSichtbar = 'Nur mit Recht auf Löhne sich
     return <p className={cn('text-lg font-bold tabular-nums', ton)}>{formatEur(wert)}</p>;
 }
 
-/** Amber Hinweis unter den Kacheln, solange noch keine festen Kosten eingetragen sind (beschreibt die Gewinn-Kachel). */
+/** Amber Hinweis unter den Kacheln, solange noch keine festen Kosten eingetragen sind (beschreibt die „Bleibt übrig“-Kachel). */
 function FesteKostenFehlen({ id, onEintragen }: { id: string; onEintragen?: () => void }) {
     return (
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden />
-            <span id={id} className="min-w-0 flex-1">Feste Kosten fehlen noch. Der Gewinn ist dadurch zu hoch.</span>
+            <span id={id} className="min-w-0 flex-1">Feste Kosten fehlen noch. „Bleibt übrig“ ist dadurch zu hoch.</span>
             {onEintragen && (
                 <Button type="button" variant="outline" size="sm" onClick={onEintragen}>Jetzt eintragen</Button>
             )}
@@ -92,11 +92,11 @@ function FesteKostenFehlen({ id, onEintragen }: { id: string; onEintragen?: () =
     );
 }
 
-const GEWINN_INFO = (
+const BLEIBT_UEBRIG_INFO = (
     <HintergrundInfo
-        titel="So wird der Gewinn gerechnet"
+        titel="So wird „Bleibt übrig“ gerechnet"
         hintergrund="Vom Umsatz (netto) aller gebuchten oder verschickten Kundenrechnungen, auch der noch nicht bezahlten, werden die bezahlten Eingangsrechnungen, die gezahlten Löhne und die festen Kosten abgezogen. Die Löhne kommen aus den Lohnabrechnungen, mit Arbeitgeberanteil und Beitrag zur Berufsgenossenschaft. Im laufenden Jahr zählen die Monate bis heute."
-        wirkung="Die Zahl zeigt, was im Betrieb übrig geblieben ist. Deine eigenen Stunden und die Stundensätze aus der Kalkulation werden hier nicht abgezogen. Ausgaben, die nur im Kassenbuch stehen, sind noch nicht enthalten."
+        wirkung="Die Zahl zeigt, was im Betrieb übrig geblieben ist. Deine eigenen Stunden und die Stundensätze aus der Kalkulation werden hier nicht abgezogen. Ausgaben, die nur im Kassenbuch stehen, sind noch nicht enthalten. Steuern sind noch nicht abgezogen. Die Auswertung deines Steuerberaters ersetzt die Zahl nicht."
     />
 );
 
@@ -104,7 +104,7 @@ const LOEHNE_INFO = (
     <HintergrundInfo
         titel="Woher kommen die Löhne?"
         hintergrund="Zu jeder Lohnabrechnung des Monats wird der Bruttolohn genommen. Arbeitgeberanteil zur Sozialversicherung und Beitrag zur Berufsgenossenschaft werden nach den hinterlegten Sätzen dazugerechnet, nicht aus der Abrechnung abgelesen. Für Jahre mit eingetragenem BG-Bescheid zählt genau der Beitrag laut Bescheid, verteilt nach den Löhnen der Monate. Für die anderen Jahre gilt der Satz für die Kalkulation (Firma → Unfallversicherung)."
-        wirkung="Fehlt für einen Monat die Lohnabrechnung, fehlen diese Löhne in der Rechnung und der Gewinn sieht zu hoch aus. Die Seite weist dann darauf hin. Erfasst du Bescheide der Berufsgenossenschaft oder der Krankenkasse zusätzlich als Eingangsrechnung, zählen diese Beträge doppelt."
+        wirkung="Fehlt für einen Monat die Lohnabrechnung, fehlen diese Löhne in der Rechnung und „Bleibt übrig“ sieht zu hoch aus. Die Seite weist dann darauf hin. Erfasst du Bescheide der Berufsgenossenschaft oder der Krankenkasse zusätzlich als Eingangsrechnung, zählen diese Beträge doppelt."
     />
 );
 
@@ -113,12 +113,12 @@ interface Props {
     laedt: boolean;
     /** Öffnet den Dialog „Was zahlst du regelmäßig ohne Rechnung?“. */
     onFesteKosten?: () => void;
-    /** Noch keine festen Kosten eingetragen: Gewinn-Kachel warnt. */
+    /** Noch keine festen Kosten eingetragen: „Bleibt übrig“-Kachel warnt. */
     festeKostenFehlen?: boolean;
 }
 
 /**
- * Kennzahl-Karten der Erfolgsanalyse in zwei Reihen: oben Gewinn, Umsatz (netto) und Ausgaben;
+ * Kennzahl-Karten der Erfolgsanalyse in zwei Reihen: oben „Bleibt übrig“, Umsatz (netto) und Ausgaben;
  * unten die Ausgaben einzeln (Einkauf, Löhne, feste Kosten). `erfolg` = null heißt: keine Zahlen
  * geladen (Fehler wird von der Seite per Toast gemeldet).
  */
@@ -128,7 +128,7 @@ export function ErfolgsKennzahlen({ erfolg, laedt, onFesteKosten, festeKostenFeh
     return (
         <div className="flex flex-col gap-3">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <KennzahlKarte titel="Gewinn" icon={TrendingUp} wert={erfolg?.gewinn} laedt={laedt} info={GEWINN_INFO} ergebnis beschreibungId={warnt ? hinweisId : undefined} />
+                <KennzahlKarte titel="Bleibt übrig" icon={TrendingUp} wert={erfolg?.bleibtUebrig} laedt={laedt} unterzeile="Umsatz minus Ausgaben, vor Steuern" info={BLEIBT_UEBRIG_INFO} ergebnis beschreibungId={warnt ? hinweisId : undefined} />
                 <KennzahlKarte titel="Umsatz (netto)" icon={Wallet} wert={erfolg?.netto} laedt={laedt} unterzeile="Gestellte Kundenrechnungen" />
                 <KennzahlKarte titel="Ausgaben" icon={HandCoins} wert={erfolg?.ausgaben} laedt={laedt} unterzeile="Einkauf, Löhne und feste Kosten" />
                 <KennzahlKarte titel="Einkauf" icon={Package} wert={erfolg?.einkauf} laedt={laedt} unterzeile="Bezahlte Eingangsrechnungen" />

@@ -17,7 +17,7 @@ export function FesteKostenInfo() {
         <HintergrundInfo
             titel="Feste Kosten"
             hintergrund="Feste Kosten sind Beträge, die regelmäßig vom Konto gehen, ohne dass eine Rechnung ins Programm kommt, z. B. Miete, Versicherungen oder Kfz-Steuer. Jährliche Beträge verteilt das Programm gleichmäßig auf 12 Monate, vierteljährliche auf 3 Monate."
-            wirkung="Die festen Kosten werden jeden Monat vom Gewinn abgezogen. Der Stundensatz-Rechner nutzt sie auch, wenn für eine Kostengruppe keine Auswertung vom Steuerberater da ist. Bereits eingetragene Rechnungen ändern sich nicht."
+            wirkung="Die festen Kosten zählen jeden Monat zu den Ausgaben und senken „Bleibt übrig“. Der Stundensatz-Rechner nutzt sie auch, wenn für eine Kostengruppe keine Auswertung vom Steuerberater da ist. Bereits eingetragene Rechnungen ändern sich nicht."
         />
     );
 }
@@ -27,7 +27,7 @@ export function KommtNochReinInfo() {
         <HintergrundInfo
             titel="Kommt noch rein"
             hintergrund="Summe aller Kundenrechnungen, die noch nicht als bezahlt markiert sind, egal aus welchem Jahr."
-            wirkung="Im Umsatz und im Gewinn oben sind sie schon enthalten, weil dort jede gestellte Rechnung zählt. Hier siehst du, wie viel Geld davon noch aufs Konto kommt. Umsatzsteuer ist enthalten, wenn sie auf der Rechnung steht."
+            wirkung="Im Umsatz und in „Bleibt übrig“ oben sind sie schon enthalten, weil dort jede gestellte Rechnung zählt. Hier siehst du, wie viel Geld davon noch aufs Konto kommt. Umsatzsteuer ist enthalten, wenn sie auf der Rechnung steht."
         />
     );
 }

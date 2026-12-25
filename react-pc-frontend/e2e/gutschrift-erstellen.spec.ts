@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { DUMMY_NACHKALKULATION } from './hilfen/projektStub';
 import { designPruefung } from './hilfen/design';
 
 /**
@@ -75,6 +76,7 @@ async function stubProjektApi(page: Page, dokumente: unknown[] = [RECHNUNG]) {
             return json(route, {});
         }
         if (pfad === '/api/projekte' && methode === 'GET') return json(route, { projekte: [], gesamt: 0 });
+        if (pfad === `/api/projekte/${PROJEKT_ID}/nachkalkulation`) return json(route, DUMMY_NACHKALKULATION);
         if (pfad === `/api/projekte/${PROJEKT_ID}`) {
             return json(route, {
                 id: PROJEKT_ID, bauvorhaben: 'Geländer Musterstraße', kunde: 'Max Mustermann', kundenId: 3,

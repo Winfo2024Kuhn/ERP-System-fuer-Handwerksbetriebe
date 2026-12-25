@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gewinnBisMonat, standUebersicht } from './standUebersicht';
+import { bleibtUebrigBisMonat, standUebersicht } from './standUebersicht';
 import type { MonatsumsatzDto } from '../erfolgsanalyseTypen';
 
 function monatMit(monat: number, werte: Partial<MonatsumsatzDto> = {}): MonatsumsatzDto {
@@ -22,9 +22,9 @@ describe('standUebersicht', () => {
         expect(stand.monatTitel).toBe('November');
         expect(stand.jahrTitel).toBe('bis heute (2026)');
         expect(stand.monat.netto).toBeCloseTo(20_000);
-        expect(stand.monat.gewinn).toBeCloseTo(12_000);
+        expect(stand.monat.bleibtUebrig).toBeCloseTo(12_000);
         expect(stand.bisHeute.festeKosten).toBeCloseTo(2_000);
-        expect(stand.bisHeute.gewinn).toBeCloseTo(30_000 - 6_000 - 6_000 - 2_000);
+        expect(stand.bisHeute.bleibtUebrig).toBeCloseTo(30_000 - 6_000 - 6_000 - 2_000);
     });
 
     it('nimmt den gewählten Monat für die erste Spalte', () => {
@@ -46,18 +46,18 @@ describe('standUebersicht', () => {
         const stand = standUebersicht([monatMit(1, { diesesJahr: 1_000, lohnkosten: null })], { jahr: 2026, monat: 1, heute: new Date(2026, 0, 5) });
 
         expect(stand.monat.loehne).toBeNull();
-        expect(stand.monat.gewinn).toBeNull();
+        expect(stand.monat.bleibtUebrig).toBeNull();
     });
 });
 
-describe('gewinnBisMonat', () => {
-    it('rechnet den Gewinn des Programms von Januar bis zum Monat der Steuerberater-Auswertung', () => {
+describe('bleibtUebrigBisMonat', () => {
+    it('rechnet, was laut Programm übrig bleibt, von Januar bis zum Monat der Steuerberater-Auswertung', () => {
         // Oktober: 10.000 − 2.000 − 3.000 − 1.000 = 4.000; November: 20.000 − 4.000 − 3.000 − 1.000 = 12.000; Dezember zählt nicht.
-        expect(gewinnBisMonat(JAHR, 11)).toBe(16_000);
-        expect(gewinnBisMonat(JAHR, 10)).toBe(4_000);
+        expect(bleibtUebrigBisMonat(JAHR, 11)).toBe(16_000);
+        expect(bleibtUebrigBisMonat(JAHR, 10)).toBe(4_000);
     });
 
-    it('liefert ohne Lohnrecht null, weil der Gewinn dann nicht feststeht', () => {
-        expect(gewinnBisMonat([monatMit(1, { lohnkosten: null })], 1)).toBeNull();
+    it('liefert ohne Lohnrecht null, weil „Bleibt übrig“ dann nicht feststeht', () => {
+        expect(bleibtUebrigBisMonat([monatMit(1, { lohnkosten: null })], 1)).toBeNull();
     });
 });

@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { DUMMY_NACHKALKULATION } from './hilfen/projektStub';
 import { blockiereFremdeNetzwerkzugriffe } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
@@ -58,6 +59,7 @@ async function stubbeProjektApi(page: Page, aufrufe: Aufruf[]) {
         }
         if (path === '/api/projekte' && method === 'GET') return json(route, { projekte: [], gesamt: 0 });
         if (path === '/api/projekte/freigabe-status') return json(route, {});
+        if (path === `/api/projekte/${PROJEKT_ID}/nachkalkulation`) return json(route, DUMMY_NACHKALKULATION);
         if (path === `/api/projekte/${PROJEKT_ID}`) return json(route, DUMMY_PROJEKT);
         if (path === `/api/projekte/${PROJEKT_ID}/notizen` && method === 'POST') {
             return json(route, { status: 403, message: KEIN_MITARBEITER }, 403);

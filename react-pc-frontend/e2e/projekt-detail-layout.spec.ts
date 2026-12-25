@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung, keinHorizontalerUeberlauf, keinTextGekuerzt, keinTextLaeuftUeber } from './hilfen/design';
 import { spacelosesWort } from './hilfen/testdaten';
-import { BAUVORHABEN, DUMMY_AUSGANGSDOKUMENT, DUMMY_EINGANGSRECHNUNG, DUMMY_PROJEKT, PROJEKT_ID, json, stubProjektApi } from './hilfen/projektStub';
+import { BAUVORHABEN, DUMMY_AUSGANGSDOKUMENT, DUMMY_EINGANGSRECHNUNG, DUMMY_NACHKALKULATION, DUMMY_PROJEKT, PROJEKT_ID, json, stubProjektApi } from './hilfen/projektStub';
 
 /**
  * Task 3 (Abschnitt 3) aus docs/superpowers/plans/2026-09-05-layout-14-zoll.md:
@@ -275,6 +275,7 @@ test.describe('Projekt-Reiterleiste: Messung mit zweistelligen Zaehlern (kein Fi
             if (pfad === '/api/projekte' && methode === 'GET') return json(route, { projekte: [], gesamt: 0 });
             if (pfad === '/api/projekte/jahre') return json(route, []);
             if (pfad === '/api/projekte/freigabe-status') return json(route, {});
+            if (pfad === `/api/projekte/${PROJEKT_ID}/nachkalkulation`) return json(route, DUMMY_NACHKALKULATION);
             if (pfad === `/api/projekte/${PROJEKT_ID}`) {
                 return json(route, {
                     ...DUMMY_PROJEKT,
@@ -515,6 +516,7 @@ test.describe('ProjektEditor: sieben min-w-0-Attrappen aus Task 12 (Nacharbeit A
             if (pfad === '/api/projekte' && methode === 'GET') return json(route, { projekte: [], gesamt: 0 });
             if (pfad === '/api/projekte/jahre') return json(route, []);
             if (pfad === '/api/projekte/freigabe-status') return json(route, {});
+            if (pfad === `/api/projekte/${PROJEKT_ID}/nachkalkulation`) return json(route, DUMMY_NACHKALKULATION);
             if (pfad === `/api/projekte/${PROJEKT_ID}`) {
                 return json(route, {
                     ...DUMMY_PROJEKT,
@@ -671,6 +673,7 @@ test.describe('ProjektEditor: zwei stille Kuerzungen im Rechnungs-Dialog (Nachar
             if (pfad === '/api/projekte' && methode === 'GET') return json(route, { projekte: [], gesamt: 0 });
             if (pfad === '/api/projekte/jahre') return json(route, []);
             if (pfad === '/api/projekte/freigabe-status') return json(route, {});
+            if (pfad === `/api/projekte/${PROJEKT_ID}/nachkalkulation`) return json(route, DUMMY_NACHKALKULATION);
             if (pfad === `/api/projekte/${PROJEKT_ID}`) return json(route, DUMMY_PROJEKT);
             if (pfad === `/api/projekte/${PROJEKT_ID}/notizen`) return json(route, []);
             if (pfad === `/api/projekte/${PROJEKT_ID}/dokumente`) return json(route, []);

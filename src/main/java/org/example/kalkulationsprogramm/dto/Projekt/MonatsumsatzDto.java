@@ -4,7 +4,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * Ein Monat der Erfolgsanalyse: nur echtes Geld. Gewinn = Umsatz netto − {@link #lieferantenkosten}
+ * Ein Monat der Erfolgsanalyse: nur echtes Geld. „Bleibt übrig“ = Umsatz netto − {@link #lieferantenkosten}
  * − {@link #lohnkosten} − {@link #festeKosten} (rechnet das Frontend). Arbeitsstunden × Stundensatz zählen hier nicht – die
  * stehen in der Nachkalkulation je Projekt.
  */

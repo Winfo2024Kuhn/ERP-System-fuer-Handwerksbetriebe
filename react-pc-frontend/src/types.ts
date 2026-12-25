@@ -24,8 +24,10 @@ export interface KundeStatistik {
   anfrageAnzahl: number;
   emailAdresseAnzahl: number;
   letzteAktivitaet?: string;
+  /** Brutto. */
   gesamtUmsatz?: number;
-  gesamtGewinn?: number;
+  /** Summe der Nachkalkulationen aller Projekte, netto gerechnet. */
+  gesamtErgebnis?: number;
 }
 
 /** Schlanke Projekt-Karte für die Kunden-Detailseite (Backend: KundeProjektKurzDto). */

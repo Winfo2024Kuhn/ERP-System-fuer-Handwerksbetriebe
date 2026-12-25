@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { DUMMY_NACHKALKULATION } from './hilfen/projektStub';
 import fs from 'node:fs';
 import path from 'node:path';
 import { keineUeberschneidungen, uebergaengeAusklingenLassen } from './hilfen/design';
@@ -139,6 +140,7 @@ async function stubProjektApi(page: Page) {
         }
         if (pfad === '/api/projekte/jahre') return json(route, []);
         if (pfad === '/api/projekte/freigabe-status') return json(route, {});
+        if (pfad === `/api/projekte/${PROJEKT_ID}/nachkalkulation`) return json(route, DUMMY_NACHKALKULATION);
         if (pfad === `/api/projekte/${PROJEKT_ID}`) return json(route, DUMMY_PROJEKT);
         if (pfad === `/api/projekte/${PROJEKT_ID}/notizen`) return json(route, []);
         if (pfad === `/api/projekte/${PROJEKT_ID}/dokumente`) return json(route, []);

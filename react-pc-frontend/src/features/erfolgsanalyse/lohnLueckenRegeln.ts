@@ -5,11 +5,11 @@ import type { FehlendeLohnabrechnung } from './erfolgsanalyseTypen';
 export const SICHTBAR_ANFANGS = 5;
 
 export const kopfText = (anzahl: number) => (anzahl === 1
-    ? 'Es fehlt 1 Lohnabrechnung. Der Gewinn ist dadurch zu hoch.'
-    : `Es fehlen ${anzahl} Lohnabrechnungen. Der Gewinn ist dadurch zu hoch.`);
+    ? 'Es fehlt 1 Lohnabrechnung. „Bleibt übrig“ ist dadurch zu hoch.'
+    : `Es fehlen ${anzahl} Lohnabrechnungen. „Bleibt übrig“ ist dadurch zu hoch.`);
 
 export const keineImJahrText = (jahr: number) =>
-    `Für ${jahr} sind keine Lohnabrechnungen hinterlegt. Die Löhne fehlen in den Ausgaben, der Gewinn ist dadurch zu hoch.`;
+    `Für ${jahr} sind keine Lohnabrechnungen hinterlegt. Die Löhne fehlen in den Ausgaben, „Bleibt übrig“ ist dadurch zu hoch.`;
 
 const zeitraum = (e: FehlendeLohnabrechnung) => `${monatsName(e.monat)} ${e.jahr}`;
 

@@ -73,6 +73,7 @@ import { ErsatzHinweis } from '../features/ausgangsdokumente/ErsatzHinweis';
 import { leseFehlermeldung } from '../lib/apiFehler';
 import { projektZumBearbeiten } from '../lib/projektBearbeiten';
 import { ProjektKopf } from '../features/projekt/ProjektKopf';
+import { useNachkalkulation } from '../features/projekt/useNachkalkulation';
 import { DecimalInput } from '../components/ui/decimal-input';
 import { validateMoneyDraft } from '../features/finanzen/moneyDrafts';
 import DocumentPreviewModal from '../components/DocumentPreviewModal';
@@ -1037,41 +1038,12 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
         }
     };
 
-    // Calculate totals
-    const arbeitskosten = useMemo(() => {
-        if (!projekt.zeiten) return 0;
-        return projekt.zeiten.reduce((sum, z) => sum + ((z.anzahlInStunden ?? 0) * (z.stundensatz ?? 0)), 0);
-    }, [projekt.zeiten]);
-
-    const materialkostenSum = useMemo(() => {
-        if (!projekt.materialkosten) return 0;
-        return projekt.materialkosten.reduce((sum, m) => sum + (m.betrag ?? 0), 0);
-    }, [projekt.materialkosten]);
-
-    // Nur Ware aus dem eigenen Lager ist bereits bezahlt und zaehlt sofort.
-    // Bestellte Ware kommt spaeter ueber die Lieferantenrechnung ins Projekt
-    // (siehe eingangsrechnungenSum) - beides zu zaehlen hiesse doppelt zaehlen.
-    const artikelkosten = useMemo(() => {
-        if (!projekt.artikel) return 0;
-        return projekt.artikel
-            .filter(a => a.ausLager)
-            .reduce((sum, a) => sum + (a.gesamtpreis ?? a.preisProStueck ?? 0), 0);
-    }, [projekt.artikel]);
-
     // Eingangsrechnungen-Summe (zugeordnete Lieferantenrechnungen)
     const eingangsrechnungenSum = useMemo(() => {
         return eingangsrechnungen.reduce((sum, er) => sum + (er.berechneterBetrag ?? 0), 0);
     }, [eingangsrechnungen]);
 
-    // Gesamte Materialkosten inkl. Eingangsrechnungen
-    const gesamtMaterialkosten = materialkostenSum + artikelkosten + eingangsrechnungenSum;
-
-    const nettoPreis = projekt.nettoPreis ?? 0;
-
-    // Gewinn = Nettopreis - Arbeitskosten - Materialkosten/Artikel/Eingangsrechnungen
-    const gewinn = useMemo(() => {
-        return nettoPreis - arbeitskosten - gesamtMaterialkosten;
-    }, [nettoPreis, arbeitskosten, gesamtMaterialkosten]);
+    const nachkalkulation = useNachkalkulation(projekt);
 
     const kundeDto = projekt.kundeDto;
     const kundenEmails = (() => {
@@ -1087,7 +1059,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
         <ProjektKopf
             projekt={projekt}
             adresse={adresse}
-            zahlen={{ brutto: projekt.bruttoPreis, netto: projekt.nettoPreis, arbeitskosten, material: gesamtMaterialkosten, gewinn }}
+            zahlen={{ brutto: projekt.bruttoPreis, netto: projekt.nettoPreis, nachkalkulation }}
             onBack={onBack}
             onEdit={onEdit}
             onZusammenfuehren={openAnfrageMergeDialog}
@@ -1632,7 +1604,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                         )}
                     </div>
 
-                    {/* Hinweis: Eingangsrechnungen-Summe fließt weiterhin in die Nachkalkulation ein (siehe gesamtMaterialkosten) */}
+                    {/* Zugeordnete Eingangsrechnungen zählen in der Nachkalkulation zum Material (rechnet der Server). */}
                     {eingangsrechnungen.length > 0 && (
                         <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800">
                             <span className="font-medium">Hinweis:</span> {eingangsrechnungen.length} Eingangsrechnung{eingangsrechnungen.length !== 1 ? 'en' : ''} ({formatCurrency(eingangsrechnungenSum)}) — siehe Reiter &quot;Geschäftsdokumente&quot;
@@ -3428,6 +3400,7 @@ function trackProjektAccess(id: number) {
 }
 
 export default function ProjektEditor() {
+    const toast = useToast();
     const [searchParams, setSearchParams] = useSearchParams();
     const [viewMode, setViewMode] = useState<'list' | 'detail'>('list');
     const [projekte, setProjekte] = useState<Projekt[]>([]);
@@ -3703,12 +3676,11 @@ export default function ProjektEditor() {
                         // Reload project details to stay in detail view
                         try {
                             const res = await fetch(`/api/projekte/${selectedProjekt.id}`);
-                            if (res.ok) {
-                                const updated = await res.json();
-                                setSelectedProjekt(updated);
-                            }
+                            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                            setSelectedProjekt(await res.json());
                         } catch (err) {
                             console.error('Projekt konnte nicht neu geladen werden:', err);
+                            toast.error('Projekt konnte nicht neu geladen werden. Die Zahlen oben sind vielleicht veraltet.');
                         }
                     }}
                 />

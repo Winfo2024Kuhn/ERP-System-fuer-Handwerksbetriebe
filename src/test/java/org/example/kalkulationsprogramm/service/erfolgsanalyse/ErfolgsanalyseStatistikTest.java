@@ -12,10 +12,9 @@ import java.util.List;
 
 import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.Projekt;
-import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.Projekt.ConversionRateDto;
 import org.example.kalkulationsprogramm.dto.Projekt.UmsatzStatistikDto;
-import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
+import org.example.kalkulationsprogramm.service.nachkalkulation.ProjektNachkalkulationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -25,6 +24,7 @@ class ErfolgsanalyseStatistikTest {
     private ErfolgsanalyseRechnungen rechnungen;
     private ErfolgsanalyseMonate monate;
     private KonversionRechnung konversion;
+    private ProjektNachkalkulationService nachkalkulation;
     private ErfolgsanalyseStatistik statistik;
 
     @BeforeEach
@@ -32,7 +32,8 @@ class ErfolgsanalyseStatistikTest {
         rechnungen = mock(ErfolgsanalyseRechnungen.class);
         monate = mock(ErfolgsanalyseMonate.class);
         konversion = mock(KonversionRechnung.class);
-        statistik = new ErfolgsanalyseStatistik(rechnungen, monate, konversion, TestSteuer.nettopreise(Steuerart.REGEL));
+        nachkalkulation = mock(ProjektNachkalkulationService.class);
+        statistik = new ErfolgsanalyseStatistik(rechnungen, monate, konversion, nachkalkulation);
     }
 
     private static UmsatzRechnung rechnung(int jahr, int monat, double netto) {
@@ -74,9 +75,6 @@ class ErfolgsanalyseStatistikTest {
         assertThat(dto.getTopKunden().get(0).getUmsatzNetto()).isEqualTo(500.00, offset(0.001));
         assertThat(dto.getOrtHeatmap()).hasSize(1);
         assertThat(dto.getOrtHeatmap().get(0).getUmsatz()).isEqualTo(500.00, offset(0.001));
-        assertThat(dto.getKategoriePerformance()).hasSize(1);
-        assertThat(dto.getKategoriePerformance().get(0).getUmsatz()).isEqualTo(500.00, offset(0.001));
-        assertThat(dto.getKategoriePerformance().get(0).getUmsatzVorjahr()).isEqualTo(300.00, offset(0.001));
         assertThat(dto.getKategorien()).isEmpty();
     }
 

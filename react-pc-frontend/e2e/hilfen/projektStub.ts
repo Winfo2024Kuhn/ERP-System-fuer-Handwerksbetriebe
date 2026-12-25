@@ -78,6 +78,12 @@ export const DUMMY_PROJEKT = {
     emailAnzahl: 0,
 };
 
+/**
+ * Nachkalkulation vom Server. Die Zahlen gehen absichtlich nicht aus DUMMY_PROJEKT und der
+ * Eingangsrechnung hervor: Zeigt der Kopf etwas anderes, rechnet der Browser wieder selbst.
+ */
+export const DUMMY_NACHKALKULATION = { netto: 105042.02, arbeitskosten: 61000, material: 40042.02, ergebnis: 4000 };
+
 /** Stubbt alle /api-Routen fuer den Deep-Link auf die Projekt-Detailseite (Vorbild: Task 2). */
 export async function stubProjektApi(page: Page) {
     await page.route('**/api/**', (route) => {
@@ -104,6 +110,7 @@ export async function stubProjektApi(page: Page) {
         if (pfad === '/api/projekte/jahre') return json(route, []);
         if (pfad === '/api/projekte/freigabe-status') return json(route, {});
         if (pfad === `/api/projekte/${PROJEKT_ID}`) return json(route, DUMMY_PROJEKT);
+        if (pfad === `/api/projekte/${PROJEKT_ID}/nachkalkulation`) return json(route, DUMMY_NACHKALKULATION);
         if (pfad === `/api/projekte/${PROJEKT_ID}/notizen`) return json(route, []);
         if (pfad === `/api/projekte/${PROJEKT_ID}/dokumente`) return json(route, []);
         if (pfad === `/api/projekte/${PROJEKT_ID}/eingangsrechnungen`) return json(route, [DUMMY_EINGANGSRECHNUNG]);

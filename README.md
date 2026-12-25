@@ -63,12 +63,12 @@ Die Demo ist ein erfundener Metallbaubetrieb: 3 Anfragen, 5 laufende und 30 abge
 
 <table>
   <tr>
-    <td width="50%"><img src="assets/screenshots/projekt-nachkalkulation.png" alt="Projekt mit Nachkalkulation" /><br /><sub>Projekt mit Nachkalkulation: Stunden nach Arbeitsgang und Mitarbeiter, Gewinn laufend gerechnet</sub></td>
+    <td width="50%"><img src="assets/screenshots/projekt-nachkalkulation.png" alt="Projekt mit Nachkalkulation" /><br /><sub>Projekt mit Nachkalkulation: Stunden nach Arbeitsgang und Mitarbeiter, Ergebnis laufend gerechnet</sub></td>
     <td width="50%"><img src="assets/screenshots/kategorie-analyse.png" alt="Zeitanalyse je Produktkategorie" /><br /><sub>Zeitanalyse je Produktkategorie: Fixzeit und Stunden pro Meter aus abgeschlossenen Projekten</sub></td>
   </tr>
   <tr>
     <td><img src="assets/screenshots/dokumenteditor.png" alt="Dokumenteditor" /><br /><sub>Dokumenteditor: Leistungen aus dem Katalog, PDF-Vorschau daneben</sub></td>
-    <td><img src="assets/screenshots/erfolgsanalyse.png" alt="Erfolgsanalyse" /><br /><sub>Erfolgsanalyse: Umsatz, Kosten und Gewinn je Jahr und Kunde</sub></td>
+    <td><img src="assets/screenshots/erfolgsanalyse.png" alt="Erfolgsanalyse" /><br /><sub>Erfolgsanalyse: Umsatz, Kosten und was übrig bleibt, je Jahr und Kunde</sub></td>
   </tr>
   <tr>
     <td><img src="assets/screenshots/projekte.png" alt="Projektübersicht" /><br /><sub>Projektübersicht mit Status, Auftragsnummer und Auftragswert</sub></td>

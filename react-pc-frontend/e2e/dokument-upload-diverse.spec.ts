@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { DUMMY_NACHKALKULATION } from './hilfen/projektStub';
 import { designPruefung } from './hilfen/design';
 import { PIXEL_PNG } from './hilfen/api';
 
@@ -75,6 +76,7 @@ async function stubbeProjektApi(page: Page, vorhanden: object[] = []): Promise<M
         }
         if (pfad === '/api/projekte' && methode === 'GET') return json(route, { projekte: [], gesamt: 0 });
         if (pfad === '/api/projekte/freigabe-status') return json(route, {});
+        if (pfad === `/api/projekte/${PROJEKT_ID}/nachkalkulation`) return json(route, DUMMY_NACHKALKULATION);
         if (pfad === `/api/projekte/${PROJEKT_ID}`) return json(route, DUMMY_PROJEKT);
         if (pfad === `/api/projekte/${PROJEKT_ID}/dokumente`) {
             if (methode === 'POST') {

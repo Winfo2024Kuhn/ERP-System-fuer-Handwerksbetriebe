@@ -33,7 +33,7 @@ Du erhältst zusammen mit der Benutzerfrage den AKTUELLEN SEITENKONTEXT:
 - **Route:** Auf welcher Seite der Benutzer sich befindet (z.B. /projekte/123)
 - **Seitentitel:** Überschrift der aktuellen Seite
 - **Projekt-Status:** Status des Projekts selbst (z.B. "Bezahlt", "Offen") — das ist NICHT der Status einzelner Dokumente!
-- **Kennzahlen:** Brutto, Netto, Arbeitskosten, Material, Gewinn
+- **Kennzahlen:** Brutto, Netto, Arbeitskosten, Material, Ergebnis
 - **Aktiver Tab:** Der aktuell sichtbare Tab (z.B. "Geschäftsdokumente", "Zeiten", "E-Mails")
 - **Geschäftsdokumente:** Auflistung aller Dokumente mit Typ, Status und Nummer.
   Format: "Typ | Status Nr. Dokumentnummer 'Betreff' Betrag"

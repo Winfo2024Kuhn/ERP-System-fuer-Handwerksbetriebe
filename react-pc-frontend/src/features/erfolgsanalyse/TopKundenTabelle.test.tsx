@@ -22,6 +22,14 @@ describe('TopKundenTabelle', () => {
         expect(screen.getByRole('button', { name: 'Mehr zu: Ergebnis laut Nachkalkulation' })).toBeVisible();
     });
 
+    it('erklärt, welches Material zählt und dass sich die Zahl nicht zu „Bleibt übrig“ dazurechnen lässt', async () => {
+        render(<TopKundenTabelle kunden={kunden} zeitraum="2026" />);
+
+        await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Ergebnis laut Nachkalkulation' }));
+        expect(await screen.findByText(/von Hand eingetragene Kosten, Ware aus dem eigenen Lager und zugeordnete Lieferantenrechnungen/)).toBeVisible();
+        expect(screen.getByText(/Sie ist ein kalkulierter Wert mit Stundensätzen und lässt sich nicht zu „Bleibt übrig“ oben dazurechnen\./)).toBeVisible();
+    });
+
     it('sortiert per Knopf nach dem Ergebnis laut Nachkalkulation', async () => {
         render(<TopKundenTabelle kunden={kunden} zeitraum="2026" />);
         expect(namenInReihenfolge()).toEqual(['Max Mustermann', 'Erika Musterfrau']);

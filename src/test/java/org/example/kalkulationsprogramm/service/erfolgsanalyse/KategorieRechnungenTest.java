@@ -3,30 +3,24 @@ package org.example.kalkulationsprogramm.service.erfolgsanalyse;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.data.Offset.offset;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.Produktkategorie;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.domain.ProjektProduktkategorie;
 import org.example.kalkulationsprogramm.domain.Verrechnungseinheit;
-import org.example.kalkulationsprogramm.dto.Projekt.KategoriePerformanceDto;
 import org.example.kalkulationsprogramm.dto.Projekt.KategorieUmsatzVergleichDto;
 import org.example.kalkulationsprogramm.dto.Projekt.OrtHeatmapDto;
-import org.example.kalkulationsprogramm.service.steuer.ProjektNettopreise;
 import org.junit.jupiter.api.Test;
 
 /**
- * Kategorien (Projektanzahl), Kategorie-Performance und Orte der Erfolgsanalyse: netto aus den gestellten
- * Rechnungen, nur Rechnungen mit Projekt.
+ * Kategorien (Projektanzahl) und Orte der Erfolgsanalyse: aus den gestellten Rechnungen, nur Rechnungen mit
+ * Projekt.
  */
 class KategorieRechnungenTest {
-
-    private static final ProjektNettopreise REGEL = new ProjektNettopreise(Map.of(), new BigDecimal("0.19"));
 
     private static final Produktkategorie GELAENDER = kategorie("Geländer", null);
     private static final Produktkategorie TREPPEN = kategorie("Treppen", null);
@@ -48,7 +42,6 @@ class KategorieRechnungenTest {
         Projekt projekt = new Projekt();
         projekt.setId(id);
         projekt.setKundenId(kunde);
-        projekt.setBruttoPreis(new BigDecimal("1190.00"));
         List<ProjektProduktkategorie> zuordnungen = new ArrayList<>();
         for (Produktkategorie k : kategorien) {
             ProjektProduktkategorie ppk = new ProjektProduktkategorie();
@@ -83,30 +76,6 @@ class KategorieRechnungenTest {
         assertThat(ergebnis.get(0).getVerrechnungseinheit()).isNotBlank();
         assertThat(ergebnis.get(1).getDiesesJahr()).isEqualTo(1);
         assertThat(ergebnis.get(1).getLetztesJahr()).isZero();
-    }
-
-    @Test
-    void kategoriePerformanceSummiertNettoUndZaehltProjekteEinmal() {
-        Projekt eins = projekt(1L, "Würzburg", "97070", kategorie("Handlauf", GELAENDER));
-        Projekt ohneKategorie = projekt(2L, "Würzburg", "97070");
-        Projekt vorjahr = projekt(3L, "Würzburg", "97070", GELAENDER);
-
-        List<KategoriePerformanceDto> ergebnis = KategoriePerformanceRechnung.berechne(
-                List.of(rechnung(1000, eins), rechnung(-200, eins), rechnung(500, ohneKategorie),
-                        rechnung(99, null)),
-                List.of(rechnung(700, vorjahr)), REGEL);
-
-        KategoriePerformanceDto gelaender = ergebnis.stream()
-                .filter(k -> k.getKategorieName().equals("Geländer")).findFirst().orElseThrow();
-        assertThat(gelaender.getUmsatz()).isEqualTo(800.00, offset(0.001));
-        assertThat(gelaender.getStueckzahl()).isEqualTo(1);
-        // Auftragspreis 1190 brutto = 1000 netto, ohne Stunden und Material
-        assertThat(gelaender.getGewinn()).isEqualTo(1000.00, offset(0.001));
-        assertThat(gelaender.getUmsatzVorjahr()).isEqualTo(700.00, offset(0.001));
-        assertThat(gelaender.getStueckzahlVorjahr()).isEqualTo(1);
-        assertThat(ergebnis).extracting(KategoriePerformanceDto::getKategorieName)
-                .containsExactly("Geländer", "Ohne Kategorie");
-        assertThat(KategoriePerformanceRechnung.berechne(List.of(), List.of(), REGEL)).isEmpty();
     }
 
     @Test

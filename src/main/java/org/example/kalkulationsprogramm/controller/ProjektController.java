@@ -4,7 +4,6 @@ import org.example.kalkulationsprogramm.config.MobilePrincipal;
 import org.example.kalkulationsprogramm.service.MobileObjectAccessService;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -56,6 +55,7 @@ import org.example.kalkulationsprogramm.service.DateiSpeicherService;
 import org.example.kalkulationsprogramm.service.DokumentFreigabeService;
 import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentKette;
+import org.example.kalkulationsprogramm.service.nachkalkulation.Lieferantenanteile;
 import org.example.kalkulationsprogramm.service.PdfAiExtractorService;
 import org.example.kalkulationsprogramm.service.erfolgsanalyse.ErfolgsanalyseAbfrage;
 import org.example.kalkulationsprogramm.service.nummern.AuftragsnummerVorschau;
@@ -525,12 +525,8 @@ public class ProjektController {
                     dto.geschaeftsdokumentId = gd.getId();
                     dto.dokumentNummer = gd.getDokumentNummer();
                     dto.gesamtbetrag = gd.getBetragNetto();
-                    // berechneterBetrag dynamisch aus Netto neu berechnen – korrigiert brutto-basierte Altdaten
-                    if (gd.getBetragNetto() != null && anteil.getProzent() != null) {
-                        dto.berechneterBetrag = gd.getBetragNetto()
-                                .multiply(BigDecimal.valueOf(anteil.getProzent()))
-                                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-                    }
+                    dto.berechneterBetrag = Lieferantenanteile.betrag(gd.getBetragNetto(), anteil.getProzent(),
+                            anteil.getBerechneterBetrag());
                     if (gd.getDokumentDatum() != null) {
                         dto.dokumentDatum = gd.getDokumentDatum();
                     }
@@ -570,16 +566,10 @@ public class ProjektController {
                         ad.kostenstelleName = a.getKostenstelle().getBezeichnung();
                     }
                     ad.prozent = a.getProzent();
-                    // berechneterBetrag aus Netto des Dokuments berechnen (korrigiert Altdaten)
                     BigDecimal nettoFuerAnteil = (a.getDokument() != null && a.getDokument().getGeschaeftsdaten() != null)
                             ? a.getDokument().getGeschaeftsdaten().getBetragNetto() : null;
-                    if (nettoFuerAnteil != null && a.getProzent() != null) {
-                        ad.berechneterBetrag = nettoFuerAnteil
-                                .multiply(BigDecimal.valueOf(a.getProzent()))
-                                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-                    } else {
-                        ad.berechneterBetrag = a.getBerechneterBetrag();
-                    }
+                    ad.berechneterBetrag = Lieferantenanteile.betrag(nettoFuerAnteil, a.getProzent(),
+                            a.getBerechneterBetrag());
                     ad.beschreibung = a.getBeschreibung();
                     ad.zugeordnetAm = a.getZugeordnetAm();
                     if (a.getZugeordnetVon() != null) {

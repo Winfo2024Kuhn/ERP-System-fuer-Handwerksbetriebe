@@ -35,6 +35,11 @@ async function stubProjektApi(page: Page, start: { materialkosten: Eintrag[]; pr
         projektArt: stand.projektArt,
         materialkosten: stand.materialkosten, artikel: [], produktkategorien: [], zeiten: [], emails: [],
     });
+    // Der Server rechnet: Hier kommen 1.000 € Lieferantenrechnungen dazu, die der Browser nicht kennt.
+    const nachkalkulation = () => {
+        const material = 1000 + stand.materialkosten.reduce((s, m) => s + m.betrag, 0);
+        return { netto: 4201.68, arbeitskosten: 500, material, ergebnis: 3701.68 - material };
+    };
 
     await page.route('**/api/**', (route) => {
         const request = route.request();
@@ -74,6 +79,7 @@ async function stubProjektApi(page: Page, start: { materialkosten: Eintrag[]; pr
             if (typeof body.projektArt === 'string' && body.projektArt) stand.projektArt = body.projektArt;
             return json(route, projekt());
         }
+        if (pfad === `/api/projekte/${PROJEKT_ID}/nachkalkulation`) return json(route, nachkalkulation());
         if (pfad === `/api/projekte/${PROJEKT_ID}`) return json(route, projekt());
         if (pfad === '/api/projekte/auftragsnummer-verfuegbar') return json(route, { verfuegbar: true });
         if (pfad === '/api/ausgangs-dokumente/freigabe-status' || pfad === '/api/projekte/freigabe-status') return json(route, {});
@@ -97,6 +103,8 @@ test('Kosten erfassen hängt einen Eintrag an und lässt die bisherigen stehen',
     const mitschrift = await stubProjektApi(page, { materialkosten: [KLEINMATERIAL, SCHRAUBEN], projektArt: 'PAUSCHAL' });
     await page.goto(`/projekte?projektId=${PROJEKT_ID}&tab=materialkosten`);
     await expect(page.getByText('Kleinmaterial', { exact: true })).toBeVisible();
+    const ergebnis = page.getByText('Ergebnis', { exact: true }).locator('xpath=..');
+    await expect(ergebnis).toContainText(/2\.684,98\s€/);
     await setzeReloadMarke(page);
 
     await page.getByRole('button', { name: 'Kosten erfassen' }).click();
@@ -117,6 +125,8 @@ test('Kosten erfassen hängt einen Eintrag an und lässt die bisherigen stehen',
         await expect(page.getByText(text, { exact: true })).toBeVisible();
     }
     await expect(page.getByRole('button', { name: 'Material (3)' })).toBeVisible();
+    // Das Ergebnis im Kopf kommt frisch vom Server.
+    await expect(ergebnis).toContainText(/2\.676,99\s€/);
     expect(await ohneReload(page)).toBe(true);
 });
 

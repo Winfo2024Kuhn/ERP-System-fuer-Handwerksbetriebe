@@ -10,7 +10,7 @@ import { erwarteteKartenspalten } from './hilfen/testdaten';
  *
  * Befund 2, Kopfzeile (Kundeneditor.tsx): Bei einem langen Kundennamen
  * ("Wohnungsbaugesellschaft Beispielstadt Nord mbH und Co. Verwaltungs KG")
- * schrumpften die Kennzahlen-Kaesten "Gesamtumsatz" und "Gewinn" bei 1440px
+ * schrumpften die Kennzahlen-Kaesten "Gesamtumsatz" und "Ergebnis" bei 1440px
  * auf rund 26px -- Beschriftung und Betrag lagen uebereinander und ueber dem
  * Knopf "Bearbeiten" (siehe
  * docs/superpowers/specs/bilder/2026-09-04-layout-14-zoll/kunde-detail-langer-name-1440.png).
@@ -119,7 +119,7 @@ const DUMMY_KUNDE = {
         anfrageAnzahl: 1,
         emailAdresseAnzahl: 1,
         gesamtUmsatz: 225000,
-        gesamtGewinn: 42000,
+        gesamtErgebnis: 42000,
     },
     emailAnzahl: 0,
     projekte: [
@@ -214,22 +214,22 @@ test.describe('Kunden-Detailseite: Kopfzeile mit langem Kundennamen (Spec-Befund
         const bearbeiten = page.getByRole('button', { name: 'Bearbeiten' });
         await expect(bearbeiten).toBeVisible();
 
-        // Kern von Spec-Befund 2: die Kennzahl-Kaesten "Gesamtumsatz"/"Gewinn"
+        // Kern von Spec-Befund 2: die Kennzahl-Kaesten "Gesamtumsatz"/"Ergebnis"
         // duerfen nicht mehr auf ~26px zusammengequetscht werden. Gemessen am
         // umschliessenden Kasten (Elternelement der Beschriftung).
-        const gesamtumsatzKasten = page.getByText('Gesamtumsatz', { exact: true }).locator('xpath=..');
-        const gewinnKasten = page.getByText('Gewinn', { exact: true }).locator('xpath=..');
+        const gesamtumsatzKasten = page.getByText('Gesamtumsatz (brutto)', { exact: true }).locator('xpath=..');
+        const ergebnisKasten = page.getByText('Ergebnis', { exact: true }).locator('xpath=..');
         const gesamtumsatzBox = await gesamtumsatzKasten.boundingBox();
-        const gewinnBox = await gewinnKasten.boundingBox();
+        const ergebnisBox = await ergebnisKasten.boundingBox();
         expect(gesamtumsatzBox, 'Kasten "Gesamtumsatz" muss einen messbaren Rahmen haben').not.toBeNull();
-        expect(gewinnBox, 'Kasten "Gewinn" muss einen messbaren Rahmen haben').not.toBeNull();
+        expect(ergebnisBox, 'Kasten "Ergebnis" muss einen messbaren Rahmen haben').not.toBeNull();
         expect(
             gesamtumsatzBox!.width,
             `Kasten "Gesamtumsatz" ist auf ${gesamtumsatzBox!.width.toFixed(0)}px gequetscht (Spec-Befund 2 nennt 26px; min-w-[7rem] = 112px)`,
         ).toBeGreaterThanOrEqual(100);
         expect(
-            gewinnBox!.width,
-            `Kasten "Gewinn" ist auf ${gewinnBox!.width.toFixed(0)}px gequetscht (Spec-Befund 2 nennt 26px; min-w-[7rem] = 112px)`,
+            ergebnisBox!.width,
+            `Kasten "Ergebnis" ist auf ${ergebnisBox!.width.toFixed(0)}px gequetscht (Spec-Befund 2 nennt 26px; min-w-[7rem] = 112px)`,
         ).toBeGreaterThanOrEqual(100);
 
         // Reiterleiste: einzeilig, kein overflow-x-auto mehr (auch bei 1920
@@ -364,6 +364,14 @@ test.describe('Kunden-Detailseite: Kopfzeile mit langem Kundennamen (Spec-Befund
             mainUeberstand,
             `main laeuft ${mainUeberstand}px ueber (Design-Review Runde 2, Befund 4: 127px bei 1440, 7px bei 1920)`,
         ).toBeLessThanOrEqual(0);
+
+        // Erklaerung am Ergebnis: vollstaendig im Fenster, danach wieder zu.
+        await page.getByRole('button', { name: 'Mehr zu: Ergebnis' }).click();
+        const erklaerung = page.getByRole('dialog', { name: 'Ergebnis' });
+        await expect(erklaerung).toBeInViewport({ ratio: 1 });
+        await page.screenshot({ path: `test-results/design/kunde-ergebnis-info--${testInfo.project.name}.png` });
+        await page.keyboard.press('Escape');
+        await expect(erklaerung).toBeHidden();
 
         // Ebene 2: Screenshot + designPruefung inkl. strengePruefungen, muss
         // vor dem Fix an keinTextLaeuftUeber() scheitern (Kasten enger als der
