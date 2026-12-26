@@ -77,8 +77,8 @@ Die `SecurityConfig` hat fünf Filterketten, geprüft in dieser Reihenfolge:
 - `/api/firma/**` – außer lesend `GET /api/firma`, `GET /api/firma/umsatzsteuer`, `GET /api/firma/logo`,
   `GET /api/firma/steuerberater` und `GET /api/firma/steuerberater/*`, die dürfen alle Angemeldeten
 - `/api/settings/**`, `/api/frontend-users/**`, `/api/postfaecher/**`
-- `PUT /api/email/signatures/*/system-default`,
-  `PUT` und `DELETE /api/email/signatures/*/firmen-vorlage`
+- `/api/email/signatures/firmenstandard`, `/benutzer/**`, `/automatische-mails`, `/eigenes-html/**`, `/ki/**`
+  (alles unter `/api/email/signatures`, jede Methode, auch lesend); eigene Angaben unter `/meine` ändert jeder selbst
 - `POST`, `PUT`, `DELETE /api/formulare/**` – außer `POST /api/formulare/dokumentnummer`
 - `/api/verrechnungslohn/**` und `/api/bwa/**` – jede Methode, auch lesend (Lohnkosten je Mitarbeiter, Firmenzahlen; Vertrag in [`stundensatz-rechner-api.md`](stundensatz-rechner-api.md))
 - `POST /api/mahnwesen/lauf`
@@ -1361,29 +1361,49 @@ Versand von Geschäftsdokumenten per Mail.
 | `GET` | `/dokumenttypen` | Dokumenttypen für Vorlagen |
 | `GET` | `/placeholders` | Verfügbare Platzhalter |
 
-### EmailSignatureController
+### E-Mail-Signaturen
 
-**Basis-URL:** `/api/email/signatures`
+**Basis-URL:** `/api/email/signatures`. Der Admin legt **einen Firmenstandard** fest, das Programm erzeugt daraus die Signatur jedes aktiven Benutzers. Das HTML entsteht nur im Backend (`service/signatur/SignaturHtmlErzeuger`), auch für jede Vorschau. Fehler kommen als `{message}`.
 
-Firmen-Vorlage und System-Signatur dürfen nur Admins ändern.
+**`SignaturVerwaltungController`** *(alles nur Admin)*
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/` | Signaturen, die der Benutzer sehen darf |
-| `GET` | `/default` | Standard-Signatur zum Vorbelegen (Admins dürfen nach der eines anderen Benutzers fragen) |
-| `GET` | `/firmen-vorlagen` | Firmen-Vorlagen |
-| `PUT` | `/{id}/firmen-vorlage` | Signatur zur Firmen-Vorlage machen *(nur Admin)* |
-| `DELETE` | `/{id}/firmen-vorlage` | Signatur ist keine Firmen-Vorlage mehr *(nur Admin)* |
-| `GET` | `/system-default` | System-Signatur für automatische Mails |
-| `PUT` | `/{id}/system-default` | Signatur als System-Signatur festlegen *(nur Admin)* |
-| `PUT` | `/{id}/standard` | Eigene Standard-Signatur festlegen |
-| `DELETE` | `/standard` | Eigene Standard-Signatur entfernen |
-| `POST` | `/` | Signatur speichern |
-| `GET` | `/{id}/preview` | Vorschau |
-| `GET` | `/{id}` | Einzelne Signatur |
+| `GET` | `/firmenstandard` | `{vorhanden, daten, handyAusMitarbeiter, festnetzAusMitarbeiter, geaendertAm, geaendertVon, version}`. Ohne gespeicherten Standard: `vorhanden=false`, `version=null`, `daten` ist ein Vorschlag aus der letzten früheren Firmen-Vorlage, sonst aus den Firmendaten |
+| `PUT` | `/firmenstandard` | Body `{daten, handyAusMitarbeiter, festnetzAusMitarbeiter, version}` → `{standard, aktualisiert}`. Erneuert in derselben Transaktion die Signaturen aller aktiven Benutzer (`aktualisiert` = Anzahl). `name`, `position`, `abteilung`, `mobil`, `fotoUrl` werden immer geleert. 400 ohne Firmennamen oder bei ungültigen Angaben, 409 bei veralteter `version` |
+| `GET` | `/benutzer` | Aktive Benutzer nach Name, `?seite=0&groesse=25` (höchstens 100): `{eintraege[{profilId, name, mitarbeiterZugewiesen, hatPosition, hatFoto, angepasst, email}], gesamt, seite, seitenGroesse}` |
+| `GET`/`PUT` | `/benutzer/{profilId}` | Persönliche Angaben eines Benutzers, Felder wie `/meine`; 404, wenn es ihn nicht gibt oder er ausgeschaltet ist |
+| `POST` | `/benutzer/{profilId}/vorschau` | Person → `{html}`, speichert nichts |
+| `GET`/`PUT` | `/automatische-mails` | Signatur unter Mails, die das Programm selbst verschickt. Body `{daten}` → `{eingerichtet, mitFormular, daten, html}`. Unabhängig vom Firmenstandard. `mitFormular=false`: alte Signatur ohne Formulardaten, `daten` ist dann nur ein Vorschlag |
+| `POST` | `/eigenes-html/pruefen` | `{html}` → `{html, hinweise[]}`: bereinigt und sagt, was entfernt wurde oder fehlt. 400 bei leerem HTML oder über 200.000 Zeichen (ohne eingebettete Bilder) |
+| `POST` | `/eigenes-html/aus-aufbau` | `{daten}` → `{html}`: der gewählte Aufbau mit Platzhaltern als Ausgangspunkt |
+| `GET` | `/ki/stand` | `{verfuegbar, bilderMoeglich, hinweis}`; `hinweis` sagt, warum etwas nicht geht, sonst `null` |
+| `POST` | `/ki` | „Mit KI gestalten“, siehe unten |
+
+**`MeineSignaturController`** *(jeder Angemeldete; das Profil kommt nur aus der Anmeldung)*
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/meine` | `{profilId, firmenstandardVorhanden, mitarbeiterZugewiesen, fotoMoeglich, vorgabe, eigene, html}`; 404 ohne Benutzerprofil. Ohne Firmenstandard ist `html` die bisherige Signatur oder `null` |
+| `PUT` | `/meine` | Person `{name, position, abteilung, telefon, mobil, email, fotoUrl}`: `null` = automatisch, `""` = bewusst leer. 409, solange es keinen Firmenstandard gibt |
+| `POST` | `/meine/vorschau` | Person → `{html}`, speichert nichts |
+| `POST` | `/vorschau` | `{daten}` → `{html}` |
+| `GET` | `/layouts` | Die fünf Aufbauten mit Beispieldaten: `[{id, html}]` (feste Menge, ohne Seiten) |
+
+**`EmailSignatureController`** *(nur lesen; eigene und die eigene Standard-Signatur, Admins alle, sonst 404)*
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/default` | `{id, name, html}` zum Vorbelegen einer neuen Mail, 204 ohne Signatur (Admins dürfen nach der eines anderen Benutzers fragen) |
 | `GET` | `/{id}/images/{imageId}` | Bild einer alten Signatur |
-| `DELETE` | `/{id}` | Signatur löschen |
-| `DELETE` | `/{id}/images/{imageId}` | Bild einer Signatur löschen |
+
+**Vorgaben** (`vorgabe`, wenn der Benutzer nichts selbst festlegt): Name = Vor- und Nachname des Mitarbeiters, sonst Anzeigename. Abteilung nur, wenn er genau eine hat. E-Mail = eigenes Postfach, sonst Firmen-E-Mail des Standards, nie die E-Mail aus dem Mitarbeiter. Telefon = Firmennummer, Handy = leer; Nummern aus dem Mitarbeiter nur mit `festnetzAusMitarbeiter` bzw. `handyAusMitarbeiter` (beide anfangs aus, es sind oft private Nummern).
+
+**`daten`:** `version, vorlage, name, position, abteilung, firma, telefon, mobil, fax, email, website, adresse, slogan, zusatz, fotoUrl, logoUrl, bannerUrl, bannerLink, social{facebook, instagram, linkedin, whatsapp}, akzentfarbe, schriftart, eigenesHtml`. `vorlage`: `klassisch-foto`, `modern-balken`, `kompakt`, `banner`, `schlicht`, `eigenes-html`. Grenzen: Textfeld 300 Zeichen, `zusatz` 2.000, Bild als data-URI (PNG, JPG, GIF, WebP) höchstens 1 MB oder als https-Link (`http://` ergibt 400), alles zusammen 3 Mio. Zeichen.
+
+**Eigenes HTML** (`vorlage="eigenes-html"`): Platzhalter `{{NAME}} {{POSITION}} {{ABTEILUNG}} {{TELEFON}} {{TELEFON_LINK}} {{MOBIL}} {{MOBIL_LINK}} {{FAX}} {{EMAIL}} {{EMAIL_LINK}} {{FIRMA}} {{ADRESSE}} {{WEBSITE}} {{WEBSITE_LINK}} {{SLOGAN}} {{ZUSATZ}} {{FARBE}}`, als Bildquelle `{{FOTO}} {{LOGO}} {{BANNER}}`. Leerzeichen in den Klammern (`{{ NAME }}`) entfernt das Programm. Ein Element mit `data-wenn="MOBIL"` fällt samt Inhalt weg, wenn die Angabe fehlt; Bilder ohne Quelle fallen immer weg. Entfernt werden Skripte, `<style>`, Formulare, SVG, `on…`-Attribute, nachladendes CSS (`url(…)`, `image-set(…)`, Adressen mit `//`), Bilder ohne `https://` und Links ohne vollständige Adresse; `hinweise` nennt es.
+
+**`POST /ki`:** `{wunsch, daten, verlauf[{wunsch, antwort}], bilder[{name, dataUri}]}` → `{html, antwort, hinweise[]}`. Speichert nichts. Läuft über `KiFunktion.SIGNATUR_GESTALTEN`, **Standard aus**, bis ein Admin sie unter Einstellungen → KI-Funktionen einschaltet. An die KI gehen Wunsch, Verlauf, das HTML und ausdrücklich mitgegebene Musterbilder. Links sowie Logo, Foto und Banner aus dem Entwurf ersetzt `SignaturKiMaskierung` vorher immer durch Marken. Firmenangaben, Nummern und Adressen ersetzt sie, soweit das Programm sie erkennt: auch in anderer Schreibweise und in Teilen, aber nicht, wenn eine Angabe über mehrere Elemente verteilt ist (`<b>Muster</b> GmbH`). Ein fest eingetippter Name und anderer freier Text gehen mit. HTML höchstens 60.000 Zeichen ohne eingebettete Bilder. Wunsch 3 bis 2.000 Zeichen, Verlauf höchstens 10 Runden. Musterbilder: höchstens 3, PNG/JPG/WebP (Typ wird am Inhalt geprüft), je höchstens 5 MB, zusammen 14 MB; sie werden weder gespeichert noch protokolliert. 400 bei ungültiger Eingabe oder wenn die KI keine Bilder ansehen kann, 503, wenn die KI aus oder nicht erreichbar ist oder nichts Brauchbares antwortet.
 
 ### EmailKiClassificationController
 
@@ -2317,10 +2337,12 @@ Bausteine im Muster: `{JJJJ}`, `{JJ}`, `{MM}`, `{KN}` (Kundennummer), `{KJ}` bis
 | `PUT` | `/anbieter/{typ}/modelle` | Modelle je Stufe |
 | `GET` | `/modelle` | Chat-Modelle aller Anbieter mit Schlüssel |
 | `PUT` | `/funktionen/{funktion}` | Anbieter und Modell für eine Funktion |
-| `PUT` | `/funktionen/{funktion}/zustimmung` | Zustimmungspflichtige Funktion (`BWA_AUSLESEN`, `SPAM_PRUEFUNG`) ein-/ausschalten, Body `{zugestimmt}` |
+| `PUT` | `/funktionen/{funktion}/zustimmung` | Zustimmungspflichtige Funktion (`BWA_AUSLESEN`, `SPAM_PRUEFUNG`, `SIGNATUR_GESTALTEN`) ein-/ausschalten, Body `{zugestimmt}` |
 | `PUT` | `/funktionen/{funktion}/tageslimit` | Tagesgrenze, Body `{"tageslimit": 200}`. 400 `{message: "Bitte eine ganze Zahl zwischen 0 und 5000 eingeben."}` (auch bei Kommazahl, Text, fehlendem Feld); bei Funktionen ohne Tagesgrenze 400 `{message: "Für diese Funktion gibt es keine Tagesgrenze."}`; unbekannte Funktion 400 „Diese KI-Funktion gibt es nicht.“ 0 heißt: die KI wird nie gefragt |
 
 `SPAM_PRUEFUNG` („Unklare E-Mails auf Spam prüfen“): ohne Zustimmung aus. Eingeschaltet bekommt die KI für unklare neu eingegangene Mails nur Absendername und -adresse, Betreff und die ersten 1000 Zeichen Text – höchstens so oft am Tag wie die Tagesgrenze erlaubt.
+
+`SIGNATUR_GESTALTEN` („E-Mail-Signaturen gestalten“): ohne Zustimmung aus. Eingeschaltet gehen Wunsch, Verlauf, das HTML der Signatur und mitgegebene Musterbilder an die KI. Logo, Foto, Banner und Links ersetzt das Programm vorher immer, Firmenangaben, Nummern und Adressen, soweit es sie erkennt; ein fest eingetippter Name und anderer freier Text gehen mit (Details bei `POST /api/email/signatures/ki`).
 
 ### ZeiterfassungEinstellungenController
 
@@ -2500,7 +2522,9 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 28a | `EmailFristOrdnerController` | `/api/emails` | 3 | 9 |
 | 29 | `EmailKiClassificationController` | `/api/email-ki` | 3 | 9 |
 | 30 | `EmailPapierkorbController` | `/api/emails/papierkorb` | 2 | 9 |
-| 31 | `EmailSignatureController` | `/api/email/signatures` | 15 | 9 |
+| 31 | `EmailSignatureController` | `/api/email/signatures` | 3 | 9 |
+| 31a | `SignaturVerwaltungController` | `/api/email/signatures` | 12 | 9 |
+| 31b | `MeineSignaturController` | `/api/email/signatures` | 5 | 9 |
 | 32 | `EmailSucheController` | `/api/emails` | 1 | 9 |
 | 33 | `EmailTemplateController` | `/api/email/template` | 1 | 9 |
 | 34 | `EmailTextTemplateController` | `/api/email-textvorlagen` | 7 | 9 |

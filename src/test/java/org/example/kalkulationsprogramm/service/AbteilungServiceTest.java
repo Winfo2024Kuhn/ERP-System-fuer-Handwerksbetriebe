@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.example.kalkulationsprogramm.domain.Abteilung;
 import org.example.kalkulationsprogramm.domain.AbteilungDokumentBerechtigung;
 import org.example.kalkulationsprogramm.repository.AbteilungDokumentBerechtigungRepository;
@@ -34,6 +35,8 @@ class AbteilungServiceTest {
     @Mock MitarbeiterRepository mitarbeiterRepository;
     @Mock ArbeitsgangRepository arbeitsgangRepository;
     @Mock AbteilungDokumentBerechtigungRepository berechtigungRepository;
+    @Mock
+    private ApplicationEventPublisher ereignisse;
     @InjectMocks AbteilungService service;
 
     private static Abteilung abteilung(long id, String name) {
@@ -124,6 +127,8 @@ class AbteilungServiceTest {
 
         assertThat(ergebnis.getName()).isEqualTo("Schlosserei");
         assertThat(ergebnis.getDarfMonatAbschliessen()).isTrue();
+        // Der Name steht in den E-Mail-Signaturen.
+        verify(ereignisse).publishEvent(org.example.kalkulationsprogramm.event.SignaturAngabenGeaendert.abteilung(3L));
     }
 
     @Test

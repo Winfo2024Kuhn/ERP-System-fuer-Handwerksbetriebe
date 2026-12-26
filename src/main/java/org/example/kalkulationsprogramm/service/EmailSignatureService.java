@@ -38,13 +38,6 @@ public class EmailSignatureService {
     private String imageUploadDir;
 
     @Transactional(readOnly = true)
-    public List<EmailSignature> list() {
-        List<EmailSignature> signatures = signatureRepository.findAllByOrderByUpdatedAtDesc();
-        signatures.forEach(sig -> Optional.ofNullable(sig.getImages()).ifPresent(List::size));
-        return signatures;
-    }
-
-    @Transactional(readOnly = true)
     public Optional<EmailSignature> getDefaultForFrontendUser(Long profileId) {
         return getDefaultForFrontendUser(profileId, null);
     }
@@ -52,8 +45,8 @@ public class EmailSignatureService {
     /**
      * Liefert die Signatur, die fuer automatisch versendete E-Mails (Auto-AB,
      * Mahnverfahren, ...) angehaengt wird. Genau eine Zeile in
-     * {@code email_signature} traegt {@code is_system_default = 1}; die
-     * Konsistenz wird ueber {@link #setSystemDefault(Long)} sichergestellt.
+     * {@code email_signature} traegt {@code is_system_default}; gepflegt wird
+     * sie vom Admin ueber {@code service/signatur/AutomatischeMailSignaturService}.
      *
      * <p>Solange der Seed-Platzhalter aus V256 unveraendert ist (Marker
      * {@code data-system-placeholder="1"}), liefert die Methode
@@ -104,23 +97,6 @@ public class EmailSignatureService {
         return getSystemDefaultSignature()
                 .map(sig -> ensureSignaturePresentOnce(htmlBody, sig, null))
                 .orElse(htmlBody);
-    }
-
-    /**
-     * Setzt die angegebene Signatur als System-Default fuer automatische
-     * E-Mails. Loescht die Markierung von allen anderen Zeilen, damit hoechstens
-     * eine Signatur das Flag traegt.
-     */
-    @Transactional
-    public EmailSignature setSystemDefault(Long signatureId) {
-        EmailSignature sig = signatureRepository.findById(signatureId)
-                .orElseThrow(() -> new IllegalArgumentException("Signatur nicht gefunden: " + signatureId));
-        signatureRepository.clearSystemDefaultExcept(signatureId);
-        if (!sig.isSystemDefault()) {
-            sig.setSystemDefault(true);
-            sig = signatureRepository.save(sig);
-        }
-        return sig;
     }
 
     /**
@@ -197,31 +173,6 @@ public class EmailSignatureService {
         if (signatureId == null || imageId == null) return Optional.empty();
         return imageRepository.findById(imageId)
                 .filter(img -> img.getSignature() != null && Objects.equals(img.getSignature().getId(), signatureId));
-    }
-
-    public Optional<EmailSignature> findById(Long id) {
-        return signatureRepository.findById(id);
-    }
-
-    @Transactional
-    public void delete(Long id) {
-        EmailSignature sig = signatureRepository.findById(id).orElseThrow();
-        List<EmailSignatureImage> imgs = imageRepository.findBySignatureIdOrderBySortOrderAsc(id);
-        for (EmailSignatureImage img : imgs) {
-            try { resolveImagePath(img).ifPresent(p -> { try { Files.deleteIfExists(p); } catch (Exception ignored) {} }); } catch (Exception ignored) {}
-            imageRepository.delete(img);
-        }
-        signatureRepository.delete(sig);
-    }
-
-    @Transactional
-    public void deleteImage(Long signatureId, Long imageId) {
-        EmailSignatureImage img = imageRepository.findById(imageId).orElseThrow();
-        if (img.getSignature() == null || !Objects.equals(img.getSignature().getId(), signatureId)) {
-            throw new IllegalArgumentException("Image does not belong to signature");
-        }
-        try { resolveImagePath(img).ifPresent(p -> { try { Files.deleteIfExists(p); } catch (Exception ignored) {} }); } catch (Exception ignored) {}
-        imageRepository.delete(img);
     }
 
     public String renderSignatureHtmlForPreview(EmailSignature sig, String userName) {

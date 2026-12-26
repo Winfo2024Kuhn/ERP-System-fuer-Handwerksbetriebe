@@ -100,6 +100,33 @@ describe('KiZustimmungSchalter – Spam-Prüfung', () => {
     });
 });
 
+describe('KiZustimmungSchalter – Signaturen', () => {
+    const signatur = (zugestimmt: boolean) => funktion({ funktion: 'SIGNATUR_GESTALTEN', name: 'E-Mail-Signaturen gestalten', brauchtZustimmung: true, zugestimmt });
+
+    it('nennt vor dem Einschalten Wunsch, Aufbau und Musterbilder und meldet das Ergebnis', async () => {
+        const fetchMock = vi.fn().mockImplementation(async () => antwort(kiEinstellungen()));
+        vi.stubGlobal('fetch', fetchMock);
+        zeichne(signatur(false));
+        await userEvent.click(screen.getByRole('switch', { name: 'Einschalten' }));
+        expect(await screen.findByRole('dialog', { name: 'Signaturen mit der KI gestalten?' }))
+            .toHaveTextContent(/dein Wunsch, der Aufbau der Signatur mit Platzhaltern und die Musterbilder, die du hinzufügst, an Mistral\. Namen und anderer fest eingetippter Text gehen mit/);
+        await userEvent.click(screen.getByRole('button', { name: 'Einschalten' }));
+        expect(fetchMock).toHaveBeenCalledWith('/api/settings/ki/funktionen/SIGNATUR_GESTALTEN/zustimmung', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ zugestimmt: true }) }));
+        expect(await screen.findByText('Signaturen gestaltet jetzt Mistral nach deinen Wünschen.')).toBeVisible();
+    });
+
+    it('schaltet ohne Rückfrage aus und erklärt, was gleich bleibt', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => antwort(kiEinstellungen())));
+        zeichne(signatur(true));
+        await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: E-Mail-Signaturen gestalten' }));
+        expect(await screen.findByText(/Die Zustimmung gilt nur für Mistral.*Bestehende Signaturen bleiben gleich.*eigenes HTML/)).toBeVisible();
+        expect(screen.getByText(/ersetzt das Programm vorher, soweit es sie erkennt\. Namen und anderer fest eingetippter Text gehen mit/)).toBeVisible();
+        await userEvent.keyboard('{Escape}');
+        await userEvent.click(screen.getByRole('switch', { name: 'Einschalten' }));
+        expect(await screen.findByText('Die KI-Hilfe für Signaturen ist aus. Bestehende Signaturen bleiben gleich.')).toBeVisible();
+    });
+});
+
 describe('KiZustimmungSchalter – unbekannte Funktion', () => {
     it('fragt mit dem Namen der Funktion nach und zeigt keinen leeren Info-Knopf', async () => {
         vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => antwort(kiEinstellungen())));

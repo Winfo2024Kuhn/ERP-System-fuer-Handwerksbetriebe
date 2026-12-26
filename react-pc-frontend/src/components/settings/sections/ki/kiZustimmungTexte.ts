@@ -49,6 +49,19 @@ const TEXTE: Record<string, ZustimmungTexte> = {
         eingeschaltet: anbieter => `Unklare E-Mails prüft jetzt ${anbieter}.`,
         ausgeschaltet: 'Unklare E-Mails gehen jetzt an keine KI mehr. Sie bleiben mit Hinweis im Posteingang.',
     },
+    SIGNATUR_GESTALTEN: {
+        titel: 'E-Mail-Signaturen gestalten',
+        frage: 'Signaturen mit der KI gestalten?',
+        rueckfrage: anbieter => `Dann gehen dein Wunsch, der Aufbau der Signatur mit Platzhaltern und die Musterbilder, die du hinzufügst, an ${anbieter}. `
+            + 'Namen und anderer fest eingetippter Text gehen mit. Das passiert nur, wenn ein Admin die KI bei den Signaturen um eine Änderung bittet.',
+        hintergrund: anbieter => `Schreibst du bei den Signaturen unter „Mit KI gestalten“ einen Wunsch, schickt das Programm ihn mit dem Aufbau der Signatur an ${anbieter}. `
+            + 'Firmenangaben, Nummern, Adressen und Bilder ersetzt das Programm vorher, soweit es sie erkennt. Namen und anderer fest eingetippter Text gehen mit. Musterbilder, die du hinzufügst, gehen vollständig mit, '
+            + 'mit allem, was darauf zu sehen ist. Das Programm speichert sie nicht.',
+        wirkung: anbieter => `Die Zustimmung gilt nur für ${anbieter}. Wählst du später einen anderen KI-Anbieter, ist der Schalter wieder aus. `
+            + 'Bestehende Signaturen bleiben gleich, egal ob du ein- oder ausschaltest. Ohne KI gehen die fertigen Aufbauten, eigenes HTML und alles andere wie gewohnt.',
+        eingeschaltet: anbieter => `Signaturen gestaltet jetzt ${anbieter} nach deinen Wünschen.`,
+        ausgeschaltet: 'Die KI-Hilfe für Signaturen ist aus. Bestehende Signaturen bleiben gleich.',
+    },
 };
 
 /** Texte einer Funktion; für eine (noch) unbekannte Funktion schlichte Sätze mit ihrem Namen, ohne Info-Knopf. */

@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.MitarbeiterArt;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterErstellenDto;
@@ -24,16 +25,23 @@ import static org.mockito.ArgumentMatchers.any;
 class MitarbeiterMenschenServiceTest {
     @Mock MitarbeiterRepository repository;
     @Mock org.example.kalkulationsprogramm.service.lohn.MitarbeiterMonatslohn mitarbeiterMonatslohn;
+    @Mock
+    private ApplicationEventPublisher ereignisse;
     @InjectMocks MitarbeiterService service;
 
     @Test
     void neuerMenschHatDefaultTrueOhneAutomatischeKontoanlage() {
-        when(repository.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(repository.save(any())).thenAnswer(i -> {
+            Mitarbeiter m = i.getArgument(0);
+            m.setId(9L);
+            return m;
+        });
         var result = service.save(null, dto(), MitarbeiterService.Rechte.ADMIN);
         assertThat(result.getArt()).isEqualTo(MitarbeiterArt.MENSCH);
         assertThat(result.getFuehrtZeitkonto()).isTrue();
         verify(repository).save(any(Mitarbeiter.class));
         verifyNoMoreInteractions(repository);
+        verify(ereignisse).publishEvent(org.example.kalkulationsprogramm.event.SignaturAngabenGeaendert.mitarbeiter(9L));
     }
 
     @Test

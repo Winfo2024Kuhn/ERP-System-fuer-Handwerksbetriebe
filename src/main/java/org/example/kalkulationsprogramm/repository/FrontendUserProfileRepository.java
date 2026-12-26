@@ -1,13 +1,15 @@
 package org.example.kalkulationsprogramm.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
 import org.example.kalkulationsprogramm.domain.FrontendUserRole;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -44,11 +46,33 @@ public interface FrontendUserProfileRepository extends JpaRepository<FrontendUse
            "WHERE p.active = true AND r = :role AND p.id <> :excludedId")
     long countActiveByRoleExcludingId(@Param("role") FrontendUserRole role, @Param("excludedId") Long excludedId);
 
-    /** Löst eine Signatur als Standard-Signatur bei allen Benutzern, bevor sie gelöscht wird. */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("UPDATE FrontendUserProfile p SET p.defaultSignature = null WHERE p.defaultSignature.id = :signaturId")
-    int entferneStandardSignatur(@Param("signaturId") Long signaturId);
+    /**
+     * Aktive Benutzer mit allem, was in ihrer Signatur steht. Die Rollen lädt Hibernate gebündelt nach: Im selben Join
+     * käme jeder Benutzer je Rolle und Abteilung einmal.
+     */
+    @Query("SELECT DISTINCT p FROM FrontendUserProfile p LEFT JOIN FETCH p.emailAbsender "
+            + "LEFT JOIN FETCH p.mitarbeiter m LEFT JOIN FETCH m.abteilungen "
+            + "WHERE p.active = true")
+    List<FrontendUserProfile> findAktiveFuerSignatur();
 
-    /** Benutzer, bei denen die Signatur als Standard-Signatur eingetragen ist. */
-    List<FrontendUserProfile> findByDefaultSignatureId(Long signaturId);
+    /** Wie {@link #findAktiveFuerSignatur()}, nur für diese Benutzer. */
+    @Query("SELECT DISTINCT p FROM FrontendUserProfile p LEFT JOIN FETCH p.emailAbsender "
+            + "LEFT JOIN FETCH p.mitarbeiter m LEFT JOIN FETCH m.abteilungen "
+            + "WHERE p.active = true AND p.id IN (:ids)")
+    List<FrontendUserProfile> findAktiveFuerSignatur(@Param("ids") Collection<Long> ids);
+
+    /** IDs der aktiven Benutzer, sortiert nach Name; die Seite holt danach die Benutzer selbst. */
+    @Query("SELECT p.id FROM FrontendUserProfile p WHERE p.active = true ORDER BY LOWER(p.displayName) ASC, p.id ASC")
+    Page<Long> findAktiveIdsNachName(Pageable seite);
+
+    @Query("SELECT p.id FROM FrontendUserProfile p WHERE p.mitarbeiter.id = :mitarbeiterId")
+    List<Long> findIdsByMitarbeiter(@Param("mitarbeiterId") Long mitarbeiterId);
+
+    @Query("SELECT p.id FROM FrontendUserProfile p JOIN p.mitarbeiter m JOIN m.abteilungen a WHERE a.id = :abteilungId")
+    List<Long> findIdsByAbteilung(@Param("abteilungId") Long abteilungId);
+
+    @Query("SELECT p.id FROM FrontendUserProfile p WHERE p.emailAbsender.id = :postfachId")
+    List<Long> findIdsByPostfach(@Param("postfachId") Long postfachId);
+
+    boolean existsByDefaultSignatureId(Long signaturId);
 }

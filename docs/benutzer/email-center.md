@@ -45,7 +45,7 @@ Automatisch ordnet das Programm so zu: Antworten folgen der vorigen E-Mail. E-Ma
 1. **Kommunikation → E-Mail Center** → „Neue E-Mail“.
 2. „An“ (Name, Firma oder Adresse), bei Bedarf „+ CC“. Ab zwei Buchstaben schlägt das Programm passende Adressen vor: zuerst Mitarbeiter (nur aktive, mit hinterlegter E-Mail), dann Kunden, Lieferanten, Projekte, Anfragen und Steuerberater. Das Kennzeichen hinter dem Namen sagt, was es ist (z. B. „Mitarbeiter“).
 3. „Von“: das Postfach, über das die E-Mail rausgeht. Voreingestellt ist das eigene Postfach, sonst das Hauptpostfach.
-4. „Betreff“ und „Nachricht“. Die eigene Standard-Signatur steht schon darunter.
+4. „Betreff“ und „Nachricht“. Die eigene Signatur steht schon darunter.
 5. „Gehört zu“: Projekt oder Anfrage wählen. Dann schlägt das Programm die Adressen des Kunden vor, und „Dateien aus Projekt hinzufügen“ hängt Dateien aus dem Vorgang an.
 6. Anhänge in das Feld ziehen oder anklicken. Große Fotos werden verkleinert; der Balken zeigt, wie viel Platz noch ist. Bilder und Dateien, die man in die Nachricht einfügt oder hineinzieht, landen ebenfalls hier (siehe unten).
 7. „E-Mail senden“.
@@ -124,7 +124,23 @@ Unter **Kommunikation → E-Mail Vorlagen** stehen die Texte, die beim Verschick
 
 ## Signatur einrichten
 
-Unter **Kommunikation → E-Mail-Einstellungen**, Reiter „Signaturen“ → „Neue Signatur“: Name, Kontakt, Bilder und Aussehen eintragen, rechts erscheint die Vorschau. „Speichern & als meine Standard-Signatur“ macht sie zur Signatur unter jeder neuen E-Mail. Admins sehen alle Signaturen, legen die System-Signatur für automatische E-Mails fest und können eine Firmen-Vorlage bestimmen.
+Unter **Kommunikation → E-Mail-Einstellungen**, Reiter „Signaturen“. Der Admin gibt einmal den Firmenstandard vor. Daraus und aus den Mitarbeiterdaten baut das Programm für jeden Benutzer die Signatur und setzt sie unter jede neue E-Mail.
+
+**Als Mitarbeiter („Meine Signatur“):** Name, Abteilung, E-Mail und Telefon sind schon ausgefüllt. Unter jedem Feld steht, woher der Wert kommt. Du kannst jede Angabe ändern oder leeren, die Position ergänzen und ein Foto hochladen (wenn der Firmenstandard ein Foto zeigt). „Automatischen Wert nehmen“ macht eine Änderung rückgängig. Aussehen und Firmenangaben legt der Betrieb fest. Mit „Signatur kopieren“ lässt sie sich in ein anderes E-Mail-Programm einfügen. Gibt es noch keinen Firmenstandard, gilt deine bisherige Signatur weiter.
+
+**Als Admin**, in dieser Reihenfolge:
+
+1. „Firmenstandard“: Aufbau, Farbe, Schrift, Bilder und Firmenangaben festlegen. Rechts steht die Vorschau mit einer Beispielperson. Mit „Handynummer“ und „Festnetznummer“ kommen die Nummern aus den Mitarbeiterdaten in die Signaturen. Beide sind anfangs aus, dann steht dort nur die Firmennummer. Der Firmenname ist Pflicht. Beim ersten „Speichern“ werden alle aktiven Benutzer umgestellt; selbst gestaltete Signaturen werden nicht mehr verwendet. Ein altes Foto, das nur als Link mit `http://` hinterlegt war, fällt dabei weg und muss neu hochgeladen werden. Bei jeder späteren Änderung werden ihre Signaturen sofort neu erstellt.
+2. „Mitarbeiter“: Die Liste zeigt, wem ein Mitarbeiter, die Position oder ein Foto fehlt. Ein Klick öffnet die Signatur dieses Benutzers. Den Mitarbeiter weist du in der Benutzerverwaltung zu.
+3. „Automatische E-Mails“: Eigene Signatur für E-Mails, die das Programm selbst verschickt, zum Beispiel Mahnungen. Sie ist unabhängig vom Firmenstandard. Ohne sie gehen diese E-Mails ohne Signatur raus. „Firmenstandard übernehmen“ füllt nur das Formular, gespeichert wird erst mit „Speichern“.
+
+### Eigenes HTML und KI (nur Admin)
+
+Passt keiner der fünf fertigen Aufbauten, wähle „Eigenes HTML“. Lade eine HTML-Datei hoch, fang mit einem fertigen Aufbau an („Als HTML laden“) oder schreib das HTML selbst. Platzhalter wie `{{NAME}}` oder `{{TELEFON}}` ersetzt das Programm durch die Angaben jedes Mitarbeiters; ein Klick auf einen Platzhalter fügt ihn ein. Mit `data-wenn="MOBIL"` in einem Element fällt es weg, wenn die Handynummer fehlt. Skripte und andere unsichere Teile entfernt das Programm. Hinweise unter dem Feld sagen, was fehlt oder entfernt wurde.
+
+Unter „Mit KI gestalten“ schreibst du, was sich ändern soll, zum Beispiel „Logo nach rechts“. Die KI ändert nur den Entwurf, jeder Schritt hat „Rückgängig“, und erst „Speichern“ ändert die Signaturen. An den KI-Anbieter gehen dein Wunsch und der Aufbau mit Platzhaltern. Firmenangaben, Nummern, Adressen und Bilder ersetzt das Programm vorher, soweit es sie erkennt. Namen und anderer fest eingetippter Text gehen mit, ebenso alles, was du in den Wunsch schreibst. Als Vorbild kannst du bis zu drei Bilder mitgeben, zum Beispiel einen Screenshot einer Signatur, die dir gefällt: mit „Bild hinzufügen“, durch Hineinziehen oder mit Strg+V im Wunschfeld. Sie gelten für die ganze Unterhaltung, bis du sie entfernst. Musterbilder gehen vollständig an den KI-Anbieter, mit allem, was darauf zu sehen ist; das Programm speichert sie nicht. Kann der eingestellte Anbieter keine Bilder lesen, ist nur dieser Knopf gesperrt.
+
+Die KI-Hilfe ist anfangs ausgeschaltet. Einschalten geht unter **Einstellungen → KI-Funktionen** bei „E-Mail-Signaturen gestalten“, siehe [Einstellungen](einstellungen.md). Ohne KI geht alles andere wie gewohnt.
 
 ## Abwesenheitsnotiz einrichten
 

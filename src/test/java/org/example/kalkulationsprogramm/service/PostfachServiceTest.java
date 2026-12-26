@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.example.kalkulationsprogramm.domain.EmailAbsender;
 import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
 import org.example.kalkulationsprogramm.dto.Postfach.AbsenderPostfachDto;
@@ -50,6 +51,8 @@ class PostfachServiceTest {
     @Mock private SystemSettingsService systemSettingsService;
     @Mock private org.example.kalkulationsprogramm.repository.AbteilungRepository abteilungRepository;
 
+    @Mock
+    private ApplicationEventPublisher ereignisse;
     @InjectMocks private PostfachService service;
 
     private final List<EmailAbsender> gespeichert = new ArrayList<>();
@@ -300,6 +303,7 @@ class PostfachServiceTest {
 
             service.aendern(5L, request("max@example.com", true, false, false, null, "neu"));
 
+            verify(ereignisse).publishEvent(org.example.kalkulationsprogramm.event.SignaturAngabenGeaendert.postfach(5L));
             assertThat(max.getSmtpHost()).isEqualTo("mail.example.com");
             assertThat(max.getPasswortVerschluesselt()).isEqualTo("v1:neu");
         }
@@ -403,9 +407,12 @@ class PostfachServiceTest {
         void loeschenUeberlaesstBenutzerZuordnungDerDatenbank() {
             EmailAbsender max = postfach(5L, "max@example.com", false);
             when(repository.findById(5L)).thenReturn(Optional.of(max));
+            when(frontendUserProfileRepository.findIdsByPostfach(5L)).thenReturn(List.of(7L));
 
             service.loeschen(5L);
 
+            // In den Signaturen steht danach wieder die Firmenadresse.
+            verify(ereignisse).publishEvent(org.example.kalkulationsprogramm.event.SignaturAngabenGeaendert.benutzer(7L));
             // ON DELETE SET NULL (V410) leert email_absender_id der Benutzer
             verify(repository).delete(max);
             verify(frontendUserProfileRepository, never()).save(any());

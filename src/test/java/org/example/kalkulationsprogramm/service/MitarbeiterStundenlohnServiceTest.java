@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.MitarbeiterStundenlohn;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterStundenlohnDto;
@@ -53,7 +54,7 @@ class MitarbeiterStundenlohnServiceTest {
                 mock(KrankenkasseRepository.class),
                 stundenlohnRepository,
                 mock(org.example.kalkulationsprogramm.service.lohn.MitarbeiterMonatslohn.class)
-        );
+        , mock(ApplicationEventPublisher.class));
         mitarbeiter = new Mitarbeiter();
         mitarbeiter.setId(1L);
         mitarbeiter.setVorname("Max");

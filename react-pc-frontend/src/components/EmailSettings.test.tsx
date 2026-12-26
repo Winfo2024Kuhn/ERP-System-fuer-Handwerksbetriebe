@@ -5,6 +5,7 @@ import EmailSettings from './EmailSettings';
 import { ToastProvider } from './ui/toast';
 import { ConfirmProvider } from './ui/confirm-dialog';
 import { AuthProvider } from '../auth/AuthContext';
+import { MAX_USER, personSignatur, zeigeMitUmgebung } from '../features/email/signatur/signaturTestdaten';
 
 /**
  * Abwesenheitsnotizen pro Postfach: Auswahl der Postfächer, Vorauswahl,
@@ -32,6 +33,9 @@ const NOTIZ = {
 };
 
 interface StubOptionen {
+    angemeldet?: boolean;
+    /** HTML aus `/api/email/signatures/default`. */
+    signatur?: string;
     notizen?: unknown[];
     waehlbar?: unknown[] | { status: number; body: unknown };
     speichern?: { status: number; body: unknown };
@@ -49,8 +53,10 @@ function stubbe(optionen: StubOptionen = {}) {
     const mock = vi.fn(async (eingabe: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(String(eingabe), 'http://localhost');
         const methode = init?.method ?? 'GET';
-        if (url.pathname === '/api/email/signatures') return antwort([]);
-        if (url.pathname === '/api/email/signatures/default') return new Response(null, { status: 204 });
+        if (url.pathname === '/api/auth/me' && optionen.angemeldet) return antwort(MAX_USER);
+        if (url.pathname === '/api/email/signatures/default') return optionen.signatur ? antwort({ html: optionen.signatur }) : new Response(null, { status: 204 });
+        if (url.pathname === '/api/email/signatures/meine') return antwort(personSignatur());
+        if (url.pathname === '/api/email/signatures/meine/vorschau') return antwort({ html: '<p>Vorschau</p>' });
         if (url.pathname === '/api/email/outofoffice/postfaecher') {
             const w = optionen.waehlbar ?? WAEHLBAR;
             return Array.isArray(w) ? antwort(w) : antwort(w.body, w.status);
@@ -277,5 +283,33 @@ describe('EmailSettings – Abwesenheitsnotiz pro Postfach', () => {
         await zeigeAbwesenheiten();
         expect(await screen.findByText('Postfächer für die Abwesenheitsnotiz konnten nicht geladen werden.')).toBeInTheDocument();
         await waitFor(() => expect(screen.getByRole('button', { name: /Neue Abwesenheit/ })).toBeDisabled());
+    });
+});
+
+describe('EmailSettings: Signaturen', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('neue Abwesenheitsnotiz nimmt nur die eigene Signatur', async () => {
+        const user = userEvent.setup();
+        const mock = stubbe({ notizen: [], angemeldet: true, signatur: '<p>Max Mustermann, Metallbau</p>' });
+        zeigeMitUmgebung(<EmailSettings />);
+        await user.click(screen.getByRole('button', { name: /Abwesenheitsnotizen/ }));
+        const knopf = await screen.findByRole('button', { name: /Erste Abwesenheit planen/ });
+        await waitFor(() => expect(knopf).toBeEnabled());
+        await user.click(knopf);
+        expect(await screen.findByText('Max Mustermann, Metallbau')).toBeInTheDocument();
+        expect(aufrufe(mock, '/api/email/signatures', 'GET')).toHaveLength(0);
+    });
+
+    it('Eingaben in der Signatur überstehen den Wechsel zu den Abwesenheitsnotizen und zurück', async () => {
+        const user = userEvent.setup();
+        stubbe({ angemeldet: true });
+        zeigeMitUmgebung(<EmailSettings />);
+        await user.type(await screen.findByLabelText('Position'), 'Meister');
+        await user.click(screen.getByRole('button', { name: /Abwesenheitsnotizen/ }));
+        expect(screen.getByLabelText('Position')).not.toBeVisible();
+        await user.click(screen.getByRole('button', { name: /Signaturen/ }));
+        expect(screen.getByLabelText('Position')).toHaveValue('Meister');
+        expect(screen.getByLabelText('Position')).toBeVisible();
     });
 });

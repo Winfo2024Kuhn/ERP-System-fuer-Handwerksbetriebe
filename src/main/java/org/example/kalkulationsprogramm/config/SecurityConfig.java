@@ -337,12 +337,12 @@ public class SecurityConfig {
                 .requestMatchers("/api/kalender/einstellungen", "/api/kalender/anfrage-frist/**").hasRole("ADMIN")
                 // Einrichtungs-Dateien des OpenFile Launchers gibt es nur unter Einstellungen (Admin)
                 .requestMatchers("/api/openfile-launcher/**").hasRole("ADMIN")
-                // System-Signatur fuer automatische E-Mails ist firmenweite Konfiguration
-                // (wirkt auf Mahnungen, Auto-Auftragsbestaetigungen) — nur Admins duerfen sie umbiegen.
-                .requestMatchers(HttpMethod.PUT, "/api/email/signatures/*/system-default").hasRole("ADMIN")
-                // Firmen-Vorlagen legen das Signatur-Design fuer alle Mitarbeiter fest - nur Admins.
-                .requestMatchers(HttpMethod.PUT, "/api/email/signatures/*/firmen-vorlage").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.DELETE, "/api/email/signatures/*/firmen-vorlage").hasRole("ADMIN")
+                // Signaturen gestalten nur Admins: Firmenstandard, Angaben anderer Benutzer, Signatur fuer automatische
+                // E-Mails, eigenes HTML und KI-Hilfe. Eigene Angaben (/meine) aendert jeder Angemeldete selbst.
+                .requestMatchers("/api/email/signatures/firmenstandard", "/api/email/signatures/benutzer",
+                        "/api/email/signatures/benutzer/**", "/api/email/signatures/automatische-mails",
+                        "/api/email/signatures/eigenes-html/**", "/api/email/signatures/ki",
+                        "/api/email/signatures/ki/**").hasRole("ADMIN")
                 // Formularwesen (Briefpapier/Dokumentvorlagen) pflegt nur der Admin. Lesen bleibt für alle,
                 // weil der Dokument-Editor die Vorlagen beim Erstellen von Angeboten und Rechnungen lädt.
                 // Die Dokumentnummer vergibt das System beim Erstellen eines Dokuments – bleibt offen.

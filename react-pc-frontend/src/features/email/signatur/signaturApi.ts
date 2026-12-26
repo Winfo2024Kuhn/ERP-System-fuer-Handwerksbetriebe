@@ -1,177 +1,180 @@
-import type { SignaturDto, SignaturSpeichernBody } from './signaturTypen';
+import { KEINE_VERBINDUNG, leseFehlermeldung } from '../../../lib/apiFehler';
+import { holeSeite, seitenAdresse } from '../../../lib/holeSeite';
+import type { ListenSeite } from '../../../hooks/useNachladeListe';
+import type { EigenePerson, PersonSignatur } from './personSignatur';
+import type { Musterbild } from './musterBild';
+import { normalisiereDaten, type AufbauId, type SignaturDaten } from './signaturDaten';
 
 /**
- * Aufrufe rund um Signaturen (`/api/email/signatures`). Jede Funktion wirft
- * bei einem Fehler eine `Error` mit deutscher Meldung für den Toast – bevorzugt
- * die `message` des Servers.
+ * Aufrufe rund um Signaturen (`/api/email/signatures`). Jede Funktion wirft bei
+ * einem Fehler einen `Error` mit einem Satz für den Toast, bevorzugt die
+ * Meldung des Servers.
  */
 
 const BASIS = '/api/email/signatures';
+export const BENUTZER_SEITENGROESSE = 25;
 
-async function fehlerText(res: Response, standard: string): Promise<string> {
-    try {
-        const body = await res.json() as { message?: unknown };
-        if (typeof body?.message === 'string' && body.message.trim()) return body.message;
-    } catch {
-        // Antwort ohne JSON – Standardtext
-    }
-    if (res.status === 403) return 'Dafür fehlt dir die Berechtigung.';
-    if (res.status === 404) return 'Diese Signatur gibt es nicht mehr oder du darfst sie nicht sehen.';
-    return standard;
+export interface FirmenstandardEingabe {
+    daten: SignaturDaten;
+    handyAusMitarbeiter: boolean;
+    festnetzAusMitarbeiter: boolean;
+    /** Stand, auf dem die Eingaben beruhen; `null`, solange nichts gespeichert ist. */
+    version: number | null;
 }
 
-async function anfrage<T>(url: string, init: RequestInit | undefined, standardFehler: string): Promise<T | null> {
+export interface Firmenstandard extends FirmenstandardEingabe {
+    vorhanden: boolean;
+    geaendertAm: string | null;
+    geaendertVon: string | null;
+}
+
+export interface AutomatischeMails {
+    /** `false`: automatische E-Mails gehen ohne Signatur raus. */
+    eingerichtet: boolean;
+    /** `false`: ältere Signatur ohne Formulardaten, `daten` ist dann nur ein Vorschlag. */
+    mitFormular: boolean;
+    daten: SignaturDaten;
+    html: string | null;
+}
+
+export interface SignaturBenutzer {
+    profilId: number;
+    name: string;
+    mitarbeiterZugewiesen: boolean;
+    hatPosition: boolean;
+    hatFoto: boolean;
+    /** Hat eigene Werte statt der automatischen eingetragen. */
+    angepasst: boolean;
+    email: string | null;
+}
+
+export interface AufbauBeispiel {
+    id: AufbauId;
+    html: string;
+}
+
+/** Eigene Signatur oder die eines anderen Benutzers (Profil-Id, nur Admins). */
+export type SignaturZiel = 'meine' | number;
+
+export class SignaturFehler extends Error {
+    readonly status: number;
+
+    constructor(message: string, status: number) {
+        super(message);
+        this.name = 'SignaturFehler';
+        this.status = status;
+    }
+}
+
+interface Anfrage {
+    methode?: 'GET' | 'PUT' | 'POST';
+    body?: unknown;
+    signal?: AbortSignal;
+}
+
+async function anfrage<T>(pfad: string, fehlertext: string, { methode = 'GET', body, signal }: Anfrage = {}): Promise<T> {
     let res: Response;
     try {
-        res = await fetch(url, init);
-    } catch {
-        throw new Error(`${standardFehler} Bitte Verbindung prüfen.`);
+        res = await fetch(`${BASIS}${pfad}`, {
+            method: methode,
+            signal,
+            ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+        });
+    } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') throw err;
+        throw new SignaturFehler(KEINE_VERBINDUNG, 0);
     }
-    if (!res.ok) throw new Error(await fehlerText(res, standardFehler));
-    if (res.status === 204) return null;
-    try {
-        return await res.json() as T;
-    } catch {
-        return null;
+    if (!res.ok) {
+        throw new SignaturFehler(await leseFehlermeldung(res, res.status === 403 ? 'Dafür fehlt dir die Berechtigung.' : fehlertext), res.status);
     }
+    return await res.json().catch(() => { throw new SignaturFehler(fehlertext, res.status); }) as T;
 }
 
-const JSON_KOPF = { 'Content-Type': 'application/json' };
+const mitDaten = <T extends { daten: SignaturDaten }>(roh: T): T => ({ ...roh, daten: normalisiereDaten(roh.daten) });
 
-/** Rohdaten defensiv auf den Vertrag bringen – alte Antworten kennen manche Felder nicht. */
-export function normalisiereSignatur(roh: unknown): SignaturDto | null {
-    if (!roh || typeof roh !== 'object') return null;
-    const s = roh as Record<string, unknown>;
-    if (typeof s.id !== 'number') return null;
-    return {
-        id: s.id,
-        name: typeof s.name === 'string' ? s.name : '',
-        html: typeof s.html === 'string' ? s.html : '',
-        vorlageDaten: typeof s.vorlageDaten === 'string' ? s.vorlageDaten : null,
-        defaultSignature: s.defaultSignature === true,
-        isSystemDefault: s.isSystemDefault === true,
-        besitzerId: typeof s.besitzerId === 'number' ? s.besitzerId : null,
-        besitzerName: typeof s.besitzerName === 'string' ? s.besitzerName : null,
-        eigene: s.eigene === true,
-        firmenVorlage: s.firmenVorlage === true,
-        firmenVorlageId: typeof s.firmenVorlageId === 'number' ? s.firmenVorlageId : null,
-        nurLesen: s.nurLesen === true,
-        createdAt: typeof s.createdAt === 'string' ? s.createdAt : '',
-        updatedAt: typeof s.updatedAt === 'string' ? s.updatedAt : '',
-        images: Array.isArray(s.images) ? s.images as SignaturDto['images'] : [],
-    };
+const personPfad = (ziel: SignaturZiel) => (ziel === 'meine' ? '/meine' : `/benutzer/${encodeURIComponent(ziel)}`);
+
+const VORSCHAU_FEHLER = 'Vorschau konnte nicht geladen werden.';
+
+export async function ladeFirmenstandard(signal?: AbortSignal): Promise<Firmenstandard> {
+    return mitDaten(await anfrage<Firmenstandard>('/firmenstandard', 'Firmenstandard konnte nicht geladen werden.', { signal }));
 }
 
-const alsListe = (daten: unknown): SignaturDto[] =>
-    (Array.isArray(daten) ? daten.map(normalisiereSignatur).filter((s): s is SignaturDto => s !== null) : []);
-
-export async function ladeSignaturen(): Promise<SignaturDto[]> {
-    return alsListe(await anfrage<unknown>(BASIS, undefined, 'Signaturen konnten nicht geladen werden.'));
+export async function speichereFirmenstandard(body: FirmenstandardEingabe): Promise<{ standard: Firmenstandard; aktualisiert: number }> {
+    const antwort = await anfrage<{ standard: Firmenstandard; aktualisiert: number }>(
+        '/firmenstandard', 'Firmenstandard konnte nicht gespeichert werden.', { methode: 'PUT', body },
+    );
+    return { ...antwort, standard: mitDaten(antwort.standard) };
 }
 
-/** Alle Firmen-Vorlagen mit Formulardaten, nach Name sortiert. Für alle angemeldeten Benutzer. */
-export async function ladeFirmenVorlagen(): Promise<SignaturDto[]> {
-    return alsListe(await anfrage<unknown>(`${BASIS}/firmen-vorlagen`, undefined, 'Firmen-Vorlagen konnten nicht geladen werden.'));
+export async function ladeAutomatischeMails(signal?: AbortSignal): Promise<AutomatischeMails> {
+    return mitDaten(await anfrage<AutomatischeMails>('/automatische-mails', 'Signatur für automatische E-Mails konnte nicht geladen werden.', { signal }));
 }
 
-/** Nur Admins: Signatur als Firmen-Vorlage markieren. */
-export async function setzeFirmenVorlage(id: number): Promise<void> {
-    await anfrage(`${BASIS}/${id}/firmen-vorlage`, { method: 'PUT' }, 'Firmen-Vorlage konnte nicht festgelegt werden.');
+export async function speichereAutomatischeMails(daten: SignaturDaten): Promise<AutomatischeMails> {
+    return mitDaten(await anfrage<AutomatischeMails>(
+        '/automatische-mails', 'Signatur für automatische E-Mails konnte nicht gespeichert werden.', { methode: 'PUT', body: { daten } },
+    ));
 }
 
-/** Nur Admins: Markierung als Firmen-Vorlage wieder entfernen. */
-export async function entferneFirmenVorlage(id: number): Promise<void> {
-    await anfrage(`${BASIS}/${id}/firmen-vorlage`, { method: 'DELETE' }, 'Firmen-Vorlage konnte nicht entfernt werden.');
+export function ladeSignaturBenutzer(seite: number, signal?: AbortSignal): Promise<ListenSeite<SignaturBenutzer>> {
+    return holeSeite(seitenAdresse(`${BASIS}/benutzer`, {}, seite, BENUTZER_SEITENGROESSE), 'Benutzer konnten nicht geladen werden.', signal);
 }
 
-/** Eine Signatur komplett – mit den Formulardaten, die die Liste aus Platzgründen weglässt. */
-export async function ladeSignatur(id: number): Promise<SignaturDto> {
-    const daten = await anfrage<unknown>(`${BASIS}/${id}`, undefined, 'Signatur konnte nicht geladen werden.');
-    const signatur = normalisiereSignatur(daten);
-    if (!signatur) throw new Error('Signatur konnte nicht geladen werden.');
-    return signatur;
+export function ladePersonSignatur(ziel: SignaturZiel, signal?: AbortSignal): Promise<PersonSignatur> {
+    return anfrage(personPfad(ziel), 'Signatur konnte nicht geladen werden.', { signal });
 }
 
-export async function speichereSignatur(body: SignaturSpeichernBody): Promise<SignaturDto> {
-    const daten = await anfrage<unknown>(BASIS, { method: 'POST', headers: JSON_KOPF, body: JSON.stringify(body) },
-        'Signatur konnte nicht gespeichert werden.');
-    const signatur = normalisiereSignatur(daten);
-    if (!signatur) throw new Error('Signatur konnte nicht gespeichert werden.');
-    return signatur;
+export function speicherePersonSignatur(ziel: SignaturZiel, eigene: EigenePerson): Promise<PersonSignatur> {
+    return anfrage(personPfad(ziel), 'Signatur konnte nicht gespeichert werden.', { methode: 'PUT', body: eigene });
 }
 
-export async function loescheSignatur(id: number): Promise<void> {
-    await anfrage(`${BASIS}/${id}`, { method: 'DELETE' }, 'Signatur konnte nicht gelöscht werden.');
+export async function ladePersonVorschau(ziel: SignaturZiel, eigene: EigenePerson, signal?: AbortSignal): Promise<string> {
+    return (await anfrage<{ html: string }>(`${personPfad(ziel)}/vorschau`, VORSCHAU_FEHLER, { methode: 'POST', body: eigene, signal })).html;
 }
 
-export async function setzeStandardSignatur(id: number): Promise<void> {
-    await anfrage(`${BASIS}/${id}/standard`, { method: 'PUT' }, 'Standard-Signatur konnte nicht gesetzt werden.');
+export async function ladeVorschau(daten: SignaturDaten, signal?: AbortSignal): Promise<string> {
+    return (await anfrage<{ html: string }>('/vorschau', VORSCHAU_FEHLER, { methode: 'POST', body: { daten }, signal })).html;
 }
 
-export async function entferneStandardSignatur(): Promise<void> {
-    await anfrage(`${BASIS}/standard`, { method: 'DELETE' }, 'Standard-Signatur konnte nicht entfernt werden.');
+/** Fünf Aufbauten mit Beispieldaten für die Auswahl. */
+export function ladeAufbauten(signal?: AbortSignal): Promise<AufbauBeispiel[]> {
+    return anfrage('/layouts', 'Beispiele für den Aufbau konnten nicht geladen werden.', { signal });
 }
 
-export async function setzeSystemSignatur(id: number): Promise<void> {
-    await anfrage(`${BASIS}/${id}/system-default`, { method: 'PUT' }, 'System-Signatur konnte nicht gesetzt werden.');
+export interface GeprueftesHtml {
+    /** Bereinigt: ohne Skripte und andere unsichere Teile, Platzhalter bleiben. */
+    html: string;
+    hinweise: string[];
 }
 
-/** Vorschau mit aufgelösten Bildern alter Signaturen (cid → Bild-Link). */
-export async function ladeSignaturVorschau(id: number): Promise<string> {
-    const daten = await anfrage<{ html?: unknown }>(`${BASIS}/${id}/preview`, undefined, 'Vorschau konnte nicht geladen werden.');
-    return typeof daten?.html === 'string' ? daten.html : '';
+export interface KiSchritt {
+    wunsch: string;
+    antwort: string;
 }
 
-export interface FirmenDaten {
-    firmenname: string | null;
-    strasse: string | null;
-    plz: string | null;
-    ort: string | null;
-    telefon: string | null;
-    fax: string | null;
-    email: string | null;
-    website: string | null;
-    firmenfarbe: string | null;
+export function pruefeHtml(html: string, signal?: AbortSignal): Promise<GeprueftesHtml> {
+    return anfrage('/eigenes-html/pruefen', 'Das HTML konnte nicht geprüft werden.', { methode: 'POST', body: { html }, signal });
 }
 
-/** Firmendaten zum Vorausfüllen. Fehler sind hier nicht schlimm – dann bleibt das Formular leer. */
-export async function ladeFirmenDaten(): Promise<FirmenDaten | null> {
-    try {
-        const res = await fetch('/api/firma');
-        if (!res.ok || res.status === 204) return null;
-        const roh = await res.json() as Record<string, unknown>;
-        const text = (wert: unknown) => (typeof wert === 'string' && wert.trim() ? wert.trim() : null);
-        return {
-            firmenname: text(roh.firmenname),
-            strasse: text(roh.strasse),
-            plz: text(roh.plz),
-            ort: text(roh.ort),
-            telefon: text(roh.telefon),
-            fax: text(roh.fax),
-            email: text(roh.email),
-            website: text(roh.website),
-            firmenfarbe: text(roh.firmenfarbe),
-        };
-    } catch {
-        return null;
-    }
+/** Fertigen Aufbau als HTML mit Platzhaltern, als Ausgangspunkt für eigenes HTML. */
+export async function htmlAusAufbau(daten: SignaturDaten): Promise<string> {
+    return (await anfrage<{ html: string }>('/eigenes-html/aus-aufbau', 'Der Aufbau konnte nicht als HTML geladen werden.', { methode: 'POST', body: { daten } })).html;
 }
 
-export interface BenutzerKurz {
-    id: number;
-    displayName: string;
-    active: boolean;
+export interface KiStand {
+    verfuegbar: boolean;
+    /** Der eingestellte KI-Anbieter kann Musterbilder lesen. */
+    bilderMoeglich: boolean;
+    /** Grund, wenn etwas davon nicht geht. */
+    hinweis: string | null;
 }
 
-/** Benutzer für die Besitzer-Auswahl (nur Admins). */
-export async function ladeBenutzer(): Promise<BenutzerKurz[]> {
-    const daten = await anfrage<unknown>('/api/frontend-users', undefined, 'Benutzerliste konnte nicht geladen werden.');
-    if (!Array.isArray(daten)) return [];
-    return daten
-        .filter((b): b is Record<string, unknown> => !!b && typeof b === 'object' && typeof (b as { id?: unknown }).id === 'number')
-        .map((b) => ({
-            id: b.id as number,
-            displayName: typeof b.displayName === 'string' && b.displayName.trim() ? b.displayName : `Benutzer ${b.id as number}`,
-            active: b.active !== false,
-        }));
+export function ladeKiStand(signal?: AbortSignal): Promise<KiStand> {
+    return anfrage('/ki/stand', 'Ob die KI Bilder lesen kann, ließ sich nicht prüfen.', { signal });
+}
+
+/** Lässt die KI den Aufbau ändern. Speichert nichts, auch die Musterbilder nicht. */
+export function gestalteMitKi(body: { wunsch: string; daten: SignaturDaten; verlauf: KiSchritt[]; bilder: Musterbild[] }, signal?: AbortSignal): Promise<GeprueftesHtml & { antwort: string }> {
+    return anfrage('/ki', 'Die KI konnte den Entwurf nicht ändern.', { methode: 'POST', body, signal });
 }

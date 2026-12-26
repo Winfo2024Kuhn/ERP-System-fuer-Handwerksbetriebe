@@ -13,7 +13,7 @@ import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Select } from '../components/ui/select-custom';
-import { InfoAbschnitt, InfoButton } from '../components/ui/info-button';
+import { HintergrundInfo, InfoAbschnitt, InfoButton } from '../components/ui/info-button';
 import { PageLayout } from '../components/layout/PageLayout';
 import { cn } from '../lib/utils';
 import { useToast } from '../components/ui/toast';
@@ -470,6 +470,12 @@ export default function BenutzerEditor() {
                             <p className="text-xs text-slate-500">
                                 Nötig für Arbeitszeiten, Zeitkonto-Korrekturen und Notizen – und damit Uploads mit diesem Namen protokolliert werden.
                             </p>
+                            <div className="flex items-center gap-1.5 text-xs text-slate-600">
+                                <p>Name und Kontakt der E-Mail-Signatur kommen auch von hier.</p>
+                                <HintergrundInfo titel="E-Mail-Signatur"
+                                    hintergrund="Sobald ein Mitarbeiter zugewiesen und der Firmenstandard gespeichert ist, erstellt das Programm die E-Mail-Signatur für diesen Benutzer."
+                                    wirkung="Sie steht unter jeder neuen E-Mail, die er schreibt. Ohne Mitarbeiter steht dort nur der Anzeigename." />
+                            </div>
                         </div>
 
                         {/* Eigenes Postfach */}

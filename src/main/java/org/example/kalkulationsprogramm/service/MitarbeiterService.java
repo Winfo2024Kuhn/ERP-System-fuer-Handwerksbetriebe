@@ -7,6 +7,7 @@ import org.example.kalkulationsprogramm.domain.DokumentGruppe;
 import org.example.kalkulationsprogramm.domain.Krankenkasse;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.MitarbeiterArt;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.example.kalkulationsprogramm.domain.MitarbeiterDokument;
@@ -16,6 +17,7 @@ import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterDokumentRespo
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterDto;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterErstellenDto;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterStundenlohnDto;
+import org.example.kalkulationsprogramm.event.SignaturAngabenGeaendert;
 import org.example.kalkulationsprogramm.repository.AbteilungRepository;
 import org.example.kalkulationsprogramm.repository.KrankenkasseRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterDokumentRepository;
@@ -54,6 +56,7 @@ public class MitarbeiterService {
     private final KrankenkasseRepository krankenkasseRepository;
     private final MitarbeiterStundenlohnRepository stundenlohnRepository;
     private final MitarbeiterMonatslohn mitarbeiterMonatslohn;
+    private final ApplicationEventPublisher ereignisse;
 
     @Value("${file.upload-dir:uploads}")
     private String uploadDir;
@@ -150,7 +153,9 @@ public class MitarbeiterService {
             uebernehmeAbteilungen(dto, entity);
         }
 
-        return mapToDto(repository.save(entity));
+        Mitarbeiter gespeichert = repository.save(entity);
+        ereignisse.publishEvent(SignaturAngabenGeaendert.mitarbeiter(gespeichert.getId()));
+        return mapToDto(gespeichert);
     }
 
     private void uebernehmeAbteilungen(MitarbeiterErstellenDto dto, Mitarbeiter entity) {

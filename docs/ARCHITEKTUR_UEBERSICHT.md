@@ -271,6 +271,7 @@ Details: [MOBILE_TOKEN_SECURITY.md](MOBILE_TOKEN_SECURITY.md).
 | `V416` | E-Mail-Signaturen: Besitzer und Formulardaten |
 | `V417` | Reine Ortsvorwahlen in Telefonnummern leeren |
 | `V418` | E-Mail-Signaturen: Firmen-Vorlagen |
+| `V477` | E-Mail-Signaturen: ein Firmenstandard für alle, eigene Angaben je Benutzer, Kennzeichen für erzeugte Signaturen |
 
 ### 6.3 Namenskonvention
 

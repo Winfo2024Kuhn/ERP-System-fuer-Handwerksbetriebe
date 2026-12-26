@@ -23,7 +23,7 @@
 - **Antworten:** **„Antworten“**, **„Allen antworten“** (nur wenn mehrere beteiligt sind) oder im Menü **„Weiterleiten“**. Der Absender ist dabei fest: Geantwortet wird aus dem Postfach, in dem die Mail ankam.
 - **Zuordnen:** Im Menü einer Mail **„Zuordnen“** → Fenster „E-Mail zuordnen“ → Projekt oder Anfrage wählen. Mails von Lieferanten und Steuerberatern ordnet das Programm meist selbst zu.
 - **Spam:** „Als Spam markieren“ bzw. „Kein Spam“ verschiebt die Mail und merkt sich die Entscheidung (der Filter lernt dabei nicht). Zugeordnete Mails (Projekt, Anfrage, Lieferant, Steuerberater) lassen sich nicht als Spam markieren. **„Absender sperren“** setzt die Adresse auf eine Sperrliste und verschiebt seine Mails nach Spam; künftige Mails von ihr werden weiter gespeichert und landen gleich im Spam. Gelöscht wird nichts, „Kein Spam“ hebt die Sperre wieder auf. Eigene Adressen (Postfächer, Versand-Zugang) und gesendete Mails lassen sich nicht sperren.
-- **Signatur:** E-Mail-Einstellungen → „Signaturen“ → **„Neue Signatur“** gestalten → **„Als Standard“**. Die Standard-Signatur kommt automatisch unter jede neue E-Mail.
+- **Signatur:** Der Admin legt unter E-Mail-Einstellungen → „Signaturen“ einmal den Firmenstandard fest. Danach hat jeder Benutzer automatisch seine Signatur unter jeder neuen E-Mail; persönliche Angaben und Foto kann er selbst anpassen.
 - **Abwesenheit:** E-Mail-Einstellungen → „Abwesenheitsnotizen“ → **„Neue Abwesenheit“** → Zeitraum und Text eintragen, unter **„Gilt für diese Postfächer“** die Postfächer wählen.
 
 ---
@@ -42,7 +42,9 @@ Jede Mail wird **einmal** gespeichert (Tabelle `email`, eindeutig über die `mes
 | `EmailPostfachZuordnung` | `email`, `postfach`, `imapOrdner`, `imapUid` | In welchem Postfach (und Ordner) eine Mail liegt – eine Mail kann in mehreren Postfächern liegen |
 | `EmailAttachment` | `originalFilename`, `storedFilename`, `contentId`, `inlineAttachment`, `mimeType`, `sizeBytes`, `aiProcessed`, `lieferantDokument` | Anhänge; bei Lieferanten-Mails Verweis auf das erzeugte Lieferanten-Dokument |
 | `EmailAbsender` (= **Postfach**) | `emailAdresse`, `anzeigename`, `aktiv`, `hauptpostfach`, `fuerGeschaeftsdokumente`, `laeuftAus`, `sichtbarFuerAlle`, `benutzername`, `passwortVerschluesselt`, `smtpHost`/`smtpPort`, `imapHost`/`imapPort`, `letzterAbrufAm`, `letzterAbrufFehler` | Ein Postfach mit Zugangsdaten; Freigaben über `email_absender_abteilung` und `email_absender_benutzer` |
-| `EmailSignature` (+ `EmailSignatureImage`) | `name`, `html`, `besitzer`, `isSystemDefault`, `firmenVorlage`, `firmenVorlageId`, `vorlageDaten` | Signaturen mit Besitzer und Firmenvorlagen |
+| `EmailSignature` (+ `EmailSignatureImage`) | `name`, `html`, `besitzer`, `ausFirmenstandard`, `isSystemDefault`, `vorlageDaten` | Fertige Signaturen: je Benutzer eine aus dem Firmenstandard, eine für automatische Mails, dazu ungenutzter Altbestand |
+| `SignaturFirmenstandard` | `daten` (JSON), `handyAusMitarbeiter`, `festnetzAusMitarbeiter`, `geaendertVon`, `version` | Gestaltung und Firmenangaben für alle (höchstens eine Zeile) |
+| `SignaturPersonAngaben` | `profil`, `name`, `position`, `abteilung`, `telefon`, `mobil`, `email`, `fotoUrl` | Was ein Benutzer selbst festgelegt hat (`null` = automatisch) |
 | `EmailTextTemplate` | `dokumentTyp`, `kategorie`, `name`, `subjectTemplate`, `htmlBody`, `aktiv` | E-Mail-Vorlagen |
 | `EmailDraft` (+ `EmailDraftAttachment`) | Empfänger, Betreff, Text, Postfach, Bezug (Antwort, Projekt, Anfrage, Dokument), Anhänge als Bytes | Entwürfe |
 | `EmailBlacklistEntry` | `emailAddress`, `blockedAt`, `blockedBy` | Gesperrte Absender |
@@ -133,11 +135,11 @@ Weitere Versandwege mit derselben Logik: Bestellung an Lieferanten ([BESTELLWESE
 
 Ort: **Kommunikation › E-Mail › E-Mail-Einstellungen** → Reiter **„Signaturen“** (Überschrift „E-Mail-Signaturen“).
 
-- Jeder Benutzer sieht und bearbeitet nur **seine eigenen** Signaturen; Administratoren sehen alle und können den Besitzer festlegen.
-- **Signatur-Studio:** „Neue Signatur“ öffnet „Neue Signatur gestalten“ mit den Vorlagen „Klassisch mit Foto“, „Modern mit Farbbalken“, „Kompakt“, „Mit Banner“ und „Schlicht“.
-- **„Als Standard“** macht eine Signatur zur eigenen Standard-Signatur; sie kommt automatisch unter jede neue Mail. Eine zugewiesene Standard-Signatur sieht der Benutzer auch, wenn er sie nicht selbst angelegt hat (nur lesen).
-- **Firmen-Vorlagen** (nur Admin, Karte „Firmen-Vorlagen für Mitarbeiter“, Knopf „Als Firmen-Vorlage“): Sobald es eine gibt, erstellen Mitarbeiter neue Signaturen aus der Firmen-Vorlage. Gestaltung und Firmenangaben sind dann fest, persönliche Angaben bleiben änderbar.
-- **System-Signatur** (nur Admin, Karte „System-Signatur für automatische E-Mails“, Knopf „Als System-Signatur“): steht unter automatischen Mails wie Mahnungen oder Anfrage-Bestätigungen; sie lässt sich nicht löschen, nur ersetzen.
+- **Firmenstandard** (nur Admin): Aufbau, Farben, Logo und Firmenangaben für alle. Beim Speichern bekommen alle aktiven Benutzer sofort die neue Signatur, auch wer sich vorher selbst eine gestaltet hat. Position, Foto und eigene Kontaktdaten daraus übernimmt das Programm beim ersten Mal; die alten Signaturen bleiben in der Datenbank, werden aber nicht mehr benutzt.
+- **Automatisch:** Name und Abteilung kommen vom zugewiesenen Mitarbeiter, die E-Mail vom eigenen Postfach, sonst die Firmenadresse. Telefonnummern aus dem Mitarbeiter nur, wenn der Admin das einschaltet. Ändert sich daran etwas, erneuert das Programm die Signatur von selbst; schon verschickte Mails bleiben gleich.
+- **Persönliche Angaben:** Jeder Benutzer ändert nur seine eigenen, der Admin die aller Benutzer. Gestaltung und Firmenangaben kommen immer aus dem Firmenstandard.
+- **Eigenes HTML** (nur Admin): statt der fünf Aufbauten, mit Platzhaltern wie `{{NAME}}`. **Mit KI gestalten** ist anfangs aus und wird unter Einstellungen → KI-Funktionen eingeschaltet; an die KI gehen dabei der Wunsch und das HTML. Firmenangaben, Nummern und Adressen darin ersetzt das Programm vorher, soweit es sie erkennt; ein fest eingetippter Name und anderer freier Text gehen mit. Logo, Foto und Banner gehen nie mit, Musterbilder nur, wenn der Admin sie mitgibt.
+- **Signatur für automatische E-Mails** (nur Admin): steht unter Mails wie Mahnungen oder Anfrage-Bestätigungen und ist unabhängig vom Firmenstandard.
 
 ---
 
@@ -183,7 +185,7 @@ Ort: **Kommunikation › E-Mail › E-Mail Vorlagen**. Je Dokumenttyp eine Vorla
 | `/api/emails/drafts` | Entwürfe anlegen, ändern, löschen, `/count`, Anhänge (geprüft nach Endung und Inhalt, nie nach dem Browser-Dateityp; Details in [API_REFERENZ.md](API_REFERENZ.md#emaildraftcontroller)) |
 | `/api/email` | `GET /from-addresses`, `/dokument-absender`; `POST /beautify` (KI-Formulierung), `/preview`, `/send`, `/send/anfrage` (Geschäftsdokumente) |
 | `/api/email/template` | Vorlage für einen Dokumenttyp rendern (`anrede` = Anrede-Art als Rohwert, z. B. `HERR`) |
-| `/api/email/signatures` | Liste, `/default`, `/firmen-vorlagen`, `/{id}/standard`, `/{id}/firmen-vorlage`, `/system-default` (Admin), Bilder, Vorschau |
+| `/api/email/signatures` | `/firmenstandard`, `/benutzer/**`, `/automatische-mails`, `/eigenes-html/**`, `/ki/**` (Admin), `/meine`, `/vorschau`, `/layouts`, `/default`, Bilder alter Signaturen |
 | `/api/email-textvorlagen` | Vorlagen-CRUD, `/dokumenttypen`, `/placeholders` |
 | `/api/email/outofoffice` | Abwesenheitsnotizen, `/postfaecher` |
 | `/api/email-ki` | `GET /status`, `POST /classify/{id}`, `/classify-and-assign/{id}` |
@@ -224,7 +226,8 @@ Server, Benutzernamen und Passwörter der Postfächer werden in der Oberfläche 
 | `einordnung/KontaktSchutz` | Neuer Kontakt (Kunde, Lieferant, Steuerberater, Ansprechpartner) holt automatischen Spam seiner Adressen in den Posteingang |
 | `PostfachService`, `PostfachSichtbarkeitService`, `PostfachVersandService`, `PostfachUmzugService` | Postfächer, Sichtbarkeit, Absenderwahl, Übernahme alter Einstellungen |
 | `AusgangsmailService`, `SentMailArchiver` | Gesendete Mails speichern und in „Gesendet“ ablegen |
-| `EmailSignaturVerwaltungService`, `EmailSignatureService` | Signaturen |
+| `service/signatur/` (`FirmenstandardService`, `SignaturAbgleich`, `PersonSignaturService`, `AutomatischeMailSignaturService`, `SignaturKiService`) | Signaturen festlegen und je Benutzer erzeugen |
+| `EmailSignaturVerwaltungService`, `EmailSignatureService` | Wer sieht welche Signatur; Signatur an Mails anhängen |
 | `AbwesenheitsnotizService`, `OutOfOfficeResponder` | Abwesenheitsnotizen |
 | `EmailTextTemplateService` | E-Mail-Vorlagen |
 | `EmailReiterService`, `EmailReiterEintraege`, `EmailReiterRepository` | E-Mail-Reiter der Detailseiten: Verläufe, Suche, Seiten, Zähler |

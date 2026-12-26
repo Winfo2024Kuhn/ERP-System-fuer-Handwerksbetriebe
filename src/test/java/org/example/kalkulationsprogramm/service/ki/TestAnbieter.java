@@ -18,6 +18,8 @@ class TestAnbieter implements KiAnbieter {
     private final boolean verschluesselt;
     final List<Aufruf> aufrufe = new ArrayList<>();
     List<KiModellInfo> modelle = List.of();
+    /** Text, den der Anbieter auf jede Anfrage liefert. */
+    String antwort = "antwort";
     int modellAbrufe;
     KiAnbieterFehler fehlerBeimLaden;
     /** Eigenes Modell für Ton (wie Voxtral bei Mistral); {@code null} = keins. */
@@ -102,7 +104,7 @@ class TestAnbieter implements KiAnbieter {
     @Override
     public KiErgebnis sende(KiAnfrage anfrage, String modell, String schluessel) {
         aufrufe.add(new Aufruf(anfrage, modell, schluessel));
-        return new KiErgebnis("antwort", false, typ, modell);
+        return new KiErgebnis(antwort, false, typ, modell);
     }
 
     @Override

@@ -44,7 +44,7 @@ export function zielGroesse(breite: number, hoehe: number, maxBreite: number): {
     return { breite: Math.round(neueBreite), hoehe: Math.max(1, Math.round((hoehe * neueBreite) / breite)) };
 }
 
-function ladeBild(datei: File): Promise<HTMLImageElement> {
+export function ladeBild(datei: File): Promise<HTMLImageElement> {
     return new Promise((resolve, reject) => {
         const url = URL.createObjectURL(datei);
         const bild = new Image();
@@ -60,7 +60,7 @@ function ladeBild(datei: File): Promise<HTMLImageElement> {
     });
 }
 
-function zeichne(bild: HTMLImageElement, breite: number, hoehe: number, weisserHintergrund: boolean) {
+export function zeichne(bild: HTMLImageElement, breite: number, hoehe: number, weisserHintergrund: boolean) {
     const canvas = document.createElement('canvas');
     canvas.width = breite;
     canvas.height = hoehe;

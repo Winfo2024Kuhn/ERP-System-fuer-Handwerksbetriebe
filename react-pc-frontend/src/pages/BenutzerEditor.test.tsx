@@ -63,12 +63,15 @@ describe('BenutzerEditor – Eigenes Postfach', () => {
         expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/api/firma/email-absender'))).toBe(false);
     });
 
-    it('hat kein Feld für die Standard-Signatur mehr – die legt jeder Benutzer selbst fest', async () => {
+    it('hat kein eigenes Feld für die Signatur und erklärt, dass sie aus dem Mitarbeiter entsteht', async () => {
         const user = userEvent.setup();
         const fetchMock = stubFetch();
         renderEditor();
         await user.click(await screen.findByText('Max Mustermann'));
-        expect(screen.queryByText('Standard-Signatur (optional)')).toBeNull();
+        expect(screen.getByText('Name und Kontakt der E-Mail-Signatur kommen auch von hier.')).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Mehr zu: E-Mail-Signatur' }));
+        expect(screen.getByRole('dialog')).toHaveTextContent('Ohne Mitarbeiter steht dort nur der Anzeigename.');
+        await user.keyboard('{Escape}');
         await user.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => String(url) === '/api/frontend-users' && init?.method === 'POST')).toBe(true));
         const call = fetchMock.mock.calls.find(([url, init]) => String(url) === '/api/frontend-users' && init?.method === 'POST')!;

@@ -12,11 +12,10 @@ export default function EmailEinstellungenPage() {
         <PageLayout
             ribbonCategory="Kommunikation"
             title="E-Mail-Einstellungen"
+            kompakt
             subtitle="Signaturen und Abwesenheitsnotizen verwalten."
         >
-            <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-                <EmailSettings />
-            </div>
+            <EmailSettings />
         </PageLayout>
     );
 }

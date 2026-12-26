@@ -10,7 +10,7 @@ Für Interessenten und für die eigene Vorführung, ohne Git, Build und Konsole.
 
 1. [`ERP-Demo.zip`](https://github.com/Winfo2024Kuhn/ERP-System-fuer-Handwerksbetriebe/releases/download/demo/ERP-Demo.zip) vom Release [„demo“](https://github.com/Winfo2024Kuhn/ERP-System-fuer-Handwerksbetriebe/releases/tag/demo) herunterladen und entpacken.
 2. **Demo starten** doppelklicken (`.cmd` unter Windows, `.command` unter macOS). Beim ersten Mal lädt Docker die fertigen Images, danach öffnet sich der Browser.
-3. Anmelden mit Benutzer **demo**, Passwort **demo123**. Das Konto ist Admin und mit dem Mitarbeiter **Max Mustermann** verknüpft (Abteilung „Büro“, darf Rechnungen sehen und freigeben, Bautagebuch unter eigenem Namen). Es hat eine eigene E-Mail-Signatur; automatische Mails tragen die Firmen-Signatur.
+3. Anmelden mit Benutzer **demo**, Passwort **demo123**. Das Konto ist Admin und mit dem Mitarbeiter **Max Mustermann** verknüpft (Abteilung „Büro“, darf Rechnungen sehen und freigeben, Bautagebuch unter eigenem Namen). Der Firmenstandard für E-Mail-Signaturen ist eingerichtet: Max Mustermann und die zweite Benutzerin **Erika Musterfrau** (ohne Zugang) haben daraus ihre Signatur, automatische Mails tragen eine eigene (`demo-signaturen.sql`).
 
 **Demo zuruecksetzen** löscht alle Eingaben und lädt die Beispieldaten frisch (etwa ein bis zwei Minuten). Weil die Demo-Daten am Ladetag hängen („Anfrage von vor 3 Tagen“, Zeitkonten bis gestern gebucht), sieht die Demo danach wieder tagesaktuell aus. **Demo beenden** hält sie an, die Eingaben bleiben. Die Anleitung für Laien, die auch im ZIP liegt, steht in [`paket/ANLEITUNG.md`](paket/ANLEITUNG.md).
 
@@ -96,6 +96,7 @@ Leer bleiben nur Reiter, die Daten von außen brauchen: **Anrufe** (FRITZ!Box-An
 | `demo-starten.sh` | Baut App und Demo-Image aus diesem Checkout und startet das Paket damit |
 | `demo-bausteine.sql` | Hilfsfunktionen für die übrigen Teile: Nummern wie die App, Dokument mit Positionen (Rechnungen gebucht, mit Offenem Posten und Audit-Zeilen), E-Mail |
 | `demo-daten.sql` | Teil 1: Firma, Mitarbeiter, Stundensätze (aktuelles Jahr 49,53 €, Vorjahre 43 €), fünf Leistungsordner mit je ein bis zwei Leistungen, Lieferanten, Kostenstellen, Kunden, Zeitkonten, feste Kosten; Sperre gegen nicht leere Datenbanken |
+| `demo-signaturen.sql` | E-Mail-Signaturen: Firmenstandard, zweite Benutzerin Erika Musterfrau ohne Zugang, Durchwahlen und Handynummern der beiden, Signatur für automatische Mails. Die Signaturen der Benutzer erzeugt das ERP beim Neustart nach dem Laden |
 | `demo-betrieb.sql` | Echte Stammdaten des Betriebs (öffentlich gewollt): 43 Textbausteine samt Standard-Vor-/Nachtexten, weitere Arbeitsgänge mit Sätzen, Stundensatz-Kalkulation, Arbeitszeitarten. Ohne die Textbausteine mit Unterschriften. Leistungen bewusst nicht, damit die Demo nur Ordner mit Zeit-Vorhersage zeigt. Aus der Live-Datenbank erzeugt (nur lesend). |
 | `demo-abgeschlossen.sql` | 30 abgeschlossene Projekte in fünf Ordnern mit Dokumentkette (Kategorie-Analyse, Umsatz) |
 | `demo-jahr.sql` | Volles Geschäftsjahr ab 1. Januar des Vorjahres: je Monat zwei Regie-Aufträge (Wohnbau Exempel, Gemeinde Musterdorf) mit Rechnung über alle Stunden und Material mit 20 % Aufschlag, Materialeinkauf, ein internes Projekt, Zeiten jedes Arbeitstags, Urlaub und Krankheit |

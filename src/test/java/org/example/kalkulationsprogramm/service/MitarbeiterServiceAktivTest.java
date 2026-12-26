@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.repository.AbteilungRepository;
 import org.example.kalkulationsprogramm.repository.KrankenkasseRepository;
@@ -19,7 +20,7 @@ class MitarbeiterServiceAktivTest {
     private final MitarbeiterService service = new MitarbeiterService(mock(MitarbeiterRepository.class),
             mock(MitarbeiterDokumentRepository.class), mock(MitarbeiterNotizRepository.class),
             mock(AbteilungRepository.class), mock(KrankenkasseRepository.class),
-            mock(MitarbeiterStundenlohnRepository.class), mock(MitarbeiterMonatslohn.class));
+            mock(MitarbeiterStundenlohnRepository.class), mock(MitarbeiterMonatslohn.class), mock(ApplicationEventPublisher.class));
 
     @Test
     void leeresAktivZaehltAlsAktivAusgeschiedenBleibtNichtAktiv() {

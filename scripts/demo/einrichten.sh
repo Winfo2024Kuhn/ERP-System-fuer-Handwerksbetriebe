@@ -107,7 +107,7 @@ daten() {
         # Alle Teile in EINER psql-Sitzung und EINER Transaktion: Die Hilfsfunktionen (pg_temp)
         # und die Sperre "demo.geladen" aus Teil 1 gelten nur innerhalb der Sitzung, und ein
         # Abbruch hinterlässt keine halben Daten.
-        cat demo-bausteine.sql demo-daten.sql demo-betrieb.sql demo-abgeschlossen.sql demo-jahr.sql \
+        cat demo-bausteine.sql demo-daten.sql demo-signaturen.sql demo-betrieb.sql demo-abgeschlossen.sql demo-jahr.sql \
             demo-laufend.sql demo-anfragen.sql demo-einkauf.sql demo-kostenstellen.sql \
             demo-termine.sql demo-zeiten-auffuellen.sql \
             | psql -q -v ON_ERROR_STOP=1 --single-transaction

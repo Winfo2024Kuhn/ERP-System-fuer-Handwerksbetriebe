@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { cn } from '../../../lib/utils';
 
 /**
  * Zeigt Signatur-HTML sicher an: in einem abgeschotteten iframe ohne
@@ -16,12 +15,12 @@ import { cn } from '../../../lib/utils';
 
 const CSP = "default-src 'none'; img-src https: http: data: 'self'; style-src 'unsafe-inline'";
 
-function vorschauDokument(html: string, mitRand = true): string {
+function vorschauDokument(html: string): string {
     return '<!doctype html><html><head><meta charset="utf-8">'
         + `<meta http-equiv="Content-Security-Policy" content="${CSP}">`
         + '<base target="_blank">'
         + '<style>html,body{margin:0;padding:0;background:#ffffff;}'
-        + `body{font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#292524;${mitRand ? 'padding:2px;' : ''}overflow-x:auto;overflow-y:hidden;}</style>`
+        + `body{font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#292524;padding:2px;overflow-x:auto;overflow-y:hidden;}</style>`
         + `</head><body>${html}</body></html>`;
 }
 
@@ -29,26 +28,24 @@ interface SignaturVorschauProps {
     html: string;
     /** Name für Screenreader („Vorschau der Signatur …“). */
     titel: string;
-    className?: string;
-    /** Mindesthöhe in Pixeln, bevor der Inhalt gemessen ist. */
-    minHoehe?: number;
-    /** Höher wird die Vorschau nicht – der Rest wird abgeschnitten (Kartenansicht). */
-    maxHoehe?: number;
 }
 
-export function SignaturVorschau({ html, titel, className, minHoehe = 60, maxHoehe }: SignaturVorschauProps) {
+/** Mindesthöhe in Pixeln, bevor der Inhalt gemessen ist. */
+const MIN_HOEHE = 60;
+
+export function SignaturVorschau({ html, titel }: SignaturVorschauProps) {
     const ref = useRef<HTMLIFrameElement>(null);
-    const [hoehe, setHoehe] = useState(minHoehe);
+    const [hoehe, setHoehe] = useState(MIN_HOEHE);
     const dokument = useMemo(() => vorschauDokument(html), [html]);
 
     const messen = useCallback(() => {
         const body = ref.current?.contentDocument?.body;
         if (!body) return;
         // Höhe des Inhalts selbst – documentElement.scrollHeight wäre nie kleiner als das iframe und
-        // würde nach einer hohen Vorlage nicht mehr schrumpfen.
+        // würde nach einer hohen Signatur nicht mehr schrumpfen.
         const gemessen = Math.ceil(body.getBoundingClientRect().height);
-        if (gemessen > 0) setHoehe(Math.max(minHoehe, gemessen));
-    }, [minHoehe]);
+        if (gemessen > 0) setHoehe(Math.max(MIN_HOEHE, gemessen));
+    }, []);
 
     // Bilder können nach dem load-Ereignis noch die Größe ändern (z. B. aus dem Cache) – nachmessen.
     useEffect(() => {
@@ -69,24 +66,16 @@ export function SignaturVorschau({ html, titel, className, minHoehe = 60, maxHoe
         };
     }, [messen]);
 
-    const abgeschnitten = !!maxHoehe && hoehe > maxHoehe;
-    const angezeigt = maxHoehe ? Math.min(hoehe, maxHoehe) : hoehe;
-
     return (
-        <div className="relative">
-            <iframe
-                ref={ref}
-                title={titel}
-                sandbox="allow-same-origin"
-                srcDoc={dokument}
-                onLoad={messen}
-                tabIndex={-1}
-                className={cn('block w-full border-0 bg-white', className)}
-                style={{ height: angezeigt }}
-            />
-            {abgeschnitten && (
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-white to-transparent" aria-hidden="true" />
-            )}
-        </div>
+        <iframe
+            ref={ref}
+            title={titel}
+            sandbox="allow-same-origin"
+            srcDoc={dokument}
+            onLoad={messen}
+            tabIndex={-1}
+            className="block w-full border-0 bg-white"
+            style={{ height: hoehe }}
+        />
     );
 }

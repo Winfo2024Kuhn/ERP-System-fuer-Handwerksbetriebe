@@ -22,9 +22,7 @@ import static org.mockito.Mockito.when;
  * Tests fuer die System-Signatur-Logik (V256 / Auto-Mail-Versand).
  *
  * <p>Pure Mockito — kein Spring-Context, damit der Test schnell laeuft und
- * keine DB benoetigt. Die Repository-Methode {@code clearSystemDefaultExcept}
- * wird gegen Mocks verifiziert; ihre tatsaechliche Wirkung ist Sache eines
- * DataJpaTest, das den HQL-Query gegen die echte DB feuert.</p>
+ * keine DB benoetigt.</p>
  */
 class EmailSignatureServiceTest {
 
@@ -105,50 +103,6 @@ class EmailSignatureServiceTest {
         when(signatureRepository.findFirstByIsSystemDefaultTrue()).thenReturn(Optional.empty());
 
         assertThat(service.getSystemDefaultSignature()).isEmpty();
-    }
-
-    // --------------------- setSystemDefault ---------------------
-
-    @Test
-    void setSystemDefault_setztFlagUndLoeschtAndere() {
-        EmailSignature target = signaturMit("<p>Neue Sig</p>");
-        target.setId(42L);
-        target.setSystemDefault(false);
-        when(signatureRepository.findById(42L)).thenReturn(Optional.of(target));
-        when(signatureRepository.save(any(EmailSignature.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        EmailSignature result = service.setSystemDefault(42L);
-
-        assertThat(result.isSystemDefault()).isTrue();
-        verify(signatureRepository).clearSystemDefaultExcept(42L);
-        verify(signatureRepository).save(target);
-    }
-
-    @Test
-    void setSystemDefault_idempotentWennSchonGesetzt() {
-        EmailSignature alreadyDefault = signaturMit("<p>Aktiv</p>");
-        alreadyDefault.setId(7L);
-        alreadyDefault.setSystemDefault(true);
-        when(signatureRepository.findById(7L)).thenReturn(Optional.of(alreadyDefault));
-
-        EmailSignature result = service.setSystemDefault(7L);
-
-        assertThat(result.isSystemDefault()).isTrue();
-        // clearSystemDefaultExcept laeuft trotzdem, falls in der Zwischenzeit
-        // ein anderer Datensatz das Flag versehentlich auch traegt.
-        verify(signatureRepository).clearSystemDefaultExcept(7L);
-        // Aber: kein erneutes save, weil Wert sich nicht aendert.
-        verify(signatureRepository, never()).save(any(EmailSignature.class));
-    }
-
-    @Test
-    void setSystemDefault_wirftBeiUnbekannterId() {
-        when(signatureRepository.findById(99L)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> service.setSystemDefault(99L))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("99");
-        verify(signatureRepository, never()).clearSystemDefaultExcept(any());
     }
 
     // --------------------- appendSystemSignatureIfConfigured ---------------------

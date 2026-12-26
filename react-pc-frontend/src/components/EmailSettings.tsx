@@ -31,9 +31,7 @@ import { htmlZuEinzeiler, sanitizeHtml } from '../lib/htmlSanitizer';
 import { useToast } from './ui/toast';
 import { useConfirm } from './ui/confirm-dialog';
 import { formatPostfach, type PostfachKurz } from '../features/email/postfach';
-import { ladeSignaturen } from '../features/email/signatur/signaturApi';
-import type { SignaturDto } from '../features/email/signatur/signaturTypen';
-import { SignaturVerwaltung } from '../features/email/signatur/SignaturVerwaltung';
+import { SignaturBereich } from '../features/email/signatur/SignaturBereich';
 import { MailNachrichtFeld } from '../features/email/editor/MailNachrichtFeld';
 import { aktuellesFrontendProfil } from '../lib/frontendProfil';
 
@@ -91,8 +89,8 @@ const fehlerTextAus = async (res: Response, standard: string): Promise<string> =
     return standard;
 };
 
-// Lädt die nutzerspezifische Standard-Signatur (FrontendUserProfile.defaultSignature)
-const fetchUserDefaultSignatureHtml = async (): Promise<string> => {
+// Fertige Signatur des angemeldeten Benutzers, leer, wenn er noch keine hat.
+const ladeEigeneSignatur = async (): Promise<string> => {
     try {
         const currentUser = aktuellesFrontendProfil();
         const params = new URLSearchParams();
@@ -108,7 +106,7 @@ const fetchUserDefaultSignatureHtml = async (): Promise<string> => {
             if (data?.html) return data.html as string;
         }
     } catch (err) {
-        console.error('Standard-Signatur konnte nicht geladen werden:', err);
+        console.error('Eigene Signatur konnte nicht geladen werden:', err);
     }
     return '';
 };
@@ -135,11 +133,6 @@ function PlaceholderChip({ token, label, onClick }: { token: string; label: stri
 export default function EmailSettings() {
     const toast = useToast();
     const confirmDialog = useConfirm();
-    // Signatures state
-    const [signatures, setSignatures] = useState<SignaturDto[]>([]);
-    const [loadingSignatures, setLoadingSignatures] = useState(true);
-    const [signaturLadeFehler, setSignaturLadeFehler] = useState(false);
-
     // OOO state
     const [oooEntries, setOooEntries] = useState<OutOfOfficeEntry[]>([]);
     const [loadingOoo, setLoadingOoo] = useState(true);
@@ -164,26 +157,6 @@ export default function EmailSettings() {
     // Die hol…-Funktionen laden ohne Start-Ladeanzeige (Startwerte bzw. die load…-Varianten
     // für Knöpfe und nach dem Speichern setzen sie), damit beim Öffnen kein setState
     // synchron im Effekt läuft.
-
-    // Signaturen laden (Benutzer: eigene, Admins: alle – das filtert das Backend)
-    const holeSignaturen = useCallback(() =>
-        ladeSignaturen()
-            .then((liste) => {
-                setSignatures(liste);
-                setSignaturLadeFehler(false);
-            })
-            .catch((err) => {
-                setSignaturLadeFehler(true);
-                toast.error(err instanceof Error ? err.message : 'Signaturen konnten nicht geladen werden.');
-            })
-            .finally(() => {
-                setLoadingSignatures(false);
-            }), [toast]);
-
-    const loadSignatures = useCallback(() => {
-        setLoadingSignatures(true);
-        return holeSignaturen();
-    }, [holeSignaturen]);
 
     // Load OOO entries - map backend field names to frontend
     const holeOooEintraege = useCallback(() =>
@@ -250,10 +223,9 @@ export default function EmailSettings() {
     }, [holeWaehlbarePostfaecher]);
 
     useEffect(() => {
-        void holeSignaturen();
         void holeOooEintraege();
         void holeWaehlbarePostfaecher();
-    }, [holeSignaturen, holeOooEintraege, holeWaehlbarePostfaecher]);
+    }, [holeOooEintraege, holeWaehlbarePostfaecher]);
 
     // Initialize the contentEditable editor's HTML only when the entry changes,
     // not on every state update. Without this, dangerouslySetInnerHTML would
@@ -361,12 +333,9 @@ export default function EmailSettings() {
     // Neue Notiz: Vorlage-Text mit Signatur, eigenes Postfach schon angehakt.
     const startNewOoo = async () => {
         if (neueNotizGesperrtGrund) return;
-        const userSignatureHtml = await fetchUserDefaultSignatureHtml();
-        const fallbackHtml = userSignatureHtml
-            || signatures.find(s => s.defaultSignature)?.html
-            || (signatures.length > 0 ? signatures[0].html : '');
-        const signatureHtml = fallbackHtml
-            ? `<div class="email-signature" style="margin-top: 20px; padding-top: 10px; border-top: 1px solid #ddd;">${fallbackHtml}</div>`
+        const eigeneSignatur = await ladeEigeneSignatur();
+        const signatureHtml = eigeneSignatur
+            ? `<div class="email-signature" style="margin-top: 20px; padding-top: 10px; border-top: 1px solid #ddd;">${eigeneSignatur}</div>`
             : '';
         const message = `<p>Vielen Dank für Ihre Nachricht.</p>
 <p>Ich bin vom {{start}} bis {{ende}} nicht erreichbar.</p>
@@ -608,14 +577,9 @@ ${signatureHtml}`;
                 </button>
             </div>
 
-            {/* Signatures Section – bleibt beim Reiterwechsel erhalten, damit ein offenes Studio nichts verliert */}
+            {/* Bleibt beim Reiterwechsel eingehängt, damit angefangene Änderungen nicht verloren gehen. */}
             <div hidden={activeSection !== 'signatures'}>
-                <SignaturVerwaltung
-                    signaturen={signatures}
-                    laedt={loadingSignatures}
-                    ladeFehler={signaturLadeFehler}
-                    neuLaden={loadSignatures}
-                />
+                <SignaturBereich />
             </div>
 
             {/* Out of Office Section */}
