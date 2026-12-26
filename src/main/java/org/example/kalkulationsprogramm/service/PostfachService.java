@@ -24,6 +24,7 @@ import org.example.kalkulationsprogramm.dto.Postfach.PostfachSichtbarkeitRequest
 import org.example.kalkulationsprogramm.dto.Postfach.PostfachSpeichernRequest;
 import org.example.kalkulationsprogramm.dto.Postfach.PostfachTestErgebnis;
 import org.example.kalkulationsprogramm.dto.Postfach.PostfachTestRequest;
+import org.example.kalkulationsprogramm.event.SignaturAngabenGeaendert;
 import org.example.kalkulationsprogramm.repository.AbteilungRepository;
 import org.example.kalkulationsprogramm.repository.EmailAbsenderRepository;
 import org.example.kalkulationsprogramm.repository.EmailPostfachZuordnungRepository;
@@ -32,6 +33,7 @@ import org.example.kalkulationsprogramm.service.mail.MailSecretService;
 import org.example.kalkulationsprogramm.service.mail.PostfachZugang;
 import org.example.kalkulationsprogramm.service.mail.SpamOrdnerRegeln;
 import org.example.kalkulationsprogramm.util.EmailAdressen;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,6 +63,7 @@ public class PostfachService {
     private final MailSecretService mailSecretService;
     private final SystemSettingsService systemSettingsService;
     private final AbteilungRepository abteilungRepository;
+    private final ApplicationEventPublisher ereignisse;
 
     // ==================== Lesen ====================
 
@@ -117,6 +120,7 @@ public class PostfachService {
     public PostfachDto aendern(Long id, PostfachSpeichernRequest request) {
         EmailAbsender postfach = finde(id);
         uebernehme(postfach, request, false);
+        ereignisse.publishEvent(SignaturAngabenGeaendert.postfach(id));
         return toDto(postfach, frontendUserProfileRepository.findByEmailAbsenderId(id));
     }
 
@@ -164,7 +168,9 @@ public class PostfachService {
         // Datenbank (ON DELETE SET NULL, V410) - hier ist nichts mehr zu tun.
         // Achtung: Ein in dieser Transaktion geladenes und geändertes Benutzerprofil
         // schriebe beim Flush die alte email_absender_id zurück - dann vorher leeren.
+        List<Long> betroffene = frontendUserProfileRepository.findIdsByPostfach(id);
         repository.delete(postfach);
+        betroffene.forEach(benutzer -> ereignisse.publishEvent(SignaturAngabenGeaendert.benutzer(benutzer)));
     }
 
     /**

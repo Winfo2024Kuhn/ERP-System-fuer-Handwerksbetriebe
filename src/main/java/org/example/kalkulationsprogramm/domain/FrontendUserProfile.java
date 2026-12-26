@@ -25,10 +25,18 @@ import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import jakarta.persistence.UniqueConstraint;
+import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
+/**
+ * Benutzer der PC-Oberfläche. {@code @DynamicUpdate}: Gespeichert werden nur geänderte Spalten. Der Signatur-Abgleich
+ * setzt so nur {@code default_signature_id} und überschreibt kein Passwort, das jemand im selben Moment ändert – und
+ * umgekehrt.
+ */
 @Entity
+@DynamicUpdate
 @Table(
     name = "frontend_user_profile",
     uniqueConstraints = {
@@ -58,13 +66,16 @@ public class FrontendUserProfile {
     private boolean active = true;
 
     @JsonIgnore
+    @BatchSize(size = 50)
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "frontend_user_profile_role", joinColumns = @JoinColumn(name = "frontend_user_profile_id"))
     @Column(name = "role_name", nullable = false, length = 50)
     @Enumerated(EnumType.STRING)
     private Set<FrontendUserRole> roleSet = new LinkedHashSet<>();
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    /** Hängt unter den Mails des Benutzers. Nicht im JSON und erst bei Bedarf geladen: mit Logo und Foto oft über 1 MB. */
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "default_signature_id")
     private EmailSignature defaultSignature;
 

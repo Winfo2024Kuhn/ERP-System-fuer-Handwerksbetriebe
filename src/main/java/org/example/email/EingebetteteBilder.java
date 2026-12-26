@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  * Wandelt im HTML eingebettete Bilder ({@code <img src="data:image/png;base64,…">}) vor dem
  * Versand in Inline-Anhänge mit {@code cid:}-Verweis um.
  *
- * <p>Hintergrund: Im Signatur-Studio hochgeladene Bilder stehen als Base64 direkt im HTML.
+ * <p>Hintergrund: In Signaturen hochgeladene Bilder stehen als Base64 direkt im HTML.
  * Gmail, Outlook und viele Firmen-Mailserver zeigen solche {@code data:}-Bilder nicht an.
  * Als Inline-Anhang ({@code multipart/related}) erscheinen sie überall.</p>
  */

@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.example.kalkulationsprogramm.domain.Abteilung;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterErstellenDto;
@@ -51,7 +52,7 @@ class MitarbeiterServiceRechteTest {
         when(monatslohn.aktuell(any())).thenReturn(Optional.empty());
         service = new MitarbeiterService(repository, mock(MitarbeiterDokumentRepository.class),
                 mock(MitarbeiterNotizRepository.class), abteilungen, mock(KrankenkasseRepository.class),
-                mock(MitarbeiterStundenlohnRepository.class), monatslohn);
+                mock(MitarbeiterStundenlohnRepository.class), monatslohn, mock(ApplicationEventPublisher.class));
         when(repository.save(any(Mitarbeiter.class))).thenAnswer(inv -> inv.getArgument(0));
         buchhaltung = new Abteilung();
         buchhaltung.setId(5L);

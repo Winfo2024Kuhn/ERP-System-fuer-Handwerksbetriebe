@@ -15,6 +15,17 @@ public enum KiFunktion {
             KiModellStufe.SCHNELL, EnumSet.of(KiFaehigkeit.TEXT)),
     EMAIL_TEXT("E-Mail-Texte verbessern",
             KiModellStufe.SCHNELL, EnumSet.of(KiFaehigkeit.TEXT)),
+    /**
+     * Ändert das HTML der Firmen-Signatur nach einem Wunsch des Admins. An die KI gehen Wunsch, Verlauf und das
+     * HTML mit Platzhaltern. Firmenangaben, Nummern und Adressen darin ersetzt das Programm, soweit es sie erkennt
+     * ({@code SignaturKiMaskierung}); ein fest eingetippter Name und anderer freier Text gehen mit. Logo, Foto und Banner
+     * nie, andere Bilder nur, wenn der Admin sie selbst als Muster mitgibt; ohne diese Fähigkeit läuft die Funktion ohne sie. Aus, bis ein
+     * Admin sie einschaltet.
+     */
+    SIGNATUR_GESTALTEN("E-Mail-Signaturen gestalten",
+            KiModellStufe.STANDARD, EnumSet.of(KiFaehigkeit.TEXT), EnumSet.of(KiFaehigkeit.BILD),
+            "Ausgeschaltet. Signaturen gestaltest du dann ohne KI. Schaltest du das ein, gehen dein Wunsch, "
+                    + "der Aufbau der Signatur und deine Musterbilder an die KI."),
     SCAN_BENENNUNG("Namen für gescannte Dokumente vorschlagen",
             KiModellStufe.STANDARD, EnumSet.of(KiFaehigkeit.BILD)),
     BEITRAG_ENTWURF("Beiträge für die Website entwerfen",

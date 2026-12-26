@@ -1,5 +1,7 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.springframework.context.ApplicationEventPublisher;
+import org.example.kalkulationsprogramm.service.signatur.SignaturAbgleich;
 import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
 import org.example.kalkulationsprogramm.domain.FrontendUserRole;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
@@ -44,6 +46,10 @@ class FrontendUserProfileServiceRegisterTest {
     private EmailGelesenRepository emailGelesenRepository;
     @Mock
     private PasswordEncoder passwordEncoder;
+    @Mock
+    private ApplicationEventPublisher ereignisse;
+    @Mock
+    private SignaturAbgleich signaturAbgleich;
     @InjectMocks
     private FrontendUserProfileService service;
 
@@ -127,5 +133,20 @@ class FrontendUserProfileServiceRegisterTest {
         service.saveOrUpdate(aenderung, null, null, null, null, true, null);
 
         verify(emailGelesenRepository, never()).alleMailsAlsGelesen(any(), any(), any());
+    }
+
+    @Test
+    void neuerBenutzerBekommtSeineSignaturUndNimmtSieBeimLoeschenMit() {
+        stubEncodeUndFreienNamen();
+        stubSpeichernMitId(7L);
+
+        service.register("Max Mustermann", "max.mustermann", "sicheres-passwort");
+        verify(ereignisse).publishEvent(org.example.kalkulationsprogramm.event.SignaturAngabenGeaendert.benutzer(7L));
+
+        when(repository.findById(7L)).thenReturn(Optional.of(new FrontendUserProfile()));
+        service.delete(7L);
+        var reihenfolge = org.mockito.Mockito.inOrder(signaturAbgleich, repository);
+        reihenfolge.verify(signaturAbgleich).entferneFuer(7L);
+        reihenfolge.verify(repository).deleteById(7L);
     }
 }

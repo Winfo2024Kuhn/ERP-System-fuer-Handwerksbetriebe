@@ -12,10 +12,13 @@ import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
 import org.example.kalkulationsprogramm.domain.FrontendUserRole;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
+import org.example.kalkulationsprogramm.event.SignaturAngabenGeaendert;
 import org.example.kalkulationsprogramm.repository.EmailAbsenderRepository;
 import org.example.kalkulationsprogramm.repository.EmailGelesenRepository;
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
+import org.example.kalkulationsprogramm.service.signatur.SignaturAbgleich;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +34,8 @@ public class FrontendUserProfileService {
     private final EmailAbsenderRepository emailAbsenderRepository;
     private final EmailGelesenRepository emailGelesenRepository;
     private final PasswordEncoder passwordEncoder;
+    private final SignaturAbgleich signaturAbgleich;
+    private final ApplicationEventPublisher ereignisse;
 
     @Transactional(readOnly = true)
     public List<FrontendUserProfile> list() {
@@ -67,8 +72,8 @@ public class FrontendUserProfileService {
     }
 
     /**
-     * Legt einen Benutzer an oder ändert ihn. Die Standard-Signatur wählt jeder Benutzer selbst
-     * (Signatur-Studio) – sie bleibt hier unberührt.
+     * Legt einen Benutzer an oder ändert ihn. Seine E-Mail-Signatur entsteht nach dem Speichern
+     * automatisch aus dem Firmenstandard und dem zugewiesenen Mitarbeiter.
      */
     @Transactional
     public FrontendUserProfile saveOrUpdate(
@@ -137,6 +142,7 @@ public class FrontendUserProfileService {
         if (creating) {
             bisherigeMailsAlsGelesen(gespeichert);
         }
+        ereignisse.publishEvent(SignaturAngabenGeaendert.benutzer(gespeichert.getId()));
         return gespeichert;
     }
 
@@ -178,6 +184,7 @@ public class FrontendUserProfileService {
                 : new LinkedHashSet<>(Set.of(FrontendUserRole.USER)));
         FrontendUserProfile gespeichert = repository.save(profile);
         bisherigeMailsAlsGelesen(gespeichert);
+        ereignisse.publishEvent(SignaturAngabenGeaendert.benutzer(gespeichert.getId()));
         return gespeichert;
     }
 
@@ -205,6 +212,7 @@ public class FrontendUserProfileService {
         if (profile.isActive() && profile.hasRole(FrontendUserRole.ADMIN) && countOtherActiveAdmins(id) == 0) {
             throw new IllegalStateException("Mindestens ein aktiver Admin muss bestehen bleiben.");
         }
+        signaturAbgleich.entferneFuer(id);
         repository.deleteById(id);
     }
 

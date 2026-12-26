@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.EmailSignature;
 import org.example.kalkulationsprogramm.domain.EmailSignatureImage;
 import org.example.kalkulationsprogramm.dto.Email.EmailSignaturDto;
-import org.example.kalkulationsprogramm.dto.Email.EmailSignaturSpeichernRequest;
 import org.example.kalkulationsprogramm.service.EmailSignatureService;
 import org.example.kalkulationsprogramm.service.EmailSignaturVerwaltungService;
 import org.springframework.http.HttpHeaders;
@@ -12,21 +11,21 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.file.Files;
-import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 
 /**
- * E-Mail-Signaturen. Benutzer sehen und bearbeiten nur ihre eigenen Signaturen, Admins alle
- * (siehe {@link EmailSignaturVerwaltungService}). Fremde Signaturen beantwortet jeder Endpoint
- * mit 404. Die eigene Standard-Signatur sieht ein Benutzer immer; gehört sie ihm nicht, lehnen
- * Ändern und Löschen mit 400 ab. Firmen-Vorlagen sehen alle, festlegen dürfen sie nur Admins.
+ * Gespeicherte E-Mail-Signaturen lesen: Vorbelegung beim Schreiben und Bilder alter Signaturen. Benutzer sehen
+ * nur ihre eigenen, Admins alle (siehe {@link EmailSignaturVerwaltungService}); fremde beantwortet jeder Endpoint mit 404.
+ * Anlegen und Ändern: {@link SignaturVerwaltungController} (Admin) und {@link MeineSignaturController} (jeder für sich).
  */
 @RestController
 @RequiredArgsConstructor
@@ -38,11 +37,6 @@ public class EmailSignatureController {
 
     private final EmailSignatureService service;
     private final EmailSignaturVerwaltungService verwaltung;
-
-    @GetMapping
-    public List<EmailSignaturDto> list(Authentication authentication) {
-        return verwaltung.liste(verwaltung.benutzer(authentication));
-    }
 
     /**
      * Standard-Signatur zum Vorbelegen beim Schreiben einer Mail. Benutzer bekommen immer ihre
@@ -57,110 +51,8 @@ public class EmailSignatureController {
                 .orElse(ResponseEntity.noContent().build());
     }
 
-    /** Firmen-Vorlagen mit Formulardaten – Ausgangspunkt für die Signaturen aller Benutzer. */
-    @GetMapping("/firmen-vorlagen")
-    public List<EmailSignaturDto> firmenVorlagen(Authentication authentication) {
-        return verwaltung.firmenVorlagen(verwaltung.benutzer(authentication));
-    }
-
-    /** Macht die Signatur zur Firmen-Vorlage. Nur Admin (SecurityConfig). */
-    @PutMapping("/{id}/firmen-vorlage")
-    public ResponseEntity<?> alsFirmenVorlage(@PathVariable Long id, Authentication authentication) {
-        return firmenVorlageSetzen(id, true, authentication);
-    }
-
-    /** Die Signatur ist danach keine Firmen-Vorlage mehr. Nur Admin (SecurityConfig). */
-    @DeleteMapping("/{id}/firmen-vorlage")
-    public ResponseEntity<?> keineFirmenVorlage(@PathVariable Long id, Authentication authentication) {
-        return firmenVorlageSetzen(id, false, authentication);
-    }
-
-    private ResponseEntity<?> firmenVorlageSetzen(Long id, boolean firmenVorlage, Authentication authentication) {
-        try {
-            return ResponseEntity.ok(verwaltung.alsFirmenVorlage(id, firmenVorlage, verwaltung.benutzer(authentication)));
-        } catch (NoSuchElementException ex) {
-            return ResponseEntity.notFound().build();
-        } catch (IllegalArgumentException ex) {
-            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
-        }
-    }
-
     /**
-     * Liefert die aktuelle System-Signatur (fuer automatische Mails). Im UI
-     * wird damit angezeigt, welche Signatur an Auto-AB / Mahnung angehaengt
-     * wird — und ob der Inhaber noch den Platzhalter editieren muss.
-     */
-    @GetMapping("/system-default")
-    public ResponseEntity<Map<String, Object>> getSystemDefaultRaw(Authentication authentication) {
-        return verwaltung.systemSignatur(verwaltung.benutzer(authentication))
-                .map(sig -> ResponseEntity.ok(Map.<String, Object>of(
-                        "signature", sig,
-                        "isPlatzhalter", EmailSignatureService.isPlatzhalterHtml(sig.html())
-                )))
-                .orElse(ResponseEntity.noContent().build());
-    }
-
-    /**
-     * Markiert die angegebene Signatur als System-Default. Andere Signaturen
-     * verlieren das Flag automatisch (siehe Service). Nur Admin (SecurityConfig).
-     */
-    @PutMapping("/{id}/system-default")
-    public ResponseEntity<EmailSignaturDto> setSystemDefault(@PathVariable Long id, Authentication authentication) {
-        try {
-            return ResponseEntity.ok(verwaltung.alsSystemSignatur(id, verwaltung.benutzer(authentication)));
-        } catch (NoSuchElementException | IllegalArgumentException ex) {
-            return ResponseEntity.notFound().build();
-        }
-    }
-
-    /** Macht die Signatur zur Standard-Signatur des angemeldeten Benutzers. */
-    @PutMapping("/{id}/standard")
-    public ResponseEntity<?> alsStandard(@PathVariable Long id, Authentication authentication) {
-        try {
-            return ResponseEntity.ok(verwaltung.alsStandard(id, verwaltung.benutzer(authentication)));
-        } catch (NoSuchElementException ex) {
-            return ResponseEntity.notFound().build();
-        } catch (IllegalArgumentException ex) {
-            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
-        }
-    }
-
-    /** Der angemeldete Benutzer hat danach keine Standard-Signatur mehr. */
-    @DeleteMapping("/standard")
-    public ResponseEntity<Void> standardEntfernen(Authentication authentication) {
-        verwaltung.standardEntfernen(verwaltung.benutzer(authentication));
-        return ResponseEntity.noContent().build();
-    }
-
-    @PostMapping
-    public ResponseEntity<?> save(@RequestBody EmailSignaturSpeichernRequest req, Authentication authentication) {
-        try {
-            return ResponseEntity.ok(verwaltung.speichern(req, verwaltung.benutzer(authentication)));
-        } catch (NoSuchElementException ex) {
-            return ResponseEntity.notFound().build();
-        } catch (IllegalArgumentException ex) {
-            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
-        }
-    }
-
-    @GetMapping("/{id}/preview")
-    public ResponseEntity<Map<String, String>> preview(@PathVariable Long id,
-                                                       @RequestParam(name = "user", required = false) String user,
-                                                       Authentication authentication) {
-        return verwaltung.sichtbare(id, verwaltung.benutzer(authentication))
-                .map(s -> ResponseEntity.ok(Map.of("html", service.renderSignatureHtmlForPreview(s, user))))
-                .orElse(ResponseEntity.notFound().build());
-    }
-
-    @GetMapping("/{id}")
-    public ResponseEntity<EmailSignaturDto> get(@PathVariable Long id, Authentication authentication) {
-        return verwaltung.laden(id, verwaltung.benutzer(authentication))
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
-    }
-
-    /**
-     * Bild einer alten Signatur (Datei-Upload aus der Zeit vor dem Signatur-Studio). Nur echte
+     * Bild einer alten Signatur (Datei-Upload aus der Zeit vor den Formular-Signaturen). Nur echte
      * Bildtypen werden als Bild ausgeliefert, alles andere als Download – und nie als Seite, die
      * im ERP Skripte ausführen könnte.
      */
@@ -186,37 +78,6 @@ public class EmailSignatureController {
             return antwort.body(bytes);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
-        }
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<?> delete(@PathVariable Long id, Authentication authentication) {
-        try {
-            verwaltung.loeschen(id, verwaltung.benutzer(authentication));
-            return ResponseEntity.noContent().build();
-        } catch (NoSuchElementException e) {
-            return ResponseEntity.notFound().build();
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
-        }
-    }
-
-    @DeleteMapping("/{id}/images/{imageId}")
-    public ResponseEntity<?> deleteImage(@PathVariable Long id, @PathVariable Long imageId, Authentication authentication) {
-        try {
-            verwaltung.bearbeitbare(id, verwaltung.benutzer(authentication));
-        } catch (NoSuchElementException ex) {
-            return ResponseEntity.notFound().build();
-        } catch (IllegalArgumentException ex) {
-            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
-        }
-        try {
-            service.deleteImage(id, imageId);
-            return ResponseEntity.noContent().build();
-        } catch (IllegalArgumentException ex) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
-        } catch (Exception e) {
-            return ResponseEntity.notFound().build();
         }
     }
 }

@@ -38,19 +38,22 @@ public class EmailSignature {
     @JoinColumn(name = "besitzer_id")
     private FrontendUserProfile besitzer;
 
-    /** Formularzustand des Signatur-Studios als JSON; {@code null} = von Hand geschriebenes HTML. */
+    /**
+     * Angaben, aus denen die Signatur entstand, als JSON. {@code null} bei alten, von Hand geschriebenen Signaturen und bei
+     * erzeugten ({@link #ausFirmenstandard}) – deren Angaben stehen im Firmenstandard und beim Benutzer.
+     */
     @JsonIgnore
     @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
     @Column(name = "vorlage_daten")
     private String vorlageDaten;
 
-    /** Firmen-Vorlage: der Admin legt damit das Design fest, alle Benutzer bauen darauf ihre Signatur. */
+    /** Altbestand: frühere Firmen-Vorlage. Dient nur noch als Vorschlag für den ersten Firmenstandard. */
     @Column(name = "firmen_vorlage", nullable = false)
     private boolean firmenVorlage = false;
 
-    /** Firmen-Vorlage, aus der die Signatur gebaut wurde; {@code null} = freies Design. */
-    @Column(name = "firmen_vorlage_id")
-    private Long firmenVorlageId;
+    /** Vom Programm aus dem Firmenstandard erzeugt; je Benutzer höchstens eine Zeile. */
+    @Column(name = "aus_firmenstandard", nullable = false)
+    private boolean ausFirmenstandard = false;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
@@ -90,8 +93,8 @@ public class EmailSignature {
     public void setVorlageDaten(String vorlageDaten) { this.vorlageDaten = vorlageDaten; }
     public boolean isFirmenVorlage() { return firmenVorlage; }
     public void setFirmenVorlage(boolean firmenVorlage) { this.firmenVorlage = firmenVorlage; }
-    public Long getFirmenVorlageId() { return firmenVorlageId; }
-    public void setFirmenVorlageId(Long firmenVorlageId) { this.firmenVorlageId = firmenVorlageId; }
+    public boolean isAusFirmenstandard() { return ausFirmenstandard; }
+    public void setAusFirmenstandard(boolean ausFirmenstandard) { this.ausFirmenstandard = ausFirmenstandard; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

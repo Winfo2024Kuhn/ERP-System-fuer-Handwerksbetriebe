@@ -33,7 +33,7 @@ DECLARE
     lf_stahl bigint; lf_schrauben bigint; lf_verzinkerei bigint; lf_glas bigint; lf_werkzeug bigint;
     k bigint[];
     zk_start date; zk_modell bigint;
-    demo_benutzer bigint; signatur bigint;
+    demo_benutzer bigint;
 BEGIN
     -- Nur in eine frische Datenbank: Sobald jemand Stammdaten oder Zeiten
     -- angelegt hat, bleibt alles unverändert.
@@ -289,17 +289,6 @@ BEGIN
     RETURNING id INTO demo_benutzer;
     INSERT INTO frontend_user_profile_role (frontend_user_profile_id, role_name)
     VALUES (demo_benutzer, 'USER'), (demo_benutzer, 'ADMIN');
-
-    -- E-Mail-Signaturen: eigene für den Demo-Benutzer (Standard beim Schreiben) und die System-
-    -- Signatur für automatische Mails statt des Platzhalters aus dem Basis-Schema.
-    INSERT INTO email_signature (is_system_default, created_at, updated_at, name, html, besitzer_id, firmen_vorlage)
-    VALUES (false, now(), now(), 'Max Mustermann', '<table cellpadding="0" cellspacing="0" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#334155;"><tr><td style="border-left:3px solid #e11d48;padding-left:10px;"><p style="margin:0;font-weight:bold;color:#0f172a;">Max Mustermann</p><p style="margin:0 0 6px 0;">Metallbaumeister, Geschäftsführer</p><p style="margin:0;font-weight:bold;color:#e11d48;">Mustermann Metallbau GmbH</p><p style="margin:0;">Musterstraße 1 · 12345 Musterstadt</p><p style="margin:0;">Telefon 01234 567890 · <a href="mailto:max@mustermann-metallbau.example" style="color:#334155;">max@mustermann-metallbau.example</a></p><p style="margin:0;"><a href="https://www.mustermann-metallbau.example" style="color:#334155;">www.mustermann-metallbau.example</a></p></td></tr></table>', demo_benutzer, false)
-    RETURNING id INTO signatur;
-    UPDATE frontend_user_profile SET default_signature_id = signatur WHERE id = demo_benutzer;
-    UPDATE email_signature
-    SET name = 'Mustermann Metallbau (automatische E-Mails)', updated_at = now(),
-        html = '<table cellpadding="0" cellspacing="0" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#334155;"><tr><td style="border-left:3px solid #e11d48;padding-left:10px;"><p style="margin:0 0 6px 0;">Mit freundlichen Grüßen<br>Ihr Team von Mustermann Metallbau</p><p style="margin:0;font-weight:bold;color:#e11d48;">Mustermann Metallbau GmbH</p><p style="margin:0;">Musterstraße 1 · 12345 Musterstadt · Telefon 01234 567890</p><p style="margin:0;"><a href="mailto:info@mustermann-metallbau.example" style="color:#334155;">info@mustermann-metallbau.example</a> · <a href="https://www.mustermann-metallbau.example" style="color:#334155;">www.mustermann-metallbau.example</a></p><p style="margin:6px 0 0 0;font-size:11px;color:#64748b;">Geschäftsführer Max Mustermann · Amtsgericht Musterstadt HRB 12345 · USt-IdNr. DE123456789</p></td></tr></table>'
-    WHERE is_system_default AND html LIKE '%data-system-placeholder%';
 
     -- Feste Kosten ohne Eingangsrechnung (Miete, Leasing, Versicherungen …): Sie gehen in die
     -- Erfolgsanalyse und als laufende Kosten in den Stundensatz-Rechner (keine BWA in der Demo).

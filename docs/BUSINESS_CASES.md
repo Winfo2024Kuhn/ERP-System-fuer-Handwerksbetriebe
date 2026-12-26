@@ -62,7 +62,7 @@ Handwerksbetriebe kämpfen mit dezentralen Papierprozessen, fehlender Projektkos
 - Mehrere Postfächer: Hauptpostfach, eigene Postfächer pro Mitarbeiter, Postfach für Rechnungen & Mahnungen; Sichtbarkeit je Abteilung und Benutzer
 - Automatische Zuordnung zu Lieferanten, Projekten, Anfragen und Steuerberatern anhand der E-Mail-Adressen
 - Anhänge von Lieferanten-Mails werden als Lieferantendokumente analysiert
-- Signaturen (mit Firmenvorlagen) und Abwesenheitsnotizen verwaltbar (Kommunikation › E-Mail-Einstellungen); Abwesenheitsnotizen gelten pro Postfach – Mitarbeiter für das eigene und allgemeine Postfächer, Admins für alle – und antworten aus dem Postfach, in dem die Mail ankam
+- Signaturen (ein Firmenstandard vom Admin, je Benutzer automatisch erzeugt) und Abwesenheitsnotizen verwaltbar (Kommunikation › E-Mail-Einstellungen); Abwesenheitsnotizen gelten pro Postfach – Mitarbeiter für das eigene und allgemeine Postfächer, Admins für alle – und antworten aus dem Postfach, in dem die Mail ankam
 - E-Mail-Vorlagen mit Platzhaltern für Angebote, Rechnungen, Mahnungen und Webseiten-Anfragen
 
 **Business Value:** Keine verlorenen E-Mails, vollständige Kommunikationshistorie pro Projekt

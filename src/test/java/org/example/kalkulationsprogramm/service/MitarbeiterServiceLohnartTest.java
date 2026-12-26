@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.example.kalkulationsprogramm.domain.Lohnart;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterDto;
@@ -40,7 +41,7 @@ class MitarbeiterServiceLohnartTest {
         when(monatslohn.aktuell(any())).thenReturn(Optional.empty());
         service = new MitarbeiterService(repository, mock(MitarbeiterDokumentRepository.class),
                 mock(MitarbeiterNotizRepository.class), mock(AbteilungRepository.class),
-                mock(KrankenkasseRepository.class), mock(MitarbeiterStundenlohnRepository.class), monatslohn);
+                mock(KrankenkasseRepository.class), mock(MitarbeiterStundenlohnRepository.class), monatslohn, mock(ApplicationEventPublisher.class));
         when(repository.save(any(Mitarbeiter.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 

@@ -13,26 +13,6 @@ class SignaturHtmlPruefungTest {
     private static final String PNG_1PX = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
     @Test
-    @DisplayName("Name: getrimmt, Pflicht, höchstens 200 Zeichen")
-    void name() {
-        assertThat(SignaturHtmlPruefung.pruefeName("  Standard  ")).isEqualTo("Standard");
-        assertThatThrownBy(() -> SignaturHtmlPruefung.pruefeName(null)).hasMessageContaining("Namen");
-        assertThatThrownBy(() -> SignaturHtmlPruefung.pruefeName("   ")).hasMessageContaining("Namen");
-        assertThat(SignaturHtmlPruefung.pruefeName("x".repeat(200))).hasSize(200);
-        assertThatThrownBy(() -> SignaturHtmlPruefung.pruefeName("x".repeat(201))).hasMessageContaining("zu lang");
-    }
-
-    @Test
-    @DisplayName("Formulardaten: leer wird null, zu groß wird abgelehnt")
-    void vorlageDaten() {
-        assertThat(SignaturHtmlPruefung.pruefeVorlageDaten(null)).isNull();
-        assertThat(SignaturHtmlPruefung.pruefeVorlageDaten("  ")).isNull();
-        assertThat(SignaturHtmlPruefung.pruefeVorlageDaten("{\"a\":1}")).isEqualTo("{\"a\":1}");
-        String zuGross = "x".repeat(SignaturHtmlPruefung.MAX_ZEICHEN + 1);
-        assertThatThrownBy(() -> SignaturHtmlPruefung.pruefeVorlageDaten(zuGross)).hasMessageContaining("zu groß");
-    }
-
-    @Test
     @DisplayName("Leeres oder übergroßes HTML wird abgelehnt")
     void leerOderZuGross() {
         assertThatThrownBy(() -> SignaturHtmlPruefung.bereinige(null)).hasMessageContaining("leer");

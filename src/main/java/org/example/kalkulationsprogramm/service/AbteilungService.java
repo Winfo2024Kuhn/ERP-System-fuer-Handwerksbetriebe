@@ -2,10 +2,12 @@ package org.example.kalkulationsprogramm.service;
 
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.Abteilung;
+import org.example.kalkulationsprogramm.event.SignaturAngabenGeaendert;
 import org.example.kalkulationsprogramm.repository.AbteilungDokumentBerechtigungRepository;
 import org.example.kalkulationsprogramm.repository.AbteilungRepository;
 import org.example.kalkulationsprogramm.repository.ArbeitsgangRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +33,7 @@ public class AbteilungService {
     private final MitarbeiterRepository mitarbeiterRepository;
     private final ArbeitsgangRepository arbeitsgangRepository;
     private final AbteilungDokumentBerechtigungRepository berechtigungRepository;
+    private final ApplicationEventPublisher ereignisse;
 
     @Transactional(readOnly = true)
     public List<Abteilung> findeAlle() {
@@ -56,7 +59,9 @@ public class AbteilungService {
             throw schonVorhanden(name);
         }
         abteilung.setName(name);
-        return abteilungRepository.save(abteilung);
+        Abteilung gespeichert = abteilungRepository.save(abteilung);
+        ereignisse.publishEvent(SignaturAngabenGeaendert.abteilung(id));
+        return gespeichert;
     }
 
     /**

@@ -26,7 +26,7 @@ async function stubbeEinstellungen(page: Page, optionen: { waehlbar?: unknown[] 
         const anfrage = route.request();
         const pfad = new URL(anfrage.url()).pathname;
         const methode = anfrage.method();
-        if (pfad === '/api/email/signatures') return json(route, []);
+        if (pfad === '/api/email/signatures/meine') return json(route, { message: 'Für dich gibt es kein Benutzerprofil.' }, 404);
         if (pfad === '/api/email/signatures/default') return route.fulfill({ status: 204, body: '' });
         if (pfad === '/api/email/outofoffice/postfaecher') return json(route, waehlbar);
         if (pfad === '/api/email/outofoffice' && methode === 'GET') return json(route, notizen);

@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.service;
 import java.math.BigDecimal;
 import java.util.Optional;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterDto;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterErstellenDto;
@@ -43,7 +44,7 @@ class MitarbeiterServiceGeschaeftsfuehrerTest {
                 mock(KrankenkasseRepository.class),
                 mock(MitarbeiterStundenlohnRepository.class),
                 mock(org.example.kalkulationsprogramm.service.lohn.MitarbeiterMonatslohn.class)
-        );
+        , mock(ApplicationEventPublisher.class));
         when(mitarbeiterRepository.save(any(Mitarbeiter.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
