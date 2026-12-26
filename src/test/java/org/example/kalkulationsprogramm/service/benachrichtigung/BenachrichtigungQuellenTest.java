@@ -97,6 +97,7 @@ class BenachrichtigungQuellenTest {
     @Mock private ZeiterfassungEinstellungService zeiterfassungEinstellungService;
     @Mock private ZeitenBenachrichtigungen zeitenBenachrichtigungen;
     @Mock private EhegattengehaltBenachrichtigungen ehegattengehaltBenachrichtigungen;
+    @Mock private MeinUrlaubBenachrichtigungen meinUrlaubBenachrichtigungen;
     @Mock private FrontendUserProfileService frontendUserProfileService;
     @Mock private BenachrichtigungErledigtService erledigtService;
     @Mock private BetriebsstatusService betriebsstatusService;
@@ -110,7 +111,9 @@ class BenachrichtigungQuellenTest {
     void aufbauen() {
         GelesenTestHilfe.wieGemeinsam(emailGelesenService);
         given(postfachSichtbarkeitService.verborgeneEmailIds(any())).willReturn(Set.of());
-        service = new BenachrichtigungService(urlaubsantragRepository, projektNotizRepository,
+        given(urlaubsantragRepository.findRueckzuege(any())).willReturn(org.springframework.data.domain.Page.empty());
+        given(urlaubsantragRepository.findByStatus(any(), any())).willReturn(org.springframework.data.domain.Page.empty());
+        service = new BenachrichtigungService(new UrlaubsantraegeBenachrichtigungen(urlaubsantragRepository), projektNotizRepository,
                 kalenderEintragRepository, anfrageRepository, monatsSaldoRepository,
                 monatsabschlussBerechtigungService, zeiterfassungSichtbarkeitService, telefonBerechtigungService,
                 telefonBenachrichtigungService, emailRepository, postfachSichtbarkeitService, emailGelesenService,
@@ -121,14 +124,15 @@ class BenachrichtigungQuellenTest {
                 org.mockito.Mockito.mock(BankverbindungBenachrichtigungen.class),
                 new FreigabeBenachrichtigungen(dokumentFreigabeRepository, ausgangsGeschaeftsDokumentRepository,
                         anfrageDokumentRepository, anfrageRepository),
-                zeitenBenachrichtigungen, ehegattengehaltBenachrichtigungen, frontendUserProfileService,
+                zeitenBenachrichtigungen, ehegattengehaltBenachrichtigungen, meinUrlaubBenachrichtigungen, frontendUserProfileService,
                 erledigtService, betriebsstatusService, transactionManager);
     }
 
     @Test
     @DisplayName("Reihenfolge aller Quellen bleibt gleich (alle Rechte)")
     void reihenfolgeAllerQuellen() {
-        Authentication admin = UsernamePasswordAuthenticationToken.authenticated("admin", null, List.of());
+        Authentication admin = UsernamePasswordAuthenticationToken.authenticated("admin", null,
+                org.springframework.security.core.authority.AuthorityUtils.createAuthorityList("ROLE_ADMIN"));
         given(betriebsstatusService.darfSehen(admin)).willReturn(true);
         given(zeiterfassungSichtbarkeitService.darfZeiterfassungSehen(admin)).willReturn(true);
         given(monatsabschlussBerechtigungService.darfMonatAbschliessen(admin)).willReturn(true);
@@ -136,7 +140,7 @@ class BenachrichtigungQuellenTest {
 
         assertThat(service.quellen(1L, admin).stream().map(BenachrichtigungService.QuellenAufruf::typ).toList())
                 .containsExactly("SICHERUNG", "UPDATE", "ANFRAGEN_WEBSEITE", "EMAILS", "EMAILS_SPAM_VERDACHT", "EMAILS_PROJECTS",
-                        "EMAILS_OFFERS", "EMAILS_SUPPLIERS", "URLAUBSANTRAEGE",
+                        "EMAILS_OFFERS", "EMAILS_SUPPLIERS", "MEIN_URLAUB", "URLAUBSANTRAEGE",
                         "BAUTAGEBUCH", "EINGANG_FAELLIG", "AUSGANG_UEBERFAELLIG", "RECHNUNGEN",
                         "EHEGATTENGEHALT_FEHLT", "TERMINE", "LIEFERSCHEINE", "REKLAMATIONEN", "FREIGABEN_ANGENOMMEN",
                         "ZEITEN_AUTO_BEENDET", "ZEITEN_UEBERSCHNEIDUNG", "MONATSABSCHLUSS", "SPRACHNACHRICHTEN",

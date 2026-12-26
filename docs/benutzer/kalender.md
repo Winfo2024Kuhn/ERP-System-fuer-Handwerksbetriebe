@@ -16,7 +16,7 @@ Die Legende über dem Kalender zeigt die Farben: „Termin“ (violett, sofern b
 
 Ein Klick auf einen Eintrag öffnet rechts ein Seitenfenster mit den Einzelheiten:
 - **Termin:** Datum, Uhrzeit, Beschreibung, Teilnehmer, wer ihn angelegt hat, und die Verknüpfungen. Ein Klick auf eine Verknüpfung öffnet das Projekt, den Kunden, den Lieferanten oder die Anfrage.
-- **Urlaub, Krankheit, Fortbildung, Zeitausgleich:** Person, Zeitraum mit Anzahl der Tage, Stand des Urlaubsantrags und die Notiz. Wer die Zeiterfassung sehen darf, kommt über „Urlaubsanträge öffnen“ direkt zu den Anträgen.
+- **Urlaub, Krankheit, Fortbildung, Zeitausgleich:** Person, Zeitraum mit Anzahl der Tage, Stand des Urlaubsantrags und die Notiz. Admins kommen über „Urlaubsanträge öffnen“ direkt zu den Anträgen.
 - **Abwesend:** nur Person und Zeitraum, ohne Grund und Notiz.
 - **Feiertag:** Datum und ob der ganze oder ein halber Tag frei ist.
 - **Website-Anfrage:** Kunde, Bauvorhaben, wann die Anfrage eingegangen ist und bis wann du dich melden solltest. „Anfrage öffnen“ springt zur Anfrage (ist sie schon zum Projekt geworden, steht dort „Projekt öffnen“), „Als erledigt markieren“ streicht den Termin durch, „Wieder öffnen“ nimmt das zurück.

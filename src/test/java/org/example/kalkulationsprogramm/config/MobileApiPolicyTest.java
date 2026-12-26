@@ -82,6 +82,8 @@ class MobileApiPolicyTest {
                 new Endpoint("/api/reklamationen/42", "GET,HEAD"),
                 new Endpoint("/api/reklamationen/lieferant/42", "GET,HEAD,POST"),
                 new Endpoint("/api/reklamationen/42/bilder", "POST"),
+                new Endpoint("/api/mein-urlaub/antraege", "GET,HEAD"),
+                new Endpoint("/api/mein-urlaub/antraege/42/zurueckziehen", "POST"),
                 new Endpoint("/api/zeitverwaltung/feiertage/zwischen", "GET,HEAD"),
                 new Endpoint("/api/buchhaltung/mobile/me/permissions", "GET,HEAD"),
                 new Endpoint("/api/buchhaltung/mobile/belege", "GET,HEAD,POST"),
@@ -131,7 +133,11 @@ class MobileApiPolicyTest {
             "GET, /api/projekte/42/notizen/7/geheim", "GET, /api/dokumente/geheim/unterordner/datei.pdf",
             "POST, /api/zeiterfassung/mein/heute", "GET, /api/zeiterfassung/mein/lohn",
             "GET, /api/zeiterfassung/mein/heute/7", "GET, /api/mitarbeiter/7/anmelde-code",
-            "POST, /api/mitarbeiter/7/anmelde-code", "GET, /api/mitarbeiter/7/qr-code"
+            "POST, /api/mitarbeiter/7/anmelde-code", "GET, /api/mitarbeiter/7/qr-code",
+            "GET, /api/mein-urlaub", "GET, /api/mein-urlaub/vorschau", "POST, /api/mein-urlaub/antraege/abc/zurueckziehen",
+            "GET, /api/urlaub/antraege/seite", "GET, /api/urlaub/antraege/rueckzuege", "PUT, /api/urlaub/antraege/42/rueckzug/genehmigen",
+            "PUT, /api/urlaub/antraege/42/rueckzug/ablehnen", "GET, /api/email/abwesenheit/meine",
+            "POST, /api/email/abwesenheit/meine", "GET, /api/email/abwesenheit/benutzer", "POST, /api/email/abwesenheit/betrieb"
     })
     void verwaltungUndNichtFreigegebeneUnterpfadeBleibenVerboten(String method, String path) {
         assertThat(MobileApiPolicy.allows(method, path)).isFalse();

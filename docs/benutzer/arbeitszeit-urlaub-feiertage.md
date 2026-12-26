@@ -1,6 +1,6 @@
 # Arbeitszeit, Urlaub und Feiertage
 
-Damit die Zeiterfassung rechnen kann, braucht jeder Mitarbeiter eine Arbeitszeit (Soll-Stunden je Wochentag), einen Jahresurlaub und den Zugang zur Handy-App. Die Seiten dazu stehen unter **Vorlagen & Stammdaten → Mitarbeiter** und im Reiter **Zeiterfassung** („Zeitkonten“, „Feiertage“, „Urlaubsanträge“, „Lange Krankheit“). Jeder angemeldete Benutzer darf dort arbeiten.
+Damit die Zeiterfassung rechnen kann, braucht jeder Mitarbeiter eine Arbeitszeit (Soll-Stunden je Wochentag), einen Jahresurlaub und den Zugang zur Handy-App. Die Seiten dazu stehen unter **Vorlagen & Stammdaten → Mitarbeiter** und im Reiter **Zeiterfassung** („Zeitkonten“, „Feiertage“, „Urlaubsanträge“, „Lange Krankheit“). Sie sieht, wer das Recht „Zeiterfassung im Menü sehen“ hat. „Urlaubsanträge“ ist für jeden da.
 
 ## Mitarbeiter für die Zeiterfassung einrichten
 
@@ -59,6 +59,23 @@ Administratoren können je Feiertag:
 
 Feiertage zählen im Zeitkonto als bezahlter Tag mit dem vollen Tagessoll. An Feiertagen lässt sich kein Urlaub buchen, und sie zählen nicht als Urlaubstage.
 
+## Urlaub beantragen (PC)
+
+Unter **Zeiterfassung → Urlaubsanträge** oder oben rechts im Benutzermenü „Urlaub beantragen“. Das geht auch ohne das Recht „Zeiterfassung im Menü sehen“. Admins wählen oben „Meine Anträge“. Links steht der Resturlaub, darunter, was davon aus dem Vorjahr stammt.
+
+1. Art wählen: „Urlaub“, „Zeitausgleich“, „Fortbildung“ oder „Krankheit“.
+2. „Von“ und „Bis“, wenn nötig eine Bemerkung. Bei Urlaub steht sofort da, was er kostet, zum Beispiel „Kostet 8 Urlaubstage, danach bleiben 12“. Reicht der Resturlaub nicht, ist „Antrag stellen“ gesperrt.
+3. „Antrag stellen“. Der Antrag geht an die Admins. Sie genehmigen ihn oder lehnen ihn ab.
+
+Unter „Meine Anträge“ stehen alle deine Anträge, auch vergangene und die aus der Handy-App. Oben filterst du nach „Offen“, „Genehmigt“, „Abgelehnt“ und „Storniert“. Die Entscheidung meldet auch die Glocke unter „Meine Anträge“. Ist der Urlaub genehmigt, führt „Abwesenheit einstellen“ zur [automatischen Antwort](email-center.md) für diese Tage.
+
+**Zurückziehen** (gilt am PC und in der Handy-App):
+
+- Offener Antrag: „Zurückziehen“, Rückfrage bestätigen. Er ist sofort storniert.
+- Genehmigter Antrag: „Zurückziehen beantragen“. Er bleibt bestehen, bis ein Admin zustimmt. Solange steht „Zurückziehen beantragt“ daneben. Die Entscheidung kommt über die Glocke.
+
+Dafür muss dem Benutzer ein Mitarbeiter zugeordnet sein (Benutzermenü → „Benutzer verwalten“, macht ein Admin).
+
 ## Urlaub beantragen (Handy)
 
 In der Handy-App „Abwesenheit beantragen“:
@@ -66,19 +83,21 @@ In der Handy-App „Abwesenheit beantragen“:
 2. „Vom (Erster Tag)“ und „Bis (Letzter Tag)“, optional eine Bemerkung.
 3. Senden, z. B. mit „Antrag senden“.
 
-Bei Urlaub zeigt die App vorher die übrigen Urlaubstage; reichen sie nicht, lässt sich nicht senden. Unter „Übersicht“ sieht der Mitarbeiter seine Anträge und ob sie genehmigt sind. Solange ein Antrag noch offen ist, kann er ihn dort mit „Zurückziehen“ selbst zurücknehmen; genehmigten Urlaub nimmt nur das Büro zurück.
+Bei Urlaub zeigt die App vorher die übrigen Urlaubstage; reichen sie nicht, lässt sich nicht senden. Unter „Meine Anträge“ stehen alle Anträge mit denselben Filtern wie am PC, ältere holt „Mehr laden“. Zurückziehen geht genauso wie am PC, braucht aber Verbindung.
 
-Wird ein Antrag genehmigt oder abgelehnt, bekommt der Mitarbeiter eine Push-Nachricht aufs Handy (wenn er Benachrichtigungen erlaubt hat). Zusätzlich steht die Entscheidung in der Handy-App unter der Glocke oben rechts neben dem Zahnrad. Dort sammelt die App alle Nachrichten, auch die Warnung vor verfallendem Resturlaub. Mit „Gelesen“ verschwindet eine Nachricht aus der Liste.
+Entscheidet ein Admin über einen Antrag, bekommt der Mitarbeiter eine Push-Nachricht aufs Handy (wenn er Benachrichtigungen erlaubt hat). Zusätzlich steht die Entscheidung in der Handy-App unter der Glocke oben rechts neben dem Zahnrad. Dort sammelt die App alle Nachrichten, auch die Warnung vor verfallendem Resturlaub. Mit „Gelesen“ verschwindet eine Nachricht aus der Liste.
 
 ## Urlaubsanträge genehmigen oder ablehnen
 
-Unter **Zeiterfassung → Urlaubsanträge** zeigt die Auswahl oben zuerst „Offene Anträge“; umschaltbar auf „Genehmigte Anträge“, „Abgelehnte Anträge“ und „Stornierte Anträge“. Jeder Antrag zeigt Art, Name, Zeitraum, Jahresurlaub und Bemerkung. „Genehmigen“ oder „Ablehnen“ wählen und bestätigen. Die Glocke oben rechts meldet neue Anträge.
+Das macht ein Admin. Unter **Zeiterfassung → Urlaubsanträge**, Ansicht „Genehmigen“, zeigt die Auswahl oben zuerst „Offene Anträge“; umschaltbar auf „Genehmigte Anträge“, „Abgelehnte Anträge“ und „Stornierte Anträge“. Bei vielen Anträgen holt „Mehr laden“ am Ende der Liste die nächsten 25. Jeder Antrag zeigt Art, Name, Zeitraum, Jahresurlaub und Bemerkung. „Genehmigen“ oder „Ablehnen“ wählen und bestätigen. Die Glocke oben rechts meldet den Admins neue Anträge.
+
+Möchte jemand genehmigten Urlaub zurückziehen, steht das darüber unter „Möchten zurückziehen“. „Zurückziehen genehmigen“ storniert den Antrag und löscht die Tage aus dem Kalender, auch schon vergangene. „Ablehnen“ lässt alles, wie es ist. Der Mitarbeiter bekommt Bescheid.
 
 Beim Genehmigen bucht das Programm für jeden Tag, an dem der Mitarbeiter laut Arbeitszeit Sollstunden hat, die Abwesenheit mit dem Tagessoll – also auch den Samstag, wenn samstags gearbeitet wird. Feiertage und freie Tage (z. B. ein freier Mittwoch) kosten keinen Urlaub. Geschäftsführer ohne Arbeitszeit: Montag bis Freitag. Läuft für den Mitarbeiter gerade eine lange Krankheit, weist ein gelber Kasten darauf hin. Hat der Mitarbeiter für einen der Tage keine Arbeitszeit oder liegt ein Tag in einem abgeschlossenen Monat, klappt das Genehmigen nicht; das Programm sagt dann, woran es liegt.
 
 ## Genehmigten Urlaub zurücknehmen
 
-Unter **Zeiterfassung → Urlaubsanträge** hat jeder offene und genehmigte Antrag den Knopf „Stornieren“. Nach der Rückfrage bekommt der Antrag den Stand „Storniert“, und alle Urlaubstage, die er im Kalender eingetragen hat, werden gelöscht. Der Resturlaub steigt entsprechend. Liegt ein Urlaubstag in einem abgeschlossenen Monat, zuerst den Monat wieder öffnen.
+Als Admin geht das auch ohne Anfrage des Mitarbeiters: Unter **Zeiterfassung → Urlaubsanträge** hat jeder offene und genehmigte Antrag den Knopf „Stornieren“. Nach der Rückfrage bekommt der Antrag den Stand „Storniert“, und alle Urlaubstage, die er im Kalender eingetragen hat, werden gelöscht. Der Resturlaub steigt entsprechend. Liegt ein Urlaubstag in einem abgeschlossenen Monat, zuerst den Monat wieder öffnen.
 
 ## Resturlaub
 

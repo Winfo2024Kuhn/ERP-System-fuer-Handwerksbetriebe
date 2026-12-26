@@ -20,7 +20,6 @@ import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
 import org.example.kalkulationsprogramm.domain.KalenderEintrag;
 import org.example.kalkulationsprogramm.domain.ProjektNotiz;
-import org.example.kalkulationsprogramm.domain.Urlaubsantrag;
 import org.example.kalkulationsprogramm.dto.Benachrichtigung.BenachrichtigungEintragDto;
 import org.example.kalkulationsprogramm.dto.Benachrichtigung.BenachrichtigungKategorieDto;
 import org.example.kalkulationsprogramm.dto.Benachrichtigung.BenachrichtigungZusammenfassungDto;
@@ -29,7 +28,6 @@ import org.example.kalkulationsprogramm.repository.EmailRepository;
 import org.example.kalkulationsprogramm.repository.KalenderEintragRepository;
 import org.example.kalkulationsprogramm.repository.MonatsSaldoRepository;
 import org.example.kalkulationsprogramm.repository.ProjektNotizRepository;
-import org.example.kalkulationsprogramm.repository.UrlaubsantragRepository;
 import org.example.kalkulationsprogramm.service.AnfrageFunnelService;
 import org.example.kalkulationsprogramm.service.EmailGelesenService;
 import org.example.kalkulationsprogramm.service.FrontendUserProfileService;
@@ -69,7 +67,7 @@ import lombok.RequiredArgsConstructor;
  * eigener Logik liegen je Fachgebiet daneben: {@link MailBenachrichtigungen},
  * {@link FinanzBenachrichtigungen}, {@link LieferantenBenachrichtigungen},
  * {@link FreigabeBenachrichtigungen}, {@link ZeitenBenachrichtigungen},
- * {@link EhegattengehaltBenachrichtigungen}.
+ * {@link EhegattengehaltBenachrichtigungen}, {@link MeinUrlaubBenachrichtigungen}.
  */
 @Service
 @RequiredArgsConstructor
@@ -83,15 +81,15 @@ public class BenachrichtigungService {
     /** Alle Kategorien, die die Glocke kennt (für die Prüfung beim Erledigen ganzer Spalten). */
     public static final Set<String> KATEGORIEN = Set.of(
             "ANFRAGEN_WEBSEITE", "EMAILS", "EMAILS_SPAM_VERDACHT", "EMAILS_PROJECTS", "EMAILS_OFFERS", "EMAILS_SUPPLIERS",
-            "URLAUBSANTRAEGE", "BAUTAGEBUCH", "EINGANG_FAELLIG",
+            UrlaubsantraegeBenachrichtigungen.TYP, "BAUTAGEBUCH", "EINGANG_FAELLIG",
             "AUSGANG_UEBERFAELLIG", "RECHNUNGEN", "TERMINE", "LIEFERSCHEINE", "REKLAMATIONEN",
             "FREIGABEN_ANGENOMMEN", "ZEITEN_AUTO_BEENDET", "ZEITEN_UEBERSCHNEIDUNG", "MONATSABSCHLUSS", "SPRACHNACHRICHTEN",
-            "VERPASSTE_ANRUFE", "SICHERUNG", "UPDATE", "EHEGATTENGEHALT_FEHLT", BankverbindungBenachrichtigungen.TYP);
+            "VERPASSTE_ANRUFE", "SICHERUNG", "UPDATE", "EHEGATTENGEHALT_FEHLT", BankverbindungBenachrichtigungen.TYP, MeinUrlaubBenachrichtigungen.TYP);
 
     /** Art der Mail-Einträge; ihr Schlüssel ist {@code EMAIL:<id>}. */
     static final String EMAIL_ART = "EMAIL";
 
-    private final UrlaubsantragRepository urlaubsantragRepository;
+    private final UrlaubsantraegeBenachrichtigungen urlaubsantraegeBenachrichtigungen;
     private final ProjektNotizRepository projektNotizRepository;
     private final KalenderEintragRepository kalenderEintragRepository;
     private final AnfrageRepository anfrageRepository;
@@ -111,6 +109,7 @@ public class BenachrichtigungService {
     private final FreigabeBenachrichtigungen freigabeBenachrichtigungen;
     private final ZeitenBenachrichtigungen zeitenBenachrichtigungen;
     private final EhegattengehaltBenachrichtigungen ehegattengehaltBenachrichtigungen;
+    private final MeinUrlaubBenachrichtigungen meinUrlaubBenachrichtigungen;
     private final FrontendUserProfileService frontendUserProfileService;
     private final BenachrichtigungErledigtService erledigtService;
     private final BetriebsstatusService betriebsstatusService;
@@ -128,16 +127,27 @@ public class BenachrichtigungService {
      *
      * @param gewicht   wie viel ein Eintrag zum Zähler beiträgt (Monatsabschluss: Mitarbeiter je Monat)
      * @param link      Link der Kategorie, abhängig von den noch offenen Einträgen
+     * @param nichtGeladen gibt es zusätzlich zu {@code eintraege}, zählt nur im Zähler mit
      * @param mails     Einträge sind {@link Email}s – erledigen heißt dann: als gelesen markieren
      */
     record Quelle<T>(String typ, String label, String icon, Function<List<T>, String> link,
             List<T> eintraege, Function<T, String> schluessel, Function<T, BenachrichtigungEintragDto> anzeige,
-            int anzeigeLimit, ToIntFunction<T> gewicht, boolean mails) {
+            int anzeigeLimit, ToIntFunction<T> gewicht, boolean mails, long nichtGeladen) {
+
+        Quelle(String typ, String label, String icon, Function<List<T>, String> link, List<T> eintraege,
+                Function<T, String> schluessel, Function<T, BenachrichtigungEintragDto> anzeige, int anzeigeLimit,
+                ToIntFunction<T> gewicht, boolean mails) {
+            this(typ, label, icon, link, eintraege, schluessel, anzeige, anzeigeLimit, gewicht, mails, 0);
+        }
 
         static <T> Quelle<T> von(String typ, String label, String icon, String link, List<T> eintraege,
                 Function<T, String> schluessel, Function<T, BenachrichtigungEintragDto> anzeige, int anzeigeLimit) {
             return new Quelle<>(typ, label, icon, offen -> link, eintraege, schluessel, anzeige, anzeigeLimit,
                     e -> 1, false);
+        }
+
+        Quelle<T> mitNichtGeladenen(long anzahl) {
+            return new Quelle<>(typ, label, icon, link, eintraege, schluessel, anzeige, anzeigeLimit, gewicht, mails, anzahl);
         }
     }
 
@@ -194,8 +204,8 @@ public class BenachrichtigungService {
         List<T> offen = quelle.eintraege().stream()
                 .filter(e -> !erledigt.contains(quelle.schluessel().apply(e)))
                 .toList();
-        int anzahl = offen.stream().mapToInt(quelle.gewicht()).sum();
-        if (offen.isEmpty() || anzahl <= 0) {
+        int anzahl = offen.stream().mapToInt(quelle.gewicht()).sum() + Math.toIntExact(quelle.nichtGeladen());
+        if (anzahl <= 0) {
             return null;
         }
         List<BenachrichtigungEintragDto> eintraege = new ArrayList<>();
@@ -271,7 +281,7 @@ public class BenachrichtigungService {
     }
 
     /**
-     * Ganze Kategorien erledigen – alle ihre Einträge, nicht nur die angezeigten. Mail-Kategorien:
+     * Ganze Kategorien erledigen – alle ihre geladenen Einträge, nicht nur die angezeigten. Mail-Kategorien:
      * alle für den Benutzer ungelesenen Mails des Ordners werden für ihn gelesen.
      *
      * @return wie viele Einträge erledigt wurden
@@ -360,11 +370,15 @@ public class BenachrichtigungService {
         // Für diesen Benutzer ungelesene E-Mails – nur aus Postfächern, die er sieht (Admin: alle).
         quellen.addAll(mailBenachrichtigungen.quellen(authentication));
 
-        // Urlaubsanträge und automatisch beendete Zeiten gehören zur Zeiterfassung – nur mit deren Recht.
-        boolean zeiterfassung = zeiterfassungSichtbarkeitService.darfZeiterfassungSehen(authentication);
-        if (zeiterfassung) {
-            quellen.add(new QuellenAufruf("URLAUBSANTRAEGE", this::urlaubsantraege));
+        // Nur der eigene Urlaub – deshalb ohne Zeiterfassungs-Recht.
+        quellen.add(new QuellenAufruf(MeinUrlaubBenachrichtigungen.TYP, () -> meinUrlaubBenachrichtigungen.meinUrlaub(authentication)));
+
+        // Nur wer entscheiden darf, bekommt die Anträge zu sehen – und dann jeder Admin.
+        if (PostfachSichtbarkeitService.istAdmin(authentication)) {
+            quellen.add(new QuellenAufruf(UrlaubsantraegeBenachrichtigungen.TYP, urlaubsantraegeBenachrichtigungen::urlaubsantraege));
         }
+        // Automatisch beendete Zeiten gehören zur Zeiterfassung – nur mit deren Recht.
+        boolean zeiterfassung = zeiterfassungSichtbarkeitService.darfZeiterfassungSehen(authentication);
         quellen.add(new QuellenAufruf("BAUTAGEBUCH", this::bautagebuch));
         quellen.add(new QuellenAufruf("EINGANG_FAELLIG", () -> finanzBenachrichtigungen.eingangsrechnungenFaellig(heute)));
         quellen.add(new QuellenAufruf("AUSGANG_UEBERFAELLIG",
@@ -431,23 +445,6 @@ public class BenachrichtigungService {
                     return new BenachrichtigungEintragDto("ANFRAGE_WEBSEITE:" + a.getId(), "ANFRAGE_WEBSEITE",
                             "Webseite: " + kundenName, bauvorhaben, zeit, "/anfragen?anfrageId=" + a.getId());
                 }, 5);
-    }
-
-    private Quelle<?> urlaubsantraege() {
-        return Quelle.von("URLAUBSANTRAEGE", "Offene Anträge", "Plane", "/urlaubsantraege",
-                urlaubsantragRepository.findByStatus(Urlaubsantrag.Status.OFFEN),
-                a -> "URLAUBSANTRAG:" + a.getId(),
-                a -> {
-                    String name = a.getMitarbeiter() != null
-                            ? a.getMitarbeiter().getVorname() + " " + a.getMitarbeiter().getNachname()
-                            : "Unbekannt";
-                    String zeitraum = (a.getVonDatum() != null ? a.getVonDatum().toString() : "") + " – "
-                            + (a.getBisDatum() != null ? a.getBisDatum().toString() : "");
-                    return new BenachrichtigungEintragDto("URLAUBSANTRAG:" + a.getId(), "URLAUBSANTRAG",
-                            a.getTyp().name() + ": " + name, zeitraum,
-                            a.getVonDatum() != null ? a.getVonDatum().toString() : "",
-                            "/urlaubsantraege?status=OFFEN&antragId=" + a.getId());
-                }, 3);
     }
 
     /** Bautagebuch – ProjektNotizen der letzten 7 Tage. */

@@ -1,7 +1,8 @@
 import type { ComponentType } from 'react';
 import {
     AlertTriangle, Bell, Briefcase, Building2, CalendarCheck, CalendarClock, CheckCircle2, Clock, FileText,
-    Globe, HardDrive, Inbox, Landmark, Mail, Package, Phone, PhoneMissed, Plane, RefreshCw, Truck, Users, Voicemail, Wallet,
+    Globe, HardDrive, Inbox, Landmark, Mail, Package, Phone, PhoneMissed, Plane, RefreshCw, Truck, Undo2, Users, Voicemail,
+    Wallet,
 } from 'lucide-react';
 import type { CategoryDto, NotificationSummary, RecentItemDto } from '../../components/layout/notification-helpers';
 import { kategorieFuerEintrag } from '../../components/layout/notification-helpers';
@@ -34,7 +35,7 @@ export const GRUPPE_BETRIEB = 'betrieb';
 export const GRUPPE_SONSTIGES = 'sonstiges';
 
 // Reihenfolge bestimmt die Anzeige: Was den ganzen Betrieb betrifft
-// (Datensicherung, Update), steht ganz oben, danach Webseiten-Anfragen.
+// (Datensicherung, Update), steht ganz oben, danach der eigene Urlaub und Webseiten-Anfragen.
 export const GRUPPEN: BenachrichtigungsGruppe[] = [
     {
         // Nur Admins bekommen diese Meldungen vom Server. Sie erscheinen nur,
@@ -46,6 +47,17 @@ export const GRUPPEN: BenachrichtigungsGruppe[] = [
         accentBg: 'bg-red-50',
         types: ['SICHERUNG', 'UPDATE'],
         recentTypes: ['SICHERUNG', 'UPDATE'],
+    },
+    {
+        // Nur die eigenen Anträge: der Vorschlag, eine automatische Antwort
+        // einzustellen, und was die Admins entschieden haben.
+        id: 'mein-urlaub',
+        label: 'Meine Anträge',
+        icon: Plane,
+        accentText: 'text-emerald-700',
+        accentBg: 'bg-emerald-50',
+        types: ['MEIN_URLAUB'],
+        recentTypes: ['ABWESENHEIT_VORSCHLAG', 'MEIN_URLAUB_ENTSCHEIDUNG'],
     },
     {
         id: 'webseite',
@@ -127,7 +139,7 @@ export const GRUPPEN: BenachrichtigungsGruppe[] = [
         accentText: 'text-emerald-600',
         accentBg: 'bg-emerald-50',
         types: ['URLAUBSANTRAEGE'],
-        recentTypes: ['URLAUBSANTRAG'],
+        recentTypes: ['URLAUBSANTRAG', 'URLAUBSANTRAG_RUECKZUG'],
     },
     {
         id: 'lieferanten',
@@ -158,6 +170,9 @@ export const EINTRAG_FARBEN: Record<string, string> = {
     UPDATE: 'text-red-600',
     EMAIL: 'text-blue-500',
     URLAUBSANTRAG: 'text-emerald-500',
+    URLAUBSANTRAG_RUECKZUG: 'text-amber-600',
+    ABWESENHEIT_VORSCHLAG: 'text-emerald-600',
+    MEIN_URLAUB_ENTSCHEIDUNG: 'text-emerald-600',
     BAUTAGEBUCH: 'text-amber-500',
     EINGANG_FAELLIG: 'text-orange-500',
     AUSGANG_UEBERFAELLIG: 'text-red-500',
@@ -181,6 +196,9 @@ export const EINTRAG_ICONS: Record<string, IconKomponente> = {
     UPDATE: RefreshCw,
     EMAIL: Mail,
     URLAUBSANTRAG: Plane,
+    URLAUBSANTRAG_RUECKZUG: Undo2,
+    ABWESENHEIT_VORSCHLAG: Plane,
+    MEIN_URLAUB_ENTSCHEIDUNG: Plane,
     BAUTAGEBUCH: FileText,
     EINGANG_FAELLIG: AlertTriangle,
     AUSGANG_UEBERFAELLIG: AlertTriangle,
@@ -197,6 +215,19 @@ export const EINTRAG_ICONS: Record<string, IconKomponente> = {
     VERPASSTER_ANRUF: PhoneMissed,
     EHEGATTENGEHALT_FEHLT: Wallet,
     BANKVERBINDUNG_NEU: Landmark,
+};
+
+/** Meldung, bei der es etwas Bestimmtes zu tun gibt: Der Knopf nennt es, statt nur „Öffnen“ zu heißen. */
+export interface EintragAktion {
+    text: string;
+    /** Beschriftung zum Wegklicken, wenn „Erledigt“ hier falsch klänge. */
+    wegklicken: string;
+    /** Klick markiert nicht als erledigt: Der Server nimmt die Meldung selbst weg, sobald es getan ist. */
+    bleibtBeimOeffnen: boolean;
+}
+
+export const EINTRAG_AKTIONEN: Partial<Record<string, EintragAktion>> = {
+    ABWESENHEIT_VORSCHLAG: { text: 'Abwesenheit einstellen', wegklicken: 'Nicht nötig', bleibtBeimOeffnen: true },
 };
 
 /** Eine Kategorie, von der der Server mehr meldet, als er Einträge mitschickt. */

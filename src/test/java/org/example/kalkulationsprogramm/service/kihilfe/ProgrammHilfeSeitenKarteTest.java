@@ -29,6 +29,10 @@ class ProgrammHilfeSeitenKarteTest {
                 "KostenstelleDetail", "MonatsDiagramm", "GroessteLieferanten", "BuchungenBereich", "BuchungZeile",
                 "BuchungenListe");
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/stundensatz-rechner")).contains("StundensatzRechner");
+        assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/urlaubsantraege")).containsExactly(
+                "Urlaubsantraege", "features/urlaub/");
+        assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/email-einstellungen")).containsExactly(
+                "EmailEinstellungenPage", "AbwesenheitBereich", "PersonAbwesenheitAnsicht", "AbwesenheitFormular", "FirmenurlaubAnsicht");
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/unbekannt")).isEmpty();
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/")).isEmpty();
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute(" ")).isEmpty();

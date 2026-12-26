@@ -1,33 +1,19 @@
 import MobileDatePicker from '../components/MobileDatePicker'
 import VoiceInputButton from '../components/VoiceInputButton'
-import { Select } from '../components/ui/select-custom'
 import { useToast } from '../components/ui/toast'
-import { useConfirm } from '../components/ui/confirm-dialog'
-import { InfoAbschnitt, InfoButton } from '../components/ui/info-button'
 import { leseFehlermeldung } from '../lib/apiFehler'
+import { MeineAntraege } from '../features/urlaub/MeineAntraege'
 import { useZeitkontoStatus } from '../hooks/useZeitkontoStatus'
-import { formatUrlaubstage, statusLabel, typLabel, vorjahresHinweis, zurueckziehenFrage, type AntragStatus, type AntragTyp, type VorjahresRest } from '../lib/urlaubsantrag'
+import { formatUrlaubstage, vorjahresHinweis, type VorjahresRest } from '../lib/urlaubsantrag'
 import { useCallback, useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, FileText, Send, Loader2, CheckCircle2, Plane, Stethoscope, Calendar, AlertTriangle, X, Clock, RefreshCw, Undo2 } from 'lucide-react'
+import { ArrowLeft, FileText, Send, Loader2, CheckCircle2, Plane, Stethoscope, AlertTriangle, X, Clock, RefreshCw } from 'lucide-react'
 import { meinAdresse } from '../auth/meinApi'
 
 interface UrlaubsantragPageProps {
     mitarbeiter: { id: number; name: string } | null
     syncStatus?: 'syncing' | 'done' | 'error'
     onSync?: () => void
-}
-
-interface Urlaubsantrag {
-    id: number
-    mitarbeiter: { id: number; vorname: string; nachname: string }
-    vonDatum: string
-    bisDatum: string
-    bemerkung: string
-    status: AntragStatus
-    typ: AntragTyp | 'ARBEIT' | 'PAUSE'
-    entschiedenAm?: string | null
-    entscheidungGesehen?: boolean
 }
 
 /** Antwort von `GET /api/urlaub/vorschau` (API-Vertrag #270). */
@@ -47,25 +33,15 @@ interface Feiertag {
     halbTag?: string | boolean
 }
 
-const STATUS_FILTER_OPTIONS = [
-    { id: 'ALLE', label: 'Alle' },
-    { id: 'OFFEN', label: 'Offen' },
-    { id: 'GENEHMIGT', label: 'Genehmigt' },
-    { id: 'ABGELEHNT', label: 'Abgelehnt' },
-    { id: 'STORNIERT', label: 'Storniert' },
-] as const
-
 export default function UrlaubsantragPage({ mitarbeiter, syncStatus, onSync }: UrlaubsantragPageProps) {
     const toast = useToast()
-    const confirm = useConfirm()
     const navigate = useNavigate()
     const [searchParams] = useSearchParams()
-    const [zurueckziehenLaeuftId, setZurueckziehenLaeuftId] = useState<number | null>(null)
 
     // Tab State
-    // `?ansicht=uebersicht` (z. B. aus der Nachrichten-Glocke) öffnet direkt die Übersicht.
-    const [activeTab, setActiveTab] = useState<'BEANTRAGEN' | 'UEBERSICHT'>(
-        () => searchParams.get('ansicht') === 'uebersicht' ? 'UEBERSICHT' : 'BEANTRAGEN')
+    // `?ansicht=uebersicht` (z. B. aus der Nachrichten-Glocke) öffnet direkt „Meine Anträge“.
+    const [activeTab, setActiveTab] = useState<'BEANTRAGEN' | 'MEINE'>(
+        () => searchParams.get('ansicht') === 'uebersicht' ? 'MEINE' : 'BEANTRAGEN')
 
     // Form State
     const queryTyp = searchParams.get('typ')?.toUpperCase()
@@ -98,12 +74,6 @@ export default function UrlaubsantragPage({ mitarbeiter, syncStatus, onSync }: U
         setTyp('URLAUB')
     }
 
-    // Overview State
-    const [antraege, setAntraege] = useState<Urlaubsantrag[]>([])
-    const [loadingAntraege, setLoadingAntraege] = useState(false)
-    const [selectedYear, setSelectedYear] = useState(new Date().getFullYear())
-    const [statusFilter, setStatusFilter] = useState<'ALLE' | AntragStatus>('ALLE')
-
     // Feiertag Modal State
     const [showFeiertagModal, setShowFeiertagModal] = useState(false)
     const [gefundeneFeiertage, setGefundeneFeiertage] = useState<Feiertag[]>([])
@@ -118,37 +88,6 @@ export default function UrlaubsantragPage({ mitarbeiter, syncStatus, onSync }: U
     }
 
     const mitarbeiterId = mitarbeiter?.id
-
-    // Anträge laden, wenn die Übersicht offen ist oder das Jahr wechselt. Die Ladeanzeige
-    // geht schon beim Rendern an, damit kein Bild ohne Ladehinweis entsteht.
-    const antraegeSchluessel = activeTab === 'UEBERSICHT' && mitarbeiterId !== undefined ? `${mitarbeiterId}|${selectedYear}` : null
-    const [antraegeFuer, setAntraegeFuer] = useState<string | null>(null)
-    if (antraegeFuer !== antraegeSchluessel) {
-        setAntraegeFuer(antraegeSchluessel)
-        if (antraegeSchluessel !== null) setLoadingAntraege(true)
-    }
-
-    const holeAntraege = useCallback((id: number, jahr: number) =>
-        // Fetch by year (filtering by status happens client-side for better UX with small lists)
-        fetch(`/api/urlaub/antraege?mitarbeiterId=${id}&jahr=${jahr}`)
-            .then(res => {
-                if (!res.ok) throw new Error('Anträge konnten nicht geladen werden.')
-                return res.json()
-            })
-            .then((data: Urlaubsantrag[]) => {
-                // Sort by date desc
-                data.sort((a, b) => new Date(b.vonDatum).getTime() - new Date(a.vonDatum).getTime())
-                setAntraege(data)
-            })
-            .catch(error => {
-                console.error("Failed to fetch antraege", error)
-                toast.error('Anträge konnten nicht geladen werden.')
-            })
-            .finally(() => setLoadingAntraege(false)), [toast])
-
-    useEffect(() => {
-        if (activeTab === 'UEBERSICHT' && mitarbeiterId !== undefined) void holeAntraege(mitarbeiterId, selectedYear)
-    }, [activeTab, selectedYear, mitarbeiterId, holeAntraege])
 
     // Resturlaub nur bei Urlaub: beim Wechsel zurücksetzen und neu laden.
     const resturlaubFuer = typ === 'URLAUB' && mitarbeiterId !== undefined ? mitarbeiterId : null
@@ -178,7 +117,7 @@ export default function UrlaubsantragPage({ mitarbeiter, syncStatus, onSync }: U
         if (resturlaubFuer !== null) void holeResturlaub(resturlaubFuer)
     }, [resturlaubFuer, holeResturlaub])
 
-    // Nach dem Absenden: Resturlaub aktualisieren
+    // Nach dem Absenden oder Zurückziehen: Resturlaub aktualisieren
     const fetchResturlaub = () => {
         if (!mitarbeiter) return
         setLoadingResturlaub(true)
@@ -267,13 +206,6 @@ export default function UrlaubsantragPage({ mitarbeiter, syncStatus, onSync }: U
     const vielleichtZuViel = !istGeschaeftsfuehrer && typ === 'URLAUB' && !vorschauAktuell && !vorschauLaedt
         && resturlaub !== null && geschaetzteTage > resturlaub
 
-    // Nach dem Zurückziehen: Liste neu laden
-    const fetchAntraege = async () => {
-        if (!mitarbeiter) return
-        setLoadingAntraege(true)
-        await holeAntraege(mitarbeiter.id, selectedYear)
-    }
-
     // Prüfe auf Feiertage im gewählten Zeitraum
     const checkFeiertage = async (): Promise<Feiertag[]> => {
         if (!von || !bis) return []
@@ -316,7 +248,7 @@ export default function UrlaubsantragPage({ mitarbeiter, syncStatus, onSync }: U
                 // Switch to overview after success after a delay
                 setTimeout(() => {
                     setSuccess(false)
-                    setActiveTab('UEBERSICHT')
+                    setActiveTab('MEINE')
                     setVon('')
                     setBis('')
                     setBemerkung('')
@@ -362,56 +294,9 @@ export default function UrlaubsantragPage({ mitarbeiter, syncStatus, onSync }: U
         }
     }
 
-    /** Eigenen offenen Antrag zurückziehen – mit Rückfrage, danach Liste neu laden. */
-    const handleZurueckziehen = async (antrag: Urlaubsantrag) => {
-        const bestaetigt = await confirm({
-            title: 'Antrag zurückziehen?',
-            message: `${zurueckziehenFrage(antrag)} Du kannst danach jederzeit neu beantragen.`,
-            confirmLabel: 'Zurückziehen',
-            cancelLabel: 'Abbrechen',
-            variant: 'warning',
-        })
-        if (!bestaetigt) return
-        setZurueckziehenLaeuftId(antrag.id)
-        try {
-            const res = await fetch(`/api/urlaub/antraege/${antrag.id}/storno`, { method: 'PUT' })
-            if (!res.ok) {
-                toast.error(await leseFehlermeldung(res, 'Der Antrag konnte nicht zurückgezogen werden.'))
-                return
-            }
-            toast.success('Antrag zurückgezogen.')
-            // Ein offener Antrag hat noch keine Urlaubstage gebucht – der Resturlaub ändert sich nicht.
-            await fetchAntraege()
-        } catch {
-            toast.error('Verbindungsfehler. Bitte später versuchen.')
-        } finally {
-            setZurueckziehenLaeuftId(null)
-        }
-    }
-
     const formatDate = (dateStr: string) => {
         return new Date(dateStr).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
     }
-
-    const getStatusColor = (status: string) => {
-        switch (status) {
-            case 'GENEHMIGT': return 'bg-emerald-100 text-emerald-700 border-emerald-200'
-            case 'ABGELEHNT': return 'bg-rose-100 text-rose-700 border-rose-200'
-            case 'STORNIERT': return 'bg-slate-100 text-slate-700 border-slate-200'
-            default: return 'bg-amber-100 text-amber-700 border-amber-200'
-        }
-    }
-
-    const getTypeIcon = (type: string) => {
-        switch (type) {
-            case 'KRANKHEIT': return <Stethoscope className="w-4 h-4" />
-            case 'FORTBILDUNG': return <FileText className="w-4 h-4" />
-            case 'ZEITAUSGLEICH': return <Clock className="w-4 h-4" />
-            default: return <Plane className="w-4 h-4" />
-        }
-    }
-
-    const filteredAntraege = antraege.filter(a => statusFilter === 'ALLE' || a.status === statusFilter)
 
     if (success) {
         return (
@@ -459,10 +344,10 @@ export default function UrlaubsantragPage({ mitarbeiter, syncStatus, onSync }: U
                         Beantragen
                     </button>
                     <button
-                        onClick={() => setActiveTab('UEBERSICHT')}
-                        className={`flex-1 pb-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'UEBERSICHT' ? 'border-rose-600 text-rose-600' : 'border-transparent text-slate-500'}`}
+                        onClick={() => setActiveTab('MEINE')}
+                        className={`flex-1 pb-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'MEINE' ? 'border-rose-600 text-rose-600' : 'border-transparent text-slate-500'}`}
                     >
-                        Übersicht
+                        Meine Anträge
                     </button>
                 </div>
             </header>
@@ -665,100 +550,7 @@ export default function UrlaubsantragPage({ mitarbeiter, syncStatus, onSync }: U
                         </form>
                     </div>
                 ) : (
-                    <div className="space-y-4">
-                        {/* Filters */}
-                        <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-4">
-                            <div className="flex items-center justify-between gap-3">
-                                <label className="text-sm font-medium text-slate-700">Jahr</label>
-                                <Select aria-label="Jahr" value={String(selectedYear)} onChange={value => setSelectedYear(Number(value))} options={Array.from({ length: 3 }, (_, i) => { const year = new Date().getFullYear() - 1 + i; return { value: String(year), label: String(year) } })} />
-                            </div>
-
-                            <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-                                {STATUS_FILTER_OPTIONS.map((filter) => (
-                                    <button
-                                        key={filter.id}
-                                        onClick={() => setStatusFilter(filter.id)}
-                                        className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border transition-all ${statusFilter === filter.id
-                                            ? 'bg-rose-600 text-white border-rose-600'
-                                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                                            }`}
-                                    >
-                                        {filter.label}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* List */}
-                        {loadingAntraege ? (
-                            <div className="flex justify-center py-8">
-                                <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
-                            </div>
-                        ) : filteredAntraege.length === 0 ? (
-                            <div className="text-center py-12 text-slate-400 bg-white rounded-2xl border border-slate-200 border-dashed">
-                                <Calendar className="w-10 h-10 mx-auto mb-3 opacity-20" />
-                                <p>Keine Anträge gefunden.</p>
-                            </div>
-                        ) : (
-                            <div className="space-y-3">
-                                {filteredAntraege.map(antrag => (
-                                    <div key={antrag.id} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-                                        <div className="flex justify-between items-start mb-2">
-                                            <div className="flex items-center gap-2">
-                                                <span className={`p-1.5 rounded-lg ${antrag.typ === 'KRANKHEIT' ? 'bg-rose-50 text-rose-600' : 'bg-blue-50 text-blue-600'
-                                                    }`}>
-                                                    {getTypeIcon(antrag.typ)}
-                                                </span>
-                                                <span className="font-semibold text-slate-900">
-                                                    {typLabel(antrag.typ)}
-                                                </span>
-                                            </div>
-                                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border ${getStatusColor(antrag.status)}`}>
-                                                {statusLabel(antrag.status)}
-                                            </span>
-                                        </div>
-
-                                        <div className="flex items-center gap-2 mb-2">
-                                            <Calendar className="w-4 h-4 text-slate-400" />
-                                            <span className="text-sm text-slate-700">
-                                                {formatDate(antrag.vonDatum)} - {formatDate(antrag.bisDatum)}
-                                            </span>
-                                        </div>
-
-                                        {antrag.bemerkung && (
-                                            <p className="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg mt-2 italic">
-                                                "{antrag.bemerkung}"
-                                            </p>
-                                        )}
-
-                                        {antrag.status === 'OFFEN' && (
-                                            <div className="mt-3 flex items-center gap-1 border-t border-slate-100 pt-3">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleZurueckziehen(antrag)}
-                                                    disabled={zurueckziehenLaeuftId === antrag.id}
-                                                    className="flex-1 min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 active:scale-[0.98] transition-all disabled:opacity-60 flex items-center justify-center gap-2"
-                                                >
-                                                    {zurueckziehenLaeuftId === antrag.id
-                                                        ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                                                        : <Undo2 className="w-4 h-4" aria-hidden="true" />}
-                                                    Zurückziehen
-                                                </button>
-                                                <InfoButton titel="Zurückziehen">
-                                                    <InfoAbschnitt titel="Was passiert im Hintergrund?">
-                                                        <p>Der Antrag bekommt den Stand „Storniert“. Im Kalender war noch nichts eingetragen, deshalb ändert sich dort nichts.</p>
-                                                    </InfoAbschnitt>
-                                                    <InfoAbschnitt titel="Was bewirkt das?">
-                                                        <p>Du kannst danach neu beantragen. Ist der Antrag schon genehmigt, geht Zurückziehen nicht mehr – dann meldest du dich im Büro.</p>
-                                                    </InfoAbschnitt>
-                                                </InfoButton>
-                                            </div>
-                                        )}
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
+                    <MeineAntraege onGeaendert={fetchResturlaub} />
                 )}
             </main>
 

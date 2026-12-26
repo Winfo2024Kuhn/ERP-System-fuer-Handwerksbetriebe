@@ -17,15 +17,13 @@ function json(route: Route, body: unknown, status = 200) {
 const ANTRAG = {
     id: 1,
     mitarbeiterName: 'Max Mustermann',
-    mitarbeiter: { id: 10, vorname: 'Max', nachname: 'Mustermann', jahresUrlaub: 30 },
-    vonDatum: '2027-03-22',
-    bisDatum: '2027-03-26',
+    mitarbeiterId: 10, jahresUrlaub: 30,
+    von: '2027-03-22',
+    bis: '2027-03-26',
     bemerkung: null,
     status: 'OFFEN',
-    erstellDatum: '2027-02-01',
     typ: 'URLAUB',
-    entschiedenAm: null,
-    entscheidungGesehen: false,
+    rueckzugBeantragt: false,
 };
 
 async function stubbeApi(page: Page) {
@@ -37,7 +35,7 @@ async function stubbeApi(page: Page) {
             return json(route, { id: 1, username: 'anna.buero', displayName: 'Anna Büro', active: true, roles: ['ADMIN'], admin: true, requiresInitialSetup: false });
         }
         if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
-        if (pfad === '/api/urlaub/antraege') return json(route, [ANTRAG]);
+        if (pfad === '/api/urlaub/antraege/seite') return json(route, { eintraege: [ANTRAG], gesamt: 1, seite: 0, seitenGroesse: 25 });
         if (pfad === '/api/urlaub/resturlaub') {
             resturlaubAbfragen.push(url.search);
             return json(route, { verbleibend: 33.5, jahr: 2027, uebertragVorjahr: 3.5, ausVorjahrOffen: 3.5, verfallen: 0, verfallsdatum: '2027-03-31' });

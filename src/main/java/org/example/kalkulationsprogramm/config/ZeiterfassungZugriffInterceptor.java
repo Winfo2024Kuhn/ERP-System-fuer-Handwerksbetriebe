@@ -42,14 +42,16 @@ public class ZeiterfassungZugriffInterceptor implements HandlerInterceptor {
     /**
      * Ausnahmen: die Abfrage, ob man den Bereich sieht; der Feiertags-Lookup;
      * der Team-Kalender im Projektmanagement (zeigt Krankheit ohne Recht bereits
-     * je nach Einstellung „Wer sieht was“ nur als „Abwesend“, siehe {@code SichtRegeln}).
+     * je nach Einstellung „Wer sieht was“ nur als „Abwesend“, siehe {@code SichtRegeln});
+     * „Meine Anträge“ im Modul Urlaubsanträge, weil dort jeder nur seine eigenen Daten sieht (der Mitarbeiter kommt aus der Anmeldung).
      */
     static final List<String> FREIE_PFADE = List.of(
             "/api/zeitverwaltung/sichtbarkeit",
             "/api/zeitverwaltung/feiertage/zwischen",
-            "/api/abwesenheit/team");
+            "/api/abwesenheit/team",
+            "/api/mein-urlaub/**");
 
-    static final String MELDUNG = "Die Zeiterfassung ist für Ihren Zugang ausgeblendet. Fragen Sie im Büro nach, wenn Sie sie brauchen.";
+    static final String MELDUNG = "Die Zeiterfassung ist für deinen Zugang ausgeblendet. Frag im Büro nach, wenn du sie brauchst.";
 
     /**
      * Über {@link ObjectProvider}, weil {@code @WebMvcTest}-Schnitte den Interceptor

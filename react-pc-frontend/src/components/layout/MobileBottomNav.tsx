@@ -25,10 +25,14 @@ interface NavSection {
     items: NavItem[];
 }
 
+const URLAUB_TAB = '/urlaubsantraege';
+
 // Primary tabs for bottom bar
 const PRIMARY_TABS: NavItem[] = [
     { name: 'Projekte', href: '/projekte', icon: Briefcase },
     { name: 'Zeit', href: '/zeitbuchungen', icon: Clock },
+    // Nur ohne Zeiterfassungs-Recht: Sonst steht „Urlaub“ schon unter „Zeit“.
+    { name: 'Urlaub', href: URLAUB_TAB, icon: Plane },
     { name: 'E-Mail', href: '/emails', icon: Mail },
     { name: 'Daten', href: '/kunden', icon: Package },
 ];
@@ -112,13 +116,14 @@ export function MobileBottomNav() {
     const { isAdmin } = useAuth();
     const darfTelefon = useTelefonBerechtigung() === true;
     // Während der Prüfung (null) bleibt die Zeiterfassung verborgen – wie im Menü am PC.
-    const darfZeiterfassung = useZeiterfassungSichtbarkeit() === true;
+    const zeiterfassungsRecht = useZeiterfassungSichtbarkeit();
+    const darfZeiterfassung = zeiterfassungsRecht === true;
     const darfFinanzen = useFinanzenSichtbarkeit() === true;
     const rechte = useMemo<Rechte>(
         () => ({ isAdmin, darfTelefon, darfZeiterfassung, darfFinanzen }),
         [isAdmin, darfTelefon, darfZeiterfassung, darfFinanzen],
     );
-    const sichtbareTabs = useMemo(() => PRIMARY_TABS.filter(tab => istSichtbar(tab.href, rechte)), [rechte]);
+    const sichtbareTabs = useMemo(() => PRIMARY_TABS.filter(tab => istSichtbar(tab.href, rechte) && (tab.href !== URLAUB_TAB || zeiterfassungsRecht === false)), [rechte, zeiterfassungsRecht]);
     const [showMoreSheet, setShowMoreSheet] = useState(false);
     const [activeSubmenu, setActiveSubmenu] = useState<string | null>(null);
     const [lastTap, setLastTap] = useState<{ tab: string; time: number } | null>(null);
@@ -142,6 +147,8 @@ export function MobileBottomNav() {
 
     // Find which primary tab is active based on current route
     const getActiveTab = () => {
+        const eigenerTab = sichtbareTabs.find(tab => tab.href === location.pathname);
+        if (eigenerTab) return eigenerTab.href;
         // Check if current path matches any submenu item
         for (const [tabHref, items] of Object.entries(filteredSubmenuItems)) {
             if (items.some(item => location.pathname === item.href || location.pathname.startsWith(item.href + '/'))) {

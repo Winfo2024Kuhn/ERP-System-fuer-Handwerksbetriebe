@@ -103,10 +103,11 @@ class BenachrichtigungErledigtServiceTest {
 
     @Test
     void aufraeumenLoeschtNachAufbewahrungsfrist() {
-        given(repository.deleteAelterAls(any(), any())).willReturn(3);
+        given(repository.deleteAelterAls(any(), any(), any())).willReturn(3);
         service.aufraeumen();
         ArgumentCaptor<LocalDateTime> grenze = ArgumentCaptor.forClass(LocalDateTime.class);
-        verify(repository).deleteAelterAls(grenze.capture(), eq("ANFRAGE_WEBSEITE:%"));
+        // Webseiten-Anfragen und Vorschläge zur Abwesenheit können auch nach Monaten noch auftauchen
+        verify(repository).deleteAelterAls(grenze.capture(), eq("ANFRAGE_WEBSEITE:%"), eq("ABWESENHEIT_VORSCHLAG:%"));
         assertThat(grenze.getValue()).isBefore(LocalDateTime.now().minusDays(44));
         verify(repository, never()).saveAllAndFlush(any());
     }

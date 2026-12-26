@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { cn } from '../../lib/utils';
 import { istFreigegeben } from '../../lib/freigaben';
-import { Gem, ChevronUp, ChevronDown, User, LogOut } from 'lucide-react';
+import { Gem, ChevronUp, ChevronDown, Plane, User, LogOut } from 'lucide-react';
 import { Button } from '../ui/button';
 import { NotificationBell } from './NotificationBell';
 import { useAuth } from '../../auth/AuthContext';
@@ -11,7 +11,7 @@ import { useNeueSprachnachrichten } from '../../features/telefon/useNeueSprachna
 import { useKiFunktionAktiv } from '../../features/ki/useKiAktiv';
 import { useZeiterfassungSichtbarkeit } from '../../features/zeiterfassung/useZeiterfassungSichtbarkeit';
 import { useFinanzenSichtbarkeit } from '../../features/finanzen/useFinanzenSichtbarkeit';
-import { FINANZEN_KATEGORIE, NAVIGATION, ZEITERFASSUNG_KATEGORIE, type NavCategory } from './navigation';
+import { FINANZEN_KATEGORIE, NAVIGATION, istZeiterfassungPfad, type NavCategory } from './navigation';
 
 
 const ADMIN_ONLY_PATHS = new Set(['/firma', '/formulare', '/einstellungen', '/benutzer', '/website', '/arbeitsgaenge']);
@@ -25,7 +25,7 @@ export function RibbonNavigation() {
     const { user, isAdmin, logout } = useAuth();
     const kiHilfeAktiv = useKiFunktionAktiv('PROGRAMM_HILFE');
     const darfTelefon = useTelefonBerechtigung() === true;
-    // Während der Prüfung (null) bleibt der Bereich verborgen – so blitzt der Reiter nicht kurz auf.
+    // Während der Prüfung (null) bleiben die gesperrten Seiten verborgen, damit sie nicht kurz aufblitzen.
     const darfZeiterfassung = useZeiterfassungSichtbarkeit() === true;
     const darfFinanzen = useFinanzenSichtbarkeit() === true;
     // Zähler neuer Nachrichten am Menüpunkt "Anrufbeantworter".
@@ -34,7 +34,6 @@ export function RibbonNavigation() {
 
     const visibleNavigation = useMemo<NavCategory[]>(() => {
         return NAVIGATION
-            .filter((category) => darfZeiterfassung || category.category !== ZEITERFASSUNG_KATEGORIE)
             .filter((category) => darfFinanzen || category.category !== FINANZEN_KATEGORIE)
             .map((category) => ({
                 ...category,
@@ -44,7 +43,8 @@ export function RibbonNavigation() {
                         items: subgroup.items.filter((item) =>
                             istFreigegeben(item.href)
                             && (isAdmin || !ADMIN_ONLY_PATHS.has(item.href))
-                            && (darfTelefon || !TELEFON_PATHS.has(item.href))),
+                            && (darfTelefon || !TELEFON_PATHS.has(item.href))
+                            && (darfZeiterfassung || !istZeiterfassungPfad(item.href))),
                     }))
                     .filter((subgroup) => subgroup.items.length > 0),
             }))
@@ -225,6 +225,14 @@ export function RibbonNavigation() {
                                     <p className="text-xs text-slate-500">{currentUser?.username || 'Kein Username'}</p>
                                 </div>
                                 <div className="border-t border-slate-100 mt-2 pt-2 pb-1">
+                                    <Link
+                                        to="/urlaubsantraege?ansicht=meine"
+                                        onClick={() => setShowUserMenu(false)}
+                                        className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                                    >
+                                        <Plane aria-hidden="true" className="w-4 h-4" />
+                                        Urlaub beantragen
+                                    </Link>
                                     {isAdmin && (
                                         <Link
                                             to="/benutzer"

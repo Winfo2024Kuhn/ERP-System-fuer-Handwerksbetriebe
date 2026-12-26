@@ -23,27 +23,23 @@ function json(route: Route, body: unknown, status = 200) {
 const ANTRAG_OFFEN = {
     id: 1,
     mitarbeiterName: 'Max Mustermann',
-    mitarbeiter: { id: 10, vorname: 'Max', nachname: 'Mustermann', jahresUrlaub: 30 },
-    vonDatum: '2026-08-03',
-    bisDatum: '2026-08-14',
+    mitarbeiterId: 10, jahresUrlaub: 30,
+    von: '2026-08-03',
+    bis: '2026-08-14',
     bemerkung: null,
-    erstellDatum: '2026-07-01',
     typ: 'URLAUB',
-    entschiedenAm: null,
-    entscheidungGesehen: false,
+    rueckzugBeantragt: false,
 };
 
 const ANTRAG_GENEHMIGT = {
     id: 2,
     mitarbeiterName: 'Erika Musterfrau',
-    mitarbeiter: { id: 11, vorname: 'Erika', nachname: 'Musterfrau', jahresUrlaub: 28 },
-    vonDatum: '2026-09-07',
-    bisDatum: '2026-09-11',
+    mitarbeiterId: 11, jahresUrlaub: 28,
+    von: '2026-09-07',
+    bis: '2026-09-11',
     bemerkung: 'Herbstferien',
-    erstellDatum: '2026-07-02',
     typ: 'URLAUB',
-    entschiedenAm: '2026-07-05T09:00:00',
-    entscheidungGesehen: true,
+    rueckzugBeantragt: false,
 };
 
 const MELDUNG_409 = 'Der Monat 09/2026 ist bereits festgeschrieben. Bitte zuerst den Monatsabschluss zurücksetzen.';
@@ -65,19 +61,19 @@ async function stubbeApi(page: Page, opts: { stornoFehler?: boolean; approveFehl
         if (pfad === '/api/auth/me') {
             return json(route, {
                 id: 1, username: 'anna.buero', displayName: 'Anna Büro',
-                active: true, roles: ['USER'], admin: false, requiresInitialSetup: false,
+                active: true, roles: ['ADMIN'], admin: true, requiresInitialSetup: false,
             });
         }
         if (pfad === '/api/notifications/summary') {
             return json(route, { totalCount: 0, categories: [], recentItems: [] });
         }
-        if (pfad === '/api/urlaub/antraege' && methode === 'GET') {
+        if (pfad === '/api/urlaub/antraege/seite' && methode === 'GET') {
             const statusFilter = url.searchParams.get('status');
             const liste = [
                 { ...ANTRAG_OFFEN, status: statusById[1] },
                 { ...ANTRAG_GENEHMIGT, status: statusById[2] },
             ].filter((a) => !statusFilter || a.status === statusFilter);
-            return json(route, liste);
+            return json(route, { eintraege: liste, gesamt: liste.length, seite: 0, seitenGroesse: 25 });
         }
         const aktion = pfad.match(/^\/api\/urlaub\/antraege\/(\d+)\/(approve|reject|storno)$/);
         if (aktion && methode === 'PUT') {

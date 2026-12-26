@@ -85,7 +85,6 @@ import AnfrageNotizenPage from './pages/AnfrageNotizenPage'
 import KundenPage from './pages/KundenPage'
 import LieferantenPage from './pages/LieferantenPage'
 import UrlaubsantragPage from './pages/UrlaubsantragPage'
-import AbwesenheitenPage from './pages/AbwesenheitenPage'
 import SaldenPage from './pages/SaldenPage'
 import TagesbuchungenPage from './pages/TagesbuchungenPage'
 import LieferantReklamationCreatePage from './pages/LieferantReklamationCreatePage'
@@ -398,7 +397,6 @@ function App() {
         <Route path="/urlaub" element={<UrlaubsantragPage mitarbeiter={mitarbeiter} syncStatus={syncStatus} onSync={syncData} />} />
         <Route path="/zeitausgleich" element={<Navigate to="/urlaub?typ=ZEITAUSGLEICH" replace />} />
         <Route path="/abwesenheit" element={<UrlaubsantragPage mitarbeiter={mitarbeiter} syncStatus={syncStatus} onSync={syncData} />} />
-        <Route path="/abwesenheiten" element={<AbwesenheitenPage mitarbeiter={mitarbeiter} syncStatus={syncStatus} onSync={syncData} />} />
         <Route path="/salden" element={<SaldenPage mitarbeiter={mitarbeiter} syncStatus={syncStatus} onSync={syncData} />} />
         <Route path="/tagesbuchungen" element={<TagesbuchungenPage syncStatus={syncStatus} onSync={syncData} />} />
         <Route path="/kalender" element={<KalenderPage mitarbeiter={mitarbeiter} token={localStorage.getItem('zeiterfassung_token')} syncStatus={syncStatus} onSync={syncData} />} />

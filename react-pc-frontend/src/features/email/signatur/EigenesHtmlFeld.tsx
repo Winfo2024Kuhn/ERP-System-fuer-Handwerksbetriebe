@@ -12,7 +12,7 @@ import { cn } from '../../../lib/utils';
 import { fuegePlatzhalterEin, leseHtmlDatei, PLATZHALTER_GRUPPEN } from './eigenesHtml';
 import { htmlAusAufbau, pruefeHtml } from './signaturApi';
 import { AUFBAUTEN, type AufbauId, type SignaturDaten } from './signaturDaten';
-import { Achtung } from './SignaturFelder';
+import { Achtung } from '../gemeinsam/FormularTeile';
 import type { useHtmlHinweise } from './useHtmlHinweise';
 
 export type HtmlLaden = 'datei' | 'aufbau' | null;

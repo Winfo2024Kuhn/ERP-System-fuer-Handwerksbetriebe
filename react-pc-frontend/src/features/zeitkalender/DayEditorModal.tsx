@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Clock, LockKeyhole, LockOpen, X } from 'lucide-react';
+import { useAuth } from '../../auth/AuthContext';
 import { Button } from '../../components/ui/button';
 import { useConfirm } from '../../components/ui/confirm-dialog';
 import { ProjektKategorieTreeModal } from '../../components/ProjektKategorieTreeModal';
@@ -41,6 +42,7 @@ type Auswahl = { art: 'projekt' | 'kategorie'; buchungId: number } | { art: 'url
 
 /** Tagesansicht eines Mitarbeiters: Buchungen ansehen, ändern, ergänzen und speichern. */
 export function DayEditorModal({ tag, mitarbeiterId, projekte, arbeitsgaenge, onClose, readOnly = false, onMonatsabschlussZuruecksetzen, markierung }: Props) {
+    const { isAdmin } = useAuth();
     const bestaetige = useConfirm();
     const tagesBuchungen = useTagesBuchungen(tag.buchungen);
     const { buchungen, zeitEntwurf, aendern, hinzufuegen, entfernen } = tagesBuchungen;
@@ -115,7 +117,7 @@ export function DayEditorModal({ tag, mitarbeiterId, projekte, arbeitsgaenge, on
                                 <p className="text-sm">Mit „Neue Buchung“ legst du die erste Buchung an.</p>
                             </div>
                         ) : buchungen.map((b, index) => istAbwesenheitTyp(b.typ) ? (
-                            <AbwesenheitKarte key={b.id} buchung={{ ...b, typ: b.typ }} readOnly={readOnly} onLoeschen={() => loeschen(b)} />
+                            <AbwesenheitKarte key={b.id} buchung={{ ...b, typ: b.typ }} readOnly={readOnly || !isAdmin} onLoeschen={() => loeschen(b)} />
                         ) : (
                             <BuchungZeile
                                 key={b.id}
@@ -141,6 +143,7 @@ export function DayEditorModal({ tag, mitarbeiterId, projekte, arbeitsgaenge, on
 
                         {!readOnly && (
                             <TagNeuLeiste
+                                mitAbwesenheiten={isAdmin}
                                 onBuchung={tagesBuchungen.neueBuchung}
                                 onPause={tagesBuchungen.neuePause}
                                 onUrlaub={() => setAuswahl({ art: 'urlaub' })}

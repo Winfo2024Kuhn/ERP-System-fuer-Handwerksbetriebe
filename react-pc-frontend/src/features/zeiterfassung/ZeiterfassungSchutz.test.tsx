@@ -34,7 +34,7 @@ describe('ZeiterfassungSchutz', () => {
 
     it('zeigt ohne Recht einen freundlichen Hinweis statt der Seite', async () => {
         stubbe(false);
-        zeige('/urlaubsantraege');
+        zeige('/zeitkonten');
         expect(await screen.findByText('Die Zeiterfassung ist für deinen Zugang ausgeblendet.')).toBeInTheDocument();
         expect(screen.getByText('Frag im Büro nach, wenn du sie brauchst.')).toBeInTheDocument();
         expect(screen.queryByText('Seiteninhalt')).toBeNull();
@@ -60,6 +60,12 @@ describe('ZeiterfassungSchutz', () => {
             expect(screen.queryByText('Seiteninhalt')).toBeNull();
             weg();
         }
+    });
+
+    it('lässt die Urlaubsanträge ohne Recht und ohne Wartezeit durch: Dort beantragt jeder den eigenen Urlaub', () => {
+        stubbe('haengt');
+        zeige('/urlaubsantraege');
+        expect(screen.getByText('Seiteninhalt')).toBeInTheDocument();
     });
 
     it('lässt andere Seiten ohne Recht und ohne Wartezeit durch', async () => {

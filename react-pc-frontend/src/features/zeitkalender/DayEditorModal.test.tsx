@@ -4,7 +4,8 @@ import { DayEditorModal, type TagMarkierung } from './DayEditorModal';
 import type { Buchung, KalenderTag } from './kalenderTypen';
 
 vi.mock('../../components/ui/toast', () => ({ useToast: () => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn() }) }));
-const { bestaetige } = vi.hoisted(() => ({ bestaetige: vi.fn() }));
+const { bestaetige, anmeldung } = vi.hoisted(() => ({ bestaetige: vi.fn(), anmeldung: { isAdmin: true } }));
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => anmeldung }));
 vi.mock('../../components/ui/confirm-dialog', () => ({ useConfirm: () => bestaetige }));
 
 const buchung = (id: number, start: string, ende: string): Buchung => ({
@@ -23,6 +24,7 @@ const zeige = (markierung?: TagMarkierung, readOnly = false) => render(
 let scrollIntoView: ReturnType<typeof vi.fn>;
 beforeEach(() => {
     bestaetige.mockReset().mockResolvedValue(false);
+    anmeldung.isAdmin = true;
     scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView as unknown as Element['scrollIntoView'];
 });
@@ -136,3 +138,24 @@ describe('DayEditorModal: Projekt mit Nummer und Kunde', () => {
     });
 });
 
+describe('DayEditorModal: Abwesenheiten trägt nur ein Admin ein', () => {
+    const mitUrlaub: KalenderTag = { ...tag, buchungen: [{ ...buchung(-5, '00:00', '00:00'), abwesenheitId: 5, typ: 'URLAUB' }, ...tag.buchungen] };
+    const zeigeTag = () => render(<DayEditorModal tag={mitUrlaub} mitarbeiterId={1} projekte={[]} arbeitsgaenge={[]} onClose={vi.fn()} />);
+
+    it('ohne Admin: keine Knöpfe zum Eintragen oder Löschen, Zeiten bleiben bearbeitbar', () => {
+        anmeldung.isAdmin = false;
+        zeigeTag();
+        for (const name of ['Urlaub', 'Krankheit', 'Fortbildung', 'Zeitausgleich']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+        expect(screen.queryByTitle('Entfernen')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Neue Buchung' })).toBeVisible();
+        expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible();
+        expect(screen.getByRole('textbox', { name: 'Von Buchung 2' })).toBeEnabled();
+        expect(screen.getByText('Abwesenheiten trägt ein Admin ein. Deinen Urlaub beantragst du unter „Urlaubsanträge“.')).toBeVisible();
+    });
+
+    it('Admin: alles wie gehabt', () => {
+        zeigeTag();
+        for (const name of ['Urlaub', 'Krankheit', 'Fortbildung', 'Zeitausgleich']) expect(screen.getByRole('button', { name })).toBeVisible();
+        expect(screen.getByTitle('Entfernen')).toBeVisible();
+    });
+});

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { stubbeAbwesenheit } from './hilfen/abwesenheit';
 import { designPruefung } from './hilfen/design';
 import { erwarteEineZeile } from './hilfen/mailFeld';
 import { inhalt } from './hilfen/seite';
@@ -157,23 +158,14 @@ test('Neue Mail: Tabelle einfügen und füllen, KI lässt sie stehen, eingefügt
     expect(dateinamen).toEqual(['Bild-1.png']);
 });
 
-test('Abwesenheitsnotiz: Feld ohne Anhänge lehnt Bilder mit Hinweis ab, Text kommt trotzdem', async ({ page }) => {
-    await stubbeEmailCenter(page);
-    await page.route('**/api/email/**', route => {
-        const pfad = new URL(route.request().url()).pathname;
-        if (pfad === '/api/email/signatures/default') return route.fulfill({ status: 204, body: '' });
-        if (pfad === '/api/email/outofoffice/postfaecher') {
-            return json(route, [{ id: 7, emailAdresse: 'max.mustermann@example.com', anzeigename: 'Max Mustermann', eigenes: true }]);
-        }
-        return json(route, []);
-    });
-    await page.goto('/email-einstellungen');
-    await inhalt(page).getByRole('button', { name: /Abwesenheitsnotizen/ }).click();
-    await inhalt(page).getByRole('button', { name: /Erste Abwesenheit planen/ }).click();
+test('Abwesenheit: Feld ohne Anhänge lehnt Bilder mit Hinweis ab, Text kommt trotzdem', async ({ page }) => {
+    await stubbeAbwesenheit(page);
+    await page.goto('/email-einstellungen?reiter=abwesenheit');
+    await inhalt(page).getByRole('button', { name: 'Neue Abwesenheit' }).click();
 
-    const feld = page.getByRole('textbox', { name: 'Abwesenheitsnachricht' });
+    const feld = page.getByRole('textbox', { name: 'Nachricht' });
     await feld.click();
-    await fuegeEin(page, { bild: true, html: '<p>Ab Montag wieder da.</p><img src="https://example.com/logo.png">' }, 'Abwesenheitsnachricht');
+    await fuegeEin(page, { bild: true, html: '<p>Ab Montag wieder da.</p><img src="https://example.com/logo.png">' }, 'Nachricht');
     await expect(page.getByText('In dieses Feld lassen sich keine Bilder oder Dateien einfügen.')).toBeVisible();
     await expect(feld).toContainText('Ab Montag wieder da.');
     await expect(feld.locator('img')).toHaveCount(0);

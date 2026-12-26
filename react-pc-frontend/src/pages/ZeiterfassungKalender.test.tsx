@@ -2,9 +2,10 @@ import { render, screen, waitFor, fireEvent, within } from '@testing-library/rea
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ZeiterfassungKalender from './ZeiterfassungKalender';
-const { toast, confirm } = vi.hoisted(() => ({ toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn() }, confirm: vi.fn() }));
+const { toast, confirm, anmeldung } = vi.hoisted(() => ({ anmeldung: { isAdmin: true }, toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn() }, confirm: vi.fn() }));
 vi.mock('../components/ui/toast', () => ({ useToast: () => toast }));
 vi.mock('../components/ui/confirm-dialog', () => ({ useConfirm: () => confirm }));
+vi.mock('../auth/AuthContext', () => ({ useAuth: () => anmeldung }));
 const mockFetch = vi.fn();
 const year = new Date().getFullYear() - 1;
 const base = `/api/zeitverwaltung/monatsabschluesse/1/${year}/8`;
@@ -73,6 +74,7 @@ beforeEach(() => {
     saldoAntworten = {};
     darfMonatAbschliessen = true;
     berechtigungHaengt = false;
+    anmeldung.isAdmin = true;
     confirm.mockResolvedValue(true);
     setup();
 });
@@ -513,6 +515,19 @@ describe('Rechtsklick-Abwesenheit (#269)', () => {
             expect(posts).toHaveLength(1);
             expect(JSON.parse(String(posts[0][1].body))).toMatchObject({ datum: `${year}-08-14`, typ: 'URLAUB', halberTag: false });
         });
+    });
+
+    it('ohne Admin: der Rechtsklick bietet nur die Zeitkonto-Korrektur, keine Abwesenheiten', async () => {
+        anmeldung.isAdmin = false;
+        tage = [arbeitstag(14, 5)];
+        mount();
+        await screen.findByText('14', { selector: 'span' });
+        fireEvent.contextMenu(tagZelle('14'));
+        expect(await screen.findByRole('button', { name: 'Zeitkonto-Korrektur' })).toBeVisible();
+        expect(screen.queryByText('Abwesenheit buchen')).not.toBeInTheDocument();
+        for (const name of [/^Urlaub/, /^Krankheit/, /^Fortbildung/, /^Zeitausgleich/]) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Mehr zu: Tipps zur Bedienung' }));
+        expect(screen.queryByText(/bucht Urlaub, Krankheit/)).not.toBeInTheDocument();
     });
 
     it('behält die Mehrfachauswahl, wenn der Rechtsklick innerhalb der Markierung liegt', async () => {

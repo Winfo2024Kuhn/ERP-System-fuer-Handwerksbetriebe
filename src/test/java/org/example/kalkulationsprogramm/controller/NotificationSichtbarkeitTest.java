@@ -32,7 +32,6 @@ import org.example.kalkulationsprogramm.repository.LieferantReklamationRepositor
 import org.example.kalkulationsprogramm.repository.MonatsSaldoRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektNotizRepository;
-import org.example.kalkulationsprogramm.repository.UrlaubsantragRepository;
 import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
 import org.example.kalkulationsprogramm.service.FrontendUserProfileService;
 import org.example.kalkulationsprogramm.service.MonatsabschlussBerechtigungService;
@@ -79,7 +78,6 @@ class NotificationSichtbarkeitTest {
     @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.BankverbindungBenachrichtigungen bankverbindungBenachrichtigungen;
     @MockitoBean private org.example.kalkulationsprogramm.service.EmailGelesenService emailGelesenService;
     @MockitoBean private EmailRepository emailRepository;
-    @MockitoBean private UrlaubsantragRepository urlaubsantragRepository;
     @MockitoBean private ProjektNotizRepository projektNotizRepository;
     @MockitoBean private LieferantGeschaeftsdokumentRepository lieferantGeschaeftsdokumentRepository;
     @MockitoBean private ProjektDokumentRepository projektDokumentRepository;
@@ -105,6 +103,8 @@ class NotificationSichtbarkeitTest {
     @MockitoBean private org.springframework.transaction.PlatformTransactionManager transactionManager;
     @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.ZeitenBenachrichtigungen zeitenBenachrichtigungen;
     @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.EhegattengehaltBenachrichtigungen ehegattengehaltBenachrichtigungen;
+    @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.UrlaubsantraegeBenachrichtigungen urlaubsantraegeBenachrichtigungen;
+    @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.MeinUrlaubBenachrichtigungen meinUrlaubBenachrichtigungen;
 
     @org.junit.jupiter.api.BeforeEach
     void gelesenWieBisher() {

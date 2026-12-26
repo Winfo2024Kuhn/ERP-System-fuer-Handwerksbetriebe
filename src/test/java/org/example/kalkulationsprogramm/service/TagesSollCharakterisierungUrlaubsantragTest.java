@@ -63,7 +63,7 @@ class TagesSollCharakterisierungUrlaubsantragTest {
     private LangzeitkrankmeldungService langzeitkrankmeldungService;
 
     @Mock
-    private WebPushService webPushService;
+    private UrlaubsantragPush push;
     @Mock
     private UrlaubskontoService urlaubskontoService;
 
@@ -115,7 +115,7 @@ class TagesSollCharakterisierungUrlaubsantragTest {
         // Mo 2026-06-01 bis Fr 2026-06-05, keine Feiertage in dieser Woche.
         LocalDate von = LocalDate.of(2026, 6, 1);
         LocalDate bis = LocalDate.of(2026, 6, 5);
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
         when(feiertagService.istFeiertag(any(LocalDate.class))).thenReturn(false);
         // Pro Fixture-Tag der konkrete Wert, nicht pauschal any() -> sonst blind.
         Map<LocalDate, BigDecimal> sollJeTag = new LinkedHashMap<>();
@@ -146,7 +146,7 @@ class TagesSollCharakterisierungUrlaubsantragTest {
         LocalDate von = LocalDate.of(2026, 6, 1);
         LocalDate bis = LocalDate.of(2026, 6, 5);
         LocalDate feiertag = LocalDate.of(2026, 6, 3);
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
         when(feiertagService.istFeiertag(any(LocalDate.class)))
                 .thenAnswer(inv -> inv.getArgument(0).equals(feiertag));
         // Pro Fixture-Tag der konkrete Wert, nicht pauschal any() -> sonst blind.

@@ -118,7 +118,9 @@ class FlywayMigrationenTest {
             Map.entry("V474__steuerart_kleinunternehmer.sql", 1379141286),
             Map.entry("V475__freigabe_steuerart.sql", 1371721397),
             Map.entry("V476__leistungsdatum.sql", 1941201386),
-            Map.entry("V477__signatur_firmenstandard.sql", 2062595573));
+            Map.entry("V477__signatur_firmenstandard.sql", 2062595573),
+            Map.entry("V478__abwesenheit_je_benutzer.sql", 1198744259),
+            Map.entry("V479__urlaubsantrag_zurueckziehen.sql", 551939538));
 
     private static final char BOM = 0xFEFF;
 

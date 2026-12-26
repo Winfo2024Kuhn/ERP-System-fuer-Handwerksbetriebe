@@ -9,7 +9,8 @@ import type { AufbauBeispiel } from './signaturApi';
 import {
     bildGenutzt, fehlendePlatzhalter, MAX_ZUSATZ, nutztEigenesHtml, SCHRIFTARTEN, type Schriftart, type SignaturDaten, type SozialeNetzwerke,
 } from './signaturDaten';
-import { Abschnitt, TextFeld } from './SignaturFelder';
+import { Abschnitt } from '../gemeinsam/FormularTeile';
+import { TextFeld } from './SignaturFelder';
 
 const FARBEN = [
     { name: 'Weinrot', farbe: '#500010' }, { name: 'Rot', farbe: '#b91c1c' }, { name: 'Dunkelblau', farbe: '#1e3a8a' }, { name: 'Petrol', farbe: '#0f766e' },

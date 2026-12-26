@@ -149,6 +149,8 @@ public class SecurityConfig {
     static final String[] ZEITERFASSUNG_PATHS = {
             "/zeiterfassung", "/zeiterfassung/**", "/api/zeiterfassung/**", "/api/mitarbeiter/by-token/**",
             "/api/urlaub/**", "/api/kalender/mobile/**",
+            // Eigene Anträge ansehen und zurückziehen, auch am Handy; der Rest von /api/mein-urlaub bleibt PC.
+            "/api/mein-urlaub/antraege", "/api/mein-urlaub/antraege/*/zurueckziehen",
             "/api/push/**",
             "/api/dokumente/**", "/api/images/**",
             "/api/projekte/**", "/api/anfragen/**", "/api/kunden/**",
@@ -343,6 +345,9 @@ public class SecurityConfig {
                         "/api/email/signatures/benutzer/**", "/api/email/signatures/automatische-mails",
                         "/api/email/signatures/eigenes-html/**", "/api/email/signatures/ki",
                         "/api/email/signatures/ki/**").hasRole("ADMIN")
+                // Abwesenheit anderer Benutzer stellt nur der Admin ein, die eigene (/meine) jeder selbst. Bei Abwesenheiten
+                // des Betriebs (/betrieb) hängt das Recht an den Postfächern, das prüft BetriebsAbwesenheitService.
+                .requestMatchers("/api/email/abwesenheit/benutzer", "/api/email/abwesenheit/benutzer/**").hasRole("ADMIN")
                 // Formularwesen (Briefpapier/Dokumentvorlagen) pflegt nur der Admin. Lesen bleibt für alle,
                 // weil der Dokument-Editor die Vorlagen beim Erstellen von Angeboten und Rechnungen lädt.
                 // Die Dokumentnummer vergibt das System beim Erstellen eines Dokuments – bleibt offen.

@@ -12,7 +12,7 @@ import { useGeladeneDaten } from '../../../hooks/useGeladeneDaten';
 import { KiSchritteLive } from '../../ki/KiSchritte';
 import { MusterbilderFeld } from './MusterbilderFeld';
 import { ladeKiStand } from './signaturApi';
-import { Abschnitt } from './SignaturFelder';
+import { Abschnitt } from '../gemeinsam/FormularTeile';
 import type { useKiGestalten } from './useKiGestalten';
 import { useMusterbilder } from './useMusterbilder';
 

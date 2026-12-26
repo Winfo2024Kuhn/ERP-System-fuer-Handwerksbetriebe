@@ -187,13 +187,16 @@ function liegtIn(seiten: ReadonlySet<string>, pfad: string): boolean {
     return false;
 }
 
-/** Name der Menü-Gruppe, die nur mit dem Abteilungs-Recht „Zeiterfassung im Menü sehen“ erscheint. */
+/** Name der Menü-Gruppe, deren Seiten bis auf die Urlaubsanträge das Abteilungs-Recht „Zeiterfassung im Menü sehen“ brauchen. */
 export const ZEITERFASSUNG_KATEGORIE = 'Zeiterfassung';
 
-/** Alle Seiten dieser Gruppe. */
-export const ZEITERFASSUNG_PFADE = pfadeDerKategorie(ZEITERFASSUNG_KATEGORIE);
+/** Steht in der Gruppe, ist aber für jeden da: Hier beantragt man den eigenen Urlaub. */
+const URLAUBSANTRAEGE_PFAD = '/urlaubsantraege';
 
-/** Gehört dieser Pfad (oder eine Unterseite davon) zur Zeiterfassung? */
+/** Alle Seiten dieser Gruppe, die das Recht brauchen. */
+export const ZEITERFASSUNG_PFADE: ReadonlySet<string> = new Set([...pfadeDerKategorie(ZEITERFASSUNG_KATEGORIE)].filter((pfad) => pfad !== URLAUBSANTRAEGE_PFAD));
+
+/** Braucht dieser Pfad (oder eine Unterseite davon) das Recht „Zeiterfassung im Menü sehen“? */
 export function istZeiterfassungPfad(pfad: string): boolean {
     return liegtIn(ZEITERFASSUNG_PFADE, pfad);
 }

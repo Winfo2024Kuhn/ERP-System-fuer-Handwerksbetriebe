@@ -102,7 +102,7 @@ class UrlaubsantragControllerTest {
     void createAntragLiefert400MitFehlermeldungBeiUeberlappung() throws Exception {
         when(service.createAntrag(eq(1L), any(), any(), any(), eq(Urlaubsantrag.Typ.URLAUB)))
                 .thenThrow(new IllegalStateException(
-                        "Es existiert bereits ein URLAUB-Antrag vom 2026-08-03 bis 2026-08-14 in diesem Zeitraum"));
+                        "In diesem Zeitraum hast du schon Urlaub beantragt (03.08.2026 bis 14.08.2026)."));
 
         mockMvc.perform(post("/api/urlaub/antraege")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -112,12 +112,24 @@ class UrlaubsantragControllerTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value(
-                        "Es existiert bereits ein URLAUB-Antrag vom 2026-08-03 bis 2026-08-14 in diesem Zeitraum"));
+                        "In diesem Zeitraum hast du schon Urlaub beantragt (03.08.2026 bis 14.08.2026)."));
     }
 
     @Test
-    void getAntraegeLiefertOffeneAntraegeMitGefiltertemMitarbeiter() throws Exception {
-        when(service.getOffeneAntraege()).thenReturn(List.of(beispielAntrag()));
+    void createAntragMitUnmoeglichemZeitraumLiefert400() throws Exception {
+        when(service.createAntrag(any(), any(), any(), any(), any())).thenThrow(
+                new org.example.kalkulationsprogramm.exception.UngueltigeEingabeException("Das Ende darf nicht vor dem Beginn liegen."));
+
+        mockMvc.perform(post("/api/urlaub/antraege").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"mitarbeiterId\":1,\"von\":\"2026-08-14\",\"bis\":\"2026-08-03\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Das Ende darf nicht vor dem Beginn liegen."));
+    }
+
+    @Test
+    void getAntraegeLiefertDemHandyEigeneMitGefiltertemMitarbeiter() throws Exception {
+        alsHandy(1L);
+        when(service.getAntraegeByMitarbeiter(1L)).thenReturn(List.of(beispielAntrag()));
 
         mockMvc.perform(get("/api/urlaub/antraege"))
                 .andExpect(status().isOk())
@@ -142,12 +154,12 @@ class UrlaubsantragControllerTest {
     @Test
     void genehmigen_regelverstossLiefert400MitKlartext() throws Exception {
         when(service.approveAntrag(42L)).thenThrow(new IllegalStateException(
-                "Für den 2026-08-03 ist noch keine Arbeitszeit hinterlegt. Bitte zuerst Arbeitszeit zuweisen."));
+                "Für den 03.08.2026 ist noch keine Arbeitszeit hinterlegt. Bitte zuerst Arbeitszeit zuweisen."));
 
         mockMvc.perform(put("/api/urlaub/antraege/42/approve"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(
-                        "Für den 2026-08-03 ist noch keine Arbeitszeit hinterlegt. Bitte zuerst Arbeitszeit zuweisen."));
+                        "Für den 03.08.2026 ist noch keine Arbeitszeit hinterlegt. Bitte zuerst Arbeitszeit zuweisen."));
     }
 
     @Test
@@ -219,7 +231,7 @@ class UrlaubsantragControllerTest {
         alsHandy(1L);
         when(service.neueEntscheidungen(1L)).thenReturn(List.of(new org.example.kalkulationsprogramm.dto.UrlaubsentscheidungDto(
                 42L, Urlaubsantrag.Typ.URLAUB, Urlaubsantrag.Status.GENEHMIGT, LocalDate.of(2026, 8, 3),
-                LocalDate.of(2026, 8, 14), java.time.LocalDateTime.of(2026, 7, 20, 9, 30))));
+                LocalDate.of(2026, 8, 14), java.time.LocalDateTime.of(2026, 7, 20, 9, 30), null)));
 
         mockMvc.perform(get("/api/urlaub/antraege/neue-entscheidungen").param("mitarbeiterId", "1"))
                 .andExpect(status().isOk())
@@ -329,7 +341,7 @@ class UrlaubsantragControllerTest {
                 .andExpect(jsonPath("$.verbleibend").doesNotExist());
 
         when(service.vorschau(1L, LocalDate.of(2027, 3, 8), LocalDate.of(2027, 3, 5)))
-                .thenThrow(new IllegalArgumentException("Das Ende darf nicht vor dem Beginn liegen."));
+                .thenThrow(new org.example.kalkulationsprogramm.exception.UngueltigeEingabeException("Das Ende darf nicht vor dem Beginn liegen."));
         mockMvc.perform(get("/api/urlaub/vorschau").param("mitarbeiterId", "1")
                         .param("von", "2027-03-08").param("bis", "2027-03-05"))
                 .andExpect(status().isBadRequest());

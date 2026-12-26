@@ -210,7 +210,7 @@ Details: [MOBILE_TOKEN_SECURITY.md](MOBILE_TOKEN_SECURITY.md).
 
 - **Zweck:** Automatischer E-Mail-Import alle 60 Sekunden, nur mit `email.features.enabled=true` (Standard: aus)
 - **Postfächer:** beliebig viele, eingerichtet unter *System-Einstellungen → E-Mail*. Die Passwörter liegen verschlüsselt in der Datenbank (`MailSecretService`, Schlüssel `mail.credentials.encryption-key`)
-- **Service:** `EmailImportService` (Abruf; Mail aus der Nachricht in `EmailAusNachricht`, Verlauf in `EmailThreadZuordnung`, Anhänge in `EmailAnhangSpeicher`, weiteres Postfach und Abwesenheitsnotiz in `EmailPostfachErgaenzung`, Wiedererkennung in `EmailWiedererkennung`), `EmailNachlaeufe`, `EmailService`; Einordnungs-Kern `einordnung/EinordnungService` (Ablage, Papierkorb, Spam-Urteil – nichts wird gelöscht)
+- **Service:** `EmailImportService` (Abruf; Mail aus der Nachricht in `EmailAusNachricht`, Verlauf in `EmailThreadZuordnung`, Anhänge in `EmailAnhangSpeicher`, weiteres Postfach und automatische Antwort bei Abwesenheit in `EmailPostfachErgaenzung`, Wiedererkennung in `EmailWiedererkennung`), `EmailNachlaeufe`, `EmailService`; Einordnungs-Kern `einordnung/EinordnungService` (Ablage, Papierkorb, Spam-Urteil – nichts wird gelöscht)
 - **Features:**
   - Spam-Filter und Thread-Erkennung
   - Automatische Zuordnung zu Kunden/Lieferanten/Projekten
@@ -272,6 +272,8 @@ Details: [MOBILE_TOKEN_SECURITY.md](MOBILE_TOKEN_SECURITY.md).
 | `V417` | Reine Ortsvorwahlen in Telefonnummern leeren |
 | `V418` | E-Mail-Signaturen: Firmen-Vorlagen |
 | `V477` | E-Mail-Signaturen: ein Firmenstandard für alle, eigene Angaben je Benutzer, Kennzeichen für erzeugte Signaturen |
+| `V478` | Abwesenheit je Benutzer und Firmenurlaub für alle Postfächer |
+| `V479` | Urlaubsantrag: Anfrage zum Zurückziehen genehmigter Anträge und wie sie ausging |
 
 ### 6.3 Namenskonvention
 

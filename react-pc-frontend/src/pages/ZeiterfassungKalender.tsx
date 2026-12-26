@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Loader2, Calendar, Clock, Briefcase, BarChart2, RefreshCw, Plane, Stethoscope, GraduationCap, Calculator, TrendingUp, Palmtree, CalendarCheck, LockKeyhole, History, LockOpen, Eye } from 'lucide-react';
+import { useAuth } from '../auth/AuthContext';
 import { Button } from '../components/ui/button';
 import { Select } from '../components/ui/select-custom';
 import { ZeitkontoKorrekturenModal } from '../components/ZeitkontoKorrekturenModal';
@@ -26,6 +27,7 @@ function istVollstaendigerJahresSaldo(data: unknown): data is { gesamt: object; 
 }
 
 export default function ZeiterfassungKalender() {
+    const { isAdmin } = useAuth();
     const bestaetige = useConfirm();
     // useToast() liefert eine stabile API – kein Ref auf den neuesten Wert nötig.
     const toast = useToast();
@@ -314,6 +316,8 @@ export default function ZeiterfassungKalender() {
             setShowClosedMonthDialog(true);
             return;
         }
+        // Ohne Admin-Recht bliebe nur die Korrektur, und die gibt es bei der Geschäftsführung nicht.
+        if (!isAdmin && istGeschaeftsfuehrer) return;
 
         // Position berechnen und Grenzen prüfen
         let x = e.clientX;
@@ -502,7 +506,9 @@ export default function ZeiterfassungKalender() {
                                 <p>Du kannst mehrere Tage auf einmal markieren: Mit gedrückter Maustaste über die Tage ziehen – oder den ersten Tag anklicken und den letzten mit gedrückter Umschalttaste anklicken.</p>
                             </InfoAbschnitt>
                             <InfoAbschnitt titel="Was bewirkt das?">
-                                <p>Rechtsklick auf einen Tag oder die Markierung bucht Urlaub, Krankheit, Fortbildung oder Zeitausgleich für alle markierten Arbeitstage. Tage ohne Soll-Stunden (z. B. freie Samstage, Feiertage) werden übersprungen.</p>
+                                {isAdmin
+                                    ? <p>Rechtsklick auf einen Tag oder die Markierung bucht Urlaub, Krankheit, Fortbildung oder Zeitausgleich für alle markierten Arbeitstage. Tage ohne Soll-Stunden (z. B. freie Samstage, Feiertage) werden übersprungen.</p>
+                                    : <p>Abwesenheiten trägt ein Admin ein. Deinen Urlaub beantragst du unter „Urlaubsanträge“.</p>}
                             </InfoAbschnitt>
                         </InfoButton>
                     </p>
@@ -938,7 +944,7 @@ export default function ZeiterfassungKalender() {
                         >
                             <div className="px-3 py-2 border-b border-slate-100">
                                 <p className="text-xs text-slate-400 uppercase tracking-wide">
-                                    {hasMultiSelection ? 'Mehrere Tage buchen' : 'Abwesenheit buchen'}
+                                    {!isAdmin ? 'Zeitkonto' : hasMultiSelection ? 'Mehrere Tage buchen' : 'Abwesenheit buchen'}
                                 </p>
                                 <p className="font-semibold text-slate-800">{dateDisplay}</p>
                                 {hasMultiSelection && (
@@ -954,6 +960,7 @@ export default function ZeiterfassungKalender() {
                                 </div>
                             ) : (
                                 <div className="py-1">
+                                    {isAdmin && <>
                                     <button
                                         onClick={() => handleBucheAbwesenheit('URLAUB', false)}
                                         className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-green-50 text-slate-700 hover:text-green-700 transition-colors"
@@ -993,7 +1000,8 @@ export default function ZeiterfassungKalender() {
                                         <RefreshCw className="w-4 h-4 text-amber-500" />
                                         <span>Zeitausgleich {hasMultiSelection ? `(${selectedCount} Tage)` : ''}</span>
                                     </button>
-                                                    {/* Zeitkonto-Korrektur */}
+                                    </>}
+                                    {/* Zeitkonto-Korrektur */}
                                     {!istGeschaeftsfuehrer && (
                                         <button
                                             onClick={() => {

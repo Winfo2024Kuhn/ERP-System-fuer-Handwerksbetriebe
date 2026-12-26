@@ -1027,6 +1027,20 @@ describe('DashboardPage – Nachrichten-Glocke (#270)', () => {
         expect(screen.getByTestId('nachrichten-zaehler')).toHaveTextContent('1')
     })
 
+    it('meldet, wie ein Admin über das Zurückziehen entschieden hat', async () => {
+        stubNachrichten({ entscheidungen: [
+            { ...ENTSCHEIDUNGEN[0], id: 21, status: 'STORNIERT', rueckzugErgebnis: 'GENEHMIGT' },
+            { ...ENTSCHEIDUNGEN[0], id: 22, status: 'GENEHMIGT', rueckzugErgebnis: 'ABGELEHNT' },
+        ] })
+        renderDashboard()
+        await screen.findByTestId('nachrichten-zaehler')
+        const sheet = await oeffneGlocke()
+        expect(within(sheet).getByText('Urlaub zurückgezogen')).toBeInTheDocument()
+        expect(within(sheet).getByText('Dein Urlaub vom 03.08.2026 bis 14.08.2026 wurde zurückgezogen.')).toBeInTheDocument()
+        expect(within(sheet).getByText('Urlaub bleibt bestehen')).toBeInTheDocument()
+        expect(within(sheet).getByText('Zurückziehen abgelehnt. Dein Urlaub vom 03.08.2026 bis 14.08.2026 bleibt bestehen.')).toBeInTheDocument()
+    })
+
     it('markiert alle angezeigten einzeln als gelesen (nicht über den Sammel-Endpunkt) und zeigt danach den leeren Zustand', async () => {
         const { puts } = stubNachrichten({ verfall: VERFALL })
         renderDashboard()

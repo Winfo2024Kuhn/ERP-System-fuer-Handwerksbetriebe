@@ -45,7 +45,7 @@ test('Mehrwertsteuer: Null leeren, Komma berechnen, unvollständige Zahl ablehne
     await page.keyboard.press('Tab'); await page.keyboard.press('Shift+Tab'); await expect(netto).toHaveValue('12,50')
     await photo(page, info, 'mwst-ergebnis', page.getByRole('button', { name: 'Rechnen' }))
 })
-test('Urlaub: eigene Datumswahl, Zeitraumgrenze und Jahresauswahl', async ({ page }, info) => {
+test('Urlaub: eigene Datumswahl und Zeitraumgrenze', async ({ page }, info) => {
     await page.goto('urlaub')
     const start = page.getByRole('button', { name: 'Vom (Erster Tag)' })
     await start.tap(); const dialog = page.getByRole('dialog', { name: 'Vom (Erster Tag)' })
@@ -54,9 +54,6 @@ test('Urlaub: eigene Datumswahl, Zeitraumgrenze und Jahresauswahl', async ({ pag
     await dialog.getByRole('button', { name: label(15), exact: true }).tap()
     await page.getByRole('button', { name: 'Bis (Letzter Tag)' }).tap()
     const end = page.getByRole('dialog', { name: 'Bis (Letzter Tag)' }); await expect(end.getByRole('button', { name: label(14), exact: true })).toBeDisabled(); await end.getByRole('button', { name: label(16), exact: true }).tap()
-    await page.getByRole('button', { name: 'Übersicht', exact: true }).tap(); const year = page.getByRole('combobox', { name: 'Jahr' }); await year.focus(); await page.keyboard.press('ArrowDown')
-    await expect(page.getByRole('listbox')).toBeVisible(); await photo(page, info, 'urlaub-jahr'); await page.keyboard.press('Escape'); await expect(year).toBeFocused()
-    await page.goto('abwesenheiten'); await page.getByRole('combobox', { name: 'Status' }).tap(); await photo(page, info, 'abwesenheiten-status'); await page.getByRole('option', { name: 'Genehmigt' }).tap(); await expect(page.getByRole('combobox', { name: 'Status' })).toHaveText('Genehmigt')
 })
 for (const base of ['projekte', 'anfragen']) test(`${base}: Notiz und Bild mit eigenem Dialog löschen, Fehler im offenen Formular`, async ({ page }, info) => {
     const deleted: string[] = []

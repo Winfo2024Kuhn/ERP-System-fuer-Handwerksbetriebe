@@ -7,7 +7,7 @@ import { useToast } from '../../../components/ui/toast';
 import { useGeladeneDaten } from '../../../hooks/useGeladeneDaten';
 import { AutomatischeMailsAnsicht } from './AutomatischeMailsAnsicht';
 import { FirmenstandardAnsicht } from './FirmenstandardAnsicht';
-import { LadenOderFehler } from './LadenOderFehler';
+import { LadenOderFehler } from '../../../components/ui/laden-oder-fehler';
 import { MitarbeiterAnsicht } from './MitarbeiterAnsicht';
 import { PersonSignaturAnsicht } from './PersonSignaturAnsicht';
 import { ladeAufbauten, ladeFirmenstandard, type Firmenstandard } from './signaturApi';
