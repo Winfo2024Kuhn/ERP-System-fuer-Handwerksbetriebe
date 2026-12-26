@@ -1,23 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gezahlterBetrag, plusTage, skontoBetrag, tageZwischen } from './zahlungRechnung';
-
-describe('plusTage', () => {
-    it('zählt Tage zum Rechnungsdatum', () => {
-        expect(plusTage('2026-09-02', 30)).toBe('2026-10-02');
-        expect(plusTage('2026-12-20', 14)).toBe('2027-01-03');
-        expect(plusTage('2026-09-02', 0)).toBe('2026-09-02');
-    });
-
-    it('liefert null ohne gültiges Datum', () => {
-        expect(plusTage('', 30)).toBeNull();
-        expect(plusTage('2026-02-31', 30)).toBeNull();
-    });
-
-    it('rechnet über die Zeitumstellung ohne Versatz', () => {
-        expect(plusTage('2026-10-20', 14)).toBe('2026-11-03');
-        expect(plusTage('2026-03-20', 14)).toBe('2026-04-03');
-    });
-});
+import { gezahlterBetrag, skontoBetrag, tageZwischen } from './zahlungRechnung';
 
 describe('tageZwischen', () => {
     it('zählt die Tage vom Rechnungsdatum bis zum Zahlungsziel', () => {

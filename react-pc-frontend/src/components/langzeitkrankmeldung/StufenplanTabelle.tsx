@@ -8,7 +8,8 @@ import { Button } from '../ui/button';
 import { useConfirm } from '../ui/confirm-dialog';
 import { useToast } from '../ui/toast';
 import { cn } from '../../lib/utils';
-import { formatDatum, type Phase } from './phasen';
+import { formatDatum } from '../../lib/datum';
+import type { Phase } from './phasen';
 
 interface StufenplanTabelleProps {
     phasen: Phase[];

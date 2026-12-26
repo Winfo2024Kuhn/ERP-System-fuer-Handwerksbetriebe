@@ -274,6 +274,7 @@ Details: [MOBILE_TOKEN_SECURITY.md](MOBILE_TOKEN_SECURITY.md).
 | `V477` | E-Mail-Signaturen: ein Firmenstandard für alle, eigene Angaben je Benutzer, Kennzeichen für erzeugte Signaturen |
 | `V478` | Abwesenheit je Benutzer und Firmenurlaub für alle Postfächer |
 | `V479` | Urlaubsantrag: Anfrage zum Zurückziehen genehmigter Anträge und wie sie ausging |
+| `V480` | Schon gebuchte Krankheitstage der Phase ihrer langen Krankheit zuordnen |
 
 ### 6.3 Namenskonvention
 

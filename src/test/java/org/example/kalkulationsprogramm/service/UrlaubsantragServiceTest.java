@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.service;
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
 import org.example.kalkulationsprogramm.repository.*;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstagZuordnung;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -58,6 +59,8 @@ class UrlaubsantragServiceTest {
     @Mock
     private WebPushService webPushService;
     @Mock
+    private LangzeitkrankmeldungPhaseRepository phaseRepository;
+    @Mock
     private UrlaubUebertragRepository uebertragRepository;
     @Mock
     private UrlaubsverfallEinstellungService urlaubsverfallEinstellungen;
@@ -105,7 +108,8 @@ class UrlaubsantragServiceTest {
     private UrlaubsantragService service(TagesSollService soll) {
         return new UrlaubsantragService(repository, mitarbeiterRepository, abwesenheitRepository, feiertagService,
                 new WerktageRechner(feiertagService), zeitkontoService, monatsSaldoService, soll, langzeitkrankmeldungService, urlaubskontoService,
-                new UrlaubsantragPush(webPushService));
+                new UrlaubsantragPush(webPushService),
+                new KrankheitstagZuordnung(abwesenheitRepository, phaseRepository));
     }
 
     private Urlaubsantrag antrag(LocalDate von, LocalDate bis) {
@@ -808,5 +812,35 @@ class UrlaubsantragServiceTest {
         assertThrows(UngueltigeEingabeException.class, () -> urlaubsantragService.vorschau(MITARBEITER_ID, null, tag));
         when(mitarbeiterRepository.findById(Long.MAX_VALUE)).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class, () -> urlaubsantragService.vorschau(Long.MAX_VALUE, tag, tag));
+    }
+
+    @Test
+    void approveAntrag_KrankheitUeberVieleTage_fragtDiePhasenNurEinmalAb() {
+        LocalDate von = LocalDate.of(2027, 6, 7); // Montag
+        LocalDate bis = von.plusDays(11);
+        Urlaubsantrag krank = antrag(von, bis);
+        krank.setTyp(Urlaubsantrag.Typ.KRANKHEIT);
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(krank));
+        stubApproveGrunddaten();
+        Map<LocalDate, BigDecimal> soll = new java.util.HashMap<>();
+        for (LocalDate tag = von; !tag.isAfter(bis); tag = tag.plusDays(1)) {
+            soll.put(tag, WerktageRechner.istMontagBisFreitag(tag) ? new BigDecimal("8.00") : BigDecimal.ZERO);
+        }
+        when(tagesSollService.arbeitsSollJeTag(MITARBEITER_ID, von, bis)).thenReturn(soll);
+        Langzeitkrankmeldung meldung = new Langzeitkrankmeldung();
+        LangzeitkrankmeldungPhase krankengeld = new LangzeitkrankmeldungPhase();
+        krankengeld.setLangzeitkrankmeldung(meldung);
+        krankengeld.setTyp(LangzeitkrankmeldungPhaseTyp.KRANKENGELD);
+        krankengeld.setVonDatum(von.plusDays(1));
+        when(phaseRepository.findImZeitraum(MITARBEITER_ID, von, bis)).thenReturn(List.of(krankengeld));
+
+        urlaubsantragService.approveAntrag(ANTRAG_ID);
+
+        ArgumentCaptor<Abwesenheit> tage = ArgumentCaptor.forClass(Abwesenheit.class);
+        verify(abwesenheitRepository, times(10)).save(tage.capture());
+        assertNull(tage.getAllValues().getFirst().getLangzeitkrankmeldungPhase());
+        assertTrue(tage.getAllValues().stream().skip(1).allMatch(a -> a.getLangzeitkrankmeldungPhase() == krankengeld
+                && a.getLangzeitkrankmeldung() == meldung));
+        verify(phaseRepository, times(1)).findImZeitraum(any(), any(), any());
     }
 }

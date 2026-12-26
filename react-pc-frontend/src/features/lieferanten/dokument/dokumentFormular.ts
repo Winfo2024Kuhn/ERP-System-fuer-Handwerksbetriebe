@@ -8,7 +8,8 @@ import type { LieferantDokument, LieferantDokumentTyp } from '../../../types';
 import { formatDecimalInput, validateDecimalInput } from '../../../lib/numberInput';
 import { betraegeAusEingabe, erkenneMwst, type BetragArt, type MwstAuswahl } from './betragRechnung';
 import { rundeAufCent } from '../../../lib/dezimalZahl';
-import { gezahlterBetrag, plusTage, skontoBetrag, tageZwischen } from './zahlungRechnung';
+import { plusTage } from '../../../lib/datum';
+import { gezahlterBetrag, skontoBetrag, tageZwischen } from './zahlungRechnung';
 
 export interface DokumentFormular {
     typ: LieferantDokumentTyp;

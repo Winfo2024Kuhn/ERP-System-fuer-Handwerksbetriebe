@@ -6,7 +6,7 @@
  * API-Fehler zeigt einen Toast statt eines stillen console.error, der
  * 42-Tage-Hinweis erscheint in beiden Varianten (Rest-Tage bzw. ueberfaellig
  * mit "Auf Krankengeld umstellen"), und das Notiz-Label im Anlegen-Dialog
- * traegt wortgleich den DSGVO-Hinweis.
+ * traegt den DSGVO-Hinweis.
  *
  * DSGVO: ausschliesslich Dummy-Daten (Max Mustermann & Co.), keine echten
  * Namen, keine Diagnosen.
@@ -37,6 +37,7 @@ const MELDUNG_LAUFEND = {
     lohnfortzahlungBis: '2026-04-11',
     notiz: null,
     version: 3,
+    umstellungFaellig: false,
     aktuellePhaseTyp: 'LOHNFORTZAHLUNG',
     aktuellePhaseLabel: 'Lohnfortzahlung durch den Betrieb',
     restTageLohnfortzahlung: 12,
@@ -45,12 +46,16 @@ const MELDUNG_LAUFEND = {
     phasen: [],
 };
 
+// Wie der Server nach Tag 42 antwortet: keine aktuelle Phase, dafür umstellungFaellig.
 const MELDUNG_UEBERFAELLIG = {
     ...MELDUNG_LAUFEND,
     id: 2,
     mitarbeiterId: 11,
     mitarbeiterName: 'Beispiel, Erika',
     lohnfortzahlungBis: '2026-03-14',
+    umstellungFaellig: true,
+    aktuellePhaseTyp: null,
+    aktuellePhaseLabel: null,
     restTageLohnfortzahlung: -3,
     geplanteRueckkehr: null,
 };
@@ -180,6 +185,25 @@ describe('Langzeitkrankmeldungen', () => {
 
         expect(screen.getByText(/Lohnfortzahlung endete am 14\.03\.2026/)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Auf Krankengeld umstellen/ })).toBeInTheDocument();
+        const karte = screen.getByText('Beispiel, Erika').closest('[data-meldung-id]') as HTMLElement;
+        expect(within(karte).getByText('Lohnfortzahlung vorbei')).toBeInTheDocument();
+    });
+
+    it.each([
+        ['41', { restTageLohnfortzahlung: 1 }, 'Noch 1 Tag Lohnfortzahlung', false],
+        ['42', { restTageLohnfortzahlung: 0 }, 'Lohnfortzahlung endet heute', true],
+        ['43', { umstellungFaellig: true, aktuellePhaseTyp: null, aktuellePhaseLabel: null, restTageLohnfortzahlung: -1 }, 'Lohnfortzahlung endete am 11.04.2026', true],
+    ])('Tag %s: Text und Umstellen-Knopf passen zum Stand', async (_tag, teil, text, mitKnopf) => {
+        fetchMock.mockImplementation((input: RequestInfo | URL) => Promise.resolve(jsonResponse(
+            String(input).startsWith('/api/langzeitkrankmeldungen?status=') ? [{ ...MELDUNG_LAUFEND, ...teil }] : [])));
+        renderSeite();
+        expect(await screen.findByText(text)).toBeInTheDocument();
+        expect(screen.queryAllByRole('button', { name: 'Auf Krankengeld umstellen' })).toHaveLength(mitKnopf ? 1 : 0);
+    });
+
+    it('erklärt die Lohnfortzahlung im Seitenkopf', async () => {
+        renderSeite();
+        expect(await screen.findByText(/Der Betrieb zahlt 42 Tage weiter Lohn \(Lohnfortzahlung\)/)).toBeInTheDocument();
     });
 
     // Nachbesserung Abschnitt 5, Befund 3 (BLOCKER-nah): sobald status !==
@@ -197,7 +221,7 @@ describe('Langzeitkrankmeldungen', () => {
         statusLabel: 'Abgeschlossen',
         version: 5,
         aktuellePhaseTyp: null,
-        aktuellePhaseLabel: 'Keine aktuelle Phase',
+        aktuellePhaseLabel: null,
     };
 
     function stubMitDetailUndOeffnen(zusatz: Record<string, unknown> = {}) {
@@ -234,23 +258,78 @@ describe('Langzeitkrankmeldungen', () => {
         const karteBeendet = screen.getByText('Beispiel, Klaus').closest('[data-meldung-id]') as HTMLElement;
         await user.click(within(karteBeendet).getByRole('button', { name: 'Details anzeigen' }));
         expect(await within(karteBeendet).findByRole('button', { name: 'Doch noch krank' })).toBeInTheDocument();
-        // Bei BEENDET gibt es keine aktuelle Phase (Befund 4) -- das Badge zeigt
-        // trotzdem einen sauberen Fallback statt einer "undefined"-Klasse.
-        expect(within(karteBeendet).getByText('Keine aktuelle Phase').className).not.toContain('undefined');
+        // Bei BEENDET gibt es meist keine aktuelle Phase: kein leeres Schild, nur der Stand.
+        const schilder = within(karteBeendet).getByTestId('schilder');
+        expect(schilder.children).toHaveLength(1);
+        expect(schilder).toHaveTextContent('Abgeschlossen');
     });
 
-    it('fragt bei „Wieder voll im Einsatz“ mit dem Knopf „Abschließen“ nach', async () => {
-        const user = userEvent.setup();
-        stubMitDetailUndOeffnen();
-        renderSeite();
-        await screen.findByText('Mustermann, Max');
+    describe('„Wieder voll im Einsatz“', () => {
+        afterEach(() => { vi.useRealTimers(); });
 
-        const karteLaufend = screen.getByText('Mustermann, Max').closest('[data-meldung-id]') as HTMLElement;
-        await user.click(within(karteLaufend).getByRole('button', { name: 'Details anzeigen' }));
-        await user.click(await within(karteLaufend).findByRole('button', { name: 'Wieder voll im Einsatz' }));
-        const rueckfrage = await screen.findByRole('dialog', { name: 'Wieder voll im Einsatz' });
-        expect(within(rueckfrage).getByRole('button', { name: 'Abschließen' })).toBeInTheDocument();
-        await user.click(within(rueckfrage).getByRole('button', { name: 'Abbrechen' }));
+        /** Öffnet den Dialog am 20.03.2026; `antwort` ist die Antwort auf PUT …/beenden. */
+        async function oeffneBeenden(antwort: Response) {
+            vi.useFakeTimers({ toFake: ['Date'] });
+            vi.setSystemTime(new Date('2026-03-20T12:00:00'));
+            const user = userEvent.setup();
+            stubMitDetailUndOeffnen();
+            const basis = fetchMock.getMockImplementation()!;
+            fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) =>
+                (String(input).includes('/beenden') ? Promise.resolve(antwort) : basis(input, init)));
+            renderSeite();
+            const karte = (await screen.findByText('Mustermann, Max')).closest('[data-meldung-id]') as HTMLElement;
+            await user.click(within(karte).getByRole('button', { name: 'Details anzeigen' }));
+            await user.click(await within(karte).findByRole('button', { name: 'Wieder voll im Einsatz' }));
+            return { user, dialog: await screen.findByRole('dialog', { name: 'Wieder voll im Einsatz' }) };
+        }
+        const listenAufrufe = () => fetchMock.mock.calls.filter(([url]) => String(url).includes('?status=')).length;
+
+        it('schickt den Tag vor dem ersten Arbeitstag als Ende und lädt neu', async () => {
+            const { user, dialog } = await oeffneBeenden(jsonResponse({}));
+            const vorher = listenAufrufe();
+            await user.click(within(dialog).getByRole('button', { name: 'Krankmeldung abschließen' }));
+            await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/langzeitkrankmeldungen/1/beenden?ende=2026-03-19&version=3', { method: 'PUT' }));
+            expect(await screen.findByText('Krankmeldung abgeschlossen.')).toBeInTheDocument();
+            expect(screen.queryByRole('dialog', { name: 'Wieder voll im Einsatz' })).toBeNull();
+            await waitFor(() => expect(listenAufrufe()).toBe(vorher + 1));
+        });
+
+        it('lässt nach einer Fehlerantwort Dialog und Eingabe stehen', async () => {
+            const { user, dialog } = await oeffneBeenden(jsonResponse({ message: 'Der Monat ist schon abgeschlossen.' }, 400));
+            await user.click(within(dialog).getByRole('button', { name: 'Erster Arbeitstag' }));
+            await user.click(document.querySelector('[data-date="2026-03-17"]')!);
+            await user.click(within(dialog).getByRole('button', { name: 'Krankmeldung abschließen' }));
+            expect(await screen.findByText('Der Monat ist schon abgeschlossen.')).toBeInTheDocument();
+            expect(within(dialog).getByText('Letzter Krankheitstag: 16.03.2026')).toBeInTheDocument();
+            expect(within(dialog).getByRole('button', { name: 'Krankmeldung abschließen' })).toBeEnabled();
+        });
+    });
+
+    it('nimmt eine Stufenplan-Zeile schon vor Ablauf der 42 Tage an', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-03-20T12:00:00'));
+        try {
+            const user = userEvent.setup();
+            stubMitDetailUndOeffnen();
+            const basis = fetchMock.getMockImplementation()!;
+            const gesendet: unknown[] = [];
+            fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+                if (!String(input).includes('/1/phasen')) return basis(input, init);
+                gesendet.push(JSON.parse(String(init?.body)));
+                return Promise.resolve(jsonResponse({ id: 9 }, 201));
+            });
+            renderSeite();
+            const karte = (await screen.findByText('Mustermann, Max')).closest('[data-meldung-id]') as HTMLElement;
+            await user.click(within(karte).getByRole('button', { name: 'Details anzeigen' }));
+            const feld = await within(karte).findByRole('group', { name: 'ab' });
+            await user.click(within(feld).getByRole('button'));
+            await user.click(document.querySelector('[data-date="2026-03-23"]')!);
+            await user.type(within(karte).getByLabelText('Stunden pro Tag'), '4');
+            await user.click(within(karte).getByRole('button', { name: 'Zeile hinzufügen' }));
+            await waitFor(() => expect(gesendet).toEqual([{ typ: 'WIEDEREINGLIEDERUNG', vonDatum: '2026-03-23', bisDatum: null, stundenProTag: 4 }]));
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('"Doch noch krank" ruft PUT .../oeffnen mit der Version und laedt die Liste neu', async () => {
@@ -287,7 +366,7 @@ describe('Langzeitkrankmeldungen', () => {
         expect(within(toastContainer).getByText(/Bitte neu anlegen/)).toBeInTheDocument();
     });
 
-    it('traegt im Notiz-Label des Anlegen-Dialogs wortgleich den Diagnose-Hinweis', async () => {
+    it('traegt im Notiz-Label des Anlegen-Dialogs den Diagnose-Hinweis', async () => {
         const user = userEvent.setup();
         renderSeite();
         await screen.findByText('Mustermann, Max');
@@ -295,7 +374,7 @@ describe('Langzeitkrankmeldungen', () => {
         await user.click(screen.getByRole('button', { name: 'Neue Krankmeldung' }));
 
         expect(
-            await screen.findByText('Interne Notiz — bitte keine Diagnosen eintragen'),
+            await screen.findByText('Interne Notiz (bitte keine Diagnosen eintragen)'),
         ).toBeInTheDocument();
     });
 });
@@ -381,7 +460,7 @@ describe('Langzeitkrankmeldungen - Stufenplan-Limit und Krankengeld-Beginn (#270
 
         const dialog = (await screen.findByRole('heading', { name: 'Auf Krankengeld umstellen' })).closest('[role="dialog"]') as HTMLElement;
         // Lohnfortzahlung bis 14.03.2026 → Vorgabe 15.03.2026
-        expect(within(dialog).getByText(/Lohnfortzahlung endete am 14\.03\.2026/)).toBeInTheDocument();
+        expect(within(dialog).getByText(/Lohnfortzahlung bis 14\.03\.2026/)).toBeInTheDocument();
         expect(within(dialog).getByText('15.03.2026')).toBeInTheDocument();
         // Noch nichts gesendet, bis „Umstellen" bestätigt wird.
         expect(postBodies).toHaveLength(0);

@@ -10,10 +10,10 @@ import { setzeTelefonBerechtigungZurueck } from '../../features/telefon/useTelef
 import { setzeZeiterfassungSichtbarkeitZurueck } from '../../features/zeiterfassung/useZeiterfassungSichtbarkeit';
 
 /** Dummy-Daten (DSGVO): Max Mustermann aus der Werkstatt bzw. dem Büro. */
-function stubbe(darf: boolean) {
+function stubbe(darf: boolean, admin = false) {
     return stubbeFetch(
         (url) => (url.pathname === '/api/auth/me'
-            ? antwort({ id: 1, displayName: 'Max Mustermann', username: 'max', active: true, roles: [], admin: false, requiresInitialSetup: false })
+            ? antwort({ id: 1, displayName: 'Max Mustermann', username: 'max', active: true, roles: admin ? ['ADMIN'] : [], admin, requiresInitialSetup: false })
             : undefined),
         (url) => (url.pathname === '/api/zeitverwaltung/sichtbarkeit' ? antwort({ darfZeiterfassungSehen: darf }) : undefined),
         (url) => (url.pathname === '/api/telefon/berechtigung' ? antwort({ darfTelefonSehen: false }) : undefined),
@@ -21,9 +21,9 @@ function stubbe(darf: boolean) {
     );
 }
 
-function zeige(inhalt: React.ReactNode) {
+function zeige(inhalt: React.ReactNode, pfad = '/projekte') {
     return render(
-        <MemoryRouter initialEntries={['/projekte']}>
+        <MemoryRouter initialEntries={[pfad]}>
             <ToastProvider><AuthProvider>{inhalt}</AuthProvider></ToastProvider>
         </MemoryRouter>,
     );
@@ -48,6 +48,21 @@ describe('Menü – Bereich „Zeiterfassung“', () => {
         fireEvent.click(await screen.findByRole('button', { name: 'Zeiterfassung' }));
         expect(await screen.findByRole('link', { name: /Monatsabschluss/ })).toHaveAttribute('href', '/monatsabschluss');
         expect(screen.getByRole('link', { name: /Urlaubsanträge/ })).toHaveAttribute('href', '/urlaubsantraege');
+    });
+
+    it('Menüleiste: „Lange Krankheit“ sehen nur Admins, auch mit Zeiterfassungs-Recht', async () => {
+        stubbe(true, true);
+        const { unmount } = zeige(<RibbonNavigation />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Zeiterfassung' }));
+        expect(await screen.findByRole('link', { name: /Lange Krankheit/ })).toHaveAttribute('href', '/langzeitkrankmeldungen');
+        unmount();
+
+        setzeZeiterfassungSichtbarkeitZurueck();
+        stubbe(true, false);
+        zeige(<RibbonNavigation />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Zeiterfassung' }));
+        expect(await screen.findByRole('link', { name: /Monatsabschluss/ })).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: /Lange Krankheit/ })).toBeNull();
     });
 
     it('Menüleiste: ohne Recht steht im Reiter nur „Urlaubsanträge“', async () => {
@@ -81,6 +96,19 @@ describe('Menü – Bereich „Zeiterfassung“', () => {
         expect(screen.queryByRole('link', { name: 'Urlaub' })).toBeNull();
         const bereich = await oeffneMehr();
         expect(within(bereich).getByRole('link', { name: /Feiertage/ })).toBeInTheDocument();
+    });
+
+    it.each([[true], [false]])('Handy-Navigation: „Lange Krankheit“ unter „Zeit“ nur für Admins (Admin: %s)', async (admin) => {
+        stubbe(true, admin);
+        zeige(<MobileBottomNav />, '/zeitbuchungen');
+        const zeit = await screen.findByRole('link', { name: /Zeit/ });
+        // Die Navigation schließt beim Start einmal alle Menüs (setTimeout 0) – das abwarten.
+        await new Promise((r) => setTimeout(r, 10));
+        fireEvent.click(zeit);
+        expect(await screen.findByRole('link', { name: 'Zeitkonten' })).toBeInTheDocument();
+        const eintrag = screen.queryByRole('link', { name: 'Lange Krankheit' });
+        if (admin) expect(eintrag).toHaveAttribute('href', '/langzeitkrankmeldungen');
+        else expect(eintrag).toBeNull();
     });
 
     it('Handy-Navigation: ohne Recht „Urlaub“ statt „Zeit“, keine Feiertage', async () => {

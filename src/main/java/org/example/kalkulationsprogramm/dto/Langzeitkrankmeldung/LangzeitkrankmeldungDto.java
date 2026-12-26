@@ -28,6 +28,11 @@ public class LangzeitkrankmeldungDto {
     private Long version;
     private LangzeitkrankmeldungPhaseTyp aktuellePhaseTyp;
     private String aktuellePhaseLabel;
+    /**
+     * Die Lohnfortzahlung ist vorbei, aber das Büro hat noch keine Folgephase angelegt. Dann sind
+     * {@code aktuellePhaseTyp} und {@code aktuellePhaseLabel} immer {@code null}.
+     */
+    private boolean umstellungFaellig;
     /** Negativ = die Lohnfortzahlung ist bereits ueberschritten. */
     private Integer restTageLohnfortzahlung;
     /** Nur bei laufender Wiedereingliederung befuellt, sonst {@code null}. */

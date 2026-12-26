@@ -1,6 +1,6 @@
 # Arbeitszeit, Urlaub und Feiertage
 
-Damit die Zeiterfassung rechnen kann, braucht jeder Mitarbeiter eine Arbeitszeit (Soll-Stunden je Wochentag), einen Jahresurlaub und den Zugang zur Handy-App. Die Seiten dazu stehen unter **Vorlagen & Stammdaten → Mitarbeiter** und im Reiter **Zeiterfassung** („Zeitkonten“, „Feiertage“, „Urlaubsanträge“, „Lange Krankheit“). Sie sieht, wer das Recht „Zeiterfassung im Menü sehen“ hat. „Urlaubsanträge“ ist für jeden da.
+Damit die Zeiterfassung rechnen kann, braucht jeder Mitarbeiter eine Arbeitszeit (Soll-Stunden je Wochentag), einen Jahresurlaub und den Zugang zur Handy-App. Die Seiten dazu stehen unter **Vorlagen & Stammdaten → Mitarbeiter** und im Reiter **Zeiterfassung** („Zeitkonten“, „Feiertage“, „Urlaubsanträge“, „Lange Krankheit“). Sie sieht, wer das Recht „Zeiterfassung im Menü sehen“ hat. „Urlaubsanträge“ ist für jeden da, „Lange Krankheit“ sehen nur Admins.
 
 ## Mitarbeiter für die Zeiterfassung einrichten
 
@@ -125,11 +125,13 @@ Stimmt der ausgerechnete Rest nicht (z. B. weil früher auf Papier geplant wurde
 
 ## Lange Krankheit
 
-Unter **Zeiterfassung → Lange Krankheit** behält man längere Krankheiten im Blick: erst „Lohnfortzahlung durch den Betrieb“ (42 Tage), dann „Krankengeld der Krankenkasse“, dann „Wiedereingliederung“. Die Krankheitstage selbst kommen weiter aus dem Kalender oder der Krankmeldung in der App.
+Das sieht und ändert nur ein Admin. Unter **Zeiterfassung → Lange Krankheit** behält er längere Krankheiten im Blick. Zuerst zahlt der Betrieb 42 Tage weiter Lohn („Lohnfortzahlung durch den Betrieb“), danach zahlt die Krankenkasse („Krankengeld der Krankenkasse“). Kommt der Mitarbeiter schrittweise zurück, folgt die „Wiedereingliederung“. Die Krankheitstage selbst kommen weiter aus dem Kalender oder der Krankmeldung in der App.
 
-1. „Neue Krankmeldung“: Mitarbeiter, „Beginn“; „Lohnfortzahlung bis“ schlägt das Programm vor. In die interne Notiz keine Diagnosen eintragen.
-2. Ist die Lohnfortzahlung vorbei, auf der Karte „Auf Krankengeld umstellen“. Im Fenster „Krankengeld ab“ steht schon der Tag nach dem Ende der Lohnfortzahlung; bei Bedarf ändern und „Umstellen“ wählen. Die Lohnfortzahlung endet dann automatisch am Vortag.
-3. Für die Wiedereingliederung unter „Details“ im „Stufenplan“ Stunden pro Tag hinterlegen; sie ersetzen dann das Tagessoll.
-4. Zum Schluss „Wieder voll im Einsatz“. Eine falsche Meldung lässt sich mit „Zurücknehmen“ verwerfen.
+1. „Neue Krankmeldung“: Mitarbeiter und „Beginn“ wählen. „Lohnfortzahlung bis“ schlägt das Programm vor. In die interne Notiz keine Diagnosen eintragen.
+2. Am letzten Tag der Lohnfortzahlung erscheint auf der Karte „Auf Krankengeld umstellen“. Der Knopf bleibt, bis umgestellt ist; ab dem Tag danach steht auf der Karte „Lohnfortzahlung vorbei“. Im Fenster ist unter „Krankengeld ab“ schon der Tag nach dem Ende der Lohnfortzahlung eingetragen. Wenn nötig ändern, dann „Umstellen“ wählen.
+3. Für die Wiedereingliederung unter „Details“ im „Stufenplan“ die Stunden pro Tag eintragen; sie ersetzen dann das Tagessoll. Das geht auch schon vor Ablauf der 42 Tage. Der Abschnitt, der gerade läuft, endet automatisch am Tag vor der neuen Zeile. Zwischen zwei Abschnitten darf kein Tag frei bleiben, sonst lehnt das Programm die Zeile ab. Löschst du die letzte Zeile wieder, läuft der Abschnitt davor weiter: die Lohnfortzahlung bis zu ihrem Stichtag, Krankengeld und die vorige Zeile im Stufenplan ohne festes Ende.
+4. Zum Schluss unter „Details“ auf „Wieder voll im Einsatz“ klicken, den „Ersten Arbeitstag“ wählen (vorgeschlagen ist heute) und „Krankmeldung abschließen“. Der Tag davor ist der letzte Krankheitstag; das Fenster zeigt ihn an. Geplante Abschnitte danach fallen weg. Sind Krankheitstage nach der Lohnfortzahlung noch nicht auf Krankengeld umgestellt, weist ein gelber Kasten darauf hin: erst umstellen, sonst stehen sie beim Steuerbüro als normale Krankheit.
 
-Die Auswahl oben zeigt „Läuft noch“, „Abgeschlossen“ oder „Zurückgenommen“. Weiterschalten muss das Büro selbst; das Programm macht das nicht automatisch.
+Zu früh abgeschlossen? Oben „Abgeschlossen“ wählen und unter „Details“ auf „Doch noch krank“ klicken. Einen weggefallenen Stufenplan trägst du danach neu ein. Eine Krankmeldung, die es gar nicht geben sollte, nimmst du mit „Zurücknehmen“ zurück.
+
+Die Auswahl oben zeigt „Läuft noch“, „Abgeschlossen“ oder „Zurückgenommen“. Umstellen muss ein Admin selbst, das Programm macht es nicht automatisch.

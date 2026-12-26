@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { MONATSNAMEN, aktuellesJahr, formatDatum, formatDatumUhrzeit, heuteIso, isoDatum, monatsName, parseDeutschesDatum } from './datum';
+import { MONATSNAMEN, aktuellesJahr, formatDatum, formatDatumUhrzeit, heuteIso, isoDatum, monatsName, parseDeutschesDatum, plusTage } from './datum';
 
 describe('Datumsumwandlung', () => {
     afterEach(() => { vi.useRealTimers(); });
@@ -67,5 +67,29 @@ describe('monatsName', () => {
         expect(monatsName(3)).toBe('März');
         expect(monatsName(12)).toBe('Dezember');
         expect(monatsName(13)).toBe('Monat 13');
+    });
+});
+
+describe('plusTage', () => {
+    it('zählt Tage zum Datum', () => {
+        expect(plusTage('2026-09-02', 30)).toBe('2026-10-02');
+        expect(plusTage('2026-12-20', 14)).toBe('2027-01-03');
+        expect(plusTage('2026-09-02', 0)).toBe('2026-09-02');
+    });
+
+    it('rechnet mit negativen Tagen zurück, auch über Monats- und Jahreswechsel', () => {
+        expect(plusTage('2026-10-15', -1)).toBe('2026-10-14');
+        expect(plusTage('2028-03-01', -1)).toBe('2028-02-29');
+        expect(plusTage('2027-01-01', -1)).toBe('2026-12-31');
+    });
+
+    it('liefert null ohne gültiges Datum', () => {
+        expect(plusTage('', 30)).toBeNull();
+        expect(plusTage('2026-02-31', 30)).toBeNull();
+    });
+
+    it('rechnet über die Zeitumstellung ohne Versatz', () => {
+        expect(plusTage('2026-10-20', 14)).toBe('2026-11-03');
+        expect(plusTage('2026-03-20', 14)).toBe('2026-04-03');
     });
 });

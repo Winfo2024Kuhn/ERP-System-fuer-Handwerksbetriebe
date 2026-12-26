@@ -237,7 +237,7 @@ describe('TelefonbuchAbgleichEinstellung', () => {
         stubbeFetch(() => antwort({ message: 'Keine Verbindung zum Server.' }, 500));
         zeige();
         expect(await screen.findByRole('button', { name: 'Neu laden' })).toBeInTheDocument();
-        // einmal im Bereich, einmal als Toast
-        expect(screen.getAllByText('Keine Verbindung zum Server.')).toHaveLength(2);
+        // einmal im Bereich, einmal als Toast (der kommt einen Render später)
+        await waitFor(() => expect(screen.getAllByText('Keine Verbindung zum Server.')).toHaveLength(2));
     });
 });

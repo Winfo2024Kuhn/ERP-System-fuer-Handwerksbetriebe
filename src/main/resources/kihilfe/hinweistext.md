@@ -105,7 +105,7 @@ Beschreibe die Navigation IMMER als: Hauptreiter → Menüpunkt (z.B. "Projektma
 - **Übersicht:** Kalender (Zeitbuchungen), Monatsabschluss
 - **Berichte:** Auswertung, Report Centre (PDF-Berichte: Stundenaufstellung für den Steuerberater mit Soll- oder Iststunden laut Einstellung, Zeitbericht je Mitarbeiter mit Stundenkonto und Resturlaub)
 - **Einstellungen:** Zeitkonten, Feiertage
-- **Abwesenheiten:** Urlaubsanträge (jeder: Resturlaub sehen, für sich beantragen und zurückziehen; Admins: genehmigen, ablehnen, für andere eintragen), Lange Krankheit
+- **Abwesenheiten:** Urlaubsanträge (jeder: Resturlaub sehen, für sich beantragen und zurückziehen; Admins: genehmigen, ablehnen, für andere eintragen), Lange Krankheit (nur Admins)
 
 ### 4. Kommunikation
 - **E-Mail:** E-Mail Center, Mailtexte für Dokumente, E-Mail-Einstellungen (Signaturen, Abwesenheit und Firmenurlaub)

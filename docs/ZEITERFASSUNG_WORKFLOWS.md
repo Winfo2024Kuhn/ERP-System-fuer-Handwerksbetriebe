@@ -348,7 +348,7 @@ Heute gearbeitet = Server-Minuten (abgeschlossene Buchungen, GET /api/zeiterfass
 | Zahnrad oben rechts | `/einstellungen` | Erlaubnisse für Benachrichtigungen, Mikrofon (Diktieren) und Kamera |
 
 Auf dem Dashboard erscheinen außerdem nur lesend:
-- **Langzeitkrankmeldung** (`GET /api/zeiterfassung/langzeitkrankmeldung/{token}`): Karte „{Phase} — seit TT.MM.JJJJ“ bzw. bei Wiedereingliederung „… — heute X Stunden geplant“. Angelegt und geändert wird sie nur am PC (Zeiterfassung → Lange Krankheit).
+- **Langzeitkrankmeldung** (`GET /api/zeiterfassung/langzeitkrankmeldung/{token}`): Karte „{Phase} — seit TT.MM.JJJJ“ bzw. bei Wiedereingliederung „… — heute X Stunden geplant“. Angelegt, gesehen und geändert wird die Meldung nur am PC und nur von Admins (Zeiterfassung → Lange Krankheit); in der App sieht jeder nur seine eigene Phase. Wer während einer langen Krankheit einen Tag krank gebucht bekommt (Antrag genehmigt oder direkt eingetragen), dessen Tag zählt sofort zur Phase dieses Tages; ändert, beendet oder nimmt ein Admin die Meldung zurück, werden die gebuchten Tage neu zugeordnet.
 - **Urlaubsverfall** (`GET /api/zeiterfassung/urlaubsverfall/{token}`): Warnung „Urlaubsverfall beachten!“, wenn Resturlaub aus dem Vorjahr am 01.02. verfällt.
 
 ---

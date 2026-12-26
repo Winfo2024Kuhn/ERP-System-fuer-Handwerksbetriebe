@@ -6,12 +6,13 @@ import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.dto.Langzeitkrankmeldung.LangzeitkrankmeldungDto;
 import org.example.kalkulationsprogramm.dto.Langzeitkrankmeldung.LangzeitkrankmeldungPhaseDto;
 import org.example.kalkulationsprogramm.dto.Langzeitkrankmeldung.StufenplanTagDto;
-import org.example.kalkulationsprogramm.repository.AbwesenheitRepository;
 import org.example.kalkulationsprogramm.repository.LangzeitkrankmeldungPhaseRepository;
 import org.example.kalkulationsprogramm.repository.LangzeitkrankmeldungRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
 import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstagZuordnung;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.PhasenVerlauf;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,15 +38,18 @@ import java.util.stream.Collectors;
 
 /**
  * Fachlogik rund um {@link Langzeitkrankmeldung}: Anlegen, Statusuebergaenge,
- * Phasenverwaltung (Lohnfortzahlung, Krankengeld, Wiedereingliederung) und die
- * Verknuepfung mit den taeglichen {@link Abwesenheit}-Eintraegen.
+ * Phasenverwaltung (Lohnfortzahlung, Krankengeld, Wiedereingliederung) und
+ * Anzeige. Wie Phasen beim Beenden, Oeffnen, Umstellen und Loeschen nachruecken,
+ * steht in {@link PhasenVerlauf}; welcher Krankheitstag zu welcher Phase zaehlt,
+ * entscheidet {@link KrankheitstagZuordnung}.
  *
  * <p><b>Der 42-Tage-Countdown rechnet nichts von allein.</b> Beim Anlegen wird
  * {@code lohnfortzahlungBis = beginn + 41 Tage} gesetzt (42 Tage inklusive
  * Beginn) und die Lohnfortzahlungs-Phase angelegt. Es gibt danach keinen
  * Hintergrundjob, der Phasen automatisch weiterschaltet - dieser Service
  * liefert nur den aktuellen Stand, ein Klick des Bueros legt die naechste
- * Phase an.
+ * Phase an. Ist die Lohnfortzahlung vorbei und noch nichts angelegt, meldet das
+ * DTO {@code umstellungFaellig}.
  *
  * <p><b>Langzeitkrankmeldungen werden ausschliesslich am PC gepflegt</b>
  * (Vorgabe des Projektinhabers vom 08.09.2026). {@link #getMobileStand} ist
@@ -93,11 +97,11 @@ public class LangzeitkrankmeldungService {
     private final LangzeitkrankmeldungPhaseRepository phaseRepository;
     private final MitarbeiterRepository mitarbeiterRepository;
     private final AnmeldeCodes anmeldeCodes;
-    private final AbwesenheitRepository abwesenheitRepository;
     private final ZeitbuchungRepository zeitbuchungRepository;
     private final ZeitkontoService zeitkontoService;
     private final TagesSollService tagesSollService;
     private final MonatsSaldoService monatsSaldoService;
+    private final KrankheitstagZuordnung krankheitstage;
 
     // ==================== Schreiboperationen ====================
 
@@ -133,7 +137,7 @@ public class LangzeitkrankmeldungService {
         meldung.getPhasen().add(lohnfortzahlung);
 
         Langzeitkrankmeldung gespeichert = speichernUndFolgeaktionen(meldung);
-        log.info("Langzeitkrankmeldung {} angelegt für Mitarbeiter {}", gespeichert.getId(), mitarbeiterId);
+        log.info("Langzeitkrankmeldung {} angelegt", gespeichert.getId());
         return gespeichert;
     }
 
@@ -156,10 +160,14 @@ public class LangzeitkrankmeldungService {
                 meldung.getEnde() != null ? meldung.getEnde() : OFFENES_ENDE, id);
 
         Langzeitkrankmeldung gespeichert = speichernUndFolgeaktionen(meldung);
-        log.info("Langzeitkrankmeldung {} geändert für Mitarbeiter {}", id, gespeichert.getMitarbeiter().getId());
+        log.info("Langzeitkrankmeldung {} geändert", id);
         return gespeichert;
     }
 
+    /**
+     * @param ende der letzte Krankheitstag, jeder Tag ab Beginn bis hoechstens ein
+     *             Jahr ab heute. Spaeter geplante Phasen entfallen und kommen beim Oeffnen nicht zurueck.
+     */
     @Transactional
     public Langzeitkrankmeldung beenden(Long id, LocalDate ende) {
         Langzeitkrankmeldung meldung = ladeMitPhasen(id);
@@ -169,17 +177,17 @@ public class LangzeitkrankmeldungService {
         if (ende.isBefore(meldung.getBeginn())) {
             throw new IllegalArgumentException("Das Ende darf nicht vor dem Beginn liegen.");
         }
+        if (ende.isAfter(LocalDate.now().plusYears(1))) {
+            throw new IllegalArgumentException(
+                    "Der letzte Krankheitstag darf höchstens ein Jahr in der Zukunft liegen. Bitte prüfe das Datum.");
+        }
 
         meldung.setEnde(ende);
-        for (LangzeitkrankmeldungPhase phase : meldung.getPhasen()) {
-            if (phase.getBisDatum() == null) {
-                phase.setBisDatum(ende);
-            }
-        }
+        PhasenVerlauf.kuerzeAuf(meldung, ende);
         meldung.setStatus(LangzeitkrankmeldungStatus.BEENDET);
 
         Langzeitkrankmeldung gespeichert = speichernUndFolgeaktionen(meldung);
-        log.info("Langzeitkrankmeldung {} beendet für Mitarbeiter {}", id, gespeichert.getMitarbeiter().getId());
+        log.info("Langzeitkrankmeldung {} beendet", id);
         return gespeichert;
     }
 
@@ -197,15 +205,11 @@ public class LangzeitkrankmeldungService {
         meldung.setEnde(null);
         pruefeKeineUeberlappung(meldung.getMitarbeiter().getId(), meldung.getBeginn(), OFFENES_ENDE, id);
 
-        List<LangzeitkrankmeldungPhase> sortiert = sortierePhasen(meldung);
-        if (!sortiert.isEmpty()) {
-            sortiert.get(sortiert.size() - 1).setBisDatum(null);
-        }
+        PhasenVerlauf.oeffneLetzte(meldung);
         meldung.setStatus(LangzeitkrankmeldungStatus.LAUFEND);
 
         Langzeitkrankmeldung gespeichert = speichernUndFolgeaktionen(meldung);
-        log.info("Langzeitkrankmeldung {} wieder eröffnet für Mitarbeiter {}", id,
-                gespeichert.getMitarbeiter().getId());
+        log.info("Langzeitkrankmeldung {} wieder eröffnet", id);
         return gespeichert;
     }
 
@@ -219,12 +223,8 @@ public class LangzeitkrankmeldungService {
         meldung.setStatus(LangzeitkrankmeldungStatus.ABGEBROCHEN);
 
         Langzeitkrankmeldung gespeichert = repository.save(meldung);
-        // verknuepfeAbwesenheiten entkoppelt alle FK, weil der Status jetzt
-        // ABGEBROCHEN ist (siehe dortige Fallunterscheidung).
-        verknuepfeAbwesenheiten(gespeichert);
-        invalidiereBetroffeneMonate(gespeichert.getMitarbeiter().getId(), gespeichert.getBeginn(),
-                gespeichert.getEnde());
-        log.info("Langzeitkrankmeldung {} abgebrochen für Mitarbeiter {}", id, gespeichert.getMitarbeiter().getId());
+        zieheKrankheitstageUndMonateNach(gespeichert);
+        log.info("Langzeitkrankmeldung {} abgebrochen", id);
         return gespeichert;
     }
 
@@ -232,7 +232,7 @@ public class LangzeitkrankmeldungService {
     public Langzeitkrankmeldung phaseHinzufuegen(Long id, LangzeitkrankmeldungPhaseTyp typ, LocalDate vonDatum,
             LocalDate bisDatum, BigDecimal stundenProTag) {
         Langzeitkrankmeldung meldung = ladeMitPhasen(id);
-        schliesseOffenePhaseVor(meldung, vonDatum);
+        PhasenVerlauf.beendeLetzteVor(meldung, vonDatum);
 
         LangzeitkrankmeldungPhase phase = new LangzeitkrankmeldungPhase();
         phase.setLangzeitkrankmeldung(meldung);
@@ -243,23 +243,6 @@ public class LangzeitkrankmeldungService {
         meldung.getPhasen().add(phase);
 
         return speichernUndFolgeaktionen(meldung);
-    }
-
-    /**
-     * Die Oberfläche legt Phasen ohne Ende an („Auf Krankengeld umstellen",
-     * Stufenplan). Damit die Folgephase nicht an „Nur die letzte Phase darf
-     * offen sein" scheitert, endet eine offene Vorgängerphase automatisch am
-     * Vortag des neuen Beginns – aber nur, wenn die neue Phase wirklich nach
-     * ihrem Beginn startet. Sonst greift wie bisher die Überlappungsprüfung
-     * (Issue #270, Punkt 9).
-     */
-    private void schliesseOffenePhaseVor(Langzeitkrankmeldung meldung, LocalDate neuerBeginn) {
-        if (neuerBeginn == null) return;
-        sortierePhasen(meldung).stream()
-                .filter(p -> p.getBisDatum() == null)
-                .reduce((erste, letzte) -> letzte)
-                .filter(offene -> neuerBeginn.isAfter(offene.getVonDatum()))
-                .ifPresent(offene -> offene.setBisDatum(neuerBeginn.minusDays(1)));
     }
 
     @Transactional
@@ -279,7 +262,7 @@ public class LangzeitkrankmeldungService {
     public Langzeitkrankmeldung phaseLoeschen(Long id, Long phasenId) {
         Langzeitkrankmeldung meldung = ladeMitPhasen(id);
         LangzeitkrankmeldungPhase phase = findePhaseInMeldung(meldung, phasenId);
-        meldung.getPhasen().remove(phase);
+        PhasenVerlauf.entferne(meldung, phase);
 
         return speichernUndFolgeaktionen(meldung);
     }
@@ -317,13 +300,15 @@ public class LangzeitkrankmeldungService {
         dto.setLohnfortzahlungBis(meldung.getLohnfortzahlungBis());
         dto.setNotiz(meldung.getNotiz());
         dto.setVersion(meldung.getVersion());
-        dto.setRestTageLohnfortzahlung(restTageLohnfortzahlung(meldung, LocalDate.now()));
+        LocalDate heute = LocalDate.now();
+        dto.setRestTageLohnfortzahlung(restTageLohnfortzahlung(meldung, heute));
+        dto.setUmstellungFaellig(PhasenVerlauf.umstellungFaellig(meldung, heute));
 
-        List<LangzeitkrankmeldungPhase> sortiert = sortierePhasen(meldung);
+        List<LangzeitkrankmeldungPhase> sortiert = PhasenVerlauf.sortiert(meldung.getPhasen());
         dto.setPhasen(sortiert.stream().map(this::toPhaseDto).toList());
 
-        LocalDate heute = LocalDate.now();
-        LangzeitkrankmeldungPhase aktuellePhase = phaseAmTag(sortiert, heute);
+        // Im Altbestand kann die Lohnfortzahlung offen sein; nach dem Stichtag gilt sie trotzdem nicht mehr.
+        LangzeitkrankmeldungPhase aktuellePhase = dto.isUmstellungFaellig() ? null : PhasenVerlauf.amTag(sortiert, heute);
         if (aktuellePhase != null) {
             dto.setAktuellePhaseTyp(aktuellePhase.getTyp());
             dto.setAktuellePhaseLabel(PHASE_LABELS.get(aktuellePhase.getTyp()));
@@ -435,16 +420,8 @@ public class LangzeitkrankmeldungService {
     private Langzeitkrankmeldung speichernUndFolgeaktionen(Langzeitkrankmeldung meldung) {
         pruefePhasen(meldung);
         Langzeitkrankmeldung gespeichert = repository.save(meldung);
-        verknuepfeAbwesenheiten(gespeichert);
-        invalidiereBetroffeneMonate(gespeichert.getMitarbeiter().getId(), gespeichert.getBeginn(),
-                gespeichert.getEnde());
+        zieheKrankheitstageUndMonateNach(gespeichert);
         return gespeichert;
-    }
-
-    private List<LangzeitkrankmeldungPhase> sortierePhasen(Langzeitkrankmeldung meldung) {
-        return meldung.getPhasen().stream()
-                .sorted(Comparator.comparing(LangzeitkrankmeldungPhase::getVonDatum))
-                .toList();
     }
 
     /**
@@ -455,7 +432,7 @@ public class LangzeitkrankmeldungService {
      * {@link IllegalStateException} mit Klartext.
      */
     private void pruefePhasen(Langzeitkrankmeldung meldung) {
-        List<LangzeitkrankmeldungPhase> phasen = sortierePhasen(meldung);
+        List<LangzeitkrankmeldungPhase> phasen = PhasenVerlauf.sortiert(meldung.getPhasen());
 
         for (int i = 0; i < phasen.size(); i++) {
             LangzeitkrankmeldungPhase phase = phasen.get(i);
@@ -556,51 +533,18 @@ public class LangzeitkrankmeldungService {
     }
 
     /**
-     * Verknuepft jede Krankheits-Abwesenheit im Zeitraum der Meldung mit der
-     * an dem Tag geltenden Phase (setzt beide FK), und setzt beide FK auf
-     * {@code null} zurueck fuer Tage, die zu keiner Phase (mehr) gehoeren -
-     * etwa eine Luecke zwischen der letzten geschlossenen Phase und heute,
-     * oder eine komplett abgebrochene Meldung. Genau EINE Abfrage, kein
-     * Aufruf im Schleifenkoerper.
+     * Krankheitstage den Phasen neu zuordnen und die betroffenen Monate neu
+     * rechnen lassen. Immer mindestens bis heute, auch wenn die Meldung frueher
+     * endet: Eine entfallene Wiedereingliederung aendert das Tagessoll der
+     * Monate danach. Kuenftige Monate, soweit sich dort Krankheitstage aendern.
      */
-    private void verknuepfeAbwesenheiten(Langzeitkrankmeldung meldung) {
-        LocalDate bis = meldung.getEnde() != null ? meldung.getEnde() : LocalDate.now();
-        if (bis.isBefore(meldung.getBeginn())) {
-            return;
-        }
-        Long mitarbeiterId = meldung.getMitarbeiter().getId();
-        List<Abwesenheit> abwesenheiten = abwesenheitRepository.findByMitarbeiterIdAndTypAndDatumBetween(
-                mitarbeiterId, AbwesenheitsTyp.KRANKHEIT, meldung.getBeginn(), bis);
-
-        Map<LocalDate, LangzeitkrankmeldungPhase> phaseNachTag = meldung.getStatus() == LangzeitkrankmeldungStatus.ABGEBROCHEN
-                ? Map.of()
-                : phaseNachTag(meldung, bis);
-
-        for (Abwesenheit abwesenheit : abwesenheiten) {
-            LangzeitkrankmeldungPhase phase = phaseNachTag.get(abwesenheit.getDatum());
-            abwesenheit.setLangzeitkrankmeldung(phase != null ? meldung : null);
-            abwesenheit.setLangzeitkrankmeldungPhase(phase);
-        }
-        abwesenheitRepository.saveAll(abwesenheiten);
-    }
-
-    private Map<LocalDate, LangzeitkrankmeldungPhase> phaseNachTag(Langzeitkrankmeldung meldung, LocalDate bis) {
-        Map<LocalDate, LangzeitkrankmeldungPhase> ergebnis = new LinkedHashMap<>();
-        for (LangzeitkrankmeldungPhase phase : meldung.getPhasen()) {
-            LocalDate phasenEnde = phase.getBisDatum() != null ? phase.getBisDatum() : bis;
-            for (LocalDate tag = phase.getVonDatum(); !tag.isAfter(phasenEnde); tag = tag.plusDays(1)) {
-                ergebnis.put(tag, phase);
-            }
-        }
-        return ergebnis;
-    }
-
-    private void invalidiereBetroffeneMonate(Long mitarbeiterId, LocalDate beginn, LocalDate ende) {
-        LocalDate bis = ende != null ? ende : LocalDate.now();
-        YearMonth start = YearMonth.from(beginn);
-        YearMonth end = YearMonth.from(bis);
-        for (YearMonth ym = start; !ym.isAfter(end); ym = ym.plusMonths(1)) {
-            monatsSaldoService.invalidiereMonat(mitarbeiterId, ym.getYear(), ym.getMonthValue());
+    private void zieheKrankheitstageUndMonateNach(Langzeitkrankmeldung meldung) {
+        List<LocalDate> tage = new ArrayList<>(krankheitstage.ordneNeuZu(meldung));
+        tage.add(LocalDate.now());
+        if (meldung.getEnde() != null) tage.add(meldung.getEnde());
+        YearMonth letzter = YearMonth.from(Collections.max(tage));
+        for (YearMonth ym = YearMonth.from(meldung.getBeginn()); !ym.isAfter(letzter); ym = ym.plusMonths(1)) {
+            monatsSaldoService.invalidiereMonat(meldung.getMitarbeiter().getId(), ym.getYear(), ym.getMonthValue());
         }
     }
 
@@ -613,14 +557,6 @@ public class LangzeitkrankmeldungService {
         dto.setBisDatum(phase.getBisDatum());
         dto.setStundenProTag(phase.getStundenProTag());
         return dto;
-    }
-
-    private LangzeitkrankmeldungPhase phaseAmTag(List<LangzeitkrankmeldungPhase> sortiertePhasen, LocalDate tag) {
-        return sortiertePhasen.stream()
-                .filter(p -> !p.getVonDatum().isAfter(tag))
-                .filter(p -> p.getBisDatum() == null || !p.getBisDatum().isBefore(tag))
-                .findFirst()
-                .orElse(null);
     }
 
     private LocalDate geplanteRueckkehr(Langzeitkrankmeldung meldung, List<LangzeitkrankmeldungPhase> sortiertePhasen) {

@@ -7,6 +7,7 @@ import org.example.kalkulationsprogramm.domain.ZeitkontoVersion;
 import org.example.kalkulationsprogramm.repository.AbwesenheitRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.UrlaubsantragRepository;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstagZuordnung;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -67,6 +68,8 @@ class TagesSollCharakterisierungUrlaubsantragTest {
     @Mock
     private UrlaubskontoService urlaubskontoService;
 
+    @Mock
+    private KrankheitstagZuordnung krankheitstagZuordnung;
     @InjectMocks
     private UrlaubsantragService urlaubsantragService;
 

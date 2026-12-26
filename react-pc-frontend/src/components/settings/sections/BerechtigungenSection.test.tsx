@@ -122,7 +122,7 @@ it('erklärt "Zeiterfassung im Menü sehen" im Info-Popover, ohne den Haken zu v
     expect(within(info).getByText('Was passiert im Hintergrund?')).toBeInTheDocument();
     expect(within(info).getByText('Was bewirkt das?')).toBeInTheDocument();
     expect(within(info).getByText(/Administratoren und die Geschäftsführung sehen ihn immer\. Gehört ein Mitarbeiter zu mehreren Abteilungen, reicht ein Haken/)).toBeInTheDocument();
-    expect(within(info).getByText(/Lange Krankheit und den übrigen Seiten/)).toBeInTheDocument();
+    expect(within(info).getByText(/„Lange Krankheit“ sehen trotzdem nur Administratoren/)).toBeInTheDocument();
     expect(within(info).getByText(/Urlaubsanträge anderer Mitarbeiter an diesen Zugang auch nicht mehr heraus/)).toBeInTheDocument();
     expect(within(info).getByText(/kranke Kollegen nur als „Abwesend“/)).toBeInTheDocument();
     expect(within(info).getByText(/Den eigenen Urlaub beantragt am PC jeder unter „Urlaubsanträge“, auch ohne Haken\. Die Handy-App bleibt unberührt\. Ein PC-Zugang ohne verknüpften Mitarbeiter sieht den Bereich nur als Administrator/)).toBeInTheDocument();

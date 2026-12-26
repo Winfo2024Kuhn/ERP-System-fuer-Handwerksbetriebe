@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.service;
 
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.repository.*;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstagZuordnung;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,6 +43,9 @@ class AbwesenheitServiceTest {
     private ZeitbuchungRepository zeitbuchungRepository;
     @Mock
     private TagesSollService tagesSollService;
+
+    @Mock
+    private KrankheitstagZuordnung krankheitstagZuordnung;
 
     @InjectMocks
     private AbwesenheitService abwesenheitService;
@@ -251,7 +255,7 @@ class AbwesenheitServiceTest {
         TagesSollService realesSoll = new TagesSollService(feiertagService,
                 mock(LangzeitkrankmeldungPhaseRepository.class), versionRepository);
         AbwesenheitService service = new AbwesenheitService(abwesenheitRepository, mitarbeiterRepository,
-                zeitkontoService, feiertagService, monatsSaldoService, gesamtsaldoRechner, zeitbuchungRepository, realesSoll);
+                zeitkontoService, feiertagService, monatsSaldoService, gesamtsaldoRechner, zeitbuchungRepository, realesSoll, krankheitstagZuordnung);
         when(mitarbeiterRepository.findById(MITARBEITER_ID)).thenReturn(Optional.of(testMitarbeiter));
         when(zeitkontoService.versionAm(MITARBEITER_ID, MONTAG)).thenReturn(Optional.of(testZeitkonto));
         when(abwesenheitRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));

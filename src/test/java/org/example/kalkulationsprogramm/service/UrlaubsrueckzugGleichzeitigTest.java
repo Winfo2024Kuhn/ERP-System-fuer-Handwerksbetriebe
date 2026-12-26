@@ -17,6 +17,7 @@ import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.UrlaubsantragRepository;
 import org.example.kalkulationsprogramm.service.abwesenheit.FesteUhr;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstagZuordnung;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -33,7 +34,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** Zwei Admins entscheiden im selben Moment über dieselbe Anfrage: zwei echte Transaktionen, nur die erste wirkt. */
 @DataJpaTest(showSql = false)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({ UrlaubsrueckzugService.class, UrlaubsantragService.class, WerktageRechner.class, FesteUhr.class })
+@Import({ UrlaubsrueckzugService.class, UrlaubsantragService.class, KrankheitstagZuordnung.class, WerktageRechner.class, FesteUhr.class })
 public class UrlaubsrueckzugGleichzeitigTest {
 
     @Autowired UrlaubsrueckzugService rueckzuege;

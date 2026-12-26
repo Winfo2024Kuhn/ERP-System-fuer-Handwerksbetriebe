@@ -279,6 +279,20 @@ class LangzeitkrankmeldungControllerTest {
     }
 
     @Test
+    void beenden_EndeZuWeitInDerZukunft_Liefert400MitMeldung() throws Exception {
+        Langzeitkrankmeldung aktuell = meldungMitId(42L);
+        String meldung = "Der letzte Krankheitstag darf höchstens ein Jahr in der Zukunft liegen. Bitte prüfe das Datum.";
+        given(service.findeMitPhasen(42L)).willReturn(aktuell);
+        given(service.beenden(42L, LocalDate.of(3026, 3, 1))).willThrow(new IllegalArgumentException(meldung));
+
+        mockMvc.perform(put("/api/langzeitkrankmeldungen/42/beenden")
+                        .param("ende", "3026-03-01")
+                        .param("version", "3"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(meldung));
+    }
+
+    @Test
     void beenden_NichtLaufendeMeldung_Liefert400() throws Exception {
         Langzeitkrankmeldung aktuell = meldungMitId(42L);
         given(service.findeMitPhasen(42L)).willReturn(aktuell);

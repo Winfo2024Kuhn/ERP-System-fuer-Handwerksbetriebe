@@ -12,7 +12,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { useTelefonBerechtigung } from '../../features/telefon/useTelefonBerechtigung';
 import { useZeiterfassungSichtbarkeit } from '../../features/zeiterfassung/useZeiterfassungSichtbarkeit';
 import { useFinanzenSichtbarkeit } from '../../features/finanzen/useFinanzenSichtbarkeit';
-import { istFinanzenPfad, istZeiterfassungPfad } from './navigation';
+import { NUR_ADMIN_PFADE, istFinanzenPfad, istZeiterfassungPfad } from './navigation';
 
 interface NavItem {
     name: string;
@@ -93,7 +93,6 @@ const MORE_SECTIONS: NavSection[] = [
     },
 ];
 
-const ADMIN_ONLY_PATHS = new Set(['/firma', '/formulare', '/einstellungen', '/benutzer', '/arbeitsgaenge']);
 /** Nur mit dem Abteilungs-Recht „Anrufe & Anrufbeantworter" sichtbar. */
 const TELEFON_PATHS = new Set(['/telefon/anrufe', '/telefon/anrufbeantworter']);
 
@@ -105,7 +104,7 @@ interface Rechte {
 }
 
 function istSichtbar(href: string, { isAdmin, darfTelefon, darfZeiterfassung, darfFinanzen }: Rechte): boolean {
-    return (isAdmin || !ADMIN_ONLY_PATHS.has(href))
+    return (isAdmin || !NUR_ADMIN_PFADE.has(href))
         && (darfTelefon || !TELEFON_PATHS.has(href))
         && (darfZeiterfassung || !istZeiterfassungPfad(href))
         && (darfFinanzen || !istFinanzenPfad(href));
