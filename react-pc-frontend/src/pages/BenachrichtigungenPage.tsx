@@ -12,7 +12,7 @@ import {
     type NotificationSummary, type RecentItemDto,
 } from '../components/layout/notification-helpers';
 import {
-    EINTRAG_FARBEN, EINTRAG_ICONS, GRUPPE_BETRIEB, gruppeZuId, gruppiere, themaAusAdresse,
+    EINTRAG_AKTIONEN, EINTRAG_FARBEN, EINTRAG_ICONS, GRUPPE_BETRIEB, gruppeZuId, gruppiere, themaAusAdresse,
     type BenachrichtigungsGruppe, type GefuellteGruppe, type Rest,
 } from '../features/benachrichtigungen/gruppen';
 import { formatZeitpunkt } from '../features/benachrichtigungen/zeitpunkt';
@@ -179,7 +179,7 @@ export default function BenachrichtigungenPage() {
 
     const oeffneEintrag = useCallback((item: RecentItemDto) => {
         if (!hatZiel(item.link)) return;
-        void erledigeEintrag(item);
+        if (!EINTRAG_AKTIONEN[item.type]?.bleibtBeimOeffnen) void erledigeEintrag(item);
         navigate(item.link);
     }, [erledigeEintrag, navigate]);
 
@@ -453,6 +453,8 @@ function EintragZeile({ item, hervorheben, onErledigt, onOeffnen }: {
     const farbe = EINTRAG_FARBEN[item.type] ?? 'text-slate-400';
     const zeit = formatZeitpunkt(item.timestamp);
     const titel = item.title || 'Meldung';
+    const aktion = EINTRAG_AKTIONEN[item.type];
+    const [oeffnen, wegklicken] = [aktion?.text ?? 'Öffnen', aktion?.wegklicken ?? 'Erledigt'];
 
     return (
         <li
@@ -496,25 +498,25 @@ function EintragZeile({ item, hervorheben, onErledigt, onOeffnen }: {
             <div className="flex shrink-0 items-center gap-2 self-center">
                 {hatZiel(item.link) && (
                     <Button
-                        variant="outline"
+                        variant={aktion ? 'default' : 'outline'}
                         size="sm"
                         onClick={onOeffnen}
-                        aria-label={`Öffnen: ${titel}`}
-                        title="Öffnen und als erledigt markieren"
+                        aria-label={`${oeffnen}: ${titel}`}
+                        title={aktion?.bleibtBeimOeffnen ? undefined : 'Öffnen und als erledigt markieren'}
                     >
                         <ArrowRight aria-hidden="true" className="h-4 w-4" />
-                        Öffnen
+                        {oeffnen}
                     </Button>
                 )}
                 <Button
                     variant="ghost"
                     size="sm"
                     onClick={onErledigt}
-                    aria-label={`Erledigt: ${titel}`}
+                    aria-label={`${wegklicken}: ${titel}`}
                     title="Meldung ausblenden"
                 >
-                    <Check aria-hidden="true" className="h-4 w-4" />
-                    Erledigt
+                    {!aktion && <Check aria-hidden="true" className="h-4 w-4" />}
+                    {wegklicken}
                 </Button>
             </div>
         </li>

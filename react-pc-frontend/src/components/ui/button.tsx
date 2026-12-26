@@ -1,5 +1,6 @@
 import { cn } from '../../lib/utils';
 import React from 'react';
+import { Link, type LinkProps } from 'react-router-dom';
 
 type Variant = 'default' | 'outline' | 'ghost' | 'secondary';
 type Size = 'default' | 'sm';
@@ -16,6 +17,8 @@ const sizeClasses: Record<Size, string> = {
   sm: 'px-3 py-1.5 text-sm rounded'
 };
 
+const GRUND = 'inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed';
+
 // ComponentProps statt ButtonHTMLAttributes: enthält in React 19 auch `ref` (z. B. um den Fokus zurückzugeben).
 export interface ButtonProps extends React.ComponentProps<'button'> {
   variant?: Variant;
@@ -26,7 +29,7 @@ export const Button: React.FC<ButtonProps> = ({ className, variant = 'default', 
   return (
     <button
       className={cn(
-        'inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed',
+        GRUND,
         variantClasses[variant],
         sizeClasses[size],
         className
@@ -35,3 +38,8 @@ export const Button: React.FC<ButtonProps> = ({ className, variant = 'default', 
     />
   );
 };
+
+/** Link auf eine andere Seite, der wie ein Knopf aussieht. Bleibt ein echter Link (Mittelklick, neuer Tab). */
+export function LinkKnopf({ className, variant = 'default', size = 'default', ...props }: LinkProps & { variant?: Variant; size?: Size }) {
+  return <Link className={cn(GRUND, variantClasses[variant], sizeClasses[size], className)} {...props} />;
+}

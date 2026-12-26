@@ -4,7 +4,7 @@ import { meinAdresse } from '../../auth/meinApi'
 
 /**
  * Nachrichten der Glocke: Entscheidungen des Büros zu eigenen Anträgen
- * (genehmigt, abgelehnt, vom Büro storniert), die Warnung vor
+ * (genehmigt, abgelehnt, storniert, Zurückziehen entschieden), die Warnung vor
  * verfallendem Resturlaub und Überschneidungen zwischen einer Handy-Buchung
  * und einem Büro-Eintrag – zusammengeführt zu einer Liste.
  */
@@ -34,6 +34,8 @@ interface Entscheidung {
     vonDatum: string
     bisDatum: string
     entschiedenAm?: string | null
+    /** Gesetzt, wenn es um das Zurückziehen eines genehmigten Antrags ging. */
+    rueckzugErgebnis?: 'GENEHMIGT' | 'ABGELEHNT' | null
 }
 
 /**
@@ -240,8 +242,9 @@ export function useNachrichten(mitarbeiterId: number | null | undefined, ausloes
             onGelesen: () => ueberschneidungGesehen(u.id),
         })),
         ...entscheidungen.map(e => {
-            const art: NachrichtArt = e.status === 'ABGELEHNT' ? 'ABGELEHNT' : e.status === 'STORNIERT' ? 'STORNIERT' : 'GENEHMIGT'
-            const ergebnis = art === 'ABGELEHNT' ? 'abgelehnt' : art === 'STORNIERT' ? 'storniert' : 'genehmigt'
+            const art: NachrichtArt = e.rueckzugErgebnis === 'ABGELEHNT' ? 'ABGELEHNT' : e.status === 'ABGELEHNT' ? 'ABGELEHNT' : e.status === 'STORNIERT' ? 'STORNIERT' : 'GENEHMIGT'
+            const ergebnis = e.rueckzugErgebnis === 'GENEHMIGT' ? 'zurückgezogen' : e.rueckzugErgebnis === 'ABGELEHNT' ? 'bleibt bestehen'
+                : art === 'ABGELEHNT' ? 'abgelehnt' : art === 'STORNIERT' ? 'storniert' : 'genehmigt'
             return {
                 key: `entscheidung-${e.id}`,
                 art,

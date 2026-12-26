@@ -4,19 +4,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EintragDetail } from './EintragDetail';
 import type { AbwesenheitBlock, DetailEintrag, Geburtstag, Termin } from './kalenderTypen';
 
-const { toast, bestaetigen, sichtbarkeit } = vi.hoisted(() => ({
+const { toast, bestaetigen, sichtbarkeit, anmeldung } = vi.hoisted(() => ({
     toast: { error: vi.fn(), success: vi.fn() },
     bestaetigen: vi.fn(),
     sichtbarkeit: { wert: true as boolean | null },
+    anmeldung: { isAdmin: true },
 }));
 vi.mock('../../components/ui/toast', () => ({ useToast: () => toast }));
 vi.mock('../../components/ui/confirm-dialog', () => ({ useConfirm: () => bestaetigen }));
 vi.mock('../zeiterfassung/useZeiterfassungSichtbarkeit', () => ({ useZeiterfassungSichtbarkeit: () => sichtbarkeit.wert }));
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => anmeldung }));
 
 const fetchMock = vi.fn();
 beforeEach(() => {
     vi.clearAllMocks();
     sichtbarkeit.wert = true;
+    anmeldung.isAdmin = true;
     bestaetigen.mockResolvedValue(true);
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({}) });
     vi.stubGlobal('fetch', fetchMock);
@@ -108,8 +111,8 @@ describe('Abwesenheit im Seitenpanel', () => {
         expect(within(panel).getByRole('link', { name: 'Urlaubsanträge öffnen' })).toHaveAttribute('href', '/urlaubsantraege');
     });
 
-    it('ohne Recht auf die Zeiterfassung kein Link', () => {
-        sichtbarkeit.wert = false;
+    it('ohne Admin kein Link: Die Anträge anderer sieht nur ein Admin', () => {
+        anmeldung.isAdmin = false;
         zeige({ art: 'URLAUB', block: urlaub() });
         expect(screen.queryByRole('link', { name: 'Urlaubsanträge öffnen' })).not.toBeInTheDocument();
     });

@@ -47,7 +47,13 @@ public class BenachrichtigungErledigtService {
      * Webseiten-Anfragen haben kein Zeitfenster: Eine offene Anfrage taucht auch nach Monaten
      * noch auf. Ihr „Erledigt“ darf deshalb beim Aufräumen nicht gelöscht werden.
      */
-    static final String NIE_AUFRAEUMEN_MUSTER = "ANFRAGE_WEBSEITE:%";
+    static final String WEBSEITEN_ANFRAGEN_MUSTER = "ANFRAGE_WEBSEITE:%";
+
+    /**
+     * Auch der Vorschlag, zum genehmigten Urlaub eine Abwesenheit einzustellen, hat kein Zeitfenster: Er bliebe bis zum
+     * Ende des Urlaubs, und der kann Monate voraus liegen. Weggeklickt heißt: für diesen Urlaub nicht mehr fragen.
+     */
+    static final String ABWESENHEIT_VORSCHLAG_MUSTER = MeinUrlaubBenachrichtigungen.VORSCHLAG + ":%";
 
     /**
      * Arten, die offen bleiben, bis jemand sie bearbeitet – sie erinnern nach einer Woche erneut.
@@ -55,7 +61,7 @@ public class BenachrichtigungErledigtService {
      * für immer verschwinden, solange die Sicherung weiter ausfällt.
      */
     static final Set<String> DAUER_HINWEISE = Set.of(
-            "URLAUBSANTRAG", "EINGANG_FAELLIG", "AUSGANG_UEBERFAELLIG",
+            UrlaubsantraegeBenachrichtigungen.OFFEN, UrlaubsantraegeBenachrichtigungen.RUECKZUG, "EINGANG_FAELLIG", "AUSGANG_UEBERFAELLIG",
             "REKLAMATION", "MONATSABSCHLUSS", "SPRACHNACHRICHT", "VERPASSTER_ANRUF", "SICHERUNG", "UPDATE");
 
     private final BenachrichtigungErledigtRepository repository;
@@ -122,7 +128,7 @@ public class BenachrichtigungErledigtService {
     @Transactional
     public void aufraeumen() {
         int geloescht = repository.deleteAelterAls(
-                LocalDateTime.now().minusDays(AUFBEWAHREN_TAGE), NIE_AUFRAEUMEN_MUSTER);
+                LocalDateTime.now().minusDays(AUFBEWAHREN_TAGE), WEBSEITEN_ANFRAGEN_MUSTER, ABWESENHEIT_VORSCHLAG_MUSTER);
         if (geloescht > 0) {
             log.info("Glocke: {} alte erledigte Einträge gelöscht", geloescht);
         }

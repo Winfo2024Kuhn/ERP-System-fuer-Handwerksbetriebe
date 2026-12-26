@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.example.kalkulationsprogramm.config.NurAdminAmPc;
 import org.example.kalkulationsprogramm.domain.Abwesenheit;
 import org.example.kalkulationsprogramm.domain.AbwesenheitsTyp;
 import org.example.kalkulationsprogramm.dto.TeamAbwesenheitDto;
@@ -27,6 +28,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AbwesenheitController {
 
+    private static final String NUR_ADMIN = "Abwesenheiten trägt nur ein Admin ein. Deinen Urlaub beantragst du unter Urlaubsanträge.";
+
     private final AbwesenheitService abwesenheitService;
     private final TeamAbwesenheiten teamAbwesenheiten;
 
@@ -41,6 +44,7 @@ public class AbwesenheitController {
      * }
      */
     @PostMapping
+    @NurAdminAmPc(NUR_ADMIN)
     public ResponseEntity<?> bucheAbwesenheit(@RequestBody Map<String, Object> body) {
         Long mitarbeiterId;
         LocalDate datum;
@@ -126,6 +130,7 @@ public class AbwesenheitController {
      * Löscht eine Abwesenheit.
      */
     @DeleteMapping("/{id}")
+    @NurAdminAmPc(NUR_ADMIN)
     public ResponseEntity<?> loescheAbwesenheit(@PathVariable Long id) {
         try {
             abwesenheitService.loescheAbwesenheit(id);

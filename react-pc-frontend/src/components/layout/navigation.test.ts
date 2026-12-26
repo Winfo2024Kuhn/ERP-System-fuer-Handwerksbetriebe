@@ -18,12 +18,14 @@ describe('Reiter „Vorlagen & Stammdaten“', () => {
 });
 
 describe('Zeiterfassungs-Seiten', () => {
-    it('stammen genau aus der Menü-Gruppe „Zeiterfassung“', () => {
+    it('stammen aus der Menü-Gruppe „Zeiterfassung“, nur die Urlaubsanträge sind für jeden frei', () => {
         const ausMenue = NAVIGATION
             .find((kategorie) => kategorie.category === ZEITERFASSUNG_KATEGORIE)!
             .subgroups.flatMap((gruppe) => gruppe.items.map((eintrag) => eintrag.href));
-        expect([...ZEITERFASSUNG_PFADE].sort()).toEqual([...ausMenue].sort());
-        expect(ZEITERFASSUNG_PFADE.size).toBeGreaterThanOrEqual(8);
+        expect(ausMenue).toContain('/urlaubsantraege');
+        expect([...ZEITERFASSUNG_PFADE].sort()).toEqual(ausMenue.filter((pfad) => pfad !== '/urlaubsantraege').sort());
+        expect(ZEITERFASSUNG_PFADE.size).toBeGreaterThanOrEqual(7);
+        expect(istZeiterfassungPfad('/urlaubsantraege')).toBe(false);
     });
 
     it('erkennt alle Menü-Seiten der Gruppe und ihre Unterseiten', () => {

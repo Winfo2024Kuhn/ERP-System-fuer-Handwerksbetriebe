@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { kategorieFuerEintrag, type NotificationSummary, type RecentItemDto } from '../../components/layout/notification-helpers';
-import { EINTRAG_FARBEN, EINTRAG_ICONS, GRUPPEN, gruppeZuId, gruppiere, themaAusAdresse } from './gruppen';
+import { EINTRAG_AKTIONEN, EINTRAG_FARBEN, EINTRAG_ICONS, GRUPPEN, gruppeZuId, gruppiere, themaAusAdresse } from './gruppen';
 
 function eintrag(id: string, type: string, link = ''): RecentItemDto {
     return { id, type, title: id, subtitle: '', timestamp: '2026-10-11T02:00:17', link };
@@ -26,10 +26,37 @@ const SUMMARY: NotificationSummary = {
     ],
 };
 
+describe('Meine Anträge', () => {
+    const vorschlag = eintrag('ABWESENHEIT_VORSCHLAG:3', 'ABWESENHEIT_VORSCHLAG', '/email-einstellungen?reiter=abwesenheit&von=2026-12-23&bis=2027-01-10');
+    const entscheidung = eintrag('MEIN_URLAUB_ENTSCHEIDUNG:4:ABGELEHNT', 'MEIN_URLAUB_ENTSCHEIDUNG', '/urlaubsantraege?ansicht=meine');
+
+    it('fasst Vorschlag und Entscheidung in einem Thema zusammen, jeweils mit Flugzeug', () => {
+        expect(kategorieFuerEintrag(vorschlag)).toBe('MEIN_URLAUB');
+        expect(kategorieFuerEintrag(entscheidung)).toBe('MEIN_URLAUB');
+        const [gruppe] = gruppiere({ totalCount: 2, categories: [{ type: 'MEIN_URLAUB', label: 'Meine Anträge', count: 2, icon: 'Plane', link: '/urlaubsantraege?ansicht=meine' }], recentItems: [vorschlag, entscheidung] });
+        expect(gruppe).toMatchObject({ gruppe: { id: 'mein-urlaub', label: 'Meine Anträge' }, anzahl: 2, reste: [] });
+        expect(EINTRAG_ICONS.ABWESENHEIT_VORSCHLAG).toBe(EINTRAG_ICONS.URLAUBSANTRAG);
+        expect(EINTRAG_ICONS.MEIN_URLAUB_ENTSCHEIDUNG).toBe(EINTRAG_ICONS.URLAUBSANTRAG);
+    });
+
+    it('eine Rückzugsanfrage steht bei den Admins unter Personal, wie ein neuer Antrag', () => {
+        const zurueck = eintrag('URLAUBSANTRAG_RUECKZUG:9:2026-12-01T08:00:00', 'URLAUBSANTRAG_RUECKZUG', '/urlaubsantraege?ansicht=genehmigen&antragId=9');
+        expect(kategorieFuerEintrag(zurueck)).toBe('URLAUBSANTRAEGE');
+        const [gruppe] = gruppiere({ totalCount: 1, categories: [{ type: 'URLAUBSANTRAEGE', label: 'Offene Anträge', count: 1, icon: 'Plane', link: '/urlaubsantraege' }], recentItems: [zurueck] });
+        expect(gruppe).toMatchObject({ gruppe: { id: 'personal' }, anzahl: 1, reste: [] });
+        expect(EINTRAG_ICONS.URLAUBSANTRAG_RUECKZUG).toBeDefined();
+        expect(EINTRAG_FARBEN.URLAUBSANTRAG_RUECKZUG).toBeDefined();
+    });
+
+    it('der Vorschlag nennt seine Handlung und bleibt stehen, bis die Abwesenheit gespeichert ist', () => {
+        expect(EINTRAG_AKTIONEN.ABWESENHEIT_VORSCHLAG).toEqual({ text: 'Abwesenheit einstellen', wegklicken: 'Nicht nötig', bleibtBeimOeffnen: true });
+    });
+});
+
 describe('GRUPPEN', () => {
     it('„Sicherung & Updates“ steht ganz oben, danach die bisherige Reihenfolge', () => {
         expect(GRUPPEN.map(g => g.id)).toEqual([
-            'betrieb', 'webseite', 'telefon', 'zeiterfassung', 'posteingaenge', 'geschaeft', 'finanzen', 'termine', 'personal', 'lieferanten',
+            'betrieb', 'mein-urlaub', 'webseite', 'telefon', 'zeiterfassung', 'posteingaenge', 'geschaeft', 'finanzen', 'termine', 'personal', 'lieferanten',
         ]);
         expect(GRUPPEN[0]).toMatchObject({
             label: 'Sicherung & Updates',
@@ -46,7 +73,7 @@ describe('GRUPPEN', () => {
         expect([...alle].sort()).toEqual([
             'ANFRAGEN_WEBSEITE', 'AUSGANG_UEBERFAELLIG', 'BANKVERBINDUNG_NEU', 'BAUTAGEBUCH', 'EHEGATTENGEHALT_FEHLT', 'EINGANG_FAELLIG', 'EMAILS',
             'EMAILS_OFFERS', 'EMAILS_PROJECTS', 'EMAILS_SPAM_VERDACHT', 'EMAILS_SUPPLIERS', 'FREIGABEN_ANGENOMMEN', 'LIEFERSCHEINE',
-            'MONATSABSCHLUSS', 'RECHNUNGEN', 'REKLAMATIONEN', 'SICHERUNG', 'SPRACHNACHRICHTEN', 'TERMINE', 'UPDATE',
+            'MEIN_URLAUB', 'MONATSABSCHLUSS', 'RECHNUNGEN', 'REKLAMATIONEN', 'SICHERUNG', 'SPRACHNACHRICHTEN', 'TERMINE', 'UPDATE',
             'URLAUBSANTRAEGE', 'VERPASSTE_ANRUFE', 'ZEITEN_AUTO_BEENDET', 'ZEITEN_UEBERSCHNEIDUNG',
         ]);
     });

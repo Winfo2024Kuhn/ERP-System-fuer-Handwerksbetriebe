@@ -4,31 +4,24 @@ import jakarta.mail.MessagingException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.EmailAbsender;
-import org.example.kalkulationsprogramm.domain.EmailSignature;
 import org.example.kalkulationsprogramm.domain.OooReplyLog;
 import org.example.kalkulationsprogramm.domain.OutOfOfficeSchedule;
 import org.example.kalkulationsprogramm.repository.EmailAbsenderRepository;
 import org.example.kalkulationsprogramm.repository.OooReplyLogRepository;
-import org.example.kalkulationsprogramm.repository.OutOfOfficeScheduleRepository;
-import org.example.kalkulationsprogramm.util.EmailHtmlSanitizer;
+import org.example.kalkulationsprogramm.service.abwesenheit.AbwesenheitAuswahl;
+import org.example.kalkulationsprogramm.service.abwesenheit.AbwesenheitPostfach;
+import org.example.kalkulationsprogramm.service.abwesenheit.AbwesenheitSignatur;
+import org.example.kalkulationsprogramm.service.abwesenheit.AbwesenheitText;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.io.File;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Component
 @RequiredArgsConstructor
@@ -36,15 +29,9 @@ import java.util.regex.Pattern;
 public class OutOfOfficeResponder {
 
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Europe/Berlin");
-    private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("dd.MM.yyyy",
-            Locale.GERMAN);
-    private static final Pattern START_TOKEN = Pattern.compile("(?i)\\{\\{start}}");
-    private static final Pattern END_TOKEN = Pattern.compile("(?i)\\{\\{ende}}");
-    private static final Pattern TITLE_TOKEN = Pattern.compile("(?i)\\{\\{title}}");
-    private static final Pattern SUBJECT_TOKEN = Pattern.compile("(?i)\\{\\{subject}}");
 
-    private final OutOfOfficeScheduleRepository scheduleRepository;
-    private final EmailSignatureService emailSignatureService;
+    private final AbwesenheitAuswahl auswahl;
+    private final AbwesenheitSignatur signatur;
     private final SystemSettingsService systemSettingsService;
     private final OooReplyLogRepository replyLogRepository;
     private final EmailAbsenderRepository postfachRepository;
@@ -75,10 +62,11 @@ public class OutOfOfficeResponder {
      *   <li>E-Mail ist NICHT als Spam oder Newsletter klassifiziert.</li>
      *   <li>E-Mail ist KEINE Auto-Reply (Auto-Submitted/Precedence/List-Id) und
      *       der Absender ist keine System-/Bounce-/Test-Adresse (Loop-Schutz).</li>
-     *   <li>Es existiert ein aktiver Abwesenheitsplan für das Postfach, in dem die Mail
-     *       ankam, dessen Datum die <em>Sendezeit</em> der Mail einschließt (TZ Europe/Berlin).
-     *       Geantwortet wird aus genau diesem Postfach.</li>
-     *   <li>Innerhalb dieses Plans wurde an diesen Absender noch nicht geantwortet.</li>
+     *   <li>Für das Postfach, in dem die Mail ankam, gilt eine eingeschaltete Abwesenheit, deren
+     *       Zeitraum die <em>Sendezeit</em> der Mail einschließt (TZ Europe/Berlin). Welche bei
+     *       mehreren gewinnt, regelt {@link AbwesenheitAuswahl}. Geantwortet wird aus genau
+     *       diesem Postfach.</li>
+     *   <li>Über diese Abwesenheit hat der Absender noch keine Antwort bekommen.</li>
      * </ul>
      * Es gibt KEINE Beschränkung auf bekannte Kunden — die Auto-Reply geht an
      * jeden externen Absender, sofern er die Loop-Schutz-Filter passiert.
@@ -106,7 +94,7 @@ public class OutOfOfficeResponder {
         }
 
         Optional<EmailAbsender> postfach = postfachDerMail(incoming.postfachId());
-        if (postfach.isPresent() && !AbwesenheitsnotizService.antwortetAutomatisch(postfach.get())) {
+        if (postfach.isPresent() && !AbwesenheitPostfach.antwortetAutomatisch(postfach.get())) {
             return;
         }
 
@@ -114,13 +102,11 @@ public class OutOfOfficeResponder {
                 ? incoming.sentAt().atZone(ZoneId.systemDefault()).withZoneSameInstant(BUSINESS_ZONE).toLocalDate()
                 : LocalDate.now(BUSINESS_ZONE);
 
-        List<OutOfOfficeSchedule> passend = postfach
-                .map(p -> scheduleRepository.findAktiveFuerPostfach(p.getId(), referenceDate))
-                .orElseGet(() -> scheduleRepository.findAktiveOhnePostfach(referenceDate));
+        Optional<OutOfOfficeSchedule> passend = auswahl.finde(postfach, referenceDate);
         if (passend.isEmpty()) {
             return;
         }
-        OutOfOfficeSchedule schedule = passend.get(0);
+        OutOfOfficeSchedule schedule = passend.get();
         if (replyLogRepository.existsByScheduleIdAndSenderAddressIgnoreCase(schedule.getId(), sender)) {
             log.debug("OOO-Antwort an {} bereits versendet (Plan {}).", maskAddress(sender), schedule.getId());
             return;
@@ -155,16 +141,13 @@ public class OutOfOfficeResponder {
      */
     private void sendReply(OutOfOfficeSchedule schedule, EmailAbsender postfach, String sender,
                            String originalSubject) {
-        EmailSignature signature = schedule.getSignature();
-        String subject = buildSubject(schedule, originalSubject);
-        String htmlBody = buildBodyHtml(schedule, signature, originalSubject);
-        Map<String, File> inlineImages = signature != null
-                ? emailSignatureService.buildInlineCidFileMap(signature)
-                : Map.of();
+        String subject = AbwesenheitText.betreff(schedule, originalSubject);
+        AbwesenheitSignatur.Anhang anhang = signatur.zumSenden(schedule);
+        String htmlBody = AbwesenheitText.nachricht(schedule, originalSubject) + anhang.html();
         try {
             PostfachVersandService.Versand versand = postfachVersandService.versandUeber(postfach);
             versand.dienst().sendEmailAndReturnMessageIdWithInline(
-                    sender, null, versand.absenderAdresse(), subject, htmlBody, inlineImages, null, null);
+                    sender, null, versand.absenderAdresse(), subject, htmlBody, anhang.bilder(), null, null);
             log.info("Automatische Abwesenheitsantwort an {} versendet (Postfach {}).", maskAddress(sender),
                     postfach != null ? postfach.getId() : "Standard");
             recordReply(schedule.getId(), sender);
@@ -189,26 +172,15 @@ public class OutOfOfficeResponder {
     }
 
     /**
-     * Deaktiviert alle Abwesenheitspläne, deren Endzeitpunkt überschritten ist.
-     * Wird vom EmailImportService täglich getriggert, damit ein abgelaufener
-     * Plan nicht "active=true" in der UI stehen bleibt.
+     * Schaltet abgelaufene Abwesenheiten aus. Der EmailImportService ruft das stündlich auf, damit
+     * in der Oberfläche keine alte Abwesenheit als eingeschaltet stehen bleibt.
      */
-    @Transactional
     public int deactivateExpiredSchedules() {
-        LocalDate today = LocalDate.now(BUSINESS_ZONE);
-        var expired = scheduleRepository.findAll().stream()
-                .filter(OutOfOfficeSchedule::isActive)
-                .filter(s -> s.getEndAt() != null && s.getEndAt().isBefore(today))
-                .toList();
-        if (expired.isEmpty()) {
-            return 0;
+        int anzahl = auswahl.schalteAbgelaufeneAus();
+        if (anzahl > 0) {
+            log.info("{} abgelaufene Abwesenheiten automatisch ausgeschaltet.", anzahl);
         }
-        for (OutOfOfficeSchedule s : expired) {
-            s.setActive(false);
-        }
-        scheduleRepository.saveAll(expired);
-        log.info("{} abgelaufene Abwesenheitspläne automatisch deaktiviert.", expired.size());
-        return expired.size();
+        return anzahl;
     }
 
     private boolean isAutoReplyHeader(IncomingMail incoming) {
@@ -236,62 +208,6 @@ public class OutOfOfficeResponder {
                 || localPart.equals("do-not-reply")
                 || localPart.startsWith("bounce")
                 || localPart.startsWith("bounces");
-    }
-
-    private String buildSubject(OutOfOfficeSchedule schedule, String originalSubject) {
-        String template = Optional.ofNullable(schedule.getSubjectTemplate())
-                .filter(StringUtils::hasText)
-                .orElse("Automatische Antwort: {{subject}}");
-        String subject = applyTokens(template, schedule, originalSubject);
-        if (!StringUtils.hasText(subject.trim())) {
-            subject = "Automatische Antwort: " + Optional.ofNullable(schedule.getTitle()).orElse("");
-        }
-        return subject;
-    }
-
-    private String buildBodyHtml(OutOfOfficeSchedule schedule, EmailSignature signature, String originalSubject) {
-        String template = Optional.ofNullable(schedule.getBodyTemplate())
-                .filter(StringUtils::hasText)
-                .orElse("Ich bin vom {{start}} bis {{ende}} nicht erreichbar.");
-        String message = applyTokens(template, schedule, originalSubject);
-        // Body-Template kann seit dem Rich-Text-Editor in EmailSettings echtes HTML
-        // sein (Absaetze, Listen, eingebettete Signatur-Tabellen). Aeltere Eintraege
-        // sind reiner Plaintext. Heuristisch unterscheiden, damit Plaintext nicht
-        // als <pre>-escaped landet und HTML nicht doppelt-escaped beim Empfaenger.
-        String htmlBody = AbwesenheitsnotizService.siehtNachHtmlAus(message)
-                ? EmailHtmlSanitizer.sanitizeDetailHtml(message)
-                : EmailHtmlSanitizer.plainTextToHtml(message);
-        if (signature != null) {
-            String signatureHtml = emailSignatureService.renderSignatureHtmlForEmail(signature, null);
-            if (StringUtils.hasText(signatureHtml)) {
-                htmlBody = htmlBody + signatureHtml;
-            }
-        }
-        return htmlBody;
-    }
-
-    private String applyTokens(String template, OutOfOfficeSchedule schedule, String originalSubject) {
-        if (template == null) {
-            return "";
-        }
-        String value = template;
-        String start = formatDate(schedule.getStartAt());
-        String end = formatDate(schedule.getEndAt());
-        String title = Optional.ofNullable(schedule.getTitle()).orElse("");
-        String subject = Optional.ofNullable(originalSubject).orElse("");
-        // quoteReplacement: "$" und "\" im Betreff des Absenders sind Text, keine Gruppen-Verweise.
-        value = START_TOKEN.matcher(value).replaceAll(Matcher.quoteReplacement(Objects.requireNonNullElse(start, "")));
-        value = END_TOKEN.matcher(value).replaceAll(Matcher.quoteReplacement(Objects.requireNonNullElse(end, "")));
-        value = TITLE_TOKEN.matcher(value).replaceAll(Matcher.quoteReplacement(title));
-        value = SUBJECT_TOKEN.matcher(value).replaceAll(Matcher.quoteReplacement(subject));
-        return value;
-    }
-
-    private String formatDate(LocalDate value) {
-        if (value == null) {
-            return "";
-        }
-        return DATE_TIME_FORMATTER.format(value);
     }
 
     /**
@@ -335,7 +251,7 @@ public class OutOfOfficeResponder {
         }
         int at = address.indexOf('@');
         if (at <= 1) {
-            return address;
+            return "***" + (at < 0 ? "" : address.substring(at));
         }
         return address.charAt(0) + "***" + address.substring(at);
     }

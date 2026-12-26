@@ -2,10 +2,14 @@ package org.example.kalkulationsprogramm.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.config.MobilePrincipal;
+import org.example.kalkulationsprogramm.config.NurAdminAmPc;
 import org.example.kalkulationsprogramm.domain.Urlaubsantrag;
+import org.example.kalkulationsprogramm.dto.AntragDto;
+import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.dto.UrlaubsentscheidungDto;
 import org.example.kalkulationsprogramm.service.UrlaubsantragService;
 import org.example.kalkulationsprogramm.service.Urlaubskonto;
+import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -21,9 +25,13 @@ import java.util.function.Supplier;
 @RequiredArgsConstructor
 public class UrlaubsantragController {
 
+    /** Am PC stellt jeder seine eigenen Anträge über {@code /api/mein-urlaub}; alles für andere ist Sache der Admins. */
+    static final String NUR_ADMIN = "Anträge genehmigen darf nur ein Admin.";
+
     private final UrlaubsantragService service;
 
     @PostMapping("/api/urlaub/antraege")
+    @NurAdminAmPc(NUR_ADMIN)
     public ResponseEntity<?> createAntrag(@RequestBody Map<String, Object> body) {
         try {
             Number requestedMitarbeiterId = (Number) body.get("mitarbeiterId");
@@ -39,70 +47,64 @@ public class UrlaubsantragController {
             Urlaubsantrag.Typ typ = typStr != null ? Urlaubsantrag.Typ.valueOf(typStr) : Urlaubsantrag.Typ.URLAUB;
 
             return ResponseEntity.ok(service.createAntrag(mitarbeiterId, von, bis, bemerkung, typ));
-        } catch (IllegalStateException e) {
-            // Überlappungsfehler
+        } catch (IllegalStateException | UngueltigeEingabeException e) {
+            // Überschneidung, zu wenig Resturlaub oder unmöglicher Zeitraum; die Handy-App liest „error“
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }
 
+    /** Anträge aller Mitarbeiter, seitenweise je Stand. */
+    @GetMapping("/api/urlaub/antraege/seite")
+    @NurAdminAmPc(NUR_ADMIN)
+    public Seite<AntragDto> antraege(@RequestParam Urlaubsantrag.Status status, @RequestParam(defaultValue = "0") int seite,
+            @RequestParam(defaultValue = "25") int groesse) {
+        return service.antraege(status, seite, groesse);
+    }
+
+    /** Nur noch für ältere Stände der Handy-App: die eigenen Anträge. Am PC gibt es {@link #antraege}. */
     @GetMapping("/api/urlaub/antraege")
+    @NurAdminAmPc(NUR_ADMIN)
     public ResponseEntity<List<Urlaubsantrag>> getAntraege(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long mitarbeiterId,
             @RequestParam(required = false) Integer jahr) {
-
-        mitarbeiterId = MobilePrincipal.ownMitarbeiterId(mitarbeiterId);
-
-        // Mitarbeiter + Jahr Filter
-        if (mitarbeiterId != null && jahr != null) {
-            return ResponseEntity.ok(service.getAntraegeByMitarbeiterAndYear(mitarbeiterId, jahr));
+        if (MobilePrincipal.current() == null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Diese Liste gibt es nur in der Handy-App.");
         }
-
-        // Mitarbeiter + Status Filter
-        if (mitarbeiterId != null && status != null) {
+        Long eigeneId = MobilePrincipal.ownMitarbeiterId(mitarbeiterId);
+        if (jahr != null) {
+            return ResponseEntity.ok(service.getAntraegeByMitarbeiterAndYear(eigeneId, jahr));
+        }
+        if (status != null) {
             try {
-                Urlaubsantrag.Status antragStatus = Urlaubsantrag.Status.valueOf(status);
-                return ResponseEntity.ok(service.getAntraegeByMitarbeiterAndStatus(mitarbeiterId, antragStatus));
+                return ResponseEntity.ok(service.getAntraegeByMitarbeiterAndStatus(eigeneId, Urlaubsantrag.Status.valueOf(status)));
             } catch (IllegalArgumentException e) {
                 // Ungültiger Status, alle zurückgeben
             }
         }
-
-        // Nur Mitarbeiter
-        if (mitarbeiterId != null) {
-            return ResponseEntity.ok(service.getAntraegeByMitarbeiter(mitarbeiterId));
-        }
-
-        // Nur Status (für alle gültigen Status-Werte)
-        if (status != null && !status.isBlank()) {
-            try {
-                Urlaubsantrag.Status antragStatus = Urlaubsantrag.Status.valueOf(status);
-                return ResponseEntity.ok(service.getAntraegeByStatus(antragStatus));
-            } catch (IllegalArgumentException e) {
-                // Ungültiger Status, offene zurückgeben
-            }
-        }
-
-        // Default: offene Anträge
-        return ResponseEntity.ok(service.getOffeneAntraege());
+        return ResponseEntity.ok(service.getAntraegeByMitarbeiter(eigeneId));
     }
 
     @PutMapping("/api/urlaub/antraege/{id}/approve")
+    @NurAdminAmPc(NUR_ADMIN)
     public ResponseEntity<Urlaubsantrag> approveAntrag(@PathVariable Long id) {
         return ResponseEntity.ok(mitKlartextFehlern(() -> service.approveAntrag(id)));
     }
 
     @PutMapping("/api/urlaub/antraege/{id}/reject")
+    @NurAdminAmPc(NUR_ADMIN)
     public ResponseEntity<Urlaubsantrag> rejectAntrag(@PathVariable Long id) {
         return ResponseEntity.ok(mitKlartextFehlern(() -> service.rejectAntrag(id)));
     }
 
     /**
-     * Storno: Am PC nimmt das Büro offene und genehmigte Anträge zurück. Mit
+     * Storno: Am PC nimmt ein Admin offene und genehmigte Anträge zurück. Mit
      * Handy-Token darf ein Mitarbeiter nur seinen eigenen, noch offenen Antrag
-     * zurückziehen (MobileApiPolicy lässt die Route durch, die Fachregel steht hier).
+     * zurückziehen – das nutzen nur noch ältere Stände der App, die neue geht über
+     * {@code POST /api/mein-urlaub/antraege/{id}/zurueckziehen}.
      */
     @PutMapping("/api/urlaub/antraege/{id}/storno")
+    @NurAdminAmPc(NUR_ADMIN)
     public ResponseEntity<Urlaubsantrag> stornoAntrag(@PathVariable Long id) {
         MobilePrincipal mobile = MobilePrincipal.current();
         return ResponseEntity.ok(mitKlartextFehlern(() -> mobile != null
@@ -110,14 +112,16 @@ public class UrlaubsantragController {
                 : service.stornoAntrag(id)));
     }
 
-    /** Entscheidungen (genehmigt, abgelehnt, vom Büro storniert), die der Mitarbeiter noch nicht als gelesen markiert hat – für die Glocke der Handy-App. */
+    /** Entscheidungen (genehmigt, abgelehnt, vom Büro storniert, über das Zurückziehen), die der Mitarbeiter noch nicht als gelesen markiert hat – für die Glocke der Handy-App. */
     @GetMapping("/api/urlaub/antraege/neue-entscheidungen")
+    @NurAdminAmPc(NUR_ADMIN)
     public ResponseEntity<List<UrlaubsentscheidungDto>> neueEntscheidungen(@RequestParam Long mitarbeiterId) {
         return ResponseEntity.ok(service.neueEntscheidungen(MobilePrincipal.ownMitarbeiterId(mitarbeiterId)));
     }
 
     /** „Gelesen" an einer einzelnen Nachricht in der Glocke der Handy-App. */
     @PutMapping("/api/urlaub/antraege/{id}/entscheidung-gesehen")
+    @NurAdminAmPc(NUR_ADMIN)
     public ResponseEntity<Void> entscheidungGesehen(@PathVariable Long id) {
         MobilePrincipal mobile = MobilePrincipal.current();
         mitKlartextFehlern(() -> {

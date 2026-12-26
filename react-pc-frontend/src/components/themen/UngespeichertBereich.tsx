@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useNavigationsSperre } from '../../hooks/useNavigationsSperre';
 import { cn } from '../../lib/utils';
@@ -11,12 +11,25 @@ import { UngespeichertContext, type UngespeichertWache } from './useUngespeicher
  * Schließen des Fensters. Wechsel auf derselben Seite (Reiter, Thema) fragt
  * die Seite selbst über `wache.darfVerlassen`. Wartet ein Wechsel auf das
  * laufende Speichern, steht das sichtbar unten in der Mitte.
+ *
+ * Liegen mehrere Bereiche auf einer Seite (z. B. je Reiter einer), kommt ein
+ * gemeinsamer außen herum: Seitenwechsel fragt dann nur der äußere, einmal für
+ * alles. Der Router lässt ohnehin nur eine Sperre zugleich gelten.
  */
 export function UngespeichertBereich({ wache, children }: { wache: UngespeichertWache; children: ReactNode }) {
+    const aussen = useContext(UngespeichertContext)?.anmelden;
+    const { anmelden } = wache;
+    const gemeinsam = useMemo<UngespeichertWache>(() => (aussen ? {
+        ...wache,
+        anmelden: (id, optionen) => {
+            const abmelden = [anmelden(id, optionen), aussen(id, optionen)];
+            return () => abmelden.forEach((ab) => ab());
+        },
+    } : wache), [wache, anmelden, aussen]);
     return (
-        <UngespeichertContext.Provider value={wache}>
+        <UngespeichertContext.Provider value={gemeinsam}>
             {/* Erst bei Bedarf einhängen: Die Sperre braucht einen Data-Router. */}
-            {wache.offen && <SeitenSperre wache={wache} />}
+            {wache.offen && !aussen && <SeitenSperre wache={wache} />}
             {children}
             {wache.wartet && <WarteHinweis onHierBleiben={wache.hierBleiben} />}
         </UngespeichertContext.Provider>

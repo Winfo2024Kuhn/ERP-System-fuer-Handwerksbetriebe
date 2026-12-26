@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { CalendarDays, CalendarRange, ClipboardCheck, ExternalLink, StickyNote, User } from 'lucide-react';
-import { useZeiterfassungSichtbarkeit } from '../zeiterfassung/useZeiterfassungSichtbarkeit';
+import { useAuth } from '../../auth/AuthContext';
 import { DetailZeile } from './detailTeile';
 import type { AbwesenheitBlock, Feiertag } from './kalenderTypen';
 import { anzahlTage, datumLang, zeitraumText } from './kalenderZeit';
@@ -22,7 +22,8 @@ function antragStatusText(status: string): string {
  * Antrag und Notiz. „Abwesend“ (Grund nicht sichtbar) zeigt nur Person und Zeitraum.
  */
 export function AbwesenheitDetailInhalt({ block }: { block: AbwesenheitBlock }) {
-    const darfZeiterfassungSehen = useZeiterfassungSichtbarkeit() === true;
+    // Anträge anderer sieht nur ein Admin; alle übrigen landen auf derselben Seite bei ihren eigenen.
+    const { isAdmin } = useAuth();
     const nurGrob = block.art === 'ABWESEND';
     return (
         <div className="divide-y divide-slate-100">
@@ -37,7 +38,7 @@ export function AbwesenheitDetailInhalt({ block }: { block: AbwesenheitBlock }) 
             {!nurGrob && block.notiz && (
                 <DetailZeile Icon={StickyNote} beschriftung="Notiz"><p className="whitespace-pre-line">{block.notiz}</p></DetailZeile>
             )}
-            {!nurGrob && block.urlaubsantragId != null && darfZeiterfassungSehen && (
+            {!nurGrob && block.urlaubsantragId != null && isAdmin && (
                 <div className="pt-4">
                     <Link
                         to="/urlaubsantraege"

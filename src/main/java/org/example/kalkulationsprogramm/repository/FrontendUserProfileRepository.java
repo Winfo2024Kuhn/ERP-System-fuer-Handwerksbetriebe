@@ -10,8 +10,13 @@ import org.example.kalkulationsprogramm.domain.FrontendUserRole;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
+
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 
 public interface FrontendUserProfileRepository extends JpaRepository<FrontendUserProfile, Long> {
 
@@ -64,6 +69,29 @@ public interface FrontendUserProfileRepository extends JpaRepository<FrontendUse
     /** IDs der aktiven Benutzer, sortiert nach Name; die Seite holt danach die Benutzer selbst. */
     @Query("SELECT p.id FROM FrontendUserProfile p WHERE p.active = true ORDER BY LOWER(p.displayName) ASC, p.id ASC")
     Page<Long> findAktiveIdsNachName(Pageable seite);
+
+    /**
+     * Wie {@link #findAktiveIdsNachName}, nur Benutzer, deren Anzeigename oder Mitarbeiter-Name zum Muster passt.
+     *
+     * @param muster Kleinbuchstaben, aus {@link org.example.kalkulationsprogramm.util.LikeMuster#enthaelt}
+     */
+    @Query("SELECT p.id FROM FrontendUserProfile p LEFT JOIN p.mitarbeiter m WHERE p.active = true "
+            + "AND (LOWER(p.displayName) LIKE :muster ESCAPE '\\' "
+            + "OR LOWER(CONCAT(COALESCE(m.vorname, ''), ' ', COALESCE(m.nachname, ''))) LIKE :muster ESCAPE '\\') "
+            + "ORDER BY LOWER(p.displayName) ASC, p.id ASC")
+    Page<Long> findAktiveIdsNachNameUndSuche(@Param("muster") String muster, Pageable seite);
+
+    /** Höchstens so lange (ms) wartet {@link #findAktivenZumSperren} auf eine gesperrte Zeile. */
+    String SPERRE_WARTEN_MS = "5000";
+
+    /**
+     * Aktiver Benutzer mit Zeilensperre: Wer zu ihm etwas speichert, das sich nicht überschneiden darf (Abwesenheiten),
+     * kommt nacheinander dran, auch bei einem Doppelklick.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = SPERRE_WARTEN_MS))
+    @Query("SELECT p FROM FrontendUserProfile p WHERE p.id = :id AND p.active = true")
+    Optional<FrontendUserProfile> findAktivenZumSperren(@Param("id") Long id);
 
     @Query("SELECT p.id FROM FrontendUserProfile p WHERE p.mitarbeiter.id = :mitarbeiterId")
     List<Long> findIdsByMitarbeiter(@Param("mitarbeiterId") Long mitarbeiterId);

@@ -114,8 +114,8 @@ export function gesendeterBody(mock: ReturnType<typeof stubbeSignaturApi>, pfad:
 }
 
 /** Zeigt ein Element mit allem, was die Signatur-Ansichten brauchen (Data-Router für die Verlassen-Rückfrage). */
-export function zeigeMitUmgebung(element: ReactNode) {
-    const router = createMemoryRouter([{ path: '/', element }, { path: '*', element: <p>Andere Seite</p> }]);
+export function zeigeMitUmgebung(element: ReactNode, adresse = '/') {
+    const router = createMemoryRouter([{ path: '/', element }, { path: '*', element: <p>Andere Seite</p> }], { initialEntries: [adresse] });
     render(<ToastProvider><ConfirmProvider><AuthProvider><RouterProvider router={router} /></AuthProvider></ConfirmProvider></ToastProvider>);
     return router;
 }

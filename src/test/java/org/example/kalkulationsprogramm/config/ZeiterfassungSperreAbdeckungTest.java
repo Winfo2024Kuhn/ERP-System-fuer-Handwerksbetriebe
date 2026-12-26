@@ -10,6 +10,7 @@ import org.example.kalkulationsprogramm.controller.DatevExportController;
 import org.example.kalkulationsprogramm.controller.DatevKonfigurationController;
 import org.example.kalkulationsprogramm.controller.FeiertagController;
 import org.example.kalkulationsprogramm.controller.LangzeitkrankmeldungController;
+import org.example.kalkulationsprogramm.controller.MeinUrlaubController;
 import org.example.kalkulationsprogramm.controller.MitarbeiterSaldoController;
 import org.example.kalkulationsprogramm.controller.MonatsabschlussController;
 import org.example.kalkulationsprogramm.controller.MonatsabschlussUebersichtController;
@@ -39,7 +40,9 @@ class ZeiterfassungSperreAbdeckungTest {
             ZeitkontoController.class, ProjektZeitauswertungController.class, MitarbeiterSaldoController.class, MonatsabschlussController.class,
             MonatsabschlussUebersichtController.class, DatevExportController.class, DatevKonfigurationController.class,
             ZeitkontenmodellController.class, ZeitkontoKorrekturController.class, UrlaubsantragController.class,
-            AbwesenheitController.class, LangzeitkrankmeldungController.class);
+            AbwesenheitController.class, LangzeitkrankmeldungController.class,
+            // Ausdrücklich frei: „Meine Anträge“ liefert nur die eigenen Daten des Angemeldeten.
+            MeinUrlaubController.class);
 
     private final AntPathMatcher matcher = new AntPathMatcher();
 
@@ -59,6 +62,13 @@ class ZeiterfassungSperreAbdeckungTest {
             }
         }
         assertThat(ungeschuetzt).as("Endpunkte ohne Zeiterfassungs-Sperre").isEmpty();
+    }
+
+    @Test
+    void frei_istNurWasNiemandemFremdeDatenZeigt() {
+        // Eine neue Ausnahme ist eine bewusste Entscheidung: hier und in FREIE_PFADE begründen.
+        assertThat(ZeiterfassungZugriffInterceptor.FREIE_PFADE).containsExactlyInAnyOrder("/api/zeitverwaltung/sichtbarkeit",
+                "/api/zeitverwaltung/feiertage/zwischen", "/api/abwesenheit/team", "/api/mein-urlaub/**");
     }
 
     @Test

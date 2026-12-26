@@ -84,9 +84,6 @@ class MobileUrlaubsantragSecurityTest {
     @ParameterizedTest
     @ValueSource(strings = {"", "?mitarbeiterId=7", "?jahr=2026", "?status=OFFEN", "?status=UNBEKANNT"})
     void lesendeAnfragenOhneIdKoennenKeineFremdenAntraegeAuflisten(String query) throws Exception {
-        // Ein versehentlicher Wechsel auf die Büro-Abfrage würde beide Mitarbeiter offenlegen.
-        when(service.getOffeneAntraege()).thenReturn(List.of(antrag(7), antrag(8)));
-        when(service.getAntraegeByStatus(Urlaubsantrag.Status.OFFEN)).thenReturn(List.of(antrag(7), antrag(8)));
         when(service.getAntraegeByMitarbeiter(7L)).thenReturn(List.of(antrag(7)));
         when(service.getAntraegeByMitarbeiterAndYear(7L, 2026)).thenReturn(List.of(antrag(7)));
         when(service.getAntraegeByMitarbeiterAndStatus(7L, Urlaubsantrag.Status.OFFEN)).thenReturn(List.of(antrag(7)));
@@ -147,7 +144,7 @@ class MobileUrlaubsantragSecurityTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "ADMIN")
     void desktopAntragOhneMitarbeiterIstEinEingabefehler() throws Exception {
         mvc.perform(post("/api/urlaub/antraege").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"von\":\"2026-10-12\",\"bis\":\"2026-10-13\"}"))
@@ -198,13 +195,10 @@ class MobileUrlaubsantragSecurityTest {
     }
 
     @Test
-    @WithMockUser
-    void desktopSessionDarfWeiterhinAlleAntraegeLesenUndMitCsrfSchreiben() throws Exception {
-        when(service.getOffeneAntraege()).thenReturn(List.of(antrag(7), antrag(8)));
+    @WithMockUser(roles = "ADMIN")
+    void desktopAdminDarfMitCsrfSchreiben() throws Exception {
         when(service.createAntrag(eq(8L), any(), any(), any(), eq(Urlaubsantrag.Typ.URLAUB))).thenReturn(antrag(8));
         when(service.approveAntrag(80L)).thenReturn(antrag(8));
-        mvc.perform(get("/api/urlaub/antraege"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
         mvc.perform(post("/api/urlaub/antraege").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"mitarbeiterId\":8,\"von\":\"2026-10-12\",\"bis\":\"2026-10-13\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.mitarbeiter.id").value(8));

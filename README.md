@@ -56,7 +56,7 @@ Die Demo ist ein erfundener Metallbaubetrieb: 3 Anfragen, 5 laufende und 30 abge
 | **Kalkulation** | Leistungskatalog mit Produktkategorien. Aus abgeschlossenen Projekten berechnet eine lineare Regression Fixzeit und Zeit pro Einheit, aufgeteilt nach Arbeitsgang. |
 | **Zeiterfassung** | Web-App fürs Handy: stempeln auf Projekt, Kategorie und Arbeitsgang, offline mit späterem Abgleich. Zeitkonten, Urlaub und Abwesenheit, Feiertage, Monatsabschluss, Export für die Lohnabrechnung (DATEV LODAS). |
 | **Einkauf** | Bedarf, Bestellanfragen und Bestellungen. Lieferantenrechnungen und Lieferscheine kommen aus dem Postfach, werden erkannt (ZUGFeRD-XML, sonst KI) und auf Projekte und Kostenstellen verteilt. |
-| **Kommunikation** | E-Mail-Zentrale mit mehreren Postfächern und Sichtbarkeit nach Abteilung, Textvorlagen, Signaturen, Abwesenheitsnotiz, FRITZ!Box-Anrufliste. Beiträge für den Bereich „Aktuelles“ auf der Firmen-Website. |
+| **Kommunikation** | E-Mail-Zentrale mit mehreren Postfächern und Sichtbarkeit nach Abteilung, Textvorlagen, Signaturen, automatische Antwort bei Abwesenheit je Benutzer und bei Firmenurlaub, FRITZ!Box-Anrufliste. Beiträge für den Bereich „Aktuelles“ auf der Firmen-Website. |
 | **Finanzen** | Erfolgsanalyse mit Vorjahresvergleich, offene Posten und Mahnwesen, Kasse und Belege, Kostenstellen, Nebenkostenabrechnung für vermietete Objekte. |
 
 ## Oberfläche

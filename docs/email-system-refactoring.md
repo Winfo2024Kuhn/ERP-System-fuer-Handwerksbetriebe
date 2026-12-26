@@ -11,7 +11,7 @@
 |---|---|---|
 | **Kommunikation › E-Mail › E-Mail Center** (`/emails/inbox`) | alle | Mails lesen, schreiben, beantworten, zuordnen |
 | **Kommunikation › E-Mail › E-Mail Vorlagen** (`/email-textvorlagen`, Seite „E-MAIL-TEXTVORLAGEN“) | alle | Texte für Angebote, Rechnungen, Mahnungen, Webseiten-Anfragen |
-| **Kommunikation › E-Mail › E-Mail-Einstellungen** (`/email-einstellungen`) | alle | Reiter „Signaturen“ und „Abwesenheitsnotizen“ |
+| **Kommunikation › E-Mail › E-Mail-Einstellungen** (`/email-einstellungen`) | alle | Reiter „Signaturen“ und „Abwesenheit“ |
 | **Vorlagen & Stammdaten › Administration › Einstellungen** → Reiter **„E-Mail“** → „Postfächer“ | Admin | Postfächer anlegen, Zugangsdaten, Hauptpostfach |
 | **Einstellungen** → Reiter **„Abteilungen & Rechte“** → „E-Mail-Postfächer – wer sieht welches Postfach?“ | Admin | Sichtbarkeit je Abteilung und Benutzer |
 | Benutzermenü → **„Benutzer verwalten“** → Feld „Eigenes Postfach“ | Admin | Einem Benutzer sein Postfach zuordnen |
@@ -24,7 +24,7 @@
 - **Zuordnen:** Im Menü einer Mail **„Zuordnen“** → Fenster „E-Mail zuordnen“ → Projekt oder Anfrage wählen. Mails von Lieferanten und Steuerberatern ordnet das Programm meist selbst zu.
 - **Spam:** „Als Spam markieren“ bzw. „Kein Spam“ verschiebt die Mail und merkt sich die Entscheidung (der Filter lernt dabei nicht). Zugeordnete Mails (Projekt, Anfrage, Lieferant, Steuerberater) lassen sich nicht als Spam markieren. **„Absender sperren“** setzt die Adresse auf eine Sperrliste und verschiebt seine Mails nach Spam; künftige Mails von ihr werden weiter gespeichert und landen gleich im Spam. Gelöscht wird nichts, „Kein Spam“ hebt die Sperre wieder auf. Eigene Adressen (Postfächer, Versand-Zugang) und gesendete Mails lassen sich nicht sperren.
 - **Signatur:** Der Admin legt unter E-Mail-Einstellungen → „Signaturen“ einmal den Firmenstandard fest. Danach hat jeder Benutzer automatisch seine Signatur unter jeder neuen E-Mail; persönliche Angaben und Foto kann er selbst anpassen.
-- **Abwesenheit:** E-Mail-Einstellungen → „Abwesenheitsnotizen“ → **„Neue Abwesenheit“** → Zeitraum und Text eintragen, unter **„Gilt für diese Postfächer“** die Postfächer wählen.
+- **Abwesenheit:** E-Mail-Einstellungen → „Abwesenheit“ → **„Neue Abwesenheit“** → „Von“ und „Bis“ → „Speichern“. Nachricht, Betreff und Signatur sind vorbelegt. Firmenurlaub für alle Postfächer stellt ein Admin unter „Firmenurlaub“ ein.
 
 ---
 
@@ -48,7 +48,7 @@ Jede Mail wird **einmal** gespeichert (Tabelle `email`, eindeutig über die `mes
 | `EmailTextTemplate` | `dokumentTyp`, `kategorie`, `name`, `subjectTemplate`, `htmlBody`, `aktiv` | E-Mail-Vorlagen |
 | `EmailDraft` (+ `EmailDraftAttachment`) | Empfänger, Betreff, Text, Postfach, Bezug (Antwort, Projekt, Anfrage, Dokument), Anhänge als Bytes | Entwürfe |
 | `EmailBlacklistEntry` | `emailAddress`, `blockedAt`, `blockedBy` | Gesperrte Absender |
-| `OutOfOfficeSchedule` (+ `OooReplyLog`) | `title`, `startAt`, `endAt`, `subjectTemplate`, `bodyTemplate`, `postfaecher`, `active` | Abwesenheitsnotizen und wer schon eine Antwort bekam |
+| `OutOfOfficeSchedule` (+ `OooReplyLog`) | `title`, `startAt`, `endAt`, `subjectTemplate`, `bodyTemplate`, `active`, `benutzer` (persönlich) oder `allePostfaecher`/`postfaecher` (Betrieb), `signaturAnhaengen` | Abwesenheiten und wer schon eine Antwort bekam |
 
 Der eigene Postfach-Bezug eines Benutzers steht in `FrontendUserProfile.emailAbsender`, seine Standard-Signatur in `FrontendUserProfile.defaultSignature`. Ein Kunde hat keinen eigenen Mail-Verweis; Kundenmails laufen über Projekt oder Anfrage.
 
@@ -74,7 +74,7 @@ Passwörter werden verschlüsselt gespeichert (AES-GCM, Schlüssel `mail.credent
 
 ## 4. Abruf (Import)
 
-`EmailImportService.importNewEmails()` läuft **alle 60 Sekunden** (`@Scheduled(fixedDelay = 60_000)`), aber nur wenn `email.features.enabled=true`. In `application.properties` und `application-docker.properties` steht der Schalter auf `false`; im Betrieb wird er über die Umgebungsvariable `EMAIL_FEATURES_ENABLED='true'` eingeschaltet (siehe `deployment/docker-server/README.md`). Derselbe Schalter steuert die stündliche Abschaltung abgelaufener Abwesenheitsnotizen und die nächtliche Aufräumung.
+`EmailImportService.importNewEmails()` läuft **alle 60 Sekunden** (`@Scheduled(fixedDelay = 60_000)`), aber nur wenn `email.features.enabled=true`. In `application.properties` und `application-docker.properties` steht der Schalter auf `false`; im Betrieb wird er über die Umgebungsvariable `EMAIL_FEATURES_ENABLED='true'` eingeschaltet (siehe `deployment/docker-server/README.md`). Derselbe Schalter steuert die stündliche Abschaltung abgelaufener Abwesenheiten und die nächtliche Aufräumung.
 
 Ablauf je Lauf:
 
@@ -85,7 +85,7 @@ Ablauf je Lauf:
 5. **Verlauf:** zuerst über `In-Reply-To`/`References`, sonst über Betreff und Beteiligte. Eine Antwort erbt die Zuordnung der Ursprungsmail.
 6. **Newsletter** erkennt das Programm am `List-Unsubscribe`-Kopf (nicht bei Lieferanten).
 7. **Nachbearbeitung** nicht zugeordneter Mails, siehe Abschnitt 5.
-8. **Abwesenheitsnotiz** auslösen (Abschnitt 8).
+8. **Automatische Antwort** bei Abwesenheit auslösen (Abschnitt 8).
 9. **Rückläufer** („unzustellbar“, „nicht zustellbar“ …): Nur dauerhafte Fehler zählen; die eigene Mail wird als `UNZUSTELLBAR` markiert und zeigt im Verlauf „Nicht angekommen“.
 
 **Nichts wird gelöscht:** Den nächtlichen Löschlauf gibt es nicht mehr (Issue #385). Papierkorb, Spam und Newsletter bleiben, auch auf dem Mailserver; der Papierkorb ist die Endstation. Damit die Ordner trotzdem übersichtlich bleiben, zeigen Spam und Newsletter nur Mails, die in den letzten 30 Tagen dort einsortiert wurden, der Papierkorb nur Mails, die in den letzten 30 Tagen gelöscht wurden (Issue #386, `FristOrdner`). Ältere Mails sind nur ausgeblendet: Die Suche findet sie weiter, Zähler und „Alle als gelesen markieren“ beachten dieselbe Frist. Spam und Newsletter melden sich nie in der Glocke. Wird ein Absender als Kunde, Lieferant, Steuerberater oder Ansprechpartner eingetragen, kommen seine Mails, die die Erkennung automatisch als Spam einsortiert hat, geschützt zurück in den Posteingang; was jemand von Hand als Spam markiert hat, bleibt Spam. Ablage und Papierkorb ändert nur der Einordnungs-Kern (`service/einordnung/EinordnungService`), siehe „Spam-Einordnung“ in `BACKEND_ARCH.md`.
@@ -143,15 +143,18 @@ Ort: **Kommunikation › E-Mail › E-Mail-Einstellungen** → Reiter **„Signa
 
 ---
 
-## 8. Abwesenheitsnotizen
+## 8. Abwesenheit und Firmenurlaub
 
-Ort: **E-Mail-Einstellungen** → Reiter **„Abwesenheitsnotizen“** → „Neue Abwesenheit“ bzw. „Abwesenheit planen“.
+Ort: **E-Mail-Einstellungen** → Reiter **„Abwesenheit“** (`?reiter=abwesenheit`, mit `&von=&bis=` vorbefüllt). Bedienung: [benutzer/email-center.md](benutzer/email-center.md).
 
-- **Wer darf was:** Administratoren für jedes aktive Postfach; alle anderen für ihr eigenes Postfach und für allgemeine Postfächer, die sie sehen. Nie für auslaufende Postfächer oder das reine Rechnungs-Postfach.
-- **Antwort:** aus dem Postfach, in dem die Mail ankam – **einmal je Absender und Notiz**.
-- **Keine Antwort** auf automatische Mails, System- und eigene Adressen, Spam und Newsletter.
-- **Platzhalter:** `{{subject}}`, `{{title}}`, `{{start}}`, `{{ende}}`; Betreff-Vorschlag „Automatische Antwort: {{subject}}“.
-- Abgelaufene Notizen schaltet das Programm stündlich ab.
+- **Persönlich:** Jeder Benutzer stellt seine eigene Abwesenheit ein, ein Admin auch die der anderen. Sie gilt immer für das Postfach, das dem Benutzer gerade zugeordnet ist, und nur, solange er aktiv ist.
+- **Betrieb:** Firmenurlaub für alle Postfächer (nur Admins, auch später angelegte Postfächer zählen dazu) oder für gewählte allgemeine Postfächer. Wer kein Admin ist, wählt nur allgemeine Postfächer, die er sieht.
+- **Welche gilt, wenn mehrere passen:** persönliche > Betrieb für genau dieses Postfach > alle Postfächer > Altbestand ohne Postfach (Standard-Konto). Innerhalb einer Stufe die zuletzt beginnende. Es antwortet nur diese eine.
+- **Antwort:** aus dem Postfach, in dem die Mail ankam – **einmal je Absender und Abwesenheit**. Bekommt eine Abwesenheit einen ganz neuen Zeitraum, zählt das neu; beim Verlängern oder Verkürzen nicht.
+- **Keine Antwort** auf automatische Mails, System- und eigene Adressen, Spam und Newsletter, und nie aus auslaufenden Postfächern oder dem reinen Rechnungs-Postfach.
+- **Signatur:** kommt beim Senden frisch dazu, wenn „Signatur anhängen“ an ist: persönlich die eigene, beim Betrieb die für automatische E-Mails.
+- **Platzhalter:** `{{subject}}`, `{{start}}`, `{{ende}}`; Betreff-Vorschlag „Automatische Antwort: {{subject}}“. Der interne Titel geht nie raus; `{{title}}` verschwindet beim Speichern; in alten Notizen, die noch niemand gespeichert hat, wird daraus immer „Abwesenheit“.
+- Abgelaufene schaltet das Programm stündlich aus. Zu genehmigtem Urlaub schlägt die Glocke die Abwesenheit vor (`AbwesenheitVorschlag`), eingestellt wird sie immer von Hand.
 
 ---
 
@@ -187,7 +190,7 @@ Ort: **Kommunikation › E-Mail › E-Mail Vorlagen**. Je Dokumenttyp eine Vorla
 | `/api/email/template` | Vorlage für einen Dokumenttyp rendern (`anrede` = Anrede-Art als Rohwert, z. B. `HERR`) |
 | `/api/email/signatures` | `/firmenstandard`, `/benutzer/**`, `/automatische-mails`, `/eigenes-html/**`, `/ki/**` (Admin), `/meine`, `/vorschau`, `/layouts`, `/default`, Bilder alter Signaturen |
 | `/api/email-textvorlagen` | Vorlagen-CRUD, `/dokumenttypen`, `/placeholders` |
-| `/api/email/outofoffice` | Abwesenheitsnotizen, `/postfaecher` |
+| `/api/email/abwesenheit` | `/meine` (jeder für sich), `/benutzer/**` (Admin), `/betrieb` (Firmenurlaub und allgemeine Postfächer) |
 | `/api/email-ki` | `GET /status`, `POST /classify/{id}`, `/classify-and-assign/{id}` |
 | `/api/postfaecher` (nur Admin) | Postfächer anlegen, ändern, löschen, `/{id}/sichtbarkeit`, `/test` |
 
@@ -214,7 +217,7 @@ Server, Benutzernamen und Passwörter der Postfächer werden in der Oberfläche 
 |---|---|
 | `EmailImportService` | Abruf je Postfach, Nachbearbeitung, Abwesenheits-Job |
 | `EmailThreadZuordnung`, `EmailNachrichtLeser`, `EmailAnhangSpeicher`, `ImapAbrufFehler` | Verlauf (Original-Mail über Kopfzeilen/Betreff), Text und Kopfzeilen lesen, Anhänge ablegen, Abruf-Fehler einordnen |
-| `EmailAusNachricht`, `EmailPostfachErgaenzung` | Neue Mail aus der Nachricht bauen (Absender, Empfänger, Antwort-an, Prüfergebnisse, Datum) und melden, ob sie eine Abmelde-Kopfzeile hat; Sperrliste und Newsletter entscheidet danach der Einordnungs-Kern; bekannte Mail in einem weiteren Postfach ergänzen samt Abwesenheitsnotiz – beide ohne eigene Transaktion, innerhalb von `importMessage` |
+| `EmailAusNachricht`, `EmailPostfachErgaenzung` | Neue Mail aus der Nachricht bauen (Absender, Empfänger, Antwort-an, Prüfergebnisse, Datum) und melden, ob sie eine Abmelde-Kopfzeile hat; Sperrliste und Newsletter entscheidet danach der Einordnungs-Kern; bekannte Mail in einem weiteren Postfach ergänzen samt automatischer Antwort bei Abwesenheit – beide ohne eigene Transaktion, innerhalb von `importMessage` |
 | `EmailNachlaeufe` | Nachläufe über alte Mails: Thread-Backfill und -Bereinigung, Steuerberater-Scan (ohne KI), Anhang-Namen |
 | `EmailWiedererkennung` | Bekannte Message-ID nur mit gleichem Absender und Betreff zuordnen |
 | `EmailAutoAssignmentService`, `SteuerberaterEmailProcessingService` | Automatische Zuordnung |
@@ -228,7 +231,7 @@ Server, Benutzernamen und Passwörter der Postfächer werden in der Oberfläche 
 | `AusgangsmailService`, `SentMailArchiver` | Gesendete Mails speichern und in „Gesendet“ ablegen |
 | `service/signatur/` (`FirmenstandardService`, `SignaturAbgleich`, `PersonSignaturService`, `AutomatischeMailSignaturService`, `SignaturKiService`) | Signaturen festlegen und je Benutzer erzeugen |
 | `EmailSignaturVerwaltungService`, `EmailSignatureService` | Wer sieht welche Signatur; Signatur an Mails anhängen |
-| `AbwesenheitsnotizService`, `OutOfOfficeResponder` | Abwesenheitsnotizen |
+| `service/abwesenheit/`, `OutOfOfficeResponder` | Abwesenheiten pflegen (`PersoenlicheAbwesenheitService`, `BetriebsAbwesenheitService`), die passende je Mail finden (`AbwesenheitAuswahl`), antworten |
 | `EmailTextTemplateService` | E-Mail-Vorlagen |
 | `EmailReiterService`, `EmailReiterEintraege`, `EmailReiterRepository` | E-Mail-Reiter der Detailseiten: Verläufe, Suche, Seiten, Zähler |
 | `UnifiedEmailController`, `EmailController`, `EmailDraftController`, `PostfachController` | REST-API |

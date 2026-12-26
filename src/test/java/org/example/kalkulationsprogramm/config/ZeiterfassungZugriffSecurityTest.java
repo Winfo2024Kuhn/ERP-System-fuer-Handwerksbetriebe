@@ -76,7 +76,6 @@ class ZeiterfassungZugriffSecurityTest {
         handy.setId(7L);
         handy.setAktiv(true);
         when(anmeldeCodes.findeAktiven(TOKEN)).thenReturn(Optional.of(handy));
-        when(urlaubsantragService.getOffeneAntraege()).thenReturn(List.of());
         when(urlaubsantragService.getAntraegeByMitarbeiter(any())).thenReturn(List.of());
         when(teamAbwesenheiten.fuerZeitraum(any(), any(), any())).thenReturn(List.of());
     }
@@ -104,10 +103,10 @@ class ZeiterfassungZugriffSecurityTest {
         FrontendUserPrincipal max = pcBenutzer(false);
 
         mvc.perform(get("/api/urlaub/antraege").with(user(max)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/abwesenheit/mitarbeiter/7").with(user(max)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value(ZeiterfassungZugriffInterceptor.MELDUNG));
-        mvc.perform(get("/api/abwesenheit/mitarbeiter/7").with(user(max)))
-                .andExpect(status().isForbidden());
         mvc.perform(get("/api/zeitkonto/korrekturen/mitarbeiter/7").with(user(max)))
                 .andExpect(status().isForbidden());
 
@@ -117,7 +116,7 @@ class ZeiterfassungZugriffSecurityTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.darfZeiterfassungSehen").value(false));
 
-        verify(urlaubsantragService, never()).getOffeneAntraege();
+        org.mockito.Mockito.verifyNoInteractions(urlaubsantragService);
     }
 
     @Test
@@ -159,10 +158,10 @@ class ZeiterfassungZugriffSecurityTest {
     void mitRecht_zeiterfassungsDatenErreichbar() throws Exception {
         FrontendUserPrincipal max = pcBenutzer(true);
 
-        mvc.perform(get("/api/urlaub/antraege").with(user(max))).andExpect(status().isOk());
+        mvc.perform(get("/api/abwesenheit/mitarbeiter/7").with(user(max))).andExpect(status().isOk());
         mvc.perform(get("/api/zeitverwaltung/sichtbarkeit").with(user(max)))
                 .andExpect(jsonPath("$.darfZeiterfassungSehen").value(true));
-        verify(urlaubsantragService).getOffeneAntraege();
+        verify(abwesenheitService).getAbwesenheitenByMitarbeiter(7L);
     }
 
     @Test
@@ -170,7 +169,7 @@ class ZeiterfassungZugriffSecurityTest {
         FrontendUserPrincipal admin = new FrontendUserPrincipal(71L, "admin@example.com", "Erika Musterfrau", "", true,
                 Set.of(FrontendUserRole.ADMIN));
 
-        mvc.perform(get("/api/urlaub/antraege").with(user(admin))).andExpect(status().isOk());
+        mvc.perform(get("/api/urlaub/antraege/seite").param("status", "OFFEN").with(user(admin))).andExpect(status().isOk());
     }
 
     @Test

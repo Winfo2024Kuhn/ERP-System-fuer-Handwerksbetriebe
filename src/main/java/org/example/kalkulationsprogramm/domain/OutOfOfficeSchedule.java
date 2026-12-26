@@ -10,12 +10,16 @@ import java.util.Set;
 
 import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 import org.hibernate.type.SqlTypes;
 
 /**
- * Abwesenheitsnotiz: Zwischen {@link #startAt} und {@link #endAt} beantwortet das ERP
- * eingehende Mails in den gewählten {@link #postfaecher Postfächern} automatisch – aus dem
- * Postfach, in dem die Mail ankam.
+ * Abwesenheit: Von {@link #startAt} bis {@link #endAt} (beide Tage zählen mit) beantwortet das ERP eingehende Mails
+ * automatisch, und zwar aus dem Postfach, in dem die Mail ankam.
+ *
+ * <p>Entweder persönlich ({@link #benutzer} gesetzt, gilt für das Postfach, das ihm gerade zugeordnet ist) oder des
+ * Betriebs: für {@link #allePostfaecher alle Postfächer} oder die gewählten {@link #postfaecher}.</p>
  */
 @Getter
 @Setter
@@ -27,8 +31,19 @@ public class OutOfOfficeSchedule {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Nur intern: kann den Grund verraten und geht deshalb nie in Betreff oder Text einer neuen Notiz. */
     @Column(nullable = false, length = 200)
     private String title;
+
+    /** Besitzer einer persönlichen Notiz; {@code null} = Notiz des Betriebs. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "benutzer_id")
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    private FrontendUserProfile benutzer;
+
+    /** Notiz des Betriebs für jedes Postfach, das automatisch antwortet – auch für später angelegte. */
+    @Column(name = "alle_postfaecher", nullable = false)
+    private boolean allePostfaecher;
 
     @Column(name = "start_at", nullable = false)
     private LocalDate startAt;
@@ -36,7 +51,12 @@ public class OutOfOfficeSchedule {
     @Column(name = "end_at", nullable = false)
     private LocalDate endAt;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    /** Beim Senden die dann aktuelle Signatur anhängen (Benutzer bzw. automatische E-Mails). */
+    @Column(name = "signatur_anhaengen", nullable = false)
+    private boolean signaturAnhaengen;
+
+    /** Nur Altbestand: fest gewählte Signatur. Beim nächsten Speichern gilt {@link #signaturAnhaengen}. */
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "signature_id")
     private EmailSignature signature;
 
@@ -51,8 +71,8 @@ public class OutOfOfficeSchedule {
     private String bodyTemplate;
 
     /**
-     * Postfächer, für die die Notiz gilt. Leer nur bei alten Notizen aus Betrieben ganz ohne
-     * Postfach – die beantworten weiter Mails des Standard-Kontos aus den Einstellungen.
+     * Gewählte Postfächer einer Notiz des Betriebs. Leer bei persönlichen und bei {@link #allePostfaecher}. Sonst leer
+     * nur bei alten Notizen aus Betrieben ganz ohne Postfach – die beantworten weiter Mails des Standard-Kontos.
      */
     @ManyToMany
     @BatchSize(size = 50)

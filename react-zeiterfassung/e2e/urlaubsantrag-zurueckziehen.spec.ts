@@ -3,12 +3,12 @@ import { test, expect } from './hilfen/test'
 import { designPruefung, uebergaengeAusklingenLassen } from './hilfen/design'
 
 /**
- * Issue #270 (Handy): eigenen offenen Antrag zurückziehen und die Entscheidungen
- * des Büros in der Nachrichten-Glocke sehen.
+ * Handy: eigene Anträge ansehen, filtern und zurückziehen, Entscheidungen der
+ * Admins in der Nachrichten-Glocke sehen.
  *
- * - „Zurückziehen" fragt über den eigenen Bestätigungsdialog zurück, ruft
- *   PUT /api/urlaub/antraege/{id}/storno und lädt die Liste neu; der Antrag
- *   steht danach unter „Storniert" (Klartext, kein Rohwert).
+ * - „Zurückziehen" fragt über den eigenen Bestätigungsdialog zurück und ruft
+ *   POST /api/mein-urlaub/antraege/{id}/zurueckziehen. Offenes ist sofort
+ *   storniert, bei Genehmigtem muss erst ein Admin zustimmen.
  * - Lehnt der Server ab, steht seine Meldung im schwebenden Toast.
  * - Die Glocke neben dem Zahnrad zählt neue Nachrichten (Entscheidungen +
  *   Urlaubsverfall). „Gelesen" ruft je Entscheidung
@@ -18,15 +18,13 @@ import { designPruefung, uebergaengeAusklingenLassen } from './hilfen/design'
  * DSGVO: nur Dummy-Daten (Max Mustermann). Ohne Backend, alles gestubbt.
  */
 
-const ANTRAG_OFFEN = {
-    id: 1, mitarbeiter: { id: 1, vorname: 'Max', nachname: 'Mustermann' },
-    vonDatum: '2026-08-03', bisDatum: '2026-08-14', bemerkung: 'Sommerurlaub', status: 'OFFEN', typ: 'URLAUB',
-    entschiedenAm: null, entscheidungGesehen: false,
-}
-const ANTRAG_GENEHMIGT = {
-    ...ANTRAG_OFFEN, id: 2, vonDatum: '2026-05-04', bisDatum: '2026-05-08', bemerkung: '', status: 'GENEHMIGT',
-    entschiedenAm: '2026-04-20T09:00:00', entscheidungGesehen: false,
-}
+const ANTRAEGE = [
+    { id: 6, typ: 'URLAUB', von: '2027-05-10', bis: '2027-05-14', status: 'GENEHMIGT', bemerkung: null, rueckzug: 'BEANTRAGT' },
+    { id: 1, typ: 'URLAUB', von: '2026-08-03', bis: '2026-08-14', status: 'OFFEN', bemerkung: 'Sommerurlaub', rueckzug: 'SOFORT' },
+    { id: 3, typ: 'ZEITAUSGLEICH', von: '2026-06-01', bis: '2026-06-01', status: 'ABGELEHNT', bemerkung: null, rueckzug: null },
+    { id: 2, typ: 'URLAUB', von: '2026-05-04', bis: '2026-05-08', status: 'GENEHMIGT', bemerkung: null, rueckzug: 'MIT_GENEHMIGUNG' },
+    { id: 4, typ: 'FORTBILDUNG', von: '2026-03-02', bis: '2026-03-04', status: 'STORNIERT', bemerkung: 'Schweißkurs', rueckzug: null },
+]
 // DTO von /neue-entscheidungen: nur id, typ, status, vonDatum, bisDatum, entschiedenAm.
 const ENTSCHEIDUNGEN = [
     { id: 2, typ: 'URLAUB', status: 'GENEHMIGT', vonDatum: '2026-05-04', bisDatum: '2026-05-08', entschiedenAm: '2026-04-20T09:00:00' },
@@ -35,8 +33,8 @@ const ENTSCHEIDUNGEN = [
 
 const URLAUBSVERFALL = { resturlaubTage: 3.5, verfallsDatum: '2027-03-31', verfallsJahr: 2027, tageVerbleibend: 20, dringend: false }
 
-async function vorbereiten(page: Page, opts: { stornoFehler?: boolean; gelesenFehler?: boolean } = {}) {
-    const statusById: Record<number, string> = { 1: 'OFFEN', 2: 'GENEHMIGT' }
+async function vorbereiten(page: Page, opts: { rueckzugFehler?: boolean; gelesenFehler?: boolean } = {}) {
+    const antraege = ANTRAEGE.map(a => ({ ...a }))
     const puts: string[] = []
     const gesehen = new Set<number>()
 
@@ -61,78 +59,96 @@ async function vorbereiten(page: Page, opts: { stornoFehler?: boolean; gelesenFe
                 gesehen.add(Number(einzeln[1]))
                 return route.fulfill({ status: 204, body: '' })
             }
-            const storno = path.match(/\/api\/urlaub\/antraege\/(\d+)\/storno$/)
-            if (storno) {
-                if (opts.stornoFehler) return route.fulfill({ status: 400, json: { status: 400, message: 'Dieser Antrag ist bereits storniert.' } })
-                statusById[Number(storno[1])] = 'STORNIERT'
-                return route.fulfill({ json: { ...ANTRAG_OFFEN, status: 'STORNIERT' } })
-            }
             return route.fulfill({ json: {} })
+        }
+        const zurueck = path.match(/\/api\/mein-urlaub\/antraege\/(\d+)\/zurueckziehen$/)
+        if (zurueck) {
+            puts.push(path)
+            if (opts.rueckzugFehler) return route.fulfill({ status: 400, json: { status: 400, message: 'Dieser Antrag ist bereits storniert.' } })
+            const antrag = antraege.find(a => a.id === Number(zurueck[1]))!
+            Object.assign(antrag, antrag.rueckzug === 'SOFORT' ? { status: 'STORNIERT', rueckzug: null } : { rueckzug: 'BEANTRAGT' })
+            return route.fulfill({ json: antrag })
+        }
+        if (path.endsWith('/api/mein-urlaub/antraege')) {
+            const passend = antraege.filter(a => a.status === (url.searchParams.get('status') ?? a.status))
+            return route.fulfill({ json: { eintraege: passend, gesamt: passend.length, seite: 0, seitenGroesse: 20 } })
         }
         if (path.includes('/mein/profil')) return route.fulfill({ json: { id: 1, aktiv: true, vorname: 'Max', nachname: 'Mustermann' } })
         if (path.includes('buchungszeitfenster')) return route.fulfill({ json: { fuehrtZeitkonto: true, eingerichtet: true, hinweis: null } })
         if (path.endsWith('/neue-entscheidungen')) return route.fulfill({ json: ENTSCHEIDUNGEN.filter(e => !gesehen.has(e.id)) })
         if (path.includes('/mein/urlaubsverfall')) return route.fulfill({ json: URLAUBSVERFALL })
         if (path.endsWith('/resturlaub')) return route.fulfill({ json: { verbleibend: 12.5, jahr: 2026 } })
-        if (path.endsWith('/api/urlaub/antraege')) {
-            return route.fulfill({ json: [{ ...ANTRAG_OFFEN, status: statusById[1] }, { ...ANTRAG_GENEHMIGT, status: statusById[2] }] })
-        }
         if (path.includes('/mein/aktiv')) return route.fulfill({ json: { aktiv: false } })
         return route.fulfill({ json: [] })
     })
     return puts
 }
 
-test('Zurückziehen: Rückfrage, PUT …/storno, danach „Storniert" in Klartext', async ({ page }, testInfo) => {
-    const puts = await vorbereiten(page)
+test('Meine Anträge: offenen zurückziehen, genehmigten nur mit Zustimmung, filtern', async ({ page }, testInfo) => {
+    const aufrufe = await vorbereiten(page)
     await page.goto('urlaub')
 
     // Halbe Urlaubstage mit Komma.
     await expect(page.getByText('12,5 Urlaubstage übrig')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Übersicht' }).tap()
-    const zurueckziehen = page.getByRole('button', { name: 'Zurückziehen', exact: true })
-    await expect(zurueckziehen).toHaveCount(1)
-    await expect(page.getByText('STORNIERT', { exact: true })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Meine Anträge' }).tap()
+    await expect(page.getByRole('listitem')).toHaveCount(5)
+    await designPruefung(page, testInfo, 'handy-antraege')
+    for (const knopf of await page.locator('main').getByRole('button').all()) expect((await knopf.boundingBox())!.height).toBeGreaterThanOrEqual(44)
 
-    // Info-Knopf erklärt die Grenze (nur offene Anträge).
     await page.getByRole('button', { name: 'Mehr zu: Zurückziehen' }).tap()
     const info = page.getByRole('dialog')
-    await expect(info).toContainText('meldest du dich im Büro')
-    await designPruefung(page, testInfo, 'urlaubsantrag-zurueckziehen-info', { primaerAktion: info.getByText('Zurückziehen').first() })
+    await expect(info).toContainText('Ist er genehmigt, muss ein Admin zustimmen.')
+    await designPruefung(page, testInfo, 'handy-zurueckziehen-info', { primaerAktion: info.getByText('Zurückziehen').first() })
     await page.keyboard.press('Escape')
     await expect(info).toHaveCount(0)
 
-    await zurueckziehen.tap()
+    // Genehmigt: Es bleibt alles bestehen, bis ein Admin zustimmt.
+    await page.getByRole('button', { name: 'Zurückziehen beantragen' }).tap()
     const rueckfrage = page.getByRole('dialog')
-    await expect(rueckfrage).toContainText('Antrag zurückziehen?')
-    await designPruefung(page, testInfo, 'urlaubsantrag-zurueckziehen-rueckfrage', { primaerAktion: rueckfrage.getByRole('button', { name: 'Zurückziehen' }) })
+    await expect(rueckfrage).toContainText('Dein Urlaub vom 04.05.2026 bis 08.05.2026 bleibt bestehen, bis ein Admin zustimmt.')
+    await designPruefung(page, testInfo, 'handy-zurueckziehen', { primaerAktion: rueckfrage.getByRole('button', { name: 'Zurückziehen beantragen' }) })
     await rueckfrage.getByRole('button', { name: 'Abbrechen' }).tap()
-    expect(puts).toEqual([])
+    expect(aufrufe).toEqual([])
+    await page.getByRole('button', { name: 'Zurückziehen beantragen' }).tap()
+    await page.getByRole('dialog').getByRole('button', { name: 'Zurückziehen beantragen' }).tap()
+    await expect(page.getByText('Zurückziehen beantragt', { exact: true })).toHaveCount(2)
 
-    await zurueckziehen.tap()
+    // Offen: sofort storniert.
+    await page.getByRole('button', { name: 'Zurückziehen', exact: true }).tap()
     await page.getByRole('dialog').getByRole('button', { name: 'Zurückziehen' }).tap()
-
     await expect(page.getByText('Antrag zurückgezogen.')).toBeVisible()
-    expect(puts).toEqual(['/api/urlaub/antraege/1/storno'])
-    // Liste neu geladen: kein offener Antrag mehr, dafür „Storniert" am Antrag.
-    await expect(page.getByRole('button', { name: 'Zurückziehen', exact: true })).toHaveCount(0)
+    expect(aufrufe).toEqual(['/api/mein-urlaub/antraege/2/zurueckziehen', '/api/mein-urlaub/antraege/1/zurueckziehen'])
     await page.getByRole('button', { name: 'Storniert' }).tap()
-    await expect(page.getByText('03.08.2026 - 14.08.2026')).toBeVisible()
-    await expect(page.getByText('STORNIERT', { exact: true })).toHaveCount(0)
+    await expect(page.getByText('03.08.2026 bis 14.08.2026')).toBeVisible()
+    await expect(page.getByRole('listitem')).toHaveCount(2)
+    await page.getByRole('button', { name: 'Offen' }).tap()
+    await expect(page.getByText('Du hast keinen offenen Antrag.')).toBeVisible()
 })
 
 test('Zurückziehen zeigt die Meldung des Servers, wenn er ablehnt', async ({ page }) => {
-    await vorbereiten(page, { stornoFehler: true })
-    await page.goto('urlaub')
-    await page.getByRole('button', { name: 'Übersicht' }).tap()
-
+    await vorbereiten(page, { rueckzugFehler: true })
+    await page.goto('urlaub?ansicht=uebersicht')
     await page.getByRole('button', { name: 'Zurückziehen', exact: true }).tap()
     await page.getByRole('dialog').getByRole('button', { name: 'Zurückziehen' }).tap()
 
     await expect(page.getByRole('alert').filter({ hasText: 'Dieser Antrag ist bereits storniert.' })).toBeVisible()
     // Der Antrag bleibt offen und der Knopf bedienbar.
     await expect(page.getByRole('button', { name: 'Zurückziehen', exact: true })).toBeEnabled()
+})
+
+test('Ohne Netz: geladene Anträge bleiben stehen, Zurückziehen meldet die fehlende Verbindung', async ({ page }, testInfo) => {
+    await vorbereiten(page)
+    await page.goto('urlaub?ansicht=uebersicht')
+    await expect(page.getByRole('listitem')).toHaveCount(5)
+    await page.route('**/api/mein-urlaub/**', route => route.abort('internetdisconnected'))
+    await page.getByRole('button', { name: 'Zurückziehen', exact: true }).tap()
+    await page.getByRole('dialog').getByRole('button', { name: 'Zurückziehen' }).tap()
+    await expect(page.getByText('Zurückziehen braucht Verbindung. Versuch es noch einmal, sobald du wieder Netz hast.')).toBeVisible()
+    await expect(page.getByRole('listitem')).toHaveCount(5)
+    await page.getByRole('button', { name: 'Offen' }).tap()
+    await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible()
+    await designPruefung(page, testInfo, 'handy-antraege-ohne-netz')
 })
 
 const glocke = (page: Page) => page.getByRole('button', { name: /^Nachrichten/ })
@@ -175,7 +191,7 @@ test('Glocke: Zähler neben dem Zahnrad, Nachrichten einzeln und alle als gelese
     await expect(page.getByTestId('nachrichten-zaehler')).toHaveCount(0)
 })
 
-test('Glocke: Tipp auf eine Entscheidung führt in die Antragsübersicht', async ({ page }) => {
+test('Glocke: Tipp auf eine Entscheidung führt zu „Meine Anträge“', async ({ page }) => {
     await vorbereiten(page)
     await page.goto('')
     await glocke(page).tap()

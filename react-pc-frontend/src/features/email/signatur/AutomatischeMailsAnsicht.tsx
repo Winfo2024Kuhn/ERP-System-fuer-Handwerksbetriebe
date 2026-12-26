@@ -8,12 +8,13 @@ import { HintergrundInfo } from '../../../components/ui/info-button';
 import { useToast } from '../../../components/ui/toast';
 import { useGeladeneDaten } from '../../../hooks/useGeladeneDaten';
 import { fehlerText } from '../../../lib/apiFehler';
-import { FormularMitVorschau } from './FormularMitVorschau';
-import { LadenOderFehler } from './LadenOderFehler';
+import { FormularMitVorschau } from '../gemeinsam/FormularMitVorschau';
+import { LadenOderFehler } from '../../../components/ui/laden-oder-fehler';
 import { MailVorschau } from './MailVorschau';
 import { ladeAutomatischeMails, speichereAutomatischeMails, type AufbauBeispiel, type AutomatischeMails, type Firmenstandard } from './signaturApi';
 import { gleicheDaten, type SignaturDaten } from './signaturDaten';
-import { Abschnitt, Achtung, TextFeld } from './SignaturFelder';
+import { Abschnitt, Achtung } from '../gemeinsam/FormularTeile';
+import { TextFeld } from './SignaturFelder';
 import { SignaturFormular } from './SignaturFormular';
 import { useDatenVorschau } from './useDatenVorschau';
 

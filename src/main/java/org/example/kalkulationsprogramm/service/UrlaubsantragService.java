@@ -1,27 +1,27 @@
 package org.example.kalkulationsprogramm.service;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.repository.*;
+import org.example.kalkulationsprogramm.util.SeitenAnfrage;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.example.kalkulationsprogramm.dto.AntragDto;
+import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.dto.UrlaubsentscheidungDto;
+import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
-import java.time.format.DateTimeFormatter;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class UrlaubsantragService {
@@ -36,9 +36,7 @@ public class UrlaubsantragService {
     private final TagesSollService tagesSollService;
     private final LangzeitkrankmeldungService langzeitkrankmeldungService;
     private final UrlaubskontoService urlaubskontoService;
-    private final WebPushService webPushService;
-
-    private static final DateTimeFormatter TAG_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+    private final UrlaubsantragPush push;
 
     /**
      * Erstellt einen neuen Urlaubsantrag.
@@ -46,6 +44,7 @@ public class UrlaubsantragService {
     @Transactional
     public Urlaubsantrag createAntrag(Long mitarbeiterId, LocalDate von, LocalDate bis, String bemerkung,
             Urlaubsantrag.Typ typ) {
+        pruefeZeitraum(von, bis);
         Mitarbeiter mitarbeiter = mitarbeiterRepository.findById(mitarbeiterId)
                 .orElseThrow(() -> new IllegalArgumentException("Mitarbeiter nicht gefunden"));
 
@@ -60,7 +59,7 @@ public class UrlaubsantragService {
                     von.getYear(), beantragt);
             if (!pruefung.reicht()) {
                 String grund = pruefung.vorjahresrestVerfaellt() && pruefung.verfallsdatum() != null
-                        ? ". Resturlaub aus dem Vorjahr kann nur bis " + pruefung.verfallsdatum().format(TAG_FORMAT)
+                        ? ". Resturlaub aus dem Vorjahr kann nur bis " + UrlaubsantragTexte.tag(pruefung.verfallsdatum())
                                 + " genommen werden."
                         : "";
                 throw new IllegalStateException(
@@ -73,10 +72,7 @@ public class UrlaubsantragService {
         // Überlappungsprüfung: Keine überschneidenden Anträge erlauben
         List<Urlaubsantrag> ueberlappend = repository.findOverlapping(mitarbeiterId, von, bis);
         if (!ueberlappend.isEmpty()) {
-            Urlaubsantrag erster = ueberlappend.getFirst();
-            throw new IllegalStateException(
-                    String.format("Es existiert bereits ein %s-Antrag vom %s bis %s in diesem Zeitraum",
-                            erster.getTyp().name(), erster.getVonDatum(), erster.getBisDatum()));
+            throw new IllegalStateException(UrlaubsantragTexte.schonBeantragt(ueberlappend.getFirst()));
         }
 
         Urlaubsantrag antrag = new Urlaubsantrag();
@@ -138,8 +134,7 @@ public class UrlaubsantragService {
      */
     @Transactional
     public Urlaubsantrag approveAntrag(Long antragId) {
-        Urlaubsantrag antrag = repository.findById(antragId)
-                .orElseThrow(() -> new IllegalArgumentException("Antrag nicht gefunden"));
+        Urlaubsantrag antrag = zumAendern(antragId);
 
         if (antrag.getStatus() != Urlaubsantrag.Status.OFFEN) {
             throw new IllegalStateException("Nur offene Anträge können genehmigt werden");
@@ -167,7 +162,7 @@ public class UrlaubsantragService {
                     antrag.getMitarbeiter().getId(), antrag.getVonDatum(), antrag.getBisDatum());
             for (LocalDate tag : buchungstage) {
                 if (!hatArbeitszeit(versionen, tag) && WerktageRechner.istMontagBisFreitag(tag)) {
-                    throw new IllegalStateException("Für den " + tag
+                    throw new IllegalStateException("Für den " + UrlaubsantragTexte.tag(tag)
                             + " ist noch keine Arbeitszeit hinterlegt. Bitte zuerst Arbeitszeit zuweisen.");
                 }
             }
@@ -211,7 +206,7 @@ public class UrlaubsantragService {
                 antrag.getVonDatum(), antrag.getBisDatum());
 
         Urlaubsantrag gespeichert = repository.save(antrag);
-        benachrichtigeMitarbeiter(antrag, "genehmigt");
+        push.entschieden(antrag, "genehmigt");
         return gespeichert;
     }
 
@@ -220,8 +215,7 @@ public class UrlaubsantragService {
      */
     @Transactional
     public Urlaubsantrag rejectAntrag(Long antragId) {
-        Urlaubsantrag antrag = repository.findById(antragId)
-                .orElseThrow(() -> new IllegalArgumentException("Antrag nicht gefunden"));
+        Urlaubsantrag antrag = zumAendern(antragId);
 
         if (antrag.getStatus() != Urlaubsantrag.Status.OFFEN) {
             throw new IllegalStateException("Nur offene Anträge können abgelehnt werden");
@@ -229,7 +223,7 @@ public class UrlaubsantragService {
         antrag.setStatus(Urlaubsantrag.Status.ABGELEHNT);
         markiereEntscheidung(antrag);
         Urlaubsantrag gespeichert = repository.save(antrag);
-        benachrichtigeMitarbeiter(antrag, "abgelehnt");
+        push.entschieden(antrag, "abgelehnt");
         return gespeichert;
     }
 
@@ -242,35 +236,39 @@ public class UrlaubsantragService {
      */
     @Transactional
     public Urlaubsantrag stornoAntrag(Long antragId) {
-        Urlaubsantrag antrag = repository.findById(antragId)
-                .orElseThrow(() -> new IllegalArgumentException("Antrag nicht gefunden"));
-        pruefeStornierbar(antrag);
-        markiereEntscheidung(antrag);
+        Urlaubsantrag antrag = zumAendern(antragId);
         Urlaubsantrag gespeichert = storniere(antrag);
-        benachrichtigeMitarbeiter(antrag, "vom Büro storniert");
+        markiereEntscheidung(antrag);
+        push.entschieden(antrag, "vom Büro storniert");
         return gespeichert;
     }
 
     /**
-     * Zurückziehen am Handy: nur der eigene Antrag und nur, solange er offen ist.
-     * Genehmigten Urlaub nimmt das Büro zurück, weil dabei gebuchte Tage aus
-     * dem Kalender verschwinden.
+     * Zurückziehen über ältere Stände der Handy-App: nur der eigene Antrag und nur,
+     * solange er offen ist. PC und neue App nutzen den {@link UrlaubsrueckzugService}.
      *
      * @throws ResponseStatusException 403 bei fremdem Antrag
      * @throws IllegalStateException   wenn der Antrag nicht mehr offen ist
      */
     @Transactional
     public Urlaubsantrag ziehEigenenAntragZurueck(Long antragId, Long mitarbeiterId) {
-        Urlaubsantrag antrag = repository.findById(antragId)
-                .orElseThrow(() -> new IllegalArgumentException("Antrag nicht gefunden"));
-        if (mitarbeiterId == null || !mitarbeiterId.equals(antrag.getMitarbeiter().getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Zugriff verweigert.");
-        }
-        pruefeStornierbar(antrag);
+        Urlaubsantrag antrag = eigenerAntrag(antragId, mitarbeiterId);
         if (antrag.getStatus() == Urlaubsantrag.Status.GENEHMIGT) {
             throw new IllegalStateException("Genehmigten Urlaub nimmt das Büro zurück. Bitte dort melden.");
         }
         return storniere(antrag);
+    }
+
+    private Urlaubsantrag zumAendern(Long antragId) {
+        return repository.findMitSperreById(antragId).orElseThrow(() -> new IllegalArgumentException("Antrag nicht gefunden"));
+    }
+
+    private Urlaubsantrag eigenerAntrag(Long antragId, Long mitarbeiterId) {
+        Urlaubsantrag antrag = zumAendern(antragId);
+        if (mitarbeiterId == null || !mitarbeiterId.equals(antrag.getMitarbeiter().getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Zugriff verweigert.");
+        }
+        return antrag;
     }
 
     private void pruefeStornierbar(Urlaubsantrag antrag) {
@@ -282,7 +280,13 @@ public class UrlaubsantragService {
         }
     }
 
-    private Urlaubsantrag storniere(Urlaubsantrag antrag) {
+    /**
+     * Der eine Weg ins Storno, für Büro und {@link UrlaubsrueckzugService}: Kalendertage weg, Saldo neu, laufende
+     * Anfrage zum Zurückziehen erledigt. Wer entschieden hat und wer es erfährt, regelt der Aufrufer.
+     */
+    @Transactional
+    public Urlaubsantrag storniere(Urlaubsantrag antrag) {
+        pruefeStornierbar(antrag);
         Long antragId = antrag.getId();
         if (antrag.getStatus() == Urlaubsantrag.Status.GENEHMIGT) {
             // Nur genehmigte Anträge haben Tage im Kalender, die in einem
@@ -298,6 +302,8 @@ public class UrlaubsantragService {
                 antrag.getVonDatum(), antrag.getBisDatum());
 
         antrag.setStatus(Urlaubsantrag.Status.STORNIERT);
+        antrag.setRueckzugBeantragtAm(null);
+        antrag.setRueckzugErgebnis(null);
         return repository.save(antrag);
     }
 
@@ -329,58 +335,10 @@ public class UrlaubsantragService {
         }
     }
 
-    private void markiereEntscheidung(Urlaubsantrag antrag) {
+    /** Auch für die Entscheidung über das Zurückziehen ({@link UrlaubsrueckzugService}). */
+    static void markiereEntscheidung(Urlaubsantrag antrag) {
         antrag.setEntschiedenAm(LocalDateTime.now());
         antrag.setEntscheidungGesehen(false);
-    }
-
-    /**
-     * Push an die Geräte des Mitarbeiters – erst NACH dem Commit. So bekommt
-     * niemand „genehmigt" aufs Handy, wenn das Speichern noch scheitert, und
-     * die Sperre auf den Mitarbeiter (Saldo-Neuberechnung) hängt nicht an
-     * langsamen Push-Diensten. Die Handy-App zeigt die Entscheidung zusätzlich
-     * in der Glocke.
-     *
-     * <p>Der Titel bleibt neutral („Antrag genehmigt"), weil er auf dem
-     * Sperrbildschirm steht; die Art steht erst im Text.
-     */
-    private void benachrichtigeMitarbeiter(Urlaubsantrag antrag, String entscheidung) {
-        Long mitarbeiterId = antrag.getMitarbeiter().getId();
-        String titel = "Antrag " + entscheidung;
-        String text = String.format("%s vom %s bis %s wurde %s.",
-                antragMitArtikel(antrag.getTyp()),
-                antrag.getVonDatum().format(TAG_FORMAT),
-                antrag.getBisDatum().format(TAG_FORMAT),
-                entscheidung);
-        Runnable senden = () -> webPushService.notifyMitarbeiter(mitarbeiterId, titel, text, "/zeiterfassung/urlaub");
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    // Spring reicht Fehler aus afterCommit an den Aufrufer durch – die
-                    // Entscheidung ist aber schon gespeichert und darf nicht als 500 enden.
-                    try {
-                        senden.run();
-                    } catch (RuntimeException e) {
-                        log.warn("Push nach Entscheidung fehlgeschlagen: {}", e.getMessage());
-                    }
-                }
-            });
-        } else {
-            senden.run();
-        }
-    }
-
-    /** „Dein Urlaub", „Deine Krankmeldung" … – Subjekt für Meldungen an den Mitarbeiter. */
-    static String antragMitArtikel(Urlaubsantrag.Typ typ) {
-        if (typ == null) return "Dein Urlaub";
-        return switch (typ) {
-            case URLAUB -> "Dein Urlaub";
-            case KRANKHEIT -> "Deine Krankmeldung";
-            case FORTBILDUNG -> "Deine Fortbildung";
-            case ZEITAUSGLEICH -> "Dein Zeitausgleich";
-            default -> "Dein Antrag";
-        };
     }
 
     /** Entschiedene Anträge, die der Mitarbeiter noch nicht mit „Verstanden" bestätigt hat. */
@@ -402,19 +360,14 @@ public class UrlaubsantragService {
      */
     @Transactional
     public void eigeneEntscheidungGesehen(Long antragId, Long mitarbeiterId) {
-        Urlaubsantrag antrag = repository.findById(antragId)
-                .orElseThrow(() -> new IllegalArgumentException("Antrag nicht gefunden"));
-        if (mitarbeiterId == null || !mitarbeiterId.equals(antrag.getMitarbeiter().getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Zugriff verweigert.");
-        }
+        Urlaubsantrag antrag = eigenerAntrag(antragId, mitarbeiterId);
         markiereGesehen(antrag);
     }
 
     /** Büro-Anmeldung (PC): jede Entscheidung darf als gelesen markiert werden. */
     @Transactional
     public void entscheidungGesehenImBuero(Long antragId) {
-        markiereGesehen(repository.findById(antragId)
-                .orElseThrow(() -> new IllegalArgumentException("Antrag nicht gefunden")));
+        markiereGesehen(zumAendern(antragId));
     }
 
     private void markiereGesehen(Urlaubsantrag antrag) {
@@ -424,15 +377,12 @@ public class UrlaubsantragService {
         }
     }
 
-    public List<Urlaubsantrag> getOffeneAntraege() {
-        return repository.findByStatus(Urlaubsantrag.Status.OFFEN);
-    }
-
-    /**
-     * Gibt alle Anträge mit einem bestimmten Status zurück.
-     */
-    public List<Urlaubsantrag> getAntraegeByStatus(Urlaubsantrag.Status status) {
-        return repository.findByStatus(status);
+    /** Anträge aller Mitarbeiter mit diesem Stand, für die Admins: offene mit dem frühesten Beginn zuerst, sonst der späteste. */
+    public Seite<AntragDto> antraege(Urlaubsantrag.Status status, int seite, int groesse) {
+        Sort beginn = Sort.by("vonDatum");
+        Sort sortierung = (status == Urlaubsantrag.Status.OFFEN ? beginn : beginn.descending()).and(Sort.by("id"));
+        return Seite.aus(repository.findByStatus(status, SeitenAnfrage.von(seite, groesse, SeitenAnfrage.MAX_GROESSE, sortierung)),
+                AntragDto::von);
     }
 
     public List<Urlaubsantrag> getAntraegeByMitarbeiter(Long mitarbeiterId) {
@@ -501,15 +451,7 @@ public class UrlaubsantragService {
      */
     @Transactional(readOnly = true)
     public UrlaubsVorschau vorschau(Long mitarbeiterId, LocalDate von, LocalDate bis) {
-        if (von == null || bis == null) {
-            throw new IllegalArgumentException("Bitte Beginn und Ende angeben.");
-        }
-        if (bis.isBefore(von)) {
-            throw new IllegalArgumentException("Das Ende darf nicht vor dem Beginn liegen.");
-        }
-        if (von.plusYears(1).isBefore(bis)) {
-            throw new IllegalArgumentException("Ein Antrag darf höchstens ein Jahr umfassen.");
-        }
+        pruefeZeitraum(von, bis);
         Mitarbeiter mitarbeiter = mitarbeiterRepository.findById(mitarbeiterId)
                 .orElseThrow(() -> new IllegalArgumentException("Mitarbeiter nicht gefunden"));
         if (Boolean.TRUE.equals(mitarbeiter.getIstGeschaeftsfuehrer())) {
@@ -518,6 +460,18 @@ public class UrlaubsantragService {
         UrlaubskontoService.Antragspruefung pruefung = urlaubskontoService.pruefeAntrag(mitarbeiter,
                 von.getYear(), urlaubstage(mitarbeiterId, von, bis));
         return new UrlaubsVorschau(pruefung.beantragteTage(), pruefung.verbleibendVorher(), pruefung.reicht());
+    }
+
+    private static void pruefeZeitraum(LocalDate von, LocalDate bis) {
+        if (von == null || bis == null) {
+            throw new UngueltigeEingabeException("Bitte Beginn und Ende angeben.");
+        }
+        if (bis.isBefore(von)) {
+            throw new UngueltigeEingabeException("Das Ende darf nicht vor dem Beginn liegen.");
+        }
+        if (von.plusYears(1).isBefore(bis)) {
+            throw new UngueltigeEingabeException("Ein Antrag darf höchstens ein Jahr umfassen.");
+        }
     }
 
     /** Ergebnis von {@link #vorschau}; {@code verbleibend} ist null bei Geschäftsführern (kein Kontingent). */

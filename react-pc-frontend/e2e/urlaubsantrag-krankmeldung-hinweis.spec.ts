@@ -32,23 +32,23 @@ function json(route: Route, body: unknown, status = 200) {
 const ANTRAG_MIT_HINWEIS = {
     id: 1,
     mitarbeiterName: 'Max Mustermann',
-    mitarbeiter: { id: 10, vorname: 'Max', nachname: 'Mustermann', jahresUrlaub: 30 },
-    vonDatum: '2026-03-10',
-    bisDatum: '2026-03-20',
+    mitarbeiterId: 10, jahresUrlaub: 30,
+    von: '2026-03-10',
+    bis: '2026-03-20',
     bemerkung: null,
-    erstellDatum: '2026-02-01',
     typ: 'URLAUB',
+    rueckzugBeantragt: false,
 };
 
 const ANTRAG_OHNE_HINWEIS = {
     id: 2,
     mitarbeiterName: 'Erika Musterfrau',
-    mitarbeiter: { id: 11, vorname: 'Erika', nachname: 'Musterfrau', jahresUrlaub: 28 },
-    vonDatum: '2026-04-01',
-    bisDatum: '2026-04-05',
+    mitarbeiterId: 11, jahresUrlaub: 28,
+    von: '2026-04-01',
+    bis: '2026-04-05',
     bemerkung: null,
-    erstellDatum: '2026-02-01',
     typ: 'URLAUB',
+    rueckzugBeantragt: false,
 };
 
 const WARNTEXT = 'In diesem Zeitraum läuft eine Krankmeldung (seit 01.03.2026). Bitte prüfen, ob der Urlaub wirklich passt.';
@@ -70,19 +70,19 @@ async function stubbeApi(page: Page, opts: { hinweisFehler?: boolean } = {}) {
         if (pfad === '/api/auth/me') {
             return json(route, {
                 id: 1, username: 'anna.buero', displayName: 'Anna Büro',
-                active: true, roles: ['USER'], admin: false, requiresInitialSetup: false,
+                active: true, roles: ['ADMIN'], admin: true, requiresInitialSetup: false,
             });
         }
         if (pfad === '/api/notifications/summary') {
             return json(route, { totalCount: 0, categories: [], recentItems: [] });
         }
-        if (pfad === '/api/urlaub/antraege' && methode === 'GET') {
+        if (pfad === '/api/urlaub/antraege/seite' && methode === 'GET') {
             const statusFilter = url.searchParams.get('status');
             const liste = [
                 { ...ANTRAG_MIT_HINWEIS, status: statusById[1] },
                 { ...ANTRAG_OHNE_HINWEIS, status: statusById[2] },
             ].filter((a) => !statusFilter || a.status === statusFilter);
-            return json(route, liste);
+            return json(route, { eintraege: liste, gesamt: liste.length, seite: 0, seitenGroesse: 25 });
         }
         const genehmigenMatch = pfad.match(/^\/api\/urlaub\/antraege\/(\d+)\/approve$/);
         if (genehmigenMatch && methode === 'PUT') {
@@ -149,8 +149,8 @@ test.describe('Urlaubsanträge: Hinweis bei laufender Krankmeldung (Task 17)', (
         await stubbeZeiterfassungSichtbarkeit(page);
         await page.goto('/urlaubsantraege');
 
-        await expect(page.getByText('Mustermann, Max')).toBeVisible();
-        await expect(page.getByText('Musterfrau, Erika')).toBeVisible();
+        await expect(page.getByText('Max Mustermann')).toBeVisible();
+        await expect(page.getByText('Erika Musterfrau')).toBeVisible();
         await expect(page.getByText(/Krankmeldung/)).toHaveCount(0);
 
         // Kein Kasten heißt nicht "kaputte Seite": beide Genehmigen-Knöpfe

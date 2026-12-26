@@ -8,7 +8,7 @@ export const KI_HILFE_ROUTEN: ReadonlySet<string> = new Set([
     '/projekte', '/anfragen', '/kunden', '/lieferanten', '/artikel',
     '/bestellungen', BESTELLBEDARF_PFAD, '/textbausteine', '/leistungen',
     '/arbeitsgaenge', '/mitarbeiter', '/arbeitszeitarten',
-    '/kalender', '/emails', '/formulare', '/offeneposten',
+    '/kalender', '/emails', '/email-einstellungen', '/formulare', '/offeneposten',
     '/rechnungsuebersicht', '/miete', '/analyse', '/zeitbuchungen',
     '/auswertung', '/report-centre', '/zeitkonten', '/feiertage',
     '/urlaubsantraege', '/firma', '/benutzer', '/firmendokumente',

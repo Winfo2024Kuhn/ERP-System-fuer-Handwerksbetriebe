@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
-import { Button } from './button';
+import { MemoryRouter } from 'react-router-dom';
+import { Button, LinkKnopf } from './button';
 
 describe('Button', () => {
     it('rendert mit Standardtext', () => {
@@ -71,5 +72,14 @@ describe('Button', () => {
         render(<Button disabled onClick={handleClick}>Gesperrt</Button>);
         await user.click(screen.getByRole('button'));
         expect(handleClick).not.toHaveBeenCalled();
+    });
+});
+
+describe('LinkKnopf', () => {
+    it('sieht aus wie ein Knopf, ist aber ein echter Link', () => {
+        render(<MemoryRouter><LinkKnopf to="/benutzer" variant="outline">Zur Benutzerverwaltung</LinkKnopf></MemoryRouter>);
+        const link = screen.getByRole('link', { name: 'Zur Benutzerverwaltung' });
+        expect(link).toHaveAttribute('href', '/benutzer');
+        expect(link).toHaveClass('border-rose-200');
     });
 });

@@ -75,12 +75,15 @@ test('mit Recht: Reiter „Zeiterfassung“ ist im Menü und öffnet die Seiten'
     await expect(inhalt(page).getByText(/ausgeblendet/)).toHaveCount(0);
 });
 
-test('ohne Recht: kein Reiter „Zeiterfassung“, Direktaufruf zeigt freundlichen Hinweis', async ({ page }, info) => {
+test('ohne Recht: im Reiter nur „Urlaubsanträge“, Direktaufruf der übrigen Seiten zeigt freundlichen Hinweis', async ({ page }, info) => {
     await stubbe(page, { admin: false });
     await stubbeZeiterfassungSichtbarkeit(page, false);
     await page.goto('/projekte');
     await expect(page.getByRole('button', { name: 'Kommunikation', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Zeiterfassung', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Zeiterfassung', exact: true }).click();
+    await expect(page.getByRole('link', { name: 'Urlaubsanträge' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Monatsabschluss' })).toHaveCount(0);
+    await designPruefung(page, info, 'zeiterfassung-sichtbarkeit-reiter');
 
     await page.goto('/monatsabschluss');
     const hinweis = inhalt(page).getByRole('heading', { name: 'Die Zeiterfassung ist für deinen Zugang ausgeblendet.' });

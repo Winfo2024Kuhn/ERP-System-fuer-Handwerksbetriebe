@@ -54,7 +54,7 @@ Ohne „Gehört zu“ fragt das Programm vor dem Senden nach. Mit „Als Rundmai
 
 ## Text formatieren und Links einfügen
 
-Die Leiste steht in der Kopfzeile „Nachricht“ neben „KI-Optimierung“ (in anderen Mail-Fenstern, z. B. Stundenübermittlung oder Abwesenheitsnotiz, direkt über dem Text):
+Die Leiste steht in der Kopfzeile „Nachricht“ neben „KI-Optimierung“ (in anderen Mail-Fenstern, z. B. Stundenübermittlung oder Abwesenheit, direkt über dem Text):
 - **Fett**, *Kursiv*, Unterstrichen: Text markieren und den Knopf drücken, oder Strg+B / Strg+I / Strg+U (Mac: ⌘).
 - „Schrift“: Größe (Klein, Normal, Groß, Überschrift), Textfarbe, „Gelb markieren“, „Durchgestrichen“, „Formatierung entfernen“.
 - „Absatz“: Aufzählung, Nummerierung, Ausrichtung links/Mitte/rechts, Einzug.
@@ -144,13 +144,26 @@ Die KI-Hilfe ist anfangs ausgeschaltet. Einschalten geht unter **Einstellungen �
 
 ## Abwesenheitsnotiz einrichten
 
-Unter **Kommunikation → E-Mail-Einstellungen**, Reiter „Abwesenheitsnotizen“ → „Neue Abwesenheit“:
-1. „Titel“ (z. B. Betriebsferien Weihnachten) und „Zeitraum“.
-2. Die Postfächer anhaken, für die sie gilt.
-3. Betreff und Text der automatischen Antwort; `{{start}}` und `{{ende}}` setzen die Daten ein. Der Text lässt sich wie eine E-Mail formatieren und mit Links versehen.
-4. „Abwesenheit planen“.
+Unter **Kommunikation → E-Mail-Einstellungen**, Reiter „Abwesenheit“:
 
-Die Notiz schaltet sich zum Zeitraum selbst ein und aus. Jeder Absender bekommt pro Notiz nur eine Antwort.
+1. „Neue Abwesenheit“.
+2. „Von“ und „Bis“ wählen. Darunter steht, wie viele Tage das sind und ab wann du wieder da bist.
+3. „Speichern“.
+
+Die Nachricht ist schon ausgefüllt, du kannst sie ändern. Rechts siehst du die E-Mail, wie sie beim Kunden ankommt. „Beginn“ und „Ende“ im Text zeigen immer das eingestellte Datum. Schreib keinen Grund wie Krankheit hinein, die Nachricht geht an alle, die dir schreiben. Unter „Mehr Einstellungen“ lassen sich der Betreff ändern, das Datum an anderer Stelle einfügen und „Meine Signatur anhängen“ ausschalten.
+
+In dem Zeitraum bekommt jeder Absender einmal automatisch deine Nachricht. Werbung, Newsletter und Mails aus dem eigenen Betrieb bekommen keine. Nach dem letzten Tag hört es von selbst auf. Mit dem Schalter „Automatisch antworten“ an der Karte schaltest du die Antwort sofort aus und wieder ein. „Frühere Abwesenheiten“ zeigt, was vorbei ist; „Text übernehmen“ nimmt die alte Nachricht für eine neue Abwesenheit.
+
+**Nach genehmigtem Urlaub** schlägt die Glocke „Abwesenheit einstellen“ vor. Der Zeitraum ist dann schon eingetragen, du prüfst nur noch und speicherst. „Nicht nötig“ blendet den Vorschlag aus.
+
+**Welches Postfach?** Immer das Postfach, das dir zugeordnet ist. Fehlt es, steht das auf der Seite; ein Admin ordnet es in der Benutzerverwaltung zu. Teilst du dir ein Postfach mit anderen, werden auch deren Mails beantwortet, die Seite nennt die Namen.
+
+**Als Admin** gibt es zwei weitere Ansichten:
+
+- „Alle Benutzer“: Die Liste zeigt, wer gerade automatisch antwortet, wer etwas geplant hat und wem ein Postfach fehlt. Ein Klick öffnet die Abwesenheit dieses Benutzers, zum Beispiel wenn jemand krank ist.
+- „Firmenurlaub“: Vorgabe ist „Alle Postfächer“, auch später neu angelegte. Hat jemand für dieselben Tage eine eigene Abwesenheit, geht die eigene Nachricht vor. Mit „Nur bestimmte“ wählst du einzelne allgemeine Postfächer. Der „Name (sieht nur ihr)“ unter „Mehr Einstellungen“ geht nie an Kunden. Steht an einem alten Eintrag „Standard-Konto“, antwortet weiter dieses Konto. Unter „Bearbeiten“ kannst du stattdessen Postfächer auswählen.
+
+Wer kein Admin ist, aber allgemeine Postfächer wie `info@` bearbeiten darf, sieht statt „Firmenurlaub“ die Ansicht „Allgemeine Postfächer“.
 
 ## Wer sieht welches Postfach?
 

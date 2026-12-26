@@ -1,5 +1,7 @@
 package org.example.kalkulationsprogramm.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIncludeProperties;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -19,7 +21,7 @@ public class Urlaubsantrag {
     // Whitelist statt Blacklist: Die Urlaubs-API liefert die Entity direkt aus.
     // Nur die von den Frontends genutzten Felder serialisieren – alles andere
     // (Krankenkasse als Lazy-Proxy, Lohn- und Personaldaten) bleibt draußen.
-    @com.fasterxml.jackson.annotation.JsonIncludeProperties({ "id", "vorname", "nachname", "jahresUrlaub" })
+    @JsonIncludeProperties({ "id", "vorname", "nachname", "jahresUrlaub" })
     private Mitarbeiter mitarbeiter;
 
     @Column(nullable = false)
@@ -39,7 +41,7 @@ public class Urlaubsantrag {
     @Column(nullable = false)
     private Typ typ = Typ.URLAUB;
 
-    /** Zeitpunkt der Genehmigung oder Ablehnung; null, solange der Antrag offen ist. */
+    /** Zeitpunkt der letzten Entscheidung, auch über das Zurückziehen; null, solange der Antrag offen ist. */
     private LocalDateTime entschiedenAm;
 
     /**
@@ -50,8 +52,25 @@ public class Urlaubsantrag {
     @Column(nullable = false)
     private boolean entscheidungGesehen = true;
 
+    /**
+     * Der Mitarbeiter möchte den genehmigten Antrag zurückziehen, ein Admin hat noch nicht entschieden. Bewusst kein
+     * eigener Status: Bis dahin gilt der Antrag wie jeder andere genehmigte.
+     */
+    @JsonIgnore
+    private LocalDateTime rueckzugBeantragtAm;
+
+    /** Wie die letzte Anfrage zum Zurückziehen ausging; leer, wenn es keine gab oder gerade eine läuft. */
+    @JsonIgnore
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private RueckzugErgebnis rueckzugErgebnis;
+
     public enum Status {
         OFFEN, GENEHMIGT, ABGELEHNT, STORNIERT
+    }
+
+    public enum RueckzugErgebnis {
+        GENEHMIGT, ABGELEHNT
     }
 
     public enum Typ {

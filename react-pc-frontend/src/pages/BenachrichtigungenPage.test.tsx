@@ -452,4 +452,31 @@ describe('Inhalte vom Server', () => {
         // Die bisherige Liste bleibt stehen.
         expect(screen.getByRole('heading', { name: 'Termine' })).toBeInTheDocument();
     });
+
+    describe('Vorschlag „Abwesenheit einstellen“', () => {
+        const VORSCHLAG: RecentItemDto = {
+            id: 'ABWESENHEIT_VORSCHLAG:3', type: 'ABWESENHEIT_VORSCHLAG', title: 'Dein Urlaub ist genehmigt',
+            subtitle: '23.12.2026 bis 10.01.2027. Abwesenheit einstellen?', timestamp: '2026-10-11T02:00:17',
+            link: '/email-einstellungen?reiter=abwesenheit&von=2026-12-23&bis=2027-01-10',
+        };
+        const MIT_VORSCHLAG: NotificationSummary = {
+            totalCount: 1, categories: [{ type: 'MEIN_URLAUB', label: 'Meine Anträge', count: 1, icon: 'Plane', link: '/urlaubsantraege?ansicht=meine' }], recentItems: [VORSCHLAG],
+        };
+
+        it('öffnet das vorbefüllte Formular samt Zeitraum und bleibt stehen, bis gespeichert ist', async () => {
+            stubbeApi([MIT_VORSCHLAG]);
+            renderSeite();
+            fireEvent.click(await screen.findByRole('button', { name: 'Abwesenheit einstellen: Dein Urlaub ist genehmigt' }));
+            expect(screen.getByTestId('ort')).toHaveTextContent('/email-einstellungen?reiter=abwesenheit&von=2026-12-23&bis=2027-01-10');
+            expect(postAufrufe()).toEqual([]);
+        });
+
+        it('lässt sich mit „Nicht nötig“ wegklicken', async () => {
+            stubbeApi([MIT_VORSCHLAG, LEER]);
+            renderSeite();
+            fireEvent.click(await screen.findByRole('button', { name: 'Nicht nötig: Dein Urlaub ist genehmigt' }));
+            await waitFor(() => expect(postAufrufe()).toEqual([{ url: '/api/notifications/erledigt', body: { ids: ['ABWESENHEIT_VORSCHLAG:3'] } }]));
+            expect(screen.queryByText('Dein Urlaub ist genehmigt')).not.toBeInTheDocument();
+        });
+    });
 });

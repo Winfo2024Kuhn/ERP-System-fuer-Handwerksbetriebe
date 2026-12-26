@@ -50,39 +50,46 @@ describe('Menü – Bereich „Zeiterfassung“', () => {
         expect(screen.getByRole('link', { name: /Urlaubsanträge/ })).toHaveAttribute('href', '/urlaubsantraege');
     });
 
-    it('Menüleiste: blendet den Reiter ohne Recht aus – die übrigen Reiter bleiben', async () => {
+    it('Menüleiste: ohne Recht steht im Reiter nur „Urlaubsanträge“', async () => {
         const fetchMock = stubbe(false);
         zeige(<RibbonNavigation />);
         await waitFor(() => expect(aufrufe(fetchMock, '/api/zeitverwaltung/sichtbarkeit')).toHaveLength(1));
         expect(await screen.findByRole('button', { name: 'Kommunikation' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Vorlagen & Stammdaten/ })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Zeiterfassung' })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Zeiterfassung' }));
+        expect(await screen.findByRole('link', { name: /Urlaubsanträge/ })).toHaveAttribute('href', '/urlaubsantraege');
+        for (const name of [/Monatsabschluss/, /Zeitkonten/, /Lange Krankheit/, /Auswertung/]) expect(screen.queryByRole('link', { name })).toBeNull();
+        expect(screen.getAllByText('Abwesenheiten')).toHaveLength(1);
+        expect(screen.queryByText('Berichte')).toBeNull();
     });
 
-    it('Menüleiste: zeigt den Reiter nicht, solange das Recht noch geprüft wird', async () => {
+    it('Menüleiste: zeigt die gesperrten Seiten nicht, solange das Recht noch geprüft wird', async () => {
         stubbeFetch(
             (url) => (url.pathname === '/api/zeitverwaltung/sichtbarkeit' ? new Promise<Response>(() => undefined) as unknown as Response : undefined),
             (url) => (url.pathname === '/api/notifications/summary' ? antwort({ totalCount: 0, categories: [], recentItems: [] }) : undefined),
         );
         zeige(<RibbonNavigation />);
-        expect(await screen.findByRole('button', { name: 'Kommunikation' })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Zeiterfassung' })).toBeNull();
+        fireEvent.click(await screen.findByRole('button', { name: 'Zeiterfassung' }));
+        expect(await screen.findByRole('link', { name: /Urlaubsanträge/ })).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: /Monatsabschluss/ })).toBeNull();
     });
 
     it('Handy-Navigation: zeigt mit Recht den Reiter „Zeit“ und die Feiertage unter „Mehr“', async () => {
         stubbe(true);
         zeige(<MobileBottomNav />);
         expect(await screen.findByRole('link', { name: /Zeit/ })).toHaveAttribute('href', '/zeitbuchungen');
+        expect(screen.queryByRole('link', { name: 'Urlaub' })).toBeNull();
         const bereich = await oeffneMehr();
         expect(within(bereich).getByRole('link', { name: /Feiertage/ })).toBeInTheDocument();
     });
 
-    it('Handy-Navigation: blendet ohne Recht den Reiter „Zeit“ und die Feiertage aus', async () => {
+    it('Handy-Navigation: ohne Recht „Urlaub“ statt „Zeit“, keine Feiertage', async () => {
         const fetchMock = stubbe(false);
         zeige(<MobileBottomNav />);
         await waitFor(() => expect(aufrufe(fetchMock, '/api/zeitverwaltung/sichtbarkeit')).toHaveLength(1));
         expect(await screen.findByRole('link', { name: /Projekte/ })).toBeInTheDocument();
-        await waitFor(() => expect(screen.queryByRole('link', { name: /Zeit/ })).toBeNull());
+        expect(await screen.findByRole('link', { name: 'Urlaub' })).toHaveAttribute('href', '/urlaubsantraege');
+        expect(screen.queryByRole('link', { name: /Zeit/ })).toBeNull();
         const bereich = await oeffneMehr();
         expect(within(bereich).queryByRole('link', { name: /Feiertage/ })).toBeNull();
         expect(within(bereich).getByRole('link', { name: /Leistungen/ })).toBeInTheDocument();

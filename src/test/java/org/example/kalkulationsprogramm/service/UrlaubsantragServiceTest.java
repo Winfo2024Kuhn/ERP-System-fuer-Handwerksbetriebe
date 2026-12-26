@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.service;
 
 import org.example.kalkulationsprogramm.domain.*;
+import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
 import org.example.kalkulationsprogramm.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -104,7 +105,7 @@ class UrlaubsantragServiceTest {
     private UrlaubsantragService service(TagesSollService soll) {
         return new UrlaubsantragService(repository, mitarbeiterRepository, abwesenheitRepository, feiertagService,
                 new WerktageRechner(feiertagService), zeitkontoService, monatsSaldoService, soll, langzeitkrankmeldungService, urlaubskontoService,
-                webPushService);
+                new UrlaubsantragPush(webPushService));
     }
 
     private Urlaubsantrag antrag(LocalDate von, LocalDate bis) {
@@ -140,7 +141,7 @@ class UrlaubsantragServiceTest {
         LocalDate von = LocalDate.of(2026, 6, 1);
         LocalDate bis = LocalDate.of(2026, 6, 5);
         stubApproveGrunddaten();
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
         when(feiertagService.istFeiertag(any(LocalDate.class))).thenReturn(false);
         when(tagesSollService.arbeitsSollJeTag(MITARBEITER_ID, von, bis))
                 .thenReturn(jeTag(von, bis, new BigDecimal("8.00")));
@@ -160,7 +161,7 @@ class UrlaubsantragServiceTest {
         LocalDate von = LocalDate.of(2026, 6, 1);
         LocalDate bis = LocalDate.of(2026, 6, 5);
         stubApproveGrunddaten();
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
         when(feiertagService.istFeiertag(any(LocalDate.class))).thenReturn(false);
         when(tagesSollService.arbeitsSollJeTag(MITARBEITER_ID, von, bis))
                 .thenReturn(jeTag(von, bis, new BigDecimal("2.00")));
@@ -185,7 +186,7 @@ class UrlaubsantragServiceTest {
         LocalDate bis = LocalDate.of(2026, 6, 5);
         LocalDate feiertag = LocalDate.of(2026, 6, 3);
         stubApproveGrunddaten();
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
         when(feiertagService.istFeiertag(any(LocalDate.class))).thenAnswer(inv -> inv.getArgument(0).equals(feiertag));
         when(tagesSollService.arbeitsSollJeTag(MITARBEITER_ID, von, bis))
                 .thenReturn(jeTag(von, bis, new BigDecimal("8.00")));
@@ -204,7 +205,7 @@ class UrlaubsantragServiceTest {
         LocalDate von = LocalDate.of(2026, 6, 5);
         LocalDate bis = LocalDate.of(2026, 6, 8);
         stubApproveGrunddaten();
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
         when(feiertagService.istFeiertag(any(LocalDate.class))).thenReturn(false);
         Map<LocalDate, BigDecimal> soll = jeTag(von, bis, new BigDecimal("8.00"));
         soll.put(LocalDate.of(2026, 6, 6), new BigDecimal("4.00"));
@@ -232,7 +233,7 @@ class UrlaubsantragServiceTest {
         when(abwesenheitRepository.existsByMitarbeiterIdAndDatumAndTyp(anyLong(), any(), any())).thenReturn(false);
         when(abwesenheitRepository.save(any(Abwesenheit.class))).thenAnswer(inv -> inv.getArgument(0));
         when(repository.save(any(Urlaubsantrag.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
         when(feiertagService.istFeiertag(any(LocalDate.class))).thenReturn(false);
         Map<LocalDate, BigDecimal> soll = jeTag(von, bis, BigDecimal.ZERO);
         soll.put(von, new BigDecimal("8.00"));
@@ -253,7 +254,7 @@ class UrlaubsantragServiceTest {
         LocalDate bis = LocalDate.of(2026, 6, 5);
         LocalDate luecke = LocalDate.of(2026, 6, 3);
         stubApproveGrunddaten();
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
         when(feiertagService.istFeiertag(any(LocalDate.class))).thenReturn(false);
         Map<LocalDate, BigDecimal> map = jeTag(von, bis, new BigDecimal("8.00"));
         map.remove(luecke);
@@ -272,7 +273,7 @@ class UrlaubsantragServiceTest {
         LocalDate von = LocalDate.of(2026, 6, 1);
         LocalDate bis = LocalDate.of(2026, 6, 5);
         stubApproveGrunddaten();
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
         when(feiertagService.istFeiertag(any(LocalDate.class))).thenReturn(false);
         when(tagesSollService.arbeitsSollJeTag(MITARBEITER_ID, von, bis))
                 .thenReturn(jeTag(von, bis, new BigDecimal("8.00")));
@@ -290,7 +291,7 @@ class UrlaubsantragServiceTest {
         LocalDate von = LocalDate.of(2026, 6, 1);
         LocalDate bis = LocalDate.of(2026, 6, 5);
         stubApproveGrunddaten();
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
         when(feiertagService.istFeiertag(any(LocalDate.class))).thenReturn(false);
         when(tagesSollService.arbeitsSollJeTag(MITARBEITER_ID, von, bis))
                 .thenReturn(jeTag(von, bis, new BigDecimal("8.00")));
@@ -345,7 +346,7 @@ class UrlaubsantragServiceTest {
         TagesSollService realesSoll = new TagesSollService(feiertagService,
                 mock(LangzeitkrankmeldungPhaseRepository.class), versionRepository);
         UrlaubsantragService service = service(realesSoll);
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
 
         service.approveAntrag(ANTRAG_ID);
 
@@ -362,14 +363,14 @@ class UrlaubsantragServiceTest {
         LocalDate bis = von.plusDays(4);
         testZeitkonto.setGueltigBis(von.plusDays(1));
         Urlaubsantrag antrag = antrag(von, bis);
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
         when(zeitkontoService.versionenImZeitraum(MITARBEITER_ID, von, bis)).thenReturn(List.of(testZeitkonto));
 
         IllegalStateException fehler = assertThrows(IllegalStateException.class,
                 () -> urlaubsantragService.approveAntrag(ANTRAG_ID));
 
-        assertTrue(fehler.getMessage().contains("noch keine Arbeitszeit hinterlegt"));
-        assertTrue(fehler.getMessage().contains(von.plusDays(2).toString()));
+        assertEquals("Für den " + UrlaubsantragTexte.tag(von.plusDays(2))
+                + " ist noch keine Arbeitszeit hinterlegt. Bitte zuerst Arbeitszeit zuweisen.", fehler.getMessage());
         assertEquals(Urlaubsantrag.Status.OFFEN, antrag.getStatus());
         verify(abwesenheitRepository, never()).save(any());
         verify(repository, never()).save(any());
@@ -379,7 +380,7 @@ class UrlaubsantragServiceTest {
     @Test
     void genehmigung_bestehendeUrlaubsgutschriftWirdNichtUmgeschrieben() {
         LocalDate tag = LocalDate.of(2026, 6, 1);
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag(tag, tag)));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag(tag, tag)));
         when(zeitkontoService.versionenImZeitraum(MITARBEITER_ID, tag, tag)).thenReturn(List.of(testZeitkonto));
         when(tagesSollService.arbeitsSollJeTag(MITARBEITER_ID, tag, tag))
                 .thenReturn(Map.of(tag, new BigDecimal("6.00")));
@@ -398,7 +399,7 @@ class UrlaubsantragServiceTest {
     void genehmigung_merktEntscheidungUndSchicktPushAnMitarbeiter() {
         LocalDate tag = LocalDate.of(2026, 8, 3);
         Urlaubsantrag antrag = antrag(tag, tag);
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
         when(zeitkontoService.versionenImZeitraum(MITARBEITER_ID, tag, tag)).thenReturn(List.of(testZeitkonto));
         when(tagesSollService.arbeitsSollJeTag(MITARBEITER_ID, tag, tag)).thenReturn(Map.of(tag, new BigDecimal("8.00")));
         when(repository.save(any(Urlaubsantrag.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -415,7 +416,7 @@ class UrlaubsantragServiceTest {
     @Test
     void genehmigung_imFestgeschriebenenMonat_wirft409OhneBuchung() {
         LocalDate tag = LocalDate.of(2026, 8, 3);
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag(tag, tag)));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag(tag, tag)));
         when(zeitkontoService.versionenImZeitraum(MITARBEITER_ID, tag, tag)).thenReturn(List.of(testZeitkonto));
         when(monatsSaldoService.isMonatFestgeschrieben(MITARBEITER_ID, 2026, 8)).thenReturn(true);
 
@@ -433,7 +434,7 @@ class UrlaubsantragServiceTest {
     void ablehnung_nurOffenerAntrag_merktEntscheidungUndSchicktPush() {
         Urlaubsantrag antrag = antrag(LocalDate.of(2026, 8, 3), LocalDate.of(2026, 8, 7));
         antrag.setTyp(Urlaubsantrag.Typ.ZEITAUSGLEICH);
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
         when(repository.save(any(Urlaubsantrag.class))).thenAnswer(inv -> inv.getArgument(0));
 
         Urlaubsantrag ergebnis = urlaubsantragService.rejectAntrag(ANTRAG_ID);
@@ -450,12 +451,27 @@ class UrlaubsantragServiceTest {
     }
 
     @Test
-    void antragMitArtikel_kenntAlleTypen() {
-        assertEquals("Dein Urlaub", UrlaubsantragService.antragMitArtikel(null));
-        assertEquals("Deine Krankmeldung", UrlaubsantragService.antragMitArtikel(Urlaubsantrag.Typ.KRANKHEIT));
-        assertEquals("Deine Fortbildung", UrlaubsantragService.antragMitArtikel(Urlaubsantrag.Typ.FORTBILDUNG));
-        assertEquals("Dein Zeitausgleich", UrlaubsantragService.antragMitArtikel(Urlaubsantrag.Typ.ZEITAUSGLEICH));
-        assertEquals("Dein Antrag", UrlaubsantragService.antragMitArtikel(Urlaubsantrag.Typ.ARBEIT));
+    void antrag_imBelegtenZeitraum_nenntWasSchonBeantragtIst() {
+        LocalDate von = LocalDate.of(2026, 8, 3);
+        LocalDate bis = LocalDate.of(2026, 8, 14);
+        when(mitarbeiterRepository.findById(MITARBEITER_ID)).thenReturn(Optional.of(testMitarbeiter));
+        when(repository.findOverlapping(MITARBEITER_ID, bis, bis)).thenReturn(List.of(antrag(von, bis)));
+
+        IllegalStateException fehler = assertThrows(IllegalStateException.class,
+                () -> urlaubsantragService.createAntrag(MITARBEITER_ID, bis, bis, null, Urlaubsantrag.Typ.ZEITAUSGLEICH));
+
+        assertEquals("In diesem Zeitraum hast du schon Urlaub beantragt (03.08.2026 bis 14.08.2026).", fehler.getMessage());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void antrag_mitUnmoeglichemZeitraum_wirdAbgelehntStattGespeichert() {
+        LocalDate tag = LocalDate.of(2026, 8, 3);
+        for (LocalDate[] z : new LocalDate[][] { { null, tag }, { tag, null }, { tag, tag.minusDays(1) }, { tag, tag.plusYears(2) } }) {
+            assertThrows(UngueltigeEingabeException.class,
+                    () -> urlaubsantragService.createAntrag(MITARBEITER_ID, z[0], z[1], null, Urlaubsantrag.Typ.URLAUB));
+        }
+        verifyNoInteractions(repository);
     }
 
     @Test
@@ -482,7 +498,7 @@ class UrlaubsantragServiceTest {
     void storno_genehmigterAntrag_loeschtTageUndSetztStorniert() {
         Urlaubsantrag antrag = antrag(LocalDate.of(2026, 8, 3), LocalDate.of(2026, 8, 7));
         antrag.setStatus(Urlaubsantrag.Status.GENEHMIGT);
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
         when(repository.save(any(Urlaubsantrag.class))).thenAnswer(inv -> inv.getArgument(0));
 
         Urlaubsantrag ergebnis = urlaubsantragService.stornoAntrag(ANTRAG_ID);
@@ -500,7 +516,7 @@ class UrlaubsantragServiceTest {
     void storno_genehmigterAntragImFestgeschriebenenMonat_wirft409() {
         Urlaubsantrag antrag = antrag(LocalDate.of(2026, 7, 30), LocalDate.of(2026, 8, 3));
         antrag.setStatus(Urlaubsantrag.Status.GENEHMIGT);
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
         when(monatsSaldoService.isMonatFestgeschrieben(MITARBEITER_ID, 2026, 7)).thenReturn(true);
 
         assertThrows(org.springframework.web.server.ResponseStatusException.class,
@@ -513,7 +529,7 @@ class UrlaubsantragServiceTest {
     @Test
     void storno_bereitsStorniertOderAbgelehnt_wirftKlartext() {
         Urlaubsantrag antrag = antrag(LocalDate.of(2026, 8, 3), LocalDate.of(2026, 8, 3));
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
 
         antrag.setStatus(Urlaubsantrag.Status.STORNIERT);
         assertEquals("Dieser Antrag ist bereits storniert.", assertThrows(IllegalStateException.class,
@@ -527,7 +543,7 @@ class UrlaubsantragServiceTest {
     @Test
     void zurueckziehen_eigenerOffenerAntrag_ohneMonatspruefung() {
         Urlaubsantrag antrag = antrag(LocalDate.of(2026, 8, 3), LocalDate.of(2026, 8, 3));
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
         when(repository.save(any(Urlaubsantrag.class))).thenAnswer(inv -> inv.getArgument(0));
 
         Urlaubsantrag ergebnis = urlaubsantragService.ziehEigenenAntragZurueck(ANTRAG_ID, MITARBEITER_ID);
@@ -541,7 +557,7 @@ class UrlaubsantragServiceTest {
     @Test
     void zurueckziehen_fremderAntrag403_genehmigterAntragNurImBuero() {
         Urlaubsantrag antrag = antrag(LocalDate.of(2026, 8, 3), LocalDate.of(2026, 8, 3));
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
 
         org.springframework.web.server.ResponseStatusException fremd = assertThrows(
                 org.springframework.web.server.ResponseStatusException.class,
@@ -559,7 +575,7 @@ class UrlaubsantragServiceTest {
 
     @Test
     void storno_unbekannterAntrag_wirftIllegalArgument() {
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.empty());
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.empty());
 
         assertThrows(IllegalArgumentException.class, () -> urlaubsantragService.stornoAntrag(ANTRAG_ID));
         assertThrows(IllegalArgumentException.class,
@@ -645,7 +661,7 @@ class UrlaubsantragServiceTest {
     void einzelneEntscheidungGesehen_nurEigene_undNurEinmalSpeichern() {
         Urlaubsantrag antrag = antrag(LocalDate.of(2026, 8, 3), LocalDate.of(2026, 8, 3));
         antrag.setEntscheidungGesehen(false);
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
 
         org.springframework.web.server.ResponseStatusException fremd = assertThrows(
                 org.springframework.web.server.ResponseStatusException.class,
@@ -664,7 +680,7 @@ class UrlaubsantragServiceTest {
 
     @Test
     void einzelneEntscheidungGesehen_unbekannterAntrag() {
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.empty());
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.empty());
 
         assertThrows(IllegalArgumentException.class,
                 () -> urlaubsantragService.eigeneEntscheidungGesehen(ANTRAG_ID, MITARBEITER_ID));
@@ -675,7 +691,7 @@ class UrlaubsantragServiceTest {
     @Test
     void push_imLaufenderTransaktion_gehtErstNachDemCommitRaus() {
         Urlaubsantrag antrag = antrag(LocalDate.of(2026, 8, 3), LocalDate.of(2026, 8, 3));
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
         when(repository.save(any(Urlaubsantrag.class))).thenAnswer(inv -> inv.getArgument(0));
         org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
         try {
@@ -712,7 +728,7 @@ class UrlaubsantragServiceTest {
     @Test
     void push_fehlerNachDemCommit_wirdGeschlucktUndGeloggt() {
         Urlaubsantrag antrag = antrag(LocalDate.of(2026, 8, 3), LocalDate.of(2026, 8, 3));
-        when(repository.findById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
+        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag));
         when(repository.save(any(Urlaubsantrag.class))).thenAnswer(inv -> inv.getArgument(0));
         doThrow(new RuntimeException("Commit der Push-Transaktion gescheitert"))
                 .when(webPushService).notifyMitarbeiter(any(), any(), any(), any());
@@ -785,11 +801,11 @@ class UrlaubsantragServiceTest {
     @Test
     void vorschau_ungueltigeZeitraeume() {
         LocalDate tag = LocalDate.of(2027, 3, 5);
-        assertEquals("Das Ende darf nicht vor dem Beginn liegen.", assertThrows(IllegalArgumentException.class,
+        assertEquals("Das Ende darf nicht vor dem Beginn liegen.", assertThrows(UngueltigeEingabeException.class,
                 () -> urlaubsantragService.vorschau(MITARBEITER_ID, tag, tag.minusDays(1))).getMessage());
-        assertEquals("Ein Antrag darf höchstens ein Jahr umfassen.", assertThrows(IllegalArgumentException.class,
+        assertEquals("Ein Antrag darf höchstens ein Jahr umfassen.", assertThrows(UngueltigeEingabeException.class,
                 () -> urlaubsantragService.vorschau(MITARBEITER_ID, tag, tag.plusYears(2))).getMessage());
-        assertThrows(IllegalArgumentException.class, () -> urlaubsantragService.vorschau(MITARBEITER_ID, null, tag));
+        assertThrows(UngueltigeEingabeException.class, () -> urlaubsantragService.vorschau(MITARBEITER_ID, null, tag));
         when(mitarbeiterRepository.findById(Long.MAX_VALUE)).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class, () -> urlaubsantragService.vorschau(Long.MAX_VALUE, tag, tag));
     }

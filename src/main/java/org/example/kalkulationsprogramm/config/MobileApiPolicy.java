@@ -24,10 +24,13 @@ public final class MobileApiPolicy {
         route("PUT", "/api/zeiterfassung/ueberschneidungen/" + ID + "/gesehen"),
         route("GET", "/api/urlaub/(?:antraege|resturlaub|typen|vorschau)"),
         route("POST", "/api/urlaub/antraege"),
-        // Eigenen offenen Antrag zurückziehen; die Fachregel (nur eigener, nur offen) steht im Controller/Service.
+        // Übergang für ältere App-Stände: eigenen offenen Antrag zurückziehen; die Fachregel (nur eigener, nur offen) steht im Controller/Service.
         route("PUT", "/api/urlaub/antraege/" + ID + "/storno"),
         route("GET", "/api/urlaub/antraege/neue-entscheidungen"),
         route("PUT", "/api/urlaub/antraege/" + ID + "/entscheidung-gesehen"),
+        // „Meine Anträge“: Liste und Zurückziehen wie am PC; alles andere unter /api/mein-urlaub bleibt zu.
+        route("GET", "/api/mein-urlaub/antraege"),
+        route("POST", "/api/mein-urlaub/antraege/" + ID + "/zurueckziehen"),
         route("GET", "/api/kalender/mobile(?:/tag|/geburtstage)?"),
         route("GET", "/api/abwesenheit/team"),
         route("GET", "/api/push/vapid-key"),

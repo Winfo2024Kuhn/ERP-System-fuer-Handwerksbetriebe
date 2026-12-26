@@ -8,8 +8,8 @@ Unterpaket `miete`) und der `SecurityConfig`.
 
 - **Port:** `8080` (`server.port` in `application.properties`, im Docker-Image
   ebenso). Lokal also `http://localhost:8080`.
-- **Umfang:** 99 Controller mit zusammen 738 Endpunkt-Methoden
-  (734 verschiedene Kombinationen aus HTTP-Methode und Pfad; einige
+- **Umfang:** 101 Controller mit zusammen 756 Endpunkt-Methoden
+  (751 verschiedene Kombinationen aus HTTP-Methode und Pfad; einige
   Pfade gibt es zweimal, getrennt nach JSON oder multipart bzw. nach
   Query-Parameter). Dazu kommt `RestExceptionHandler` (`@ControllerAdvice`,
   wandelt Fehler in Antworten um, keine eigenen Endpunkte).
@@ -46,6 +46,7 @@ Die `SecurityConfig` hat fünf Filterketten, geprüft in dieser Reihenfolge:
    Cloudflare-Access-Token den Schlüssel. CORS ist hier aus.
 2. **Pfade der Handy-App** (`ZEITERFASSUNG_PATHS`): `/zeiterfassung/**`,
    `/api/zeiterfassung/**`, `/api/mitarbeiter/by-token/**`, `/api/urlaub/**`,
+   `/api/mein-urlaub/antraege`, `/api/mein-urlaub/antraege/*/zurueckziehen`,
    `/api/kalender/mobile/**`, `/api/push/**`, `/api/dokumente/**`,
    `/api/images/**`, `/api/projekte/**`, `/api/anfragen/**`,
    `/api/kunden/**`, `/api/lieferanten/**`, `/api/produktkategorien/**`,
@@ -123,7 +124,10 @@ Administratoren immer; `FirmendokumentZugriff`).
   `GET /api/zeiterfassung/arbeitsgaenge|aktiv|heute|saldo|buchungen|urlaubsverfall|buchungszeitfenster|langzeitkrankmeldung/{token}`
   sowie `?token=` als Query-Parameter
 - `POST /api/zeiterfassung/start|stop|pause`
-- `GET /api/urlaub/antraege|resturlaub|typen`, `POST /api/urlaub/antraege`
+- `GET /api/urlaub/antraege|resturlaub|typen|vorschau`, `POST /api/urlaub/antraege`,
+  `GET /api/urlaub/antraege/neue-entscheidungen`, `PUT /api/urlaub/antraege/{id}/entscheidung-gesehen`,
+  `PUT /api/urlaub/antraege/{id}/storno` (Übergang für ältere App-Stände: nur eigene offene Anträge)
+- `GET /api/mein-urlaub/antraege`, `POST /api/mein-urlaub/antraege/{id}/zurueckziehen`
 - `GET /api/kalender/mobile`, `GET /api/kalender/mobile/tag`, `GET /api/kalender/mobile/geburtstage` (Code nur im Header `X-Auth-Token`)
 - `GET /api/abwesenheit/team`
 - `GET /api/push/vapid-key`, `POST /api/push/subscribe`
@@ -1415,18 +1419,32 @@ Versand von Geschäftsdokumenten per Mail.
 | `POST` | `/classify/{emailId}` | Mail per KI einordnen (nur Vorschlag) |
 | `POST` | `/classify-and-assign/{emailId}` | Mail einordnen und ab 60 % Sicherheit direkt zuordnen |
 
-### OutOfOfficeController
+### EmailAbwesenheitController
 
-**Basis-URL:** `/api/email/outofoffice`
+**Basis-URL:** `/api/email/abwesenheit`
 
-Abwesenheitsnotizen für Postfächer.
+Automatische Antworten bei Abwesenheit. Eine Abwesenheit gehört entweder einem Benutzer (gilt für das Postfach, das ihm
+gerade zugeordnet ist) oder dem Betrieb (alle Postfächer oder gewählte allgemeine). Seiten: `seite`, `groesse` (Standard 25,
+höchstens 100).
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/` | Abwesenheitsnotizen |
-| `GET` | `/postfaecher` | Postfächer, die der Benutzer auswählen darf |
-| `POST` | `/` | Abwesenheitsnotiz speichern |
-| `DELETE` | `/{id}` | Abwesenheitsnotiz löschen |
+| `GET` | `/meine` | Eigene Abwesenheiten: `{profilId, name, postfach, postfachHinweis, mitbenutzer[], eintraege[], vergangeneAnzahl, signaturHtml, vorschlag{betreff, nachricht}, firmenurlaub}`. `eintraege`: laufende und künftige, auch ausgeschaltete, höchstens 20. `postfachHinweis`: `KEIN_POSTFACH`, `ANTWORTET_NICHT` (ausgeschaltet, läuft aus oder reines Rechnungspostfach) oder `null` |
+| `POST` | `/meine` | `{id, von, bis, aktiv, betreff, nachricht, signaturAnhaengen}`; `id` leer = neu |
+| `DELETE` | `/meine/{id}` | 204; fremde oder unbekannte 404 |
+| `GET` | `/meine/vergangene` | Seite, neueste zuerst |
+| `GET` | `/benutzer` | *(nur Admin)* Aktive Benutzer nach Name mit laufender oder nächster Abwesenheit: `{profilId, name, emailAdresse, postfachHinweis, naechste}`; `suche` optional |
+| `GET`/`POST` | `/benutzer/{profilId}` | *(nur Admin)* wie `/meine` |
+| `DELETE` | `/benutzer/{profilId}/{id}` | *(nur Admin)* |
+| `GET` | `/benutzer/{profilId}/vergangene` | *(nur Admin)* |
+| `GET` | `/betrieb` | Seite, neueste zuerst: Abwesenheit + `{titel, allePostfaecher, postfaecher[]}`. Nur, was der Benutzer auch bearbeiten darf |
+| `GET` | `/betrieb/vorgaben` | `{allePostfaecherErlaubt, postfaecher[], signaturHtml, vorschlag}`: was der Benutzer wählen darf |
+| `POST` | `/betrieb` | Wie `/meine`, dazu `{titel, allePostfaecher, postfachIds[]}`. Alle Postfächer nur Admins, sonst 403. Ohne Postfach 400, außer die Notiz ist schon so gespeichert (Altbestand, nur Admins) |
+| `DELETE` | `/betrieb/{id}` | 204 |
+
+Der Status (`AUS`, `GEPLANT`, `AKTIV`, `ABGELAUFEN`) kommt vom Server, gerechnet in deutscher Zeit; der letzte Tag zählt ganz mit.
+Eine Person kann nicht zwei eingeschaltete Abwesenheiten am selben Tag haben (400). Welche Abwesenheit eine Mail beantwortet,
+steht in [email-system-refactoring.md](email-system-refactoring.md), Abschnitt 8.
 
 ### PostfachController
 
@@ -1702,10 +1720,10 @@ Lohnbeträge (`stundenlohn`, `festerMonatslohn`, `monatslohnAktuell`, `kalkulato
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `POST` | `/` | Abwesenheit buchen (z. B. Urlaub, halber Tag) |
+| `POST` | `/` | Abwesenheit buchen (z. B. Urlaub, halber Tag) *(nur Admin)* |
 | `GET` | `/mitarbeiter/{mitarbeiterId}` | Abwesenheiten eines Mitarbeiters (optional Zeitraum) |
 | `GET` | `/team` | Abwesenheiten aller Mitarbeiter im Zeitraum (Team-Kalender, PC und Handy), siehe unten |
-| `DELETE` | `/{id}` | Abwesenheit löschen |
+| `DELETE` | `/{id}` | Abwesenheit löschen *(nur Admin)* |
 
 **Team-Kalender `GET /api/abwesenheit/team?von=YYYY-MM-DD&bis=YYYY-MM-DD`** (`service/teamkalender/TeamAbwesenheiten`): Liste von `TeamAbwesenheitDto`, eine Zeile je Abwesenheitstag und Person, sortiert nach `datum`, dann `mitarbeiterName`. Ohne Seiten; der Zeitraum kommt vom Kalender und ist auf höchstens 400 Tage begrenzt.
 
@@ -1727,18 +1745,55 @@ Lohnbeträge (`stundenlohn`, `festerMonatslohn`, `monatslohnAktuell`, `kalkulato
 
 **Basis-URL:** keine eigene (volle Pfade in der Tabelle)
 
-Ohne Klassen-Mapping, daher volle Pfade.
+Ohne Klassen-Mapping, daher volle Pfade. *(nur Admin)* gilt für PC-Anmeldungen, sonst 403 „Anträge genehmigen darf nur ein Admin.“
+(`@NurAdminAmPc`); das Recht „Zeiterfassung im Menü sehen“ reicht nicht. Die Handy-App erreicht nur die Routen aus
+`MobileApiPolicy` und dort nur die eigenen Anträge.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `POST` | `/api/urlaub/antraege` | Urlaubsantrag stellen (auch Handy-App) |
-| `GET` | `/api/urlaub/antraege` | Anträge (Filter `status`, `mitarbeiterId`, `jahr`) |
-| `PUT` | `/api/urlaub/antraege/{id}/approve` | Antrag genehmigen |
-| `PUT` | `/api/urlaub/antraege/{id}/reject` | Antrag ablehnen |
-| `PUT` | `/api/urlaub/antraege/{id}/storno` | Antrag stornieren |
+| `POST` | `/api/urlaub/antraege` | Urlaubsantrag stellen (auch Handy-App) *(nur Admin)* |
+| `GET` | `/api/urlaub/antraege/seite` | Anträge aller Mitarbeiter *(nur Admin)*, vom Handy aus nicht erreichbar. `status` ist Pflicht (`OFFEN`, `GENEHMIGT`, `ABGELEHNT`, `STORNIERT`, sonst 400), dazu `seite`, `groesse` (höchstens 100). Offene mit dem frühesten Beginn zuerst, sonst der späteste, dann nach `id`. Eintrag: `{id, mitarbeiterId, mitarbeiterName, jahresUrlaub, typ, von, bis, bemerkung, status, rueckzugBeantragt}` |
+| `GET` | `/api/urlaub/antraege` | Nur für ältere Stände der Handy-App: eigene Anträge (Filter `status`, `jahr`). Am PC immer 403, auch für Admins |
+| `PUT` | `/api/urlaub/antraege/{id}/approve` | Antrag genehmigen *(nur Admin)* |
+| `PUT` | `/api/urlaub/antraege/{id}/reject` | Antrag ablehnen *(nur Admin)* |
+| `PUT` | `/api/urlaub/antraege/{id}/storno` | Offenen oder genehmigten Antrag stornieren, eine laufende Anfrage zum Zurückziehen ist damit erledigt *(nur Admin)*. Mit Handy-Token nur eigene offene (ältere App-Stände) |
+| `GET` | `/api/urlaub/antraege/neue-entscheidungen` | Handy-App: noch nicht gelesene Entscheidungen; `rueckzugErgebnis` = `GENEHMIGT`/`ABGELEHNT`, wenn es ums Zurückziehen ging, sonst `null` *(am PC nur Admin)* |
+| `PUT` | `/api/urlaub/antraege/{id}/entscheidung-gesehen` | Entscheidung als gelesen markieren *(nur Admin)* |
 | `GET` | `/api/urlaub/resturlaub` | Resturlaub eines Mitarbeiters im Jahr |
+| `GET` | `/api/urlaub/vorschau` | Wie viele Urlaubstage ein Zeitraum kostet und ob der Resturlaub reicht |
 | `GET` | `/api/langzeitkrankmeldungen/urlaubs-hinweise` | Warnung, wenn der Urlaub in eine laufende Krankmeldung fällt |
 | `GET` | `/api/urlaub/typen` | Abwesenheitsarten |
+
+### UrlaubsrueckzugController
+
+**Basis-URL:** `/api/urlaub/antraege`
+
+Genehmigte Anträge, die Mitarbeiter zurückziehen möchten. Alles *(nur Admin)*, vom Handy aus nicht erreichbar. Bis zur Entscheidung
+bleibt der Antrag `GENEHMIGT`, Kalendertage und Resturlaub ändern sich nicht. Entscheiden zwei Admins gleichzeitig, wirkt nur der
+erste, der zweite bekommt 400 „Für diesen Antrag ist kein Zurückziehen beantragt.“
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/rueckzuege` | Seite (`seite`, `groesse`) offener Anfragen, älteste zuerst: `{id, mitarbeiterId, mitarbeiterName, typ, von, bis, bemerkung, rueckzugBeantragtAm, schonBegonnen}` |
+| `PUT` | `/{id}/rueckzug/genehmigen` | Storniert den ganzen Zeitraum (Tage aus dem Kalender, Resturlaub steigt), Push an den Mitarbeiter; 204, unbekannt 404, festgeschriebener Monat 409 |
+| `PUT` | `/{id}/rueckzug/ablehnen` | Antrag bleibt genehmigt, Push an den Mitarbeiter; er darf erneut anfragen; 204, unbekannt 404 |
+
+### MeinUrlaubController
+
+**Basis-URL:** `/api/mein-urlaub`
+
+„Meine Anträge“ im Modul Urlaubsanträge für jeden angemeldeten Benutzer, auch ohne das Recht „Zeiterfassung im Menü sehen“. Es geht immer nur um
+die eigenen Daten: Der Mitarbeiter kommt aus dem Benutzerprofil der Anmeldung, einen Parameter dafür gibt es nicht. Gerechnet
+wird wie in der Handy-App (`UrlaubsantragService`). Mit Handy-Token erreichbar sind nur `GET /antraege` und
+`POST /antraege/{id}/zurueckziehen`; der Mitarbeiter kommt dann aus dem Token, `abwesenheitVorschlagen` ist immer `false`.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/` | `{mitarbeiterZugeordnet, jahr, verbleibend, ausVorjahrOffen, verfallen, verfallsdatum}`; `jahr` 2000–2100, Standard dieses Jahr. Ohne Mitarbeiter `mitarbeiterZugeordnet=false` und leere Werte, alle anderen Endpunkte antworten dann 400 |
+| `GET` | `/antraege` | Seite eigener Anträge, auch vergangene, neueste zuerst, optional `status`: `{id, typ, von, bis, status, bemerkung, rueckzug, abwesenheitVorschlagen}`. `rueckzug`: `SOFORT` (offen oder Geschäftsführer), `MIT_GENEHMIGUNG` (genehmigt), `BEANTRAGT` (Anfrage läuft), `null` = geht nicht |
+| `GET` | `/vorschau` | `von`, `bis` → `{arbeitstage, verbleibend, reicht}`, speichert nichts |
+| `POST` | `/antraege` | `{typ, von, bis, bemerkung}`; `typ` ist `URLAUB`, `ZEITAUSGLEICH`, `FORTBILDUNG` oder `KRANKHEIT` |
+| `POST` | `/antraege/{id}/zurueckziehen` | Offene sofort storniert; genehmigte (auch begonnene oder vergangene) nur angefragt, ein Admin entscheidet; Geschäftsführer immer sofort. Läuft die Anfrage schon, ist er abgelehnt oder storniert: 400; fremde oder unbekannte 404 |
 
 ### LangzeitkrankmeldungController
 
@@ -1897,6 +1952,18 @@ Alle Endpunkte nur für Admins und die Geschäftsführung (Lohndaten; sonst 401 
 | `POST` | `/erledigt/kategorien` | Ganze Kategorien erledigen |
 
 Spam und Newsletter klingeln nie: Es gibt keine Kategorien `EMAILS_SPAM`/`EMAILS_NEWSLETTER` mehr; `POST /erledigt/kategorien` mit einer davon antwortet 400 „Diese Kategorie gibt es nicht.“ Mail-Kategorien sind `EMAILS`, `EMAILS_SPAM_VERDACHT`, `EMAILS_PROJECTS`, `EMAILS_OFFERS`, `EMAILS_SUPPLIERS`. `EMAILS_SPAM_VERDACHT` („Vielleicht Spam“, Icon `ShieldAlert`) zählt ungelesene Posteingangs-Mails mit Verdacht aus den sichtbaren Postfächern; sie zählen dann nicht zusätzlich bei `EMAILS`. Link der Kategorie `/emails/inbox?verdacht=true`, Link der Einträge `/emails/inbox/<id>?verdacht=true`. Erledigen heißt wie bei allen Mail-Kategorien „gelesen“, der Verdacht bleibt.
+
+Kategorie `MEIN_URLAUB` (Icon `Plane`, Link `/urlaubsantraege?ansicht=meine`) zeigt jedem Benutzer mit zugeordnetem Mitarbeiter, was aus seinen
+eigenen Anträgen wurde, je Antrag eine Meldung: Zu genehmigtem Urlaub ohne eingestellte Abwesenheit kommt
+`ABWESENHEIT_VORSCHLAG` mit Link `/email-einstellungen?reiter=abwesenheit&von=2026-12-23&bis=2027-01-10`, sonst
+`MEIN_URLAUB_ENTSCHEIDUNG` (genehmigt, abgelehnt, vom Büro storniert, zurückgezogen, Zurückziehen abgelehnt; 30 Tage lang). Ist nach dem Zurückziehen für
+den Zeitraum noch eine eigene Abwesenheitsnotiz eingeschaltet, weist die Meldung darauf hin und verlinkt dorthin. Ein weggeklickter Vorschlag kommt für diesen
+Urlaub nicht wieder. Das Gelesen-Merkmal der Handy-App ändert die Glocke am PC nicht.
+
+Kategorie `URLAUBSANTRAEGE` sieht jeder Admin (ROLE_ADMIN, nicht mehr das Zeiterfassungs-Recht): `URLAUBSANTRAG_RUECKZUG` („Max
+Mustermann möchte Urlaub zurückziehen“, Schlüssel mit Zeitpunkt der Anfrage) und `URLAUBSANTRAG` („Max Mustermann beantragt Urlaub“, frühester Beginn zuerst). Geladen werden je Art
+höchstens 100, der Zähler nennt trotzdem alle. Beide bleiben, bis
+ein Admin entschieden hat, und verschwinden dann bei allen; weggeklickt erinnern sie nach 7 Tagen erneut.
 
 Einträge der Typen `ZEIT_UEBERSCHNEIDUNG` und `ZEIT_AUTO_BEENDET` verlinken direkt auf den Tag im Zeitkalender
 (`ZeitkalenderLink`): `/zeitbuchungen?mitarbeiterId=7&jahr=2026&monat=11&tag=2026-11-18&anlass=ueberschneidung&markiert=12,31`
@@ -2572,7 +2639,7 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 67 | `MonatsabschlussUebersichtController` | `/api/zeitverwaltung/monatsabschluesse` | 4 | 11 |
 | 68 | `NotificationController` | `/api/notifications` | 3 | 13 |
 | 69 | `OffenePostenController` | `/api/offene-posten` | 6 | 6 |
-| 70 | `OutOfOfficeController` | `/api/email/outofoffice` | 4 | 9 |
+| 70 | `EmailAbwesenheitController` | `/api/email/abwesenheit` | 13 | 9 |
 | 71 | `PostfachController` | `/api/postfaecher` | 7 | 9 |
 | 72 | `ProduktkategorieController` | `/api/produktkategorien` | 14 | 8 |
 | 73 | `ProjektController` | `/api/projekte` | 50 | 3 |
@@ -2591,7 +2658,9 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 86 | `TelefonEinstellungenController` | `/api/telefon` | 4 | 16 |
 | 87 | `TextbausteinController` | `/api/textbausteine` | 8 | 5 |
 | 88 | `UnifiedEmailController` | `/api/emails` | 50 | 9 |
-| 89 | `UrlaubsantragController` | `/api/langzeitkrankmeldungen`, `/api/urlaub` (ohne Klassen-Mapping) | 8 | 12 |
+| 89 | `UrlaubsantragController` | `/api/langzeitkrankmeldungen`, `/api/urlaub` (ohne Klassen-Mapping) | 12 | 12 |
+| 89a | `MeinUrlaubController` | `/api/mein-urlaub` | 5 | 12 |
+| 89b | `UrlaubsrueckzugController` | `/api/urlaub/antraege` | 3 | 12 |
 | 90 | `UtilsController` | `/api/utils` | 1 | 8 |
 | 91 | `VendorInvoiceController` | `/api/admin/vendor-invoices` | 4 | 7 |
 | 92 | `VerrechnungslohnController` | `/api/verrechnungslohn` | 7 | 10 |

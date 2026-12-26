@@ -47,4 +47,14 @@ describe('Menüleiste – E-Mail-Einstellungen', () => {
         expect(link).toHaveClass('ring-1');
         expect(screen.getByRole('link', { name: /Mailtexte für Dokumente/ })).not.toHaveClass('ring-1');
     });
+
+    it('das Benutzermenü führt jeden zu „Urlaub beantragen“ und schließt sich danach', async () => {
+        stubbe(false);
+        zeige();
+        fireEvent.click(await screen.findByRole('button', { name: /Max/ }));
+        const link = await screen.findByRole('link', { name: 'Urlaub beantragen' });
+        expect(link).toHaveAttribute('href', '/urlaubsantraege?ansicht=meine');
+        fireEvent.click(link);
+        expect(screen.queryByRole('button', { name: 'Abmelden' })).not.toBeInTheDocument();
+    });
 });

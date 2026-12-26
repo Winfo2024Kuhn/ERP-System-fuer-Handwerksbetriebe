@@ -4,7 +4,7 @@ import { EigenesHtmlFeld, type HtmlLaden } from './EigenesHtmlFeld';
 import { KiGestalten } from './KiGestalten';
 import type { AufbauBeispiel } from './signaturApi';
 import { AUFBAUTEN, EIGENES_HTML, nutztEigenesHtml, type AufbauId, type SignaturDaten } from './signaturDaten';
-import { Abschnitt } from './SignaturFelder';
+import { Abschnitt } from '../gemeinsam/FormularTeile';
 import { useHtmlHinweise } from './useHtmlHinweise';
 import { useKiGestalten } from './useKiGestalten';
 

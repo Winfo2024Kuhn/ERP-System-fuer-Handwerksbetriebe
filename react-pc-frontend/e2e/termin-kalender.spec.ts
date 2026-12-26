@@ -62,7 +62,7 @@ async function stubbeApi(page: Page) {
             schreibzugriffe.push({ methode: request.method(), pfad: url.pathname, body: request.postDataJSON() });
             return json({ id: 99 });
         }
-        if (url.pathname === '/api/auth/me') return json({ id: 1, username: 'max', displayName: 'Max Mustermann', active: true, roles: ['USER'], admin: false, requiresInitialSetup: false, mitarbeiter: { id: 1 } });
+        if (url.pathname === '/api/auth/me') return json({ id: 1, username: 'max', displayName: 'Max Mustermann', active: true, roles: ['ADMIN'], admin: true, requiresInitialSetup: false, mitarbeiter: { id: 1 } });
         if (url.pathname === '/api/notifications/summary') return json({ totalCount: 0, categories: [], recentItems: [] });
         if (url.pathname === '/api/firma') return json({});
         if (url.pathname === '/api/kalender') {

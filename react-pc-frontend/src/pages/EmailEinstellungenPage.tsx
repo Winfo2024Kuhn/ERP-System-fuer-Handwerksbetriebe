@@ -2,10 +2,10 @@ import EmailSettings from '../components/EmailSettings';
 import { PageLayout } from '../components/layout/PageLayout';
 
 /**
- * Eigene Seite für die E-Mail-Einstellungen (Signaturen und Abwesenheitsnotizen),
+ * Eigene Seite für die E-Mail-Einstellungen (Signaturen und Abwesenheit),
  * erreichbar über Kommunikation › E-Mail › E-Mail-Einstellungen. Für jeden
- * angemeldeten Benutzer – welche Postfächer jemand für eine Abwesenheitsnotiz
- * wählen darf, entscheidet das Backend.
+ * angemeldeten Benutzer. Was jemand außer der eigenen Abwesenheit einstellen
+ * darf, entscheidet das Backend.
  */
 export default function EmailEinstellungenPage() {
     return (
@@ -13,7 +13,7 @@ export default function EmailEinstellungenPage() {
             ribbonCategory="Kommunikation"
             title="E-Mail-Einstellungen"
             kompakt
-            subtitle="Signaturen und Abwesenheitsnotizen verwalten."
+            subtitle="Signaturen und automatische Antworten bei Abwesenheit."
         >
             <EmailSettings />
         </PageLayout>

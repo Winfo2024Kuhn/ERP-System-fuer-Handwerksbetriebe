@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anspruchHinweis, entscheidungsText, formatIsoDatumDe, formatUrlaubstage, statusLabel, tageMitEinheit, typLabel, vorjahresHinweis, zurueckziehenFrage } from './urlaubsantrag'
+import { anspruchHinweis, entscheidungsText, rueckzugFrage, zeitraumKurz, formatIsoDatumDe, formatUrlaubstage, statusLabel, tageMitEinheit, typLabel, vorjahresHinweis, zurueckziehenFrage } from './urlaubsantrag'
 
 describe('anspruchHinweis', () => {
     it('erklärt abweichende Ansprüche wie am PC', () => {
@@ -99,15 +99,36 @@ describe('entscheidungsText – Storno durch das Büro', () => {
 
 describe('zurueckziehenFrage', () => {
     it('formuliert die Rückfrage mit Artikel je Art', () => {
-        expect(zurueckziehenFrage({ typ: 'URLAUB', vonDatum: '2026-08-03', bisDatum: '2026-08-14' }))
+        expect(zurueckziehenFrage({ typ: 'URLAUB', von: '2026-08-03', bis: '2026-08-14' }))
             .toBe('Deinen Urlaubsantrag vom 03.08.2026 bis 14.08.2026 zurückziehen?')
-        expect(zurueckziehenFrage({ typ: 'KRANKHEIT', vonDatum: '2026-08-03', bisDatum: '2026-08-03' }))
+        expect(zurueckziehenFrage({ typ: 'KRANKHEIT', von: '2026-08-03', bis: '2026-08-03' }))
             .toBe('Deine Krankmeldung am 03.08.2026 zurückziehen?')
-        expect(zurueckziehenFrage({ typ: 'FORTBILDUNG', vonDatum: '2026-08-03', bisDatum: '2026-08-04' }))
+        expect(zurueckziehenFrage({ typ: 'FORTBILDUNG', von: '2026-08-03', bis: '2026-08-04' }))
             .toBe('Deinen Fortbildungsantrag vom 03.08.2026 bis 04.08.2026 zurückziehen?')
-        expect(zurueckziehenFrage({ typ: 'ZEITAUSGLEICH', vonDatum: '2026-08-03', bisDatum: '2026-08-03' }))
+        expect(zurueckziehenFrage({ typ: 'ZEITAUSGLEICH', von: '2026-08-03', bis: '2026-08-03' }))
             .toBe('Deinen Zeitausgleichsantrag am 03.08.2026 zurückziehen?')
-        expect(zurueckziehenFrage({ typ: 'ARBEIT', vonDatum: '2026-08-03', bisDatum: '2026-08-03' }))
+        expect(zurueckziehenFrage({ typ: 'ARBEIT', von: '2026-08-03', bis: '2026-08-03' }))
             .toBe('Deinen Urlaubsantrag am 03.08.2026 zurückziehen?')
+    })
+})
+
+describe('Zurückziehen nach der Genehmigung', () => {
+    const urlaub = { typ: 'URLAUB', von: '2026-12-23', bis: '2027-01-10' }
+
+    it('fragt nach und sagt, dass alles bleibt, bis ein Admin zustimmt', () => {
+        expect(rueckzugFrage(urlaub)).toBe('Dein Urlaub vom 23.12.2026 bis 10.01.2027 bleibt bestehen, bis ein Admin zustimmt.')
+        expect(rueckzugFrage({ typ: 'ZEITAUSGLEICH', von: '2026-12-14', bis: '2026-12-14' })).toBe('Dein Zeitausgleich am 14.12.2026 bleibt bestehen, bis ein Admin zustimmt.')
+    })
+
+    it('meldet die Entscheidung der Admins in einem Satz', () => {
+        const entscheidung = { typ: 'URLAUB', status: 'STORNIERT', vonDatum: '2026-12-23', bisDatum: '2027-01-10' }
+        expect(entscheidungsText({ ...entscheidung, rueckzugErgebnis: 'GENEHMIGT' })).toBe('Dein Urlaub vom 23.12.2026 bis 10.01.2027 wurde zurückgezogen.')
+        expect(entscheidungsText({ ...entscheidung, status: 'GENEHMIGT', rueckzugErgebnis: 'ABGELEHNT' })).toBe('Zurückziehen abgelehnt. Dein Urlaub vom 23.12.2026 bis 10.01.2027 bleibt bestehen.')
+        expect(entscheidungsText({ ...entscheidung, status: 'GENEHMIGT', rueckzugErgebnis: null })).toBe('Dein Urlaub vom 23.12.2026 bis 10.01.2027 wurde genehmigt.')
+    })
+
+    it('zeigt den Zeitraum kurz, einen einzelnen Tag nur einmal', () => {
+        expect(zeitraumKurz(urlaub)).toBe('23.12.2026 bis 10.01.2027')
+        expect(zeitraumKurz({ von: '2026-12-14', bis: '2026-12-14' })).toBe('14.12.2026')
     })
 })

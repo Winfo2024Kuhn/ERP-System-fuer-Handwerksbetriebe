@@ -62,7 +62,8 @@ Handwerksbetriebe kämpfen mit dezentralen Papierprozessen, fehlender Projektkos
 - Mehrere Postfächer: Hauptpostfach, eigene Postfächer pro Mitarbeiter, Postfach für Rechnungen & Mahnungen; Sichtbarkeit je Abteilung und Benutzer
 - Automatische Zuordnung zu Lieferanten, Projekten, Anfragen und Steuerberatern anhand der E-Mail-Adressen
 - Anhänge von Lieferanten-Mails werden als Lieferantendokumente analysiert
-- Signaturen (ein Firmenstandard vom Admin, je Benutzer automatisch erzeugt) und Abwesenheitsnotizen verwaltbar (Kommunikation › E-Mail-Einstellungen); Abwesenheitsnotizen gelten pro Postfach – Mitarbeiter für das eigene und allgemeine Postfächer, Admins für alle – und antworten aus dem Postfach, in dem die Mail ankam
+- Signaturen (ein Firmenstandard vom Admin, je Benutzer automatisch erzeugt) unter Kommunikation › E-Mail-Einstellungen
+- Abwesenheit: Jeder Benutzer stellt für sein Postfach selbst ein, von wann bis wann er nicht da ist, Admins auch für andere; dazu Firmenurlaub für alle oder einzelne allgemeine Postfächer. Geantwortet wird automatisch aus dem Postfach, in dem die Mail ankam. Ist ein Urlaub genehmigt, schlägt die Glocke die Abwesenheit vor
 - E-Mail-Vorlagen mit Platzhaltern für Angebote, Rechnungen, Mahnungen und Webseiten-Anfragen
 
 **Business Value:** Keine verlorenen E-Mails, vollständige Kommunikationshistorie pro Projekt
@@ -76,7 +77,7 @@ Handwerksbetriebe kämpfen mit dezentralen Papierprozessen, fehlender Projektkos
 **Features:**
 - Start/Stop-Zeiterfassung auf Projekt + Kategorie + Tätigkeit
 - Saldenauswertung (Soll/Ist, Überstunden)
-- Urlaubsanträge mit Genehmigungsworkflow, Abwesenheiten (Urlaub, Zeitausgleich, Krankheit)
+- Urlaubsanträge mit Genehmigungsworkflow, Abwesenheiten (Urlaub, Zeitausgleich, Krankheit); jeder beantragt für sich am Handy oder am PC unter „Urlaubsanträge“ (auch ohne Zeiterfassungs-Recht), genehmigen und direkt eintragen dürfen am PC nur Admins. Offene Anträge zieht man selbst zurück, genehmigte erst mit Zustimmung eines Admins
 - Offline-Fähigkeit (Buchungen werden nachgereicht)
 - Feiertage (Bayern) automatisch berücksichtigt
 - Belege scannen, Lieferscheine hochladen, Projekt- und Anfrage-Notizen, Kalender, Kunden und Lieferanten

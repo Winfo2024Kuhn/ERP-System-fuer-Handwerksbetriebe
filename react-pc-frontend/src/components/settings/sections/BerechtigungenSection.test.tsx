@@ -125,7 +125,7 @@ it('erklärt "Zeiterfassung im Menü sehen" im Info-Popover, ohne den Haken zu v
     expect(within(info).getByText(/Lange Krankheit und den übrigen Seiten/)).toBeInTheDocument();
     expect(within(info).getByText(/Urlaubsanträge anderer Mitarbeiter an diesen Zugang auch nicht mehr heraus/)).toBeInTheDocument();
     expect(within(info).getByText(/kranke Kollegen nur als „Abwesend“/)).toBeInTheDocument();
-    expect(within(info).getByText(/Das Stempeln und Urlaub-Beantragen in der Handy-App bleibt davon unberührt\. Ein PC-Zugang ohne verknüpften Mitarbeiter sieht den Bereich nur als Administrator/)).toBeInTheDocument();
+    expect(within(info).getByText(/Den eigenen Urlaub beantragt am PC jeder unter „Urlaubsanträge“, auch ohne Haken\. Die Handy-App bleibt unberührt\. Ein PC-Zugang ohne verknüpften Mitarbeiter sieht den Bereich nur als Administrator/)).toBeInTheDocument();
     expect(haken).toBeChecked();
 });
 it('lädt das Recht "Aufschläge ändern", erklärt es im Info-Popover und speichert es mit', async () => {

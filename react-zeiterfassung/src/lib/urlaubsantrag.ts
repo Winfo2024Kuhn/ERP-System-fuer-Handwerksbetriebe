@@ -92,6 +92,8 @@ export interface EntscheidungAntrag {
     bisDatum: string
     status: AntragStatus | string
     typ: AntragTyp | string
+    /** Gesetzt, wenn ein Admin über das Zurückziehen entschieden hat (nicht über den Antrag). */
+    rueckzugErgebnis?: 'GENEHMIGT' | 'ABGELEHNT' | null
 }
 
 /** Wie der Antrag im Satz heißt – mit passendem Artikel je Art. */
@@ -118,15 +120,28 @@ function zeitraumText(vonDatum: string, bisDatum: string): string {
  * „… wurde vom Büro storniert."
  */
 export function entscheidungsText(antrag: EntscheidungAntrag): string {
+    const worum = `${antragImSatz(antrag.typ).subjekt} ${zeitraumText(antrag.vonDatum, antrag.bisDatum)}`
+    if (antrag.rueckzugErgebnis === 'GENEHMIGT') return `${worum} wurde zurückgezogen.`
+    if (antrag.rueckzugErgebnis === 'ABGELEHNT') return `Zurückziehen abgelehnt. ${worum} bleibt bestehen.`
     const ergebnis = antrag.status === 'ABGELEHNT' ? 'abgelehnt'
         : antrag.status === 'STORNIERT' ? 'vom Büro storniert'
         : 'genehmigt'
-    return `${antragImSatz(antrag.typ).subjekt} ${zeitraumText(antrag.vonDatum, antrag.bisDatum)} wurde ${ergebnis}.`
+    return `${worum} wurde ${ergebnis}.`
 }
 
 /** Rückfrage vor dem Zurückziehen, z. B. „Deinen Urlaubsantrag vom … bis … zurückziehen?" */
-export function zurueckziehenFrage(antrag: { typ: string; vonDatum: string; bisDatum: string }): string {
-    return `${antragImSatz(antrag.typ).objekt} ${zeitraumText(antrag.vonDatum, antrag.bisDatum)} zurückziehen?`
+export function zurueckziehenFrage(antrag: { typ: string; von: string; bis: string }): string {
+    return `${antragImSatz(antrag.typ).objekt} ${zeitraumText(antrag.von, antrag.bis)} zurückziehen?`
+}
+
+/** Rückfrage bei Genehmigtem: Erst ein Admin entscheidet. Gleicher Wortlaut wie am PC. */
+export function rueckzugFrage(antrag: { typ: string; von: string; bis: string }): string {
+    return `${antragImSatz(antrag.typ).subjekt} ${zeitraumText(antrag.von, antrag.bis)} bleibt bestehen, bis ein Admin zustimmt.`
+}
+
+/** „03.08.2026 bis 14.08.2026“, ein einzelner Tag nur einmal. */
+export function zeitraumKurz({ von, bis }: { von: string; bis: string }): string {
+    return von === bis ? formatIsoDatumDe(von) : `${formatIsoDatumDe(von)} bis ${formatIsoDatumDe(bis)}`
 }
 
 /** Herkunft des Jahresanspruchs, wie der Server sie liefert (`UrlaubskontoService.Anspruchsart`). */

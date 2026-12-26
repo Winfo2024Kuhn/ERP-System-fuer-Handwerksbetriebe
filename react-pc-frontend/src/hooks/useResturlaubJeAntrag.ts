@@ -11,13 +11,13 @@ export interface AntragFuerResturlaub {
     id: number;
     status: string;
     typ: string;
-    vonDatum: string;
-    mitarbeiter: { id: number };
+    von: string;
+    mitarbeiterId: number;
 }
 
 /** Schlüssel je Mitarbeiter und erstem Urlaubstag (= Stichtag der Abfrage). */
 export const resturlaubSchluessel = (antrag: AntragFuerResturlaub) =>
-    `${antrag.mitarbeiter.id}:${antrag.vonDatum.slice(0, 10)}`;
+    `${antrag.mitarbeiterId}:${antrag.von.slice(0, 10)}`;
 
 function istResturlaub(wert: unknown): wert is Resturlaub {
     return !!wert && typeof wert === 'object' && typeof (wert as Resturlaub).verbleibend === 'number';
@@ -36,7 +36,7 @@ export function useResturlaubJeAntrag(antraege: AntragFuerResturlaub[]): Record<
 
     useEffect(() => {
         const schluessel = [...new Set(antraege
-            .filter(a => a.status === 'OFFEN' && a.typ === 'URLAUB' && a.mitarbeiter && a.vonDatum)
+            .filter(a => a.status === 'OFFEN' && a.typ === 'URLAUB')
             .map(resturlaubSchluessel))];
         // Ohne offene Urlaubsanträge nichts laden; alte Einträge stören nicht, weil
         // die Seite nur bei offenen Urlaubsanträgen nachschlägt.

@@ -106,7 +106,7 @@ public class PostfachVersandService {
      * &amp; Mahnungen – darüber gehen nur Dokumente aus dem Dokument-Editor raus, automatisch. Außer es
      * ist zugleich das Hauptpostfach.
      */
-    static boolean istFreiWaehlbar(EmailAbsender postfach) {
+    public static boolean istFreiWaehlbar(EmailAbsender postfach) {
         return !postfach.isFuerGeschaeftsdokumente() || postfach.isHauptpostfach();
     }
 

@@ -29,11 +29,14 @@ public class WebConfig implements WebMvcConfigurer {
 
     static final CacheControl ASSETS_CACHE = CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable();
 
+    private final NurAdminAmPcInterceptor nurAdminAmPcInterceptor;
     private final ZeiterfassungZugriffInterceptor zeiterfassungZugriffInterceptor;
     private final FinanzenZugriffInterceptor finanzenZugriffInterceptor;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        // Zuerst: Ohne Admin-Recht soll die Meldung sagen, wer das darf, nicht dass die Zeiterfassung ausgeblendet ist.
+        registry.addInterceptor(nurAdminAmPcInterceptor);
         registry.addInterceptor(zeiterfassungZugriffInterceptor)
                 .addPathPatterns(ZeiterfassungZugriffInterceptor.GESPERRTE_PFADE)
                 .excludePathPatterns(ZeiterfassungZugriffInterceptor.FREIE_PFADE);

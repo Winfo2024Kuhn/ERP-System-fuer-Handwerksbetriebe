@@ -38,7 +38,8 @@ public final class ProgrammHilfeSeitenKarte {
             Map.entry("/kalender", List.of("TerminKalender")),
             Map.entry("/emails", List.of("EmailCenter")),
             Map.entry("/email-textvorlagen", List.of("EmailTextvorlagenEditor")),
-            Map.entry("/email-einstellungen", List.of("EmailEinstellungenPage")),
+            Map.entry("/email-einstellungen", List.of("EmailEinstellungenPage", "AbwesenheitBereich",
+                    "PersonAbwesenheitAnsicht", "AbwesenheitFormular", "FirmenurlaubAnsicht")),
             Map.entry("/telefon", List.of("TelefonPage")),
             Map.entry("/benachrichtigungen", List.of("BenachrichtigungenPage")),
             Map.entry("/formulare", List.of("FormularwesenEditor")),
@@ -63,7 +64,7 @@ public final class ProgrammHilfeSeitenKarte {
             Map.entry("/report-centre", List.of("ReportCentre", "report-centre", "SteuerberaterEmailModal")),
             Map.entry("/zeitkonten", List.of("ZeiterfassungZeitkonten")),
             Map.entry("/feiertage", List.of("ZeiterfassungFeiertage")),
-            Map.entry("/urlaubsantraege", List.of("Urlaubsantraege")),
+            Map.entry("/urlaubsantraege", List.of("Urlaubsantraege", "features/urlaub/")),
             Map.entry("/langzeitkrankmeldungen", List.of("Langzeitkrankmeldungen")),
             Map.entry("/dokument-editor", List.of("DocumentEditorPage"))
     );
