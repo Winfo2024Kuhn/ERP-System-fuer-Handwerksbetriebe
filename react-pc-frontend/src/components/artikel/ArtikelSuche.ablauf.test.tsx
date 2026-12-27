@@ -199,7 +199,7 @@ describe('ArtikelSuche – Ablauf', () => {
         const onLadezustand = vi.fn();
         zeige(<ArtikelSuche ref={ref} onLadezustand={onLadezustand} />);
         await screen.findByText('T-Stahl');
-        expect(onLadezustand).toHaveBeenLastCalledWith(false);
+        await waitFor(() => expect(onLadezustand).toHaveBeenLastCalledWith(false));
         const vorher = listenRequests().length;
 
         act(() => ref.current!.neuLaden());
