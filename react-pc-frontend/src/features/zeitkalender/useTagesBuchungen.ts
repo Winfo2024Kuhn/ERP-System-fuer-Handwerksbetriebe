@@ -1,11 +1,11 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { validateTimeInput } from '../../components/ui/time-input';
 import { getNextTempBookingId, type Buchung } from './kalenderTypen';
 import {
     entwurfSchluessel, parseZeit, schneidePauseEin, zeitEntwurfAus, zeitenFuerNeueBuchung,
     type ZeitEntwuerfe,
 } from './buchungZeiten';
-import { hatUngespeicherteAenderungen } from './tagSpeichernRegeln';
+import { hatUngespeicherteAenderungen, type GespeicherteZeiten } from './tagSpeichernRegeln';
 
 const leereBuchung = (id: number, start: string, ende: string): Buchung => ({
     id,
@@ -21,6 +21,8 @@ export function useTagesBuchungen(start: Buchung[]) {
     const [buchungen, setBuchungen] = useState<Buchung[]>(start);
     const [zeitEntwuerfe, setZeitEntwuerfe] = useState<ZeitEntwuerfe>({});
     const [geaenderteIds, setGeaenderteIds] = useState<Set<number>>(new Set());
+    // Eigens gemerkt, weil `aendern` jeden Tastendruck sofort in die Buchung schreibt.
+    const gespeichert = useRef(new Map<number, GespeicherteZeiten>(start.map(b => [b.id, b])));
     const zeitEntwurf = useMemo(() => zeitEntwurfAus(zeitEntwuerfe), [zeitEntwuerfe]);
 
     const merkeEntwuerfe = (neu: ZeitEntwuerfe) => {
@@ -94,22 +96,35 @@ export function useTagesBuchungen(start: Buchung[]) {
 
     const hinzufuegen = useCallback((buchung: Buchung) => setBuchungen(prev => [...prev, buchung]), []);
     const entfernen = useCallback((id: number) => setBuchungen(prev => prev.filter(b => b.id !== id)), []);
-    const idErsetzen = useCallback((alt: number, neu: number) => setBuchungen(prev => prev.map(b => (b.id === alt ? { ...b, id: neu } : b))), []);
+    const gespeicherteZeiten = useCallback((id: number) => gespeichert.current.get(id), []);
 
-    /** Gespeicherte Buchungen gelten wieder als unverändert; ihre Entwürfe sind jetzt der Stand. */
-    const alsGespeichertMerken = useCallback((ids: number[]) => {
-        if (ids.length === 0) return;
-        setGeaenderteIds(prev => new Set([...prev].filter(id => !ids.includes(id))));
+    /** Ersetzt den ganzen Tag durch einen geprüften oder gekürzten Stand; Entwürfe sind darin schon enthalten. */
+    const standUebernehmen = (stand: Buchung[], zusaetzlichGeaendert: number[] = []) => {
+        setBuchungen(stand);
+        setZeitEntwuerfe({});
+        merkeGeaendert(zusaetzlichGeaendert);
+    };
+
+    /** Buchung gilt mit dem Stand des Servers als unverändert; eine neue bekommt dabei ihre echte ID. */
+    const alsGespeichertMerken = useCallback((alteId: number, stand: GespeicherteZeiten & { id: number }) => {
+        gespeichert.current.set(stand.id, stand);
+        setBuchungen(prev => prev.map(b => {
+            if (b.id === alteId) return { ...b, ...stand, abgeteiltVon: undefined };
+            return b.abgeteiltVon === alteId ? { ...b, abgeteiltVon: undefined } : b;
+        }));
+        setGeaenderteIds(prev => new Set([...prev].filter(id => id !== alteId)));
         setZeitEntwuerfe(prev => {
             const naechste = { ...prev };
-            ids.forEach(id => { delete naechste[entwurfSchluessel(id, 'startZeit')]; delete naechste[entwurfSchluessel(id, 'endeZeit')]; });
+            delete naechste[entwurfSchluessel(alteId, 'startZeit')];
+            delete naechste[entwurfSchluessel(alteId, 'endeZeit')];
             return naechste;
         });
     }, []);
 
     return {
-        buchungen, setBuchungen, zeitEntwuerfe, zeitEntwurf, geaenderteIds,
-        neueBuchung, neuePause, aendern, hinzufuegen, entfernen, idErsetzen, alsGespeichertMerken,
+        buchungen, zeitEntwuerfe, zeitEntwurf, geaenderteIds,
+        neueBuchung, neuePause, aendern, hinzufuegen, entfernen,
+        gespeicherteZeiten, standUebernehmen, alsGespeichertMerken,
         ungespeichert: () => hatUngespeicherteAenderungen(buchungen, geaenderteIds, zeitEntwuerfe),
     };
 }

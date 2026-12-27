@@ -1589,11 +1589,18 @@ Die Büro-Endpunkte unter `/api/zeitverwaltung` liegen seit Issue #451 in fünf 
 
 Die Fachlogik für Nachtragen, Ändern und Stornieren (GoBD-Verlauf: erst Version erhöhen, dann protokollieren; Monatssperre; Stundensatz des Buchungsjahres, sonst des nächsten späteren, sonst der neueste; Stunden auf zwei Stellen kaufmännisch gerundet) liegt in `service/zeitbuchung/ZeitbuchungBearbeitung`. Der Controller liest nur die Eingabe, holt den Bearbeiter aus der Anmeldung und übersetzt den gesperrten Monat in `409 {error}`.
 
+**Sekunden und Mini-Überlappungen:** Das Handy stempelt mit Sekunden, die Tageserfassung am PC kennt nur HH:mm. Damit beim Nachtragen oder Ändern keine Überlappung unter einer Minute entsteht, rückt der Server die gesendeten Zeiten an die Nachbarbuchung desselben Mitarbeiters heran (`service/zeitbuchung/ZeitenAnschluss`, Arbeit und Pause):
+- `startZeit`: Endet eine früher begonnene Buchung weniger als eine Minute nach dem neuen Beginn, gilt deren Ende als Beginn (Eingabe 16:43, Vorgänger endet 16:43:55 → gespeichert 16:43:55).
+- `endeZeit`: Beginnt eine andere, auch noch laufende Buchung weniger als eine Minute vor dem neuen Ende, gilt deren Beginn als Ende.
+- Der eingegebene Wert bleibt, wenn das Ende sonst nicht mehr nach dem Beginn läge. Überlappungen ab einer Minute werden unverändert gespeichert, dazu fragt das Frontend nach.
+- Geändert wird nur die gespeicherte Buchung, nie der Nachbar. Stunden, Verlauf und Antwort (`startDateTime`/`endeDateTime` mit Sekunden, `startZeit`/`endeZeit` als HH:mm) tragen die gespeicherten Zeiten.
+- Beginnt am gespeicherten Beginn schon eine andere Buchung des Mitarbeiters, kommt `409` mit `message` („Zu dieser Zeit beginnt bei diesem Mitarbeiter schon eine Buchung. …“). So entsteht auch kein Doppel, wenn dieselbe Buchung nach einer verlorenen Antwort noch einmal gesendet wird. Eine zweite laufende Buchung ergibt ebenfalls `409`.
+
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/buchungen` | Zeitbuchungen eines Mitarbeiters im Monat (`mitarbeiterId`, `jahr`, `monat`). Jede Buchung (auch in `/kalender` und `/auswertung/projekt/{projektId}`, gebaut von `service/zeitbuchung/ZeitbuchungAnzeige`) trägt neben `projektId`/`projektName` (Bauvorhaben bzw. „Pause“) `projektAuftragsnummer` und `projektKunde` (Kundenname) – leer oder ohne Projekt `null` (`util/ProjektKennzeichen`) |
 | `POST` | `/buchungen` | Buchung nachtragen (Erfasser aus der Anmeldung, Version 1 im Verlauf). `400` Ende nicht nach Beginn, `403` Benutzer ohne Mitarbeiter, `409` Monat festgeschrieben |
-| `PUT` | `/buchungen/{id}` | Buchung ändern (Änderungsgrund Pflicht, Bearbeiter aus der Anmeldung, Verlauf bleibt). `400` ohne Grund oder Ende nicht nach Beginn, `404` unbekannt, `409` Monat festgeschrieben |
+| `PUT` | `/buchungen/{id}` | Buchung ändern (Änderungsgrund Pflicht, Bearbeiter aus der Anmeldung, Verlauf bleibt). `startZeit` und `endeZeit` nur mitschicken, wenn sie geändert wurden: Fehlt ein Feld, bleibt der gespeicherte Wert samt Sekunden; `endeZeit: null` leert das Ende. `projektId: -1` heißt bei Pausen „kein Projekt“. `400` ohne Grund oder Ende nicht nach Beginn, `404` unbekannt, `409` Monat festgeschrieben |
 | `DELETE` | `/buchungen/{id}` | Buchung stornieren (`grund` optional; Storno im Verlauf). `409` Monat festgeschrieben |
 | `GET` | `/buchungen/{id}/historie` | Änderungsverlauf einer Buchung |
 | `GET` | `/aenderungsgruende` | Auswahlliste der Änderungsgründe |

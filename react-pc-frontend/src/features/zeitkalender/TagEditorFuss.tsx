@@ -33,7 +33,7 @@ export function TagEditorFuss({ readOnly, kopiert, speichert, gespeichert, speic
                 </span>
             )}
             <div className="flex gap-2">
-                <Button variant="outline" onClick={onSchliessen} size="default">
+                <Button variant="outline" onClick={onSchliessen} size="default" disabled={speichert} title={speichert ? 'Wird gerade gespeichert' : undefined}>
                     Schließen
                 </Button>
                 {!readOnly && (

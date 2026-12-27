@@ -17,7 +17,7 @@ export function parseZeit(zeit: string | null | undefined): number {
     return h * 60 + m;
 }
 
-/** Bestehende Sekunden bleiben im Payload erhalten, solange das Zeitfeld nicht geändert wird. */
+/** Entwurf, sonst der gespeicherte Stand ohne Sekunden. Nur Anzeige: Welche Uhrzeit mitgeschickt wird, entscheidet `speicherInhalt`. */
 export function zeitEntwurfAus(entwuerfe: ZeitEntwuerfe): ZeitEntwurf {
     return (buchung, feld) => {
         const bestand = buchung[feld] ?? '';
@@ -28,6 +28,11 @@ export function zeitEntwurfAus(entwuerfe: ZeitEntwuerfe): ZeitEntwurf {
 
 const minutenAlsZeit = (minuten: number) =>
     `${String(Math.floor(minuten / 60)).padStart(2, '0')}:${String(minuten % 60).padStart(2, '0')}`;
+
+const uhrzeit = (zeit: string | null) => (zeit ? zeit.substring(0, 5) : 'offen');
+
+/** „07:00–11:27“ bzw. „07:00–offen“ */
+export const zeitraumText = (buchung: Buchung) => `${uhrzeit(buchung.startZeit)}–${uhrzeit(buchung.endeZeit)}`;
 
 /** Ende liegt nicht nach dem Beginn (beide Zeiten gültig) – Nachtschichten werden nicht unterstützt. */
 export function endeVorBeginn(buchung: Buchung, zeitEntwurf: ZeitEntwurf): boolean {
@@ -45,19 +50,6 @@ export function dauerAnzeige(buchung: Buchung, zeitEntwurf: ZeitEntwurf): string
     if (start < 0 || ende < 0) return '–';
     const diff = ende - start;
     return `${Math.floor(diff / 60)}:${(diff % 60).toString().padStart(2, '0')}h`;
-}
-
-/** Zeitliche Überschneidung zwischen Arbeitszeiten und Pausen (Abwesenheiten zählen nicht). */
-export function hatUeberschneidungen(buchungen: Buchung[], zeitEntwurf: ZeitEntwurf): boolean {
-    const sortiert = buchungen
-        .filter(b => !istAbwesenheitTyp(b.typ) && b.startZeit && b.endeZeit)
-        .sort((a, b) => parseZeit(zeitEntwurf(a, 'startZeit')) - parseZeit(zeitEntwurf(b, 'startZeit')));
-    for (let i = 0; i < sortiert.length - 1; i++) {
-        const ende = parseZeit(zeitEntwurf(sortiert[i], 'endeZeit'));
-        const naechsterStart = parseZeit(zeitEntwurf(sortiert[i + 1], 'startZeit'));
-        if (ende > naechsterStart && ende !== -1 && naechsterStart !== -1) return true;
-    }
-    return false;
 }
 
 /** Vorbelegung einer neuen Buchung: beginnt am Ende der letzten Buchung mit Ende. */
@@ -91,52 +83,60 @@ interface PausenSchnittEingabe {
     zeitEntwurf: ZeitEntwurf;
 }
 
+/** Zeitraum in Minuten seit Mitternacht, das Ende gehört nicht mehr dazu. */
+export interface Zeitraum { start: number; ende: number }
+
+/** Was von einem Zeitraum übrig bleibt, wenn ein anderer herausgenommen wird (0 bis 2 Teile). */
+export function zeitraumOhne(zeitraum: Zeitraum, weg: Zeitraum): Zeitraum[] {
+    if (weg.start >= zeitraum.ende || weg.ende <= zeitraum.start) return [zeitraum];
+    return [
+        { start: zeitraum.start, ende: weg.start },
+        { start: weg.ende, ende: zeitraum.ende },
+    ].filter(teil => teil.ende > teil.start);
+}
+
+/**
+ * Verteilt eine Buchung auf mindestens einen Zeitraum: Der erste behält die ID, jeder weitere
+ * wird eine neue Buchung. Unveränderte Uhrzeiten bleiben samt Sekunden stehen.
+ */
+export function verteileBuchung(buchung: Buchung, bisher: Zeitraum, teile: Zeitraum[]): Buchung[] {
+    return teile.map((teil, index) => ({
+        ...buchung,
+        ...(index > 0 ? { id: getNextTempBookingId(), abgeteiltVon: buchung.id } : {}),
+        ...(teil.start !== bisher.start ? { startZeit: minutenAlsZeit(teil.start) } : {}),
+        ...(teil.ende !== bisher.ende ? { endeZeit: minutenAlsZeit(teil.ende) } : {}),
+        dauerMinuten: teil.ende - teil.start,
+        dauerFormatiert: null,
+    }));
+}
+
 /**
  * Schneidet eine Pause in überlappende Arbeitszeiten ein: liegt sie mitten in einer Buchung,
- * wird diese geteilt; überlappt sie Anfang oder Ende, wird die Buchung gekürzt.
+ * wird diese geteilt; überlappt sie Anfang oder Ende, wird die Buchung gekürzt. Arbeit, die
+ * ganz in der Pause liegt, bleibt unverändert stehen.
  */
 export function schneidePauseEin({ buchungen, pauseStart, pauseEnde, pauseId, neuePause, zeitEntwurf }: PausenSchnittEingabe): PausenSchnitt {
-    const pStart = parseZeit(pauseStart);
-    const pEnde = parseZeit(pauseEnde);
-    if (pStart < 0 || pEnde <= pStart) {
-        return { buchungen: neuePause ? [...buchungen, neuePause] : buchungen, geaenderteIds: [], entwuerfe: {} };
-    }
-    const ergebnis: Buchung[] = [];
+    const pause: Zeitraum = { start: parseZeit(pauseStart), ende: parseZeit(pauseEnde) };
+    const mitPause = neuePause ? [...buchungen, neuePause] : buchungen;
+    if (pause.start < 0 || pause.ende <= pause.start) return { buchungen: mitPause, geaenderteIds: [], entwuerfe: {} };
+
     const geaenderteIds: number[] = [];
     const entwuerfe: ZeitEntwuerfe = {};
-    const merke = (b: Buchung, feld: ZeitFeld, wert: string) => {
+    const ergebnis = mitPause.flatMap(b => {
+        if (b.id === pauseId || b.typ === 'PAUSE' || istAbwesenheitTyp(b.typ)) return [b];
+        const bisher: Zeitraum = { start: parseZeit(zeitEntwurf(b, 'startZeit')), ende: parseZeit(zeitEntwurf(b, 'endeZeit')) };
+        if (bisher.start < 0 || bisher.ende <= bisher.start) return [b];
+        const teile = zeitraumOhne(bisher, pause);
+        if (teile.length === 0 || teile[0] === bisher) return [b];
+
         if (b.id > 0) geaenderteIds.push(b.id);
-        entwuerfe[entwurfSchluessel(b.id, feld)] = wert;
-    };
-    let pauseEingefuegt = !neuePause;
-
-    for (const b of buchungen) {
-        if (b.id === pauseId || b.typ === 'PAUSE' || istAbwesenheitTyp(b.typ)) { ergebnis.push(b); continue; }
-        const bEndeText = zeitEntwurf(b, 'endeZeit');
-        const bStart = parseZeit(zeitEntwurf(b, 'startZeit'));
-        const bEnde = parseZeit(bEndeText);
-        if (bStart < 0 || bEnde <= bStart) { ergebnis.push(b); continue; }
-
-        if (bStart < pStart && bEnde > pEnde) {
-            // Pause liegt mitten in der Buchung: vorderer Teil behält die ID, hinterer wird neu.
-            ergebnis.push({ ...b, endeZeit: pauseStart, dauerMinuten: pStart - bStart, dauerFormatiert: null });
-            merke(b, 'endeZeit', pauseStart);
-            if (neuePause && !pauseEingefuegt) { ergebnis.push(neuePause); pauseEingefuegt = true; }
-            const fortsetzung: Buchung = { ...b, id: getNextTempBookingId(), startZeit: pauseEnde, endeZeit: bEndeText, dauerMinuten: bEnde - pEnde, dauerFormatiert: null };
-            ergebnis.push(fortsetzung);
-            entwuerfe[entwurfSchluessel(fortsetzung.id, 'startZeit')] = pauseEnde;
-            entwuerfe[entwurfSchluessel(fortsetzung.id, 'endeZeit')] = bEndeText;
-        } else if (bStart < pStart && bEnde > pStart && bEnde <= pEnde) {
-            ergebnis.push({ ...b, endeZeit: pauseStart, dauerMinuten: pStart - bStart });
-            merke(b, 'endeZeit', pauseStart);
-        } else if (bStart >= pStart && bStart < pEnde && bEnde > pEnde) {
-            ergebnis.push({ ...b, startZeit: pauseEnde, dauerMinuten: bEnde - pEnde });
-            merke(b, 'startZeit', pauseEnde);
-        } else {
-            ergebnis.push(b);
-        }
-    }
-    if (neuePause && !pauseEingefuegt) ergebnis.push(neuePause);
+        const neu = verteileBuchung(b, bisher, teile);
+        neu.forEach((teil, index) => {
+            entwuerfe[entwurfSchluessel(teil.id, 'startZeit')] = minutenAlsZeit(teile[index].start);
+            entwuerfe[entwurfSchluessel(teil.id, 'endeZeit')] = minutenAlsZeit(teile[index].ende);
+        });
+        return neu;
+    });
 
     const startVon = (b: Buchung) => (entwuerfe[entwurfSchluessel(b.id, 'startZeit')] || zeitEntwurf(b, 'startZeit') || b.startZeit || '').substring(0, 5);
     ergebnis.sort((a, b) => parseZeit(startVon(a)) - parseZeit(startVon(b)));

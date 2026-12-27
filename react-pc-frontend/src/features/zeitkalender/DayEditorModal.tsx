@@ -18,6 +18,7 @@ import { projektFelder } from './buchungProjekt';
 import { TagEditorFuss } from './TagEditorFuss';
 import { TagMeldungHinweis } from './TagMeldungHinweis';
 import { TagNeuLeiste } from './TagNeuLeiste';
+import { UeberschneidungDialog } from './UeberschneidungDialog';
 import { UrlaubBuchenModal } from './UrlaubBuchenModal';
 import { ZeitausgleichBuchenModal } from './ZeitausgleichBuchenModal';
 
@@ -46,10 +47,10 @@ export function DayEditorModal({ tag, mitarbeiterId, projekte, arbeitsgaenge, on
     const bestaetige = useConfirm();
     const tagesBuchungen = useTagesBuchungen(tag.buchungen);
     const { buchungen, zeitEntwurf, aendern, hinzufuegen, entfernen } = tagesBuchungen;
-    const { speichert, gespeichert, speichereAlle } = useTagSpeichern(tagesBuchungen, mitarbeiterId, tag.datum);
+    const speichern = useTagSpeichern(tagesBuchungen, mitarbeiterId, tag.datum);
     const { abwesenheitBuchen, loeschen } = useBuchungBuchenUndLoeschen({ mitarbeiterId, tag, hinzufuegen, entfernen });
     const [fokusIndex, setFokusIndex] = useState(0);
-    const zwischenablage = useTagTastenkuerzel({ buchungen, fokusIndex, setFokusIndex, zeitEntwurf, hinzufuegen, aktiv: !readOnly });
+    const zwischenablage = useTagTastenkuerzel({ buchungen, fokusIndex, setFokusIndex, zeitEntwurf, hinzufuegen, aktiv: !readOnly && !speichern.rueckfrage && !speichern.speichert });
     const [auswahl, setAuswahl] = useState<Auswahl>(null);
     const [verlaufBuchung, setVerlaufBuchung] = useState<{ id: number; beschreibung: string } | null>(null);
     const listeRef = useRef<HTMLDivElement>(null);
@@ -65,6 +66,7 @@ export function DayEditorModal({ tag, mitarbeiterId, projekte, arbeitsgaenge, on
 
     /** Schließen über X oder „Schließen“: bei ungespeicherten Änderungen erst nachfragen. */
     const requestClose = async () => {
+        if (speichern.speichert) return;
         if (!readOnly && tagesBuchungen.ungespeichert()) {
             const verwerfen = await bestaetige({
                 title: 'Ungespeicherte Änderungen verwerfen?',
@@ -87,7 +89,7 @@ export function DayEditorModal({ tag, mitarbeiterId, projekte, arbeitsgaenge, on
                             <h2 className="text-xl font-bold text-slate-800">Tageserfassung</h2>
                             <p className="text-rose-600 font-medium">{datumFormatted}</p>
                         </div>
-                        <button aria-label="Tageserfassung schließen" onClick={requestClose} className="p-2 hover:bg-slate-100 rounded-full transition-colors">
+                        <button aria-label="Tageserfassung schließen" onClick={requestClose} disabled={speichern.speichert} title={speichern.speichert ? 'Wird gerade gespeichert' : undefined} className="p-2 hover:bg-slate-100 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50">
                             <X className="w-6 h-6 text-slate-500" />
                         </button>
                     </div>
@@ -109,7 +111,8 @@ export function DayEditorModal({ tag, mitarbeiterId, projekte, arbeitsgaenge, on
 
                     {markierung?.anlass && <TagMeldungHinweis anlass={markierung.anlass} />}
 
-                    <div ref={listeRef} className="flex-1 overflow-y-auto p-6 space-y-4">
+                    {/* Gesperrt beim Speichern, sonst gälte eine Eingabe in diesem Moment als gespeichert. */}
+                    <div ref={listeRef} data-testid="tag-liste" inert={speichern.speichert} className="flex-1 overflow-y-auto p-6 space-y-4">
                         {buchungen.length === 0 ? (
                             <div className="text-center py-12 text-slate-400 bg-white rounded-lg border-2 border-dashed border-slate-200">
                                 <Clock className="w-12 h-12 mx-auto mb-3 opacity-20" />
@@ -157,11 +160,11 @@ export function DayEditorModal({ tag, mitarbeiterId, projekte, arbeitsgaenge, on
                     <TagEditorFuss
                         readOnly={readOnly}
                         kopiert={!!zwischenablage}
-                        speichert={speichert}
-                        gespeichert={gespeichert}
+                        speichert={speichern.speichert}
+                        gespeichert={speichern.gespeichert}
                         speichernGesperrt={buchungen.length === 0}
                         onSchliessen={requestClose}
-                        onSpeichern={speichereAlle}
+                        onSpeichern={speichern.speichereAlle}
                     />
                 </div>
             </div>
@@ -186,6 +189,19 @@ export function DayEditorModal({ tag, mitarbeiterId, projekte, arbeitsgaenge, on
                         setAuswahl(null);
                     }}
                     onClose={() => setAuswahl(null)}
+                />
+            )}
+
+            {speichern.rueckfrage && (
+                <UeberschneidungDialog
+                    paare={speichern.rueckfrage.paare}
+                    kuerzung={speichern.rueckfrage.kuerzung}
+                    gleicherBeginn={speichern.rueckfrage.gleicherBeginn}
+                    projekte={projekte}
+                    arbeitsgaenge={arbeitsgaenge}
+                    onKuerzen={speichern.kuerzenUndSpeichern}
+                    onTrotzdem={speichern.trotzdemSpeichern}
+                    onAbbrechen={speichern.rueckfrageAbbrechen}
                 />
             )}
 

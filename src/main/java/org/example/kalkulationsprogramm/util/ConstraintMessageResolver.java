@@ -41,15 +41,20 @@ public class ConstraintMessageResolver {
     private static final Pattern PG_ZU_LANG = Pattern.compile("value too long for type character(?: varying)?\\((\\d++)\\)", Pattern.CASE_INSENSITIVE);
 
     /**
-     * Belegnummern sind in der Datenbank eindeutig, als letztes Netz hinter der Vergabe. Trifft es doch
-     * jemanden (zwei speichern gleichzeitig), hilft nur ein Satz, was zu tun ist.
+     * Doppelte Werte, bei denen Spaltennamen nicht weiterhelfen, sondern nur ein Satz, was zu tun ist:
+     * Belegnummern (letztes Netz hinter der Vergabe, wenn zwei gleichzeitig speichern) und Zeitbuchungen
+     * (gleicher Beginn, etwa zweimal gesendet, oder zweite laufende Buchung).
      */
-    private static final Map<String, String> NUMMERN_MELDUNGEN = Map.of(
+    private static final Map<String, String> KLARTEXT_MELDUNGEN = Map.of(
             "projekt_auftragsnummer_key", "Diese Auftragsnummer ist schon vergeben. Bitte nimm eine andere.",
             "ausgangs_geschaeftsdokument_dokument_nummer_key",
             "Diese Dokumentnummer wurde gerade vergeben. Bitte versuche es noch einmal.",
             "uk_anfrage_anfragenummer", "Diese Anfragenummer wurde gerade vergeben. Bitte versuche es noch einmal.",
-            "uk_nummern_kundenzahl", "Gerade wurde für denselben Kunden etwas angelegt. Bitte versuche es noch einmal.");
+            "uk_nummern_kundenzahl", "Gerade wurde für denselben Kunden etwas angelegt. Bitte versuche es noch einmal.",
+            "uk_zeitbuchung_mitarbeiter_start", "Zu dieser Zeit beginnt bei diesem Mitarbeiter schon eine Buchung. "
+                    + "Lade den Tag neu und prüfe, ob sie schon gespeichert ist.",
+            "uk_zeitbuchung_aktiv_pro_mitarbeiter",
+            "Bei diesem Mitarbeiter läuft schon eine Buchung. Trag dort zuerst das Ende ein.");
 
     private static final int MAX_VALUE_PREVIEW = 120;
 
@@ -128,9 +133,9 @@ public class ConstraintMessageResolver {
      * betroffenen Spalten inklusive sprechender Labels.
      */
     private ConstraintErrorDetail handleDuplicate(String rawValue, String constraintKey, String technicalMessage) {
-        String nummernMeldung = NUMMERN_MELDUNGEN.get(constraintKey.toLowerCase(Locale.ROOT));
-        if (nummernMeldung != null) {
-            return new ConstraintErrorDetail(HttpStatus.CONFLICT, nummernMeldung, technicalMessage, constraintKey,
+        String klartext = KLARTEXT_MELDUNGEN.get(constraintKey.toLowerCase(Locale.ROOT));
+        if (klartext != null) {
+            return new ConstraintErrorDetail(HttpStatus.CONFLICT, klartext, technicalMessage, constraintKey,
                     Collections.emptyList());
         }
         String value = truncate(rawValue);

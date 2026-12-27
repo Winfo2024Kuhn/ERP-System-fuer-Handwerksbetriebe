@@ -294,7 +294,9 @@ describe('Tageserfassung und smarte Buchungslogik', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Alle Speichern' }));
         await waitFor(() => expect(mockFetch.mock.calls.filter(call => call[1]?.method === 'PUT')).toHaveLength(2));
         const request = mockFetch.mock.calls.find(call => call[0] === '/api/zeitverwaltung/buchungen/1');
-        expect(JSON.parse(request![1].body)).toMatchObject({ startZeit: `${year}-08-03T09:05:00`, endeZeit: `${year}-08-03T16:00:30` });
+        expect(JSON.parse(request![1].body)).toMatchObject({ startZeit: `${year}-08-03T09:05:00` });
+        // Das unveränderte Ende fehlt im PUT, so behält der Server seine Sekunden.
+        expect(JSON.parse(request![1].body)).not.toHaveProperty('endeZeit');
         const optional = mockFetch.mock.calls.find(call => call[0] === '/api/zeitverwaltung/buchungen/2');
         expect(JSON.parse(optional![1].body).endeZeit).toBeNull();
     });
@@ -330,6 +332,7 @@ describe('Tageserfassung und smarte Buchungslogik', () => {
         fireEvent.change(screen.getByRole('textbox', { name: 'Von Buchung 1' }), { target: { value: '09:00' } });
         fireEvent.change(screen.getByRole('textbox', { name: 'Von Buchung 2' }), { target: { value: '09:30' } });
         fireEvent.click(screen.getByRole('button', { name: 'Alle Speichern' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Trotzdem speichern' }));
         await waitFor(() => expect(mockFetch.mock.calls.filter(call => call[1]?.method === 'PUT')).toHaveLength(2));
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith(meldung));
         // Zwei abgelehnte Buchungen → die gleiche Meldung nur einmal, keine Sammelwarnung.

@@ -58,14 +58,29 @@ export function mussGespeichertWerden(buchung: Buchung, geaenderteIds: Set<numbe
 
 const mitSekunden = (zeit: string) => (zeit.length === 5 ? `${zeit}:00` : zeit);
 
-/** Inhalt für POST (neu) bzw. PUT (geändert) einer Buchung. */
-export function speicherInhalt(buchung: Buchung, mitarbeiterId: number, datum: string): Record<string, unknown> {
+const minute = (zeit: string | null | undefined) => (zeit?.trim() ?? '').substring(0, 5);
+
+/** Zeiten einer Buchung, wie sie der Server zuletzt kannte. */
+export type GespeicherteZeiten = Pick<Buchung, 'startZeit' | 'endeZeit'>;
+export type Serverstand = (id: number) => GespeicherteZeiten | undefined;
+
+/** Geht der Beginn beim Speichern mit? Sonst bleibt der gespeicherte Wert samt Sekunden stehen. */
+const beginnGehtMit = (buchung: Buchung, gespeichert?: GespeicherteZeiten) =>
+    buchung.id < 0 || !gespeichert || minute(buchung.startZeit) !== minute(gespeichert.startZeit);
+
+/**
+ * Inhalt für POST (neu) bzw. PUT (geändert) einer Buchung. Beim PUT fehlt eine Uhrzeit, deren
+ * Minute dem gespeicherten Stand entspricht: Nur dann behält der Server ihre Sekunden vom Handy.
+ */
+export function speicherInhalt(buchung: Buchung, mitarbeiterId: number, datum: string, gespeichert?: GespeicherteZeiten): Record<string, unknown> {
+    const bestand = buchung.id > 0 ? gespeichert : undefined;
+    const endeMitschicken = !bestand || minute(buchung.endeZeit) !== minute(bestand.endeZeit);
     const inhalt: Record<string, unknown> = {
         mitarbeiterId,
         projektId: buchung.projektId,
         arbeitsgangId: buchung.arbeitsgangId,
-        startZeit: `${datum}T${mitSekunden(buchung.startZeit)}`,
-        endeZeit: buchung.endeZeit?.trim() ? `${datum}T${mitSekunden(buchung.endeZeit)}` : null,
+        ...(beginnGehtMit(buchung, bestand) ? { startZeit: `${datum}T${mitSekunden(buchung.startZeit)}` } : {}),
+        ...(endeMitschicken ? { endeZeit: buchung.endeZeit?.trim() ? `${datum}T${mitSekunden(buchung.endeZeit)}` : null } : {}),
         notiz: buchung.notiz,
         produktkategorieId: buchung.produktkategorieId,
         typ: buchung.typ || 'ARBEIT', // PAUSE oder ARBEIT
@@ -73,6 +88,38 @@ export function speicherInhalt(buchung: Buchung, mitarbeiterId: number, datum: s
     // Für Updates (PUT): GoBD erfordert einen Änderungsgrund
     if (buchung.id > 0) inhalt.aenderungsgrund = 'Korrektur im Zeiterfassungskalender';
     return inhalt;
+}
+
+/**
+ * Reihenfolge, in der gespeicherte Nachbarn nicht im Weg liegen: Zuerst Bestand, dessen Beginn nach
+ * hinten rückt, von hinten nach vorn. Dann der übrige Bestand in Tagesreihenfolge. Neues zuletzt.
+ * Sonst zöge der Server ein neues Ende an den alten Beginn des Nachbarn zurück.
+ */
+export function speicherReihenfolge(zuSpeichern: Buchung[], serverstand: Serverstand): Buchung[] {
+    const ruecktNachHinten = (b: Buchung) => {
+        const gespeichert = serverstand(b.id);
+        return b.id > 0 && !!gespeichert && parseZeit(b.startZeit) > parseZeit(gespeichert.startZeit);
+    };
+    const inTagesfolge = [...zuSpeichern].sort((a, b) => parseZeit(a.startZeit) - parseZeit(b.startZeit));
+    return [
+        ...inTagesfolge.filter(ruecktNachHinten).reverse(),
+        ...inTagesfolge.filter(b => b.id > 0 && !ruecktNachHinten(b)),
+        ...inTagesfolge.filter(b => b.id < 0),
+    ];
+}
+
+/**
+ * Würden zwei Einträge mit genau demselben Beginn gespeichert? Das lehnt die Datenbank ab. Sicher
+ * ist es nur, wenn beide Beginne mitgehen: Von gespeicherten Zeiten kennt die Ansicht die Sekunden
+ * nicht. Im Zweifel `false`, dann meldet sich der Server.
+ */
+export function beginnDoppelt(buchungen: Buchung[], geaenderteIds: Set<number>, serverstand: Serverstand): boolean {
+    const beginne = buchungen
+        .filter(b => mussGespeichertWerden(b, geaenderteIds) && beginnGehtMit(b, serverstand(b.id)))
+        .map(b => minute(b.startZeit));
+    // An ein gespeichertes Ende in derselben Minute schließt der Server den Beginn sekundengenau an.
+    const gespeicherteEnden = new Set(buchungen.map(b => minute(serverstand(b.id)?.endeZeit)));
+    return beginne.some((beginn, i) => beginne.indexOf(beginn) !== i && !gespeicherteEnden.has(beginn));
 }
 
 /** Gibt es geänderte, neue oder halb getippte Buchungen, die noch nicht gespeichert sind? */

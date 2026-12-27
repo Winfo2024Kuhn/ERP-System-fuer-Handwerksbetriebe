@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -39,9 +40,13 @@ import lombok.RequiredArgsConstructor;
  * späteren Jahres, sonst der neueste überhaupt. (Der Stundensatz-Rechner nutzt mit
  * {@code service/verrechnungslohn/GeltenderSatz} bewusst eine andere Reihenfolge.)</p>
  *
+ * <p>Das Handy stempelt mit Sekunden, der PC schickt HH:mm: Überlappungen unter einer Minute mit der
+ * Nachbarbuchung schließt {@link ZeitenAnschluss} vor Stundenrechnung und Protokoll. Größere bleiben
+ * erlaubt.</p>
+ *
  * <p>Den Bearbeiter (angemeldeter Benutzer) und die Antwort bestimmt der
  * {@code ZeitbuchungController}; aus dem früheren {@code ZeitverwaltungController} ausgelagert
- * (Issue #451), Verhalten unverändert.</p>
+ * (Issue #451).</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -50,7 +55,7 @@ public class ZeitbuchungBearbeitung {
     public static final String ENDE_VOR_BEGINN = "Das Ende der Buchung muss nach dem Beginn liegen. "
             + "Buchungen über Mitternacht bitte auf zwei Tage aufteilen.";
     public static final String MONAT_FESTGESCHRIEBEN =
-            "Dieser Monat ist bereits festgeschrieben. Bitte setzen Sie zuerst den Monatsabschluss zurück.";
+            "Dieser Monat ist schon abgeschlossen. Setz zuerst den Monatsabschluss zurück.";
     static final String STANDARD_STORNOGRUND = "Manuelle Löschung im Büro";
 
     /** Der Monat der Buchung ist festgeschrieben; der Controller antwortet mit 409. */
@@ -70,11 +75,13 @@ public class ZeitbuchungBearbeitung {
 
     /**
      * Legt eine Buchung an (Felder wie im Request des PC-Frontends). {@code projektId} ist für Arbeit
-     * Pflicht, {@code -1} heißt „kein Projekt“ (Pause).
+     * Pflicht, {@code -1} heißt „kein Projekt“ (Pause). Die gespeicherten Zeiten können um Sekunden von der
+     * Eingabe abweichen, siehe {@link #setzeZeiten}.
      */
     @Transactional
     public Zeitbuchung nachtragen(Map<String, Object> data, Mitarbeiter bearbeiter) {
         Zeitbuchung buchung = neueBuchungAus(data);
+        setzeZeiten(buchung, data);
         pruefeEndeNachBeginn(buchung);
         berechneStunden(buchung);
         pruefeMonatOffen(buchung);
@@ -121,19 +128,16 @@ public class ZeitbuchungBearbeitung {
             waehleProduktkategorie(buchung.getProjekt(), alsLong(data.get("produktkategorieId")))
                     .ifPresent(buchung::setProjektProduktkategorie);
         }
-        if (data.containsKey("startZeit")) {
-            buchung.setStartZeit(LocalDateTime.parse((String) data.get("startZeit")));
-        }
-        if (data.get("endeZeit") != null) {
-            buchung.setEndeZeit(LocalDateTime.parse((String) data.get("endeZeit")));
-        }
         if (data.containsKey("notiz")) {
             buchung.setNotiz((String) data.get("notiz"));
         }
         return buchung;
     }
 
-    /** Ändert eine Buchung; nur die im Request enthaltenen Felder. 404, wenn es sie nicht gibt. */
+    /**
+     * Ändert eine Buchung; nur die im Request enthaltenen Felder. Bei Pausen heißt {@code projektId -1} „kein
+     * Projekt“. 404, wenn es die Buchung nicht gibt.
+     */
     @Transactional
     public Zeitbuchung aendern(Long id, Map<String, Object> data, String aenderungsgrund, Mitarbeiter bearbeiter) {
         Zeitbuchung buchung = zeitbuchungRepository.findById(id)
@@ -156,18 +160,15 @@ public class ZeitbuchungBearbeitung {
 
     /** Übernimmt die Felder des Requests in dieser Reihenfolge; Produktkategorie erst nach dem Projektwechsel. */
     private void uebernehmeAenderungen(Zeitbuchung buchung, Map<String, Object> data) {
-        if (data.containsKey("startZeit")) {
-            buchung.setStartZeit(LocalDateTime.parse((String) data.get("startZeit")));
-        }
-        if (data.containsKey("endeZeit")) {
-            String ende = (String) data.get("endeZeit");
-            buchung.setEndeZeit(ende != null ? LocalDateTime.parse(ende) : null);
-        }
+        setzeZeiten(buchung, data);
         if (data.containsKey("notiz")) {
             buchung.setNotiz((String) data.get("notiz"));
         }
         if (data.get("projektId") != null) {
-            buchung.setProjekt(ladeProjekt(alsLong(data.get("projektId"))));
+            Long projektId = alsLong(data.get("projektId"));
+            // Pausen kommen wie beim Nachtragen mit -1; Arbeit darf ihr Projekt nicht still verlieren
+            boolean ohneProjekt = projektId <= 0 && buchung.getTyp() == BuchungsTyp.PAUSE;
+            buchung.setProjekt(ohneProjekt ? null : ladeProjekt(projektId));
             // Bei Projektwechsel: Produktkategorie zurücksetzen (wird unten ggf. neu gesetzt)
             buchung.setProjektProduktkategorie(null);
         }
@@ -182,6 +183,46 @@ public class ZeitbuchungBearbeitung {
         if (data.containsKey("produktkategorieId")) {
             aendereProduktkategorie(buchung, data.get("produktkategorieId"));
         }
+    }
+
+    /**
+     * Übernimmt {@code startZeit} und {@code endeZeit}, soweit sie im Request stehen; ein fehlendes Feld behält den
+     * gespeicherten Wert samt Sekunden, {@code endeZeit: null} leert das Ende. Nur die gesendeten Zeiten rücken bei
+     * Überlappungen unter einer Minute an den Nachbarn heran ({@link ZeitenAnschluss}).
+     *
+     * <p>Erst abfragen, dann setzen: Eine Abfrage nach dem Setzen schriebe die rohe Eingabe per Auto-Flush und könnte
+     * den eindeutigen Beginn je Mitarbeiter verletzen.</p>
+     */
+    private void setzeZeiten(Zeitbuchung buchung, Map<String, Object> data) {
+        boolean beginnGesendet = data.containsKey("startZeit");
+        boolean endeGesendet = data.containsKey("endeZeit");
+        LocalDateTime beginn = beginnGesendet
+                ? LocalDateTime.parse((String) data.get("startZeit")) : buchung.getStartZeit();
+        LocalDateTime ende = endeGesendet ? zeitOderNull(data.get("endeZeit")) : buchung.getEndeZeit();
+
+        if (buchung.getMitarbeiter() != null && beginn != null) {
+            if (beginnGesendet) {
+                beginn = ZeitenAnschluss.beginn(beginn, ende,
+                        nachbarn(buchung, beginn, beginn.plus(ZeitenAnschluss.GRENZE)));
+            }
+            if (endeGesendet && ende != null) {
+                ende = ZeitenAnschluss.ende(beginn, ende,
+                        nachbarn(buchung, ende.minus(ZeitenAnschluss.GRENZE), ende));
+            }
+        }
+        buchung.setStartZeit(beginn);
+        buchung.setEndeZeit(ende);
+    }
+
+    /** Andere Buchungen des Mitarbeiters, die [von, bis) berühren. */
+    private List<Zeitbuchung> nachbarn(Zeitbuchung buchung, LocalDateTime von, LocalDateTime bis) {
+        return zeitbuchungRepository.findUeberlappende(buchung.getMitarbeiter().getId(), von, bis).stream()
+                .filter(n -> !n.getId().equals(buchung.getId()))
+                .toList();
+    }
+
+    private static LocalDateTime zeitOderNull(Object wert) {
+        return wert != null ? LocalDateTime.parse((String) wert) : null;
     }
 
     /**
