@@ -132,7 +132,7 @@ public class EmailTemplateController {
                 // damit der erste Versand auch ohne hinterlegte E-Mail-Vorlage einen
                 // sinnvollen Inhalt hat und nicht nur den Freigabe-Block.
                 String anfragesnummer = request.getDokumentnummer() != null ? request.getDokumentnummer() : "";
-                return EmailService.buildOfferEmail(anrede, "", bauvorhaben, anfragesnummer, benutzer, null);
+                return EmailService.buildOfferEmail(anrede, "", bauvorhaben, anfragesnummer, benutzer);
             }
             case "AUFTRAGSBESTAETIGUNG" -> {
                 String auftragsnummer = request.getDokumentnummer() != null ? request.getDokumentnummer() : projektnummer;

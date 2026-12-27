@@ -8,9 +8,8 @@ Unterpaket `miete`) und der `SecurityConfig`.
 
 - **Port:** `8080` (`server.port` in `application.properties`, im Docker-Image
   ebenso). Lokal also `http://localhost:8080`.
-- **Umfang:** 101 Controller mit zusammen 756 Endpunkt-Methoden
-  (751 verschiedene Kombinationen aus HTTP-Methode und Pfad; einige
-  Pfade gibt es zweimal, getrennt nach JSON oder multipart bzw. nach
+- **Umfang:** 161 Controller mit zusammen 921 Endpunkt-Methoden
+  (Stand 27.12.2026; einige Pfade gibt es zweimal, getrennt nach JSON oder multipart bzw. nach
   Query-Parameter). Dazu kommt `RestExceptionHandler` (`@ControllerAdvice`,
   wandelt Fehler in Antworten um, keine eigenen Endpunkte).
 - `ZeiterfassungController` und `SpaErrorController` sind `@Controller` und
@@ -1321,18 +1320,23 @@ Höchstens 500 IDs je Aufruf, eine Transaktion. Unbekannte IDs und Mails aus nic
 
 **Basis-URL:** `/api/email`
 
-Versand von Geschäftsdokumenten per Mail.
+Absender-Adressen für das E-Mail-Formular. Verschickt wird über `POST /api/emails/send` und `/{id}/reply` ([UnifiedEmailController](#unifiedemailcontroller)), Betreff und Text einer Dokument-Mail liefert `POST /api/email/template` ([EmailTemplateController](#emailtemplatecontroller)).
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/from-addresses` | Aktive Absender-Adressen (die des Benutzers zuerst) |
 | `GET` | `/dokument-absender` | Läuft der Dokumentversand über ein eigenes Postfach, und unter welcher Adresse? |
+
+### EmailKiController
+
+**Basis-URL:** `/api/email`
+
+KI-Hilfen im E-Mail-Formular, für jeden Angemeldeten. Gespeichert und verschickt wird nichts.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
 | `POST` | `/beautify` | Eigenen Mail-Text per KI neu formulieren (HTML rein, HTML raus; siehe unten) |
-| `POST` | `/ki-antworten` | Zwei bis drei fertige Antworten auf eine Mail vorschlagen (`EmailKiAntwortController`, siehe unten) |
-| `POST` | `/preview` | Vorschau einer Dokument-Mail (Projekt) |
-| `POST` | `/preview/anfrage` | Vorschau einer Dokument-Mail (Anfrage) |
-| `POST` | `/send` | Dokument-Mail senden (Projekt) |
-| `POST` | `/send/anfrage` | Dokument-Mail senden (Anfrage) |
+| `POST` | `/ki-antworten` | Zwei bis drei fertige Antworten auf eine Mail vorschlagen (siehe unten) |
 
 **`POST /beautify` („Text verbessern“):** Request `{ body, context, stil, bezug }`. `body` ist der eigene Text der Mail als **HTML** (ohne Signatur und Zitat, die trennt das Frontend ab; Klartext ohne Tags geht auch und wird zu Absätzen). Grenzen: höchstens 500.000 Zeichen rohes HTML und höchstens 50.000 Zeichen Text für die KI (bereinigtes HTML ohne Tabellen und Bilder; die zählen nur als kurzer Platzhalter). `context` ist die zitierte Vorgänger-Mail bzw. ein Projekt-Hinweis als Klartext (wird auf 8.000 Zeichen gekürzt). `stil`: `RECHTSCHREIBUNG` (Standard), `FOERMLICH`, `LOCKER`, `VERLAUF`. `bezug` siehe unten. Antwort `{ body, fehlendePunkte }`: `body` = bereinigtes HTML des neu formulierten Texts, leer bei leerer Eingabe oder wenn die KI nichts liefert (dann ist `fehlendePunkte` leer).
 
@@ -2594,7 +2598,7 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 
 ## Controller-Gesamtübersicht
 
-101 Controller, alphabetisch. „Endpunkte“ zählt die Handler-Methoden.
+Alphabetisch, noch nicht alle Controller sind eingetragen. „Endpunkte“ zählt die Handler-Methoden.
 
 | # | Controller | Basis-URL | Endpunkte | Abschnitt |
 |---|---|---|---|---|
@@ -2633,7 +2637,8 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 24 | `DocumentScannerController` | `/api/documents` | 1 | 19 |
 | 25 | `DokumentGeneratorController` | `/api/dokument-generator` | 4 | 5 |
 | 26 | `DokumentUebersichtController` | `/api/dokumentuebersicht` | 2 | 6 |
-| 27 | `EmailController` | `/api/email` | 7 | 9 |
+| 27 | `EmailController` | `/api/email` | 2 | 9 |
+| 27a | `EmailKiController` | `/api/email` | 2 | 9 |
 | 28 | `EmailDraftController` | `/api/emails/drafts` | 9 | 9 |
 | 28a | `EmailFristOrdnerController` | `/api/emails` | 3 | 9 |
 | 29 | `EmailKiClassificationController` | `/api/email-ki` | 3 | 9 |

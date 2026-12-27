@@ -204,10 +204,10 @@ class EmailServiceInhaltLueckenTest {
     @Test
     @DisplayName("buildOfferEmail und buildDrawingEmail liefern Betreff und Anrede")
     void angebotUndZeichnung() {
-        EmailService.EmailContent offer = EmailService.buildOfferEmail("Hallo", "Erika Musterfrau", "Zaun", "A-5", "u", "Chef");
+        EmailService.EmailContent offer = EmailService.buildOfferEmail("Hallo", "Erika Musterfrau", "Zaun", "A-5", "u");
         assertEquals("Anfrage: (BV: Zaun) Anfragesnummer: A-5", offer.subject());
         assertTrue(offer.htmlBody().startsWith("Hallo Erika Musterfrau,<br><br>"));
-        assertTrue(EmailService.buildOfferEmail("Hallo", "", "Zaun", "A-5", "u", "p").htmlBody().startsWith("Hallo,<br><br>"));
+        assertTrue(EmailService.buildOfferEmail("Hallo", "", "Zaun", "A-5", "u").htmlBody().startsWith("Hallo,<br><br>"));
 
         EmailService.EmailContent zeichnung = EmailService.buildDrawingEmail("Guten Tag", "u", "Zaun");
         assertEquals("Kundenzeichnung BV:(Zaun )", zeichnung.subject());
@@ -217,9 +217,9 @@ class EmailServiceInhaltLueckenTest {
     @Test
     @DisplayName("Angebot, Auftragsbestaetigung und Zeichnung maskieren Eingaben, leere Anrede faellt zurueck")
     void weitereBausteineMaskiert() {
-        assertTrue(EmailService.buildOfferEmail("Hallo", "<i>X</i>", "<b>BV</b>", "A&1", "u", null).htmlBody()
+        assertTrue(EmailService.buildOfferEmail("Hallo", "<i>X</i>", "<b>BV</b>", "A&1", "u").htmlBody()
                 .contains("Hallo &lt;i&gt;X&lt;/i&gt;"));
-        assertTrue(EmailService.buildOfferEmail("Hallo", null, "<b>BV</b>", "A&1", "u", null).htmlBody()
+        assertTrue(EmailService.buildOfferEmail("Hallo", null, "<b>BV</b>", "A&1", "u").htmlBody()
                 .contains("&lt;b&gt;BV&lt;/b&gt;"));
         assertTrue(EmailService.buildOrderConfirmationEmail(null, null, null, "<b>", "P", "A", null, "u").htmlBody()
                 .startsWith("Sehr geehrte Damen und Herren,<br><br>"));

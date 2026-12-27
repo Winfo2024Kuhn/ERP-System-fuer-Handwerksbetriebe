@@ -3,8 +3,10 @@ package org.example.kalkulationsprogramm.controller;
 import org.example.kalkulationsprogramm.config.CloudflareAccessJwtFilter;
 import org.example.kalkulationsprogramm.config.FrontendUserDetailsService;
 import org.example.kalkulationsprogramm.config.SecurityConfig;
+import org.example.kalkulationsprogramm.dto.Email.EmailBeautifyResponse;
 import org.example.kalkulationsprogramm.dto.Email.EmailKiAntwortenResponse;
 import org.example.kalkulationsprogramm.dto.Email.EmailKiAntwortenResponse.Vorschlag;
+import org.example.kalkulationsprogramm.service.EmailAiService;
 import org.example.kalkulationsprogramm.service.emailki.EmailAntwortService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,12 +41,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** {@code POST /api/email/ki-antworten} mit echter Security-Filterkette. */
-@WebMvcTest(controllers = EmailKiAntwortController.class)
+/** {@code POST /api/email/beautify} und {@code /ki-antworten} mit echter Security-Filterkette. */
+@WebMvcTest(controllers = EmailKiController.class)
 @Import({ SecurityConfig.class, EmailKiEndpunkteSecurityTest.EchteFilterBeans.class })
 class EmailKiEndpunkteSecurityTest {
 
     private static final String PFAD = "/api/email/ki-antworten";
+    private static final String TEXT_PFAD = "/api/email/beautify";
+    /** Für beide Adressen gültig, damit nur die Rechte entscheiden. */
+    private static final String EINGABE = "{\"body\":\"hallo max\",\"verlauf\":\"Passt das?\"}";
 
     @TestConfiguration
     static class EchteFilterBeans {
@@ -56,21 +61,33 @@ class EmailKiEndpunkteSecurityTest {
 
     @Autowired private MockMvc mockMvc;
     @MockitoBean private FrontendUserDetailsService frontendUserDetailsService;
+    @MockitoBean private EmailAiService texte;
     @MockitoBean private EmailAntwortService antworten;
 
-    @Test
-    @DisplayName("Ohne Anmeldung 401, der Dienst läuft nicht")
-    void geschuetzt() throws Exception {
-        mockMvc.perform(post(PFAD).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isUnauthorized());
-        verifyNoInteractions(antworten);
+    @ParameterizedTest
+    @ValueSource(strings = { PFAD, TEXT_PFAD })
+    @DisplayName("Ohne Anmeldung 401, die Dienste laufen nicht")
+    void geschuetzt(String pfad) throws Exception {
+        mockMvc.perform(post(pfad).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(EINGABE)).andExpect(status().isUnauthorized());
+        verifyNoInteractions(antworten, texte);
+    }
+
+    @ParameterizedTest
+    @WithMockUser
+    @ValueSource(strings = { PFAD, TEXT_PFAD })
+    @DisplayName("Ohne CSRF-Token 403")
+    void ohneCsrf(String pfad) throws Exception {
+        mockMvc.perform(post(pfad).contentType(MediaType.APPLICATION_JSON).content(EINGABE)).andExpect(status().isForbidden());
+        verifyNoInteractions(antworten, texte);
     }
 
     @Test
     @WithMockUser
-    @DisplayName("Ohne CSRF-Token 403")
-    void ohneCsrf() throws Exception {
-        mockMvc.perform(post(PFAD).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isForbidden());
-        verifyNoInteractions(antworten);
+    @DisplayName("Text verbessern: angemeldet ohne Admin-Rolle 200")
+    void textVerbessern() throws Exception {
+        given(texte.beautify(any(), any(), any(), any())).willReturn(EmailBeautifyResponse.fertig("<p>Hallo Max</p>"));
+        mockMvc.perform(post(TEXT_PFAD).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(EINGABE))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.body").value("<p>Hallo Max</p>"));
     }
 
     @Test

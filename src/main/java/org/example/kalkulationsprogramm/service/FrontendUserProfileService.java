@@ -51,18 +51,6 @@ public class FrontendUserProfileService {
     }
 
     @Transactional(readOnly = true)
-    public Optional<FrontendUserProfile> findByDisplayName(String displayName) {
-        if (displayName == null) {
-            return Optional.empty();
-        }
-        String normalized = displayName.trim();
-        if (normalized.isEmpty()) {
-            return Optional.empty();
-        }
-        return repository.findByDisplayNameIgnoreCase(normalized);
-    }
-
-    @Transactional(readOnly = true)
     public Optional<FrontendUserProfile> findByUsername(String username) {
         String normalized = normalizeUsername(username);
         if (normalized == null) {

@@ -342,13 +342,10 @@ public class EmailService {
     // Sends email and returns Message-ID, allowing inline attachments referenced
     // via CID in the HTML.
     public String sendEmailAndReturnMessageIdWithInline(String recipient,
-            String cc,
             String fromAddress,
             String subject,
             String htmlBody,
-            java.util.Map<String, java.io.File> inlineCidToFile,
-            String attachmentFilePath,
-            String attachmentFileName) throws MessagingException, IOException {
+            java.util.Map<String, java.io.File> inlineCidToFile) throws MessagingException, IOException {
         Properties props = new Properties();
         props.put("mail.smtp.host", host);
         props.put("mail.smtp.port", String.valueOf(port));
@@ -368,9 +365,6 @@ public class EmailService {
         MimeMessage message = new MimeMessage(session);
         message.setFrom(baueAbsender(fromAddress));
         message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(recipient));
-        if (cc != null && !cc.isBlank()) {
-            message.setRecipients(Message.RecipientType.CC, InternetAddress.parse(cc));
-        }
         message.setSubject(subject, StandardCharsets.UTF_8.name());
 
         MimeMultipart mixed = new MimeMultipart("mixed");
@@ -406,16 +400,6 @@ public class EmailService {
                 inlinePart.setHeader("Content-ID", "<" + cid + ">");
                 related.addBodyPart(inlinePart);
             }
-        }
-
-        // Optional regular attachment
-        if (attachmentFilePath != null && !attachmentFilePath.isBlank()) {
-            MimeBodyPart attachmentPart = new MimeBodyPart();
-            attachmentPart.attachFile(new File(attachmentFilePath));
-            if (attachmentFileName != null && !attachmentFileName.isBlank()) {
-                attachmentPart.setFileName(attachmentFileName);
-            }
-            mixed.addBodyPart(attachmentPart);
         }
 
         message.setContent(mixed);
@@ -848,8 +832,7 @@ public class EmailService {
             String kundenName,
             String bauvorhaben,
             String anfragesnummer,
-            String benutzer,
-            String position) {
+            String benutzer) {
         String subject = "Anfrage: (BV: " + nullZuLeer(bauvorhaben) + ") Anfragesnummer: " + nullZuLeer(anfragesnummer);
         StringBuilder body = new StringBuilder();
         anrede(body, anredeGeehrte, kundenName);
