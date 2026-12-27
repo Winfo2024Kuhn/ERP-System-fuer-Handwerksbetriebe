@@ -6,13 +6,13 @@ import { KI_AUS_ERKLAERUNG, useKiFunktionAktiv } from '../../features/ki/useKiAk
 
 interface AiButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
     isLoading?: boolean;
-    label?: string;
+    label: string;
     /** Die KI-Funktion hinter dem Knopf (z. B. `EMAIL_TEXT`) – ist sie aus, sperrt sich der Knopf. */
     funktion: string;
 }
 
 /**
- * Knopf für KI-Aktionen mitten in Formularen (z. B. „KI-Optimierung“ beim
+ * Knopf für KI-Aktionen mitten in Formularen (z. B. „Text verbessern“ beim
  * E-Mail-Schreiben).
  *
  * <p>Läuft die KI-Funktion gerade nicht (kein Schlüssel, oder der gewählte
@@ -23,7 +23,7 @@ interface AiButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
  * Maus durch (`pointer-events-none`).</p>
  */
 export function AiButton({
-    isLoading, label = "KI-Optimierung", funktion, className, disabled, onClick, ...props
+    isLoading, label, funktion, className, disabled, onClick, ...props
 }: AiButtonProps) {
     const kiAktiv = useKiFunktionAktiv(funktion);
     const erklaerungId = useId();
@@ -39,7 +39,7 @@ export function AiButton({
                     aria-describedby={erklaerungId}
                     className={cn("pointer-events-none", className, "text-slate-500")}
                 >
-                    <Gem aria-hidden="true" className="w-4 h-4 mr-2" />
+                    <Gem aria-hidden="true" className="w-4 h-4" />
                     {label}
                 </Button>
                 <span id={erklaerungId} className="sr-only">{KI_AUS_ERKLAERUNG}</span>
@@ -53,16 +53,16 @@ export function AiButton({
             size="sm"
             disabled={disabled || isLoading}
             onClick={onClick}
-            className={cn("text-rose-600 hover:bg-rose-100 group transition-all", className)}
+            className={cn("text-rose-600 hover:bg-rose-100", className)}
             {...props}
         >
             {isLoading ? (
-                <div className="relative w-4 h-4 mr-2">
+                <div className="relative w-4 h-4">
                     <Gem className="w-4 h-4 text-rose-600 motion-safe:animate-pulse" />
                     <div className="absolute inset-0 bg-rose-400 rounded-full blur-sm opacity-50 motion-safe:animate-ping"></div>
                 </div>
             ) : (
-                <Gem className="w-4 h-4 mr-2 group-hover:drop-shadow-sm transition-all" />
+                <Gem className="w-4 h-4" />
             )}
             {label}
         </Button>

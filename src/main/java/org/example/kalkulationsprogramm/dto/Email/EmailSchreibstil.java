@@ -4,13 +4,13 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
 
-/** Wie die KI einen E-Mail-Entwurf überarbeitet (Auswahl im Menü „KI-Optimierung“). */
+/** Wie die KI einen E-Mail-Entwurf überarbeitet (Auswahl im Menü „Text verbessern“). */
 public enum EmailSchreibstil {
     /** Nur Rechtschreibung und Grammatik, Stil und Anrede bleiben. */
     RECHTSCHREIBUNG,
     /** Höflich-geschäftlich mit „Sie“. */
     FOERMLICH,
-    /** Kurz und freundlich mit „Du“. */
+    /** Locker und freundlich mit „Du“. */
     LOCKER,
     /** Anrede und Ton der zitierten Vorgänger-Mail übernehmen. */
     VERLAUF;

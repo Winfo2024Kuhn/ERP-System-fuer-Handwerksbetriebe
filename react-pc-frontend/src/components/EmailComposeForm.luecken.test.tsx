@@ -22,9 +22,9 @@ vi.mock('./ui/PdfCanvasViewer', () => ({
 
 const render = (ui: ReactElement) => rtlRender(<ToastProvider>{ui}</ToastProvider>);
 
-/** Öffnet das Menü am Knopf „KI-Optimierung“ und wählt einen Stil. */
+/** Öffnet das Menü am Knopf „Text verbessern“ und wählt einen Stil. */
 async function kiStilWaehlen(stil: RegExp | string = /Nur Rechtschreibung/) {
-    await userEvent.click(screen.getByRole('button', { name: /KI-Optimierung/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Text verbessern' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: stil }));
 }
 
@@ -202,17 +202,17 @@ describe('EmailComposeForm – Text, Signatur und KI', () => {
         await waitFor(() => expect(editor.innerHTML).toContain('Viele Grüße'));
         editor.innerHTML = '<div class="email-signature">Gruß</div>';
         await kiStilWaehlen();
-        expect(await screen.findByText('Kein Text zum Umformulieren gefunden.')).toBeInTheDocument();
+        expect(await screen.findAllByText('Schreib erst deinen Text. Dann kann die KI ihn verbessern.')).toHaveLength(2);
 
         editor.innerHTML = '<p>Hallo</p>';
         routen['/api/email/beautify'] = { body: { body: '  ' } };
         await kiStilWaehlen();
-        expect(await screen.findByText('Keine alternative Formulierung erhalten.')).toBeInTheDocument();
+        expect(await screen.findAllByText('Die KI hat keinen brauchbaren Vorschlag geliefert. Dein Text bleibt, wie er ist.')).toHaveLength(2);
 
         routen['/api/email/beautify'] = { status: 500, body: {} };
         await kiStilWaehlen();
         // Hinweis am Formular und Toast
-        expect(await screen.findAllByText('Formulierung fehlgeschlagen. Bitte erneut versuchen.')).toHaveLength(2);
+        expect(await screen.findAllByText('Der Text konnte nicht verbessert werden. Versuch es noch einmal.')).toHaveLength(2);
     });
 
     it('fragt vor der KI nach dem Stil und schickt ihn mit', async () => {
@@ -222,12 +222,12 @@ describe('EmailComposeForm – Text, Signatur und KI', () => {
         await waitFor(() => expect(editor.innerHTML).toContain('Viele Grüße'));
         editor.innerHTML = '<p>klar machen wir</p>' + editor.innerHTML;
 
-        await userEvent.click(screen.getByRole('button', { name: /KI-Optimierung/ }));
+        await userEvent.click(screen.getByRole('button', { name: 'Text verbessern' }));
         const menue = await screen.findByRole('menu');
         expect(within(menue).getAllByRole('menuitem').map(e => e.textContent)).toEqual([
             'Nur RechtschreibungFehler korrigieren, Stil bleibt',
             'FörmlicherMit „Sie“, höflich und geschäftlich',
-            'LockererMit „Du“, kurz und freundlich',
+            'LockererMit „Du“, freundlich',
         ]);
         expect(aufrufe.some(a => a.url === '/api/email/beautify')).toBe(false);
 
@@ -246,7 +246,7 @@ describe('EmailComposeForm – Text, Signatur und KI', () => {
         await waitFor(() => expect(editor.innerHTML).toContain('passt Donnerstag'));
         editor.innerHTML = '<p>ja geht</p>' + editor.innerHTML;
 
-        const knopf = screen.getByRole('button', { name: /KI-Optimierung/ });
+        const knopf = screen.getByRole('button', { name: 'Text verbessern' });
         knopf.focus();
         await userEvent.keyboard('{Enter}');
         const verlauf = await screen.findByRole('menuitem', { name: /Ton des Verlaufs übernehmen/ });
@@ -268,7 +268,7 @@ describe('EmailComposeForm – Text, Signatur und KI', () => {
         await userEvent.click(await screen.findByRole('menuitem', { name: /Ton des Verlaufs/ }));
         await waitFor(() => expect(editor.innerHTML).toContain('Passt, Donnerstag geht klar.'));
         const anfrage = aufrufe.find(a => a.url === '/api/email/beautify')!;
-        expect(JSON.parse(String(anfrage.init?.body))).toEqual({ body: '<p>ja geht</p>', context: 'Hi, passt Donnerstag?', stil: 'VERLAUF' });
+        expect(JSON.parse(String(anfrage.init?.body))).toEqual({ body: '<p>ja geht</p>', context: 'Hi, passt Donnerstag?', stil: 'VERLAUF', bezug: { adressen: ['kunde@example.org'] } });
     });
 
     it('zeigt die Begründung, wenn das Backend den Stil ablehnt', async () => {
@@ -278,16 +278,15 @@ describe('EmailComposeForm – Text, Signatur und KI', () => {
         await waitFor(() => expect(editor.innerHTML).toContain('Viele Grüße'));
         editor.innerHTML = '<p>Hallo</p>';
         await kiStilWaehlen(/Lockerer/);
-        expect(await screen.findByText('Unbekannter Schreibstil.')).toBeInTheDocument();
+        expect(await screen.findAllByText('Unbekannter Schreibstil.')).toHaveLength(2);
         expect(editor.innerHTML).toBe('<p>Hallo</p>');
     });
 
     it('erklärt per Info-Knopf, was an die KI geht', async () => {
         render(<EmailComposeForm onClose={() => {}} />);
-        await userEvent.click(screen.getByRole('button', { name: /Mehr zu: Text mit KI überarbeiten/ }));
-        expect(await screen.findByText(/Dein Text geht samt Formatierung an die KI/)).toBeInTheDocument();
-        expect(screen.getByText(/Grußformel und Name lässt sie weg/)).toBeInTheDocument();
-        expect(screen.getByText(/ohne typische KI-Floskeln\. Zahlen, Termine und Namen übernimmt sie unverändert\./)).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Text verbessern' }));
+        expect(await screen.findByText(/^Nur dein eigener Text geht an die KI, bei einer Antwort auch die zitierte Mail\. Bekannte Namen/)).toBeInTheDocument();
+        expect(screen.getByText(/Mit Rückgängig holst du deinen Text zurück\.$/)).toBeInTheDocument();
     });
 
     it('merkt Eingaben im Text als Änderung', async () => {

@@ -53,7 +53,7 @@ Gezählt wurden Testdateien und Testmethoden (`@Test` + `@ParameterizedTest`, je
 
 **Utility:** EmailHtmlSanitizer, EmailAiPostProcessor (jeweils + `…LueckenTest`), GedankenstrichBereinigung
 
-**E-Mail-KI (`service/emailki/`):** EmailKiVorbereitung, EmailKiNachbereitung, EmailKiHtmlBereinigung, EmailKiPrompt, KiSchreibregeln; dazu `EmailAiServiceTest` (Ablauf mit gemockter KI: Tabellen bleiben, Links und Schadcode aus der Antwort fliegen raus, Längengrenze)
+**E-Mail-KI (`service/emailki/`):** EmailKiVorbereitung, EmailKiNachbereitung, EmailKiHtmlBereinigung, EmailKiPrompt, KiSchreibregeln, EmailPunkte, HarteAngaben, EmailKiPruefung (normale Handwerker-Mails gehen durch, Verlorenes fällt auf), Vollstaendigkeit, Teilsaetze, Verneinung, Wochentage, Wortabgleich, Mailzeilen, KiMailAntwort, `pseudonym/` (Pseudonyme, BezugsdatenLader); `KontakteZuAdressenRepositoryTest` (Kunden und Lieferanten zu Empfängern in je einer Abfrage); `EmailAntwortServiceTest` (Antwortvorschläge), `EmailAntwortZustimmungTest` und `EmailTextZustimmungTest` (beide aus, bis ein Admin sie einschaltet), `EmailKiEndpunkteSecurityTest`; dazu `EmailAiServiceTest` (Ablauf mit gemockter KI: Tabellen bleiben, Links und Schadcode aus der Antwort fliegen raus, genau eine Nachfrage, echte Werte nie an die KI und immer in der Antwort, Längengrenze)
 
 **Frontend (react-pc-frontend):** u. a. Button, Input, Card, Label, SelectCustom, DatePicker, ImageViewer, Dialog, ConfirmDialog, Toast, cn()-Utility, Seiten wie Monatsabschluss, Zeitkonten, Langzeitkrankmeldungen, Urlaubsanträge, Verrechnungslohn-Rechner
 

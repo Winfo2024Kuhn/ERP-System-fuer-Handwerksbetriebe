@@ -1,6 +1,5 @@
 package org.example.kalkulationsprogramm.service.emailki;
 
-import org.example.kalkulationsprogramm.util.EmailAiPostProcessor;
 import org.jsoup.nodes.Element;
 import org.jsoup.nodes.Node;
 import org.jsoup.nodes.TextNode;
@@ -8,7 +7,6 @@ import org.jsoup.nodes.TextNode;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -17,15 +15,14 @@ import java.util.Set;
  * („Viele Grüße<br>Max Mustermann“). Die Signatur fügt das Programm selbst an.
  *
  * <p>Gearbeitet wird zeilenweise: Eine Zeile ist ein Absatz der obersten Ebene oder ein
- * durch {@code <br>} getrennter Teil davon. Ob eine Zeile Einleitung oder Gruß ist,
- * entscheiden {@link EmailAiPostProcessor#istEinleitungsZeile} und
- * {@link EmailAiPostProcessor#istGrussZeile}, wie bei Klartext-Antworten. Steht eine
- * Einleitungszeile schon im Entwurf des Nutzers, bleibt sie.
+ * durch {@code <br>} getrennter Teil davon. Ob eine Zeile Einleitung, Gruß oder Name ist, entscheidet
+ * {@link Mailzeilen}. Was sinngemäß vom Nutzer kommt, bleibt: eine Zeile, deren wesentliche Wörter
+ * überwiegend im Entwurf stehen, ein PS und jeder Satz nach dem Gruß.
  */
 final class EmailKiAntwortRahmen {
 
-    /** Höchstens so viele Zeilen (Name, Firma …) dürfen nach der Grußzeile noch folgen. */
-    private static final int ZEILEN_NACH_GRUSS = 4;
+    /** Ab diesem Anteil gemeinsamer wesentlicher Wörter gilt eine Zeile als vom Nutzer. */
+    private static final double VOM_NUTZER = 0.5;
 
     private EmailKiAntwortRahmen() {
     }
@@ -33,18 +30,20 @@ final class EmailKiAntwortRahmen {
     static void entferne(Element body, String entwurfText) {
         List<Zeile> zeilen = zeilen(body);
         Set<Element> geleert = new LinkedHashSet<>();
-        String entwurf = entwurfText.toLowerCase(Locale.ROOT);
+        Wortabgleich entwurf = new Wortabgleich(entwurfText);
         for (Zeile zeile : zeilen) {
             String text = zeile.text();
             if (text.isBlank()) {
                 continue;
             }
-            if (!EmailAiPostProcessor.istEinleitungsZeile(text) || entwurf.contains(text.toLowerCase(Locale.ROOT))) {
+            if (!Mailzeilen.istEinleitung(text) || entwurf.anteil(text) > VOM_NUTZER) {
                 break;
             }
             zeile.entferne(geleert);
         }
-        entferneGruss(zeilen, geleert);
+        for (int nummer : Mailzeilen.schlusszeilen(zeilen.stream().map(Zeile::text).toList())) {
+            zeilen.get(nummer).entferne(geleert);
+        }
         for (Element block : geleert) {
             while (block.firstChild() instanceof Element erstes && erstes.normalName().equals("br")) {
                 erstes.remove();
@@ -52,24 +51,6 @@ final class EmailKiAntwortRahmen {
             if (block != body && block.childNodeSize() == 0) {
                 block.remove();
             }
-        }
-    }
-
-    private static void entferneGruss(List<Zeile> zeilen, Set<Element> geleert) {
-        int gruss = -1;
-        int nichtLeerDanach = 0;
-        for (int i = zeilen.size() - 1; i >= 0; i--) {
-            String text = zeilen.get(i).text();
-            if (EmailAiPostProcessor.istGrussZeile(text)) {
-                gruss = i;
-                break;
-            }
-            if (!text.isBlank() && ++nichtLeerDanach > ZEILEN_NACH_GRUSS) {
-                return;
-            }
-        }
-        for (int i = Math.max(gruss, 0); gruss >= 0 && i < zeilen.size(); i++) {
-            zeilen.get(i).entferne(geleert);
         }
     }
 

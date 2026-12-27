@@ -36,6 +36,10 @@ public final class EmailKiHtmlBereinigung {
     private static final String[] MIT_STIL = {"p", "div", "h1", "h2", "h3", "h4", "blockquote", "span"};
     private static final String[] MIT_AUSRICHTUNG = {"p", "div", "h1", "h2", "h3", "h4"};
 
+    /** Platz eines gesperrten Stammtext-Blocks; der Wert ist seine Nummer. */
+    static final String GESPERRT = "data-fest";
+    private static final Pattern BLOCKNUMMER = Pattern.compile("\\d{1,4}+");
+
     private static final Safelist TEXT = Safelist.none()
             .addTags("p", "br", "div", "h1", "h2", "h3", "h4", "blockquote", "strong", "b", "em", "i", "u", "s",
                     "strike", "ul", "ol", "li", "a", "span")
@@ -53,6 +57,7 @@ public final class EmailKiHtmlBereinigung {
 
     private static final Safelist FESTE_ELEMENTE = Safelist.relaxed()
             .addTags("s", "font")
+            .addAttributes("div", GESPERRT)
             .addAttributes(":all", "style", "width", "height", "border", "cellpadding", "cellspacing",
                     "align", "valign", "bgcolor", "colspan", "rowspan", "color", "face", "size")
             .removeProtocols("a", "href", "ftp")
@@ -117,7 +122,12 @@ public final class EmailKiHtmlBereinigung {
                 mitStil.removeAttr("style");
             }
         }
+        doc.select("div[" + GESPERRT + "]").stream().filter(div -> !istGesperrterBlock(div)).forEach(div -> div.removeAttr(GESPERRT));
         return doc.body().html().trim();
+    }
+
+    static boolean istGesperrterBlock(Element element) {
+        return element.normalName().equals("div") && BLOCKNUMMER.matcher(element.attr(GESPERRT)).matches();
     }
 
     /** {@code true}, wenn der Text kein einziges HTML-Element enthält. */

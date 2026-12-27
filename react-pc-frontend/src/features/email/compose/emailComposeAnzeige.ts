@@ -35,6 +35,9 @@ export function emailComposeUntertitel({ vorgang, betreff }: UntertitelAngaben):
         : 'E-Mail verfassen und Anhänge verwalten';
 }
 
+/** Warum „E-Mail senden“ gesperrt ist, während die KI den Text überarbeitet. */
+export const KI_SCHREIBT_NOCH = 'Die KI schreibt noch.';
+
 export interface SendenZustand {
     /** Senden, Speichern, Bilder verkleinern oder Dokumente laden läuft gerade. */
     beschaeftigt: boolean;
@@ -44,13 +47,17 @@ export interface SendenZustand {
     anhaengeZuGross: boolean;
     zuVieleEmpfaenger: boolean;
     pflichtanhangFehlt: boolean;
+    /** „Text verbessern“ läuft: Sonst ginge der alte Text raus. */
+    kiSchreibt: boolean;
 }
 
 /** Ob „E-Mail senden“ gesperrt ist und welcher Tooltip den Grund nennt. */
 export function sendenSperre(zustand: SendenZustand, pflichtanhangHinweis?: string): { gesperrt: boolean; hinweis?: string } {
     const gesperrt = zustand.beschaeftigt || zustand.originalAnhaengeLaden || zustand.empfaengerFehlt
-        || zustand.betreffFehlt || zustand.anhaengeZuGross || zustand.zuVieleEmpfaenger || zustand.pflichtanhangFehlt;
-    const hinweis = zustand.zuVieleEmpfaenger ? EINZELVERSAND_ZU_VIELE
+        || zustand.betreffFehlt || zustand.anhaengeZuGross || zustand.zuVieleEmpfaenger || zustand.pflichtanhangFehlt
+        || zustand.kiSchreibt;
+    const hinweis = zustand.kiSchreibt ? KI_SCHREIBT_NOCH
+        : zustand.zuVieleEmpfaenger ? EINZELVERSAND_ZU_VIELE
         : zustand.pflichtanhangFehlt ? pflichtanhangHinweis
         : zustand.originalAnhaengeLaden ? 'Die Anhänge der Original-Mail werden noch geladen.'
         : undefined;

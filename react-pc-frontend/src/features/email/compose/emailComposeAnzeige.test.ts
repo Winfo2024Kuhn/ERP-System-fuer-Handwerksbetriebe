@@ -44,7 +44,7 @@ describe('emailComposeUntertitel', () => {
 describe('sendenSperre', () => {
     const frei: SendenZustand = {
         beschaeftigt: false, originalAnhaengeLaden: false, empfaengerFehlt: false, betreffFehlt: false,
-        anhaengeZuGross: false, zuVieleEmpfaenger: false, pflichtanhangFehlt: false,
+        anhaengeZuGross: false, zuVieleEmpfaenger: false, pflichtanhangFehlt: false, kiSchreibt: false,
     };
 
     it('gibt frei, wenn alles da ist', () => {
@@ -63,6 +63,10 @@ describe('sendenSperre', () => {
         expect(sendenSperre({ ...alles, zuVieleEmpfaenger: false }, 'Rechnung fehlt')).toEqual({ gesperrt: true, hinweis: 'Rechnung fehlt' });
         expect(sendenSperre({ ...frei, originalAnhaengeLaden: true }))
             .toEqual({ gesperrt: true, hinweis: 'Die Anhänge der Original-Mail werden noch geladen.' });
+    });
+
+    it('sperrt, solange die KI schreibt, und sagt das zuerst', () => {
+        expect(sendenSperre({ ...frei, kiSchreibt: true, zuVieleEmpfaenger: true })).toEqual({ gesperrt: true, hinweis: 'Die KI schreibt noch.' });
     });
 });
 

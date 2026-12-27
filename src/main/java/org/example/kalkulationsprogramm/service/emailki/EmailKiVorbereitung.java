@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -18,7 +19,8 @@ import java.util.random.RandomGenerator;
  *
  * <p>Tabellen und Bilder sieht die KI nie: Sie werden bereinigt aufbewahrt und im Text durch
  * Platzhalter {@code [[FEST_<kennung>_<nr>]]} ersetzt (Tabellen als eigener Absatz, Bilder an
- * ihrer Stelle im Satz). So bleiben Preise und Maße in Tabellen garantiert unverändert. Die
+ * ihrer Stelle im Satz). Dasselbe gilt für gesperrte Stammtext-Blöcke {@code <div data-fest="N">}, deren Inhalt schon das
+ * Frontend zurückhält. So bleiben Preise und Maße in Tabellen garantiert unverändert. Die
  * Kennung ist je Anfrage zufällig und kommt im Text des Nutzers nicht vor, damit selbst
  * geschriebener Platzhalter-Text nichts durcheinanderbringt. Der übrige Text wird auf die
  * erlaubte Formatierung zurückgeschnitten ({@link EmailKiHtmlBereinigung#bereinigeText}).
@@ -71,9 +73,23 @@ public class EmailKiVorbereitung {
 
     private static List<String> ersetzeFesteElemente(Document doc, String kennung) {
         List<String> feste = new ArrayList<>();
-        for (Element element : doc.body().select("table, img")) {
-            if (element.parents().stream().anyMatch(eltern -> eltern.normalName().equals("table"))) {
-                continue; // Bild in einer Tabelle gehört zur Tabelle
+        Set<String> gesperrte = new HashSet<>();
+        for (Element element : doc.body().select("table, img, div[" + EmailKiHtmlBereinigung.GESPERRT + "]")) {
+            if (element.parents().stream().anyMatch(eltern -> eltern.normalName().equals("table") || EmailKiHtmlBereinigung.istGesperrterBlock(eltern))) {
+                continue; // gehört zur Tabelle bzw. zum gesperrten Block
+            }
+            if (EmailKiHtmlBereinigung.istGesperrterBlock(element)) {
+                String nummer = element.attr(EmailKiHtmlBereinigung.GESPERRT);
+                if (gesperrte.add(nummer)) {
+                    feste.add("<div " + EmailKiHtmlBereinigung.GESPERRT + "=\"" + nummer + "\"></div>");
+                    element.replaceWith(new Element("p").text(platzhalter(kennung, feste.size())));
+                } else {
+                    element.remove();
+                }
+                continue;
+            }
+            if (element.normalName().equals("div")) {
+                continue; // data-fest ohne gültige Nummer: gewöhnlicher Text
             }
             String bereinigt = EmailKiHtmlBereinigung.bereinigeFestesElement(element.outerHtml());
             if (element.normalName().equals("img") && !bereinigt.contains("src=")) {
@@ -81,7 +97,7 @@ public class EmailKiVorbereitung {
                 continue;
             }
             feste.add(bereinigt);
-            String platzhalter = "[[FEST_" + kennung + "_" + feste.size() + "]]";
+            String platzhalter = platzhalter(kennung, feste.size());
             if (element.normalName().equals("table")) {
                 element.replaceWith(new Element("p").text(platzhalter));
             } else {
@@ -89,5 +105,9 @@ public class EmailKiVorbereitung {
             }
         }
         return feste;
+    }
+
+    private static String platzhalter(String kennung, int nr) {
+        return "[[FEST_" + kennung + "_" + nr + "]]";
     }
 }

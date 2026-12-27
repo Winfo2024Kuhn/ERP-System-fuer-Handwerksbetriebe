@@ -17,8 +17,8 @@ import { geminiAnbieter, mistralAnbieter, stubbeKiEinstellungen } from './hilfen
  * Kein Backend: alle /api-Routen sind gestubbt. Nur Dummy-Daten (DSGVO).
  */
 
-const KI_AUS_ERKLAERUNG = 'Diese KI-Funktion ist gerade aus – etwa, weil kein KI-Schlüssel hinterlegt ist oder der gewählte '
-    + 'KI-Anbieter sie nicht kann. Ein Administrator sieht unter Einstellungen → KI-Funktionen, warum, '
+const KI_AUS_ERKLAERUNG = 'Diese KI-Funktion ist gerade aus, etwa weil sie noch nicht eingeschaltet ist, kein KI-Schlüssel hinterlegt ist '
+    + 'oder der gewählte KI-Anbieter sie nicht kann. Ein Administrator sieht unter Einstellungen → KI-Funktionen, warum, '
     + 'und kann sie dort einschalten.';
 
 function json(route: Route, body: unknown, status = 200) {
@@ -153,12 +153,12 @@ test('Ersteinrichtung verlangt nur den E-Mail-Server und schließt ohne KI-Schl�
     expect(zustand.geminiAbfragen).toBe(geminiVorher);
 });
 
-test('Beim E-Mail-Schreiben ist „KI-Optimierung“ ohne KI-Schlüssel gesperrt und erklärt warum', async ({ page }, info) => {
+test('Beim E-Mail-Schreiben ist „Text verbessern“ ohne KI-Schlüssel gesperrt und erklärt warum', async ({ page }, info) => {
     await stubbeEmailCenter(page, { kiAktiv: false });
     await page.goto('/emails/inbox');
     await page.getByRole('button', { name: 'Neue E-Mail' }).click();
 
-    const kiKnopf = page.getByRole('button', { name: /KI-Optimierung/ });
+    const kiKnopf = page.getByRole('button', { name: 'Text verbessern', exact: true });
     await expect(kiKnopf).toBeDisabled();
     await expect(kiKnopf).toHaveAccessibleDescription(KI_AUS_ERKLAERUNG);
     // Tooltip an der Hülle – ein gesperrter Knopf bekommt nicht in jedem Browser ein Hover.
@@ -168,24 +168,24 @@ test('Beim E-Mail-Schreiben ist „KI-Optimierung“ ohne KI-Schlüssel gesperrt
     await designPruefung(page, info, 'ki-optional-email-ki-gesperrt');
 });
 
-test('Mit KI-Schlüssel, aber abgeschalteter E-Mail-Funktion ist „KI-Optimierung“ trotzdem gesperrt', async ({ page }) => {
+test('Mit KI-Schlüssel, aber abgeschalteter E-Mail-Funktion ist „Text verbessern“ trotzdem gesperrt', async ({ page }) => {
     // Z. B. nur ein Mistral-Schlüssel bei gewähltem Gemini und abgeschaltetem Ersatz: Der Server meldet,
     // welche Funktionen wirklich laufen – der Knopf folgt seiner eigenen Funktion, nicht „irgendein Schlüssel“.
     await stubbeEmailCenter(page, { kiAktiv: true, kiFunktionen: ['DOKUMENT_ANALYSE'] });
     await page.goto('/emails/inbox');
     await page.getByRole('button', { name: 'Neue E-Mail' }).click();
 
-    const kiKnopf = page.getByRole('button', { name: /KI-Optimierung/ });
+    const kiKnopf = page.getByRole('button', { name: 'Text verbessern', exact: true });
     await expect(kiKnopf).toBeDisabled();
     await expect(kiKnopf).toHaveAccessibleDescription(KI_AUS_ERKLAERUNG);
 });
 
-test('Mit KI-Schlüssel bleibt „KI-Optimierung“ klickbar', async ({ page }) => {
+test('Mit KI-Schlüssel bleibt „Text verbessern“ klickbar', async ({ page }) => {
     await stubbeEmailCenter(page);
     await page.goto('/emails/inbox');
     await page.getByRole('button', { name: 'Neue E-Mail' }).click();
 
-    await expect(page.getByRole('button', { name: /KI-Optimierung/ })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Text verbessern', exact: true })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'KI-Hilfe' })).toBeVisible();
 });
 
@@ -230,7 +230,8 @@ test('Einstellungen → KI-Funktionen: „Schlüssel löschen“ fragt nach und 
     }));
     await page.goto('/einstellungen#ki');
 
-    await expect(page.getByRole('region', { name: 'KI-Funktionen sind an' })).toBeVisible();
+    // Teilweise: Die beiden E-Mail-Funktionen brauchen erst die Zustimmung.
+    await expect(page.getByRole('region', { name: 'KI-Funktionen sind teilweise an' })).toBeVisible();
     const entfernen = page.getByRole('button', { name: 'Schlüssel für Google Gemini löschen' });
     await entfernen.click();
     const rueckfrage = page.getByRole('dialog', { name: 'Schlüssel für Google Gemini löschen?' });

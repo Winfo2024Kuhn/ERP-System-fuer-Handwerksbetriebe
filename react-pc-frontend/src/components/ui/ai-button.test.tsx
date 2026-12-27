@@ -20,12 +20,12 @@ function Angemeldet() {
 
 async function zeige(props: Partial<React.ComponentProps<typeof AiButton>> = {}) {
     const onClick = vi.fn();
-    render(<AuthProvider><Angemeldet /><AiButton funktion="EMAIL_TEXT" onClick={onClick} {...props} /></AuthProvider>);
+    render(<AuthProvider><Angemeldet /><AiButton label="Text verbessern" funktion="EMAIL_TEXT" onClick={onClick} {...props} /></AuthProvider>);
     await screen.findByText('Max Mustermann');
     return onClick;
 }
 
-const knopf = () => screen.getByRole('button', { name: /KI-Optimierung/ });
+const knopf = () => screen.getByRole('button', { name: /Text verbessern/ });
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -54,7 +54,8 @@ describe('AiButton', () => {
         expect(onClick).not.toHaveBeenCalled();
     });
 
-    it('nennt im Erklärtext, wo ein Admin die KI einschaltet', () => {
+    it('nennt im Erklärtext, dass die Funktion vielleicht noch nicht eingeschaltet ist und wo ein Admin das macht', () => {
+        expect(KI_AUS_ERKLAERUNG).toContain('weil sie noch nicht eingeschaltet ist');
         expect(KI_AUS_ERKLAERUNG).toContain('Einstellungen → KI-Funktionen');
     });
 
@@ -79,14 +80,14 @@ describe('AiButton', () => {
 
     it('übernimmt die eigene Beschriftung auch im gesperrten Zustand', async () => {
         stubbeKi(false);
-        await zeige({ label: 'KI Formulierung' });
+        await zeige({ label: 'Antwort schreiben' });
 
-        expect(screen.getByRole('button', { name: /KI Formulierung/ })).toBeDisabled();
+        expect(screen.getByRole('button', { name: /Antwort schreiben/ })).toBeDisabled();
     });
 
     it('funktioniert ohne Anmelde-Rahmen wie bisher (KI gilt als an)', async () => {
         const onClick = vi.fn();
-        render(<AiButton funktion="EMAIL_TEXT" onClick={onClick} />);
+        render(<AiButton label="Text verbessern" funktion="EMAIL_TEXT" onClick={onClick} />);
 
         expect(knopf()).toBeEnabled();
         await userEvent.click(knopf());

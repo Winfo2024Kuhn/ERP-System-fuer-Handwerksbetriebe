@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../../ui/toast';
 import { ConfirmProvider } from '../../../ui/confirm-dialog';
 import { KiZustimmungSchalter } from './KiZustimmungSchalter';
-import { bwaFunktion, funktion, kiEinstellungen, spamFunktion } from '../../../../features/ki/kiTestdaten';
+import { antwortFunktion, bwaFunktion, funktion, kiEinstellungen, spamFunktion, textFunktion } from '../../../../features/ki/kiTestdaten';
 import type { KiEinstellungen, KiFunktion } from '../../../../features/ki/kiEinstellungenApi';
 
 function antwort(body: unknown, status = 200): Response {
@@ -134,5 +134,64 @@ describe('KiZustimmungSchalter – unbekannte Funktion', () => {
         expect(screen.queryByRole('button', { name: /^Mehr zu:/ })).toBeNull();
         await userEvent.click(screen.getByRole('switch', { name: 'Einschalten' }));
         expect(await screen.findByRole('dialog', { name: '„Etwas Neues“ einschalten?' })).toBeVisible();
+    });
+});
+
+const AUSTAUSCH = 'Bekannte Namen, Adressen, Telefonnummern und Belegnummern tauscht das Programm vorher gegen Beispiele wie Max Mustermann aus '
+    + 'und setzt danach die echten wieder ein. Einen Namen, den das Programm nicht kennt, kann es übersehen.';
+
+describe('KiZustimmungSchalter – E-Mail-Antworten', () => {
+    it('sagt in der Rückfrage, was rausgeht und was übersehen werden kann, und schaltet erst nach Ja ein', async () => {
+        const fetchMock = vi.fn().mockImplementation(async () => antwort(kiEinstellungen()));
+        vi.stubGlobal('fetch', fetchMock);
+        zeichne(antwortFunktion());
+        await userEvent.click(screen.getByRole('switch', { name: 'Einschalten' }));
+        const dialog = await screen.findByRole('dialog', { name: 'E-Mail-Antworten von der KI vorschlagen lassen?' });
+        expect(dialog).toHaveTextContent(`Klickst du beim Antworten auf „Antwort schreiben“, gehen die Mail, auf die du antwortest, der Betreff und deine Stichworte an Mistral. ${AUSTAUSCH}`);
+        expect(fetchMock).not.toHaveBeenCalled();
+        await userEvent.click(screen.getByRole('button', { name: 'Einschalten' }));
+        expect(fetchMock).toHaveBeenCalledWith('/api/settings/ki/funktionen/EMAIL_ANTWORT/zustimmung', expect.objectContaining({ method: 'PUT' }));
+        expect(await screen.findByText('E-Mail-Antworten schlägt jetzt Mistral vor.')).toBeVisible();
+    });
+
+    it('erklärt per Info-Knopf dasselbe wie am Knopf im Mailformular', async () => {
+        zeichne(antwortFunktion());
+        await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: E-Mail-Antworten vorschlagen' }));
+        const popover = await screen.findByRole('dialog', { name: 'E-Mail-Antworten vorschlagen' });
+        expect(popover).toHaveTextContent(AUSTAUSCH);
+        expect(popover).toHaveTextContent('Du bekommst zwei bis drei Antworten zur Auswahl. Gesendet wird nichts, bis du selbst auf Senden klickst.');
+    });
+});
+
+describe('KiZustimmungSchalter – E-Mail-Texte', () => {
+    const RAUSGABE = 'Klickst du auf „Text verbessern“, geht dein eigener Text an Mistral, bei einer Antwort auch die zitierte Mail. '
+        + 'Text aus der Vorlage und Tabellen gehen nicht mit. Nur beim Senden einer Bestellung geht der ganze Text im Nachrichtenfeld mit. ' + AUSTAUSCH;
+
+    it('sagt in der Rückfrage, was rausgeht und was nicht, und schaltet erst nach Ja ein', async () => {
+        const fetchMock = vi.fn().mockImplementation(async () => antwort(kiEinstellungen()));
+        vi.stubGlobal('fetch', fetchMock);
+        zeichne(textFunktion());
+        await userEvent.click(screen.getByRole('switch', { name: 'Einschalten' }));
+        expect(await screen.findByRole('dialog', { name: 'E-Mail-Texte von der KI verbessern lassen?' })).toHaveTextContent(RAUSGABE);
+        expect(fetchMock).not.toHaveBeenCalled();
+        await userEvent.click(screen.getByRole('button', { name: 'Einschalten' }));
+        expect(fetchMock).toHaveBeenCalledWith('/api/settings/ki/funktionen/EMAIL_TEXT/zustimmung', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ zugestimmt: true }) }));
+        expect(await screen.findByText('E-Mail-Texte verbessert jetzt Mistral.')).toBeVisible();
+    });
+
+    it('erklärt per Info-Knopf Rausgabe, Rückgängig und die Bindung an den Anbieter', async () => {
+        zeichne(textFunktion());
+        await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: E-Mail-Texte verbessern' }));
+        const popover = await screen.findByRole('dialog', { name: 'E-Mail-Texte verbessern' });
+        expect(popover).toHaveTextContent(RAUSGABE);
+        expect(popover).toHaveTextContent('Die KI ändert nur etwas, wenn du auf den Knopf klickst. Mit Rückgängig holst du deinen Text zurück. '
+            + 'Die Zustimmung gilt nur für Mistral. Wählst du später einen anderen KI-Anbieter, ist der Schalter wieder aus.');
+    });
+
+    it('schaltet ohne Rückfrage aus', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => antwort(kiEinstellungen())));
+        zeichne(textFunktion({ zugestimmt: true }));
+        await userEvent.click(screen.getByRole('switch', { name: 'Einschalten' }));
+        expect(await screen.findByText('Die KI verbessert keine E-Mail-Texte mehr.')).toBeVisible();
     });
 });

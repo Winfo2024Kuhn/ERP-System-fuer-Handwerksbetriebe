@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.config;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 import java.io.IOException;
@@ -9,6 +10,7 @@ import java.util.Properties;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -66,6 +68,13 @@ class AnwendungsEinstellungenTest {
         Binder binder = Binder.get(umgebungAus(datei));
 
         assertThatCode(() -> binder.bindOrCreate(praefix, ziel)).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("Das Docker-Profil setzt den Notschalter der E-Mail-KI nicht; ein- und ausgeschaltet wird nur in den Einstellungen")
+    void emailKiImDockerNichtAbgeschaltet() throws IOException {
+        assertThat(umgebungAus("application.properties").getProperty("ai.email.enabled")).isEqualTo("true");
+        assertThat(umgebungAus("application-docker.properties").getProperty("ai.email.enabled")).isNull();
     }
 
     private static StandardEnvironment umgebungAus(String datei) throws IOException {

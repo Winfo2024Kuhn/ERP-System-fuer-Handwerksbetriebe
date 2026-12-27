@@ -19,6 +19,7 @@ import org.example.kalkulationsprogramm.domain.ProjektDokument;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.dto.Email.EmailBeautifyRequest;
 import org.example.kalkulationsprogramm.dto.Email.EmailBeautifyResponse;
+import org.example.kalkulationsprogramm.dto.Email.EmailKiBezug;
 import org.example.kalkulationsprogramm.dto.Email.EmailPreviewRequest;
 import org.example.kalkulationsprogramm.dto.Email.EmailSchreibstil;
 import org.example.kalkulationsprogramm.dto.Email.EmailSendRequest;
@@ -114,23 +115,20 @@ public class EmailController {
 
     /**
      * Formuliert den eigenen Text einer Mail per KI neu (HTML rein, bereinigtes HTML raus;
-     * Tabellen und Bilder bleiben unverändert). Leerer Text ergibt leer, 400 bei unbekanntem
-     * Stil, fehlendem Verlauf oder zu langem Text, 502 bei KI-Fehler. Ablauf: {@link EmailAiService}.
+     * Tabellen, Bilder und gesperrte Blöcke bleiben unverändert). Hat die KI etwas weggelassen, ist der Text leer und
+     * {@code fehlendePunkte} nennt es. Leerer Text ergibt leer, 400 bei unbekanntem Stil, fehlendem Verlauf, zu langem
+     * Text oder ungültigem Bezug, 503 solange „E-Mail-Texte verbessern“ in den KI-Funktionen nicht eingeschaltet ist, 502 bei KI-Fehler. Ablauf: {@link EmailAiService}.
      */
     @PostMapping("/beautify")
     public ResponseEntity<EmailBeautifyResponse> beautifyEmail(@RequestBody EmailBeautifyRequest request) {
         if (request == null || request.getBody() == null || request.getBody().trim().isEmpty()) {
-            EmailBeautifyResponse response = new EmailBeautifyResponse();
-            response.setBody("");
-            return ResponseEntity.ok(response);
+            EmailKiBezug.geprueft(request == null ? null : request.getBezug());
+            return ResponseEntity.ok(EmailBeautifyResponse.fertig(""));
         }
         EmailSchreibstil stil = EmailSchreibstil.ausAnfrage(request.getStil())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unbekannter Schreibstil."));
         try {
-            String result = emailAiService.beautify(request.getBody(), request.getContext(), stil);
-            EmailBeautifyResponse response = new EmailBeautifyResponse();
-            response.setBody(result);
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(emailAiService.beautify(request.getBody(), request.getContext(), stil, request.getBezug()));
         } catch (ResponseStatusException ex) {
             // Verständliche Meldung (z. B. „Kein Mail-Verlauf vorhanden“) an den Nutzer durchreichen
             throw ex;

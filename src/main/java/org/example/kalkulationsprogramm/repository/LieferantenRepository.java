@@ -53,6 +53,11 @@ public interface LieferantenRepository extends JpaRepository<Lieferanten, Long>,
     @Query("select distinct l from Lieferanten l left join l.kundenEmails e where lower(l.lieferantenname) like lower(concat('%', :query, '%')) or lower(coalesce(l.aliasName, '')) like lower(concat('%', :query, '%')) or lower(e) like lower(concat('%', :query, '%'))")
     List<Lieferanten> searchByNameOrEmail(@Param("query") String query);
 
+    /** Lieferanten, denen selbst oder über einen Ansprechpartner eine der Adressen (kleingeschrieben) gehört. */
+    @Query("SELECT l FROM Lieferanten l WHERE l.id IN (SELECT m.id FROM Lieferanten m JOIN m.kundenEmails e WHERE LOWER(e) IN :adressen) "
+            + "OR l.id IN (SELECT a.lieferant.id FROM LieferantAnsprechpartner a WHERE LOWER(a.email) IN :adressen) ORDER BY l.id ASC")
+    List<Lieferanten> findeZuAdressen(@Param("adressen") java.util.Collection<String> adressen);
+
     /**
      * E-Mail-Adressen mehrerer Lieferanten in einer Abfrage (Handy-Liste, kein Nachladen je Lieferant):
      * je Zeile {@code [lieferantId, email]}, nach Lieferant und je Lieferant in gespeicherter Reihenfolge

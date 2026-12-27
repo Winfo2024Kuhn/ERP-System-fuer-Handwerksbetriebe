@@ -50,11 +50,30 @@ Automatisch ordnet das Programm so zu: Antworten folgen der vorigen E-Mail. E-Ma
 6. Anhänge in das Feld ziehen oder anklicken. Große Fotos werden verkleinert; der Balken zeigt, wie viel Platz noch ist. Bilder und Dateien, die man in die Nachricht einfügt oder hineinzieht, landen ebenfalls hier (siehe unten).
 7. „E-Mail senden“.
 
-Ohne „Gehört zu“ fragt das Programm vor dem Senden nach. Mit „Als Rundmail verschicken – jeder sieht nur sich selbst“ bekommt jeder Empfänger eine eigene E-Mail. „KI-Optimierung“ formuliert den eigenen Text neu, wenn ein KI-Schlüssel eingerichtet ist. Fett, Listen, Farben und Links bleiben dabei erhalten; Tabellen, Signatur und zitierte Mail schreibt die KI nicht um, sie bleiben genau so stehen. Grußformel und Name lässt die KI weg, die kommen aus der Signatur.
+Ohne „Gehört zu“ fragt das Programm vor dem Senden nach. Mit „Als Rundmail verschicken – jeder sieht nur sich selbst“ bekommt jeder Empfänger eine eigene E-Mail.
+
+## Texte mit der KI schreiben
+
+Beide Knöpfe stehen im Kopf des Nachrichtenfelds. Anfangs sind beide gesperrt: Ein Admin muss „Text verbessern“ und „Antwort schreiben“ je einmal einschalten, unter **Einstellungen → KI-Funktionen → Funktionen** bei „E-Mail-Texte verbessern“ und „E-Mail-Antworten vorschlagen“ (siehe [KI-Funktionen](einstellungen.md#ki-funktionen-einschalten)). Beim Admin sind die Knöpfe danach sofort frei. Wer das Programm gerade offen hat, lädt die Seite einmal neu; neu anmelden muss sich niemand. Fährt man mit der Maus über einen gesperrten Knopf, steht dort, warum er gesperrt ist.
+
+**„Text verbessern“** überarbeitet, was du selbst geschrieben hast. Nach dem Klick den Stil wählen: „Nur Rechtschreibung“, „Förmlicher“, „Lockerer“ und beim Antworten „Ton des Verlaufs übernehmen“. Fett, Listen, Farben und Links bleiben erhalten.
+- Das Programm prüft, ob alle deine Punkte noch da sind. Fehlt etwas, bleibt dein Text, wie er ist, und eine Meldung nennt, was gefehlt hat.
+- Text aus der Vorlage (z. B. bei Angebot oder Rechnung), Tabellen, Signatur und zitierte Mail ändert die KI nicht. Vorlagentext und Tabellen gehen auch nicht an die KI. Änderst du eine Zeile der Vorlage von Hand, gilt sie als dein eigener Text. Steht nur Vorlagentext da, bittet das Programm dich, erst etwas Eigenes zu schreiben.
+- „Rückgängig“ über dem Nachrichtenfeld holt deinen Text zurück, solange du am neuen Text nichts geändert hast. Derselbe Knopf steht kurz in der Meldung oben rechts; hast du schon weitergeschrieben, holt „Zurückholen“ auch das wieder.
+- Solange die KI schreibt, sind Nachrichtenfeld und „E-Mail senden“ gesperrt.
+
+**„Antwort schreiben“** gibt es nur beim Antworten:
+1. Klicken. Die KI liest die zitierte Mail und schreibt sofort los. Was du schon getippt hast, nimmt sie als Stichworte.
+2. Zwei bis drei fertige Antworten ansehen und bei der passenden „Übernehmen“ drücken. Sie ersetzt nur deinen eigenen Text.
+3. Passt keine, unter „Stichworte (freiwillig)“ etwas eintragen, z. B. „Dienstag 8 Uhr passt“, und „Neue Vorschläge“ drücken.
+
+Was die KI nicht weiß, steht als Lücke da, z. B. „[Termin eintragen]“. Solange eine Lücke im Text steht, fragt das Programm vor dem Senden nach. Gesendet wird erst, wenn du auf „E-Mail senden“ klickst.
+
+**Was an die KI geht:** bei „Text verbessern“ dein eigener Text und beim Antworten die zitierte Mail (nur beim Senden einer Bestellung der ganze Text im Nachrichtenfeld), bei „Antwort schreiben“ die Mail, auf die du antwortest, der Betreff und deine Stichworte. Bekannte Namen, Adressen, Telefonnummern und Belegnummern tauscht das Programm vorher gegen Beispiele wie Max Mustermann aus und setzt danach die echten wieder ein. Einen Namen, den das Programm nicht kennt, kann es übersehen.
 
 ## Text formatieren und Links einfügen
 
-Die Leiste steht in der Kopfzeile „Nachricht“ neben „KI-Optimierung“ (in anderen Mail-Fenstern, z. B. Stundenübermittlung oder Abwesenheit, direkt über dem Text):
+Die Leiste steht im Kopf des Nachrichtenfelds bei „Text verbessern“ (in anderen Mail-Fenstern, z. B. Stundenübermittlung oder Abwesenheit, direkt über dem Text):
 - **Fett**, *Kursiv*, Unterstrichen: Text markieren und den Knopf drücken, oder Strg+B / Strg+I / Strg+U (Mac: ⌘).
 - „Schrift“: Größe (Klein, Normal, Groß, Überschrift), Textfarbe, „Gelb markieren“, „Durchgestrichen“, „Formatierung entfernen“.
 - „Absatz“: Aufzählung, Nummerierung, Ausrichtung links/Mitte/rechts, Einzug.

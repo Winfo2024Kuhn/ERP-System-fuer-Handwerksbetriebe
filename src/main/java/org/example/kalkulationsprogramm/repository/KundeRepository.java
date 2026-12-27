@@ -51,6 +51,11 @@ public interface KundeRepository extends JpaRepository<Kunde, Long>, JpaSpecific
     @Query("SELECT DISTINCT k FROM Kunde k JOIN k.kundenEmails e WHERE LOWER(e) = LOWER(:email)")
     List<Kunde> findByKundenEmailIgnoreCase(@Param("email") String email);
 
+    /** Kunden zu mehreren Adressen (kleingeschrieben) samt allen ihren Adressen in einer Abfrage. */
+    @Query("SELECT DISTINCT k FROM Kunde k LEFT JOIN FETCH k.kundenEmails "
+            + "WHERE k.id IN (SELECT m.id FROM Kunde m JOIN m.kundenEmails e WHERE LOWER(e) IN :adressen)")
+    List<Kunde> findeZuAdressen(@Param("adressen") java.util.Collection<String> adressen);
+
     /**
      * Sucht potenzielle Duplikate über mehrere Felder gleichzeitig.
      * Liefert alle Kunden, die in mindestens einem der angegebenen Felder mit den

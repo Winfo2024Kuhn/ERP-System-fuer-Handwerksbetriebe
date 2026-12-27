@@ -13,8 +13,17 @@ public enum KiFunktion {
             KiModellStufe.STANDARD, EnumSet.of(KiFaehigkeit.PDF, KiFaehigkeit.BILD)),
     EMAIL_ZUORDNUNG("E-Mails Projekten und Anfragen zuordnen",
             KiModellStufe.SCHNELL, EnumSet.of(KiFaehigkeit.TEXT)),
+    /**
+     * „Text verbessern“ beim E-Mail-Schreiben, nur auf Knopfdruck. An die KI gehen der eigene Text und beim Antworten die
+     * zitierte Mail. Erkannte Namen, Adressen und Nummern ersetzt das Programm vorher durch Beispielwerte
+     * ({@code service.emailki.pseudonym.Pseudonyme}); ein unbekannter Name mitten im Satz kann mitgehen. Braucht die Zustimmung
+     * des Admins: Es sind Mailinhalte, auch fremde.
+     */
     EMAIL_TEXT("E-Mail-Texte verbessern",
-            KiModellStufe.SCHNELL, EnumSet.of(KiFaehigkeit.TEXT)),
+            KiModellStufe.SCHNELL, EnumSet.of(KiFaehigkeit.TEXT), EnumSet.noneOf(KiFaehigkeit.class),
+            "Ausgeschaltet. Texte schreibst du dann ohne KI. Schaltest du das ein, geht auf Knopfdruck dein Text an die KI, "
+                    + "beim Antworten auch die zitierte E-Mail. Namen, Adressen und Nummern, die das Programm erkennt, tauscht es "
+                    + "vorher gegen Beispielwerte. Ein unbekannter Name mitten im Text kann mitgehen."),
     /**
      * Ändert das HTML der Firmen-Signatur nach einem Wunsch des Admins. An die KI gehen Wunsch, Verlauf und das
      * HTML mit Platzhaltern. Firmenangaben, Nummern und Adressen darin ersetzt das Programm, soweit es sie erkennt
@@ -68,7 +77,18 @@ public enum KiFunktion {
             KiModellStufe.SCHNELL, EnumSet.of(KiFaehigkeit.TEXT), EnumSet.noneOf(KiFaehigkeit.class),
             "Ausgeschaltet. Unklare E-Mails bleiben mit dem Hinweis „Vielleicht Spam“ im Posteingang. "
                     + "Erst wenn du das hier einschaltest, gehen Absender, Betreff und Textanfang solcher E-Mails "
-                    + "an die KI.");
+                    + "an die KI."),
+    /**
+     * „Antwort schreiben“: schlägt zwei bis drei Antworten auf eine E-Mail vor, nur auf Knopfdruck. An die KI gehen der Text der
+     * zitierten Mail, Betreff und Stichworte. Erkannte Namen, Adressen und Nummern ersetzt das Programm vorher durch Beispielwerte
+     * ({@code service.emailki.pseudonym.Pseudonyme}); ein unbekannter Name mitten im Satz kann mitgehen. Braucht die Zustimmung
+     * des Admins: Es sind fremde Mailinhalte.
+     */
+    EMAIL_ANTWORT("E-Mail-Antworten vorschlagen",
+            KiModellStufe.STANDARD, EnumSet.of(KiFaehigkeit.TEXT), EnumSet.noneOf(KiFaehigkeit.class),
+            "Ausgeschaltet. Antworten schreibst du dann selbst. Schaltest du das ein, geht auf Knopfdruck der Text der "
+                    + "Kunden-E-Mail an die KI. Namen, Adressen und Nummern, die das Programm erkennt, tauscht es vorher gegen "
+                    + "Beispielwerte. Ein unbekannter Name mitten im Text kann mitgehen.");
 
     private final String bezeichnung;
     private final KiModellStufe stufe;

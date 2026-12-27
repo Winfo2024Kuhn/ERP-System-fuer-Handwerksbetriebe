@@ -201,3 +201,22 @@ export function kiEinstellungen(teil: Partial<KiEinstellungen> = {}): KiEinstell
         ...teil,
     };
 }
+
+/** „E-Mail-Antworten vorschlagen“: anfangs aus, läuft erst mit Zustimmung. */
+export function antwortFunktion(teil: Partial<KiFunktion> = {}): KiFunktion {
+    const zugestimmt = teil.zugestimmt ?? false;
+    return funktion({
+        funktion: 'EMAIL_ANTWORT',
+        name: 'E-Mail-Antworten vorschlagen',
+        braucht: ['TEXT'],
+        brauchtZustimmung: true,
+        zugestimmt,
+        ...(zugestimmt ? {} : { status: 'AUS', anbieter: null, anbieterName: null, modell: null, hinweis: 'Ausgeschaltet.' }),
+        ...teil,
+    });
+}
+
+/** „E-Mail-Texte verbessern“ (Knopf „Text verbessern“): anfangs aus, läuft erst mit Zustimmung. */
+export function textFunktion(teil: Partial<KiFunktion> = {}): KiFunktion {
+    return antwortFunktion({ funktion: 'EMAIL_TEXT', name: 'E-Mail-Texte verbessern', ...teil });
+}

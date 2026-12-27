@@ -49,6 +49,8 @@ const FUNKTIONEN = [
     { funktion: 'DOKUMENT_ANALYSE', name: 'Rechnungen, Lieferscheine und Belege auslesen', braucht: ['PDF', 'BILD'], brauchtZustimmung: false, zugestimmt: false, tageslimit: null, heuteVerbraucht: null },
     { funktion: 'PROGRAMM_HILFE', name: 'KI-Hilfe in der Menüleiste', braucht: ['WERKZEUGE'], brauchtZustimmung: false, zugestimmt: false, tageslimit: null, heuteVerbraucht: null },
     { funktion: 'SPRACHEINGABE', name: 'Spracheingabe in der Handy-App', braucht: ['AUDIO'], brauchtZustimmung: false, zugestimmt: false, tageslimit: null, heuteVerbraucht: null },
+    { funktion: 'EMAIL_TEXT', name: 'E-Mail-Texte verbessern', braucht: ['TEXT'], brauchtZustimmung: true, zugestimmt: false, tageslimit: null, heuteVerbraucht: null },
+    { funktion: 'EMAIL_ANTWORT', name: 'E-Mail-Antworten vorschlagen', braucht: ['TEXT'], brauchtZustimmung: true, zugestimmt: false, tageslimit: null, heuteVerbraucht: null },
 ];
 
 /** Nur erfundene Test-Modelle. */
@@ -62,10 +64,17 @@ export const KI_MODELLE: KiModellListe = {
     hinweise: [],
 };
 
-function berechne(stand: Omit<KiEinstellungen, 'funktionen'>, eigene: Record<string, KiEigeneWahl>): KiEinstellungen {
-    const funktionen: KiFunktion[] = FUNKTIONEN.map((f) => {
-        const eigeneWahl = eigene[f.funktion] ?? null;
+/** `zugestimmt`: je Funktion der Anbieter, für den die Zustimmung gilt. Wechselt er, ist die Funktion wieder aus. */
+function berechne(
+    stand: Omit<KiEinstellungen, 'funktionen'>, eigene: Record<string, KiEigeneWahl>, zugestimmt: Record<string, string>,
+): KiEinstellungen {
+    const funktionen: KiFunktion[] = FUNKTIONEN.map((vorlage) => {
+        const eigeneWahl = eigene[vorlage.funktion] ?? null;
         const zustaendig = eigeneWahl?.anbieter ?? stand.anbieter;
+        const f = { ...vorlage, zugestimmt: !vorlage.brauchtZustimmung || zugestimmt[vorlage.funktion] === zustaendig };
+        if (!f.zugestimmt) {
+            return { ...f, status: 'AUS', anbieter: null, anbieterName: null, modell: null, hinweis: 'Ausgeschaltet.', eigeneWahl };
+        }
         const gewaehlt = stand.anbieterListe.find((a) => a.typ === zustaendig);
         const name = gewaehlt?.name ?? zustaendig;
         const kann = (a: KiAnbieter) => f.braucht.every((b) => a.faehigkeiten.includes(b));
@@ -79,7 +88,8 @@ function berechne(stand: Omit<KiEinstellungen, 'funktionen'>, eigene: Record<str
         const grund = gewaehlt && !kann(gewaehlt)
             ? `${name} kann das in diesem Programm noch nicht.`
             : `Für ${name} ist noch kein Schlüssel hinterlegt.`;
-        const ersatz = stand.ersatzErlaubt
+        // Die Zustimmung gilt nur für einen Anbieter, dafür springt nie ein anderer ein.
+        const ersatz = stand.ersatzErlaubt && !vorlage.brauchtZustimmung
             ? stand.anbieterListe.find((a) => a.typ !== zustaendig && a.schluesselGesetzt && kann(a))
             : undefined;
         if (ersatz) {
@@ -109,16 +119,17 @@ export async function stubbeKiEinstellungen(
     start: Partial<Omit<KiEinstellungen, 'funktionen'>> = {},
 ): Promise<KiStub> {
     const eigene: Record<string, KiEigeneWahl> = {};
+    const zugestimmt: Record<string, string> = {};
     let stand = berechne({
         anbieter: 'GEMINI',
         ersatzErlaubt: true,
         verschluesselungBereit: true,
         anbieterListe: [mistralAnbieter(), geminiAnbieter()],
         ...start,
-    }, eigene);
+    }, eigene, zugestimmt);
     const aenderungen: KiStub['aenderungen'] = [];
     const aendereAnbieter = (typ: string, aenderung: (a: KiAnbieter) => KiAnbieter) => {
-        stand = berechne({ ...stand, anbieterListe: stand.anbieterListe.map((a) => (a.typ === typ ? aenderung(a) : a)) }, eigene);
+        stand = berechne({ ...stand, anbieterListe: stand.anbieterListe.map((a) => (a.typ === typ ? aenderung(a) : a)) }, eigene, zugestimmt);
     };
 
     await page.route(
@@ -133,7 +144,7 @@ export async function stubbeKiEinstellungen(
             if (pfad === '/api/settings/ki') {
                 if (methode === 'PUT') {
                     const { anbieter, ersatzErlaubt } = body as { anbieter: string; ersatzErlaubt: boolean };
-                    stand = berechne({ ...stand, anbieter, ersatzErlaubt }, eigene);
+                    stand = berechne({ ...stand, anbieter, ersatzErlaubt }, eigene, zugestimmt);
                 }
                 return json(route, stand);
             }
@@ -147,7 +158,14 @@ export async function stubbeKiEinstellungen(
                 const wahl = body as { anbieter: string | null; modell: string | null };
                 if (wahl.anbieter) eigene[funktion[1]] = { anbieter: wahl.anbieter, modell: wahl.modell || null };
                 else delete eigene[funktion[1]];
-                stand = berechne(stand, eigene);
+                stand = berechne(stand, eigene, zugestimmt);
+                return json(route, stand);
+            }
+            const zustimmung = /^\/api\/settings\/ki\/funktionen\/([^/]+)\/zustimmung$/.exec(pfad);
+            if (zustimmung && methode === 'PUT') {
+                if ((body as { zugestimmt: boolean }).zugestimmt) zugestimmt[zustimmung[1]] = eigene[zustimmung[1]]?.anbieter ?? stand.anbieter;
+                else delete zugestimmt[zustimmung[1]];
+                stand = berechne(stand, eigene, zugestimmt);
                 return json(route, stand);
             }
             const treffer = /^\/api\/settings\/ki\/anbieter\/([^/]+)\/(schluessel|test|modelle)$/.exec(pfad);

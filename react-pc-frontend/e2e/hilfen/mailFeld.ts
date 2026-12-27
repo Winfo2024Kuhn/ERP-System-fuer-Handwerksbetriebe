@@ -21,10 +21,29 @@ export async function markiereText(feld: Locator, text: string) {
     }, text);
 }
 
+/** „Rückgängig“ im Kopf der Nachricht (derselbe Knopf steht kurz auch in der Meldung oben rechts). */
+export const rueckgaengigImKopf = (page: Page) =>
+    page.getByRole('button', { name: 'Rückgängig', exact: true }).and(page.getByTitle('Text vor der KI-Änderung zurückholen'));
+
+/** Kopf „Nachricht“ beim Antworten: beide KI-Knöpfe neben „Nachricht“, die Leiste einzeilig darunter. */
+export async function erwarteAntwortKopf(page: Page) {
+    const label = (await page.getByText('Nachricht', { exact: true }).boundingBox())!;
+    const antwort = (await page.getByRole('button', { name: 'Antwort schreiben', exact: true }).boundingBox())!;
+    const text = (await page.getByRole('button', { name: 'Text verbessern', exact: true }).boundingBox())!;
+    const leiste = page.getByRole('toolbar', { name: 'Formatierung' });
+    const box = (await leiste.boundingBox())!;
+    expect(antwort.y).toBeLessThan(label.y + label.height);
+    expect(Math.abs(antwort.y - text.y)).toBeLessThan(2);
+    expect(antwort.x + antwort.width).toBeLessThanOrEqual(text.x);
+    expect(box.y).toBeGreaterThanOrEqual(text.y + text.height);
+    const oben = await leiste.getByRole('button').evaluateAll(elemente => elemente.map(e => e.getBoundingClientRect().top));
+    expect(Math.max(...oben) - Math.min(...oben)).toBeLessThan(2);
+}
+
 /** Kopfzeile „Nachricht“: Leiste und KI-Knopf stehen in einer Zeile, nichts bricht um. */
 export async function erwarteEineZeile(page: Page) {
     const leiste = page.getByRole('toolbar', { name: 'Formatierung' });
-    const ki = await page.getByRole('button', { name: 'KI-Optimierung' }).boundingBox();
+    const ki = await page.getByRole('button', { name: 'Text verbessern', exact: true }).boundingBox();
     const label = await page.getByText('Nachricht', { exact: true }).boundingBox();
     const box = await leiste.boundingBox();
     expect(box && ki && label).toBeTruthy();

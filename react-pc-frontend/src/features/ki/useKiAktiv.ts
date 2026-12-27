@@ -5,14 +5,14 @@ import { useOptionalAuth } from '../../auth/AuthContext';
  * Stelle, damit überall dasselbe steht und der Weg zum Einschalten stimmt.
  */
 export const KI_AUS_ERKLAERUNG =
-    'Diese KI-Funktion ist gerade aus – etwa, weil kein KI-Schlüssel hinterlegt ist oder der gewählte '
-    + 'KI-Anbieter sie nicht kann. Ein Administrator sieht unter Einstellungen → KI-Funktionen, warum, '
+    'Diese KI-Funktion ist gerade aus, etwa weil sie noch nicht eingeschaltet ist, kein KI-Schlüssel hinterlegt ist '
+    + 'oder der gewählte KI-Anbieter sie nicht kann. Ein Administrator sieht unter Einstellungen → KI-Funktionen, warum, '
     + 'und kann sie dort einschalten.';
 
 /**
  * Läuft diese KI-Funktion gerade? Das Backend meldet über `GET /api/auth/me`
- * (`kiFunktionen`), welche Funktionen wirklich einen Anbieter haben. Fehlt
- * der Schlüssel oder kann der gewählte KI-Anbieter die Funktion nicht (z. B.
+ * (`kiFunktionen`), welche Funktionen wirklich einen Anbieter haben. Hat ein
+ * Admin sie noch nicht eingeschaltet (z. B. `EMAIL_TEXT`, `EMAIL_ANTWORT`), fehlt der Schlüssel oder kann der gewählte KI-Anbieter die Funktion nicht (z. B.
  * die Programm-Hilfe, wenn nur Mistral eingerichtet ist), ist sie aus –
  * auch wenn andere KI-Knöpfe gehen. Jeder KI-Knopf fragt deshalb nach seiner
  * eigenen Funktion, nicht pauschal „ist irgendein Schlüssel da“.

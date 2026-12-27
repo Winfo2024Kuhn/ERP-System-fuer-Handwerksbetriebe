@@ -1,22 +1,28 @@
-import { AlertTriangle, Link2, Loader2, Mail, Save, Send, X } from 'lucide-react';
+import { useId, type ReactNode } from 'react';
+import { AlertTriangle, Link2, Loader2, Mail, Pencil, Save, Send, X, type LucideIcon } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import type { EmailZuordnung } from '../../../components/EmailZuordnungSearchModal';
 import type { AdresseSpeichern, AdressZiel } from './useAdresseSpeichern';
+import type { EmailVersand } from './useEmailVersand';
 
-interface ZuordnungWarnungProps {
-    onAuswaehlen: () => void;
+interface VersandWarnungProps {
+    titel: string;
+    children: ReactNode;
+    /** Hauptweg (rosa) und der Weg, trotzdem zu senden. */
+    haupt: { icon: LucideIcon; text: string; onClick: () => void };
     onTrotzdemSenden: () => void;
     onAbbrechen: () => void;
 }
 
-/** Rückfrage vor dem Senden: E-Mail ohne Projekt/Anfrage verschicken? */
-export function ZuordnungWarnungDialog({ onAuswaehlen, onTrotzdemSenden, onAbbrechen }: ZuordnungWarnungProps) {
+/** Fenster einer Rückfrage vor dem Senden: Hauptweg, „Trotzdem senden“ oder abbrechen. */
+function VersandWarnung({ titel, children, haupt: { icon: Icon, text, onClick }, onTrotzdemSenden, onAbbrechen }: VersandWarnungProps) {
+    const titelId = useId();
     return (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={onAbbrechen}>
             <div
                 role="dialog"
                 aria-modal="true"
-                aria-labelledby="zuordnung-warnung-titel"
+                aria-labelledby={titelId}
                 className="mx-4 w-full max-w-md rounded-xl bg-white p-6 shadow-2xl"
                 onClick={(event) => event.stopPropagation()}
             >
@@ -24,18 +30,13 @@ export function ZuordnungWarnungDialog({ onAuswaehlen, onTrotzdemSenden, onAbbre
                     <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-amber-100">
                         <AlertTriangle className="h-5 w-5 text-amber-600" />
                     </div>
-                    <h3 id="zuordnung-warnung-titel" className="text-lg font-semibold text-slate-900">
-                        Kein Projekt und keine Anfrage verknüpft
-                    </h3>
+                    <h3 id={titelId} className="text-lg font-semibold text-slate-900">{titel}</h3>
                 </div>
-                <p className="mb-4 text-sm text-slate-600">
-                    Diese E-Mail gehört bisher zu keinem Vorgang. Ohne Verknüpfung taucht sie später
-                    weder beim Projekt noch bei der Anfrage auf. Soll sie trotzdem raus?
-                </p>
+                <div className="mb-4 text-sm text-slate-600">{children}</div>
                 <div className="flex flex-col gap-2">
-                    <Button onClick={onAuswaehlen} className="w-full justify-start bg-rose-600 text-white hover:bg-rose-700" size="sm">
-                        <Link2 className="mr-2 h-4 w-4" />
-                        Projekt oder Anfrage auswählen
+                    <Button onClick={onClick} autoFocus className="w-full justify-start bg-rose-600 text-white hover:bg-rose-700" size="sm">
+                        <Icon className="mr-2 h-4 w-4" />
+                        {text}
                     </Button>
                     <Button variant="outline" onClick={onTrotzdemSenden} className="w-full justify-start border-slate-300 text-slate-700" size="sm">
                         <Send className="mr-2 h-4 w-4" />
@@ -48,6 +49,47 @@ export function ZuordnungWarnungDialog({ onAuswaehlen, onTrotzdemSenden, onAbbre
                 </div>
             </div>
         </div>
+    );
+}
+
+interface VersandRueckfrageDialogProps {
+    versand: EmailVersand;
+    onZuordnungSuchen: () => void;
+    /** Zurück ins Textfeld, möglichst direkt auf die erste Lücke. */
+    onLueckeAusfuellen: () => void;
+}
+
+/** Rückfrage vor dem Senden, falls eine offen ist: Lücke im Text oder kein Vorgang verknüpft. */
+export function VersandRueckfrageDialog({ versand, onZuordnungSuchen, onLueckeAusfuellen }: VersandRueckfrageDialogProps) {
+    const { rueckfrage, rueckfrageSchliessen } = versand;
+    if (!rueckfrage) return null;
+    const mitSchliessen = (weiter: () => void) => () => { rueckfrageSchliessen(); weiter(); };
+    if (rueckfrage.art === 'luecken') {
+        return (
+            <VersandWarnung
+                titel="Da fehlt noch etwas"
+                haupt={{ icon: Pencil, text: 'Lücke ausfüllen', onClick: mitSchliessen(onLueckeAusfuellen) }}
+                onTrotzdemSenden={() => void versand.trotzLueckenSenden()}
+                onAbbrechen={rueckfrageSchliessen}
+            >
+                <p>In deiner Nachricht steht noch:</p>
+                <ul className="my-1 list-disc pl-5 font-medium text-slate-900">
+                    {rueckfrage.luecken.map(luecke => <li key={luecke} className="break-words">{luecke}</li>)}
+                </ul>
+                <p>Der Empfänger würde das genau so lesen.</p>
+            </VersandWarnung>
+        );
+    }
+    return (
+        <VersandWarnung
+            titel="Kein Projekt und keine Anfrage verknüpft"
+            haupt={{ icon: Link2, text: 'Projekt oder Anfrage auswählen', onClick: mitSchliessen(onZuordnungSuchen) }}
+            onTrotzdemSenden={() => void versand.ohneZuordnungSenden()}
+            onAbbrechen={rueckfrageSchliessen}
+        >
+            Diese E-Mail gehört bisher zu keinem Vorgang. Ohne Verknüpfung taucht sie später
+            weder beim Projekt noch bei der Anfrage auf. Soll sie trotzdem raus?
+        </VersandWarnung>
     );
 }
 

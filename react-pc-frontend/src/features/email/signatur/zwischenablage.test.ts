@@ -1,15 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { kopiereSignatur, signaturAlsText } from './zwischenablage';
+import { htmlAlsZeilen } from '../../../lib/htmlKlartext';
+import { kopiereSignatur } from './zwischenablage';
 
 const HTML = '<table><tr><td><p style="margin:0">Max&nbsp;Mustermann</p><p>Metallbau &amp; Stahlbau</p></td></tr>'
     + '<tr><td><a href="tel:0931">0931 123456</a> · <span>max@example.com</span><br>Musterstadt</td></tr></table>';
 
-describe('signaturAlsText', () => {
+describe('htmlAlsZeilen', () => {
     it('macht lesbaren Text mit Zeilenumbrüchen', () => {
-        expect(signaturAlsText(HTML)).toBe('Max Mustermann\nMetallbau & Stahlbau\n0931 123456 · max@example.com\nMusterstadt');
+        expect(htmlAlsZeilen(HTML)).toBe('Max Mustermann\nMetallbau & Stahlbau\n0931 123456 · max@example.com\nMusterstadt');
+    });
+    it('lässt Zellen mit Beschriftung und Nummer in einer Zeile', () => {
+        expect(htmlAlsZeilen('<table><tr><td>Tel.</td><td>0931 123456</td></tr><tr><td>Mail</td><td>max@example.com</td></tr></table>'))
+            .toBe('Tel. 0931 123456\nMail max@example.com');
     });
     it('entfernt Skripte samt Tags vollständig', () => {
-        expect(signaturAlsText('<scr<script>ipt>alert(1)</script>Max')).not.toContain('<');
+        expect(htmlAlsZeilen('<scr<script>ipt>alert(1)</script>Max')).not.toContain('<');
     });
 });
 
@@ -32,7 +37,7 @@ describe('kopiereSignatur', () => {
         vi.stubGlobal('navigator', { clipboard: { writeText } });
         vi.stubGlobal('ClipboardItem', undefined);
         await expect(kopiereSignatur(HTML)).resolves.toBe('nurText');
-        expect(writeText).toHaveBeenCalledWith(signaturAlsText(HTML));
+        expect(writeText).toHaveBeenCalledWith(htmlAlsZeilen(HTML));
     });
 
     it('fällt auf Text zurück, wenn formatiertes Kopieren abgelehnt wird', async () => {
