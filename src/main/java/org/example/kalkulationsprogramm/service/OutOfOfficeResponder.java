@@ -147,7 +147,7 @@ public class OutOfOfficeResponder {
         try {
             PostfachVersandService.Versand versand = postfachVersandService.versandUeber(postfach);
             versand.dienst().sendEmailAndReturnMessageIdWithInline(
-                    sender, null, versand.absenderAdresse(), subject, htmlBody, anhang.bilder(), null, null);
+                    sender, versand.absenderAdresse(), subject, htmlBody, anhang.bilder());
             log.info("Automatische Abwesenheitsantwort an {} versendet (Postfach {}).", maskAddress(sender),
                     postfach != null ? postfach.getId() : "Standard");
             recordReply(schedule.getId(), sender);

@@ -1,12 +1,14 @@
 package org.example.kalkulationsprogramm.service;
 
 import org.example.kalkulationsprogramm.dto.Freigabe.FreigabePositionDto;
+import org.example.kalkulationsprogramm.domain.AnfrageGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
 import org.example.kalkulationsprogramm.domain.DokumentFreigabe;
 import org.example.kalkulationsprogramm.domain.FreigabeQuellTyp;
 import org.example.kalkulationsprogramm.domain.FreigabeStatus;
 import org.example.kalkulationsprogramm.domain.Kunde;
+import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.repository.AnfrageDokumentRepository;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
@@ -18,6 +20,8 @@ import org.example.kalkulationsprogramm.util.EmailHtmlSanitizer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -28,6 +32,8 @@ import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -796,30 +802,50 @@ class DokumentFreigabeServiceTest {
     }
 
     /**
-     * Die Overload mit Entität ist der Weg, den der Mail-Versand nimmt: Tageszahl und
-     * Ablaufdatum müssen dabei aus derselben Freigabe stammen. Vorher zog der EmailController
-     * die Tageszahl aus einer Konstanten — bei abweichender Gültigkeit hätte im Text "14 Tage"
-     * gestanden, während das Datum 30 Tage in der Zukunft lag.
+     * Tageszahl und Ablaufdatum im Mail-Text müssen zur gespeicherten Freigabe passen, auf allen
+     * drei Wegen (neues Dokumentsystem, altes Anfrage- und altes Projekt-Dokument). Sonst stünde
+     * "14 Tage" im Text, während das Datum 30 Tage in der Zukunft liegt. Werte außerhalb 1–365
+     * fallen für beide Angaben auf 14 Tage zurück.
      */
-    @Test
-    void freigabeBlock_leitetDieTageZahlAusDerFreigabeAb() {
-        DokumentFreigabe f = new DokumentFreigabe();
-        f.setErstelltAm(LocalDateTime.of(2026, 8, 6, 9, 33));
-        f.setAblaufDatum(LocalDateTime.of(2026, 9, 5, 9, 33));
+    @ParameterizedTest
+    @CsvSource({
+            "AUSGANGS_DOKUMENT, 30, 30", "ANFRAGE, 30, 30", "PROJEKT, 30, 30",
+            "AUSGANGS_DOKUMENT, 0, 14", "ANFRAGE, 366, 14", "PROJEKT, -1, 14" })
+    void erstelleFreigabeBlock_nenntTageszahlUndAblaufdatumDerGespeichertenFreigabe(
+            FreigabeQuellTyp quelle, int gewaehlt, int erwarteteTage) {
+        switch (quelle) {
+            case AUSGANGS_DOKUMENT -> {
+                AusgangsGeschaeftsDokument angebot = new AusgangsGeschaeftsDokument();
+                angebot.setId(44L);
+                angebot.setTyp(AusgangsGeschaeftsDokumentTyp.ANGEBOT);
+                when(ausgangsGeschaeftsDokumentRepository.findById(44L)).thenReturn(Optional.of(angebot));
+            }
+            case ANFRAGE -> {
+                AnfrageGeschaeftsdokument angebot = new AnfrageGeschaeftsdokument();
+                angebot.setId(44L);
+                angebot.setGeschaeftsdokumentart("Angebot");
+                when(anfrageDokumentRepository.findById(44L)).thenReturn(Optional.of(angebot));
+            }
+            case PROJEKT -> {
+                ProjektGeschaeftsdokument angebot = new ProjektGeschaeftsdokument();
+                angebot.setId(44L);
+                angebot.setGeschaeftsdokumentart("Angebot");
+                when(projektDokumentRepository.findById(44L)).thenReturn(Optional.of(angebot));
+            }
+        }
+        when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        String html = DokumentFreigabeService.buildFreigabeBlockHtml(
-                "https://example.test/freigabe/abc", "Angebot", f);
+        Optional<String> block = service.erstelleFreigabeBlockFuerDokument(
+                44L, quelle == FreigabeQuellTyp.ANFRAGE, "max@mustermann.example", null, gewaehlt);
 
-        assertThat(html).contains("Der Link ist 30 Tage gültig (bis zum 05.09.2026)");
-    }
-
-    /** Ohne verwertbare Daten in der Freigabe bleibt es beim Default statt bei "0 Tage". */
-    @Test
-    void freigabeBlock_nutztDenDefaultWennDieFreigabeKeineDatenHat() {
-        String html = DokumentFreigabeService.buildFreigabeBlockHtml(
-                "https://example.test/freigabe/abc", "Angebot", new DokumentFreigabe());
-
-        assertThat(html).contains("Der Link ist 14 Tage gültig.");
+        ArgumentCaptor<DokumentFreigabe> gespeichert = ArgumentCaptor.forClass(DokumentFreigabe.class);
+        verify(repository).save(gespeichert.capture());
+        DokumentFreigabe freigabe = gespeichert.getValue();
+        assertThat(freigabe.getQuellTyp()).isEqualTo(quelle);
+        assertThat(ChronoUnit.DAYS.between(freigabe.getErstelltAm(), freigabe.getAblaufDatum())).isEqualTo(erwarteteTage);
+        assertThat(block).isPresent();
+        assertThat(block.get()).contains("Der Link ist " + erwarteteTage + " Tage gültig (bis zum "
+                + freigabe.getAblaufDatum().format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) + ").");
     }
 
     /** Ein-Tages-Gültigkeit darf nicht "1 Tage" heißen. */

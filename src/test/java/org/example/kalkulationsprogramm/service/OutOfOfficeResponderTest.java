@@ -24,7 +24,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 class OutOfOfficeResponderTest {
@@ -65,8 +64,8 @@ class OutOfOfficeResponderTest {
     }
 
     private void verifyGesendet(String von, String an) throws Exception {
-        verify(mailSender).sendEmailAndReturnMessageIdWithInline(eq(an), isNull(), eq(von),
-                anyString(), anyString(), anyMap(), isNull(), isNull());
+        verify(mailSender).sendEmailAndReturnMessageIdWithInline(eq(an), eq(von),
+                anyString(), anyString(), anyMap());
     }
 
     @BeforeEach
@@ -117,9 +116,9 @@ class OutOfOfficeResponderTest {
 
         ArgumentCaptor<String> subjectCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> bodyCaptor = ArgumentCaptor.forClass(String.class);
-        verify(mailSender).sendEmailAndReturnMessageIdWithInline(eq("kunde@kundenfirma.de"), isNull(),
+        verify(mailSender).sendEmailAndReturnMessageIdWithInline(eq("kunde@kundenfirma.de"),
                 eq("info@example.com"), subjectCaptor.capture(), bodyCaptor.capture(),
-                eq(Map.<String, File>of()), isNull(), isNull());
+                eq(Map.<String, File>of()));
         assertThat(subjectCaptor.getValue()).isEqualTo("Automatische Antwort: Abwesenheit").doesNotContain("Betriebsurlaub");
         assertThat(bodyCaptor.getValue()).contains("Ich bin von");
         assertThat(bodyCaptor.getValue()).contains("<div>LG</div>");
@@ -312,16 +311,16 @@ class OutOfOfficeResponderTest {
         responder.handleIncomingEmail(incoming("kunde@kundenfirma.de", "Angebot 500$ \\ $1"));
 
         ArgumentCaptor<String> subjectCaptor = ArgumentCaptor.forClass(String.class);
-        verify(mailSender).sendEmailAndReturnMessageIdWithInline(anyString(), isNull(), anyString(),
-                subjectCaptor.capture(), anyString(), anyMap(), isNull(), isNull());
+        verify(mailSender).sendEmailAndReturnMessageIdWithInline(anyString(), anyString(),
+                subjectCaptor.capture(), anyString(), anyMap());
         assertThat(subjectCaptor.getValue()).isEqualTo("Re: Angebot 500$ \\ $1");
     }
 
     @Test
     void versandFehler_wirdNichtAlsBeantwortetVermerkt() throws Exception {
         when(auswahl.finde(eq(Optional.of(info)), any())).thenReturn(Optional.of(activeSchedule()));
-        when(mailSender.sendEmailAndReturnMessageIdWithInline(anyString(), any(), anyString(), anyString(),
-                anyString(), anyMap(), any(), any())).thenThrow(new jakarta.mail.MessagingException("SMTP weg"));
+        when(mailSender.sendEmailAndReturnMessageIdWithInline(anyString(), anyString(), anyString(),
+                anyString(), anyMap())).thenThrow(new jakarta.mail.MessagingException("SMTP weg"));
 
         responder.handleIncomingEmail(incoming("kunde@kundenfirma.de", "Frage"));
 
@@ -333,8 +332,8 @@ class OutOfOfficeResponderTest {
         responder.handleIncomingEmail(incoming("kunde@kundenfirma.de", fremderBetreff));
         ArgumentCaptor<String> betreff = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
-        verify(mailSender).sendEmailAndReturnMessageIdWithInline(anyString(), isNull(), anyString(),
-                betreff.capture(), text.capture(), anyMap(), isNull(), isNull());
+        verify(mailSender).sendEmailAndReturnMessageIdWithInline(anyString(), anyString(),
+                betreff.capture(), text.capture(), anyMap());
         return new String[] { betreff.getValue(), text.getValue() };
     }
 
@@ -352,8 +351,8 @@ class OutOfOfficeResponderTest {
         notiz.setSignaturAnhaengen(true);
 
         assertThat(gesendet(notiz, "Frage")[1]).endsWith("<div>Max Mustermann</div>");
-        verify(mailSender).sendEmailAndReturnMessageIdWithInline(anyString(), isNull(), anyString(), anyString(),
-                anyString(), eq(Map.of("logo", logo)), isNull(), isNull());
+        verify(mailSender).sendEmailAndReturnMessageIdWithInline(anyString(), anyString(), anyString(),
+                anyString(), eq(Map.of("logo", logo)));
         verify(emailSignatureService, never()).getSystemDefaultSignature();
     }
 

@@ -45,7 +45,6 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HexFormat;
@@ -148,17 +147,8 @@ public class DokumentFreigabeService
 
     /**
      * Erzeugt einen Freigabe-Token für ein Anfrage-Geschäftsdokument
-     * (Angebot oder Auftragsbestätigung an einer offenen Anfrage).
-     */
-    @Transactional
-    public DokumentFreigabe erstelleFuerAnfrage(AnfrageGeschaeftsdokument dokument, String kundeName, String kundeEmail)
-    {
-        return erstelleFuerAnfrage(dokument, kundeName, kundeEmail, DEFAULT_GUELTIGKEITS_TAGE);
-    }
-
-    /**
-     * Wie {@link #erstelleFuerAnfrage(AnfrageGeschaeftsdokument, String, String)},
-     * aber mit individuell gewählter Gültigkeitsdauer in Tagen.
+     * (Angebot oder Auftragsbestätigung an einer offenen Anfrage),
+     * mit gewählter Gültigkeitsdauer in Tagen.
      */
     @Transactional
     public DokumentFreigabe erstelleFuerAnfrage(AnfrageGeschaeftsdokument dokument, String kundeName, String kundeEmail, int gueltigkeitTage)
@@ -180,17 +170,8 @@ public class DokumentFreigabeService
     }
 
     /**
-     * Erzeugt einen Freigabe-Token für ein Projekt-Geschäftsdokument.
-     */
-    @Transactional
-    public DokumentFreigabe erstelleFuerProjekt(ProjektGeschaeftsdokument dokument, String kundeName, String kundeEmail)
-    {
-        return erstelleFuerProjekt(dokument, kundeName, kundeEmail, DEFAULT_GUELTIGKEITS_TAGE);
-    }
-
-    /**
-     * Wie {@link #erstelleFuerProjekt(ProjektGeschaeftsdokument, String, String)},
-     * aber mit individuell gewählter Gültigkeitsdauer in Tagen.
+     * Erzeugt einen Freigabe-Token für ein Projekt-Geschäftsdokument
+     * mit gewählter Gültigkeitsdauer in Tagen.
      */
     @Transactional
     public DokumentFreigabe erstelleFuerProjekt(ProjektGeschaeftsdokument dokument, String kundeName, String kundeEmail, int gueltigkeitTage)
@@ -222,38 +203,9 @@ public class DokumentFreigabeService
     }
 
     /**
-     * Bevorzugte Variante: Gültigkeitsdauer und Ablaufdatum stammen beide aus derselben
-     * Freigabe und können deshalb nicht auseinanderlaufen. Die Variante mit explizitem
-     * {@code gueltigkeitTage} bleibt für Aufrufer ohne gespeicherte Entity (Vorschau).
-     */
-    public static String buildFreigabeBlockHtml(String url, String dokumentArt, DokumentFreigabe freigabe)
-    {
-        return buildFreigabeBlockHtml(url, dokumentArt, ermittleGueltigkeitTage(freigabe),
-                freigabe == null ? null : freigabe.getAblaufDatum());
-    }
-
-    /**
-     * Leitet die Gültigkeit in Tagen aus der Freigabe selbst ab, damit im Mail-Text nie
-     * eine andere Zahl steht als das genannte Ablaufdatum hergibt. Fehlt eines der beiden
-     * Daten oder ergibt sich ein unplausibler Wert, bleibt es beim Default.
-     */
-    private static int ermittleGueltigkeitTage(DokumentFreigabe freigabe)
-    {
-        if (freigabe == null || freigabe.getErstelltAm() == null || freigabe.getAblaufDatum() == null)
-        {
-            return DEFAULT_GUELTIGKEITS_TAGE;
-        }
-        long tage = ChronoUnit.DAYS.between(freigabe.getErstelltAm(), freigabe.getAblaufDatum());
-        if (tage < MIN_GUELTIGKEITS_TAGE || tage > MAX_GUELTIGKEITS_TAGE)
-        {
-            return DEFAULT_GUELTIGKEITS_TAGE;
-        }
-        return (int) tage;
-    }
-
-    /**
      * Erzeugt den HTML-Block für die E-Mail, der den Freigabe-Link enthält.
      * Wird sowohl beim E-Mail-Versand als auch bei der Template-Vorschau genutzt.
+     * {@code gueltigkeitTage} und {@code ablaufDatum} müssen zur selben Freigabe gehören.
      *
      * Der Link steht bewusst zweimal drin — einmal als Button, einmal als sichtbare
      * Klartext-Adresse. Unsere Mails haben keinen text/plain-Teil: sowohl
