@@ -8,6 +8,7 @@ import type { useEmailDraft } from '../useEmailDraft';
 import type { UploadedFile } from './anhangGrenze';
 import { baueVersandDto } from './emailVersandDto';
 import { SENDEFEHLER, VersandFehler, neueAdresseZumSpeichern, versandHindernis } from './emailVersandPruefung';
+import { offeneLuecken } from '../ki/luecken';
 import type { EmailComposeFormProps } from './emailComposeTypen';
 import type { Empfaenger } from './useEmpfaenger';
 
@@ -36,24 +37,27 @@ interface VersandOptionen extends Pick<EmailComposeFormProps,
     adresseAnbieten: (adresse: string) => void;
 }
 
+/** Offene Rückfrage vor dem Senden: Lücken im Text oder kein Vorgang verknüpft. */
+export type VersandRueckfrage = { art: 'luecken'; luecken: string[] } | { art: 'zuordnung' };
+
 /**
- * Senden des Formulars: Pflichtangaben prüfen, bei fehlender Zuordnung einmal
+ * Senden des Formulars: Pflichtangaben prüfen, bei offenen Lücken und fehlender Zuordnung
  * nachfragen, Entwurf anhalten, vor dem Versand den Aufrufer fragen (z. B.
  * Rechnung buchen), senden und das Ergebnis zeigen.
  */
 export function useEmailVersand(o: VersandOptionen) {
     const toast = useToast();
     const [sending, setSending] = useState(false);
-    const [zuordnungWarnung, setZuordnungWarnung] = useState(false);
+    const [rueckfrage, setRueckfrage] = useState<VersandRueckfrage | null>(null);
     const { empfaenger, draft, setError } = o;
 
     // Escape schließt die Rückfrage vor dem Senden
     useEffect(() => {
-        if (!zuordnungWarnung) return;
-        const beiTaste = (event: KeyboardEvent) => { if (event.key === 'Escape') setZuordnungWarnung(false); };
+        if (!rueckfrage) return;
+        const beiTaste = (event: KeyboardEvent) => { if (event.key === 'Escape') setRueckfrage(null); };
         document.addEventListener('keydown', beiTaste);
         return () => document.removeEventListener('keydown', beiTaste);
-    }, [zuordnungWarnung]);
+    }, [rueckfrage]);
 
     const { fertig } = o;
 
@@ -128,19 +132,29 @@ export function useEmailVersand(o: VersandOptionen) {
         }
     };
 
-    // Senden – prüft vorher, ob eine Zuordnung fehlt
-    const handleSend = async () => {
+    const pruefeUndSende = async (trotzLuecken: boolean) => {
+        setRueckfrage(null);
         const problem = versandHindernis({
             empfaenger: empfaenger.recipient, betreff: o.subject, anhaengeZuGross: o.anhaengeZuGross,
             zuVieleEmpfaenger: empfaenger.zuVieleEmpfaenger, pflichtanhangFehlt: o.pflichtanhangFehlt,
             pflichtanhangHinweis: o.pflichtanhangHinweis,
         });
         if (problem !== undefined) { setError(problem); return; }
+        const luecken = trotzLuecken ? [] : offeneLuecken(o.editorHtml());
+        if (luecken.length) { setRueckfrage({ art: 'luecken', luecken }); return; }
         // Ohne Projekt/Anfrage landet die E-Mail nirgendwo – einmal nachfragen. Nur dort, wo der
         // Vorgang wählbar ist, und nicht beim Antworten: die Antwort erbt die Zuordnung.
-        if (o.zuordnungWaehlbar && !o.zuordnung && !o.replyEmailId) { setZuordnungWarnung(true); return; }
+        if (o.zuordnungWaehlbar && !o.zuordnung && !o.replyEmailId) { setRueckfrage({ art: 'zuordnung' }); return; }
         await sendeEmail();
     };
 
-    return { sending, handleSend, sendeEmail, zuordnungWarnung, setZuordnungWarnung };
+    return {
+        sending, rueckfrage,
+        handleSend: () => pruefeUndSende(false),
+        trotzLueckenSenden: () => pruefeUndSende(true),
+        ohneZuordnungSenden: () => { setRueckfrage(null); return sendeEmail(); },
+        rueckfrageSchliessen: () => setRueckfrage(null),
+    };
 }
+
+export type EmailVersand = ReturnType<typeof useEmailVersand>;

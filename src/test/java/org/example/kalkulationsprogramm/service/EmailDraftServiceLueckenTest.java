@@ -54,6 +54,22 @@ class EmailDraftServiceLueckenTest {
     }
 
     @Test
+    @DisplayName("save: data-stammtext bleibt nur mit gültigem Hash erhalten, sonst wird nichts gelockert")
+    void stammtextMerkmal() {
+        when(repository.save(any())).thenAnswer(a -> a.getArgument(0));
+        String body = "<p data-stammtext=\"a1b2\">Vorlage</p><span data-stammtext=\"0z\">x</span><p data-stammtext=\"A1\">gross</p>"
+                + "<p data-stammtext=\"" + "a".repeat(33) + "\">lang</p><p data-stammtext='x\"onclick=alert(1)'>boese</p>"
+                + "<p data-fest=\"1\" data-anderes=\"1\" onclick=\"alert(1)\">rest</p><script data-stammtext=\"a1\">alert(1)</script>";
+        String gespeichert = service.save(null, dto("max.mustermann@example.com", "Betreff", body, null, null, null, null), null).body();
+        assertTrue(gespeichert.contains("<p data-stammtext=\"a1b2\">Vorlage</p>"), gespeichert);
+        assertTrue(gespeichert.contains("data-stammtext=\"0z\""), gespeichert);
+        assertEquals(2, gespeichert.split("data-stammtext", -1).length - 1, gespeichert);
+        for (String verboten : List.of("onclick", "data-fest", "data-anderes", "<script", "alert")) {
+            assertFalse(gespeichert.contains(verboten), verboten);
+        }
+    }
+
+    @Test
     @DisplayName("list: ohne Entwuerfe wird kein Metadaten-Query abgesetzt")
     void listLeer() {
         when(repository.findAllByOrderByUpdatedAtDesc()).thenReturn(List.of());

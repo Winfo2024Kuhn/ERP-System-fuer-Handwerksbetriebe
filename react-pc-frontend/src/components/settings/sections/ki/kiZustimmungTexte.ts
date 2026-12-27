@@ -1,3 +1,4 @@
+import { ANTWORT_SCHREIBEN_WIRKUNG, NAMEN_AUSTAUSCH, TEXT_ZURUECKHOLEN } from '../../../../features/email/ki/kiInfoTexte';
 import type { KiFunktion } from '../../../../features/ki/kiEinstellungenApi';
 
 /**
@@ -18,6 +19,17 @@ export interface ZustimmungTexte {
     ausgeschaltet: string;
 }
 
+/** Was bei „Antwort schreiben“ rausgeht: gleicher Satz in Rückfrage und Info-Knopf. */
+const antwortRausgabe = (anbieter: string) => 'Klickst du beim Antworten auf „Antwort schreiben“, gehen die Mail, auf die du antwortest, '
+    + `der Betreff und deine Stichworte an ${anbieter}. ${NAMEN_AUSTAUSCH}`;
+
+/** Was bei „Text verbessern“ rausgeht; beim Senden einer Bestellung ist nichts gesperrt, dort geht alles mit. */
+const textRausgabe = (anbieter: string) => `Klickst du auf „Text verbessern“, geht dein eigener Text an ${anbieter}, bei einer Antwort auch die `
+    + 'zitierte Mail. Text aus der Vorlage und Tabellen gehen nicht mit. Nur beim Senden einer Bestellung geht der ganze Text im '
+    + `Nachrichtenfeld mit. ${NAMEN_AUSTAUSCH}`;
+
+const nurFuer = (anbieter: string) => `Die Zustimmung gilt nur für ${anbieter}. Wählst du später einen anderen KI-Anbieter, ist der Schalter wieder aus.`;
+
 const TEXTE: Record<string, ZustimmungTexte> = {
     BWA_AUSLESEN: {
         titel: 'BWA an die KI schicken',
@@ -27,8 +39,8 @@ const TEXTE: Record<string, ZustimmungTexte> = {
         hintergrund: anbieter => `Ist der Schalter an, schickt das Programm eine BWA an ${anbieter}, aber nur, wenn es sie auf dem eigenen `
             + 'Server nicht lesen konnte. Dabei geht die ganze PDF raus: auch Lohn- und Gehaltskonten und oft Kunden und Lieferanten mit '
             + 'Namen und Beträgen, darunter auch Privatleute. Gespeichert werden danach nur die Zeilen der laufenden Kosten.',
-        wirkung: anbieter => `Ungewöhnliche BWA-Formate werden dann trotzdem gelesen. Die Zustimmung gilt nur für ${anbieter}. `
-            + 'Wählst du später einen anderen KI-Anbieter, ist der Schalter wieder aus. Ist er aus, verlässt keine BWA den Server. '
+        wirkung: anbieter => `Ungewöhnliche BWA-Formate werden dann trotzdem gelesen. ${nurFuer(anbieter)} `
+            + 'Ist er aus, verlässt keine BWA den Server. '
             + 'Was nicht lesbar ist, trägst du von Hand ein.',
         eingeschaltet: anbieter => `Nicht lesbare BWAs gehen jetzt an ${anbieter}.`,
         ausgeschaltet: 'Die BWA geht jetzt an keine KI mehr.',
@@ -57,10 +69,28 @@ const TEXTE: Record<string, ZustimmungTexte> = {
         hintergrund: anbieter => `Schreibst du bei den Signaturen unter „Mit KI gestalten“ einen Wunsch, schickt das Programm ihn mit dem Aufbau der Signatur an ${anbieter}. `
             + 'Firmenangaben, Nummern, Adressen und Bilder ersetzt das Programm vorher, soweit es sie erkennt. Namen und anderer fest eingetippter Text gehen mit. Musterbilder, die du hinzufügst, gehen vollständig mit, '
             + 'mit allem, was darauf zu sehen ist. Das Programm speichert sie nicht.',
-        wirkung: anbieter => `Die Zustimmung gilt nur für ${anbieter}. Wählst du später einen anderen KI-Anbieter, ist der Schalter wieder aus. `
+        wirkung: anbieter => `${nurFuer(anbieter)} `
             + 'Bestehende Signaturen bleiben gleich, egal ob du ein- oder ausschaltest. Ohne KI gehen die fertigen Aufbauten, eigenes HTML und alles andere wie gewohnt.',
         eingeschaltet: anbieter => `Signaturen gestaltet jetzt ${anbieter} nach deinen Wünschen.`,
         ausgeschaltet: 'Die KI-Hilfe für Signaturen ist aus. Bestehende Signaturen bleiben gleich.',
+    },
+    EMAIL_TEXT: {
+        titel: 'E-Mail-Texte verbessern',
+        frage: 'E-Mail-Texte von der KI verbessern lassen?',
+        rueckfrage: textRausgabe,
+        hintergrund: textRausgabe,
+        wirkung: anbieter => `Die KI ändert nur etwas, wenn du auf den Knopf klickst. ${TEXT_ZURUECKHOLEN} ${nurFuer(anbieter)}`,
+        eingeschaltet: anbieter => `E-Mail-Texte verbessert jetzt ${anbieter}.`,
+        ausgeschaltet: 'Die KI verbessert keine E-Mail-Texte mehr.',
+    },
+    EMAIL_ANTWORT: {
+        titel: 'E-Mail-Antworten vorschlagen',
+        frage: 'E-Mail-Antworten von der KI vorschlagen lassen?',
+        rueckfrage: antwortRausgabe,
+        hintergrund: antwortRausgabe,
+        wirkung: anbieter => `${ANTWORT_SCHREIBEN_WIRKUNG} ${nurFuer(anbieter)}`,
+        eingeschaltet: anbieter => `E-Mail-Antworten schlägt jetzt ${anbieter} vor.`,
+        ausgeschaltet: 'Die KI schlägt keine E-Mail-Antworten mehr vor.',
     },
 };
 

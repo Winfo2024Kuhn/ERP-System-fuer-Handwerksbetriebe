@@ -16,14 +16,13 @@ import { json, stubbeEmailCenter } from './hilfen/postfaecher';
 /** 1×1-PNG. */
 const PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
-/** Wie das Backend: neuer Text, die Tabelle der Eingabe kommt unverändert zurück. */
+/** Wie das Backend: neuer Text, der Platz der Tabelle kommt unverändert zurück. */
 async function stubbeKi(page: Page) {
     const anfragen: { body: string; stil?: string }[] = [];
     await page.route('**/api/email/beautify', route => {
         const anfrage = route.request().postDataJSON() as { body: string; stil?: string };
         anfragen.push(anfrage);
-        const tabelle = anfrage.body.slice(anfrage.body.indexOf('<table'), anfrage.body.lastIndexOf('</table>') + 8);
-        return json(route, { body: `<p>Guten Tag Herr Mustermann,</p><p>anbei die <strong>Positionen</strong>:</p>${tabelle}` });
+        return json(route, { body: `<p>Guten Tag Herr Mustermann,</p><p>anbei die <strong>Positionen</strong>:</p><div data-fest="1"></div>`, fehlendePunkte: [] });
     });
     return anfragen;
 }
@@ -100,16 +99,15 @@ test('Neue Mail: Tabelle einfügen und füllen, KI lässt sie stehen, eingefügt
     await expect(tabelle.locator('tr')).toHaveCount(2);
     await expect(tabelle).toContainText('Stütze');
 
-    // KI: der eigene Text geht als HTML samt Tabelle hin, die Tabelle steht danach unverändert da.
-    await page.getByRole('button', { name: 'KI-Optimierung' }).click();
+    // KI: nur der eigene Text geht hin, die Tabelle bleibt hier und steht danach unverändert da.
+    await page.getByRole('button', { name: 'Text verbessern', exact: true }).click();
     await menue.getByRole('menuitem', { name: /Förmlicher/ }).click();
     await expect(feld).toContainText('Guten Tag Herr Mustermann,');
     await expect(feld.locator('strong')).toHaveText('Positionen');
     await expect(feld.locator('table tr')).toHaveCount(2);
     await expect(feld.locator('table td').nth(2)).toHaveText('Stütze');
     expect(kiAnfragen).toHaveLength(1);
-    expect(kiAnfragen[0].body).toMatch(/^<p>hallo, hier die positionen<\/p><table/);
-    expect(kiAnfragen[0].body).toContain('<td style="border:1px solid #cbd5e1;padding:4px 8px;vertical-align:top">Träger</td>');
+    expect(kiAnfragen[0].body).toBe('<p>hallo, hier die positionen</p><div data-fest="1"></div>');
 
     // Bild einfügen: kein Bild im Text, sondern ein Anhang mit eigenem Namen.
     await expect(page.getByText('Eingefügte Bilder landen ebenfalls hier.')).toBeVisible();

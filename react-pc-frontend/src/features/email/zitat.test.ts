@@ -47,4 +47,15 @@ describe('zitatHtml', () => {
     it('gibt bei leerem Text einen leeren Text zurück', () => {
         expect(zitatHtml(undefined)).toBe('');
     });
+
+    it('behält die Zeilen einer reinen Textmail, sonst klebte die Anschrift in einer Zeile', () => {
+        expect(zitatHtml('Hallo,\r\npasst Dienstag?\n\nErika Musterfrau\nMusterweg 5'))
+            .toBe('Hallo,<br>passt Dienstag?<br><br>Erika Musterfrau<br>Musterweg 5');
+        expect(zitatHtml('Von Erika <b>Musterfrau</b>\nMusterweg 5')).toBe('Von Erika <b>Musterfrau</b><br>Musterweg 5');
+    });
+
+    it('lässt Umbrüche im Quelltext einer HTML-Mail in Ruhe', () => {
+        expect(zitatHtml('<p>Erika\nMusterfrau</p>\n<p>Musterweg 5</p>')).toBe('<p>Erika\nMusterfrau</p>\n<p>Musterweg 5</p>');
+        expect(zitatHtml('Erika\nMusterfrau<br>Musterweg 5')).toBe('Erika\nMusterfrau<br>Musterweg 5');
+    });
 });

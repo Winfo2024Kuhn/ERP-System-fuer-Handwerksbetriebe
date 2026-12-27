@@ -37,6 +37,15 @@ public final class EmailHtmlSanitizer {
      * alle Formatierung inkl. Tabellen für E-Mail-Signaturen.
      */
     public static String sanitizeDetailHtml(String html) {
+        return sanitizeDetailHtml(html, null);
+    }
+
+    /**
+     * Wie {@link #sanitizeDetailHtml(String)}, lässt aber zusätzlich ein Attribut stehen. Seinen Wert prüft der Aufrufer.
+     *
+     * @param zusatzAttribut {@code null} = keines
+     */
+    public static String sanitizeDetailHtml(String html, String zusatzAttribut) {
         if (html == null) {
             return null;
         }
@@ -51,6 +60,10 @@ public final class EmailHtmlSanitizer {
                         "align", "valign", "bgcolor", "color", "face", "size")
                 .addProtocols("img", "src", "cid", "data", "http", "https")
                 .addProtocols("a", "href", "http", "https", "mailto");
+
+        if (zusatzAttribut != null) {
+            permissive.addAttributes(":all", zusatzAttribut);
+        }
 
         Document.OutputSettings outputSettings = new Document.OutputSettings().prettyPrint(false);
         String clean = Jsoup.clean(html, "", permissive, outputSettings);

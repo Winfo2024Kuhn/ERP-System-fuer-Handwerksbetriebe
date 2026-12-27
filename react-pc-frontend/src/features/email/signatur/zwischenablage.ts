@@ -1,18 +1,4 @@
-import { stripHtmlTags, unescapeHtmlEntities } from '../../../lib/htmlSanitizer';
-
-/**
- * Macht aus Signatur-HTML lesbaren Text für die Zwischenablage
- * (Zeilenumbrüche an Tabellenzeilen, Absätzen und <br>).
- */
-export function signaturAlsText(html: string): string {
-    const mitUmbruechen = html.replace(/<br\s*\/?>|<\/(?:tr|p|div|h[1-6])>/gi, '\n');
-    return unescapeHtmlEntities(stripHtmlTags(mitUmbruechen))
-        .replace(/\u00a0/g, ' ')
-        .split('\n')
-        .map((zeile) => zeile.replace(/[ \t]+/g, ' ').trim())
-        .filter(Boolean)
-        .join('\n');
-}
+import { htmlAlsZeilen } from '../../../lib/htmlKlartext';
 
 export type KopierErgebnis = 'formatiert' | 'nurText';
 
@@ -22,7 +8,7 @@ export type KopierErgebnis = 'formatiert' | 'nurText';
  * reine Text. Wirft, wenn der Browser das Kopieren ganz verweigert.
  */
 export async function kopiereSignatur(html: string): Promise<KopierErgebnis> {
-    const text = signaturAlsText(html);
+    const text = htmlAlsZeilen(html);
     const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
     if (clipboard && typeof clipboard.write === 'function' && typeof ClipboardItem !== 'undefined') {
         try {

@@ -9,8 +9,9 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu';
-import { InfoAbschnitt, InfoButton } from '../../components/ui/info-button';
-import type { KiStil } from './mailEditorHtml';
+import { HintergrundInfo } from '../../components/ui/info-button';
+import type { KiStil } from './ki/kiFormulierung';
+import { TEXT_VERBESSERN_INFO } from './ki/kiInfoTexte';
 
 interface StilEintrag {
     stil: KiStil;
@@ -22,7 +23,7 @@ interface StilEintrag {
 const STILE: StilEintrag[] = [
     { stil: 'RECHTSCHREIBUNG', titel: 'Nur Rechtschreibung', untertitel: 'Fehler korrigieren, Stil bleibt', icon: SpellCheck },
     { stil: 'FOERMLICH', titel: 'Förmlicher', untertitel: 'Mit „Sie“, höflich und geschäftlich', icon: BriefcaseBusiness },
-    { stil: 'LOCKER', titel: 'Lockerer', untertitel: 'Mit „Du“, kurz und freundlich', icon: MessageCircle },
+    { stil: 'LOCKER', titel: 'Lockerer', untertitel: 'Mit „Du“, freundlich', icon: MessageCircle },
 ];
 
 const VERLAUF_EINTRAG: StilEintrag = {
@@ -45,7 +46,7 @@ export interface KiStilMenueProps {
 }
 
 /**
- * Knopf „KI-Optimierung“ mit Stil-Auswahl für das E-Mail-Formular: Ein Klick
+ * Knopf „Text verbessern“ mit Stil-Auswahl für das E-Mail-Formular: Ein Klick
  * öffnet ein kleines Menü, erst die Auswahl startet die KI. Bewusst ohne
  * Merkfunktion – der passende Ton hängt an jeder Mail neu.
  *
@@ -67,7 +68,7 @@ export function KiStilMenue({ isLoading, hatVerlauf, onWaehlen }: KiStilMenuePro
         <div className="flex items-center gap-0.5">
             <DropdownMenu open={offen} onOpenChange={oeffnenAendern} modal={false}>
                 <DropdownMenuTrigger asChild>
-                    <AiButton isLoading={isLoading} label="KI-Optimierung" funktion="EMAIL_TEXT" />
+                    <AiButton isLoading={isLoading} label="Text verbessern" funktion="EMAIL_TEXT" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" collisionPadding={12} className="w-72 rounded-xl p-1.5 shadow-lg">
                     <DropdownMenuLabel className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -87,24 +88,7 @@ export function KiStilMenue({ isLoading, hatVerlauf, onWaehlen }: KiStilMenuePro
                     ))}
                 </DropdownMenuContent>
             </DropdownMenu>
-            <InfoButton titel="Text mit KI überarbeiten">
-                <InfoAbschnitt titel="Was passiert im Hintergrund?">
-                    <p>
-                        Dein Text geht samt Formatierung an die KI und wird neu formuliert. Antwortest du auf eine Mail,
-                        geht die zitierte Mail mit, damit die KI den Zusammenhang versteht. Bei „Ton des Verlaufs
-                        übernehmen“ richtet sie danach auch Anrede und Ton aus. Tabellen, Signatur und zitierte Mail
-                        schreibt die KI nicht um, sie bleiben genau so stehen.
-                    </p>
-                </InfoAbschnitt>
-                <InfoAbschnitt titel="Was bewirkt das?">
-                    <p>
-                        Der Vorschlag ersetzt deinen Text im Nachrichtenfeld. Fett, Listen, Farben und Links bleiben
-                        erhalten. Die KI schreibt ohne Gedankenstriche und ohne typische KI-Floskeln. Zahlen, Termine
-                        und Namen übernimmt sie unverändert. Grußformel und Name lässt sie weg, die kommen aus der
-                        Signatur. Gesendet wird erst, wenn du auf Senden klickst.
-                    </p>
-                </InfoAbschnitt>
-            </InfoButton>
+            <HintergrundInfo titel="Text verbessern" {...TEXT_VERBESSERN_INFO} />
         </div>
     );
 }

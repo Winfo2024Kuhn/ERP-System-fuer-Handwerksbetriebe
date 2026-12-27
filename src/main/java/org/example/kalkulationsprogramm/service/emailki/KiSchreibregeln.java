@@ -26,7 +26,8 @@ public final class KiSchreibregeln {
             "Bindestriche in Wörtern (E-Mail, Metallbau-Meister) und Bereiche wie „8–10 Uhr“ oder „Mo–Fr“ bleiben.\n" +
             "- Keine KI-Floskeln und Modewörter wie „nahtlos“, „umfassend“, „zudem“, „darüber hinaus“, „entscheidend“, " +
             "„maßgeschneidert“, „Ich hoffe, …“, „Gerne …“, „Zögern Sie nicht …“, „Lassen Sie mich wissen …“ " +
-            "oder „Es ist wichtig zu beachten …“. Schreib mit gewöhnlichen Wörtern, so wie ein Handwerksmeister schreibt.\n" +
+            "oder „Es ist wichtig zu beachten …“. Schreib mit gewöhnlichen Wörtern, so wie ein Handwerksmeister schreibt. " +
+            "Das gilt für das, was du dazuschreibst: Was der Nutzer selbst sagt (Dank, Bitte, Angebot), formulierst du höchstens um und lässt es nie weg.\n" +
             "- Schreib „ist“ und „hat“ statt „fungiert als“, „stellt … dar“ oder „verfügt über“.\n" +
             "- Keine Dreierlisten oder Aufzählungen aus Gewohnheit; zähl nur auf, was im Entwurf steht.\n" +
             "- Keine Gegensatz-Schablonen wie „nicht nur …, sondern auch …“ oder „Nicht X, sondern Y“ " +
@@ -48,7 +49,7 @@ public final class KiSchreibregeln {
             "keine gespielte Nähe wie „Ehrlich gesagt“ oder „Keine Sorge“.\n";
 
     private static final String NUR_KORREKTUR =
-            "- Auch bei der reinen Korrektur gilt: Gedankenstriche und die genannten Floskeln auflösen, sonst Wortwahl und Stil behalten.\n";
+            "- Auch bei der reinen Korrektur gilt: Gedankenstriche auflösen und die genannten Floskeln schlichter sagen, sonst Wortwahl und Stil behalten.\n";
 
     private KiSchreibregeln() {
     }

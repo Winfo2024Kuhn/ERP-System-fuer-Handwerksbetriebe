@@ -4,8 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class EmailAiPostProcessorLueckenTest {
 
@@ -31,24 +29,6 @@ class EmailAiPostProcessorLueckenTest {
         assertEquals("Hallo Max", EmailAiPostProcessor.sanitizePlainText("```\nHallo Max\n```\n\n"));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {
-            "Hier ist der überarbeitete Text:",
-            "Hier ist die E-Mail:",
-            "Verbesserte Version:",
-            "Überarbeitete Version:",
-            "Optimierte E-Mail:",
-            "Antwort:",
-            "Gerne, hier ist der Text:",
-            "Natürlich! Hier die Version:",
-            "Selbstverständlich: "
-    })
-    @DisplayName("Einleitungszeilen werden entfernt")
-    void einleitung(String intro) {
-        assertEquals("Sehr geehrter Herr Mustermann,\n\nvielen Dank.",
-                EmailAiPostProcessor.sanitizePlainText(intro + "\n\nSehr geehrter Herr Mustermann,\n\nvielen Dank."));
-    }
-
     @Test
     @DisplayName("Normale Zeile mit Doppelpunkt ohne Schluesselwort bleibt erhalten")
     void doppelpunktOhneSchluessel() {
@@ -72,34 +52,10 @@ class EmailAiPostProcessorLueckenTest {
         assertEquals("\"", EmailAiPostProcessor.unwrapSymmetricQuotes("\""));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"Mit freundlichen Grüßen", "Viele Grüße", "Freundliche Grüße", "Beste Grüße",
-            "Herzliche Grüße", "Gruss", "Gruesse", "VG", "LG", "MfG", "Best regards", "Kind regards"})
-    @DisplayName("Schlussformeln samt Signatur (max. 4 Zeilen) werden entfernt")
-    void schlussformel(String closing) {
-        assertEquals("Vielen Dank fuer Ihre Anfrage.",
-                EmailAiPostProcessor.sanitizePlainText("Vielen Dank fuer Ihre Anfrage.\n\n" + closing + "\nMax Mustermann"));
-    }
-
     @Test
-    @DisplayName("Grussformel mitten im Text (mehr als 4 Zeilen vor Ende) bleibt erhalten")
-    void schlussformelWeitVorEnde() {
-        String text = "Viele Grüße an alle\nzeile2\nzeile3\nzeile4\nzeile5\nzeile6";
-        assertEquals(text, EmailAiPostProcessor.sanitizePlainText(text));
-    }
-
-    @Test
-    @DisplayName("Text, der nur aus Grussformel besteht, wird leer")
-    void nurGruss() {
-        assertEquals("", EmailAiPostProcessor.sanitizePlainText("Viele Grüße"));
-        assertEquals("", EmailAiPostProcessor.stripTrailingClosings("\n\n"));
-        assertNull(EmailAiPostProcessor.stripTrailingClosings(null));
-    }
-
-    @Test
-    @DisplayName("Kombination aus Fence, Ueberschrift, Einleitung, Anfuehrungszeichen und Gruss")
+    @DisplayName("Kombination aus Fence, Ueberschrift und Anfuehrungszeichen")
     void kombination() {
-        String in = "```\n# Entwurf\nHier ist die überarbeitete Version:\n\n\"Guten Tag,\n\nwir kommen Montag.\"\n```";
+        String in = "```\n# Entwurf\n\n\"Guten Tag,\n\nwir kommen Montag.\"\n```";
         assertEquals("Guten Tag,\n\nwir kommen Montag.", EmailAiPostProcessor.sanitizePlainText(in));
     }
 

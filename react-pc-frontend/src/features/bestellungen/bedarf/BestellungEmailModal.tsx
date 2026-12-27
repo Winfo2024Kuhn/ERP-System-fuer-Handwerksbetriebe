@@ -2,14 +2,19 @@ import { useId, useRef, useState } from 'react';
 import { ExternalLink, Eye, Loader2, Mail, Paperclip, Send } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { AiButton } from '../../../components/ui/ai-button';
+import { HintergrundInfo } from '../../../components/ui/info-button';
 import { Dialog, DialogTitle } from '../../../components/ui/dialog';
+import { baueKiBezug } from '../../email/ki/kiBezug';
+import { TEXT_VERBESSERN_BESTELLUNG_INFO } from '../../email/ki/kiInfoTexte';
+import { RueckgaengigKnopf } from '../../email/ki/RueckgaengigKnopf';
+import { KI_SCHREIBT_NOCH } from '../../email/compose/emailComposeAnzeige';
+import { useKiText } from '../../email/ki/useKiText';
 import { MailNachrichtFeld } from '../../email/editor/MailNachrichtFeld';
 import { BestellAnhaengeBereich } from './BestellAnhaengeBereich';
 import { BestellAnhangVorschau } from './BestellAnhangVorschau';
 import { BestellungEmailFelder } from './BestellungEmailFelder';
 import { useBestellungAnhaenge } from './useBestellungAnhaenge';
 import { useBestellungEmailFormular } from './useBestellungEmailFormular';
-import { useBestellungKiText } from './useBestellungKiText';
 import { useBestellungVersand } from './useBestellungVersand';
 
 interface BestellungEmailModalProps {
@@ -22,7 +27,7 @@ interface BestellungEmailModalProps {
 
 /**
  * Fenster „Bestellung an <Lieferant> senden“: Bestell-PDF hängt automatisch an,
- * dazu Empfänger, Nachricht mit KI-Formulierung und zusätzliche Anhänge.
+ * dazu Empfänger, Nachricht mit KI-Hilfe und zusätzliche Anhänge.
  * Noch nicht freigegeben (`BESTELLANFRAGE_PER_EMAIL_AKTIV` in `lib/freigaben.ts`).
  */
 export function BestellungEmailModal({ isOpen, onClose, lieferantId, lieferantName, onSuccess }: BestellungEmailModalProps) {
@@ -33,8 +38,12 @@ export function BestellungEmailModal({ isOpen, onClose, lieferantId, lieferantNa
 
     const formular = useBestellungEmailFormular({ isOpen, lieferantId, lieferantName, editorRef });
     const anhaenge = useBestellungAnhaenge();
-    const ki = useBestellungKiText({
-        editorRef, body: formular.body, signatur: formular.signature, lieferantName, setBody: formular.setBody,
+    const ki = useKiText({
+        editorRef, body: formular.body, signatur: formular.signature, onGeaendert: formular.setBody,
+        bezug: baueKiBezug({
+            lieferantId,
+            adressen: [formular.showCustomRecipient ? formular.customRecipient : formular.recipient, formular.cc, formular.ccManual],
+        }),
     });
     const versand = useBestellungVersand({
         lieferantId, lieferantName, pdfUrl: pdfPreviewUrl, editorRef, formular,
@@ -58,6 +67,7 @@ export function BestellungEmailModal({ isOpen, onClose, lieferantId, lieferantNa
 
     const { sending } = versand;
     const ohneEmpfaenger = !formular.recipient && !formular.customRecipient;
+    const sendenHinweis = sending ? null : ki.laeuft ? KI_SCHREIBT_NOCH : ohneEmpfaenger ? 'Bitte Empfänger angeben.' : null;
 
     return (
         <Dialog
@@ -74,16 +84,16 @@ export function BestellungEmailModal({ isOpen, onClose, lieferantId, lieferantNa
                     </DialogTitle>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                    {ohneEmpfaenger && !sending && (
-                        <span id={hinweisId} className="text-sm text-slate-600">Bitte Empfänger angeben.</span>
+                    {sendenHinweis && (
+                        <span id={hinweisId} className="text-sm text-slate-600">{sendenHinweis}</span>
                     )}
                     <Button variant="ghost" onClick={onClose} disabled={sending}>
                         Abbrechen
                     </Button>
                     <Button
                         onClick={versand.senden}
-                        disabled={sending || ohneEmpfaenger}
-                        aria-describedby={ohneEmpfaenger && !sending ? hinweisId : undefined}
+                        disabled={sending || ohneEmpfaenger || ki.laeuft}
+                        aria-describedby={sendenHinweis ? hinweisId : undefined}
                         className="bg-rose-600 text-white hover:bg-rose-700"
                     >
                         {sending ? (
@@ -119,22 +129,30 @@ export function BestellungEmailModal({ isOpen, onClose, lieferantId, lieferantNa
 
                 <div>
                     <div className="flex items-center justify-between mb-1">
-                        <label className="block text-sm font-medium text-slate-700">Nachricht</label>
-                        <AiButton
-                            funktion="EMAIL_TEXT"
-                            onClick={ki.formulieren}
-                            isLoading={ki.formuliert}
-                            label="KI Formulierung"
-                        />
+                        <div className="flex items-center gap-1">
+                            <label className="block text-sm font-medium text-slate-700">Nachricht</label>
+                            <RueckgaengigKnopf onKlick={ki.rueckgaengig} disabled={ki.laeuft} />
+                        </div>
+                        <div className="flex items-center gap-0.5">
+                            <AiButton
+                                funktion="EMAIL_TEXT"
+                                onClick={() => void ki.formuliere()}
+                                isLoading={ki.laeuft}
+                                label="Text verbessern"
+                            />
+                            <HintergrundInfo titel="Text verbessern" {...TEXT_VERBESSERN_BESTELLUNG_INFO} />
+                        </div>
                     </div>
                     {/* Im Dialog liegen Link-Dialog, Menüs und Link-Leiste von selbst eine Ebene höher. */}
-                    <MailNachrichtFeld
-                        editorRef={editorRef}
-                        ariaLabel="Nachricht"
-                        className="min-h-[250px] prose prose-sm max-w-none"
-                        onInput={() => formular.setBody(editorRef.current?.innerHTML || '')}
-                        onDateien={anhaenge.anhaengen}
-                    />
+                    <div inert={ki.laeuft} aria-busy={ki.laeuft} className={ki.laeuft ? 'opacity-60' : undefined}>
+                        <MailNachrichtFeld
+                            editorRef={editorRef}
+                            ariaLabel="Nachricht"
+                            className="min-h-[250px] prose prose-sm max-w-none"
+                            onInput={() => formular.setBody(editorRef.current?.innerHTML || '')}
+                            onDateien={anhaenge.anhaengen}
+                        />
+                    </div>
                 </div>
 
                 <BestellAnhaengeBereich anhaenge={anhaenge} />

@@ -39,7 +39,11 @@ VALUES ('telefon.aktiv', 'false'),
        -- Unklare Mails nie an eine KI schicken (KI-Spam-Prüfung, Issue #387).
        ('ai.funktion.spam_pruefung.zugestimmt', 'false'),
        -- Signaturen nicht mit KI gestalten (KI-Funktion SIGNATUR_GESTALTEN).
-       ('ai.funktion.signatur_gestalten.zugestimmt', 'false')
+       ('ai.funktion.signatur_gestalten.zugestimmt', 'false'),
+       -- Keine Antwortvorschläge auf fremde Mails (KI-Funktion EMAIL_ANTWORT).
+       ('ai.funktion.email_antwort.zugestimmt', 'false'),
+       -- Eigene Texte nicht mit KI verbessern (KI-Funktion EMAIL_TEXT).
+       ('ai.funktion.email_text.zugestimmt', 'false')
 ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value;
 
 -- Postfächer der Mitarbeiter: kein Server, kein Passwort, ausgeschaltet.
