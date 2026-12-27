@@ -143,7 +143,7 @@ describe('Einstellungen → Kalender: Wer sieht was', () => {
         fetchMock.mockImplementationOnce(() => json({ message: 'Nur für Administratoren.' }, false, 403));
         zeige();
         expect(await screen.findByRole('alert')).toHaveTextContent('Nur für Administratoren.');
-        expect(toast.error).toHaveBeenCalledWith('Nur für Administratoren.');
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Nur für Administratoren.'));
         fireEvent.click(screen.getByRole('button', { name: 'Neu laden' }));
         expect(await screen.findByLabelText('Frist von (Werktage)')).toBeInTheDocument();
     });
