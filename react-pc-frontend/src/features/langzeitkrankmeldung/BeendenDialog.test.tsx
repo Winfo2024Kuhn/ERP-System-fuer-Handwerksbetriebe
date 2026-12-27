@@ -111,4 +111,24 @@ describe('BeendenDialog', () => {
         expect(onSchliessen).toHaveBeenCalledOnce();
         expect(onAbschliessen).not.toHaveBeenCalled();
     });
+
+    it.each([
+        [5, '5 Urlaubstage liegen noch in der Krankheit. Gib sie zuerst zurück, wenn ein Attest vorliegt.'],
+        [1, '1 Urlaubstag liegt noch in der Krankheit. Gib ihn zuerst zurück, wenn ein Attest vorliegt.'],
+    ])('erinnert an %i Urlaubstage in der Krankheit, Abschließen bleibt möglich', (tage, text) => {
+        const { dialog, knopf, onAbschliessen } = zeige({ meldung: krankmeldung({ urlaubInKrankheit: { tage, von: '2026-10-05', bis: '2026-10-09' } }) });
+        expect(within(dialog).getByText(text)).toBeInTheDocument();
+        fireEvent.click(knopf);
+        expect(onAbschliessen).toHaveBeenCalledOnce();
+    });
+
+    it('ohne Urlaub in der Krankheit kein Hinweis', () => {
+        expect(within(zeige().dialog).queryByText(/Urlaubstag/)).toBeNull();
+    });
+
+    it('erklärt, dass ein abgeschlossener Monat zuerst wieder offen sein muss', () => {
+        zeige();
+        fireEvent.click(screen.getByRole('button', { name: 'Mehr zu: Erster Arbeitstag' }));
+        expect(screen.getByText(/Muss dabei ein automatisch eingetragener Krankheitstag in einem abgeschlossenen Monat weg, geht das Abschließen erst, wenn der Monat wieder offen ist/)).toBeInTheDocument();
+    });
 });

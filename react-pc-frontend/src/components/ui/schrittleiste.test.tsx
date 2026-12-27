@@ -47,4 +47,18 @@ describe('Schrittleiste', () => {
         expect(screen.queryAllByRole('button')).toHaveLength(0);
         expect(screen.getByText('Laufende Kosten').closest('li')).toHaveAttribute('aria-current', 'step');
     });
+
+    it('nimmt je Schritt einen eigenen Stand und Zusatz, auch „übersprungen“', () => {
+        render(<Schrittleiste schritte={[
+            { id: 'a', titel: 'Eins', zustand: 'erledigt' },
+            { id: 'b', titel: 'Zwei', zustand: 'uebersprungen', hinweis: 'nicht nötig' },
+            { id: 'c', titel: 'Drei', zustand: 'aktiv' },
+        ]} />);
+        const zeile = (titel: string) => screen.getByText(titel).closest('li')!;
+        expect(zeile('Eins')).toHaveTextContent('erledigt');
+        expect(zeile('Zwei')).toHaveTextContent('nicht nötig');
+        expect(zeile('Zwei')).not.toHaveTextContent('erledigt');
+        expect(zeile('Drei')).toHaveAttribute('aria-current', 'step');
+        expect(zeile('Eins')).not.toHaveAttribute('aria-current');
+    });
 });

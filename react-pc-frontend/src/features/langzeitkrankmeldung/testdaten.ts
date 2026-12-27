@@ -23,6 +23,12 @@ export function krankmeldung(teil: Partial<Krankmeldung> = {}): Krankmeldung {
             id: 100, typ: 'LOHNFORTZAHLUNG', label: 'Lohnfortzahlung durch den Betrieb',
             vonDatum: '2026-10-01', bisDatum: '2026-11-11', stundenProTag: null,
         }],
+        krankheitstageBis: '2026-10-30',
+        bemFaellig: false,
+        bemAngebotenAm: null,
+        attestBestaetigtAm: null,
+        urlaubInKrankheit: null,
+        hinweise: [],
         ...teil,
     };
 }

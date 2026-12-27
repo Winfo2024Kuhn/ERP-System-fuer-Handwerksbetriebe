@@ -153,7 +153,7 @@ class UrlaubsantragControllerTest {
 
     @Test
     void genehmigen_regelverstossLiefert400MitKlartext() throws Exception {
-        when(service.approveAntrag(42L)).thenThrow(new IllegalStateException(
+        when(service.approveAntrag(42L, null)).thenThrow(new IllegalStateException(
                 "Für den 03.08.2026 ist noch keine Arbeitszeit hinterlegt. Bitte zuerst Arbeitszeit zuweisen."));
 
         mockMvc.perform(put("/api/urlaub/antraege/42/approve"))

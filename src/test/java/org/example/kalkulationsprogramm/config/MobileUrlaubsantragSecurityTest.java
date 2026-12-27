@@ -198,7 +198,7 @@ class MobileUrlaubsantragSecurityTest {
     @WithMockUser(roles = "ADMIN")
     void desktopAdminDarfMitCsrfSchreiben() throws Exception {
         when(service.createAntrag(eq(8L), any(), any(), any(), eq(Urlaubsantrag.Typ.URLAUB))).thenReturn(antrag(8));
-        when(service.approveAntrag(80L)).thenReturn(antrag(8));
+        when(service.approveAntrag(80L, null)).thenReturn(antrag(8));
         mvc.perform(post("/api/urlaub/antraege").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"mitarbeiterId\":8,\"von\":\"2026-10-12\",\"bis\":\"2026-10-13\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.mitarbeiter.id").value(8));

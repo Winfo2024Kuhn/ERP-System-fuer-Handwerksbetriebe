@@ -1,3 +1,4 @@
+import { Stethoscope } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 import { kategorieFuerEintrag, type NotificationSummary, type RecentItemDto } from '../../components/layout/notification-helpers';
 import { EINTRAG_AKTIONEN, EINTRAG_FARBEN, EINTRAG_ICONS, GRUPPEN, gruppeZuId, gruppiere, themaAusAdresse } from './gruppen';
@@ -53,6 +54,26 @@ describe('Meine Anträge', () => {
     });
 });
 
+describe('Lange Krankheit', () => {
+    const TYPEN = ['LK_VIER_WOCHEN', 'LK_LOHNFORTZAHLUNG_ENDET', 'LK_UMSTELLEN', 'LK_URLAUB', 'LK_GESPRAECH'];
+
+    it('steht unter Personal, mit Stethoskop und Farbe', () => {
+        const eintraege = TYPEN.map((typ) => eintrag(`${typ}:12`, typ, '/langzeitkrankmeldungen?meldungId=12'));
+        const gruppen = gruppiere({ totalCount: 5, categories: [{ type: 'LANGE_KRANKHEIT', label: 'Lange Krankheit', count: 5, icon: 'Stethoscope', link: '/langzeitkrankmeldungen' }], recentItems: eintraege });
+        expect(gruppen).toHaveLength(1);
+        expect(gruppen[0]).toMatchObject({ gruppe: { id: 'personal' }, anzahl: 5, reste: [] });
+        for (const typ of TYPEN) {
+            expect(EINTRAG_ICONS[typ]).toBe(Stethoscope);
+            expect(EINTRAG_FARBEN[typ]).toBeDefined();
+        }
+    });
+
+    it('bleibt beim Öffnen stehen, bis es wirklich getan ist', () => {
+        for (const typ of ['LK_VIER_WOCHEN', 'LK_UMSTELLEN', 'LK_URLAUB', 'LK_GESPRAECH']) expect(EINTRAG_AKTIONEN[typ]?.bleibtBeimOeffnen).toBe(true);
+        expect(EINTRAG_AKTIONEN.LK_LOHNFORTZAHLUNG_ENDET).toBeUndefined();
+    });
+});
+
 describe('GRUPPEN', () => {
     it('„Sicherung & Updates“ steht ganz oben, danach die bisherige Reihenfolge', () => {
         expect(GRUPPEN.map(g => g.id)).toEqual([
@@ -72,7 +93,7 @@ describe('GRUPPEN', () => {
         expect(new Set(alle).size).toBe(alle.length);
         expect([...alle].sort()).toEqual([
             'ANFRAGEN_WEBSEITE', 'AUSGANG_UEBERFAELLIG', 'BANKVERBINDUNG_NEU', 'BAUTAGEBUCH', 'EHEGATTENGEHALT_FEHLT', 'EINGANG_FAELLIG', 'EMAILS',
-            'EMAILS_OFFERS', 'EMAILS_PROJECTS', 'EMAILS_SPAM_VERDACHT', 'EMAILS_SUPPLIERS', 'FREIGABEN_ANGENOMMEN', 'LIEFERSCHEINE',
+            'EMAILS_OFFERS', 'EMAILS_PROJECTS', 'EMAILS_SPAM_VERDACHT', 'EMAILS_SUPPLIERS', 'FREIGABEN_ANGENOMMEN', 'LANGE_KRANKHEIT', 'LIEFERSCHEINE',
             'MEIN_URLAUB', 'MONATSABSCHLUSS', 'RECHNUNGEN', 'REKLAMATIONEN', 'SICHERUNG', 'SPRACHNACHRICHTEN', 'TERMINE', 'UPDATE',
             'URLAUBSANTRAEGE', 'VERPASSTE_ANRUFE', 'ZEITEN_AUTO_BEENDET', 'ZEITEN_UEBERSCHNEIDUNG',
         ]);

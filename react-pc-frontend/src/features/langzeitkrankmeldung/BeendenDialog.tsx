@@ -17,6 +17,12 @@ interface Props {
     onSchliessen: () => void;
 }
 
+function urlaubsHinweis(tage: number): string {
+    return tage === 1
+        ? '1 Urlaubstag liegt noch in der Krankheit. Gib ihn zuerst zurück, wenn ein Attest vorliegt.'
+        : `${tage.toLocaleString('de-DE')} Urlaubstage liegen noch in der Krankheit. Gib sie zuerst zurück, wenn ein Attest vorliegt.`;
+}
+
 /** „Wieder voll im Einsatz“: fragt nach dem ersten Arbeitstag und schließt die Krankmeldung zum Vortag ab. */
 export function BeendenDialog({ meldung, speichert, onAbschliessen, onSchliessen }: Props) {
     const id = useId();
@@ -43,7 +49,7 @@ export function BeendenDialog({ meldung, speichert, onAbschliessen, onSchliessen
                             <HintergrundInfo
                                 titel="Erster Arbeitstag"
                                 hintergrund="Die Krankmeldung endet am Tag davor. Geplante Abschnitte danach, zum Beispiel ein Stufenplan, fallen weg."
-                                wirkung="Ab dem ersten Arbeitstag gelten wieder die normalen Arbeitsstunden. Bereits abgeschlossene Monate bleiben unverändert. Mit „Doch noch krank“ kannst du die Krankmeldung wieder öffnen, einen weggefallenen Stufenplan trägst du dann neu ein."
+                                wirkung="Ab dem ersten Arbeitstag gelten wieder die normalen Arbeitsstunden. Bereits abgeschlossene Monate bleiben unverändert. Muss dabei ein automatisch eingetragener Krankheitstag in einem abgeschlossenen Monat weg, geht das Abschließen erst, wenn der Monat wieder offen ist. Mit „Doch noch krank“ kannst du die Krankmeldung wieder öffnen, einen weggefallenen Stufenplan trägst du dann neu ein."
                             />
                         </div>
                         <DatePicker
@@ -65,6 +71,7 @@ export function BeendenDialog({ meldung, speichert, onAbschliessen, onSchliessen
                     {letzterTag && (
                         <p aria-live="polite" className="text-sm font-medium text-slate-700">{`Letzter Krankheitstag: ${formatDatum(letzterTag)}`}</p>
                     )}
+                    {meldung.urlaubInKrankheit && <WarnHinweis text={urlaubsHinweis(meldung.urlaubInKrankheit.tage)} />}
                     {warnung && <WarnHinweis ansage text={warnung} />}
                 </div>
                 <DialogFooter className="gap-2 sm:gap-0">

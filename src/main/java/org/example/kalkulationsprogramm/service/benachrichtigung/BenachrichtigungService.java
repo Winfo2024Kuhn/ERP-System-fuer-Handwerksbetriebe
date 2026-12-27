@@ -67,7 +67,8 @@ import lombok.RequiredArgsConstructor;
  * eigener Logik liegen je Fachgebiet daneben: {@link MailBenachrichtigungen},
  * {@link FinanzBenachrichtigungen}, {@link LieferantenBenachrichtigungen},
  * {@link FreigabeBenachrichtigungen}, {@link ZeitenBenachrichtigungen},
- * {@link EhegattengehaltBenachrichtigungen}, {@link MeinUrlaubBenachrichtigungen}.
+ * {@link EhegattengehaltBenachrichtigungen}, {@link MeinUrlaubBenachrichtigungen},
+ * {@link LangeKrankheitBenachrichtigungen}.
  */
 @Service
 @RequiredArgsConstructor
@@ -81,7 +82,7 @@ public class BenachrichtigungService {
     /** Alle Kategorien, die die Glocke kennt (für die Prüfung beim Erledigen ganzer Spalten). */
     public static final Set<String> KATEGORIEN = Set.of(
             "ANFRAGEN_WEBSEITE", "EMAILS", "EMAILS_SPAM_VERDACHT", "EMAILS_PROJECTS", "EMAILS_OFFERS", "EMAILS_SUPPLIERS",
-            UrlaubsantraegeBenachrichtigungen.TYP, "BAUTAGEBUCH", "EINGANG_FAELLIG",
+            UrlaubsantraegeBenachrichtigungen.TYP, LangeKrankheitBenachrichtigungen.TYP, "BAUTAGEBUCH", "EINGANG_FAELLIG",
             "AUSGANG_UEBERFAELLIG", "RECHNUNGEN", "TERMINE", "LIEFERSCHEINE", "REKLAMATIONEN",
             "FREIGABEN_ANGENOMMEN", "ZEITEN_AUTO_BEENDET", "ZEITEN_UEBERSCHNEIDUNG", "MONATSABSCHLUSS", "SPRACHNACHRICHTEN",
             "VERPASSTE_ANRUFE", "SICHERUNG", "UPDATE", "EHEGATTENGEHALT_FEHLT", BankverbindungBenachrichtigungen.TYP, MeinUrlaubBenachrichtigungen.TYP);
@@ -90,6 +91,7 @@ public class BenachrichtigungService {
     static final String EMAIL_ART = "EMAIL";
 
     private final UrlaubsantraegeBenachrichtigungen urlaubsantraegeBenachrichtigungen;
+    private final LangeKrankheitBenachrichtigungen langeKrankheitBenachrichtigungen;
     private final ProjektNotizRepository projektNotizRepository;
     private final KalenderEintragRepository kalenderEintragRepository;
     private final AnfrageRepository anfrageRepository;
@@ -376,6 +378,7 @@ public class BenachrichtigungService {
         // Nur wer entscheiden darf, bekommt die Anträge zu sehen – und dann jeder Admin.
         if (PostfachSichtbarkeitService.istAdmin(authentication)) {
             quellen.add(new QuellenAufruf(UrlaubsantraegeBenachrichtigungen.TYP, urlaubsantraegeBenachrichtigungen::urlaubsantraege));
+            quellen.add(new QuellenAufruf(LangeKrankheitBenachrichtigungen.TYP, langeKrankheitBenachrichtigungen::langeKrankheiten));
         }
         // Automatisch beendete Zeiten gehören zur Zeiterfassung – nur mit deren Recht.
         boolean zeiterfassung = zeiterfassungSichtbarkeitService.darfZeiterfassungSehen(authentication);

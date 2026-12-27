@@ -10,6 +10,9 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.FestgeschriebeneMonate;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.Krankheitsstunden;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.UrlaubBeiKrankheit;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.Urlaubsantrag;
 import org.example.kalkulationsprogramm.domain.Urlaubsantrag.Status;
@@ -34,7 +37,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** Zwei Admins entscheiden im selben Moment über dieselbe Anfrage: zwei echte Transaktionen, nur die erste wirkt. */
 @DataJpaTest(showSql = false)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({ UrlaubsrueckzugService.class, UrlaubsantragService.class, KrankheitstagZuordnung.class, WerktageRechner.class, FesteUhr.class })
+@Import({ UrlaubsrueckzugService.class, UrlaubsantragService.class, AntragSperre.class, KrankheitstagZuordnung.class, WerktageRechner.class, UrlaubBeiKrankheit.class, Krankheitsstunden.class, org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstageEintragen.class,
+        FestgeschriebeneMonate.class, MonatsSaldoSperre.class, FesteUhr.class })
 public class UrlaubsrueckzugGleichzeitigTest {
 
     @Autowired UrlaubsrueckzugService rueckzuege;

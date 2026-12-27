@@ -19,6 +19,8 @@ export interface Urlaubsantrag {
     status: AntragStatus;
     /** Genehmigt, aber der Mitarbeiter möchte zurückziehen. Entschieden wird das oben bei den Anfragen. */
     rueckzugBeantragt: boolean;
+    /** Nur bei offenen Krankheitsanträgen über 0: Dann braucht das Genehmigen die Antwort, ob ein Attest vorliegt. */
+    urlaubstageImZeitraum: number;
 }
 
 /** Ein genehmigter Antrag, den der Mitarbeiter zurückziehen möchte. Bis zur Entscheidung bleibt er genehmigt. */
@@ -42,4 +44,6 @@ export const ladeAntraege = (status: AntragStatus, seite: number, signal?: Abort
 export const ladeRueckzuege = (seite: number, signal?: AbortSignal): Promise<ListenSeite<Rueckzugsanfrage>> =>
     holeSeite(seitenAdresse(`${BASIS}/rueckzuege`, {}, seite, SEITENGROESSE), 'Die Anfragen zum Zurückziehen konnten nicht geladen werden.', signal);
 
-export const entscheidungUrl = (id: number, entscheidung: Entscheidung) => `${BASIS}/${encodeURIComponent(id)}/${entscheidung}`;
+/** `urlaubZurueck` nur beim Genehmigen von Krankheit im Urlaub: `true`, wenn ein Attest vorliegt. */
+export const entscheidungUrl = (id: number, entscheidung: Entscheidung, urlaubZurueck?: boolean) =>
+    `${BASIS}/${encodeURIComponent(id)}/${entscheidung}${urlaubZurueck === undefined ? '' : `?urlaubZurueck=${urlaubZurueck}`}`;

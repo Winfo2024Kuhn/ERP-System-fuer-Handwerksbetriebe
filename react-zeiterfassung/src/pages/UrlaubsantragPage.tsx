@@ -7,7 +7,7 @@ import { useZeitkontoStatus } from '../hooks/useZeitkontoStatus'
 import { formatUrlaubstage, vorjahresHinweis, type VorjahresRest } from '../lib/urlaubsantrag'
 import { useCallback, useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, FileText, Send, Loader2, CheckCircle2, Plane, Stethoscope, AlertTriangle, X, Clock, RefreshCw } from 'lucide-react'
+import { ArrowLeft, FileText, Send, Loader2, CheckCircle2, Plane, Stethoscope, AlertTriangle, X, Clock, RefreshCw, Info } from 'lucide-react'
 import { meinAdresse } from '../auth/meinApi'
 
 interface UrlaubsantragPageProps {
@@ -407,6 +407,13 @@ export default function UrlaubsantragPage({ mitarbeiter, syncStatus, onSync }: U
                                         </button>
                                     )}
                                 </div>
+
+                                {typ === 'KRANKHEIT' && (
+                                    <p className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+                                        <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+                                        Bist du im Urlaub krank? Gib dein Attest im Büro ab, dann bekommst du die Urlaubstage zurück.
+                                    </p>
+                                )}
 
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">

@@ -1769,10 +1769,10 @@ Ohne Klassen-Mapping, daher volle Pfade. *(nur Admin)* gilt für PC-Anmeldungen,
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `POST` | `/api/urlaub/antraege` | Urlaubsantrag stellen (auch Handy-App) *(nur Admin)* |
-| `GET` | `/api/urlaub/antraege/seite` | Anträge aller Mitarbeiter *(nur Admin)*, vom Handy aus nicht erreichbar. `status` ist Pflicht (`OFFEN`, `GENEHMIGT`, `ABGELEHNT`, `STORNIERT`, sonst 400), dazu `seite`, `groesse` (höchstens 100). Offene mit dem frühesten Beginn zuerst, sonst der späteste, dann nach `id`. Eintrag: `{id, mitarbeiterId, mitarbeiterName, jahresUrlaub, typ, von, bis, bemerkung, status, rueckzugBeantragt}` |
+| `POST` | `/api/urlaub/antraege` | Urlaubsantrag stellen (auch Handy-App) *(nur Admin)*. Überschneidet er sich mit einem offenen oder genehmigten Antrag: 400; Ausnahme: Krankheit während genehmigtem Urlaub geht (auch über `/api/mein-urlaub` und die Handy-App) |
+| `GET` | `/api/urlaub/antraege/seite` | Anträge aller Mitarbeiter *(nur Admin)*, vom Handy aus nicht erreichbar. `status` ist Pflicht (`OFFEN`, `GENEHMIGT`, `ABGELEHNT`, `STORNIERT`, sonst 400), dazu `seite`, `groesse` (höchstens 100). Offene mit dem frühesten Beginn zuerst, sonst der späteste, dann nach `id`. Eintrag: `{id, mitarbeiterId, mitarbeiterName, jahresUrlaub, typ, von, bis, bemerkung, status, rueckzugBeantragt, urlaubstageImZeitraum}`. `urlaubstageImZeitraum` ist nur bei offener Krankheit größer 0: so viele genehmigte Urlaubstage liegen im Zeitraum, beim Genehmigen ist die Frage nach dem Attest zu beantworten |
 | `GET` | `/api/urlaub/antraege` | Nur für ältere Stände der Handy-App: eigene Anträge (Filter `status`, `jahr`). Am PC immer 403, auch für Admins |
-| `PUT` | `/api/urlaub/antraege/{id}/approve` | Antrag genehmigen *(nur Admin)* |
+| `PUT` | `/api/urlaub/antraege/{id}/approve` | Antrag genehmigen *(nur Admin)*. `urlaubZurueck` ist nur bei Krankheit über Urlaubstagen nötig (fehlt es dann: 400 mit `{message}`, nichts wird gebucht): `true` = Attest liegt vor, die Urlaubstage werden Krankheitstage und der Resturlaub steigt; `false` = Urlaub bleibt, Krankheit nur an den übrigen Tagen. Liegt ein Tag in einem abgeschlossenen Monat: 409 |
 | `PUT` | `/api/urlaub/antraege/{id}/reject` | Antrag ablehnen *(nur Admin)* |
 | `PUT` | `/api/urlaub/antraege/{id}/storno` | Offenen oder genehmigten Antrag stornieren, eine laufende Anfrage zum Zurückziehen ist damit erledigt *(nur Admin)*. Mit Handy-Token nur eigene offene (ältere App-Stände) |
 | `GET` | `/api/urlaub/antraege/neue-entscheidungen` | Handy-App: noch nicht gelesene Entscheidungen; `rueckzugErgebnis` = `GENEHMIGT`/`ABGELEHNT`, wenn es ums Zurückziehen ging, sonst `null` *(am PC nur Admin)* |
@@ -1825,11 +1825,27 @@ Handy-App (`/api/zeiterfassung/mein/langzeitkrankmeldung`).
 wenn die Meldung läuft, `lohnfortzahlungBis` vorbei ist und noch keine Phase auf die Lohnfortzahlung
 folgt; `aktuellePhaseTyp` und `aktuellePhaseLabel` sind dann `null`.
 
+Weitere Felder der Antwort:
+
+- `krankheitstageBis`: bis zu diesem Tag hat das Programm Krankheitstage geprüft und eingetragen (`null` = noch nie).
+- `urlaubInKrankheit`: `{tage, von, bis}` der Urlaubstage in dieser Krankheit bis heute, solange die Meldung läuft und das
+  Attest nicht bestätigt ist, sonst `null`; `attestBestaetigtAm`.
+- `bemFaellig`: läuft, ab dem 43. Krankheitstag, `bemAngebotenAm` noch leer.
+- `hinweise`: je abgeschlossenem Monat ein Satz, wie viele Krankheitstage dort fehlen. Nur bei einer einzelnen Meldung,
+  in der Liste immer `[]`.
+
+Jede Änderung trägt fehlende Krankheitstage ab Beginn bis heute ein und löscht automatisch eingetragene, die nicht mehr
+passen (Regeln: `ZEITERFASSUNG_WORKFLOWS.md`, „Lange Krankheit“). Müsste dabei ein Tag in einem abgeschlossenen Monat
+weg: `409` mit `{message}`, nichts wird geändert. `beginn` darf höchstens zwei Jahre zurück und ein Jahr voraus liegen (`400`).
+
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/` | Langzeitkrankmeldungen (optional `status`) |
+| `GET` | `/vorschlaege` | Wer seit mindestens 28 Kalendertagen am Stück krank ist, ohne laufende Meldung: `[{mitarbeiterId, mitarbeiterName, beginn, tage}]`, längste zuerst. Höchstens ein Eintrag je Mitarbeiter, daher ohne Seiten. Die 28 Tage zählen vom Beginn bis zum letzten Krankheitstag, `tage` bis heute. Tage ohne Arbeit und Feiertage (auch halbe) unterbrechen nicht. Bis zu 7 Kalendertage bis heute dürfen noch ohne Eintrag sein, solange dort nicht gestempelt und nichts anderes eingetragen ist |
 | `GET` | `/{id}` | Einzelne Meldung |
 | `POST` | `/` | Meldung anlegen |
+| `POST` | `/{id}/urlaub-zurueckgeben` | Attest bestätigt: Urlaubstage dieser Krankheit bis heute werden Krankheitstage, spätere gibt das Programm selbst zurück. Kein Urlaub darin oder Meldung läuft nicht: `400`; abgeschlossener Monat oder veraltete `version`: `409` |
+| `POST` | `/{id}/gespraech-angeboten` | Merkt das heutige Datum als `bemAngebotenAm`, es geht keine Nachricht raus. Meldung läuft nicht: `400` |
 | `PUT` | `/{id}` | Meldung ändern |
 | `PUT` | `/{id}/beenden` | Meldung beenden. `ende` = letzter Krankheitstag, jeder Tag ab Beginn bis höchstens ein Jahr ab heute (sonst `400`). Spätere Phasen entfallen, laufende oder länger geplante enden an diesem Tag |
 | `PUT` | `/{id}/oeffnen` | Beendete Meldung wieder öffnen. Letzte Phase wieder offen, eine Lohnfortzahlung endet wieder an `lohnfortzahlungBis`; entfallene Phasen kommen nicht zurück |
@@ -1988,6 +2004,11 @@ Kategorie `URLAUBSANTRAEGE` sieht jeder Admin (ROLE_ADMIN, nicht mehr das Zeiter
 Mustermann möchte Urlaub zurückziehen“, Schlüssel mit Zeitpunkt der Anfrage) und `URLAUBSANTRAG` („Max Mustermann beantragt Urlaub“, frühester Beginn zuerst). Geladen werden je Art
 höchstens 100, der Zähler nennt trotzdem alle. Beide bleiben, bis
 ein Admin entschieden hat, und verschwinden dann bei allen; weggeklickt erinnern sie nach 7 Tagen erneut.
+
+Kategorie `LANGE_KRANKHEIT` sieht ebenfalls nur ein Admin, nie als Push oder E-Mail (Gesundheitsdaten): `LK_VIER_WOCHEN`
+(wie `/vorschlaege`, Link zum vorausgefüllten Eintragen), `LK_LOHNFORTZAHLUNG_ENDET` (7 Tage vorher bis zum letzten Tag),
+`LK_UMSTELLEN`, `LK_URLAUB` (wartet auf das Attest) und `LK_GESPRAECH`. Alles kommt aus dem aktuellen Stand und verschwindet bei allen,
+sobald der Schritt erledigt ist; weggeklickt erinnern sie nach 7 Tagen erneut, nur `LK_LOHNFORTZAHLUNG_ENDET` nicht.
 
 Einträge der Typen `ZEIT_UEBERSCHNEIDUNG` und `ZEIT_AUTO_BEENDET` verlinken direkt auf den Tag im Zeitkalender
 (`ZeitkalenderLink`): `/zeitbuchungen?mitarbeiterId=7&jahr=2026&monat=11&tag=2026-11-18&anlass=ueberschneidung&markiert=12,31`
@@ -2640,7 +2661,7 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 | 46 | `KiHilfeController` | `/api/ki-hilfe` | 1 | 19 |
 | 47 | `KostenVerteilungController` | `/api/miete` | 13 | 15 |
 | 48 | `KundeController` | `/api/kunden` | 10 | 4 |
-| 49 | `LangzeitkrankmeldungController` | `/api/langzeitkrankmeldungen` | 10 | 12 |
+| 49 | `LangzeitkrankmeldungController` | `/api/langzeitkrankmeldungen` | 13 | 12 |
 | 50 | `LangzeitkrankmeldungMobileController` | `/api/zeiterfassung/langzeitkrankmeldung` | 1 | 10 |
 | 51 | `LeistungController` | `/api/leistungen` | 5 | 8 |
 | 52 | `LieferantAnsprechpartnerController` | `/api/lieferanten/{lieferantId}/ansprechpartner` | 4 | 7 |

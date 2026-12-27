@@ -4,10 +4,13 @@ import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.config.NurAdminAmPc;
 import org.example.kalkulationsprogramm.domain.Langzeitkrankmeldung;
 import org.example.kalkulationsprogramm.domain.LangzeitkrankmeldungStatus;
+import org.example.kalkulationsprogramm.dto.Langzeitkrankmeldung.KrankheitVorschlagDto;
 import org.example.kalkulationsprogramm.dto.Langzeitkrankmeldung.LangzeitkrankmeldungAnlegenRequest;
 import org.example.kalkulationsprogramm.dto.Langzeitkrankmeldung.LangzeitkrankmeldungDto;
 import org.example.kalkulationsprogramm.dto.Langzeitkrankmeldung.LangzeitkrankmeldungPhaseRequest;
 import org.example.kalkulationsprogramm.service.LangzeitkrankmeldungService;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.AttestUndGespraech;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitVorschlaege;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -49,14 +52,33 @@ public class LangzeitkrankmeldungController {
     static final String NUR_ADMIN = "Lange Krankheiten sieht und ändert nur ein Admin.";
 
     private final LangzeitkrankmeldungService service;
+    private final KrankheitVorschlaege vorschlaege;
+    private final AttestUndGespraech attestUndGespraech;
 
     @GetMapping
     public ResponseEntity<List<LangzeitkrankmeldungDto>> liste(
             @RequestParam(required = false, defaultValue = "LAUFEND") LangzeitkrankmeldungStatus status) {
-        List<LangzeitkrankmeldungDto> ergebnis = service.finde(status).stream()
-                .map(meldung -> service.toDto(meldung, false))
-                .toList();
-        return ResponseEntity.ok(ergebnis);
+        return ResponseEntity.ok(service.toDtos(service.finde(status)));
+    }
+
+    /** Wer seit mindestens vier Wochen krank ist, ohne dass hier etwas eingetragen ist; höchstens ein Eintrag je Mitarbeiter. */
+    @GetMapping("/vorschlaege")
+    public List<KrankheitVorschlagDto> vorschlaege() {
+        return vorschlaege.liste();
+    }
+
+    /** Merkt sich nur das heutige Datum, es geht keine Nachricht raus. */
+    @PostMapping("/{id}/gespraech-angeboten")
+    public LangzeitkrankmeldungDto gespraechAngeboten(@PathVariable Long id, @RequestParam Long version) {
+        attestUndGespraech.gespraechAngeboten(id, version);
+        return service.toDto(service.findeMitPhasen(id), true);
+    }
+
+    /** Das Attest liegt vor: Urlaubstage in dieser Krankheit werden Krankheitstage, auch spätere. */
+    @PostMapping("/{id}/urlaub-zurueckgeben")
+    public LangzeitkrankmeldungDto urlaubZurueckgeben(@PathVariable Long id, @RequestParam Long version) {
+        attestUndGespraech.urlaubZurueckgeben(id, version);
+        return service.toDto(service.findeMitPhasen(id), true);
     }
 
     @GetMapping("/{id}")

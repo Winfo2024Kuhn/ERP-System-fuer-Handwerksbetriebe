@@ -78,6 +78,40 @@ class DatenbankKompatibilitaetKrankheitstageMigrationTest {
         }
     }
 
+    private static final Path V481 = V480.resolveSibling("V481__krankheitstage_automatisch.sql");
+
+    @Test
+    @DisplayName("V481: Altbestand startet am Tag der Einführung, zurückgenommene nicht; zweimal ausführbar; gelöschter Antrag lässt den Tag stehen")
+    void automatischeKrankheitstage() throws Exception {
+        try (Connection verbindung = DriverManager.getConnection(System.getProperty("kompat.db.url"),
+                System.getProperty("kompat.db.user", "kompat"), System.getProperty("kompat.db.pass", "kompat"));
+                Statement befehl = verbindung.createStatement()) {
+            befehl.execute(STAND_VORHER);
+            befehl.execute("CREATE TEMP TABLE urlaubsantrag (id BIGINT PRIMARY KEY); INSERT INTO urlaubsantrag VALUES (5)");
+            String migration = Files.readString(V481);
+
+            befehl.execute(migration);
+            befehl.execute("UPDATE langzeitkrankmeldung SET krankheitstage_ab = NULL, krankheitstage_bis = CURRENT_DATE WHERE id = 10");
+            befehl.execute(migration);
+
+            assertThat(einWert(befehl, "SELECT string_agg(id || ':' || COALESCE((krankheitstage_ab = CURRENT_DATE)::text, '-'), ' ' ORDER BY id) "
+                    + "FROM langzeitkrankmeldung")).isEqualTo("10:- 20:- 30:true");
+            assertThat(einWert(befehl, "SELECT count(*)::text FROM abwesenheit WHERE automatisch")).isEqualTo("0");
+            befehl.execute("UPDATE abwesenheit SET ersetzter_urlaubsantrag_id = 5, ersetzte_urlaubsstunden = 4, ersetzt_durch_antrag_id = 5 WHERE id = 2");
+            befehl.execute("DELETE FROM urlaubsantrag");
+            assertThat(einWert(befehl, "SELECT COALESCE(ersetzter_urlaubsantrag_id::text, '-') || COALESCE(ersetzt_durch_antrag_id::text, '-') "
+                    + "|| ' ' || ersetzte_urlaubsstunden || ' ' || ersetzt_wegen_langer_krankheit "
+                    + "FROM abwesenheit WHERE id = 2")).isEqualTo("-- 4.00 false");
+        }
+    }
+
+    private static String einWert(Statement befehl, String abfrage) throws SQLException {
+        try (ResultSet r = befehl.executeQuery(abfrage)) {
+            r.next();
+            return r.getString(1);
+        }
+    }
+
     private static List<String> zustand(Statement befehl) throws SQLException {
         List<String> zeilen = new ArrayList<>();
         try (ResultSet r = befehl.executeQuery("SELECT id || '|' || COALESCE(langzeitkrankmeldung_id::text, '-') || '|' "

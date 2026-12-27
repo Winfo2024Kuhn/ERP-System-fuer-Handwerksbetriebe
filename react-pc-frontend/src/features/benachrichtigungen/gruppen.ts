@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import {
     AlertTriangle, Bell, Briefcase, Building2, CalendarCheck, CalendarClock, CheckCircle2, Clock, FileText,
-    Globe, HardDrive, Inbox, Landmark, Mail, Package, Phone, PhoneMissed, Plane, RefreshCw, Truck, Undo2, Users, Voicemail,
+    Globe, HardDrive, Inbox, Landmark, Mail, Package, Phone, PhoneMissed, Plane, RefreshCw, Stethoscope, Truck, Undo2, Users, Voicemail,
     Wallet,
 } from 'lucide-react';
 import type { CategoryDto, NotificationSummary, RecentItemDto } from '../../components/layout/notification-helpers';
@@ -138,8 +138,8 @@ export const GRUPPEN: BenachrichtigungsGruppe[] = [
         icon: Users,
         accentText: 'text-emerald-600',
         accentBg: 'bg-emerald-50',
-        types: ['URLAUBSANTRAEGE'],
-        recentTypes: ['URLAUBSANTRAG', 'URLAUBSANTRAG_RUECKZUG'],
+        types: ['URLAUBSANTRAEGE', 'LANGE_KRANKHEIT'],
+        recentTypes: ['URLAUBSANTRAG', 'URLAUBSANTRAG_RUECKZUG', 'LK_VIER_WOCHEN', 'LK_LOHNFORTZAHLUNG_ENDET', 'LK_UMSTELLEN', 'LK_URLAUB', 'LK_GESPRAECH'],
     },
     {
         id: 'lieferanten',
@@ -171,6 +171,11 @@ export const EINTRAG_FARBEN: Record<string, string> = {
     EMAIL: 'text-blue-500',
     URLAUBSANTRAG: 'text-emerald-500',
     URLAUBSANTRAG_RUECKZUG: 'text-amber-600',
+    LK_VIER_WOCHEN: 'text-amber-600',
+    LK_LOHNFORTZAHLUNG_ENDET: 'text-amber-600',
+    LK_UMSTELLEN: 'text-amber-600',
+    LK_URLAUB: 'text-amber-600',
+    LK_GESPRAECH: 'text-amber-600',
     ABWESENHEIT_VORSCHLAG: 'text-emerald-600',
     MEIN_URLAUB_ENTSCHEIDUNG: 'text-emerald-600',
     BAUTAGEBUCH: 'text-amber-500',
@@ -197,6 +202,11 @@ export const EINTRAG_ICONS: Record<string, IconKomponente> = {
     EMAIL: Mail,
     URLAUBSANTRAG: Plane,
     URLAUBSANTRAG_RUECKZUG: Undo2,
+    LK_VIER_WOCHEN: Stethoscope,
+    LK_LOHNFORTZAHLUNG_ENDET: Stethoscope,
+    LK_UMSTELLEN: Stethoscope,
+    LK_URLAUB: Stethoscope,
+    LK_GESPRAECH: Stethoscope,
     ABWESENHEIT_VORSCHLAG: Plane,
     MEIN_URLAUB_ENTSCHEIDUNG: Plane,
     BAUTAGEBUCH: FileText,
@@ -228,6 +238,10 @@ export interface EintragAktion {
 
 export const EINTRAG_AKTIONEN: Partial<Record<string, EintragAktion>> = {
     ABWESENHEIT_VORSCHLAG: { text: 'Abwesenheit einstellen', wegklicken: 'Nicht nötig', bleibtBeimOeffnen: true },
+    LK_VIER_WOCHEN: { text: 'Eintragen', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true },
+    LK_UMSTELLEN: { text: 'Umstellen', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true },
+    LK_URLAUB: { text: 'Urlaub prüfen', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true },
+    LK_GESPRAECH: { text: 'Gespräch vermerken', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true },
 };
 
 /** Eine Kategorie, von der der Server mehr meldet, als er Einträge mitschickt. */

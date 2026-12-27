@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -98,16 +99,22 @@ public class AbwesenheitController {
         }
 
         List<Map<String, Object>> result = abwesenheiten.stream()
-                .map(a -> Map.<String, Object>of(
-                        "id", a.getId(),
-                        "datum", a.getDatum().toString(),
-                        "typ", a.getTyp().name(),
-                        "stunden", a.getStunden(),
-                        "notiz", a.getNotiz() != null ? a.getNotiz() : "",
-                        "urlaubsantragId", a.getUrlaubsantrag() != null ? a.getUrlaubsantrag().getId() : null))
+                .map(AbwesenheitController::alsMap)
                 .toList();
 
         return ResponseEntity.ok(result);
+    }
+
+    /** Direkt gebuchte und automatische Tage haben keinen Antrag; {@code Map.of} verträgt dafür kein {@code null}. */
+    private static Map<String, Object> alsMap(Abwesenheit a) {
+        Map<String, Object> tag = new LinkedHashMap<>();
+        tag.put("id", a.getId());
+        tag.put("datum", a.getDatum().toString());
+        tag.put("typ", a.getTyp().name());
+        tag.put("stunden", a.getStunden());
+        tag.put("notiz", a.getNotiz() != null ? a.getNotiz() : "");
+        tag.put("urlaubsantragId", a.getUrlaubsantrag() != null ? a.getUrlaubsantrag().getId() : null);
+        return tag;
     }
 
     /**

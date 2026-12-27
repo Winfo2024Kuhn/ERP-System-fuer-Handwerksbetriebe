@@ -7,7 +7,6 @@ import { Label } from '../ui/label';
 import { Button } from '../ui/button';
 import { useConfirm } from '../ui/confirm-dialog';
 import { useToast } from '../ui/toast';
-import { cn } from '../../lib/utils';
 import { formatDatum } from '../../lib/datum';
 import type { Phase } from './phasen';
 
@@ -190,7 +189,7 @@ export function StufenplanTabelle({ phasen, onHinzufuegen, onLoeschen, maxStunde
                     onClick={handleHinzufuegen}
                     disabled={disabled || speichertGerade}
                     title={disabled ? deaktiviertGrund : undefined}
-                    className={cn('bg-rose-600 text-white border border-rose-600 hover:bg-rose-700')}
+                    variant="outline"
                     size="sm"
                 >
                     {speichertGerade

@@ -66,6 +66,7 @@ class BenachrichtigungMailSichtbarkeitTest {
     @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.ZeitenBenachrichtigungen zeitenBenachrichtigungen;
     @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.EhegattengehaltBenachrichtigungen ehegattengehaltBenachrichtigungen;
     @MockitoBean private UrlaubsantraegeBenachrichtigungen urlaubsantraegeBenachrichtigungen;
+    @MockitoBean private LangeKrankheitBenachrichtigungen langeKrankheitBenachrichtigungen;
     @MockitoBean private MeinUrlaubBenachrichtigungen meinUrlaubBenachrichtigungen;
     @MockitoBean private FrontendUserProfileService frontendUserProfileService;
     @MockitoBean private BetriebsstatusService betriebsstatusService;

@@ -1,5 +1,9 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.FestgeschriebeneMonate;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.Krankheitsstunden;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.UrlaubBeiKrankheit;
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
 import org.example.kalkulationsprogramm.repository.*;
@@ -12,6 +16,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -106,10 +111,17 @@ class UrlaubsantragServiceTest {
     }
 
     private UrlaubsantragService service(TagesSollService soll) {
-        return new UrlaubsantragService(repository, mitarbeiterRepository, abwesenheitRepository, feiertagService,
+        var sperre = org.mockito.Mockito.mock(MonatsSaldoSperre.class);
+        var zuordnung = new KrankheitstagZuordnung(abwesenheitRepository, phaseRepository);
+        var stunden = new Krankheitsstunden(org.mockito.Mockito.mock(ZeitbuchungRepository.class), soll);
+        var monate = new FestgeschriebeneMonate(monatsSaldoService);
+        var urlaub = new UrlaubBeiKrankheit(abwesenheitRepository, stunden, zuordnung, monate, Clock.systemUTC());
+        return new UrlaubsantragService(repository, new AntragSperre(repository, sperre), mitarbeiterRepository, abwesenheitRepository, feiertagService,
                 new WerktageRechner(feiertagService), zeitkontoService, monatsSaldoService, soll, langzeitkrankmeldungService, urlaubskontoService,
                 new UrlaubsantragPush(webPushService),
-                new KrankheitstagZuordnung(abwesenheitRepository, phaseRepository));
+                zuordnung, urlaub, new org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstageEintragen(
+                        org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.LangzeitkrankmeldungRepository.class),
+                        abwesenheitRepository, stunden, zuordnung, urlaub, monate, sperre, Clock.systemUTC()));
     }
 
     private Urlaubsantrag antrag(LocalDate von, LocalDate bis) {
@@ -150,7 +162,7 @@ class UrlaubsantragServiceTest {
         when(tagesSollService.arbeitsSollJeTag(MITARBEITER_ID, von, bis))
                 .thenReturn(jeTag(von, bis, new BigDecimal("8.00")));
 
-        urlaubsantragService.approveAntrag(ANTRAG_ID);
+        urlaubsantragService.approveAntrag(ANTRAG_ID, null);
 
         ArgumentCaptor<Abwesenheit> captor = ArgumentCaptor.forClass(Abwesenheit.class);
         verify(abwesenheitRepository, times(5)).save(captor.capture());
@@ -170,7 +182,7 @@ class UrlaubsantragServiceTest {
         when(tagesSollService.arbeitsSollJeTag(MITARBEITER_ID, von, bis))
                 .thenReturn(jeTag(von, bis, new BigDecimal("2.00")));
 
-        urlaubsantragService.approveAntrag(ANTRAG_ID);
+        urlaubsantragService.approveAntrag(ANTRAG_ID, null);
 
         ArgumentCaptor<Abwesenheit> captor = ArgumentCaptor.forClass(Abwesenheit.class);
         verify(abwesenheitRepository, times(5)).save(captor.capture());
@@ -195,7 +207,7 @@ class UrlaubsantragServiceTest {
         when(tagesSollService.arbeitsSollJeTag(MITARBEITER_ID, von, bis))
                 .thenReturn(jeTag(von, bis, new BigDecimal("8.00")));
 
-        urlaubsantragService.approveAntrag(ANTRAG_ID);
+        urlaubsantragService.approveAntrag(ANTRAG_ID, null);
 
         ArgumentCaptor<Abwesenheit> captor = ArgumentCaptor.forClass(Abwesenheit.class);
         verify(abwesenheitRepository, times(4)).save(captor.capture());
@@ -216,7 +228,7 @@ class UrlaubsantragServiceTest {
         soll.put(LocalDate.of(2026, 6, 7), BigDecimal.ZERO);
         when(tagesSollService.arbeitsSollJeTag(MITARBEITER_ID, von, bis)).thenReturn(soll);
 
-        urlaubsantragService.approveAntrag(ANTRAG_ID);
+        urlaubsantragService.approveAntrag(ANTRAG_ID, null);
 
         ArgumentCaptor<Abwesenheit> captor = ArgumentCaptor.forClass(Abwesenheit.class);
         verify(abwesenheitRepository, times(3)).save(captor.capture());
@@ -244,7 +256,7 @@ class UrlaubsantragServiceTest {
         soll.put(bis, new BigDecimal("8.00"));
         when(tagesSollService.arbeitsSollJeTag(MITARBEITER_ID, von, bis)).thenReturn(soll);
 
-        assertDoesNotThrow(() -> urlaubsantragService.approveAntrag(ANTRAG_ID));
+        assertDoesNotThrow(() -> urlaubsantragService.approveAntrag(ANTRAG_ID, null));
         verify(abwesenheitRepository, times(2)).save(any(Abwesenheit.class));
     }
 
@@ -264,7 +276,7 @@ class UrlaubsantragServiceTest {
         map.remove(luecke);
         when(tagesSollService.arbeitsSollJeTag(MITARBEITER_ID, von, bis)).thenReturn(map);
 
-        assertDoesNotThrow(() -> urlaubsantragService.approveAntrag(ANTRAG_ID));
+        assertDoesNotThrow(() -> urlaubsantragService.approveAntrag(ANTRAG_ID, null));
 
         ArgumentCaptor<Abwesenheit> captor = ArgumentCaptor.forClass(Abwesenheit.class);
         verify(abwesenheitRepository, times(4)).save(captor.capture());
@@ -282,7 +294,7 @@ class UrlaubsantragServiceTest {
         when(tagesSollService.arbeitsSollJeTag(MITARBEITER_ID, von, bis))
                 .thenReturn(jeTag(von, bis, new BigDecimal("8.00")));
 
-        urlaubsantragService.approveAntrag(ANTRAG_ID);
+        urlaubsantragService.approveAntrag(ANTRAG_ID, null);
 
         verify(zeitkontoService, times(1)).versionenImZeitraum(MITARBEITER_ID, von, bis);
     }
@@ -300,7 +312,7 @@ class UrlaubsantragServiceTest {
         when(tagesSollService.arbeitsSollJeTag(MITARBEITER_ID, von, bis))
                 .thenReturn(jeTag(von, bis, new BigDecimal("8.00")));
 
-        urlaubsantragService.approveAntrag(ANTRAG_ID);
+        urlaubsantragService.approveAntrag(ANTRAG_ID, null);
 
         verify(tagesSollService, times(1)).arbeitsSollJeTag(MITARBEITER_ID, von, bis);
         verify(tagesSollService, never()).arbeitsSoll(any(), any());
@@ -352,7 +364,7 @@ class UrlaubsantragServiceTest {
         UrlaubsantragService service = service(realesSoll);
         when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
 
-        service.approveAntrag(ANTRAG_ID);
+        service.approveAntrag(ANTRAG_ID, null);
 
         ArgumentCaptor<Abwesenheit> captor = ArgumentCaptor.forClass(Abwesenheit.class);
         verify(abwesenheitRepository, times(5)).save(captor.capture());
@@ -371,7 +383,7 @@ class UrlaubsantragServiceTest {
         when(zeitkontoService.versionenImZeitraum(MITARBEITER_ID, von, bis)).thenReturn(List.of(testZeitkonto));
 
         IllegalStateException fehler = assertThrows(IllegalStateException.class,
-                () -> urlaubsantragService.approveAntrag(ANTRAG_ID));
+                () -> urlaubsantragService.approveAntrag(ANTRAG_ID, null));
 
         assertEquals("Für den " + UrlaubsantragTexte.tag(von.plusDays(2))
                 + " ist noch keine Arbeitszeit hinterlegt. Bitte zuerst Arbeitszeit zuweisen.", fehler.getMessage());
@@ -391,7 +403,7 @@ class UrlaubsantragServiceTest {
         when(abwesenheitRepository.existsByMitarbeiterIdAndDatumAndTyp(MITARBEITER_ID, tag, AbwesenheitsTyp.URLAUB))
                 .thenReturn(true);
 
-        urlaubsantragService.approveAntrag(ANTRAG_ID);
+        urlaubsantragService.approveAntrag(ANTRAG_ID, null);
 
         verify(abwesenheitRepository, never()).save(any());
     }
@@ -408,7 +420,7 @@ class UrlaubsantragServiceTest {
         when(tagesSollService.arbeitsSollJeTag(MITARBEITER_ID, tag, tag)).thenReturn(Map.of(tag, new BigDecimal("8.00")));
         when(repository.save(any(Urlaubsantrag.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Urlaubsantrag ergebnis = urlaubsantragService.approveAntrag(ANTRAG_ID);
+        Urlaubsantrag ergebnis = urlaubsantragService.approveAntrag(ANTRAG_ID, null);
 
         assertEquals(Urlaubsantrag.Status.GENEHMIGT, ergebnis.getStatus());
         assertNotNull(ergebnis.getEntschiedenAm());
@@ -426,7 +438,7 @@ class UrlaubsantragServiceTest {
 
         org.springframework.web.server.ResponseStatusException fehler = assertThrows(
                 org.springframework.web.server.ResponseStatusException.class,
-                () -> urlaubsantragService.approveAntrag(ANTRAG_ID));
+                () -> urlaubsantragService.approveAntrag(ANTRAG_ID, null));
 
         assertEquals(409, fehler.getStatusCode().value());
         assertTrue(fehler.getReason().contains("08/2026"));
@@ -834,7 +846,7 @@ class UrlaubsantragServiceTest {
         krankengeld.setVonDatum(von.plusDays(1));
         when(phaseRepository.findImZeitraum(MITARBEITER_ID, von, bis)).thenReturn(List.of(krankengeld));
 
-        urlaubsantragService.approveAntrag(ANTRAG_ID);
+        urlaubsantragService.approveAntrag(ANTRAG_ID, null);
 
         ArgumentCaptor<Abwesenheit> tage = ArgumentCaptor.forClass(Abwesenheit.class);
         verify(abwesenheitRepository, times(10)).save(tage.capture());

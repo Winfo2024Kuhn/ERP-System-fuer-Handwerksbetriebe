@@ -4,6 +4,9 @@ import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.repository.*;
 import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstagZuordnung;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.Krankheitsstunden;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstageEintragen;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.UrlaubBeiKrankheit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,9 +29,12 @@ public class AbwesenheitService {
     private final FeiertagService feiertagService;
     private final MonatsSaldoService monatsSaldoService;
     private final GesamtsaldoRechner gesamtsaldoRechner;
-    private final ZeitbuchungRepository zeitbuchungRepository;
+    private final Krankheitsstunden krankheitsstunden;
     private final TagesSollService tagesSollService;
     private final KrankheitstagZuordnung krankheitstagZuordnung;
+    private final UrlaubBeiKrankheit urlaubBeiKrankheit;
+    private final KrankheitstageEintragen krankheitstageEintragen;
+    private final MonatsSaldoSperre sperre;
 
     /**
      * Bucht eine Abwesenheit für einen Mitarbeiter an einem bestimmten Tag.
@@ -52,6 +58,8 @@ public class AbwesenheitService {
     public Abwesenheit bucheAbwesenheit(Long mitarbeiterId, LocalDate datum, AbwesenheitsTyp typ, boolean halberTag, BigDecimal customStunden) {
         Mitarbeiter mitarbeiter = mitarbeiterRepository.findById(mitarbeiterId)
                 .orElseThrow(() -> new IllegalArgumentException("Mitarbeiter nicht gefunden: " + mitarbeiterId));
+        // Der stündliche Lauf der langen Krankheit trägt sonst gleichzeitig denselben Tag ein.
+        sperre.sperreMitarbeiter(mitarbeiterId);
 
         // Prüfe ob Monat festgeschrieben ist
         if (monatsSaldoService.isMonatFestgeschrieben(mitarbeiterId, datum.getYear(), datum.getMonthValue())) {
@@ -63,6 +71,10 @@ public class AbwesenheitService {
         // Prüfe ob bereits Abwesenheit für diesen Tag existiert
         if (abwesenheitRepository.existsByMitarbeiterIdAndDatumAndTyp(mitarbeiterId, datum, typ)) {
             throw new IllegalStateException("Für diesen Tag existiert bereits eine " + typ + "-Buchung");
+        }
+
+        if (abwesenheitRepository.existsByMitarbeiterIdAndDatumAndAutomatischTrue(mitarbeiterId, datum)) {
+            throw new IllegalStateException("An diesem Tag ist schon Krankheit eingetragen.");
         }
 
         // Prüfe ob Feiertag
@@ -115,10 +127,10 @@ public class AbwesenheitService {
         // Soll auf (gearbeitet + Krankheit = Soll), statt zusätzlich Überstunden zu
         // erzeugen.
         BigDecimal gearbeiteteStunden = typ == AbwesenheitsTyp.KRANKHEIT
-                ? berechneGearbeiteteStunden(mitarbeiterId, datum)
+                ? krankheitsstunden.gearbeitet(mitarbeiterId, datum)
                 : BigDecimal.ZERO;
         BigDecimal stundenZuBuchen = typ == AbwesenheitsTyp.KRANKHEIT
-                ? basisStunden.subtract(gearbeiteteStunden).max(BigDecimal.ZERO)
+                ? Krankheitsstunden.bisZumSoll(basisStunden, gearbeiteteStunden)
                 : basisStunden;
 
         // ZEITAUSGLEICH: Prüfe ob genügend Überstunden vorhanden
@@ -140,8 +152,7 @@ public class AbwesenheitService {
         if (typ == AbwesenheitsTyp.KRANKHEIT && gearbeiteteStunden.compareTo(BigDecimal.ZERO) > 0) {
             // Es wurde an diesem Tag bereits gearbeitet – Krankheit füllt nur die Lücke.
             // Echten gearbeiteten Wert verwenden (nicht aus dem geclampten Saldo zurückrechnen).
-            abwesenheit.setNotiz("Krankheit (abzgl. " + gearbeiteteStunden.stripTrailingZeros().toPlainString()
-                    + " h gearbeitet)");
+            abwesenheit.setNotiz(Krankheitsstunden.notiz(gearbeiteteStunden, null));
         } else if (customStunden != null) {
             abwesenheit.setNotiz(typ == AbwesenheitsTyp.ZEITAUSGLEICH ? "Zeitausgleich (" + customStunden.stripTrailingZeros().toPlainString() + " h)" : "Manuell gebucht (" + customStunden.stripTrailingZeros().toPlainString() + " h)");
         } else {
@@ -158,22 +169,6 @@ public class AbwesenheitService {
     }
 
     /**
-     * Summiert die an einem Tag bereits gearbeiteten Stunden (ohne Pausen).
-     * Wird genutzt, um bei Krankheit nur die Lücke bis zum Soll aufzufüllen.
-     */
-    private BigDecimal berechneGearbeiteteStunden(Long mitarbeiterId, LocalDate datum) {
-        java.time.LocalDateTime tagStart = datum.atStartOfDay();
-        java.time.LocalDateTime tagEnde = datum.atTime(23, 59, 59);
-        return zeitbuchungRepository
-                .findByMitarbeiterIdAndStartZeitBetween(mitarbeiterId, tagStart, tagEnde)
-                .stream()
-                .filter(b -> b.getTyp() != BuchungsTyp.PAUSE)
-                .map(Zeitbuchung::getAnzahlInStunden)
-                .filter(java.util.Objects::nonNull)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
-
-    /**
      * Berechnet den aktuellen Stundensaldo eines Mitarbeiters bis heute
      * unter Einbeziehung aller Zeitbuchungen, Abwesenheiten, Feiertage und Korrekturbuchungen.
      * Positiv = Überstunden, Negativ = Fehlstunden.
@@ -183,10 +178,13 @@ public class AbwesenheitService {
     }
 
     /**
-     * Löscht eine Abwesenheit.
+     * Löscht eine Abwesenheit. War ein Krankheitstag vorher Urlaub (Attest), ist er danach wieder Urlaub, solange der
+     * Antrag noch genehmigt ist. Gibt ein anderer Eintrag (Urlaub, Fortbildung …) einen Tag in einer langen Krankheit frei,
+     * wird er Krankheitstag; ein gelöschter Krankheitstag bleibt gelöscht.
      */
     @Transactional
     public void loescheAbwesenheit(Long abwesenheitId) {
+        abwesenheitRepository.findMitarbeiterId(abwesenheitId).ifPresent(sperre::sperreMitarbeiter);
         Abwesenheit abwesenheit = abwesenheitRepository.findById(abwesenheitId)
                 .orElseThrow(() -> new IllegalArgumentException("Abwesenheit nicht gefunden: " + abwesenheitId));
 
@@ -199,7 +197,12 @@ public class AbwesenheitService {
                     "Dieser Monat ist bereits festgeschrieben. Bitte setzen Sie zuerst den Monatsabschluss zurück.");
         }
 
-        abwesenheitRepository.deleteById(abwesenheitId);
+        if (!urlaubBeiKrankheit.wiederUrlaub(abwesenheit)) {
+            abwesenheitRepository.delete(abwesenheit);
+            if (abwesenheit.getTyp() != AbwesenheitsTyp.KRANKHEIT) {
+                krankheitstageEintragen.fuelleFreie(mitarbeiterId, java.util.Set.of(datum));
+            }
+        }
 
         // MonatsSaldo-Cache invalidieren
         monatsSaldoService.invalidiereFuerDatum(mitarbeiterId, datum);

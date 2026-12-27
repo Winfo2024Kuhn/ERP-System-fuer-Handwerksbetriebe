@@ -31,6 +31,7 @@ import lombok.RequiredArgsConstructor;
 public class UrlaubsrueckzugService {
 
     private final UrlaubsantragRepository antraege;
+    private final AntragSperre antragSperre;
     private final UrlaubsantragService urlaubsantraege;
     private final UrlaubsantragPush push;
     private final Clock clock;
@@ -43,7 +44,7 @@ public class UrlaubsrueckzugService {
      */
     @Transactional
     public Urlaubsantrag zurueckziehen(Long antragId, Long mitarbeiterId) {
-        Urlaubsantrag antrag = antraege.findMitSperreById(antragId)
+        Urlaubsantrag antrag = antragSperre.zumAendern(antragId)
                 .filter(a -> a.getMitarbeiter().getId().equals(mitarbeiterId)).orElseThrow(UrlaubsrueckzugService::unbekannt);
         Rueckzug rueckzug = Rueckzug.fuer(antrag);
         if (rueckzug == Rueckzug.BEANTRAGT) {
@@ -99,7 +100,7 @@ public class UrlaubsrueckzugService {
     }
 
     private Urlaubsantrag mitAnfrage(Long antragId) {
-        Urlaubsantrag antrag = antraege.findMitSperreById(antragId).orElseThrow(UrlaubsrueckzugService::unbekannt);
+        Urlaubsantrag antrag = antragSperre.zumAendern(antragId).orElseThrow(UrlaubsrueckzugService::unbekannt);
         if (Rueckzug.fuer(antrag) != Rueckzug.BEANTRAGT) {
             throw new UngueltigeEingabeException("Für diesen Antrag ist kein Zurückziehen beantragt.");
         }

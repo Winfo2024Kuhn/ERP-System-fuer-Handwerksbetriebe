@@ -18,6 +18,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import org.example.kalkulationsprogramm.service.abwesenheit.FesteUhr;
+import org.example.kalkulationsprogramm.service.AntragSperre;
+import org.example.kalkulationsprogramm.service.MonatsSaldoSperre;
 import org.example.kalkulationsprogramm.domain.Abwesenheit;
 import org.example.kalkulationsprogramm.domain.AbwesenheitsTyp;
 import org.example.kalkulationsprogramm.domain.Langzeitkrankmeldung;
@@ -62,8 +65,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
  */
 @DataJpaTest(showSql = false)
 @ExtendWith(OutputCaptureExtension.class)
-@Import({ LangzeitkrankmeldungService.class, UrlaubsantragService.class, AbwesenheitService.class, WerktageRechner.class,
-        KrankheitstagZuordnung.class })
+@Import({ LangzeitkrankmeldungService.class, UrlaubsantragService.class, AntragSperre.class, AbwesenheitService.class, WerktageRechner.class,
+        KrankheitstagZuordnung.class, UrlaubBeiKrankheit.class, Krankheitsstunden.class,
+        FestgeschriebeneMonate.class, MonatsSaldoSperre.class, FesteUhr.class })
 public class LangzeitkrankmeldungJpaTest {
 
     private static final LocalDate BEGINN = LocalDate.of(2025, 10, 1);
@@ -75,6 +79,9 @@ public class LangzeitkrankmeldungJpaTest {
     @Autowired UrlaubsantragService antraege;
     @Autowired AbwesenheitService abwesenheiten;
     @Autowired AbwesenheitRepository abwesenheitRepository;
+    /** Hier geht es nur um von Hand gebuchte Tage; die automatischen prüft {@link KrankheitstageEintragenJpaTest}. */
+    @MockitoBean KrankheitstageEintragen eintragen;
+    @MockitoBean LangzeitkrankmeldungZusatz zusatz;
     @MockitoBean FeiertagService feiertage;
     @MockitoBean ZeitkontoService zeitkonto;
     @MockitoBean TagesSollService tagesSoll;
@@ -170,7 +177,7 @@ public class LangzeitkrankmeldungJpaTest {
         a.setBisDatum(bis);
         em.persist(a);
         neuLaden();
-        antraege.approveAntrag(a.getId());
+        antraege.approveAntrag(a.getId(), null);
     }
 
     // ==================== Tag 43: umstellen ====================

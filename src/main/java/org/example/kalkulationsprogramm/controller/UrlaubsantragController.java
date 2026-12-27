@@ -85,10 +85,14 @@ public class UrlaubsantragController {
         return ResponseEntity.ok(service.getAntraegeByMitarbeiter(eigeneId));
     }
 
+    /**
+     * @param urlaubZurueck nur nötig, wenn bei einer Krankheit Urlaubstage im Zeitraum liegen (sonst 400): {@code true} =
+     *                      Attest liegt vor, sie werden Krankheitstage; {@code false} = der Urlaub bleibt
+     */
     @PutMapping("/api/urlaub/antraege/{id}/approve")
     @NurAdminAmPc(NUR_ADMIN)
-    public ResponseEntity<Urlaubsantrag> approveAntrag(@PathVariable Long id) {
-        return ResponseEntity.ok(mitKlartextFehlern(() -> service.approveAntrag(id)));
+    public ResponseEntity<Urlaubsantrag> approveAntrag(@PathVariable Long id, @RequestParam(required = false) Boolean urlaubZurueck) {
+        return ResponseEntity.ok(mitKlartextFehlern(() -> service.approveAntrag(id, urlaubZurueck)));
     }
 
     @PutMapping("/api/urlaub/antraege/{id}/reject")

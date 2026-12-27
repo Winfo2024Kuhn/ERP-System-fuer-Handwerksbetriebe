@@ -339,6 +339,11 @@ jobs:
       - name: Playwright E2E tests
         run: npm run test:e2e
 
+      # Seitenzustand beim Fehler ins Protokoll (nur Dummy-Daten), auch ohne Artefakt-Download lesbar
+      - name: Seitenzustand bei Fehler anzeigen
+        if: failure()
+        run: find test-results -name error-context.md -exec sh -c 'echo "== $1"; head -c 6000 "$1"' _ {} \;
+
       - name: Upload Playwright results
         if: always()
         uses: actions/upload-artifact@v7

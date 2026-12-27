@@ -235,6 +235,43 @@ describe('GenehmigenAnsicht - Genehmigen, Stornieren und Klartext', () => {
         });
     });
 
+    describe('Krank im Urlaub', () => {
+        const KRANK_IM_URLAUB = { ...ANTRAG_OHNE_HINWEIS, typ: 'KRANKHEIT', urlaubstageImZeitraum: 3 };
+        const oeffne = async (antrag: object = KRANK_IM_URLAUB) => {
+            const { aufrufe } = mockFetchMitAktionen({ antraege: [antrag] });
+            renderSeite();
+            await screen.findByText('Erika Musterfrau');
+            fireEvent.click(screen.getByRole('button', { name: /Genehmigen/ }));
+            return aufrufe;
+        };
+
+        it.each([['Ja, Urlaub zurückgeben', 'true'], ['Nein, Urlaub bleibt', 'false']])('„%s“ genehmigt mit urlaubZurueck=%s', async (knopf, wert) => {
+            const aufrufe = await oeffne();
+            const dialog = await screen.findByRole('dialog', { name: 'Liegt ein Attest vor?' });
+            expect(within(dialog).getByText(/3 Urlaubstage/)).toBeInTheDocument();
+            fireEvent.click(within(dialog).getByRole('button', { name: knopf }));
+            expect(await toastText(/Antrag genehmigt\./)).toBeInTheDocument();
+            expect(aufrufe).toEqual([`/api/urlaub/antraege/2/approve?urlaubZurueck=${wert}`]);
+            expect(screen.queryByRole('dialog')).toBeNull();
+        });
+
+        it('„Abbrechen“ ändert nichts', async () => {
+            const aufrufe = await oeffne({ ...KRANK_IM_URLAUB, urlaubstageImZeitraum: 1 });
+            const dialog = await screen.findByRole('dialog', { name: 'Liegt ein Attest vor?' });
+            expect(within(dialog).getByText(/1 Urlaubstag\b/)).toBeInTheDocument();
+            fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+            expect(screen.queryByRole('dialog')).toBeNull();
+            expect(aufrufe).toEqual([]);
+        });
+
+        it('ohne Urlaub im Zeitraum bleibt es bei der einfachen Rückfrage', async () => {
+            const aufrufe = await oeffne({ ...KRANK_IM_URLAUB, urlaubstageImZeitraum: 0 });
+            fireEvent.click(await within(await screen.findByRole('dialog', { name: 'Genehmigen' })).findByRole('button', { name: 'Genehmigen' }));
+            expect(await toastText(/Antrag genehmigt\./)).toBeInTheDocument();
+            expect(aufrufe).toEqual(['/api/urlaub/antraege/2/approve']);
+        });
+    });
+
     it('storniert einen genehmigten Antrag erst nach Rückfrage über PUT …/storno', async () => {
         const { aufrufe } = mockFetchMitAktionen({ antraege: [ANTRAG_GENEHMIGT], aktion: () => ({ status: 200, body: { ...ANTRAG_GENEHMIGT, status: 'STORNIERT' } }) });
         renderSeite();

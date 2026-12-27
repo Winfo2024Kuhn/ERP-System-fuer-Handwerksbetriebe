@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIncludeProperties;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.OptimisticLock;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -52,6 +53,22 @@ public class Langzeitkrankmeldung {
 
     @Column(length = 500)
     private String notiz;
+
+    /** Vor diesem Tag trägt das Programm nichts ein (Altbestand bei der Einführung); {@code null} = ab {@link #beginn}. */
+    private LocalDate krankheitstageAb;
+
+    /**
+     * Bis zu diesem Tag hat das Programm Krankheitstage geprüft und eingetragen. Zählt nicht für {@link #version}:
+     * Der stündliche Lauf darf niemandem mit offener Seite einen Konflikt melden.
+     */
+    @OptimisticLock(excluded = true)
+    private LocalDate krankheitstageBis;
+
+    /** Gespräch zur Rückkehr angeboten (§ 167 Abs. 2 SGB IX). */
+    private LocalDate bemAngebotenAm;
+
+    /** Ein Admin hat das Attest bestätigt: Urlaubstage in dieser Krankheit werden zu Krankheitstagen (§ 9 BUrlG). */
+    private LocalDate attestBestaetigtAm;
 
     @Version
     private Long version;
