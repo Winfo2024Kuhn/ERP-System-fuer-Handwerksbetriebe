@@ -48,7 +48,10 @@ test('Kalender: Uhrzeitentwürfe und Monatssprung, Pflichtgrund, Monatsauswahl i
     await expect(beginn).toHaveValue('25:99'); expect(writes.filter(w => w.path.includes('/buchungen/'))).toHaveLength(0);
     await beginn.fill('09:05'); await designPruefung(page, info, 'systemeingaben-task9-zeitkalender');
     await page.getByRole('button', { name: 'Alle Speichern', exact: true }).click();
-    await expect.poll(() => writes.find(w => w.path === '/api/zeitverwaltung/buchungen/1')?.body).toMatchObject({ startZeit: '2026-08-03T09:05:00', endeZeit: '2026-08-03T16:00:30' });
+    const gesendeteBuchung = () => writes.find(w => w.path === '/api/zeitverwaltung/buchungen/1')?.body;
+    await expect.poll(gesendeteBuchung).toMatchObject({ startZeit: '2026-08-03T09:05:00' });
+    // Das Ende wurde nicht geändert und geht nicht mit: So behält der Server die Sekunden vom Handy (16:00:30).
+    expect(gesendeteBuchung()).not.toHaveProperty('endeZeit');
     await stubbeZeiterfassungSichtbarkeit(page);
     await page.goto('/zeitbuchungen?mitarbeiterId=1&jahr=2026&monat=8');
     await page.getByText('3', { exact: true }).click({ button: 'right' });
