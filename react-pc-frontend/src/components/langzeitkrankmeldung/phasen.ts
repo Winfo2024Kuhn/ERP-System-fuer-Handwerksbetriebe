@@ -30,9 +30,3 @@ export const PHASEN_BADGE: Record<PhasenTyp, string> = {
     KRANKENGELD: 'bg-blue-100 text-blue-800',
     WIEDEREINGLIEDERUNG: 'bg-teal-100 text-teal-800',
 };
-
-/** Formatiert ein ISO-Datum ("2026-04-01" oder "2026-04-01T00:00:00") als "01.04.2026". */
-export function formatDatum(iso: string): string {
-    const [jahr, monat, tag] = iso.slice(0, 10).split('-');
-    return `${tag}.${monat}.${jahr}`;
-}

@@ -11,10 +11,9 @@ import { useNeueSprachnachrichten } from '../../features/telefon/useNeueSprachna
 import { useKiFunktionAktiv } from '../../features/ki/useKiAktiv';
 import { useZeiterfassungSichtbarkeit } from '../../features/zeiterfassung/useZeiterfassungSichtbarkeit';
 import { useFinanzenSichtbarkeit } from '../../features/finanzen/useFinanzenSichtbarkeit';
-import { FINANZEN_KATEGORIE, NAVIGATION, istZeiterfassungPfad, type NavCategory } from './navigation';
+import { FINANZEN_KATEGORIE, NAVIGATION, NUR_ADMIN_PFADE, istZeiterfassungPfad, type NavCategory } from './navigation';
 
 
-const ADMIN_ONLY_PATHS = new Set(['/firma', '/formulare', '/einstellungen', '/benutzer', '/website', '/arbeitsgaenge']);
 /** Nur mit dem Abteilungs-Recht „Anrufe & Anrufbeantworter" sichtbar. */
 const TELEFON_PATHS = new Set(['/telefon/anrufe', '/telefon/anrufbeantworter']);
 
@@ -42,7 +41,7 @@ export function RibbonNavigation() {
                         ...subgroup,
                         items: subgroup.items.filter((item) =>
                             istFreigegeben(item.href)
-                            && (isAdmin || !ADMIN_ONLY_PATHS.has(item.href))
+                            && (isAdmin || !NUR_ADMIN_PFADE.has(item.href))
                             && (darfTelefon || !TELEFON_PATHS.has(item.href))
                             && (darfZeiterfassung || !istZeiterfassungPfad(item.href))),
                     }))

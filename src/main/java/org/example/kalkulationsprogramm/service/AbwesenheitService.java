@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.service;
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.repository.*;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstagZuordnung;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,10 +28,12 @@ public class AbwesenheitService {
     private final GesamtsaldoRechner gesamtsaldoRechner;
     private final ZeitbuchungRepository zeitbuchungRepository;
     private final TagesSollService tagesSollService;
+    private final KrankheitstagZuordnung krankheitstagZuordnung;
 
     /**
      * Bucht eine Abwesenheit für einen Mitarbeiter an einem bestimmten Tag.
      * Prüft automatisch ob der Tag ein Arbeitstag ist und berechnet die Stunden.
+     * Krankheit während einer langen Krankheit zählt gleich zu deren Phase.
      *
      * @param mitarbeiterId ID des Mitarbeiters
      * @param datum         Tag der Abwesenheit
@@ -145,6 +148,7 @@ public class AbwesenheitService {
             abwesenheit.setNotiz(halberTag ? "Halber Tag (manuell gebucht)" : "Manuell gebucht");
         }
 
+        krankheitstagZuordnung.ordneNeueZu(List.of(abwesenheit));
         Abwesenheit gespeichert = abwesenheitRepository.save(abwesenheit);
 
         // MonatsSaldo-Cache invalidieren

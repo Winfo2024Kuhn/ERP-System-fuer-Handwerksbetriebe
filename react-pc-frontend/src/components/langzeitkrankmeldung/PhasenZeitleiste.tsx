@@ -1,5 +1,6 @@
 import { cn } from '../../lib/utils';
-import { PHASEN_BADGE, PHASEN_LABEL, formatDatum, type Phase } from './phasen';
+import { PHASEN_BADGE, PHASEN_LABEL, type Phase } from './phasen';
+import { formatDatum } from '../../lib/datum';
 
 interface PhasenZeitleisteProps {
     phasen: Phase[];

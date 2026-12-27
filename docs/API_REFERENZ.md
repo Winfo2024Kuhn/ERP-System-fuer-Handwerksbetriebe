@@ -1761,7 +1761,7 @@ Ohne Klassen-Mapping, daher volle Pfade. *(nur Admin)* gilt für PC-Anmeldungen,
 | `PUT` | `/api/urlaub/antraege/{id}/entscheidung-gesehen` | Entscheidung als gelesen markieren *(nur Admin)* |
 | `GET` | `/api/urlaub/resturlaub` | Resturlaub eines Mitarbeiters im Jahr |
 | `GET` | `/api/urlaub/vorschau` | Wie viele Urlaubstage ein Zeitraum kostet und ob der Resturlaub reicht |
-| `GET` | `/api/langzeitkrankmeldungen/urlaubs-hinweise` | Warnung, wenn der Urlaub in eine laufende Krankmeldung fällt |
+| `GET` | `/api/langzeitkrankmeldungen/urlaubs-hinweise` | Warnung, wenn der Urlaub in eine laufende Krankmeldung fällt *(nur Admin, wie der `LangzeitkrankmeldungController`)* |
 | `GET` | `/api/urlaub/typen` | Abwesenheitsarten |
 
 ### UrlaubsrueckzugController
@@ -1799,7 +1799,13 @@ wird wie in der Handy-App (`UrlaubsantragService`). Mit Handy-Token erreichbar s
 
 **Basis-URL:** `/api/langzeitkrankmeldungen`
 
-Ändernde Aufrufe schicken die aktuelle `version` mit.
+Alles *(nur Admin)*, vom Handy aus nicht erreichbar. Ohne Admin-Recht `403` mit
+`{message: "Lange Krankheiten sieht und ändert nur ein Admin."}`. Die eigene Phase sieht jeder in der
+Handy-App (`/api/zeiterfassung/mein/langzeitkrankmeldung`).
+
+Ändernde Aufrufe schicken die aktuelle `version` mit. Die Antwort enthält `umstellungFaellig`: `true`,
+wenn die Meldung läuft, `lohnfortzahlungBis` vorbei ist und noch keine Phase auf die Lohnfortzahlung
+folgt; `aktuellePhaseTyp` und `aktuellePhaseLabel` sind dann `null`.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
@@ -1807,12 +1813,12 @@ wird wie in der Handy-App (`UrlaubsantragService`). Mit Handy-Token erreichbar s
 | `GET` | `/{id}` | Einzelne Meldung |
 | `POST` | `/` | Meldung anlegen |
 | `PUT` | `/{id}` | Meldung ändern |
-| `PUT` | `/{id}/beenden` | Meldung beenden (`ende`) |
-| `PUT` | `/{id}/oeffnen` | Beendete Meldung wieder öffnen |
+| `PUT` | `/{id}/beenden` | Meldung beenden. `ende` = letzter Krankheitstag, jeder Tag ab Beginn bis höchstens ein Jahr ab heute (sonst `400`). Spätere Phasen entfallen, laufende oder länger geplante enden an diesem Tag |
+| `PUT` | `/{id}/oeffnen` | Beendete Meldung wieder öffnen. Letzte Phase wieder offen, eine Lohnfortzahlung endet wieder an `lohnfortzahlungBis`; entfallene Phasen kommen nicht zurück |
 | `PUT` | `/{id}/abbrechen` | Meldung abbrechen |
-| `POST` | `/{id}/phasen` | Phase hinzufügen |
+| `POST` | `/{id}/phasen` | Phase hinzufügen. Beginnt sie mitten in der letzten Phase einer laufenden Meldung, endet diese am Vortag; Beginn vor oder am Beginn der letzten Phase und Lücken werden abgelehnt |
 | `PUT` | `/{id}/phasen/{phasenId}` | Phase ändern |
-| `DELETE` | `/{id}/phasen/{phasenId}` | Phase löschen |
+| `DELETE` | `/{id}/phasen/{phasenId}` | Phase löschen. War es bei einer laufenden Meldung die letzte, gilt die davor wieder länger: Lohnfortzahlung bis `lohnfortzahlungBis`, Krankengeld offen, eine Stufe der Wiedereingliederung offen, wenn sie genau am Vortag endete |
 
 ### LohnStammdatenController
 

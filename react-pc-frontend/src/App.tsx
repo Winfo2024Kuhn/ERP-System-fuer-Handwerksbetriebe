@@ -132,7 +132,7 @@ const router = createBrowserRouter(createRoutesFromElements(
                 <Route path="/zeitkonten" element={<Seite><ZeiterfassungZeitkonten /></Seite>} />
                 <Route path="/feiertage" element={<Seite><ZeiterfassungFeiertage /></Seite>} />
                 <Route path="/urlaubsantraege" element={<Seite><Urlaubsantraege /></Seite>} />
-                <Route path="/langzeitkrankmeldungen" element={<Seite><Langzeitkrankmeldungen /></Seite>} />
+                <Route path="/langzeitkrankmeldungen" element={<RequireAdmin><Seite><Langzeitkrankmeldungen /></Seite></RequireAdmin>} />
                 {/* Die Rechte sind in die Einstellungen umgezogen; alte Links und Lesezeichen landen im Reiter. */}
                 <Route path="/abteilung-berechtigungen" element={<Navigate to="/einstellungen#berechtigungen" replace />} />
                 <Route path="/firma" element={<RequireAdmin><Seite><FirmaEditor /></Seite></RequireAdmin>} />

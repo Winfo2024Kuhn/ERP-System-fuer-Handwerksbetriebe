@@ -35,6 +35,14 @@ export function parseIsoDatum(value: string): Date | null {
     return isoDatum(datum) === value ? datum : null;
 }
 
+/** ISO-Datum plus Tage (negativ = zurück), z. B. Rechnungsdatum + Zahlungsziel; `null` ohne gültiges Datum. */
+export function plusTage(datum: string, tage: number): string | null {
+    const start = parseIsoDatum(datum);
+    if (!start) return null;
+    start.setDate(start.getDate() + tage);
+    return isoDatum(start);
+}
+
 /**
  * Wandelt eine deutsche Eingabe in ein ISO-Datum. Akzeptiert `9.9.1967`,
  * `09.09.1967` und `09091967`; zweistellige Jahre werden bewusst NICHT

@@ -35,9 +35,12 @@ function json(route: Route, body: unknown, status = 200) {
 }
 
 const AUTH_ME = {
-    id: 1, username: 'anna.buero', displayName: 'Anna Büro',
-    active: true, roles: ['USER'], admin: false, requiresInitialSetup: false,
+    id: 1, username: 'max.mustermann', displayName: 'Max Mustermann',
+    active: true, roles: ['ADMIN'], admin: true, requiresInitialSetup: false,
 };
+const AUTH_ME_OHNE_ADMIN = { ...AUTH_ME, roles: ['USER'], admin: false };
+/** Alle Beispieldaten passen zu diesem Tag. */
+const HEUTE = '2026-03-30T12:00:00';
 const NOTIFICATIONS_LEER = { totalCount: 0, categories: [], recentItems: [] };
 
 const PHASE_LOHNFORTZAHLUNG = {
@@ -45,21 +48,8 @@ const PHASE_LOHNFORTZAHLUNG = {
     typ: 'LOHNFORTZAHLUNG',
     label: 'Lohnfortzahlung durch den Betrieb',
     vonDatum: '2026-03-01',
-    bisDatum: '2026-03-31',
+    bisDatum: '2026-04-11',
     stundenProTag: null,
-};
-
-// Befund 1: halbe Stunde, damit ein Ruecksprung auf den englischen
-// Dezimalpunkt ("4.5 Std. pro Tag" statt "4,5 Std. pro Tag") hier sichtbar
-// rot wird -- die Ganzzahl 2 aus PHASE_LOHNFORTZAHLUNG-Faellen deckt das
-// nicht ab (2 sieht in beiden Formaten gleich aus).
-const PHASE_WIEDEREINGLIEDERUNG = {
-    id: 101,
-    typ: 'WIEDEREINGLIEDERUNG',
-    label: 'Wiedereingliederung',
-    vonDatum: '2026-04-01',
-    bisDatum: null,
-    stundenProTag: 4.5,
 };
 
 const MELDUNG_KURZ = {
@@ -73,6 +63,7 @@ const MELDUNG_KURZ = {
     lohnfortzahlungBis: '2026-04-11',
     notiz: null,
     version: 3,
+    umstellungFaellig: false,
     aktuellePhaseTyp: 'LOHNFORTZAHLUNG',
     aktuellePhaseLabel: 'Lohnfortzahlung durch den Betrieb',
     restTageLohnfortzahlung: 12,
@@ -92,10 +83,36 @@ const MELDUNG_LANGER_NAME = {
     id: 2,
     mitarbeiterId: 11,
     mitarbeiterName: `${LANGER_NACHNAME}, Erika`,
+    beginn: '2026-02-01',
     lohnfortzahlungBis: '2026-03-14',
-    restTageLohnfortzahlung: -3,
+    // So antwortet der Server nach Tag 42 ohne Folgephase: keine aktuelle Phase.
+    umstellungFaellig: true,
+    aktuellePhaseTyp: null,
+    aktuellePhaseLabel: null,
+    restTageLohnfortzahlung: -16,
     geplanteRueckkehr: null,
-    phasen: [PHASE_LOHNFORTZAHLUNG, PHASE_WIEDEREINGLIEDERUNG],
+    phasen: [{ ...PHASE_LOHNFORTZAHLUNG, id: 102, vonDatum: '2026-02-01', bisDatum: '2026-03-14' }],
+};
+
+// Alle drei Abschnitte. Die halbe Stunde (4.5) deckt den Rücksprung auf den
+// englischen Dezimalpunkt auf („4.5 Std.“ statt „4,5 Std.“).
+const MELDUNG_STUFENPLAN = {
+    ...MELDUNG_KURZ,
+    id: 4,
+    mitarbeiterId: 13,
+    mitarbeiterName: 'Beispiel, Petra',
+    beginn: '2026-01-12',
+    lohnfortzahlungBis: '2026-02-22',
+    aktuellePhaseTyp: 'WIEDEREINGLIEDERUNG',
+    aktuellePhaseLabel: 'Wiedereingliederung',
+    restTageLohnfortzahlung: -36,
+    heuteGeplanteStunden: 4.5,
+    geplanteRueckkehr: null,
+    phasen: [
+        { ...PHASE_LOHNFORTZAHLUNG, id: 103, vonDatum: '2026-01-12', bisDatum: '2026-02-22' },
+        { id: 104, typ: 'KRANKENGELD', label: 'Krankengeld der Krankenkasse', vonDatum: '2026-02-23', bisDatum: '2026-03-22', stundenProTag: null },
+        { id: 105, typ: 'WIEDEREINGLIEDERUNG', label: 'Wiedereingliederung', vonDatum: '2026-03-23', bisDatum: null, stundenProTag: 4.5 },
+    ],
 };
 
 // Befund 3: eine abgeschlossene Meldung ohne aktuelle Phase (Befund 4:
@@ -110,13 +127,14 @@ const MELDUNG_BEENDET = {
     statusLabel: 'Abgeschlossen',
     version: 5,
     aktuellePhaseTyp: null,
-    aktuellePhaseLabel: 'Keine aktuelle Phase',
+    aktuellePhaseLabel: null,
     geplanteRueckkehr: null,
     phasen: [],
 };
 
-async function stubApi(page: import('@playwright/test').Page) {
-    await page.route('**/api/auth/me', (route) => json(route, AUTH_ME));
+async function stubApi(page: import('@playwright/test').Page, ich = AUTH_ME) {
+    await page.clock.setFixedTime(new Date(HEUTE));
+    await page.route('**/api/auth/me', (route) => json(route, ich));
     await page.route('**/api/notifications/summary', (route) => json(route, NOTIFICATIONS_LEER));
     await page.route('**/api/mitarbeiter', (route) =>
         json(route, [{ id: 10, vorname: 'Max', nachname: 'Mustermann', aktiv: true }]));
@@ -127,8 +145,10 @@ async function stubApi(page: import('@playwright/test').Page) {
         json(route, { ...MELDUNG_LANGER_NAME, stufenplanTage: [] }));
     await page.route('**/api/langzeitkrankmeldungen/3', (route) =>
         json(route, { ...MELDUNG_BEENDET, stufenplanTage: [] }));
+    await page.route('**/api/langzeitkrankmeldungen/4', (route) =>
+        json(route, { ...MELDUNG_STUFENPLAN, stufenplanTage: [] }));
     await page.route('**/api/langzeitkrankmeldungen?status=**', (route) =>
-        json(route, [MELDUNG_KURZ, MELDUNG_LANGER_NAME, MELDUNG_BEENDET]));
+        json(route, [MELDUNG_KURZ, MELDUNG_LANGER_NAME, MELDUNG_BEENDET, MELDUNG_STUFENPLAN]));
 }
 
 test('Lange Krankheit ueber das Menue erreichen, Karte aufklappen und die Zeitleiste sehen', async ({ page }, testInfo) => {
@@ -146,20 +166,24 @@ test('Lange Krankheit ueber das Menue erreichen, Karte aufklappen und die Zeitle
     // Der 42-Tage-Hinweis in beiden Varianten: Rest-Tage und ueberfaellig.
     await expect(page.getByText('Noch 12 Tage Lohnfortzahlung')).toBeVisible();
     await expect(page.getByText(/Lohnfortzahlung endete am 14\.03\.2026/)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Auf Krankengeld umstellen' })).toBeVisible();
-
-    // Karte mit dem langen Nachnamen aufklappen -> Zeitleiste sichtbar.
     const karte = page.locator('[data-meldung-id="2"]');
+    await expect(karte.getByText('Lohnfortzahlung vorbei')).toBeVisible();
+    // Nur dort, wo wirklich umgestellt werden muss.
+    await expect(page.getByRole('button', { name: 'Auf Krankengeld umstellen' })).toHaveCount(1);
+    await designPruefung(page, testInfo, 'lange-krankheit-liste', {
+        primaerAktion: karte.getByRole('button', { name: 'Auf Krankengeld umstellen' }),
+    });
+
+    // Alle Abschnitte in der Zeitleiste.
+    const stufenplan = page.locator('[data-meldung-id="4"]');
+    await stufenplan.getByRole('button', { name: 'Details anzeigen' }).click();
+    await expect(stufenplan.getByTestId('phase-103').getByText('Lohnfortzahlung durch den Betrieb')).toBeVisible();
+    await expect(stufenplan.getByTestId('phase-105').getByText('4,5 Std. pro Tag')).toBeVisible();
+    await expect(stufenplan.getByText('Läuft gerade')).toBeVisible();
+
+    // Karte mit dem langen Nachnamen aufklappen.
     await karte.getByRole('button', { name: 'Details anzeigen' }).click();
     await expect(karte.getByText('Verlauf')).toBeVisible();
-    await expect(karte.getByText('Läuft gerade')).toBeVisible();
-    // Das Badge steht sowohl im Kartenkopf als auch in der Zeitleiste --
-    // gezielt auf den Zeitleisten-Eintrag pruefen (Vorbild aus Task 14:
-    // data-testid="phase-<id>" in PhasenZeitleiste.tsx).
-    await expect(karte.getByTestId('phase-100').getByText('Lohnfortzahlung durch den Betrieb')).toBeVisible();
-    // Befund 1 (Nachbesserung Abschnitt 5, BLOCKER): 4,5 Std. mit deutschem
-    // Komma, nicht "4.5 Std." mit englischem Punkt.
-    await expect(karte.getByTestId('phase-101').getByText('4,5 Std. pro Tag')).toBeVisible();
 
     // Umbruch-Sicherheitsnetz: der lange Nachname bleibt in seinem Kasten.
     // scrollWidth/clientWidth, nicht boundingBox() (kriterien.md:
@@ -213,9 +237,8 @@ test('"Doch noch krank" erscheint nur bei einer abgeschlossenen Meldung, ein Ver
     await karteBeendet.getByRole('button', { name: 'Details anzeigen' }).click();
     const dochNochKrank = karteBeendet.getByRole('button', { name: 'Doch noch krank' });
     await expect(dochNochKrank).toBeVisible();
-    // Befund 4: aktuellePhaseTyp null (keine aktuelle Phase) darf kein
-    // kaputtes ("undefined") Badge zeigen, sondern einen sauberen Fallback.
-    await expect(karteBeendet.getByText('Keine aktuelle Phase')).toBeVisible();
+    // Ohne aktuelle Phase steht nur der Stand da, kein leeres Schild.
+    await expect(karteBeendet.getByTestId('schilder')).toHaveText('Abgeschlossen');
 
     await designPruefung(page, testInfo, 'lange-krankheit-beendet', { primaerAktion: dochNochKrank });
 
@@ -269,4 +292,58 @@ test('"Auf Krankengeld umstellen" öffnet einen Dialog mit Vorgabedatum und send
     await expect(page.getByText('Auf Krankengeld umgestellt.')).toBeVisible();
     expect(phasenBodies).toEqual([{ typ: 'KRANKENGELD', vonDatum: '2026-03-15', bisDatum: null, stundenProTag: null }]);
     await expect(dialog).toHaveCount(0);
+});
+
+// Fehler B: Der Knopf schickte immer heute als letzten Krankheitstag und sagte zugleich „ab heute im Einsatz“.
+test('„Wieder voll im Einsatz“ fragt den ersten Arbeitstag ab und schickt den Vortag; ein Fehler lässt die Eingabe stehen', async ({ page }, testInfo) => {
+    await stubApi(page);
+    const enden: (string | null)[] = [];
+    await page.route('**/api/langzeitkrankmeldungen/2/beenden**', (route) => {
+        enden.push(new URL(route.request().url()).searchParams.get('ende'));
+        return enden.length === 1
+            ? json(route, { message: 'Der Server hat das Datum abgelehnt.' }, 400)
+            : json(route, { ...MELDUNG_LANGER_NAME, status: 'BEENDET' });
+    });
+    await stubbeZeiterfassungSichtbarkeit(page);
+    await page.goto('/langzeitkrankmeldungen');
+    const karte = page.locator('[data-meldung-id="2"]');
+    await karte.getByRole('button', { name: 'Details anzeigen' }).click();
+    await karte.getByRole('button', { name: 'Wieder voll im Einsatz' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Wieder voll im Einsatz' });
+    const abschliessen = dialog.getByRole('button', { name: 'Krankmeldung abschließen' });
+    await expect(dialog.getByText('Letzter Krankheitstag: 29.03.2026')).toBeVisible();
+    await expect(dialog.getByText(/Die Tage nach dem 14\.03\.2026 sind noch nicht auf Krankengeld umgestellt/)).toBeVisible();
+    await designPruefung(page, testInfo, 'lange-krankheit-beenden-dialog', { primaerAktion: abschliessen });
+
+    await dialog.getByRole('button', { name: 'Mehr zu: Erster Arbeitstag' }).click();
+    await expect(page.getByRole('dialog', { name: 'Erster Arbeitstag', exact: true })).toContainText('Die Krankmeldung endet am Tag davor.');
+    await designPruefung(page, testInfo, 'lange-krankheit-beenden-info');
+    await page.keyboard.press('Escape');
+
+    // Anderer Tag: Der Vortag läuft mit, der Hinweis entfällt, wenn alles in die Lohnfortzahlung passt.
+    await dialog.getByRole('button', { name: 'Erster Arbeitstag', exact: true }).click();
+    await page.getByRole('button', { name: '15.03.2026', exact: true }).click();
+    await expect(dialog.getByText('Letzter Krankheitstag: 14.03.2026')).toBeVisible();
+    await expect(dialog.getByText(/noch nicht auf Krankengeld umgestellt/)).toHaveCount(0);
+
+    await abschliessen.click();
+    await expect(page.getByText('Der Server hat das Datum abgelehnt.')).toBeVisible();
+    await expect(dialog.getByText('Letzter Krankheitstag: 14.03.2026')).toBeVisible();
+
+    await abschliessen.click();
+    await expect(page.getByText('Krankmeldung abgeschlossen.')).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    expect(enden).toEqual(['2026-03-14', '2026-03-14']);
+});
+
+test('ohne Admin-Recht fehlt der Menüpunkt und die Adresse führt zu den Projekten', async ({ page }) => {
+    await stubApi(page, AUTH_ME_OHNE_ADMIN);
+    await stubbeZeiterfassungSichtbarkeit(page);
+    await page.goto('/langzeitkrankmeldungen');
+    await expect(page).toHaveURL(/\/projekte$/);
+
+    await page.getByRole('button', { name: 'Zeiterfassung', exact: true }).click();
+    await expect(page.getByRole('link', { name: 'Urlaubsanträge' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Lange Krankheit' })).toHaveCount(0);
 });

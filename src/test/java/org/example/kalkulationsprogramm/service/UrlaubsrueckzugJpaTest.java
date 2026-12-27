@@ -34,6 +34,7 @@ import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
 import org.example.kalkulationsprogramm.repository.AbwesenheitRepository;
 import org.example.kalkulationsprogramm.service.abwesenheit.AbwesenheitVorschlag;
 import org.example.kalkulationsprogramm.service.abwesenheit.FesteUhr;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstagZuordnung;
 import org.example.kalkulationsprogramm.service.meinurlaub.MeinUrlaubService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -51,8 +52,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 /** Anträge zurückziehen mit echter Datenbank (H2) und echter Storno- und Urlaubskonto-Rechnung. Heute: 01.12.2026. */
 @DataJpaTest(showSql = false)
-@Import({ MeinUrlaubService.class, UrlaubsrueckzugService.class, UrlaubsantragService.class, UrlaubskontoService.class,
-        UrlaubstageRechner.class, WerktageRechner.class, AbwesenheitVorschlag.class, AngemeldetesProfil.class,
+@Import({ MeinUrlaubService.class, UrlaubsrueckzugService.class, UrlaubsantragService.class, KrankheitstagZuordnung.class,
+        UrlaubskontoService.class, UrlaubstageRechner.class, WerktageRechner.class, AbwesenheitVorschlag.class, AngemeldetesProfil.class,
         EmailSignatureService.class, FesteUhr.class })
 public class UrlaubsrueckzugJpaTest {
 

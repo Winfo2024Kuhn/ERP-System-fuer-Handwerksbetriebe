@@ -4,11 +4,11 @@ import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.dto.Langzeitkrankmeldung.LangzeitkrankmeldungDto;
 import org.example.kalkulationsprogramm.dto.Langzeitkrankmeldung.StufenplanTagDto;
 import org.example.kalkulationsprogramm.repository.*;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstagZuordnung;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -56,7 +56,6 @@ class LangzeitkrankmeldungServiceTest {
     @Mock
     private MonatsSaldoService monatsSaldoService;
 
-    @InjectMocks
     private LangzeitkrankmeldungService service;
 
     private static final Long MITARBEITER_ID = 1L;
@@ -66,6 +65,9 @@ class LangzeitkrankmeldungServiceTest {
 
     @BeforeEach
     void setUp() {
+        service = new LangzeitkrankmeldungService(repository, phaseRepository, mitarbeiterRepository, anmeldeCodes,
+                zeitbuchungRepository, zeitkontoService, tagesSollService, monatsSaldoService,
+                new KrankheitstagZuordnung(abwesenheitRepository, phaseRepository));
         mitarbeiter = new Mitarbeiter();
         mitarbeiter.setId(MITARBEITER_ID);
         mitarbeiter.setVorname("Max");
@@ -227,7 +229,7 @@ class LangzeitkrankmeldungServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void anlegen_VerknuepftAbwesenheitenMitPhaseUndSetztFkFuerTageAusserhalbAufNull() {
+    void anlegen_VerknuepftAbwesenheitenMitPhaseUndLaesstTageAndererMeldungenStehen() {
         when(mitarbeiterRepository.findById(MITARBEITER_ID)).thenReturn(Optional.of(mitarbeiter));
         when(repository.findUeberlappende(eq(MITARBEITER_ID), any(), any())).thenReturn(List.of());
         when(repository.save(any(Langzeitkrankmeldung.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -238,15 +240,18 @@ class LangzeitkrankmeldungServiceTest {
         innerhalb.setTyp(AbwesenheitsTyp.KRANKHEIT);
         innerhalb.setStunden(new BigDecimal("8.00"));
 
-        // Bereits an eine andere Phase gekoppelt - liegt nach lohnfortzahlungBis
-        // (4/11) und muss deshalb entkoppelt werden.
+        // Gehoert zu einer anderen Meldung und liegt nach lohnfortzahlungBis
+        // (4/11): die Zuordnung dort bleibt unangetastet.
+        Langzeitkrankmeldung andereMeldung = new Langzeitkrankmeldung();
+        andereMeldung.setId(2L);
+        LangzeitkrankmeldungPhase anderePhase = new LangzeitkrankmeldungPhase();
         Abwesenheit ausserhalb = new Abwesenheit();
         ausserhalb.setMitarbeiter(mitarbeiter);
         ausserhalb.setDatum(LocalDate.of(2020, 4, 20));
         ausserhalb.setTyp(AbwesenheitsTyp.KRANKHEIT);
         ausserhalb.setStunden(new BigDecimal("8.00"));
-        ausserhalb.setLangzeitkrankmeldung(new Langzeitkrankmeldung());
-        ausserhalb.setLangzeitkrankmeldungPhase(new LangzeitkrankmeldungPhase());
+        ausserhalb.setLangzeitkrankmeldung(andereMeldung);
+        ausserhalb.setLangzeitkrankmeldungPhase(anderePhase);
 
         when(abwesenheitRepository.findByMitarbeiterIdAndTypAndDatumBetween(eq(MITARBEITER_ID),
                 eq(AbwesenheitsTyp.KRANKHEIT), any(), any())).thenReturn(List.of(innerhalb, ausserhalb));
@@ -256,12 +261,12 @@ class LangzeitkrankmeldungServiceTest {
 
         assertEquals(ergebnis, innerhalb.getLangzeitkrankmeldung());
         assertEquals(ergebnis.getPhasen().get(0), innerhalb.getLangzeitkrankmeldungPhase());
-        assertNull(ausserhalb.getLangzeitkrankmeldung());
-        assertNull(ausserhalb.getLangzeitkrankmeldungPhase());
+        assertSame(andereMeldung, ausserhalb.getLangzeitkrankmeldung());
+        assertSame(anderePhase, ausserhalb.getLangzeitkrankmeldungPhase());
 
         ArgumentCaptor<List<Abwesenheit>> captor = ArgumentCaptor.forClass(List.class);
         org.mockito.Mockito.verify(abwesenheitRepository).saveAll(captor.capture());
-        assertEquals(2, captor.getValue().size());
+        assertEquals(List.of(innerhalb), captor.getValue());
     }
 
     // ==================== aendern ====================
@@ -289,9 +294,10 @@ class LangzeitkrankmeldungServiceTest {
         Langzeitkrankmeldung meldung = meldungMitLohnfortzahlung(LocalDate.of(2020, 3, 1), LocalDate.of(2020, 4, 11));
         when(repository.findMitPhasenById(1L)).thenReturn(Optional.of(meldung));
 
+        // Beginnt am selben Tag wie die letzte Phase: dafuer kann sie nicht am Vortag enden.
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> service.phaseHinzufuegen(1L, LangzeitkrankmeldungPhaseTyp.KRANKENGELD,
-                        LocalDate.of(2020, 4, 5), null, null));
+                        LocalDate.of(2020, 3, 1), null, null));
 
         assertTrue(ex.getMessage().toLowerCase().contains("überlapp"));
     }
@@ -478,7 +484,7 @@ class LangzeitkrankmeldungServiceTest {
     }
 
     @Test
-    void wiederEroeffnen_AusBEENDET_OeffnetLetztePhaseWieder() {
+    void wiederEroeffnen_AusBEENDET_LohnfortzahlungEndetWiederAmStichtag() {
         Langzeitkrankmeldung meldung = meldungMitStatus(LangzeitkrankmeldungStatus.BEENDET, LocalDate.of(2020, 5, 1));
         when(repository.findMitPhasenById(1L)).thenReturn(Optional.of(meldung));
         when(repository.findUeberlappende(eq(MITARBEITER_ID), any(), any())).thenReturn(List.of());
@@ -490,7 +496,7 @@ class LangzeitkrankmeldungServiceTest {
 
         assertEquals(LangzeitkrankmeldungStatus.LAUFEND, ergebnis.getStatus());
         assertNull(ergebnis.getEnde());
-        assertNull(ergebnis.getPhasen().get(0).getBisDatum());
+        assertEquals(LocalDate.of(2020, 4, 11), ergebnis.getPhasen().get(0).getBisDatum());
     }
 
     @Test

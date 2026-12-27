@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.service;
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.repository.*;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstagZuordnung;
 import org.example.kalkulationsprogramm.util.SeitenAnfrage;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -37,6 +38,7 @@ public class UrlaubsantragService {
     private final LangzeitkrankmeldungService langzeitkrankmeldungService;
     private final UrlaubskontoService urlaubskontoService;
     private final UrlaubsantragPush push;
+    private final KrankheitstagZuordnung krankheitstagZuordnung;
 
     /**
      * Erstellt einen neuen Urlaubsantrag.
@@ -87,22 +89,7 @@ public class UrlaubsantragService {
 
         // Bei Geschäftsführern wird der Urlaub direkt genehmigt und Abwesenheiten mit 0 Stunden erfasst
         if (istGf) {
-            AbwesenheitsTyp abwesenheitsTyp = toAbwesenheitsTyp(savedAntrag.getTyp());
-            List<LocalDate> buchungstage = werktageRechner.werktageOhneFeiertage(von, bis);
-
-            for (LocalDate date : buchungstage) {
-                if (!abwesenheitRepository.existsByMitarbeiterIdAndDatumAndTyp(
-                        mitarbeiterId, date, abwesenheitsTyp)) {
-                    Abwesenheit abwesenheit = new Abwesenheit();
-                    abwesenheit.setMitarbeiter(mitarbeiter);
-                    abwesenheit.setUrlaubsantrag(savedAntrag);
-                    abwesenheit.setTyp(abwesenheitsTyp);
-                    abwesenheit.setDatum(date);
-                    abwesenheit.setStunden(BigDecimal.ZERO);
-                    abwesenheit.setNotiz(savedAntrag.getTyp().name() + " (GF-Eintrag)");
-                    abwesenheitRepository.save(abwesenheit);
-                }
-            }
+            bucheTage(savedAntrag, werktageRechner.werktageOhneFeiertage(von, bis), Map.of(), " (GF-Eintrag)");
             invalidiereBetroffeneMonate(mitarbeiterId, von, bis);
         }
 
@@ -123,6 +110,32 @@ public class UrlaubsantragService {
     }
 
     /**
+     * Trägt die Tage eines Antrags als Abwesenheit ein; Tage, die es mit dieser Art schon gibt, bleiben.
+     * Krankheitstage während einer langen Krankheit zählen gleich zu deren Phase. Ohne Eintrag in
+     * {@code stundenJeTag} werden 0 Stunden gebucht (Geschäftsführer).
+     */
+    private void bucheTage(Urlaubsantrag antrag, List<LocalDate> tage, Map<LocalDate, BigDecimal> stundenJeTag,
+            String notizZusatz) {
+        AbwesenheitsTyp typ = toAbwesenheitsTyp(antrag.getTyp());
+        List<Abwesenheit> neue = new java.util.ArrayList<>();
+        for (LocalDate tag : tage) {
+            if (abwesenheitRepository.existsByMitarbeiterIdAndDatumAndTyp(antrag.getMitarbeiter().getId(), tag, typ)) {
+                continue;
+            }
+            Abwesenheit abwesenheit = new Abwesenheit();
+            abwesenheit.setMitarbeiter(antrag.getMitarbeiter());
+            abwesenheit.setUrlaubsantrag(antrag);
+            abwesenheit.setTyp(typ);
+            abwesenheit.setDatum(tag);
+            abwesenheit.setStunden(stundenJeTag.getOrDefault(tag, BigDecimal.ZERO));
+            abwesenheit.setNotiz(antrag.getTyp().name() + notizZusatz);
+            neue.add(abwesenheit);
+        }
+        krankheitstagZuordnung.ordneNeueZu(neue);
+        neue.forEach(abwesenheitRepository::save);
+    }
+
+    /**
      * Genehmigt einen Urlaubsantrag und erstellt entsprechende
      * Abwesenheits-Einträge.
      *
@@ -139,9 +152,6 @@ public class UrlaubsantragService {
         if (antrag.getStatus() != Urlaubsantrag.Status.OFFEN) {
             throw new IllegalStateException("Nur offene Anträge können genehmigt werden");
         }
-
-        // AbwesenheitsTyp ermitteln
-        AbwesenheitsTyp abwesenheitsTyp = toAbwesenheitsTyp(antrag.getTyp());
 
         boolean istGf = Boolean.TRUE.equals(antrag.getMitarbeiter().getIstGeschaeftsfuehrer());
 
@@ -176,27 +186,9 @@ public class UrlaubsantragService {
                 : tagesSollService.arbeitsSollJeTag(
                         antrag.getMitarbeiter().getId(), antrag.getVonDatum(), antrag.getBisDatum());
 
-        // Zeitraum iterieren und Abwesenheiten erstellen
-        for (LocalDate date : buchungstage) {
-            BigDecimal sollStunden = istGf ? BigDecimal.ZERO : sollStundenJeTag.getOrDefault(date, BigDecimal.ZERO);
-
-            if (istGf || sollStunden.compareTo(BigDecimal.ZERO) > 0) {
-                // Prüfen ob bereits Abwesenheit für diesen Tag existiert
-                if (!abwesenheitRepository.existsByMitarbeiterIdAndDatumAndTyp(
-                        antrag.getMitarbeiter().getId(), date, abwesenheitsTyp)) {
-
-                    Abwesenheit abwesenheit = new Abwesenheit();
-                    abwesenheit.setMitarbeiter(antrag.getMitarbeiter());
-                    abwesenheit.setUrlaubsantrag(antrag);
-                    abwesenheit.setTyp(abwesenheitsTyp);
-                    abwesenheit.setDatum(date);
-                    abwesenheit.setStunden(sollStunden);
-                    abwesenheit.setNotiz(antrag.getTyp().name() + (istGf ? " (GF-Eintrag)" : (" (Antrag #" + antrag.getId() + ")")));
-
-                    abwesenheitRepository.save(abwesenheit);
-                }
-            }
-        }
+        List<LocalDate> tage = istGf ? buchungstage : buchungstage.stream()
+                .filter(tag -> sollStundenJeTag.getOrDefault(tag, BigDecimal.ZERO).signum() > 0).toList();
+        bucheTage(antrag, tage, sollStundenJeTag, istGf ? " (GF-Eintrag)" : " (Antrag #" + antrag.getId() + ")");
 
         antrag.setStatus(Urlaubsantrag.Status.GENEHMIGT);
         markiereEntscheidung(antrag);

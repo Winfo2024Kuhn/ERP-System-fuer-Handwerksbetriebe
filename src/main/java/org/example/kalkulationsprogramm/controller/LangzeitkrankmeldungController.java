@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.example.kalkulationsprogramm.config.NurAdminAmPc;
 import org.example.kalkulationsprogramm.domain.Langzeitkrankmeldung;
 import org.example.kalkulationsprogramm.domain.LangzeitkrankmeldungStatus;
 import org.example.kalkulationsprogramm.dto.Langzeitkrankmeldung.LangzeitkrankmeldungAnlegenRequest;
@@ -35,15 +36,17 @@ import java.util.Objects;
  * unter {@code /api/zeiterfassung/**} gibt es fuer dieses Feature keine
  * schreibenden Endpunkte.
  *
- * <p>Alle Pfade liegen unter {@code /api/langzeitkrankmeldungen} und greifen
- * damit automatisch unter die Standardregel {@code .anyRequest().authenticated()}
- * der {@code apiFilterChain} ({@code config/SecurityConfig.java}, Zeile 225) -
- * keine SecurityConfig-Aenderung noetig.
+ * <p>Alle Endpunkte sind nur fuer Admins ({@link NurAdminAmPc} am Controller),
+ * alle anderen bekommen 403. Ohne Anmeldung antwortet die {@code apiFilterChain}
+ * mit 401.
  */
+@NurAdminAmPc(LangzeitkrankmeldungController.NUR_ADMIN)
 @RestController
 @RequestMapping("/api/langzeitkrankmeldungen")
 @RequiredArgsConstructor
 public class LangzeitkrankmeldungController {
+
+    static final String NUR_ADMIN = "Lange Krankheiten sieht und ändert nur ein Admin.";
 
     private final LangzeitkrankmeldungService service;
 
@@ -99,6 +102,7 @@ public class LangzeitkrankmeldungController {
         }
     }
 
+    /** {@code ende} ist der letzte Krankheitstag: jeder Tag ab Beginn, auch vor Ende der Lohnfortzahlung. */
     @PutMapping("/{id}/beenden")
     public ResponseEntity<?> beenden(@PathVariable Long id,
             @RequestParam LocalDate ende,

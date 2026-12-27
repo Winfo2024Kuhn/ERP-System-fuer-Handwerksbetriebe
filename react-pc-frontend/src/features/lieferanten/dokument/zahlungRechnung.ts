@@ -2,18 +2,10 @@
  * Zahlungsziel, Skonto und gezahlter Betrag einer Lieferantenrechnung.
  * Reine Funktionen ohne React; Datumswerte als `YYYY-MM-DD` in lokaler Zeit.
  */
-import { isoDatum, parseIsoDatum } from '../../../lib/datum';
+import { parseIsoDatum } from '../../../lib/datum';
 import { rundeAufCent } from '../../../lib/dezimalZahl';
 
 const TAG_MS = 24 * 60 * 60 * 1000;
-
-/** Datum + Tage, z. B. Rechnungsdatum + Zahlungsziel; `null` ohne gültiges Datum. */
-export function plusTage(datum: string, tage: number): string | null {
-    const start = parseIsoDatum(datum);
-    if (!start) return null;
-    start.setDate(start.getDate() + tage);
-    return isoDatum(start);
-}
 
 /** Tage von `von` bis `bis` (Kalendertage, ohne Versatz durch die Zeitumstellung). */
 export function tageZwischen(von: string, bis: string): number | null {

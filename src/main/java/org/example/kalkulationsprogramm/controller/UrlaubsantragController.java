@@ -216,10 +216,11 @@ public class UrlaubsantragController {
      * genutzt) bleibt davon unberührt.
      *
      * <p>Die Antwort verrät Existenz und Beginndatum einer Langzeitkrankmeldung
-     * und bleibt deshalb hinter der Desktop-Anmeldung. MobileApiPolicy gibt
+     * und ist deshalb wie die Meldungen selbst nur für Admins. MobileApiPolicy gibt
      * diesen Büro-Endpunkt auch mit gültigem Mitarbeiter-Token nicht frei.
      */
     @GetMapping("/api/langzeitkrankmeldungen/urlaubs-hinweise")
+    @NurAdminAmPc(LangzeitkrankmeldungController.NUR_ADMIN)
     public ResponseEntity<Map<String, List<String>>> getHinweise(
             @RequestParam Long mitarbeiterId,
             @RequestParam LocalDate von,
