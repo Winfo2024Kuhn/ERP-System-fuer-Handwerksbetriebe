@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Buchung } from './kalenderTypen';
 import {
-    dauerAnzeige, endeVorBeginn, hatUeberschneidungen, parseZeit, schneidePauseEin, zeitEntwurfAus, zeitenFuerNeueBuchung,
+    dauerAnzeige, endeVorBeginn, parseZeit, schneidePauseEin, zeitEntwurfAus, zeitenFuerNeueBuchung,
 } from './buchungZeiten';
 
 const b = (id: number, start: string, ende: string | null, typ: Buchung['typ'] = 'ARBEIT'): Buchung => ({
@@ -37,14 +37,6 @@ describe('endeVorBeginn und dauerAnzeige', () => {
         expect(dauerAnzeige(b(1, '12:00', '08:00'), ohneEntwurf)).toBe('Ende vor Beginn');
         expect(dauerAnzeige(b(1, '08:00', '12:15'), ohneEntwurf)).toBe('4:15h');
         expect(dauerAnzeige(b(1, '08:00', null), ohneEntwurf)).toBe('–');
-    });
-});
-
-describe('hatUeberschneidungen', () => {
-    it('meldet überlappende Arbeitszeiten, nicht aber Abwesenheiten oder Anschlusszeiten', () => {
-        expect(hatUeberschneidungen([b(1, '08:00', '12:00'), b(2, '11:00', '13:00')], ohneEntwurf)).toBe(true);
-        expect(hatUeberschneidungen([b(1, '08:00', '12:00'), b(2, '12:00', '13:00')], ohneEntwurf)).toBe(false);
-        expect(hatUeberschneidungen([b(1, '08:00', '12:00'), b(2, '00:00', '23:00', 'URLAUB')], ohneEntwurf)).toBe(false);
     });
 });
 

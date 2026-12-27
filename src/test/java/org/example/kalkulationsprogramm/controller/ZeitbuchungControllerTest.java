@@ -131,7 +131,7 @@ class ZeitbuchungControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"aenderungsgrund\":\"Test\",\"notiz\":\"Korrektur\"}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error").value("Dieser Monat ist bereits festgeschrieben. Bitte setzen Sie zuerst den Monatsabschluss zurück."));
+                .andExpect(jsonPath("$.error").value("Dieser Monat ist schon abgeschlossen. Setz zuerst den Monatsabschluss zurück."));
     }
     @Test
     void deleteBuchung_Gibt409WennMonatFestgeschrieben() throws Exception {
@@ -148,7 +148,7 @@ class ZeitbuchungControllerTest {
 
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/zeitverwaltung/buchungen/100"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error").value("Dieser Monat ist bereits festgeschrieben. Bitte setzen Sie zuerst den Monatsabschluss zurück."));
+                .andExpect(jsonPath("$.error").value("Dieser Monat ist schon abgeschlossen. Setz zuerst den Monatsabschluss zurück."));
     }
     @Test
     void updateBuchung_ProtokolliertAngemeldetenMitarbeiterUndIgnoriertBearbeiterIdImBody() throws Exception {
@@ -290,7 +290,7 @@ class ZeitbuchungControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"mitarbeiterId\":1,\"projektId\":-1,\"typ\":\"PAUSE\",\"startZeit\":\"2025-01-15T12:00:00\"}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error").value("Dieser Monat ist bereits festgeschrieben. Bitte setzen Sie zuerst den Monatsabschluss zurück."));
+                .andExpect(jsonPath("$.error").value("Dieser Monat ist schon abgeschlossen. Setz zuerst den Monatsabschluss zurück."));
     }
     @Test
     void createBuchung_EndeVorBeginnGibt400UndLegtNichtsAn() throws Exception {
@@ -326,5 +326,28 @@ class ZeitbuchungControllerTest {
 
         verify(zeitbuchungRepository, never()).save(any());
         verifyNoInteractions(auditService);
+    }
+
+    /** Handy stempelt mit Sekunden, der PC schickt HH:mm: Die Antwort nennt die gespeicherte Zeit. */
+    @Test
+    void updateBuchung_SchliesstMiniUeberlappungUndNenntDieGespeicherteZeit() throws Exception {
+        Mitarbeiter m = mitarbeiter(1L, "Max", "Mustermann");
+        Zeitbuchung vorher = buchungVon(m, 99L);
+        vorher.setEndeZeit(LocalDateTime.of(2026, 9, 1, 16, 43, 55));
+        Zeitbuchung b = buchungVon(m, 100L);
+        b.setStartZeit(LocalDateTime.of(2026, 9, 1, 16, 43, 55));
+        b.setEndeZeit(LocalDateTime.of(2026, 9, 1, 17, 30));
+        given(angemeldeterMitarbeiter.bearbeiter(any())).willReturn(m);
+        given(zeitbuchungRepository.findById(100L)).willReturn(Optional.of(b));
+        given(zeitbuchungRepository.findUeberlappende(eq(1L), any(), any())).willReturn(java.util.List.of(vorher, b));
+        given(zeitbuchungRepository.save(any(Zeitbuchung.class))).willAnswer(inv -> inv.getArgument(0));
+
+        mockMvc.perform(put("/api/zeitverwaltung/buchungen/100")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"aenderungsgrund\":\"Test\",\"startZeit\":\"2026-09-01T16:43:00\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startZeit").value("16:43"))
+                .andExpect(jsonPath("$.startDateTime").value("2026-09-01T16:43:55"))
+                .andExpect(jsonPath("$.endeZeit").value("17:30"));
     }
 }

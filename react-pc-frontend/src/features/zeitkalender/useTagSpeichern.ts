@@ -1,21 +1,42 @@
 import { useState } from 'react';
 import { useToast } from '../../components/ui/toast';
-import { useConfirm } from '../../components/ui/confirm-dialog';
 import { leseFehlermeldung } from '../../lib/apiFehler';
 import type { Buchung } from './kalenderTypen';
-import { hatUeberschneidungen, zeitEntwurfAus } from './buchungZeiten';
-import { mussGespeichertWerden, pruefeVorDemSpeichern, speicherInhalt } from './tagSpeichernRegeln';
+import {
+    beginnDoppelt, mussGespeichertWerden, pruefeVorDemSpeichern, speicherInhalt, speicherReihenfolge, type GespeicherteZeiten,
+} from './tagSpeichernRegeln';
+import { findeUeberschneidungen, kuerzePassend, type Kuerzung, type Ueberschneidung } from './ueberschneidungen';
 import type { TagesBuchungen } from './useTagesBuchungen';
 
-type Ergebnis = { ok: boolean; meldung?: string };
+type Ergebnis = { ok: true; stand: GespeicherteZeiten & { id: number } } | { ok: false; meldung?: string };
+
+/** Offene Rückfrage zu Überschneidungen, mit dem geprüften Stand, um den es geht. */
+interface Rueckfrage {
+    paare: Ueberschneidung[];
+    kuerzung: Kuerzung;
+    geprueft: Buchung[];
+    /** „Trotzdem speichern“ würde der Server ablehnen. */
+    gleicherBeginn: boolean;
+}
+
+const istUhrzeit = (wert: unknown): wert is string => typeof wert === 'string' && /^\d{2}:\d{2}/.test(wert);
+
+/** Was der Server gespeichert hat; er kann Zeiten an den Nachbarn angeschlossen haben. Fehlt etwas, gilt das Gesendete. */
+function gespeicherterStand(buchung: Buchung, antwort: Partial<Buchung> | null): GespeicherteZeiten & { id: number } {
+    return {
+        id: buchung.id < 0 && antwort?.id ? antwort.id : buchung.id,
+        startZeit: istUhrzeit(antwort?.startZeit) ? antwort.startZeit : buchung.startZeit,
+        endeZeit: istUhrzeit(antwort?.endeZeit) || antwort?.endeZeit === null ? antwort.endeZeit : buchung.endeZeit,
+    };
+}
 
 /** „Alle Speichern“ der Tagesansicht: erst alles prüfen, dann neue und geänderte Buchungen schicken. */
 export function useTagSpeichern(tagesBuchungen: TagesBuchungen, mitarbeiterId: number, datum: string) {
     const toast = useToast();
-    const bestaetige = useConfirm();
     const [speichert, setSpeichert] = useState(false);
     const [gespeichert, setGespeichert] = useState(false);
-    const { buchungen, geaenderteIds, zeitEntwuerfe, setBuchungen, idErsetzen, alsGespeichertMerken } = tagesBuchungen;
+    const [rueckfrage, setRueckfrage] = useState<Rueckfrage | null>(null);
+    const { buchungen, geaenderteIds, zeitEntwuerfe, gespeicherteZeiten, standUebernehmen, alsGespeichertMerken } = tagesBuchungen;
 
     /** Speichert eine Buchung; bei Fehlern mit der Meldung des Servers (falls vorhanden). */
     const speichereEine = async (buchung: Buchung): Promise<Ergebnis> => {
@@ -24,53 +45,38 @@ export function useTagSpeichern(tagesBuchungen: TagesBuchungen, mitarbeiterId: n
             const res = await fetch(istNeu ? '/api/zeitverwaltung/buchungen' : `/api/zeitverwaltung/buchungen/${buchung.id}`, {
                 method: istNeu ? 'POST' : 'PUT',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(speicherInhalt(buchung, mitarbeiterId, datum)),
+                body: JSON.stringify(speicherInhalt(buchung, mitarbeiterId, datum, gespeicherteZeiten(buchung.id))),
             });
             if (!res.ok) return { ok: false, meldung: await leseFehlermeldung(res, 'Buchung konnte nicht gespeichert werden.') };
             // Neue Buchung bekommt ihre echte ID, damit sie beim nächsten Speichern nicht doppelt angelegt wird.
-            const daten = await res.json();
-            if (istNeu && daten?.id) idErsetzen(buchung.id, daten.id);
-            return { ok: true };
+            return { ok: true, stand: gespeicherterStand(buchung, await res.json()) };
         } catch (e) {
             console.error(e);
             return { ok: false };
         }
     };
 
-    const speichereAlle = async () => {
-        const pruefung = pruefeVorDemSpeichern(buchungen, geaenderteIds, zeitEntwuerfe);
-        if (pruefung.meldungen.length > 0) {
-            pruefung.meldungen.forEach(meldung => toast.error(meldung));
-            return;
-        }
-        setBuchungen(pruefung.buchungen);
-        if (hatUeberschneidungen(pruefung.buchungen, zeitEntwurfAus(zeitEntwuerfe))) {
-            const trotzdem = await bestaetige({
-                title: 'Überschneidungen',
-                message: 'Es liegen zeitliche Überschneidungen bei den Buchungen vor.\nWillst du trotzdem speichern?',
-                variant: 'warning',
-                confirmLabel: 'Trotzdem speichern',
-            });
-            if (!trotzdem) return;
-        }
-
+    /** Schickt genau den übergebenen Stand; der React-Zustand wäre nach dem Kürzen noch der alte. */
+    const schicke = async (stand: Buchung[], geaendert: Set<number>) => {
         setSpeichert(true);
         setGespeichert(false);
         // Gleiche Server-Meldungen (z. B. 403 bei jeder Buchung) nur einmal zeigen.
         const meldungen = new Set<string>();
         let fehlerOhneMeldung = false;
-        const gespeicherteIds: number[] = [];
-        for (const buchung of pruefung.buchungen) {
-            if (!mussGespeichertWerden(buchung, geaenderteIds)) continue;
+        const offen = new Set<number>();
+        const zuSpeichern = stand.filter(b => mussGespeichertWerden(b, geaendert));
+        for (const buchung of speicherReihenfolge(zuSpeichern, gespeicherteZeiten)) {
+            // Ist die geteilte Buchung noch nicht gekürzt gespeichert, würde ihr zweiter Teil doppelt zählen.
+            if (buchung.abgeteiltVon && offen.has(buchung.abgeteiltVon)) { offen.add(buchung.id); continue; }
             const ergebnis = await speichereEine(buchung);
-            if (ergebnis.ok) gespeicherteIds.push(buchung.id);
+            if (ergebnis.ok) { alsGespeichertMerken(buchung.id, ergebnis.stand); continue; }
+            offen.add(buchung.id);
             if (ergebnis.meldung) meldungen.add(ergebnis.meldung);
-            else if (!ergebnis.ok) fehlerOhneMeldung = true;
+            else fehlerOhneMeldung = true;
         }
-        alsGespeichertMerken(gespeicherteIds);
         setSpeichert(false);
 
-        if (meldungen.size === 0 && !fehlerOhneMeldung) {
+        if (offen.size === 0) {
             setGespeichert(true);
             setTimeout(() => setGespeichert(false), 2000);
             return;
@@ -79,5 +85,46 @@ export function useTagSpeichern(tagesBuchungen: TagesBuchungen, mitarbeiterId: n
         if (fehlerOhneMeldung) toast.warning('Einige Buchungen konnten nicht gespeichert werden.');
     };
 
-    return { speichert, gespeichert, speichereAlle };
+    const speichereAlle = async () => {
+        const pruefung = pruefeVorDemSpeichern(buchungen, geaenderteIds, zeitEntwuerfe);
+        if (pruefung.meldungen.length > 0) {
+            pruefung.meldungen.forEach(meldung => toast.error(meldung));
+            return;
+        }
+        standUebernehmen(pruefung.buchungen);
+        const paare = findeUeberschneidungen(pruefung.buchungen);
+        if (paare.length > 0) {
+            setRueckfrage({
+                paare,
+                kuerzung: kuerzePassend(pruefung.buchungen),
+                geprueft: pruefung.buchungen,
+                gleicherBeginn: beginnDoppelt(pruefung.buchungen, geaenderteIds, gespeicherteZeiten),
+            });
+            return;
+        }
+        await schicke(pruefung.buchungen, geaenderteIds);
+    };
+
+    const kuerzenUndSpeichern = async () => {
+        if (!rueckfrage) return;
+        setRueckfrage(null);
+        const { buchungen: gekuerzt, geaenderteIds: durchKuerzen } = rueckfrage.kuerzung;
+        const geaendert = new Set([...geaenderteIds, ...durchKuerzen]);
+        standUebernehmen(gekuerzt, durchKuerzen);
+        // Erst durch das Kürzen geänderte Buchungen sind noch ungeprüft (z. B. ohne Tätigkeit).
+        const { meldungen } = pruefeVorDemSpeichern(gekuerzt, geaendert, {});
+        if (meldungen.length > 0) {
+            meldungen.forEach(meldung => toast.error(meldung));
+            return;
+        }
+        await schicke(gekuerzt, geaendert);
+    };
+
+    const trotzdemSpeichern = async () => {
+        if (!rueckfrage) return;
+        setRueckfrage(null);
+        await schicke(rueckfrage.geprueft, geaenderteIds);
+    };
+
+    return { speichert, gespeichert, speichereAlle, rueckfrage, kuerzenUndSpeichern, trotzdemSpeichern, rueckfrageAbbrechen: () => setRueckfrage(null) };
 }

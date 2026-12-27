@@ -46,6 +46,8 @@ export interface Buchung {
     notiz: string | null;
     typ?: BuchungTyp | null;
     abwesenheitId?: number; // ID in der Abwesenheit-Tabelle (für korrektes Löschen)
+    /** Nur im Browser: ID der Buchung, von der diese beim Teilen abgetrennt wurde (bis zum Speichern). */
+    abgeteiltVon?: number;
 }
 
 export interface KalenderTag {
@@ -94,7 +96,8 @@ export function istAbwesenheitTyp(typ: Buchung['typ']): typ is AbwesenheitTyp {
     return !!typ && ABWESENHEIT_TYPEN.includes(typ);
 }
 
-let nextTempBookingCounter = 0;
+// Weit weg von den Anzeige-IDs der Abwesenheiten: Die schickt der Server ebenfalls negativ (Urlaub 5 = -5).
+let nextTempBookingCounter = 1_000_000_000;
 /** Vorläufige (negative) ID für eine noch nicht gespeicherte Buchung. */
 export function getNextTempBookingId(): number {
     nextTempBookingCounter += 1;

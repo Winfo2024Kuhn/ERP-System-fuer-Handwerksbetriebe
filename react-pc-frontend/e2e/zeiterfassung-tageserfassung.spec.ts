@@ -8,6 +8,7 @@ import { designPruefung } from './hilfen/design';
  * - Verlauf einer gespeicherten Buchung in Klartext ansehen.
  * - „Ende vor Beginn“ wird markiert statt über Mitternacht gerechnet.
  * - Schließen mit ungespeicherten Änderungen fragt nach.
+ * - Überschneidungen: Rückfrage nennt die Einträge, „Kürzen und speichern“ passt die Zeiten an.
  *
  * DSGVO: nur Dummy-Daten (Max Mustermann). Ohne Backend, alles gestubbt.
  */
@@ -22,7 +23,7 @@ const buchung = {
     startZeit: '08:00:00', endeZeit: '12:00:00', dauerMinuten: 240, dauerFormatiert: '4:00', notiz: '', typ: null,
 };
 
-async function stubbeApi(page: Page) {
+async function stubbeApi(page: Page, buchungen: object[] = [buchung]) {
     await page.route('**/api/**', (route) => {
         const pfad = new URL(route.request().url()).pathname;
         if (pfad === '/api/auth/me') {
@@ -39,7 +40,7 @@ async function stubbeApi(page: Page) {
         if (pfad === '/api/zeitverwaltung/kalender') {
             return json(route, {
                 jahr: 2026, monat: 8, sollStundenMonat: 8, istStundenMonat: 4, differenz: -4,
-                tage: [{ datum: '2026-08-03', wochentag: 1, istFeiertag: false, feiertagName: null, sollStunden: 8, istStunden: 4, buchungen: [buchung] }],
+                tage: [{ datum: '2026-08-03', wochentag: 1, istFeiertag: false, feiertagName: null, sollStunden: 8, istStunden: 4, buchungen }],
             });
         }
         if (pfad === '/api/zeitverwaltung/mitarbeiter/1/saldo') {
@@ -111,4 +112,93 @@ test('Tageserfassung: Verlauf ansehen, Ende vor Beginn markieren, Schließen mit
     await editor.getByRole('button', { name: 'Tageserfassung schließen' }).click();
     await rueckfrage.getByRole('button', { name: 'Verwerfen' }).click();
     await expect(editor).toHaveCount(0);
+});
+
+const zeile = (id: number, startZeit: string, endeZeit: string, felder: object = {}) => ({ ...buchung, id, startZeit, endeZeit, typ: 'ARBEIT', ...felder });
+const pause = (id: number, startZeit: string, endeZeit: string) => zeile(id, startZeit, endeZeit, { typ: 'PAUSE', projektId: -1, projektName: '[INTERN] Pause', projektAuftragsnummer: null, projektKunde: null, arbeitsgangId: null, arbeitsgangName: '' });
+
+/** Öffnet den 3. August mit diesen Buchungen; `gesendet` sammelt, was gespeichert wird. */
+async function oeffneTag(page: Page, buchungen: object[]) {
+    const gesendet: { weg: string; inhalt: Record<string, unknown> }[] = [];
+    await stubbeApi(page, buchungen);
+    await page.route(/\/api\/zeitverwaltung\/buchungen(\/\d+)?$/, (route) => {
+        const anfrage = route.request();
+        const id = Number(new URL(anfrage.url()).pathname.split('/').pop()) || 900 + gesendet.length;
+        gesendet.push({ weg: anfrage.method() === 'PUT' ? `PUT ${id}` : anfrage.method(), inhalt: anfrage.postDataJSON() });
+        return json(route, { id });
+    });
+    await stubbeZeiterfassungSichtbarkeit(page);
+    await page.goto('/zeitbuchungen?mitarbeiterId=1&jahr=2026&monat=8');
+    await expect(zelle(page, '3')).toContainText('4,0h');
+    await zelle(page, '3').dblclick();
+    const editor = page.getByRole('dialog', { name: 'Tageserfassung' });
+    await expect(editor).toBeVisible();
+    return { editor, gesendet, frage: page.getByRole('dialog', { name: 'Buchungen überschneiden sich' }) };
+}
+
+test('Überschneidung mit der Pause: Rückfrage zeigt die Einträge, Kürzen schickt nur das geänderte Ende', async ({ page }, testInfo) => {
+    const { editor, gesendet, frage } = await oeffneTag(page, [zeile(1, '07:00', '12:00'), pause(2, '12:00', '12:30'), zeile(3, '12:30', '16:00')]);
+    const bis = editor.getByRole('textbox', { name: 'Bis Buchung 1' });
+    await bis.fill('12:15');
+    await editor.getByRole('button', { name: 'Alle Speichern' }).click();
+
+    const paar = frage.getByRole('list', { name: 'Überschneidungen' }).getByRole('listitem');
+    await expect(paar).toHaveCount(1);
+    await expect(paar).toContainText('A-26-001 – Treppe Musterweg (Max Mustermann) · Montage');
+    await expect(paar).toContainText('15 Min. doppelt');
+    await expect(frage.getByRole('list', { name: 'Nach dem Kürzen' })).toContainText('07:00–12:15 wird 07:00–12:00');
+    await designPruefung(page, testInfo, 'ueberschneidung-pause', { primaerAktion: frage.getByRole('button', { name: 'Kürzen und speichern' }) });
+
+    await frage.getByRole('button', { name: 'Mehr zu: Passend kürzen' }).click();
+    await expect(page.getByRole('dialog', { name: 'Passend kürzen', exact: true })).toContainText('jede Minute nur einmal gebucht');
+    await designPruefung(page, testInfo, 'ueberschneidung-info', { strengePruefungen: false });
+    await page.keyboard.press('Escape');
+
+    // Esc = Abbrechen: nichts geschickt, Eingabe bleibt.
+    await page.keyboard.press('Escape');
+    await expect(frage).toHaveCount(0);
+    await expect(bis).toHaveValue('12:15');
+    expect(gesendet).toEqual([]);
+
+    await editor.getByRole('button', { name: 'Alle Speichern' }).click();
+    await frage.getByRole('button', { name: 'Kürzen und speichern' }).click();
+    await expect(editor.getByRole('button', { name: /Gespeichert/ })).toBeVisible();
+    await expect(bis).toHaveValue('12:00');
+    // Das Ende steht wieder auf dem gespeicherten Stand: keine Uhrzeit im PUT, die Sekunden bleiben.
+    expect(gesendet.map(g => g.weg)).toEqual(['PUT 1']);
+    expect(gesendet[0].inhalt).not.toHaveProperty('startZeit');
+    expect(gesendet[0].inhalt).not.toHaveProperty('endeZeit');
+});
+
+test('Viele Überschneidungen: Liste scrollt, Knöpfe bleiben sichtbar, Teilen legt neue Einträge an', async ({ page }, testInfo) => {
+    const kurze = Array.from({ length: 8 }, (_, i) => zeile(i + 2, `${String(8 + i).padStart(2, '0')}:00`, `${String(8 + i).padStart(2, '0')}:30`));
+    const { editor, gesendet, frage } = await oeffneTag(page, [zeile(1, '07:00', '16:00'), ...kurze]);
+    await editor.getByRole('button', { name: 'Alle Speichern' }).click();
+
+    await expect(frage.getByRole('list', { name: 'Überschneidungen' }).getByRole('listitem')).toHaveCount(8);
+    for (const name of ['Abbrechen', 'Trotzdem speichern', 'Kürzen und speichern']) await expect(frage.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    await designPruefung(page, testInfo, 'ueberschneidung-viele', { primaerAktion: frage.getByRole('button', { name: 'Kürzen und speichern' }) });
+    const vorschau = frage.getByRole('list', { name: 'Nach dem Kürzen' });
+    await vorschau.scrollIntoViewIfNeeded();
+    await expect(vorschau).toContainText('07:00–16:00 wird 07:00–08:00, 08:30–09:00');
+    await designPruefung(page, testInfo, 'ueberschneidung-viele-vorschau');
+
+    await frage.getByRole('button', { name: 'Kürzen und speichern' }).click();
+    await expect(editor.getByRole('button', { name: /Gespeichert/ })).toBeVisible();
+    expect(gesendet.map(g => g.weg)).toEqual(['PUT 1', ...Array(8).fill('POST')]);
+    expect(gesendet[0].inhalt.endeZeit).toBe('2026-08-03T08:00:00');
+});
+
+test('Nicht automatisch lösbar: Kürzen ist gesperrt und nennt den Grund, Trotzdem speichern geht', async ({ page }, testInfo) => {
+    const { editor, gesendet, frage } = await oeffneTag(page, [zeile(1, '12:05', '12:20'), pause(2, '12:00', '12:30')]);
+    await editor.getByRole('textbox', { name: 'Bis Buchung 1' }).fill('12:25');
+    await editor.getByRole('button', { name: 'Alle Speichern' }).click();
+
+    await expect(frage.getByRole('button', { name: 'Kürzen und speichern' })).toBeDisabled();
+    await expect(frage.getByText(/liegt ganz in der Pause 12:00–12:30/)).toBeVisible();
+    await designPruefung(page, testInfo, 'ueberschneidung-gesperrt', { primaerAktion: frage.getByRole('button', { name: 'Trotzdem speichern' }) });
+
+    await frage.getByRole('button', { name: 'Trotzdem speichern' }).click();
+    await expect(editor.getByRole('button', { name: /Gespeichert/ })).toBeVisible();
+    expect(gesendet.map(g => [g.weg, g.inhalt.endeZeit])).toEqual([['PUT 1', '2026-08-03T12:25:00']]);
 });

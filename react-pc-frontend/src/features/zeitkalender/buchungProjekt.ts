@@ -1,5 +1,5 @@
 import { projektAnzeige } from '../../lib/projektAnzeige';
-import type { Buchung, Projekt } from './kalenderTypen';
+import type { Arbeitsgang, Buchung, Projekt } from './kalenderTypen';
 
 /**
  * Beschriftung des gebuchten Projekts („Nummer – Bauvorhaben (Kunde)“).
@@ -13,6 +13,14 @@ export function buchungProjektText(buchung: Buchung, projekte: Projekt[] = []): 
         bauvorhaben: buchung.projektName || p?.bauvorhaben,
         kunde: buchung.projektKunde || p?.kunde,
     });
+}
+
+/** „Nummer – Bauvorhaben (Kunde) · Tätigkeit“ bzw. „Pause“, für Hinweise außerhalb der Buchungszeile. */
+export function buchungKurzname(buchung: Buchung, projekte: Projekt[], arbeitsgaenge: Arbeitsgang[]): string {
+    if (buchung.typ === 'PAUSE') return 'Pause';
+    // Der Name an der Buchung ist nach einem Wechsel der Tätigkeit veraltet, deshalb zählt zuerst die ID.
+    const taetigkeit = arbeitsgaenge.find(a => a.id === buchung.arbeitsgangId)?.beschreibung ?? buchung.arbeitsgangName;
+    return [buchungProjektText(buchung, projekte), taetigkeit].filter(Boolean).join(' · ') || 'Ohne Projekt';
 }
 
 /** Felder einer Buchung nach der Wahl eines Projekts im Suchdialog. */

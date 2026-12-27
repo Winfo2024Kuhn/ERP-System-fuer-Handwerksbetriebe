@@ -21,6 +21,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.example.kalkulationsprogramm.domain.ArbeitsgangStundensatz;
+import org.example.kalkulationsprogramm.domain.BuchungsTyp;
 import org.example.kalkulationsprogramm.domain.ErfassungsQuelle;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.Produktkategorie;
@@ -264,6 +265,102 @@ class ZeitbuchungBearbeitungTest {
         assertThatThrownBy(() -> bearbeitung.nachtragen(data, bearbeiter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("projektId ist erforderlich für Arbeitsbuchungen");
+    }
+
+    // ==================== Mini-Überlappungen, Sekunden ====================
+
+    private Zeitbuchung nachbar(LocalDateTime start, LocalDateTime ende) {
+        Zeitbuchung b = vorhandeneBuchung(99L);
+        b.setStartZeit(start);
+        b.setEndeZeit(ende);
+        return b;
+    }
+
+    @Test
+    void ohneZeitfelderImRequestBleibenDieGespeichertenSekunden() {
+        Zeitbuchung buchung = vorhandeneBuchung(100L);
+        buchung.setStartZeit(LocalDateTime.of(2026, 9, 1, 7, 0, 12));
+        buchung.setEndeZeit(LocalDateTime.of(2026, 9, 1, 15, 0, 55));
+        given(zeitbuchungRepository.findById(100L)).willReturn(Optional.of(buchung));
+        speichernGibtZurueck();
+
+        bearbeitung.aendern(100L, Map.of("notiz", "neu"), "Korrektur", bearbeiter);
+
+        assertThat(buchung.getStartZeit()).isEqualTo(LocalDateTime.of(2026, 9, 1, 7, 0, 12));
+        assertThat(buchung.getEndeZeit()).isEqualTo(LocalDateTime.of(2026, 9, 1, 15, 0, 55));
+        verify(zeitbuchungRepository, never()).findUeberlappende(any(), any(), any());
+    }
+
+    @Test
+    void endeNullLeertDasEndeUndLaesstDenBeginnMitSekunden() {
+        Zeitbuchung buchung = vorhandeneBuchung(100L);
+        buchung.setStartZeit(LocalDateTime.of(2026, 9, 1, 7, 0, 12));
+        given(zeitbuchungRepository.findById(100L)).willReturn(Optional.of(buchung));
+        speichernGibtZurueck();
+        Map<String, Object> data = new HashMap<>();
+        data.put("endeZeit", null);
+
+        bearbeitung.aendern(100L, data, "Korrektur", bearbeiter);
+
+        assertThat(buchung.getEndeZeit()).isNull();
+        assertThat(buchung.getStartZeit()).isEqualTo(LocalDateTime.of(2026, 9, 1, 7, 0, 12));
+    }
+
+    @Test
+    void aendernPasstNurDasGeschickteFeldAnUndProtokolliertDieEchtenWerte() {
+        LocalDateTime beginn = LocalDateTime.of(2026, 9, 1, 7, 0);
+        LocalDateTime naechsterBeginn = LocalDateTime.of(2026, 9, 1, 11, 59, 20);
+        Zeitbuchung buchung = vorhandeneBuchung(100L);
+        given(zeitbuchungRepository.findById(100L)).willReturn(Optional.of(buchung));
+        given(zeitbuchungRepository.findUeberlappende(eq(3L), any(), any())).willReturn(List.of(
+                // liegt auch 30 Sekunden über dem Beginn, der aber nicht im Request steht
+                nachbar(beginn.minusHours(1), beginn.plusSeconds(30)),
+                nachbar(naechsterBeginn, null)));
+        speichernGibtZurueck();
+        org.mockito.Mockito.doAnswer(inv -> {
+            Zeitbuchung protokolliert = inv.getArgument(0);
+            assertThat(protokolliert.getEndeZeit()).isEqualTo(naechsterBeginn);
+            assertThat(protokolliert.getAnzahlInStunden()).isEqualByComparingTo(new BigDecimal("4.98"));
+            return null;
+        }).when(auditService).protokolliereAenderung(any(), any(), any(), any());
+
+        bearbeitung.aendern(100L, Map.of("endeZeit", "2026-09-01T12:00:00"), "Korrektur", bearbeiter);
+
+        assertThat(buchung.getStartZeit()).isEqualTo(beginn);
+        assertThat(buchung.getEndeZeit()).isEqualTo(naechsterBeginn);
+        verify(auditService).protokolliereAenderung(any(), any(), any(), any());
+    }
+
+    // ==================== Kein Projekt (-1) ====================
+
+    @Test
+    void pauseMitProjektMinusEinsLaesstSichAendern() {
+        Zeitbuchung pause = vorhandeneBuchung(100L);
+        pause.setTyp(BuchungsTyp.PAUSE);
+        given(zeitbuchungRepository.findById(100L)).willReturn(Optional.of(pause));
+        speichernGibtZurueck();
+
+        bearbeitung.aendern(100L, Map.of("projektId", -1, "endeZeit", "2026-09-01T07:30:00"), "Korrektur", bearbeiter);
+
+        assertThat(pause.getProjekt()).isNull();
+        assertThat(pause.getEndeZeit()).isEqualTo(LocalDateTime.of(2026, 9, 1, 7, 30));
+        verifyNoInteractions(projektRepository);
+    }
+
+    /** Eine Arbeitszeit darf ihr Projekt nicht still verlieren. */
+    @Test
+    void arbeitBehaeltIhrProjektBeiProjektMinusEins() {
+        Projekt projekt = new Projekt();
+        projekt.setId(5L);
+        Zeitbuchung arbeit = vorhandeneBuchung(100L);
+        arbeit.setProjekt(projekt);
+        given(zeitbuchungRepository.findById(100L)).willReturn(Optional.of(arbeit));
+
+        assertThatThrownBy(() -> bearbeitung.aendern(100L, Map.of("projektId", -1), "Korrektur", bearbeiter))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(arbeit.getProjekt()).isSameAs(projekt);
+        verify(zeitbuchungRepository, never()).save(any());
     }
 
     // ==================== Produktkategorie ====================

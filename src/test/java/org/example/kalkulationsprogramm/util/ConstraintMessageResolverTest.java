@@ -66,6 +66,18 @@ class ConstraintMessageResolverTest {
         assertThat(detail.userMessage()).isEqualTo(meldung);
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "uk_zeitbuchung_mitarbeiter_start|Zu dieser Zeit beginnt bei diesem Mitarbeiter schon eine Buchung. Lade den Tag neu und prüfe, ob sie schon gespeichert ist.",
+            "uk_zeitbuchung_aktiv_pro_mitarbeiter|Bei diesem Mitarbeiter läuft schon eine Buchung. Trag dort zuerst das Ende ein." })
+    @DisplayName("Doppelte Zeitbuchung: 409 mit Klartext, auch wenn die Metadaten die Spalten kennen")
+    void doppelteZeitbuchung(String name, String meldung) {
+        constraint(name, "zeitbuchung", ConstraintType.UNIQUE, List.of("mitarbeiter_id", "start_zeit"), null);
+        var detail = resolver.resolve(fehler("ERROR: duplicate key value violates unique constraint \"" + name + "\"", "23505"));
+        assertThat(detail.status()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(detail.userMessage()).isEqualTo(meldung);
+    }
+
     @Test
     @DisplayName("Doppelter Wert: Spalte aus den Metadaten, Wert aus dem Detail")
     void doppelterWert() {

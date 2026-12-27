@@ -25,11 +25,19 @@ describe('useTagesBuchungen', () => {
         expect(result.current.ungespeichert()).toBe(true);
     });
 
+    it('gibt neuen Zeilen nie die Anzeige-ID einer gespeicherten Abwesenheit', () => {
+        // Der Server schickt Abwesenheiten mit negativer ID (Urlaub 5 = -5).
+        const urlaube = Array.from({ length: 200 }, (_, i) => b(-1 - i, '00:00', '', 'URLAUB'));
+        const { result } = renderHook(() => useTagesBuchungen(urlaube));
+        act(() => result.current.neueBuchung());
+        expect(new Set(result.current.buchungen.map(x => x.id)).size).toBe(201);
+    });
+
     it('vergisst gespeicherte Änderungen', () => {
         const { result } = renderHook(() => useTagesBuchungen([b(1, '08:00', '16:00')]));
         act(() => result.current.aendern(1, { startZeit: '09:00' }));
         expect(result.current.ungespeichert()).toBe(true);
-        act(() => result.current.alsGespeichertMerken([1]));
+        act(() => result.current.alsGespeichertMerken(1, { id: 1, startZeit: '09:00', endeZeit: '16:00' }));
         expect(result.current.ungespeichert()).toBe(false);
     });
 });

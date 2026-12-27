@@ -164,7 +164,7 @@ Daneben gibt es `berechneOhneSpeichern()` – eine schreibfreie Vorschau (abgesc
 
 Wenn sich Quelldaten ändern, wird der zugehörige Cache als ungültig markiert (`gueltig = false`, `version + 1`). Die Neuberechnung erfolgt erst bei der nächsten Abfrage (**Lazy Invalidation**).
 
-**Abgeschlossene Monate werden nie invalidiert** – die Update-Abfragen in `MonatsSaldoRepository` schließen `festgeschrieben = true` aus. Zusätzlich lehnen das Ändern/Stornieren von Zeitbuchungen am PC und das Buchen/Löschen von Abwesenheiten in einem abgeschlossenen Monat mit `409` ab („Dieser Monat ist bereits festgeschrieben. Bitte setzen Sie zuerst den Monatsabschluss zurück.“).
+**Abgeschlossene Monate werden nie invalidiert** – die Update-Abfragen in `MonatsSaldoRepository` schließen `festgeschrieben = true` aus. Zusätzlich lehnen das Ändern/Stornieren von Zeitbuchungen am PC und das Buchen/Löschen von Abwesenheiten in einem abgeschlossenen Monat mit `409` ab (bei Zeitbuchungen „Dieser Monat ist schon abgeschlossen. Setz zuerst den Monatsabschluss zurück.“).
 
 ### 5.2 Invalidierungs-Trigger
 

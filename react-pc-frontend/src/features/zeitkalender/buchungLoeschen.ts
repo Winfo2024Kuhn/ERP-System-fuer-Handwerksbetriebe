@@ -1,14 +1,14 @@
 /** Texte rund ums Löschen einer Buchung (rein, ohne React). */
+import { zeitraumText } from './buchungZeiten';
 import { ABWESENHEIT_LABEL, istAbwesenheitTyp, type Buchung } from './kalenderTypen';
 
-const uhrzeit = (zeit: string | null) => (zeit ? zeit.substring(0, 5) : 'offen');
 const datumDeutsch = (iso: string) => iso.split('-').reverse().join('.');
 
 /** „Buchung 07:00–11:27“, „Pause 12:00–12:30“ oder „Urlaub“. */
 export function buchungBezeichnung(buchung: Buchung): string {
     if (istAbwesenheitTyp(buchung.typ)) return ABWESENHEIT_LABEL[buchung.typ];
     const art = buchung.typ === 'PAUSE' ? 'Pause' : 'Buchung';
-    return `${art} ${uhrzeit(buchung.startZeit)}–${uhrzeit(buchung.endeZeit)}`;
+    return `${art} ${zeitraumText(buchung)}`;
 }
 
 /** Name des Löschen-Knopfs an der Zeile. */

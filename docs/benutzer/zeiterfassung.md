@@ -34,9 +34,25 @@ Im Monatsraster zeigt jeder Tag seine Buchungen (z. B. das Projekt als „2026/1
    - „Produktkategorie (optional)“,
    - „Bemerkung“.
 4. „Pause“ fügt 12:00–12:30 ein und teilt überlappende Buchungen automatisch.
-5. „Alle Speichern“. Überschneiden sich Zeiten, fragt das Programm nach.
+5. „Alle Speichern“. Überschneiden sich Zeiten, fragt das Programm nach (siehe unten).
 
 Jede Buchung braucht ein Projekt. Eine Buchung ohne „Bis“ gilt als laufend; das Programm beendet sie spätestens zum eingestellten Feierabend bzw. um 23:59 und meldet das in der Glocke. „Schließen“ verwirft nicht gespeicherte Änderungen.
+
+Gespeichert werden nur Uhrzeiten, die du geändert hast. Stempelt das Handy um 16:43:55 und du änderst am PC nur das „Bis“, bleibt der Beginn sekundengenau stehen.
+
+### Buchungen überschneiden sich
+
+Sind Zeiten doppelt gebucht, zeigt das Programm vor dem Speichern, welche Einträge betroffen sind und wie viele Minuten doppelt zählen. Du hast drei Möglichkeiten:
+
+- **Kürzen und speichern:** Das Programm passt die Uhrzeiten so an, dass jede Minute nur einmal gebucht ist. Was sich ändert, steht vorher da, z. B. „07:00–12:15 wird 07:00–12:00“.
+  - Überschneiden sich Arbeit und Pause, bleibt die Pause, wie sie ist. Die Arbeitszeit wird gekürzt oder geteilt.
+  - Bei zwei Arbeitszeiten oder zwei Pausen endet die frühere, wo die spätere beginnt. Liegt die spätere mitten in der früheren, wird die frühere geteilt. Beginnen beide gleich, bleibt die kürzere und die längere fängt danach an.
+- **Trotzdem speichern:** Die Zeiten bleiben, wie sie sind. Die doppelte Zeit zählt dann doppelt in die Stunden. Beginnen zwei Einträge genau gleich, geht das nicht.
+- **Abbrechen** (oder Esc): Nichts wird gespeichert, deine Eingaben bleiben stehen.
+
+Liegt eine Arbeitszeit ganz in einer Pause oder liegen zwei Einträge auf genau derselben Zeit, ist „Kürzen und speichern“ gesperrt. Der Hinweis nennt den Eintrag, den du selbst ändern oder löschen musst.
+
+Überschneidungen unter einer Minute, wie sie durch die Sekunden vom Handy entstehen, schließt das Programm beim Speichern von selbst, auch bei „Trotzdem speichern“. In der Rückfrage können sie als „1 Min. doppelt“ stehen. Nach dem Speichern zeigt die Tageserfassung die Zeiten, die wirklich gespeichert sind.
 
 ## Meldungen „Zeiten prüfen“ öffnen
 
