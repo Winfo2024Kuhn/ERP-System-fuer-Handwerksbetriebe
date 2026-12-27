@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import org.example.kalkulationsprogramm.service.abwesenheit.FesteUhr;
 import org.example.kalkulationsprogramm.domain.AbwesenheitsTyp;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.MonatsSaldo;
@@ -40,7 +41,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 /** Vom gebuchten Krankheitstag bis zur Aufteilung Krankheit/Krankengeld im Monatsabschluss, mit echter Datenbank (H2). */
 @DataJpaTest(showSql = false)
 @Import({ LangzeitkrankmeldungService.class, KrankheitstagZuordnung.class, AbwesenheitService.class,
-        MonatsabschlussService.class, MonatsSaldoService.class, MonatsSaldoSperre.class, MonatsSaldoBerechnung.class })
+        MonatsabschlussService.class, MonatsSaldoService.class, MonatsSaldoSperre.class, MonatsSaldoBerechnung.class, UrlaubBeiKrankheit.class, Krankheitsstunden.class,
+        FestgeschriebeneMonate.class, FesteUhr.class })
 class LangzeitkrankmeldungMonatsabschlussJpaTest {
 
     /** Lohnfortzahlung bis 11.11.2025 (Tag 42), der Phasenwechsel liegt mitten im November. */
@@ -54,6 +56,9 @@ class LangzeitkrankmeldungMonatsabschlussJpaTest {
     @Autowired MonatsabschlussService abschluss;
     @Autowired MonatsSaldoRepository salden;
     @MockitoBean MonatsabschlussBerechtigungService berechtigung;
+    /** Hier geht es nur um von Hand gebuchte Tage; die automatischen prüft {@link KrankheitstageEintragenJpaTest}. */
+    @MockitoBean KrankheitstageEintragen eintragen;
+    @MockitoBean LangzeitkrankmeldungZusatz zusatz;
     @MockitoBean FeiertagService feiertage;
     @MockitoBean ZeitkontoService zeitkonto;
     @MockitoBean TagesSollService tagesSoll;

@@ -87,6 +87,7 @@ class BenachrichtigungServiceTest {
 
     @Mock org.example.kalkulationsprogramm.service.EmailGelesenService emailGelesenService;
 
+    @org.mockito.Mock private LangeKrankheitBenachrichtigungen langeKrankheitBenachrichtigungen;
     private BenachrichtigungService service;
 
     @org.junit.jupiter.api.BeforeEach
@@ -94,7 +95,9 @@ class BenachrichtigungServiceTest {
         // Die Quellen-Klassen laufen echt auf den Mocks oben; nur Zeiten und Ehegattengehalt sind gemockt.
         given(urlaubsantragRepository.findRueckzuege(any())).willReturn(org.springframework.data.domain.Page.empty());
         given(urlaubsantragRepository.findByStatus(any(), any())).willReturn(org.springframework.data.domain.Page.empty());
-        service = new BenachrichtigungService(new UrlaubsantraegeBenachrichtigungen(urlaubsantragRepository), projektNotizRepository,
+        given(langeKrankheitBenachrichtigungen.langeKrankheiten()).willReturn(BenachrichtigungService.Quelle.von("LANGE_KRANKHEIT",
+                "Lange Krankheit", "Stethoscope", "/langzeitkrankmeldungen", List.of(), BenachrichtigungEintragDto::id, e -> e, 5));
+        service = new BenachrichtigungService(new UrlaubsantraegeBenachrichtigungen(urlaubsantragRepository), langeKrankheitBenachrichtigungen, projektNotizRepository,
                 kalenderEintragRepository, anfrageRepository, monatsSaldoRepository,
                 monatsabschlussBerechtigungService, zeiterfassungSichtbarkeitService, telefonBerechtigungService,
                 telefonBenachrichtigungService, emailRepository, postfachSichtbarkeitService, emailGelesenService,
@@ -155,7 +158,7 @@ class BenachrichtigungServiceTest {
         assertThat(offeneAntraege("erika")).containsExactly("URLAUBSANTRAG:1");
 
         var ohneAdmin = org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated("session", null, List.of());
-        assertThat(service.quellen(1L, ohneAdmin)).extracting(q -> q.typ()).doesNotContain("URLAUBSANTRAEGE");
+        assertThat(service.quellen(1L, ohneAdmin)).extracting(q -> q.typ()).doesNotContain("URLAUBSANTRAEGE", "LANGE_KRANKHEIT");
     }
 
     private List<String> offeneAntraege(String admin) {

@@ -8,8 +8,8 @@
  *
  * DSGVO: ausschliesslich Dummy-Daten, keine echten Namen.
  */
-import { render, screen } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
 import { PhasenZeitleiste } from './PhasenZeitleiste';
 import type { Phase } from './phasen';
 
@@ -106,8 +106,19 @@ describe('PhasenZeitleiste', () => {
         expect(screen.getByTestId('phase-2')).toHaveClass('ring-2', 'ring-rose-400');
     });
 
-    it('zeigt einen Hinweis statt einer leeren Flaeche, wenn keine Phasen hinterlegt sind', () => {
+    it('zeigt einen Hinweis statt einer leeren Flaeche, wenn kein Verlauf eingetragen ist', () => {
         render(<PhasenZeitleiste phasen={[]} />);
-        expect(screen.getByText(/keine Phasen/i)).toBeInTheDocument();
+        expect(screen.getByText('Für diese Krankmeldung ist noch kein Verlauf eingetragen.')).toBeInTheDocument();
+    });
+
+    it('nimmt kurz nach Mitternacht den Tag hier, nicht den in UTC', () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2026, 0, 29, 0, 30));
+        try {
+            render(<PhasenZeitleiste phasen={[phase({ id: 1 }), phase({ id: 2, typ: 'KRANKENGELD', vonDatum: '2026-01-29', bisDatum: null })]} />);
+            expect(within(screen.getByTestId('phase-2')).getByText('Läuft gerade')).toBeInTheDocument();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

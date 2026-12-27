@@ -25,6 +25,18 @@ public interface ZeitbuchungRepository extends JpaRepository<Zeitbuchung, Long> 
         @Query("SELECT z FROM Zeitbuchung z LEFT JOIN FETCH z.mitarbeiter WHERE z.endeZeit IS NULL")
         List<Zeitbuchung> findByEndeZeitIsNull();
 
+        /** Wann ein Mitarbeiter zuletzt gestempelt hat. */
+        interface LetzteBuchung {
+                Long getMitarbeiterId();
+                LocalDateTime getStart();
+        }
+
+        /** Letzter Beginn einer Buchung in [von, bis) je Mitarbeiter; wer nicht gestempelt hat, fehlt. */
+        @Query("SELECT z.mitarbeiter.id AS mitarbeiterId, MAX(z.startZeit) AS start FROM Zeitbuchung z "
+                        + "WHERE z.mitarbeiter.id IN :mitarbeiterIds AND z.startZeit >= :von AND z.startZeit < :bis GROUP BY z.mitarbeiter.id")
+        List<LetzteBuchung> findLetzteBuchungen(@Param("mitarbeiterIds") java.util.Collection<Long> mitarbeiterIds,
+                        @Param("von") LocalDateTime von, @Param("bis") LocalDateTime bis);
+
         // ==================== Mobile Zeiterfassung ====================
 
         /**

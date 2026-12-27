@@ -84,6 +84,7 @@ async function stubbeApi(page: Page, opts: { hinweisFehler?: boolean } = {}) {
             ].filter((a) => !statusFilter || a.status === statusFilter);
             return json(route, { eintraege: liste, gesamt: liste.length, seite: 0, seitenGroesse: 25 });
         }
+        if (pfad === '/api/urlaub/antraege/rueckzuege') return json(route, { eintraege: [], gesamt: 0, seite: 0, seitenGroesse: 25 });
         const genehmigenMatch = pfad.match(/^\/api\/urlaub\/antraege\/(\d+)\/approve$/);
         if (genehmigenMatch && methode === 'PUT') {
             const id = Number(genehmigenMatch[1]);
@@ -158,5 +159,32 @@ test.describe('Urlaubsanträge: Hinweis bei laufender Krankmeldung (Task 17)', (
         for (const knopf of await page.getByRole('button', { name: 'Genehmigen' }).all()) {
             await expect(knopf).toBeEnabled();
         }
+    });
+
+    test('Krank im Urlaub: Genehmigen fragt nach dem Attest und schickt die Antwort mit', async ({ page }, testInfo) => {
+        await stubbeApi(page);
+        const antworten: (string | null)[] = [];
+        await page.route('**/api/urlaub/antraege/seite?**', (route) => {
+            const liste = antworten.length > 0 ? [] : [{ ...ANTRAG_OHNE_HINWEIS, typ: 'KRANKHEIT', status: 'OFFEN', urlaubstageImZeitraum: 3 }];
+            return json(route, { eintraege: liste, gesamt: liste.length, seite: 0, seitenGroesse: 25 });
+        });
+        await page.route('**/api/urlaub/antraege/2/approve**', (route) => {
+            antworten.push(new URL(route.request().url()).searchParams.get('urlaubZurueck'));
+            return json(route, { id: 2, status: 'GENEHMIGT' });
+        });
+        await stubbeZeiterfassungSichtbarkeit(page);
+        await page.goto('/urlaubsantraege');
+
+        const karte = page.locator('[data-antrag-id="2"]');
+        await karte.getByRole('button', { name: 'Genehmigen' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Liegt ein Attest vor?' });
+        await expect(dialog).toContainText('3 Urlaubstage');
+        const ja = dialog.getByRole('button', { name: 'Ja, Urlaub zurückgeben' });
+        await designPruefung(page, testInfo, 'krankheitsantrag-attest-frage', { primaerAktion: ja });
+        expect(antworten).toEqual([]);
+        await ja.click();
+        await expect(page.getByText('Antrag genehmigt.')).toBeVisible();
+        await expect(karte).toHaveCount(0);
+        expect(antworten).toEqual(['true']);
     });
 });

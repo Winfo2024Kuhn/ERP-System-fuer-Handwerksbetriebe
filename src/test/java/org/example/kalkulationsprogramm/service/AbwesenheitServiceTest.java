@@ -1,12 +1,13 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.Krankheitsstunden;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.UrlaubBeiKrankheit;
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.repository.*;
 import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstagZuordnung;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -47,7 +48,10 @@ class AbwesenheitServiceTest {
     @Mock
     private KrankheitstagZuordnung krankheitstagZuordnung;
 
-    @InjectMocks
+    @Mock
+    private UrlaubBeiKrankheit urlaubBeiKrankheit;
+    @Mock
+    private MonatsSaldoSperre sperre;
     private AbwesenheitService abwesenheitService;
 
     private Mitarbeiter testMitarbeiter;
@@ -59,6 +63,9 @@ class AbwesenheitServiceTest {
 
     @BeforeEach
     void setUp() {
+        abwesenheitService = new AbwesenheitService(abwesenheitRepository, mitarbeiterRepository, zeitkontoService, feiertagService, monatsSaldoService,
+                gesamtsaldoRechner, new Krankheitsstunden(zeitbuchungRepository, tagesSollService), tagesSollService, krankheitstagZuordnung,
+                urlaubBeiKrankheit, org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstageEintragen.class), sperre);
         testMitarbeiter = new Mitarbeiter();
         testMitarbeiter.setId(MITARBEITER_ID);
         testMitarbeiter.setVorname("Max");
@@ -254,8 +261,9 @@ class AbwesenheitServiceTest {
                 .thenReturn(List.of(testZeitkonto));
         TagesSollService realesSoll = new TagesSollService(feiertagService,
                 mock(LangzeitkrankmeldungPhaseRepository.class), versionRepository);
-        AbwesenheitService service = new AbwesenheitService(abwesenheitRepository, mitarbeiterRepository,
-                zeitkontoService, feiertagService, monatsSaldoService, gesamtsaldoRechner, zeitbuchungRepository, realesSoll, krankheitstagZuordnung);
+        AbwesenheitService service = new AbwesenheitService(abwesenheitRepository, mitarbeiterRepository, zeitkontoService, feiertagService, monatsSaldoService,
+                gesamtsaldoRechner, new Krankheitsstunden(zeitbuchungRepository, realesSoll), realesSoll, krankheitstagZuordnung,
+                urlaubBeiKrankheit, org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstageEintragen.class), sperre);
         when(mitarbeiterRepository.findById(MITARBEITER_ID)).thenReturn(Optional.of(testMitarbeiter));
         when(zeitkontoService.versionAm(MITARBEITER_ID, MONTAG)).thenReturn(Optional.of(testZeitkonto));
         when(abwesenheitRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -324,7 +332,7 @@ class AbwesenheitServiceTest {
                 () -> abwesenheitService.loescheAbwesenheit(99L));
 
         assertEquals(org.springframework.http.HttpStatus.CONFLICT, ex.getStatusCode());
-        verify(abwesenheitRepository, never()).deleteById(any());
+        verify(abwesenheitRepository, never()).delete(any());
     }
 
     @Test

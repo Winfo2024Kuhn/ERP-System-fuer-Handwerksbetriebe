@@ -61,7 +61,9 @@ public class BenachrichtigungErledigtService {
      * für immer verschwinden, solange die Sicherung weiter ausfällt.
      */
     static final Set<String> DAUER_HINWEISE = Set.of(
-            UrlaubsantraegeBenachrichtigungen.OFFEN, UrlaubsantraegeBenachrichtigungen.RUECKZUG, "EINGANG_FAELLIG", "AUSGANG_UEBERFAELLIG",
+            UrlaubsantraegeBenachrichtigungen.OFFEN, UrlaubsantraegeBenachrichtigungen.RUECKZUG,
+            LangeKrankheitBenachrichtigungen.VIER_WOCHEN, LangeKrankheitBenachrichtigungen.UMSTELLEN,
+            LangeKrankheitBenachrichtigungen.URLAUB, LangeKrankheitBenachrichtigungen.GESPRAECH, "EINGANG_FAELLIG", "AUSGANG_UEBERFAELLIG",
             "REKLAMATION", "MONATSABSCHLUSS", "SPRACHNACHRICHT", "VERPASSTER_ANRUF", "SICHERUNG", "UPDATE");
 
     private final BenachrichtigungErledigtRepository repository;

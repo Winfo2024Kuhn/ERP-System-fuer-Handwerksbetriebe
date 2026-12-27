@@ -28,9 +28,13 @@ public interface UrlaubsantragRepository extends JpaRepository<Urlaubsantrag, Lo
 
     /**
      * Zum Ändern des Stands: Wer gleichzeitig über denselben Antrag entscheidet, wartet und sieht danach den neuen Stand.
+     * Nur über {@code AntragSperre} aufrufen, die zuerst den Mitarbeiter sperrt.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Urlaubsantrag> findMitSperreById(Long id);
+
+    @Query("SELECT u.mitarbeiter.id FROM Urlaubsantrag u WHERE u.id = :id")
+    Optional<Long> findMitarbeiterId(@Param("id") Long id);
 
     /** Eigene Anträge für „Meine Anträge“, seitenweise; {@code status} leer = alle. */
     @Query("SELECT u FROM Urlaubsantrag u WHERE u.mitarbeiter.id = :mitarbeiterId AND (:status IS NULL OR u.status = :status)")

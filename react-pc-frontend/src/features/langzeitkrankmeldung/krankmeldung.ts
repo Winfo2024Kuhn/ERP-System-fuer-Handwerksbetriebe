@@ -10,6 +10,12 @@ export interface StufenplanTag {
     ueberPlan: boolean;
 }
 
+export interface UrlaubInKrankheit {
+    tage: number;
+    von: string;
+    bis: string;
+}
+
 /** Eine lange Krankheit, wie sie Liste und Detail unter `/api/langzeitkrankmeldungen` liefern. */
 export interface Krankmeldung {
     id: number;
@@ -33,6 +39,16 @@ export interface Krankmeldung {
     geplanteRueckkehr: string | null;
     phasen: Phase[];
     stufenplanTage?: StufenplanTag[];
+    /** Bis zu diesem Tag hat das Programm die Krankheitstage eingetragen. */
+    krankheitstageBis: string | null;
+    /** Über sechs Wochen krank und noch kein Gespräch zur Rückkehr angeboten. */
+    bemFaellig: boolean;
+    bemAngebotenAm: string | null;
+    attestBestaetigtAm: string | null;
+    /** Urlaubstage bis heute, solange kein Attest bestätigt ist. */
+    urlaubInKrankheit: UrlaubInKrankheit | null;
+    /** Sätze vom Server, nur im Detail gefüllt. */
+    hinweise: string[];
 }
 
 /** „Auf Krankengeld umstellen“ gibt es ab dem letzten Tag der Lohnfortzahlung, bis ein Abschnitt darauf folgt. */
@@ -42,21 +58,6 @@ export function kannUmstellen(m: Krankmeldung): boolean {
     return m.aktuellePhaseTyp === 'LOHNFORTZAHLUNG'
         && m.restTageLohnfortzahlung === 0
         && !m.phasen.some((phase) => phase.vonDatum > m.lohnfortzahlungBis);
-}
-
-/** Wie es um die Lohnfortzahlung steht, als kurzer Satz; `null`, wenn es dazu nichts zu sagen gibt. */
-export function lohnfortzahlungsText(m: Krankmeldung): string | null {
-    const rest = m.restTageLohnfortzahlung;
-    if (m.status !== 'LAUFEND' || rest === null) return null;
-    if (rest < 0) {
-        // Wurde früher umgestellt, endete sie vor dem Stichtag.
-        const ende = m.phasen.find((phase) => phase.typ === 'LOHNFORTZAHLUNG')?.bisDatum ?? m.lohnfortzahlungBis;
-        return `Lohnfortzahlung endete am ${formatDatum(ende)}`;
-    }
-    // Läuft schon Krankengeld oder ein Stufenplan, wären „noch 12 Tage“ falsch.
-    if (m.aktuellePhaseTyp !== 'LOHNFORTZAHLUNG') return null;
-    if (rest === 0) return 'Lohnfortzahlung endet heute';
-    return `Noch ${rest.toLocaleString('de-DE')} ${rest === 1 ? 'Tag' : 'Tage'} Lohnfortzahlung`;
 }
 
 /** Der Server will den letzten Krankheitstag: der Tag vor dem ersten Arbeitstag. */

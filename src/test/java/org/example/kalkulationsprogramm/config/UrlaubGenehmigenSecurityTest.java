@@ -144,9 +144,15 @@ class UrlaubGenehmigenSecurityTest {
     @DisplayName("Admin darf alles davon")
     void adminDarf() throws Exception {
         var admin = user(pc(FrontendUserRole.ADMIN));
-        when(antraege.approveAntrag(42L)).thenReturn(new Urlaubsantrag());
+        when(antraege.approveAntrag(42L, null)).thenReturn(new Urlaubsantrag());
         mvc.perform(get("/api/urlaub/antraege/neue-entscheidungen?mitarbeiterId=8").with(admin)).andExpect(status().isOk());
         mvc.perform(put("/api/urlaub/antraege/42/approve").with(admin).with(csrf())).andExpect(status().isOk());
+        mvc.perform(put("/api/urlaub/antraege/42/approve?urlaubZurueck=true").with(admin).with(csrf()));
+        verify(antraege).approveAntrag(42L, true);
+        mvc.perform(put("/api/urlaub/antraege/42/approve?urlaubZurueck=<script>").with(admin).with(csrf())).andExpect(status().isBadRequest());
+        when(antraege.approveAntrag(43L, null)).thenThrow(new UngueltigeEingabeException("Attest fehlt."));
+        mvc.perform(put("/api/urlaub/antraege/43/approve").with(admin).with(csrf())).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Attest fehlt."));
         mvc.perform(get("/api/urlaub/antraege/rueckzuege?seite=2&groesse=10").with(admin)).andExpect(status().isOk());
         verify(rueckzuege).liste(2, 10);
         mvc.perform(put("/api/urlaub/antraege/42/rueckzug/genehmigen").with(admin).with(csrf())).andExpect(status().isNoContent());
@@ -170,11 +176,12 @@ class UrlaubGenehmigenSecurityTest {
         var admin = user(pc(FrontendUserRole.ADMIN));
         when(antraege.antraege(Urlaubsantrag.Status.OFFEN, 0, 25)).thenReturn(new Seite<>(List.of(new AntragDto(42L, 8L,
                 "Erika Musterfrau", null, Urlaubsantrag.Typ.URLAUB, LocalDate.of(2026, 12, 23), LocalDate.of(2026, 12, 24), null,
-                Urlaubsantrag.Status.OFFEN, false)), 31, 0, 25));
+                Urlaubsantrag.Status.OFFEN, false, 3)), 31, 0, 25));
         mvc.perform(get("/api/urlaub/antraege/seite?status=OFFEN").with(admin)).andExpect(status().isOk())
                 .andExpect(content().json("""
                         {"eintraege":[{"id":42,"mitarbeiterId":8,"mitarbeiterName":"Erika Musterfrau","jahresUrlaub":null,"typ":"URLAUB",
-                        "von":"2026-12-23","bis":"2026-12-24","bemerkung":null,"status":"OFFEN","rueckzugBeantragt":false}],
+                        "von":"2026-12-23","bis":"2026-12-24","bemerkung":null,"status":"OFFEN","rueckzugBeantragt":false,
+                        "urlaubstageImZeitraum":3}],
                         "gesamt":31,"seite":0,"seitenGroesse":25}""", JsonCompareMode.STRICT));
         mvc.perform(get("/api/urlaub/antraege/seite?status=STORNIERT&seite=2&groesse=5000").with(admin)).andExpect(status().isOk());
         verify(antraege).antraege(Urlaubsantrag.Status.STORNIERT, 2, 5000);

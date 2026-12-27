@@ -1,6 +1,6 @@
 import { cn } from '../../lib/utils';
 import { PHASEN_BADGE, PHASEN_LABEL, type Phase } from './phasen';
-import { formatDatum } from '../../lib/datum';
+import { formatDatum, heuteIso } from '../../lib/datum';
 
 interface PhasenZeitleisteProps {
     phasen: Phase[];
@@ -23,12 +23,12 @@ function zeitraumText(phase: Phase): string {
  * Präsentationskomponente — bekommt ihre Daten per Props.
  */
 export function PhasenZeitleiste({ phasen, heute }: PhasenZeitleisteProps) {
-    const heuteIso = heute ?? new Date().toISOString().slice(0, 10);
+    const stichtag = heute ?? heuteIso();
 
     if (phasen.length === 0) {
         return (
             <p className="text-sm text-slate-500">
-                Für diese Krankmeldung sind noch keine Phasen hinterlegt.
+                Für diese Krankmeldung ist noch kein Verlauf eingetragen.
             </p>
         );
     }
@@ -36,7 +36,7 @@ export function PhasenZeitleiste({ phasen, heute }: PhasenZeitleisteProps) {
     return (
         <ul className="flex flex-col gap-3">
             {phasen.map((phase) => {
-                const laeuft = istLaufend(phase, heuteIso);
+                const laeuft = istLaufend(phase, stichtag);
                 return (
                     <li
                         key={phase.id}

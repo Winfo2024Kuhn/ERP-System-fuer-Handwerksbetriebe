@@ -130,3 +130,11 @@ it('öffnet mit ?ansicht=uebersicht direkt „Meine Anträge“ (Sprung aus der 
     expect(await screen.findByText('Du hast noch keinen Antrag gestellt.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Meine Anträge' })).toBeInTheDocument()
 })
+
+it('sagt bei „Krankheit“, was bei Krankheit im Urlaub zu tun ist, und sperrt nichts', async () => {
+    renderUrlaubsantrag()
+    const hinweis = 'Bist du im Urlaub krank? Gib dein Attest im Büro ab, dann bekommst du die Urlaubstage zurück.'
+    expect(screen.queryByText(hinweis)).not.toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: /Krankheit/ }))
+    expect(screen.getByText(hinweis)).toBeInTheDocument()
+})

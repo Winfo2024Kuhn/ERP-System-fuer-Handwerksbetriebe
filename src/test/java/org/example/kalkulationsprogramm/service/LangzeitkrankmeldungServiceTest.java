@@ -1,5 +1,7 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.LangzeitkrankmeldungZusatz;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstageEintragen;
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.dto.Langzeitkrankmeldung.LangzeitkrankmeldungDto;
 import org.example.kalkulationsprogramm.dto.Langzeitkrankmeldung.StufenplanTagDto;
@@ -56,6 +58,11 @@ class LangzeitkrankmeldungServiceTest {
     @Mock
     private MonatsSaldoService monatsSaldoService;
 
+    @Mock
+    private KrankheitstageEintragen krankheitstageEintragen;
+    @Mock
+    private LangzeitkrankmeldungZusatz zusatz;
+
     private LangzeitkrankmeldungService service;
 
     private static final Long MITARBEITER_ID = 1L;
@@ -67,7 +74,7 @@ class LangzeitkrankmeldungServiceTest {
     void setUp() {
         service = new LangzeitkrankmeldungService(repository, phaseRepository, mitarbeiterRepository, anmeldeCodes,
                 zeitbuchungRepository, zeitkontoService, tagesSollService, monatsSaldoService,
-                new KrankheitstagZuordnung(abwesenheitRepository, phaseRepository));
+                new KrankheitstagZuordnung(abwesenheitRepository, phaseRepository), krankheitstageEintragen, zusatz);
         mitarbeiter = new Mitarbeiter();
         mitarbeiter.setId(MITARBEITER_ID);
         mitarbeiter.setVorname("Max");

@@ -12,10 +12,10 @@ export function useAntragEntscheidung(nachher: () => void) {
     const toast = useToast();
     const [laeuftId, setLaeuftId] = useState<number | null>(null);
 
-    const entscheide = async (id: number, entscheidung: Entscheidung, erfolg: string, ersatzFehler: string) => {
+    const entscheide = async (id: number, entscheidung: Entscheidung, erfolg: string, ersatzFehler: string, urlaubZurueck?: boolean) => {
         setLaeuftId(id);
         try {
-            const res = await fetch(entscheidungUrl(id, entscheidung), { method: 'PUT' });
+            const res = await fetch(entscheidungUrl(id, entscheidung, urlaubZurueck), { method: 'PUT' });
             if (res.ok) toast.success(erfolg);
             else toast.error(await leseFehlermeldung(res, ersatzFehler));
             nachher();

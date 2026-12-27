@@ -11,6 +11,7 @@ import { resturlaubSchluessel, useResturlaubJeAntrag } from '../../hooks/useRest
 import { stornoRueckfrage } from '../../lib/antragStorno';
 import { cn } from '../../lib/utils';
 import { AntragKarte } from './AntragKarte';
+import { AttestDialog } from './AttestDialog';
 import { ladeAntraege, ladeRueckzuege, type Rueckzugsanfrage, type Urlaubsantrag } from './genehmigenApi';
 import type { AntragStatus } from './meinUrlaubApi';
 import { RueckzugAbschnitt } from './RueckzugAbschnitt';
@@ -44,9 +45,14 @@ export function GenehmigenAnsicht({ umschalter }: { umschalter?: ReactNode }) {
     const { laeuftId, entscheide } = entscheidung;
     useAntragAusLink([...rueckzuege.eintraege, ...antraege].map((a) => a.id), setFilter);
 
-    const genehmigen = async (id: number) => {
+    const [attestFrage, setAttestFrage] = useState<Urlaubsantrag | null>(null);
+    const genehmige = (id: number, urlaubZurueck?: boolean) =>
+        entscheide(id, 'approve', 'Antrag genehmigt.', 'Der Antrag konnte nicht genehmigt werden.', urlaubZurueck);
+
+    const genehmigen = async (antrag: Urlaubsantrag) => {
+        if (antrag.typ === 'KRANKHEIT' && antrag.urlaubstageImZeitraum > 0) { setAttestFrage(antrag); return; }
         if (!await confirm({ title: 'Genehmigen', message: 'Urlaubsantrag genehmigen?', variant: 'info', confirmLabel: 'Genehmigen' })) return;
-        await entscheide(id, 'approve', 'Antrag genehmigt.', 'Der Antrag konnte nicht genehmigt werden.');
+        await genehmige(antrag.id);
     };
     const ablehnen = async (id: number) => {
         if (!await confirm({ title: 'Ablehnen', message: 'Urlaubsantrag ablehnen?', variant: 'danger', confirmLabel: 'Ablehnen' })) return;
@@ -71,11 +77,18 @@ export function GenehmigenAnsicht({ umschalter }: { umschalter?: ReactNode }) {
                     <div className={cn('space-y-4 transition-opacity', laedt && 'opacity-60')}>
                         {antraege.map((antrag) => (
                             <AntragKarte key={antrag.id} antrag={antrag} resturlaub={antrag.typ === 'URLAUB' ? resturlaub[resturlaubSchluessel(antrag)] : undefined} hinweise={hinweise[antrag.id] ?? []}
-                                laeuft={laeuftId === antrag.id} onGenehmigen={() => void genehmigen(antrag.id)} onAblehnen={() => void ablehnen(antrag.id)} onStornieren={() => void stornieren(antrag)} />
+                                laeuft={laeuftId === antrag.id} onGenehmigen={() => void genehmigen(antrag)} onAblehnen={() => void ablehnen(antrag.id)} onStornieren={() => void stornieren(antrag)} />
                         ))}
                         <MehrLadenLeiste angezeigt={antraege.length} gesamt={gesamt} laedtMehr={laedtMehr} onMehrLaden={mehrLaden} />
                     </div>
                 )}
+            {attestFrage && (
+                <AttestDialog
+                    antrag={attestFrage}
+                    onAntwort={(urlaubZurueck) => { setAttestFrage(null); void genehmige(attestFrage.id, urlaubZurueck); }}
+                    onAbbrechen={() => setAttestFrage(null)}
+                />
+            )}
         </div>
     );
 }

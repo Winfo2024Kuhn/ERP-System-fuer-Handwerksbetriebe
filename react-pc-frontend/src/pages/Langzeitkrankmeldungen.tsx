@@ -10,15 +10,22 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { useToast } from '../components/ui/toast';
 import { useConfirm } from '../components/ui/confirm-dialog';
 import { useKonfliktMeldung } from '../components/lock/useKonfliktMeldung';
-import { InfoAbschnitt, InfoButton } from '../components/ui/info-button';
-import { formatDatum, heuteIso, plusTage } from '../lib/datum';
+import { apiJson, fehlerText, leseFehlermeldung } from '../lib/apiFehler';
+import { formatDatum, plusTage } from '../lib/datum';
+import { refreshNotifications } from '../lib/notificationRefresh';
 import type { ZeitkontoStatus } from '../types/zeitkonto';
 import { maxTagesstundenAusZeitkonto } from '../features/zeitkonto/tagesstunden';
 import { PhasenZeitleiste } from '../components/langzeitkrankmeldung/PhasenZeitleiste';
 import { StufenplanTabelle } from '../components/langzeitkrankmeldung/StufenplanTabelle';
+import { AblaufAnzeige } from '../features/langzeitkrankmeldung/AblaufAnzeige';
 import { BeendenDialog } from '../features/langzeitkrankmeldung/BeendenDialog';
+import { KrankengeldDialog } from '../features/langzeitkrankmeldung/KrankengeldDialog';
 import { KrankmeldungSchilder } from '../features/langzeitkrankmeldung/KrankmeldungSchilder';
-import { LohnfortzahlungStand } from '../features/langzeitkrankmeldung/LohnfortzahlungStand';
+import { VorschlagsListe } from '../features/langzeitkrankmeldung/VorschlagsListe';
+import { useKrankmeldungLink } from '../features/langzeitkrankmeldung/useKrankmeldungLink';
+import { useOffenePunkte } from '../features/langzeitkrankmeldung/useOffenePunkte';
+import { useVerlinkteMeldung } from '../features/langzeitkrankmeldung/useVerlinkteMeldung';
+import { useVorschlaege } from '../features/langzeitkrankmeldung/useVorschlaege';
 import type { Krankmeldung, KrankmeldungStatus } from '../features/langzeitkrankmeldung/krankmeldung';
 
 interface MitarbeiterOption {
@@ -29,11 +36,8 @@ interface MitarbeiterOption {
 }
 
 const STANDARD_MAX_STUNDEN_PRO_TAG = 8;
-
-async function fehlertextAus(res: Response, standard: string): Promise<string> {
-    const body = await res.json().catch(() => null) as { error?: string; message?: string } | null;
-    return body?.error ?? body?.message ?? standard;
-}
+/** Ein 409 kann auch „Monat ist abgeschlossen“ heißen: dann zählt der Satz des Servers. */
+const SERVER_GRUND = { serverMeldung: true };
 
 export default function Langzeitkrankmeldungen() {
     const toast = useToast();
@@ -52,7 +56,7 @@ export default function Langzeitkrankmeldungen() {
 
     const [anlegenOffen, setAnlegenOffen] = useState(false);
     // „Auf Krankengeld umstellen": erst den Beginn bestätigen lassen, statt stumm „heute" zu nehmen.
-    const [krankengeldDialog, setKrankengeldDialog] = useState<{ meldung: Krankmeldung; vonDatum: string } | null>(null);
+    const [krankengeldDialog, setKrankengeldDialog] = useState<Krankmeldung | null>(null);
     const [beendenDialog, setBeendenDialog] = useState<Krankmeldung | null>(null);
     const [anlegenSpeichert, setAnlegenSpeichert] = useState(false);
     const [neuMitarbeiterId, setNeuMitarbeiterId] = useState('');
@@ -61,10 +65,16 @@ export default function Langzeitkrankmeldungen() {
     const [lohnfortzahlungBisBeruehrt, setLohnfortzahlungBisBeruehrt] = useState(false);
     const [neuNotiz, setNeuNotiz] = useState('');
 
+    const { vorschlaege, laden: ladeVorschlaege } = useVorschlaege();
+    const { sichtbar, setVerlinkt } = useVerlinkteMeldung(meldungen, ladeStatus === 'ok');
+    /** Vor jedem Neuladen: Karten zuklappen, denn die Liste kommt ohne Einzelheiten. */
+    const klappeZu = () => { setExpandedId(null); setVerlinkt(null); };
+
     // Anderer Status-Filter: Ladeanzeige an, bevor der Effekt neu lädt.
     const [geladenerFilter, setGeladenerFilter] = useState(statusFilter);
     if (geladenerFilter !== statusFilter) {
         setGeladenerFilter(statusFilter);
+        klappeZu();
         setLadeStatus('laedt');
     }
 
@@ -74,7 +84,6 @@ export default function Langzeitkrankmeldungen() {
             if (!res.ok) throw new Error();
             const data = await res.json();
             setMeldungen(Array.isArray(data) ? data : []);
-            setExpandedId(null);
             setLadeStatus('ok');
         })
         .catch(() => {
@@ -84,6 +93,9 @@ export default function Langzeitkrankmeldungen() {
 
     const neuLaden = () => {
         setLadeStatus('laedt');
+        klappeZu();
+        void ladeVorschlaege();
+        refreshNotifications();
         return loadMeldungen();
     };
 
@@ -112,12 +124,20 @@ export default function Langzeitkrankmeldungen() {
             .catch(() => setMaxStundenLookup({}));
     }, []);
 
-    const ladeDetail = async (id: number) => {
-        const res = await fetch(`/api/langzeitkrankmeldungen/${id}`);
-        if (!res.ok) return;
-        const detail = await res.json();
-        setMeldungen((prev) => prev.map((m) => (m.id === id ? detail : m)));
+    /** Holt den neuen Stand einer Krankmeldung; meldet Fehler selbst und liefert dann `null`. */
+    const ladeDetail = async (id: number): Promise<Krankmeldung | null> => {
+        const fehler = 'Die Details konnten nicht geladen werden.';
+        try {
+            const detail = await apiJson<Krankmeldung>(`/api/langzeitkrankmeldungen/${id}`, undefined, fehler);
+            setMeldungen((prev) => prev.map((m) => (m.id === id ? detail : m)));
+            setVerlinkt((alt) => (alt?.id === id ? detail : alt));
+            return detail;
+        } catch (err) {
+            toast.error(fehlerText(err, fehler));
+            return null;
+        }
     };
+    const offenePunkte = useOffenePunkte(ladeDetail);
 
     const toggleDetail = async (meldung: Krankmeldung) => {
         if (expandedId === meldung.id) {
@@ -127,29 +147,11 @@ export default function Langzeitkrankmeldungen() {
         setExpandedId(meldung.id);
         if (meldung.stufenplanTage) return;
         setDetailLaedtId(meldung.id);
-        try {
-            await ladeDetail(meldung.id);
-        } catch {
-            toast.error('Details konnten nicht geladen werden.');
-            setExpandedId(null);
-        } finally {
-            setDetailLaedtId(null);
-        }
+        if (!await ladeDetail(meldung.id)) setExpandedId(null);
+        setDetailLaedtId(null);
     };
 
-    /** Öffnet den Dialog mit Vorgabe „Tag nach Ende der Lohnfortzahlung", sonst heute. */
-    const oeffneKrankengeldDialog = (meldung: Krankmeldung) => {
-        const vorgabe = plusTage(meldung.lohnfortzahlungBis, 1) ?? heuteIso();
-        setKrankengeldDialog({ meldung, vonDatum: vorgabe });
-    };
-
-    const handleUmstellenAufKrankengeld = async () => {
-        if (!krankengeldDialog) return;
-        const { meldung, vonDatum } = krankengeldDialog;
-        if (!vonDatum) {
-            toast.error('Bitte den Beginn des Krankengelds wählen.');
-            return;
-        }
+    const handleUmstellenAufKrankengeld = async (meldung: Krankmeldung, vonDatum: string) => {
         setAktionLaeuftId(meldung.id);
         try {
             const res = await fetch(`/api/langzeitkrankmeldungen/${meldung.id}/phasen?version=${meldung.version}`, {
@@ -157,10 +159,11 @@ export default function Langzeitkrankmeldungen() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ typ: 'KRANKENGELD', vonDatum, bisDatum: null, stundenProTag: null }),
             });
-            if (await pruefeAntwort(res)) return;
-            if (!res.ok) throw new Error(await fehlertextAus(res, 'Die Umstellung auf Krankengeld konnte nicht gespeichert werden.'));
+            if (await pruefeAntwort(res, SERVER_GRUND)) return;
+            if (!res.ok) throw new Error(await leseFehlermeldung(res, 'Die Umstellung auf Krankengeld konnte nicht gespeichert werden.'));
             toast.success('Auf Krankengeld umgestellt.');
             setKrankengeldDialog(null);
+            refreshNotifications();
             await ladeDetail(meldung.id);
         } catch (err) {
             toast.error(err instanceof Error ? err.message : 'Die Umstellung auf Krankengeld konnte nicht gespeichert werden.');
@@ -174,8 +177,8 @@ export default function Langzeitkrankmeldungen() {
         setAktionLaeuftId(meldung.id);
         try {
             const res = await fetch(`/api/langzeitkrankmeldungen/${meldung.id}/beenden?ende=${letzterTag}&version=${meldung.version}`, { method: 'PUT' });
-            if (await pruefeAntwort(res)) return;
-            if (!res.ok) throw new Error(await fehlertextAus(res, 'Die Krankmeldung konnte nicht abgeschlossen werden.'));
+            if (await pruefeAntwort(res, SERVER_GRUND)) return;
+            if (!res.ok) throw new Error(await leseFehlermeldung(res, 'Die Krankmeldung konnte nicht abgeschlossen werden.'));
             toast.success('Krankmeldung abgeschlossen.');
             setBeendenDialog(null);
             await neuLaden();
@@ -203,8 +206,8 @@ export default function Langzeitkrankmeldungen() {
         setAktionLaeuftId(meldung.id);
         try {
             const res = await fetch(`/api/langzeitkrankmeldungen/${meldung.id}/oeffnen?version=${meldung.version}`, { method: 'PUT' });
-            if (await pruefeAntwort(res)) return;
-            if (!res.ok) throw new Error(await fehlertextAus(res, 'Die Krankmeldung konnte nicht wieder geöffnet werden.'));
+            if (await pruefeAntwort(res, SERVER_GRUND)) return;
+            if (!res.ok) throw new Error(await leseFehlermeldung(res, 'Die Krankmeldung konnte nicht wieder geöffnet werden.'));
             toast.success('Krankmeldung wieder geöffnet.');
             await neuLaden();
         } catch (err) {
@@ -217,7 +220,7 @@ export default function Langzeitkrankmeldungen() {
     const handleAbbrechen = async (meldung: Krankmeldung) => {
         const bestaetigt = await confirm({
             title: 'Krankmeldung zurücknehmen',
-            message: `Krankmeldung von ${meldung.mitarbeiterName} wirklich zurücknehmen? Das kann nicht rückgängig gemacht werden.`,
+            message: `Krankmeldung von ${meldung.mitarbeiterName} wirklich zurücknehmen? Die automatisch eingetragenen Krankheitstage werden gelöscht. Zurückgegebener Urlaub zählt wieder als Urlaub. Das kann nicht rückgängig gemacht werden.`,
             confirmLabel: 'Ja, zurücknehmen',
             cancelLabel: 'Abbrechen',
             variant: 'danger',
@@ -227,8 +230,8 @@ export default function Langzeitkrankmeldungen() {
         setAktionLaeuftId(meldung.id);
         try {
             const res = await fetch(`/api/langzeitkrankmeldungen/${meldung.id}/abbrechen?version=${meldung.version}`, { method: 'PUT' });
-            if (await pruefeAntwort(res)) return;
-            if (!res.ok) throw new Error(await fehlertextAus(res, 'Konnte nicht zurückgenommen werden.'));
+            if (await pruefeAntwort(res, SERVER_GRUND)) return;
+            if (!res.ok) throw new Error(await leseFehlermeldung(res, 'Konnte nicht zurückgenommen werden.'));
             toast.success('Krankmeldung zurückgenommen.');
             await neuLaden();
         } catch (err) {
@@ -247,8 +250,8 @@ export default function Langzeitkrankmeldungen() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ typ: 'WIEDEREINGLIEDERUNG', vonDatum: p.vonDatum, bisDatum: p.bisDatum, stundenProTag: p.stundenProTag }),
         });
-        if (await pruefeAntwort(res)) return;
-        if (!res.ok) throw new Error(await fehlertextAus(res, 'Die Zeile konnte nicht gespeichert werden.'));
+        if (await pruefeAntwort(res, SERVER_GRUND)) return;
+        if (!res.ok) throw new Error(await leseFehlermeldung(res, 'Die Zeile konnte nicht gespeichert werden.'));
         await ladeDetail(meldung.id);
     };
 
@@ -256,17 +259,9 @@ export default function Langzeitkrankmeldungen() {
         const res = await fetch(`/api/langzeitkrankmeldungen/${meldung.id}/phasen/${phasenId}?version=${meldung.version}`, {
             method: 'DELETE',
         });
-        if (await pruefeAntwort(res)) return;
-        if (!res.ok) throw new Error(await fehlertextAus(res, 'Der Eintrag konnte nicht gelöscht werden.'));
+        if (await pruefeAntwort(res, SERVER_GRUND)) return;
+        if (!res.ok) throw new Error(await leseFehlermeldung(res, 'Der Eintrag konnte nicht gelöscht werden.'));
         await ladeDetail(meldung.id);
-    };
-
-    const resetAnlegenForm = () => {
-        setNeuMitarbeiterId('');
-        setNeuBeginn('');
-        setNeuLohnfortzahlungBis('');
-        setLohnfortzahlungBisBeruehrt(false);
-        setNeuNotiz('');
     };
 
     const handleBeginnAendern = (wert: string) => {
@@ -276,8 +271,31 @@ export default function Langzeitkrankmeldungen() {
         }
     };
 
+    const oeffneAnlegen = (mitarbeiterId = '', beginn = '') => {
+        setNeuMitarbeiterId(mitarbeiterId);
+        setNeuBeginn(beginn);
+        setNeuLohnfortzahlungBis(plusTage(beginn, 41) ?? '');
+        setLohnfortzahlungBisBeruehrt(false);
+        setNeuNotiz('');
+        setAnlegenOffen(true);
+    };
+
+    /** Klappt eine Krankmeldung auf, auch wenn sie im gewählten Filter fehlt. */
+    const zeigeMeldung = async (id: number) => {
+        const detail = await ladeDetail(id);
+        if (!detail) return;
+        setVerlinkt(detail);
+        setExpandedId(id);
+    };
+
+    useKrankmeldungLink({
+        onNeu: oeffneAnlegen,
+        onMeldung: (id) => void zeigeMeldung(id),
+    });
+
     const handleAnlegen = async () => {
-        if (!neuMitarbeiterId || !neuBeginn) {
+        // Ein Link kann einen Mitarbeiter nennen, der hier gar nicht zur Wahl steht.
+        if (!mitarbeiterOptionen.some((option) => option.value === neuMitarbeiterId) || !neuBeginn) {
             toast.error('Bitte Mitarbeiter und Beginn angeben.');
             return;
         }
@@ -293,11 +311,12 @@ export default function Langzeitkrankmeldungen() {
                     notiz: neuNotiz || null,
                 }),
             });
-            if (!res.ok) throw new Error(await fehlertextAus(res, 'Die Krankmeldung konnte nicht gespeichert werden.'));
+            if (!res.ok) throw new Error(await leseFehlermeldung(res, 'Die Krankmeldung konnte nicht gespeichert werden.'));
             toast.success('Krankmeldung gespeichert.');
             setAnlegenOffen(false);
-            resetAnlegenForm();
+            const neu = await res.json().catch(() => null) as Krankmeldung | null;
             await neuLaden();
+            if (neu?.id) await zeigeMeldung(neu.id);
         } catch (err) {
             toast.error(err instanceof Error ? err.message : 'Die Krankmeldung konnte nicht gespeichert werden.');
         } finally {
@@ -330,14 +349,16 @@ export default function Langzeitkrankmeldungen() {
                         />
                     </div>
                     <Button
-                        onClick={() => setAnlegenOffen(true)}
+                        onClick={() => oeffneAnlegen()}
                         className="bg-rose-600 text-white border border-rose-600 hover:bg-rose-700"
                         size="sm"
                     >
-                        <Plus className="w-4 h-4" aria-hidden="true" /> Neue Krankmeldung
+                        <Plus className="w-4 h-4" aria-hidden="true" /> Neue lange Krankheit
                     </Button>
                 </div>
             </div>
+
+            <VorschlagsListe vorschlaege={vorschlaege} onEintragen={(v) => oeffneAnlegen(String(v.mitarbeiterId), v.beginn)} />
 
             {ladeStatus === 'laedt' && (
                 <div className="flex flex-col gap-4" aria-busy="true" aria-label="Krankmeldungen werden geladen">
@@ -351,22 +372,23 @@ export default function Langzeitkrankmeldungen() {
                 <div className="text-center py-12 text-slate-500 bg-slate-50 rounded-lg">
                     <p>Die Krankmeldungen konnten nicht geladen werden.</p>
                     <Button variant="outline" size="sm" className="mt-3" onClick={neuLaden}>
-                        Erneut versuchen
+                        Neu laden
                     </Button>
                 </div>
             )}
 
-            {ladeStatus === 'ok' && meldungen.length === 0 && (
+            {ladeStatus === 'ok' && sichtbar.length === 0 && (
                 <div className="text-center py-12 text-slate-500 bg-slate-50 rounded-lg">
                     <p>Aktuell ist niemand langzeitkrank gemeldet.</p>
                 </div>
             )}
 
-            {ladeStatus === 'ok' && meldungen.length > 0 && (
+            {ladeStatus === 'ok' && sichtbar.length > 0 && (
                 <div className="flex flex-col gap-4">
-                    {meldungen.map((m) => {
+                    {sichtbar.map((m) => {
                         const istOffen = expandedId === m.id;
                         const laeuftGerade = m.status === 'LAUFEND';
+                        const beschaeftigt = aktionLaeuftId === m.id || offenePunkte.laeuftId === m.id;
 
                         return (
                             <Card key={m.id} data-meldung-id={m.id} className="p-4 border-slate-200">
@@ -380,10 +402,10 @@ export default function Langzeitkrankmeldungen() {
                                         </div>
                                         <div className="min-w-0 flex-1">
                                             <KrankmeldungSchilder meldung={m} />
-                                            <h3 className="text-lg font-bold text-slate-900 min-w-0 truncate">{m.mitarbeiterName}</h3>
+                                            <h3 className="text-lg font-bold text-slate-900 min-w-0 [overflow-wrap:anywhere]">{m.mitarbeiterName}</h3>
                                             <p className="text-sm text-slate-500 mt-1 min-w-0">krank seit {formatDatum(m.beginn)}</p>
                                             <p className="text-sm text-slate-500 min-w-0">
-                                                {m.geplanteRueckkehr
+                                                {m.status !== 'LAUFEND' && m.ende ? `letzter Krankheitstag: ${formatDatum(m.ende)}` : m.geplanteRueckkehr
                                                     ? `geplante Rückkehr: ${formatDatum(m.geplanteRueckkehr)}`
                                                     : 'geplante Rückkehr: noch offen'}
                                             </p>
@@ -391,11 +413,6 @@ export default function Langzeitkrankmeldungen() {
                                     </div>
 
                                     <div className="flex flex-col items-start md:items-end gap-2 shrink-0">
-                                        <LohnfortzahlungStand
-                                            meldung={m}
-                                            beschaeftigt={aktionLaeuftId === m.id}
-                                            onUmstellen={() => oeffneKrankengeldDialog(m)}
-                                        />
                                         <Button
                                             variant="ghost"
                                             size="sm"
@@ -408,6 +425,15 @@ export default function Langzeitkrankmeldungen() {
                                         </Button>
                                     </div>
                                 </div>
+
+                                <AblaufAnzeige
+                                    meldung={m}
+                                    beschaeftigt={beschaeftigt}
+                                    onUmstellen={() => setKrankengeldDialog(m)}
+                                    onBeenden={() => setBeendenDialog(m)}
+                                    onUrlaubZurueckgeben={() => void offenePunkte.gibUrlaubZurueck(m)}
+                                    onGespraechAngeboten={() => void offenePunkte.merkeGespraech(m)}
+                                />
 
                                 {istOffen && (
                                     <div className="mt-4 pt-4 border-t border-slate-100">
@@ -462,20 +488,9 @@ export default function Langzeitkrankmeldungen() {
                                                                 variant="outline"
                                                                 size="sm"
                                                                 onClick={() => handleAbbrechen(m)}
-                                                                disabled={aktionLaeuftId === m.id}
+                                                                disabled={beschaeftigt}
                                                             >
                                                                 Zurücknehmen
-                                                            </Button>
-                                                            <Button
-                                                                size="sm"
-                                                                className="bg-rose-600 text-white border border-rose-600 hover:bg-rose-700"
-                                                                onClick={() => setBeendenDialog(m)}
-                                                                disabled={aktionLaeuftId === m.id}
-                                                            >
-                                                                {aktionLaeuftId === m.id && (
-                                                                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                                                                )}
-                                                                Wieder voll im Einsatz
                                                             </Button>
                                                         </div>
                                                     )}
@@ -487,7 +502,7 @@ export default function Langzeitkrankmeldungen() {
                                                                 size="sm"
                                                                 className="border-rose-300 text-rose-700 hover:bg-rose-50"
                                                                 onClick={() => handleWiederOeffnen(m)}
-                                                                disabled={aktionLaeuftId === m.id}
+                                                                disabled={beschaeftigt}
                                                             >
                                                                 {aktionLaeuftId === m.id && (
                                                                     <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -507,62 +522,14 @@ export default function Langzeitkrankmeldungen() {
                 </div>
             )}
 
-            <Dialog
-                open={krankengeldDialog !== null}
-                onOpenChange={(open) => { if (!open) setKrankengeldDialog(null); }}
-            >
-                <DialogContent className="sm:max-w-[480px]">
-                    <DialogHeader>
-                        <DialogTitle>Auf Krankengeld umstellen</DialogTitle>
-                        <DialogDescription>
-                            {krankengeldDialog ? `${krankengeldDialog.meldung.mitarbeiterName}: ab wann zahlt die Krankenkasse?` : ''}
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <div className="flex flex-col gap-4 py-2">
-                        <div>
-                            <div className="flex items-center gap-1">
-                                <Label id="krankengeld-ab-label">Krankengeld ab</Label>
-                                <InfoButton titel="Krankengeld ab">
-                                    <InfoAbschnitt titel="Was passiert im Hintergrund?">
-                                        <p>Die Lohnfortzahlung endet automatisch am Tag vor dem gewählten Beginn, du musst sie nicht von Hand abschließen. Ab dem Beginn führt das Programm den Mitarbeiter unter „Krankengeld“.</p>
-                                    </InfoAbschnitt>
-                                    <InfoAbschnitt titel="Was bewirkt das?">
-                                        <p>Vorgabe ist der Tag nach Ende der Lohnfortzahlung (in der Regel nach 6 Wochen). Ein späterer Stufenplan zur Wiedereingliederung schließt daran an. Bereits abgeschlossene Monate bleiben unverändert.</p>
-                                    </InfoAbschnitt>
-                                </InfoButton>
-                            </div>
-                            <div role="group" aria-labelledby="krankengeld-ab-label">
-                                <DatePicker
-                                    value={krankengeldDialog?.vonDatum ?? ''}
-                                    onChange={(wert) => setKrankengeldDialog((alt) => (alt ? { ...alt, vonDatum: wert } : alt))}
-                                    placeholder="Beginn wählen"
-                                />
-                            </div>
-                            {krankengeldDialog?.meldung.lohnfortzahlungBis && (
-                                <p className="text-xs text-slate-500 mt-1">
-                                    Lohnfortzahlung bis {formatDatum(krankengeldDialog.meldung.lohnfortzahlungBis)}. Vorgeschlagen ist der Tag danach.
-                                </p>
-                            )}
-                        </div>
-                    </div>
-
-                    <DialogFooter>
-                        <Button variant="outline" size="sm" onClick={() => setKrankengeldDialog(null)} disabled={aktionLaeuftId !== null}>
-                            Abbrechen
-                        </Button>
-                        <Button
-                            size="sm"
-                            className="bg-rose-600 text-white border border-rose-600 hover:bg-rose-700"
-                            onClick={handleUmstellenAufKrankengeld}
-                            disabled={aktionLaeuftId !== null}
-                        >
-                            {aktionLaeuftId !== null && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-                            Umstellen
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            {krankengeldDialog && (
+                <KrankengeldDialog
+                    meldung={krankengeldDialog}
+                    speichert={aktionLaeuftId === krankengeldDialog.id}
+                    onUmstellen={(vonDatum) => void handleUmstellenAufKrankengeld(krankengeldDialog, vonDatum)}
+                    onSchliessen={() => setKrankengeldDialog(null)}
+                />
+            )}
 
             {beendenDialog && (
                 <BeendenDialog
@@ -575,14 +542,12 @@ export default function Langzeitkrankmeldungen() {
 
             <Dialog
                 open={anlegenOffen}
-                onOpenChange={(open) => {
-                    setAnlegenOffen(open);
-                    if (!open) resetAnlegenForm();
-                }}
+                onOpenChange={(open) => { if (!anlegenSpeichert) setAnlegenOffen(open); }}
+                aria-labelledby="neu-titel"
             >
                 <DialogContent className="sm:max-w-[480px]">
                     <DialogHeader>
-                        <DialogTitle>Neue Krankmeldung</DialogTitle>
+                        <DialogTitle id="neu-titel">Neue lange Krankheit</DialogTitle>
                         <DialogDescription>Ab dem Beginn zahlt der Betrieb 42 Tage weiter Lohn (Lohnfortzahlung). Krankengeld und Stufenplan trägst du später ein.</DialogDescription>
                     </DialogHeader>
 
@@ -630,7 +595,7 @@ export default function Langzeitkrankmeldungen() {
                         </div>
                     </div>
 
-                    <DialogFooter>
+                    <DialogFooter className="gap-2 sm:gap-0">
                         <Button variant="outline" size="sm" onClick={() => setAnlegenOffen(false)} disabled={anlegenSpeichert}>
                             Abbrechen
                         </Button>

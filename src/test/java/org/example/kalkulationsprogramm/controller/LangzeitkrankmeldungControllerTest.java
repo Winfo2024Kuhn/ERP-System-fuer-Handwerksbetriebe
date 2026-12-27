@@ -45,6 +45,10 @@ class LangzeitkrankmeldungControllerTest {
 
     @MockitoBean
     private LangzeitkrankmeldungService service;
+    @MockitoBean
+    private org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitVorschlaege vorschlaege;
+    @MockitoBean
+    private org.example.kalkulationsprogramm.service.langzeitkrankmeldung.AttestUndGespraech attestUndGespraech;
 
     private Langzeitkrankmeldung meldungMitId(Long id) {
         Mitarbeiter mitarbeiter = new Mitarbeiter();
@@ -241,7 +245,7 @@ class LangzeitkrankmeldungControllerTest {
         LangzeitkrankmeldungDto dto = dtoFuer(meldung);
 
         given(service.finde(LangzeitkrankmeldungStatus.LAUFEND)).willReturn(java.util.List.of(meldung));
-        given(service.toDto(meldung, false)).willReturn(dto);
+        given(service.toDtos(java.util.List.of(meldung))).willReturn(java.util.List.of(dto));
 
         mockMvc.perform(get("/api/langzeitkrankmeldungen"))
                 .andExpect(status().isOk())

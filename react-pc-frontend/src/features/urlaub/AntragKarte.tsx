@@ -47,20 +47,20 @@ export function AntragKarte({ antrag, resturlaub, hinweise, laeuft, onGenehmigen
                     {bemerkung && <Bemerkung text={bemerkung} />}
                 </div>
             </div>
-            <div className="flex shrink-0 items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4 md:shrink-0 md:flex-nowrap">
                 <div className="flex flex-col items-end gap-1.5">
                     <AntragStatusChip status={status} />
                     {antrag.rueckzugBeantragt && <StatusChip art="achtung" symbol={Clock}>Zurückziehen beantragt</StatusChip>}
                 </div>
                 {(offen || status === 'GENEHMIGT') && (
-                    <div className="flex flex-col items-end gap-2">
+                    <div className="flex min-w-0 flex-col items-start gap-2 md:items-end">
                         {offen && hinweise.length > 0 && (
                             <div className="flex max-w-sm items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
                                 <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
                                 <div>{hinweise.map((warnung) => <p key={warnung}>{warnung}</p>)}</div>
                             </div>
                         )}
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
                             <Button onClick={onStornieren} variant="outline" className="border-rose-300 text-rose-700 hover:bg-rose-50" size="sm" disabled={laeuft}>
                                 {laeuft ? <Loader2 className="mr-1 h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> : <Ban className="mr-1 h-4 w-4" aria-hidden="true" />}
                                 Stornieren
@@ -68,7 +68,7 @@ export function AntragKarte({ antrag, resturlaub, hinweise, laeuft, onGenehmigen
                             <StornierenInfo />
                             {offen && (
                                 <>
-                                    <span aria-hidden="true" className="mx-1 h-6 w-px bg-slate-200" />
+                                    <span aria-hidden="true" className="mx-1 hidden h-6 w-px bg-slate-200 md:block" />
                                     <Button onClick={onAblehnen} variant="outline" className="border-rose-300 text-rose-700 hover:bg-rose-50" size="sm" disabled={laeuft}>
                                         <X className="mr-1 h-4 w-4" aria-hidden="true" /> Ablehnen
                                     </Button>

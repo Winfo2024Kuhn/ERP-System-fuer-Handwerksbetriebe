@@ -138,6 +138,16 @@ class AbwesenheitControllerTest {
     }
 
     @Test
+    void mitarbeiterListe_tagOhneAntrag_liefert200StattServerfehler() throws Exception {
+        Abwesenheit automatisch = abwesenheit(5L, 1L, "Max", AbwesenheitsTyp.KRANKHEIT);
+        automatisch.setStunden(new BigDecimal("8.00"));
+        when(abwesenheitService.getAbwesenheitenByMitarbeiterAndZeitraum(eq(1L), any(), any())).thenReturn(List.of(automatisch));
+
+        mockMvc.perform(get("/api/abwesenheit/mitarbeiter/1?von=2026-08-01&bis=2026-08-31")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].typ").value("KRANKHEIT")).andExpect(jsonPath("$[0].urlaubsantragId").isEmpty());
+    }
+
+    @Test
     void team_ohneRecht_krankheitAnderer_wirdAbwesend_eigeneBleibtKrankheit() throws Exception {
         sicht(new SichtBetrachter(false, 1L, java.util.Set.of()));
         Abwesenheit fremdeKrankheit = abwesenheit(2L, 2L, "Erika", AbwesenheitsTyp.KRANKHEIT);

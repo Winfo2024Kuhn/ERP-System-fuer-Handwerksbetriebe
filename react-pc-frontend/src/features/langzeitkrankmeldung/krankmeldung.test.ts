@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    ersterArbeitstagVorgabe, fehlerErsterArbeitstag, hinweisOhneKrankengeld, kannUmstellen, letzterKrankheitstag, lohnfortzahlungsText, spaetesterArbeitstag,
+    ersterArbeitstagVorgabe, fehlerErsterArbeitstag, hinweisOhneKrankengeld, kannUmstellen, letzterKrankheitstag, spaetesterArbeitstag,
 } from './krankmeldung';
 import { NACH_TAG_42, krankmeldung } from './testdaten';
 
@@ -30,36 +30,6 @@ describe('kannUmstellen', () => {
     it('nicht bei laufendem Krankengeld und nicht bei abgeschlossenen Krankmeldungen', () => {
         expect(kannUmstellen(krankmeldung({ aktuellePhaseTyp: 'KRANKENGELD', restTageLohnfortzahlung: -3 }))).toBe(false);
         expect(kannUmstellen(krankmeldung({ status: 'BEENDET', restTageLohnfortzahlung: 0 }))).toBe(false);
-    });
-});
-
-describe('lohnfortzahlungsText', () => {
-    it('zählt die Tage herunter, mit richtiger Einzahl', () => {
-        expect(lohnfortzahlungsText(krankmeldung())).toBe('Noch 12 Tage Lohnfortzahlung');
-        expect(lohnfortzahlungsText(krankmeldung({ restTageLohnfortzahlung: 1 }))).toBe('Noch 1 Tag Lohnfortzahlung');
-    });
-
-    it('sagt am letzten Tag „endet heute“ und danach das Datum', () => {
-        expect(lohnfortzahlungsText(krankmeldung({ restTageLohnfortzahlung: 0 }))).toBe('Lohnfortzahlung endet heute');
-        expect(lohnfortzahlungsText(krankmeldung(NACH_TAG_42))).toBe('Lohnfortzahlung endete am 11.11.2026');
-    });
-
-    it('nennt nach früherer Umstellung das wirkliche Ende, nicht den Stichtag', () => {
-        const [lohn] = krankmeldung().phasen;
-        expect(lohnfortzahlungsText(krankmeldung({
-            aktuellePhaseTyp: 'KRANKENGELD', restTageLohnfortzahlung: -3,
-            phasen: [{ ...lohn, bisDatum: '2026-10-31' }, { ...krankengeldAb12, vonDatum: '2026-11-01' }],
-        }))).toBe('Lohnfortzahlung endete am 31.10.2026');
-    });
-
-    it('verspricht keine Resttage, wenn schon ein anderer Abschnitt läuft', () => {
-        expect(lohnfortzahlungsText(krankmeldung({ aktuellePhaseTyp: 'WIEDEREINGLIEDERUNG' }))).toBeNull();
-        expect(lohnfortzahlungsText(krankmeldung({ aktuellePhaseTyp: 'WIEDEREINGLIEDERUNG', restTageLohnfortzahlung: 0 }))).toBeNull();
-        expect(lohnfortzahlungsText(krankmeldung({ restTageLohnfortzahlung: null }))).toBeNull();
-    });
-
-    it('steht nur bei laufenden Krankmeldungen', () => {
-        expect(lohnfortzahlungsText(krankmeldung({ status: 'BEENDET' }))).toBeNull();
     });
 });
 

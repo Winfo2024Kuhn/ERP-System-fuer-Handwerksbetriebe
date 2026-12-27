@@ -16,6 +16,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.FestgeschriebeneMonate;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.Krankheitsstunden;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.UrlaubBeiKrankheit;
 import org.example.kalkulationsprogramm.config.MobilePrincipal;
 import org.example.kalkulationsprogramm.domain.Abwesenheit;
 import org.example.kalkulationsprogramm.domain.AbwesenheitsTyp;
@@ -52,9 +55,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 /** Anträge zurückziehen mit echter Datenbank (H2) und echter Storno- und Urlaubskonto-Rechnung. Heute: 01.12.2026. */
 @DataJpaTest(showSql = false)
-@Import({ MeinUrlaubService.class, UrlaubsrueckzugService.class, UrlaubsantragService.class, KrankheitstagZuordnung.class,
+@Import({ MeinUrlaubService.class, UrlaubsrueckzugService.class, UrlaubsantragService.class, AntragSperre.class, KrankheitstagZuordnung.class,
         UrlaubskontoService.class, UrlaubstageRechner.class, WerktageRechner.class, AbwesenheitVorschlag.class, AngemeldetesProfil.class,
-        EmailSignatureService.class, FesteUhr.class })
+        EmailSignatureService.class, UrlaubBeiKrankheit.class, Krankheitsstunden.class, org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstageEintragen.class,
+        FestgeschriebeneMonate.class, MonatsSaldoSperre.class, FesteUhr.class })
 public class UrlaubsrueckzugJpaTest {
 
     private static final Authentication MAX = UsernamePasswordAuthenticationToken.authenticated("max", null, List.of());
@@ -349,7 +353,7 @@ public class UrlaubsrueckzugJpaTest {
         Urlaubsantrag a = antrag(ich, Typ.URLAUB, Status.GENEHMIGT, VON, BIS);
         meinUrlaub.zurueckziehen(a.getId(), MAX);
         assertThat(antraege.antraege(Status.GENEHMIGT, 0, 25).eintraege()).containsExactly(new AntragDto(a.getId(), ich.getId(),
-                "Max Mustermann", 30, Typ.URLAUB, VON, BIS, null, Status.GENEHMIGT, true));
+                "Max Mustermann", 30, Typ.URLAUB, VON, BIS, null, Status.GENEHMIGT, true, 0));
     }
 
     @Test

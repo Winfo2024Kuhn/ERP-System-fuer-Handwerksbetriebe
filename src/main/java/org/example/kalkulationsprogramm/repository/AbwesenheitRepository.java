@@ -48,6 +48,42 @@ public interface AbwesenheitRepository extends JpaRepository<Abwesenheit, Long> 
          */
         List<Abwesenheit> findByUrlaubsantragId(Long urlaubsantragId);
 
+        /** Krankheitstage, für die dieser Krankheitsantrag Urlaub ersetzt hat, auch wenn der Tag selbst von Hand gebucht ist. */
+        List<Abwesenheit> findByErsetztDurchAntragId(Long krankheitsantragId);
+
+        /** Zum Sperren vor dem Laden: So wird danach der Tag gelesen, wie ihn ein gleichzeitiger Lauf hinterlassen hat. */
+        @Query("SELECT a.mitarbeiter.id FROM Abwesenheit a WHERE a.id = :id")
+        java.util.Optional<Long> findMitarbeiterId(@Param("id") Long id);
+
+        /** Krankheitstage, die das Programm wegen einer langen Krankheit eingetragen oder mit Urlaub verrechnet hat. */
+        @Query("SELECT a FROM Abwesenheit a LEFT JOIN FETCH a.ersetzterUrlaubsantrag WHERE a.mitarbeiter.id = :mitarbeiterId "
+                        + "AND (a.automatisch = true OR a.ersetztWegenLangerKrankheit = true) "
+                        + "ORDER BY a.datum ASC")
+        List<Abwesenheit> findWegenLangerKrankheit(@Param("mitarbeiterId") Long mitarbeiterId);
+
+        /** Ein Krankheitstag mit dem Namen des Mitarbeiters. */
+        interface Krankheitstag {
+                Long getMitarbeiterId();
+                String getVorname();
+                String getNachname();
+                LocalDate getDatum();
+        }
+
+        /**
+         * Krankheitstage aktiver Mitarbeiter ohne laufende Langzeitkrankmeldung; nur wer seit {@code zuletztAb} noch
+         * krank war. Ältester Tag zuerst.
+         */
+        @Query("SELECT m.id AS mitarbeiterId, m.vorname AS vorname, m.nachname AS nachname, a.datum AS datum "
+                        + "FROM Abwesenheit a JOIN a.mitarbeiter m WHERE a.typ = org.example.kalkulationsprogramm.domain.AbwesenheitsTyp.KRANKHEIT "
+                        + "AND a.datum >= :von AND a.datum <= :heute AND m.aktiv = true "
+                        + "AND EXISTS (SELECT 1 FROM Abwesenheit b WHERE b.mitarbeiter = m AND b.typ = a.typ "
+                        + "AND b.datum >= :zuletztAb AND b.datum <= :heute) "
+                        + "AND NOT EXISTS (SELECT 1 FROM Langzeitkrankmeldung l WHERE l.mitarbeiter = m "
+                        + "AND l.status = org.example.kalkulationsprogramm.domain.LangzeitkrankmeldungStatus.LAUFEND) "
+                        + "ORDER BY a.datum ASC")
+        List<Krankheitstag> findKrankheitstageOhneLaufendeMeldung(@Param("von") LocalDate von,
+                        @Param("zuletztAb") LocalDate zuletztAb, @Param("heute") LocalDate heute);
+
         /**
          * Löscht alle Abwesenheiten für einen Urlaubsantrag (z.B. bei Stornierung).
          */
@@ -96,6 +132,9 @@ public interface AbwesenheitRepository extends JpaRepository<Abwesenheit, Long> 
          * existiert.
          */
         boolean existsByMitarbeiterIdAndDatumAndTyp(Long mitarbeiterId, LocalDate datum, AbwesenheitsTyp typ);
+
+        /** Hat das Programm an diesem Tag wegen einer langen Krankheit schon Krankheit eingetragen? */
+        boolean existsByMitarbeiterIdAndDatumAndAutomatischTrue(Long mitarbeiterId, LocalDate datum);
 
         /**
          * Alle Abwesenheiten aller Mitarbeiter in einem Zeitraum für den Team-Kalender,

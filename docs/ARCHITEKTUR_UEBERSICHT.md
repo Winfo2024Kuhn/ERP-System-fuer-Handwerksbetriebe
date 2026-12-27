@@ -275,6 +275,7 @@ Details: [MOBILE_TOKEN_SECURITY.md](MOBILE_TOKEN_SECURITY.md).
 | `V478` | Abwesenheit je Benutzer und Firmenurlaub für alle Postfächer |
 | `V479` | Urlaubsantrag: Anfrage zum Zurückziehen genehmigter Anträge und wie sie ausging |
 | `V480` | Schon gebuchte Krankheitstage der Phase ihrer langen Krankheit zuordnen |
+| `V481` | Lange Krankheit: automatische Krankheitstage, ersetzter Urlaub, Attest und Gespräch zur Rückkehr |
 
 ### 6.3 Namenskonvention
 

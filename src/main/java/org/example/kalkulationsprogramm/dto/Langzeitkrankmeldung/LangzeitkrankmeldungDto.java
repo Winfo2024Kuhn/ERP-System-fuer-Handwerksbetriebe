@@ -40,4 +40,14 @@ public class LangzeitkrankmeldungDto {
     private LocalDate geplanteRueckkehr;
     private List<LangzeitkrankmeldungPhaseDto> phasen;
     private List<StufenplanTagDto> stufenplanTage;
+    /** Bis zu diesem Tag hat das Programm Krankheitstage geprüft und eingetragen. */
+    private LocalDate krankheitstageBis;
+    /** Seit über sechs Wochen krank und noch kein Gespräch zur Rückkehr angeboten. */
+    private boolean bemFaellig;
+    private LocalDate bemAngebotenAm;
+    private LocalDate attestBestaetigtAm;
+    /** Urlaub, der auf das Attest wartet; {@code null}, wenn es keinen gibt oder das Attest schon bestätigt ist. */
+    private UrlaubInKrankheitDto urlaubInKrankheit;
+    /** Sätze zu abgeschlossenen Monaten, in denen Krankheitstage fehlen; nur auf der Detailseite, sonst leer. */
+    private List<String> hinweise = List.of();
 }

@@ -4,7 +4,10 @@ import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.repository.*;
 import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstagZuordnung;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstageEintragen;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.UrlaubBeiKrankheit;
 import org.example.kalkulationsprogramm.util.SeitenAnfrage;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -28,6 +31,7 @@ import java.util.Map;
 public class UrlaubsantragService {
 
     private final UrlaubsantragRepository repository;
+    private final AntragSperre antragSperre;
     private final MitarbeiterRepository mitarbeiterRepository;
     private final AbwesenheitRepository abwesenheitRepository;
     private final FeiertagService feiertagService;
@@ -39,6 +43,8 @@ public class UrlaubsantragService {
     private final UrlaubskontoService urlaubskontoService;
     private final UrlaubsantragPush push;
     private final KrankheitstagZuordnung krankheitstagZuordnung;
+    private final UrlaubBeiKrankheit urlaubBeiKrankheit;
+    private final KrankheitstageEintragen krankheitstageEintragen;
 
     /**
      * Erstellt einen neuen Urlaubsantrag.
@@ -71,8 +77,16 @@ public class UrlaubsantragService {
             }
         }
 
-        // Überlappungsprüfung: Keine überschneidenden Anträge erlauben
-        List<Urlaubsantrag> ueberlappend = repository.findOverlapping(mitarbeiterId, von, bis);
+        if (istGf) {
+            // Bucht gleich Kalendertage. Vor der Prüfung sperren, sonst kommt derselbe Antrag zweimal durch.
+            antragSperre.sperreMitarbeiter(mitarbeiterId);
+        }
+
+        // Keine überschneidenden Anträge, außer: Im genehmigten Urlaub darf man sich krankmelden (§ 9 BUrlG).
+        List<Urlaubsantrag> ueberlappend = repository.findOverlapping(mitarbeiterId, von, bis).stream()
+                .filter(a -> typ != Urlaubsantrag.Typ.KRANKHEIT || a.getTyp() != Urlaubsantrag.Typ.URLAUB
+                        || a.getStatus() != Urlaubsantrag.Status.GENEHMIGT)
+                .toList();
         if (!ueberlappend.isEmpty()) {
             throw new IllegalStateException(UrlaubsantragTexte.schonBeantragt(ueberlappend.getFirst()));
         }
@@ -89,7 +103,9 @@ public class UrlaubsantragService {
 
         // Bei Geschäftsführern wird der Urlaub direkt genehmigt und Abwesenheiten mit 0 Stunden erfasst
         if (istGf) {
-            bucheTage(savedAntrag, werktageRechner.werktageOhneFeiertage(von, bis), Map.of(), " (GF-Eintrag)");
+            // Ohne Urlaubskonto gibt es nichts zurückzugeben: Krankheit nur an Tagen ohne Urlaub.
+            bucheTage(savedAntrag, urlaubBeiKrankheit.nochZuBuchen(savedAntrag, werktageRechner.werktageOhneFeiertage(von, bis), false),
+                    Map.of(), " (GF-Eintrag)");
             invalidiereBetroffeneMonate(mitarbeiterId, von, bis);
         }
 
@@ -144,9 +160,13 @@ public class UrlaubsantragService {
      * Wiedereingliederung dem Stufenplan statt der vollen Sollstunden — sonst
      * entstünden Phantom-Überstunden. Das Urlaubs<b>kontingent</b> zählt
      * davon unberührt weiterhin volle Tage, nicht Stunden ({@link #getResturlaub}).
+     *
+     * @param urlaubZurueck nur bei Krankheit über genehmigtem Urlaub: {@code true} = Attest liegt vor, die Urlaubstage
+     *                      werden Krankheitstage; {@code false} = Urlaub bleibt; {@code null} = nicht beantwortet
+     * @throws UngueltigeEingabeException Urlaub liegt im Zeitraum, aber {@code urlaubZurueck} fehlt
      */
     @Transactional
-    public Urlaubsantrag approveAntrag(Long antragId) {
+    public Urlaubsantrag approveAntrag(Long antragId, Boolean urlaubZurueck) {
         Urlaubsantrag antrag = zumAendern(antragId);
 
         if (antrag.getStatus() != Urlaubsantrag.Status.OFFEN) {
@@ -188,7 +208,7 @@ public class UrlaubsantragService {
 
         List<LocalDate> tage = istGf ? buchungstage : buchungstage.stream()
                 .filter(tag -> sollStundenJeTag.getOrDefault(tag, BigDecimal.ZERO).signum() > 0).toList();
-        bucheTage(antrag, tage, sollStundenJeTag, istGf ? " (GF-Eintrag)" : " (Antrag #" + antrag.getId() + ")");
+        bucheTage(antrag, urlaubBeiKrankheit.nochZuBuchen(antrag, tage, urlaubZurueck), sollStundenJeTag, istGf ? " (GF-Eintrag)" : " (Antrag #" + antrag.getId() + ")");
 
         antrag.setStatus(Urlaubsantrag.Status.GENEHMIGT);
         markiereEntscheidung(antrag);
@@ -252,7 +272,7 @@ public class UrlaubsantragService {
     }
 
     private Urlaubsantrag zumAendern(Long antragId) {
-        return repository.findMitSperreById(antragId).orElseThrow(() -> new IllegalArgumentException("Antrag nicht gefunden"));
+        return antragSperre.zumAendern(antragId).orElseThrow(() -> new IllegalArgumentException("Antrag nicht gefunden"));
     }
 
     private Urlaubsantrag eigenerAntrag(Long antragId, Long mitarbeiterId) {
@@ -274,20 +294,18 @@ public class UrlaubsantragService {
 
     /**
      * Der eine Weg ins Storno, für Büro und {@link UrlaubsrueckzugService}: Kalendertage weg, Saldo neu, laufende
-     * Anfrage zum Zurückziehen erledigt. Wer entschieden hat und wer es erfährt, regelt der Aufrufer.
+     * Anfrage zum Zurückziehen erledigt. Der Antrag kommt über {@link AntragSperre#zumAendern}. Wer entschieden hat und wer es erfährt, regelt der Aufrufer.
      */
     @Transactional
     public Urlaubsantrag storniere(Urlaubsantrag antrag) {
         pruefeStornierbar(antrag);
-        Long antragId = antrag.getId();
         if (antrag.getStatus() == Urlaubsantrag.Status.GENEHMIGT) {
             // Nur genehmigte Anträge haben Tage im Kalender, die in einem
             // abgeschlossenen Monat liegen könnten.
             pruefeMonateNichtFestgeschrieben(antrag);
         }
 
-        // Lösche alle zugehörigen Abwesenheiten
-        abwesenheitRepository.deleteByUrlaubsantragId(antragId);
+        krankheitstageEintragen.nachStorno(antrag);
 
         // MonatsSaldo-Cache invalidieren für alle betroffenen Monate
         invalidiereBetroffeneMonate(antrag.getMitarbeiter().getId(),
@@ -373,8 +391,10 @@ public class UrlaubsantragService {
     public Seite<AntragDto> antraege(Urlaubsantrag.Status status, int seite, int groesse) {
         Sort beginn = Sort.by("vonDatum");
         Sort sortierung = (status == Urlaubsantrag.Status.OFFEN ? beginn : beginn.descending()).and(Sort.by("id"));
-        return Seite.aus(repository.findByStatus(status, SeitenAnfrage.von(seite, groesse, SeitenAnfrage.MAX_GROESSE, sortierung)),
-                AntragDto::von);
+        Page<Urlaubsantrag> gefunden = repository.findByStatus(status,
+                SeitenAnfrage.von(seite, groesse, SeitenAnfrage.MAX_GROESSE, sortierung));
+        Map<Long, Integer> urlaubstage = urlaubBeiKrankheit.urlaubstageJeAntrag(gefunden.getContent());
+        return Seite.aus(gefunden, a -> AntragDto.von(a, urlaubstage.getOrDefault(a.getId(), 0)));
     }
 
     public List<Urlaubsantrag> getAntraegeByMitarbeiter(Long mitarbeiterId) {

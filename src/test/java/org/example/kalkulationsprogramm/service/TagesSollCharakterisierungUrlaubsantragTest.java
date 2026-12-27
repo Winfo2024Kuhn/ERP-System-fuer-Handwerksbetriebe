@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.UrlaubBeiKrankheit;
 import org.example.kalkulationsprogramm.domain.Abwesenheit;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.Urlaubsantrag;
@@ -70,6 +71,10 @@ class TagesSollCharakterisierungUrlaubsantragTest {
 
     @Mock
     private KrankheitstagZuordnung krankheitstagZuordnung;
+    @Mock
+    private AntragSperre antragSperre;
+    @Mock
+    private UrlaubBeiKrankheit urlaubBeiKrankheit;
     @InjectMocks
     private UrlaubsantragService urlaubsantragService;
 
@@ -80,6 +85,7 @@ class TagesSollCharakterisierungUrlaubsantragTest {
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.lenient().when(urlaubBeiKrankheit.nochZuBuchen(any(), any(), any())).thenAnswer(i -> i.getArgument(1));
         testMitarbeiter = new Mitarbeiter();
         testMitarbeiter.setId(1L);
         testMitarbeiter.setVorname("Max");
@@ -118,7 +124,7 @@ class TagesSollCharakterisierungUrlaubsantragTest {
         // Mo 2026-06-01 bis Fr 2026-06-05, keine Feiertage in dieser Woche.
         LocalDate von = LocalDate.of(2026, 6, 1);
         LocalDate bis = LocalDate.of(2026, 6, 5);
-        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
+        when(antragSperre.zumAendern(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
         when(feiertagService.istFeiertag(any(LocalDate.class))).thenReturn(false);
         // Pro Fixture-Tag der konkrete Wert, nicht pauschal any() -> sonst blind.
         Map<LocalDate, BigDecimal> sollJeTag = new LinkedHashMap<>();
@@ -129,7 +135,7 @@ class TagesSollCharakterisierungUrlaubsantragTest {
         sollJeTag.put(LocalDate.of(2026, 6, 5), new BigDecimal("8.00"));
         when(tagesSollService.arbeitsSollJeTag(1L, von, bis)).thenReturn(sollJeTag);
 
-        urlaubsantragService.approveAntrag(ANTRAG_ID);
+        urlaubsantragService.approveAntrag(ANTRAG_ID, null);
 
         ArgumentCaptor<Abwesenheit> captor = ArgumentCaptor.forClass(Abwesenheit.class);
         verify(abwesenheitRepository, times(5)).save(captor.capture());
@@ -149,7 +155,7 @@ class TagesSollCharakterisierungUrlaubsantragTest {
         LocalDate von = LocalDate.of(2026, 6, 1);
         LocalDate bis = LocalDate.of(2026, 6, 5);
         LocalDate feiertag = LocalDate.of(2026, 6, 3);
-        when(repository.findMitSperreById(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
+        when(antragSperre.zumAendern(ANTRAG_ID)).thenReturn(Optional.of(antrag(von, bis)));
         when(feiertagService.istFeiertag(any(LocalDate.class)))
                 .thenAnswer(inv -> inv.getArgument(0).equals(feiertag));
         // Pro Fixture-Tag der konkrete Wert, nicht pauschal any() -> sonst blind.
@@ -164,7 +170,7 @@ class TagesSollCharakterisierungUrlaubsantragTest {
         sollJeTag.put(LocalDate.of(2026, 6, 5), new BigDecimal("8.00"));
         when(tagesSollService.arbeitsSollJeTag(1L, von, bis)).thenReturn(sollJeTag);
 
-        urlaubsantragService.approveAntrag(ANTRAG_ID);
+        urlaubsantragService.approveAntrag(ANTRAG_ID, null);
 
         ArgumentCaptor<Abwesenheit> captor = ArgumentCaptor.forClass(Abwesenheit.class);
         verify(abwesenheitRepository, times(4)).save(captor.capture());

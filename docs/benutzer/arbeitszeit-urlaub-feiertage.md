@@ -87,13 +87,15 @@ Bei Urlaub zeigt die App vorher die übrigen Urlaubstage; reichen sie nicht, lä
 
 Entscheidet ein Admin über einen Antrag, bekommt der Mitarbeiter eine Push-Nachricht aufs Handy (wenn er Benachrichtigungen erlaubt hat). Zusätzlich steht die Entscheidung in der Handy-App unter der Glocke oben rechts neben dem Zahnrad. Dort sammelt die App alle Nachrichten, auch die Warnung vor verfallendem Resturlaub. Mit „Gelesen“ verschwindet eine Nachricht aus der Liste.
 
+Im Urlaub krank geworden? In der Handy-App einen Antrag „Krankheit“ für diese Tage stellen und das Attest im Büro abgeben. Dann kommen die Urlaubstage zurück.
+
 ## Urlaubsanträge genehmigen oder ablehnen
 
 Das macht ein Admin. Unter **Zeiterfassung → Urlaubsanträge**, Ansicht „Genehmigen“, zeigt die Auswahl oben zuerst „Offene Anträge“; umschaltbar auf „Genehmigte Anträge“, „Abgelehnte Anträge“ und „Stornierte Anträge“. Bei vielen Anträgen holt „Mehr laden“ am Ende der Liste die nächsten 25. Jeder Antrag zeigt Art, Name, Zeitraum, Jahresurlaub und Bemerkung. „Genehmigen“ oder „Ablehnen“ wählen und bestätigen. Die Glocke oben rechts meldet den Admins neue Anträge.
 
 Möchte jemand genehmigten Urlaub zurückziehen, steht das darüber unter „Möchten zurückziehen“. „Zurückziehen genehmigen“ storniert den Antrag und löscht die Tage aus dem Kalender, auch schon vergangene. „Ablehnen“ lässt alles, wie es ist. Der Mitarbeiter bekommt Bescheid.
 
-Beim Genehmigen bucht das Programm für jeden Tag, an dem der Mitarbeiter laut Arbeitszeit Sollstunden hat, die Abwesenheit mit dem Tagessoll – also auch den Samstag, wenn samstags gearbeitet wird. Feiertage und freie Tage (z. B. ein freier Mittwoch) kosten keinen Urlaub. Geschäftsführer ohne Arbeitszeit: Montag bis Freitag. Läuft für den Mitarbeiter gerade eine lange Krankheit, weist ein gelber Kasten darauf hin. Hat der Mitarbeiter für einen der Tage keine Arbeitszeit oder liegt ein Tag in einem abgeschlossenen Monat, klappt das Genehmigen nicht; das Programm sagt dann, woran es liegt.
+Beim Genehmigen bucht das Programm für jeden Tag, an dem der Mitarbeiter laut Arbeitszeit Sollstunden hat, die Abwesenheit mit dem Tagessoll – also auch den Samstag, wenn samstags gearbeitet wird. Feiertage und freie Tage (z. B. ein freier Mittwoch) kosten keinen Urlaub. Geschäftsführer ohne Arbeitszeit: Montag bis Freitag. Läuft für den Mitarbeiter gerade eine lange Krankheit, weist ein gelber Kasten darauf hin. Liegen in einem Krankheitsantrag Urlaubstage, fragt das Programm „Liegt ein Attest vor?“: „Ja, Urlaub zurückgeben“ macht daraus Krankheitstage und der Resturlaub steigt wieder, bei „Nein, Urlaub bleibt“ zählen die Tage weiter als Urlaub. Hat der Mitarbeiter für einen der Tage keine Arbeitszeit oder liegt ein Tag in einem abgeschlossenen Monat, klappt das Genehmigen nicht; das Programm sagt dann, woran es liegt.
 
 ## Genehmigten Urlaub zurücknehmen
 
@@ -125,13 +127,23 @@ Stimmt der ausgerechnete Rest nicht (z. B. weil früher auf Papier geplant wurde
 
 ## Lange Krankheit
 
-Das sieht und ändert nur ein Admin. Unter **Zeiterfassung → Lange Krankheit** behält er längere Krankheiten im Blick. Zuerst zahlt der Betrieb 42 Tage weiter Lohn („Lohnfortzahlung durch den Betrieb“), danach zahlt die Krankenkasse („Krankengeld der Krankenkasse“). Kommt der Mitarbeiter schrittweise zurück, folgt die „Wiedereingliederung“. Die Krankheitstage selbst kommen weiter aus dem Kalender oder der Krankmeldung in der App.
+Das sieht und ändert nur ein Admin. Unter **Zeiterfassung → Lange Krankheit** behält er längere Krankheiten im Blick. Zuerst zahlt der Betrieb 42 Tage weiter Lohn („Lohnfortzahlung durch den Betrieb“), danach zahlt die Krankenkasse („Krankengeld der Krankenkasse“). Kommt der Mitarbeiter schrittweise zurück, folgt die „Wiedereingliederung“. Die Krankheitstage trägt das Programm selbst ein: jeden Arbeitstag bis heute, auch rückwirkend ab dem Beginn. Ganze Feiertage, freie Tage und abgeschlossene Monate lässt es aus. Tage mit einer anderen Abwesenheit, etwa Urlaub, bleiben, wie sie sind. An den eingetragenen Tagen entstehen keine Minusstunden. Während der Wiedereingliederung wird normal gestempelt.
 
-1. „Neue Krankmeldung“: Mitarbeiter und „Beginn“ wählen. „Lohnfortzahlung bis“ schlägt das Programm vor. In die interne Notiz keine Diagnosen eintragen.
+Jede Karte zeigt fünf Schritte: „Krank gemeldet“, „Betrieb zahlt Lohn“, „Krankenkasse zahlt“, „Langsam zurück“ (nur falls nötig) und „Wieder da“. Der aktuelle Schritt ist rot. Darunter steht unter „Jetzt dran“, was als Nächstes zu tun ist. Oft ist es „Nichts zu tun“.
+
+Ist jemand seit vier Wochen krank und noch nicht hier eingetragen, steht er oben auf der Seite und in der Glocke. „Neue lange Krankheit“ öffnet dann das Formular mit Name und Beginn.
+
+1. „Neue lange Krankheit“: Mitarbeiter und „Beginn“ wählen. „Lohnfortzahlung bis“ schlägt das Programm vor. In die interne Notiz keine Diagnosen eintragen. Der Beginn darf höchstens zwei Jahre zurück und ein Jahr voraus liegen. Nach dem Speichern klappt die Karte auf. Fehlen Krankheitstage in einem abgeschlossenen Monat, steht das dort.
 2. Am letzten Tag der Lohnfortzahlung erscheint auf der Karte „Auf Krankengeld umstellen“. Der Knopf bleibt, bis umgestellt ist; ab dem Tag danach steht auf der Karte „Lohnfortzahlung vorbei“. Im Fenster ist unter „Krankengeld ab“ schon der Tag nach dem Ende der Lohnfortzahlung eingetragen. Wenn nötig ändern, dann „Umstellen“ wählen.
 3. Für die Wiedereingliederung unter „Details“ im „Stufenplan“ die Stunden pro Tag eintragen; sie ersetzen dann das Tagessoll. Das geht auch schon vor Ablauf der 42 Tage. Der Abschnitt, der gerade läuft, endet automatisch am Tag vor der neuen Zeile. Zwischen zwei Abschnitten darf kein Tag frei bleiben, sonst lehnt das Programm die Zeile ab. Löschst du die letzte Zeile wieder, läuft der Abschnitt davor weiter: die Lohnfortzahlung bis zu ihrem Stichtag, Krankengeld und die vorige Zeile im Stufenplan ohne festes Ende.
-4. Zum Schluss unter „Details“ auf „Wieder voll im Einsatz“ klicken, den „Ersten Arbeitstag“ wählen (vorgeschlagen ist heute) und „Krankmeldung abschließen“. Der Tag davor ist der letzte Krankheitstag; das Fenster zeigt ihn an. Geplante Abschnitte danach fallen weg. Sind Krankheitstage nach der Lohnfortzahlung noch nicht auf Krankengeld umgestellt, weist ein gelber Kasten darauf hin: erst umstellen, sonst stehen sie beim Steuerbüro als normale Krankheit.
+4. Zum Schluss auf „Wieder voll im Einsatz“ klicken, den „Ersten Arbeitstag“ wählen (vorgeschlagen ist heute) und „Krankmeldung abschließen“. Der Tag davor ist der letzte Krankheitstag; das Fenster zeigt ihn an. Geplante Abschnitte danach fallen weg. Muss dabei ein automatisch eingetragener Krankheitstag in einem abgeschlossenen Monat weg, geht das Abschließen erst, wenn der Monat wieder offen ist. Liegt noch Urlaub in der Krankheit, erinnert ein gelber Kasten daran, ihn zuerst zurückzugeben, wenn ein Attest vorliegt. Sind Krankheitstage nach der Lohnfortzahlung noch nicht auf Krankengeld umgestellt, weist ein gelber Kasten darauf hin: erst umstellen, sonst stehen sie beim Steuerbüro als normale Krankheit.
 
-Zu früh abgeschlossen? Oben „Abgeschlossen“ wählen und unter „Details“ auf „Doch noch krank“ klicken. Einen weggefallenen Stufenplan trägst du danach neu ein. Eine Krankmeldung, die es gar nicht geben sollte, nimmst du mit „Zurücknehmen“ zurück.
+**Urlaub in der Krankheit:** Liegen Urlaubstage in der langen Krankheit, steht das auf der Karte und in der Glocke. Liegt dir das Attest vor, klicke auf „Attest liegt vor, Urlaub zurückgeben“ und bestätige. Aus den Urlaubstagen werden Krankheitstage, und der Resturlaub steigt wieder. Kommt in derselben Krankheit noch mehr Urlaub, gibt das Programm ihn auch zurück. Ohne Attest bleibt der Urlaub verbraucht (§ 9 Bundesurlaubsgesetz).
+
+**Gespräch zur Rückkehr:** Wer in einem Jahr über sechs Wochen krank ist, muss ein Gespräch zur Rückkehr angeboten bekommen (§ 167 SGB IX). Die Karte und die Glocke erinnern daran. „Gespräch angeboten“ merkt sich nur das heutige Datum, es geht keine Nachricht raus.
+
+Die Glocke meldet den Admins außerdem, wenn die Lohnfortzahlung bald endet und wenn umgestellt werden muss. Ein Klick öffnet die passende Karte.
+
+Zu früh abgeschlossen? Oben „Abgeschlossen“ wählen und unter „Details“ auf „Doch noch krank“ klicken. Einen weggefallenen Stufenplan trägst du danach neu ein. Eine Krankmeldung, die es gar nicht geben sollte, nimmst du mit „Zurücknehmen“ zurück. Die automatisch eingetragenen Krankheitstage werden dabei gelöscht, und zurückgegebener Urlaub zählt wieder als Urlaub.
 
 Die Auswahl oben zeigt „Läuft noch“, „Abgeschlossen“ oder „Zurückgenommen“. Umstellen muss ein Admin selbst, das Programm macht es nicht automatisch.

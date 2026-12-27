@@ -72,3 +72,11 @@ test('Urlaubsantrag: Absenden gesperrt, wenn der Server sagt, dass der Urlaub ni
     await expect(page.getByRole('button', { name: 'Antrag senden' })).toBeDisabled()
     await designPruefung(page, testInfo, 'urlaub-vorschau-reicht-nicht')
 })
+
+test('Krankheit: Hinweis, wie man bei Krankheit im Urlaub die Tage zurückbekommt', async ({ page }, testInfo) => {
+    await vorbereiten(page, { arbeitstage: 0, verbleibend: 10, reicht: true })
+    await page.goto('urlaub')
+    await page.getByRole('button', { name: 'Krankheit' }).tap()
+    await expect(page.getByText('Bist du im Urlaub krank? Gib dein Attest im Büro ab, dann bekommst du die Urlaubstage zurück.')).toBeInViewport()
+    await designPruefung(page, testInfo, 'krankheit-im-urlaub-hinweis')
+})

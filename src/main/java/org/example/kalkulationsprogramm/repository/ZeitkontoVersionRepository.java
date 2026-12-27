@@ -28,6 +28,16 @@ public interface ZeitkontoVersionRepository extends JpaRepository<ZeitkontoVersi
     List<ZeitkontoVersion> findImZeitraum(@Param("mitarbeiterId") Long mitarbeiterId,
             @Param("von") LocalDate von, @Param("bis") LocalDate bis);
 
+    /** Wie {@link #findImZeitraum}, für mehrere Mitarbeiter auf einmal. */
+    @Query("""
+            SELECT v FROM ZeitkontoVersion v LEFT JOIN FETCH v.vorlage
+            WHERE v.mitarbeiter.id IN :mitarbeiterIds AND v.gueltigVon <= :bis
+              AND (v.gueltigBis IS NULL OR v.gueltigBis >= :von)
+            ORDER BY v.gueltigVon, v.id
+            """)
+    List<ZeitkontoVersion> findVonMitarbeiternImZeitraum(@Param("mitarbeiterIds") java.util.Collection<Long> mitarbeiterIds,
+            @Param("von") LocalDate von, @Param("bis") LocalDate bis);
+
     @Query("""
             SELECT v FROM ZeitkontoVersion v LEFT JOIN FETCH v.vorlage
             WHERE v.mitarbeiter.id = :mitarbeiterId AND v.gueltigVon <= :tag

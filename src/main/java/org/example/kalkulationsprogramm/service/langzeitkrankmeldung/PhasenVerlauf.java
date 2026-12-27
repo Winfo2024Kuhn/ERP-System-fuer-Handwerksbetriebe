@@ -35,10 +35,35 @@ public final class PhasenVerlauf {
 
     /** Die Lohnfortzahlung ist vorbei, aber das Büro hat noch keine Folgephase angelegt (ab Tag 43). */
     public static boolean umstellungFaellig(Langzeitkrankmeldung meldung, LocalDate heute) {
+        return heute.isAfter(meldung.getLohnfortzahlungBis()) && nurLohnfortzahlung(meldung);
+    }
+
+    /** Laufende Meldung, für die nach der Lohnfortzahlung noch nichts angelegt ist. */
+    public static boolean nurLohnfortzahlung(Langzeitkrankmeldung meldung) {
         LangzeitkrankmeldungPhase letzte = letzte(meldung);
         return meldung.getStatus() == LangzeitkrankmeldungStatus.LAUFEND
-                && heute.isAfter(meldung.getLohnfortzahlungBis())
                 && letzte != null && letzte.getTyp() == LangzeitkrankmeldungPhaseTyp.LOHNFORTZAHLUNG;
+    }
+
+    /**
+     * Zählt dieser Tag laut Meldung als krank? Von Beginn bis Ende, aber nicht während der Wiedereingliederung (dort wird
+     * gestempelt). Tage ohne Phase, etwa nach Tag 42 vor dem Umstellen, zählen mit; nach einer Wiedereingliederung mit
+     * Enddatum nicht, denn dann arbeitet er vermutlich wieder.
+     */
+    static boolean istKrankheitstag(Langzeitkrankmeldung meldung, LocalDate tag) {
+        if (meldung.getStatus() == LangzeitkrankmeldungStatus.ABGEBROCHEN || tag.isBefore(meldung.getBeginn())
+                || (meldung.getEnde() != null && tag.isAfter(meldung.getEnde()))) {
+            return false;
+        }
+        LangzeitkrankmeldungPhase zuletztBegonnen = meldung.getPhasen().stream().filter(p -> !p.getVonDatum().isAfter(tag))
+                .max(Comparator.comparing(LangzeitkrankmeldungPhase::getVonDatum)).orElse(null);
+        return zuletztBegonnen == null || zuletztBegonnen.getTyp() != LangzeitkrankmeldungPhaseTyp.WIEDEREINGLIEDERUNG;
+    }
+
+    /** Länger als sechs Wochen krank und noch kein Gespräch zur Rückkehr angeboten (§ 167 Abs. 2 SGB IX), ab Tag 43. */
+    public static boolean bemFaellig(Langzeitkrankmeldung meldung, LocalDate heute) {
+        return meldung.getStatus() == LangzeitkrankmeldungStatus.LAUFEND && meldung.getBemAngebotenAm() == null
+                && !heute.isBefore(meldung.getBeginn().plusDays(42));
     }
 
     /** Beenden: Phasen nach dem letzten Krankheitstag entfallen, länger geplante oder offene enden an ihm. */

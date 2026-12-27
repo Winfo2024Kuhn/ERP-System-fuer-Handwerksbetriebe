@@ -70,6 +70,12 @@ const MELDUNG_KURZ = {
     heuteGeplanteStunden: null,
     geplanteRueckkehr: '2026-05-01',
     phasen: [PHASE_LOHNFORTZAHLUNG],
+    krankheitstageBis: '2026-03-30',
+    bemFaellig: false,
+    bemAngebotenAm: null as string | null,
+    attestBestaetigtAm: null as string | null,
+    urlaubInKrankheit: null as { tage: number; von: string; bis: string } | null,
+    hinweise: [] as string[],
 };
 
 // Langer, zusammengesetzter Nachname OHNE Bindestrich -- ein Bindestrich waere
@@ -128,8 +134,9 @@ const MELDUNG_BEENDET = {
     version: 5,
     aktuellePhaseTyp: null,
     aktuellePhaseLabel: null,
+    ende: '2026-03-20',
     geplanteRueckkehr: null,
-    phasen: [],
+    phasen: [{ ...PHASE_LOHNFORTZAHLUNG, bisDatum: '2026-03-20' }],
 };
 
 async function stubApi(page: import('@playwright/test').Page, ich = AUTH_ME) {
@@ -138,6 +145,7 @@ async function stubApi(page: import('@playwright/test').Page, ich = AUTH_ME) {
     await page.route('**/api/notifications/summary', (route) => json(route, NOTIFICATIONS_LEER));
     await page.route('**/api/mitarbeiter', (route) =>
         json(route, [{ id: 10, vorname: 'Max', nachname: 'Mustermann', aktiv: true }]));
+    await page.route('**/api/langzeitkrankmeldungen/vorschlaege', (route) => json(route, []));
     await page.route('**/api/zeitverwaltung/zeitkonten', (route) => json(route, []));
     await page.route('**/api/langzeitkrankmeldungen/1', (route) =>
         json(route, { ...MELDUNG_KURZ, stufenplanTage: [] }));
@@ -163,13 +171,14 @@ test('Lange Krankheit ueber das Menue erreichen, Karte aufklappen und die Zeitle
 
     await expect(page.getByRole('heading', { name: 'LANGE KRANKHEIT' })).toBeVisible();
     await expect(page.getByText('Mustermann, Max')).toBeVisible();
-    // Der 42-Tage-Hinweis in beiden Varianten: Rest-Tage und ueberfaellig.
-    await expect(page.getByText('Noch 12 Tage Lohnfortzahlung')).toBeVisible();
-    await expect(page.getByText(/Lohnfortzahlung endete am 14\.03\.2026/)).toBeVisible();
+    // „Jetzt dran“ in beiden Varianten: nichts zu tun und umstellen.
+    await expect(page.getByText('Nichts zu tun. Der Betrieb zahlt noch bis 11.04.2026 Lohn.')).toBeVisible();
+    await expect(page.getByText(/Der Betrieb hat bis 14\.03\.2026 Lohn gezahlt/)).toBeVisible();
     const karte = page.locator('[data-meldung-id="2"]');
     await expect(karte.getByText('Lohnfortzahlung vorbei')).toBeVisible();
     // Nur dort, wo wirklich umgestellt werden muss.
     await expect(page.getByRole('button', { name: 'Auf Krankengeld umstellen' })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Neue lange Krankheit' })).toBeInViewport();
     await designPruefung(page, testInfo, 'lange-krankheit-liste', {
         primaerAktion: karte.getByRole('button', { name: 'Auf Krankengeld umstellen' }),
     });
@@ -198,9 +207,9 @@ test('Lange Krankheit ueber das Menue erreichen, Karte aufklappen und die Zeitle
     // Screenshot -- Vorbild e2e/anfrage-layout.spec.ts:243/:381. Deckt
     // zusaetzlich zum Umbruch-Sicherheitsnetz oben ab: kein horizontaler
     // Ueberlauf, keine ueberlappenden interaktiven Elemente, Primaeraktion
-    // ("Krankmeldung anlegen") ohne Scrollen sichtbar, kein gekuerzter Text.
+    // der aufgeklappten Karte ohne Scrollen sichtbar, kein gekuerzter Text.
     await designPruefung(page, testInfo, 'lange-krankheit-details', {
-        primaerAktion: page.getByRole('button', { name: 'Neue Krankmeldung' }),
+        primaerAktion: karte.getByRole('button', { name: 'Auf Krankengeld umstellen' }),
         strengePruefungen: true,
     });
 });
@@ -268,7 +277,7 @@ test('"Auf Krankengeld umstellen" öffnet einen Dialog mit Vorgabedatum und send
     });
     await stubbeZeiterfassungSichtbarkeit(page);
     await page.goto('/langzeitkrankmeldungen');
-    await expect(page.getByText(/Lohnfortzahlung endete am 14\.03\.2026/)).toBeVisible();
+    await expect(page.getByText(/Der Betrieb hat bis 14\.03\.2026 Lohn gezahlt/)).toBeVisible();
 
     await page.getByRole('button', { name: 'Auf Krankengeld umstellen' }).click();
 
@@ -346,4 +355,73 @@ test('ohne Admin-Recht fehlt der Menüpunkt und die Adresse führt zu den Projek
     await page.getByRole('button', { name: 'Zeiterfassung', exact: true }).click();
     await expect(page.getByRole('link', { name: 'Urlaubsanträge' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Lange Krankheit' })).toHaveCount(0);
+});
+
+const VORSCHLAG = { mitarbeiterId: 10, mitarbeiterName: 'Max Mustermann', beginn: '2026-03-02', tage: 29 };
+
+test('Vorschlag und Link aus der Glocke öffnen das ausgefüllte Formular', async ({ page }, testInfo) => {
+    await stubApi(page);
+    await page.route('**/api/langzeitkrankmeldungen/vorschlaege', (route) => json(route, [VORSCHLAG]));
+    await stubbeZeiterfassungSichtbarkeit(page);
+    await page.goto('/langzeitkrankmeldungen?neu=1&mitarbeiterId=10&beginn=2026-03-02');
+
+    const dialog = page.getByRole('dialog', { name: 'Neue lange Krankheit' });
+    await expect(dialog.getByText('Mustermann, Max')).toBeVisible();
+    await expect(dialog.getByText('02.03.2026')).toBeVisible();
+    await expect(dialog.getByText('12.04.2026')).toBeVisible();
+    await expect(page).toHaveURL(/\/langzeitkrankmeldungen$/);
+    await designPruefung(page, testInfo, 'lange-krankheit-neu-dialog', { primaerAktion: dialog.getByRole('button', { name: 'Speichern' }) });
+    await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(dialog).toHaveCount(0);
+
+    await expect(page.getByText('Max Mustermann ist seit 02.03.2026 krank (29 Tage).')).toBeVisible();
+    await expect(page.locator('[data-meldung-id="1"]')).toBeVisible();
+    await designPruefung(page, testInfo, 'lange-krankheit-vorschlag');
+    await page.getByRole('button', { name: 'Neue lange Krankheit für Max Mustermann' }).click();
+    await expect(dialog.getByText('02.03.2026')).toBeVisible();
+});
+
+test('Offene Punkte: ein roter Knopf, Urlaub erst nach Rückfrage zurück, Gespräch vermerkt', async ({ page }, testInfo) => {
+    let stand = { ...MELDUNG_LANGER_NAME, bemFaellig: true, urlaubInKrankheit: { tage: 5, von: '2026-03-09', bis: '2026-03-13' } as { tage: number; von: string; bis: string } | null };
+    const aufrufe: string[] = [];
+    await stubApi(page);
+    await page.route('**/api/langzeitkrankmeldungen/2', (route) => json(route, { ...stand, stufenplanTage: [] }));
+    await page.route('**/api/langzeitkrankmeldungen/2/*?version=*', (route) => {
+        const aktion = new URL(route.request().url()).pathname.split('/').pop()!;
+        aufrufe.push(aktion);
+        stand = aktion === 'urlaub-zurueckgeben'
+            ? { ...stand, version: 4, urlaubInKrankheit: null, attestBestaetigtAm: '2026-03-30' }
+            : { ...stand, version: 5, bemFaellig: false, bemAngebotenAm: '2026-03-30' };
+        return json(route, stand);
+    });
+    await stubbeZeiterfassungSichtbarkeit(page);
+    // Der Link aus der Glocke klappt die Karte auf.
+    await page.goto('/langzeitkrankmeldungen?meldungId=2');
+    const karte = page.locator('[data-meldung-id="2"]');
+    await expect(karte.getByText('Verlauf')).toBeVisible();
+    // Auch auf dem Handy ist sofort zu sehen, um wen es geht.
+    await expect(karte.getByRole('heading', { name: `${LANGER_NACHNAME}, Erika` })).toBeInViewport();
+    await expect(karte.locator('li[aria-current="step"]')).toContainText('Krankenkasse zahlt');
+    await expect(karte.locator('button.bg-rose-600')).toHaveText(['Auf Krankengeld umstellen']);
+    await expect(karte.getByText('5 Urlaubstage liegen in der Krankheit (09.03.2026 bis 13.03.2026).')).toBeVisible();
+    await designPruefung(page, testInfo, 'lange-krankheit-offene-punkte', { primaerAktion: karte.getByRole('button', { name: 'Auf Krankengeld umstellen' }) });
+
+    // Wer jetzt abschließen will, wird an den offenen Urlaub erinnert.
+    await karte.getByRole('button', { name: 'Wieder voll im Einsatz' }).click();
+    const abschluss = page.getByRole('dialog', { name: 'Wieder voll im Einsatz' });
+    await expect(abschluss.getByText(/^5 Urlaubstage liegen noch in der Krankheit/)).toBeVisible();
+    await designPruefung(page, testInfo, 'lange-krankheit-beenden-mit-urlaub', { primaerAktion: abschluss.getByRole('button', { name: 'Krankmeldung abschließen' }) });
+    await abschluss.getByRole('button', { name: 'Abbrechen' }).click();
+
+    await karte.getByRole('button', { name: 'Attest liegt vor, Urlaub zurückgeben' }).click();
+    const frage = page.getByRole('dialog', { name: 'Liegt das Attest vor?' });
+    await expect(frage).toBeVisible();
+    expect(aufrufe).toEqual([]);
+    await designPruefung(page, testInfo, 'lange-krankheit-attest-frage');
+    await frage.getByRole('button', { name: 'Urlaub zurückgeben' }).click();
+    await expect(karte.getByText(/Attest bestätigt am 30\.03\.2026/)).toBeVisible();
+
+    await karte.getByRole('button', { name: 'Gespräch angeboten' }).click();
+    await expect(karte.getByText('Gespräch angeboten am 30.03.2026.')).toBeVisible();
+    expect(aufrufe).toEqual(['urlaub-zurueckgeben', 'gespraech-angeboten']);
 });

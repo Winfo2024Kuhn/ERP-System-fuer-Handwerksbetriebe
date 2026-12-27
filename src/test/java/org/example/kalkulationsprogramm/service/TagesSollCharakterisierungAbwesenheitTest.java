@@ -1,5 +1,7 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.Krankheitsstunden;
+import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.UrlaubBeiKrankheit;
 import org.example.kalkulationsprogramm.domain.Abwesenheit;
 import org.example.kalkulationsprogramm.domain.AbwesenheitsTyp;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
@@ -11,7 +13,6 @@ import org.example.kalkulationsprogramm.service.langzeitkrankmeldung.Krankheitst
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -57,7 +58,10 @@ class TagesSollCharakterisierungAbwesenheitTest {
 
     @Mock
     private KrankheitstagZuordnung krankheitstagZuordnung;
-    @InjectMocks
+    @Mock
+    private UrlaubBeiKrankheit urlaubBeiKrankheit;
+    @Mock
+    private MonatsSaldoSperre sperre;
     private AbwesenheitService abwesenheitService;
 
     private static final Long MITARBEITER_ID = 1L;
@@ -72,6 +76,9 @@ class TagesSollCharakterisierungAbwesenheitTest {
 
     @BeforeEach
     void setUp() {
+        abwesenheitService = new AbwesenheitService(abwesenheitRepository, mitarbeiterRepository, zeitkontoService, feiertagService, monatsSaldoService,
+                null, new Krankheitsstunden(zeitbuchungRepository, tagesSollService), tagesSollService, krankheitstagZuordnung,
+                urlaubBeiKrankheit, org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.langzeitkrankmeldung.KrankheitstageEintragen.class), sperre);
         testMitarbeiter = new Mitarbeiter();
         testMitarbeiter.setId(MITARBEITER_ID);
         testMitarbeiter.setVorname("Max");
