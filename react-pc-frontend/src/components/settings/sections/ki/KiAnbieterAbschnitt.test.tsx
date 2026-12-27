@@ -2,8 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { antwort, aufrufe, stubbeFetch } from '../../../../features/telefon/telefonTestdaten';
-import { admin, funktion, gemini, kiEinstellungen, kiModellListe, mistral } from '../../../../features/ki/kiTestdaten';
-import { TEST_SCHLUESSEL, funktionsZeile, karte, letzterBody, oeffne, stubbeServer, zeige } from './kiSectionTestHilfen';
+import { admin, antwortFunktion, bwaFunktion, funktion, gemini, kiEinstellungen, kiModellListe, mistral, textFunktion } from '../../../../features/ki/kiTestdaten';
+import { TEST_SCHLUESSEL, funktionsZeile, karte, letzterBody, oeffne, stubbeServer, stubbeWechsel, zeige } from './kiSectionTestHilfen';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -54,9 +54,11 @@ describe('KiSettingsSection – Anbieter anzeigen', () => {
         const erwartet: [string, string][] = [
             ['KI-Anbieter', 'Der Wechsel gilt sofort für alle neuen Anfragen, ohne Neustart.'],
             ['Ersatz-Anbieter', 'Aus: Es geht nichts an andere Anbieter'],
+            ['Ersatz-Anbieter', 'Für Funktionen mit dem Schalter „Einschalten“ springt nie ein Ersatz ein.'],
             ['Modelle von Mistral', 'Ein leeres Feld nimmt das Standard-Modell des Programms.'],
             ['Schlüssel für Mistral', 'Der Schlüssel wird verschlüsselt gespeichert und danach nie wieder angezeigt.'],
             ['Welche Funktion nutzt was?', '„Ersatz“: Dein Anbieter kann das noch nicht, ein anderer springt ein.'],
+            ['Welche Funktion nutzt was?', 'dein Anbieter kann sie gerade nicht übernehmen und kein Ersatz springt ein.'],
         ];
         for (const [titel, text] of erwartet) {
             if (titel === 'Welche Funktion nutzt was?') await oeffne('Funktionen');
@@ -123,6 +125,25 @@ describe('KiSettingsSection – Anbieter wählen und Ersatz', () => {
         expect(sprache).toHaveTextContent('Google Gemini');
         expect(sprache).toHaveTextContent('Mistral kann das in diesem Programm noch nicht. Es springt Google Gemini ein.');
         await waitFor(() => expect(aufrufe(mock, '/api/auth/me')).toHaveLength(2));
+    });
+
+    it.each([
+        ['eine Funktion', [textFunktion({ zugestimmt: true }), antwortFunktion()], 'Eine Funktion ist dadurch aus. Schalte sie unter „Funktionen“ für Mistral neu ein.'],
+        ['mehrere Funktionen', [textFunktion({ zugestimmt: true }), antwortFunktion({ zugestimmt: true })], '2 Funktionen sind dadurch aus. Schalte sie unter „Funktionen“ für Mistral neu ein.'],
+    ])('sagt beim Wechsel, wenn %s neu einzuschalten ist', async (_was, eingeschaltet, satz) => {
+        const beide = { anbieterListe: [mistral({ schluesselGesetzt: true }), gemini({ schluesselGesetzt: true })] };
+        stubbeWechsel(
+            kiEinstellungen({ ...beide, funktionen: [funktion(), ...eingeschaltet, bwaFunktion()] }),
+            kiEinstellungen({ ...beide, anbieter: 'MISTRAL', funktionen: [funktion({ anbieter: 'MISTRAL', anbieterName: 'Mistral' }), textFunktion(), antwortFunktion(), bwaFunktion()] }),
+        );
+        const user = userEvent.setup();
+        zeige();
+
+        await user.click(await screen.findByRole('radio', { name: 'Mistral' }));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(`Mistral ist jetzt der KI-Anbieter. ${satz}`);
+        // Der Kasten selbst bleibt grün, deshalb muss es die Meldung sagen.
+        expect(screen.getByRole('heading', { name: 'KI-Funktionen sind an' })).toBeInTheDocument();
     });
 
     it('weist deutlich darauf hin, wenn der gewählte Anbieter noch keinen Schlüssel hat', async () => {

@@ -5,7 +5,7 @@ import type { KiEinstellungen } from '../../../../features/ki/kiEinstellungenApi
 import { cn } from '../../../../lib/utils';
 import { Aufklappbar } from '../../../ui/aufklappbar';
 import { KiFunktionenInfo } from './kiInfos';
-import { gesamtStand, type KiGesamtStand } from './kiStand';
+import { gesamtStand, gestoerteFunktionen, istNichtEingeschaltet, laufendJeAnbieter, type KiGesamtStand } from './kiStand';
 
 /** Was ohne KI-Schlüssel wegfällt, in Handwerker-Sprache. */
 const OHNE_SCHLUESSEL_FAELLT_WEG = [
@@ -43,7 +43,8 @@ interface KiStatusKastenProps {
  * <p>„Aus“ ist kein Fehler, sondern eine freie Entscheidung des Betriebs,
  * deshalb ruhig in Slate statt in Alarm-Rot. Ob etwas läuft, liest der Kasten
  * aus der Funktionsliste des Servers und nicht aus „Schlüssel da oder nicht“:
- * Ein Schlüssel beim falschen Anbieter schaltet noch nichts ein.</p>
+ * Ein Schlüssel beim falschen Anbieter schaltet noch nichts ein. Gelb wird er
+ * nur bei einer Störung, nicht wegen Funktionen, deren Zustimmung fehlt.</p>
  */
 export function KiStatusKasten({ einstellungen, ort }: KiStatusKastenProps) {
     const titelId = useId();
@@ -58,7 +59,7 @@ export function KiStatusKasten({ einstellungen, ort }: KiStatusKastenProps) {
                     <h3 id={titelId} className={cn('text-sm font-semibold', stil.titel)}>{KASTEN_TITEL[stand]}</h3>
                     <KiFunktionenInfo />
                 </div>
-                <p className={cn('max-w-[110ch] text-sm', stil.text)}>{standText(stand, einstellungen, ort === 'funktionen' ? 'steht in der Liste' : 'steht unter „Funktionen“')}</p>
+                <p className={cn('max-w-[110ch] text-sm', stil.text)}>{standText(stand, einstellungen, ort === 'funktionen' ? 'in der Liste' : 'unter „Funktionen“')}</p>
                 {stand === 'ohneSchluessel' && (
                     <Aufklappbar titel="Was ohne Schlüssel wegfällt" className="mt-1 basis-full">
                         <ul className="list-disc space-y-0.5 pl-5 text-sm text-slate-600">
@@ -71,21 +72,28 @@ export function KiStatusKasten({ einstellungen, ort }: KiStatusKastenProps) {
     );
 }
 
-function standText(stand: KiGesamtStand, einstellungen: KiEinstellungen, verweis: string): ReactNode {
+function standText(stand: KiGesamtStand, einstellungen: KiEinstellungen, wo: string): ReactNode {
     const gewaehlt = anbieterName(einstellungen, einstellungen.anbieter);
-    const anzahl = (status: string) => einstellungen.funktionen.filter((f) => f.status === status).length;
-    const ersatz = anzahl('ERSATZ');
-    const aus = anzahl('AUS');
+    const gestoert = gestoerteFunktionen(einstellungen).length;
+    const nichtEingeschaltet = einstellungen.funktionen.filter(istNichtEingeschaltet).length;
     switch (stand) {
-        case 'an':
-            return `${ersatz > 0
-                ? `Alle KI-Funktionen laufen: ${anzahl('AKTIV')} über ${gewaehlt}, ${ersatz} über einen Ersatz-Anbieter.`
-                : `Alle KI-Funktionen laufen über ${gewaehlt}.`} Was genau wohin geht, ${verweis}.`;
+        case 'an': {
+            const laufend = laufendJeAnbieter(einstellungen);
+            const verteilung = laufend.length > 1
+                ? `: ${laufend.map(({ name, zahl }) => `${zahl} über ${name}`).join(', ')}.`
+                : ` über ${laufend[0]?.name ?? gewaehlt}.`;
+            if (nichtEingeschaltet === 0) return `Alle KI-Funktionen laufen${verteilung} Was genau wohin geht, steht ${wo}.`;
+            // Bewusst knapp: Läuft alles über Google Gemini, passt das Thema auf 14 Zoll nur ohne Scrollen,
+            // wenn der Text neben dem Titel Platz hat. Mit gewähltem Mistral ist die Karte ohnehin höher.
+            const rest = nichtEingeschaltet === 1 ? 'Eine ist' : `${nichtEingeschaltet} sind`;
+            return `Alle eingeschalteten Funktionen laufen${verteilung} ${rest} nicht eingeschaltet. Mehr ${wo}.`;
+        }
         case 'teilweise':
-            return `${aus === 1 ? 'Eine KI-Funktion ist' : `${aus} KI-Funktionen sind`} gerade aus, die übrigen laufen. Welche und warum, ${verweis}.`;
+            return `${gestoert === 1 ? 'Eine eingeschaltete KI-Funktion läuft' : `${gestoert} eingeschaltete KI-Funktionen laufen`} gerade nicht. `
+                + `Welche und warum, steht ${wo}.`;
         case 'aus':
             return `Für ${gewaehlt} ist kein Schlüssel hinterlegt, und kein Ersatz springt ein. Das Programm funktioniert trotzdem vollständig: `
-                + `Angebote, Rechnungen, Zeiterfassung und E-Mails laufen wie gewohnt. Was fehlt, ${verweis}.`;
+                + `Angebote, Rechnungen, Zeiterfassung und E-Mails laufen wie gewohnt. Was fehlt, steht ${wo}.`;
         case 'ohneSchluessel':
             return 'Es ist kein KI-Schlüssel hinterlegt. Das Programm funktioniert trotzdem vollständig: Angebote, Rechnungen, Zeiterfassung und '
                 + 'E-Mails laufen wie gewohnt. Zum Einschalten unter „Anbieter“ einen KI-Anbieter wählen, seinen Schlüssel eintragen und speichern.';
