@@ -497,7 +497,7 @@ Jeder Controller-Test muss folgende Fälle abdecken (`@WebMvcTest`):
 | Testdatei | Komponente | Tests heute | Schwerpunkte |
 |---|---|---|---|
 | `MobileDatePicker.test.tsx` | MobileDatePicker | 14 | Platzhalter, Formatierung, Label, Kalender, deutsche Monate, Heute/Schließen |
-| `NetworkStatusBadge.test.tsx` | NetworkStatusBadge | 9 | Online/Offline/Syncing/Error-States, onSync, Compact-Modus |
+| `NetworkStatusBadge.test.tsx` | NetworkStatusBadge | 6 | Online/Offline/Abgleich/Sync-Fehler, onSync |
 | `image-viewer.test.tsx` | ImageViewer | 15 | Null-Rendering, Bildanzeige, Galerie-Zähler, Zoom-Controls |
 
 #### 5.3 E2E-Tests mit Playwright (seit Phase 5 hinzugekommen)
@@ -505,7 +505,7 @@ Jeder Controller-Test muss folgende Fälle abdecken (`@WebMvcTest`):
 | App | Ort | Umfang | Ausführung |
 |---|---|---|---|
 | react-pc-frontend | `react-pc-frontend/e2e/` | 74 Specs, ~337 Tests | `npm run test:e2e`; drei Bildschirmgrößen (1440×900, 1536×960, 1920×1080); gegen `vite build` + `vite preview`, `/api`-Aufrufe sind gestubbt (kein Backend nötig) |
-| react-zeiterfassung | `react-zeiterfassung/e2e/` | 12 Specs, ~50 Tests | `npm run test:e2e`; Projekt „handy“ (iPhone 15, Chromium) gegen den Vite-Dev-Server |
+| react-zeiterfassung | `react-zeiterfassung/e2e/` | 27 Specs, 99 Tests | `npm run test:e2e`; Projekt „handy“ (iPhone 15, Chromium) gegen den Vite-Dev-Server |
 
 ---
 
