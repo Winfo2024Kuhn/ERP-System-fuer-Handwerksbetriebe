@@ -6,8 +6,8 @@ import { ConfirmProvider } from '../../ui/confirm-dialog';
 import { BereichProbe } from '../testHilfen';
 import { KiSettingsSection } from './KiSettingsSection';
 import { antwort, aufrufe, stubbeFetch } from '../../../features/telefon/telefonTestdaten';
-import { admin, funktion, gemini, kiEinstellungen, kiModellListe, mistral } from '../../../features/ki/kiTestdaten';
-import { TEST_SCHLUESSEL, funktionsZeile, letzterBody, oeffne, stubbeServer, zeige } from './ki/kiSectionTestHilfen';
+import { admin, antwortFunktion, bwaFunktion, funktion, gemini, kiEinstellungen, kiModellListe, mistral, textFunktion } from '../../../features/ki/kiTestdaten';
+import { TEST_SCHLUESSEL, funktionsZeile, letzterBody, oeffne, stubbeServer, stubbeWechsel, zeige } from './ki/kiSectionTestHilfen';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -29,14 +29,14 @@ describe('KiSettingsSection – Statuskasten', () => {
         expect(screen.getByText('Freiwillig.')).toBeInTheDocument();
     });
 
-    it('zeigt grün „KI-Funktionen sind an“, wenn alles läuft – mit Anbieter und Ersatz-Zahl', async () => {
+    it('zeigt grün „KI-Funktionen sind an“, wenn alles läuft – mit der Zahl je Anbieter', async () => {
         stubbeServer(kiEinstellungen({ anbieter: 'MISTRAL', anbieterListe: [mistral({ schluesselGesetzt: true }), gemini({ schluesselGesetzt: true })] }));
         zeige();
 
         const titel = await screen.findByRole('heading', { name: 'KI-Funktionen sind an' });
         const kasten = titel.closest('section')!;
         expect(kasten).toHaveClass('bg-emerald-50');
-        expect(kasten).toHaveTextContent('Alle KI-Funktionen laufen: 1 über Mistral, 1 über einen Ersatz-Anbieter.');
+        expect(kasten).toHaveTextContent('Alle KI-Funktionen laufen: 1 über Mistral, 1 über Google Gemini.');
     });
 
     it('zeigt „teilweise an“, wenn einzelne Funktionen aus sind', async () => {
@@ -45,7 +45,43 @@ describe('KiSettingsSection – Statuskasten', () => {
 
         const titel = await screen.findByRole('heading', { name: 'KI-Funktionen sind teilweise an' });
         expect(titel.closest('section')).toHaveClass('bg-amber-50');
-        expect(titel.closest('section')).toHaveTextContent('Eine KI-Funktion ist gerade aus');
+        expect(titel.closest('section')).toHaveTextContent('Eine eingeschaltete KI-Funktion läuft gerade nicht. Welche und warum, steht unter „Funktionen“.');
+    });
+
+    describe('mit nicht eingeschalteten Funktionen', () => {
+        const mitMistral = { anbieter: 'MISTRAL', anbieterListe: [mistral({ schluesselGesetzt: true }), gemini({ schluesselGesetzt: true })] };
+        const ueberMistral = { anbieter: 'MISTRAL', anbieterName: 'Mistral' };
+        const ersatz = funktion({ funktion: 'SPRACHEINGABE', status: 'ERSATZ' });
+        const gestoert = funktion({ funktion: 'SPRACHEINGABE', status: 'AUS' });
+        const zeigeKasten = async (titel: string, funktionen: ReturnType<typeof funktion>[]) => {
+            stubbeServer(kiEinstellungen({ ...mitMistral, funktionen }));
+            zeige();
+            return (await screen.findByRole('heading', { name: titel })).closest('section')!;
+        };
+
+        it('bleibt grün und nennt ihre Zahl', async () => {
+            const kasten = await zeigeKasten('KI-Funktionen sind an', [funktion(ueberMistral), textFunktion({ zugestimmt: true, ...ueberMistral }), antwortFunktion(), bwaFunktion()]);
+            expect(kasten).toHaveClass('bg-emerald-50');
+            expect(kasten).toHaveTextContent('Alle eingeschalteten Funktionen laufen über Mistral. 2 sind nicht eingeschaltet. Mehr unter „Funktionen“.');
+        });
+
+        it('nennt daneben die Zahl je Anbieter, auch in der Einzahl', async () => {
+            const kasten = await zeigeKasten('KI-Funktionen sind an', [funktion(ueberMistral), ersatz, bwaFunktion()]);
+            expect(kasten).toHaveTextContent('Alle eingeschalteten Funktionen laufen: 1 über Mistral, 1 über Google Gemini. Eine ist nicht eingeschaltet. Mehr unter „Funktionen“.');
+        });
+
+        it('zählt eine Funktion mit eigener Wahl beim Anbieter, an den ihre Daten gehen', async () => {
+            const eigene = funktion({ funktion: 'SPRACHEINGABE', eigeneWahl: { anbieter: 'GEMINI', modell: null } });
+            const kasten = await zeigeKasten('KI-Funktionen sind an', [funktion(ueberMistral), eigene]);
+            expect(kasten).toHaveTextContent('Alle KI-Funktionen laufen: 1 über Mistral, 1 über Google Gemini.');
+        });
+
+        it('zählt im gelben Kasten nur, was wirklich nicht läuft', async () => {
+            const kasten = await zeigeKasten('KI-Funktionen sind teilweise an',
+                [funktion(), gestoert, textFunktion({ zugestimmt: true, status: 'AUS' }), antwortFunktion(), bwaFunktion()]);
+            expect(kasten).toHaveClass('bg-amber-50');
+            expect(kasten).toHaveTextContent('2 eingeschaltete KI-Funktionen laufen gerade nicht.');
+        });
     });
 
     it('sagt „aus“ mit Grund, wenn nur der nicht gewählte Anbieter einen Schlüssel hat und Ersatz aus ist', async () => {
@@ -66,6 +102,7 @@ describe('KiSettingsSection – Statuskasten', () => {
         const info = screen.getByRole('dialog', { name: 'KI-Funktionen' });
         expect(info).toHaveTextContent('an den gewählten KI-Anbieter');
         expect(info).toHaveTextContent('Ohne Schlüssel verlässt nichts davon den Betrieb.');
+        expect(info).toHaveTextContent('Der Kasten wird nur gelb, wenn eine eingeschaltete Funktion nicht läuft.');
     });
 });
 
@@ -104,6 +141,25 @@ describe('KiSettingsSection – Anbieter und Modell je Funktion', () => {
         await user.click(within(neu).getByRole('button', { name: /Auf Standard zurücksetzen/ }));
         await waitFor(() => expect(funktionsZeile('Rechnungen, Lieferscheine und Belege auslesen')).toHaveTextContent('Folgt dem Standard-Anbieter'));
         expect(letzterBody(mock, '/api/settings/ki/funktionen/DOKUMENT_ANALYSE', 'PUT')).toEqual({ anbieter: null, modell: null });
+    });
+
+    it('sagt nach dem Wechsel, dass eine eingeschaltete Funktion aus ist und neu eingeschaltet werden muss', async () => {
+        const beide = { anbieterListe: [mistral({ schluesselGesetzt: true }), gemini({ schluesselGesetzt: true })] };
+        stubbeWechsel(
+            kiEinstellungen({ ...beide, funktionen: [funktion(), textFunktion({ zugestimmt: true })] }),
+            kiEinstellungen({ ...beide, funktionen: [funktion(), textFunktion({ eigeneWahl: { anbieter: 'MISTRAL', modell: null } })] }),
+        );
+        const user = userEvent.setup();
+        zeige('funktionen');
+
+        await screen.findByRole('list', { name: 'KI-Funktionen' });
+        const zeile = funktionsZeile('E-Mail-Texte verbessern');
+        await user.click(within(zeile).getByRole('button', { name: /^Bearbeiten:/ }));
+        await user.click(within(zeile).getByRole('radio', { name: /^Mistral/ }));
+        await user.click(within(zeile).getByRole('button', { name: /Speichern/ }));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('„E-Mail-Texte verbessern“ ist jetzt aus. Schalte die Funktion für Mistral neu ein.');
+        expect(screen.queryByText(/läuft jetzt über/)).not.toBeInTheDocument();
     });
 
     it('warnt bei der Spracheingabe, wenn das Modell laut Anbieter keinen Ton versteht', async () => {

@@ -10,6 +10,7 @@ import type { KiModellListeZustand } from '../../../../features/ki/useKiModellLi
 import { useUngespeichert } from '../../../themen/useUngespeichert';
 import { KiModellSuche } from './KiModellSuche';
 import { KiFunktionWahlInfo } from './kiInfos';
+import { neuEinzuschalten } from './kiStand';
 
 /** Wert der Segment-Auswahl für „folgt dem Standard-Anbieter“. */
 const STANDARD = '';
@@ -69,10 +70,14 @@ export function KiFunktionWahl({ id, funktion, einstellungen, modellListe, onAen
         speichereKiFunktion(funktion.funktion, neuerAnbieter, neuerAnbieter ? modell : null)
             .then((stand) => {
                 const neu = stand.funktionen.find((f) => f.funktion === funktion.funktion);
-                const wohin = neu?.anbieterName
-                    ? `${neu.anbieterName}${neu.modell ? ` · ${neu.modell}` : ''}`
-                    : 'keinen Anbieter, die Funktion ist also aus';
-                toast.success(`„${funktion.name}“ läuft jetzt über ${wohin}.`);
+                if (neuEinzuschalten(einstellungen, stand).some((f) => f.funktion === funktion.funktion)) {
+                    toast.warning(`„${funktion.name}“ ist jetzt aus. Schalte die Funktion für ${anbieterName(stand, neuerAnbieter ?? stand.anbieter)} neu ein.`, 8000);
+                } else {
+                    const wohin = neu?.anbieterName
+                        ? `${neu.anbieterName}${neu.modell ? ` · ${neu.modell}` : ''}`
+                        : 'keinen Anbieter, die Funktion ist also aus';
+                    toast.success(`„${funktion.name}“ läuft jetzt über ${wohin}.`);
+                }
                 onAenderung(stand);
                 onSchliessen();
             })

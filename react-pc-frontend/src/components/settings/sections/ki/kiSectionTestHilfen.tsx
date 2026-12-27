@@ -78,6 +78,15 @@ export function stubbeServer(start: KiEinstellungen = kiEinstellungen(), modelle
     return mock;
 }
 
+/** Server mit festen Antworten: GET liefert `vorher`, jede Änderung `nachher`. Für Fälle, die `stubbeServer` nicht nachrechnet. */
+export function stubbeWechsel(vorher: KiEinstellungen, nachher: KiEinstellungen) {
+    return stubbeFetch(
+        (url) => (url.pathname === '/api/auth/me' ? antwort(admin()) : undefined),
+        (url) => (url.pathname === '/api/settings/anfrage-funnel-spamfilter' ? antwort({ aktiv: true }) : undefined),
+        (url, init) => (url.pathname.startsWith('/api/settings/ki') ? antwort(init?.method === 'PUT' ? nachher : vorher) : undefined),
+    );
+}
+
 export function zeige(thema?: string) {
     return render(<ToastProvider><ConfirmProvider><AuthProvider><BereichProbe Bereich={KiSettingsSection} thema={thema} /></AuthProvider></ConfirmProvider></ToastProvider>);
 }

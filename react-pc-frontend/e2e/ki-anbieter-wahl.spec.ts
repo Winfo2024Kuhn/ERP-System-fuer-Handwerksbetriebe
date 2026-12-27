@@ -55,7 +55,20 @@ test('Mistral wählen, Schlüssel eintragen, Modell je Funktion festlegen – di
     await karte.getByRole('button', { name: 'Schlüssel speichern' }).click();
     await expect(karte).toContainText('Schlüssel hinterlegt');
     await expect(page.getByRole('note')).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'KI-Funktionen sind teilweise an' })).toContainText('2 KI-Funktionen sind gerade aus');
+    // Grün, obwohl die beiden E-Mail-Funktionen aus sind: Sie sind nur nicht eingeschaltet.
+    const gruen = page.getByRole('region', { name: 'KI-Funktionen sind an' });
+    await expect(gruen).toContainText('1 über Mistral, 2 über Google Gemini. 2 sind nicht eingeschaltet.');
+    await designPruefung(page, info, 'ki-kasten-gruen');
+
+    // Ohne Ersatz fehlen Funktionen, die laufen sollten: Der Kasten wird gelb. Mit Ersatz wieder grün.
+    const ersatz = page.getByRole('switch', { name: 'Ersatz-Anbieter erlauben' });
+    await ersatz.click();
+    await expect(page.getByRole('region', { name: 'KI-Funktionen sind teilweise an' }))
+        .toContainText('2 eingeschaltete KI-Funktionen laufen gerade nicht.');
+    await designPruefung(page, info, 'ki-kasten-gelb');
+    await expect(ersatz).toBeEnabled();
+    await ersatz.click();
+    await expect(gruen).toBeVisible();
     await oeffne('Funktionen');
     await expect(dokumente).toContainText('Läuft');
     await expect(dokumente).toContainText('mistral-medium-latest');
@@ -100,7 +113,7 @@ test('Mistral wählen, Schlüssel eintragen, Modell je Funktion festlegen – di
     await rueckfrage.getByRole('button', { name: 'Einschalten' }).click();
     await expect(schalter).toHaveAttribute('aria-checked', 'true');
     await expect(antworten).toContainText('Läuft');
-    await expect(page.getByRole('region', { name: 'KI-Funktionen sind teilweise an' })).toContainText('Eine KI-Funktion ist gerade aus');
+    await expect(gruen).toContainText('Eine ist nicht eingeschaltet.');
     expect(ki.aenderungen.at(-1)).toEqual({
         methode: 'PUT', pfad: '/api/settings/ki/funktionen/EMAIL_ANTWORT/zustimmung', body: { zugestimmt: true },
     });
@@ -110,4 +123,13 @@ test('Mistral wählen, Schlüssel eintragen, Modell je Funktion festlegen – di
     await karte.getByRole('button', { name: 'Erweitert: Standard-Modelle' }).click();
     await expect(karte.getByLabel('Gründlich', { exact: true })).toContainText('Standard (mistral-large-latest)');
     await designPruefung(page, info, 'ki-anbieter-mistral-gewaehlt', { ganzeSeite: true });
+
+    // 7. Zurück zu Gemini: Die Zustimmung galt Mistral. Der Kasten bleibt grün, die Meldung sagt, was neu einzuschalten ist.
+    await gruppe.getByRole('radio', { name: 'Google Gemini' }).click();
+    await expect(page.getByRole('alert')).toContainText(
+        'Google Gemini ist jetzt der KI-Anbieter. Eine Funktion ist dadurch aus. Schalte sie unter „Funktionen“ für Google Gemini neu ein.');
+    await expect(gruen).toContainText('1 über Mistral. 2 sind nicht eingeschaltet.');
+    await designPruefung(page, info, 'ki-anbieter-wechsel-meldung');
+    await oeffne('Funktionen');
+    await expect(schalter).toHaveAttribute('aria-checked', 'false');
 });

@@ -18,7 +18,11 @@ export function KiFunktionenInfo() {
             </InfoAbschnitt>
             <InfoAbschnitt titel="Was bewirkt das?">
                 <ul className="list-disc space-y-0.5 pl-4">
-                    <li>Mit Schlüssel stehen die KI-Funktionen allen Benutzern zur Verfügung, am PC und in der Handy-App.</li>
+                    <li>Mit Schlüssel stehen die eingeschalteten KI-Funktionen allen Benutzern zur Verfügung, am PC und in der Handy-App.</li>
+                    <li>
+                        Einige Funktionen bleiben auch mit Schlüssel aus, bis du sie unter „Funktionen“ einschaltest. Das ist keine
+                        Störung. Der Kasten wird nur gelb, wenn eine eingeschaltete Funktion nicht läuft.
+                    </li>
                     <li>Ohne Schlüssel sind KI-Knöpfe gesperrt oder ausgeblendet. Angebote, Rechnungen, Zeiterfassung und E-Mails funktionieren unverändert.</li>
                     <li>Schon ausgelesene Belege und gespeicherte Texte bleiben erhalten.</li>
                 </ul>
@@ -55,17 +59,21 @@ export function KiErsatzInfo() {
         <InfoButton titel="Ersatz-Anbieter">
             <InfoAbschnitt titel="Was passiert im Hintergrund?">
                 <p>
-                    Nicht jeder Anbieter kann alles. Kann der gewählte Anbieter eine Funktion nicht, springt bei
-                    eingeschaltetem Schalter ein anderer Anbieter ein, für den ein Schlüssel hinterlegt ist. Fehlt nur
+                    Nicht jeder Anbieter kann alles. Kann der gewählte Anbieter eine Funktion nicht oder fehlt sein
+                    Schlüssel, springt bei eingeschaltetem Schalter ein anderer Anbieter mit Schlüssel ein. Fehlt nur
                     ein Zusatz (Mistral kann zum Beispiel nicht im Internet suchen), springt niemand ein: Die
                     Funktion läuft beim gewählten Anbieter, nur ohne diesen Zusatz.
                 </p>
             </InfoAbschnitt>
             <InfoAbschnitt titel="Was bewirkt das?">
                 <p>
-                    An: Alle Funktionen laufen, aber die betroffenen Inhalte gehen an den Ersatz-Anbieter. Welche,
-                    siehst du in der Liste „Welche Funktion nutzt was?“. Aus: Es geht nichts an andere Anbieter; diese
-                    Funktionen sind dann ausgeschaltet.
+                    An: Die betroffenen Inhalte gehen an den Ersatz-Anbieter. Welche, siehst du in der Liste „Welche
+                    Funktion nutzt was?“. Aus: Es geht nichts an andere Anbieter; diese Funktionen sind dann
+                    ausgeschaltet.
+                </p>
+                <p>
+                    Für Funktionen mit dem Schalter „Einschalten“ springt nie ein Ersatz ein. Kann dein Anbieter sie
+                    nicht übernehmen, bleiben sie aus.
                 </p>
             </InfoAbschnitt>
         </InfoButton>
@@ -124,7 +132,8 @@ export function KiFunktionenListeInfo() {
             <InfoAbschnitt titel="Was bewirkt das?">
                 <p>
                     „Läuft“: über deinen gewählten Anbieter. „Ersatz“: Dein Anbieter kann das noch nicht, ein anderer
-                    springt ein. „Aus“: Kein eingerichteter Anbieter kann es. Der Hinweis daneben sagt, was fehlt.
+                    springt ein. „Aus“: Die Funktion ist nicht eingeschaltet, oder dein Anbieter kann sie
+                    gerade nicht übernehmen und kein Ersatz springt ein. Der Hinweis daneben sagt, was fehlt.
                 </p>
                 <p>
                     Ein Hinweis bei „Läuft“ nennt, was der Anbieter dabei weglässt. Die Programm-Hilfe sucht über
@@ -151,6 +160,10 @@ export function KiFunktionWahlInfo() {
                     Gilt sofort für neue Anfragen. „Standard“ heißt: die Funktion folgt dem gewählten KI-Anbieter.
                     Kann der gewählte Anbieter die Funktion nicht oder fehlt sein Schlüssel, springt ein Ersatz ein,
                     wenn du das erlaubt hast. Das steht dann in der Liste.
+                </p>
+                <p>
+                    Für Funktionen mit dem Schalter „Einschalten“ springt nie ein Ersatz ein. Wechselst du ihren
+                    Anbieter, sind sie aus, bis du sie neu einschaltest.
                 </p>
             </InfoAbschnitt>
         </InfoButton>

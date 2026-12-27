@@ -230,8 +230,8 @@ test('Einstellungen → KI-Funktionen: „Schlüssel löschen“ fragt nach und 
     }));
     await page.goto('/einstellungen#ki');
 
-    // Teilweise: Die beiden E-Mail-Funktionen brauchen erst die Zustimmung.
-    await expect(page.getByRole('region', { name: 'KI-Funktionen sind teilweise an' })).toBeVisible();
+    // Die beiden E-Mail-Funktionen sind nur nicht eingeschaltet, das ist keine Störung.
+    await expect(page.getByRole('region', { name: 'KI-Funktionen sind an' })).toBeVisible();
     const entfernen = page.getByRole('button', { name: 'Schlüssel für Google Gemini löschen' });
     await entfernen.click();
     const rueckfrage = page.getByRole('dialog', { name: 'Schlüssel für Google Gemini löschen?' });
