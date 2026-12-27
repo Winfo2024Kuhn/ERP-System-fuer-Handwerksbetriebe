@@ -19,6 +19,10 @@ const ERIKA = {
     stundenlohn: 12, hatAnmeldeCode: false, istGeschaeftsfuehrer: false, beschaeftigungsart: 'MINIJOB', eintrittsdatum: '2026-01-01',
     lohnart: 'STUNDENLOHN', festerMonatslohn: null, keineVerkaufbarenStunden: false, monatslohnAktuell: null,
 };
+const ZEITKONTO = {
+    mitarbeiterId: 7, mitarbeiterVersion: 1, mitarbeiterName: 'Erika Musterfrau', fuehrtZeitkonto: true,
+    eingerichtet: false, hinweis: 'Bitte zuerst die Arbeitszeit einrichten.', aktuell: null, letzteVersion: null, historie: [],
+};
 
 async function stubbe(page: Page) {
     const schreibvorgaenge: { methode: string; pfad: string; body: Record<string, unknown> }[] = [];
@@ -47,9 +51,11 @@ async function stubbe(page: Page) {
             }
             return json(route, grenzen);
         }
+        // Der Bearbeiten-Dialog lädt für Admins immer das Zeitkonto mit.
+        if (pfad === '/api/zeitverwaltung/zeitkonten/7') return json(route, ZEITKONTO);
         return json(route, []);
     });
-    // Ohne Zeiterfassungs-Recht: Resturlaub und Zeitkonto spielen hier keine Rolle.
+    // Resturlaub spielt hier keine Rolle.
     await stubbeZeiterfassungSichtbarkeit(page, false);
     return schreibvorgaenge;
 }
