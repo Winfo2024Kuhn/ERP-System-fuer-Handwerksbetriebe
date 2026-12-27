@@ -103,7 +103,7 @@ final class Namenssuche {
                 String teil = teile[i];
                 if (NUR_BUCHSTABEN.matcher(teil).matches() && !Wortlisten.istPostfach(teil) && !Wortlisten.nieName(teil)) {
                     boolean vorname = i == 0 && teile.length > 1;
-                    Matcher imText = Pattern.compile("(?<![\\p{L}\\p{N}@._-])" + gross(teil) + "(?:s)?(?![\\p{L}\\p{N}@])").matcher(text);
+                    Matcher imText = Pattern.compile("(?<![\\p{L}\\p{N}@._-])" + Pattern.quote(gross(teil)) + "(?:s)?(?![\\p{L}\\p{N}@])").matcher(text);
                     if (imText.find()) {
                         ziel.person(vorname ? gross(teil) : "", vorname ? "" : gross(teil));
                     }
