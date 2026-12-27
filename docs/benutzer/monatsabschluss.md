@@ -1,6 +1,6 @@
 # Monatsabschluss
 
-Unter **Zeiterfassung → Monatsabschluss** lassen sich die Monatsstunden mehrerer Mitarbeiter gemeinsam prüfen und abschließen. Dafür ist das Recht zum Monatsabschluss erforderlich. Ein Admin vergibt es unter **Einstellungen → Abteilungen & Rechte** für eine Abteilung („Monate abschließen und wieder öffnen“). Auch Admins brauchen dieses Recht.
+Unter **Zeiterfassung → Monatsabschluss** lassen sich die Monatsstunden mehrerer Mitarbeiter gemeinsam prüfen und abschließen. Die Seite sehen nur Admins. Dein Benutzer muss mit einem aktiven Mitarbeiter verknüpft sein (Benutzermenü → „Benutzer verwalten“), denn dessen Name steht im Verlauf. Das frühere Abteilungsrecht „Monate abschließen und wieder öffnen“ gibt es nicht mehr. Wer kein Admin ist, sieht im Zeiterfassungs-Kalender nur, ob ein Monat noch offen oder schon abgeschlossen ist.
 
 Geschäftsführer und Mitarbeiter ohne Zeiterfassung haben keinen Monatsabschluss.
 

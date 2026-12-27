@@ -27,9 +27,8 @@ interface Props {
     abteilungen: Abteilung[];
     /** Lohn-Recht: zeigt und speichert Lohnart, Lohn und Geschäftsführer-Angaben. */
     darfLohnSehen: boolean;
-    /** Abteilungen und Geschäftsführer-Kennzeichen ändern nur Admins; andere sehen sie gesperrt. */
+    /** Abteilungen und Geschäftsführer-Kennzeichen ändern nur Admins; andere sehen sie gesperrt. Arbeitszeit und Zeitkonto sehen nur Admins. */
     istAdmin: boolean;
-    darfZeiterfassung: boolean | null;
     zeitkonto: Zeitkonto;
     /** Feld, das beim Öffnen den Fokus bekommt (Link aus dem Stundensatz-Rechner). */
     fokusFeld: string | null;
@@ -37,7 +36,7 @@ interface Props {
 }
 
 /** Rechte Spalte des Bearbeiten-Dialogs: Zuordnung, Beschäftigung, Lohn (nur mit Lohn-Recht), Status und Arbeitszeit. */
-export function ArbeitsdatenFelder({ formular, onChange, abteilungen, darfLohnSehen, istAdmin, darfZeiterfassung, zeitkonto, fokusFeld, onFokusGesetzt }: Props) {
+export function ArbeitsdatenFelder({ formular, onChange, abteilungen, darfLohnSehen, istAdmin, zeitkonto, fokusFeld, onFokusGesetzt }: Props) {
     const gewaehlt = formular.abteilungIds || [];
     return (
         <div className="space-y-6">
@@ -154,7 +153,7 @@ export function ArbeitsdatenFelder({ formular, onChange, abteilungen, darfLohnSe
                     </div>
                 </label>
                 {formular.id ? (
-                    <ArbeitszeitStatus zeitkonto={zeitkonto} darfZeiterfassung={darfZeiterfassung} istGeschaeftsfuehrer={!!formular.istGeschaeftsfuehrer} />
+                    istAdmin && <ArbeitszeitStatus zeitkonto={zeitkonto} istGeschaeftsfuehrer={!!formular.istGeschaeftsfuehrer} />
                 ) : (
                     <label className="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">
                         <input
@@ -168,7 +167,7 @@ export function ArbeitsdatenFelder({ formular, onChange, abteilungen, darfLohnSe
                             <p className="text-xs text-slate-500 mt-1">
                                 {formular.istGeschaeftsfuehrer
                                     ? 'Für Geschäftsführer ist die Arbeitszeit optional. Projektbezogenes Stempeln ist auch ohne Arbeitszeitkonto möglich.'
-                                    : 'Ausschalten, wenn diese Person nicht stempelt, zum Beispiel als Chef. Die Arbeitszeit richtest du nach dem Speichern bewusst ein.'}
+                                    : `Ausschalten, wenn diese Person nicht stempelt, zum Beispiel als Chef. ${istAdmin ? 'Die Arbeitszeit richtest du nach dem Speichern bewusst ein.' : 'Die Arbeitszeit richtet danach ein Administrator ein.'}`}
                             </p>
                         </div>
                     </label>

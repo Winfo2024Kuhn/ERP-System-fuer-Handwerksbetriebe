@@ -8,6 +8,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.example.kalkulationsprogramm.domain.Anrede;
+import org.example.kalkulationsprogramm.domain.Kunde;
 
 /**
  * Eine Regel für die Briefanrede, überall im Backend gleich (und gleich wie im Frontend):
@@ -25,6 +26,9 @@ import org.example.kalkulationsprogramm.domain.Anrede;
  *       Platzhalter-Kontext gelegt hat. Sonst bleibt ein frei gesetztes {@code ANREDE}
  *       (z. B. „Hallo Max Mustermann“ der Anfrage-Bestätigung) unangetastet.</li>
  * </ul>
+ * <b>Wer angesprochen wird:</b> Steht im Kontext ein {@code ANSPRECHPARTNER}, nimmt auch das Paar mit
+ * {@code {{KUNDENNAME}}} dessen Namen ({@link #nameAus}) – die Anrede-Art gehört ja zu ihm
+ * ({@code Kunde#anredeAnschreiben}). Sonst entstünde „Sehr geehrter Herr Musterbau GmbH“.
  * Paar und Einzel-Platzhalter werden in <b>einem</b> Durchlauf ersetzt ({@link #ersetze}): Was einmal
  * eingesetzt ist (z. B. ein Kundenname „{{DOKUMENTNUMMER}}“), wird nicht noch einmal ausgewertet.
  * Reine Funktionen ohne Spring, damit sie überall (PDF-Textbausteine, E-Mail-Vorlagen) gleich laufen.
@@ -41,6 +45,8 @@ public final class Briefanrede {
     public static final String ART_SCHLUESSEL = "ANREDE-ART";
 
     private static final String ANREDE_SCHLUESSEL = "ANREDE";
+    private static final String KUNDENNAME = "KUNDENNAME";
+    private static final String ANSPRECHPARTNER = "ANSPRECHPARTNER";
 
     /**
      * {@code {{ANREDE}}}, Leerraum (auch {@code &nbsp;}), dann Ansprechpartner oder Kundenname.
@@ -101,6 +107,26 @@ public final class Briefanrede {
         return ctx == null ? null : Anrede.fromString(ctx.get(ART_SCHLUESSEL));
     }
 
+    /** Wer angesprochen wird: der Ansprechpartner aus dem Kontext, ohne ihn der Kundenname. */
+    public static String nameAus(Map<String, String> ctx) {
+        return angesprochener(ctx.get(ANSPRECHPARTNER), ctx.get(KUNDENNAME));
+    }
+
+    /** Ansprechpartner, wenn einer da ist, sonst der Kundenname. */
+    public static String angesprochener(String ansprechpartner, String kundenname) {
+        return bereinigt(ansprechpartner).isEmpty() ? kundenname : ansprechpartner;
+    }
+
+    /** Fertige Briefanrede aus dem Kontext (Anrede-Art und {@link #nameAus}), ohne Komma. */
+    public static String ausKontext(Map<String, String> ctx) {
+        return briefanrede(artAus(ctx), nameAus(ctx));
+    }
+
+    /** Fertige Briefanrede für einen Kunden: an seinen Hauptansprechpartner, ohne ihn an den Kunden selbst. */
+    public static String fuer(Kunde kunde) {
+        return briefanrede(kunde.anredeAnschreiben(), angesprochener(kunde.getAnsprechspartner(), kunde.getName()));
+    }
+
     /**
      * Ersetzt alle Platzhalter in einem Durchlauf. Mit Anrede-Art im Kontext wird jedes Paar
      * {@code {{ANREDE}} {{ANSPRECHPARTNER}}} bzw. {@code {{ANREDE}} {{KUNDENNAME}}} zur Briefanrede;
@@ -122,7 +148,8 @@ public final class Briefanrede {
         while (matcher.find()) {
             String ersatz;
             if (mitPaar && matcher.group(1) != null) {
-                String name = ctx.get(matcher.group(1).toUpperCase(Locale.ROOT));
+                String platzhalter = matcher.group(1).toUpperCase(Locale.ROOT);
+                String name = KUNDENNAME.equals(platzhalter) ? nameAus(ctx) : ctx.get(platzhalter);
                 ersatz = maskierung.apply(briefanrede(art, name));
             } else {
                 String wert = einzelWert.apply(matcher.group(mitPaar ? 2 : 1));

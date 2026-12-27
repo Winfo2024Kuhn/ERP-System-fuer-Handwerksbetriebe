@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ANREDE_AUSWAHL, anredeText, briefanrede } from './briefanrede';
+import { ANREDE_AUSWAHL, anredeFuerAnschreiben, anredeText, briefanrede, nameFuerAnschreiben } from './briefanrede';
 
 describe('anredeText', () => {
     it.each([
@@ -61,6 +61,22 @@ describe('briefanrede', () => {
     it('lässt Namen stehen, die nur mit diesen Buchstaben beginnen', () => {
         expect(briefanrede('HERR', 'Herrmann')).toBe('Sehr geehrter Herr Herrmann');
         expect(briefanrede('FRAU', 'Frauke Muster')).toBe('Sehr geehrte Frau Frauke Muster');
+    });
+});
+
+describe('Anrede und Name mit Hauptansprechpartner', () => {
+    it('nimmt den Ansprechpartner vor dem Kundennamen', () => {
+        expect(nameFuerAnschreiben('Max Mustermann', 'Musterbau GmbH')).toBe('Max Mustermann');
+        expect(nameFuerAnschreiben(' ', 'Musterbau GmbH')).toBe('Musterbau GmbH');
+        expect(nameFuerAnschreiben(null, null)).toBe('');
+    });
+
+    it('nimmt die Anrede fürs Anschreiben, auch wenn sie leer ist', () => {
+        expect(anredeFuerAnschreiben({ anrede: 'FIRMA', anredeAnschreiben: 'FRAU' })).toBe('FRAU');
+        // Hauptansprechpartner ohne Anrede: nicht auf die Anrede des Kunden zurückfallen.
+        expect(anredeFuerAnschreiben({ anrede: 'HERR', anredeAnschreiben: null })).toBeUndefined();
+        expect(anredeFuerAnschreiben({ anrede: 'HERR' })).toBe('HERR');
+        expect(anredeFuerAnschreiben(null)).toBeUndefined();
     });
 });
 

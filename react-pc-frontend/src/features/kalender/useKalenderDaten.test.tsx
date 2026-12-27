@@ -34,6 +34,13 @@ describe('useKalenderDaten: Geburtstage', () => {
         expect(toast.error).not.toHaveBeenCalled();
     });
 
+    it('nimmt auch Geburtstage der Kunden-Ansprechpartner auf', async () => {
+        const person = { ...GEBURTSTAG, art: 'KUNDE_ANSPRECHPARTNER', name: 'Erika Musterfrau' };
+        stubbe(() => Promise.resolve(antwort([person])));
+        const { result } = renderHook(() => useKalenderDaten({ von: '2026-11-30', bis: '2027-01-10' }));
+        await waitFor(() => expect(result.current.inhalt.geburtstage).toEqual([person]));
+    });
+
     it('fehlen nur die Geburtstage, bleibt der Kalender mit den Terminen nutzbar', async () => {
         stubbe(() => Promise.resolve(antwort({ message: 'Fehler' }, false)));
         const { result } = renderHook(() => useKalenderDaten({ von: '2026-12-14', bis: '2026-12-20' }));

@@ -1,11 +1,13 @@
 package org.example.kalkulationsprogramm.controller;
 import lombok.RequiredArgsConstructor;
+import org.example.kalkulationsprogramm.config.NurAdminAmPc;
 import org.example.kalkulationsprogramm.dto.MonatsabschlussUebersichtDto.*;
 import org.example.kalkulationsprogramm.service.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.core.Authentication;
 import java.util.List;
 @RestController
+@NurAdminAmPc(MonatsabschlussBerechtigungService.NUR_ADMIN)
 @RequiredArgsConstructor
 @RequestMapping("/api/zeitverwaltung/monatsabschluesse")
 public class MonatsabschlussUebersichtController {

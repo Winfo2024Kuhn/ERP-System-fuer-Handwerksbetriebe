@@ -5,7 +5,8 @@ import LieferantDokumenteTab from '../../components/LieferantDokumenteTab';
 import { LieferantNotizenTab } from '../../components/LieferantNotizenTab';
 import { LieferantReklamationenTab } from '../../components/LieferantReklamationenTab';
 import { KontaktAnrufeTab } from '../telefon/KontaktAnrufeTab';
-import { LieferantAnsprechpartnerTab } from './LieferantAnsprechpartnerTab';
+import { AnsprechpartnerTab } from '../ansprechpartner/AnsprechpartnerTab';
+import { LIEFERANT_BEREICH } from '../ansprechpartner/ansprechpartnerBereich';
 import { LieferantBankverbindungenTab } from './bankverbindungen/LieferantBankverbindungenTab';
 import { NeueArtikelnummernReiter } from './artikelnummern/NeueArtikelnummernReiter';
 import type { OffeneArtikelnummernListe } from './artikelnummern/useOffeneArtikelnummern';
@@ -47,8 +48,9 @@ export function LieferantReiterInhalt({ lieferant, aktiv, notizen, onNotizenChan
             )}
             {aktiv === 'ansprechpartner' && (
                 <Bereich>
-                    <LieferantAnsprechpartnerTab
-                        lieferantId={id}
+                    <AnsprechpartnerTab
+                        bereich={LIEFERANT_BEREICH}
+                        besitzerId={id}
                         onAnzahl={onAnsprechpartnerAnzahl}
                         hauptDomain={domainDerHauptEmail(lieferant.kundenEmails)}
                     />

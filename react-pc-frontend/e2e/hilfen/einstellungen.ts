@@ -20,7 +20,7 @@ const DOKUMENTE = [
 ];
 
 const abteilungRechte = (id: number, name: string) => ({
-    abteilungId: id, abteilungName: name, darfMonatAbschliessen: id === 1, darfZeiterfassungSehen: true, darfTelefonSehen: id === 1,
+    abteilungId: id, abteilungName: name, darfZeiterfassungSehen: true, darfTelefonSehen: id === 1,
     berechtigungen: DOKUMENTTYPEN.map((typ) => ({ typ, darfSehen: id === 1, darfScannen: id === 1 })),
 });
 

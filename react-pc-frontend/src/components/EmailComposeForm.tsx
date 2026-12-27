@@ -17,7 +17,9 @@ import { EinzelversandTeilfehler, EntwurfLadenAnzeige } from '../features/email/
 import { emailComposeTitel, emailComposeUntertitel, sendenSperre, verlassenSperrGrund } from '../features/email/compose/emailComposeAnzeige';
 import type { EmailComposeFormProps } from '../features/email/compose/emailComposeTypen';
 import { neuerAnhang, type UploadedFile } from '../features/email/compose/anhangGrenze';
-import { useVorgangDaten } from '../features/email/compose/useVorgangDaten';
+import { useMailKunde } from '../features/email/compose/useMailKunde';
+import { vorgangSchluessel } from '../features/email/compose/useVorgangDaten';
+import { useAnsprechpartnerWahl } from '../features/email/compose/useAnsprechpartnerWahl';
 import { useVorgangDateien } from '../features/email/compose/useVorgangDateien';
 import { useEmpfaenger } from '../features/email/compose/useEmpfaenger';
 import { useAbsender } from '../features/email/compose/useAbsender';
@@ -68,11 +70,11 @@ export function EmailComposeForm(props: EmailComposeFormProps) {
     const markDirtyRef = useRef<() => void>(() => undefined);
     const markDirty = useCallback(() => markDirtyRef.current(), []);
 
-    const vorgang = useVorgangDaten(zuordnung, { projektId, projekt, anfrageId, anfrage });
+    const { vorgang, personen, kunde, bekannteAdressen } = useMailKunde(zuordnung, { projektId, projekt, anfrageId, anfrage, kundeId }, !!replyEmailId);
     const vorgangDateien = useVorgangDateien(vorgang.entityId, vorgang.isAnfrageContext, setError);
     const empfaenger = useEmpfaenger({
         initialRecipient, initialCc, replyEmailId, istAntwortBeimOeffnen: !!initialReplyEmailId,
-        kundenEmails: vorgang.kundenEmails, markDirty,
+        startVorschlag: (anfrage ?? projekt)?.kundenEmails?.[0], kunde, markDirty,
     });
     const absenderFest = !!replyEmailId || !!weitergeleitetVonEmailId;
     const absender = useAbsender({ geschaeftsdokument, absenderFest });
@@ -87,6 +89,10 @@ export function EmailComposeForm(props: EmailComposeFormProps) {
             kundeId, adressen: [empfaenger.recipient, ...empfaenger.ccRecipients],
         }),
     });
+    const ansprechpartner = useAnsprechpartnerWahl({
+        editorRef, kundeId: vorgang.kundeId, kundenName: vorgang.kundenName, liste: personen, empfaenger,
+        ausEntwurf: !!initialDraftId, vorlage: initialDraftId ? '' : initialBody,
+    });
     const anhaenge = useEmailAnhaenge({ uploadedFiles, setUploadedFiles, weiterleitungsBytes: original.bytes, markDirty, setError });
     const vorschau = useAnhangVorschau();
 
@@ -95,7 +101,11 @@ export function EmailComposeForm(props: EmailComposeFormProps) {
         toast.error(message);
     }, [toast]);
     const entwurfAnwenden = ({ content, files }: EmailDraftSnapshot) => {
-        empfaenger.setRecipient(content.recipient ?? initialRecipient);
+        const gespeichert: EmailZuordnung | null = content.projektId ? { typ: 'PROJEKT', id: content.projektId, titel: '' }
+            : content.anfrageId ? { typ: 'ANFRAGE', id: content.anfrageId, titel: '' }
+            : 'projektId' in content ? null : zuordnung;
+        setZuordnung(gespeichert);
+        empfaenger.ausEntwurf(content.recipient ?? initialRecipient, vorgangSchluessel(gespeichert));
         setSubject(content.subject ?? initialSubject);
         nachricht.entwurfEinsetzen(content.body ?? initialBody);
         const gespeicherterEinzelversand = !!content.einzelversand;
@@ -111,11 +121,7 @@ export function EmailComposeForm(props: EmailComposeFormProps) {
         setReplyEmailId(content.replyEmailId ?? initialReplyEmailId);
         setWeitergeleitetVonEmailId(content.weitergeleitetVonEmailId ?? initialWeitergeleitetVonEmailId ?? undefined);
         setGeschaeftsdokument(content.geschaeftsdokument ?? initialGeschaeftsdokument);
-        if (content.projektId) setZuordnung({ typ: 'PROJEKT', id: content.projektId, titel: '' });
-        else if (content.anfrageId) setZuordnung({ typ: 'ANFRAGE', id: content.anfrageId, titel: '' });
-        else if ('projektId' in content) setZuordnung(null);
         setUploadedFiles(files.map(file => neuerAnhang(file)));
-        empfaenger.setEmpfaengerAutomatisch(false);
     };
     const entwurf = useEntwurfLaden(initialDraftId, entwurfAnwenden, reportDraftError);
 
@@ -150,7 +156,7 @@ export function EmailComposeForm(props: EmailComposeFormProps) {
         empfaenger, subject, editorHtml: nachricht.aktuellesHtml, uploadedFiles, anhaengeZuGross: anhaenge.limitUeberschritten,
         pflichtanhangFehlt, pflichtanhangHinweis, zuordnungWaehlbar, zuordnung, replyEmailId, weitergeleitetVonEmailId,
         weiterleitungsAnhangIds: original.mitgesendet.map(anhang => anhang.id), geschaeftsdokument,
-        postfachId: absender.modus === 'auswahl' ? absender.postfachId : null, bekannteAdressen: vorgang.availableEmails,
+        postfachId: absender.modus === 'auswahl' ? absender.postfachId : null, bekannteAdressen,
         draft, erfolgsMeldung, setError, adresseAnbieten: adresse.anbieten, kundeId, vorDemSenden, fertig,
         freigabenAbloesenFuerDokumentId,
     });
@@ -194,7 +200,7 @@ export function EmailComposeForm(props: EmailComposeFormProps) {
         beschaeftigt: verlassenGesperrt, originalAnhaengeLaden: original.laedt,
         empfaengerFehlt: !empfaenger.recipient.trim() && !empfaenger.anEntwurfVorhanden, betreffFehlt: !subject.trim(),
         anhaengeZuGross: anhaenge.limitUeberschritten, zuVieleEmpfaenger: empfaenger.zuVieleEmpfaenger, pflichtanhangFehlt,
-        kiSchreibt: nachricht.kiLaeuft,
+        kiSchreibt: nachricht.kiLaeuft, kundeLaedt: empfaenger.kundeLaedt,
     }, pflichtanhangHinweis);
 
     if (entwurf.laedt || entwurf.fehler) {
@@ -235,6 +241,7 @@ export function EmailComposeForm(props: EmailComposeFormProps) {
                     <EmailComposeDetails
                         inline={inline} empfaenger={empfaenger} vorschlaege={vorgang.availableEmails}
                         empfaengerFest={!!replyEmailId && !!initialRecipient.trim()}
+                        ansprechpartner={ansprechpartner} ansprechpartnerGesperrt={nachricht.kiLaeuft}
                         absender={absender} absenderFest={absenderFest} weiterleitung={!!weitergeleitetVonEmailId}
                         festesPostfach={original.festesPostfach} geschaeftsdokument={geschaeftsdokument}
                         subject={subject} onSubject={setSubject} markDirty={markDirty}

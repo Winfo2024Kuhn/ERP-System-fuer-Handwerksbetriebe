@@ -6,7 +6,6 @@ const { toast, confirm } = vi.hoisted(() => ({ toast: { error: vi.fn(), success:
 vi.mock('../components/ui/toast', () => ({ useToast: () => toast }));
 vi.mock('../components/ui/confirm-dialog', () => ({ useConfirm: () => confirm }));
 vi.mock('react-chartjs-2', () => ({ Line: () => <div data-testid="line-chart" /> }));
-vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ isAdmin: true }) }));
 const fetchMock = vi.fn();
 const kennzahlen = { istStunden: 120.5, sollStunden: 160, abwesenheitsStunden: 16, feiertagsStunden: 8, korrekturStunden: 1, gesamtIst: 143.5, differenz: -16.5, urlaubStunden: 8, krankheitStunden: 6, zeitausgleichStunden: 2, sonstigeAbwesenheitStunden: 0 };
 let sonstige = 0;
@@ -57,7 +56,7 @@ it('zeigt Sonstige nur, wenn es dort Stunden gibt', async () => {
  expect(screen.getByText(/Sonstige sind Fortbildungen/)).toBeVisible();
  expect(screen.getByText(/bei älteren abgeschlossenen Monaten auch der damalige Zeitausgleich/)).toBeVisible();
 });
-it('ruft ohne Abschlussrecht keine Mitarbeiter oder Monatsdaten ab', async () => { allowed = false; mount(); await screen.findByText(/Keine Berechtigung/); expect(calls).toHaveLength(1); });
+it('ruft ohne verknüpften Mitarbeiter keine Mitarbeiter oder Monatsdaten ab', async () => { allowed = false; mount(); await screen.findByText(/muss dein Benutzer mit einem aktiven Mitarbeiter verknüpft sein/); expect(calls).toHaveLength(1); });
 it('wählt alle 500 über Seiten hinweg und behält nach Teilerfolg nur Fehler', async () => {
  mount(); await screen.findByText('Max Mustermann 1', { selector: 'th' }); expect(screen.getByText('72.750,00')).toBeVisible();
  fireEvent.click(screen.getByLabelText('Alle gefilterten Mitarbeiter auswählen')); fireEvent.click(screen.getByLabelText('Nächste Seite')); await screen.findByText('Max Mustermann 51', { selector: 'th' }); expect(screen.getByLabelText('Max Mustermann 51 auswählen')).toBeChecked();

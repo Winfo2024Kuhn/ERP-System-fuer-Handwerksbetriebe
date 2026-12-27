@@ -22,7 +22,7 @@ import lombok.RequiredArgsConstructor;
 /**
  * Geburtstage für Kalender (PC) und Handy: höchstens 100 Tage je Abfrage, ohne Geburtsjahr und Alter.
  * Wer welche Geburtstage sieht, regeln {@link SichtBereich#KALENDER_GEBURTSTAG_MITARBEITER} (den eigenen sieht
- * jeder) und {@link SichtBereich#KALENDER_GEBURTSTAG_KONTAKTE} (Kunden und Lieferanten-Ansprechpartner).
+ * jeder) und {@link SichtBereich#KALENDER_GEBURTSTAG_KONTAKTE} (Kunden und Ansprechpartner).
  * Geburtstage werden nie protokolliert.
  */
 @Service

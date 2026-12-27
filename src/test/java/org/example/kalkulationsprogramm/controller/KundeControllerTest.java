@@ -134,7 +134,8 @@ class KundeControllerTest {
         Kunde saved = kundeCaptor.getValue();
         assertThat(saved.getKundennummer()).isEqualTo("K-1");
         assertThat(saved.getName()).isEqualTo("Muster GmbH");
-        assertThat(saved.getAnsprechspartner()).isEqualTo("Max Mustermann");
+        // Ansprechpartner pflegt nur der eigene Reiter; ein mitgeschickter alter Wert wird übergangen.
+        assertThat(saved.getAnsprechspartner()).isNull();
         assertThat(saved.getOrt()).isEqualTo("Berlin");
         assertThat(saved.getTelefon()).isEqualTo("030 1234567");
         assertThat(saved.getMobiltelefon()).isEqualTo("0170 1234567");

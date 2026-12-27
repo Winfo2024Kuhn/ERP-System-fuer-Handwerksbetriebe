@@ -19,24 +19,34 @@ class MonatsabschlussBerechtigungServiceTest {
     @Mock FrontendUserProfileRepository profiles;
     @InjectMocks MonatsabschlussBerechtigungService service;
 
-    private UsernamePasswordAuthenticationToken session() {
-        var principal = new FrontendUserPrincipal(70L, "test@example.com", "Max Mustermann", "", true, Set.of(FrontendUserRole.ADMIN));
+    private UsernamePasswordAuthenticationToken session() { return session(FrontendUserRole.ADMIN); }
+    private UsernamePasswordAuthenticationToken session(FrontendUserRole rolle) {
+        var principal = new FrontendUserPrincipal(70L, "test@example.com", "Max Mustermann", "", true, Set.of(rolle));
         return UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities());
     }
-    private Mitarbeiter employee(boolean allowed) {
+    private Mitarbeiter employee() {
         var m = new Mitarbeiter(); m.setId(9L);
-        var abteilung = new Abteilung(); abteilung.setDarfMonatAbschliessen(allowed);
-        m.setAbteilungen(Set.of(abteilung));
         var p = new FrontendUserProfile(); p.setId(70L); p.setMitarbeiter(m);
         when(profiles.findById(70L)).thenReturn(Optional.of(p));
         return m;
     }
-    @Test void administratorOhneFlagHatKeinenBypass() {
-        employee(false);
-        assertThatThrownBy(() -> service.verlangeAkteur(session())).isInstanceOf(AccessDeniedException.class);
+    @Test void ohneAdminRolleDarfNiemandAuchKeinGeschaeftsfuehrer() {
+        var gf = employee(); gf.setIstGeschaeftsfuehrer(true);
+        assertThat(service.darfMonatAbschliessen(session())).isTrue();
+        var user = session(FrontendUserRole.USER);
+        assertThat(service.darfMonatAbschliessen(user)).isFalse();
+        assertThatThrownBy(() -> service.verlangeAkteur(user)).isInstanceOf(AccessDeniedException.class)
+                .hasMessage(MonatsabschlussBerechtigungService.NUR_ADMIN);
+        verify(profiles, times(1)).findById(70L);
+    }
+    @Test void adminOhneVerknuepftenMitarbeiterErfaehrtWasZuTunIst() {
+        when(profiles.findById(70L)).thenReturn(Optional.of(new FrontendUserProfile()));
+        assertThatThrownBy(() -> service.verlangeAkteur(session())).isInstanceOf(AccessDeniedException.class)
+                .hasMessage(MonatsabschlussBerechtigungService.OHNE_MITARBEITER)
+                .hasMessageContaining("Mitarbeiter verknüpfen");
     }
     @Test void akteurIstMitarbeiterDesProfilsNichtPrincipalId() {
-        var m = employee(true);
+        var m = employee();
         assertThat(service.verlangeAkteur(session())).isSameAs(m);
         verify(profiles).findById(70L);
     }
@@ -47,7 +57,7 @@ class MonatsabschlussBerechtigungServiceTest {
         verifyNoInteractions(profiles);
     }
     @Test void inaktiverMenschUndSystemSindAbgewiesen() {
-        var m = employee(true); m.setAktiv(false);
+        var m = employee(); m.setAktiv(false);
         assertThat(service.darfMonatAbschliessen(session())).isFalse();
         m.setAktiv(true); m.setArt(MitarbeiterArt.SYSTEM);
         assertThat(service.darfMonatAbschliessen(session())).isFalse();
@@ -57,10 +67,5 @@ class MonatsabschlussBerechtigungServiceTest {
         when(profiles.findById(70L)).thenReturn(Optional.of(p), Optional.empty());
         assertThat(service.darfMonatAbschliessen(session())).isFalse();
         assertThat(service.darfMonatAbschliessen(session())).isFalse();
-    }
-    @Test void irgendeineAbteilungMitFlagGenuegt() {
-        var m = employee(false); var ja = new Abteilung(); ja.setDarfMonatAbschliessen(true);
-        m.setAbteilungen(new HashSet<>(m.getAbteilungen())); m.getAbteilungen().add(ja);
-        assertThat(service.darfMonatAbschliessen(session())).isTrue();
     }
 }

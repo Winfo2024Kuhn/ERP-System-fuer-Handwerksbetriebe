@@ -12,8 +12,6 @@ import java.util.List;
 @Entity
 public class Abteilung {
 
-    @Column(nullable = false)
-    private Boolean darfMonatAbschliessen = false;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

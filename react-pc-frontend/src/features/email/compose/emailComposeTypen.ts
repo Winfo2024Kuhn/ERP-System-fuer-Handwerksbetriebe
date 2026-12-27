@@ -19,7 +19,7 @@ export interface EmailComposeFormProps {
         kundenAnrede?: string;
         kundenAnsprechpartner?: string;
     };
-    /** Customer ID for saving new email addresses */
+    /** Kunde der Mail: für seine Ansprechpartner und zum Speichern neuer Adressen. */
     kundeId?: number;
     initialRecipient?: string;
     /** CC-Empfänger, z. B. bei "Allen antworten" */

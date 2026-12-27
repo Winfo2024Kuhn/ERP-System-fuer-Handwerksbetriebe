@@ -84,8 +84,8 @@ BEGIN
     ON CONFLICT (setting_key) DO UPDATE SET setting_value = excluded.setting_value;
 
     -- Abteilungen und Mitarbeiter ----------------------------------------------
-    INSERT INTO abteilung (name, darf_rechnungen_genehmigen, darf_rechnungen_sehen, darf_monat_abschliessen)
-    VALUES ('Büro', true, true, true) RETURNING id INTO abt_buero;
+    INSERT INTO abteilung (name, darf_rechnungen_genehmigen, darf_rechnungen_sehen)
+    VALUES ('Büro', true, true) RETURNING id INTO abt_buero;
     INSERT INTO abteilung (name, darf_rechnungen_genehmigen, darf_rechnungen_sehen)
     VALUES ('Werkstatt', false, false) RETURNING id INTO abt_werkstatt;
     INSERT INTO abteilung (name, darf_rechnungen_genehmigen, darf_rechnungen_sehen)
@@ -199,17 +199,23 @@ BEGIN
     -- Nur so viele, wie die Projekte und Anfragen brauchen: Jeder Kunde hat Projekte,
     -- Dokumente und E-Mails.
     WITH neu AS (
-        INSERT INTO kunde (kundennummer, anrede, name, ansprechspartner, strasse, plz, ort, telefon, zahlungsziel, version)
+        INSERT INTO kunde (kundennummer, anrede, name, ansprechspartner, ansprechpartner_anrede, strasse, plz, ort, telefon, zahlungsziel, version)
         VALUES
-            ('1001', 'FRAU', 'Erika Beispiel', NULL, 'Gartenstraße 17', '12347', 'Musterstadt', '01234 100100', 14, 0),
-            ('1002', 'FIRMA', 'Wohnbau Exempel GmbH', 'Herr Probe', 'Hafenstraße 2', '23456', 'Beispielheim', '01234 100200', 30, 0),
-            ('1003', 'FAMILIE', 'Familie Muster', NULL, 'Am Bach 9', '34567', 'Probstadt', '01234 100300', 14, 0),
-            ('1004', 'HERR', 'Jan Probe', NULL, 'Kirchplatz 1', '45678', 'Exempelburg', '01234 100400', 14, 0),
-            ('1005', 'FIRMA', 'Gemeinde Musterdorf', 'Bauamt', 'Rathausplatz 1', '56789', 'Musterdorf', '01234 100500', 30, 0),
-            ('1006', 'FRAU', 'Anna Exempel', NULL, 'Sonnenhang 5', '12349', 'Musterstadt', '01234 100600', 14, 0)
+            ('1001', 'FRAU', 'Erika Beispiel', NULL, NULL, 'Gartenstraße 17', '12347', 'Musterstadt', '01234 100100', 14, 0),
+            ('1002', 'FIRMA', 'Wohnbau Exempel GmbH', 'Paul Probe', 'HERR', 'Hafenstraße 2', '23456', 'Beispielheim', '01234 100200', 30, 0),
+            ('1003', 'FAMILIE', 'Familie Muster', NULL, NULL, 'Am Bach 9', '34567', 'Probstadt', '01234 100300', 14, 0),
+            ('1004', 'HERR', 'Jan Probe', NULL, NULL, 'Kirchplatz 1', '45678', 'Exempelburg', '01234 100400', 14, 0),
+            ('1005', 'FIRMA', 'Gemeinde Musterdorf', 'Sabine Exempel', 'FRAU', 'Rathausplatz 1', '56789', 'Musterdorf', '01234 100500', 30, 0),
+            ('1006', 'FRAU', 'Anna Exempel', NULL, NULL, 'Sonnenhang 5', '12349', 'Musterstadt', '01234 100600', 14, 0)
         RETURNING id, kundennummer
     )
     SELECT array_agg(id ORDER BY kundennummer) INTO k FROM neu;
+
+    -- Ansprechpartner (Reiter "Ansprechpartner"): Name und Anrede des Hauptansprechpartners stehen oben auch am Kunden
+    INSERT INTO kunde_ansprechpartner (kunde_id, anrede, vorname, nachname, aufgabe, telefon, email, hauptansprechpartner)
+    VALUES (k[2], 'HERR', 'Paul', 'Probe', 'Bauleitung', '01234 100201', 'paul.probe@example.com', true),
+           (k[2], 'FRAU', 'Petra', 'Muster', 'Einkauf', '01234 100202', 'petra.muster@example.com', false),
+           (k[5], 'FRAU', 'Sabine', 'Exempel', 'Bauamt', '01234 100501', 'sabine.exempel@example.com', true);
 
     INSERT INTO kunden_emails (kunden_id, email)
     SELECT k[n], 'kunde' || n || '@example.com' FROM generate_series(1, 6) AS n;

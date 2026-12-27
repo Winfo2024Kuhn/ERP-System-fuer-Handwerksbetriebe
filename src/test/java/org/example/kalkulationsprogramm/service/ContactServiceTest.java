@@ -49,7 +49,7 @@ class ContactServiceTest {
     private MitarbeiterKontakte mitarbeiterKontakte;
 
     @Mock
-    private LieferantAnsprechpartnerKontakte lieferantAnsprechpartnerKontakte;
+    private AnsprechpartnerKontakte ansprechpartnerKontakte;
 
     private ContactService contactService;
 
@@ -62,7 +62,7 @@ class ContactServiceTest {
                 anfrageRepository,
                 steuerberaterKontaktRepository,
                 mitarbeiterKontakte,
-                lieferantAnsprechpartnerKontakte);
+                ansprechpartnerKontakte);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -74,7 +74,7 @@ class ContactServiceTest {
         Kunde k = new Kunde();
         k.setId(id);
         k.setName(name);
-        k.setAnsprechspartner(ansprechpartner);
+        k.uebernimmHauptansprechpartner(ansprechpartner, null);
         k.setKundennummer(kundennummer);
         k.setKundenEmails(new ArrayList<>(emails));
         return k;
@@ -391,7 +391,7 @@ class ContactServiceTest {
                     .context("Max Mustermann · Innendienst").build();
             ContactDto doppelt = ContactDto.builder().id("LIEFERANT_PERSON_13").name("Musterstahl GmbH")
                     .email("info@musterstahl.example").type("LIEFERANT").context("Zentrale").build();
-            when(lieferantAnsprechpartnerKontakte.suche("musterstahl")).thenReturn(List.of(person, doppelt));
+            when(ansprechpartnerKontakte.sucheBeiLieferanten("musterstahl")).thenReturn(List.of(person, doppelt));
 
             List<ContactDto> result = contactService.searchContacts("musterstahl");
 

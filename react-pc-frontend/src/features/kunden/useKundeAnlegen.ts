@@ -13,7 +13,6 @@ export interface KundeAnlegenDaten {
     name: string;
     kundennummer: string;
     anrede: string;
-    ansprechspartner: string;
     ustIdNr: string;
     leitwegId: string;
     strasse: string;
@@ -27,7 +26,7 @@ export interface KundeAnlegenDaten {
 }
 
 const START: KundeAnlegenDaten = {
-    kundenart: 'PRIVAT', name: '', kundennummer: '', anrede: '', ansprechspartner: '',
+    kundenart: 'PRIVAT', name: '', kundennummer: '', anrede: '',
     ustIdNr: '', leitwegId: '', strasse: '', plz: '', ort: '', telefon: '', mobiltelefon: '',
     email: '', zahlungsziel: '8',
 };
@@ -88,7 +87,6 @@ export function useKundeAnlegen(onSuccess: (kunde: Kunde) => void) {
                 kundennummer: autoKundennummer ? '' : daten.kundennummer.trim(),
                 ...angabenFuerArt(daten.kundenart, daten),
                 anrede: daten.anrede || null,
-                ansprechspartner: daten.ansprechspartner.trim() || null,
                 strasse: daten.strasse.trim() || null,
                 plz: daten.plz.trim() || null,
                 ort: daten.ort.trim() || null,

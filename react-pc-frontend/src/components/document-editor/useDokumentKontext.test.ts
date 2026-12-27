@@ -119,7 +119,7 @@ describe('useDokumentKontext', () => {
             gebucht: true, kundeId: 7, kundenName: 'Max Mustermann', zahlungszielTage: 14, rechnungsadresseOverride: 'Musterweg 1',
         })));
 
-        expect(result.current.kontextDaten).toEqual({ kundenName: 'Max Mustermann', zahlungsziel: 14 });
+        expect(result.current.kontextDaten).toEqual({ kundenName: 'Max Mustermann', kundeId: 7, zahlungsziel: 14 });
         expect(fetchMock).not.toHaveBeenCalledWith('/api/kunden/7');
         // Ein gespeicherter Adress-Override gilt als Nutzeraenderung.
         expect(result.current.adresseUserEditedRef.current).toBe(true);

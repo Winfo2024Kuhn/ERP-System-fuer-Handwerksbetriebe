@@ -176,3 +176,14 @@ describe('KundeAnlegenForm – Ladezustand', () => {
         expect(await screen.findByRole('button', { name: 'Speichert …' })).toBeDisabled();
     });
 });
+
+describe('KundeAnlegenForm – Ansprechpartner', () => {
+    it('fragt keinen Ansprechpartner ab, sagt wohin er gehört und schickt keinen mit', async () => {
+        const { onSuccess } = await fuelleKundeAus();
+        expect(screen.queryByLabelText('Ansprechpartner')).not.toBeInTheDocument();
+        expect(screen.getByText(/in der Kundenakte im Reiter „Ansprechpartner“/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Kunde speichern' }));
+        await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+        expect(gesendet[0]).not.toHaveProperty('ansprechspartner');
+    });
+});

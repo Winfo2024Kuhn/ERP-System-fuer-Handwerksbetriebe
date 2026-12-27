@@ -25,7 +25,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Neuer Kontakt repariert Fehlalarme: Wird eine Adresse als Kunde, Lieferant, Steuerberater oder
- * Ansprechpartner eines Lieferanten eingetragen, holt {@link EinordnungService#schuetzeAlsBekanntenKontakt}
+ * Ansprechpartner eines Kunden oder Lieferanten eingetragen, holt {@link EinordnungService#schuetzeAlsBekanntenKontakt}
  * den automatischen Spam dieser Adresse geschützt in den Posteingang.
  *
  * <p><b>Warum ein Ereignis statt eines direkten Aufrufs:</b> Die Stellen, die Adressen eintragen,

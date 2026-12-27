@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
 import lombok.AllArgsConstructor;
@@ -19,8 +20,8 @@ public class EmailAddressChangedEvent {
 
     /**
      * KUNDE, LIEFERANT und STEUERBERATER sind Kontakte: Ihre neuen Adressen holen automatischen Spam
-     * zurück in den Posteingang ({@code KontaktSchutz}). Adressen von Ansprechpartnern eines Lieferanten
-     * werden als LIEFERANT (mit dessen ID) gemeldet – mit demselben Backfill wie Lieferanten-Adressen.
+     * zurück in den Posteingang ({@code KontaktSchutz}). Adressen von Ansprechpartnern werden als KUNDE bzw.
+     * LIEFERANT (mit dessen ID) gemeldet – mit demselben Backfill wie die Adressen des Kontakts selbst.
      */
     public enum EntityType {
         KUNDE, LIEFERANT, ANFRAGE, PROJEKT, ANGEBOT, STEUERBERATER
@@ -64,6 +65,15 @@ public class EmailAddressChangedEvent {
     public static EmailAddressChangedEvent forAddressChange(EntityType type, Long id, 
             List<String> newAddresses, List<String> allAddresses) {
         return new EmailAddressChangedEvent(type, id, newAddresses, allAddresses, false);
+    }
+
+    /**
+     * Neue Adresse eines Ansprechpartners, gemeldet für seinen Kunden bzw. Lieferanten. Leer, wenn sich
+     * die Adresse nicht geändert hat (Groß-/Kleinschreibung zählt nicht) oder keine da ist.
+     */
+    public static Optional<EmailAddressChangedEvent> fuerAnsprechpartner(EntityType type, Long id, String alt, String neu) {
+        List<String> adressen = hinzugekommen(alt == null ? List.of() : List.of(alt), neu == null ? List.of() : List.of(neu));
+        return adressen.isEmpty() ? Optional.empty() : Optional.of(forAddressChange(type, id, adressen, adressen));
     }
 
     /**

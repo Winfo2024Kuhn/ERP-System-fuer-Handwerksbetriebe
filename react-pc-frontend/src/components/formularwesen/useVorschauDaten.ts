@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Kunde, Projekt } from '../../types';
+import { anredeFuerAnschreiben } from '../../lib/briefanrede';
 import { SAMPLE_DATA } from './constants';
 
 type Liste<T> = T[] | { content?: T[]; data?: T[] } | null | undefined;
@@ -10,6 +11,7 @@ const zufaellig = <T,>(liste: T[]): T | null => liste.length ? liste[Math.floor(
 export function baueVorschauDaten(kunde: Kunde | null, projekt: Projekt | null): Record<string, string> {
     if (!kunde && !projekt) return SAMPLE_DATA;
     const ansprechpartner = kunde?.ansprechpartner || kunde?.ansprechspartner || '';
+    const anrede = anredeFuerAnschreiben(kunde);
     const adressTeile = [
         kunde?.name,
         ansprechpartner,
@@ -21,7 +23,7 @@ export function baueVorschauDaten(kunde: Kunde | null, projekt: Projekt | null):
         ...(kunde?.kundennummer ? { kundennummer: kunde.kundennummer } : {}),
         ...(kunde?.name ? { kundenname: kunde.name } : {}),
         ...(adressTeile.length > 0 ? { kundenadresse: adressTeile.join('\n') } : {}),
-        ...(kunde?.anrede ? { anrede: kunde.anrede } : {}),
+        ...(anrede ? { anrede } : {}),
         ...(ansprechpartner ? { ansprechpartner } : {}),
         ...(projekt?.bauvorhaben ? { bauvorhaben: projekt.bauvorhaben } : {}),
         ...(projekt?.auftragsnummer ? { dokumentnummer: projekt.auftragsnummer } : {}),

@@ -1,15 +1,7 @@
 package org.example.kalkulationsprogramm.domain;
 
-import java.time.LocalDate;
-
-import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -29,50 +21,17 @@ import org.hibernate.annotations.OnDeleteAction;
  *
  * <p>Telefon und Handy fließen in die Anruferkennung und ins FRITZ!Box-Telefonbuch
  * (siehe {@code RufnummernZuordnungService}, {@code TelefonbuchSollListe}). Die E-Mail erscheint
- * als Empfänger-Vorschlag im E-Mail-Center ({@code LieferantAnsprechpartnerKontakte}).</p>
+ * als Empfänger-Vorschlag im E-Mail-Center ({@code AnsprechpartnerKontakte}).</p>
  */
 @Getter
 @Setter
 @Entity
 @Table(name = "lieferant_ansprechpartner",
         indexes = @Index(name = "idx_lieferant_ansprechpartner_lieferant", columnList = "lieferant_id"))
-public class LieferantAnsprechpartner {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+public class LieferantAnsprechpartner extends Ansprechpartner {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "lieferant_id", nullable = false)
     @OnDelete(action = OnDeleteAction.CASCADE)
     private Lieferanten lieferant;
-
-    @Enumerated(EnumType.STRING)
-    @Column(length = 32)
-    private Anrede anrede;
-
-    @Column(length = 100)
-    private String vorname;
-
-    @Column(nullable = false, length = 255)
-    private String nachname;
-
-    /** Freier Text, z. B. „Außendienst“, „Innendienst“, „Buchhaltung“, „Vertreter“. */
-    @Column(length = 100)
-    private String aufgabe;
-
-    @Column(length = 50)
-    private String telefon;
-
-    @Column(length = 50)
-    private String mobiltelefon;
-
-    @Column(length = 255)
-    private String email;
-
-    @Column(length = 1000)
-    private String notiz;
-
-    /** Geburtstag; erscheint im Kalender ohne Jahr und Alter. */
-    private LocalDate geburtstag;
 }

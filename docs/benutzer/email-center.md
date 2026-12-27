@@ -43,7 +43,7 @@ Automatisch ordnet das Programm so zu: Antworten folgen der vorigen E-Mail. E-Ma
 ## Neue E-Mail schreiben
 
 1. **Kommunikation → E-Mail Center** → „Neue E-Mail“.
-2. „An“ (Name, Firma oder Adresse), bei Bedarf „+ CC“. Ab zwei Buchstaben schlägt das Programm passende Adressen vor: zuerst Mitarbeiter (nur aktive, mit hinterlegter E-Mail), dann Kunden, Lieferanten, Projekte, Anfragen und Steuerberater. Das Kennzeichen hinter dem Namen sagt, was es ist (z. B. „Mitarbeiter“).
+2. „An“ (Name, Firma oder Adresse), bei Bedarf „+ CC“. Ab zwei Buchstaben schlägt das Programm passende Adressen vor: zuerst Mitarbeiter (nur aktive, mit hinterlegter E-Mail), dann Kunden, Lieferanten, Projekte, Anfragen und Steuerberater. Das Kennzeichen hinter dem Namen sagt, was es ist (z. B. „Mitarbeiter“). Auch die Ansprechpartner von Kunden und Lieferanten findest du hier mit ihrem Namen.
 3. „Von“: das Postfach, über das die E-Mail rausgeht. Voreingestellt ist das eigene Postfach, sonst das Hauptpostfach.
 4. „Betreff“ und „Nachricht“. Die eigene Signatur steht schon darunter.
 5. „Gehört zu“: Projekt oder Anfrage wählen. Dann schlägt das Programm die Adressen des Kunden vor, und „Dateien aus Projekt hinzufügen“ hängt Dateien aus dem Vorgang an.
@@ -51,6 +51,20 @@ Automatisch ordnet das Programm so zu: Antworten folgen der vorigen E-Mail. E-Ma
 7. „E-Mail senden“.
 
 Ohne „Gehört zu“ fragt das Programm vor dem Senden nach. Mit „Als Rundmail verschicken – jeder sieht nur sich selbst“ bekommt jeder Empfänger eine eigene E-Mail.
+
+### Ansprechpartner beim Kunden wählen
+
+Gehört die E-Mail zu einem Projekt, einer Anfrage oder einem Dokument und hat der Kunde Ansprechpartner (Kundenakte, Reiter „Ansprechpartner“), steht unter dem Empfänger die Auswahl „Ansprechpartner“. Vorausgewählt ist der Hauptansprechpartner. Wählst du jemand anderen:
+
+- Seine Adresse ersetzt die vorgeschlagene. Adressen, die du selbst eingetragen hast, bleiben stehen; die neue kommt dazu.
+- Im Text wechselt nur die Anrede, z. B. von „Sehr geehrter Herr Max Mustermann“ zu „Sehr geehrte Frau Erika Musterfrau“. Hast du die Zeile selbst umgeschrieben, bleibt sie, wie sie ist. Signatur und zitierte E-Mails ändern sich nie.
+- Hat die Person keine E-Mail-Adresse, wechselt nur die Anrede und darunter steht „Für … ist keine E-Mail-Adresse hinterlegt.“ Der bisherige Empfänger bleibt dann stehen, also vor dem Senden kurz prüfen.
+
+Wählst du unter „Gehört zu“ einen Vorgang von einem anderen Kunden, wechseln vorgeschlagene Adresse, Ansprechpartner und Anrede zusammen auf diesen Kunden. Selbst eingetragene Adressen bleiben stehen. Bei einem anderen Vorgang desselben Kunden bleibt deine Auswahl. Solange die Kundendaten laden, ist „E-Mail senden“ kurz gesperrt. Lassen sie sich nicht laden oder hat der neue Kunde keine Adresse, nimmt das Programm die alte Adresse heraus.
+
+Bei Antworten ändern sich Empfänger und Anrede dadurch nie. In einem wieder geöffneten Entwurf bleiben die gespeicherten Empfänger und die Anrede ebenfalls stehen. Dort erscheint „Anderer Kunde gewählt. Prüf den Empfänger und die Anrede.“, solange noch ein Empfänger von vorher eingetragen ist.
+
+Das PDF im Anhang ändert sich dadurch nicht. Beim Antworten gibt es die Auswahl nicht, dort steht der Empfänger fest.
 
 ## Texte mit der KI schreiben
 
@@ -139,7 +153,7 @@ Dafür ist nichts zu tun: Kommt eine E-Mail von einem bekannten Lieferanten, lie
 
 Unter **Kommunikation → E-Mail Vorlagen** stehen die Texte, die beim Verschicken von Dokumenten aus dem Dokument-Editor und bei automatischen E-Mails verwendet werden – gruppiert nach „Dokumente“, „Mahnwesen“ und „Webseite & Anfragen“. Pro Dokumentart gibt es genau eine Vorlage.
 
-„Neue Vorlage“ oder „Bearbeiten“: „Anzeigename“, „Dokumenttyp“, „Betreff“ und „Nachricht“. Platzhalter wie `{{KUNDENNAME}}`, `{{DOKUMENTNUMMER}}` oder `{{BETRAG}}` setzt das Programm beim Versand ein. Nur eine Vorlage mit Häkchen „Vorlage aktiv“ wird benutzt. Im normalen Schreibfenster des E-Mail-Centers lassen sich Vorlagen nicht einfügen.
+„Neue Vorlage“ oder „Bearbeiten“: „Anzeigename“, „Dokumenttyp“, „Betreff“ und „Nachricht“. Platzhalter wie `{{KUNDENNAME}}`, `{{DOKUMENTNUMMER}}` oder `{{BETRAG}}` setzt das Programm beim Versand ein. `{{ANREDE}} {{KUNDENNAME}}` ergibt die ganze Begrüßung und nimmt den Hauptansprechpartner, wenn der Kunde einen hat. Nur eine Vorlage mit Häkchen „Vorlage aktiv“ wird benutzt. Im normalen Schreibfenster des E-Mail-Centers lassen sich Vorlagen nicht einfügen.
 
 ## Signatur einrichten
 

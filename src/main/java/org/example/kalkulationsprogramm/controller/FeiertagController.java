@@ -4,6 +4,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
+import org.example.kalkulationsprogramm.config.AuchOhneAdminAmPc;
+import org.example.kalkulationsprogramm.config.NurAdminAmPc;
 import org.example.kalkulationsprogramm.dto.Feiertag.FeiertagAendernRequest;
 import org.example.kalkulationsprogramm.dto.Feiertag.FeiertagAnlegenRequest;
 import org.example.kalkulationsprogramm.dto.Feiertag.FeiertagDto;
@@ -24,12 +26,13 @@ import org.springframework.web.server.ResponseStatusException;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Feiertage der Zeitverwaltung: lesen (jeder Angemeldete, {@code /feiertage/zwischen} auch die
- * Handy-App) und pflegen (Anlegen, Ändern, Löschen, Neu laden – nur Admin, siehe
- * {@code SecurityConfig}). Aus dem früheren {@code ZeitverwaltungController} ausgelagert
- * (Issue #451); Pfade und Rechte unverändert.
+ * Feiertage der Zeitverwaltung: sehen und pflegen am PC nur Admins ({@link NurAdminAmPc}, Schreiben
+ * zusätzlich in der {@code SecurityConfig}). Frei bleibt {@code /feiertage/zwischen} für den
+ * Urlaubsantrag, auch in der Handy-App. Aus dem früheren {@code ZeitverwaltungController} ausgelagert
+ * (Issue #451).
  */
 @RestController
+@NurAdminAmPc("Feiertage sehen und ändern nur Admins.")
 @RequestMapping("/api/zeitverwaltung")
 @RequiredArgsConstructor
 public class FeiertagController {
@@ -46,8 +49,9 @@ public class FeiertagController {
 
     /**
      * Aktive Feiertage in einem Datumsbereich.
-     * Für die mobile App: Prüfung vor Urlaubsantrag.
+     * Für den Urlaubsantrag (Handy-App und PC), deshalb auch ohne Admin-Rolle.
      */
+    @AuchOhneAdminAmPc("Urlaubsantrag: zählt die Werktage im Zeitraum")
     @GetMapping("/feiertage/zwischen")
     public ResponseEntity<List<Map<String, String>>> getFeiertageZwischen(
             @RequestParam String von,

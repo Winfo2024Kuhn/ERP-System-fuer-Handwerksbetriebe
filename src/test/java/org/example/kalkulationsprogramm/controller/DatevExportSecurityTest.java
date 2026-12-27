@@ -39,9 +39,8 @@ class DatevExportSecurityTest {
  static final String BODY="{\"auswahl\":[{\"mitarbeiterId\":1,\"jahr\":2026,\"monat\":1,\"version\":0}],\"konfigurationVersion\":0}";
  FrontendUserPrincipal principal(){
   var m=new Mitarbeiter();m.setId(9L);m.setArt(MitarbeiterArt.MENSCH);m.setAktiv(true);
-  var a=new Abteilung();a.setDarfMonatAbschliessen(true);m.setAbteilungen(Set.of(a));
   var p=new FrontendUserProfile();p.setMitarbeiter(m);p.setActive(true);when(profiles.findById(70L)).thenReturn(Optional.of(p));
-  return new FrontendUserPrincipal(70L,"test@example.com","Max Mustermann","",true,Set.of());
+  return new FrontendUserPrincipal(70L,"test@example.com","Max Mustermann","",true,Set.of(FrontendUserRole.ADMIN));
  }
  @BeforeEach
  void sitzungsRechteUnveraendert() {
@@ -58,6 +57,11 @@ class DatevExportSecurityTest {
    mvc.perform(post(BASE+action).contentType("application/json").content(BODY)).andExpect(status().isForbidden());
   }
   verifyNoInteractions(repo);
+ }
+ @Test @WithMockUser(roles="USER") void ohneAdminRolleGesperrt() throws Exception {
+  for(String action:List.of("vorpruefung","export")) mvc.perform(post(BASE+action).with(csrf()).contentType("application/json").content(BODY))
+   .andExpect(status().isForbidden()).andExpect(jsonPath("$.message").value(MonatsabschlussBerechtigungService.NUR_ADMIN));
+  verifyNoInteractions(repo,profiles);
  }
  @Test void falscheIdsMonateUndInjektionenAbgewiesen() throws Exception {
   var auth=principal();

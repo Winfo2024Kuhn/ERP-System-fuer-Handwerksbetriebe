@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.function.UnaryOperator;
 
 import org.example.kalkulationsprogramm.domain.Anrede;
+import org.example.kalkulationsprogramm.domain.Kunde;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -294,5 +295,31 @@ class BriefanredeTest {
         assertThat(Briefanrede.ersetze("{{anrede}} {{kundenname}} / {{kundenname}} / {{KUNDENNAME}}", ctx, gross,
                 ctx::get, OHNE_MASKE))
                 .isEqualTo("Sehr geehrter Herr Max Mustermann / {{kundenname}} / Max Mustermann");
+    }
+
+    @Test
+    @DisplayName("Mit Ansprechpartner nimmt auch {{ANREDE}} {{KUNDENNAME}} dessen Namen, der Kundenname allein bleibt")
+    void kundennamePaarNimmtAnsprechpartner() {
+        Map<String, String> ctx = kontext(Anrede.FRAU, "Musterbau GmbH", "Erika Musterfrau");
+        assertThat(ersetze("{{ANREDE}} {{KUNDENNAME}}, Angebot für {{KUNDENNAME}}", ctx, OHNE_MASKE))
+                .isEqualTo("Sehr geehrte Frau Erika Musterfrau, Angebot für Musterbau GmbH");
+        assertThat(Briefanrede.ausKontext(ctx)).isEqualTo("Sehr geehrte Frau Erika Musterfrau");
+        assertThat(Briefanrede.ausKontext(kontext(Anrede.HERR, "Max Mustermann", " ")))
+                .isEqualTo("Sehr geehrter Herr Max Mustermann");
+    }
+
+    @Test
+    @DisplayName("Anschreiben an einen Kunden: Hauptansprechpartner vor Kunde, ohne dessen Anrede Damen und Herren")
+    void fuerKunde() {
+        Kunde kunde = new Kunde();
+        kunde.setName("Max Mustermann");
+        kunde.setAnrede(Anrede.HERR);
+        assertThat(Briefanrede.fuer(kunde)).isEqualTo("Sehr geehrter Herr Max Mustermann");
+        kunde.uebernimmHauptansprechpartner("Erika Musterfrau", Anrede.FRAU);
+        assertThat(Briefanrede.fuer(kunde)).isEqualTo("Sehr geehrte Frau Erika Musterfrau");
+        kunde.uebernimmHauptansprechpartner("Erika Musterfrau", null);
+        assertThat(Briefanrede.fuer(kunde)).isEqualTo(DAMEN_HERREN);
+        kunde.uebernimmHauptansprechpartner(null, null);
+        assertThat(Briefanrede.fuer(kunde)).isEqualTo("Sehr geehrter Herr Max Mustermann");
     }
 }

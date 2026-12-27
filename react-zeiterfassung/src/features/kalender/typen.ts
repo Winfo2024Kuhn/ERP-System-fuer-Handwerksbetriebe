@@ -63,7 +63,7 @@ export interface Feiertag {
 export interface Geburtstag {
     /** Tag im abgefragten Jahr (`YYYY-MM-DD`). */
     datum: string
-    art: 'MITARBEITER' | 'KUNDE' | 'LIEFERANT_ANSPRECHPARTNER'
+    art: 'MITARBEITER' | 'KUNDE' | 'KUNDE_ANSPRECHPARTNER' | 'LIEFERANT_ANSPRECHPARTNER'
     name: string
     firma: string | null
     mitarbeiterId: number | null

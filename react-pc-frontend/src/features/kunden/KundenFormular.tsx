@@ -110,10 +110,6 @@ export const KundenFormular: React.FC<KundenFormularProps> = ({ kunde, isCreatin
                             <Input id="name" value={formData.name} onChange={e => setFeld('name', e.target.value)} placeholder={artText.namePlatzhalter} />
                         </div>
                         <div>
-                            <Label htmlFor="ansprechspartner">Ansprechpartner</Label>
-                            <Input id="ansprechspartner" value={formData.ansprechspartner || ''} onChange={e => setFeld('ansprechspartner', e.target.value)} placeholder="Max Mustermann" />
-                        </div>
-                        <div>
                             <Label htmlFor="anrede">Anrede</Label>
                             <Select
                                 value={formData.anrede || ''}
@@ -132,8 +128,11 @@ export const KundenFormular: React.FC<KundenFormularProps> = ({ kunde, isCreatin
                                 placeholder="Geburtstag wählen"
                                 aria-describedby="geburtstag-hinweis"
                             />
-                            <p id="geburtstag-hinweis" className="mt-1 text-xs text-slate-500">Bei Firmen der Geburtstag des Ansprechpartners. Freiwillig, erscheint im Kalender ohne Alter.</p>
+                            <p id="geburtstag-hinweis" className="mt-1 text-xs text-slate-500">Freiwillig, erscheint im Kalender ohne Alter.</p>
                         </div>
+                        <p className="text-sm text-slate-600 md:col-span-2">
+                            Anrede und Geburtstag gehören zum Kunden selbst. Ansprechpartner stehen in der Kundenakte im Reiter „Ansprechpartner“.
+                        </p>
                     </div>
 
                     <KundenSteuerFelder

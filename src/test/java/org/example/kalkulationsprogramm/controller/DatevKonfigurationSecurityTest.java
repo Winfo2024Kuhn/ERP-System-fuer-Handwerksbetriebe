@@ -36,10 +36,9 @@ class DatevKonfigurationSecurityTest {
  static final String BODY="{\"version\":0,\"ziel\":\"LODAS\",\"beraterNr\":\"\",\"mandantenNr\":\"\",\"stundenart\":\"SOLL\",\"zuordnungen\":[],\"personalnummern\":[]}";
  FrontendUserPrincipal principal() {
   var m=new Mitarbeiter();m.setId(9L);m.setArt(MitarbeiterArt.MENSCH);m.setAktiv(true);
-  var a=new Abteilung();a.setDarfMonatAbschliessen(true);m.setAbteilungen(Set.of(a));
   var p=new FrontendUserProfile();p.setMitarbeiter(m);p.setActive(true);
   when(profiles.findById(70L)).thenReturn(Optional.of(p));
-  return new FrontendUserPrincipal(70L,"test@example.com","Max Mustermann","",true,Set.of());
+  return new FrontendUserPrincipal(70L,"test@example.com","Max Mustermann","",true,Set.of(FrontendUserRole.ADMIN));
  }
  @BeforeEach
  void sitzungsRechteUnveraendert() {
@@ -51,10 +50,14 @@ class DatevKonfigurationSecurityTest {
   mvc.perform(put(URL).with(csrf()).contentType("application/json").content(BODY)).andExpect(status().isUnauthorized());
   verifyNoInteractions(configs,nummern);
  }
- @Test @WithMockUser(roles="ADMIN") void adminOhneAbschlussrechtUndCsrfAbgewiesen() throws Exception {
+ @Test @WithMockUser(roles="ADMIN") void adminOhneMitarbeiterUndCsrfAbgewiesen() throws Exception {
   mvc.perform(get(URL)).andExpect(status().isForbidden());
   mvc.perform(put(URL).contentType("application/json").content(BODY)).andExpect(status().isForbidden());
   verifyNoInteractions(configs,nummern);
+ }
+ @Test @WithMockUser(roles="USER") void ohneAdminRolleGesperrt() throws Exception {
+  mvc.perform(get(URL)).andExpect(status().isForbidden()).andExpect(jsonPath("$.message").value(MonatsabschlussBerechtigungService.NUR_ADMIN));
+  verifyNoInteractions(configs,nummern,profiles);
  }
  @Test void berechtigtePersonKannNurLesen() throws Exception {
   var auth=principal();var c=new DatevKonfiguration();

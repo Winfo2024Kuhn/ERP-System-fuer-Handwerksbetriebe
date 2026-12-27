@@ -3,8 +3,8 @@ import { test, expect } from './hilfen/test';
 import { stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
-async function stub(page: Page, options: { allowed?: boolean; error?: boolean; conflict?: boolean } = {}) {
-    let allowed = options.allowed ?? true;
+async function stub(page: Page, options: { admin?: boolean; error?: boolean; conflict?: boolean } = {}) {
+    const admin = options.admin ?? true;
     let closed = false;
     let audit: { id: number; aktion: string; akteurName: string; zeitpunkt: string }[] = [];
     const writes: string[] = [];
@@ -13,20 +13,16 @@ async function stub(page: Page, options: { allowed?: boolean; error?: boolean; c
         const path = url.pathname;
         const method = route.request().method();
         const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-        if (path === '/api/auth/me') return json({ id: 70, username: 'test@example.com', displayName: 'Max Mustermann', active: true, roles: ['ADMIN'], admin: true, requiresInitialSetup: false });
+        if (path === '/api/auth/me') return json({ id: 70, username: 'test@example.com', displayName: 'Max Mustermann', active: true, roles: admin ? ['ADMIN'] : ['USER'], admin, requiresInitialSetup: false });
         if (path === '/api/notifications/summary') return json({ totalCount: closed ? 0 : 1,
             categories: closed ? [] : [{ type: 'MONATSABSCHLUSS', label: 'Monate abschließen', count: 1, icon: 'CalendarCheck', link: '/monatsabschluss?jahr=2025&monat=8' }],
             recentItems: closed ? [] : [{ id: 'MONATSABSCHLUSS:2025-08', type: 'MONATSABSCHLUSS', title: 'August 2025 abschließen', subtitle: '1 Mitarbeiter noch zu prüfen', timestamp: '2025-08-01T00:00:00', link: '/monatsabschluss?jahr=2025&monat=8' }] });
         if (path === '/api/mitarbeiter') return json([{ id: 1, vorname: 'Max', nachname: 'Mustermann' }]);
         if (path === '/api/mitarbeiter/1') return json({ id: 1 });
         if (path === '/api/abteilungen') return json([]);
-        if (path === '/api/abteilungen/berechtigungen') return json([{ abteilungId: 1, abteilungName: 'Testabteilung', berechtigungen: [], darfMonatAbschliessen: allowed }]);
-        if (path === '/api/abteilungen/1/berechtigungen' && method === 'PUT') {
-            allowed = route.request().postDataJSON().darfMonatAbschliessen; writes.push('recht'); return json({ darfMonatAbschliessen: allowed });
-        }
         if (path === '/api/zeitverwaltung/kalender') return json({ jahr: Number(url.searchParams.get('jahr')), monat: Number(url.searchParams.get('monat')),
             tage: Array.from({ length: 31 }, (_, n) => ({ datum: `2025-08-${String(n + 1).padStart(2, '0')}`, wochentag: (n + 4) % 7 + 1, istFeiertag: false, feiertagName: null, sollStunden: 8, istStunden: 8, buchungen: [] })), sollStundenMonat: 160, istStundenMonat: 168, differenz: 8 });
-        if (path.endsWith('/monatsabschluesse/berechtigung') || path.endsWith('/monatsabschluss/berechtigung')) return json({ darfMonatAbschliessen: allowed });
+        if (path.endsWith('/monatsabschluesse/berechtigung') || path.endsWith('/monatsabschluss/berechtigung')) return json({ darfMonatAbschliessen: admin });
         if (path.endsWith('/uebersicht')) {
             const jahr = Number(url.searchParams.get('jahr')) || 2025;
             const monat = Number(url.searchParams.get('monat')) || 8;
@@ -73,16 +69,11 @@ async function stub(page: Page, options: { allowed?: boolean; error?: boolean; c
     return writes;
 }
 
-test('Recht speichern, Glockenlink, Abschluss und Wiederöffnung mit Verlauf', async ({ page }, info) => {
-    const writes = await stub(page, { allowed: false });
+test('Glockenlink, Abschluss und Wiederöffnung mit Verlauf', async ({ page }, info) => {
+    const writes = await stub(page);
     await stubbeZeiterfassungSichtbarkeit(page);
-    await page.goto('/einstellungen#berechtigungen');
-    await page.getByRole('list', { name: 'Rechte je Abteilung' }).getByRole('link').first().click();
-    const checkbox = page.getByRole('checkbox', { name: /Monate abschließen und wieder öffnen/ });
-    await checkbox.check();
-    await page.getByRole('button', { name: 'Speichern', exact: true }).click();
-    await expect(page.getByText('Alles gespeichert')).toBeVisible();
-    await designPruefung(page, info, 'task9-rechte');
+    await page.goto('/zeitbuchungen?jahr=2025&monat=8');
+    await expect(page.getByRole('link', { name: 'Zum Monatsabschluss' })).toBeVisible();
     // Die Glocke führt auf die Seite „Benachrichtigungen“, dort „Öffnen“ am Eintrag.
     await page.getByRole('button', { name: /^Benachrichtigungen/ }).click();
     await expect(page).toHaveURL(/\/benachrichtigungen$/);
@@ -105,15 +96,16 @@ test('Recht speichern, Glockenlink, Abschluss und Wiederöffnung mit Verlauf', a
     await expect(close).toBeEnabled();
     await close.scrollIntoViewIfNeeded();
     await designPruefung(page, info, 'task9-wieder-offen', { primaerAktion: close });
-    expect(writes).toEqual(['recht', '/api/zeitverwaltung/monatsabschluesse/sammelabschluss', '/api/zeitverwaltung/monatsabschluesse/1/2025/8/oeffnen']);
+    expect(writes).toEqual(['/api/zeitverwaltung/monatsabschluesse/sammelabschluss', '/api/zeitverwaltung/monatsabschluesse/1/2025/8/oeffnen']);
 });
 
-test('Ohne Abschlussrecht bleiben offene Stunden lesbar', async ({ page }, info) => {
-    const writes = await stub(page, { allowed: false });
+test('Ohne Admin-Recht: Monatsstand und Stunden bleiben lesbar, Abschluss und Verlauf fehlen', async ({ page }, info) => {
+    const writes = await stub(page, { admin: false });
     await stubbeZeiterfassungSichtbarkeit(page);
     await page.goto('/zeitbuchungen?jahr=2025&monat=8');
     await expect(page.getByText('Noch offen – die Stunden werden weiterhin aktuell angezeigt.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Monat abschließen', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Zum Monatsabschluss' })).toHaveCount(0);
+    await expect(page.getByText(/Verlauf der Monatsabschlüsse/)).toHaveCount(0);
     await expect(page.getByText('168,0h', { exact: true })).toBeVisible();
     await designPruefung(page, info, 'task9-ohne-recht');
     expect(writes).toHaveLength(0);

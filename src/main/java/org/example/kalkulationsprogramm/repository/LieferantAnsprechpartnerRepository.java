@@ -36,7 +36,7 @@ public interface LieferantAnsprechpartnerRepository extends JpaRepository<Liefer
      * ({@code LieferantenRepository#searchByNameOrEmail}) auch bei inaktiven Lieferanten.
      * Sortiert nach Lieferant, dann Person; die Obergrenze kommt über {@code seite}.
      */
-    @Query("SELECT new org.example.kalkulationsprogramm.repository.LieferantKontaktTreffer("
+    @Query("SELECT new org.example.kalkulationsprogramm.repository.AnsprechpartnerTreffer("
             + "a.id, a.vorname, a.nachname, a.aufgabe, a.email, l.lieferantenname) "
             + "FROM LieferantAnsprechpartner a JOIN a.lieferant l "
             + "WHERE a.email IS NOT NULL AND trim(a.email) <> '' "
@@ -46,7 +46,7 @@ public interface LieferantAnsprechpartnerRepository extends JpaRepository<Liefer
             + "OR lower(l.lieferantenname) LIKE :muster ESCAPE '\\') "
             + "ORDER BY lower(l.lieferantenname) ASC, l.id ASC, lower(a.nachname) ASC, "
             + "lower(a.vorname) ASC NULLS FIRST, a.id ASC")
-    List<LieferantKontaktTreffer> sucheKontakte(@Param("muster") String muster, Pageable seite);
+    List<AnsprechpartnerTreffer> sucheKontakte(@Param("muster") String muster, Pageable seite);
 
     /**
      * Alle E-Mail-Adressen der Ansprechpartner für die Mail-Zuordnung ({@code LieferantEmailResolver}):

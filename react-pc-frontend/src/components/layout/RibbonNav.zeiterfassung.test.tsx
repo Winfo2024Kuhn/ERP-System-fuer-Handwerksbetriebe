@@ -46,23 +46,32 @@ describe('Menü – Bereich „Zeiterfassung“', () => {
         stubbe(true);
         zeige(<RibbonNavigation />);
         fireEvent.click(await screen.findByRole('button', { name: 'Zeiterfassung' }));
-        expect(await screen.findByRole('link', { name: /Monatsabschluss/ })).toHaveAttribute('href', '/monatsabschluss');
+        expect(await screen.findByRole('link', { name: /Auswertung/ })).toHaveAttribute('href', '/auswertung');
+        expect(screen.getByRole('link', { name: /Kalender/ })).toHaveAttribute('href', '/zeitbuchungen');
         expect(screen.getByRole('link', { name: /Urlaubsanträge/ })).toHaveAttribute('href', '/urlaubsantraege');
     });
 
-    it('Menüleiste: „Lange Krankheit“ sehen nur Admins, auch mit Zeiterfassungs-Recht', async () => {
+    it('Menüleiste: Monatsabschluss, Report Centre, Zeitkonten, Feiertage und Lange Krankheit sehen nur Admins', async () => {
+        const nurAdmin = [
+            [/Monatsabschluss/, '/monatsabschluss'], [/Report Centre/, '/report-centre'], [/Zeitkonten/, '/zeitkonten'],
+            [/Feiertage/, '/feiertage'], [/Lange Krankheit/, '/langzeitkrankmeldungen'],
+        ] as const;
         stubbe(true, true);
         const { unmount } = zeige(<RibbonNavigation />);
         fireEvent.click(await screen.findByRole('button', { name: 'Zeiterfassung' }));
-        expect(await screen.findByRole('link', { name: /Lange Krankheit/ })).toHaveAttribute('href', '/langzeitkrankmeldungen');
+        expect(await screen.findByRole('link', { name: /Lange Krankheit/ })).toBeInTheDocument();
+        for (const [name, href] of nurAdmin) expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
+        expect(screen.getByText('Einstellungen')).toBeInTheDocument();
         unmount();
 
         setzeZeiterfassungSichtbarkeitZurueck();
         stubbe(true, false);
         zeige(<RibbonNavigation />);
         fireEvent.click(await screen.findByRole('button', { name: 'Zeiterfassung' }));
-        expect(await screen.findByRole('link', { name: /Monatsabschluss/ })).toBeInTheDocument();
-        expect(screen.queryByRole('link', { name: /Lange Krankheit/ })).toBeNull();
+        expect(await screen.findByRole('link', { name: /Auswertung/ })).toBeInTheDocument();
+        for (const [name] of nurAdmin) expect(screen.queryByRole('link', { name })).toBeNull();
+        // Die leere Untergruppe verschwindet mit.
+        expect(screen.queryByText('Einstellungen')).toBeNull();
     });
 
     it('Menüleiste: ohne Recht steht im Reiter nur „Urlaubsanträge“', async () => {
@@ -86,29 +95,35 @@ describe('Menü – Bereich „Zeiterfassung“', () => {
         zeige(<RibbonNavigation />);
         fireEvent.click(await screen.findByRole('button', { name: 'Zeiterfassung' }));
         expect(await screen.findByRole('link', { name: /Urlaubsanträge/ })).toBeInTheDocument();
-        expect(screen.queryByRole('link', { name: /Monatsabschluss/ })).toBeNull();
+        expect(screen.queryByRole('link', { name: /Auswertung/ })).toBeNull();
     });
 
-    it('Handy-Navigation: zeigt mit Recht den Reiter „Zeit“ und die Feiertage unter „Mehr“', async () => {
-        stubbe(true);
+    it.each([[true], [false]])('Handy-Navigation: zeigt mit Recht den Reiter „Zeit“, die Feiertage unter „Mehr“ nur für Admins (Admin: %s)', async (admin) => {
+        stubbe(true, admin);
         zeige(<MobileBottomNav />);
         expect(await screen.findByRole('link', { name: /Zeit/ })).toHaveAttribute('href', '/zeitbuchungen');
         expect(screen.queryByRole('link', { name: 'Urlaub' })).toBeNull();
         const bereich = await oeffneMehr();
-        expect(within(bereich).getByRole('link', { name: /Feiertage/ })).toBeInTheDocument();
+        if (admin) expect(within(bereich).getByRole('link', { name: /Feiertage/ })).toBeInTheDocument();
+        else {
+            expect(within(bereich).queryByRole('link', { name: /Feiertage/ })).toBeNull();
+            expect(within(bereich).queryByText('Einstellungen')).toBeNull();
+        }
     });
 
-    it.each([[true], [false]])('Handy-Navigation: „Lange Krankheit“ unter „Zeit“ nur für Admins (Admin: %s)', async (admin) => {
+    it.each([[true], [false]])('Handy-Navigation: „Zeitkonten“ und „Lange Krankheit“ unter „Zeit“ nur für Admins (Admin: %s)', async (admin) => {
         stubbe(true, admin);
         zeige(<MobileBottomNav />, '/zeitbuchungen');
         const zeit = await screen.findByRole('link', { name: /Zeit/ });
         // Die Navigation schließt beim Start einmal alle Menüs (setTimeout 0) – das abwarten.
         await new Promise((r) => setTimeout(r, 10));
         fireEvent.click(zeit);
-        expect(await screen.findByRole('link', { name: 'Zeitkonten' })).toBeInTheDocument();
-        const eintrag = screen.queryByRole('link', { name: 'Lange Krankheit' });
-        if (admin) expect(eintrag).toHaveAttribute('href', '/langzeitkrankmeldungen');
-        else expect(eintrag).toBeNull();
+        expect(await screen.findByRole('link', { name: 'Auswertung' })).toBeInTheDocument();
+        for (const [name, href] of [['Zeitkonten', '/zeitkonten'], ['Lange Krankheit', '/langzeitkrankmeldungen']]) {
+            const eintrag = screen.queryByRole('link', { name });
+            if (admin) expect(eintrag).toHaveAttribute('href', href);
+            else expect(eintrag).toBeNull();
+        }
     });
 
     it('Handy-Navigation: ohne Recht „Urlaub“ statt „Zeit“, keine Feiertage', async () => {

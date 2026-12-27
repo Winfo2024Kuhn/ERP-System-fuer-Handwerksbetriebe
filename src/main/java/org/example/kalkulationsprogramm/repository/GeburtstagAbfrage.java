@@ -11,15 +11,14 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 
 /**
- * Geburtstage von Mitarbeitern, Kunden und Lieferanten-Ansprechpartnern, gesucht nach Monat und Tag
+ * Geburtstage von Mitarbeitern, Kunden und Ansprechpartnern (Kunden, Lieferanten), gesucht nach Monat und Tag
  * ({@code MMTT} als Zahl, z. B. 1217) direkt in der Datenbank – es wird nie die ganze Tabelle geladen.
  * Den Jahreswechsel teilt der Aufrufer in zwei Bereiche.
  *
  * <ul>
  *   <li>Mitarbeiter: nur aktive Menschen (keine System-Mitarbeiter).</li>
- *   <li>Kunden: nie gesperrte oder anonymisierte. Mit Ansprechpartner heißt der Eintrag wie dieser, die Firma
- *       ist der Kundenname.</li>
- *   <li>Ansprechpartner: nur von aktiven Lieferanten.</li>
+ *   <li>Kunden und ihre Ansprechpartner: nie von gesperrten oder anonymisierten Kunden.</li>
+ *   <li>Ansprechpartner von Lieferanten: nur von aktiven.</li>
  * </ul>
  */
 @Repository
@@ -50,15 +49,18 @@ public class GeburtstagAbfrage {
                     (Long) z[0], null, null));
         }
         for (Object[] z : liste("""
-                SELECT k.id, k.name, k.ansprechspartner, k.geburtstag FROM Kunde k
+                SELECT k.id, k.name, k.geburtstag FROM Kunde k
                 WHERE k.gesperrtAm IS NULL AND k.anonymisiertAm IS NULL
                   AND k.geburtstag IS NOT NULL""" + " AND " + SCHLUESSEL.formatted("k") + IM_BEREICH, von, bis)) {
-            String kunde = text(z[1]);
-            String ansprechpartner = text(z[2]);
-            boolean mitAnsprechpartner = !ansprechpartner.isEmpty();
-            treffer.add(new Treffer(GeburtstagArt.KUNDE, (LocalDate) z[3],
-                    mitAnsprechpartner ? ansprechpartner : kunde, mitAnsprechpartner ? kunde : null,
-                    null, (Long) z[0], null));
+            treffer.add(new Treffer(GeburtstagArt.KUNDE, (LocalDate) z[2], text(z[1]), null, null, (Long) z[0], null));
+        }
+        for (Object[] z : liste("""
+                SELECT k.id, k.name, a.vorname, a.nachname, a.geburtstag
+                FROM KundeAnsprechpartner a JOIN a.kunde k
+                WHERE k.gesperrtAm IS NULL AND k.anonymisiertAm IS NULL
+                  AND a.geburtstag IS NOT NULL""" + " AND " + SCHLUESSEL.formatted("a") + IM_BEREICH, von, bis)) {
+            treffer.add(new Treffer(GeburtstagArt.KUNDE_ANSPRECHPARTNER, (LocalDate) z[4], name(z[2], z[3]),
+                    text(z[1]).isEmpty() ? null : text(z[1]), null, (Long) z[0], null));
         }
         for (Object[] z : liste("""
                 SELECT l.id, l.lieferantenname, a.vorname, a.nachname, a.geburtstag

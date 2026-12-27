@@ -303,7 +303,7 @@ Alle Methoden liegen in `MonatsabschlussService` (Controller `MonatsabschlussCon
 | `oeffnen()` | Hebt den Abschluss auf, setzt `gueltig = false`, rechnet sofort neu und schreibt `MonatsabschlussAudit` (`OEFFNEN`). |
 | `status()` | Monatsstand inkl. Verlauf (Abschlüsse/Wiedereröffnungen). |
 
-Abschließen und Wiederöffnen darf nur, wessen Mitarbeiter in einer Abteilung mit dem Recht „Monate abschließen und wieder öffnen“ ist (`MonatsabschlussBerechtigungService`). Der Sammelabschluss für bis zu 500 Mitarbeiter läuft über `MonatsabschlussSammelService` (eine Transaktion je Mitarbeiter).
+Abschließen und Wiederöffnen dürfen nur Admins, deren Benutzer mit einem aktiven Mitarbeiter verknüpft ist (`MonatsabschlussBerechtigungService`); das frühere Abteilungsrecht gibt es seit V482 nicht mehr. Der Sammelabschluss für bis zu 500 Mitarbeiter läuft über `MonatsabschlussSammelService` (eine Transaktion je Mitarbeiter).
 
 ---
 

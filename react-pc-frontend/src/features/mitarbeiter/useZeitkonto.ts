@@ -10,7 +10,8 @@ interface Optionen {
     bearbeitenOffen: boolean;
     setBearbeitenOffen: (offen: boolean) => void;
     mitarbeiterId: number | undefined;
-    darfZeiterfassung: boolean | null;
+    /** Nur Admins; für alle anderen lädt der Hook nichts. */
+    istAdmin: boolean;
     /** Neuer Stand von „Arbeitszeit erfassen“ für Formular, Detailansicht und Liste. */
     onStatus: (status: ZeitkontoStatus) => void;
 }
@@ -20,11 +21,11 @@ interface Optionen {
  * „Arbeitszeit ändern“ (ersetzt den Bearbeiten-Dialog, solange er offen ist) und
  * „Arbeitszeit ausschalten“.
  */
-export function useZeitkonto({ bearbeitenOffen, setBearbeitenOffen, mitarbeiterId, darfZeiterfassung, onStatus }: Optionen) {
+export function useZeitkonto({ bearbeitenOffen, setBearbeitenOffen, mitarbeiterId, istAdmin, onStatus }: Optionen) {
     const toast = useToast();
     const confirmDialog = useConfirm();
     const [arbeitszeitOffen, setArbeitszeitOffen] = useState(false);
-    const stand = useZeitkontoStand({ bearbeitenOffen, arbeitszeitOffen, mitarbeiterId, darfZeiterfassung });
+    const stand = useZeitkontoStand({ bearbeitenOffen, arbeitszeitOffen, mitarbeiterId, istAdmin });
 
     const uebernimmStatus = (status: ZeitkontoStatus) => {
         stand.setStatus(status);

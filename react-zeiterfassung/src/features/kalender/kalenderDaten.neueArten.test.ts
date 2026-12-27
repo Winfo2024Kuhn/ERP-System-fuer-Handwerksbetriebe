@@ -91,6 +91,18 @@ describe('kalenderDaten – neue Arten Website-Anfrage und Geburtstag', () => {
         expect(mitarbeiter.key).not.toBe(lieferant.key)
     })
 
+    it('ein Kunden-Ansprechpartner steht mit seinem Namen und der Firma des Kunden da, getrennt vom Kunden selbst', () => {
+        const person = terminAusGeburtstag(geburtstag({ art: 'KUNDE_ANSPRECHPARTNER', name: 'Erika Musterfrau' }))
+        expect(person).toMatchObject({ titel: 'Geburtstag Erika Musterfrau', untertitel: 'Muster GmbH' })
+        expect(person.key).not.toBe(terminAusGeburtstag(geburtstag()).key)
+    })
+
+    it('zwei Ansprechpartner desselben Kunden am selben Tag bekommen verschiedene Schlüssel', () => {
+        const erika = terminAusGeburtstag(geburtstag({ art: 'KUNDE_ANSPRECHPARTNER', name: 'Erika Musterfrau' }))
+        const max = terminAusGeburtstag(geburtstag({ art: 'KUNDE_ANSPRECHPARTNER', name: 'Max Mustermann' }))
+        expect(erika.key).not.toBe(max.key)
+    })
+
     it('Geburtstage und Antwortfristen färben die Punkte im Raster und sortieren sich ein', () => {
         const termine = sortiereTermine([
             terminAusEintrag(eintrag({ id: 2, titel: 'Aufmaß', ganztaegig: false, startZeit: '08:00:00' })),

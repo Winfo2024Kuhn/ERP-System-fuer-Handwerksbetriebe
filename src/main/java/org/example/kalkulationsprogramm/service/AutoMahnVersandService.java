@@ -833,8 +833,8 @@ public class AutoMahnVersandService
 
     private static String buildAnredeBlock(Map<String, String> ctx)
     {
-        // Der Kundenname ist Klartext: maskieren, bevor er ins PDF-HTML geht.
-        String briefanrede = Briefanrede.briefanrede(Briefanrede.artAus(ctx), ctx.get("KUNDENNAME"));
+        // Der Name ist Klartext: maskieren, bevor er ins PDF-HTML geht.
+        String briefanrede = Briefanrede.ausKontext(ctx);
         return "<p>" + HtmlUtils.htmlEscape(briefanrede, "UTF-8") + ",</p>";
     }
 
@@ -984,7 +984,7 @@ public class AutoMahnVersandService
             ctx.put("ANSPRECHPARTNER", "");
         }
         // ANREDE + Anrede-Art: "{{ANREDE}} {{KUNDENNAME}}" wird in Mail und Textbausteinen zur Briefanrede.
-        Briefanrede.inKontext(ctx, kunde != null ? kunde.getAnrede() : null);
+        Briefanrede.inKontext(ctx, kunde != null ? kunde.anredeAnschreiben() : null);
         Objects.requireNonNull(stufe); // wird im Logging genutzt
         return ctx;
     }

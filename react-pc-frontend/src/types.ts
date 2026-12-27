@@ -10,6 +10,9 @@ export interface Kunde {
   ansprechpartner?: string;
   kundennummer?: string;
   anrede?: string;
+  /** Anrede des Hauptansprechpartners, ohne ihn die des Kunden. */
+  anredeAnschreiben?: string | null;
+  /** Name des Hauptansprechpartners. */
   ansprechspartner?: string;
   strasse?: string;
   plz?: string;
@@ -69,8 +72,13 @@ export interface KundeDetail {
   /** Leitweg-ID (Käuferreferenz der E-Rechnung), nur bei öffentlichen Auftraggebern. */
   leitwegId?: string | null;
   anrede?: string;
+  /** Name des Hauptansprechpartners, vom Server abgeleitet; wird nie mitgeschickt. */
   ansprechspartner?: string;
-  /** Geburtstag des Ansprechpartners (`YYYY-MM-DD`), freiwillig; der Kalender zeigt ihn ohne Alter. */
+  /** Zahl der Ansprechpartner für die Reiter-Beschriftung; die Liste lädt der Reiter selbst. */
+  ansprechpartnerAnzahl?: number;
+  /** Anrede fürs Anschreiben: die des Hauptansprechpartners, ohne ihn die des Kunden. */
+  anredeAnschreiben?: string | null;
+  /** Geburtstag des Kunden selbst (`YYYY-MM-DD`), freiwillig; der Kalender zeigt ihn ohne Alter. */
   geburtstag?: string | null;
   strasse?: string;
   plz?: string;

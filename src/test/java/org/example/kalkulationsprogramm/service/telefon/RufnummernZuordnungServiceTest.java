@@ -10,6 +10,7 @@ import org.example.kalkulationsprogramm.domain.TelefonAnruf;
 import org.example.kalkulationsprogramm.domain.TelefonZuordnung;
 import org.example.kalkulationsprogramm.dto.Telefon.KontaktKurzDto;
 import org.example.kalkulationsprogramm.repository.KontaktRufnummerRepository;
+import org.example.kalkulationsprogramm.repository.KundeAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
@@ -45,6 +46,7 @@ import static org.mockito.Mockito.when;
 class RufnummernZuordnungServiceTest {
 
     @Mock KundeRepository kunden;
+    @Mock KundeAnsprechpartnerRepository kundenAnsprechpartner;
     @Mock LieferantenRepository lieferanten;
     @Mock LieferantAnsprechpartnerRepository lieferantenAnsprechpartner;
     @Mock SteuerberaterKontaktRepository steuerberater;
@@ -57,7 +59,7 @@ class RufnummernZuordnungServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new RufnummernZuordnungService(kunden, lieferanten, lieferantenAnsprechpartner, steuerberater, gemerkte,
+        service = new RufnummernZuordnungService(kunden, kundenAnsprechpartner, lieferanten, lieferantenAnsprechpartner, steuerberater, gemerkte,
                 einstellungen, em, clock);
         when(einstellungen.landesvorwahl()).thenReturn("49");
         when(einstellungen.ortsvorwahl()).thenReturn("931");
@@ -366,6 +368,33 @@ class RufnummernZuordnungServiceTest {
         assertThat(v.mitAnsprechpartner(kunde, erika.getNummerNormalisiert())).isSameAs(kunde);
         assertThat(v.mitAnsprechpartner(null, erika.getNummerNormalisiert())).isNull();
         assertThat(v.mitAnsprechpartner(k.mitAnsprechpartner(null), null).ansprechpartner()).isNull();
+    }
+
+    @Test
+    @DisplayName("Kunden-Ansprechpartner: Telefon und Handy erkennen den Kunden samt Person, andere Durchwahl nur den Kunden")
+    void kundenAnsprechpartnerImVerzeichnis() {
+        when(kunden.findeTelefonverzeichnis()).thenReturn(List.<Object[]>of(
+                new Object[]{1L, "Musterbau GmbH", "K-1", "Schweinfurt", "09721 6666-0", null}));
+        when(kundenAnsprechpartner.findeTelefonverzeichnis()).thenReturn(List.<Object[]>of(
+                new Object[]{1L, "Musterbau GmbH", "K-1", "Schweinfurt", "09721 6666-12", "0171 7654321", "Max", "Mustermann"},
+                new Object[]{1L, "Musterbau GmbH", "K-1", "Schweinfurt", "09721 6666-0", null, "Erika", "Zentrale"}));
+        RufnummernZuordnungService.Verzeichnis v = service.frischesVerzeichnis();
+
+        for (String nummer : List.of("09721 666612", "0171 7654321")) {
+            TelefonAnruf a = anruf(nummer);
+            assertThat(service.ordneAutomatischZu(a, v)).as(nummer).isTrue();
+            assertThat(a.getKunde().getId()).as(nummer).isEqualTo(1L);
+            assertThat(v.mitAnsprechpartner(RufnummernZuordnungService.kontaktVon(a), a.getNummerNormalisiert())
+                    .ansprechpartner()).as(nummer).isEqualTo("Max Mustermann");
+        }
+        TelefonAnruf andereDurchwahl = anruf("09721 666677");
+        service.ordneAutomatischZu(andereDurchwahl, v);
+        assertThat(andereDurchwahl.getKunde().getId()).isEqualTo(1L);
+        assertThat(v.mitAnsprechpartner(RufnummernZuordnungService.kontaktVon(andereDurchwahl),
+                andereDurchwahl.getNummerNormalisiert()).ansprechpartner()).isNull();
+        // Kunde und Erika teilen sich die Zentrale: dann ist keine Person gemeint.
+        assertThat(v.finde(service.normalisiere("09721 66660")).kontakte()).singleElement()
+                .extracting(KontaktKurzDto::ansprechpartner).isNull();
     }
 
     @Test

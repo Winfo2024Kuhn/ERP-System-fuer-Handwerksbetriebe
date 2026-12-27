@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.service.ansprechpartner.KundeAnsprechpartnerService;
 import org.example.kalkulationsprogramm.service.nummern.TestNummern;
 import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.AnfrageNotiz;
@@ -68,7 +69,7 @@ class AnfrageFunnelServiceTest {
         antwortFristService = mock(AnfrageAntwortFristService.class);
 
         service = new AnfrageFunnelService(
-                new AnfrageFunnelKunde(kundeRepository, kundennummerService), anfrageRepository,
+                new AnfrageFunnelKunde(kundeRepository, kundennummerService, mock(KundeAnsprechpartnerService.class)), anfrageRepository,
                 anfrageNotizRepository, mitarbeiterRepository, dateiSpeicherService,
                 spamFilterService, bestaetigungVersandService, webPushService, taskExecutor,
                 antwortFristService, TestNummern.anfragen(anfrageRepository)

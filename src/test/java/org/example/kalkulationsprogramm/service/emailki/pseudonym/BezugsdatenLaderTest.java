@@ -3,11 +3,13 @@ package org.example.kalkulationsprogramm.service.emailki.pseudonym;
 import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.Anrede;
 import org.example.kalkulationsprogramm.domain.Kunde;
+import org.example.kalkulationsprogramm.domain.KundeAnsprechpartner;
 import org.example.kalkulationsprogramm.domain.LieferantAnsprechpartner;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.dto.Email.EmailKiBezug;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
+import org.example.kalkulationsprogramm.repository.KundeAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
@@ -22,6 +24,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -36,6 +39,7 @@ class BezugsdatenLaderTest {
     @Mock ProjektRepository projekte;
     @Mock AnfrageRepository anfragen;
     @Mock KundeRepository kunden;
+    @Mock KundeAnsprechpartnerRepository kundenAnsprechpartner;
     @Mock LieferantenRepository lieferanten;
     @Mock LieferantAnsprechpartnerRepository ansprechpartner;
     @Mock MitarbeiterRepository mitarbeiter;
@@ -43,9 +47,9 @@ class BezugsdatenLaderTest {
 
     private static Kunde kunde() {
         Kunde k = new Kunde();
+        k.setId(9L);
         k.setName("Testkunde");
         k.setAnrede(Anrede.FRAU);
-        k.setAnsprechspartner("Karla Testkunde");
         k.setStrasse("Fantasieweg 7");
         k.setPlz("98765");
         k.setOrt("Erfundingen");
@@ -53,6 +57,14 @@ class BezugsdatenLaderTest {
         k.setKundennummer("K-4711");
         k.setKundenEmails(List.of("holzwurm77@example.org"));
         return k;
+    }
+
+    private static KundeAnsprechpartner person(String vorname, String nachname) {
+        KundeAnsprechpartner a = new KundeAnsprechpartner();
+        a.setAnrede(Anrede.FRAU);
+        a.setVorname(vorname);
+        a.setNachname(nachname);
+        return a;
     }
 
     private static List<String> werte(Angabensammler s) {
@@ -66,6 +78,8 @@ class BezugsdatenLaderTest {
         p.setBauvorhaben("Balkon am Fantasieweg");
         p.setAuftragsnummer("2026/10/00077");
         p.setKundenId(kunde());
+        // Umgezogener Alteintrag: ganzer Name im Nachnamen
+        when(kundenAnsprechpartner.findeFuerKunden(eq(Set.of(9L)), any())).thenReturn(List.of(person(null, "Karla Testkunde")));
         when(projekte.findById(1L)).thenReturn(Optional.of(p));
         when(mitarbeiter.findeNamen()).thenReturn(List.<Object[]>of(new Object[] {"Torsten", "Testmeister"}));
 
@@ -116,6 +130,21 @@ class BezugsdatenLaderTest {
         assertThat(werte(lader.lade(new EmailKiBezug(null, null, null, null, List.of("A@stahl.example", "Chef <b@glas.example>", "a@stahl.example")))))
                 .contains("Teststahl", "Testglas", "Verkaufmann", "zentrale@stahl.example");
         verify(ansprechpartner, never()).findeFuerLieferant(any(), any());
+    }
+
+    @Test
+    @DisplayName("Alle Ansprechpartner des Kunden zählen mit: Name, Telefon, Handy, E-Mail")
+    void ansprechpartnerDesKunden() {
+        KundeAnsprechpartner bauleiterin = person("Karla", "Testleiterin");
+        bauleiterin.setTelefon("0999 7654321");
+        bauleiterin.setMobiltelefon("0171 7654321");
+        bauleiterin.setEmail("karla@example.org");
+        when(kunden.findById(9L)).thenReturn(Optional.of(kunde()));
+        when(kundenAnsprechpartner.findeFuerKunden(eq(Set.of(9L)), any()))
+                .thenReturn(List.of(bauleiterin, person("Petra", "Testbuch")));
+
+        assertThat(werte(lader.lade(new EmailKiBezug(null, null, 9L, null, List.of()))))
+                .contains("Karla", "Testleiterin", "0999 7654321", "0171 7654321", "karla@example.org", "Petra", "Testbuch");
     }
 
     @Test

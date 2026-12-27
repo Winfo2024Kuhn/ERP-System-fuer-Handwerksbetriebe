@@ -3,9 +3,9 @@ import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 
 /**
- * Kalender PR B: Geburtstag des Ansprechpartners am Kunden.
+ * Kalender PR B: Geburtstag des Kunden selbst.
  * Ein Ablauf: Akte öffnen -> Bearbeiten -> Geburtstag eintippen -> Aktualisieren ->
- * die Akte zeigt „Geburtstag: 17.12.“ ohne Jahr. /api komplett gestubbt, nur Dummy-Daten.
+ * die Akte zeigt „Geburtstag 17.12.“ ohne Jahr. /api komplett gestubbt, nur Dummy-Daten.
  */
 
 const KUNDE_ID = 7;
@@ -19,7 +19,8 @@ function akte(geburtstag: string | null) {
         id: KUNDE_ID,
         kundennummer: '1007',
         name: 'Muster GmbH',
-        ansprechspartner: 'Max Mustermann',
+        ansprechspartner: null,
+        ansprechpartnerAnzahl: 0,
         geburtstag,
         zahlungsziel: 8,
         kundenEmails: ['max@example.com'],
@@ -57,7 +58,7 @@ async function stubbeKundenApi(page: Page, gespeichert: Record<string, unknown>[
     });
 }
 
-test.describe('Kunde: Geburtstag des Ansprechpartners', () => {
+test.describe('Kunde: eigener Geburtstag', () => {
     test('Geburtstag eintragen, speichern und in der Akte ohne Jahr sehen', async ({ page }, testInfo) => {
         const gespeichert: Record<string, unknown>[] = [];
         await stubbeKundenApi(page, gespeichert);
@@ -66,7 +67,7 @@ test.describe('Kunde: Geburtstag des Ansprechpartners', () => {
 
         await page.getByRole('button', { name: /Bearbeiten/ }).click();
         const feld = page.getByLabel('Geburtstag', { exact: true });
-        await expect(page.getByText('Bei Firmen der Geburtstag des Ansprechpartners. Freiwillig, erscheint im Kalender ohne Alter.')).toBeVisible();
+        await expect(page.getByText(/Anrede und Geburtstag gehören zum Kunden selbst/)).toBeVisible();
         await designPruefung(page, testInfo, 'kunde-geburtstag-formular', {
             primaerAktion: page.getByRole('button', { name: 'Speichern' }),
         });
@@ -77,7 +78,7 @@ test.describe('Kunde: Geburtstag des Ansprechpartners', () => {
         await expect(feld).toHaveText(/17\.12\.1980/);
         await page.getByRole('button', { name: 'Speichern' }).click();
 
-        await expect(page.getByText('Geburtstag: 17.12.')).toBeVisible();
+        await expect(page.getByText('17.12.', { exact: true })).toBeVisible();
         expect(gespeichert).toHaveLength(1);
         expect(gespeichert[0].geburtstag).toBe('1980-12-17');
         await expect(page.getByText(/1980/)).toHaveCount(0);
@@ -89,7 +90,7 @@ test.describe('Kunde: Geburtstag des Ansprechpartners', () => {
         await page.getByRole('button', { name: /Bearbeiten/ }).click();
         await expect(page.getByLabel('Geburtstag', { exact: true })).toHaveText(/17\.12\.1980/);
         await page.getByRole('button', { name: 'Speichern' }).click();
-        await expect(page.getByText('Geburtstag: 17.12.')).toBeVisible();
+        await expect(page.getByText('17.12.', { exact: true })).toBeVisible();
         expect(gespeichert).toHaveLength(2);
         expect(gespeichert[1].geburtstag).toBe('1980-12-17');
     });

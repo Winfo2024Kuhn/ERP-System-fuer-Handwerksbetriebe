@@ -1,9 +1,12 @@
 package org.example.kalkulationsprogramm.repository;
 
 import jakarta.persistence.EntityManager;
+import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.Kunde;
+import org.example.kalkulationsprogramm.domain.KundeAnsprechpartner;
 import org.example.kalkulationsprogramm.domain.LieferantAnsprechpartner;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.domain.Projekt;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +22,8 @@ class KontakteZuAdressenRepositoryTest {
 
     @Autowired KundeRepository kunden;
     @Autowired LieferantenRepository lieferanten;
+    @Autowired ProjektRepository projekte;
+    @Autowired AnfrageRepository anfragen;
     @Autowired EntityManager em;
 
     @Test
@@ -35,6 +40,50 @@ class KontakteZuAdressenRepositoryTest {
         assertThat(treffer).extracting(Kunde::getKundennummer).containsExactlyInAnyOrder("K-1", "K-2");
         assertThat(treffer.stream().flatMap(k -> k.getKundenEmails().stream()))
                 .containsExactlyInAnyOrder("Max.Mustermann@example.com", "max@example.org", "erika@example.com");
+    }
+
+    @Test
+    @DisplayName("Kunden auch über die Adresse eines Ansprechpartners; nur die genaue Adresse, nie die Domain")
+    void kundenUeberAnsprechpartner() {
+        kunde("K-1", "info@musterbau.example");
+        kunde("K-2", "fremd@example.com");
+        Kunde musterbau = kunden.findByKundennummerIgnoreCase("K-1").orElseThrow();
+        for (String mail : List.of("Erika@musterbau.example", "bau@musterbau.example")) {
+            KundeAnsprechpartner person = new KundeAnsprechpartner();
+            person.setKunde(musterbau);
+            person.setNachname("Musterfrau");
+            person.setEmail(mail);
+            em.persist(person);
+        }
+        Projekt projekt = new Projekt();
+        projekt.setBauvorhaben("Halle");
+        projekt.setAuftragsnummer("A-1");
+        projekt.setAnlegedatum(java.time.LocalDate.of(2026, 3, 1));
+        projekt.setBruttoPreis(java.math.BigDecimal.TEN);
+        projekt.setKundenId(musterbau);
+        em.persist(projekt);
+        Anfrage anfrage = new Anfrage();
+        anfrage.setBauvorhaben("Vordach");
+        anfrage.setKunde(musterbau);
+        em.persist(anfrage);
+        em.flush();
+        em.clear();
+
+        assertThat(kunden.findeZuAdressen(List.of("erika@musterbau.example", "bau@musterbau.example")))
+                .extracting(Kunde::getKundennummer).containsExactly("K-1");
+        assertThat(kunden.existsByKundenEmail("ERIKA@musterbau.example")).isTrue();
+        assertThat(kunden.existsByKundenEmail("info@musterbau.example")).isTrue();
+        assertThat(kunden.findByKundenEmailIgnoreCase("erika@MUSTERBAU.example"))
+                .extracting(Kunde::getKundennummer).containsExactly("K-1");
+        assertThat(projekte.findByKundenEmail("erika@musterbau.example")).extracting(Projekt::getBauvorhaben).containsExactly("Halle");
+        assertThat(anfragen.findByKundenEmail("erika@musterbau.example")).extracting(Anfrage::getBauvorhaben).containsExactly("Vordach");
+
+        for (String fremd : List.of("andere@musterbau.example", "musterbau.example", "' OR '1'='1", "%")) {
+            assertThat(kunden.existsByKundenEmail(fremd)).as(fremd).isFalse();
+            assertThat(kunden.findByKundenEmailIgnoreCase(fremd)).as(fremd).isEmpty();
+            assertThat(projekte.findByKundenEmail(fremd)).as(fremd).isEmpty();
+            assertThat(anfragen.findByKundenEmail(fremd)).as(fremd).isEmpty();
+        }
     }
 
     @Test

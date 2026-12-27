@@ -13,10 +13,10 @@ function zeige(kunde: KundeDetail) {
 }
 
 describe('KundenKontaktSpalte – Geburtstag', () => {
-    it('zeigt den Geburtstag beim Ansprechpartner ohne Jahr und ohne Alter', () => {
+    it('zeigt den Geburtstag des Kunden ohne Jahr, getrennt vom Ansprechpartner', () => {
         zeige({ ...KUNDE, geburtstag: '1980-12-17' });
         expect(screen.getByText('Max Mustermann')).toBeInTheDocument();
-        expect(screen.getByText('Geburtstag: 17.12.')).toBeInTheDocument();
+        expect(screen.getByText('17.12.')).toBeInTheDocument();
         expect(screen.queryByText(/1980/)).not.toBeInTheDocument();
     });
 

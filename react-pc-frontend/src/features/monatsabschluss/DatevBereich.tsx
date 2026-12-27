@@ -9,9 +9,8 @@ import { api } from './api';
 import { kategorieName, normalisiereKonfiguration, STUNDENART_TEXT, zugangEingetragen } from './datevRegeln';
 import type { Hinweis, Konfiguration, AuswahlStand, Vorpruefung } from './types';
 
-/** Hier wird DATEV eingerichtet – nur für Admins erreichbar. */
+/** Hier wird DATEV eingerichtet. */
 const DATEV_EINSTELLUNGEN_PFAD = '/einstellungen#zeiterfassung/datev';
-const NUR_ADMIN_HINWEIS = 'DATEV richtet ein Admin unter Einstellungen → Zeiterfassung ein.';
 const linkKlasse = 'inline-flex shrink-0 items-center justify-center gap-2 rounded border border-rose-300 bg-white px-3 py-1.5 text-sm text-rose-700 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-1';
 const text = (error: unknown) => error instanceof Error ? error.message : 'Die Anfrage ist fehlgeschlagen. Bitte erneut versuchen.';
 /** Erklärt kurz, was „Für DATEV exportieren“ tut – und was nicht. */
@@ -36,13 +35,11 @@ const hinweisName = (kategorie: string) => kategorieName(kategorie) ?? (kategori
  * der LODAS-Datei für die bewusst ausgewählten Monatsstände.
  *
  * <p>Eingerichtet wird DATEV nicht mehr hier, sondern unter Einstellungen →
- * Zeiterfassung (nur Admins). Die Konfiguration wird beim Öffnen des
+ * Zeiterfassung. Die Konfiguration wird beim Öffnen des
  * Export-Dialogs jedes Mal frisch gelesen – sie liefert die Version, gegen die
  * der Server Vorprüfung und Export abgleicht.</p>
- *
- * @param darfEinrichten Admin? Dann führt „DATEV einrichten“ zu den Einstellungen, sonst steht dort ein Hinweis.
  */
-export function DatevBereich({ auswahl, mitarbeiter, darfEinrichten }: { auswahl: AuswahlStand[]; mitarbeiter: { id: number; name: string }[]; darfEinrichten: boolean }) {
+export function DatevBereich({ auswahl, mitarbeiter }: { auswahl: AuswahlStand[]; mitarbeiter: { id: number; name: string }[] }) {
     const toast = useToast();
     const [offen, setOffen] = useState(false);
     const [config, setConfig] = useState<Konfiguration | null>(null);
@@ -104,11 +101,10 @@ export function DatevBereich({ auswahl, mitarbeiter, darfEinrichten }: { auswahl
         <div className="flex items-center justify-between gap-4">
             <div><div className="flex items-center gap-1.5"><h2 className="font-semibold">DATEV für das Steuerbüro</h2><DatevExportInfo /></div><p className="text-sm text-slate-500">Stunden als LODAS-Datei übergeben. Keine Lohnberechnung.</p></div>
             <div className="flex shrink-0 items-center gap-2">
-                {darfEinrichten && <Link to={DATEV_EINSTELLUNGEN_PFAD} className={linkKlasse}><Settings aria-hidden="true" className="h-4 w-4" />DATEV einrichten</Link>}
+                <Link to={DATEV_EINSTELLUNGEN_PFAD} className={linkKlasse}><Settings aria-hidden="true" className="h-4 w-4" />DATEV einrichten</Link>
                 <Button variant="outline" size="sm" disabled={!!grund || !!busy} title={grund || undefined} onClick={() => { setOffen(true); setFehler(''); invalidieren(); void laden(); }}><Download aria-hidden="true" className="mr-2 h-4 w-4" />Für DATEV exportieren</Button>
             </div>
         </div>
-        {!darfEinrichten && <p className="text-sm text-slate-500">{NUR_ADMIN_HINWEIS}</p>}
         {grund && <p className="text-sm text-slate-500">{grund}</p>}
         <Dialog aria-label="DATEV-Export prüfen" open={offen} onOpenChange={v => { setOffen(v); if (!v) { invalidieren(); setFehler(''); } }}><DialogContent className="max-w-2xl"><DialogHeader><DialogTitle>DATEV-Export prüfen</DialogTitle></DialogHeader><div className="overflow-y-auto space-y-4 pr-1">
             <p className="text-sm text-slate-600">Nur diese bewusst ausgewählten Monatsstände werden übergeben:</p>
@@ -117,7 +113,7 @@ export function DatevBereich({ auswahl, mitarbeiter, darfEinrichten }: { auswahl
             {zugangFehlt && <div role="note" className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                 <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
                 <div className="space-y-2"><p>Beraternummer und Mandantennummer fehlen noch. Ohne sie nimmt DATEV keine Datei an.</p>
-                    {darfEinrichten ? <Link to={DATEV_EINSTELLUNGEN_PFAD} className="font-medium text-rose-700 underline underline-offset-2 hover:text-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded">Jetzt in den Einstellungen eintragen</Link> : <p>{NUR_ADMIN_HINWEIS}</p>}</div>
+                    <Link to={DATEV_EINSTELLUNGEN_PFAD} className="font-medium text-rose-700 underline underline-offset-2 hover:text-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded">Jetzt in den Einstellungen eintragen</Link></div>
             </div>}
             {grund && <p role="alert">{grund}</p>}{busy && <p role="status">{busy}</p>}{fehler && <p role="alert" className="text-sm text-rose-700">{fehler}</p>}{!config && !busy && <Button variant="outline" onClick={laden}>Einstellungen neu laden</Button>}
             {gueltig && <>{gueltig.gueltig && !gueltig.fehler.length ? <p className="font-medium text-slate-800">Die Vorprüfung ist erfolgreich.</p> : <h4 className="font-medium text-rose-700">Bitte vor dem Export korrigieren</h4>}{hinweise(gueltig.fehler)}{gueltig.ausschluesse.length > 0 && <><h4 className="font-medium">Diese Stunden werden nicht exportiert</h4>{hinweise(gueltig.ausschluesse)}<label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-rose-600" checked={bestaetigt} disabled={!!busy} onChange={e => setBestaetigt(e.target.checked)} />Ich habe die ausgeschlossenen Stunden geprüft und möchte ohne diese Stunden exportieren.</label></>}</>}

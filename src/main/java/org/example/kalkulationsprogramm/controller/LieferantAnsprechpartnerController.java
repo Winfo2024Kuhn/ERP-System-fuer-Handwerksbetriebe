@@ -3,7 +3,7 @@ package org.example.kalkulationsprogramm.controller;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.dto.Lieferant.LieferantAnsprechpartnerDto;
-import org.example.kalkulationsprogramm.dto.Lieferant.LieferantAnsprechpartnerRequestDto;
+import org.example.kalkulationsprogramm.dto.ansprechpartner.AnsprechpartnerFelderDto;
 import org.example.kalkulationsprogramm.service.lieferantansprechpartner.LieferantAnsprechpartnerService;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
@@ -42,14 +42,14 @@ public class LieferantAnsprechpartnerController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public LieferantAnsprechpartnerDto anlegen(@PathVariable @Positive(message = UNGUELTIGE_ID) Long lieferantId,
-                                               @RequestBody LieferantAnsprechpartnerRequestDto eingabe) {
+                                               @RequestBody AnsprechpartnerFelderDto eingabe) {
         return service.anlegen(lieferantId, eingabe);
     }
 
     @PutMapping("/{ansprechpartnerId}")
     public LieferantAnsprechpartnerDto aendern(@PathVariable @Positive(message = UNGUELTIGE_ID) Long lieferantId,
                                                @PathVariable @Positive(message = UNGUELTIGE_ID) Long ansprechpartnerId,
-                                               @RequestBody LieferantAnsprechpartnerRequestDto eingabe) {
+                                               @RequestBody AnsprechpartnerFelderDto eingabe) {
         return service.aendern(lieferantId, ansprechpartnerId, eingabe);
     }
 

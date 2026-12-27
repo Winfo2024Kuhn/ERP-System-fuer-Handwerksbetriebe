@@ -101,7 +101,8 @@ public class EmailTemplateController {
 
     private EmailService.EmailContent renderFallback(String dokumentTyp, EmailTemplateRequest request) {
         // Die festen Texte setzen Anrede + Name zusammen: Briefanrede fertig übergeben, Name leer.
-        String anrede = Briefanrede.briefanrede(Anrede.fromString(request.getAnrede()), request.getKundenName());
+        String anrede = Briefanrede.briefanrede(Anrede.fromString(request.getAnrede()),
+                Briefanrede.angesprochener(request.getAnsprechpartner(), request.getKundenName()));
         String bauvorhaben = request.getBauvorhaben() != null ? request.getBauvorhaben() : "";
         String projektnummer = request.getProjektnummer() != null ? request.getProjektnummer() : "";
         String benutzer = request.getBenutzer() != null ? request.getBenutzer() : "";

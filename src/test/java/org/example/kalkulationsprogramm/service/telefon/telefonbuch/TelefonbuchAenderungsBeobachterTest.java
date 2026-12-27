@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.service.telefon.telefonbuch;
 
 import jakarta.persistence.EntityManagerFactory;
 import org.example.kalkulationsprogramm.domain.Kunde;
+import org.example.kalkulationsprogramm.domain.KundeAnsprechpartner;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.hibernate.event.spi.PostDeleteEvent;
 import org.hibernate.event.spi.PostInsertEvent;
@@ -91,6 +92,18 @@ class TelefonbuchAenderungsBeobachterTest {
         beobachter.onPostUpdate(update(kundePersister, new int[]{7}));
         beobachter.onPostUpdate(update(projektPersister, null));
         verify(planer, times(2)).aenderungGemeldet();
+    }
+
+    @Test
+    @DisplayName("Ansprechpartner eines Kunden: Name und Nummern melden, Notiz und Markierung nicht")
+    void kundenAnsprechpartner() {
+        doReturn(KundeAnsprechpartner.class).when(projektPersister).getMappedClass();
+        when(projektPersister.getPropertyNames()).thenReturn(new String[]{"mobiltelefon", "notiz", "hauptansprechpartner"});
+
+        beobachter.onPostUpdate(update(projektPersister, new int[]{1, 2}));
+        verify(planer, never()).aenderungGemeldet();
+        beobachter.onPostUpdate(update(projektPersister, new int[]{0}));
+        verify(planer, times(1)).aenderungGemeldet();
     }
 
     @Test

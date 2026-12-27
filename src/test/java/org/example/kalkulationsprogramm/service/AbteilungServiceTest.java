@@ -118,7 +118,7 @@ class AbteilungServiceTest {
     @Test
     void benenneUmAendertNurDenNamen() {
         Abteilung a = abteilung(3, "Werkstatt");
-        a.setDarfMonatAbschliessen(true);
+        a.setDarfTelefonSehen(true);
         when(abteilungRepository.findById(3L)).thenReturn(Optional.of(a));
         when(abteilungRepository.existsByNameIgnoreCaseAndIdNot("Schlosserei", 3L)).thenReturn(false);
         when(abteilungRepository.save(a)).thenReturn(a);
@@ -126,7 +126,7 @@ class AbteilungServiceTest {
         Abteilung ergebnis = service.benenneUm(3L, " Schlosserei ");
 
         assertThat(ergebnis.getName()).isEqualTo("Schlosserei");
-        assertThat(ergebnis.getDarfMonatAbschliessen()).isTrue();
+        assertThat(ergebnis.getDarfTelefonSehen()).isTrue();
         // Der Name steht in den E-Mail-Signaturen.
         verify(ereignisse).publishEvent(org.example.kalkulationsprogramm.event.SignaturAngabenGeaendert.abteilung(3L));
     }

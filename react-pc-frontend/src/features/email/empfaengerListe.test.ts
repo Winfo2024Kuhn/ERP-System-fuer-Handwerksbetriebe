@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    enthaeltEmpfaenger, fuegeEmpfaengerHinzu, kaertchenText, teileEingabe, verbindeEmpfaenger, zerlegeEmpfaenger,
+    enthaeltEmpfaenger, fuegeEmpfaengerHinzu, kaertchenText, teileEingabe, verbindeEmpfaenger, zerlegeEmpfaenger, tauscheEmpfaenger
 } from './empfaengerListe';
 
 describe('empfaengerListe', () => {
@@ -38,5 +38,22 @@ describe('empfaengerListe', () => {
             .toEqual({ anzeige: 'erika@example.org', adresse: 'erika@example.org', gueltig: true });
         expect(kaertchenText('max@')).toMatchObject({ anzeige: 'max@', gueltig: false });
         expect(kaertchenText('""')).toEqual({ anzeige: '""', adresse: '""', gueltig: false });
+    });
+});
+
+describe('tauscheEmpfaenger', () => {
+    it('ersetzt nur die vorgeschlagene Adresse, eigene Eingaben bleiben', () => {
+        expect(tauscheEmpfaenger('info@muster.example', ['INFO@muster.example'], 'max@muster.example')).toBe('max@muster.example');
+        expect(tauscheEmpfaenger('info@muster.example, bau@muster.example', ['info@muster.example'], 'max@muster.example'))
+            .toBe('max@muster.example, bau@muster.example');
+    });
+
+    it('ergänzt, wenn der Nutzer selbst eingetragen hat', () => {
+        expect(tauscheEmpfaenger('bau@muster.example', [], 'max@muster.example')).toBe('bau@muster.example, max@muster.example');
+        expect(tauscheEmpfaenger('', ['info@muster.example'], 'max@muster.example')).toBe('max@muster.example');
+    });
+
+    it('nimmt keine Adresse doppelt auf', () => {
+        expect(tauscheEmpfaenger('info@muster.example, max@muster.example', ['info@muster.example'], 'max@muster.example')).toBe('max@muster.example');
     });
 });

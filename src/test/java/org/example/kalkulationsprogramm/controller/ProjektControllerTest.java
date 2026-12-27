@@ -1158,7 +1158,7 @@ class ProjektControllerTest {
                 org.example.kalkulationsprogramm.domain.Kunde kunde = new org.example.kalkulationsprogramm.domain.Kunde();
                 kunde.setName("Landkreis Musterstadt");
                 kunde.setAnrede(anrede);
-                kunde.setAnsprechspartner(ansprechpartner);
+                kunde.uebernimmHauptansprechpartner(ansprechpartner, anrede);
                 Projekt projekt = new Projekt();
                 projekt.setId(42L);
                 projekt.setKundenId(kunde);

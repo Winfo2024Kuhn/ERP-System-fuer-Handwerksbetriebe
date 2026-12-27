@@ -6,7 +6,7 @@ Unter **Vorlagen & Stammdaten → Kunden** stehen alle Kunden des Betriebs. Jede
 
 In **Vorlagen & Stammdaten → Kunden** wird beim Tippen sofort gefiltert:
 
-- „Freitext“ sucht in Name, Kundennummer, Straße, Ort, Ansprechpartner, Telefon und Mobilnummer. Nach E-Mail-Adressen sucht das Feld nicht.
+- „Freitext“ sucht in Name, Kundennummer, Straße, Ort, Telefon, Mobilnummer und E-Mail-Adresse. Auch alle Ansprechpartner werden gefunden: über Name, Aufgabe, Telefon, Handy und E-Mail-Adresse.
 - „Kundennummer“ und „Ort“ grenzen gezielt ein.
 - „Typ“: „Alle (Kunden & Anfrager)“, „Nur Kunden (mit Projekt)“ oder „Nur Anfrager (ohne Projekt)“.
 - „Kundenart“: Privatkunden, Firmen oder öffentliche Auftraggeber.
@@ -22,8 +22,10 @@ Die Kunden stehen als Karten nach Namen sortiert, 12 pro Seite („zurück“ / 
 1. **Vorlagen & Stammdaten → Kunden** → „Neuer Kunde“.
 2. Oben die **Kundenart** wählen: „Privatkunde“, „Firma“ oder „Öffentlicher Auftraggeber“ (Stadt, Gemeinde, Landkreis, Schule). Vorgewählt ist „Privatkunde“.
 3. Den Namen eintragen. Das ist das einzige Pflichtfeld. Je nach Kundenart heißt das Feld „Kundenname“, „Firmenname“ oder „Name der Behörde / Einrichtung“.
-4. Bei Bedarf „Ansprechpartner“, „Anrede“ (für die Begrüßung in E-Mails an den Kunden), „Geburtstag“ (bei Firmen der des Ansprechpartners), Adresse, „Telefon“, „Mobiltelefon“ und „E-Mail-Adressen“ ausfüllen.
+4. Bei Bedarf „Anrede“ und „Geburtstag“ des Kunden selbst, Adresse, „Telefon“, „Mobiltelefon“ und „E-Mail-Adressen“ ausfüllen.
 5. „Speichern“.
+
+Personen beim Kunden trägst du danach in der Kundenakte im [Reiter „Ansprechpartner“](#ansprechpartner-eines-kunden) ein.
 
 - **Kundenart:** Sie legt fest, welche Angaben das Programm braucht und was in die E-Rechnung kommt. Bei „Firma“ und „Öffentlicher Auftraggeber“ ist die Anrede beim Anlegen auf „Firma“ (im Brief „Sehr geehrte Damen und Herren“) vorbelegt und lässt sich ändern.
 - **USt-IdNr.:** nur bei Firmen und öffentlichen Auftraggebern, freiwillig. Sie beginnt mit dem Länderkürzel, z. B. „DE123456789“ (bei deutschen Nummern genau 9 Ziffern). Leerzeichen und Kleinbuchstaben sind egal, das Programm schreibt sie zusammen und groß. Die Nummer kommt in die E-Rechnung. Du brauchst sie bei Kunden im EU-Ausland und bei Bauleistungen an Baubetriebe: Ohne sie lässt sich [§ 13b im Dokument](rechnungen.md#bauleistung-an-baubetrieb--13b) nicht einschalten.
@@ -31,7 +33,8 @@ Die Kunden stehen als Karten nach Namen sortiert, 12 pro Seite („zurück“ / 
 - **Kundennummer:** Mit dem Häkchen „Automatisch“ vergibt das Programm die nächste freie Nummer beim Speichern. Ohne Häkchen eine eigene Nummer eintragen; doppelte Nummern lehnt das Programm ab.
 - **Adresse:** Ab drei Buchstaben im Feld „Straße“ schlägt das Programm Adressen vor. Passt keiner, die Adresse einfach von Hand eintragen.
 - **Telefon:** Ist das Feld leer, schlägt das Programm die Vorwahl zum Ort vor.
-- **Geburtstag:** freiwillig. Ein Tag in der Zukunft lässt sich nicht wählen. Der Geburtstag erscheint im [Kalender](kalender.md) am PC und in der Handy-App, nur mit Tag und Monat, ohne Alter. Wer ihn dort sieht, legt ein Admin unter **Einstellungen → Kalender** fest.
+- **Anrede:** für die Begrüßung in Dokumenten und E-Mails, solange kein Hauptansprechpartner eingetragen ist.
+- **Geburtstag:** freiwillig, der des Kunden selbst. Ansprechpartner haben ihren eigenen. Ein Tag in der Zukunft lässt sich nicht wählen. Der Geburtstag erscheint im [Kalender](kalender.md) am PC und in der Handy-App, nur mit Tag und Monat, ohne Alter. Wer ihn dort sieht, legt ein Admin unter **Einstellungen → Kalender** fest.
 - **E-Mail:** Mit „Hinzufügen“ bis zu fünf Adressen. Ältere E-Mails von diesen Adressen ordnet das Programm danach selbst den Projekten und Anfragen des Kunden zu.
 
 Einen neuen Kunden kann man auch direkt beim Anlegen eines Projekts oder einer Anfrage erfassen („Neuer Kunde“). Kundenart, USt-IdNr. und Leitweg-ID gibt es dort genauso.
@@ -59,13 +62,28 @@ Ein Klick auf einen Kunden unter **Vorlagen & Stammdaten → Kunden** öffnet se
 
 Darunter die Reiter, jeweils mit Anzahl:
 - **E-Mails:** alle E-Mails, die Projekten oder Anfragen des Kunden zugeordnet sind, mit Suche und Filter „Eingang“/„Ausgang“. Antworten sind zu einem Verlauf zusammengefasst; der Verlauf mit der neuesten Nachricht steht oben. Angezeigt werden zuerst 25 Verläufe, „Mehr laden“ holt die nächsten 25 (darunter steht z. B. „25 von 140 angezeigt“). Suche und Filter durchsuchen alle E-Mails, nicht nur die angezeigten; die Suche sucht in Absender, Empfänger, Betreff, Anhangnamen und Text. E-Mails, die noch keinem Projekt und keiner Anfrage zugeordnet sind, stehen hier nicht; die stehen im E-Mail-Center. Neue E-Mails und Antworten schreibt man im Projekt oder in der Anfrage. Das (i) neben dem Filter erklärt das in der Akte.
+- **Ansprechpartner:** die Personen beim Kunden (siehe unten). Bei gesperrten Kunden fehlt der Reiter.
 - **Anrufe:** nur mit dem Recht „Anrufe & Anrufbeantworter“ (siehe unten).
 - **Projekte:** mit „Bezahlt“ / „Offen“ und „Beendet“. Klick öffnet das Projekt.
 - **Anfragen:** Klick öffnet die Anfrage.
 - **Dokumente:** alle Angebote, Auftragsbestätigungen, Rechnungen, Stornos und Mahnungen des Kunden, die neuesten oben. Stornierte Rechnungen tragen „storniert“. Ein Klick öffnet das zugehörige Projekt bzw. die Anfrage.
 - **Notizen:** eigene Notizen zum Kunden.
 
-Rechts stehen die „Kontaktdaten“ (beim Ansprechpartner auch sein Geburtstag, z. B. „Geburtstag: 17.12.“; bei Firmen die USt-IdNr., bei öffentlichen Auftraggebern die Leitweg-ID, fehlt sie, steht dort „Nicht eingetragen“) und unter „Standort“ eine Karte mit der Adresse. Ein Klick auf eine E-Mail-Adresse öffnet das E-Mail-Programm des Rechners, nicht das E-Mail-Center.
+Rechts stehen die „Kontaktdaten“ (darunter der Hauptansprechpartner und der Geburtstag des Kunden, z. B. „17.12.“; bei Firmen die USt-IdNr., bei öffentlichen Auftraggebern die Leitweg-ID, fehlt sie, steht dort „Nicht eingetragen“) und unter „Standort“ eine Karte mit der Adresse. Ein Klick auf eine E-Mail-Adresse öffnet das E-Mail-Programm des Rechners, nicht das E-Mail-Center.
+
+## Ansprechpartner eines Kunden
+
+Ein Kunde kann mehrere Ansprechpartner haben, z. B. „Max Mustermann, Bauleitung“ und „Erika Musterfrau, Einkauf“. In der Kundenansicht, Reiter „Ansprechpartner“:
+
+- „Ansprechpartner hinzufügen“ öffnet das Formular: Anrede, Vorname, „Nachname“ (Pflicht), „Aufgabe“, Telefon, Handy, E-Mail, „Geburtstag“ (freiwillig, erscheint im Kalender ohne Alter) und Notiz. Hat der Kunde eine eigene E-Mail-Endung, reicht bei der E-Mail der Teil vor dem @.
+- Einer ist der „Hauptansprechpartner“. Sein Name und seine Anrede stehen auf neuen Dokumenten und in E-Mails. Der erste Eintrag wird es von selbst; bei den anderen steht „Als Hauptansprechpartner festlegen“.
+- Hat der Hauptansprechpartner keine Anrede, beginnen Briefe und E-Mails mit „Sehr geehrte Damen und Herren“.
+- Der Stift öffnet das Formular zum Ändern, der Papierkorb löscht nach einer Rückfrage. Löschst du den Hauptansprechpartner, rückt niemand nach: Neue Dokumente und E-Mails nehmen dann den Kundennamen, bis du jemanden festlegst.
+- Beim Verschicken von E-Mails lässt sich eine andere Person wählen, siehe [E-Mail-Center](email-center.md#ansprechpartner-beim-kunden-wählen).
+
+Was im Hintergrund passiert: Ruft jemand von einer hier eingetragenen Nummer an, zeigt das Anruf-Fenster den Kunden und den Namen der Person. Ist das FRITZ!Box-Telefonbuch eingeschaltet, stehen die Personen dort ebenfalls. E-Mails von ihren Adressen ordnet das Programm dem Kunden zu. Fertige Dokumente ändern sich nicht.
+
+**Nach dem Update:** Was früher beim Kunden im Feld „Ansprechpartner“ stand, steht jetzt mit Anrede und Geburtstag im Reiter „Ansprechpartner“, der ganze Name im Feld „Nachname“.
 
 ## Notizen zum Kunden
 

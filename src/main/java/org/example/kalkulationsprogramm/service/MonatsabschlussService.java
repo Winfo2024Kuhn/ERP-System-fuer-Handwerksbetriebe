@@ -42,14 +42,14 @@ public class MonatsabschlussService {
     private final MonatsabschlussAuditRepository auditRepository;
     private final MonatsabschlussBerechtigungService berechtigungService;
 
-    /** Stand eines Monats samt Verlauf; ein offener vergangener Monat wird dabei gecacht. */
+    /** Stand eines Monats, auf Wunsch samt Verlauf (nur für Admins); ein offener vergangener Monat wird dabei gecacht. */
     @Transactional
-    public MonatsabschlussDto status(Long id, int jahr, int monat) {
+    public MonatsabschlussDto status(Long id, int jahr, int monat, boolean mitVerlauf) {
         MonatsSaldoService.validiereMonat(id, jahr, monat);
         if (!mitarbeiterRepository.existsById(id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Mitarbeiter nicht gefunden");
         }
-        return statusDto(id, jahr, monat, saldoService.ladeOderBerechne(id, jahr, monat), true);
+        return statusDto(id, jahr, monat, saldoService.ladeOderBerechne(id, jahr, monat), mitVerlauf);
     }
 
     @Transactional

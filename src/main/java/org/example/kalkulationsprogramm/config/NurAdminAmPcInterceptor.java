@@ -29,6 +29,9 @@ public class NurAdminAmPcInterceptor implements HandlerInterceptor {
     }
 
     private static NurAdminAmPc regelFuer(HandlerMethod methode) {
+        if (methode.hasMethodAnnotation(AuchOhneAdminAmPc.class)) {
+            return null;
+        }
         NurAdminAmPc anMethode = methode.getMethodAnnotation(NurAdminAmPc.class);
         return anMethode != null ? anMethode : AnnotatedElementUtils.findMergedAnnotation(methode.getBeanType(), NurAdminAmPc.class);
     }

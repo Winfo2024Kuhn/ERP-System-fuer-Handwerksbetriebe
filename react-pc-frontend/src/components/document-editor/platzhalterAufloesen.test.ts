@@ -49,9 +49,11 @@ describe('loesePlatzhalterAuf: Briefanrede', () => {
         expect(loesePlatzhalterAuf('{{ anrede }}  &nbsp; \n{{ ansprechpartner }},', quelle(kontext))).toBe(erwartet);
     });
 
-    it('nimmt den Wert des zweiten Platzhalters als Namen', () => {
-        const kontext: KontextDaten = { anrede: 'HERR', ansprechpartner: 'Mustermann', kundenName: 'Max Mustermann' };
+    it('nimmt mit Ansprechpartner auch beim Kundennamen dessen Namen, damit nie „Herr Musterbau GmbH“ entsteht', () => {
+        const kontext: KontextDaten = { anrede: 'HERR', ansprechpartner: 'Max Mustermann', kundenName: 'Musterbau GmbH' };
         expect(loesePlatzhalterAuf('{{Anrede}} {{KUNDENNAME}},', quelle(kontext))).toBe('Sehr geehrter Herr Max Mustermann,');
+        expect(loesePlatzhalterAuf('Für {{KUNDENNAME}}', quelle(kontext))).toBe('Für Musterbau GmbH');
+        expect(loesePlatzhalterAuf('{{Anrede}} {{KUNDENNAME}},', quelle({ anrede: 'HERR', kundenName: 'Max Mustermann' }))).toBe('Sehr geehrter Herr Max Mustermann,');
     });
 
     it('{{Anrede}} allein ergibt den Anredetext, nie den Rohwert', () => {

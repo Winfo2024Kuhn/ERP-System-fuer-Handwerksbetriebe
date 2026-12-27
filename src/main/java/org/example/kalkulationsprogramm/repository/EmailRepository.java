@@ -73,7 +73,7 @@ public interface EmailRepository extends JpaRepository<Email, Long> {
 
   /**
    * Findet alle unzugeordneten Emails von BEKANNTEN Kunden
-   * (deren Absender-Adresse EXAKT in kunden_emails, anfrage_kunden_emails oder
+   * (deren Absender-Adresse EXAKT in kunden_emails, kunde_ansprechpartner, anfrage_kunden_emails oder
    * projekt_kunden_emails vorkommt).
    * Filtert Newsletter-Mails heraus.
    * Zusätzlich: Email-Sendedatum muss innerhalb von ±1 Monat zum Anlegedatum oder

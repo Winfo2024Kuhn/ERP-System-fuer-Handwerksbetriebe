@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.service.lieferantansprechpartner;
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.LieferantAnsprechpartner;
 import org.example.kalkulationsprogramm.dto.Lieferant.LieferantAnsprechpartnerKurzDto;
+import org.example.kalkulationsprogramm.mapper.AnsprechpartnerMapper;
 import org.example.kalkulationsprogramm.mapper.LieferantAnsprechpartnerMapper;
 import org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerRepository;
 import org.springframework.stereotype.Service;
@@ -63,7 +64,7 @@ public class LieferantAnsprechpartnerUebersicht {
         if (sortiert.isEmpty()) {
             return null;
         }
-        String erster = LieferantAnsprechpartnerMapper.anzeigename(sortiert.getFirst());
+        String erster = AnsprechpartnerMapper.anzeigename(sortiert.getFirst());
         return sortiert.size() > 1 ? erster + " +" + (sortiert.size() - 1) : erster;
     }
 

@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.service.telefon.telefonbuch;
 import org.example.kalkulationsprogramm.domain.Anrede;
 import org.example.kalkulationsprogramm.domain.TelefonbuchQuelle;
 import org.example.kalkulationsprogramm.repository.KontaktRufnummerRepository;
+import org.example.kalkulationsprogramm.repository.KundeAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
@@ -40,6 +41,7 @@ class TelefonbuchSollListeTest {
     private static final LocalDate HEUTE = LocalDate.of(2026, 10, 21);
 
     @Mock KundeRepository kunden;
+    @Mock KundeAnsprechpartnerRepository kundenAnsprechpartner;
     @Mock LieferantenRepository lieferanten;
     @Mock LieferantAnsprechpartnerRepository lieferantenAnsprechpartner;
     @Mock MitarbeiterRepository mitarbeiter;
@@ -53,7 +55,7 @@ class TelefonbuchSollListeTest {
     void setUp() {
         when(einstellungen.landesvorwahl()).thenReturn("49");
         when(einstellungen.ortsvorwahl()).thenReturn("123");
-        sollListe = new TelefonbuchSollListe(kunden, lieferanten, lieferantenAnsprechpartner, mitarbeiter, steuerberater,
+        sollListe = new TelefonbuchSollListe(kunden, kundenAnsprechpartner, lieferanten, lieferantenAnsprechpartner, mitarbeiter, steuerberater,
                 zusatznummern, einstellungen,
                 Clock.fixed(Instant.parse("2026-10-21T08:00:00Z"), ZoneId.of("Europe/Berlin")));
     }
@@ -118,6 +120,23 @@ class TelefonbuchSollListeTest {
                 TelefonbuchQuelle.MITARBEITER,
                 TelefonbuchQuelle.STEUERBERATER, TelefonbuchQuelle.STEUERBERATER_ANSPRECHPARTNER);
         verify(steuerberater).findeFuerTelefonbuch(HEUTE);
+    }
+
+    @Test
+    @DisplayName("Ansprechpartner der Kunden: eigener Eintrag je Person, „Name (Kunde Firma)“, Telefon und Handy")
+    void kundenAnsprechpartner() {
+        when(kundenAnsprechpartner.findeFuerTelefonbuch()).thenReturn(zeilen(
+                new Object[]{50L, "Erika", "Musterfrau", "0123 666666-12", "0171 5555555", "Muster Bau GmbH"}));
+        when(lieferantenAnsprechpartner.findeFuerTelefonbuch()).thenReturn(zeilen(
+                new Object[]{50L, "Max", "Mustermann", "0123 555555-12", null, "Würth"}));
+
+        Map<Schluessel, TelefonbuchEintrag> soll = sollListe.berechne();
+
+        assertThat(soll.get(new Schluessel(TelefonbuchQuelle.KUNDE_ANSPRECHPARTNER, 50L))).isEqualTo(
+                new TelefonbuchEintrag("Erika Musterfrau (Kunde Muster Bau GmbH)",
+                        List.of(n("012366666612", NummerArt.GESCHAEFTLICH), n("01715555555", NummerArt.MOBIL))));
+        assertThat(soll.keySet()).extracting(Schluessel::quelle)
+                .containsExactly(TelefonbuchQuelle.KUNDE_ANSPRECHPARTNER, TelefonbuchQuelle.LIEFERANT_ANSPRECHPARTNER);
     }
 
     @Test

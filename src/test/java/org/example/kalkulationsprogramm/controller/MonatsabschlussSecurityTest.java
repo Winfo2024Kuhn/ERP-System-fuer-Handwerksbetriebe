@@ -47,14 +47,23 @@ class MonatsabschlussSecurityTest {
     @Test @WithMockUser(roles="USER") void rechteOhneMitarbeiterIdUndStatusOhneAbschlussrecht() throws Exception {
         mvc.perform(get(BASE + "/berechtigung")).andExpect(status().isOk()).andExpect(jsonPath("$.darfMonatAbschliessen").value(false));
         mvc.perform(get(BASE + "/1/2025/1")).andExpect(status().isOk());
-        verify(saldo).status(1L, 2025, 1);
+        // Wer abgeschlossen hat, geht nur Admins etwas an: ohne Admin-Rolle kein Verlauf.
+        verify(saldo).status(1L, 2025, 1, false);
+        for (String aktion : List.of("abschliessen", "oeffnen")) {
+            mvc.perform(post(BASE + "/1/2025/1/" + aktion).with(csrf())).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(MonatsabschlussBerechtigungService.NUR_ADMIN));
+        }
+        verifyNoMoreInteractions(saldo);
+    }
+    @Test @WithMockUser(roles="ADMIN") void adminSiehtDenVerlauf() throws Exception {
+        mvc.perform(get(BASE + "/1/2025/1")).andExpect(status().isOk());
+        verify(saldo).status(1L, 2025, 1, true);
     }
     @Test void rechteAusEchtemSessionPrincipal() throws Exception {
         var m = new Mitarbeiter(); m.setId(9L);
-        var a = new Abteilung(); a.setDarfMonatAbschliessen(true); m.setAbteilungen(Set.of(a));
         var p = new FrontendUserProfile(); p.setMitarbeiter(m);
         when(profiles.findById(70L)).thenReturn(Optional.of(p));
-        var principal = new FrontendUserPrincipal(70L, "test@example.com", "Max Mustermann", "", true, Set.of());
+        var principal = new FrontendUserPrincipal(70L, "test@example.com", "Max Mustermann", "", true, Set.of(FrontendUserRole.ADMIN));
         mvc.perform(get(BASE + "/berechtigung").with(user(principal)).param("mitarbeiterId", "123"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.darfMonatAbschliessen").value(true));
         verify(profiles).findById(70L);
@@ -62,20 +71,21 @@ class MonatsabschlussSecurityTest {
     @Test @WithMockUser(roles="ADMIN") void csrfIstPflichtAuchFuerAdmin() throws Exception {
         mvc.perform(post(BASE + "/1/2025/1/abschliessen")).andExpect(status().isForbidden());
         mvc.perform(post(BASE + "/1/2025/1/oeffnen")).andExpect(status().isForbidden());
-        mvc.perform(put("/api/abteilungen/1/berechtigungen").contentType("application/json").content("{\"darfMonatAbschliessen\":true}"))
+        mvc.perform(put("/api/abteilungen/1/berechtigungen").contentType("application/json").content("{\"darfTelefonSehen\":true}"))
             .andExpect(status().isForbidden());
         verifyNoInteractions(saldo, abteilungen);
     }
     @Test @WithMockUser(roles="USER") void berechtigungsPutIstAdministrativGeschuetzt() throws Exception {
-        mvc.perform(put("/api/abteilungen/1/berechtigungen").with(csrf()).contentType("application/json").content("{\"darfMonatAbschliessen\":true}"))
+        mvc.perform(put("/api/abteilungen/1/berechtigungen").with(csrf()).contentType("application/json").content("{\"darfTelefonSehen\":true}"))
             .andExpect(status().isForbidden());
         verifyNoInteractions(abteilungen);
     }
-    @Test @WithMockUser(roles="ADMIN") void adminKannAbschlussflagExplizitSetzen() throws Exception {
+    @Test @WithMockUser(roles="ADMIN") void abteilungsHakenFuerMonatsabschlussGibtEsNichtMehr() throws Exception {
         var a = new Abteilung(); a.setId(1L); a.setName("Testabteilung");
         when(abteilungen.findById(1L)).thenReturn(Optional.of(a));
-        mvc.perform(put("/api/abteilungen/1/berechtigungen").with(csrf()).contentType("application/json").content("{\"darfMonatAbschliessen\":true}"))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.darfMonatAbschliessen").value(true));
+        mvc.perform(put("/api/abteilungen/1/berechtigungen").with(csrf()).contentType("application/json").content("{\"darfTelefonSehen\":true}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.darfTelefonSehen").value(true))
+            .andExpect(jsonPath("$.darfMonatAbschliessen").doesNotExist());
         verify(abteilungen).save(a);
     }
 }

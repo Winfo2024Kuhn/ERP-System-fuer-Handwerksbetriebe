@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.Anrede;
 import org.example.kalkulationsprogramm.domain.TelefonbuchQuelle;
 import org.example.kalkulationsprogramm.repository.KontaktRufnummerRepository;
+import org.example.kalkulationsprogramm.repository.KundeAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
@@ -25,7 +26,7 @@ import java.util.Map;
 /**
  * Berechnet aus der Datenbank, was im FRITZ!Box-Telefonbuch „ERP-Kontakte“ stehen soll.
  * <p>
- * Dabei sind: Kunden (ohne gesperrte und anonymisierte), aktive Lieferanten samt
+ * Dabei sind: Kunden (ohne gesperrte und anonymisierte) und aktive Lieferanten, jeweils samt
  * Ansprechpartnern (eigener Eintrag je Person, „Max Mustermann (Lieferant Würth)“, mit
  * Telefon und Handy), aktive Mitarbeiter, aktive und nicht abgelaufene Steuerberater samt
  * Ansprechpartnern (eigener Eintrag je Person). Gemerkte Zusatznummern hängen am jeweiligen Kunden,
@@ -48,6 +49,7 @@ public class TelefonbuchSollListe {
     static final int MAX_NUMMER = 32;
 
     private final KundeRepository kundeRepository;
+    private final KundeAnsprechpartnerRepository kundeAnsprechpartnerRepository;
     private final LieferantenRepository lieferantenRepository;
     private final LieferantAnsprechpartnerRepository lieferantAnsprechpartnerRepository;
     private final MitarbeiterRepository mitarbeiterRepository;
@@ -60,7 +62,7 @@ public class TelefonbuchSollListe {
     public record Schluessel(TelefonbuchQuelle quelle, long id) {
     }
 
-    /** Soll-Einträge in fester Reihenfolge (Kunden, Lieferanten samt Ansprechpartnern, Mitarbeiter, Steuerberater). */
+    /** Soll-Einträge in fester Reihenfolge (Kunden und Lieferanten samt Ansprechpartnern, Mitarbeiter, Steuerberater). */
     @Transactional(readOnly = true)
     public Map<Schluessel, TelefonbuchEintrag> berechne() {
         Sammler s = new Sammler(telefonEinstellungen.landesvorwahl(), telefonEinstellungen.ortsvorwahl());
@@ -76,6 +78,8 @@ public class TelefonbuchSollListe {
             s.nummer(new Schluessel(TelefonbuchQuelle.KUNDE, (Long) z[0]), (String) z[1], "Kunde",
                     (String) z[3], festnetzArtKunde((Anrede) z[2]));
         }
+        ansprechpartner(s, TelefonbuchQuelle.KUNDE_ANSPRECHPARTNER, "Kunde",
+                kundeAnsprechpartnerRepository.findeFuerTelefonbuch());
         for (Object[] z : lieferantenRepository.findeFuerTelefonbuch()) {
             Schluessel l = new Schluessel(TelefonbuchQuelle.LIEFERANT, (Long) z[0]);
             s.nummer(l, (String) z[1], "Lieferant", (String) z[2], NummerArt.GESCHAEFTLICH);
@@ -85,14 +89,8 @@ public class TelefonbuchSollListe {
             s.nummer(new Schluessel(TelefonbuchQuelle.LIEFERANT, (Long) z[0]), (String) z[1], "Lieferant",
                     (String) z[2], NummerArt.GESCHAEFTLICH);
         }
-        for (Object[] z : lieferantAnsprechpartnerRepository.findeFuerTelefonbuch()) {
-            Schluessel p = new Schluessel(TelefonbuchQuelle.LIEFERANT_ANSPRECHPARTNER, (Long) z[0]);
-            String person = vollerName((String) z[1], (String) z[2]);
-            String lieferant = bereinige((String) z[5]);
-            String art = lieferant.isEmpty() ? "Lieferant" : "Lieferant " + lieferant;
-            s.nummer(p, person, art, (String) z[3], NummerArt.GESCHAEFTLICH);
-            s.nummer(p, person, art, (String) z[4], NummerArt.MOBIL);
-        }
+        ansprechpartner(s, TelefonbuchQuelle.LIEFERANT_ANSPRECHPARTNER, "Lieferant",
+                lieferantAnsprechpartnerRepository.findeFuerTelefonbuch());
         for (Object[] z : mitarbeiterRepository.findeFuerTelefonbuch()) {
             Schluessel m = new Schluessel(TelefonbuchQuelle.MITARBEITER, (Long) z[0]);
             String name = vollerName((String) z[1], (String) z[2]);
@@ -115,6 +113,21 @@ public class TelefonbuchSollListe {
                     (String) z[3], NummerArt.GESCHAEFTLICH);
         }
         return s.ergebnis();
+    }
+
+    /**
+     * Ansprechpartner von Kunden bzw. Lieferanten, je Person ein Eintrag:
+     * Zeilen {@code [id, vorname, nachname, telefon, mobiltelefon, firmenname]}.
+     */
+    private static void ansprechpartner(Sammler s, TelefonbuchQuelle quelle, String kontaktart, List<Object[]> zeilen) {
+        for (Object[] z : zeilen) {
+            Schluessel p = new Schluessel(quelle, (Long) z[0]);
+            String person = vollerName((String) z[1], (String) z[2]);
+            String firma = bereinige((String) z[5]);
+            String art = firma.isEmpty() ? kontaktart : kontaktart + " " + firma;
+            s.nummer(p, person, art, (String) z[3], NummerArt.GESCHAEFTLICH);
+            s.nummer(p, person, art, (String) z[4], NummerArt.MOBIL);
+        }
     }
 
     /** Firmen und „Damen und Herren“ sind geschäftlich, Personen und Familien privat. */

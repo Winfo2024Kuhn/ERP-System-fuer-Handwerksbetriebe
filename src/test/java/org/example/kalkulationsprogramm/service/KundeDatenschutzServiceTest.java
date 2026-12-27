@@ -40,6 +40,7 @@ import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.repository.SprachnachrichtRepository;
 import org.example.kalkulationsprogramm.repository.TelefonAnrufRepository;
+import org.example.kalkulationsprogramm.service.ansprechpartner.KundeAnsprechpartnerService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -66,6 +67,7 @@ class KundeDatenschutzServiceTest {
     @Mock KundeLoeschprotokollRepository protokollRepository;
     @Mock DokumentFreigabeRepository freigabeRepository;
     @Mock ProjektDokumentRepository projektDokumentRepository;
+    @Mock KundeAnsprechpartnerService ansprechpartnerService;
     @InjectMocks KundeDatenschutzService service;
 
     private Kunde kunde() {
@@ -76,7 +78,6 @@ class KundeDatenschutzServiceTest {
         kunde.setStrasse("Musterweg 1");
         kunde.setTelefon("0931 123456");
         kunde.setMobiltelefon("0170 1234567");
-        kunde.setAnsprechspartner("Erika Musterfrau");
         kunde.setGeburtstag(LocalDate.of(1980, 12, 17));
         kunde.setUstIdNr("DE123456789");
         kunde.setLeitwegId("08111000-33");
@@ -319,7 +320,7 @@ class KundeDatenschutzServiceTest {
             assertThat(kunde.getGeburtstag()).isNull();
             assertThat(kunde.getTelefon()).isNull();
             assertThat(kunde.getMobiltelefon()).isNull();
-            assertThat(kunde.getAnsprechspartner()).isNull();
+            verify(ansprechpartnerService).entferneAlle(kunde);
             assertThat(kunde.getKundenEmails()).isEmpty();
             assertThat(projekt.getKundenEmails()).isEmpty();
             assertThat(anfrage.getKundenEmails()).isEmpty();
@@ -471,7 +472,7 @@ class KundeDatenschutzServiceTest {
             assertThat(kunde.getPlz()).isNull();
             assertThat(kunde.getOrt()).isNull();
             assertThat(kunde.getTelefon()).isNull();
-            assertThat(kunde.getAnsprechspartner()).isNull();
+            verify(ansprechpartnerService, org.mockito.Mockito.atLeastOnce()).entferneAlle(kunde);
             assertThat(kunde.getGeburtstag()).isNull();
             assertThat(kunde.getKundenEmails()).isEmpty();
             assertThat(kunde.getKundennummer()).isEqualTo("1007");

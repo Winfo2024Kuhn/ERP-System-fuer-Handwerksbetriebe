@@ -17,7 +17,6 @@ const EMPTY_KUNDE: KundeDetail = {
     kundennummer: '',
     name: '',
     anrede: '',
-    ansprechspartner: '',
     geburtstag: null,
     strasse: '',
     plz: '',
@@ -133,6 +132,22 @@ export const Kundeneditor: React.FC = () => {
         neuLaden();
     };
 
+    // Mehrere schnelle Wechsel des Hauptansprechpartners: Nur die letzte Antwort zählt.
+    const neuLadeRunde = useRef(0);
+    const handleAkteNeuLaden = async () => {
+        if (!selectedKunde) return;
+        const { id } = selectedKunde;
+        const runde = ++neuLadeRunde.current;
+        const detail = await ladeDetail(id);
+        if (runde !== neuLadeRunde.current) return;
+        if (!detail) {
+            toast.error('Der Kunde konnte nicht neu geladen werden. Name und Anrede oben sind noch der alte Stand.');
+            return;
+        }
+        setSelectedKunde(prev => (prev?.id === id ? detail : prev));
+        neuLaden();
+    };
+
     // Immer die volle Akte bearbeiten: Der Listeneintrag hat z. B. keinen Geburtstag, Speichern würde ihn löschen.
     const handleEditFromDetail = async () => {
         if (!selectedKunde) return;
@@ -189,6 +204,7 @@ export const Kundeneditor: React.FC = () => {
                     istAdmin={istAdmin}
                     onGeloescht={handleGeloescht}
                     onGesperrt={handleGesperrt}
+                    onNeuLaden={() => void handleAkteNeuLaden()}
                 />
                 {formular}
             </>

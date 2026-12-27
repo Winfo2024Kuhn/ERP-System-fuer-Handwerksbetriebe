@@ -161,8 +161,8 @@ export function TelefonbuchAbgleichEinstellung({ einstellung, telefonAnbindungAk
                         <p>
                             Das ERP legt in der FRITZ!Box ein eigenes Telefonbuch „{telefonbuchName}“ an und hält es aktuell:
                             kurz nach jeder Änderung, beim Start des Servers und jede Nacht. Mit dabei sind Kunden, aktive
-                            Lieferanten und Mitarbeiter sowie Steuerberater mit Ansprechpartnern, aber keine gesperrten
-                            und anonymisierten Kunden.
+                            Lieferanten und Steuerberater, jeweils mit ihren Ansprechpartnern, und aktive Mitarbeiter,
+                            aber keine gesperrten und anonymisierten Kunden.
                         </p>
                     </InfoAbschnitt>
                     <InfoAbschnitt titel="Was bewirkt das?">

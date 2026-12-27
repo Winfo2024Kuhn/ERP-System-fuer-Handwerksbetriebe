@@ -229,27 +229,22 @@ describe('MitarbeiterEditor Task 8 – atomare Arbeitszeit', () => {
         expect(await screen.findByRole('button', { name: /Code erstellen/ })).toBeVisible();
     });
 
-    it('zeigt ohne Recht „Zeiterfassung sehen“ nur einen Hinweis und lädt keine Arbeitszeit', async () => {
+    it.each([[true], [false]])('blendet Arbeitszeit und Zeitkonto ohne Admin aus, lädt nichts und speichert den Rest (Zeiterfassungs-Recht: %s)', async (darf) => {
         const user = userEvent.setup();
-        zeiterfassung.darf = false;
+        auth.isAdmin = false;
+        zeiterfassung.darf = darf;
         renderEditor();
         await user.click(await screen.findByText('Mustermann', { exact: true }));
         await user.click(screen.getByRole('button', { name: 'Bearbeiten' }));
-        expect(await screen.findByText('Arbeitszeit und Zeitkonto pflegt, wer die Zeiterfassung sehen darf.')).toBeVisible();
-        expect(screen.queryByRole('button', { name: /Arbeitszeit (einrichten|ändern|ausschalten)/ })).not.toBeInTheDocument();
-        expect(screen.queryByText('Bitte zuerst die Arbeitszeit einrichten.')).not.toBeInTheDocument();
-        expect(requests.filter(request => request.url.startsWith('/api/zeitverwaltung'))).toHaveLength(0);
-    });
+        expect(await screen.findByText('Mitarbeiter ist im System aktiv und kann sich anmelden')).toBeVisible();
+        expect(screen.queryByText('Arbeitszeit erfassen')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Arbeitszeit (bearbeiten|einrichten|ausschalten)/ })).not.toBeInTheDocument();
 
-    it('lädt keine Arbeitszeit, solange das Recht noch geprüft wird, und zeigt weder Knöpfe noch Hinweis', async () => {
-        const user = userEvent.setup();
-        zeiterfassung.darf = null;
-        renderEditor();
-        await user.click(await screen.findByText('Mustermann', { exact: true }));
-        await user.click(screen.getByRole('button', { name: 'Bearbeiten' }));
-        expect(await screen.findByLabelText('Arbeitszeit wird geladen')).toBeVisible();
-        expect(screen.queryByText(/pflegt, wer die Zeiterfassung sehen darf/)).not.toBeInTheDocument();
-        expect(requests.filter(request => request.url.startsWith('/api/zeitverwaltung'))).toHaveLength(0);
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
+        expect(await screen.findByText('Mitarbeiter gespeichert.')).toBeVisible();
+        expect(requests.some(request => request.url === '/api/mitarbeiter/42' && request.init?.method === 'PUT')).toBe(true);
+        expect(requests.filter(request => /zeitkonten/.test(request.url))).toHaveLength(0);
+        expect(screen.queryByText(/Arbeitszeit.* konnten? nicht geladen werden/)).not.toBeInTheDocument();
     });
 
 });

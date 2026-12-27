@@ -6,8 +6,11 @@ import java.util.Optional;
 import org.example.kalkulationsprogramm.domain.Kunde;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import jakarta.persistence.LockModeType;
 
 public interface KundeRepository extends JpaRepository<Kunde, Long>, JpaSpecificationExecutor<Kunde>
 {
@@ -30,7 +33,8 @@ public interface KundeRepository extends JpaRepository<Kunde, Long>, JpaSpecific
     }
 
     /**
-     * Sucht Kunden nach Name, Ansprechpartner, Kundennummer oder E-Mail.
+     * Sucht Kunden nach Name, Hauptansprechpartner, Kundennummer oder eigener E-Mail. Alle Ansprechpartner mit
+     * E-Mail findet {@code KundeAnsprechpartnerRepository#sucheKontakte}.
      */
     @Query("SELECT DISTINCT k FROM Kunde k LEFT JOIN k.kundenEmails e " +
            "WHERE LOWER(k.name) LIKE LOWER(CONCAT('%', :query, '%')) " +
@@ -39,21 +43,34 @@ public interface KundeRepository extends JpaRepository<Kunde, Long>, JpaSpecific
            "OR LOWER(e) LIKE LOWER(CONCAT('%', :query, '%'))")
     List<Kunde> searchByNameOrAnsprechpartnerOrEmail(@Param("query") String query);
 
+    /** Lädt einen Kunden und sperrt seine Zeile bis zum Ende der Transaktion (Pflege der Ansprechpartner). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT k FROM Kunde k WHERE k.id = :id")
+    Optional<Kunde> findeZumAendern(@Param("id") Long id);
+
+    /** Genau diese Adresse steht beim Kunden selbst oder bei einem seiner Ansprechpartner. */
+    String HAT_ADRESSE = "(EXISTS (SELECT 1 FROM Kunde m JOIN m.kundenEmails e WHERE m = k AND LOWER(e) = LOWER(:email)) "
+            + "OR EXISTS (SELECT 1 FROM KundeAnsprechpartner a WHERE a.kunde = k AND LOWER(a.email) = LOWER(:email)))";
+
     /**
-     * Prüft ob eine E-Mail-Adresse bei einem Kunden hinterlegt ist.
+     * Prüft, ob eine E-Mail-Adresse bei einem Kunden oder einem seiner Ansprechpartner hinterlegt ist.
      */
-    @Query("SELECT COUNT(k) > 0 FROM Kunde k JOIN k.kundenEmails e WHERE LOWER(e) = LOWER(:email)")
+    @Query("SELECT COUNT(k) > 0 FROM Kunde k WHERE " + HAT_ADRESSE)
     boolean existsByKundenEmail(@Param("email") String email);
 
     /**
-     * Findet Kunden, die diese E-Mail-Adresse hinterlegt haben.
+     * Findet Kunden, die diese E-Mail-Adresse hinterlegt haben – bei sich selbst oder bei einem Ansprechpartner.
      */
-    @Query("SELECT DISTINCT k FROM Kunde k JOIN k.kundenEmails e WHERE LOWER(e) = LOWER(:email)")
+    @Query("SELECT k FROM Kunde k WHERE " + HAT_ADRESSE + " ORDER BY k.id")
     List<Kunde> findByKundenEmailIgnoreCase(@Param("email") String email);
 
-    /** Kunden zu mehreren Adressen (kleingeschrieben) samt allen ihren Adressen in einer Abfrage. */
+    /**
+     * Kunden zu mehreren Adressen (kleingeschrieben, eigene oder die eines Ansprechpartners) samt allen eigenen
+     * Adressen in einer Abfrage.
+     */
     @Query("SELECT DISTINCT k FROM Kunde k LEFT JOIN FETCH k.kundenEmails "
-            + "WHERE k.id IN (SELECT m.id FROM Kunde m JOIN m.kundenEmails e WHERE LOWER(e) IN :adressen)")
+            + "WHERE k.id IN (SELECT m.id FROM Kunde m JOIN m.kundenEmails e WHERE LOWER(e) IN :adressen) "
+            + "OR k.id IN (SELECT a.kunde.id FROM KundeAnsprechpartner a WHERE LOWER(a.email) IN :adressen)")
     List<Kunde> findeZuAdressen(@Param("adressen") java.util.Collection<String> adressen);
 
     /**

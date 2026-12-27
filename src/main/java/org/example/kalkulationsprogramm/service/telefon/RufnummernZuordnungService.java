@@ -12,6 +12,7 @@ import org.example.kalkulationsprogramm.domain.TelefonKontaktZuordenbar;
 import org.example.kalkulationsprogramm.domain.TelefonZuordnung;
 import org.example.kalkulationsprogramm.dto.Telefon.KontaktKurzDto;
 import org.example.kalkulationsprogramm.repository.KontaktRufnummerRepository;
+import org.example.kalkulationsprogramm.repository.KundeAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
@@ -34,13 +35,13 @@ import java.util.Objects;
  * Ordnet Rufnummern Kunden, Lieferanten oder Steuerberatern zu.
  * <p>
  * Gesucht wird in {@code telefon}/{@code mobiltelefon} von Kunden und Lieferanten,
- * in Telefon und Handy der Lieferanten-Ansprechpartner, in der Kanzleinummer und den
+ * in Telefon und Handy ihrer Ansprechpartner, in der Kanzleinummer und den
  * Ansprechpartner-Nummern der Steuerberater sowie in den gemerkten {@link KontaktRufnummer}n.
  * Genau ein Treffer → automatisch zugeordnet; mehrere → Kandidaten zur Auswahl;
  * keiner → "Unbekannt". Von Hand gesetzte Zuordnungen werden nie überschrieben.
  * <p>
- * <b>Ansprechpartner:</b> Nummern von Ansprechpartnern gehören zum Lieferanten bzw. zur
- * Kanzlei. Ruft genau diese Nummer an, nennt {@link Verzeichnis#mitAnsprechpartner} die
+ * <b>Ansprechpartner:</b> Nummern von Ansprechpartnern gehören zum Kunden, Lieferanten
+ * bzw. zur Kanzlei. Ruft genau diese Nummer an, nennt {@link Verzeichnis#mitAnsprechpartner} die
  * Person dazu; teilen sich mehrere Personen (oder Firma und Person) eine Nummer, ist
  * keine Person gemeint. Über eine andere Durchwahl wird nur die Firma erkannt.
  * <p>
@@ -58,6 +59,7 @@ public class RufnummernZuordnungService {
     private static final Duration CACHE_DAUER = Duration.ofSeconds(60);
 
     private final KundeRepository kundeRepository;
+    private final KundeAnsprechpartnerRepository kundeAnsprechpartnerRepository;
     private final LieferantenRepository lieferantenRepository;
     private final LieferantAnsprechpartnerRepository lieferantAnsprechpartnerRepository;
     private final SteuerberaterKontaktRepository steuerberaterRepository;
@@ -118,11 +120,11 @@ public class RufnummernZuordnungService {
         }
 
         /**
-         * Ergänzt einen Steuerberater oder Lieferanten um den Ansprechpartner, bei dem genau
-         * diese Nummer hinterlegt ist. Kunden bleiben unverändert.
+         * Ergänzt einen Kontakt um den Ansprechpartner, bei dem genau diese Nummer hinterlegt ist;
+         * ohne Treffer bleibt er unverändert.
          */
         public KontaktKurzDto mitAnsprechpartner(KontaktKurzDto kontakt, String normalisiert) {
-            if (kontakt == null || KontaktKurzDto.KUNDE.equals(kontakt.typ()) || normalisiert == null) {
+            if (kontakt == null || normalisiert == null) {
                 return kontakt;
             }
             return eintraege.getOrDefault(normalisiert, List.of()).stream()
@@ -360,19 +362,19 @@ public class RufnummernZuordnungService {
             trageEin(v, (String) z[4], k, land, ort);
             v.fuegeHinzu(RufnummerNormalisierer.normalisiere((String) z[5], land, ort), k);
         }
+        for (Object[] z : kundeAnsprechpartnerRepository.findeTelefonverzeichnis()) {
+            trageAnsprechpartnerEin(v, new KontaktKurzDto(KontaktKurzDto.KUNDE, (Long) z[0], (String) z[1],
+                    (String) z[2], (String) z[3]), (String) z[4], (String) z[5],
+                    personOderNull((String) z[6], (String) z[7]), land, ort);
+        }
         for (Object[] z : lieferantenRepository.findeTelefonverzeichnis()) {
             KontaktKurzDto l = new KontaktKurzDto(KontaktKurzDto.LIEFERANT, (Long) z[0], (String) z[1], null, (String) z[2]);
             trageEin(v, (String) z[3], l, land, ort);
             v.fuegeHinzu(RufnummerNormalisierer.normalisiere((String) z[4], land, ort), l);
         }
-        // Die genaue Nummer nennt die Person; über die Stammnummer (andere Durchwahl) nur den Lieferanten.
         for (Object[] z : lieferantAnsprechpartnerRepository.findeTelefonverzeichnis()) {
-            KontaktKurzDto lieferant = new KontaktKurzDto(KontaktKurzDto.LIEFERANT, (Long) z[0], (String) z[1], null,
-                    (String) z[2]);
-            KontaktKurzDto mitPerson = lieferant.mitAnsprechpartner(personOderNull((String) z[5], (String) z[6]));
-            v.fuegeHinzu(RufnummerNormalisierer.normalisiere((String) z[3], land, ort), mitPerson);
-            v.fuegeStammnummerHinzu(RufnummerNormalisierer.stammnummer((String) z[3], land, ort), lieferant);
-            v.fuegeHinzu(RufnummerNormalisierer.normalisiere((String) z[4], land, ort), mitPerson);
+            trageAnsprechpartnerEin(v, new KontaktKurzDto(KontaktKurzDto.LIEFERANT, (Long) z[0], (String) z[1], null,
+                    (String) z[2]), (String) z[3], (String) z[4], personOderNull((String) z[5], (String) z[6]), land, ort);
         }
         for (Object[] z : steuerberaterRepository.findeTelefonverzeichnis()) {
             trageEin(v, (String) z[2], steuerberaterKurz((Long) z[0], (String) z[1]), land, ort);
@@ -406,6 +408,15 @@ public class RufnummernZuordnungService {
     private static void trageEin(Verzeichnis v, String roh, KontaktKurzDto kontakt, String land, String ort) {
         v.fuegeHinzu(RufnummerNormalisierer.normalisiere(roh, land, ort), kontakt);
         v.fuegeStammnummerHinzu(RufnummerNormalisierer.stammnummer(roh, land, ort), kontakt);
+    }
+
+    /** Die genaue Nummer nennt die Person; über die Stammnummer (andere Durchwahl) nur den Kunden bzw. Lieferanten. */
+    private static void trageAnsprechpartnerEin(Verzeichnis v, KontaktKurzDto firma, String telefon, String handy,
+                                                String person, String land, String ort) {
+        KontaktKurzDto mitPerson = firma.mitAnsprechpartner(person);
+        v.fuegeHinzu(RufnummerNormalisierer.normalisiere(telefon, land, ort), mitPerson);
+        v.fuegeStammnummerHinzu(RufnummerNormalisierer.stammnummer(telefon, land, ort), firma);
+        v.fuegeHinzu(RufnummerNormalisierer.normalisiere(handy, land, ort), mitPerson);
     }
 
     private static KontaktKurzDto kontaktVon(KontaktRufnummer r) {

@@ -49,14 +49,17 @@ export interface SendenZustand {
     pflichtanhangFehlt: boolean;
     /** „Text verbessern“ läuft: Sonst ginge der alte Text raus. */
     kiSchreibt: boolean;
+    /** Nach einem Wechsel der Zuordnung stehen Kunde und Empfänger noch nicht fest. */
+    kundeLaedt: boolean;
 }
 
 /** Ob „E-Mail senden“ gesperrt ist und welcher Tooltip den Grund nennt. */
 export function sendenSperre(zustand: SendenZustand, pflichtanhangHinweis?: string): { gesperrt: boolean; hinweis?: string } {
     const gesperrt = zustand.beschaeftigt || zustand.originalAnhaengeLaden || zustand.empfaengerFehlt
         || zustand.betreffFehlt || zustand.anhaengeZuGross || zustand.zuVieleEmpfaenger || zustand.pflichtanhangFehlt
-        || zustand.kiSchreibt;
+        || zustand.kiSchreibt || zustand.kundeLaedt;
     const hinweis = zustand.kiSchreibt ? KI_SCHREIBT_NOCH
+        : zustand.kundeLaedt ? 'Die Kundendaten werden noch geladen.'
         : zustand.zuVieleEmpfaenger ? EINZELVERSAND_ZU_VIELE
         : zustand.pflichtanhangFehlt ? pflichtanhangHinweis
         : zustand.originalAnhaengeLaden ? 'Die Anhänge der Original-Mail werden noch geladen.'

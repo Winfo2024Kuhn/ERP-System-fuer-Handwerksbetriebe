@@ -879,8 +879,7 @@ public class ProjektController {
             // Anrede aus Kunde ableiten
             Kunde kundeEntity = dokument.getProjekt().getKundenId();
             if (kundeEntity != null) {
-                dto.setAnrede(Briefanrede.briefanrede(
-                        kundeEntity.getAnrede(), kundeEntity.getAnsprechspartner()));
+                dto.setAnrede(Briefanrede.fuer(kundeEntity));
             }
             if (dokument.getProjekt().getProjektProduktkategorien() != null
                     && !dokument.getProjekt().getProjektProduktkategorien().isEmpty()) {

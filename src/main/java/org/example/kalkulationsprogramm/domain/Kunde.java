@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.domain;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -34,7 +35,19 @@ public class Kunde {
     @Column(length = 20)
     private Anrede anrede;
 
+    /**
+     * „Vorname Nachname“ des Hauptansprechpartners, {@code null} = keiner. Abgeleitet: Gepflegt werden die
+     * Personen in {@link KundeAnsprechpartner}, geschrieben wird hier nur über {@link #uebernimmHauptansprechpartner}.
+     */
+    @Setter(AccessLevel.NONE)
+    @Column(length = 400)
     private String ansprechspartner;
+
+    /** Anrede des Hauptansprechpartners, abgeleitet wie {@link #ansprechspartner}; {@code null} = keine eingetragen. */
+    @Setter(AccessLevel.NONE)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "ansprechpartner_anrede", length = 32)
+    private Anrede ansprechpartnerAnrede;
 
     /** Privatkunde, Firma oder öffentlicher Auftraggeber (V470). Neue Kunden sind Privatkunden. */
     @Enumerated(EnumType.STRING)
@@ -49,7 +62,7 @@ public class Kunde {
     @Column(name = "leitweg_id", length = 46)
     private String leitwegId;
 
-    /** Geburtstag (bei Firmen der des Ansprechpartners); erscheint im Kalender ohne Jahr und Alter. */
+    /** Geburtstag des Kunden selbst (Ansprechpartner haben einen eigenen); erscheint im Kalender ohne Jahr und Alter. */
     private LocalDate geburtstag;
 
     private String strasse;
@@ -90,6 +103,27 @@ public class Kunde {
     /** Nach Fristende anonymisiert (Name/Anschrift entfernt). {@code null} = nicht anonymisiert. */
     @Column(name = "anonymisiert_am")
     private LocalDateTime anonymisiertAm;
+
+    /**
+     * Übernimmt Name und Anrede des Hauptansprechpartners. Nur {@code KundeAnsprechpartnerService} ruft das auf –
+     * nie Client-Eingaben, sonst passen Kunde und Ansprechpartner nicht mehr zusammen.
+     *
+     * @param name leer oder {@code null} = der Kunde hat keinen Hauptansprechpartner
+     */
+    public void uebernimmHauptansprechpartner(String name, Anrede seineAnrede) {
+        boolean keiner = name == null || name.isBlank();
+        ansprechspartner = keiner ? null : name.strip();
+        ansprechpartnerAnrede = keiner ? null : seineAnrede;
+    }
+
+    /**
+     * Anrede fürs Anschreiben – die eine Regel für Dokumente und Mails: Mit Hauptansprechpartner zählt nur dessen
+     * Anrede ({@code null} = „Damen und Herren“), sonst die des Kunden. So entsteht nie „Sehr geehrter Herr“
+     * vor dem Namen einer Ansprechpartnerin.
+     */
+    public Anrede anredeAnschreiben() {
+        return ansprechspartner == null || ansprechspartner.isBlank() ? anrede : ansprechpartnerAnrede;
+    }
 
     public boolean istGesperrt() {
         return gesperrtAm != null;

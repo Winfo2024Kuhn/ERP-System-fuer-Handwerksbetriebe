@@ -7,19 +7,21 @@ import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.KundenArt;
 import org.example.kalkulationsprogramm.dto.Anfrage.AnfrageFunnelRequestDto;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
+import org.example.kalkulationsprogramm.service.ansprechpartner.KundeAnsprechpartnerService;
 import org.example.kalkulationsprogramm.util.Telefonnummer;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
 
 /**
- * Kunde zu einer Website-Anfrage ({@link AnfrageFunnelService}): Bestandskunde über die E-Mail-Adresse,
+ * Kunde zu einer Website-Anfrage ({@link AnfrageFunnelService}): Bestandskunde über die E-Mail-Adresse
+ * (seine eigene oder die eines Ansprechpartners),
  * sonst ein neuer Kunde. Läuft in der Transaktion des Aufrufers.
  *
  * <ul>
  * <li><b>Neuer Kunde</b>: Kundenart aus dem Formular (fehlt oder unbekannt → Privatkunde). Firma und
- * öffentlicher Auftraggeber heißen wie die Firma, Vor- und Nachname werden Ansprechpartner; Privatkunden
- * heißen wie die Person. Keine USt-IdNr. aus der Website – die trägt das Büro im ERP nach.</li>
+ * öffentlicher Auftraggeber heißen wie die Firma, die Person wird Hauptansprechpartner; Privatkunden
+ * heißen wie die Person, die auch dort Hauptansprechpartner wird. Keine USt-IdNr. aus der Website – die trägt das Büro im ERP nach.</li>
  * <li><b>Bestandskunde</b>: Name und Kundenart bleiben; nur eine fehlende Telefonnummer wird ergänzt.</li>
  * </ul>
  *
@@ -32,12 +34,14 @@ class AnfrageFunnelKunde {
 
     private final KundeRepository kundeRepository;
     private final KundennummerService kundennummerService;
+    private final KundeAnsprechpartnerService ansprechpartnerService;
 
     Kunde findeOderErstelle(AnfrageFunnelRequestDto dto, String email) {
         String telefon = Telefonnummer.ohneReineVorwahl(dto.getTelefon());
         List<Kunde> bestand = kundeRepository.findByKundenEmailIgnoreCase(email);
         if (!bestand.isEmpty()) {
-            Kunde existing = bestand.get(0);
+            // Der eigene Eintrag geht vor: Die Adresse kann auch bei einem Ansprechpartner eines anderen Kunden stehen.
+            Kunde existing = bestand.stream().filter(k -> hatEigeneAdresse(k, email)).findFirst().orElse(bestand.get(0));
             // Eine reine Vorwahl im Bestand zählt als leer und darf überschrieben werden.
             if (Telefonnummer.ohneReineVorwahl(existing.getTelefon()) == null && telefon != null) {
                 existing.setTelefon(telefon);
@@ -51,7 +55,6 @@ class AnfrageFunnelKunde {
         neu.setKundennummer(kundennummerService.reserviereNaechsteKundennummer());
         neu.setKundenart(art);
         neu.setName(art.istGeschaeftskunde() ? dto.getFirmenname().trim() : person);
-        neu.setAnsprechspartner(person);
         neu.setTelefon(telefon);
         AnfrageFunnelAdresse rechnungsadresse = AnfrageFunnelAdresse.parse(rechnungsAnschriftRoh(dto));
         neu.setStrasse(rechnungsadresse.strasse());
@@ -62,7 +65,13 @@ class AnfrageFunnelKunde {
         emails.add(email);
         neu.setKundenEmails(emails);
 
-        return kundeRepository.save(neu);
+        Kunde gespeichert = kundeRepository.save(neu);
+        ansprechpartnerService.legeErstenAn(gespeichert, dto.getVorname().trim(), dto.getNachname().trim());
+        return gespeichert;
+    }
+
+    private static boolean hatEigeneAdresse(Kunde kunde, String email) {
+        return kunde.getKundenEmails() != null && kunde.getKundenEmails().stream().anyMatch(email::equalsIgnoreCase);
     }
 
     /**

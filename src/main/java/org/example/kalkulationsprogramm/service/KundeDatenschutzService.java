@@ -34,6 +34,7 @@ import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.repository.SprachnachrichtRepository;
 import org.example.kalkulationsprogramm.repository.TelefonAnrufRepository;
+import org.example.kalkulationsprogramm.service.ansprechpartner.KundeAnsprechpartnerService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,7 +49,7 @@ import lombok.extern.slf4j.Slf4j;
  *
  * <ul>
  *   <li><b>Löschen:</b> nur, wenn keine Projekte, Anfragen, Angebote oder Rechnungen an ihm hängen.
- *       Notizen, E-Mail-Adressen und weitere Rufnummern gehen mit; Termine, Anrufe und
+ *       Ansprechpartner, Notizen, E-Mail-Adressen und weitere Rufnummern gehen mit; Termine, Anrufe und
  *       Sprachnachrichten bleiben und verlieren nur den Bezug zum Kunden.</li>
  *   <li><b>Datenschutz-Sperre</b> (Art. 18 DSGVO): Hängen solche Unterlagen dran, müssen sie aufbewahrt
  *       werden (§ 147 AO, § 257 HGB). Dann wird alles gelöscht, was nicht aufbewahrt werden muss,
@@ -110,6 +111,7 @@ public class KundeDatenschutzService {
     private final KundeLoeschprotokollRepository protokollRepository;
     private final DokumentFreigabeRepository freigabeRepository;
     private final ProjektDokumentRepository projektDokumentRepository;
+    private final KundeAnsprechpartnerService ansprechpartnerService;
 
     /** Was hängt am Kunden, und bis wann müsste bei einer Sperre aufbewahrt werden? */
     @Transactional(readOnly = true)
@@ -141,7 +143,7 @@ public class KundeDatenschutzService {
                     + "noch Unterlagen an ihm hängen (" + String.join(", ", pruefung.hindernisse()) + "). "
                     + "Nutze stattdessen „Daten löschen und sperren“.");
         }
-        entferneNebendaten(kundeId);
+        entferneNebendaten(kunde);
         // Kunde.projekts ist leer (geprüft): das CascadeType.ALL dort kann nichts mitreißen.
         kundeRepository.delete(kunde);
         protokolliere(kunde, KundeLoeschAktion.GELOESCHT, null, null, benutzer);
@@ -176,13 +178,12 @@ public class KundeDatenschutzService {
 
         kunde.setTelefon(null);
         kunde.setMobiltelefon(null);
-        kunde.setAnsprechspartner(null);
         kunde.setGeburtstag(null);
         kunde.getKundenEmails().clear();
         // Die Adressen an Projekten und Anfragen ordnen sonst weiter neue Mails zu.
         unterlagen.projekte().forEach(p -> p.getKundenEmails().clear());
         unterlagen.anfragen().forEach(a -> a.getKundenEmails().clear());
-        entferneNebendaten(kundeId);
+        entferneNebendaten(kunde);
 
         kunde.setGesperrtAm(LocalDateTime.now());
         kunde.setAufbewahrenBis(pruefung.aufbewahrenBis());
@@ -224,7 +225,7 @@ public class KundeDatenschutzService {
         kunde.setOrt(null);
         kunde.setTelefon(null);
         kunde.setMobiltelefon(null);
-        kunde.setAnsprechspartner(null);
+        ansprechpartnerService.entferneAlle(kunde);
         kunde.setGeburtstag(null);
         // Bei Einzelunternehmern personenbezogen; die Kundenart bleibt (keine Person dahinter).
         kunde.setUstIdNr(null);
@@ -418,10 +419,12 @@ public class KundeDatenschutzService {
     }
 
     /**
-     * Notizen und weitere Rufnummern weg; Termine, Anrufe und Sprachnachrichten verlieren nur den Kundenbezug.
+     * Ansprechpartner, Notizen und weitere Rufnummern weg; Termine, Anrufe und Sprachnachrichten verlieren nur den Kundenbezug.
      * Rückmelde-Termine zu Website-Anfragen bekommen vorher einen neutralen Titel ohne Namen.
      */
-    private void entferneNebendaten(Long kundeId) {
+    private void entferneNebendaten(Kunde kunde) {
+        Long kundeId = kunde.getId();
+        ansprechpartnerService.entferneAlle(kunde);
         notizRepository.loescheAlleVonKunde(kundeId);
         rufnummerRepository.loescheAlleVonKunde(kundeId);
         kalenderRepository.neutralisiereRueckmeldeTermine(kundeId);

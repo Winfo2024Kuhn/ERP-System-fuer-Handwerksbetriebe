@@ -115,4 +115,16 @@ class EmailTemplateControllerBriefanredeTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.body", Matchers.startsWith("Sehr geehrte Damen und Herren,<br><br>")));
     }
+
+    @Test
+    @DisplayName("Mit Ansprechpartner geht die Anrede an ihn – in der DB-Vorlage und im Fallback")
+    void ansprechpartnerWirdAngesprochen() throws Exception {
+        standardVorlage();
+        sende("{\"dokumentTyp\":\"RECHNUNG\",\"anrede\":\"FRAU\",\"kundenName\":\"Musterbau GmbH\",\"ansprechpartner\":\"Erika Musterfrau\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.body").value("<p>Sehr geehrte Frau Erika Musterfrau,</p>"));
+        sende("{\"dokumentTyp\":\"ANGEBOT\",\"anrede\":\"FRAU\",\"kundenName\":\"Musterbau GmbH\",\"ansprechpartner\":\"Erika Musterfrau\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.body", Matchers.startsWith("Sehr geehrte Frau Erika Musterfrau,<br><br>")));
+    }
 }

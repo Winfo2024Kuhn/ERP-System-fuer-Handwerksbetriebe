@@ -373,7 +373,11 @@ Wartungsläufe ohne Knopf im Frontend, Aufruf siehe `ADMIN_ENDPUNKTE.md`.
 | `POST` | `/{id}/notizen` | Notiz anlegen |
 | `DELETE` | `/{id}/notizen/{notizId}` | Notiz löschen |
 
-Feld `geburtstag` (`YYYY-MM-DD` oder `null`): schreiben über Anlegen/Ändern (`POST /`, `PUT /{id}`), lesen nur in den Details (`GET /{id}`, auch die Antworten von Datenschutz-Sperre und Anonymisieren) – Datenminimierung: Suche/Liste, die Antwort von Anlegen/Ändern und der Kunde in Projekt-Antworten tragen ihn nicht; bei Firmen der Geburtstag des Ansprechpartners. Ein Datum in der Zukunft → 400 („Der Geburtstag darf nicht in der Zukunft liegen.“ im Feldfehler). Sperren und Anonymisieren (Datenschutz) leeren ihn. Im Kalender erscheint er ohne Jahr (`GET /api/kalender/geburtstage`).
+`q` und `email` suchen auch in allen Ansprechpartnern (`q`: Name, Aufgabe, Telefon, Handy, E-Mail; `email`: Adresse).
+
+**Ansprechpartner in den Antworten (V482):** `ansprechspartner` („Vorname Nachname“ des Hauptansprechpartners oder `null`) ist nur noch lesbar; Anlegen/Ändern übergehen das Feld, gepflegt wird über den `KundeAnsprechpartnerController`. `anredeAnschreiben` ist die Anrede für Briefe und Mails: Gibt es einen Hauptansprechpartner, zählt nur seine (ohne Eintrag `null` = „Sehr geehrte Damen und Herren“), sonst `anrede` des Kunden. Dasselbe liefert `kundenAnrede` in Projekt- und Anfrage-Antworten. `GET /{id}` hat zusätzlich `ansprechpartnerAnzahl`.
+
+Feld `geburtstag` (`YYYY-MM-DD` oder `null`): schreiben über Anlegen/Ändern (`POST /`, `PUT /{id}`), lesen nur in den Details (`GET /{id}`, auch die Antworten von Datenschutz-Sperre und Anonymisieren) – Datenminimierung: Suche/Liste, die Antwort von Anlegen/Ändern und der Kunde in Projekt-Antworten tragen ihn nicht. Ansprechpartner haben ihren eigenen Geburtstag. Ein Datum in der Zukunft → 400 („Der Geburtstag darf nicht in der Zukunft liegen.“ im Feldfehler). Sperren und Anonymisieren (Datenschutz) leeren ihn. Im Kalender erscheint er ohne Jahr (`GET /api/kalender/geburtstage`).
 
 **Kundenart, USt-IdNr., Leitweg-ID (V470):** Felder `kundenart` (`PRIVAT` | `FIRMA` | `OEFFENTLICH`, in Antworten nie `null`), `ustIdNr` und `leitwegId` (je `string` oder `null`) in Liste, Details, Anlegen/Ändern und im Kunden der Projekt-Antwort. Regeln beim Speichern (`util/kunde/KundenSteuerAngaben`):
 - `kundenart` fehlt → beim Anlegen `PRIVAT`, beim Ändern unverändert; unbekannter Wert → 400 „Bitte wähle, ob es ein Privatkunde, eine Firma oder ein öffentlicher Auftraggeber ist.“
@@ -384,6 +388,31 @@ Feld `geburtstag` (`YYYY-MM-DD` oder `null`): schreiben über Anlegen/Ändern (`
 - Bestand: V470 ordnet vorhandene Kunden einmalig nach dem Namen zu – Rechtsform oder Firmenwort (GmbH, Hausverwaltung …) → `FIRMA`, ganzes Behördenwort (Stadt, Gemeinde, Landkreis, Zweckverband, Freistaat, Bauamt, Schule, Grundschule, Gymnasium …) → `OEFFENTLICH`, sonst `PRIVAT` (auch WEG, Fahrschule). Namen wie „Markt …“, „Staatliches …“ oder „Bundesamt …“ erkennt sie nicht automatisch; solche Kunden stellt das Büro im Kundeneditor selbst um. Regeln im Kopf der Migration, PG-Test `DatenbankKompatibilitaetKundenartMigrationTest`.
 - Anonymisieren leert USt-IdNr. und Leitweg-ID; die Kundenart bleibt. Die Datenschutz-Sperre lässt beide stehen (wie die Anschrift).
 - Die ausgehende E-Rechnung nimmt beide aus dem Kunden des Dokuments (`ZUGFERD_E_INVOICING.md`).
+
+---
+
+### KundeAnsprechpartnerController
+
+**Basis-URL:** `/api/kunden/{kundeId}/ansprechpartner`
+
+Ansprechpartner eines Kunden (Reiter „Ansprechpartner“). Für angemeldete Büro-Nutzer (Session + CSRF), nicht für die Handy-App. Felder, Grenzen und Fehlertexte wie beim `LieferantAnsprechpartnerController` (gemeinsame Prüfung `AnsprechpartnerEingabe`), in Antworten zusätzlich `hauptansprechpartner`.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/` | Hauptansprechpartner zuerst, dann nach Nachname, Vorname; höchstens 200. Gesperrter Kunde → leere Liste |
+| `POST` | `/` | Anlegen → 201 (höchstens 200 je Kunde). Der erste wird von selbst Hauptansprechpartner |
+| `PUT` | `/{ansprechpartnerId}` | Ändern (alle Felder, leere werden geleert; die Markierung bleibt) |
+| `PUT` | `/{ansprechpartnerId}/haupt` | Zum Hauptansprechpartner machen → 200 mit der ganzen Liste |
+| `DELETE` | `/{ansprechpartnerId}` | Löschen → 204. War es der Hauptansprechpartner, rückt niemand nach |
+
+Fehler: 400 wie bei Lieferanten; 404 „Kunde nicht gefunden.“ bzw. „Ansprechpartner nicht gefunden.“; 409 bei Kunden, die aus Datenschutzgründen gesperrt sind.
+
+Im Hintergrund:
+- Höchstens ein Hauptansprechpartner je Kunde (Teilindex); Änderungen sperren die Kundenzeile, gleichzeitige Klicks laufen nacheinander.
+- Name und Anrede des Hauptansprechpartners stehen auf neuen Dokumenten, Mahnungen, automatischen Auftragsbestätigungen und in Mail-Vorlagen. Schon gespeicherte Dokumente ändern sich nicht.
+- Telefon und Handy kennen Anruferkennung und FRITZ!Box-Telefonbuch, die E-Mail schlägt das E-Mail-Center vor. Mails von genau dieser Adresse gehören zum Kunden, die Domain zählt nicht. Eine neue Adresse holt automatisch einsortierten Spam zurück.
+- Kunde löschen, sperren oder anonymisieren löscht alle Ansprechpartner.
+- V482 hat das frühere Textfeld übernommen: ganzer Text als Nachname, Anrede und Geburtstag des Kunden dazu; der Geburtstag steht danach nur noch beim Ansprechpartner.
 
 ---
 
@@ -1206,12 +1235,12 @@ Gemeinsames Postfach. Jeder sieht nur Mails aus Postfächern, die für ihn freig
 | `GET` | `/stats` | Zähler je Ordner. `spamCount/-Total`, `newsletterCount/-Total`, `trashCount/-Total` zählen nur die Mails der letzten 30 Tage, gezählt in der Datenbank |
 | `POST` | `/scan-inquiries` | Anfrage-Erkennung für noch nicht geprüfte Mails *(nur Admin)* |
 | `POST` | `/scan-assignments` | Nicht zugeordnete Posteingangs-Mails automatisch zuordnen (Spam bleibt außen vor, die Einordnung wird nicht neu geprüft): `{success, scanned, assigned, message}` *(nur Admin)* |
-| `GET` | `/contacts` | Kontakte für die Empfänger-Auswahl (`q`, ab 2 Zeichen): `ContactDto[]` (`id`, `name`, `email`, `type`, `context`, `anzeigename`), höchstens 30, je Adresse einmal. `type`: `MITARBEITER` (aktive Mitarbeiter mit E-Mail, Treffer in Vorname, Nachname oder E-Mail; `id` `MITARBEITER_<id>`, `context` leer; stehen vorn), `KUNDE`, `LIEFERANT`, `PROJEKT`, `ANFRAGE`, `STEUERBERATER`. `LIEFERANT` umfasst die Lieferanten-Adressen (`id` `LIEFERANT_<id>`) und direkt danach, vor den Projekten, die Ansprechpartner von Lieferanten mit E-Mail (`id` `LIEFERANT_PERSON_<id>`, `name` = Lieferantenname, `context` „Vorname Nachname · Aufgabe“, leere Teile weg; Treffer in Vorname, Nachname, ganzem Namen, E-Mail, Aufgabe oder Lieferantenname, ohne Groß/Klein; wie die Lieferanten-Adressen auch bei inaktiven Lieferanten). `anzeigename` ist der Name fürs An-Feld und nur bei Personen gesetzt: `LIEFERANT_PERSON_<id>` „Vorname Nachname“ (ohne Aufgabe), `STEUERBERATER_PERSON_<id>` der Personenname; leer bzw. bei allen anderen Einträgen `null` (dann gilt `name`) |
+| `GET` | `/contacts` | Kontakte für die Empfänger-Auswahl (`q`, ab 2 Zeichen): `ContactDto[]` (`id`, `name`, `email`, `type`, `context`, `anzeigename`), höchstens 30, je Adresse einmal. `type`: `MITARBEITER` (aktive Mitarbeiter mit E-Mail, Treffer in Vorname, Nachname oder E-Mail; `id` `MITARBEITER_<id>`, `context` leer; stehen vorn), `KUNDE`, `LIEFERANT`, `PROJEKT`, `ANFRAGE`, `STEUERBERATER`. `KUNDE` umfasst die Kunden-Adressen (`id` `KUNDE_<id>`) und direkt danach die Ansprechpartner von Kunden mit E-Mail (`id` `KUNDE_PERSON_<id>`, `name` = Kundenname, `context` und `anzeigename` wie bei Lieferanten; Treffer auch in der Kundennummer; nie von gesperrten Kunden). `LIEFERANT` umfasst die Lieferanten-Adressen (`id` `LIEFERANT_<id>`) und direkt danach, vor den Projekten, die Ansprechpartner von Lieferanten mit E-Mail (`id` `LIEFERANT_PERSON_<id>`, `name` = Lieferantenname, `context` „Vorname Nachname · Aufgabe“, leere Teile weg; Treffer in Vorname, Nachname, ganzem Namen, E-Mail, Aufgabe oder Lieferantenname, ohne Groß/Klein; wie die Lieferanten-Adressen auch bei inaktiven Lieferanten). `anzeigename` ist der Name fürs An-Feld und nur bei Personen gesetzt: `KUNDE_PERSON_<id>` und `LIEFERANT_PERSON_<id>` „Vorname Nachname“ (ohne Aufgabe), `STEUERBERATER_PERSON_<id>` der Personenname; leer bzw. bei allen anderen Einträgen `null` (dann gilt `name`) |
 | `GET` | `/{id}/possible-assignments` | Mögliche Zuordnungen einer Mail |
 
 **„Vielleicht Spam“ in allen Listen und in der Einzelansicht:** `UnifiedEmailDto.spamVerdacht` (`true`, wenn die automatische Prüfung unsicher war; nur im Posteingang und nur, solange die Mail keinem Projekt, keiner Anfrage, keinem Lieferanten oder Steuerberater zugeordnet und keine mögliche Anfrage ist – dieselben Bedingungen wie `verdacht=true`) und `spamVerdachtGrund` (`null` ohne Verdacht, sonst genau einer der Sätze „Der Absendername passt nicht zur Adresse.“, „Die Prüfung war nicht eindeutig.“, „Die KI war sich nicht sicher.“). `POST /{emailId}/mark-spam` und `/mark-not-spam` (EmailEinordnungController) löschen den Verdacht, ebenso das Eintragen des Absenders als Kontakt. Mails, die der Mailserver vor mehr als 3 Tagen empfangen hat (z. B. beim ersten Abruf eines neuen Postfachs), bekommen nie „Vielleicht Spam“.
 
-Zuordnen von Hand (`assign/…`) und eine eigene Antwort schützen die Mail: Sie kommt in den Posteingang, die Automatik und „Absender sperren“ rühren sie nicht mehr an. Ebenso holt ein neuer Kontakt (Kunde, Lieferant, Steuerberater, Ansprechpartner eines Lieferanten) die Mails seiner Adresse, die die Erkennung automatisch als Spam einsortiert hat, geschützt in den Posteingang; Spam von Hand bleibt Spam. „Endgültig löschen“ (`DELETE /{id}/permanent`) und `POST /scan-spam` gibt es nicht mehr; der Papierkorb ist die Endstation.
+Zuordnen von Hand (`assign/…`) und eine eigene Antwort schützen die Mail: Sie kommt in den Posteingang, die Automatik und „Absender sperren“ rühren sie nicht mehr an. Ebenso holt ein neuer Kontakt (Kunde, Lieferant, Steuerberater, Ansprechpartner eines Kunden oder Lieferanten) die Mails seiner Adresse, die die Erkennung automatisch als Spam einsortiert hat, geschützt in den Posteingang; Spam von Hand bleibt Spam. „Endgültig löschen“ (`DELETE /{id}/permanent`) und `POST /scan-spam` gibt es nicht mehr; der Papierkorb ist die Endstation.
 
 ### SpamAuswertungController
 
@@ -1552,6 +1581,8 @@ Liefert die Handy-App (PWA) aus, kein JSON. Ohne Anmeldung erreichbar.
 
 Die Büro-Endpunkte unter `/api/zeitverwaltung` liegen seit Issue #451 in fünf Controllern (vorher ein `ZeitverwaltungController`); Pfade, Rechte und Antworten sind unverändert. Alle hängen an der Zeiterfassungs-Sperre (`ZeiterfassungZugriffInterceptor`), außer `/feiertage/zwischen`.
 
+**Nur Admins am PC (`@NurAdminAmPc`, sonst `403 {message}`):** Feiertage, Zeitkonten, Zeitkontenmodelle, Monatsabschlüsse samt Übersicht, Vergleichen, Sammelabschluss und DATEV sowie die Berichte. Das Recht „Zeiterfassung sehen“ reicht dafür nicht. Ausnahmen (`@AuchOhneAdminAmPc`): `GET /feiertage/zwischen`, `GET /monatsabschluesse/berechtigung` und `GET /monatsabschluesse/{mitarbeiterId}/{jahr}/{monat}` (Kalender und Buchungen brauchen die Monatssperre; Nicht-Admins bekommen `audit` leer). Für die Handy-App ändert sich nichts.
+
 ### ZeitbuchungController
 
 **Basis-URL:** `/api/zeitverwaltung`
@@ -1581,7 +1612,7 @@ Die Fachlogik für Nachtragen, Ändern und Stornieren (GoBD-Verlauf: erst Versio
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/feiertage?jahr=` | Feiertage eines Jahres, auch abgeschaltete |
+| `GET` | `/feiertage?jahr=` | Feiertage eines Jahres, auch abgeschaltete *(nur Admin)* |
 | `GET` | `/feiertage/zwischen?von=&bis=` | Aktive Feiertage in einem Zeitraum (auch für die Handy-App, ohne Zeiterfassungs-Sperre) |
 | `POST` | `/feiertage/regenerieren?vonJahr=&bisJahr=` | Gesetzliche Feiertage neu laden; eigene und angepasste bleiben *(nur Admin)*. `400` bei ungültigem Zeitraum |
 | `POST` | `/feiertage` | Eigenen Feiertag anlegen *(nur Admin)* |
@@ -1651,8 +1682,8 @@ Ohne Klassen-Mapping.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/berechtigung` | Darf der Benutzer Monate abschließen? |
-| `GET` | `/{mitarbeiterId}/{jahr}/{monat}` | Status eines Monats |
+| `GET` | `/berechtigung` | Darf der Benutzer Monate abschließen? Ja für jeden Admin, dessen Benutzer mit einem aktiven Mitarbeiter verknüpft ist (der Verlauf braucht eine Person); das frühere Abteilungsrecht gibt es seit V482 nicht mehr |
+| `GET` | `/{mitarbeiterId}/{jahr}/{monat}` | Status eines Monats; ohne Admin-Rechte mit leerem `audit` |
 | `POST` | `/{mitarbeiterId}/{jahr}/{monat}/abschliessen` | Monat abschließen |
 | `POST` | `/{mitarbeiterId}/{jahr}/{monat}/oeffnen` | Monat wieder öffnen |
 
@@ -1690,7 +1721,7 @@ Teilt sich die Basis-URL mit dem `MonatsabschlussController`.
 
 **Basis-URL:** `/api/zeitverwaltung/berichte`
 
-Berichte im Report Centre. Nur mit dem Recht „Zeiterfassung sehen“ (sonst 403). Ungültiges Jahr oder ungültiger Monat ergibt 400. Ohne `stundenart` (`SOLL` oder `IST`) gilt die Admin-Einstellung unter Einstellungen → Zeiterfassung. `mitarbeiterIds` ist optional (höchstens 50); ohne Auswahl kommen alle Mitarbeiter mit Zeitkonto außer Geschäftsführern.
+Berichte im Report Centre. Nur für Admins (sonst 403). Ungültiges Jahr oder ungültiger Monat ergibt 400. Ohne `stundenart` (`SOLL` oder `IST`) gilt die Admin-Einstellung unter Einstellungen → Zeiterfassung. `mitarbeiterIds` ist optional (höchstens 50); ohne Auswahl kommen alle Mitarbeiter mit Zeitkonto außer Geschäftsführern.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
@@ -1959,8 +1990,8 @@ Alle Endpunkte nur für Admins und die Geschäftsführung (Lohndaten; sonst 401 
    "mitarbeiterId": 1, "kundeId": null, "lieferantId": null }]
 ```
 
-- `art`: `MITARBEITER`, `KUNDE` oder `LIEFERANT_ANSPRECHPARTNER`. Sortiert nach `datum`, dann `name`. Kein Geburtsjahr, kein Alter; ein 29.02. steht im Nicht-Schaltjahr am 28.02.
-- Kunde mit Ansprechpartner: `name` = Ansprechpartner, `firma` = Kundenname; sonst `name` = Kundenname. Ansprechpartner von Lieferanten: `firma` = Lieferant.
+- `art`: `MITARBEITER`, `KUNDE`, `KUNDE_ANSPRECHPARTNER` (mit `kundeId`) oder `LIEFERANT_ANSPRECHPARTNER`. Sortiert nach `datum`, dann `name`. Kein Geburtsjahr, kein Alter; ein 29.02. steht im Nicht-Schaltjahr am 28.02.
+- Kunde: `name` = Kundenname, `firma` = `null`. Ansprechpartner: `name` = Person, `firma` = Kunde bzw. Lieferant.
 - Nur aktive Mitarbeiter, keine gesperrten oder anonymisierten Kunden, nur Ansprechpartner aktiver Lieferanten. Sichtbarkeit nach „Wer sieht was“ (`GEBURTSTAG_MITARBEITER`, den eigenen sieht jeder; `GEBURTSTAG_KONTAKTE`).
 - Gesucht wird nach Monat und Tag in der Datenbank; ohne Seiten, der Zeitraum ist auf 100 Tage begrenzt.
 - Fehler 400 `{message}`: mehr als 100 Tage → „Bitte höchstens 100 Tage auf einmal abfragen.“; `von` nach `bis` → „‚Von‘ darf nicht nach ‚Bis‘ liegen.“; ungültiges Datum → 400.
@@ -2666,6 +2697,7 @@ Alphabetisch, noch nicht alle Controller sind eingetragen. „Endpunkte“ zähl
 | 46 | `KiHilfeController` | `/api/ki-hilfe` | 1 | 19 |
 | 47 | `KostenVerteilungController` | `/api/miete` | 13 | 15 |
 | 48 | `KundeController` | `/api/kunden` | 10 | 4 |
+| 48a | `KundeAnsprechpartnerController` | `/api/kunden/{kundeId}/ansprechpartner` | 5 | 4 |
 | 49 | `LangzeitkrankmeldungController` | `/api/langzeitkrankmeldungen` | 13 | 12 |
 | 50 | `LangzeitkrankmeldungMobileController` | `/api/zeiterfassung/langzeitkrankmeldung` | 1 | 10 |
 | 51 | `LeistungController` | `/api/leistungen` | 5 | 8 |

@@ -1,6 +1,6 @@
 # Arbeitszeit, Urlaub und Feiertage
 
-Damit die Zeiterfassung rechnen kann, braucht jeder Mitarbeiter eine Arbeitszeit (Soll-Stunden je Wochentag), einen Jahresurlaub und den Zugang zur Handy-App. Die Seiten dazu stehen unter **Vorlagen & Stammdaten → Mitarbeiter** und im Reiter **Zeiterfassung** („Zeitkonten“, „Feiertage“, „Urlaubsanträge“, „Lange Krankheit“). Sie sieht, wer das Recht „Zeiterfassung im Menü sehen“ hat. „Urlaubsanträge“ ist für jeden da, „Lange Krankheit“ sehen nur Admins.
+Damit die Zeiterfassung rechnen kann, braucht jeder Mitarbeiter eine Arbeitszeit (Soll-Stunden je Wochentag), einen Jahresurlaub und den Zugang zur Handy-App. Die Seiten dazu stehen unter **Vorlagen & Stammdaten → Mitarbeiter** und im Reiter **Zeiterfassung** („Zeitkonten“, „Feiertage“, „Urlaubsanträge“, „Lange Krankheit“). „Urlaubsanträge“ ist für jeden da, die anderen drei sehen nur Admins. Auch die Arbeitszeit beim Mitarbeiter sehen und ändern nur Admins.
 
 ## Mitarbeiter für die Zeiterfassung einrichten
 
@@ -22,11 +22,11 @@ Beim Mitarbeiter (**Vorlagen & Stammdaten → Mitarbeiter**, Mitarbeiter öffnen
 
 Handy verloren oder Code in falschen Händen: im selben Dialog „Neuen Code erstellen“ klicken und die Rückfrage bestätigen. Der alte Code gilt sofort nicht mehr. Ein Handy, das noch mit dem alten Code angemeldet war, meldet sich ab und zeigt „Dieses Handy ist abgemeldet. Bitte im Büro einen neuen QR-Code holen und scannen.“ Bei manchen Codes zeigt das Programm den Code nur einmal direkt nach dem Erstellen an; dann steht im Dialog, dass er jetzt notiert oder gleich am Handy eingegeben werden sollte. Wird ein Code später nicht mehr angezeigt, hilft „Neuen Code erstellen“.
 
-Die Adresse der Handy-App steht unter **Einstellungen → Zeiterfassung → Link und QR-Codes**.
+Die Adresse der Handy-App steht unter **Einstellungen → Zeiterfassung → Link und QR-Codes**. Auf dem Startbildschirm heißt die App „Handwerkerprogramm“. Steht auf einem iPhone noch der alte Name „Zeiterfassung“, die App vom Startbildschirm entfernen und im Browser neu zum Home-Bildschirm hinzufügen.
 
 ## Arbeitszeit-Vorlagen anlegen
 
-Unter **Zeiterfassung → Zeitkonten**, Karte „Arbeitszeit-Vorlagen“ → „Neue Vorlage“:
+Nur Admins: Unter **Zeiterfassung → Zeitkonten**, Karte „Arbeitszeit-Vorlagen“ → „Neue Vorlage“:
 - „Bezeichnung“, z. B. „Werkstatt Vollzeit“,
 - Stunden für „Montag“ bis „Sonntag“,
 - optional „Spätestes Ende“: Läuft eine Buchung darüber hinaus, beendet das Programm sie automatisch und meldet das in der Glocke („Kein Feierabend gestempelt“).
@@ -35,7 +35,7 @@ Eine geänderte Vorlage gilt nicht von selbst: Nach dem Speichern öffnet sich �
 
 ## Arbeitszeit eines Mitarbeiters ändern
 
-Unter **Zeiterfassung → Zeitkonten**, Karte „Mitarbeiter mit Zeitkonto“, beim Mitarbeiter „Arbeitszeit bearbeiten“ (oder beim Mitarbeiter selbst „Arbeitszeit einrichten“):
+Nur Admins: Unter **Zeiterfassung → Zeitkonten**, Karte „Mitarbeiter mit Zeitkonto“, beim Mitarbeiter „Arbeitszeit bearbeiten“ (oder beim Mitarbeiter selbst „Arbeitszeit einrichten“):
 
 1. „Gültig ab“ wählen.
 2. Eine Vorlage wählen oder „Individuelle Arbeitszeit“ und die Stunden je Wochentag eintragen.
@@ -48,9 +48,9 @@ Ausschalten lässt sich die Arbeitszeit beim Mitarbeiter mit „Arbeitszeit auss
 
 ## Feiertage
 
-Unter **Zeiterfassung → Feiertage** stehen die Feiertage des gewählten Jahres für das Bundesland aus den Firmendaten (**Vorlagen & Stammdaten → Firma → Firmendaten → Name und Anschrift**, Feld „Bundesland“). Dort schlägt das Programm das Bundesland anhand der Postleitzahl vor („Übernehmen“) und zeigt aufklappbar, welche Feiertage damit gelten. Die gesetzlichen Feiertage lädt das Programm selbst. Nach einem Wechsel des Bundeslands rechnet es alle noch nicht abgeschlossenen Monate neu; abgeschlossene Monate bleiben unverändert.
+Unter **Zeiterfassung → Feiertage** (nur Admins) stehen die Feiertage des gewählten Jahres für das Bundesland aus den Firmendaten (**Vorlagen & Stammdaten → Firma → Firmendaten → Name und Anschrift**, Feld „Bundesland“). Dort schlägt das Programm das Bundesland anhand der Postleitzahl vor („Übernehmen“) und zeigt aufklappbar, welche Feiertage damit gelten. Die gesetzlichen Feiertage lädt das Programm selbst. Nach einem Wechsel des Bundeslands rechnet es alle noch nicht abgeschlossenen Monate neu; abgeschlossene Monate bleiben unverändert.
 
-Administratoren können je Feiertag:
+Je Feiertag kannst du:
 - „Halber Tag“ einschalten: Der Tag bleibt ein Arbeitstag mit vollem Soll, gutgeschrieben wird die Hälfte (z. B. Heiligabend, Silvester).
 - „Gilt bei uns“ ausschalten: für Feiertage, die nur in einem Teil des Bundeslands gelten (z. B. Mariä Himmelfahrt). Der Tag zählt dann als normaler Arbeitstag und ist mit „Abgeschaltet“ markiert.
 - mit „Neuer Feiertag“ einen Betriebsfeiertag anlegen (Datum, Bezeichnung, optional halber Tag). Eigene Feiertage lassen sich wieder löschen, gesetzliche nur abschalten.

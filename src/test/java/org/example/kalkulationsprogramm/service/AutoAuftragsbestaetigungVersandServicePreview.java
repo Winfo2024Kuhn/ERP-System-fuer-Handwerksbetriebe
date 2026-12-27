@@ -143,7 +143,7 @@ class AutoAuftragsbestaetigungVersandServicePreview {
         kunde.setKundennummer("K-2026-0042");
         kunde.setName("Max Mustermann GmbH");
         kunde.setAnrede(Anrede.HERR);
-        kunde.setAnsprechspartner("Herr Mustermann");
+        kunde.uebernimmHauptansprechpartner("Herr Mustermann", Anrede.HERR);
         kunde.setStrasse("Musterstraße 12");
         kunde.setPlz("97259");
         kunde.setOrt("Greußenheim");

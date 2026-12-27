@@ -76,7 +76,8 @@ public interface AnfrageRepository extends JpaRepository<Anfrage, Long> {
                       :kundenname IS NULL OR
                       LOWER(k.name) LIKE CONCAT('%', LOWER(:kundenname), '%') OR
                       LOWER(k.kundennummer) LIKE CONCAT('%', LOWER(:kundenname), '%') OR
-                      LOWER(k.ansprechspartner) LIKE CONCAT('%', LOWER(:kundenname), '%') OR
+                      """ + AnsprechpartnerJpql.TRIFFT_KUNDENNAME + """
+                      OR
                       LOWER(k.telefon) LIKE CONCAT('%', LOWER(:kundenname), '%') OR
                       LOWER(k.mobiltelefon) LIKE CONCAT('%', LOWER(:kundenname), '%') OR
                       LOWER(k.ort) LIKE CONCAT('%', LOWER(:kundenname), '%') OR
@@ -114,14 +115,15 @@ public interface AnfrageRepository extends JpaRepository<Anfrage, Long> {
      List<Integer> findDistinctAnlegedatumJahre();
 
      /**
-      * Findet Anfragen wo die Email in anfrage_kunden_emails ODER kunden_emails
-      * vorkommt.
+      * Findet Anfragen, deren Adresse (anfrage_kunden_emails), Kunde (kunden_emails) oder Ansprechpartner des
+      * Kunden (kunde_ansprechpartner) genau diese E-Mail hat.
       */
      @NativeQuery("""
                SELECT DISTINCT a.* FROM anfrage a
                LEFT JOIN kunde k ON a.kunde_id = k.id
                WHERE EXISTS (SELECT 1 FROM anfrage_kunden_emails ake WHERE ake.anfrage_id = a.id AND lower(ake.email) = lower(:email))
                   OR EXISTS (SELECT 1 FROM kunden_emails ke WHERE ke.kunden_id = k.id AND lower(ke.email) = lower(:email))
+                  OR EXISTS (SELECT 1 FROM kunde_ansprechpartner ka WHERE ka.kunde_id = k.id AND lower(ka.email) = lower(:email))
                """)
      List<Anfrage> findByKundenEmail(@org.springframework.data.repository.query.Param("email") String email);
 
@@ -168,7 +170,7 @@ public interface AnfrageRepository extends JpaRepository<Anfrage, Long> {
                   OR LOWER(a.anfragenummer) LIKE LOWER(CONCAT('%', :query, '%'))
                   OR LOWER(k.name) LIKE LOWER(CONCAT('%', :query, '%'))
                   OR LOWER(k.kundennummer) LIKE LOWER(CONCAT('%', :query, '%'))
-                  OR LOWER(k.ansprechspartner) LIKE LOWER(CONCAT('%', :query, '%'))
+                  OR """ + AnsprechpartnerJpql.TRIFFT_QUERY + """
                   OR LOWER(k.telefon) LIKE LOWER(CONCAT('%', :query, '%'))
                   OR LOWER(k.mobiltelefon) LIKE LOWER(CONCAT('%', :query, '%'))
                   OR LOWER(k.ort) LIKE LOWER(CONCAT('%', :query, '%'))

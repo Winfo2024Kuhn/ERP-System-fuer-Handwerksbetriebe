@@ -8,10 +8,9 @@ import org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerRepos
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.util.EmailAdressen;
 import org.example.kalkulationsprogramm.util.FreemailDomains;
+import org.example.kalkulationsprogramm.util.NachCommit;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
@@ -169,16 +168,7 @@ public class LieferantEmailResolver {
      * sofort. So sieht der Mail-Import neue Ansprechpartner-Adressen, sobald sie gespeichert sind.
      */
     public void neuLadenNachCommit() {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    refresh();
-                }
-            });
-        } else {
-            refresh();
-        }
+        NachCommit.ausfuehren(this::refresh);
     }
 
     public List<String> getSearchTerms() {

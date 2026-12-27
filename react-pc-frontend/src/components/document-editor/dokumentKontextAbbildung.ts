@@ -1,4 +1,5 @@
 import type { AusgangsGeschaeftsDokument } from '../../types';
+import { anredeFuerAnschreiben } from '../../lib/briefanrede';
 import { DEFAULT_ZAHLUNGSZIEL_TAGE, buildAdresse, buildAdresseFromAnfrage } from './helpers';
 import type { KontextDaten } from './types';
 
@@ -17,6 +18,8 @@ export interface KundeKontextAntwort {
     plz?: string;
     ort?: string;
     anrede?: string;
+    /** Anrede des Hauptansprechpartners, ohne ihn die des Kunden. */
+    anredeAnschreiben?: string | null;
     ansprechpartner?: string;
     /** Alter Feldname im Backend, wird weiter gelesen. */
     ansprechspartner?: string;
@@ -80,7 +83,7 @@ function kundeAusProjekt(projekt: ProjektKontextAntwort): KontextDaten {
         kundennummer: projekt.kundennummer,
         kundenName: projekt.kunde,
         kundeId: projekt.kundenId,
-        anrede: projekt.kundeDto?.anrede,
+        anrede: anredeFuerAnschreiben(projekt.kundeDto),
         ansprechpartner: projekt.kundeDto?.ansprechspartner || projekt.kundeDto?.ansprechpartner,
     };
 }
@@ -134,6 +137,7 @@ export function kontextAusDokumentSelbst(dokument: DokumentFuerKontext): Kontext
     return {
         kundennummer: dokument.kundennummer,
         kundenName: dokument.kundenName,
+        kundeId: dokument.kundeId,
         rechnungsadresse: dokument.rechnungsadresse,
         projektnummer: dokument.projektnummer,
         projektBauvorhaben: dokument.projektBauvorhaben,
@@ -182,7 +186,7 @@ export function dokumentKontextAusKunde(
         kundenName: kunde.name || `${kunde.vorname || ''} ${kunde.nachname || ''}`.trim(),
         kundeId: dokument.kundeId,
         rechnungsadresse: behalteneAdresse || dokument.rechnungsadresseOverride || buildAdresse(kunde),
-        anrede: kunde.anrede,
+        anrede: anredeFuerAnschreiben(kunde),
         ansprechpartner: kunde.ansprechspartner || kunde.ansprechpartner,
         bezugsdokument: dokument.vorgaengerNummer,
         zahlungsziel: dokument.zahlungszielTage ?? kunde.zahlungsziel ?? DEFAULT_ZAHLUNGSZIEL_TAGE,

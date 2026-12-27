@@ -4,6 +4,7 @@ import org.example.kalkulationsprogramm.dto.Email.EmailKiAntwortenRequest;
 import org.example.kalkulationsprogramm.dto.Email.EmailKiAntwortenResponse.Vorschlag;
 import org.example.kalkulationsprogramm.dto.Email.EmailKiBezug;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
+import org.example.kalkulationsprogramm.repository.KundeAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
@@ -54,7 +55,7 @@ class EmailAntwortServiceTest {
     @BeforeEach
     void setUp() {
         BezugsdatenLader lader = new BezugsdatenLader(mock(ProjektRepository.class), mock(AnfrageRepository.class), mock(KundeRepository.class),
-                mock(LieferantenRepository.class), mock(LieferantAnsprechpartnerRepository.class), mock(MitarbeiterRepository.class));
+                mock(KundeAnsprechpartnerRepository.class), mock(LieferantenRepository.class), mock(LieferantAnsprechpartnerRepository.class), mock(MitarbeiterRepository.class));
         service = new EmailAntwortService(new ObjectMapper(), ki, new EmailKiVorbereitung(), lader);
         ReflectionTestUtils.setField(service, "enabled", true);
     }

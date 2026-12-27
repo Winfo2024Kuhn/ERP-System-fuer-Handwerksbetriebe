@@ -1,6 +1,6 @@
 {
-    "name": "Zeiterfassung",
-    "short_name": "Zeit",
+    "name": "Handwerkerprogramm",
+    "short_name": "Handwerkerprogramm",
     "description": "Mobile Zeiterfassung für Mitarbeiter",
     "start_url": "/zeiterfassung/",
     "scope": "/zeiterfassung/",

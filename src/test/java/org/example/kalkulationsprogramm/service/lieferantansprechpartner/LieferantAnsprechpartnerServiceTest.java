@@ -4,7 +4,7 @@ import org.example.kalkulationsprogramm.domain.Anrede;
 import org.example.kalkulationsprogramm.domain.LieferantAnsprechpartner;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.dto.Lieferant.LieferantAnsprechpartnerDto;
-import org.example.kalkulationsprogramm.dto.Lieferant.LieferantAnsprechpartnerRequestDto;
+import org.example.kalkulationsprogramm.dto.ansprechpartner.AnsprechpartnerFelderDto;
 import org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.service.telefon.RufnummernZuordnungService;
@@ -50,8 +50,8 @@ class LieferantAnsprechpartnerServiceTest {
         lieferant.setLieferantenname("Muster Stahl KG");
     }
 
-    private static LieferantAnsprechpartnerRequestDto anfrage() {
-        LieferantAnsprechpartnerRequestDto r = new LieferantAnsprechpartnerRequestDto();
+    private static AnsprechpartnerFelderDto anfrage() {
+        AnsprechpartnerFelderDto r = new AnsprechpartnerFelderDto();
         r.setAnrede("HERR");
         r.setVorname("Max");
         r.setNachname("Mustermann");
@@ -153,7 +153,7 @@ class LieferantAnsprechpartnerServiceTest {
         when(repository.findByIdAndLieferantId(3L, 7L)).thenReturn(Optional.of(vorhanden));
 
         service.aendern(7L, 3L, anfrage());
-        LieferantAnsprechpartnerRequestDto ohneMail = anfrage();
+        AnsprechpartnerFelderDto ohneMail = anfrage();
         ohneMail.setEmail(null);
         service.aendern(7L, 3L, ohneMail);
         verifyNoInteractions(ereignisse);
@@ -184,7 +184,7 @@ class LieferantAnsprechpartnerServiceTest {
         when(lieferantenRepository.findById(99L)).thenReturn(Optional.empty());
         erwarteStatus(() -> service.anlegen(99L, anfrage()), HttpStatus.NOT_FOUND, "Lieferant nicht gefunden.");
 
-        LieferantAnsprechpartnerRequestDto ohneNachname = anfrage();
+        AnsprechpartnerFelderDto ohneNachname = anfrage();
         ohneNachname.setNachname(" ");
         erwarteStatus(() -> service.anlegen(7L, ohneNachname), HttpStatus.BAD_REQUEST,
                 "Bitte einen Nachnamen eintragen.");
